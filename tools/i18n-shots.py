@@ -2459,6 +2459,14 @@ for _name in ("openbor-menu-display", "openbor-colors-page", "ports-menu-display
 for _name in ("ports-menu-display", "ports-menu-controls"):
     PORT_FOCUS[_name] = "Star Farm.sh"
 
+# A port's details page with its Graphics row (src/portgfx.h): Star Farm as
+# an FNA game (a libFNA3D.so.0 in its libs folder, put on the card below) on
+# a system that has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a folder made for the
+# shot); without that folder no other shot of the card has the row
+EXTRA["info-port-graphics"] = ("portdocs", "PRT", ["--screen", "games", "--info"])
+PORT_FOCUS["info-port-graphics"] = "Star Farm.sh"
+FNA3D_SHOTS = {"info-port-graphics"}
+
 
 # The demonstration card with one game in each system that has none (a name
 # and its first extension, from config/systems.cfg), so that every system is
@@ -2515,6 +2523,8 @@ def make_cards(top):
     R.es_card(cards["es"])
     R.ports_card(cards["ports"])
     R.portdocs_card(cards["portdocs"])
+    (cards["portdocs"] / "Roms/Ports/starfarm/libs").mkdir(parents=True, exist_ok=True)
+    (cards["portdocs"] / "Roms/Ports/starfarm/libs/libFNA3D.so.0").write_text("so")
     R.portdocs_card(cards["pmcard"])
     (cards["pmcard"] / "Roms/Ports/PortMaster").mkdir()
     (cards["pmcard"] / "Roms/Ports/PortMaster/pugwash").touch()
@@ -2780,6 +2790,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 for _f, _text in BATTERY_DIRS[name].items():
                     (bat / _f).write_text(_text)
                 env["ZYPEROS_BATTERY_DIR"] = str(bat)
+            if name in FNA3D_SHOTS:
+                fna = Path(tmp) / ("fna3d-" + name)
+                fna.mkdir(exist_ok=True)
+                (fna / "libFNA3D.so.0").write_text("so")
+                env["ZYPEROS_FNA3D"] = str(fna)
             if name in LIGHT_TREES:
                 tree = Path(tmp) / ("tree-" + name)
                 for _f, _text in LIGHT_TREES[name].items():
