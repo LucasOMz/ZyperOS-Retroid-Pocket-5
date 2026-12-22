@@ -378,6 +378,8 @@ static struct {
 	unsigned long long moved;                /* bytes in, at the last pass */
 	unsigned last_move;
 	bool stopped;
+	bool ending, told;                       /* Cancel Now here while files moved: over, and
+	                                          * the server kept until the sender has heard */
 	/* the sums of the files that may be the same, on a thread */
 	pthread_t sum_th;
 	bool sum_running;
@@ -424,12 +426,25 @@ static void recv_forget(void)
 	R.offer[0] = R.from[0] = R.addr[0] = '\0';
 	R.take = R.free = R.moved = 0;
 	R.ntake = 0;
-	R.stopped = false;
+	R.stopped = R.ending = R.told = false;
 	memset(R.token, 0, sizeof R.token);
 }
 
 void share_recv_close(void)
 {
+	/* Cancel Now while files move: the file on its way ended and its part
+	 * deleted now, and the share over. But the server stays for the sender
+	 * to be told so by its next request (the answer "over"), and closes
+	 * when it has said it heard (/share/end) or is out of reach
+	 * (SHARE_HELD_MS): share_recv_tick. A server closed at once looked to
+	 * the sender like a network that went, and it waited HARE_PAUSE_MS. */
+	if (R.stage == SR_MOVING || R.stage == SR_HELD) {
+		hare_drop_paused();
+		R.stage = SR_DONE;
+		R.stopped = R.ending = true;
+		R.since = now_ms();
+		return;
+	}
 	if (R.stage >= SR_OPENING) {
 		/* Cancel Now's part, or a broken one nobody will go on with */
 		hare_drop_paused();
@@ -1030,6 +1045,8 @@ static void share_route(httpd_req *r, bool done)
 	}
 	if (!strcmp(path, "/share/end") && !strcmp(m, "POST")) {
 		httpd_query(r, "how", how, sizeof how);
+		/* It heard that this end stopped the share */
+		if (R.ending) R.told = true;
 		if (R.stage == SR_MOVING || R.stage == SR_HELD) {
 			R.stopped = strcmp(how, "done") != 0;
 			if (!strcmp(how, "cancel")) hare_drop_paused();
@@ -1292,6 +1309,12 @@ void share_recv_tick(unsigned now)
 		if (now - R.seen > gone_ms()) share_recv_close();
 		break;
 	case SR_DONE:
+		/* Cancel Now here: closed once the sender has heard, or has been
+		 * out of reach as long as a file's bytes may stay away */
+		if (R.ending) {
+			if (R.told || now - R.since > SHARE_HELD_MS) share_recv_close();
+			break;
+		}
 		/* Over, and nobody closed it: it stayed to be read as long as an
 		 * offer waits for its sender, and this handheld listens again */
 		if (now - R.since > gone_ms()) share_recv_close();
@@ -1353,6 +1376,7 @@ static struct {
 	pthread_t th;
 	share_send_view v;
 	volatile int stop;              /* 1: after this game, 2: now */
+	bool over;                      /* the other one stopped the share itself */
 	sfile *f;
 	int nf;
 	bool item[SHARE_GAMES + 8];     /* the rows that are plain items */
@@ -1607,6 +1631,21 @@ static int kept(const sfile *f, const char *q, long long *have)
 	}
 }
 
+/* Whether the other one stopped the share itself (its Cancel Now, its Stop
+ * After This Game): its answer is "over". Asked when a file's request got no
+ * answer or was refused, so a share it ended is not taken for a network
+ * that went. */
+static bool other_over(void)
+{
+	char out[64];
+
+	if (!S.over && http("GET", "/share/answer", NULL, 0, -1, 0, 0, out, sizeof out) == 200 && !strncmp(out, "over", 4)) {
+		S.over = true;
+		say("the other one stopped the share");
+	}
+	return S.over;
+}
+
 /* One file to the other one, from what it keeps; on a break, asked again
  * every SHARE_ASK_EVERY_MS until it answers or HARE_PAUSE_MS go by */
 static bool send_file(int i)
@@ -1635,9 +1674,12 @@ static bool send_file(int i)
 			snprintf(path, sizeof path, "/api/file?%s&from=%lld", q, have);
 			st = http("PUT", path, NULL, 0, fd, have, (long long)f->size - have, NULL, 0);
 			if (st == 200) { close(fd); return true; }
-			if (st > 0 && st != 409) { say("%s refused: %d", f->dest, st); break; }
+			if (st > 0 && st != 409) {
+				if (!other_over()) say("%s refused: %d", f->dest, st);
+				break;
+			}
 		}
-		if (S.stop == 2) break;
+		if (S.stop == 2 || other_over()) break;
 		if (!lost) lost = now_ms();
 		if (now_ms() - lost > HARE_PAUSE_MS) break;
 		stage(SS_HELD);
@@ -1781,7 +1823,7 @@ static void *send_run(void *arg)
 
 		for (int i = 0; i < S.nf; i++) if (S.f[i].take && !S.f[i].in) all = false;
 		for (int r = 0; r < S.v.nrows; r++) if (S.v.rows[r].state == SF_WAIT) S.v.rows[r].state = SF_LEFT;
-		S.v.stage = all ? SS_DONE : S.stop ? SS_STOPPED : SS_FAILED;
+		S.v.stage = all ? SS_DONE : S.stop || S.over ? SS_STOPPED : SS_FAILED;
 	}
 	pthread_mutex_unlock(&S.mu);
 	snprintf(path, sizeof path, "/share/end?how=%s",
@@ -1833,6 +1875,7 @@ static bool send_begin(const char *self, const char *to_name, const char *addr)
 	snprintf(S.addr, sizeof S.addr, "%s", addr);
 	S.cookie[0] = '\0';
 	S.stop = 0;
+	S.over = false;
 	if ((fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC)) < 0) return false;
 	if (read(fd, b, sizeof b) != (ssize_t)sizeof b) { close(fd); return false; }
 	close(fd);

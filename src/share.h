@@ -255,7 +255,11 @@ int  share_recv_card_now(void);
 bool share_recv_take(void);
 void share_recv_no(void);
 /* Stop: the share's server closed, its parts deleted (Cancel Now), or the
- * page left after the end */
+ * page left after the end. Cancel Now while files move is said to the
+ * sender before the server closes: the file on its way ends and its part
+ * is deleted at once, the stage is SR_DONE, and share_recv_tick closes the
+ * server when the sender has heard it (its stage SS_STOPPED, what was in
+ * kept) or is out of reach for SHARE_HELD_MS; a second call closes now. */
 void share_recv_close(void);
 
 /* ---- the sending end ------------------------------------------------------- */
@@ -268,7 +272,7 @@ typedef enum {
 	SS_MOVING,     /* taken: files going */
 	SS_HELD,       /* the other one out of reach: asking again */
 	SS_DONE,       /* every file taken is in */
-	SS_STOPPED,    /* Stop After This Game, or Cancel Now: the rest stayed */
+	SS_STOPPED,    /* Stop After This Game, or Cancel Now, here or on the other one: the rest stayed */
 	SS_REFUSED,    /* the other one said Not Now */
 	SS_FAILED,     /* the other one never answered, or gave up on it */
 } share_send_stage;

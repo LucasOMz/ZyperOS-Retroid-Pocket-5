@@ -829,6 +829,28 @@ def rules_cases(base):
           f'{sorted(k for k in quiet(b) if k not in before)}')
     serve.stop()
 
+    print('Cancel Now on the receiving handheld:')
+    a, b, serve, send = pair(base, 'theirs', ['big', 'moss'], slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    time.sleep(0.5)
+    t0 = time.time()
+    serve.say('close')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+    took = time.time() - t0
+    last = last_rows(send)
+    check(end and end[-1] == 'end\tstopped' and took < 8,
+          f'the sender is told, and ends stopped at once: {end and end[-1]} after {took:.1f} s')
+    check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
+          f"its rows are left: {last.get('Big Harbor')}, {last.get('Moss Knight')}")
+    check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None,
+          'the receiver closes once the sender heard, and listens again')
+    left = [str(q.relative_to(b)) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('Big Harbor.gba', 'Moss Knight.gba')]
+    check(not left, f'and the part there is deleted: {left}')
+    serve.stop()
+    send.stop()
+
     print('a share that is over closes by itself:')
     a, b, serve, env = pair(base, 'self', [], send=False, gone=1500)
     listening = lambda l, b: l is None and any(x == 'stage\tlistening' for x in b)
