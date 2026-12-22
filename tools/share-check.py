@@ -940,6 +940,48 @@ def rules_cases(base):
     check(right, f"each network's own broadcast address once, no other: {len(mine)} of this machine's {len(ifs)} IPv4 addresses" +
                  ('' if right else f': {mine} of {[(f[1], f[2:5], f[6]) for f in ifs]}'))
 
+    print('the sender at another address, as a cable put back the other way round gives it:')
+    out = subprocess.run([str(SEND), 'broadcasts'], capture_output=True, text=True).stdout.splitlines()
+    other = next((f[5] for f in (l.split('\t') for l in out if l.startswith('if\t')) if f[2] == '1' and f[3] == '0' and f[5] != '-'), None)
+    if not other:
+        print('     (this machine has no address but loopback: not shown here)')
+    else:
+        a, b, serve, send = pair(base, 'moved', ['big', 'moss'], slow=20)
+        asked(serve)
+        serve.say('take')
+        serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+        check('addr\t127.0.0.1' in serve.all, 'the page can say where the offer came from')
+        port = next((int(l.split('server on port ')[1]) for l in serve.err if 'server on port ' in l), 0)
+        ans = subprocess.run(['curl', '-sS', f'http://127.0.0.1:{port}/share/answer'], capture_output=True, text=True).stdout
+        token = next((l.split('\t')[1] for l in ans.splitlines() if l.startswith('token\t')), '')
+
+        def code(*args):
+            return subprocess.run(['curl', '-sS', '-o', '/dev/null', '-w', '%{http_code}', *args], capture_output=True, text=True).stdout
+
+        check(code(f'http://{other}:{port}/share/answer') == '403', 'another address is not this share\'s')
+        serve.say(f'peer {other}')
+        check(serve.until(lambda l, b: l == f'addr\t{other}', 5) is not None, 'told of the new address, the page says that one')
+        check(code(f'http://{other}:{port}/share/answer') == '403' and
+              code('-H', 'X-Share-Token: ' + 'f' * 32, f'http://{other}:{port}/share/answer') == '403' and
+              code(f'http://127.0.0.1:{port}/share/answer') == '403',
+              'told of the new address, a request from it without the token is refused, and the old address is none any more')
+        check(len(token) == 32 and code('-H', f'X-Share-Token: {token}', f'http://{other}:{port}/share/answer') == '200',
+              'with the token it is the share\'s')
+        send.say(f'addr {other}')
+        time.sleep(0.2)
+        serve.say('cut')
+        end = time.time() + 15
+        while time.time() < end and not any('goes on from byte' in l for l in send.err):
+            time.sleep(0.1)
+        check(any('goes on from byte' in l for l in send.err), 'the sender goes on there from the byte kept')
+        t0 = time.time()
+        serve.say('close')
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+        check(end and end[-1] == 'end\tstopped' and time.time() - t0 < 8,
+              f"and hears the receiver's Cancel Now there: {end and end[-1]} after {time.time() - t0:.1f} s")
+        serve.stop()
+        send.stop()
+
     print('a share that is over closes by itself:')
     a, b, serve, env = pair(base, 'self', [], send=False, gone=1500)
     listening = lambda l, b: l is None and any(x == 'stage\tlistening' for x in b)

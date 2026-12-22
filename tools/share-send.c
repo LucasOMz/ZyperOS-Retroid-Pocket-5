@@ -14,7 +14,7 @@
  * folders (share_send_paths), each PATH under CARD or, with a slash first,
  * as it is; "card2=DIR" is the second card's mount. Paths that are refused
  * print "refused WHY" and "end not-sent". A line on stdin: "stop" (after
- * this game), "cancel" (now). No SDL.
+ * this game), "cancel" (now), "addr ADDR" (the other one is there now). No SDL.
  *
  *     build-native/share-send broadcasts
  *
@@ -198,6 +198,10 @@ int main(int argc, char **argv)
 
 			if (r > 0) {
 				b[r] = '\0';
+				if (!strncmp(b, "addr ", 5)) {
+					b[strcspn(b, "\n")] = '\0';
+					share_send_addr(b + 5);
+				} else
 				if (strstr(b, "cancel")) share_send_stop(true);
 				else if (strstr(b, "stop")) share_send_stop(false);
 			}

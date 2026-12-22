@@ -7,7 +7,8 @@
  *
  * It listens (ZYPEROS_SHARE_PORT, else SHARE_PORT) and prints a line at each
  * change: "stage NAME", and while an offer is asked "row KIND STATE BYTES
- * TITLE PLACE" for each row and "take BYTES FREE", and "landed FOLDER FILE"
+ * TITLE PLACE" for each row and "take BYTES FREE", "addr ADDRESS" for where
+ * the offer came from, and "landed FOLDER FILE"
  * as a game is in, "item ROOT PLACE NAME" as a plain item is. "card2=DIR"
  * is a handheld with a second card in at DIR (its state in the file
  * ZYPEROS_CARDSLOT_STATE names, as a check writes it: src/card2.h).
@@ -19,7 +20,7 @@
  * answers false). A line
  * on stdin is its player or the network (what it shows is said again
  * after each): "take", "no",
- * "card N", "close", "stopafter" (Stop After This, here), "cut" (every connection ended, as a network that went
+ * "card N", "close", "stopafter" (Stop After This, here), "peer ADDR" (the sender is there now), "cut" (every connection ended, as a network that went
  * ends them), "away" and "back" (nothing answered meanwhile, as a handheld
  * out of range). No SDL. */
 #include <poll.h>
@@ -156,6 +157,8 @@ int main(int argc, char **argv)
 		}
 		/* What it shows, said once a change */
 		k += snprintf(now_said + k, sizeof now_said - (size_t)k, "stage\t%s\n", STAGE[share_recv_stage_now()]);
+		if (share_recv_stage_now() >= SR_OPENING)
+			k += snprintf(now_said + k, sizeof now_said - (size_t)k, "addr\t%s\n", share_recv_addr());
 		if (share_recv_stage_now() >= SR_ASKING) {
 			n = share_recv_rows(from, sizeof from, rows, 64, &take, &freeb);
 			for (int i = 0; i < n && k < (int)sizeof now_said - 400; i++)
@@ -182,6 +185,10 @@ int main(int argc, char **argv)
 			if (!strncmp(b, "card ", 5)) share_recv_card(atoi(b + 5));
 			if (!strncmp(b, "close", 5)) share_recv_close();
 			if (!strncmp(b, "stopafter", 9)) share_recv_stop_after();
+			if (!strncmp(b, "peer ", 5)) {
+				b[strcspn(b, "\n")] = '\0';
+				share_recv_peer(b + 5);
+			}
 			/* The launcher's say changed while the question is up */
 			if (!strncmp(b, "refuse ", 7) && g_nrefuse < 8) {
 				b[strcspn(b, "\n")] = '\0';

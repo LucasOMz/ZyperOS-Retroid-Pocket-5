@@ -241,6 +241,20 @@ void share_recv_listen(bool on, const char *self);
 void share_recv_tick(unsigned now_ms);
 bool share_recv_serving(void);
 share_recv_stage share_recv_stage_now(void);
+/* The address the offer in hand came from, "" with none: for the page to
+ * say which way it came, the cable or the network. After share_recv_peer,
+ * the address that said. */
+const char *share_recv_addr(void);
+/* The sender is at `addr` now (a cable pulled and put back the other way
+ * round gives its two ends new addresses): the share's own routes take it
+ * in place of the old one. The address alone proves nothing: where the one
+ * that named the offer is taken at its word, having nothing else to show
+ * yet, a request from an address said later is this share's only when it
+ * carries the share's token, which the sender has from Take Them on. So an
+ * offer still asked when its sender moves is not found again, and is made
+ * anew. Files were never taken by address: they need the session the token
+ * gave, and go on from the byte kept. */
+void share_recv_peer(const char *addr);
 /* The offer as the player sees it: who sends, the rows (games, then BIOS
  * files), what it takes and the card's room. Rows `max` at most; the count. */
 int  share_recv_rows(char *from, size_t fn, share_row *rows, int max,
@@ -343,6 +357,9 @@ typedef enum {
  * share_send_forget. */
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
                       const char *const *paths, int n, share_refusal *why);
+/* The other one is at `addr` now: the send's next request goes there, the
+ * file on its way from the byte kept */
+void share_send_addr(const char *addr);
 void share_send_now(share_send_view *out);
 /* Stop After This Game, or Cancel Now (its part deleted there) */
 void share_send_stop(bool now);

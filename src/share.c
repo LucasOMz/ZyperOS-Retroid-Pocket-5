@@ -445,6 +445,8 @@ static struct {
 	bool stopped;
 	bool ending, told;                       /* Cancel Now here while files moved: over, and
 	                                          * the server kept until the sender has heard */
+	bool peer_said;                          /* `addr` is one said later (share_recv_peer): taken
+	                                          * only with the token */
 	bool stop_after;                         /* Stop After This here: only the row in hand goes on */
 	int hand;                                /* that row, -1 for none */
 	/* Not Now: its sender's address, and since when it listens again */
@@ -497,7 +499,7 @@ static void recv_forget(void)
 	R.offer[0] = R.from[0] = R.addr[0] = '\0';
 	R.take = R.free = R.moved = 0;
 	R.ntake = 0;
-	R.stopped = R.ending = R.told = R.stop_after = false;
+	R.stopped = R.ending = R.told = R.stop_after = R.peer_said = false;
 	R.hand = -1;
 	memset(R.token, 0, sizeof R.token);
 }
@@ -1074,13 +1076,44 @@ static void route_answer(httpd_req *r)
 	free(b);
 }
 
+const char *share_recv_addr(void)
+{
+	return R.addr;
+}
+
+void share_recv_peer(const char *addr)
+{
+	if (R.stage < SR_OPENING || !addr || !*addr || !clean(addr) || strlen(addr) >= sizeof R.addr ||
+	    !strcmp(addr, R.addr))
+		return;
+	snprintf(R.addr, sizeof R.addr, "%s", addr);
+	R.peer_said = true;
+}
+
+/* Whether a request for the share's own routes is its sender's. The address
+ * that named the offer is taken at its word: it has nothing else to show
+ * before its offer is taken. An address said later (share_recv_peer) proves
+ * nothing by itself, so a request from it is the sender's only when it
+ * carries the share's token, which the sender has from Take Them on. */
+static bool share_peer(const httpd_req *r)
+{
+	const char *t = httpd_header(r, "X-Share-Token");
+	unsigned char diff = 0;
+
+	if (strcmp(httpd_peer(r), R.addr) != 0) return false;
+	if (!R.peer_said) return true;
+	if (!t || strlen(R.token) != 32 || strlen(t) != 32) return false;
+	for (int i = 0; i < 32; i++) diff |= (unsigned char)(t[i] ^ R.token[i]);
+	return diff == 0;
+}
+
 /* /share/...: from the handheld that named the offer alone */
 static void share_route(httpd_req *r, bool done)
 {
 	const char *m = httpd_method(r), *path = httpd_path(r);
 	char how[16];
 
-	if (strcmp(httpd_peer(r), R.addr) != 0) {
+	if (!share_peer(r)) {
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply_status(r, 403, "not this share's");
 		return;
@@ -1503,6 +1536,8 @@ static struct {
 	share_send_view v;
 	volatile int stop;              /* 1: after this game, 2: now */
 	bool over;                      /* the other one stopped the share itself */
+	char token[40];                 /* the share's, from the other one's answer on:
+	                                 * said with every request after it */
 	sfile *f;
 	int nf;
 	bool item[SHARE_GAMES + 8];     /* the rows that are plain items */
@@ -1620,6 +1655,22 @@ static bool send_all(int s, const void *b, size_t n)
 	return true;
 }
 
+void share_send_addr(const char *addr)
+{
+	if (!addr || !*addr || strlen(addr) >= sizeof S.addr) return;
+	pthread_mutex_lock(&S.mu);
+	snprintf(S.addr, sizeof S.addr, "%s", addr);
+	pthread_mutex_unlock(&S.mu);
+}
+
+/* The other one's address as it is now, for the send's thread */
+static void send_to(char addr[16])
+{
+	pthread_mutex_lock(&S.mu);
+	snprintf(addr, 16, "%s", S.addr);
+	pthread_mutex_unlock(&S.mu);
+}
+
 /* One request: its status, -1 when the other one was not reached or the
  * connection broke. A body from memory, or `len` bytes of `fd` from `off`
  * (each chunk counted into S.v.done for the screen); the reply's body into
@@ -1629,14 +1680,20 @@ static int http(const char *method, const char *path, const void *body, size_t b
 {
 	static char buf[1 << 16];
 	char head[XFER_PATH_MAX + 512], *reply = buf, *big = NULL;   /* a path as a link, and the rest */
-	int s = connect_to(S.addr, S.port), status = -1, hn;
+	char addr[16];
+	int s, status = -1, hn;
 	size_t got = 0, cap = sizeof buf;
 	ssize_t r;
 
 	if (out && outn) out[0] = '\0';
-	if (s < 0) return -1;
-	hn = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n%s%s%sContent-Length: %lld\r\n\r\n",
-	              method, path, S.addr, S.cookie[0] ? "Cookie: hare=" : "", S.cookie, S.cookie[0] ? "\r\n" : "",
+	/* Where the other one is now (share_send_addr) */
+	send_to(addr);
+	if ((s = connect_to(addr, S.port)) < 0) return -1;
+	/* The share's token with every request once it has it: what proves
+	 * this sender at an address the other one did not hear the offer from */
+	hn = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n%s%s%s%s%s%sContent-Length: %lld\r\n\r\n",
+	              method, path, addr, S.cookie[0] ? "Cookie: hare=" : "", S.cookie, S.cookie[0] ? "\r\n" : "",
+	              S.token[0] ? "X-Share-Token: " : "", S.token, S.token[0] ? "\r\n" : "",
 	              fd >= 0 ? len : (long long)blen);
 	if (hn < 0 || hn >= (int)sizeof head || !send_all(s, head, (size_t)hn)) goto out;
 	if (fd < 0 && blen && !send_all(s, body, blen)) goto out;
@@ -1850,13 +1907,15 @@ static void *send_run(void *arg)
 	for (tries = 0; tries < 10 && !open && S.stop != 2 && udp >= 0; tries++) {
 		unsigned t0 = now_ms();
 		unsigned long long bytes = 0;
+		char to[16];
 
 		for (int i = 0; i < S.nf; i++) bytes += S.f[i].size;
-		udp_say(udp, S.addr, share_port(), "OFFER", "%s\t%s\t%d\t%llu", S.offer, S.self, S.v.nrows, bytes);
+		send_to(to);
+		udp_say(udp, to, share_port(), "OFFER", "%s\t%s\t%d\t%llu", S.offer, S.self, S.v.nrows, bytes);
 		while (!open && now_ms() - t0 < 1000u) {
 			usleep(50 * 1000);
 			while ((n = udp_read(udp, buf, sizeof buf, fl, 8, from, &port)) >= 0) {
-				if (n < 2 || strcmp(from, S.addr) || strcmp(fl[1], S.offer)) continue;
+				if (n < 2 || strcmp(from, to) || strcmp(fl[1], S.offer)) continue;
 				if (!strcmp(fl[0], "OPEN") && n >= 3) { S.port = atoi(fl[2]); open = S.port > 0; }
 				if (!strcmp(fl[0], "BUSY")) tries = 10;
 			}
@@ -1879,6 +1938,7 @@ static void *send_run(void *arg)
 		char token[40];
 
 		snprintf(token, sizeof token, "%.*s", (int)strcspn(p + 6, "\n"), p + 6);
+		snprintf(S.token, sizeof S.token, "%s", token);
 		/* A line at a time: each file that goes and where ("put"), and
 		 * each row as the other one judged it ("row": its kind, the bytes
 		 * of it that go and where it lands) */
@@ -2002,6 +2062,7 @@ static bool send_begin(const char *self, const char *to_name, const char *addr)
 	S.cookie[0] = '\0';
 	S.stop = 0;
 	S.over = false;
+	S.token[0] = '\0';
 	if ((fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC)) < 0) return false;
 	if (read(fd, b, sizeof b) != (ssize_t)sizeof b) { close(fd); return false; }
 	close(fd);
