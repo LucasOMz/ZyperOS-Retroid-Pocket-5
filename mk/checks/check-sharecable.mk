@@ -7,15 +7,15 @@ CHECKS += check-sharecable
 #| round; the fed end's address that comes late waited for at the look's pace, never failed and
 #| never in a loop; the cable out while up (gone, what was done undone, up again when it is back
 #| and the address there again, another when the plug makes the other end give; an R36S's port, a
-#| host with nothing on it, starts again and waits), the other one's page closed, and the cable
-#| out before the other one was on it; a handheld with no cable ends, and no page open, doing
-#| nothing; leaving undoing exactly what was done on each end, once, and nothing when nothing was;
-#| a port that powers something that is no handheld (an accessory, a phone that shares its
-#| network, whose network is never asked for an address) and a fed end a computer feeds waiting
-#| and never up; two ends that would both give (the one usbrole refuses takes the fed end's job, a
-#| join begun undone first; a start the port refuses or a gadget that will not bind not tried
-#| again for that plug; two R36Ses both waiting); and the port looked at five times a second at
-#| most
+#| host with nothing on it, waits with nothing more done), the other one's page closed and opened
+#| again, and the cable out before the other one was on it; a handheld with no cable ends, and no
+#| page open, doing nothing; leaving undoing exactly what was done on each end, once, and nothing
+#| when nothing was; a port that powers something that is no handheld (an accessory, a phone that
+#| shares its network, whose network is never asked for an address; on a port that is a host
+#| already nothing done at all) and a fed end a computer feeds waiting and never up; two ends that
+#| would both give (the one usbrole refuses takes the fed end's job, a join begun undone first; a
+#| start the port refuses or a gadget that will not bind not tried again for that plug; two R36Ses
+#| both waiting); and the port looked at five times a second at most
 
 check-sharecable: build-native/sharecable-check
 	@./build-native/sharecable-check

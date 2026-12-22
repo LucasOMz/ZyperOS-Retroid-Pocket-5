@@ -36,6 +36,10 @@ static void begin(sharecable *c, const sharecable_port *p)
 	if (c->refused != SHARECABLE_END_NONE && (p->end != c->refused || p->plug != c->refused_plug))
 		c->refused = SHARECABLE_END_NONE;
 	if (p->end == SHARECABLE_END_NONE || c->refused != SHARECABLE_END_NONE) return;
+	/* A port that is a host already powers what is on it: a plug that asks
+	 * must be given power before anything can be on the bus, but here
+	 * nothing is done until what is on it is a handheld */
+	if (p->end == SHARECABLE_END_GIVES && !p->asks && !p->handheld) return;
 	if (p->end == SHARECABLE_END_GIVES) {
 		/* refused, nothing was done on the port */
 		if (!c->ops->join_start()) {

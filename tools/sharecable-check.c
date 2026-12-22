@@ -67,6 +67,7 @@ static void port_now(int i, sharecable_port *out)
 		out->handheld = !g_computer;
 	} else if (me->host || asks) {
 		out->end = SHARECABLE_END_GIVES;
+		out->asks = !me->host;
 		/* on its bus once it gives power and the other's gadget is bound */
 		out->handheld = g_cabled && me->host && o->gadget && !g_phone;
 	}
@@ -375,29 +376,48 @@ static void pulled(void)
 	CHECK(H[0].n[OP_JOIN_END] == 2 && H[1].n[OP_HOST_DOWN] == 2);
 
 	/* An R36S gives: its port stays a host with nothing on it, so the cable
-	 * out is the other's network gone; it starts again and waits, and is up
-	 * when the cable is back */
+	 * out is the other's network gone; what it did is undone and it waits,
+	 * nothing more done on its port, and is up when the cable is back */
 	world(true);
-	plug(-1);
 	pages(true, true);
+	run(2000);
+	CHECK(sharecable_now(&M[0]) == SHARECABLE_WAITING && untouched(0));
+	plug(-1);
 	run(1000);
 	CHECK(up_as(0, SHARECABLE_END_GIVES, B_LEASE, B_ADDR) && up_as(1, SHARECABLE_END_FED, B_ADDR, B_LEASE));
+	CHECK(H[0].n[OP_JOIN_START] == 1);
 	pull();
 	run(1000);
 	CHECK(sharecable_now(&M[1]) == SHARECABLE_GONE && H[1].n[OP_HOST_DOWN] == 1);
-	CHECK(sharecable_now(&M[0]) == SHARECABLE_COMING && H[0].n[OP_JOIN_END] == 1 && H[0].n[OP_JOIN_START] == 2);
+	CHECK(sharecable_now(&M[0]) == SHARECABLE_GONE && H[0].n[OP_JOIN_END] == 1 && !H[0].joined);
 	CHECK(no_addrs(0));
 	run(5000);
-	CHECK(H[0].n[OP_JOIN_START] == 2 && H[0].n[OP_JOIN_END] == 1);
+	CHECK(H[0].n[OP_JOIN_START] == 1 && H[0].n[OP_JOIN_END] == 1);
 	plug(-1);
 	run(1000);
 	CHECK(up_as(0, SHARECABLE_END_GIVES, B_LEASE, B_ADDR) && up_as(1, SHARECABLE_END_FED, B_ADDR, B_LEASE));
-	CHECK(sharecable_ups(&M[0]) == 2 && sharecable_ups(&M[1]) == 2);
-	/* The fed one's page closed: its gadget goes, and the giving end waits */
+	CHECK(sharecable_ups(&M[0]) == 2 && sharecable_ups(&M[1]) == 2 && H[0].n[OP_JOIN_START] == 2);
+	/* The fed one's page closed: its gadget goes, and the giving end waits
+	 * for it, on an R36S and on a Pixel 2 whose port stays the host for the
+	 * plug; its page open again, both are up */
 	pages(true, false);
 	run(1000);
 	CHECK(sharecable_now(&M[1]) == SHARECABLE_OFF && H[1].n[OP_HOST_DOWN] == 2);
-	CHECK(sharecable_now(&M[0]) == SHARECABLE_COMING && no_addrs(0));
+	CHECK(sharecable_now(&M[0]) == SHARECABLE_GONE && no_addrs(0) && H[0].n[OP_JOIN_END] == 2);
+	run(5000);
+	CHECK(H[0].n[OP_JOIN_START] == 2);
+	world(false);
+	plug(0);
+	pages(true, true);
+	run(1000);
+	pages(true, false);
+	run(5000);
+	CHECK(sharecable_now(&M[0]) == SHARECABLE_GONE && H[0].host && H[0].n[OP_JOIN_START] == 1 &&
+	      H[0].n[OP_JOIN_END] == 1);
+	pages(true, true);
+	run(1000);
+	CHECK(up_as(0, SHARECABLE_END_GIVES, B_LEASE, B_ADDR) && up_as(1, SHARECABLE_END_FED, B_ADDR, B_LEASE));
+	CHECK(H[0].n[OP_JOIN_START] == 2 && sharecable_ups(&M[0]) == 2);
 
 	/* The cable out before the other one was ever on it: the port made the
 	 * host for that plug gives no power any more, and what was begun for it
@@ -523,6 +543,20 @@ static void no_handheld(void)
 	run(10);
 	CHECK(H[0].n[OP_JOIN_END] == 1);
 
+	/* A port that is a host already, with a Wi-Fi adapter or a phone in it:
+	 * it is not this cable's, and nothing at all is done on it */
+	world(true);
+	H[1].ends = false;
+	H[1].gadget = true;
+	g_phone = true;
+	plug(-1);
+	pages(true, false);
+	run(20000);
+	CHECK(sharecable_now(&M[0]) == SHARECABLE_WAITING && untouched(0));
+	pages(false, false);
+	run(10);
+	CHECK(untouched(0));
+
 	/* The fed end, fed by a computer (where usbrole tells one from a
 	 * handheld): its gadget is bound, as it cannot know before, and it is
 	 * never said to be up */
@@ -543,7 +577,8 @@ static void no_handheld(void)
 /* Two ends that would both give: usbrole never gives power while power
  * comes in, so one is refused. Neither page is stuck: the refused one is
  * fed and takes the fed end's job; and two that can only give (two R36Ses)
- * both wait, for as long as their pages are open, and say nothing wrong. */
+ * both wait, for as long as their pages are open, with nothing done on
+ * either port. */
 static void both_give(void)
 {
 	/* Both ports see a plug that asks; the second end's look is from the
@@ -607,14 +642,13 @@ static void both_give(void)
 	plug(-1);
 	pages(true, true);
 	run(30000);
-	CHECK(sharecable_now(&M[0]) == SHARECABLE_COMING && sharecable_now(&M[1]) == SHARECABLE_COMING);
-	CHECK(H[0].n[OP_JOIN_START] == 1 && H[1].n[OP_JOIN_START] == 1);
-	CHECK(H[0].n[OP_JOIN_POLL] == 0 && H[1].n[OP_JOIN_POLL] == 0 && no_addrs(0) && no_addrs(1));
+	CHECK(sharecable_now(&M[0]) == SHARECABLE_WAITING && sharecable_now(&M[1]) == SHARECABLE_WAITING);
+	CHECK(untouched(0) && untouched(1) && no_addrs(0) && no_addrs(1));
 	CHECK(H[0].n[OP_PORT] <= 30000 / (int)SHARECABLE_LOOK_MS + 1);
-	/* B leaves either page: each undoes its own join */
+	/* B leaves either page, with nothing to undo */
 	pages(false, false);
 	run(10);
-	CHECK(H[0].n[OP_JOIN_END] == 1 && H[1].n[OP_JOIN_END] == 1);
+	CHECK(untouched(0) && untouched(1));
 }
 
 /* The port is looked at five times a second at most, whatever the pass's pace */

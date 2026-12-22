@@ -12,7 +12,10 @@
  *   the port gives power (a plug asks for it, or the port is a USB host
  *   already): it is made the host for that plug, once, and the other
  *   handheld's network gadget is met as the Link Cable's joiner meets it;
- *   the other one's address is the other end of the lease it gives.
+ *   the other one's address is the other end of the lease it gives. A port
+ *   that is a host already, with something else on it (a Wi-Fi adapter, a
+ *   DAC) or nothing, is left as it is: nothing is done on it before a
+ *   handheld is on its bus.
  *
  *   the port is fed with data: this one's own network gadget is bound, as
  *   the Link Cable's host binds it; its address is its own and the other
@@ -65,6 +68,8 @@ typedef struct {
 	bool           can;        /* this handheld has cable ends, and its port's state was read */
 	sharecable_end end;
 	unsigned       plug;       /* the plug's number, so a new plug is a new try; 0 none */
+	bool           asks;       /* the giving end: a plug asks for power the port does not
+	                            * give yet. False on a port that is a host already. */
 	bool           handheld;   /* the giving end: the device it powers says it is a ZyperOS
 	                            * handheld. The fed end: nothing says a computer feeds it. */
 } sharecable_port;

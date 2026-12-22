@@ -38,6 +38,7 @@ static void cop_port(sharecable_port *out)
 		out->plug = p->plug;
 		if (side == LINK_SIDE_GIVES) {
 			out->end = SHARECABLE_END_GIVES;
+			out->asks = !p->host;
 			out->handheld = plat_usb_handheld();
 		} else if (side == LINK_SIDE_TAKES) {
 			out->end = SHARECABLE_END_FED;
