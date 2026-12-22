@@ -415,6 +415,10 @@ en = Cancel\nand Play
 note = Shown while a game waits to start for the one on its way (%s) to finish.
 en = Finishing %s
 
+[share.stopping]
+note = Shown for a moment after Cancel and Play on the receiving handheld, while the other handheld is told that the games stopped. One word if the language allows. No period.
+en = Stopping
+
 [share.send_to_handheld]
 note = A row of a game's details, before Delete Game: send this game to another ZyperOS handheld. Title Case.
 en = Send to a Handheld

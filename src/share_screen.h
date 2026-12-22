@@ -93,7 +93,7 @@ bool share_shelf_due(void);
  * sending-back (going on after a break), sending-cable and receiving-cable
  * (over the USB-C cable), sent, stopped, receiving, receiving-held,
  * received, received-one, nothing, still-sending, still-receiving,
- * before-game, finishing, needs-wifi, wifi-first, busy-transfer, busy,
+ * before-game, finishing, stopping, needs-wifi, wifi-first, busy-transfer, busy,
  * pick-full, pick-not-this, popup-sent, popup-from; value-sending,
  * value-receiving, value-waiting and value-needs-wifi only the state, for
  * MENU's row (--menu "Share Games"). */

@@ -93,6 +93,14 @@ static struct {
 	bool hot_failed;            /* ...or did not come up, or went */
 	char code[LINK_CODE_LEN + 1];
 	bool recv_bg;               /* games come behind the shelf: their end is a pop-up */
+	/* Their end, kept as it is first seen: the engine keeps a share that
+	 * is over SHARE_GONE_MS and no longer */
+	bool recv_ended;
+	int recv_end_in;
+	char recv_end_from[SHARE_NAME_MAX];
+	/* Stopped from here (Stop After This Game, Cancel Now): its server
+	 * stays for the sender to hear it, and the engine closes it */
+	bool recv_own_end;
 	bool recv_held;             /* the last pass saw SR_HELD */
 	unsigned long long recv_done, rate_done;
 	unsigned rate_at, recv_rate;
@@ -566,7 +574,11 @@ void share_tick(app *a, bool home)
 	 * on the USB-C cable only on Receive's page, as on its own network;
 	 * never while File Transfer has the server (one server a process), nor
 	 * while this one sends. The second card's place is the server's to make
-	 * as it starts for an offer (hare_start), so it is told before each. */
+	 * as it starts for an offer (hare_start reads hare_set_card2 and lays
+	 * File Transfer's roots again, card2 among them; hare_stop forgets it),
+	 * so the server is told on every pass that waits for one, as File
+	 * Transfer's open tells it: a path under card2 has no root otherwise.
+	 * The roots share_recv_init laid at the start are the system card's. */
 	rs = share_recv_stage_now();
 	if (rs <= SR_LISTENING && !g_xs.on)
 		hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL, NULL);
@@ -648,7 +660,17 @@ void share_tick(app *a, bool home)
 
 	/* A session at its end that no page shows and that does not go on
 	 * behind the shelf: closed, its server with it */
-	if (rs == SR_DONE && !G.recv_bg && !G.pages) {
+	if (rs <= SR_LISTENING) G.recv_own_end = false;
+	/* Games that came behind the shelf, at their end: what the home will
+	 * say of it is kept now, on whichever pass sees it first */
+	if (rs == SR_DONE && G.recv_bg && !G.recv_ended) {
+		share_row rows[1];
+
+		G.recv_ended = true;
+		recv_counts(&G.recv_end_in);
+		share_recv_rows(G.recv_end_from, sizeof G.recv_end_from, rows, 1, NULL, NULL);
+	}
+	if (rs == SR_DONE && !G.pages && !G.recv_own_end && (!G.recv_bg || G.recv_ended)) {
 		share_recv_close();
 		rs = share_recv_stage_now();
 	}
@@ -666,23 +688,18 @@ void share_tick(app *a, bool home)
 		return;
 	}
 	if (G.recv_bg && !recv_moving(rs)) {
-		char from[SHARE_NAME_MAX] = "", line[160];
-		int in = 0;
+		char line[160];
+		int in = G.recv_ended ? G.recv_end_in : 0;
 
-		G.recv_bg = false;
-		if (rs == SR_DONE) {
-			share_row rows[1];
-
-			recv_counts(&in);
-			share_recv_rows(from, sizeof from, rows, 1, NULL, NULL);
-			share_recv_close();
-		}
+		G.recv_bg = G.recv_ended = false;
 		if (G.hot) {
+			/* The network it made ends now, and the session on it */
+			if (share_recv_serving()) share_recv_close();
 			wait_panel(a, T(S_SHARE_ROW), T(S_LINK_STOPPING));
 			own_stop();
 		}
 		if (in > 0) {
-			snprintf(line, sizeof line, TN(S_SHARE_GAMES_FROM, in), in, from);
+			snprintf(line, sizeof line, TN(S_SHARE_GAMES_FROM, in), in, G.recv_end_from);
 			uisound_play(DS_SOUND_REWARD);
 			ds_pop_say(UI_GLYPH_RECEIVE, line, now);
 			redraw_now();
@@ -1228,15 +1245,15 @@ static int still_ask(app *a, const still_tile *tiles, int n, str_id b_word)
 	return choice;
 }
 
-/* The tiles of each end. The receiving end has no Stop After This Game:
- * only the one that sends can say which game is its last. */
+/* The tiles of each end: the same three */
 static const still_tile STILL_SEND[3] = {
 	{ S_SHARE_TILE_KEEP_GOING, S_SHARE_KEEP_GOING_SAYS, UI_GLYPH_ARROWS },
 	{ S_SHARE_TILE_STOP_AFTER, S_SHARE_STOP_AFTER_SAYS, UI_GLYPH_FINISH },
 	{ S_SHARE_TILE_CANCEL_NOW, S_SHARE_CANCEL_NOW_SAYS_SENDER, UI_GLYPH_CANCEL },
 };
-static const still_tile STILL_RECV[2] = {
+static const still_tile STILL_RECV[3] = {
 	{ S_SHARE_TILE_KEEP_GOING, S_SHARE_KEEP_GOING_SAYS, UI_GLYPH_ARROWS },
+	{ S_SHARE_TILE_STOP_AFTER, S_SHARE_STOP_AFTER_SAYS, UI_GLYPH_FINISH },
 	{ S_SHARE_TILE_CANCEL_NOW, S_SHARE_CANCEL_NOW_SAYS, UI_GLYPH_CANCEL },
 };
 static const still_tile GAME_SEND[3] = {
@@ -1244,8 +1261,9 @@ static const still_tile GAME_SEND[3] = {
 	{ S_SHARE_TILE_PLAY_AFTER, S_SHARE_PLAY_AFTER_SAYS, UI_GLYPH_PLAY },
 	{ S_SHARE_TILE_CANCEL_PLAY, S_SHARE_CANCEL_NOW_SAYS_SENDER, UI_GLYPH_CANCEL },
 };
-static const still_tile GAME_RECV[2] = {
+static const still_tile GAME_RECV[3] = {
 	{ S_SHARE_TILE_NOT_NOW, S_SHARE_NOT_NOW_SAYS, UI_GLYPH_ARROWS },
+	{ S_SHARE_TILE_PLAY_AFTER, S_SHARE_PLAY_AFTER_SAYS, UI_GLYPH_PLAY },
 	{ S_SHARE_TILE_CANCEL_PLAY, S_SHARE_CANCEL_NOW_SAYS, UI_GLYPH_CANCEL },
 };
 
@@ -1258,7 +1276,9 @@ static bool send_over(void)
 }
 
 /* The receiving end's Cancel Now: the page keeps what it showed, the rows
- * not in marked as stayed, since the engine forgets the offer as it closes */
+ * not in marked as stayed. The part of the game on its way is deleted at
+ * once and the sender told; the engine closes the session when it has
+ * heard, or after SHARE_HELD_MS out of reach (share_recv_close). */
 static void recv_cancel(prog_view *keep)
 {
 	int i;
@@ -1268,6 +1288,7 @@ static void recv_cancel(prog_view *keep)
 		if (keep->rows[i].state == SF_MOVING || keep->rows[i].state == SF_WAIT) keep->rows[i].state = SF_LEFT;
 	keep->cur = -1;
 	keep->stage = PG_DONE;
+	G.recv_own_end = true;
 	share_recv_close();
 }
 
@@ -1296,6 +1317,10 @@ static void progress_page(app *a, bool sender)
 		tick_theme(a);
 		if (!frozen) prog_now(v, sender);
 		end = v->stage >= PG_DONE;
+		/* From its end on the page shows its own copy of the rows and the
+		 * totals: the engine forgets a share that is over by itself
+		 * (SHARE_GONE_MS), and at once when it is closed */
+		if (end) frozen = true;
 		if (end && !said) {
 			int in = 0;
 
@@ -1314,12 +1339,16 @@ static void progress_page(app *a, bool sender)
 
 			uisound_play(DS_SOUND_ACCEPT);
 			c = sender ? still_ask(a, STILL_SEND, 3, S_KEYHINT_KEEP_GOING)
-			           : still_ask(a, STILL_RECV, 2, S_KEYHINT_KEEP_GOING);
+			           : still_ask(a, STILL_RECV, 3, S_KEYHINT_KEEP_GOING);
 			if (!a->running) break;
 			if (c == 0 || c == -1) { behind = true; break; }
 			if (sender && c == 1) share_send_stop(false);
 			if (sender && c == 2) share_send_stop(true);
 			if (!sender && c == 1) {
+				G.recv_own_end = true;
+				share_recv_stop_after();
+			}
+			if (!sender && c == 2) {
 				recv_cancel(v);
 				frozen = true;
 			}
@@ -1360,8 +1389,12 @@ static void progress_page(app *a, bool sender)
 		share_send_now(&G.sv);
 		send_net_end();
 	} else {
-		if (!frozen) share_recv_close();
+		/* Its end is on the page's own copy: the session is let go. One
+		 * stopped from here stays for the sender to hear of it, and the
+		 * engine closes it; unless the network it is on ends now. */
+		if (share_recv_stage_now() == SR_DONE && (!G.recv_own_end || G.hot)) share_recv_close();
 		if (G.hot) {
+			if (share_recv_serving()) share_recv_close();
 			wifi_back_shown(a, T(S_SHARE_RECEIVE));
 			own_stop();
 		}
@@ -1397,15 +1430,55 @@ bool share_before_game(app *a)
 		return true;
 	}
 	G.pages++;
-	c = sender ? still_ask(a, GAME_SEND, 3, S_KEYHINT_NOT_NOW) : still_ask(a, GAME_RECV, 2, S_KEYHINT_NOT_NOW);
+	c = sender ? still_ask(a, GAME_SEND, 3, S_KEYHINT_NOT_NOW) : still_ask(a, GAME_RECV, 3, S_KEYHINT_NOT_NOW);
 	G.pages--;
 	if (!a->running) return false;
 	if (c == 0 || c == -1) return false;
 	if (c != -2 && !sender) {
-		prog_view keep;
+		/* Play after this game: nothing new starts, and this waits for the
+		 * one on its way to be in, B going back with it still to end.
+		 * Cancel and play: its part deleted at once, and this waits for the
+		 * sender to have heard it, as long as the engine does. Either way
+		 * no session is left open under the game. */
+		static prog_view keep;
+		lp_view v = { 0 };
+		char big[SHARE_TITLE_MAX + 64];
+		int lv = panel_open();
+		bool back = false;
+		float k;
 
-		recv_cancel(&keep);
-		G.recv_bg = false;
+		G.recv_own_end = true;
+		if (c == 1) share_recv_stop_after();
+		else recv_cancel(&keep);
+		G.pages++;
+		for (;;) {
+			page_key pk = page_input(a);
+			share_recv_stage rs;
+
+			if (pk == PK_GONE) { back = true; break; }
+			tick_theme(a);
+			rs = share_recv_stage_now();
+			if (c == 1 ? !recv_moving(rs) : rs != SR_DONE) break;
+			if (pk == PK_B && c == 1) {
+				uisound_play(DS_SOUND_BACK);
+				back = true;
+				break;
+			}
+			if (!panel_frame(a, lv, &k)) continue;
+			if (c == 1) snprintf(big, sizeof big, T(S_SHARE_FINISHING), game);
+			else snprintf(big, sizeof big, "%s", T(S_SHARE_STOPPING));
+			v.big = big;
+			v.dots = true;
+			v.legend = c == 1 ? legend1("B", S_KEYHINT_BACK_TO_SHELF) : NULL;
+			lp_draw(a, T(S_SHARE_STILL_MOVING), &v, k, true);
+			ui_frame_rest(8);
+		}
+		G.pages--;
+		panel_close(a, lv, !a->running);
+		page_flush(a);
+		if (back || !a->running) return false;
+		if (share_recv_serving()) share_recv_close();
+		G.recv_bg = G.recv_ended = false;
 	} else if (c != -2) {
 		/* Play after this game: nothing new starts, and this waits for the
 		 * one on its way, B going back with it still to end. Cancel and
@@ -1600,7 +1673,11 @@ static bool offer_page(app *a)
 			break;
 		} else if (pk == PK_A) {
 			/* Take Them: not while a copy here is still compared with
-			 * the one offered, and not when nothing would come */
+			 * the one offered, and not when nothing would come. The
+			 * engine asks each place again as it takes: where one is no
+			 * place any more it takes nothing and judges the rows again,
+			 * which the next pass reads and draws (offer_now), so the
+			 * question never keeps rows that are no longer the offer. */
 			if (!b.checking && share_recv_take()) {
 				uisound_play(DS_SOUND_ACCEPT);
 				taken = true;
@@ -1640,8 +1717,8 @@ static void ended_finish(app *a, const char *heading)
 	share_recv_stage rs = share_recv_stage_now();
 
 	if (G.recv_bg && !recv_moving(rs)) {
-		G.recv_bg = false;
-		if (rs == SR_DONE) share_recv_close();
+		G.recv_bg = G.recv_ended = false;
+		if (share_recv_serving()) share_recv_close();
 		if (G.hot) {
 			wifi_back_shown(a, heading);
 			own_stop();
@@ -2759,7 +2836,7 @@ bool share_shot(app *a, const char *k)
 		to_draw(a, &tv, 1.0f, false);
 		return true;
 	}
-	if (!strcmp(k, "to-joining") || !strcmp(k, "asking") || !strcmp(k, "finishing")) {
+	if (!strcmp(k, "to-joining") || !strcmp(k, "asking") || !strcmp(k, "finishing") || !strcmp(k, "stopping")) {
 		lp_view v = { 0 };
 
 		v.dots = true;
@@ -2776,8 +2853,13 @@ bool share_shot(app *a, const char *k)
 			snprintf(big, sizeof big, T(S_SHARE_FINISHING), "Ember Vale");
 			v.legend = legend1("B", S_KEYHINT_BACK_TO_SHELF);
 		}
+		if (!strcmp(k, "stopping")) {
+			snprintf(big, sizeof big, "%s", T(S_SHARE_STOPPING));
+			v.legend = NULL;
+		}
 		v.big = big;
-		lp_draw(a, T(!strcmp(k, "finishing") ? S_SHARE_STILL_MOVING : S_SHARE_SEND_TO), &v, 1.0f, false);
+		lp_draw(a, T(!strcmp(k, "finishing") || !strcmp(k, "stopping") ? S_SHARE_STILL_MOVING : S_SHARE_SEND_TO), &v,
+		        1.0f, false);
 		return true;
 	}
 	if (!strcmp(k, "receive") || !strcmp(k, "receive-own") || !strcmp(k, "receive-starting") ||
@@ -2835,7 +2917,7 @@ bool share_shot(app *a, const char *k)
 			prog_draw(a, &pv, anim_now());
 			ui_scrim(a->r, 0);
 			if (sender) still_show(a, STILL_SEND, 3, 1, true, "Ember Vale", S_KEYHINT_KEEP_GOING);
-			else still_show(a, STILL_RECV, 2, 1, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
+			else still_show(a, STILL_RECV, 3, 1, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
 		}
 		return true;
 	}
