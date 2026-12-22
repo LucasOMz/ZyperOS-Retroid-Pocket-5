@@ -33,6 +33,13 @@ void share_end(void);
 /* Games are offered or move, or Receive's own network is up: File Transfer,
  * which has one server and one hotspot with it, waits (says so on A) */
 bool share_busy(void);
+/* It has the radio for itself (its own network, another handheld's, or a
+ * scan for one): Developer Mode's SSH over Wi-Fi and the handheld's name
+ * end meanwhile, as on the Link Cable's network (link_holds_radio) */
+bool share_holds_radio(void);
+/* Its server has an offer or games on their way: the main loop comes round
+ * for them as it does for File Transfer's files, never resting long */
+bool share_polls(void);
 
 /* MENU's row: its value (NULL for none), whether it is live, and A. True
  * when MENU closes for it: Send's pick mode is the shelf's own. */
@@ -76,6 +83,7 @@ bool share_shelf_due(void);
  * to-list, to-joining, asking, said-no, no-answer, join-failed, receive,
  * receive-own, receive-starting, own-failed, offer, offer-card (two cards,
  * the cursor on Card), offer-more (more rows than fit, one without room),
+ * offer-refused (a port and a program under Bios: Not taken here),
  * sending, sending-held, sending-back (going on after a break), sent,
  * stopped, receiving, receiving-held, received, received-one, nothing,
  * still-sending, still-receiving, before-game, finishing, needs-wifi,

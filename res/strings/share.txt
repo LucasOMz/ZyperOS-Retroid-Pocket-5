@@ -192,6 +192,10 @@ en = Checking
 note = A game's value in the offer: this handheld's card has no room for it. Starts with a capital.
 en = No room
 
+[share.not_taken]
+note = A row's value in the offer and on the page while games move: this handheld has no place for it (a system it does not have, a file it does not take), so nothing of it comes. Starts with a capital.
+en = Not taken here
+
 [share.bios_row]
 note = A row of the offer and of the page while games move: a BIOS file that goes along (%s, its file name). BIOS is a name.
 en = BIOS: %s

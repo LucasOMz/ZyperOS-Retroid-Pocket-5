@@ -54,6 +54,12 @@
 #define PROG_ROWS  5
 #define OFFER_ROWS 4
 #define ALL_ROWS   (SHARE_GAMES + 8)
+/* 1 once src/share.h has share_recv_cfg's place_ok and the row kind
+ * SG_REFUSED: the engine then asks recv_place_ok for every file of an offer
+ * and refuses a row alone. Until then the screen judges a row by what it
+ * says of itself (its folder, a BIOS file's name), and an offer with a row
+ * that has no place here cannot be taken at all. */
+#define SHARE_ENGINE_PLACES 0
 
 /* ---- what is kept between passes ----------------------------------------- */
 
@@ -134,18 +140,39 @@ static bool send_moving(share_send_stage s) { return s == SS_MOVING || s == SS_H
 
 /* ---- the receiving end's card -------------------------------------------- */
 
+/* Every system this handheld has, the ones with no game yet too (the
+ * home's list leaves those out): read from systems.cfg the first time an
+ * offer needs it, with the folders the shelves read, as File Transfer reads
+ * its own */
+static systems_cfg g_sys;
+static int g_sys_read;      /* 0 not yet, 1 read, -1 could not */
+
+static const systems_cfg *all_systems(void)
+{
+	char path[LIB_PATH];
+
+	if (!g_sys_read) {
+		snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
+		g_sys_read = cfg_load_systems(path, &g_sys) ? 1 : -1;
+		if (g_sys_read > 0) shelf_folders_apply(&g_sys);
+	}
+	return g_sys_read > 0 ? &g_sys : NULL;
+}
+
 /* The system a folder of games is, by its own folder's name or one of its
  * EmulationStation names in any case, as the shelves read a second card
- * ("psx", "Roms/PS1"): the sender names the folder its game is in */
+ * ("psx", "Roms/PS1"): the sender names the folder its game is in. NULL
+ * for a name that is no system's. */
 static const system_cfg *sys_of_folder(const char *folder)
 {
-	app *a = G.a;
+	const systems_cfg *all = all_systems();
 	int i, k;
 
-	for (i = 0; a && i < a->sys.count; i++)
-		if (a->sys.systems[i].folder[0] && !strcmp(a->sys.systems[i].folder, folder)) return &a->sys.systems[i];
-	for (i = 0; a && i < a->sys.count; i++) {
-		const system_cfg *s = &a->sys.systems[i];
+	if (!all || !folder || !*folder) return NULL;
+	for (i = 0; i < all->count; i++)
+		if (all->systems[i].folder[0] && !strcmp(all->systems[i].folder, folder)) return &all->systems[i];
+	for (i = 0; i < all->count; i++) {
+		const system_cfg *s = &all->systems[i];
 		char es[CFG_STR];
 
 		if (!s->folder[0]) continue;
@@ -154,6 +181,135 @@ static const system_cfg *sys_of_folder(const char *folder)
 			if (!strcasecmp(es, folder)) return s;
 	}
 	return NULL;
+}
+
+/* WHERE ANOTHER HANDHELD MAY PUT A GAME is this one's to say, never the
+ * sender's. A system of games alone: none for a name that is no system's
+ * here, and none for Ports, PortMaster's, a system a program of its own
+ * runs (is_port: their folders hold scripts and programs the launcher
+ * starts) or MP4's. The same rule the sending end keeps (share_can_send). */
+static const system_cfg *games_system(const char *folder)
+{
+	const system_cfg *s = sys_of_folder(folder);
+
+	if (!s || !s->folder[0] || is_mp4(s) || is_port(s)) return NULL;
+	return s;
+}
+
+/* A name some system lists as a BIOS file it reads (systems.cfg's disc and
+ * type BIOS, the lists the sending end finds them by), exactly: never
+ * another file under Bios, where a player's own programs are too (PICO-8's) */
+static bool bios_name(const char *rel)
+{
+	const systems_cfg *all = all_systems();
+	int i;
+
+	if (!all || !rel || !*rel) return false;
+	for (i = 0; i < all->count; i++) {
+		const system_cfg *s = &all->systems[i];
+		char names[CFG_STR * 2 + 2], *p, *save = NULL;
+
+		snprintf(names, sizeof names, "%s,%s", s->disc_bios, s->type_bios);
+		for (p = strtok_r(names, ",", &save); p; p = strtok_r(NULL, ",", &save))
+			if (!strcmp(p, rel)) return true;
+	}
+	return false;
+}
+
+/* A name with no part that begins with a dot */
+static bool no_dot_part(const char *rel)
+{
+	return rel[0] != '.' && !strstr(rel, "/.");
+}
+
+static const char *ext_of(const char *rel)
+{
+	const char *slash = strrchr(rel, '/'), *dot = strrchr(slash ? slash + 1 : rel, '.');
+
+	return dot && dot[1] ? dot + 1 : NULL;
+}
+
+/* A file under a system's folder, `rest` below it. A finished cover or
+ * video in .media, by those two kinds alone. A game's own file (`game`):
+ * anywhere else that is no dot name and none of the lists the launcher
+ * itself reads there (EmulationStation's gamelist.xml), since a disc's
+ * tracks and a game kept as a folder are files of any kind beside the one
+ * that starts it. A plain file: of a kind the system takes. */
+static bool system_file_ok(const system_cfg *s, const char *rest, bool game)
+{
+	const char *base = strrchr(rest, '/'), *ext = ext_of(rest);
+	int k;
+
+	base = base ? base + 1 : rest;
+	if (!*rest) return false;
+	if (!strncmp(rest, ".media/", 7)) {
+		const char *name = rest + 7;
+
+		return *name && name[0] != '.' && !strchr(name, '/') && ext && (!strcmp(ext, "png") || !strcmp(ext, "mp4"));
+	}
+	if (!no_dot_part(rest) || !strcasecmp(base, "gamelist.xml")) return false;
+	if (game) return true;
+	if (!ext) return false;
+	if (s->exts[0] && lib_ext_allowed(ext, s->exts)) return true;
+	for (k = 0; k < s->ntakes; k++)
+		if (s->takes[k].exts[0] && lib_ext_allowed(ext, s->takes[k].exts)) return true;
+	return false;
+}
+
+/* share_recv_cfg's place_ok: whether a share may write the file at
+ * `page_path` (File Transfer's page path), a game's file or a plain one's or
+ * a BIOS row's. A system's folder by the rule above, on either card; a BIOS
+ * file by its name; anything under Received; and nothing else. */
+static bool recv_place_ok(const char *page_path, bool game)
+{
+	char folder[CFG_STR];
+	const char *p = page_path, *slash;
+
+	if (!p) return false;
+	if (!strncmp(p, "received/", 9)) return p[9] != '\0';
+	if (!strncmp(p, "bios/", 5)) return !game && bios_name(p + 5);
+	if (!strncmp(p, "card2/", 6)) {
+		/* The second card's games root, as recv_dest names it, then the
+		 * system's folder there */
+		char shown[LIB_PATH];
+		size_t n;
+
+		p += 6;
+		card2_root_shown(card2_game_root(P_ROMS, 1), card2_mount_path(), shown, sizeof shown);
+		n = strlen(shown);
+		if (n) {
+			if (strncmp(p, shown, n) || p[n] != '/') return false;
+			p += n + 1;
+		}
+	} else if (!strncmp(p, "roms/", 5)) {
+		p += 5;
+	} else {
+		return false;
+	}
+	slash = strchr(p, '/');
+	if (!slash || slash == p || (size_t)(slash - p) >= sizeof folder) return false;
+	snprintf(folder, sizeof folder, "%.*s", (int)(slash - p), p);
+	{
+		const system_cfg *s = games_system(folder);
+
+		return s && system_file_ok(s, slash + 1, game);
+	}
+}
+
+/* A row with no place on this handheld: "Not taken here" */
+static bool row_refused(const share_row *r)
+{
+#if SHARE_ENGINE_PLACES
+	return r->kind == SG_REFUSED;
+#else
+	char path[SHARE_TITLE_MAX + 8];
+
+	if (r->kind == SG_BIOS) {
+		snprintf(path, sizeof path, "bios/%s", r->title);
+		return !recv_place_ok(path, false);
+	}
+	return !games_system(r->folder);
+#endif
 }
 
 static bool second_card_in(void)
@@ -167,20 +323,23 @@ static bool second_card_in(void)
  * File Transfer's page names the place. The System Card: the folder its
  * shelf reads. The Second Card: its games root there and the folder the
  * system's shelf reads on it (src/card2lib.h), the system's own name where
- * it has none yet. */
+ * it has none yet. False for a folder no system of games has here. */
 static bool recv_dest(const char *folder, int card, char *out, size_t n)
 {
-	const system_cfg *s = sys_of_folder(folder);
+	const system_cfg *s = games_system(folder);
 
+	/* No place for a folder that is no system of games here: the path is
+	 * made of this handheld's own names, never of the sender's word */
+	if (!s) return false;
 	if (card == 1 && second_card_in()) {
 		char shown[LIB_PATH];
-		const char *f = s ? card2_game_folder(s->tag, s->folder, 1) : folder;
+		const char *f = card2_game_folder(s->tag, s->folder, 1);
 
 		card2_root_shown(card2_game_root(P_ROMS, 1), card2_mount_path(), shown, sizeof shown);
 		if (shown[0]) return snprintf(out, n, "card2/%s/%s", shown, f) < (int)n;
 		return snprintf(out, n, "card2/%s", f) < (int)n;
 	}
-	return snprintf(out, n, "roms/%s", s ? s->folder : folder) < (int)n;
+	return snprintf(out, n, "roms/%s", s->folder) < (int)n;
 }
 
 static bool recv_free(int card, unsigned long long *bytes)
@@ -211,7 +370,13 @@ bool share_shelf_due(void)
 
 void share_start(app *a)
 {
-	share_recv_cfg cfg = { P_ROMS, P_CARD, P_SHARED, P_WEB, recv_dest, recv_free, recv_landed };
+	share_recv_cfg cfg = {
+		.roms = P_ROMS, .card = P_CARD, .shared = P_SHARED, .web = P_WEB,
+		.dest = recv_dest, .free = recv_free, .landed = recv_landed,
+#if SHARE_ENGINE_PLACES
+		.place_ok = recv_place_ok,
+#endif
+	};
 
 	G.a = a;
 	G.sv.cur = -1;
@@ -261,9 +426,27 @@ bool share_busy(void)
 	return !G.shot && (share_recv_serving() || G.sv.stage != SS_IDLE || G.hot);
 }
 
+/* Share Games has the radio for itself: its own network is up (or
+ * starting), it is on another handheld's, or it scans for one. Developer
+ * Mode's SSH over Wi-Fi and the handheld's name end meanwhile, as they do
+ * on the Link Cable's network (link_holds_radio): that network's password
+ * is four digits, which keeps a stranger's games out only as far as the yes
+ * on the offer does - a transfer still needs Take Them, and the server
+ * takes only what was taken - so nothing else of the handheld is on it. */
+bool share_holds_radio(void)
+{
+	return G.hot || G.joined || G.looked;
+}
+
+bool share_polls(void)
+{
+	return !G.shot && share_recv_serving();
+}
+
 static void progress_page(app *a, bool sender);
 static bool offer_page(app *a);
 static int recv_counts(int *games_in);
+static int moving_pct(bool *sender, bool *held);
 
 void share_tick(app *a, bool home)
 {
@@ -337,11 +520,29 @@ void share_tick(app *a, bool home)
 		G.send_held = false;
 	}
 	/* Auto Off waits while games move, as it waits for File Transfer's
-	 * files (src/taskhold.h): said each pass it holds */
-	if (recv_moving(rs) || send_moving(G.sv.stage) || rs == SR_ASKING || G.sv.stage == SS_ASKING)
+	 * files (src/taskhold.h), and while this one asks another: said each
+	 * pass it holds. Not for an offer that waits for its answer here:
+	 * another handheld asking does not keep this one on. */
+	if (recv_moving(rs) || send_moving(G.sv.stage) || G.sv.stage == SS_ASKING)
 		task_note(TASK_TRANSFER, now);
-	if (recv_moving(rs) || send_moving(G.sv.stage)) redraw_now();
+	/* The top bar's mark and MENU's row follow how far they are */
+	{
+		static int shown = -1;
+		bool sender = false, held = false;
+		int pct = moving_pct(&sender, &held);
 
+		if (pct != shown) {
+			shown = pct;
+			redraw_now();
+		}
+	}
+
+	/* A session at its end that no page shows and that does not go on
+	 * behind the shelf: closed, its server with it */
+	if (rs == SR_DONE && !G.recv_bg && !G.pages) {
+		share_recv_close();
+		rs = share_recv_stage_now();
+	}
 	if (!home || G.pages) return;
 	/* On the home itself: another handheld's offer asked, and what moved
 	 * behind the shelf said as it ends */
@@ -399,6 +600,17 @@ void share_tick(app *a, bool home)
 
 static char g_value[64];
 
+/* `done` of `total` in percent, 0 to 100, whatever sizes the other one
+ * names (no product of two of its numbers) */
+static int pct_of(unsigned long long done, unsigned long long total)
+{
+	unsigned long long one = total / 100;
+
+	if (!total) return 0;
+	if (done >= total) return 100;
+	return one ? (int)(done / one > 100 ? 100 : done / one) : (int)(done * 100 / total);
+}
+
 /* How far the games moving are, 0 to 100; -1 when none move */
 static int moving_pct(bool *sender, bool *held)
 {
@@ -407,7 +619,7 @@ static int moving_pct(bool *sender, bool *held)
 	if (send_moving(G.sv.stage)) {
 		*sender = true;
 		*held = G.sv.stage == SS_HELD;
-		return G.sv.total ? (int)(G.sv.done * 100 / G.sv.total) : 0;
+		return pct_of(G.sv.done, G.sv.total);
 	}
 	if (recv_moving(rs)) {
 		unsigned long long take = 0;
@@ -415,7 +627,7 @@ static int moving_pct(bool *sender, bool *held)
 		share_recv_rows(NULL, 0, NULL, 0, &take, NULL);
 		*sender = false;
 		*held = rs == SR_HELD;
-		return take ? (int)(G.recv_done * 100 / take) : 0;
+		return pct_of(G.recv_done, take);
 	}
 	return -1;
 }
@@ -653,6 +865,19 @@ static void rate_text(unsigned rate, char *out, size_t n)
 	snprintf(out, n, T(S_SHARE_RATE), num);
 }
 
+/* The page's heading: who it goes to or comes from, and at the end what
+ * came of it */
+static void prog_heading(const prog_view *v, char *out, size_t n)
+{
+	int in = 0, games = prog_games(v, &in);
+
+	if (v->stage < PG_DONE) snprintf(out, n, T(v->sender ? S_SHARE_SENDING_TO : S_SHARE_FROM), v->other);
+	else if (v->sender && v->stage == PG_DONE) snprintf(out, n, T(S_SHARE_SENT_TO), v->other);
+	else if (v->sender) snprintf(out, n, T(S_SHARE_STOPPED), in, games);
+	else if (in) snprintf(out, n, TN(S_SHARE_GAMES_IN, in), in);
+	else snprintf(out, n, "%s", T(S_SHARE_NOTHING_CAME));
+}
+
 /* The page, on the ground with Zyper beside its heading (src/ds/page.h):
  * the heading and what is under it, a row a game in the page's body, the
  * window following the one that moves, a bar for them all under the rows,
@@ -665,7 +890,7 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 	const int row_h = DS_LINE_MENU, bar_w = DS_SCALE_MIN_W, pad = DS_GRID_GAP;
 	const bool end = v->stage >= PG_DONE, held = v->stage == PG_HELD;
 	char head[160], sub[200], line[240], sz[24], way[96];
-	int shown[ALL_ROWS], ns = 0, at = -1, from, i, in = 0, games = prog_games(v, &in);
+	int shown[ALL_ROWS], ns = 0, at = -1, from, i, in = 0;
 	ui_glyph mark = UI_GLYPH_COUNT;
 	SDL_Color ink = ui_col(held ? t->warning : t->accent_ink, 255);
 
@@ -676,11 +901,8 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 	}
 	bytes_text(v->done, sz, sizeof sz);
 	way_text(v, way, sizeof way);
-	if (!end) snprintf(head, sizeof head, T(v->sender ? S_SHARE_SENDING_TO : S_SHARE_FROM), v->other);
-	else if (v->sender && v->stage == PG_DONE) snprintf(head, sizeof head, T(S_SHARE_SENT_TO), v->other);
-	else if (v->sender) snprintf(head, sizeof head, T(S_SHARE_STOPPED), in, games);
-	else if (in) snprintf(head, sizeof head, TN(S_SHARE_GAMES_IN, in), in);
-	else snprintf(head, sizeof head, "%s", T(S_SHARE_NOTHING_CAME));
+	prog_games(v, &in);
+	prog_heading(v, head, sizeof head);
 	if (end) {
 		mark = UI_GLYPH_CHECK;
 		if (v->stage == PG_STOPPED) snprintf(sub, sizeof sub, T(S_SHARE_REST_STAYED), sz);
@@ -720,7 +942,13 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 
 		if (r->kind == SG_BIOS) snprintf(name, sizeof name, T(S_SHARE_BIOS_ROW), r->title);
 		else snprintf(name, sizeof name, "%s", r->title);
+#if SHARE_ENGINE_PLACES
+		if (r->kind == SG_REFUSED) dead = true;
+#endif
 		if (r->kind == SG_SAME) value = T(v->sender ? S_SHARE_ALREADY_THERE : S_SHARE_ALREADY_HERE);
+#if SHARE_ENGINE_PLACES
+		else if (r->kind == SG_REFUSED) value = T(S_SHARE_NOT_TAKEN);
+#endif
 		else if (r->kind == SG_OTHER) value = T(v->sender ? S_SHARE_OTHER_THERE : S_SHARE_OTHER_HERE);
 		else if (r->kind == SG_NO_ROOM) value = T(S_SHARE_NO_ROOM);
 		else if (r->state == SF_LEFT) value = T(S_SHARE_STAYED);
@@ -995,15 +1223,12 @@ static void progress_page(app *a, bool sender)
 		panel_leave_draw(a, 0);
 #ifdef ZYPEROS_DESK
 		{
+			/* tools/desk's `state`: the page's heading, as a menu says its
+			 * own, and the game on its way */
 			char head[160];
-			int in = 0;
 
-			prog_games(v, &in);
-			if (v->stage < PG_DONE) snprintf(head, sizeof head, T(sender ? S_SHARE_SENDING_TO : S_SHARE_FROM), v->other);
-			else if (sender && v->stage == PG_DONE) snprintf(head, sizeof head, T(S_SHARE_SENT_TO), v->other);
-			else if (sender) snprintf(head, sizeof head, "%s", "Stopped");
-			else snprintf(head, sizeof head, "%s", in ? "In" : T(S_SHARE_NOTHING_CAME));
-			desk_note_focus(head, in, v->cur >= 0 ? v->rows[v->cur].title : "");
+			prog_heading(v, head, sizeof head);
+			desk_note_focus(head, -1, v->cur >= 0 ? v->rows[v->cur].title : "");
 		}
 #endif
 		plat_draw_osd(a->r);
@@ -1128,6 +1353,7 @@ typedef struct {
 	char label[OFFER_ROWS][SHARE_TITLE_MAX + 32], value[OFFER_ROWS][96], room[160], head[96];
 	int n, card_row;          /* the Card row's place, -1 none */
 	bool checking;
+	bool blocked;             /* a row has no place here, and the engine cannot leave it out alone */
 } offer_rows;
 
 /* The offer's rows as the question lists them: a game and its size, or why
@@ -1143,11 +1369,16 @@ static void offer_build(const offer_view *o, offer_rows *b)
 	snprintf(b->head, sizeof b->head, T(S_SHARE_OFFER_HEADING), o->from);
 	for (i = 0; i < o->nrows; i++) {
 		if (o->rows[i].kind == SG_CHECKING) b->checking = true;
+#if !SHARE_ENGINE_PLACES
+		/* Every row, the ones past "And 3 more" too */
+		if (row_refused(&o->rows[i])) b->blocked = true;
+#endif
 		if (prog_shown(&o->rows[i])) total++;
 	}
 	for (i = 0; i < o->nrows; i++) {
 		const share_row *r = &o->rows[i];
-		bool dead = r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM;
+		bool refused = row_refused(r);
+		bool dead = refused || r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM;
 
 		if (!prog_shown(r)) continue;
 		if (total > most && shown == most - 1) {
@@ -1161,10 +1392,12 @@ static void offer_build(const offer_view *o, offer_rows *b)
 			const system_cfg *s = sys_of_folder(r->folder);
 
 			snprintf(b->label[k], sizeof b->label[k], T(S_SHARE_BIOS_ROW), r->title);
-			snprintf(b->value[k], sizeof b->value[k], T(S_SHARE_BIOS_FOR), s ? s->name : r->folder);
+			if (refused) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_NOT_TAKEN));
+			else snprintf(b->value[k], sizeof b->value[k], T(S_SHARE_BIOS_FOR), s ? s->name : r->folder);
 		} else {
 			snprintf(b->label[k], sizeof b->label[k], "%s", r->title);
-			if (r->kind == SG_SAME) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_ALREADY_HERE));
+			if (refused) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_NOT_TAKEN));
+			else if (r->kind == SG_SAME) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_ALREADY_HERE));
 			else if (r->kind == SG_OTHER) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_OTHER_HERE));
 			else if (r->kind == SG_NO_ROOM) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_NO_ROOM));
 			else if (r->kind == SG_CHECKING) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_CHECKING));
@@ -1218,8 +1451,12 @@ static bool offer_page(app *a)
 
 		if (pk == PK_GONE) { share_recv_no(); break; }
 		tick_theme(a);
-		/* The one that sends went, or stopped asking */
-		if (share_recv_stage_now() != SR_ASKING) break;
+		/* The one that sends went, or stopped asking: the session it
+		 * opened is closed with the question, its server with it */
+		if (share_recv_stage_now() != SR_ASKING) {
+			share_recv_close();
+			break;
+		}
 		offer_now(&o);
 		offer_build(&o, &b);
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); share_recv_no(); break; }
@@ -1240,8 +1477,9 @@ static bool offer_page(app *a)
 			break;
 		} else if (pk == PK_A) {
 			/* Take Them: not while a copy here is still compared with
-			 * the one offered, and not when nothing would come */
-			if (!b.checking && share_recv_take()) {
+			 * the one offered, not when nothing would come, and not while
+			 * a row has no place here that the engine cannot leave out */
+			if (!b.checking && !b.blocked && share_recv_take()) {
 				uisound_play(DS_SOUND_ACCEPT);
 				taken = true;
 				break;
@@ -1429,7 +1667,14 @@ static void to_list(to_view *tv, const wifi_net *nets, int nn)
 		target *t = &tv->t[tv->n];
 		const char *name = nets[i].ssid + strlen(SHARE_SSID_PREFIX);
 
+		char as_link[LINK_SSID_MAX + 8], checked[SHARE_NAME_MAX];
+
+		/* A handheld's name as the Link Cable's networks carry one: a
+		 * model in plain letters, a space, four hex digits. Any other
+		 * network under the prefix is nobody's Receive page. */
 		if (strncmp(nets[i].ssid, SHARE_SSID_PREFIX, strlen(SHARE_SSID_PREFIX)) || !*name) continue;
+		link_ssid(name, as_link, sizeof as_link);
+		if (!link_name_of_ssid(as_link, checked, sizeof checked) || strcmp(checked, name)) continue;
 		memset(t, 0, sizeof *t);
 		snprintf(t->name, sizeof t->name, "%s", name);
 		snprintf(t->ssid, sizeof t->ssid, "%s", nets[i].ssid);
@@ -2180,7 +2425,7 @@ static void shot_prog(prog_view *v, bool sender, const char *k)
 	v->rows[1] = shot_row("Moss Knight", "Game Boy Advance", SG_NEW, SF_IN, 12600000ull, 12600000ull);
 	v->rows[2] = shot_row("Ember Vale", "PlayStation", SG_NEW, SF_MOVING, 1120000000ull, 753000000ull);
 	v->rows[3] = shot_row("Sky Tide", "Game Boy Advance", SG_OTHER, SF_SKIPPED, 7800000ull, 0);
-	v->rows[4] = shot_row("Harbor Lights", "Super Nintendo", SG_NEW, SF_WAIT, 3100000ull, 0);
+	v->rows[4] = shot_row("Harbor Lights", "SNES", SG_NEW, SF_WAIT, 3100000ull, 0);
 	v->rows[5] = shot_row("scph5501.bin", "PlayStation", SG_BIOS, SF_WAIT, 524288ull, 0);
 	v->nrows = 6;
 	v->cur = 2;
@@ -2225,11 +2470,16 @@ static void shot_offer(offer_view *o, const char *k)
 		o->card = 1;
 		o->free = 76800000000ull;
 	}
+	/* A port, and a file under Bios that is no system's BIOS: no place here */
+	if (!strcmp(k, "offer-refused")) {
+		o->rows[1] = shot_row("Cave Runner", "Ports", SG_NEW, SF_WAIT, 48000000ull, 0);
+		o->rows[3] = shot_row("pico8_64", "PICO-8", SG_BIOS, SF_WAIT, 1900000ull, 0);
+	}
 	if (!strcmp(k, "offer-more")) {
 		o->rows[1] = shot_row("Ember Vale", "PlayStation", SG_CHECKING, SF_WAIT, 1120000000ull, 0);
-		o->rows[4] = shot_row("Harbor Lights", "Super Nintendo", SG_NO_ROOM, SF_WAIT, 3100000ull, 0);
+		o->rows[4] = shot_row("Harbor Lights", "SNES", SG_NO_ROOM, SF_WAIT, 3100000ull, 0);
 		o->rows[5] = shot_row("Pocket Comet", "Game Boy Advance", SG_NEW, SF_WAIT, 6100000ull, 0);
-		o->rows[6] = shot_row("Tin Rocket", "Super Nintendo", SG_NEW, SF_WAIT, 2100000ull, 0);
+		o->rows[6] = shot_row("Tin Rocket", "SNES", SG_NEW, SF_WAIT, 2100000ull, 0);
 		o->nrows = 7;
 	}
 }

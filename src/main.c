@@ -9666,6 +9666,8 @@ int main(int argc, char *argv[])
 				 * button (dlq_wait: a step, and a wait cut short while a
 				 * lane runs) */
 				if (g_xs.on) { xs_tick(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
+				/* ...and Share Games' games, the same way */
+				else if (share_polls()) { share_tick(&a, false); SDL_Delay(dlq_wait(4)); }
 				else SDL_Delay(dlq_wait(100));
 				continue;
 			case CHARGE_WAKE:
@@ -9823,15 +9825,17 @@ int main(int argc, char *argv[])
 				 * the moment it comes, not up to 16 ms later */
 				Uint32 rest = IDLE_POLL_MS;
 
-				if (texload_idle() && !mp4c_playing() && !g_xs.on && !g_songpop.on && !libpop_drawn() &&
-				    !g_heatpop.on && plat_osd_until() == UINT32_MAX) {
+				if (texload_idle() && !mp4c_playing() && !g_xs.on && !share_polls() && !g_songpop.on &&
+				    !libpop_drawn() && !g_heatpop.on && plat_osd_until() == UINT32_MAX) {
 					Uint32 due = g_redraw_at < g_focus_at ? g_redraw_at : g_focus_at;
 
 					if (last_render + HEARTBEAT_MS < due) due = last_render + HEARTBEAT_MS;
 					rest = due > now ? due - now : 1;
 					if (rest > IDLE_REST_MS) rest = IDLE_REST_MS;
 				}
-				plat_input_wait(xs_moving() ? 4 : rest);
+				/* Files on their way are taken in this loop's passes (File
+				 * Transfer's, and the games another handheld sends) */
+				plat_input_wait(xs_moving() || share_polls() ? 4 : rest);
 			}
 			/* The home's cores said again when they changed (a scan, Home
 			 * Systems, a core chosen) or Diatom is a new one: one compare a
