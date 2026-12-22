@@ -141,8 +141,11 @@ class Proc:
         return None
 
     def say(self, line):
-        self.p.stdin.write(line + '\n')
-        self.p.stdin.flush()
+        try:
+            self.p.stdin.write(line + '\n')
+            self.p.stdin.flush()
+        except BrokenPipeError:
+            pass
 
     def stop(self):
         try:
@@ -243,16 +246,19 @@ GAMES = {
 }
 
 
-def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), send=True):
+def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), send=True, gone=0):
     """A fresh receiving card and its handheld, and the sender pointed at it:
-    `fill(a, b)` puts more on the two cards first, `opts` are the receiver's"""
+    `fill(a, b)` puts more on the two cards first, `opts` are the receiver's,
+    and `gone` is how long its engine waits for a sender that went, in ms,
+    where a case waits for that"""
     a, b, web = base / f'{name}-a', base / f'{name}-b', base / 'web'
     card_a(a)
     card_b(b)
     if fill:
         fill(a, b)
     env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(free_port())}
-    serve = Proc([str(SERVE), str(b), str(web), 'Brick 0C11'] + ([f'space={space}'] if space else []) + list(opts), env)
+    serve = Proc([str(SERVE), str(b), str(web), 'Brick 0C11'] + ([f'space={space}'] if space else []) + list(opts),
+                 {**env, 'ZYPEROS_SHARE_GONE_MS': str(gone)} if gone else env)
     serve.until(lambda l, b: l == 'ready')
     if not send:
         return a, b, serve, env
@@ -486,6 +492,7 @@ def plain_cases(base):
             ('a file item of two files', ['item\tmusic\ta.mp3\tfile', f('music', 'a.mp3'), f('music', 'a.mp3')]),
             ('a file item with a file below it', ['item\tmusic\ta.mp3\tfile', f('music', 'a.mp3/b.mp3')]),
             ('a kind that is none', ['item\tmusic\tAlbum\tlink', f('music', 'Album/x.mp3')]),
+            ('escapes that would spell the way out', ['item\tmusic\tAlbum\tfolder', f('music', 'Album%2f%2e%2e%2f%2e%2e%2fZyperOS%2fx')]),
             ('a file with no item or game', [f('music', 'Album/x.mp3')]),
             ('more items than an offer holds', [l for i in range(49) for l in (f'item\tmusic\t{i}.mp3\tfile', f('music', f'{i}.mp3'))]),
             ('more files than an offer holds', ['item\tmusic\tAlbum\tfolder'] + [f('music', f'Album/{i}.mp3') for i in range(1025)])):
@@ -587,8 +594,8 @@ def plain_cases(base):
     rows = items_of(asked(serve) or [])
     check(rows.get('Crash Site.chd') == ('new', 80_000, 'card2/roms/psx'),
           f"with a second card in both, its file goes to the same place on the other's: {rows.get('Crash Site.chd')}")
-    check(rows.get('photos') == ('other', 0, 'card2'),
-          f"and a folder that is a link on the other's second card is never written through: {rows.get('photos')}")
+    check(rows.get('photos') == ('refused', 0, 'card2'),
+          f"and a folder that is a link on the other's second card is not taken, never written through: {rows.get('photos')}")
     serve.say('take')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
     check(end and end[-1] == 'end\tdone' and (b2 / 'roms/psx/Crash Site.chd').is_file() and
@@ -647,6 +654,204 @@ def plain_cases(base):
           'and nothing is written, made or deleted there from the page')
     page.stdin.close()
     page.wait(timeout=10)
+
+
+def rules_cases(base):
+    """Where a share may write is the receiving handheld's to say, and a
+    share that is over closes by itself"""
+    def last_rows(send):
+        return {l.split('\t')[3]: l.split('\t') for l in send.all if l.startswith('row\t')}
+
+    def programs(a, b):
+        stuff_a(a)
+        put(a / 'Roms/Ports/Quest/run.sh', 300)
+        put(a / 'Roms/Ports/Quest/data.bin', 9_000)
+
+    print('a game for a folder this handheld does not take games into:')
+    a, b, serve, send = pair(base, 'refgame', ['moss', 'ember'], ['bios=scph5501.bin:PlayStation'],
+                             opts=[f'refuse=roms/{PS1}/'])
+    before = quiet(b)
+    block = asked(serve)
+    rows = rows_of(block or [])
+    check(rows.get('Ember Vale', ('',))[0] == 'refused' and rows.get('Moss Knight', ('',))[0] == 'new',
+          f'it is not taken here, and said so; the other is new: {rows}')
+    check('scph5501.bin' not in rows, f'and the BIOS file of a system whose game does not go is not offered: {sorted(rows)}')
+    take = [l for l in (block or []) if l.startswith('take\t')]
+    check(bool(take) and int(take[0].split('\t')[1]) == 394_000, f'it costs no room: {take}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    last = last_rows(send)
+    check(end and end[-1] == 'end\tdone' and last.get('Ember Vale', [''] * 6)[1] == 'left' and last['Ember Vale'][4] == 'refused',
+          f"the send ends done, its row left and refused on the sender too: {end and end[-1]}, {last.get('Ember Vale')}")
+    after = quiet(b)
+    came = {f'Roms/{GBA}/Moss Knight.gba', f'Roms/{GBA}/.media/Moss Knight.png', f'Roms/{GBA}/.media/Moss Knight.mp4'}
+    check({k: v for k, v in after.items() if k not in came} == before and came <= set(after),
+          f'nothing of it is written: {sorted(set(after) - set(before) - came)}')
+    said = set(serve.err)
+    check(f'place\tgame\troms/{GBA}/Moss Knight.gba' in said and f'place\tgame\troms/{GBA}/.media/Moss Knight.png' in said and
+          f'place\tgame\troms/{PS1}/Ember Vale/Ember Vale.bin' in said and 'place\tplain\tbios/scph5501.bin' in said,
+          f"every file's place is asked, a game's as a game's: {sorted(l for l in said if l.startswith('place'))[:8]}")
+    serve.stop()
+    send.stop()
+
+    print('the say changed while the question was up:')
+    a, b, serve, send = pair(base, 'changed', ['moss', 'ember'], opts=['places'])
+    rows = rows_of(asked(serve) or [])
+    check(rows.get('Ember Vale', ('',))[0] == 'new' and rows.get('Moss Knight', ('',))[0] == 'new', f'both are new: {rows}')
+    serve.say(f'refuse roms/{PS1}/')
+    serve.until(lambda l, b: l is None, 5)
+    serve.say('take')
+    took = serve.until(lambda l, b: l and l.startswith('took\t'), 10)
+    rows = rows_of(asked(serve) or [])
+    check(took and took[-1] == 'took\t0' and rows.get('Ember Vale', ('',))[0] == 'refused' and rows.get('Moss Knight', ('',))[0] == 'new',
+          f'Take Them asks again, takes nothing yet and shows the offer as it is now: {took and took[-1]}, {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b / f'Roms/{GBA}/Moss Knight.gba').is_file() and
+          not any(q.is_file() for q in (b / 'Roms' / PS1).rglob('*')), f'then what may still be taken comes alone: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+
+    print('a system this handheld has no folder for:')
+    a, b, serve, send = pair(base, 'nodest', ['moss', 'ember'], opts=[f'nodest={PS1}'])
+    before = quiet(b)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Ember Vale', ('',))[0] == 'refused' and rows.get('Ember Vale', ('', 0, 'x'))[2] == '' and
+          rows.get('Moss Knight', ('',))[0] == 'new', f'its game is not taken here, where it was offered and never sent: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and not [k for k in quiet(b) if k not in before and 'Moss Knight' not in k],
+          f'the rest comes, and nothing of it: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+
+    print('a BIOS file this handheld does not take:')
+    a, b, serve, send = pair(base, 'refbios', ['ember'], ['bios=scph5501.bin:PlayStation'], opts=['refuse=bios/scph'])
+    rows = rows_of(asked(serve) or [])
+    check(rows.get('scph5501.bin', ('',))[0] == 'refused' and rows.get('Ember Vale', ('',))[0] == 'new',
+          f'it is not taken here, and said so: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b / f'Roms/{PS1}/Ember Vale/Ember Vale.bin').is_file() and
+          not (b / 'Bios/scph5501.bin').exists(), f'its game comes without it: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+
+    print('plain items and the places of programs:')
+    a, b, serve, send = pair(base, 'plainbios', [], paths('Bios/scph5501.bin', 'Shelf'), fill=programs)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('scph5501.bin') == ('refused', 0, 'bios') and rows.get('Shelf', ('',))[0] == 'new',
+          f'with nobody to say, a plain item never goes under Bios: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and not (b / 'Bios/scph5501.bin').exists() and (b / 'Received/Shelf/list.txt').is_file(),
+          f'and nothing is written there: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+    a, b, serve, send = pair(base, 'plainports', [], paths('Roms/Ports/Quest', 'Bios/scph5501.bin'), fill=programs,
+                             opts=['refuse=roms/Ports/'])
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Quest') == ('refused', 0, 'roms/Ports'), f"a folder into a system of programs is not taken here: {rows.get('Quest')}")
+    check(rows.get('scph5501.bin') == ('new', 524_288, 'bios'), f"and a BIOS file goes as a plain item where the launcher says so: {rows.get('scph5501.bin')}")
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    last = last_rows(send)
+    check(end and end[-1] == 'end\tdone' and not any((b / 'Roms/Ports').rglob('*')) and (b / 'Bios/scph5501.bin').is_file() and
+          last.get('Quest', [''] * 6)[4] == 'refused',
+          f"nothing is made there, and the sender's row says so: {end and end[-1]}, {last.get('Quest')}")
+    check('place\tplain\troms/Ports/Quest/run.sh' in serve.err and 'place\tplain\tbios/scph5501.bin' in serve.err,
+          "each plain file's place is asked, as no game's")
+    serve.stop()
+    send.stop()
+
+    print('a row with one file allowed and one refused, in a list no sender makes:')
+    a, b, serve, env = pair(base, 'mixed', [], send=False,
+                            opts=['refuse=roms/Ports/', 'refuse=roms/NES/bad', 'refuse=roms/NES/gamelist.xml', 'refuse=roms/NES/run.sh',
+                                  'refuse=roms/NES/%2ehidden'])
+    before = quiet(b)
+    forger = Forger(env)
+    f = lambda root, rel: f'file\t{root}\t{rel}\t10\t1'
+    got = forger.post(['item\troms\t\tfolder', f('roms', 'NES/ok.nes'), f('roms', 'Ports/run.sh'),
+                       'game\tMixed\tNES\tNES\tgood.nes', f('roms', 'NES/good.nes'), f('roms', 'NES/bad.bin'),
+                       'item\tcard\tFine.txt\tfile', f('card', 'Fine.txt'),
+                       'item\troms\tNES/gamelist%2exml\tfile', f('roms', 'NES/gamelist%2exml'),
+                       'item\troms\tNES/tools\tfolder', f('roms', 'NES/tools/a.txt'), f('roms', 'NES/tools/b.txt'),
+                       'game\tEscaped\tNES\tNES\trun%2esh', f('roms', 'NES/run%2esh'),
+                       'item\troms\tNES/%2ehidden\tfile', f('roms', 'NES/%2ehidden')])
+    rows = rows_of(asked(serve) or [])
+    check(got == 200 and rows.get('Roms', ('',))[0] == 'refused' and rows.get('Mixed', ('',))[0] == 'refused' and
+          rows.get('Fine.txt', ('',))[0] == 'new', f'each such row is refused whole, an item and a game: {got}, {rows}')
+    asks = [l for l in serve.err if l.startswith('place\t')]
+    check(rows.get('gamelist%2exml', ('',))[0] == 'new' and rows.get('Escaped', ('',))[0] == 'new' and
+          'place\tplain\troms/NES/gamelist%2exml' in asks and 'place\tgame\troms/NES/run%2esh' in asks and
+          not any(l.split('\t')[2] in ('roms/NES/gamelist.xml', 'roms/NES/run.sh', 'roms/NES/.hidden') for l in asks),
+          f"a name written like an escape is that name, never decoded, and asked as it is: {rows}, "
+          f"{[l for l in asks if 'gamelist' in l or 'run' in l]}")
+    check(rows.get('%2ehidden', ('',))[0] == 'refused', f"and refused as it is, where the launcher refuses that name: {rows.get('%2ehidden')}")
+    serve.say('take')
+    ans = ''
+    for _ in range(50):
+        ans = forger.answer()
+        if ans.startswith('take'):
+            break
+        time.sleep(0.1)
+    puts = [l.split('\t')[2] for l in ans.splitlines() if l.startswith('put\t')]
+    kinds = [l.split('\t')[2] for l in ans.splitlines() if l.startswith('row\t')]
+    check(puts == ['received/Fine.txt', 'roms/NES/gamelist%2exml', 'roms/NES/tools/a.txt', 'roms/NES/tools/b.txt', 'roms/NES/run%2esh'] and
+          kinds == ['refused', 'refused', 'new', 'new', 'new', 'new', 'refused'],
+          f'the sender is told so, and to send the rest alone: {puts}, {kinds}')
+    token = next((l.split('\t')[1] for l in ans.splitlines() if l.startswith('token\t')), '')
+    jar, ten = base / 'jar-mixed', base / 'ten'
+    ten.write_bytes(b'0123456789')
+
+    def curl(*args):
+        r = subprocess.run(['curl', '-sS', '-o', '/dev/null', '-w', '%{http_code}', *args], capture_output=True, text=True)
+        return r.stdout
+
+    q = lambda p: urllib.parse.quote(p, safe='') + '&size=10&mod=1&from=0'
+    check(curl('-c', str(jar), '--data-binary', token, f'{forger.origin}/api/auth') == '200', 'the token signs in')
+    check(curl('-b', str(jar), '-T', str(ten), f"{forger.origin}/api/file?p={q('roms/NES/ok.nes')}") == '403' and
+          curl('-b', str(jar), '-T', str(ten), f"{forger.origin}/api/file?p={q('roms/NES/good.nes')}") == '403' and
+          curl('-b', str(jar), '-T', str(ten), f"{forger.origin}/api/file?p={q('roms/Ports/run.sh')}") == '403',
+          'no file of a refused row is accepted, the allowed one neither')
+    check(curl('-b', str(jar), '-T', str(ten), f"{forger.origin}/api/file?p=roms/NES/gamelist%2exml&size=10&mod=1&from=0") == '403',
+          'a link that would decode to another name names no file of this share')
+    check(curl('-b', str(jar), '-T', str(ten), f"{forger.origin}/api/file?p={q('received/Fine.txt')}") == '200' and
+          curl('-b', str(jar), '-T', str(ten), f"{forger.origin}/api/file?p={q('roms/NES/gamelist%2exml')}") == '200' and
+          {k for k in quiet(b) if k not in before} == {'Received/Fine.txt', 'Roms/NES/gamelist%2exml'},
+          f'the rows that were taken are, the one under the very name it was sent by, and nothing else is on the card: '
+          f'{sorted(k for k in quiet(b) if k not in before)}')
+    serve.stop()
+
+    print('a share that is over closes by itself:')
+    a, b, serve, env = pair(base, 'self', [], send=False, gone=1500)
+    listening = lambda l, b: l is None and any(x == 'stage\tlistening' for x in b)
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['moss']], env)
+    check(asked(serve) is not None, 'an offer is asked')
+    send.p.kill()
+    send.p.wait()
+    check(serve.until(listening, 15) is not None, 'its sender went and nobody answered: it listens again')
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['moss']], env)
+    check(asked(serve) is not None, 'and hears the next offer')
+    send.say('cancel')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+    check(end and end[-1] == 'end\tstopped' and serve.until(listening, 15) is not None,
+          f'the sender took that one back before an answer, nobody closed it: it listens again: {end and end[-1]}')
+    send.stop()
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['moss']], env)
+    check(asked(serve) is not None, 'and hears the next offer')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    done = serve.until(lambda l, b: l is None and any(x == 'stage\tdone' for x in b), 10)
+    check(end and end[-1] == 'end\tdone' and done is not None and serve.until(listening, 15) is not None and
+          (b / f'Roms/{GBA}/Moss Knight.gba').is_file(),
+          f'one that was taken ends, stays to be read, and with nobody closing it listens again: {end and end[-1]}')
+    send.stop()
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['lumen']], env)
+    rows = rows_of(asked(serve) or [])
+    check(rows.get('Lumen Drift', ('',))[0] == 'same', f'and the next offer is judged: {rows}')
+    serve.stop()
+    send.stop()
 
 
 def main():
@@ -804,6 +1009,7 @@ def main():
         serve.stop()
         send.stop()
         plain_cases(base)
+        rules_cases(base)
     print('check-share: ' + ('passed' if not fails else f'{fails} failed'))
     return 1 if fails else 0
 

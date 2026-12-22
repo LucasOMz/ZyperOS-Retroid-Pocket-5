@@ -28,7 +28,7 @@
 static const char *const STAGE[] = { "idle", "looking", "offering", "asking", "moving", "held", "done",
                                      "stopped", "refused", "failed" };
 static const char *const STATE[] = { "wait", "moving", "in", "skipped", "left" };
-static const char *const KIND[] = { "new", "checking", "same", "other", "no-room", "bios" };
+static const char *const KIND[] = { "new", "checking", "same", "other", "no-room", "bios", "refused" };
 static const char *const WHY[] = { "none", "busy", "place", "name", "twice", "many", "empty", "failed" };
 
 int main(int argc, char **argv)

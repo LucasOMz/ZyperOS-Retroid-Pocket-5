@@ -3,13 +3,20 @@
  * home, over a scratch card, for tools/share-check.py.
  *
  *     build-native/share-serve CARD WEB NAME [space=FREE_BYTES] [card2=DIR]
+ *                              [places] [refuse=PAGE_PATH_START...] [nodest=FOLDER]
  *
  * It listens (ZYPEROS_SHARE_PORT, else SHARE_PORT) and prints a line at each
  * change: "stage NAME", and while an offer is asked "row KIND STATE BYTES
  * TITLE PLACE" for each row and "take BYTES FREE", and "landed FOLDER FILE"
  * as a game is in, "item ROOT PLACE NAME" as a plain item is. "card2=DIR"
  * is a handheld with a second card in at DIR (its state in the file
- * ZYPEROS_CARDSLOT_STATE names, as a check writes it: src/card2.h). A line
+ * ZYPEROS_CARDSLOT_STATE names, as a check writes it: src/card2.h).
+ * "places" and "refuse=" are the launcher's say on where a share may write
+ * (place_ok): every place but the page paths that start with one refused,
+ * each asked said on stderr as "place game|plain PATH"; with neither, no
+ * say at all ("refuse PAGE_PATH_START" on stdin adds one while it runs).
+ * "nodest=FOLDER" is a system this handheld has no folder for (dest
+ * answers false). A line
  * on stdin is its player or the network (what it shows is said again
  * after each): "take", "no",
  * "card N", "close", "cut" (every connection ended, as a network that went
@@ -30,9 +37,26 @@
 #include "../src/share.h"
 
 static const char *const STAGE[] = { "off", "listening", "opening", "asking", "moving", "held", "done", "refused" };
-static const char *const KIND[] = { "new", "checking", "same", "other", "no-room", "bios" };
+static const char *const KIND[] = { "new", "checking", "same", "other", "no-room", "bios", "refused" };
 static const char *const STATE[] = { "wait", "moving", "in", "skipped", "left" };
 static unsigned long long g_space;
+static const char *g_refuse[8], *g_nodest;
+static int g_nrefuse;
+
+static bool place_ok(const char *page, bool game)
+{
+	fprintf(stderr, "place\t%s\t%s\n", game ? "game" : "plain", page);
+	for (int i = 0; i < g_nrefuse; i++)
+		if (!strncmp(page, g_refuse[i], strlen(g_refuse[i]))) return false;
+	return true;
+}
+
+static bool dest(const char *folder, int card, char *out, size_t n)
+{
+	(void)card;
+	if (!strcmp(folder, g_nodest)) return false;
+	return snprintf(out, n, "roms/%s", folder) < (int)n;
+}
 
 static bool space(int card, unsigned long long *b)
 {
@@ -98,6 +122,15 @@ int main(int argc, char **argv)
 			g_space = strtoull(argv[i] + 6, NULL, 10);
 			cfg.free = space;
 		}
+		if (!strcmp(argv[i], "places")) cfg.place_ok = place_ok;
+		if (!strncmp(argv[i], "refuse=", 7) && g_nrefuse < 8) {
+			g_refuse[g_nrefuse++] = argv[i] + 7;
+			cfg.place_ok = place_ok;
+		}
+		if (!strncmp(argv[i], "nodest=", 7)) {
+			g_nodest = argv[i] + 7;
+			cfg.dest = dest;
+		}
 		if (!strncmp(argv[i], "card2=", 6)) {
 			setenv("ZYPEROS_CARD2", argv[i] + 6, 1);
 			card2io_mount(argv[i] + 6);
@@ -148,6 +181,11 @@ int main(int argc, char **argv)
 			if (!strncmp(b, "no", 2)) share_recv_no();
 			if (!strncmp(b, "card ", 5)) share_recv_card(atoi(b + 5));
 			if (!strncmp(b, "close", 5)) share_recv_close();
+			/* The launcher's say changed while the question is up */
+			if (!strncmp(b, "refuse ", 7) && g_nrefuse < 8) {
+				b[strcspn(b, "\n")] = '\0';
+				g_refuse[g_nrefuse++] = strdup(b + 7);
+			}
 			if (strstr(b, "cut")) cut_all();
 			if (strstr(b, "away")) away = true;
 			if (strstr(b, "back")) away = false;

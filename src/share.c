@@ -27,7 +27,6 @@
 #define REL_MAX       512
 #define LIST_MAX      (256 * 1024)   /* an offer's list, or its sums, at most */
 #define OPEN_MS       10000u         /* an offer named whose list never came */
-#define GONE_MS       30000u         /* an offer whose sender stopped asking */
 #define WORD          "ZSHARE1"
 #define RECEIVED      "received"     /* xfer.h's place for what has no root there */
 
@@ -53,10 +52,12 @@ typedef struct {
 	char root[8];                /* a plain item's root */
 	bool item, folder;           /* a plain item; one that is a folder */
 	bool full;                   /* a plain item past the card's room */
+	bool bios;                   /* a BIOS file's row */
+	bool no;                     /* a file of it has no place here: refused whole */
 } srow_key;
 
 /* A row's kind, as the receiver says it to the sender */
-static const char *const KIND_WORD[] = { "new", "checking", "same", "other", "no-room", "bios" };
+static const char *const KIND_WORD[] = { "new", "checking", "same", "other", "no-room", "bios", "refused" };
 
 static unsigned now_ms(void)
 {
@@ -71,6 +72,16 @@ static int share_port(void)
 	const char *p = getenv("ZYPEROS_SHARE_PORT");
 
 	return p && *p ? atoi(p) : SHARE_PORT;
+}
+
+/* How long an offer waits for a sender that went, and an end for somebody
+ * to close it. tools/share-check.py's cases of both set it shorter; never
+ * set on a handheld. */
+static unsigned gone_ms(void)
+{
+	const char *p = getenv("ZYPEROS_SHARE_GONE_MS");
+
+	return p && *p ? (unsigned)atoi(p) : SHARE_GONE_MS;
 }
 
 static void say(const char *fmt, ...)
@@ -231,10 +242,15 @@ static void url_enc(const char *s, char *out, size_t n)
 	out[o] = '\0';
 }
 
-/* A page path as this file keeps them, as the names are, to its place on
- * this card. xfer_resolve decodes what it is given, so the path is spelled
- * as a link spells it first: a "%" in a name is the name's own, never an
- * escape's. */
+/* A NAME IN A LIST IS PLAIN BYTES, never an escape: nothing here decodes
+ * one. A page path this file keeps (a file's `dest`) is those bytes, and it
+ * is what the launcher is asked about (place_ok), what share_allowed
+ * compares with the path the sender's PUT names (decoded by the server, so
+ * the same bytes), and what is written. xfer_resolve decodes what it is
+ * given, once, so the path is spelled as a link spells it first: the one
+ * decode gives back these very bytes. A file named "a%20b" lands as
+ * "a%20b", and one sent as "%2ehidden" is that name to every check and on
+ * the card, never ".hidden". */
 static bool page_resolve(const char *page, char *abs, size_t n)
 {
 	char enc[3 * (REL_MAX + 64) + 8];
@@ -538,10 +554,11 @@ static share_game_kind item_kind(int i)
 	return wait ? SG_CHECKING : goes ? SG_NEW : other ? SG_OTHER : SG_SAME;
 }
 
-/* A plain item against the card, a file at a time: one that is not there
- * goes; one there at the same size is summed on both ends; one there at
- * another size, or that is no file, or whose place is none to write to,
- * stays out. Its bytes are the bytes that go. */
+/* A plain item whose every file has a place here, against the card, a file
+ * at a time: one that is not there goes; one there at the same size is
+ * summed on both ends; one there at another size, or that is no file, or
+ * with a name on its way that is no folder, stays out. Its bytes are the
+ * bytes that go. */
 static void item_judge(int i)
 {
 	share_row *r = &R.rows[i];
@@ -553,18 +570,16 @@ static void item_judge(int i)
 	for (int j = 0; j < R.nf; j++) {
 		sfile *f = &R.f[j];
 		struct stat st;
+		size_t at;
 
 		if (f->row != i) continue;
 		/* The way to its folder, looked at once for the files of one */
-		if (f->abs[0]) {
-			size_t n = (size_t)(strrchr(f->abs, '/') - f->abs);
-
-			if (strlen(dir) != n || strncmp(dir, f->abs, n) != 0) {
-				snprintf(dir, sizeof dir, "%.*s", (int)n, f->abs);
-				blocked = way_blocked(f);
-			}
+		at = (size_t)(strrchr(f->abs, '/') - f->abs);
+		if (strlen(dir) != at || strncmp(dir, f->abs, at) != 0) {
+			snprintf(dir, sizeof dir, "%.*s", (int)at, f->abs);
+			blocked = way_blocked(f);
 		}
-		if (!f->abs[0] || blocked) f->keep = true;
+		if (blocked) f->keep = true;
 		else if (card2io_lstat(f->abs, &st) != 0) f->keep = errno != ENOENT;
 		else if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != f->size) f->keep = true;
 		else f->asked = true;
@@ -578,8 +593,21 @@ static void item_judge(int i)
 	}
 }
 
+/* Whether this handheld lets a share write a file at this page path: the
+ * launcher's say (share.h's place_ok). With nobody to say, every place File
+ * Transfer's rules allow, but a plain item never goes under bios/: files
+ * there can be programs a system runs, and a BIOS file a game needs comes
+ * as that game's own row. */
+static bool place_free(const char *dest, const srow_key *row)
+{
+	if (R.cfg.place_ok) return R.cfg.place_ok(dest, !row->item && !row->bios);
+	return !(row->item && !strncmp(dest, "bios/", 5));
+}
+
 /* Each game against the card the player picked, each plain item against the
- * card its place is on, then the room */
+ * card its place is on, then the room. A row with a file that has no place
+ * here is refused whole first: where a peer's files land is this handheld's
+ * to say, never the list's. */
 static void decide(void)
 {
 	bool card2_in = xfer_card2_state() == XFER_CARD2_IN;
@@ -591,6 +619,7 @@ static void decide(void)
 	R.free = card_free(R.card);
 	R.take = 0;
 	R.ntake = 0;
+	for (i = 0; i < R.nrows; i++) R.keys[i].no = false;
 	for (i = 0; i < R.nf; i++) {
 		sfile *f = &R.f[i];
 		char dir[REL_MAX + 64];
@@ -614,7 +643,12 @@ static void decide(void)
 			    snprintf(f->dest, sizeof f->dest, "%s/%s", dir, rest) >= (int)sizeof f->dest)
 				f->dest[0] = '\0';
 		}
-		if (!f->dest[0] || !page_resolve(f->dest, f->abs, sizeof f->abs)) f->abs[0] = '\0';
+		/* No folder here for its system, a place the launcher refuses, or
+		 * one File Transfer's rules do: its row is not taken */
+		if (!f->dest[0] || !place_free(f->dest, &R.keys[f->row]) || !page_resolve(f->dest, f->abs, sizeof f->abs)) {
+			f->abs[0] = '\0';
+			R.keys[f->row].no = true;
+		}
 	}
 	for (i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
@@ -626,17 +660,24 @@ static void decide(void)
 		r->place[0] = '\0';
 		if (R.keys[i].item) {
 			item_place(R.keys[i].root, R.keys[i].file, card2_in, r->place, sizeof r->place);
-			item_judge(i);
-			continue;
-		}
-		if (r->kind == SG_BIOS) {
+		} else if (R.keys[i].bios) {
 			put_cut(r->place, sizeof r->place, "bios", 4);
 		} else {
 			char dir[REL_MAX + 64];
 
 			if (dest_dir(r->folder, dir, sizeof dir)) put_cut(r->place, sizeof r->place, dir, strlen(dir));
 		}
-		if (r->kind == SG_BIOS || r->kind == SG_NO_ROOM) r->kind = r->kind == SG_BIOS ? SG_BIOS : SG_NEW;
+		/* Refused whole: nothing of it is summed, taken or given room */
+		if (R.keys[i].no) {
+			r->kind = SG_REFUSED;
+			if (R.keys[i].item) r->bytes = 0;
+			continue;
+		}
+		if (R.keys[i].item) {
+			item_judge(i);
+			continue;
+		}
+		r->kind = R.keys[i].bios ? SG_BIOS : SG_NEW;
 		for (j = 0; j < R.nf; j++) {
 			if (R.f[j].row != i) continue;
 			if (!R.f[j].abs[0]) { all = false; sizes = false; continue; }
@@ -680,6 +721,7 @@ static void decide(void)
 		share_row *r = &R.rows[i];
 		int c = R.card == 1;
 
+		if (r->kind == SG_REFUSED) continue;
 		if (R.keys[i].item) c = card2_in && !strcmp(R.keys[i].root, "card2");
 		else if (r->kind != SG_NEW) continue;
 		if (!asked_room[c]) {
@@ -854,6 +896,7 @@ static bool parse_list(const char *path)
 			r = &R.rows[R.nrows];
 			memset(r, 0, sizeof *r);
 			memset(&R.keys[R.nrows], 0, sizeof R.keys[R.nrows]);
+			R.keys[R.nrows].bios = true;
 			snprintf(r->title, sizeof r->title, "%s", fl[1]);
 			snprintf(r->folder, sizeof r->folder, "%s", fl[4]);
 			r->kind = SG_BIOS;
@@ -996,6 +1039,7 @@ static void share_route(httpd_req *r, bool done)
 			/* The sender took it back before the player answered */
 			R.stage = SR_DONE;
 			R.stopped = true;
+			R.since = now_ms();
 		}
 		reply_text(r, "ok\n", 3);
 		return;
@@ -1087,13 +1131,29 @@ bool share_recv_take(void)
 	sums_settle();
 	for (int i = 0; i < R.nrows; i++) if (R.rows[i].kind == SG_CHECKING) checking = true;
 	if (checking || !R.ntake) return false;
+	/* Asked again for what is about to be taken: the launcher's systems or
+	 * a card can have changed while the question was up. An offer that is
+	 * no longer what its player saw is judged again and shown as it is
+	 * now, and nothing is taken by this answer. */
+	for (int i = 0; i < R.nf; i++) {
+		char abs[REL_MAX + 256];
+
+		if (!R.f[i].take) continue;
+		if (!place_free(R.f[i].dest, &R.keys[R.f[i].row]) || !page_resolve(R.f[i].dest, abs, sizeof abs) ||
+		    strcmp(abs, R.f[i].abs) != 0) {
+			say("%s is no place to take it to any more", R.f[i].dest);
+			decide();
+			return false;
+		}
+	}
 	for (int i = 0; i < R.nf; i++)
 		if (R.f[i].take && (!R.f[i].abs[0] || !folders_for(&R.f[i]))) {
 			say("no folder for %s", R.f[i].dest);
 			return false;
 		}
 	for (int i = 0; i < R.nrows; i++)
-		if (R.rows[i].kind == SG_SAME || R.rows[i].kind == SG_OTHER) R.rows[i].state = SF_SKIPPED;
+		if (R.rows[i].kind == SG_SAME || R.rows[i].kind == SG_OTHER || R.rows[i].kind == SG_REFUSED)
+			R.rows[i].state = SF_SKIPPED;
 	R.stage = SR_MOVING;
 	R.since = R.last_move = now_ms();
 	R.moved = 0;
@@ -1229,12 +1289,17 @@ void share_recv_tick(unsigned now)
 		if (now - R.since > OPEN_MS) share_recv_close();
 		break;
 	case SR_ASKING:
-		if (now - R.seen > GONE_MS) share_recv_close();
+		if (now - R.seen > gone_ms()) share_recv_close();
+		break;
+	case SR_DONE:
+		/* Over, and nobody closed it: it stayed to be read as long as an
+		 * offer waits for its sender, and this handheld listens again */
+		if (now - R.since > gone_ms()) share_recv_close();
 		break;
 	case SR_REFUSED:
 		/* Said to the sender (its next ask), or it went */
 		if (now - R.since > 3000u && now - R.seen < now - R.since) share_recv_close();
-		else if (now - R.since > GONE_MS) share_recv_close();
+		else if (now - R.since > gone_ms()) share_recv_close();
 		break;
 	case SR_MOVING: case SR_HELD: {
 		unsigned long long moved = 0;
@@ -1510,7 +1575,7 @@ static int ask_answer(char *out, size_t n)
 				if (k) http("POST", "/share/sums", sums, k, -1, 0, 0, NULL, 0);
 				free(sums);
 			}
-		} else if (now_ms() - last_ok > GONE_MS) {
+		} else if (now_ms() - last_ok > gone_ms()) {
 			return -1;
 		}
 		usleep(500 * 1000);
@@ -1672,7 +1737,9 @@ static void *send_run(void *arg)
 		/* The rows that go, and the ones that stay there */
 		pthread_mutex_lock(&S.mu);
 		S.v.total = 0;
-		for (int r = 0; r < S.v.nrows; r++) S.v.rows[r].state = SF_SKIPPED;
+		/* One the other handheld does not take stayed here: left, and the
+		 * send is done all the same once the rest is in */
+		for (int r = 0; r < S.v.nrows; r++) S.v.rows[r].state = S.v.rows[r].kind == SG_REFUSED ? SF_LEFT : SF_SKIPPED;
 		for (int i = 0; i < S.nf; i++)
 			if (S.f[i].take) { S.v.rows[S.f[i].row].state = SF_WAIT; S.v.total += S.f[i].size; }
 		pthread_mutex_unlock(&S.mu);

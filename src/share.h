@@ -40,8 +40,9 @@
  * sender's card:
  *
  *   in one of File Transfer's roots (src/xfer.h: roms, music, books,
- *   videos, bgm, bios, saves; card2 when both have a second card in): the
- *   same root, the same path under it. Never states.
+ *   videos, bgm, saves; card2 when both have a second card in): the same
+ *   root, the same path under it. Never states, and bios only where the
+ *   other handheld's launcher says so (place_ok below).
  *
  *   anywhere else on the card (a folder of the player's own at its top, an
  *   app's folder): a folder at the other card's top, Received, under the
@@ -55,6 +56,15 @@
  *   and anything xfer_resolve refuses. The sender refuses such a path
  *   before anything is sent; a list that names one is refused whole.
  *
+ * WHERE A PEER'S FILES LAND IS THE RECEIVER'S TO SAY, never the list's. Each
+ * file of an offer, a game's and a BIOS row's too, is asked of the launcher
+ * (share_recv_cfg's place_ok) by the page path it would be written to, when
+ * the offer is judged and again at Take Them. A row with one file that has
+ * no place - refused there, no folder here for its system, or refused by
+ * File Transfer's rules - is "not taken here" whole (SG_REFUSED): nothing of
+ * it is summed, given room, taken or accepted, and the sender's row says
+ * the same and ends left, its send done with the rest.
+ *
  * An item is judged a file at a time, not whole as a game is: a file that
  * is not there is new and goes; one there at the same size is summed on
  * both ends, and the same sums are "Already here"; one there with other
@@ -65,7 +75,13 @@
  * that does not fit is "No room" whole, with nothing of it made there.
  *
  * THE LIST the sender posts (POST /share/offer) is lines of tab-separated
- * fields, the first "ZSHARE1<TAB>the sender's name", then:
+ * fields, the first "ZSHARE1<TAB>the sender's name". A name in it is plain
+ * bytes, never an escape: nothing decodes one. The bytes the receiver's
+ * checks and place_ok see are the bytes share_allowed takes and the bytes
+ * written (the engine spells a path as a link only where File Transfer's
+ * one decoder reads it back), so a file named "a%20b" lands as "a%20b",
+ * and one sent as "%2ehidden" is that name on the card, never ".hidden".
+ * Then:
  *
  *   game  TITLE FOLDER TAG FILE   a game: its Roms folder, its system's
  *                                 tag, its launch path under the folder
@@ -106,6 +122,8 @@
 #define SHARE_TITLE_MAX   96
 #define SHARE_PLACE_MAX   160     /* where a row lands, for the screens */
 #define SHARE_SEEN_MS     3000u   /* a handheld not heard this long is gone */
+#define SHARE_GONE_MS     30000u  /* an offer whose sender stopped asking this long is over;
+                                   * an end nobody closed this long closes itself */
 #define SHARE_HELD_MS     6000u   /* no byte this long while files move: the other one is out of reach (LINK_LOST_MS) */
 #define SHARE_ASK_EVERY_MS 2000u  /* a sender that lost the other one asks this often (the page's RESUME.ask) */
 
@@ -126,6 +144,9 @@ typedef enum {
 	SG_OTHER,      /* there in another copy: it stays as it is */
 	SG_NO_ROOM,    /* new, past the room the other card has */
 	SG_BIOS,       /* a BIOS file the other card lacks, for a game that goes */
+	SG_REFUSED,    /* not taken here: a file of it has no place this handheld
+	                * lets a share write to (share_recv_cfg's place_ok, and
+	                * File Transfer's own rules). Nothing of it goes. */
 } share_game_kind;
 
 typedef enum {
@@ -184,6 +205,23 @@ typedef struct {
 	 * ("" for a root's own folder sent whole), so a shelf or the music
 	 * list is read again. NULL: nobody is told. */
 	void (*item_landed)(const char *root, const char *page_dir, const char *name);
+	/* WHERE A SHARE MAY WRITE is this handheld's to say, never the
+	 * sender's: asked for every file of an offer, with the page path it
+	 * would be written to ("roms/Game Boy Advance/x.gba",
+	 * "bios/scph5501.bin", "received/Trip/a.png"; the names as they would
+	 * be on the card, byte for byte, never an escape) and whether it is a
+	 * game's file (true) or a plain item's or a BIOS row's (false). Asked
+	 * when the offer is judged, at each change of the Card row, and again
+	 * at Take Them for what is about to be taken: if the answer changed,
+	 * share_recv_take takes nothing and the rows are the offer as it is
+	 * now. The
+	 * launcher answers by its systems: a folder that is a system's and no
+	 * system of programs, a BIOS name a system reads, never a program. A
+	 * row with one file refused is refused whole (SG_REFUSED). NULL: every
+	 * place File Transfer's rules allow, but that a plain item never goes
+	 * under bios/ - a BIOS file travels as a game's BIOS row, or as a plain
+	 * item only where this says so. */
+	bool (*place_ok)(const char *page_path, bool game);
 } share_recv_cfg;
 
 void share_recv_init(const share_recv_cfg *cfg);
@@ -193,8 +231,13 @@ void share_recv_init(const share_recv_cfg *cfg);
  * offer is asked or its files move does nothing: those go on. */
 void share_recv_listen(bool on, const char *self);
 /* One pass: datagrams read, the offer's list parsed, sums compared, the
- * stage moved on. The launcher polls hare (hare_poll) as File Transfer does
- * while share_recv_serving() says so. */
+ * stage moved on. `now_ms` is CLOCK_MONOTONIC in ms, the clock this file
+ * reads itself. The launcher polls hare (hare_poll) as File Transfer does
+ * while share_recv_serving() says so. A share that is over closes by
+ * itself: SR_DONE stays SHARE_GONE_MS for the screen to read, then the
+ * server is closed as share_recv_close closes it and the handheld listens
+ * again, so an end nobody closed never leaves it deaf to the next offer.
+ * share_recv_close ends it sooner. */
 void share_recv_tick(unsigned now_ms);
 bool share_recv_serving(void);
 share_recv_stage share_recv_stage_now(void);
@@ -206,7 +249,9 @@ int  share_recv_rows(char *from, size_t fn, share_row *rows, int max,
  * room each has, and the player's pick */
 void share_recv_card(int card);
 int  share_recv_card_now(void);
-/* The player's answer: Take Them (false when nothing would go), Not Now */
+/* The player's answer: Take Them (false when nothing would go, while a sum
+ * is still being compared, and when a place it would take to is no place
+ * any more: then the rows were judged again), Not Now */
 bool share_recv_take(void);
 void share_recv_no(void);
 /* Stop: the share's server closed, its parts deleted (Cancel Now), or the
