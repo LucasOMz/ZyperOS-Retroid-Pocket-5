@@ -3,6 +3,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "cablelink.h"
 #include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "platform.h"
@@ -17,9 +18,7 @@
 #include "panel.h"
 #include "uisound.h"
 #include "wifi.h"
-#include "db.h"
 #include "usbpeer.h"
-#include "usblink.h"
 #include "zyperdraw.h"
 #ifdef ZYPEROS_DESK
 #include "device/desk.h"
@@ -229,6 +228,7 @@ static link_side cable_side(void)
 	static link_side was;
 	static char said[96];
 	unsigned now = plat_now_ms();
+	cable_look look;
 	usb_power p;
 	usb_peer peer;
 	bool known;
@@ -237,8 +237,10 @@ static link_side cable_side(void)
 	if (desk_cable()) return LINK_SIDE_GIVES;
 	if (at && now - at < 200u) return was;
 	at = now ? now : 1;
-	known = plat_usb_power(&p) && p.known;
-	peer = plat_usb_peer();
+	cablelink_look(&look);
+	p = look.power;
+	peer = look.peer;
+	known = look.known;
 	was = link_cable_side(known && p.plug && p.ask, known && p.host, peer == USB_PEER_COMPUTER);
 	if (known)
 		snprintf(line, sizeof line, "plug %u ask=%d host=%d pin=%d vbus=%d computer=%d, the PHY's %s", p.plug,
@@ -1098,129 +1100,40 @@ static void lop_join_end(void)
 }
 static unsigned lop_now(void) { return plat_now_ms(); }
 
-/* The cable's host end: its network gadget bound, as USB File Transfer
- * binds it, and this plug never asked about (Computer Connected) after:
- * the other Pixel 2 that powers it looks like a computer */
+/* The cable's two ends on the port are src/cablelink.h's, Share Games'
+ * too: the host's network gadget bound and let go, the joiner's port the
+ * host, its lease and its end, and the cable out. Desk mode is the cable's
+ * joiner on a computer's network: it never hosts, its port is asked
+ * nothing, and its cable is never pulled. */
 static bool lop_cable_host_up(void)
 {
 	if (desk_cable()) return false;
-	usblink_for_transfer();
-	usblink_skip_ask();
-	return plat_usb_link(-1);
+	return cablelink_host_up();
 }
 
-static void lop_cable_host_down(void) { usblink_after_transfer(db_dev()); }
+static void lop_cable_host_down(void) { cablelink_host_down(); }
 
-/* The cable's joining end: the port the host for the plug on it, through
- * usbrole and every one of its safety rules (rule.h): it never gives power
- * while power comes in, so two that both chose Join cannot both */
 static bool lop_cable_join_start(void)
 {
-	usb_power p;
-	bool ok;
-
 	if (desk_cable()) return true;
-	if (!plat_usb_power(&p) || !p.known) {
-		fprintf(stderr, "link: no usbrole state: the port cannot be the host for the cable\n");
-		return false;
-	}
-	if (p.host) {
-		ok = true;
-	} else if (!p.plug || !p.ask) {
-		fprintf(stderr, "link: the port may not be the host (plug %u ask=%d vbus=%d): "
-		        "power comes in, or nothing wants it\n", p.plug, p.ask, p.vbus);
-		return false;
-	} else {
-		fprintf(stderr, "link: the port the host for plug %u, for the cable\n", p.plug);
-		ok = plat_usb_power_grant(p.plug);
-	}
-	/* This one's own cable address (USB File Transfer's, Developer Mode's)
-	 * goes while it joins: should the host's cable network be the same
-	 * block as its own, the hello and the game's connection never leave it */
-	if (ok) plat_cable_join(true);
-	return ok;
+	return cablelink_join_start("link");
 }
 
-/* The other one's network gadget, met as a phone's is (cdc_ncm,
- * plat_phone_link), the address its udhcpd gives, and the host as the other
- * end of that lease's /30 (each handheld's own, cableid.h); asked twice a
- * second. -1 once the port gives no power any more (the cable out): the
- * join waits without a limit otherwise. Each step said once in the log. */
 static int lop_cable_join_poll(char *addr, unsigned n, char *host, unsigned hn)
 {
-	static unsigned at;
-	static char said[64];
-	unsigned now = plat_now_ms();
-	char ifn[16] = "", ip[32] = "", line[64];
-	usb_power p = { 0 };
-	bool net;
-
-	if (at && now - at < 500u) return 0;
-	at = now ? now : 1;
-	if (desk_cable()) return desk_cable_addr(addr, n, host, hn);
-	if (plat_usb_power(&p) && p.known && !p.host && !(p.plug && p.ask)) {
-		fprintf(stderr, "link: the port no longer gives power (plug %u ask=%d pin=%d vbus=%d)\n", p.plug, p.ask,
-		        p.pin, p.vbus);
-		said[0] = '\0';
-		return -1;
-	}
-	net = plat_phone_link(true, ifn, sizeof ifn, ip, sizeof ip);
-	snprintf(line, sizeof line, "%s %s %s", p.known && p.host ? "host" : "asked", net ? ifn : "-",
-	         ip[0] ? ip : "-");
-	if (strcmp(line, said)) {
-		snprintf(said, sizeof said, "%s", line);
-		fprintf(stderr, "link: the cable: the port %s, the other's network %s, this end's address %s\n",
-		        p.known && p.host ? "the host" : "asked to be the host", net ? ifn : "not seen yet",
-		        ip[0] ? ip : "none yet");
-	}
-	if (!net || !ip[0]) return 0;
-	/* The lease's own address and its other end, from the interface: the
-	 * address alone can be the last network's while the new lease comes */
-	if (!cableid_if_peer(ifn, addr, n, host, hn)) return 0;
-	return 1;
+	return cablelink_join_poll("link", addr, n, host, hn, desk_cable() ? desk_cable_addr : NULL);
 }
 
-/* The port stays the host until the cable comes out: usbrole alone writes
- * the role, and ends it with the plug. This one's cable address back. */
 static void lop_cable_join_end(void)
 {
-	if (!desk_cable()) plat_cable_join(false);
+	if (!desk_cable()) cablelink_join_end();
 	fprintf(stderr, "link: the cable's link off; the port stays the host until the cable comes out\n");
 }
 
-/* While linked on the cable, the cable out (link_ops's cable_out), looked
- * at five times a second at most. The host's end: power no longer comes in
- * (vbus 0), so the gadget has nobody on it. The joiner's: the port no longer
- * gives power (a Pixel 2's usbrole ends the host with the plug), or the
- * other's network went (cdc_ncm's interface gone: an R36S's port is a host
- * from its start and stays one with nothing on it). Desk mode's cable is a
- * computer's network, never pulled. */
 static bool lop_cable_out(bool host)
 {
-	static unsigned at;
-	static bool was;
-	unsigned now = plat_now_ms();
-	usb_power p = { 0 };
-	bool known;
-
 	if (desk_cable()) return false;
-	if (at && now - at < 200u) return was;
-	at = now ? now : 1;
-	known = plat_usb_power(&p) && p.known;
-	if (host) {
-		was = known && !p.vbus;
-		if (was) fprintf(stderr, "link: no power comes in on the port any more (plug %u vbus=%d)\n", p.plug, p.vbus);
-	} else if (known && !p.host && !(p.plug && p.ask)) {
-		fprintf(stderr, "link: the port no longer gives power (plug %u ask=%d pin=%d vbus=%d)\n", p.plug, p.ask,
-		        p.pin, p.vbus);
-		was = true;
-	} else {
-		char ifn[16] = "", ip[32] = "";
-
-		was = !plat_phone_link(false, ifn, sizeof ifn, ip, sizeof ip);
-		if (was) fprintf(stderr, "link: the other's network on the cable went\n");
-	}
-	return was;
+	return cablelink_out("link", host);
 }
 
 /* The game's own link socket cut (link_ops's cut): on Gambatte's port, or
