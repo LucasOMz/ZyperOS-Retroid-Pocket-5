@@ -283,7 +283,8 @@ static bool system_file_ok(const system_cfg *s, const char *rest, bool game)
 /* share_recv_cfg's place_ok: whether a share may write the file at
  * `page_path` (File Transfer's page path), a game's file or a plain one's or
  * a BIOS row's. A system's folder by the rule above, on either card; a BIOS
- * file by its name; anything under Received; and nothing else. */
+ * file by its name; a plain item in the player's music, books, films, menu
+ * music or saves; anything under Received; and nothing else. */
 static bool recv_place_ok(const char *page_path, bool game)
 {
 	char folder[CFG_STR];
@@ -292,6 +293,19 @@ static bool recv_place_ok(const char *page_path, bool game)
 	if (!p) return false;
 	if (!strncmp(p, "received/", 9)) return p[9] != '\0';
 	if (!strncmp(p, "bios/", 5)) return !game && bios_name(p + 5);
+	/* The player's own music, books, films, menu music and saves: files a
+	 * player reads or a core reads as data, as File Transfer's page takes
+	 * them. A plain item alone (no game brings one), no dot name in it;
+	 * the engine never replaces what is there. */
+	{
+		static const char *const data[] = { "music/", "books/", "videos/", "bgm/", "saves/" };
+
+		for (size_t i = 0; i < sizeof data / sizeof data[0]; i++) {
+			size_t n = strlen(data[i]);
+
+			if (!strncmp(p, data[i], n)) return !game && p[n] != '\0' && no_dot_part(p + n);
+		}
+	}
 	if (!strncmp(p, "card2/", 6)) {
 		/* The second card's games root, as recv_dest names it, then the
 		 * system's folder there */
