@@ -95,6 +95,18 @@ en = On the other one: ZyperOS on its home,
 note = Second of the two lines: the other handheld must be on the same Wi-Fi network as this one. Ends with a period.
 en = on this Wi-Fi.
 
+[share.looking_cable]
+note = A third line under "Looking for a handheld", on a handheld that can also send over a USB-C cable between the two: what the other handheld must show then. "Share Games" and "Receive" as their own strings (share.row, share.receive). USB-C is a name. Ends with a period.
+en = Or on a USB-C cable: Share Games, then Receive.
+
+[share.cable_plug]
+note = On Send To and on the Receive page of a handheld that is on no Wi-Fi network and cannot make one: what to do first. A handheld, never a model. USB-C is a name. Ends with a period.
+en = Put a USB-C cable between the two handhelds.
+
+[share.other_receive]
+note = Under share.cable_plug on Send To: what to open on the other handheld. "Share Games" and "Receive" as their own strings (share.row, share.receive). Ends with a period.
+en = On the other one: Share Games, then Receive.
+
 [share.looking_more]
 note = A line under Send To's list of handhelds: it goes on looking. No period; dots follow it.
 en = Looking for more
@@ -110,6 +122,10 @@ en = Its own network
 [share.way_theirs]
 note = The way on the sender's page while games move over the other handheld's own network: %s is that handheld's name. The name stays first where the language allows.
 en = %s's network
+
+[share.way_cable]
+note = A handheld's value in Send To's list, and the way on the page while games move: the two handhelds are on one USB-C cable. USB-C is a name. Starts with a capital.
+en = USB-C cable
 
 [share.games_size]
 note = How many games (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page. No period.
@@ -147,6 +163,10 @@ en = Waiting for games
 [share.this_one_on]
 note = On the Receive page: this handheld's name (first %s) and the Wi-Fi network it is on (second %s), so the sender can tell it. Ends with a period.
 en = This one is %s, on %s.
+
+[share.this_one_cable]
+note = On the Receive page once the USB-C cable between the two handhelds works: this handheld's name (%s), so the sender can tell it. USB-C is a name. Ends with a period.
+en = This one is %s, on the USB-C cable.
 
 [share.this_one]
 note = On the Receive page with its own network: this handheld's name (%s). Ends with a period.
