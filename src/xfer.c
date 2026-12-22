@@ -15,6 +15,10 @@ static xfer_root g_roots[9];
 static str_id    g_label[9];        /* each root's label, as a string's ID */
 static int       g_nroots;
 
+/* Received (xfer_set_share): a share's own place, in no list of roots */
+static xfer_root g_received;
+static bool      g_share;
+
 /* The second card (xfer_set_card2, xfer_card2_set) */
 static char       g_card2_mount[XFER_PATH_MAX];
 static bool     (*g_card2_known)(const char *folder);
@@ -86,9 +90,25 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 	 * under this root out of listings and out of every path that resolves. */
 	add_root("saves",  S_TRANSFER_ROOT_SAVES,  "%s/Saves", card_dir, false);
 	add_root("states", S_TRANSFER_ROOT_STATES, "%s/.zyperos", shared_dir, true);
+	/* Received is not one of these: the page lists these, and a path the
+	 * page sends is looked up among these alone. It has no label, since
+	 * nothing ever shows it as a root. One that does not fit is no place. */
+	memset(&g_received, 0, sizeof g_received);
+	snprintf(g_received.name, sizeof g_received.name, "received");
+	g_received.label = "";
+	if (snprintf(g_received.path, sizeof g_received.path, "%s/Received", card_dir) >=
+	    (int)sizeof g_received.path)
+		g_received.path[0] = '\0';
 }
 
 int xfer_root_count(void) { return g_nroots; }
+
+void xfer_set_share(bool on) { g_share = on; }
+
+const xfer_root *xfer_received(void)
+{
+	return g_received.path[0] ? &g_received : NULL;
+}
 
 void xfer_set_card2(const char *mount, bool (*known)(const char *folder))
 {
@@ -149,6 +169,17 @@ static const xfer_root *root_of(const char *abs, int *depth)
 		if (n > best && !strncmp(abs, g_roots[i].path, n) &&
 		    (abs[n] == '\0' || abs[n] == '/')) {
 			root = &g_roots[i];
+			best = n;
+		}
+	}
+	/* Received, a share's server on or not: this is asked of a path that
+	 * is on the card already, never of one a page sent */
+	if (g_received.path[0]) {
+		size_t n = strlen(g_received.path);
+
+		if (n > best && !strncmp(abs, g_received.path, n) &&
+		    (abs[n] == '\0' || abs[n] == '/')) {
+			root = &g_received;
 			best = n;
 		}
 	}
@@ -378,6 +409,10 @@ bool xfer_resolve(const char *url_path, char *out, size_t outn)
 	if (*p == '/') *p++ = '\0';
 	for (i = 0; i < g_nroots; i++)
 		if (!strcmp(seg, g_roots[i].name)) { root = &g_roots[i]; break; }
+	/* Received, to a share's server alone (xfer_set_share): the same
+	 * decoded name, and every rule below as for a root */
+	if (!root && g_share && g_received.path[0] && !strcmp(seg, g_received.name))
+		root = &g_received;
 	if (!root || !reachable(root)) return false;
 
 	used = strlen(root->path);
