@@ -370,6 +370,23 @@ static void g_build(ui_glyph g, g_shape *s)
 		g_line(s, 0.765f, 0.575f, 0.765f, 0.90f, 0.025f);
 		return;
 	}
+	if (g == UI_GLYPH_SEND || g == UI_GLYPH_RECEIVE) {
+		/* A handheld upright, its screen filled, and an arrow to the right:
+		 * out of it (Send), or into it from the left (Receive), from the
+		 * Share Games lab's two marks */
+		const float x0 = g == UI_GLYPH_SEND ? 0.10f : 0.50f, x1 = x0 + 0.40f;
+		const float ax = g == UI_GLYPH_SEND ? 0.62f : 0.08f;
+
+		g_line(s, x0, 0.24f, x1, 0.24f, G_W);
+		g_line(s, x1, 0.24f, x1, 0.84f, G_W);
+		g_line(s, x1, 0.84f, x0, 0.84f, G_W);
+		g_line(s, x0, 0.84f, x0, 0.24f, G_W);
+		g_fill(s, (g_tri){ x0 + 0.09f, 0.33f, x1 - 0.09f, 0.33f, x1 - 0.09f, 0.53f });
+		g_fill(s, (g_tri){ x0 + 0.09f, 0.33f, x1 - 0.09f, 0.53f, x0 + 0.09f, 0.53f });
+		g_line(s, ax, 0.54f, ax + 0.16f, 0.54f, G_W);
+		g_head(s, ax + 0.30f, 0.54f, 1.0f, 0.0f);
+		return;
+	}
 	if (g == UI_GLYPH_EJECT) {
 		/* Eject, as a computer marks it: a triangle pointing up over a bar,
 		 * from the second card's lab (MENU > System > Storage's Eject).

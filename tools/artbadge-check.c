@@ -50,7 +50,7 @@ static int rgb_near(uint32_t p, ds_rgb c, int tol)
 	return abs(r - c.r) + abs(g - c.g) + abs(b - c.b) <= tol;
 }
 
-static const char *const NAME[AB_KINDS] = { "favorite", "album", "book", "video" };
+static const char *const NAME[AB_KINDS] = { "favorite", "album", "book", "video", "picked" };
 
 int main(void)
 {

@@ -38,7 +38,9 @@
  * one meridian and the equator. And the second card's two (11.12, "A second
  * card"): a card, filled, its top right corner cut and a notch in its right
  * side, for a game or a place on the second card; and its outline crossed
- * out, for the card when it is out of its slot. */
+ * out, for the card when it is out of its slot. And Share Games' two: a
+ * handheld, its screen filled, with an arrow out of its right side for Send,
+ * and one into its left side for Receive. */
 typedef enum {
 	UI_GLYPH_REPEAT, UI_GLYPH_REPEAT_ONE, UI_GLYPH_SHUFFLE,
 	UI_GLYPH_CHARGE, UI_GLYPH_TRANSFER, UI_GLYPH_TERMINAL,
@@ -54,6 +56,7 @@ typedef enum {
 	UI_GLYPH_GLOBE,
 	UI_GLYPH_CARD, UI_GLYPH_CARD_OUT,
 	UI_GLYPH_EJECT,
+	UI_GLYPH_SEND, UI_GLYPH_RECEIVE,
 	UI_GLYPH_COUNT
 } ui_glyph;
 void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size,

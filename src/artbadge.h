@@ -36,7 +36,9 @@
 
 #include "design.h"
 
-typedef enum { AB_FAVORITE, AB_ALBUM, AB_BOOK, AB_VIDEO, AB_KINDS } ab_kind;
+/* AB_PICKED: a tick, on a game picked to send while the shelf is in Share
+ * Games' pick mode (src/share_screen.h) */
+typedef enum { AB_FAVORITE, AB_ALBUM, AB_BOOK, AB_VIDEO, AB_PICKED, AB_KINDS } ab_kind;
 
 /* None: what a caller answers for a card with no badge */
 #define AB_NONE (-1)
