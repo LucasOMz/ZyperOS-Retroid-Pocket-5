@@ -43,6 +43,7 @@
 #include "ui.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"   /* page_top */
+#include "usbpower.h"
 #include "wifi.h"
 #include "zyperdraw.h"
 
@@ -800,9 +801,12 @@ typedef enum { PK_NONE, PK_A, PK_B, PK_UP, PK_DOWN, PK_LEFT, PK_RIGHT, PK_START,
 
 /* One pass of a page's input: what was pressed; MENU, POWER and the idle
  * timer close it (PK_GONE) */
-static page_key page_input(app *a)
+static page_key page_input_guarded(app *a, usbpower_guard *guard)
 {
 	plat_input_poll(&a->in);
+	/* A question that came by itself: a button down as it appeared, or
+	 * pressed in its first half second, is not its answer (ask_settle) */
+	if (guard) ask_settle(a, guard);
 	ui_sounds_follow();
 	if (a->in.quit_requested) { a->running = false; return PK_GONE; }
 	if ((menu_leaving(a) && menu_closing()) || want_quit) return PK_GONE;
@@ -819,6 +823,11 @@ static page_key page_input(app *a)
 	if (in_repeat(&a->in, IN_LEFT)) return PK_LEFT;
 	if (in_repeat(&a->in, IN_RIGHT)) return PK_RIGHT;
 	return PK_NONE;
+}
+
+static page_key page_input(app *a)
+{
+	return page_input_guarded(a, NULL);
 }
 
 static void page_flush(app *a)
@@ -1623,26 +1632,40 @@ static void offer_draw(app *a, const offer_view *o, int sel, float fill)
 	                  sel == 2 ? 2 + b.card_row : sel, fill);
 }
 
+/* The card an offer starts on, on a handheld with two: the System Card
+ * where it has the room, the Second Card where only that one has (File
+ * Transfer's reserve kept free on either), and the System Card again where
+ * neither has, so the rows say No room of the card the player knows */
+static int offer_card(unsigned long long take)
+{
+	unsigned long long free0 = 0, free1 = 0, need = take + (unsigned long long)HARE_RESERVE;
+
+	if (!recv_free(0, &free0) || !recv_free(1, &free1)) return 0;
+	return need > free0 && need <= free1 ? 1 : 0;
+}
+
 /* Another handheld offers games: the question over the home, the cursor on
- * Not Now (anyone on the Wi-Fi can ask). Left and Right between the
- * answers; on a handheld with two cards Up and Down reach the Card row,
- * whose Left and Right pick the card. B is Not Now. */
+ * Not Now (anyone on the Wi-Fi can ask). It comes by itself, so a button
+ * held or just pressed as it appears is not its answer (DESIGN.md 11.36).
+ * Left and Right between the answers; on a handheld with two cards Up and
+ * Down reach the Card row, whose Left and Right pick the card. B is Not Now. */
 static bool offer_page(app *a)
 {
 	static offer_view o;
 	static offer_rows b;
+	usbpower_guard guard;
 	tween fill;
 	int lv, sel = 0;
-	bool taken = false;
+	bool taken = false, carded = false;
 	float k;
 
 	G.pages++;
 	uisound_play(DS_SOUND_ACCEPT);
-	page_flush(a);
 	tween_snap(&fill, 0.0f);
 	lv = panel_open();
+	ask_guard_start(a, &guard);
 	for (;;) {
-		page_key pk = page_input(a);
+		page_key pk = page_input_guarded(a, &guard);
 		unsigned now = anim_now();
 
 		if (pk == PK_GONE) { share_recv_no(); break; }
@@ -1655,6 +1678,15 @@ static bool offer_page(app *a)
 		}
 		offer_now(&o);
 		offer_build(&o, &b);
+		/* Two cards: the one it starts on, once the offer is judged */
+		if (o.two && !carded && !b.checking) {
+			carded = true;
+			if (offer_card(o.take) != o.card) {
+				share_recv_card(!o.card);
+				offer_now(&o);
+				offer_build(&o, &b);
+			}
+		}
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); share_recv_no(); break; }
 		if (sel == 2 && (pk == PK_LEFT || pk == PK_RIGHT || pk == PK_A)) {
 			moved_sound(a, pk == PK_LEFT ? IN_LEFT : IN_RIGHT);
@@ -1693,12 +1725,16 @@ static bool offer_page(app *a)
 		ui_scrim_k(a->r, 0, k);
 		offer_draw(a, &o, sel, tween_at(&fill, now));
 #ifdef ZYPEROS_DESK
-		desk_note_focus(b.head, sel, sel == 2 ? T(S_CARD2_CARD) : T(sel ? S_SHARE_TAKE_THEM : S_SHARE_NOT_NOW));
+		/* For a check's walk: the question up and taking buttons
+		 * (ask_settle), the answer under the cursor */
+		if (g_tiles_hints)
+			desk_note_focus(b.head, sel, sel == 2 ? T(S_CARD2_CARD) : T(sel ? S_SHARE_TAKE_THEM : S_SHARE_NOT_NOW));
 #endif
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
 	}
+	g_tiles_hints = true;
 	panel_close(a, lv, !a->running);
 	G.pages--;
 	page_flush(a);

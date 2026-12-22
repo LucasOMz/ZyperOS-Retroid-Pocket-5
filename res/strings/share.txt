@@ -149,8 +149,8 @@ note = The large line while the other handheld's player answers the question: %s
 en = Asking %s
 
 [share.asking_line]
-note = Under "Asking <name>": what to press on the other handheld (%s, its name) to take the games. A is the button, never translated. Ends with a period.
-en = On %s: A takes them.
+note = Under "Asking <name>": what to do on the other handheld (%s, its name) to take the games: its question opens with the cursor on Not Now, so the player there chooses Take Them (share.take_them, as that answer is written). Ends with a period.
+en = On %s: choose Take Them.
 
 [share.said_not_now]
 note = Said on the sender when the other handheld's player answered Not Now: %s is its name. "Not Now" as the answer is written (share.not_now).

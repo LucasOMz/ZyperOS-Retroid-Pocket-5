@@ -74,6 +74,10 @@ typedef struct {
 	 * shelf's, DESIGN.md 11.68); NULL and 0 for a games shelf's */
 	const key_hint *foot;
 	int nfoot;
+	/* The badge on item `i`'s cover in the band (src/artbadge.h), or
+	 * AB_NONE; NULL for none: the tick on a game picked to send
+	 * (src/share_screen.h), as the cover row, the grid and the list have */
+	int (*badge_of)(void *ctx, int i);
 } vv_info;
 
 /* The band's rest is src/snaprest.h's (snaprest_reset, snaprest_touch,

@@ -1346,6 +1346,7 @@ static void draw_games(app *a)
 			.playing = si.snap && si.snap_k >= 1,
 			.band = g_shot_band,
 			.foot = shots || picking ? sfoot : NULL, .nfoot = snf,
+			.badge_of = picking ? share_pick_badge : NULL,
 		};
 		/* Somebody watching a snap holds the screensaver; a still shot
 		 * does not */
