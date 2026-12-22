@@ -2514,12 +2514,6 @@ static bool xs_steps_shown(void)
  * already open */
 void xfer_screen(app *a)
 {
-	/* Not beside Share Games' games: the server is one, and its hotspot */
-	if (!g_xs.on && share_busy()) {
-		uisound_play(DS_SOUND_DENY);
-		result_message(a, T(S_SHARE_ROW), T(S_SHARE_BUSY_SHARE));
-		return;
-	}
 	xfer_screen_way(a, -1);
 }
 
@@ -2555,6 +2549,14 @@ void xfer_screen_way(app *a, int way)
 	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at;
 	bool       first = true;
 
+	/* Not beside Share Games' games: the server is one, and its hotspot.
+	 * Here, for every way in: the empty home's buttons come straight to
+	 * this (src/shelf_draw.c), past xfer_screen, where this was asked. */
+	if (!g_xs.on && share_busy()) {
+		uisound_play(DS_SOUND_DENY);
+		result_message(a, T(S_SHARE_ROW), T(S_SHARE_BUSY_SHARE));
+		return;
+	}
 	if (!g_xs.on && !xs_open(a, way)) return;
 	opened_at = plat_now_ms();
 	g_xs.shown = true;
