@@ -101,6 +101,26 @@ const char *xfer_card2_games(void);
  * no such place to be in. */
 bool xfer_card2_out(const char *url_path);
 
+/* RECEIVED (src/share.h): what another handheld sends that has no place
+ * among the roots - a folder of the player's own, an app's - lands in a
+ * folder at the card's top, <card_dir>/Received, "received" to a path. A
+ * place only Share Games' server writes: xfer_resolve takes "received/..."
+ * only while the server is a share's (xfer_set_share, src/hare.c's
+ * hare_set_share), with every rule of a root; to the File Transfer page it
+ * is no place by any spelling, and it is never among the roots the page
+ * lists (xfer_root_count, xfer_root_at), a share's server on or not.
+ *
+ * Said before the server starts, and kept when its start sets the roots
+ * (xfer_init). The folder itself is made by what lands the first file there
+ * (src/share.c), never by an open.
+ *
+ * Its part-files are the server's own like any root's: xfer_inside knows
+ * the place at every open, so a part a share that died left there goes with
+ * the rest of the list (src/hare.c, parts_open), whatever the next open is.
+ * xfer_received is the place for that, NULL before xfer_init. */
+void             xfer_set_share(bool on);
+const xfer_root *xfer_received(void);
+
 /* A URL path - "roms/NES/Contra%20(USA).zip" - to an absolute one on the
  * card. False for anything that escapes a root, whatever shape the escape
  * takes, and for anything that will not fit.

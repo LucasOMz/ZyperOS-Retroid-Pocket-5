@@ -232,7 +232,9 @@ void hare_set_card2(const char *slot,
  *
  * and nothing else: not the page, not a listing, a download, a rename, a
  * move, a delete or a folder made; 403. `placed` hears each file as it is in
- * place. */
+ * place. While it is set, and only then, a path may be in Received
+ * (xfer.h's xfer_set_share): the card's folder for what a share sends that
+ * has no place among the roots. */
 typedef struct {
 	const char *token;
 	void (*route)(httpd_req *r, bool done);

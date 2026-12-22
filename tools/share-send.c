@@ -3,25 +3,43 @@
  * for tools/share-check.py.
  *
  *     build-native/share-send CARD NAME TO_ADDR GAME... [bios=REL:FOLDER...]
+ *     build-native/share-send CARD NAME TO_ADDR [card2=DIR] path=PATH...
  *
  * A GAME is FOLDER:TAG:FILE:TITLE (its name, the stem its art goes by, is
  * its file's stem). It looks for the other one first (WHO to TO_ADDR too,
  * on ZYPEROS_SHARE_PORT) and prints "near NAME ADDR" when it answers, then
  * sends the games' files and their art (src/sendplan.h) and prints a line
- * at each change: "stage NAME", "row STATE DONE/BYTES TITLE"; "end STAGE"
- * when it is over. A line on stdin: "stop" (after this game), "cancel"
- * (now). No SDL. */
+ * at each change: "stage NAME", "row STATE DONE/BYTES TITLE KIND PLACE";
+ * "end STAGE" when it is over. With "path=" it sends plain files and
+ * folders (share_send_paths), each PATH under CARD or, with a slash first,
+ * as it is; "card2=DIR" is the second card's mount. Paths that are refused
+ * print "refused WHY" and "end not-sent". A line on stdin: "stop" (after
+ * this game), "cancel" (now), "addr ADDR" (the other one is there now). No SDL.
+ *
+ *     build-native/share-send broadcasts
+ *
+ * prints "bcast ADDR" for each address Send To asks who is there on, then
+ * "if NAME UP LOOPBACK BROADCAST ADDR ITS_BROADCAST" for each IPv4 address
+ * of this machine. */
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "../src/card2io.h"
+#include "../src/i18n.h"
 #include "../src/share.h"
 
 static const char *const STAGE[] = { "idle", "looking", "offering", "asking", "moving", "held", "done",
                                      "stopped", "refused", "failed" };
 static const char *const STATE[] = { "wait", "moving", "in", "skipped", "left" };
+static const char *const KIND[] = { "new", "checking", "same", "other", "no-room", "bios", "refused" };
+static const char *const WHY[] = { "none", "busy", "place", "name", "twice", "many", "empty", "failed" };
 
 int main(int argc, char **argv)
 {
@@ -31,10 +49,36 @@ int main(int argc, char **argv)
 	share_bios bios[16];
 	share_near near[SHARE_NEAR];
 	struct pollfd in = { .fd = 0, .events = POLLIN };
-	char roms[1024], saves[1024], states[1024], said[8192] = "", now_said[8192];
-	int ng = 0, nb = 0, nn = 0;
+	static char said[32768], now_said[32768], pabs[SHARE_GAMES + 2][1024];
+	const char *paths[SHARE_GAMES + 2];
+	char roms[1024], saves[1024], states[1024], shared[1024];
+	int ng = 0, nb = 0, nn = 0, np = 0;
+	share_recv_cfg cfg;
 	gd_card card;
 
+	/* "broadcasts": where Send To asks who is there (share_broadcasts), and
+	 * this machine's IPv4 addresses as getifaddrs gives them, for the check
+	 * to hold the one to the other */
+	if (argc == 2 && !strcmp(argv[1], "broadcasts")) {
+		char to[16][16];
+		struct ifaddrs *all = NULL;
+		int n = share_broadcasts(to, 16);
+
+		for (int i = 0; i < n; i++) printf("bcast\t%s\n", to[i]);
+		if (getifaddrs(&all) != 0) return 1;
+		for (struct ifaddrs *a = all; a; a = a->ifa_next) {
+			char addr[16] = "-", brd[16] = "-";
+
+			if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET) continue;
+			inet_ntop(AF_INET, &((struct sockaddr_in *)a->ifa_addr)->sin_addr, addr, sizeof addr);
+			if ((a->ifa_flags & IFF_BROADCAST) && a->ifa_broadaddr)
+				inet_ntop(AF_INET, &((struct sockaddr_in *)a->ifa_broadaddr)->sin_addr, brd, sizeof brd);
+			printf("if\t%s\t%d\t%d\t%d\t%s\t%s\n", a->ifa_name, !!(a->ifa_flags & IFF_UP),
+			       !!(a->ifa_flags & IFF_LOOPBACK), !!(a->ifa_flags & IFF_BROADCAST), addr, brd);
+		}
+		freeifaddrs(all);
+		return 0;
+	}
 	if (argc < 5) {
 		fprintf(stderr, "usage: %s CARD NAME TO_ADDR FOLDER:TAG:FILE:TITLE... [bios=REL:FOLDER]\n", argv[0]);
 		return 2;
@@ -46,7 +90,27 @@ int main(int argc, char **argv)
 	card.roms = roms;
 	card.saves = saves;
 	card.states = states;
+	/* This card's folders, for the place of each path */
+	i18n_set(LANG_EN);
+	snprintf(shared, sizeof shared, "%s/.userdata/shared", argv[1]);
+	memset(&cfg, 0, sizeof cfg);
+	cfg.roms = roms;
+	cfg.card = argv[1];
+	cfg.shared = shared;
+	share_recv_init(&cfg);
 	for (int i = 4; i < argc; i++) {
+		if (!strncmp(argv[i], "card2=", 6)) {
+			card2io_mount(argv[i] + 6);
+			continue;
+		}
+		if (!strncmp(argv[i], "path=", 5)) {
+			if (np >= SHARE_GAMES + 2) continue;
+			if (argv[i][5] == '/') snprintf(pabs[np], sizeof pabs[np], "%s", argv[i] + 5);
+			else snprintf(pabs[np], sizeof pabs[np], "%s/%s", argv[1], argv[i] + 5);
+			paths[np] = pabs[np];
+			np++;
+			continue;
+		}
 		if (!strncmp(argv[i], "bios=", 5) && nb < 16) {
 			char *c = strchr(argv[i] + 5, ':');
 
@@ -96,16 +160,27 @@ int main(int argc, char **argv)
 	if (!nn) { printf("end\tnobody\n"); return 1; }
 	printf("near\t%s\t%s\n", near[0].name, near[0].addr);
 	fflush(stdout);
-	if (!share_send(argv[2], near[0].name, near[0].addr, games, ng, bios, nb)) { printf("end\tnot-sent\n"); return 1; }
+	if (np) {
+		share_refusal why = SN_NONE;
+
+		if (!share_send_paths(argv[2], near[0].name, near[0].addr, paths, np, &why)) {
+			printf("refused\t%s\nend\tnot-sent\n", WHY[why]);
+			return 1;
+		}
+	} else if (!share_send(argv[2], near[0].name, near[0].addr, games, ng, bios, nb)) {
+		printf("end\tnot-sent\n");
+		return 1;
+	}
 	for (;;) {
 		share_send_view v;
 		int k = 0;
 
 		share_send_now(&v);
 		k += snprintf(now_said + k, sizeof now_said - (size_t)k, "stage\t%s\n", STAGE[v.stage]);
-		for (int r = 0; r < v.nrows && k < (int)sizeof now_said - 200; r++)
-			k += snprintf(now_said + k, sizeof now_said - (size_t)k, "row\t%s\t%llu/%llu\t%s\n", STATE[v.rows[r].state],
-			              v.stage >= SS_DONE ? v.rows[r].done : 0, v.rows[r].bytes, v.rows[r].title);
+		for (int r = 0; r < v.nrows && k < (int)sizeof now_said - 400; r++)
+			k += snprintf(now_said + k, sizeof now_said - (size_t)k, "row\t%s\t%llu/%llu\t%s\t%s\t%s\n",
+			              STATE[v.rows[r].state], v.stage >= SS_DONE ? v.rows[r].done : 0, v.rows[r].bytes,
+			              v.rows[r].title, KIND[v.rows[r].kind], v.rows[r].place);
 		if (strcmp(now_said, said)) {
 			snprintf(said, sizeof said, "%s", now_said);
 			fputs(said, stdout);
@@ -123,6 +198,10 @@ int main(int argc, char **argv)
 
 			if (r > 0) {
 				b[r] = '\0';
+				if (!strncmp(b, "addr ", 5)) {
+					b[strcspn(b, "\n")] = '\0';
+					share_send_addr(b + 5);
+				} else
 				if (strstr(b, "cancel")) share_send_stop(true);
 				else if (strstr(b, "stop")) share_send_stop(false);
 			}

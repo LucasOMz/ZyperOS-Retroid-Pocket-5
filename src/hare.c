@@ -423,11 +423,20 @@ typedef struct {
 /* The root `abs`, resolved, is in or is: NULL for none */
 static const xfer_root *move_root(const char *abs)
 {
+	const xfer_root *rc = xfer_received();
+
 	for (int i = 0; i < xfer_root_count(); i++) {
 		const xfer_root *rt = xfer_root_at(i);
 		size_t n = strlen(rt->path);
 
 		if (!strncmp(abs, rt->path, n) && (abs[n] == '/' || !abs[n])) return rt;
+	}
+	/* Received (xfer.h): a share's files there, and at any open the parts
+	 * one left. No page's path resolves into it. */
+	if (rc) {
+		size_t n = strlen(rc->path);
+
+		if (!strncmp(abs, rc->path, n) && (abs[n] == '/' || !abs[n])) return rc;
 	}
 	return NULL;
 }
@@ -711,6 +720,8 @@ void hare_set_share(const hare_share *share)
 	memset(g_share_token, 0, sizeof g_share_token);
 	g_share_on = share && share->token && strlen(share->token) == TOKEN_LEN &&
 	             share->route && share->allowed;
+	/* Received is a place to a share's server alone (xfer.h) */
+	xfer_set_share(g_share_on);
 	if (!g_share_on) return;
 	g_share = *share;
 	memcpy(g_share_token, share->token, TOKEN_LEN);

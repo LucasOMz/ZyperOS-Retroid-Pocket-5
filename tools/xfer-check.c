@@ -465,6 +465,97 @@ int main(void)
 		}
 	}
 
+	/* RECEIVED (xfer_set_share): what another handheld sends that has no
+	 * place among the roots lands in <card>/Received. Share Games' server
+	 * alone writes there: to the File Transfer page it is no place, by any
+	 * spelling, and no root it lists; to a share's server it is a root like
+	 * the others, with every rule of one. */
+	printf("  Received, a share's own place: no place to the page, never listed:\n");
+	{
+		char dir[] = "/tmp/zyperos-xfer-received-XXXXXX", card[200], roms[220], shared[240], p[300];
+		int i;
+
+		xfer_set_card2(NULL, NULL);
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		deny("received", "Received reached from the File Transfer page");
+		deny("received/Trip/photo.png", "a file in Received reached from the File Transfer page");
+		deny("Received/Trip/photo.png", "the same, by the folder's own name");
+		deny("%72eceived/Trip/photo.png", "the same, spelled with an escape");
+		CHECK(xfer_received() && !strcmp(xfer_received()->path, "/mnt/SDCARD/Received") &&
+		      !strcmp(xfer_received()->name, "received"),
+		      "Received is not the card's Received: %s", xfer_received() ? xfer_received()->path : "(none)");
+		xfer_set_share(true);
+		allow("received", "/mnt/SDCARD/Received");
+		allow("received/Trip/photo.png", "/mnt/SDCARD/Received/Trip/photo.png");
+		allow("received/Tr%E1%BB%A5%20s%E1%BB%9F/50%25%20%2B%20%231%20%26%20co.txt",
+		      "/mnt/SDCARD/Received/Tr\xe1\xbb\xa5 s\xe1\xbb\x9f/50% + #1 & co.txt");
+		deny("received/../ZyperOS/zyperos.elf", "\"..\" out of Received");
+		deny("received/%2e%2e/ZyperOS/zyperos.elf", "dots that only exist after decoding");
+		deny("received/Trip/../../ZyperOS/zyperos.elf", "\"..\" in the middle");
+		deny("received/Trip%2f..%2f..%2fZyperOS", "a slash that only exists after decoding");
+		deny("Received/Trip/photo.png", "the folder's own name is not the root's");
+		deny("/mnt/SDCARD/Received/Trip/photo.png", "an absolute path, asked for plainly");
+		deny("received/a%00b", "a NUL, truncating past the check");
+		deny("zyperos/zyperos.elf", "a share's server reached the launcher");
+		deny("apps/x", "a share's server reached the apps");
+		allow("roms/NES/Contra.zip", "/mnt/SDCARD/Roms/NES/Contra.zip");
+		deny("states/cheevos.cfg", "a share's server reached the launcher's config");
+		/* Not a root the page lists, a share's server on or not */
+		CHECK(xfer_root_count() == 8, "Received is among the roots: %d", xfer_root_count());
+		for (i = 0; i < xfer_root_count() + 2; i++)
+			CHECK(!xfer_root_at(i) || strcmp(xfer_root_at(i)->name, "received"),
+			      "Received is root %d of the page's", i);
+		CHECK(xfer_delete_rule("/mnt/SDCARD/Received", NULL) == XFER_DEL_NO, "Received itself may go");
+		CHECK(!xfer_console("/mnt/SDCARD/Received/NES"), "a folder in Received is a console's");
+		xfer_set_share(false);
+		deny("received/Trip/photo.png", "Received reached once the share was over");
+		/* Said before the server starts, and its start sets the roots:
+		 * they keep it */
+		xfer_set_share(true);
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		allow("received/x.txt", "/mnt/SDCARD/Received/x.txt");
+		xfer_set_share(false);
+		/* With a second card the page's roots are the nine, as before */
+		xfer_set_card2("/mnt/SDCARD2", card2_systems);
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		xfer_set_share(true);
+		CHECK(xfer_root_count() == 9, "the roots with a second card and a share: %d", xfer_root_count());
+		allow("received/x.txt", "/mnt/SDCARD/Received/x.txt");
+		xfer_set_share(false);
+		xfer_set_card2(NULL, NULL);
+		/* A part-file's line read back (src/hare.c): a part a share that
+		 * died left in Received is the server's own at any open, a share's
+		 * or not, so the open that tidies the list takes it */
+		if (!mkdtemp(dir)) {
+			CHECK(0, "no scratch folder for Received");
+		} else {
+			snprintf(card, sizeof card, "%s/card", dir);                 mkdir(card, 0777);
+			snprintf(roms, sizeof roms, "%s/Roms", card);                mkdir(roms, 0777);
+			snprintf(shared, sizeof shared, "%s/shared", card);          mkdir(shared, 0777);
+			snprintf(p, sizeof p, "%s/Received", card);                  mkdir(p, 0777);
+			snprintf(p, sizeof p, "%s/Received/Trip", card);             mkdir(p, 0777);
+			snprintf(p, sizeof p, "%s/Received/out", card);              symlink("/", p);
+			xfer_init(roms, card, shared);
+			snprintf(p, sizeof p, "%s/Received/Trip/photo.png.part", card);
+			CHECK(xfer_inside(p), "a part in Received is not the server's own");
+			snprintf(p, sizeof p, "%s/Received", card);
+			CHECK(!xfer_inside(p), "Received itself passed");
+			snprintf(p, sizeof p, "%s/Received/out/etc/hosts.part", card);
+			CHECK(!xfer_inside(p), "a part through a link out of Received passed");
+			snprintf(p, sizeof p, "%s/Received/../secret.part", card);
+			CHECK(!xfer_inside(p), "\"..\" out of Received passed");
+			snprintf(p, sizeof p, "%s/secret.part", card);
+			CHECK(!xfer_inside(p), "the card's top level passed");
+			snprintf(p, sizeof p, "%s/Received/out", card);              remove(p);
+			snprintf(p, sizeof p, "%s/Received/Trip", card);             rmdir(p);
+			snprintf(p, sizeof p, "%s/Received", card);                  rmdir(p);
+			rmdir(shared);
+			rmdir(roms);
+			rmdir(card);
+			rmdir(dir);
+		}
+	}
+
 	if (failures) { printf("\n%d check(s) failed\n", failures); return 1; }
 	printf("\nok: every check passed\n");
 	return 0;
