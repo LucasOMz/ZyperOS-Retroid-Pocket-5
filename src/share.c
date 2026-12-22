@@ -2158,13 +2158,13 @@ static share_refusal item_at(const char *path, char *abs, size_t an, char *root,
 	struct stat st;
 	size_t len, best = 0;
 
-	if (!path || path[0] != '/' || !clean(path) || strchr(path, '\\')) return SN_PLACE;
-	if (snprintf(abs, an, "%s", path) >= (int)an) return SN_NAME;
+	if (!path || path[0] != '/' || !clean(path) || strchr(path, '\\')) return SHN_PLACE;
+	if (snprintf(abs, an, "%s", path) >= (int)an) return SHN_NAME;
 	for (len = strlen(abs); len > 1 && abs[len - 1] == '/'; ) abs[--len] = '\0';
 	for (const char *p = abs + 1; *p; ) {
 		size_t n = strcspn(p, "/");
 
-		if (!n || (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.')) return SN_PLACE;
+		if (!n || (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.')) return SHN_PLACE;
 		p += n;
 		if (*p == '/') p++;
 	}
@@ -2193,22 +2193,22 @@ static share_refusal item_at(const char *path, char *abs, size_t an, char *root,
 			}
 		}
 	}
-	if (!under || !item_root_ok(root)) return SN_PLACE;
+	if (!under || !item_root_ok(root)) return SHN_PLACE;
 	/* A root's own folder goes whole; the card's top and the second card's
 	 * are no item */
 	if (!*under) {
-		if (!item_ok(root, "")) return SN_PLACE;
+		if (!item_ok(root, "")) return SHN_PLACE;
 	} else {
-		if (strlen(under) >= REL_MAX) return SN_NAME;
+		if (strlen(under) >= REL_MAX) return SHN_NAME;
 		for (const char *p = under; *p; ) {
 			size_t n = strcspn(p, "/");
 
-			if (p[0] == '.') return SN_PLACE;
-			if (!plain_name_ok(p, n)) return SN_NAME;
+			if (p[0] == '.') return SHN_PLACE;
+			if (!plain_name_ok(p, n)) return SHN_NAME;
 			p += n;
 			if (*p == '/') p++;
 		}
-		if (!item_ok(root, under)) return SN_PLACE;
+		if (!item_ok(root, under)) return SHN_PLACE;
 	}
 	/* Each name on the way, where it is: no link is gone through */
 	for (char *p = abs + (under - abs); ; ) {
@@ -2218,15 +2218,15 @@ static share_refusal item_at(const char *path, char *abs, size_t an, char *root,
 		if (e) *e = '\0';
 		got = card2io_lstat(abs, &st);
 		if (e) *e = '/';
-		if (got != 0) return SN_PLACE;
+		if (got != 0) return SHN_PLACE;
 		if (!e) break;
-		if (!S_ISDIR(st.st_mode)) return SN_PLACE;
+		if (!S_ISDIR(st.st_mode)) return SHN_PLACE;
 		p = e + 1;
 	}
-	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) return SN_PLACE;
+	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) return SHN_PLACE;
 	*folder = S_ISDIR(st.st_mode);
 	*rel = under;
-	return SN_NONE;
+	return SHN_NONE;
 }
 
 /* A file of the item that is row `row`, onto the send's list of files */
@@ -2235,12 +2235,12 @@ static share_refusal file_add(const char *root, const char *item, const char *re
 {
 	sfile *f;
 
-	if (S.nf >= SHARE_FILES) return SN_MANY;
+	if (S.nf >= SHARE_FILES) return SHN_MANY;
 	f = &S.f[S.nf];
 	memset(f, 0, sizeof *f);
 	if (snprintf(f->rel, sizeof f->rel, "%s", rel) >= (int)sizeof f->rel ||
 	    snprintf(f->abs, sizeof f->abs, "%s", abs) >= (int)sizeof f->abs ||
-	    !item_dest(root, item, rel, true, f->dest, sizeof f->dest)) return SN_NAME;
+	    !item_dest(root, item, rel, true, f->dest, sizeof f->dest)) return SHN_NAME;
 	snprintf(f->root, sizeof f->root, "%s", root);
 	f->size = (unsigned long long)st->st_size;
 	/* Its time as an upload names its file, to the millisecond (sendplan.c) */
@@ -2251,7 +2251,7 @@ static share_refusal file_add(const char *root, const char *item, const char *re
 #endif
 	f->row = row;
 	S.nf++;
-	return SN_NONE;
+	return SHN_NONE;
 }
 
 /* A folder's files, and its folders' below it: no link followed (each name
@@ -2260,10 +2260,10 @@ static share_refusal file_add(const char *root, const char *item, const char *re
 static share_refusal walk(const char *root, const char *item, const char *abs, const char *rel, int row)
 {
 	DIR *d = card2io_opendir(abs);
-	share_refusal why = SN_NONE;
+	share_refusal why = SHN_NONE;
 	struct dirent *e;
 
-	if (!d) return SN_FAILED;
+	if (!d) return SHN_FAILED;
 	while (!why && (e = readdir(d))) {
 		char cabs[REL_MAX + 256], crel[REL_MAX];
 		struct stat st;
@@ -2272,9 +2272,9 @@ static share_refusal walk(const char *root, const char *item, const char *abs, c
 		if (!plain_name_ok(e->d_name, strlen(e->d_name)) ||
 		    snprintf(cabs, sizeof cabs, "%s/%s", abs, e->d_name) >= (int)sizeof cabs ||
 		    snprintf(crel, sizeof crel, "%s%s%s", rel, *rel ? "/" : "", e->d_name) >= (int)sizeof crel) {
-			why = SN_NAME;
+			why = SHN_NAME;
 		} else if (card2io_lstat(cabs, &st) != 0) {
-			why = SN_FAILED;
+			why = SHN_FAILED;
 		} else if (S_ISDIR(st.st_mode)) {
 			why = walk(root, item, cabs, crel, row);
 		} else if (S_ISREG(st.st_mode)) {
@@ -2304,9 +2304,9 @@ static share_refusal item_add(const char *path)
 
 	if ((why = item_at(path, abs, sizeof abs, root, sizeof root, &rel, &folder))) return why;
 	if (folder) why = walk(root, rel, abs, rel, S.v.nrows);
-	else why = card2io_lstat(abs, &st) != 0 ? SN_PLACE : file_add(root, rel, rel, abs, &st, S.v.nrows);
+	else why = card2io_lstat(abs, &st) != 0 ? SHN_PLACE : file_add(root, rel, rel, abs, &st, S.v.nrows);
 	if (why) return why;
-	if (S.nf == first) return SN_NONE;
+	if (S.nf == first) return SHN_NONE;
 	/* By their paths, whatever order the card gave them in */
 	qsort(S.f + first, (size_t)(S.nf - first), sizeof *S.f, by_rel);
 	memset(r, 0, sizeof *r);
@@ -2314,38 +2314,38 @@ static share_refusal item_add(const char *path)
 	put_cut(r->title, sizeof r->title, name, strlen(name));
 	item_place(root, rel, true, r->place, sizeof r->place);
 	r->kind = SG_NEW;
-	if (!list_put("item\t%s\t%s\t%s\n", root, rel, folder ? "folder" : "file")) return SN_MANY;
+	if (!list_put("item\t%s\t%s\t%s\n", root, rel, folder ? "folder" : "file")) return SHN_MANY;
 	for (int i = first; i < S.nf; i++) {
 		r->bytes += S.f[i].size;
-		if (!list_put("file\t%s\t%s\t%llu\t%lld\n", root, S.f[i].rel, S.f[i].size, S.f[i].mod)) return SN_MANY;
+		if (!list_put("file\t%s\t%s\t%llu\t%lld\n", root, S.f[i].rel, S.f[i].size, S.f[i].mod)) return SHN_MANY;
 	}
 	S.item[S.v.nrows++] = true;
-	return SN_NONE;
+	return SHN_NONE;
 }
 
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
                       const char *const *paths, int n, share_refusal *why)
 {
-	share_refusal w = SN_NONE;
+	share_refusal w = SHN_NONE;
 
-	if (S.busy) w = SN_BUSY;
-	else if (n <= 0 || !paths || !addr) w = SN_EMPTY;
-	else if (n > SHARE_GAMES) w = SN_MANY;
-	else if (!send_begin(self, to_name, addr)) w = SN_FAILED;
+	if (S.busy) w = SHN_BUSY;
+	else if (n <= 0 || !paths || !addr) w = SHN_EMPTY;
+	else if (n > SHARE_GAMES) w = SHN_MANY;
+	else if (!send_begin(self, to_name, addr)) w = SHN_FAILED;
 	for (int i = 0; !w && i < n; i++) w = item_add(paths[i]);
-	if (!w && !S.v.nrows) w = SN_EMPTY;
+	if (!w && !S.v.nrows) w = SHN_EMPTY;
 	/* Two files for one place there (one path given twice, a folder and a
 	 * file in it, two of one name for Received): one would be the other's
 	 * "another copy", so neither goes */
 	for (int i = 1; !w && i < S.nf; i++)
 		for (int j = 0; j < i; j++)
-			if (!strcmp(S.f[i].dest, S.f[j].dest)) { w = SN_TWICE; break; }
+			if (!strcmp(S.f[i].dest, S.f[j].dest)) { w = SHN_TWICE; break; }
 	if (!w) {
 		S.v.stage = SS_OFFERING;
 		S.busy = pthread_create(&S.th, NULL, send_run, NULL) == 0;
-		if (!S.busy) w = SN_FAILED;
+		if (!S.busy) w = SHN_FAILED;
 	}
-	if (w && w != SN_BUSY) {
+	if (w && w != SHN_BUSY) {
 		/* Nothing of an offer that was not made is kept */
 		free(S.f);
 		free(S.list);

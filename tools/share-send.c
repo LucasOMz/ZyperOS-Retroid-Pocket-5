@@ -161,7 +161,7 @@ int main(int argc, char **argv)
 	printf("near\t%s\t%s\n", near[0].name, near[0].addr);
 	fflush(stdout);
 	if (np) {
-		share_refusal why = SN_NONE;
+		share_refusal why = SHN_NONE;
 
 		if (!share_send_paths(argv[2], near[0].name, near[0].addr, paths, np, &why)) {
 			printf("refused\t%s\nend\tnot-sent\n", WHY[why]);

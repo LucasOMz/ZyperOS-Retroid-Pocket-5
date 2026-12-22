@@ -3,7 +3,7 @@
 #define ZYPEROS_SHARE_H
 
 /* Share Games: games, with their covers and videos, copied from one ZyperOS
- * handheld to another (DESIGN.md 11.84), and plain files and folders the
+ * handheld to another (DESIGN.md 11.88), and plain files and folders the
  * same way (Files' Send to a Handheld). This is the engine of both ends; the
  * screens are src/share_screen.c's.
  *
@@ -348,14 +348,14 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
                 const share_bios *bios, int nbios);
 /* Why share_send_paths sent nothing */
 typedef enum {
-	SN_NONE,       /* it is on its way */
-	SN_BUSY,       /* a send is on its way already */
-	SN_PLACE,      /* a path is no place Share sends from, or is not there */
-	SN_NAME,       /* a name the other card could not keep, or a path too long */
-	SN_TWICE,      /* two of them would land on one name there */
-	SN_MANY,       /* more than an offer holds: SHARE_GAMES items, SHARE_FILES files */
-	SN_EMPTY,      /* no file in them */
-	SN_FAILED,     /* a folder would not be read, or no memory */
+	SHN_NONE,       /* it is on its way */
+	SHN_BUSY,       /* a send is on its way already */
+	SHN_PLACE,      /* a path is no place Share sends from, or is not there */
+	SHN_NAME,       /* a name the other card could not keep, or a path too long */
+	SHN_TWICE,      /* two of them would land on one name there */
+	SHN_MANY,       /* more than an offer holds: SHARE_GAMES items, SHARE_FILES files */
+	SHN_EMPTY,      /* no file in them */
+	SHN_FAILED,     /* a folder would not be read, or no memory */
 } share_refusal;
 /* Send what is at these paths of this card: files and folders, by their
  * places (above). Each is the absolute path of a file or a folder on this
