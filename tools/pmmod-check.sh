@@ -110,6 +110,35 @@ case_is bad "1.1.2's mod file over 2026.10: portmsg left open, fails" \
 	"$T/funcs-6.txt" "$T/mod-112.txt" "portmsg closed
 rc=0"
 
+# Vulkan for the listed ports. A port script by its name, as launch.sh runs
+# it: its own library path and FNA3D_FORCE_DRIVER set first, then the
+# helper, then what the game would start with
+port() { # NAME FNA3D-DIR
+	mkdir -p "$T/ports"
+	cat > "$T/ports/$1" << 'EOF'
+source "$FUNCS"
+source "$MODFILE"
+export LD_LIBRARY_PATH=/port/libs
+export FNA3D_FORCE_DRIVER=OpenGL SDL_VIDEO_GL_DRIVER=/port/libs/libGL.so.1
+pm_platform_helper "$PMT/mono" > /dev/null
+echo "$LD_LIBRARY_PATH $FNA3D_FORCE_DRIVER ${SDL_VIDEO_GL_DRIVER:-none}"
+EOF
+	rm -f "$T/pm_input"
+	PMT=$T FUNCS=$T/funcs-6.txt MODFILE=$MOD ZYPEROS_FNA3D=$2 bash "$T/ports/$1" 2>&1
+}
+port_is() { # NAME FNA3D-DIR WANT WHAT
+	out=$(port "$1" "$2")
+	[ "$out" = "$3" ] && ok "$4" || fail "$4: $out"
+}
+mkdir -p "$T/fna3d" "$T/none"
+echo so > "$T/fna3d/libFNA3D.so.0"
+port_is Celeste.sh "$T/fna3d" "$T/fna3d:/port/libs Vulkan none" \
+	"Celeste on a system with ZyperOS's FNA3D: it first, Vulkan"
+port_is Celeste.sh "$T/none" "/port/libs OpenGL /port/libs/libGL.so.1" \
+	"Celeste on a system without it: as the port set it"
+port_is TMNTShreddersRevenge.sh "$T/fna3d" "/port/libs OpenGL /port/libs/libGL.so.1" \
+	"a port not on the list: as the port set it"
+
 [ "$fails" -eq 0 ] && { echo "check-pmmod: ok"; exit 0; }
 echo "check-pmmod: $fails failure(s)"
 exit 1

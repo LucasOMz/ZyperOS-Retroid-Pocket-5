@@ -24,3 +24,40 @@ if ! declare -F pm_platform_helper > /dev/null; then
     printf ""
   }
 fi
+
+# Vulkan, for the ports measured faster with it than with OpenGL ES, on a
+# system that has ZyperOS's FNA3D (plastron's package/fna3d: the handhelds
+# with Mali-G31 and PanVK). An FNA port brings its own libFNA3D.so.0, whose
+# Vulkan renderer does not start on this GPU; ZyperOS's is put before it,
+# and FNA told to draw with Vulkan. Just before the game, after the port's
+# script has set its own library path and its own FNA3D_FORCE_DRIVER: so
+# from the helper every port script calls there, after PortMaster's own.
+#
+# A port goes on this list with a measure, same scene and picture checked:
+# - Celeste.sh: title screen 38.7 fps, 28.2 with OpenGL ES (GKD Pixel 2)
+# TMNT: Shredder's Revenge stays out: 56.7 fps against 59.4.
+#
+# PanVK on this GPU is not a conformant driver, and says so unless told
+# (PAN_I_WANT_A_BROKEN_VULKAN_DRIVER); PANVK_INDEX_RANGE_CPU is ZyperOS's
+# Mesa patch for many small indexed draws. The port's SDL_VIDEO_GL_DRIVER
+# names a GL library for a window that is no longer a GL one.
+ZYPEROS_FNA3D=${ZYPEROS_FNA3D:-/usr/lib/fna3d}
+zyperos_port_vulkan() {
+  [ -s "$ZYPEROS_FNA3D/libFNA3D.so.0" ] || return 0
+  case ${0##*/} in
+    Celeste.sh) ;;
+    *) return 0 ;;
+  esac
+  export LD_LIBRARY_PATH="$ZYPEROS_FNA3D${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  export FNA3D_FORCE_DRIVER=Vulkan
+  export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
+  unset SDL_VIDEO_GL_DRIVER
+  echo "port: Vulkan, with ZyperOS's FNA3D"
+}
+eval "zyperos_pm_helper() $(declare -f pm_platform_helper | tail -n +2)"
+pm_platform_helper() {
+  zyperos_pm_helper "$@"
+  local rc=$?
+  zyperos_port_vulkan
+  return $rc
+}

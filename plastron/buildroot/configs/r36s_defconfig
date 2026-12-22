@@ -70,6 +70,10 @@ BR2_PACKAGE_MESA3D_PX2=y
 # PanVK, Mesa's Vulkan, with the Vulkan loader: the PSP's core draws with
 # Vulkan in Diatom, which sets PanVK's opt-in for that core's device alone
 BR2_PACKAGE_MESA3D_PX2_PANVK=y
+# FNA3D with a Vulkan renderer that works on this GPU, outside the library
+# path: put first for the FNA ports measured faster with Vulkan
+# (res/portmaster/mod_ZyperOS.txt)
+BR2_PACKAGE_FNA3D=y
 BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y

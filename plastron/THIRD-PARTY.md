@@ -194,6 +194,13 @@ Diatom's.
   Westonpack runtime loads; the library alone goes into the image. And
   **Info-ZIP's zip** 3.0 (Info-ZIP license), https://infozip.sourceforge.net,
   which PortMaster's GameMaker ports pack their assets with.
+- **FNA3D** 22.03 (Zlib), https://github.com/FNA-XNA/FNA3D, with
+  **MojoShader** (Zlib), https://github.com/icculus/mojoshader, and built
+  against **Vulkan-Headers** (Apache-2.0 or MIT),
+  https://github.com/KhronosGroup/Vulkan-Headers: the graphics library of
+  FNA games, with the changes its Vulkan renderer needs on Mali-G31
+  (`package/fna3d/`), for the PortMaster ports that are faster with Vulkan
+  (GKD Pixel 2 and R36S).
 
 ## Anbernic RG35XX SP
 
