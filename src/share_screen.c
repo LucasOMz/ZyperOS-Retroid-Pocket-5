@@ -938,6 +938,21 @@ static void say(app *a, const char *heading, const char *text)
 	result_message(a, heading, text);
 }
 
+static bool rows_have_items(const share_row *rows, int n);
+
+/* "Games are moving already", or files where what moves is plain files and
+ * folders: said when something of Share Games' is asked for meanwhile */
+const char *share_busy_text(void)
+{
+	static share_row rows[ALL_ROWS];
+	bool items = G.send_items && G.sv.stage != SS_IDLE;
+
+	if (G.shot) return T(!strcmp(G.shot, "busy-items") ? S_SHARE_BUSY_SHARE_ITEMS : S_SHARE_BUSY_SHARE);
+	if (G.sv.stage == SS_IDLE && share_recv_stage_now() > SR_LISTENING)
+		items = rows_have_items(rows, share_recv_rows(NULL, 0, rows, ALL_ROWS, NULL, NULL));
+	return T(items ? S_SHARE_BUSY_SHARE_ITEMS : S_SHARE_BUSY_SHARE);
+}
+
 /* "3 games · 1.2 GB", or "3 items" where they are plain files and folders */
 static void games_size(int n, unsigned long long bytes, bool items, char *out, size_t on)
 {
@@ -1145,7 +1160,6 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 		mark = UI_GLYPH_CLOCK;
 		snprintf(sub, sizeof sub, T(S_SHARE_WAITING_FOR), v->other);
 	} else {
-		char left[64];
 		unsigned long long rest = v->total > v->done ? v->total - v->done : 0;
 
 		mark = v->way == WAY_CABLE ? UI_GLYPH_USB : UI_GLYPH_WIFI;
@@ -1153,9 +1167,9 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 			unsigned long long secs = rest / v->rate;
 			int mins = (int)((secs + 30) / 60);
 
-			if (secs < 50) snprintf(left, sizeof left, "%s", T(S_SHARE_TIME_LESS));
-			else snprintf(left, sizeof left, TN(S_SHARE_TIME_MIN, mins < 1 ? 1 : mins), mins < 1 ? 1 : mins);
-			snprintf(sub, sizeof sub, T(S_SHARE_TIME_WAY), left, way);
+			/* The time left, then the way, one line of the language's own */
+			if (secs < 50) snprintf(sub, sizeof sub, T(S_SHARE_TIME_LESS), way);
+			else snprintf(sub, sizeof sub, TN(S_SHARE_TIME_MIN, mins < 1 ? 1 : mins), mins < 1 ? 1 : mins, way);
 		} else {
 			snprintf(sub, sizeof sub, "%s", way);
 		}
@@ -1239,7 +1253,8 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 		else snprintf(name, sizeof name, "%s", r->title);
 		if (v->rate) {
 			rate_text(v->rate, rate, sizeof rate);
-			snprintf(line, sizeof line, T(S_SHARE_NOW_RATE), name, rate);
+			/* The game on its way and the speed, a dot between two facts */
+			snprintf(line, sizeof line, "%s \xc2\xb7 %s", name, rate);
 		} else {
 			snprintf(line, sizeof line, "%s", name);
 		}
@@ -1978,7 +1993,7 @@ static void recv_page(app *a)
 
 	ended_finish(a, heading);
 	if (g_xs.on) { say(a, heading, T(S_SHARE_BUSY_TRANSFER)); return; }
-	if (G.sv.stage != SS_IDLE) { say(a, heading, T(S_SHARE_BUSY_SHARE)); return; }
+	if (G.sv.stage != SS_IDLE) { say(a, heading, share_busy_text()); return; }
 	net = on_network(G.ssid, sizeof G.ssid);
 	/* Neither a network nor a way to make one: the cable alone, where this
 	 * handheld has its ends */
@@ -2414,7 +2429,7 @@ static unsigned long long path_bytes(const char *path, int depth)
 static const char *refusal_text(share_refusal why, char *buf, size_t n)
 {
 	switch (why) {
-	case SHN_BUSY:  return T(S_SHARE_BUSY_SHARE);
+	case SHN_BUSY:  return share_busy_text();
 	case SHN_PLACE: return T(S_SHARE_NO_PLACE);
 	case SHN_NAME:  return T(S_SHARE_NO_NAME);
 	case SHN_TWICE: return T(S_SHARE_NO_TWICE);
@@ -2557,7 +2572,7 @@ static bool send_flow(app *a, const send_what *w)
 	if (g_xs.on) { say(a, T(S_SHARE_SEND_TO), T(S_SHARE_BUSY_TRANSFER)); return false; }
 	share_send_now(&G.sv);
 	if (G.sv.stage != SS_IDLE || share_recv_stage_now() > SR_LISTENING) {
-		say(a, T(S_SHARE_SEND_TO), T(S_SHARE_BUSY_SHARE));
+		say(a, T(S_SHARE_SEND_TO), share_busy_text());
 		return false;
 	}
 	tv.cable = cable_can();
@@ -3034,6 +3049,7 @@ static void shot_prog(prog_view *v, bool sender, const char *k)
 	v->done = 12600000ull + 753000000ull;
 	v->rate = 2900000u;
 	v->stage = held ? PG_HELD : PG_MOVING;
+	if (!strcmp(k, "sending-theirs")) v->way = WAY_THEIRS;
 	if (!strcmp(k, "sending-back")) {
 		v->note = true;
 		v->note_from = 753000000ull;
@@ -3094,7 +3110,8 @@ static void shot_offer(offer_view *o, const char *k)
 	}
 	if (!strcmp(k, "offer-more")) {
 		o->rows[1] = shot_row("Ember Vale", "PlayStation", SG_CHECKING, SF_WAIT, 1120000000ull, 0);
-		o->rows[4] = shot_row("Harbor Lights", "SNES", SG_NO_ROOM, SF_WAIT, 3100000ull, 0);
+		o->rows[2] = shot_row("Harbor Lights", "SNES", SG_NO_ROOM, SF_WAIT, 3100000ull, 0);
+		o->rows[4] = shot_row("Sky Tide", "Game Boy Advance", SG_OTHER, SF_WAIT, 7800000ull, 0);
 		o->rows[5] = shot_row("Pocket Comet", "Game Boy Advance", SG_NEW, SF_WAIT, 6100000ull, 0);
 		o->rows[6] = shot_row("Tin Rocket", "SNES", SG_NEW, SF_WAIT, 2100000ull, 0);
 		o->nrows = 7;
@@ -3137,10 +3154,13 @@ bool share_shot(app *a, const char *k)
 		ds_pop_draw(a->r, anim_now());
 		return true;
 	}
-	if (!strcmp(k, "popup-sent") || !strcmp(k, "popup-from") || !strcmp(k, "popup-items")) {
+	if (!strncmp(k, "popup-", 6)) {
+		/* popup-from-one, popup-item-one: one game, one item */
+		int n = strstr(k, "-one") ? 1 : 2;
+
 		if (!strcmp(k, "popup-sent")) snprintf(line, sizeof line, T(S_SHARE_SENT_TO), "Brick 0C11");
-		else if (!strcmp(k, "popup-items")) snprintf(line, sizeof line, TN(S_SHARE_ITEMS_FROM, 2), 2, "Pixel 2 7F2A");
-		else snprintf(line, sizeof line, TN(S_SHARE_GAMES_FROM, 2), 2, "Pixel 2 7F2A");
+		else if (strstr(k, "item")) snprintf(line, sizeof line, TN(S_SHARE_ITEMS_FROM, n), n, "Pixel 2 7F2A");
+		else snprintf(line, sizeof line, TN(S_SHARE_GAMES_FROM, n), n, "Pixel 2 7F2A");
 		ds_pop_say(!strcmp(k, "popup-sent") ? UI_GLYPH_SEND : UI_GLYPH_RECEIVE, line, anim_now() - 600u);
 		ds_pop_draw(a->r, anim_now());
 		return true;
@@ -3152,7 +3172,8 @@ bool share_shot(app *a, const char *k)
 	if (!strncmp(k, "to-looking", 10) || !strncmp(k, "to-list", 7)) {
 		to_view tv = { 0 };
 
-		tv.games = 3;
+		/* to-list-item-one: one plain file */
+		tv.games = !strcmp(k, "to-list-item-one") ? 1 : 3;
 		tv.bytes = 1200000000ull;
 		/* to-looking-cable: the third line, where a cable is a way too;
 		 * to-looking-cable-only: with no Wi-Fi to look on */
@@ -3160,7 +3181,7 @@ bool share_shot(app *a, const char *k)
 		tv.cable_only = !strcmp(k, "to-looking-cable-only");
 		tv.net_other = !strcmp(k, "to-looking-net");
 		/* to-list-items: plain files and folders to send */
-		tv.items = !strcmp(k, "to-list-items");
+		tv.items = !strncmp(k, "to-list-item", 12);
 		if (!strncmp(k, "to-list", 7)) {
 			snprintf(tv.t[0].name, sizeof tv.t[0].name, "%s", "Brick 0C11");
 			snprintf(tv.t[1].name, sizeof tv.t[1].name, "%s", "R36S 1A2B");
@@ -3175,17 +3196,18 @@ bool share_shot(app *a, const char *k)
 		to_draw(a, &tv, 1.0f, false);
 		return true;
 	}
-	if (!strcmp(k, "to-joining") || !strcmp(k, "asking") || !strcmp(k, "finishing") || !strcmp(k, "stopping")) {
+	if (!strcmp(k, "to-joining") || !strncmp(k, "asking", 6) || !strcmp(k, "finishing") || !strcmp(k, "stopping")) {
 		lp_view v = { 0 };
 
 		v.dots = true;
 		v.legend = legend1("B", S_KEYHINT_STOP);
 		if (!strcmp(k, "to-joining")) {
 			snprintf(big, sizeof big, T(S_SHARE_JOINING), "R36S 1A2B");
-		} else if (!strcmp(k, "asking")) {
+		} else if (!strncmp(k, "asking", 6)) {
+			/* asking-one: one game */
 			snprintf(big, sizeof big, T(S_SHARE_ASKING), "Brick 0C11");
 			snprintf(line, sizeof line, T(S_SHARE_ASKING_LINE), "Brick 0C11");
-			games_size(3, 1200000000ull, false, count, sizeof count);
+			games_size(!strcmp(k, "asking-one") ? 1 : 3, 1200000000ull, false, count, sizeof count);
 			v.lines[0] = line;
 			v.lines[1] = count;
 		} else {
@@ -3245,7 +3267,9 @@ bool share_shot(app *a, const char *k)
 		return true;
 	}
 	if (!strncmp(k, "still-", 6) || !strncmp(k, "before-game", 11)) {
-		bool sender = strcmp(k, "still-receiving") != 0;
+		bool sender = strncmp(k, "still-receiving", 15) != 0;
+		/* ...-keep, ...-not-now: the first tile; ...-cancel: the last */
+		int at = strstr(k, "-keep") || strstr(k, "-not-now") ? 0 : strstr(k, "-cancel") ? 2 : 1;
 
 		shot_prog(&pv, sender, !strcmp(k, "still-items") ? "sending-items" : sender ? "sending" : "receiving");
 		if (!strncmp(k, "before-game", 11)) {
@@ -3254,13 +3278,13 @@ bool share_shot(app *a, const char *k)
 			draw_shelf(a);
 			ui_scrim(a->r, 0);
 			/* The first tile where its line is the files' own */
-			still_show(a, GAME_SEND, 3, items ? 0 : 1, true, items, items ? "Trip" : "Ember Vale", S_KEYHINT_NOT_NOW);
+			still_show(a, GAME_SEND, 3, items ? 0 : at, true, items, items ? "Trip" : "Ember Vale", S_KEYHINT_NOT_NOW);
 		} else {
 			prog_draw(a, &pv, anim_now());
 			ui_scrim(a->r, 0);
 			if (!strcmp(k, "still-items")) still_show(a, STILL_SEND, 3, 1, true, true, "Trip", S_KEYHINT_KEEP_GOING);
-			else if (sender) still_show(a, STILL_SEND, 3, 1, true, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
-			else still_show(a, STILL_RECV, 3, 1, false, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
+			else if (sender) still_show(a, STILL_SEND, 3, at, true, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
+			else still_show(a, STILL_RECV, 3, at, false, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
 		}
 		return true;
 	}
@@ -3289,6 +3313,7 @@ bool share_shot(app *a, const char *k)
 			{ "wifi-first", S_SHARE_RECEIVE, S_SHARE_WIFI_FIRST },
 			{ "busy-transfer", S_SHARE_SEND, S_SHARE_BUSY_TRANSFER },
 			{ "busy", S_SHARE_SEND_TO, S_SHARE_BUSY_SHARE },
+			{ "busy-items", S_SHARE_SEND_TO, S_SHARE_BUSY_SHARE_ITEMS },
 			{ "own-failed", S_SHARE_RECEIVE, S_SHARE_OWN_FAILED },
 			{ "join-failed", S_SHARE_SEND_TO, S_SHARE_JOIN_FAILED },
 			{ "said-no", S_SHARE_SEND_TO, S_SHARE_SAID_NOT_NOW },

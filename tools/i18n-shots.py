@@ -833,6 +833,37 @@ for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", 
            "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
+# Share Games (src/share_screen.h, DESIGN.md 11.88), each screen with a
+# made-up state: its page of two tiles, Send To (looking, on a network that is
+# not Wi-Fi's, with a USB-C cable as a way, the list, the other one's own
+# network joined), asking and what comes of it, the Receive page on each way,
+# the offer over the home (two cards, more rows than fit, rows not taken
+# here, over the cable, plain files and where they land), the page while
+# games move and at each end, on both handhelds, over Wi-Fi and the cable,
+# for games and for plain items, the three tiles B opens and a game's start
+# opens, what a page says when it cannot, a send of paths refused, the
+# pop-ups on the home, the shelf in pick mode, and MENU's row in each state
+for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-cable", "to-looking-cable-only",
+           "to-list", "to-list-cable", "to-list-items", "to-joining", "asking", "said-no", "no-answer",
+           "busy-there", "join-failed", "receive", "receive-net", "receive-own", "receive-starting",
+           "receive-cable", "receive-cable-wait", "own-failed", "offer", "offer-cable", "offer-card",
+           "offer-more", "offer-refused", "offer-files", "offer-files-roms", "offer-files-several",
+           "sending", "sending-held", "sending-back", "sending-cable", "sending-items", "sent", "sent-items",
+           "stopped", "stopped-there", "receiving", "receiving-held", "receiving-cable", "received",
+           "received-one", "received-items", "received-item-one", "nothing", "still-sending",
+           "still-receiving", "still-items", "before-game", "before-game-items", "finishing", "stopping",
+           "needs-wifi", "wifi-first", "busy-transfer", "busy", "popup-sent", "popup-from", "popup-items",
+           "no-place", "no-name", "no-twice", "no-many", "no-empty", "no-read", "busy-items",
+           "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs",
+           "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now"):
+    EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
+# ...the shelf in pick mode: none picked, three, and what a pick says when it cannot
+for _k in ("pick-none", "pick", "pick-full", "pick-not-this"):
+    EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--screen", "games", "--share", _k]))
+for _v in ("sending", "receiving", "waiting", "needs-wifi"):
+    EXTRA.setdefault("share-row-" + _v, ("demo", "PS1", ["--share", "value-" + _v, "--menu", "Share Games"]))
+# ...and a game's details on the row over Delete Game, Send to a Handheld
+EXTRA.setdefault("share-details", ("demo", "PS1", ["--screen", "games", "--info", "--info-delete"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with
 # one game and with its games at the card's top; its pop-ups; a game of it
 # grey while it is out (A's word, the List's grey row) and its details' Card

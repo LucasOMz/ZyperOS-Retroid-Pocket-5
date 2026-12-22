@@ -33,6 +33,9 @@ void share_end(void);
 /* Games are offered or move, or Receive's own network is up: File Transfer,
  * which has one server and one hotspot with it, waits (says so on A) */
 bool share_busy(void);
+/* What says so: "Games are moving already.", or files where what moves is
+ * plain files and folders */
+const char *share_busy_text(void);
 /* It has the radio for itself (its own network, another handheld's, or a
  * scan for one): Developer Mode's SSH over Wi-Fi and the handheld's name
  * end meanwhile, as on the Link Cable's network (link_holds_radio) */
@@ -113,7 +116,11 @@ bool share_shelf_due(void);
  * folder), offer-files-several, sending-items, sent-items, received-items,
  * received-item-one, still-items, before-game-items, popup-items, and what a
  * send of paths is refused with: no-place, no-name, no-twice, no-many,
- * no-empty, no-read; value-sending,
+ * no-empty, no-read, busy-items; and the forms of one: asking-one,
+ * to-list-item-one, popup-from-one, popup-item-one; a way and the tiles'
+ * other lines: sending-theirs (over the other one's own network),
+ * still-sending-keep, still-sending-cancel, still-receiving-cancel,
+ * before-game-not-now; value-sending,
  * value-receiving, value-waiting and value-needs-wifi only the state, for
  * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);

@@ -2554,7 +2554,7 @@ void xfer_screen_way(app *a, int way)
 	 * this (src/shelf_draw.c), past xfer_screen, where this was asked. */
 	if (!g_xs.on && share_busy()) {
 		uisound_play(DS_SOUND_DENY);
-		result_message(a, T(S_SHARE_ROW), T(S_SHARE_BUSY_SHARE));
+		result_message(a, T(S_SHARE_ROW), share_busy_text());
 		return;
 	}
 	if (!g_xs.on && !xs_open(a, way)) return;

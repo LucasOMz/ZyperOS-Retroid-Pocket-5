@@ -37,7 +37,7 @@ note = Share Games' row value while this handheld receives games: how far, in pe
 en = Receiving %d%%
 zh-Hans = 正在接收 %d%%
 es = Recibiendo %d%%
-pt-BR = Recebendo %d%%
+pt-BR = Chegando %d%%
 fr = Réception %d%%
 de = Empfängt %d%%
 ja = 受信中 %d%%
@@ -869,50 +869,37 @@ it = Da %s
 vi = Từ %s
 ko = %s에서
 
-[share.time_way]
-note = Under the heading while games move: the time left (%s, "about 4 min") and the way (%s, "Wi-Fi").
-en = %s · %s
-zh-Hans = %s · %s
-es = %s · %s
-pt-BR = %s · %s
-fr = %s · %s
-de = %s · %s
-ja = %s · %s
-it = %s · %s
-vi = %s · %s
-ko = %s · %s
-
 [share.time_less]
-note = The time left while games move, under a minute. No capital: it follows a mark.
-en = less than a minute
-zh-Hans = 不到 1 分钟
-es = menos de un minuto
-pt-BR = menos de um minuto
-fr = moins d'une minute
-de = unter einer Minute
-ja = 1 分未満
-it = meno di un minuto
-vi = chưa đến 1 phút
-ko = 1분 미만
+note = Under the heading while games move: the time left, under a minute, then the way (%s, "Wi-Fi", "USB-C cable"). No capital: it follows a mark.
+en = less than a minute · %s
+zh-Hans = 不到 1 分钟 · %s
+es = menos de un minuto · %s
+pt-BR = menos de um minuto · %s
+fr = moins d'une minute · %s
+de = unter einer Minute · %s
+ja = 1 分未満 · %s
+it = meno di un minuto · %s
+vi = chưa đến 1 phút · %s
+ko = 1분 미만 · %s
 
 [share.time_min]
-note = The time left while games move, in minutes (%d), rounded. No capital: it follows a mark.
-en.one = about %d min
-en.other = about %d min
-zh-Hans = 约 %d 分钟
-es.one = unos %d min
-es.other = unos %d min
-pt-BR.one = cerca de %d min
-pt-BR.other = cerca de %d min
-fr.one = environ %d min
-fr.other = environ %d min
-de.one = etwa %d Min.
-de.other = etwa %d Min.
-ja = 約 %d 分
-it.one = circa %d min
-it.other = circa %d min
-vi = khoảng %d phút
-ko = 약 %d분
+note = Under the heading while games move: the time left in minutes (%d), rounded, then the way (%s, "Wi-Fi", "USB-C cable"). No capital: it follows a mark.
+en.one = about %d min · %s
+en.other = about %d min · %s
+zh-Hans = 约 %d 分钟 · %s
+es.one = unos %d min · %s
+es.other = unos %d min · %s
+pt-BR.one = cerca de %d min · %s
+pt-BR.other = cerca de %d min · %s
+fr.one = environ %d min · %s
+fr.other = environ %d min · %s
+de.one = etwa %d Min. · %s
+de.other = etwa %d Min. · %s
+ja = 約 %d 分 · %s
+it.one = circa %d min · %s
+it.other = circa %d min · %s
+vi = khoảng %d phút · %s
+ko = 약 %d분 · %s
 
 [share.waiting_for]
 note = Under the heading while the other handheld is out of reach: %s is its name.
@@ -965,19 +952,6 @@ ja = 未送信
 it = Rimasto
 vi = Chưa gửi
 ko = 미전송
-
-[share.now_rate]
-note = The line over the button hints while games move: the game on its way (%s) and the speed (%s, "2.9 MB/s").
-en = %s · %s
-zh-Hans = %s · %s
-es = %s · %s
-pt-BR = %s · %s
-fr = %s · %s
-de = %s · %s
-ja = %s · %s
-it = %s · %s
-vi = %s · %s
-ko = %s · %s
 
 [share.rate]
 note = The speed while games move: megabytes a second, one decimal (%s is the number, "2.9").
@@ -1459,6 +1433,19 @@ it = Ci sono già giochi in trasferimento.
 vi = Đang chuyển trò chơi rồi.
 ko = 이미 게임을 전송 중이에요.
 
+[share.busy_share_items]
+note = The same when what already moves is plain files and folders, not games: "files" in the word File Transfer uses (xfer.still_moving). One sentence.
+en = Files are moving already.
+zh-Hans = 已有文件正在传输。
+es = Ya hay archivos en camino.
+pt-BR = Já há arquivos em transferência.
+fr = Des fichiers sont déjà en cours d'envoi.
+de = Es werden schon Dateien übertragen.
+ja = すでにファイルを転送中です。
+it = Ci sono già file in trasferimento.
+vi = Đang chuyển tệp rồi.
+ko = 이미 파일을 전송 중이에요.
+
 [share.items_size]
 note = How many plain files and folders (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page, where games say "3 games". An item is a file or a folder. No period.
 en.one = %d item · %s
@@ -1621,17 +1608,17 @@ vi = Vào nhiều thư mục
 ko = 저장 위치: 여러 폴더
 
 [share.no_place]
-note = Said when Send to a Handheld is asked for something that cannot be sent: a system folder, a hidden file, or one that is no longer there. One sentence.
-en = Something here cannot be sent: system folders and hidden files stay.
-zh-Hans = 这里有内容无法发送：系统文件夹和隐藏文件会留下。
-es = Algo aquí no se puede enviar: las carpetas del sistema y los archivos ocultos se quedan.
-pt-BR = Algo aqui não pode ser enviado: pastas do sistema e arquivos ocultos ficam.
-fr = Un élément ne peut pas partir : les dossiers système et fichiers cachés restent.
-de = Etwas hier lässt sich nicht senden: Systemordner und versteckte Dateien bleiben.
-ja = 送れないものがあります：システムフォルダと隠しファイルは送れません。
-it = Qualcosa qui non si può inviare: cartelle di sistema e file nascosti restano.
-vi = Có thứ không gửi được: thư mục hệ thống và tệp ẩn được giữ lại.
-ko = 보낼 수 없는 항목이 있어요. 시스템 폴더와 숨김 파일은 남아요.
+note = Said when Send to a Handheld is asked for something that cannot be sent: one of the folders ZyperOS keeps for itself on the card (its programs, its settings, its save states), a hidden file, or something that is no longer there. "ZyperOS's own folders", never "system folders", which could be read as a console's folder of games. One sentence.
+en = Something here cannot be sent: ZyperOS's own folders and hidden files stay.
+zh-Hans = 这里有内容无法发送：ZyperOS 自己的文件夹和隐藏文件会留下。
+es = Algo aquí no se puede enviar: las carpetas propias de ZyperOS y los archivos ocultos se quedan.
+pt-BR = Algo aqui não pode ser enviado: as pastas do próprio ZyperOS e os arquivos ocultos ficam.
+fr = Un élément ne peut pas partir : les dossiers propres à ZyperOS et les fichiers cachés restent.
+de = Etwas hier lässt sich nicht senden: ZyperOS' eigene Ordner und versteckte Dateien bleiben.
+ja = 送れないものがあります：ZyperOS 自身のフォルダと隠しファイルは送れません。
+it = Qualcosa qui non si può inviare: le cartelle proprie di ZyperOS e i file nascosti restano.
+vi = Có thứ không gửi được: thư mục riêng của ZyperOS và tệp ẩn được giữ lại.
+ko = 보낼 수 없는 항목이 있어요. ZyperOS 자체 폴더와 숨김 파일은 남아요.
 
 [share.no_name]
 note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. One sentence.
