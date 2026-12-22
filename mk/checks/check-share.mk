@@ -29,7 +29,7 @@ CHECKS += check-share
 #| send done with the rest; and a share that is over closing by itself: its sender gone while it
 #| was asked, taken back before an answer, or ended and never closed, the handheld listens again
 #| and hears the next offer; the receiver's Cancel Now and Stop After This said to the sender,
-#| which ends stopped at once, with no folder left for a row that never started; the sender's rows
+#| which ends stopped at once (before it heard Take Them too), with no folder left for a row that never started; the sender's rows
 #| saying what the receiver decided; after Not Now the same address not asked again at once; sizes
 #| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
 #| the machine's `getifaddrs`; a sender at another address taken only with the share's token

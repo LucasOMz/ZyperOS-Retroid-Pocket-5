@@ -336,6 +336,13 @@ class Forger:
             return str(e)
 
 
+def moving(serve, send):
+    """Files on their way: the receiver's player took them, and the sender
+    has heard so (it asks twice a second) and begun"""
+    return serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20) and \
+        send.until(lambda l, b: l == 'stage\tmoving', 20)
+
+
 def asked(serve):
     """The offer as the receiver's player sees it, once nothing is being checked"""
     return serve.until(lambda l, b: l is None and any(x.startswith('stage\tasking') for x in b)
@@ -546,7 +553,7 @@ def plain_cases(base):
     a, b, serve, send = pair(base, 'plaincut', [], paths('Vault'), fill=lambda a, b: stuff_a(a), slow=20)
     asked(serve)
     serve.say('take')
-    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    moving(serve, send)
     time.sleep(1.0)
     serve.say('cut')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
@@ -561,7 +568,7 @@ def plain_cases(base):
     a, b, serve, send = pair(base, 'plainstop', [], paths('Vault', 'notes.txt'), fill=lambda a, b: stuff_a(a), slow=20)
     asked(serve)
     serve.say('take')
-    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    moving(serve, send)
     time.sleep(0.5)
     send.say('stop')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
@@ -573,7 +580,7 @@ def plain_cases(base):
     a, b, serve, send = pair(base, 'plaincancel', [], paths('Vault', 'notes.txt'), fill=lambda a, b: stuff_a(a), slow=20)
     asked(serve)
     serve.say('take')
-    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    moving(serve, send)
     time.sleep(0.5)
     send.say('cancel')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
@@ -646,7 +653,7 @@ def plain_cases(base):
     a, b, serve, send = pair(base, 'died', [], paths('Vault'), fill=lambda a, b: stuff_a(a), slow=20)
     asked(serve)
     serve.say('take')
-    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    moving(serve, send)
     time.sleep(0.8)
     serve.p.kill()
     send.p.kill()
@@ -847,20 +854,35 @@ def rules_cases(base):
           f'{sorted(k for k in quiet(b) if k not in before)}')
     serve.stop()
 
+    print('Cancel Now on the receiving handheld, before the sender heard Take Them:')
+    a, b, serve, send = pair(base, 'early', ['big', 'moss'], slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l and l.startswith('took\t'), 10)
+    serve.say('close')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+    last = sent_rows(send)
+    check(end and end[-1] == 'end\tstopped' and last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
+          f"it ends stopped, not failed, its rows left: {end and end[-1]}, {[last.get(k, [''] * 3)[1] for k in ('Big Harbor', 'Moss Knight')]}")
+    check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None and
+          not [q for q in b.rglob('*') if q.name.endswith('.part') or q.name == 'Big Harbor.gba'], 'and the receiver listens again, nothing left there')
+    serve.stop()
+    send.stop()
+
     print('Cancel Now on the receiving handheld:')
     a, b, serve, send = pair(base, 'theirs', ['big', 'moss'], slow=20)
     asked(serve)
     serve.say('take')
-    moving = serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    began = moving(serve, send)
     time.sleep(0.5)
     t0 = time.time()
     serve.say('close')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
     took = time.time() - t0
     last = last_rows(send)
-    told = bool(moving) and bool(end) and end[-1] == 'end\tstopped' and took < 8
+    told = bool(began) and bool(end) and end[-1] == 'end\tstopped' and took < 8
     check(told, f'the sender is told, and ends stopped at once: {end and end[-1]} after {took:.1f} s' +
-                ('' if told else f', moving {bool(moving)}, the sender said {send.err[-4:]}, the receiver {serve.err[-6:]}'))
+                ('' if told else f', moving {bool(began)}, the sender said {send.err[-4:]}, the receiver {serve.err[-6:]}'))
     check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
           f"its rows are left: {last.get('Big Harbor')}, {last.get('Moss Knight')}")
     check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None,
@@ -874,7 +896,7 @@ def rules_cases(base):
     a, b, serve, send = pair(base, 'theirstop', [], paths('Vault', 'notes.txt', 'Shelf'), fill=lambda a, b: stuff_a(a), slow=20)
     asked(serve)
     serve.say('take')
-    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    moving(serve, send)
     time.sleep(0.5)
     serve.say('stopafter')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
@@ -949,7 +971,7 @@ def rules_cases(base):
         a, b, serve, send = pair(base, 'moved', ['big', 'moss'], slow=20)
         asked(serve)
         serve.say('take')
-        serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+        moving(serve, send)
         check('addr\t127.0.0.1' in serve.all, 'the page can say where the offer came from')
         port = next((int(l.split('server on port ')[1]) for l in serve.err if 'server on port ' in l), 0)
         ans = subprocess.run(['curl', '-sS', f'http://127.0.0.1:{port}/share/answer'], capture_output=True, text=True).stdout

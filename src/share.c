@@ -1933,6 +1933,17 @@ static void *send_run(void *arg)
 		goto out;
 	}
 	if (!strncmp(ans, "no", 2)) { stage(SS_REFUSED); goto out; }
+	/* Taken and then stopped there (its Cancel Now) before this end heard
+	 * of either: stopped by the other one, nothing sent, and it is told
+	 * that this end heard */
+	if (!strncmp(ans, "over", 4)) {
+		pthread_mutex_lock(&S.mu);
+		for (int r = 0; r < S.v.nrows; r++) S.v.rows[r].state = SF_LEFT;
+		S.v.stage = SS_STOPPED;
+		pthread_mutex_unlock(&S.mu);
+		http("POST", "/share/end?how=stop", NULL, 0, -1, 0, 0, NULL, 0);
+		goto out;
+	}
 	if (strncmp(ans, "take", 4) || !(p = strstr(ans, "token\t"))) { stage(SS_FAILED); goto out; }
 	{
 		char token[40];

@@ -157,7 +157,9 @@ typedef enum {
 	SG_BIOS,       /* a BIOS file the other card lacks, for a game that goes */
 	SG_REFUSED,    /* not taken here: a file of it has no place this handheld
 	                * lets a share write to (share_recv_cfg's place_ok, and
-	                * File Transfer's own rules). Nothing of it goes. */
+	                * File Transfer's own rules), no folder here for its
+	                * system, or a path too long to ask the server for.
+	                * Nothing of it goes. */
 } share_game_kind;
 
 typedef enum {
