@@ -102,7 +102,7 @@ def card_b(card):
     for folder in ('Saves', 'Bios', '.userdata/shared/.zyperos', 'ZyperOS'):
         (card / folder).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'config/systems.cfg', card / 'ZyperOS/systems.cfg')
-    shutil.copytree(ROOT / 'res/system-icons', card / 'ZyperOS/system-icons')
+    shutil.copytree(ROOT / 'design/systems/system-icons', card / 'ZyperOS/system-icons')
     put(card / 'Roms' / GBA / 'Coral Bay.gba', 200_000)
 
 
@@ -204,7 +204,7 @@ def main():
         card_b(b)
         shutil.copytree(ROOT / 'res/web', web)
         for font in ('menu.ttf', 'title.ttf'):
-            shutil.copyfile(ROOT / 'res/fonts' / font, web / font)
+            shutil.copyfile(ROOT / 'design/fonts' / font, web / font)
 
         print('what each kind takes, and what stays:')
         rc, moss, _ = plan(a, GBA, 'GBA', 'Moss Knight (USA).gba', 'Moss Knight (USA)', 'game,art', 'mgba', 'gba,agb,zip')
