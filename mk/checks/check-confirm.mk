@@ -7,4 +7,6 @@ CHECKS += check-confirm
 #| never one that stays, the keys (the cursor on Cancel, Left and Right round, a held one stopping),
 #| and every language's words; then the host launcher as each handheld lays out each in each
 #| language (`--confirm-fit`): side by side, nothing cut, nothing sliding, and a long name taking
-#| the question to meta, then to its scroll (builds the host launcher; that part skips without SDL2)
+#| the question to meta, then to its scroll; and the question that lists what it asks about (Share
+#| Games' offer with the most rows it shows): its rows between the heading and the answers, which
+#| follow them at once (builds the host launcher; that part skips without SDL2)
