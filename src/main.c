@@ -183,6 +183,7 @@
 #include "card2.h"
 #include "card2_shelf.h"
 #include "card2io.h"
+#include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"
 #include "eq.h"         /* eq_share_cut: your PICO-8 quiet while MP4 plays */
 #include "bt_screen.h"
@@ -206,6 +207,8 @@
 #include "saver_screen.h"
 #include "mp4_screen.h"
 #include "player2_screen.h"
+#include "report_screen.h"
+#include "testbuild_screen.h"
 #include "link_screen.h"
 #include "tour_screen.h"
 #include "devmode_screen.h"
@@ -777,17 +780,79 @@ static void core_game_key(const system_cfg *s, const char *file, char *key, size
 	snprintf(key, n, "core.%s.%s", s->tag, file);
 }
 
-bool core_game_get(const system_cfg *s, const char *file, char *out, int cap)
+/* What kind of file a game is, for a shelf one of whose cores opens fewer
+ * kinds than the shelf lists (config.h, cfg_core_takes): its extension, and
+ * for a zip its game's, the largest entry, which Diatom stages for the core
+ * under that entry's name (diatom/src/zip.c), so a zipped SuperGrafx game is
+ * an .sgx to its core as it is here. "" on any other shelf, which no core's
+ * list judges, and for a zip with no game to read. One look at the zip's
+ * directory, as a launch already takes (gamefile_zip_method). */
+static void core_game_kind(const system_cfg *s, const char *file, char *kind, size_t n)
+{
+	const char *base, *dot;
+	int card;
+
+	kind[0] = '\0';
+	if (!file || !cfg_has_takes(s)) return;
+	base = strrchr(file, '/');
+	dot = strrchr(base ? base + 1 : file, '.');
+	if (!dot || !dot[1]) return;
+	if (strcasecmp(dot + 1, "zip")) {
+		snprintf(kind, n, "%s", dot + 1);
+		return;
+	}
+	/* On the system card, else the second (src/card2lib.h): the name
+	 * alone does not say which, and a shelf's two cards' games share it */
+	for (card = 0; card < 2; card++) {
+		const char *root = card2_game_root(P_ROMS, card);
+		char path[LIB_PATH * 3], entry[LIB_PATH];
+
+		if (!root) continue;
+		snprintf(path, sizeof path, "%s/%s/%s", root, card2_game_folder(s->tag, s->folder, card), file);
+		if (gamefile_zip_entry(path, entry, sizeof entry) < 0) continue;
+		base = strrchr(entry, '/');
+		dot = strrchr(base ? base + 1 : entry, '.');
+		if (dot && dot[1]) snprintf(kind, n, "%s", dot + 1);
+		return;
+	}
+}
+
+/* The game's own core as kept, if its shelf still offers it, it is on the
+ * card and it opens the game */
+static bool core_game_own(const system_cfg *s, const char *file, const char *kind, char *out, int cap)
 {
 	char key[CFG_STR + LIB_PATH + 16], name[CFG_STR], alt[CFG_STR];
 	int k, n = cfg_core_count(s);
 
-	if (!file || !*file || n < 2) return false;
 	core_game_key(s, file, key, sizeof key);
 	if (!db_get_str(db_dev(), key, name, sizeof name, NULL) || !name[0]) return false;
-	/* Only one its shelf still offers, and on the card */
 	for (k = 0; k < n; k++)
-		if (cfg_core_at(s, k, alt, sizeof alt) && !strcmp(alt, name) && core_ready(s, alt)) {
+		if (cfg_core_at(s, k, alt, sizeof alt) && !strcmp(alt, name) && core_ready(s, alt) &&
+		    cfg_core_takes(s, alt, kind)) {
+			snprintf(out, (size_t)cap, "%s", alt);
+			return true;
+		}
+	return false;
+}
+
+/* A game runs on a core of its own (true, that core into `out`), or on its
+ * shelf's choice (false). Its own is the one kept for it; with none, or one
+ * that cannot run it, the shelf's choice, unless that core does not open
+ * the game: an .m3u on a Dreamcast shelf set to the standalone Flycast,
+ * which opens none, a SuperGrafx .sgx on a PC Engine shelf set to Beetle
+ * PCE Fast, which has no SuperGrafx. Then the first core the shelf offers
+ * that does. */
+bool core_game_get(const system_cfg *s, const char *file, char *out, int cap)
+{
+	char kind[16], alt[CFG_STR];
+	int k, n = cfg_core_count(s);
+
+	if (!file || !*file || n < 2) return false;
+	core_game_kind(s, file, kind, sizeof kind);
+	if (core_game_own(s, file, kind, out, cap)) return true;
+	if (cfg_core_takes(s, s->core, kind)) return false;
+	for (k = 0; core_offered_at(s, k, alt, sizeof alt); k++)
+		if (core_ready(s, alt) && cfg_core_takes(s, alt, kind)) {
 			snprintf(out, (size_t)cap, "%s", alt);
 			return true;
 		}
@@ -806,21 +871,38 @@ void core_game_set(const system_cfg *s, const char *file, const char *core)
 	        core && *core ? core : "");
 }
 
-/* The game's Core row stepped: Shelf's Choice, then each core the shelf
- * offers, round; what it is now into `out` ("" for the shelf's) */
+/* The game's Core row's choices, in its order: Shelf's Choice ("") where the
+ * shelf's core opens the game, then each core the shelf offers that does.
+ * Their count, up to `max`; where the game's row stands into `*at`. */
+int core_game_choices(const system_cfg *s, const char *file, char (*out)[CFG_STR], int max, int *at)
+{
+	char kind[16], own[CFG_STR] = "", alt[CFG_STR];
+	int k, n = 0;
+
+	if (at) *at = 0;
+	if (!file || !*file || cfg_core_count(s) < 2) return 0;
+	core_game_kind(s, file, kind, sizeof kind);
+	core_game_get(s, file, own, sizeof own);
+	if (cfg_core_takes(s, s->core, kind) && n < max) out[n++][0] = '\0';
+	for (k = 0; core_offered_at(s, k, alt, sizeof alt) && n < max; k++) {
+		if (!cfg_core_takes(s, alt, kind)) continue;
+		if (at && own[0] && !strcmp(alt, own)) *at = n;
+		snprintf(out[n++], CFG_STR, "%s", alt);
+	}
+	return n;
+}
+
+/* The game's Core row stepped round its choices (core_game_choices); what it
+ * is now into `out` ("" for the shelf's). A game with one choice stays. */
 void core_game_step(const system_cfg *s, const char *file, int d, char *out, int cap)
 {
-	char cur[CFG_STR] = "", alt[CFG_STR];
-	int n = core_offered_count(s), k, at = 0;
+	char ch[GAME_CORES][CFG_STR];
+	int at, n = core_game_choices(s, file, ch, GAME_CORES, &at);
 
 	if (n < 2) { if (cap) out[0] = '\0'; return; }
-	core_game_get(s, file, cur, sizeof cur);
-	for (k = 0; k < n; k++)
-		if (cur[0] && core_offered_at(s, k, alt, sizeof alt) && !strcmp(alt, cur)) at = k + 1;
-	at = (at + d + n + 1) % (n + 1);
-	if (at == 0 || !core_offered_at(s, at - 1, alt, sizeof alt)) alt[0] = '\0';
-	core_game_set(s, file, alt);
-	snprintf(out, (size_t)cap, "%s", alt);
+	at = ((at + d) % n + n) % n;
+	core_game_set(s, file, ch[at]);
+	snprintf(out, (size_t)cap, "%s", ch[at]);
 }
 
 /* The next core the shelf's Core row offers, or the previous one. */
@@ -3845,6 +3927,7 @@ void clock24_save(bool on)
  * (plat_usb_power_mode, src/usbpower.h) as the launcher starts and as it
  * changes */
 bool g_usb_auto;
+bool g_usb_host;
 /* A plug that waits for an answer now (it may be asked about, usbrole
  * powers nothing by itself): the corner's USB mark and MENU > USB Device,
  * which asks again for it. 0 none. */
@@ -3872,7 +3955,7 @@ static void usb_auto_load(void)
 
 	db_get_str(db_dev(), "usb_accessories", v, sizeof v, "ask");
 	g_usb_auto = !strcmp(v, "auto");
-	plat_usb_power_mode(g_usb_auto);
+	if (!plat_usb_port()->host_demand) plat_usb_power_mode(g_usb_auto);
 	/* Back from USB Drive with the cable in: that plug was answered */
 	if (access("/tmp/zyperos_usbdrive_back", F_OK) == 0) {
 		remove("/tmp/zyperos_usbdrive_back");
@@ -3911,6 +3994,7 @@ void usb_kept_save(void)
 	FILE *f;
 
 	remove(usb_kept_path());
+	if (plat_usb_port()->host_demand) return;
 	if (!plat_usb_power(&p) || !p.host || p.computer) return;
 	if ((f = fopen(usb_kept_path(), "w"))) {
 		fprintf(f, "accessory plug %u\n", p.plug);
@@ -3930,6 +4014,8 @@ void usb_auto_save(bool on)
  * answer kept under `usb_auto_offer` ("auto" or "ask"), and the offer due,
  * for the shelf to show once the question is over (usb_offer_show) */
 bool g_usb_offer_due;
+/* A test build's first start: its question due (src/testbuild_screen.h) */
+static bool g_testbuild_due;
 
 void usb_offer_count(void)
 {
@@ -4073,8 +4159,9 @@ typedef struct {
  * the time is to full, or to the charge limit when one is set, and is two
  * estimates blended: the straight line from the gauge's first read, and the
  * charging screen's (src/charging.h: CC then CV, after its 30 s settle) as it
- * settles. Off the cable, the gauge's charge over its current from the first
- * read (averaged since the cable came out, batt_cur), blended into the
+ * settles. Off the cable, the last known average use from the first reading,
+ * the gauge's charge over its current (averaged since the cable came out,
+ * batt_cur) blended in as that average earns trust, and both into the
  * average since the charge as that earns trust (battery_minutes_left).
  * A gauge with no current file (a simulator's, or a driver's with none)
  * gives the gauge's half nothing, and the falls carry on alone; on the cable
@@ -4138,7 +4225,7 @@ static corner_view corner_view_now(const status_marks *m)
 		int quick = ok && !r.online
 		          ? batt_gauge_left(r.now_mah, r.full_mah, batt_cur_mean(&cur, now), BATT_EMPTY_PCT) : -1;
 
-		in.minutes = battery_minutes_left_with(quick);
+		in.minutes = battery_minutes_left_with(quick, batt_cur_weight(&cur, now));
 		in.expect = m->batt > BATT_EMPTY_PCT;
 	}
 	v.kind = batt_corner_kind(&in);
@@ -4562,6 +4649,14 @@ void snap_draw(app *a, mm_pose pose)
 		link_panel(a, s->heading, s->rows, s->n, s->sel, s->accent, pose);
 		return;
 	}
+	if (s->kind == PANEL_REPORT) {
+		report_panel(a, s->rows, s->n, pose);
+		return;
+	}
+	if (s->kind == PANEL_TEST) {
+		testbuild_panel(a, s->rows, s->n, pose);
+		return;
+	}
 	if (s->kind == PANEL_MOVE) {
 		move_page(a, s->heading, s->rows, s->n, pose);
 		return;
@@ -4658,6 +4753,8 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_HOT) hot_panel(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_P2) p2_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_LINK) link_panel(a, heading, rows, n, sel, accent, f.panel);
+	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
+	else if (kind == PANEL_TEST) testbuild_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
@@ -4752,14 +4849,23 @@ bool g_snap_run_off;
 
 static bool snap_wanted(const char *folder, const char *file)
 {
-	const char *tag = NULL;
+	const char *tag = NULL, *key = folder;
+	const card2_listing *c2 = card2_lib_held();
 	int which, i;
 	long secs = 0, last = 0;
 
-	if (g_snap_run_off || !snaps_get(folder)) return false;
-	if ((which = snaps_for()) == SNAPS_FOR_ALL) return true;
+	if (g_snap_run_off) return false;
 	for (i = 0; g_snap_sys && i < g_snap_sys->count; i++)
 		if (!strcmp(g_snap_sys->systems[i].folder, folder)) { tag = g_snap_sys->systems[i].tag; break; }
+	/* A second card's game is asked by the folder it is in there ("gb"):
+	 * its system's switch is the system card's folder's (src/dlcard2.h) */
+	for (i = 0; !tag && c2 && i < c2->count; i++)
+		if (!strcmp(c2->shelves[i].folder, folder)) {
+			tag = c2->shelves[i].tag;
+			key = c2->shelves[i].sys_folder;
+		}
+	if (!snaps_get(key)) return false;
+	if ((which = snaps_for()) == SNAPS_FOR_ALL) return true;
 	if (!tag) return false;
 	if (which == SNAPS_FOR_PLAYED && !(stats_lookup(tag, file, &secs, &last) && (secs > 0 || last > 0)))
 		return false;
@@ -7243,6 +7349,10 @@ int main(int argc, char *argv[])
 		 * cursor on ROW (src/homesys_screen.c) */
 		else if (!strcmp(argv[i], "--homesys-page") && i + 1 < argc)
 			shot_homesys = atoi(argv[++i]);
+		/* --ra-page ROW: MENU > Connections > RetroAchievements' page, the
+		 * cursor on ROW (src/signin_screen.c) */
+		else if (!strcmp(argv[i], "--ra-page") && i + 1 < argc)
+			shot_ra = atoi(argv[++i]);
 		/* --lights-page ROW: MENU > Side Lights' page, the cursor on ROW
 		 * (src/lights_screen.c) */
 		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
@@ -7803,6 +7913,18 @@ int main(int argc, char *argv[])
 		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
+		/* MENU > About > Report a Bug: off, sending, sent, failed, limit,
+		 * what; idea, Suggest an Idea */
+		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
+		/* MENU > About > Test This Build: start, sending, failed, limit,
+		 * last, last-off */
+		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
+#ifdef ZYPEROS_DESK
+		/* --test-build VERSION: a host's desk build as that version for
+		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
+		 * test build's About tab and screen on a build that is not one */
+		else if (!strcmp(argv[i], "--test-build") && i + 1 < argc) setenv("ZYPEROS_DESK_VERSION", argv[++i], 1);
+#endif
 		else if (!strcmp(argv[i], "--about")) {
 			shot_about = 0;
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] < '0' + ABOUT_PAGES &&
@@ -8731,6 +8853,7 @@ int main(int argc, char *argv[])
 	/* Before the scan, which titles each game by it */
 	game_names_load();
 	power_button_load();
+	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
 	 * the first start (launch.sh copied it), never in a shot */
 	if (!shot_path) homesys_setup();
@@ -9293,6 +9416,8 @@ int main(int argc, char *argv[])
 	}
 	/* Its record read or not, it is this start's alone */
 	if (!shot_path) unlink(PM_RAN);
+	/* A test build's question, once a version, asked on the shelf below */
+	g_testbuild_due = !shot_path && testbuild_offer_due();
 
 	/* Drawing only when something changed. See g_redraw_at.
 	 *
@@ -9498,6 +9623,12 @@ int main(int argc, char *argv[])
 		/* Zyper's offer of Automatic, due from a USB Accessory answer
 		 * here or in MENU > USB Device: here, so never over a game */
 		if (g_usb_offer_due && a.running) usb_offer_show(&a);
+		/* A test build's first start: its one-time question, on the shelf
+		 * after the tutorial or a game the start went back into */
+		if (g_testbuild_due && a.running) {
+			g_testbuild_due = false;
+			testbuild_offer(&a);
+		}
 		/* A phone's USB tethering (phonelink.h): its link set up and its
 		 * lease asked for, the phone message gone once it has its address,
 		 * and the top bar's link mark as the route out comes and goes. No
