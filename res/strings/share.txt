@@ -95,6 +95,10 @@ en = On the other one: ZyperOS on its home,
 note = Second of the two lines: the other handheld must be on the same Wi-Fi network as this one. Ends with a period.
 en = on this Wi-Fi.
 
+[share.looking_line2_net]
+note = The same second line on a handheld whose network is not a Wi-Fi network (a phone's USB tethering, a wired link): the other handheld must be on the same network as this one. Ends with a period.
+en = on this network.
+
 [share.looking_cable]
 note = A third line under "Looking for a handheld", on a handheld that can also send over a USB-C cable between the two: what the other handheld must show then. "Share Games" and "Receive" as their own strings (share.row, share.receive). USB-C is a name. Ends with a period.
 en = Or on a USB-C cable: Share Games, then Receive.
@@ -163,6 +167,10 @@ en = Waiting for games
 [share.this_one_on]
 note = On the Receive page: this handheld's name (first %s) and the Wi-Fi network it is on (second %s), so the sender can tell it. Ends with a period.
 en = This one is %s, on %s.
+
+[share.this_one_net]
+note = The same line of the Receive page on a network that has no name to tell (not a Wi-Fi network: a phone's USB tethering, a wired link): this handheld's name (%s). Ends with a period.
+en = This one is %s, on this network.
 
 [share.this_one_cable]
 note = On the Receive page once the USB-C cable between the two handhelds works: this handheld's name (%s), so the sender can tell it. USB-C is a name. Ends with a period.

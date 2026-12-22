@@ -400,8 +400,10 @@ void share_start(app *a)
 	share_recv_init(&cfg);
 }
 
-/* The Wi-Fi network this one is on, its name in `name` */
-static bool on_wifi(char *name, size_t n)
+/* A network this one is on, as Sync judges it (sync_tick): a Wi-Fi network
+ * joined, or any other it has a way out on (a phone's tether, a wired link,
+ * the Simulator's). `name` is the Wi-Fi network's, and empty on another. */
+static bool on_network(char *name, size_t n)
 {
 	char ssid[WIFI_SSID_MAX] = "";
 
@@ -409,9 +411,12 @@ static bool on_wifi(char *name, size_t n)
 		snprintf(name, n, "%s", "Wi-Fi");
 		return true;
 	}
-	if (menu_wifi(ssid, sizeof ssid) != WIFI_CONNECTED) return false;
-	snprintf(name, n, "%s", ssid);
-	return true;
+	if (menu_wifi(ssid, sizeof ssid) == WIFI_CONNECTED) {
+		snprintf(name, n, "%s", ssid);
+		return true;
+	}
+	if (n) name[0] = '\0';
+	return net_internet(NULL);
 }
 
 /* Its own network down, and the Wi-Fi it had back: a second or two
@@ -548,7 +553,7 @@ void share_tick(app *a, bool home)
 
 	if (G.shot) return;
 	G.radio = plat_has_wifi();
-	G.network = on_wifi(G.ssid, sizeof G.ssid) || G.own;
+	G.network = on_network(G.ssid, sizeof G.ssid) || G.own;
 	/* Its own network: the start moved along, and hostapd going noticed */
 	if (G.hot) {
 		hotspot_state hs = hotspot_poll();
@@ -1700,7 +1705,9 @@ static void recv_draw(app *a, const recv_view *rv, float k)
 		v.lines[2] = T(S_SHARE_OTHER_CODE);
 		v.code = rv->code;
 	} else {
-		snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, rv->ssid);
+		/* The network's name where it has one: a Wi-Fi network's */
+		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, rv->ssid);
+		else snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_NET), rv->self);
 		v.big = T(S_SHARE_WAITING_FOR_GAMES);
 		v.lines[0] = l1;
 		v.lines[1] = T(S_SHARE_OTHER_SEND);
@@ -1726,7 +1733,7 @@ static void recv_page(app *a)
 	ended_finish(a, heading);
 	if (g_xs.on) { say(a, heading, T(S_SHARE_BUSY_TRANSFER)); return; }
 	if (G.sv.stage != SS_IDLE) { say(a, heading, T(S_SHARE_BUSY_SHARE)); return; }
-	net = on_wifi(G.ssid, sizeof G.ssid);
+	net = on_network(G.ssid, sizeof G.ssid);
 	/* Neither a network nor a way to make one: the cable alone, where this
 	 * handheld has its ends */
 	bare = !net && !hotspot_available() && cable_can();
@@ -1826,6 +1833,7 @@ typedef struct {
 	unsigned long long bytes;
 	bool cable;                    /* this handheld can send over a USB-C cable too */
 	bool cable_only;               /* ...and has no Wi-Fi to look on */
+	bool net_other;                /* the network it looks on is not Wi-Fi's */
 } to_view;
 
 /* The handhelds that answer on this network, then the networks handhelds
@@ -1881,7 +1889,7 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 			v.lines[1] = T(S_SHARE_OTHER_RECEIVE);
 		} else {
 			v.lines[0] = T(S_SHARE_LOOKING_LINE1);
-			v.lines[1] = T(S_SHARE_LOOKING_LINE2);
+			v.lines[1] = T(tv->net_other ? S_SHARE_LOOKING_LINE2_NET : S_SHARE_LOOKING_LINE2);
 			/* On a cable the other one answers from its Receive page only */
 			if (tv->cable) v.lines[2] = T(S_SHARE_LOOKING_CABLE);
 		}
@@ -2236,8 +2244,9 @@ static bool send_flow(app *a)
 		return false;
 	}
 	tv.cable = cable_can();
-	tv.cable_only = tv.cable && !G.radio && !on_wifi(G.ssid, sizeof G.ssid);
-	if (!G.radio && !on_wifi(G.ssid, sizeof G.ssid) && !tv.cable) {
+	tv.net_other = on_network(G.ssid, sizeof G.ssid) && !G.ssid[0];
+	tv.cable_only = tv.cable && !G.radio && !on_network(G.ssid, sizeof G.ssid);
+	if (!G.radio && !on_network(G.ssid, sizeof G.ssid) && !tv.cable) {
 		say(a, T(S_SHARE_SEND_TO), T(S_SHARE_WIFI_FIRST));
 		return false;
 	}
@@ -2745,6 +2754,7 @@ bool share_shot(app *a, const char *k)
 		 * to-looking-cable-only: with no Wi-Fi to look on */
 		tv.cable = strstr(k, "cable") != NULL;
 		tv.cable_only = !strcmp(k, "to-looking-cable-only");
+		tv.net_other = !strcmp(k, "to-looking-net");
 		if (!strncmp(k, "to-list", 7)) {
 			snprintf(tv.t[0].name, sizeof tv.t[0].name, "%s", "Brick 0C11");
 			snprintf(tv.t[1].name, sizeof tv.t[1].name, "%s", "R36S 1A2B");
@@ -2781,7 +2791,7 @@ bool share_shot(app *a, const char *k)
 		return true;
 	}
 	if (!strcmp(k, "receive") || !strcmp(k, "receive-own") || !strcmp(k, "receive-starting") ||
-	    !strcmp(k, "receive-cable") || !strcmp(k, "receive-cable-wait")) {
+	    !strcmp(k, "receive-cable") || !strcmp(k, "receive-cable-wait") || !strcmp(k, "receive-net")) {
 		lp_view v = { 0 };
 
 		v.legend = legend1("B", S_KEYHINT_STOP);
@@ -2795,6 +2805,10 @@ bool share_shot(app *a, const char *k)
 			v.lines[1] = line;
 			v.lines[2] = T(S_SHARE_OTHER_CODE);
 			v.code = "4821";
+		} else if (!strcmp(k, "receive-net")) {
+			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_NET), "Brick 0C11");
+			v.lines[0] = line;
+			v.lines[1] = T(S_SHARE_OTHER_SEND);
 		} else if (!strcmp(k, "receive-cable")) {
 			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_CABLE), "Pixel 2 7F2A");
 			v.lines[0] = line;

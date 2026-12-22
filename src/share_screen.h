@@ -80,21 +80,22 @@ bool share_shelf_due(void);
  * over the shelf (the progress pages on the ground), for the host's
  * pictures: page, page-receive (the cursor on Receive), pick-none, pick
  * (three picked, the pill and the badges on the shelf below), to-looking,
- * to-looking-cable (where a USB-C cable is a way too), to-looking-cable-only
- * (with no Wi-Fi to look on), to-list, to-list-cable (the one at the cable's
- * other end), to-joining, asking, said-no, no-answer, join-failed, receive,
- * receive-own, receive-starting, receive-cable (the cable up),
- * receive-cable-wait (no network: the cable asked for), own-failed, offer,
- * offer-card (two cards, the cursor on Card), offer-more (more rows than
- * fit, one without room),
- * offer-refused (a port and a program under Bios: Not taken here),
- * sending, sending-held, sending-back (going on after a break),
- * sending-cable and receiving-cable (over the USB-C cable), sent,
- * stopped, receiving, receiving-held, received, received-one, nothing,
- * still-sending, still-receiving, before-game, finishing, needs-wifi,
- * wifi-first, busy-transfer, busy, pick-full, pick-not-this, popup-sent,
- * popup-from; value-sending, value-receiving, value-waiting and
- * value-needs-wifi only the state, for MENU's row (--menu "Share Games"). */
+ * to-looking-net (on a network that is not Wi-Fi's), to-looking-cable (where
+ * a USB-C cable is a way too), to-looking-cable-only (with no Wi-Fi to look
+ * on), to-list, to-list-cable (the one at the cable's other end),
+ * to-joining, asking, said-no, no-answer, join-failed, receive, receive-net
+ * (on a network that is not Wi-Fi's), receive-own, receive-starting,
+ * receive-cable (the cable up), receive-cable-wait (no network: the cable
+ * asked for), own-failed, offer, offer-card (two cards, the cursor on Card),
+ * offer-more (more rows than fit, one without room), offer-refused (a port
+ * and a program under Bios: Not taken here), sending, sending-held,
+ * sending-back (going on after a break), sending-cable and receiving-cable
+ * (over the USB-C cable), sent, stopped, receiving, receiving-held,
+ * received, received-one, nothing, still-sending, still-receiving,
+ * before-game, finishing, needs-wifi, wifi-first, busy-transfer, busy,
+ * pick-full, pick-not-this, popup-sent, popup-from; value-sending,
+ * value-receiving, value-waiting and value-needs-wifi only the state, for
+ * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);
 bool share_shot(app *a, const char *kind);
 /* The offer with the most rows it shows, laid out, and what its rows take:
