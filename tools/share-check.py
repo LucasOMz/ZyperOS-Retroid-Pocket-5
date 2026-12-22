@@ -84,6 +84,8 @@ def card_a(card):
     put(g / 'Sky Tide.gba', 250_000, seed='sky-ours')
     put(g / 'Big Harbor.gba', 24 * 1024 * 1024 + 777)
     put(g / '100% Orange Juice + 50%25.gba', 20_000)
+    for name in ('100%.gba', 'a%20b.gba', '50%25.gba'):
+        put(g / name, 6_000)
     p = card / 'Roms' / PS1 / 'Ember Vale'
     sheet = 'FILE "Ember Vale.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'
     put(p / 'Ember Vale.cue', data=sheet.encode())
@@ -173,7 +175,8 @@ def items_of(block):
 TEN = ['Road Trip (Live) [2024].mp3', '简体中文 - 夜曲.mp3', 'Canción del año, ¡sí!.mp3', 'Coração de São João.mp3',
        'Élève à l’école, été.mp3', 'Größe über Straße.mp3', '日本語のうた ゲーム.mp3', 'Città più bella, perché no.mp3',
        'Tiếng Việt - Đường về nhà, những kỷ niệm.mp3', '한국어 노래 - 밤.mp3',
-       'a b %20 100% + plus #hash & and.txt', '50%+#&=;,@!$\'().txt', '%2e%2e%2f no escape, a name.txt']
+       'a b %20 100% + plus #hash & and.txt', '50%+#&=;,@!$\'().txt', '%2e%2e%2f no escape, a name.txt',
+       '100%.gba', 'a%20b.txt', '50%25.bin']
 TEN_FOLDER = 'R&B + Soul #1 100% (日本語, Tiếng Việt)'
 BIG = 8 * 1024 * 1024 + 321
 
@@ -243,6 +246,9 @@ GAMES = {
     'big': f'{GBA}:GBA:Big Harbor.gba:Big Harbor',
     'ember': f'{PS1}:PS1:Ember Vale/Ember Vale.cue:Ember Vale',
     'orange': f'{GBA}:GBA:100% Orange Juice + 50%25.gba:100% Orange Juice',
+    'percent': f'{GBA}:GBA:100%.gba:100%',
+    'escape': f'{GBA}:GBA:a%20b.gba:a%20b',
+    'twice': f'{GBA}:GBA:50%25.gba:50%25',
 }
 
 
@@ -994,7 +1000,7 @@ def main():
         send.stop()
 
         print('the Card row changed while a game is Already here, and a percent sign in a name:')
-        a, b, serve, send = pair(base, 'again', ['lumen', 'moss', 'orange'])
+        a, b, serve, send = pair(base, 'again', ['lumen', 'moss', 'orange', 'percent', 'escape', 'twice'])
         rows = rows_of(asked(serve) or [])
         check(rows.get('Lumen Drift', ('',))[0] == 'same', f'judged once: {rows}')
         serve.say('card 1')
@@ -1003,9 +1009,11 @@ def main():
               f'and judged again for the other card, with the sums the sender gave: {rows}')
         serve.say('take')
         end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
-        name = f'Roms/{GBA}/100% Orange Juice + 50%25.gba'
-        check(end and end[-1] == 'end\tdone' and (b / name).is_file() and sha(b / name) == sha(a / name),
-              f'a game with a percent sign in its name lands under that name: {end and end[-1]}')
+        names = ['100% Orange Juice + 50%25.gba', '100%.gba', 'a%20b.gba', '50%25.gba']
+        there = sorted(q.name for q in (b / 'Roms' / GBA).iterdir() if '%' in q.name)
+        check(end and end[-1] == 'end\tdone' and there == sorted(names) and
+              all(sha(b / 'Roms' / GBA / n) == sha(a / 'Roms' / GBA / n) for n in names),
+              f'games with a percent sign in their names land under exactly those names: {end and end[-1]}, {there}')
         serve.stop()
         send.stop()
         plain_cases(base)
