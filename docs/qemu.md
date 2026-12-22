@@ -105,6 +105,27 @@ along a lower row every four frames, and plays a tone while A is held. A
 screenshot after a press shows the press reached the game; two screenshots a
 second apart show it runs.
 
+### Two VMs on one network
+
+What two handhelds do with one another on one Wi-Fi (Share Games, Sync's
+pairing) runs on two VMs with no handheld:
+
+```sh
+tools/qemu-run.sh start -n one --lan home
+tools/qemu-run.sh start -n two --lan home
+tools/qemu-run.sh info -n one            # lan  home: 10.77.G.2
+```
+
+Each VM gets a second network card, and the two VMs started with one LAN's
+name reach one another there and nothing else does: the first is
+`10.77.G.2`, the second `10.77.G.3`, the same at every start. The first
+card stays what it was (SSH and the web port from this Mac, and the way
+out), so the VM has two networks, as a handheld on Wi-Fi with a cable in
+has. Frames go as datagrams on the Mac's loopback: 100 MB between two VMs
+came whole at about 67 MB a second (2026-12-22). A LAN holds two VMs. The
+VM still has no Wi-Fi adapter and no USB, so a handheld's own network and
+the USB-C cable between two handhelds need the handhelds.
+
 Other games: `qemu-run.sh roms -n mine DIR` copies `DIR/NES/`, `DIR/SNES/`
 and the rest into the card's `Roms/` and restarts the launcher.
 

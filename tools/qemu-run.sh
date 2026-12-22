@@ -9,6 +9,7 @@
 #
 #   tools/qemu-run.sh start [-n NAME] [--window] [--sound] [--fresh] [--size 4G]
 #                           [--image DIR] [--no-test-rom] [--charger] [--uboot]
+#                           [--lan LAN]
 #   tools/qemu-run.sh ssh   [-n NAME] [COMMAND...]
 #   tools/qemu-run.sh shot  [-n NAME] [FILE.png]       (px2-shot, as a PNG)
 #   tools/qemu-run.sh dump  [-n NAME] [FILE.png]       (what QEMU's display shows)
@@ -256,8 +257,48 @@ power_on_reason() {
 	[ -n "$ok" ] || die "could not write the power-on reason onto $NAME's boot partition"
 }
 
+# A network of two VMs (start --lan LAN), for what two handhelds do with
+# one another on one Wi-Fi: each VM's second card sends its frames to the
+# other's as datagrams on this Mac's loopback (QEMU's dgram network), on a
+# pair of ports that are the LAN's name's, so the two VMs started with that
+# name are on it and nothing else is. Two, since a datagram has one other
+# end: QEMU's multicast network, which takes any number, carries nothing
+# between two QEMUs on a Mac's loopback (tried on QEMU 11.1, 2026-12-22).
+# The first VM of a LAN is 10.77.G.2 and the second 10.77.G.3, G the LAN's,
+# kept in each VM's folder so a later start has the same address. The card's second network interface
+# has no address of its own in the image (nothing there knows of it), so
+# start gives it one once SSH answers.
+lan_args() {
+	case $LAN in *[!A-Za-z0-9_-]*|'') die "start: --lan takes a name of letters, digits, - and _" ;; esac
+	lan_g=$(( $(printf %s "$LAN" | cksum | cut -d' ' -f1) % 200 + 20 ))
+	lan_base=$((27700 + lan_g * 2))
+	lan_dir=$STATE_HOME/.lan-$LAN
+	mkdir -p "$lan_dir"
+	lan_n=
+	[ -f "$dir/lan" ] && [ "$(sed -n 1p "$dir/lan")" = "$LAN" ] && lan_n=$(sed -n 2p "$dir/lan")
+	if [ -z "$lan_n" ]; then
+		lan_n=2
+		while [ -e "$lan_dir/$lan_n" ] && [ "$(cat "$lan_dir/$lan_n")" != "$NAME" ]; do lan_n=$((lan_n + 1)); done
+	fi
+	[ "$lan_n" -le 3 ] || die "start: the LAN $LAN has its two VMs ($(cat "$lan_dir/2"), $(cat "$lan_dir/3")): prune one, or name another LAN"
+	lan_port=$((lan_base + lan_n - 2))
+	lan_peer=$((lan_base + 3 - lan_n))
+	echo "$NAME" > "$lan_dir/$lan_n"
+	lan_addr=10.77.$lan_g.$lan_n
+	lan_mac=$(printf '52:54:00:77:%02x:%02x' "$lan_g" "$lan_n")
+	printf '%s\n%s\n%s\n' "$LAN" "$lan_n" "$lan_addr" > "$dir/lan"
+}
+
+# The LAN's interface is the one with the MAC start gave it, whatever the
+# kernel named it
+lan_up() {
+	vm_ssh "for i in /sys/class/net/*; do [ \"\$(cat \$i/address 2> /dev/null)\" = $lan_mac ] || continue; n=\${i##*/}; ip addr add $lan_addr/24 brd + dev \$n && ip link set \$n up && echo \$n; done" > "$dir/lan.if" 2> /dev/null
+	[ -s "$dir/lan.if" ] || die "$NAME's second network card did not come up (see $dir/qemu.log)"
+	echo "qemu-run: $NAME is $lan_addr on the LAN $LAN ($(cat "$dir/lan.if"))"
+}
+
 cmd_start() {
-	WINDOW= SOUND= FRESH= SIZE=4G IMAGE=${ZYPEROS_QEMU_IMAGE:-} TEST_ROM=1 NEW_CARD= CHARGER=
+	WINDOW= SOUND= FRESH= SIZE=4G IMAGE=${ZYPEROS_QEMU_IMAGE:-} TEST_ROM=1 NEW_CARD= CHARGER= LAN=
 	UBOOT=${ZYPEROS_QEMU_UBOOT:-}
 	while [ $# -gt 0 ]; do
 		case $1 in
@@ -269,6 +310,7 @@ cmd_start() {
 		--no-test-rom) TEST_ROM= ;;
 		--charger) CHARGER=1 ;;
 		--uboot) UBOOT=1 ;;
+		--lan) LAN=$2; shift ;;
 		*) die "start: unknown option $1" ;;
 		esac
 		shift
@@ -332,6 +374,17 @@ cmd_start() {
 	else
 		audio="-audiodev none,id=snd"
 	fi
+	# --lan LAN: a second network card, on a network the VMs started with
+	# the same LAN share and nothing else is on, as two handhelds on one
+	# Wi-Fi are (lan_args, lan_up above). The first card stays what it is:
+	# SSH and the web port from this Mac, and the way out.
+	lan=
+	if [ -n "$LAN" ]; then
+		lan_args
+		lan="-netdev dgram,id=lan,local.type=inet,local.host=127.0.0.1,local.port=$lan_port,remote.type=inet,remote.host=127.0.0.1,remote.port=$lan_peer -device virtio-net-pci,netdev=lan,mac=$lan_mac"
+	else
+		rm -f "$dir/lan"
+	fi
 	# The last run's console kept beside this one's, for a shutdown or a
 	# crash looked at after the fact
 	[ -f "$dir/serial.log" ] && mv -f "$dir/serial.log" "$dir/serial.log.1"
@@ -363,6 +416,7 @@ cmd_start() {
 		-device virtio-blk-pci,drive=card \
 		-netdev user,id=net,hostfwd=tcp:127.0.0.1:$p-:22,hostfwd=tcp:127.0.0.1:$web-:80 \
 		-device virtio-net-pci,netdev=net \
+		$lan \
 		-device virtio-gpu-pci,xres=640,yres=480 \
 		-device virtio-keyboard-pci \
 		$audio -device virtio-sound-pci,audiodev=snd,streams=1 \
@@ -380,6 +434,7 @@ cmd_start() {
 	echo $! > "$dir/qemu.pid"
 	echo "qemu-run: $NAME booting (SSH on 127.0.0.1:$p, serial log $dir/serial.log)"
 	wait_ssh
+	[ -n "$LAN" ] && lan_up
 	wait_zyperos
 	if [ -n "$NEW_CARD" ] && [ -n "$TEST_ROM" ]; then
 		python3 "$HERE/qemu/make-test-nes.py" "$dir/test.nes"
@@ -616,6 +671,7 @@ info)
 	echo "vnc     $dir/vnc.sock"
 	echo "display $(cat "$dir/display" 2> /dev/null || echo vnc) (the simulator's way to the screen: dbus, through qmp.sock, or vnc)"
 	echo "qemu    $dir/qemu.log"
+	[ -f "$dir/lan" ] && echo "lan     $(sed -n 1p "$dir/lan"): $(sed -n 3p "$dir/lan") (start --lan: the VMs with this name reach one another there)"
 	;;
 *) die "unknown command $CMD (start ssh shot dump input open quit status sim roms deploy stop kill list info prune fetch)" ;;
 esac
