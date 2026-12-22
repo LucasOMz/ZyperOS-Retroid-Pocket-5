@@ -8,12 +8,22 @@ CHECKS += check-share
 #| a download, a delete, the page; a wrong token), a game on its shelf as each one lands, a
 #| connection cut halfway going on from the byte kept, Stop After This Game and Cancel Now (its
 #| part deleted there), the Card row changed while a game is Already here, and a game with a
-#| percent sign in its name
+#| percent sign in its name; then plain files and folders (Files' Send to a Handheld,
+#| `share_send_paths`): one in a File Transfer root to the same place there and one of the card's
+#| top to `Received/`, judged a file at a time (new, Already here by sums, Another copy here never
+#| replaced, a file where a folder would go and a folder that is a link there never written
+#| through), No room for an item whole with nothing of it made, a cut, Stop After This and Cancel
+#| Now, names in the ten languages and with `%`, `+`, `#`, `&`, an empty file, 1024 files in one
+#| offer and 1025 or 49 items refused before it, the second card to the other's or to `Received/`;
+#| what is never sent from (ZyperOS, Apps, the user data and states, Emulators, Developer, dot
+#| folders, `..`, a link, off the card) refused by the sender and, in a list forged by the check's
+#| own client, by the receiver whole (400); a part a share that died left in `Received/` removed by
+#| File Transfer's next open, whose page reaches nothing there
 
 SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)
 
-check-share: build-native/share-serve build-native/share-send
+check-share: build-native/share-serve build-native/share-send build-native/portal-serve
 	@python3 tools/share-check.py
 
 build-native/share-serve: tools/share-serve.c src/share.c src/share.h src/sendplan.h $(SHARE_HARE_SRC) FORCE

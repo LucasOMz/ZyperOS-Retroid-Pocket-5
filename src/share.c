@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -28,9 +29,10 @@
 #define OPEN_MS       10000u         /* an offer named whose list never came */
 #define GONE_MS       30000u         /* an offer whose sender stopped asking */
 #define WORD          "ZSHARE1"
+#define RECEIVED      "received"     /* xfer.h's place for what has no root there */
 
 typedef struct {
-	char root[8];                /* "roms" or "bios" */
+	char root[8];                /* "roms" or "bios"; a plain item's root, or "card" */
 	char rel[REL_MAX];           /* under it, as the sender's card has it */
 	unsigned long long size;
 	long long mod;
@@ -40,12 +42,21 @@ typedef struct {
 	bool take, in;
 	unsigned long crc_here, crc_there;
 	bool has_here, has_there, asked;
+	bool keep;                   /* a plain item's file that stays out: another copy
+	                              * is there, or its place is none to write to */
 } sfile;
 
 typedef struct {
-	char file[REL_MAX];          /* a game's launch path, under its folder */
+	char file[REL_MAX];          /* a game's launch path, under its folder; a
+	                              * plain item's path under its root */
 	char tag[16];
+	char root[8];                /* a plain item's root */
+	bool item, folder;           /* a plain item; one that is a folder */
+	bool full;                   /* a plain item past the card's room */
 } srow_key;
+
+/* A row's kind, as the receiver says it to the sender */
+static const char *const KIND_WORD[] = { "new", "checking", "same", "other", "no-room", "bios" };
 
 static unsigned now_ms(void)
 {
@@ -97,6 +108,111 @@ static bool rel_ok(const char *rel)
 		if (*p == '/') p++;
 	}
 	return true;
+}
+
+/* A name of a plain item, or on the way to one of its files: no dot file or
+ * dot folder, and a name a card can keep (xfer_name_ok) */
+static bool plain_name_ok(const char *seg, size_t n)
+{
+	char name[XFER_NAME_MAX + 1];
+
+	if (!n || n > XFER_NAME_MAX || seg[0] == '.') return false;
+	memcpy(name, seg, n);
+	name[n] = '\0';
+	return xfer_name_ok(name);
+}
+
+/* A plain item's path under its root, or a file's: rel_ok, every name of it
+ * a plain one */
+static bool plain_rel_ok(const char *rel)
+{
+	if (!rel_ok(rel)) return false;
+	while (*rel) {
+		size_t n = strcspn(rel, "/");
+
+		if (!plain_name_ok(rel, n)) return false;
+		rel += n;
+		if (*rel == '/') rel++;
+	}
+	return true;
+}
+
+/* The roots a plain item goes by: File Transfer's names for them (xfer.h),
+ * never "states"; "card" is anywhere else on the card, which lands in
+ * Received */
+static bool item_root_ok(const char *root)
+{
+	static const char *const ok[] = { "roms", "music", "books", "videos", "bgm", "bios", "saves", "card2", "card" };
+
+	for (size_t i = 0; i < sizeof ok / sizeof ok[0]; i++)
+		if (!strcmp(root, ok[i])) return true;
+	return false;
+}
+
+/* The folders at the card's top that Share never sends from, and never
+ * takes a list that names: the system's own, the apps', the emulators' and
+ * the launcher's data. In any case: a vfat card opens "zyperos" as ZyperOS. */
+static bool top_refused(const char *rel)
+{
+	static const char *const no[] = { "ZyperOS", "Apps", ".userdata", "Emulators", "Developer", "Save States" };
+	size_t n = strcspn(rel, "/");
+
+	for (size_t i = 0; i < sizeof no / sizeof no[0]; i++)
+		if (strlen(no[i]) == n && !strncasecmp(rel, no[i], n)) return true;
+	return false;
+}
+
+/* A plain item's root and its path under it, as both ends check them: PATH
+ * a plain path, empty only for a root's own folder sent whole, and never
+ * one of the card's own folders */
+static bool item_ok(const char *root, const char *path)
+{
+	bool loose = !strcmp(root, "card") || !strcmp(root, "card2");
+
+	if (!item_root_ok(root)) return false;
+	if (!*path) return !loose;
+	return plain_rel_ok(path) && !(!strcmp(root, "card") && top_refused(path));
+}
+
+/* Where a plain file lands on the other card, as a page path: in its root at
+ * its own path; with no root there for it ("card", or the second card when
+ * the other one has none in), in Received from the item's own name down.
+ * `item` is the item's path under the root and `rel` the file's, which is
+ * `item` or below it. */
+static bool item_dest(const char *root, const char *item, const char *rel, bool card2_in, char *out, size_t n)
+{
+	const char *name = strrchr(item, '/');
+
+	if (strcmp(root, "card") != 0 && (strcmp(root, "card2") != 0 || card2_in))
+		return snprintf(out, n, "%s/%s", root, rel) < (int)n;
+	name = name ? name + 1 : item;
+	return snprintf(out, n, RECEIVED "/%s", rel + (name - item)) < (int)n;
+}
+
+/* `s`, or its first `len` bytes, into `out`: cut at a whole character when
+ * it does not fit */
+static void put_cut(char *out, size_t n, const char *s, size_t len)
+{
+	if (len >= n) {
+		len = n - 1;
+		while (len && ((unsigned char)s[len] & 0xC0) == 0x80) len--;
+	}
+	memcpy(out, s, len);
+	out[len] = '\0';
+}
+
+/* The folder a plain item lands in, as a page path, for its row */
+static void item_place(const char *root, const char *item, bool card2_in, char *out, size_t n)
+{
+	char dest[REL_MAX + 64];
+
+	out[0] = '\0';
+	if (!*item) {
+		put_cut(out, n, root, strlen(root));
+		return;
+	}
+	if (!item_dest(root, item, item, card2_in, dest, sizeof dest)) return;
+	put_cut(out, n, dest, (size_t)(strrchr(dest, '/') - dest));
 }
 
 /* A path as a link spells it: every byte but letters, digits and -_.~ */
@@ -242,6 +358,7 @@ static struct {
 	int nrows;
 	int card;
 	unsigned long long take, free;
+	int ntake;                               /* the files that go */
 	unsigned long long moved;                /* bytes in, at the last pass */
 	unsigned last_move;
 	bool stopped;
@@ -256,6 +373,10 @@ static struct {
 void share_recv_init(const share_recv_cfg *cfg)
 {
 	R.cfg = *cfg;
+	/* File Transfer's roots over this card, from now and not from its
+	 * server's first start: the sending end finds the place of a path it
+	 * is given by them (share_send_paths) */
+	if (cfg->roms && cfg->card && cfg->shared) xfer_init(cfg->roms, cfg->card, cfg->shared);
 	snprintf(R.list_path, sizeof R.list_path, "/tmp/zyperos-share-list-%d", (int)getpid());
 }
 
@@ -286,6 +407,7 @@ static void recv_forget(void)
 	R.nf = R.nrows = 0;
 	R.offer[0] = R.from[0] = R.addr[0] = '\0';
 	R.take = R.free = R.moved = 0;
+	R.ntake = 0;
 	R.stopped = false;
 	memset(R.token, 0, sizeof R.token);
 }
@@ -323,13 +445,15 @@ static bool dest_dir(const char *folder, char *out, size_t n)
 	return snprintf(out, n, "roms/%s", folder) < (int)n;
 }
 
-static unsigned long long card_free(void)
+/* A card's room: 0 the System Card, 1 the Second Card */
+static unsigned long long card_free(int card)
 {
+	char second[REL_MAX + 256];
 	unsigned long long b = 0;
 	struct statvfs v;
 
-	if (R.cfg.free) return R.cfg.free(R.card, &b) ? b : 0;
-	if (statvfs(R.cfg.roms, &v) != 0) return 0;
+	if (R.cfg.free) return R.cfg.free(card, &b) ? b : 0;
+	if (statvfs(card == 1 && page_resolve("card2", second, sizeof second) ? second : R.cfg.roms, &v) != 0) return 0;
 	return (unsigned long long)v.f_bavail * v.f_frsize;
 }
 
@@ -360,16 +484,113 @@ static void *sums_run(void *arg)
 	return NULL;
 }
 
-/* Each game against the card the player picked, then the room */
+/* Whether a name on the way to a plain file's place, from its root down, is
+ * there and is no folder: a file, or a link on a card that has them. Nothing
+ * is written through one. */
+static bool way_blocked(const sfile *f)
+{
+	char root[REL_MAX + 256], path[REL_MAX + 256];
+	const char *slash = strchr(f->dest, '/');
+	struct stat st;
+	size_t at;
+
+	if (!slash) return true;
+	snprintf(path, sizeof path, "%.*s", (int)(slash - f->dest), f->dest);
+	if (!page_resolve(path, root, sizeof root)) return true;
+	at = strlen(root);
+	snprintf(path, sizeof path, "%s", f->abs);
+	if (strncmp(path, root, at) != 0 || path[at] != '/') return true;
+	for (char *p = path + at; p; p = strchr(p + 1, '/')) {
+		int got;
+
+		*p = '\0';
+		got = card2io_lstat(path, &st);
+		*p = '/';
+		/* Not there: nothing below it is either. Else the card would not
+		 * say, and what it will not say is not written to. */
+		if (got != 0) return errno != ENOENT;
+		if (!S_ISDIR(st.st_mode)) return true;
+	}
+	return false;
+}
+
+/* A plain item's kind from its files: new when any goes, Already here when
+ * all are the same, Another copy here otherwise; checking while a sum is
+ * missing */
+static share_game_kind item_kind(int i)
+{
+	bool goes = false, other = false, wait = false;
+
+	if (R.keys[i].full) return SG_NO_ROOM;
+	for (int j = 0; j < R.nf; j++) {
+		const sfile *f = &R.f[j];
+
+		if (f->row != i) continue;
+		if (f->asked) {
+			if (!f->has_here || !f->has_there) wait = true;
+			else if (f->crc_here != f->crc_there) other = true;
+		} else if (f->keep) {
+			other = true;
+		} else {
+			goes = true;
+		}
+	}
+	return wait ? SG_CHECKING : goes ? SG_NEW : other ? SG_OTHER : SG_SAME;
+}
+
+/* A plain item against the card, a file at a time: one that is not there
+ * goes; one there at the same size is summed on both ends; one there at
+ * another size, or that is no file, or whose place is none to write to,
+ * stays out. Its bytes are the bytes that go. */
+static void item_judge(int i)
+{
+	share_row *r = &R.rows[i];
+	char dir[REL_MAX + 256] = "";
+	bool blocked = false;
+
+	r->bytes = 0;
+	R.keys[i].full = false;
+	for (int j = 0; j < R.nf; j++) {
+		sfile *f = &R.f[j];
+		struct stat st;
+
+		if (f->row != i) continue;
+		/* The way to its folder, looked at once for the files of one */
+		if (f->abs[0]) {
+			size_t n = (size_t)(strrchr(f->abs, '/') - f->abs);
+
+			if (strlen(dir) != n || strncmp(dir, f->abs, n) != 0) {
+				snprintf(dir, sizeof dir, "%.*s", (int)n, f->abs);
+				blocked = way_blocked(f);
+			}
+		}
+		if (!f->abs[0] || blocked) f->keep = true;
+		else if (card2io_lstat(f->abs, &st) != 0) f->keep = errno != ENOENT;
+		else if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != f->size) f->keep = true;
+		else f->asked = true;
+		/* A second file for one place: the first is the one that may go */
+		for (int k = 0; k < j && !f->keep; k++)
+			if (R.f[k].dest[0] && !strcmp(R.f[k].dest, f->dest)) {
+				f->keep = true;
+				f->asked = false;
+			}
+		if (!f->keep && !f->asked) r->bytes += f->size;
+	}
+}
+
+/* Each game against the card the player picked, each plain item against the
+ * card its place is on, then the room */
 static void decide(void)
 {
-	unsigned long long avail;
+	bool card2_in = xfer_card2_state() == XFER_CARD2_IN;
+	unsigned long long avail[2];
+	bool asked_room[2] = { false, false };
 	int i, j;
 
 	sums_stop();
-	R.free = card_free();
-	avail = R.free > (unsigned long long)HARE_RESERVE ? R.free - (unsigned long long)HARE_RESERVE : 0;
+	R.free = card_free(R.card);
 	R.take = 0;
+	R.ntake = 0;
 	for (i = 0; i < R.nf; i++) {
 		sfile *f = &R.f[i];
 		char dir[REL_MAX + 64];
@@ -378,9 +599,12 @@ static void decide(void)
 		/* The sender's sum of a file stays, once it gave it: the file is
 		 * its own, whichever card this one is judged against, and it
 		 * answers for each file once */
-		f->take = f->in = f->asked = f->has_here = false;
+		f->take = f->in = f->asked = f->has_here = f->keep = false;
 		f->dest[0] = f->abs[0] = '\0';
-		if (!strcmp(f->root, "bios")) {
+		if (R.keys[f->row].item) {
+			if (!item_dest(f->root, R.keys[f->row].file, f->rel, card2_in, f->dest, sizeof f->dest))
+				f->dest[0] = '\0';
+		} else if (!strcmp(f->root, "bios")) {
 			snprintf(f->dest, sizeof f->dest, "bios/%s", f->rel);
 		} else {
 			share_row *r = &R.rows[f->row];
@@ -399,6 +623,19 @@ static void decide(void)
 
 		r->done = 0;
 		r->state = SF_WAIT;
+		r->place[0] = '\0';
+		if (R.keys[i].item) {
+			item_place(R.keys[i].root, R.keys[i].file, card2_in, r->place, sizeof r->place);
+			item_judge(i);
+			continue;
+		}
+		if (r->kind == SG_BIOS) {
+			put_cut(r->place, sizeof r->place, "bios", 4);
+		} else {
+			char dir[REL_MAX + 64];
+
+			if (dest_dir(r->folder, dir, sizeof dir)) put_cut(r->place, sizeof r->place, dir, strlen(dir));
+		}
 		if (r->kind == SG_BIOS || r->kind == SG_NO_ROOM) r->kind = r->kind == SG_BIOS ? SG_BIOS : SG_NEW;
 		for (j = 0; j < R.nf; j++) {
 			if (R.f[j].row != i) continue;
@@ -434,29 +671,58 @@ static void decide(void)
 			for (j = 0; j < R.nf; j++)
 				if (R.f[j].row == i) R.f[j].asked = true;
 	}
-	/* The room: new games in the order sent while it holds, then each BIOS
-	 * file for a game that goes */
+	/* The room: new games and plain items in the order sent while it holds
+	 * (a game's on the card the player picked, an item's on the card its
+	 * place is on), then each BIOS file for a game that goes */
+	avail[R.card == 1] = R.free > (unsigned long long)HARE_RESERVE ? R.free - (unsigned long long)HARE_RESERVE : 0;
+	asked_room[R.card == 1] = true;
 	for (i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
+		int c = R.card == 1;
 
-		if (r->kind != SG_NEW) continue;
-		if (r->bytes > avail) { r->kind = SG_NO_ROOM; continue; }
-		avail -= r->bytes;
+		if (R.keys[i].item) c = card2_in && !strcmp(R.keys[i].root, "card2");
+		else if (r->kind != SG_NEW) continue;
+		if (!asked_room[c]) {
+			unsigned long long room = card_free(c);
+
+			avail[c] = room > (unsigned long long)HARE_RESERVE ? room - (unsigned long long)HARE_RESERVE : 0;
+			asked_room[c] = true;
+		}
+		if (R.keys[i].item) {
+			/* An item that does not fit goes not at all, and none of its
+			 * files is summed for nothing */
+			R.keys[i].full = r->bytes > avail[c];
+			for (j = 0; j < R.nf; j++) {
+				if (R.f[j].row != i) continue;
+				if (R.keys[i].full) R.f[j].asked = false;
+				else if (!R.f[j].keep && !R.f[j].asked) R.f[j].take = true;
+			}
+			if (!R.keys[i].full) {
+				avail[c] -= r->bytes;
+				R.take += r->bytes;
+			}
+			r->kind = item_kind(i);
+			continue;
+		}
+		if (r->bytes > avail[c]) { r->kind = SG_NO_ROOM; continue; }
+		avail[c] -= r->bytes;
 		R.take += r->bytes;
 		for (j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].take = true;
 	}
 	for (i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
+		int c = R.card == 1;
 		bool wanted = false;
 
 		if (r->kind != SG_BIOS || r->state == SF_SKIPPED) continue;
 		for (j = 0; j < R.nrows; j++)
-			if (R.rows[j].kind == SG_NEW && !strcmp(R.rows[j].folder, r->folder)) wanted = true;
-		if (!wanted || r->bytes > avail) { r->state = SF_SKIPPED; continue; }
-		avail -= r->bytes;
+			if (!R.keys[j].item && R.rows[j].kind == SG_NEW && !strcmp(R.rows[j].folder, r->folder)) wanted = true;
+		if (!wanted || r->bytes > avail[c]) { r->state = SF_SKIPPED; continue; }
+		avail[c] -= r->bytes;
 		R.take += r->bytes;
 		for (j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].take = true;
 	}
+	for (i = 0; i < R.nf; i++) if (R.f[i].take) R.ntake++;
 	R.sum_cancel = false;
 	R.sum_running = pthread_create(&R.sum_th, NULL, sums_run, NULL) == 0;
 }
@@ -470,6 +736,11 @@ static void sums_settle(void)
 		bool known = true, same = true;
 
 		if (r->kind != SG_CHECKING) continue;
+		/* A plain item is settled a file at a time */
+		if (R.keys[i].item) {
+			r->kind = item_kind(i);
+			continue;
+		}
 		for (int j = 0; j < R.nf; j++) {
 			if (R.f[j].row != i) continue;
 			if (!R.f[j].has_here || !R.f[j].has_there) { known = false; break; }
@@ -480,14 +751,15 @@ static void sums_settle(void)
 	pthread_mutex_unlock(&R.mu);
 }
 
-/* The offer's list: "ZSHARE1<TAB>name", then a "game" line and its "file"
- * lines, and "bios" lines */
+/* The offer's list (share.h): "ZSHARE1<TAB>name", then a "game" line and
+ * its "file" lines, "bios" lines, and for plain files and folders an "item"
+ * line and its "file" lines */
 static bool parse_list(const char *path)
 {
 	FILE *fp = fopen(path, "r");
 	static char line[4 * REL_MAX];
 	char *fl[8];
-	int n, cur = -1;
+	int n, cur = -1, cur_files = 0;
 	bool ok = true, first = true;
 
 	if (!fp) return false;
@@ -513,11 +785,53 @@ static bool parse_list(const char *path)
 			cur = R.nrows++;
 			r = &R.rows[cur];
 			memset(r, 0, sizeof *r);
+			memset(&R.keys[cur], 0, sizeof R.keys[cur]);
 			snprintf(r->title, sizeof r->title, "%s", fl[1]);
 			snprintf(r->folder, sizeof r->folder, "%s", fl[2]);
 			snprintf(R.keys[cur].tag, sizeof R.keys[cur].tag, "%s", fl[3]);
 			snprintf(R.keys[cur].file, sizeof R.keys[cur].file, "%s", fl[4]);
 			r->kind = SG_NEW;
+		} else if (!strcmp(fl[0], "item") && n == 4) {
+			bool folder = !strcmp(fl[3], "folder");
+			char at[REL_MAX + 256];
+			const char *name;
+			share_row *r;
+
+			/* A root's name or "card", a plain path under it, a file or
+			 * a folder: anything else is no sender's list */
+			if (R.nrows >= SHARE_GAMES || (!folder && strcmp(fl[3], "file")) || !item_ok(fl[1], fl[2]) ||
+			    (!*fl[2] && !folder)) { ok = false; break; }
+			cur = R.nrows++;
+			cur_files = 0;
+			r = &R.rows[cur];
+			memset(r, 0, sizeof *r);
+			memset(&R.keys[cur], 0, sizeof R.keys[cur]);
+			snprintf(R.keys[cur].root, sizeof R.keys[cur].root, "%s", fl[1]);
+			snprintf(R.keys[cur].file, sizeof R.keys[cur].file, "%s", fl[2]);
+			R.keys[cur].item = true;
+			R.keys[cur].folder = folder;
+			/* Its name; a root's own folder sent whole: the root's here */
+			name = strrchr(fl[2], '/') ? strrchr(fl[2], '/') + 1 : fl[2];
+			if (!*name && page_resolve(fl[1], at, sizeof at)) name = strrchr(at, '/') ? strrchr(at, '/') + 1 : at;
+			put_cut(r->title, sizeof r->title, name, strlen(name));
+			r->kind = SG_NEW;
+		} else if (!strcmp(fl[0], "file") && n == 5 && cur >= 0 && R.keys[cur].item) {
+			const char *item = R.keys[cur].file;
+			size_t in = strlen(item);
+			sfile *f;
+
+			/* Of the item above: in its root, the item itself (a file,
+			 * and then its one file) or below it (a folder) */
+			if (R.nf >= SHARE_FILES || strcmp(fl[1], R.keys[cur].root) || !plain_rel_ok(fl[2]) ||
+			    strncmp(fl[2], item, in) != 0 ||
+			    (R.keys[cur].folder ? in && fl[2][in] != '/' : fl[2][in] != '\0' || cur_files)) { ok = false; break; }
+			cur_files++;
+			f = &R.f[R.nf++];
+			snprintf(f->root, sizeof f->root, "%s", fl[1]);
+			snprintf(f->rel, sizeof f->rel, "%s", fl[2]);
+			f->size = strtoull(fl[3], NULL, 10);
+			f->mod = strtoll(fl[4], NULL, 10);
+			f->row = cur;
 		} else if (!strcmp(fl[0], "file") && n == 5 && cur >= 0) {
 			sfile *f;
 
@@ -539,6 +853,7 @@ static bool parse_list(const char *path)
 			    strchr(fl[4], '/')) { ok = false; break; }
 			r = &R.rows[R.nrows];
 			memset(r, 0, sizeof *r);
+			memset(&R.keys[R.nrows], 0, sizeof R.keys[R.nrows]);
 			snprintf(r->title, sizeof r->title, "%s", fl[1]);
 			snprintf(r->folder, sizeof r->folder, "%s", fl[4]);
 			r->kind = SG_BIOS;
@@ -588,7 +903,7 @@ static void reply_text(httpd_req *r, const char *body, size_t n)
 /* GET /share/answer: what the sender does next */
 static void route_answer(httpd_req *r)
 {
-	size_t cap = 256 + (size_t)R.nf * (REL_MAX + 96), n = 0;
+	size_t cap = 256 + (size_t)R.nf * (REL_MAX + 96) + (size_t)R.nrows * (SHARE_PLACE_MAX + 64), n = 0;
 	char *b = malloc(cap);
 	bool want = false;
 	int i;
@@ -605,6 +920,9 @@ static void route_answer(httpd_req *r)
 		break;
 	case SR_MOVING: case SR_HELD: case SR_DONE:
 		PUT("%s\ntoken\t%s\n", R.stopped ? "over" : "take", R.token);
+		/* Each row as it was judged here, for the sender's own rows */
+		for (i = 0; i < R.nrows; i++)
+			PUT("row\t%d\t%s\t%llu\t%s\n", i, KIND_WORD[R.rows[i].kind], R.rows[i].bytes, R.rows[i].place);
 		for (i = 0; i < R.nf; i++) if (R.f[i].take) PUT("put\t%d\t%s\n", i, R.f[i].dest);
 		break;
 	case SR_REFUSED:
@@ -707,7 +1025,27 @@ static void share_placed(const char *abs)
 		if (all) {
 			R.rows[row].state = SF_IN;
 			R.rows[row].done = R.rows[row].bytes;
-			if (R.rows[row].kind == SG_NEW && R.cfg.landed) {
+			if (R.keys[row].item) {
+				/* Its root by the first name of where it landed, and its
+				 * own page path there by this file's: the file's, less
+				 * what is below the item. Whole, where its row's are cut. */
+				const char *item = R.keys[row].file;
+				char root[16], at[REL_MAX + 64];
+				const char *name = "";
+				size_t own = strlen(f->dest) - (strlen(f->rel) - strlen(item));
+
+				snprintf(root, sizeof root, "%.*s", (int)strcspn(f->dest, "/"), f->dest);
+				snprintf(at, sizeof at, "%.*s", (int)own, f->dest);
+				if (!*item) {
+					at[own - 1] = '\0';         /* a root's own folder: "music/" */
+				} else {
+					char *cut = strrchr(at, '/');
+
+					*cut = '\0';
+					name = cut + 1;
+				}
+				if (R.cfg.item_landed) R.cfg.item_landed(root, at, name);
+			} else if (R.rows[row].kind == SG_NEW && R.cfg.landed) {
 				char dir[REL_MAX + 64];
 
 				if (dest_dir(R.rows[row].folder, dir, sizeof dir))
@@ -729,6 +1067,8 @@ static bool folders_for(const sfile *f)
 	if (!slash) return false;
 	snprintf(path, sizeof path, "%.*s", (int)(slash - f->dest), f->dest);
 	if (!page_resolve(path, root, sizeof root)) return false;
+	/* Received is made by the first file that lands in it (xfer.h) */
+	if (!strcmp(path, RECEIVED) && card2io_mkdir(root, 0777) != 0 && errno != EEXIST) return false;
 	at = strlen(root);
 	snprintf(path, sizeof path, "%s", f->abs);
 	for (char *p = path + at + 1; (p = strchr(p, '/')); p++) {
@@ -746,7 +1086,7 @@ bool share_recv_take(void)
 	if (R.stage != SR_ASKING) return false;
 	sums_settle();
 	for (int i = 0; i < R.nrows; i++) if (R.rows[i].kind == SG_CHECKING) checking = true;
-	if (checking || !R.take) return false;
+	if (checking || !R.ntake) return false;
 	for (int i = 0; i < R.nf; i++)
 		if (R.f[i].take && (!R.f[i].abs[0] || !folders_for(&R.f[i]))) {
 			say("no folder for %s", R.f[i].dest);
@@ -796,10 +1136,11 @@ int share_recv_rows(char *from, size_t fn, share_row *rows, int max,
 		rows[n] = *r;
 		if (R.stage >= SR_MOVING && r->state != SF_IN && r->state != SF_SKIPPED) {
 			unsigned long long d = 0;
-			bool moving = false;
+			bool moving = false, goes = false;
 
 			for (int j = 0; j < R.nf; j++) {
 				if (R.f[j].row != i || !R.f[j].take) continue;
+				goes = true;
 				if (R.f[j].in) d += R.f[j].size;
 				else {
 					long long h = hare_kept_bytes(R.f[j].abs);
@@ -809,7 +1150,8 @@ int share_recv_rows(char *from, size_t fn, share_row *rows, int max,
 				}
 			}
 			rows[n].done = d;
-			rows[n].state = !R.rows[i].bytes || !(r->kind == SG_NEW || r->kind == SG_BIOS) ? SF_SKIPPED
+			rows[n].state = (R.keys[i].item ? !goes : !R.rows[i].bytes) ||
+			                !(r->kind == SG_NEW || r->kind == SG_BIOS) ? SF_SKIPPED
 			               : R.stage == SR_DONE ? SF_LEFT : moving ? SF_MOVING : SF_WAIT;
 		}
 		n++;
@@ -948,6 +1290,7 @@ static struct {
 	volatile int stop;              /* 1: after this game, 2: now */
 	sfile *f;
 	int nf;
+	bool item[SHARE_GAMES + 8];     /* the rows that are plain items */
 	char addr[16], offer[24], cookie[64];
 	int port;
 	char *list;                     /* the offer's list */
@@ -1258,7 +1601,7 @@ static void rows_done(int moving_file, unsigned long long moving_bytes)
 static void *send_run(void *arg)
 {
 	char *ans = NULL, *p, *e, path[64];
-	size_t an = 256 + (size_t)S.nf * (REL_MAX + 96);
+	size_t an = 256 + (size_t)S.nf * (REL_MAX + 96) + (size_t)S.v.nrows * (SHARE_PLACE_MAX + 64);
 	char buf[512], from[16], *fl[8];
 	int n, port, tries;
 	int udp = udp_open(0);
@@ -1298,14 +1641,33 @@ static void *send_run(void *arg)
 		char token[40];
 
 		snprintf(token, sizeof token, "%.*s", (int)strcspn(p + 6, "\n"), p + 6);
-		for (p = ans; (p = strstr(p, "put\t")); p = e) {
-			int i = atoi(p + 4);
-			char *d = strchr(p + 4, '\t');
+		/* A line at a time: each file that goes and where ("put"), and
+		 * each row as the other one judged it ("row": its kind, the bytes
+		 * of it that go and where it lands) */
+		for (p = ans; *p; p = e + (*e == '\n')) {
+			e = p + strcspn(p, "\n");
+			if (!strncmp(p, "put\t", 4)) {
+				int i = atoi(p + 4);
+				char *d = memchr(p + 4, '\t', (size_t)(e - p - 4));
 
-			e = p + 4;
-			if (!d || i < 0 || i >= S.nf) continue;
-			snprintf(S.f[i].dest, sizeof S.f[i].dest, "%.*s", (int)strcspn(d + 1, "\n"), d + 1);
-			S.f[i].take = true;
+				if (!d || i < 0 || i >= S.nf) continue;
+				snprintf(S.f[i].dest, sizeof S.f[i].dest, "%.*s", (int)(e - d - 1), d + 1);
+				S.f[i].take = true;
+			} else if (!strncmp(p, "row\t", 4)) {
+				int row = atoi(p + 4);
+				char *k = memchr(p + 4, '\t', (size_t)(e - p - 4));
+				char *b = k ? memchr(k + 1, '\t', (size_t)(e - k - 1)) : NULL;
+				char *at = b ? memchr(b + 1, '\t', (size_t)(e - b - 1)) : NULL;
+
+				if (!at || row < 0 || row >= S.v.nrows) continue;
+				pthread_mutex_lock(&S.mu);
+				for (size_t w = 0; w < sizeof KIND_WORD / sizeof KIND_WORD[0]; w++)
+					if (strlen(KIND_WORD[w]) == (size_t)(b - k - 1) && !strncmp(k + 1, KIND_WORD[w], (size_t)(b - k - 1)))
+						S.v.rows[row].kind = (share_game_kind)w;
+				if (S.item[row]) S.v.rows[row].bytes = strtoull(b + 1, NULL, 10);
+				put_cut(S.v.rows[row].place, sizeof S.v.rows[row].place, at + 1, (size_t)(e - at - 1));
+				pthread_mutex_unlock(&S.mu);
+			}
 		}
 		/* The rows that go, and the ones that stay there */
 		pthread_mutex_lock(&S.mu);
@@ -1376,14 +1738,14 @@ static bool list_put(const char *fmt, ...)
 	}
 }
 
-bool share_send(const char *self, const char *to_name, const char *addr, const share_game *games, int ngames,
-                const share_bios *bios, int nbios)
+/* A send's start, of games or of plain items: nothing kept of the last one,
+ * the offer's name made, its list begun */
+static bool send_begin(const char *self, const char *to_name, const char *addr)
 {
 	static const char hex[] = "0123456789abcdef";
 	unsigned char b[8];
 	int fd;
 
-	if (S.busy || ngames <= 0 || ngames > SHARE_GAMES || !addr) return false;
 	free(S.f);
 	free(S.list);
 	S.f = calloc(SHARE_FILES, sizeof *S.f);
@@ -1392,6 +1754,7 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 	S.nlist = 0;
 	if (!S.f || !S.list) return false;
 	memset(&S.v, 0, sizeof S.v);
+	memset(S.item, 0, sizeof S.item);
 	S.v.cur = -1;
 	snprintf(S.v.to, sizeof S.v.to, "%s", to_name ? to_name : addr);
 	snprintf(S.self, sizeof S.self, "%s", self ? self : "");
@@ -1403,7 +1766,14 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 	close(fd);
 	for (int i = 0; i < 8; i++) { S.offer[i * 2] = hex[b[i] >> 4]; S.offer[i * 2 + 1] = hex[b[i] & 15]; }
 	S.offer[16] = '\0';
-	if (!list_put(WORD "\t%s\n", S.self)) return false;
+	return list_put(WORD "\t%s\n", S.self);
+}
+
+bool share_send(const char *self, const char *to_name, const char *addr, const share_game *games, int ngames,
+                const share_bios *bios, int nbios)
+{
+	if (S.busy || ngames <= 0 || ngames > SHARE_GAMES || !addr) return false;
+	if (!send_begin(self, to_name, addr)) return false;
 	for (int g = 0; g < ngames; g++) {
 		share_row *r = &S.v.rows[S.v.nrows];
 
@@ -1412,6 +1782,9 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 		memset(r, 0, sizeof *r);
 		snprintf(r->title, sizeof r->title, "%s", games[g].title);
 		snprintf(r->folder, sizeof r->folder, "%s", games[g].folder);
+		/* Where it lands, until the other one says (its Card row) */
+		snprintf(r->place, sizeof r->place, "roms/");
+		put_cut(r->place + 5, sizeof r->place - 5, games[g].folder, strlen(games[g].folder));
 		r->kind = SG_NEW;
 		for (int i = 0; i < games[g].files->n; i++) {
 			const sp_file *sf = &games[g].files->f[i];
@@ -1439,6 +1812,7 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 		memset(r, 0, sizeof *r);
 		snprintf(r->title, sizeof r->title, "%s", bios[k].rel);
 		snprintf(r->folder, sizeof r->folder, "%s", bios[k].folder);
+		snprintf(r->place, sizeof r->place, "bios");
 		r->kind = SG_BIOS;
 		r->bytes = (unsigned long long)st.st_size;
 		snprintf(f->root, sizeof f->root, "bios");
@@ -1454,6 +1828,222 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 	S.v.stage = SS_OFFERING;
 	S.busy = pthread_create(&S.th, NULL, send_run, NULL) == 0;
 	return S.busy;
+}
+
+/* ---- plain files and folders -------------------------------------------- */
+
+/* The place of a path of this card, as an item goes by it (share.h): the
+ * root it is in and its path under that, whether it is a folder, and why not
+ * when Share sends nothing from there. Its names are checked as they are
+ * written before the card is asked anything, then each one on the way from
+ * its root down is looked at where it is: a folder, never a link, and at the
+ * end a file or a folder. */
+static share_refusal item_at(const char *path, char *abs, size_t an, char *root, size_t rn,
+                             const char **rel, bool *folder)
+{
+	const char *c2, *under = NULL;
+	struct stat st;
+	size_t len, best = 0;
+
+	if (!path || path[0] != '/' || !clean(path) || strchr(path, '\\')) return SN_PLACE;
+	if (snprintf(abs, an, "%s", path) >= (int)an) return SN_NAME;
+	for (len = strlen(abs); len > 1 && abs[len - 1] == '/'; ) abs[--len] = '\0';
+	for (const char *p = abs + 1; *p; ) {
+		size_t n = strcspn(p, "/");
+
+		if (!n || (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.')) return SN_PLACE;
+		p += n;
+		if (*p == '/') p++;
+	}
+	if ((c2 = card2io_rel(abs))) {
+		/* The second card: its own tree, from its top */
+		snprintf(root, rn, "card2");
+		under = c2;
+	} else {
+		/* One of File Transfer's roots, by the longest that holds it */
+		for (int i = 0; i < xfer_root_count(); i++) {
+			const xfer_root *rt = xfer_root_at(i);
+			size_t n = strlen(rt->path);
+
+			if (rt->card2 || n <= best || strncmp(abs, rt->path, n) != 0 || (abs[n] != '/' && abs[n] != '\0')) continue;
+			best = n;
+			snprintf(root, rn, "%s", rt->name);
+			under = abs[n] ? abs + n + 1 : abs + n;
+		}
+		/* Else anywhere on the card but its own folders */
+		if (!under && R.cfg.card) {
+			size_t n = strlen(R.cfg.card);
+
+			if (n && !strncmp(abs, R.cfg.card, n) && abs[n] == '/') {
+				snprintf(root, rn, "card");
+				under = abs + n + 1;
+			}
+		}
+	}
+	if (!under || !item_root_ok(root)) return SN_PLACE;
+	/* A root's own folder goes whole; the card's top and the second card's
+	 * are no item */
+	if (!*under) {
+		if (!item_ok(root, "")) return SN_PLACE;
+	} else {
+		if (strlen(under) >= REL_MAX) return SN_NAME;
+		for (const char *p = under; *p; ) {
+			size_t n = strcspn(p, "/");
+
+			if (p[0] == '.') return SN_PLACE;
+			if (!plain_name_ok(p, n)) return SN_NAME;
+			p += n;
+			if (*p == '/') p++;
+		}
+		if (!item_ok(root, under)) return SN_PLACE;
+	}
+	/* Each name on the way, where it is: no link is gone through */
+	for (char *p = abs + (under - abs); ; ) {
+		char *e = strchr(p, '/');
+		int got;
+
+		if (e) *e = '\0';
+		got = card2io_lstat(abs, &st);
+		if (e) *e = '/';
+		if (got != 0) return SN_PLACE;
+		if (!e) break;
+		if (!S_ISDIR(st.st_mode)) return SN_PLACE;
+		p = e + 1;
+	}
+	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) return SN_PLACE;
+	*folder = S_ISDIR(st.st_mode);
+	*rel = under;
+	return SN_NONE;
+}
+
+/* A file of the item that is row `row`, onto the send's list of files */
+static share_refusal file_add(const char *root, const char *item, const char *rel, const char *abs,
+                              const struct stat *st, int row)
+{
+	sfile *f;
+
+	if (S.nf >= SHARE_FILES) return SN_MANY;
+	f = &S.f[S.nf];
+	memset(f, 0, sizeof *f);
+	if (snprintf(f->rel, sizeof f->rel, "%s", rel) >= (int)sizeof f->rel ||
+	    snprintf(f->abs, sizeof f->abs, "%s", abs) >= (int)sizeof f->abs ||
+	    !item_dest(root, item, rel, true, f->dest, sizeof f->dest)) return SN_NAME;
+	snprintf(f->root, sizeof f->root, "%s", root);
+	f->size = (unsigned long long)st->st_size;
+	/* Its time as an upload names its file, to the millisecond (sendplan.c) */
+#ifdef __APPLE__
+	f->mod = (long long)st->st_mtimespec.tv_sec * 1000 + st->st_mtimespec.tv_nsec / 1000000;
+#else
+	f->mod = (long long)st->st_mtim.tv_sec * 1000 + st->st_mtim.tv_nsec / 1000000;
+#endif
+	f->row = row;
+	S.nf++;
+	return SN_NONE;
+}
+
+/* A folder's files, and its folders' below it: no link followed (each name
+ * looked at where it is, and only a file or a folder taken), no dot file and
+ * no dot folder */
+static share_refusal walk(const char *root, const char *item, const char *abs, const char *rel, int row)
+{
+	DIR *d = card2io_opendir(abs);
+	share_refusal why = SN_NONE;
+	struct dirent *e;
+
+	if (!d) return SN_FAILED;
+	while (!why && (e = readdir(d))) {
+		char cabs[REL_MAX + 256], crel[REL_MAX];
+		struct stat st;
+
+		if (e->d_name[0] == '.') continue;
+		if (!plain_name_ok(e->d_name, strlen(e->d_name)) ||
+		    snprintf(cabs, sizeof cabs, "%s/%s", abs, e->d_name) >= (int)sizeof cabs ||
+		    snprintf(crel, sizeof crel, "%s%s%s", rel, *rel ? "/" : "", e->d_name) >= (int)sizeof crel) {
+			why = SN_NAME;
+		} else if (card2io_lstat(cabs, &st) != 0) {
+			why = SN_FAILED;
+		} else if (S_ISDIR(st.st_mode)) {
+			why = walk(root, item, cabs, crel, row);
+		} else if (S_ISREG(st.st_mode)) {
+			why = file_add(root, item, crel, cabs, &st, row);
+		}
+	}
+	closedir(d);
+	return why;
+}
+
+static int by_rel(const void *a, const void *b)
+{
+	return strcmp(((const sfile *)a)->rel, ((const sfile *)b)->rel);
+}
+
+/* One path, as an item of the offer: its row, its files, its lines of the
+ * list. A folder with no file in it is left out. */
+static share_refusal item_add(const char *path)
+{
+	char abs[REL_MAX + 256], root[16];
+	const char *rel, *name;
+	share_row *r = &S.v.rows[S.v.nrows];
+	share_refusal why;
+	int first = S.nf;
+	struct stat st;
+	bool folder;
+
+	if ((why = item_at(path, abs, sizeof abs, root, sizeof root, &rel, &folder))) return why;
+	if (folder) why = walk(root, rel, abs, rel, S.v.nrows);
+	else why = card2io_lstat(abs, &st) != 0 ? SN_PLACE : file_add(root, rel, rel, abs, &st, S.v.nrows);
+	if (why) return why;
+	if (S.nf == first) return SN_NONE;
+	/* By their paths, whatever order the card gave them in */
+	qsort(S.f + first, (size_t)(S.nf - first), sizeof *S.f, by_rel);
+	memset(r, 0, sizeof *r);
+	name = strrchr(abs, '/') + 1;
+	put_cut(r->title, sizeof r->title, name, strlen(name));
+	item_place(root, rel, true, r->place, sizeof r->place);
+	r->kind = SG_NEW;
+	if (!list_put("item\t%s\t%s\t%s\n", root, rel, folder ? "folder" : "file")) return SN_MANY;
+	for (int i = first; i < S.nf; i++) {
+		r->bytes += S.f[i].size;
+		if (!list_put("file\t%s\t%s\t%llu\t%lld\n", root, S.f[i].rel, S.f[i].size, S.f[i].mod)) return SN_MANY;
+	}
+	S.item[S.v.nrows++] = true;
+	return SN_NONE;
+}
+
+bool share_send_paths(const char *self, const char *to_name, const char *addr,
+                      const char *const *paths, int n, share_refusal *why)
+{
+	share_refusal w = SN_NONE;
+
+	if (S.busy) w = SN_BUSY;
+	else if (n <= 0 || !paths || !addr) w = SN_EMPTY;
+	else if (n > SHARE_GAMES) w = SN_MANY;
+	else if (!send_begin(self, to_name, addr)) w = SN_FAILED;
+	for (int i = 0; !w && i < n; i++) w = item_add(paths[i]);
+	if (!w && !S.v.nrows) w = SN_EMPTY;
+	/* Two files for one place there (one path given twice, a folder and a
+	 * file in it, two of one name for Received): one would be the other's
+	 * "another copy", so neither goes */
+	for (int i = 1; !w && i < S.nf; i++)
+		for (int j = 0; j < i; j++)
+			if (!strcmp(S.f[i].dest, S.f[j].dest)) { w = SN_TWICE; break; }
+	if (!w) {
+		S.v.stage = SS_OFFERING;
+		S.busy = pthread_create(&S.th, NULL, send_run, NULL) == 0;
+		if (!S.busy) w = SN_FAILED;
+	}
+	if (w && w != SN_BUSY) {
+		/* Nothing of an offer that was not made is kept */
+		free(S.f);
+		free(S.list);
+		S.f = NULL;
+		S.list = NULL;
+		S.nf = 0;
+		memset(&S.v, 0, sizeof S.v);
+		S.v.cur = -1;
+	}
+	if (why) *why = w;
+	return !w;
 }
 
 void share_send_now(share_send_view *out)

@@ -4,7 +4,8 @@
 build-native/share-serve is a handheld on its home that listens (src/share.h,
 the receiving end, with File Transfer's server in its share mode);
 build-native/share-send is one that sends (the sending end). Each runs the
-engine the launcher runs.
+engine the launcher runs: games first, then plain files and folders (Files'
+Send to a Handheld), and a forged list sent by a client of this file's own.
 
     make check-share
 """
@@ -18,12 +19,15 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVE = ROOT / 'build-native/share-serve'
 SEND = ROOT / 'build-native/share-send'
+PORTAL = ROOT / 'build-native/portal-serve'
 GBA, PS1 = 'Game Boy Advance', 'PlayStation'
 fails = 0
 
@@ -52,6 +56,11 @@ def sha(path):
 
 def tree(card):
     return {str(p.relative_to(card)): sha(p) for p in sorted(card.rglob('*')) if p.is_file()}
+
+
+def quiet(card):
+    """A card's files but the server's own list of its part-files"""
+    return {k: v for k, v in tree(card).items() if k != '.userdata/shared/transfer-parts.txt'}
 
 
 def free_port():
@@ -150,6 +159,80 @@ def rows_of(block):
     return {l.split('\t')[4]: (l.split('\t')[1], l.split('\t')[2]) for l in block if l.startswith('row\t')}
 
 
+def items_of(block):
+    """A plain item's row: its kind, the bytes that go and where it lands"""
+    return {l.split('\t')[4]: (l.split('\t')[1], int(l.split('\t')[3]), l.split('\t')[5])
+            for l in block if l.startswith('row\t')}
+
+
+# A name in each language ZyperOS ships, Vietnamese with its stacked marks,
+# and the characters a link spells another way
+TEN = ['Road Trip (Live) [2024].mp3', '简体中文 - 夜曲.mp3', 'Canción del año, ¡sí!.mp3', 'Coração de São João.mp3',
+       'Élève à l’école, été.mp3', 'Größe über Straße.mp3', '日本語のうた ゲーム.mp3', 'Città più bella, perché no.mp3',
+       'Tiếng Việt - Đường về nhà, những kỷ niệm.mp3', '한국어 노래 - 밤.mp3',
+       'a b %20 100% + plus #hash & and.txt', '50%+#&=;,@!$\'().txt', '%2e%2e%2f no escape, a name.txt']
+TEN_FOLDER = 'R&B + Soul #1 100% (日本語, Tiếng Việt)'
+BIG = 8 * 1024 * 1024 + 321
+
+
+def stuff_a(card):
+    """The sending card's plain files: in File Transfer's roots, in folders
+    of the player's own at the card's top, and where Share never sends from"""
+    g = card / 'Roms' / GBA
+    put(g / 'Hacks/Pine Road.gba', 70_000)
+    put(g / 'Homebrew/Tiny Cave.gba', 30_000)
+    put(g / 'Homebrew/extras/Tiny Cave manual.txt', 2_000)
+    m = card / 'Music'
+    put(m / 'Night Drive/01 Dusk.flac', 50_000, seed='dusk')
+    put(m / 'Night Drive/02 Dawn.flac', 50_000, seed='dawn-ours')
+    put(m / 'Night Drive/03 Noon.flac', 40_000, seed='noon-ours')
+    put(m / 'Night Drive/04 Rain.flac', 45_000)
+    put(m / 'Loose Song.mp3', 60_000, seed='loose')
+    t = card / 'Trip Photos'
+    put(t / 'day 1/a.png', 11_000)
+    put(t / 'day 1/b.png', 12_000)
+    put(t / 'day 2/c.png', 13_000)
+    put(t / 'empty.txt', 0)
+    put(t / '.DS_Store', 100)
+    put(t / '.thumbs/a.png', 100)
+    os.symlink('/etc/hosts', t / 'hosts link')
+    os.symlink('../ZyperOS', t / 'folder link')
+    put(card / 'notes.txt', 900, seed='notes-ours')
+    put(card / 'Shelf/list.txt', 500)
+    put(card / 'Vault/big.bin', BIG)
+    put(card / 'Vault/small.txt', 3_000)
+    for name in TEN:
+        put(m / TEN_FOLDER / name, 1_000 + len(name))
+        put(card / 'Mine' / TEN_FOLDER / name, 2_000 + len(name))
+    for folder in ('ZyperOS', 'Apps/files', '.secret', 'Emulators', 'Developer', 'Save States',
+                   '.userdata/shared/.zyperos/NES', 'Odd', 'Twice A', 'Twice B', 'Nothing/in it'):
+        (card / folder).mkdir(parents=True, exist_ok=True)
+    put(card / 'ZyperOS/zyperos.elf', 5_000)
+    put(card / 'Apps/files/app.bin', 5_000)
+    put(card / '.secret/key.txt', 50)
+    put(card / 'Emulators/drastic/drastic', 5_000)
+    put(card / 'Developer/keys.txt', 50)
+    put(card / 'Save States/NES/x.state', 50)
+    put(card / '.userdata/shared/.zyperos/NES/Contra.zip.auto.state', 500)
+    put(card / 'Odd/Game: Subtitle.txt', 50)
+    put(card / 'Twice A/same name.txt', 50)
+    put(card / 'Twice B/same name.txt', 60)
+    os.symlink('/etc/hosts', card / 'a link')
+
+
+def stuff_b(card):
+    """The receiving card's own: a song the same, one in another copy at the
+    same size and one at another size, a note of its own under the name
+    the sender's would land on, and a file where a folder would go"""
+    m = card / 'Music'
+    put(m / 'Night Drive/01 Dusk.flac', 50_000, seed='dusk')
+    put(m / 'Night Drive/02 Dawn.flac', 50_000, seed='dawn-theirs')
+    put(m / 'Night Drive/03 Noon.flac', 41_000, seed='noon-theirs')
+    put(m / 'Loose Song.mp3', 60_000, seed='loose')
+    put(card / 'Received/notes.txt', 900, seed='notes-theirs')
+    put(card / 'Received/Shelf', 77)
+
+
 GAMES = {
     'moss': f'{GBA}:GBA:Moss Knight.gba:Moss Knight',
     'lumen': f'{GBA}:GBA:Lumen Drift.gba:Lumen Drift',
@@ -160,17 +243,74 @@ GAMES = {
 }
 
 
-def pair(base, name, games, extra=(), space=None, slow=0):
-    """A fresh receiving card and its handheld, and the sender pointed at it"""
+def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), send=True):
+    """A fresh receiving card and its handheld, and the sender pointed at it:
+    `fill(a, b)` puts more on the two cards first, `opts` are the receiver's"""
     a, b, web = base / f'{name}-a', base / f'{name}-b', base / 'web'
     card_a(a)
     card_b(b)
+    if fill:
+        fill(a, b)
     env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(free_port())}
-    serve = Proc([str(SERVE), str(b), str(web), 'Brick 0C11'] + ([f'space={space}'] if space else []), env)
+    serve = Proc([str(SERVE), str(b), str(web), 'Brick 0C11'] + ([f'space={space}'] if space else []) + list(opts), env)
     serve.until(lambda l, b: l == 'ready')
+    if not send:
+        return a, b, serve, env
     send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games] + list(extra),
                 {**env, 'ZYPEROS_SHARE_CHUNK_MS': str(slow)} if slow else env)
     return a, b, serve, send
+
+
+def plain(a, b):
+    stuff_a(a)
+    stuff_b(b)
+
+
+def paths(*rel):
+    return [f'path={r}' for r in rel]
+
+
+def refused(env, a, *args):
+    """What the sender says of paths it will not send: the word after
+    "refused", or what it printed"""
+    try:
+        r = subprocess.run([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', *args], capture_output=True, text=True,
+                           env=env, stdin=subprocess.DEVNULL, timeout=10)
+    except subprocess.TimeoutExpired:
+        return 'not refused: it was offered'
+    word = [l.split('\t')[1] for l in r.stdout.splitlines() if l.startswith('refused\t')]
+    return word[0] if word else r.stdout.strip()
+
+
+class Forger:
+    """A sender of this file's own, for lists the real one never makes: it
+    names an offer as a handheld does and posts what it is told to"""
+
+    def __init__(self, env):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(5)
+        s.sendto(b'ZSHARE1\tOFFER\tfeedc0defeedc0de\tForger\t1\t10', ('127.0.0.1', int(env['ZYPEROS_SHARE_PORT'])))
+        word = s.recvfrom(512)[0].decode().split('\t')
+        s.close()
+        self.origin = f'http://127.0.0.1:{word[3]}' if word[1] == 'OPEN' else None
+
+    def post(self, lines):
+        body = ('ZSHARE1\tForger\n' + ''.join(l + '\n' for l in lines)).encode()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f'{self.origin}/share/offer', data=body, method='POST'),
+                                        timeout=10) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+        except urllib.error.URLError as e:
+            return str(e)
+
+    def answer(self):
+        try:
+            with urllib.request.urlopen(f'{self.origin}/share/answer', timeout=10) as r:
+                return r.read().decode()
+        except urllib.error.URLError as e:
+            return str(e)
 
 
 def asked(serve):
@@ -179,8 +319,338 @@ def asked(serve):
                        and not any('\tchecking\t' in x for x in b), 30)
 
 
+def plain_cases(base):
+    """Plain files and folders: Files' Send to a Handheld"""
+    parts = '.userdata/shared/transfer-parts.txt'
+
+    print('plain files and folders, by their places:')
+    sent_roots = [f'Roms/{GBA}/Hacks/Pine Road.gba', f'Roms/{GBA}/Homebrew', 'Music/Night Drive', 'Music/Loose Song.mp3']
+    a, b, serve, send = pair(base, 'plain', [], paths(*sent_roots, 'Trip Photos', 'notes.txt', 'Shelf'), fill=plain)
+    before = quiet(b)
+    block = asked(serve)
+    rows = items_of(block or [])
+    check(rows.get('Pine Road.gba') == ('new', 70_000, f'roms/{GBA}/Hacks') and
+          rows.get('Homebrew') == ('new', 32_000, f'roms/{GBA}'),
+          f"a file and a folder under ROMs go to the same places: {rows.get('Pine Road.gba')}, {rows.get('Homebrew')}")
+    check(rows.get('Night Drive') == ('new', 45_000, 'music'),
+          f"a folder with one new song, one the same and two in another copy sends the new one: {rows.get('Night Drive')}")
+    check(rows.get('Loose Song.mp3') == ('same', 0, 'music'), f"the same bytes are Already here: {rows.get('Loose Song.mp3')}")
+    check(rows.get('Trip Photos') == ('new', 36_000, 'received'),
+          f"a folder of the card's top goes to Received: {rows.get('Trip Photos')}")
+    check(rows.get('notes.txt') == ('other', 0, 'received'),
+          f"a loose file whose name is there with other bytes is Another copy here: {rows.get('notes.txt')}")
+    check(rows.get('Shelf') == ('other', 0, 'received'),
+          f"a folder whose name is a file there is left out, the file kept: {rows.get('Shelf')}")
+    take = [l for l in (block or []) if l.startswith('take\t')]
+    check(bool(take) and int(take[0].split('\t')[1]) == 70_000 + 32_000 + 45_000 + 36_000,
+          f'it takes the bytes that go, no others: {take}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone', f'the sender says done: {end and end[-1]}')
+    serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
+    after = tree(b)
+    came = {f'Roms/{GBA}/Hacks/Pine Road.gba': None, f'Roms/{GBA}/Homebrew/Tiny Cave.gba': None,
+            f'Roms/{GBA}/Homebrew/extras/Tiny Cave manual.txt': None, 'Music/Night Drive/04 Rain.flac': None,
+            'Received/Trip Photos/day 1/a.png': 'Trip Photos/day 1/a.png',
+            'Received/Trip Photos/day 1/b.png': 'Trip Photos/day 1/b.png',
+            'Received/Trip Photos/day 2/c.png': 'Trip Photos/day 2/c.png',
+            'Received/Trip Photos/empty.txt': 'Trip Photos/empty.txt'}
+    check(all(after.get(k) == sha(a / (v or k)) for k, v in came.items()),
+          f'every file that goes is there to the byte, an empty one too: {sorted(k for k in came if k not in after)}')
+    rest = {k: v for k, v in after.items() if k not in came and k != parts}
+    check(rest == before, f'nothing else changed there: the other copies as they were, no dot file, no link: '
+                          f'{sorted(set(rest.items()) ^ set(before.items()))}')
+    check(not [str(q) for q in b.rglob('*') if q.is_symlink() or q.name.endswith('.part')], 'no link and no .part there')
+    lines = serve.all
+    check(f'item\troms\troms/{GBA}/Hacks\tPine Road.gba' in lines and f'item\troms\troms/{GBA}\tHomebrew' in lines and
+          'item\tmusic\tmusic\tNight Drive' in lines and 'item\treceived\treceived\tTrip Photos' in lines,
+          f"each item is said as it lands: {[l for l in lines if l.startswith('item')]}")
+    check(not any(l.startswith('landed\t') for l in lines), 'and none is said as a game')
+    last = {l.split('\t')[3]: l.split('\t') for l in send.all if l.startswith('row\t')}
+    check(last.get('Night Drive', [''] * 6)[1:3] == ['in', '45000/45000'] and last['Night Drive'][4:] == ['new', 'music'] and
+          last.get('Loose Song.mp3', [''] * 6)[1] == 'skipped' and last['Loose Song.mp3'][4] == 'same' and
+          last.get('notes.txt', [''] * 6)[4:] == ['other', 'received'] and
+          last.get('Trip Photos', [''] * 6)[4:] == ['new', 'received'],
+          f"the sender's rows say the same: {[last.get(k) for k in ('Night Drive', 'Loose Song.mp3', 'notes.txt', 'Trip Photos')]}")
+    serve.stop()
+    send.stop()
+
+    print('no room for a plain item:')
+    a, b, serve, send = pair(base, 'plainroom', [], paths('Music/Night Drive', 'Trip Photos', 'Shelf/list.txt'),
+                             fill=lambda a, b: stuff_a(a), space=100_000_000 + 185_000 + 600)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Night Drive', ('',))[0] == 'new' and rows.get('Trip Photos', ('',))[0] == 'no-room' and
+          rows.get('list.txt', ('',))[0] == 'new', f'what fits goes in the order sent, an item that does not is No room whole: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b / 'Received/list.txt').is_file() and
+          (b / 'Music/Night Drive/04 Rain.flac').is_file(), f'the ones that fit came: {end and end[-1]}')
+    check(not (b / 'Received/Trip Photos').exists(), 'and nothing of the one with no room was made')
+    serve.stop()
+    send.stop()
+
+    print('a folder on the way that is a link there:')
+    def linked(a, b):
+        stuff_a(a)
+        put(a / 'Music/Linked/sub/song.mp3', 4_000)
+        (b / 'Private').mkdir(parents=True)
+        (b / 'Music').mkdir(parents=True, exist_ok=True)
+        os.symlink('../Private', b / 'Music/Linked')
+    a, b, serve, send = pair(base, 'link', [], paths('Music/Linked', 'Shelf'), fill=linked)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Linked') == ('other', 0, 'music') and rows.get('Shelf', ('',))[0] == 'new',
+          f'nothing is offered through it: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b / 'Received/Shelf/list.txt').is_file() and not list((b / 'Private').iterdir()),
+          f'and nothing is made through it, the rest came: {end and end[-1]}, {[q.name for q in (b / "Private").iterdir()]}')
+    serve.stop()
+    send.stop()
+
+    print('where Share never sends from:')
+    a, b, serve, env = pair(base, 'never', [], fill=lambda a, b: stuff_a(a), send=False)
+    before = tree(b)
+    crowd = a / 'Crowd'
+    for i in range(1025):
+        put(crowd / f'{i:04d} of a great many files, each with a name long enough.txt', 10)
+    for what, args in (
+            ('the launcher', ['ZyperOS']), ('a file of the launcher', ['ZyperOS/zyperos.elf']),
+            ('the launcher, in small letters', ['zyperos/zyperos.elf']), ("an app's own folder", ['Apps/files']),
+            ('a dot folder', ['.secret']), ('a dot folder in a folder', ['Trip Photos/.thumbs']),
+            ('a dot file', ['Trip Photos/.DS_Store']), ('the user data', ['.userdata']),
+            ("the states' folder", ['.userdata/shared/.zyperos/NES']), ('the emulators', ['Emulators/drastic']),
+            ("the developer's folder", ['Developer/keys.txt']), ('Save States', ['Save States/NES']),
+            ('".." out of Music', ['Music/../ZyperOS/zyperos.elf']), ('".." at the end', ['Music/Night Drive/..']),
+            ('"." on the way', ['Music/./Night Drive']), ("the card's top", ['']), ('a file off the card', ['/etc/hosts']),
+            ('a link', ['a link']), ('a link in a folder', ['Trip Photos/hosts link']),
+            ('a folder through a link', ['Trip Photos/folder link/zyperos.elf']), ('a path that is not there', ['Music/Nope']),
+            ('one bad path among good ones', ['notes.txt', 'ZyperOS/zyperos.elf', 'Shelf'])):
+        got = refused(env, a, *paths(*args))
+        check(got == 'place', f'{what} is no place it sends from: {got}')
+    got = refused(env, a, *paths('Odd'))
+    check(got == 'name', f'a name the other card could not keep is refused: {got}')
+    got = refused(env, a, *paths('Twice A/same name.txt', 'Twice B/same name.txt'))
+    check(got == 'twice', f'two files that would land on one name are refused: {got}')
+    got = refused(env, a, *paths('Nothing'))
+    check(got == 'empty', f'a folder with no file in it is refused: {got}')
+    got = refused(env, a, *paths('Crowd'))
+    check(got == 'many', f'more than {1024} files are refused before the offer: {got}')
+    got = refused(env, a, *paths(*[f'Crowd/{i:04d} of a great many files, each with a name long enough.txt' for i in range(49)]))
+    check(got == 'many', f'more than 48 items are refused before the offer: {got}')
+    check(not any(l.startswith('stage\topening') for l in serve.all) and tree(b) == before,
+          'and the other one never heard of any of them')
+
+    print('exactly as many files as an offer holds:')
+    (crowd / '0000 of a great many files, each with a name long enough.txt').unlink()
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', 'path=Crowd'], env)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Crowd') == ('new', 10_240, 'received'), f'1024 files are one item: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 120)
+    got = len(list((b / 'Received/Crowd').glob('*.txt'))) if (b / 'Received/Crowd').is_dir() else 0
+    check(end and end[-1] == 'end\tdone' and got == 1024, f'and every one of them came: {end and end[-1]}, {got}')
+    serve.stop()
+    send.stop()
+
+    print('a list no sender makes:')
+    a, b, serve, env = pair(base, 'forged', [], fill=plain, send=False)
+    before = quiet(b)
+    forger = Forger(env)
+    check(forger.origin is not None, f'the offer is named: {forger.origin}')
+    f = lambda root, rel: f'file\t{root}\t{rel}\t10\t1'
+    for what, lines in (
+            ('a root that is the launcher', ['item\tzyperos\tx\tfolder', f('zyperos', 'x/zyperos.elf')]),
+            ('the launcher by the card', ['item\tcard\tZyperOS\tfolder', f('card', 'ZyperOS/zyperos.elf')]),
+            ('the launcher, in small letters', ['item\tcard\tzyperos\tfolder', f('card', 'zyperos/zyperos.elf')]),
+            ("an app's folder", ['item\tcard\tApps/files\tfolder', f('card', 'Apps/files/app.bin')]),
+            ('the emulators', ['item\tcard\tEmulators\tfolder', f('card', 'Emulators/x')]),
+            ("the developer's folder", ['item\tcard\tDeveloper\tfolder', f('card', 'Developer/x')]),
+            ('Save States', ['item\tcard\tSave States\tfolder', f('card', 'Save States/x')]),
+            ('the user data', ['item\tcard\t.userdata/shared\tfolder', f('card', '.userdata/shared/x')]),
+            ("the states' root", ['item\tstates\tNES\tfolder', f('states', 'NES/x.state')]),
+            ('Received named as a root', ['item\treceived\tx.txt\tfile', f('received', 'x.txt')]),
+            ('".." in an item', ['item\troms\t../ZyperOS\tfolder', f('roms', '../ZyperOS/zyperos.elf')]),
+            ('".." in a file', ['item\troms\tNES\tfolder', f('roms', 'NES/../../ZyperOS/zyperos.elf')]),
+            ('"." in a file', ['item\troms\tNES\tfolder', f('roms', 'NES/./x.nes')]),
+            ('a file outside its item', ['item\tmusic\tAlbum\tfolder', f('music', 'Other/x.mp3')]),
+            ('a file beside its item', ['item\tmusic\tAlbum\tfolder', f('music', 'Album 2/x.mp3')]),
+            ("a file of another root than its item's", ['item\tmusic\tAlbum\tfolder', f('bios', 'Album/x.bin')]),
+            ('an absolute item', ['item\tcard\t/etc\tfolder', f('card', '/etc/hosts')]),
+            ('an absolute file', ['item\tmusic\tAlbum\tfolder', f('music', '/etc/hosts')]),
+            ('a dot folder', ['item\tmusic\t.hidden\tfolder', f('music', '.hidden/x.mp3')]),
+            ('a dot file', ['item\tmusic\tAlbum\tfolder', f('music', 'Album/.x.mp3')]),
+            ('a .media folder as a plain item', ['item\troms\tNES/.media\tfolder', f('roms', 'NES/.media/x.png')]),
+            ('a backslash', ['item\tmusic\tAlbum\tfolder', f('music', 'Album\\..\\x.mp3')]),
+            ('a name no card keeps', ['item\tmusic\tAlbum\tfolder', f('music', 'Album/a:b.mp3')]),
+            ("the card's top", ['item\tcard\t\tfolder', f('card', 'x.txt')]),
+            ('a file item of two files', ['item\tmusic\ta.mp3\tfile', f('music', 'a.mp3'), f('music', 'a.mp3')]),
+            ('a file item with a file below it', ['item\tmusic\ta.mp3\tfile', f('music', 'a.mp3/b.mp3')]),
+            ('a kind that is none', ['item\tmusic\tAlbum\tlink', f('music', 'Album/x.mp3')]),
+            ('a file with no item or game', [f('music', 'Album/x.mp3')]),
+            ('more items than an offer holds', [l for i in range(49) for l in (f'item\tmusic\t{i}.mp3\tfile', f('music', f'{i}.mp3'))]),
+            ('more files than an offer holds', ['item\tmusic\tAlbum\tfolder'] + [f('music', f'Album/{i}.mp3') for i in range(1025)])):
+        got = forger.post(lines)
+        check(got == 400, f'{what} is refused, the list whole: {got}')
+        if got == 200:
+            # Taken: that offer is over, and the next list gets one of its own
+            serve.say('close')
+            serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 10)
+            forger = Forger(env)
+    check(quiet(b) == before and not (b / 'ZyperOS').exists(), 'and nothing was made on the card for any of them')
+    # One it takes, to know the door was open all along; then what it would
+    # write is asked of the server itself
+    got = forger.post(['item\tcard\tTrip Photos\tfolder', f('card', 'Trip Photos/day 1/a.png'),
+                       'item\tmusic\tNight Drive\tfolder', f('music', 'Night Drive/09 New.flac'),
+                       'item\tcard\tsub/Trip Photos\tfolder', f('card', 'sub/Trip Photos/day 1/a.png')])
+    check(got == 200, f'a list as a sender makes them is taken: {got}')
+    asked(serve)
+    serve.say('take')
+    ans = ''
+    for _ in range(50):
+        ans = forger.answer()
+        if ans.startswith('take'):
+            break
+        time.sleep(0.1)
+    puts = sorted(l.split('\t')[2] for l in ans.splitlines() if l.startswith('put\t'))
+    check(puts == ['music/Night Drive/09 New.flac', 'received/Trip Photos/day 1/a.png'],
+          f'its places are the roots and Received, and a second file for one place is left out: {puts}')
+    serve.stop()
+
+    print('a break in the middle of a plain file:')
+    a, b, serve, send = pair(base, 'plaincut', [], paths('Vault'), fill=lambda a, b: stuff_a(a), slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    time.sleep(1.0)
+    serve.say('cut')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    check(end and end[-1] == 'end\tdone' and any('goes on from byte' in l for l in send.err),
+          f'after the cut it goes on from the byte the other card kept: {end and end[-1]}')
+    check((b / 'Received/Vault/big.bin').is_file() and sha(b / 'Received/Vault/big.bin') == sha(a / 'Vault/big.bin') and
+          sha(b / 'Received/Vault/small.txt') == sha(a / 'Vault/small.txt'), 'and the files are there to the byte')
+    serve.stop()
+    send.stop()
+
+    print('Stop After This and Cancel Now, for plain items:')
+    a, b, serve, send = pair(base, 'plainstop', [], paths('Vault', 'notes.txt'), fill=lambda a, b: stuff_a(a), slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    time.sleep(0.5)
+    send.say('stop')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    check(end and end[-1] == 'end\tstopped' and (b / 'Received/Vault/big.bin').is_file() and
+          (b / 'Received/Vault/small.txt').is_file() and not (b / 'Received/notes.txt').exists(),
+          f'the item on its way came whole, the next did not: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+    a, b, serve, send = pair(base, 'plaincancel', [], paths('Vault', 'notes.txt'), fill=lambda a, b: stuff_a(a), slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    time.sleep(0.5)
+    send.say('cancel')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
+    time.sleep(0.3)
+    left = [str(q) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('big.bin', 'notes.txt')]
+    check(end and end[-1] == 'end\tstopped' and not left, f'Cancel Now stops at once and its part there is deleted: {left}')
+    serve.stop()
+    send.stop()
+
+    print('names in the ten languages, and the characters a link spells another way:')
+    a, b, serve, send = pair(base, 'names', [], paths(f'Music/{TEN_FOLDER}', 'Mine'), fill=lambda a, b: stuff_a(a))
+    rows = items_of(asked(serve) or [])
+    check(rows.get(TEN_FOLDER, ('',))[0] == 'new' and rows.get('Mine', ('',))[0] == 'new', f'offered: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    after = tree(b)
+    missing = [n for n in TEN if after.get(f'Music/{TEN_FOLDER}/{n}') != sha(a / 'Music' / TEN_FOLDER / n) or
+               after.get(f'Received/Mine/{TEN_FOLDER}/{n}') != sha(a / 'Mine' / TEN_FOLDER / n)]
+    check(end and end[-1] == 'end\tdone' and not missing, f'each came under its own name, in Music and in Received: {missing}')
+    serve.stop()
+    send.stop()
+
+    print('the second card:')
+    def two(a, b):
+        put(a.parent / (a.name + '2') / 'roms/psx/Crash Site.chd', 80_000)
+        put(a.parent / (a.name + '2') / 'photos/sea.png', 9_000)
+        (b.parent / (b.name + '2') / 'roms').mkdir(parents=True, exist_ok=True)
+        os.symlink(b / 'ZyperOS', b.parent / (b.name + '2') / 'photos')
+    state = base / 'cardslot-state'
+    state.write_text('seq 1\nstate mounted\nslot TF2\nfs ext4\n')
+    os.environ['ZYPEROS_CARDSLOT_STATE'] = str(state)
+    a2, b2 = base / 'both-a2', base / 'both-b2'
+    a, b, serve, send = pair(base, 'both', [], [f'card2={a2}', f'path={a2}/roms/psx/Crash Site.chd', f'path={a2}/photos'],
+                             fill=two, opts=[f'card2={b2}'])
+    before = quiet(b)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Crash Site.chd') == ('new', 80_000, 'card2/roms/psx'),
+          f"with a second card in both, its file goes to the same place on the other's: {rows.get('Crash Site.chd')}")
+    check(rows.get('photos') == ('other', 0, 'card2'),
+          f"and a folder that is a link on the other's second card is never written through: {rows.get('photos')}")
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b2 / 'roms/psx/Crash Site.chd').is_file() and
+          sha(b2 / 'roms/psx/Crash Site.chd') == sha(a2 / 'roms/psx/Crash Site.chd') and
+          quiet(b) == before and not (b / 'ZyperOS').exists(),
+          f'it is there to the byte, and the system card as it was: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+    del os.environ['ZYPEROS_CARDSLOT_STATE']
+    a2 = base / 'one-a2'
+    a, b, serve, env = pair(base, 'one', [], fill=lambda a, b: put(a2 / 'roms/psx/Crash Site.chd', 80_000), send=False)
+    got = refused(env, a, f'card2={a2}', f'path={a2}')
+    check(got == 'place', f"the second card's top is no item: {got}")
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', f'card2={a2}', f'path={a2}/roms/psx'], env)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('psx') == ('new', 80_000, 'received'), f"with none in the other, it goes to Received: {rows}")
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b / 'Received/psx/Crash Site.chd').is_file(), f'and came: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+
+    print("a share that died, and File Transfer's page after it:")
+    a, b, serve, send = pair(base, 'died', [], paths('Vault'), fill=lambda a, b: stuff_a(a), slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    time.sleep(0.8)
+    serve.p.kill()
+    send.p.kill()
+    serve.p.wait()
+    send.p.wait()
+    left = [str(q.relative_to(b)) for q in b.rglob('*.part')]
+    check(left == ['Received/Vault/big.bin.part'], f'its part is in Received: {left}')
+    page = subprocess.Popen([str(PORTAL), str(b), str(base / 'web'), 'usb', 'update=off'], stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, text=True)
+    pin, port = page.stdout.readline().split()
+    origin, jar = f'http://127.0.0.1:{port}', base / 'jar-page'
+
+    def curl(*args, body=False):
+        r = subprocess.run(['curl', '-sS', *(() if body else ('-o', '/dev/null', '-w', '%{http_code}')), '-b', str(jar), *args],
+                           capture_output=True, text=True)
+        return r.stdout
+
+    subprocess.run(['curl', '-sS', '-o', '/dev/null', '-c', str(jar), '--data-binary', pin, f'{origin}/api/auth'])
+    check(not list(b.rglob('*.part')), 'the next open of File Transfer removes it, as a part in any root')
+    roots = curl(f'{origin}/api/list', body=True)
+    check('"path":"roms"' in roots and 'eceived' not in roots,
+          f"Received is no place on the page: {[w for w in roots.split(chr(34)) if 'eceived' in w]}")
+    check(curl(f'{origin}/api/list?p=received') == '403' and curl(f'{origin}/api/list?p=Received') == '403' and
+          curl(f'{origin}/api/file?p=received/Vault/small.txt') == '403', 'nothing in it is listed or read from the page')
+    check(curl('-T', str(a / 'notes.txt'), f'{origin}/api/file?p=received/notes.txt') == '403' and
+          curl('-X', 'POST', f'{origin}/api/mkdir?p=received/x') == '403' and
+          curl('-X', 'POST', f'{origin}/api/delete?p=received/Vault&all=1') == '403' and
+          (b / 'Received/Vault').is_dir() and not (b / 'Received/notes.txt').exists(),
+          'and nothing is written, made or deleted there from the page')
+    page.stdin.close()
+    page.wait(timeout=10)
+
+
 def main():
-    for tool in (SERVE, SEND):
+    for tool in (SERVE, SEND, PORTAL):
         if not tool.is_file():
             subprocess.run(['make', '-s', str(tool.relative_to(ROOT))], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory(prefix='zyperos-share-check-') as tmp:
@@ -333,6 +803,7 @@ def main():
               f'a game with a percent sign in its name lands under that name: {end and end[-1]}')
         serve.stop()
         send.stop()
+        plain_cases(base)
     print('check-share: ' + ('passed' if not fails else f'{fails} failed'))
     return 1 if fails else 0
 

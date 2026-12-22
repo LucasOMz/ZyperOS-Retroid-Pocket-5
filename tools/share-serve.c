@@ -2,13 +2,16 @@
 /* Share Games' receiving end on the host (src/share.h): a handheld on its
  * home, over a scratch card, for tools/share-check.py.
  *
- *     build-native/share-serve CARD WEB NAME [space=FREE_BYTES]
+ *     build-native/share-serve CARD WEB NAME [space=FREE_BYTES] [card2=DIR]
  *
  * It listens (ZYPEROS_SHARE_PORT, else SHARE_PORT) and prints a line at each
  * change: "stage NAME", and while an offer is asked "row KIND STATE BYTES
- * TITLE" for each row and "take BYTES FREE", and "landed FOLDER FILE" as a
- * game is in. A line on stdin is its player or the network (what it shows
- * is said again after each): "take", "no",
+ * TITLE PLACE" for each row and "take BYTES FREE", and "landed FOLDER FILE"
+ * as a game is in, "item ROOT PLACE NAME" as a plain item is. "card2=DIR"
+ * is a handheld with a second card in at DIR (its state in the file
+ * ZYPEROS_CARDSLOT_STATE names, as a check writes it: src/card2.h). A line
+ * on stdin is its player or the network (what it shows is said again
+ * after each): "take", "no",
  * "card N", "close", "cut" (every connection ended, as a network that went
  * ends them), "away" and "back" (nothing answered meanwhile, as a handheld
  * out of range). No SDL. */
@@ -20,6 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../src/card2io.h"
 #include "../src/hare.h"
 #include "../src/httpd.h"
 #include "../src/i18n.h"
@@ -43,6 +47,12 @@ static void landed(const char *folder, const char *dir, const char *file)
 	fflush(stdout);
 }
 
+static void item_landed(const char *root, const char *dir, const char *name)
+{
+	printf("item\t%s\t%s\t%s\n", root, dir, name);
+	fflush(stdout);
+}
+
 static unsigned now_ms(void)
 {
 	struct timespec ts;
@@ -63,13 +73,14 @@ static void cut_all(void)
 
 int main(int argc, char **argv)
 {
-	char roms[1024], shared[1024], said[8192] = "", now_said[8192];
+	static char said[32768], now_said[32768];
+	char roms[1024], shared[1024];
 	struct pollfd in = { .fd = 0, .events = POLLIN };
 	share_recv_cfg cfg;
-	bool away = false;
+	bool away = false, card2 = false;
 
 	if (argc < 4) {
-		fprintf(stderr, "usage: %s CARD WEB NAME [space=BYTES]\n", argv[0]);
+		fprintf(stderr, "usage: %s CARD WEB NAME [space=BYTES] [card2=DIR]\n", argv[0]);
 		return 2;
 	}
 	i18n_set(LANG_EN);
@@ -81,9 +92,17 @@ int main(int argc, char **argv)
 	cfg.shared = shared;
 	cfg.web = argv[2];
 	cfg.landed = landed;
-	if (argc > 4 && !strncmp(argv[4], "space=", 6)) {
-		g_space = strtoull(argv[4] + 6, NULL, 10);
-		cfg.free = space;
+	cfg.item_landed = item_landed;
+	for (int i = 4; i < argc; i++) {
+		if (!strncmp(argv[i], "space=", 6)) {
+			g_space = strtoull(argv[i] + 6, NULL, 10);
+			cfg.free = space;
+		}
+		if (!strncmp(argv[i], "card2=", 6)) {
+			setenv("ZYPEROS_CARD2", argv[i] + 6, 1);
+			card2io_mount(argv[i] + 6);
+			card2 = true;
+		}
 	}
 	share_recv_init(&cfg);
 	share_recv_listen(true, argv[3]);
@@ -95,6 +114,9 @@ int main(int argc, char **argv)
 		unsigned long long take = 0, freeb = 0;
 		int n, k = 0;
 
+		/* The second card's place, as the launcher says it before its
+		 * server starts (hare_stop forgets it) */
+		if (card2 && share_recv_stage_now() == SR_LISTENING) hare_set_card2("TF2", NULL);
 		if (!away) {
 			share_recv_tick(now_ms());
 			if (share_recv_serving()) hare_poll();
@@ -103,9 +125,10 @@ int main(int argc, char **argv)
 		k += snprintf(now_said + k, sizeof now_said - (size_t)k, "stage\t%s\n", STAGE[share_recv_stage_now()]);
 		if (share_recv_stage_now() >= SR_ASKING) {
 			n = share_recv_rows(from, sizeof from, rows, 64, &take, &freeb);
-			for (int i = 0; i < n && k < (int)sizeof now_said - 200; i++)
-				k += snprintf(now_said + k, sizeof now_said - (size_t)k, "row\t%s\t%s\t%llu\t%s\n",
-				              KIND[rows[i].kind], STATE[rows[i].state], rows[i].bytes, rows[i].title);
+			for (int i = 0; i < n && k < (int)sizeof now_said - 400; i++)
+				k += snprintf(now_said + k, sizeof now_said - (size_t)k, "row\t%s\t%s\t%llu\t%s\t%s\n",
+				              KIND[rows[i].kind], STATE[rows[i].state], rows[i].bytes, rows[i].title,
+				              rows[i].place);
 			if (k < (int)sizeof now_said - 64)
 				k += snprintf(now_said + k, sizeof now_said - (size_t)k, "take\t%llu\t%llu\tfrom\t%s\n", take, freeb, from);
 		}
