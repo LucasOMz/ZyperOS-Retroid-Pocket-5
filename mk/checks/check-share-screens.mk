@@ -5,8 +5,10 @@ CHECKS += check-share-screens
 #| other one by its name, A, the other one's Take Them, the page to "Sent to Brick 0C11", and the
 #| game, its cover and its video on the other card byte for byte. As the one that receives: the
 #| offer over the home ("Games from Pixel 2 7F2A", the cursor on Not Now), Take Them, the page to
-#| "1 game is in", the files on its card byte for byte, and the game on its shelf (builds the host
-#| launcher and the two stand-ins)
+#| "1 game is in", the files on its card byte for byte, and the game on its shelf. And plain files:
+#| a folder and a file of its card sent from the home (`--share-send`) into the other card's
+#| Received, and the same received ("Files from Pixel 2 7F2A", "2 items are in") into its own
+#| (builds the host launcher and the two stand-ins)
 
 check-share-screens: native build-native/share-serve build-native/share-send
 	@python3 tools/share-screens-check.py
