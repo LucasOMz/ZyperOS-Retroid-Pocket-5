@@ -254,6 +254,11 @@ int  share_recv_card_now(void);
  * any more: then the rows were judged again), Not Now */
 bool share_recv_take(void);
 void share_recv_no(void);
+/* Stop After This Game, here: the row whose files are coming finishes, no
+ * new one starts, and the sender is told (its stage SS_STOPPED, the rest of
+ * its rows left). With no row on its way the share is over at once. Then
+ * SR_DONE, as when the sender stops. */
+void share_recv_stop_after(void);
 /* Stop: the share's server closed, its parts deleted (Cancel Now), or the
  * page left after the end. Cancel Now while files move is said to the
  * sender before the server closes: the file on its way ends and its part

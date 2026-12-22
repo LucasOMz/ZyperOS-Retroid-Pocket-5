@@ -576,6 +576,8 @@ def plain_cases(base):
     time.sleep(0.3)
     left = [str(q) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('big.bin', 'notes.txt')]
     check(end and end[-1] == 'end\tstopped' and not left, f'Cancel Now stops at once and its part there is deleted: {left}')
+    check(sorted(q.name for q in (b / 'Received').iterdir()) == ['Vault'],
+          f"and no folder was made for an item that never started: {sorted(q.name for q in (b / 'Received').iterdir())}")
     serve.stop()
     send.stop()
 
@@ -841,21 +843,44 @@ def rules_cases(base):
     a, b, serve, send = pair(base, 'theirs', ['big', 'moss'], slow=20)
     asked(serve)
     serve.say('take')
-    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    moving = serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
     time.sleep(0.5)
     t0 = time.time()
     serve.say('close')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
     took = time.time() - t0
     last = last_rows(send)
-    check(end and end[-1] == 'end\tstopped' and took < 8,
-          f'the sender is told, and ends stopped at once: {end and end[-1]} after {took:.1f} s')
+    told = bool(moving) and bool(end) and end[-1] == 'end\tstopped' and took < 8
+    check(told, f'the sender is told, and ends stopped at once: {end and end[-1]} after {took:.1f} s' +
+                ('' if told else f', moving {bool(moving)}, the sender said {send.err[-4:]}, the receiver {serve.err[-6:]}'))
     check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
           f"its rows are left: {last.get('Big Harbor')}, {last.get('Moss Knight')}")
     check(serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 15) is not None,
           'the receiver closes once the sender heard, and listens again')
     left = [str(q.relative_to(b)) for q in b.rglob('*') if q.name.endswith('.part') or q.name in ('Big Harbor.gba', 'Moss Knight.gba')]
     check(not left, f'and the part there is deleted: {left}')
+    serve.stop()
+    send.stop()
+
+    print('Stop After This on the receiving handheld:')
+    a, b, serve, send = pair(base, 'theirstop', [], paths('Vault', 'notes.txt', 'Shelf'), fill=lambda a, b: stuff_a(a), slow=20)
+    asked(serve)
+    serve.say('take')
+    serve.until(lambda l, b: l is None and any('stage\tmoving' in x for x in b), 20)
+    time.sleep(0.5)
+    serve.say('stopafter')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    last = sent_rows(send)
+    check(end and end[-1] == 'end\tstopped' and last.get('Vault', [''] * 6)[1] == 'in' and
+          last.get('notes.txt', [''] * 6)[1] == 'left' and last.get('Shelf', [''] * 6)[1] == 'left',
+          f"the sender is told, and ends stopped with the item in hand in: {end and end[-1]}, {[last.get(k, [''] * 3)[1] for k in ('Vault', 'notes.txt', 'Shelf')]}")
+    check(sha(b / 'Received/Vault/big.bin') == sha(a / 'Vault/big.bin') and (b / 'Received/Vault/small.txt').is_file() and
+          not (b / 'Received/notes.txt').exists() and not (b / 'Received/Shelf').exists(),
+          'the item in hand came whole, and no new one was started')
+    done = serve.until(lambda l, b: l is None and any(x == 'stage\tdone' for x in b), 10)
+    rows = rows_of(done or [])
+    check(rows.get('Vault', ('', ''))[1] == 'in' and rows.get('notes.txt', ('', ''))[1] == 'left',
+          f"and the receiver's rows say in and left: {rows}")
     serve.stop()
     send.stop()
 

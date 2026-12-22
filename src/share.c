@@ -380,6 +380,8 @@ static struct {
 	bool stopped;
 	bool ending, told;                       /* Cancel Now here while files moved: over, and
 	                                          * the server kept until the sender has heard */
+	bool stop_after;                         /* Stop After This here: only the row in hand goes on */
+	int hand;                                /* that row, -1 for none */
 	/* the sums of the files that may be the same, on a thread */
 	pthread_t sum_th;
 	bool sum_running;
@@ -426,7 +428,8 @@ static void recv_forget(void)
 	R.offer[0] = R.from[0] = R.addr[0] = '\0';
 	R.take = R.free = R.moved = 0;
 	R.ntake = 0;
-	R.stopped = R.ending = R.told = false;
+	R.stopped = R.ending = R.told = R.stop_after = false;
+	R.hand = -1;
 	memset(R.token, 0, sizeof R.token);
 }
 
@@ -1064,13 +1067,75 @@ static void share_route(httpd_req *r, bool done)
 	httpd_reply_status(r, 404, "no such thing here");
 }
 
+/* Make the folders on the way to a file it took, from its root down, with
+ * no link followed (the second card can be ext4). When the sender first
+ * asks for that file (share_allowed), not at Take Them: a row that never
+ * starts - Stop After This, Cancel Now, a sender that went - leaves no
+ * empty folder of its own behind. */
+static bool folders_for(const sfile *f)
+{
+	char root[REL_MAX + 256], path[REL_MAX + 256];
+	const char *slash = strchr(f->dest, '/');
+	size_t at;
+
+	if (!slash) return false;
+	snprintf(path, sizeof path, "%.*s", (int)(slash - f->dest), f->dest);
+	if (!page_resolve(path, root, sizeof root)) return false;
+	/* Received is made by the first file that lands in it (xfer.h) */
+	if (!strcmp(path, RECEIVED) && card2io_mkdir(root, 0777) != 0 && errno != EEXIST) return false;
+	at = strlen(root);
+	snprintf(path, sizeof path, "%s", f->abs);
+	for (char *p = path + at + 1; (p = strchr(p, '/')); p++) {
+		*p = '\0';
+		if (card2io_mkdir(path, 0777) != 0 && errno != EEXIST) return false;
+		*p = '/';
+	}
+	return true;
+}
+
 static bool share_allowed(const char *page_path, long long size)
 {
 	if (R.stage != SR_MOVING && R.stage != SR_HELD) return false;
 	for (int i = 0; i < R.nf; i++)
 		if (R.f[i].take && !R.f[i].in && (long long)R.f[i].size == size && !strcmp(R.f[i].dest, page_path))
+		{
+			/* Stop After This here: no new row */
+			if (R.stop_after && R.f[i].row != R.hand) return false;
+			if (!folders_for(&R.f[i])) {
+				say("no folder for %s", R.f[i].dest);
+				return false;
+			}
 			return true;
+		}
 	return false;
+}
+
+/* Over, stopped from this end: the sender's next request is answered so
+ * ("over"), and nothing more of the share is accepted */
+static void recv_stopped(void)
+{
+	R.stage = SR_DONE;
+	R.stopped = true;
+	R.since = now_ms();
+}
+
+void share_recv_stop_after(void)
+{
+	if ((R.stage != SR_MOVING && R.stage != SR_HELD) || R.stop_after) return;
+	R.stop_after = true;
+	R.hand = -1;
+	/* The row in hand: one with a file in or on its way, and one to come */
+	for (int i = 0; i < R.nrows && R.hand < 0; i++) {
+		bool begun = false, left = false;
+
+		for (int j = 0; j < R.nf; j++) {
+			if (R.f[j].row != i || !R.f[j].take) continue;
+			if (R.f[j].in || hare_kept_bytes(R.f[j].abs) > 0) begun = true;
+			if (!R.f[j].in) left = true;
+		}
+		if (begun && left) R.hand = i;
+	}
+	if (R.hand < 0) recv_stopped();
 }
 
 static void share_placed(const char *abs)
@@ -1086,6 +1151,8 @@ static void share_placed(const char *abs)
 		if (all) {
 			R.rows[row].state = SF_IN;
 			R.rows[row].done = R.rows[row].bytes;
+			/* Stop After This here, and this was the row in hand */
+			if (R.stop_after && row == R.hand) recv_stopped();
 			if (R.keys[row].item) {
 				/* Its root by the first name of where it landed, and its
 				 * own page path there by this file's: the file's, less
@@ -1117,29 +1184,6 @@ static void share_placed(const char *abs)
 	}
 }
 
-/* Make the folders on the way to each file it took, from its root down,
- * with no link followed (the second card can be ext4) */
-static bool folders_for(const sfile *f)
-{
-	char root[REL_MAX + 256], path[REL_MAX + 256];
-	const char *slash = strchr(f->dest, '/');
-	size_t at;
-
-	if (!slash) return false;
-	snprintf(path, sizeof path, "%.*s", (int)(slash - f->dest), f->dest);
-	if (!page_resolve(path, root, sizeof root)) return false;
-	/* Received is made by the first file that lands in it (xfer.h) */
-	if (!strcmp(path, RECEIVED) && card2io_mkdir(root, 0777) != 0 && errno != EEXIST) return false;
-	at = strlen(root);
-	snprintf(path, sizeof path, "%s", f->abs);
-	for (char *p = path + at + 1; (p = strchr(p, '/')); p++) {
-		*p = '\0';
-		if (card2io_mkdir(path, 0777) != 0 && errno != EEXIST) return false;
-		*p = '/';
-	}
-	return true;
-}
-
 bool share_recv_take(void)
 {
 	bool checking = false;
@@ -1163,11 +1207,6 @@ bool share_recv_take(void)
 			return false;
 		}
 	}
-	for (int i = 0; i < R.nf; i++)
-		if (R.f[i].take && (!R.f[i].abs[0] || !folders_for(&R.f[i]))) {
-			say("no folder for %s", R.f[i].dest);
-			return false;
-		}
 	for (int i = 0; i < R.nrows; i++)
 		if (R.rows[i].kind == SG_SAME || R.rows[i].kind == SG_OTHER || R.rows[i].kind == SG_REFUSED)
 			R.rows[i].state = SF_SKIPPED;

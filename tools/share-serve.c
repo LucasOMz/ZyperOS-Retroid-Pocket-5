@@ -19,7 +19,7 @@
  * answers false). A line
  * on stdin is its player or the network (what it shows is said again
  * after each): "take", "no",
- * "card N", "close", "cut" (every connection ended, as a network that went
+ * "card N", "close", "stopafter" (Stop After This, here), "cut" (every connection ended, as a network that went
  * ends them), "away" and "back" (nothing answered meanwhile, as a handheld
  * out of range). No SDL. */
 #include <poll.h>
@@ -181,6 +181,7 @@ int main(int argc, char **argv)
 			if (!strncmp(b, "no", 2)) share_recv_no();
 			if (!strncmp(b, "card ", 5)) share_recv_card(atoi(b + 5));
 			if (!strncmp(b, "close", 5)) share_recv_close();
+			if (!strncmp(b, "stopafter", 9)) share_recv_stop_after();
 			/* The launcher's say changed while the question is up */
 			if (!strncmp(b, "refuse ", 7) && g_nrefuse < 8) {
 				b[strcspn(b, "\n")] = '\0';
