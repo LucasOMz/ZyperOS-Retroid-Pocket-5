@@ -13,6 +13,7 @@
 #include "levels.h"
 #include "linknet.h"
 #include "linkpanel.h"
+#include "ownnet.h"
 #include "panel.h"
 #include "uisound.h"
 #include "wifi.h"
@@ -1035,18 +1036,13 @@ void link_game_end(app *a)
 static bool lop_hs_start(const char *ssid, const char *pass) { return hotspot_start_named(ssid, pass); }
 static int  lop_hs_poll(void) { return (int)hotspot_poll(); }
 static void lop_hs_stop(void) { hotspot_stop(); }
-/* The radio as it was before the Join page's first scan: a scan brings the
- * supplicant up, and the end of the link puts it back down if it was */
-static bool g_radio_known, g_radio_was_off;
-
+/* The radio as it was before the Join page's first scan is src/ownnet.h's
+ * to keep, and to put back at the link's end: Share Games' Send To looks
+ * for a handheld's own network the same way */
 static bool lop_scan_start(void)
 {
 	if (desk_wifi()) return true;
-	if (!g_radio_known) {
-		g_radio_was_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
-		g_radio_known = true;
-	}
-	return wifi_up() && wifi_scan_start();
+	return ownnet_scan_start();
 }
 static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
 
@@ -1089,24 +1085,16 @@ static bool lop_join_start(const char *ssid, const char *bssid, const char *pass
 	return wifi_join_temp(ssid, bssid, pass);
 }
 
-/* The supplicant asked at most twice a second: each ask is a fork of
- * wpa_cli out of the launcher */
+/* The supplicant asked at most twice a second (ownnet_join_poll) */
 static int lop_join_poll(char *addr, unsigned n)
 {
-	static unsigned at;
-	unsigned now = plat_now_ms();
-
 	if (desk_wifi()) return 0;
-	if (at && now - at < 500u) return 0;
-	at = now ? now : 1;
-	return wifi_join_temp_poll(addr, (int)n);
+	return ownnet_join_poll(addr, n);
 }
 
 static void lop_join_end(void)
 {
-	if (!desk_wifi()) wifi_join_temp_end();
-	if (g_radio_known && g_radio_was_off) wifi_down();
-	g_radio_known = g_radio_was_off = false;
+	if (!desk_wifi()) ownnet_join_end();
 }
 static unsigned lop_now(void) { return plat_now_ms(); }
 
