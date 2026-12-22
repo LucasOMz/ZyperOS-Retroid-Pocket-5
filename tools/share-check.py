@@ -164,6 +164,12 @@ def rows_of(block):
     return {l.split('\t')[4]: (l.split('\t')[1], l.split('\t')[2]) for l in block if l.startswith('row\t')}
 
 
+def sent_rows(send):
+    """The sender's rows as it last said them: state, done/bytes, title,
+    kind, place"""
+    return {l.split('\t')[3]: l.split('\t') for l in send.all if l.startswith('row\t')}
+
+
 def items_of(block):
     """A plain item's row: its kind, the bytes that go and where it lands"""
     return {l.split('\t')[4]: (l.split('\t')[1], int(l.split('\t')[3]), l.split('\t')[5])
@@ -397,6 +403,8 @@ def plain_cases(base):
     end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
     check(end and end[-1] == 'end\tdone' and (b / 'Received/list.txt').is_file() and
           (b / 'Music/Night Drive/04 Rain.flac').is_file(), f'the ones that fit came: {end and end[-1]}')
+    check(sent_rows(send).get('Trip Photos', [''] * 6)[4] == 'no-room',
+          f"and the sender's row says No room: {sent_rows(send).get('Trip Photos')}")
     check(not (b / 'Received/Trip Photos').exists(), 'and nothing of the one with no room was made')
     serve.stop()
     send.stop()
@@ -908,6 +916,10 @@ def main():
         serve.say('take')
         end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
         check(end and end[-1] == 'end\tdone', f'the sender says done: {end and end[-1]}')
+        mine = {k: (v[1], v[4], v[5]) for k, v in sent_rows(send).items()}
+        check(mine.get('Lumen Drift') == ('skipped', 'same', f'roms/{GBA}') and mine.get('Sky Tide') == ('skipped', 'other', f'roms/{GBA}') and
+              mine.get('Moss Knight') == ('in', 'new', f'roms/{GBA}') and mine.get('scph5501.bin') == ('in', 'bios', 'bios'),
+              f"and its own rows say what the other one decided, Already here and Another copy here too: {mine}")
         landed = serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
         lines = serve.all
         check(any(l.startswith(f'landed\t{GBA}\troms/{GBA}\tMoss Knight.gba') for l in lines) and
