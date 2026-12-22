@@ -101,7 +101,18 @@
  * "want<TAB>index" for each file whose sum it needs, then "take" (or "over")
  * with "token<TAB>...", a "row<TAB>index<TAB>kind<TAB>bytes<TAB>place" for
  * each row as it judged it and a "put<TAB>index<TAB>page path" for each
- * file that goes; "no" for Not Now.
+ * file that goes; "no" for Not Now. "over" is the share ended from the
+ * receiving end (its Cancel Now, its Stop After This): the sender asks for
+ * the answer when a file's request breaks or is refused, and ends stopped.
+ * From "take" on the sender says the token with every request
+ * (X-Share-Token), which is what proves it at an address other than the one
+ * the offer came from (share_recv_peer). A file's folders are made there
+ * when the sender first asks for that file, so a row that never starts
+ * leaves none.
+ *
+ * WHO is asked on every network the handheld is on, by each one's own
+ * broadcast address (share_broadcasts). After Not Now the same address is
+ * answered BUSY for SHARE_GONE_MS.
  *
  * The receiving end runs on the launcher's own thread (share_tick, and
  * hare_poll for its server), its sums on a thread of their own; the sending

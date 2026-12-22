@@ -17,8 +17,10 @@ CHECKS += check-share
 #| offer and 1025 or 49 items refused before it, the second card to the other's or to `Received/`;
 #| what is never sent from (ZyperOS, Apps, the user data and states, Emulators, Developer, dot
 #| folders, `..`, a link, off the card) refused by the sender and, in a list forged by the check's
-#| own client, by the receiver whole (400), a name spelled with an escape (`%2ehidden`) read as the
-#| name it would land under; a part a share that died left in `Received/` removed by File
+#| own client, by the receiver whole (400); a name is plain bytes, never an escape (`100%.gba`,
+#| `a%20b`, `50%25` and `gamelist%2exml` land under exactly those names, and a link that would
+#| decode to another names no file of the share), one as long as a card keeps goes and a path too
+#| long to ask the server for is refused before anything is sent; a part a share that died left in `Received/` removed by File
 #| Transfer's next open, whose page reaches nothing there; where a share may write as the
 #| receiving handheld says it (`place_ok`, asked for every file and again at Take Them): a game
 #| for a refused folder or a system with no folder here, a BIOS file of a refused name, a plain
@@ -26,7 +28,11 @@ CHECKS += check-share
 #| allowed and one refused, each "not taken here" whole with nothing written or accepted and the
 #| send done with the rest; and a share that is over closing by itself: its sender gone while it
 #| was asked, taken back before an answer, or ended and never closed, the handheld listens again
-#| and hears the next offer
+#| and hears the next offer; the receiver's Cancel Now and Stop After This said to the sender,
+#| which ends stopped at once, with no folder left for a row that never started; the sender's rows
+#| saying what the receiver decided; after Not Now the same address not asked again at once; sizes
+#| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
+#| the machine's `getifaddrs`; a sender at another address taken only with the share's token
 
 SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)
