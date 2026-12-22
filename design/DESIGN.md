@@ -10776,6 +10776,22 @@ whose kernel has the USB host and whose AXP2202's Type-C logic says which end
 gives the power; not the Smart Pro, whose Type-C logic is off, so its port is
 never read for a link).
 
+**A port's Graphics** (2026-12-22). A port that is an FNA game (Celeste,
+TMNT: Shredder's Revenge) draws through FNA3D, which has an OpenGL
+renderer and a Vulkan one; every other port draws with OpenGL itself and
+has no choice. On a system with ZyperOS's FNA3D (the GKD Pixel 2 and the
+R36S, `src/portgfx.h`) such a port's details page has a **Graphics** row
+in the Core row's place (the Ports shelf has one core, so no page has
+both): **OpenGL** or **Vulkan**, the products' names in every language,
+turned by Left, Right or A, kept at once, for the port's next start.
+`graphics.<TAG>.<file>` in the handheld's database, as a game's own core:
+the card can go to a handheld with another GPU. Only a pick that is not
+the port's start is kept. A port starts with Vulkan unasked only when it
+was measured faster with it, same scene and picture checked (Celeste);
+every other with OpenGL, as its script sets it, since Vulkan takes more
+memory and is not faster everywhere. No row in the in-game menu over the
+port: the choice takes a start, and the page that says so is this one.
+
 **The page**, over the paused game:
 
 - **Host and Join**, two tiles as the USB question's (11.18): a dot sending
