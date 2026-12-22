@@ -1374,6 +1374,18 @@ static void progress_page(app *a, bool sender)
 	}
 }
 
+/* A game starts and no games come any more: the network Receive made for
+ * them ends before the game, with the line that says the Wi-Fi comes back.
+ * It ended only on the home's next pass, after the game: games that were in
+ * but not yet said kept it up for the whole game, and Cancel and Play, which
+ * says nothing on the home after, until the power went. */
+static void own_end_before_game(app *a)
+{
+	if (!G.hot || recv_moving(share_recv_stage_now())) return;
+	wait_panel(a, T(S_SHARE_ROW), T(S_LINK_STOPPING));
+	own_stop();
+}
+
 bool share_before_game(app *a)
 {
 	char game[SHARE_TITLE_MAX];
@@ -1385,6 +1397,7 @@ bool share_before_game(app *a)
 		/* Nothing moves: the game starts, and nothing answers another
 		 * handheld while it runs; an offer still on its way in is let go */
 		if (share_recv_serving()) share_recv_close();
+		own_end_before_game(a);
 		share_recv_listen(false, NULL);
 		cable_leave();
 		return true;
@@ -1438,6 +1451,7 @@ bool share_before_game(app *a)
 		send_net_end();
 		G.send_bg = false;
 	}
+	own_end_before_game(a);
 	share_recv_listen(false, NULL);
 	cable_leave();
 	return true;
