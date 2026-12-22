@@ -1635,6 +1635,33 @@ static bool offer_page(app *a)
 	return taken;
 }
 
+/* What ended behind the shelf with a menu over the home was never said
+ * there (share_tick says it on the home alone), and is finished before a
+ * page of Share Games' begins: the session closed, and the network it made
+ * or joined ended. Receive opened on a session at its end said "Waiting for
+ * games" and answered nobody, and made its own network a second time; Send
+ * said games were still moving. */
+static void ended_finish(app *a, const char *heading)
+{
+	share_recv_stage rs = share_recv_stage_now();
+
+	if (G.recv_bg && !recv_moving(rs)) {
+		G.recv_bg = false;
+		if (rs == SR_DONE) share_recv_close();
+		if (G.hot) {
+			wifi_back_shown(a, heading);
+			own_stop();
+		}
+	}
+	share_send_now(&G.sv);
+	if (G.send_bg && G.sv.stage >= SS_DONE) {
+		G.send_bg = false;
+		share_send_forget();
+		share_send_now(&G.sv);
+		send_net_end();
+	}
+}
+
 /* ---- Receive --------------------------------------------------------------- */
 
 typedef struct {
@@ -1696,6 +1723,7 @@ static void recv_page(app *a)
 	int lv;
 	float k;
 
+	ended_finish(a, heading);
 	if (g_xs.on) { say(a, heading, T(S_SHARE_BUSY_TRANSFER)); return; }
 	if (G.sv.stage != SS_IDLE) { say(a, heading, T(S_SHARE_BUSY_SHARE)); return; }
 	net = on_wifi(G.ssid, sizeof G.ssid);
@@ -2200,6 +2228,7 @@ static bool send_flow(app *a)
 	to_view tv = { 0 };
 	bool went = false;
 
+	ended_finish(a, T(S_SHARE_SEND_TO));
 	if (g_xs.on) { say(a, T(S_SHARE_SEND_TO), T(S_SHARE_BUSY_TRANSFER)); return false; }
 	share_send_now(&G.sv);
 	if (G.sv.stage != SS_IDLE || share_recv_stage_now() > SR_LISTENING) {
