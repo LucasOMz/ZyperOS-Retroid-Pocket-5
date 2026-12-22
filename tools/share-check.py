@@ -920,6 +920,18 @@ def rules_cases(base):
           f"a row's bytes stop at the most there is, No room, and what it takes is the rest alone: {rows}, {take}")
     serve.stop()
 
+    print('who is there, asked on every network this machine is on:')
+    out = subprocess.run([str(SEND), 'broadcasts'], capture_output=True, text=True).stdout.splitlines()
+    mine = [l.split('\t')[1] for l in out if l.startswith('bcast\t')]
+    ifs = [l.split('\t') for l in out if l.startswith('if\t')]
+    # The rule, applied here to the machine's own list: up, not loopback, a
+    # broadcast address of its own
+    want = sorted({f[6] for f in ifs if f[2] == '1' and f[3] == '0' and f[4] == '1' and f[6] != '-'})
+    right = sorted(mine) == want and len(mine) == len(set(mine)) and '255.255.255.255' not in mine and \
+        not any(m.startswith('127.') for m in mine)
+    check(right, f"each network's own broadcast address once, no other: {len(mine)} of this machine's {len(ifs)} IPv4 addresses" +
+                 ('' if right else f': {mine} of {[(f[1], f[2:5], f[6]) for f in ifs]}'))
+
     print('a share that is over closes by itself:')
     a, b, serve, env = pair(base, 'self', [], send=False, gone=1500)
     listening = lambda l, b: l is None and any(x == 'stage\tlistening' for x in b)

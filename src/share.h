@@ -300,6 +300,12 @@ typedef struct {
  * `also`, an address or NULL: the other one's own network's, 10.42.1.1) */
 void share_look(bool on, const char *self, const char *also);
 int  share_near_list(share_near *out, int max);
+/* Where WHO is broadcast: the broadcast address of each IPv4 network this
+ * handheld is on - every interface that is up, is not loopback and has one
+ * (getifaddrs) - each once. Not 255.255.255.255: Linux sends that out of
+ * the default route's interface alone, so a handheld on Wi-Fi with a cable
+ * to another one asked on Wi-Fi only. The count, `max` at most. */
+int  share_broadcasts(char out[][16], int max);
 /* One game to send: its title and key, and its files (sp_list_make's) */
 typedef struct {
 	const char *title, *folder, *tag, *file;

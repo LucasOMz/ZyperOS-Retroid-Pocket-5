@@ -14,7 +14,17 @@
  * folders (share_send_paths), each PATH under CARD or, with a slash first,
  * as it is; "card2=DIR" is the second card's mount. Paths that are refused
  * print "refused WHY" and "end not-sent". A line on stdin: "stop" (after
- * this game), "cancel" (now). No SDL. */
+ * this game), "cancel" (now). No SDL.
+ *
+ *     build-native/share-send broadcasts
+ *
+ * prints "bcast ADDR" for each address Send To asks who is there on, then
+ * "if NAME UP LOOPBACK BROADCAST ADDR ITS_BROADCAST" for each IPv4 address
+ * of this machine. */
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +56,29 @@ int main(int argc, char **argv)
 	share_recv_cfg cfg;
 	gd_card card;
 
+	/* "broadcasts": where Send To asks who is there (share_broadcasts), and
+	 * this machine's IPv4 addresses as getifaddrs gives them, for the check
+	 * to hold the one to the other */
+	if (argc == 2 && !strcmp(argv[1], "broadcasts")) {
+		char to[16][16];
+		struct ifaddrs *all = NULL;
+		int n = share_broadcasts(to, 16);
+
+		for (int i = 0; i < n; i++) printf("bcast\t%s\n", to[i]);
+		if (getifaddrs(&all) != 0) return 1;
+		for (struct ifaddrs *a = all; a; a = a->ifa_next) {
+			char addr[16] = "-", brd[16] = "-";
+
+			if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET) continue;
+			inet_ntop(AF_INET, &((struct sockaddr_in *)a->ifa_addr)->sin_addr, addr, sizeof addr);
+			if ((a->ifa_flags & IFF_BROADCAST) && a->ifa_broadaddr)
+				inet_ntop(AF_INET, &((struct sockaddr_in *)a->ifa_broadaddr)->sin_addr, brd, sizeof brd);
+			printf("if\t%s\t%d\t%d\t%d\t%s\t%s\n", a->ifa_name, !!(a->ifa_flags & IFF_UP),
+			       !!(a->ifa_flags & IFF_LOOPBACK), !!(a->ifa_flags & IFF_BROADCAST), addr, brd);
+		}
+		freeifaddrs(all);
+		return 0;
+	}
 	if (argc < 5) {
 		fprintf(stderr, "usage: %s CARD NAME TO_ADDR FOLDER:TAG:FILE:TITLE... [bios=REL:FOLDER]\n", argv[0]);
 		return 2;

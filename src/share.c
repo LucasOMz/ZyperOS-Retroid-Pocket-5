@@ -9,7 +9,9 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
 #include <limits.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -28,6 +30,7 @@
 #define REL_MAX       512
 #define LIST_MAX      (256 * 1024)   /* an offer's list, or its sums, at most */
 #define OPEN_MS       10000u         /* an offer named whose list never came */
+#define NETS_MAX      8              /* the networks WHO is asked on at once */
 #define WORD          "ZSHARE1"
 #define RECEIVED      "received"     /* xfer.h's place for what has no root there */
 
@@ -320,7 +323,32 @@ static int udp_open(int port)
 	return s;
 }
 
-/* "ZSHARE1<TAB>word<TAB>fields...", to `addr` (NULL: everyone) */
+int share_broadcasts(char out[][16], int max)
+{
+	struct ifaddrs *all = NULL;
+	int n = 0;
+
+	if (getifaddrs(&all) != 0) return 0;
+	for (struct ifaddrs *a = all; a && n < max; a = a->ifa_next) {
+		char to[16];
+		int i;
+
+		if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET || !(a->ifa_flags & IFF_UP) ||
+		    (a->ifa_flags & IFF_LOOPBACK) || !(a->ifa_flags & IFF_BROADCAST) || !a->ifa_broadaddr ||
+		    !inet_ntop(AF_INET, &((struct sockaddr_in *)a->ifa_broadaddr)->sin_addr, to, sizeof to))
+			continue;
+		/* Two addresses of one network: asked once */
+		for (i = 0; i < n; i++) if (!strcmp(out[i], to)) break;
+		if (i == n) snprintf(out[n++], 16, "%s", to);
+	}
+	freeifaddrs(all);
+	return n;
+}
+
+/* "ZSHARE1<TAB>word<TAB>fields...", to `addr`; NULL: everyone, on every
+ * network this handheld is on (share_broadcasts), each by its own broadcast
+ * address. A network that will not take it does not keep it from the
+ * others: nothing waits on a datagram, and the next WHO asks again. */
 static void udp_say(int s, const char *addr, int port, const char *word, const char *fmt, ...)
 {
 	struct sockaddr_in a;
@@ -339,8 +367,16 @@ static void udp_say(int s, const char *addr, int port, const char *word, const c
 	memset(&a, 0, sizeof a);
 	a.sin_family = AF_INET;
 	a.sin_port = htons((unsigned short)port);
-	if (!addr) a.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-	else if (inet_pton(AF_INET, addr, &a.sin_addr) != 1) return;
+	if (!addr) {
+		char to[NETS_MAX][16];
+		int nets = share_broadcasts(to, NETS_MAX);
+
+		for (int i = 0; i < nets; i++)
+			if (inet_pton(AF_INET, to[i], &a.sin_addr) == 1)
+				sendto(s, msg, (size_t)n, 0, (struct sockaddr *)&a, sizeof a);
+		return;
+	}
+	if (inet_pton(AF_INET, addr, &a.sin_addr) != 1) return;
 	sendto(s, msg, (size_t)n, 0, (struct sockaddr *)&a, sizeof a);
 }
 
