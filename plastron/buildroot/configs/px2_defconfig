@@ -64,8 +64,8 @@ BR2_PACKAGE_MESA3D_PX2=y
 # Vulkan in Diatom, which sets PanVK's opt-in for that core's device alone
 BR2_PACKAGE_MESA3D_PX2_PANVK=y
 # FNA3D with a Vulkan renderer that works on this GPU, outside the library
-# path: put first for the FNA ports measured faster with Vulkan
-# (res/portmaster/mod_ZyperOS.txt)
+# path: over the own one of an FNA port that starts with Vulkan
+# (src/portgfx.h, sd/zyperos/launch.sh)
 BR2_PACKAGE_FNA3D=y
 BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y

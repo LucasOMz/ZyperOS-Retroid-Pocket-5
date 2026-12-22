@@ -329,6 +329,8 @@ PORTMASTER=$ROMS_PATH/Ports/PortMaster
 # they are, in a mount namespace of the port's alone (src/portroot.h). An
 # image from before it has none, and its ports start on the image's root.
 PORT_ROOT=/usr/lib/zyperos/portroot
+# ZyperOS's FNA3D, for an FNA port that starts with Vulkan (run_port)
+PORT_FNA3D=/usr/lib/fna3d/libFNA3D.so.0
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -680,6 +682,27 @@ run_port() {
 			eqcfg=
 		fi
 	fi
+	# Vulkan for an FNA port (src/portgfx.h: one measured faster with it, or
+	# the player's pick on its Graphics row), sixth: the port's own
+	# libFNA3D.so.0, whose Vulkan renderer does not start on Mali-G31.
+	# ZyperOS's (plastron's package/fna3d) is bound over that file for as
+	# long as the port runs, and told to draw with Vulkan whatever the
+	# port's script sets (FNA3D_SYSTEM_DRIVER, read by ZyperOS's build
+	# alone). The card's file and the script stay as they are: a port's
+	# script sets its library path and its FNA3D_FORCE_DRIVER itself, last.
+	# The mount is the port's own under PORT_ROOT and goes with it; on an
+	# image without PORT_ROOT port_unmount takes it away when the port has
+	# ended, as it does every mount a port leaves on the card. Without the
+	# library or the file: OpenGL, as the port sets it
+	local vk=
+	if [ -n "$6" ]; then
+		if [ -s "$PORT_FNA3D" ] && [ -f "$6" ]; then
+			vk=$6
+			echo "port: Vulkan, ZyperOS's FNA3D over $6" >> "$LOG"
+		else
+			echo "port: Vulkan asked for, and no $PORT_FNA3D or no $6; OpenGL" >> "$LOG"
+		fi
+	fi
 	# And the system's Display row ("integer" for Sharp Pixels, its
 	# display.<TAG> name), fourth: a "run:" script that draws to it reads
 	# ZYPEROS_DISPLAY (your PICO-8's, sd/zyperos/PICO-8.sh). Started again
@@ -691,6 +714,15 @@ run_port() {
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
+		  fi &&
+		  if [ -n "$vk" ]; then
+			# PanVK on this GPU is not a conformant driver and starts only
+			# when told so; PANVK_INDEX_RANGE_CPU is ZyperOS's Mesa patch for
+			# many small indexed draws
+			export FNA3D_SYSTEM_DRIVER=Vulkan PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
+			ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/sh -c \
+				'mount --bind "$1" "$2" || echo "port: could not cover its FNA3D; OpenGL, as it sets it"
+				 shift 2; exec /bin/bash "$@"' sh "$PORT_FNA3D" "$vk" "$1" ${2:+"$2"}
 		  fi &&
 		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
@@ -927,14 +959,15 @@ while : ; do
 		continue
 	fi
 	if [ "$HAS_PORTS" = 1 ] && [ -f "$PORT_REQUEST" ]; then
-		# The script, the game, the menu's tag, the system's Display row and
-		# whether MP4 plays on ("mp4", your PICO-8's), a tab between each
+		# The script, the game, the menu's tag, the system's Display row,
+		# whether MP4 plays on ("mp4", your PICO-8's) and, for a port that
+		# starts with Vulkan, its own FNA3D (src/portgfx.h), a tab between each
 		# (launch_port). Split by hand: read would run the two tabs around a
 		# port's empty game together, as it does any whitespace in IFS
 		TAB=$(printf '\t')
 		IFS= read -r REQ < "$PORT_REQUEST"
 		rm -f "$PORT_REQUEST"
-		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=
+		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=; GFX=
 		case $REQ in *"$TAB"*)
 			REQ=${REQ#*"$TAB"}
 			GAME=${REQ%%"$TAB"*}
@@ -944,14 +977,19 @@ while : ; do
 				case $REQ in *"$TAB"*)
 					REQ=${REQ#*"$TAB"}
 					DISP=${REQ%%"$TAB"*}
-					case $REQ in *"$TAB"*) KEEP=${REQ#*"$TAB"} ;; esac
+					case $REQ in *"$TAB"*)
+						REQ=${REQ#*"$TAB"}
+						KEEP=${REQ%%"$TAB"*}
+						case $REQ in *"$TAB"*) GFX=${REQ#*"$TAB"} ;; esac
+						;;
+					esac
 					;;
 				esac
 				;;
 			esac
 			;;
 		esac
-		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP"
+		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$GFX"
 		# Its play time, closed now that it has ended (src/stats.h, "a
 		# program of its own"): the launcher handed the session over as it
 		# handed the program over, and this ends it, before a power-off

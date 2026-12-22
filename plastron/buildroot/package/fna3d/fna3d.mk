@@ -31,8 +31,8 @@ FNA3D_POST_EXTRACT_HOOKS += FNA3D_EXTRACT_SUBMODULES
 FNA3D_CONF_OPTS = -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
 # The library alone, outside the library path: a port runs with its own
-# copy unless the port start puts this folder first for it
-# (res/portmaster/mod_ZyperOS.txt). No header and nothing in staging
+# copy unless the port start covers that one with this for it
+# (sd/zyperos/launch.sh, run_port). No header and nothing in staging
 define FNA3D_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/libFNA3D.so.0 $(TARGET_DIR)/usr/lib/fna3d/libFNA3D.so.0
 endef

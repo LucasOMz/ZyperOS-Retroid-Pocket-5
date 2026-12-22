@@ -36,6 +36,13 @@ void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *fai
                        bool crashed);
 void pm_after_run(app *a);
 void launch(app *a);
+/* A port's Graphics (src/portgfx.h): the word it starts with, "opengl" or
+ * "vulkan", for the port `file` of the shelf `s` in `root`/`folder`; ""
+ * for a port with no choice (no FNA game, or a system without ZyperOS's
+ * FNA3D), and for what is no port. port_graphics_step keeps the other one
+ * for it (zyperos.db; nothing kept for the one it starts with unasked). */
+const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file);
+void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file);
 /* The launch's core was named for it (px2-open's open, ctl_open_now): a
  * game's own core (core_game_get) does not stand in for it */
 extern bool g_launch_core_named;

@@ -39,6 +39,7 @@
 #include "p8fx_send.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portgfx.h"
 #include "portload.h"
 #include "portmenu.h"
 #include "mp4hand.h"
@@ -135,8 +136,46 @@ static void respawn_resident(app *a)
  * fields: launch.sh splits the line by hand, not with read, which would run
  * two tabs together. A launch.sh from before 1.0.7 reads three fields and
  * gives the fourth to the tag, which no menu has: the old launch.sh is never
- * beside this launcher, which ships with it. */
+ * beside this launcher, which ships with it.
+ *
+ * A sixth, after the fifth ("mp4", or empty), for a port that starts with
+ * Vulkan (src/portgfx.h): the port's own libFNA3D.so.0, which launch.sh
+ * covers with ZyperOS's while the port runs. None for every other port. */
 #define PORT_REQUEST "/tmp/zyperos_port"
+
+/* ...and where the port's own FNA3D is, into `lib` (NULL for not asked) */
+static const char *port_graphics_lib(const system_cfg *s, const char *root, const char *folder,
+                                     const char *file, char *lib, size_t n)
+{
+	char dir[LIB_PATH * 2], key[CFG_STR + LIB_PATH + 16], kept[16] = "";
+
+	/* The system's library first, one stat: a handheld without it reads no
+	 * port's folders for this */
+	if (strcmp(s->core, PORT_CORE) || !portgfx_system()) return "";
+	snprintf(dir, sizeof dir, "%s/%s", root, folder);
+	if (!portgfx_fna(dir, file, lib, n)) return "";
+	portgfx_key(s->tag, file, key, sizeof key);
+	db_get_str(db_dev(), key, kept, sizeof kept, "");
+	return portgfx_word(kept, file);
+}
+
+const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file)
+{
+	return port_graphics_lib(s, root, folder, file, NULL, 0);
+}
+
+void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file)
+{
+	const char *now = port_graphics(s, root, folder, file), *to;
+	char key[CFG_STR + LIB_PATH + 16];
+
+	if (!now[0]) return;
+	to = portgfx_other(now);
+	portgfx_key(s->tag, file, key, sizeof key);
+	if (!strcmp(to, portgfx_word(NULL, file))) db_del(db_dev(), key);
+	else db_set_str(db_dev(), key, to);
+	fprintf(stderr, "port: %s/%s draws with %s\n", s->folder, file, portgfx_name(to));
+}
 bool is_port(const system_cfg *s)
 {
 	return !strcmp(s->core, PORT_CORE) ||
@@ -377,8 +416,13 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		ok = f && fprintf(f, "%s/%s\t%s\t%s\t%s%s%s\n", P_CARD, core + strlen(RUN_PREFIX), path,
 		                  port_menu_for(core) ? s->tag : "", dmode,
 		                  port_keeps_mp4(core) ? "\t" : "", port_keeps_mp4(core) ? PORT_KEEPS_MP4 : "") > 0;
-	else
-		ok = f && fprintf(f, "%s\t\t%s\t%s\n", path, port_menu_for(core) ? s->tag : "", dmode) > 0;
+	else {
+		char lib[LIB_PATH * 4] = "";
+		bool vulkan = !strcmp(port_graphics_lib(s, roms, folder, file, lib, sizeof lib), PORTGFX_VULKAN);
+
+		ok = f && fprintf(f, "%s\t\t%s\t%s%s%s\n", path, port_menu_for(core) ? s->tag : "", dmode,
+		                  vulkan ? "\t\t" : "", vulkan ? lib : "") > 0;
+	}
 	if (f && fclose(f) != 0) ok = false;
 	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);

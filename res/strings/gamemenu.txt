@@ -543,6 +543,19 @@ it = Questo gioco
 vi = Trò chơi này
 ko = 이 게임
 
+[gamemenu.graphics]
+note = A port's details page row: what the port draws with, its value OpenGL or Vulkan (product names, not translated). Tight, one word.
+en = Graphics
+zh-Hans = 图形
+es = Gráficos
+pt-BR = Gráficos
+fr = Graphismes
+de = Grafik
+ja = グラフィック
+it = Grafica
+vi = Đồ họa
+ko = 그래픽
+
 [gamemenu.buttons]
 note = The game details page's row for a game with its own buttons: a row label beside its value, This Game (gamemenu.this_game). Tight, one word. A opens the Controls list for the game.
 en = Buttons

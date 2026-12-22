@@ -17,6 +17,7 @@
 #include "launch_screen.h"
 #include "media_screen.h"
 #include "panel.h"
+#include "portgfx.h"
 #include "rabadge.h"
 #include "rafetch.h"
 #include "remap.h"
@@ -77,6 +78,12 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 			 * shelf's cores opens says that core, as a fact */
 			gi->core_live = core_game_choices(s, g->file, ch, GAME_CORES, NULL) > 1;
 		}
+	}
+	/* A port's Graphics, where it has the choice (src/portgfx.h) */
+	{
+		const char *gfx = port_graphics(s, root, folder, g->file);
+
+		if (gfx[0]) snprintf(gi->graphics, sizeof gi->graphics, "%s", portgfx_name(gfx));
 	}
 	/* Its file, brackets and all (DESIGN.md 11.69), and a set's discs.
 	 * Only a file that is on the card: Install PortMaster's entry and
@@ -239,6 +246,16 @@ static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 	int i, k, on = 0, k_n;
 
 	memset(c->choice, 0, sizeof c->choice);
+	/* A port's Graphics, in the Core row's place: its two names */
+	if (c->gi.graphics[0]) {
+		static const char *const GFX[] = { "OpenGL", "Vulkan" };
+
+		for (i = 0; i < n; i++)
+			if (rows[i].label && !strcmp(rows[i].label, T(S_GAMEMENU_GRAPHICS)))
+				c->choice[i] = (menu_choice){ .n = 2, .cur = !strcmp(c->gi.graphics, GFX[1]),
+				                              .labels = GFX };
+		return;
+	}
 	if (!c->gi.core_live) return;
 	k_n = core_game_choices(s, c->g->file, ch, GAME_CORES, &on);
 	if (k_n < 2) return;
@@ -301,6 +318,17 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		char now[CFG_STR];
 
 		core_game_step(&a->sys.systems[c->owner], c->g->file, key == IN_LEFT ? -1 : 1, now, sizeof now);
+		gi_gather(a, c->owner, c->g, &c->gi);
+		return MENU_STAY;
+	}
+	/* A port's Graphics: two values, so Left and Right (and A, through
+	 * them: its table, the runner's menu_choose) turn it to the other one,
+	 * kept at once; its next start draws with it */
+	if ((key == IN_LEFT || key == IN_RIGHT) && sel < n && rows[sel].live &&
+	    !strcmp(rows[sel].label, T(S_GAMEMENU_GRAPHICS))) {
+		const system_cfg *s = &a->sys.systems[c->owner];
+
+		port_graphics_step(s, game_roms_root(s, c->g), game_folder(s, c->g), c->g->file);
 		gi_gather(a, c->owner, c->g, &c->gi);
 		return MENU_STAY;
 	}

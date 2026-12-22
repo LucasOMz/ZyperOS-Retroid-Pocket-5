@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ZYPEROS_PORTGFX_H
+#define ZYPEROS_PORTGFX_H
+/* Graphics, a port's own row on its details page: OpenGL or Vulkan.
+ *
+ * Only an FNA game has the choice. FNA draws through FNA3D, which has an
+ * OpenGL renderer and a Vulkan one, and a port brings its own
+ * libFNA3D.so.0, whose Vulkan renderer does not start on Mali-G31. A system
+ * with ZyperOS's build of it (plastron's package/fna3d, in /usr/lib/fna3d)
+ * can start such a port with Vulkan: where the port's own library is goes
+ * to launch.sh with the port's request, and launch.sh covers that file
+ * with ZyperOS's for as long as the port runs, in the port's own mounts
+ * (tools/portroot.c), and tells it to draw with Vulkan. The port's files
+ * and its script stay as they are: a port's script sets its own library
+ * path and often its own FNA3D_FORCE_DRIVER just before the game, and
+ * calls nothing of the system's after that. Every other port draws with
+ * OpenGL ES itself and has no row.
+ *
+ * Vulkan is the start of a port only when it was measured faster with it,
+ * same scene, picture checked (portgfx_measured); every other FNA port
+ * starts with OpenGL, as its script set it, until the player picks Vulkan
+ * here. Vulkan takes more memory (Celeste about 100 MB, TMNT: Shredder's
+ * Revenge about 170 MB) and is not faster everywhere.
+ *
+ * Kept per port and per handheld (graphics.<TAG>.<file> in zyperos.db, as a
+ * game's own core is): the card can go to a handheld with another GPU. Only
+ * a pick that is not the port's start is kept.
+ *
+ * No SDL: tools/portgfx-check.c links it, with src/portinfo.c and
+ * src/card2io.c. */
+#include <stdbool.h>
+#include <stddef.h>
+
+#define PORTGFX_OPENGL "opengl"
+#define PORTGFX_VULKAN "vulkan"
+
+/* This system has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a check's, else
+ * /usr/lib/fna3d) */
+bool portgfx_system(void);
+/* The port `script` at the top of `dir` (Roms/Ports) brings an FNA3D: a
+ * libFNA3D.so.0 in one of its folders (src/portinfo.h), or one folder down
+ * ("celeste/libs"); its path into `lib`, which may be NULL */
+bool portgfx_fna(const char *dir, const char *script, char *lib, size_t n);
+/* Measured faster with Vulkan: the ports that start with it */
+bool portgfx_measured(const char *script);
+/* What the port starts with: the kept word if it is one of the two, else
+ * Vulkan for a measured port and OpenGL for every other */
+const char *portgfx_word(const char *kept, const char *script);
+/* The one Left, Right and A step to */
+const char *portgfx_other(const char *word);
+/* As the row says it: the two names, the same in every language */
+const char *portgfx_name(const char *word);
+void portgfx_key(const char *tag, const char *file, char *out, size_t n);
+#endif

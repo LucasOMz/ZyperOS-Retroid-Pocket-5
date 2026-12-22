@@ -26,6 +26,10 @@ have (TMNT's vkAllocateMemory failed twice). Each change, with its cause:
   one would take the command buffer from under that thread's open render
   pass.
 
+- FNA3D_SYSTEM_DRIVER, an environment variable that goes over the game's
+  FNA3D_FORCE_DRIVER: a port's start script often sets that one itself,
+  last, and the system that starts the port has no line after it.
+
 Measured on the GKD Pixel 2 (RK3326, Mesa 26.2.6): Celeste's title screen
 38.7 fps with 274 MB available, 28.2 fps and 370 MB on OpenGL ES.
 
@@ -43,6 +47,25 @@ index da91be6..983e0c3 100644
  } FNA3D_SurfaceFormat;
  
  typedef enum FNA3D_DepthFormat
+diff --git a/src/FNA3D.c b/src/FNA3D.c
+index 68614a2..243a9a0 100644
+--- a/src/FNA3D.c
++++ b/src/FNA3D.c
+@@ -144,6 +144,14 @@ uint32_t FNA3D_PrepareWindowAttributes(void)
+ 	uint32_t result = 0;
+ 	uint32_t i;
+ 	const char *hint = SDL_GetHint("FNA3D_FORCE_DRIVER");
++	/* The system's choice goes over the game's: a start script that sets
++	 * FNA3D_FORCE_DRIVER itself cannot be told otherwise from outside it
++	 */
++	const char *systemDriver = SDL_getenv("FNA3D_SYSTEM_DRIVER");
++	if (systemDriver != NULL && systemDriver[0] != '\0')
++	{
++		hint = systemDriver;
++	}
+ 	for (i = 0; drivers[i] != NULL; i += 1)
+ 	{
+ 		if (hint != NULL)
 diff --git a/src/FNA3D_Driver.h b/src/FNA3D_Driver.h
 index 9473e6a..ff2fd36 100644
 --- a/src/FNA3D_Driver.h
