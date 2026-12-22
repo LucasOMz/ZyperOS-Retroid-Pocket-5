@@ -12,7 +12,15 @@
  * last resort, which no question in the launcher needs: check-confirm). An
  * answer is in **menu** when each word fits its half, in **meta** (both)
  * when one does not, and the two stack only when one does not fit its half
- * even in **meta**. */
+ * even in **meta**.
+ *
+ * A question may list what it asks about, between its words and its answers
+ * (`rows`: the games another handheld offers, Share Games' question): a row
+ * each, list-row tall, its name at the left and what it is at the right,
+ * both quiet where the row is not live; a rule between two groups of them;
+ * a note, one centered line in **meta**. One of them can be the cursor's
+ * (`row_sel`): a row with a choice to turn, the focus fill on it and none on
+ * the answers meanwhile. */
 #ifndef ZYPEROS_DS_CONFIRM_H
 #define ZYPEROS_DS_CONFIRM_H
 
@@ -20,6 +28,7 @@
 #include <stdbool.h>
 
 #include "../linebreak.h"   /* LB_LINE */
+#include "menu.h"        /* menu_row, MENU_RULE, MENU_NOTE */
 #include "menumotion.h"  /* mm_pose */
 #include "ds/panel.h"    /* ds_pass */
 
@@ -42,6 +51,11 @@ typedef struct {
 	int pressed;              /* the answer pressing, -1 none */
 	float press;              /* how far, 0 up to 1 down (eased by the caller) */
 	unsigned phase;           /* ms since it opened: a question that scrolls (the last resort) */
+	/* What it asks about, under the question: rows of a name and a value, a
+	 * rule (MENU_RULE) or a note (MENU_NOTE) among them; NULL for none */
+	const menu_row *rows;
+	int nrows;
+	int row_sel;              /* the row under the cursor, -1 while it is on an answer */
 } ds_confirm;
 
 typedef struct {
@@ -57,6 +71,7 @@ typedef struct {
 	int window;               /* the room it has over the answers */
 	bool scroll;              /* it scrolls itself in the room (the last resort) */
 	bool rule;                /* a rule between it and the answers */
+	int rows_y, rows_h;       /* the rows' top, from the panel's top, and what they take */
 	bool side;                /* the answers side by side */
 	bool small;               /* the answers in **meta** */
 	SDL_Rect ans[2];          /* the answers' slabs, on the screen */
@@ -67,6 +82,10 @@ typedef struct {
  * never above `top`, at most `avail` tall */
 void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top, int avail,
                        ds_confirm_lay *l);
+
+/* What row `row` of a question's rows takes: list-row, a rule's band, or a
+ * note's line */
+int ds_confirm_row_h(const menu_row *row);
 
 /* Drawn at `pose`, as every panel is (src/ds/panel.h) */
 void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int screen_h, int top,

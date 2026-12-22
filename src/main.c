@@ -4621,7 +4621,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 }
 
 static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks,
-                               int sel, int width, bool live, mm_pose pose);
+                               int n, int sel, int width, bool live, mm_pose pose);
 
 /* The panel on screen again, at `pose`, Zyper going on from where he was:
  * on screen in this frame too. */
@@ -4662,7 +4662,7 @@ void snap_draw(app *a, mm_pose pose)
 		return;
 	}
 	if (s->kind == PANEL_CONFIRM) {
-		confirm_panel_draw(a, s->heading, s->rows, s->marks, s->sel, s->fixed_w, false, pose);
+		confirm_panel_draw(a, s->heading, s->rows, s->marks, s->n, s->sel, s->fixed_w, false, pose);
 		return;
 	}
 	static menu_tabs rest;
@@ -4756,7 +4756,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_TEST) testbuild_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
-	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, sel, fixed_w, true, f.panel);
+	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, n, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
 	                visits_all, loop_at, heading_note, f.panel);
 }
@@ -5834,13 +5834,16 @@ static unsigned g_cq_t0;
 static bool confirm_pass_begin(void *ctx) { return panel_pass_begin(ctx); }
 static void confirm_pass_end(void *ctx, const SDL_Rect *panel, mm_pose pose) { panel_pass_end(ctx, panel, pose); }
 
-static ds_confirm confirm_of(const char *heading, const menu_row *rows, const int *marks, int sel,
+/* The rows past the question and its two answers are what it asks about
+ * (src/ds/confirm.h's rows); the cursor past the answers is on one of them */
+static ds_confirm confirm_of(const char *heading, const menu_row *rows, const int *marks, int n, int sel,
                              int width)
 {
 	ds_confirm c = { heading, rows[0].label, { rows[1].label, rows[2].label },
 	                 { (unsigned)marks[1], (unsigned)marks[2] }, width, sel, (float)sel, -1, 0.0f,
-	                 anim_now() - g_cq_t0 };
+	                 anim_now() - g_cq_t0, n > 3 ? rows + 3 : NULL, n > 3 ? n - 3 : 0, sel > 1 ? sel - 2 : -1 };
 
+	if (sel > 1) c.sel = 0;
 	if (marks[0] & 15) {
 		c.pressed = (marks[0] & 15) - 1;
 		c.press = (float)(marks[0] >> 4) / 1000.0f;
@@ -5849,10 +5852,10 @@ static ds_confirm confirm_of(const char *heading, const menu_row *rows, const in
 }
 
 static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks,
-                               int sel, int width, bool live, mm_pose pose)
+                               int n, int sel, int width, bool live, mm_pose pose)
 {
 	const ds_pass pass = { panel_scaled, confirm_pass_begin, confirm_pass_end, a };
-	ds_confirm c = confirm_of(heading, rows, marks, sel, width);
+	ds_confirm c = confirm_of(heading, rows, marks, n, sel, width);
 
 	if (live) {
 		c.fill = g_cq_fill;
@@ -5914,7 +5917,55 @@ void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 	ds_confirm c;
 
 	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 3, 0, menu_std_width(a));
+	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
+}
+
+/* A question that lists what it asks about (src/ds/confirm.h's rows), for a
+ * screen with a loop of its own (Share Games' offer): `heading`, the two
+ * answers, `rows` between them, and the cursor: 0 the left answer, 1 the
+ * right, 2 + i row i. `fill` is where the answers' focus fill is, 0 to 1.
+ * No question's words: the rows say it. */
+static void confirm_rows_pack(const char *left, const char *right, const menu_row *rows, int n,
+                              menu_row *out, int *marks)
+{
+	int i;
+
+	out[0] = (menu_row){ "", NULL, false };
+	out[1] = (menu_row){ left, NULL, true };
+	out[2] = (menu_row){ right, NULL, true };
+	for (i = 0; i < n && i < CONFIRM_ROWS_MAX; i++) out[3 + i] = rows[i];
+	for (i = 0; i < 3 + CONFIRM_ROWS_MAX; i++) marks[i] = 0;
+	marks[1] = DS_CONFIRM_B;
+}
+
+void confirm_rows_show(app *a, const char *heading, const char *left, const char *right,
+                       const menu_row *rows, int n, int sel, float fill)
+{
+	menu_row all[3 + CONFIRM_ROWS_MAX];
+	int marks[3 + CONFIRM_ROWS_MAX];
+
+	if (n > CONFIRM_ROWS_MAX) n = CONFIRM_ROWS_MAX;
+	confirm_rows_pack(left, right, rows, n, all, marks);
+	g_cq_fill = fill;
+	g_cq_pressed = -1;
+	g_tile_marks = marks;
+	g_tile_marks_n = 3 + n;
+	panel_show(a, PANEL_CONFIRM, heading, all, 3 + n, sel, menu_std_width(a), MENU_ZYPEROS, NULL, false, 0, NULL);
+	g_tile_marks = NULL;
+	g_tile_marks_n = 0;
+}
+
+void confirm_rows_lay(app *a, const char *heading, const char *left, const char *right,
+                      const menu_row *rows, int n, ds_confirm_lay *l)
+{
+	menu_row all[3 + CONFIRM_ROWS_MAX];
+	int marks[3 + CONFIRM_ROWS_MAX];
+	ds_confirm c;
+
+	if (n > CONFIRM_ROWS_MAX) n = CONFIRM_ROWS_MAX;
+	confirm_rows_pack(left, right, rows, n, all, marks);
+	c = confirm_of(heading, all, marks, 3 + n, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
 }
 

@@ -76,13 +76,20 @@ static int answer_need(TTF_Font *f, const char *word, unsigned mark)
 	       (mark & DS_CONFIRM_B ? DS_CONFIRM_GLYPH + DS_CONFIRM_GLYPH_GAP : 0);
 }
 
+int ds_confirm_row_h(const menu_row *row)
+{
+	if (ROW_IS_NOTE(*row)) return ui_font_line(UI_F_META) + DS_MENU_PAD / 3;
+	if (!row->label) return DS_MENU_PAD / 2 + DS_RULE;
+	return DS_LIST_ROW;
+}
+
 void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top, int avail,
                        ds_confirm_lay *l)
 {
 	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	const int pad = DS_MENU_PAD, row = DS_MENU_ROW, rule_h = pad / 2 + DS_RULE;
 	const int step_m = ui_font_line(UI_F_MENU) + pad / 3, step_s = ui_font_line(UI_F_META) + pad / 3;
-	int content_off, room, ans_h, half, full, qh, n, fit, i, ay;
+	int content_off, room, ans_h, half, full, qh, n, fit, i, ay, rows_h = 0;
 	const char *heading = c->heading ? c->heading : "";
 
 	memset(l, 0, sizeof *l);
@@ -129,8 +136,13 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	 * Switch to Test, 2026-12-01: the content's width, then balanced, left
 	 * it a narrow column over a full-width row); in **meta** when that does
 	 * not fit over the answers; scrolling in its room only past that */
-	room = avail - content_off - pad - ans_h;
-	if (room < step_s) room = step_s;
+	for (i = 0; c->rows && i < c->nrows; i++) rows_h += ds_confirm_row_h(&c->rows[i]);
+	/* its rows and a gap under them, before the answers */
+	if (rows_h) rows_h += pad / 4;
+	room = avail - content_off - pad - ans_h - rows_h;
+	/* a question that is rows alone has no words to find room for */
+	if (room < step_s && c->text && *c->text) room = step_s;
+	if (room < 0) { room = 0; l->whole = false; }
 	l->window = room;
 	l->step = step_m;
 	n = lines_of(fm, c->text, full, l->lines);
@@ -153,14 +165,16 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	l->rule = n > 0 && (l->scroll ? room - qh >= rule_h : (n < fit || room - n * l->step >= rule_h));
 	if (l->scroll) l->window = qh;
 
-	l->panel.h = content_off + qh + (l->rule ? rule_h : 0) + ans_h + pad;
+	l->rows_y = content_off + qh + (l->rule ? rule_h : 0);
+	l->rows_h = rows_h;
+	l->panel.h = content_off + qh + (l->rule ? rule_h : 0) + rows_h + ans_h + pad;
 	l->panel.x = (screen_w - l->panel.w) / 2;
 	l->panel.y = (screen_h - l->panel.h) / 2;
 	if (l->panel.y < top) l->panel.y = top;
 	l->content_x = l->panel.x + pad;
 	l->q_y = content_off;
 
-	ay = l->panel.y + content_off + qh + (l->rule ? rule_h : 0);
+	ay = l->panel.y + content_off + qh + (l->rule ? rule_h : 0) + rows_h;
 	for (i = 0; i < 2; i++)
 		l->ans[i] = l->side
 		    ? (SDL_Rect){ l->panel.x + DS_CONFIRM_INSET + i * (half + DS_CONFIRM_GAP), ay, half, row }
@@ -235,12 +249,50 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		                          ui_col(thm->edge, 255));
 	}
 
+	/* What it asks about: a row each, its name at the left in **text** and
+	 * its value at the right in **text-soft**, both **text-dim** where it is
+	 * not live; the cursor's row on the focus fill, **on-accent** */
+	{
+		const int rx = l.panel.x + DS_CONFIRM_INSET, rw = l.panel.w - 2 * DS_CONFIRM_INSET;
+		const int tx = rx + DS_CONFIRM_WORD_PAD, tw = rw - 2 * DS_CONFIRM_WORD_PAD;
+		int ry = l.panel.y + l.rows_y;
+
+		for (i = 0; c->rows && i < c->nrows; i++) {
+			const menu_row *row = &c->rows[i];
+			int h = ds_confirm_row_h(row), mid = ry + h / 2;
+
+			if (ROW_IS_NOTE(*row)) {
+				if (row->label) ui_text(r, fs, row->label, cx, ui_cap_y(fs, mid), 0, UI_TEXT_SOFT);
+			} else if (!row->label) {
+				ds_panel_rule(r, l.content_x, ry + (h - DS_RULE) / 2, l.content_w, ui_col(thm->edge, 255));
+			} else {
+				bool focus = i == c->row_sel;
+				SDL_Color name = focus ? on : row->live ? UI_TEXT : UI_TEXT_DIM;
+				SDL_Color val = focus ? on : row->live ? UI_TEXT_SOFT : UI_TEXT_DIM;
+				char buf[LB_LINE];
+				int vw = 0;
+
+				if (focus)
+					ui_round_rect(r, &(SDL_Rect){ rx, ry, rw, h }, DS_RADIUS_ROW, ui_col(thm->accent, 255));
+				if (row->value && *row->value) {
+					vw = ui_text_width(fs, row->value);
+					ui_text(r, fs, row->value, tx + tw, ui_cap_y(fs, mid), 1, val);
+					vw += DS_CONFIRM_WORD_PAD;
+				}
+				ui_fit_text(fm, row->label, buf, sizeof buf, tw - vw);
+				ui_text(r, fm, buf, tx, ui_cap_y(fm, mid), -1, name);
+			}
+			ry += h;
+		}
+	}
+
 	/* The answers: a raised slab each, radius.row, the focus fill gliding
 	 * between them; the answer that loses something in **warning** at rest,
 	 * every focused one **on-accent** on lime as every focus is */
 	{
 		SDL_Rect a = l.ans[0], b = l.ans[1], f;
 		TTF_Font *fa = l.small ? fs : fm;
+		const bool on_row = c->rows && c->row_sel >= 0;
 
 		for (i = 0; i < 2; i++) {
 			SDL_Rect s = c->pressed == i ? pressed(l.ans[i], c->press) : l.ans[i];
@@ -250,11 +302,11 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		f = (SDL_Rect){ (int)lroundf(a.x + (b.x - a.x) * fill), (int)lroundf(a.y + (b.y - a.y) * fill),
 		                (int)lroundf(a.w + (b.w - a.w) * fill), a.h };
 		if (c->pressed >= 0 && c->pressed == c->sel) f = pressed(f, c->press);
-		ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
+		if (!on_row) ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
 
 		for (i = 0; i < 2; i++) {
 			const char *word = c->answer[i] ? c->answer[i] : "";
-			float w = 1.0f - fabsf(fill - (float)i);
+			float w = on_row ? 0.0f : 1.0f - fabsf(fill - (float)i);
 			SDL_Color rest = c->mark[i] & DS_CONFIRM_WARN ? ui_col(thm->warning, 255) : UI_TEXT_SOFT;
 			SDL_Color ink = mix(rest, on, w);
 			bool glyph = (c->mark[i] & DS_CONFIRM_B) != 0;
