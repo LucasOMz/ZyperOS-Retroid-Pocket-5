@@ -102,6 +102,10 @@ void ds_page_head(SDL_Renderer *r, const ds_page_frame *f, ds_head_style style, 
 		int sx = hx;
 		char fit[192];
 
+		/* In **label** where it is wider than the page in **title**, as a
+		 * line of DS_HEAD_TWO is: a heading with a name in it ("Stopped on
+		 * Brick 0C11") is longer in some languages. Cut only past that. */
+		if (ui_text_width(ft, title) > room) ft = ui_font(UI_F_LABEL);
 		ui_fit_text(ft, title, fit, sizeof fit, room);
 		ui_text(r, ft, fit, hx, ui_cap_y(ft, two ? DS_PAGE_TITLE_Y : DS_PAGE_HEAD_Y), -1, UI_TEXT);
 		if (two) {

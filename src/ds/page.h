@@ -52,9 +52,9 @@ typedef enum {
 	 * each **title**, **label** where it does not fit, sliding past that
 	 * (File Transfer: the address and the PIN) */
 	DS_HEAD_TWO,
-	/* The heading in **title**, and where `sub` is given a smaller line under
-	 * it in **meta** **text-soft** with a mark before it; each cut to the
-	 * page's side (the Scraper) */
+	/* The heading in **title** (**label** where it does not fit), and where
+	 * `sub` is given a smaller line under it in **meta** **text-soft** with a
+	 * mark before it; each cut to the page's side (the Scraper) */
 	DS_HEAD_SUB,
 } ds_head_style;
 
