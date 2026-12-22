@@ -182,7 +182,11 @@ TEN = ['Road Trip (Live) [2024].mp3', '简体中文 - 夜曲.mp3', 'Canción del
        'Élève à l’école, été.mp3', 'Größe über Straße.mp3', '日本語のうた ゲーム.mp3', 'Città più bella, perché no.mp3',
        'Tiếng Việt - Đường về nhà, những kỷ niệm.mp3', '한국어 노래 - 밤.mp3',
        'a b %20 100% + plus #hash & and.txt', '50%+#&=;,@!$\'().txt', '%2e%2e%2f no escape, a name.txt',
-       '100%.gba', 'a%20b.txt', '50%25.bin']
+       '100%.gba', 'a%20b.txt', '50%25.bin',
+       # As long as a card keeps: 250 bytes, three times that in a link
+       'あ' * 82 + '.mp3']
+# A path no link to File Transfer's server can spell: over its 1023 bytes once written as one
+DEEP = 'ながい' * 26 + '/' + 'なまえ' * 26 + '.txt'
 TEN_FOLDER = 'R&B + Soul #1 100% (日本語, Tiếng Việt)'
 BIG = 8 * 1024 * 1024 + 321
 
@@ -216,6 +220,7 @@ def stuff_a(card):
     for name in TEN:
         put(m / TEN_FOLDER / name, 1_000 + len(name))
         put(card / 'Mine' / TEN_FOLDER / name, 2_000 + len(name))
+    put(card / 'Deep' / DEEP, 700)
     for folder in ('ZyperOS', 'Apps/files', '.secret', 'Emulators', 'Developer', 'Save States',
                    '.userdata/shared/.zyperos/NES', 'Odd', 'Twice A', 'Twice B', 'Nothing/in it'):
         (card / folder).mkdir(parents=True, exist_ok=True)
@@ -582,15 +587,18 @@ def plain_cases(base):
     send.stop()
 
     print('names in the ten languages, and the characters a link spells another way:')
-    a, b, serve, send = pair(base, 'names', [], paths(f'Music/{TEN_FOLDER}', 'Mine'), fill=lambda a, b: stuff_a(a))
+    a, b, serve, send = pair(base, 'names', [], paths(f'Music/{TEN_FOLDER}', 'Mine', 'Deep'), fill=lambda a, b: stuff_a(a))
     rows = items_of(asked(serve) or [])
     check(rows.get(TEN_FOLDER, ('',))[0] == 'new' and rows.get('Mine', ('',))[0] == 'new', f'offered: {rows}')
+    check(rows.get('Deep', ('',))[0] == 'refused',
+          f"a path too long for a link to say is not taken here, said before anything is sent: {rows.get('Deep')}")
     serve.say('take')
     end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
     after = tree(b)
     missing = [n for n in TEN if after.get(f'Music/{TEN_FOLDER}/{n}') != sha(a / 'Music' / TEN_FOLDER / n) or
                after.get(f'Received/Mine/{TEN_FOLDER}/{n}') != sha(a / 'Mine' / TEN_FOLDER / n)]
-    check(end and end[-1] == 'end\tdone' and not missing, f'each came under its own name, in Music and in Received: {missing}')
+    check(end and end[-1] == 'end\tdone' and not missing and not (b / 'Received/Deep').exists(),
+          f'each came under its own name, in Music and in Received, the longest a card keeps too: {end and end[-1]}, {missing}')
     serve.stop()
     send.stop()
 

@@ -30,6 +30,8 @@
 #define REL_MAX       512
 #define LIST_MAX      (256 * 1024)   /* an offer's list, or its sums, at most */
 #define OPEN_MS       10000u         /* an offer named whose list never came */
+#define QUERY_MAX     512            /* src/httpd.c keeps a request's query in this many
+                                      * bytes, and cuts a longer one without a word */
 #define NETS_MAX      8              /* the networks WHO is asked on at once */
 #define WORD          "ZSHARE1"
 #define RECEIVED      "received"     /* xfer.h's place for what has no root there */
@@ -230,7 +232,12 @@ static void item_place(const char *root, const char *item, bool card2_in, char *
 	put_cut(out, n, dest, (size_t)(strrchr(dest, '/') - dest));
 }
 
-/* A path as a link spells it: every byte but letters, digits and -_.~ */
+/* A path as a link from one handheld to the other spells it: letters,
+ * digits, -_.~ and the slashes as they are, and so is every byte of a
+ * character past ASCII; the rest as escapes. A browser would escape those
+ * bytes too, three for one. The server reads them as they are, and a
+ * request's query has QUERY_MAX bytes: a name in Japanese written as
+ * escapes ran out of them at some forty characters, path and all. */
 static void url_enc(const char *s, char *out, size_t n)
 {
 	static const char hex[] = "0123456789ABCDEF";
@@ -240,7 +247,7 @@ static void url_enc(const char *s, char *out, size_t n)
 		unsigned char c = (unsigned char)*s;
 
 		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-		    c == '-' || c == '_' || c == '.' || c == '~') out[o++] = (char)c;
+		    c == '-' || c == '_' || c == '.' || c == '~' || c == '/' || c >= 0x80) out[o++] = (char)c;
 		else { out[o++] = '%'; out[o++] = hex[c >> 4]; out[o++] = hex[c & 15]; }
 	}
 	out[o] = '\0';
@@ -262,6 +269,20 @@ static bool page_resolve(const char *page, char *abs, size_t n)
 	if (strlen(page) >= REL_MAX + 64) return false;
 	url_enc(page, enc, sizeof enc);
 	return xfer_resolve(enc, abs, n);
+}
+
+/* Whether the sender's request for a file fits the server: its query, as
+ * send_file writes it (the path as a link, the file's size and time, the
+ * byte it goes on from), in what the server keeps of one. A file whose
+ * names are too long for that could be offered and never sent, the send
+ * asking for it again and again. */
+static bool link_fits(const char *page, unsigned long long size, long long mod)
+{
+	char enc[3 * (REL_MAX + 64) + 8];
+
+	if (strlen(page) >= REL_MAX + 64) return false;
+	url_enc(page, enc, sizeof enc);
+	return snprintf(NULL, 0, "p=%s&size=%llu&mod=%lld&from=%llu", enc, size, mod, size) < QUERY_MAX;
 }
 
 /* A sum of sizes a peer named: it stops at the most there is, never wraps
@@ -715,9 +736,11 @@ static void decide(void)
 			    snprintf(f->dest, sizeof f->dest, "%s/%s", dir, rest) >= (int)sizeof f->dest)
 				f->dest[0] = '\0';
 		}
-		/* No folder here for its system, a place the launcher refuses, or
-		 * one File Transfer's rules do: its row is not taken */
-		if (!f->dest[0] || !place_free(f->dest, &R.keys[f->row]) || !page_resolve(f->dest, f->abs, sizeof f->abs)) {
+		/* No folder here for its system, a place the launcher refuses, a
+		 * path too long to ask the server for, or one File Transfer's
+		 * rules refuse: its row is not taken */
+		if (!f->dest[0] || !place_free(f->dest, &R.keys[f->row]) || !link_fits(f->dest, f->size, f->mod) ||
+		    !page_resolve(f->dest, f->abs, sizeof f->abs)) {
 			f->abs[0] = '\0';
 			R.keys[f->row].no = true;
 		}
@@ -1605,7 +1628,7 @@ static int http(const char *method, const char *path, const void *body, size_t b
                 int fd, long long off, long long len, char *out, size_t outn)
 {
 	static char buf[1 << 16];
-	char head[1024], *reply = buf, *big = NULL;
+	char head[XFER_PATH_MAX + 512], *reply = buf, *big = NULL;   /* a path as a link, and the rest */
 	int s = connect_to(S.addr, S.port), status = -1, hn;
 	size_t got = 0, cap = sizeof buf;
 	ssize_t r;
