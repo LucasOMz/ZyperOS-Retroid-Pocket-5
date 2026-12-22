@@ -67,6 +67,17 @@ void share_pick_draw(app *a);
 bool share_can_send(app *a, int owner, const game_entry *g);
 void share_send_one(app *a, int owner, const game_entry *g);
 
+/* Plain files and folders sent to another handheld (the Files app's Send to
+ * a Handheld): Send To for what is at these absolute paths of this card,
+ * then the same pages as for games, with "items" where those say games.
+ * What the engine refuses (share_send_paths: a system folder, a name the
+ * other card cannot keep, too many) is said in a line. True when they went
+ * or go on behind the shelf. */
+bool share_send_paths_flow(app *a, const char *const *paths, int n);
+/* --share-send FILE: the paths FILE lists, one a line, sent from the home
+ * as soon as it shows: for the checks */
+void share_send_file_set(const char *file);
+
 /* The top bar's File Transfer mark while games move behind the shelf, with
  * how far (after xs_mark) */
 void share_mark(status_marks *m);
@@ -94,7 +105,12 @@ bool share_shelf_due(void);
  * (over the USB-C cable), sent, stopped, stopped-there (the other one stopped it), receiving, receiving-held,
  * received, received-one, nothing, still-sending, still-receiving,
  * before-game, finishing, stopping, needs-wifi, wifi-first, busy-transfer, busy,
- * pick-full, pick-not-this, popup-sent, popup-from; value-sending,
+ * pick-full, pick-not-this, popup-sent, popup-from; plain files and folders:
+ * to-list-items, offer-files (to Received), offer-files-roms (to a system's
+ * folder), offer-files-several, sending-items, sent-items, received-items,
+ * received-item-one, still-items, before-game-items, popup-items, and what a
+ * send of paths is refused with: no-place, no-name, no-twice, no-many,
+ * no-empty, no-read; value-sending,
  * value-receiving, value-waiting and value-needs-wifi only the state, for
  * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);

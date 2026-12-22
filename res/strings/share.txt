@@ -447,3 +447,74 @@ en = Close File Transfer first.
 [share.busy_share]
 note = Said when a send is started while games already move. One sentence.
 en = Games are moving already.
+
+[share.items_size]
+note = How many plain files and folders (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page, where games say "3 games". An item is a file or a folder. No period.
+en.one = %d item · %s
+en.other = %d items · %s
+
+[share.items_in]
+note = The heading of the receiver's page at the end when plain files and folders came, not games: how many (%d).
+en.one = %d item is in
+en.other = %d items are in
+
+[share.items_from]
+note = The pop-up on the receiver's shelf when plain files and folders came in behind it: how many (%d) and the name of the handheld that sent them (%s).
+en.one = %d item from %s
+en.other = %d items from %s
+
+[share.stay_here_items]
+note = The line over the button hints on the sender at the end, more than one plain file or folder sent: they were copied, not moved.
+en = They stay on this one too.
+
+[share.item_here_one]
+note = The line over the button hints on the receiver at the end, one plain file or folder in.
+en = It is on this one now.
+
+[share.items_here]
+note = The same with more than one in.
+en = They are on this one now.
+
+[share.tile_stop_after_item]
+note = The Stop After This Game tile while plain files and folders move: the one on its way finishes and no other starts. Title Case, two lines ("\n" between them).
+en = Stop After\nThis One
+
+[share.tile_play_after_item]
+note = The Play After This Game tile while plain files and folders move: the game starts once the one on its way is in. Title Case, two lines ("\n" between them).
+en = Play After\nThis One
+
+[share.offer_files]
+note = The heading of the question on the receiving handheld's home when the offer is plain files and folders, not games: %s is the name of the handheld that sends.
+en = Files from %s
+
+[share.place_to]
+note = A line of an offer of plain files and folders: the folder they land in on this handheld (%s, "Received" or "ROMs / Game Boy Advance"). No period.
+en = To %s
+
+[share.place_several]
+note = The same when they land in more than one folder. No period.
+en = To several folders
+
+[share.no_place]
+note = Said when Send to a Handheld is asked for something that cannot be sent: a system folder, a hidden file, or one that is no longer there. One sentence.
+en = Something here cannot be sent: system folders and hidden files stay.
+
+[share.no_name]
+note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. One sentence.
+en = A name here is one the other card cannot keep.
+
+[share.no_twice]
+note = Said when two of the files or folders to send would land on one name on the other handheld. Two short sentences.
+en = Two of them have the same name. Send them one at a time.
+
+[share.no_many]
+note = Said when more is picked than one send takes: at most %d items (first) and %d files in them (second). One sentence.
+en = One send takes %d items and %d files at most.
+
+[share.no_empty]
+note = Said when the folders picked to send have no file in them. One sentence.
+en = There is no file in them.
+
+[share.no_read]
+note = Said when a folder picked to send could not be read. One sentence.
+en = A folder could not be read.

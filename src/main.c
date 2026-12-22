@@ -7416,6 +7416,9 @@ int main(int argc, char *argv[])
 			sync_shot_set(argv[++i]);
 			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
 		}
+		/* --share-send FILE: the paths FILE lists, sent to another handheld
+		 * from the home (src/share_screen.h) */
+		else if (!strcmp(argv[i], "--share-send") && i + 1 < argc) share_send_file_set(argv[++i]);
 		/* --share KIND: a screen of Share Games' (src/share_screen.h) */
 		else if (!strcmp(argv[i], "--share") && i + 1 < argc) {
 			share_shot_set(argv[++i]);
