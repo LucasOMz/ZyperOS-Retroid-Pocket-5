@@ -1,0 +1,401 @@
+# Share Games (src/share.c, src/share_screen.c): games, with their covers and videos, copied
+# from one ZyperOS handheld to another over Wi-Fi. MENU > Connections > Share Games, its page
+# (Send and Receive), the shelf in a pick mode, the page that lists the handhelds near, the
+# question the other handheld shows on its home, and the page both show while games move.
+# "Handheld" in each language's word, never a model; a handheld's own name ("Brick 0C11",
+# "Pixel 2 7F2A") is a name. "The other one" is the other handheld. Wi-Fi is WLAN in German.
+# BIOS, USB-C and ZyperOS are names and never translated.
+
+[share.row]
+note = MENU's row in Connections and the heading of its page: the feature that copies games to another ZyperOS handheld. Title Case. Short.
+en = Share Games
+
+[share.value_sending]
+note = Share Games' row value while this handheld sends games: how far, in percent. Starts with a capital. Short.
+en = Sending %d%%
+
+[share.value_receiving]
+note = Share Games' row value while this handheld receives games: how far, in percent. Starts with a capital. Short.
+en = Receiving %d%%
+
+[share.value_waiting]
+note = Share Games' row value while games were moving and the other handheld is out of reach: it goes on by itself when it is back. One word if the language allows.
+en = Waiting
+
+[share.needs_net_why]
+note = What A says on the Share Games row of a handheld with no Wi-Fi radio: what it needs. One sentence.
+en = Share Games needs Wi-Fi: plug in a Wi-Fi adapter.
+
+[share.send]
+note = The first tile of the Share Games page, and the heading of the pages after it: this handheld sends games. A verb, Title Case, one word.
+en = Send
+
+[share.send_line]
+note = The small line under the Send tile. A short sentence with a period.
+en = Games to another handheld.
+
+[share.receive]
+note = The second tile of the Share Games page, and the heading of its page: this handheld receives games. A verb, Title Case, one word.
+en = Receive
+
+[share.receive_line]
+note = The small line under the Receive tile. A short sentence with a period.
+en = Games from another handheld.
+
+[share.page_line]
+note = Under the two tiles of the Share Games page: how it works, in two short sentences. "This ZyperOS" is this version of the system.
+en = One sends and the other receives. Both need this ZyperOS.
+
+[share.pick_none]
+note = The pill over the shelf in pick mode while no game is picked: what to do. No period.
+en = Pick games to send
+
+[share.pick_count]
+note = The pill over the shelf in pick mode: how many games are picked (%d) and their size together (%s, "412 MB"). No period.
+en.one = %d picked · %s
+en.other = %d picked · %s
+
+[share.hint_pick]
+note = A button hint on the shelf in pick mode: Y marks the game under the cursor to send. A verb, one word.
+en = Pick
+
+[share.hint_unpick]
+note = A button hint on the shelf in pick mode: Y takes the mark off the game under the cursor. A verb, one word.
+en = Unpick
+
+[share.hint_send]
+note = A button hint on the shelf in pick mode: START sends the picked games. A verb, one word.
+en = Send
+
+[share.hint_back]
+note = A button hint: B goes back. One word.
+en = Back
+
+[share.pick_full]
+note = Said when the player picks more games than one send takes: %d is the most. One sentence.
+en = One send takes %d games at most.
+
+[share.pick_not_this]
+note = Said when the player picks something that cannot be sent (a port, or a game whose files it cannot list). One sentence.
+en = This one cannot be sent.
+
+[share.send_to]
+note = The heading of the page that lists the handhelds near, to send the picked games to. Title Case.
+en = Send To
+
+[share.looking]
+note = The large line of Send To while no handheld has answered yet. No period.
+en = Looking for a handheld
+
+[share.looking_line1]
+note = First of two lines under "Looking for a handheld": what the other handheld must show. It reads on into the next string.
+en = On the other one: ZyperOS on its home,
+
+[share.looking_line2]
+note = Second of the two lines: the other handheld must be on the same Wi-Fi network as this one. Ends with a period.
+en = on this Wi-Fi.
+
+[share.looking_more]
+note = A line under Send To's list of handhelds: it goes on looking. No period; dots follow it.
+en = Looking for more
+
+[share.way_wifi]
+note = A handheld's value in Send To's list, and the way on the page while games move: it is on the same Wi-Fi network.
+en = Wi-Fi
+
+[share.way_own]
+note = A handheld's value in Send To's list: it made its own Wi-Fi network (Receive, with no Wi-Fi near), and this one joins it with its code. On the page of the handheld that made the network it is the way too. Starts with a capital.
+en = Its own network
+
+[share.way_theirs]
+note = The way on the sender's page while games move over the other handheld's own network: %s is that handheld's name. The name stays first where the language allows.
+en = %s's network
+
+[share.games_size]
+note = How many games (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page. No period.
+en.one = %d game · %s
+en.other = %d games · %s
+
+[share.joining]
+note = The large line while this handheld joins the other one's own network: %s is the other handheld's name. No period.
+en = Joining %s
+
+[share.join_failed]
+note = Said when this handheld could not join the other one's own network: most often the code was typed wrong. Two short sentences.
+en = Could not join. Check the code and try again.
+
+[share.asking]
+note = The large line while the other handheld's player answers the question: %s is its name. No period.
+en = Asking %s
+
+[share.asking_line]
+note = Under "Asking <name>": what to press on the other handheld (%s, its name) to take the games. A is the button, never translated. Ends with a period.
+en = On %s: A takes them.
+
+[share.said_not_now]
+note = Said on the sender when the other handheld's player answered Not Now: %s is its name. "Not Now" as the answer is written (share.not_now).
+en = %s said Not Now.
+
+[share.no_answer]
+note = Said on the sender when the other handheld stopped answering before the games went: %s is its name.
+en = %s did not answer.
+
+[share.waiting_for_games]
+note = The large line of the Receive page while it waits for another handheld to send. No period.
+en = Waiting for games
+
+[share.this_one_on]
+note = On the Receive page: this handheld's name (first %s) and the Wi-Fi network it is on (second %s), so the sender can tell it. Ends with a period.
+en = This one is %s, on %s.
+
+[share.this_one]
+note = On the Receive page with its own network: this handheld's name (%s). Ends with a period.
+en = This one is %s.
+
+[share.other_send]
+note = On the Receive page: what to open on the other handheld. "Share Games" and "Send" as their own strings (share.row, share.send). Ends with a period.
+en = On the other one: Share Games, then Send.
+
+[share.own_made]
+note = On the Receive page with no Wi-Fi network near: this handheld made a Wi-Fi network of its own. One sentence.
+en = No Wi-Fi network here: this one made its own.
+
+[share.other_code]
+note = On the Receive page with its own network, under the four-digit code: what to do on the other handheld. "Send" as share.send. Ends with a period.
+en = On the other one: Send, then this code.
+
+[share.own_starting]
+note = The large line of the Receive page while its own Wi-Fi network starts. No period.
+en = Making its own network
+
+[share.own_failed]
+note = Said when the Receive page could not start its own Wi-Fi network. One sentence.
+en = Its own network did not start.
+
+[share.offer_heading]
+note = The heading of the question on the receiving handheld's home: %s is the name of the handheld that sends.
+en = Games from %s
+
+[share.already_here]
+note = A game's value in the offer: the same game, the same bytes, is on this handheld already, so it is not sent. Starts with a capital.
+en = Already here
+
+[share.other_here]
+note = A game's value in the offer: this handheld has another copy of the game (another revision); it stays as it is and nothing is sent. Starts with a capital.
+en = Another copy here
+
+[share.checking]
+note = A game's value in the offer while both handhelds compare their copies of it. Starts with a capital. Short.
+en = Checking
+
+[share.no_room]
+note = A game's value in the offer: this handheld's card has no room for it. Starts with a capital.
+en = No room
+
+[share.bios_row]
+note = A row of the offer and of the page while games move: a BIOS file that goes along (%s, its file name). BIOS is a name.
+en = BIOS: %s
+
+[share.bios_for]
+note = A BIOS row's value in the offer: the system that reads the file (%s, "PlayStation").
+en = For %s
+
+[share.and_more]
+note = The last row of the offer when it has more rows than fit: how many more (%d).
+en.one = And %d more
+en.other = And %d more
+
+[share.room_here]
+note = Under the offer's rows: what would come (%s, "1.2 GB") and the room on this handheld's card (%s, "9.8 GB"). No period.
+en = %s · %s free here
+
+[share.room_card]
+note = The same on a handheld with two cards: the room on the card picked in the Card row above it.
+en = %s · %s free on that card
+
+[share.not_now]
+note = The offer's first answer, where the cursor starts: the games do not come. Title Case.
+en = Not Now
+
+[share.take_them]
+note = The offer's second answer: the games come. Title Case.
+en = Take Them
+
+[share.sending_to]
+note = The heading of the sender's page while games move: %s is the other handheld's name.
+en = Sending to %s
+
+[share.from]
+note = The heading of the receiver's page while games move: %s is the name of the handheld that sends.
+en = From %s
+
+[share.time_way]
+note = Under the heading while games move: the time left (%s, "about 4 min") and the way (%s, "Wi-Fi").
+en = %s · %s
+
+[share.time_less]
+note = The time left while games move, under a minute. No capital: it follows a mark.
+en = less than a minute
+
+[share.time_min]
+note = The time left while games move, in minutes (%d), rounded. No capital: it follows a mark.
+en.one = about %d min
+en.other = about %d min
+
+[share.waiting_for]
+note = Under the heading while the other handheld is out of reach: %s is its name.
+en = Waiting for %s
+
+[share.already_there]
+note = A game's value on the sender's page: the other handheld has the same game already. Starts with a capital.
+en = Already there
+
+[share.other_there]
+note = A game's value on the sender's page: the other handheld has another copy of the game, which stays. Starts with a capital.
+en = Another copy there
+
+[share.stayed]
+note = A game's value after a send that was stopped: this game was not sent. One word, starts with a capital.
+en = Stayed
+
+[share.now_rate]
+note = The line over the button hints while games move: the game on its way (%s) and the speed (%s, "2.9 MB/s").
+en = %s · %s
+
+[share.rate]
+note = The speed while games move: megabytes a second, one decimal (%s is the number, "2.9").
+en = %s MB/s
+
+[share.held_sender]
+note = The line over the button hints on the sender while the other handheld is out of reach. Two short sentences.
+en = The part it has stays. It goes on from there.
+
+[share.held_receiver]
+note = The line over the button hints on the receiver while the sender is out of reach. Two short sentences.
+en = The part here stays. It goes on from there.
+
+[share.going_on]
+note = The line over the button hints for a moment after the other handheld is back: the size it goes on from (%s, "753 MB").
+en = Going on from %s
+
+[share.sent_to]
+note = The heading of the sender's page when every game is in, and the pop-up on its shelf: %s is the other handheld's name.
+en = Sent to %s
+
+[share.stopped]
+note = The heading of the sender's page after Stop After This Game or Cancel Now: how many games went (first %d) of how many (second %d).
+en = Stopped: %d of %d sent
+
+[share.games_in]
+note = The heading of the receiver's page at the end: how many games came (%d).
+en.one = %d game is in
+en.other = %d games are in
+
+[share.nothing_came]
+note = The heading of the receiver's page at the end when no game came (the sender stopped, or it had them all).
+en = Nothing new came
+
+[share.rest_stayed]
+note = Under the heading after a send that was stopped: the size that went (%s, "412 MB") and that the rest did not.
+en = %s · the rest stayed
+
+[share.stay_here_one]
+note = The line over the button hints on the sender at the end, one game sent: it was copied, not moved.
+en = It stays on this one too.
+
+[share.stay_here]
+note = The same with more than one game sent.
+en = The games stay on this one too.
+
+[share.on_shelf_one]
+note = The line over the button hints on the receiver at the end, one game in.
+en = It is on its shelf now.
+
+[share.on_shelves]
+note = The same with more than one game in.
+en = They are on the shelves now.
+
+[share.still_moving]
+note = The heading of the question B opens while games move. No period.
+en = Games are still moving
+
+[share.sending_game]
+note = Under that heading on the sender: the game on its way (%s).
+en = Sending %s
+
+[share.receiving_game]
+note = Under that heading on the receiver: the game on its way (%s).
+en = Receiving %s
+
+[share.tile_keep_going]
+note = The first tile while games move: they go on behind the shelf. Title Case, two lines ("\n" between them).
+en = Keep\nGoing
+
+[share.keep_going_says]
+note = What the Keep Going tile does, under the tiles. One sentence.
+en = They move behind the shelf.
+
+[share.tile_stop_after]
+note = The second tile while games move: the game on its way finishes and no other starts. Title Case, two lines ("\n" between them).
+en = Stop After\nThis Game
+
+[share.stop_after_says]
+note = What the Stop After This Game tile does, under the tiles. One sentence.
+en = Nothing new starts.
+
+[share.tile_cancel_now]
+note = The third tile while games move: it stops at once. Title Case, two lines ("\n" between them).
+en = Cancel\nNow
+
+[share.cancel_now_says]
+note = What the Cancel Now tile does, under the tiles: the half-written part of the game on its way is deleted on the receiving handheld. One sentence.
+en = The part here is deleted.
+
+[share.cancel_now_says_sender]
+note = The same on the sender: the part is deleted on the other handheld.
+en = The part there is deleted.
+
+[share.tile_not_now]
+note = The first tile when a game is started while games move: the game does not start. Title Case, two lines ("\n" between them).
+en = Not\nNow
+
+[share.not_now_says]
+note = What that tile does, under the tiles. Two short sentences.
+en = Back to the shelf. The games keep moving.
+
+[share.tile_play_after]
+note = The second tile when a game is started while games move: it starts once the game on its way is in. Title Case, two lines ("\n" between them).
+en = Play After\nThis Game
+
+[share.play_after_says]
+note = What that tile does, under the tiles. One sentence.
+en = The one on its way finishes, then the game starts.
+
+[share.tile_cancel_play]
+note = The third tile when a game is started while games move: the send stops at once and the game starts. Title Case, two lines ("\n" between them).
+en = Cancel\nand Play
+
+[share.finishing]
+note = Shown while a game waits to start for the one on its way (%s) to finish.
+en = Finishing %s
+
+[share.send_to_handheld]
+note = A row of a game's details, before Delete Game: send this game to another ZyperOS handheld. Title Case.
+en = Send to a Handheld
+
+[share.games_from]
+note = The pop-up on the receiver's shelf when games came in behind it: how many (%d) and the name of the handheld that sent them (%s).
+en.one = %d game from %s
+en.other = %d games from %s
+
+[share.wifi_first]
+note = Said when Send or Receive needs a Wi-Fi network and the handheld is on none and cannot make its own. One sentence.
+en = Join a Wi-Fi network on both handhelds first.
+
+[share.busy_transfer]
+note = Said when Share Games is opened while File Transfer is on: one of them at a time. One sentence.
+en = Close File Transfer first.
+
+[share.busy_share]
+note = Said when a send is started while games already move. One sentence.
+en = Games are moving already.
