@@ -11,6 +11,7 @@
 #include "tourdraw.h"
 
 /* What main.c uses of it; each is described where it is defined */
+void tour_record_draw(void *ctx, SDL_Renderer *r, float right, float y, float k, unsigned ms, float op);
 void tour_zyper_draw(void *ctx, float cx, float cy, float h, const tour_zyper *z);
 void tour_poweroff_draw(void *ctx, unsigned t, float cx, float cy, float h,
                         float from_x, Uint8 alpha);

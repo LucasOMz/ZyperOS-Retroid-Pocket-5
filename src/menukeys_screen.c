@@ -61,7 +61,7 @@ static mk_table g_mk;
 /* The player's MENU Button (src/menubutton.h), for the profile in force */
 static mb_choice g_mb;
 static app *g_app;
-static bool g_cap, g_locked, g_tour;
+static bool g_cap, g_locked, g_tour, g_tour_record;
 static int g_caught = -1;
 static unsigned g_unlocks, g_tour_locks, g_tour_shots, g_own_menus;
 /* This unit has no MENU key (mb_no_key), as kept in MB_NO_KEY_DB */
@@ -191,7 +191,13 @@ unsigned mk_unlocks(void) { return g_unlocks; }
 
 bool mk_locked(void) { return g_locked; }
 
-void mk_tour(bool on) { g_tour = on; }
+void mk_tour(bool on)
+{
+	g_tour = on;
+	g_tour_record = false;
+}
+
+void mk_tour_record(bool on) { g_tour_record = on; }
 
 unsigned mk_tour_locks(void) { return g_tour_locks; }
 
@@ -1067,7 +1073,7 @@ static void run(in_state *st, in_button b)
 	if (b == IN_NONE || g_cap) return;
 	act = mk_act_on(&g_mk, mk_key_of(b));
 	if (act == MK_SHOT) {
-		shoot(b);
+		if (!g_tour_record || record_runs()) shoot(b);
 		/* and for the tutorial, MENU pressed with it (mk_tour_shots) */
 		if (g_tour) g_tour_shots++;
 	} else if (act == MK_LOCK && g_tour) {

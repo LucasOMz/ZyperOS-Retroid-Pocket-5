@@ -83,6 +83,8 @@ typedef struct {
 } step_def;
 
 /* The sticks step's measure, where it is (tour_sticks_at): its words */
+/* Record a Game: the whole screen is recorded (tour_set_record) */
+static bool g_record_screen;
 static int g_sticks_stage, g_sticks_stick;
 
 /* MENU's chords, for the MENU lesson and the lock's (tour_menu_keys), and
@@ -137,6 +139,13 @@ static const step_def STEPS[TOUR_STEPS] = {
 	 * was a note under Settings). The launcher takes it, as on any screen */
 	[TOUR_SHOT]    = { S_TOUR_SHOT_TITLE, S_TOUR_SHOT_LINE,
 	                   NO_TEXT, S_TOUR_LOCK_NOTE, NO_TEXT, TG_KEYS, "MENU+L1", NO_TEXT, "MENU+L1", NULL,
+	                   NULL },
+	/* ...and the same buttons held, where the handheld records: a press then
+	 * ends it. Its note is on every screen where the whole screen is
+	 * recorded (tour_step_info), and else promises no game: which systems
+	 * record is the handheld's own list */
+	[TOUR_RECORD]  = { S_TOUR_RECORD_TITLE, S_TOUR_RECORD_LINE,
+	                   NO_TEXT, S_TOUR_RECORD_NOTE, NO_TEXT, TG_KEYS, "MENU+L1", NO_TEXT, "MENU+L1", NULL,
 	                   NULL },
 	[TOUR_LOCK]    = { S_TOUR_LOCK_TITLE, S_TOUR_LOCK_LINE,
 	                   NO_TEXT, S_TOUR_LOCK_NOTE, NO_TEXT, TG_KEYS, "MENU+L2", NO_TEXT, "MENU+L2", NULL,
@@ -233,7 +242,7 @@ static const char *chord_key_name(tour_step s);
 /* The lessons of MENU's chords: which of tour_menu_keys' two it is, or -1 */
 static int chord_of(tour_step s)
 {
-	return s == TOUR_SHOT ? 0 : s == TOUR_LOCK ? 1 : -1;
+	return s == TOUR_SHOT || s == TOUR_RECORD ? 0 : s == TOUR_LOCK ? 1 : -1;
 }
 
 const tour_info *tour_step_info(tour_step s)
@@ -286,7 +295,10 @@ const tour_info *tour_step_info(tour_step s)
 		info[s].label = stick ? "R3" : "L3";
 	}
 	if (c >= 0) {
-		snprintf(line[s], sizeof line[s], T(d->line), g_menu_word, chord_key_name(s));
+		/* Record a Game's says the two as one, "MENU+L1" */
+		if (s == TOUR_RECORD) snprintf(line[s], sizeof line[s], T(d->line), chord_want[c]);
+		else snprintf(line[s], sizeof line[s], T(d->line), g_menu_word, chord_key_name(s));
+		if (s == TOUR_RECORD && g_record_screen) info[s].note = T(S_TOUR_LOCK_NOTE);
 		info[s].line = line[s];
 		info[s].label = chord_label[c];
 	}
@@ -669,7 +681,8 @@ static float demo_press(const tour *t, tour_part p, uint32_t now)
 
 		return p == TP_A ? press_window(ms < 0 ? 0 : ms % LOOP_A_MS, 900, 1060) : 0.0f;
 	}
-	if (t->done || ((t->step == TOUR_MOVE || t->step == TOUR_QUIT) && t->moves > 0)) return 0.0f;
+	if (t->done || ((t->step == TOUR_MOVE || t->step == TOUR_QUIT || t->step == TOUR_RECORD) && t->moves > 0))
+		return 0.0f;
 	/* ...and Move Around's after a jump of the player's too */
 	if (t->step == TOUR_MOVE && t->jumped) return 0.0f;
 	if (t->step == TOUR_QUIT) {
@@ -677,6 +690,19 @@ static float demo_press(const tour *t, tour_part p, uint32_t now)
 		tl = tour_loop_time(t, QUIT_LOOP_MS, now);
 		return p == TP_MENU ? press_window(tl, TOUR_QUIT_MENU_AT, TOUR_QUIT_MENU_AT + 160)
 		     : p == TP_X    ? press_window(tl, TOUR_QUIT_X_AT, TOUR_QUIT_X_AT + 160) : 0.0f;
+	}
+	if (t->step == TOUR_RECORD) {
+		/* Both held for the recording to start, and pressed for it to end
+		 * (tourdraw's record_stage), while the player's hold is not */
+		const bool key = p == tour_part_of(g_mk_key[0]);
+		int second;
+
+		if (t->record_from || (p != TP_MENU && !key)) return 0.0f;
+		tl = tour_loop_time(t, TOUR_RECORD_LOOP_MS, now);
+		second = tl >= TOUR_RECORD_MENU2_AT;
+		return press_window(tl, key ? second ? TOUR_RECORD_KEY2_AT : TOUR_RECORD_KEY_AT
+		                            : second ? TOUR_RECORD_MENU2_AT : TOUR_RECORD_MENU_AT,
+		                    (second ? TOUR_RECORD_KEY2_AT : TOUR_RECORD_ON_AT) + 200);
 	}
 	if (chord_of(t->step) >= 0) {
 		/* MENU held over its button's press (tourdraw's shot_stage and
@@ -938,6 +964,7 @@ static void enter(tour *t, tour_step s, uint32_t now)
 	t->moved_at = now;
 	t->wrong = false;
 	t->unlock_from = 0;
+	t->record_from = 0;
 	restdemo_init(&t->demo, now);
 	/* A choice starts on the setting as it is */
 	if (tour_choice_of(s) >= 0) {
@@ -949,11 +976,13 @@ static void enter(tour *t, tour_step s, uint32_t now)
 	}
 }
 
-/* The step after `s`: the sticks' only on a handheld whose sticks can be
+/* The step after `s`: Record a Game only where the handheld records, the
+ * sticks' only on a handheld whose sticks can be
  * calibrated, the menu music's only on a card that has some */
 static tour_step next_step(const tour *t, tour_step s)
 {
 	s = (tour_step)(s + 1);
+	if (s == TOUR_RECORD && !t->record) s = TOUR_LOCK;
 	if (s == TOUR_STICKS && !t->sticks) s = TOUR_THEME;
 	if (s == TOUR_MUSIC && !t->music) s = TOUR_FINISH;
 	return s;
@@ -999,6 +1028,12 @@ const char *tour_finish_go(const tour *t)
 	return T(t->empty ? S_TOUR_FINISH_GO_EMPTY : S_TOUR_FINISH_GO);
 }
 
+void tour_set_record(tour *t, bool has, bool screen)
+{
+	t->record = has;
+	g_record_screen = screen;
+}
+
 void tour_set_sticks(tour *t, bool has)
 {
 	t->sticks = has;
@@ -1041,18 +1076,25 @@ void tour_sticks_at(tour *t, int stage, int stick)
 	t->sticks_stick = g_sticks_stick = stick ? 1 : 0;
 }
 
+/* The lessons that come on this handheld: all but Record a Game where it
+ * records nothing */
+static int lessons(const tour *t)
+{
+	return TOUR_LESSONS - (t->record ? 0 : 1);
+}
+
 int tour_segments(const tour *t)
 {
-	return TOUR_LESSONS + (t->sticks ? 1 : 0) + TOUR_CHOICES - (t->music ? 0 : 1);
+	return lessons(t) + (t->sticks ? 1 : 0) + TOUR_CHOICES - (t->music ? 0 : 1);
 }
 
 int tour_segment(const tour *t)
 {
 	if (t->step == TOUR_LANG || t->step == TOUR_WELCOME) return -1;
 	if (t->step == TOUR_FINISH) return tour_segments(t);
-	if (t->step == TOUR_STICKS) return TOUR_LESSONS;
-	if (tour_choice_of(t->step) >= 0) return TOUR_LESSONS + (t->sticks ? 1 : 0) + tour_choice_of(t->step);
-	return t->step - TOUR_FIRST_LESSON;
+	if (t->step == TOUR_STICKS) return lessons(t);
+	if (tour_choice_of(t->step) >= 0) return lessons(t) + (t->sticks ? 1 : 0) + tour_choice_of(t->step);
+	return t->step - TOUR_FIRST_LESSON - (t->step > TOUR_RECORD && !t->record ? 1 : 0);
 }
 
 void tour_start(tour *t, uint32_t now, const dev_chords *c, const td_model *model)
@@ -1132,6 +1174,22 @@ static int landed(tour *t, uint32_t now)
 	return DS_SOUND_REWARD;
 }
 
+/* His answer, `t->hint` said: the menu's to a failure (section 10), the
+ * tongue in and the head cocked, held, then settled. Up from the bottom edge
+ * for it in a step, but in the power step, whose Zyper is the stage's: there
+ * the bubble says it alone. */
+static int hinted(tour *t, uint32_t now)
+{
+	t->wrong = true;
+	t->wrong_at = now;
+	/* and is read before a demo covers it */
+	if (!t->demo.seen) t->demo.from = now;
+	zr_press(&t->zy, now);
+	zr_fails(&t->zy, now);
+	if (t->step != TOUR_WELCOME && t->step != TOUR_POWER) rise_to(t, 0.0f, now);
+	return DS_SOUND_DENY;
+}
+
 /* Zyper's answer to a wrong press: which button that was, and which to try.
  * In the brightness step, a volume key alone says to hold MENU too, and MENU
  * alone how the chord goes. */
@@ -1159,7 +1217,8 @@ static int missed(tour *t, tour_key k, uint32_t now)
 		snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_FIRST), key_said(k), g_menu_word);
 	else if (t->step == TOUR_QUIT)
 		snprintf(t->hint, sizeof t->hint, T(wrong), key_said(k), t->moves ? "X" : g_menu_word);
-	else if (chord_of(t->step) >= 0 && k == TK_MENU)
+	/* MENU alone; Record a Game's is held, not pressed: the last answer */
+	else if (chord_of(t->step) >= 0 && t->step != TOUR_RECORD && k == TK_MENU)
 		snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_CHORD_KEY), g_menu_word, chord_key_name(t->step));
 	else if (chord_of(t->step) >= 0 && k == tour_key_of(g_mk_key[chord_of(t->step)]))
 		snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_HOLD_KEY), key_said(k), g_menu_word);
@@ -1169,24 +1228,13 @@ static int missed(tour *t, tour_key k, uint32_t now)
 		snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_CHORD), g_menu_word);
 	else
 		snprintf(t->hint, sizeof t->hint, T(wrong), key_said(k), want);
-	t->wrong = true;
-	t->wrong_at = now;
 	/* Settings, and not its button: a player looking for a key that is not
 	 * there. The offer comes now, beside the answer, sooner than it would */
 	if (t->step == TOUR_MENU && t->other && !tour_other_up(t, now)) {
 		t->other_early = true;
 		t->other_at = now;
 	}
-	/* His answer is read before a demo covers it */
-	if (!t->demo.seen) t->demo.from = now;
-	/* His answer to a failure, the menu's (section 10): the tongue in and
-	 * the head cocked, held, then settled. Up from the bottom edge for it
-	 * in a step, but in the power step, whose Zyper is the stage's: there
-	 * the bubble says it alone. */
-	zr_press(&t->zy, now);
-	zr_fails(&t->zy, now);
-	if (t->step != TOUR_WELCOME && t->step != TOUR_POWER) rise_to(t, 0.0f, now);
-	return DS_SOUND_DENY;
+	return hinted(t, now);
 }
 
 int tour_press(tour *t, tour_key k, uint32_t now)
@@ -1230,6 +1278,14 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	 * as MENU alone does, and its own lesson; nothing in any other step,
 	 * never a wrong press */
 	if (k == TK_SHOT) {
+		/* Record a Game's: the hold begins (tour_record_hold), and while
+		 * the stand-in recording runs, its end at once, as the real one's */
+		if (t->step == TOUR_RECORD && !t->done && in_step >= DEAF_MS) {
+			if (t->moves) return landed(t, now);
+			t->record_from = now ? now : 1;
+			t->wrong = false;
+			return TOUR_QUIET;
+		}
 		if ((t->step != TOUR_MENU && t->step != TOUR_SHOT) || t->done || in_step < DEAF_MS) return TOUR_QUIET;
 		return landed(t, now);
 	}
@@ -1335,8 +1391,9 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	if (t->step == TOUR_STICKS) return k == TK_Y && t->sticks_stage != 0 ? TOUR_QUIET : missed(t, k, now);
 	/* Take a Screenshot and Lock the Screen: every press that reaches the
 	 * step is a wrong one, the chord itself coming as TK_SHOT or TK_LOCK
-	 * (above); Unlock the Screen's is
-	 * a hold (tour_hold), and any press is a wrong one there too */
+	 * (above); Record a Game's and Unlock the Screen's are holds
+	 * (tour_record_hold, tour_hold), and any press is a wrong one there
+	 * too */
 	if (chord_of(t->step) >= 0 || t->step == TOUR_UNLOCK) return missed(t, k, now);
 	/* Move Around's L1/R1, which its note names: they jump the little shelf
 	 * 3 cards as on the home (HOME_JUMP), as far as it has cards, the edge's
@@ -1430,6 +1487,35 @@ int tour_hold(tour *t, bool select, bool start, uint32_t now)
 	return landed(t, now);
 }
 
+int tour_record_hold(tour *t, bool down, uint32_t now)
+{
+	if (t->over || t->step != TOUR_RECORD || t->done) t->record_from = 0;
+	if (!t->record_from) return TOUR_QUIET;
+	if (since(now, t->record_from) >= DS_MS_HOLD_RECORD) {
+		t->record_from = 0;
+		t->moves = 1;
+		t->moved_at = now;
+		return DS_SOUND_ACCEPT;
+	}
+	if (down) return TOUR_QUIET;
+	/* Let go too soon, which over a game is a screenshot */
+	t->record_from = 0;
+	snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_LONGER), tour_step_info(TOUR_RECORD)->want);
+	return hinted(t, now);
+}
+
+int tour_record_ms(const tour *t, uint32_t now)
+{
+	int tl;
+
+	if (t->step != TOUR_RECORD) return -1;
+	if (t->moves) return since(t->done ? t->done_at : now, t->moved_at);
+	if (t->done) return -1;
+	tl = tour_loop_time(t, TOUR_RECORD_LOOP_MS, now);
+	if (tl < TOUR_RECORD_ON_AT) return -1;
+	return (tl < TOUR_RECORD_OFF_AT ? tl : TOUR_RECORD_OFF_AT) - TOUR_RECORD_ON_AT;
+}
+
 float tour_unlock_fill(const tour *t, uint32_t now)
 {
 	float k;
@@ -1517,7 +1603,7 @@ void tour_pose_wrong(tour *t, tour_key k, uint32_t now, int ms)
 
 void tour_pose_held(tour *t, uint32_t now, int ms)
 {
-	if (t->step == TOUR_QUIT) {
+	if (t->step == TOUR_QUIT || t->step == TOUR_RECORD) {
 		t->moves = 1;
 		t->moved_at = now - (uint32_t)ms;
 	} else if (t->step == TOUR_UNLOCK) {

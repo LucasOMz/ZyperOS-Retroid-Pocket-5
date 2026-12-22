@@ -168,7 +168,8 @@ static unsigned lit_raw(const tour *t, tour_step s)
 	case TOUR_FAV:    return 1u << TD_A;
 	case TOUR_MENU:   return 1u << TD_MENU;
 	case TOUR_QUIT:   return 1u << TD_MENU | 1u << TD_X;
-	case TOUR_SHOT:   return 1u << TD_MENU | chord_key_bit(0);
+	case TOUR_SHOT:
+	case TOUR_RECORD: return 1u << TD_MENU | chord_key_bit(0);
 	case TOUR_LOCK:   return 1u << TD_MENU | chord_key_bit(1);
 	case TOUR_UNLOCK: return 1u << TD_SELECT | 1u << TD_START;
 	case TOUR_SELECT: return 1u << TD_SELECT | 1u << TD_L2 | 1u << TD_R2;
@@ -1149,6 +1150,8 @@ static float tourdev_fit(const td_model *m, float *cx, float *cy)
 static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 {
 	const td_model *m = t->model;
+	/* (Record a Game lights what Take a Screenshot does, so the lock's last
+	 * keys are the same whether it came or not) */
 	const tour_step prev = t->step > TOUR_FIRST_LESSON ? (tour_step)(t->step - 1) : t->step;
 	const unsigned f0 = faces_of(m, lit_of(t, prev)), f1 = faces_of(m, lit_of(t, t->step));
 	/* From where the last lesson's was as this one came on, a spinning one

@@ -75,7 +75,7 @@ typedef enum {
 	TOUR_LANG,
 	TOUR_WELCOME,
 	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_FAV,
-	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_LOCK, TOUR_UNLOCK,
+	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_RECORD, TOUR_LOCK, TOUR_UNLOCK,
 	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
 	TOUR_THEME, TOUR_HOME, TOUR_SAVER, TOUR_SOUNDS, TOUR_MUSIC,
@@ -95,15 +95,18 @@ typedef enum {
  * reaches it (tour_lang_focus) and saves tour_lang_kept. */
 #define TOUR_LANGS LANG_COUNT
 
-/* The fourteen steps that teach a button, or two pressed one after the
- * other (Leave a Game, MENU then X), together (Take a Screenshot, MENU and
- * L1; Lock the Screen, MENU and L2) or held together (Unlock the Screen, SELECT and START). */
+/* The fifteen steps that teach a button, or two pressed one after the other
+ * (Leave a Game, MENU then X), together (Take a Screenshot, MENU and L1;
+ * Lock the Screen, MENU and L2) or held together (Record a Game, MENU and
+ * L1; Unlock the Screen, SELECT and START). Record a Game comes only where
+ * the handheld records (tour_set_record). */
 #define TOUR_FIRST_LESSON TOUR_MOVE
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
 /* The five that ask, after them, and the sticks step between where the
  * handheld has it. The progress strip counts them all: 19, or 18 on a card
- * with no menu music, and one more with the sticks step. */
+ * with no menu music, and one more with each of Record a Game and the sticks
+ * step. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
 #define TOUR_CHOICES      (TOUR_MUSIC - TOUR_THEME + 1)
 #define TOUR_CHOICE_MAX   4    /* the most any of them offers: the sounds' */
@@ -245,6 +248,17 @@ const tour_info *tour_step_info(tour_step s);
 #define TOUR_SHOT_MENU_AT   450
 #define TOUR_SHOT_KEY_AT    700
 #define TOUR_SHOT_GONE_AT  2600
+/* Record a Game's: the game plays, MENU and its button down, held for
+ * **hold-record**, and the recording's pill comes on; pressed again it goes, and
+ * the pop-up of the saved recording is up until TOUR_RECORD_GONE_AT. */
+#define TOUR_RECORD_LOOP_MS  6400
+#define TOUR_RECORD_MENU_AT   450
+#define TOUR_RECORD_KEY_AT    700
+#define TOUR_RECORD_ON_AT    (TOUR_RECORD_KEY_AT + DS_MS_HOLD_RECORD)
+#define TOUR_RECORD_MENU2_AT 3950
+#define TOUR_RECORD_KEY2_AT  4200
+#define TOUR_RECORD_OFF_AT   TOUR_RECORD_KEY2_AT
+#define TOUR_RECORD_GONE_AT  5700
 /* Lock the Screen's: MENU down at TOUR_LOCK_MENU_AT, its button at
  * TOUR_LOCK_KEY_AT and the stage goes dark; the lock's panel shows at
  * TOUR_LOCK_SHOW_AT, and the stage comes back at TOUR_LOCK_BACK_AT. */
@@ -376,6 +390,11 @@ typedef struct {
 	/* The unlock lesson: since when SELECT and START have been held
 	 * together, 0 while they are not (tour_hold) */
 	uint32_t  unlock_from;
+	/* Record a Game: whether it comes (tour_set_record), and since when its
+	 * buttons have been held, 0 while they are not (tour_record_hold).
+	 * `moves` is 1 while the stand-in recording goes on, from moved_at */
+	bool      record;
+	uint32_t  record_from;
 	/* The sticks step: whether it comes (tour_set_sticks), and where its
 	 * measure is (tour_sticks_at): 0 the rest, 1 a stick spun, 2 its hold;
 	 * the stick measured, 0 the left */
@@ -476,6 +495,14 @@ int tour_hold(tour *t, bool select, bool start, uint32_t now);
 /* How full the unlock lesson's bar is, 0 to 1: the player's hold, or 1 once
  * it has opened */
 float tour_unlock_fill(const tour *t, uint32_t now);
+/* Once a frame, whether MENU and the screenshot's button are still held: in Record a
+ * Game, whose press (TK_SHOT) began the hold, **hold-record** of it starts
+ * the stand-in recording, which the next press ends; let go sooner, Zyper
+ * says to hold longer. The sound it plays, or TOUR_QUIET. */
+int tour_record_hold(tour *t, bool down, uint32_t now);
+/* How long the recording on the stage has gone on, the player's or the
+ * demonstration's; as it ended once it has, and -1 for none */
+int tour_record_ms(const tour *t, uint32_t now);
 /* Whether Leave a Game has its MENU and waits for X: MENU's glyph carries
  * the check, so the press is seen counted */
 bool tour_quit_menu_in(const tour *t);
@@ -505,6 +532,10 @@ void tour_set_clock_first(tour *t, const char *say);
 const char *tour_choice_note(const tour *t);
 /* What A does on the finish, in the language that is on */
 const char *tour_finish_go(const tour *t);
+/* Whether Record a Game comes: this handheld records (src/record.h), its
+ * whole screen (`screen`) or games alone, which its note says. Said once as
+ * the tutorial starts */
+void tour_set_record(tour *t, bool has, bool screen);
 /* Whether the sticks step comes: the handheld's sticks can be calibrated
  * (plat_stick_tuning_here), said once as the tutorial starts */
 void tour_set_sticks(tour *t, bool has);

@@ -187,6 +187,9 @@ bool mk_locked(void);
  * (mk_tour_shots): it is MENU pressed, which Settings asks for, and a chord
  * leaves no MENU press of its own (the Brick test of 1.1.1-rc.3). */
 void mk_tour(bool on);
+/* While its Record a Game is on: the screenshot's chord is the lesson's,
+ * counted and nothing taken. A recording that runs is still ended by it */
+void mk_tour_record(bool on);
 unsigned mk_tour_locks(void);
 unsigned mk_tour_shots(void);
 

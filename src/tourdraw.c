@@ -1006,6 +1006,37 @@ static void shot_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
 	}
 }
 
+/* Record a Game (the same two held): the game plays, the recording's own
+ * pill comes on at the stage's top right as the hold is long enough, and at
+ * the next press it goes and the pop-up of what was saved comes up, by the
+ * loop or by the player's two. Nothing is recorded. */
+static void record_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+{
+	const int ms = tour_record_ms(t, now);
+	float in, out, note;
+
+	zoom(r, 1.0f, now, hk);
+	if (t->done) {
+		in = 1.0f;
+		out = tour_ease(TC_OUT, now, t->done_at, DS_MS_QUICK);
+		note = tour_ease(TC_OUT, now, t->done_at + DS_MS_QUICK, DS_MS_MOVE);
+	} else if (t->moves) {
+		in = tour_ease(TC_OUT, now, t->moved_at, DS_MS_QUICK);
+		out = note = 0.0f;
+	} else {
+		const int tl = tour_loop_time(t, TOUR_RECORD_LOOP_MS, now);
+
+		in = ek(TC_OUT, tl, TOUR_RECORD_ON_AT, DS_MS_QUICK);
+		out = ek(TC_OUT, tl, TOUR_RECORD_OFF_AT, DS_MS_QUICK);
+		note = ek(TC_OUT, tl, TOUR_RECORD_OFF_AT + DS_MS_QUICK, DS_MS_MOVE)
+		       * (1.0f - ek(TC_FADE, tl, TOUR_RECORD_GONE_AT, DS_MS_FADE_OUT));
+	}
+	if (ms >= 0 && in * (1.0f - out) > 0.0f && hk && hk->record)
+		hk->record(hk->ctx, r, STAGE_W - 20.0f + g_ox, 20.0f + g_oy, STANDIN_K, (unsigned)ms,
+		           g_op * in * (1.0f - out));
+	shot_note(r, note);
+}
+
 /* The lock's panel in small, as src/nowplaying_screen.c's lock_panel draws
  * it: the padlock in **accent-ink**, a bar for "Locked" and one for how to
  * open it; at `op`, centered on the stage. The hold that opens it fills the
@@ -1196,6 +1227,10 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 	}
 	if (t->step == TOUR_SHOT) {
 		shot_stage(r, t, now, hk);
+		return;
+	}
+	if (t->step == TOUR_RECORD) {
+		record_stage(r, t, now, hk);
 		return;
 	}
 	if (t->step == TOUR_LOCK) {

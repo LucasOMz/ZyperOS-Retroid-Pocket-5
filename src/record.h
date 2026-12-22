@@ -74,6 +74,18 @@ void record_game_over(void);
 /* "Recording failed", over the launcher's own screen */
 void record_say_failed(void);
 
+/* What this handheld records, for the tutorial: its whole screen, else the
+ * games of the systems in its list, where the card has the encoder */
+typedef enum { RECORD_NONE, RECORD_GAMES, RECORD_SCREEN } record_what;
+record_what record_here(void);
+
+/* The pill in small on the tutorial's stage, `ms` into a recording: its top
+ * right corner at (right, y), `k` of its size, at `op`. Its words and its
+ * picture are kept from frame to frame, and made again as they change;
+ * record_pill_free lets go of them */
+void record_pill_draw(SDL_Renderer *r, float right, float y, float k, unsigned ms, float op);
+void record_pill_free(void);
+
 /* The pill as Diatom draws it, `ms` into a recording, at the top right of
  * the frame being drawn: for a shot. `bar`: as the launcher has it, in its
  * top bar (src/recsign.h). `which`: 0 its first words, 1 that

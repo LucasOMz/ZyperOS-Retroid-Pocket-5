@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "tour_screen.h"
 #include "menukeys_screen.h"
+#include "record.h"
 
 #include "menubutton.h"
 #include "aout_route.h"
@@ -274,9 +275,16 @@ void tour_sheet(void *ctx, SDL_Rect stage, float down)
 	quick_scene(ctx, stage, down);
 }
 
+/* Record a Game's pill on the stage, the recording's own (src/record.h) */
+void tour_record_draw(void *ctx, SDL_Renderer *r, float right, float y, float k, unsigned ms, float op)
+{
+	(void)ctx;
+	record_pill_draw(r, right, y, k, ms, op);
+}
+
 void tour_run(app *a, bool first)
 {
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, saver_pick_draw, tour_sheet,
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, tour_record_draw, saver_pick_draw, tour_sheet,
 	                        saver_demo_picture };
 	tour t;
 	bool saved = false, shown = false, kept[TOUR_CHOICES] = { false };
@@ -314,6 +322,8 @@ void tour_run(app *a, bool first)
 	tour_lang_from(&t, (int)i18n_lang());
 	/* The sticks step where the sticks can be calibrated (the R36S's) */
 	tour_set_sticks(&t, plat_stick_tuning_here());
+	/* Record a Game where this handheld records */
+	tour_set_record(&t, record_here() != RECORD_NONE, record_here() == RECORD_SCREEN);
 	tour_other_from(&t);
 	owns = mk_own_menus();
 	tour_settings(a, at);
@@ -322,6 +332,7 @@ void tour_run(app *a, bool first)
 	while (!t.over && a->running && !want_quit) {
 		uint32_t now;
 
+		mk_tour_record(t.step == TOUR_RECORD);
 		plat_input_poll(&a->in);
 		/* Where the sound goes, and MP4's answers, as menu_run_body follows
 		 * them: a cable or a headset during the tour is heard at once - its
@@ -366,6 +377,8 @@ void tour_run(app *a, bool first)
 			shots = mk_tour_shots();
 			tour_sound(tour_press(&t, TK_SHOT, now));
 		}
+		/* ...and held on, Record a Game's start */
+		tour_sound(tour_record_hold(&t, plat_menu_holds(tour_menu_key(0)), now));
 		/* SELECT and START held together: the unlock lesson's hold */
 		tour_sound(tour_hold(&t, a->in.down[IN_SELECT], a->in.down[IN_START], now));
 		tour_set_music(&t, bgm_count() > 0);
@@ -481,6 +494,7 @@ void tour_run(app *a, bool first)
 	if (other_up) plat_menu_as(mb_stand_in(mk_menu_button()));
 	if (demos) saver_demo_end();
 	mk_tour(false);
+	record_pill_free();
 	tour_draw_free();
 	if (!saved) tour_save(db_dev(), &t);
 	if (t.over && t.skipped && first) tour_skip_message(a);

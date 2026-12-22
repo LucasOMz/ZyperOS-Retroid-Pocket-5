@@ -409,6 +409,48 @@ vi = Giữ %s, rồi nhấn %s để chụp.
 ko = %s를 누른 채 %s를 누르면 찍혀요.
 ru = Удерживайте %s, затем %s: снимок.
 
+[tour.record.title]
+note = The lesson after Take a Screenshot, on a handheld that records: the same two buttons held start a recording of the game, and held again end it. Short, as the other lessons' titles.
+en = Record a Game
+zh-Hans = 录制游戏
+es = Grabar un juego
+pt-BR = Gravar um jogo
+fr = Enregistrer un jeu
+de = Spiel aufnehmen
+ja = ゲームを録画
+it = Registra un gioco
+vi = Quay video trò chơi
+ko = 게임 녹화하기
+ru = Запись игры
+
+[tour.record.line]
+note = Under the title: %s is the two buttons as one, MENU+L1 or FN+L1. Held for a moment they start the recording; a short press of them then ends it. As hotkeys.shot_note. Keep it on one line, about 40 letters.
+en = Hold %s to record, press to stop.
+zh-Hans = 长按 %s 开始录像，短按停止。
+es = Mantén %s: grabar. Pulsa: parar.
+pt-BR = Segure %s: gravar. Aperte: parar.
+fr = Maintenir %s : filmer. Appui : arrêt.
+de = %s halten: filmen. Drücken: Stopp.
+ja = %s 長押しで録画、押すと停止。
+it = Tieni %s: registra. Premi: ferma.
+vi = Giữ %s để quay, nhấn để dừng.
+ko = %s 길게 눌러 녹화, 짧게 눌러 중지.
+ru = Удерж. %s — запись, нажатие — стоп.
+
+[tour.record.note]
+note = Record a Game's second line, on a handheld that records games alone and not its whole screen: which systems' games depends on the handheld. It must not promise every game.
+en = In a game, on some systems.
+zh-Hans = 仅限游戏中，部分系统支持。
+es = En un juego, en algunos sistemas.
+pt-BR = No jogo, em alguns sistemas.
+fr = En jeu, sur certains systèmes.
+de = Im Spiel, bei manchen Systemen.
+ja = ゲーム中、一部のシステムで。
+it = In gioco, su alcuni sistemi.
+vi = Trong trò chơi, ở một số hệ máy.
+ko = 게임 중, 일부 시스템에서 돼요.
+ru = В игре, на некоторых системах.
+
 [tour.lock.title]
 note = The lesson after Take a Screenshot: MENU held with a button locks the handheld on every screen, in a game too (MENU > System > Hotkeys' Lock Screen). Short, as the other lessons' titles.
 en = Lock the Screen
@@ -1241,6 +1283,20 @@ it = Hai premuto %s. Tieni anche %s.
 vi = Đó là %s. Giữ cả %s nữa.
 ko = 그건 %s예요. %s도 함께 누르세요.
 ru = Это %s. Удерживайте ещё и %s.
+
+[tour.wrong.longer]
+note = In Record a Game, its two buttons let go too soon: %s is the two as one, MENU+L1 or FN+L1. In Zyper's bubble, short.
+en = Hold %s longer.
+zh-Hans = 请多按住 %s 一会儿。
+es = Mantén %s más tiempo.
+pt-BR = Segure %s por mais tempo.
+fr = Maintenez %s plus longtemps.
+de = Halte %s länger.
+ja = %s をもう少し長く押して。
+it = Tieni %s più a lungo.
+vi = Giữ %s lâu hơn nhé.
+ko = %s를 더 길게 누르세요.
+ru = Удерживайте %s дольше.
 
 [tour.wrong.chord_key]
 note = In the lock lesson, MENU alone: how the chord goes. The first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L2). One line in his bubble, beside "START: skip": keep it within English's length.

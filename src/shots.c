@@ -4045,7 +4045,7 @@ static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float
 static void shot_tour_draw(app *a)
 {
 	const uint32_t now = 1000000u;
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw, tour_sheet,
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, tour_record_draw, saver_pick_draw, tour_sheet,
 	                        saver_demo_picture };
 	tour t;
 	int at[TOUR_CHOICES];
@@ -4081,6 +4081,11 @@ static void shot_tour_draw(app *a)
 		tour_set_empty(&t, no_games(a));
 		/* The sticks step where the handheld has it, and in its own shot */
 		tour_set_sticks(&t, plat_stick_tuning_here() || t.step == TOUR_STICKS);
+		{
+			const record_what rec = record_here();
+
+			tour_set_record(&t, rec != RECORD_NONE || t.step == TOUR_RECORD, rec == RECORD_SCREEN);
+		}
 		tour_other_from(&t);
 		if (shot_tour_other >= 0) tour_pose_other(&t, shot_tour_other);
 		/* The screensaver's step on a handheld whose clock was never set:
@@ -4123,6 +4128,7 @@ static void shot_tour_draw(app *a)
 		}
 		tour_draw(a->r, &t, now, &hk);
 		td_ids(false);
+		record_pill_free();
 	}
 	if (shot_osd_kind) {
 		levels_shot(shot_osd_kind, shot_osd_val, shot_osd_boost);

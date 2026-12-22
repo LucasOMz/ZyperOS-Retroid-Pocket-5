@@ -571,6 +571,9 @@ EXTRA = {
     # Take a Screenshot: the saved picture's pop-up on the stage; L1 alone
     "tour-shot": ("demo", "PS1", ["--tour", "shot", "2400"]),
     "tour-shot-wrong": ("demo", "PS1", ["--tour", "shot", "3000", "--tour-wrong", "l1", "420"]),
+    # Record a Game: the recording's pill with its words on the stage; let go
+    # too soon is its own answer, which tour-check reads
+    "tour-record": ("demo", "PS1", ["--tour", "record", "2800"]),
     # Lock the Screen: the lock's panel on the dark stage; L2 alone (hold
     # MENU too) and MENU alone (how the chord goes)
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),
