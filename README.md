@@ -167,6 +167,7 @@ Each line has its details in [the guide](docs/guide.md).
 - **Sync:** saves, states and settings the same on your handhelds, your phone and your computer, with no server and no account ([Sync](docs/guide.md#sync)).
 - **Same Buttons** for a game played in turns, and **Player 2 on a friend's phone** in NES games ([Same Buttons](docs/guide.md#same-buttons), [Player 2](docs/guide.md#player-2)).
 - **Link Cable:** Game Boy games linked over Wi-Fi or one USB-C cable ([how](docs/guide.md#link-cable)).
+- **Share Games:** copy games, with their covers and videos, to a friend's handheld over Wi-Fi or one USB-C cable ([how](docs/guide.md#share-games)).
 
 ### Files and updates
 

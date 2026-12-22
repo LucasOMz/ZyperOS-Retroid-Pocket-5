@@ -12,7 +12,7 @@ the reasons behind them.
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
 - [File transfer](#file-transfer), [System Update](#system-update) and [PortMaster](#portmaster)
-- [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
+- [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Share Games](#share-games), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
 
@@ -2494,6 +2494,85 @@ that one from then on; the one in `Saves/` stays as it was.
 
 **Delete Game** with Sync on deletes only the game, its cover and its video:
 its saves and states stay, here and on your other devices.
+
+## Share Games
+
+Share Games copies games from one ZyperOS handheld to another, with their
+covers and videos: to a friend's handheld, or to your own second one. The
+games stay on yours too. Both need this ZyperOS, and nothing else: no
+computer and no account.
+
+**Send one game.** Press **X** on the game and choose **Send to a
+Handheld** in its details.
+
+**Send many.** Open **MENU > Connections > Share Games** and choose
+**Send**. The shelf comes back with **Pick games to send** under the top
+bar. Press **Y** on a game to pick it: a tick shows on its cover, and **Y**
+again takes it off. Pick on as many shelves as you like, up to 48 games; the
+line counts them and their size. **START** sends them. **B** on the home
+leaves without sending.
+
+**Send To** lists the handhelds it finds, each by its name (`Brick 0C11`)
+and the way to it. Choose one with **A**. It says **Asking Brick 0C11**
+until the other one answers.
+
+**On the other one**, on the same Wi-Fi, there is nothing to open: it only
+has to show its home, not a game. A question comes up, **Games from Pixel 2
+7F2A**, with a row for each game and its size, and the room the card has.
+Choose **Take Them**. The cursor starts on **Not Now**, so a press by
+accident takes nothing. With a second card in, **Down** goes to a **Card**
+row, and **Left/Right** pick the card the games go to.
+
+A row can say why a game does not come:
+
+- **Already here**: that handheld has the same game, byte for byte. Nothing
+  is sent.
+- **Another copy here**: it has that game in another version. Its copy
+  stays as it is: Share Games never replaces a file.
+- **No room**: the card is full before that game.
+- **Not taken here**: that handheld has no place for it.
+
+Then both show a row for each game, a tick on each as it lands, the time
+left and the speed. A game is on its shelf, in its system, as soon as it is
+in.
+
+**With no Wi-Fi network around.** On the one that receives, open **Share
+Games** and choose **Receive**: it makes its own Wi-Fi network and shows a
+code of four digits. On the one that sends, that handheld is on the Send To
+list as **Its own network**: choose it, type the code on the number pad and
+press **START**. Both need their Wi-Fi for this (a Wi-Fi adapter in, where
+it is not built in). When they are done, each one's Wi-Fi is as it was. As
+on the Link Cable, four digits are quick to type, not strong: nothing else
+of the handheld answers on that network, and games still come only after
+**Take Them**.
+
+**With a USB-C cable.** Put one USB-C to USB-C cable between the two, open
+**Share Games > Receive** on one and send from the other. There is no code
+and nothing to choose: the other one comes up on the Send To list as
+**USB-C cable**. One handheld powers the other while the cable is in, so
+its battery goes down faster. It works between the same handhelds as the
+[Link Cable](#link-cable)'s cable, not on a Smart Pro. An R36S can only
+give the power, and one of the two has to take it, so two R36Ses cannot
+share over a cable: use Wi-Fi between them.
+
+**What goes.** The game, with every disc and track of it, its cover and its
+video. A BIOS file its system needs goes along when the other handheld
+lacks it, as a row of its own (**BIOS: scph5501.bin**). **Never a save or a
+save state**: the other one starts each game fresh. For your own saves on
+your own handhelds, use [Sync](#sync). Ports, PortMaster and MP4's music,
+audiobooks and videos are not sent.
+
+**Stopping.** **B** on the page asks: **Keep Going** closes the page and the
+games keep moving while you use the shelf, with a mark beside the clock
+that fills as they go (**MENU > Connections > Share Games** opens the page
+again); **Stop After This Game**, on the one that sends, lets the one on
+its way finish; **Cancel Now** stops at once and deletes the half game that
+had arrived. If the two lose each other (out of range, the cable out), the
+page says **Waiting for ...**: what arrived is kept, and it goes on by
+itself when they are back, for ten minutes. A game cannot start while games
+move: starting one asks **Not Now**, **Play After This Game** or **Cancel
+and Play**. Share Games and File Transfer are never on at the same time:
+close one first.
 
 ## Audio
 

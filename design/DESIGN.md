@@ -1682,12 +1682,26 @@ question with three answers or more stays as it is (11.18, 11.36).
   taken, by A or by B, presses (**press**, its slab and its fill to
   confirm-press, 94%), then the panel closes in **exit**; a press during it
   ends it at once.
+- **Rows, where a question lists what it asks about** (2026-12-22; the
+  first is Share Games' offer, 11.88). Between the heading and the answers,
+  with the question's words or in their place: a row for each thing,
+  **list-row** (72) tall, its name at the left in **menu** **text** and what
+  it is at the right in **meta** **text-soft**, both **text-dim** on a row
+  that is not live; a rule in **edge** between two groups of them; a note,
+  one centered line in **meta** **text-soft**. One row can be the cursor's,
+  a choice to turn (the offer's Card): Up and Down reach it, the **accent**
+  fill is on it and on neither answer meanwhile, its words **on-accent**,
+  and Left, Right or A turn it. The answers follow the rows at once. The
+  rows never scroll: a screen lists as many as fit and says how many more
+  there are. Such a question is run by its own screen (`confirm_rows_show`)
+  and is no row of the table.
 
 It is one drawer and one run: `src/ds/confirm.h` lays it out and draws it,
 `confirm_ask` (src/main.c) runs it, a screen names its question and gives
 its words (`cq_text`). `check-confirm` holds the table, the keys and every
-question in every language on the Pixel 2 and the Brick; `--ask NAME` shoots
-any of them (check-i18n-shots' `ask-*`).
+question in every language on the Pixel 2 and the Brick, and the rows on
+the question that lists the most; `--ask NAME` shoots any of them
+(check-i18n-shots' `ask-*`).
 
 
 **MENU's tabs.** MENU is in six tabs, **Games**, **Display**, **Sound**,
@@ -2954,7 +2968,8 @@ it has priority for direct volume or brightness feedback.
   of radius 13.75 round them in **track**, filled clockwise from the top in
   **accent-ink** as far as the upload on its way. Not while its own screen is
   up. *(My pick in the File Transfer 2 lab, 2026-11-06: "A mark in the
-  corner".)*
+  corner".)* Share Games' games behind the shelf have the same mark, the
+  ring as far as they all are (11.88).
 - **A download**, 30 wide, right of the USB plug, while System Update
   downloads or installs behind the screen (11.17), or a Scraper or
   Achievements run goes on behind it (11.19): an arrow down into a tray in
@@ -6235,7 +6250,8 @@ Storage's walk of a card and its repair of the second, File Transfer's
 copies, connected browsers and phones, a Developer Mode SSH session, MP4's
 album covers, Sync while it works (files moving, a folder scanned, a
 pairing open, a game's start waiting on a newer save or a BIOS file: 11.83,
-said by Sync's own pass, so it ends with the work), and music playing
+said by Sync's own pass, so it ends with the work), Share Games while games
+move or this handheld asks another (11.88), and music playing
 (`idle_due`). The rule is one function,
 `long_task_busy` in src/zyperdraw.c, asked by `idle_due` for every screen
 and by the game's SETIDLE; a new job is one more thing it asks, or a
@@ -7822,7 +7838,7 @@ the tiles' style is read off a name.
 | Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (33) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
 | A row of tabs | `src/ds/tabs.c`, `tabs.h` | 11.3's tab row: `ds_tabs_draw` (the L1 and R1 glyphs, the tab on in **label**, the others in **meta** **text-dim**, the move between two), `ds_tabs_bar` (the **accent-ink** bar under the name on), `ds_tabs_turn`, `ds_tabs_p`. A row that goes round (MENU's, the in-game menu's) or one that ends at its first and last tab (Storage's cards, 11.32) |
 | Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
-| A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy) and `confirm_preview` draws one for a shot. `check-confirm` |
+| A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press), and the rows of a question that lists what it asks about (`ds_confirm.rows`, `row_sel`, `ds_confirm_row_h`). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy), `confirm_preview` draws one for a shot, and `confirm_rows_show` draws one with rows for a screen that runs it itself (Share Games' offer). `check-confirm` |
 | Tiles and the list | `src/ds/tiles.c`, `tiles.h` | `ds_tiles_draw`: `DS_TILES_ROW`, `DS_TILES_GRID`, `DS_TILES_LIST`. In `src/main.c`, `tiles_show` takes the style as the panel's kind (`PANEL_TILES`, `PANEL_TILES_GRID`, `PANEL_LIST`) and each tile's mark. |
 | The grid | `src/gamegrid.c`, `gamegrid.h`; the rule `src/gridrule.c`, `gridrule.h` | 11.47: the shape from the art, the cells, the covers in them, the band; `check-gridrule` |
 | The focus | `src/ds/focus.c`, `focus.h`; its pixels `src/focusgeo.c`, `focusgeo.h` | 3.5's Highlight on the home and the shelves: `ds_focus_marks_of` (what a choice draws for a cover or a still), `ds_focus_tile` (the focused item grown on whole pixels, or on its way), `ds_focus_ring`, `ds_focus_ring_in`, `ds_focus_bar`, `ds_focus_hairline`, `ds_focus_dim`, `ds_focus_sheen`, `ds_round_ring`, the glide's weights (`ds_focus_weights`); `ui_lift_focus` in `src/ui.c`. `check-focusgeo` holds the pixels to the Pixel 2's filter. |
@@ -13261,3 +13277,368 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 **Checks.** `portal/test/notify.test.js` (the news, the marks, the language, a
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
+
+### 11.88 Share Games
+
+*(My picks in the Share Games lab, 2026-12-16: Connections, and a game's
+details; the name Share Games; the shelf, in a pick mode; Asks on its home;
+Receive makes it; The game and its art; Keep the one there; A row for each
+game; They go along; A Card row in the offer. And 2026-12-22: the system
+sends for the Files app, and the USB-C cable has no side to choose. Built,
+and held on a computer by the checks at the end; the receiver's own network
+and the cable wait for two handhelds, and the Files app's part is planned:
+**Not yet**, below, says which.)*
+
+Games, with their covers and videos, copied from one ZyperOS handheld to
+another: a friend's, or the player's own second one. Copies only: a game
+sent stays on the one that sends. Both run this ZyperOS, and nothing else
+is needed, no computer, no account, no router. Three ways, and the player
+chooses none of them: the same network, the receiver's own network with a
+code of four digits, or one USB-C cable between the two. Each handheld is
+named as on the Link Cable (11.72): "Pixel 2 7F2A", "Brick 0C11". The
+engine of both ends is `src/share.c` (`src/share.h`'s first comment tells
+what the two say to one another), the screens `src/share_screen.c`, the
+cable `src/sharecable.c`.
+
+**Where.** MENU > Connections > **Share Games**, after Sync: both are
+between the player's handhelds. The row has no value until games move, then
+it says how far: Sending 41%, Receiving 41%, or Waiting while the other one
+is out of reach; A on it then opens their page. With no radio, no network
+and no cable's ends the row stays, dead, saying Needs Wi-Fi (12's one name
+for no network), and A says what it needs: "Share Games needs Wi-Fi: plug in
+a Wi-Fi adapter." And in a game's details (X on a game): **Send to a
+Handheld**, over Delete Game, which stays last. It is on every game but a
+port, PortMaster's entry, Splore's, a folder and what MP4 plays: A opens
+Send To with that one game.
+
+**The Share Games page.** Two tiles, as the USB question's (11.18): **Send**
+(`UI_GLYPH_SEND`, a handheld upright with an arrow out of it) over "Games to
+another handheld.", and **Receive** (`UI_GLYPH_RECEIVE`, the arrow into it)
+over "Games from another handheld." Under them, in **meta**, "One sends and
+the other receives. Both need this ZyperOS."; the hints are the tiles' own,
+"Move", "Choose" and "Close". Send closes MENU and puts the shelf in its
+pick mode; Receive opens its page.
+
+**The shelf in pick mode** *(my pick: The shelf, in a pick mode, not a list
+of names by system: a game is found where it always is, by its cover)*. The
+home and the shelves are as they are, in every view. On a system's shelf
+**Y** ticks the game under the cursor, and Y again takes the tick off; A
+does the same on a game and opens a folder as ever; X, which has no details
+to open here, only plays **deny**.
+
+- **The tick** is an art badge (11.1, `AB_PICKED`): the badge's disc at the
+  art's top left with a tick in it, on every picked cover in sight, in
+  Covers, the grid and the list.
+- **The pill** is under the top bar, a **section** under the **header**,
+  centered: **line-label** (64) high, a **surface** slab in an **edge** ring
+  of **frame**, Send's mark at **line-meta** (40) in **text-soft**, a
+  **hint-gap** from its words in **meta** **text**, a **grid-gap** at both
+  ends. "Pick games to send" with none, then "3 picked · 412 MB": the size
+  is the games with their covers and videos, what would go.
+- **The foot** is three hints: **Y** Pick (Unpick on a picked game),
+  **START** Send, **B** Back.
+- START opens Send To; with nothing picked it plays **deny**. B on the home
+  leaves pick mode and forgets the picks; on a shelf B goes back to the
+  home as ever, the picks kept, so games of several systems go in one send.
+- One send takes 48 games (`SHARE_GAMES`, the offer's list): the next pick
+  says "One send takes 48 games at most." in the pop-up pill (11.77). What
+  cannot be sent says "This one cannot be sent." there. The picks are kept
+  until the games went: a Not Now on the other one comes back to them.
+
+**Send To.** The Link Cable's panel (11.72, `src/linkpanel.c`) while nobody
+has answered: "Looking for a handheld" in **title**, "On the other one:
+ZyperOS on its home," and "on this Wi-Fi." in **meta** **text-soft** ("on
+this network." on a network that is not a Wi-Fi's: a phone's USB tethering,
+a wired link), the dots, **B** Back. Where this handheld has the cable's
+ends, a third line: "Or on a USB-C cable: Share Games, then Receive." With
+no radio and no network, the cable alone: "Put a USB-C cable between the
+two handhelds." and "On the other one: Share Games, then Receive." With
+none of the three it says, and stops there, "Join a Wi-Fi network on both
+handhelds first."
+
+Once one answers, a menu panel (11.3) of the standard width: a row for each
+handheld, its name and at the right the way to it, **Wi-Fi**, **USB-C
+cable** or **Its own network**; then a rule and two notes, "Looking for
+more" and what would go, "3 games · 1.2 GB". Up and Down move, A chooses. It
+asks who is there once a second, and a handheld not heard for 3 s leaves
+the list (`SHARE_SEEN_MS`). A scan for the networks handhelds made of their
+own runs every 3 s while the page is up (the Link Cable's pace,
+`src/ownnet.h`); only a network that carries a handheld's name in the Link
+Cable's form is a row.
+
+**Asking.** "Asking Brick 0C11" with the dots, what to do on the other one
+and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. A
+no says "Brick 0C11 said Not Now.", silence "Brick 0C11 did not answer.",
+and both come back to the list.
+
+**Receive.** The same panel: "Waiting for games", "This one is Brick 0C11,
+on Casa 5G." (the name the sender looks for and the network to be on; "on
+this network." where it has no name), "On the other one: Share Games, then
+Send.", the dots, **B** Stop. A handheld on its home already listens on a
+network (below), so there the page only says where it is; it is for the two
+other ways: with no network it makes its own, and it is where the cable is
+listened on. An offer that comes in opens its question over the page; after
+Not Now the page waits on.
+
+**The offer** *(my pick: Asks on its home. Nothing to open on the one that
+receives.)* is the question with two answers (11.3) with its rows: heading
+"Games from Pixel 2 7F2A", no words of its own, since the rows say it.
+
+- **A row for each game**: its name and, at the right, its size, both live;
+  or, dead, why it does not come: **Already here**, **Another copy here**,
+  **No room**, **Not taken here**; **Checking** while the two handhelds
+  compare their copies. A BIOS file that goes along is a row too, "BIOS:
+  scph5501.bin" with "For PlayStation".
+- **Four rows at most** (three with a Card row), the last one then "And 3
+  more": the panel never scrolls under a question that came by itself.
+- **The Card row** *(my pick: A Card row in the offer)*, on a handheld with
+  a second card in: a rule, then **Card** with System Card or Second Card
+  (12's names). Up and Down reach it, the focus fill on it and none on the
+  answers meanwhile; Left, Right or A turn it over. It starts on the System
+  Card.
+- **The room**, a note under the rows: "1.2 GB · 9.8 GB free here", what
+  would come and what the card has; "free on that card" with a Card row,
+  following the card picked.
+- **The answers**: **Not Now** on the left, the cursor on it and B giving
+  it, and **Take Them**. Anyone on the network can ask, so a press meant
+  for the shelf says no. Take Them plays **deny** while a row is Checking
+  and when nothing would come. MENU is Not Now. The one that sends gone,
+  the question closes by itself.
+
+**The page while games move** *(my pick: A row for each game)*, the same
+on both ends, on the ground with Zyper beside its heading (the page frame,
+section 15):
+
+- **The heading** "Sending to Brick 0C11" or "From Pixel 2 7F2A", and under
+  it the way's mark (the Wi-Fi's, or the USB plug on the cable), the time
+  left and the way: "about 4 min · Wi-Fi", "less than a minute · USB-C
+  cable". On the receiver's own network the way is "Its own network" there
+  and "Brick 0C11's network" on the one that sends.
+- **The rows**, **line-menu** (56) apart, five in sight, the window keeping
+  the one that moves in its middle, a more mark over or under it (`ds_more`):
+  the name in **menu** **text**, and at the right in **meta** **text-soft**
+  its size; on the one that moves, a bar **scale-min-w** (192) long and
+  **bar** (8) high, **track** filled in **accent-ink**, before the bytes
+  that are in; a tick at **mark-line** (36) in **accent-ink** before the
+  size of one that is in. Dead, in **text-dim**: Already there, Another copy
+  there (here, on the receiver), No room, Not taken here, and Stayed after a
+  stop. A BIOS file the other one has is no row.
+- **A bar for them all** under the rows, the page's width and twice
+  **focus-bar-h** high.
+- **The line over the keys**: the game on its way and the speed, "Ember
+  Vale · 2.9 MB/s". **B** Close in the foot.
+- **Held.** No byte for 6 s (`SHARE_HELD_MS`, the Link Cable's time for a
+  lost link) and the other one is out of reach: under the heading a clock
+  and "Waiting for Brick 0C11", the bars in **warning**, the line "The part
+  it has stays. It goes on from there." ("The part here stays." on the
+  receiver). The part stays on the card; the one that sends asks again
+  every 2 s and goes on from the byte kept, for the 10 minutes File
+  Transfer's page would (11.23), then gives up. Back, the line says "Going
+  on from 753 MB" for 3 s.
+- **The end.** "Sent to Brick 0C11", or "Stopped: 1 of 3 sent" with "412 MB
+  · the rest stayed"; on the receiver "2 games are in" or "Nothing new
+  came". A tick and the bytes under the heading, and the line "The games
+  stay on this one too." or "They are on the shelves now." A or B closes.
+
+**B while games move** asks in 11.23's three tiles, over the page: heading
+**Games are still moving**, "Sending Ember Vale" under the rule, **Keep
+Going** (`UI_GLYPH_ARROWS`, "They move behind the shelf."), **Stop After
+This Game** (`UI_GLYPH_FINISH`, "Nothing new starts.") and **Cancel Now**
+(`UI_GLYPH_CANCEL`, "The part there is deleted."; on the receiver "The part
+here is deleted."). B is Keep Going. The one that receives has Keep Going
+and Cancel Now alone: only the one that sends can say which game is its
+last. MENU keeps them going and goes to the shelf, as from anything.
+
+**Behind the shelf** the top bar has File Transfer's mark (11.12), its ring
+swept as far as the games are, and MENU's row says the same; A on the row
+opens the page again. Each game is on its shelf as it lands. The end is the
+pop-up pill (11.77) on the home, Send's mark and "Sent to Brick 0C11", or
+Receive's and "2 games from Pixel 2 7F2A".
+
+**The rules.**
+
+- **Never in a game.** A game takes the loop that moves the files, as with
+  File Transfer (11.23), so a handheld in a game answers nobody and is on
+  nobody's list.
+- **Who listens, and when.** A handheld answers "who is there" while its
+  home shows and it is on a network: a Wi-Fi network joined or any other it
+  has a way out on, as Sync judges it (11.83). On its own network and on
+  the cable it listens while Receive is open, and no longer. Never while it
+  sends, and never while File Transfer is on.
+- **One server.** The receiving end is File Transfer's server, opened for
+  the share alone, and a process has one, with one hotspot. So Share Games
+  and File Transfer are never on together: Send and Receive say "Close File
+  Transfer first.", and File Transfer says "Games are moving already."
+  while games are offered or move or Receive's network is up.
+- **Auto Off waits** while games move and while this one asks another
+  (11.38). Not for an offer that waits for its answer here: another
+  handheld asking does not keep this one on.
+- **A game's start asks first** while games move, in the same tiles: **Not
+  Now** ("Back to the shelf. The games keep moving."), **Play After This
+  Game** ("Finishing Ember Vale" with the dots, then the game) or **Cancel
+  and Play**; on the one that receives, Not Now and Cancel and Play. With
+  nothing moving the game starts: an offer still on its way in is let go,
+  and a network Receive made ends first.
+- **What goes, and what never does** *(my pick: The game and its art)*. A
+  game's files are found by Delete Game's rule (11.31), read the other way
+  (`src/sendplan.h`), and two of its kinds go: the game, a disc's tracks
+  and a set's discs with it, and its art, the cover and the video. **Never
+  a save and never a state**, and no switch for them: the other one starts
+  each game fresh. A player's own saves on a second handheld are Sync's
+  (11.83). No Ports, nothing of PortMaster's, nothing MP4 plays.
+- **Keep the one there** *(my pick)*. A game the other card has at the same
+  sizes is summed on both ends: the same sums are **Already here** and
+  nothing is sent. Any other copy of it is **Another copy here** and stays
+  exactly as it is. Nothing on the other card is ever replaced.
+- **BIOS files go along** *(my pick)*: the ones the picked games' systems
+  read (systems.cfg's lists), which this card has in Bios and the other one
+  lacks, each a row of the offer, placed in its Bios folder.
+- **Room first.** Games are taken in the order sent while the card's room
+  holds, with File Transfer's 100 MB kept free (`HARE_RESERVE`); the rest
+  say No room before anything moves.
+
+**The three ways.** The player picks a handheld, never a way: Send To says
+which way leads to each.
+
+- **The same network.** Both on one Wi-Fi (or any one network). The one
+  that receives only has its home showing: it is on Send To's list as
+  "Wi-Fi", and the question comes over its home.
+- **Its own network** *(my pick: Receive makes it)*. With no network, the
+  one that receives opens Share Games > Receive, which makes a Wi-Fi
+  network under its own name (`ZyperOS-Share-Brick 0C11`, the Link Cable's
+  way with a prefix of its own, so neither lists the other's): "Making its
+  own network", then "No Wi-Fi network here: this one made its own.", the
+  code in **title** **accent-ink**, tabular (`4821`), "This one is Brick
+  0C11." and "On the other one: Send, then this code." The one that sends
+  sees it on Send To as "Its own network"; A opens the number pad (11.5),
+  "Code shown on Brick 0C11", and START with the four digits joins:
+  "Joining Brick 0C11" with the dots, **B** Stop. A wrong code and a
+  handheld gone look the same to the Wi-Fi, so after the Link Cable's 30 s
+  it says "Could not join. Check the code and try again." The join is for
+  the share alone: never saved, and at the end each handheld's Wi-Fi is as
+  it was, the one that made the network saying "Bringing the Wi-Fi back"
+  while it stops. The network ends with the Receive page, or with the
+  games that came over it.
+- **A USB-C cable** *(my pick, 2026-12-22: no side to choose)*. The Link
+  Cable asks Host or Join, since the cable gives each end a job (11.72:
+  the end that gives power must act first). Here each end reads its own
+  job from its port while Send To or Receive is open: the end whose port
+  gives power meets the other one as the Link Cable's Join does, the end
+  that is fed answers as its Host does, and an end with nothing on its
+  port waits. So the pages are opened in either order and the cable put in
+  either way round, and it comes up by itself. Up, the one that receives
+  says "This one is Pixel 2 7F2A, on the USB-C cable.", and it is on Send
+  To as "USB-C cable". The cable stays up for the games that began on it,
+  not past their end; out, the games are held, and they go on when it is
+  back. Leaving undoes what was done on the port and nothing else. The
+  handhelds are the Link Cable's (the profile's `link_cable`): not the
+  Smart Pro, and an R36S's port only gives power, so two R36Ses have no
+  cable between them. What is on the port must be a ZyperOS handheld: a
+  phone that shares its network is asked about on the shelf (11.36), never
+  joined from here, and a computer's cable is never said to be up.
+
+**What a handheld that lies cannot do.** The other end is someone else's
+handheld, and on a Wi-Fi anyone can send what a ZyperOS sends. So nothing
+is done on the sender's word:
+
+- **An offer is a list, and this handheld judges it.** Where each file
+  would land is made of this handheld's own names, never of a path the
+  list gives.
+- **A game lands in a game system's folder, and nowhere else**: a folder
+  that is a system's here, and never Ports', PortMaster's, a system that a
+  program of its own runs, or MP4's, whose folders hold what the launcher
+  starts. In it, no name that begins with a dot and no list the launcher
+  reads itself; of art, only a finished cover or video.
+- **A BIOS file's name must be one a system lists**, exactly. Bios holds a
+  player's own programs too (PICO-8's), and no share writes one.
+- **A row with no place here is Not taken here**, whole, and the rest of
+  the offer goes.
+- **Nothing is replaced.** A file that is there with other bytes stays.
+- **Nothing is accepted that was not taken**, at any path or size. The
+  server opened for a share gives no page, no listing and no download, and
+  deletes, renames and makes nothing: it takes the files of that offer, at
+  the sizes offered, from the one who was told yes.
+- **A transfer needs Take Them.** Nothing is written before it, the cursor
+  starts on Not Now, and an offer nobody took is closed with its server.
+- **The code of four digits keeps nobody out who wants in.** It is quick to
+  type, my choice on the Link Cable (11.72), and someone near can find it.
+  So while Share Games has the radio for itself (its own network up, or on
+  another's, or looking for one: `share_holds_radio`), Developer Mode's SSH
+  over Wi-Fi and zyperos.local stop, as on the Link Cable's network, and
+  come back after. What a stranger on that network gets is the question,
+  and Not Now.
+
+**Plain files** *(2026-12-22: the system sends for the Files app; planned,
+see Not yet)*. Files' Send to a Handheld gives the system the items the
+player marked, and the system does the rest with the screens above: Send
+To, the offer, the page. An item lands where it was: one in a place File
+Transfer shows (Roms, Music, Audiobooks, Videos, Menu Music, Saves, the
+Second Card when both have one in) goes to the same place and path on the
+other card, and anything else to a folder **Received** at the card's top,
+under the item's own name. Nothing is sent from the system's own folders,
+and no state. The receiving handheld says where a file may land, as for a
+game, and a file that is there with other bytes is never replaced.
+
+**The words.** The pages say "handheld", never a model, since the other one
+can be any; a handheld's own name is a name and stays as it is. The other
+handheld is "the other one", this one "this one". The answers are **Take
+Them** and **Not Now**, never Yes and No: the answer says what happens.
+Games are "sent" on the one that sends and "in" on the one that receives
+("2 games are in"), "there" and "here" the same way (Already there, Already
+here), and what did not go "Stayed". A count and a size are joined by " · "
+(12). BIOS, USB-C and ZyperOS are names in every language; Wi-Fi is WLAN in
+German. The words are `res/strings/share.txt`.
+
+**Motion and sound.** Every page opens and closes as a panel does (8.2,
+**move** and **exit**); the offer's focus fill glides between its answers in
+**quick**; the dots step every 300 ms (11.72's panel); the pop-up pill is
+11.77's. A bar is drawn where the bytes are, with no motion of its own.
+Wood's sounds: **accept** on A, on a pick, and as an offer comes up; **back**
+on B, on Not Now, on a pick taken off, and at an end where nothing came;
+**deny** on what cannot be done; **reward** when the games are sent or in,
+on the page or with the pop-up.
+
+Host shots (`--share KIND`): the page `page`, `page-receive`; the pick mode
+`pick-none`, `pick`, `pick-full`, `pick-not-this`; Send To `to-looking`,
+`to-looking-net`, `to-looking-cable`, `to-looking-cable-only`, `to-list`,
+`to-list-cable`, `to-joining`, `asking`, `said-no`, `no-answer`,
+`join-failed`; Receive `receive`, `receive-net`, `receive-starting`,
+`receive-own`, `receive-cable`, `receive-cable-wait`, `own-failed`; the
+offer `offer`, `offer-card`, `offer-more`, `offer-refused`; the page while
+games move `sending`, `sending-held`, `sending-back`, `sending-cable`,
+`sent`, `stopped`, `receiving`, `receiving-held`, `receiving-cable`,
+`received`, `received-one`, `nothing`; the tiles `still-sending`,
+`still-receiving`, `before-game`, `finishing`; what a page says when it
+cannot, `needs-wifi`, `wifi-first`, `busy-transfer`, `busy`; the pop-ups
+`popup-sent`, `popup-from`; and MENU's row, `--menu "Share Games"` with
+`value-sending`, `value-receiving`, `value-waiting` or `value-needs-wifi`.
+
+**Checks.** `check-sendgame`: a game's files as they are sent (a cartridge,
+a disc set, a loose `.cue` with its tracks, each with its cover and video),
+what stays, and each file to File Transfer's real server to the byte.
+`check-share`: both ends over two scratch cards on a computer's loopback,
+the finding, the offer and each row's judging, Not Now, Take Them, every
+file taken there to the byte and nothing else accepted, a break going on
+from the byte kept, Stop After This Game and Cancel Now. `check-sharecable`:
+the cable's two ends on two made-up handhelds with a fake port each, the
+pages in either order and the plug either way round, the cable out and
+back, a port that powers something that is no handheld, a computer on the
+fed end, two R36Ses. `check-share-screens`: the real launcher in desk mode
+as each end against the other's stand-in, from a game's Send to a Handheld
+to "Sent to Brick 0C11" and from the offer over the home to "1 game is in",
+the files byte for byte and the game on its shelf. `check-confirm`: the
+question's rows, on the offer with the most rows it shows. `check-menus`:
+MENU's row under Sync with its values, and the details' row over Delete
+Game. The same-network way needs no handheld to try: two Simulators on one
+network (docs/qemu.md, "Two VMs on one network").
+
+**Not yet.** What only two handhelds show has not been shown: the
+receiver's own network (the Simulator has no Wi-Fi adapter) and the USB-C
+cable (it has no USB), and with them the speed of each way and a second
+card that receives. A cable put back with the other end giving the power,
+which two Pixel 2s can do, gives the two other addresses, and games held
+halfway then wait: the screen does not tell the engine the new address yet.
+Plain files are planned: the launcher's entry that takes the Files app's
+items, and the offer's words for them ("Files from ..."), are not built.
+The words are English alone until the nine other languages are in, and
+their i18n shots with them.
