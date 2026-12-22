@@ -99,6 +99,35 @@ static bool rel_ok(const char *rel)
 	return true;
 }
 
+/* A path as a link spells it: every byte but letters, digits and -_.~ */
+static void url_enc(const char *s, char *out, size_t n)
+{
+	static const char hex[] = "0123456789ABCDEF";
+	size_t o = 0;
+
+	for (; *s && o + 4 < n; s++) {
+		unsigned char c = (unsigned char)*s;
+
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+		    c == '-' || c == '_' || c == '.' || c == '~') out[o++] = (char)c;
+		else { out[o++] = '%'; out[o++] = hex[c >> 4]; out[o++] = hex[c & 15]; }
+	}
+	out[o] = '\0';
+}
+
+/* A page path as this file keeps them, as the names are, to its place on
+ * this card. xfer_resolve decodes what it is given, so the path is spelled
+ * as a link spells it first: a "%" in a name is the name's own, never an
+ * escape's. */
+static bool page_resolve(const char *page, char *abs, size_t n)
+{
+	char enc[3 * (REL_MAX + 64) + 8];
+
+	if (strlen(page) >= REL_MAX + 64) return false;
+	url_enc(page, enc, sizeof enc);
+	return xfer_resolve(enc, abs, n);
+}
+
 /* Fields of a tab-separated line, in place: how many */
 static int fields(char *line, char **out, int max)
 {
@@ -346,7 +375,10 @@ static void decide(void)
 		char dir[REL_MAX + 64];
 		const char *rest;
 
-		f->take = f->in = f->asked = f->has_here = f->has_there = false;
+		/* The sender's sum of a file stays, once it gave it: the file is
+		 * its own, whichever card this one is judged against, and it
+		 * answers for each file once */
+		f->take = f->in = f->asked = f->has_here = false;
 		f->dest[0] = f->abs[0] = '\0';
 		if (!strcmp(f->root, "bios")) {
 			snprintf(f->dest, sizeof f->dest, "bios/%s", f->rel);
@@ -358,7 +390,7 @@ static void decide(void)
 			    snprintf(f->dest, sizeof f->dest, "%s/%s", dir, rest) >= (int)sizeof f->dest)
 				f->dest[0] = '\0';
 		}
-		if (!f->dest[0] || !xfer_resolve(f->dest, f->abs, sizeof f->abs)) f->abs[0] = '\0';
+		if (!f->dest[0] || !page_resolve(f->dest, f->abs, sizeof f->abs)) f->abs[0] = '\0';
 	}
 	for (i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
@@ -392,7 +424,7 @@ static void decide(void)
 			    strlen(launch) + 1 + strlen(R.keys[i].file) < sizeof launch) {
 				strcat(launch, "/");
 				strcat(launch, R.keys[i].file);
-				there = xfer_resolve(launch, abs, sizeof abs) && exists_as(abs, &have);
+				there = page_resolve(launch, abs, sizeof abs) && exists_as(abs, &have);
 			}
 			if (!there && !any) r->kind = SG_NEW;
 			else if (all && sizes) r->kind = SG_CHECKING;
@@ -696,7 +728,7 @@ static bool folders_for(const sfile *f)
 
 	if (!slash) return false;
 	snprintf(path, sizeof path, "%.*s", (int)(slash - f->dest), f->dest);
-	if (!xfer_resolve(path, root, sizeof root)) return false;
+	if (!page_resolve(path, root, sizeof root)) return false;
 	at = strlen(root);
 	snprintf(path, sizeof path, "%s", f->abs);
 	for (char *p = path + at + 1; (p = strchr(p, '/')); p++) {
@@ -982,21 +1014,6 @@ int share_near_list(share_near *out, int max)
 
 /* ---- a small blocking HTTP client, on the send's thread -------------------- */
 
-static void url_enc(const char *s, char *out, size_t n)
-{
-	static const char hex[] = "0123456789ABCDEF";
-	size_t o = 0;
-
-	for (; *s && o + 4 < n; s++) {
-		unsigned char c = (unsigned char)*s;
-
-		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-		    c == '-' || c == '_' || c == '.' || c == '~') out[o++] = (char)c;
-		else { out[o++] = '%'; out[o++] = hex[c >> 4]; out[o++] = hex[c & 15]; }
-	}
-	out[o] = '\0';
-}
-
 static int connect_to(const char *addr, int port)
 {
 	struct sockaddr_in a;
@@ -1053,9 +1070,9 @@ static int http(const char *method, const char *path, const void *body, size_t b
                 int fd, long long off, long long len, char *out, size_t outn)
 {
 	static char buf[1 << 16];
-	char head[1024];
+	char head[1024], *reply = buf, *big = NULL;
 	int s = connect_to(S.addr, S.port), status = -1, hn;
-	size_t got = 0;
+	size_t got = 0, cap = sizeof buf;
 	ssize_t r;
 
 	if (out && outn) out[0] = '\0';
@@ -1085,12 +1102,18 @@ static int http(const char *method, const char *path, const void *body, size_t b
 			pthread_mutex_unlock(&S.mu);
 		}
 	}
-	/* The reply, whole: a status line, headers, a body to the end */
-	while (got + 1 < sizeof buf && (r = recv(s, buf + got, sizeof buf - 1 - got, 0)) > 0) got += (size_t)r;
-	buf[got] = '\0';
-	if (sscanf(buf, "HTTP/1.%*d %d", &status) != 1) { status = -1; goto out; }
+	/* The reply, whole: a status line, headers, a body to the end. An
+	 * answer to an offer of many files is longer than a file's chunk: room
+	 * for all the caller takes, and the headers. */
+	if (out && outn + 2048 > cap) {
+		cap = outn + 2048;
+		if (!(reply = big = malloc(cap))) goto out;
+	}
+	while (got + 1 < cap && (r = recv(s, reply + got, cap - 1 - got, 0)) > 0) got += (size_t)r;
+	reply[got] = '\0';
+	if (sscanf(reply, "HTTP/1.%*d %d", &status) != 1) { status = -1; goto out; }
 	{
-		char *c = strstr(buf, "Set-Cookie: hare="), *e = strstr(buf, "\r\n\r\n");
+		char *c = strstr(reply, "Set-Cookie: hare="), *e = strstr(reply, "\r\n\r\n");
 
 		if (c) {
 			c += 17;
@@ -1099,6 +1122,7 @@ static int http(const char *method, const char *path, const void *body, size_t b
 		if (out && outn && e) snprintf(out, outn, "%s", e + 4);
 	}
 out:
+	free(big);
 	close(s);
 	return status;
 }

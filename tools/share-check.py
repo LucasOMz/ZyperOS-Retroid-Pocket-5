@@ -74,6 +74,7 @@ def card_a(card):
     put(g / 'Lumen Drift.gba', 200_000, seed='lumen')
     put(g / 'Sky Tide.gba', 250_000, seed='sky-ours')
     put(g / 'Big Harbor.gba', 24 * 1024 * 1024 + 777)
+    put(g / '100% Orange Juice + 50%25.gba', 20_000)
     p = card / 'Roms' / PS1 / 'Ember Vale'
     sheet = 'FILE "Ember Vale.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'
     put(p / 'Ember Vale.cue', data=sheet.encode())
@@ -155,6 +156,7 @@ GAMES = {
     'sky': f'{GBA}:GBA:Sky Tide.gba:Sky Tide',
     'big': f'{GBA}:GBA:Big Harbor.gba:Big Harbor',
     'ember': f'{PS1}:PS1:Ember Vale/Ember Vale.cue:Ember Vale',
+    'orange': f'{GBA}:GBA:100% Orange Juice + 50%25.gba:100% Orange Juice',
 }
 
 
@@ -313,6 +315,22 @@ def main():
         time.sleep(0.3)
         left = [p for p in b.rglob('*') if p.name.endswith('.part') or p.name == 'Big Harbor.gba']
         check(not left, f'and the part there is deleted: {left}')
+        serve.stop()
+        send.stop()
+
+        print('the Card row changed while a game is Already here, and a percent sign in a name:')
+        a, b, serve, send = pair(base, 'again', ['lumen', 'moss', 'orange'])
+        rows = rows_of(asked(serve) or [])
+        check(rows.get('Lumen Drift', ('',))[0] == 'same', f'judged once: {rows}')
+        serve.say('card 1')
+        rows = rows_of(asked(serve) or [])
+        check(rows.get('Lumen Drift', ('',))[0] == 'same' and rows.get('Moss Knight', ('',))[0] == 'new',
+              f'and judged again for the other card, with the sums the sender gave: {rows}')
+        serve.say('take')
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+        name = f'Roms/{GBA}/100% Orange Juice + 50%25.gba'
+        check(end and end[-1] == 'end\tdone' and (b / name).is_file() and sha(b / name) == sha(a / name),
+              f'a game with a percent sign in its name lands under that name: {end and end[-1]}')
         serve.stop()
         send.stop()
     print('check-share: ' + ('passed' if not fails else f'{fails} failed'))

@@ -7,7 +7,8 @@
  * It listens (ZYPEROS_SHARE_PORT, else SHARE_PORT) and prints a line at each
  * change: "stage NAME", and while an offer is asked "row KIND STATE BYTES
  * TITLE" for each row and "take BYTES FREE", and "landed FOLDER FILE" as a
- * game is in. A line on stdin is its player or the network: "take", "no",
+ * game is in. A line on stdin is its player or the network (what it shows
+ * is said again after each): "take", "no",
  * "card N", "close", "cut" (every connection ended, as a network that went
  * ends them), "away" and "back" (nothing answered meanwhile, as a handheld
  * out of range). No SDL. */
@@ -127,6 +128,8 @@ int main(int argc, char **argv)
 			if (strstr(b, "cut")) cut_all();
 			if (strstr(b, "away")) away = true;
 			if (strstr(b, "back")) away = false;
+			/* What it shows now, said again after each line */
+			said[0] = '\0';
 			fflush(stdout);
 		}
 	}

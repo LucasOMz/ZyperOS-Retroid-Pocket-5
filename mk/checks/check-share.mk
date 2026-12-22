@@ -7,7 +7,8 @@ CHECKS += check-share
 #| there to the byte and nothing it did not take accepted (another path, another size, a listing,
 #| a download, a delete, the page; a wrong token), a game on its shelf as each one lands, a
 #| connection cut halfway going on from the byte kept, Stop After This Game and Cancel Now (its
-#| part deleted there)
+#| part deleted there), the Card row changed while a game is Already here, and a game with a
+#| percent sign in its name
 
 SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)
