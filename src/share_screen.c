@@ -33,6 +33,7 @@
 #include "sendplan.h"
 #include "share.h"
 #include "share_screen.h"
+#include "sharecable.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
 #include "taskhold.h"
@@ -60,6 +61,12 @@
  * says of itself (its folder, a BIOS file's name), and an offer with a row
  * that has no place here cannot be taken at all. */
 #define SHARE_ENGINE_PLACES 0
+/* 1 once src/share.h has share_recv_addr (the address an offer came from):
+ * the receiving end then knows the games that come over the USB-C cable by
+ * their sender's address. Until then it knows them only where the cable is
+ * the one way in; on a network too, its page says Wi-Fi for games the cable
+ * brought, and the cable is held for them all the same. */
+#define SHARE_ENGINE_ADDR 0
 
 /* ---- what is kept between passes ----------------------------------------- */
 
@@ -81,7 +88,7 @@ static struct {
 } P;
 
 /* How the games move, for the word under the heading */
-typedef enum { WAY_WIFI, WAY_OWN, WAY_THEIRS } share_way;
+typedef enum { WAY_WIFI, WAY_OWN, WAY_THEIRS, WAY_CABLE } share_way;
 
 static struct {
 	app *a;
@@ -107,6 +114,16 @@ static struct {
 	bool looked;                /* a scan began: the radio is put back at the end */
 	bool joined;                /* on the other one's own network */
 	share_way way;
+	/* The USB-C cable between the two (src/sharecable.h) */
+	bool cable_flow;            /* Send's pages are open: with Receive's, the ones that use it */
+	bool to_page;               /* Send To is looking: it is told the cable's other end */
+	char cable_other[SHARECABLE_ADDR_MAX];   /* the other handheld's address on it while it is up */
+	char send_addr[SHARECABLE_ADDR_MAX];     /* where the games that go were sent */
+	unsigned cable_ups;         /* how often it had come up when the engine was last told */
+	int cable_st;               /* its state as last said in the log */
+	bool recv_began;            /* an offer is in, or its games come */
+	bool recv_cable;            /* ...and the cable was up as it came: held until it ends */
+	bool recv_on_cable;         /* ...and it came over it */
 	/* "Going on from": until when, and from where */
 	unsigned note_until;
 	unsigned long long note_from;
@@ -415,10 +432,86 @@ static void send_net_end(void)
 	G.joined = G.looked = false;
 }
 
+/* ---- the USB-C cable ------------------------------------------------------ */
+
+/* One cable between the two handhelds is a third way beside a shared Wi-Fi
+ * and the receiver's own network (src/sharecable.h): nothing to choose, each
+ * end's port finds its job while Send's pages or Receive's page are open,
+ * and for as long as games that began on it move. */
+static sharecable g_cable;
+
+static bool cable_can(void) { return !G.shot && sharecable_port_can(); }
+
+static bool cable_want(void)
+{
+	if (G.shot) return false;
+	return G.cable_flow || G.recv_page || (G.way == WAY_CABLE && G.sv.stage != SS_IDLE) || G.recv_cable;
+}
+
+/* What Send To asks beside everyone on its network: the cable's other end
+ * while it is up (a datagram to everyone does not leave on the cable), else
+ * desk mode's stand-in */
+static const char *look_also(void)
+{
+	return G.cable_other[0] ? G.cable_other : desk_net();
+}
+
+/* One pass of the cable, from share_tick: its end moved along, each change
+ * said once in the log, and Send To told the other end's address as it
+ * comes and goes. Games held halfway go on by themselves when it is back:
+ * the engine asks the address it had, which a cable between the same two
+ * ends gives again. */
+static void cable_pass(void)
+{
+	static const char *const WORD[] = { "off", "waiting", "coming up", "up", "out" };
+	char self[SHARECABLE_ADDR_MAX], other[SHARECABLE_ADDR_MAX];
+	bool up;
+	int st;
+
+	if (!g_cable.ops) sharecable_use(&g_cable, &sharecable_port_ops);
+	sharecable_tick(&g_cable, cable_want());
+	st = (int)sharecable_now(&g_cable);
+	up = sharecable_addrs(&g_cable, self, sizeof self, other, sizeof other);
+	if (st != G.cable_st) {
+		sharecable_end e = sharecable_end_now(&g_cable);
+
+		G.cable_st = st;
+		if (up)
+			fprintf(stderr, "share: the cable is up: this one %s (it %s), the other one %s\n", self,
+			        e == SHARECABLE_END_FED ? "is fed" : "gives the power", other);
+		else
+			fprintf(stderr, "share: the cable: %s%s\n", WORD[st],
+			        st != SHARECABLE_COMING ? "" : e == SHARECABLE_END_FED ? ", as the end that is fed"
+			        : ", as the end that gives the power");
+	}
+	if (up && sharecable_ups(&g_cable) == G.cable_ups && !strcmp(other, G.cable_other)) return;
+	if (!up && !G.cable_other[0]) return;
+	G.cable_ups = sharecable_ups(&g_cable);
+	snprintf(G.cable_other, sizeof G.cable_other, "%s", up ? other : "");
+	if (G.to_page) share_look(true, self_name(), look_also());
+	/* Games that go over it, and the cable back with the other end the one
+	 * that gives this time: its address is another, which the engine cannot
+	 * be told yet, so they wait as they did */
+	if (up && G.way == WAY_CABLE && send_moving(G.sv.stage) && strcmp(other, G.send_addr))
+		fprintf(stderr, "share: the cable is back with the other one at %s, not %s where the games go: "
+		        "they wait\n", other, G.send_addr);
+}
+
+/* The cable let go at once: a game starts, or the power goes */
+static void cable_leave(void)
+{
+	G.cable_flow = G.recv_cable = G.recv_on_cable = false;
+	if (g_cable.ops) sharecable_tick(&g_cable, false);
+	G.cable_other[0] = '\0';
+	if (G.cable_st != SHARECABLE_OFF) fprintf(stderr, "share: the cable: off\n");
+	G.cable_st = SHARECABLE_OFF;
+}
+
 void share_end(void)
 {
 	own_stop();
 	send_net_end();
+	cable_leave();
 }
 
 bool share_busy(void)
@@ -467,17 +560,35 @@ void share_tick(app *a, bool home)
 		}
 	}
 	share_send_now(&G.sv);
+	cable_pass();
 	/* It listens while the home shows on a network, and on Receive's page;
+	 * on the USB-C cable only on Receive's page, as on its own network;
 	 * never while File Transfer has the server (one server a process), nor
 	 * while this one sends. The second card's place is the server's to make
 	 * as it starts for an offer (hare_start), so it is told before each. */
 	rs = share_recv_stage_now();
 	if (rs <= SR_LISTENING && !g_xs.on)
 		hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL, NULL);
-	share_recv_listen((home || G.recv_page) && G.network && !g_xs.on && G.sv.stage == SS_IDLE, self_name());
+	share_recv_listen((((home || G.recv_page) && G.network) || (G.recv_page && G.cable_other[0])) && !g_xs.on &&
+	                  G.sv.stage == SS_IDLE, self_name());
 	share_recv_tick(now);
 	if (share_recv_serving()) hare_poll();
 	rs = share_recv_stage_now();
+	/* An offer that comes in with the cable up holds the cable until its
+	 * session ends, the page open or not */
+	if (rs > SR_LISTENING && !G.recv_began) {
+		G.recv_cable = G.cable_other[0] != '\0';
+#if SHARE_ENGINE_ADDR
+		G.recv_on_cable = G.recv_cable && !strcmp(share_recv_addr(), G.cable_other);
+#else
+		G.recv_on_cable = G.recv_cable && !G.network;
+#endif
+		if (G.recv_cable)
+			fprintf(stderr, "share: an offer with the cable up%s: the cable is held until it ends\n",
+			        G.recv_on_cable ? ", over it" : "");
+	}
+	G.recv_began = rs > SR_LISTENING;
+	if (!G.recv_began) G.recv_cable = G.recv_on_cable = false;
 
 	/* The receiving end's speed, from what came in two seconds and more;
 	 * and where it goes on from after the other one was out of reach */
@@ -634,7 +745,7 @@ static int moving_pct(bool *sender, bool *held)
 
 bool share_row_live(void)
 {
-	return G.radio || G.network || desk_net() != NULL;
+	return G.radio || G.network || desk_net() != NULL || cable_can();
 }
 
 const char *share_row_value(void)
@@ -824,7 +935,7 @@ static void prog_now(prog_view *v, bool sender)
 		v->rate = G.recv_rate;
 		for (i = 0; i < v->nrows; i++) if (v->rows[i].state == SF_MOVING) v->cur = i;
 		v->stage = rs == SR_HELD ? PG_HELD : rs == SR_MOVING ? PG_MOVING : PG_DONE;
-		v->way = G.own ? WAY_OWN : WAY_WIFI;
+		v->way = G.recv_on_cable ? WAY_CABLE : G.own ? WAY_OWN : WAY_WIFI;
 	}
 	v->note = G.note_until && (int)(G.note_until - now) > 0 && v->stage == PG_MOVING;
 	v->note_from = G.note_from;
@@ -854,7 +965,8 @@ static bool prog_shown(const share_row *r)
 static void way_text(const prog_view *v, char *out, size_t n)
 {
 	if (v->way == WAY_THEIRS) snprintf(out, n, T(S_SHARE_WAY_THEIRS), v->other);
-	else snprintf(out, n, "%s", T(v->way == WAY_OWN ? S_SHARE_WAY_OWN : S_SHARE_WAY_WIFI));
+	else snprintf(out, n, "%s", T(v->way == WAY_OWN ? S_SHARE_WAY_OWN : v->way == WAY_CABLE ? S_SHARE_WAY_CABLE
+	                              : S_SHARE_WAY_WIFI));
 }
 
 static void rate_text(unsigned rate, char *out, size_t n)
@@ -914,7 +1026,7 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 		char left[64];
 		unsigned long long rest = v->total > v->done ? v->total - v->done : 0;
 
-		mark = UI_GLYPH_WIFI;
+		mark = v->way == WAY_CABLE ? UI_GLYPH_USB : UI_GLYPH_WIFI;
 		if (v->rate) {
 			unsigned long long secs = rest / v->rate;
 			int mins = (int)((secs + 30) / 60);
@@ -1274,6 +1386,7 @@ bool share_before_game(app *a)
 		 * handheld while it runs; an offer still on its way in is let go */
 		if (share_recv_serving()) share_recv_close();
 		share_recv_listen(false, NULL);
+		cable_leave();
 		return true;
 	}
 	G.pages++;
@@ -1326,6 +1439,7 @@ bool share_before_game(app *a)
 		G.send_bg = false;
 	}
 	share_recv_listen(false, NULL);
+	cable_leave();
 	return true;
 }
 
@@ -1512,6 +1626,8 @@ static bool offer_page(app *a)
 typedef struct {
 	bool starting, own;
 	const char *self, *ssid, *code;
+	bool cable;                 /* the USB-C cable to the other one is up */
+	bool bare;                  /* no network and none to make: the cable alone */
 } recv_view;
 
 static void recv_draw(app *a, const recv_view *rv, float k)
@@ -1523,6 +1639,18 @@ static void recv_draw(app *a, const recv_view *rv, float k)
 	v.dots = true;
 	if (rv->starting) {
 		v.big = T(S_SHARE_OWN_STARTING);
+	} else if (rv->cable) {
+		/* On the cable the sender needs no network's name and no code */
+		snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_CABLE), rv->self);
+		v.big = T(S_SHARE_WAITING_FOR_GAMES);
+		v.lines[0] = l1;
+		v.lines[1] = T(S_SHARE_OTHER_SEND);
+	} else if (rv->bare) {
+		snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE), rv->self);
+		v.big = T(S_SHARE_WAITING_FOR_GAMES);
+		v.lines[0] = l1;
+		v.lines[1] = T(S_SHARE_CABLE_PLUG);
+		v.lines[2] = T(S_SHARE_OTHER_SEND);
 	} else if (rv->own) {
 		snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE), rv->self);
 		v.big = T(S_SHARE_WAITING_FOR_GAMES);
@@ -1542,18 +1670,25 @@ static void recv_draw(app *a, const recv_view *rv, float k)
 /* Receive: it waits for another handheld's offer, on the Wi-Fi network it
  * is on; on none, it makes its own (my pick: Receive makes it) under this
  * handheld's name, with a four-digit code the other one types, as the Link
- * Cable's host does. Leaving stops that network and brings the Wi-Fi back. */
+ * Cable's host does. Leaving stops that network and brings the Wi-Fi back.
+ * And on a USB-C cable between the two, which comes up by itself while the
+ * page is open (src/sharecable.h): the one way for a handheld with no
+ * network and none to make. */
 static void recv_page(app *a)
 {
 	const char *heading = T(S_SHARE_RECEIVE);
 	char ssid[WIFI_SSID_MAX], pass[LINK_PASS_MAX];
-	bool own = false;
+	bool own = false, net, bare;
 	int lv;
 	float k;
 
 	if (g_xs.on) { say(a, heading, T(S_SHARE_BUSY_TRANSFER)); return; }
 	if (G.sv.stage != SS_IDLE) { say(a, heading, T(S_SHARE_BUSY_SHARE)); return; }
-	if (!on_wifi(G.ssid, sizeof G.ssid)) {
+	net = on_wifi(G.ssid, sizeof G.ssid);
+	/* Neither a network nor a way to make one: the cable alone, where this
+	 * handheld has its ends */
+	bare = !net && !hotspot_available() && cable_can();
+	if (!net && !bare) {
 		if (!hotspot_available()) { say(a, heading, T(S_SHARE_WIFI_FIRST)); return; }
 		own = true;
 		/* A network's name is 32 bytes at most: every handheld's name fits
@@ -1568,7 +1703,7 @@ static void recv_page(app *a)
 		link_passphrase(G.code, pass, sizeof pass);
 		/* One frame before the start, which stops the supplicant */
 		{
-			recv_view rv = { true, true, self_name(), "", G.code };
+			recv_view rv = { true, true, self_name(), "", G.code, false, false };
 
 			draw_shelf(a);
 			recv_draw(a, &rv, 1.0f);
@@ -1614,10 +1749,10 @@ static void recv_page(app *a)
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); break; }
 		if (pk == PK_A) uisound_play(DS_SOUND_DENY);
 		if (!panel_frame(a, lv, &k)) continue;
-		rv = (recv_view){ own && !G.own, own, self_name(), G.ssid, G.code };
+		rv = (recv_view){ own && !G.own, own, self_name(), G.ssid, G.code, G.cable_other[0] != '\0', bare };
 		recv_draw(a, &rv, k);
 #ifdef ZYPEROS_DESK
-		desk_note_focus(heading, 0, own ? (G.own ? "own" : "starting") : "waiting");
+		desk_note_focus(heading, 0, rv.starting ? "starting" : rv.cable ? "cable" : own ? "own" : "waiting");
 #endif
 		ui_frame_rest(8);
 	}
@@ -1639,6 +1774,7 @@ typedef struct {
 	char addr[16];                 /* on this network; "" for one on its own */
 	char ssid[WIFI_SSID_MAX], bssid[20];
 	bool own;
+	bool cable;                    /* the other end of the USB-C cable */
 } target;
 
 typedef struct {
@@ -1646,6 +1782,8 @@ typedef struct {
 	int n, sel;
 	int games;
 	unsigned long long bytes;
+	bool cable;                    /* this handheld can send over a USB-C cable too */
+	bool cable_only;               /* ...and has no Wi-Fi to look on */
 } to_view;
 
 /* The handhelds that answer on this network, then the networks handhelds
@@ -1662,6 +1800,8 @@ static void to_list(to_view *tv, const wifi_net *nets, int nn)
 		memset(t, 0, sizeof *t);
 		snprintf(t->name, sizeof t->name, "%s", near[i].name);
 		snprintf(t->addr, sizeof t->addr, "%s", near[i].addr);
+		/* The one that answered from the cable's other end */
+		t->cable = G.cable_other[0] && !strcmp(near[i].addr, G.cable_other);
 	}
 	for (i = 0; i < nn && tv->n < SHARE_NEAR * 2; i++) {
 		target *t = &tv->t[tv->n];
@@ -1694,8 +1834,15 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		lp_view v = { 0 };
 
 		v.big = T(S_SHARE_LOOKING);
-		v.lines[0] = T(S_SHARE_LOOKING_LINE1);
-		v.lines[1] = T(S_SHARE_LOOKING_LINE2);
+		if (tv->cable_only) {
+			v.lines[0] = T(S_SHARE_CABLE_PLUG);
+			v.lines[1] = T(S_SHARE_OTHER_RECEIVE);
+		} else {
+			v.lines[0] = T(S_SHARE_LOOKING_LINE1);
+			v.lines[1] = T(S_SHARE_LOOKING_LINE2);
+			/* On a cable the other one answers from its Receive page only */
+			if (tv->cable) v.lines[2] = T(S_SHARE_LOOKING_CABLE);
+		}
 		v.dots = true;
 		v.legend = legend1("B", S_SHARE_HINT_BACK);
 		lp_draw(a, T(S_SHARE_SEND_TO), &v, k, present);
@@ -1706,7 +1853,8 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		int n = 0, i;
 
 		for (i = 0; i < tv->n; i++)
-			rows[n++] = (menu_row){ tv->t[i].name, T(tv->t[i].own ? S_SHARE_WAY_OWN : S_SHARE_WAY_WIFI), true };
+			rows[n++] = (menu_row){ tv->t[i].name, T(tv->t[i].own ? S_SHARE_WAY_OWN : tv->t[i].cable ? S_SHARE_WAY_CABLE
+			                                           : S_SHARE_WAY_WIFI), true };
 		rows[n++] = MENU_RULE;
 		rows[n++] = MENU_NOTE(T(S_SHARE_LOOKING_MORE));
 		rows[n++] = MENU_NOTE(count);
@@ -1731,7 +1879,8 @@ static bool to_page(app *a, to_view *tv, target *out)
 	bool scanning = false, picked = false, first = true;
 	float k;
 
-	share_look(true, self_name(), desk_net());
+	share_look(true, self_name(), look_also());
+	G.to_page = true;
 	G.pages++;
 	page_flush(a);
 	lv = panel_open();
@@ -1779,6 +1928,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 #endif
 		ui_frame_rest(8);
 	}
+	G.to_page = false;
 	share_look(false, NULL, NULL);
 	G.pages--;
 	panel_close(a, lv, !a->running);
@@ -1951,7 +2101,10 @@ static bool send_begin(app *a, const target *t)
 	nb = bios_of(a, bios);
 	ok = n > 0 && share_send(self_name(), t->name, t->addr, games, n, bios, nb);
 	for (i = 0; i < n; i++) sp_free(&lists[i]);
-	if (ok) G.way = t->own ? WAY_THEIRS : WAY_WIFI;
+	if (ok) {
+		G.way = t->own ? WAY_THEIRS : t->cable ? WAY_CABLE : WAY_WIFI;
+		snprintf(G.send_addr, sizeof G.send_addr, "%s", t->addr);
+	}
 	share_send_now(&G.sv);
 	return ok;
 }
@@ -2039,9 +2192,17 @@ static bool send_flow(app *a)
 		say(a, T(S_SHARE_SEND_TO), T(S_SHARE_BUSY_SHARE));
 		return false;
 	}
-	if (!G.radio && !on_wifi(G.ssid, sizeof G.ssid)) { say(a, T(S_SHARE_SEND_TO), T(S_SHARE_WIFI_FIRST)); return false; }
+	tv.cable = cable_can();
+	tv.cable_only = tv.cable && !G.radio && !on_wifi(G.ssid, sizeof G.ssid);
+	if (!G.radio && !on_wifi(G.ssid, sizeof G.ssid) && !tv.cable) {
+		say(a, T(S_SHARE_SEND_TO), T(S_SHARE_WIFI_FIRST));
+		return false;
+	}
 	tv.games = P.n;
 	tv.bytes = P.bytes;
+	/* The cable is this flow's from here to its end, and the games' after
+	 * it while they go over it (cable_want) */
+	G.cable_flow = true;
 	while (a->running && !went) {
 		target t;
 		ask_end e;
@@ -2063,6 +2224,7 @@ static bool send_flow(app *a)
 		}
 	}
 	if (!went) send_net_end();
+	G.cable_flow = false;
 	return went;
 }
 
@@ -2420,7 +2582,7 @@ static void shot_prog(prog_view *v, bool sender, const char *k)
 	memset(v, 0, sizeof *v);
 	v->sender = sender;
 	snprintf(v->other, sizeof v->other, "%s", sender ? "Brick 0C11" : "Pixel 2 7F2A");
-	v->way = WAY_WIFI;
+	v->way = strstr(k, "cable") ? WAY_CABLE : WAY_WIFI;
 	v->rows[0] = shot_row("Lumen Drift", "Game Boy Advance", SG_SAME, SF_SKIPPED, 9400000ull, 0);
 	v->rows[1] = shot_row("Moss Knight", "Game Boy Advance", SG_NEW, SF_IN, 12600000ull, 12600000ull);
 	v->rows[2] = shot_row("Ember Vale", "PlayStation", SG_NEW, SF_MOVING, 1120000000ull, 753000000ull);
@@ -2531,16 +2693,25 @@ bool share_shot(app *a, const char *k)
 		page_draw(a, !strcmp(k, "page-receive"), 1.0f);
 		return true;
 	}
-	if (!strcmp(k, "to-looking") || !strcmp(k, "to-list")) {
+	if (!strncmp(k, "to-looking", 10) || !strncmp(k, "to-list", 7)) {
 		to_view tv = { 0 };
 
 		tv.games = 3;
 		tv.bytes = 1200000000ull;
-		if (!strcmp(k, "to-list")) {
+		/* to-looking-cable: the third line, where a cable is a way too;
+		 * to-looking-cable-only: with no Wi-Fi to look on */
+		tv.cable = strstr(k, "cable") != NULL;
+		tv.cable_only = !strcmp(k, "to-looking-cable-only");
+		if (!strncmp(k, "to-list", 7)) {
 			snprintf(tv.t[0].name, sizeof tv.t[0].name, "%s", "Brick 0C11");
 			snprintf(tv.t[1].name, sizeof tv.t[1].name, "%s", "R36S 1A2B");
 			tv.t[1].own = true;
 			tv.n = 2;
+			/* to-list-cable: the one at the cable's other end */
+			if (tv.cable) {
+				tv.t[1].own = false;
+				tv.t[1].cable = true;
+			}
 		}
 		to_draw(a, &tv, 1.0f, false);
 		return true;
@@ -2566,7 +2737,8 @@ bool share_shot(app *a, const char *k)
 		lp_draw(a, T(!strcmp(k, "finishing") ? S_SHARE_STILL_MOVING : S_SHARE_SEND_TO), &v, 1.0f, false);
 		return true;
 	}
-	if (!strcmp(k, "receive") || !strcmp(k, "receive-own") || !strcmp(k, "receive-starting")) {
+	if (!strcmp(k, "receive") || !strcmp(k, "receive-own") || !strcmp(k, "receive-starting") ||
+	    !strcmp(k, "receive-cable") || !strcmp(k, "receive-cable-wait")) {
 		lp_view v = { 0 };
 
 		v.legend = legend1("B", S_KEYHINT_STOP);
@@ -2580,6 +2752,15 @@ bool share_shot(app *a, const char *k)
 			v.lines[1] = line;
 			v.lines[2] = T(S_SHARE_OTHER_CODE);
 			v.code = "4821";
+		} else if (!strcmp(k, "receive-cable")) {
+			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_CABLE), "Pixel 2 7F2A");
+			v.lines[0] = line;
+			v.lines[1] = T(S_SHARE_OTHER_SEND);
+		} else if (!strcmp(k, "receive-cable-wait")) {
+			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE), "R36S 1A2B");
+			v.lines[0] = line;
+			v.lines[1] = T(S_SHARE_CABLE_PLUG);
+			v.lines[2] = T(S_SHARE_OTHER_SEND);
 		} else {
 			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_ON), "Brick 0C11", "Casa 5G");
 			v.lines[0] = line;

@@ -88,8 +88,12 @@ typedef struct {
 	unsigned (*now)(void);     /* milliseconds */
 } sharecable_ops;
 
-/* The real ones (src/sharecable_port.c) */
+/* The real ones (src/sharecable_port.c), and whether this handheld has the
+ * cable's ends at all (its profile says so and usbrole's state can be
+ * read): where it has not, nothing of the cable runs and no page speaks of
+ * one */
 extern const sharecable_ops sharecable_port_ops;
+bool sharecable_port_can(void);
 
 /* One cable's state: the launcher has one; the check has one for each of
  * its two handhelds. All zeros is off, with nothing to do it with. */
