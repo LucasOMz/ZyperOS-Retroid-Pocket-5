@@ -108,6 +108,11 @@ static struct {
 	/* The sending end */
 	share_send_view sv;         /* as the last pass read it */
 	bool send_bg;               /* games go behind the shelf */
+	bool send_stop_here;        /* this one asked the send to stop: one that stopped otherwise was stopped there */
+	/* Not Now, last heard: from where and when. The other one answers that
+	 * address busy for SHARE_GONE_MS after it */
+	char no_addr[SHARECABLE_ADDR_MAX];
+	unsigned no_at;
 	bool send_held;
 	bool looked;                /* a scan began: the radio is put back at the end */
 	bool joined;                /* on the other one's own network */
@@ -908,6 +913,7 @@ typedef struct {
 	unsigned long long total, done;
 	unsigned rate;
 	share_way way;
+	bool there;                        /* stopped, and not from here: the other one stopped it */
 	bool note;                         /* "Going on from" */
 	unsigned long long note_from;
 } prog_view;
@@ -949,6 +955,9 @@ static void prog_now(prog_view *v, bool sender)
 		v->rate = s->rate;
 		v->stage = s->stage == SS_DONE ? PG_DONE : s->stage == SS_HELD ? PG_HELD
 		         : s->stage >= SS_STOPPED ? PG_STOPPED : PG_MOVING;
+		/* Stopped with no stop asked here: Stop After This Game or Cancel
+		 * Now on the other one */
+		v->there = s->stage == SS_STOPPED && !G.send_stop_here;
 	} else {
 		share_recv_stage rs = share_recv_stage_now();
 		unsigned long long take = 0;
@@ -1009,6 +1018,7 @@ static void prog_heading(const prog_view *v, char *out, size_t n)
 
 	if (v->stage < PG_DONE) snprintf(out, n, T(v->sender ? S_SHARE_SENDING_TO : S_SHARE_FROM), v->other);
 	else if (v->sender && v->stage == PG_DONE) snprintf(out, n, T(S_SHARE_SENT_TO), v->other);
+	else if (v->sender && v->there) snprintf(out, n, T(S_SHARE_STOPPED_ON), v->other);
 	else if (v->sender) snprintf(out, n, T(S_SHARE_STOPPED), in, games);
 	else if (in) snprintf(out, n, TN(S_SHARE_GAMES_IN, in), in);
 	else snprintf(out, n, "%s", T(S_SHARE_NOTHING_CAME));
@@ -1276,6 +1286,13 @@ static const still_tile GAME_RECV[3] = {
 	{ S_SHARE_TILE_CANCEL_PLAY, S_SHARE_CANCEL_NOW_SAYS, UI_GLYPH_CANCEL },
 };
 
+/* Stop After This Game, or Cancel Now, asked of the send from here */
+static void send_stop(bool now)
+{
+	G.send_stop_here = true;
+	share_send_stop(now);
+}
+
 /* The sending end's stop, waited for: its thread says so (SS_STOPPED, or
  * the end it had reached), the page drawn on meanwhile by the caller */
 static bool send_over(void)
@@ -1351,8 +1368,8 @@ static void progress_page(app *a, bool sender)
 			           : still_ask(a, STILL_RECV, 3, S_KEYHINT_KEEP_GOING);
 			if (!a->running) break;
 			if (c == 0 || c == -1) { behind = true; break; }
-			if (sender && c == 1) share_send_stop(false);
-			if (sender && c == 2) share_send_stop(true);
+			if (sender && c == 1) send_stop(false);
+			if (sender && c == 2) send_stop(true);
 			if (!sender && c == 1) {
 				G.recv_own_end = true;
 				share_recv_stop_after();
@@ -1499,7 +1516,7 @@ bool share_before_game(app *a)
 		bool back = false;
 		float k;
 
-		share_send_stop(c == 2);
+		send_stop(c == 2);
 		G.pages++;
 		while (!send_over()) {
 			page_key pk = page_input(a);
@@ -2254,6 +2271,7 @@ static bool send_begin(app *a, const target *t)
 	ok = n > 0 && share_send(self_name(), t->name, t->addr, games, n, bios, nb);
 	for (i = 0; i < n; i++) sp_free(&lists[i]);
 	if (ok) {
+		G.send_stop_here = false;
 		G.way = t->own ? WAY_THEIRS : t->cable ? WAY_CABLE : WAY_WIFI;
 		snprintf(G.send_addr, sizeof G.send_addr, "%s", t->addr);
 	}
@@ -2291,7 +2309,7 @@ static ask_end asking_page(app *a, const target *t, const to_view *tv)
 		 * stays until its thread says it stopped */
 		if ((pk == PK_B || pk == PK_GONE) && !stopping) {
 			if (pk == PK_B) uisound_play(DS_SOUND_BACK);
-			share_send_stop(true);
+			send_stop(true);
 			stopping = true;
 		}
 		if (stopping) {
@@ -2317,8 +2335,20 @@ static ask_end asking_page(app *a, const target *t, const to_view *tv)
 	page_flush(a);
 	if (end == ASK_NO && a->running) {
 		char said[160];
+		unsigned now = plat_now_ms();
 
-		snprintf(said, sizeof said, T(G.sv.stage == SS_REFUSED ? S_SHARE_SAID_NOT_NOW : S_SHARE_NO_ANSWER), t->name);
+		/* Not Now is said once. The other one then answers this address
+		 * busy for SHARE_GONE_MS, and a try inside that time ends with no
+		 * answer: said as what it is, busy for a moment. */
+		if (G.sv.stage == SS_REFUSED) {
+			snprintf(G.no_addr, sizeof G.no_addr, "%s", t->addr);
+			G.no_at = now ? now : 1;
+			snprintf(said, sizeof said, T(S_SHARE_SAID_NOT_NOW), t->name);
+		} else if (G.no_at && now - G.no_at < SHARE_GONE_MS && !strcmp(G.no_addr, t->addr)) {
+			snprintf(said, sizeof said, T(S_SHARE_BUSY_THERE), t->name);
+		} else {
+			snprintf(said, sizeof said, T(S_SHARE_NO_ANSWER), t->name);
+		}
 		share_send_forget();
 		share_send_now(&G.sv);
 		say(a, T(S_SHARE_SEND_TO), said);
@@ -2730,7 +2760,7 @@ static share_row shot_row(const char *title, const char *folder, share_game_kind
 static void shot_prog(prog_view *v, bool sender, const char *k)
 {
 	bool held = strstr(k, "held") != NULL, done = !strncmp(k, "sent", 4) || !strncmp(k, "received", 8);
-	bool stopped = !strcmp(k, "stopped"), nothing = !strcmp(k, "nothing"), one = !strcmp(k, "received-one");
+	bool stopped = !strncmp(k, "stopped", 7), nothing = !strcmp(k, "nothing"), one = !strcmp(k, "received-one");
 	int i;
 
 	memset(v, 0, sizeof *v);
@@ -2756,6 +2786,7 @@ static void shot_prog(prog_view *v, bool sender, const char *k)
 	if (done || stopped || nothing) {
 		v->cur = -1;
 		v->stage = stopped ? PG_STOPPED : PG_DONE;
+		v->there = !strcmp(k, "stopped-there");
 		for (i = 0; i < v->nrows; i++) {
 			share_row *r = &v->rows[i];
 
@@ -2957,7 +2988,7 @@ bool share_shot(app *a, const char *k)
 		}
 		return true;
 	}
-	if (!strncmp(k, "sending", 7) || !strcmp(k, "sent") || !strcmp(k, "stopped")) {
+	if (!strncmp(k, "sending", 7) || !strcmp(k, "sent") || !strncmp(k, "stopped", 7)) {
 		shot_prog(&pv, true, k);
 		prog_draw(a, &pv, anim_now());
 		return true;
@@ -2978,6 +3009,7 @@ bool share_shot(app *a, const char *k)
 			{ "join-failed", S_SHARE_SEND_TO, S_SHARE_JOIN_FAILED },
 			{ "said-no", S_SHARE_SEND_TO, S_SHARE_SAID_NOT_NOW },
 			{ "no-answer", S_SHARE_SEND_TO, S_SHARE_NO_ANSWER },
+			{ "busy-there", S_SHARE_SEND_TO, S_SHARE_BUSY_THERE },
 		};
 		size_t i;
 

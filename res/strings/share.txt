@@ -160,6 +160,10 @@ en = %s said Not Now.
 note = Said on the sender when the other handheld stopped answering before the games went: %s is its name.
 en = %s did not answer.
 
+[share.busy_there]
+note = Said on the sender when the other handheld (%s, its name) answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. Two short sentences.
+en = %s is busy. Try again in a moment.
+
 [share.waiting_for_games]
 note = The large line of the Receive page while it waits for another handheld to send. No period.
 en = Waiting for games
@@ -321,6 +325,10 @@ en = Sent to %s
 [share.stopped]
 note = The heading of the sender's page after Stop After This Game or Cancel Now: how many games went (first %d) of how many (second %d).
 en = Stopped: %d of %d sent
+
+[share.stopped_on]
+note = The heading of the sender's page when the other handheld stopped the send (its Stop After This Game or its Cancel Now): %s is that handheld's name.
+en = Stopped on %s
 
 [share.games_in]
 note = The heading of the receiver's page at the end: how many games came (%d).

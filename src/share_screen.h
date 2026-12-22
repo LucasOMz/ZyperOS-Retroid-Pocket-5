@@ -83,7 +83,7 @@ bool share_shelf_due(void);
  * to-looking-net (on a network that is not Wi-Fi's), to-looking-cable (where
  * a USB-C cable is a way too), to-looking-cable-only (with no Wi-Fi to look
  * on), to-list, to-list-cable (the one at the cable's other end),
- * to-joining, asking, said-no, no-answer, join-failed, receive, receive-net
+ * to-joining, asking, said-no, no-answer, busy-there (a try inside the quiet time after Not Now), join-failed, receive, receive-net
  * (on a network that is not Wi-Fi's), receive-own, receive-starting,
  * receive-cable (the cable up), receive-cable-wait (no network: the cable
  * asked for), own-failed, offer, offer-cable (it came over the USB-C cable),
@@ -91,7 +91,7 @@ bool share_shelf_due(void);
  * offer-more (more rows than fit, one without room), offer-refused (a port
  * and a program under Bios: Not taken here), sending, sending-held,
  * sending-back (going on after a break), sending-cable and receiving-cable
- * (over the USB-C cable), sent, stopped, receiving, receiving-held,
+ * (over the USB-C cable), sent, stopped, stopped-there (the other one stopped it), receiving, receiving-held,
  * received, received-one, nothing, still-sending, still-receiving,
  * before-game, finishing, stopping, needs-wifi, wifi-first, busy-transfer, busy,
  * pick-full, pick-not-this, popup-sent, popup-from; value-sending,
