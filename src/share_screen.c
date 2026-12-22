@@ -10,6 +10,7 @@
 #include "app.h"
 #include "aout_route.h"
 #include "artbadge.h"
+#include "bgm.h"
 #include "captive.h"
 #include "card2.h"
 #include "card2_shelf.h"
@@ -55,12 +56,6 @@
 #define PROG_ROWS  5
 #define OFFER_ROWS 4
 #define ALL_ROWS   (SHARE_GAMES + 8)
-/* 1 once src/share.h has share_recv_cfg's place_ok and the row kind
- * SG_REFUSED: the engine then asks recv_place_ok for every file of an offer
- * and refuses a row alone. Until then the screen judges a row by what it
- * says of itself (its folder, a BIOS file's name), and an offer with a row
- * that has no place here cannot be taken at all. */
-#define SHARE_ENGINE_PLACES 0
 /* 1 once src/share.h has share_recv_addr (the address an offer came from):
  * the receiving end then knows the games that come over the USB-C cable by
  * their sender's address. Until then it knows them only where the cable is
@@ -313,22 +308,6 @@ static bool recv_place_ok(const char *page_path, bool game)
 	}
 }
 
-/* A row with no place on this handheld: "Not taken here" */
-static bool row_refused(const share_row *r)
-{
-#if SHARE_ENGINE_PLACES
-	return r->kind == SG_REFUSED;
-#else
-	char path[SHARE_TITLE_MAX + 8];
-
-	if (r->kind == SG_BIOS) {
-		snprintf(path, sizeof path, "bios/%s", r->title);
-		return !recv_place_ok(path, false);
-	}
-	return !games_system(r->folder);
-#endif
-}
-
 static bool second_card_in(void)
 {
 	if (plat_card_slots() < 2) return false;
@@ -376,6 +355,17 @@ static void recv_landed(const char *folder, const char *page_dir, const char *fi
 	G.shelf_due = true;
 }
 
+/* A plain item is in (Files' Send to a Handheld): what shows its root is
+ * read again as after File Transfer, the shelves for a game's or MP4's
+ * file, the menu music's list for a song of its own. Received shows on no
+ * shelf. */
+static void recv_item_landed(const char *root, const char *page_dir, const char *name)
+{
+	fprintf(stderr, "share: %s is in, at %s\n", name[0] ? name : root, page_dir);
+	if (!strcmp(root, "bgm")) bgm_rescan();
+	else if (strcmp(root, "received") && strcmp(root, "saves")) G.shelf_due = true;
+}
+
 bool share_shelf_due(void)
 {
 	if (!G.shelf_due) return false;
@@ -389,10 +379,8 @@ void share_start(app *a)
 {
 	share_recv_cfg cfg = {
 		.roms = P_ROMS, .card = P_CARD, .shared = P_SHARED, .web = P_WEB,
-		.dest = recv_dest, .free = recv_free, .landed = recv_landed,
-#if SHARE_ENGINE_PLACES
+		.dest = recv_dest, .free = recv_free, .landed = recv_landed, .item_landed = recv_item_landed,
 		.place_ok = recv_place_ok,
-#endif
 	};
 
 	G.a = a;
@@ -1057,20 +1045,16 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 	for (i = from; i < ns && i < from + PROG_ROWS; i++) {
 		const share_row *r = &v->rows[shown[i]];
 		int y = pf.body.y + (i - from) * row_h, cy = y + row_h / 2, right = pf.x1 - pad;
-		bool dead = r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM || r->state == SF_LEFT;
+		bool dead = r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM || r->kind == SG_REFUSED ||
+		            r->state == SF_LEFT;
 		char name[SHARE_TITLE_MAX + 32], fit[LB_LINE], val[64];
 		const char *value = val;
 		int vw;
 
 		if (r->kind == SG_BIOS) snprintf(name, sizeof name, T(S_SHARE_BIOS_ROW), r->title);
 		else snprintf(name, sizeof name, "%s", r->title);
-#if SHARE_ENGINE_PLACES
-		if (r->kind == SG_REFUSED) dead = true;
-#endif
 		if (r->kind == SG_SAME) value = T(v->sender ? S_SHARE_ALREADY_THERE : S_SHARE_ALREADY_HERE);
-#if SHARE_ENGINE_PLACES
 		else if (r->kind == SG_REFUSED) value = T(S_SHARE_NOT_TAKEN);
-#endif
 		else if (r->kind == SG_OTHER) value = T(v->sender ? S_SHARE_OTHER_THERE : S_SHARE_OTHER_HERE);
 		else if (r->kind == SG_NO_ROOM) value = T(S_SHARE_NO_ROOM);
 		else if (r->state == SF_LEFT) value = T(S_SHARE_STAYED);
@@ -1491,7 +1475,6 @@ typedef struct {
 	char label[OFFER_ROWS][SHARE_TITLE_MAX + 32], value[OFFER_ROWS][96], room[160], head[96];
 	int n, card_row;          /* the Card row's place, -1 none */
 	bool checking;
-	bool blocked;             /* a row has no place here, and the engine cannot leave it out alone */
 } offer_rows;
 
 /* The offer's rows as the question lists them: a game and its size, or why
@@ -1507,15 +1490,11 @@ static void offer_build(const offer_view *o, offer_rows *b)
 	snprintf(b->head, sizeof b->head, T(S_SHARE_OFFER_HEADING), o->from);
 	for (i = 0; i < o->nrows; i++) {
 		if (o->rows[i].kind == SG_CHECKING) b->checking = true;
-#if !SHARE_ENGINE_PLACES
-		/* Every row, the ones past "And 3 more" too */
-		if (row_refused(&o->rows[i])) b->blocked = true;
-#endif
 		if (prog_shown(&o->rows[i])) total++;
 	}
 	for (i = 0; i < o->nrows; i++) {
 		const share_row *r = &o->rows[i];
-		bool refused = row_refused(r);
+		bool refused = r->kind == SG_REFUSED;
 		bool dead = refused || r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM;
 
 		if (!prog_shown(r)) continue;
@@ -1615,9 +1594,8 @@ static bool offer_page(app *a)
 			break;
 		} else if (pk == PK_A) {
 			/* Take Them: not while a copy here is still compared with
-			 * the one offered, not when nothing would come, and not while
-			 * a row has no place here that the engine cannot leave out */
-			if (!b.checking && !b.blocked && share_recv_take()) {
+			 * the one offered, and not when nothing would come */
+			if (!b.checking && share_recv_take()) {
 				uisound_play(DS_SOUND_ACCEPT);
 				taken = true;
 				break;
@@ -2691,8 +2669,8 @@ static void shot_offer(offer_view *o, const char *k)
 	}
 	/* A port, and a file under Bios that is no system's BIOS: no place here */
 	if (!strcmp(k, "offer-refused")) {
-		o->rows[1] = shot_row("Cave Runner", "Ports", SG_NEW, SF_WAIT, 48000000ull, 0);
-		o->rows[3] = shot_row("pico8_64", "PICO-8", SG_BIOS, SF_WAIT, 1900000ull, 0);
+		o->rows[1] = shot_row("Cave Runner", "Ports", SG_REFUSED, SF_WAIT, 48000000ull, 0);
+		o->rows[3] = shot_row("pico8_64", "PICO-8", SG_REFUSED, SF_WAIT, 1900000ull, 0);
 	}
 	if (!strcmp(k, "offer-more")) {
 		o->rows[1] = shot_row("Ember Vale", "PlayStation", SG_CHECKING, SF_WAIT, 1120000000ull, 0);
