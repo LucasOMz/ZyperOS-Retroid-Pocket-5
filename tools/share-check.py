@@ -884,6 +884,42 @@ def rules_cases(base):
     serve.stop()
     send.stop()
 
+    print('after Not Now, the same handheld cannot ask again at once:')
+    a, b, serve, env = pair(base, 'quiet', [], send=False, gone=1500)
+    listening = lambda l, b: l is None and any(x == 'stage\tlistening' for x in b)
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['moss']], env)
+    asked(serve)
+    serve.say('no')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+    check(end and end[-1] == 'end\trefused' and serve.until(listening, 10) is not None, f'Not Now is said, and it listens: {end and end[-1]}')
+    send.stop()
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['moss']], env)
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 8)
+    check(end and end[-1] == 'end\tfailed' and
+          serve.until(lambda l, b: l is not None and (l.startswith('stage\topening') or l.startswith('stage\tasking')), 0.5) is None,
+          f'its next offer, at once, is not asked of the player: {end and end[-1]}')
+    send.stop()
+    time.sleep(1.6)
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['moss']], env)
+    check(asked(serve) is not None, 'after the quiet time it is asked again')
+    serve.stop()
+    send.stop()
+
+    print('sizes that would wrap a sum:')
+    a, b, serve, env = pair(base, 'wrap', [], send=False)
+    forger = Forger(env)
+    big = 18446744073709551615
+    got = forger.post(['item\tmusic\tHuge\tfolder', f'file\tmusic\tHuge/a.flac\t{big}\t1', 'file\tmusic\tHuge/b.flac\t10\t1',
+                       'game\tWrap\tNES\tNES\tw.nes', f'file\troms\tNES/w.nes\t{big}\t1', 'file\troms\tNES/w.sav\t10\t1',
+                       'item\tcard\tFine.txt\tfile', 'file\tcard\tFine.txt\t10\t1'])
+    block = asked(serve) or []
+    rows = items_of(block)
+    take = [l for l in block if l.startswith('take\t')]
+    check(got == 200 and rows.get('Huge', ('',))[:2] == ('no-room', big) and rows.get('Wrap', ('',))[:2] == ('no-room', big) and
+          rows.get('Fine.txt', ('',))[0] == 'new' and bool(take) and int(take[0].split('\t')[1]) == 10,
+          f"a row's bytes stop at the most there is, No room, and what it takes is the rest alone: {rows}, {take}")
+    serve.stop()
+
     print('a share that is over closes by itself:')
     a, b, serve, env = pair(base, 'self', [], send=False, gone=1500)
     listening = lambda l, b: l is None and any(x == 'stage\tlistening' for x in b)

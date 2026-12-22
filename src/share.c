@@ -9,6 +9,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -260,6 +261,13 @@ static bool page_resolve(const char *page, char *abs, size_t n)
 	return xfer_resolve(enc, abs, n);
 }
 
+/* A sum of sizes a peer named: it stops at the most there is, never wraps
+ * round to a small one that fits */
+static unsigned long long add_sat(unsigned long long a, unsigned long long b)
+{
+	return a > ULLONG_MAX - b ? ULLONG_MAX : a + b;
+}
+
 /* Fields of a tab-separated line, in place: how many */
 static int fields(char *line, char **out, int max)
 {
@@ -382,6 +390,10 @@ static struct {
 	                                          * the server kept until the sender has heard */
 	bool stop_after;                         /* Stop After This here: only the row in hand goes on */
 	int hand;                                /* that row, -1 for none */
+	/* Not Now: its sender's address, and since when it listens again */
+	char quiet[16];
+	unsigned quiet_since;
+	bool quiet_on;
 	/* the sums of the files that may be the same, on a thread */
 	pthread_t sum_th;
 	bool sum_running;
@@ -447,6 +459,12 @@ void share_recv_close(void)
 		R.stopped = R.ending = true;
 		R.since = now_ms();
 		return;
+	}
+	/* Not Now, said: its sender's next offer waits (recv_datagrams) */
+	if (R.stage == SR_REFUSED) {
+		snprintf(R.quiet, sizeof R.quiet, "%s", R.addr);
+		R.quiet_since = now_ms();
+		R.quiet_on = true;
 	}
 	if (R.stage >= SR_OPENING) {
 		/* Cancel Now's part, or a broken one nobody will go on with */
@@ -607,7 +625,7 @@ static void item_judge(int i)
 				f->keep = true;
 				f->asked = false;
 			}
-		if (!f->keep && !f->asked) r->bytes += f->size;
+		if (!f->keep && !f->asked) r->bytes = add_sat(r->bytes, f->size);
 	}
 }
 
@@ -759,14 +777,14 @@ static void decide(void)
 			}
 			if (!R.keys[i].full) {
 				avail[c] -= r->bytes;
-				R.take += r->bytes;
+				R.take = add_sat(R.take, r->bytes);
 			}
 			r->kind = item_kind(i);
 			continue;
 		}
 		if (r->bytes > avail[c]) { r->kind = SG_NO_ROOM; continue; }
 		avail[c] -= r->bytes;
-		R.take += r->bytes;
+		R.take = add_sat(R.take, r->bytes);
 		for (j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].take = true;
 	}
 	for (i = 0; i < R.nrows; i++) {
@@ -779,7 +797,7 @@ static void decide(void)
 			if (!R.keys[j].item && R.rows[j].kind == SG_NEW && !strcmp(R.rows[j].folder, r->folder)) wanted = true;
 		if (!wanted || r->bytes > avail[c]) { r->state = SF_SKIPPED; continue; }
 		avail[c] -= r->bytes;
-		R.take += r->bytes;
+		R.take = add_sat(R.take, r->bytes);
 		for (j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].take = true;
 	}
 	for (i = 0; i < R.nf; i++) if (R.f[i].take) R.ntake++;
@@ -904,7 +922,7 @@ static bool parse_list(const char *path)
 			f->size = strtoull(fl[3], NULL, 10);
 			f->mod = strtoll(fl[4], NULL, 10);
 			f->row = cur;
-			R.rows[cur].bytes += f->size;
+			R.rows[cur].bytes = add_sat(R.rows[cur].bytes, f->size);
 		} else if (!strcmp(fl[0], "bios") && n == 5) {
 			share_row *r;
 			sfile *f;
@@ -1296,6 +1314,16 @@ static void recv_datagrams(unsigned now)
 			if (R.stage != SR_LISTENING || !clean(f[1]) || !clean(f[2]) || strlen(f[1]) >= sizeof R.offer) {
 				udp_say(R.udp, from, port, "BUSY", "%s", f[1]);
 				continue;
+			}
+			/* The player said Not Now to this one: it does not ask again
+			 * at once. As long as an offer waits for a sender that went
+			 * (SHARE_GONE_MS), from when its refused one closed. */
+			if (R.quiet_on && !strcmp(from, R.quiet)) {
+				if (now_ms() - R.quiet_since < gone_ms()) {
+					udp_say(R.udp, from, port, "BUSY", "%s", f[1]);
+					continue;
+				}
+				R.quiet_on = false;
 			}
 			recv_forget();
 			snprintf(R.offer, sizeof R.offer, "%s", f[1]);
