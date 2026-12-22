@@ -1007,6 +1007,10 @@ def main():
         rows = rows_of(asked(serve) or [])
         check(rows.get('Lumen Drift', ('',))[0] == 'same' and rows.get('Moss Knight', ('',))[0] == 'new',
               f'and judged again for the other card, with the sums the sender gave: {rows}')
+        serve.say('card 0')
+        rows = rows_of(asked(serve) or [])
+        check(rows.get('Lumen Drift', ('',))[0] == 'same' and rows.get('Moss Knight', ('',))[0] == 'new',
+              f'and again for the first one: no row stays checking: {rows}')
         serve.say('take')
         end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
         names = ['100% Orange Juice + 50%25.gba', '100%.gba', 'a%20b.gba', '50%25.gba']

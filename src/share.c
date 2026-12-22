@@ -1567,10 +1567,15 @@ static int ask_answer(char *out, size_t n)
 					static const volatile bool never = false;
 
 					e = p + 5;
-					if (i < 0 || i >= S.nf || S.f[i].asked) continue;
-					S.f[i].asked = true;
-					k += (size_t)snprintf(sums + k, (size_t)S.nf * 24 + 16 - k, "%d\t%08lx\n", i,
-					                      file_crc(S.f[i].abs, &never));
+					if (i < 0 || i >= S.nf) continue;
+					/* Summed once, and said each time it is asked for: the
+					 * other one asks again when it judges the offer again
+					 * (its Card row), or when this answer never reached it */
+					if (!S.f[i].has_here) {
+						S.f[i].crc_here = file_crc(S.f[i].abs, &never);
+						S.f[i].has_here = true;
+					}
+					k += (size_t)snprintf(sums + k, (size_t)S.nf * 24 + 16 - k, "%d\t%08lx\n", i, S.f[i].crc_here);
 				}
 				if (k) http("POST", "/share/sums", sums, k, -1, 0, 0, NULL, 0);
 				free(sums);
