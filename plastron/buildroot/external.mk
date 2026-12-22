@@ -213,6 +213,13 @@ ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
 endif
 
+# Vulkan in SDL2, for ports whose engine has a Vulkan renderer. SDL loads the
+# loader only when a program asks for a Vulkan window, so the launcher and the
+# OpenGL ports stay as they are. Buildroot turns it off.
+ifeq ($(BR2_PACKAGE_MESA3D_PX2)$(BR2_PACKAGE_VULKAN_LOADER),yy)
+SDL2_CONF_OPTS += --enable-video-vulkan
+endif
+
 # The 32-bit ARM (armhf) libraries of an aarch64 system (configs/
 # lib32_defconfig): package/lib32 puts them in that system's /usr/lib32,
 # beside its own 64-bit ones in /lib and /usr/lib, and the 32-bit loader
