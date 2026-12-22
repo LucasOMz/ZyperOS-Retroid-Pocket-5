@@ -122,7 +122,7 @@ static struct {
 	unsigned cable_ups;         /* how often it had come up when the engine was last told */
 	int cable_st;               /* its state as last said in the log */
 	bool recv_began;            /* an offer is in, or its games come */
-	bool recv_cable;            /* ...and the cable was up as it came: held until it ends */
+	bool recv_cable;            /* ...and the cable was up as it came: held until its games end */
 	bool recv_on_cable;         /* ...and it came over it */
 	/* "Going on from": until when, and from where */
 	unsigned note_until;
@@ -447,10 +447,15 @@ static sharecable g_cable;
 
 static bool cable_can(void) { return !G.shot && sharecable_port_can(); }
 
+/* Wanted while a page that uses it is open, and behind the shelf for as long
+ * as games that began on it are offered or move: not past their end, which
+ * waits for the home to say it and needs no cable */
 static bool cable_want(void)
 {
 	if (G.shot) return false;
-	return G.cable_flow || G.recv_page || (G.way == WAY_CABLE && G.sv.stage != SS_IDLE) || G.recv_cable;
+	if (G.cable_flow || G.recv_page) return true;
+	if (G.way == WAY_CABLE && G.sv.stage != SS_IDLE && G.sv.stage < SS_DONE) return true;
+	return G.recv_cable && share_recv_stage_now() < SR_DONE;
 }
 
 /* What Send To asks beside everyone on its network: the cable's other end
