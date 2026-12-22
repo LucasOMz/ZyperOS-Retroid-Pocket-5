@@ -2,6 +2,7 @@
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "share_screen.h"
 #include "sync_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
@@ -132,6 +133,7 @@ int shot_ra = -1;          /* --ra-page ROW: MENU > RetroAchievements' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
+const char *shot_share;    /* --share KIND: a screen of Share Games' (src/share_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
 int shot_kb, shot_kb_layer;
@@ -1329,6 +1331,18 @@ static void confirm_fit_report(app *a)
 			        lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole, lay.head_lines,
 			        lay.rule, lay.panel.w, lay.panel.h);
 		}
+		/* A question that lists what it asks about (src/ds/confirm.h's
+		 * rows): Share Games' offer with the most rows it shows, where its
+		 * rows are and that the answers follow them */
+		{
+			ds_confirm_lay lay;
+			int rows_h = 0;
+
+			share_shot_offer_lay(a, &lay, &rows_h);
+			fprintf(stderr, "confirm-rows: %s share-offer side=%d whole=%d rows=%d each=%d gap=%d h=%d of=%d\n",
+			        lang_code((lang)l), lay.side, lay.whole, lay.rows_h, rows_h,
+			        lay.ans[0].y - (lay.panel.y + lay.rows_y + lay.rows_h), lay.panel.h, MENU_AVAIL_H);
+		}
 	}
 	i18n_set(was);
 }
@@ -2089,6 +2103,7 @@ static void shot_compose_once(app *a)
 	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
+	if (shot_share) share_shot(a, shot_share);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);

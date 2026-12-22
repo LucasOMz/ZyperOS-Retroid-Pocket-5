@@ -51,6 +51,7 @@
 #include "db.h"
 #include "stats.h"
 #include "sort.h"
+#include "share_screen.h"
 #include "sync_screen.h"
 #include "syncd.h"
 #include "coverflow.h"
@@ -4274,6 +4275,8 @@ static void status_gather(status_marks *m, bool moving)
 	m->charging = chg;
 	m->held = chg && charge_held();
 	xs_mark(m);
+	/* Share Games' games moving behind the shelf: the same mark */
+	share_mark(m);
 	/* Sync's arrows (src/syncd.h): while files move, and after a cut */
 	{
 		int pct = 0;
@@ -7413,6 +7416,11 @@ int main(int argc, char *argv[])
 			sync_shot_set(argv[++i]);
 			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
 		}
+		/* --share KIND: a screen of Share Games' (src/share_screen.h) */
+		else if (!strcmp(argv[i], "--share") && i + 1 < argc) {
+			share_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_share = argv[i];
+		}
 		else if (!strcmp(argv[i], "--lights-page") && i + 1 < argc)
 			shot_lights = atoi(argv[++i]);
 		/* --lights-pick ROW: that row's list open over the page (Color,
@@ -9250,6 +9258,7 @@ int main(int argc, char *argv[])
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
 	sync_start(&a);
+	share_start(&a);
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -9612,6 +9621,8 @@ int main(int argc, char *argv[])
 		 * they have been still a moment, and the shelf after one ended:
 		 * read again behind it (lib_read_again) */
 		if (xs_shelf_due()) lib_read_again(&a, false);
+		/* A game another handheld sent is in (src/share_screen.h) */
+		if (share_shelf_due()) lib_read_again(&a, false);
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the
@@ -9848,6 +9859,7 @@ int main(int argc, char *argv[])
 	if (dark.dark) plat_backlight(true, "launcher stop");
 	/* A File Transfer behind the shelf ends with the launcher */
 	xs_end();
+	share_end();
 
 done:
 	wdog_stop();                         /* the way out is long, and nothing draws */

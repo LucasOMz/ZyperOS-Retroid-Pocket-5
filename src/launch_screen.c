@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "launch_screen.h"
+#include "share_screen.h"
 #include "sync_screen.h"
 #include "syncd.h"
 #include "loadstate.h"
@@ -1037,6 +1038,8 @@ static void launch_on(app *a)
 	/* Not beside File Transfer: the game takes the loop that moves the files
 	 * (2026-11-06). Closed for it, or the player says when. */
 	if (!xs_before_game(a)) return;
+	/* ...and while Share Games' games move (src/share_screen.h) */
+	if (!share_before_game(a)) return;
 	/* Sync (src/sync_screen.h): a newer save of the game from another device
 	 * first, while the loading picture says so, and two saves of it met
 	 * asked about; B on that question leaves the game unstarted */

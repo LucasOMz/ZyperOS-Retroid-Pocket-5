@@ -36,6 +36,7 @@
 #include "place.h"
 #include "powerscreens.h"
 #include "rahash.h"
+#include "share_screen.h"
 #include "shelfbuild.h"
 #include "snaps.h"
 #include "shots_screen.h"
@@ -326,6 +327,9 @@ bool tick_theme(app *a)
 	 * stopped as the battery, the heat and the network say, its events for
 	 * the top bar; another handheld's ask opens on the shelf's own pass */
 	sync_tick(a, g_ctl_shelf_pass);
+	/* Share Games' (src/share_screen.h): it listens while the home shows,
+	 * and another handheld's offer opens on the shelf's own pass */
+	share_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	tick_update_trial();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
@@ -1296,6 +1300,7 @@ static void draw_games(app *a)
 		key_hint sfoot[4];
 		int snf = 0;
 		const char *saw = NULL;
+		bool picking = share_picking();
 
 		games_select(&v->row, v->cursor, v->list.count, 0, now);
 		game_page_facts(a, !games_moving(&v->row, now));
@@ -1310,6 +1315,8 @@ static void draw_games(app *a)
 			si.snap_k = si.snap ? 1 : 0;
 			shots_hints(a, v, true, sfoot, &snf, &saw);
 		}
+		/* Send's pick mode: its three hints for the shelf's own */
+		if (picking) snf = share_pick_foot(a, sfoot, 4);
 		/* A page or a menu over the view keeps its band up, as a press
 		 * does: the snap holds under it (snapshelf's `covered`) and would
 		 * otherwise rest the band down behind the page */
@@ -1338,7 +1345,7 @@ static void draw_games(app *a)
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
 			.playing = si.snap && si.snap_k >= 1,
 			.band = g_shot_band,
-			.foot = shots ? sfoot : NULL, .nfoot = snf,
+			.foot = shots || picking ? sfoot : NULL, .nfoot = snf,
 		};
 		/* Somebody watching a snap holds the screensaver; a still shot
 		 * does not */
@@ -1366,12 +1373,15 @@ static void draw_games(app *a)
 		key_hint sfoot[4];
 		int snf = 0;
 		const char *saw = NULL;
+		bool picking = share_picking();
 
 		game_page_facts(a, settled);
 		g_snap_shelf.at_once = !v->grid;
 		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
 		g_snap_shelf.at_once = false;
 		if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
+		/* Send's pick mode: its three hints, and the tick on a picked game */
+		if (picking) snf = share_pick_foot(a, sfoot, 4);
 		if (v->grid) {
 			/* MENU > View > Grid (DESIGN.md 11.47): the shape kept for
 			 * this shelf read as it opens, what its covers measured kept
@@ -1400,7 +1410,8 @@ static void draw_games(app *a)
 				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
 				.has_snap = g && !shots && game_has_snap(a, v->cursor),
 				.start_word = T(S_GAMES_TO_LIST),
-				.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+				.a_word = grey_a_word(g, saw), .foot = shots || picking ? sfoot : NULL, .nfoot = snf,
+				.badge_of = picking ? share_pick_badge : NULL,
 				.every = in_held_every(&a->in),
 			};
 			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
@@ -1444,7 +1455,8 @@ static void draw_games(app *a)
 			.has_snap = g && !shots && game_has_snap(a, v->cursor),
 			.details = g_shot_band,
 			.grey_of = list_grey,
-			.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+			.a_word = grey_a_word(g, saw), .foot = shots || picking ? sfoot : NULL, .nfoot = snf,
+			.badge_of = picking ? share_pick_badge : NULL,
 			.every = in_held_every(&a->in), .peek = grid_peek,
 		};
 		/* A page or a menu over the list keeps its details up, as a press
@@ -1466,6 +1478,8 @@ static void draw_games(app *a)
 	const char *saw = NULL;
 
 	if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
+	/* Send's pick mode: its three hints, and the tick on a picked cover */
+	if (share_picking()) snf = share_pick_foot(a, sfoot, 4);
 	games_info info = {
 		.system = head, .title = g ? g->title : T(S_SHELF_NO_GAMES),
 		.count = v->list.count, .cursor = v->cursor,
@@ -1489,7 +1503,8 @@ static void draw_games(app *a)
 		/* A folder of games (src/shelfdir.h): A opens it */
 		.folder = folder ? g->folder : 0,
 		.inside = v->dir[0] != '\0',
-		.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+		.a_word = grey_a_word(g, saw), .foot = shots || share_picking() ? sfoot : NULL, .nfoot = snf,
+		.badge_of = share_picking() ? share_pick_badge : NULL,
 		.grey = g && card2_shelf_grey(g),
 	};
 	shelf_snap(a, v, folder || shots ? NULL : g, owner, !games_moving(&v->row, now), &info);
@@ -1768,6 +1783,8 @@ void draw_shelf(app *a)
 	if (no_games(a)) { snap_off(); draw_no_games(a); }
 	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
 	else draw_games(a);
+	/* Send's pick mode: its pill under the top bar (src/share_screen.h) */
+	if (share_picking() && !no_games(a)) share_pick_draw(a);
 	draw_status(a);
 	if (a->screen == SCREEN_SYSTEMS) g_title_caps = (SDL_Rect){0};
 	/* Not on MP4's own shelf, which is what plays there (mp4_shelf_shown) */
@@ -2594,6 +2611,8 @@ void power_off_with(app *a, void (*anim)(app *a))
 	dlq_stop_all();
 	/* A File Transfer behind the shelf, and its hotspot, go with it */
 	xs_end();
+	/* ...and Share Games' own network, or the one it joined */
+	share_end();
 	snap_off();
 	remember_place(a);
 	book_keep(true);

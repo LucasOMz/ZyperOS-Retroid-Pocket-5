@@ -32,6 +32,7 @@
 #include "rafetch.h"
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
+#include "share_screen.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
 #include "signin_screen.h"
@@ -2513,6 +2514,12 @@ static bool xs_steps_shown(void)
  * already open */
 void xfer_screen(app *a)
 {
+	/* Not beside Share Games' games: the server is one, and its hotspot */
+	if (!g_xs.on && share_busy()) {
+		uisound_play(DS_SOUND_DENY);
+		result_message(a, T(S_SHARE_ROW), T(S_SHARE_BUSY_SHARE));
+		return;
+	}
 	xfer_screen_way(a, -1);
 }
 

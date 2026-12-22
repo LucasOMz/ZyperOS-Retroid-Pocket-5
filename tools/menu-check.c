@@ -334,6 +334,44 @@ static void sync_row(void)
 	ck(sync < 0, "no row where the image has no Syncthing");
 }
 
+/* Share Games (src/share_screen.h): in Connections under Sync, no value
+ * while nothing moves, then its state; with no radio and no network it
+ * stays and says Needs Wi-Fi, dead; a row on every handheld */
+static void share_row(void)
+{
+	sys_ui u = { 0 };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, share = -1;
+
+	printf("the Share Games row:\n");
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(rows[PM_SHARE].label, "Share Games") && !rows[PM_SHARE].value && rows[PM_SHARE].live,
+	   "Share Games has no value, live, while nothing moves");
+	u.share = "Sending 41%";
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[PM_SHARE]), "Sending 41%") && rows[PM_SHARE].live, "its value is how far the games are");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_SHARE) share = i;
+	}
+	ck(sync >= 0 && share == sync + 1 && sys_menu_tab_of(PM_SHARE) == PT_CONNECTIONS, "under Sync, in Connections");
+	u = (sys_ui){ 0 };
+	u.share_dead = true;
+	u.no_wifi = true;
+	u.no_sync = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0, share = -1; i < n; i++) share = rows[i].label && !strcmp(rows[i].label, "Share Games") ? i : share;
+	ck(share >= 0 && !strcmp(val(&rows[share]), "Needs Wi-Fi") && !rows[share].live,
+	   "with no radio and no network it stays, dead, and says Needs Wi-Fi");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0, share = -1; i < n; i++) share = ids[i] == PM_SHARE ? i : share;
+	ck(share >= 0, "the row stays with no radio, and where the image has no Syncthing");
+}
+
 static void channels_row(void)
 {
 	sys_ui u;
@@ -2273,9 +2311,9 @@ static void what_scrolls(void)
  * brackets every title leaves out (DESIGN.md 11.69): an entry with no file
  * of the card's has none, and the rows below are such an entry's until
  * info_file_rows. */
-/* Every row of a scraped game but Rename, Buttons, Add to Collection, Core,
- * File, Discs and Card: GI_MAX less those seven */
-#define INFO_FULL (GI_MAX - 7)
+/* Every row of a scraped game but Rename, Send to a Handheld, Buttons, Add to
+ * Collection, Core, File, Discs and Card: GI_MAX less those eight */
+#define INFO_FULL (GI_MAX - 8)
 
 static void info_rows(void)
 {
@@ -2413,6 +2451,7 @@ static void info_rows(void)
 		int rn, j;
 
 		rg.can_rename = true;
+		rg.can_share = true;
 		rg.can_favorite = true;
 		rg.can_collect = true;
 		snprintf(rg.collected, sizeof rg.collected, "In 2");
@@ -2429,8 +2468,22 @@ static void info_rows(void)
 		printf("game info, a game that can be renamed:\n");
 		ck(rn == GI_MAX, "every row at once fits GI_MAX");
 		for (j = 0; j < rn && strcmp(rr[j].label, "Rename"); j++) {}
-		ck(j == rn - 2 && rr[j].live && !rr[j].value, "Rename, live, just above Delete Game");
+		ck(j == rn - 3 && rr[j].live && !rr[j].value, "Rename, live, above the two that follow");
+		/* Send to a Handheld (src/share_screen.h): before Delete Game,
+		 * live, with no value; not there for a game that cannot be sent */
+		ck(!strcmp(rr[rn - 2].label, "Send to a Handheld") && rr[rn - 2].live && !rr[rn - 2].value,
+		   "Send to a Handheld, live, just above Delete Game");
 		ck(!strcmp(rr[rn - 1].label, "Delete Game"), "and Delete Game still last");
+		{
+			game_info ns = rg;
+			menu_row nr[GI_MAX];
+			int nn, q;
+
+			ns.can_share = false;
+			nn = gi_rows(nr, &ns, true);
+			for (q = 0; q < nn && strcmp(nr[q].label, "Send to a Handheld"); q++) {}
+			ck(nn == rn - 1 && q == nn, "no Send to a Handheld for a port or PortMaster's entry");
+		}
 		/* Which card it is on (a handheld with two slots, DESIGN.md "A
 		 * second card"): a fact after the file and its discs, the card's
 		 * mark before its name, never a stop */
@@ -4481,6 +4534,7 @@ int main(void)
 	respects_max();
 	zyperos_menu_offline();
 	sync_row();
+	share_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();

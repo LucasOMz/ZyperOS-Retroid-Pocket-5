@@ -7,6 +7,7 @@
 #include "launch_screen.h"
 #include "panel.h"
 #include "shelf_draw.h"
+#include "share_screen.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
 #include "sys_menu.h"
@@ -125,6 +126,9 @@ void update_systems(app *a)
 		a->home_prime_at = 0;
 		load_ahead(a);
 	}
+
+	/* Send's pick mode (src/share_screen.h): START sends, B leaves it */
+	if (share_pick_home_keys(a)) return;
 
 	/* START turns the home's layout on, Spotlight to Gallery to Grid and
 	 * round, as MENU > Home Screen's row does and as START turns a shelf's
@@ -483,6 +487,9 @@ void update_games(app *a)
 	 * move the cursor without a direction, and cf_set_cursor_dir works out the
 	 * rest itself. It returns immediately when the cursor has not moved. */
 	games_select(&v->row, v->cursor, n, dir, plat_now_ms());
+	/* Send's pick mode (src/share_screen.h): Y and A tick the game under the
+	 * cursor, START sends; B, a folder and the directions stay the shelf's */
+	if (share_pick_keys(a)) return;
 	/* ...and its A, B, X, Y and START where they are its own: A opens a
 	 * shot on the whole screen, B closes it, X deletes it */
 	if (shots && shots_keys(a, v)) return;

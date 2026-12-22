@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ZYPEROS_SHARE_SCREEN_H
+#define ZYPEROS_SHARE_SCREEN_H
+
+/* Share Games' screens (src/share.h is the engine of both ends; my picks in
+ * the Share Games lab, 2026-12-16): MENU > Connections > Share Games, its
+ * page of two tiles (Send, Receive), the shelf in a pick mode (Y ticks a
+ * game, START sends), Send To (the handhelds near, and a handheld's own
+ * network joined with its four-digit code), the Receive page (which makes
+ * this handheld's own network where there is none), the question another
+ * handheld's offer brings up on the home (the games as rows, Not Now and
+ * Take Them), the page both show while games move, and the three tiles B
+ * opens there (DESIGN.md 11.23). A game's details send that one game. */
+
+#include <stdbool.h>
+
+#include "app.h"
+#include "ds/confirm.h"
+#include "keyhints.h"
+#include "status.h"
+
+/* Once at the start, after the library and the Link Cable's names: the
+ * receiving end told the card's folders */
+void share_start(app *a);
+/* Every pass out of a game (tick_theme): the receiving end listens while
+ * the home shows on a network and File Transfer does not have the server,
+ * its server polled while it has one; Auto Off held while games move; and
+ * on the home itself (`home`) an offer's question, and the end of games
+ * that moved behind the shelf, said */
+void share_tick(app *a, bool home);
+/* The power going, or the launcher: a network of its own stopped, Wi-Fi back */
+void share_end(void);
+/* Games are offered or move, or Receive's own network is up: File Transfer,
+ * which has one server and one hotspot with it, waits (says so on A) */
+bool share_busy(void);
+
+/* MENU's row: its value (NULL for none), whether it is live, and A. True
+ * when MENU closes for it: Send's pick mode is the shelf's own. */
+const char *share_row_value(void);
+bool share_row_live(void);
+bool share_row_open(app *a);
+
+/* The shelf in pick mode (Send): on, and the keys it takes this pass, on a
+ * system's shelf (Y and A tick the game under the cursor, START sends) and
+ * on the home (START sends, B leaves). True when the press was its own. */
+bool share_picking(void);
+bool share_pick_keys(app *a);
+bool share_pick_home_keys(app *a);
+/* A cover's badge (games_info's badge_of, the grid's and the list's): the
+ * tick on a picked game, AB_NONE on the others */
+int  share_pick_badge(void *ctx, int i);
+/* The shelf's foot in pick mode, three hints */
+int  share_pick_foot(app *a, key_hint *h, int max);
+/* The pill under the top bar, over the shelf: how many are picked, and
+ * their size */
+void share_pick_draw(app *a);
+
+/* A game's details: the row is there (not a port, not PortMaster's entry,
+ * not MP4's), and A on it: Send To with that one game */
+bool share_can_send(app *a, int owner, const game_entry *g);
+void share_send_one(app *a, int owner, const game_entry *g);
+
+/* The top bar's File Transfer mark while games move behind the shelf, with
+ * how far (after xs_mark) */
+void share_mark(status_marks *m);
+/* A game's start while games move: asked first, as File Transfer asks
+ * (xs_before_game). True when the game may start. */
+bool share_before_game(app *a);
+/* A game came in behind the shelf: its shelf read again (once a game) */
+bool share_shelf_due(void);
+
+/* Shots (--share KIND): the screen KIND names with a made-up state, drawn
+ * over the shelf (the progress pages on the ground), for the host's
+ * pictures: page, page-receive (the cursor on Receive), pick-none, pick
+ * (three picked, the pill and the badges on the shelf below), to-looking,
+ * to-list, to-joining, asking, said-no, no-answer, join-failed, receive,
+ * receive-own, receive-starting, own-failed, offer, offer-card (two cards,
+ * the cursor on Card), offer-more (more rows than fit, one without room),
+ * sending, sending-held, sending-back (going on after a break), sent,
+ * stopped, receiving, receiving-held, received, received-one, nothing,
+ * still-sending, still-receiving, before-game, finishing, needs-wifi,
+ * wifi-first, busy-transfer, busy, pick-full, pick-not-this, popup-sent,
+ * popup-from; value-sending, value-receiving, value-waiting and
+ * value-needs-wifi only the state, for MENU's row (--menu "Share Games"). */
+void share_shot_set(const char *kind);
+bool share_shot(app *a, const char *kind);
+/* The offer with the most rows it shows, laid out, and what its rows take:
+ * check-confirm's (--confirm-fit) */
+void share_shot_offer_lay(app *a, ds_confirm_lay *l, int *rows_h);
+
+#endif

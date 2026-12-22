@@ -16,6 +16,7 @@
 #include "ingame_screen.h"
 #include "launch_screen.h"
 #include "media_screen.h"
+#include "share_screen.h"
 #include "panel.h"
 #include "rabadge.h"
 #include "rafetch.h"
@@ -58,6 +59,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 
 	memset(gi, 0, sizeof *gi);
 	gi->can_delete = gd_shelf_deletes(s->core);
+	gi->can_share = share_can_send(a, owner, g);
 	gi->can_rename = !is_mp4(s) && gr_renames(s->core, g->file, g->dir);
 	gi->can_favorite = !is_mp4(s);
 	gi->favorite = gi->can_favorite && fav_is(s->tag, g->file);
@@ -363,6 +365,16 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
 		gi_gather(a, c->owner, c->g, &c->gi);
+		plat_input_flush();
+		memset(&a->in, 0, sizeof a->in);
+		return MENU_STAY;
+	}
+
+	if (!strcmp(rows[sel].label, T(S_SHARE_SEND_TO_HANDHELD))) {
+		/* Send To, with this one game (src/share_screen.h); the page stays
+		 * under it, and under the page while it moves */
+		share_send_one(a, c->owner, c->g);
+		if (!a->running) return MENU_DONE;
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
 		return MENU_STAY;

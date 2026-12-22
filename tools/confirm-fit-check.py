@@ -42,6 +42,11 @@ LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko")
 QUESTIONS = 55
 LINE = re.compile(r"confirm-fit: (\S+) (\S+) side=(\d) small=(\d) meta=(\d) lines=(\d+) scroll=(\d) "
                   r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+)")
+# A question that lists what it asks about (src/ds/confirm.h's rows): its
+# rows' room, what the rows themselves take, the room between them and the
+# answers, and the panel's height of what the screen gives it
+ROWS = re.compile(r"confirm-rows: (\S+) (\S+) side=(\d) whole=(\d) rows=(\d+) each=(\d+) gap=(-?\d+) "
+                  r"h=(\d+) of=(\d+)")
 
 
 def lay(device, tmp, item=None):
@@ -61,6 +66,10 @@ def lay(device, tmp, item=None):
         code, name, *v = m.groups()
         rows[(code, name)] = dict(zip(("side", "small", "meta", "lines", "scroll", "whole", "heading",
                                        "rule", "w", "h"), map(int, v)))
+    r.listed = {}
+    for m in ROWS.finditer(r.stdout):
+        code, name, *v = m.groups()
+        r.listed[(code, name)] = dict(zip(("side", "whole", "rows", "each", "gap", "h", "of"), map(int, v)))
     return r, rows
 
 
@@ -111,6 +120,17 @@ def main():
                     code, "%d lines%s" % (most["lines"], " (meta)" if most["meta"] else "") if most else "-",
                     ", ".join(sorted(worst)[:3]), ", ".join(meta) or "none",
                     ", ".join(sorted(n for n, v in mine.items() if v["small"])) or "none"))
+            # The question that lists what it asks about (Share Games' offer
+            # with the most rows it shows): its rows whole between the heading
+            # and the answers, which follow them at once, side by side, on a
+            # panel no taller than the screen gives
+            for code in LANGS:
+                v = r.listed.get((code, "share-offer"))
+                if not v:
+                    fails.append("%s %s: the question with rows was not laid out" % (device, code))
+                elif not v["side"] or not v["whole"] or v["gap"] or v["rows"] < v["each"] or v["h"] > v["of"]:
+                    fails.append("%s %s share-offer: its rows do not fit between the heading and the answers: %s"
+                                 % (device, code, v))
             gd = rows.get(("de", "game-delete"))
             if gd:
                 print("    Delete Game, Castlevania - Symphony of the Night, de: %d lines in %s" % (

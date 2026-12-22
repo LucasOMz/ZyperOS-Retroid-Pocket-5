@@ -96,7 +96,7 @@ const char *gm_pak_other(const char *value);           /* the one it steps to */
 const char *gm_pak_name(const char *value);            /* "Rumble Pak" ... */
 void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 
-#define GI_MAX 14         /* eight facts at most, Favorite, Add to Collection, Buttons and three actions */
+#define GI_MAX 15         /* eight facts at most, Favorite, Add to Collection, Buttons and four actions */
 
 /* The genre line, from the scrape. Sized from the card rather than guessed:
  * measured 2026-09-17 over 1,704 rows, the whole comma-separated value has a
@@ -143,6 +143,10 @@ typedef struct {
 	/* Delete Game is offered (src/gamedel.h): everywhere but Ports, whose
 	 * games are scripts beside folders nothing says are theirs */
 	bool  can_delete;
+	/* Send to a Handheld is offered (src/share_screen.h), before Delete
+	 * Game: not for a port, nor PortMaster's entry (my pick in the Share
+	 * Games lab, 2026-12-16) */
+	bool  can_share;
 	/* Rename is offered (src/gamern.h): not for an arcade set, a BIOS set
 	 * or a port, whose names are what runs them */
 	bool  can_rename;
