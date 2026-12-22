@@ -56,12 +56,6 @@
 #define PROG_ROWS  5
 #define OFFER_ROWS 4
 #define ALL_ROWS   (SHARE_GAMES + 8)
-/* 1 once src/share.h has share_recv_addr (the address an offer came from):
- * the receiving end then knows the games that come over the USB-C cable by
- * their sender's address. Until then it knows them only where the cable is
- * the one way in; on a network too, its page says Wi-Fi for games the cable
- * brought, and the cable is held for them all the same. */
-#define SHARE_ENGINE_ADDR 0
 
 /* ---- what is kept between passes ----------------------------------------- */
 
@@ -487,12 +481,21 @@ static void cable_pass(void)
 	G.cable_ups = sharecable_ups(&g_cable);
 	snprintf(G.cable_other, sizeof G.cable_other, "%s", up ? other : "");
 	if (G.to_page) share_look(true, self_name(), look_also());
-	/* Games that go over it, and the cable back with the other end the one
-	 * that gives this time: its address is another, which the engine cannot
-	 * be told yet, so they wait as they did */
-	if (up && G.way == WAY_CABLE && send_moving(G.sv.stage) && strcmp(other, G.send_addr))
-		fprintf(stderr, "share: the cable is back with the other one at %s, not %s where the games go: "
-		        "they wait\n", other, G.send_addr);
+	/* The cable back with its ends the other way round gives each a new
+	 * address: games that go over it go on to the new one from the byte
+	 * kept (share_send_addr), and the end that takes them is told where its
+	 * sender is now (share_recv_peer: its files need the share's token
+	 * there, not the address) */
+	if (up && G.way == WAY_CABLE && G.sv.stage != SS_IDLE && G.sv.stage < SS_DONE && strcmp(other, G.send_addr)) {
+		fprintf(stderr, "share: the cable is back with the other one at %s, not %s: the games go there now\n",
+		        other, G.send_addr);
+		share_send_addr(other);
+		snprintf(G.send_addr, sizeof G.send_addr, "%s", other);
+	}
+	if (up && G.recv_on_cable && share_recv_stage_now() > SR_LISTENING && strcmp(other, share_recv_addr())) {
+		fprintf(stderr, "share: the cable is back with the one that sends at %s, not %s\n", other, share_recv_addr());
+		share_recv_peer(other);
+	}
 }
 
 /* The cable let go at once: a game starts, or the power goes */
@@ -576,11 +579,8 @@ void share_tick(app *a, bool home)
 	 * session ends, the page open or not */
 	if (rs > SR_LISTENING && !G.recv_began) {
 		G.recv_cable = G.cable_other[0] != '\0';
-#if SHARE_ENGINE_ADDR
+		/* Over it when it came from the cable's other end (share_recv_addr) */
 		G.recv_on_cable = G.recv_cable && !strcmp(share_recv_addr(), G.cable_other);
-#else
-		G.recv_on_cable = G.recv_cable && !G.network;
-#endif
 		if (G.recv_cable)
 			fprintf(stderr, "share: an offer with the cable up%s: the cable is held until it ends\n",
 			        G.recv_on_cable ? ", over it" : "");
@@ -1460,6 +1460,7 @@ typedef struct {
 	unsigned long long take, free;
 	bool two;                 /* two cards: the Card row */
 	int card;
+	bool cable;               /* it came over the USB-C cable, from its other end */
 } offer_view;
 
 static void offer_now(offer_view *o)
@@ -1468,6 +1469,7 @@ static void offer_now(offer_view *o)
 	o->nrows = share_recv_rows(o->from, sizeof o->from, o->rows, ALL_ROWS, &o->take, &o->free);
 	o->two = second_card_in();
 	o->card = share_recv_card_now();
+	o->cable = G.cable_other[0] && !strcmp(share_recv_addr(), G.cable_other);
 }
 
 typedef struct {
@@ -1482,7 +1484,8 @@ typedef struct {
  * what fits; the Card row on a handheld with two; and the room */
 static void offer_build(const offer_view *o, offer_rows *b)
 {
-	int most = o->two ? OFFER_ROWS - 1 : OFFER_ROWS, shown = 0, total = 0, i, k = 0;
+	/* The Card row and the cable's line each take a row's room */
+	int most = OFFER_ROWS - (o->two ? 1 : 0) - (o->cable ? 1 : 0), shown = 0, total = 0, i, k = 0;
 	char take[24], room[24];
 
 	memset(b, 0, sizeof *b);
@@ -1532,6 +1535,9 @@ static void offer_build(const offer_view *o, offer_rows *b)
 	bytes_text(o->take, take, sizeof take);
 	bytes_text(o->free, room, sizeof room);
 	snprintf(b->room, sizeof b->room, T(o->two ? S_SHARE_ROOM_CARD : S_SHARE_ROOM_HERE), take, room);
+	/* Which way it came, where that is the cable in this handheld's port:
+	 * with no such line it came over the network */
+	if (o->cable) b->rows[b->n++] = MENU_NOTE(T(S_SHARE_CAME_CABLE));
 	b->rows[b->n++] = MENU_NOTE(b->room);
 }
 
@@ -2667,6 +2673,7 @@ static void shot_offer(offer_view *o, const char *k)
 		o->card = 1;
 		o->free = 76800000000ull;
 	}
+	if (!strcmp(k, "offer-cable")) o->cable = true;
 	/* A port, and a file under Bios that is no system's BIOS: no place here */
 	if (!strcmp(k, "offer-refused")) {
 		o->rows[1] = shot_row("Cave Runner", "Ports", SG_REFUSED, SF_WAIT, 48000000ull, 0);

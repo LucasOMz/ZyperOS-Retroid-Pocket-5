@@ -86,7 +86,8 @@ bool share_shelf_due(void);
  * to-joining, asking, said-no, no-answer, join-failed, receive, receive-net
  * (on a network that is not Wi-Fi's), receive-own, receive-starting,
  * receive-cable (the cable up), receive-cable-wait (no network: the cable
- * asked for), own-failed, offer, offer-card (two cards, the cursor on Card),
+ * asked for), own-failed, offer, offer-cable (it came over the USB-C cable),
+ * offer-card (two cards, the cursor on Card),
  * offer-more (more rows than fit, one without room), offer-refused (a port
  * and a program under Bios: Not taken here), sending, sending-held,
  * sending-back (going on after a break), sending-cable and receiving-cable

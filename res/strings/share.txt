@@ -245,6 +245,10 @@ en = %s · %s free here
 note = The same on a handheld with two cards: the room on the card picked in the Card row above it.
 en = %s · %s free on that card
 
+[share.came_cable]
+note = A line of the offer, over the line that says the room: the offer came over the USB-C cable that is in this handheld, from the handheld at its other end. USB-C is a name. One short sentence.
+en = It came over the USB-C cable.
+
 [share.not_now]
 note = The offer's first answer, where the cursor starts: the games do not come. Title Case.
 en = Not Now
