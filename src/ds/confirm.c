@@ -137,8 +137,11 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	 * it a narrow column over a full-width row); in **meta** when that does
 	 * not fit over the answers; scrolling in its room only past that */
 	for (i = 0; c->rows && i < c->nrows; i++) rows_h += ds_confirm_row_h(&c->rows[i]);
-	/* its rows and a gap under them, before the answers */
-	if (rows_h) rows_h += pad / 4;
+	/* its rows and what parts related things under them, before the
+	 * answers: the offer with the most rows a handheld of two cards shows
+	 * (three rows, the rule, the Card row, a note) is then as tall as a 4:3
+	 * screen gives a panel, and no taller */
+	if (rows_h) rows_h += DS_RELATED;
 	room = avail - content_off - pad - ans_h - rows_h;
 	/* a question that is rows alone has no words to find room for */
 	if (room < step_s && c->text && *c->text) room = step_s;

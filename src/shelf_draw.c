@@ -1411,7 +1411,7 @@ static void draw_games(app *a)
 				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
 				.has_snap = g && !shots && game_has_snap(a, v->cursor),
 				.start_word = T(S_GAMES_TO_LIST),
-				.a_word = grey_a_word(g, saw), .foot = shots || picking ? sfoot : NULL, .nfoot = snf,
+				.a_word = share_pick_a_word(a) ? share_pick_a_word(a) : grey_a_word(g, saw), .foot = shots || picking ? sfoot : NULL, .nfoot = snf,
 				.badge_of = picking ? share_pick_badge : NULL,
 				.every = in_held_every(&a->in),
 			};
@@ -1456,7 +1456,7 @@ static void draw_games(app *a)
 			.has_snap = g && !shots && game_has_snap(a, v->cursor),
 			.details = g_shot_band,
 			.grey_of = list_grey,
-			.a_word = grey_a_word(g, saw), .foot = shots || picking ? sfoot : NULL, .nfoot = snf,
+			.a_word = share_pick_a_word(a) ? share_pick_a_word(a) : grey_a_word(g, saw), .foot = shots || picking ? sfoot : NULL, .nfoot = snf,
 			.badge_of = picking ? share_pick_badge : NULL,
 			.every = in_held_every(&a->in), .peek = grid_peek,
 		};
@@ -1504,7 +1504,7 @@ static void draw_games(app *a)
 		/* A folder of games (src/shelfdir.h): A opens it */
 		.folder = folder ? g->folder : 0,
 		.inside = v->dir[0] != '\0',
-		.a_word = grey_a_word(g, saw), .foot = shots || share_picking() ? sfoot : NULL, .nfoot = snf,
+		.a_word = share_pick_a_word(a) ? share_pick_a_word(a) : grey_a_word(g, saw), .foot = shots || share_picking() ? sfoot : NULL, .nfoot = snf,
 		.badge_of = share_picking() ? share_pick_badge : NULL,
 		.grey = g && card2_shelf_grey(g),
 	};

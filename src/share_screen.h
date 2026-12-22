@@ -56,6 +56,9 @@ bool share_pick_home_keys(app *a);
 /* A cover's badge (games_info's badge_of, the grid's and the list's): the
  * tick on a picked game, AB_NONE on the others */
 int  share_pick_badge(void *ctx, int i);
+/* A's word beside the focused game in pick mode (Pick, Unpick); NULL where
+ * A does what it does on any shelf (a folder), and out of pick mode */
+const char *share_pick_a_word(app *a);
 /* The shelf's foot in pick mode, three hints */
 int  share_pick_foot(app *a, key_hint *h, int max);
 /* The pill under the top bar, over the shelf: how many are picked, and

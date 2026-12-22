@@ -7,6 +7,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <time.h>
 
 #include "app.h"
 #include "aout_route.h"
@@ -401,6 +402,17 @@ bool share_shelf_due(void)
 
 /* ---- the start and every pass -------------------------------------------- */
 
+/* The clock src/share.c reads (CLOCK_MONOTONIC, in ms): share_recv_tick is
+ * told the time on it, since it compares with times it took itself. The
+ * launcher's own clock (plat_now_ms) starts elsewhere. */
+static unsigned engine_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000);
+}
+
 void share_start(app *a)
 {
 	share_recv_cfg cfg = {
@@ -610,7 +622,8 @@ void share_tick(app *a, bool home)
 		hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL, NULL);
 	share_recv_listen((((home || G.recv_page) && G.network) || (G.recv_page && G.cable_other[0])) && !g_xs.on &&
 	                  G.sv.stage == SS_IDLE, self_name());
-	share_recv_tick(now);
+	/* The engine's own clock, which it reads itself between passes */
+	share_recv_tick(engine_ms());
 	if (share_recv_serving()) hare_poll();
 	rs = share_recv_stage_now();
 	/* An offer that comes in with the cable up holds the cable until its
@@ -1677,7 +1690,10 @@ static void offer_build(const offer_view *o, offer_rows *b)
 	/* The Card row, the cable's line and the line that says where plain
 	 * items land each take a row's room */
 	bool items = rows_have_items(o->rows, o->nrows);
-	int most = OFFER_ROWS - (o->two ? 1 : 0) - (o->cable ? 1 : 0) - (items ? 1 : 0), shown = 0, total = 0, i, k = 0;
+	/* ...and with the Card row there is room for one of the two lines:
+	 * where the files land, which the cable in the port does not say */
+	bool cable = o->cable && !(o->two && items);
+	int most = OFFER_ROWS - (o->two ? 1 : 0) - (cable ? 1 : 0) - (items ? 1 : 0), shown = 0, total = 0, i, k = 0;
 	const char *where = NULL;
 	bool several = false;
 	char take[24], room[24];
@@ -1739,7 +1755,7 @@ static void offer_build(const offer_view *o, offer_rows *b)
 	snprintf(b->room, sizeof b->room, T(o->two ? S_SHARE_ROOM_CARD : S_SHARE_ROOM_HERE), take, room);
 	/* Which way it came, where that is the cable in this handheld's port:
 	 * with no such line it came over the network */
-	if (o->cable) b->rows[b->n++] = MENU_NOTE(T(S_SHARE_CAME_CABLE));
+	if (cable) b->rows[b->n++] = MENU_NOTE(T(S_SHARE_CAME_CABLE));
 	if (items && where) {
 		char shown_place[SHARE_PLACE_MAX * 2];
 
@@ -2629,6 +2645,7 @@ static bool pick_of(app *a, int owner, const game_entry *g, pick *p)
 {
 	const system_cfg *s = &a->sys.systems[owner];
 	sp_list l;
+	int n;
 
 	memset(p, 0, sizeof *p);
 	snprintf(p->tag, sizeof p->tag, "%s", s->tag);
@@ -2643,8 +2660,9 @@ static bool pick_of(app *a, int owner, const game_entry *g, pick *p)
 	p->card = g->card;
 	if (!pick_files(p, &l)) return false;
 	p->bytes = l.bytes;
+	n = l.n;
 	sp_free(&l);
-	return l.n > 0;
+	return n > 0;
 }
 
 /* Y or A on a game: picked, or its pick taken off */
@@ -2747,6 +2765,17 @@ int share_pick_badge(void *ctx, int i)
 	if (g->folder) return AB_NONE;
 	owner = shelf_owner(a, a->sys_cursor, i);
 	return pick_find(a->sys.systems[owner].tag, g->file, g->card) >= 0 ? AB_PICKED : AB_NONE;
+}
+
+/* A's word beside the focused game in pick mode: it ticks the game, or
+ * takes the tick off; NULL on a folder, which A opens as ever */
+const char *share_pick_a_word(app *a)
+{
+	sysview *v = &a->view[a->sys_cursor];
+
+	if (!P.on || v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) return NULL;
+	if (v->list.items[v->cursor].folder) return NULL;
+	return T(share_pick_badge(a, v->cursor) == AB_PICKED ? S_SHARE_HINT_UNPICK : S_SHARE_HINT_PICK);
 }
 
 int share_pick_foot(app *a, key_hint *h, int max)
