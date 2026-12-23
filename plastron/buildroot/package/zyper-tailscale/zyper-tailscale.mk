@@ -26,10 +26,12 @@ ZYPER_TAILSCALE_GO_ENV = \
 	CGO_ENABLED=0
 
 ZYPER_TAILSCALE_SRC = /zyperos/tailnet
+ZYPER_TAILSCALE_PROGRAM = $(addprefix $(ZYPER_TAILSCALE_SRC)/,main.go lines.go run.go tunnel.go)
+# What of this repository it is built from (plastron/scripts/build.sh)
+ZYPER_TAILSCALE_PLASTRON_INPUTS = $(ZYPER_TAILSCALE_PROGRAM)
 define ZYPER_TAILSCALE_ADD_PROGRAM
 	mkdir -p $(@D)/cmd/zyper-tailscale
-	cp $(addprefix $(ZYPER_TAILSCALE_SRC)/,main.go lines.go run.go tunnel.go) \
-		$(@D)/cmd/zyper-tailscale/
+	cp $(ZYPER_TAILSCALE_PROGRAM) $(@D)/cmd/zyper-tailscale/
 endef
 ZYPER_TAILSCALE_POST_PATCH_HOOKS += ZYPER_TAILSCALE_ADD_PROGRAM
 
