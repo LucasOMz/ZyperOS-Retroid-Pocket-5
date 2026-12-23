@@ -23,6 +23,8 @@ typedef struct {
 	                       * the name */
 	const char *tag;      /* the console's (home_art_key) */
 	unsigned    accent;   /* the system's color */
+	bool        one_line; /* a long name stays on one line, its console
+	                       * smaller for it (Album); else it takes two */
 } saver_card_words;
 
 /* What it keeps from one frame to the next */
@@ -40,6 +42,10 @@ SDL_Rect saver_card_place(SDL_Renderer *r, saver_card *c, const saver_card_words
 void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, float alpha, unsigned now);
 /* Whether his eyes are shut at `now`: a frame is due when that changes */
 bool saver_card_blinks(unsigned now);
+/* The time at the top's left, as tall as the keys' box across from it, for a
+ * show that has no keys (Album); nothing on a handheld whose clock was never
+ * set */
+void saver_time_draw(SDL_Renderer *r, pixelbox *b);
 void saver_card_free(saver_card *c);
 
 #endif

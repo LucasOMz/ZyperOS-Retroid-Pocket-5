@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "cartlabel.h"
+#include "clock_saver.h"
 #include "ds/focus.h"
 #include "home.h"
 #include "platform.h"
@@ -22,14 +23,13 @@ bool saver_card_blinks(unsigned now)
 	return now % 4300u < 130;
 }
 
-/* The console's picture for the game's box, whole pixels of the panel for each
- * of its own, as near `ART_MOST` high as they come; false for a system with
- * none */
+/* The console's picture for the game's box: the whole pixels of the panel each
+ * of its own takes for it to be as near `ART_MOST` high as they come, 0 for a
+ * system with none */
 #define ART_MOST 168
 
-static bool art_of(SDL_Renderer *r, saver_card *c, const char *tag, SDL_FPoint *size)
+static int art_of(SDL_Renderer *r, saver_card *c, const char *tag)
 {
-	const float k = ds_focus_k();
 	int m;
 
 	if (strcmp(c->art_tag, tag)) {
@@ -45,11 +45,9 @@ static bool art_of(SDL_Renderer *r, saver_card *c, const char *tag, SDL_FPoint *
 		}
 		if (c->art) SDL_SetTextureScaleMode(c->art, SDL_ScaleModeNearest);
 	}
-	if (!c->art || c->art_h < 1) return false;
-	m = (int)lroundf(ART_MOST * k / (float)c->art_h);
-	if (m < 1) m = 1;
-	*size = (SDL_FPoint){ (float)(c->art_w * m) / k, (float)(c->art_h * m) / k };
-	return true;
+	if (!c->art || c->art_h < 1) return 0;
+	m = (int)lroundf(ART_MOST * ds_focus_k() / (float)c->art_h);
+	return m < 1 ? 1 : m;
 }
 
 /* Zyper looks over the game's box (DESIGN.md 11.37): he stands behind it, on its own cells, his head up,
@@ -94,7 +92,8 @@ typedef struct {
 	float     u;              /* a cell */
 	float     x, y;           /* the box's corner */
 	int       w, h, tile;     /* its cells, and those the console stands on */
-	bool      console, head, two;
+	bool      console, head;
+	bool      small;          /* its name in the smaller face, `names` lines of `name` */
 	float     head_x;
 	SDL_FRect stand;          /* the console */
 	int       names;
@@ -120,9 +119,16 @@ static card_at place(SDL_Renderer *r, saver_card *c, const saver_card_words *w)
 	SDL_FPoint art = { 0, 0 };
 	int maxw, wide, high;
 
-	at.console = art_of(r, c, said(w->tag), &art);
-	at.tile = at.console ? pixelbox_cells(art.x) + 2 : 0;
-	maxw = ZYPEROS_SCREEN_W - (int)((float)(2 * edge + 2 * pad + at.tile) * u);
+	/* A name of one line has the console as large as leaves it the room, down
+	 * to a pixel for a pixel */
+	for (int m = art_of(r, c, said(w->tag));; m--) {
+		at.console = m > 0;
+		art = (SDL_FPoint){ (float)(c->art_w * m) / ds_focus_k(), (float)(c->art_h * m) / ds_focus_k() };
+		at.tile = at.console ? pixelbox_cells(art.x) + 2 : 0;
+		maxw = ZYPEROS_SCREEN_W - (int)((float)(2 * edge + 2 * pad + at.tile) * u);
+		at.small = ui_text_width(fl, said(w->name)) > maxw;
+		if (!w->one_line || !at.small || m <= 1) break;
+	}
 	snprintf(at.over, sizeof at.over, "%s%s%s", sys, sys[0] && when[0] ? " \xc2\xb7 " : "", when);
 	if (sys[0] && when[0] && ui_text_width(fm, at.over) > maxw) {
 		ui_fit_text(fm, sys, at.over, sizeof at.over, maxw);
@@ -133,14 +139,16 @@ static card_at place(SDL_Renderer *r, saver_card *c, const saver_card_words *w)
 		snprintf(all, sizeof all, "%s", at.over);
 		ui_fit_text(fm, all, at.over, sizeof at.over, maxw);
 	}
-	/* A long name goes on two lines of the game's own title */
-	at.two = ui_text_width(fl, said(w->name)) > maxw;
-	at.names = at.two ? ui_balance_lines(ft, w->name, maxw, 2, at.name) : 1;
-	wide = at.two ? 0 : ui_text_width(fl, said(w->name));
-	for (int i = 0; at.two && i < at.names; i++) wide = SDL_max(wide, ui_text_width(ft, at.name[i]));
+	/* A long name goes on two lines of the game's own title, or on one of it,
+	 * cut where even that is too long */
+	at.names = 1;
+	if (at.small && w->one_line) ui_fit_text(ft, w->name, at.name[0], sizeof at.name[0], maxw);
+	else if (at.small) at.names = ui_balance_lines(ft, w->name, maxw, 2, at.name);
+	wide = at.small ? 0 : ui_text_width(fl, said(w->name));
+	for (int i = 0; at.small && i < at.names; i++) wide = SDL_max(wide, ui_text_width(ft, at.name[i]));
 	if (at.over[0]) wide = SDL_max(wide, ui_text_width(fm, at.over));
 	if (at.under[0]) wide = SDL_max(wide, ui_text_width(fm, at.under));
-	high = (at.over[0] ? line_m + GAP : 0) + (at.two ? at.names * DS_LINE_META : line_l) + (at.under[0] ? GAP + line_m : 0);
+	high = (at.over[0] ? line_m + GAP : 0) + (at.small ? at.names * DS_LINE_META : line_l) + (at.under[0] ? GAP + line_m : 0);
 	at.w = pixelbox_cells((float)wide) + 2 * pad + at.tile;
 	at.h = 2 * padv + pixelbox_cells((float)high);
 	at.x = (float)edge * u;
@@ -191,11 +199,20 @@ void saver_card_draw(SDL_Renderer *r, saver_card *c, const saver_card_words *w, 
 		ui_text(r, fm, at.over, x, ui_line_y(UI_F_META, y), -1, dim);
 		y += ui_font_line(UI_F_META) + GAP;
 	}
-	if (!at.two) ui_text(r, fl, said(w->name), x, ui_line_y(UI_F_LABEL, y), -1, text);
-	for (int i = 0; at.two && i < at.names; i++)
+	if (!at.small) ui_text(r, fl, said(w->name), x, ui_line_y(UI_F_LABEL, y), -1, text);
+	for (int i = 0; at.small && i < at.names; i++)
 		ui_text(r, ft, at.name[i], x, ui_cap_y(ft, y + i * DS_LINE_META + DS_LINE_META / 2), -1, text);
-	y += (at.two ? at.names * DS_LINE_META : ui_font_line(UI_F_LABEL)) + GAP;
+	y += (at.small ? at.names * DS_LINE_META : ui_font_line(UI_F_LABEL)) + GAP;
 	if (at.under[0]) ui_text(r, fm, at.under, x, ui_line_y(UI_F_META, y), -1, dim);
+}
+
+void saver_time_draw(SDL_Renderer *r, pixelbox *b)
+{
+	const float at = (float)pixelbox_cells(48) * pixelbox_cell();
+	const int keys = 2 * pixelbox_cells(18) + pixelbox_cells(DS_HINT_GLYPH + DS_LINE_META);
+	struct tm tm;
+
+	if (clock_saver_time(&tm)) pixelbox_time(r, b, at, at, SDL_max(keys, pixelbox_time_h()), pixelbox_cells(26), &tm, g_clock24);
 }
 
 void saver_card_free(saver_card *c)

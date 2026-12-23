@@ -6786,7 +6786,10 @@ no Zyper. *(My pick in the screensaver scenes lab, 2026-12-23.)* **Album's
 picture has the same box** (src/saver_card.c), in its slideshow too
 *(2026-12-23; a rounded slab until then)*: its system's console, and its day
 and time after the system in the quiet line, a middle dot between, or in a
-line of their own under the name where both do not fit one. A picture of no
+line of their own under the name where both do not fit one. **A long name
+stays on one line there** *(2026-12-26)*: its console goes down by whole
+pixels until the name fits, then the name is in the smaller face, and only
+then cut. The time is at the top left over it too. A picture of no
 game has its words alone: ZyperOS's own screens "ZyperOS" under the time, and
 the player's own the file's name under "Pictures". At the top
 right, as far in: **START**'s glyph, the
@@ -11990,8 +11993,12 @@ under the next free number. The game always stays.
 
 **The slideshow** *(2026-12-22)*: START in the viewer, and **Play Slideshow**
 in the page's menu and in a picture's. The pictures of the list in sight one
-after another on ink, each whole, a screenshot at a whole number of the
-panel's pixels: one stays **hold-show** (6 s) and fades into the next in
+after another on ink, each as large as the screen takes it in its own shape,
+as a game's video is *(2026-12-23; a screenshot at a whole number of the
+panel's pixels until then, which left it small on a Brick; the viewer keeps
+that)*. A screenshot that does not come out at a whole number is made larger
+by the next one, pixel by pixel, and that is fitted, so its pixels keep their
+edges as Sharp keeps a game's. One stays **hold-show** (6 s) and fades into the next in
 **show-fade** (800 ms), round the list (src/albumshow.h). Its name and its
 system and day are in the screensaver's box at the lower left (11.37), going
 with the one and coming with the other. The next is read while one stays,

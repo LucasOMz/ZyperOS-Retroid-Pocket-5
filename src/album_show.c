@@ -41,6 +41,7 @@ typedef struct {
 	int i;                /* its place in the list, -1 none */
 	unsigned gen;         /* texload_gen when it was asked for */
 	char name[192], sys[128], when[224];
+	bool fitted;          /* its texture was looked at for the screen (slide_fit) */
 } slide;
 
 typedef struct {
@@ -51,7 +52,9 @@ typedef struct {
 	ashow s;
 	slide on, next;
 	saver_card card;      /* its words, as Game Videos has a game's */
+	pixelbox time;        /* ...and the time, as it has it */
 	bool shut;            /* Zyper's eyes over them */
+	time_t sec;           /* the second the time was drawn in */
 	bool still;           /* a host shot, never the frame in thirty with them shut */
 	bool came;            /* a picture came since the last frame, or he blinked */
 } show;
@@ -136,6 +139,64 @@ void album_show_got(texload_got *g)
 	}
 }
 
+/* How large it is on the panel: all of it, in its own shape, as a game and a
+ * game's video have the screen. The viewer is where a screenshot is only ever
+ * a whole number of times its size. */
+static void slide_size(const slide *d, int *w, int *h)
+{
+	const float k = ds_focus_k();
+
+	alb_fit(d->x.w, d->x.h, (int)lroundf((float)ZYPEROS_SCREEN_W * k), (int)lroundf((float)ZYPEROS_SCREEN_H * k), false, w, h);
+}
+
+/* A screenshot that does not come out at a whole number of the panel's pixels
+ * is made larger by the next whole number once, pixel by pixel, and that is
+ * fitted: each of its pixels keeps its edges, one of the panel's mixed between
+ * two, which is what Sharp is in a game. Fitted as it is it would be a blur. */
+static void slide_fit(show *w, slide *d)
+{
+	SDL_Renderer *r = w->st->a->r;
+	SDL_Texture *t, *was;
+	SDL_Rect view, clip;
+	SDL_bool clipped;
+	float sx, sy;
+	int ow, oh, k;
+
+	if (!d->x.t || d->fitted) return;
+	d->fitted = true;
+	SDL_SetTextureScaleMode(d->x.t, SDL_ScaleModeLinear);
+	if (w->it[d->i]->kind != ALB_SHOT) return;
+	slide_size(d, &ow, &oh);
+	if (ow <= d->x.w || oh <= d->x.h) return;
+	if (ow % d->x.w == 0 && oh % d->x.h == 0) {
+		SDL_SetTextureScaleMode(d->x.t, SDL_ScaleModeNearest);
+		return;
+	}
+	k = SDL_max(ow / d->x.w, oh / d->x.h) + 1;
+	t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, d->x.w * k, d->x.h * k);
+	if (!t) return;
+	was = SDL_GetRenderTarget(r);
+	SDL_RenderGetViewport(r, &view);
+	SDL_RenderGetScale(r, &sx, &sy);
+	clipped = SDL_RenderIsClipEnabled(r);
+	SDL_RenderGetClipRect(r, &clip);
+	if (SDL_SetRenderTarget(r, t) != 0) {
+		SDL_DestroyTexture(t);
+		return;
+	}
+	SDL_SetTextureScaleMode(d->x.t, SDL_ScaleModeNearest);
+	SDL_SetTextureBlendMode(d->x.t, SDL_BLENDMODE_NONE);
+	SDL_RenderCopy(r, d->x.t, NULL, NULL);
+	SDL_SetRenderTarget(r, was);
+	SDL_RenderSetScale(r, sx, sy);
+	SDL_RenderSetViewport(r, &view);
+	SDL_RenderSetClipRect(r, clipped ? &clip : NULL);
+	SDL_DestroyTexture(d->x.t);
+	SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+	SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+	d->x.t = t;
+}
+
 /* The pictures follow the times: what is on, and what is read for after it */
 static void follow(show *w)
 {
@@ -147,6 +208,8 @@ static void follow(show *w)
 	}
 	slide_want(w, &w->on, w->s.at);
 	if (w->s.next != w->s.at) slide_want(w, &w->next, w->s.next);
+	slide_fit(w, &w->on);
+	slide_fit(w, &w->next);
 }
 
 /* The first one that cannot be read has nothing to fade from */
@@ -154,6 +217,10 @@ static void step(show *w, unsigned now)
 {
 	if (saver_card_blinks(now) != w->shut) {
 		w->shut = !w->shut;
+		w->came = true;
+	}
+	if (time(NULL) != w->sec) {
+		w->sec = time(NULL);
 		w->came = true;
 	}
 	follow(w);
@@ -172,22 +239,18 @@ static void step(show *w, unsigned now)
 static void draw_slide(show *w, const slide *d, float part)
 {
 	SDL_Renderer *r = w->st->a->r;
-	const alb_item *it;
-	float k = ds_focus_k();
-	int pw = (int)lroundf((float)ZYPEROS_SCREEN_W * k), ph = (int)lroundf((float)ZYPEROS_SCREEN_H * k), ow, oh;
-	bool shot;
+	const float k = ds_focus_k();
+	int ow, oh;
 	SDL_FRect q;
 
 	if (!d->x.t || part <= 0) return;
-	it = w->it[d->i];
-	if (alb_from_immich(it)) private_mark();
-	shot = it->kind == ALB_SHOT;
-	alb_fit(d->x.w, d->x.h, pw, ph, shot, &ow, &oh);
+	if (alb_from_immich(w->it[d->i])) private_mark();
+	slide_size(d, &ow, &oh);
 	q.w = (float)ow / k;
 	q.h = (float)oh / k;
-	q.x = ((float)ZYPEROS_SCREEN_W - q.w) / 2;
-	q.y = ((float)ZYPEROS_SCREEN_H - q.h) / 2;
-	SDL_SetTextureScaleMode(d->x.t, shot && ow >= d->x.w ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+	/* From a whole pixel of the panel */
+	q.x = floorf(((float)ZYPEROS_SCREEN_W * k - (float)ow) / 2 + .01f) / k;
+	q.y = floorf(((float)ZYPEROS_SCREEN_H * k - (float)oh) / 2 + .01f) / k;
 	SDL_SetTextureAlphaMod(d->x.t, (Uint8)lroundf(255 * part));
 	SDL_RenderCopyF(r, d->x.t, NULL, &q);
 	SDL_SetTextureAlphaMod(d->x.t, 255);
@@ -197,7 +260,7 @@ static void draw_words(show *w, const slide *d, float part, unsigned now)
 {
 	const app *a = w->st->a;
 	const system_cfg *sys = NULL;
-	saver_card_words words = { .name = d->name, .sys = d->sys, .when = d->when };
+	saver_card_words words = { .name = d->name, .sys = d->sys, .when = d->when, .one_line = true };
 	int of;
 
 	if (part <= 0 || d->i < 0) return;
@@ -225,6 +288,7 @@ static void draw(show *w, unsigned now)
 	/* One's words go, then the other's come: never two over each other */
 	if (part < .5f) draw_words(w, &w->on, 1 - 2 * part, now);
 	else draw_words(w, &w->next, 2 * part - 1, now);
+	saver_time_draw(r, &w->time);
 	w->came = false;
 }
 
@@ -245,6 +309,7 @@ static void end(show *w)
 	slide_drop(&w->on);
 	slide_drop(&w->next);
 	saver_card_free(&w->card);
+	pixelbox_free(&w->time);
 	if (g_show == w) g_show = NULL;
 }
 
