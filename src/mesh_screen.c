@@ -1026,6 +1026,8 @@ void mesh_row_open(app *a)
 	v->a = a;
 	v->svc = meshd_service() ? meshd_service() : v->have[0];
 	meshd_status(&v->st);
+	/* the one signed in at, which follow() takes only when it is news */
+	snprintf(v->server, sizeof v->server, "%s", v->st.server);
 	v->run = meshd_run();
 	v->refused = v->st.why;
 	v->at = meshd_signed_in() ? MP_HOME : v->nhave > 1 && v->refused == MW_NONE ? MP_PICK : MP_INTRO;
