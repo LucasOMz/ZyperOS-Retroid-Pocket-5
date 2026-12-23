@@ -2801,9 +2801,9 @@ stays where it is, and MP4 waits to be opened.
 
 **Videos** go in `Videos/` on the card, in any folders you like. A film is a card of its own and A plays it: `Videos/Where the Light Is.mp4`, or in a folder of its own. A show is one card, whatever seasons it has: a folder with its episodes in it, `Videos/Planet Earth/01 From Pole to Pole.mp4`, or with a folder for each season, `Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.mkv`. MP4 reads the season, the number and the title from the names: `S01E03`, `1x03`, `Episode 3` and a number at the start all work, and what a download adds, such as `720p` or `x264`, is left out. A folder named `Specials` comes last. A picture named like the film, `Where the Light Is.jpg`, or `poster.jpg` in a film's or a show's own folder, is its cover; otherwise MP4 takes one from the video itself. Every video remembers where you stopped.
 
-The **Videos** page is MP4's first page on a card with only videos, and a row of the **Library** on any other. **Continue Watching** has the videos you started and the next episode of each show you watch, the newest first; **Shows**, **Films** and **Recently Added** are the rest. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
+The **Videos** page is MP4's first page on a card with only videos, and a row of the **Library** on any other. **Continue Watching** has the videos you started and the next episode of each show you watch, the newest first; **Shows**, **Films** and **Recently Added** are the rest, and **Search** finds a show, a film or an episode by its name. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
 
-**A show's page** opens with **A** on its row: its episodes by number and title, the picture of the one under the cursor beside them, and a tab for each season, which **L1** and **R1** turn. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. **X** on a playing video has **Subtitles**, **Audio** (the video's other sound tracks), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**.
+**A show's page** opens with **A** on its row: its episodes by number and title, the picture of the one under the cursor beside them, and a tab for each season, which **L1** and **R1** turn. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Picture** (the same Fit and Fill), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
 
 **Subtitles** come from a `.srt` file beside the video with the same name (`My Show - S01E01.srt`, or with a language before the end, `My Show - S01E01.en.srt`), and from the text tracks inside an MKV or MP4. **Up** on a playing video opens them: **Off**, the languages, **Size** (Small, Medium or Large) and **Delay**, which moves them a quarter of a second at a time when they do not match the sound. Your language is kept for the next videos. Subtitles that are pictures (PGS and VobSub, from Blu-rays and DVDs) are not shown, nor are the styles of `.ass` tracks, only their words. Arabic, Greek, Hebrew, Hindi, Persian, Thai and Traditional Chinese have no font on the handheld yet.
 
@@ -2811,7 +2811,7 @@ The Pixel 2 has no hardware video decoder that its Linux can use, so its four co
 
 **Y** turns a video between full screen, where the controls show only when you press a button, and a view with its controls always on screen.
 
-**Repeat**, in MP4's menu on Videos and All only, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, its folder round again. It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
+**Repeat**, in MP4's menu on Videos and All and in **MENU** on a playing video, is how videos play on: `Off`, each once and in order; `One`, the video playing again and again; or `All`, its folder round again. It is `Off` on a new card, changes a video already playing, and leaves music's play mode as it is. With `One` or `All` the controls show its mark before the time left, and the screen stays on while the video plays.
 
 **Lock Screen**, for a pocket: press **X** or **SELECT + START** together on
 any MP4 screen while something plays, pick Lock Screen in MP4's menu, or press
@@ -2850,10 +2850,10 @@ sound.
 | **A** | pause, or play |
 | **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
-| **Y** | a favorite, for a song; the speed for a book, 1x to 2x and 0.75x, kept for each book |
+| **Y** | a favorite, for a song; Fit or Fill, for a video; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back. Subtitles, for a video |
 | **Down** | Up Next, for a song: the songs that will play. A plays one now, X takes one out, and Up on the first row, B or SELECT go back |
-| **X** | More, for a song: Add to Playlist, Favorite, Go to Artist, Go to Album and Mode. For a video: Subtitles, Audio, the Sleep Timer and Lock Screen. On a book, the lock |
+| **X** | More, for a song: Add to Playlist, Favorite, Go to Artist, Go to Album and Mode. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen. On a book, the lock |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |
@@ -2894,7 +2894,8 @@ little over two songs a second, so a large library takes a few minutes.
 
 **Search**, in the Library, finds a song by its title, its artist or its
 album: type a few letters and press START. The songs it finds are a list
-like any other, so A plays, X is More and Y is the favorite.
+like any other, so A plays, X is More and Y is the favorite. It finds your
+videos too, on a tab of their own: **L1** and **R1** turn between them.
 
 **Sleep Timer** pauses the music by itself: after 15, 30 or 60 minutes, or
 at the end of the song that plays. It is in MENU in MP4, and in More (X) on

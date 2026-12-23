@@ -367,16 +367,6 @@ void mp4_cycle_mode(void)
 	db_set_str(db_dev(), "mp4.mode", MP4_MODES[m].key);
 }
 
-/* Videos' Repeat, Y on a video (MP4's MENU > Repeat): Off, One, All and
- * round, the row's own order, applied to the video playing and kept */
-void video_cycle_repeat(void)
-{
-	muq_mode m = muq_video_repeat_next(mp4c_video_mode());
-
-	mp4c_set_video_mode(m);
-	db_set_str(db_dev(), "video.mode", MP4_MODES[m].key);
-}
-
 /* ---- MP4: what it is open over ------------------------------------------ */
 
 /* NULL is the shelf. The in-game menu hands over its style for as long as MP4

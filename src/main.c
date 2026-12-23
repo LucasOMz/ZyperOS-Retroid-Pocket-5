@@ -1740,6 +1740,7 @@ int mp4_rows_kind(void)
 {
 	ml_kind k = mp4_kind_shown();
 
+	if (np_video_up()) return 4;
 	return k == ML_ALL && !ml_count_kind(&g_mp4, ML_MUSIC) ? ML_VIDEOS : k;
 }
 
@@ -2035,7 +2036,7 @@ void mp4_play_videos(const char *const *paths, int n, int start,
 	g_rs_queue = MR_ALBUM;
 	const double at = start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0;
 
-	mp4c_play_videos(paths, n, start, at, artist, album);
+	mp4c_play_videos(paths, n, start, at, start >= 0 && start < n ? vplay_speed_of(paths[start]) : 1.0, artist, album);
 	vplay_from(at);
 }
 
@@ -2113,7 +2114,7 @@ static bool resume_start(void)
 			g_vk.track[0] = '\0';
 			g_rs = (mp4resume_seen){ 0 };
 			g_rs_queue = MR_ALBUM;
-			mp4c_play_videos(paths, n, start, r.at, artist, b->name);
+			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track), artist, b->name);
 		} else {
 			mp4_play(paths, n, start, r.at, b->book, b->book ? book_speed(al) : 1.0, artist, b->name);
 		}

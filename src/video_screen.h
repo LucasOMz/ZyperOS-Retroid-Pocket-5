@@ -3,6 +3,7 @@
 #define ZYPEROS_VIDEO_SCREEN_H
 
 #include "app.h"
+#include "ds/tabs.h"
 
 /* MP4's video pages (src/video_screen.c, DESIGN.md 11.93) */
 
@@ -17,12 +18,27 @@ mp4_exit video_library(app *a, bool now);
 bool video_is_episode(const char *track);
 int  video_index(const char *track);
 bool video_season_of(const char *track, char *out, size_t n);
+/* The season of `track`: its first episode among the library's tracks, how
+ * many it has (0 for no episode), and its name; and what a row says of one */
+int  video_season_tracks(const char *track, int *first, char *name, size_t n);
+void video_row_words(int track, char *name, size_t n, char *end, size_t en);
+/* The library's video `track` played from where it was left, its show as the
+ * queue */
+void video_play(int track);
 /* What the next card says of `track`, after `now`: "4 · Two Lamps", with the
  * season before it where that one is new */
 void video_next_name(const char *track, const char *now, char *out, size_t n);
 /* `track` played to its end with nothing going on by itself: what is left to
  * say, the show's next episode or that it, or the film, is finished */
 void video_end_words(const char *track, char *out, size_t n);
+
+/* What `query` finds in the shows, the films and the episodes: how many, and
+ * the list of them. With `tabs` it is one of a page's tabs, which L1 and R1
+ * turn (src/mpage.h). How it was left. */
+typedef struct mpage mpage;
+typedef struct { const ds_tabs *tabs; bool (*turn)(mpage *p, int dir); } video_tabs;
+int      video_found(const char *query);
+mp4_exit video_found_page(app *a, const char *query, const video_tabs *tabs);
 
 /* The page of show `al`: its episodes, a tab for each of its seasons on L1
  * and R1, the cursor on the episode to watch. `now` opens straight onto the

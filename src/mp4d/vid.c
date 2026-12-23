@@ -114,13 +114,14 @@ static struct {
 	bool            open;         /* that request is a file, not a close */
 	double          heard;        /* the sound's clock... */
 	struct timespec heard_t;      /* ...and when it said so */
+	double          speed;        /* ...and how fast it goes */
 	bool            playing;
 	bool            show;
 	bool            resync;       /* show came on: catch up with the sound */
 	bool            quit;
 	int             sub;          /* the text track asked for, -1 none (vid_subs) */
 	unsigned        sub_req;      /* bumped as it changes */
-} V = { .mu = PTHREAD_MUTEX_INITIALIZER, .sub = -1 };
+} V = { .mu = PTHREAD_MUTEX_INITIALIZER, .sub = -1, .speed = 1 };
 
 /* Subtitles read and not yet taken (vid_sub_take), under V.mu. As many as a
  * packet run between two pictures can hold many times over: the main thread
@@ -442,7 +443,7 @@ static double clock_now(void)
 		clock_gettime(CLOCK_MONOTONIC, &n);
 		dt = (double)(n.tv_sec - V.heard_t.tv_sec) + (n.tv_nsec - V.heard_t.tv_nsec) / 1e9;
 		if (dt > 0.1) dt = 0.1;
-		if (dt > 0) t += dt;
+		if (dt > 0) t += dt * V.speed;
 	}
 	return t;
 }
@@ -463,8 +464,10 @@ static void try_reset(void)
 }
 
 /* A picture shown or dropped while playing */
-static void try_note(bool shown)
+static void try_note(bool shown, double speed)
 {
+	/* Faster than it was made, dropped pictures say nothing of the file */
+	if (speed > 1.001) { try_restart(); return; }
 	set_trouble(vidtry_note(&g_try, mono(), shown, __atomic_load_n(&g_shm->trouble, __ATOMIC_RELAXED)));
 }
 
@@ -486,7 +489,7 @@ static void *vthread(void *arg)
 	vdec *d = NULL;
 	unsigned seen = 0, sub_seen = 0;
 	bool have = false, preroll = false;
-	double pts = 0, shown_at = 0;
+	double pts = 0, shown_at = 0, speed, late;
 	long dropped = 0, shown = 0;
 
 	(void)arg;
@@ -603,27 +606,29 @@ static void *vthread(void *arg)
 		}
 		if (!V.playing) { try_restart(); wait_for(0.25); continue; }
 		now = clock_now();
-		if (now + LEAD < pts) {
-			double w = pts - LEAD - now;
+		if (now + LEAD * V.speed < pts) {
+			double w = (pts - now) / V.speed - LEAD;
 
 			wait_for(w < 0.05 ? w : 0.05);
 			continue;
 		}
+		speed = V.speed;
+		late = (now - pts) / speed;
 		pthread_mutex_unlock(&V.mu);
-		if (now - pts > LATE && mono() - shown_at < STILL) {
+		if (late > LATE && mono() - shown_at < STILL) {
 			dropped++;
-			dbg_note(now - pts, false);
-			try_note(false);
+			dbg_note(late, false);
+			try_note(false, speed);
 		} else {
 			publish(d, pts);
 			shown++;
 			shown_at = mono();
-			dbg_note(now - pts, true);
-			try_note(true);
+			dbg_note(late, true);
+			try_note(true, speed);
 		}
 		av_frame_unref(d->fr);
 		/* Read before the next decode, which is what it changes. */
-		d->cc->skip_frame = now - pts > BEHIND ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+		d->cc->skip_frame = late > BEHIND ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
 		pthread_mutex_lock(&V.mu);
 		have = false;
 	}
@@ -730,7 +735,7 @@ void vid_close(void)
 	pthread_mutex_unlock(&V.mu);
 }
 
-void vid_clock(double heard, bool playing)
+void vid_clock(double heard, bool playing, double speed)
 {
 	bool changed;
 
@@ -740,6 +745,7 @@ void vid_clock(double heard, bool playing)
 	V.heard = heard;
 	clock_gettime(CLOCK_MONOTONIC, &V.heard_t);
 	V.playing = playing;
+	V.speed = speed;
 	/* Only a change wakes the thread: the clock itself moves every 21 ms,
 	 * and the thread already knows when its next picture is due. */
 	if (changed) pthread_cond_signal(&V.cv);

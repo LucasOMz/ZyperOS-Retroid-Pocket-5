@@ -863,10 +863,10 @@ void mp4c_hand_in(const mp4hand *h)
 }
 
 void mp4c_play_videos(const char *const *paths, int n, int start, double at,
-                       const char *artist, const char *album)
+                       double speed, const char *artist, const char *album)
 {
 	g_videos = g_videos_call = true;
-	mp4c_play(paths, n, start, at, false, 1.0, artist, album);
+	mp4c_play(paths, n, start, at, false, speed, artist, album);
 	g_videos_call = false;
 }
 
@@ -1369,7 +1369,7 @@ double mp4c_at_live(void)
 	/* On from the last report at the speed it plays, but never more than
 	 * a report and a half past it: a daemon that has stopped saying is not
 	 * run away from */
-	since = (double)(plat_now_ms() - g_at_ms) / 1000.0 * (g_book ? g_speed : 1.0);
+	since = (double)(plat_now_ms() - g_at_ms) / 1000.0 * g_speed;
 	if (since > 1.5) since = 1.5;
 	at += since;
 	return g_now.len > 0 && at > g_now.len ? g_now.len : at;

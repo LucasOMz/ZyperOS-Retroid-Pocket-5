@@ -260,6 +260,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 
 				if (!in_repeat(&a->in, b)) continue;
 				if (!p->turn(p, k ? 1 : -1)) { uisound_play(DS_SOUND_EDGE); continue; }
+				if (p->turned) { moved_sound(a, b); break; }
 				/* Another list, under the cursor `turn` put */
 				p->n = p->count(p);
 				if (p->cursor >= p->n) p->cursor = p->n ? p->n - 1 : 0;
@@ -267,6 +268,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 				moved_sound(a, b);
 				dirty = true;
 			}
+		if (p->turned) break;
 		if (p->n > 0) {
 			if (in_repeat(&a->in, IN_UP))   p->cursor = list_step_heard(a, IN_UP, p->n, p->cursor);
 			if (in_repeat(&a->in, IN_DOWN)) p->cursor = list_step_heard(a, IN_DOWN, p->n, p->cursor);

@@ -77,6 +77,9 @@ struct mpage {
 	const ds_tabs *tabs;
 	bool (*turn)(mpage *p, int dir);
 	const char *title;
+	/* Set by `turn` where the tab turned to is another page (what Search
+	 * found of songs, and of videos): this one is left for it */
+	bool turned;
 	SDL_Rect col;
 	int rows, row_h, lead_w;
 	int n, cursor;

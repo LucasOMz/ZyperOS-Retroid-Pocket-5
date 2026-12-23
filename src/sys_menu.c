@@ -358,6 +358,13 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out)
 {
 	int n = 0;
 
+	if (kind == 4) {
+		out[n++] = SMM_REPEAT;
+		out[n++] = SMM_EQ;
+		out[n++] = SMM_LOCK;
+		out[n++] = SMM_QUIT;
+		return n;
+	}
 	out[n++] = SMM_COUNT;
 	if (both) out[n++] = SMM_SHOW;
 	out[n++] = SMM_SORT;
@@ -548,7 +555,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		}
 		if (u->mp4) {
 			sm_mp4_row ids[SM_MP4_ROWS];
-			int k, n = sys_menu_mp4_rows(u->mp4_books ? 1 : u->mp4_videos ? 2
+			int k, n = sys_menu_mp4_rows(u->mp4_player ? 4 : u->mp4_books ? 1 : u->mp4_videos ? 2
 			                              : u->mp4_all ? (u->mp4_songs ? 3 : 2) : 0,
 			                              u->mp4_both, u->no_wifi && !u->online, ids);
 

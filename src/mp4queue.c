@@ -205,12 +205,3 @@ int muq_jump(muq *q, int pos)
 	q->pos = pos;
 	return q->order[pos];
 }
-
-muq_mode muq_video_repeat_next(muq_mode m)
-{
-	switch (m) {
-	case MUQ_REPEAT_ONE: return MUQ_REPEAT_ALL;
-	case MUQ_REPEAT_ALL: return MUQ_IN_ORDER;
-	default:             return MUQ_REPEAT_ONE;
-	}
-}

@@ -138,9 +138,9 @@ void mp4c_snap(const char *path, int vol, bool hold);
 
 /* A queue of videos - a film, or a series' episodes: in order whatever the
  * mode is, as a book is (a film on repeat is not how anyone watches one), and
- * otherwise like music - no speed, no chapters by L1 and R1. */
+ * otherwise like music - no chapters by L1 and R1. */
 void mp4c_play_videos(const char *const *paths, int n, int start, double at,
-                       const char *artist, const char *album);
+                       double speed, const char *artist, const char *album);
 bool mp4c_is_videos(void);
 
 /* Whether the queue is a book. */

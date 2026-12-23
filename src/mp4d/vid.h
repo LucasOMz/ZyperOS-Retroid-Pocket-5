@@ -46,8 +46,9 @@ bool vid_sub_take(vid_sub *out);
 void vid_close(void);
 
 /* Where the listener is, in the file's seconds, and whether that is moving.
- * From the player thread after each write and each command. */
-void vid_clock(double heard, bool playing);
+ * From the player thread after each write and each command. `speed`: how many
+ * of the file's seconds go by in one. */
+void vid_clock(double heard, bool playing, double speed);
 
 /* Whether anyone is looking. While nobody is - the launcher on another
  * screen, the panel dark - nothing is decoded, and the picture is moved to

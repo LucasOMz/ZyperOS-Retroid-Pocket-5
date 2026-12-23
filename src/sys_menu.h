@@ -298,6 +298,9 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out);
  * (2026-11-18: a way to quit in MP4's menu, as games have, with the
  * shortcut too).
  *
+ * Over a video on the player (kind 4, DESIGN.md 11.93) the menu is the
+ * player's: Repeat, Equalizer, Lock Screen and Quit, whatever the shelf shows.
+ *
  * Equalizer, over Lock Screen on every kind: the same row and page as
  * MENU's, there while music or a video plays (2026-11-19).
  *
@@ -322,7 +325,8 @@ typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM
 
 /* MP4's rows in order, for the kind its shelf shows - 0 music, 1 books,
  * 2 videos, mp4lib.h's ml_kind, and 3 all of them with music among them
- * (all of them with no music has the videos' rows) - and
+ * (all of them with no music has the videos' rows), 4 the player with a
+ * video on it - and
  * whether the card has more than one kind. Returns how many. The build and
  * the key handler both ask this, so the two cannot disagree about what row 2
  * is. no_wifi: no radio and no other way out (a phone's tethering), so no
@@ -412,6 +416,7 @@ typedef struct {
 	bool mp4_videos;        /* or videos */
 	bool mp4_all;           /* or every kind, mixed (ML_ALL) */
 	bool mp4_songs;         /* and the card has music, for All's rows */
+	bool mp4_player;        /* over a video on the player */
 	bool mp4_both;          /* and the card has more than one kind */
 	bool mp4_playing;       /* and music is playing, so it can lock */
 	const char *mp4_look;   /* Player Look's value: the look that is on */

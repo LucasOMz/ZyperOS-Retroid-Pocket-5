@@ -1859,3 +1859,133 @@ ja = %d か国語
 it = %d lingue
 vi = %d ngôn ngữ
 ko = %d개 언어
+
+[mp4.speed]
+note = A row of More on a video (X on the player): how fast it plays, its value "1x", "1.25x", "2x"
+en = Speed
+zh-Hans = 速度
+es = Velocidad
+pt-BR = Velocidade
+fr = Vitesse
+de = Tempo
+ja = 速度
+it = Velocità
+vi = Tốc độ
+ko = 속도
+
+[mp4.picture]
+note = A row of More on a video (X on the player): how its picture stands on the screen, Fit or Fill
+en = Picture
+zh-Hans = 画面
+es = Imagen
+pt-BR = Imagem
+fr = Image
+de = Bild
+ja = 画面
+it = Immagine
+vi = Hình ảnh
+ko = 화면
+
+[mp4.fit]
+note = The Picture row's value, and Y's word on the player: the whole picture on the screen, black where its shape is not the screen's. As short as it can be
+en = Fit
+zh-Hans = 适应
+es = Ajustar
+pt-BR = Ajustar
+fr = Adapter
+de = Einpassen
+ja = 全体
+it = Adatta
+vi = Vừa
+ko = 맞춤
+
+[mp4.fill]
+note = The Picture row's value, and Y's word on the player: the picture over the whole screen, its sides cut. As short as it can be
+en = Fill
+zh-Hans = 填满
+es = Llenar
+pt-BR = Preencher
+fr = Remplir
+de = Füllen
+ja = 拡大
+it = Riempi
+vi = Đầy
+ko = 채우기
+
+[mp4.episodes]
+note = The pill over the player's controls that says what Down opens: the season's episodes
+en = Episodes
+zh-Hans = 剧集
+es = Episodios
+pt-BR = Episódios
+fr = Épisodes
+de = Folgen
+ja = エピソード
+it = Episodi
+vi = Các tập
+ko = 에피소드
+
+[mp4.ep_playing]
+note = The end of the row of the episode that plays, in the player's list of episodes
+en = Playing
+zh-Hans = 播放中
+es = En curso
+pt-BR = Tocando
+fr = En cours
+de = Läuft
+ja = 再生中
+it = In corso
+vi = Đang phát
+ko = 재생 중
+
+[mp4.vid_search]
+note = The Videos page, Search: what it looks through, a short line under its name
+en = Shows, films and episodes
+zh-Hans = 剧集、电影和单集
+es = Series, películas y episodios
+pt-BR = Séries, filmes e episódios
+fr = Séries, films et épisodes
+de = Serien, Filme und Folgen
+ja = シリーズ、映画、エピソード
+it = Serie, film ed episodi
+vi = Phim bộ, phim lẻ và tập
+ko = 시리즈, 영화, 에피소드
+
+[mp4.vid_search_none]
+note = A message when no show, film or episode matches what was typed in the Videos page's Search: %s is what was typed
+en = No videos match "%s"
+zh-Hans = 没有与“%s”匹配的视频
+es = Ningún video coincide con "%s"
+pt-BR = Nenhum vídeo corresponde a "%s"
+fr = Aucune vidéo ne correspond à «\u00a0%s\u00a0»
+de = Kein Video passt zu „%s“
+ja = 「%s」に一致する動画はありません
+it = Nessun video corrisponde a "%s"
+vi = Không có video nào khớp "%s"
+ko = "%s"와 일치하는 동영상이 없습니다
+
+[mp4.all_search_none]
+note = A message when neither a song nor a video matches what was typed in the Library's Search, on a card with both: %s is what was typed
+en = Nothing matches "%s"
+zh-Hans = 没有与“%s”匹配的内容
+es = Nada coincide con "%s"
+pt-BR = Nada corresponde a "%s"
+fr = Rien ne correspond à «\u00a0%s\u00a0»
+de = Nichts passt zu „%s“
+ja = 「%s」に一致するものはありません
+it = Nulla corrisponde a "%s"
+vi = Không có gì khớp "%s"
+ko = "%s"와 일치하는 항목이 없습니다
+
+[mp4.ep_left]
+note = The end of a row in the player's list of episodes: how much is left of one that is started; %s is a time, "12 min". It starts with a capital where it starts with a word
+en = %s left
+zh-Hans = 还剩 %s
+es = Quedan %s
+pt-BR = Faltam %s
+fr = Reste %s
+de = Noch %s
+ja = 残り %s
+it = Mancano %s
+vi = Còn %s
+ko = %s 남음

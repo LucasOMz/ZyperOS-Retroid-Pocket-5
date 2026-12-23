@@ -333,6 +333,18 @@ def run(desk, tmp, card):
             keep('search')
             if ok:
                 key('b')               # the list: the keyboard again, the words still in it
+                for k in ('b', 'right', 'right', 'a', 'start'):   # Q taken out, E typed: in songs and in videos
+                    key(k)
+                ok = waited(lambda: drawn('Songs') and drawn('e'), 'E typed: a tab for songs, a tab for videos')
+                key('r1')
+                ok = ok and waited(on_screen('found-videos'), 'R1: the videos')
+                keep('found-videos')
+                key('l1')
+                ok = ok and waited(on_screen('found-songs'), 'L1: the songs')
+                keep('found-songs')
+            check(ok, 'where Search finds songs and videos, L1 and R1 turn between them')
+            if ok:
+                key('b')
                 key('menu')            # the keyboard: the Library
                 ok = waited(foot_of('library'), 'B, then MENU on the keyboard: the Library again')
             if ok:

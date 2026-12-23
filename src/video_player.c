@@ -2,9 +2,12 @@
 /* What MP4's player has over a video (src/video_player.h) */
 #include "video_player.h"
 
+#include "cheevos.h"
+#include "db.h"
 #include "ds/caption.h"
 #include "ds/mark.h"
 #include "ds/pop.h"
+#include "menu_runner.h"
 #include "mp4_screen.h"
 #include "mp4c.h"
 #include "mp4thumb.h"
@@ -16,7 +19,94 @@
 #include "ui.h"
 #include "video_screen.h"
 #include "vidplace.h"
+#include "vidstate.h"
 #include "vidsubs.h"
+
+#include <math.h>
+
+/* ---- Fit and Fill, and how fast ------------------------------------------------ */
+
+#define FILL "videofill"
+
+static struct { bool read, on, moving; unsigned t0; } g_fill;
+
+bool vplay_filled(void)
+{
+	if (!g_fill.read) {
+		g_fill.read = true;
+		g_fill.on = db_get_int(db_dev(), FILL, 0) != 0;
+	}
+	return g_fill.on;
+}
+
+void vplay_fill_turn(unsigned now)
+{
+	g_fill.on = !vplay_filled();
+	g_fill.moving = true;
+	g_fill.t0 = now;
+	db_set_int(db_dev(), FILL, g_fill.on);
+}
+
+float vplay_fill(void)
+{
+	const float to = vplay_filled() ? 1.0f : 0.0f;
+	const unsigned since = plat_now_ms() - g_fill.t0;
+
+	if (!g_fill.moving || since >= DS_MS_TURN) return to;
+	return fabsf(1.0f - to - ds_turn((float)since / DS_MS_TURN));
+}
+
+/* True for each frame of the way, and for the one it ends on */
+static bool fill_moves(unsigned now)
+{
+	const bool was = g_fill.moving;
+
+	if (was && now - g_fill.t0 >= DS_MS_TURN) g_fill.moving = false;
+	return was;
+}
+
+static const double SPEEDS[] = { 1.0, 1.25, 1.5, 2.0, 0.75 };
+#define SPEEDS_N ((int)(sizeof SPEEDS / sizeof SPEEDS[0]))
+
+/* By the show's or the film's folder and name: a folder may have many */
+static bool speed_key(const char *track, char *out, size_t n)
+{
+	const int al = track ? ml_album_of(&g_mp4, track) : -1;
+
+	if (al < 0) return false;
+	snprintf(out, n, "videospeed.%.*s/%s", g_mp4.albums[al].dir, g_mp4.tracks[g_mp4.albums[al].first].path,
+	         g_mp4.albums[al].name);
+	return true;
+}
+
+static int speed_at(double x)
+{
+	int i;
+
+	for (i = 0; i < SPEEDS_N; i++)
+		if (fabs(SPEEDS[i] - x) < 0.01) return i;
+	return 0;
+}
+
+double vplay_speed_of(const char *track)
+{
+	char key[LIB_PATH + 160], val[16];
+
+	if (!speed_key(track, key, sizeof key)) return 1.0;
+	db_get_str(db_dev(), key, val, sizeof val, "1");
+	return SPEEDS[speed_at(atof(val))];
+}
+
+static void speed_turn(int dir)
+{
+	const double x = SPEEDS[(speed_at(mp4c_speed()) + dir + SPEEDS_N) % SPEEDS_N];
+	char key[LIB_PATH + 160], val[16];
+
+	mp4c_set_speed(x);
+	if (!speed_key(mp4c_track(mp4c_now()->index), key, sizeof key)) return;
+	snprintf(val, sizeof val, "%.2f", x);
+	db_set_str(db_dev(), key, val);
+}
 
 /* ---- the next card, and the pill --------------------------------------------- */
 
@@ -63,6 +153,7 @@ bool vplay_step(unsigned now)
 	bool draw = pop || g_vp.pop;
 
 	if (heard && vidsubs_step()) draw = true;
+	if (fill_moves(now)) draw = true;
 	g_vp.pop = pop;
 	/* Going on from where it was left, said once the video is open; L1
 	 * plays it from its start, as L1 does anywhere in one */
@@ -80,7 +171,9 @@ bool vplay_step(unsigned now)
 		}
 		g_vp.index = mn->index;
 	}
-	g_vp.up = heard && nc_see(&g_vp.card, mn->index, mp4c_at_live(), mn->len, follows() != NULL);
+	/* In the seconds that pass, which at 2x are half the video's */
+	g_vp.up = heard && nc_see(&g_vp.card, mn->index, mp4c_at_live() / mp4c_speed(), mn->len / mp4c_speed(),
+	                          follows() != NULL);
 	mp4c_stop_at_end(g_vp.card.hidden);
 	if (g_vp.up && !was) { g_vp.up_at = now; g_vp.still = false; }
 	if (g_vp.up != was || g_vp.card.left != g_vp.left || (g_vp.up && !g_vp.still)) draw = true;
@@ -204,7 +297,7 @@ void vplay_ended(void)
 
 /* ---- X: More ------------------------------------------------------------------ */
 
-typedef enum { VM_SUBS, VM_AUDIO, VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
+typedef enum { VM_SUBS, VM_AUDIO, VM_SPEED, VM_PICTURE, VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
 
 #define VSUBS_MAX  44      /* Off, the tracks, Size and Delay */
 #define VAUDIO_MAX 40
@@ -215,6 +308,8 @@ typedef struct {
 	char       title[200], subs[128];
 	char       audio[VAUDIO_MAX][128];
 	const char *audio_name[VAUDIO_MAX];
+	char       speed[SPEEDS_N][8];
+	const char *speed_name[SPEEDS_N];
 	menu_choice choice[VM_ROWS];
 	menu_style st;
 } vmore_ctx;
@@ -328,6 +423,14 @@ static int vmore_build(void *ctx, menu_row *rows, int max, const char **heading)
 	/* Nothing known of its sound: one track, which it does not name */
 	if (!sounds) snprintf(c->audio[0], sizeof c->audio[0], T(S_MP4_TRACK_N), 1);
 	rows[VM_AUDIO] = (menu_row){ T(S_MP4_AUDIO), c->audio[i], sounds > 1 };
+	for (i = 0; i < SPEEDS_N; i++) {
+		snprintf(c->speed[i], sizeof c->speed[i], "%gx", SPEEDS[i]);
+		c->speed_name[i] = c->speed[i];
+	}
+	i = speed_at(mp4c_speed());
+	c->choice[VM_SPEED] = (menu_choice){ .n = SPEEDS_N, .cur = (unsigned char)i, .labels = c->speed_name };
+	rows[VM_SPEED] = (menu_row){ T(S_MP4_SPEED), c->speed[i], true };
+	rows[VM_PICTURE] = (menu_row){ T(S_MP4_PICTURE), T(vplay_filled() ? S_MP4_FILL : S_MP4_FIT), true };
 	rows[VM_SLEEP] = (menu_row){ T(S_MP4_SLEEP), music_sleep_text(), true };
 	rows[VM_LOCK] = (menu_row){ T(S_SYSMENU_MP4_LOCK), NULL, true };
 	return VM_ROWS;
@@ -343,6 +446,8 @@ static menu_result vmore_key(app *a, void *ctx, in_button key, int sel)
 	if (!d) return MENU_STAY;
 	if (sel == VM_SUBS && key == IN_ACCEPT) { vsubs_run(a, c->under); return MENU_CHANGED; }
 	if (sel == VM_AUDIO && key != IN_ACCEPT) { vidsubs_sound_turn(d); return MENU_CHANGED; }
+	if (sel == VM_SPEED && key != IN_ACCEPT) { speed_turn(d); return MENU_CHANGED; }
+	if (sel == VM_PICTURE) { vplay_fill_turn(plat_now_ms()); return MENU_CHANGED; }
 	if (sel == VM_SLEEP) { music_sleep_turn(d); return MENU_CHANGED; }
 	if (sel == VM_LOCK && key == IN_ACCEPT) { c->lock = true; return MENU_DONE; }
 	return MENU_STAY;
@@ -379,20 +484,102 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx))
 
 /* ---- the ways out of the picture ------------------------------------------------ */
 
-/* Up's word in a pill of its own at the picture's top right, with the
- * controls: the d-pad's other two keys seek, in the band */
-void vplay_ways(SDL_Renderer *r, int top, Uint8 al)
+/* Up's word and Down's, each in a pill of its own at the picture's top right,
+ * with the controls: the d-pad's other two keys seek, in the band */
+void vplay_ways(SDL_Renderer *r, int top, Uint8 al, bool episodes)
 {
-	const char *word = T(S_MP4_SUBS);
+	const char *const key[2] = { "^", "v" }, *const word[2] = { T(S_MP4_SUBS), T(S_MP4_EPISODES) };
 	const int h = DS_HINT_GLYPH + DS_GRID * 2, pad = DS_GRID * 2;
-	const int w = page_hint_width("^", word, false) + 2 * pad;
-	const SDL_Rect box = { ZYPEROS_SCREEN_W - DS_MARGIN - w, top + DS_RELATED, w, h };
+	int i, y = top + DS_RELATED;
 
-	ui_round_rect(r, &box, h / 2, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
-	page_hint_fade(r, "^", word, box.x + pad, box.y + h / 2, false, false, al);
+	for (i = 0; i < (episodes ? 2 : 1); i++, y += h + DS_RELATED) {
+		const int w = page_hint_width(key[i], word[i], false) + 2 * pad;
+		const SDL_Rect box = { ZYPEROS_SCREEN_W - DS_MARGIN - w, y, w, h };
+
+		ui_round_rect(r, &box, h / 2, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
+		page_hint_fade(r, key[i], word[i], box.x + pad, box.y + h / 2, false, false, al);
+	}
+}
+
+/* ---- Down: the season's episodes -------------------------------------------------- */
+
+typedef struct { char name[200], end[80]; } veps_row;
+
+typedef struct {
+	void     (*under)(app *a, void *ctx);
+	char       season[48];
+	veps_row  *row;
+	int        first, n;      /* its episodes among the library's tracks */
+	int        now;           /* the one that plays */
+	int        from;          /* the first in the panel, of a season with more than it holds */
+	int        picked;        /* the track to play, -1 */
+	menu_style st;
+} veps_ctx;
+
+static int veps_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	veps_ctx *c = ctx;
+	int i;
+
+	*heading = c->season;
+	for (i = 0; i < c->n - c->from && i < max; i++) {
+		veps_row *r = &c->row[c->from + i];
+
+		video_row_words(c->first + c->from + i, r->name, sizeof r->name, r->end, sizeof r->end);
+		if (c->from + i == c->now) snprintf(r->end, sizeof r->end, "%s", T(S_MP4_EP_PLAYING));
+		rows[i] = (menu_row){ r->name, r->end[0] ? r->end : MENU_TICK, true };
+	}
+	return i;
+}
+
+static menu_result veps_key(app *a, void *ctx, in_button key, int sel)
+{
+	veps_ctx *c = ctx;
+
+	(void)a;
+	if (key != IN_ACCEPT) return MENU_STAY;
+	if (c->from + sel != c->now) c->picked = c->first + c->from + sel;
+	return MENU_DONE;
+}
+
+static void veps_backdrop(app *a, void *ctx, float scrim)
+{
+	veps_ctx *c = ctx;
+
+	c->under(a, NULL);
+	ui_scrim_k(a->r, 0, scrim);
+}
+
+/* `max` rows of it, about the one that plays where it has more */
+static bool veps_open(veps_ctx *c, int max)
+{
+	const char *track = mp4c_track(mp4c_now()->index);
+
+	c->picked = -1;
+	c->n = video_season_tracks(track, &c->first, c->season, sizeof c->season);
+	c->now = video_index(track) - c->first;
+	c->from = c->n <= max || c->now < max / 2 ? 0 : c->now - max / 2 > c->n - max ? c->n - max : c->now - max / 2;
+	c->row = c->n > 0 ? calloc((size_t)c->n, sizeof *c->row) : NULL;
+	return c->row != NULL;
+}
+
+void vplay_episodes(app *a, void (*under)(app *a, void *ctx))
+{
+	veps_ctx c = { .under = under };
+	const unsigned gen = g_mp4_gen;
+
+	if (!veps_open(&c, MENU_RUN_ROWS)) return;
+	c.st = (menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a), .backdrop = veps_backdrop,
+	                     .start_sel = c.now - c.from };
+	menu_run(a, &c.st, veps_build, veps_key, &c);
+	free(c.row);
+	/* A card read again under it has other tracks */
+	if (c.picked >= 0 && gen == g_mp4_gen && a->running && !g_mp4_gone) video_play(c.picked);
 }
 
 /* ---- shots -------------------------------------------------------------------- */
+
+#define SHOT_ROWS 32
 
 void vplay_shot(app *a, int al, int ep, int what)
 {
@@ -434,13 +621,28 @@ void vplay_shot(app *a, int al, int ep, int what)
 		g_vp.up = true;
 		g_vp.up_at = plat_now_ms() - DS_MS_QUICK;
 	}
+	if (what >= 17) {
+		if (!vplay_filled()) vplay_fill_turn(plat_now_ms() - DS_MS_TURN);
+		while (speed_at(mp4c_speed()) != 2) speed_turn(1);
+	}
 	if (what == 3) while (!music_sleep_at_end()) music_sleep_turn(1);
 	if (what == 4) say_from(mn.at, plat_now_ms() - DS_MS_FADE_OUT);
 	if (what == 15) ds_pop_say(UI_GLYPH_CAPTIONS, T(S_MP4_SUBS_NONE_HERE), plat_now_ms() - DS_MS_FADE_OUT);
 	{
-		const bool alone = what == 0 || (what >= 6 && what <= 14 && what != 9);
+		const bool alone = what == 0 || what == 18 || (what >= 6 && what <= 14 && what != 9);
 
 		np_draw_video(a, mp4c_now(), alone ? 0.0f : 1.0f, alone ? 1.0f : 0.0f);
+	}
+	if (what == 16) {
+		static veps_ctx c;
+		menu_row rows[SHOT_ROWS];
+		const char *heading = "";
+
+		if (!veps_open(&c, SHOT_ROWS)) return;
+		i = veps_build(&c, rows, SHOT_ROWS, &heading);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, i, c.now - c.from, menu_std_width(a), ZYPEROS_ACCENT);
+		free(c.row);
 	}
 	if (what == 5) {
 		static vsubs_ctx c;

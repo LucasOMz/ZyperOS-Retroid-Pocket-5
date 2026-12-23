@@ -493,7 +493,7 @@ static void *player(void *arg)
 			q_head = (q_head + 1) % QCAP;
 			q_len--;
 			handle(&q);
-			vid_clock(S.heard, S.state == ST_PLAYING);
+			vid_clock(S.heard, S.state == ST_PLAYING, S.speed);
 			continue;
 		}
 		if (S.state != ST_PLAYING || !g_dec) continue;
@@ -534,7 +534,7 @@ static void *player(void *arg)
 			double h = dec_pos(g_dec) - (double)pcm_queued() * S.speed / DEC_RATE;
 
 			S.heard = h > 0 ? h : 0;
-			vid_clock(S.heard, true);
+			vid_clock(S.heard, true, S.speed);
 			continue;
 		}
 		if (n == 0) {
@@ -559,7 +559,7 @@ static void *player(void *arg)
 			g_dec = NULL;
 			S.state = ST_STOPPED;
 			S.ev_end = S.ev_state = 1;
-			vid_clock(S.heard, false);
+			vid_clock(S.heard, false, S.speed);
 			wake();
 			continue;
 		}

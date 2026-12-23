@@ -13,7 +13,9 @@ played into its last minute is watched, and the next one, started, is Continue
 Watching's; Y marks it watched and X opens More. In an episode's last 20 seconds
 a card names the next one: A plays it, B hides it and the video stops at its
 end. A started video says where it goes on from, and X is its More. Up is its
-subtitles, of a file beside it and of a track in it, kept for the next video.
+subtitles, of a file beside it and of a track in it, kept for the next video;
+Down is the season's episodes, Y is Fit and Fill, and MENU is the video's.
+Speed is the show's, and Search finds an episode by its title.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
@@ -289,12 +291,20 @@ def run(desk, tmp, card):
             if ok:
                 key('x')
                 ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: More')
-                for k in ('down', 'down', 'a', 'a', 'a', 'a'):
+                for k in ('down', 'down', 'down', 'down', 'a', 'a', 'a', 'a'):
                     key(k)
                 ok = ok and waited(lambda: drawn('End of Episode'), 'A turns the Sleep Timer')
             check(ok, 'X on a video is More, its Sleep Timer to the end of the episode')
             if ok:
-                # From the Sleep Timer to Audio over it: the file's second sound
+                # Up from the Sleep Timer: Picture, Speed, and Audio, the file's second sound
+                key('up')
+                key('a')
+                ok = waited(lambda: drawn('Fill') and seen('videofill') == '1', 'Picture: Fill')
+                key('up')
+                key('right')
+                ok = ok and waited(lambda: 'SPEED\tx=1.25' in list(daemon.got) and drawn('1.25x'), 'Speed: 1.25x')
+                check(ok, 'Picture and Speed turn in More, Fill kept and the speed sent')
+                keep('more')
                 key('up')
                 key('right')
                 ok = waited(lambda: 'SOUND\tstream=2' in list(daemon.got) and drawn('\u65e5\u672c\u8a9e'), 'Audio: the second track')
@@ -331,6 +341,50 @@ def run(desk, tmp, card):
                             'L1: another episode, with the same subtitles')
             check(ok, 'the next video starts with the same subtitles and sound')
             keep('said')
+            if ok:
+                # Y is Fit again, and Down the season's episodes
+                key('y')
+                ok = waited(lambda: seen('videofill') == '0', 'Y: Fit')
+                n = len(plays())
+                key('down')
+                ok = ok and waited(lambda: drawn('Playing') and drawn('1 \u00b7 Back Ashore'), 'Down: the episodes')
+            check(ok, 'Y turns Fit and Fill, and Down opens the season\'s episodes')
+            keep('episodes')
+            if ok:
+                key('up')
+                key('a')
+                ok = waited(lambda: len(plays()) == n + 1 and plays()[-1] == 'Night Ferry - S02E01 - Back Ashore.mp4', 'A on one: it plays')
+                line = next((x for x in reversed(list(daemon.got)) if x.startswith('PLAY')), '')
+                ok = ok and 'speed=1.25' in line and 'subs=3' in line
+            check(ok, 'A plays the one under the cursor, at the show\'s speed and with its subtitles')
+            if ok:
+                key('menu')
+                ok = waited(lambda: drawn('Repeat') and drawn('Equalizer') and drawn('Quit'), 'MENU: the video\'s')
+                keep('menu')
+                key('right')
+                ok = ok and waited(lambda: seen('video.mode') == 'repeat one', 'Right on Repeat: One')
+            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen and Quit')
+            if ok:
+                key('b')
+                key('b')
+                key('b')
+                key('b')
+                # The cursor is on Shows: up to Continue Watching, and round to the last row
+                key('up')
+                key('up')
+                ok = waited(lambda: drawn('Shows, films and episodes'), 'the Videos page\'s last row: Search')
+                key('a')
+                ok = ok and waited(lambda: 'fit: drawn: q\n' in log() or 'fit: drawn: Q\n' in log(), 'A: the keyboard')
+                for k in ('right', 'a', 'start'):                 # W, beside the Q it opens on
+                    key(k)
+                ok = ok and waited(lambda: drawn('MP4 / Videos / Search') and drawn('Night Ferry \u00b7 S1 E3'), 'W: Harbor Watch')
+            check(ok, 'Search is the Videos page\'s last row, and lists what it finds')
+            keep('search')
+            if ok:
+                for k in ('b', 'a', 'start'):                     # the keyboard again, on Q, after the W
+                    key(k)
+                ok = waited(lambda: drawn('No videos match "wq"'), 'WQ: none has it')
+            check(ok, 'and says so when nothing matches')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:

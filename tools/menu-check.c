@@ -1456,6 +1456,11 @@ static void system_menu(void)
 			   ids[2] == SMM_VIEW && ids[3] == SMM_EQ && ids[4] == SMM_LOCK && ids[5] == SMM_RESCAN &&
 			   ids[6] == SMM_QUIT,
 			   "books alone: the count, Sort By, View, Equalizer, Lock Screen, Rescan Folder and Quit");
+			/* Over a video on the player, the player's four, whatever the
+			 * shelf (DESIGN.md 11.93) */
+			for (int both = 0; both <= 1; both++)
+				ck(sys_menu_mp4_rows(4, both, false, ids) == 4 && ids[0] == SMM_REPEAT && ids[1] == SMM_EQ &&
+				   ids[2] == SMM_LOCK && ids[3] == SMM_QUIT, "a video's: Repeat, Equalizer, Lock Screen and Quit");
 			/* Quit last on every shelf of MP4's, live, X's glyph its
 			 * value: X does it from any row (DESIGN.md 11.14) */
 			for (int kind = 0; kind <= 3; kind++)

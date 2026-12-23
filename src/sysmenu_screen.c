@@ -1285,6 +1285,7 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.mp4_all   = u.mp4 && mp4_kind_shown() == ML_ALL;
 		u.mp4_songs = u.mp4 && ml_count_kind(&g_mp4, ML_MUSIC) > 0;
 		u.mp4_both  = u.mp4 && mp4_kinds() > 1;
+		u.mp4_player = u.mp4 && np_video_up();
 		u.mp4_playing = u.mp4 && lock_allowed();
 		u.mp4_look  = u.mp4 ? look_label(np_look()) : NULL;
 		u.mp4_tape  = u.mp4 ? tape_style_name(np_tape()) : NULL;

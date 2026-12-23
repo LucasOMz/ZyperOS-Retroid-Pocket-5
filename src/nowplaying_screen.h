@@ -60,6 +60,8 @@ mp4_exit mp4_menu(app *a);
  * 1 shown) and the picture `grow` of the way to the whole screen (with the
  * header gone); when it next wants a frame by itself (0 while the title
  * slides). Whether the picture playing grows at all: a 16:9 one does not. */
+/* The player is open with a video on it: MENU is the video's */
+bool np_video_up(void);
 unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow);
 bool np_video_grows(void);
 /* Now Playing, opened from the shelf or a list */

@@ -1078,7 +1078,14 @@ for _name, _args, _files, _set in (
         ("video-said-ja", ["--music", "video-player", "11", "4"], _ALL, _SUBBED),
         ("video-said-ko", ["--music", "video-player", "12", "4"], _ALL, _SUBBED),
         ("video-said-zh", ["--music", "video-player", "13", "4"], _ALL, _SUBBED),
-        ("video-said-ru", ["--music", "video-player", "14", "4"], _ALL, _SUBBED)):
+        ("video-said-ru", ["--music", "video-player", "14", "4"], _ALL, _SUBBED),
+        ("video-episodes", ["--music", "video-player", "16", "4"], _ALL, _SEEN),
+        ("video-fill", ["--music", "video-player", "17", "4"], _ALL, _SUBBED),
+        ("video-fill-alone", ["--music", "video-player", "18", "4"], _ALL, _SUBBED),
+        ("video-front-search", ["--music", "video-library", "4"], _ALL, _SEEN),
+        ("video-found", ["--music", "video-found", "0", "1"], _ALL, _SEEN),
+        ("music-search-both", ["--music", "search", "1"], _ALL, _SEEN),
+        ("music-search-videos", ["--music", "search", "2"], _ALL, _SEEN)):
     EXTRA.setdefault(_name, ("media", "MP4", _args))
     SHOT_FILES[_name] = _files
     if _set:

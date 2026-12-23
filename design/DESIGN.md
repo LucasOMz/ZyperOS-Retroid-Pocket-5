@@ -3238,12 +3238,12 @@ keyed by the file, not the tag, and keep their names.
   in every language (below). The controls come up on any
   key, which also does what it does (the first press too, as a remote's
   would), stay for **hold-controls** after the last press and for as long
-  as it is paused, in over **quick** and out over **fade-out**. Y turns
-  **Repeat** (MP4's MENU > Repeat on Videos and All: Off, One, All and
-  round), kept, and brings the controls up as any key does, Repeat's mark
-  beside the time when it is not Off; the keys say "Y Repeat" between X's More (11.93) and
-  L1/R1 (Episode on a show, else Video) (2026-11-19: Y changes it; it showed or hid the
-  controls before). The header goes and comes with them, at the
+  as it is paused, in over **quick** and out over **fade-out**.
+  **Repeat** is MENU's on a video, and MP4's MENU > Repeat on Videos and All
+  (Off, One, All and round), kept, its mark beside the time when it is not
+  Off; the keys say "Y Fill" or "Y Fit" (11.93) between X's More and
+  L1/R1 (Episode on a show, else Video). *(2026-11-19 to 2026-12-23: Y turned
+  Repeat; before, it showed or hid the controls.)* The header goes and comes with them, at the
   same pace, and the ground around the picture eases with them from
   **ground** to pure black (#000): hidden, there is the picture and black,
   as a TV's player has it (2026-11-18: when the footer times out while a
@@ -13548,7 +13548,8 @@ case aside, the best first as Search Games ranks games. What it found is a
 list of songs as any other (`Music / Search`, the words typed under the
 cover, "Search" and the count under them): A plays the list from the song, X
 is More, Y the favorite. B on the list is the keyboard again with the words
-in it; nothing found says so (`No songs match "..."`) and asks again.
+in it; nothing found says so (`No songs match "..."`) and asks again. Videos
+it finds have a tab beside the songs' (11.93).
 
 **Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu under Shuffle All,
 and the last row of Now Playing's More. Off, 15 min, 30 min, 60 min, End of
@@ -13620,7 +13621,7 @@ season's last episode is followed by the next one's first.
 MP4's first page on a card of videos alone, and the Library's Videos row on
 any other (a card with books and videos has the Library too). Rows of
 **list-row** with a mark: **Continue Watching**, **Shows**, **Films** and
-**Recently Added**, each with how many it has; a kind the card has none of has
+**Recently Added**, each with how many it has, and **Search**; a kind the card has none of has
 no row. At the right, **video-front** 396 wide at 16:9, what the focused row
 holds: the first of Continue Watching with its episode, what is left of it and
 how many others there are; four of the shows or of the films, and their count;
@@ -13726,9 +13727,41 @@ title, so the next episode opens with it; the delay is the video's own. The
 **CC** mark stands by the time while they are on, and a show's page says which
 languages an episode has.
 
+**Down on an episode is Episodes**, its pill under Subtitles': the season's
+episodes in a panel, by number and title, each with what is left of it, how
+long it is or a tick, and "Playing" at the one that plays, where the cursor
+starts. A plays one from where it was left. On a film there is no pill, and
+Down plays **edge**.
+
+**Y is Fit and Fill**, its word what it makes of the picture. Fit is the whole
+picture; Fill covers the screen with its middle, the sides cut (the top and
+the foot of one taller than the screen), and goes there and back over
+**turn**. Filled, the picture stays where it is under the controls, and the
+header comes down over it on **surface** at 92%, as the controls' band is.
+Kept for every video. A picture of the screen's shape has neither, and Y plays
+**edge**.
+
 **X on a video is More:** **Subtitles**, the same panel; **Audio**, the file's
-sound tracks, kept as the subtitles are; the **Sleep Timer** (Off, 15, 30 and
-60 min, End of Episode, or End of Film) and **Lock Screen**.
+sound tracks, kept as the subtitles are; **Speed**, 1x, 1.25x, 1.5x, 2x and
+0.75x, kept for the show or the film as a book's is, "1.5x" before the time
+left when it is not 1x; **Picture**, Fit or Fill; the **Sleep Timer** (Off, 15,
+30 and 60 min, End of Episode, or End of Film) and **Lock Screen**.
+
+Faster is more pictures to decode a second: at 2x a film at 24 is one at 48.
+The Pixel 2 decodes H.264 at 242 a second at 640x360, 142 at 854x480 and 68 at
+1280x720 with all four cores (`src/mp4d/vid.c`), so it has room to 480p at 2x
+and little at 720p. Where it falls behind, pictures are dropped and the sound
+goes on, and nothing is said of the file: only at 1x or slower does it say Too
+big. The next card counts the seconds that pass, not the video's.
+
+**MENU on a video** is the video's, over its picture: **Repeat**,
+**Equalizer**, **Lock Screen** and **Quit**.
+
+**Search**, the Videos page's last row, finds shows and films by name, and an
+episode by its title or with its show's name and number ("night ferry s1 e3"),
+as the Library's finds songs (11.92). What it found is a list as Films is, an
+episode with its show and number at the row's end. The Library's Search looks
+through both: where it finds songs and videos, each has a tab, on L1 and R1.
 
 **Checks.** `check-nextcard` (when the card is up), `check-subs` (what a file
 and a track say, and when), `check-vidname` (what a name says), `check-vidwatch` (watched, next,

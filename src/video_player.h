@@ -29,8 +29,21 @@ void vplay_subs(app *a, void (*under)(app *a, void *ctx));
 /* What is said, over the picture `pic` that has the controls' top at `band`,
  * `k` of the way up; over the next card while it is up */
 void vplay_said(app *a, const SDL_Rect *pic, int band, float k);
-/* What Up opens, in a pill at the top right of a picture whose top is `top` */
-void vplay_ways(SDL_Renderer *r, int top, Uint8 al);
+/* What Up and Down open, in pills at the top right of a picture whose top is
+ * `top`; Down's with `episodes` alone */
+void vplay_ways(SDL_Renderer *r, int top, Uint8 al, bool episodes);
+/* Down: the season's episodes in a panel over `under`; A plays one */
+void vplay_episodes(app *a, void (*under)(app *a, void *ctx));
+
+/* Fit or Fill, kept for every video: which it is, turned at `now`, and how far
+ * the picture is on its way from Fit to Fill, 0 to 1 */
+bool  vplay_filled(void);
+void  vplay_fill_turn(unsigned now);
+float vplay_fill(void);
+
+/* How fast video `track` plays: kept for its show, or for the film, as a
+ * book's is */
+double vplay_speed_of(const char *track);
 /* X: the video's More over `under`, which draws the player. True to lock. */
 bool vplay_more(app *a, void (*under)(app *a, void *ctx));
 
@@ -39,7 +52,8 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx));
  * the end, 4 the pill of a video that goes on from where it was left, 5 the
  * Subtitles panel, 6 to 8 the subtitles in each size, the controls away, 9
  * with them, 10 under the next card, 11 to 14 in Japanese, Korean, Chinese
- * and Russian, 15 with no subtitles */
+ * and Russian, 15 with no subtitles, 16 the season's episodes, 17 and 18 the
+ * picture filling the screen at 1.5x, with the controls and without */
 void vplay_shot(app *a, int al, int ep, int what);
 
 #endif
