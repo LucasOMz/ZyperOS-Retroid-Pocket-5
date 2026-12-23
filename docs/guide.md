@@ -2845,6 +2845,7 @@ sound.
 |---|---|
 | **A** | pause, or play |
 | **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
+| **L2/R2** | for a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks, a book and a video they do nothing, and say so with a sound |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back |
