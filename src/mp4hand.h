@@ -56,7 +56,7 @@ typedef struct {
 	bool     videos;           /* videos: in order too */
 	bool     names_each;       /* each track's own artist and album (Shuffle All) */
 	bool     all;              /* Shuffle All's queue, for the resume row (MR_ALL) */
-	double   speed;            /* a book's, 1.0 otherwise */
+	double   speed;            /* a book's or a video's, 1.0 otherwise */
 	char     root[512];        /* the card, the tracks' folder */
 	char     artist[128], album[128];
 	int      n;                /* tracks */

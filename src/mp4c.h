@@ -146,7 +146,7 @@ bool mp4c_is_videos(void);
 /* Whether the queue is a book. */
 bool mp4c_is_book(void);
 
-/* A book's speed, 0.5 to 2.0 with the pitch kept - the daemon's SPEED. Set on
+/* A book's or a video's speed, 0.5 to 2.0 with the pitch kept - the daemon's SPEED. Set on
  * the playing queue at once and carried by every PLAY after it: the daemon
  * treats a PLAY with no speed as 1x, so a speed the launcher did not repeat
  * would be lost at the next file. */
