@@ -607,6 +607,8 @@ void book_cycle_speed(void);
 void mp4_play(const char *const *paths, int n, int start, double at,
                bool book, double speed, const char *artist, const char *album);
 void mp4_cycle_mode(void);
+/* The same a step either way: Details' Mode row, Left and Right */
+void mp4_turn_mode(int d);
 void video_cycle_repeat(void);   /* Y on a video: MP4's Repeat, Off, One, All */
 typedef struct { const char *key; int glyph; } mp4_mode_name;
 extern const mp4_mode_name MP4_MODES[MUQ_MODES];

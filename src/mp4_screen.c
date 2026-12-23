@@ -319,12 +319,17 @@ void mp4_card_want(app *a, int s, int i)
  * the way X is. The cost is that the mode cannot be changed before something
  * plays, since Now Playing is a screen about a track - and it is kept across
  * restarts, so it is not a thing anyone sets often. */
-void mp4_cycle_mode(void)
+void mp4_turn_mode(int d)
 {
-	muq_mode m = (muq_mode)((mp4c_mode() + 1) % MUQ_MODES);
+	muq_mode m = (muq_mode)(((int)mp4c_mode() + (d < 0 ? MUQ_MODES - 1 : 1)) % MUQ_MODES);
 
 	mp4c_set_mode(m);
 	db_set_str(db_dev(), "mp4.mode", MP4_MODES[m].key);
+}
+
+void mp4_cycle_mode(void)
+{
+	mp4_turn_mode(1);
 }
 
 /* Videos' Repeat, Y on a video (MP4's MENU > Repeat): Off, One, All and

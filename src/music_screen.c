@@ -31,6 +31,7 @@
 #include "aout_route.h"   /* mp4_screen_poll */
 #include "confirmq.h"
 #include "design.h"
+#include "ds/bottom_menu.h"
 #include "ds/glyph.h"
 #include "ds/layout.h"
 #include "ds/pop.h"
@@ -635,6 +636,119 @@ static int song_at(const ms_lib *m, const char *path)
 	return -1;
 }
 
+/* ---- the bottom menu over a page (src/ds/bottom_menu.h, DESIGN.md 11.3) ----------
+ *
+ * X's Details in MP4 are the design system's bottom menu, the part the
+ * Album's Details are (my pick in the MP4 Menu lab, 2026-12-23; a panel in
+ * the middle until then): a song's, Add to Playlist's list and a playlist's
+ * own. The part lays out and draws; this is its keys over a page of MP4.
+ * Up and Down go round and stop held at an end, A takes the row, Left and
+ * Right turn a row whose value turns (A too) and the menu stays, and X, B
+ * or MENU close it: X closes what X opened. */
+typedef struct bottom_run {
+	void (*under)(app *a, void *ctx);    /* the page it is over, drawn under it each time */
+	void  *under_ctx;
+	bool   live;                         /* and that page moves by itself (Now Playing's tape) */
+	ds_bottom_menu m;
+	/* The rows as they read now, asked before each draw: a value that
+	 * turned, the minutes a timer has left */
+	void (*rows)(struct bottom_run *b);
+	/* A row whose value turns where it is read: true when this is one,
+	 * turned a step `d` */
+	bool (*turn)(struct bottom_run *b, int row, int d);
+	void  *ctx;
+} bottom_run;
+
+#define BOTTOM_CLOSED (-1)       /* B, X or MENU */
+#define BOTTOM_GONE   (-2)       /* MP4 is to close: POWER, Auto Off, a quit */
+
+/* The row A took, or one of the two above. `rise`: it comes up from the
+ * foot (not when it is back from a list opened over it). */
+static int bottom_menu_run(app *a, bottom_run *b, bool rise)
+{
+	int picked = BOTTOM_CLOSED;
+	uint32_t due = 0;
+	bool dirty = true;
+
+	if (b->rows) b->rows(b);
+	if (b->m.nrows < 1) return BOTTOM_CLOSED;
+	if (b->m.sel < 0 || b->m.sel >= b->m.nrows) b->m.sel = 0;
+	b->m.first = ds_bottom_menu_first(b->m.first, b->m.sel, b->m.nrows);
+	b->m.at = 0;
+	if (shot_path) {
+		/* A shot: at rest over its page, once */
+		b->under(a, b->under_ctx);
+		ds_bottom_menu_draw(a->r, &b->m, anim_now());
+		return BOTTOM_CLOSED;
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	mp4_input_reset();
+	if (rise && !(b->m.at = anim_now())) b->m.at = 1;
+	while (!want_quit && a->running) {
+		uint32_t now;
+		int d;
+
+		mp4_screen_poll();
+		mp4_input(a);
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (usb_questions(a)) {
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (g_mp4_gone) { picked = BOTTOM_GONE; break; }
+		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); picked = BOTTOM_GONE; break; }
+		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_X] || a->in.pressed[IN_MENU]) {
+			uisound_play(DS_SOUND_BACK);
+			break;
+		}
+		if (in_repeat(&a->in, IN_UP))   b->m.sel = list_step_heard(a, IN_UP, b->m.nrows, b->m.sel);
+		if (in_repeat(&a->in, IN_DOWN)) b->m.sel = list_step_heard(a, IN_DOWN, b->m.nrows, b->m.sel);
+		b->m.first = ds_bottom_menu_first(b->m.first, b->m.sel, b->m.nrows);
+		d = a->in.pressed[IN_RIGHT] ? 1 : a->in.pressed[IN_LEFT] ? -1 : 0;
+		if (d && !b->m.row[b->m.sel].dead && b->turn && b->turn(b, b->m.sel, d)) uisound_play(DS_SOUND_MOVE);
+		if (a->in.pressed[IN_ACCEPT]) {
+			if (b->m.row[b->m.sel].dead) {
+				uisound_play(DS_SOUND_DENY);
+			} else if (b->turn && b->turn(b, b->m.sel, 1)) {
+				uisound_play(DS_SOUND_MOVE);
+			} else {
+				uisound_play(DS_SOUND_ACCEPT);
+				picked = b->m.sel;
+				break;
+			}
+		}
+		if (mp4_keys_chord(a)) {
+			mp4_locked(a);
+			if (!a->running || g_mp4_gone) { picked = BOTTOM_GONE; break; }
+			dirty = true;
+			continue;
+		}
+		if (a->in.presses > 0) dirty = true;
+		if (tick_theme(a)) dirty = true;
+		now = plat_now_ms();
+		/* Coming up, and over a page that moves by itself: every frame */
+		if (b->live || (b->m.at && anim_now() - b->m.at < DS_MS_MOVE)) dirty = true;
+		if (dirty || (int32_t)(now - due) >= 0) {
+			if (b->rows) b->rows(b);
+			b->under(a, b->under_ctx);
+			ds_bottom_menu_draw(a->r, &b->m, anim_now());
+			plat_draw_osd(a->r);
+			plat_present();
+			due = now + 1000;
+			dirty = false;
+		}
+		ui_frame_rest(8);
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	mp4_input_reset();
+	return picked;
+}
+
 /* ---- a song's More (DESIGN.md 11.92): what can be done with it, on X ------------ */
 
 static mp4_exit artist_page(app *a, int artist);
@@ -660,7 +774,10 @@ typedef struct {
 	int        queue_at;      /* on Up Next: the song's place in what plays; else under 0 */
 	more_id    id[MORE_IDS];
 	int        n, picked;
-	menu_style st;
+	/* The bottom menu's rows, and the two lines under the song's name:
+	 * who it is by and its album, then its place, length and year */
+	ds_bottom_row row[MORE_IDS];
+	char       by[320], facts[96];
 } more_ctx;
 
 static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -683,24 +800,58 @@ static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
 	return i;
 }
 
-static menu_result more_key(app *a, void *ctx, in_button key, int sel)
+/* The rows as the bottom menu takes them, and the song's name over them */
+static void more_rows(bottom_run *b)
 {
-	more_ctx *c = ctx;
+	more_ctx *c = b->ctx;
+	menu_row rows[MORE_IDS];
+	const char *heading = "";
+	int n = more_build(c, rows, MORE_IDS, &heading), i;
 
-	(void)a;
-	/* X closes what X opened */
-	if (key == IN_X) return MENU_DONE;
-	if (key != IN_ACCEPT || sel < 0 || sel >= c->n) return MENU_STAY;
-	/* The mode turns where it is read, and the list stays */
-	if (c->id[sel] == MORE_MODE) { mp4_cycle_mode(); return MENU_CHANGED; }
-	if (c->id[sel] == MORE_SLEEP) { music_sleep_turn(1); return MENU_CHANGED; }
-	c->picked = sel;
-	return MENU_DONE;
+	for (i = 0; i < n; i++)
+		c->row[i] = (ds_bottom_row){ .word = rows[i].label, .dead = !rows[i].live, .value = rows[i].value };
+	b->m.title = heading;
+	b->m.row = c->row;
+	b->m.nrows = n;
+}
+
+/* The mode and the Sleep Timer turn where they are read, and the menu stays */
+static bool more_turn(bottom_run *b, int row, int d)
+{
+	more_ctx *c = b->ctx;
+
+	if (row < 0 || row >= c->n) return false;
+	if (c->id[row] == MORE_MODE) { mp4_turn_mode(d); return true; }
+	if (c->id[row] == MORE_SLEEP) { music_sleep_turn(d); return true; }
+	return false;
 }
 
 /* The list's rows for the song at `path`: false when it has none */
 static int song_at(const ms_lib *m, const char *path);
 static int artist_of_song(const ms_lib *m, int song);
+
+/* The two lines under a song's name: who it is by and its album; then, for
+ * the song that plays, its place in what plays, and its length and its
+ * album's year where they are known. No words, so no language. */
+static void more_lines(more_ctx *c, const ms_lib *m, int song, bool now)
+{
+	const ms_song *s = &m->songs[song];
+	const char *album = g_mp4.albums[s->album].name;
+	char part[48];
+	size_t at = 0;
+
+	if (s->artist[0] && album[0]) snprintf(c->by, sizeof c->by, "%s \xc2\xb7 %s", s->artist, album);
+	else snprintf(c->by, sizeof c->by, "%s", s->artist[0] ? s->artist : album);
+	c->facts[0] = '\0';
+	if (now && mp4c_now()->count > 0)
+		at += (size_t)snprintf(c->facts + at, sizeof c->facts - at, "%d / %d", mp4c_now()->index + 1, mp4c_now()->count);
+	if (s->ms > 0 && at < sizeof c->facts) {
+		mmss(part, sizeof part, s->ms / 1000.0);
+		at += (size_t)snprintf(c->facts + at, sizeof c->facts - at, "%s%s", at ? " \xc2\xb7 " : "", part);
+	}
+	if (m->albums[s->album].year > 0 && at < sizeof c->facts)
+		snprintf(c->facts + at, sizeof c->facts - at, "%s%d", at ? " \xc2\xb7 " : "", m->albums[s->album].year);
+}
 
 static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
 {
@@ -730,6 +881,7 @@ static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
 		}
 		if (artist_of_song(m, song) >= 0) c->id[c->n++] = MORE_ARTIST;
 		c->id[c->n++] = MORE_ALBUM;
+		more_lines(c, m, song, now);
 	} else {
 		/* The song is from outside the library (Menu Music's): how it
 		 * plays, and nothing of a library's song. One that waits has
@@ -742,13 +894,6 @@ static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
 	return true;
 }
 
-static void more_backdrop(app *a, void *ctx, float scrim)
-{
-	more_ctx *c = ctx;
-
-	c->under(a, c->under_ctx);
-	ui_scrim_k(a->r, 0, scrim);
-}
 
 /* Who the song `song` of `m` is by, as an artist of `m`: its album's, or for
  * a single the artist of its own name; -1 none */
@@ -786,21 +931,26 @@ static bool new_playlist(app *a, char *out)
 
 #define PL_SHOWN 64      /* the playlists a page lists */
 
-/* Add to Playlist: the card's playlists to choose from, New Playlist first */
-static mp4_exit add_to_playlist(app *a, more_ctx *c)
+/* Add to Playlist: the card's playlists to choose from, New Playlist first,
+ * in the bottom menu over the same page, the song under its heading.
+ * `again`: B, X or MENU left it, and the song's Details are back. */
+static mp4_exit add_to_playlist(app *a, more_ctx *c, bool *again)
 {
 	static char names[PL_SHOWN][PL_NAME];
-	const char *labels[PL_SHOWN + 1];
+	static ds_bottom_row rows[PL_SHOWN + 1];
+	bottom_run b = { .under = c->under, .under_ctx = c->under_ctx };
 	char made[PL_NAME], said[PL_NAME + 64];
 	const char *to;
 	pl_list l;
 	int n = pl_names(g_mp4_root, names, PL_SHOWN), i, pick;
 
-	labels[0] = T(S_MP4_PL_NEW);
-	for (i = 0; i < n; i++) labels[i + 1] = names[i];
-	pick = menu_pick(a, &c->st, c, T(S_MP4_MORE_ADDTO), labels, NULL, n + 1, -1, n > 0 ? 1 : 0);
-	if (pick == MENU_PICK_POWER || !a->running || g_mp4_gone) return MP4_CLOSE;
-	if (pick < 0) return MP4_BACK;
+	rows[0] = (ds_bottom_row){ .word = T(S_MP4_PL_NEW) };
+	for (i = 0; i < n; i++) rows[i + 1] = (ds_bottom_row){ .word = names[i] };
+	b.m = (ds_bottom_menu){ .title = T(S_MP4_MORE_ADDTO), .line = { c->title }, .nlines = 1,
+	                        .row = rows, .nrows = n + 1, .sel = n > 0 ? 1 : 0 };
+	pick = bottom_menu_run(a, &b, false);
+	if (pick == BOTTOM_GONE || !a->running || g_mp4_gone) return MP4_CLOSE;
+	if (pick < 0) { *again = true; return MP4_BACK; }
 	if (pick == 0) {
 		if (!new_playlist(a, made)) return a->running && !g_mp4_gone ? MP4_BACK : MP4_CLOSE;
 		to = made;
@@ -819,17 +969,21 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
                          void (*under)(app *, void *), void *under_ctx)
 {
 	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1, .in_list = in_list, .queue_at = queue_at };
+	bottom_run b = { .under = under, .under_ctx = under_ctx, .live = now, .rows = more_rows, .turn = more_turn, .ctx = &c };
 	const ms_lib *m = music();
 	const unsigned gen = g_mp4_gen;
+	bool again = false;
 	int song;
 	const char *one;
 
 	if (!more_fill(&c, m, path, now)) { uisound_play(DS_SOUND_DENY); return MP4_BACK; }
-	c.st.accent = ZYPEROS_ACCENT;
-	c.st.fixed_w = menu_std_width(a);
-	c.st.backdrop = more_backdrop;
-	menu_run(a, &c.st, more_build, more_key, &c);
-	if (!a->running || g_mp4_gone) return MP4_CLOSE;
+	b.m.line[0] = c.by;
+	b.m.line[1] = c.facts;
+	b.m.nlines = !c.by[0] ? 0 : c.facts[0] ? 2 : 1;
+details:
+	c.picked = bottom_menu_run(a, &b, !again);
+	again = false;
+	if (c.picked == BOTTOM_GONE || !a->running || g_mp4_gone) return MP4_CLOSE;
 	/* The library read again under the list: the song may be another, or
 	 * gone; the pages under it are told */
 	if (gen != g_mp4_gen) return MP4_REBUILT;
@@ -860,7 +1014,13 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
-	case MORE_ADDTO: return add_to_playlist(a, &c);
+	case MORE_ADDTO: {
+		const mp4_exit got = add_to_playlist(a, &c, &again);
+
+		/* Left with B: the song's Details again, on the same row */
+		if (again && gen == g_mp4_gen) goto details;
+		return got;
+	}
 	case MORE_FAV:
 		song_fav_flip(c.path);
 		return MP4_BACK;
@@ -1632,42 +1792,23 @@ static int lists_hints(mpage *p, key_hint *h)
 	return n;
 }
 
-typedef struct { const char *name; int picked; } pl_more;
-
-static int pl_more_build(void *ctx, menu_row *rows, int max, const char **heading)
-{
-	pl_more *x = ctx;
-
-	(void)max;
-	*heading = x->name;
-	rows[0] = (menu_row){ T(S_MP4_PL_RENAME), NULL, true };
-	rows[1] = (menu_row){ T(S_MP4_PL_DELETE), NULL, true };
-	return 2;
-}
-
-static menu_result pl_more_key(app *a, void *ctx, in_button key, int sel)
-{
-	pl_more *x = ctx;
-
-	(void)a;
-	if (key == IN_X) return MENU_DONE;
-	if (key != IN_ACCEPT || sel < 0 || sel > 1) return MENU_STAY;
-	x->picked = sel;
-	return MENU_DONE;
-}
-
 static bool lists_x(app *a, mpage *p, mp4_exit *how)
 {
 	lists_ctx *c = p->ctx;
 	char name[PL_NAME], to[PL_NAME], q[PL_NAME + 200], *end;
-	pl_more x = { .picked = -1 };
+	const ds_bottom_row rows[2] = { { .word = T(S_MP4_PL_RENAME) }, { .word = T(S_MP4_PL_DELETE) } };
+	bottom_run b = { .under = page_under, .under_ctx = p };
+	struct { int picked; } x;
 
 	if (!lists_own(p)) return false;
 	/* Its own copy: the page's names are read again under the panels */
 	snprintf(name, sizeof name, "%s", c->names[p->cursor - KL_KEPT]);
-	x.name = name;
-	menu_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a) }, pl_more_build, pl_more_key, &x);
-	if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
+	/* A playlist's Details: the bottom menu, its name the heading and
+	 * how many songs it has under it, as its row says */
+	b.m = (ds_bottom_menu){ .title = name, .line = { lists_end_of(p->ctx, p->cursor) }, .nlines = 1, .row = rows, .nrows = 2 };
+	if (!b.m.line[0] || !b.m.line[0][0]) b.m.nlines = 0;
+	x.picked = bottom_menu_run(a, &b, true);
+	if (x.picked == BOTTOM_GONE || !a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 	c->fresh = false;
 	if (x.picked == 0) {
 		for (;;) {
@@ -2594,21 +2735,22 @@ static void more_shot(app *a, int kind, int turn)
 {
 	const ms_lib *m = music();
 	more_ctx c = { .picked = -1, .in_list = kind == 2 ? "Road Trip" : NULL, .queue_at = kind == 3 ? 1 : -1 };
-	menu_row rows[MORE_IDS];
-	const char *heading = "";
+	bottom_run b = { .ctx = &c };
 	const char *path = kind == 1 ? mp4c_track(mp4c_now()->index) : m && m->nsongs ? g_mp4.tracks[m->songs[m->order[0]].track].path : NULL;
-	int n;
 
 	if (kind == 1) slp_set(&g_sleep, (slp_kind)(turn / MUQ_MODES % SLP_KINDS), plat_now_ms());
 	if (!m || !more_fill(&c, m, path, kind == 1)) return;
-	n = more_build(&c, rows, MORE_IDS, &heading);
+	more_rows(&b);
+	b.m.line[0] = c.by;
+	b.m.line[1] = c.facts;
+	b.m.nlines = !c.by[0] ? 0 : c.facts[0] ? 2 : 1;
 	g_shot_row = 0;
 	music_album_page(a, 0);
-	ui_scrim(a->r, 0);
-	/* On a playlist's page `turn` is the cursor's row, so the rows under
-	 * the fold (Move Down) come into the list */
-	menu_draw(a, heading, rows, n, kind == 1 ? n - 1 : kind == 2 && turn < n ? turn : 0, menu_std_width(a),
-	          ZYPEROS_ACCENT);
+	/* On a playlist's page `turn` is the cursor's row, so the rows past
+	 * the sixth (Move Down) come into sight */
+	b.m.sel = kind == 1 ? b.m.nrows - 1 : kind == 2 && turn < b.m.nrows ? turn : 0;
+	b.m.first = ds_bottom_menu_first(0, b.m.sel, b.m.nrows);
+	ds_bottom_menu_draw(a->r, &b.m, anim_now());
 }
 
 void music_shot(app *a, const char *page, int arg, int row)
@@ -2633,15 +2775,12 @@ void music_shot(app *a, const char *page, int arg, int row)
 	else if (!strcmp(page, "playlist-more")) {
 		/* X on one of the card's own playlists: its Rename and Delete,
 		 * over the playlists */
-		pl_more x = { .name = "Road Trip" };
-		menu_row rows[2];
-		const char *heading = "";
-		int n = pl_more_build(&x, rows, 2, &heading);
+		const ds_bottom_row rows[2] = { { .word = T(S_MP4_PL_RENAME) }, { .word = T(S_MP4_PL_DELETE) } };
+		const ds_bottom_menu bm = { .title = "Road Trip", .row = rows, .nrows = 2 };
 
 		g_shot_row = KL_KEPT;
 		playlists_page(a);
-		ui_scrim(a->r, 0);
-		menu_draw(a, heading, rows, n, 0, menu_std_width(a), ZYPEROS_ACCENT);
+		ds_bottom_menu_draw(a->r, &bm, anim_now());
 	}
 	else if (!strcmp(page, "playlist") && m) {
 		/* A list ZyperOS keeps (0 the favorites ... 3 the most played), or

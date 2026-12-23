@@ -13510,7 +13510,8 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   place, its mark on a tile where a cover would be. On a playlist's page a
   song's More has **Move Up** and **Move Down** (where a song is over or
   under it), and the cursor goes with the song. X on one of the card's own
-  playlists opens a list under its name, **Rename Playlist** (the keyboard,
+  playlists opens the bottom menu under its name, how many songs it has on
+  the line under it: **Rename Playlist** (the keyboard,
   its name in it) and **Delete Playlist**, which asks first ("Delete Road
   Trip? Its songs stay on the card.", Cancel under the cursor) and takes
   the file away, never a song; the lists ZyperOS keeps, the favorites and
@@ -13531,13 +13532,22 @@ closes, one button in and the same button out); MENU is MP4's menu; SELECT
 with START, and a short press on POWER, lock. A on the song that plays opens
 Now Playing and does not start it over.
 
-**More** is a panel over the page, headed with the song: **Play Next** and
+**More** is the bottom menu (11.3, `ds_bottom_menu`; the Album's Details
+are the same part) over the page, which goes on moving under it, Now
+Playing's tape too *(my pick in the MP4 Menu lab, 2026-12-23: a panel in the
+middle until then)*. Its heading is the song; under it, who it is by and its
+album, then, with no words, its place in what plays (for the song that
+plays), its length and its album's year where they are known. Its rows:
+**Play Next** and
 **Add to Up Next** (left out for the song that plays), **Add to Playlist**,
 **Favorite** (Remove Favorite on one), **Remove from Playlist** on a
 playlist's own page, **Go to Artist**, **Go to Album**, and for the song that
-plays **Mode**, whose value turns on A where it is read (In Order, Repeat
-All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
-list of choices (11.3), New Playlist first; New Playlist asks its name with
+plays **Mode**, whose value turns where it is read on A, Left and Right (In
+Order, Repeat All, Repeat One, Shuffle), and **Sleep Timer**, which turns the
+same way. Add to Playlist is the bottom menu again, headed Add to Playlist
+with the song under it, the card's playlists its rows, New Playlist first
+and the cursor on the first playlist; B, X or MENU there are the song's
+rows again; New Playlist asks its name with
 the keyboard (11.5), a capital first, and a name a file cannot have or a
 playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
 the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
