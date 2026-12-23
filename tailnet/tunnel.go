@@ -18,6 +18,7 @@ import (
 	"tailscale.com/client/local"
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/net/tsaddr"
 	"tailscale.com/tsnet"
 )
 
@@ -220,9 +221,11 @@ func (t *tunnel) Close() {
 	t.srv, t.lc, t.addr, t.ways = nil, nil, netip.Addr{}, nil
 }
 
+// address is the device's on the network. It becomes a route, so a server that
+// answers with any other must not take what is the Wi-Fi's.
 func address(p *ipnstate.PeerStatus) string {
 	for _, a := range p.TailscaleIPs {
-		if a.Is4() {
+		if tsaddr.CGNATRange().Contains(a) {
 			return a.String()
 		}
 	}

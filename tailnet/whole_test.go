@@ -7,6 +7,7 @@ package main
 import (
 	"net"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"encoding/json"
 
 	"github.com/tailscale/wireguard-go/tun"
+	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 	"tailscale.com/types/logger"
@@ -135,6 +137,18 @@ func TestOnlyTheDevicesGoThroughTheTunnel(t *testing.T) {
 	broken, said = false, nil
 	tn.carry("100.64.0.3", []string{"100.64.0.8", "100.64.0.9"})
 	want("tried again", "route replace 100.64.0.9/32 dev mesh0")
+}
+
+// The server's answer names what goes into the tunnel
+func TestAnAddressOutsideTheRangeGoesNowhere(t *testing.T) {
+	for in, want := range map[string]string{
+		"100.64.0.1": "100.64.0.1", "100.127.255.254": "100.127.255.254",
+		"192.168.1.1": "", "1.1.1.1": "", "100.63.255.255": "", "100.128.0.0": "", "fd7a:115c:a1e0::1": "",
+	} {
+		if got := address(&ipnstate.PeerStatus{TailscaleIPs: []netip.Addr{netip.MustParseAddr(in)}}); got != want {
+			t.Errorf("%s: %q", in, got)
+		}
+	}
 }
 
 func TestLinkRestartEndAndSignOut(t *testing.T) {
