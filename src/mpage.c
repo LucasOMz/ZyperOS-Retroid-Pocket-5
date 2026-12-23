@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See mpage.h. */
 #include "mpage.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
+#endif
 
 #include "aout_route.h"   /* mp4_screen_poll */
 #include "design.h"
-#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "ds/layout.h"
 #include "ds/pop.h"
 #include "home.h"
@@ -82,10 +84,12 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	        ZYPEROS_ACCENT, UI_LIFT_WASH);
 
 	p->layout(p, &sf, &b);
+#ifdef ZYPEROS_DESK
 	/* What is in front, for tools/desk's `state`: the page by its heading,
 	 * and the row the cursor is on */
 	desk_note_focus(p->heading, p->cursor,
 	                p->n > 0 && p->cursor < p->n && p->name_of ? p->name_of(p->ctx, p->cursor) : "");
+#endif
 	if (p->tabs) {
 		const float at = ds_tabs_p(p->tabs, now);
 		int bar_cx, bar_w = ds_tabs_draw(r, p->tabs, at, sf.sys.x + sf.sys.w / 2, sys_cy, sf.sys.x,
@@ -329,7 +333,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 			continue;
 		}
 		if (a->in.pressed[IN_MENU]) {
-			got = mp4_menu(a);
+			got = mp4_menu(a, p->videos ? SMP_VIDEOS : SMP_PAGE);
 			if (got == MP4_CLOSE) { how = MP4_CLOSE; break; }
 			if (mpage_after(a, got, &how)) break;
 			mp4_input_reset();
@@ -403,3 +407,89 @@ void mpage_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 	p->rows = b->media.h / p->row_h;
 }
 
+/* ---- the bottom menu over a page ------------------------------------------------ */
+
+int bottom_menu_run(app *a, bottom_run *b, bool rise)
+{
+	int picked = BOTTOM_CLOSED;
+	uint32_t due = 0;
+	bool dirty = true;
+
+	if (b->rows) b->rows(b);
+	if (b->m.nrows < 1) return BOTTOM_CLOSED;
+	if (b->m.sel < 0 || b->m.sel >= b->m.nrows) b->m.sel = 0;
+	b->m.first = ds_bottom_menu_first(b->m.first, b->m.sel, b->m.nrows);
+	b->m.at = 0;
+	if (shot_path) {
+		/* A shot: at rest over its page, once */
+		b->under(a, b->under_ctx);
+		ds_bottom_menu_draw(a->r, &b->m, anim_now());
+		return BOTTOM_CLOSED;
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	mp4_input_reset();
+	if (rise && !(b->m.at = anim_now())) b->m.at = 1;
+	while (!want_quit && a->running) {
+		uint32_t now;
+		int d;
+
+		mp4_screen_poll();
+		mp4_input(a);
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (usb_questions(a)) {
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (g_mp4_gone) { picked = BOTTOM_GONE; break; }
+		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); picked = BOTTOM_GONE; break; }
+		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_X] || a->in.pressed[IN_MENU]) {
+			uisound_play(DS_SOUND_BACK);
+			break;
+		}
+		if (in_repeat(&a->in, IN_UP))   b->m.sel = list_step_heard(a, IN_UP, b->m.nrows, b->m.sel);
+		if (in_repeat(&a->in, IN_DOWN)) b->m.sel = list_step_heard(a, IN_DOWN, b->m.nrows, b->m.sel);
+		b->m.first = ds_bottom_menu_first(b->m.first, b->m.sel, b->m.nrows);
+		d = a->in.pressed[IN_RIGHT] ? 1 : a->in.pressed[IN_LEFT] ? -1 : 0;
+		if (d && !b->m.row[b->m.sel].dead && b->turn && b->turn(b, b->m.sel, d)) uisound_play(DS_SOUND_MOVE);
+		if (a->in.pressed[IN_ACCEPT]) {
+			if (b->m.row[b->m.sel].dead) {
+				uisound_play(DS_SOUND_DENY);
+			} else if (b->turn && b->turn(b, b->m.sel, 1)) {
+				uisound_play(DS_SOUND_MOVE);
+			} else {
+				uisound_play(DS_SOUND_ACCEPT);
+				picked = b->m.sel;
+				break;
+			}
+		}
+		if (mp4_keys_chord(a)) {
+			mp4_locked(a);
+			if (!a->running || g_mp4_gone) { picked = BOTTOM_GONE; break; }
+			dirty = true;
+			continue;
+		}
+		if (a->in.presses > 0) dirty = true;
+		if (tick_theme(a)) dirty = true;
+		now = plat_now_ms();
+		/* Coming up, and over a page that moves by itself: every frame */
+		if (b->live || (b->m.at && anim_now() - b->m.at < DS_MS_MOVE)) dirty = true;
+		if (dirty || (int32_t)(now - due) >= 0) {
+			if (b->rows) b->rows(b);
+			b->under(a, b->under_ctx);
+			ds_bottom_menu_draw(a->r, &b->m, anim_now());
+			plat_draw_osd(a->r);
+			plat_present();
+			due = now + 1000;
+			dirty = false;
+		}
+		ui_frame_rest(8);
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	mp4_input_reset();
+	return picked;
+}

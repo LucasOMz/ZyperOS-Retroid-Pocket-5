@@ -67,6 +67,13 @@
  * after this long with nothing pressed on the shelf (src/saver.h, DESIGN.md
  * 11.37). Its value is the delay, in Auto Off's words, stepped round with
  * left and right the way Auto Off is, or off. On every device. */
+/* PM_THROTTLE is Slow Down At, under LED Lights and over Storage, the last of
+ * the rows about the handheld's own hardware: the temperature at which the
+ * kernel starts to slow the chip down to cool it, the device tree's (85 C)
+ * as it ships, or 5 or 10 C over it, stepped round as Charge Limit is, A
+ * opening the three with a note under them (src/throttle.h, DESIGN.md
+ * 11.23). Only where the profile has such a trip (no_throttle): the RK3326
+ * handhelds. */
 /* PM_LIGHTS is Side Lights, under Auto Off and Charge Limit: what the battery
  * lights show (src/sidelights.h), the other row about the battery, a page of
  * switches since the side lights lab (2026-11-06). Only where the device has
@@ -131,10 +138,12 @@
  * where its tab's rows are, and into sys_menu_tab_of's switch, which the
  * compiler checks has every row (-Wswitch), and tools/menu-check.c that each
  * row is in a tab. */
-/* PM_POWER is Power Button, over Auto Off, the first of the rows about the
- * handheld going off: Press, POWER pressed turns it off, as it always has;
- * Hold, POWER held for one second (src/powerhold.h). Two choices, so A
- * switches it, as Left and Right do (1.0.6, asked for on the Discord). */
+/* PM_POWER is Power Button, over Auto Off: A opens its page, Turn On (how
+ * long POWER is held to start the handheld, where its power chip has a time
+ * to set: src/pwron.h) and Turn Off (Press, POWER pressed turns it off, as
+ * it always has, or Hold, POWER held for one second: src/powerhold.h, 1.0.6,
+ * asked for on the Discord). The row says no value: the page has two
+ * (1.1.3; until then the row was Turn Off's own, turned over in place). */
 /* PM_HOMESYS is Home Systems, under System Order: which shelves the home
  * shows, each system with games, Favorites, Recents and Collections (src/homesys.h). Its
  * value "All", or how many of them are on; A opens the page of switches
@@ -176,7 +185,7 @@ typedef enum {
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
-	PM_LIGHTS,
+	PM_LIGHTS, PM_THROTTLE,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* Developer Mode, System's last row (Tarik, 2026-12-19: in System, no
 	 * value on a release image, where it only opens its page) */
@@ -211,7 +220,7 @@ typedef enum { PT_GAMES, PT_DISPLAY, PT_SOUND, PT_CONNECTIONS, PT_SYSTEM,
 #define SM_NOTE_W 760
 
 typedef enum {
-	SM_GAMES, SM_RANDOM, SM_CORE, SM_DSLANG, SM_SGB, SM_PACE, SM_SORT, SM_FAVFIRST, SM_VIEW,
+	SM_GAMES, SM_RANDOM, SM_CORE, SM_DSLANG, SM_SGB, SM_PACE, SM_COREOPTS_RESET, SM_SORT, SM_FAVFIRST, SM_VIEW,
 	SM_DISPLAY, SM_BORDER, SM_BORDER_COLOR, SM_SHADER, SM_STRENGTH, /* SM_BUTTONS, */ SM_BOXART,
 	SM_RESCAN, SM_ROWS
 } sm_row;
@@ -236,6 +245,13 @@ typedef enum {
  * as it ships, or the screen the game was left on */
 #define SM_RECENTS_ROWS (SM_FAV_ROWS + 1)
 
+/* All Games' menu (DESIGN.md 11.88): Favorites' rows, Search Games under
+ * Games (MENU's own, its results landing the cursor on the game here), and
+ * Favorites First, as a console's shelf has it: Games, Search Games, Random
+ * Game, Sort By, Favorites First, View */
+typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VIEW } sm_all_row;
+#define SM_ALL_ROWS 6
+
 /* What the Screenshots shelf's menu is (DESIGN.md 11.68): Sort By, its
  * own three (sort.h's SORT_SHOTS_ORDERS), and View. No count, no Random
  * Game: a shot is no game to count or to pick, and its game is on its own
@@ -255,83 +271,51 @@ typedef enum { SMC_GAMES, SMC_RANDOM, SMC_SORT, SMC_VIEW, SMC_RENAME, SMC_REMOVE
  * how many */
 int sys_menu_coll_rows(bool inside, sm_coll_row *out);
 
-/* What MP4's shelf menu is: how many
- * albums, Show - music, audiobooks or videos, the kinds its one shelf holds -
- * Shuffle All on music, every song on the card in a random order (
- * 2026-11-05) - Sort By - by artist or by album, its own
- * two orders, where a console's shelf has four - Album Art to fetch covers for
- * the albums that have none or only a small one, and Rescan Folder for music
- * copied onto the card while the Brick was on. MP4 has no core, no ROM folder
- * and no display mode. Album order was Eric's, 2026-09-19; Show, 2026-09-27.
+/* MP4's menu, MENU on every MP4 screen: one order everywhere, and only the
+ * rows that mean something where it opens (my picks in the MP4 Menu lab,
+ * 2026-12-23; until then it was the album shelf's menu on every page, with a
+ * count, Show and Shuffle All that the Library took over). Four groups, a
+ * rule between them:
  *
- * On books the count is Books, Sort By is by author or title, and Album Art is
- * not there: MusicBrainz knows records. Show is there only when the card has
- * both kinds, since with one there is nothing to choose between. So the rows
- * move, and which one is where is sys_menu_mp4_rows's to say.
+ * Sort By and View, on a shelf of covers alone: its order - by artist or by
+ * album, by author or title for books, Folder and Title for videos - and its
+ * Covers, Grid or List, START's turn of it there (DESIGN.md 11.67).
  *
- * Videos are like books there: no Album Art, and the orders their own
- * (Folder and Title).
+ * Player Look and Tape Style, wherever songs are: how Now Playing draws a
+ * song (src/mp4look.h, DESIGN.md 11.64), each a list showing the choice
+ * under the cursor, playing. Tape Style is live only while the look is
+ * Cassette. Over a song's Now Playing the two say their keys after their
+ * values, START and L2 R2, which turn them there.
  *
- * All - every kind on one shelf, where Show starts since 2026-11-09 - has
- * the videos' orders, counts All, and has Shuffle All and Album Art when the
- * card has songs, which are the two rows' only business.
+ * Sleep Timer (songs: Off, 15, 30 or 60 minutes or End of Song, its value
+ * the minutes it has left, DESIGN.md 11.92), Repeat (videos' own play mode:
+ * Off, One or All, on the Videos shelf and over a video), Equalizer (MENU's
+ * row and page) and Lock Screen (the pocket lock: live while something
+ * plays, and saying so when nothing does).
  *
- * Lock Screen is the pocket lock, the way to find it without knowing X:
- * live while something plays, and saying so when nothing does.
+ * Album Art and Get Lyrics, wherever songs are and gone with no Wi-Fi at
+ * all, and Rescan Folder for what was copied onto the card while the
+ * handheld was on.
  *
- * Player Look, under Shuffle All where the songs are: how Now Playing draws
- * a song (src/mp4look.h, DESIGN.md 11.64, 2026-11-19), its list showing the
- * look under the cursor, playing.
- *
- * Repeat, on the shelves with videos (Videos, and All), is videos' own play
- * mode: Off (in order, as before), One (the video playing, again and again)
- * or All (its folder, round again), never shuffled; kept like music's mode,
- * whose Y on Now Playing it leaves alone (2026-11-19: loop playback, a film
- * left playing as a decoration). Its marks are music's, in the video's
- * controls. Auto Off waits while something plays, so a loop keeps the screen
- * on as long as it plays.
- *
- * Quit, the last row on every MP4 shelf, leaves MP4 for the screen it was
- * opened from, as the in-game menu's Quit leaves a game, and X does it from
- * any row (its glyph at the row's right, MENU_KEY_X). It leaves as SELECT
- * does: what plays keeps playing, behind the home, as music does
- * (2026-11-18: a way to quit in MP4's menu, as games have, with the
- * shortcut too).
- *
- * Over a video on the player (kind 4, DESIGN.md 11.93) the menu is the
- * player's: Repeat, Equalizer, Lock Screen and Quit, whatever the shelf shows.
- *
- * Equalizer, over Lock Screen on every kind: the same row and page as
- * MENU's, there while music or a video plays (2026-11-19).
- *
- * Tape Style, under Player Look wherever it is: the Cassette look's tape
- * (src/mp4look.h, Pinstripe by default), live only while the look is Cassette
- * (my pick in the Tape Styles lab, 2026-11-23).
- *
- * Sleep Timer, under Shuffle All and on the same shelves (DESIGN.md 11.92):
- * Off, 15, 30 or 60 minutes or End of Song, round either way and with A; its
- * value the minutes it has left.
- *
- * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.92): the
- * words of the songs that have none, over Wi-Fi; gone with no Wi-Fi at all,
- * as Album Art is.
- *
- * View, under Sort By on every kind: the shelf's Covers, Grid or List, as a
- * system's View row, START's turn of it on the shelf (DESIGN.md 11.67); no
- * Video, which plays a game's snap. */
-typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM_LOCK, SMM_ART,
-               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE, SMM_LYRICS, SMM_SLEEP } sm_mp4_row;
-#define SM_MP4_ROWS 15
+ * Quit, the last row, leaves MP4 for the screen it was opened from, as the
+ * in-game menu's Quit leaves a game, and X does it from any row (its glyph
+ * at the row's right, MENU_KEY_X). What plays keeps playing. */
+typedef enum { SMM_RULE, SMM_SORT, SMM_VIEW, SMM_LOOK, SMM_TAPE, SMM_SLEEP, SMM_REPEAT, SMM_EQ,
+               SMM_LOCK, SMM_ART, SMM_LYRICS, SMM_RESCAN, SMM_QUIT } sm_mp4_row;
+#define SM_MP4_ROWS 16
 
-/* MP4's rows in order, for the kind its shelf shows - 0 music, 1 books,
- * 2 videos, mp4lib.h's ml_kind, and 3 all of them with music among them
- * (all of them with no music has the videos' rows), 4 the player with a
- * video on it - and
- * whether the card has more than one kind. Returns how many. The build and
- * the key handler both ask this, so the two cannot disagree about what row 2
- * is. no_wifi: no radio and no other way out (a phone's tethering), so no
- * Album Art row. */
-int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
+/* Where MP4's menu opens: over a shelf of covers (Albums, Audiobooks,
+ * Videos), over a page of the Library, over one of its Videos pages, or
+ * over Now Playing */
+typedef enum { SMP_SHELF, SMP_PAGE, SMP_VIDEOS, SMP_NOW } sm_mp4_place;
+
+/* MP4's rows in order, a rule (SMM_RULE) between the groups. `music`: the
+ * songs' rows belong here - the Albums shelf, a page of a card with songs,
+ * a song's Now Playing; `videos`: Repeat does - the Videos shelf and
+ * pages, a video playing. no_wifi: no radio and no other way out (a phone's tethering), so
+ * no Album Art and no Get Lyrics. Returns how many. The build and the key
+ * handler both ask this, so the two cannot disagree about what row 2 is. */
+int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi, sm_mp4_row *out);
 
 /* 40: the ZyperOS menu reached 24 with Developer Mode, Random Game made 25,
  * and the two USB rows (USB Device, USB Accessories) 29 in all; 1.0.5's
@@ -340,10 +324,11 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
  * Report a Bug in About (1.1.2) made 49, and 52 is room again; Test This
- * Build and Suggest an Idea (1.1.2) made 51.
+ * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
+ * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 52
+#define MENU_MAX_ROWS 56
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -383,7 +368,7 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
  * handler. Beside the rows rather than in them: a field on menu_row would
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
-	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16];
+	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16], th[8];
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
@@ -406,6 +391,7 @@ typedef struct {
 	bool coll;               /* or Collections; see SM_COLL_ROWS */
 	bool shots;              /* or Screenshots; see SM_SHOT_ROWS */
 	bool recents;            /* or Recents, whose fifth row is Card Picture */
+	bool all;                /* or All Games; see SM_ALL_ROWS */
 	bool recents_screen;     /* and its value Last Screen, not Cover */
 	/* Card Picture's two, as a list with a picture (A opens it) */
 	const struct menu_choice *pic_choice;
@@ -415,9 +401,9 @@ typedef struct {
 	bool mp4_books;         /* and it shows books rather than music */
 	bool mp4_videos;        /* or videos */
 	bool mp4_all;           /* or every kind, mixed (ML_ALL) */
-	bool mp4_songs;         /* and the card has music, for All's rows */
-	bool mp4_player;        /* over a video on the player */
-	bool mp4_both;          /* and the card has more than one kind */
+	int  mp4_place;         /* where the menu opened, an sm_mp4_place */
+	bool mp4_music;         /* and the songs' rows belong there */
+	bool mp4_vids;          /* and Repeat does */
 	bool mp4_playing;       /* and music is playing, so it can lock */
 	const char *mp4_look;   /* Player Look's value: the look that is on */
 	const char *mp4_tape;   /* Tape Style's value: the style that is on */
@@ -473,6 +459,9 @@ typedef struct {
 	/* No charge limit on this device's charger (plat_charge_limit_supported),
 	 * so no Charge Limit row, as no_lights is for Side Lights */
 	bool        no_charge_limit;
+	/* No slow-down trip a row can move (the profile's throttle), so no Slow
+	 * Down At row, as no_lights is for Side Lights */
+	bool        no_throttle;
 	/* The Pixel 2's USB port powers an accessory only when told (plastron's
 	 * usbrole, src/usbpower.h): USB Accessories, Ask or Automatic, under
 	 * File Transfer; no row where nothing decides that (the Brick). And
@@ -551,9 +540,11 @@ typedef struct {
 	const char *names;
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
-	bool        power_hold;  /* Power Button is Hold; false, Press */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
 	int         charge_limit;   /* percent, 0 for Off */
+	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
+	 * for no value, which the launcher never leaves where the row is */
+	int         throttle;
 	/* Side Lights: side_lights_value's, "All on", "3 on" or "Off". NULL
 	 * reads All on, the default. A label, for the reason appearance is one. */
 	const char *lights;
@@ -625,6 +616,10 @@ typedef struct {
 	 * pace line in systems.cfg (src/pacing.h): "Smooth" or "Exact". NULL:
 	 * no such row. */
 	const char *pace;
+	/* Reset Core Settings, under them (DESIGN.md 11.65): live while the
+	 * core the system's games run on has picks of the player's for it
+	 * (coreopts_shelf_picks), quiet and passed by the cursor otherwise */
+	bool        coreopts_own;
 	int         game_count;
 	const char *dmode;
 	/* Border's value under Display (src/border.h) while the display mode
@@ -774,8 +769,12 @@ typedef struct {
 	/* The card has a screenshot (shelf_shots_have): Screenshots has its row */
 	bool shots;
 } homesys_ui;
-/* The groups' rows first: Favorites, Recents, Collections and Screenshots */
-#define HS_GROUPS 4
+/* The groups' rows first: Favorites, Recents, Collections, Screenshots and
+ * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
+ * counts the first four and the systems: All Games is Off as it ships, so a
+ * new card's value is All, as before it came (my pick in its lab). */
+#define HS_GROUPS 5
+#define HS_COUNTED 4
 #define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
 

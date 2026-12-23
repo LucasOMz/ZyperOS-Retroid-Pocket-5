@@ -569,7 +569,7 @@ static int show_hints(mpage *p, key_hint *h)
 {
 	(void)p;
 	h[0] = (key_hint){ "B", T(S_CONTROLS_BACK) };
-	h[1] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
+	h[1] = (key_hint){ "X", T(S_GAMES_DETAILS) };
 	h[2] = (key_hint){ "Y", T(S_MP4_WATCHED) };
 	return 3;
 }
@@ -648,7 +648,7 @@ mp4_exit video_show_page(app *a, int al, bool now)
 	show_ctx c = { .al = al, .tabs = { .ends = true, .name = tab_name } };
 	show_ctx *const was = g_show;
 	mpage p = {
-		.ctx = &c, .count = show_count, .name_of = show_name_of, .end_of = show_end_of, .mark_of = show_mark_of,
+		.ctx = &c, .videos = true, .count = show_count, .name_of = show_name_of, .end_of = show_end_of, .mark_of = show_mark_of,
 		.tone_of = show_tone_of, .done_of = show_done_of, .lead = show_lead, .x_key = show_x, .y_key = show_y,
 		.layout = show_layout, .side = show_side, .hints = show_hints, .accept = show_accept,
 		.row_h = DS_LIST_ROW, .lead_w = DS_LOOK_LIST_NUM + DS_ROWS_LEAD_GAP,
@@ -916,7 +916,7 @@ static int vl_hints(mpage *p, key_hint *h)
 	}
 	h[n++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	if (p->n > 0 && c->item[p->cursor].ep >= 0) {
-		h[n++] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
+		h[n++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
 		h[n++] = (key_hint){ "Y", T(S_MP4_WATCHED) };
 	}
 	return n;
@@ -960,7 +960,7 @@ static mp4_exit list_page(app *a, list_kind kind, const char *query, const video
 {
 	list_ctx c = { .kind = kind, .query = query };
 	mpage p = {
-		.ctx = &c, .count = list_count, .name_of = list_name_of, .end_of = list_end_of, .mark_of = list_mark_of,
+		.ctx = &c, .videos = true, .count = list_count, .name_of = list_name_of, .end_of = list_end_of, .mark_of = list_mark_of,
 		.tone_of = list_tone_of, .done_of = list_done_of, .lead = list_lead, .layout = mpage_wide,
 		.hints = vl_hints, .accept = list_accept, .x_key = list_x, .y_key = list_y,
 		.row_h = DS_LIST_ROW, .lead_w = DS_VIDEO_THUMB + DS_ROWS_LEAD_GAP,
@@ -1180,7 +1180,7 @@ mp4_exit video_library(app *a, bool now)
 {
 	front_ctx c = { .n = 0 };
 	mpage p = {
-		.ctx = &c, .count = front_count, .name_of = front_name_of, .end_of = front_end_of, .lead = front_lead,
+		.ctx = &c, .videos = true, .count = front_count, .name_of = front_name_of, .end_of = front_end_of, .lead = front_lead,
 		.layout = front_layout, .side = front_side, .hints = front_hints, .accept = front_accept,
 		.row_h = DS_LIST_ROW, .lead_w = DS_HINT_GLYPH + DS_SECTION,
 	};

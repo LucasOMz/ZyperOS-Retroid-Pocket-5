@@ -17,6 +17,8 @@ subtitles, of a file beside it and of a track in it, kept for the next video;
 Down is the season's episodes, Y is Fit and Fill, and MENU is the video's.
 Speed is the show's, and Search finds an episode by its title.
 
+MENU on the Videos page has Repeat too.
+
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
 shot, what the stand-in daemon was sent. build-native/zyperos must be built
@@ -363,7 +365,7 @@ def run(desk, tmp, card):
                 keep('menu')
                 key('right')
                 ok = ok and waited(lambda: seen('video.mode') == 'repeat one', 'Right on Repeat: One')
-            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen and Quit')
+            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen, Rescan Folder and Quit')
             if ok:
                 key('b')
                 key('b')
@@ -373,6 +375,16 @@ def run(desk, tmp, card):
                 key('up')
                 key('up')
                 ok = waited(lambda: drawn('Shows, films and episodes'), 'the Videos page\'s last row: Search')
+                # MENU here is the Videos pages': Repeat is its first row
+                page = quit_check.rows(shot('front-last'), *FOOT)
+                key('menu')
+                ok = ok and waited(lambda: quit_check.rows(shot('front-menu'), *FOOT) != page, 'MENU over the Videos page')
+                keep('front-menu')
+                key('right')
+                ok = ok and waited(lambda: seen('video.mode') == 'repeat all', 'Right on Repeat there: All')
+                key('b')
+                ok = ok and waited(lambda: quit_check.rows(shot('front-last'), *FOOT) == page, 'B: the page again')
+                check(ok, 'MENU on the Videos page has Repeat, its first row')
                 key('a')
                 ok = ok and waited(lambda: 'fit: drawn: q\n' in log() or 'fit: drawn: Q\n' in log(), 'A: the keyboard')
                 for k in ('right', 'a', 'start'):                 # W, beside the Q it opens on

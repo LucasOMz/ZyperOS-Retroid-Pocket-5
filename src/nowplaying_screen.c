@@ -293,8 +293,8 @@ static bool g_quit_asked;                /* MENU's Quit, for mp4_menu */
 
 void mp4_ask_quit(void) { g_quit_asked = true; }
 
-/* SHUFFLE ALL: every song on the card in a random order, from MENU on the
- * music shelf. mine, 2026-11-05: shuffle across the whole library, not one
+/* SHUFFLE ALL: every song on the card in a random order, the Library's
+ * last row. mine, 2026-11-05: shuffle across the whole library, not one
  * album at a time. Music only - a book shuffled is not how anyone listens to
  * one, and a film is not a song - Singles with the rest.
  *
@@ -303,10 +303,6 @@ void mp4_ask_quit(void) { g_quit_asked = true; }
  * shuffled too until Y moves it on. One queue of every track, so "3 / 1200"
  * counts the songs heard, and Now Playing names each song's own album and
  * artist (mp4_track_names) where an album's queue names its one. */
-static bool g_shuffle_asked;             /* MENU's Shuffle All, for mp4_menu */
-
-void mp4_ask_shuffle(void) { g_shuffle_asked = true; }
-
 bool mp4_shuffle_all(void)
 {
 	const char **paths = calloc((size_t)(g_mp4.ntracks > 0 ? g_mp4.ntracks : 1), sizeof *paths);
@@ -715,12 +711,16 @@ void mp4_locked(app *a)
  * so a screen holding one cannot carry on: MP4_REBUILT tells it to let go,
  * and the shelf finds itself again the way it does after its own MENU. */
 static int g_np_depth;                   /* Now Playing is open, under whatever is */
+/* Where the menu is open, for its rows (sys_menu_mp4_rows) */
+static sm_mp4_place g_menu_place = SMP_SHELF;
 
 static void np_video_under(app *a, void *ctx);
 
-bool np_video_up(void) { return g_np_depth > 0 && mp4c_video(); }
+static bool np_video_up(void) { return g_np_depth > 0 && mp4c_video(); }
 
-mp4_exit mp4_menu(app *a)
+sm_mp4_place mp4_menu_place(void) { return g_menu_place; }
+
+mp4_exit mp4_menu(app *a, sm_mp4_place place)
 {
 	unsigned gen = g_mp4_gen;
 	bool by_menu;
@@ -729,7 +729,9 @@ mp4_exit mp4_menu(app *a)
 
 	/* A video's stands over its picture, as its More does */
 	if (np_video_up()) { g_base_page = np_video_under; g_base_ctx = NULL; }
+	g_menu_place = place;
 	zyperos_menu_for(a, SCREEN_GAMES);
+	g_menu_place = SMP_SHELF;
 	g_base_page = base_page;
 	g_base_ctx = base_ctx;
 	/* MENU inside it closed it, and only it: MP4 is still up, and may itself
@@ -750,17 +752,6 @@ mp4_exit mp4_menu(app *a)
 		g_quit_asked = false;
 		if (mp4c_now()->state == MU_PAUSED) mp4_quit();
 		return MP4_CLOSE;
-	}
-	/* Shuffle All closed it to play: Now Playing, on whatever screen of
-	 * MP4's MENU was pressed - on Now Playing itself, it just carries on
-	 * with the new song (g_np_depth). */
-	if (g_shuffle_asked) {
-		g_shuffle_asked = false;
-		if (mp4_shuffle_all() && !g_np_depth) {
-			mp4_exit how = mp4_now_screen(a);
-
-			if (how != MP4_BACK) return how;
-		}
 	}
 	return g_mp4_gen != gen ? MP4_REBUILT : MP4_BACK;
 }
@@ -862,9 +853,9 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 	}
 	h[n].key = "A";  h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
-	/* X is More on everything (DESIGN.md 11.92, 11.93): a song's, a
+	/* X is Details on everything (DESIGN.md 11.92, 11.93): a song's, a
 	 * video's, or a book's, where the lock is its row */
-	h[n].key = "X";  h[n++].label = T(S_MP4_HINT_MORE);
+	h[n].key = "X";  h[n++].label = T(S_GAMES_DETAILS);
 	if (video) {
 		/* What Y makes of the picture; nothing where it is the screen's
 		 * shape already */
@@ -1326,7 +1317,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		if (mp4_select()) { how = g_mp4_paged ? MP4_BACK : MP4_CLOSE; break; }
 		if (a->in.pressed[IN_MENU]) {
 			mp4c_video_show(false);
-			how = mp4_menu(a);
+			how = mp4_menu(a, SMP_NOW);
 			if (how != MP4_BACK) break;
 			memset(&drawn, 0, sizeof drawn);     /* the menu drew over it */
 			continue;
@@ -1359,6 +1350,22 @@ static mp4_exit mp4_now_screen_run(app *a)
 				uisound_play(DS_SOUND_MOVE);
 				np_look_set((mp4l_id)((np_look() + 1) % MP4L_COUNT));
 				memset(&drawn, 0, sizeof drawn);
+			}
+		}
+		/* L2 and R2 step the style of a look that has several, today the
+		 * Cassette's tapes: R2 the next, L2 the one before, round, kept at
+		 * once, the pill saying which (DESIGN.md 11.64; my pick in the MP4
+		 * Menu lab, 2026-12-23). One press, one style: no repeat. A look
+		 * with one style, a book and a video say no. Not with MENU held,
+		 * whose L2 is the lock. L1 and R1 have the track here. */
+		if ((a->in.pressed[IN_L2] || a->in.pressed[IN_R2]) && !a->in.held[IN_MENU]) {
+			if (music && np_look() == MP4L_CASSETTE) {
+				uisound_play(DS_SOUND_MOVE);
+				np_tape_set(mp4t_step(np_tape(), a->in.pressed[IN_R2] ? 1 : -1));
+				npl_tape_said();
+				memset(&drawn, 0, sizeof drawn);
+			} else {
+				uisound_play(DS_SOUND_DENY);
 			}
 		}
 		/* A song's pages (DESIGN.md 11.92, my picks in the Music Player lab,
@@ -1527,7 +1534,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 
 		/* The queue's track, not mp4c_path: that goes blank when an album
 		 * ends, and the screen should still show the album that just did. */
-		np_cover(a, ml_album_of(&g_mp4, mp4c_track(mn->index)));
+		np_cover(a, ml_album_of(&g_mp4, mp4c_track(mn->index)), mp4c_track(mn->index));
 		np_next_name(next, sizeof next);
 
 		/* Drawn when what it shows has changed, not every pass. This is the

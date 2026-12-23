@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include "app.h"
+#include "ds/bottom_menu.h"
 #include "ds/glyph.h"
 #include "ds/rows.h"
 #include "ds/tabs.h"
@@ -71,6 +72,9 @@ struct mpage {
 	/* A page of Now Playing's (Up Next): Up on its first row goes back to
 	 * the tape it came down from, and SELECT goes back with it */
 	bool in_now;
+	/* One of the Videos pages: MP4's menu over it has Repeat, and not the
+	 * songs' rows (sys_menu_mp4_rows) */
+	bool videos;
 	/* Tabs in the heading's place (a show's seasons), which L1 and R1 turn:
 	 * `turn` with -1 or +1, false at an end. `title` then stands in the top
 	 * bar's middle: whose tabs they are. */
@@ -111,5 +115,35 @@ void mpage_thumb_mark(SDL_Renderer *r, SDL_Rect box, ui_glyph g, bool focus);
 /* A full-width list's layout: from the page's margins, as many rows as the
  * List view's rows take */
 void mpage_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b);
+
+/* ---- the bottom menu over a page (src/ds/bottom_menu.h, DESIGN.md 11.3) ----------
+ *
+ * X's Details in MP4 are the design system's bottom menu, the part the
+ * Album's Details are (my pick in the MP4 Menu lab, 2026-12-23; a panel in
+ * the middle until then): a song's, Add to Playlist's list, a playlist's
+ * own and a video's. The part lays out and draws; this is its keys over a page of MP4.
+ * Up and Down go round and stop held at an end, A takes the row, Left and
+ * Right turn a row whose value turns (A too) and the menu stays, and X, B
+ * or MENU close it: X closes what X opened. */
+typedef struct bottom_run {
+	void (*under)(app *a, void *ctx);    /* the page it is over, drawn under it each time */
+	void  *under_ctx;
+	bool   live;                         /* and that page moves by itself (Now Playing's tape) */
+	ds_bottom_menu m;
+	/* The rows as they read now, asked before each draw: a value that
+	 * turned, the minutes a timer has left */
+	void (*rows)(struct bottom_run *b);
+	/* A row whose value turns where it is read: true when this is one,
+	 * turned a step `d` */
+	bool (*turn)(struct bottom_run *b, int row, int d);
+	void  *ctx;
+} bottom_run;
+
+#define BOTTOM_CLOSED (-1)       /* B, X or MENU */
+#define BOTTOM_GONE   (-2)       /* MP4 is to close: POWER, Auto Off, a quit */
+
+/* The row A took, or one of the two above. `rise`: it comes up from the
+ * foot (not when it is back from a list opened over it). */
+int bottom_menu_run(app *a, bottom_run *b, bool rise);
 
 #endif

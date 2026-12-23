@@ -11,6 +11,7 @@
 #include "ds/confirm.h"
 #include "dslang.h"
 #include "pacing.h"
+#include "sys_menu.h"
 #include "sgbmode.h"
 #include "game_menu.h"
 #include "hare.h"
@@ -682,6 +683,11 @@ bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 /* A DS game's resume made with another BIOS than this card gives DSperate
  * (src/dsbios.h): it starts from its own save instead, said */
 bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st);
+/* A Game Boy Advance game's resume by the BIOS it was made with (src/gbabios.h):
+ * the Use BIOS its run needs, and whether it starts from its save instead */
+const char *gba_use_bios(const system_cfg *s);
+bool gba_bios_fresh(const system_cfg *s, const char *romfile, const char *st,
+                    char *use, size_t use_n);
 void ds_resume_record(const char *st, const char *lang, const struct stat *before,
                       bool had);
 bool two_screens(const system_cfg *s);
@@ -737,6 +743,7 @@ extern const int AUTO_OFF[6];
 extern int g_saver_s;
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
+extern int g_throttle_c;
 extern bool g_usb_auto;
 extern bool g_usb_host;
 extern bool g_up_test;
@@ -773,7 +780,10 @@ float grid_shape_load(const app *a, int sys);
 void grid_shape_save(const app *a, int sys, float shape);
 void sort_save(app *a);
 bool mp4_books_shown(void);
-int mp4_rows_kind(void);
+/* MP4's menu where it is open: its rows (sys_menu_mp4_rows), and the facts
+ * they go by (place an sm_mp4_place) */
+int mp4_menu_rows(sm_mp4_row *out);
+void mp4_menu_facts(int *place, bool *music, bool *videos);
 int mp4_kinds(void);
 void free_view_textures(sysview *v);
 void mp4_show(sysview *v, ml_kind kind);

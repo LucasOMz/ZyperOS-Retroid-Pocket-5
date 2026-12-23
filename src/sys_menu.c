@@ -65,6 +65,8 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
+		/* Slow Down At where the kernel has a slow-down trip it moves */
+		if (u->no_throttle && r == PM_THROTTLE) continue;
 		if (u->no_usb_power && r == PM_USB) continue;
 		if ((u->no_usb_power || u->no_usb_wait) && r == PM_USB_WAIT) continue;
 		/* The screens' Shader where the device draws an old screen, and
@@ -102,7 +104,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
-	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
+	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 	case PM_DEVELOPER:
 		return PT_SYSTEM;
 	case PM_TEST: case PM_ABOUT: case PM_REPORT: case PM_IDEA: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
@@ -292,9 +294,10 @@ int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int
 
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids)
 {
-	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT };
+	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT,
+	                                               HOMESYS_ALL };
 	static const str_id names[HS_GROUPS] = { S_LIBRARY_FAVORITES, S_LIBRARY_RECENTS, S_LIBRARY_COLLECTIONS,
-	                                         S_LIBRARY_SCREENSHOTS };
+	                                         S_LIBRARY_SCREENSHOTS, S_LIBRARY_ALL_GAMES };
 	int n = 0, i, on = 0;
 
 	for (i = 0; i < HS_GROUPS; i++) {
@@ -354,31 +357,29 @@ int sys_menu_sgdb_rows(const char *masked, const char *state, menu_row *out,
 	return n;
 }
 
-int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out)
+int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi, sm_mp4_row *out)
 {
 	int n = 0;
 
-	if (kind == 4) {
-		out[n++] = SMM_REPEAT;
-		out[n++] = SMM_EQ;
-		out[n++] = SMM_LOCK;
-		out[n++] = SMM_QUIT;
-		return n;
+	if (place == SMP_SHELF) {
+		out[n++] = SMM_SORT;
+		out[n++] = SMM_VIEW;
+		out[n++] = SMM_RULE;
 	}
-	out[n++] = SMM_COUNT;
-	if (both) out[n++] = SMM_SHOW;
-	out[n++] = SMM_SORT;
-	out[n++] = SMM_VIEW;
-	if (kind == 0 || kind == 3) out[n++] = SMM_SHUFFLE;
-	if (kind == 0 || kind == 3) out[n++] = SMM_SLEEP;
-	if (kind == 0 || kind == 3) out[n++] = SMM_LOOK;
-	if (kind == 0 || kind == 3) out[n++] = SMM_TAPE;
-	if (kind == 2 || kind == 3) out[n++] = SMM_REPEAT;
+	if (music) {
+		out[n++] = SMM_LOOK;
+		out[n++] = SMM_TAPE;
+		out[n++] = SMM_RULE;
+	}
+	if (music) out[n++] = SMM_SLEEP;
+	if (videos) out[n++] = SMM_REPEAT;
 	out[n++] = SMM_EQ;
 	out[n++] = SMM_LOCK;
-	if ((kind == 0 || kind == 3) && !no_wifi) out[n++] = SMM_ART;
-	if ((kind == 0 || kind == 3) && !no_wifi) out[n++] = SMM_LYRICS;
+	out[n++] = SMM_RULE;
+	if (music && !no_wifi) out[n++] = SMM_ART;
+	if (music && !no_wifi) out[n++] = SMM_LYRICS;
 	out[n++] = SMM_RESCAN;
+	out[n++] = SMM_RULE;
 	out[n++] = SMM_QUIT;
 	return n;
 }
@@ -397,10 +398,11 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	 * whether it moved, as Auto Off; A opens its list */
 	[PM_RUMBLE]     = MENU_SND_NO_A,
 	[PM_SLEEP]      = MENU_SND_NO_A,
-	[PM_POWER]      = MENU_SND_RING,
 	/* Its jobs round; A opens the list */
 	[PM_FNSWITCH]   = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
+	/* Its three degrees round, as Charge Limit's; A opens their list */
+	[PM_THROTTLE]   = MENU_SND_RING,
 	[PM_SAVER]      = MENU_SND_NO_A,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
@@ -440,7 +442,7 @@ static const unsigned char SM_SOUND[SM_ROWS] = {
 };
 static unsigned char smm_sound(sm_mp4_row r)
 {
-	return r == SMM_SHOW || r == SMM_VIEW || r == SMM_LOOK || r == SMM_TAPE || r == SMM_REPEAT || r == SMM_EQ ||
+	return r == SMM_VIEW || r == SMM_LOOK || r == SMM_TAPE || r == SMM_REPEAT || r == SMM_EQ ||
 	       r == SMM_SLEEP
 	       ? MENU_SND_RING
 	     : r == SMM_SORT ? MENU_SND_RING | MENU_SND_NO_A : 0;
@@ -488,6 +490,25 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 			if (u->sm_choice) b->choice[0] = u->sm_choice[SM_SORT];
 			if (u->sm_choice) b->choice[1] = u->sm_choice[SM_VIEW];
 			return SM_SHOT_ROWS;
+		}
+		/* All Games' own six (SM_ALL_ROWS) */
+		if (u->all) {
+			out[SMA_GAMES]    = (menu_row){ T(S_SYSMENU_GAMES), b->a, false };
+			out[SMA_SEARCH]   = (menu_row){ T(S_SYSMENU_SEARCH), NULL, u->game_count > 0 };
+			out[SMA_RANDOM]   = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, u->game_count > 0 };
+			out[SMA_SORT]     = (menu_row){ T(S_SYSMENU_SORT_BY), u->sort ? u->sort : T(S_SORT_NAME), true };
+			out[SMA_FAVFIRST] = (menu_row){ T(S_SYSMENU_FAVORITES_FIRST),
+			                                T(u->fav_first ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
+			out[SMA_VIEW]     = (menu_row){ T(S_SYSMENU_VIEW),
+			                                T(u->listed ? S_SYSMENU_VIEW_LIST : u->grid ? S_SYSMENU_VIEW_GRID
+			                                  : u->video ? S_SYSMENU_VIEW_VIDEO : S_SYSMENU_VIEW_COVERS), true };
+			b->sound[SMA_RANDOM] = SM_SOUND[SM_RANDOM];
+			b->sound[SMA_SORT] = SM_SOUND[SM_SORT];
+			b->sound[SMA_FAVFIRST] = SM_SOUND[SM_FAVFIRST];
+			b->sound[SMA_VIEW] = SM_SOUND[SM_VIEW];
+			if (u->sm_choice) b->choice[SMA_SORT] = u->sm_choice[SM_SORT];
+			if (u->sm_choice) b->choice[SMA_VIEW] = u->sm_choice[SM_VIEW];
+			return SM_ALL_ROWS;
 		}
 		/* A shelf of favorites gets the two rows that are true of it and
 		 * nothing else - not even the enum's order, since Core sits between
@@ -555,27 +576,16 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		}
 		if (u->mp4) {
 			sm_mp4_row ids[SM_MP4_ROWS];
-			int k, n = sys_menu_mp4_rows(u->mp4_player ? 4 : u->mp4_books ? 1 : u->mp4_videos ? 2
-			                              : u->mp4_all ? (u->mp4_songs ? 3 : 2) : 0,
-			                              u->mp4_both, u->no_wifi && !u->online, ids);
+			int k, n = sys_menu_mp4_rows((sm_mp4_place)u->mp4_place, u->mp4_music, u->mp4_vids,
+			                              u->no_wifi && !u->online, ids);
 
 			for (k = 0; k < n; k++) b->sound[k] = smm_sound(ids[k]);
 			if (u->smm_choice)
 				for (k = 0; k < n; k++) b->choice[k] = u->smm_choice[ids[k]];
 			for (k = 0; k < n; k++)
 				switch (ids[k]) {
-				case SMM_COUNT:
-					out[k] = (menu_row){ u->mp4_books ? T(S_SYSMENU_MP4_BOOKS)
-					                     : u->mp4_videos ? T(S_SYSMENU_MP4_VIDEOS)
-					                     : u->mp4_all ? T(S_SYSMENU_MP4_TOTAL)
-					                     : T(S_SYSMENU_MP4_ALBUMS),
-					                     b->a, false };
-					break;
-				case SMM_SHOW:
-					out[k] = (menu_row){ T(S_SYSMENU_MP4_SHOW), u->mp4_books ? T(S_SYSMENU_MP4_AUDIOBOOKS)
-					                     : u->mp4_videos ? T(S_SYSMENU_MP4_VIDEOS)
-					                     : u->mp4_all ? T(S_SYSMENU_MP4_ALL)
-					                     : T(S_SYSMENU_MP4_MUSIC), true };
+				case SMM_RULE:
+					out[k] = MENU_RULE;
 					break;
 				case SMM_SORT:
 					out[k] = (menu_row){ T(S_SYSMENU_SORT_BY), u->sort ? u->sort
@@ -586,9 +596,6 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 				case SMM_VIEW:
 					out[k] = (menu_row){ T(S_SYSMENU_VIEW), T(u->listed ? S_SYSMENU_VIEW_LIST
 					                     : u->grid ? S_SYSMENU_VIEW_GRID : S_SYSMENU_VIEW_COVERS), true };
-					break;
-				case SMM_SHUFFLE:
-					out[k] = (menu_row){ T(S_SYSMENU_MP4_SHUFFLE), NULL, true };
 					break;
 				case SMM_SLEEP:
 					out[k] = (menu_row){ T(S_MP4_SLEEP), u->mp4_sleep ? u->mp4_sleep
@@ -642,6 +649,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		full[SM_SGB]     = (menu_row){ T(S_SYSMENU_SGB), u->sgb, u->sgb != NULL };
 		/* Smooth or Exact, how its games meet the screen (src/pacing.h) */
 		full[SM_PACE]    = (menu_row){ T(S_SYSMENU_PACE), u->pace, u->pace != NULL };
+		/* The core's settings put back with no game running, as the in-game
+		 * Core Settings' last row does (DESIGN.md 11.65): A asks first */
+		full[SM_COREOPTS_RESET] = (menu_row){ T(S_SYSMENU_CORE_SETTINGS_RESET), NULL, u->coreopts_own };
 		full[SM_SORT]    = (menu_row){ T(S_SYSMENU_SORT_BY),
 		                              u->sort ? u->sort : T(S_SORT_NAME), true  };
 		/* Its favorites ahead of its other games, each part in Sort By's
@@ -809,10 +819,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* What the FN switch does while it is on (src/fnswitch.h): A opens the
 	 * list of its jobs */
 	full[PM_FNSWITCH]     = (menu_row){ T(S_FNSWITCH_ROW), u->fnswitch ? u->fnswitch : T(S_CONTROLS_NOTHING), true };
-	/* Press or Hold: what turns the handheld off (src/powerhold.h) */
-	full[PM_POWER]        = (menu_row){ T(S_SYSMENU_POWER_BUTTON),
-	                                   u->power_hold ? T(S_SYSMENU_POWER_HOLD)
-	                                                 : T(S_SYSMENU_POWER_PRESS), true };
+	/* Its page on A: what POWER takes to turn the handheld on, and off
+	 * (src/pwron.h, src/powerhold.h) */
+	full[PM_POWER]        = (menu_row){ T(S_SYSMENU_POWER_BUTTON), NULL, true };
 	full[PM_SLEEP]        = (menu_row){ T(S_SYSMENU_AUTO_OFF), b->c, true  };
 	/* Off, 80%, 85%, 90%, stepped round like Side Lights */
 	if (u->charge_limit > 0) snprintf(b->e, sizeof b->e, "%d%%", u->charge_limit);
@@ -823,6 +832,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * setting. */
 	full[PM_LIGHTS]       = (menu_row){ T(S_SYSMENU_SIDE_LIGHTS),
 	                                   u->lights ? u->lights : T(S_LIGHTS_ALL_ON), true };
+	/* Where the chip starts to slow down, in degrees C as On-Screen Stats
+	 * writes its temperature ("85°C"), stepped round like Charge Limit */
+	if (u->throttle > 0) snprintf(b->th, sizeof b->th, "%d\xc2\xb0" "C", u->throttle);
+	full[PM_THROTTLE]     = (menu_row){ T(S_SYSMENU_SLOW_DOWN_AT), u->throttle > 0 ? b->th : NULL, true };
 	/* The screensaver's delay, or off (src/saver.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };

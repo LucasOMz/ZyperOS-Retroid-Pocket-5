@@ -27,10 +27,10 @@ Writes, from the tables in this file alone:
   android/app/src/main/res/values/design.xml, values-night/design.xml
                                ZyperOS Installer for Android's colors, Beard
                                and Salt & Pepper by the phone's dark theme
-  installer/ui/style.css       ZyperOS Installer's own sizes and motion
-                               (INSTALLER), between its generated:installer
-                               marks; its colors are res/web/app.css's block,
-                               copied (installer/tools/check-design.sh)
+  installer/ui/style.css       the same block as res/web/app.css's, and
+                               ZyperOS Installer's own sizes and motion
+                               (INSTALLER) between its generated:installer
+                               marks
   android/app/src/main/java/com/zyperos/installer/ui/Design.kt
                                the same colors for the Android app's Compose
                                screens, with the installer's sizes and motion,
@@ -360,6 +360,24 @@ LAYOUT = [
     ("confirm-glyph",   40,  "B's glyph in the answer B gives"),
     ("confirm-glyph-gap", 14, "between that glyph and the answer's word"),
     ("confirm-press",   94,  "a pressed answer's slab, percent of its size"),
+    # the bottom menu (src/ds/bottom_menu.h, DESIGN.md 11.3)
+    ("bottom-side",     64,  "the bottom menu's panel from the screen's sides, as a shelf's row"),
+    ("bottom-pad",      40,  "...its title, its lines, its rule and its rows' words from the panel's sides"),
+    ("bottom-top",      26,  "...its title's line from the panel's top"),
+    ("bottom-title",    46,  "...the title's line"),
+    ("bottom-title-size", 37, "...its size, semibold"),
+    ("bottom-line",     38,  "...a line under it, in meta"),
+    ("bottom-rule-at",  12,  "...the rule, under the last of them"),
+    ("bottom-rows-at",  26,  "...the first row, under the last of them"),
+    ("bottom-row",      60,  "...a row"),
+    ("bottom-row-size", 37,  "...its words' size"),
+    ("bottom-fill-in",  26,  "...the focus fill from the panel's sides"),
+    ("bottom-foot",     18,  "...the room under the last row"),
+    ("bottom-rows",     6,   "...the most rows in sight; the more marks say there are others"),
+    ("bottom-more-up",  1,   "...the more mark's top under the rule"),
+    ("bottom-more-down", 3,  "...and the other's under the last row"),
+    ("bottom-value-gap", 24, "...between a row's words and its value, at the least"),
+    ("bottom-rise",     90,  "...how far under its place it starts as it opens"),
     # marks (src/ds/mark.h)
     ("badge",           40,  "a disc with a mark on a cover: its source, a video"),
     ("badge-small",     30,  "the same on a small cover"),
@@ -521,6 +539,7 @@ MOTION = [
     ("hold-band",   2000, "-",     "the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down"),
     ("slide-hold",  1400, "-",     "a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee)"),
     ("slide-end",   900,  "-",     "...and still at its far end before it slides back"),
+    ("letter-hold", 700,  "-",     "a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out"),
     ("sheen",       480,  "turn",  "one light crossing a game's card with no art, once, as the cover row stops on it"),
     ("sweep",       1200, "turn",  "a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back"),
     ("sharpen",     200,  "fade",  "a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it"),
@@ -1222,7 +1241,8 @@ def outputs():
     out[os.path.join(ROOT, ANDROID_RES, "values-night", "design.xml")] = android_colors("dark")
     out[os.path.join(ROOT, ANDROID_KT)] = android_kt()
     with open(os.path.join(ROOT, INSTALLER_CSS)) as f:
-        out[os.path.join(ROOT, INSTALLER_CSS)] = fill_installer_css(f.read())
+        out[os.path.join(ROOT, INSTALLER_CSS)] = fill_installer_css(
+            fill_css(f.read(), css[PAGE_CSS[0]], INSTALLER_CSS))
     return out
 
 

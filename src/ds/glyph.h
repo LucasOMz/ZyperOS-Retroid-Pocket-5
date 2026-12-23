@@ -38,7 +38,9 @@
  * one meridian and the equator. And the second card's two (11.12, "A second
  * card"): a card, filled, its top right corner cut and a notch in its right
  * side, for a game or a place on the second card; and its outline crossed
- * out, for the card when it is out of its slot. */
+ * out, for the card when it is out of its slot. And the keyboard's (11.5):
+ * a hollow arrow up for shift, filled while the capitals are on, and a tag
+ * pointing left with a cross in it for delete. */
 typedef enum {
 	UI_GLYPH_REPEAT, UI_GLYPH_REPEAT_ONE, UI_GLYPH_SHUFFLE,
 	UI_GLYPH_CHARGE, UI_GLYPH_TRANSFER, UI_GLYPH_TERMINAL,
@@ -63,6 +65,7 @@ typedef enum {
 	/* A video's subtitles (11.93): a screen with two C's, as every player
 	 * marks them */
 	UI_GLYPH_CAPTIONS,
+	UI_GLYPH_SHIFT, UI_GLYPH_SHIFT_ON, UI_GLYPH_DELETE,
 	UI_GLYPH_COUNT
 } ui_glyph;
 void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size,

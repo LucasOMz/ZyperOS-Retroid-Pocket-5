@@ -47,7 +47,7 @@ CASES = [
     ("brick", "demo", "PS1", True, "brick", {}, [],
      {("menu", "Home Screen"), ("menu", "Battery Icon"), ("menu", "Language")} | THEME),
     ("mp4", "media", "MP4", False, "pixel2", {}, [],
-     {("system", "Show")}),
+     {("system", "Player Look")}),
 ]
 
 

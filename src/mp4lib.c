@@ -248,6 +248,15 @@ int ml_album_of(const ml_lib *l, const char *track)
 	return -1;
 }
 
+void ml_file_cover_base(const char *root, const char *path, char *out, size_t n)
+{
+	size_t d = dir_len(path);
+	const char *f = path + (d ? d + 1 : 0), *dot = strrchr(f, '.');
+
+	snprintf(out, n, "%s/%.*s%s.media/%.*s", root, (int)d, path, d ? "/" : "",
+	         (int)(dot ? dot - f : (long)strlen(f)), f);
+}
+
 void ml_cover_base(const char *root, const ml_lib *l, int al, char *out, size_t n)
 {
 	const char *p;
@@ -261,14 +270,11 @@ void ml_cover_base(const char *root, const ml_lib *l, int al, char *out, size_t 
 		/* Videos/Film.mp4 keeps its in Videos/.media/Film: the .media
 		 * beside the file, named after it without its extension. A show
 		 * among others by its name, which its files' had in them. */
-		const char *f = p + (d ? d + 1 : 0), *dot = strrchr(f, '.');
-
 		if (l->albums[al].show)
 			snprintf(out, n, "%s/%.*s%s.media/%s", root, (int)d, p, d ? "/" : "",
 			         l->albums[al].name);
 		else
-			snprintf(out, n, "%s/%.*s%s.media/%.*s", root, (int)d, p, d ? "/" : "",
-			         (int)(dot ? dot - f : (long)strlen(f)), f);
+			ml_file_cover_base(root, p, out, n);
 		return;
 	}
 	for (cut = d; cut > 0 && p[cut - 1] != '/'; cut--) { }
