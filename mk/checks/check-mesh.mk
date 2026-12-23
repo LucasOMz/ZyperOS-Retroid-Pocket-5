@@ -14,7 +14,7 @@ CHECKS += check-mesh
 #| not started again pass after pass when it ends by itself; no pass waits for it; no token, link, name or
 #| address on a command line or in the log; a sign-in by link stopped, done, ended and done again, at a
 #| server of the player's own too, and out of one service at once in to the other. And both programs and the kernel's tunnel (`CONFIG_TUN`) in
-#| every image a release builds whose handheld has a way to a network (`tools/mesh-image-check.py`)
+#| every image a release builds whose handheld has a way to a network and a sum for each source they are built from (`tools/mesh-image-check.py`)
 
 check-mesh: build-native/mesh-check build-native/meshd-check
 	@./build-native/mesh-check
