@@ -56,6 +56,7 @@ void meshd_status(mesh_status *out);
  * anywhere; false, and empty, while it is not up */
 bool meshd_address(char *out, size_t n);
 void meshd_value(char *out, size_t n);
+mesh_mark meshd_mark(void);
 /* The program's pid while there is one, 0 for none */
 long meshd_pid(void);
 
@@ -83,6 +84,9 @@ void meshd_quit(void);
 /* What is sent to host, an address, goes over the private network now
  * (meshrule_carries) */
 bool mesh_carries(const char *host);
+/* A connection to File Transfer closes (httpd_on_close): how fast it was goes
+ * into the log while the network is up (meshspeed.h) */
+void meshd_note_closed(int fd, const char *peer, unsigned open_ms);
 
 /* A shot's or a check's made-up network, nothing run and nothing asked */
 void meshd_shot(const mesh_service *svc, mesh_run run, const mesh_status *st);

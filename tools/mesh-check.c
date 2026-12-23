@@ -5,20 +5,25 @@
  *   - when its program runs: no program, signed out, off, a game, no
  *     network, a Wi-Fi with the private network's own addresses, under 5%
  *     off the charger (4% waits, 5% runs), Getting hot, in that order;
- *   - the row's words for each;
+ *   - the row's words for each, and the status bar's mark;
  *   - a status line read, and one that is cut, of another shape or too long;
  *   - a token as a copy brings it, and what is none;
- *   - which hosts the private network carries.
+ *   - which hosts the private network carries;
+ *   - the log line of a File Transfer connection, and on Linux its numbers.
  *
  *   build-native/mesh-check */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 
 #include "../src/i18n.h"
 #include "../src/meshline.h"
 #include "../src/meshrule.h"
 #include "../src/meshseal.h"
+#include "../src/meshspeed.h"
 
 static int fails;
 
@@ -60,6 +65,29 @@ static void clashes(void)
 	for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) {
 		f.lan_ip = T[i].ip;
 		OK((meshrule_run(&f) == MR_CLASH) == T[i].clash, "%08x", T[i].ip);
+	}
+}
+
+/* The status bar's mark: connected, on but not connected, and what waits for
+ * the player; nothing where the bar says it already (no network), in a game,
+ * off and signed out */
+static void marks(void)
+{
+	static const struct { mesh_run r; mesh_state s; mesh_mark want; } M[] = {
+		{ MR_NO_ENGINE, MS_UP, MM_NONE },    { MR_SIGNED_OUT, MS_NEED_TOKEN, MM_NONE },
+		{ MR_OFF, MS_UP, MM_NONE },          { MR_NO_NETWORK, MS_UP, MM_NONE },
+		{ MR_GAME, MS_UP, MM_NONE },         { MR_CLASH, MS_UP, MM_LOST },
+		{ MR_WAIT_BATTERY, MS_UP, MM_WAIT }, { MR_WAIT_HEAT, MS_UP, MM_WAIT },
+		{ MR_RUN, MS_JOINING, MM_WAIT },     { MR_RUN, MS_UP, MM_UP },
+		{ MR_RUN, MS_NEED_TOKEN, MM_LOST },  { MR_RUN, MS_KNOWN_ONLY, MM_LOST },
+		{ MR_RUN, MS_FAILED, MM_LOST },
+	};
+	mesh_status s = { 0 };
+	size_t i;
+
+	for (i = 0; i < sizeof M / sizeof M[0]; i++) {
+		s.state = M[i].s;
+		OK(meshrule_mark(M[i].r, &s) == M[i].want, "run %d state %d: mark %d", M[i].r, M[i].s, meshrule_mark(M[i].r, &s));
 	}
 }
 
@@ -303,6 +331,58 @@ static void turns(void)
 	OK(meshrule_turn(false, MR_SIGNED_OUT, &s) == MN_ENDED, "signed out by it");
 }
 
+static void speed(void)
+{
+	meshspeed s = { .out = 353280, .in = 2048, .open_ms = 9400, .busy_ms = 3400, .rtt_us = 182400,
+	                .least_us = 90600, .again = 12, .packets = 271, .packet = 1368 };
+	char l[256];
+
+	meshspeed_line(&s, true, l, sizeof l);
+	OK(!strcmp(l, "mesh: File Transfer by the private network: 345 KB out in 3.4 s, 2 KB in, open 9.4 s, "
+	              "round trip 182 ms (least 90), 12 of 271 packets sent again, 1368 bytes each"), "%s", l);
+	meshspeed_line(&s, false, l, sizeof l);
+	OK(strstr(l, "by the local network: 345 KB out"), "%s", l);
+	/* a kernel that does not say how long it was busy, or the shortest trip */
+	s.busy_ms = s.least_us = 0;
+	meshspeed_line(&s, true, l, sizeof l);
+	OK(strstr(l, "345 KB out, 2 KB in") && strstr(l, "round trip 182 ms, 12 of"), "%s", l);
+	s.out = MESHSPEED_MIN - 1, s.in = 0;
+	meshspeed_line(&s, true, l, sizeof l);
+	OK(!l[0], "a small one is said: %s", l);
+	s.in = MESHSPEED_MIN;
+	meshspeed_line(&s, true, l, sizeof l);
+	OK(l[0], "a file from the phone is not said");
+}
+
+/* On Linux, the kernel's own numbers for a connection made here */
+static void speed_read(void)
+{
+#ifdef __linux__
+	struct sockaddr_in at = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+	socklen_t al = sizeof at;
+	int l = socket(AF_INET, SOCK_STREAM, 0), c = socket(AF_INET, SOCK_STREAM, 0), s, i;
+	static char buf[40000];
+	size_t got = 0;
+	meshspeed m = { 0 };
+
+	OK(!bind(l, (struct sockaddr *)&at, sizeof at) && !listen(l, 1) && !getsockname(l, (struct sockaddr *)&at, &al) &&
+	   !connect(c, (struct sockaddr *)&at, sizeof at), "no loopback");
+	s = accept(l, NULL, NULL);
+	OK(send(s, buf, sizeof buf, 0) == sizeof buf, "sent");
+	while (got < sizeof buf && (i = (int)recv(c, buf, sizeof buf, 0)) > 0) got += (size_t)i;
+	OK(meshspeed_read(s, &m), "no numbers");
+	OK(m.out >= sizeof buf && m.out < sizeof buf + 2 && m.rtt_us && m.packet > 500 && m.packets, "out %llu rtt %u packet %u packets %u",
+	   m.out, m.rtt_us, m.packet, m.packets);
+	OK(meshspeed_read(c, &m) && m.in == sizeof buf, "in %llu", m.in);
+	close(s), close(c), close(l);
+#endif
+	{
+		meshspeed none;
+
+		OK(!meshspeed_read(-1, &none), "numbers for no socket");
+	}
+}
+
 int main(void)
 {
 	pastes();
@@ -311,15 +391,18 @@ int main(void)
 	runs();
 	clashes();
 	words();
+	marks();
 	lines();
 	tokens();
 	keys();
 	server_said();
 	carries();
+	speed();
+	speed_read();
 	if (fails) {
 		printf("mesh-check: %d failed\n", fails);
 		return 1;
 	}
-	puts("ok: when Private Network runs, its words, its status lines, tokens, sealed ones, and what it carries");
+	puts("ok: when Private Network runs, its words, its status lines, tokens, sealed ones, what it carries, and how fast");
 	return 0;
 }
