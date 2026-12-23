@@ -10797,9 +10797,15 @@ every other with OpenGL, as its script sets it, since Vulkan takes more
 memory and is not faster everywhere. No row in the in-game menu over the
 port: the choice takes a start, and the page that says so is this one.
 A start with Vulkan that shows no frame, however it ends, keeps OpenGL
-for the port (`src/portgfx.h`): its next start draws, and the row says
-OpenGL until the player turns it back; where Vulkan cannot start at all,
-that same start is drawn with OpenGL.
+for the port (`src/portgfx.h`), and the row says OpenGL until the player
+turns it back. Where Vulkan cannot start at all, that same start is drawn
+with OpenGL; where the port ended by itself before its first frame, it is
+started once more at once, with OpenGL, in the same press of A (once,
+and not when the player or POWER ended it). Back on the shelf, Zyper's
+slab (the song pop-up's, 11.12) says it for hold-long, the port's name
+over "Starts with OpenGL now", whatever Song Pop-up is set to (picked
+2026-12-23, with the row on the details page alone and its values the
+names alone).
 
 **The page**, over the paused game:
 

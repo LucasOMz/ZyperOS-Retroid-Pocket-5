@@ -376,9 +376,14 @@ def launcher(tmp):
     log = run(env, '--port-played')
     check(graphics() == [('graphics.PRT.Celeste.sh', 'opengl')] and not failed.exists() and 'Vulkan drew nothing' in log,
           f'its Graphics is OpenGL now, the file gone, and the log says so ({graphics()})')
+    said = flags / 'zyperos_port_opengl_now'
+    check(said.exists() and said.read_text() == 'graphics.PRT.Celeste.sh\n',
+          'and the key is left for the launcher that comes next, which says it on the shelf')
+    said.unlink(missing_ok=True)
     failed.write_text('display.PRT\n')
     run(env, '--port-played')
-    check(len(graphics()) == 1 and not failed.exists(), 'a line that is no Graphics key writes nothing')
+    check(len(graphics()) == 1 and not failed.exists() and not said.exists(),
+          'a line that is no Graphics key writes nothing and leaves nothing to say')
 
     print('Recents:')
     clock = local(started).strftime('%H:%M')

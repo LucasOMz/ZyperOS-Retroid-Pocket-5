@@ -43,9 +43,14 @@
  * frame from Vulkan: launch.sh moves the note to PORTGFX_FAILED, and the
  * launcher's --port-played, which launch.sh runs after every port, keeps
  * "opengl" for that key. The row then says OpenGL, and the player can turn
- * it back. Both in /tmp (plat_flag). */
+ * it back. Where the port ended by itself, launch.sh also starts it once
+ * more at once, with OpenGL, so the press of A that started it still ends
+ * in the game. --port-played leaves the key in PORTGFX_SAID for the
+ * launcher that comes next, which says it on the shelf, in Zyper's slab,
+ * with the port's name: "Starts with OpenGL now". All in /tmp (plat_flag). */
 #define PORTGFX_NOTE   "/tmp/zyperos_port_vulkan"
 #define PORTGFX_FAILED "/tmp/zyperos_port_vulkan_failed"
+#define PORTGFX_SAID   "/tmp/zyperos_port_opengl_now"
 
 /* This system has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a check's, else
  * /usr/lib/fna3d) */

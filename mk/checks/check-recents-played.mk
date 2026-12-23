@@ -12,5 +12,5 @@ CHECKS += check-recents-played
 #| closes it as a quit before Recents is built; OpenBOR's module and a port on Recents the same
 #| way, Splore with its own system's line, PortMaster itself no note and no row; Recents' Games not
 #| counting Splore; --port-played keeping OpenGL for a port whose start with Vulkan drew nothing
-#| (`src/portgfx.h`), from the key launch.sh left, and nothing for a line that is no such key. Shots
+#| (`src/portgfx.h`), from the key launch.sh left, the key left again for the launcher's pop-up, and nothing for a line that is no such key. Shots
 #| go to build-native/recents-played-shots/ (builds the host launcher)

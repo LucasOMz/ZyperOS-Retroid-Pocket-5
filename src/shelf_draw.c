@@ -1799,6 +1799,11 @@ static unsigned g_songpop_drawn;       /* when render last drew it */
 static unsigned g_song_seen;           /* bgm_song's seq last looked at */
 bool     g_song_popup = true;   /* MENU > Menu Music > Song Pop-up */
 static bool     g_songpop_mp4;         /* the words up are MP4's, not the menu music's */
+/* ...or a note of ZyperOS's own (shelf_note_say): up whatever is heard and
+ * whatever Song Pop-up says; g_note_* is one that waits for the next pass */
+static bool     g_songpop_note;
+static char     g_note_head[128], g_note_body[160];
+static bool     g_note_waits;
 
 /* A new song the shelf first sees this long after it began began under
  * something else - a menu, the tutorial - and is not said late */
@@ -1857,6 +1862,7 @@ static void mp4_song_said(unsigned now)
 	mp4_song_words(head, sizeof head, body, sizeof body);
 	if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ 0x4d5034u);
 	g_songpop_mp4 = true;
+	g_songpop_note = false;
 	songpop_show(&g_songpop, head, body, song_hold(head, body), now);
 	zr_works(&g_songpop_zyper, now);
 	g_songpop_drawn = now;
@@ -1876,6 +1882,13 @@ static void mp4_song_follow(unsigned now)
 	redraw_now();
 }
 
+void shelf_note_say(const char *head, const char *body)
+{
+	snprintf(g_note_head, sizeof g_note_head, "%s", head);
+	snprintf(g_note_body, sizeof g_note_body, "%s", body);
+	g_note_waits = true;
+}
+
 /* Whatever the player says was news since the last look, said: once a pass of
  * the main loop, after the music is let go on the shelf */
 void song_watch(void)
@@ -1885,13 +1898,25 @@ void song_watch(void)
 	bool was = g_songpop.on, heard;
 	bgm_song s;
 
+	if (g_note_waits) {
+		g_note_waits = false;
+		if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ 0x6e6f7465u);
+		g_songpop_mp4 = false;
+		g_songpop_note = true;
+		songpop_show(&g_songpop, g_note_head, g_note_body, song_hold(g_note_head, g_note_body), now);
+		zr_works(&g_songpop_zyper, now);
+		g_songpop_drawn = now;
+		redraw_now();
+		return;
+	}
 	bgm_song_now(&s);
 	if (s.seq == g_song_seen && !was) return;
 	/* MP4's pop-up goes when MP4 is no longer heard: paused by a headset's
 	 * button, or its queue run out */
-	heard = g_songpop_mp4 ? mp4c_heard() : bgm_audible();
-	if (was && (now - g_songpop_drawn > SONG_GAP_MS || !heard || !g_song_popup))
+	heard = g_songpop_note || (g_songpop_mp4 ? mp4c_heard() : bgm_audible());
+	if (was && (now - g_songpop_drawn > SONG_GAP_MS || !heard || (!g_song_popup && !g_songpop_note)))
 		songpop_hide(&g_songpop);
+	if (!g_songpop.on) g_songpop_note = false;
 	if (g_songpop.on && g_songpop_mp4) mp4_song_follow(now);
 	if (s.seq == g_song_seen) return;
 	g_song_seen = s.seq;
@@ -1902,6 +1927,7 @@ void song_watch(void)
 	if (!g_song_popup || !bgm_audible() || now - s.at > SONG_FRESH_MS) return;
 	if (!g_songpop.on) zr_init(&g_songpop_zyper, now, now ^ s.seq);
 	g_songpop_mp4 = false;
+	g_songpop_note = false;
 	songpop_show(&g_songpop, head, body, song_hold(head, body), now);
 	/* He hops and pants as each song comes; a hop under way runs on */
 	zr_works(&g_songpop_zyper, now);

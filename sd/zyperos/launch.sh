@@ -452,6 +452,7 @@ $left" ;; esac
 }
 port_power() {
 	PORT_WOKE=1
+	PORT_BY_PLAYER=1
 	echo "port: powering off (POWER or the battery), ending it" >> "$LOG"
 	: > /tmp/zyperos_poweroff
 	port_end
@@ -472,9 +473,14 @@ PORT_RESTART_FILE=/tmp/zyperos_port_restart
 PORT_AGAIN=
 # Set by both traps: run_port's wait for the port woken by one
 PORT_WOKE=
+# The port was ended from outside it (POWER, the battery, Quit or a start
+# again in the in-game menu), not by itself: run_port's own start again,
+# after a start with Vulkan that showed nothing, is not for those
+PORT_BY_PLAYER=
 port_quit() {
 	local w=
 	PORT_WOKE=1
+	PORT_BY_PLAYER=1
 	[ -f "$PORT_RESTART_FILE" ] && read -r w < "$PORT_RESTART_FILE"
 	rm -f "$PORT_RESTART_FILE"
 	case $w in *[!a-z-]*) w= ;; esac
@@ -717,6 +723,7 @@ run_port() {
 	# (port_quit), unless POWER came meanwhile; portkeys, the follower and
 	# MP4 go on through it
 	while :; do
+		PORT_BY_PLAYER=
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
 		  if [ -n "$eqcfg" ]; then
@@ -760,6 +767,24 @@ run_port() {
 			done
 			kill -KILL -"$PORT_PID" 2> /dev/null
 		fi
+		# A start with Vulkan that showed no frame (src/portgfx.h): the
+		# launcher's note of the port's key is moved for --port-played,
+		# which keeps OpenGL for it, however the port ended. And where it
+		# ended by itself, a crash before its first picture, the port
+		# starts once more here, in the same press of A, with OpenGL as
+		# its script sets it. Once: vk is empty from here on, so a second
+		# start that fails too ends on the shelf. Not when the player
+		# ended it, or POWER did.
+		if [ -n "$vk" ] && [ ! -e "$PORT_VK_SHOWN" ]; then
+			[ -f "$PORT_VK_NOTE" ] && mv -f "$PORT_VK_NOTE" "$PORT_VK_FAILED"
+			vk=
+			if [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
+				echo "port: no frame with Vulkan; $1 again, with OpenGL" >> "$LOG"
+				port_still
+				continue
+			fi
+			echo "port: no frame with Vulkan; its next start is with OpenGL" >> "$LOG"
+		fi
 		[ -n "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ] || break
 		disp=$PORT_AGAIN
 		PORT_AGAIN=
@@ -799,13 +824,8 @@ run_port() {
 	killall -9 gptokeyb gptokeyb2 2> /dev/null
 	# and a runtime or a folder it left mounted would keep the card in use
 	port_unmount
-	# A start with Vulkan that showed no frame, however it ended (a crash, a
-	# black screen the player left): the launcher keeps OpenGL for the
-	# port's next start, from its own note (--port-played, src/portgfx.h)
-	if [ -n "$vk" ] && [ ! -e "$PORT_VK_SHOWN" ] && [ -f "$PORT_VK_NOTE" ]; then
-		echo "port: no frame with Vulkan; its next start is with OpenGL" >> "$LOG"
-		mv -f "$PORT_VK_NOTE" "$PORT_VK_FAILED"
-	fi
+	# the launcher's note of a start with Vulkan, and FNA3D's mark of its
+	# first frame (the loop above moved the note when no frame came)
 	rm -f "$PORT_VK_NOTE" "$PORT_VK_SHOWN"
 }
 
