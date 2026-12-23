@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "jumppop.h"
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
@@ -70,6 +71,8 @@
 #include "scraper_screen.h"
 #include "shelf_draw.h"
 #include "storage_screen.h"
+#include "search_page.h"
+#include "search_screen.h"
 #include "stickcal_screen.h"
 #include "sysmenu_screen.h"
 #include "devmode_screen.h"
@@ -178,7 +181,7 @@ const char *shot_lastboot;
 int shot_ranews;
 /* --cheevos-waiting N: the list's heading with N of its unlocks waiting */
 int shot_cheevos_waiting;
-/* --upnews available|ready|drive: his bubble with System Update's news
+/* --upnews available|ready|drive|room: his bubble with System Update's news
  * instead (drive: a release ZyperOS Installer put on the card over Flash
  * Drive) */
 const char *shot_upnews;
@@ -306,7 +309,7 @@ static void gm_said_preview(app *a, int k)
 	 * check holds as a string (a copy of it is data, whose cut English is
 	 * let off) */
 	if (id == S_GAMEMENU_DELETE_PORT_UNKNOWN)
-		snprintf(said, sizeof said, T(id), v->list.items[v->cursor].title);
+		snprintf(said, sizeof said, T(id), sv_game(v, v->cursor)->title);
 	else if (id == S_GAMEMENU_DELETE_BIOS)
 		snprintf(said, sizeof said, T(id), "neogeo");
 	else {
@@ -463,7 +466,7 @@ void shot_card2_set(app *a)
 		return;
 	}
 	if (strncmp(shot_card2, "pop-", 4) && v && v->list.count > 0) {
-		if (second) v->list.items[v->cursor].card = 1;
+		if (second) sv_game(v, v->cursor)->card = 1;
 		card2_shelf_pose(true, grey, false);
 		free_all_textures(a);
 	}
@@ -1018,7 +1021,7 @@ static void shot_draw_gamemenu(app *a)
 		const sysview *cv = &a->view[a->sys_cursor];
 
 		cheats_shot_game(&a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)],
-		                 cv->list.items[cv->cursor].file, false);
+		                 sv_game(cv, cv->cursor)->file, false);
 	}
 	gm_gather(a, &u);
 	if (shot_cheats_page >= 0 && !u.port) {
@@ -1265,6 +1268,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		cq_text(q, out, n, "Nintendo 64", item ? item : "Tobu Tobu Girl");
 		break;
 	case CQ_HOTKEYS_RESET_SYSTEM: case CQ_BUTTONS_RESET_ALL: case CQ_COREOPTS_RESET:
+	case CQ_COREOPTS_RESET_SHELF: case CQ_COREOPTS_START:
 		cq_text(q, out, n, "Nintendo 64");
 		break;
 	case CQ_STORE_UNUSED_ART: case CQ_STORE_DS_COPIES: case CQ_SNAPS_DELETE_ALL: cq_text(q, out, n, gb); break;
@@ -1641,7 +1645,7 @@ static void np_shot(app *a)
 				                  ? COV_FOLDER : COV_NONE;
 		}
 	}
-	np_cover(a, shot_np);
+	np_cover(a, shot_np, NULL);
 	if (shot_video >= 0) {
 		if (shot_video_trouble == MPF_TOO_BIG)    mp4v_test_trouble(MPF_TOO_BIG, "av1", 60000);
 		if (shot_video_trouble == MPF_NO_PICTURE) mp4v_test_trouble(MPF_NO_PICTURE, "prores", 23976);
@@ -1747,6 +1751,16 @@ static void shot_draw_look(app *a)
 		eq_preset_choice(&ch);
 		shot_list_draw(a, eq_out_name(g_shot_eq_phones ? EQ_OUT_PHONES : eq_out_of(aout_resolve(&s))), &ch,
 		               menu_most_w(), MENU_ZYPEROS);
+		return;
+	}
+	/* --look-page power ROW: MENU > System > Power Button's page */
+	if (!strcmp(shot_look_page, "power")) {
+		menu_row pr[4];
+		const char *ph;
+		const int pn = power_page_rows(pr, 4, &ph);
+
+		menu_draw(a, ph, pr, pn, shot_look_row >= 0 && shot_look_row < pn ? shot_look_row : 0,
+		          menu_std_width(a), MENU_ZYPEROS);
 		return;
 	}
 	if (!strcmp(shot_look_page, "eq")) {
@@ -1962,6 +1976,10 @@ static void shot_compose_once(app *a)
 		media_shot(a);
 		return;
 	}
+	if (shot_search) {
+		search_shot(a);
+		return;
+	}
 	if (shot_storage) {
 		storage_shot(a);
 		return;
@@ -1978,7 +1996,7 @@ static void shot_compose_once(app *a)
 			su_view v = *up_view(true);
 
 			/* The card too full: a stand-in free room, not this computer's */
-			if (v.st.state == SU_SPACE) v.card_free = 230000000ull;
+			if (v.st.state == SU_SPACE || su_no_room(&v)) v.card_free = 230000000ull;
 			su_page_build(&v, &p);
 		}
 		update_page_draw(a, T(S_UPDATEPAGE_TITLE), &p, np, nn, NULL);
@@ -2164,7 +2182,7 @@ static void shot_compose_once(app *a)
 		static char plain[LIB_NAME];
 
 		if (shot_kb_rename_shown && v->list.count > 0) {
-			const game_entry *e = &v->list.items[v->cursor];
+			const game_entry *e = sv_game(v, v->cursor);
 
 			gr_shown_plain(a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)].folder,
 			               e->file, e->name, plain, sizeof plain);
@@ -2209,7 +2227,8 @@ static void shot_compose_once(app *a)
 	else if (shot_info) info_preview(a, true, shot_info == 2 ? T(S_GAMEMENU_DELETE)
 	                                     : shot_info == 3 ? T(S_GAMEMENU_RENAME)
 	                                     : shot_info == 5 ? T(S_COLLECT_ADD)
-	                                     : shot_info == 6 ? T(S_GAMEMENU_BUTTONS) : NULL);
+	                                     : shot_info == 6 ? T(S_GAMEMENU_BUTTONS)
+	                                     : shot_info == 7 ? T(S_PORTMASTER_PORTS_ON) : NULL);
 	if (shot_delete_ask) delete_ask_preview(a);
 	if (shot_collect_page >= 0) collect_page_preview(a, shot_collect_page);
 	if (shot_collect_delete) collect_delete_preview(a);
@@ -2219,7 +2238,7 @@ static void shot_compose_once(app *a)
 	if (shot_collect_said >= 0) collect_said_preview(a, shot_collect_said);
 	/* --zip-said: a zip whose game Diatom cannot unpack, said under its name */
 	if (shot_zip_said && a->view[a->sys_cursor].list.count > 0)
-		result_preview(a, a->view[a->sys_cursor].list.items[a->view[a->sys_cursor].cursor].title,
+		result_preview(a, sv_game(&a->view[a->sys_cursor], a->view[a->sys_cursor].cursor)->title,
 		               T(S_LAUNCH_ZIP_METHOD));
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
@@ -2258,7 +2277,7 @@ static void shot_compose_once(app *a)
 		ctl_set_chords(&plat_profile()->chords);
 		if (shot_hk_game && sv->list.count > 0) {
 			hs = &a->sys.systems[shelf_owner(a, a->sys_cursor, sv->cursor)];
-			hf = sv->list.items[sv->cursor].file;
+			hf = sv_game(sv, sv->cursor)->file;
 		}
 		if (shot_glyph_warm) {
 			/* The SemiBold sizes the Pixel 2 opened over every screen the
@@ -2641,7 +2660,7 @@ static void shot_compose_once(app *a)
 		game_meta m;
 
 		if (v->list.count > 0 &&
-		    db_game_get(db_lib(), game_folder(s, &v->list.items[v->cursor]), v->list.items[v->cursor].file, &m) &&
+		    db_game_get(db_lib(), game_folder(s, sv_game(v, v->cursor)), sv_game(v, v->cursor)->file, &m) &&
 		    m.synopsis[0]) {
 			char lines[SYN_WRAP_LINES][CHV_WRAP_COLS];
 			menu_row rows[SYN_ROWS];
@@ -2650,7 +2669,7 @@ static void shot_compose_once(app *a)
 			int nl = syn_layout(m.synopsis, fixed, lines, rows, &loop_at);
 
 			ui_scrim(a->r, 0);
-			menu_draw_ex(a, v->list.items[v->cursor].title, rows, nl, -1, fixed,
+			menu_draw_ex(a, sv_game(v, v->cursor)->title, rows, nl, -1, fixed,
 			             s->accent, NULL, false, loop_at);
 		}
 	}
@@ -2952,7 +2971,8 @@ static void shot_compose_once(app *a)
 			/* As tick_update_daily picks it: a release found (over
 			 * Flash Drive, the one on the card), or one ready */
 			str_id news = !strcmp(shot_upnews, "ready") ? S_UPDATE_NEWS_READY :
-			              !strcmp(shot_upnews, "drive") ? S_UPDATE_NEWS_DRIVE : S_UPDATE_NEWS_AVAILABLE;
+			              !strcmp(shot_upnews, "drive") ? S_UPDATE_NEWS_DRIVE :
+			              !strcmp(shot_upnews, "room") ? S_UPDATE_NEWS_ROOM : S_UPDATE_NEWS_AVAILABLE;
 
 			snprintf(g_heatpop.line1, sizeof g_heatpop.line1, T(news), "1.0.4");
 			snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_UPDATE_NEWS_WHERE));
@@ -3185,10 +3205,13 @@ void shot_motion(app *a)
 		sysview *v = &a->view[a->sys_cursor];
 
 		shot_compose(a);
-		if (v->list.count > 1) {
+		/* the step the shot's time runs over, but --shelf-press's own
+		 * presses are the motion when it has some */
+		if (v->list.count > 1 && !shot_shelf_press) {
 			v->cursor = (v->cursor + 1) % v->list.count;
 			cf_set_cursor_dir(&v->cf, v->cursor, v->list.count, +1);
 		}
+		jumppop_again(t0);
 	} else {
 		shot_compose(a);
 		if (a->sys.count > 1) {
@@ -3278,7 +3301,7 @@ static void shot_flip_theme(app *a)
 		if (!v->tex[i]) {
 			fprintf(stderr, "  BLANK: %s had no card on the frame after the "
 			        "turn, so the shelf had a hole until its card came back\n",
-			        v->list.items[i].title);
+			        sv_game(v, i)->title);
 			shot_failed = 1;
 		}
 	}
@@ -3297,7 +3320,7 @@ static const char *shot_cards_have_feet(const app *a)
 		const sysview *v = &a->view[i];
 
 		for (int k = 0; v->tex && v->cb && k < v->list.count; k++)
-			if (v->tex[k] && !(v->cb[k] > 0.0f)) return v->list.items[k].title;
+			if (v->tex[k] && !(v->cb[k] > 0.0f)) return sv_game(v, k)->title;
 	}
 	return NULL;
 }
@@ -3320,8 +3343,8 @@ void shot_portload_take(app *a)
 
 			if (pass == 0 && !is_port(&a->sys.systems[si])) continue;
 			for (k = 0; k < v->list.count; k++)
-				if (!strcmp(v->list.items[k].title, shot_portload) ||
-				    !strcmp(v->list.items[k].name, shot_portload)) {
+				if (!strcmp(sv_game(v, k)->title, shot_portload) ||
+				    !strcmp(sv_game(v, k)->name, shot_portload)) {
 					a->sys_cursor = si;
 					gi = k;
 					break;
@@ -3357,7 +3380,7 @@ void shot_portload_take(app *a)
 	IMG_SavePNG(out, shot_path);
 	SDL_FreeSurface(out);
 	fprintf(stderr, "wrote %s  [portload] %s\n", shot_path,
-	        a->view[a->sys_cursor].list.items[gi].title);
+	        sv_game(&a->view[a->sys_cursor], gi)->title);
 }
 
 /* --loadstate start|continue|load|reset: a game's loading picture as Diatom
@@ -3461,6 +3484,7 @@ static void shot_tour_draw(app *a)
 		          &c, dev_tutorial_model(plat_profile(), &c));
 		tour_lang_from(&t, (int)i18n_lang());
 		tour_set_music(&t, shot_tour_music);
+		tour_set_empty(&t, no_games(a));
 		/* The sticks step where the handheld has it, and in its own shot */
 		tour_set_sticks(&t, plat_stick_tuning_here() || t.step == TOUR_STICKS);
 		if (t.step == TOUR_STICKS) {
@@ -3640,7 +3664,7 @@ void take_shot(app *a)
 		{
 			sysview *v = &a->view[a->sys_cursor];
 			const char *what = a->screen == SCREEN_GAMES && v->list.count > 0
-			                 ? v->list.items[v->cursor].title
+			                 ? sv_game(v, v->cursor)->title
 			                 : a->sys.systems[a->sys_cursor].name;
 			/* Checked rather than assumed. This line once named a focused
 			 * game on a shot with no cards in it. A card drawn on the frame

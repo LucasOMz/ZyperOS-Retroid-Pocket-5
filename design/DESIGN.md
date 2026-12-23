@@ -831,6 +831,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-band** | 2000 | - | the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down |
 | **slide-hold** | 1400 | - | a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee) |
 | **slide-end** | 900 | - | ...and still at its far end before it slides back |
+| **letter-hold** | 700 | - | a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out |
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
 | **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
@@ -923,7 +924,14 @@ headset's A2DP stream is one program's at a time (bluealsa 3.1), so it is
 handed between them (`aout_headset_holder`, src/audioout.h): MP4 while it
 is heard, a game from its launch until the shelf, its in-game menu
 included, and the launcher on its own screens, which opens it once and
-mixes the two into it (src/pcm_share.h). Whoever has it lets go before the
+mixes the two into it (src/pcm_share.h). A port, PortMaster and a program
+of its own (OpenBOR) have it from their start to their end, their in-game
+menu included: the launcher names the headset as it hands over
+(`aout_port_headset`), launch.sh makes it that port's ALSA default
+(`bt_port_sound`, sd/zyperos/bt-alsa.sh), and portkeys sets the headset's
+volume with the keys. It is chosen as the port starts: a headset connected
+or lost while it runs is followed at the next start. Your PICO-8 is the one
+left out, as MP4 plays on over it (11.55). Whoever has it lets go before the
 next one opens it. Before a game or MP4, the launcher lets the press that
 starts it finish (60 ms; A's accept is 55), fades to silence over 10 ms,
 writes a buffer of that silence so the fade is heard whole, and closes, all
@@ -1873,27 +1881,39 @@ panel staying up, and MENU cancels both. *(2026-12-09, the accounts lab: one
 credentials page; it was two keyboards, one closing and the next opening.)*
 
 Under the grid, an **action row** of keys that do the same as the buttons:
-shift, symbols, space, delete, done. Each shows its button's glyph beside its
-label (X shift, Y #+=, B delete, START done; space is drawn as the space
-mark), and X's and Y's labels follow the layer ("unshift", "abc"). One line
-under the row, in **meta** **text-dim**, names the two with no key: L1/R1
-cursor, MENU cancel. A has no caption: it is OK everywhere. *(
-2026-11-04, in the keyboard lab: the action row, with one quiet line instead
-of the two rows of seven captions it had.)*
+shift, symbols, space, delete, OK. Each shows its button's glyph
+(**hint-glyph**) beside what it does: X a hollow arrow up, filled while the
+capitals are on; Y the layer it goes to, "#+=" or "abc"; B a tag pointing
+left with a cross in it; START **OK**. Space, which has no button, is the
+space mark. A mark is the same in every language and never crowds its key.
+*(2026-12-22: "Shift", "Unshift", "Delete" and "Done" were words, with 3
+units to spare at each side.)* One line under the row, in **meta**
+**text-dim**, names the two with no key: L1/R1 cursor, MENU cancel. A has no
+caption: it is OK everywhere.
 
-The panel is a menu's around the keys: a menu's padding at each side (about
-940 wide in all), its heading band and **edge** rule, its top at a tall menu's,
-and the field as wide as the keys, so their edges line up. *(2026-11-11: it
-had a tighter band, no rule and a wider field than the keys, and sat higher
-than a menu.)* A button and its label fit in each action key at
-**meta** size. In Lexend the longest, "unshift", has 3 to 4 units to spare at
-each side of its key; a face that sets it wider gives up half the gap between
-button and label and then the end of the label, never the key's edge. Keys are
-**raised**, **radius.key**; the selected key is the **accent** fill with
-**on-accent** text, its glyph outlined in **on-accent**; the field is
-**ground** inside an **edge** line, with a 3-unit **accent-ink** caret (lime
-ink, since the fill's lime is 1.3:1 on Beard's ground). A press pops the key
-in **press** and plays **accept**; a delete plays **back**.
+The panel is a menu's around the keys: a menu's padding at each side (904
+wide in all), its heading band and **edge** rule, its top at a tall menu's,
+and the field as wide as the keys, so their edges line up. Every place in it
+is on the grid of 8 (5):
+
+| Part | Units |
+|---|---|
+| a key | 72 x 56, 8 between two (45 x 35 and 5 whole pixels on the Pixel 2) |
+| the grid | ten keys, 792 wide |
+| an action key | 152: two letters and their gap, its edges under theirs |
+| the last letters to the action row | 16 |
+| the rule, the field, the keys, the quiet line, the foot | a **section** (24) from each to the next |
+
+*(2026-12-22: the keys were 78 x 60 with 6 between everything, the field and
+the action row too, so the panel read as one block and the action keys stood
+under no letter.)* Keys are **raised**, **radius.key**, their characters in
+**meta** **text-soft**, so a tail (g, y, q) stays well inside its key; what is
+typed is in **menu**, the largest text under the title. The selected key is
+the **accent** fill with **on-accent** text, its glyph outlined in
+**on-accent**; the field is **ground** inside an **edge** line, with a 3-unit
+**accent-ink** caret (lime ink, since the fill's lime is 1.3:1 on Beard's
+ground). A press pops the key in **press** and plays **accept**; a delete
+plays **back**.
 
 **The number pad.** *(2026-12-11: the Link Cable's Join opened the whole
 keyboard for a code of four digits, and a code is typed on a phone's keys,
@@ -1901,13 +1921,12 @@ not on a QWERTY. My call: a number pad of its own, the keyboard's sibling,
 for every field that takes digits alone.)* A field of digits alone gets a
 phone's keys instead of the keyboard (`kb_prompt_digits`, called as
 `kb_prompt` is; its layout and moves in src/kbnav.c): **1 2 3**, **4 5 6**,
-**7 8 9**, and under them **delete**, **0** and **done**, the two keys of the
-action row a number has, each with its button's glyph beside its word as
-there (B delete, START done). It is the keyboard's panel to the unit: its
+**7 8 9**, and under them **delete**, **0** and **OK**, the two keys of the
+action row a number has, each with its button's glyph as there (B and
+delete's mark, START OK). It is the keyboard's panel to the unit: its
 title, rule, field and quiet line where they are over the letters, the
-three keys of a row across the keys' width (274 each, the keyboard's gaps
-between them) and the four rows in the room of the keyboard's five (76
-high), so it opens where the keyboard would and the title has the same
+three keys of a row across the keys' width (256 each, 12 between them)
+and the four rows in the room of the keyboard's five (71 high, the same 12), so it opens where the keyboard would and the title has the same
 room. The same keys (**raised**, **radius.key**, digits in **menu**
 **text-soft**), the same **accent** focus with **on-accent** ink, the same
 press pop and sounds: A types and plays **accept**, B deletes and plays
@@ -2571,7 +2590,8 @@ of the player's own goes on from wherever the loop was.
   words in a bubble at x 452, 120
   high, **text** at **radius.panel** with a tail toward him, in **title**
   **ground**; two **meta** **text-soft** lines on y 392 and 440; A at (500, 536)
-  and "Let's go" or "Start playing" in **menu** **text-soft**. The finish has
+  and "Let's go" or "Start playing" ("Add your games" on a card with no games,
+  which the empty home, 11.19, comes after) in **menu** **text-soft**. The finish has
   the progress strip full, Zyper hopping and panting every **tour-reward**, and about
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
@@ -3335,8 +3355,15 @@ keyed by the file, not the tag, and keep their names.
   which every screen has, then the last hint, the least needed
   (`keyhints_one_row`, since 1.1.3; a second row before). Now Playing's music view keeps Y (its mode or a book's speed).
   The picture is drawn under the screen at the panel's own resolution
-  (plat_video_under), so nothing scales it twice. A video keeps its place
-  as a book does, per file; none is kept in its first or last minute.
+  (plat_video_under), so nothing scales it twice. A video keeps its place,
+  per file, however it is left: another file by L1, R1 or a pick, a
+  power-off. None is kept in its first or last minute, and one played out
+  has none: it starts from the top next time, as does one taken back to its
+  start (L1, the d-pad) and left there. A file the queue moves on to (L1,
+  R1, the next by itself) starts from the top, and the place it had stays
+  until it is past its first minute; only the file picked starts at its
+  place. While it plays it is written every thirty seconds, as a book's is,
+  so a battery that dies loses half a minute at most.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
   unlocks), or MENU > Lock Screen; and MENU+L2 (11.61) on any MP4 screen
@@ -3761,7 +3788,11 @@ versions stays short ("Back on 0.1.0"). *(2026-11-05: the error was
 hard to read as a cut **meta** line in **warning**.)* A card too full says what the update needs free and what the card has ("The card needs 410 MB free for the
 update and has 230 MB."), and A is **Check Again**, which runs the download again: the program measures
 again, and goes on if the update fits now *(2026-11-22: say how much it needs, and offer
-Check Again)*. The buttons at the foot, centered on y 714: 11.9's glyph at 48
+Check Again)*. When it is the system that holds a newer ZyperOS and its start found no
+room for it, the page says the same between the two versions, and A is **Restart Now**,
+as the start is what looks again; once there is room the line under is "goes in at the
+next start". Zyper's bubble on the shelf says it once a version: "No room on the card for
+ZyperOS 1.1.3", over the row to open *(2026-12-23)*. The buttons at the foot, centered on y 714: 11.9's glyph at 48
 and its word in **meta** **text-soft**, 40 between pairs. A is the page's
 action (Download, Continue, Restart Now, Look Again, Try Again), B is Back
 ("Continue in background" while it works; "Later" when it is ready), Y is "Roll
@@ -4524,8 +4555,9 @@ thermometer)*. The Pixel 2's kernel slows the CPU
 and GPU at 70 and 85 C and powers off at 115 C; at 85 C, the second step, a
 game gets visibly slower. src/heat.h: read every 5 s from the two thermal
 zones, the hotter counting; said after two readings in a row at 85 C or
-more; said again only once the chip has been under 80 C since, and never
-within 5 minutes of the last time. No sound: the slow-down is nothing the
+more (or at the trip Slow Down At gives, below); said again only once the
+chip has been 5 C under it since (80 C), and never within 5 minutes of the
+last time. No sound: the slow-down is nothing the
 player did.
 
 On the home and the shelves Zyper says it himself *(My pick, "Zyper's
@@ -4551,6 +4583,29 @@ At 115 C the kernel powers the handheld off in order (/sbin/poweroff): the
 system's shutdown ends the launcher and Diatom, Diatom saves the game and its
 state as it does for POWER, and the game stays marked so the next start goes
 back into it. The chip's own cut, at 120 C, is outside Linux.
+
+**Slow Down At** in MENU > System, under LED Lights and over Storage, moves
+that second trip *(2026-12-20: 85, 90 or 95 C; 2026-12-22: 90 C on a new R36S)*:
+**85°C**, the device tree's own; **90°C**; **95°C**. Until the player picks,
+it is the profile's default (`def_c`): 90°C on the R36S, 85°C on the others. Left and right step it round, A opens the three
+with one note under each, "Higher keeps games fast longer, but runs
+hotter.", heard as a ring, as Charge Limit is. Its value is
+written as On-Screen Stats writes the chip's temperature, "90°C". The kernel
+takes it in both zones' `trip_point_1_temp` (soc-thermal's on the CPU's
+cpufreq, gpu-thermal's on the GPU's devfreq; the 70 C trip has no cooling
+map and the 115 C critical trip is never touched) and forgets it at a
+power-off, so the launcher gives it at every start and at once when the row
+changes, writing a zone only where it holds another value: at 85°C nothing
+is written. "Getting hot" moves with it, said at the chosen trip and again
+once the chip has cooled 5 C under it, over a game, on the home and over a
+port (portkeys reads the same setting). On a genuine R36S at full load the
+chip passes 85 C in about 2 min 20 s, and the kernel then holds its CPU at
+1008 MHz about half the time; the GPU has one step there, so only the CPU
+slows. The row trades heat for that speed. Only where the profile names
+such a trip (`throttle`, src/throttle.h): every RK3326 handheld, whose trees
+all take px30.dtsi's zones. Not on the TrimUI handhelds or the RG35XX SP,
+whose trees slow their chips at other trips (the Brick's at 58 and 63 C,
+its critical trip at 90 C).
 
 ### 11.24 A battery too low to start
 A start at 2% or less off the charger (BATT_EMPTY_PCT, where a game already
@@ -5035,7 +5090,8 @@ screen), in this order, the rows in brackets only where they apply:
    its short label where the name does not fit beside the row.
 2. [A quiet row, "This game keeps its own buttons.", under it, while it says
    the system and this game has buttons of its own.]
-3. [**D-pad as Stick**, On or Off, this game's whatever Applies To says (11.45).]
+3. [**D-pad as Stick**, On or Off, this game's whatever Applies To says (11.45);
+   it starts Off in a game played with the d-pad alone (`dpadgames|`).]
 3b. [**Left Stick as D-pad**, On or Off for the scope Applies To shows, a
    game of a system whose controllers had no stick on a handheld with a left
    stick (11.76).]
@@ -5487,6 +5543,14 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   library", the card's mark): the answer is the card's, by its
   filesystem's serial (`card2_use_set`), and the library joins or drops its
   games when it sees it move. Until a card's first answer it reads Off.
+- **Use for PortMaster**, a switch as Use for Games is, under it while
+  PortMaster is on the system card and this card's games are in the library
+  (`pm_card2_offered`): "PortMaster installs ports on this card and shows
+  the ones on it." or "PortMaster installs ports on the system card.", Off
+  until it is turned. The pop-up: "PortMaster now uses this card" /
+  "PortMaster now uses the system card". The answer is the card's, by its
+  serial (`card2_pm_set`), and PortMaster's details page has the same one
+  (11.33's Install Ports On).
 - **Eject**, with Eject's mark (a triangle over a bar, `UI_GLYPH_EJECT`, the
   lab's), its line "Stops reading it, so it can leave TF2 safely." (the slot
   as the handheld prints it, `plat_slot2_name()`). A lets go of the card
@@ -5710,6 +5774,13 @@ Update's page (11.17) with its own words, and its own art.
   opens it again rather than a PortMaster about to be swapped.
   *(2026-11-12: a player's PortMaster closed at every start after its own
   update and a few ports, with no way back but deleting it.)*
+- **Install Ports On**, above Reinstall PortMaster on that details page
+  while a second card can be PortMaster's (`pm_card2_offered`): **System
+  Card** or **Second Card**, turned by A, Left or Right, heard as a move.
+  It is Storage's Use for PortMaster (11.32) said from PortMaster's side,
+  one answer in both. PortMaster is started on that card's Ports folder
+  (`card2_pm_dir`, launch.sh's `HM_PORTS_DIR` and `HM_SCRIPTS_DIR`); its
+  program, settings and runtimes stay on the system card.
 - **A PortMaster that closed with an error** opens this page by itself when
   the launcher comes back (launch.sh's `/tmp/zyperos_pm_ran`, its log read
   by `pm_failure`): the problem in full where the points go ("PortMaster
@@ -6547,6 +6618,23 @@ turning View moves only the middle:
   them up, as the Video view keeps its band. It is the Video view's band's
   rule in the same code: src/snaprest.h drives both (check-snaprest,
   check-games).
+- **The letter shows as it jumps** (src/jumppop.h; my pick in the All Games
+  lab, and my ask for every shelf, 2026-12-22): on every shelf with a
+  letter jump, in the List, the covers and the Video view, on the groups
+  and MP4's shelf too, the initial a jump lands on stands big over the
+  shelf's art: in the List in the middle of the entry's picture, so the
+  rows, and the row it landed on, stay clear; on the covers in their
+  middle. The title face at 112 on a **surface** slab 176 square with the
+  panel's frame and lift, # for a name with no letter or digit. It comes as
+  a panel opens (8.2), in **quick** from 96% of its size, is held for
+  **letter-hold** (700 ms, a token of its own) and goes in **fade-out**;
+  gone at once with a press that leaves the shelf or turns its View. **One
+  slab for a run of jumps**: the next jump, or a jump held, changes its
+  letter where it stands, as strong as it is, and its hold starts again; it
+  never comes in a second time *(it did, and a held jump's letter flickered
+  and never reached full strength: each repeat, 90 ms, started the 120 ms
+  fade over)*. A shelf whose names all start alike has nowhere to jump and
+  shows none.
 - Up and Down step, Left and Right jump a letter, L1 and R1 a page: the
   row turned, as the cover row's d-pad turns with it. A press goes round
   past the ends; **a held Up or Down stops at the end** with the edge
@@ -7921,6 +8009,8 @@ the tiles' style is read off a name.
 | Panel | `src/ds/panel.c`, `panel.h` | `ds_panel_open` / `ds_panel_close` (the slab and its lift, at rest or posed through the caller's `ds_pass`), `ds_panel_slab`, `ds_panel_rule`, `ds_panel_legend`: the menus, the tiles, the list, Player 2's panel, the hotspot |
 | Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
 | Distances | `src/ds/sdf.h` | the segment, polygon and rounded-box distances the distance-field marks share: the status corner, the cover badges |
+| A card's badge and pill | `src/artbadge.c`, `artbadge.h`; on screen `src/artbadge_draw.c` | 11.1's art badge (`ab_draw`, `ab_draw_at`), and All Games' system pill (`ab_pill_draw`, `ab_pill_draw_at`: its ground by distance, `ab_render_pill`, its words in the launcher's face), 11.88; `check-artbadge` |
+| A jump's letter | `src/jumppop.c`, `jumppop.h` | A shelf's letter as a jump lands (11.39), or its system on All Games (11.88): `jumppop_show`, `jumppop_draw` |
 | Button hints | `src/keyhints.c`, `src/keyhints_draw.c`; `page_hint` in `src/home.c` | 11.4 |
 | Menu panel | `src/menu_panel.c` (its slab `ds_panel_open`, its more marks `ds_more`) | 11.3 |
 | What a list's cursor shows | `src/ds/hover.c`, `hover.h` | 11.3: a list's `ds_hover` (`menu_choice.hover`) - `show(k)` the choice in memory, `undo(kept)`, `draw(k, box)` its picture, `tick`, `end`, `rest_ms`, `own_sound` (the list's moves quiet, the show's click heard), `at` (told the cursor each pass: Rumble's level felt), `keep_header` (the page's band kept) - run by `ds_hover_run`: a show once per choice the cursor comes to, the kept one back on the cursor's return and when the list closes, before A's choice is applied. The runner tells a list its cursor after the keys and before the frame (`menu_style.at`). `check-hover` (its rules), `check-hover-sweep` (every list on five cards, nothing written). |
@@ -7979,11 +8069,28 @@ shows the frames it changes in the before and after sheets it writes.
 should be required to shut down. My Pixel shuts down after a momentary press,
 which is too easy to do accidentally." My pick: a MENU setting.)*
 **Power Button** in MENU's System tab, over Auto Off, the first of the rows
-about the handheld going off: **Press**, the default on every card, POWER
-pressed saves the game and turns the handheld off, as it always has; **Hold**,
-POWER held for **hold-power**, one second (my pick, 2026-11-17; the
-charging screen's Hold (POWER) to start is the same second,
-11.25), with the pill of 11.6 filling while it is held. Two choices, so A switches it, as Left and Right do, heard as a ring.
+about the handheld going off. *(My pick, 2026-12-22, with Turn On below:
+the row opens a page of its own and says no value, as the page has two.)*
+A opens the page, headed Power Button, with two rows; Left and Right, or A,
+step each round, heard as a ring:
+
+- **Turn On**, how long POWER is held to start a handheld that is off. The
+  handheld's power chip waits for it and keeps the time, so the choices are
+  the chip's own, said as **Press** for its shortest (100 ms on the RK817,
+  128 ms on the AXP717) and **Hold 0.5 s**, **Hold 1 s**, **Hold 2 s** for
+  the others it has (the RK817: 500 ms alone). Press is the default on every
+  card: ZyperOS sets it at every start, for the next one, where the chips
+  came with 500 ms (the Pixel 2, the R36S) or one second (the Brick as TrimUI
+  left it). The longer ones are for a handheld that starts in a bag. A time
+  is in the chip as it is chosen; a battery run flat puts the chip's own
+  back for one start. Only where the handheld's chip has a time ZyperOS
+  reaches (src/pwron.h, the profile's `pwron`): elsewhere the page is Turn
+  Off alone.
+- **Turn Off**: **Press**, the default on every card, POWER pressed saves
+  the game and turns the handheld off, as it always has; **Hold**, POWER
+  held for **hold-power**, one second (my pick, 2026-11-17; the charging
+  screen's Hold (POWER) to start is the same second, 11.25), with the pill
+  of 11.6 filling while it is held.
 
 One rule wherever POWER is read (src/powerhold.h): every screen of the
 launcher, its watch over a game and over a program it waits for, and
@@ -8112,8 +8219,9 @@ tools/i18n-shots.py (`scene_bmp`).
 **Home Systems** in MENU's Display tab, under System Order: its value
 **All**, or how many of them are on ("8 of 10"); A opens its page. The page
 lists Favorites, Recents, Collections (11.56; its row once the card has
-a collection, as a system has one only with games) and Screenshots (11.68;
-its row once the card has a shot), a rule, then every system
+a collection, as a system has one only with games), Screenshots (11.68;
+its row once the card has a shot) and All Games (11.88; Off as it ships,
+and left out of the value's count), a rule, then every system
 the card has games for, in the home's order (a system with none is not on the home, so not on
 the page either), each **On** or **Off**, Left, Right or A turning it over,
 heard as a ring, as LED Lights' parts are. Under a rule, the note: "Games
@@ -9443,7 +9551,8 @@ The device's own number, a CPU-heavy game and a port with it On and Off,
 is measured on the test card before it ships.
 
 **Ports.** No sound server runs: every program, ports included, opens
-ALSA's `default`. While the bands are not flat and the image has ZyperOS's
+ALSA's `default`. On a Bluetooth headset that default is the headset (9),
+without the equalizer. While the bands are not flat and the image has ZyperOS's
 plugin (plastron's `zyperos-eq`, `/usr/lib/ladspa/zyperos_eq.so`),
 launch.sh starts a port with an ALSA config of its own
 (`sd/zyperos/eq-port.sh`): `default` is plug, then alsa-lib's ladspa PCM
@@ -9924,7 +10033,9 @@ config/systems.cfg, the first its default: the Game Boy's and the Game Boy
 Color's, **mgba** or **gambatte** (1.0.7), beside the Nintendo 64's and the
 Dreamcast's. Two choices, so Left, Right or A turns it over; kept by the
 shelf's tag (`core.<TAG>`), and the next game started runs on it. Timing,
-Display, Shader and the buttons stay the system's, whatever the core.
+Display, Shader and the buttons stay the system's, whatever the core. Under
+Core and Timing, **Reset Core Settings** puts back the options of the core
+in the Core row, and only that core's, with no game running (11.65).
 
 - **A resume point is one core's own.** A game left on the other core
   starts fresh, and says so, as the N64's do (src/corestate.h: the state's
@@ -10254,8 +10365,9 @@ running and its bars moving. Left and Right step it round. Kept as
 The in-game menu's Game-tab **Core Settings** row opens one page while a
 game is running: every option that core offers (mapper, palette, sound
 cart, …), or only the keys listed for it in `config/coreopts-show.cfg`
-when that file names some. There is no shelf row: without a running core
-there is nothing to ask.
+when that file names some. There is no shelf row for the options: without
+a running core there is nothing to ask. Their reset works with no game
+(**With no game running**, below).
 
 **Where the list comes from.** Diatom's `OPTIONS` lines fill it live over
 the paused game. With none, the page says **No options.** Values the
@@ -10305,6 +10417,48 @@ starts changes at Reset or the next start, as one changed by hand does,
 which the question's second sentence says in the in-game menu's own word
 for Reset. *(`coreopts_own`, `coreopts_reset`, src/coreopts.h;
 check-coreopts, check-confirm, check-coreopts-x.)*
+
+**With no game running** *(1.1.3, a player on the Board: a Dreamcast core
+setting made every game stop at its start, and the reset was only inside a
+game)*. The same Reset two more ways, neither one asking a core:
+
+- **A system's menu's Reset Core Settings**, under Core, Game Language,
+  Super Game Boy and Timing (11.62): the in-game row's words and question,
+  without its second sentence (no game waits for a Reset), Cancel first,
+  Reset in **warning**. It forgets the picks of the core the system's games
+  run on now, its Core row's, and is live while that core has one, quiet
+  and passed by the cursor otherwise, as the in-game row is. Nothing is
+  sent: no core runs, and the next game is sent the defaults.
+- **The shelf asks once after a start that ended before its first frame**,
+  when all of these hold: the game's resident Diatom died with it before
+  RUNNING (its `ERROR code=crash`, or `EXIT reason=crash`) or refused it (any
+  other `ERROR` before `RUNNING`), and the standalone Diatom the launcher
+  runs after did not play it either: after a death, any exit but 0; after a
+  refusal, its own exit 3 or 4 (a signal there is no answer, as the game may
+  have run); it was not a core that would not load, which says so instead
+  (src/startfail.h), nor a start the player ended; the game's core has picks of the player's for its system;
+  and those picks, values and all, are not the ones the player kept after
+  this question last time. The question says what happened and never why,
+  as a missing BIOS or a damaged game stops a start too: heading **Reset
+  Core Settings**, "The game stopped before it started. Put back the default
+  core settings for every Dreamcast game?", **Cancel** first (the cursor on
+  it, B gives it), **Reset** in **warning**. Reset forgets the picks as the
+  menu's row does. Cancel keeps them and a print of them
+  (`coreopts.kept.<tag>.<core>`), so the question comes again only once a
+  pick is added, changed or forgotten.
+
+Which picks are a core's: on a shelf with one core that has options (the
+Dreamcast's flycast2021; Flycast 2.7 is a program of its own and has none),
+every row of the system's (`coreopt.<TAG>.<key>`); on a shelf of two (11.62),
+the ones that core declared the last time Core Settings opened on it (kept
+as `coreopts.keys.<core>`, every option it declared, before
+config/coreopts-show.cfg cuts the list), or, for a core never seen there,
+every pick no other core of the shelf declared. Every system's rows and
+another system's stay. *(`coreopts_core_picks`, `coreopts_start_asks`,
+`coreopts_start_kept`, src/coreopts.h; `coreopts_shelf_reset`,
+`coreopts_start_failed`, src/coreopts_page.h; check-coreopts, check-confirm,
+check-coreopts-x; host shots `system-menu-coreopts-reset`,
+`ask-coreopts-reset-shelf`, `ask-coreopts-start`.)*
 
 **The core's words for its values** *(1.1.1, for issue #507, LeroyGreen:
 "Is there currently a way in ZyperOS to change from MVS to AES mode?")*.
@@ -12096,10 +12250,11 @@ moved). The next start without it lists none of them.
 
 **A game on it at a power-off** *(2026-12-12, my pick: an R36H powered off
 by Auto Off in a game on TF2 started on the home)*: the start does not wait
-for the card. Its home comes as ever, and when the card's games join
-("Second card ready") the start goes back into the game, as it does into one
-on the system card, if the player is still on the home where the start put
-them; else the record waits for the next start. With the card not in, or
+for the card. Its home comes as ever, and once the card is mounted that
+game's shelf is read first, alone, and the start goes back into the game, as
+it does into one on the system card, if the player is still on the home where
+the start put them; else the record waits for the next start. The rest of the
+card's games join after the game ("Second card ready"). With the card not in, or
 its games not used, the record waits too; with its games read and the game
 not among them, the record is cleared.
 
@@ -13443,6 +13598,179 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 **Checks.** `portal/test/notify.test.js` (the news, the marks, the language, a
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
+
+shots `sync-*`, `sync-row-*` and the two questions in every language.
+
+### 11.88 All Games
+*(Asked on the Discord, 2026-12-12: "Does the new rc have the all games
+feature?". My ask, the same night: "A menu option like
+favorites/recents/screenshots. Off by default". My picks in the All Games
+lab, 2026-12-16.)*
+
+**A group on the home**, like Favorites, Recents, Collections and
+Screenshots, **after them** and before the first system (first when there
+is none of them): the last of the groups, where the games of many systems
+end and one system's begin. Favorites stays first. Named **All Games** in
+the language that is on, its count under it ("10312 games"), A's hint
+**Open games**. Its card is a placeholder until a real design comes, made
+as Collections' is: a crate of games, a cartridge in ZyperOS's lime popping
+up out of it and back, two poses of 400 ms each, as Favorites' heart beats
+(`design/systems/original/placeholders/allgames-card.py`). On the Grid it
+is a tile like any other, and its tile glides in and out as Home Systems
+turns it on and off (11.1).
+
+**Off as it ships.** Its row is on MENU > Display > **Home Systems** (11.48),
+after Screenshots', **Off** on a new card: nothing is built, read or kept
+for anyone who leaves it off. It is the one row that starts off, so it is
+never in `home.hidden`, whose tags are the ones turned off: its switch is a
+word of its own, `home.all` ("on"; anything else or nothing is off,
+src/homesys.h). Home Systems' value leaves it out of its count, so a new
+card still reads **All**, as before it came; its row says On or Off.
+
+**Every game on the card**, from every system with games, **the systems
+turned off the home too**, as Favorites and Recents keep theirs: Home
+Systems hides a shelf, never a game, and a player can turn every system off
+and keep All Games and the groups, as others live in Favorites (11.48).
+A second card's games are in it with their own shelves', and grey while
+that card is out (11.77). Never an entry that is no game: a folder of
+games (its games are each in it), Splore, PortMaster itself; nor MP4's
+albums, books and videos. Flat: one list, no folders. A game renamed or
+deleted from it (its details, X) is renamed or deleted on its own shelf
+and follows everywhere, as from Favorites (11.31, 11.41).
+
+**Its order** as it ships is **Name**, A to Z across every system, as every
+shelf ships: a game on four systems stands four times side by side, each
+with its system. Its Sort By has a games shelf's four (Name, Play Time,
+Last Played, Recently Added) and Collections' **System**, the home's order
+of the systems, A to Z in each (11.56); in System, the jump (Up and Down on
+the covers and the Video view, Left and Right in the List) goes a system at
+a time. **Favorites First** (11.70) is under it, its favorites by their own
+systems. Kept by its tag, ALL, as every shelf's.
+
+**Its View** as it ships is the **List** (11.39): the longest list on the
+card reads as a list, eight names at once, the art on the right; START
+steps it on as on every shelf, Covers, Grid and Video after it, and it is
+kept by its tag (`view.ALL`; absent is the List).
+
+**Each game says its system** on its card: the system's short name, as the
+home's Grid and Spotlight name it (GBA, SNES, PS1, Game Boy), on a pill of
+the art badge's ground at the art's top left, in the badge's place (11.1,
+src/artbadge.h): **surface** over the badge's soft **ink** shadow, Lexend
+SemiBold at **chrome** in **text**, AB_D (40) tall and two grid steps (16)
+of ground either side of the words, inset AB_INSET (12). It turns with its
+card on the cover row and is as large as the card is there, grows with the
+Grid's cell, and is gone under the badge's smallest size (AB_MIN_D, 20), so
+the Video view's band has none. In the List it is the short name at the
+row's end, in **text-dim** (**on-accent** on the focused row's fill),
+before a favorite's heart, the name's room shortened by it, and the pill on
+the focused game's art, full size on a picture 384 wide and as large as the
+picture is under or over that, gone as its snap comes. Under the focused
+game's name, as on Favorites, its system's whole name.
+*(My pick in the lab: exact words at arm's length, on every card in
+sight; a name can be on four systems.)*
+
+**Getting across it.** As every long shelf: the letter jump, L1 and R1 a
+screenful, Up and Down held on the List and the Grid faster the longer
+they are held (11.3). Two more, its own:
+- **Its letter** (11.39) shows as it jumps, as on every shelf, and here a
+  List or a Grid held past its first pace shows the letter it is running
+  through too: a letter holds hundreds of games. In the System order the
+  letter is the system's short name, at 60, on a slab 128 tall.
+- **Search Games in its MENU**: MENU > Search Games' keyboard and page
+  (11.89, its query kept), over All Games' games, each named with its own system;
+  A on one lands the cursor on it and the menu closes onto it, nothing
+  starting. MENU's own Search Games starts its pick, as it always has.
+
+**Its menu** is Favorites' with two more: **Games** (the count), **Search
+Games**, **Random Game** (one of its games, which starts), **Sort By**,
+**Favorites First**, **View**.
+
+**What it costs.** Off, nothing. On, its games are **places**, never
+copies (my pick in the lab): a pointer to each game where its own system
+keeps it and the system's number (`sysview.ref`, `owner`), with the
+arrays every shelf keeps a card (its texture and its size): 32 bytes a
+game on the handhelds' 64-bit builds, 0.33 MB for 10,312 games, where a
+copy as Favorites makes would be 1,120 bytes a game, 11.5 MB (a
+`game_entry` is 1,096). A sort moves places, never a game. A shelf reads
+its games through `sv_game`; a system's games moved or let go (a sort of
+its own shelf, a scan, a delete, a rename) take All Games' places with
+them, and `allgames_follow` takes them again at once, in its order, on the
+game it was on: built from the shelves in memory, never from the card,
+once a change and never a frame. The cores Diatom maps ahead (11.75) are
+every system's whose games it holds, the systems turned off the home
+too, as their shelves' would be.
+
+Host shots: `home-allgames`, `shelf-allgames` (the List),
+`shelf-allgames-covers`, `shelf-allgames-grid`, `allgames-menu`,
+`allgames-letter` and `homesys-page-all` (tools/i18n-shots.py).
+`make check-allgames` walks it on the host launcher (tools/allgames-check.py).
+
+### 11.89 The Search page
+
+MENU > Search Games asks for a few letters on the keyboard (11.5) and shows
+what it finds on a page of its own, over the shelf: every game of every
+system (`src/search.h`'s order, the best first), each with its cover. *(My
+picks in the lab: the details in the row itself, five games in sight, the
+cover on a tile of its own colors.)*
+
+**Its frame is a shelf's**: the status line, the heading's line where every
+shelf has its own (**Search: zelda** in **meta** and **text-soft**, the
+place at its right in **chrome** and **text-dim**: `3 / 17`, or `4 games`
+when all are in sight), the first row at the List's (11.39) and the keys on
+the shelf's foot. No panel, no scrim.
+
+**A row** is 80 tall, two of meta's lines:
+- its **cover** at the margin, a tile of 68, 6 in from the row's top, so the
+  tile's corners (8) nest in the fill's (14);
+- its **name** a section past the tile, in **meta**, cut with "..." where it
+  is too long and sliding (8.2's slide-hold) while focused;
+- its system's short name, as All Games' (11.88), at the margin's right end, in **support**
+  and **text-dim**, a favorite's heart before it.
+
+**The focused row opens** to 160: its name stays where it was, and under it,
+on the name's edge, two lines of **support**:
+1. which game it is: its system's whole name, its year, its genre;
+2. what it is to you: Played 4h 2m, Achievements 12 / 40, In Play Next,
+   Zelda Night; **Not played yet** with none of them.
+
+One row is always open, so the list is as tall wherever the cursor is. As it
+moves, the row it leaves closes by what the next one opens, over **move**,
+and no other row moves. The two lines come in over **quick** as their row
+opens, never after it: the games round the cursor have theirs read ahead, one
+a frame, and kept. Held down, the list is names and covers. Two copies of a
+game on one system have what tells them apart in their names already.
+
+**The fill** goes a section past the margins, as the List's, by Highlight
+(3.5). With None the open row is the mark and its name does not stand in, so
+the name and its details keep one edge.
+
+**The tile** (`src/covertile.h`): the whole cover, never cropped, on a
+square of its own colors, blurred and toned toward the **ground**. It is made
+once, at the panel's own pixels, as the picture lands; covers land as they
+come, a **raised** square in their place till then, and what the window has
+passed is not waited for. A game with **no art** has a tile in its system's
+color with its short tag in **chrome**, 4 clear of its edges: on two lines
+where one is too wide (NEO GEO), and SCD, SVM and BOR for the three whose
+first word alone would fill it.
+
+**Keys.** Up and Down a row and L1 and R1 a screenful, as every list. **A**
+starts the game, and the menu closes onto its shelf. **X** opens its details
+over the page, nothing starting; **B** there comes back to the same
+game, a rename or a delete done there followed. **Y** is From the Start as on
+the shelf: only where the game would resume, and its hint with it. **B** goes
+back to the keyboard with the query in it, **MENU** closes all of it. On All
+Games' own search A lands the shelf's cursor and nothing starts, so there is
+no Y.
+
+**Nothing found** is said on the page: Zyper, **No games match "zelxa"** in
+**menu**, what to try in **meta**, all in the middle of the list's place, and
+B for the keyboard.
+
+The boxes are `src/searchlist.h`'s (`make check-searchlist`), the page
+`src/search_page.c`, the keyboard and the page's turns
+`src/search_screen.c`. `make check-searchpage` walks it on the host launcher.
+Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
+`--search QUERY [CURSOR]`).
 
 ### 11.92 MP4's music pages
 

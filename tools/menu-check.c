@@ -2182,7 +2182,7 @@ static void source_does_not_wrap(void)
 		"src/gamern_screen.c",
 		"src/media_screen.c", "src/menu_panel.c", "src/nowplaying_screen.c",
 		"src/place.c", "src/portload.c", "src/powerscreens.c", "src/raqueue.c",
-		"src/search_screen.c", "src/shelfbuild.c", "src/stats_screen.c",
+		"src/search_page.c", "src/search_screen.c", "src/shelfbuild.c", "src/stats_screen.c",
 		"src/storage_screen.c", "src/update_screen.c", "src/zyperdraw.c",
 	};
 	char line[512];
@@ -2403,6 +2403,18 @@ static void info_rows(void)
 	ck(n == INFO_FULL - 3, "no art action either");
 	for (i = 0; i < n; i++)
 		ck(strcmp(lbl(&rows[i]), "Cover and Video"), "no Cover and Video row");
+	/* ...and PortMaster on the card: which card it installs ports on, where
+	 * there are two, then its reinstall */
+	gi.can_reinstall = true;
+	gi.pm_cards = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(rows[n - 2].label, "Install Ports On") && rows[n - 2].live &&
+	   !strcmp(val(&rows[n - 2]), "System Card"), "Install Ports On, the system card");
+	gi.pm_second = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(val(&rows[n - 2]), "Second Card"), "or the second");
+	ck(!strcmp(rows[n - 1].label, "Reinstall PortMaster"), "then Reinstall PortMaster");
+	gi.can_reinstall = gi.pm_cards = gi.pm_second = false;
 	gi.own_art = false;
 	gi.can_delete = true;
 
@@ -3797,6 +3809,73 @@ static void rumble_row(void)
 	ck(!found, "no motor: no row");
 }
 
+/* MENU > System > Slow Down At (src/throttle.h, DESIGN.md 11.23): where the
+ * kernel has a slow-down trip a row moves (the RK3326 handhelds), under LED
+ * Lights and over Storage, its value the degrees as On-Screen Stats writes
+ * them, stepping round as Charge Limit does; on any other handheld, not
+ * there at all, on no tab. */
+static void throttle_row(void)
+{
+	sys_ui u;
+	menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	pm_row pm[PM_ROWS], tab[PM_ROWS];
+	const char *heading;
+	int n, k, i, found = 0;
+
+	printf("the Slow Down At row:\n");
+	ck(sys_menu_tab_of(PM_THROTTLE) == PT_SYSTEM && PM_THROTTLE == PM_LIGHTS + 1 && PM_STORAGE == PM_THROTTLE + 1,
+	   "on System, under LED Lights and over Storage");
+	/* The R36S: no radio, no Charge Limit, its one light */
+	memset(&u, 0, sizeof u);
+	u.no_wifi = true;
+	u.no_bt = true;
+	u.cable_xfer = true;
+	u.no_charge_limit = true;
+	u.throttle = 85;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0; i < n; i++)
+		if (!strcmp(lbl(&rows[i]), "Slow Down At")) {
+			found++;
+			ck(rows[i].live, "is live");
+			ck(!strcmp(val(&rows[i]), "85\xc2\xb0" "C"), "85°C names itself");
+			ck(i > 0 && !strcmp(lbl(&rows[i - 1]), "LED Lights"), "directly under LED Lights");
+			ck(i + 1 < n && !strcmp(lbl(&rows[i + 1]), "Storage"), "and directly over Storage");
+			ck(menu_sound_at(b.sound, n, i) == MENU_SND_RING, "steps round, heard on the press");
+		}
+	ck(found == 1, "is there once");
+	u.throttle = 90;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Slow Down At"), "90\xc2\xb0" "C"), "90°C names itself");
+	u.throttle = 95;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val_of(rows, n, "Slow Down At"), "95\xc2\xb0" "C"), "and 95°C");
+	u.tab = PT_SYSTEM;
+	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
+	for (k = 0; k < n && tab[k] != PM_THROTTLE; k++) ;
+	ck(k < n && k > 0 && tab[k - 1] == PM_LIGHTS && k + 1 < n && tab[k + 1] == PM_STORAGE,
+	   "on System's page between LED Lights and Storage");
+	u.no_lights = true;
+	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
+	for (k = 0; k < n && tab[k] != PM_THROTTLE; k++) ;
+	ck(k < n && k > 0 && tab[k - 1] == PM_SLEEP, "under Auto Off with no lights and no charge limit");
+
+	/* The Brick: no such trip, no row, and the list agrees with the build */
+	u.no_lights = false;
+	u.no_throttle = true;
+	u.tab = PT_TABS;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	k = sys_menu_zyperos_rows(&u, pm);
+	ck(n == k && !has_label(rows, n, "Slow Down At"), "a handheld with no such trip has no row");
+	for (i = 0; i < k; i++) ck(pm[i] != PM_THROTTLE, "and the list does not name it");
+	for (k = 0; k < PT_TABS; k++) {
+		pm_row in[PM_ROWS];
+		int m = sys_menu_tab_rows(&u, (pm_tab)k, in);
+
+		for (i = 0; i < m; i++) ck(in[i] != PM_THROTTLE, "nor any tab");
+	}
+}
+
 /* MENU > LED Lights (src/sidelights.h): on a device with lights of its own,
  * under Charge Limit, saying how many parts are on, opening the page of five
  * switches; on one without, not there at all. The setting's words are
@@ -3918,11 +3997,8 @@ static void power_row(void)
 	sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(rows[PM_POWER].label, "Power Button") && rows[PM_POWER].live,
 	   "it is there and live on every device");
-	ck(!strcmp(val(&rows[PM_POWER]), "Press"), "Press when nothing is set, as it ships");
-	ck(b.sound[PM_POWER] == MENU_SND_RING, "switched on A too, heard as a ring");
-	u.power_hold = true;
-	sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(val(&rows[PM_POWER]), "Hold"), "Hold when it is set");
+	ck(!rows[PM_POWER].value && b.sound[PM_POWER] == 0,
+	   "a row that opens its page (Turn On and Turn Off): no value, and nothing to step in place");
 	u.tab = PT_SYSTEM;
 	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 	for (k = 0; k < n && tab[k] != PM_POWER; k++) ;
@@ -4070,40 +4146,49 @@ static void homesys_rows(void)
 	ck(!strcmp(val(&all[PM_HOMESYS]), "4 of 5"), "and what it is given");
 
 	homesys_parse("");
+	homesys_all_parse(NULL);
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 9 && !strcmp(rows[0].label, "Favorites") && !strcmp(rows[1].label, "Recents") &&
-	   !strcmp(rows[2].label, "Collections") && !rows[3].label && !strcmp(rows[4].label, "PlayStation") &&
-	   !strcmp(rows[6].label, "Game Boy") && !rows[7].label && ROW_IS_NOTE(rows[8]),
-	   "Favorites, Recents, Collections, a rule, the three systems, a rule, the note");
-	ck(!strcmp(ids[0], "FAV") && !strcmp(ids[1], "RECENT") && !strcmp(ids[2], "COLL") && !ids[3] &&
-	   !strcmp(ids[5], "PRT") && !ids[7] && !ids[8],
+	ck(n == 10 && !strcmp(rows[0].label, "Favorites") && !strcmp(rows[1].label, "Recents") &&
+	   !strcmp(rows[2].label, "Collections") && !strcmp(rows[3].label, "All Games") && !rows[4].label &&
+	   !strcmp(rows[5].label, "PlayStation") && !strcmp(rows[7].label, "Game Boy") && !rows[8].label &&
+	   ROW_IS_NOTE(rows[9]),
+	   "Favorites, Recents, Collections, All Games, a rule, the three systems, a rule, the note");
+	ck(!strcmp(ids[0], "FAV") && !strcmp(ids[1], "RECENT") && !strcmp(ids[2], "COLL") && !strcmp(ids[3], "ALL") &&
+	   !ids[4] && !strcmp(ids[6], "PRT") && !ids[8] && !ids[9],
 	   "each switch names its tag; the rule and the note none");
-	ck(!strcmp(val(&rows[0]), "On") && !strcmp(val(&rows[2]), "On") && !strcmp(val(&rows[5]), "On") &&
-	   rows[5].live, "all On as they ship");
+	ck(!strcmp(val(&rows[0]), "On") && !strcmp(val(&rows[2]), "On") && !strcmp(val(&rows[6]), "On") &&
+	   rows[6].live, "all On as they ship");
+	ck(!strcmp(val(&rows[3]), "Off") && rows[3].live, "but All Games, Off as it ships (DESIGN.md 11.88)");
+	homesys_all_parse("on");
+	n = sys_menu_homesys_rows(&hu, rows, ids);
+	ck(!strcmp(val(&rows[3]), "On"), "All Games On by its own word, home.all");
+	homesys_all_parse(NULL);
 	homesys_parse("PRT,RECENT,COLL");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(!strcmp(val(&rows[1]), "Off") && !strcmp(val(&rows[2]), "Off") && !strcmp(val(&rows[5]), "Off") &&
-	   !strcmp(val(&rows[4]), "On"), "Ports, Recents and Collections Off, as the word says");
+	ck(!strcmp(val(&rows[1]), "Off") && !strcmp(val(&rows[2]), "Off") && !strcmp(val(&rows[6]), "Off") &&
+	   !strcmp(val(&rows[5]), "On"), "Ports, Recents and Collections Off, as the word says");
 	homesys_parse("PRT,GB");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 10 && !rows[4].live && rows[5].live && ROW_IS_NOTE(rows[9]),
+	ck(n == 11 && !rows[5].live && rows[6].live && ROW_IS_NOTE(rows[10]),
 	   "one system left on: its row is dead, and a second note says why");
 	/* With no collection on the card, no Collections row, as a system with
 	 * no games has none */
 	hu.coll = false;
 	homesys_parse("");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 8 && !strcmp(rows[1].label, "Recents") && !rows[2].label && !strcmp(ids[1], "RECENT") &&
-	   !strcmp(rows[3].label, "PlayStation"), "no collection: Favorites, Recents, a rule, the systems");
+	ck(n == 9 && !strcmp(rows[1].label, "Recents") && !strcmp(rows[2].label, "All Games") && !rows[3].label &&
+	   !strcmp(ids[1], "RECENT") && !strcmp(rows[4].label, "PlayStation"),
+	   "no collection: Favorites, Recents, All Games, a rule, the systems");
 	/* A shot on the card (DESIGN.md 11.68): Screenshots' row after
-	 * Collections, as Collections' after Recents */
+	 * Collections, as Collections' after Recents; All Games after it */
 	hu.coll = true;
 	hu.shots = true;
 	homesys_parse("SHOT");
 	n = sys_menu_homesys_rows(&hu, rows, ids);
-	ck(n == 10 && !strcmp(rows[3].label, "Screenshots") && !strcmp(ids[3], "SHOT") && rows[3].live &&
-	   !strcmp(val(&rows[3]), "Off") && !rows[4].label && !strcmp(rows[5].label, "PlayStation"),
-	   "a shot on the card: Screenshots after Collections, Off as the word says");
+	ck(n == 11 && !strcmp(rows[3].label, "Screenshots") && !strcmp(ids[3], "SHOT") && rows[3].live &&
+	   !strcmp(val(&rows[3]), "Off") && !strcmp(rows[4].label, "All Games") && !rows[5].label &&
+	   !strcmp(rows[6].label, "PlayStation"),
+	   "a shot on the card: Screenshots after Collections, Off as the word says, then All Games");
 	homesys_parse("");
 }
 
@@ -4131,6 +4216,38 @@ static void shots_menu(void)
 	u.video = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(val(&rows[0]), "Name") && !strcmp(val(&rows[1]), "Video"), "each says what it is on");
+}
+
+/* All Games' menu (DESIGN.md 11.88): Games, Search Games, Random Game,
+ * Sort By (Name as it ships), Favorites First, View (List as it ships) */
+static void all_menu(void)
+{
+	sys_ui u;
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	int n;
+
+	printf("All Games' menu:\n");
+	memset(&u, 0, sizeof u);
+	u.games = true;
+	u.all = true;
+	u.sys_name = "All Games";
+	u.game_count = 10312;
+	u.listed = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(n == SM_ALL_ROWS && n == 6 && !strcmp(heading, "All Games"), "six rows under its name");
+	ck(!strcmp(rows[SMA_GAMES].label, "Games") && !strcmp(val(&rows[SMA_GAMES]), "10312") &&
+	   !rows[SMA_GAMES].live, "Games, its count, a row to read");
+	ck(!strcmp(rows[SMA_SEARCH].label, "Search Games") && rows[SMA_SEARCH].live, "Search Games under it");
+	ck(!strcmp(rows[SMA_RANDOM].label, "Random Game") && rows[SMA_RANDOM].live, "Random Game");
+	ck(!strcmp(rows[SMA_SORT].label, "Sort By") && !strcmp(val(&rows[SMA_SORT]), "Name"), "Sort By, Name as it ships");
+	ck(!strcmp(rows[SMA_FAVFIRST].label, "Favorites First") && !strcmp(val(&rows[SMA_FAVFIRST]), "Off"),
+	   "Favorites First, Off");
+	ck(!strcmp(rows[SMA_VIEW].label, "View") && !strcmp(val(&rows[SMA_VIEW]), "List"), "View, the List");
+	u.game_count = 0;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(!rows[SMA_SEARCH].live && !rows[SMA_RANDOM].live, "with no game, nothing to search or pick");
 }
 
 static void lights_row(void)
@@ -4544,7 +4661,9 @@ int main(void)
 	lstick_not_in_menu();
 	homesys_rows();
 	shots_menu();
+	all_menu();
 	lights_row();
+	throttle_row();
 	row_sounds();
 	if (fails) { printf("\n%d menu check(s) failed\n", fails); return 1; }
 	printf("\nok: menus contain what they should\n");

@@ -100,6 +100,10 @@ extern bool g_pm_offer;
 bool pm_on_card(const char *folder);
 bool pm_offer_refresh(const app *a);
 bool pm_is_offer(const app *a, int sys, const game_entry *g);
+/* Whether the card in the second slot can be PortMaster's (card2_pm,
+ * src/card2.h): PortMaster on the system card, and a second card mounted
+ * with its games in the library, whose ports the shelf then shows. */
+bool pm_card2_offered(const app *a);
 int  pm_shelf_offers(const app *a, int sys);
 bool pm_only_offer(const app *a, int sys);
 /* PortMaster's own cover (the card's portmaster/, DESIGN.md 11.33): whether
@@ -161,6 +165,18 @@ bool shelf_shots_have(void);
 int shelf_coll_at(const app *a);
 /* Recents' (src/homesys.h), the same */
 int shelf_recents_at(const app *a);
+/* All Games (DESIGN.md 11.88): its shelf's index, or -1 with none */
+int shelf_all_at(const app *a);
+/* Its places taken again from its systems' games, in place, its order and
+ * cursor (by the game) kept: after any change that moves a system's games
+ * (sort_shelf, a rename); held while sort_all runs, then once */
+void allgames_follow(app *a);
+/* Before a system's games move: the game its cursor is on, read while its
+ * place still names it, for the follow to find again */
+void allgames_mark(const app *a);
+void allgames_hold(bool hold);
+/* Its cursor on place `k` (its Search Games' pick) */
+void allgames_land(app *a, int at, int k);
 /* How many games its collections hold on the shelves, each once: the home's
  * count under it */
 int shelf_coll_games(void);

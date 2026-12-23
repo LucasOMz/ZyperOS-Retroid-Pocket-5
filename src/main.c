@@ -13,6 +13,7 @@
  */
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
+#include "jumppop.h"
 #include "lastboot.h"
 #include "atomic.h"
 #include "autozone.h"
@@ -49,6 +50,7 @@
 #include "btvol.h"
 #include "bt_menu.h"
 #include "db.h"
+#include "homesys.h"
 #include "stats.h"
 #include "sort.h"
 #include "sync_screen.h"
@@ -128,6 +130,7 @@
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
+#include "vidplace.h"    /* when a video's place is written (DESIGN.md 11.14) */
 #include "alsatry.h"     /* --alsa-try: a port's ALSA chain opened as PICO-8 opens it */
 #include "topbar.h"
 #include "mp4frame.h"  /* MPF_TOO_BIG, for --video-trouble */
@@ -169,6 +172,7 @@
 #include "dslang.h"
 #include "corestate.h"
 #include "dsbios.h"
+#include "gbabios.h"
 #include "dsresume.h"
 #include "ui.h"
 #include "ds/mark.h"    /* badges, switch marks, the progress bar */
@@ -179,6 +183,7 @@
 #include "zyperrig.h"
 #include "songpop.h"
 #include "heat.h"
+#include "throttle.h"
 #include "lowbatt.h"
 #include "charging.h"
 #include "app.h"
@@ -221,6 +226,7 @@
 #include "rmtree.h"
 #include "radl_screen.h"
 #include "scraper_screen.h"
+#include "search_page.h"
 #include "gameinfo_screen.h"
 #include "lights_screen.h"
 #include "shots.h"
@@ -280,6 +286,28 @@ unsigned t_boot0;
 static void t_mark(const char *what)
 {
 	fprintf(stderr, "boot: %-14s %5u ms\n", what, plat_now_ms() - t_boot0);
+}
+
+/* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its
+ * own switch for a boot: Documentation/admin-guide/kernel-parameters, "for
+ * example for boot speed"), from the launcher's first line to its first
+ * frame. Linux waits out a grace period at every close of an input device
+ * (evdev_release's synchronize_rcu), and SDL's video start opens and closes
+ * each one to see what it is: on a Pixel 2 the main thread stood in close()
+ * for 74 to 104 ms of every start, about 10 ms a device (sampled at each
+ * 0.2 ms, 2026-12-22). Expedited, a grace period is over in well under a
+ * millisecond, at the cost of waking the other cores, which is why it goes
+ * back to the kernel's normal at the first frame and never stays on under a
+ * game. No file (a computer, a kernel without it) or no right to write it:
+ * nothing happens, and the start is as it was. */
+static void start_rcu(bool hurry)
+{
+	int fd = open("/sys/kernel/rcu_expedited", O_WRONLY | O_CLOEXEC);
+
+	if (fd < 0) return;
+	if (write(fd, hurry ? "1" : "0", 1) != 1)
+		fprintf(stderr, "start: the kernel's rcu_expedited not set to %d\n", hurry);
+	close(fd);
 }
 
 /* One number for the way back, because this path keeps being asked how fast it
@@ -1090,6 +1118,61 @@ bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st)
 	return true;
 }
 
+/* mGBA's Use BIOS (mgba_use_bios) as the player has it for system `s`: its
+ * core options' value, or the core's own default, ON */
+const char *gba_use_bios(const system_cfg *s)
+{
+	int i, k = plat_coreopt_count(s->tag);
+
+	for (i = 0; i < k; i++) {
+		const char *kv = plat_coreopt(s->tag, i);
+
+		if (!strncmp(kv, GBB_USE_BIOS_KEY "=", sizeof GBB_USE_BIOS_KEY))
+			return kv + sizeof GBB_USE_BIOS_KEY;
+	}
+	return "ON";
+}
+
+/* A Game Boy Advance game's resume on mGBA, by the BIOS it was made with
+ * (src/gbabios.h): the Use BIOS the run needs for its auto state `st` in
+ * `use` ("ON" or "OFF"; "" when the player's own takes it), and true when
+ * no run on this card takes it, made with the official BIOS that Bios/ has
+ * not, so the game starts from its own save with the reason said */
+bool gba_bios_fresh(const system_cfg *s, const char *romfile, const char *st,
+                    char *use, size_t use_n)
+{
+	char dir[CFG_STR * 2];
+	uint32_t made, pc, file_sum = 0;
+	bool use_bios, file;
+
+	use[0] = '\0';
+	if (strcmp(s->core, "mgba") || !gbb_state_bios(st, &made, &pc)) return false;
+	snprintf(dir, sizeof dir, "%s/Bios", P_CARD);
+	use_bios = strcmp(gba_use_bios(s), "OFF") != 0;
+	file = gbb_card_bios(dir, &file_sum);
+	switch (gbb_resume(made, pc, use_bios, file, file_sum)) {
+	case GBB_AS_IS:
+		return false;
+	case GBB_FILE:
+		snprintf(use, use_n, "ON");
+		fprintf(stderr, "gbabios: %s: its auto state was made with Bios/" GBB_FILE_NAME
+		        " (%08X), Use BIOS is off: on for this resume\n", romfile, (unsigned)made);
+		return false;
+	case GBB_BUILTIN:
+		snprintf(use, use_n, "OFF");
+		fprintf(stderr, "gbabios: %s: its auto state was made without Bios/" GBB_FILE_NAME
+		        " (%08X, the CPU at %08X), this card's is %08X: mGBA's own BIOS for this resume\n",
+		        romfile, (unsigned)made, (unsigned)pc, (unsigned)file_sum);
+		return false;
+	case GBB_REFUSED:
+		break;
+	}
+	fprintf(stderr, "gbabios: %s: its auto state was made with the official BIOS (the CPU at %08X), "
+	        "%s: starting it from its save\n", romfile, (unsigned)pc,
+	        file ? "this card's Bios/" GBB_FILE_NAME " is another" : "Bios/ has none");
+	return true;
+}
+
 /* As the game ends: when its auto state was written in this run (it is not
  * the file `before` saw), the language it was written in goes beside it. The
  * state's own time and size, not the way the game ended: Diatom writes it at
@@ -1297,7 +1380,20 @@ static bool view_is(const char *tag, const char *want)
 	return db_get_str(db_dev(), key, v, sizeof v, NULL) && !strcmp(v, want);
 }
 
-bool view_listed(const char *tag) { return view_is(tag, "list"); }
+/* All Games' View is the List as it ships (DESIGN.md 11.88, my pick in its
+ * lab): its tag with no View kept is listed */
+static bool view_kept(const char *tag)
+{
+	char key[CFG_STR + 16], v[16];
+
+	snprintf(key, sizeof key, "view.%s", tag);
+	return db_get_str(db_dev(), key, v, sizeof v, NULL);
+}
+
+bool view_listed(const char *tag)
+{
+	return view_is(tag, "list") || (!strcmp(tag, HOMESYS_ALL) && !view_kept(tag));
+}
 bool view_grid(const char *tag)   { return view_is(tag, "grid"); }
 bool view_video(const char *tag)  { return view_is(tag, "video"); }
 
@@ -1517,11 +1613,11 @@ void sort_shelf(app *a, int sys)
 	 * folder (Favorites' from its owner's), where the scan left them unknown */
 	if (sort_needs_added(v->sort))
 		for (int i = v->nfold; i < v->list.count; i++)
-			if (v->list.items[i].added == LIB_ADDED_UNKNOWN)
-				v->list.items[i].added = lib_added(
-					game_roms_root(&a->sys.systems[v->owner ? v->owner[i] : sys], &v->list.items[i]),
-					game_folder(&a->sys.systems[v->owner ? v->owner[i] : sys], &v->list.items[i]),
-					v->list.items[i].file, v->list.items[i].dir);
+			if (sv_game(v, i)->added == LIB_ADDED_UNKNOWN)
+				sv_game(v, i)->added = lib_added(
+					game_roms_root(&a->sys.systems[v->owner ? v->owner[i] : sys], sv_game(v, i)),
+					game_folder(&a->sys.systems[v->owner ? v->owner[i] : sys], sv_game(v, i)),
+					sv_game(v, i)->file, sv_game(v, i)->dir);
 	if (v->owner) {
 		const char *tags[CFG_MAX_SYSTEMS];
 		int i;
@@ -1529,11 +1625,22 @@ void sort_shelf(app *a, int sys)
 		/* Every owner's, the systems off the home too (app.parked) */
 		for (i = 0; i < sys_kept(a) && i < CFG_MAX_SYSTEMS; i++)
 			tags[i] = a->sys.systems[i].tag;
+		/* All Games' places (DESIGN.md 11.88): the places move, never a
+		 * game; Favorites First on top of the order, each game a favorite
+		 * by its own system's tag */
+		if (v->ref) {
+			sort_apply_places(v->ref, v->owner, v->list.count, v->sort, tags);
+			v->fav_from = 0;
+			v->nfav = v->fav_first ? sort_favorites_first_places(v->ref, v->owner, v->list.count, tags) : 0;
+			return;
+		}
 		/* Collections' top is its folders alone, A to Z (src/collect.h) */
 		sort_apply_owned(v->list.items + v->nfold, v->owner + v->nfold,
 		                 v->list.count - v->nfold, v->sort, tags);
 		return;
 	}
+	/* Its games are about to move: the one All Games is on, read first */
+	if (!v->all) allgames_mark(a);
 	/* A shelf's folders stay first, A to Z (src/shelfdir.h): the order is
 	 * its games' */
 	sort_apply(v->list.items + v->nfold, v->list.count - v->nfold, v->sort,
@@ -1552,10 +1659,14 @@ void sort_shelf(app *a, int sys)
 		int at = v->nfold;
 
 		splore_pin(v->list.items + v->nfold, v->list.count - v->nfold);
-		if (v->nfav && at < v->list.count && splore_file(v->list.items[at].file) &&
-		    !fav_is(a->sys.systems[sys].tag, v->list.items[at].file))
+		if (v->nfav && at < v->list.count && splore_file(sv_game(v, at)->file) &&
+		    !fav_is(a->sys.systems[sys].tag, sv_game(v, at)->file))
 			v->fav_from++;
 	}
+	/* Its games moved: All Games' places in them follow (src/shelfbuild.h).
+	 * Not a folder of a shelf with folders, which is a copy of its games
+	 * (sys_games is `all`, unsorted) */
+	if (!v->all) allgames_follow(a);
 }
 
 /* Favorites First (DESIGN.md 11.70) is a console shelf's: Favorites is
@@ -1564,7 +1675,7 @@ void sort_shelf(app *a, int sys)
 bool fav_first_offered(app *a, int sys)
 {
 	return sys >= 0 && sys < a->sys.count && !is_mp4(&a->sys.systems[sys]) &&
-	       !a->view[sys].owner && !shots_shelf(a, sys);
+	       (!a->view[sys].owner || a->view[sys].ref) && !shots_shelf(a, sys);
 }
 
 /* Shelf `sys` sorted again with the cursor on the game it was on, not on
@@ -1579,7 +1690,7 @@ void sort_shelf_keep(app *a, int sys)
 
 	keep[0] = '\0';
 	if (v->cursor >= 0 && v->cursor < v->list.count) {
-		snprintf(keep, sizeof keep, "%s", v->list.items[v->cursor].file);
+		snprintf(keep, sizeof keep, "%s", sv_game(v, v->cursor)->file);
 		/* On Favorites a file name is not enough: the same one can be on
 		 * the shelf twice, from two systems. */
 		if (v->owner) keep_owner = v->owner[v->cursor];
@@ -1588,7 +1699,7 @@ void sort_shelf_keep(app *a, int sys)
 	free_view_textures(v);
 	v->cursor = 0;
 	for (i = 0; i < v->list.count; i++)
-		if (!strcmp(v->list.items[i].file, keep) && (!v->owner || v->owner[i] == keep_owner)) {
+		if (!strcmp(sv_game(v, i)->file, keep) && (!v->owner || v->owner[i] == keep_owner)) {
 			v->cursor = i;
 			break;
 		}
@@ -1613,7 +1724,15 @@ void sort_all(app *a)
 {
 	int i;
 
-	for (i = 0; i < a->sys.count; i++) sort_shelf(a, i);
+	/* All Games' places follow once, after every system's order */
+	allgames_hold(true);
+	for (i = 0; i < a->sys.count; i++)
+		if (!a->view[i].ref) sort_shelf(a, i);
+	allgames_hold(false);
+	allgames_follow(a);
+	/* ...and it opens on its first game, as every shelf just built does: the
+	 * one its cursor was on was only the first of its places unsorted */
+	if ((i = shelf_all_at(a)) >= 0) allgames_land(a, i, 0);
 }
 
 /* ---------- textures ----------------------------------------------------- */
@@ -1837,10 +1956,9 @@ static struct { int al, index; mu_state st; double at; } g_bk = { -1, -1, MU_OFF
 
 /* A VIDEO'S PLACE, kept the same way for each file: a film runs two hours and
  * is watched in pieces, as a book is listened to. Its own key per file, since
- * a folder of films or episodes is many places, and none kept for the first
- * and last minute - starting a film near its start is starting it, and a
- * place near the end would only replay the credits. my MP4, 2026-11-05. */
-static struct { char track[LIB_PATH]; int index; mu_state st; double at, len; } g_vk = { "", -1, MU_OFF, 0, 0 };
+ * a folder of films or episodes is many places. When it is written and when
+ * a file has none is src/vidplace.h's rule. my MP4, 2026-11-05. */
+static vidplace g_vk;
 
 static void video_key(const char *track, char *out, size_t n)
 {
@@ -1856,40 +1974,24 @@ static double video_place(const char *track)
 	return atof(val) > 0 ? atof(val) : 0;
 }
 
-static void video_write(const char *track, double at, double len)
+static void video_write(const char *track, const char *value)
 {
-	char key[LIB_PATH + 8], val[32] = "";
+	char key[LIB_PATH + 8];
 
 	video_key(track, key, sizeof key);
-	if (at >= 60 && (len <= 0 || at < len - 60)) snprintf(val, sizeof val, "%.1f", at);
-	db_set_str(db_dev(), key, val);
+	db_set_str(db_dev(), key, value);
 }
 
-static void video_keep(bool now, bool ran_out)
+static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
-	const char *track = mp4c_track(mn->index);
+	const char *track = mp4c_is_videos() ? mp4c_track(mn->index) : NULL;
+	char ended[LIB_PATH];
 
-	if (!mp4c_is_videos() || !track) {
-		g_vk.track[0] = '\0';
-		return;
-	}
-	/* The file before this one, as it was left: a file that played out, or
-	 * that was left in its last minute, starts from the top next time. */
-	if (g_vk.track[0] && strcmp(g_vk.track, track)) {
-		video_write(g_vk.track, ran_out || mn->index != g_vk.index ? g_vk.len : g_vk.at, g_vk.len);
-		g_vk.track[0] = '\0';
-	}
-	if (ran_out) { video_write(track, mn->len, mn->len); g_vk.track[0] = '\0'; return; }
-	if (mn->state != MU_PLAYING && mn->state != MU_PAUSED) return;
-	if (now || strcmp(g_vk.track, track) || mn->state != g_vk.st || fabs(mn->at - g_vk.at) >= 30) {
-		video_write(track, mn->at, mn->len);
-		snprintf(g_vk.track, sizeof g_vk.track, "%s", track);
-		g_vk.index = mn->index;
-		g_vk.st = mn->state;
-	}
-	g_vk.at = mn->at;
-	g_vk.len = mn->len;
+	if (mp4c_take_ended(ended, sizeof ended) && mp4c_is_videos())
+		vidplace_ended(&g_vk, ended, video_write);
+	vidplace_see(&g_vk, track, mn->state == MU_PLAYING || mn->state == MU_PAUSED,
+	             mn->state == MU_PLAYING, mn->at, mn->len, now, video_write);
 }
 
 /* MP4 BACK AFTER A POWER-OFF (src/mp4resume.h, DESIGN.md 11.67): what plays,
@@ -1956,7 +2058,7 @@ void book_keep(bool now)
 	bool ran_out = mp4c_take_ran_out();
 	int al;
 
-	video_keep(now, ran_out);
+	video_keep(now);
 	resume_keep(now, ran_out);
 	if (!mp4c_is_book() || !g_book_done) { g_bk.al = -1; return; }
 	track = mp4c_track(mn->index);
@@ -2688,7 +2790,7 @@ void grid_note(app *a, int s, int i, SDL_Surface *surf, bool generated)
 
 	/* MP4's shelf too, since it has the Grid (DESIGN.md 11.67) */
 	if (i < 0 || i >= v->list.count || !v->tex[i]) return;
-	gg_note(&v->gart, a->r, v->list.count, i, v->tex[i], gg_key(v->list.items[i].file),
+	gg_note(&v->gart, a->r, v->list.count, i, v->tex[i], gg_key(sv_game(v, i)->file),
 	        surf, generated);
 }
 
@@ -2732,6 +2834,27 @@ void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card)
 	ui_card_order_game(card, sc->tag, art, frames);
 }
 
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now)
+{
+	const system_cfg *sc = &a->sys.systems[o];
+	const char *roms = game_roms_root(sc, g), *folder = game_folder(sc, g);
+	char art[LIB_PATH * 3], es[LIB_PATH * 3];
+
+	*now = NULL;
+	if (own_cover_path(a, o, g, theme_index(), art, sizeof art)) {
+		if (texload_want_art(sys, idx, art, NULL, theme_index())) return true;
+		if (!g_loads_held) *now = load_surface(art);
+		return false;
+	}
+	box_art_path(roms, folder, g->name, art, sizeof art);
+	es_cover_key(roms, folder, g, es, sizeof es);
+	if (texload_want(sys, idx, art, es)) return true;
+	if (g_loads_held) return true;
+	*now = load_surface(art);
+	if (!*now && es_cover_late(es + 1, es, sizeof es)) *now = load_surface(es);
+	return false;
+}
+
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 {
 	app *a = ctx;
@@ -2746,21 +2869,21 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 
 	if (is_mp4(&a->sys.systems[s]) && game_card_wanted(v, i)) {
 		mp4_card_want(a, s, i);
-	} else if (game_card_wanted(v, i) && v->list.items[i].folder) {
+	} else if (game_card_wanted(v, i) && sv_game(v, i)->folder) {
 		/* A folder on the shelf (src/shelfdir.h): its own card, no art, in
 		 * its system's color or Folder Color's (look_folder_rgb) */
 		ui_card_order card;
 		const unsigned frgb = look_folder_rgb(a->sys.systems[o].accent);
 
-		ui_card_order_folder(&card, v->list.items[i].title, frgb, v->list.items[i].folder);
+		ui_card_order_folder(&card, sv_game(v, i)->title, frgb, sv_game(v, i)->folder);
 		if (!texload_want_or_draw(s, i, NULL, NULL, &card) && !g_loads_held) {
 			if (v->tex[i]) SDL_DestroyTexture(v->tex[i]);
-			v->tex[i] = ui_make_folder_card(a->r, v->list.items[i].title, frgb,
-			                                v->list.items[i].folder, &v->tw[i], &v->th[i]);
+			v->tex[i] = ui_make_folder_card(a->r, sv_game(v, i)->title, frgb,
+			                                sv_game(v, i)->folder, &v->tw[i], &v->th[i]);
 			v->cb[i] = 1.0f;
 		}
 	} else if (game_card_wanted(v, i) &&
-	           own_cover_path(a, o, &v->list.items[i], theme_index(), pm, sizeof pm)) {
+	           own_cover_path(a, o, sv_game(v, i), theme_index(), pm, sizeof pm)) {
 		/* An entry's own cover (PortMaster's, Splore's), in the theme that
 		 * is on, made a card of that theme as a generated one is, so a
 		 * change of theme asks for the other (src/shelfbuild.h) */
@@ -2778,7 +2901,7 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 			}
 		}
 	} else if (game_card_wanted(v, i) &&
-	           screen_card_paths(a, s, o, &v->list.items[i], pm, sizeof pm, pmc, sizeof pmc)) {
+	           screen_card_paths(a, s, o, sv_game(v, i), pm, sizeof pm, pmc, sizeof pmc)) {
 		/* Recents' Last Screen (DESIGN.md 11.48), and a shot (11.68):
 		 * made on a worker, art of no theme, so a change of theme keeps
 		 * it; a game with no cover has its generated card small in the
@@ -2786,8 +2909,8 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 		ui_card_order card;
 		const ui_card_order *co = shots_shelf(a, s) && !SHOTS_CARD_COVER ? NULL : &card;
 
-		ui_card_order_set(&card, v->list.items[i].title, a->sys.systems[o].accent, false);
-		game_card_order(a, o, &v->list.items[i], &card);
+		ui_card_order_set(&card, sv_game(v, i)->title, a->sys.systems[o].accent, false);
+		game_card_order(a, o, sv_game(v, i), &card);
 		if (!texload_want_screen(s, i, pm, pmc, co) && !g_loads_held) {
 			SDL_Surface *sf = screen_card_make(pm, pmc, co, false);
 
@@ -2808,20 +2931,20 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 		char es[LIB_PATH * 3];
 
 		/* On the game's own card (src/card2_shelf.h) */
-		box_art_path(game_roms_root(&a->sys.systems[o], &v->list.items[i]),
-		             game_folder(&a->sys.systems[o], &v->list.items[i]), v->list.items[i].name,
+		box_art_path(game_roms_root(&a->sys.systems[o], sv_game(v, i)),
+		             game_folder(&a->sys.systems[o], sv_game(v, i)), sv_game(v, i)->name,
 		             art, sizeof art);
 		/* and EmulationStation's, for a game with none of its own */
-		es_cover_key(game_roms_root(&a->sys.systems[o], &v->list.items[i]),
-		             game_folder(&a->sys.systems[o], &v->list.items[i]), &v->list.items[i], es, sizeof es);
+		es_cover_key(game_roms_root(&a->sys.systems[o], sv_game(v, i)),
+		             game_folder(&a->sys.systems[o], sv_game(v, i)), sv_game(v, i), es, sizeof es);
 		/* Hand it to the worker and draw what the slot holds this frame:
 		 * nothing, or the card of the theme that was until its replacement
 		 * lands (theme_changed). Asking is cheap and ignores a card already
 		 * in hand, so callers ask every frame. With the card to draw if
 		 * there is no box art, so that is the worker's to draw as well. */
-		ui_card_order_set(&card, v->list.items[i].title,
+		ui_card_order_set(&card, sv_game(v, i)->title,
 		                  a->sys.systems[o].accent, false);
-		game_card_order(a, o, &v->list.items[i], &card);
+		game_card_order(a, o, sv_game(v, i), &card);
 		bool asked = texload_want_or_draw(s, i, art, es, &card);
 
 		if (!asked && !g_loads_held) {
@@ -2867,6 +2990,11 @@ void shelf_put(void *ctx, texload_got *g)
 		shots_view_put(a, i, surf, g->card);
 		return;
 	}
+	/* A row's cover on the Search page (src/search_page.h) */
+	if (s == SEARCH_LOADER_SYS) {
+		search_page_put(i, surf);
+		return;
+	}
 	/* The focused card's sharp one (src/focusfx.h), asked for apart */
 	if (s <= SHELF_SHARP_SYS(0)) {
 		shelf_focus_sharp_put(a, SHELF_SHARP_SYS(0) - s, i, surf, g->card, g->theme);
@@ -2894,7 +3022,7 @@ void shelf_put(void *ctx, texload_got *g)
 	}
 	/* A second card's game while its card is out: its picture grey
 	 * (DESIGN.md "A second card") */
-	if (surf && !is_mp4(&a->sys.systems[s]) && card2_shelf_grey(&v->list.items[i]))
+	if (surf && !is_mp4(&a->sys.systems[s]) && card2_shelf_grey(sv_game(v, i)))
 		card2_grey_surface(surf);
 	if (surf && g->card) {
 		/* The generated card, drawn on the worker: only its texture is
@@ -2934,16 +3062,16 @@ void shelf_put(void *ctx, texload_got *g)
 		if (is_mp4(&a->sys.systems[s])) {
 			mp4_album_card_order(a, s, i, a->sys.systems[o].accent, &card);
 		} else {
-			ui_card_order_set(&card, v->list.items[i].title, a->sys.systems[o].accent, false);
-			game_card_order(a, o, &v->list.items[i], &card);
+			ui_card_order_set(&card, sv_game(v, i)->title, a->sys.systems[o].accent, false);
+			game_card_order(a, o, sv_game(v, i), &card);
 		}
-		v->tex[i] = v->list.items[i].folder
-		          ? ui_make_folder_card(a->r, v->list.items[i].title,
+		v->tex[i] = sv_game(v, i)->folder
+		          ? ui_make_folder_card(a->r, sv_game(v, i)->title,
 		                                look_folder_rgb(a->sys.systems[o].accent),
-		                                v->list.items[i].folder, &v->tw[i], &v->th[i])
+		                                sv_game(v, i)->folder, &v->tw[i], &v->th[i])
 		          : ui_make_card_for(a->r, &card, &v->tw[i], &v->th[i], &ground);
 		v->cb[i] = 1.0f;
-		grid_note(a, s, i, ground, !v->list.items[i].folder);
+		grid_note(a, s, i, ground, !sv_game(v, i)->folder);
 		if (ground) SDL_FreeSurface(ground);
 	}
 }
@@ -3106,7 +3234,7 @@ void shelf_open_dir(app *a, int s, const char *dir, const char *select)
 	sort_shelf(a, s);
 	v->cursor = 0;
 	for (i = 0; select && i < v->list.count; i++)
-		if (!strcmp(v->list.items[i].file, select)) { v->cursor = i; break; }
+		if (!strcmp(sv_game(v, i)->file, select)) { v->cursor = i; break; }
 	v->lm.set = false;                   /* the list finds its window again */
 	v->gm.set = false;                   /* ...and the grid its window and shape */
 	cf_reset(&v->cf, v->cursor);
@@ -3132,7 +3260,7 @@ void shelf_into(app *a, sysview *v)
 {
 	char dir[LIB_PATH];
 
-	snprintf(dir, sizeof dir, "%s", v->list.items[v->cursor].file);
+	snprintf(dir, sizeof dir, "%s", sv_game(v, v->cursor)->file);
 	fprintf(stderr, "shelf: into %s/%s\n", a->sys.systems[a->sys_cursor].folder, dir);
 	shelf_open_dir(a, a->sys_cursor, dir, NULL);
 }
@@ -3461,6 +3589,33 @@ void heat_said(const char *where)
 	        (g_heat.mc % 1000) / 100, where);
 }
 
+/* MENU > System > Slow Down At (src/throttle.h, DESIGN.md 11.23): the degrees
+ * at which the kernel starts to slow the chip down, the profile's default
+ * (90 C on the R36S, 85 C on the other RK3326 handhelds) until the player
+ * picks; 0 on a handheld with no such row (the profile's throttle). The kernel forgets it at a power-off,
+ * so it is given at every start, and "Getting hot" is said at the same
+ * degrees. */
+int g_throttle_c;
+
+bool throttle_offered(void)
+{
+	return plat_profile()->throttle.tree_c > 0;
+}
+
+static int throttle_load(void)
+{
+	const device_profile *p = plat_profile();
+
+	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, db_get_int(db_dev(), THROTTLE_KEY, 0));
+}
+
+void throttle_apply(void)
+{
+	if (!g_throttle_c) return;
+	heat_set_trip(&g_heat, (unsigned)g_throttle_c * 1000u);
+	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
+}
+
 /* The pop-ups over a game, further down */
 static void notice_pump(void);
 static void heat_notice(void);
@@ -3480,6 +3635,13 @@ static void on_game_tick(void)
 	tick_update_daily(true);
 	/* px2-open's status and quit, and an open that ends this game first */
 	if (g_ctl_app) ctl_poll(g_ctl_app, CTL_AT_GAME);
+	/* The resume its core refused (Diatom's REFUSED): kept now, before the
+	 * auto state this game writes as it ends goes over it */
+	{
+		char refused[1024];
+
+		if (plat_resident_refused(refused, sizeof refused)) keep_refused_resume(refused);
+	}
 	int rc;
 
 	/* MP4, bounded: read what has arrived, and send at most one PLAY when a
@@ -5331,7 +5493,9 @@ const su_view *up_view(bool now)
 	g_up.test = g_up_test;
 	/* The card's free room beside what the update needs, while it says
 	 * so: the page shows it as it changes */
-	if (g_up.st.state == SU_SPACE) {
+	up_read(plat_flag(SU_ROOM_FILE), text, sizeof text);
+	su_room_parse(text, &g_up);
+	if (g_up.st.state == SU_SPACE || su_no_room(&g_up)) {
 		struct statvfs vfs;
 
 		if (!statvfs(P_CARD, &vfs)) g_up.card_free = (unsigned long long)vfs.f_bavail * vfs.f_frsize;
@@ -5544,6 +5708,8 @@ void tick_update_daily(bool in_game)
 	last = t ? t : 1;
 	if (t - t_boot0 < 30000 || !up_have()) return;
 	v = up_view(true);
+	/* The system's newer ZyperOS found no room on the card at this start */
+	if (su_no_room(v)) up_news("update.room_told", T(S_UPDATE_NEWS_ROOM), v->room_version, in_game);
 	if (v->st.state == SU_UNSUPPORTED) return;
 	/* The news: a release found, and one ready */
 	if (!v->running && v->st.state == SU_AVAILABLE)
@@ -5609,7 +5775,8 @@ bool random_pick(app *a, bool all, int *shelf, int *game)
 		gl = sys_games(&a->view[*shelf]);
 		if (*game < 0 || *game >= gl->count) break;
 		own = a->view[*shelf].all ? *shelf : shelf_owner(a, *shelf, *game);
-		if (!splore_is_entry(a, own, &gl->items[*game]) && !pm_is_offer(a, own, &gl->items[*game]))
+		if (!splore_is_entry(a, own, sys_game(&a->view[*shelf], *game)) &&
+		    !pm_is_offer(a, own, sys_game(&a->view[*shelf], *game)))
 			break;
 	}
 	last_shelf = *shelf;
@@ -6259,10 +6426,13 @@ void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
 void refresh_game_titles(app *a)
 {
 	int si, i;
+	bool named = false;
 
 	/* The systems off the home too, whose games Favorites copies again: the
 	 * systems' own shelves first (pass 0), then the shelves of games from
-	 * many (pass 1), which take each game's title from its system's */
+	 * many (pass 1), which take each game's title from its system's. All
+	 * Games' places follow once, at the end. */
+	allgames_hold(true);
 	for (int pass = 0; pass < 2; pass++)
 	for (si = 0; si < sys_kept(a); si++) {
 		sysview *v = &a->view[si];
@@ -6271,11 +6441,14 @@ void refresh_game_titles(app *a)
 		bool changed = false;
 
 		if ((v->owner != NULL) != (pass == 1)) continue;
+		/* Not All Games: its games are its systems' own, named in pass 0,
+		 * and its order follows them at the end (allgames_follow) */
+		if (v->ref) continue;
 		/* Not Screenshots: an entry's file is its picture's, and its title
 		 * is its game's as the shelf was read (DESIGN.md 11.68) */
 		if (is_mp4(&a->sys.systems[si]) || shots_shelf(a, si) || v->list.count <= 0) continue;
 		owner = shelf_owner(a, si, v->cursor);
-		snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
+		snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
 		if (!v->owner) {
 			/* A system's own shelf: every game of it, two of one title told
 			 * apart again across all of them (lib_titles_apart), and on a
@@ -6296,7 +6469,7 @@ void refresh_game_titles(app *a)
 			 * it, told apart there (pass 0) */
 			for (i = 0; i < v->list.count; i++) {
 				int o = shelf_owner(a, si, i), at;
-				game_entry *e = &v->list.items[i];
+				game_entry *e = sv_game(v, i);
 				const game_list *sys;
 
 				if (e->folder) continue;
@@ -6311,12 +6484,17 @@ void refresh_game_titles(app *a)
 			}
 		}
 		if (!changed) continue;
+		if (!v->owner) named = true;
 		free_view_textures(v);
 		sort_shelf(a, si);
 		selected = lib_find_entry(&v->list, v->owner, owner, file);
 		if (selected >= 0) v->cursor = selected;
 		cf_reset(&v->cf, v->cursor);
 	}
+	allgames_hold(false);
+	/* A system with folders too, whose own games did not move: All Games
+	 * goes by their names */
+	if (named) allgames_follow(a);
 }
 
 /* The approved Details layout: system information, then storage and the
@@ -6862,22 +7040,24 @@ int sysmenu_build(void *ctx, menu_row *rows, int max,
  * systems row and A get there, shown for `hold_ms` - Random Game's moment to
  * see what came up, in which B or MENU stays on the shelf at the game - and
  * launched as A there would. Shared by the two, word for word. */
-game_pick g_pick = { -1, -1, 0 };
+game_pick g_pick = { -1, -1, 0, false };
 
 void pick_launch(app *a)
 {
 	int shelf = g_pick.shelf, game = g_pick.game, was = a->sys_cursor;
+	const bool fresh = g_pick.fresh;
 	Uint32 until = plat_now_ms() + g_pick.hold_ms;
 
 	char file[LIB_PATH];
 
 	g_pick.shelf = -1;
+	g_pick.fresh = false;
 	if (shelf < 0 || shelf >= a->sys.count || game < 0 ||
 	    game >= sys_games(&a->view[shelf])->count)
 		return;
 	/* The game by its file: the index is of every game of the system, and
 	 * the shelf may show one folder of them (src/shelfdir.h) */
-	snprintf(file, sizeof file, "%s", sys_games(&a->view[shelf])->items[game].file);
+	snprintf(file, sizeof file, "%s", sys_game(&a->view[shelf], game)->file);
 	fprintf(stderr, "pick: %s/%s\n", a->sys.systems[shelf].folder, file);
 	if (a->screen == SCREEN_GAMES && shelf != was)
 		evict_far(&a->view[was], TEX_KEEP_FAR);
@@ -6900,7 +7080,9 @@ void pick_launch(app *a)
 		ui_frame_rest(8);
 	} while ((int)(until - plat_now_ms()) > 0 && a->running && !want_quit);
 	memset(&a->in, 0, sizeof a->in);
+	g_ctl_fresh = fresh;
 	launch(a);
+	g_ctl_fresh = false;
 }
 
 /* Copy the paused frame's preview beside a manual save, so the slot strip can
@@ -7362,12 +7544,27 @@ static int port_menu_main(int argc, char **argv)
  * and its caption) */
 static const char *shot_dmode;
 
+/* The options that ask one thing over SSH or adb, answer it and exit, each
+ * the first argument. Whatever else is on their line, no launcher starts. */
+static bool cli_asks(const char *arg)
+{
+	static const char *const ask[] = {
+		"--wifi", "--set", "--meta", "--titles", "--scrape", "--dump",
+		"--game-rows", "--game-rows-put", "--coreopts",
+	};
+
+	for (int i = 0; arg && i < (int)(sizeof ask / sizeof ask[0]); i++)
+		if (!strcmp(arg, ask[i])) return true;
+	return false;
+}
+
 int main(int argc, char *argv[])
 {
 	app a = { 0 };
 	char path[CFG_STR * 2];
 	char startup[CFG_STR];
 	bool hand_back = false;
+	const bool asks = argc > 1 && cli_asks(argv[1]);
 
 	/* A crash says where it was, in the log and in a record the next start
 	 * makes a report of (src/crashrec.h), in every one of this binary's
@@ -7599,6 +7796,9 @@ int main(int argc, char *argv[])
 		/* ...and the details with the cursor on its Buttons row, which a
 		 * scraped game's facts and its File put below the first screenful */
 		else if (!strcmp(argv[i], "--info-on-buttons")) shot_info = 6;
+		/* PortMaster's details with a second card in: the cursor on Install
+		 * Ports On, the second card chosen */
+		else if (!strcmp(argv[i], "--info-pm-cards")) shot_info = 7;
 		else if (!strcmp(argv[i], "--delete-ask")) shot_delete_ask = 1;
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
 		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-10 Rename's) */
@@ -7926,6 +8126,11 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') shot_media_tile = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--media-art") && i + 1 < argc) shot_media_art = argv[++i];
+		/* --search QUERY [CURSOR]: what Search Games finds, as its page */
+		else if (!strcmp(argv[i], "--search") && i + 1 < argc) {
+			shot_search = argv[++i];
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_search_at = atoi(argv[++i]);
+		}
 		else if (!strcmp(argv[i], "--storage")) {
 			shot_storage = "main";
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_storage = argv[++i];
@@ -8474,6 +8679,13 @@ int main(int argc, char *argv[])
 				shot_slot_mon = 0;
 		}
 		else if (!strcmp(argv[i], "--slot-save")) shot_slot_save = 1;
+		/* An option this build does not have, or one whose value is
+		 * missing, starts nothing: a newer one typed over SSH on an older
+		 * card started a second launcher over the one running */
+		else if (!asks && !strncmp(argv[i], "--", 2)) {
+			fprintf(stderr, "zyperos.elf: no option %s here, or its value is missing\n", argv[i]);
+			return 2;
+		}
 	}
 	/* --status is for a shot, as --theme is: a launcher started
 	 * with it and no --shot draws the device's own corner. And a shot draws
@@ -8509,9 +8721,6 @@ int main(int argc, char *argv[])
 
 	signal(SIGTERM, on_sigterm);
 	signal(SIGINT, on_sigterm);
-	/* SSH sessions a launcher before this one left open, if it died with USB
-	 * File Transfer's SSH running: nothing must outlive that screen. */
-	if (!shot_path) sshlink_stop();
 
 	/* Nothing on the device can read a database - there is no sqlite3 binary -
 	 * so losing the ability to SEE a setting would be a real loss where losing
@@ -8868,7 +9077,19 @@ int main(int argc, char *argv[])
 		return 0;
 	}
 
+	if (asks) {
+		fprintf(stderr, "zyperos.elf: %s needs more than that\n", argv[1]);
+		return 2;
+	}
+
+	/* The launcher starts from here on. SSH sessions a launcher before this
+	 * one left open, if it died with USB File Transfer's SSH running: nothing
+	 * must outlive that screen. Never for the options above, which are typed
+	 * over that very SSH while a launcher runs: --dump ended its own session
+	 * and every other one. */
+	if (!shot_path) sshlink_stop();
 	t_boot0 = plat_now_ms();
+	if (!shot_path) start_rcu(true);
 	paths_init();
 
 	/* Before anything reads a setting. Two databases, because the files this
@@ -9009,6 +9230,8 @@ int main(int argc, char *argv[])
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
 		charge_limit_apply();
+		g_throttle_c = throttle_load();
+		throttle_apply();
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 
@@ -9344,7 +9567,7 @@ int main(int argc, char *argv[])
 			memset(&a.in, 0, sizeof a.in);
 			fprintf(stderr, "shelf-press: %s -> %s [%s] %d/%d\n", KEYS[j].w,
 			        a.view[a.sys_cursor].dir[0] ? a.view[a.sys_cursor].dir : "top",
-			        a.view[a.sys_cursor].list.count ? a.view[a.sys_cursor].list.items[a.view[a.sys_cursor].cursor].file : "",
+			        a.view[a.sys_cursor].list.count ? sv_game(&a.view[a.sys_cursor], a.view[a.sys_cursor].cursor)->file : "",
 			        a.view[a.sys_cursor].cursor + 1, a.view[a.sys_cursor].list.count);
 			k += len + (k[len] == ',');
 		}
@@ -9395,7 +9618,7 @@ int main(int argc, char *argv[])
 			sysview *v = &a.view[a.sys_cursor];
 			char said[192];
 			bool gone = game_delete_now(&a, shelf_owner(&a, a.sys_cursor, v->cursor),
-			                            &v->list.items[v->cursor], false, said, sizeof said);
+			                            sv_game(v, v->cursor), false, said, sizeof said);
 
 			fprintf(stderr, "delete: %s. %s\n", gone ? "deleted" : "kept", said);
 		}
@@ -9429,8 +9652,8 @@ int main(int argc, char *argv[])
 			for (si = 0; si < a.sys.count && !found; si++) {
 				if (strcmp(a.sys.systems[si].tag, tag) != 0) continue;
 				for (gi = 0; gi < a.view[si].list.count; gi++) {
-					const char *b = strrchr(a.view[si].list.items[gi].file, '/');
-					b = b ? b + 1 : a.view[si].list.items[gi].file;
+					const char *b = strrchr(sv_game(&a.view[si], gi)->file, '/');
+					b = b ? b + 1 : sv_game(&a.view[si], gi)->file;
 					if (strcmp(b, file) == 0) {
 						a.sys_cursor = si;
 						a.view[si].cursor = gi;
@@ -9805,7 +10028,7 @@ int main(int argc, char *argv[])
 		 * MENU opens in a game. It draws over the shelf and returns here.
 		 * Both handles its own, because there MENU and B mean two different
 		 * menus and the screen cannot say which. */
-		if (a.in.pressed[IN_MENU]) { zyperos_menu(&a); continue; }
+		if (a.in.pressed[IN_MENU]) { jumppop_hide(); zyperos_menu(&a); continue; }
 		/* L2/R2, the menu music's tracks, on either screen */
 		song_keys(&a);
 		if (a.screen == SCREEN_SYSTEMS) update_systems(&a);
@@ -9849,6 +10072,7 @@ int main(int argc, char *argv[])
 				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
+					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();
 				}

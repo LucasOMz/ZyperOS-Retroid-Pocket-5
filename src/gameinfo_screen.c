@@ -124,6 +124,8 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	gi->own_art = own_cover_path(a, owner, g, theme_index(), p, sizeof p);
 	/* PortMaster's entry with PortMaster on the card: Reinstall PortMaster */
 	gi->can_reinstall = pm_is_entry(a, owner, g) && pm_on_card(s->folder);
+	gi->pm_cards = gi->can_reinstall && pm_card2_offered(a);
+	gi->pm_second = gi->pm_cards && card2_pm(db_dev(), card2_now()->serial);
 
 	/* Loading the set clobbers whatever set is loaded, which is nobody's
 	 * during shelf browsing - no game is running. It stays loaded after this
@@ -210,6 +212,10 @@ typedef struct {
 	sysview    *v;
 	game_entry *g;
 	int         owner;
+	/* Opened on a game of its own (game_info_of) and not on the shelf's
+	 * cursor: `v` is NULL, and it is found by these again when its shelf's
+	 * games move */
+	char        tag[32], file[LIB_PATH];
 	game_info   gi;
 	menu_style  st;   /* the accent follows the OWNING system, which can move */
 	/* Delete Game took the game: the page closes, and this is said after */
@@ -254,6 +260,35 @@ static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 		if (rows[i].label && !strcmp(rows[i].label, T(S_SYSMENU_CORE)))
 			c->choice[i] = (menu_choice){ .n = (unsigned char)k_n, .cur = (unsigned char)on,
 			                              .labels = c->core_lab };
+}
+
+/* The page's game again, after something moved its shelf's games: under the
+ * shelf's cursor, which followed it, or by its file, on a system turned off
+ * the home too (sys_kept). False when it is on no shelf: `g` is then some
+ * other game's place, so the page closes and no row acts on it. */
+static bool info_find(info_ctx *c)
+{
+	app *a = c->a;
+	int i, k;
+
+	if (c->v) {
+		c->v = &a->view[a->sys_cursor];
+		c->g = sv_game(c->v, c->v->cursor);
+		c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
+		return true;
+	}
+	for (i = 0; i < sys_kept(a); i++) {
+		game_list *l = sys_games(&a->view[i]);
+
+		if (a->view[i].owner || strcmp(a->sys.systems[i].tag, c->tag)) continue;
+		for (k = 0; k < l->count; k++)
+			if (!strcmp(l->items[k].file, c->file)) {
+				c->owner = i;
+				c->g = &l->items[k];
+				return true;
+			}
+	}
+	return false;
 }
 
 static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -301,6 +336,14 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		char now[CFG_STR];
 
 		core_game_step(&a->sys.systems[c->owner], c->g->file, key == IN_LEFT ? -1 : 1, now, sizeof now);
+		gi_gather(a, c->owner, c->g, &c->gi);
+		return MENU_STAY;
+	}
+	/* Install Ports On: the one card or the other, by A, Left or Right */
+	if ((key == IN_ACCEPT || key == IN_LEFT || key == IN_RIGHT) && sel < n && rows[sel].live &&
+	    !strcmp(rows[sel].label, T(S_PORTMASTER_PORTS_ON))) {
+		uisound_play(card2_pm_set(db_dev(), card2_now()->serial, !c->gi.pm_second) ? DS_SOUND_MOVE
+		                                                                            : DS_SOUND_DENY);
 		gi_gather(a, c->owner, c->g, &c->gi);
 		return MENU_STAY;
 	}
@@ -354,14 +397,15 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_RENAME))) {
 		/* Renamed: the page stays, on the game under its new name, which
 		 * its shelf may have put somewhere else */
+		bool here = true;
+
 		c->said[0] = '\0';
-		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said)) {
-			c->v = &a->view[a->sys_cursor];
-			c->g = &c->v->list.items[c->v->cursor];
-			c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
+		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said, c->file, sizeof c->file)) {
+			here = info_find(c);
 			c->st.accent = a->sys.systems[c->owner].accent;
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
+		if (!here) return MENU_DONE;
 		gi_gather(a, c->owner, c->g, &c->gi);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
@@ -402,13 +446,35 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		 * Replace Box Art, which fetched one cover nobody saw first. */
 		media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
-		c->g = &c->v->list.items[c->v->cursor];
-		c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
+		if (!info_find(c)) return MENU_DONE;
 	}
 	gi_gather(a, c->owner, c->g, &c->gi);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	return MENU_STAY;
+}
+
+static void info_run(info_ctx *c)
+{
+	app *a = c->a;
+
+	gi_gather(a, c->owner, c->g, &c->gi);
+	c->st.accent = a->sys.systems[c->owner].accent;
+	/* Without this the panel sized itself to its own content, and its heading
+	 * is a GAME TITLE - so it drew 976px wide beside every other menu's 800.
+	 * info_preview next door was given the shared width and this was not,
+	 * which is the same one-of-two-paths miss as every other bug of the day. */
+	c->st.fixed_w = menu_std_width(a);
+	c->st.choices = c->choice;
+
+	menu_run(a, &c->st, info_build, info_key, c);
+
+	/* The card may now hold art it did not before. */
+	free_all_textures(a);
+	if (c->fav_changed) refresh_favorites_shelf(a);
+	if (c->coll_changed && !c->deleted) refresh_collections_shelf(a);
+	if (c->deleted && c->said[0] && a->running)
+		result_message(a, T(S_GAMEMENU_DELETE), c->said);
 }
 
 void game_info_screen(app *a)
@@ -419,24 +485,21 @@ void game_info_screen(app *a)
 	c.v = &a->view[a->sys_cursor];
 	if (c.v->list.count == 0) return;
 	c.owner = shelf_owner(a, a->sys_cursor, c.v->cursor);
-	c.g = &c.v->list.items[c.v->cursor];
-	gi_gather(a, c.owner, c.g, &c.gi);
-	c.st.accent = a->sys.systems[c.owner].accent;
-	/* Without this the panel sized itself to its own content, and its heading
-	 * is a GAME TITLE - so it drew 976px wide beside every other menu's 800.
-	 * info_preview next door was given the shared width and this was not,
-	 * which is the same one-of-two-paths miss as every other bug of the day. */
-	c.st.fixed_w = menu_std_width(a);
-	c.st.choices = c.choice;
+	c.g = sv_game(c.v, c.v->cursor);
+	info_run(&c);
+}
 
-	menu_run(a, &c.st, info_build, info_key, &c);
+void game_info_of(app *a, int owner, const game_entry *g, char *file, size_t n)
+{
+	info_ctx c = { 0 };
 
-	/* The card may now hold art it did not before. */
-	free_all_textures(a);
-	if (c.fav_changed) refresh_favorites_shelf(a);
-	if (c.coll_changed && !c.deleted) refresh_collections_shelf(a);
-	if (c.deleted && c.said[0] && a->running)
-		result_message(a, T(S_GAMEMENU_DELETE), c.said);
+	c.a = a;
+	c.owner = owner;
+	snprintf(c.tag, sizeof c.tag, "%s", a->sys.systems[owner].tag);
+	snprintf(c.file, sizeof c.file, "%s", g->file);
+	c.g = (game_entry *)g;
+	info_run(&c);
+	snprintf(file, n, "%s", c.file);
 }
 
 /* One frame of it, from the real gatherer where possible: the fixture is the
@@ -453,10 +516,12 @@ void info_preview(app *a, bool net, const char *on_row)
 
 	if (v->list.count == 0) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
-	gi_gather(a, owner, &v->list.items[v->cursor], &gi);
+	gi_gather(a, owner, sv_game(v, v->cursor), &gi);
 	/* --info-art: as a game with a cover and no video, Cover and Video's
 	 * other value */
 	if (shot_info_art) gi.has_art = true;
+	/* --info-pm-cards: PortMaster's, its ports on a second card */
+	if (on_row && !strcmp(on_row, T(S_PORTMASTER_PORTS_ON))) gi.pm_cards = gi.pm_second = true;
 	n = gi_rows(rows, &gi, net);
 	/* Where the screen actually opens, asked the way menu_run_body asks it
 	 * rather than hardcoded. It was a literal 5, which was the Box Art action
@@ -471,7 +536,7 @@ void info_preview(app *a, bool net, const char *on_row)
 
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	menu_draw(a, v->list.items[v->cursor].title, rows, n, sel, menu_std_width(a),
+	menu_draw(a, sv_game(v, v->cursor)->title, rows, n, sel, menu_std_width(a),
 	          a->sys.systems[owner].accent);
 }
 
@@ -486,13 +551,13 @@ void info_buttons_preview(app *a, bool pick)
 	if (v->list.count == 0) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
 	if (pick) {
-		ctlscr_page_shot_pick(a, &a->sys.systems[owner], v->list.items[v->cursor].file,
-		                      v->list.items[v->cursor].title, a->sys.systems[owner].accent,
+		ctlscr_page_shot_pick(a, &a->sys.systems[owner], sv_game(v, v->cursor)->file,
+		                      sv_game(v, v->cursor)->title, a->sys.systems[owner].accent,
 		                      CT_BUTTON + RM_Y);
 		return;
 	}
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	ctlscr_page_shot(a, &a->sys.systems[owner], v->list.items[v->cursor].file,
-	                 v->list.items[v->cursor].title, a->sys.systems[owner].accent, 0);
+	ctlscr_page_shot(a, &a->sys.systems[owner], sv_game(v, v->cursor)->file,
+	                 sv_game(v, v->cursor)->title, a->sys.systems[owner].accent, 0);
 }
