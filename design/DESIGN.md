@@ -729,9 +729,6 @@ its own says why beside it.
 | **album-name-at** | 30 | ...the name's middle from its top |
 | **album-facts-at** | 70 | ...and the facts' |
 | **album-count-h** | 54 | ...the count, 3 / 86 |
-| **album-slab-pad-x** | 28 | Album's slideshow: the words' slab, in from its sides, as the screensaver's |
-| **album-slab-pad-y** | 14 | ...from its top and its foot |
-| **album-slab-gap** | 12 | ...between its two lines |
 | **album-strip** | 56 | ...a picture in the strip, a square |
 | **album-strip-on** | 78 | ...the one on the screen |
 | **rec-key-gap** | 10 | a recording's pill: its words to the keys in them |
@@ -6779,7 +6776,20 @@ its own, on its system's color woven up into the surface, its top over the
 box's where it is the taller; then the system in **meta** **text-dim** over
 the name in **label** **text**. A name too long for one line goes on two at
 most, in the game's own title (37, SemiBold). A system with no still has its
-words alone. At the top right, as far in: **START**'s glyph, the
+words alone. **Zyper looks over the box** from behind it, at its right end:
+he stands there on the box's own cells with his head up, and the eleven
+cells of it that are over the box's top show, his ears, his eyes and his
+nose, his eyes shutting now and then. A new clip and he is
+down behind the box until it has faded in. A cover keeps clear of him as it
+does of the box, and a box too narrow to keep him clear of the console has
+no Zyper. *(My pick in the screensaver scenes lab, 2026-12-23.)* **Album's
+picture has the same box** (src/saver_card.c), in its slideshow too
+*(2026-12-23; a rounded slab until then)*: its system's console, and its day
+and time after the system in the quiet line, a middle dot between, or in a
+line of their own under the name where both do not fit one. A picture of no
+game has its words alone: ZyperOS's own screens "ZyperOS" under the time, and
+the player's own the file's name under "Pictures". At the top
+right, as far in: **START**'s glyph, the
 handheld's own (11.9), and **Play** (the games shelf's word), over
 "Any other button goes back" in **chrome** **text-dim**. The words are
 Lexend, as everywhere. At the top left, as tall as the keys' box, **the
@@ -11983,7 +11993,7 @@ in the page's menu and in a picture's. The pictures of the list in sight one
 after another on ink, each whole, a screenshot at a whole number of the
 panel's pixels: one stays **hold-show** (6 s) and fades into the next in
 **show-fade** (800 ms), round the list (src/albumshow.h). Its name and its
-system and day are on a slab at the lower left, the screensaver's, going
+system and day are in the screensaver's box at the lower left (11.37), going
 with the one and coming with the other. The next is read while one stays,
 and one that cannot be read is passed over. No slow zoom: pixel art flickers
 as it scales. Any button ends it, the volume and brightness keys aside, on

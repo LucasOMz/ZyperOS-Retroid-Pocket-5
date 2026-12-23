@@ -497,9 +497,6 @@ LAYOUT = [
     ("album-name-at",   30,  "...the name's middle from its top"),
     ("album-facts-at",  70,  "...and the facts'"),
     ("album-count-h",   54,  "...the count, 3 / 86"),
-    ("album-slab-pad-x", 28, "Album's slideshow: the words' slab, in from its sides, as the screensaver's"),
-    ("album-slab-pad-y", 14, "...from its top and its foot"),
-    ("album-slab-gap",  12,  "...between its two lines"),
     ("album-strip",     56,  "...a picture in the strip, a square"),
     ("album-strip-on",  78,  "...the one on the screen"),
     # The words of a recording's pill (DESIGN.md 11.61; src/record.c)

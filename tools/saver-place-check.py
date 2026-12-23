@@ -16,8 +16,11 @@ within a pixel. Tall, wide and square covers (as the screensaver picks one,
 from gamelist.xml's image) and 4:3, 16:9 and tall snaps (--saver-pic), on
 the Pixel 2, the Brick and the Smart Pro, in English; the tall cover and the
 4:3 snap in every language and both themes on each, with a long name in the
-game's box. build-native/zyperos must be built (make native)."""
+game's box. And Album's
+card is Game Videos', on every handheld. build-native/zyperos must be built
+(make native)."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -103,6 +106,40 @@ def whole(png, size):
     return True, '({},{})-({},{})'.format(*box)
 
 
+def stands(png):
+    """Where the system's color is woven into the card at the foot: the most of
+    any color in the picture's lower half that is no gray and not ART"""
+    im = Image.open(png).convert('RGB')
+    im = im.crop((0, im.height // 2, im.width, im.height))
+    seen = [(n, c) for n, c in im.getcolors(1 << 24) if c != ART and max(c) - min(c) > 25]
+    if not seen:
+        return None, frozenset()
+    color = max(seen)[1]
+    px = im.load()
+    return color, frozenset((x, y) for y in range(im.height) for x in range(im.width) if px[x, y] == color)
+
+
+def album_card(tmp, base, dev, pic, shots):
+    """Album says its picture in the card Game Videos says its game in
+    (src/saver_card.c): the console stands on the same cells in both"""
+    menu = ['--device', dev, '--theme', 'dark', '--menu-tab', '1', '--menu', 'Screensaver Shows', '--press', 'a',
+            '--pick-demo', '3080']
+    games, album = tmp / f'{dev}-games.png', tmp / f'{dev}-album.png'
+    # Its game is the one the home is on: the card's one game, not yet Album
+    if not shoot(base, games, menu + ['--pick-at', '1', '--saver-pic', str(pic)]):
+        return False, 'no shot of Game Videos'
+    shots.mkdir(parents=True)
+    shutil.copyfile(pic, shots / f'{NAME} (USA) 2026-12-21 08.12.54.png')
+    ok = shoot(base, album, menu + ['--pick-at', '2'])
+    shutil.rmtree(shots)
+    if not ok:
+        return False, 'no shot of Album'
+    (cg, g), (ca, al) = stands(games), stands(album)
+    if len(g) < 150 or cg != ca or g != al:
+        return False, f'its console stands on {len(al)} pixels of {ca}, Game Videos\' on {len(g)} of {cg}'
+    return True, ''
+
+
 def main():
     if not BINARY.is_file():
         print('check-saver-place: build-native/zyperos is missing (make native)')
@@ -146,9 +183,16 @@ def main():
             if not ok:
                 fails.append(f'{what}: {why}')
                 print(f'  FAIL {what}: {why}')
+        shots = snapcard / 'Screenshots' / next((snapcard / 'Roms').iterdir()).name
+        for dev in DEVICES:
+            ok, why = album_card(tmp, snapcard, dev, pics['snap43'], shots)
+            n += 1
+            if not ok:
+                fails.append(f'{dev} album: {why}')
+                print(f"  FAIL {dev} Album's card: {why}")
     if fails:
         print(f'check-saver-place: {len(fails)} of {n} frames with a cover under a box '
-              'or a snap off the whole screen')
+              "or a snap off the whole screen, or Album's card not Game Videos'")
         return 1
     print(f'ok: the screensaver\'s covers clear of both boxes and its snaps over the whole screen '
           f'in {n} frames (tall, wide, square covers; 4:3, 16:9, tall snaps; {", ".join(DEVICES)}, '
