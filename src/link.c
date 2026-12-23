@@ -8,6 +8,7 @@
 #include "hotspot.h"
 #include "link.h"
 #include "ownnet.h"    /* the limits of a scan and a join, which Share Games keeps too */
+#include "wipe.h"
 
 /* A hello again while the host has not answered, and how long it has */
 #define HELLO_MS   500
@@ -489,7 +490,7 @@ bool link_host(const char *game)
 		/* Four digits, or no network: the op's word is not taken on trust */
 		if (!g_ops->code(made, sizeof made) || !link_code_typed(made, g.pass, sizeof g.pass))
 			g.pass[0] = '\0';
-		memset(made, 0, sizeof made);
+		wipe(made, sizeof made);
 	}
 	if (!g.pass[0]) {
 		fail(LINK_FAIL_NETWORK, "no code: no randomness");
@@ -503,7 +504,7 @@ bool link_host(const char *game)
 
 		link_passphrase(g.pass, wpa, sizeof wpa);
 		ok = g_ops->hotspot_start(g.ssid, wpa);
-		memset(wpa, 0, sizeof wpa);
+		wipe(wpa, sizeof wpa);
 		if (!ok) {
 			fail(LINK_FAIL_NETWORK, "the hotspot did not start");
 			return false;
@@ -608,17 +609,17 @@ bool link_join_pick(const char *typed)
 		return false;
 	}
 	link_passphrase(code, pass, sizeof pass);
-	memset(code, 0, sizeof code);
+	wipe(code, sizeof code);
 	snprintf(g.joining, sizeof g.joining, "%s", g.pick.name);
 	snprintf(g.peer, sizeof g.peer, "%s", g.pick.name);
 	g.scanning = false;
 	g.joined = true;
 	if (!g_ops->join_start(g.pick.net.ssid, g.pick.net.bssid, pass)) {
-		memset(pass, 0, sizeof pass);
+		wipe(pass, sizeof pass);
 		fail(LINK_FAIL_JOIN, "the host's network would not join");
 		return false;
 	}
-	memset(pass, 0, sizeof pass);
+	wipe(pass, sizeof pass);
 	if (g.pick.net.bssid[0])
 		fprintf(stderr, "link: joining %s on its radio %s\n", g.pick.net.ssid, g.pick.net.bssid);
 	else
