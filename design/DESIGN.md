@@ -8642,7 +8642,7 @@ Details · 30 to look up`). Up and Down go round, Left and Right stop at the
 ends. A switches the cell (covers `scraper.covers.<folder>`, videos
 `snaps.get.<folder>`, names `dl.names.<folder>` - the covers switch until
 set apart -, achievements `dl.off.ach.<folder>`); X on a cell whose files
-can go opens its More, the system's name over one row, Delete with what it
+can go opens its Details, the system's name over one row, Delete with what it
 frees, and the question comes after it; Y opens its games.
 
 **A system's games** (Y on a row): the system's name, `96 games`, a list of
@@ -13777,7 +13777,7 @@ Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
 MP4 opened on its shelf of albums, and an album was the only way to a song.
 Music now has a first page, and pages behind it, picked in the Music Player
 lab (2026-12-22): a Library, with a row for each way to browse; Up and Down
-on Now Playing for a song's two pages; X for a song's More, with its
+on Now Playing for a song's two pages; X for a song's Details, with its
 favorite inside. `src/music_screen.c`; the shelf is 11.67's, reached as Albums.
 
 **What the pages are built from.** The card's folders are still the library
@@ -13836,7 +13836,7 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   songs it has. A playlist opens as an album's page does, "Playlist" where
   the artist stands; one with no songs says "No songs yet" in its rows'
   place, its mark on a tile where a cover would be. On a playlist's page a
-  song's More has **Move Up** and **Move Down** (where a song is over or
+  song's Details have **Move Up** and **Move Down** (where a song is over or
   under it), and the cursor goes with the song. X on one of the card's own
   playlists opens the bottom menu under its name, how many songs it has on
   the line under it: **Rename Playlist** (the keyboard,
@@ -13849,10 +13849,10 @@ mark before them in **accent-ink** (the song that plays; a favorite).
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
-(Artists, Songs) and a page elsewhere; **X is the focused song's More**,
-and what is done to a song is a row of it: **Favorite** makes it one, or no
+(Artists, Songs) and a page elsewhere; **X is the focused song's Details**,
+and what is done to a song is a row of them: **Favorite** makes it one, or no
 longer one, heard as a game's favorite is (reward, back) and said in the
-pill. Y does nothing on a row of songs (2026-12-23: X is More on every
+pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
 screen, and a favorite is never a key of its own);
 SELECT opens Now Playing while something plays or is paused, and on Now
 Playing closes it back to the page (opened straight onto Now Playing, MP4
@@ -13860,12 +13860,12 @@ closes, one button in and the same button out); MENU is MP4's menu; SELECT
 with START, and a short press on POWER, lock. A on the song that plays opens
 Now Playing and does not start it over.
 
-**More** is the bottom menu (11.3, `ds_bottom_menu`; the Album's Details
+**Details** are the bottom menu (11.3, `ds_bottom_menu`; the Album's Details
 are the same part) over the page, which goes on moving under it, Now
 Playing's tape too *(my pick in the MP4 Menu lab, 2026-12-23: a panel in the
-middle until then)*. Its heading is the song; under it, who it is by and its
+middle until then)*. The heading is the song; under it, who it is by and its
 album, then, with no words, its place in what plays (for the song that
-plays), its length and its album's year where they are known. Its rows:
+plays), its length and its album's year where they are known. The rows:
 **Play Next** and
 **Add to Up Next** (left out for the song that plays), **Add to Playlist**,
 **Favorite** (Remove Favorite on one), **Remove from Playlist** on a
@@ -13881,8 +13881,8 @@ playlist has already is said and asked again. X closes what X opened. A song put
 the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
-**Now Playing** keeps its looks (11.64). On a song, X is More, with
-Favorite inside; Y is the play mode, as it was (More has a Mode row too);
+**Now Playing** keeps its looks (11.64). On a song, X is Details, with
+Favorite inside; Y is the play mode, as it was (Details have a Mode row too);
 **Up is Lyrics** and **Down
 is Up Next**: the words are over the tape and the queue under it, as pages
 on a phone. The top bar's middle says so, as a hint: the d-pad with its up
@@ -13890,14 +13890,14 @@ and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
 to the tape; from Up Next, Up on its first row, B or SELECT go back to the
 tape. The tape's style, which Up and Down stepped, is L2's and R2's on the
 tape (11.64), and MENU's Tape Style row. In Up Next A plays the focused song now, the list going on from it,
-and X opens the song's More, as on every list of songs: on a song that waits
-its first row is Remove from Up Next ("Removed from Up Next"), and it has no
-Add to Up Next; on the song that plays it is Now Playing's More, and A pauses
+and X opens the song's Details, as on every list of songs: on a song that waits
+their first row is Remove from Up Next ("Removed from Up Next"), and they have no
+Add to Up Next; on the song that plays they are Now Playing's Details, and A pauses
 and plays. A book and a video have neither page. Where X was the lock
 itself - a book's Now Playing, an album's old track list, the cover shelves -
-it opens More, what plays for its heading and **Lock Screen** for its row
+it opens Details, what plays for the heading and **Lock Screen** for the row
 (`mp4_keys`); with nothing playing there is nothing to lock over, and X says
-so with a sound. A video keeps the lock on X until it has a More of its own.
+so with a sound. A video keeps the lock on X until it has Details of its own.
 SELECT with START, MENU+L2 and POWER lock as before.
 
 **Lyrics** (`music_lyrics`, `src/lyrics.h`): the song and who it is by on
@@ -13945,12 +13945,12 @@ is in its title, or in its artist, album and title together, accents and
 case aside, the best first as Search Games ranks games. What it found is a
 list of songs as any other (`Music / Search`, the words typed under the
 cover, "Search" and the count under them): A plays the list from the song, X
-is More, Y the favorite. B on the list is the keyboard again with the words
+is Details. B on the list is the keyboard again with the words
 in it; nothing found says so (`No songs match "..."`) and asks again.
 
 **Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu, the first of its
 third group,
-and the last row of Now Playing's More. Off, 15 min, 30 min, 60 min, End of
+and the last row of Now Playing's Details. Off, 15 min, 30 min, 60 min, End of
 Song, round with Left and Right and on with A, as a ring row turns. Its
 value is the minutes it has left. When it is due the music pauses, and is
 not stopped: the song is where it was, and Auto Off turns the handheld off
@@ -13963,7 +13963,7 @@ has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
 playlists, the note its mark and its count at the end. A plays the folder's
 songs from the first and opens Now Playing; they need not be in Music too.
 They are no songs of the library: no page lists them, they are no favorite
-(Y denies), and their More has Mode and Sleep Timer alone.
+(Y denies), and their Details have Mode and Sleep Timer alone.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.
