@@ -13,7 +13,8 @@ ZYPER_TAILSCALE_LICENSE_FILES = LICENSE
 ZYPER_TAILSCALE_GOMOD = tailscale.com
 ZYPER_TAILSCALE_BUILD_TARGETS = cmd/zyper-tailscale
 
-# Its Go, for the vendoring at the download and for the build
+# Its Go, for the vendoring at the download and for the build. The proxy has
+# each module in one file; go.sum holds what is in it.
 ZYPER_TAILSCALE_DOWNLOAD_DEPENDENCIES = host-tailscale-go
 ZYPER_TAILSCALE_DEPENDENCIES = host-tailscale-go
 ZYPER_TAILSCALE_GO_ENV = \
@@ -21,9 +22,8 @@ ZYPER_TAILSCALE_GO_ENV = \
 	GOTOOLDIR="$(HOST_TAILSCALE_GO_ROOT)/pkg/tool/linux_$(call qstrip,$(BR2_PACKAGE_HOST_GO_BIN_HOST_ARCH))" \
 	GOCACHE="$(HOST_DIR)/share/tailscale-go-cache" \
 	PATH="$(HOST_TAILSCALE_GO_ROOT)/bin:$(BR_PATH)" \
+	GOPROXY=https://proxy.golang.org \
 	CGO_ENABLED=0
-# The proxy has each module in one file; go.sum holds what is in it
-ZYPER_TAILSCALE_DL_ENV = GOPROXY=https://proxy.golang.org
 
 ZYPER_TAILSCALE_SRC = /zyperos/tailnet
 define ZYPER_TAILSCALE_ADD_PROGRAM

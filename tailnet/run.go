@@ -52,6 +52,7 @@ type session struct {
 	asked   bool // the player signs in now
 	linked  bool // and a link was asked for
 	started bool
+	stopped bool // the player stopped a new sign-in, and the one before had ended
 	since   time.Time
 	broken  bool
 	refused bool
@@ -72,7 +73,7 @@ func (s *session) begin(now time.Time) {
 
 func (s *session) start(key string, now time.Time) {
 	s.since = now
-	s.refused = false
+	s.refused, s.stopped = false, false
 	s.started = true
 	s.broken = s.b.Start(s.server, key) != nil
 }
@@ -90,7 +91,17 @@ func (s *session) do(c cmd, now time.Time) {
 		s.asked, s.linked = true, false
 		s.start(c.Token, now)
 	case "cancel":
-		s.asked = false
+		// Closed, so that a phone that goes on with the link after all signs
+		// nothing in. One that was through before the stop has.
+		if s.look(now); !s.asked {
+			break
+		}
+		if s.asked = false; !s.signed {
+			s.forget()
+			break
+		}
+		s.b.Close()
+		s.started, s.stopped = false, true
 	case "refresh":
 		if s.broken {
 			s.start("", now)
@@ -114,7 +125,7 @@ func (s *session) forget() {
 	if s.started {
 		s.b.Close()
 	}
-	s.started, s.signed, s.server = false, false, ""
+	s.started, s.stopped, s.signed, s.server = false, false, false, ""
 	files, _ := os.ReadDir(s.dir)
 	for _, f := range files {
 		_ = os.RemoveAll(filepath.Join(s.dir, f.Name()))
@@ -128,6 +139,9 @@ func (s *session) status(now time.Time) status {
 }
 
 func (s *session) look(now time.Time) status {
+	if s.stopped && !s.done {
+		return status{State: ended}
+	}
 	if !s.started || s.done {
 		return status{State: needToken}
 	}

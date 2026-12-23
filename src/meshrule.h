@@ -64,6 +64,10 @@ bool meshrule_key(const char *text, char *out, size_t n);
  * is none. */
 bool meshrule_server(const char *text, char *out, size_t n);
 
+/* That the program names a server it did not name before: the page takes it
+ * then, and at no other time, so what the player typed since stays theirs. */
+bool meshrule_server_said(const mesh_status *was, const mesh_status *now);
+
 /* Where a sign-in that waits goes on: the engine's own facts, never the
  * page's. known_only is a wait's end too: the token before had ended, the
  * devices known by then connect, and the service refused the new one. */

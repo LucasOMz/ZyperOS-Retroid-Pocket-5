@@ -803,11 +803,11 @@ static bool follow(mesh_view *v)
 
 	meshd_status(&st);
 	changed = run != v->run || memcmp(&st, &v->st, sizeof st);
+	if (meshrule_server_said(&v->st, &st)) snprintf(v->server, sizeof v->server, "%s", st.server);
 	v->run = run;
 	v->st = st;
 	if (v->sel >= devices(v)) v->sel = devices(v) - 1;
 	if (v->first > v->sel) v->first = v->sel;
-	if (st.server[0]) snprintf(v->server, sizeof v->server, "%s", st.server);
 	switch (v->at) {
 	case MP_CODE:
 	case MP_OTHER:

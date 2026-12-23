@@ -128,6 +128,42 @@ func TestASignInStopped(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, signedFile)); err != nil {
 		t.Fatal("the sign-in before went with it")
 	}
+	// The phone goes on after all: nobody waits for it now
+	if f.closes != 1 {
+		t.Fatal("its link is still waited for")
+	}
+	f.l = look{State: "Running", Me: me{"pixel-2", "100.64.0.2"}}
+	want(t, s, 6, ended, "")
+	s.do(command(`{"do":"refresh"}`), at(7))
+	want(t, s, 7, ended, "")
+	// and the player signs in again
+	f.l = look{State: "NeedsLogin", Link: "https://login.tailscale.com/a/newer"}
+	s.do(command(`{"do":"link"}`), at(8))
+	want(t, s, 9, link, "")
+}
+
+func TestStoppedTooLate(t *testing.T) {
+	f, s, _ := signedIn(t)
+	f.l = look{State: "NeedsLogin"}
+	want(t, s, 1, ended, "")
+	s.do(command(`{"do":"link"}`), at(2))
+	f.l = look{State: "Running", Me: me{"pixel-2", "100.64.0.2"}}
+	s.do(command(`{"do":"cancel"}`), at(3))
+	want(t, s, 4, up, "")
+}
+
+func TestTheFirstSignInStopped(t *testing.T) {
+	f := &fake{l: look{State: "NeedsLogin", Link: "https://login.tailscale.com/a/1"}}
+	dir := t.TempDir()
+	s := newSession(f, dir)
+	s.do(command(`{"do":"link","server":"https://vpn.example.com"}`), at(0))
+	want(t, s, 1, link, "")
+	s.do(command(`{"do":"cancel"}`), at(2))
+	f.l = look{State: "Running", Me: me{"pixel-2", "100.64.0.2"}}
+	want(t, s, 3, needToken, "")
+	if files, _ := os.ReadDir(dir); len(files) != 0 {
+		t.Fatal("left on the card")
+	}
 }
 
 func TestALostServerAfterBeingUp(t *testing.T) {

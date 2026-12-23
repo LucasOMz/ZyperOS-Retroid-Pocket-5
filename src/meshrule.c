@@ -169,3 +169,8 @@ mesh_turn meshrule_turn(bool signed_in, mesh_run run, const mesh_status *s)
 	default:            return MN_WAIT;
 	}
 }
+
+bool meshrule_server_said(const mesh_status *was, const mesh_status *now)
+{
+	return now->server[0] && strcmp(was->server, now->server);
+}

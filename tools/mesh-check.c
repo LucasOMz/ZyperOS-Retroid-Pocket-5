@@ -195,6 +195,23 @@ static void keys(void)
 	}
 }
 
+/* The page keeps the server the player typed, until the program names another */
+static void server_said(void)
+{
+	mesh_status was, now;
+
+	memset(&was, 0, sizeof was);
+	memset(&now, 0, sizeof now);
+	OK(!meshrule_server_said(&was, &now), "the service's own said");
+	snprintf(now.server, sizeof now.server, "https://vpn.example.com");
+	OK(meshrule_server_said(&was, &now), "the player's own not said");
+	was = now;
+	now.state = MS_LINK;
+	OK(!meshrule_server_said(&was, &now), "the same one said again, over what was typed since");
+	now.server[0] = '\0';
+	OK(!meshrule_server_said(&was, &now), "none said, over what was typed");
+}
+
 static void carries(void)
 {
 	mesh_status s;
@@ -297,6 +314,7 @@ int main(void)
 	lines();
 	tokens();
 	keys();
+	server_said();
 	carries();
 	if (fails) {
 		printf("mesh-check: %d failed\n", fails);
