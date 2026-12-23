@@ -1460,7 +1460,7 @@ Video Snaps, Menu Music:
     corner's battery), Night Mode and Night Warmth (the warmth that choice
     gives now), Screen Colors' Look, Language (every word, as the first
     start's language step), Time Zone (the corner's clock), and a system's
-    Sort By and View and MP4's Show, Sort By and View (the shelf behind the list,
+    Sort By and View and MP4's Sort By and View (the shelf behind the list,
     on the same game).
   - *In the speaker*: UI Sounds and Audio Channels (the cursor's own click
     in that voice, through those channels), Menu Music's Volume, and its
@@ -3204,18 +3204,28 @@ library, a card's `.last` - moves to `MP4` once, at the first start, and the
 system art is `MP4` (my call, 2026-12-01: one name, inside and out). A book's and a video's places (`book.*`, `video.*`) are
 keyed by the file, not the tag, and keep their names.
 
-- **Shelf.** One card, three kinds: MENU > Show steps All, Music,
-  Audiobooks and Videos, only the kinds the card has, and is there with two
-  or more. All, where it starts (2026-11-09, "Tudo"), is every album, book and
-  video on one shelf, mixed: by Folder, the folders' names (a loose film's
-  own), or by Title; its count row is Total, and each card carries the art
-  badge (11.1) of its kind: an album, a book or a video. A film straight in
+- **Shelf.** One card, three kinds, a shelf for each: the Library's
+  Albums, Audiobooks and Videos rows open them (11.92), and a card with one
+  kind alone opens on its shelf. *(Until 1.1.3 MENU > Show stepped one shelf
+  between All, Music, Audiobooks and Videos; the Library's rows took its
+  place, my pick in the MP4 Menu lab, 2026-12-23.)* A film straight in
   `Videos/` is a card of its own and A plays it; a folder of videos lists its
   files like an album. A video's cover is a picture beside it with its name, else one of its
-  own frames (src/mp4d/cover.c). On videos, Sort By is Folder or Title and
-  there is no Album Art; Shuffle All and Album Art are on music, and on All
-  when the card has songs. MENU > View and START show the shelf in Covers,
-  Grid or List (11.67).
+  own frames (src/mp4d/cover.c). On videos, Sort By is Folder or Title.
+  MENU > View and START show the shelf in Covers, Grid or List (11.67).
+- **MENU** is MP4's menu on every MP4 screen, one order everywhere and only
+  the rows that mean something where it opens (`sys_menu_mp4_rows`,
+  src/sys_menu.h; my picks in the MP4 Menu lab, 2026-12-23), in four groups
+  with a rule between them: **Sort By** and **View**, on a shelf of covers
+  alone; **Player Look** and **Tape Style** (11.64), wherever songs are: the
+  Albums shelf, a page of a card with songs, a song's Now Playing, where
+  the two say their keys after their values (START; L2 R2 while the look is
+  Cassette); **Sleep Timer** (songs), **Repeat** (the Videos shelf and a
+  video playing), **Equalizer** and **Lock Screen**; **Album Art** and
+  **Get Lyrics** (songs, on a network) and **Rescan Folder**; and **Quit**
+  last, under its own rule. It has no count, no Show and no Shuffle All:
+  the Library has each kind's count on its row, a row for each kind and
+  Shuffle All as its last row.
 - **Video.** On Now Playing, one view, as a phone's or a TV's player
   (1.0.6; before, two views Y turned between, the smaller one giving up
   nothing to the keys but its frame): the picture as wide as the screen at
@@ -3318,12 +3328,12 @@ keyed by the file, not the tag, and keep their names.
   is dark again. A video playing stays in sight, and the bar comes over the
   picture with no panel; a video paused is a still picture, and the screen
   goes dark between as with music.
-- **Shuffle All.** MENU on the music shelf: every song on the card, the mode
+- **Shuffle All.** The Library's last row: every song on the card, the mode
   set to shuffle and kept.
-- **Player Look.** MENU on the music shelf, under Shuffle All: how Now
+- **Player Look.** MP4's MENU, wherever songs are: how Now
   Playing shows a song. Cassette is the default (since 1.1.3; Cover, the
   cover large as it always was, before); the looks are 11.64's.
-- **Repeat.** MP4's MENU on the shelves with videos (Videos, and All):
+- **Repeat.** MP4's MENU on the Videos shelf and over a video playing:
   videos' own play mode, **Off** (each once, in order, as before), **One**
   (the video playing, again and again) or **All** (its folder, round
   again), never shuffled; left and right step it round, A opens the three,
@@ -9986,8 +9996,9 @@ Diatom and in the launcher's hash, and is not done.
 
 ### 11.64 Player Looks
 
-**Player Look**, in MP4's MENU on the music shelf (and on All when the card
-has songs) under Shuffle All, is how Now Playing shows a song
+**Player Look**, the first row of MP4's MENU wherever songs are (the Albums
+shelf under its Sort By and View, a page of the Library, a song's Now
+Playing), is how Now Playing shows a song
 (src/mp4look.h, src/nowplaying_looks.c). **Cassette** is the default
 (`MP4L_DEFAULT`, since 1.1.3; Cover before); **Cover**, the cover large as
 it always was, **Vinyl**, **Classic** and **Spectrum** beside it. A opens the list, its picture the look under the
@@ -10038,9 +10049,16 @@ running and its bars moving. Left and Right step it round. Kept as
   cells gone, scuffs, scratches and dust, at Medium, seeded by the album's
   name so an album keeps its wear). A tape keeps its own colors, as a cover
   does. A opens the list, its picture the tape in that style playing; Left
-  and Right step it; Up and Down on Now Playing step it too, its name in a
-  pill at the top for **hold-short**, in over **quick**, out over
-  **fade-out**. Kept as `mp4.tape`. A and a track change play the tape's
+  and Right step it; **L2 and R2 on a song's Now Playing step it too**, R2
+  the next and L2 the one before, round, one press one style (no repeat),
+  its name in a pill at the top for **hold-short**, in over **quick**, out
+  over **fade-out** *(my pick in the MP4 Menu lab, 2026-12-23; Up and Down
+  stepped it until they became Lyrics and Up Next, 11.92)*. They are the
+  style of a look that has several: on a look with one style, on a book and
+  on a video they are denied. MENU's Tape Style row says the two keys after
+  its value over a song's Now Playing while the look is Cassette, as Player
+  Look says START. On the home and the shelves L2 and R2 are the song
+  before and after (11.4); here L1 and R1 have the track. Kept as `mp4.tape`. A and a track change play the tape's
   click (tape-key, tape-wind) with the voice's sound; no hiss.
 - **The pixel art** (src/pixtape.h), drawn by code as the home's
   placeholders are: one dark outline cell round each part, a light row
@@ -10414,7 +10432,7 @@ pressed a moment before SELECT locks without turning anything first
 (src/mp4lock.h's mp4chord; check-mp4lock, and check-mp4views on the real
 launcher).
 
-- **The heading** is **MP4 / Music**, the kind Show shows, as a games shelf
+- **The heading** is **MP4 / Music**, the kind the shelf holds, as a games shelf
   names the folder it is in (MP4 alone when the card has one kind); the
   focused album's fact is its artist (an author, a series), where a
   Favorites game's system is - a finished book says **Finished** there,
@@ -13401,8 +13419,9 @@ their numbers when every one has one, else in the folder's order; Singles'
 songs are each by their own artist. **No page waits for the index**: a song
 it does not have yet is its file's name with no length.
 
-**The Library** (`MP4 / Library`) is MP4's front on a card with music; a
-card of books or videos alone opens on their shelf as before. The List
+**The Library** (`MP4 / Library`) is MP4's front on a card with music, and
+on one with books and videos and no music, whose two kinds are its rows; a
+card of books alone or videos alone opens on their shelf as before. The List
 view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
 a word each with its count at the end, in this order and only those the card
 has: **Now Playing** while something plays or is paused, **Playlists**,
@@ -13483,8 +13502,8 @@ is Up Next**: the words are over the tape and the queue under it, as pages
 on a phone. The top bar's middle says so, as a hint: the d-pad with its up
 and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
 to the tape; from Up Next, Up on its first row, B or SELECT go back to the
-tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
-alone. In Up Next A plays the focused song now, the list going on from it,
+tape. The tape's style, which Up and Down stepped, is L2's and R2's on the
+tape (11.64), and MENU's Tape Style row. In Up Next A plays the focused song now, the list going on from it,
 and X opens the song's More, as on every list of songs: on a song that waits
 its first row is Remove from Up Next ("Removed from Up Next"), and it has no
 Add to Up Next; on the song that plays it is Now Playing's More, and A pauses
@@ -13543,7 +13562,8 @@ cover, "Search" and the count under them): A plays the list from the song, X
 is More, Y the favorite. B on the list is the keyboard again with the words
 in it; nothing found says so (`No songs match "..."`) and asks again.
 
-**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu under Shuffle All,
+**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu, the first of its
+third group,
 and the last row of Now Playing's More. Off, 15 min, 30 min, 60 min, End of
 Song, round with Left and Right and on with A, as a ring row turns. Its
 value is the minutes it has left. When it is due the music pauses, and is

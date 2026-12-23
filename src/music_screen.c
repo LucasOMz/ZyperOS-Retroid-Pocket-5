@@ -409,7 +409,7 @@ static mp4_exit page_run(app *a, mpage *p)
 			continue;
 		}
 		if (a->in.pressed[IN_MENU]) {
-			got = mp4_menu(a);
+			got = mp4_menu(a, SMP_PAGE);
 			if (got == MP4_CLOSE) { how = MP4_CLOSE; break; }
 			if (after(a, got, &how)) break;
 			mp4_input_reset();
@@ -2001,7 +2001,7 @@ mp4_exit music_lyrics(app *a)
 			continue;
 		}
 		if (a->in.pressed[IN_MENU]) {
-			got = mp4_menu(a);
+			got = mp4_menu(a, SMP_PAGE);
 			if (got != MP4_BACK) { how = got; break; }
 			mp4_input_reset();
 			dirty = true;

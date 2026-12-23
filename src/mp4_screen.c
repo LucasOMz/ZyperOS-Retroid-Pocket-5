@@ -545,7 +545,7 @@ static mp4_exit mp4_tracks(app *a, int album, bool now)
 		/* After a rescan `al` is gone with the old library: not one more
 		 * frame from it. */
 		if (a->in.pressed[IN_MENU]) {
-			how = mp4_menu(a);
+			how = mp4_menu(a, SMP_SHELF);
 			if (how != MP4_BACK) break;
 			continue;
 		}
@@ -877,7 +877,7 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 			 * Folder rebuilds it, so it is found again either way. */
 			sysview *nv;
 
-			if (mp4_menu(a) == MP4_CLOSE) { left = MP4_CLOSE; break; }
+			if (mp4_menu(a, SMP_SHELF) == MP4_CLOSE) { left = MP4_CLOSE; break; }
 			if (!(nv = mp4_shelf_refind(a))) { left = MP4_REBUILT; break; }
 			v = nv;
 		}
@@ -915,8 +915,10 @@ mp4_exit mp4_shelf_kind(app *a, ml_kind kind)
 	return mp4_shelf_run(a, false, (int)kind);
 }
 
-/* MP4's front: the Library on a card with music (src/music_screen.h); on
- * one with books or videos alone, their shelf, as it always was */
+/* MP4's front: the Library (src/music_screen.h) on a card with music, and
+ * on one with more than one kind, whose kinds are its rows - there is no
+ * Show row to change a shelf's kind (the MP4 Menu lab, 2026-12-23); on a
+ * card with books alone or videos alone, their shelf, as it always was */
 static void mp4_front(app *a, bool now)
 {
 	const screen_id prev_screen = a->screen;
@@ -924,7 +926,7 @@ static void mp4_front(app *a, bool now)
 	int i;
 
 	g_mp4_up++;
-	if (ml_count_kind(&g_mp4, ML_MUSIC) > 0) {
+	if (ml_count_kind(&g_mp4, ML_MUSIC) > 0 || mp4_kinds() > 1) {
 		/* MP4 is the system in front for as long as the Library is, as it
 		 * is on its shelf (mp4_shelf_run): MENU on a page of the Library
 		 * is MP4's menu, whatever system SELECT was pressed on */

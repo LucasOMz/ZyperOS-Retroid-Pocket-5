@@ -1728,18 +1728,40 @@ ml_kind mp4_kind_shown(void)
 
 bool mp4_books_shown(void) { return mp4_kind_shown() == ML_BOOKS; }
 
-/* The kind MP4's menu has the rows of (sys_menu_mp4_rows): the shelf's,
- * but All on a card with no songs has the videos' - no Shuffle All, no Album
- * Art - as sys_menu_build makes of the same facts */
-int mp4_rows_kind(void)
+/* What MP4's menu has rows for, where it is open (sys_menu_mp4_rows): on a
+ * shelf, the kind it shows; on a page of the Library, the songs' rows when
+ * the card has songs; over Now Playing, what plays. */
+void mp4_menu_facts(int *place, bool *music, bool *videos)
 {
-	ml_kind k = mp4_kind_shown();
+	const sm_mp4_place at = mp4_menu_place();
+	const ml_kind k = mp4_kind_shown();
+	const bool songs = ml_count_kind(&g_mp4, ML_MUSIC) > 0;
 
-	return k == ML_ALL && !ml_count_kind(&g_mp4, ML_MUSIC) ? ML_VIDEOS : k;
+	*place = at;
+	if (at == SMP_NOW) {
+		*videos = mp4c_is_videos();
+		*music = !*videos && !mp4c_is_book();
+	} else if (at == SMP_PAGE) {
+		*music = songs;
+		*videos = false;
+	} else {
+		*music = k == ML_MUSIC || (k == ML_ALL && songs);
+		*videos = k == ML_VIDEOS || k == ML_ALL;
+	}
 }
 
-/* How many kinds the card has: Show is in the menu only when it is two or
- * more. */
+int mp4_menu_rows(sm_mp4_row *out)
+{
+	int place;
+	bool music, videos;
+
+	mp4_menu_facts(&place, &music, &videos);
+	return sys_menu_mp4_rows((sm_mp4_place)place, music, videos,
+	                          !plat_has_wifi() && !net_internet(NULL), out);
+}
+
+/* How many kinds the card has: the Library is MP4's front when it is two
+ * or more, or one of them is music. */
 int mp4_kinds(void)
 {
 	int k, n = 0;
@@ -6443,7 +6465,7 @@ static int menu_rows_widest(app *a)
 		bool own  = mp4 || a->view[i].owner;
 		/* Screenshots' Sort By and View are its first two (SM_SHOT_ROWS) */
 		bool shots = i == shelf_shots_at(a);
-		int  srow = shots ? 0 : own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
+		int  srow = shots ? 0 : own ? 1 : sm_pos(a, i, SM_SORT), lookrow = -1;
 		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
 		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
 		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
@@ -6469,31 +6491,26 @@ static int menu_rows_widest(app *a)
 		}
 		if (mp4) {
 			sm_mp4_row ids[SM_MP4_ROWS];
-			int nn = sys_menu_mp4_rows(mp4_rows_kind(), mp4_kinds() > 1,
-			                            !plat_has_wifi() && !net_internet(NULL), ids);
+			int nn = mp4_menu_rows(ids);
 
 			for (k = 0; k < nn; k++) {
 				if (ids[k] == SMM_SORT) srow = k;
-				if (ids[k] == SMM_SHOW) show = k;
 				if (ids[k] == SMM_LOOK) lookrow = k;
 			}
-			/* The longer of Show's two values, so turning it over does not
-			 * change the menu's width under the cursor. */
-			if (show >= 0) {
-				int mw;
-
-				rows[show].value = "Audiobooks";
-				mw = menu_measure(rows, n, heading);
-				if (mw > w) w = mw;
-			}
-			/* And Player Look's each look, for the same reason */
+			/* Player Look at each look, so turning it over does not change
+			 * the menu's width under the cursor; with the key after it where
+			 * the row says one (over a song's Now Playing) */
 			if (lookrow >= 0 && bufs.choice[lookrow].labels) {
 				const char *keep = rows[lookrow].value;
 
 				for (k = 0; k < bufs.choice[lookrow].n; k++) {
 					int mw;
 
-					rows[lookrow].value = bufs.choice[lookrow].labels[k];
+					const char *key = keep ? strstr(keep, MENU_PARTNER_MARK) : NULL;
+					char with[96];
+
+					snprintf(with, sizeof with, "%s%s", bufs.choice[lookrow].labels[k], key ? key : "");
+					rows[lookrow].value = with;
 					mw = menu_measure(rows, n, heading);
 					if (mw > w) w = mw;
 				}

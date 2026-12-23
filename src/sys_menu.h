@@ -255,79 +255,50 @@ typedef enum { SMC_GAMES, SMC_RANDOM, SMC_SORT, SMC_VIEW, SMC_RENAME, SMC_REMOVE
  * how many */
 int sys_menu_coll_rows(bool inside, sm_coll_row *out);
 
-/* What MP4's shelf menu is: how many
- * albums, Show - music, audiobooks or videos, the kinds its one shelf holds -
- * Shuffle All on music, every song on the card in a random order (
- * 2026-11-05) - Sort By - by artist or by album, its own
- * two orders, where a console's shelf has four - Album Art to fetch covers for
- * the albums that have none or only a small one, and Rescan Folder for music
- * copied onto the card while the Brick was on. MP4 has no core, no ROM folder
- * and no display mode. Album order was Eric's, 2026-09-19; Show, 2026-09-27.
+/* MP4's menu, MENU on every MP4 screen: one order everywhere, and only the
+ * rows that mean something where it opens (my picks in the MP4 Menu lab,
+ * 2026-12-23; until then it was the album shelf's menu on every page, with a
+ * count, Show and Shuffle All that the Library took over). Four groups, a
+ * rule between them:
  *
- * On books the count is Books, Sort By is by author or title, and Album Art is
- * not there: MusicBrainz knows records. Show is there only when the card has
- * both kinds, since with one there is nothing to choose between. So the rows
- * move, and which one is where is sys_menu_mp4_rows's to say.
+ * Sort By and View, on a shelf of covers alone: its order - by artist or by
+ * album, by author or title for books, Folder and Title for videos - and its
+ * Covers, Grid or List, START's turn of it there (DESIGN.md 11.67).
  *
- * Videos are like books there: no Album Art, and the orders their own
- * (Folder and Title).
+ * Player Look and Tape Style, wherever songs are: how Now Playing draws a
+ * song (src/mp4look.h, DESIGN.md 11.64), each a list showing the choice
+ * under the cursor, playing. Tape Style is live only while the look is
+ * Cassette. Over a song's Now Playing the two say their keys after their
+ * values, START and L2 R2, which turn them there.
  *
- * All - every kind on one shelf, where Show starts since 2026-11-09 - has
- * the videos' orders, counts All, and has Shuffle All and Album Art when the
- * card has songs, which are the two rows' only business.
+ * Sleep Timer (songs: Off, 15, 30 or 60 minutes or End of Song, its value
+ * the minutes it has left, DESIGN.md 11.92), Repeat (videos' own play mode:
+ * Off, One or All, on the Videos shelf and over a video), Equalizer (MENU's
+ * row and page) and Lock Screen (the pocket lock: live while something
+ * plays, and saying so when nothing does).
  *
- * Lock Screen is the pocket lock, the way to find it without knowing X:
- * live while something plays, and saying so when nothing does.
+ * Album Art and Get Lyrics, wherever songs are and gone with no Wi-Fi at
+ * all, and Rescan Folder for what was copied onto the card while the
+ * handheld was on.
  *
- * Player Look, under Shuffle All where the songs are: how Now Playing draws
- * a song (src/mp4look.h, DESIGN.md 11.64, 2026-11-19), its list showing the
- * look under the cursor, playing.
- *
- * Repeat, on the shelves with videos (Videos, and All), is videos' own play
- * mode: Off (in order, as before), One (the video playing, again and again)
- * or All (its folder, round again), never shuffled; kept like music's mode,
- * whose Y on Now Playing it leaves alone (2026-11-19: loop playback, a film
- * left playing as a decoration). Its marks are music's, in the video's
- * controls. Auto Off waits while something plays, so a loop keeps the screen
- * on as long as it plays.
- *
- * Quit, the last row on every MP4 shelf, leaves MP4 for the screen it was
- * opened from, as the in-game menu's Quit leaves a game, and X does it from
- * any row (its glyph at the row's right, MENU_KEY_X). It leaves as SELECT
- * does: what plays keeps playing, behind the home, as music does
- * (2026-11-18: a way to quit in MP4's menu, as games have, with the
- * shortcut too).
- *
- * Equalizer, over Lock Screen on every kind: the same row and page as
- * MENU's, there while music or a video plays (2026-11-19).
- *
- * Tape Style, under Player Look wherever it is: the Cassette look's tape
- * (src/mp4look.h, Pinstripe by default), live only while the look is Cassette
- * (my pick in the Tape Styles lab, 2026-11-23).
- *
- * Sleep Timer, under Shuffle All and on the same shelves (DESIGN.md 11.92):
- * Off, 15, 30 or 60 minutes or End of Song, round either way and with A; its
- * value the minutes it has left.
- *
- * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.92): the
- * words of the songs that have none, over Wi-Fi; gone with no Wi-Fi at all,
- * as Album Art is.
- *
- * View, under Sort By on every kind: the shelf's Covers, Grid or List, as a
- * system's View row, START's turn of it on the shelf (DESIGN.md 11.67); no
- * Video, which plays a game's snap. */
-typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM_LOCK, SMM_ART,
-               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE, SMM_LYRICS, SMM_SLEEP } sm_mp4_row;
-#define SM_MP4_ROWS 15
+ * Quit, the last row, leaves MP4 for the screen it was opened from, as the
+ * in-game menu's Quit leaves a game, and X does it from any row (its glyph
+ * at the row's right, MENU_KEY_X). What plays keeps playing. */
+typedef enum { SMM_RULE, SMM_SORT, SMM_VIEW, SMM_LOOK, SMM_TAPE, SMM_SLEEP, SMM_REPEAT, SMM_EQ,
+               SMM_LOCK, SMM_ART, SMM_LYRICS, SMM_RESCAN, SMM_QUIT } sm_mp4_row;
+#define SM_MP4_ROWS 16
 
-/* MP4's rows in order, for the kind its shelf shows - 0 music, 1 books,
- * 2 videos, mp4lib.h's ml_kind, and 3 all of them with music among them
- * (all of them with no music has the videos' rows) - and
- * whether the card has more than one kind. Returns how many. The build and
- * the key handler both ask this, so the two cannot disagree about what row 2
- * is. no_wifi: no radio and no other way out (a phone's tethering), so no
- * Album Art row. */
-int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
+/* Where MP4's menu opens: over a shelf of covers (Albums, Audiobooks,
+ * Videos), over a page of the Library, or over Now Playing */
+typedef enum { SMP_SHELF, SMP_PAGE, SMP_NOW } sm_mp4_place;
+
+/* MP4's rows in order, a rule (SMM_RULE) between the groups. `music`: the
+ * songs' rows belong here - the Albums shelf, a page of a card with songs,
+ * a song's Now Playing; `videos`: Repeat does - the Videos shelf, a video
+ * playing. no_wifi: no radio and no other way out (a phone's tethering), so
+ * no Album Art and no Get Lyrics. Returns how many. The build and the key
+ * handler both ask this, so the two cannot disagree about what row 2 is. */
+int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi, sm_mp4_row *out);
 
 /* 40: the ZyperOS menu reached 24 with Developer Mode, Random Game made 25,
  * and the two USB rows (USB Device, USB Accessories) 29 in all; 1.0.5's
@@ -411,8 +382,9 @@ typedef struct {
 	bool mp4_books;         /* and it shows books rather than music */
 	bool mp4_videos;        /* or videos */
 	bool mp4_all;           /* or every kind, mixed (ML_ALL) */
-	bool mp4_songs;         /* and the card has music, for All's rows */
-	bool mp4_both;          /* and the card has more than one kind */
+	int  mp4_place;         /* where the menu opened, an sm_mp4_place */
+	bool mp4_music;         /* and the songs' rows belong there */
+	bool mp4_vids;          /* and Repeat does */
 	bool mp4_playing;       /* and music is playing, so it can lock */
 	const char *mp4_look;   /* Player Look's value: the look that is on */
 	const char *mp4_tape;   /* Tape Style's value: the style that is on */

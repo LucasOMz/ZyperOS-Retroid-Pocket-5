@@ -1207,19 +1207,6 @@ ko = 폴더 다시 검색
 
 # ---- MP4's shelf menu (music, audiobooks, videos) ---------------------------
 
-[sysmenu.mp4_books]
-note = MP4's menu: how many books the shelf has
-en = Books
-zh-Hans = 书籍
-es = Libros
-pt-BR = Livros
-fr = Livres
-de = Hörbücher
-ja = 本
-it = Libri
-vi = Sách
-ko = 책
-
 [sysmenu.mp4_videos]
 note = MP4's menu: how many videos; also Show's value
 en = Videos
@@ -1246,19 +1233,6 @@ it = Album
 vi = Album
 ko = 앨범
 
-[sysmenu.mp4_show]
-note = MP4's menu row: which kind of the card's files the shelf shows
-en = Show
-zh-Hans = 显示
-es = Mostrar
-pt-BR = Mostrar
-fr = Afficher
-de = Anzeigen
-ja = 表示
-it = Mostra
-vi = Hiển thị
-ko = 표시
-
 [sysmenu.mp4_all]
 note = Show's value: every kind of the card's files on one shelf, albums, audiobooks and videos mixed
 en = All
@@ -1271,19 +1245,6 @@ ja = すべて
 it = Tutto
 vi = Tất cả
 ko = 모두
-
-[sysmenu.mp4_total]
-note = MP4's menu, when Show is All: how many albums, audiobooks and videos there are together
-en = Total
-zh-Hans = 总计
-es = Total
-pt-BR = Total
-fr = Total
-de = Gesamt
-ja = 合計
-it = Totale
-vi = Tổng cộng
-ko = 전체
 
 [sysmenu.mp4_audiobooks]
 note = Show's value

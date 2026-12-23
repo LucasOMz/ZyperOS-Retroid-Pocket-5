@@ -2707,18 +2707,20 @@ on, and keeps them on the card beside the covers; until a song is read it
 shows by its file's name. A song with no tags keeps its file's and its
 folders' names, as before.
 
-MENU, anywhere in MP4, has the album count, Show,
-Sort By, Album Art and Get Lyrics (below), and Rescan Folder for music copied on while the
-Brick was running.
+MENU, anywhere in MP4, opens MP4's menu, with the rows that fit where you
+are. **Player Look** and **Tape Style** come first wherever there are songs,
+then **Sleep Timer**, **Equalizer** and **Lock Screen**, then **Album Art**
+and **Get Lyrics** (below) and **Rescan Folder** for music copied on while
+the Brick was running, and **Quit** last. On a shelf of covers (Albums,
+Audiobooks, Videos) **Sort By** and **View** are over them, and **Repeat**
+is there for videos.
 
-**Show** is `All` to start with: your albums, books and videos on one shelf,
-mixed, its count in MENU as the Total. It switches the shelf to music,
-audiobooks or videos alone, and is there only when the card has more than one
-of them. MP4 opens on whichever you left it on, except that SELECT with
-something playing that the shelf does not show lands on that kind, on what is
-playing.
+Your albums, audiobooks and videos each have a shelf of their own, a row of
+the Library. A card with only audiobooks, or only videos, opens on its
+shelf.
 
-**Shuffle All** plays every song on the card in a random order.
+**Shuffle All**, the Library's last row, plays every song on the card in a
+random order.
 
 **Player Look** changes how Now Playing shows a song: **Cover**, the album's
 cover large; **Cassette**, the look a new card starts with, a pixel-art tape that fills the screen, whose reels turn with the
@@ -2736,19 +2738,19 @@ own screen.
 **Tape Style**, under Player Look while it is Cassette, picks the tape:
 **Pinstripe** (to start with), **Cover Band**, **Ferric**, **Metal**,
 **Clear**, **Red** or **Worn**. A opens the list with the tape playing in its
-picture, and Up and Down on Now Playing step round them.
+picture, and L2 and R2 on a song's Now Playing step round them: R2 the next
+tape, L2 the one before.
 
 **View** shows the shelf as **Covers**, the covers in a row as it always
 was, as a **Grid** of covers, or as a **List** of names with the cover beside
 it, the way a game shelf's View does. START on the shelf turns between them,
-Covers to Grid to List. On All, each album, book or video is marked with
-what it is in every view.
+Covers to Grid to List.
 
 **Sort By** puts the shelf in order by artist, the way the folders are, or by
 album title, two of the same title going in their artists' order. The jump
-goes by the initial of whichever it is: an artist's, or an album's. On `All`
-the two are Folder, every album, book and series by the name of the folder
-it is in (a film on its own by its own name), and Title.
+goes by the initial of whichever it is: an artist's, or an album's. Audiobooks
+go by author or by title; videos by Folder, each film or series by the name
+of the folder it is in (a film on its own by its own name), or by Title.
 
 **SELECT** opens MP4 from anywhere that is not a running game: the
 shelf, every menu, and the in-game menu, where the game waits paused

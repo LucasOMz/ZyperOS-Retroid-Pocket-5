@@ -10,6 +10,7 @@
 #include "mp4lock.h"
 #include "mp4c.h"
 #include "platform.h"
+#include "sys_menu.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -26,10 +27,9 @@ unsigned np_draw(app *a, const mu_now *mn, const char *next);
 /* Now Playing drawn in the look that is on (src/nowplaying_looks.h) */
 unsigned np_draw_now(app *a, const mu_now *mn, const char *next);
 
-/* MENU's Lock Screen and Shuffle All, asked from MP4's menu; whether a lock
- * can happen here */
+/* MENU's Lock Screen, asked from MP4's menu; whether a lock can happen
+ * here */
 void mp4_ask_lock(void);
-void mp4_ask_shuffle(void);
 /* Every song on the card, shuffled, playing; false with none */
 bool mp4_shuffle_all(void);
 /* MENU's Quit (or X there): MP4 closes after its menu */
@@ -53,8 +53,10 @@ bool mp4_keys_chord(app *a);
  * on), else NULL: MENU+L2 there locks over it, live */
 bool mp4_up(void);
 const mk_live *mp4_live(void);
-/* MP4's menu, from Now Playing and the shelf */
-mp4_exit mp4_menu(app *a);
+/* MP4's menu, over a shelf, a page of the Library or Now Playing, and
+ * where it is open while it is (SMP_SHELF with none) */
+mp4_exit mp4_menu(app *a, sm_mp4_place place);
+sm_mp4_place mp4_menu_place(void);
 
 /* A frame of the video player, its controls and the header at k (0 hidden,
  * 1 shown) and the picture `grow` of the way to the whole screen (with the
