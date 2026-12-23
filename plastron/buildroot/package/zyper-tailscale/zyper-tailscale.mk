@@ -21,7 +21,7 @@ ZYPER_TAILSCALE_GO_ENV = \
 	GOROOT="$(HOST_TAILSCALE_GO_ROOT)" \
 	GOTOOLDIR="$(HOST_TAILSCALE_GO_ROOT)/pkg/tool/linux_$(call qstrip,$(BR2_PACKAGE_HOST_GO_BIN_HOST_ARCH))" \
 	GOCACHE="$(HOST_DIR)/share/tailscale-go-cache" \
-	PATH="$(HOST_TAILSCALE_GO_ROOT)/bin:$(BR_PATH)" \
+	PATH="$(HOST_TAILSCALE_GO_ROOT)/bin":$(BR_PATH) \
 	GOPROXY=https://proxy.golang.org \
 	CGO_ENABLED=0
 
