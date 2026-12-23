@@ -430,6 +430,8 @@ LAYOUT = [
     ("rows-lead-gap",   20,  "...and from it, or from a row's number, to the name"),
     ("rows-plate-out",  24,  "A page's rows: the focus plate past the words at each side, as the List view's"),
     ("music-cover",     320, "MP4's album page: the cover beside its songs"),
+    ("video-thumb",     100, "MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height"),
+    ("video-pane",      352, "MP4's show page: the picture beside its episodes, 16:9"),
 ]
 
 # ---- elevation -----------------------------------------------------------------

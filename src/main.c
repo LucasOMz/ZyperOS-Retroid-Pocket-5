@@ -124,6 +124,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "video_screen.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -2194,6 +2195,7 @@ static void mp4_setup(bool shot, bool route, const char *mode)
 	mp4c_init(shot ? "" : bin, P_CARD);
 	mp4c_on_before_heard(route ? aout_before_mp4 : NULL);
 	mp4c_names_by(mp4_track_names);
+	mp4c_titles_by(video_title);
 	/* The play mode the player left it in. */
 	db_get_str(db_dev(), "mp4.mode", m, sizeof m, "in order");
 	if (mode) snprintf(m, sizeof m, "%s", mode);

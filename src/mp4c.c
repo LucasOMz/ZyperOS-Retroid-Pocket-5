@@ -223,13 +223,28 @@ static int connected(void)
 	return 0;
 }
 
+static bool (*g_title_fn)(const char *track, char *title, size_t n);
+
+void mp4c_titles_by(bool (*fn)(const char *track, char *title, size_t n)) { g_title_fn = fn; }
+
+/* A video's title as the library has it; false for anything else */
+static bool video_title_of(const char *q, char *title, size_t n)
+{
+	return g_videos && g_title_fn && q && g_title_fn(q, title, n);
+}
+
+void mp4c_name_of(const char *q, char *title, size_t n)
+{
+	if (!video_title_of(q, title, n))
+		ml_track_name(strrchr(q, '/') ? strrchr(q, '/') + 1 : q, title, (int)n);
+}
+
 /* What Now Playing shows of track `q`, the queue's current, before the
  * daemon has said a word of it: its file's name until META, the queue's
  * names, where it starts */
 static void now_for(const char *q)
 {
-	ml_track_name(strrchr(q, '/') ? strrchr(q, '/') + 1 : q,
-	              g_now.title, sizeof g_now.title);
+	mp4c_name_of(q, g_now.title, sizeof g_now.title);
 	if (g_names_each && g_names_fn) {
 		g_names_fn(q, g_now.artist, sizeof g_now.artist, g_now.album, sizeof g_now.album);
 	} else {
@@ -405,13 +420,19 @@ static void event(const char *line)
 			if (i + 1 > g_nch) g_nch = i + 1;
 		}
 	} else if (!strncmp(line, "META", 4)) {
+		int cur;
+
 		/* The CHAPTER lines follow, and are this file's alone. */
 		g_nch = 0;
 		/* The file's own tags win where it has them; the folder names stand
 		 * in where it does not, which on this card is the artist almost
 		 * every time - the rips carry an album tag and no artist one. */
 		field(line, "title", v, sizeof v);
-		if (v[0]) snprintf(g_now.title, sizeof g_now.title, "%s", v);
+		/* The queue's own word for the track: META comes before the STATE
+		 * that says it plays, and until then mp4c_path has none */
+		cur = muq_current(&g_order);
+		if (v[0] && !video_title_of(cur >= 0 && cur < g_qn ? g_q[cur] : NULL, g_now.title, sizeof g_now.title))
+			snprintf(g_now.title, sizeof g_now.title, "%s", v);
 		field(line, "artist", v, sizeof v);
 		if (v[0]) snprintf(g_now.artist, sizeof g_now.artist, "%s", v);
 		field(line, "album", v, sizeof v);

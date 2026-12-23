@@ -1224,3 +1224,61 @@ ja = 下へ移動
 it = Sposta giù
 vi = Chuyển xuống
 ko = 아래로 이동
+
+[mp4.episode_n]
+note = An episode with no title of its own, as its row's name and beside its picture: %d is its number. Title Case
+en = Episode %d
+zh-Hans = 第 %d 集
+es = Episodio %d
+pt-BR = Episódio %d
+fr = Épisode %d
+de = Folge %d
+ja = 第 %d 話
+it = Episodio %d
+vi = Tập %d
+ko = %d화
+
+[mp4.season_n]
+note = A season's tab on a show's page: %d is its number. Title Case
+en = Season %d
+zh-Hans = 第 %d 季
+es = Temporada %d
+pt-BR = Temporada %d
+fr = Saison %d
+de = Staffel %d
+ja = シーズン %d
+it = Stagione %d
+vi = Mùa %d
+ko = 시즌 %d
+
+[mp4.specials]
+note = The tab of a show's special episodes, the ones in no season. Title Case
+en = Specials
+zh-Hans = 特别篇
+es = Especiales
+pt-BR = Especiais
+fr = Spéciaux
+de = Specials
+ja = スペシャル
+it = Speciali
+vi = Tập đặc biệt
+ko = 스페셜
+
+[mp4.n_episodes]
+note = A count at a show's row's end or beside its picture: how many episodes. %d is the number
+en.one = %d episode
+en.other = %d episodes
+zh-Hans = %d 集
+es.one = %d episodio
+es.other = %d episodios
+pt-BR.one = %d episódio
+pt-BR.other = %d episódios
+fr.one = %d épisode
+fr.other = %d épisodes
+de.one = %d Folge
+de.other = %d Folgen
+ja = %d 話
+it.one = %d episodio
+it.other = %d episodi
+vi = %d tập
+ko = 에피소드 %d개

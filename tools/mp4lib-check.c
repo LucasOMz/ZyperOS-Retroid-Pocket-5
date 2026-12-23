@@ -357,7 +357,7 @@ static void videos(void)
 {
 	char c[300], img[600], want[600];
 	ml_lib l;
-	int out[8], film, eps, s1, n, i;
+	int out[8], film, eps, office, n, i;
 
 	printf("a card's Videos\n");
 	dir("vcard");
@@ -388,13 +388,17 @@ static void videos(void)
 	      ml_count_kind(&l, ML_BOOKS), ml_count_kind(&l, ML_VIDEOS));
 	film = album_named(&l, "John Mayer - Where the Light Is");
 	eps  = album_named(&l, "Planet Earth");
-	s1   = album_named(&l, "Season 1");
-	CHECK(film >= 0 && eps >= 0 && s1 >= 0 && album_named(&l, "Another Film") >= 0,
-	      "films by their file, series and seasons by their folder");
-	if (film < 0 || eps < 0 || s1 < 0) { ml_free(&l); return; }
+	office = album_named(&l, "The Office");
+	CHECK(film >= 0 && eps >= 0 && office >= 0 && album_named(&l, "Another Film") >= 0,
+	      "films by their file, shows by their folder, none by its season's");
+	if (film < 0 || eps < 0 || office < 0) { ml_free(&l); return; }
 	CHECK(l.albums[film].solo && l.albums[film].n == 1 && !l.albums[eps].solo &&
 	      l.albums[eps].n == 2 && l.albums[film].kind == ML_VIDEOS && !l.albums[film].book,
-	      "a film is a solo album of one; the series is not");
+	      "a film is a solo album of one; the show is not");
+	CHECK(l.albums[eps].show && l.albums[office].show && !l.albums[film].show &&
+	      l.tracks[l.albums[office].first].season == 1 && l.tracks[l.albums[office].first].episode == 1 &&
+	      !strcmp(l.tracks[l.albums[office].first].name, "Pilot"),
+	      "The Office: season 1, episode 1, Pilot");
 	CHECK(!strcmp(l.tracks[l.albums[film].first].path,
 	              "Videos/John Mayer - Where the Light Is.mp4"),
 	      "a film's path: %s", l.tracks[l.albums[film].first].path);
@@ -408,7 +412,7 @@ static void videos(void)
 	CHECK(n == 2, "the films are under one artist with no name: %d", n);
 
 	n = ml_shelf_order_kind(&l, ML_BY_ALBUM, ML_VIDEOS, out);
-	CHECK(n == 4 && out[0] == album_named(&l, "Another Film") && out[3] == s1,
+	CHECK(n == 4 && out[0] == album_named(&l, "Another Film") && out[3] == office,
 	      "the video shelf by title: %d", n);
 	CHECK(!strcmp(ml_order_label_kind(ML_BY_ARTIST, ML_VIDEOS), "Folder") &&
 	      !strcmp(ml_order_label_kind(ML_BY_ALBUM, ML_VIDEOS), "Title"),
@@ -419,11 +423,11 @@ static void videos(void)
 	CHECK(ml_count_kind(&l, ML_ALL) == 5, "All counts every album: %d", ml_count_kind(&l, ML_ALL));
 	n = ml_shelf_order_kind(&l, ML_BY_ARTIST, ML_ALL, out);
 	CHECK(n == 5 && out[0] == album_named(&l, "Another Film") &&
-	      out[1] == album_named(&l, "Parklife") && out[2] == film && out[3] == eps && out[4] == s1,
+	      out[1] == album_named(&l, "Parklife") && out[2] == film && out[3] == eps && out[4] == office,
 	      "All by folder: Another Film, Blur's Parklife, John Mayer, Planet Earth, The Office");
 	n = ml_shelf_order_kind(&l, ML_BY_ALBUM, ML_ALL, out);
 	CHECK(n == 5 && out[0] == album_named(&l, "Another Film") && out[1] == film &&
-	      out[2] == album_named(&l, "Parklife") && out[3] == eps && out[4] == s1,
+	      out[2] == album_named(&l, "Parklife") && out[3] == eps && out[4] == office,
 	      "All by title, the album among the films");
 	CHECK(!strcmp(ml_order_label_kind(ML_BY_ARTIST, ML_ALL), "Folder") &&
 	      !strcmp(ml_order_label_kind(ML_BY_ALBUM, ML_ALL), "Title"),
@@ -445,6 +449,131 @@ static void videos(void)
 	ml_free(&l);
 }
 
+/* A show's episodes in their order as one line: "1.1 Pilot|1.2 ..." */
+static const char *watched(const ml_lib *l, int al)
+{
+	static char s[1200];
+	size_t o = 0;
+	int i;
+
+	s[0] = '\0';
+	for (i = 0; al >= 0 && i < l->albums[al].n; i++) {
+		const ml_track *t = &l->tracks[l->albums[al].first + i];
+
+		o += (size_t)snprintf(s + o, sizeof s - o, "%s%d.%d %s%s", i ? "|" : "", t->season, t->episode,
+		                      t->name, t->titled ? "" : "*");
+	}
+	return s;
+}
+
+#define SHOW_IS(name, want) do { \
+	int al_ = album_named(&l, name); \
+	CHECK(al_ >= 0 && l.albums[al_].show && !strcmp(watched(&l, al_), want), "%s: %s", name, \
+	      al_ < 0 ? "not there" : watched(&l, al_)); } while (0)
+
+/* Folders and an empty file in them */
+static void put(const char *path)
+{
+	char p[600], *s;
+
+	snprintf(p, sizeof p, "scard/Videos/%s", path);
+	for (s = p + 13; (s = strchr(s, '/')); s++) { *s = '\0'; dir(p); *s = '/'; }
+	touch(p);
+}
+
+/* Videos as people keep it: at any depth, shows by season folders or by
+ * their files' numbers, films, and what is neither */
+static void shows(void)
+{
+	char c[300], img[600], want[600];
+	ml_lib l;
+	int al, s, first, n, i;
+
+	printf("shows, seasons and films at any depth\n");
+	dir("scard");
+	dir("scard/Videos");
+	/* Season folders under TV, ten after nine, Specials last */
+	put("TV/Night Ferry/Season 1/Night.Ferry.S01E10.1080p.WEB.x264-GRP.mkv");
+	put("TV/Night Ferry/Season 1/Night.Ferry.S01E09.Low.Tide.1080p.WEB.x264-GRP.mkv");
+	put("TV/Night Ferry/Season 2/01 Back Ashore.mkv");
+	put("TV/Night Ferry/Specials/The Making of the Boat.mkv");
+	put("TV/Night Ferry/Extras/Cast.mkv");
+	put("TV/Night Ferry/poster.jpg");
+	/* Numbers alone, one season */
+	put("TV/Rusty/3. Rusty Learns to Whistle.mp4");
+	put("TV/Rusty/1. Rusty Wakes Up.mp4");
+	put("TV/Rusty/Bloopers.mp4");
+	/* Season folders with the show's name, straight in Videos */
+	put("Orbit Nine S01/Orbit Nine - 1x01 - Launch.mp4");
+	put("Orbit.Nine.S02.720p/Orbit Nine - 2x01 - Return.mp4");
+	/* A folder for each episode, as some downloads come */
+	put("Clay.Harbor.S01E01.720p.HDTV-GRP/clay-101.mkv");
+	put("Clay.Harbor.S01E02.720p.HDTV-GRP/clay-102.mkv");
+	put("Clay.Harbor.S01E02.720p.HDTV-GRP/Sample/clay-102-sample.mkv");
+	/* Two shows' files in one folder with a film */
+	put("Mixed/Far.Hill.S01E01.mkv");
+	put("Mixed/Far.Hill.S01E02.mkv");
+	put("Mixed/Long.Road.S03E07.The.Bend.mkv");
+	put("Mixed/A Film.mkv");
+	/* Films: in a folder of their own, and one with a number in its name */
+	put("Movies/Sintel (2010)/snt-1080.mkv");
+	put("Movies/Sintel (2010)/cover.jpg");
+	put("Movies/12 Angry Men.mkv");
+	put("Movies/Wonder Woman 1984.mkv");
+	put("Loose.Film.2012.1080p.x264.mkv");
+	put("Season 1/One.mp4");
+	put("Season 1/Two.mp4");
+	put("Empty/Deeper/notes.txt");
+	snprintf(c, sizeof c, "%s/scard", root);
+	CHECK(ml_scan_card(c, &l), "the card scans");
+
+	SHOW_IS("Night Ferry", "1.9 Low Tide|1.10 S01E10*|2.1 Back Ashore|0.-1 Cast|0.-1 The Making of the Boat");
+	SHOW_IS("Rusty", "1.1 Rusty Wakes Up|1.3 Rusty Learns to Whistle|1.-1 Bloopers");
+	SHOW_IS("Orbit Nine", "1.1 Launch|2.1 Return");
+	SHOW_IS("Clay Harbor", "1.1 S01E01*|1.2 S01E02*");
+	SHOW_IS("Far Hill", "1.1 S01E01*|1.2 S01E02*");
+	SHOW_IS("Long Road", "3.7 The Bend");
+	SHOW_IS("Season 1", "1.-1 One|1.-1 Two");
+
+	al = album_named(&l, "Night Ferry");
+	CHECK(ml_seasons(&l, al) == 3 && ml_season(&l, al, 2, &s, &first, &n) && s == 0 && first == 3 && n == 2 &&
+	      ml_season(&l, al, 0, &s, &first, &n) && s == 1 && first == 0 && n == 2 &&
+	      !ml_season(&l, al, 3, &s, &first, &n), "Night Ferry's seasons: 1, 2, Specials");
+	CHECK(ml_album_of(&l, "Videos/TV/Night Ferry/Season 2/01 Back Ashore.mkv") == al,
+	      "an episode of any season is in its show");
+	ml_cover_base(c, &l, al, img, sizeof img);
+	snprintf(want, sizeof want, "%s/Videos/TV/.media/Night Ferry", c);
+	CHECK(!strcmp(img, want), "its cover is beside its folder: %s", img);
+	snprintf(want, sizeof want, "%s/Videos/TV/Night Ferry/poster.jpg", c);
+	CHECK(ml_folder_image(c, &l, al, img, sizeof img) && !strcmp(img, want), "its folder's poster: %s", img);
+
+	al = album_named(&l, "Sintel");
+	CHECK(al >= 0 && l.albums[al].solo && l.albums[al].year == 2010, "a film named by its folder with its year");
+	if (al >= 0) {
+		snprintf(want, sizeof want, "%s/Videos/Movies/Sintel (2010)/cover.jpg", c);
+		CHECK(ml_folder_image(c, &l, al, img, sizeof img) && !strcmp(img, want), "its folder's cover: %s", img);
+	}
+	CHECK(album_named(&l, "12 Angry Men") >= 0 && album_named(&l, "Wonder Woman 1984") >= 0 &&
+	      album_named(&l, "A Film") >= 0, "a number in a film's name stays");
+	al = album_named(&l, "Loose Film");
+	CHECK(al >= 0 && l.albums[al].year == 2012, "a release's tail off a film's name, its year kept");
+	al = album_named(&l, "Far Hill");
+	ml_cover_base(c, &l, al, img, sizeof img);
+	snprintf(want, sizeof want, "%s/Videos/Mixed/.media/Far Hill", c);
+	CHECK(!strcmp(img, want), "a show among others keeps its cover by its name: %s", img);
+
+	CHECK(album_named(&l, "TV") < 0 && album_named(&l, "Movies") < 0 && album_named(&l, "Empty") < 0 &&
+	      ml_count_kind(&l, ML_VIDEOS) == 12, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
+	for (i = 0, n = 0; i < l.nartists; i++) {
+		if (l.artists[i].first != n) break;
+		n += l.artists[i].n;
+	}
+	CHECK(i == l.nartists && n == l.nalbums, "every album is under one folder, in the shelf's order");
+	for (i = 0, n = 0; i < l.ntracks; i++) if (ml_album_of(&l, l.tracks[i].path) >= 0) n++;
+	CHECK(n == l.ntracks, "every video is in an album: %d of %d", n, l.ntracks);
+	ml_free(&l);
+}
+
 int main(void)
 {
 	char cmd[300];
@@ -458,6 +587,7 @@ int main(void)
 	orders();
 	card();
 	videos();
+	shows();
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
 	if (system(cmd) != 0) { }

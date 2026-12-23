@@ -266,7 +266,9 @@ window.ZYPER_TOKENS = {
     "rows-thumb": 56,
     "rows-lead-gap": 20,
     "rows-plate-out": 24,
-    "music-cover": 320
+    "music-cover": 320,
+    "video-thumb": 100,
+    "video-pane": 352
   },
   "motion": {
     "press": {

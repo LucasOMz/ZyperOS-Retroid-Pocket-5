@@ -26,6 +26,12 @@
 /* Album `al`'s cover, `side` pixels square at most; NULL while it is not in.
  * The texture is the keeper's: do not destroy it. */
 SDL_Texture *mp4thumb(app *a, int al, int side);
+/* A picture as wide as a video's, 16:9, `w` pixels across at most, its middle
+ * where its own shape is another: an album's cover, and one video's own
+ * picture by its number in the library. NULL while it is not in, and for one
+ * that has none: the page draws its own ground there. */
+SDL_Texture *mp4thumb_wide(app *a, int al, int w);
+SDL_Texture *mp4thumb_video(app *a, int track, int w);
 /* True once after covers came in: the page is to be drawn again */
 bool mp4thumb_landed(void);
 void mp4thumb_forget(void);

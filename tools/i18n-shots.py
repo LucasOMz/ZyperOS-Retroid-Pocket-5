@@ -998,6 +998,25 @@ for _turn in (0, 5, 10, 15, 16):
     EXTRA.setdefault("music-more-now-%d" % _turn, ("media", "MP4", ["--music", "more", "1", str(_turn)] + _NOW))
 for _k in range(8):
     EXTRA.setdefault("music-said-%d" % _k, ("media", "MP4", ["--music", "said", str(_k)]))
+# MP4's video pages (DESIGN.md 11.93, src/video_screen.c's video_shot): a
+# show's page with its seasons' tabs, on an episode with a title, on one with
+# only its number, on its Specials, and a show of one season, with no tabs;
+# before them the shelf on a show, the first by name, with how many episodes
+_NIGHT = ["Videos/Night Ferry/Season 1/Night Ferry - S01E%02d%s.mp4" % (_n, _t) for _n, _t in (
+    (1, " - Low Tide"), (2, " - The Rope Locker"), (3, " - Harbor Watch"), (4, ""), (5, " - Two Lamps"),
+    (6, " - What the Pilot Saw"), (7, " - Fog Signal"), (8, " - Slack Water"))]
+_NIGHT += ["Videos/Night Ferry/Season 2/Night Ferry - S02E%02d - %s.mp4" % _e for _e in (
+    (1, "Back Ashore"), (2, "A New Bell"))] + ["Videos/Night Ferry/Specials/The Making of the Boat.mp4"]
+_RUSTY = ["Videos/Rusty/%02d %s.mp4" % _e for _e in ((1, "Rusty Wakes Up"), (2, "Rusty and the Red Ball"),
+                                                     (3, "Rusty Learns to Whistle"))]
+for _name, _args, _files in (
+        ("video-shelf", ["--screen", "games"], ["Videos/A Night Ferry/" + _f.split("/", 2)[2] for _f in _NIGHT]),
+        ("video-show", ["--music", "video-show", "0", "2"], _NIGHT),
+        ("video-show-number", ["--music", "video-show", "0", "3"], _NIGHT),
+        ("video-show-specials", ["--music", "video-show", "0", "10"], _NIGHT),
+        ("video-show-one", ["--music", "video-show", "0", "1"], _RUSTY)):
+    EXTRA.setdefault(_name, ("media", "MP4", _args))
+    SHOT_FILES[_name] = _files
 # MP4's menu with its cursor on the Sleep Timer
 EXTRA.setdefault("mp4-menu-sleep", ("media", "MP4", ["--screen", "games", "--menu", "Sleep Timer"]))
 # A Famicom Disk System game with no disksys.rom (config/systems.cfg's

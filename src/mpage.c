@@ -1,0 +1,393 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* See mpage.h. */
+#include "mpage.h"
+
+#include "aout_route.h"   /* mp4_screen_poll */
+#include "design.h"
+#include "ds/layout.h"
+#include "ds/pop.h"
+#include "home.h"
+#include "i18n.h"
+#include "keyhints_draw.h"
+#include "levels.h"
+#include "mp4_screen.h"
+#include "mp4c.h"
+#include "mp4idx.h"
+#include "mp4songs.h"       /* ms_initial: the letter a name is filed under */
+#include "mp4thumb.h"
+#include "nowplaying_screen.h"
+#include "platform.h"
+#include "theme.h"
+#include "topbar.h"
+#include "ui.h"
+#include "uisound.h"
+#include "usbdrive_screen.h"
+#include "zyperdraw.h"
+
+#include <stdio.h>
+#include <string.h>
+
+app *g_mpage_app;
+int  g_mpage_shot = -1;
+
+bool mpage_loaded(void)
+{
+	const mu_now *mn = mp4c_now();
+
+	return mn->state == MU_PLAYING || mn->state == MU_PAUSED;
+}
+
+/* How long something plays, as words: "36 min", "6 h 12 min"; "" for 0 */
+void mpage_length(int ms, char *out, size_t n)
+{
+	int min = (ms + 30000) / 60000;
+
+	out[0] = '\0';
+	if (ms <= 0) return;
+	if (min >= 60) snprintf(out, n, T(S_MP4_LEN_H_MIN), min / 60, min % 60);
+	else           snprintf(out, n, T(S_MP4_LEN_MIN), min < 1 ? 1 : min);
+}
+
+/* After a screen over the page: whether the page is done too. SELECT on Now
+ * Playing closes Now Playing alone while a page is under it (g_mp4_paged),
+ * so what comes back as MP4_CLOSE is MENU's Quit, the power button, or what
+ * MP4 was opened over ending: all of MP4 closes. */
+bool mpage_after(app *a, mp4_exit got, mp4_exit *how)
+{
+	(void)a;
+	if (got == MP4_BACK) return false;
+	*how = got;
+	return true;
+}
+
+static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
+{
+	SDL_Renderer *r = a->r;
+	const shelf_frame sf = games_frame();
+	const gl_boxes b = gl_boxes_for(sf.sys, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
+	TTF_Font *meta = page_font(PAGE_META), *chrome = page_font(PAGE_CHROME);
+	const int sys_cy = sf.sys.y + sf.sys.h / 2;
+	char count[40], fit[LB_LINE];
+	key_hint h[KEYHINTS_MAX];
+	uint32_t w;
+	unsigned corner;
+	int nh, cw;
+
+	SDL_SetRenderDrawColor(r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
+	SDL_RenderClear(r);
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	/* The shelf's wash along the foot, as Now Playing has it */
+	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - sf.keys.h * 6, ZYPEROS_SCREEN_W, sf.keys.h * 12 },
+	        ZYPEROS_ACCENT, UI_LIFT_WASH);
+
+	p->layout(p, &sf, &b);
+	if (p->tabs) {
+		const float at = ds_tabs_p(p->tabs, now);
+		int bar_cx, bar_w = ds_tabs_draw(r, p->tabs, at, sf.sys.x + sf.sys.w / 2, sys_cy, sf.sys.x,
+		                                 sf.sys.x + sf.sys.w, 0, &bar_cx);
+
+		ds_tabs_bar(r, bar_cx, sys_cy + DS_LINE_LABEL / 2 + DS_BAR / 2, bar_w);
+		if (at < 1) *wait = 0;
+	} else {
+		/* The heading and the place, as the List view has them */
+		snprintf(count, sizeof count, "%d / %d", p->n ? p->cursor + 1 : 0, p->n);
+		cw = ui_text_tabular_width(chrome, count);
+		ui_fit_text(meta, p->heading, fit, sizeof fit, sf.sys.w - cw - DS_HINTS_GAP);
+		ui_text(r, meta, fit, sf.sys.x, ui_cap_y(meta, sys_cy), -1, UI_TEXT_SOFT);
+		ui_text_tabular(r, chrome, count, sf.sys.x + sf.sys.w, ui_cap_y(chrome, sys_cy), 1, UI_TEXT_DIM);
+	}
+
+	w = ds_rows_draw(&p->m, r, &(ds_rows){
+		.col = p->col, .rows = p->rows, .row_h = p->row_h, .count = p->n, .cursor = p->cursor,
+		.every = in_held_every(&a->in), .name_of = p->name_of, .end_of = p->end_of,
+		.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
+	}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
+	if (w < *wait) *wait = w;
+	if (p->n == 0 && p->empty)
+		ui_text(r, meta, p->empty, p->col.x + p->col.w / 2, ui_cap_y(meta, p->col.y + p->rows * p->row_h / 2), 0,
+		        UI_TEXT_SOFT);
+	if (p->side) p->side(a, p, &sf, &b, wait);
+
+	nh = p->hints ? p->hints(p, h) : 0;
+	if (mpage_loaded() && !p->in_now && nh < KEYHINTS_MAX) h[nh++] = (key_hint){ "SELECT", T(S_MP4_LIB_NOW) };
+	nh = keyhints_one_row(h, nh, sf.keys.w, KEYHINTS_GAP_SPREAD, keyhints_width, NULL);
+	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2, KEYHINTS_SPREAD,
+	              true, 255);
+	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
+	if (corner < *wait) *wait = corner;
+	if (p->tabs && p->title) {
+		TTF_Font *head = page_font(PAGE_ACTION);
+
+		ui_fit_text(head, p->title, fit, sizeof fit, 2 * header_half());
+		ui_text(r, head, fit, ZYPEROS_SCREEN_W / 2, ui_cap_y(head, TOPBAR_MID), 0, UI_TEXT);
+	}
+	/* What a press said ("Plays next"), over everything, while it is up */
+	ds_pop_draw(r, now);
+	if (ds_pop_up(now)) *wait = 0;
+}
+
+/* A page drawn under a panel of its own (MENU, More, the keyboard, a run's
+ * count): the panel's loop reads the card's index and may read the library
+ * again (mp4_poll), so the page counts its rows afresh before it draws
+ * them, and a page of a library that is gone draws the ground alone - its
+ * rows are of albums and songs that are no longer there */
+void mpage_behind(app *a, mpage *p)
+{
+	uint32_t wait = UINT32_MAX;
+
+	if (p->gen != g_mp4_gen) {
+		SDL_SetRenderDrawColor(a->r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
+		SDL_RenderClear(a->r);
+		return;
+	}
+	p->n = p->count(p);
+	if (p->cursor >= p->n) p->cursor = p->n > 0 ? p->n - 1 : 0;
+	page_draw(a, p, plat_now_ms(), &wait);
+}
+
+void mpage_under(app *a, void *ctx)
+{
+	mpage_behind(a, ctx);
+}
+
+void mpage_say(int mark, const char *text)
+{
+	ds_pop_say(mark, text, plat_now_ms());
+}
+
+/* L1 or R1 in a list by name: to the first row of the letter before, or of
+ * the next one. The row it lands on, or -1 at an end. */
+static int letter_jump(mpage *p, int dir)
+{
+	char at[5], c[5];
+	int i = p->cursor;
+
+	ms_initial(p->letter_of(p->ctx, i), at);
+	if (dir > 0) {
+		for (i++; i < p->n; i++) {
+			ms_initial(p->letter_of(p->ctx, i), c);
+			if (strcmp(c, at)) return i;
+		}
+		return -1;
+	}
+	/* Back: this letter's first row, or from there the letter before's */
+	for (; i > 0; i--) {
+		ms_initial(p->letter_of(p->ctx, i - 1), c);
+		if (strcmp(c, at)) break;
+	}
+	if (i < p->cursor) return i;
+	if (i == 0) return -1;
+	ms_initial(p->letter_of(p->ctx, i - 1), at);
+	for (i--; i > 0; i--) {
+		ms_initial(p->letter_of(p->ctx, i - 1), c);
+		if (strcmp(c, at)) break;
+	}
+	return i;
+}
+
+/* The page under a panel opened from it (g_base_page): MENU, a song's More,
+ * the keyboard and a run's count are over the page they came from, not over
+ * MP4's shelf */
+static void page_base(app *a, void *ctx)
+{
+	mpage_behind(a, ctx);
+}
+
+mp4_exit mpage_run(app *a, mpage *p)
+{
+	void (*const base_page)(app *, void *) = g_base_page;
+	void *const base_ctx = g_base_ctx;
+	mp4_exit how = MP4_BACK;
+	unsigned gen = g_mp4_gen, due = 0, drawn_state = 0;
+	bool dirty = true;
+
+	p->a = a;
+	p->gen = gen;
+	g_mpage_app = a;
+	if (g_mpage_shot >= 0) {
+		/* A shot: the page as it stands, once, with nothing read */
+		uint32_t wait = UINT32_MAX;
+
+		p->n = p->count(p);
+		p->cursor = g_mpage_shot < p->n ? g_mpage_shot : p->n ? p->n - 1 : 0;
+		page_draw(a, p, plat_now_ms(), &wait);
+		return MP4_BACK;
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	mp4_input_reset();
+	mq_reset(MQ_ROWS);
+	g_base_page = page_base;
+	g_base_ctx = p;
+
+	while (!want_quit && a->running) {
+		const mu_now *mn;
+		unsigned state, now;
+		int was = p->cursor, k;
+		mp4_exit got;
+
+		mp4_screen_poll();
+		if (cover_answers()) dirty = true;
+		if (mp4thumb_landed()) dirty = true;
+		/* The library read again under the page: what it lists is gone */
+		if (gen != g_mp4_gen) { how = MP4_REBUILT; break; }
+		p->n = p->count(p);
+		if (p->cursor >= p->n) p->cursor = p->n ? p->n - 1 : 0;
+		mn = mp4c_now();
+		state = (unsigned)mn->state * 4096u + (unsigned)mn->index + mp4idx_gen() * 65536u;
+		if (state != drawn_state) { drawn_state = state; dirty = true; }
+
+		mp4_input(a);
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (usb_questions(a)) {
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
+
+		if (p->in_now && p->cursor == 0 && a->in.pressed[IN_UP]) { uisound_play(DS_SOUND_BACK); break; }
+		if (p->tabs && p->turn)
+			for (k = 0; k < 2; k++) {
+				const in_button b = k ? IN_R1 : IN_L1;
+
+				if (!in_repeat(&a->in, b)) continue;
+				if (!p->turn(p, k ? 1 : -1)) { uisound_play(DS_SOUND_EDGE); continue; }
+				/* Another list, under the cursor `turn` put */
+				p->n = p->count(p);
+				if (p->cursor >= p->n) p->cursor = p->n ? p->n - 1 : 0;
+				p->m.set = false;
+				moved_sound(a, b);
+				dirty = true;
+			}
+		if (p->n > 0) {
+			if (in_repeat(&a->in, IN_UP))   p->cursor = list_step_heard(a, IN_UP, p->n, p->cursor);
+			if (in_repeat(&a->in, IN_DOWN)) p->cursor = list_step_heard(a, IN_DOWN, p->n, p->cursor);
+			for (k = 0; k < 2 && !p->tabs; k++) {
+				const in_button b = k ? IN_R1 : IN_L1;
+				int to;
+
+				if (!in_repeat(&a->in, b)) continue;
+				if (p->letter_of) to = letter_jump(p, k ? 1 : -1);
+				else {
+					to = p->cursor + (k ? p->rows : -p->rows);
+					if (to < 0) to = 0;
+					if (to >= p->n) to = p->n - 1;
+					if (to == p->cursor) to = -1;
+				}
+				if (to < 0) { uisound_play(DS_SOUND_EDGE); continue; }
+				p->cursor = to;
+				moved_sound(a, b);
+			}
+		}
+		if (mp4_keys_chord(a)) {
+			mp4_locked(a);
+			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
+		if (mp4_select() && p->in_now) { uisound_play(DS_SOUND_BACK); break; }
+		if (a->in.pressed[IN_X]) {
+			if (p->n == 0 || !p->x_key) { uisound_play(DS_SOUND_DENY); continue; }
+			uisound_play(DS_SOUND_ACCEPT);
+			if (p->x_key(a, p, &how)) break;
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_Y]) {
+			if (p->n == 0 || !p->y_key) uisound_play(DS_SOUND_DENY);
+			else p->y_key(a, p);
+			dirty = true;
+			continue;
+		}
+		if (mp4_select()) {
+			/* SELECT: Now Playing, while there is one */
+			if (!mpage_loaded()) { uisound_play(DS_SOUND_DENY); continue; }
+			uisound_play(DS_SOUND_ACCEPT);
+			got = mp4_now_screen(a);
+			if (mpage_after(a, got, &how)) break;
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_MENU]) {
+			got = mp4_menu(a);
+			if (got == MP4_CLOSE) { how = MP4_CLOSE; break; }
+			if (mpage_after(a, got, &how)) break;
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_ACCEPT]) {
+			if (p->n == 0 || !p->accept) { uisound_play(DS_SOUND_DENY); continue; }
+			uisound_play(DS_SOUND_ACCEPT);
+			if (p->accept(a, p, &how)) break;
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (p->cursor != was || a->in.presses > 0) dirty = true;
+
+		now = plat_now_ms();
+		if (tick_theme(a)) dirty = true;
+		if (dirty || now >= due) {
+			uint32_t wait = UINT32_MAX;
+
+			page_draw(a, p, now, &wait);
+			plat_draw_osd(a->r);
+			plat_present();
+			due = now + (wait < 1000 ? wait : 1000);
+			dirty = false;
+		}
+		ui_frame_rest(8);
+	}
+	g_base_page = base_page;
+	g_base_ctx = base_ctx;
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	return how;
+}
+
+/* ---- what the pages share ----------------------------------------------------- */
+
+/* A cover in `box`, or the box's own ground while the cover is not in */
+void mpage_cover(app *a, int al, int px, SDL_Rect box)
+{
+	SDL_Texture *t = mp4thumb(a, al, px);
+
+	if (t) SDL_RenderCopy(a->r, t, NULL, &box);
+	else   ui_round_rect(a->r, &box, DS_RELATED, ui_col(theme()->track, 255));
+}
+
+/* A row's picture: a cover DS_ROWS_THUMB square, in the row's middle */
+SDL_Rect mpage_thumb_box(SDL_Rect box)
+{
+	return (SDL_Rect){ box.x, box.y + (box.h - DS_ROWS_THUMB) / 2, DS_ROWS_THUMB, DS_ROWS_THUMB };
+}
+
+/* A row's mark in the same place: a tile of **raised** with the mark on it */
+void mpage_thumb_mark(SDL_Renderer *r, SDL_Rect box, ui_glyph g, bool focus)
+{
+	SDL_Rect t = mpage_thumb_box(box);
+
+	ui_round_rect(r, &t, DS_RELATED, ui_col(theme()->raised, 255));
+	ui_glyph_draw(r, g, t.x + t.w / 2, t.y + t.h / 2, DS_HINT_GLYPH,
+	              focus ? UI_TEXT : UI_TEXT_SOFT);
+}
+
+/* A full-width list: from the page's margins, as many rows as the List
+ * view's rows take */
+void mpage_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
+{
+	p->col = (SDL_Rect){ sf->sys.x, b->list.y, sf->sys.w, 0 };
+	p->rows = b->media.h / p->row_h;
+}
+

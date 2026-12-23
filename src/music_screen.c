@@ -9,18 +9,10 @@
  * first page, as a music player has: a short list of what there is to browse
  * by, with a picture of each beside it. The shelf is still there, as Albums.
  *
- * Every page is a list on the ground (src/ds/rows.h), run from here the way
- * MP4's other screens are: a function with its own loop, pushed by a call
- * and popped by a return, how it was left told to the page under it
- * (mp4_exit). What a page shows is src/mp4songs.h's, built from the card's
- * folders and the music index, and built again when either is read again.
- * No page waits for the index: a song it does not have yet is its file's
- * name.
- *
- * The keys, on every page: A opens or plays, B goes back, L1 and R1 jump a
- * letter in a list by name and a page elsewhere, SELECT opens Now Playing
- * while something plays or is paused, MENU is MP4's menu, SELECT with START
- * locks. */
+ * Every page is a list on the ground, run by src/mpage.h. What a page shows
+ * is src/mp4songs.h's, built from the card's folders and the music index, and
+ * built again when either is read again. No page waits for the index: a song
+ * it does not have yet is its file's name. */
 #include "music_screen.h"
 
 #include "app.h"
@@ -31,14 +23,11 @@
 #include "ds/glyph.h"
 #include "ds/layout.h"
 #include "ds/pop.h"
-#include "ds/rows.h"
-#include "games.h"          /* games_frame: the shelf's line and keys */
 #include "home.h"
 #include "i18n.h"
 #include "keyhints_draw.h"
 #include "fileio.h"
 #include "keyboard.h"
-#include "listbox.h"        /* gl_boxes_for: the List view's column and its media's box */
 #include "levels.h"
 #include "lyrfetch.h"
 #include "lyrics.h"
@@ -51,6 +40,7 @@
 #include "mp4sleep.h"
 #include "mp4songs.h"
 #include "mp4thumb.h"
+#include "mpage.h"
 #include "net.h"
 #include "nowplaying_screen.h"
 #include "panel.h"
@@ -63,6 +53,7 @@
 #include "ui.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
+#include "video_screen.h"
 #include "zyperdraw.h"
 
 #include <math.h>
@@ -71,12 +62,6 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
-
-/* A cover's pixels: a row's (DS_ROWS_THUMB units, on any panel), a quarter
- * of the Library's picture, and a page's whole cover */
-#define THUMB_PX  96
-#define QUAD_PX   256
-#define COVER_PX  512
 
 /* ---- the model ------------------------------------------------------------ */
 
@@ -96,384 +81,6 @@ static const ms_lib *music(void)
 	return g_ms_ok ? &g_ms : NULL;
 }
 
-static bool loaded(void)
-{
-	const mu_now *mn = mp4c_now();
-
-	return mn->state == MU_PLAYING || mn->state == MU_PAUSED;
-}
-
-/* How long something plays, as words: "36 min", "6 h 12 min"; "" for 0 */
-static void length_words(int ms, char *out, size_t n)
-{
-	int min = (ms + 30000) / 60000;
-
-	out[0] = '\0';
-	if (ms <= 0) return;
-	if (min >= 60) snprintf(out, n, T(S_MP4_LEN_H_MIN), min / 60, min % 60);
-	else           snprintf(out, n, T(S_MP4_LEN_MIN), min < 1 ? 1 : min);
-}
-
-/* ---- a page ------------------------------------------------------------------ */
-
-static app *g_lead_app;     /* the page that is drawing, for a row's cover */
-static int  g_shot_row = -1; /* a shot's page: one frame, the cursor here */
-
-typedef struct mpage mpage;
-struct mpage {
-	unsigned gen;            /* the library it lists (g_mp4_gen), for a draw under a panel */
-	void *ctx;
-	char  heading[300];
-	/* The list: how many rows there are, built again each pass (a library
-	 * read again, Now Playing's row coming and going) */
-	int  (*count)(mpage *p);
-	const char *(*name_of)(void *ctx, int i);
-	const char *(*end_of)(void *ctx, int i);
-	void (*lead)(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink);
-	int  (*mark_of)(void *ctx, int i);
-	/* Where the list stands on this canvas, and what stands beside it */
-	void (*layout)(mpage *p, const shelf_frame *sf, const gl_boxes *b);
-	void (*side)(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b, uint32_t *wait);
-	/* The foot's keys, without SELECT's, which the runner adds */
-	int  (*hints)(mpage *p, key_hint *h);
-	/* A pressed on the focused row. True to leave the page, `how` said. */
-	bool (*accept)(app *a, mpage *p, mp4_exit *how);
-	/* The name row i is filed under, for L1 and R1; NULL: they page */
-	const char *(*letter_of)(void *ctx, int i);
-	/* X on the focused row (a song's More, Up Next's Remove). True to
-	 * leave the page, `how` said. NULL: X does nothing here. */
-	bool (*x_key)(app *a, mpage *p, mp4_exit *how);
-	/* Y on the focused row (a song's favorite), heard by itself. NULL: Y
-	 * does nothing here. */
-	void (*y_key)(app *a, mpage *p);
-	/* What a list with no rows says in their place; NULL nothing */
-	const char *empty;
-	/* A page of Now Playing's (Up Next): Up on its first row goes back to
-	 * the tape it came down from, and SELECT goes back with it */
-	bool in_now;
-	SDL_Rect col;
-	int rows, row_h, lead_w;
-	int n, cursor;
-	app *a;
-	ds_rows_motion m;
-};
-
-/* After a screen over the page: whether the page is done too. SELECT on Now
- * Playing closes Now Playing alone while a page is under it (g_mp4_paged),
- * so what comes back as MP4_CLOSE is MENU's Quit, the power button, or what
- * MP4 was opened over ending: all of MP4 closes. */
-static bool after(app *a, mp4_exit got, mp4_exit *how)
-{
-	(void)a;
-	if (got == MP4_BACK) return false;
-	*how = got;
-	return true;
-}
-
-static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
-{
-	SDL_Renderer *r = a->r;
-	const shelf_frame sf = games_frame();
-	const gl_boxes b = gl_boxes_for(sf.sys, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
-	TTF_Font *meta = page_font(PAGE_META), *chrome = page_font(PAGE_CHROME);
-	const int sys_cy = sf.sys.y + sf.sys.h / 2;
-	char count[40], fit[LB_LINE];
-	key_hint h[KEYHINTS_MAX];
-	uint32_t w;
-	unsigned corner;
-	int nh, cw;
-
-	SDL_SetRenderDrawColor(r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
-	SDL_RenderClear(r);
-	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-	/* The shelf's wash along the foot, as Now Playing has it */
-	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - sf.keys.h * 6, ZYPEROS_SCREEN_W, sf.keys.h * 12 },
-	        ZYPEROS_ACCENT, UI_LIFT_WASH);
-
-	p->layout(p, &sf, &b);
-	/* The heading and the place, as the List view has them */
-	snprintf(count, sizeof count, "%d / %d", p->n ? p->cursor + 1 : 0, p->n);
-	cw = ui_text_tabular_width(chrome, count);
-	ui_fit_text(meta, p->heading, fit, sizeof fit, sf.sys.w - cw - DS_HINTS_GAP);
-	ui_text(r, meta, fit, sf.sys.x, ui_cap_y(meta, sys_cy), -1, UI_TEXT_SOFT);
-	ui_text_tabular(r, chrome, count, sf.sys.x + sf.sys.w, ui_cap_y(chrome, sys_cy), 1, UI_TEXT_DIM);
-
-	w = ds_rows_draw(&p->m, r, &(ds_rows){
-		.col = p->col, .rows = p->rows, .row_h = p->row_h, .count = p->n, .cursor = p->cursor,
-		.every = in_held_every(&a->in), .name_of = p->name_of, .end_of = p->end_of,
-		.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
-	}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
-	if (w < *wait) *wait = w;
-	if (p->n == 0 && p->empty)
-		ui_text(r, meta, p->empty, p->col.x + p->col.w / 2, ui_cap_y(meta, p->col.y + p->rows * p->row_h / 2), 0,
-		        UI_TEXT_SOFT);
-	if (p->side) p->side(a, p, &sf, &b, wait);
-
-	nh = p->hints ? p->hints(p, h) : 0;
-	if (loaded() && !p->in_now && nh < KEYHINTS_MAX) h[nh++] = (key_hint){ "SELECT", T(S_MP4_LIB_NOW) };
-	nh = keyhints_one_row(h, nh, sf.keys.w, KEYHINTS_GAP_SPREAD, keyhints_width, NULL);
-	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2, KEYHINTS_SPREAD,
-	              true, 255);
-	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
-	if (corner < *wait) *wait = corner;
-	/* What a press said ("Plays next"), over everything, while it is up */
-	ds_pop_draw(r, now);
-	if (ds_pop_up(now)) *wait = 0;
-}
-
-/* A page as what is under a panel (a song's More) */
-/* A page drawn under a panel of its own (MENU, More, the keyboard, a run's
- * count): the panel's loop reads the card's index and may read the library
- * again (mp4_poll), so the page counts its rows afresh before it draws
- * them, and a page of a library that is gone draws the ground alone - its
- * rows are of albums and songs that are no longer there */
-static void page_behind(app *a, mpage *p)
-{
-	uint32_t wait = UINT32_MAX;
-
-	if (p->gen != g_mp4_gen) {
-		SDL_SetRenderDrawColor(a->r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
-		SDL_RenderClear(a->r);
-		return;
-	}
-	p->n = p->count(p);
-	if (p->cursor >= p->n) p->cursor = p->n > 0 ? p->n - 1 : 0;
-	page_draw(a, p, plat_now_ms(), &wait);
-}
-
-static void page_under(app *a, void *ctx)
-{
-	page_behind(a, ctx);
-}
-
-static void say(int mark, const char *text)
-{
-	ds_pop_say(mark, text, plat_now_ms());
-}
-
-/* L1 or R1 in a list by name: to the first row of the letter before, or of
- * the next one. The row it lands on, or -1 at an end. */
-static int letter_jump(mpage *p, int dir)
-{
-	char at[5], c[5];
-	int i = p->cursor;
-
-	ms_initial(p->letter_of(p->ctx, i), at);
-	if (dir > 0) {
-		for (i++; i < p->n; i++) {
-			ms_initial(p->letter_of(p->ctx, i), c);
-			if (strcmp(c, at)) return i;
-		}
-		return -1;
-	}
-	/* Back: this letter's first row, or from there the letter before's */
-	for (; i > 0; i--) {
-		ms_initial(p->letter_of(p->ctx, i - 1), c);
-		if (strcmp(c, at)) break;
-	}
-	if (i < p->cursor) return i;
-	if (i == 0) return -1;
-	ms_initial(p->letter_of(p->ctx, i - 1), at);
-	for (i--; i > 0; i--) {
-		ms_initial(p->letter_of(p->ctx, i - 1), c);
-		if (strcmp(c, at)) break;
-	}
-	return i;
-}
-
-/* The page under a panel opened from it (g_base_page): MENU, a song's More,
- * the keyboard and a run's count are over the page they came from, not over
- * MP4's shelf */
-static void page_base(app *a, void *ctx)
-{
-	page_behind(a, ctx);
-}
-
-static mp4_exit page_run(app *a, mpage *p)
-{
-	void (*const base_page)(app *, void *) = g_base_page;
-	void *const base_ctx = g_base_ctx;
-	mp4_exit how = MP4_BACK;
-	unsigned gen = g_mp4_gen, due = 0, drawn_state = 0;
-	bool dirty = true;
-
-	p->a = a;
-	p->gen = gen;
-	g_lead_app = a;
-	if (g_shot_row >= 0) {
-		/* A shot: the page as it stands, once, with nothing read */
-		uint32_t wait = UINT32_MAX;
-
-		p->n = p->count(p);
-		p->cursor = g_shot_row < p->n ? g_shot_row : p->n ? p->n - 1 : 0;
-		page_draw(a, p, plat_now_ms(), &wait);
-		return MP4_BACK;
-	}
-	plat_input_flush();
-	memset(&a->in, 0, sizeof a->in);
-	mp4_input_reset();
-	mq_reset(MQ_ROWS);
-	g_base_page = page_base;
-	g_base_ctx = p;
-
-	while (!want_quit && a->running) {
-		const mu_now *mn;
-		unsigned state, now;
-		int was = p->cursor, k;
-		mp4_exit got;
-
-		mp4_screen_poll();
-		if (cover_answers()) dirty = true;
-		if (mp4thumb_landed()) dirty = true;
-		/* The library read again under the page: what it lists is gone */
-		if (gen != g_mp4_gen) { how = MP4_REBUILT; break; }
-		p->n = p->count(p);
-		if (p->cursor >= p->n) p->cursor = p->n ? p->n - 1 : 0;
-		mn = mp4c_now();
-		state = (unsigned)mn->state * 4096u + (unsigned)mn->index + mp4idx_gen() * 65536u;
-		if (state != drawn_state) { drawn_state = state; dirty = true; }
-
-		mp4_input(a);
-		if (a->in.quit_requested) { a->running = false; break; }
-		if (usb_questions(a)) {
-			plat_input_flush();
-			memset(&a->in, 0, sizeof a->in);
-			mp4_input_reset();
-			dirty = true;
-			continue;
-		}
-		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
-
-		if (p->in_now && p->cursor == 0 && a->in.pressed[IN_UP]) { uisound_play(DS_SOUND_BACK); break; }
-		if (p->n > 0) {
-			if (in_repeat(&a->in, IN_UP))   p->cursor = list_step_heard(a, IN_UP, p->n, p->cursor);
-			if (in_repeat(&a->in, IN_DOWN)) p->cursor = list_step_heard(a, IN_DOWN, p->n, p->cursor);
-			for (k = 0; k < 2; k++) {
-				const in_button b = k ? IN_R1 : IN_L1;
-				int to;
-
-				if (!in_repeat(&a->in, b)) continue;
-				if (p->letter_of) to = letter_jump(p, k ? 1 : -1);
-				else {
-					to = p->cursor + (k ? p->rows : -p->rows);
-					if (to < 0) to = 0;
-					if (to >= p->n) to = p->n - 1;
-					if (to == p->cursor) to = -1;
-				}
-				if (to < 0) { uisound_play(DS_SOUND_EDGE); continue; }
-				p->cursor = to;
-				moved_sound(a, b);
-			}
-		}
-		if (mp4_keys_chord(a)) {
-			mp4_locked(a);
-			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
-			dirty = true;
-			continue;
-		}
-		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
-		if (mp4_select() && p->in_now) { uisound_play(DS_SOUND_BACK); break; }
-		if (a->in.pressed[IN_X]) {
-			if (p->n == 0 || !p->x_key) { uisound_play(DS_SOUND_DENY); continue; }
-			uisound_play(DS_SOUND_ACCEPT);
-			if (p->x_key(a, p, &how)) break;
-			plat_input_flush();
-			memset(&a->in, 0, sizeof a->in);
-			mp4_input_reset();
-			dirty = true;
-			continue;
-		}
-		if (a->in.pressed[IN_Y]) {
-			if (p->n == 0 || !p->y_key) uisound_play(DS_SOUND_DENY);
-			else p->y_key(a, p);
-			dirty = true;
-			continue;
-		}
-		if (mp4_select()) {
-			/* SELECT: Now Playing, while there is one */
-			if (!loaded()) { uisound_play(DS_SOUND_DENY); continue; }
-			uisound_play(DS_SOUND_ACCEPT);
-			got = mp4_now_screen(a);
-			if (after(a, got, &how)) break;
-			mp4_input_reset();
-			dirty = true;
-			continue;
-		}
-		if (a->in.pressed[IN_MENU]) {
-			got = mp4_menu(a);
-			if (got == MP4_CLOSE) { how = MP4_CLOSE; break; }
-			if (after(a, got, &how)) break;
-			mp4_input_reset();
-			dirty = true;
-			continue;
-		}
-		if (a->in.pressed[IN_ACCEPT]) {
-			if (p->n == 0 || !p->accept) { uisound_play(DS_SOUND_DENY); continue; }
-			uisound_play(DS_SOUND_ACCEPT);
-			if (p->accept(a, p, &how)) break;
-			plat_input_flush();
-			memset(&a->in, 0, sizeof a->in);
-			mp4_input_reset();
-			dirty = true;
-			continue;
-		}
-		if (p->cursor != was || a->in.presses > 0) dirty = true;
-
-		now = plat_now_ms();
-		if (tick_theme(a)) dirty = true;
-		if (dirty || now >= due) {
-			uint32_t wait = UINT32_MAX;
-
-			page_draw(a, p, now, &wait);
-			plat_draw_osd(a->r);
-			plat_present();
-			due = now + (wait < 1000 ? wait : 1000);
-			dirty = false;
-		}
-		ui_frame_rest(8);
-	}
-	g_base_page = base_page;
-	g_base_ctx = base_ctx;
-	plat_input_flush();
-	memset(&a->in, 0, sizeof a->in);
-	return how;
-}
-
-/* ---- what the pages share ----------------------------------------------------- */
-
-/* A cover in `box`, or the box's own ground while the cover is not in */
-static void cover_in(app *a, int al, int px, SDL_Rect box)
-{
-	SDL_Texture *t = mp4thumb(a, al, px);
-
-	if (t) SDL_RenderCopy(a->r, t, NULL, &box);
-	else   ui_round_rect(a->r, &box, DS_RELATED, ui_col(theme()->track, 255));
-}
-
-/* A row's picture: a cover DS_ROWS_THUMB square, in the row's middle */
-static SDL_Rect thumb_box(SDL_Rect box)
-{
-	return (SDL_Rect){ box.x, box.y + (box.h - DS_ROWS_THUMB) / 2, DS_ROWS_THUMB, DS_ROWS_THUMB };
-}
-
-/* A row's mark in the same place: a tile of **raised** with the mark on it */
-static void thumb_mark(SDL_Renderer *r, SDL_Rect box, ui_glyph g, bool focus)
-{
-	SDL_Rect t = thumb_box(box);
-
-	ui_round_rect(r, &t, DS_RELATED, ui_col(theme()->raised, 255));
-	ui_glyph_draw(r, g, t.x + t.w / 2, t.y + t.h / 2, DS_HINT_GLYPH,
-	              focus ? UI_TEXT : UI_TEXT_SOFT);
-}
-
-/* A full-width list: from the page's margins, as many rows as the List
- * view's rows take */
-static void layout_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
-{
-	p->col = (SDL_Rect){ sf->sys.x, b->list.y, sf->sys.w, 0 };
-	p->rows = b->media.h / p->row_h;
-}
-
 /* Play the songs of `m` listed in `songs` from `start`, unless that song
  * plays already; then Now Playing, and how the page goes on */
 static bool play_songs(app *a, const ms_lib *m, const int *songs, int n, int start, const char *artist,
@@ -486,14 +93,14 @@ static bool play_songs(app *a, const ms_lib *m, const int *songs, int n, int sta
 
 	if (n <= 0 || start < 0 || start >= n) return false;
 	want = g_mp4.tracks[m->songs[songs[start]].track].path;
-	if (!loaded() || strcmp(mp4c_path(), want)) {
+	if (!mpage_loaded() || strcmp(mp4c_path(), want)) {
 		if (!(paths = calloc((size_t)n, sizeof *paths))) return false;
 		for (i = 0; i < n; i++) paths[i] = g_mp4.tracks[m->songs[songs[i]].track].path;
 		mp4_play(paths, n, start, 0, false, 1.0, artist, album);
 		free(paths);
 	}
 	got = mp4_now_screen(a);
-	return after(a, got, how);
+	return mpage_after(a, got, how);
 }
 
 static bool song_fav(const char *path);
@@ -503,7 +110,7 @@ static int song_mark(const ms_lib *m, int song)
 {
 	const char *path = g_mp4.tracks[m->songs[song].track].path;
 
-	if (loaded() && !strcmp(mp4c_path(), path)) return UI_GLYPH_PLAY;
+	if (mpage_loaded() && !strcmp(mp4c_path(), path)) return UI_GLYPH_PLAY;
 	return song_fav(path) ? UI_GLYPH_HEART : -1;
 }
 
@@ -544,7 +151,7 @@ static void song_fav_flip(const char *path)
 	else if (!pl_add(f, path)) { uisound_play(DS_SOUND_DENY); return; }
 	pl_write(g_mp4_root, PL_FAVORITES, f);
 	uisound_play(at >= 0 ? DS_SOUND_BACK : DS_SOUND_REWARD);
-	say(UI_GLYPH_HEART, T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
+	mpage_say(UI_GLYPH_HEART, T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
 }
 
 static int song_at(const ms_lib *m, const char *path);
@@ -805,7 +412,7 @@ static mp4_exit add_to_playlist(app *a, more_ctx *c)
 	if (pl_add(&l, c->path) && pl_write(g_mp4_root, to, &l)) snprintf(said, sizeof said, T(S_MP4_SAID_LISTED), to);
 	else snprintf(said, sizeof said, T(S_MP4_SAID_ALREADY), to);
 	pl_free(&l);
-	say(UI_GLYPH_LIST, said);
+	mpage_say(UI_GLYPH_LIST, said);
 	return MP4_BACK;
 }
 
@@ -840,7 +447,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		one = c.path;
 		if (!mp4c_queue_put(c.path, next)) mp4_play(&one, 1, 0, 0, false, 1.0, NULL, NULL);
 		else mp4_queue_edited();
-		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
+		mpage_say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
 	case MORE_ADDTO: return add_to_playlist(a, &c);
@@ -853,7 +460,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 
 		if (pl_read(g_mp4_root, in_list, &l) && pl_remove(&l, pl_find(&l, c.path)) && pl_write(g_mp4_root, in_list, &l)) {
 			snprintf(said, sizeof said, T(S_MP4_SAID_UNLISTED), in_list);
-			say(UI_GLYPH_LIST, said);
+			mpage_say(UI_GLYPH_LIST, said);
 		}
 		pl_free(&l);
 		return MP4_BACK;
@@ -887,11 +494,11 @@ static bool more_on_page(app *a, mpage *p, const char *path, const char *in_list
 	mp4_exit got;
 
 	g_more_moved = 0;
-	got = more_run(a, path, false, in_list, page_under, p);
+	got = more_run(a, path, false, in_list, mpage_under, p);
 	/* The cursor with the song that moved */
 	if (g_more_moved && p->cursor + g_more_moved >= 0) p->cursor += g_more_moved;
 	g_more_moved = 0;
-	return after(a, got, how);
+	return mpage_after(a, got, how);
 }
 
 mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx)
@@ -1034,7 +641,7 @@ static void album_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 	if (al < 0 && m && c->n > 0) al = m->songs[c->songs[0]].album;
 	ui_lift(r, &cov, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
 	if (al >= 0) {
-		cover_in(a, al, COVER_PX, cov);
+		mpage_cover(a, al, MPAGE_COVER_PX, cov);
 	} else {
 		/* A list with no song yet has no cover to take: its mark on the
 		 * tile the playlists' rows have */
@@ -1135,7 +742,7 @@ static void album_facts(album_ctx *c, int year, int n, int ms)
 	char songs[64];
 	size_t k = 0;
 
-	length_words(ms, c->length, sizeof c->length);
+	mpage_length(ms, c->length, sizeof c->length);
 	snprintf(songs, sizeof songs, TN(S_MP4_N_SONGS, n), n);
 	c->facts[0] = '\0';
 	if (year > 0) k += (size_t)snprintf(c->facts + k, sizeof c->facts - k, "%d \xc2\xb7 ", year);
@@ -1153,7 +760,7 @@ static mp4_exit songs_page(app *a, album_ctx *c, const char *heading, int at)
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s", heading);
-	return page_run(a, &p);
+	return mpage_run(a, &p);
 }
 
 mp4_exit music_album_page(app *a, int album)
@@ -1235,8 +842,8 @@ static void artist_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool fo
 	artist_ctx *c = ctx;
 
 	(void)ink;
-	if (i == 0 || !m || c->artist < 0 || i > m->artists[c->artist].n) thumb_mark(r, box, UI_GLYPH_NOTE, focus);
-	else cover_in(g_lead_app, m->albums_of[m->artists[c->artist].first + i - 1], THUMB_PX, thumb_box(box));
+	if (i == 0 || !m || c->artist < 0 || i > m->artists[c->artist].n) mpage_thumb_mark(r, box, UI_GLYPH_NOTE, focus);
+	else mpage_cover(g_mpage_app, m->albums_of[m->artists[c->artist].first + i - 1], MPAGE_THUMB_PX, mpage_thumb_box(box));
 }
 
 static int open_hints(mpage *p, key_hint *h)
@@ -1281,14 +888,14 @@ static mp4_exit artist_page(app *a, int artist)
 	artist_ctx c = { .artist = artist };
 	mpage p = {
 		.ctx = &c, .count = artist_count, .name_of = artist_name_of, .end_of = artist_end_of,
-		.lead = artist_lead, .layout = layout_wide, .hints = open_hints, .accept = artist_accept,
+		.lead = artist_lead, .layout = mpage_wide, .hints = open_hints, .accept = artist_accept,
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 
 	if (!lib || artist < 0 || artist >= lib->nartists) return MP4_BACK;
 	snprintf(c.name, sizeof c.name, "%s", lib->artists[artist].name);
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_ARTISTS), c.name);
-	return page_run(a, &p);
+	return mpage_run(a, &p);
 }
 
 /* ---- the artists ------------------------------------------------------------------ */
@@ -1333,8 +940,8 @@ static void artists_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool f
 	if (!ar) return;
 	/* The artist's latest album's cover; one with singles alone has no
 	 * record, and gets the mark */
-	if (ar->n > 0) cover_in(g_lead_app, m->albums_of[ar->first + ar->n - 1], THUMB_PX, thumb_box(box));
-	else thumb_mark(r, box, UI_GLYPH_PERSON, focus);
+	if (ar->n > 0) mpage_cover(g_mpage_app, m->albums_of[ar->first + ar->n - 1], MPAGE_THUMB_PX, mpage_thumb_box(box));
+	else mpage_thumb_mark(r, box, UI_GLYPH_PERSON, focus);
 }
 
 static bool artists_accept(app *a, mpage *p, mp4_exit *how)
@@ -1350,12 +957,12 @@ static mp4_exit artists_page(app *a)
 {
 	mpage p = {
 		.count = artists_count, .name_of = artists_name_of, .end_of = artists_end_of, .lead = artists_lead,
-		.layout = layout_wide, .hints = open_hints, .accept = artists_accept, .letter_of = artists_name_of,
+		.layout = mpage_wide, .hints = open_hints, .accept = artists_accept, .letter_of = artists_name_of,
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_LIB_ARTISTS));
-	return page_run(a, &p);
+	return mpage_run(a, &p);
 }
 
 /* ---- the songs ---------------------------------------------------------------------- */
@@ -1413,13 +1020,13 @@ static mp4_exit all_songs_page(app *a)
 {
 	mpage p = {
 		.count = all_count, .name_of = all_name_of, .end_of = all_end_of, .mark_of = all_mark_of,
-		.layout = layout_wide, .hints = play_hints, .accept = all_accept, .letter_of = all_name_of,
+		.layout = mpage_wide, .hints = play_hints, .accept = all_accept, .letter_of = all_name_of,
 		.x_key = all_x, .y_key = all_y,
 		.row_h = DS_LOOK_LIST_ROW,
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_LIB_SONGS));
-	return page_run(a, &p);
+	return mpage_run(a, &p);
 }
 
 /* ---- the playlists (DESIGN.md 11.92) ---------------------------------------------------- */
@@ -1565,7 +1172,7 @@ static void lists_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool foc
 	lists_ctx *c = ctx;
 
 	(void)ink;
-	thumb_mark(r, box, i < KL_KEPT ? MARK[i] : i < KL_KEPT + c->n ? UI_GLYPH_LIST
+	mpage_thumb_mark(r, box, i < KL_KEPT ? MARK[i] : i < KL_KEPT + c->n ? UI_GLYPH_LIST
 	           : c->tunes > 0 && i == KL_KEPT + c->n ? UI_GLYPH_NOTE : UI_GLYPH_PLUS, focus);
 }
 
@@ -1586,20 +1193,20 @@ static bool lists_accept(app *a, mpage *p, mp4_exit *how)
 		int n = tunes_list(&paths);
 
 		if (n <= 0) { tunes_free(paths, n); uisound_play(DS_SOUND_DENY); return false; }
-		if (!loaded() || strncmp(mp4c_path(), BGM_CARD_DIR "/", strlen(BGM_CARD_DIR) + 1))
+		if (!mpage_loaded() || strncmp(mp4c_path(), BGM_CARD_DIR "/", strlen(BGM_CARD_DIR) + 1))
 			mp4_play((const char **)paths, n, 0, 0, false, 1.0, NULL, NULL);
 		tunes_free(paths, n);
 		/* Nothing of it took: no song to show */
 		if (!mp4c_track(mp4c_now()->index)) { uisound_play(DS_SOUND_DENY); return false; }
 		got = mp4_now_screen(a);
-		return after(a, got, how);
+		return mpage_after(a, got, how);
 	}
 	if (p->cursor >= KL_KEPT + c->n) {
 		if (!new_playlist(a, made)) {
 			if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 			return false;
 		}
-		say(UI_GLYPH_PLUS, made);
+		mpage_say(UI_GLYPH_PLUS, made);
 		return false;
 	}
 	if (!m || !(s.songs = calloc((size_t)m->nsongs + 1, sizeof *s.songs))) return false;
@@ -1616,7 +1223,7 @@ static bool lists_accept(app *a, mpage *p, mp4_exit *how)
 	snprintf(heading, sizeof heading, "%s / %s", T(S_MP4_LIB_PLAYLISTS), s.name);
 	got = songs_page(a, &s, heading, 0);
 	free(s.songs);
-	return after(a, got, how);
+	return mpage_after(a, got, how);
 }
 
 /* X on one of the card's own playlists: Rename Playlist and Delete
@@ -1698,13 +1305,13 @@ static mp4_exit playlists_page(app *a)
 	static lists_ctx c;
 	mpage p = {
 		.ctx = &c, .count = lists_count, .name_of = lists_name_of, .end_of = lists_end_of, .lead = lists_lead,
-		.layout = layout_wide, .hints = lists_hints, .accept = lists_accept, .x_key = lists_x,
+		.layout = mpage_wide, .hints = lists_hints, .accept = lists_accept, .x_key = lists_x,
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 
 	c.fresh = false;
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_LIB_PLAYLISTS));
-	return page_run(a, &p);
+	return mpage_run(a, &p);
 }
 
 /* ---- Up Next: the songs that will play (DESIGN.md 11.92) ------------------------------ */
@@ -1716,7 +1323,7 @@ static int queue_count(mpage *p)
 	const mu_now *mn = mp4c_now();
 
 	(void)p;
-	return loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	return mpage_loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
 }
 
 static const char *queue_path(int i) { return mp4c_track(mp4c_now()->index + i); }
@@ -1752,8 +1359,8 @@ static void queue_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool foc
 	int al = path ? ml_album_of(&g_mp4, path) : -1;
 
 	(void)ctx; (void)ink;
-	if (al >= 0) cover_in(g_lead_app, al, THUMB_PX, thumb_box(box));
-	else thumb_mark(r, box, UI_GLYPH_NOTE, focus);
+	if (al >= 0) mpage_cover(g_mpage_app, al, MPAGE_THUMB_PX, mpage_thumb_box(box));
+	else mpage_thumb_mark(r, box, UI_GLYPH_NOTE, focus);
 }
 
 static int queue_mark_of(void *ctx, int i) { (void)ctx; return i == 0 ? UI_GLYPH_PLAY : -1; }
@@ -1783,7 +1390,7 @@ static bool queue_x(app *a, mpage *p, mp4_exit *how)
 	(void)a; (void)how;
 	if (p->cursor > 0 && mp4c_queue_remove(mp4c_now()->index + p->cursor)) {
 		mp4_queue_edited();
-		say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
+		mpage_say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
 	}
 	return false;
 }
@@ -1792,13 +1399,13 @@ mp4_exit music_up_next(app *a)
 {
 	mpage p = {
 		.count = queue_count, .name_of = queue_name_of, .end_of = queue_end_of, .lead = queue_lead,
-		.mark_of = queue_mark_of, .layout = layout_wide, .hints = queue_hints, .accept = queue_accept,
+		.mark_of = queue_mark_of, .layout = mpage_wide, .hints = queue_hints, .accept = queue_accept,
 		.x_key = queue_x, .in_now = true,
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_NOW), T(S_MP4_UP_NEXT));
-	return page_run(a, &p);
+	return mpage_run(a, &p);
 }
 
 /* ---- Lyrics: the song's words (DESIGN.md 11.92) ---------------------------------------- */
@@ -2368,7 +1975,7 @@ static int lib_count(mpage *p)
 	int i;
 
 	c->n = 0;
-	if (loaded()) c->row[c->n++] = LIB_NOW;
+	if (mpage_loaded()) c->row[c->n++] = LIB_NOW;
 	if (m && m->nsongs > 0) {
 		c->row[c->n++] = LIB_LISTS;
 		c->row[c->n++] = LIB_ARTISTS;
@@ -2472,14 +2079,14 @@ static void lib_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b,
 		const mu_now *mn = mp4c_now();
 		int now_al = ml_album_of(&g_mp4, mp4c_track(mn->index));
 
-		if (now_al >= 0) cover_in(a, now_al, COVER_PX, box);
+		if (now_al >= 0) mpage_cover(a, now_al, MPAGE_COVER_PX, box);
 		if (mn->artist[0]) snprintf(c->fact, sizeof c->fact, "%s \xc2\xb7 %s", mn->title, mn->artist);
 		else snprintf(c->fact, sizeof c->fact, "%s", mn->title);
 	} else {
 		n = lib_pick(row == LIB_BOOKS ? ML_BOOKS : row == LIB_VIDEOS ? ML_VIDEOS : ML_MUSIC, al);
-		if (n == 1) cover_in(a, al[0], COVER_PX, box);
+		if (n == 1) mpage_cover(a, al[0], MPAGE_COVER_PX, box);
 		for (i = 0; i < 4 && n > 1; i++)
-			cover_in(a, al[i % n], QUAD_PX,
+			mpage_cover(a, al[i % n], MPAGE_QUAD_PX,
 			         (SDL_Rect){ box.x + (i % 2) * (box.w / 2), box.y + (i / 2) * (box.h / 2), box.w / 2, box.h / 2 });
 		if (row == LIB_ARTISTS && m) snprintf(c->fact, sizeof c->fact, TN(S_MP4_N_ARTISTS, m->nartists), m->nartists);
 		if (row == LIB_ALBUMS) {
@@ -2490,7 +2097,7 @@ static void lib_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b,
 			/* How long they all play, where the index knows: the row has
 			 * their count at its end already, and both do not fit beside
 			 * A's word in every language */
-			length_words(m->total_ms, len, sizeof len);
+			mpage_length(m->total_ms, len, sizeof len);
 			if (len[0]) snprintf(c->fact, sizeof c->fact, "%s", len);
 			else snprintf(c->fact, sizeof c->fact, TN(S_MP4_N_SONGS, m->nsongs), m->nsongs);
 		}
@@ -2549,19 +2156,19 @@ mp4_exit music_library(app *a, bool now)
 	};
 	mp4_exit how;
 
-	g_lead_app = a;
+	g_mpage_app = a;
 	mp4idx_open();
 	snprintf(p.heading, sizeof p.heading, "MP4 / %s", T(S_MP4_LIB_TITLE));
 	/* Opened on something playing: straight to it, and SELECT there closes
 	 * MP4 as it opened it (one button in, the same button out) */
 	g_mp4_paged = false;
-	if (now && loaded()) {
+	if (now && mpage_loaded()) {
 		how = mp4_now_screen(a);
 		if (how == MP4_CLOSE) return MP4_CLOSE;
 	}
 	/* A library read again under the Library is only listed again */
-	g_mp4_paged = g_shot_row < 0;
-	do { how = page_run(a, &p); } while (how == MP4_REBUILT && a->running && !want_quit);
+	g_mp4_paged = g_mpage_shot < 0;
+	do { how = mpage_run(a, &p); } while (how == MP4_REBUILT && a->running && !want_quit);
 	g_mp4_paged = false;
 	return how;
 }
@@ -2584,7 +2191,8 @@ static void shot_playing(muq_mode mode)
 	for (i = 0; i < al->n; i++) paths[i] = g_mp4.tracks[al->first + i].path;
 	ar = mp4_artist_of(shot_np);
 	mn.state = shot_np_paused ? MU_PAUSED : MU_PLAYING;
-	snprintf(mn.title, sizeof mn.title, "%s", g_mp4.tracks[al->first + t].name);
+	if (!video_title(paths[t], mn.title, sizeof mn.title))
+		snprintf(mn.title, sizeof mn.title, "%s", g_mp4.tracks[al->first + t].name);
 	snprintf(mn.artist, sizeof mn.artist, "%s", g_mp4.artists[ar].name);
 	snprintf(mn.album, sizeof mn.album, "%s", al->name);
 	mn.at = shot_np_at;
@@ -2608,7 +2216,7 @@ static void more_shot(app *a, int kind, int turn)
 	if (kind == 1) slp_set(&g_sleep, (slp_kind)(turn / MUQ_MODES % SLP_KINDS), plat_now_ms());
 	if (!m || !more_fill(&c, m, path, kind == 1)) return;
 	n = more_build(&c, rows, MORE_IDS, &heading);
-	g_shot_row = 0;
+	g_mpage_shot = 0;
 	music_album_page(a, 0);
 	ui_scrim(a->r, 0);
 	/* On a playlist's page `turn` is the cursor's row, so the rows under
@@ -2625,8 +2233,9 @@ void music_shot(app *a, const char *page, int arg, int row)
 	};
 	const ms_lib *m = music();
 
-	g_shot_row = row;
+	g_mpage_shot = row;
 	shot_playing(!strcmp(page, "more") && arg == 1 ? (muq_mode)(row % MUQ_MODES) : MUQ_IN_ORDER);
+	if (!strncmp(page, "video-", 6)) { video_shot(a, page + 6, arg, row); return; }
 	if (!strcmp(page, "library")) music_library(a, false);
 	else if (!strcmp(page, "artists")) artists_page(a);
 	else if (!strcmp(page, "songs")) all_songs_page(a);
@@ -2644,7 +2253,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 		const char *heading = "";
 		int n = pl_more_build(&x, rows, 2, &heading);
 
-		g_shot_row = KL_KEPT;
+		g_mpage_shot = KL_KEPT;
 		playlists_page(a);
 		ui_scrim(a->r, 0);
 		menu_draw(a, heading, rows, n, 0, menu_std_width(a), ZYPEROS_ACCENT);
@@ -2657,7 +2266,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 		mp4_exit how;
 
 		lists_count(&p);
-		g_shot_row = 0;
+		g_mpage_shot = 0;
 		if (arg < KL_KEPT + c.n) lists_accept(a, &p, &how);
 	} else if (!strcmp(page, "said") && arg >= 0 && arg < (int)(sizeof SAID / sizeof SAID[0])) {
 		/* What a key said, in its pill over an album's page */
@@ -2666,7 +2275,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 		snprintf(text, sizeof text, T(SAID[arg]), "Road Trip");
 		/* ...risen, and held (src/ds/pop.h takes the clock it is given) */
 		ds_pop_say(arg >= 3 && arg <= 4 ? UI_GLYPH_HEART : UI_GLYPH_LIST, text, plat_now_ms() - DS_MS_FADE_OUT);
-		g_shot_row = 0;
+		g_mpage_shot = 0;
 		music_album_page(a, 0);
 	} else if (!strcmp(page, "search") && m && m->nsongs > 0) {
 		/* What Search found for words typed: the first album's songs */
@@ -2680,10 +2289,10 @@ void music_shot(app *a, const char *page, int arg, int row)
 			snprintf(s.by, sizeof s.by, "%s", T(S_MP4_SEARCH_KIND));
 			album_set(&s, n);
 			snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_SEARCH));
-			g_shot_row = 0;
+			g_mpage_shot = 0;
 			songs_page(a, &s, heading, 0);
 			free(s.songs);
 		}
 	}
-	g_shot_row = -1;
+	g_mpage_shot = -1;
 }

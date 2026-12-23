@@ -658,6 +658,8 @@ its own says why beside it.
 | **rows-lead-gap** | 20 | ...and from it, or from a row's number, to the name |
 | **rows-plate-out** | 24 | A page's rows: the focus plate past the words at each side, as the List view's |
 | **music-cover** | 320 | MP4's album page: the cover beside its songs |
+| **video-thumb** | 100 | MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height |
+| **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
 <!-- /generated:layout -->
 
 ---
@@ -3209,10 +3211,11 @@ keyed by the file, not the tag, and keep their names.
   or more. All, where it starts (2026-11-09, "Tudo"), is every album, book and
   video on one shelf, mixed: by Folder, the folders' names (a loose film's
   own), or by Title; its count row is Total, and each card carries the art
-  badge (11.1) of its kind: an album, a book or a video. A film straight in
-  `Videos/` is a card of its own and A plays it; a folder of videos lists its
-  files like an album. A video's cover is a picture beside it with its name, else one of its
-  own frames (src/mp4d/cover.c). On videos, Sort By is Folder or Title and
+  badge (11.1) of its kind: an album, a book or a video. A film is a card and
+  A plays it; a show is one card, whatever seasons it has, and A opens its
+  page (11.93). A video's cover is a picture beside it with its name, a
+  film's or a show's folder's own, else one of its own frames
+  (src/mp4d/cover.c). On videos, Sort By is Folder or Title and
   there is no Album Art; Shuffle All and Album Art are on music, and on All
   when the card has songs. MENU > View and START show the shelf in Covers,
   Grid or List (11.67).
@@ -13574,3 +13577,49 @@ model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
 (a playlist's file), `check-mp4plays` (the record of what was played),
 `check-lyrics` (a song's words, timed and plain), and
 `check-music-pages`, the pages walked on the real launcher.
+
+### 11.93 MP4's video pages
+
+`Videos/` was read as `Music/` is: a folder a card, a season a card of its
+own, and its episodes a list of file names. Shows are what many people watch,
+so a show is now one card with one page, its episodes in the order they are
+watched. Picked in the video lab (2026-12-23). `src/video_screen.c`; the pages
+are `src/mpage.h`'s, as the music pages' are (11.92).
+
+**What is a show** (`src/mp4lib.h`, `src/vidname.h`). `Videos/` is read at any
+depth. A folder is a show when it has season folders ("Season 2", "S02",
+"Specials", in any of the launcher's languages) or when its files say which
+episode they are ("S01E03", "1x03"; or most of two or more have a number,
+"Episode 3", "03 Harbor Watch"). Season folders with the show's name in front
+("Night Ferry S02") beside each other are one show, as are one show's files
+in a folder of several. Every other video is a film. A folder that holds only
+folders is no card; what is in it is. A name is said without what a release
+adds to it ("720p", "x264", a group's name), a film's year apart from its
+title, and a file with no number keeps its name, after the ones with one.
+A number is ordered as a number, 9 before 10.
+
+**The queue is the show**: every episode of every season, Specials last, so a
+season's last episode is followed by the next one's first.
+
+**A show's page.** With two seasons or more, a tab for each in the heading's
+place (`src/ds/tabs.h`, a row that ends): **Season 1**, **Season 2**,
+**Specials**, turned with L1 and R1, the show's name in the top bar's middle.
+With one season, the heading ("MP4 / Videos / Rusty") and the place, as every
+page. Under them, from the left margin, the season's episodes, rows of
+**list-row**: the number in **look-list-num**, then the title, or
+"Episode 4" for one with none. At the right the focused one's picture,
+**video-pane** 352 wide at 16:9 (its own frame, or a picture beside it), its
+title in **meta** **text**, "Episode 3" in **chrome** **text-soft**, and on
+the last row's line A's hint, lit. With no picture the box is **raised** with
+the film mark. The page opens on the episode that plays; after the player it
+is on the one the player reached, in that season's tab. A plays from the
+focused episode on, and opens the player without starting over the one that
+plays. The keys are every page's (11.92), L1 and R1 the seasons.
+
+**Over the picture** a video is named by the library, not by its file's title
+tag, which on a download is as often the site it came from: "S1 E3 · Harbor
+Watch", or a film's title.
+
+**Checks.** `check-vidname` (what a name says), `check-mp4lib` (shows, seasons
+and films at any depth) and `check-video-pages`, the pages walked on the real
+launcher.

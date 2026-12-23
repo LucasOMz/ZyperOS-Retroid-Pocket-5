@@ -66,6 +66,14 @@ void mp4c_hold_next(void);
 void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
                                char *album, size_t aln));
 
+/* What a video is called: its episode and title, or its film's, as the
+ * library reads them from its name. `fn` says so for a track, false for one
+ * it knows nothing of. A video's own title tag does not win over it: a
+ * download's is as often the site it came from. */
+void mp4c_titles_by(bool (*fn)(const char *track, char *title, size_t n));
+/* What the queue's track `q` is called before MP4 has read it */
+void mp4c_name_of(const char *q, char *title, size_t n);
+
 /* The queue handed to the next process while a program of its own plays
  * over MP4 (src/mp4hand.h). mp4c_hand_out copies the queue, where it is and
  * what this process last heard of it into `h` (mp4hand_free it after); false

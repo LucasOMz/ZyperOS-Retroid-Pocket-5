@@ -13,6 +13,9 @@
 /* What main.c uses of it; each is described where it is defined */
 bool cover_file(int al, char *out, size_t n);
 bool cover_none(int al);
+/* A video's own picture, by its number in the library: one beside it, or a
+ * frame MP4 takes of it. False while that is not known, or for none. */
+bool video_picture(int track, char *out, size_t n);
 void cover_recheck(int al);
 void cover_shape(SDL_Surface **ps);
 void mp4_card_want(app *a, int s, int i);

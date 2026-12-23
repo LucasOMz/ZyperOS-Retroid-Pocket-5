@@ -705,7 +705,7 @@ static void np_next_name(char *next, size_t n)
 		chapter_label(mp4c_chapter_now() + 1, next, n);
 	else if ((mp4c_is_book() || mp4c_is_videos() || mp4c_mode() != MUQ_REPEAT_ONE) &&
 	         (nt = mp4c_upcoming()))
-		ml_track_name(strrchr(nt, '/') ? strrchr(nt, '/') + 1 : nt, next, (int)n);
+		mp4c_name_of(nt, next, n);
 	(void)mn;
 }
 

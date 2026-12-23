@@ -13,6 +13,7 @@
 #include "i18n.h"
 #include "macfiles.h"
 #include "mp4ext.h"
+#include "vidname.h"
 
 /* The sound MP4 plays, by extension: src/mp4ext.h's list, the daemon's
  * index's too */
@@ -216,6 +217,14 @@ static size_t dir_len(const char *path)
 	return s ? (size_t)(s - path) : 0;
 }
 
+/* ...and how much of its first track's path is album `al`'s own folder */
+static size_t album_dir(const ml_lib *l, int al)
+{
+	const ml_album *b = &l->albums[al];
+
+	return b->kind == ML_VIDEOS ? (size_t)b->dir : dir_len(l->tracks[b->first].path);
+}
+
 int ml_album_of(const ml_lib *l, const char *track)
 {
 	size_t n;
@@ -227,12 +236,15 @@ int ml_album_of(const ml_lib *l, const char *track)
 		const char *p;
 
 		if (l->albums[i].n <= 0) continue;
-		p = l->tracks[l->albums[i].first].path;
-		/* A film on its own is its file: every other one is in its folder. */
-		if (l->albums[i].solo) {
-			if (!strcmp(p, track)) return i;
+		if (l->albums[i].kind == ML_VIDEOS) {
+			const ml_album *al = &l->albums[i];
+			int k;
+
+			for (k = 0; k < al->n; k++)
+				if (!strcmp(l->tracks[al->first + k].path, track)) return i;
 			continue;
 		}
+		p = l->tracks[l->albums[i].first].path;
 		/* The same length first: "Pixies/Doolittle" is a prefix of
 		 * "Pixies/Doolittle (Deluxe)", and they are two albums. */
 		if (dir_len(p) == n && !strncmp(p, track, n)) return i;
@@ -248,14 +260,19 @@ void ml_cover_base(const char *root, const ml_lib *l, int al, char *out, size_t 
 	out[0] = '\0';
 	if (al < 0 || al >= l->nalbums || l->albums[al].n <= 0) return;
 	p = l->tracks[l->albums[al].first].path;
-	d = dir_len(p);                         /* "Radiohead/The Bends" */
-	if (l->albums[al].solo) {
+	d = album_dir(l, al);                   /* "Radiohead/The Bends" */
+	if (l->albums[al].kind == ML_VIDEOS && !l->albums[al].own) {
 		/* Videos/Film.mp4 keeps its in Videos/.media/Film: the .media
-		 * beside the file, named after it without its extension. */
+		 * beside the file, named after it without its extension. A show
+		 * among others by its name, which its files' had in them. */
 		const char *f = p + (d ? d + 1 : 0), *dot = strrchr(f, '.');
 
-		snprintf(out, n, "%s/%.*s%s.media/%.*s", root, (int)d, p, d ? "/" : "",
-		         (int)(dot ? dot - f : (long)strlen(f)), f);
+		if (l->albums[al].show)
+			snprintf(out, n, "%s/%.*s%s.media/%s", root, (int)d, p, d ? "/" : "",
+			         l->albums[al].name);
+		else
+			snprintf(out, n, "%s/%.*s%s.media/%.*s", root, (int)d, p, d ? "/" : "",
+			         (int)(dot ? dot - f : (long)strlen(f)), f);
 		return;
 	}
 	for (cut = d; cut > 0 && p[cut - 1] != '/'; cut--) { }
@@ -287,6 +304,12 @@ static int cmp_name(const void *a, const void *b)
 	return strcasecmp(*(char *const *)a, *(char *const *)b);
 }
 
+/* Videos': a number in a name as a number */
+static int cmp_number(const void *a, const void *b)
+{
+	return vn_cmp(*(char *const *)a, *(char *const *)b);
+}
+
 static void names_free(names *l)
 {
 	int i;
@@ -296,12 +319,10 @@ static void names_free(names *l)
 	memset(l, 0, sizeof *l);
 }
 
-/* The subfolders and the audio files in `dir` - the video files, for
- * Videos - each sorted. Dot entries are skipped: macOS leaves AppleDouble
+/* The subfolders and the audio files in `dir` - the video files with
+ * `videos` - each sorted. Dot entries are skipped: macOS leaves AppleDouble
  * files beside every copied track, and they carry the track's own extension. */
-static bool g_videos;                   /* list_dir lists videos; scan_into sets it */
-
-static void list_dir(const char *dir, names *dirs, names *files)
+static void list_dir(const char *dir, names *dirs, names *files, bool videos)
 {
 	DIR *d = opendir(dir);
 	struct dirent *e;
@@ -316,12 +337,12 @@ static void list_dir(const char *dir, names *dirs, names *files)
 			continue;
 		if (stat(full, &st) != 0) continue;
 		if (S_ISDIR(st.st_mode)) { if (dirs) names_add(dirs, e->d_name); }
-		else if (files && (g_videos ? ml_is_video(e->d_name) : ml_is_audio(e->d_name)))
+		else if (files && (videos ? ml_is_video(e->d_name) : ml_is_audio(e->d_name)))
 			names_add(files, e->d_name);
 	}
 	closedir(d);
-	if (dirs)  qsort(dirs->v, (size_t)dirs->n, sizeof *dirs->v, cmp_name);
-	if (files) qsort(files->v, (size_t)files->n, sizeof *files->v, cmp_name);
+	if (dirs)  qsort(dirs->v, (size_t)dirs->n, sizeof *dirs->v, videos ? cmp_number : cmp_name);
+	if (files) qsort(files->v, (size_t)files->n, sizeof *files->v, videos ? cmp_number : cmp_name);
 }
 
 /* ---- the library ---------------------------------------------------------- */
@@ -350,12 +371,11 @@ static void add_album(ml_lib *l, int *acap, int *tcap, ml_kind kind,
 	if (files->n == 0) return;
 	if (!grow((void **)&l->albums, l->nalbums, acap, sizeof *l->albums)) return;
 	al = &l->albums[l->nalbums++];
+	memset(al, 0, sizeof *al);
 	snprintf(al->name, sizeof al->name, "%s", name);
 	al->kind = kind;
 	al->book = kind == ML_BOOKS;
-	al->singles = al->solo = false;
 	al->first = l->ntracks;
-	al->n = 0;
 	for (i = 0; i < files->n; i++) {
 		ml_track *t;
 
@@ -365,6 +385,8 @@ static void add_album(ml_lib *l, int *acap, int *tcap, ml_kind kind,
 		    >= (int)sizeof t->path)
 			continue;
 		ml_track_name(files->v[i], t->name, sizeof t->name);
+		t->season = t->episode = -1;
+		t->titled = true;
 		l->ntracks++;
 		al->n++;
 	}
@@ -378,17 +400,14 @@ typedef struct { int a, t, r; } caps;
 static bool scan_into(ml_lib *out, caps *c, const char *root, const char *prefix,
                       ml_kind kind)
 {
-	names top = { 0 }, loose = { 0 };
+	names top = { 0 };
 	bool book = kind == ML_BOOKS;
 	int i;
 	struct stat st;
 
 	if (stat(root, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
 
-	g_videos = kind == ML_VIDEOS;
-	/* Loose files at the top count only in Videos, where a film sits on its
-	 * own; in Music the launcher moves them into Singles first. */
-	list_dir(root, &top, g_videos ? &loose : NULL);
+	list_dir(root, &top, NULL, false);
 	for (i = 0; i < top.n; i++) {
 		char dir[LIB_PATH * 2];
 		names sub = { 0 }, files = { 0 };
@@ -398,7 +417,7 @@ static bool scan_into(ml_lib *out, caps *c, const char *root, const char *prefix
 		char top_rel[LIB_PATH];
 
 		snprintf(dir, sizeof dir, "%s/%s", root, top.v[i]);
-		list_dir(dir, &sub, &files);
+		list_dir(dir, &sub, &files, false);
 		if (prefix[0]) snprintf(top_rel, sizeof top_rel, "%s/%s", prefix, top.v[i]);
 		else           snprintf(top_rel, sizeof top_rel, "%s", top.v[i]);
 
@@ -412,7 +431,7 @@ static bool scan_into(ml_lib *out, caps *c, const char *root, const char *prefix
 
 			snprintf(adir, sizeof adir, "%s/%s", dir, sub.v[j]);
 			snprintf(rel, sizeof rel, "%s/%s", top_rel, sub.v[j]);
-			list_dir(adir, NULL, &tracks);
+			list_dir(adir, NULL, &tracks, false);
 			add_album(out, &c->a, &c->t, kind, rel, sub.v[j], &tracks);
 			names_free(&tracks);
 		}
@@ -437,42 +456,447 @@ static bool scan_into(ml_lib *out, caps *c, const char *root, const char *prefix
 		ar->book = book;
 		ar->kind = kind;
 	}
-	/* Videos/<film>: an album each, named as a track is, under one artist
-	 * with no name - they are by nobody in particular, and a shelf line
-	 * reading "Videos" under every film would say nothing. */
-	if (loose.n > 0) {
-		int before = out->nalbums;
+	names_free(&top);
+	return true;
+}
 
-		for (i = 0; i < loose.n; i++) {
-			names one = { &loose.v[i], 1, 1 };
-			ml_album *al;
+/* ---- Videos ----------------------------------------------------------------- */
 
-			add_album(out, &c->a, &c->t, kind, prefix[0] ? prefix : ".", "", &one);
-			if (out->nalbums == before + i) break;          /* out of memory */
-			al = &out->albums[out->nalbums - 1];
-			al->solo = true;
-			snprintf(al->name, sizeof al->name, "%s", out->tracks[al->first].name);
-			if (!prefix[0]) {
-				/* "./Film.mp4" from the root itself: just the name. */
-				ml_track *t = &out->tracks[al->first];
-				memmove(t->path, t->path + 2, strlen(t->path + 2) + 1);
-			}
-		}
-		if (out->nalbums > before &&
-		    grow((void **)&out->artists, out->nartists, &c->r, sizeof *out->artists)) {
-			ml_artist *ar = &out->artists[out->nartists++];
+/* A folder of Videos with what is in it, read once. Folders with no video at
+ * any depth are not here. `rel` is its path from the card. */
+typedef struct vnode vnode;
+struct vnode {
+	char *name, *rel;
+	names files;
+	vnode **dirs;
+	int ndirs;
+};
 
-			ar->name[0] = '\0';
-			ar->first = before;
-			ar->n = out->nalbums - before;
-			ar->book = false;
-			ar->kind = kind;
+static void vnode_free(vnode *n)
+{
+	int i;
+
+	if (!n) return;
+	for (i = 0; i < n->ndirs; i++) vnode_free(n->dirs[i]);
+	free(n->dirs);
+	names_free(&n->files);
+	free(n->name);
+	free(n->rel);
+	free(n);
+}
+
+static vnode *vnode_read(const char *card, const char *rel, const char *name)
+{
+	vnode *n = calloc(1, sizeof *n);
+	char dir[LIB_PATH * 2], sub[LIB_PATH];
+	names dirs = { 0 };
+	int i, k;
+
+	if (!n) return NULL;
+	n->name = strdup(name);
+	n->rel = strdup(rel);
+	if (!n->name || !n->rel) { vnode_free(n); return NULL; }
+	snprintf(dir, sizeof dir, "%s/%s", card, rel);
+	list_dir(dir, &dirs, &n->files, true);
+	/* A download's sample of the film beside it is not a film */
+	for (i = k = 0; i < n->files.n; i++) {
+		if (n->files.n > 1 && vn_sample(n->files.v[i])) free(n->files.v[i]);
+		else n->files.v[k++] = n->files.v[i];
+	}
+	n->files.n = k;
+	n->dirs = calloc((size_t)dirs.n + 1, sizeof *n->dirs);
+	for (i = 0; n->dirs && i < dirs.n; i++) {
+		vnode *c;
+
+		if (n->files.n > 0 && vn_sample(dirs.v[i])) continue;
+		/* A path longer than a track's can be holds nothing that plays */
+		if (snprintf(sub, sizeof sub, "%s/%s", rel, dirs.v[i]) >= (int)sizeof sub) continue;
+		c = vnode_read(card, sub, dirs.v[i]);
+		if (c && (c->files.n > 0 || c->ndirs > 0)) n->dirs[n->ndirs++] = c;
+		else vnode_free(c);
+	}
+	names_free(&dirs);
+	return n;
+}
+
+/* One video on its way to a show */
+typedef struct { char path[LIB_PATH]; vn_episode v; } vfile;
+typedef struct {
+	char name[128];
+	int year;
+	const vnode *home;       /* the folder it is all in, NULL among others */
+	const vnode *in;         /* the folder that has it */
+	vfile *f;
+	int n, cap;
+} vshow;
+
+typedef struct { ml_lib *l; caps *c; } vscan;
+
+/* `season`: what the folder says, for a file that says none */
+static void show_file(vshow *s, const vnode *n, const char *file, int season, const vn_episode *folder)
+{
+	vfile *f;
+
+	if (!grow((void **)&s->f, s->n, &s->cap, sizeof *s->f)) return;
+	f = &s->f[s->n];
+	if (snprintf(f->path, sizeof f->path, "%s/%s", n->rel, file) >= (int)sizeof f->path) return;
+	vn_read(file, &f->v);
+	/* A download with a folder for each episode says it there at least */
+	if (folder && folder->how == VN_SURE && f->v.how != VN_SURE) f->v = *folder;
+	if (f->v.season < 0) f->v.season = season;
+	s->n++;
+}
+
+/* Everything under `n`, at any depth */
+static void show_tree(vshow *s, const vnode *n, int season)
+{
+	vn_episode here;
+	int i, k;
+
+	vn_read(n->name, &here);
+	for (i = 0; i < n->files.n; i++)
+		show_file(s, n, n->files.v[i], season, n->files.n == 1 ? &here : NULL);
+	for (i = 0; i < n->ndirs; i++) {
+		char who[VN_NAME];
+		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
+
+		show_tree(s, n->dirs[i], is == VN_SEASON || is == VN_EXTRAS ? k : season);
+	}
+}
+
+/* In the order they are watched: the seasons by number with Specials last, a
+ * season's episodes by theirs, and after them the files with none, by name */
+static int cmp_episode(const void *a, const void *b)
+{
+	const vfile *x = a, *y = b;
+	int sx = x->v.season ? x->v.season : 100000, sy = y->v.season ? y->v.season : 100000;
+	int ex = x->v.episode < 0 ? 100000 : x->v.episode, ey = y->v.episode < 0 ? 100000 : y->v.episode;
+
+	if (sx != sy) return sx - sy;
+	if (ex != ey) return ex - ey;
+	return vn_cmp(x->path, y->path);
+}
+
+static ml_album *video_album(vscan *v, const char *name, int year)
+{
+	ml_album *al;
+
+	if (!grow((void **)&v->l->albums, v->l->nalbums, &v->c->a, sizeof *v->l->albums)) return NULL;
+	al = &v->l->albums[v->l->nalbums++];
+	memset(al, 0, sizeof *al);
+	snprintf(al->name, sizeof al->name, "%s", name);
+	al->year = (short)year;
+	al->kind = ML_VIDEOS;
+	al->first = v->l->ntracks;
+	return al;
+}
+
+static ml_track *video_track(vscan *v, ml_album *al, const char *path)
+{
+	ml_track *t;
+
+	if (!grow((void **)&v->l->tracks, v->l->ntracks, &v->c->t, sizeof *v->l->tracks)) return NULL;
+	t = &v->l->tracks[v->l->ntracks++];
+	memset(t, 0, sizeof *t);
+	snprintf(t->path, sizeof t->path, "%s", path);
+	t->season = t->episode = -1;
+	al->n++;
+	return t;
+}
+
+/* A show to the library */
+static void show_done(vscan *v, vshow *s)
+{
+	ml_album *al;
+	int i, said = -1;
+	bool one = true;
+
+	if (s->n == 0) { free(s->f); return; }
+	/* A file that says no season, in no season's folder: the only season
+	 * the others say, the first when none does, and with several Specials */
+	for (i = 0; i < s->n; i++) {
+		int k = s->f[i].v.season;
+
+		if (k < 0) continue;
+		if (said >= 0 && k != said) one = false;
+		said = k;
+	}
+	for (i = 0; i < s->n; i++)
+		if (s->f[i].v.season < 0) s->f[i].v.season = said < 0 ? 1 : one ? said : 0;
+	qsort(s->f, (size_t)s->n, sizeof *s->f, cmp_episode);
+	if ((al = video_album(v, s->name, s->year))) {
+		al->show = true;
+		al->own = s->home != NULL;
+		al->dir = (int)strlen(s->home ? s->home->rel : s->in->rel);
+		for (i = 0; i < s->n; i++) {
+			const vn_episode *e = &s->f[i].v;
+			ml_track *t = video_track(v, al, s->f[i].path);
+
+			if (!t) break;
+			t->season = (short)e->season;
+			t->episode = (short)e->episode;
+			t->titled = e->title[0] != '\0';
+			if (t->titled) snprintf(t->name, sizeof t->name, "%s", e->title);
+			else if (e->episode >= 0) snprintf(t->name, sizeof t->name, "S%02dE%02d", e->season, e->episode);
+			else ml_track_name(strrchr(s->f[i].path, '/') + 1, t->name, sizeof t->name);
 		}
 	}
-	names_free(&loose);
-	names_free(&top);
-	g_videos = false;
+	free(s->f);
+}
+
+/* A film: `file` in `n`, in a folder of its own with `own` */
+static void film_done(vscan *v, const vnode *n, const char *file, bool own)
+{
+	char path[LIB_PATH], name[VN_NAME], folder[VN_NAME];
+	int year, fyear;
+	ml_album *al;
+	ml_track *t;
+
+	if (snprintf(path, sizeof path, "%s/%s", n->rel, file) >= (int)sizeof path) return;
+	vn_film(file, name, &year);
+	/* "Sintel (2010)/snt-1080.mkv": the folder that says a year was named
+	 * by somebody, or by the release it came in, for the film */
+	if (own) {
+		vn_film(n->name, folder, &fyear);
+		if (fyear) { snprintf(name, sizeof name, "%s", folder); year = fyear; }
+	}
+	if (!(al = video_album(v, name, year))) return;
+	al->solo = true;
+	al->own = own;
+	al->dir = (int)strlen(n->rel);
+	if (!(t = video_track(v, al, path))) { v->l->nalbums--; return; }
+	snprintf(t->name, sizeof t->name, "%s", name);
+	t->titled = true;
+}
+
+/* The show called `name` among `s`, made when there is none yet */
+static vshow *show_named(vshow **s, int *n, int *cap, const char *name, const vnode *in)
+{
+	int i;
+
+	for (i = 0; i < *n; i++) if (vn_same((*s)[i].name, name)) return &(*s)[i];
+	if (!grow((void **)s, *n, cap, sizeof **s)) return NULL;
+	memset(&(*s)[*n], 0, sizeof **s);
+	vn_film(name, (*s)[*n].name, &(*s)[*n].year);
+	(*s)[*n].in = in;
+	return &(*s)[(*n)++];
+}
+
+/* One name begins with the other: "Night Ferry" and "Night Ferry US" */
+static bool akin(const char *a, const char *b)
+{
+	char x[VN_NAME], y[VN_NAME];
+	int k;
+	size_t n;
+
+	vn_film(a, x, &k);
+	vn_film(b, y, &k);
+	n = strlen(x) < strlen(y) ? strlen(x) : strlen(y);
+	return n > 0 && (vn_same(x, y) || !strncasecmp(x, y, n));
+}
+
+static int cmp_album_name(const void *a, const void *b)
+{
+	const ml_album *x = a, *y = b;
+	int c = vn_cmp(x->name, y->name);
+
+	return c ? c : x->first - y->first;
+}
+
+/* An artist over the albums added since `before`: the folder they are in, or
+ * the one of them where it is alone. Films loose in Videos are by nobody in
+ * particular: NULL. */
+static void video_artist(vscan *v, int before, const char *name)
+{
+	ml_artist *ar;
+	int n = v->l->nalbums - before;
+
+	if (n <= 0 || !grow((void **)&v->l->artists, v->l->nartists, &v->c->r, sizeof *v->l->artists)) return;
+	qsort(&v->l->albums[before], (size_t)n, sizeof *v->l->albums, cmp_album_name);
+	ar = &v->l->artists[v->l->nartists++];
+	memset(ar, 0, sizeof *ar);
+	if (name) snprintf(ar->name, sizeof ar->name, "%s", n == 1 ? v->l->albums[before].name : name);
+	ar->first = before;
+	ar->n = n;
+	ar->kind = ML_VIDEOS;
+}
+
+static void visit(vscan *v, const vnode *n);
+
+/* The folder is one show's: with its season folders, or all by itself */
+static void visit_show(vscan *v, const vnode *n)
+{
+	vshow s = { 0 };
+	char who[VN_NAME];
+	int i, k;
+
+	vn_film(n->name, s.name, &s.year);
+	s.home = s.in = n;
+	if (vn_season(n->name, &k, who) != VN_SEASON) k = -1;
+	else if (who[0]) vn_film(who, s.name, &s.year);
+	for (i = 0; i < n->files.n; i++) show_file(&s, n, n->files.v[i], k, NULL);
+	for (i = 0; i < n->ndirs; i++) {
+		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
+
+		if (is == VN_NO_SEASON || (is == VN_SEASON && who[0] && !akin(who, s.name))) visit(v, n->dirs[i]);
+		else show_tree(&s, n->dirs[i], k);
+	}
+	show_done(v, &s);
+}
+
+/* What a folder that is no show holds: the shows of season folders and of
+ * episodes that say whose they are, each other folder by itself, and films.
+ * At the top (`artists`) each is an artist of its own, in the order of their
+ * names, and the films left over are by nobody. */
+static void visit_mixed(vscan *v, const vnode *n, bool artists)
+{
+	vshow *s = NULL;
+	int ns = 0, cap = 0, i, k, before;
+	names films = { 0 };
+	bool *gone = calloc((size_t)n->ndirs + 1, sizeof *gone);
+
+	for (i = 0; gone && i < n->ndirs; i++) {
+		const vnode *d = n->dirs[i];
+		char who[VN_NAME];
+		vn_episode e;
+		vshow *to;
+		int had = ns;
+
+		if (vn_season(d->name, &k, who) != VN_SEASON || !who[0]) {
+			vn_read(d->name, &e);
+			if (e.how != VN_SURE || !e.show[0]) continue;
+			snprintf(who, sizeof who, "%s", e.show);
+			k = e.season;
+		}
+		if (!(to = show_named(&s, &ns, &cap, who, n))) continue;
+		/* All in this one folder, until another comes */
+		to->home = ns > had ? d : NULL;
+		show_tree(to, d, k);
+		gone[i] = true;
+	}
+	for (i = 0; i < n->files.n; i++) {
+		vn_episode e;
+		vshow *to;
+
+		vn_read(n->files.v[i], &e);
+		if (e.how != VN_SURE || !e.show[0] || !(to = show_named(&s, &ns, &cap, e.show, n))) {
+			names_add(&films, n->files.v[i]);
+			continue;
+		}
+		to->home = NULL;
+		show_file(to, n, n->files.v[i], -1, NULL);
+	}
+	/* Shows and folders in one order, by name */
+	for (;;) {
+		int bs = -1, bd = -1;
+
+		for (i = 0; i < ns; i++) if (s[i].in && (bs < 0 || vn_cmp(s[i].name, s[bs].name) < 0)) bs = i;
+		for (i = 0; gone && i < n->ndirs; i++) if (!gone[i]) { bd = i; break; }
+		if (bs < 0 && bd < 0) break;
+		before = v->l->nalbums;
+		if (bd < 0 || (bs >= 0 && vn_cmp(s[bs].name, n->dirs[bd]->name) < 0)) {
+			show_done(v, &s[bs]);
+			s[bs].in = NULL;
+			if (artists) video_artist(v, before, s[bs].name);
+		} else {
+			visit(v, n->dirs[bd]);
+			gone[bd] = true;
+			if (artists) {
+				char name[128];
+
+				snprintf(name, sizeof name, "%s", n->dirs[bd]->name);
+				ml_clean_words(name);
+				video_artist(v, before, name);
+			}
+		}
+	}
+	before = v->l->nalbums;
+	for (i = 0; i < films.n; i++)
+		film_done(v, n, films.v[i], !artists && n->files.n == 1);
+	if (artists) video_artist(v, before, NULL);
+	names_free(&films);
+	free(s);
+	free(gone);
+}
+
+/* Whether a folder is one show's: it has season folders, or its files have
+ * episodes' numbers. One file that says S01E03 is enough; a number alone is
+ * a film's as often ("12 Angry Men"), so those count when most of two files
+ * or more have one. A folder where the episodes are of several shows, or are
+ * a few among films, is not one. */
+static bool is_show(const vnode *n)
+{
+	int i, k, sure = 0, numbered = 0;
+	char who[VN_NAME], first[VN_NAME] = "", self[VN_NAME];
+	bool many = false;
+
+	if (vn_season(n->name, &k, self) == VN_SEASON) return true;
+	for (i = 0; i < n->ndirs; i++) {
+		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
+
+		if ((is == VN_SEASON && (!who[0] || akin(who, n->name))) || is == VN_SEASON_BARE) return true;
+	}
+	for (i = 0; i < n->files.n; i++) {
+		vn_episode e;
+
+		vn_read(n->files.v[i], &e);
+		if (e.how != VN_NONE) numbered++;
+		if (e.how != VN_SURE) continue;
+		sure++;
+		if (!e.show[0] || akin(e.show, n->name)) continue;
+		if (!first[0]) snprintf(first, sizeof first, "%s", e.show);
+		else if (!akin(first, e.show)) many = true;
+	}
+	if (many) return false;
+	return sure ? sure * 2 >= n->files.n : n->files.n >= 2 && numbered * 2 > n->files.n;
+}
+
+static void visit(vscan *v, const vnode *n)
+{
+	if (is_show(n)) visit_show(v, n);
+	else visit_mixed(v, n, false);
+}
+
+static bool scan_videos(ml_lib *out, caps *c, const char *card, const char *folder)
+{
+	char dir[LIB_PATH * 2];
+	vscan v = { out, c };
+	vnode *top;
+	struct stat st;
+
+	snprintf(dir, sizeof dir, "%s/%s", card, folder);
+	if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
+	if ((top = vnode_read(card, folder, folder))) visit_mixed(&v, top, true);
+	vnode_free(top);
 	return true;
+}
+
+int ml_seasons(const ml_lib *l, int al)
+{
+	int n = 0;
+
+	while (ml_season(l, al, n, NULL, NULL, NULL)) n++;
+	return n;
+}
+
+bool ml_season(const ml_lib *l, int al, int k, int *season, int *first, int *n)
+{
+	const ml_album *b;
+	int i, from = 0;
+
+	if (al < 0 || al >= l->nalbums || !l->albums[al].show || k < 0) return false;
+	b = &l->albums[al];
+	for (i = 1; i <= b->n; i++) {
+		if (i < b->n && l->tracks[b->first + i].season == l->tracks[b->first + from].season) continue;
+		if (k-- == 0) {
+			if (season) *season = l->tracks[b->first + from].season;
+			if (first) *first = from;
+			if (n) *n = i - from;
+			return true;
+		}
+		from = i;
+	}
+	return false;
 }
 
 bool ml_scan(const char *root, ml_lib *out)
@@ -494,8 +918,7 @@ bool ml_scan_card(const char *card, ml_lib *out)
 	music = scan_into(out, &c, dir, "Music", ML_MUSIC);
 	snprintf(dir, sizeof dir, "%s/Audiobooks", card);
 	books = scan_into(out, &c, dir, "Audiobooks", ML_BOOKS);
-	snprintf(dir, sizeof dir, "%s/Videos", card);
-	videos = scan_into(out, &c, dir, "Videos", ML_VIDEOS);
+	videos = scan_videos(out, &c, card, "Videos");
 	return music || books || videos;
 }
 
@@ -514,9 +937,52 @@ int ml_count(const ml_lib *l, bool books)
 	return ml_count_kind(l, books ? ML_BOOKS : ML_MUSIC);
 }
 
+/* The picture <dir>/<name><tail>.jpg or .png, `len` of `name` */
+static bool beside(const char *dir, const char *name, int len, const char *tail, char *out, size_t n)
+{
+	static const char *const EXT[] = { "jpg", "jpeg", "png", "JPG", "JPEG", "PNG", NULL };
+	struct stat st;
+	int k;
+
+	for (k = 0; EXT[k]; k++)
+		if (snprintf(out, n, "%s/%.*s%s.%s", dir, len, name, tail, EXT[k]) < (int)n &&
+		    stat(out, &st) == 0 && S_ISREG(st.st_mode))
+			return true;
+	return false;
+}
+
+void ml_video_base(const char *root, const ml_lib *l, int track, char *out, size_t n)
+{
+	const char *p, *f, *dot;
+
+	out[0] = '\0';
+	if (track < 0 || track >= l->ntracks) return;
+	p = l->tracks[track].path;
+	f = strrchr(p, '/');
+	f = f ? f + 1 : p;
+	dot = strrchr(f, '.');
+	snprintf(out, n, "%s/%.*s.media/%.*s", root, (int)(f - p), p, dot ? (int)(dot - f) : (int)strlen(f), f);
+}
+
+bool ml_video_image(const char *root, const ml_lib *l, int track, char *out, size_t n)
+{
+	const char *p, *f, *dot;
+	char dir[LIB_PATH * 2];
+	int len;
+
+	if (track < 0 || track >= l->ntracks) return false;
+	p = l->tracks[track].path;
+	f = strrchr(p, '/');
+	f = f ? f + 1 : p;
+	dot = strrchr(f, '.');
+	len = dot ? (int)(dot - f) : (int)strlen(f);
+	snprintf(dir, sizeof dir, "%s/%.*s", root, (int)dir_len(p), p);
+	return beside(dir, f, len, "", out, n) || beside(dir, f, len, "-thumb", out, n);
+}
+
 bool ml_folder_image(const char *root, const ml_lib *l, int al, char *out, size_t n)
 {
-	static const char *const NAMED[] = { "cover", "folder", NULL };
+	static const char *const NAMED[] = { "cover", "folder", "poster", NULL };
 	char dir[LIB_PATH * 2], only[256] = "";
 	const char *p;
 	DIR *d;
@@ -526,21 +992,17 @@ bool ml_folder_image(const char *root, const ml_lib *l, int al, char *out, size_
 
 	if (al < 0 || al >= l->nalbums || l->albums[al].n <= 0) return false;
 	p = l->tracks[l->albums[al].first].path;
-	snprintf(dir, sizeof dir, "%s/%.*s", root, (int)dir_len(p), p);
-	if (l->albums[al].solo) {
+	snprintf(dir, sizeof dir, "%s/%.*s", root, (int)album_dir(l, al), p);
+	if (l->albums[al].kind == ML_VIDEOS && (l->albums[al].solo || !l->albums[al].own)) {
 		/* A film's own picture beside it, named as it is: Film.jpg for
-		 * Film.mp4. Not the folder's cover - the folder is every film's. */
-		static const char *const EXT[] = { "jpg", "jpeg", "png", "JPG", "JPEG", "PNG", NULL };
-		const char *f = p + dir_len(p) + (dir_len(p) ? 1 : 0), *dot = strrchr(f, '.');
-		struct stat st;
+		 * Film.mp4, and a show's among others by its name. Not the
+		 * folder's cover, unless the folder is this film's alone. */
+		const char *f = strrchr(p, '/'), *dot;
 
-		for (k = 0; EXT[k]; k++) {
-			if (snprintf(out, n, "%s/%.*s.%s", dir, (int)(dot ? dot - f : (long)strlen(f)), f,
-			             EXT[k]) >= (int)n)
-				return false;
-			if (stat(out, &st) == 0 && S_ISREG(st.st_mode)) return true;
-		}
-		return false;
+		f = l->albums[al].show ? l->albums[al].name : f ? f + 1 : p;
+		dot = l->albums[al].show ? NULL : strrchr(f, '.');
+		if (beside(dir, f, dot ? (int)(dot - f) : (int)strlen(f), "", out, n)) return true;
+		if (!l->albums[al].own) return false;
 	}
 	if (!(d = opendir(dir))) return false;
 	while ((e = readdir(d)) && !found) {

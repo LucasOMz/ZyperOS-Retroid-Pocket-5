@@ -17,6 +17,7 @@
 #include "panel.h"
 #include "taskhold.h"
 #include "usbdrive_screen.h"
+#include "video_screen.h"
 #include "texload.h"
 #include "ui.h"
 #include "uisound.h"
@@ -104,6 +105,40 @@ bool cover_file(int al, char *out, size_t n)
 	return false;
 }
 
+/* Each video's own picture, as far as it is known, by its number in the
+ * library, made again with it (g_mp4_gen) */
+static cover_state *g_vcov;
+static unsigned g_vcov_gen;
+
+bool video_picture(int track, char *out, size_t n)
+{
+	char base[LIB_PATH * 2];
+	cover_state *c;
+	unsigned now = plat_now_ms();
+
+	if (track < 0 || track >= g_mp4.ntracks) return false;
+	if (!g_vcov || g_vcov_gen != g_mp4_gen) {
+		free(g_vcov);
+		g_vcov = calloc((size_t)g_mp4.ntracks, sizeof *g_vcov);
+		g_vcov_gen = g_mp4_gen;
+		if (!g_vcov) return false;
+	}
+	c = &g_vcov[track];
+	ml_video_base(g_mp4_root, &g_mp4, track, base, sizeof base);
+	if (c->st == COV_FOLDER) return ml_video_image(g_mp4_root, &g_mp4, track, out, n);
+	if (c->st == COV_NONE || (c->st == COV_ASKED && now - c->asked_ms < 5000)) return false;
+	if (ml_video_image(g_mp4_root, &g_mp4, track, out, n)) { c->st = COV_FOLDER; return true; }
+	snprintf(out, n, "%s.jpg", base);
+	if (file_nonempty(out)) { c->st = COV_JPG; return true; }
+	snprintf(out, n, "%s.png", base);
+	if (file_nonempty(out)) { c->st = COV_PNG; return true; }
+	if (mp4c_cover_ask(g_mp4.tracks[track].path, base)) {
+		c->st = COV_ASKED;
+		c->asked_ms = now;
+	}
+	return false;
+}
+
 /* What is known about album `al`'s cover, forgotten when the file it names is
  * no longer on the card, so cover_file looks again and asks MP4 for the one
  * the music carries. The transfer screen's: files there come and go under the
@@ -159,6 +194,11 @@ bool cover_answers(void)
 			            : ml_folder_image(g_mp4_root, &g_mp4, i, pic, sizeof pic)
 			            ? COV_FOLDER : COV_NONE;
 			break;
+		}
+		for (i = 0; g_vcov && g_vcov_gen == g_mp4_gen && i < g_mp4.ntracks; i++) {
+			if (g_vcov[i].st != COV_ASKED) continue;
+			ml_video_base(g_mp4_root, &g_mp4, i, b, sizeof b);
+			if (!strcmp(b, base)) g_vcov[i].st = fl > 0 ? COV_UNKNOWN : COV_NONE;
 		}
 	}
 	return landed;
@@ -460,8 +500,7 @@ static mp4_exit mp4_tracks(app *a, int album, bool now)
 		}
 
 		/* The album over its artist - and the album alone when there is no
-		 * artist over it, a folder of tracks or of episodes straight in
-		 * Music or Videos, which would say its name twice. */
+		 * artist over it, a folder of tracks straight in Music, which would say its name twice. */
 		if (!g_mp4.artists[art].name[0] || !strcmp(g_mp4.artists[art].name, al->name))
 			snprintf(heading, sizeof heading, "%s", al->name);
 		else
@@ -524,15 +563,10 @@ static mp4_exit mp4_tracks(app *a, int album, bool now)
 					for (i = 0; i < al->n; i++)
 						paths[i] = g_mp4.tracks[al->first + i].path;
 					/* A book's file from its start: choosing one is choosing
-					 * where to listen from, and the place moves with it. An
-					 * episode from where it was left. */
-					if (al->kind == ML_VIDEOS)
-						mp4_play_videos(paths, al->n, sel, g_mp4.artists[art].name,
-						                 al->name);
-					else
-						mp4_play(paths, al->n, sel, 0, al->book,
-						          al->book ? book_speed(album) : 1.0,
-						          g_mp4.artists[art].name, al->name);
+					 * where to listen from, and the place moves with it. */
+					mp4_play(paths, al->n, sel, 0, al->book,
+					          al->book ? book_speed(album) : 1.0,
+					          g_mp4.artists[art].name, al->name);
 					free(paths);
 				}
 			}
@@ -664,12 +698,13 @@ static mp4_exit mp4_film(app *a, int al)
 
 /* A on card `k` of MP4's shelf: its album's tracks, over the shelf, or a
  * book where it was left - and a film, which is one file, straight onto the
- * player; a folder of videos lists its episodes like an album. */
+ * player; a show has its page. */
 static mp4_exit mp4_album(app *a, const sysview *v, int k)
 {
 	if (!v->album || k < 0 || k >= v->list.count) return MP4_BACK;
 	if (g_mp4.albums[v->album[k]].book) return mp4_book(a, v->album[k]);
 	if (g_mp4.albums[v->album[k]].solo) return mp4_film(a, v->album[k]);
+	if (g_mp4.albums[v->album[k]].show) return video_show_page(a, v->album[k], false);
 	/* An album of music has its page (src/music_screen.h) */
 	if (g_mp4.albums[v->album[k]].kind == ML_MUSIC) return music_album_page(a, v->album[k]);
 	return mp4_tracks(a, v->album[k], false);
@@ -779,7 +814,8 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 	if (now && playing >= 0) {
 		/* A film is its player, with no list of one under it. */
 		mp4_exit how = g_mp4.albums[playing].solo ? mp4_now_screen(a)
-		                                            : mp4_tracks(a, playing, true);
+		             : g_mp4.albums[playing].show ? video_show_page(a, playing, true)
+		                                          : mp4_tracks(a, playing, true);
 
 		if (how == MP4_CLOSE || g_mp4_gone) { done = true; left = MP4_CLOSE; }
 		else if (how == MP4_REBUILT) {

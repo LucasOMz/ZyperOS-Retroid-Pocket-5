@@ -141,5 +141,7 @@
 #define DS_ROWS_LEAD_GAP        20
 #define DS_ROWS_PLATE_OUT       24
 #define DS_MUSIC_COVER          320
+#define DS_VIDEO_THUMB          100
+#define DS_VIDEO_PANE           352
 
 #endif
