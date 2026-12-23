@@ -44,6 +44,18 @@ typedef struct {
  * be opened */
 int tags_of_song(const char *path, tags_song *out);
 
+/* What a video is, for the videos' index: its length, its picture and its
+ * tracks, from the header, its streams probed only where the header leaves
+ * something out. 1 read; 0 there is no picture in it; -1 it could not be
+ * opened */
+typedef struct {
+	int  ms, w, h, fps_milli;
+	char codec[32];
+	char sound[1024], subs[2048];       /* mi_track_put's lists (src/mp4index.h) */
+} tags_video;
+
+int tags_of_video(const char *path, tags_video *out);
+
 /* The words a song carries in its tags (what tags_song's `lyrics` says is
  * there), written to `file` as they are, for MP4's Lyrics page
  * (src/lyrics.h reads them): through a temporary name and a rename, so the

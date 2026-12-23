@@ -659,6 +659,7 @@ its own says why beside it.
 | **rows-plate-out** | 24 | A page's rows: the focus plate past the words at each side, as the List view's |
 | **music-cover** | 320 | MP4's album page: the cover beside its songs |
 | **video-thumb** | 100 | MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height |
+| **video-front** | 396 | MP4's Videos page: the picture beside its rows, 16:9 |
 | **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
 <!-- /generated:layout -->
 
@@ -13607,6 +13608,49 @@ A number is ordered as a number, 9 before 10.
 **The queue is the show**: every episode of every season, Specials last, so a
 season's last episode is followed by the next one's first.
 
+**The Videos page** is to `Videos/` what the Library is to the music (11.92):
+MP4's first page on a card of videos alone, and the Library's Videos row on
+any other (a card with books and videos has the Library too). Rows of
+**list-row** with a mark: **Continue Watching**, **Shows**, **Films** and
+**Recently Added**, each with how many it has; a kind the card has none of has
+no row. At the right, **video-front** 396 wide at 16:9, what the focused row
+holds: the first of Continue Watching with its episode, what is left of it and
+how many others there are; four of the shows or of the films, and their count;
+the newest file. With nothing started it says so ("Nothing started", "A video
+you start shows here"), and A plays **deny**.
+
+**Its lists** are full-width rows, a 16:9 picture **video-thumb** wide before
+the name. Continue Watching and Recently Added name the show, the episode at
+the row's end ("S1 E3 · 12 min left"); a show's row says how many are watched
+("3 / 11"), or how many it has before the first; a film's its year. A opens a
+show and plays anything else.
+
+**What a row says of a video**, at its end: a tick and the name in
+**text-dim** when it is watched; "12 min left" in **accent-ink** when it is
+started; "Too big" in **warning** when this handheld is known not to keep up
+with it; else how long it is. Lengths, sizes and tracks are the daemon's, read
+once into `Videos/.media/index.tsv` (`src/mp4index.h`), before the songs'.
+Nothing waits for it: a row it has not read says no length.
+
+**Watched, started, next** (`src/vidwatch.h`, kept by `src/vidstate.c`). A
+video is watched once it has played into its last minute, or by hand; it is
+started while it has a place (11.14). Each one started or watched takes the
+next number, so the order needs no clock. A show's next episode is the last
+one touched while it is unfinished, else the one after it. Continue Watching
+is the films that are started and the next episode of each show in progress,
+the newest first; a show leaves it with its last episode.
+
+**Too big, before it is started.** Never by a guess: the daemon says a video
+is too big as it plays (11.14), and the smallest that was, in pixels a second,
+is kept for each format; another as big or bigger is marked. One as big that
+plays for a minute with nothing said takes the mark away. A handheld that was
+measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
+1920x1080 and 60 a second).
+
+**Y** on a video marks it watched, or not any more, and says it in the pill.
+**X** is More: **Play from Start** while it is started, **Mark as Watched** (or
+**Mark as Not Watched**), and on an episode **Mark Season as Watched**.
+
 **A show's page.** With two seasons or more, a tab for each in the heading's
 place (`src/ds/tabs.h`, a row that ends): **Season 1**, **Season 2**,
 **Specials**, turned with L1 and R1, the show's name in the top bar's middle.
@@ -13615,9 +13659,11 @@ page. Under them, from the left margin, the season's episodes, rows of
 **list-row**: the number in **look-list-num**, then the title, or
 "Episode 4" for one with none. At the right the focused one's picture,
 **video-pane** 352 wide at 16:9 (its own frame, or a picture beside it), its
-title in **meta** **text**, "Episode 3" in **chrome** **text-soft**, and on
-the last row's line A's hint, lit. With no picture the box is **raised** with
-the film mark. The page opens on the episode that plays; after the player it
+title in **meta** **text**, "Episode 3 · 12 min left" in **chrome**
+**text-soft**, and on the last row's line A's hint, lit: Continue on one that
+is started. Under tabs the list stands lower by its up mark, which else
+touches the focused tab's line. With no picture the box is **raised** with
+the film mark. The page opens on the episode that plays, else on the show's next; after the player it
 is on the one the player reached, in that season's tab. A plays from the
 focused episode on, and opens the player without starting over the one that
 plays. The keys are every page's (11.92), L1 and R1 the seasons.
@@ -13626,6 +13672,7 @@ plays. The keys are every page's (11.92), L1 and R1 the seasons.
 tag, which on a download is as often the site it came from: "S1 E3 · Harbor
 Watch", or a film's title.
 
-**Checks.** `check-vidname` (what a name says), `check-mp4lib` (shows, seasons
+**Checks.** `check-vidname` (what a name says), `check-vidwatch` (watched, next,
+Continue Watching, too big), `check-mp4index` (the index's file), `check-mp4lib` (shows, seasons
 and films at any depth) and `check-video-pages`, the pages walked on the real
 launcher.

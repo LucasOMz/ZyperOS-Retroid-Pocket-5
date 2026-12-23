@@ -342,6 +342,8 @@ static struct {
 	bool wanted, sent, heard, ended, changed;
 	unsigned sent_ms;
 	int  done, n, songs;
+	int  videos;            /* as the daemon last said: the run's writes of the videos' index */
+	bool videos_new;        /* ...and one not taken yet */
 } g_idx;
 
 /* Asked again when nothing was heard of it: a line the socket had no room
@@ -378,6 +380,9 @@ static void event(const char *line)
 		field(line, "done", v, sizeof v);  g_idx.done = atoi(v);
 		field(line, "n", v, sizeof v);     g_idx.n = atoi(v);
 		field(line, "songs", v, sizeof v); g_idx.songs = atoi(v);
+		field(line, "videos", v, sizeof v);
+		if (atoi(v) > g_idx.videos) g_idx.videos_new = true;
+		g_idx.videos = atoi(v);
 		field(line, "end", v, sizeof v);
 		if (atoi(v) && g_idx.wanted) {
 			field(line, "changed", v, sizeof v);
@@ -1103,7 +1108,7 @@ void mp4c_index_ask(void)
 	if (g_idx.wanted) return;
 	g_idx.wanted = true;
 	g_idx.sent = g_idx.heard = g_idx.ended = false;
-	g_idx.done = g_idx.n = g_idx.songs = 0;
+	g_idx.done = g_idx.n = g_idx.songs = g_idx.videos = 0;
 	if (connected()) index_send();
 }
 
@@ -1118,6 +1123,14 @@ bool mp4c_index_take(bool *changed)
 	g_idx.ended = false;
 	if (changed) *changed = g_idx.changed;
 	return true;
+}
+
+bool mp4c_index_videos_take(void)
+{
+	const bool r = g_idx.videos_new;
+
+	g_idx.videos_new = false;
+	return r;
 }
 
 bool mp4c_length_ask(const char *dir)

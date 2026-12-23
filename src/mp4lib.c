@@ -19,12 +19,8 @@
  * index's too */
 static const char *AUDIO[] = { MP4_AUDIO_EXTS, NULL };
 
-/* The containers the device's FFmpeg opens that carry pictures people keep:
- * MP4 and its relatives, Matroska and WebM, AVI, MPEG program and transport
- * streams. */
-static const char *VIDEO[] = {
-	"mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "ts", NULL
-};
+/* And the videos, from the same list */
+static const char *VIDEO[] = { MP4_VIDEO_EXTS, NULL };
 
 static bool ext_in(const char *name, const char *const *list)
 {

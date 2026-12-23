@@ -101,11 +101,16 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 		.col = p->col, .rows = p->rows, .row_h = p->row_h, .count = p->n, .cursor = p->cursor,
 		.every = in_held_every(&a->in), .name_of = p->name_of, .end_of = p->end_of,
 		.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
+		.tone_of = p->tone_of, .done_of = p->done_of,
 	}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
 	if (w < *wait) *wait = w;
 	if (p->n == 0 && p->empty)
 		ui_text(r, meta, p->empty, p->col.x + p->col.w / 2, ui_cap_y(meta, p->col.y + p->rows * p->row_h / 2), 0,
 		        UI_TEXT_SOFT);
+	if (p->n == 0 && p->empty_why)
+		ui_text(r, chrome, p->empty_why, p->col.x + p->col.w / 2,
+		        ui_cap_y(chrome, p->col.y + p->rows * p->row_h / 2 + (DS_LINE_META + DS_LINE_CHROME) / 2), 0,
+		        UI_TEXT_DIM);
 	if (p->side) p->side(a, p, &sf, &b, wait);
 
 	nh = p->hints ? p->hints(p, h) : 0;

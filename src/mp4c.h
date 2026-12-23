@@ -302,5 +302,7 @@ void mp4c_index_now(mp4c_index_run *out);
 /* True once for each run that ended: `changed`, that the file was written
  * again and is to be loaded again */
 bool mp4c_index_take(bool *changed);
+/* True once after a run wrote the videos' index, which it does first */
+bool mp4c_index_videos_take(void);
 
 #endif

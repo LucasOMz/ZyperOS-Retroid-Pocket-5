@@ -48,6 +48,8 @@ struct mpage {
 	const char *(*end_of)(void *ctx, int i);
 	void (*lead)(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink);
 	int  (*mark_of)(void *ctx, int i);
+	int  (*tone_of)(void *ctx, int i);      /* ds_rows' */
+	bool (*done_of)(void *ctx, int i);
 	/* Where the list stands on this canvas, and what stands beside it */
 	void (*layout)(mpage *p, const shelf_frame *sf, const gl_boxes *b);
 	void (*side)(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b, uint32_t *wait);
@@ -65,6 +67,7 @@ struct mpage {
 	void (*y_key)(app *a, mpage *p);
 	/* What a list with no rows says in their place; NULL nothing */
 	const char *empty;
+	const char *empty_why;   /* a second line under it, or NULL */
 	/* A page of Now Playing's (Up Next): Up on its first row goes back to
 	 * the tape it came down from, and SELECT goes back with it */
 	bool in_now;

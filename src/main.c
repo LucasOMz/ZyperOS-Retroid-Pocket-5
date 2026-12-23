@@ -129,6 +129,7 @@
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
+#include "vidstate.h"    /* what is watched and started (DESIGN.md 11.93) */
 #include "vidplace.h"    /* when a video's place is written (DESIGN.md 11.14) */
 #include "alsatry.h"     /* --alsa-try: a port's ALSA chain opened as PICO-8 opens it */
 #include "topbar.h"
@@ -1821,28 +1822,6 @@ static struct { int al, index; mu_state st; double at; } g_bk = { -1, -1, MU_OFF
  * a file has none is src/vidplace.h's rule. my MP4, 2026-11-05. */
 static vidplace g_vk;
 
-static void video_key(const char *track, char *out, size_t n)
-{
-	snprintf(out, n, "video.%s", track);
-}
-
-static double video_place(const char *track)
-{
-	char key[LIB_PATH + 8], val[32];
-
-	video_key(track, key, sizeof key);
-	db_get_str(db_dev(), key, val, sizeof val, "");
-	return atof(val) > 0 ? atof(val) : 0;
-}
-
-static void video_write(const char *track, const char *value)
-{
-	char key[LIB_PATH + 8];
-
-	video_key(track, key, sizeof key);
-	db_set_str(db_dev(), key, value);
-}
-
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
@@ -1850,9 +1829,14 @@ static void video_keep(bool now)
 	char ended[LIB_PATH];
 
 	if (mp4c_take_ended(ended, sizeof ended) && mp4c_is_videos())
-		vidplace_ended(&g_vk, ended, video_write);
+	{
+		vidplace_ended(&g_vk, ended, vidstate_place);
+		vidstate_watched(ended);
+	}
 	vidplace_see(&g_vk, track, mn->state == MU_PLAYING || mn->state == MU_PAUSED,
-	             mn->state == MU_PLAYING, mn->at, mn->len, now, video_write);
+	             mn->state == MU_PLAYING, mn->at, mn->len, now, vidstate_place);
+	/* Played into its last minute, it is watched, whatever comes after */
+	if (track && mn->state == MU_PLAYING && vw_into_the_end(mn->at, mn->len)) vidstate_watched(track);
 }
 
 /* MP4 BACK AFTER A POWER-OFF (src/mp4resume.h, DESIGN.md 11.67): what plays,
@@ -2047,7 +2031,7 @@ void mp4_play_videos(const char *const *paths, int n, int start,
 	g_vk.track[0] = '\0';
 	g_rs = (mp4resume_seen){ 0 };
 	g_rs_queue = MR_ALBUM;
-	mp4c_play_videos(paths, n, start, start >= 0 && start < n ? video_place(paths[start]) : 0,
+	mp4c_play_videos(paths, n, start, start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0,
 	                  artist, album);
 }
 

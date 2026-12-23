@@ -7,7 +7,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+
+#include "../mp4index.h"
 
 /* More than any album has; a folder past it is answered from these. */
 #define TAGS_MAX_FILES 200
@@ -130,6 +133,69 @@ int tags_of_song(const char *path, tags_song *out)
 	if (f->duration == AV_NOPTS_VALUE) avformat_find_stream_info(f, NULL);
 	if (f->duration != AV_NOPTS_VALUE && f->duration > 0)
 		out->ms = (int)(f->duration / (AV_TIME_BASE / 1000));
+	avformat_close_input(&f);
+	return 1;
+}
+
+/* The stream with the picture that moves: not a cover carried as one */
+static int picture_stream(const AVFormatContext *f)
+{
+	unsigned i;
+
+	for (i = 0; i < f->nb_streams; i++)
+		if (f->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
+		    !(f->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC))
+			return (int)i;
+	return -1;
+}
+
+static int fps_milli_of(const AVStream *st)
+{
+	const AVRational r = st->avg_frame_rate;
+
+	return r.num > 0 && r.den > 0 ? (int)(av_q2d(r) * 1000 + 0.5) : 0;
+}
+
+int tags_of_video(const char *path, tags_video *out)
+{
+	AVFormatContext *f = NULL;
+	const AVCodecParameters *p;
+	unsigned i;
+	int si;
+
+	memset(out, 0, sizeof *out);
+	if (avformat_open_input(&f, path, NULL, NULL) < 0) return -1;
+	si = picture_stream(f);
+	/* MP4 and Matroska say it all in the header; AVI and the MPEG streams
+	 * leave the picture, its rate or the length to be found */
+	if (si < 0 || f->streams[si]->codecpar->width <= 0 || !fps_milli_of(f->streams[si]) ||
+	    f->duration == AV_NOPTS_VALUE) {
+		avformat_find_stream_info(f, NULL);
+		si = picture_stream(f);
+	}
+	if (si < 0) { avformat_close_input(&f); return 0; }
+	p = f->streams[si]->codecpar;
+	out->w = p->width > 0 ? p->width : 0;
+	out->h = p->height > 0 ? p->height : 0;
+	out->fps_milli = fps_milli_of(f->streams[si]);
+	snprintf(out->codec, sizeof out->codec, "%s", avcodec_get_name(p->codec_id));
+	if (f->duration != AV_NOPTS_VALUE && f->duration > 0)
+		out->ms = (int)(f->duration / (AV_TIME_BASE / 1000));
+	for (i = 0; i < f->nb_streams; i++) {
+		const AVStream *st = f->streams[i];
+		const enum AVMediaType kind = st->codecpar->codec_type;
+		const AVCodecDescriptor *d = avcodec_descriptor_get(st->codecpar->codec_id);
+		const AVDictionaryEntry *lang = av_dict_get(st->metadata, "language", NULL, 0),
+		                        *name = av_dict_get(st->metadata, "title", NULL, 0);
+		mi_track t = { .stream = (int)i };
+
+		if (kind != AVMEDIA_TYPE_AUDIO && kind != AVMEDIA_TYPE_SUBTITLE) continue;
+		t.text = kind == AVMEDIA_TYPE_SUBTITLE && d && (d->props & AV_CODEC_PROP_TEXT_SUB);
+		snprintf(t.lang, sizeof t.lang, "%s", lang && strcmp(lang->value, "und") ? lang->value : "");
+		snprintf(t.title, sizeof t.title, "%s", name ? name->value : "");
+		if (kind == AVMEDIA_TYPE_AUDIO) mi_track_put(out->sound, sizeof out->sound, &t);
+		else                            mi_track_put(out->subs, sizeof out->subs, &t);
+	}
 	avformat_close_input(&f);
 	return 1;
 }

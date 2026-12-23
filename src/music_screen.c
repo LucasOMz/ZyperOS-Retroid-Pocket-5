@@ -2135,7 +2135,7 @@ static bool lib_accept(app *a, mpage *p, mp4_exit *how)
 	case LIB_ALBUMS:  got = mp4_shelf_kind(a, ML_MUSIC); break;
 	case LIB_SONGS:   got = all_songs_page(a); break;
 	case LIB_BOOKS:   got = mp4_shelf_kind(a, ML_BOOKS); break;
-	case LIB_VIDEOS:  got = mp4_shelf_kind(a, ML_VIDEOS); break;
+	case LIB_VIDEOS:  got = video_library(a, false); break;
 	case LIB_SEARCH:  got = lib_search(a); break;
 	case LIB_SHUFFLE: if (mp4_shuffle_all()) got = mp4_now_screen(a); break;
 	default: break;

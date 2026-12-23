@@ -6,6 +6,11 @@
 
 /* MP4's video pages (src/video_screen.c, DESIGN.md 11.93) */
 
+/* The Videos page: Continue Watching, Shows, Films, Recently Added, each a
+ * list. `now` opens straight onto the player, with the page under it. How it
+ * was left. */
+mp4_exit video_library(app *a, bool now);
+
 /* The page of show `al`: its episodes, a tab for each of its seasons on L1
  * and R1, the cursor on the episode to watch. `now` opens straight onto the
  * player, with the page under it. How it was left. */
@@ -17,8 +22,8 @@ mp4_exit video_show_page(app *a, int al, bool now);
 bool video_title(const char *track, char *out, size_t n);
 
 /* For --shot (--music video-PAGE [N [ROW]]): one frame of the page `page`
- * ("show", the `arg`th on the card), the cursor on `row`, counted through
- * every season */
+ * ("library" on its row `arg`; "list" `arg`, 0 to 3; "show", the `arg`th on the
+ * card), the cursor on `row`, a show's counted through every season */
 void video_shot(app *a, const char *page, int arg, int row);
 
 #endif

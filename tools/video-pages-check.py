@@ -4,11 +4,13 @@
 11.93): desk mode in SDL's dummy window, as check-music-pages runs it, on a
 card of videos against check-pico8-mp4's stand-in daemon.
 
-A show of two seasons and Specials is one card, and A on it opens its page on
-Season 1. R1 turns to Season 2 and to Specials, L1 back. A on Season 1's last
+On a card of videos alone MP4 opens on the Videos page. A show of two seasons
+and Specials is one row of Shows, and A on it opens its page on Season 1. R1 turns to Season 2 and to Specials, L1 back. A on Season 1's last
 episode plays it and opens the player, which says which episode it is by the
 library's name, not the file's title tag; R1 there plays Season 2's first. B
-is the show's page again, on Season 2, where the player got to.
+is the show's page again, on Season 2, where the player got to. An episode
+played into its last minute is watched, and the next one, started, is Continue
+Watching's; Y marks it watched and X opens More.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
@@ -18,9 +20,11 @@ import importlib.machinery
 import importlib.util
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,6 +109,12 @@ def run(desk, tmp, card):
         walk.ask(dsock, f'press {k}')
         walk.ask(dsock, f'release {k}')
 
+    def seen(name):
+        """A row of the handheld's database, as the launcher keeps it"""
+        with closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True)) as db:
+            row = db.execute('SELECT value FROM settings WHERE key=?', (name,)).fetchone()
+        return row[0] if row else ''
+
     def plays():
         """The videos the daemon was told to play, in order, by their files' names"""
         out = []
@@ -131,8 +141,14 @@ def run(desk, tmp, card):
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
                 key('select')
-                ok = waited(lambda: drawn('Night Ferry'), 'SELECT: MP4 opens on the videos')
-            check(ok, 'SELECT from the home opens MP4 on the show\'s one card')
+                ok = waited(lambda: drawn('MP4 / Videos') and drawn('Nothing started'), 'SELECT: the Videos page')
+            check(ok, 'SELECT from the home opens the Videos page on a card of videos alone, with nothing started')
+            keep('front')
+            if ok:
+                key('down')
+                key('a')
+                ok = waited(lambda: drawn('MP4 / Videos / Shows') and drawn('6 episodes'), 'A on Shows: the one show')
+            check(ok, 'Shows has the show once, its seasons one row')
             if ok:
                 key('a')
                 ok = waited(lambda: drawn('Season 1') and drawn('Season 2') and drawn('Specials') and
@@ -170,6 +186,41 @@ def run(desk, tmp, card):
                 ok = waited(on_screen('again'), 'A: the player again')
             check(ok and len(plays()) == 2, 'B is the show\'s page on the episode the player reached')
             keep('back')
+            if ok:
+                # Played into its last minute, Back Ashore is watched, and A New Bell comes next
+                daemon.at = daemon.len - 30
+                key('b')
+                ok = waited(lambda: seen('videoseen.Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.mp4')
+                            .endswith(' 1'), 'played into its last minute: watched')
+            check(ok, 'an episode played into its last minute is watched')
+            if ok:
+                daemon.end()
+                ok = waited(played(3, 'Night Ferry - S02E02 - A New Bell.mp4'), 'its end: the next episode')
+            if ok:
+                daemon.at = 100.0
+                ok = waited(lambda: seen('video.Videos/Night Ferry/Season 2/Night Ferry - S02E02 - A New Bell.mp4')
+                            .startswith('100'), 'the next one started: its place')
+            if ok:
+                ok = waited(on_screen('show-later'), 'the show\'s page')
+            if ok:
+                key('b')
+                key('b')
+                key('up')          # from Shows, where the cursor was left, to Continue Watching
+                ok = waited(lambda: drawn('S2 E2 \u00b7 A New Bell'), 'B, B, Up: Continue Watching\'s picture')
+            if ok:
+                key('a')
+                ok = waited(lambda: drawn('MP4 / Videos / Continue Watching'), 'A on Continue Watching')
+            check(ok, 'Continue Watching has the show, with the episode that is started')
+            keep('continue')
+            if ok:
+                key('y')
+                ok = waited(lambda: seen('videoseen.Videos/Night Ferry/Season 2/Night Ferry - S02E02 - A New Bell.mp4')
+                            .endswith(' 1') and drawn('Watched'), 'Y: watched')
+            check(ok, 'Y marks it watched, and says so')
+            if ok:
+                key('x')
+                ok = waited(lambda: drawn('Mark Season as Watched'), 'X: More')
+            check(ok, 'X opens More on the next one')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:

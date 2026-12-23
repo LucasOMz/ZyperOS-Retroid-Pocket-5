@@ -1009,14 +1009,54 @@ _NIGHT += ["Videos/Night Ferry/Season 2/Night Ferry - S02E%02d - %s.mp4" % _e fo
     (1, "Back Ashore"), (2, "A New Bell"))] + ["Videos/Night Ferry/Specials/The Making of the Boat.mp4"]
 _RUSTY = ["Videos/Rusty/%02d %s.mp4" % _e for _e in ((1, "Rusty Wakes Up"), (2, "Rusty and the Red Ball"),
                                                      (3, "Rusty Learns to Whistle"))]
-for _name, _args, _files in (
-        ("video-shelf", ["--screen", "games"], ["Videos/A Night Ferry/" + _f.split("/", 2)[2] for _f in _NIGHT]),
-        ("video-show", ["--music", "video-show", "0", "2"], _NIGHT),
-        ("video-show-number", ["--music", "video-show", "0", "3"], _NIGHT),
-        ("video-show-specials", ["--music", "video-show", "0", "10"], _NIGHT),
-        ("video-show-one", ["--music", "video-show", "0", "1"], _RUSTY)):
+_FILMS = ["Videos/%s.mp4" % _f for _f in ("Clay Harbor (2019)", "The Long Pier (2021)", "Sintel")]
+
+
+def _video_index(files):
+    """Videos/.media/index.tsv as the daemon writes it (src/mp4index.h): each a little longer than the one
+    before, the first file of the list the newest; Orbit Nine's is 1080p at 60, too big for the Pixel 2"""
+    rows = []
+    for i, f in enumerate(files):
+        big = "Slack Water" in f
+        rows.append("\t".join(["video", f, "0", str(1766400000 - i * 3600), str((1320 + i * 70) * 1000 * (4 if f in _FILMS else 1)),
+                               "1920" if big else "1280", "1080" if big else "720", "60000" if big else "24000",
+                               "av1" if big else "h264", "1\x1fp\x1feng\x1f\x1e", ""]))
+    return ("Videos/.media/index.tsv", "ZyperOS video index 1\n" + "\n".join(rows) + "\n")
+
+
+# Two episodes watched, the third left at 9:20, a film left at 41:05, and nothing on a card just filled
+_SEEN = {"videoseen." + _NIGHT[0]: "1 1", "videoseen." + _NIGHT[1]: "2 1", "videoseen." + _NIGHT[2]: "4",
+         "video." + _NIGHT[2]: "560.0", "videoseen." + _FILMS[0]: "3", "video." + _FILMS[0]: "2465.0",
+         "videoseen." + _FILMS[1]: "5 1"}
+_ALL = _NIGHT + _RUSTY + _FILMS
+_ALL = _ALL + [_video_index(_ALL)]
+for _name, _args, _files, _set in (
+        ("video-shelf", ["--screen", "games"], ["Videos/A Night Ferry/" + _f.split("/", 2)[2] for _f in _NIGHT], {}),
+        ("video-show", ["--music", "video-show", "0", "2"], _ALL, _SEEN),
+        ("video-show-watched", ["--music", "video-show", "0", "1"], _ALL, _SEEN),
+        ("video-show-big", ["--music", "video-show", "0", "7"], _ALL, _SEEN),
+        ("video-show-number", ["--music", "video-show", "0", "3"], _NIGHT, {}),
+        ("video-show-specials", ["--music", "video-show", "0", "10"], _NIGHT, {}),
+        ("video-show-one", ["--music", "video-show", "0", "1"], _RUSTY, {}),
+        ("video-front", ["--music", "video-library", "0"], _ALL, _SEEN),
+        ("video-front-shows", ["--music", "video-library", "1"], _ALL, _SEEN),
+        ("video-front-films", ["--music", "video-library", "2"], _ALL, _SEEN),
+        ("video-front-added", ["--music", "video-library", "3"], _ALL, _SEEN),
+        ("video-front-none", ["--music", "video-library", "0"], _ALL, {}),
+        ("video-continue", ["--music", "video-list", "0", "0"], _ALL, _SEEN),
+        ("video-continue-none", ["--music", "video-list", "0", "0"], _ALL, {}),
+        ("video-shows", ["--music", "video-list", "1", "0"], _ALL, _SEEN),
+        ("video-films", ["--music", "video-list", "2", "1"], _ALL, _SEEN),
+        ("video-added", ["--music", "video-list", "3", "1"], _ALL, _SEEN),
+        ("video-more", ["--music", "video-more", "0", "2"], _ALL, _SEEN),
+        ("video-more-watched", ["--music", "video-more", "0", "1"], _ALL, _SEEN),
+        ("video-said-watched", ["--music", "video-said", "0"], _ALL, _SEEN),
+        ("video-said-unwatched", ["--music", "video-said", "1"], _ALL, _SEEN),
+        ("video-said-season", ["--music", "video-said", "2"], _ALL, _SEEN)):
     EXTRA.setdefault(_name, ("media", "MP4", _args))
     SHOT_FILES[_name] = _files
+    if _set:
+        SHOT_SETTINGS[_name] = _set
 # MP4's menu with its cursor on the Sleep Timer
 EXTRA.setdefault("mp4-menu-sleep", ("media", "MP4", ["--screen", "games", "--menu", "Sleep Timer"]))
 # A Famicom Disk System game with no disksys.rom (config/systems.cfg's

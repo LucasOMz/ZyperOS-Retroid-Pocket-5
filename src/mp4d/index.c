@@ -64,22 +64,24 @@ static void names_free(names *l)
 	memset(l, 0, sizeof *l);
 }
 
-static bool is_audio(const char *name)
+static const char *const AUDIO[] = { MP4_AUDIO_EXTS, NULL };
+static const char *const VIDEO[] = { MP4_VIDEO_EXTS, NULL };
+
+static bool ext_in(const char *name, const char *const *list)
 {
-	static const char *const AUDIO[] = { MP4_AUDIO_EXTS, NULL };
 	const char *dot = strrchr(name, '.');
 	int i;
 
 	if (!dot) return false;
-	for (i = 0; AUDIO[i]; i++)
-		if (!strcasecmp(dot + 1, AUDIO[i])) return true;
+	for (i = 0; list[i]; i++)
+		if (!strcasecmp(dot + 1, list[i])) return true;
 	return false;
 }
 
-/* The songs in `dir` (`rel` from the card) into `out`, and its folders into
- * `subs` when asked. A dot name is no content, as on every listing of the
+/* The files of `list` in `dir` (`rel` from the card) into `out`, and its
+ * folders into `subs` when asked. A dot name is no content, as on every listing of the
  * card (the Mac's "._" files are dot names). */
-static void list_dir(const char *dir, const char *rel, names *out, names *subs)
+static void list_dir(const char *dir, const char *rel, const char *const *list, names *out, names *subs)
 {
 	DIR *d = opendir(dir);
 	struct dirent *e;
@@ -93,7 +95,7 @@ static void list_dir(const char *dir, const char *rel, names *out, names *subs)
 		if (stat(path, &st) != 0) continue;
 		if (S_ISDIR(st.st_mode)) {
 			if (subs) names_add(subs, e->d_name);
-		} else if (S_ISREG(st.st_mode) && is_audio(e->d_name)) {
+		} else if (S_ISREG(st.st_mode) && ext_in(e->d_name, list)) {
 			if (snprintf(path, sizeof path, "%s/%s", rel, e->d_name) < (int)sizeof path) names_add(out, path);
 		}
 	}
@@ -110,7 +112,7 @@ static void list_music(const char *card, names *out)
 	{
 		names none = { 0 };
 
-		list_dir(root, "Music", &none, &top);   /* loose songs go to Singles first */
+		list_dir(root, "Music", AUDIO, &none, &top);   /* loose songs go to Singles first */
 		names_free(&none);
 	}
 	for (i = 0; i < top.n; i++) {
@@ -118,17 +120,35 @@ static void list_music(const char *card, names *out)
 
 		if (snprintf(dir, sizeof dir, "%s/%s", root, top.v[i]) >= (int)sizeof dir) continue;
 		snprintf(rel, sizeof rel, "Music/%s", top.v[i]);
-		list_dir(dir, rel, out, &sub);
+		list_dir(dir, rel, AUDIO, out, &sub);
 		for (j = 0; j < sub.n; j++) {
 			char adir[PATH_MAX_], arel[PATH_MAX_];
 
 			if (snprintf(adir, sizeof adir, "%s/%s", dir, sub.v[j]) >= (int)sizeof adir) continue;
 			if (snprintf(arel, sizeof arel, "%s/%s", rel, sub.v[j]) >= (int)sizeof arel) continue;
-			list_dir(adir, arel, out, NULL);
+			list_dir(adir, arel, AUDIO, out, NULL);
 		}
 		names_free(&sub);
 	}
 	names_free(&top);
+}
+
+/* Every video under `rel`, at any depth as the launcher's scan goes
+ * (src/mp4lib.c), INDEX_DEPTH folders at most */
+#define INDEX_DEPTH 12
+
+static void list_videos(const char *card, const char *rel, int depth, names *out)
+{
+	char dir[PATH_MAX_], sub[PATH_MAX_];
+	names in = { 0 };
+	int i;
+
+	if (snprintf(dir, sizeof dir, "%s/%s", card, rel) >= (int)sizeof dir) return;
+	list_dir(dir, rel, VIDEO, out, depth > 0 ? &in : NULL);
+	for (i = 0; i < in.n; i++)
+		if (snprintf(sub, sizeof sub, "%s/%s", rel, in.v[i]) < (int)sizeof sub)
+			list_videos(card, sub, depth - 1, out);
+	names_free(&in);
 }
 
 /* ---- the run ----------------------------------------------------------------- */
@@ -158,7 +178,7 @@ static unsigned now_ms(void)
 static void tell(int done, int n, int songs, bool end, bool changed)
 {
 	pthread_mutex_lock(&X.mu);
-	X.st = (index_status){ done, n, songs, end, changed };
+	X.st = (index_status){ done, n, songs, end, changed, X.st.videos };
 	X.news = X.ever = true;
 	pthread_mutex_unlock(&X.mu);
 	if (X.wake) X.wake();
@@ -172,6 +192,68 @@ static bool stopping(void)
 	s = X.stop;
 	pthread_mutex_unlock(&X.mu);
 	return s;
+}
+
+/* The videos' index: the same two passes as the songs', and first, since a
+ * card has few and the launcher's rows wait for their lengths */
+static void run_videos(const char *card)
+{
+	char file[PATH_MAX_], media[PATH_MAX_], abs[PATH_MAX_];
+	mi_videos old;
+	mi_video *rows = NULL;
+	names all = { 0 }, mine = { 0 };        /* `mine`: the strings of the rows read here */
+	int n = 0, i;
+	bool changed = false;
+
+	snprintf(file, sizeof file, "%s/Videos/" MI_FILE, card);
+	snprintf(media, sizeof media, "%s/Videos/.media", card);
+	mi_videos_load(file, &old);
+	list_videos(card, "Videos", INDEX_DEPTH, &all);
+	rows = calloc((size_t)all.n + 1, sizeof *rows);
+	for (i = 0; rows && i < all.n && !stopping(); i++) {
+		const mi_video *was = mi_video_find(&old, all.v[i]);
+		mi_video *v = &rows[n];
+		struct stat st;
+		tags_video t;
+		const int first = mine.n;
+
+		if (snprintf(abs, sizeof abs, "%s/%s", card, all.v[i]) >= (int)sizeof abs || stat(abs, &st) != 0) continue;
+		n++;
+		if (was && was->size == (long long)st.st_size && was->mtime == (long long)st.st_mtime) {
+			*v = *was;
+			continue;
+		}
+		changed = true;
+		/* One that will not open, or has no picture, keeps an empty line,
+		 * so it is not tried at every run */
+		*v = (mi_video){ .path = all.v[i], .size = (long long)st.st_size, .mtime = (long long)st.st_mtime,
+		                 .codec = "", .sound = "", .subs = "" };
+		if (tags_of_video(abs, &t) <= 0) continue;
+		if (!names_add(&mine, t.codec) || !names_add(&mine, t.sound) || !names_add(&mine, t.subs)) continue;
+		v->ms = t.ms;
+		v->w = t.w;
+		v->h = t.h;
+		v->fps_milli = t.fps_milli;
+		v->codec = mine.v[first];
+		v->sound = mine.v[first + 1];
+		v->subs = mine.v[first + 2];
+	}
+	/* Stopped halfway: the file stays as it was, and the next run reads what
+	 * this one did again */
+	if (rows && !stopping() && (changed || n != old.n)) {
+		mkdir(media, 0755);
+		if (mi_videos_write(file, rows, n)) {
+			pthread_mutex_lock(&X.mu);
+			X.st.videos++;
+			X.news = X.ever = true;
+			pthread_mutex_unlock(&X.mu);
+			if (X.wake) X.wake();
+		}
+	}
+	free(rows);
+	names_free(&all);
+	names_free(&mine);
+	mi_videos_free(&old);
 }
 
 static void *run(void *arg)
@@ -192,6 +274,7 @@ static void *run(void *arg)
 	pthread_mutex_lock(&X.mu);
 	snprintf(card, sizeof card, "%s", X.card);
 	pthread_mutex_unlock(&X.mu);
+	run_videos(card);
 	snprintf(file, sizeof file, "%s/Music/" MI_FILE, card);
 	snprintf(media, sizeof media, "%s/Music/.media", card);
 

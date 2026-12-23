@@ -19,6 +19,7 @@
 #include "panel.h"
 #include "topbar.h"
 #include "ui.h"
+#include "vidstate.h"
 #include "ds/flex.h"     /* the band, laid out by rules */
 #include "ds/layout.h"   /* DS_FOOT_Y */
 #include "ds/mark.h"     /* ds_bar_in */
@@ -1111,6 +1112,10 @@ static void np_under(app *a, void *ctx)
 	np_draw_now(a, mp4c_now(), next);
 }
 
+/* So long with nothing said against a video, it plays here: thirty of the
+ * daemon's stretches (src/mp4d/vidtry.h) */
+#define FINE_FOR_MS 60000
+
 static mp4_exit mp4_now_screen_run(app *a)
 {
 	struct {
@@ -1123,7 +1128,8 @@ static mp4_exit mp4_now_screen_run(app *a)
 	} shown, drawn;
 	unsigned due = 0, ctl_until = 0, ctl_at = 0;
 	float ctl = 1, ctl_drawn = -1, grow = 0, grow_drawn = -1;
-	int trouble_seen = MPF_FINE;
+	int trouble_seen = MPF_FINE, fine_index = -1;
+	uint32_t fine_from = 0;
 	mp4_exit how = MP4_BACK;
 
 	mq_reset(MQ_NP);
@@ -1260,6 +1266,16 @@ static mp4_exit mp4_now_screen_run(app *a)
 				if (tr == MPF_TOO_BIG) ctl_until = now + DS_MS_HOLD_CONTROLS;
 				trouble_seen = tr;
 				ctl_drawn = -1;
+				if (tr == MPF_TOO_BIG) vidstate_judged(mp4c_path(), true);
+			}
+			/* Played on for a minute with its pictures kept up: not too
+			 * big here, whatever was said of one like it */
+			if (tr != MPF_FINE || mn->state != MU_PLAYING || mn->index != fine_index) {
+				fine_index = mn->index;
+				fine_from = now;
+			} else if (now - fine_from >= FINE_FOR_MS) {
+				vidstate_judged(mp4c_path(), false);
+				fine_from = now;
 			}
 			/* Any key shows them and does what it does: Y too, which
 			 * turns Repeat, whose mark is in them */

@@ -14,6 +14,9 @@
  * processor and the card both (src/storage.c's walk_behind), and playing a
  * song costs it nothing but time.
  *
+ * The videos first (<card>/Videos, into its own .media/index.tsv), as a card
+ * has few of them and their rows wait for it.
+ *
  * Two passes. The first lists the songs as the launcher's scan finds them
  * (Music/<artist>/<album>/<tracks> and Music/<name>/<tracks>, src/mp4lib.h)
  * and keeps the line of every one whose size and time are still the file's.
@@ -37,6 +40,7 @@ typedef struct {
 	int  songs;        /* songs in the index so far */
 	bool end;          /* the run is over */
 	bool changed;      /* ...and it wrote the file */
+	int  videos;       /* how many times this run wrote the videos' index: 0 or 1 */
 } index_status;
 
 /* What there is to say since the last take, or always with `all`; false

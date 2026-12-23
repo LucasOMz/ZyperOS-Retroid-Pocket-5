@@ -4201,6 +4201,11 @@ build-native/p2-check: tools/p2-check.c src/p2.c src/p2.h src/hotspot.h src/p2sh
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/p2-check.c src/p2.c
 
+build-native/vidwatch-check: tools/vidwatch-check.c src/vidwatch.c src/vidwatch.h src/vidplace.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/vidwatch-check.c src/vidwatch.c
+
 check-mp4queue: build-native/mp4queue-check
 	@./build-native/mp4queue-check
 

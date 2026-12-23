@@ -951,22 +951,25 @@ mp4_exit mp4_shelf_kind(app *a, ml_kind kind)
 	return mp4_shelf_run(a, false, (int)kind);
 }
 
-/* MP4's front: the Library on a card with music (src/music_screen.h); on
- * one with books or videos alone, their shelf, as it always was */
+/* MP4's front: the Library on a card with music, or with books and videos
+ * both (src/music_screen.h); the Videos page on one with videos alone
+ * (src/video_screen.h); on one with books alone, their shelf */
 static void mp4_front(app *a, bool now)
 {
 	const screen_id prev_screen = a->screen;
 	const int prev_sys = a->sys_cursor;
+	const bool videos = ml_count_kind(&g_mp4, ML_VIDEOS) > 0;
 	int i;
 
 	g_mp4_up++;
-	if (ml_count_kind(&g_mp4, ML_MUSIC) > 0) {
+	if (videos || ml_count_kind(&g_mp4, ML_MUSIC) > 0) {
 		/* MP4 is the system in front for as long as the Library is, as it
 		 * is on its shelf (mp4_shelf_run): MENU on a page of the Library
 		 * is MP4's menu, whatever system SELECT was pressed on */
 		for (i = 0; i < a->sys.count; i++)
 			if (is_mp4(&a->sys.systems[i])) { a->sys_cursor = i; a->screen = SCREEN_GAMES; break; }
-		music_library(a, now);
+		if (videos && ml_count_kind(&g_mp4, ML_VIDEOS) == g_mp4.nalbums) video_library(a, now);
+		else music_library(a, now);
 		a->screen = prev_screen;
 		a->sys_cursor = prev_sys;
 	} else {

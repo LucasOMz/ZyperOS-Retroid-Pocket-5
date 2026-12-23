@@ -643,8 +643,8 @@ static void index_say(int fd, int all)
 	index_status st;
 
 	if (index_take(&st, all != 0))
-		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d", st.done, st.n, st.songs,
-		          st.end ? 1 : 0, st.changed ? 1 : 0);
+		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d\tvideos=%d", st.done, st.n, st.songs,
+		          st.end ? 1 : 0, st.changed ? 1 : 0, st.videos);
 }
 
 static void command(int fd, const char *line)

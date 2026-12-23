@@ -1282,3 +1282,268 @@ it.one = %d episodio
 it.other = %d episodi
 vi = %d tập
 ko = 에피소드 %d개
+
+[mp4.vid_continue]
+note = A row of the Videos page and its page's name: the videos somebody started and the next episode of each show they watch. Title Case
+en = Continue Watching
+zh-Hans = 继续观看
+es = Seguir viendo
+pt-BR = Continuar Assistindo
+fr = Reprendre
+de = Weiterschauen
+ja = 続きを見る
+it = Continua a guardare
+vi = Xem tiếp
+ko = 이어 보기
+
+[mp4.vid_shows]
+note = A row of the Videos page and its page's name: series, with episodes. Title Case
+en = Shows
+zh-Hans = 剧集
+es = Series
+pt-BR = Séries
+fr = Séries
+de = Serien
+ja = シリーズ
+it = Serie
+vi = Phim bộ
+ko = 시리즈
+
+[mp4.vid_films]
+note = A row of the Videos page and its page's name. Title Case
+en = Films
+zh-Hans = 电影
+es = Películas
+pt-BR = Filmes
+fr = Films
+de = Filme
+ja = 映画
+it = Film
+vi = Phim lẻ
+ko = 영화
+
+[mp4.n_shows]
+note = A count beside the Videos page's picture: how many series. %d is the number
+en.one = %d show
+en.other = %d shows
+zh-Hans = %d 部剧集
+es.one = %d serie
+es.other = %d series
+pt-BR.one = %d série
+pt-BR.other = %d séries
+fr.one = %d série
+fr.other = %d séries
+de.one = %d Serie
+de.other = %d Serien
+ja = シリーズ %d 本
+it.one = %d serie
+it.other = %d serie
+vi = %d phim bộ
+ko = 시리즈 %d편
+
+[mp4.n_films]
+note = A count beside the Videos page's picture: how many films. %d is the number
+en.one = %d film
+en.other = %d films
+zh-Hans = %d 部电影
+es.one = %d película
+es.other = %d películas
+pt-BR.one = %d filme
+pt-BR.other = %d filmes
+fr.one = %d film
+fr.other = %d films
+de.one = %d Film
+de.other = %d Filme
+ja = 映画 %d 本
+it.one = %d film
+it.other = %d film
+vi = %d phim lẻ
+ko = 영화 %d편
+
+[mp4.vid_none]
+note = Continue Watching with nothing in it: the first line
+en = Nothing started
+zh-Hans = 还没有开始观看
+es = Nada empezado
+pt-BR = Nada iniciado
+fr = Rien en cours
+de = Nichts angefangen
+ja = 見かけのものはありません
+it = Niente di iniziato
+vi = Chưa xem gì
+ko = 보던 영상 없음
+
+[mp4.vid_none_why]
+note = Continue Watching with nothing in it: the line under vid_none
+en = A video you start shows here
+zh-Hans = 开始观看的视频会显示在这里
+es = Aquí sale lo que empieces a ver
+pt-BR = Um vídeo iniciado aparece aqui
+fr = Vos vidéos en cours sont ici
+de = Angefangene Videos stehen hier
+ja = 見始めた動画がここに出ます
+it = Qui trovi i video iniziati
+vi = Video bạn đã mở sẽ hiện ở đây
+ko = 보기 시작한 영상이 여기에 나와요
+
+[mp4.left]
+note = How much of a video is still to watch, at its row's end: %s is a length ("12 min", "1 h 5 min"). Keep it short
+en = %s left
+zh-Hans = 还剩 %s
+es = quedan %s
+pt-BR = faltam %s
+fr = reste %s
+de = noch %s
+ja = 残り %s
+it = mancano %s
+vi = còn %s
+ko = %s 남음
+
+[mp4.and_more]
+note = After what is said of the first video of Continue Watching: how many others there are. %d is the number
+en.one = and %d more
+en.other = and %d more
+zh-Hans = 另有 %d 个
+es.one = y %d más
+es.other = y %d más
+pt-BR.one = e mais %d
+pt-BR.other = e mais %d
+fr.one = et %d autre
+fr.other = et %d autres
+de.one = und %d weiteres
+de.other = und %d weitere
+ja = ほか %d 本
+it.one = e %d altro
+it.other = e altri %d
+vi = và %d video khác
+ko = 외 %d개
+
+[mp4.vid_big]
+note = At a video's row's end: this handheld is not fast enough to play it well. Keep it short
+en = Too big
+zh-Hans = 过大
+es = Muy grande
+pt-BR = Muito grande
+fr = Trop lourde
+de = Zu groß
+ja = 大きすぎ
+it = Troppo grande
+vi = Quá lớn
+ko = 너무 큼
+
+[mp4.hint_continue]
+note = A's word on a video that was started: it goes on from there
+en = Continue
+zh-Hans = 继续
+es = Continuar
+pt-BR = Continuar
+fr = Reprendre
+de = Weiter
+ja = 続きから
+it = Continua
+vi = Tiếp tục
+ko = 이어서 보기
+
+[mp4.watched]
+note = Y's word on a video, and what it did: the video is marked as watched. One word if it can be
+en = Watched
+zh-Hans = 已看
+es = Visto
+pt-BR = Visto
+fr = Vu
+de = Gesehen
+ja = 視聴済み
+it = Visto
+vi = Đã xem
+ko = 시청함
+
+[mp4.said_unwatched]
+note = What Y did on a watched video: it is no longer marked so
+en = Not watched
+zh-Hans = 未看
+es = No visto
+pt-BR = Não visto
+fr = Non vu
+de = Nicht gesehen
+ja = 未視聴
+it = Non visto
+vi = Chưa xem
+ko = 시청 안 함
+
+[mp4.said_season]
+note = What More did: %s is a season's name ("Season 1", "Specials"), all of it now marked as watched
+en = %s: watched
+zh-Hans = %s：已看
+es = %s: visto
+pt-BR = %s: visto
+fr = %s : vu
+de = %s: gesehen
+ja = %s: 視聴済み
+it = %s: visto
+vi = %s: đã xem
+ko = %s: 시청함
+
+[mp4.more_start]
+note = A row of More on a video that was started: play it from its beginning. Title Case
+en = Play from Start
+zh-Hans = 从头播放
+es = Ver desde el principio
+pt-BR = Assistir do Início
+fr = Lire du début
+de = Von vorn abspielen
+ja = 最初から再生
+it = Riproduci dall'inizio
+vi = Phát từ đầu
+ko = 처음부터 재생
+
+[mp4.more_watched]
+note = A row of More on a video. Title Case
+en = Mark as Watched
+zh-Hans = 标记为已看
+es = Marcar como visto
+pt-BR = Marcar como Visto
+fr = Marquer comme vu
+de = Als gesehen markieren
+ja = 視聴済みにする
+it = Segna come visto
+vi = Đánh dấu đã xem
+ko = 시청함으로 표시
+
+[mp4.more_unwatched]
+note = A row of More on a watched video. Title Case
+en = Mark as Not Watched
+zh-Hans = 标记为未看
+es = Marcar como no visto
+pt-BR = Marcar como Não Visto
+fr = Marquer comme non vu
+de = Als nicht gesehen markieren
+ja = 未視聴にする
+it = Segna come non visto
+vi = Đánh dấu chưa xem
+ko = 시청 안 함으로 표시
+
+[mp4.more_season]
+note = A row of More on an episode: every episode of its season. Title Case
+en = Mark Season as Watched
+zh-Hans = 整季标记为已看
+es = Marcar temporada como vista
+pt-BR = Marcar Temporada como Vista
+fr = Marquer la saison comme vue
+de = Staffel als gesehen markieren
+ja = シーズンを視聴済みにする
+it = Segna stagione come vista
+vi = Đánh dấu cả mùa đã xem
+ko = 시즌 전체 시청함으로 표시
+
+[mp4.vid_added]
+note = A row of the Videos page and its page's name: the videos newest on the card. Title Case; the word for videos may need another form than mp4.pl_added's songs
+en = Recently Added
+zh-Hans = 最近添加
+es = Agregados recientemente
+pt-BR = Recém-adicionados
+fr = Ajouts récents
+de = Zuletzt hinzugefügt
+ja = 最近追加した動画
+it = Aggiunti di recente
+vi = Mới thêm gần đây
+ko = 최근 추가
