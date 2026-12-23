@@ -267,16 +267,16 @@ exit 0
     check(progs == ['program 1 display=stretch'] and 'poweroff' in lines,
           f'nothing starts again, and the handheld powers off ({progs})')
 
-    # The request's sixth field, for a port that starts with Vulkan
+    # The request's eighth field, for a port that starts with Vulkan
     # (src/portgfx.h): the port's own FNA3D, covered with ZyperOS's in the
     # port's own mounts, and the game told to draw with Vulkan
-    print('launch.sh, a port that starts with Vulkan (the request\'s sixth field):')
+    print('launch.sh, a port that starts with Vulkan (the request\'s eighth field):')
     gfx = [l for l in lines if l.startswith('graphics ')]
     check(gfx == ['graphics 1 none 0'] and not any(l.startswith('mount ') for l in lines),
           f'a request of five fields: nothing covered, nothing told ({gfx})')
     theirs = card / 'Roms/Ports/celeste/libs/libFNA3D.so.0'
     ours = d / 'sys/libFNA3D.so.0'
-    port = tab.join((f'{zy}/pico8/PICO-8.sh', '', 'PRT', 'stretch', '', str(theirs)))
+    port = tab.join((f'{zy}/pico8/PICO-8.sh', '', 'PRT', 'stretch', '', '', '', str(theirs)))
 
     def vulkan(system, request=port, keys='kill -USR2 $PPID'):
         lines, log, left = run(request, keys, system=system)
@@ -324,9 +324,9 @@ exit 0
           'a start that was not with Vulkan (no library): nothing kept against it, the note gone')
     lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs'),
                                      tab.join((f'{zy}/pico8/PICO-8.sh', f'{card}/Roms/PICO-8/celeste.p8', 'PICO8',
-                                               'stretch', 'mp4', str(theirs))))
+                                               'stretch', 'mp4', '', '', str(theirs))))
     check(gfx == ['graphics 1 Vulkan 1'] and 'killall -TERM mp4d' not in lines,
-          f'"mp4" fifth and a sixth: both read ({gfx})')
+          f'"mp4" fifth and an eighth: both read ({gfx})')
 
 
 # ---- 2. the default -------------------------------------------------------

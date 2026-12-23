@@ -43,6 +43,10 @@ void launch(app *a);
  * for it (zyperos.db; nothing kept for the one it starts with unasked). */
 const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file);
 void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file);
+/* A resume that will not be gone on from, kept from the auto state the game
+ * writes as it ends: one the start does not hand Diatom, or one its core
+ * refused (Diatom's REFUSED, on_game_tick) */
+void keep_refused_resume(const char *st);
 /* The launch's core was named for it (px2-open's open, ctl_open_now): a
  * game's own core (core_game_get) does not stand in for it */
 extern bool g_launch_core_named;
