@@ -847,16 +847,17 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # (and signed out from elsewhere, and refused), with no network, the code, a
 # token that is none, the wait (and the service not answering), joined, what
 # went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
-# same addresses, the sign-in ended, one device's details, signed out; which
+# same addresses, the sign-in ended, one device's details and this one's,
+# what X has where it failed, signed out; which
 # service; Tailscale's own pages (ts-): the code, before it comes, and an own
 # server's, the other ways, what is none, the network's owner has to let it
 # in, and its sign-in ended; and
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
            "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
-           "home-many", "clash", "again", "card", "signed-out", "pick", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "pick", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
            "ts-qr-silent", "ts-qr-own", "ts-other", "ts-bad", "ts-server-bad", "ts-wait-approve", "ts-done", "ts-home", "ts-ended",
-           "ts-ended-own"):
+           "ts-ended-own", "ts-home-approve"):
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
 for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
     EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))
