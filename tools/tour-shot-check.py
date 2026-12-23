@@ -195,6 +195,9 @@ LIT_SIDE = {"move": "lr", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "r",
 # lesson's note names stand up lit (Move Around's L1/R1 and Music's L2/R2
 # tilted back to show the top, the lock's L2 facing front with MENU a tab).
 SHOULDERS = ("l1", "r1", "l2", "r2")
+# When a lesson's picture is taken, in ms: at 2000 its keys are up, but Record
+# a Game's are held then and sit pressed in, their lit faces a line
+AT = {"record": "3000"}
 LIT_SHOULDERS = {"move": ("l1", "r1"), "select": ("l2", "r2"), "shot": ("l1",), "record": ("l1",), "lock": ("l2",)}
 
 
@@ -308,10 +311,10 @@ def pixel2():
     # Each lesson's pose, the same in both themes: where its keys are
     where = {}
     for step in LIT_SIDE:
-        where[step] = places("p2-%s-ids" % step, "--fn-volume", "--tour", step, "2000")
+        where[step] = places("p2-%s-ids" % step, "--fn-volume", "--tour", step, AT.get(step, "2000"))
     for th in ("light", "dark"):
         for step, side in LIT_SIDE.items():
-            img = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, "2000")
+            img = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, AT.get(step, "2000"))
             if img is None or where[step] is None:
                 continue
             left, right = count(img, ACCENT, COLUMN_L), count(img, ACCENT, COLUMN_R)
@@ -350,7 +353,7 @@ def pixel2():
         # rest (Power), in both themes: down the key's middle, the column
         # through its middle dot, from the key's top to its bottom there
         for step, dot in (("menu", ON_ACCENT), ("power", MENU_DOT[th])):
-            img = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, "2000")
+            img = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, AT.get(step, "2000"))
             at = where[step]
             if img is None or at is None:
                 continue
@@ -370,8 +373,8 @@ def pixel2():
         # and what plays on it, the glyph and the words, moved and otherwise
         # the same; the host has no handheld.
         for step in ("menu", "power"):
-            brick = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, "2000")
-            p2 = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, "2000")
+            brick = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, AT.get(step, "2000"))
+            p2 = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, AT.get(step, "2000"))
             if None in (brick, p2):
                 continue
             ck(count(brick, ACCENT, (0, 82, 172, 442)) == 0,
@@ -392,8 +395,8 @@ def pixel2():
                "%s: on the Pixel 2 the longest answer stays clear of START: skip" % th)
         # Not on the welcome or the finish: those are the host's, pixel for pixel.
         for step in ("welcome", "finish"):
-            brick = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, "2000")
-            p2 = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, "2000")
+            brick = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, AT.get(step, "2000"))
+            p2 = shot("p2-%s-%s" % (step, th), "--theme", th, "--fn-volume", "--tour", step, AT.get(step, "2000"))
             if None not in (brick, p2):
                 off = sum(1 for y in range(0, 768, 4) for x in range(0, 1024, 4)
                           if zc.px(p2, x, y) != zc.px(brick, x, y))
@@ -413,8 +416,8 @@ def pixel2():
 # --fn-volume does
 def devices():
     for step in ("move", "menu", "bright"):
-        a = shot("dev-pixel2-%s" % step, "--theme", "light", "--device", "pixel2", "--tour", step, "2000")
-        b = shot("was-pixel2-%s" % step, "--theme", "light", "--fn-volume", "--tour", step, "2000")
+        a = shot("dev-pixel2-%s" % step, "--theme", "light", "--device", "pixel2", "--tour", step, AT.get(step, "2000"))
+        b = shot("was-pixel2-%s" % step, "--theme", "light", "--fn-volume", "--tour", step, AT.get(step, "2000"))
         if None in (a, b):
             continue
         off = sum(1 for y in range(0, 768, 2) for x in range(0, 1024, 2)
@@ -450,7 +453,7 @@ def smartpro():
     # block's 184 and 660 moved as the block is (down)
     for th in ("light", "dark"):
         for step, side in SMARTPRO_LIT_SIDE.items():
-            img = shot("sp-%s-%s" % (step, th), "--theme", th, "--device", "smartpro", "--tour", step, "2000")
+            img = shot("sp-%s-%s" % (step, th), "--theme", th, "--device", "smartpro", "--tour", step, AT.get(step, "2000"))
             if img is None:
                 continue
             mid = down((COLUMN_R[0], COLUMN_R[1], WIDE_R, COLUMN_R[3]), img)
@@ -477,7 +480,7 @@ def brick():
         own = {}
         for step, side in BRICK_LIT_SIDE.items():
             img = own[step] = shot("brick-own-%s-%s" % (step, th), "--theme", th, "--device", "brick",
-                                   "--tour", step, "2000")
+                                   "--tour", step, AT.get(step, "2000"))
             if img is None:
                 continue
             left, right = count(img, ACCENT, COLUMN_L), count(img, ACCENT, COLUMN_R)
@@ -508,7 +511,7 @@ def brick():
         # Brick's, the word on it (src/ds/button.h, from its profile's table), where the
         # host draws the Pixel 2's three dots, so there it must differ
         for step in ("menu", "power"):
-            host = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, "2000")
+            host = shot("brick-%s-%s" % (step, th), "--theme", th, "--tour", step, AT.get(step, "2000"))
             if None in (own[step], host):
                 continue
             off = shifted_same(own[step], host, (STAGE[0], 60, STAGE[2] - 4, 660))
@@ -646,7 +649,7 @@ def slab_lessons(dev, lit_side):
     for th in ("light", "dark"):
         for step, side in lit_side.items():
             img = shot("%s-own-%s-%s" % (dev, step, th), "--theme", th, "--device", dev,
-                       "--tour", step, "2000")
+                       "--tour", step, AT.get(step, "2000"))
             if img is None:
                 continue
             left, right = count(img, ACCENT, down(COLUMN_L, img)), count(img, ACCENT, down(COLUMN_R, img))
