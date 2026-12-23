@@ -20,6 +20,7 @@
 #include "platform.h"
 #include "status.h"
 #include "sysupdate.h"
+#include "texload.h"
 
 #include <SDL.h>
 #include <signal.h>
@@ -391,8 +392,10 @@ void box_art_path(const char *roms, const char *folder, const char *name, char *
 /* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
  * where a game's card finds it (its own, then EmulationStation's); a game
  * with none comes back with no picture, and no card is drawn for it. False
- * with no workers (a shot): `*now` is it, the caller's to free, or NULL */
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now);
+ * with no workers (a shot): `*now` is it, the caller's to free, or NULL.
+ * From a worker it comes as the tile `t` says; `*now` is the whole picture */
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */

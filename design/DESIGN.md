@@ -13581,7 +13581,8 @@ One row is always open, so the list is as tall wherever the cursor is. As it
 moves, the row it leaves closes by what the next one opens, over **move**,
 and no other row moves. The two lines come in over **quick** as their row
 opens, never after it: the games round the cursor have theirs read ahead, one
-a frame, and kept. Held down, the list is names and covers. Two copies of a
+a frame, and kept. Held down, the list is names and covers, and no details are
+read until the frame that shows them. Two copies of a
 game on one system have what tells them apart in their names already.
 
 **The fill** goes a section past the margins, as the List's, by Highlight
@@ -13590,9 +13591,11 @@ the name and its details keep one edge.
 
 **The tile** (`src/covertile.h`): the whole cover, never cropped, on a
 square of its own colors, blurred and toned toward the **ground**. It is made
-once, at the panel's own pixels, as the picture lands; covers land as they
-come, a **raised** square in their place till then, and what the window has
-passed is not waited for. A game with **no art** has a tile in its system's
+once, at the panel's own pixels, by the art worker that read the picture, so
+a held direction costs the frame its upload and no more. The covers of the
+twelve rows ahead are asked for before their rows come; one not in yet is a
+**raised** square till then, and what the window has passed is not waited
+for, and is kept for a turn back. A game with **no art** has a tile in its system's
 color with its short tag in **chrome**, 4 clear of its edges: on two lines
 where one is too wide (NEO GEO), and SCD, SVM and BOR for the three whose
 first word alone would fill it.
