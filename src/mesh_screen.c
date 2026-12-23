@@ -950,7 +950,7 @@ static bool pressed(mesh_view *v, unsigned now)
 	app *a = v->a;
 	const bool *p = a->in.pressed;
 	/* What the foot names; another button is a press nothing acts on (11.4) */
-	const bool acts = v->at != MP_CODE && v->at != MP_WAIT, more = v->at == MP_HOME || v->at == MP_FAILED;
+	const bool acts = v->at != MP_CODE && v->at != MP_WAIT, more = v->at == MP_HOME || v->at == MP_FAILED || v->at == MP_ENDED;
 
 	if ((p[IN_ACCEPT] && !acts) || (p[IN_X] && !more) || (p[IN_Y] && v->at != MP_CODE)) uisound_play(DS_SOUND_DENY);
 	switch (v->at) {
