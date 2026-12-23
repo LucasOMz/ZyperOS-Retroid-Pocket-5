@@ -36,8 +36,8 @@ def say(word, why="", devices=(), **more):
                            "devices": list(devices), **more}, separators=(",", ":")) + "\n").encode())
 
 
-def up():
-    say("up", devices=[{"name": "den-pc", "addr": "100.88.14.3", "os": "macos", "online": True, "seen": 1797990000}])
+def up(**more):
+    say("up", **more, devices=[{"name": "den-pc", "addr": "100.88.14.3", "os": "macos", "online": True, "seen": 1797990000}])
 
 
 def keep(token):
@@ -59,12 +59,13 @@ for line in s.makefile("r"):
     do = cmd["do"]
     log((do + (" " + cmd["token"][0] if do == "token" else "") + " " + cmd.get("server", "")).rstrip())
     if do == "link":
-        say("link", link="https://login.example.com/a/secretlink")
-        if cmd.get("server"):
+        own = {"server": cmd["server"]} if cmd.get("server") else {}
+        say("link", link="https://login.example.com/a/secretlink", **own)
+        if own:
             time.sleep(0.3)
             token = "a"
             keep(token)
-            up()
+            up(**own)
         continue
     if do == "cancel" or (by_link and do == "refresh"):
         say("ended")

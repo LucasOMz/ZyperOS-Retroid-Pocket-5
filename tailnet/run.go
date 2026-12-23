@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -37,6 +38,8 @@ const (
 	silent = 20 * time.Second
 	// Who is online comes by itself; when each was last seen does not
 	tick = 60 * time.Second
+	// ZyperOS keeps no more (src/meshline.h, MESH_DEVICES)
+	maxDevices = 64
 
 	// In the service's folder: that the player is signed in, which ZyperOS
 	// reads too, and their own server
@@ -48,9 +51,10 @@ type session struct {
 	b       backend
 	dir     string
 	server  string
-	signed  bool // it has been on the network, with what is on the card
-	asked   bool // the player signs in now
-	linked  bool // and a link was asked for
+	key     string // an auth key, until it has done its work
+	signed  bool   // it has been on the network, with what is on the card
+	asked   bool   // the player signs in now
+	linked  bool   // and a link was asked for
 	started bool
 	stopped bool // the player stopped a new sign-in, and the one before had ended
 	since   time.Time
@@ -74,8 +78,14 @@ func (s *session) begin(now time.Time) {
 func (s *session) start(key string, now time.Time) {
 	s.since = now
 	s.refused, s.stopped = false, false
-	s.started = true
-	s.broken = s.b.Start(s.server, key) != nil
+	s.started, s.key = true, key
+	// Its server first: without it the next start asks Tailscale's. The
+	// folder went with the last sign-out.
+	err := os.MkdirAll(s.dir, 0o700)
+	if err == nil && s.server != "" {
+		err = os.WriteFile(filepath.Join(s.dir, serverFile), []byte(s.server), 0o600)
+	}
+	s.broken = err != nil || s.b.Start(s.server, key) != nil
 }
 
 func (s *session) do(c cmd, now time.Time) {
@@ -85,9 +95,7 @@ func (s *session) do(c cmd, now time.Time) {
 			// Another server knows nothing of this device's key
 			s.forget()
 		}
-		if s.server = c.Server; s.server != "" {
-			_ = os.WriteFile(filepath.Join(s.dir, serverFile), []byte(s.server), 0o600)
-		}
+		s.server = c.Server
 		s.asked, s.linked = true, false
 		s.start(c.Token, now)
 	case "cancel":
@@ -104,9 +112,13 @@ func (s *session) do(c cmd, now time.Time) {
 		s.started, s.stopped = false, true
 	case "refresh":
 		if s.broken {
-			s.start("", now)
+			s.start(s.key, now)
 		}
 	case "signout":
+		if s.stopped {
+			// Only the library can take it off the player's network
+			s.start("", now)
+		}
 		if s.started {
 			s.b.Logout()
 		}
@@ -125,7 +137,7 @@ func (s *session) forget() {
 	if s.started {
 		s.b.Close()
 	}
-	s.started, s.stopped, s.signed, s.server = false, false, false, ""
+	s.started, s.stopped, s.signed, s.server, s.key = false, false, false, "", ""
 	files, _ := os.ReadDir(s.dir)
 	for _, f := range files {
 		_ = os.RemoveAll(filepath.Join(s.dir, f.Name()))
@@ -149,18 +161,15 @@ func (s *session) look(now time.Time) status {
 		return status{State: failed, Why: whyTunnel}
 	}
 	l := s.b.Look()
-	st := status{State: joining, Me: l.Me, Devices: l.Devices}
+	st := status{State: joining, Me: l.Me, Devices: few(l.Devices)}
 	if l.Refused {
-		s.refused = true
+		s.refused, s.key = true, ""
 	}
 	switch {
 	case s.refused:
 		return status{State: needToken, Why: whyToken}
 	case l.State == "Running":
-		if !s.signed {
-			s.signed = os.WriteFile(filepath.Join(s.dir, signedFile), nil, 0o600) == nil
-		}
-		s.asked = false
+		s.in()
 		st.State = up
 	case l.State == "NeedsLogin" && s.signed && !s.asked:
 		st.State = ended
@@ -171,6 +180,7 @@ func (s *session) look(now time.Time) status {
 		s.linked = true
 		s.b.Login()
 	case l.State == "NeedsMachineAuth":
+		s.in()
 		st.Why = whyApprove
 	case now.Sub(s.since) >= silent:
 		st.Why = whyOffline
@@ -179,6 +189,46 @@ func (s *session) look(now time.Time) status {
 		s.since = now
 	}
 	return st
+}
+
+// in is the sign-in done
+func (s *session) in() {
+	if !s.signed {
+		s.signed = os.WriteFile(filepath.Join(s.dir, signedFile), nil, 0o600) == nil
+	}
+	s.asked, s.key = false, ""
+}
+
+// few is as many devices as ZyperOS shows, those online before the others,
+// in the order they came
+func few(all []device) []device {
+	left := maxDevices
+	if len(all) <= left {
+		return all
+	}
+	keep := make([]bool, len(all))
+	for _, online := range []bool{true, false} {
+		for i, d := range all {
+			if d.Online == online && left > 0 {
+				keep[i] = true
+				left--
+			}
+		}
+	}
+	var out []device
+	for i, d := range all {
+		if keep[i] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// refusal is whether an error of the library's is the server's no to an auth
+// key: not one that comes after the key did its work, and not the server's
+// "later", which the library waits for itself
+func refusal(say string, joined bool) bool {
+	return !joined && !strings.Contains(say, "rate limited")
 }
 
 // run is the loop, until the player signs out or ZyperOS goes. news is the
@@ -214,7 +264,12 @@ func run(conn io.ReadWriter, dir string, b backend, news <-chan struct{}) {
 			if !ok {
 				line = `{"do":"quit"}`
 			}
-			s.do(command(line), time.Now())
+			c := command(line)
+			s.do(c, time.Now())
+			if c.Do == "refresh" {
+				// ZyperOS shows it joining since; the same as before is news
+				said = ""
+			}
 		case <-news:
 		case <-time.After(wait):
 		}

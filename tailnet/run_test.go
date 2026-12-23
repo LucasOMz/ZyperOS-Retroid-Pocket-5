@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -274,5 +275,112 @@ func TestTheLoop(t *testing.T) {
 	}
 	if f.closes != 1 {
 		t.Fatal(f.closes)
+	}
+}
+
+// Signed out before, its folder is gone from the card
+func TestTheirServerIsKeptInANewFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tailscale")
+	f := &fake{l: look{State: "Running"}}
+	s := newSession(f, dir)
+	s.do(command(`{"do":"link","server":"https://vpn.example.com"}`), at(0))
+	want(t, s, 1, up, "")
+	f = &fake{l: look{State: "Running"}}
+	s = newSession(f, dir)
+	s.begin(at(2))
+	if len(f.starts) != 1 || f.starts[0] != "https://vpn.example.com|" {
+		t.Fatal(f.starts)
+	}
+}
+
+func TestTryAgainKeepsTheKey(t *testing.T) {
+	f := &fake{broken: true}
+	s := newSession(f, t.TempDir())
+	s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(0))
+	want(t, s, 1, failed, whyTunnel)
+	f.broken = false
+	s.do(command(`{"do":"refresh"}`), at(2))
+	if f.starts[1] != "|tskey-auth-k1" {
+		t.Fatal(f.starts)
+	}
+	f.l = look{State: "Running"}
+	want(t, s, 3, up, "")
+	if s.key != "" {
+		t.Fatal("kept after it did its work")
+	}
+}
+
+// ZyperOS shows it joining from the moment the player tries again
+func TestFailedAgainIsSaidAgain(t *testing.T) {
+	here, there := net.Pipe()
+	go run(there, t.TempDir(), &fake{broken: true}, make(chan struct{}))
+	defer here.Close()
+	buf := make([]byte, 4096)
+	for _, c := range []string{"", `{"do":"link"}`, `{"do":"refresh"}`} {
+		if c != "" {
+			_, _ = here.Write([]byte(c + "\n"))
+		}
+		_ = here.SetReadDeadline(time.Now().Add(2 * time.Second))
+		if n, err := here.Read(buf); err != nil || c != "" && !strings.Contains(string(buf[:n]), `"failed"`) {
+			t.Fatalf("after %q: %q %v", c, buf[:n], err)
+		}
+	}
+}
+
+func TestWhatRefusesAKey(t *testing.T) {
+	for _, c := range []struct {
+		say    string
+		joined bool
+		want   bool
+	}{
+		{"invalid key: unable to validate API key", false, true},
+		{"node registration rate limited; will retry after 5s", false, false},
+		{"IPN bus consumer fell behind", true, false},
+		{"invalid key: unable to validate API key", true, false},
+	} {
+		if refusal(c.say, c.joined) != c.want {
+			t.Fatal(c)
+		}
+	}
+}
+
+// The sign-in is done, and only the network's owner is waited for: the
+// handheld turned off meanwhile goes on with it
+func TestWaitingForTheOwnerIsSignedIn(t *testing.T) {
+	dir := t.TempDir()
+	f := &fake{l: look{State: "NeedsMachineAuth"}}
+	s := newSession(f, dir)
+	s.do(command(`{"do":"link"}`), at(0))
+	want(t, s, 1, joining, whyApprove)
+	s.do(command(`{"do":"cancel"}`), at(2))
+	want(t, s, 3, joining, whyApprove)
+	if !newSession(f, dir).signed {
+		t.Fatal("forgotten")
+	}
+}
+
+func TestSignOutAfterAStop(t *testing.T) {
+	f, s, _ := signedIn(t)
+	f.l = look{State: "NeedsLogin"}
+	want(t, s, 1, ended, "")
+	s.do(command(`{"do":"link"}`), at(2))
+	s.do(command(`{"do":"cancel"}`), at(3))
+	s.do(command(`{"do":"signout"}`), at(4))
+	if f.logouts != 1 {
+		t.Fatal("it stays on the player's list")
+	}
+}
+
+func TestAVeryLargeNetwork(t *testing.T) {
+	var all []device
+	for i := 0; i < 900; i++ {
+		all = append(all, device{Name: fmt.Sprintf("device-%03d", i), Addr: "100.64.0.1", Online: i >= 890})
+	}
+	f := &fake{l: look{State: "Running", Devices: all}}
+	s := newSession(f, t.TempDir())
+	s.do(command(`{"do":"link"}`), at(0))
+	got := want(t, s, 1, up, "").Devices
+	if len(got) != maxDevices || got[0].Name != "device-000" || !got[len(got)-1].Online || !got[len(got)-10].Online {
+		t.Fatal(len(got), got[0], got[len(got)-1])
 	}
 }

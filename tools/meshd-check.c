@@ -404,6 +404,14 @@ static void links(void)
 	UNTIL(now_status().state == MS_LINK);
 	UNTIL(now_status().state == MS_UP);
 	OK(logged("link https://vpn.example.com") == 1 && on_card(), "its server");
+	{
+		const char *names[MESH_PRIVATE];
+		mesh_status s = now_status();
+		int n = meshd_private(&s, names, MESH_PRIVATE), host = 0;
+
+		while (n--) host += !strcmp(names[n], "vpn.example.com");
+		OK(host == 1, "a log line with the server's name alone keeps it");
+	}
 	/* the launcher ends and starts: the same one, by itself */
 	meshd_quit();
 	meshd_init("Pixel 2", NULL);

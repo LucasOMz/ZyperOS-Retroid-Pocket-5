@@ -81,6 +81,18 @@ func (t *tunnel) Start(server, key string) error {
 }
 
 func (t *tunnel) listen(ctx context.Context, lc *local.Client, key bool) {
+	joined := false
+	// The library closes a watch that fell behind
+	for ctx.Err() == nil {
+		t.watch(ctx, lc, key, &joined)
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+func (t *tunnel) watch(ctx context.Context, lc *local.Client, key bool, joined *bool) {
 	w, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState|ipn.NotifyPeerChanges|ipn.NotifyNoNetMap)
 	if err != nil {
 		return
@@ -91,11 +103,14 @@ func (t *tunnel) listen(ctx context.Context, lc *local.Client, key bool) {
 		if err != nil {
 			return
 		}
+		if n.LoginFinished != nil || n.State != nil && *n.State == ipn.Running {
+			*joined = true
+		}
 		t.mu.Lock()
 		if n.BrowseToURL != nil {
 			t.link = *n.BrowseToURL
 		}
-		if n.ErrMessage != nil && key {
+		if n.ErrMessage != nil && key && refusal(*n.ErrMessage, *joined) {
 			t.refused = true
 		}
 		t.mu.Unlock()

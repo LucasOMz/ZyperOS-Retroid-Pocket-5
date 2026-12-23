@@ -7,6 +7,8 @@ package main
 
 import (
 	"flag"
+	"io"
+	"log"
 	"net"
 	"os"
 )
@@ -16,6 +18,9 @@ func main() {
 	dir := flag.String("dir", "", "the service's folder on the card")
 	name := flag.String("name", "", "this handheld's name")
 	flag.Parse()
+	// ZyperOS's log is this program's stderr, and the library's own lines name
+	// servers and devices
+	log.SetOutput(io.Discard)
 
 	conn, err := net.Dial("unix", *socket)
 	if err != nil || *dir == "" {
