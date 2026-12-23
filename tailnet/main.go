@@ -27,5 +27,5 @@ func main() {
 		os.Exit(1)
 	}
 	news := make(chan struct{}, 1)
-	run(conn, *dir, &tunnel{dir: *dir, name: *name, news: news, open: openTun}, news)
+	run(conn, *dir, &tunnel{dir: *dir, name: *name, news: news, ip: ip, open: openTun}, news)
 }

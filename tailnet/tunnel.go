@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/netip"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -23,25 +24,25 @@ import (
 const (
 	ifName = "mesh0"
 	// Tailscale's own, for what any way between two devices carries
-	mtu = 1280
-	// Every address of the network is in 100.64.0.0/10
-	prefix = "/10"
+	mtu    = 1280
 	answer = 2 * time.Second
 )
 
 // tunnel is Tailscale's library on a network interface of ours. It carries
-// the player's devices only: the default route, the name server and the
-// firewall stay as they are, which is why no router of the library's is in
+// the player's devices only: each has a route of its own, and the default
+// route, the name server and the firewall stay as they are, which is why no router of the library's is in
 // the build.
 type tunnel struct {
 	dir, name string
 	news      chan<- struct{}
 	open      func() (tun.Device, error)
+	ip        func(args ...string) bool
 
 	srv    *tsnet.Server
 	lc     *local.Client
 	cancel context.CancelFunc
 	addr   netip.Addr
+	ways   []string // the devices' addresses that go to the interface
 
 	mu      sync.Mutex
 	link    string
@@ -135,8 +136,14 @@ func (t *tunnel) Look() look {
 	if st.Self != nil {
 		l.Me = me{Name: name(st.Self), Addr: address(st.Self)}
 	}
+	var ways []string
 	for _, p := range st.Peer {
-		if p.ShareeNode || address(p) == "" {
+		if address(p) == "" {
+			continue
+		}
+		// One this device is shared with is not the player's, but is answered
+		ways = append(ways, address(p))
+		if p.ShareeNode {
 			continue
 		}
 		d := device{Name: name(p), Addr: address(p), OS: strings.ToLower(p.OS), Online: p.Online}
@@ -149,28 +156,46 @@ func (t *tunnel) Look() look {
 		a, b := l.Devices[i], l.Devices[j]
 		return a.Name < b.Name || a.Name == b.Name && a.Addr < b.Addr
 	})
-	if l.State == "Running" && !t.carry(l.Me.Addr) {
+	if l.State == "Running" && t.srv.Tun != nil && !t.carry(l.Me.Addr, ways) {
 		l.State = "NoState"
 	}
 	return l
 }
 
-// carry gives the interface this device's address, once
-func (t *tunnel) carry(addr string) bool {
+// carry gives the interface this device's address, once, and each other
+// device's address its way there. Not the whole range they are from: a
+// network's name server or gateway may be in it too.
+func (t *tunnel) carry(addr string, devices []string) bool {
 	a, err := netip.ParseAddr(addr)
 	if err != nil {
 		return false
 	}
-	if a == t.addr || t.srv.Tun == nil {
-		return true
+	if a != t.addr {
+		if t.addr.IsValid() {
+			t.ip("addr", "flush", "dev", ifName) // its routes go too
+		}
+		t.addr, t.ways = netip.Addr{}, nil
+		if !t.ip("addr", "add", addr+"/32", "dev", ifName) || !t.ip("link", "set", ifName, "up") {
+			return false
+		}
+		t.addr = a
 	}
-	if t.addr.IsValid() {
-		ip("addr", "flush", "dev", ifName)
+	t.ways = slices.DeleteFunc(t.ways, func(d string) bool {
+		gone := !slices.Contains(devices, d)
+		if gone {
+			t.ip("route", "del", d+"/32", "dev", ifName)
+		}
+		return gone
+	})
+	for _, d := range devices {
+		if slices.Contains(t.ways, d) {
+			continue
+		}
+		if !t.ip("route", "replace", d+"/32", "dev", ifName) {
+			return false
+		}
+		t.ways = append(t.ways, d)
 	}
-	if !ip("addr", "add", addr+prefix, "dev", ifName) || !ip("link", "set", ifName, "up") {
-		return false
-	}
-	t.addr = a
 	return true
 }
 
@@ -192,7 +217,7 @@ func (t *tunnel) Close() {
 	}
 	t.cancel()
 	_ = t.srv.Close()
-	t.srv, t.lc, t.addr = nil, nil, netip.Addr{}
+	t.srv, t.lc, t.addr, t.ways = nil, nil, netip.Addr{}, nil
 }
 
 func address(p *ipnstate.PeerStatus) string {

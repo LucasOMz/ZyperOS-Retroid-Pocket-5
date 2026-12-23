@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func begin(t *testing.T, c *testcontrol.Server, dir, name string) *whole {
 	here, there := net.Pipe()
 	news := make(chan struct{}, 1)
 	w := &whole{t: t, c: c, conn: here, in: json.NewDecoder(here), over: make(chan bool)}
-	tn := &tunnel{dir: dir, name: name, news: news, open: func() (tun.Device, error) { return nil, nil }}
+	tn := &tunnel{dir: dir, name: name, news: news, ip: ip, open: func() (tun.Device, error) { return nil, nil }}
 	go func() { run(there, dir, tn, news); close(w.over) }()
 	t.Cleanup(func() { here.Close(); w.end() })
 	return w
@@ -96,6 +97,44 @@ func (w *whole) phone() {
 	if !strings.HasPrefix(s.Link, w.c.BaseURL()+"/auth/") || !w.c.CompleteAuth(s.Link) {
 		w.t.Fatal(s.Link)
 	}
+}
+
+// The network's own name server or gateway may be in the range the devices'
+// addresses are from
+func TestOnlyTheDevicesGoThroughTheTunnel(t *testing.T) {
+	var said []string
+	broken := false
+	tn := &tunnel{ip: func(args ...string) bool {
+		said = append(said, strings.Join(args, " "))
+		return !broken
+	}}
+	want := func(what string, lines ...string) {
+		t.Helper()
+		slices.Sort(said)
+		if !slices.Equal(said, lines) {
+			t.Fatalf("%s: %q", what, said)
+		}
+		said = nil
+	}
+	if !tn.carry("100.64.0.2", []string{"100.64.0.7", "100.64.0.8"}) {
+		t.Fatal("not carried")
+	}
+	want("the first time", "addr add 100.64.0.2/32 dev mesh0", "link set mesh0 up",
+		"route replace 100.64.0.7/32 dev mesh0", "route replace 100.64.0.8/32 dev mesh0")
+	tn.carry("100.64.0.2", []string{"100.64.0.7", "100.64.0.8"})
+	want("the same again")
+	tn.carry("100.64.0.2", []string{"100.64.0.8", "100.64.0.9"})
+	want("one gone and one new", "route del 100.64.0.7/32 dev mesh0", "route replace 100.64.0.9/32 dev mesh0")
+	tn.carry("100.64.0.3", []string{"100.64.0.8"})
+	want("another address: the system took the old one's ways with it", "addr add 100.64.0.3/32 dev mesh0",
+		"addr flush dev mesh0", "link set mesh0 up", "route replace 100.64.0.8/32 dev mesh0")
+	broken = true
+	if tn.carry("100.64.0.3", []string{"100.64.0.8", "100.64.0.9"}) {
+		t.Fatal("a device with no way to it is said to be carried")
+	}
+	broken, said = false, nil
+	tn.carry("100.64.0.3", []string{"100.64.0.8", "100.64.0.9"})
+	want("tried again", "route replace 100.64.0.9/32 dev mesh0")
 }
 
 func TestLinkRestartEndAndSignOut(t *testing.T) {
