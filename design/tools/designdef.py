@@ -433,6 +433,8 @@ LAYOUT = [
     ("video-thumb",     100, "MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height"),
     ("video-front",     396, "MP4's Videos page: the picture beside its rows, 16:9"),
     ("video-pane",      352, "MP4's show page: the picture beside its episodes, 16:9"),
+    ("video-next",      452, "MP4's player: the card that names the next episode"),
+    ("video-next-pic",  176, "...and its picture, 16:9"),
 ]
 
 # ---- elevation -----------------------------------------------------------------

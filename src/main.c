@@ -124,6 +124,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "video_player.h"
 #include "video_screen.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
@@ -2031,8 +2032,10 @@ void mp4_play_videos(const char *const *paths, int n, int start,
 	g_vk.track[0] = '\0';
 	g_rs = (mp4resume_seen){ 0 };
 	g_rs_queue = MR_ALBUM;
-	mp4c_play_videos(paths, n, start, start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0,
-	                  artist, album);
+	const double at = start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0;
+
+	mp4c_play_videos(paths, n, start, at, artist, album);
+	vplay_from(at);
 }
 
 /* What the row says played when the power went, back on Now Playing, paused

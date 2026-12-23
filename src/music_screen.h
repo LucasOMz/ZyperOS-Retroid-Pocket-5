@@ -49,6 +49,8 @@ void music_heard(void);
  * way; and the row's value: Off, the minutes left, End of Song */
 void music_sleep_step(void);
 void music_sleep_turn(int d);
+/* Set to the end of what plays: End of Song, of the episode or the film */
+bool music_sleep_at_end(void);
 const char *music_sleep_text(void);
 
 /* For --shot: one frame of the page `page` ("library", "artists", "songs",

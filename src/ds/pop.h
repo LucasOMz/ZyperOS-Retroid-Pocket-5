@@ -21,6 +21,9 @@
 
 /* Say `text` with mark `mark` (a ui_glyph, or -1 for none) at `now` */
 void ds_pop_say(int mark, const char *text, unsigned now);
+/* The same with a button's hint after the line ("From 18:20", L1 "Start
+ * Over"): what a key does about what was said, while it is up. One line. */
+void ds_pop_say_key(int mark, const char *text, const char *key, const char *word, unsigned now);
 /* Whether it is up at `now`: the loop keeps drawing while it is */
 bool ds_pop_up(unsigned now);
 /* Drawn at `now`, last, over the screen: nothing when it is not up */

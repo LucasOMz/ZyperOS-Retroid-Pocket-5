@@ -219,12 +219,16 @@ void music_sleep_turn(int d)
 	slp_set(&g_sleep, (slp_kind)(((int)g_sleep.kind + d + SLP_KINDS) % SLP_KINDS), plat_now_ms());
 }
 
+bool music_sleep_at_end(void) { return g_sleep.kind == SLP_SONG; }
+
 const char *music_sleep_text(void)
 {
 	static char text[48];
 
 	if (g_sleep.kind == SLP_OFF) return T(S_MENU_OFF_TITLE);
-	if (g_sleep.kind == SLP_SONG) return T(S_MP4_SLEEP_SONG);
+	if (g_sleep.kind == SLP_SONG)
+		return T(!mp4c_is_videos() ? S_MP4_SLEEP_SONG
+		         : video_is_episode(mp4c_track(mp4c_now()->index)) ? S_MP4_SLEEP_EPISODE : S_MP4_SLEEP_FILM);
 	/* The minutes it has left, which are its whole time as it is set */
 	snprintf(text, sizeof text, T(S_MP4_LEN_MIN), slp_left_min(&g_sleep, plat_now_ms()));
 	return text;

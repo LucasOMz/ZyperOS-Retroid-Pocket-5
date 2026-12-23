@@ -1547,3 +1547,120 @@ ja = 最近追加した動画
 it = Aggiunti di recente
 vi = Mới thêm gần đây
 ko = 최근 추가
+
+[mp4.hint_episode]
+note = L1/R1's word on a playing episode of a show: the one before or after. A key's word, tight. Title Case
+en = Episode
+zh-Hans = 单集
+es = Episodio
+pt-BR = Episódio
+fr = Épisode
+de = Folge
+ja = エピソード
+it = Episodio
+vi = Tập
+ko = 에피소드
+
+[mp4.hint_play_next]
+note = A's word on the card that names the next episode, 20 seconds before the end: plays it now. A key's word, tight. Title Case
+en = Play Next
+zh-Hans = 播放下一集
+es = Ver siguiente
+pt-BR = Ver próximo
+fr = Voir la suite
+de = Nächste Folge
+ja = 次を再生
+it = Prossimo
+vi = Xem tập sau
+ko = 다음 재생
+
+[mp4.next_in]
+note = The card that names the next episode, its first line: %d is the seconds left
+en = Next in %d s
+zh-Hans = %d 秒后播放
+es = Sigue en %d s
+pt-BR = Próximo em %d s
+fr = Suite dans %d s
+de = Weiter in %d s
+ja = 次まで %d 秒
+it = Prossimo tra %d s
+vi = Tập sau: %d giây
+ko = %d초 후 다음
+
+[mp4.from_place]
+note = A started video goes on where it was left: a pop-up says from where. %s is a time, "18:20"
+en = From %s
+zh-Hans = 从 %s 继续
+es = Desde %s
+pt-BR = De %s
+fr = Depuis %s
+de = Ab %s
+ja = %s から
+it = Da %s
+vi = Từ %s
+ko = %s부터
+
+[mp4.start_over]
+note = L1's word in that pop-up: plays the video from its start. A key's word. Title Case
+en = Start Over
+zh-Hans = 从头播放
+es = Desde el inicio
+pt-BR = Do início
+fr = Depuis le début
+de = Von vorn
+ja = 最初から
+it = Dall'inizio
+vi = Xem lại từ đầu
+ko = 처음부터
+
+[mp4.sleep_episode]
+note = The Sleep Timer row's value on an episode of a show: it pauses when the episode ends. tight. Title Case
+en = End of Episode
+zh-Hans = 本集结束时
+es = Fin del episodio
+pt-BR = Fim do episódio
+fr = Fin de l'épisode
+de = Ende der Folge
+ja = この話の最後
+it = Fine dell'episodio
+vi = Hết tập
+ko = 에피소드가 끝나면
+
+[mp4.sleep_film]
+note = The Sleep Timer row's value on a film: it pauses when the film ends. tight. Title Case
+en = End of Film
+zh-Hans = 影片结束时
+es = Fin de la película
+pt-BR = Fim do filme
+fr = Fin du film
+de = Ende des Films
+ja = 映画の終わり
+it = Fine del film
+vi = Hết phim
+ko = 영화가 끝나면
+
+[mp4.said_finished]
+note = A show's last episode played to its end: a pop-up says so. %s is the show's name
+en = %s: finished
+zh-Hans = %s：已看完
+es = %s: terminada
+pt-BR = %s: concluída
+fr = %s\u00a0: terminée
+de = %s: zu Ende
+ja = %s：最後まで見ました
+it = %s: finita
+vi = %s: đã xem hết
+ko = %s: 끝까지 봤어요
+
+[mp4.vid_finished]
+note = A film played to its end: a pop-up says so
+en = Finished
+zh-Hans = 已看完
+es = Terminada
+pt-BR = Concluído
+fr = Terminé
+de = Zu Ende
+ja = 再生完了
+it = Terminato
+vi = Đã xem hết
+ko = 완료

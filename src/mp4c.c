@@ -76,6 +76,8 @@ static double  g_start_at;          /* where the first PLAY of a queue starts */
 static bool    g_start_held;        /* and that it opens held, paused (mp4c_hold_next) */
 static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
+static bool    g_stop_at_end;       /* see mp4c_stop_at_end */
+static bool    g_over;              /* see mp4c_take_over */
 static char    g_ended[LIB_PATH];   /* the last file that played out, see mp4c_take_ended */
 static bool    g_unnamed;           /* a PLAY whose file the daemon has not named yet */
 static double  g_speed = 1.0;       /* see mp4c_set_speed */
@@ -271,6 +273,7 @@ static void play_current(void)
 
 	if (t < 0 || t >= g_qn) return;
 	q = g_q[t];
+	g_stop_at_end = g_over = false;
 	/* Until the daemon names this file, a second it reports is the one of
 	 * the file before, sent as this PLAY was on its way */
 	g_unnamed = true;
@@ -302,12 +305,17 @@ static void play_current(void)
  * would not play rather than one that finished - see muq_failed. */
 static void advance(bool failed)
 {
-	if ((failed ? muq_failed(&g_order) : muq_ended(&g_order)) >= 0) {
+	if (!failed && g_stop_at_end) {
+		g_stop_at_end = false;
+		g_now.state = MU_STOPPED;
+		g_ran_out = true;
+		g_over = g_videos;
+	} else if ((failed ? muq_failed(&g_order) : muq_ended(&g_order)) >= 0) {
 		play_current();
 		g_advanced = true;
 	} else {
 		g_now.state = MU_STOPPED;
-		if (!failed) g_ran_out = true;
+		if (!failed) { g_ran_out = true; g_over = g_videos; }
 	}
 }
 
@@ -1175,6 +1183,13 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
 	g_now.count = g_qn;
 }
 
+/* ...and a queue of videos */
+void mp4c_shot_videos(const char *const *paths, int n, int index, const mu_now *now)
+{
+	mp4c_shot_now(paths, n, index, MUQ_IN_ORDER, now);
+	g_videos = true;
+}
+
 const char *mp4c_track(int i)
 {
 	return i >= 0 && i < g_qn ? g_q[g_order.order[i]] : NULL;
@@ -1282,6 +1297,16 @@ bool mp4c_take_ended(char *out, size_t n)
 	snprintf(out, n, "%s", g_ended);
 	g_ended[0] = '\0';
 	return true;
+}
+
+void mp4c_stop_at_end(bool on) { g_stop_at_end = on; }
+
+bool mp4c_take_over(void)
+{
+	bool r = g_over;
+
+	g_over = false;
+	return r;
 }
 
 muq_mode mp4c_mode(void) { return g_mode; }

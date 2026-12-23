@@ -33,6 +33,7 @@ static struct {
 	int n;            /* its lines, laid out as it is said */
 	unsigned hold;
 	int mark;
+	char key[16], word[96];  /* the hint after its line, "" for none */
 	unsigned at;
 	bool on;
 } g_pop;
@@ -87,6 +88,7 @@ void ds_pop_say(int mark, const char *text, unsigned now)
 	TTF_Font *f = ui_font(UI_F_META);
 
 	snprintf(g_pop.text, sizeof g_pop.text, "%s", text ? text : "");
+	g_pop.key[0] = g_pop.word[0] = '\0';
 	g_pop.mark = mark;
 	g_pop.n = f ? pop_lay(f, g_pop.text, pop_room(mark), g_pop.lines) : 0;
 	/* As long as there is to read: hold-short for one line, hold-long for
@@ -95,6 +97,15 @@ void ds_pop_say(int mark, const char *text, unsigned now)
 	           : DS_MS_HOLD_LONG + (unsigned)(g_pop.n - 2) * DS_MS_HOLD_LINE;
 	g_pop.at = up ? now - DS_MS_QUICK : now;
 	g_pop.on = true;
+}
+
+void ds_pop_say_key(int mark, const char *text, const char *key, const char *word, unsigned now)
+{
+	ds_pop_say(mark, text, now);
+	snprintf(g_pop.key, sizeof g_pop.key, "%s", key);
+	snprintf(g_pop.word, sizeof g_pop.word, "%s", word);
+	/* There is a key to find and press, not a line to read alone */
+	g_pop.hold = DS_MS_HOLD_LONG;
 }
 
 bool ds_pop_up(unsigned now)
@@ -120,7 +131,7 @@ void ds_pop_draw(SDL_Renderer *r, unsigned now)
 	TTF_Font *f = ui_font(UI_F_META);
 	unsigned since;
 	float k, rise = 0.0f;
-	int tw = 0, w, h, x, y, mx, n = g_pop.n, lh, i;
+	int tw = 0, kw = 0, w, h, x, y, mx, n = g_pop.n, lh, i;
 
 	if (!ds_pop_up(now) || !f) return;
 	since = now - g_pop.at;
@@ -144,7 +155,9 @@ void ds_pop_draw(SDL_Renderer *r, unsigned now)
 	for (i = 0; i < n; i++)
 		if (ui_text_width(f, g_pop.lines[i]) > tw) tw = ui_text_width(f, g_pop.lines[i]);
 	lh = ui_font_line(UI_F_META);
-	w = POP_PAD_L + mx + tw + POP_PAD_R;
+	if (g_pop.key[0])
+		kw = DS_HINTS_GAP + ui_button_width(g_pop.key, DS_HINT_GLYPH) + DS_HINT_GAP + ui_text_width(f, g_pop.word);
+	w = POP_PAD_L + mx + tw + kw + POP_PAD_R;
 	h = POP_H + (n - 1) * lh;
 	x = (ZYPEROS_SCREEN_W - w) / 2;
 	y = POP_TOP - (int)(rise + 0.5f);
@@ -160,4 +173,11 @@ void ds_pop_draw(SDL_Renderer *r, unsigned now)
 	for (i = 0; i < n; i++)
 		ui_text(r, f, g_pop.lines[i], x + POP_PAD_L + mx, ui_cap_y(f, y + h / 2 - (n - 1) * lh / 2 + i * lh), -1,
 		        ui_fade(ui_col(t->text, 255), k));
+	if (kw) {
+		const int bw = ui_button_width(g_pop.key, DS_HINT_GLYPH), bx = x + POP_PAD_L + mx + tw + DS_HINTS_GAP;
+
+		ui_button_pressed(r, g_pop.key, bx + bw / 2, y + h / 2, DS_HINT_GLYPH, UI_BUTTON_PLAIN, 0.0f, 1.0f, k);
+		ui_text(r, f, g_pop.word, bx + bw + DS_HINT_GAP, ui_cap_y(f, y + h / 2), -1,
+		        ui_fade(ui_col(t->text_soft, 255), k));
+	}
 }

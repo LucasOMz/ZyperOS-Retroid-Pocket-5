@@ -1052,7 +1052,15 @@ for _name, _args, _files, _set in (
         ("video-more-watched", ["--music", "video-more", "0", "1"], _ALL, _SEEN),
         ("video-said-watched", ["--music", "video-said", "0"], _ALL, _SEEN),
         ("video-said-unwatched", ["--music", "video-said", "1"], _ALL, _SEEN),
-        ("video-said-season", ["--music", "video-said", "2"], _ALL, _SEEN)):
+        ("video-said-season", ["--music", "video-said", "2"], _ALL, _SEEN),
+        ("video-said-next", ["--music", "video-said", "3"], _ALL, _SEEN),
+        ("video-said-finished", ["--music", "video-said", "4"], _ALL, _SEEN),
+        ("video-next", ["--music", "video-player", "0", "4"], _ALL, _SEEN),
+        ("video-next-controls", ["--music", "video-player", "1", "4"], _ALL, _SEEN),
+        ("video-next-season", ["--music", "video-player", "0", "7"], _ALL, _SEEN),
+        ("video-player-more", ["--music", "video-player", "2", "4"], _ALL, _SEEN),
+        ("video-player-more-end", ["--music", "video-player", "3", "4"], _ALL, _SEEN),
+        ("video-from", ["--music", "video-player", "4", "4"], _ALL, _SEEN)):
     EXTRA.setdefault(_name, ("media", "MP4", _args))
     SHOT_FILES[_name] = _files
     if _set:

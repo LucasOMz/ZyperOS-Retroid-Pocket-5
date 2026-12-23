@@ -10,7 +10,9 @@ episode plays it and opens the player, which says which episode it is by the
 library's name, not the file's title tag; R1 there plays Season 2's first. B
 is the show's page again, on Season 2, where the player got to. An episode
 played into its last minute is watched, and the next one, started, is Continue
-Watching's; Y marks it watched and X opens More.
+Watching's; Y marks it watched and X opens More. In an episode's last 20 seconds
+a card names the next one: A plays it, B hides it and the video stops at its
+end. A started video says where it goes on from, and X is its More.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
@@ -81,7 +83,8 @@ def run(desk, tmp, card):
         return logp.read_text(errors='replace')
 
     def drawn(text):
-        return text in walk.drawn_lines(log())
+        """Said drawn, or slid through a room too short for it (a name)"""
+        return text in walk.drawn_lines(log()) or f'slides data: {text}\n' in log()
 
     def shot(tag):
         path = tmp / f'{tag}.png'
@@ -114,6 +117,11 @@ def run(desk, tmp, card):
         with closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True)) as db:
             row = db.execute('SELECT value FROM settings WHERE key=?', (name,)).fetchone()
         return row[0] if row else ''
+
+    def moved(at):
+        """The video goes to second `at`, once the daemon has done all it was told"""
+        with daemon.lock:
+            daemon.at = at
 
     def plays():
         """The videos the daemon was told to play, in order, by their files' names"""
@@ -188,7 +196,7 @@ def run(desk, tmp, card):
             keep('back')
             if ok:
                 # Played into its last minute, Back Ashore is watched, and A New Bell comes next
-                daemon.at = daemon.len - 30
+                moved(daemon.len - 30)
                 key('b')
                 ok = waited(lambda: seen('videoseen.Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.mp4')
                             .endswith(' 1'), 'played into its last minute: watched')
@@ -197,7 +205,7 @@ def run(desk, tmp, card):
                 daemon.end()
                 ok = waited(played(3, 'Night Ferry - S02E02 - A New Bell.mp4'), 'its end: the next episode')
             if ok:
-                daemon.at = 100.0
+                moved(100.0)
                 ok = waited(lambda: seen('video.Videos/Night Ferry/Season 2/Night Ferry - S02E02 - A New Bell.mp4')
                             .startswith('100'), 'the next one started: its place')
             if ok:
@@ -221,6 +229,62 @@ def run(desk, tmp, card):
                 key('x')
                 ok = waited(lambda: drawn('Mark Season as Watched'), 'X: More')
             check(ok, 'X opens More on the next one')
+            boat = 'video.Videos/Night Ferry/Specials/The Making of the Boat.mp4'
+            if ok:
+                key('x')
+                key('a')
+                ok = waited(played(4, 'The Making of the Boat.mp4'), 'A: the one that is next')
+            if ok:
+                moved(100.0)
+                ok = waited(lambda: seen(boat).startswith('100'), 'its place')
+            if ok:
+                # Its page from the Videos page, and the season before it
+                for k in ('b', 'b', 'down', 'a', 'a', 'l1'):
+                    key(k)
+                ok = waited(on_screen('season-2'), 'the show\'s page')
+            if ok:
+                key('a')
+                ok = waited(lambda: len(plays()) == 5 and 'S02E' in plays()[-1], 'A: an episode of Season 2')
+            if ok and 'S02E02' in plays()[-1]:
+                key('l1')
+                ok = waited(played(6, 'Night Ferry - S02E01 - Back Ashore.mp4'), 'L1: the one before')
+            n = len(plays())
+            if ok:
+                moved(daemon.len - 12)
+                ok = waited(lambda: drawn('Next in 12 s') and drawn('2 \u00b7 A New Bell'), '12 s before the end: the card')
+            if ok:
+                ok = waited(on_screen('card-still'), 'the card in its place')
+            check(ok, 'a card names the next episode in the last 20 seconds')
+            keep('card')
+            if ok:
+                key('a')
+                ok = waited(played(n + 1, 'Night Ferry - S02E02 - A New Bell.mp4'), 'A: the next one now')
+            check(ok, 'A on the card plays it at once')
+            if ok:
+                moved(daemon.len - 12)
+                ok = waited(lambda: drawn('Specials \u00b7 The Making of the Boat'), 'the card again, another season\'s')
+            if ok:
+                key('b')
+                ok = waited(lambda: 'mp4: next card hidden' in log(), 'B: hidden')
+            if ok:
+                moved(daemon.len - 3)
+                daemon.end()
+                ok = waited(lambda: drawn('Next: Specials \u00b7 The Making of the Boat'), 'hidden: it stops at its end')
+            check(ok and len(plays()) == n + 1, 'B hides the card, and the video then stops at its end')
+            keep('stopped')
+            if ok:
+                key('a')
+                ok = (waited(played(n + 2, 'The Making of the Boat.mp4'), 'A: the episode that is next') and
+                      waited(lambda: drawn('From 1:40') and drawn('Start Over'), 'it says where it goes on from'))
+            check(ok, 'a started video goes on, and says from where')
+            keep('from')
+            if ok:
+                key('x')
+                ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: More')
+                for _ in range(4):
+                    key('a')
+                ok = ok and waited(lambda: drawn('End of Episode'), 'A turns the Sleep Timer')
+            check(ok, 'X on a video is More, its Sleep Timer to the end of the episode')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:
@@ -265,8 +329,8 @@ def main():
     if fails:
         print(f'check-video-pages: {len(fails)} failed (logs and shots in {tmp})')
         return 1
-    print('check-video-pages: a show\'s one card, its seasons on L1 and R1, an episode played, the next season after '
-          'a season\'s last, and the page where the player got to')
+    print('check-video-pages: the Videos page and its lists, a show\'s seasons on L1 and R1, what is watched and what '
+          'comes next, the card that names it, played and hidden, and a started video going on')
     return 0
 
 

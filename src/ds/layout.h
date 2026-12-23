@@ -144,5 +144,7 @@
 #define DS_VIDEO_THUMB          100
 #define DS_VIDEO_FRONT          396
 #define DS_VIDEO_PANE           352
+#define DS_VIDEO_NEXT           452
+#define DS_VIDEO_NEXT_PIC       176
 
 #endif

@@ -34,6 +34,7 @@
 #include "panel.h"
 #include "theme.h"
 #include "ui.h"
+#include "video_player.h"
 #include "vidstate.h"
 #include "zyperdraw.h"
 
@@ -184,6 +185,61 @@ static void flip_watched(int track)
 
 	vidstate_mark(track, 1, now);
 	mpage_say(now ? UI_GLYPH_CHECK : -1, T(now ? S_MP4_WATCHED : S_MP4_SAID_UNWATCHED));
+}
+
+int video_index(const char *track)
+{
+	const int al = track ? ml_album_of(&g_mp4, track) : -1;
+	const int i = al >= 0 && g_mp4.albums[al].kind == ML_VIDEOS ? place_of(al, track) : -1;
+
+	return i < 0 ? -1 : track_of(al, i);
+}
+
+bool video_is_episode(const char *track)
+{
+	return video_index(track) >= 0 && g_mp4.albums[ml_album_of(&g_mp4, track)].show;
+}
+
+bool video_season_of(const char *track, char *out, size_t n)
+{
+	int al, k, season, first, count;
+
+	if (!video_is_episode(track)) return false;
+	al = ml_album_of(&g_mp4, track);
+	for (k = 0; ml_season(&g_mp4, al, k, &season, &first, &count); k++)
+		if (place_of(al, track) < first + count) { season_name(season, out, n); return k > 0 || season > 0; }
+	return false;
+}
+
+void video_next_name(const char *track, const char *now, char *out, size_t n)
+{
+	const int i = video_index(track);
+	char was[48] = "", is[48] = "";
+	const ml_track *t;
+	size_t k = 0;
+
+	out[0] = '\0';
+	if (i < 0) return;
+	t = &g_mp4.tracks[i];
+	video_season_of(now, was, sizeof was);
+	if (video_season_of(track, is, sizeof is) && strcmp(is, was))
+		k = (size_t)snprintf(out, n, "%s \xc2\xb7 ", is);
+	if (k >= n) return;
+	if (t->episode >= 0 && t->titled) snprintf(out + k, n - k, "%d \xc2\xb7 %s", t->episode, t->name);
+	else episode_name(t, out + k, n - k);
+}
+
+void video_end_words(const char *track, char *out, size_t n)
+{
+	const int i = video_index(track), al = i < 0 ? -1 : ml_album_of(&g_mp4, track);
+	char name[160];
+	int next;
+
+	if (al < 0 || !g_mp4.albums[al].show) { snprintf(out, n, "%s", T(S_MP4_VID_FINISHED)); return; }
+	next = vidstate_of(al) ? vw_next(vidstate_of(al), g_mp4.albums[al].n) : -1;
+	if (next < 0) { snprintf(out, n, T(S_MP4_SAID_FINISHED), g_mp4.albums[al].name); return; }
+	video_next_name(g_mp4.tracks[track_of(al, next)].path, track, name, sizeof name);
+	snprintf(out, n, T(S_MP4_NEXT), name);
 }
 
 /* ---- More on a video -------------------------------------------------------- */
@@ -1011,12 +1067,17 @@ void video_shot(app *a, const char *page, int arg, int row)
 		ui_scrim(a->r, 0);
 		menu_draw(a, heading, rows, n, 0, menu_std_width(a), ZYPEROS_ACCENT);
 	}
-	/* What Y (0 and 1) and Mark Season as Watched (2) said, over its page */
+	/* The player on episode `row` of the first show (vplay_shot) */
+	else if (!strcmp(page, "player") && show >= 0) vplay_shot(a, show, row, arg);
+	/* What Y (0 and 1) and Mark Season as Watched (2) said, and the end of an episode (3, 4 the
+	 * show's last), over its page */
 	else if (!strcmp(page, "said") && show >= 0) {
-		char name[32], text[96];
+		char name[32], text[256];
 
 		season_name(1, name, sizeof name);
 		if (arg == 2) snprintf(text, sizeof text, T(S_MP4_SAID_SEASON), name);
+		else if (arg == 3) video_end_words(g_mp4.tracks[track_of(show, 1)].path, text, sizeof text);
+		else if (arg == 4) snprintf(text, sizeof text, T(S_MP4_SAID_FINISHED), g_mp4.albums[show].name);
 		else snprintf(text, sizeof text, "%s", T(arg ? S_MP4_SAID_UNWATCHED : S_MP4_WATCHED));
 		ds_pop_say(arg == 1 ? -1 : UI_GLYPH_CHECK, text, plat_now_ms() - DS_MS_FADE_OUT);
 		g_mpage_shot = 0;

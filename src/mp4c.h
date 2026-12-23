@@ -88,6 +88,7 @@ void mp4c_hand_in(const mp4hand *h);
 /* A shot's song, with no daemon: `paths` the queue in order, `index` the
  * one that plays, `mode` what the mode row says, `now` what the daemon
  * would have said. For --shot alone. */
+void mp4c_shot_videos(const char *const *paths, int n, int index, const mu_now *now);
 void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, const mu_now *now);
 
 /* Whether the file playing has a picture: MP4's video. */
@@ -155,6 +156,13 @@ bool mp4c_take_ran_out(void);
 /* The file that last played out by itself, relative to the card, once: the
  * queue may have gone on to the next already. False when none has. */
 bool mp4c_take_ended(char *out, size_t n);
+
+/* The video playing stops at its end, whatever would follow it (the next
+ * card's Hide), until another file is played. */
+void mp4c_stop_at_end(bool on);
+/* True once when a queue of videos played its last to the end, or stopped
+ * there as asked: the player's screen has nothing more to show. */
+bool mp4c_take_over(void);
 
 void mp4c_toggle(void);       /* pause or resume */
 /* The next and previous track - or, in a book whose file has chapters, the

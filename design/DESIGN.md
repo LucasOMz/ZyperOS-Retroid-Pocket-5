@@ -661,6 +661,8 @@ its own says why beside it.
 | **video-thumb** | 100 | MP4's video lists: a picture before a row's name, 16:9 at rows-thumb's height |
 | **video-front** | 396 | MP4's Videos page: the picture beside its rows, 16:9 |
 | **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
+| **video-next** | 452 | MP4's player: the card that names the next episode |
+| **video-next-pic** | 176 | ...and its picture, 16:9 |
 <!-- /generated:layout -->
 
 ---
@@ -3233,8 +3235,8 @@ keyed by the file, not the tag, and keep their names.
   as it is paused, in over **quick** and out over **fade-out**. Y turns
   **Repeat** (MP4's MENU > Repeat on Videos and All: Off, One, All and
   round), kept, and brings the controls up as any key does, Repeat's mark
-  beside the time when it is not Off; the keys say "Y Repeat" between X and
-  L1/R1 (2026-11-19: Y changes it; it showed or hid the
+  beside the time when it is not Off; the keys say "Y Repeat" between X's More (11.93) and
+  L1/R1 (Episode on a show, else Video) (2026-11-19: Y changes it; it showed or hid the
   controls before). The header goes and comes with them, at the
   same pace, and the ground around the picture eases with them from
   **ground** to pure black (#000): hidden, there is the picture and black,
@@ -13672,7 +13674,32 @@ plays. The keys are every page's (11.92), L1 and R1 the seasons.
 tag, which on a download is as often the site it came from: "S1 E3 · Harbor
 Watch", or a film's title.
 
-**Checks.** `check-vidname` (what a name says), `check-vidwatch` (watched, next,
+**The end of an episode** (`src/nextcard.h`, `src/video_player.c`). In its last
+20 seconds a card names the next one at the right, over the controls or in the
+screen's corner without them: **video-next** 452 wide, a picture
+**video-next-pic** wide, "Next in 12 s", the episode's number and title (its
+season before them where it is another), and a bar filling to the end. It
+comes in from the right over **quick**. A plays the next at once; B hides the
+card, and the video then stops at its end; with neither the next one starts.
+The controls' hints say Play Next and Hide while it is up, and the card says
+them itself where the controls are away. There is none with Repeat One, with
+the Sleep Timer at the end of the episode, after the show's last, or on a
+video not twice as long as the card's time. Going back before the last 20
+seconds takes a Hide back.
+
+A season's last episode is followed by the next season's first, and the
+Specials last; the pill says the season's name as it begins. A video that
+stops at its end closes the player, back to the page under it, and the pill
+says "Next: 3 · Harbor Watch", or that the show or the film is finished.
+
+**A started video goes on** where it was left, on every way of playing it, and
+the pill says "From 18:20" with L1's **Start Over** as it opens; a place in the
+first minute is the start and says nothing.
+
+**X on a video is More:** the **Sleep Timer** (Off, 15, 30 and 60 min, End of
+Episode, or End of Film) and **Lock Screen**.
+
+**Checks.** `check-nextcard` (when the card is up), `check-vidname` (what a name says), `check-vidwatch` (watched, next,
 Continue Watching, too big), `check-mp4index` (the index's file), `check-mp4lib` (shows, seasons
 and films at any depth) and `check-video-pages`, the pages walked on the real
 launcher.
