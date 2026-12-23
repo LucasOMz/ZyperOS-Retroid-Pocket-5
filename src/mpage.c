@@ -4,6 +4,7 @@
 
 #include "aout_route.h"   /* mp4_screen_poll */
 #include "design.h"
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "ds/layout.h"
 #include "ds/pop.h"
 #include "home.h"
@@ -81,6 +82,10 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	        ZYPEROS_ACCENT, UI_LIFT_WASH);
 
 	p->layout(p, &sf, &b);
+	/* What is in front, for tools/desk's `state`: the page by its heading,
+	 * and the row the cursor is on */
+	desk_note_focus(p->heading, p->cursor,
+	                p->n > 0 && p->cursor < p->n && p->name_of ? p->name_of(p->ctx, p->cursor) : "");
 	if (p->tabs) {
 		const float at = ds_tabs_p(p->tabs, now);
 		int bar_cx, bar_w = ds_tabs_draw(r, p->tabs, at, sf.sys.x + sf.sys.w / 2, sys_cy, sf.sys.x,
