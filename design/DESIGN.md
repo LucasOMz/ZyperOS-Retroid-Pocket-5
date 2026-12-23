@@ -10791,6 +10791,10 @@ was measured faster with it, same scene and picture checked (Celeste);
 every other with OpenGL, as its script sets it, since Vulkan takes more
 memory and is not faster everywhere. No row in the in-game menu over the
 port: the choice takes a start, and the page that says so is this one.
+A start with Vulkan that shows no frame, however it ends, keeps OpenGL
+for the port (`src/portgfx.h`): its next start draws, and the row says
+OpenGL until the player turns it back; where Vulkan cannot start at all,
+that same start is drawn with OpenGL.
 
 **The page**, over the paused game:
 

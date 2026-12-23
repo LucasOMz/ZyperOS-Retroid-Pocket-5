@@ -159,6 +159,7 @@
 #include "tourdevice.h"
 #include "game_menu.h"
 #include "pico8.h"
+#include "portgfx.h"
 #include "portmenu.h"
 #include "gamedel.h"
 #include "gamerows.h"
@@ -7068,6 +7069,17 @@ static int port_played_main(void)
 		return 1;
 	}
 	closed = stats_handed_back(plat_flag(STATS_PORT_NOTE), stats_mono_ms());
+	/* A port whose start with Vulkan drew nothing (src/portgfx.h): its
+	 * next start is with OpenGL */
+	{
+		char key[CFG_STR + LIB_PATH + 16];
+
+		if (portgfx_failed_key(plat_flag(PORTGFX_FAILED), key, sizeof key)) {
+			db_set_str(db_dev(), key, PORTGFX_OPENGL);
+			fprintf(stderr, "port: Vulkan drew nothing; %s is %s now\n", key, PORTGFX_OPENGL);
+		}
+		unlink(plat_flag(PORTGFX_FAILED));
+	}
 	db_shutdown();
 	fprintf(stderr, "port: %s\n", closed ? "its play time kept" : "no play time to keep");
 	return 0;

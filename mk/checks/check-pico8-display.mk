@@ -12,7 +12,9 @@ CHECKS += check-pico8-display
 #| from before the start none, POWER while the program ends starting nothing; the request's sixth
 #| field, the FNA3D of a port that starts with Vulkan: ZyperOS's bound over it and the game told
 #| Vulkan, after an empty fifth or after "mp4", with a root of the port's own or without, and
-#| nothing done for a request of five or without ZyperOS's library or the port's; then the real
+#| nothing done for a request of five or without ZyperOS's library or the port's; a start with
+#| Vulkan that showed no frame leaving the port's key for the launcher, one that drew leaving
+#| nothing; then the real
 #| launcher in desk mode's dummy window as portkeys starts it (`--port-menu PICO8 CART`): a game's
 #| tabs, on Game's Continue, R1 the Display tab on its Display row (the mode `display.PICO8`
 #| keeps), Left and Right stepping nothing, A its list, another mode asking "Start the cart again?"

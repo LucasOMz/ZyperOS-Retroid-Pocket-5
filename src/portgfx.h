@@ -34,6 +34,19 @@
 #define PORTGFX_OPENGL "opengl"
 #define PORTGFX_VULKAN "vulkan"
 
+/* A start with Vulkan that draws nothing: the port's next start is with
+ * OpenGL. The launcher leaves the port's key in PORTGFX_NOTE as it hands a
+ * Vulkan start to launch.sh. ZyperOS's FNA3D makes the file launch.sh names
+ * for it (FNA3D_SYSTEM_DRIVER_SHOWN) when its first frame is on the
+ * display, and where its Vulkan cannot start at all it draws that start
+ * with the game's own driver. A port that ended with no such file had no
+ * frame from Vulkan: launch.sh moves the note to PORTGFX_FAILED, and the
+ * launcher's --port-played, which launch.sh runs after every port, keeps
+ * "opengl" for that key. The row then says OpenGL, and the player can turn
+ * it back. Both in /tmp (plat_flag). */
+#define PORTGFX_NOTE   "/tmp/zyperos_port_vulkan"
+#define PORTGFX_FAILED "/tmp/zyperos_port_vulkan_failed"
+
 /* This system has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a check's, else
  * /usr/lib/fna3d) */
 bool portgfx_system(void);
@@ -51,4 +64,7 @@ const char *portgfx_other(const char *word);
 /* As the row says it: the two names, the same in every language */
 const char *portgfx_name(const char *word);
 void portgfx_key(const char *tag, const char *file, char *out, size_t n);
+/* The key in the file PORTGFX_FAILED is (`path`: where it is here), into
+ * `out`; false for no file, or for a first line that is no Graphics key */
+bool portgfx_failed_key(const char *path, char *out, size_t n);
 #endif

@@ -419,6 +419,18 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	else {
 		char lib[LIB_PATH * 4] = "";
 		bool vulkan = !strcmp(port_graphics_lib(s, roms, folder, file, lib, sizeof lib), PORTGFX_VULKAN);
+		FILE *note;
+
+		/* The port's key, for a Vulkan start that draws nothing
+		 * (src/portgfx.h); none left from another port's start */
+		unlink(plat_flag(PORTGFX_NOTE));
+		if (vulkan && (note = fopen(plat_flag(PORTGFX_NOTE), "w"))) {
+			char key[CFG_STR + LIB_PATH + 16];
+
+			portgfx_key(s->tag, file, key, sizeof key);
+			fprintf(note, "%s\n", key);
+			fclose(note);
+		}
 
 		ok = f && fprintf(f, "%s\t\t%s\t%s%s%s\n", path, port_menu_for(core) ? s->tag : "", dmode,
 		                  vulkan ? "\t\t" : "", vulkan ? lib : "") > 0;

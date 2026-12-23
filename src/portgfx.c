@@ -98,7 +98,22 @@ const char *portgfx_name(const char *word)
 	return !strcmp(word, PORTGFX_VULKAN) ? "Vulkan" : "OpenGL";
 }
 
+#define KEY_START "graphics."
+
 void portgfx_key(const char *tag, const char *file, char *out, size_t n)
 {
-	snprintf(out, n, "graphics.%s.%s", tag, file);
+	snprintf(out, n, KEY_START "%s.%s", tag, file);
+}
+
+bool portgfx_failed_key(const char *path, char *out, size_t n)
+{
+	FILE *f = fopen(path, "r");
+	bool ok;
+
+	if (!f) return false;
+	ok = fgets(out, (int)n, f) != NULL;
+	fclose(f);
+	if (!ok) return false;
+	out[strcspn(out, "\r\n")] = '\0';
+	return !strncmp(out, KEY_START, strlen(KEY_START)) && out[strlen(KEY_START)];
 }

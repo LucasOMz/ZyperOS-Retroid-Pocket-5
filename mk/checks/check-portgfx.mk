@@ -2,7 +2,8 @@ CHECKS += check-portgfx
 #| a port's Graphics row (`src/portgfx.h`), over made-up ports in /tmp: an FNA game is a port with a
 #| libFNA3D.so.0 in its folder or one folder down, by its port.json or the folder its script names,
 #| never PortMaster; Celeste starts with Vulkan and every other port with OpenGL, the player's pick
-#| over both; a system has the choice only with ZyperOS's FNA3D in it
+#| over both; a system has the choice only with ZyperOS's FNA3D in it; the key of a port whose
+#| start with Vulkan drew nothing, read from its file, and no other line taken for one
 
 check-portgfx: build-native/portgfx-check
 	@./build-native/portgfx-check

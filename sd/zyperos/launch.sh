@@ -329,8 +329,14 @@ PORTMASTER=$ROMS_PATH/Ports/PortMaster
 # they are, in a mount namespace of the port's alone (src/portroot.h). An
 # image from before it has none, and its ports start on the image's root.
 PORT_ROOT=/usr/lib/zyperos/portroot
-# ZyperOS's FNA3D, for an FNA port that starts with Vulkan (run_port)
+# ZyperOS's FNA3D, for an FNA port that starts with Vulkan (run_port); the
+# launcher's note of that port's key, the file that FNA3D makes at its first
+# frame with Vulkan, and the note moved for the launcher when a start drew
+# none (src/portgfx.h)
 PORT_FNA3D=/usr/lib/fna3d/libFNA3D.so.0
+PORT_VK_NOTE=/tmp/zyperos_port_vulkan
+PORT_VK_SHOWN=/tmp/zyperos_port_vulkan_shown
+PORT_VK_FAILED=/tmp/zyperos_port_vulkan_failed
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -695,6 +701,7 @@ run_port() {
 	# ended, as it does every mount a port leaves on the card. Without the
 	# library or the file: OpenGL, as the port sets it
 	local vk=
+	rm -f "$PORT_VK_SHOWN" "$PORT_VK_FAILED"
 	if [ -n "$6" ]; then
 		if [ -s "$PORT_FNA3D" ] && [ -f "$6" ]; then
 			vk=$6
@@ -720,6 +727,7 @@ run_port() {
 			# when told so; PANVK_INDEX_RANGE_CPU is ZyperOS's Mesa patch for
 			# many small indexed draws
 			export FNA3D_SYSTEM_DRIVER=Vulkan PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
+			export FNA3D_SYSTEM_DRIVER_SHOWN=$PORT_VK_SHOWN
 			ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/sh -c \
 				'mount --bind "$1" "$2" || echo "port: could not cover its FNA3D; OpenGL, as it sets it"
 				 shift 2; exec /bin/bash "$@"' sh "$PORT_FNA3D" "$vk" "$1" ${2:+"$2"}
@@ -791,6 +799,14 @@ run_port() {
 	killall -9 gptokeyb gptokeyb2 2> /dev/null
 	# and a runtime or a folder it left mounted would keep the card in use
 	port_unmount
+	# A start with Vulkan that showed no frame, however it ended (a crash, a
+	# black screen the player left): the launcher keeps OpenGL for the
+	# port's next start, from its own note (--port-played, src/portgfx.h)
+	if [ -n "$vk" ] && [ ! -e "$PORT_VK_SHOWN" ] && [ -f "$PORT_VK_NOTE" ]; then
+		echo "port: no frame with Vulkan; its next start is with OpenGL" >> "$LOG"
+		mv -f "$PORT_VK_NOTE" "$PORT_VK_FAILED"
+	fi
+	rm -f "$PORT_VK_NOTE" "$PORT_VK_SHOWN"
 }
 
 # Whole seconds since boot into NOW, for telling a crash loop from a normal

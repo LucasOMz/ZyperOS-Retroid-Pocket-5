@@ -72,6 +72,18 @@ int main(void)
 	portgfx_key("PRT", "Celeste.sh", key, sizeof key);
 	CHECK(!strcmp(key, "graphics.PRT.Celeste.sh"), "kept as graphics.<TAG>.<file>");
 
+	/* The note of a start with Vulkan that drew nothing */
+	snprintf(sys, sizeof sys, "%s/failed", dir);
+	CHECK(!portgfx_failed_key(sys, key, sizeof key), "no file: no port's Vulkan failed");
+	put(dir, "failed", "graphics.PRT.Celeste.sh\n");
+	CHECK(portgfx_failed_key(sys, key, sizeof key) && !strcmp(key, "graphics.PRT.Celeste.sh"), "its key, without the line's end");
+	put(dir, "failed", "display.PRT\n");
+	CHECK(!portgfx_failed_key(sys, key, sizeof key), "a line that is no Graphics key is none");
+	put(dir, "failed", "graphics.\n");
+	CHECK(!portgfx_failed_key(sys, key, sizeof key), "nor the key's start alone");
+	put(dir, "failed", "");
+	CHECK(!portgfx_failed_key(sys, key, sizeof key), "nor an empty file");
+
 	/* The system's library, by $ZYPEROS_FNA3D here */
 	snprintf(sys, sizeof sys, "%s/sys", dir);
 	setenv("ZYPEROS_FNA3D", sys, 1);

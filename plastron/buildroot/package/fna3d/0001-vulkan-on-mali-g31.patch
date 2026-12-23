@@ -29,6 +29,10 @@ have (TMNT's vkAllocateMemory failed twice). Each change, with its cause:
 - FNA3D_SYSTEM_DRIVER, an environment variable that goes over the game's
   FNA3D_FORCE_DRIVER: a port's start script often sets that one itself,
   last, and the system that starts the port has no line after it.
+  Where that driver cannot start, the game's own choice is used as if the
+  system had asked for nothing. And FNA3D_SYSTEM_DRIVER_SHOWN names a file
+  that is made when the first frame is on the display with Vulkan, by which
+  the system tells a start that drew from one that did not.
 
 Measured on the GKD Pixel 2 (RK3326, Mesa 26.2.6): Celeste's title screen
 38.7 fps with 274 MB available, 28.2 fps and 370 MB on OpenGL ES.
@@ -48,7 +52,7 @@ index da91be6..983e0c3 100644
  
  typedef enum FNA3D_DepthFormat
 diff --git a/src/FNA3D.c b/src/FNA3D.c
-index 68614a2..243a9a0 100644
+index 68614a2..228d41c 100644
 --- a/src/FNA3D.c
 +++ b/src/FNA3D.c
 @@ -144,6 +144,14 @@ uint32_t FNA3D_PrepareWindowAttributes(void)
@@ -66,6 +70,42 @@ index 68614a2..243a9a0 100644
  	for (i = 0; drivers[i] != NULL; i += 1)
  	{
  		if (hint != NULL)
+@@ -158,6 +166,35 @@ uint32_t FNA3D_PrepareWindowAttributes(void)
+ 			break;
+ 		}
+ 	}
++	if (	drivers[i] == NULL &&
++		systemDriver != NULL &&
++		systemDriver[0] != '\0'	)
++	{
++		/* The system's choice cannot start here: the game's own, as if
++		 * the system had asked for nothing
++		 */
++		FNA3D_LogWarn(
++			"The system's driver %s cannot start, using the game's own",
++			systemDriver
++		);
++		hint = SDL_GetHint("FNA3D_FORCE_DRIVER");
++		for (i = 0; drivers[i] != NULL; i += 1)
++		{
++			if (	hint != NULL &&
++				SDL_strcmp(hint, drivers[i]->Name) != 0	)
++			{
++				continue;
++			}
++			if (SDL_strcmp(systemDriver, drivers[i]->Name) == 0)
++			{
++				continue;
++			}
++			if (drivers[i]->PrepareWindowAttributes(&result))
++			{
++				break;
++			}
++		}
++	}
+ 	if (drivers[i] == NULL)
+ 	{
+ 		FNA3D_LogError("No supported FNA3D driver found!");
 diff --git a/src/FNA3D_Driver.h b/src/FNA3D_Driver.h
 index 9473e6a..ff2fd36 100644
 --- a/src/FNA3D_Driver.h
@@ -115,7 +155,7 @@ index 8383b7f..73e9287 100644
  
  static int32_t XNAToGL_BlendMode[] =
 diff --git a/src/FNA3D_Driver_Vulkan.c b/src/FNA3D_Driver_Vulkan.c
-index c149d83..365a682 100644
+index c149d83..a5d836c 100644
 --- a/src/FNA3D_Driver_Vulkan.c
 +++ b/src/FNA3D_Driver_Vulkan.c
 @@ -152,6 +152,14 @@ static inline void CreateDeviceExtensionArray(
@@ -161,7 +201,7 @@ index c149d83..365a682 100644
  	/* Window surface */
  	VkSurfaceKHR surface;
  	VkSurfaceFormatKHR surfaceFormat;
-@@ -1268,6 +1295,14 @@ typedef struct VulkanRenderer
+@@ -1268,6 +1295,15 @@ typedef struct VulkanRenderer
  	int8_t backBufferIsSRGB;
  	FNA3D_PresentInterval presentInterval;
  
@@ -170,13 +210,14 @@ index c149d83..365a682 100644
 +	VkDeviceSize allocationIncrement;
 +	VkDeviceSize fastTransferSize;
 +	uint8_t smallHeap;
++	uint8_t shownSaid;
 +	SDL_threadID drawThread; /* the one that presents */
 +	uint8_t noWireframe;
 +
  	VulkanColorBuffer fauxBackbufferColor;
  	VulkanTexture *fauxBackbufferMultiSampleColor;
  	VulkanDepthStencilBuffer fauxBackbufferDepthStencil;
-@@ -1492,6 +1527,8 @@ static inline VkSampleCountFlagBits XNAToVK_SampleCount(int32_t sampleCount)
+@@ -1492,6 +1528,8 @@ static inline VkSampleCountFlagBits XNAToVK_SampleCount(int32_t sampleCount)
  	}
  }
  
@@ -185,7 +226,7 @@ index c149d83..365a682 100644
  static VkComponentMapping XNAToVK_SurfaceSwizzle[] =
  {
  	IDENTITY_SWIZZLE,	/* SurfaceFormat.Color */
-@@ -1562,6 +1599,9 @@ static VkComponentMapping XNAToVK_SurfaceSwizzle[] =
+@@ -1562,6 +1600,9 @@ static VkComponentMapping XNAToVK_SurfaceSwizzle[] =
  	IDENTITY_SWIZZLE,	/* SurfaceFormat.ColorBgraEXT */
  	IDENTITY_SWIZZLE,	/* SurfaceFormat.ColorSrgbEXT */
  	IDENTITY_SWIZZLE,	/* SurfaceFormat.Dxt5SrgbEXT */
@@ -195,7 +236,7 @@ index c149d83..365a682 100644
  };
  
  static VkFormat XNAToVK_SurfaceFormat[] =
-@@ -1591,6 +1631,7 @@ static VkFormat XNAToVK_SurfaceFormat[] =
+@@ -1591,6 +1632,7 @@ static VkFormat XNAToVK_SurfaceFormat[] =
  	VK_FORMAT_BC3_SRGB_BLOCK,		/* SurfaceFormat.Dxt5SrgbEXT */
  	VK_FORMAT_BC7_UNORM_BLOCK,		/* SurfaceFormat.BC7EXT */
  	VK_FORMAT_BC7_SRGB_BLOCK,		/* SurfaceFormat.BC7SrgbEXT */
@@ -203,7 +244,7 @@ index c149d83..365a682 100644
  };
  
  static inline VkFormat XNAToVK_DepthFormat(
-@@ -2668,6 +2709,23 @@ static uint8_t VULKAN_INTERNAL_DeterminePhysicalDevice(VulkanRenderer *renderer,
+@@ -2668,6 +2710,23 @@ static uint8_t VULKAN_INTERNAL_DeterminePhysicalDevice(VulkanRenderer *renderer,
  		&renderer->memoryProperties
  	);
  
@@ -227,7 +268,7 @@ index c149d83..365a682 100644
  	deviceLocalHeapUsageFactorStr = SDL_GetHint("FNA3D_VULKAN_DEVICE_LOCAL_HEAP_USAGE_FACTOR");
  	if (deviceLocalHeapUsageFactorStr != NULL)
  	{
-@@ -2710,6 +2768,7 @@ static uint8_t VULKAN_INTERNAL_CreateLogicalDevice(VulkanRenderer *renderer)
+@@ -2710,6 +2769,7 @@ static uint8_t VULKAN_INTERNAL_CreateLogicalDevice(VulkanRenderer *renderer)
  	VkResult vulkanResult;
  	VkDeviceCreateInfo deviceCreateInfo;
  	VkPhysicalDeviceFeatures deviceFeatures;
@@ -235,7 +276,7 @@ index c149d83..365a682 100644
  	VkPhysicalDevicePortabilitySubsetFeaturesKHR portabilityFeatures;
  	const char **deviceExtensions;
  
-@@ -2727,9 +2786,12 @@ static uint8_t VULKAN_INTERNAL_CreateLogicalDevice(VulkanRenderer *renderer)
+@@ -2727,9 +2787,12 @@ static uint8_t VULKAN_INTERNAL_CreateLogicalDevice(VulkanRenderer *renderer)
  	/* specifying used device features */
  
  	SDL_zero(deviceFeatures);
@@ -251,7 +292,7 @@ index c149d83..365a682 100644
  
  	/* Creating the logical device */
  
-@@ -3654,7 +3716,7 @@ static uint8_t VULKAN_INTERNAL_BindResourceMemory(
+@@ -3654,7 +3717,7 @@ static uint8_t VULKAN_INTERNAL_BindResourceMemory(
  	{
  		/* allocate a page of required size aligned to ALLOCATION_INCREMENT increments */
  		allocationSize =
@@ -260,7 +301,7 @@ index c149d83..365a682 100644
  	}
  	else
  	{
-@@ -4898,7 +4960,7 @@ static VulkanTransferBuffer* VULKAN_INTERNAL_AcquireTransferBuffer(
+@@ -4898,7 +4961,7 @@ static VulkanTransferBuffer* VULKAN_INTERNAL_AcquireTransferBuffer(
  
  	/* Is the fast transfer buffer available? */
  	if (	renderer->transferBufferPool.fastTransferBufferAvailable &&
@@ -269,7 +310,7 @@ index c149d83..365a682 100644
  	{
  		transferBuffer = renderer->transferBufferPool.fastTransferBuffer;
  		renderer->transferBufferPool.fastTransferBufferAvailable = 0;
-@@ -5672,6 +5734,520 @@ static void VULKAN_INTERNAL_FetchDescriptorSetDataAndOffsets(
+@@ -5672,6 +5735,520 @@ static void VULKAN_INTERNAL_FetchDescriptorSetDataAndOffsets(
  
  /* Vulkan: Command Submission */
  
@@ -790,7 +831,7 @@ index c149d83..365a682 100644
  static void VULKAN_INTERNAL_SwapChainBlit(
  	VulkanRenderer *renderer,
  	VulkanSwapchainData *swapchainData,
-@@ -5683,6 +6259,18 @@ static void VULKAN_INTERNAL_SwapChainBlit(
+@@ -5683,6 +6260,18 @@ static void VULKAN_INTERNAL_SwapChainBlit(
  	FNA3D_Rect dstRect;
  	VkImageBlit blit;
  
@@ -809,7 +850,7 @@ index c149d83..365a682 100644
  	if (sourceRectangle != NULL)
  	{
  		srcRect = *sourceRectangle;
-@@ -5829,6 +6417,9 @@ static void VULKAN_INTERNAL_CleanCommandBuffer(
+@@ -5829,6 +6418,9 @@ static void VULKAN_INTERNAL_CleanCommandBuffer(
  		}
  		else
  		{
@@ -819,7 +860,33 @@ index c149d83..365a682 100644
  			if (renderer->transferBufferPool.availableSlowTransferBufferCount == renderer->transferBufferPool.availableSlowTransferBufferCapacity)
  			{
  				renderer->transferBufferPool.availableSlowTransferBufferCapacity += 1;
-@@ -6734,6 +7325,8 @@ static CreateSwapchainResult VULKAN_INTERNAL_CreateSwapchain(
+@@ -6248,6 +6840,25 @@ static void VULKAN_INTERNAL_SubmitCommands(
+ 			renderer->unifiedQueue,
+ 			&presentInfo
+ 		);
++
++		/* The first frame shown: said to the system that asked for
++		 * this driver, in the file it named, so that it can tell a
++		 * start that drew from one that did not
++		 */
++		if (	!renderer->shownSaid &&
++			(presentResult == VK_SUCCESS || presentResult == VK_SUBOPTIMAL_KHR)	)
++		{
++			const char *shown = SDL_getenv("FNA3D_SYSTEM_DRIVER_SHOWN");
++			renderer->shownSaid = 1;
++			if (shown != NULL && shown[0] != '\0')
++			{
++				SDL_RWops *f = SDL_RWFromFile(shown, "w");
++				if (f != NULL)
++				{
++					SDL_RWclose(f);
++				}
++			}
++		}
+ 	}
+ 
+ 	/* Now that commands are totally done, check if we need new swapchain */
+@@ -6734,6 +7345,8 @@ static CreateSwapchainResult VULKAN_INTERNAL_CreateSwapchain(
  
  	swapchainData->fence = VK_NULL_HANDLE;
  
@@ -828,7 +895,7 @@ index c149d83..365a682 100644
  	SDL_SetWindowData(windowHandle, WINDOW_SWAPCHAIN_DATA, swapchainData);
  
  	if (renderer->swapchainDataCount >= renderer->swapchainDataCapacity)
-@@ -6795,6 +7388,7 @@ static void VULKAN_INTERNAL_DestroySwapchain(
+@@ -6795,6 +7408,7 @@ static void VULKAN_INTERNAL_DestroySwapchain(
  		);
  	}
  
@@ -836,7 +903,7 @@ index c149d83..365a682 100644
  	SDL_free(swapchainData->images);
  	SDL_free(swapchainData->views);
  	SDL_free(swapchainData->resourceAccessTypes);
-@@ -7719,6 +8313,11 @@ static VkPipeline VULKAN_INTERNAL_FetchPipeline(VulkanRenderer *renderer)
+@@ -7719,6 +8333,11 @@ static VkPipeline VULKAN_INTERNAL_FetchPipeline(VulkanRenderer *renderer)
  	rasterizerInfo.polygonMode = XNAToVK_PolygonMode[
  		renderer->rasterizerState.fillMode
  	];
@@ -848,7 +915,7 @@ index c149d83..365a682 100644
  	rasterizerInfo.cullMode = XNAToVK_CullMode[
  		renderer->rasterizerState.cullMode
  	];
-@@ -8009,6 +8608,7 @@ static uint8_t VULKAN_INTERNAL_CreateFauxBackbuffer(
+@@ -8009,6 +8628,7 @@ static uint8_t VULKAN_INTERNAL_CreateFauxBackbuffer(
  		/* FIXME: Transfer bit probably only needs to be set on 0? */
  		(
  			VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
@@ -856,7 +923,7 @@ index c149d83..365a682 100644
  			VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
  			VK_IMAGE_USAGE_TRANSFER_DST_BIT
  		),
-@@ -8167,6 +8767,9 @@ static uint8_t VULKAN_INTERNAL_CreateFauxBackbuffer(
+@@ -8167,6 +8787,9 @@ static uint8_t VULKAN_INTERNAL_CreateFauxBackbuffer(
  
  static void VULKAN_INTERNAL_DestroyFauxBackbuffer(VulkanRenderer *renderer)
  {
@@ -866,7 +933,7 @@ index c149d83..365a682 100644
  	renderer->vkDestroyFramebuffer(
  		renderer->logicalDevice,
  		renderer->fauxBackbufferFramebuffer,
-@@ -9073,6 +9676,7 @@ static void VULKAN_DestroyDevice(FNA3D_Device *device)
+@@ -9073,6 +9696,7 @@ static void VULKAN_DestroyDevice(FNA3D_Device *device)
  	VULKAN_INTERNAL_DestroyTexture(renderer, renderer->dummyFragTextureCube);
  
  	MOJOSHADER_vkDestroyContext(renderer->mojoshaderContext);
@@ -874,7 +941,7 @@ index c149d83..365a682 100644
  	VULKAN_INTERNAL_DestroyFauxBackbuffer(renderer);
  
  	renderer->vkDestroySemaphore(
-@@ -9352,6 +9956,8 @@ static void VULKAN_SwapBuffers(
+@@ -9352,6 +9976,8 @@ static void VULKAN_SwapBuffers(
  ) {
  	VulkanRenderer *renderer = (VulkanRenderer*) driverData;
  
@@ -883,7 +950,7 @@ index c149d83..365a682 100644
  	/* Perform any pending clears before presenting */
  	if (	renderer->shouldClearColorOnBeginPass ||
  		renderer->shouldClearDepthOnBeginPass ||
-@@ -10536,6 +11142,35 @@ static void VULKAN_INTERNAL_SetTextureData(
+@@ -10536,6 +11162,35 @@ static void VULKAN_INTERNAL_SetTextureData(
  	int32_t bufferRowLength = w;
  	int32_t bufferImageHeight = h;
  	int32_t blockSize = Texture_GetBlockSize(texture->colorFormat);
@@ -919,7 +986,7 @@ index c149d83..365a682 100644
  
  	if (dataLength > uploadLength)
  	{
-@@ -12136,7 +12771,7 @@ static FNA3D_Device* VULKAN_CreateDevice(
+@@ -12136,7 +12791,7 @@ static FNA3D_Device* VULKAN_CreateDevice(
  	for (i = 0; i < VK_MAX_MEMORY_TYPES; i += 1)
  	{
  		renderer->memoryAllocator->subAllocators[i].memoryTypeIndex = i;
@@ -928,7 +995,7 @@ index c149d83..365a682 100644
  		renderer->memoryAllocator->subAllocators[i].allocations = NULL;
  		renderer->memoryAllocator->subAllocators[i].allocationCount = 0;
  		renderer->memoryAllocator->subAllocators[i].sortedFreeRegions = SDL_malloc(
-@@ -12154,7 +12789,7 @@ static FNA3D_Device* VULKAN_CreateDevice(
+@@ -12154,7 +12809,7 @@ static FNA3D_Device* VULKAN_CreateDevice(
  	renderer->transferBufferPool.fastTransferBuffer->offset = 0;
  	renderer->transferBufferPool.fastTransferBuffer->buffer = VULKAN_INTERNAL_CreateBuffer(
  		renderer,

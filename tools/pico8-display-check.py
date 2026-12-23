@@ -138,6 +138,11 @@ def launch_sh(tmp):
             put(d / 'sys/libFNA3D.so.0', 'so', False)
         if 'theirs' in system:
             put(card / 'Roms/Ports/celeste/libs/libFNA3D.so.0', 'theirs', False)
+        # the launcher's note of the port's key, and a port that draws
+        if 'note' in system:
+            put(d / 'tmp/zyperos_port_vulkan', 'graphics.PRT.Celeste.sh\n', False)
+        if 'draws' in system:
+            put(d / 'draws', '', False)
         for p in (zy, bin_, d / 'tmp', card / '.userdata/pixel2', card / 'Roms/PICO-8'):
             p.mkdir(parents=True, exist_ok=True)
         put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
@@ -186,6 +191,8 @@ while :; do sleep 0.05; done
 n=$(cat "{d}/pruns" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/pruns"
 echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 echo "graphics $n ${{FNA3D_SYSTEM_DRIVER:-none}} ${{PAN_I_WANT_A_BROKEN_VULKAN_DRIVER:-0}}" >> "{calls}"
+# as ZyperOS's FNA3D does at its first frame with Vulkan, where the check says the port draws
+if [ -n "${{FNA3D_SYSTEM_DRIVER_SHOWN:-}}" ] && [ -f "{d}/draws" ]; then : > "$FNA3D_SYSTEM_DRIVER_SHOWN"; fi
 trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
 if [ $n = 1 ]; then i=0; while [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done; fi
 sleep 0.2
@@ -287,6 +294,20 @@ exit 0
         lines, log, gfx, mounts = vulkan(system)
         check(gfx == ['graphics 1 none 0'] and not mounts and 'Vulkan asked for' in log,
               f'{what}: nothing covered, OpenGL as the port sets it, and the log says so ({gfx})')
+    # A start with Vulkan that showed no frame: the launcher's note is moved
+    # for --port-played, which keeps OpenGL for the port (src/portgfx.h)
+    note, failed, shown = (d / 'tmp' / n for n in ('zyperos_port_vulkan', 'zyperos_port_vulkan_failed',
+                                                   'zyperos_port_vulkan_shown'))
+    lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'note', 'draws'))
+    check(gfx == ['graphics 1 Vulkan 1'] and not failed.exists() and not note.exists() and not shown.exists(),
+          'a port that drew with Vulkan: nothing kept against it, the note and the mark gone')
+    lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'note'))
+    check(failed.exists() and failed.read_text() == 'graphics.PRT.Celeste.sh\n' and not note.exists()
+          and 'no frame with Vulkan' in log,
+          'one that drew nothing: its key left for the launcher, and the log says so')
+    lines, log, gfx, mounts = vulkan(('portroot', 'theirs', 'note'))
+    check(not failed.exists() and not note.exists(),
+          'a start that was not with Vulkan (no library): nothing kept against it, the note gone')
     lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs'),
                                      tab.join((f'{zy}/pico8/PICO-8.sh', f'{card}/Roms/PICO-8/celeste.p8', 'PICO8',
                                                'stretch', 'mp4', str(theirs))))

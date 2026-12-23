@@ -41,6 +41,7 @@ import os
 import re
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -360,6 +361,24 @@ def launcher(tmp):
           f'the same row, 1h 2m, quit ({rows})')
     log = run(env, '--port-played')
     check('no play time to keep' in log and len(sessions(base, 'PICO8')) == 1, 'a second run finds nothing to close')
+
+    # A port whose start with Vulkan drew nothing (src/portgfx.h): launch.sh
+    # leaves its key in zyperos_port_vulkan_failed, and --port-played keeps
+    # OpenGL for it in the handheld's database
+    print('a start with Vulkan that drew nothing (--port-played):')
+
+    def graphics():
+        with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
+            return db.execute("SELECT key, value FROM settings WHERE key LIKE 'graphics.%'").fetchall()
+
+    failed = flags / 'zyperos_port_vulkan_failed'
+    failed.write_text('graphics.PRT.Celeste.sh\n')
+    log = run(env, '--port-played')
+    check(graphics() == [('graphics.PRT.Celeste.sh', 'opengl')] and not failed.exists() and 'Vulkan drew nothing' in log,
+          f'its Graphics is OpenGL now, the file gone, and the log says so ({graphics()})')
+    failed.write_text('display.PRT\n')
+    run(env, '--port-played')
+    check(len(graphics()) == 1 and not failed.exists(), 'a line that is no Graphics key writes nothing')
 
     print('Recents:')
     clock = local(started).strftime('%H:%M')
