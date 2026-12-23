@@ -364,19 +364,78 @@ void mp4_input_reset(void)
 	g_mp4_said = MP4C_NONE;
 }
 
-/* The volume and brightness keys on an MP4 screen, X, and SELECT with START.
- * True when the screen should lock. */
-bool mp4_keys(app *a)
+/* X where a screen has nothing of a row's to offer but the lock (a book's Now
+ * Playing, an album's old track list, MP4's cover shelves): its More, as X is
+ * everywhere, with Lock Screen as its row. Over `under`'s picture, or the
+ * screen the launcher is on with none. */
+typedef struct {
+	bool   picked;
+	void (*under)(app *a, void *ctx);
+} lockmore;
+
+static int lockmore_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	(void)ctx; (void)max;
+	*heading = mp4c_now()->title;
+	rows[0] = (menu_row){ T(S_SYSMENU_MP4_LOCK), NULL, true };
+	return 1;
+}
+
+static menu_result lockmore_key(app *a, void *ctx, in_button key, int sel)
+{
+	lockmore *x = ctx;
+
+	(void)a; (void)sel;
+	if (key == IN_X) return MENU_DONE;
+	if (key != IN_ACCEPT) return MENU_STAY;
+	x->picked = true;
+	return MENU_DONE;
+}
+
+static void lockmore_backdrop(app *a, void *ctx, float scrim)
+{
+	lockmore *x = ctx;
+
+	x->under(a, NULL);
+	ui_scrim_k(a->r, 0, scrim);
+}
+
+/* A panel of mp4_keys' was up: the screen under it is to be drawn again */
+bool g_mp4_keys_panel;
+
+static bool keys_more(app *a, void (*under)(app *, void *))
 {
 	in_state *in = &a->in;
 
 	levels_keys(in, BOOST_OPEN);
-	if (in->pressed[IN_X] || g_mp4_said == MP4C_LOCK) {
+	if (in->pressed[IN_X]) {
+		lockmore x = { false, under };
+
+		if (!lock_allowed()) { uisound_play(DS_SOUND_DENY); return false; }   /* nothing playing to lock over */
+		uisound_play(DS_SOUND_ACCEPT);
+		menu_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a),
+		                           .backdrop = under ? lockmore_backdrop : NULL }, lockmore_build, lockmore_key, &x);
+		plat_input_flush();
+		memset(&a->in, 0, sizeof a->in);
+		mp4_input_reset();
+		g_mp4_keys_panel = true;
+		return x.picked && a->running && !g_mp4_gone && lock_allowed();
+	}
+	if (g_mp4_said == MP4C_LOCK) {
 		if (lock_allowed()) { uisound_play(DS_SOUND_ACCEPT); return true; }
-		uisound_play(DS_SOUND_DENY);       /* nothing playing to lock over */
+		uisound_play(DS_SOUND_DENY);
 	}
 	return false;
 }
+
+/* The volume and brightness keys on an MP4 screen, X, and SELECT with START.
+ * True when the screen should lock. */
+bool mp4_keys(app *a)
+{
+	return keys_more(a, NULL);
+}
+
+static void np_under(app *a, void *ctx);
 
 /* The same on a screen where X is the screen's own (MP4's music pages, where
  * X is a song's More, DESIGN.md 11.92): SELECT with START still locks, and
@@ -803,10 +862,9 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 	}
 	h[n].key = "A";  h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
-	/* X is More on a song (DESIGN.md 11.92) and on a video (11.93); a
-	 * book keeps the lock on it */
-	h[n].key = "X";  h[n++].label = T(video || (kind == 0 && !mp4c_is_book() && !mp4c_is_videos())
-	                                  ? S_MP4_HINT_MORE : S_MP4_HINT_LOCK);
+	/* X is More on everything (DESIGN.md 11.92, 11.93): a song's, a
+	 * video's, or a book's, where the lock is its row */
+	h[n].key = "X";  h[n++].label = T(S_MP4_HINT_MORE);
 	if (video) {
 		/* What Y makes of the picture; nothing where it is the screen's
 		 * shape already */
@@ -818,7 +876,7 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 		}
 	} else {
 		h[n].key = "Y";     h[n++].label = kind == 1 ? T(S_MP4_HINT_SPEED)
-		                                  : mp4c_is_book() || mp4c_is_videos() ? T(S_MP4_HINT_MODE) : T(S_MP4_MORE_FAV);
+		                                  : T(S_MP4_HINT_MODE);
 		h[n].key = "L1/R1"; h[n++].label = !mp4c_is_book() ? T(S_MP4_HINT_TRACK)
 		                                  : mp4c_chapters() > 1 ? T(S_MP4_HINT_CHAPTER)
 		                                                         : T(S_MP4_HINT_FILE);
@@ -1275,22 +1333,20 @@ static mp4_exit mp4_now_screen_run(app *a)
 		}
 
 		/* A, and only A. X did the same thing here and pausing in the list,
-		 * which made one button mean two things a screen apart; X is the lock
-		 * now, on every MP4 screen. Eric's call, 2026-09-19; X, 2026-11-05. */
+		 * which made one button mean two things a screen apart; X is More
+		 * now, on every MP4 screen (2026-12-23). */
 		if (a->in.pressed[IN_ACCEPT] && video && vplay_card()) { uisound_play(DS_SOUND_ACCEPT); mp4c_next(); }
 		else if (a->in.pressed[IN_ACCEPT])  { uisound_play(DS_SOUND_ACCEPT); tape_click(DS_SOUND_TAPE_KEY, video); mp4c_toggle(); }
 		/* The mode, on music; on a book, which plays in order whatever the
 		 * mode says, its speed; on a video, Fit and Fill (DESIGN.md 11.93),
 		 * kept; its Repeat is MENU's */
-		/* A song's Y is its favorite (DESIGN.md 11.92), heard as a game's
-		 * is; its mode is in More */
-		if (a->in.pressed[IN_Y] && music) {
-			music_fav_now();
-			memset(&drawn, 0, sizeof drawn);
-		} else if (a->in.pressed[IN_Y]) {
+		/* A song's favorite is a row of its More, as everything that is
+		 * done to a row is (X); Y is how it plays */
+		if (a->in.pressed[IN_Y]) {
 			uisound_play(video && !np_video_fills() ? DS_SOUND_EDGE : DS_SOUND_ACCEPT);
 			if (video)                { if (np_video_fills()) vplay_fill_turn(plat_now_ms()); }
 			else if (mp4c_is_book())  book_cycle_speed();
+			else { mp4_cycle_mode(); memset(&drawn, 0, sizeof drawn); }
 		}
 		/* START turns the Player Look, round as MENU's row does, kept at
 		 * once (DESIGN.md 11.67); as it is let go, since SELECT with START
@@ -1368,10 +1424,21 @@ static mp4_exit mp4_now_screen_run(app *a)
 		if (in_repeat(&a->in, IN_R1))       { moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next(); }
 		if (in_repeat(&a->in, IN_LEFT))     { moved_sound(a, IN_LEFT); mp4c_seek_by(-seek_step(&a->in, IN_LEFT)); }
 		if (in_repeat(&a->in, IN_RIGHT))    { moved_sound(a, IN_RIGHT); mp4c_seek_by(+seek_step(&a->in, IN_RIGHT)); }
-		if (lock || (music || video ? mp4_keys_chord(a) : mp4_keys(a))) {
+		/* X: a song's and a video's More above; a book's here, with the
+		 * lock in it */
+		if (lock || (music || video ? mp4_keys_chord(a) : keys_more(a, np_under))) {
+			g_mp4_keys_panel = false;
 			mp4_locked(a);
 			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
 			memset(&drawn, 0, sizeof drawn);   /* the screen is back: draw it */
+			ctl_drawn = -1;
+			grow_drawn = -1;
+			continue;
+		}
+		if (g_mp4_keys_panel) {
+			g_mp4_keys_panel = false;
+			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
+			memset(&drawn, 0, sizeof drawn);   /* the panel is gone: the screen again */
 			ctl_drawn = -1;
 			grow_drawn = -1;
 			continue;

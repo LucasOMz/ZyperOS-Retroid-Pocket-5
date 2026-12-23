@@ -62,7 +62,7 @@ struct mpage {
 	/* X on the focused row (a song's More, Up Next's Remove). True to
 	 * leave the page, `how` said. NULL: X does nothing here. */
 	bool (*x_key)(app *a, mpage *p, mp4_exit *how);
-	/* Y on the focused row (a song's favorite), heard by itself. NULL: Y
+	/* Y on the focused row (a video watched, or not), heard by itself. NULL: Y
 	 * does nothing here. */
 	void (*y_key)(app *a, mpage *p);
 	/* What a list with no rows says in their place; NULL nothing */
