@@ -338,6 +338,20 @@ as `Licenses/menu-music-CC-BY-4.0.txt`
   made, checked or supported by Nord Security; NordVPN and Meshnet are its
   names.
 
+## Private Network's Tailscale
+
+- **Tailscale** 1.106.8 (BSD-3-Clause), Copyright (c) 2020 Tailscale Inc &
+  contributors, https://github.com/tailscale/tailscale: MENU > Connections >
+  Private Network joins the player's own Tailscale network with its library
+  tsnet. ZyperOS's own program (`tailnet/`) is built inside its source by
+  plastron (`plastron/buildroot/package/zyper-tailscale`), with the Go
+  modules its `go.sum` names: gVisor, btree, groupcache, go4.org/mem and
+  ethtool (Apache-2.0), wireguard-go, bart, netlink, rtnetlink and socket
+  (MIT), and compress, goupnp, go-json-experiment/json, netipx and Go's own
+  golang.org/x modules (BSD). A release's sources tar carries its source,
+  those modules' and their license texts. ZyperOS is not made, checked or
+  supported by Tailscale Inc.; Tailscale is its registered trademark.
+
 ---
 
 ## Services ZyperOS talks to

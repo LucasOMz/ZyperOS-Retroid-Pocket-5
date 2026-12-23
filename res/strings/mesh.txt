@@ -5,7 +5,7 @@
 # word, never a model. Wi-Fi is WLAN in German.
 
 [mesh.row]
-note = MENU > Connections' row, under Sync: the private network the player already has (Meshnet). Title Case.
+note = MENU > Connections' row, under Sync: the private network the player already has (Tailscale or Meshnet). Title Case.
 en = Private Network
 zh-Hans = 专用网络
 es = Red privada
@@ -31,7 +31,7 @@ vi = Kết nối tới máy này từ mọi nơi
 ko = 어디서나 이 기기에 연결
 
 [mesh.intro_account]
-note = Under the picture on that page: whose account it uses. %s is Nord.
+note = Under the picture on that page: whose account it uses. %s is Nord or Tailscale.
 en = Uses your own %s account.
 zh-Hans = 使用你自己的 %s 账户。
 es = Usa tu propia cuenta de %s.
@@ -96,7 +96,7 @@ vi = Mở Wi-Fi
 ko = Wi-Fi 열기
 
 [mesh.sign_in_to]
-note = The heading of the page with the QR code. %s is Meshnet.
+note = The heading of the page with the QR code. %s is Meshnet or Tailscale.
 en = Sign In to %s
 zh-Hans = 登录 %s
 es = Inicia sesión en %s
@@ -536,3 +536,276 @@ ja = 接続できません
 it = Non connesso
 vi = Không kết nối được
 ko = 연결 안 됨
+
+[mesh.pick_heading]
+note = The heading of the page that asks which private network the player has. The row's name, with Your.
+en = Your Private Network
+zh-Hans = 你的专用网络
+es = Tu red privada
+pt-BR = A sua rede privada
+fr = Votre réseau privé
+de = Dein privates Netz
+ja = あなたの専用ネットワーク
+it = La tua rete privata
+vi = Mạng riêng của bạn
+ko = 내 사설 네트워크
+
+[mesh.which]
+note = Under that heading; two pictures follow, Tailscale and Meshnet.
+en = Which one do you use?
+zh-Hans = 你使用哪一个？
+es = ¿Cuál usas?
+pt-BR = Qual você usa?
+fr = Lequel utilisez-vous ?
+de = Welches nutzt du?
+ja = どちらを使っていますか？
+it = Quale usi?
+vi = Bạn dùng mạng nào?
+ko = 어느 것을 쓰나요?
+
+[mesh.by]
+note = Under a service's name: who makes it. %s is NordVPN or Tailscale. tight: 280 units
+en = By %s
+zh-Hans = 由 %s 提供
+es = De %s
+pt-BR = Da %s
+fr = Par %s
+de = Von %s
+ja = %s 提供
+it = Di %s
+vi = Của %s
+ko = %s 제공
+
+[mesh.getting_code]
+note = Under Sign In to Tailscale's heading, for the seconds before the QR code comes; three dots move after it.
+en = Getting the code
+zh-Hans = 正在获取二维码
+es = Obteniendo el código
+pt-BR = Buscando o código
+fr = Récupération du code
+de = Der Code kommt
+ja = コードを取得しています
+it = Recupero del codice
+vi = Đang lấy mã
+ko = 코드를 가져오는 중
+
+[mesh.step_phone]
+note = The first of three steps beside a QR code that any phone can scan, on any network. Two lines at most.
+en = Scan the code with your phone.
+zh-Hans = 用手机扫描二维码。
+es = Escanea el código con tu celular.
+pt-BR = Escaneie o código com o celular.
+fr = Scannez le code avec votre téléphone.
+de = Scanne den Code mit deinem Handy.
+ja = スマホでコードを読み取ります。
+it = Scansiona il codice con il telefono.
+vi = Quét mã bằng điện thoại.
+ko = 휴대폰으로 코드를 스캔하세요.
+
+[mesh.step_connect]
+note = The second step, on Tailscale's own page: its button says Connect, which stays in English. Two lines at most.
+en = Sign in there, then choose Connect.
+zh-Hans = 在页面上登录，然后选择 Connect。
+es = Inicia sesión ahí y elige Connect.
+pt-BR = Entre na página e escolha Connect.
+fr = Connectez-vous, puis choisissez Connect.
+de = Melde dich dort an und wähle Connect.
+ja = そのページでサインインし、Connect を選びます。
+it = Accedi lì, poi scegli Connect.
+vi = Đăng nhập ở đó, rồi chọn Connect.
+ko = 그 페이지에서 로그인하고 Connect를 누르세요.
+
+[mesh.step_there]
+note = The second step with a server of the player's own, whose page says what to do. Two lines at most.
+en = Follow the steps on that page.
+zh-Hans = 按照页面上的步骤操作。
+es = Sigue los pasos de esa página.
+pt-BR = Siga os passos dessa página.
+fr = Suivez les étapes de cette page.
+de = Folge den Schritten auf der Seite.
+ja = そのページの手順に従います。
+it = Segui i passaggi di quella pagina.
+vi = Làm theo các bước trên trang đó.
+ko = 그 페이지의 안내를 따르세요.
+
+[mesh.computer_link]
+note = Under the code: the same page typed on a computer. %s is an address (login.tailscale.com/a/1a2b3c4d5e6f). One line.
+en = On a computer: %s
+zh-Hans = 在电脑上：%s
+es = En una computadora: %s
+pt-BR = No computador: %s
+fr = Sur un ordinateur : %s
+de = Am Computer: %s
+ja = パソコン：%s
+it = Dal computer: %s
+vi = Trên máy tính: %s
+ko = 컴퓨터에서: %s
+
+[mesh.other_ways]
+note = A button hint's word: Y opens the two other ways to sign in. Short.
+en = Other Ways
+zh-Hans = 其他方式
+es = Otras formas
+pt-BR = Outras formas
+fr = Autres façons
+de = Andere Wege
+ja = ほかの方法
+it = Altri modi
+vi = Cách khác
+ko = 다른 방법
+
+[mesh.other_heading]
+note = The heading of that page.
+en = Other Ways to Sign In
+zh-Hans = 其他登录方式
+es = Otras formas de iniciar sesión
+pt-BR = Outras formas de entrar
+fr = Autres façons de se connecter
+de = Andere Wege zur Anmeldung
+ja = ほかのサインイン方法
+it = Altri modi per accedere
+vi = Cách đăng nhập khác
+ko = 다른 로그인 방법
+
+[mesh.auth_key]
+note = One of the two ways, and the keyboard's heading: a key the player made in Tailscale's settings, where it is called an auth key. tight: 280 units
+en = Auth Key
+zh-Hans = 认证密钥
+es = Clave de acceso
+pt-BR = Chave de acesso
+fr = Clé d'accès
+de = Auth-Key
+ja = 認証キー
+it = Chiave di accesso
+vi = Khóa xác thực
+ko = 인증 키
+
+[mesh.auth_key_how]
+note = Under it: it is typed on this handheld. tight: 280 units
+en = Type it here
+zh-Hans = 在此输入
+es = Escríbela aquí
+pt-BR = Digite aqui
+fr = Saisissez-la ici
+de = Hier eintippen
+ja = ここで入力
+it = Digitala qui
+vi = Nhập tại đây
+ko = 여기서 입력
+
+[mesh.own_server]
+note = The other way: a server the player runs instead of Tailscale's; under it stands Headscale, a name. tight: 280 units
+en = Own Server
+zh-Hans = 自建服务器
+es = Servidor propio
+pt-BR = Servidor próprio
+fr = Votre serveur
+de = Eigener Server
+ja = 自分のサーバー
+it = Server proprio
+vi = Máy chủ riêng
+ko = 내 서버
+
+[mesh.server_address]
+note = The keyboard's heading for it.
+en = Server Address
+zh-Hans = 服务器地址
+es = Dirección del servidor
+pt-BR = Endereço do servidor
+fr = Adresse du serveur
+de = Serveradresse
+ja = サーバーのアドレス
+it = Indirizzo del server
+vi = Địa chỉ máy chủ
+ko = 서버 주소
+
+[mesh.server_bad]
+note = A message after an address that cannot be one.
+en = This is not a server address. One looks like vpn.example.com.
+zh-Hans = 这不是服务器地址。地址类似 vpn.example.com。
+es = Esto no es la dirección de un servidor. Una es como vpn.example.com.
+pt-BR = Isto não é um endereço de servidor. Um endereço é como vpn.example.com.
+fr = Ce n'est pas l'adresse d'un serveur. Exemple : vpn.example.com.
+de = Das ist keine Serveradresse. Eine sieht aus wie vpn.example.com.
+ja = これはサーバーのアドレスではありません。例：vpn.example.com
+it = Questo non è l'indirizzo di un server. Esempio: vpn.example.com.
+vi = Đây không phải là địa chỉ máy chủ. Ví dụ: vpn.example.com.
+ko = 서버 주소가 아닙니다. 예: vpn.example.com
+
+[mesh.key_bad]
+note = A message after an auth key that cannot be one.
+en = This is not an auth key. Check it and try again.
+zh-Hans = 这不是认证密钥。请检查后重试。
+es = Esto no es una clave de acceso. Revísala e inténtalo de nuevo.
+pt-BR = Isto não é uma chave de acesso. Confira e tente de novo.
+fr = Ce n'est pas une clé d'accès. Vérifiez-la et réessayez.
+de = Das ist kein Auth-Key. Prüfe ihn und versuche es erneut.
+ja = これは認証キーではありません。確認してもう一度お試しください。
+it = Questa non è una chiave di accesso. Controllala e riprova.
+vi = Đây không phải là khóa xác thực. Hãy kiểm tra và thử lại.
+ko = 인증 키가 아닙니다. 확인하고 다시 시도하세요.
+
+[mesh.key_refused]
+note = After the service said no to the auth key. %s is Tailscale, or the address of the player's own server.
+en = %s did not accept this key.
+zh-Hans = %s 未接受此密钥。
+es = %s no aceptó esta clave.
+pt-BR = %s não aceitou esta chave.
+fr = %s n'a pas accepté cette clé.
+de = %s hat den Schlüssel abgelehnt.
+ja = %s がキーを拒否しました。
+it = %s non ha accettato questa chiave.
+vi = %s không chấp nhận khóa này.
+ko = %s에서 이 키를 받지 않았습니다.
+
+[mesh.approve]
+note = While the handheld joins: the network's owner has to let new devices in, on the service's own page. %s is Tailscale, or an address.
+en = Approve this handheld in %s.
+zh-Hans = 请在 %s 中批准本掌机。
+es = Aprueba esta consola en %s.
+pt-BR = Aprove este console em %s.
+fr = Approuvez cette console dans %s.
+de = Gib diese Konsole in %s frei.
+ja = %s でこの本体を承認してください。
+it = Approva questa console in %s.
+vi = Hãy duyệt máy này trong %s.
+ko = %s에서 이 기기를 승인하세요.
+
+[mesh.ended_heading]
+note = The heading once the sign-in ran out: nothing connects until a new one.
+en = Sign In Again
+zh-Hans = 请重新登录
+es = Inicia sesión de nuevo
+pt-BR = Entre de novo
+fr = Reconnectez-vous
+de = Melde dich erneut an
+ja = もう一度サインイン
+it = Accedi di nuovo
+vi = Đăng nhập lại
+ko = 다시 로그인하세요
+
+[mesh.ended_by]
+note = Under that heading. %s is Tailscale, or the address of the player's own server.
+en = %s ended this sign-in
+zh-Hans = %s 已结束此次登录
+es = %s cerró esta sesión
+pt-BR = %s encerrou este acesso
+fr = %s a mis fin à cette connexion
+de = %s hat die Anmeldung beendet
+ja = %s がサインインを終了しました
+it = %s ha chiuso questo accesso
+vi = %s đã kết thúc phiên đăng nhập này
+ko = %s에서 로그인을 종료했습니다
+
+[mesh.ended_why]
+note = Under the picture on that page, for Tailscale's own service: why a sign-in ends.
+en = A sign-in lasts 180 days at most, for safety.
+zh-Hans = 为了安全，一次登录最多保持 180 天。
+es = Por seguridad, una sesión dura como máximo 180 días.
+pt-BR = Por segurança, um acesso dura no máximo 180 dias.
+fr = Par sécurité, une connexion dure 180 jours au plus.
+de = Zur Sicherheit gilt eine Anmeldung höchstens 180 Tage.
+ja = 安全のため、サインインは最長 180 日で切れます。
+it = Per sicurezza, un accesso dura al massimo 180 giorni.
+vi = Để an toàn, mỗi lần đăng nhập kéo dài tối đa 180 ngày.
+ko = 안전을 위해 로그인은 최대 180일 동안 유지됩니다.

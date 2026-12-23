@@ -3,7 +3,7 @@
 #define ZYPEROS_MESHLINE_H
 
 /* A private network's status, as its program says it: one JSON object a
- * line (meshnet/proto.rs). No SDL and no system calls: tools/mesh-check.c. */
+ * line (meshnet/proto.rs, tailnet/lines.go). No SDL and no system calls: tools/mesh-check.c. */
 
 #include <stdbool.h>
 
@@ -12,7 +12,9 @@ typedef enum {
 	MS_JOINING,
 	MS_UP,
 	MS_KNOWN_ONLY,  /* the sign-in ended: the devices known by then still connect */
-	MS_FAILED
+	MS_FAILED,
+	MS_LINK,        /* a phone signs in at `link` */
+	MS_ENDED        /* the sign-in ran out, and nothing connects until a new one */
 } mesh_state;
 
 typedef enum {
@@ -22,7 +24,8 @@ typedef enum {
 	MW_SERVICE,     /* it answered with an error */
 	MW_TUNNEL,      /* the kernel gave no tunnel */
 	MW_FULL,        /* the account has all the devices it may have */
-	MW_REMOVED      /* the player took this handheld off the network elsewhere */
+	MW_REMOVED,     /* the player took this handheld off the network elsewhere */
+	MW_APPROVE      /* the network's owner has to let this handheld in */
 } mesh_why;
 
 #define MESH_DEVICES 64
@@ -41,6 +44,8 @@ typedef struct {
 	char name[64], addr[16];     /* this handheld's own there */
 	mesh_device dev[MESH_DEVICES];
 	int ndev;
+	char link[192];              /* MS_LINK's */
+	char server[160];            /* the player's own, empty for the service's */
 } mesh_status;
 
 /* A line into out. False, and out as it was, for a line that is no status. */

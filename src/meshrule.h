@@ -55,6 +55,15 @@ void meshrule_value(mesh_run r, const mesh_status *s, char *out, size_t n);
 #define MESH_TOKEN_LEN 64
 bool meshrule_token(const char *text, char *out, size_t n);
 
+/* Tailscale's auth key, or one of a server of the player's own, typed: the
+ * letters, digits, - and _ such keys are made of, into out. */
+bool meshrule_key(const char *text, char *out, size_t n);
+
+/* The player's own server as typed, as an address with its https:// (http://
+ * only where it was typed), and no / at its end. False, and empty, for what
+ * is none. */
+bool meshrule_server(const char *text, char *out, size_t n);
+
 /* Where a sign-in that waits goes on: the engine's own facts, never the
  * page's. known_only is a wait's end too: the token before had ended, the
  * devices known by then connect, and the service refused the new one. */

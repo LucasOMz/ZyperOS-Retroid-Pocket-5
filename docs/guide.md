@@ -2514,11 +2514,28 @@ its saves and states stay, here and on your other devices.
 
 Private Network puts the handheld on the network your own devices already
 share, so your computer, phone and home server reach it from any Wi-Fi, and
-it reaches them. It works with NordVPN's **Meshnet**, which runs on your own
-Nord account; ZyperOS adds no server and no account of its own. It is off
-until you sign in, in **MENU > Connections > Private Network**.
+it reaches them. It works with **Tailscale** and with NordVPN's **Meshnet**,
+one at a time, on the account you already have; ZyperOS adds no server and no
+account of its own. It is off until you sign in, in **MENU > Connections >
+Private Network**, where you first choose the one you use.
 
-**Signing in.** Have the handheld and your phone on the same Wi-Fi.
+**Signing in to Tailscale.** Your phone can be on any network.
+
+1. Press **A**, and scan the code with your phone.
+2. Sign in on Tailscale's page, and choose **Connect**.
+3. The handheld says **Your Handheld Is on Your Network**, and the name it
+   has there.
+
+On a computer, open the address under the code instead. **Y** has two more
+ways. **Auth Key** is a key from Tailscale's settings, typed on the handheld:
+good for a handheld you set up for somebody else. **Own Server** is for people
+who run Headscale: type its address, and the code opens that server's page.
+
+A sign-in to Tailscale ends after 180 days at most. Then nothing connects, and
+the row says `Sign in again`. To keep it, open the handheld's menu on
+Tailscale's **Machines** page and choose **Disable key expiry**.
+
+**Signing in to Meshnet.** Have the handheld and your phone on the same Wi-Fi.
 
 1. Press **A**, and scan the code with your phone.
 2. On the page that opens, follow its steps to make an access token in your
@@ -2527,12 +2544,12 @@ until you sign in, in **MENU > Connections > Private Network**.
    has there. If another device does not list it yet, open Meshnet on that
    device.
 
-**The list of devices** comes from Nord when you open the page or turn the
+**The list of devices** of Tailscale is always the newest. Meshnet's comes from Nord when you open the page or turn the
 network on, and at no other time. So open the page once after you add a device
 to your Meshnet, or take one off it: until then the handheld goes by the list
 it has.
 
-On a computer, open the address under the code and type the PIN; that page is
+For Meshnet on a computer, open the address under the code and type the PIN; that page is
 not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
 the handheld instead. A token can last 30 days or have no end. When one ends,
 the devices it already knows still connect, and the row says
@@ -2550,16 +2567,18 @@ speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
 
 **Turning it off.** **Y** turns it off and keeps the sign-in. **X** signs out,
-takes the token off the card and the handheld off your Nord account. Signed
-out with no network, or after the token ended, the handheld stays listed
-there: remove it in the Meshnet page of any of your other devices.
+takes the token or the key off the card and the handheld off your network.
+Signed out with no network, or after the sign-in ended, the handheld stays
+listed there: remove it in the Meshnet page of any of your other devices, or on
+Tailscale's **Machines** page.
 
 **Who can read it.** The card has no lock, so anybody who holds it can read the
 token and the handheld's key, as they can your Wi-Fi's password. If you lose
 the card, sign in to your Nord account on the web, open **NordVPN** and revoke
-the token there, and remove the handheld from Meshnet.
+the token there, and remove the handheld from Meshnet. With Tailscale, remove
+the handheld on its **Machines** page.
 
-ZyperOS is not made, checked or supported by Nord Security.
+ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
 
 ## Audio
 

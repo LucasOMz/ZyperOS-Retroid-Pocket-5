@@ -143,14 +143,15 @@ endef
 # File Transfer's Flash Drive key is never offered with. cardslot: the second
 # card slot's owner (package/cardslot), which ZyperOS's second card reads.
 # syncthing: Sync's engine (package/syncthing), which MENU > Connections >
-# Sync offers only where it is.
+# Sync offers only where it is. meshnet, tailscale: Private Network's
+# programs (package/zyper-meshnet, zyper-tailscale), each offered where it is.
 define ZYPEROS_INSTALL_SYSTEM
 	mkdir -p $(TARGET_DIR)/etc/zyperos
 	printf 'version %s\nupdate %s\ndevice %s\n' "$(ZYPEROS_VERSION_NUMBER)" \
 		"$(if $(filter update,$(ZYDEV_HELPERS)),1,0)" "$(ZYPEROS_DEVICE)" \
 		> $(TARGET_DIR)/etc/zyperos/system
 	cat $(@D)/config/device/$(ZYPEROS_DEVICE).system >> $(TARGET_DIR)/etc/zyperos/system
-	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)$(if $(BR2_PACKAGE_SYNCTHING), syncthing)$(if $(BR2_PACKAGE_ZYPER_MESHNET), meshnet)" \
+	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)$(if $(BR2_PACKAGE_SYNCTHING), syncthing)$(if $(BR2_PACKAGE_ZYPER_MESHNET), meshnet)$(if $(BR2_PACKAGE_ZYPER_TAILSCALE), tailscale)" \
 		>> $(TARGET_DIR)/etc/zyperos/system
 endef
 

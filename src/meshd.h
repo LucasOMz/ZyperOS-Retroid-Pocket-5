@@ -44,7 +44,8 @@ uint32_t meshd_lan_ip(void);
 
 /* The services this image has, up to max */
 int meshd_services(const mesh_service **out, int max);
-/* The one signed in to, NULL for none */
+/* The one signed in to, or that has just signed this handheld out
+ * (meshd_status says why); NULL for none */
 const mesh_service *meshd_service(void);
 
 bool meshd_signed_in(void);
@@ -58,9 +59,13 @@ void meshd_value(char *out, size_t n);
 /* The program's pid while there is one, 0 for none */
 long meshd_pid(void);
 
-/* Sign in to a service with a token, one meshrule_token made whole; NULL is
- * the one signed in to, or the first there is */
-void meshd_sign_in(const mesh_service *svc, const char *token);
+/* Sign in to a service with a token its own `token` made whole, or by a link
+ * for a phone (NULL): the status has it in a moment. `server` is the player's
+ * own, one meshrule_server made whole, or "". */
+void meshd_sign_in(const mesh_service *svc, const char *token, const char *server);
+/* Stop a sign-in: what was on the card before it stays, and with nothing
+ * there this is a sign-out */
+void meshd_cancel(void);
 /* Off and on again, still signed in */
 void meshd_set_on(bool on);
 /* The device list, asked for now; and that with a new start, if it ended by
@@ -82,8 +87,9 @@ bool mesh_carries(const char *host);
 /* A shot's or a check's made-up network, nothing run and nothing asked */
 void meshd_shot(const mesh_service *svc, mesh_run run, const mesh_status *st);
 
-/* What a log pack must never say: every name and address in s, up to max.
+/* What a log pack must never say: every name, address and link in s, up to max.
  * They point into s. */
+#define MESH_PRIVATE (4 + 2 * MESH_DEVICES)
 int meshd_private(const mesh_status *s, const char **out, int max);
 
 #endif

@@ -72,6 +72,7 @@ static void words(void)
 		{ MR_RUN, MS_NEED_TOKEN, "Sign in" },            { MR_RUN, MS_JOINING, "Connecting..." },
 		{ MR_RUN, MS_UP, "Connected" },                  { MR_RUN, MS_KNOWN_ONLY, "Sign in again" },
 		{ MR_RUN, MS_FAILED, "Could not connect" },      { MR_GAME, MS_UP, "Connecting..." },
+		{ MR_RUN, MS_LINK, "Sign in" },                  { MR_RUN, MS_ENDED, "Sign in again" },
 	};
 	mesh_status s = { 0 };
 	char got[64];
@@ -117,12 +118,22 @@ static void lines(void)
 		{ "joining", "offline", MS_JOINING, MW_OFFLINE },   { "known_only", "token", MS_KNOWN_ONLY, MW_TOKEN },
 		{ "failed", "service", MS_FAILED, MW_SERVICE },     { "failed", "tunnel", MS_FAILED, MW_TUNNEL },
 		{ "failed", "full", MS_FAILED, MW_FULL },           { "failed", "new-word", MS_FAILED, MW_SERVICE },
+		{ "joining", "approve", MS_JOINING, MW_APPROVE },   { "ended", "", MS_ENDED, MW_NONE },
 	};
 	for (size_t i = 0; i < sizeof WORDS / sizeof WORDS[0]; i++) {
 		snprintf(big, sizeof big, "{\"state\":\"%s\",\"why\":\"%s\",\"self\":{\"name\":\"\",\"addr\":\"\"},\"devices\":[]}",
 		         WORDS[i].state, WORDS[i].why);
 		OK(meshline_read(big, &s) && s.state == WORDS[i].s && s.why == WORDS[i].w && !s.ndev, "%s/%s", WORDS[i].state, WORDS[i].why);
 	}
+
+	/* a sign-in's link, whole or not at all, and the player's own server */
+	OK(meshline_read("{\"state\":\"link\",\"why\":\"\",\"link\":\"https://login.tailscale.com/a/1a2b?x=1&y=2\",\"server\":\"https://vpn.example.com\","
+	                 "\"self\":{\"name\":\"\",\"addr\":\"\"},\"devices\":[]}", &s) && s.state == MS_LINK &&
+	   !strcmp(s.link, "https://login.tailscale.com/a/1a2b?x=1&y=2") && !strcmp(s.server, "https://vpn.example.com"), "a link: %s", s.link);
+	snprintf(big, sizeof big, "{\"state\":\"link\",\"why\":\"\",\"link\":\"https://%0300d\",\"self\":{\"name\":\"\",\"addr\":\"\"},\"devices\":[]}", 7);
+	was = s;
+	OK(!meshline_read(big, &s) && !memcmp(&s, &was, sizeof s), "half a link taken");
+	OK(!meshline_read("{\"state\":\"link\",\"why\":\"\",\"self\":{\"name\":\"\",\"addr\":\"\"},\"devices\":[]}", &s), "a link that is not there");
 
 	/* more devices than the page keeps, and a name cut between letters */
 	strcpy(big, UP);
@@ -158,6 +169,30 @@ static void tokens(void)
 	OK(!meshrule_token("", out, sizeof out) && !out[0], "nothing");
 	OK(!meshrule_token("https://my.nordaccount.com/", out, sizeof out) && !out[0], "a link");
 	OK(!meshrule_token(T, out, MESH_TOKEN_LEN) && !out[0], "no room");
+}
+
+/* An auth key, and the player's own server, as typed */
+static void keys(void)
+{
+	char out[256];
+
+	OK(meshrule_key(" tskey-auth-kAb12CNTRL-Zz9 \n", out, sizeof out) && !strcmp(out, "tskey-auth-kAb12CNTRL-Zz9"), "a key: %s", out);
+	OK(meshrule_key("0123456789abcdef0123456789abcdef0123456789abcdef", out, sizeof out), "an own server's old key");
+	OK(!meshrule_key("", out, sizeof out) && !out[0] && !meshrule_key("short", out, sizeof out), "too short");
+	OK(!meshrule_key("tskey-auth-\"},{", out, sizeof out) && !out[0], "what a line cannot carry");
+	OK(!meshrule_key("tskey-auth-kAb12CNTRL-Zz9", out, 10) && !out[0], "no room");
+
+	static const struct { const char *in, *want; } S[] = {
+		{ "vpn.example.com", "https://vpn.example.com" }, { " https://vpn.example.com/ ", "https://vpn.example.com" },
+		{ "HTTPS://Vpn.Example.com:8443", "https://vpn.example.com:8443" }, { "http://192.168.1.4:8080", "http://192.168.1.4:8080" },
+		{ "", NULL }, { "https://", NULL }, { "vpn", NULL }, { "ftp://vpn.example.com", NULL }, { "vpn.example.com/a b", NULL },
+		{ "me:pw@vpn.example.com", NULL }, { "vpn.example.com\"", NULL }, { "vpn.example.com:99999x", NULL },
+	};
+	for (size_t i = 0; i < sizeof S / sizeof S[0]; i++) {
+		const bool ok = meshrule_server(S[i].in, out, sizeof out);
+
+		OK(ok == !!S[i].want && !strcmp(out, S[i].want ? S[i].want : ""), "\"%s\" is \"%s\"", S[i].in, out);
+	}
 }
 
 static void carries(void)
@@ -241,6 +276,11 @@ static void turns(void)
 	 * stay, and the page says it */
 	s.state = MS_KNOWN_ONLY; s.why = MW_TOKEN;
 	OK(meshrule_turn(true, MR_RUN, &s) == MN_REFUSED, "a new token refused while known devices connect");
+	/* a phone signs in, or the last word of the sign-in before */
+	s.state = MS_LINK; s.why = MW_NONE;
+	OK(meshrule_turn(true, MR_RUN, &s) == MN_WAIT, "a link");
+	s.state = MS_ENDED;
+	OK(meshrule_turn(true, MR_RUN, &s) == MN_WAIT, "ended before it was told of the new one");
 	s.state = MS_FAILED; s.why = MW_FULL;
 	OK(meshrule_turn(true, MR_RUN, &s) == MN_FAILED, "failed");
 	OK(meshrule_turn(false, MR_SIGNED_OUT, &s) == MN_ENDED, "signed out by it");
@@ -256,6 +296,7 @@ int main(void)
 	words();
 	lines();
 	tokens();
+	keys();
 	carries();
 	if (fails) {
 		printf("mesh-check: %d failed\n", fails);

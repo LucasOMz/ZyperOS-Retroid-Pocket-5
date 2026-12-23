@@ -555,7 +555,7 @@ struct xfer_logs_kit {
 	syncd_device sd[SYNCD_DEVICES];
 	mesh_status  mesh;
 	char         now_ssid[WIFI_SSID_MAX];
-	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + 2 + 2 * MESH_DEVICES];
+	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + MESH_PRIVATE];
 	int          n;
 	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
 	char         folder[64], name[96];
@@ -615,7 +615,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	}
 	/* The private network's devices, by name and address (src/meshd.h) */
 	meshd_status(&k->mesh);
-	n += meshd_private(&k->mesh, secrets + n, 2 + 2 * MESH_DEVICES);
+	n += meshd_private(&k->mesh, secrets + n, MESH_PRIVATE);
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);

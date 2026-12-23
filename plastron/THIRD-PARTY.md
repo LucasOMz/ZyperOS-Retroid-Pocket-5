@@ -41,6 +41,12 @@ Diatom's.
   NordVPN Meshnet, built from its source with ZyperOS's program in it
   (`buildroot/package/zyper-meshnet`), its Rust crates vendored at the
   download. Buildroot's Rust (rust-bin 1.88.0, Apache-2.0 or MIT) builds it.
+- **Tailscale** 1.106.8 (BSD-3-Clause), https://github.com/tailscale/tailscale:
+  ZyperOS's Private Network over Tailscale, built from its source with
+  ZyperOS's program in it (`buildroot/package/zyper-tailscale`), its Go
+  modules vendored at the download. Go 1.27.4 (BSD-3-Clause) builds it, for
+  it alone (`buildroot/package/tailscale-go`); a release's sources tar
+  carries that Go's source too.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 - **ladspa.h**, the LADSPA 1.1 API header (LGPL-2.1-or-later), by Richard

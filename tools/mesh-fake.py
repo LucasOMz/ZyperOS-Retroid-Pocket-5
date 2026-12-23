@@ -8,6 +8,9 @@ What it does is in the token's first letter:
   d  joins, then answers nothing: not the sign-out, not the end of its socket;
   r  joins, and at a refresh is taken off the player's network;
   x  joins, and at a refresh ends by itself.
+Started as Tailscale's (--dir), a sign-in by link waits for its phone for
+ever, one at a server of the player's own finds it at once, and a refresh
+ends the sign-in.
 
 MESH_FAKE_LOG is a file it writes what it was given to: its arguments, then
 each line, with the token's letters after the first left out."""
@@ -18,7 +21,8 @@ import sys
 import time
 
 args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
-state = args["--state"]
+state = args.get("--state") or os.path.join(args["--dir"], "signed-in")
+by_link = "--dir" in args
 
 
 def log(text):
@@ -26,10 +30,10 @@ def log(text):
         f.write(text + "\n")
 
 
-def say(word, why="", devices=()):
+def say(word, why="", devices=(), **more):
     s.sendall((json.dumps({"state": word, "why": why,
                            "self": {"name": "pixel-2", "addr": "100.101.7.42"} if devices else {"name": "", "addr": ""},
-                           "devices": list(devices)}, separators=(",", ":")) + "\n").encode())
+                           "devices": list(devices), **more}, separators=(",", ":")) + "\n").encode())
 
 
 def up():
@@ -53,7 +57,18 @@ else:
 for line in s.makefile("r"):
     cmd = json.loads(line)
     do = cmd["do"]
-    log(do + (" " + cmd["token"][0] if do == "token" else ""))
+    log((do + (" " + cmd["token"][0] if do == "token" else "") + " " + cmd.get("server", "")).rstrip())
+    if do == "link":
+        say("link", link="https://login.example.com/a/secretlink")
+        if cmd.get("server"):
+            time.sleep(0.3)
+            token = "a"
+            keep(token)
+            up()
+        continue
+    if do == "cancel" or (by_link and do == "refresh"):
+        say("ended")
+        continue
     if do == "token":
         token = cmd["token"]
         keep(token)
