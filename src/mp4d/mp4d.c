@@ -18,6 +18,11 @@
  *   in   PLAY    path=  [at=]  [speed=]   open and play, from `at` seconds;
  *                [paused=1]                  or open there and hold it, paused,
  *                                            no sound (MP4's resume, 11.67)
+ *                [sound=]  [subs=]           the streams to hear and to read the
+ *                                            words of, -1 or none said for the
+ *                                            file's own first sound and no words
+ *        SOUND   stream=                     another sound track of what is open,
+ *        SUBS    stream=                     another text track, or -1
  *        PAUSE | RESUME | STOP
  *        SEEK    at=
  *        SPEED   x=                          0.5-2.0, pitch preserved
@@ -35,8 +40,8 @@
  *        COVER   path=  base=                write path's picture to base.jpg|png
  *        ARTIST  dir=                        who a folder of tracks is by
  *        LENGTH  dir=                        how long a folder of tracks plays
- *   out  READY   proto=7                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
- *                                            7 PLAY paused=1
+ *   out  READY   proto=8                     3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
+ *                                            7 PLAY paused=1, 8 SOUND and SUBS
  *        CHANNELS mode=                      the mix in force, after each CHANNELS
  *        STATE   state=playing|paused|stopped  path=
  *        META    title= artist= album= len= chapters= video=WxH|0
@@ -45,6 +50,10 @@
  *        BANDS   v=                            32 levels of what is heard, two hex
  *                                              digits each, 30 times a second
  *                                              while playing and asked for
+ *        SUB     path=  stream=  at=  for=  text=       words of the text track, as the
+ *                                              picture reaches them (some again
+ *                                              after a seek); 0x1f for a line's
+ *                                              end, `for` 0 when not said
  *        END     path=                         the file ran out by itself
  *        SINK    device=                       the one in use, after each SINK
  *                                              and on STATUS; "default" when a
@@ -87,7 +96,7 @@
 
 typedef enum { ST_STOPPED, ST_PLAYING, ST_PAUSED } st;
 typedef enum { C_NONE, C_PLAY, C_PAUSE, C_RESUME, C_STOP, C_SEEK, C_SPEED,
-               C_SINK } cmd;
+               C_SINK, C_SOUND } cmd;
 
 /* Everything the two threads share, under one lock. The player thread owns
  * the decoder and the output; the main thread owns the socket. Neither
@@ -99,6 +108,8 @@ static struct {
 	st     state;
 	char   path[PATH_MAX_];
 	double heard, len, speed;
+	int    sound;                     /* the stream asked for, -1 the file's first */
+	int    heard_si;                  /* ...and the one that plays */
 	/* What the file says about itself, copied out when it opens so the
 	 * socket thread never reaches into the decoder the player thread is
 	 * using. 256 chapters is more than any book this card will carry. */
@@ -111,7 +122,7 @@ static struct {
 	char   ev_err[160];
 	char   sink[128];                 /* g_dev, for the main thread to report */
 } S = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER,
-        .sink = "default" };
+        .sink = "default", .sound = -1 };
 
 /* Commands waiting for the player thread, in order.
  *
@@ -122,9 +133,9 @@ static struct {
  * the book never started. Found by doing exactly that on 2026-09-18.
  *
  * So repeats of the SAME verb still merge, where the newest is the only one
- * that means anything - SEEK, SPEED, SINK - and everything else waits its turn. */
+ * that means anything - SEEK, SPEED, SINK, SOUND - and everything else waits its turn. */
 #define QCAP 16
-typedef struct { cmd c; char path[PATH_MAX_]; char dev[128]; double at, speed; bool paused; } qcmd;
+typedef struct { cmd c; char path[PATH_MAX_]; char dev[128]; double at, speed; bool paused; int sound, subs; } qcmd;
 static qcmd Q[QCAP];
 static int  q_head, q_len;               /* under S.mu */
 
@@ -133,7 +144,7 @@ static void q_push(const qcmd *in)
 	int last = (q_head + q_len - 1) % QCAP;
 
 	if (q_len > 0 && Q[last].c == in->c &&
-	    (in->c == C_SEEK || in->c == C_SPEED || in->c == C_SINK)) {
+	    (in->c == C_SEEK || in->c == C_SPEED || in->c == C_SINK || in->c == C_SOUND)) {
 		Q[last] = *in;
 		return;
 	}
@@ -294,7 +305,7 @@ static int reopen(double at)
 	char err[160];
 
 	dec_close(g_dec);
-	g_dec = dec_open(S.path, at, S.speed, err, sizeof err);
+	g_dec = dec_open(S.path, at, S.speed, S.sound, err, sizeof err);
 	if (!g_dec) { vid_close(); fail(err); return 0; }
 	S.len = dec_len(g_dec);
 	S.heard = at;
@@ -318,6 +329,7 @@ static void snapshot(void)
 	if (!S.artist[0])
 		snprintf(S.artist, sizeof S.artist, "%s", dec_tag(g_dec, "album_artist"));
 	snprintf(S.album, sizeof S.album, "%s", dec_tag(g_dec, "album"));
+	S.heard_si = dec_sound(g_dec);
 	S.nch = dec_chapters(g_dec);
 	if (S.nch > 256) S.nch = 256;
 	for (i = 0; i < S.nch; i++) {
@@ -330,7 +342,7 @@ static void snapshot(void)
 static void handle(const qcmd *q)
 {
 	static const char *const names[] = { "none", "PLAY", "PAUSE", "RESUME", "STOP",
-	                                     "SEEK", "SPEED", "SINK" };
+	                                     "SEEK", "SPEED", "SINK", "SOUND" };
 
 	if (q->c != C_NONE)
 		pcm_note("%s%s%s", names[q->c], q->c == C_SINK ? " " : "",
@@ -346,6 +358,9 @@ static void handle(const qcmd *q)
 		 * rushed. Found on the device 2026-09-18, the first time the launcher
 		 * rather than a test drove it. */
 		S.speed = q->speed > 0 ? q->speed : 1.0;
+		/* The file's own streams: as the speed, never the last file's */
+		S.sound = q->sound;
+		vid_subs(q->subs);
 		drop();
 		if (reopen(q->at)) {
 			snapshot();
@@ -381,6 +396,13 @@ static void handle(const qcmd *q)
 	case C_SPEED:
 		if (q->speed < 0.5 || q->speed > 2.0) break;
 		S.speed = q->speed;
+		if (S.state == ST_STOPPED) break;
+		drop();
+		reopen(S.heard);
+		break;
+	case C_SOUND:
+		if (q->sound == S.sound) break;
+		S.sound = q->sound;
 		if (S.state == ST_STOPPED) break;
 		drop();
 		reopen(S.heard);
@@ -572,6 +594,15 @@ static void arg(const char *line, const char *key, char *out, size_t n)
 	}
 }
 
+/* A stream's number: -1 for none said, as for one that says so */
+static int arg_stream(const char *line, const char *key)
+{
+	char v[16];
+
+	arg(line, key, v, sizeof v);
+	return v[0] ? atoi(v) : -1;
+}
+
 /* A value going OUT, with the two characters the protocol uses as structure
  * taken out of it. A tag is somebody else's text. */
 static const char *clean(const char *s, char *buf, size_t n)
@@ -613,9 +644,9 @@ static void announce(int fd, int all)
 	if (S.ev_meta || (all && S.state != ST_STOPPED)) {
 		int i;
 
-		send_line(fd, "META\ttitle=%s\tartist=%s\talbum=%s\tlen=%.1f\tchapters=%d\tvideo=%dx%d",
+		send_line(fd, "META\ttitle=%s\tartist=%s\talbum=%s\tlen=%.1f\tchapters=%d\tvideo=%dx%d\tsound=%d",
 		          clean(S.title, a, sizeof a), clean(S.artist, b, sizeof b),
-		          clean(S.album, c, sizeof c), S.len, S.nch, S.vw, S.vh);
+		          clean(S.album, c, sizeof c), S.len, S.nch, S.vw, S.vh, S.heard_si);
 		for (i = 0; i < S.nch; i++)
 			send_line(fd, "CHAPTER\ti=%d\tat=%.1f\ttitle=%s", i, S.ch_at[i],
 			          clean(S.ch_title[i], a, sizeof a));
@@ -645,6 +676,20 @@ static void index_say(int fd, int all)
 	if (index_take(&st, all != 0))
 		send_line(fd, "INDEX\tdone=%d\tn=%d\tsongs=%d\tend=%d\tchanged=%d\tvideos=%d", st.done, st.n, st.songs,
 		          st.end ? 1 : 0, st.changed ? 1 : 0, st.videos);
+}
+
+/* The words the picture's thread has read since it was last asked */
+static void subs_say(int fd)
+{
+	static vid_sub s;
+	char *p, a[PATH_MAX_ + 8];
+
+	while (vid_sub_take(&s)) {
+		for (p = s.text; *p; p++)
+			if (*p == '\n') *p = 0x1f;
+			else if (*p == '\t' || *p == '\r') *p = ' ';
+		send_line(fd, "SUB\tpath=%s\tstream=%d\tat=%.3f\tfor=%.3f\ttext=%s", clean(s.path, a, sizeof a), s.stream, s.at, s.dur, s.text);
+	}
 }
 
 static void command(int fd, const char *line)
@@ -744,6 +789,11 @@ static void command(int fd, const char *line)
 		g_bands_on = atoi(v) != 0;
 		return;
 	}
+	if (!strncmp(line, "SUBS", 4)) {
+		/* Here too: the picture's thread reads the words */
+		vid_subs(arg_stream(line, "stream"));
+		return;
+	}
 	if (!strncmp(line, "VIDEO", 5)) {
 		/* Here too: a flag the video thread reads, nothing to queue. */
 		arg(line, "show", v, sizeof v);
@@ -798,6 +848,8 @@ static void command(int fd, const char *line)
 		arg(line, "at", v, sizeof v);    q.at = atof(v);
 		arg(line, "speed", v, sizeof v); q.speed = atof(v);
 		arg(line, "paused", v, sizeof v); q.paused = v[0] == '1';
+		q.sound = arg_stream(line, "sound");
+		q.subs = arg_stream(line, "subs");
 		if (q.path[0]) q.c = C_PLAY;
 	} else if (!strncmp(line, "PAUSE", 5))  q.c = C_PAUSE;
 	else if (!strncmp(line, "RESUME", 6))   q.c = C_RESUME;
@@ -810,6 +862,9 @@ static void command(int fd, const char *line)
 		arg(line, "x", v, sizeof v);
 		q.speed = atof(v);
 		q.c = C_SPEED;
+	} else if (!strncmp(line, "SOUND", 5)) {
+		q.sound = arg_stream(line, "stream");
+		q.c = C_SOUND;
 	} else if (!strncmp(line, "SINK", 4)) {
 		arg(line, "device", q.dev, sizeof q.dev);
 		if (q.dev[0]) q.c = C_SINK;
@@ -1004,7 +1059,7 @@ int main(void)
 	fcntl(g_wake[1], F_SETFL, O_NONBLOCK);
 
 	S.speed = 1.0;
-	if (!vid_init()) say("no video: sound only");
+	if (!vid_init(wake)) say("no video: sound only");
 	if (!snap_init()) say("no video snaps");
 	pthread_create(&th, NULL, player, NULL);
 	say("listening on %s", SOCK_PATH);
@@ -1027,7 +1082,7 @@ int main(void)
 				cfd = n;
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
-				send_line(cfd, "READY\tproto=7");
+				send_line(cfd, "READY\tproto=8");
 				announce(cfd, 1);
 				index_say(cfd, 1);
 			}
@@ -1036,6 +1091,7 @@ int main(void)
 			while (read(g_wake[0], buf, sizeof buf) > 0) { }
 			announce(cfd, 0);
 			index_say(cfd, 0);
+			subs_say(cfd);
 		}
 		if (cfd >= 0 && (p[2].revents & (POLLIN | POLLHUP | POLLERR))) {
 			ssize_t got = recv(cfd, buf + have, sizeof buf - have - 1, 0);

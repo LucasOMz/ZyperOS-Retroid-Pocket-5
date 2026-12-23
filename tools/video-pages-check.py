@@ -12,7 +12,8 @@ is the show's page again, on Season 2, where the player got to. An episode
 played into its last minute is watched, and the next one, started, is Continue
 Watching's; Y marks it watched and X opens More. In an episode's last 20 seconds
 a card names the next one: A plays it, B hides it and the video stops at its
-end. A started video says where it goes on from, and X is its More.
+end. A started video says where it goes on from, and X is its More. Up is its
+subtitles, of a file beside it and of a track in it, kept for the next video.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
@@ -55,10 +56,17 @@ FOOT = quit_check.FOOT
 
 
 class Daemon(quit_check.Daemon):
-    """The stand-in, which says what it plays is a video"""
+    """The stand-in, which says what it plays is a video, whose first sound is stream 1, and reads the words of
+    its text track 3"""
 
     def send(self, line):
-        super().send(line.replace('\tvideo=0x0', '\tvideo=640x360') if line.startswith('META') else line)
+        super().send(line.replace('\tvideo=0x0', '\tvideo=640x360\tsound=1') if line.startswith('META') else line)
+
+    def command(self, line):
+        super().command(line)
+        if line == 'SUBS\tstream=3':
+            with self.lock:
+                self.send(f'SUB\tpath={self.file}\tstream=3\tat={self.at - 1:.3f}\tfor=60.000\ttext=Two lamps\x1fon the pier')
 
 
 def run(desk, tmp, card):
@@ -281,10 +289,48 @@ def run(desk, tmp, card):
             if ok:
                 key('x')
                 ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: More')
-                for _ in range(4):
-                    key('a')
+                for k in ('down', 'down', 'a', 'a', 'a', 'a'):
+                    key(k)
                 ok = ok and waited(lambda: drawn('End of Episode'), 'A turns the Sleep Timer')
             check(ok, 'X on a video is More, its Sleep Timer to the end of the episode')
+            if ok:
+                # From the Sleep Timer to Audio over it: the file's second sound
+                key('up')
+                key('right')
+                ok = waited(lambda: 'SOUND\tstream=2' in list(daemon.got) and drawn('\u65e5\u672c\u8a9e'), 'Audio: the second track')
+            check(ok, 'Audio in More plays the file\'s other sound')
+            if ok:
+                key('x')
+                key('up')
+                ok = waited(lambda: drawn('Beside the file') and drawn('In the file'), 'Up: Subtitles')
+            check(ok, 'Up opens Subtitles: the file beside the video, and the track in it')
+            keep('subtitles')
+            if ok:
+                key('down')
+                key('a')
+                ok = waited(lambda: drawn('The tide is out.'), 'A on English: what is said')
+            check(ok, 'a file beside the video is drawn as it is said')
+            if ok:
+                key('down')
+                key('a')
+                ok = (waited(lambda: 'SUBS\tstream=3' in list(daemon.got), 'A on the track in the file: SUBS sent') and
+                      waited(lambda: drawn('Two lamps') and drawn('on the pier'), 'the words the daemon read'))
+            check(ok and seen('videosubs') == 'jpn/', 'a track in the file is asked of the daemon, drawn, and kept for the next video')
+            if ok:
+                key('down')
+                key('down')
+                key('right')
+                ok = waited(lambda: drawn('+0.25 s') and seen('videodelay.Videos/Night Ferry/Specials/The Making of the Boat.mp4') == '1',
+                            'Delay: a quarter of a second')
+            check(ok, 'Delay is the video\'s own')
+            if ok:
+                key('b')
+                key('l1')              # its start, and then the one before it
+                key('l1')
+                ok = waited(lambda: 'subs=3' in next((x for x in reversed(list(daemon.got)) if x.startswith('PLAY')), ''),
+                            'L1: another episode, with the same subtitles')
+            check(ok, 'the next video starts with the same subtitles and sound')
+            keep('said')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:
@@ -320,6 +366,15 @@ def main():
             path = card / 'Videos/Night Ferry' / (f + '.mp4')
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'stand-in')
+        (card / 'Videos/Night Ferry/Specials/The Making of the Boat.en.srt').write_text(
+            '1\n00:01:20,000 --> 00:03:10,000\nThe tide is <i>out</i>.\n')
+        # What the daemon's index says of each: two sounds, and one text track
+        media = card / 'Videos/.media'
+        media.mkdir(exist_ok=True)
+        files = sorted(str(f.relative_to(card)) for f in (card / 'Videos').rglob('*.mp4'))
+        (media / 'index.tsv').write_text('ZyperOS video index 1\n' + ''.join('\t'.join((
+            'video', f, '8', '1766400000', '200000', '640', '360', '24000', 'h264',
+            '1\x1fp\x1feng\x1f\x1e2\x1fp\x1fjpn\x1f\x1e', '3\x1ft\x1fjpn\x1f\x1e')) + '\n' for f in files))
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
                        stdout=subprocess.DEVNULL)
         run(desk, tmp, card)

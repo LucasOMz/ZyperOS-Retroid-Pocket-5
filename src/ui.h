@@ -99,6 +99,9 @@ typedef enum {
  * whose x-height meets Caveat's, or in Noto where Chinese or Japanese, on
  * Caveat's baseline: never boxes. Opened once a size, kept until ui_quit. */
 TTF_Font *ui_hand_face(int pt, bool bold);
+/* A video's subtitles' face at `pt`: Lexend SemiBold, each run of characters
+ * it lacks in the face that has them, whatever language is on */
+TTF_Font *ui_sub_face(int pt);
 /* A line's runs in a hand face, for a check: 0 Caveat, 1 Lexend, 2 Noto
  * Sans SC, 3 Noto Sans JP, 4 a shape no face has (padglyph.h: an arrow or a
  * PlayStation face), up to `max`; how many runs */

@@ -118,7 +118,16 @@ static struct {
 	bool            show;
 	bool            resync;       /* show came on: catch up with the sound */
 	bool            quit;
-} V = { .mu = PTHREAD_MUTEX_INITIALIZER };
+	int             sub;          /* the text track asked for, -1 none (vid_subs) */
+	unsigned        sub_req;      /* bumped as it changes */
+} V = { .mu = PTHREAD_MUTEX_INITIALIZER, .sub = -1 };
+
+/* Subtitles read and not yet taken (vid_sub_take), under V.mu. As many as a
+ * packet run between two pictures can hold many times over: the main thread
+ * takes each as it is woken. */
+#define SUB_RING 32
+static struct { vid_sub v[SUB_RING]; int head, n; } g_subs;
+static void (*g_wake_main)(void);
 
 static pthread_t g_th;
 static bool      g_started;
@@ -131,6 +140,8 @@ typedef struct {
 	AVFrame         *fr;
 	struct SwsContext *sws;
 	int              si;
+	int              ssi;         /* the text track read with it, -1 none */
+	int              sub_asked;   /* ...and the one asked for, text or not */
 	double           tb;          /* the stream's time base, in seconds */
 	double           fdur;        /* one frame, from the stream's rate */
 	double           skip_before; /* after a seek: frames before this are not shown */
@@ -175,6 +186,47 @@ static void vdec_close(vdec *d)
 	free(d);
 }
 
+/* Text track `stream` of the file read with its picture, or none: a stream
+ * that is not text is none */
+static void vdec_subs(vdec *d, int stream)
+{
+	if (d->ssi >= 0) d->fmt->streams[d->ssi]->discard = AVDISCARD_ALL;
+	d->ssi = -1;
+	d->sub_asked = stream;
+	if (stream < 0 || (unsigned)stream >= d->fmt->nb_streams ||
+	    !subs_is_text(avcodec_get_name(d->fmt->streams[stream]->codecpar->codec_id)))
+		return;
+	d->fmt->streams[stream]->discard = AVDISCARD_DEFAULT;
+	d->ssi = stream;
+}
+
+/* A packet of the text track: its words to the main thread */
+static void sub_packet(vdec *d)
+{
+	const AVStream *st = d->fmt->streams[d->ssi];
+	const int64_t ts = d->pkt->pts != AV_NOPTS_VALUE ? d->pkt->pts : d->pkt->dts;
+	char text[SUB_TEXT];
+	vid_sub *s;
+
+	if (ts == AV_NOPTS_VALUE ||
+	    !subs_packet(avcodec_get_name(st->codecpar->codec_id), d->pkt->data, (size_t)d->pkt->size, text, sizeof text))
+		return;
+	pthread_mutex_lock(&V.mu);
+	if (g_subs.n == SUB_RING) {
+		fprintf(stderr, "mp4d: video: a subtitle nobody took, dropped\n");
+		g_subs.head = (g_subs.head + 1) % SUB_RING;
+		g_subs.n--;
+	}
+	s = &g_subs.v[(g_subs.head + g_subs.n++) % SUB_RING];
+	snprintf(s->path, sizeof s->path, "%s", d->path);
+	s->stream = d->ssi;
+	s->at = ts * av_q2d(st->time_base);
+	s->dur = d->pkt->duration > 0 ? d->pkt->duration * av_q2d(st->time_base) : 0;
+	snprintf(s->text, sizeof s->text, "%s", text);
+	pthread_mutex_unlock(&V.mu);
+	if (g_wake_main) g_wake_main();
+}
+
 static vdec *vdec_open(const char *path)
 {
 	vdec *d = calloc(1, sizeof *d);
@@ -183,6 +235,7 @@ static vdec *vdec_open(const char *path)
 	unsigned i;
 
 	if (!d) return NULL;
+	d->ssi = d->sub_asked = -1;
 	snprintf(d->path, sizeof d->path, "%s", path);
 	if (avformat_open_input(&d->fmt, path, NULL, NULL) < 0 ||
 	    avformat_find_stream_info(d->fmt, NULL) < 0 ||
@@ -266,6 +319,11 @@ static int vdec_next(vdec *d, double *pts)
 		if (av_read_frame(d->fmt, d->pkt) < 0) {
 			avcodec_send_packet(d->cc, NULL);      /* drain what is left */
 			d->flushed = true;
+			continue;
+		}
+		if (d->ssi >= 0 && d->pkt->stream_index == d->ssi) {
+			sub_packet(d);
+			av_packet_unref(d->pkt);
 			continue;
 		}
 		/* A decoder that refuses every packet and gives nothing - the
@@ -426,7 +484,7 @@ static void wait_for(double sec)
 static void *vthread(void *arg)
 {
 	vdec *d = NULL;
-	unsigned seen = 0;
+	unsigned seen = 0, sub_seen = 0;
 	bool have = false, preroll = false;
 	double pts = 0, shown_at = 0;
 	long dropped = 0, shown = 0;
@@ -445,8 +503,10 @@ static void *vthread(void *arg)
 			char path[1024];
 			double at = V.at;
 			bool open = V.open;
+			const int sub = V.sub;
 
 			seen = V.req;
+			sub_seen = V.sub_req;
 			snprintf(path, sizeof path, "%s", V.path);
 			V.resync = false;
 			pthread_mutex_unlock(&V.mu);
@@ -467,12 +527,29 @@ static void *vthread(void *arg)
 				g_shm->file++;
 				g_shm->sar_num = g_shm->sar_den = 1;
 				__atomic_store_n(&g_shm->active, d ? 1u : 0u, __ATOMIC_RELEASE);
-				if (d) vdec_seek(d, at);
+				if (d) { vdec_subs(d, sub); vdec_seek(d, at); }
 				have = false;
 				preroll = true;
 				shown = dropped = 0;
-			} else if (fabs((have ? pts : d->pos) - at) >= NEAR) {
+			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub) {
+				if (d->sub_asked != sub) vdec_subs(d, sub);
 				vdec_seek(d, at);
+				have = false;
+				preroll = true;
+			}
+			pthread_mutex_lock(&V.mu);
+			continue;
+		}
+		/* Another text track of the open file: read again from here */
+		if (V.sub_req != sub_seen && d) {
+			const int sub = V.sub;
+
+			sub_seen = V.sub_req;
+			now = clock_now();
+			pthread_mutex_unlock(&V.mu);
+			vdec_subs(d, sub);
+			if (d->ssi >= 0) {
+				vdec_seek(d, now);
 				have = false;
 				preroll = true;
 			}
@@ -555,7 +632,7 @@ static void *vthread(void *arg)
 	return NULL;
 }
 
-bool vid_init(void)
+bool vid_init(void (*wake)(void))
 {
 	pthread_condattr_t ca;
 	void *p;
@@ -581,6 +658,7 @@ bool vid_init(void)
 	g_serial = g_shm->serial;
 	g_shm->active = 0;
 	g_dbg.on = getenv("MP4_VIDEO_DEBUG") != NULL;
+	g_wake_main = wake;
 
 	pthread_condattr_init(&ca);
 	pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
@@ -612,6 +690,32 @@ void vid_sync(const char *path, double at)
 	V.req++;
 	pthread_cond_signal(&V.cv);
 	pthread_mutex_unlock(&V.mu);
+}
+
+void vid_subs(int stream)
+{
+	if (!g_started) return;
+	pthread_mutex_lock(&V.mu);
+	if (stream != V.sub) {
+		V.sub = stream;
+		V.sub_req++;
+		pthread_cond_signal(&V.cv);
+	}
+	pthread_mutex_unlock(&V.mu);
+}
+
+bool vid_sub_take(vid_sub *out)
+{
+	bool got;
+
+	pthread_mutex_lock(&V.mu);
+	if ((got = g_subs.n > 0)) {
+		*out = g_subs.v[g_subs.head];
+		g_subs.head = (g_subs.head + 1) % SUB_RING;
+		g_subs.n--;
+	}
+	pthread_mutex_unlock(&V.mu);
+	return got;
 }
 
 void vid_close(void)

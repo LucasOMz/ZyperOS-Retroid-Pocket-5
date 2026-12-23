@@ -4,6 +4,8 @@
 
 #include <stdbool.h>
 
+#include "../subs.h"
+
 /* The picture half of a file that has one: MP4's video.
  *
  * Its own thread with its own demuxer and decoder, so the sound's thread -
@@ -20,14 +22,25 @@
  * thread, which takes the newest request whenever it gets to it. */
 
 /* Map the frames file and start the thread. False when the file cannot be
- * made, and then the daemon plays sound only, as it always has. */
-bool vid_init(void);
+ * made, and then the daemon plays sound only, as it always has. `wake` is
+ * called from the thread when there is a subtitle to take. */
+bool vid_init(void (*wake)(void));
 void vid_quit(void);
 
 /* The file `path` with its picture at `at` seconds - opened if it is a new
  * file, moved there if it is the same one and more than a frame or two away,
  * and otherwise left alone, so a pause and resume does not seek. */
 void vid_sync(const char *path, double at);
+
+/* The text track to read with the picture: a stream of the file vid_sync
+ * names next or has open, -1 for none. Changed with the file open, the
+ * picture is read again from where it is, so what is said now comes too. */
+void vid_subs(int stream);
+/* The next subtitle the picture's thread has read, once: the file and the stream
+ * it is of, the seconds it is said at and for (0 where the file does not say), and its
+ * words. False when there is none. */
+typedef struct { char path[1024]; int stream; double at, dur; char text[SUB_TEXT]; } vid_sub;
+bool vid_sub_take(vid_sub *out);
 
 /* No picture: the file has none, or nothing is playing. */
 void vid_close(void);

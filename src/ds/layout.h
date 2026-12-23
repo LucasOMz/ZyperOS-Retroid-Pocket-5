@@ -146,5 +146,8 @@
 #define DS_VIDEO_PANE           352
 #define DS_VIDEO_NEXT           452
 #define DS_VIDEO_NEXT_PIC       176
+#define DS_VIDEO_SUB_SMALL      37
+#define DS_VIDEO_SUB            49
+#define DS_VIDEO_SUB_LARGE      60
 
 #endif

@@ -239,6 +239,29 @@ static void g_build(ui_glyph g, g_shape *s)
 		g_fill(s, (g_tri){ 0.42f, 0.36f, 0.42f, 0.64f, 0.65f, 0.50f });
 		return;
 	}
+	if (g == UI_GLYPH_CAPTIONS) {
+		/* The film's screen, with two C's in it */
+		int i;
+
+		g_line(s, 0.14f, 0.20f, 0.86f, 0.20f, G_W);
+		g_line(s, 0.86f, 0.20f, 0.92f, 0.26f, G_W);
+		g_line(s, 0.92f, 0.26f, 0.92f, 0.74f, G_W);
+		g_line(s, 0.92f, 0.74f, 0.86f, 0.80f, G_W);
+		g_line(s, 0.86f, 0.80f, 0.14f, 0.80f, G_W);
+		g_line(s, 0.14f, 0.80f, 0.08f, 0.74f, G_W);
+		g_line(s, 0.08f, 0.74f, 0.08f, 0.26f, G_W);
+		g_line(s, 0.08f, 0.26f, 0.14f, 0.20f, G_W);
+		for (i = 0; i < 2; i++) {
+			const float x = 0.24f + 0.30f * i;
+
+			g_line(s, x + 0.20f, 0.39f, x + 0.04f, 0.39f, G_W);
+			g_line(s, x + 0.04f, 0.39f, x, 0.43f, G_W);
+			g_line(s, x, 0.43f, x, 0.57f, G_W);
+			g_line(s, x, 0.57f, x + 0.04f, 0.61f, G_W);
+			g_line(s, x + 0.04f, 0.61f, x + 0.20f, 0.61f, G_W);
+		}
+		return;
+	}
 	if (g == UI_GLYPH_CLOUD) {
 		/* A cloud: a flat foot, a small bump each side and a big one on
 		 * top - ScreenScraper, the one asked over the internet */

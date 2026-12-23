@@ -2,6 +2,7 @@
 /* What MP4's player has over a video (src/video_player.h) */
 #include "video_player.h"
 
+#include "ds/caption.h"
 #include "ds/mark.h"
 #include "ds/pop.h"
 #include "mp4_screen.h"
@@ -15,6 +16,7 @@
 #include "ui.h"
 #include "video_screen.h"
 #include "vidplace.h"
+#include "vidsubs.h"
 
 /* ---- the next card, and the pill --------------------------------------------- */
 
@@ -60,6 +62,7 @@ bool vplay_step(unsigned now)
 	const bool was = g_vp.up, pop = ds_pop_up(now);
 	bool draw = pop || g_vp.pop;
 
+	if (heard && vidsubs_step()) draw = true;
 	g_vp.pop = pop;
 	/* Going on from where it was left, said once the video is open; L1
 	 * plays it from its start, as L1 does anywhere in one */
@@ -99,15 +102,43 @@ void vplay_card_hide(void)
 	fprintf(stderr, "mp4: next card hidden, stops at its end\n");
 }
 
-void vplay_draw(app *a, int foot, float keys)
+#define CARD_PIC_H (DS_VIDEO_NEXT_PIC * 9 / 16)
+#define CARD_PAD   (DS_GRID * 2)
+/* The hints' row under the picture, the card's whole width for them */
+static int card_row(float keys) { return (int)lroundf(keys * (DS_HINT_GLYPH + DS_RELATED)); }
+static int card_h(float keys)   { return CARD_PAD + CARD_PIC_H + card_row(keys) + DS_RELATED + UI_BAR_H + CARD_PAD; }
+
+/* Where the controls' band has its top, `k` of the way up */
+static int over_band(int band, float k)
+{
+	const int foot = ZYPEROS_SCREEN_H - DS_INSET;
+
+	return (int)lroundf(foot + (band - DS_INSET - foot) * k);
+}
+
+void vplay_said(app *a, const SDL_Rect *pic, int band, float k)
+{
+	/* The picture's foot, or where a 16:9 one has it: a wider one's words
+	 * stand in the black under it. The controls push them up. */
+	const int wide = (ZYPEROS_SCREEN_H + ZYPEROS_SCREEN_W * 9 / 16) / 2;
+	const int low = (pic->y + pic->h > wide ? pic->y + pic->h : wide) - DS_INSET;
+	int foot = low < ZYPEROS_SCREEN_H - DS_MARGIN / 2 ? low : ZYPEROS_SCREEN_H - DS_MARGIN / 2;
+	const int up = over_band(band, k);
+
+	/* Read as it is drawn: the lock and a panel draw the picture too */
+	vidsubs_step();
+	if (k > 0 && up < foot) foot = up;
+	if (vplay_card() && over_band(band, k) - card_h(1 - k) - DS_RELATED < foot) foot = over_band(band, k) - card_h(1 - k) - DS_RELATED;
+	ds_caption_draw(a->r, vidsubs_text(), (ds_caption_size)vidsubs_size(), foot);
+}
+
+void vplay_draw(app *a, int band, float k)
 {
 	const ds_theme *t = theme();
 	SDL_Renderer *r = a->r;
 	TTF_Font *small = page_font(PAGE_CHROME), *meta = page_font(PAGE_META);
-	const int pic_h = DS_VIDEO_NEXT_PIC * 9 / 16, pad = DS_GRID * 2;
-	/* The hints' row under the picture, the card's whole width for them */
-	const int row = (int)lroundf(keys * (DS_HINT_GLYPH + DS_RELATED));
-	const int h = pad + pic_h + row + DS_RELATED + UI_BAR_H + pad;
+	const float keys = 1 - k;
+	const int pic_h = CARD_PIC_H, pad = CARD_PAD, h = card_h(keys), foot = over_band(band, k);
 	const unsigned since = plat_now_ms() - g_vp.up_at;
 	const float in = since >= DS_MS_QUICK ? 1.0f : ds_out((float)since / DS_MS_QUICK);
 	const char *next = follows();
@@ -173,14 +204,105 @@ void vplay_ended(void)
 
 /* ---- X: More ------------------------------------------------------------------ */
 
-typedef enum { VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
+typedef enum { VM_SUBS, VM_AUDIO, VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
+
+#define VSUBS_MAX  44      /* Off, the tracks, Size and Delay */
+#define VAUDIO_MAX 40
 
 typedef struct {
 	void     (*under)(app *a, void *ctx);
 	bool       lock;
-	char       title[200];
+	char       title[200], subs[128];
+	char       audio[VAUDIO_MAX][128];
+	const char *audio_name[VAUDIO_MAX];
+	menu_choice choice[VM_ROWS];
 	menu_style st;
 } vmore_ctx;
+
+typedef struct {
+	void     (*under)(app *a, void *ctx);
+	char       name[VSUBS_MAX][128], value[VSUBS_MAX][96], late[32];
+	const char *size[DS_CAPTION_SIZES];
+	unsigned char sound[VSUBS_MAX];
+	menu_choice choice[VSUBS_MAX];
+	menu_style st;
+} vsubs_ctx;
+
+/* Off, each of them, how big and how late */
+static int vsubs_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	static const str_id SIZES[DS_CAPTION_SIZES] = { S_MP4_SUBS_SMALL, S_MP4_SUBS_MEDIUM, S_MP4_SUBS_LARGE };
+	vsubs_ctx *c = ctx;
+	int n = vidsubs_n(), i, k = 0;
+	const int late = vidsubs_delay();
+	char num[16];
+
+	if (n > max - 3) n = max - 3;
+	if (n > VSUBS_MAX - 3) n = VSUBS_MAX - 3;
+	*heading = T(S_MP4_SUBS);
+	memset(c->sound, 0, sizeof c->sound);
+	memset(c->choice, 0, sizeof c->choice);
+	rows[k++] = (menu_row){ T(S_MENU_OFF_TITLE), vidsubs_on() < 0 ? MENU_TICK : NULL, true };
+	for (i = 0; i < n; i++, k++) {
+		bool file;
+		const bool drawn = vidsubs_name(i, c->name[i], sizeof c->name[i], &file);
+		const char *from = !drawn ? T(S_MP4_SUBS_NO_FONT) : T(file ? S_MP4_SUBS_BESIDE : S_MP4_SUBS_INSIDE);
+
+		if (vidsubs_on() == i) menu_glyph_value(UI_GLYPH_CHECK, from, c->value[i], sizeof c->value[i]);
+		else snprintf(c->value[i], sizeof c->value[i], "%s", from);
+		rows[k] = (menu_row){ c->name[i], c->value[i], drawn };
+	}
+	for (i = 0; i < DS_CAPTION_SIZES; i++) c->size[i] = T(SIZES[i]);
+	c->sound[k] = MENU_SND_RING;
+	c->choice[k] = (menu_choice){ .n = DS_CAPTION_SIZES, .cur = (unsigned char)vidsubs_size(), .labels = c->size };
+	rows[k++] = (menu_row){ T(S_MP4_SUBS_SIZE), c->size[vidsubs_size()], true };
+	snprintf(num, sizeof num, "%s%d.%02d", late > 0 ? "+" : late < 0 ? "-" : "", abs(late) / 4, abs(late) % 4 * 25);
+	snprintf(c->late, sizeof c->late, T(S_MP4_SUBS_SECONDS), late ? num : "0");
+	c->sound[k] = MENU_SND_NO_A;
+	rows[k++] = (menu_row){ T(S_MP4_SUBS_DELAY), c->late, true };
+	return k;
+}
+
+static menu_result vsubs_key(app *a, void *ctx, in_button key, int sel)
+{
+	const int d = key == IN_LEFT ? -1 : key == IN_RIGHT ? 1 : 0;
+	int n = vidsubs_n();
+
+	(void)a;
+	(void)ctx;
+	if (n > VSUBS_MAX - 3) n = VSUBS_MAX - 3;
+	/* X closes what X or Up opened */
+	if (key == IN_X) return MENU_DONE;
+	if (key == IN_ACCEPT && sel <= n) { vidsubs_set(sel - 1); return MENU_CHANGED; }
+	if (d && sel == n + 1) { vidsubs_size_turn(d); return MENU_CHANGED; }
+	if (d && sel == n + 2) { vidsubs_delay_turn(d); return MENU_CHANGED; }
+	return MENU_STAY;
+}
+
+/* The words go on under it, so a size and a delay are seen as they turn */
+static void vsubs_backdrop(app *a, void *ctx, float scrim)
+{
+	vsubs_ctx *c = ctx;
+
+	c->under(a, NULL);
+	ui_scrim_k(a->r, 0, scrim);
+}
+
+static void vsubs_run(app *a, void (*under)(app *a, void *ctx))
+{
+	static vsubs_ctx c;
+
+	c.under = under;
+	c.st = (menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a), .backdrop = vsubs_backdrop,
+	                     .sound = c.sound, .choices = c.choice, .start_sel = vidsubs_on() + 1 };
+	menu_run(a, &c.st, vsubs_build, vsubs_key, &c);
+}
+
+void vplay_subs(app *a, void (*under)(app *a, void *ctx))
+{
+	if (vidsubs_n() == 0) { ds_pop_say(UI_GLYPH_CAPTIONS, T(S_MP4_SUBS_NONE_HERE), plat_now_ms()); return; }
+	vsubs_run(a, under);
+}
 
 static int vmore_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
@@ -188,6 +310,24 @@ static int vmore_build(void *ctx, menu_row *rows, int max, const char **heading)
 
 	(void)max;
 	*heading = c->title;
+	const int n = vidsubs_n(), on = vidsubs_on();
+	int sounds = vidsubs_sounds(), i;
+	bool file;
+
+	snprintf(c->subs, sizeof c->subs, "%s", T(n ? S_MENU_OFF_TITLE : S_MP4_SUBS_NONE));
+	if (on >= 0) vidsubs_name(on, c->subs, sizeof c->subs, &file);
+	rows[VM_SUBS] = (menu_row){ T(S_MP4_SUBS), c->subs, n > 0 };
+	if (sounds > VAUDIO_MAX) sounds = VAUDIO_MAX;
+	for (i = 0; i < sounds; i++) {
+		vidsubs_sound_name(i, c->audio[i], sizeof c->audio[i]);
+		c->audio_name[i] = c->audio[i];
+	}
+	i = vidsubs_sound_on() < 0 ? 0 : vidsubs_sound_on();
+	c->choice[VM_AUDIO] = sounds > 1 ? (menu_choice){ .n = (unsigned char)sounds, .cur = (unsigned char)i, .labels = c->audio_name }
+	                                 : (menu_choice){ 0 };
+	/* Nothing known of its sound: one track, which it does not name */
+	if (!sounds) snprintf(c->audio[0], sizeof c->audio[0], T(S_MP4_TRACK_N), 1);
+	rows[VM_AUDIO] = (menu_row){ T(S_MP4_AUDIO), c->audio[i], sounds > 1 };
 	rows[VM_SLEEP] = (menu_row){ T(S_MP4_SLEEP), music_sleep_text(), true };
 	rows[VM_LOCK] = (menu_row){ T(S_SYSMENU_MP4_LOCK), NULL, true };
 	return VM_ROWS;
@@ -198,10 +338,11 @@ static menu_result vmore_key(app *a, void *ctx, in_button key, int sel)
 	vmore_ctx *c = ctx;
 	const int d = key == IN_LEFT ? -1 : key == IN_RIGHT || key == IN_ACCEPT ? 1 : 0;
 
-	(void)a;
 	/* X closes what X opened */
 	if (key == IN_X) return MENU_DONE;
 	if (!d) return MENU_STAY;
+	if (sel == VM_SUBS && key == IN_ACCEPT) { vsubs_run(a, c->under); return MENU_CHANGED; }
+	if (sel == VM_AUDIO && key != IN_ACCEPT) { vidsubs_sound_turn(d); return MENU_CHANGED; }
 	if (sel == VM_SLEEP) { music_sleep_turn(d); return MENU_CHANGED; }
 	if (sel == VM_LOCK && key == IN_ACCEPT) { c->lock = true; return MENU_DONE; }
 	return MENU_STAY;
@@ -231,8 +372,24 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx))
 	c.st.accent = ZYPEROS_ACCENT;
 	c.st.fixed_w = menu_std_width(a);
 	c.st.backdrop = vmore_backdrop;
+	c.st.choices = c.choice;
 	menu_run(a, &c.st, vmore_build, vmore_key, &c);
 	return c.lock && a->running && !g_mp4_gone;
+}
+
+/* ---- the ways out of the picture ------------------------------------------------ */
+
+/* Up's word in a pill of its own at the picture's top right, with the
+ * controls: the d-pad's other two keys seek, in the band */
+void vplay_ways(SDL_Renderer *r, int top, Uint8 al)
+{
+	const char *word = T(S_MP4_SUBS);
+	const int h = DS_HINT_GLYPH + DS_GRID * 2, pad = DS_GRID * 2;
+	const int w = page_hint_width("^", word, false) + 2 * pad;
+	const SDL_Rect box = { ZYPEROS_SCREEN_W - DS_MARGIN - w, top + DS_RELATED, w, h };
+
+	ui_round_rect(r, &box, h / 2, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
+	page_hint_fade(r, "^", word, box.x + pad, box.y + h / 2, false, false, al);
 }
 
 /* ---- shots -------------------------------------------------------------------- */
@@ -242,6 +399,15 @@ void vplay_shot(app *a, int al, int ep, int what)
 	const ml_album *b = &g_mp4.albums[al];
 	const char **paths = calloc((size_t)b->n + 1, sizeof *paths);
 	mu_now mn = { .state = MU_PLAYING, .at = what <= 1 ? 1388.0 : 560.0, .len = 1400.0, .vw = 640, .vh = 360 };
+	static const char *const SAID[] = {
+		"The tide is out.", "- Did you hear the bell?\n- Not from here.",
+		"Whoever rang it wanted us to come down to the harbor before the ferry left without us.",
+		"\xe2\x99\xaa Low tide, slow tide \xe2\x99\xaa", "The tide is out.\nWe walk from here.",
+		"\xe6\xbd\xae\xe3\x81\x8c\xe5\xbc\x95\xe3\x81\x84\xe3\x81\x9f\xe3\x80\x82\n\xe3\x81\x93\xe3\x81\x93\xe3\x81\x8b\xe3\x82\x89\xe6\xad\xa9\xe3\x81\x8f\xe3\x82\x88\xe3\x80\x82",
+		"\xec\x8d\xb0\xeb\xac\xbc\xec\x9d\xb4\xec\x95\xbc.\n\xec\x97\xac\xea\xb8\xb0\xec\x84\x9c\xeb\xb6\x80\xed\x84\xb0 \xea\xb1\xb8\xec\x9e\x90.",
+		"\xe9\x80\x80\xe6\xbd\xae\xe4\xba\x86\xe3\x80\x82\n\xe6\x88\x91\xe4\xbb\xac\xe4\xbb\x8e\xe8\xbf\x99\xe9\x87\x8c\xe8\xb5\xb0\xe3\x80\x82",
+		"\xd0\x9e\xd1\x82\xd0\xbb\xd0\xb8\xd0\xb2.\n\xd0\x94\xd0\xb0\xd0\xbb\xd1\x8c\xd1\x88\xd0\xb5 \xd0\xbf\xd0\xbe\xd0\xb9\xd0\xb4\xd1\x91\xd0\xbc \xd0\xbf\xd0\xb5\xd1\x88\xd0\xba\xd0\xbe\xd0\xbc.",
+	};
 	int i;
 
 	if (!paths) return;
@@ -251,7 +417,18 @@ void vplay_shot(app *a, int al, int ep, int what)
 	mp4c_shot_videos(paths, b->n, ep, &mn);
 	free(paths);
 	mp4v_test_picture(a->r, 640, 360);
-	if (what <= 1) {
+	{
+		int sound, subs;
+
+		vidsubs_play(mp4c_track(ep), &sound, &subs);
+		mp4c_sound(sound >= 0 ? sound : 1);
+		if (what >= 5 && what <= 14) {
+			while (vidsubs_size() != (what >= 6 && what <= 8 ? what - 6 : 1)) vidsubs_size_turn(1);
+			vidsubs_said(mp4c_track(ep), subs, mn.at - 1, 0, SAID[what >= 11 ? what - 6 : what == 9 ? 3 : what == 10 ? 4 : what >= 6 ? what - 6 : 0]);
+			vidsubs_step();
+		}
+	}
+	if (what <= 1 || what == 10) {
 		g_vp.index = mp4c_now()->index;
 		g_vp.card.left = 12;
 		g_vp.up = true;
@@ -259,9 +436,23 @@ void vplay_shot(app *a, int al, int ep, int what)
 	}
 	if (what == 3) while (!music_sleep_at_end()) music_sleep_turn(1);
 	if (what == 4) say_from(mn.at, plat_now_ms() - DS_MS_FADE_OUT);
-	np_draw_video(a, mp4c_now(), what == 0 ? 0.0f : 1.0f, what == 0 ? 1.0f : 0.0f);
+	if (what == 15) ds_pop_say(UI_GLYPH_CAPTIONS, T(S_MP4_SUBS_NONE_HERE), plat_now_ms() - DS_MS_FADE_OUT);
+	{
+		const bool alone = what == 0 || (what >= 6 && what <= 14 && what != 9);
+
+		np_draw_video(a, mp4c_now(), alone ? 0.0f : 1.0f, alone ? 1.0f : 0.0f);
+	}
+	if (what == 5) {
+		static vsubs_ctx c;
+		menu_row rows[VSUBS_MAX];
+		const char *heading = "";
+
+		i = vsubs_build(&c, rows, VSUBS_MAX, &heading);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, i, vidsubs_on() + 1, menu_std_width(a), ZYPEROS_ACCENT);
+	}
 	if (what == 2 || what == 3) {
-		vmore_ctx c = { 0 };
+		static vmore_ctx c;
 		menu_row rows[VM_ROWS];
 		const char *heading = "";
 

@@ -157,10 +157,11 @@ FORCE:
 # src/eqdsp.h, the equalizer's five bands, is, and src/xrunburst.h, its
 # underruns in one line a burst, is Diatom's.
 # The music index's file (src/mp4index.c, written whole through
-# src/atomic.c) is the launcher's too, which loads what MP4 wrote.
-MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/atomic.c
+# src/atomic.c) is the launcher's too, which loads what MP4 wrote, and
+# src/subs.c reads a text track's words for both.
+MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/subs.c src/atomic.c
 $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock.h src/eqdsp.h \
-               src/xrunburst.h src/mp4index.h src/mp4ext.h src/atomic.h
+               src/xrunburst.h src/mp4index.h src/mp4ext.h src/subs.h src/atomic.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \

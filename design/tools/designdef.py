@@ -435,6 +435,9 @@ LAYOUT = [
     ("video-pane",      352, "MP4's show page: the picture beside its episodes, 16:9"),
     ("video-next",      452, "MP4's player: the card that names the next episode"),
     ("video-next-pic",  176, "...and its picture, 16:9"),
+    ("video-sub-small", 37,  "A video's subtitles (src/ds/caption.h), Small: their letters' size"),
+    ("video-sub",       49,  "...Medium, which they start at"),
+    ("video-sub-large", 60,  "...and Large"),
 ]
 
 # ---- elevation -----------------------------------------------------------------

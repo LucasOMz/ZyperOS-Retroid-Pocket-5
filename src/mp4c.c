@@ -232,6 +232,22 @@ static int connected(void)
 
 static bool (*g_title_fn)(const char *track, char *title, size_t n);
 
+static void (*g_tracks_fn)(const char *, int *, int *);
+static void (*g_subs_fn)(const char *, int, double, double, const char *);
+static int g_sound_now = -1;
+
+void mp4c_tracks_by(void (*fn)(const char *track, int *sound, int *subs)) { g_tracks_fn = fn; }
+void mp4c_subs_by(void (*fn)(const char *track, int stream, double at, double dur, const char *text)) { g_subs_fn = fn; }
+int  mp4c_sound_now(void) { return g_sound_now; }
+
+void mp4c_sound(int stream)
+{
+	g_sound_now = stream;
+	sendf("SOUND\tstream=%d", stream);
+}
+
+void mp4c_subs(int stream) { sendf("SUBS\tstream=%d", stream); }
+
 void mp4c_titles_by(bool (*fn)(const char *track, char *title, size_t n)) { g_title_fn = fn; }
 
 /* A video's title as the library has it; false for anything else */
@@ -268,7 +284,8 @@ static void now_for(const char *q)
 
 static void play_current(void)
 {
-	int t = muq_current(&g_order);
+	int t = muq_current(&g_order), sound = -1, subs = -1;
+	char tracks[48] = "";
 	const char *q;
 
 	if (t < 0 || t >= g_qn) return;
@@ -289,8 +306,11 @@ static void play_current(void)
 	if (g_before_heard) g_before_heard();
 	/* Only the queue's first PLAY starts part way: every track after it is
 	 * one the queue moved on to, from its beginning. */
-	sendf("PLAY\tpath=%s/%s\tat=%.1f\tspeed=%.2f%s", g_root, q, g_start_at, g_speed,
-	      g_start_held ? "\tpaused=1" : "");
+	if (g_videos && g_tracks_fn) g_tracks_fn(q, &sound, &subs);
+	if (sound >= 0 || subs >= 0) snprintf(tracks, sizeof tracks, "\tsound=%d\tsubs=%d", sound, subs);
+	sendf("PLAY\tpath=%s/%s\tat=%.1f\tspeed=%.2f%s%s", g_root, q, g_start_at, g_speed,
+	      g_start_held ? "\tpaused=1" : "", tracks);
+	g_sound_now = sound;
 	g_nch = 0;                     /* the new file says its own */
 	/* Until META says otherwise, the name the file has. */
 	now_for(q);
@@ -467,6 +487,8 @@ static void event(const char *line)
 		if (v[0]) snprintf(g_now.album, sizeof g_now.album, "%s", v);
 		field(line, "len", v, sizeof v);
 		g_now.len = atof(v);
+		field(line, "sound", v, sizeof v);
+		g_sound_now = v[0] ? atoi(v) : -1;
 		/* "640x360", or "0x0" - and nothing from a daemon older than video. */
 		field(line, "video", v, sizeof v);
 		if (sscanf(v, "%dx%d", &g_now.vw, &g_now.vh) != 2 || g_now.vw <= 0 || g_now.vh <= 0)
@@ -498,6 +520,21 @@ static void event(const char *line)
 		}
 		g_now.at = at;
 		g_at_ms = plat_now_ms();
+	} else if (!strncmp(line, "SUB", 3)) {
+		static char text[1024];
+		char path[LIB_PATH * 2], *p;
+		double at;
+		int stream;
+
+		if (!g_subs_fn) return;
+		line_file(line, path, sizeof path);
+		field(line, "stream", v, sizeof v); stream = atoi(v);
+		field(line, "at", v, sizeof v);     at = atof(v);
+		field(line, "for", v, sizeof v);
+		field(line, "text", text, sizeof text);
+		/* A line's end comes as 0x1f: a real one ends the message */
+		for (p = text; *p; p++) if (*p == 0x1f) *p = '\n';
+		g_subs_fn(path, stream, at, atof(v), text);
 	} else if (!strncmp(line, "END", 3)) {
 		line_file(line, g_ended, sizeof g_ended);
 		advance(false);

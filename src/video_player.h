@@ -17,17 +17,29 @@ bool vplay_step(unsigned now);
 /* The next card is up: A plays the next, B hides it */
 bool vplay_card(void);
 void vplay_card_hide(void);
-/* The card, its foot at `foot`, with A's and B's hints on it (`keys`, 0 to
- * 1) where the controls that name them are away */
-void vplay_draw(app *a, int foot, float keys);
+/* The card, over the controls whose top is at `band`, `k` of the way up, with
+ * A's and B's hints on it where the controls that name them are away; and
+ * the pill */
+void vplay_draw(app *a, int band, float k);
 /* The queue has played to its end: says what is next, or that it is finished */
 void vplay_ended(void);
+/* Up: the Subtitles panel over `under`, or, for a video with none, the pill
+ * that says so */
+void vplay_subs(app *a, void (*under)(app *a, void *ctx));
+/* What is said, over the picture `pic` that has the controls' top at `band`,
+ * `k` of the way up; over the next card while it is up */
+void vplay_said(app *a, const SDL_Rect *pic, int band, float k);
+/* What Up opens, in a pill at the top right of a picture whose top is `top` */
+void vplay_ways(SDL_Renderer *r, int top, Uint8 al);
 /* X: the video's More over `under`, which draws the player. True to lock. */
 bool vplay_more(app *a, void (*under)(app *a, void *ctx));
 
 /* The player on episode `ep` of show `al`, for a shot: `what` 0 the card
  * alone, 1 the card over the controls, 2 More, 3 More with the Sleep Timer at
- * the end, 4 the pill of a video that goes on from where it was left */
+ * the end, 4 the pill of a video that goes on from where it was left, 5 the
+ * Subtitles panel, 6 to 8 the subtitles in each size, the controls away, 9
+ * with them, 10 under the next card, 11 to 14 in Japanese, Korean, Chinese
+ * and Russian, 15 with no subtitles */
 void vplay_shot(app *a, int al, int ep, int what);
 
 #endif

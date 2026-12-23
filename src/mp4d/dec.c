@@ -120,7 +120,7 @@ done:
 	return ok;
 }
 
-dec *dec_open(const char *path, double at, double speed, char *err, size_t errn)
+dec *dec_open(const char *path, double at, double speed, int sound, char *err, size_t errn)
 {
 	dec *d = calloc(1, sizeof *d);
 	const AVCodec *codec = NULL;
@@ -139,7 +139,9 @@ dec *dec_open(const char *path, double at, double speed, char *err, size_t errn)
 	}
 	d->len = d->fmt->duration != AV_NOPTS_VALUE ? d->fmt->duration / (double)AV_TIME_BASE : 0;
 	find_video(d->fmt, &d->vw, &d->vh);
-	d->si = av_find_best_stream(d->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
+	/* The one asked for, where it is this file's and can be decoded */
+	d->si = sound >= 0 ? av_find_best_stream(d->fmt, AVMEDIA_TYPE_AUDIO, sound, -1, &codec, 0) : -1;
+	if (d->si < 0 || !codec) d->si = av_find_best_stream(d->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
 	if ((d->si < 0 || !codec) && d->vw > 0 && d->len > 0) {
 		d->silent = 1;
 		return d;
@@ -270,6 +272,8 @@ int dec_read(dec *d, int16_t *buf, int max)
 	d->given += got;
 	return got;
 }
+
+int dec_sound(const dec *d) { return d && !d->silent ? d->si : -1; }
 
 double dec_pos(const dec *d)
 {

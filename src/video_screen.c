@@ -36,6 +36,7 @@
 #include "ui.h"
 #include "video_player.h"
 #include "vidstate.h"
+#include "vidsubs.h"
 #include "zyperdraw.h"
 
 #include <stdio.h>
@@ -387,7 +388,7 @@ static void picture(app *a, SDL_Texture *t, SDL_Rect pic, ui_glyph g)
 
 /* The pane's lines, and A's word on the last row's line */
 static void pane_words(app *a, const SDL_Rect *pic, const gl_boxes *b, const char *name, const char *line,
-                       const char *dim, const char *word, int key, uint32_t *wait)
+                       int mark, const char *dim, const char *word, int key, uint32_t *wait)
 {
 	TTF_Font *meta = page_font(PAGE_META), *chrome = page_font(PAGE_CHROME);
 	int y = pic->y + pic->h + DS_RELATED;
@@ -398,7 +399,16 @@ static void pane_words(app *a, const SDL_Rect *pic, const gl_boxes *b, const cha
 		pane_line(a->r, chrome, line, pic, y + DS_LINE_CHROME / 2, UI_TEXT_SOFT, key, wait);
 		y += DS_LINE_CHROME;
 	}
-	if (dim && dim[0]) pane_line(a->r, chrome, dim, pic, y + DS_LINE_CHROME / 2, UI_TEXT_DIM, key, wait);
+	if (dim && dim[0]) {
+		SDL_Rect at = *pic;
+
+		if (mark >= 0) {
+			ui_glyph_draw(a->r, (ui_glyph)mark, at.x + DS_LINE_CHROME / 2, y + DS_LINE_CHROME / 2, DS_LINE_CHROME, UI_TEXT_DIM);
+			at.x += DS_LINE_CHROME + DS_GRID;
+			at.w -= DS_LINE_CHROME + DS_GRID;
+		}
+		pane_line(a->r, chrome, dim, &at, y + DS_LINE_CHROME / 2, UI_TEXT_DIM, key, wait);
+	}
 	if (word)
 		page_hint_fade(a->r, "A", word, pic->x, b->media.y + b->media.h - DS_LINE_LABEL / 2, true, false, 255);
 }
@@ -502,7 +512,7 @@ static void show_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b
 	const ml_track *t = episode_at(c, p->cursor);
 	const int track = track_of(c->al, c->first + p->cursor);
 	SDL_Rect pic = { sf->sys.x + sf->sys.w - DS_VIDEO_PANE, p->col.y, DS_VIDEO_PANE, wide_h(DS_VIDEO_PANE) };
-	char name[160], say[160] = "", end[64];
+	char name[160], say[160] = "", end[64], subs[160];
 
 	if (p->n <= 0) return;
 	ui_lift(a->r, &pic, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
@@ -514,7 +524,8 @@ static void show_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b
 	if (t->episode >= 0 && t->titled) snprintf(say, sizeof say, T(S_MP4_EPISODE_N), t->episode);
 	if (say[0] && end[0]) snprintf(say + strlen(say), sizeof say - strlen(say), " \xc2\xb7 ");
 	snprintf(say + strlen(say), sizeof say - strlen(say), "%s", end);
-	pane_words(a, &pic, b, name, say, NULL, play_word(track), c->first + p->cursor, wait);
+	vidsubs_of(g_mp4.tracks[track].path, subs, sizeof subs);
+	pane_words(a, &pic, b, name, say, UI_GLYPH_CAPTIONS, subs, play_word(track), c->first + p->cursor, wait);
 }
 
 static int show_hints(mpage *p, key_hint *h)
@@ -953,7 +964,7 @@ static void front_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 	ui_lift(a->r, &pic, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
 	if (l->n == 0) {
 		picture(a, NULL, pic, UI_GLYPH_PLAY);
-		pane_words(a, &pic, b, T(S_MP4_VID_NONE), T(S_MP4_VID_NONE_WHY), NULL, NULL, 0, wait);
+		pane_words(a, &pic, b, T(S_MP4_VID_NONE), T(S_MP4_VID_NONE_WHY), -1, NULL, NULL, 0, wait);
 		return;
 	}
 	if (k == VL_SHOWS || k == VL_FILMS) {
@@ -988,7 +999,7 @@ static void front_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 			}
 		}
 	}
-	pane_words(a, &pic, b, name, line, dim, T(S_GAMES_OPEN), (int)k, wait);
+	pane_words(a, &pic, b, name, line, -1, dim, T(S_GAMES_OPEN), (int)k, wait);
 }
 
 static int front_hints(mpage *p, key_hint *h)

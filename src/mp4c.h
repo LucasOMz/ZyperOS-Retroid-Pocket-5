@@ -71,6 +71,18 @@ void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
  * it knows nothing of. A video's own title tag does not win over it: a
  * download's is as often the site it came from. */
 void mp4c_titles_by(bool (*fn)(const char *track, char *title, size_t n));
+/* A video's sound track and its text track, as streams of its file: `fn` is
+ * asked as each video is played, and leaves -1 for the file's own first sound
+ * and for no words. Changed while it plays with mp4c_sound and mp4c_subs. */
+void mp4c_tracks_by(void (*fn)(const char *track, int *sound, int *subs));
+void mp4c_sound(int stream);
+void mp4c_subs(int stream);
+/* The stream that is heard, -1 not known */
+int mp4c_sound_now(void);
+/* The words of that text track, as the picture reaches them (some again after
+ * a seek): said `at` seconds into the video for `dur`, 0 where the file does
+ * not say */
+void mp4c_subs_by(void (*fn)(const char *track, int stream, double at, double dur, const char *text));
 /* What the queue's track `q` is called before MP4 has read it */
 void mp4c_name_of(const char *q, char *title, size_t n);
 

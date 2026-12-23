@@ -21,6 +21,7 @@
 #include "ui.h"
 #include "video_player.h"
 #include "video_screen.h"
+#include "vidsubs.h"
 #include "vidstate.h"
 #include "ds/flex.h"     /* the band, laid out by rules */
 #include "ds/layout.h"   /* DS_FOOT_Y */
@@ -847,6 +848,9 @@ static SDL_Rect np_video_boxed(void)
 	return (SDL_Rect){ 0, NPV_Y, ZYPEROS_SCREEN_W, h < room ? h : room };
 }
 
+/* The marks in the bar's row: Repeat's, and the subtitles' */
+#define NPV_MARKS 2
+
 /* Where the player's parts go, laid out by rules from the canvas and what
  * it holds (np_player_layout): no y is typed. */
 typedef struct {
@@ -854,7 +858,7 @@ typedef struct {
 	SDL_Rect band;     /* the controls' surface, from the bar's row to the screen's foot */
 	SDL_Rect bar;      /* the bar between the two times */
 	SDL_Rect t0, t1;   /* the time played, the time left */
-	SDL_Rect mark;     /* Repeat's mark, before the time left; w 0 for none */
+	SDL_Rect mark[NPV_MARKS];  /* the marks of what is on, before the time left */
 	int keys_cy;       /* the keys' last row's middle */
 } np_player;
 
@@ -864,11 +868,11 @@ typedef struct {
 #define NPV_MARK (ui_font_line(UI_F_META) * 3 / 2)
 
 static void np_player_layout(np_player *L, const key_hint *h, int n, const char *t0, const char *t1,
-                             bool mark)
+                             int marks)
 {
 	static ds_flex F;
 	TTF_Font *fs = ui_font(UI_F_META);
-	int root, band, row, keys, bar, c0, c1 = -1, mk = -1, i;
+	int root, band, row, keys, bar, c0, c1 = -1, mk[NPV_MARKS], i;
 
 	/* The picture: the canvas's width at 16:9, under the header's band. It
 	 * stands apart: the band floats over its foot and never moves it. */
@@ -886,7 +890,7 @@ static void np_player_layout(np_player *L, const key_hint *h, int n, const char 
 	                                       .align = DS_A_CENTER });
 	c0 = ds_flex_add(&F, row, &(ds_box){ .w = ui_text_tabular_width(fs, t0), .h = NPV_BAR_ROW });
 	bar = ds_flex_add(&F, row, &(ds_box){ .h = UI_BAR_H, .grow = 1 });
-	if (mark) mk = ds_flex_add(&F, row, &(ds_box){ .w = NPV_MARK, .h = NPV_BAR_ROW });
+	for (i = 0; i < marks; i++) mk[i] = ds_flex_add(&F, row, &(ds_box){ .w = NPV_MARK, .h = NPV_BAR_ROW });
 	if (t1[0]) c1 = ds_flex_add(&F, row, &(ds_box){ .w = ui_text_tabular_width(fs, t1), .h = NPV_BAR_ROW });
 	keys = ds_flex_add(&F, band, &(ds_box){ .dir = DS_ROW, .wrap = true, .gap = KEYHINTS_GAP_SPREAD,
 	                                        .line_gap = KEYHINTS_ROW - DS_HINT_GLYPH });
@@ -899,7 +903,7 @@ static void np_player_layout(np_player *L, const key_hint *h, int n, const char 
 	L->bar = ds_flex_rect(&F, bar);
 	L->t1 = c1 >= 0 ? ds_flex_rect(&F, c1)
 	                : (SDL_Rect){ ZYPEROS_SCREEN_W - NPV_X, L->t0.y, 0, NPV_BAR_ROW };
-	L->mark = mk >= 0 ? ds_flex_rect(&F, mk) : (SDL_Rect){ 0, 0, 0, 0 };
+	for (i = 0; i < marks; i++) L->mark[i] = ds_flex_rect(&F, mk[i]);
 	L->keys_cy = ds_flex_rect(&F, keys).y + ds_flex_rect(&F, keys).h - DS_HINT_GLYPH / 2;
 }
 
@@ -1043,7 +1047,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	np_player L;
 	SDL_Rect pic, box;
 	unsigned wait = (unsigned)-1;
-	int n, mg;
+	int n, i, mark[NPV_MARKS], marks = 0;
 	Uint8 al;
 
 	k = k < 0 ? 0 : k > 1 ? 1 : k;
@@ -1058,9 +1062,11 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 		mmss(left, sizeof left, mn->len > mn->at ? mn->len - mn->at : 0);
 		snprintf(t1, sizeof t1, "-%s", left);
 	}
-	/* Repeat's mark (MP4's MENU > Repeat), music's own, when it is not Off */
-	mg = MP4_MODES[mp4c_video_mode()].glyph;
-	np_player_layout(&L, h, n, t0, t1, mg >= 0);
+	/* Repeat's mark (MP4's MENU > Repeat), music's own, when it is not Off,
+	 * and the subtitles' when they are on */
+	if (MP4_MODES[mp4c_video_mode()].glyph >= 0) mark[marks++] = MP4_MODES[mp4c_video_mode()].glyph;
+	if (vidsubs_on() >= 0) mark[marks++] = UI_GLYPH_CAPTIONS;
+	np_player_layout(&L, h, n, t0, t1, marks);
 
 	/* The header stands over the box's band: the picture grows only once
 	 * it has gone (the run loop's order; held here too) */
@@ -1086,6 +1092,8 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 			              (SDL_Color){ bg.r, bg.g, bg.b, (Uint8)(255 - al) });
 	}
 
+	/* What is said, under everything else that is over the picture */
+	vplay_said(a, &pic, L.band.y, k);
 	if (mn->state != MU_PLAYING) {
 		int d = 120;
 
@@ -1093,7 +1101,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	}
 	np_video_notice(r, &L.band, mn, al);
 	if (al == 0) {
-		vplay_draw(a, (ZYPEROS_SCREEN_H - DS_INSET), 1);
+		vplay_draw(a, L.band.y, 0);
 		return wait;
 	}
 	ui_round_rect(r, &L.band, 0, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
@@ -1101,12 +1109,13 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	np_video_bar(r, mn, L.bar.x, L.bar.y, L.bar.w, al);
 	ui_text_tabular(r, fs, t0, L.t0.x, ui_cap_y(fs, L.t0.y + L.t0.h / 2), -1, soft);
 	if (t1[0]) ui_text_tabular(r, fs, t1, L.t1.x + L.t1.w, ui_cap_y(fs, L.t1.y + L.t1.h / 2), 1, soft);
-	if (L.mark.w > 0)
-		ui_glyph_draw(r, (ui_glyph)mg, L.mark.x + L.mark.w / 2, L.mark.y + L.mark.h / 2, L.mark.w,
+	for (i = 0; i < marks; i++)
+		ui_glyph_draw(r, (ui_glyph)mark[i], L.mark[i].x + L.mark[i].w / 2, L.mark[i].y + L.mark[i].h / 2, L.mark[i].w,
 		              ui_col(theme()->accent_ink, al));
+	if (!vplay_card()) vplay_ways(r, L.pic.y, al);
 	keyhints_draw(r, h, n, NPV_X, ZYPEROS_SCREEN_W - NPV_X, L.keys_cy, KEYHINTS_SPREAD, true, al);
 	/* The next card over the band, or lower as the band goes */
-	vplay_draw(a, (int)lroundf((ZYPEROS_SCREEN_H - DS_INSET) + (L.band.y - DS_INSET - (ZYPEROS_SCREEN_H - DS_INSET)) * k), 1 - k);
+	vplay_draw(a, L.band.y, k);
 	return wait;
 }
 
@@ -1262,6 +1271,19 @@ static mp4_exit mp4_now_screen_run(app *a)
 			mp4_input_reset();
 			memset(&drawn, 0, sizeof drawn);
 			continue;
+		}
+		/* Up on a video is its subtitles (DESIGN.md 11.93), as it is a
+		 * song's words */
+		if (video && a->in.pressed[IN_UP]) {
+			uisound_play(vidsubs_n() ? DS_SOUND_MOVE : DS_SOUND_DENY);
+			mp4c_video_show(false);
+			vplay_subs(a, np_video_under);
+			if (g_mp4_gone || !a->running) { how = MP4_CLOSE; break; }
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			memset(&drawn, 0, sizeof drawn);
+			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 		}
 		/* A video's X is its More (DESIGN.md 11.93), the picture still
 		 * under it and its sound going on, as under MENU */

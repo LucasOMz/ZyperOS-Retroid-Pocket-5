@@ -361,8 +361,9 @@ marks. Measured on an M3 against Lexend (2026-11-07): 1 ms to open the eight
 sizes, 0.5 MB more memory, and a new line of Chinese about six times
 Lexend's time the first time it is drawn, then cached like any line.
 
-Four characters no face here has are drawn as shapes, wherever they come
-from: the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
+Five characters no face here has are drawn as shapes, wherever they come
+from: the note **♪** (U+266A, and U+266B as it), which a subtitle puts at both
+ends of what is sung (11.93), and the arrows **←**, **↑**, **→** and **↓** (U+2190 to U+2193), in the
 text's color at a capital's height, as the PlayStation's faces are
 (`src/padglyph.h`, ui.c's shape marks). Lexend, the Noto cuts and Caveat
 have none, and a core's own words carry them: mGBA names its Game Boy Color
@@ -381,7 +382,9 @@ Cyrillic; a line in it draws what Caveat has not run by run, on Caveat's
 baseline, in Lexend at the size whose x-height meets it, or where it is
 Chinese or Japanese in Noto, one cut for the line's ideographs as above
 (src/ui.c, `ui_hand_face`): a song in any language is itself on the
-label, never boxes. Everything else on the tape (the times, its place,
+label, never boxes. A video's subtitles (11.93) are drawn run by run in the
+same way, in **Lexend** SemiBold with Noto at its own size and Caveat for
+Cyrillic, which no other face here has (`ui_sub_face`). Everything else on the tape (the times, its place,
 the pause's word, the print) stays Lexend.
 
 <!-- generated:type -->
@@ -663,6 +666,9 @@ its own says why beside it.
 | **video-pane** | 352 | MP4's show page: the picture beside its episodes, 16:9 |
 | **video-next** | 452 | MP4's player: the card that names the next episode |
 | **video-next-pic** | 176 | ...and its picture, 16:9 |
+| **video-sub-small** | 37 | A video's subtitles (src/ds/caption.h), Small: their letters' size |
+| **video-sub** | 49 | ...Medium, which they start at |
+| **video-sub-large** | 60 | ...and Large |
 <!-- /generated:layout -->
 
 ---
@@ -13696,10 +13702,36 @@ says "Next: 3 · Harbor Watch", or that the show or the film is finished.
 the pill says "From 18:20" with L1's **Start Over** as it opens; a place in the
 first minute is the start and says nothing.
 
-**X on a video is More:** the **Sleep Timer** (Off, 15, 30 and 60 min, End of
-Episode, or End of Film) and **Lock Screen**.
+**Subtitles** (`src/subs.h`, `src/vidsubs.h`, drawn by `src/ds/caption.h`) are
+the `.srt` files beside a video with its name (`Low Tide.srt`,
+`Low Tide.pt-BR.srt`, `Low Tide.en.forced.srt`), and the text tracks in it,
+which the player's program reads as the picture reaches them. Only the words:
+a track's own fonts, colors and places are dropped, and tracks that are
+pictures (PGS, VobSub) are not listed. They are white with a black edge in
+either theme, since what is under them is the picture: SemiBold, centered,
+**video-sub-small** 37, **video-sub** 49 (where they start) or
+**video-sub-large** 60, their last line's foot **inset** over the foot of a
+16:9 picture. The controls push them up, and the next card too. A line too
+wide for the screen is parted again with the ones beside it, but for two
+people's lines, which start with a dash.
 
-**Checks.** `check-nextcard` (when the card is up), `check-vidname` (what a name says), `check-vidwatch` (watched, next,
+**Up on a video is Subtitles**, said by a pill at the picture's top right with
+the controls: a panel of **Off**, each language in its own name with where it
+is from ("Beside the file", "In the file"), a tick at the one that is on, then
+**Size** and **Delay**, a quarter of a second a press and five seconds each
+way. A language whose letters no face here has (Arabic, Thai, Traditional
+Chinese) says "No font for it" and is not chosen. A video with none says so in
+the pill. What is chosen is kept for every video by its language and its
+title, so the next episode opens with it; the delay is the video's own. The
+**CC** mark stands by the time while they are on, and a show's page says which
+languages an episode has.
+
+**X on a video is More:** **Subtitles**, the same panel; **Audio**, the file's
+sound tracks, kept as the subtitles are; the **Sleep Timer** (Off, 15, 30 and
+60 min, End of Episode, or End of Film) and **Lock Screen**.
+
+**Checks.** `check-nextcard` (when the card is up), `check-subs` (what a file
+and a track say, and when), `check-vidname` (what a name says), `check-vidwatch` (watched, next,
 Continue Watching, too big), `check-mp4index` (the index's file), `check-mp4lib` (shows, seasons
 and films at any depth) and `check-video-pages`, the pages walked on the real
 launcher.

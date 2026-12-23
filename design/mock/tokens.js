@@ -271,7 +271,10 @@ window.ZYPER_TOKENS = {
     "video-front": 396,
     "video-pane": 352,
     "video-next": 452,
-    "video-next-pic": 176
+    "video-next-pic": 176,
+    "video-sub-small": 37,
+    "video-sub": 49,
+    "video-sub-large": 60
   },
   "motion": {
     "press": {
