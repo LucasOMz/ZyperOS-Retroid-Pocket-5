@@ -52,8 +52,8 @@
  *   an item of the second card when the other one has none in. Received is
  *   a place only a share's server writes (xfer.h's xfer_set_share).
  *
- *   never, at either end: ZyperOS, Apps, .userdata, Emulators, Developer,
- *   Save States and the states' folder, any file or folder whose name
+ *   never, at either end: ZyperOS, Apps, .userdata, Emulators, Developer and
+ *   Save States at the top of either card, the states' folder, any file or folder whose name
  *   starts with a dot, a name a card cannot keep (xfer_name_ok), a link,
  *   and anything xfer_resolve refuses. The sender refuses such a path
  *   before anything is sent; a list that names one is refused whole.
@@ -369,13 +369,19 @@ typedef enum {
 	SHN_EMPTY,      /* no file in them */
 	SHN_FAILED,     /* a folder would not be read, or no memory */
 } share_refusal;
+/* Why these paths would not be sent, by their places and names alone, SHN_NONE
+ * when they may go: how many they are, and each one's place, names and way
+ * there. No folder is read, so it answers at once; what is found inside one (a
+ * name in it, too many files, none) is share_send_paths' to say. */
+share_refusal share_paths_judge(const char *const *paths, int n);
 /* Send what is at these paths of this card: files and folders, by their
  * places (above). Each is the absolute path of a file or a folder on this
  * card (share_recv_init's folders, or the second card). A folder is walked
  * here with no link followed; dot files and dot folders, and anything that
  * is neither a file nor a folder, are left out. Only files go, and a folder
  * is made there on the way to one: a folder with no file in it, given or
- * inside one given, is not. False when a send is on its way, a path is no
+ * inside one given, is not. Every path is judged (share_paths_judge) before
+ * a folder is read. False when a send is on its way, a path is no
  * place Share sends from, or there is more than an offer holds: `why` (NULL
  * for nobody asks) says which, and nothing was sent. The send is then
  * share_send's: share_send_now, share_send_stop (after this item, or now),

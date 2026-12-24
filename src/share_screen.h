@@ -79,12 +79,45 @@ void share_send_one(app *a, int owner, const game_entry *g);
  * a Handheld): Send To for what is at these absolute paths of this card,
  * then the same pages as for games, with "items" where those say games.
  * What the engine refuses (share_send_paths: a system folder, a name the
- * other card cannot keep, too many) is said in a line. True when they went
+ * other card cannot keep, too many) is said in a line: what a path alone
+ * shows before Send To opens, what is inside a folder once a handheld is
+ * chosen. The size of it all is counted while Send To is up. True when they went
  * or go on behind the shelf. */
 bool share_send_paths_flow(app *a, const char *const *paths, int n);
 /* --share-send FILE: the paths FILE lists, one a line, sent from the home
  * as soon as it shows: for the checks */
 void share_send_file_set(const char *file);
+
+/* How a send for an app came out */
+typedef enum {
+	SHARE_APP_SENT,      /* all went: each item is on the other handheld, sent now or there already */
+	SHARE_APP_PART,      /* some went: stopped, or broken off for good, with a file of them there; or
+	                      * the other one had no room or no place for an item */
+	SHARE_APP_NONE,      /* nothing went: the player left Send To (after a Not Now or no answer the list
+	                      * is back, and they left there), or it was cancelled before a file was whole */
+	SHARE_APP_REFUSED,   /* the launcher took none of it: the list cannot be read or is empty, has more
+	                      * than SHARE_APP_PATHS or a path that is not absolute (nothing is shown); or
+	                      * the engine refused it, something moves already, File Transfer is on or there
+	                      * is no way to another handheld (the player has read why) */
+} share_app_end;
+/* The paths an app can ask for at once: as many as an offer holds items
+ * (SHARE_GAMES, share.h), so what is over it is refused before a page shows
+ * and never after the player chose a handheld. */
+#define SHARE_APP_PATHS SHARE_GAMES
+/* The same send for an app that asked the system for it: `file` holds the
+ * real absolute paths with a zero byte between them (one after the last does
+ * no harm), and is only read here. Its pages name the app and list what would
+ * go before anything moves ("Sending from Files: Trip, notes.txt and 1 more"), and
+ * nothing moves behind the shelf, since the app is what is under the pages:
+ * it comes back at an end, with the network and the cable let go as before a
+ * game. The caller has the app paused, the display the launcher's and
+ * share_start behind it. What is drawn under the panels is the shelf, or the
+ * caller's own page where it has set g_base_page (src/panel.h). */
+share_app_end share_send_app_flow(app *a, const char *app_name, const char *file);
+/* --share-send-app NAME FILE: that flow from the home as soon as it shows,
+ * its end said on stderr ("share: --share-send-app: sent", part, none,
+ * refused): for the checks */
+void share_send_app_set(const char *app_name, const char *file);
 
 /* The top bar's File Transfer mark while games move behind the shelf, with
  * how far (after xs_mark) */
@@ -124,7 +157,10 @@ bool share_shelf_due(void);
  * other lines: sending-theirs (over the other one's own network),
  * sending-one (one of them is there already),
  * still-sending-keep, still-sending-cancel, still-receiving-cancel,
- * before-game-not-now; value-sending,
+ * before-game-not-now; for an app that asked: to-list-app (one more than
+ * fits), to-looking-app (with the cable's line too, three more than fit),
+ * asking-app, still-app (on Keep Going); before the size of plain items is
+ * counted: to-list-items-count, to-list-item-one-count; value-sending,
  * value-receiving, value-waiting and value-needs-wifi only the state, for
  * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);

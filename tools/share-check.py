@@ -228,6 +228,12 @@ def stuff_a(card):
                    '.userdata/shared/.zyperos/NES', 'Odd', 'Twice A', 'Twice B', 'Nothing/in it'):
         (card / folder).mkdir(parents=True, exist_ok=True)
     put(card / 'ZyperOS/zyperos.elf', 5_000)
+    # The system's own by its name at the top: ZyperOS, a dash and more (the
+    # logs Report a Bug saves there), a folder of that kind too; and a file
+    # of the player's whose name only begins like it
+    put(card / 'zyperos-logs.tar.gz', 700)
+    put(card / 'ZyperOS-old/x.txt', 50)
+    put(card / 'zyperos notes.txt', 60)
     put(card / 'Apps/files/app.bin', 5_000)
     put(card / '.secret/key.txt', 50)
     put(card / 'Emulators/drastic/drastic', 5_000)
@@ -572,6 +578,8 @@ def plain_cases(base):
     for what, args in (
             ('the launcher', ['ZyperOS']), ('a file of the launcher', ['ZyperOS/zyperos.elf']),
             ('the launcher, in small letters', ['zyperos/zyperos.elf']), ("an app's own folder", ['Apps/files']),
+            ("the system's saved logs", ['zyperos-logs.tar.gz']), ("a folder named as the system's, a dash and more", ['ZyperOS-old']),
+            ('a file in such a folder', ['ZyperOS-old/x.txt']),
             ('a dot folder', ['.secret']), ('a dot folder in a folder', ['Trip Photos/.thumbs']),
             ('a dot file', ['Trip Photos/.DS_Store']), ('the user data', ['.userdata']),
             ("the states' folder", ['.userdata/shared/.zyperos/NES']), ('the emulators', ['Emulators/drastic']),
@@ -583,6 +591,16 @@ def plain_cases(base):
             ('one bad path among good ones', ['notes.txt', 'ZyperOS/zyperos.elf', 'Shelf'])):
         got = refused(env, a, *paths(*args))
         check(got == 'place', f'{what} is no place it sends from: {got}')
+    got = refused(env, a, *paths('zyperos notes.txt'))
+    check(got.startswith('not refused'), f"a file of the player's whose name only begins as the system's is sent: {got}")
+    # The good one first, and unreadable: a walk of it before the bad one is
+    # judged says so. As root it is read, and the check then sees nothing of it
+    locked = a / 'Locked'
+    put(locked / 'x.txt', 10)
+    locked.chmod(0)
+    got = refused(env, a, *paths('Locked', 'ZyperOS'))
+    check(got == 'place', f'every path is judged before a folder of any is read: {got}')
+    locked.chmod(0o755)
     got = refused(env, a, *paths('Odd'))
     check(got == 'name', f'a name the other card could not keep is refused: {got}')
     got = refused(env, a, *paths('Twice A/same name.txt', 'Twice B/same name.txt'))
@@ -622,6 +640,8 @@ def plain_cases(base):
             ('the emulators', ['item\tcard\tEmulators\tfolder', f('card', 'Emulators/x')]),
             ("the developer's folder", ['item\tcard\tDeveloper\tfolder', f('card', 'Developer/x')]),
             ('Save States', ['item\tcard\tSave States\tfolder', f('card', 'Save States/x')]),
+            ('the launcher by the second card', ['item\tcard2\tZyperOS\tfolder', f('card2', 'ZyperOS/zyperos.elf')]),
+            ("an app's folder on the second card", ['item\tcard2\tapps/files\tfolder', f('card2', 'apps/files/app.bin')]),
             ('the user data', ['item\tcard\t.userdata/shared\tfolder', f('card', '.userdata/shared/x')]),
             ("the states' root", ['item\tstates\tNES\tfolder', f('states', 'NES/x.state')]),
             ('Received named as a root', ['item\treceived\tx.txt\tfile', f('received', 'x.txt')]),
@@ -724,6 +744,38 @@ def plain_cases(base):
     serve.stop()
     send.stop()
 
+    print('what a send stopped halfway into its second file counts as in:')
+
+    def halves(a, b):
+        put(a / 'Two/1 first.txt', 3_000)
+        put(a / 'Two/2 big.bin', BIG)
+    a, b, serve, send = pair(base, 'halfway', [], paths('Two'), fill=halves, slow=50)
+    asked(serve)
+    serve.say('take')
+    moving(serve, send)
+    part = b / 'Received/Two/2 big.bin.part'
+    # Two of the sender's chunks there: the first is in its count by then
+    end = time.time() + 30
+    while time.time() < end and not (part.is_file() and part.stat().st_size >= 2 << 16):
+        time.sleep(0.01)
+    have = part.stat().st_size if part.is_file() else 0
+    check(2 << 16 <= have < BIG, f'the second file is on its way, {have} bytes of it there')
+    # Out of reach first: the sender says its end, then tells the other one,
+    # which does not answer. The stand-in prints the count as it first sees the
+    # end, so a part taken off only after that telling is still in it.
+    serve.say('away')
+    send.say('cancel')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    check(end and end[-1] == 'end\tstopped', f'Cancel Now ends it stopped: {end and end[-1]}')
+    row = sent_rows(send).get('Two', [''] * 3)
+    check(row[1:3] == ['left', f'3000/{BIG + 3000}'],
+          f"as it says its end, the first file's bytes alone are in: {row[1:3]}")
+    check((b / 'Received/Two/1 first.txt').is_file() and
+          sha(b / 'Received/Two/1 first.txt') == sha(a / 'Two/1 first.txt'), 'and that file is there to the byte')
+    serve.say('back')
+    serve.stop()
+    send.stop()
+
     print('names in the ten languages, and the characters a link spells another way:')
     a, b, serve, send = pair(base, 'names', [], paths(f'Music/{TEN_FOLDER}', 'Mine', 'Deep'), fill=lambda a, b: stuff_a(a))
     rows = items_of(asked(serve) or [])
@@ -771,6 +823,14 @@ def plain_cases(base):
     a, b, serve, env = pair(base, 'one', [], fill=lambda a, b: put(a2 / 'roms/psx/Crash Site.chd', 80_000), send=False)
     got = refused(env, a, f'card2={a2}', f'path={a2}')
     check(got == 'place', f"the second card's top is no item: {got}")
+    for what, rel in (
+            ('the launcher', 'ZyperOS'), ('the launcher, in small letters', 'zyperos'),
+            ("an app's own folder", 'Apps/files/data'), ('the user data', '.userdata/shared'),
+            ('the emulators', 'Emulators/drastic'), ("the developer's folder", 'Developer'),
+            ('Save States', 'Save States/NES'), ("the system's saved logs", 'zyperos-logs.tar.gz')):
+        put(a2 / rel / 'x.txt', 50)
+        got = refused(env, a, f'card2={a2}', f'path={a2}/{rel}')
+        check(got == 'place', f'{what} of a second card is no place it sends from either: {got}')
     send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', f'card2={a2}', f'path={a2}/roms/psx'], env)
     rows = items_of(asked(serve) or [])
     check(rows.get('psx') == ('new', 80_000, 'received'), f"with none in the other, it goes to Received: {rows}")

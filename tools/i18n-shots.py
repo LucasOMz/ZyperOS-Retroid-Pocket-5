@@ -858,7 +858,8 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # land), the page while
 # games move and at each end, on both handhelds, over Wi-Fi and the cable,
 # for games and for plain items, the three tiles B opens and a game's start
-# opens, what a page says when it cannot, a send of paths refused, the
+# opens, what a page says when it cannot, a send of paths refused, a send an
+# app asked for (who asks and what goes, and the tile that stays), the
 # pop-ups on the home, the shelf in pick mode, and MENU's row in each state
 for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-cable", "to-looking-cable-only",
            "to-list", "to-list-cable", "to-list-items", "to-joining", "asking", "said-no", "no-answer",
@@ -873,7 +874,8 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "needs-wifi", "wifi-first", "busy-transfer", "busy", "popup-sent", "popup-from", "popup-items",
            "no-place", "no-name", "no-twice", "no-many", "no-empty", "no-read", "busy-items",
            "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs", "sending-one",
-           "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now"):
+           "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now",
+           "to-list-items-count", "to-list-item-one-count", "to-list-app", "to-looking-app", "asking-app", "still-app"):
     EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
 # ...the shelf in pick mode: none picked, three, and what a pick says when it cannot
 for _k in ("pick-none", "pick", "pick-full", "pick-not-this", "pick-port", "pick-no-files"):

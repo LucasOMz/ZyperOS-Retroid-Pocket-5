@@ -13519,8 +13519,8 @@ sends for the Files app, and the USB-C cable has no side to choose. And
 cursor on Not Now; a row only for what moves, the rest in one quiet line;
 the pixel handheld with an arrow for Send and Receive; the pill in the top
 bar. Built, and held on a computer by the checks at the end; the receiver's own network
-and the cable wait for two handhelds, and the Files app's part is planned:
-**Not yet**, below, says which.)*
+and the cable wait for two handhelds, and an app's own part of a send is
+planned: **Not yet**, below, says which.)*
 
 Games, with their covers and videos, copied from one ZyperOS handheld to
 another: a friend's, or the player's own second one. Copies only: a game
@@ -13858,16 +13858,61 @@ is done on the sender's word:
   come back after. What a stranger on that network gets is the question,
   and Not Now.
 
-**Plain files** *(2026-12-22: the system sends for the Files app; planned,
-see Not yet)*. Files' Send to a Handheld gives the system the items the
+**Plain files** *(2026-12-22: the system sends for the Files app)*. Files' Send to a Handheld gives the system the items the
 player marked, and the system does the rest with the screens above: Send
 To, the offer, the page. An item lands where it was: one in a place File
 Transfer shows (Roms, Music, Audiobooks, Videos, Menu Music, Saves, the
 Second Card when both have one in) goes to the same place and path on the
 other card, and anything else to a folder **Received** at the card's top,
-under the item's own name. Nothing is sent from the system's own folders,
-and no state. The receiving handheld says where a file may land, as for a
-game, and a file that is there with other bytes is never replaced.
+under the item's own name. Nothing is sent from the system's own folders, on
+either card, and no state. The receiving handheld says where a file may land, as for a
+game, and a file that is there with other bytes is never replaced. The size
+of what goes is counted while Send To is up, never before it, on a thread
+behind everything as Storage measures a card (11.32): the line is "3 items"
+until it is known, then "3 items · 1.2 GB".
+
+**From an app** *(2026-12-24)*. A store app has no way to another handheld
+of its own: it asks the system with `zy_send`, and gets
+`ZY_EV_SEND_DONE` when it is over. That needs no permission of its own,
+since the pages before anything moves say who asks and what would go, and
+the player sends it, or leaves with **B**.
+
+- **Who asks and what goes** is one line, "Sending from Files: Trip, notes.txt and
+  1 more": the app's name, then the names of the files and folders in the
+  order it gave them, each the last part of its path. As many whole names as
+  the line takes stand there, and "and 1 more" counts the rest; a name is
+  never cut to let another in. Only a first name too long for any line is
+  shortened, with the dots every long name has, and an app's name has half
+  the line at most. On Send To's list it is a quiet line in **meta**
+  **text-dim** between "Looking for more" and "3 items · 1.2 GB". While
+  nobody has answered it is the last line under "Looking for a handheld",
+  and on Asking it is under what to do on the other one, over the count.
+- **Nothing moves behind an app.** The launcher's loop is the app's while it
+  runs, as it is a game's, so there is no shelf for files to move behind.
+  The page while they move stays to its end. **B** asks in the same three
+  tiles, and **Keep Going** says "This page stays while they move."; Stop
+  After This One and Cancel Now are as ever. MENU asks the same instead of
+  leaving. The power going stops the send.
+- **Four ends**, and the app is told which: all went; some went (stopped, or
+  the other one had no room or no place for an item); nothing went (the
+  player left, or cancelled before a file was whole); refused. A Not Now and
+  no answer come back to the list, as for games, and the end is the one the
+  player leaves with. Refused is the system taking none of it. A list it
+  cannot use (nothing in it, more than 48 paths, an offer's most, a path that
+  is not absolute) opens no page, and it is the app that may say so. What the
+  engine refuses is said to the player in a line, as for any plain file, and
+  so are no network and a send already on its way. The paths are judged
+  first, before Send To opens and before any folder is read: a system folder,
+  a hidden file, a name the other card cannot keep. What only reading a
+  folder shows, such a name inside it or too many files, is said once a
+  handheld is chosen.
+- **The keeper**, the program that runs the app in its box, stands between
+  the two. It turns each path the app sees into the real one, following no
+  link, and writes them to a file of its own with a zero byte between them,
+  which only it and the launcher read. It pauses the app, the launcher shows
+  these pages (`share_send_app_flow`) and says the end, and the keeper
+  removes the file and lets the app go on. The launcher trusts no path for
+  coming from there: the engine judges each one again as it sends.
 
 **The words.** The pages say "handheld", never a model, since the other one
 can be any; a handheld's own name is a name and stays as it is. The other
@@ -13898,7 +13943,10 @@ Host shots (`--share KIND`): the page `page`, `page-receive`; the pick mode
 offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
 `offer-card-more`, `offer-more` (more rows than fit), `offer-one`,
 `offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
-`offer-files-card`; the page while games move `sending`, `sending-one`,
+`offer-files-card`; plain files not counted yet `to-list-items-count`,
+`to-list-item-one-count`; for an app `to-list-app` (one more than fits),
+`to-looking-app` (three more, and the cable's line), `asking-app`,
+`still-app`; the page while games move `sending`, `sending-one`,
 `sending-held`, `sending-back`, `sending-cable`,
 `sent`, `stopped`, `receiving`, `receiving-held`, `receiving-cable`,
 `received`, `received-one`, `nothing`; the tiles `still-sending`,
@@ -13921,8 +13969,10 @@ fed end, two R36Ses. `check-share-screens`: the real launcher in desk mode
 as each end against the other's stand-in, from a game's Send to a Handheld
 to "Sent to Brick 0C11" and from the offer over the home to "1 game is in",
 the files byte for byte and the game on its shelf; an offer of games of every
-kind, what its page and the next one say; and the Share Games page with the
-pill. `check-confirm`: the offer's page with the most it lists, its rows, its
+kind, what its page and the next one say; the Share Games page with the
+pill; plain files sent and received; and a send for an app
+(`--share-send-app`): who asks and what goes before anything moves, the page
+that stays, and the ends. `check-confirm`: the offer's page with the most it lists, its rows, its
 answers and its keys one under the other in every language. `check-menus`:
 MENU's row under Sync with its values, and the details' row over Delete
 Game. The same-network way needs no handheld to try: two Simulators on one
@@ -13934,7 +13984,8 @@ cable (it has no USB), and with them the speed of each way and a second
 card that receives. A cable put back with the other end giving the power,
 which two Pixel 2s can do, gives the two other addresses, and games held
 halfway then wait: the screen does not tell the engine the new address yet.
-Plain files are planned: the launcher's entry that takes the Files app's
-items, and the offer's words for them ("Files from ..."), are not built.
-The words are English alone until the nine other languages are in, and
-their i18n shots with them.
+An app's send is built and checked from the launcher's side alone: `zy_send`
+in the app SDK and the keeper's part, which hand it the paths and tell the
+app the end, are not in yet, and the Files app has nothing to ask with until
+they are. The words of an app's send are English alone until the nine other
+languages are in.

@@ -173,7 +173,7 @@ static bool engine_up(app *a, const char *heading)
 /* ---- the pairing pages (the Link Cable's panel) ------------------------- */
 
 typedef struct {
-	const char *big, *lines[3], *code, *legend;
+	const char *big, *lines[LINKPANEL_LINES], *code, *legend;
 	bool dots;
 	const char *rows[LINKPANEL_HOSTS];
 	int nrows, sel;
@@ -181,11 +181,11 @@ typedef struct {
 
 static void page_draw_at(app *a, const char *heading, const page_view *pv, float k, bool present)
 {
-	menu_row rows[6 + LINKPANEL_HOSTS + 1];
+	menu_row rows[LINKPANEL_ROWS + LINKPANEL_HOSTS];
 	int n = 0, i;
 
 	rows[n++] = (menu_row){ pv->big, NULL, false };
-	for (i = 0; i < 3; i++) rows[n++] = (menu_row){ pv->lines[i], NULL, false };
+	for (i = 0; i < LINKPANEL_LINES; i++) rows[n++] = (menu_row){ pv->lines[i], NULL, false };
 	rows[n++] = (menu_row){ pv->dots ? "..." : NULL, NULL, false };
 	rows[n++] = (menu_row){ pv->code, NULL, false };
 	for (i = 0; i < pv->nrows && i < LINKPANEL_HOSTS; i++) rows[n++] = (menu_row){ pv->rows[i], NULL, true };

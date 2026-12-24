@@ -5,6 +5,7 @@
 
 #include "atomic.h"
 #include "card2.h"
+#include "card2io.h"
 #include "card2lib.h"
 #include "gamedel.h"
 #include "macfiles.h"
@@ -2902,4 +2903,72 @@ unsigned long long st_delete_ds_copies(const st_paths *p, const st_systems *s, i
 		closedir(d);
 	}
 	return sum;
+}
+
+/* ---- the size of some paths (Send To's) -------------------------------------- */
+
+/* Its thread is a walk's (walk_start, walk_stop); nothing else of a store's
+ * is used */
+static st_store g_sum;
+static const char *const *g_sum_paths;
+static int g_sum_n;
+static unsigned long long g_sum_bytes;    /* the thread's until walk_done */
+
+/* A file's length, or a folder's files', links never followed and dot names
+ * left out, as the engine walks one (share_send_paths) */
+static unsigned long long sum_path(const char *path, int depth)
+{
+	unsigned long long total = 0;
+	struct dirent *e;
+	struct stat st;
+	DIR *d;
+
+	if (g_sum.cancel || card2io_lstat(path, &st) != 0) return 0;
+	if (S_ISREG(st.st_mode)) return (unsigned long long)st.st_size;
+	if (!S_ISDIR(st.st_mode) || depth > 32 || !(d = card2io_opendir(path))) return 0;
+	while (!g_sum.cancel && (e = readdir(d))) {
+		char sub[PATH_MAX_ST];
+
+		if (e->d_name[0] == '.') continue;
+		if (snprintf(sub, sizeof sub, "%s/%s", path, e->d_name) < (int)sizeof sub) total += sum_path(sub, depth + 1);
+	}
+	closedir(d);
+	return total;
+}
+
+static void *sum_worker(void *arg)
+{
+	int i;
+
+	(void)arg;
+	walk_behind();
+	for (i = 0; i < g_sum_n; i++) g_sum_bytes += sum_path(g_sum_paths[i], 0);
+	walk_done(&g_sum);
+	return NULL;
+}
+
+void st_sum_start(const char *const *paths, int n)
+{
+	st_sum_stop();
+	g_sum_paths = paths;
+	g_sum_n = n;
+	g_sum_bytes = 0;
+	walk_start(&g_sum, sum_worker, NULL);
+}
+
+bool st_sum_now(unsigned long long *bytes)
+{
+	bool done;
+
+	if (!g_sum.th_on) return false;
+	pthread_mutex_lock(&g_mu);
+	done = g_sum.th_done;
+	pthread_mutex_unlock(&g_mu);
+	if (done) *bytes = g_sum_bytes;
+	return done;
+}
+
+void st_sum_stop(void)
+{
+	walk_stop(&g_sum);
 }

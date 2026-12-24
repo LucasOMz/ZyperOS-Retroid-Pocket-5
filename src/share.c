@@ -181,9 +181,11 @@ static bool item_root_ok(const char *root)
 	return false;
 }
 
-/* The folders at the card's top that Share never sends from, and never
- * takes a list that names: the system's own, the apps', the emulators' and
- * the launcher's data. In any case: a vfat card opens "zyperos" as ZyperOS. */
+/* The folders at a card's top that Share never sends from, and never takes a
+ * list that names: the system's own, the apps', the emulators' and the
+ * launcher's data. A second card's too: one that was a system card has them,
+ * and no folder of games goes by one of these names (systems.cfg). In any
+ * case: a vfat card opens "zyperos" as ZyperOS. */
 static bool top_refused(const char *rel)
 {
 	static const char *const no[] = { "ZyperOS", "Apps", ".userdata", "Emulators", "Developer", "Save States" };
@@ -191,19 +193,21 @@ static bool top_refused(const char *rel)
 
 	for (size_t i = 0; i < sizeof no / sizeof no[0]; i++)
 		if (strlen(no[i]) == n && !strncasecmp(rel, no[i], n)) return true;
-	return false;
+	/* The system's own by its name too, a file as well as a folder: ZyperOS,
+	 * a dash and more (the logs Report a Bug saves at the top) */
+	return n > 8 && !strncasecmp(rel, "zyperos-", 8);
 }
 
 /* A plain item's root and its path under it, as both ends check them: PATH
  * a plain path, empty only for a root's own folder sent whole, and never
- * one of the card's own folders */
+ * one of a card's own folders */
 static bool item_ok(const char *root, const char *path)
 {
 	bool loose = !strcmp(root, "card") || !strcmp(root, "card2");
 
 	if (!item_root_ok(root)) return false;
 	if (!*path) return !loose;
-	return plain_rel_ok(path) && !(!strcmp(root, "card") && top_refused(path));
+	return plain_rel_ok(path) && !(loose && top_refused(path));
 }
 
 /* Where a plain file lands on the other card, as a page path: in its root at
@@ -2316,6 +2320,10 @@ static void *send_run(void *arg)
 		if (!row_ok) break;
 		if (S.stop == 1) break;
 	}
+	/* Before the end is said: what a send that is over has in is whole files
+	 * alone. A screen keeps its copy as it first sees the end, and one that
+	 * was stopped halfway into a file still counted that file's part. */
+	rows_done(-1, 0);
 	pthread_mutex_lock(&S.mu);
 	S.v.cur = -1;
 	{
@@ -2329,7 +2337,6 @@ static void *send_run(void *arg)
 	snprintf(path, sizeof path, "/share/end?how=%s",
 	         S.v.stage == SS_DONE ? "done" : S.stop == 2 ? "cancel" : "stop");
 	http("POST", path, NULL, 0, -1, 0, 0, NULL, 0);
-	rows_done(-1, 0);
 out:
 	free(ans);
 	return NULL;
@@ -2625,15 +2632,31 @@ static share_refusal item_add(const char *path)
 	return SHN_NONE;
 }
 
+share_refusal share_paths_judge(const char *const *paths, int n)
+{
+	char abs[REL_MAX + 256], root[16];
+	const char *rel;
+	bool folder;
+
+	if (n <= 0 || !paths) return SHN_EMPTY;
+	if (n > SHARE_GAMES) return SHN_MANY;
+	for (int i = 0; i < n; i++) {
+		share_refusal w = item_at(paths[i], abs, sizeof abs, root, sizeof root, &rel, &folder);
+
+		if (w) return w;
+	}
+	return SHN_NONE;
+}
+
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
                       const char *const *paths, int n, share_refusal *why)
 {
 	share_refusal w = SHN_NONE;
 
 	if (S.busy) w = SHN_BUSY;
-	else if (n <= 0 || !paths || !addr) w = SHN_EMPTY;
-	else if (n > SHARE_GAMES) w = SHN_MANY;
-	else if (!send_begin(self, to_name, addr)) w = SHN_FAILED;
+	else if (!addr) w = SHN_EMPTY;
+	else w = share_paths_judge(paths, n);
+	if (!w && !send_begin(self, to_name, addr)) w = SHN_FAILED;
 	for (int i = 0; !w && i < n; i++) w = item_add(paths[i]);
 	if (!w && !S.v.nrows) w = SHN_EMPTY;
 	/* Two files for one place there (one path given twice, a folder and a

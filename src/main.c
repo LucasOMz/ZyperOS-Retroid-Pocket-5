@@ -7521,6 +7521,12 @@ int main(int argc, char *argv[])
 		/* --share-send FILE: the paths FILE lists, sent to another handheld
 		 * from the home (src/share_screen.h) */
 		else if (!strcmp(argv[i], "--share-send") && i + 1 < argc) share_send_file_set(argv[++i]);
+		/* --share-send-app NAME FILE: the same for an app of that name, a
+		 * zero byte between FILE's paths, its end said on stderr */
+		else if (!strcmp(argv[i], "--share-send-app") && i + 2 < argc) {
+			share_send_app_set(argv[i + 1], argv[i + 2]);
+			i += 2;
+		}
 		/* --share KIND: a screen of Share Games' (src/share_screen.h) */
 		else if (!strcmp(argv[i], "--share") && i + 1 < argc) {
 			share_shot_set(argv[++i]);

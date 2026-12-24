@@ -29,7 +29,15 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     launcher sends a folder and a file of its card (--share-send), which
     land in the other card's Received byte for byte; and it receives the
     same from the other one ("Files from Pixel 2 7F2A", "2 items are in")
-    into its own Received.
+    into its own Received;
+  - the same for an app (--share-send-app, as the Files app asks): Send To
+    says who asks and what would go ("Sending from Files: Trip, notes.txt"), before
+    anything moves; while they move, B's Keep Going stays on the page and
+    MENU asks the same; the end is `sent` once all is there byte for byte,
+    `none` after Not Now there and B here, and `refused`, with no page, for
+    a path that is not absolute; one that may not go is refused before Send
+    To opens and before a folder beside it is read;
+  - the size of what goes is counted while Send To is up, never before it.
 
 Every wait is for an event, never a time or a count of frames
 (tools/deskwalk.py). The launcher's own server takes one of File Transfer's
@@ -328,6 +336,8 @@ def sends_files(binary, tmp, rs, desk, sc, shots):
     try:
         check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
               f"Send To opens over the home and lists the other one ({w.state().get('screen')})")
+        said(w, lambda d: d == SIZE, f'and says what would go: {SIZE}')
+        check(counted(w), 'the size counted with the page up, not before it')
         w.press('a')
         block = serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
         rows = sc.items_of(block or [])
@@ -344,6 +354,134 @@ def sends_files(binary, tmp, rs, desk, sc, shots):
     finally:
         stop(w, sock)
         serve.stop()
+
+
+SIZE = '2 items \u00b7 68 KB'      # of ITEMS
+
+
+def counted(w):
+    """The size of what goes was counted with a page already up: the launcher
+    says it in its log as it has it"""
+    text = w.text()
+    page, size = text.find('fit: drawn: Send To'), text.find('share: what goes is 68000 bytes')
+    return 0 <= page < size
+
+
+def app_ends(w, end):
+    """The flow for an app is over, and said how"""
+    line = f'share: --share-send-app: {end}'
+    return dw.until(lambda: line in w.text() or w.proc.poll() is not None) and line in w.text()
+
+
+def sends_from_app(binary, tmp, rs, desk, sc, shots):
+    print('the launcher sends a folder and a file for an app:')
+    a, b = tmp / 'app-here', tmp / 'app-there'
+    launcher_card(a, rs, desk)
+    sc.put(a / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    items_card(a, sc)
+    sc.card_b(b)
+    # As the keeper of the app writes it: the paths, a zero byte between them
+    paths = tmp / 'app.paths'
+    paths.write_bytes(f"{a / 'Trip'}\0{a / 'notes.txt'}".encode())
+    sends = 'Sending from Files: Trip, notes.txt'
+
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    serve = sc.Proc([str(sc.SERVE), str(b), str(a / 'web'), 'Brick 0C11'], dict(os.environ, **net))
+    check(bool(serve.until(lambda l, blk: l == 'ready')), 'the other one is on its home')
+    # Slow, so there is time to take the other one out of reach on the way
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', ZYPEROS_SHARE_CHUNK_MS='2000',
+                                 **net), tmp, 'app-sent', ['--share-send-app', 'Files', str(paths)])
+    try:
+        check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              f"Send To lists the other one ({w.state().get('screen')})")
+        said(w, lambda d: d == sends, f'and says who asks and what would go: {sends}')
+        said(w, lambda d: d == SIZE, f'and how many they are, with their size: {SIZE}')
+        check(counted(w), 'counted with the page up, not before it')
+        check(not (b / 'Received').exists(), 'nothing has moved')
+        shot(w, shots, 'send-to-app')
+        w.press('a')
+        block = serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
+        check(set(sc.items_of(block or [])) == {'Trip', 'notes.txt'}, 'A: the other one is asked')
+        serve.say('take')
+        check(dw.until(lambda: w.at('Sending to Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              f"its Take Them: the page while they move ({w.state().get('screen')})")
+        # Out of reach, they wait where they are for as long as the walk asks
+        serve.say('away')
+        check(w.step('b', 'Files are still moving', 'KeepGoing'), 'B asks, on Keep Going')
+        said(w, lambda d: d == 'This page stays while they move.', 'which says that the page stays')
+        shot(w, shots, 'still-app')
+        check(w.step('a', 'Sending to Brick 0C11'), 'Keep Going: the page, still up')
+        check(w.step('menu', 'Files are still moving', 'KeepGoing'), 'MENU asks the same')
+        check(w.step('b', 'Sending to Brick 0C11'), 'and B goes back to the page')
+        check('They move behind the shelf.' not in w.drawn(), 'nothing says that they move behind the shelf')
+        serve.say('back')
+        check(dw.until(lambda: w.at('Sent to Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              f"back in reach, it ends on Sent to Brick 0C11 ({w.state().get('screen')})")
+        check('share: --share-send-app: ' not in w.text(), 'the flow is not over while its page is up')
+        w.press('b')
+        check(app_ends(w, 'sent'), 'B: the end is sent')
+        check(items_same(a, b, sc), "they are in the other card's Received byte for byte")
+        check(dw.until(lambda: w.at('systems') or w.proc.poll() is not None) and w.at('systems'), 'the home again')
+    finally:
+        stop(w, sock)
+        serve.stop()
+
+    shutil.rmtree(b / 'Received', ignore_errors=True)
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    serve = sc.Proc([str(sc.SERVE), str(b), str(a / 'web'), 'Brick 0C11'], dict(os.environ, **net))
+    check(bool(serve.until(lambda l, blk: l == 'ready')), 'again, the other one on its home')
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'app-none',
+                    ['--share-send-app', 'Files', str(paths)])
+    try:
+        check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              'Send To lists it')
+        w.press('a')
+        serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
+        check(dw.until(lambda: w.at('Send To', 'asking') or w.proc.poll() is not None) and w.proc.poll() is None,
+              'A: it is asked')
+        serve.say('no')
+        said(w, lambda d: d == 'Brick 0C11 said Not Now.', 'its Not Now is said')
+        check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              'then the list again')
+        w.press('b')
+        check(app_ends(w, 'none'), 'B: the end is none')
+        check(not (b / 'Received').exists(), 'and nothing is on the other card')
+    finally:
+        stop(w, sock)
+        serve.stop()
+
+    paths.write_bytes(f"{a / 'Trip'}\0notes.txt".encode())
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'app-refused',
+                    ['--share-send-app', 'Files', str(paths)])
+    try:
+        check(app_ends(w, 'refused'), 'a path that is not absolute: the end is refused')
+        check('Send To' not in w.drawn(), 'with no Send To page')
+    finally:
+        stop(w, sock)
+
+    # A folder that may go and cannot be read, then one that may not go: read
+    # first, it is what the launcher would say (as root it is read, and only
+    # the page and the count are held). No other handheld is there, so a Send
+    # To that opened would look for one until the walk gave up.
+    locked = a / 'Locked'
+    sc.put(locked / 'x.txt', 10)
+    locked.chmod(0)
+    paths.write_bytes(f"{locked}\0{a / 'ZyperOS'}".encode())
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'app-judged',
+                    ['--share-send-app', 'Files', str(paths)])
+    try:
+        check(app_ends(w, 'refused'), "ZyperOS's own folder after a good one: the end is refused")
+        drawn = w.drawn()
+        check(any(d.startswith('Something here cannot') for d in drawn), 'the player reads why')
+        check('Looking for a handheld' not in drawn and not any(d.startswith('Sending from Files: ') for d in drawn),
+              'with no Send To page')
+        check('A folder could not be read.' not in drawn and 'share: what goes is ' not in w.text(),
+              'and the good one was not read')
+    finally:
+        stop(w, sock)
+        locked.chmod(0o755)
 
 
 def receives_files(binary, tmp, rs, desk, sc, shots):
@@ -402,6 +540,7 @@ def main():
     receives_many(binary, tmp, rs, desk, sc, shots)
     page(binary, tmp, rs, desk, sc, shots)
     sends_files(binary, tmp, rs, desk, sc, shots)
+    sends_from_app(binary, tmp, rs, desk, sc, shots)
     receives_files(binary, tmp, rs, desk, sc, shots)
     if fails:
         print(f'check-share-screens: {len(fails)} failed (logs in {tmp})')
