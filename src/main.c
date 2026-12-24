@@ -6931,6 +6931,7 @@ void pick_launch(app *a)
 	 * the shelf may show one folder of them (src/shelfdir.h) */
 	snprintf(file, sizeof file, "%s", sys_games(&a->view[shelf])->items[game].file);
 	fprintf(stderr, "pick: %s/%s\n", a->sys.systems[shelf].folder, file);
+	add_page_leave();
 	if (a->screen == SCREEN_GAMES && shelf != was)
 		evict_far(&a->view[was], TEX_KEEP_FAR);
 	a->sys_cursor = shelf;

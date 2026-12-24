@@ -10,6 +10,8 @@ from desk's `state`:
 
 - free games alone, the tutorial not seen: START skips it, and the home is on
   Add your games, its last card; Right goes round to the first console;
+- on its page, MENU and SELECT open the home's menu and MP4, and B on them
+  comes back to the page;
 - the next start is on a console, as the tutorial is done;
 - with a game of the player's own there is no such card, and the home starts
   on the first console.
@@ -76,6 +78,18 @@ def start(base, env, tour):
         state = until(lambda: ask(sock, 'state'), lambda s: s.get('screen') == 'systems', 20)
         settle(sock)
         first = state.get('focus')
+        if first == 'ADD':
+            tap(sock, 'a')
+            settle(sock)
+            for key, what in (('menu', 'the menu'), ('select', 'MP4')):
+                # With the page still up under it, Right moves nothing
+                for k in (key, 'b', 'right'):
+                    tap(sock, k)
+                    settle(sock)
+                at = ask(sock, 'state').get('focus')
+                check(at == 'ADD', f'{key.upper()} opens {what} over the page, and B comes back to it ({at})')
+            tap(sock, 'b')
+            settle(sock)
         tap(sock, 'right')
         settle(sock)
         return first, ask(sock, 'state').get('focus')

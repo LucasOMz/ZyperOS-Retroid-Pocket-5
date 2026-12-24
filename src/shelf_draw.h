@@ -92,6 +92,7 @@ void empty_keys(app *a);
  * (src/starter.h). add_page_shot: every shelf drawn as it, for a shot. */
 void add_page(app *a, bool after);
 void add_page_shot(bool after);
+void add_page_leave(void);
 void empty_watch(app *a, bool empty);
 unsigned song_hold(const char *head, const char *body);
 void song_watch(void);

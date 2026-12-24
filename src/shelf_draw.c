@@ -1692,6 +1692,22 @@ void add_page_shot(bool after)
 	g_add_after = after;
 }
 
+/* A game picked in the page's MENU starts on its own shelf: the page is over */
+void add_page_leave(void)
+{
+	g_add_up = false;
+}
+
+/* Games of the player's own came: the page has done its work */
+static bool add_page_done(app *a)
+{
+	if (!a->running || want_quit || !own_games(a)) return false;
+	g_add_up = false;
+	empty_arrived(a);
+	empty_cheer(a);
+	return true;
+}
+
 void add_page(app *a, bool after)
 {
 	snap_off();
@@ -1709,6 +1725,15 @@ void add_page(app *a, bool after)
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
+		/* SELECT and MENU as on the empty home, and over this page. Its
+		 * MENU is the home's, whatever is under the page */
+		if (a->in.pressed[IN_SELECT] || a->in.pressed[IN_MENU]) {
+			if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+			else zyperos_menu_for(a, SCREEN_SYSTEMS);
+			if (!g_add_up || add_page_done(a)) break;
+			continue;
+		}
+		if (a->in.pressed[IN_X]) uisound_play(DS_SOUND_DENY);
 		w = a->in.pressed[IN_ACCEPT] ? EH_USB : a->in.pressed[IN_Y] ? EH_WIFI : -1;
 		if (w >= 0) eh_poll(true);
 		if (w >= 0 && !g_eh.ok[w]) {
@@ -1719,12 +1744,7 @@ void add_page(app *a, bool after)
 			 * out, and games of the player's own are what this was for */
 			g_add_up = false;
 			xfer_screen_way(a, w == EH_USB ? 1 : 0);
-			if (!a->running || want_quit) break;
-			if (own_games(a)) {
-				empty_arrived(a);
-				empty_cheer(a);
-				break;
-			}
+			if (!a->running || want_quit || add_page_done(a)) break;
 			g_add_up = true;
 		}
 		tick_tint(a);

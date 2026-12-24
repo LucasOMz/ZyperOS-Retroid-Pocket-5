@@ -13639,6 +13639,10 @@ with Zyper: **Add your games** in **title**, "From a computer or a phone." in
 ways, live with the port, as there. Back from a transfer that brought games,
 the page is gone, and Zyper cheers over the home with the count of the
 player's own.
+MENU and SELECT are the empty home's too, the home's menu and MP4, and B on
+them comes back to the page. Games that came by the menu's File Transfer end
+the page in the same way, and a game picked in the menu starts on its own
+shelf. X says no.
 
 **After the first free game**, the same page once, with **Now add your own**
 for its heading and **B** Later. It comes on the way back to the shelf from a
@@ -13658,7 +13662,7 @@ the question says so. Then "Deleting...", and what was given back. No row
 once none is left.
 
 **Motion and sound.** As the parts it is made of: **accept** on A, **back**
-on B, **deny** on a way that cannot start.
+on B, **deny** on X and on a way that cannot start.
 
 **Checks.** `check-starter-home`: the home after the tutorial, played with keys.
 `check-starter`: the list, the first start's copy, a deleted game
