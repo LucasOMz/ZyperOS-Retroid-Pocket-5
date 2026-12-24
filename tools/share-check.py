@@ -593,6 +593,38 @@ def plain_cases(base):
     serve.stop()
     send.stop()
 
+    print('what a send stopped halfway into its second file counts as in:')
+
+    def halves(a, b):
+        put(a / 'Two/1 first.txt', 3_000)
+        put(a / 'Two/2 big.bin', BIG)
+    a, b, serve, send = pair(base, 'halfway', [], paths('Two'), fill=halves, slow=50)
+    asked(serve)
+    serve.say('take')
+    moving(serve, send)
+    part = b / 'Received/Two/2 big.bin.part'
+    # Two of the sender's chunks there: the first is in its count by then
+    end = time.time() + 30
+    while time.time() < end and not (part.is_file() and part.stat().st_size >= 2 << 16):
+        time.sleep(0.01)
+    have = part.stat().st_size if part.is_file() else 0
+    check(2 << 16 <= have < BIG, f'the second file is on its way, {have} bytes of it there')
+    # Out of reach first: the sender says its end, then tells the other one,
+    # which does not answer. The stand-in prints the count as it first sees the
+    # end, so a part taken off only after that telling is still in it.
+    serve.say('away')
+    send.say('cancel')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    check(end and end[-1] == 'end\tstopped', f'Cancel Now ends it stopped: {end and end[-1]}')
+    row = sent_rows(send).get('Two', [''] * 3)
+    check(row[1:3] == ['left', f'3000/{BIG + 3000}'],
+          f"as it says its end, the first file's bytes alone are in: {row[1:3]}")
+    check((b / 'Received/Two/1 first.txt').is_file() and
+          sha(b / 'Received/Two/1 first.txt') == sha(a / 'Two/1 first.txt'), 'and that file is there to the byte')
+    serve.say('back')
+    serve.stop()
+    send.stop()
+
     print('names in the ten languages, and the characters a link spells another way:')
     a, b, serve, send = pair(base, 'names', [], paths(f'Music/{TEN_FOLDER}', 'Mine', 'Deep'), fill=lambda a, b: stuff_a(a))
     rows = items_of(asked(serve) or [])

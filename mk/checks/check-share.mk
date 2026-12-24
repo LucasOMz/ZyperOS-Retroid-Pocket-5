@@ -13,7 +13,8 @@ CHECKS += check-share
 #| top to `Received/`, judged a file at a time (new, Already here by sums, Another copy here never
 #| replaced, a file where a folder would go and a folder that is a link there never written
 #| through), No room for an item whole with nothing of it made, a cut, Stop After This and Cancel
-#| Now, names in the ten languages and with `%`, `+`, `#`, `&`, an empty file, 1024 files in one
+#| Now, a send stopped halfway into its second file counting the first one's bytes alone from the moment
+#| it says its end, names in the ten languages and with `%`, `+`, `#`, `&`, an empty file, 1024 files in one
 #| offer and 1025 or 49 items refused before it, the second card to the other's or to `Received/`;
 #| what is never sent from (ZyperOS, Apps, the user data and states, Emulators, Developer, dot
 #| folders, `..`, a link, off the card) refused by the sender and, in a list forged by the check's
