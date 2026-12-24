@@ -136,8 +136,12 @@ it = Una invia e l'altra riceve. Serve questo ZyperOS su entrambe.
 vi = Một máy gửi, máy kia nhận. Cả hai cần bản ZyperOS này.
 ko = 한 대는 보내고 한 대는 받아요. 둘 다 이 ZyperOS가 필요해요.
 
+[share.receive_wait]
+note = Under the two tiles of the Share Games page while Receive is in focus: what it does. Under Send the same place says "Pick games to send" (share.pick_none). No period.
+en = Wait for the other handheld
+
 [share.pick_none]
-note = The pill over the shelf in pick mode while no game is picked: what to do. No period.
+note = The pill over the shelf in pick mode while no game is picked, and the line under the tiles of the Share Games page while Send is in focus: what to do. No period.
 en = Pick games to send
 zh-Hans = 选择要发送的游戏
 es = Marca juegos para enviar
@@ -414,6 +418,10 @@ ja = USB-C ケーブル
 it = Cavo USB-C
 vi = Cáp USB-C
 ko = USB-C 케이블
+
+[share.way_size]
+note = Under the heading of the offer: the way the games come (first %s, "Wi-Fi", "USB-C cable") and how much would come (second %s, "1.1 GB"). No period.
+en = %s · %s
 
 [share.games_size]
 note = How many games (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page. No period.
@@ -694,6 +702,11 @@ it = Altra copia qui
 vi = Có bản khác
 ko = 다른 버전 있음
 
+[share.already_here_n]
+note = One quiet line under the rows of the offer and of the receiver's page while games move: how many of the games offered (%d) are not sent, since this handheld has them already, the same or another copy. "Others" are games, or files and folders. No period.
+en.one = %d other is already here
+en.other = %d others are already here
+
 [share.checking]
 note = A game's value in the offer while both handhelds compare their copies of it. Starts with a capital. Short.
 en = Checking
@@ -759,8 +772,12 @@ it = Per %s
 vi = Cho %s
 ko = %s용
 
+[share.bios_of]
+note = A row of the offer and of the page while games move: the BIOS file of a system that goes along, by the system's name (%s, "PlayStation"). BIOS is a name. No period.
+en = %s BIOS
+
 [share.and_more]
-note = The last row of the offer when it has more rows than fit: how many more (%d).
+note = Under the rows of the offer and of the page while games move, when there are more than fit: how many more (%d). It can be followed by " · " and share.already_here_n.
 en.one = And %d more
 en.other = And %d more
 zh-Hans = 还有 %d 项
@@ -803,6 +820,14 @@ ja = %s · そのカードの空き %s
 it = %s · %s liberi su quella scheda
 vi = %s · thẻ đó còn trống %s
 ko = %s · 그 카드 남은 공간 %s
+
+[share.free_here]
+note = Under the offer's rows, after a card's mark: the room on this handheld's card (%s, "9.8 GB"). No period.
+en = %s free here
+
+[share.card_free]
+note = The value of the offer's Card row on a handheld with two cards: the card the games go to (first %s, "System Card" or "Second Card") and the room on it (second %s, "9.8 GB"). No period.
+en = %s · %s free
 
 [share.came_cable]
 note = A line of the offer, over the line that says the room: the offer came over the USB-C cable that is in this handheld, from the handheld at its other end. USB-C is a name. One short sentence.
@@ -940,6 +965,11 @@ it = Altra copia lì
 vi = Máy kia có bản khác
 ko = 상대에 다른 버전
 
+[share.already_there_n]
+note = The same line on the sender's page: how many of the games (%d) are not sent, since the other handheld has them already. No period.
+en.one = %d other is already there
+en.other = %d others are already there
+
 [share.stayed]
 note = A game's value after a send that was stopped: this game was not sent. One word, starts with a capital.
 en = Stayed
@@ -965,6 +995,10 @@ ja = %s MB/s
 it = %s MB/s
 vi = %s MB/s
 ko = %s MB/s
+
+[share.of]
+note = The first row of the page while games move, over the bar for them all: how much is in (first %s, "766 MB") of how much comes (second %s, "1.1 GB"). No period.
+en = %s of %s
 
 [share.held_sender]
 note = The line over the button hints on the sender while the other handheld is out of reach. Two short sentences.
