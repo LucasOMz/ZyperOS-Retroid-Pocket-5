@@ -3,7 +3,12 @@
  * seconds after one. The rule alone, against a clock of its own. */
 #include "../src/latework.h"
 
+#include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 
 static int fails;
 
@@ -69,6 +74,137 @@ int main(void)
 		latework_first_frame(&w, near);
 		ck(!latework_may(&w, near + 9999u) && latework_may(&w, near + 10000u) && latework_may(&w, 20000u),
 		   "the clock's wrap changes nothing");
+	}
+
+	/* A game is its whole span, not the passes of its loop */
+	{
+		latework m = { 0 };
+
+		latework_first_frame(&m, 1000);
+		ck(latework_may(&m, 20000), "the home has stood: work may run");
+		latework_game_open(&m);
+		ck(!latework_may(&m, 20000), "a game opened: none, before its first pass");
+		latework_game(&m, 21000);
+		latework_game(&m, 25000);
+		/* The in-game menu over the paused game: no pass for a minute */
+		ck(!latework_may(&m, 85000), "the in-game menu open for a minute over a game: none");
+		latework_game(&m, 86000);
+		latework_game_close(&m, 90000);
+		ck(!latework_may(&m, 99999), "nor in the ten seconds after the game is closed");
+		ck(latework_may(&m, 100000), "ten seconds after it is closed, work may run");
+	}
+	{
+		latework s = { 0 };
+
+		latework_first_frame(&s, 1000);
+		latework_game_open(&s);
+		/* A game whose loop makes no pass here at all (run the slow way) */
+		ck(!latework_may(&s, 3600000), "a game with no pass of this loop, an hour long: none");
+		latework_game_close(&s, 3600000);
+		ck(!latework_may(&s, 3609999) && latework_may(&s, 3610000), "and ten seconds after its end");
+	}
+	{
+		latework e = { 0 };
+
+		latework_game_open(&e);
+		latework_game_close(&e, 500);
+		ck(!latework_may(&e, 999999), "a game opened and closed before the first frame starts nothing");
+		latework_first_frame(&e, 1000);
+		ck(!latework_may(&e, 10999) && latework_may(&e, 11000), "and the ten seconds are the first frame's");
+	}
+	{
+		latework o = { 0 };
+
+		latework_first_frame(&o, 1000);
+		latework_game_open(&o);
+		ck(!latework_start_over(&o, 60000), "a game opened in the first ten seconds, its menu up: the start is not over yet");
+		latework_game_close(&o, 60000);
+		ck(latework_start_over(&o, 70000), "it is over ten seconds after that game");
+		latework_game_open(&o);
+		ck(latework_start_over(&o, 70001), "and a later game does not take it back");
+	}
+
+	/* The home's mark for launch.sh: made at the first frame, nothing where
+	 * its folder is not there */
+	{
+		char dir[] = "/tmp/latework-mark.XXXXXX", mark[64], none[80];
+
+		ck(mkdtemp(dir) != NULL, "a folder for the home's mark");
+		snprintf(mark, sizeof mark, "%s/late.home", dir);
+		snprintf(none, sizeof none, "%s/no-such-folder/late.home", dir);
+		latework_home_mark(mark);
+		ck(access(mark, F_OK) == 0, "the home's mark is made");
+		latework_home_mark(mark);
+		ck(access(mark, F_OK) == 0, "and made again over itself");
+		latework_home_mark(none);
+		ck(access(none, F_OK) != 0, "nothing where its folder is not there");
+		unlink(mark); rmdir(dir);
+	}
+
+	/* A job that dies between the launcher's open and its write: a failed
+	 * write, and no SIGPIPE that ends the launcher */
+	{
+		char dir[] = "/tmp/latework-pipe.XXXXXX", fifo[64];
+		pid_t pid;
+		int st = -1;
+
+		ck(mkdtemp(dir) != NULL, "a folder for the FIFO");
+		snprintf(fifo, sizeof fifo, "%s/late", dir);
+		ck(mkfifo(fifo, 0600) == 0, "the FIFO made");
+		pid = fork();
+		if (pid == 0) {
+			/* The launcher's half, in a process of its own: the reader opens
+			 * and closes, then the write goes to nobody */
+			int rd = open(fifo, O_RDONLY | O_NONBLOCK), wr = open(fifo, O_WRONLY | O_NONBLOCK), r;
+			struct sigaction ign, old;
+
+			if (rd < 0 || wr < 0) _exit(2);
+			close(rd);
+			sigemptyset(&ign.sa_mask); ign.sa_flags = 0; ign.sa_handler = SIG_IGN;
+			sigaction(SIGPIPE, &ign, &old);
+			r = (int)write(wr, "1\n", 2);
+			sigaction(SIGPIPE, &old, NULL);
+			_exit(r == 2 ? 3 : 0);
+		}
+		ck(pid > 0 && waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0,
+		   "a write to a reader that went: an error, and the process lives");
+		unlink(fifo); rmdir(dir);
+	}
+
+	/* The device's hook: a job that waits on a FIFO takes the launcher's word;
+	 * with no FIFO or nobody reading it the launcher does not wait */
+	{
+		char dir[] = "/tmp/latework-check.XXXXXX", fifo[64], got[64];
+		pid_t pid;
+		int st = -1;
+
+		ck(mkdtemp(dir) != NULL, "a folder for the hook's FIFO");
+		snprintf(fifo, sizeof fifo, "%s/late", dir);
+		snprintf(got, sizeof got, "%s/got", dir);
+		ck(latework_hook_start(fifo) == 0, "no FIFO: nothing to start, and no wait");
+		ck(mkfifo(fifo, 0600) == 0, "the FIFO made");
+		ck(latework_hook_start(fifo) == 0, "a FIFO nobody reads: nothing to start, and no wait");
+		pid = fork();
+		if (pid == 0) {
+			/* The card's job, as launch.sh has it: one line read, then its work */
+			char line[8] = "";
+			int fd = open(fifo, O_RDONLY);
+
+			if (fd < 0 || read(fd, line, sizeof line - 1) != 2 || strcmp(line, "1\n")) _exit(1);
+			fd = open(got, O_WRONLY | O_CREAT, 0600);
+			_exit(fd < 0);
+		}
+		{
+			int r = 0, i;
+
+			/* The job is in its open by now, or a moment later */
+			for (i = 0; i < 200 && (r = latework_hook_start(fifo)) == 0; i++) usleep(5000);
+			ck(r == 1, "a job that waits takes the launcher's word");
+		}
+		ck(pid > 0 && waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0 && access(got, F_OK) == 0,
+		   "and the job ran, once it had the line");
+		ck(latework_hook_start(fifo) == 0, "a second word finds nobody: the job runs once");
+		unlink(got); unlink(fifo); rmdir(dir);
 	}
 
 	if (fails) { printf("FAIL: %d of work that can wait\n", fails); return 1; }
