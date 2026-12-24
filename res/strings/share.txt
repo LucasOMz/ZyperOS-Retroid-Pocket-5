@@ -656,7 +656,7 @@ vi = Đang tạo mạng riêng
 ko = 자체 네트워크 만드는 중
 
 [share.own_failed]
-note = Said when the Receive page could not start its own Wi-Fi network. One sentence.
+note = Said when the Receive page could not start its own Wi-Fi network. Two short sentences.
 en = The Wi-Fi network did not start. Try again.
 zh-Hans = Wi-Fi 网络未能启动。请重试。
 es = La red Wi-Fi no se inició. Inténtalo de nuevo.
@@ -1607,7 +1607,7 @@ vi = Có thứ không gửi được: thư mục riêng của ZyperOS và tệp 
 ko = 보낼 수 없는 항목이 있어요. ZyperOS 자체 폴더와 숨김 파일은 남아요.
 
 [share.no_name]
-note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. One sentence.
+note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. Two short sentences.
 en = One name here does not work on the other card. Rename that file, then send again.
 zh-Hans = 这里有个名称在对方存储卡上无法使用。请重命名那个文件，然后重新发送。
 es = Hay un nombre que no sirve en la otra tarjeta. Renombra ese archivo y envía de nuevo.
@@ -1646,7 +1646,7 @@ vi = Mỗi lần gửi tối đa %d mục và %d tệp.
 ko = 한 번에 최대 항목 %d개, 파일 %d개까지 보낼 수 있어요.
 
 [share.no_empty]
-note = Said when the folders picked to send have no file in them. One sentence.
+note = Said when the folders picked to send have no file in them. Two short sentences.
 en = These folders are empty. There is nothing to send.
 zh-Hans = 这些文件夹是空的。没有可发送的内容。
 es = Estas carpetas están vacías. No hay nada que enviar.
@@ -1659,7 +1659,7 @@ vi = Các thư mục này trống. Không có gì để gửi.
 ko = 이 폴더들은 비어 있어요. 보낼 것이 없어요.
 
 [share.no_read]
-note = Said when a folder picked to send could not be read. One sentence.
+note = Said when a folder picked to send could not be read. Two short sentences.
 en = A folder could not be read. Check the card and try again.
 zh-Hans = 有个文件夹无法读取。请检查存储卡后重试。
 es = No se pudo leer una carpeta. Revisa la tarjeta e inténtalo de nuevo.
