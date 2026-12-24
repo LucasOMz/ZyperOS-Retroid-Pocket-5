@@ -7,14 +7,16 @@ CHECKS += check-mesh
 #| runs) and the row's words for each; its status lines read (one cut anywhere, or of another shape,
 #| leaves the last one; more devices than the page keeps, a long name cut between letters); a token as
 #| a copy brings it (spaces, line ends, capitals) and what is none; one sealed by the page that the code opened (`src/meshseal.h`), and none that was changed, cut or sealed for another code; after a scan no open one; where a waiting sign-in goes, a new token refused while the known devices connect among them; a link whole or not at all, an auth key and a server of the player's own as typed; which hosts the private network
-#| carries (a listed device's address while it is up, never a name or a home's address); its interface,
+#| carries (a listed device's address while it is up, never a name or a home's address); the devices page's focus, which stays on its device when others come or go; its interface,
 #| which stays up through a lost Wi-Fi and a game, is no way to the internet; the log's line on how fast
 #| a File Transfer connection was (`src/meshspeed.c`). Its engine
 #| (`src/meshd.c`) with a stand-in for the program (`tools/mesh-fake.py`): nothing runs before a
 #| sign-in; stopped at every pass of a game and gone on after it; ended on such a Wi-Fi, turned off,
 #| signed out (told first, killed when it answers nothing, its folder gone) and at the launcher's end;
+#| a sign-out cut at any step is signed out at the next start, with nothing on the card, and a sign-in cut before it was one leaves nothing there either;
 #| not started again pass after pass when it ends by itself; no pass waits for it; no token, link, name or
-#| address on a command line or in the log; a sign-in by link stopped, done, ended and done again, at a
+#| address on a command line or in the log; the word that names the network (`mesh_network`), the same
+#| after a restart and another after each sign-in; a sign-in by link stopped, done, ended and done again, at a
 #| server of the player's own too, and out of one service at once in to the other. And both programs and the kernel's tunnel (`CONFIG_TUN`) in
 #| every image a release builds whose handheld has a way to a network and a sum for each source they are built from (`tools/mesh-image-check.py`)
 #| Where Go is there, the tests of Tailscale's program that need no source of Tailscale's (`tailnet/run_test.go`): what happens when,
