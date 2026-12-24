@@ -178,7 +178,9 @@ static bool top_refused(const char *rel)
 
 	for (size_t i = 0; i < sizeof no / sizeof no[0]; i++)
 		if (strlen(no[i]) == n && !strncasecmp(rel, no[i], n)) return true;
-	return false;
+	/* The system's own by its name too, a file as well as a folder: ZyperOS,
+	 * a dash and more (the logs Report a Bug saves at the top) */
+	return n > 8 && !strncasecmp(rel, "zyperos-", 8);
 }
 
 /* A plain item's root and its path under it, as both ends check them: PATH
