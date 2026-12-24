@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ds/hover.h"
 #include "link_screen.h"
+#include "levels.h"
+#include "boost.h"
+#include "aout_route.h"
 #include "shelf_draw.h"
 #include "sync_screen.h"
 #include "card2_shelf.h"
@@ -391,6 +394,8 @@ static void draw_systems(app *a)
 		if (videos) snprintf(vd, sizeof vd, TN(S_SHELF_VIDEOS, videos), videos);
 		snprintf(line, sizeof line, "%s%s%s%s%s", al, al[0] && bk[0] ? sep : "", bk,
 		         (al[0] || bk[0]) && vd[0] ? sep : "", vd);
+	} else if (is_add(s)) {
+		snprintf(line, sizeof line, "%s", T(S_STARTER_FROM));
 	} else {
 		/* Collections' entries are its collections: its games are counted
 		 * apart, each once (src/collect.h) */
@@ -417,7 +422,7 @@ static void draw_systems(app *a)
 	uint32_t now = g_home_phase >= 0 ? a->home.animation + (uint32_t)g_home_phase : anim_now();
 	uint32_t wait = home_draw(&a->home, a->r, a->home_layout, items,
 	                          a->sys.count, a->sys_cursor, line,
-	                          is_mp4(s) ? T(S_SHELF_OPEN_MP4)
+	                          is_mp4(s) ? T(S_SHELF_OPEN_MP4) : is_add(s) ? T(S_STARTER_SHOW)
 	                          : shots_shelf(a, a->sys_cursor) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES), now,
 	                          g_home_live || g_home_phase >= 0);
 	/* The sprite's next frame alone is a focus frame's, not a whole one */
@@ -1519,7 +1524,7 @@ bool no_games(const app *a)
 	/* The Ports shelf with PortMaster's entry alone, not installed yet, is
 	 * no game: the card still has none to play (src/pminstall.h) */
 	for (int i = 0; i < a->sys.count; i++)
-		if (!is_mp4(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
+		if (!is_mp4(&a->sys.systems[i]) && !is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
 	return true;
 }
 
@@ -1585,17 +1590,13 @@ static void eh_poll(bool force)
 	g_eh = s;
 }
 
-/* The games the home now has, Favorites and MP4 aside */
+/* The games of the player's own the home now has, Favorites and MP4 aside,
+ * and not the free ones a new card came with */
 int games_on_card(const app *a)
 {
 	int i, n = 0;
 
-	for (i = 0; i < a->sys.count; i++) {
-		const system_cfg *sc = &a->sys.systems[i];
-
-		if (is_mp4(sc) || (!sc->core[0] && !sc->folder[0])) continue;
-		n += sys_games_c(&a->view[i])->count - pm_shelf_offers(a, i);
-	}
+	for (i = 0; i < a->sys.count; i++) n += shelf_own_games(a, i);
 	return n;
 }
 
@@ -1610,13 +1611,14 @@ void cheer_zyper(SDL_Renderer *r, float cx, float cy, float h, float alpha, void
 
 /* The first games are on the card: the home stands on the first shelf of
  * them. The rescan keeps the cursor on what it was on, which with no games
- * was MP4 when the card has music (found on the Pixel 2, 2026-11-06). */
+ * was MP4 when the card has music (found on the Pixel 2, 2026-11-06), and
+ * past the shelves with the free games alone. */
 static void empty_arrived(app *a)
 {
 	for (int i = 0; i < a->sys.count; i++) {
 		const system_cfg *sc = &a->sys.systems[i];
 
-		if (is_mp4(sc) || (!sc->core[0] && !sc->folder[0]) || pm_only_offer(a, i)) continue;
+		if (shelf_own_games(a, i) <= 0) continue;
 		a->sys_cursor = i;
 		a->screen = SCREEN_SYSTEMS;
 		a->tint = sc->accent;
@@ -1681,6 +1683,63 @@ void empty_keys(app *a)
 	}
 }
 
+/* The page's words while it is up, which the shelf is drawn as (draw_shelf) */
+static bool g_add_up, g_add_after;
+
+void add_page_shot(bool after)
+{
+	g_add_up = true;
+	g_add_after = after;
+}
+
+void add_page(app *a, bool after)
+{
+	snap_off();
+	g_add_up = true;
+	g_add_after = after;
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	while (!want_quit && a->running) {
+		int w;
+
+		plat_input_poll(&a->in);
+		mp4_poll();
+		aout_apply(false);
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		levels_keys(&a->in, BOOST_HIDE);
+		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
+		w = a->in.pressed[IN_ACCEPT] ? EH_USB : a->in.pressed[IN_Y] ? EH_WIFI : -1;
+		if (w >= 0) eh_poll(true);
+		if (w >= 0 && !g_eh.ok[w]) {
+			uisound_play(DS_SOUND_DENY);
+		} else if (w >= 0) {
+			uisound_play(DS_SOUND_ACCEPT);
+			/* As from the empty home: the card is read again on the way
+			 * out, and games of the player's own are what this was for */
+			g_add_up = false;
+			xfer_screen_way(a, w == EH_USB ? 1 : 0);
+			if (!a->running || want_quit) break;
+			if (own_games(a)) {
+				empty_arrived(a);
+				empty_cheer(a);
+				break;
+			}
+			g_add_up = true;
+		}
+		tick_tint(a);
+		tick_theme(a);
+		draw_shelf(a);
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(16);
+	}
+	g_add_up = false;
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	redraw_now();
+}
+
 /* Games that come by another way - a card reader, SSH, the file manager of
  * another screen - reach the empty home too: Roms/ and every folder in it
  * are looked at every two seconds, and a change rescans. Each folder's
@@ -1737,6 +1796,15 @@ static void draw_no_games(app *a)
 	eh_draw(a->r, &g_eh, empty_zyper);
 }
 
+static void draw_add_page(SDL_Renderer *r)
+{
+	eh_head h = { T(g_add_after ? S_STARTER_NOW : S_STARTER_ADD), T(S_STARTER_FROM_PAGE),
+	              T(g_add_after ? S_UPDATE_LATER : S_UPDATE_BACK) };
+
+	eh_poll(false);
+	eh_page_draw(r, &g_eh, &h, empty_zyper);
+}
+
 /* While MENU > Storage's page is up, the shelf's place under every panel it
  * opens - a question, "Deleting...", a result - is the page's own, so the
  * question is asked over what it is about (storage_screen) */
@@ -1765,7 +1833,8 @@ void draw_shelf(app *a)
 	prime_home(a);
 	draw_background(a);
 	g_video_playing = false;           /* the Video view's, below, says otherwise */
-	if (no_games(a)) { snap_off(); draw_no_games(a); }
+	if (g_add_up) draw_add_page(a->r);
+	else if (no_games(a)) { snap_off(); draw_no_games(a); }
 	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
 	else draw_games(a);
 	draw_status(a);

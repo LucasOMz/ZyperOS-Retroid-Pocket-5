@@ -323,6 +323,77 @@ as `Licenses/menu-music-CC-BY-4.0.txt`
   CC-BY 4.0, https://opengameart.org/users/moroboshi69. From the MP3 on
   that page; made in Logic Pro.
 
+## Starter games (`res/starter/`, on a new card as `Roms/`)
+
+A new card comes with 14 free games, each on its console's shelf, so there is
+something to play at the first start. Each is its author's work under the
+license named, except where its entry says otherwise, taken from the page
+linked, which has its source code, and is not relicensed by this repository's
+license. They are plain files on the card: Delete Game, or MENU > System >
+Storage > Free Games, takes them off. `res/starter/games.txt` records, for
+each, the exact file (its size and SHA-256), its author, its license and its
+page; a game's Details says who made it, and its License row opens its notice
+(`res/starter/licenses/`, on the card as `Licenses/Free Games/`), which has
+the license's whole text and, for the GPL and the MPL, where the source of
+this exact version is. A card that already runs ZyperOS never gets them, and a
+System Update adds none.
+
+Their clips (the `video` lines) are recordings of each game, under its
+license, with no sound. Their covers (`res/starter/covers/`) are made from each game's own art: its
+author's logo or box art for Skyland and Rhythm Land, its title
+picture for Freedoom, and for the others its title, sprites and screens, put
+together as a cover. Each cover is under its game's license, with the changes
+made here: GunTneR's and µCity's are CC BY-SA 4.0, and Tobu Tobu Girl
+Deluxe's art is CC BY 4.0.
+
+- **Skyland** (Game Boy Advance) by **Evan Bowman**, MPL 2.0,
+  <https://evanbowman.itch.io/skyland>, source at
+  <https://github.com/evanbowman/skyland-beta>. On new cards with the author's
+  permission. Its title song goes out inside the game only.
+- **Annalog** (NES) by **Matthew D. Steele** (mdsteele), GPL 3.0,
+  <https://github.com/mdsteele/annalog>.
+- **GunTneR** (NES) by **Langel Bookbinder** (LoBlast), CC BY-SA 4.0,
+  <https://github.com/langel/guntner>.
+- **Super Tilt Bro.** (NES) by **sgadrat**, WTFPL,
+  <https://github.com/sgadrat/super-tilt-bro>. Its characters and music are by
+  others too: Sinbad by Zi Ye (CC BY-SA 3.0), Kiki by Tyson Tan (GPL or CC
+  BY-SA), Pepper by David Revoy (CC BY 4.0), VGSage from VideoGameSage and
+  Sunny by Matt Hughson, from Super Sunny World (no license named for these
+  two); music by Tuï and Kilirane (CC BY), Fusolis by Liam Zaffora-Reeder,
+  LemonyBard (CC BY 4.0), A Sagely Concerto by Liam Zaffora-Reeder (no license
+  named), and I Like Jump Rope and Perihelium by Ozzed, <https://ozzed.net>
+  (CC BY-SA 3.0). The author on passing the game on: "There is absolutely no
+  issue redistributing the game." (<https://itch.io/post/11601778>).
+- **Witch n' Wiz** (NES) by **Matt Hughson**, MIT,
+  <https://github.com/mhughson/mbh-A53-witchnwiz>. The edition made for the
+  2020/21 NESdev competition, not the full game sold since. Its art is by Kenneth Fejer
+  and Haller Zoltan, its music and sound effects by Tuï, and its mapper code by
+  Norill, as the game's own credits say.
+- **Fetch** (Super Nintendo) by **Tarik Caramanico**, GPL 3.0,
+  <https://github.com/tarikbc/ZyperOS/tree/main/games/fetch>. Its song is "Bop
+  It Like You Mean It" by Sean B. Moore (moroboshi69), CC BY 4.0
+  (<https://creativecommons.org/licenses/by/4.0/>),
+  <https://opengameart.org/content/bop-it-like-you-mean-it>, converted to the
+  console's sound format at 24 kHz and played softer at night. Made with
+  PVSnesLib by alekmaul (zlib and MIT), <https://github.com/alekmaul/pvsneslib>.
+- **Dragon's Castle** (Genesis) by **Sik**, zlib,
+  <https://github.com/sikthehedgehog/dragon>.
+- **Miniplanets** (Genesis) by **Sik**, zlib,
+  <https://github.com/sikthehedgehog/miniplanets>.
+- **Tobu Tobu Girl Deluxe** (Game Boy Color) by **Simon Larsen**, MIT (code) and CC BY 4.0 (art and music),
+  <https://github.com/SimonLarsen/tobutobugirl-dx>.
+- **µCity** (Game Boy Color) by **SkyLyrac**, GPL 3.0 (code) and CC BY-SA 4.0 (art and music),
+  <https://codeberg.org/SkyLyrac/ucity>.
+- **Big2Small** (Game Boy) by **Matthew D. Steele** (mdsteele), GPL 3.0,
+  <https://github.com/mdsteele/big2small>.
+- **Libbet and the Magic Floor** (Game Boy) by **Damian Yerrick**, zlib,
+  <https://github.com/pinobatch/libbet>. A port of Martin Korth's Magic Floor,
+  <https://problemkaputt.de/magicflr.htm>.
+- **Rhythm Land** (Game Boy) by **Sinusoid Studios**, MIT, with GPL 3.0 parts,
+  <https://github.com/sinusoid-studios/rhythm-land>.
+- **Freedoom: Phase 1** (Doom) by **the Freedoom project**, the Freedoom license (BSD 3-Clause),
+  <https://github.com/freedoom/freedoom>.
+
 ## Sync's engine
 
 - **Syncthing** 2.2.0 (MPL-2.0), https://syncthing.net: MENU > Connections >

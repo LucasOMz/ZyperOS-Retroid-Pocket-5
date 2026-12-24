@@ -41,17 +41,17 @@ vi = Cắm vào máy tính
 ko = 컴퓨터에 연결
 
 [emptyhome.choose_xfer]
-note = Step 2 on the Pixel 2: the computer brings up three tiles; choose the File Transfer one (xfer.tile_file_transfer). tight: a step has about 380 units.
-en = Choose File Transfer
-zh-Hans = 选择文件传输
-es = Elige Transferir archivos
-pt-BR = Escolha Transferir arquivos
-fr = Choisissez Transfert
-de = Dateiübertragung wählen
-ja = ファイル転送を選択
-it = Scegli Trasferisci file
-vi = Chọn Truyền tệp
-ko = 파일 전송 선택
+note = Step 2 on a port that asks first (the Pixel 2, the R36S): the question's tiles; choose the one named xfer.mode_portal, by that name in every language. tight: a step has about 380 units.
+en = Choose Web Portal
+zh-Hans = 选择网页门户
+es = Elige Portal web
+pt-BR = Escolha Portal web
+fr = Choisissez Portail web
+de = Webportal wählen
+ja = ウェブポータルを選択
+it = Scegli Portale web
+vi = Chọn Cổng web
+ko = 웹 포털 선택
 
 [emptyhome.press_a]
 note = Step 2 elsewhere: press the A button. tight.

@@ -500,6 +500,8 @@ void core_game_step(const system_cfg *s, const char *file, int d, char *out, int
 void premap_home_changed(void);
 void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
+/* The home's last card, Add your games (src/starter.h): no system, no games */
+bool is_add(const system_cfg *s);
 void gm_quit(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */

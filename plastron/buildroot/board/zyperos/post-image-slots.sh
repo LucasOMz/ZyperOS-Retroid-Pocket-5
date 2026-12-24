@@ -54,6 +54,26 @@ echo "post-image-slots: rootfs.squashfs $(( ROOT_BYTES / 1048576 )) MB of the $S
 VERSION=$(sed -n 's/^version //p' "$TARGET_DIR/etc/zyperos/system" 2>/dev/null || true)
 printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=%s\nb=-\n' "${VERSION:--}" > "$BINARIES_DIR/bootstate.txt"
 
+# Root B's content on a new card: the free games it comes with (ZyperOS's
+# mk/starter.sh), which its first start copies onto the games partition
+# (zyperos.init). Nothing boots from it, bootstate's b=- says it holds no
+# system, and the first System Update writes over it, so no update carries
+# the games. Not compressed: the slot has the room, and the released image's
+# xz packs plain files better than packed ones.
+# Its header still names a compressor, and a kernel refuses the mount for one
+# it was built without: LZ4, the root's own (BR2_TARGET_ROOTFS_SQUASHFS4_LZ4),
+# which every board's kernel has; mksquashfs's own choice, zlib, QEMU's has
+# not.
+STARTER=$(mktemp -d)
+VENDOR_DIR=${ZYPEROS_VENDOR_DIR:-/zyperos-vendor} sh "${ZYPEROS_SRC_DIR:-/zyperos}/mk/starter.sh" "$STARTER/games"
+find "$STARTER/games" -exec touch -h -d "@${SOURCE_DATE_EPOCH:-1791936000}" {} +
+rm -f "$BINARIES_DIR/starter.squashfs"
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1791936000} "$HOST_DIR/bin/mksquashfs" "$STARTER/games" \
+	"$BINARIES_DIR/starter.squashfs" -noappend -all-root -no-progress -quiet \
+	-comp lz4 -noI -noD -noF -noX
+rm -r "$STARTER"
+echo "post-image-slots: starter.squashfs $(( $(stat -c %s "$BINARIES_DIR/starter.squashfs") / 1048576 )) MB in root B"
+
 support/scripts/genimage.sh -c "$BOARD_DIR/genimage.cfg"
 
 # The boot partition as written: the boot.scr just made, a script for the

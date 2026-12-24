@@ -165,6 +165,13 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 	        gr_follow(folder, tag, file, name, plan->new_file, plan->new_name));
 	/* and its lines in the collections (src/collect.h) */
 	fprintf(stderr, "rename: %d collection%s\n", coll_follow(folder, file, plan->new_file), "s followed");
+	/* and the free games' list: renamed, it is still one (src/starter.h) */
+	{
+		char list[LIB_PATH];
+
+		snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
+		if (!g->card && starter_rename(list, folder, file, plan->new_file)) starter_read(list, P_ROMS);
+	}
 	shelf_rename_game(a, tag, file, plan->new_file, plan->new_name);
 	/* On Favorites, the game where its copy went */
 	{

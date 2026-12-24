@@ -645,6 +645,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	for (i = 0; g_logs_app && i < g_logs_app->sys.count; i++) {
 		const system_cfg *sc = &g_logs_app->sys.systems[i];
 
+		if (is_add(sc)) continue;
 		if (is_mp4(sc))
 			ABOUT("  %-22s %d albums, %d books, %d tracks\n", sc->name,
 			      ml_count(&g_mp4, false), ml_count(&g_mp4, true), g_mp4.ntracks);

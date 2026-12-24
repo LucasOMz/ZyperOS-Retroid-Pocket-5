@@ -2327,6 +2327,9 @@ void home_items(const app *a, home_item *items)
 {
 	for (int i = 0; i < a->sys.count; i++)
 		items[i] = (home_item){ a->sys.systems[i].tag, a->sys.systems[i].name, a->sys.systems[i].accent };
+	/* Add your games is the launcher's own, named in the language that is on */
+	for (int i = 0; i < a->sys.count; i++)
+		if (is_add(&a->sys.systems[i])) items[i].name = T(S_STARTER_ADD);
 }
 void prime_home(app *a)
 {
@@ -7729,6 +7732,10 @@ int main(int argc, char *argv[])
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
 			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
+			/* The same ways as Add your games' page, or the one after the
+			 * first free game (src/starter.h) */
+			if (strstr(w, ",add")) add_page_shot(false);
+			if (strstr(w, ",after")) add_page_shot(true);
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
@@ -9371,6 +9378,12 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A new card's home, after the tutorial, starts on Add your games
+	 * (DESIGN.md 11.88): with free games alone on it, how the player's own
+	 * get there comes first. This start only; the next is where they left. */
+	if (!a.resume_menu && !shot_path && tour_wanted(db_dev()))
+		for (int i = 0; i < a.sys.count; i++)
+			if (is_add(&a.sys.systems[i])) a.sys_cursor = i;
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));

@@ -221,6 +221,11 @@ keyhint.by_game
 keyhint.window
 keyhint.by_system
 
+# starter: no shot draws it yet
+starter.row_caption.one  # one free game left; the form for more, a digit longer, is drawn (starter-storage)
+starter.delete_ask.one  # one free game left; the form for more is drawn (ask-storage-free-games)
+starter.delete_ask_sync.one  # as starter.delete_ask.one (ask-storage-free-games-sync)
+
 # tour: no shot draws it yet
 tour.lang.hello
 

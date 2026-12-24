@@ -2279,8 +2279,9 @@ static void what_scrolls(void)
  * of the card's has none, and the rows below are such an entry's until
  * info_file_rows. */
 /* Every row of a scraped game but Rename, Buttons, Add to Collection, Core,
- * File, Discs and Card: GI_MAX less those seven */
-#define INFO_FULL (GI_MAX - 7)
+ * File, Discs and Card: a player's game has GI_MAX less one at most, as a free
+ * one has two rows more and no Discs */
+#define INFO_FULL (GI_MAX - 1 - 7)
 
 static void info_rows(void)
 {
@@ -2444,7 +2445,7 @@ static void info_rows(void)
 		menu_glyph_value(30, "Second Card (out)", rg.card, sizeof rg.card);
 		rn = gi_rows(rr, &rg, true);
 		printf("game info, a game that can be renamed:\n");
-		ck(rn == GI_MAX, "every row at once fits GI_MAX");
+		ck(rn == GI_MAX - 1, "every row at once fits GI_MAX");
 		for (j = 0; j < rn && strcmp(rr[j].label, "Rename"); j++) {}
 		ck(j == rn - 2 && rr[j].live && !rr[j].value, "Rename, live, just above Delete Game");
 		ck(!strcmp(rr[rn - 1].label, "Delete Game"), "and Delete Game still last");
@@ -2459,7 +2460,7 @@ static void info_rows(void)
 		rg.card[0] = '\0';
 		rn = gi_rows(rr, &rg, true);
 		for (j = 0; j < rn && strcmp(rr[j].label, "Card"); j++) {}
-		ck(rn == GI_MAX - 1 && j == rn, "no Card row where it has no card to say");
+		ck(rn == GI_MAX - 2 && j == rn, "no Card row where it has no card to say");
 		for (j = 0; j < rn && strcmp(rr[j].label, "Favorite"); j++) {}
 		ck(j + 1 < rn && !strcmp(rr[j + 1].label, "Add to Collection") && rr[j + 1].live &&
 		   !strcmp(val(&rr[j + 1]), "In 2"), "Add to Collection right after Favorite, live, its count");
@@ -2470,6 +2471,20 @@ static void info_rows(void)
 		rn = gi_rows(rr, &rg, true);
 		for (j = 0; j < rn && strcmp(rr[j].label, "Add to Collection"); j++) {}
 		ck(j < rn && !rr[j].value, "in none: no value");
+		/* A free game a new card came with: who made it, and its license,
+		 * whose notice A opens where the card has it */
+		rg.discs[0] = '\0';
+		menu_glyph_value(30, "System Card", rg.card, sizeof rg.card);
+		snprintf(rg.free_by, sizeof rg.free_by, "mdsteele");
+		snprintf(rg.free_license, sizeof rg.free_license, "GPL-3.0");
+		rn = gi_rows(rr, &rg, true);
+		ck(rn == GI_MAX, "a free game's every row fits GI_MAX");
+		for (j = 0; j < rn && strcmp(rr[j].label, "Free Game By"); j++) {}
+		ck(j + 1 < rn && !strcmp(rr[j + 1].label, "License") && !strcmp(val(&rr[j + 1]), "GPL-3.0") &&
+		   !rr[j + 1].live, "its license under who made it, a fact with no notice on the card");
+		rg.free_notice = true;
+		rn = gi_rows(rr, &rg, true);
+		ck(j + 1 < rn && rr[j + 1].live, "live with one");
 	}
 }
 

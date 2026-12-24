@@ -42,6 +42,11 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 		out[n++] = (menu_row){ T(S_GAMEMENU_YEAR),  gi->year,  false };
 	if (gi->scraped && gi->genre[0])
 		out[n++] = (menu_row){ T(S_GAMEMENU_GENRE), gi->genre, false };
+	/* One of the free games a new card came with says who made it */
+	if (gi->free_by[0])
+		out[n++] = (menu_row){ T(S_STARTER_BY), gi->free_by, false };
+	if (gi->free_license[0])
+		out[n++] = (menu_row){ T(S_STARTER_LICENSE), gi->free_license, gi->free_notice };
 	/* The core, where the shelf offers more than one (1.0.7): the game's
 	 * own, or the shelf's said as the shelf's, stepped here since
 	 * 2026-11-27 (Left, Right or A: the shelf's, then each core) */

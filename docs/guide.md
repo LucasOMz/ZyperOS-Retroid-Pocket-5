@@ -1227,6 +1227,19 @@ is the collection's own (see [Collections](#collections)). The rest is about one
 console, and a game there takes its console's Display wherever it was
 started from.
 
+### Free games
+
+A new card comes with a few free games, each on its console's shelf, so there is something to play at the first start.
+Each was made by its author and is shared under an open license; a game's Details says who made it, and A on its **License** row shows the license and where the source is. The whole texts are on the card, in `Licenses/Free Games/`.
+
+While they are the only games on the card, the home's last card is **Add your games**: A shows the two ways to add your own, from a computer or a phone.
+The home starts on it once, right after the tutorial.
+The same page comes once after the first free game you play.
+The card goes when your first game arrives.
+
+They are plain files in `Roms/`, so Delete Game takes one off, and **MENU > System > Storage > Free Games** deletes them all together, with their saves. Your own games stay, even one with the same name.
+Deleted, they do not come back. A System Update adds none, and a card that already runs ZyperOS never gets them.
+
 ### Collections
 
 A collection is a list of games of your own, from any system: couch games, RPGs to finish, the
@@ -1785,7 +1798,7 @@ outside its subnet, get no answer.
 
 Leaving the screen rescans the shelf, so games that arrived are on it.
 
-A card with no games on it opens on the two ways to add them, side by side:
+A new card comes with a few [free games](#free-games). A card with no games on it opens on the two ways to add them, side by side:
 **A** starts USB File Transfer and **Y** Wi-Fi File Transfer. On the Pixel 2
 the cable and the Wi-Fi adapter use the same port, so the way that cannot
 start now is dimmed and says why, and lights up as you plug in or unplug.
@@ -1803,7 +1816,7 @@ shows them, and Zyper cheers.
 
 The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works with a Mac, Linux, or Windows 11; Windows 10 has no driver for this kind of connection.
 
-1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
+1. Plug the device into the computer with a USB cable, and choose **Web Portal**. Or open **MENU > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
 2. Open `http://zyperos.local`, or the address on the File Transfer page, in a browser on that computer, and type the PIN. On Windows, use the address if the name does not open. With two handhelds on the computer, use each one's address or own name.
 3. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen, or, with the transfer behind the shelf, a moment after they arrive.
 
@@ -1921,7 +1934,7 @@ On the Pixel 2 and the TrimUI Brick the USB port only charges until you say
 otherwise. On the Brick, a computer sees no device at first (for up to 3
 seconds as the cable goes in, while it tells a computer from a charger). On
 the Pixel 2, it sees a network adapter, GKD Pixel 2, as soon as the cable
-goes in, with nothing on it until you choose File Transfer: that adapter is
+goes in, with nothing on it until you choose Web Portal: that adapter is
 how another ZyperOS handheld that powers the Pixel 2 knows it
 ([Link Cable](#link-cable)), so the Pixel 2 asks nothing then, and asks a
 computer once the computer has set the adapter up, about a second after the
@@ -3329,6 +3342,6 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
   </tr>
 </table>
 
-<sub>The shots show real box art to show what the Scraper does. The games and their art belong to their owners: ZyperOS comes with no games and no art.</sub>
+<sub>The shots show real box art to show what the Scraper does. The games and their art belong to their owners: a new card comes with a few [free games](#free-games) by their authors, and with no other game and no art.</sub>
 
 </div>

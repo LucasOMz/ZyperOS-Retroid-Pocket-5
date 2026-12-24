@@ -73,7 +73,7 @@ static void ctl_find(app *a, const char *folder, const char *file, int *si, int 
 
 	*gi = -1;
 	for (i = 0; i < n; i++)
-		folders[i] = a->view[i].owner || is_mp4(&a->sys.systems[i]) ? NULL
+		folders[i] = a->view[i].owner || is_mp4(&a->sys.systems[i]) || is_add(&a->sys.systems[i]) ? NULL
 		                                                             : a->sys.systems[i].folder;
 	if ((*si = ctl_find_system(folder, folders, n)) < 0) return;
 	l = sys_games(&a->view[*si]);

@@ -96,7 +96,7 @@ const char *gm_pak_other(const char *value);           /* the one it steps to */
 const char *gm_pak_name(const char *value);            /* "Rumble Pak" ... */
 void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 
-#define GI_MAX 14         /* eight facts at most, Favorite, Add to Collection, Buttons and three actions;
+#define GI_MAX 15         /* nine facts at most, Favorite, Add to Collection, Buttons and three actions;
                            * PortMaster's page, with no scraped fact, has its own two in their room */
 
 /* The genre line, from the scrape. Sized from the card rather than guessed:
@@ -173,6 +173,13 @@ typedef struct {
 	 * told from another (DESIGN.md 11.69); "" for an entry that is no file
 	 * on the card (Install PortMaster, Splore), which has no File row */
 	char  file[LIB_PATH + 1];
+	/* Who made it, for a free game a new card came with (src/starter.h);
+	 * "" for every other, which has no such row */
+	char  free_by[64];
+	/* Its license's name ("GPL-3.0"), and whether the card has its notice,
+	 * which A on the row opens */
+	char  free_license[64];
+	bool  free_notice;
 	/* How many discs it is (lib_discs), "3", as the Discs fact under File;
 	 * "" for a game of one disc or none, which has no such row */
 	char  discs[12];

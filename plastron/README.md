@@ -277,7 +277,7 @@ development build, Developer (SSH). A development build keeps Developer Mode
 on the card as `.userdata/pixel2/developer` ("1" or "0"), which `S40usbgadget`
 reads at boot; a release build never binds at boot and ignores the file.
 
-In a release build, choose File Transfer (or open USB File Transfer on the
+In a release build, choose Web Portal (or open USB File Transfer on the
 handheld) and `ssh root@zyperos.local`, or the address on the File Transfer
 page, with the PIN it shows; `ssh-copy-id` saves a
 key on the card for later. SSH stops when the screen closes.

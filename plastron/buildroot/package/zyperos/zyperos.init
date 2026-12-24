@@ -106,6 +106,78 @@ setup_end() {
 	cpu_was=
 }
 
+# The free games a new card comes with (ZyperOS's res/starter), which wait in
+# its empty second system slot, root B, as a squashfs (post-image-slots.sh).
+# Only for a card that has never had anything on it: no Roms folder and no
+# settings yet (launch.sh makes .userdata/shared at every card's first run;
+# .userdata alone can be crashlog's or datapart's report, written before
+# this). That is written down first (STARTER_DUE), so a copy cut short is
+# done again at the next start, though Roms is there by then. A System
+# Update writes its system over root B, so none ever brings them.
+#
+# starter_find mounts root B when they are due, before the splash measures the
+# copy, which counts STARTER with ZyperOS's own files. starter_copy puts them
+# on the card, their list last, which is how the launcher knows them. One that
+# fails (no room, a card that can't be written) takes back what it copied and
+# is not due again: launch.sh is about to be there, and a copy due on a card
+# in use would bring back deleted games.
+STARTER=/run/starter
+STARTER_DUE=$CARD/.plastron/starter-due
+SYSTEM_FILE=/etc/zyperos/system
+
+# The device root B is on: partition part-root-b of the card $CARD is on
+starter_dev() {
+	local dev rest mnt n=
+	while read -r dev mnt rest; do
+		[ "$mnt" = "$CARD" ] && break
+		dev=
+	done < "${MOUNTS:-/proc/mounts}"
+	[ -n "$dev" ] || return 1
+	while read -r rest mnt; do
+		[ "$rest" = part-root-b ] && n=$mnt
+	done < "$SYSTEM_FILE"
+	[ -n "$n" ] || return 1
+	echo "${dev%[0-9]}$n"
+}
+
+starter_find() {
+	local dev
+	if [ ! -e "$STARTER_DUE" ]; then
+		[ -e "$CARD/Roms" ] || [ -e "$CARD/.userdata/shared" ] && return 1
+		mkdir -p "$CARD/.plastron" && : > "$STARTER_DUE" || return 1
+		sync
+	fi
+	dev=$(starter_dev) && mkdir -p "$STARTER" &&
+		mount -t squashfs -o ro "$dev" "$STARTER" 2> /dev/null &&
+		[ -f "$STARTER/starter.txt" ] && return 0
+	umount "$STARTER" 2> /dev/null
+	rm -f "$STARTER_DUE"
+	echo "zyperos: no starter games in this card's second slot" > "${KMSG:-/dev/kmsg}"
+	return 1
+}
+
+starter_copy() {
+	local ok= kind folder file rest
+	setup_mark "copying the starter games"
+	mkdir -p "$CARD/.userdata/shared" &&
+		cp -R "$STARTER/Licenses" "$CARD/" &&
+		cp -R "$STARTER/Roms" "$CARD/" && sync &&
+		cp "$STARTER/starter.txt" "$CARD/.userdata/shared/starter.txt" && ok=1
+	[ -n "$ok" ] || rm -f "$CARD/.userdata/shared/starter.txt"
+	[ -n "$ok" ] || while IFS='|' read -r kind folder file rest; do
+		case $kind in
+		game) rm -f "$CARD/Roms/$folder/$file" "$CARD/Roms/$folder/.media/${file%.*}.png" ;;
+		video) rm -f "$CARD/Roms/$folder/.media/$file" ;;
+		esac
+	done < "$STARTER/starter.txt"
+	[ -n "$ok" ] || rm -rf "$CARD/Licenses/Free Games"
+	umount "$STARTER" 2> /dev/null
+	sync
+	rm -f "$STARTER_DUE"
+	[ -n "$ok" ] || { echo "zyperos: couldn't copy the starter games" > "${KMSG:-/dev/kmsg}"; return 1; }
+	echo "zyperos: starter games copied onto the card" > "${KMSG:-/dev/kmsg}"
+}
+
 # A new card's copy, or one cut short: there is no launch.sh to keep. Only
 # ever adds: ZyperOS keeps its own state in ZyperOS/ (where it was, what
 # was playing), and the Roms, Bios and Saves folders may already hold the
@@ -115,6 +187,8 @@ setup_end() {
 # which launch.sh sources, is copied with the rest before it, so a card with
 # launch.sh has its device.sh too.
 seed() {
+	local starter=
+	[ "${1:-setup}" = setup ] && starter_find && starter=1
 	splash_copy "${1:-setup}"
 	mkdir -p "$CARD/ZyperOS" || return 1
 	setup_mark "copying ZyperOS/"
@@ -128,6 +202,7 @@ seed() {
 		[ "${d##*/}" = ZyperOS ] && continue
 		cp -R "$d" "$CARD/" || return 1
 	done
+	[ -n "$starter" ] && starter_copy
 	setup_mark "copied; writing it all to the card (sync)"
 	retired
 	sync

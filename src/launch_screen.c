@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "launch_screen.h"
+#include "shelf_draw.h"
 #include "sync_screen.h"
 #include "syncd.h"
 #include "loadstate.h"
@@ -1023,9 +1024,10 @@ void launch(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
 	const system_cfg *s;
-	char own[CFG_STR];
+	char own[CFG_STR], tag[sizeof s->tag], file[LIB_PATH];
 	core_loan loan;
-	bool swap;
+	long before = 0, after = 0, last;
+	bool swap, starter;
 	int o;
 
 	if (v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) {
@@ -1037,6 +1039,10 @@ void launch(app *a)
 	if (card2_shelf_deny(&v->list.items[v->cursor])) return;
 	o = shelf_owner(a, a->sys_cursor, v->cursor);
 	s = &a->sys.systems[o];
+	starter = shelf_starter(a, o, &v->list.items[v->cursor]) != NULL;
+	snprintf(tag, sizeof tag, "%s", s->tag);
+	snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
+	stats_lookup(tag, file, &before, &last);
 	swap = !g_launch_core_named && core_game_get(s, v->list.items[v->cursor].file, own, sizeof own) &&
 	       strcmp(own, s->core);
 	if (swap) {
@@ -1046,6 +1052,14 @@ void launch(app *a)
 	}
 	launch_on(a);
 	if (swap) core_return(a, &loan);
+	/* Back from the first free game a new card came with, once: how to add
+	 * the player's own (src/starter.h). Only where it was played, and never
+	 * where there are games of theirs already. */
+	if (starter && a->running && !want_quit && !own_games(a) && !db_get_int(db_dev(), "starter.after", 0) &&
+	    stats_lookup(tag, file, &after, &last) && after > before) {
+		db_set_int(db_dev(), "starter.after", 1);
+		add_page(a, true);
+	}
 }
 /* A resume the start does not hand Diatom (another language, another
  * core, another BIOS, another battery save) is kept, its picture with it:

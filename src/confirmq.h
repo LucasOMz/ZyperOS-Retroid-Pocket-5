@@ -43,6 +43,8 @@ typedef enum {
 	CQ_STORE_MEDIA_FOLDER,   /* an album, a book, a folder of videos */
 	CQ_STORE_MEDIA_FILE,     /* a song, a book, a video */
 	CQ_STORE_ORPHAN_PORT,    /* a port folder whose script is not on the card */
+	CQ_STORE_FREE,           /* Storage's Free Games */
+	CQ_STORE_FREE_SYNC,      /* ...while Sync is on: their saves stay */
 	CQ_GAME_DELETE,          /* Delete Game */
 	CQ_PORT_DELETE,          /* Delete Game on a PortMaster port */
 	CQ_ROLLBACK,             /* System Update's Roll Back */

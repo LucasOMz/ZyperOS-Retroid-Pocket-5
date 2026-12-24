@@ -128,7 +128,7 @@ On the handheld, **MENU > About > Report a Bug** opens the Board on your phone w
 </table>
 
 <a href="https://zyperos.com/zyperos-tour.mp4"><img src="res/readme/tour-poster.jpg" width="480" alt="Watch the ZyperOS 1.1.2 tour: its nine handhelds in pixel art on two shelves, each showing the ZyperOS home"></a><br>
-<sub>The 1.1.2 tour, and the <a href="https://zyperos.com/#tour">current screens</a> on zyperos.com. The shots show real box art to show what the Scraper does: the games and their art belong to their owners, and ZyperOS comes with no games and no art.</sub>
+<sub>The 1.1.2 tour, and the <a href="https://zyperos.com/#tour">current screens</a> on zyperos.com. The shots show real box art to show what the Scraper does: the games and their art belong to their owners. A new card comes with a few free games by their authors (<a href="THIRD-PARTY-LICENSES.md#starter-games-resstarter-on-a-new-card-as-roms">credits</a>), and with no other game and no art.</sub>
 
 </div>
 

@@ -119,6 +119,14 @@ Its two poses, 400 ms each, fire the camera's flash.
 /usr/bin/python3 design/systems/original/placeholders/screenshots-card.py design/systems/original/animations
 ```
 
+Add your games (`ADD`), the home's last card while a new card's free games are the only ones, is another, made the same way.
+`placeholders/add-card.py` draws it on the same grid: a cartridge, ZyperOS's lime disc with a plus over its corner, and two lime sparkles.
+It does not move.
+
+```sh
+/usr/bin/python3 design/systems/original/placeholders/add-card.py design/systems/original/animations
+```
+
 The SG-1000 (`SG1000`) is the last.
 `placeholders/sg1000.py` draws it with Python and Pillow, pixel by pixel on a 128-pixel grid, from simple shapes.
 It uses no image generation, no other artist's work, and no photograph.

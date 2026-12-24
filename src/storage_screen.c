@@ -53,7 +53,7 @@
 
 enum {
 	SR_ART, SR_STATES, SR_DSCOPIES, SR_SYSTEM, SR_VIDEOS, SR_MUSIC, SR_BOOKS, SR_BIOS, SR_ZYPEROS,
-	SR_OTHER, SR_SNAPS, SR_GAME, SR_ORPHAN, SR_REST, SR_MEDIA, SR_BGM,
+	SR_OTHER, SR_FREE, SR_SNAPS, SR_GAME, SR_ORPHAN, SR_REST, SR_MEDIA, SR_BGM,
 	/* The second card's own rows (DESIGN.md 11.32) */
 	SR_C2_USE, SR_C2_PM, SR_C2_EJECT, SR_C2_BOTH, SR_C2_UNREAD, SR_C2_REPAIR
 };
@@ -437,6 +437,12 @@ static unsigned long long store_row_bytes(store_view *v, int kind, int index)
 	case SR_BIOS:    return c->bios;
 	case SR_ZYPEROS: return store_zyperos(c);
 	case SR_OTHER:   return store_other(c);
+	case SR_FREE: {
+		unsigned long long b = 0;
+
+		for (int i = 0; i < starter_count(); i++) b += starter_at(i)->bytes;
+		return b;
+	}
 	default:         return 0;
 	}
 }
@@ -657,6 +663,7 @@ static void store_row_look(store_view *v, sp_row *r)
 	case SR_BIOS:    r->name = T(S_STORAGE_BIOS);   r->icon = SP_ICON_TEX; r->tex = store_tex(v, STORE_ART_BIOS); break;
 	case SR_ZYPEROS: r->name = T(S_STORAGE_CAT_ZYPEROS); r->icon = SP_ICON_ZYPER; break;
 	case SR_OTHER:   r->name = T(S_STORAGE_CAT_OTHER); r->icon = SP_ICON_TEX; r->tex = store_tex(v, "FOLDER"); break;
+	case SR_FREE:    r->name = T(S_STARTER_ROW); r->icon = SP_ICON_NONE; break;
 	case SR_SNAPS:   r->name = T(S_STORAGE_DELETE_SNAPS); r->icon = SP_ICON_NONE; break;
 	case SR_C2_USE:  r->name = T(S_STORAGE_CARD2_USE); r->icon = SP_ICON_NONE; break;
 	case SR_C2_PM:   r->name = T(S_STORAGE_CARD2_PM); r->icon = SP_ICON_NONE; break;
@@ -724,6 +731,9 @@ static void store_caption(store_view *v, sp_row *r)
 	case SR_OTHER:
 		snprintf(r->caption, sizeof r->caption, "%s",
 		         T(v->card == STORE_SECOND ? S_STORAGE_CARD2_OTHER_CAPTION : S_STORAGE_OTHER_CAPTION));
+		break;
+	case SR_FREE:
+		snprintf(r->caption, sizeof r->caption, TN(S_STARTER_ROW_CAPTION, starter_count()), starter_count());
 		break;
 	case SR_C2_USE:
 		snprintf(r->caption, sizeof r->caption, "%s",
@@ -1020,6 +1030,18 @@ static void store_rows(store_view *v)
 			store_row_look(v, r);
 		}
 		free(it);
+		/* The free games a new card came with, all of them at once, after
+		 * a rule: they are in their systems' rows above too */
+		if (starter_count() > 0) {
+			sp_row *r;
+
+			if (v->nrows > 0) v->rows[v->nrows - 1].rule_after = true;
+			if ((r = store_add(v))) {
+				r->kind = SR_FREE;
+				store_bytes(store_row_bytes(v, SR_FREE, 0), r->value, sizeof r->value);
+				store_row_look(v, r);
+			}
+		}
 	} else {
 		const st_sys *s = &c->sys[v->page];
 		int sh = store_shelf(v->a, s->folder), cnt = sh >= 0 ? sys_games(&v->a->view[sh])->count : 0;
@@ -1548,6 +1570,57 @@ static void store_act_second(store_view *v, sp_row *r)
 	}
 }
 
+/* Every free game a new card came with deleted (src/starter.h), each as
+ * Delete Game deletes one: its saves, cover and rows with it, the shelf put
+ * right after it. The bytes that went; `kept` how many would not go. A file of
+ * the player's own with the name and the size of one stays, goes off the list
+ * of free games and is no failure. */
+static unsigned long long store_free_delete(app *a, int *kept)
+{
+	starter_game all[STARTER_MAX];
+	char list[LIB_PATH];
+	int n = starter_count(), i, si, k;
+	bool forgot = false;
+	unsigned long long b = 0;
+
+	*kept = 0;
+	snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
+	for (i = 0; i < n; i++) all[i] = *starter_at(i);
+	for (i = 0; i < n; i++) {
+		char said[256];
+		char path[LIB_PATH * 3];
+		int same;
+		bool gone = false, met = false;
+
+		snprintf(path, sizeof path, "%s/%s/%s", P_ROMS, all[i].folder, all[i].file);
+		same = starter_same(path, &all[i]);
+		if (same <= 0) {
+			fprintf(stderr, "storage: %s %s, kept\n", all[i].file, same ? "cannot be read" : "is the player's own");
+			if (same || !starter_forget(list, all[i].folder, all[i].file)) (*kept)++;
+			else forgot = true;
+			continue;
+		}
+		for (si = 0; si < sys_kept(a) && !met; si++) {
+			const game_list *gl = sys_games_c(&a->view[si]);
+
+			if (a->view[si].owner || strcmp(a->sys.systems[si].folder, all[i].folder)) continue;
+			for (k = 0; k < gl->count && !met; k++)
+				if (!gl->items[k].card && !gl->items[k].folder && !strcmp(gl->items[k].file, all[i].file)) {
+					game_entry g = gl->items[k];
+
+					/* the shelves have moved after it: `gl` is not read again */
+					met = true;
+					gone = game_delete_now(a, si, &g, false, said, sizeof said);
+					break;
+				}
+		}
+		if (gone) b += all[i].bytes;
+		else (*kept)++;
+	}
+	if (forgot) starter_read(list, P_ROMS);
+	return b;
+}
+
 /* A on the focused row */
 static void store_act(store_view *v)
 {
@@ -1586,6 +1659,25 @@ static void store_act(store_view *v)
 		wdog_release();
 		fprintf(stderr, "storage: unused art: %d files, %llu bytes\n", files, b);
 		store_said(a, T(S_STORAGE_UNUSED_ART), b, S_GAMEMENU_DELETED);
+		store_after(v);
+		break;
+	}
+	case SR_FREE: {
+		cq_id ask = game_delete_keeps_saves() ? CQ_STORE_FREE_SYNC : CQ_STORE_FREE;
+		unsigned long long b;
+		int kept, had = starter_count();
+
+		uisound_play(DS_SOUND_ACCEPT);
+		cq_text(ask, q, sizeof q, had);
+		if (!confirm_ask(a, ask, q)) break;
+		st_stop();
+		wait_panel(a, T(S_STARTER_ROW), T(S_GAMEMENU_DELETING));
+		wdog_hold("Storage");            /* many games deleted (wdog.h) */
+		b = store_free_delete(a, &kept);
+		wdog_release();
+		fprintf(stderr, "storage: free games: %d of %d deleted, %llu bytes\n", had - kept, had, b);
+		if (kept) result_message(a, T(S_STARTER_ROW), T(kept == had ? S_GAMEMENU_DELETE_FAILED : S_GAMEMENU_DELETE_PARTLY));
+		else store_said(a, T(S_STARTER_ROW), b, S_GAMEMENU_DELETED);
 		store_after(v);
 		break;
 	}
@@ -2334,7 +2426,7 @@ void storage_shot(app *a)
 			static const struct { const char *name; int kind; } ROWS[] = {
 				{ "videos", SR_VIDEOS }, { "music", SR_MUSIC }, { "books", SR_BOOKS },
 				{ "bios", SR_BIOS }, { "zyperos", SR_ZYPEROS }, { "other", SR_OTHER },
-				{ "rest", SR_REST }, { "bgm", SR_BGM },
+				{ "rest", SR_REST }, { "bgm", SR_BGM }, { "free", SR_FREE },
 				{ "eject", SR_C2_EJECT }, { "both", SR_C2_BOTH }, { "system", SR_SYSTEM },
 				{ "unread", SR_C2_UNREAD }, { "repair", SR_C2_REPAIR },
 				{ "pm", SR_C2_PM },
@@ -2342,7 +2434,7 @@ void storage_shot(app *a)
 			size_t k;
 
 			for (k = 0; k < sizeof ROWS / sizeof ROWS[0]; k++)
-				if (!strcmp(shot_storage_row, ROWS[k].name) && (k < 8 || v.card == STORE_SECOND))
+				if (!strcmp(shot_storage_row, ROWS[k].name) && (k < 9 || v.card == STORE_SECOND))
 					for (i = v.nrows - 1; i >= 0; i--)
 						if (v.rows[i].kind == ROWS[k].kind) v.pg.sel = i;
 		}

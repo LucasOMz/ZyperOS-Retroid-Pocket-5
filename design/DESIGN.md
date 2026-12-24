@@ -3878,7 +3878,7 @@ Charge Only.)*
 stick: "Pen drive", "Clé USB", "USB-Stick", "USBメモリ"), UI_GLYPH_USB.
 With it the tiles go two to a row, a grid of TILE_W2 (408) by 164: Charge
 Only and File Transfer, then Flash Drive and, on a development image,
-Developer (SSH); a last row of one as wide as the grid (a release image's Flash Drive under Charge Only and File Transfer, 2026-11-12). A grid's tile has its mark at
+Developer (SSH); a last row of one as wide as the grid (a release image's Flash Drive under Charge Only and Web Portal, 2026-11-12). A grid's tile has its mark at
 54 and its name on one line at 110 (its two lines joined, with no space
 after a hyphen), in **meta** where **menu** does not fit. Up and down move
 between the rows. It starts on Charge Only, the safe answer. Chosen, ZyperOS
@@ -4067,7 +4067,8 @@ a **meta** **text-dim** line under the rule saying what moves and a **meta**
 **text-soft** line under the tiles saying what the focused one does.
 
 ### 11.19 The empty home
-The home when the card has no games (MP4 alone included), under the home's
+The home when the card has no games (MP4 alone included; a new card has its
+free games, 11.88), under the home's
 own header (11.12) and with its MENU and SELECT hints in the foot
 (src/emptyhome.h). Zyper, 124 tall, at the left of **No games yet** in
 **title**, and under it "Add them from a computer or a phone." in **support**
@@ -5399,6 +5400,9 @@ start it." A on it asks before its folder goes; PortMaster's folder is never
 one. On every system's page a last row, **Other Files**, holds what no game
 on it owns (art of games gone, a loose file), so the rows come to the
 system's whole. *(2026-11-08, from my Pixel 2.)*
+
+**Free Games**, last on the card's page, are the ones a new card came with,
+deleted together (11.88).
 
 **A media folder's page**: A on Music, Videos or Audiobooks *(2026-11-08:
 Storage had no way into the videos and songs)*. Its name as the heading,
@@ -13592,3 +13596,75 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 **Checks.** `portal/test/notify.test.js` (the news, the marks, the language, a
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
+
+### 11.88 Free games on a new card
+
+A new card comes with a few free games (res/starter/games.txt), so its first
+home has something to play, and the home itself says how to add more. *(My
+picks in the starter games lab, 2026-12-22: each game on its own console's
+shelf, Add your games last on the home, the page once after the first game,
+and one row in Storage that deletes them all.)*
+
+**The games are ordinary games.** Each is on its console's shelf with its
+cover and a clip of its own play (11.19's videos), and favorites, Details,
+Rename and Delete Game work on it as on any other. No shelf, tag or mark of
+their own. Only the author is said: Details has the row **Free Game By** with
+the name as its value, and under it **License**, whose A opens the game's
+notice as a synopsis opens. The launcher knows them by the list their first
+start left on the card (src/starter.h), and a file of another size under the
+same name is the player's own. A System Update adds none, and one deleted
+does not come back.
+
+**Add your games** is the home's last card, after MP4, in all three layouts.
+It is there while the free games are the only ones: it goes with the first
+game of the player's own, and is back when the last of those is deleted.
+The home starts on it once, right after the tutorial *(mine, after trying the
+new card on an R36S, 2026-12-23)*; Right from there goes round to the first
+console, and a later start is where the player left.
+
+- Its picture is the art's own `ADD` (design/systems/original/animations): a
+  gray cartridge, an **accent** disc with a plus over its lower right corner,
+  and two **accent** sparkles at the upper right.
+- The name is **Add your games**, and "From a computer or a phone" is where
+  a system has its count. A's hint is **Show me how**.
+- Words are wider than a console's name, so the name takes the size below
+  the title's, or the grid's below **meta**, when it does not fit at its own.
+  It is never cut.
+- It is no system: it is not in Home Systems (11.48), and Random Game and
+  search do not meet it.
+
+**The page** behind A is the empty home's two cards (11.19) in the page frame
+with Zyper: **Add your games** in **title**, "From a computer or a phone." in
+**support** **text-soft**, and **B** Back in the foot. A and Y open their
+ways, live with the port, as there. Back from a transfer that brought games,
+the page is gone, and Zyper cheers over the home with the count of the
+player's own.
+
+**After the first free game**, the same page once, with **Now add your own**
+for its heading and **B** Later. It comes on the way back to the shelf from a
+game that was played, never at a start, and never when the player has games
+already. The handheld remembers it (`starter.after`), so another free game
+does not bring it back.
+
+**With the free games deleted** and none of the player's own, the home is the
+empty home (11.19).
+
+**Storage** (11.32) has the row **Free Games** last on the system card's page,
+after a rule, with their size, and "14 games that came with the card" under
+the list. A asks **Delete Free Games** with two answers (11.3), the cursor on
+Cancel: "Delete the 14 free games? Their saves go too. Your own games stay.
+This cannot be undone." With Sync on the saves stay, as in Delete Game, and
+the question says so. Then "Deleting...", and what was given back. No row
+once none is left.
+
+**Motion and sound.** As the parts it is made of: **accept** on A, **back**
+on B, **deny** on a way that cannot start.
+
+**Checks.** `check-starter-home`: the home after the tutorial, played with keys.
+`check-starter`: the list, the first start's copy, a deleted game
+and a renamed one. `check-confirm`: the two questions. `check-systemart`: the
+picture. `check-i18n-shots`: `starter-home`, `starter-home-gallery`,
+`starter-home-grid`, `starter-page`, `starter-page-none`,
+`starter-page-after`, `starter-info`, `starter-storage`,
+`ask-storage-free-games` and `ask-storage-free-games-sync`. Host shots:
+`--ways both,add`, `--ways both,after` and `--storage main free`.

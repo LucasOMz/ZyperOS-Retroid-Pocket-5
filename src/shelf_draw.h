@@ -87,6 +87,11 @@ bool no_games(const app *a);
 int games_on_card(const app *a);
 void cheer_zyper(SDL_Renderer *r, float cx, float cy, float h, float alpha, void *ctx);
 void empty_keys(app *a);
+/* The two ways to add games as a page: the home's Add your games, or
+ * (`after`) the one that follows the first free game played, once
+ * (src/starter.h). add_page_shot: every shelf drawn as it, for a shot. */
+void add_page(app *a, bool after);
+void add_page_shot(bool after);
 void empty_watch(app *a, bool empty);
 unsigned song_hold(const char *head, const char *body);
 void song_watch(void);

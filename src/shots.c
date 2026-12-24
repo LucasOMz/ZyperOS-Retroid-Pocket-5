@@ -1281,6 +1281,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		break;
 	case CQ_STORE_UNUSED_ART: case CQ_STORE_DS_COPIES: case CQ_SNAPS_DELETE_ALL: cq_text(q, out, n, gb); break;
 	case CQ_STORE_OLD_STATES: case CQ_STORE_BOTH: cq_text(q, out, n, 14, mb); break;
+	case CQ_STORE_FREE: case CQ_STORE_FREE_SYNC: cq_text(q, out, n, 14); break;
 	case CQ_STORE_SYS_SNAPS: cq_text(q, out, n, item ? item : "PlayStation", gb); break;
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;

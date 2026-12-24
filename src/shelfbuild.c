@@ -1659,6 +1659,65 @@ static void build_mp4_shelf(app *a, bool tidy)
 	        ml_count_kind(&g_mp4, ML_VIDEOS), g_mp4.ntracks);
 }
 
+/* ---------- the free games of a new card (src/starter.h) ------------------ */
+
+bool is_add(const system_cfg *s) { return !strcmp(s->tag, STARTER_ADD_TAG) && !s->folder[0]; }
+
+const starter_game *shelf_starter(const app *a, int sys, const game_entry *g)
+{
+	/* A second card's is the player's own, whatever its name */
+	return g->card || g->folder ? NULL : starter_find(a->sys.systems[sys].folder, g->file);
+}
+
+int shelf_starters(const app *a, int sys)
+{
+	const game_list *gl = sys_games_c(&a->view[sys]);
+	int n = 0;
+
+	if (starter_count() == 0 || a->view[sys].owner || !a->sys.systems[sys].folder[0]) return 0;
+	for (int i = 0; i < gl->count; i++) n += shelf_starter(a, sys, &gl->items[i]) != NULL;
+	return n;
+}
+
+int shelf_own_games(const app *a, int sys)
+{
+	const system_cfg *s = &a->sys.systems[sys];
+
+	if (a->view[sys].owner || is_mp4(s) || !s->folder[0]) return 0;
+	return sys_games_c(&a->view[sys])->count - pm_shelf_offers(a, sys) - shelf_starters(a, sys);
+}
+
+bool own_games(const app *a)
+{
+	for (int i = 0; i < sys_kept(a); i++)
+		if (shelf_own_games(a, i) > 0) return true;
+	return false;
+}
+
+/* Add your games, the home's last card after MP4: there while the free games
+ * are the only ones, gone with the first game of the player's own and back
+ * when the last of those is deleted. The list is read again each time, as a
+ * game deleted is no longer one of them. */
+static void build_add_shelf(app *a)
+{
+	char list[LIB_PATH];
+	system_cfg *s;
+	int i;
+
+	for (i = 0; i < a->sys.count; i++)
+		if (is_add(&a->sys.systems[i])) { shelf_remove(a, i); break; }
+	snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
+	if (starter_read(list, P_ROMS) == 0 || own_games(a) || sys_kept(a) >= CFG_MAX_SYSTEMS) return;
+	i = a->sys.count;
+	shelf_insert(a, i);
+	s = &a->sys.systems[i];
+	snprintf(s->name, CFG_STR, "%s", T(S_STARTER_ADD));
+	snprintf(s->tag, sizeof s->tag, "%s", STARTER_ADD_TAG);
+	s->accent = ZYPEROS_ACCENT;
+	a->view[i].list.scanned = true;
+	fprintf(stderr, "scan: %-16s %d free games and none of the player's own\n", STARTER_ADD_TAG, starter_count());
+}
+
 /* MP4's card alone, for a process that shows no other shelf: the in-game
  * menu over a program of its own that keeps MP4 playing (SELECT there), and
  * the follower beside it (src/mp4hand.h), which keeps a book's place by the
@@ -2100,6 +2159,7 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	pm_offer_refresh(a);
 	show_off_systems(a);
 	build_mp4_shelf(a, true);
+	build_add_shelf(a);
 	return from_saved;
 }
 
@@ -2695,6 +2755,7 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 	build_collections_shelf(a);
 	/* its shots stay, with no game (a picture is the player's) */
 	build_shots_shelf(a);
+	build_add_shelf(a);
 	group_put_back(a, HOMESYS_FAV, &fav);
 	group_put_back(a, HOMESYS_RECENT, &rec);
 	coll_put_back(a, &col);
@@ -2901,7 +2962,7 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 	change_count(a, c, ch);
 	/* The systems on the home now, to count the ones that come */
 	for (int i = 0; i < a->sys.count && nhome < CFG_MAX_SYSTEMS; i++)
-		if (!a->view[i].owner && !is_mp4(&a->sys.systems[i]))
+		if (!a->view[i].owner && !is_mp4(&a->sys.systems[i]) && !is_add(&a->sys.systems[i]))
 			snprintf(home[nhome++], sizeof home[0], "%s", a->sys.systems[i].tag);
 	/* A folder the check chose again, for the systems.cfg rebuild reads */
 	for (int k = 0; k < c->n; k++)
@@ -2910,7 +2971,7 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 	pre.count = c->n;
 	rebuild(a, &pre, true);
 	for (int i = 0; i < a->sys.count; i++)
-		if (!a->view[i].owner && !is_mp4(&a->sys.systems[i]) && !tag_in(home, nhome, a->sys.systems[i].tag))
+		if (!a->view[i].owner && !is_mp4(&a->sys.systems[i]) && !is_add(&a->sys.systems[i]) && !tag_in(home, nhome, a->sys.systems[i].tag))
 			ch->systems++;
 	ch->known = true;
 	fprintf(stderr, "saved library: %d new game%s, %d gone, %d new system%s on the home\n", ch->added,

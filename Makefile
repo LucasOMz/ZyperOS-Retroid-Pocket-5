@@ -2470,6 +2470,21 @@ check-rg35xxsp-boot:
 check-datapart:
 	@sh tools/datapart-check.sh
 
+# The free games of a new card (res/starter): their list, covers and credits,
+# every board's card image, and the first start's copy over made-up cards
+check-starter: build-native/starter-check
+	@build-native/starter-check
+	@sh tools/starter-check.sh
+
+# A new card's home starts on Add your games after the tutorial
+.PHONY: check-starter-home
+check-starter-home: native
+	@python3 tools/starter-home-check.py
+
+build-native/starter-check: tools/starter-check.c src/starter.c src/starter.h src/cableid.c src/cableid.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/starter-check.c src/starter.c src/cableid.c
+
 # The card's check as the boot screen is told of it (the splash's
 # cardcheck.sh, which each datapart sources): the measure, the splash's
 # line, the total kept on the boot partition for the same card only
@@ -3601,6 +3616,7 @@ px2-programs:
 # firmware already has.
 vendor:
 	./mk/fetch-vendor.sh
+	./mk/starter.sh --fetch
 
 # mk/fetch-vendor.sh's pins, offline: the cores release and nothing else, a
 # tag no installer takes for a version, and each core's source named

@@ -598,6 +598,17 @@ EXTRA = {
     # About's hold (L2 and R2) turning it off again: its message
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     "empty-ways": ("empty", "", ["--ways", "none,brick"]),
+    # A new card's free games (DESIGN.md 11.88, src/starter.h): the home's
+    # last card on each layout, the page behind it and the one after the
+    # first game played, a game's Details with its author, and Storage's row
+    "starter-home": ("starter", "ADD", ["--home", "spotlight"]),
+    "starter-home-gallery": ("starter", "ADD", ["--home", "gallery"]),
+    "starter-home-grid": ("starter", "ADD", ["--home", "grid"]),
+    "starter-page": ("starter", "ADD", ["--home", "spotlight", "--ways", "both,add"]),
+    "starter-page-none": ("starter", "ADD", ["--home", "spotlight", "--ways", "none,brick,add"]),
+    "starter-page-after": ("starter", "ADD", ["--home", "spotlight", "--ways", "both,after"]),
+    "starter-info": ("starter", "GBA", ["--screen", "games", "--info"]),
+    "starter-storage": ("starter", "GBA", ["--storage", "main", "free"]),
     # MENU > Scraper's page (DESIGN.md 11.19): the plan with videos off, on
     # for three systems and for one (the plurals' one), Systems with a long
     # name in focus too, Videos for, Settings, the run, done (and with one
@@ -818,7 +829,7 @@ CONFIRM_QUESTIONS = (
     "pico8-reset", "game-reset", "splore-wifi", "cheats-crash", "cheats-first", "hotkeys-swap",
     "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every", "storage-unused-art",
     "storage-old-states", "storage-ds-copies", "storage-system-snaps", "storage-media-folder", "storage-media-file",
-    "storage-orphan-port", "game-delete", "port-delete", "update-rollback", "collection-delete",
+    "storage-free-games", "storage-free-games-sync", "storage-orphan-port", "game-delete", "port-delete", "update-rollback", "collection-delete",
     "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
@@ -2575,7 +2586,28 @@ KNOWN_SLIDES = {"datetime.wifi_sets"}
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
-         "es", "systems", "pico8", "gbcores"]
+         "es", "systems", "pico8", "gbcores", "starter"]
+
+
+def starter_card(card):
+    """A new card after its first start (plastron's zyperos.init): the free
+    games of res/starter/games.txt, each a file of zeros at its size, with
+    their covers, and the list the launcher knows them by"""
+    R.card_dirs(card)
+    listed = ROOT / "res/starter/games.txt"
+    for line in listed.read_text().splitlines():
+        f = line.split("|")
+        if f[0] != "game":
+            continue
+        rom = card / "Roms" / f[1] / f[2]
+        rom.parent.mkdir(parents=True, exist_ok=True)
+        with open(rom, "wb") as out:
+            out.truncate(int(f[3]))
+        cover = ROOT / "res/starter/covers" / (rom.stem + ".png")
+        if cover.is_file():
+            (rom.parent / ".media").mkdir(exist_ok=True)
+            shutil.copyfile(cover, rom.parent / ".media" / cover.name)
+    shutil.copyfile(listed, card / "shared/starter.txt")
 
 
 def make_cards(top):
@@ -2606,6 +2638,7 @@ def make_cards(top):
     for _c in ("mgba", "gambatte"):
         (cards["gbcores"] / f"ZyperOS/cores/{_c}_libretro.so").write_bytes(b"")
     R.card_dirs(cards["empty"])
+    starter_card(cards["starter"])
 
 
 def clone(src, dst):
