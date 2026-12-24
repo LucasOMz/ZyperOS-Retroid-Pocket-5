@@ -2222,14 +2222,21 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 	}
 	{
 		menu_row rows[SHARE_NEAR * 2 + 3];
+		char value[SHARE_NEAR * 2][96];
 		int n = 0, i;
 
-		for (i = 0; i < tv->n; i++)
-			rows[n++] = (menu_row){ tv->t[i].name, T(tv->t[i].own ? S_SHARE_WAY_OWN : tv->t[i].cable ? S_SHARE_WAY_CABLE
-			                                           : S_SHARE_WAY_WIFI), true };
+		/* The way to each at its right, its mark before its word */
+		for (i = 0; i < tv->n; i++) {
+			const share_way to = tv->t[i].own ? WAY_OWN : tv->t[i].cable ? WAY_CABLE : WAY_WIFI;
+			char way[80];
+
+			way_text(to, tv->t[i].name, way, sizeof way);
+			menu_glyph_meta_value(way_mark(to), way, value[i], sizeof value[i]);
+			rows[n++] = (menu_row){ tv->t[i].name, value[i], true };
+		}
 		rows[n++] = MENU_RULE;
-		rows[n++] = MENU_NOTE(T(S_SHARE_LOOKING_MORE));
-		rows[n++] = MENU_NOTE(count);
+		rows[n++] = MENU_WAIT(T(S_SHARE_LOOKING_MORE));
+		rows[n++] = MENU_QUIET(count);
 		tick_tint(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);

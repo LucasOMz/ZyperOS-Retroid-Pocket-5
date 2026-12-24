@@ -51,10 +51,15 @@ extern const char MENU_KEY_X[];
 #define MENU_GLYPH_MARK "\x1bG"
 #define MENU_GLYPH_SIZE 40
 #define MENU_GLYPH_GAP  (DS_GRID * 3 / 2)
-bool menu_glyph_is(const char *value);
+/* The same with the words in **meta** and the mark DS_PAGE_SUB_MARK across:
+ * the way to each handheld on Share Games' Send To (DESIGN.md 11.88) */
+#define MENU_GLYPH_META_MARK "\x1bg"
+bool menu_glyph_is(const char *value);         /* either of the two */
+bool menu_glyph_is_meta(const char *value);
 int menu_glyph_of(const char *value);          /* its ui_glyph, -1 for none */
 const char *menu_glyph_words(const char *value);
 void menu_glyph_value(int glyph, const char *words, char *out, size_t n);
+void menu_glyph_meta_value(int glyph, const char *words, char *out, size_t n);
 #define MENU_PARTNER_SIZE 32
 #define MENU_KEYS_SIZE 44
 bool menu_keys_is(const char *label);
@@ -160,8 +165,17 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
 #define MENU_NOTE(s)   ((menu_row){ (s), MENU_NOTE_MARK, false })
 #define MENU_BODY(s)   ((menu_row){ (s), MENU_BODY_MARK, false })
 #define ROW_IS_BODY(r) ((r).value == MENU_BODY_MARK)
+/* A QUIET note is a caption in **meta**, a line of it high, centered as a
+ * note is: in **text-dim**, or, one that WAITS, in **text-soft** with the
+ * small waiting dots at its right (ds_wait_dots): "Looking for more" and
+ * "3 games · 1.2 GB" under Send To's list (DESIGN.md 11.88). */
+#define MENU_QUIET_MARK ((const char *)4)
+#define MENU_WAIT_MARK  ((const char *)5)
+#define MENU_QUIET(s)   ((menu_row){ (s), MENU_QUIET_MARK, false })
+#define MENU_WAIT(s)    ((menu_row){ (s), MENU_WAIT_MARK, false })
+#define ROW_IS_QUIET(r) ((r).value == MENU_QUIET_MARK || (r).value == MENU_WAIT_MARK)
 #define ROW_IS_NOTE(r) ((r).value == MENU_NOTE_MARK || \
-                        (r).value == MENU_BODY_MARK)
+                        (r).value == MENU_BODY_MARK || ROW_IS_QUIET(r))
 
 /* A rule INSIDE a body, rather than the one that divides a list from its
  * footer. Drawn identically - same bar, same width - and it exists as its own
@@ -177,7 +191,7 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
 /* A value that is one of the marks above, not text: never a key's name or
  * a word to draw (ds_page_foot) */
 #define MENU_IS_MARK(v) ((v) == MENU_NOTE_MARK || (v) == MENU_BODY_MARK || \
-                         (v) == MENU_HR_MARK)
+                         (v) == MENU_HR_MARK || (v) == MENU_QUIET_MARK || (v) == MENU_WAIT_MARK)
 #define ROW_IS_HR(r) ((r).label == NULL && (r).value == MENU_HR_MARK)
 
 /* Move to the next live row in `dir` (+1 or -1), or stay put if none is.
