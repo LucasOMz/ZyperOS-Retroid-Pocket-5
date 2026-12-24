@@ -1134,7 +1134,7 @@ static void front_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 			snprintf(line, sizeof line, TN(S_MP4_N_EPISODES, eps), eps);
 		} else {
 			snprintf(name, sizeof name, TN(S_MP4_N_FILMS, l->n), l->n);
-			mpage_length(ms > INT32_MAX ? INT32_MAX : (int)ms, line, sizeof line);
+			mpage_length(ms, line, sizeof line);
 		}
 	} else {
 		const list_item it = l->item[0];

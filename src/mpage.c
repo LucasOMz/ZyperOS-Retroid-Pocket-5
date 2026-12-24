@@ -41,9 +41,9 @@ bool mpage_loaded(void)
 }
 
 /* How long something plays, as words: "36 min", "6 h 12 min"; "" for 0 */
-void mpage_length(int ms, char *out, size_t n)
+void mpage_length(long long ms, char *out, size_t n)
 {
-	int min = (ms + 30000) / 60000;
+	const int min = (int)((ms + 30000) / 60000);
 
 	out[0] = '\0';
 	if (ms <= 0) return;

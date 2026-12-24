@@ -105,7 +105,7 @@ void mpage_under(app *a, void *page);
 void mpage_say(int mark, const char *text);
 
 /* How long something plays, as words: "36 min", "6 h 12 min"; "" for 0 */
-void mpage_length(int ms, char *out, size_t n);
+void mpage_length(long long ms, char *out, size_t n);
 /* A cover in `box`, or the box's own ground while the cover is not in */
 void mpage_cover(app *a, int al, int px, SDL_Rect box);
 /* A row's picture: a cover DS_ROWS_THUMB square, in the row's middle; and a
