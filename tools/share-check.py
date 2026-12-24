@@ -592,8 +592,16 @@ def plain_cases(base):
             ('one bad path among good ones', ['notes.txt', 'ZyperOS/zyperos.elf', 'Shelf'])):
         got = refused(env, a, *paths(*args))
         check(got == 'place', f'{what} is no place it sends from: {got}')
-    got = refused(env, a, *paths('zyperos notes.txt'))
-    check(got.startswith('not refused'), f"a file of the player's whose name only begins as the system's is sent: {got}")
+    for name in ('TortOS', 'ZyperOS.next', 'ZyperOS.prev', 'ZyperOS.swap', 'zyperos.new', 'ZyperOS-backup'):
+        put(a / name / 'x.txt', 10)
+        got = refused(env, a, *paths(name))
+        check(got == 'place', f"{name} at the card's top is the system's by its name, and is not sent: {got}")
+    # The player's, whose names only begin as the system's
+    own = ('zyperos notes.txt', 'ZyperOS saves/x.txt', 'TortOS 2/x.txt', 'Emulators 2/x.txt')
+    for name in own[1:]:
+        put(a / name, 10, seed=name)
+    got = refused(env, a, *paths(own[0], *(n.split('/')[0] for n in own[1:])))
+    check(got.startswith('not refused'), f"a file and folders of the player's whose names only begin as the system's are sent: {got}")
     # The good one first, and unreadable: a walk of it before the bad one is
     # judged says so. As root it is read, and the check then sees nothing of it
     locked = a / 'Locked'
@@ -826,6 +834,7 @@ def plain_cases(base):
     check(got == 'place', f"the second card's top is no item: {got}")
     for what, rel in (
             ('the launcher', 'ZyperOS'), ('the launcher, in small letters', 'zyperos'),
+            ('what an update keeps', 'ZyperOS.prev'), ('TortOS', 'TortOS'),
             ("an app's own folder", 'Apps/files/data'), ('the user data', '.userdata/shared'),
             ('the emulators', 'Emulators/drastic'), ("the developer's folder", 'Developer'),
             ('Save States', 'Save States/NES'), ("the system's saved logs", 'zyperos-logs.tar.gz')):
