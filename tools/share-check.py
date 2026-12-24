@@ -1169,6 +1169,34 @@ def peer_cases(base):
     check(code == '200' and (b / 'Received' / rel).is_file(), f'and the file itself is taken, by the same long link: {code}')
     serve.stop()
 
+    print('a second list, begun before the first and sent after Take Them:')
+    a, b, serve, env = pair(base, 'twolists', [], send=False)
+    forger = Forger(env)
+    late = 'ZSHARE1\tForger\nitem\tcard\tOther.txt\tfile\nfile\tcard\tOther.txt\t10\t1\n'.encode()
+    second = socket.create_connection(('127.0.0.1', int(forger.origin.rsplit(':', 1)[1])), timeout=10)
+    second.sendall(f'POST /share/offer HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {len(late)}\r\n\r\n'.encode())
+    time.sleep(0.5)
+    got = forger.post(['item\tcard\tFine.txt\tfile', 'file\tcard\tFine.txt\t10\t1'])
+    asked(serve)
+    serve.say('take')
+    first = forger.taken()
+    second.sendall(late)
+    said = b''
+    while True:
+        try:
+            more = second.recv(4096)
+        except OSError:
+            break
+        if not more:
+            break
+        said += more
+    second.close()
+    ans = forger.answer()
+    check(got == 200 and 'put\t0\treceived/Fine.txt' in first and b' 400 ' in said.split(b'\r\n')[0] and ans == first,
+          f"it is refused, and what the player took stays what it was: {said.split(chr(13).encode())[0]}, {ans.splitlines()[:1]}, "
+          f"{[l for l in ans.splitlines() if l.startswith('put')]}")
+    serve.stop()
+
 
 def liar_cases(base):
     """A receiver that lies: what a sender does with an answer no ZyperOS
