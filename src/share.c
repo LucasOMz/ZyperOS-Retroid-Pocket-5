@@ -92,6 +92,15 @@ static unsigned gone_ms(void)
 	return p && *p ? (unsigned)atoi(p) : SHARE_GONE_MS;
 }
 
+/* How long a send waits for the other one. tools/share-check.py's case of a
+ * receiver that takes nothing sets it shorter; never set on a handheld. */
+static unsigned pause_ms(void)
+{
+	const char *p = getenv("ZYPEROS_SHARE_PAUSE_MS");
+
+	return p && *p ? (unsigned)atoi(p) : HARE_PAUSE_MS;
+}
+
 static void say(const char *fmt, ...)
 {
 	va_list ap;
@@ -2006,7 +2015,7 @@ static bool send_file(int i)
 		}
 		if (S.stop == 2 || other_over()) break;
 		if (!lost) lost = now_ms();
-		if (now_ms() - lost > HARE_PAUSE_MS) break;
+		if (now_ms() - lost > pause_ms()) break;
 		stage(SS_HELD);
 		usleep(SHARE_ASK_EVERY_MS * 1000);
 	}

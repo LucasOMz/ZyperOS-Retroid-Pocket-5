@@ -369,10 +369,12 @@ class Liar:
     how many bytes more its Content-Length names than it sends, as a
     connection that broke in the middle leaves it. `kept` is what it says it
     holds of a file (GET /api/upload), and `door` the port it says it opened,
-    from the one it did. What the sender asked of it is in `asked`: the
+    from the one it did; with `breaks` a file sent to it gets no answer, the
+    connection ended. What the sender asked of it is in `asked`: the
     method, the path and the body of each request"""
 
-    def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p):
+    def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p, breaks=False,
+                 refuses=0):
         liar = self
         self.answer, self.asked, self.asks, self.door = answer, [], 0, door
 
@@ -392,7 +394,9 @@ class Liar:
                     said = liar.answer(liar)
                     self.reply(200, *(said if isinstance(said, tuple) else (said,)))
                 elif self.path.startswith('/api/upload') and self.command == 'GET':
-                    self.reply(200, kept)
+                    self.reply(refuses or 200, kept)
+                elif self.command == 'PUT' and breaks:
+                    pass
                 else:
                     self.reply(200, 'ok\n')
 
@@ -440,16 +444,19 @@ class Liar:
         self.udp.close()
 
 
-def lied_to(base, name, games, answer, secs=20, slow=0, **lies):
+def lied_to(base, name, games, answer, secs=20, pause=0, **lies):
     """A sender pointed at a Liar: its card, the Liar, the sender and the
     line it ended with, None where it never said one"""
     a, port = base / f'{name}-a', free_port()
     card_a(a)
     liar = Liar(port, answer, **lies)
     env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(port)}
-    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games],
-                {**env, 'ZYPEROS_SHARE_CHUNK_MS': str(slow)} if slow else env)
+    if pause:
+        env['ZYPEROS_SHARE_PAUSE_MS'] = str(pause)
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games], env)
     end = send.until(lambda l, b: l and l.startswith('end\t'), secs)
+    if not end:
+        send.p.kill()
     return a, liar, send, end and end[-1]
 
 
@@ -1189,6 +1196,32 @@ def long_cases(base):
     serve.stop()
     send.stop()
 
+    print("a file that gets shorter on the sender's card while it goes, as one whose card is pulled:")
+    a, b, serve, send = pair(base, 'short', ['big', 'moss'], slow=20)
+    asked(serve)
+    serve.say('take')
+    moving(serve, send)
+    time.sleep(0.5)
+    os.truncate(a / f'Roms/{GBA}/Big Harbor.gba', 50_000)
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 15)
+    last = sent_rows(send)
+    why = [l for l in send.err if 'could not be read here' in l]
+    check(end and end[-1] == 'end\tfailed' and len(why) == 1 and 'Big Harbor.gba' in why[0],
+          f'it ends there with its reason said, and is not asked for again and again: {end and end[-1]}, {why}, {send.err[-2:]}')
+    check(last.get('Big Harbor', [''] * 6)[1] == 'left' and last.get('Moss Knight', [''] * 6)[1] == 'left',
+          f"its rows are left: {[last.get(k, [''] * 3)[1] for k in ('Big Harbor', 'Moss Knight')]}")
+    done = serve.until(lambda l, b: l is None and any(x == 'stage\tdone' for x in b), 10)
+    rows = rows_of(done or [])
+    check(rows.get('Big Harbor', ('', ''))[1] == 'left', f'and the receiver is told: {rows}')
+    if not end:
+        send.p.kill()
+    serve.say('close')
+    serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 10)
+    left = [q.name for q in b.rglob('*') if q.name.startswith('Big Harbor')]
+    check(not left, f'closed, nothing of it is left there: {left}')
+    serve.stop()
+    send.stop()
+
 
 def peer_cases(base):
     """A sender that lies, past its list: what the receiving handheld's
@@ -1216,6 +1249,11 @@ def peer_cases(base):
           f'the same name with more behind it is no file of the share, and nothing is written: {code}, {there}')
     code = curl('-T', str(ten), url(page))
     check(code == '200' and (b / 'Received' / rel).is_file(), f'and the file itself is taken, by the same long link: {code}')
+    time.sleep(0.2)
+    code = curl(f'{forger.origin}/api/upload?p={escaped(page)}&size=10&mod=1')
+    check(code == '200', f'and asked again, as by a sender that lost the answer, it is there to be said so: {code}')
+    code = curl('-T', str(ten), url(page))
+    check(code == '403', f'but not taken twice: {code}')
     serve.stop()
 
     print('a second list, begun before the first and sent after Take Them:')
@@ -1338,6 +1376,20 @@ def liar_cases(base):
         check(end == 'end\tfailed' and not liar.files(), f'{what}: the send ends, and is not said to be in: {end}, {liar.files()}')
         send.stop()
         liar.stop()
+
+    print('a receiver that says what it holds and never takes more, or refuses to say:')
+    well = lambda liar: f'take\n{token}{row}put\t0\t{there}\n'
+    a, liar, send, end = lied_to(base, 'liarbreaks', ['lumen'], well, pause=3000, breaks=True)
+    check(end == 'end\tfailed' and len(liar.files()) >= 2,
+          f'with nothing more held each time, the time a send waits runs out: {end}, sent {len(liar.files())} times')
+    send.stop()
+    liar.stop()
+    t0 = time.time()
+    a, liar, send, end = lied_to(base, 'liarrefuses', ['lumen'], well, refuses=403)
+    check(end == 'end\tfailed' and not liar.files() and any('refused: 403' in l for l in send.err),
+          f'a refusal is an answer, not a network that went: {end} after {time.time() - t0:.1f} s')
+    send.stop()
+    liar.stop()
 
     print('a receiver whose door is no port:')
     a, liar, send, end = lied_to(base, 'liardoor', ['lumen'], lambda liar: 'no\n', door=lambda p: p + 65536)
