@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-mp4file: the albums straight in Music/ filed under their artists
-(src/shelfbuild.c, file_album) while MP4 plays one of them, on the real
+(src/shelfbuild.c, file_album) with one of them in MP4's queue, on the real
 launcher in desk mode's dummy window against check-mp4quit's stand-in daemon.
 
-The card has three albums and no artist folder. The daemon says who each is by
-only once a song of the first plays: that one's answer is kept, for its songs'
-paths are in the queue, and
-  - the other two are filed while it plays;
+The card has three albums and no artist folder. A song of the first plays, is
+paused, and MP4 is left by Quit: the queue still has its songs, whose paths a
+move would break. Only then does the daemon say who each album is by:
+  - the other two are filed;
   - the shelf is read again with them where they are now (the albums still
-    straight in Music/ are asked about afresh after a scan, so the one that
-    plays is asked about again);
+    straight in Music/ are asked about afresh after a scan, so the first one
+    is asked about again);
   - and it is asked about no more than that. Asked again at each answer, the
-    daemon read its songs' headers without a pause for as long as it played,
-    and no album after it was filed.
+    daemon read its songs' headers without a pause for as long as the queue
+    had it, and no album after it was filed.
+Then a song of another album plays, so the queue is another: the first album
+is filed too, by the answer it had, the daemon not asked again, and the song
+plays on.
 
-Every wait is for an event, with a ceiling (deskwalk.py's).
+Every wait is for an event, with a ceiling (deskwalk.py's): a screen by the
+desk's `state`, a file on the card, a line the daemon was sent.
 build-native/zyperos must be built (make native)."""
 import importlib.machinery
 import importlib.util
@@ -113,18 +117,45 @@ def main():
                ZYPEROS_MP4_SOCKET=str(msock), ZYPEROS_EQ_FILE=str(tmp / 'eq'))
     env.pop('ZYPEROS_HEADLESS', None)
 
-    def count(text):
-        return walk.drawn_lines(logp.read_text(errors='replace')).count(text)
+    def drawn(text):
+        return text in walk.drawn_lines(logp.read_text(errors='replace'))
 
     def key(k):
         walk.ask(dsock, f'press {k}')
         walk.ask(dsock, f'release {k}')
 
-    def to(k, text):
-        """`k`, and `text` drawn after it"""
-        was = count(text)
+    def at():
+        st = walk.ask(dsock, 'state')
+        return st.get('screen') or '', st.get('cursor'), st.get('focus') or ''
+
+    def to(k, there, what):
+        """`k`, and the screen or the row it goes to"""
         key(k)
-        return check(walk.until(lambda: count(text) > was), f'{k.upper()}: "{text}" drawn')
+        return check(walk.until(there), f'{k.upper()}: {what} ({at()})')
+
+    def play(album):
+        """From the home: MP4's Library, Albums (its third row), `album`
+        (the card in front with None), its first song. The album played, or
+        None"""
+        n = len(daemon.plays())
+        ok = to('select', lambda: at()[0] == 'MP4 / Library', 'the Library')
+        for row in (1, 2):
+            ok = ok and to('down', lambda: at()[1] == row, 'the next row')
+        ok = ok and to('a', lambda: at()[0] == 'games', "Albums, MP4's shelf")
+        for _ in range(8):
+            if not ok or album is None or at()[2] == album:
+                break
+            was = at()[1]
+            ok = to('right', lambda: at()[1] != was, 'the next card')
+        name = at()[2] if ok else None
+        ok = ok and check(album in (None, name), f'{name} in front')
+        ok = ok and to('a', lambda: at()[0].endswith(f'/ {name}'), "the album's page")
+        return name if ok and to('a', lambda: len(daemon.plays()) > n, 'a song plays') else None
+
+    def home():
+        """MENU and X, Quit's key: the home again"""
+        return (to('menu', lambda: at()[0] == 'MP4', "MP4's menu") and
+                to('x', lambda: at()[0] == 'systems', 'the home'))
 
     def filed(al):
         return (music / ARTIST / al).is_dir() and not (music / al).exists()
@@ -133,32 +164,34 @@ def main():
     try:
         with open(logp, 'w') as out:
             p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
-        ok = check(walk.until(lambda: dsock.exists() and count('Open games') > 0), 'the home drawn')
-        ok = ok and to('select', 'MP4 / Library')
+        ok = check(walk.until(lambda: dsock.exists() and at()[0] == 'systems'), 'the home drawn')
+        first = play(None) if ok else None
+        # The first the launcher asks about, so the others wait behind it
+        ok = first is not None and check(first == ALBUMS[0], f'{first}: the first album straight in Music/')
+        ok = ok and check(walk.until(lambda: drawn('Pause')), 'Now Playing drawn')
         if ok:
-            key('down')
-            key('down')
-        ok = ok and to('a', 'Grid') and to('a', 'Open Road') and to('a', 'Pause')
-        ok = ok and check(walk.until(lambda: daemon.plays()), 'a song plays')
-        if ok:
-            kept = Path(daemon.plays()[-1]).parent.name
-            others = [al for al in ALBUMS if al != kept]
-            # The first the launcher asks about, so the others wait behind it
-            ok = check(kept == ALBUMS[0], f'...of the first album straight in Music/ ({kept})')
-        if ok:
-            key('menu')
-            ok = check(walk.until(lambda: walk.ask(dsock, 'state').get('screen') == 'MP4'), 'MENU: MP4\'s menu')
-        ok = ok and to('x', 'Open games')
-        if ok:
-            here = str(music / kept)
+            others = ALBUMS[1:]
+            here = str(music / first)
             daemon.all_filed = lambda: all(filed(al) for al in others)
+            ok = to('a', lambda: any(g.startswith('PAUSE') for g in daemon.got), 'it is paused') and home()
+        if ok:
             daemon.tell()
-            check(walk.until(daemon.all_filed), f'{" and ".join(others)} filed while it plays')
-            check((music / kept).is_dir(), f'{kept} where its songs play from')
-            check(walk.until(lambda: (here, True) in daemon.asked),
-                  'the shelf read again with them moved')
+            ok = check(walk.until(daemon.all_filed), f'{" and ".join(others)} filed, {first} in the queue')
+            ok &= check(walk.until(lambda: (here, True) in daemon.asked), 'the shelf read again with them moved')
             n = sum(d == here for d, _ in daemon.asked)
-            check(n <= ASKS, f'{kept} asked about {n} times, {ASKS} at the most')
+            ok &= check(n <= ASKS, f'{first} asked about {n} times, {ASKS} at the most')
+            ok &= check((music / first).is_dir(), f'{first} where the queue has it')
+        if ok:
+            # Its last answer in: what files it now is the queue
+            n = len(daemon.asked)
+            ok = play(others[0]) is not None
+            song = daemon.plays()[-1] if ok else ''
+            ok = ok and check(f'/{ARTIST}/{others[0]}/' in song, f'...from where it is now ({song})')
+            ok = ok and check((music / first).is_dir(), f'{first} not moved under MP4') and home()
+        if ok:
+            check(walk.until(lambda: filed(first)), f'the queue another: {first} filed too')
+            check(not any(d == here for d, _ in daemon.asked[n:]), '...by the answer it had')
+            check(daemon.state == 'playing' and Path(song).exists(), f'{others[0]} plays on')
     except (OSError, ValueError) as e:
         check(False, f'the launcher answered its socket ({e})')
     finally:
@@ -174,7 +207,7 @@ def main():
     if fails:
         print(f'check-mp4file: {len(fails)} failed (log and card in {tmp})')
         return 1
-    print('ok: an album MP4 plays from stays, the others are filed under their artists')
+    print('ok: an album in the queue holds up no other, and is filed once the queue is another')
     return 0
 
 
