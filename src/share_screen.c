@@ -918,7 +918,7 @@ typedef struct {
 
 static void lp_draw(app *a, const char *heading, const lp_view *v, float k, bool present)
 {
-	menu_row rows[7];
+	menu_row rows[LINKPANEL_ROWS];
 	int n = 0, i;
 
 	rows[n++] = (menu_row){ v->big, NULL, false };

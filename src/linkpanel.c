@@ -43,6 +43,8 @@ typedef struct {
 	int  nline[LINKPANEL_LINES];
 } lkp_geom;
 
+int linkpanel_line_w(void) { return LKP_W - 2 * LKP_PAD; }
+
 static void geom(const linkpanel *p, lkp_geom *g)
 {
 	const int big = ui_font_line(UI_F_TITLE), meta = ui_font_line(UI_F_META);
@@ -54,7 +56,7 @@ static void geom(const linkpanel *p, lkp_geom *g)
 	g->panel.x = (ZYPEROS_SCREEN_W - LKP_W) / 2;
 	g->panel.y = LKP_TOP;
 	g->x0 = g->panel.x + LKP_PAD;
-	g->w = LKP_W - 2 * LKP_PAD;
+	g->w = linkpanel_line_w();
 	g->head_y = g->panel.y + LKP_PAD;
 	g->rule_y = g->head_y + ui_font_line(UI_F_LABEL) + LKP_GAP;
 	g->legend_cy = g->panel.y + LKP_H - LKP_PAD - meta / 2 + DS_GRID / 2;

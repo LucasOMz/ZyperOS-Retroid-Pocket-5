@@ -411,11 +411,11 @@ static int tiles_rows(const link_view *v, menu_row *rows, link_bufs *b)
 }
 
 /* The panel's rows (PANEL_LINK, link_panel reads them back): the large
- * line, three lines under it, the dots (any label for on), the host's code
+ * line, LINKPANEL_LINES under it, the dots (any label for on), the host's code
  * (NULL for none), the hosts, and the legend last */
 static int panel_rows(const link_view *v, menu_row *rows, link_bufs *b)
 {
-	const char *lines[3] = { NULL, NULL, NULL }, *code = NULL;
+	const char *lines[LINKPANEL_LINES] = { NULL }, *code = NULL;
 	bool dots = false;
 	int n = 0, i;
 
@@ -473,7 +473,7 @@ static int panel_rows(const link_view *v, menu_row *rows, link_bufs *b)
 		keyhints_pack(hh, 2, b->legend, sizeof b->legend);
 	}
 	rows[n++] = (menu_row){ b->big, NULL, false };
-	for (i = 0; i < 3; i++) rows[n++] = (menu_row){ lines[i], NULL, false };
+	for (i = 0; i < LINKPANEL_LINES; i++) rows[n++] = (menu_row){ lines[i], NULL, false };
 	rows[n++] = (menu_row){ dots ? "..." : NULL, NULL, false };
 	rows[n++] = (menu_row){ code, NULL, false };
 	for (i = 0; i < v->nhosts && v->st == LINK_JOIN_LOOKING && !v->stopping; i++)
@@ -490,18 +490,18 @@ void link_panel(app *a, const char *heading, const menu_row *rows, int n, int se
 	SDL_Rect q;
 	int i;
 
-	if (n < 7) return;
+	if (n < LINKPANEL_ROWS) return;
 	memset(&p, 0, sizeof p);
 	p.heading = heading;
 	p.big = rows[0].label;
 	for (i = 0; i < LINKPANEL_LINES; i++) p.lines[i] = rows[1 + i].label;
-	p.dots = rows[4].label != NULL;
-	p.code = rows[5].label;
+	p.dots = rows[1 + LINKPANEL_LINES].label != NULL;
+	p.code = rows[2 + LINKPANEL_LINES].label;
 	if (p.code && !strncmp(p.code, LINKPANEL_QR_MARK, 2)) {
 		p.qr = p.code + 2;
 		p.code = NULL;
 	}
-	for (i = 6; i < n - 1 && p.nhosts < LINKPANEL_HOSTS; i++) p.hosts[p.nhosts++] = rows[i].label;
+	for (i = LINKPANEL_ROWS - 1; i < n - 1 && p.nhosts < LINKPANEL_HOSTS; i++) p.hosts[p.nhosts++] = rows[i].label;
 	p.sel = sel;
 	p.legend = rows[n - 1].label ? rows[n - 1].label : "";
 	q = linkpanel_rect(&p);
@@ -522,7 +522,7 @@ static const int MARKS[2] = { UI_GLYPH_BEACON, UI_GLYPH_SEARCH };
 /* The page as the view says, through panel_show: the tiles or the panel */
 static void show(app *a, const link_view *v, int sel)
 {
-	menu_row rows[6 + LINKPANEL_HOSTS + 1];
+	menu_row rows[LINKPANEL_ROWS + LINKPANEL_HOSTS];
 	link_bufs b;
 	int n;
 
