@@ -571,6 +571,9 @@ static ssize_t w_plugs(void *to, size_t len)
 	return (ssize_t)(sizeof *e + 16);
 }
 #define PLUGS 1
+#include "usbport.h"
+static usb_port w_port = { .pads = true };
+const usb_port *plat_usb_port(void) { return &w_port; }
 #include "device/outdev.c"
 ''', '''
 	in_state st;
@@ -623,6 +626,9 @@ static ssize_t w_plugs(void *to, size_t len)
 	w_stale[W_XBOX] = true;
 	w_made[w_nmade++] = w_node(W_XBOX);
 	CHECK(plat_usb_pad() == 1, "put back over a game");
+	w_port.pads = false;
+	CHECK(plat_usb_pad() == -1, "a port that takes none offers none");
+	w_port.pads = true;
 	outdev_poll(&st);
 	CHECK(!st.held[IN_ACCEPT] && w_open[W_XBOX] && !w_stale[W_XBOX], "put back, and dead");
 	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);

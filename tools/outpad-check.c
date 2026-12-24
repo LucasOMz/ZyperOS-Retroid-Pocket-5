@@ -446,11 +446,27 @@ static void engine(void)
 	CK(!s.down[IN_ACCEPT], "and up when both let go");
 }
 
+/* The handhelds whose port takes a pad (their profiles' usb_port): the
+ * guide's list, "A USB pad or keyboard". One that is new says no until its
+ * port and its kernel do it */
+static void handhelds(void)
+{
+	static const char *const YES[] = { "pixel2", "r36s", "r36splus", "r36h", "rgb20s", "r46h", "g350", "brick", "brickpro" };
+	static const char *const NO[] = { "smartpro", "smartpros", "rg35xxsp" };
+	size_t i;
+
+	for (i = 0; i < sizeof YES / sizeof *YES; i++)
+		CK(plat_profile_select(YES[i]) && plat_profile()->usb_port.pads, "%s: a pad on its port", YES[i]);
+	for (i = 0; i < sizeof NO / sizeof *NO; i++)
+		CK(plat_profile_select(NO[i]) && !plat_profile()->usb_port.pads, "%s: no pad on its port", NO[i]);
+}
+
 int main(void)
 {
 	pads();
 	typing();
 	sticks();
+	handhelds();
 	engine();
 	printf("check-outpad: %s, %d checks\n", fails ? "FAIL" : "PASS", checks);
 	return fails != 0;

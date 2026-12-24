@@ -513,8 +513,8 @@ never guesses, each with where it came from.
   "vcc_host", "axp2202-drivevbus"); `NULL` where the tree has none.
 - **The USB port's policy:** `usb_shared_port` where one port serves the
   computer and accessories, and `usb_port` where the port is not a device
-  first (`host_default`, `udc_peer`, `host_demand`, `cable_hint`;
-  `src/usbport.h` says each). The board's side is `etc/default/usbrole`
+  first (`host_default`, `udc_peer`, `host_demand`, `cable_hint`) or where a
+  pad plugged into it works (`pads`); `src/usbport.h` says each. The board's side is `etc/default/usbrole`
   (`ROLE=host`, `device` or `demand`, or none to follow the ID pin; `SUPPLY`,
   `PIN`, `LINK_GADGET`) and `etc/default/usbgadget` (`PRODUCT`, `USERDATA`).
   A cable that needs code of its own has it beside the platform layer

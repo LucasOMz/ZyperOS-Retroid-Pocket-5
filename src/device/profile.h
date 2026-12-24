@@ -198,12 +198,15 @@ typedef struct device_profile {
 	 * Transfer's way in over the cable about which cable (cable_hint, a
 	 * string id; 0 for none). Data, not code, so every program that links
 	 * the profiles links no USB code with them. All false: a USB device
-	 * first, whose PHY tells a computer by itself */
+	 * first, whose PHY tells a computer by itself. And `pads`: the port
+	 * powers a pad or a keyboard and the kernel reads it, so the launcher
+	 * may offer one (plat_usb_pad); false on a port that is never a host */
 	struct {
 		bool host_default;
 		bool udc_peer;
 		int  cable_hint;
 		bool host_demand;
+		bool pads;
 	} usb_port;
 	/* Its battery charges through a charger the system cannot stop: the
 	 * R36S's DC port feeds one of its own, beside the RK817's, which says
