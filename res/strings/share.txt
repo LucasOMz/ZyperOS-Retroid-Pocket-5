@@ -399,7 +399,7 @@ fr = %s : son réseau
 de = %s: sein Netz
 ja = %s のネットワーク
 it = %s: la sua rete
-vi = %s: mạng của máy
+vi = %s: mạng máy
 ko = %s의 네트워크
 
 [share.way_cable]
