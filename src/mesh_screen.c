@@ -78,6 +78,7 @@ void mesh_tick(app *a, bool home)
 
 	static unsigned at;
 	static uint32_t lan_ip;
+	static bool taken;
 	unsigned now = plat_now_ms();
 
 	(void)a;
@@ -85,15 +86,17 @@ void mesh_tick(app *a, bool home)
 	if (home) meshd_game_end();
 	if (!battery_now(&f.battery, &f.charging)) f.battery = -1;
 	f.network = online();
-	/* The network's address once a second: another Wi-Fi is told by it */
+	/* The networks' addresses once a second: another Wi-Fi is told by them */
 	if (meshd_signed_in() && (!at || now - at >= 1000 || !lan_ip)) {
 		lan_ip = meshd_lan_ip();
+		taken = meshd_range_taken();
 #ifdef ZYPEROS_DESK
 		if (desk_net()) lan_ip = 0xC0A8012A;   /* 192.168.1.42, whatever the host's is */
 #endif
 		at = now ? now : 1;
 	}
 	f.lan_ip = f.network ? lan_ip : 0;
+	f.range_taken = f.network && taken;
 	f.hot = g_heat.hot;
 	if (meshd_tick(&f, now)) redraw_now();
 }

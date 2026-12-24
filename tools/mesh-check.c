@@ -137,6 +137,10 @@ static void clashes(void)
 		f.lan_ip = T[i].ip;
 		OK((meshrule_run(&f) == MR_CLASH) == T[i].clash, "%08x", T[i].ip);
 	}
+	/* a Wi-Fi with the range, and the way out is the phone on the cable */
+	f = GOOD;
+	f.range_taken = true;
+	OK(meshrule_run(&f) == MR_CLASH, "the range on the other network");
 }
 
 /* The status bar's mark: connected, on but not connected, and what waits for

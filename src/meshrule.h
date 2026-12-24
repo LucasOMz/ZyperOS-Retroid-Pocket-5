@@ -43,11 +43,16 @@ typedef enum {
 typedef struct {
 	bool engine, signed_in, on, network, in_game, charging, hot;
 	int battery;      /* percent, -1 for not known */
-	uint32_t lan_ip;  /* the Wi-Fi's address here, host order, 0 none */
+	uint32_t lan_ip;  /* the address here on the way out, host order, 0 none */
+	bool range_taken; /* another network here has 100.64.0.0/10's addresses */
+	bool starting;    /* the launcher's start is not over: the program, which
+	                   * reads the card, is not started yet (src/meshd.h) */
 } mesh_facts;
 
 /* What the program may do with these facts, in the order of the states */
 mesh_run meshrule_run(const mesh_facts *f);
+/* An address of 100.64.0.0/10, in host order */
+bool meshrule_shared(uint32_t ip);
 /* As a log line says it: never a name or an address */
 const char *meshrule_run_name(mesh_run r);
 

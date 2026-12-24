@@ -7,7 +7,7 @@
 #include "meshrule.h"
 
 /* 100.64.0.0/10, the shared range every such network takes its addresses from */
-static bool shared_range(uint32_t ip)
+bool meshrule_shared(uint32_t ip)
 {
 	return ip >> 22 == (100u << 24 | 64u << 16) >> 22;
 }
@@ -19,7 +19,7 @@ mesh_run meshrule_run(const mesh_facts *f)
 	if (!f->on) return MR_OFF;
 	if (f->in_game) return MR_GAME;
 	if (!f->network) return MR_NO_NETWORK;
-	if (shared_range(f->lan_ip)) return MR_CLASH;
+	if (f->range_taken || meshrule_shared(f->lan_ip)) return MR_CLASH;
 	if (!f->charging && f->battery >= 0 && f->battery < MESHRULE_MIN_BATTERY) return MR_WAIT_BATTERY;
 	if (f->hot) return MR_WAIT_HEAT;
 	return MR_RUN;

@@ -4,6 +4,8 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
@@ -43,6 +45,8 @@ static struct {
 	char name[64], sock[108];
 	const mesh_service *have[4];
 	int nhave;
+	bool (*has)(const char *part);
+	bool looked;               /* have and nhave are known (look_for) */
 	const mesh_service *svc;   /* the program's: signed in to, or signing out of */
 	const mesh_service *want;  /* and the one after it, the same but in a change of service */
 	bool signed_in, on, in_game;
@@ -65,6 +69,7 @@ static struct {
 	bool ask;                  /* a sign-in: with the token, or by link with none */
 	char token[160], server[160];
 	bool gave, refresh, network, leave, cancel;
+	bool needed;               /* a start of the launcher does not hold it back */
 	/* what the launcher last drew */
 	bool changed;
 	bool shot;       /* a made-up network (meshd_shot): a pass does nothing */
@@ -547,9 +552,26 @@ static void tell_it(void)
 
 /* ---- the launcher's side ------------------------------------------------------ */
 
+/* The services this image has. Only a handheld with a sign-in needs them at a
+ * start; for any other, whoever asks first has them looked for. */
+static void look_for(void)
+{
+	const char *other;
+	int i;
+
+	if (g.looked) return;
+	g.looked = true;
+	for (i = 0; mesh_services[i] && g.nhave < (int)(sizeof g.have / sizeof g.have[0]); i++) {
+		other = getenv(mesh_services[i]->env);
+		if ((g.has && g.has(mesh_services[i]->id)) || (other && *other)) g.have[g.nhave++] = mesh_services[i];
+	}
+	if (!g.nhave) g.run = MR_NO_ENGINE;
+}
+
 void meshd_init(const char *name, bool (*has)(const char *part))
 {
-	const char *sock = getenv("ZYPEROS_MESH_SOCKET"), *other;
+	const char *sock = getenv("ZYPEROS_MESH_SOCKET");
+	char dir[512];
 	int i;
 
 	LOCK();
@@ -560,19 +582,22 @@ void meshd_init(const char *name, bool (*has)(const char *part))
 	g.conn = g.listener = -1;
 	snprintf(g.name, sizeof g.name, "%s", name && *name ? name : "ZyperOS");
 	snprintf(g.sock, sizeof g.sock, "%s", sock && *sock ? sock : "/tmp/zyper-mesh.sock");
-	for (i = 0; mesh_services[i] && g.nhave < (int)(sizeof g.have / sizeof g.have[0]); i++) {
-		other = getenv(mesh_services[i]->env);
-		if ((has && has(mesh_services[i]->id)) || (other && *other)) g.have[g.nhave++] = mesh_services[i];
-	}
+	g.has = has;
 	end_left_over();
-	for (i = 0; mesh_services[i]; i++) clear_left(mesh_services[i]);
-	for (i = 0; i < g.nhave && !g.svc; i++)
-		if (kept(g.have[i])) g.svc = g.have[i];
+	/* A sign-out takes this folder too, so with none this one look at the card
+	 * is all that a start costs */
+	snprintf(dir, sizeof dir, "%s/mesh", P_USERDATA);
+	if (!access(dir, F_OK)) {
+		look_for();
+		for (i = 0; mesh_services[i]; i++) clear_left(mesh_services[i]);
+		for (i = 0; i < g.nhave && !g.svc; i++)
+			if (kept(g.have[i])) g.svc = g.have[i];
+	}
 	g.want = g.svc;
 	g.signed_in = g.svc != NULL;
 	g.on = !g.signed_in || db_get_int(db_dev(), KEY_ON, 1) == 1;
 	g.may_start = true;
-	g.run = !g.nhave ? MR_NO_ENGINE : !g.signed_in ? MR_SIGNED_OUT : !g.on ? MR_OFF : MR_NO_NETWORK;
+	g.run = g.looked && !g.nhave ? MR_NO_ENGINE : !g.signed_in ? MR_SIGNED_OUT : !g.on ? MR_OFF : MR_NO_NETWORK;
 	UNLOCK();
 }
 
@@ -584,7 +609,7 @@ bool meshd_tick(const mesh_facts *f, unsigned now_ms)
 	char value[96];
 
 	LOCK();
-	if (!g.nhave || g.shot) { UNLOCK(); return false; }
+	if ((g.looked && !g.nhave) || g.shot) { UNLOCK(); return false; }
 	if (g.pid && !alive()) {
 		/* its last words first: why it went */
 		listen_to_it();
@@ -616,7 +641,10 @@ bool meshd_tick(const mesh_facts *f, unsigned now_ms)
 		if (!g.in_game) cont();
 		if (!g.stopped && (int)(now_ms - g.end_by) >= 0) kill((pid_t)g.pid, SIGKILL);
 	} else if (g.run == MR_RUN) {
-		if (!g.pid && g.may_start) start();
+		if (!g.pid && g.may_start) {
+			if (!f->starting || g.needed) start();
+			else if (g.st.state != MS_JOINING) set_state(MS_JOINING, MW_NONE);
+		}
 		cont();
 	} else if (g.run == MR_OFF || g.run == MR_SIGNED_OUT || g.run == MR_CLASH) {
 		if (g.pid) quit_it(false);
@@ -647,10 +675,27 @@ uint32_t meshd_lan_ip(void)
 	return ok ? ntohl(me.sin_addr.s_addr) : 0;
 }
 
+bool meshd_range_taken(void)
+{
+	struct ifaddrs *all, *a;
+	bool taken = false;
+
+	if (getifaddrs(&all)) return false;
+	for (a = all; a && !taken; a = a->ifa_next) {
+		if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET || !(a->ifa_flags & IFF_UP) || !strcmp(a->ifa_name, MESH_IF)) continue;
+		taken = meshrule_shared(ntohl(((struct sockaddr_in *)(void *)a->ifa_addr)->sin_addr.s_addr));
+	}
+	freeifaddrs(all);
+	return taken;
+}
+
 int meshd_services(const mesh_service **out, int max)
 {
 	int i;
 
+	LOCK();
+	look_for();
+	UNLOCK();
 	for (i = 0; i < g.nhave && i < max; i++) out[i] = g.have[i];
 	return i;
 }
@@ -728,7 +773,7 @@ void meshd_sign_in(const mesh_service *svc, const char *token, const char *serve
 		unlink(path);
 		g.other = true;
 		set_state(MS_JOINING, MW_NONE);
-		g.signed_in = g.on = g.may_start = true;
+		g.signed_in = g.on = g.may_start = g.needed = true;
 		db_set_int(db_dev(), KEY_ON, 1);
 		/* What the row says until the next pass */
 		if (g.run == MR_SIGNED_OUT || g.run == MR_OFF) g.run = MR_RUN;
@@ -739,7 +784,7 @@ void meshd_sign_in(const mesh_service *svc, const char *token, const char *serve
 void meshd_shot(const mesh_service *svc, mesh_run run, const mesh_status *st)
 {
 	LOCK();
-	g.shot = true;
+	g.shot = g.looked = true;
 	g.svc = g.want = g.have[0] = svc;
 	g.nhave = 1;
 	g.run = run;
@@ -754,7 +799,7 @@ void meshd_set_on(bool on)
 	LOCK();
 	if (g.signed_in && on != g.on) {
 		g.on = on;
-		g.may_start = true;
+		g.may_start = g.needed = true;
 		db_set_int(db_dev(), KEY_ON, on);
 		if (!on) g.run = MR_OFF;
 		g.refresh = on;   /* its first word, once it runs: a new list */
@@ -763,9 +808,17 @@ void meshd_set_on(bool on)
 	UNLOCK();
 }
 
+void meshd_need(void)
+{
+	LOCK();
+	g.needed = true;
+	UNLOCK();
+}
+
 void meshd_refresh(void)
 {
 	LOCK();
+	g.needed = true;
 	g.refresh = g.pid > 0;
 	UNLOCK();
 }
@@ -774,7 +827,7 @@ void meshd_retry(void)
 {
 	LOCK();
 	g.refresh = g.pid > 0;
-	g.may_start = true;
+	g.may_start = g.needed = true;
 	if (g.st.state == MS_FAILED) set_state(MS_JOINING, MW_NONE);
 	UNLOCK();
 }

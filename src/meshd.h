@@ -36,11 +36,15 @@
 void meshd_init(const char *name, bool (*has)(const char *part));
 
 /* Every pass out of a game. Of the facts, only the ones from outside are
- * read: network, charging, hot, battery, lan_ip (meshd_lan_ip). True when
- * what the row or the page say changed. */
+ * read: network, charging, hot, battery, lan_ip (meshd_lan_ip), range_taken
+ * (meshd_range_taken) and starting. True when what the row or the page say
+ * changed. */
 bool meshd_tick(const mesh_facts *f, unsigned now_ms);
 /* This handheld's own address on the way out to the internet, 0 for none */
 uint32_t meshd_lan_ip(void);
+/* A network here, the Wi-Fi's or a phone's on the cable, whichever of them
+ * leads to the internet, has the private network's own range */
+bool meshd_range_taken(void);
 
 /* The services this image has, up to max */
 int meshd_services(const mesh_service **out, int max);
@@ -69,6 +73,10 @@ void meshd_sign_in(const mesh_service *svc, const char *token, const char *serve
 void meshd_cancel(void);
 /* Off and on again, still signed in */
 void meshd_set_on(bool on);
+/* Something the player opened wants the network now: its program does not wait
+ * for the launcher's start to be over (mesh_facts.starting). A sign-in, the
+ * network's own page and its switch say so by themselves. From any thread. */
+void meshd_need(void);
 /* The device list, asked for now; and that with a new start, if it ended by
  * itself */
 void meshd_refresh(void);
