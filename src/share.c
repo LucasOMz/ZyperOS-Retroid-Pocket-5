@@ -166,9 +166,11 @@ static bool item_root_ok(const char *root)
 	return false;
 }
 
-/* The folders at the card's top that Share never sends from, and never
- * takes a list that names: the system's own, the apps', the emulators' and
- * the launcher's data. In any case: a vfat card opens "zyperos" as ZyperOS. */
+/* The folders at a card's top that Share never sends from, and never takes a
+ * list that names: the system's own, the apps', the emulators' and the
+ * launcher's data. A second card's too: one that was a system card has them,
+ * and no folder of games goes by one of these names (systems.cfg). In any
+ * case: a vfat card opens "zyperos" as ZyperOS. */
 static bool top_refused(const char *rel)
 {
 	static const char *const no[] = { "ZyperOS", "Apps", ".userdata", "Emulators", "Developer", "Save States" };
@@ -181,14 +183,14 @@ static bool top_refused(const char *rel)
 
 /* A plain item's root and its path under it, as both ends check them: PATH
  * a plain path, empty only for a root's own folder sent whole, and never
- * one of the card's own folders */
+ * one of a card's own folders */
 static bool item_ok(const char *root, const char *path)
 {
 	bool loose = !strcmp(root, "card") || !strcmp(root, "card2");
 
 	if (!item_root_ok(root)) return false;
 	if (!*path) return !loose;
-	return plain_rel_ok(path) && !(!strcmp(root, "card") && top_refused(path));
+	return plain_rel_ok(path) && !(loose && top_refused(path));
 }
 
 /* Where a plain file lands on the other card, as a page path: in its root at

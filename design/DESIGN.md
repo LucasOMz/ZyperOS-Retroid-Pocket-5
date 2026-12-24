@@ -13858,8 +13858,8 @@ To, the offer, the page. An item lands where it was: one in a place File
 Transfer shows (Roms, Music, Audiobooks, Videos, Menu Music, Saves, the
 Second Card when both have one in) goes to the same place and path on the
 other card, and anything else to a folder **Received** at the card's top,
-under the item's own name. Nothing is sent from the system's own folders,
-and no state. The receiving handheld says where a file may land, as for a
+under the item's own name. Nothing is sent from the system's own folders, on
+either card, and no state. The receiving handheld says where a file may land, as for a
 game, and a file that is there with other bytes is never replaced.
 
 **From an app** *(2026-12-24)*. A store app has no way to another handheld

@@ -50,8 +50,8 @@
  *   an item of the second card when the other one has none in. Received is
  *   a place only a share's server writes (xfer.h's xfer_set_share).
  *
- *   never, at either end: ZyperOS, Apps, .userdata, Emulators, Developer,
- *   Save States and the states' folder, any file or folder whose name
+ *   never, at either end: ZyperOS, Apps, .userdata, Emulators, Developer and
+ *   Save States at the top of either card, the states' folder, any file or folder whose name
  *   starts with a dot, a name a card cannot keep (xfer_name_ok), a link,
  *   and anything xfer_resolve refuses. The sender refuses such a path
  *   before anything is sent; a list that names one is refused whole.
