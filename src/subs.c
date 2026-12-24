@@ -73,9 +73,19 @@ bool subs_at(const sub_list *l, double t, char *out, size_t n)
 
 /* ---- words out of what carries them -------------------------------------------- */
 
-/* The words alone: tags in <> and {} dropped, the few names of characters
- * files use (&amp;) as themselves, \N and a line's end as '\n', no spaces at
- * a line's ends and no empty lines */
+/* Whether what follows a tag's codes is a drawing, whose lines are written as
+ * words are ("m 0 0 l 100 0"): \p1 and up starts one, \p0 ends it. \pos and
+ * \pbo are neither. */
+static bool drawing(const char *tag, const char *end, bool was)
+{
+	for (; tag + 2 < end; tag++)
+		if (tag[0] == '\\' && tag[1] == 'p' && isdigit((unsigned char)tag[2])) was = tag[2] != '0';
+	return was;
+}
+
+/* The words alone: tags in <> and {} and drawings dropped, the few names of
+ * characters files use (&amp;) as themselves, \N and a line's end as '\n', no
+ * spaces at a line's ends and no empty lines */
 static void words(const char *s, size_t len, char *out, size_t n)
 {
 	static const struct { const char *name, *is; } NAMED[] = {
@@ -84,6 +94,7 @@ static void words(const char *s, size_t len, char *out, size_t n)
 	};
 	const char *end = s + len;
 	size_t k = 0, e;
+	bool drawn = false;
 
 	while (s < end && *s && k + 5 < n) {
 		if (*s == '<' || *s == '{') {
@@ -92,10 +103,12 @@ static void words(const char *s, size_t len, char *out, size_t n)
 			/* A tag is on one line and starts as one: "<3" and "{ " are words */
 			if (close && !memchr(s, '\n', (size_t)(close - s)) &&
 			    (*s == '{' ? s[1] == '\\' : isalpha((unsigned char)s[1]) || s[1] == '/' || isdigit((unsigned char)s[1]))) {
+				if (*s == '{') drawn = drawing(s, close, drawn);
 				s = close + 1;
 				continue;
 			}
 		}
+		if (drawn) { s++; continue; }
 		if (*s == '&') {
 			for (e = 0; e < sizeof NAMED / sizeof NAMED[0]; e++) {
 				const size_t w = strlen(NAMED[e].name);
@@ -211,6 +224,21 @@ static bool is_utf8(const unsigned char *s, size_t n)
 	return true;
 }
 
+/* `n` without the last character where the file ends inside it, as one that
+ * was not copied whole does: the rest is still what it is. With nothing but
+ * ASCII before it, that end is as likely another coding's letter, and stays. */
+static size_t whole(const unsigned char *s, size_t n)
+{
+	size_t i = n, k, more;
+
+	while (i > 0 && n - i < 3 && (s[i - 1] & 0xC0) == 0x80) i--;
+	if (!i || s[i - 1] < 0xC0) return n;
+	more = s[i - 1] < 0xE0 ? 1 : s[i - 1] < 0xF0 ? 2 : 3;
+	if (n - i >= more) return n;
+	for (k = 0; k < i - 1; k++) if (s[k] >= 0x80) return i - 1;
+	return n;
+}
+
 /* The file as UTF-8, ended; NULL with no memory */
 static char *as_utf8(const char *buf, size_t n)
 {
@@ -240,9 +268,9 @@ static char *as_utf8(const char *buf, size_t n)
 		}
 	} else {
 		if (n >= 3 && s[0] == 0xEF && s[1] == 0xBB && s[2] == 0xBF) { s += 3; n -= 3; }
-		if (is_utf8(s, n)) {
-			memcpy(out, s, n);
-			k = n;
+		if (is_utf8(s, whole(s, n))) {
+			k = whole(s, n);
+			memcpy(out, s, k);
 		} else {
 			for (i = 0; i < n; i++) k += put_utf8(s[i] >= 0x80 && s[i] < 0xA0 ? W[s[i] - 0x80] : s[i], out + k);
 		}
@@ -251,26 +279,46 @@ static char *as_utf8(const char *buf, size_t n)
 	return out;
 }
 
+/* A number of a time, the spaces before it too. Not sscanf: it measures the
+ * text to its end first, so each line of a file cost the whole rest of it. */
+static bool number(const char **p, int *v)
+{
+	const char *s = *p;
+	int n = 0;
+
+	while (*s == ' ' || *s == '\t') s++;
+	for (*v = 0; isdigit((unsigned char)*s); s++) {
+		if (++n > 6) return false;
+		*v = *v * 10 + (*s - '0');
+	}
+	if (!n) return false;
+	*p = s;
+	return true;
+}
+
 /* "00:01:02,500" (a point for the comma too, and no hours); how many bytes, 0
  * for no time */
 static int srt_time(const char *s, double *at)
 {
-	int h = 0, m, sec, ms = 0, used = 0, more = 0;
+	const char *p = s;
+	int v[3], n, ms = 0;
 
-	while (*s == ' ' || *s == '\t') { s++; more++; }
-	if (sscanf(s, "%d:%d:%d%n", &h, &m, &sec, &used) != 3) {
-		h = 0;
-		if (sscanf(s, "%d:%d%n", &m, &sec, &used) != 2) return 0;
+	for (n = 0; n < 3; n++) {
+		const char *q = p;
+
+		if (n && *q++ != ':') break;
+		if (!number(&q, &v[n])) break;
+		p = q;
 	}
-	if (s[used] == ',' || s[used] == '.') {
+	if (n < 2) return 0;
+	if (*p == ',' || *p == '.') {
 		int digits = 0, scale = 100;
 
-		for (used++; isdigit((unsigned char)s[used]); used++)
-			if (digits++ < 3) { ms += (s[used] - '0') * scale; scale /= 10; }
+		for (p++; isdigit((unsigned char)*p); p++)
+			if (digits++ < 3) { ms += (*p - '0') * scale; scale /= 10; }
 	}
-	if (h < 0 || m < 0 || sec < 0) return 0;
-	*at = h * 3600.0 + m * 60.0 + sec + ms / 1000.0;
-	return used + more;
+	*at = (n == 3 ? v[0] * 3600.0 + v[1] * 60.0 + v[2] : v[0] * 60.0 + v[1]) + ms / 1000.0;
+	return (int)(p - s);
 }
 
 /* A cue's line of times: its two ends */

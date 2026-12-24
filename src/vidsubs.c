@@ -174,7 +174,8 @@ void vidsubs_play(const char *track, int *sound, int *subs)
 {
 	int s;
 
-	if (strcmp(S.track, track) || S.idx != mp4idx_gen()) take(track);
+	/* The same one again too: a file may have come beside it since */
+	take(track);
 	s = choose(S.snd, S.nsnd, SOUND, false);
 	*sound = s >= 0 ? S.snd[s].stream : -1;
 	*subs = stream_on();
@@ -307,14 +308,15 @@ void vidsubs_sound_turn(int dir)
 void vidsubs_of(const char *track, char *out, size_t n)
 {
 	/* The last one asked for: its page asks each frame */
-	static struct { char track[LIB_PATH], said[160]; unsigned idx; } last;
+	static struct { char track[LIB_PATH], said[160]; unsigned idx; lang in; } last;
 	trk t[TRACKS];
 	const char *names[TRACKS];
 	int i, k, langs = 0, total;
 
-	if (strcmp(last.track, track) || last.idx != mp4idx_gen() || !last.track[0]) {
+	if (strcmp(last.track, track) || last.idx != mp4idx_gen() || last.in != i18n_lang() || !last.track[0]) {
 		snprintf(last.track, sizeof last.track, "%s", track);
 		last.idx = mp4idx_gen();
+		last.in = i18n_lang();
 		last.said[0] = '\0';
 		total = find_subs(track, t);
 		for (i = 0; i < total; i++) {

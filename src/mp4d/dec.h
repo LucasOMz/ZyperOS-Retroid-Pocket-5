@@ -32,6 +32,10 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
  * from. */
 int dec_read(dec *d, int16_t *buf, int max);
 
+/* Once dec_read says the end: whether that was the card failing to read on,
+ * and why, not the file's own end */
+bool dec_broke(const dec *d, char *why, size_t n);
+
 /* The stream it plays, -1 for a file with no sound */
 int dec_sound(const dec *d);
 

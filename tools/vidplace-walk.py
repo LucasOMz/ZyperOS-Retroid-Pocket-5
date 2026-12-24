@@ -13,7 +13,8 @@ power-off (mp4.resume):
   - a file that plays out to its end has none, and the one the queue goes on
     to keeps its own;
   - a file that plays on, no key pressed and no pause, is written every half
-    minute, as a book is: what a battery that dies leaves.
+    minute, as a book is: what a battery that dies leaves;
+  - a file the card stops giving, as one pulled out does, keeps its place.
 Every wait is for an event, never a time: the daemon sent what a key asks, the
 row saying what it should, or the launcher answering its socket.
 build-native/zyperos must be built (make native)."""
@@ -246,6 +247,13 @@ def steps(card, daemon, p, dsock):
     says('1200.0', '', '70.0', 'not again within half a minute')
     plays_to(105.0)
     says('1200.0', '', '105.0', 'and again after it')
+
+    with daemon.lock:
+        daemon.state = 'stopped'
+        daemon.send('ERROR\twhy=Input/output error')
+        daemon.send(f'STATE\tstate=stopped\tpath={daemon.file}')
+    taken()
+    says('1200.0', '', '105.0', 'a file that cannot be read on is not one played out')
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 CHECKS += check-subs
 #| A video's subtitles as words (src/subs.h): .srt files in UTF-8, UTF-16 and Windows-1252, their tags
-#| dropped, what is said at a second, the packets of each text format inside a video, and which files
+#| and drawings dropped, a long one and one cut short, what is said at a second, the packets of each text format inside a video, and which files
 #| beside a video are its own and in what language
 .PHONY: check-subs
 check-subs: build-native/subs-check

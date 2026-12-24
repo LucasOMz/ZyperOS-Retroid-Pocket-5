@@ -31,7 +31,7 @@ static void lay(TTF_Font *f, const char *text, int size)
 	const char *p, *end;
 	bool wide = false, turns = false;
 
-	if (g_cap.size == size && g_cap.width == room && !strcmp(g_cap.text, text)) return;
+	if (g_cap.size == size && g_cap.width == room && !strncmp(g_cap.text, text, sizeof g_cap.text - 1)) return;
 	snprintf(g_cap.text, sizeof g_cap.text, "%s", text);
 	g_cap.size = size;
 	g_cap.width = room;

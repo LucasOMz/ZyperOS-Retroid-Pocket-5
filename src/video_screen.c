@@ -460,13 +460,11 @@ static void pane_words(app *a, const SDL_Rect *pic, const gl_boxes *b, const cha
 
 /* ---- a show ----------------------------------------------------------------- */
 
-#define SEASONS 64
-
 typedef struct {
 	int     al;
 	int     season, first, n;     /* the tab's: its number, its episodes in the album */
 	ds_tabs tabs;
-	char    tab[SEASONS][32];
+	char  (*tab)[32];             /* the seasons' names, as many as it has */
 	char    name[160], no[16], end[64];
 } show_ctx;
 
@@ -643,10 +641,15 @@ static void show_follow(mpage *p)
 static bool show_accept(app *a, mpage *p, mp4_exit *how)
 {
 	show_ctx *c = p->ctx;
+	const unsigned gen = g_mp4_gen;
+	const vw_state *w;
 
 	if (mpage_after(a, play_from(a, c->al, c->first + p->cursor), how)) return true;
+	/* Read again under the player: this show may be another's number now */
+	if (gen != g_mp4_gen) return false;
 	/* A show played to its end stays on its last episode */
-	if ((mpage_loaded() && place_of(c->al, mp4c_path()) >= 0) || vw_next(vidstate_of(c->al), g_mp4.albums[c->al].n) >= 0)
+	w = vidstate_of(c->al);
+	if ((mpage_loaded() && place_of(c->al, mp4c_path()) >= 0) || (w && vw_next(w, g_mp4.albums[c->al].n) >= 0))
 		show_follow(p);
 	return false;
 }
@@ -667,7 +670,8 @@ mp4_exit video_show_page(app *a, int al, bool now)
 	if (al < 0 || al >= g_mp4.nalbums || !g_mp4.albums[al].show || g_mp4.albums[al].n <= 0) return MP4_BACK;
 	mp4idx_open();
 	if (now && mpage_after(a, mp4_now_screen(a), &how)) return how;
-	for (k = 0; k < SEASONS && ml_season(&g_mp4, al, k, &season, NULL, NULL); k++)
+	if (!(c.tab = calloc((size_t)ml_seasons(&g_mp4, al) + 1, sizeof *c.tab))) return MP4_BACK;
+	for (k = 0; ml_season(&g_mp4, al, k, &season, NULL, NULL); k++)
 		season_name(season, c.tab[k], sizeof c.tab[k]);
 	c.tabs.count = k;
 	g_show = &c;
@@ -683,6 +687,7 @@ mp4_exit video_show_page(app *a, int al, bool now)
 	show_tab(&p, tab_of(al, at), at);
 	if (g_mpage_shot >= 0) g_mpage_shot = p.cursor;
 	how = mpage_run(a, &p);
+	free(c.tab);
 	g_show = was;
 	return how;
 }

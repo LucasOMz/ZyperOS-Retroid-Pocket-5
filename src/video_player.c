@@ -483,6 +483,7 @@ typedef struct {
 	int        now;           /* the one that plays */
 	int        from;          /* the first in the panel, of a season with more than it holds */
 	int        picked;        /* the track to play, -1 */
+	unsigned   gen;           /* the library these are the numbers of */
 	menu_style st;
 } veps_ctx;
 
@@ -495,7 +496,8 @@ static int veps_build(void *ctx, menu_row *rows, int max, const char **heading)
 	for (i = 0; i < c->n - c->from && i < max; i++) {
 		veps_row *r = &c->row[c->from + i];
 
-		video_row_words(c->first + c->from + i, r->name, sizeof r->name, r->end, sizeof r->end);
+		/* Of a library that is gone, the words as they were */
+		if (c->gen == g_mp4_gen) video_row_words(c->first + c->from + i, r->name, sizeof r->name, r->end, sizeof r->end);
 		if (c->from + i == c->now) snprintf(r->end, sizeof r->end, "%s", T(S_MP4_EP_PLAYING));
 		rows[i] = (menu_row){ r->name, r->end[0] ? r->end : MENU_TICK, true };
 	}
@@ -535,8 +537,7 @@ static bool veps_open(veps_ctx *c, int max)
 
 void vplay_episodes(app *a, void (*under)(app *a, void *ctx))
 {
-	veps_ctx c = { .under = under };
-	const unsigned gen = g_mp4_gen;
+	veps_ctx c = { .under = under, .gen = g_mp4_gen };
 
 	if (!veps_open(&c, MENU_RUN_ROWS)) return;
 	c.st = (menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a), .backdrop = veps_backdrop,
@@ -544,7 +545,7 @@ void vplay_episodes(app *a, void (*under)(app *a, void *ctx))
 	menu_run(a, &c.st, veps_build, veps_key, &c);
 	free(c.row);
 	/* A card read again under it has other tracks */
-	if (c.picked >= 0 && gen == g_mp4_gen && a->running && !g_mp4_gone) video_play(c.picked);
+	if (c.picked >= 0 && c.gen == g_mp4_gen && a->running && !g_mp4_gone) video_play(c.picked);
 }
 
 /* ---- shots -------------------------------------------------------------------- */

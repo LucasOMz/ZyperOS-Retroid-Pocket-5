@@ -2,9 +2,12 @@
 /* A video's subtitles as words (src/subs.h): .srt files as people have them
  * (UTF-8 with and without its mark, UTF-16, Windows-1252, no empty line
  * between two cues, no hours, tags and named characters), each format's packet
- * inside a video, what is said at a second, and which file is whose. */
+ * inside a video, a long file and one cut short, what is said at a second, and
+ * which file is whose. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "../src/subs.h"
 
@@ -72,6 +75,33 @@ int main(void)
 	}
 	CHECK(!*ONE("not a subtitle file\n\n", 1) && !*ONE("", 1) && !*ONE("1\n00:00:01,000 --> \nx\n", 1), "words from nothing: %s", said);
 	CHECK(!*ONE("1\n00:00:01,000 --> 00:00:02,000\n\n2\n", 1.5), "a cue with no words");
+
+	/* A file that was not copied whole ends anywhere, inside a character too */
+	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\nOl\xC3\xA1\n\n2\n00:00:03,000 --> 00:00:04,000\n\xE3\x81", 1.5), "Ol\xC3\xA1"), "cut inside its last character: %s", said);
+	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\nOl\xC3\xA1", 1.5), "Ol\xC3\xA1"), "a whole last character: %s", said);
+	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\nOl\xE1 sim", 1.5), "Ol\xC3\xA1 sim") &&
+	      !strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\nOl\xE1", 1.5), "Ol\xC3\xA1"), "Windows-1252 still: %s", said);
+	CHECK(!*ONE("1\n00:00:-1,000 --> 00:00:02,000\nx\n", 1) && !*ONE("1\n9999999:00:01 --> 9999999:00:02\nx\n", 1), "times that are none: %s", said);
+	/* What a sign is drawn with is not said */
+	CHECK(!*ONE("1\n00:00:01,000 --> 00:00:02,000\n{\\an7\\p1}m 0 0 l 100 0 100 50{\\p0}\n", 1.5), "a drawing: %s", said);
+	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\n{\\p2}m 0 0{\\p0}Exit {\\pos(10,20)}here{\\pbo4} now\n", 1.5), "Exit here now"), "words beside a drawing: %s", said);
+	{
+		/* As long as a card can hold: each cue read once, whatever follows
+		 * it. Reading the rest of the file at each took minutes. */
+		enum { MANY = 40000 };
+		static const char CUE[] = "%d\n%02d:%02d:%02d,000 --> %02d:%02d:%02d,900\nThe tide is out, and we walk from here to the harbor.\n\n";
+		char *big = malloc((size_t)MANY * 128), *w = big;
+		clock_t from;
+		int i;
+
+		if (!big) return 1;
+		for (i = 0; i < MANY; i++) w += sprintf(w, CUE, i + 1, i / 3600, i / 60 % 60, i % 60, i / 3600, i / 60 % 60, i % 60);
+		from = clock();
+		CHECK(subs_srt(big, (size_t)(w - big), &l) == MANY && *at(&l, MANY - 0.5), "a long file: %d", l.n);
+		CHECK((double)(clock() - from) / CLOCKS_PER_SEC < 5, "a long file read in %.1f s", (double)(clock() - from) / CLOCKS_PER_SEC);
+		subs_free(&l);
+		free(big);
+	}
 
 	/* A track's packets */
 	CHECK(!strcmp(PACKET("subrip", "Hello <b>you</b>"), "Hello you"), "subrip: %s", said);

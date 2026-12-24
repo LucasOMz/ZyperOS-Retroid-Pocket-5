@@ -58,7 +58,8 @@
  *        SINK    device=                       the one in use, after each SINK
  *                                              and on STATUS; "default" when a
  *                                              device would not open
- *        ERROR   why=
+ *        ERROR   why=                          it would not open, or could not be
+ *                                              read to its end (a card pulled out)
  *        COVER   base=  file=                  what was written; "" if nothing
  *        ARTIST  dir=  name=                   from the tags; "" if no clear
  *                                              answer (tags.h)
@@ -96,7 +97,7 @@
 
 typedef enum { ST_STOPPED, ST_PLAYING, ST_PAUSED } st;
 typedef enum { C_NONE, C_PLAY, C_PAUSE, C_RESUME, C_STOP, C_SEEK, C_SPEED,
-               C_SINK, C_SOUND } cmd;
+               C_SINK, C_SOUND, C_SUBS } cmd;
 
 /* Everything the two threads share, under one lock. The player thread owns
  * the decoder and the output; the main thread owns the socket. Neither
@@ -133,7 +134,7 @@ static struct {
  * the book never started. Found by doing exactly that on 2026-09-18.
  *
  * So repeats of the SAME verb still merge, where the newest is the only one
- * that means anything - SEEK, SPEED, SINK, SOUND - and everything else waits its turn. */
+ * that means anything - SEEK, SPEED, SINK, SOUND, SUBS - and everything else waits its turn. */
 #define QCAP 16
 typedef struct { cmd c; char path[PATH_MAX_]; char dev[128]; double at, speed; bool paused; int sound, subs; } qcmd;
 static qcmd Q[QCAP];
@@ -144,7 +145,7 @@ static void q_push(const qcmd *in)
 	int last = (q_head + q_len - 1) % QCAP;
 
 	if (q_len > 0 && Q[last].c == in->c &&
-	    (in->c == C_SEEK || in->c == C_SPEED || in->c == C_SINK || in->c == C_SOUND)) {
+	    (in->c == C_SEEK || in->c == C_SPEED || in->c == C_SINK || in->c == C_SOUND || in->c == C_SUBS)) {
 		Q[last] = *in;
 		return;
 	}
@@ -342,7 +343,7 @@ static void snapshot(void)
 static void handle(const qcmd *q)
 {
 	static const char *const names[] = { "none", "PLAY", "PAUSE", "RESUME", "STOP",
-	                                     "SEEK", "SPEED", "SINK", "SOUND" };
+	                                     "SEEK", "SPEED", "SINK", "SOUND", "SUBS" };
 
 	if (q->c != C_NONE)
 		pcm_note("%s%s%s", names[q->c], q->c == C_SINK ? " " : "",
@@ -406,6 +407,11 @@ static void handle(const qcmd *q)
 		if (S.state == ST_STOPPED) break;
 		drop();
 		reopen(S.heard);
+		break;
+	case C_SUBS:
+		/* The picture's thread reads the words. Its turn is after the PLAY it
+		 * was sent behind, whose own track would undo it. */
+		vid_subs(q->subs);
 		break;
 	case C_SINK: {
 		/* Tried for up to a second before falling back, because a headset
@@ -555,10 +561,19 @@ static void *player(void *arg)
 				pthread_mutex_lock(&S.mu);
 				waited += 10;
 			}
+			/* Not its end when the card could not be read on: END is
+			 * a file played out, which has no place left to go on
+			 * from */
+			char why[128];
+
+			if (dec_broke(g_dec, why, sizeof why)) {
+				fail(why);
+			} else {
+				S.state = ST_STOPPED;
+				S.ev_end = S.ev_state = 1;
+			}
 			dec_close(g_dec);
 			g_dec = NULL;
-			S.state = ST_STOPPED;
-			S.ev_end = S.ev_state = 1;
 			vid_clock(S.heard, false, S.speed);
 			wake();
 			continue;
@@ -789,11 +804,6 @@ static void command(int fd, const char *line)
 		g_bands_on = atoi(v) != 0;
 		return;
 	}
-	if (!strncmp(line, "SUBS", 4)) {
-		/* Here too: the picture's thread reads the words */
-		vid_subs(arg_stream(line, "stream"));
-		return;
-	}
 	if (!strncmp(line, "VIDEO", 5)) {
 		/* Here too: a flag the video thread reads, nothing to queue. */
 		arg(line, "show", v, sizeof v);
@@ -865,6 +875,9 @@ static void command(int fd, const char *line)
 	} else if (!strncmp(line, "SOUND", 5)) {
 		q.sound = arg_stream(line, "stream");
 		q.c = C_SOUND;
+	} else if (!strncmp(line, "SUBS", 4)) {
+		q.subs = arg_stream(line, "stream");
+		q.c = C_SUBS;
 	} else if (!strncmp(line, "SINK", 4)) {
 		arg(line, "device", q.dev, sizeof q.dev);
 		if (q.dev[0]) q.c = C_SINK;

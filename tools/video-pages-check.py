@@ -387,7 +387,18 @@ def run(desk, tmp, card):
                 ok = ok and waited(lambda: seen('video.mode') == 'repeat one', 'Right on Repeat: One')
             check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen, Rescan Folder and Quit')
             if ok:
+                # A file that came beside it since is there when it starts again, which Repeat One does at its end
+                (card / 'Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.fr.srt').write_text(
+                    '1\n00:00:01,000 --> 00:00:03,000\nLa mar\u00e9e est basse.\n', encoding='utf-8')
                 key('b')
+                n = len(plays())
+                daemon.end()
+                ok = waited(lambda: len(plays()) == n + 1 and plays()[-1] == plays()[-2], 'Repeat One: the same video again')
+                key('up')
+                ok = ok and waited(lambda: drawn('Fran\u00e7ais'), 'Up: the file that came since')
+                key('b')
+            check(ok, 'a file put beside a video is found the next time it starts')
+            if ok:
                 key('b')
                 key('b')
                 key('b')
