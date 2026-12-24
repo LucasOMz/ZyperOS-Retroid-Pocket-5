@@ -2551,6 +2551,8 @@ On a computer, open the address under the code instead. **Y** has two more
 ways. **Auth Key** is a key from Tailscale's settings, typed on the handheld:
 good for a handheld you set up for somebody else. **Own Server** is for people
 who run Headscale: type its address, and the code opens that server's page.
+With `http://` in front, the handheld cannot tell your server from another one
+that answers in its place, so use that only on a Wi-Fi you trust.
 
 A sign-in to Tailscale ends after 180 days at most. Then nothing connects, and
 the row says `Sign in again`. To keep it, open the handheld's menu on

@@ -10,7 +10,8 @@ What it does is in the token's first letter:
   x  joins, and at a refresh ends by itself.
 Started as Tailscale's (--dir), a sign-in by link waits for its phone for
 ever, one at a server of the player's own finds it at once, and a refresh
-ends the sign-in.
+ends the sign-in. At gone.example.com no phone comes, and a stop finds the
+sign-in before it gone from the card.
 
 MESH_FAKE_LOG is a file it writes what it was given to: its arguments, then
 each line, with the token's letters after the first left out, and "heard" when
@@ -47,6 +48,7 @@ def keep(token):
         f.write(token)
 
 
+gone = False
 log("args " + " ".join(sys.argv[1:]))
 if not os.path.samestat(os.fstat(1), os.stat(os.devnull)):
     log("heard")
@@ -64,11 +66,16 @@ for line in s.makefile("r"):
     if do == "link":
         own = {"server": cmd["server"]} if cmd.get("server") else {}
         say("link", link="https://login.example.com/a/secretlink", **own)
-        if own:
+        gone = "gone.example.com" in cmd.get("server", "")
+        if own and not gone:
             time.sleep(0.3)
             token = "a"
             keep(token)
             up(**own)
+        continue
+    if do == "cancel" and gone:
+        os.remove(state)
+        say("need_token")
         continue
     if do == "cancel" or (by_link and do == "refresh"):
         say("ended")

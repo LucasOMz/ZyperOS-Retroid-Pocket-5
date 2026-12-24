@@ -7804,11 +7804,11 @@ sentence under a picture, and the keys, are in the middle.
   handheld's details, in Turn Off's place.
 - Tailscale ends a sign-in after 180 days at most, and then nothing connects:
   **Sign In Again**, the picture with the ways still, who ended it and why. A
-  signs in; X is More, with Sign Out. A new sign-in that is stopped leaves this
+  signs in; X is Details, with Sign Out. A new sign-in that is stopped leaves this
   page as it was.
 - Where the network's owner has to let a new device in, the wait says so in
   **warning**, and so does the devices' page: the sign-in is done, and B leaves.
-- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
+- **Could Not Connect** says why, with Try Again; X is Details, with Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
 than a tile they are **support**'s together, and past that it is cut and whole
@@ -7826,7 +7826,8 @@ Join. What is no token, or one Nord refuses, is said under it in **warning**
 while Zyper cocks his head; once the handheld has joined the page says so and
 he hops. A page whose address was typed has no key, and says over the field
 that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
-ten minutes for the player to make one (11.38).
+ten minutes for the player to make one (11.38). It waits as long from the moment
+Tailscale's code comes.
 
 **Never in a game.** The program is stopped before a game starts and goes on
 after it, as it waits on a low battery, a hot handheld and no network. A

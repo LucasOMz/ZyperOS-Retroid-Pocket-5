@@ -27,6 +27,9 @@ const (
 	// Tailscale's own, for what any way between two devices carries
 	mtu    = 1280
 	answer = 2 * time.Second
+	// To tell the server that this device leaves, from a start of the library
+	// a moment before too. ZyperOS waits longer (src/meshd.c, LEAVE_MS).
+	leave = 20 * time.Second
 )
 
 // tunnel is Tailscale's library on a network interface of ours. It carries
@@ -48,6 +51,7 @@ type tunnel struct {
 	mu      sync.Mutex
 	link    string
 	refused bool
+	joined  bool // a sign-in is done since the start
 }
 
 func openTun() (tun.Device, error) { return tun.CreateTUN(ifName, mtu) }
@@ -57,7 +61,7 @@ func ip(args ...string) bool { return exec.Command("ip", args...).Run() == nil }
 func (t *tunnel) Start(server, key string) error {
 	t.Close()
 	t.mu.Lock()
-	t.link, t.refused = "", false
+	t.link, t.refused, t.joined = "", false, false
 	t.mu.Unlock()
 	dev, err := t.open()
 	if err != nil {
@@ -83,10 +87,9 @@ func (t *tunnel) Start(server, key string) error {
 }
 
 func (t *tunnel) listen(ctx context.Context, lc *local.Client, key bool) {
-	joined := false
 	// The library closes a watch that fell behind
 	for ctx.Err() == nil {
-		t.watch(ctx, lc, key, &joined)
+		t.watch(ctx, lc, key)
 		select {
 		case <-ctx.Done():
 		case <-time.After(time.Second):
@@ -94,7 +97,7 @@ func (t *tunnel) listen(ctx context.Context, lc *local.Client, key bool) {
 	}
 }
 
-func (t *tunnel) watch(ctx context.Context, lc *local.Client, key bool, joined *bool) {
+func (t *tunnel) watch(ctx context.Context, lc *local.Client, key bool) {
 	w, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState|ipn.NotifyPeerChanges|ipn.NotifyNoNetMap)
 	if err != nil {
 		return
@@ -105,14 +108,19 @@ func (t *tunnel) watch(ctx context.Context, lc *local.Client, key bool, joined *
 		if err != nil {
 			return
 		}
-		if n.LoginFinished != nil || n.State != nil && *n.State == ipn.Running {
-			*joined = true
-		}
 		t.mu.Lock()
+		if ctx.Err() != nil {
+			// A start since has its own
+			t.mu.Unlock()
+			return
+		}
+		if n.LoginFinished != nil || n.State != nil && *n.State == ipn.Running {
+			t.joined = true
+		}
 		if n.BrowseToURL != nil {
 			t.link = *n.BrowseToURL
 		}
-		if n.ErrMessage != nil && key && refusal(*n.ErrMessage, *joined) {
+		if n.ErrMessage != nil && key && refusal(*n.ErrMessage, t.joined) {
 			t.refused = true
 		}
 		t.mu.Unlock()
@@ -127,7 +135,7 @@ func (t *tunnel) Look() look {
 	ctx, cancel := context.WithTimeout(context.Background(), answer)
 	defer cancel()
 	t.mu.Lock()
-	l := look{Link: t.link, Refused: t.refused}
+	l := look{Link: t.link, Refused: t.refused, Through: t.joined}
 	t.mu.Unlock()
 	st, err := t.lc.Status(ctx)
 	if err != nil {
@@ -139,7 +147,7 @@ func (t *tunnel) Look() look {
 	}
 	var ways []string
 	for _, p := range st.Peer {
-		if address(p) == "" {
+		if address(p) == "" || rented(p) {
 			continue
 		}
 		// One this device is shared with is not the player's, but is answered
@@ -157,9 +165,7 @@ func (t *tunnel) Look() look {
 		a, b := l.Devices[i], l.Devices[j]
 		return a.Name < b.Name || a.Name == b.Name && a.Addr < b.Addr
 	})
-	if l.State == "Running" && t.srv.Tun != nil && !t.carry(l.Me.Addr, ways) {
-		l.State = "NoState"
-	}
+	l.NoWay = l.State == "Running" && t.srv.Tun != nil && !t.carry(l.Me.Addr, ways)
 	return l
 }
 
@@ -207,7 +213,7 @@ func (t *tunnel) Login() {
 }
 
 func (t *tunnel) Logout() {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*answer)
+	ctx, cancel := context.WithTimeout(context.Background(), leave)
 	defer cancel()
 	_ = t.lc.Logout(ctx)
 }
@@ -230,6 +236,13 @@ func address(p *ipnstate.PeerStatus) string {
 		}
 	}
 	return ""
+}
+
+// rented is whether it is one of the hundreds of Mullvad's servers that a
+// network with that add-on has among its devices: ways to the internet, which
+// this handheld does not take. Tailscale's own list leaves them out too.
+func rented(p *ipnstate.PeerStatus) bool {
+	return p.ExitNodeOption && strings.HasSuffix(p.DNSName, ".mullvad.ts.net.")
 }
 
 // name is the device's on the network, the first part of its DNS name, which

@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"net"
 	"net/http/httptest"
 	"net/netip"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/tailscale/wireguard-go/tun"
 	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/net/tstun"
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 	"tailscale.com/types/logger"
@@ -44,10 +46,14 @@ func control(t *testing.T, key string) *testcontrol.Server {
 }
 
 func begin(t *testing.T, c *testcontrol.Server, dir, name string) *whole {
+	return beginOn(t, c, dir, name, ip, func() (tun.Device, error) { return nil, nil })
+}
+
+func beginOn(t *testing.T, c *testcontrol.Server, dir, name string, ip func(...string) bool, open func() (tun.Device, error)) *whole {
 	here, there := net.Pipe()
 	news := make(chan struct{}, 1)
 	w := &whole{t: t, c: c, conn: here, in: json.NewDecoder(here), over: make(chan bool)}
-	tn := &tunnel{dir: dir, name: name, news: news, ip: ip, open: func() (tun.Device, error) { return nil, nil }}
+	tn := &tunnel{dir: dir, name: name, news: news, ip: ip, open: open}
 	go func() { run(there, dir, tn, news); close(w.over) }()
 	t.Cleanup(func() { here.Close(); w.end() })
 	return w
@@ -174,6 +180,10 @@ func TestLinkRestartEndAndSignOut(t *testing.T) {
 	}
 	expiry(c, time.Now().Add(-time.Minute))
 	w.until("ended", is(ended))
+	w.say(`{"do":"link","server":"` + c.BaseURL() + `"}`)
+	w.until("a link nobody uses", is(link))
+	w.say(`{"do":"cancel"}`)
+	w.until("ended as before", is(ended))
 	w.phone()
 	w.until("up again", is(up))
 	w.say(`{"do":"signout"}`)
@@ -192,6 +202,41 @@ func TestAKeyRefusedAndOneTaken(t *testing.T) {
 	w.until("refused", func(s status) bool { return s.State == needToken && s.Why == whyToken })
 	w.say(`{"do":"token","token":"tskey-auth-good","server":"` + c.BaseURL() + `"}`)
 	w.until("up", is(up))
+}
+
+func TestSignOutWithNoInterface(t *testing.T) {
+	t.Parallel()
+	w := beginOn(t, nil, t.TempDir(), "pixel-2", ip, func() (tun.Device, error) { return nil, errors.New("no tun") })
+	w.say(`{"do":"link","server":"http://127.0.0.1:9"}`)
+	w.until("failed", func(s status) bool { return s.State == failed && s.Why == whyTunnel })
+	w.say(`{"do":"signout"}`)
+	w.until("signed out", is(needToken))
+	w.end()
+}
+
+// The system takes no address for the interface
+func TestSignedInWithNoWayIntoTheNetwork(t *testing.T) {
+	t.Parallel()
+	c := control(t, "")
+	w := beginOn(t, c, t.TempDir(), "pixel-2", func(...string) bool { return false }, func() (tun.Device, error) { return tstun.NewFake(), nil })
+	w.phone()
+	w.until("failed", func(s status) bool { return s.State == failed && s.Why == whyTunnel })
+}
+
+func TestTheServersOfMullvadAreNoDevices(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		exit bool
+		want bool
+	}{
+		{"se-sto-wg-001.mullvad.ts.net.", true, true},
+		{"home.tail1a2b.ts.net.", true, false},
+		{"mullvad.tail1a2b.ts.net.", false, false},
+	} {
+		if rented(&ipnstate.PeerStatus{DNSName: c.name, ExitNodeOption: c.exit}) != c.want {
+			t.Error(c)
+		}
+	}
 }
 
 func TestNoAnswer(t *testing.T) {

@@ -29,8 +29,13 @@ func (f *fake) Start(server, key string) error {
 }
 func (f *fake) Look() look { return f.l }
 func (f *fake) Login()     { f.logins++ }
-func (f *fake) Logout()    { f.logouts++ }
-func (f *fake) Close()     { f.closes++ }
+func (f *fake) Logout() {
+	if f.broken {
+		panic("a library that never started")
+	}
+	f.logouts++
+}
+func (f *fake) Close() { f.closes++ }
 
 var t0 = time.Unix(1_797_990_000, 0)
 
@@ -153,6 +158,21 @@ func TestStoppedTooLate(t *testing.T) {
 	want(t, s, 4, up, "")
 }
 
+// The phone is through, and the library only on its way
+func TestStoppedAfterThePhone(t *testing.T) {
+	f, s, _ := signedIn(t)
+	f.l = look{State: "NeedsLogin"}
+	want(t, s, 1, ended, "")
+	s.do(command(`{"do":"link"}`), at(2))
+	f.l = look{State: "Starting", Through: true}
+	s.do(command(`{"do":"cancel"}`), at(3))
+	if f.closes != 0 {
+		t.Fatal("stopped now, and connected by itself at the next start")
+	}
+	f.l = look{State: "Running", Through: true}
+	want(t, s, 4, up, "")
+}
+
 func TestTheFirstSignInStopped(t *testing.T) {
 	f := &fake{l: look{State: "NeedsLogin", Link: "https://login.tailscale.com/a/1"}}
 	dir := t.TempDir()
@@ -167,7 +187,7 @@ func TestTheFirstSignInStopped(t *testing.T) {
 	}
 }
 
-func TestALostServerAfterBeingUp(t *testing.T) {
+func TestConnectingAgainAfterBeingUp(t *testing.T) {
 	f, s, _ := signedIn(t)
 	want(t, s, 1000, up, "")
 	f.l = look{State: "Starting"}
@@ -224,6 +244,42 @@ func TestNoInterface(t *testing.T) {
 	want(t, s, 3, joining, "")
 }
 
+func TestSignOutAfterAFailedStart(t *testing.T) {
+	f, s, dir := signedIn(t)
+	f.broken = true
+	s.do(command(`{"do":"link"}`), at(1))
+	want(t, s, 1, failed, whyTunnel)
+	s.do(command(`{"do":"signout"}`), at(2))
+	want(t, s, 2, needToken, "")
+	if files, _ := os.ReadDir(dir); !s.done || len(files) != 0 {
+		t.Fatal(s.done, files)
+	}
+	// and after a stop, which only the sign-out starts again
+	f, s, _ = signedIn(t)
+	f.l = look{State: "NeedsLogin"}
+	want(t, s, 1, ended, "")
+	s.do(command(`{"do":"link"}`), at(2))
+	s.do(command(`{"do":"cancel"}`), at(3))
+	f.broken = true
+	s.do(command(`{"do":"signout"}`), at(4))
+	want(t, s, 4, needToken, "")
+}
+
+// It runs, and nothing gets into the network: not the server's silence
+func TestNoWayIntoTheNetwork(t *testing.T) {
+	f := &fake{l: look{State: "Running", NoWay: true}}
+	dir := t.TempDir()
+	s := newSession(f, dir)
+	s.do(command(`{"do":"link"}`), at(0))
+	want(t, s, 1, joining, "")
+	want(t, s, 21, failed, whyTunnel)
+	if !newSession(f, dir).signed {
+		t.Fatal("the sign-in is done, and forgotten")
+	}
+	f.l.NoWay = false
+	want(t, s, 22, up, "")
+}
+
 func TestSignOutLeavesNothing(t *testing.T) {
 	f, s, dir := signedIn(t)
 	s.do(command(`{"do":"signout"}`), at(1))
@@ -244,6 +300,32 @@ func TestLines(t *testing.T) {
 	got := status{State: link, Link: "https://x/a?b=1&c=2"}.line()
 	if got != `{"state":"link","why":"","link":"https://x/a?b=1&c=2","self":{"name":"","addr":""},"devices":[]}` {
 		t.Error(got)
+	}
+}
+
+// The same lines are read by the launcher's side (tools/mesh-check.c)
+func TestTheLinesZyperOSReads(t *testing.T) {
+	var many []device
+	for i := range maxDevices {
+		name := fmt.Sprintf("device-%02d-", i)
+		many = append(many, device{Name: name + strings.Repeat("x", 63-len(name)), Addr: fmt.Sprintf("100.127.255.%d", 100+i),
+			OS: "linux", Online: i%2 == 0, Seen: 1797990000 + int64(i)})
+	}
+	pixel := me{"pixel-2", "100.64.0.2"}
+	var got strings.Builder
+	for _, s := range []status{
+		{State: up, Server: "https://" + strings.Repeat("a", 143) + ".example", Me: me{strings.Repeat("p", 63), "100.127.255.254"}, Devices: many},
+		{State: link, Link: "https://login.tailscale.com/a/1a2b?x=1&y=<2>", Server: "http://vpn.example.com:8080"},
+		{State: joining, Why: whyApprove, Me: pixel},
+		{State: ended, Me: pixel, Devices: []device{{Name: "den \"pc\" \\ <1>\u2028", Addr: "100.64.0.7", OS: "macos"}}},
+		{State: failed, Why: whyTunnel},
+		{State: needToken, Why: whyToken},
+	} {
+		got.WriteString(s.line() + "\n")
+	}
+	want, err := os.ReadFile("testdata/lines.txt")
+	if err != nil || got.String() != string(want) {
+		t.Fatalf("%v\n%s", err, got.String())
 	}
 }
 
@@ -290,6 +372,55 @@ func TestTheirServerIsKeptInANewFolder(t *testing.T) {
 	s.begin(at(2))
 	if len(f.starts) != 1 || f.starts[0] != "https://vpn.example.com|" {
 		t.Fatal(f.starts)
+	}
+}
+
+// Tailscale's server is never asked in the place of theirs
+func TestTheirServerLost(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, serverFile)
+	_ = os.WriteFile(filepath.Join(dir, signedFile), nil, 0o600)
+	_ = os.WriteFile(file, nil, 0o600)
+	f := &fake{l: look{State: "Running"}}
+	s := newSession(f, dir)
+	s.begin(at(0))
+	want(t, s, 0, failed, whyTunnel)
+	if len(f.starts) != 0 {
+		t.Fatal(f.starts)
+	}
+	_ = os.WriteFile(file, []byte("https://vpn.example.com"), 0o600)
+	s.do(command(`{"do":"refresh"}`), at(1))
+	if len(f.starts) != 1 || f.starts[0] != "https://vpn.example.com|" {
+		t.Fatal(f.starts)
+	}
+	want(t, s, 1, up, "")
+	// and a new sign-in at Tailscale's own leaves nothing of it
+	_ = os.WriteFile(file, nil, 0o600)
+	s = newSession(f, dir)
+	s.do(command(`{"do":"link"}`), at(2))
+	if _, err := os.Stat(file); err == nil || f.starts[1] != "|" {
+		t.Fatal(err, f.starts)
+	}
+}
+
+// Every start has the server's file, and only a new server writes it
+func TestTheirServerIsWrittenOnce(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, serverFile)
+	f := &fake{l: look{State: "Running"}}
+	s := newSession(f, dir)
+	s.do(command(`{"do":"link","server":"https://vpn.example.com"}`), at(0))
+	want(t, s, 1, up, "")
+	was, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newSession(f, dir).begin(at(2))
+	if now, err := os.Stat(file); err != nil || !os.SameFile(was, now) || !now.ModTime().Equal(was.ModTime()) {
+		t.Fatal("written again", err)
+	}
+	if files, _ := filepath.Glob(file + ".*"); len(files) != 0 {
+		t.Fatal(files)
 	}
 }
 

@@ -17,11 +17,18 @@ CHECKS += check-mesh
 #| address on a command line or in the log; a sign-in by link stopped, done, ended and done again, at a
 #| server of the player's own too, and out of one service at once in to the other. And both programs and the kernel's tunnel (`CONFIG_TUN`) in
 #| every image a release builds whose handheld has a way to a network and a sum for each source they are built from (`tools/mesh-image-check.py`)
+#| Where Go is there, the tests of Tailscale's program that need no source of Tailscale's (`tailnet/run_test.go`): what happens when,
+#| the player's own server never lost and never asked for in Tailscale's place, and the lines both sides read (`tailnet/testdata/lines.txt`)
 
 check-mesh: build-native/mesh-check build-native/meshd-check
 	@./build-native/mesh-check
 	@./build-native/meshd-check tools/mesh-fake.py
 	@python3 tools/mesh-image-check.py
+	@if GOTOOLCHAIN=local go -C tailnet list . > /dev/null 2>&1; then \
+		GOTOOLCHAIN=local go -C tailnet test -count=1 .; \
+	else \
+		echo "check-mesh: no Go of tailnet/go.mod's version here: its program's own tests are not run"; \
+	fi
 
 MESH_CHECK_SRC := src/meshrule.c src/meshline.c src/meshseal.c src/meshspeed.c src/cableid.c src/rajson.c
 MESH_NET_SRC := src/net.c src/urlenc.c

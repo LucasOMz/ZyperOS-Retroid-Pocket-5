@@ -398,7 +398,9 @@ static void tell_it(void)
 		}
 		memset(line, 0, sizeof line);
 	}
-	if (g.cancel && say("{\"do\":\"cancel\"}\n")) g.cancel = false;
+	/* signed out after it is no word from before the sign-in: another server's
+	 * took the one there was off the card */
+	if (g.cancel && say("{\"do\":\"cancel\"}\n")) g.cancel = g.gave = false;
 	if (g.network && say("{\"do\":\"network\"}\n")) g.network = g.refresh = false;
 	if (g.refresh && say("{\"do\":\"refresh\"}\n")) g.refresh = false;
 }

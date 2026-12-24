@@ -71,6 +71,33 @@ static bool says(const char *path, const char *words)
 	return strstr(text, words) != NULL;
 }
 
+/* What Tailscale's program says, as its own test wrote it (tailnet/run_test.go) */
+static void tailscale_lines(void)
+{
+	static char line[64 * 1024];
+	static mesh_status s[6];
+	FILE *f = fopen("tailnet/testdata/lines.txt", "r");
+	int n = 0;
+
+	OK(f != NULL, "no tailnet/testdata/lines.txt");
+	if (!f) return;
+	while (n < 6 && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\n")] = '\0';
+		OK(meshline_read(line, &s[n]), "line %d is none", n + 1);
+		n++;
+	}
+	OK(n == 6 && !fgets(line, sizeof line, f), "%d lines", n);
+	fclose(f);
+	OK(s[0].state == MS_UP && s[0].ndev == MESH_DEVICES && strlen(s[0].name) == 63 && strlen(s[0].server) == 159 &&
+	   !strcmp(s[0].addr, "100.127.255.254"), "the largest one: %d devices", s[0].ndev);
+	OK(strlen(s[0].dev[63].name) == 63 && !strcmp(s[0].dev[63].addr, "100.127.255.163") && !s[0].dev[63].online, "its last device");
+	OK(s[1].state == MS_LINK && !strcmp(s[1].link, "https://login.tailscale.com/a/1a2b?x=1&y=<2>") &&
+	   !strcmp(s[1].server, "http://vpn.example.com:8080"), "the link: %s", s[1].link);
+	OK(s[2].state == MS_JOINING && s[2].why == MW_APPROVE && !strcmp(s[2].name, "pixel-2"), "the approval");
+	OK(s[3].state == MS_ENDED && s[3].ndev == 1 && !strncmp(s[3].dev[0].name, "den \"pc\" \\ <1>", 14), "the name: %s", s[3].dev[0].name);
+	OK(s[4].state == MS_FAILED && s[4].why == MW_TUNNEL && s[5].state == MS_NEED_TOKEN && s[5].why == MW_TOKEN, "the last two");
+}
+
 /* The private network's interface stays up while its program is stopped */
 static void online(void)
 {
@@ -437,6 +464,7 @@ int main(void)
 	words();
 	marks();
 	lines();
+	tailscale_lines();
 	tokens();
 	keys();
 	server_said();

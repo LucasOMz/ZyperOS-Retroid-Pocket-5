@@ -67,7 +67,7 @@ const (
 	whyToken   why = "token"   // the auth key was refused
 	whyOffline why = "offline" // no answer
 	whyApprove why = "approve" // the network's owner has to let this device in
-	whyTunnel  why = "tunnel"  // the kernel gave no interface
+	whyTunnel  why = "tunnel"  // the system gave no interface, or no way into it
 )
 
 type me struct {

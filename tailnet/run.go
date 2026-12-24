@@ -4,7 +4,10 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +19,8 @@ type look struct {
 	State   string // ipn.State's name
 	Link    string // where a phone signs in
 	Refused bool   // the auth key was
+	Through bool   // a sign-in is done, though the library may not run yet
+	NoWay   bool   // it runs, and the system took no address or way of it
 	Me      me
 	Devices []device
 }
@@ -59,14 +64,42 @@ type session struct {
 	stopped bool // the player stopped a new sign-in, and the one before had ended
 	since   time.Time
 	broken  bool
+	lost    bool // their own server's address cannot be read
 	refused bool
 	done    bool
 }
 
 func newSession(b backend, dir string) *session {
 	_, err := os.Stat(filepath.Join(dir, signedFile))
-	server, _ := os.ReadFile(filepath.Join(dir, serverFile))
-	return &session{b: b, dir: dir, signed: err == nil, server: string(server)}
+	s := &session{b: b, dir: dir, signed: err == nil}
+	s.readServer()
+	return s
+}
+
+// readServer reads the player's own server. One that cannot be read, or is
+// empty, is lost: without it a start would ask Tailscale's.
+func (s *session) readServer() {
+	b, err := os.ReadFile(filepath.Join(s.dir, serverFile))
+	s.server = string(b)
+	s.lost = err == nil && len(b) == 0 || err != nil && !errors.Is(err, fs.ErrNotExist)
+}
+
+// keep writes a file whole or not at all, and not again when it is the same:
+// a start with the power cut in the middle leaves the one before
+func keep(path string, b []byte) error {
+	if was, err := os.ReadFile(path); err == nil && bytes.Equal(was, b) {
+		return nil
+	}
+	f, err := os.OpenFile(path+".new", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	err = errors.Join(err, f.Sync(), f.Close())
+	if err == nil {
+		err = os.Rename(path+".new", path)
+	}
+	return err
 }
 
 func (s *session) begin(now time.Time) {
@@ -82,16 +115,19 @@ func (s *session) start(key string, now time.Time) {
 	// Its server first: without it the next start asks Tailscale's. The
 	// folder went with the last sign-out.
 	err := os.MkdirAll(s.dir, 0o700)
-	if err == nil && s.server != "" {
-		err = os.WriteFile(filepath.Join(s.dir, serverFile), []byte(s.server), 0o600)
+	if s.lost {
+		s.readServer()
 	}
-	s.broken = err != nil || s.b.Start(s.server, key) != nil
+	if err == nil && s.server != "" {
+		err = keep(filepath.Join(s.dir, serverFile), []byte(s.server))
+	}
+	s.broken = err != nil || s.lost || s.b.Start(s.server, key) != nil
 }
 
 func (s *session) do(c cmd, now time.Time) {
 	switch c.Do {
 	case "link", "token":
-		if s.server != c.Server {
+		if s.server != c.Server || s.lost {
 			// Another server knows nothing of this device's key
 			s.forget()
 		}
@@ -102,6 +138,10 @@ func (s *session) do(c cmd, now time.Time) {
 		// Closed, so that a phone that goes on with the link after all signs
 		// nothing in. One that was through before the stop has.
 		if s.look(now); !s.asked {
+			break
+		}
+		if s.started && !s.broken && s.b.Look().Through {
+			s.in()
 			break
 		}
 		if s.asked = false; !s.signed {
@@ -119,7 +159,7 @@ func (s *session) do(c cmd, now time.Time) {
 			// Only the library can take it off the player's network
 			s.start("", now)
 		}
-		if s.started {
+		if s.started && !s.broken {
 			s.b.Logout()
 		}
 		s.forget()
@@ -137,7 +177,7 @@ func (s *session) forget() {
 	if s.started {
 		s.b.Close()
 	}
-	s.started, s.stopped, s.signed, s.server, s.key = false, false, false, "", ""
+	s.started, s.stopped, s.signed, s.lost, s.server, s.key = false, false, false, false, "", ""
 	files, _ := os.ReadDir(s.dir)
 	for _, f := range files {
 		_ = os.RemoveAll(filepath.Join(s.dir, f.Name()))
@@ -168,6 +208,12 @@ func (s *session) look(now time.Time) status {
 	switch {
 	case s.refused:
 		return status{State: needToken, Why: whyToken}
+	case l.State == "Running" && l.NoWay:
+		// Tried again at each look; the server is not what is silent
+		s.in()
+		if now.Sub(s.since) >= silent {
+			st.State, st.Why = failed, whyTunnel
+		}
 	case l.State == "Running":
 		s.in()
 		st.State = up

@@ -428,6 +428,15 @@ static void links(void)
 	meshd_cancel();
 	UNTIL(now_status().state == MS_ENDED);
 	OK(meshd_signed_in() && on_card(), "a new one stopped takes the old one with it");
+	/* one at another server, whose program took the old one off the card: no
+	 * page asks to renew what is gone */
+	meshd_sign_in(&meshsvc_tailscale, NULL, "https://gone.example.com");
+	UNTIL(now_status().state == MS_LINK);
+	meshd_cancel();
+	UNTIL(!meshd_signed_in());
+	OK(now_status().state == MS_NEED_TOKEN && now_status().why == MW_NONE, "signed out: %d", now_status().state);
+	UNTIL(!meshd_pid());
+	OK(!on_card(), "its folder is left");
 	/* an auth key, refused */
 	meshd_sign_in(&meshsvc_tailscale, "bskey-auth-bbbbbbbbb", "");
 	UNTIL(now_status().state == MS_NEED_TOKEN);

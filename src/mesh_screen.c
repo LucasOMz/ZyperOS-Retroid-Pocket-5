@@ -107,6 +107,7 @@ typedef struct {
 	mesh_why refused;        /* why the last sign-in came to nothing */
 	int pick;                /* the tile in focus on a page that asks which */
 	bool keyed;              /* this sign-in is by an auth key, not by the code */
+	unsigned code_at;        /* when this sign-in's first link came, 0 before */
 	char server[160];        /* the player's own, "" for the service's */
 	int sel, first;          /* the device in focus, the first one in view */
 	int chosen;              /* the row of the details, -1 for none */
@@ -715,6 +716,7 @@ static void sign_in_start(mesh_view *v)
 		uisound_play(DS_SOUND_ACCEPT);
 		wipe(v->url, 0, sizeof v->url);
 		v->keyed = false;
+		v->code_at = 0;
 		meshd_sign_in(v->svc, NULL, v->server);
 		v->at = MP_CODE;
 		return;
@@ -862,7 +864,10 @@ static bool follow(mesh_view *v)
 			default:
 				/* it may not run now, and the wait says why */
 				if (run != MR_RUN) v->at = v->at == MP_CODE ? MP_WAIT : v->at;
-				else if (st.state == MS_LINK) snprintf(v->url, sizeof v->url, "%s", st.link);
+				else if (st.state == MS_LINK) {
+					snprintf(v->url, sizeof v->url, "%s", st.link);
+					if (!v->code_at) v->code_at = plat_now_ms() | 1;
+				}
 				/* the phone is through: the code has done its work */
 				else if (v->url[0] && st.state == MS_JOINING) v->at = MP_WAIT;
 				break;
@@ -903,6 +908,8 @@ static bool follow(mesh_view *v)
 	case MP_ENDED:
 		if (!meshd_signed_in()) ended(v, st.why);
 		else if (run == MR_RUN && st.state == MS_ENDED) v->at = MP_ENDED;
+		/* one whose page was left while it could not run */
+		else if (run == MR_RUN && st.state == MS_LINK && v->at == MP_HOME) v->at = MP_CODE;
 		else if (v->at == MP_ENDED) v->at = run == MR_RUN && st.state != MS_LINK ? MP_HOME : MP_ENDED;
 		else if (run == MR_RUN && st.state == MS_FAILED) v->at = MP_FAILED;
 		else if (v->at == MP_FAILED) v->at = v->st.name[0] ? MP_HOME : MP_WAIT;
@@ -1091,6 +1098,9 @@ void mesh_row_open(app *a)
 			/* The player is at another screen, making the token: Auto Off
 			 * waits for them, for a while (src/taskhold.h) */
 			if (hare_quiet_ms() < CODE_HOLD_MS) task_note(TASK_TRANSFER, plat_now_ms());
+		} else if (v->at == MP_CODE && v->code_at && plat_now_ms() - v->code_at < CODE_HOLD_MS) {
+			/* and while they sign in at the service's own page */
+			task_note(TASK_TRANSFER, plat_now_ms());
 		}
 		if (follow(v)) dirty = true;
 		if (!dirty && !moves(v, now)) { plat_input_wait(80); continue; }
@@ -1106,8 +1116,10 @@ void mesh_row_open(app *a)
 		ui_frame_rest(8);
 	}
 	code_stop();
-	/* the link goes with its page */
-	if (v->svc->by_link && (v->at == MP_CODE || v->at == MP_OTHER)) phone_stop(v);
+	/* the link goes with its page, and with the wait in its place while the
+	 * program may not run */
+	if (v->svc->by_link && (v->at == MP_CODE || v->at == MP_OTHER || (v->at == MP_WAIT && !v->keyed && v->st.state == MS_LINK)))
+		phone_stop(v);
 	mm_close(base, anim_now(), 0, g_menu_closing);
 	g_base_page = NULL;
 	g_base_ctx = NULL;
