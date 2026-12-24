@@ -389,7 +389,7 @@ def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
         T.append((k, i, p, min(xs), min(ys), max(xs), max(ys)))
     shutby = max(min(1, mouth), 1 - tongue)
     mline = None
-    if MOUTH_DEPTH * (1 - MOUTH_SHUT * shutby) * sq < u:
+    if shutby >= 1 or MOUTH_DEPTH * (1 - MOUTH_SHUT * shutby) * sq < u:
         mline = next(t[2] for t in T if t[1] == S_MOUTH)
         T = [t for t in T if t[1] != S_MOUTH]
     X0 = min(t[3] for t in T); Y0 = min(t[4] for t in T)

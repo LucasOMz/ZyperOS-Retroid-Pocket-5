@@ -124,9 +124,10 @@ static void launcher(void)
 	      count(&g, ZY_INK), count(&f, ZY_INK));
 	/* a mouth all the way shut is a smile, never a straight line: its lowest
 	 * row is one run of ink, and the row above holds its two ends and nothing
-	 * between them. Asleep and awake, at the sizes the launcher draws */
+	 * between them. Asleep and awake, at the sizes the launcher draws and past them,
+	 * where the mouth is thicker than a cell */
 	{
-		static const int sizes[] = { 16, 20, 26, 33, 36, 47 };
+		static const int sizes[] = { 16, 20, 26, 33, 36, 47, 74, 80 };
 		size_t i;
 		int asleep;
 
@@ -137,7 +138,10 @@ static void launcher(void)
 				o = zy_rest();
 				o.tongue = 0;
 				o.asleep = o.shut = asleep;
-				zy_head(sizes[i], &o, &g);
+				if (!zy_head(sizes[i], &o, &g)) {
+					CHECK(false, "n %d: no head", sizes[i]);
+					continue;
+				}
 				for (y = g.h - 1; y > 0 && x0 < 0; y--)
 					for (x = 0; x < g.w; x++)
 						if (g.c[y][x] == ZY_INK) {

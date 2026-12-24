@@ -303,8 +303,9 @@ bool zy_head(int n, const zy_look *o, zy_frame *f)
 			s->y0 = fmin(s->y0, s->p[k].y); s->y1 = fmax(s->y1, s->p[k].y);
 		}
 	}
-	/* A mouth thinner than a cell, shut or nearly, is drawn as a line after */
-	if (ZS_MOUTH_DEPTH * (1.0 - ZS_MOUTH_SHUT * shutby) * sq < u) {
+	/* A mouth thinner than a cell, shut or nearly, is drawn as a line after;
+	 * one all the way shut is his smile at any size */
+	if (shutby >= 1.0 || ZS_MOUTH_DEPTH * (1.0 - ZS_MOUTH_SHUT * shutby) * sq < u) {
 		for (i = 0; i < ns && S[i].i != I_MOUTH; i++) {}
 		mouth_shape = S[i];
 		mline = &mouth_shape;
