@@ -266,11 +266,12 @@ GAMES = {
 }
 
 
-def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), send=True, gone=0):
+def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), send=True, gone=0, sums=0):
     """A fresh receiving card and its handheld, and the sender pointed at it:
     `fill(a, b)` puts more on the two cards first, `opts` are the receiver's,
     and `gone` is how long its engine waits for a sender that went, in ms,
-    where a case waits for that"""
+    where a case waits for that; `sums` how long the sender takes over each
+    64 KB it sums, in ms, as big games do"""
     a, b, web = base / f'{name}-a', base / f'{name}-b', base / 'web'
     card_a(a)
     card_b(b)
@@ -282,8 +283,8 @@ def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), se
     serve.until(lambda l, b: l == 'ready')
     if not send:
         return a, b, serve, env
-    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games] + list(extra),
-                {**env, 'ZYPEROS_SHARE_CHUNK_MS': str(slow)} if slow else env)
+    env = {**env, **({'ZYPEROS_SHARE_CHUNK_MS': str(slow)} if slow else {}), **({'ZYPEROS_SHARE_SUM_MS': str(sums)} if sums else {})}
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games] + list(extra), env)
     return a, b, serve, send
 
 
@@ -1158,6 +1159,37 @@ def rules_cases(base):
     send.stop()
 
 
+def long_cases(base):
+    """What takes long, or ends in the middle, on the sender"""
+    print('sums that take longer than an offer waits for its sender:')
+    a, b, serve, send = pair(base, 'longsums', ['lumen', 'moss'], gone=1500, sums=1000)
+    rows = rows_of(asked(serve) or [])
+    check(rows.get('Lumen Drift', ('',))[0] == 'same' and rows.get('Moss Knight', ('',))[0] == 'new' and
+          'stage\tdone' not in serve.all and serve.all.count('stage\tlistening') == 1,
+          f'the offer stays while the sender sums, and its rows are judged: {rows}, '
+          f'{[l for l in serve.all if l.startswith("stage")][-3:]}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] == 'end\tdone' and (b / f'Roms/{GBA}/Moss Knight.gba').is_file(), f'and the rest comes: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+
+    print('B while the sender sums:')
+    a, b, serve, send = pair(base, 'stopsums', ['big'], sums=1000,
+                             fill=lambda a, b: put(b / f'Roms/{GBA}/Big Harbor.gba', 24 * 1024 * 1024 + 777, seed='theirs'))
+    serve.until(lambda l, b: l is None and any('\tchecking\t' in x for x in b), 20)
+    time.sleep(1.5)
+    t0 = time.time()
+    send.say('cancel')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 15)
+    check(end and end[-1] == 'end\tstopped' and time.time() - t0 < 6,
+          f'it stops, whatever is left to sum: {end and end[-1]} after {time.time() - t0:.1f} s')
+    if not end:
+        send.p.kill()
+    serve.stop()
+    send.stop()
+
+
 def peer_cases(base):
     """A sender that lies, past its list: what the receiving handheld's
     server takes of it"""
@@ -1480,6 +1512,7 @@ def main():
         send.stop()
         plain_cases(base)
         rules_cases(base)
+        long_cases(base)
         peer_cases(base)
         liar_cases(base)
     print('check-share: ' + ('passed' if not fails else f'{fails} failed'))

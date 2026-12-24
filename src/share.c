@@ -354,9 +354,16 @@ static unsigned long file_crc(const char *abs, const volatile bool *cancel)
 	unsigned long crc = crc32(0L, Z_NULL, 0);
 	ssize_t got;
 	int fd = card2io_open(abs, O_RDONLY, 0);
+	/* tools/share-check.py's big game, whose sum takes long; never set on
+	 * a handheld */
+	const char *slow = getenv("ZYPEROS_SHARE_SUM_MS");
+	int chunk_ms = slow ? atoi(slow) : 0;
 
 	if (fd < 0) return 0;
-	while ((got = read(fd, buf, sizeof buf)) > 0 && !*cancel) crc = crc32(crc, buf, (uInt)got);
+	while ((got = read(fd, buf, sizeof buf)) > 0 && !*cancel) {
+		if (chunk_ms > 0) usleep((useconds_t)chunk_ms * 1000);
+		crc = crc32(crc, buf, (uInt)got);
+	}
 	close(fd);
 	return crc;
 }

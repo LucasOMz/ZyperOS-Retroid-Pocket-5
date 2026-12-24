@@ -32,7 +32,8 @@ CHECKS += check-share
 #| which ends stopped at once (before it heard Take Them too), with no folder left for a row that never started; the sender's rows
 #| saying what the receiver decided; after Not Now the same address not asked again at once; sizes
 #| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
-#| the machine's `getifaddrs`; a sender at another address taken only with the share's token; and a
+#| the machine's `getifaddrs`; a sender at another address taken only with the share's token; sums that take longer
+#| than an offer waits for its sender, and B while they are made; and a
 #| receiver that lies (a server of the check's own): more sums asked for than files offered, a file
 #| that is none of the offer, an answer cut in the middle of a line, a Take Them with a file, a
 #| row, a size, a place or a token that is none or that the network cut short, more or less of a
