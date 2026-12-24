@@ -74,7 +74,7 @@ static void put_text(FILE *f, const char *s)
 	}
 }
 
-/* A number as the reader takes it (mi_load): one out of its range is not
+/* A number as the readers take it (mi_load, mi_videos_load): one out of its range is not
  * known, never a line that makes the whole file no index */
 static int known(int v, int most)
 {
@@ -310,7 +310,9 @@ bool mi_videos_write(const char *file, const mi_video *videos, int n)
 
 		fputs("video\t", f);
 		put_text(f, v->path);
-		fprintf(f, "\t%lld\t%lld\t%d\t%d\t%d\t%d\t", v->size, v->mtime, v->ms, v->w, v->h, v->fps_milli);
+		fprintf(f, "\t%lld\t%lld\t%d\t%d\t%d\t%d\t", v->size > 0 ? v->size : 0, v->mtime > 0 ? v->mtime : 0,
+		        known(v->ms, MI_MS_MAX), known(v->w, MI_SIDE_MAX), known(v->h, MI_SIDE_MAX),
+		        known(v->fps_milli, MI_FPS_MAX));
 		put_text(f, v->codec);
 		fputc('\t', f);
 		put_text(f, v->sound);
@@ -353,8 +355,8 @@ bool mi_videos_load(const char *file, mi_videos *out)
 		memset(v, 0, sizeof *v);
 		if (!(v->path = field(&s)) || !v->path[0] ||
 		    !number(&s, (long long)1 << 62, &v->size) || !number(&s, (long long)1 << 62, &v->mtime) ||
-		    !small(&s, 1 << 30, &v->ms) || !small(&s, 1 << 16, &v->w) || !small(&s, 1 << 16, &v->h) ||
-		    !small(&s, 1 << 30, &v->fps_milli) || !(v->codec = field(&s)) || !(v->sound = field(&s)) ||
+		    !small(&s, MI_MS_MAX, &v->ms) || !small(&s, MI_SIDE_MAX, &v->w) || !small(&s, MI_SIDE_MAX, &v->h) ||
+		    !small(&s, MI_FPS_MAX, &v->fps_milli) || !(v->codec = field(&s)) || !(v->sound = field(&s)) ||
 		    !(v->subs = field(&s)) || s)
 			goto bad;
 		out->n++;

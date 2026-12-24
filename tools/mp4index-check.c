@@ -135,6 +135,36 @@ static void impossible_numbers(void)
 	mi_free(&ix);
 }
 
+/* The same of a video: its size, its rate and its length are its file's word */
+static void impossible_videos(void)
+{
+	mi_video in[3] = {
+		{ "Videos/Negative.mkv", -5, -7, -1, -2, -3, -4, "h264", "", "" },
+		{ "Videos/Huge.mkv", 10, 20, INT_MAX, INT_MAX, MI_SIDE_MAX + 1, INT_MAX, "hevc", "", "" },
+		{ "Videos/Most.mkv", 10, 20, MI_MS_MAX, MI_SIDE_MAX, MI_SIDE_MAX, MI_FPS_MAX, "av1", "", "" },
+	};
+	mi_videos ix;
+	int i;
+
+	CHECK(mi_videos_write(g_file, in, 3), "videos with impossible numbers were not written");
+	CHECK(mi_videos_load(g_file, &ix), "one video with an impossible number made the file no index");
+	CHECK(ix.n == 3, "%d videos read back of three with impossible numbers", ix.n);
+	for (i = 0; i < 2 && i < ix.n; i++) {
+		const mi_video *v = &ix.videos[i];
+
+		CHECK(!v->ms && !v->w && !v->h && !v->fps_milli && v->size >= 0 && v->mtime >= 0,
+		      "video %d kept a number the reader refuses: %d ms, %d x %d, %d", i, v->ms, v->w, v->h, v->fps_milli);
+		CHECK(!strcmp(v->codec, in[i].codec), "video %d lost its format with its numbers", i);
+	}
+	if (ix.n == 3) {
+		const mi_video *v = &ix.videos[2];
+
+		CHECK(v->ms == MI_MS_MAX && v->w == MI_SIDE_MAX && v->h == MI_SIDE_MAX && v->fps_milli == MI_FPS_MAX,
+		      "the largest numbers the reader takes did not come back for a video");
+	}
+	mi_videos_free(&ix);
+}
+
 static void many(void)
 {
 	enum { N = 10000 };
@@ -213,6 +243,7 @@ int main(void)
 	round_trip();
 	videos();
 	impossible_numbers();
+	impossible_videos();
 	many();
 	not_an_index();
 	numbers();

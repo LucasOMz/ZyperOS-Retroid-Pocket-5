@@ -31,6 +31,8 @@
 #define MI_MS_MAX   (1 << 30)
 #define MI_NO_MAX   999999     /* a track's number, a disc's */
 #define MI_YEAR_MAX 2999
+#define MI_SIDE_MAX (1 << 16)  /* a video's picture, across or down */
+#define MI_FPS_MAX  (1 << 30)  /* its pictures a second x 1000 */
 
 /* Where a song's words are (the lyrics column) */
 enum { MI_LYRICS_NONE, MI_LYRICS_TAG };
