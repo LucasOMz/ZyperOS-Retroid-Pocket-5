@@ -32,7 +32,9 @@ CHECKS += check-share
 #| which ends stopped at once (before it heard Take Them too), with no folder left for a row that never started; the sender's rows
 #| saying what the receiver decided; after Not Now the same address not asked again at once; sizes
 #| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
-#| the machine's `getifaddrs`; a sender at another address taken only with the share's token
+#| the machine's `getifaddrs`; a sender at another address taken only with the share's token; and a
+#| receiver that lies (a server of the check's own): more sums asked for than files offered, a file
+#| that is none of the offer, an answer cut in the middle of a line
 
 SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)

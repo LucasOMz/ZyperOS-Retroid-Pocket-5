@@ -5,11 +5,13 @@ build-native/share-serve is a handheld on its home that listens (src/share.h,
 the receiving end, with File Transfer's server in its share mode);
 build-native/share-send is one that sends (the sending end). Each runs the
 engine the launcher runs: games first, then plain files and folders (Files'
-Send to a Handheld), and a forged list sent by a client of this file's own.
+Send to a Handheld), a forged list sent by a client of this file's own, and
+answers no receiver gives from a server of its own (Liar).
 
     make check-share
 """
 import hashlib
+import http.server
 import os
 import queue
 import shutil
@@ -22,6 +24,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -334,6 +337,89 @@ class Forger:
                 return r.read().decode()
         except urllib.error.URLError as e:
             return str(e)
+
+
+class Liar:
+    """A receiver of this file's own, for answers the real one never gives:
+    it is found and opens for any offer, takes every request, and says to
+    GET /share/answer what `answer(self)` returns: the text, or the text and
+    how many bytes more its Content-Length names than it sends, as a
+    connection that broke in the middle leaves it. What the sender asked of
+    it is in `asked`: the method, the path and the body of each request"""
+
+    def __init__(self, port, answer):
+        liar = self
+        self.answer, self.asked, self.asks = answer, [], 0
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def reply(self, status, text, short=0):
+                body = text.encode()
+                self.send_response(status)
+                self.send_header('Content-Length', str(len(body) + short))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def any(self):
+                body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+                liar.asked.append((self.command, self.path, body))
+                if self.path == '/share/answer':
+                    liar.asks += 1
+                    said = liar.answer(liar)
+                    self.reply(200, *(said if isinstance(said, tuple) else (said,)))
+                else:
+                    self.reply(200, 'ok\n')
+
+            do_GET = do_POST = do_PUT = do_DELETE = any
+
+            def log_message(self, *_):
+                pass
+
+        self.web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.web.daemon_threads = True
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp.bind(('127.0.0.1', port))
+        self.udp.settimeout(0.2)
+        self.on = True
+        self.threads = [threading.Thread(target=self.web.serve_forever, daemon=True),
+                        threading.Thread(target=self.found, daemon=True)]
+        for t in self.threads:
+            t.start()
+
+    def found(self):
+        while self.on:
+            try:
+                word, who = self.udp.recvfrom(512)
+            except socket.timeout:
+                continue
+            f = word.decode().split('\t')
+            if f[1] == 'WHO':
+                self.udp.sendto(b'ZSHARE1\tHERE\tLiar', who)
+            elif f[1] == 'OFFER':
+                self.udp.sendto(f'ZSHARE1\tOPEN\t{f[2]}\t{self.web.server_port}'.encode(), who)
+
+    def sums(self):
+        """The lines of sums the sender gave, a request's at a time"""
+        return [body.decode('latin-1') for method, path, body in self.asked if (method, path) == ('POST', '/share/sums')]
+
+    def stop(self):
+        self.on = False
+        self.web.shutdown()
+        self.web.server_close()
+        self.threads[1].join()
+        self.udp.close()
+
+
+def lied_to(base, name, games, answer, secs=20, slow=0):
+    """A sender pointed at a Liar: its card, the Liar, the sender and the
+    line it ended with, None where it never said one"""
+    a, port = base / f'{name}-a', free_port()
+    card_a(a)
+    liar = Liar(port, answer)
+    env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(port)}
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games],
+                {**env, 'ZYPEROS_SHARE_CHUNK_MS': str(slow)} if slow else env)
+    end = send.until(lambda l, b: l and l.startswith('end\t'), secs)
+    return a, liar, send, end and end[-1]
 
 
 def moving(serve, send):
@@ -1035,6 +1121,39 @@ def rules_cases(base):
     send.stop()
 
 
+def liar_cases(base):
+    """A receiver that lies: what a sender does with an answer no ZyperOS
+    gives"""
+    def crc(path):
+        return f'{zlib.crc32(path.read_bytes()):08x}'
+
+    # Until its sums came, at most ten seconds; then Not Now, so the send ends
+    until_summed = lambda text: lambda liar: text if not liar.sums() and liar.asks < 20 else 'no\n'
+
+    print('a receiver that asks for more sums than it was offered files:')
+    a, liar, send, end = lied_to(base, 'liarmany', ['lumen'], until_summed('checking\n' + 'want\t0\n' * 120))
+    right = f"0\t{crc(a / 'Roms' / GBA / 'Lumen Drift.gba')}\n"
+    check(end == 'end\trefused' and liar.sums() == [right],
+          f'one file asked for 120 times is summed and said once, and the sender goes on: {end}, '
+          f'{[(len(x), x[:40]) for x in liar.sums()]}')
+    send.stop()
+    liar.stop()
+    for n, (what, want) in enumerate((('past its last file', '1'), ('under its first', '-1'), ('past any offer', '1024'),
+                                      ('that comes round to its first in 32 bits', '4294967296'), ('that is no number', 'x'),
+                                      ('that is none', ''), ('with more behind it', '0x0'))):
+        a, liar, send, end = lied_to(base, f'liarindex{n}', ['lumen'],
+                                     lambda liar, w=want: f'checking\nwant\t{w}\n' if liar.asks < 3 else 'no\n')
+        check(end == 'end\trefused' and not liar.sums(), f'a file {what} is none of the offer, and gets no sum: {end}, {liar.sums()}')
+        send.stop()
+        liar.stop()
+    a, liar, send, end = lied_to(base, 'liarcut', ['lumen', 'sky'],
+                                 lambda liar: ('checking\nwant\t0\nwant\t1', 3) if liar.asks < 3 else 'no\n')
+    check(end == 'end\trefused' and not any(l.startswith('1\t') for x in liar.sums() for l in x.splitlines()),
+          f'an answer cut in the middle of a line names no file by half a number: {end}, {liar.sums()}')
+    send.stop()
+    liar.stop()
+
+
 def main():
     for tool in (SERVE, SEND, PORTAL):
         if not tool.is_file():
@@ -1201,6 +1320,7 @@ def main():
         send.stop()
         plain_cases(base)
         rules_cases(base)
+        liar_cases(base)
     print('check-share: ' + ('passed' if not fails else f'{fails} failed'))
     return 1 if fails else 0
 
