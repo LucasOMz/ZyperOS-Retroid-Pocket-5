@@ -2542,10 +2542,10 @@ computer and no account.
 Handheld** in its details.
 
 **Send many.** Open **MENU > Connections > Share Games** and choose
-**Send**. The shelf comes back with **Pick games to send** under the top
-bar. Press **Y** on a game to pick it: a tick shows on its cover, and **Y**
-again takes it off. Pick on as many shelves as you like, up to 48 games; the
-line counts them and their size. **START** sends them. **B** on the home
+**Send**. The shelf comes back with **Pick games to send** in the top bar.
+Press **A** or **Y** on a game to pick it: a tick shows on its cover, and the
+same button takes it off again. Pick on as many shelves as you like, up to 48
+games; the top bar counts them and their size. **START** sends them. **B** on the home
 leaves without sending.
 
 **Send To** lists the handhelds it finds, each by its name (`Brick 0C11`)
@@ -2553,23 +2553,22 @@ and the way to it. Choose one with **A**. It says **Asking Brick 0C11**
 until the other one answers.
 
 **On the other one**, on the same Wi-Fi, there is nothing to open: it only
-has to show its home, not a game. A question comes up, **Games from Pixel 2
-7F2A**, with a row for each game and its size, and the room the card has.
-Choose **Take Them**. The cursor starts on **Not Now**, so a press by
-accident takes nothing. With a second card in, **Down** goes to a **Card**
+has to show its home, not a game. A page comes up, **Games from Pixel 2
+7F2A**, with a row for each game that comes and its size, and the room the
+card has. Choose **Take Them**. The cursor starts on **Not Now**, so a press
+by accident takes nothing. With a second card in, **Up** goes to a **Card**
 row, and **Left/Right** pick the card the games go to.
 
-A row can say why a game does not come:
+A line under the rows counts the games that are **already here**: that
+handheld has the same game, or that game in another version. Nothing of them
+is sent, and its copy stays as it is: Share Games never replaces a file. A
+row can say why a game does not come:
 
-- **Already here**: that handheld has the same game, byte for byte. Nothing
-  is sent.
-- **Another copy here**: it has that game in another version. Its copy
-  stays as it is: Share Games never replaces a file.
 - **No room**: the card is full before that game.
 - **Not taken here**: that handheld has no place for it.
 
-Then both show a row for each game, a tick on each as it lands, the time
-left and the speed. A game is on its shelf, in its system, as soon as it is
+Then both show how much is in and the speed, the time left, and a row for each
+game, with a tick on each as it lands. A game is on its shelf, in its system, as soon as it is
 in.
 
 **With no Wi-Fi network around.** On the one that receives, open **Share
@@ -2593,7 +2592,7 @@ share over a cable: use Wi-Fi between them.
 
 **What goes.** The game, with every disc and track of it, its cover and its
 video. A BIOS file its system needs goes along when the other handheld
-lacks it, as a row of its own (**BIOS: scph5501.bin**). **Never a save or a
+lacks it, as a row of its own (**PlayStation BIOS**). **Never a save or a
 save state**: the other one starts each game fresh. For your own saves on
 your own handhelds, use [Sync](#sync). Ports, PortMaster and MP4's music,
 audiobooks and videos are not sent.

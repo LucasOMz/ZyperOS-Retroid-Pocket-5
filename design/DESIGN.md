@@ -1701,25 +1701,16 @@ question with three answers or more stays as it is (11.18, 11.36).
   taken, by A or by B, presses (**press**, its slab and its fill to
   confirm-press, 94%), then the panel closes in **exit**; a press during it
   ends it at once.
-- **Rows, where a question lists what it asks about** (2026-12-22; the
-  first is Share Games' offer, 11.88). Between the heading and the answers,
-  with the question's words or in their place: a row for each thing,
-  **list-row** (72) tall, its name at the left in **menu** **text** and what
-  it is at the right in **meta** **text-soft**, both **text-dim** on a row
-  that is not live; a rule in **edge** between two groups of them; a note,
-  one centered line in **meta** **text-soft**. One row can be the cursor's,
-  a choice to turn (the offer's Card): Up and Down reach it, the **accent**
-  fill is on it and on neither answer meanwhile, its words **on-accent**,
-  and Left, Right or A turn it. The answers follow the rows at once. The
-  rows never scroll: a screen lists as many as fit and says how many more
-  there are. Such a question is run by its own screen (`confirm_rows_show`)
-  and is no row of the table.
+- **On a page.** The two answers are a part of their own (`ds_answers`): a
+  page that ends in a question's answers has them at its foot with the same
+  slabs, the same fill and B's glyph (Share Games' offer, 11.88). The page
+  runs its own keys and is no row of the table.
 
 It is one drawer and one run: `src/ds/confirm.h` lays it out and draws it,
 `confirm_ask` (src/main.c) runs it, a screen names its question and gives
 its words (`cq_text`). `check-confirm` holds the table, the keys and every
-question in every language on the Pixel 2 and the Brick, and the rows on
-the question that lists the most; `--ask NAME` shoots any of them
+question in every language on the Pixel 2 and the Brick, and the page that
+ends in the two answers with the most it lists; `--ask NAME` shoots any of them
 (check-i18n-shots' `ask-*`).
 
 
@@ -7971,13 +7962,15 @@ the tiles' style is read off a name.
 | Layout engine | `src/ds/flex.c`, `flex.h` | boxes laid out by rules (section 5, The system): `ds_flex_begin`, `ds_flex_add`, `ds_flex_solve`, `ds_flex_rect`; `check-flex` holds its rules |
 | Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (33) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
 | A row of tabs | `src/ds/tabs.c`, `tabs.h` | 11.3's tab row: `ds_tabs_draw` (the L1 and R1 glyphs, the tab on in **label**, the others in **meta** **text-dim**, the move between two), `ds_tabs_bar` (the **accent-ink** bar under the name on), `ds_tabs_turn`, `ds_tabs_p`. A row that goes round (MENU's, the in-game menu's) or one that ends at its first and last tab (Storage's cards, 11.32) |
-| Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
-| A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press), and the rows of a question that lists what it asks about (`ds_confirm.rows`, `row_sel`, `ds_confirm_row_h`). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy), `confirm_preview` draws one for a shot, and `confirm_rows_show` draws one with rows for a screen that runs it itself (Share Games' offer). `check-confirm` |
+| Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); a list's row and the quiet line under it (`ds_page_row_draw`, `ds_page_quiet`: 11.88); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
+| A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press); its two answers alone, for a page that ends in them (`ds_answers_layout`, `ds_answers_draw`: Share Games' offer). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy), and `confirm_preview` draws one for a shot. `check-confirm` |
 | Tiles and the list | `src/ds/tiles.c`, `tiles.h` | `ds_tiles_draw`: `DS_TILES_ROW`, `DS_TILES_GRID`, `DS_TILES_LIST`. In `src/main.c`, `tiles_show` takes the style as the panel's kind (`PANEL_TILES`, `PANEL_TILES_GRID`, `PANEL_LIST`) and each tile's mark. |
+| Pixel art as a mark | `src/ds/pixel.c`, `pixel.h`; the sprites `design/pixel` → `src/pixelart.h` (`design/tools/pixelart.py`) | `ds_pixel_draw`: a sprite in whole cells, the largest whole number of the panel's pixels a cell, on whole pixels, one cell of outline round it, the palette's own colors in both themes; `DS_PIXEL_SEND`, `DS_PIXEL_RECEIVE`. A tile takes one where it takes a stroke mark, over a name on one line (**tile-pixel**, **tile-pixel-mid**, **tile-pixel-name**). |
+| A system's art in a row | `src/ds/sysart.c`, `sysart.h` | `ds_sysart_draw`: the home's still of a system by its key (`home_art_key`), unsmoothed, its square on whole pixels |
 | The grid | `src/gamegrid.c`, `gamegrid.h`; the rule `src/gridrule.c`, `gridrule.h` | 11.47: the shape from the art, the cells, the covers in them, the band; `check-gridrule` |
 | The focus | `src/ds/focus.c`, `focus.h`; its pixels `src/focusgeo.c`, `focusgeo.h` | 3.5's Highlight on the home and the shelves: `ds_focus_marks_of` (what a choice draws for a cover or a still), `ds_focus_tile` (the focused item grown on whole pixels, or on its way), `ds_focus_ring`, `ds_focus_ring_in`, `ds_focus_bar`, `ds_focus_hairline`, `ds_focus_dim`, `ds_focus_sheen`, `ds_round_ring`, the glide's weights (`ds_focus_weights`); `ui_lift_focus` in `src/ui.c`. `check-focusgeo` holds the pixels to the Pixel 2's filter. |
 | Panel | `src/ds/panel.c`, `panel.h` | `ds_panel_open` / `ds_panel_close` (the slab and its lift, at rest or posed through the caller's `ds_pass`), `ds_panel_slab`, `ds_panel_rule`, `ds_panel_legend`: the menus, the tiles, the list, Player 2's panel, the hotspot |
-| Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
+| Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_side_mark` (the same on its side, at each side of a value Left and Right turn), `ds_wait_dots` (the three dots of a screen that waits, and a size smaller beside a line of words), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
 | Distances | `src/ds/sdf.h` | the segment, polygon and rounded-box distances the distance-field marks share: the status corner, the cover badges |
 | Button hints | `src/keyhints.c`, `src/keyhints_draw.c`; `page_hint` in `src/home.c` | 11.4 |
 | Menu panel | `src/menu_panel.c` (its slab `ds_panel_open`, its more marks `ds_more`) | 11.3 |
@@ -13521,8 +13514,11 @@ title that is markup, and nothing a mail program refuses) and
 details; the name Share Games; the shelf, in a pick mode; Asks on its home;
 Receive makes it; The game and its art; Keep the one there; A row for each
 game; They go along; A Card row in the offer. And 2026-12-22: the system
-sends for the Files app, and the USB-C cable has no side to choose. Built,
-and held on a computer by the checks at the end; the receiver's own network
+sends for the Files app, and the USB-C cable has no side to choose. And
+2026-12-24, how its screens look: the offer is a page with two answers, the
+cursor on Not Now; a row only for what moves, the rest in one quiet line;
+the pixel handheld with an arrow for Send and Receive; the pill in the top
+bar. Built, and held on a computer by the checks at the end; the receiver's own network
 and the cable wait for two handhelds, and the Files app's part is planned:
 **Not yet**, below, says which.)*
 
@@ -13548,13 +13544,20 @@ Handheld**, over Delete Game, which stays last. It is on every game but a
 port, PortMaster's entry, Splore's, a folder and what MP4 plays: A opens
 Send To with that one game.
 
-**The Share Games page.** Two tiles, as the USB question's (11.18): **Send**
-(`UI_GLYPH_SEND`, a handheld upright with an arrow out of it) over "Games to
-another handheld.", and **Receive** (`UI_GLYPH_RECEIVE`, the arrow into it)
-over "Games from another handheld." Under them, in **meta**, "One sends and
-the other receives. Both need this ZyperOS."; the hints are the tiles' own,
-"Move", "Choose" and "Close". Send closes MENU and puts the shelf in its
-pick mode; Receive opens its page.
+**The Share Games page.** Two tiles, as the USB question's (11.18), each a
+mark and one word in **menu**: **Send** and **Receive**. The marks are pixel
+art *(my pick, 2026-12-24)*: the small handheld of `design/pixel`
+(`things/handheld`) with the arrow (`things/arrow`) at its right, out of it,
+for Send, and at its left, into it, for Receive, the arrow's middle on the
+handheld's middle row. Each has one cell of outline round it and one empty
+cell is between the two outlines. They are drawn in whole cells
+(`src/ds/pixel.h`), the handheld no taller than **tile-pixel** (100): 3
+pixels a cell on the Pixel 2, 5 on the Brick. They keep the palette's colors
+in both themes, on the lime tile and on the plain one. A tile holds no
+sentence. Under the two, one line in **meta** **text-soft** for the tile in
+focus: "Pick games to send", or "Wait for the other handheld". The hints are
+the tiles' own, "Move", "Choose" and "Close". Send closes MENU and puts the
+shelf in its pick mode; Receive opens its page.
 
 **The shelf in pick mode** *(my pick: The shelf, in a pick mode, not a list
 of names by system: a game is found where it always is, by its cover)*. The
@@ -13566,14 +13569,19 @@ to open here, only plays **deny**.
 - **The tick** is an art badge (11.1, `AB_PICKED`): the badge's disc at the
   art's top left with a tick in it, on every picked cover in sight, in
   Covers, the grid and the list.
-- **The pill** is under the top bar, a **section** under the **header**,
-  centered: **line-label** (64) high, a **surface** slab in an **edge** ring
-  of **frame**, Send's mark at **line-meta** (40) in **text-soft**, a
-  **hint-gap** from its words in **meta** **text**, a **grid-gap** at both
-  ends. "Pick games to send" with none, then "3 picked · 412 MB": the size
-  is the games with their covers and videos, what would go.
-- **The foot** is three hints: **Y** Pick (Unpick on a picked game),
-  **START** Send, **B** Back.
+- **The pill** is in the top bar *(my pick, 2026-12-24)*, between the clock
+  and the battery, centered on the bar's middle: **topbar-pill** (52) high, a
+  **surface** slab in an **edge** ring of **badge-ring**, Send's line mark
+  (`UI_GLYPH_SEND`, not the tile's pixel art) at 30 in **text-soft**, a **hint-gap** from its words in the bar's own type,
+  **topbar** **text**, a **grid-gap** at both ends. "Pick games to send" with
+  none, then "3 picked · 412 MB": the size is the games with their covers and
+  videos, what would go. The bar names no song meanwhile: the pill has its
+  place (11.12). Under it the shelf's name and count are where they always
+  are.
+- **The foot** is two hints: **START** Send and **B** Back. A's word beside
+  the game's name is Pick, or Unpick on a picked game, so the foot does not
+  say it again for Y. The Video view has no word beside the name, and its
+  foot has **A** Pick first, as it has A out of pick mode.
 - START opens Send To; with nothing picked it plays **deny**. B on the home
   leaves pick mode and forgets the picks; on a shelf B goes back to the
   home as ever, the picks kept, so games of several systems go in one send.
@@ -13594,9 +13602,13 @@ none of the three it says, and stops there, "Join a Wi-Fi network on both
 handhelds first."
 
 Once one answers, a menu panel (11.3) of the standard width: a row for each
-handheld, its name and at the right the way to it, **Wi-Fi**, **USB-C
-cable** or **Its own network**; then a rule and two notes, "Looking for
-more" and what would go, "3 games · 1.2 GB". Up and Down move, A chooses. It
+handheld, its name and at the right the way to it in **meta** after its
+mark at **page-sub-mark** (32): the Wi-Fi's before **Wi-Fi** and **Its own
+network**, the USB plug before **USB-C cable**. Then a rule and two quiet
+lines in **meta**, centered: "Looking for more" in **text-soft** with the
+waiting dots at its right, a size smaller than a panel's
+(**wait-dot-small**), and what would go, "3 games · 1.2 GB", in
+**text-dim**. Up and Down move, A chooses. It
 asks who is there once a second, and a handheld not heard for 3 s leaves
 the list (`SHARE_SEEN_MS`). A scan for the networks handhelds made of their
 own runs every 3 s while the page is up (the Link Cable's pace,
@@ -13618,64 +13630,97 @@ listened on. An offer that comes in opens its question over the page; after
 Not Now the page waits on.
 
 **The offer** *(my pick: Asks on its home. Nothing to open on the one that
-receives.)* is the question with two answers (11.3) with its rows: heading
-"Games from Pixel 2 7F2A", no words of its own, since the rows say it.
+receives.)* is a page *(my pick, 2026-12-24: a page with two answers and the
+cursor on Not Now; it was a panel, and did a page's work)*: the page frame
+(section 15), the one the page while games move has, on the ground with
+Zyper beside its heading, the home not behind it. So what is offered stands
+where it will move.
 
-- **A row for each game**: its name and, at the right, its size, both live;
-  or, dead, why it does not come: **Already here**, **Another copy here**,
-  **No room**, **Not taken here**; **Checking** while the two handhelds
-  compare their copies. A BIOS file that goes along is a row too, "BIOS:
-  scph5501.bin" with "For PlayStation".
-- **Four rows at most** (three with a Card row), the last one then "And 3
-  more": the panel never scrolls under a question that came by itself.
+- **The heading** "Games from Pixel 2 7F2A", and under it in **meta**
+  **text-soft** the way's mark in **accent-ink**, the way and what would
+  come: "Wi-Fi · 1.1 GB", "USB-C cable · 1.1 GB". It says no time. Before a
+  byte has moved no handheld knows how fast they will go, and a guess would
+  be a number nobody measured; the time is on the page while games move,
+  where it is.
+- **A row only for what comes** *(my pick, 2026-12-24, in place of A row for
+  each game)*, **page-row** (64) apart, from the body's top: its system's art,
+  the home's still of it, as tall as the row (`ds_sysart_draw`); its name in
+  **menu** **text**, **page-row-gap** (18) from it; and at the right its size
+  in **meta** **text-soft**, or **Checking** while the two handhelds compare
+  their copies. A BIOS file that goes along has its system's art and its
+  system's name, "PlayStation BIOS", never the file's. A plain file or
+  folder has no art, and its name starts where the art would. A row that
+  does not come for a reason the player can act on stays a row, dead: **No
+  room** and **Not taken here**, both sides in **text-dim**, its art at
+  **page-row-dead** (45%).
+- **Four rows** (three with a Card row, one less for plain files, whose
+  place takes a line). They never scroll: the page came by itself, and Up
+  and Down are the Card row's.
+- **The quiet line** under them, **line-meta** (40) high, in **meta**
+  **text-dim**: how many more rows there are and how many of the games are
+  here already, the same or another copy, "And 3 more · 2 others are already
+  here", nothing when there are none. At its right, after a card's mark
+  (`UI_GLYPH_CARD`), the card's room alone, "9.8 GB free here". For plain
+  files a second line says where they land, "To Received".
 - **The Card row** *(my pick: A Card row in the offer)*, on a handheld with
-  a second card in: a rule, then **Card** with System Card or Second Card
-  (12's names). Up and Down reach it, the focus fill on it and none on the
-  answers meanwhile; Left, Right or A turn it over. It starts on the System
-  Card.
-- **The room**, a note under the rows: "1.2 GB · 9.8 GB free here", what
-  would come and what the card has; "free on that card" with a Card row,
-  following the card picked.
-- **The answers**: **Not Now** on the left, the cursor on it and B giving
-  it, and **Take Them**. Anyone on the network can ask, so a press meant
-  for the shelf says no. Take Them plays **deny** while a row is Checking
-  and when nothing would come. MENU is Not Now. The one that sends gone,
-  the question closes by itself.
+  a second card in, under the quiet line: **Card** in **menu** and at the
+  right in **meta** the card and its room, "System Card · 9.8 GB free"
+  (12's names), between two side marks (`ds_side_mark`: Left and Right turn
+  it). The quiet line then says no room. **Up** goes to it from the answers
+  and **Down** back to the answer the cursor left; the **accent** fill is on
+  it and on neither answer meanwhile; Left, Right or A turn it over. It
+  starts on the System Card, or on the Second Card where only that one has
+  the room.
+- **The answers** are 11.3's (`ds_answers`), **page-answers-w** (912) wide
+  and centered, as far over the keys as a page's line is, a rule in **edge**
+  a **section** over them: **Not Now** on the left, the cursor on it and B's
+  glyph in it, and **Take Them**. Anyone on the network can ask, so a press
+  meant for the shelf says no, and a button held or pressed as the page
+  comes up is no answer (11.36). Take Them plays **deny** while a row is
+  Checking and when nothing would come. MENU is Not Now. The one that sends
+  gone, the page closes by itself. The foot is "Move", "Choose" and B "Not
+  Now", once the page takes buttons.
 
-**The page while games move** *(my pick: A row for each game)*, the same
-on both ends, on the ground with Zyper beside its heading (the page frame,
-section 15):
+**The page while games move**, the same on both ends, on the same frame:
 
 - **The heading** "Sending to Brick 0C11" or "From Pixel 2 7F2A", and under
   it the way's mark (the Wi-Fi's, or the USB plug on the cable), the time
   left and the way: "about 4 min · Wi-Fi", "less than a minute · USB-C
   cable". On the receiver's own network the way is "Its own network" there
   and "Brick 0C11's network" on the one that sends.
-- **The rows**, **line-menu** (56) apart, five in sight, the window keeping
-  the one that moves in its middle, a more mark over or under it (`ds_more`):
-  the name in **menu** **text**, and at the right in **meta** **text-soft**
-  its size; on the one that moves, a bar **scale-min-w** (192) long and
-  **bar** (8) high, **track** filled in **accent-ink**, before the bytes
-  that are in; a tick at **mark-line** (36) in **accent-ink** before the
-  size of one that is in. Dead, in **text-dim**: Already there, Another copy
-  there (here, on the receiver), No room, Not taken here, and Stayed after a
-  stop. A BIOS file the other one has is no row.
-- **A bar for them all** under the rows, the page's width and twice
-  **focus-bar-h** high.
-- **The line over the keys**: the game on its way and the speed, "Ember
-  Vale · 2.9 MB/s". **B** Close in the foot.
+- **How far they all are** comes first: "766 MB of 1.1 GB" in **menu**
+  **text** and the speed at the right, "9.2 MB/s", in **meta** **text-soft**;
+  under it the bar for them all, from the rows' inset to the rows' inset and
+  twice **focus-bar-h** (12) high, **track** filled in **accent-ink**.
+- **The rows** are the offer's, only what moves *(my pick, 2026-12-24)*, four
+  in sight, the window following the one on its way with the one before it
+  over it. At the right: a tick at **mark-line** (36) in **accent-ink**
+  before the size of one that is in; on the one that moves, a bar
+  **scale-min-w** (192) long and **bar** (8) high before the bytes that are
+  in; the size alone on one that waits. Dead: No room, Not taken here, and
+  **Stayed** after a stop. A BIOS file the other one has is no row and is
+  not counted.
+- **The quiet line** under them: "2 others are already there" on the one
+  that sends, "here" on the one that receives, after "And 1 more" where rows
+  are under the window.
+- **The line over the keys** is empty while they move: the game on its way
+  has the bar in its row, and the speed is over the rows. **B** Close in the
+  foot.
 - **Held.** No byte for 6 s (`SHARE_HELD_MS`, the Link Cable's time for a
   lost link) and the other one is out of reach: under the heading a clock
-  and "Waiting for Brick 0C11", the bars in **warning**, the line "The part
-  it has stays. It goes on from there." ("The part here stays." on the
-  receiver). The part stays on the card; the one that sends asks again
+  and "Waiting for Brick 0C11", no speed, the bars in **warning**, the line
+  "The part it has stays. It goes on from there." ("The part here stays." on
+  the receiver). The part stays on the card; the one that sends asks again
   every 2 s and goes on from the byte kept, for the 10 minutes File
   Transfer's page would (11.23), then gives up. Back, the line says "Going
   on from 753 MB" for 3 s.
 - **The end.** "Sent to Brick 0C11", or "Stopped: 1 of 3 sent" with "412 MB
   · the rest stayed"; on the receiver "2 games are in" or "Nothing new
-  came". A tick and the bytes under the heading, and the line "The games
-  stay on this one too." or "They are on the shelves now." A or B closes.
+  came". Zyper's tongue is out, a tick and how many went with their size
+  under the heading, "3 games · 1.1 GB"; how far they are and its bar are
+  gone, and the rows start in their place, the last four, each with its
+  tick; the quiet line stays; and the line over the keys is "The games stay
+  on this one too." or "They are on the shelves now." A or B closes.
 
 **B while games move** asks in 11.23's three tiles, over the page: heading
 **Games are still moving**, "Sending Ember Vale" under the rule, **Keep
@@ -13724,9 +13769,11 @@ Receive's and "2 games from Pixel 2 7F2A".
   each game fresh. A player's own saves on a second handheld are Sync's
   (11.83). No Ports, nothing of PortMaster's, nothing MP4 plays.
 - **Keep the one there** *(my pick)*. A game the other card has at the same
-  sizes is summed on both ends: the same sums are **Already here** and
-  nothing is sent. Any other copy of it is **Another copy here** and stays
-  exactly as it is. Nothing on the other card is ever replaced.
+  sizes is summed on both ends: with the same sums it is there already and
+  nothing is sent. Any other copy of it stays exactly as it is, and nothing
+  is sent either. The two are counted together in the quiet line, since the
+  player does the same about both: nothing. Nothing on the other card is
+  ever replaced.
 - **BIOS files go along** *(my pick)*: the ones the picked games' systems
   read (systems.cfg's lists), which this card has in Bios and the other one
   lacks, each a row of the offer, placed in its Bios folder.
@@ -13821,13 +13868,14 @@ can be any; a handheld's own name is a name and stays as it is. The other
 handheld is "the other one", this one "this one". The answers are **Take
 Them** and **Not Now**, never Yes and No: the answer says what happens.
 Games are "sent" on the one that sends and "in" on the one that receives
-("2 games are in"), "there" and "here" the same way (Already there, Already
+("2 games are in"), "there" and "here" the same way (already there, already
 here), and what did not go "Stayed". A count and a size are joined by " · "
 (12). BIOS, USB-C and ZyperOS are names in every language; Wi-Fi is WLAN in
 German. The words are `res/strings/share.txt`.
 
-**Motion and sound.** Every page opens and closes as a panel does (8.2,
-**move** and **exit**); the offer's focus fill glides between its answers in
+**Motion and sound.** Every panel opens and closes as 8.2 says (**move**
+and **exit**); the offer and the page while games move are pages and are
+there at once; the offer's focus fill glides between its answers in
 **quick**; the dots step every 300 ms (11.72's panel); the pop-up pill is
 11.77's. A bar is drawn where the bytes are, with no motion of its own.
 Wood's sounds: **accept** on A, on a pick, and as an offer comes up; **back**
@@ -13841,8 +13889,11 @@ Host shots (`--share KIND`): the page `page`, `page-receive`; the pick mode
 `to-list-cable`, `to-joining`, `asking`, `said-no`, `no-answer`,
 `join-failed`; Receive `receive`, `receive-net`, `receive-starting`,
 `receive-own`, `receive-cable`, `receive-cable-wait`, `own-failed`; the
-offer `offer`, `offer-card`, `offer-more`, `offer-refused`; the page while
-games move `sending`, `sending-held`, `sending-back`, `sending-cable`,
+offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
+`offer-card-more`, `offer-more` (more rows than fit), `offer-one`,
+`offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
+`offer-files-card`; the page while games move `sending`, `sending-one`,
+`sending-held`, `sending-back`, `sending-cable`,
 `sent`, `stopped`, `receiving`, `receiving-held`, `receiving-cable`,
 `received`, `received-one`, `nothing`; the tiles `still-sending`,
 `still-receiving`, `before-game`, `finishing`; what a page says when it
@@ -13863,8 +13914,10 @@ back, a port that powers something that is no handheld, a computer on the
 fed end, two R36Ses. `check-share-screens`: the real launcher in desk mode
 as each end against the other's stand-in, from a game's Send to a Handheld
 to "Sent to Brick 0C11" and from the offer over the home to "1 game is in",
-the files byte for byte and the game on its shelf. `check-confirm`: the
-question's rows, on the offer with the most rows it shows. `check-menus`:
+the files byte for byte and the game on its shelf; an offer of games of every
+kind, what its page and the next one say; and the Share Games page with the
+pill. `check-confirm`: the offer's page with the most it lists, its rows, its
+answers and its keys one under the other in every language. `check-menus`:
 MENU's row under Sync with its values, and the details' row over Delete
 Game. The same-network way needs no handheld to try: two Simulators on one
 network (docs/qemu.md, "Two VMs on one network").

@@ -4,12 +4,12 @@
 
 /* Share Games' screens (src/share.h is the engine of both ends; my picks in
  * the Share Games lab, 2026-12-16): MENU > Connections > Share Games, its
- * page of two tiles (Send, Receive), the shelf in a pick mode (Y ticks a
- * game, START sends), Send To (the handhelds near, and a handheld's own
+ * page of two tiles (Send, Receive), the shelf in a pick mode (A or Y ticks
+ * a game, START sends), Send To (the handhelds near, and a handheld's own
  * network joined with its four-digit code), the Receive page (which makes
- * this handheld's own network where there is none), the question another
- * handheld's offer brings up on the home (the games as rows, Not Now and
- * Take Them), the page both show while games move, and the three tiles B
+ * this handheld's own network where there is none), the page another
+ * handheld's offer opens over the home (the games as rows, Not Now and Take
+ * Them), the page both show while games move, and the three tiles B
  * opens there (DESIGN.md 11.23). A game's details send that one game. */
 
 #include <stdbool.h>
