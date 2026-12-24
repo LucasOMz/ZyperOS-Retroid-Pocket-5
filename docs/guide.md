@@ -2538,8 +2538,13 @@ covers and videos: to a friend's handheld, or to your own second one. The
 games stay on yours too. Both need this ZyperOS, and nothing else: no
 computer and no account.
 
+It is on every handheld. It goes over Wi-Fi, with a USB Wi-Fi adapter in
+where Wi-Fi is not built in, or over a USB-C cable between two handhelds that
+can use the [Link Cable](#link-cable)'s: not the TrimUI Smart Pro, the Smart
+Pro S or the Anbernic RG35XX SP.
+
 **Send one game.** Press **X** on the game and choose **Send to a
-Handheld** in its details.
+Handheld** in its details. In a game, the in-game menu has it too.
 
 **Send many.** Open **MENU > Connections > Share Games** and choose
 **Send**. The shelf comes back with **Pick games to send** in the top bar.
@@ -2589,7 +2594,8 @@ of the handheld answers on that network, and games still come only after
 and nothing to choose: the other one comes up on the Send To list as
 **USB-C cable**. One handheld powers the other while the cable is in, so
 its battery goes down faster. It works between the same handhelds as the
-[Link Cable](#link-cable)'s cable, not on a Smart Pro. An R36S can only
+[Link Cable](#link-cable)'s cable, not on a Smart Pro, a Smart Pro S or an
+RG35XX SP. An R36S can only
 give the power, and one of the two has to take it, so two R36Ses cannot
 share over a cable: use Wi-Fi between them.
 
