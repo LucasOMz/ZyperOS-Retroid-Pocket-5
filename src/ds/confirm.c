@@ -76,20 +76,43 @@ static int answer_need(TTF_Font *f, const char *word, unsigned mark)
 	       (mark & DS_CONFIRM_B ? DS_CONFIRM_GLYPH + DS_CONFIRM_GLYPH_GAP : 0);
 }
 
-int ds_confirm_row_h(const menu_row *row)
+void ds_answers_layout(const ds_answers *c, int x, int y, int w, ds_answers_lay *l)
 {
-	if (ROW_IS_NOTE(*row)) return ui_font_line(UI_F_META) + DS_MENU_PAD / 3;
-	if (!row->label) return DS_MENU_PAD / 2 + DS_RULE;
-	return DS_LIST_ROW;
+	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
+	const int row = DS_MENU_ROW, half = (w - DS_CONFIRM_GAP) / 2;
+	int i;
+
+	/* Side by side, each in its half, in **menu** when both fit theirs, in
+	 * **meta** (the pair keeps one size) when one does not, stacked only
+	 * when one does not fit its half even then */
+	*l = (ds_answers_lay){ .side = true, .whole = true };
+	for (i = 0; i < 2; i++)
+		if (answer_need(fm, c->word[i], c->mark[i]) > half) l->small = true;
+	if (l->small)
+		for (i = 0; i < 2; i++)
+			if (answer_need(fs, c->word[i], c->mark[i]) > half) l->side = false;
+	if (!l->side) {
+		l->small = false;
+		for (i = 0; i < 2; i++)
+			if (answer_need(fm, c->word[i], c->mark[i]) > w) l->small = true;
+		for (i = 0; i < 2; i++)
+			if (answer_need(fs, c->word[i], c->mark[i]) > w) l->whole = false;
+	}
+	l->h = l->side ? row : 2 * row;
+	for (i = 0; i < 2; i++)
+		l->slab[i] = l->side ? (SDL_Rect){ x + i * (half + DS_CONFIRM_GAP), y, half, row }
+		                     : (SDL_Rect){ x, y + i * row, w, row };
 }
 
 void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top, int avail,
                        ds_confirm_lay *l)
 {
 	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
-	const int pad = DS_MENU_PAD, row = DS_MENU_ROW, rule_h = pad / 2 + DS_RULE;
+	const int pad = DS_MENU_PAD, rule_h = pad / 2 + DS_RULE;
 	const int step_m = ui_font_line(UI_F_MENU) + pad / 3, step_s = ui_font_line(UI_F_META) + pad / 3;
-	int content_off, room, ans_h, half, full, qh, n, fit, i, ay, rows_h = 0;
+	const ds_answers answers = { { c->answer[0], c->answer[1] }, { c->mark[0], c->mark[1] }, 0.0f, false, 0, -1, 0.0f };
+	ds_answers_lay al;
+	int content_off, room, full, qh, n, fit, i;
 	const char *heading = c->heading ? c->heading : "";
 
 	memset(l, 0, sizeof *l);
@@ -111,41 +134,21 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	l->head_h = ui_font_line(UI_F_LABEL) * l->head_lines + pad;
 	content_off = l->head_h + pad / 2;
 
-	/* The answers: side by side, each in its half, in **menu** when both
-	 * fit theirs, in **meta** (the pair keeps one size) when one does not,
-	 * stacked only when one does not fit its half even then */
-	half = (l->panel.w - 2 * DS_CONFIRM_INSET - DS_CONFIRM_GAP) / 2;
+	/* The answers, whose height the question's room depends on; placed
+	 * under it below */
 	full = l->panel.w - 2 * DS_CONFIRM_INSET;
-	l->side = true;
-	for (i = 0; i < 2; i++)
-		if (answer_need(fm, c->answer[i], c->mark[i]) > half) l->small = true;
-	if (l->small)
-		for (i = 0; i < 2; i++)
-			if (answer_need(fs, c->answer[i], c->mark[i]) > half) l->side = false;
-	if (!l->side) {
-		l->small = false;
-		for (i = 0; i < 2; i++)
-			if (answer_need(fm, c->answer[i], c->mark[i]) > full) l->small = true;
-		for (i = 0; i < 2; i++)
-			if (answer_need(fs, c->answer[i], c->mark[i]) > full) l->whole = false;
-	}
-	ans_h = l->side ? row : 2 * row;
+	ds_answers_layout(&answers, 0, 0, full, &al);
+	l->side = al.side;
+	l->small = al.small;
+	if (!al.whole) l->whole = false;
 
 	/* The question: wrapped in **menu** to the answers' row, so its lines
 	 * stand as wide as the two slabs under them (seen on 1.1.1-rc.8's
 	 * Switch to Test, 2026-12-01: the content's width, then balanced, left
 	 * it a narrow column over a full-width row); in **meta** when that does
 	 * not fit over the answers; scrolling in its room only past that */
-	for (i = 0; c->rows && i < c->nrows; i++) rows_h += ds_confirm_row_h(&c->rows[i]);
-	/* its rows and what parts related things under them, before the
-	 * answers: the offer with the most rows a handheld of two cards shows
-	 * (three rows, the rule, the Card row, a note) is then as tall as a 4:3
-	 * screen gives a panel, and no taller */
-	if (rows_h) rows_h += DS_RELATED;
-	room = avail - content_off - pad - ans_h - rows_h;
-	/* a question that is rows alone has no words to find room for */
-	if (room < step_s && c->text && *c->text) room = step_s;
-	if (room < 0) { room = 0; l->whole = false; }
+	room = avail - content_off - pad - al.h;
+	if (room < step_s) room = step_s;
 	l->window = room;
 	l->step = step_m;
 	n = lines_of(fm, c->text, full, l->lines);
@@ -168,20 +171,17 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	l->rule = n > 0 && (l->scroll ? room - qh >= rule_h : (n < fit || room - n * l->step >= rule_h));
 	if (l->scroll) l->window = qh;
 
-	l->rows_y = content_off + qh + (l->rule ? rule_h : 0);
-	l->rows_h = rows_h;
-	l->panel.h = content_off + qh + (l->rule ? rule_h : 0) + rows_h + ans_h + pad;
+	l->panel.h = content_off + qh + (l->rule ? rule_h : 0) + al.h + pad;
 	l->panel.x = (screen_w - l->panel.w) / 2;
 	l->panel.y = (screen_h - l->panel.h) / 2;
 	if (l->panel.y < top) l->panel.y = top;
 	l->content_x = l->panel.x + pad;
 	l->q_y = content_off;
 
-	ay = l->panel.y + content_off + qh + (l->rule ? rule_h : 0) + rows_h;
-	for (i = 0; i < 2; i++)
-		l->ans[i] = l->side
-		    ? (SDL_Rect){ l->panel.x + DS_CONFIRM_INSET + i * (half + DS_CONFIRM_GAP), ay, half, row }
-		    : (SDL_Rect){ l->panel.x + DS_CONFIRM_INSET, ay + i * row, full, row };
+	ds_answers_layout(&answers, l->panel.x + DS_CONFIRM_INSET, l->panel.y + content_off + qh + (l->rule ? rule_h : 0),
+	                  full, &al);
+	l->ans[0] = al.slab[0];
+	l->ans[1] = al.slab[1];
 }
 
 static SDL_Color mix(SDL_Color a, SDL_Color b, float t)
@@ -201,17 +201,60 @@ static SDL_Rect pressed(SDL_Rect q, float k)
 	return (SDL_Rect){ q.x + (q.w - w) / 2, q.y + (q.h - h) / 2, w, h };
 }
 
+/* The answers: a raised slab each, radius.row, the focus fill gliding
+ * between them; the answer that loses something in **warning** at rest,
+ * every focused one **on-accent** on lime as every focus is */
+void ds_answers_draw(SDL_Renderer *r, const ds_answers *c, const ds_answers_lay *l)
+{
+	const ds_theme *thm = theme();
+	const SDL_Color on = ui_col(thm->on_accent, 255);
+	const float fill = c->fill < 0.0f ? 0.0f : c->fill > 1.0f ? 1.0f : c->fill;
+	const SDL_Rect a = l->slab[0], b = l->slab[1];
+	TTF_Font *fa = ui_font(l->small ? UI_F_META : UI_F_MENU);
+	SDL_Rect f;
+	int i;
+
+	for (i = 0; i < 2; i++) {
+		SDL_Rect s = c->pressed == i ? pressed(l->slab[i], c->press) : l->slab[i];
+
+		ui_round_rect(r, &s, DS_RADIUS_ROW, ui_col(thm->raised, 255));
+	}
+	f = (SDL_Rect){ (int)lroundf(a.x + (b.x - a.x) * fill), (int)lroundf(a.y + (b.y - a.y) * fill),
+	                (int)lroundf(a.w + (b.w - a.w) * fill), a.h };
+	if (c->pressed >= 0 && c->pressed == c->sel) f = pressed(f, c->press);
+	if (!c->away) ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
+
+	for (i = 0; i < 2; i++) {
+		const char *word = c->word[i] ? c->word[i] : "";
+		float w = c->away ? 0.0f : 1.0f - fabsf(fill - (float)i);
+		SDL_Color rest = c->mark[i] & DS_CONFIRM_WARN ? ui_col(thm->warning, 255) : UI_TEXT_SOFT;
+		SDL_Color ink = mix(rest, on, w);
+		bool glyph = (c->mark[i] & DS_CONFIRM_B) != 0;
+		int ww = ui_text_width(fa, word);
+		int gs = DS_CONFIRM_GLYPH;
+		int total = ww + (glyph ? gs + DS_CONFIRM_GLYPH_GAP : 0);
+		SDL_Rect s = l->slab[i];
+		int mid = s.y + s.h / 2, x = s.x + (s.w - total) / 2;
+
+		if (c->pressed == i) gs = (int)lroundf(gs * (1.0f - (1.0f - DS_CONFIRM_PRESS / 100.0f) * c->press));
+		if (glyph) {
+			ui_button(r, "B", x + DS_CONFIRM_GLYPH / 2, mid, gs,
+			          w > 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
+			x += DS_CONFIRM_GLYPH + DS_CONFIRM_GLYPH_GAP;
+		}
+		ui_text(r, fa, word, x, ui_cap_y(fa, mid), -1, ink);
+	}
+}
+
 void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int screen_h, int top,
                      int avail, mm_pose pose, const ds_pass *pass)
 {
 	const ds_theme *thm = theme();
 	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	const int pad = DS_MENU_PAD, line_head = ui_font_line(UI_F_LABEL);
-	const SDL_Color on = ui_col(thm->on_accent, 255);
 	static ds_confirm_lay l;
 	bool posed;
 	int i, cx, y;
-	float fill = c->fill < 0.0f ? 0.0f : c->fill > 1.0f ? 1.0f : c->fill;
 
 	ds_confirm_layout(c, screen_w, screen_h, top, avail, &l);
 	posed = ds_panel_open(r, &l.panel, CFG_NO_COLOR, pose, pass);
@@ -252,81 +295,13 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		                          ui_col(thm->edge, 255));
 	}
 
-	/* What it asks about: a row each, its name at the left in **text** and
-	 * its value at the right in **text-soft**, both **text-dim** where it is
-	 * not live; the cursor's row on the focus fill, **on-accent** */
+	/* The answers, their fill gliding between them */
 	{
-		const int rx = l.panel.x + DS_CONFIRM_INSET, rw = l.panel.w - 2 * DS_CONFIRM_INSET;
-		const int tx = rx + DS_CONFIRM_WORD_PAD, tw = rw - 2 * DS_CONFIRM_WORD_PAD;
-		int ry = l.panel.y + l.rows_y;
+		const ds_answers answers = { { c->answer[0], c->answer[1] }, { c->mark[0], c->mark[1] }, c->fill, false,
+		                             c->sel, c->pressed, c->press };
+		const ds_answers_lay al = { { l.ans[0], l.ans[1] }, l.side, l.small, l.whole, 0 };
 
-		for (i = 0; c->rows && i < c->nrows; i++) {
-			const menu_row *row = &c->rows[i];
-			int h = ds_confirm_row_h(row), mid = ry + h / 2;
-
-			if (ROW_IS_NOTE(*row)) {
-				if (row->label) ui_text(r, fs, row->label, cx, ui_cap_y(fs, mid), 0, UI_TEXT_SOFT);
-			} else if (!row->label) {
-				ds_panel_rule(r, l.content_x, ry + (h - DS_RULE) / 2, l.content_w, ui_col(thm->edge, 255));
-			} else {
-				bool focus = i == c->row_sel;
-				SDL_Color name = focus ? on : row->live ? UI_TEXT : UI_TEXT_DIM;
-				SDL_Color val = focus ? on : row->live ? UI_TEXT_SOFT : UI_TEXT_DIM;
-				char buf[LB_LINE];
-				int vw = 0;
-
-				if (focus)
-					ui_round_rect(r, &(SDL_Rect){ rx, ry, rw, h }, DS_RADIUS_ROW, ui_col(thm->accent, 255));
-				if (row->value && *row->value) {
-					vw = ui_text_width(fs, row->value);
-					ui_text(r, fs, row->value, tx + tw, ui_cap_y(fs, mid), 1, val);
-					vw += DS_CONFIRM_WORD_PAD;
-				}
-				ui_fit_text(fm, row->label, buf, sizeof buf, tw - vw);
-				ui_text(r, fm, buf, tx, ui_cap_y(fm, mid), -1, name);
-			}
-			ry += h;
-		}
-	}
-
-	/* The answers: a raised slab each, radius.row, the focus fill gliding
-	 * between them; the answer that loses something in **warning** at rest,
-	 * every focused one **on-accent** on lime as every focus is */
-	{
-		SDL_Rect a = l.ans[0], b = l.ans[1], f;
-		TTF_Font *fa = l.small ? fs : fm;
-		const bool on_row = c->rows && c->row_sel >= 0;
-
-		for (i = 0; i < 2; i++) {
-			SDL_Rect s = c->pressed == i ? pressed(l.ans[i], c->press) : l.ans[i];
-
-			ui_round_rect(r, &s, DS_RADIUS_ROW, ui_col(thm->raised, 255));
-		}
-		f = (SDL_Rect){ (int)lroundf(a.x + (b.x - a.x) * fill), (int)lroundf(a.y + (b.y - a.y) * fill),
-		                (int)lroundf(a.w + (b.w - a.w) * fill), a.h };
-		if (c->pressed >= 0 && c->pressed == c->sel) f = pressed(f, c->press);
-		if (!on_row) ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
-
-		for (i = 0; i < 2; i++) {
-			const char *word = c->answer[i] ? c->answer[i] : "";
-			float w = on_row ? 0.0f : 1.0f - fabsf(fill - (float)i);
-			SDL_Color rest = c->mark[i] & DS_CONFIRM_WARN ? ui_col(thm->warning, 255) : UI_TEXT_SOFT;
-			SDL_Color ink = mix(rest, on, w);
-			bool glyph = (c->mark[i] & DS_CONFIRM_B) != 0;
-			int ww = ui_text_width(fa, word);
-			int gs = DS_CONFIRM_GLYPH;
-			int total = ww + (glyph ? gs + DS_CONFIRM_GLYPH_GAP : 0);
-			SDL_Rect s = l.ans[i];
-			int mid = s.y + s.h / 2, x = s.x + (s.w - total) / 2;
-
-			if (c->pressed == i) gs = (int)lroundf(gs * (1.0f - (1.0f - DS_CONFIRM_PRESS / 100.0f) * c->press));
-			if (glyph) {
-				ui_button(r, "B", x + DS_CONFIRM_GLYPH / 2, mid, gs,
-				          w > 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
-				x += DS_CONFIRM_GLYPH + DS_CONFIRM_GLYPH_GAP;
-			}
-			ui_text(r, fa, word, x, ui_cap_y(fa, mid), -1, ink);
-		}
+		ds_answers_draw(r, &answers, &al);
 	}
 	ds_panel_close(&l.panel, pose, posed, pass);
 }

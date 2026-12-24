@@ -242,17 +242,6 @@ bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over,
 void confirm_preview(app *a, cq_id q, const char *text);
 /* Where it would be laid out now (check-confirm's --confirm-fit) */
 void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l);
-/* A question that lists what it asks about between its heading and its two
- * answers (src/ds/confirm.h's rows), one frame of it for a screen whose loop
- * is its own (Share Games' offer, whose rows change while it is up): the
- * cursor `sel` 0 on the left answer, 1 on the right, 2 + i on row i; `fill`
- * where the answers' focus fill is, 0 to 1. B's glyph is on the left answer. */
-#define CONFIRM_ROWS_MAX 12
-void confirm_rows_show(app *a, const char *heading, const char *left, const char *right,
-                       const menu_row *rows, int n, int sel, float fill);
-void confirm_rows_lay(app *a, const char *heading, const char *left, const char *right,
-                      const menu_row *rows, int n, ds_confirm_lay *l);
-
 /* The in-game menu's read-only Controls pages over `over`'s backdrop with
  * its power rule, at their own width: the Controls tab's Hotkeys row, which
  * opens them less the system's buttons (the tab shows those;

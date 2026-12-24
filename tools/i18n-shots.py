@@ -853,8 +853,9 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # made-up state: its page of two tiles, Send To (looking, on a network that is
 # not Wi-Fi's, with a USB-C cable as a way, the list, the other one's own
 # network joined), asking and what comes of it, the Receive page on each way,
-# the offer over the home (two cards, more rows than fit, rows not taken
-# here, over the cable, plain files and where they land), the page while
+# the offer's page (two cards, more rows than fit, one game with one here
+# already, rows not taken here, over the cable, plain files and where they
+# land), the page while
 # games move and at each end, on both handhelds, over Wi-Fi and the cable,
 # for games and for plain items, the three tiles B opens and a game's start
 # opens, what a page says when it cannot, a send of paths refused, the
@@ -863,7 +864,8 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "to-list", "to-list-cable", "to-list-items", "to-joining", "asking", "said-no", "no-answer",
            "busy-there", "join-failed", "receive", "receive-net", "receive-own", "receive-starting",
            "receive-cable", "receive-cable-wait", "own-failed", "offer", "offer-cable", "offer-card",
-           "offer-more", "offer-refused", "offer-files", "offer-files-roms", "offer-files-several",
+           "offer-card-more", "offer-more", "offer-one", "offer-refused", "offer-files", "offer-files-roms",
+           "offer-files-several", "offer-files-card",
            "sending", "sending-held", "sending-back", "sending-cable", "sending-items", "sent", "sent-items",
            "stopped", "stopped-there", "receiving", "receiving-held", "receiving-cable", "received",
            "received-one", "received-items", "received-item-one", "nothing", "still-sending",

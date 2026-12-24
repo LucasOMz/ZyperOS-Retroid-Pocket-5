@@ -1347,17 +1347,15 @@ static void confirm_fit_report(app *a)
 			        lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole, lay.head_lines,
 			        lay.rule, lay.panel.w, lay.panel.h);
 		}
-		/* A question that lists what it asks about (src/ds/confirm.h's
-		 * rows): Share Games' offer with the most rows it shows, where its
-		 * rows are and that the answers follow them */
+		/* The page that ends in the same two answers: Share Games' offer
+		 * with the most it lists, one thing under the other */
 		{
-			ds_confirm_lay lay;
-			int rows_h = 0;
+			ds_answers_lay lay;
+			int rows = 0, rule = 0, keys = 0;
 
-			share_shot_offer_lay(a, &lay, &rows_h);
-			fprintf(stderr, "confirm-rows: %s share-offer side=%d whole=%d rows=%d each=%d gap=%d h=%d of=%d\n",
-			        lang_code((lang)l), lay.side, lay.whole, lay.rows_h, rows_h,
-			        lay.ans[0].y - (lay.panel.y + lay.rows_y + lay.rows_h), lay.panel.h, MENU_AVAIL_H);
+			share_shot_offer_lay(&lay, &rows, &rule, &keys);
+			fprintf(stderr, "answers-page: %s share-offer side=%d whole=%d rows=%d rule=%d top=%d foot=%d keys=%d\n",
+			        lang_code((lang)l), lay.side, lay.whole, rows, rule, lay.slab[0].y, lay.slab[0].y + lay.h, keys);
 		}
 	}
 	i18n_set(was);

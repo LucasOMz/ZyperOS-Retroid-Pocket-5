@@ -94,7 +94,7 @@ bool share_before_game(app *a);
 bool share_shelf_due(void);
 
 /* Shots (--share KIND): the screen KIND names with a made-up state, drawn
- * over the shelf (the progress pages on the ground), for the host's
+ * over the shelf (the offer and the progress pages on the ground), for the host's
  * pictures: page, page-receive (the cursor on Receive), pick-none, pick
  * (three picked, the pill and the badges on the shelf below), to-looking,
  * to-looking-net (on a network that is not Wi-Fi's), to-looking-cable (where
@@ -104,7 +104,8 @@ bool share_shelf_due(void);
  * (on a network that is not Wi-Fi's), receive-own, receive-starting,
  * receive-cable (the cable up), receive-cable-wait (no network: the cable
  * asked for), own-failed, offer, offer-cable (it came over the USB-C cable),
- * offer-card (two cards, the cursor on Card),
+ * offer-card (two cards, the cursor on Card), offer-card-more (two cards,
+ * more rows than fit), offer-one (one game comes and one is here),
  * offer-more (more rows than fit, one without room), offer-refused (a port
  * and a program under Bios: Not taken here), sending, sending-held,
  * sending-back (going on after a break), sending-cable and receiving-cable
@@ -113,7 +114,7 @@ bool share_shelf_due(void);
  * before-game, finishing, stopping, needs-wifi, wifi-first, busy-transfer, busy,
  * pick-full, pick-not-this, popup-sent, popup-from; plain files and folders:
  * to-list-items, offer-files (to Received), offer-files-roms (to a system's
- * folder), offer-files-several, sending-items, sent-items, received-items,
+ * folder), offer-files-several, offer-files-card (with a second card in), sending-items, sent-items, received-items,
  * received-item-one, still-items, before-game-items, popup-items, and what a
  * send of paths is refused with: no-place, no-name, no-twice, no-many,
  * no-empty, no-read, busy-items; and the forms of one: asking-one,
@@ -125,8 +126,9 @@ bool share_shelf_due(void);
  * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);
 bool share_shot(app *a, const char *kind);
-/* The offer with the most rows it shows, laid out, and what its rows take:
- * check-confirm's (--confirm-fit) */
-void share_shot_offer_lay(app *a, ds_confirm_lay *l, int *rows_h);
+/* The offer with the most it lists, laid out: its answers, the foot of what
+ * is over them, the rule between and the top of the keys (check-confirm's
+ * --confirm-fit) */
+void share_shot_offer_lay(ds_answers_lay *l, int *rows, int *rule, int *keys);
 
 #endif

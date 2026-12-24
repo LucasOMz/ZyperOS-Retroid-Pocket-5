@@ -625,7 +625,7 @@ vi = Không tạo được mạng riêng.
 ko = 자체 네트워크를 시작하지 못했어요.
 
 [share.offer_heading]
-note = The heading of the question on the receiving handheld's home: %s is the name of the handheld that sends.
+note = The heading of the offer's page on the receiving handheld, over its home: %s is the name of the handheld that sends.
 en = Games from %s
 zh-Hans = 来自 %s 的游戏
 es = Juegos de %s
@@ -720,19 +720,6 @@ it = BIOS: %s
 vi = BIOS: %s
 ko = BIOS: %s
 
-[share.bios_for]
-note = A BIOS row's value in the offer: the system that reads the file (%s, "PlayStation").
-en = For %s
-zh-Hans = 用于 %s
-es = Para %s
-pt-BR = Para %s
-fr = Pour %s
-de = Für %s
-ja = %s 用
-it = Per %s
-vi = Cho %s
-ko = %s용
-
 [share.bios_of]
 note = A row of the offer and of the page while games move: the BIOS file of a system that goes along, by the system's name (%s, "PlayStation"). BIOS is a name. No period.
 en = %s BIOS
@@ -756,32 +743,6 @@ it.other = E %d in più
 vi = Và %d mục nữa
 ko = 외 %d개
 
-[share.room_here]
-note = Under the offer's rows: what would come (%s, "1.2 GB") and the room on this handheld's card (%s, "9.8 GB"). No period.
-en = %s · %s free here
-zh-Hans = %s · 本机可用 %s
-es = %s · %s libres aquí
-pt-BR = %s · %s livres aqui
-fr = %s · %s libres ici
-de = %s · %s frei hier
-ja = %s · こちらの空き %s
-it = %s · %s liberi qui
-vi = %s · máy này còn trống %s
-ko = %s · 남은 공간 %s
-
-[share.room_card]
-note = The same on a handheld with two cards: the room on the card picked in the Card row above it.
-en = %s · %s free on that card
-zh-Hans = %s · 该卡可用 %s
-es = %s · %s libres en esa tarjeta
-pt-BR = %s · %s livres nesse cartão
-fr = %s · %s libres sur cette carte
-de = %s · %s frei auf der Karte
-ja = %s · そのカードの空き %s
-it = %s · %s liberi su quella scheda
-vi = %s · thẻ đó còn trống %s
-ko = %s · 그 카드 남은 공간 %s
-
 [share.free_here]
 note = Under the offer's rows, after a card's mark: the room on this handheld's card (%s, "9.8 GB"). No period.
 en = %s free here
@@ -789,19 +750,6 @@ en = %s free here
 [share.card_free]
 note = The value of the offer's Card row on a handheld with two cards: the card the games go to (first %s, "System Card" or "Second Card") and the room on it (second %s, "9.8 GB"). No period.
 en = %s · %s free
-
-[share.came_cable]
-note = A line of the offer, over the line that says the room: the offer came over the USB-C cable that is in this handheld, from the handheld at its other end. USB-C is a name. One short sentence.
-en = It came over the USB-C cable.
-zh-Hans = 通过 USB-C 线发来。
-es = Llegó por el cable USB-C.
-pt-BR = Chegou pelo cabo USB-C.
-fr = Arrivé par le câble USB-C.
-de = Kam über das USB-C-Kabel.
-ja = USB-C ケーブルで届きました。
-it = È arrivato dal cavo USB-C.
-vi = Gửi đến qua cáp USB-C.
-ko = USB-C 케이블로 왔어요.
 
 [share.not_now]
 note = The offer's first answer, where the cursor starts: the games do not come. Title Case.

@@ -19,12 +19,14 @@
 #include "card2lib.h"
 #include "ctl_channel.h"
 #include "device/desk.h"
+#include "ds/confirm.h"
 #include "ds/mark.h"
 #include "ds/page.h"
 #include "ds/pixel.h"
 #include "ds/pop.h"
 #include "gamedel.h"
 #include "hare.h"
+#include "home.h"           /* home_art_key */
 #include "hotspot.h"
 #include "i18n.h"
 #include "keyhints.h"
@@ -57,7 +59,9 @@
 #define SHARE_SSID_PREFIX "ZyperOS-Share-"
 /* "Going on from 753 MB", after the other one is back, stays this long */
 #define SHARE_NOTE_MS 3000u
-/* Rows of the page while games move, and of an offer, in sight */
+/* Rows of the page while games move, and of an offer, in sight: an offer's
+ * Card row and the line that says where plain items land each take one's
+ * room */
 #define PROG_ROWS  5
 #define OFFER_ROWS 4
 #define ALL_ROWS   (SHARE_GAMES + 8)
@@ -1001,6 +1005,75 @@ static void place_text(const char *place, char *out, size_t on)
 	}
 }
 
+/* ---- the games' rows, on the offer and on the page while they move --------- */
+
+/* The way as a word, `other` the other handheld's name: its network's on the
+ * one that joined it */
+static void way_text(share_way way, const char *other, char *out, size_t n)
+{
+	if (way == WAY_THEIRS) snprintf(out, n, T(S_SHARE_WAY_THEIRS), other);
+	else snprintf(out, n, "%s", T(way == WAY_OWN ? S_SHARE_WAY_OWN : way == WAY_CABLE ? S_SHARE_WAY_CABLE
+	                              : S_SHARE_WAY_WIFI));
+}
+
+static ui_glyph way_mark(share_way way)
+{
+	return way == WAY_CABLE ? UI_GLYPH_USB : UI_GLYPH_WIFI;
+}
+
+/* The other handheld, or this one, has it already, the same or another copy:
+ * nothing of it moves, and it is counted in the quiet line, never a row */
+static bool row_here(const share_row *r)
+{
+	return r->kind == SG_SAME || r->kind == SG_OTHER;
+}
+
+/* A row for what moves, and for what does not with a reason the player can
+ * act on (No room, Not taken here, Stayed). A BIOS file the other one has is
+ * neither a row nor counted. */
+static bool row_shown(const share_row *r)
+{
+	return !row_here(r) && !(r->kind == SG_BIOS && r->state == SF_SKIPPED);
+}
+
+typedef struct {
+	char name[SHARE_TITLE_MAX + 32], value[64];
+} row_words;
+
+/* `r` as a page's row: its system's art, its name, and at the right its size,
+ * how far it is in, or why it does not move. A BIOS file goes by its system,
+ * never by its file's name; a plain file or folder has no system and no art. */
+static void row_build(const share_row *r, bool held, row_words *w, ds_page_row *out)
+{
+	const system_cfg *s = row_is_item(r) ? NULL : sys_of_folder(r->folder);
+	const bool stays = r->kind == SG_NO_ROOM || r->kind == SG_REFUSED || r->state == SF_LEFT;
+
+	if (r->kind == SG_BIOS) snprintf(w->name, sizeof w->name, T(S_SHARE_BIOS_OF), s ? s->name : r->folder);
+	else snprintf(w->name, sizeof w->name, "%s", r->title);
+	if (r->kind == SG_REFUSED) snprintf(w->value, sizeof w->value, "%s", T(S_SHARE_NOT_TAKEN));
+	else if (r->kind == SG_NO_ROOM) snprintf(w->value, sizeof w->value, "%s", T(S_SHARE_NO_ROOM));
+	else if (r->state == SF_LEFT) snprintf(w->value, sizeof w->value, "%s", T(S_SHARE_STAYED));
+	else if (r->kind == SG_CHECKING) snprintf(w->value, sizeof w->value, "%s", T(S_SHARE_CHECKING));
+	else bytes_text(r->state == SF_MOVING ? r->done : r->bytes, w->value, sizeof w->value);
+	*out = (ds_page_row){
+		.name = w->name, .value = w->value, .art = s ? home_art_key(s->tag) : NULL, .art_room = !row_is_item(r),
+		.tick = r->state == SF_IN, .bar = -1, .warn = held, .dead = stays,
+	};
+	if (r->state == SF_MOVING && r->bytes)
+		out->bar = (int)(DS_PAGE_ROW_BAR * (r->done > r->bytes ? r->bytes : r->done) / r->bytes);
+}
+
+/* The quiet line under the rows: how many more there are past the window,
+ * and how many are on the other card already */
+static void quiet_text(int hidden, int here, bool sender, char *out, size_t n)
+{
+	char more[64] = "", others[128] = "";
+
+	if (hidden > 0) snprintf(more, sizeof more, TN(S_SHARE_AND_MORE, hidden), hidden);
+	if (here > 0) snprintf(others, sizeof others, TN(sender ? S_SHARE_ALREADY_THERE_N : S_SHARE_ALREADY_HERE_N, here), here);
+	snprintf(out, n, "%s%s%s", more, more[0] && others[0] ? " \xc2\xb7 " : "", others);
+}
+
 /* ---- the page while games move (both ends) -------------------------------- */
 
 typedef enum { PG_MOVING, PG_HELD, PG_DONE, PG_STOPPED } prog_stage;
@@ -1099,13 +1172,6 @@ static bool prog_shown(const share_row *r)
 	return !(r->kind == SG_BIOS && r->state == SF_SKIPPED);
 }
 
-static void way_text(const prog_view *v, char *out, size_t n)
-{
-	if (v->way == WAY_THEIRS) snprintf(out, n, T(S_SHARE_WAY_THEIRS), v->other);
-	else snprintf(out, n, "%s", T(v->way == WAY_OWN ? S_SHARE_WAY_OWN : v->way == WAY_CABLE ? S_SHARE_WAY_CABLE
-	                              : S_SHARE_WAY_WIFI));
-}
-
 static void rate_text(unsigned rate, char *out, size_t n)
 {
 	char num[16];
@@ -1150,7 +1216,7 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 		shown[ns++] = i;
 	}
 	bytes_text(v->done, sz, sizeof sz);
-	way_text(v, way, sizeof way);
+	way_text(v->way, v->other, way, sizeof way);
 	prog_games(v, &in);
 	prog_heading(v, head, sizeof head);
 	if (end) {
@@ -1163,7 +1229,7 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 	} else {
 		unsigned long long rest = v->total > v->done ? v->total - v->done : 0;
 
-		mark = v->way == WAY_CABLE ? UI_GLYPH_USB : UI_GLYPH_WIFI;
+		mark = way_mark(v->way);
 		if (v->rate) {
 			unsigned long long secs = rest / v->rate;
 			int mins = (int)((secs + 30) / 60);
@@ -1669,7 +1735,7 @@ bool share_before_game(app *a)
 	return true;
 }
 
-/* ---- the offer, over the home --------------------------------------------- */
+/* ---- the offer, a page of its own over the home --------------------------------------------- */
 
 typedef struct {
 	char from[SHARE_NAME_MAX];
@@ -1678,7 +1744,7 @@ typedef struct {
 	unsigned long long take, free;
 	bool two;                 /* two cards: the Card row */
 	int card;
-	bool cable;               /* it came over the USB-C cable, from its other end */
+	share_way way;            /* how it came, and how its games would */
 } offer_view;
 
 static void offer_now(offer_view *o)
@@ -1687,109 +1753,127 @@ static void offer_now(offer_view *o)
 	o->nrows = share_recv_rows(o->from, sizeof o->from, o->rows, ALL_ROWS, &o->take, &o->free);
 	o->two = second_card_in();
 	o->card = share_recv_card_now();
-	o->cable = G.cable_other[0] && !strcmp(share_recv_addr(), G.cable_other);
+	o->way = G.cable_other[0] && !strcmp(share_recv_addr(), G.cable_other) ? WAY_CABLE : G.own ? WAY_OWN : WAY_WIFI;
 }
 
 typedef struct {
-	menu_row rows[CONFIRM_ROWS_MAX];
-	char label[OFFER_ROWS][SHARE_TITLE_MAX + 32], value[OFFER_ROWS][96], room[160], head[96];
-	char place[SHARE_PLACE_MAX * 2 + 16];
-	int n, card_row;          /* the Card row's place, -1 none */
+	ds_page_row row[OFFER_ROWS];
+	row_words words[OFFER_ROWS];
+	int n;
+	char head[96], sub[160], quiet[200], free[64], card[96], place[SHARE_PLACE_MAX * 2 + 16];
 	bool checking;
 } offer_rows;
 
-/* The offer's rows as the question lists them: a game and its size, or why
- * it does not come; a BIOS file and the system it is for; "And 3 more" past
- * what fits; the Card row on a handheld with two; and the room */
+/* The offer as its page says it: a row for each game that comes and each
+ * that stays with a reason, the ones here already counted, and the room.
+ * No time under the heading: how fast they go is known once they do. */
 static void offer_build(const offer_view *o, offer_rows *b)
 {
-	/* The Card row, the cable's line and the line that says where plain
-	 * items land each take a row's room */
-	bool items = rows_have_items(o->rows, o->nrows);
-	/* ...and with the Card row there is room for one of the two lines:
-	 * where the files land, which the cable in the port does not say */
-	bool cable = o->cable && !(o->two && items);
-	int most = OFFER_ROWS - (o->two ? 1 : 0) - (cable ? 1 : 0) - (items ? 1 : 0), shown = 0, total = 0, i, k = 0;
+	const bool items = rows_have_items(o->rows, o->nrows);
 	const char *where = NULL;
 	bool several = false;
-	char take[24], room[24];
+	char take[24], room[24], way[96];
+	int most = OFFER_ROWS - (o->two ? 1 : 0) - (items ? 1 : 0), total = 0, here = 0, i;
 
 	memset(b, 0, sizeof *b);
-	b->card_row = -1;
-	if (most < 2) most = 2;
 	/* "Files from": an offer of plain files and folders has no game */
 	snprintf(b->head, sizeof b->head, T(items ? S_SHARE_OFFER_FILES : S_SHARE_OFFER_HEADING), o->from);
+	way_text(o->way, o->from, way, sizeof way);
+	bytes_text(o->take, take, sizeof take);
+	bytes_text(o->free, room, sizeof room);
+	snprintf(b->sub, sizeof b->sub, T(S_SHARE_WAY_SIZE), way, take);
 	for (i = 0; i < o->nrows; i++) {
 		const share_row *r = &o->rows[i];
 
 		if (r->kind == SG_CHECKING) b->checking = true;
-		if (prog_shown(r)) total++;
+		if (row_here(r)) here++;
+		if (row_shown(r)) {
+			total++;
+			if (b->n < most) {
+				row_build(r, false, &b->words[b->n], &b->row[b->n]);
+				b->n++;
+			}
+		}
 		/* Where the items that come land: one place said, or several */
 		if (!row_is_item(r) || r->kind == SG_REFUSED || !r->place[0]) continue;
 		if (where && strcmp(where, r->place)) several = true;
 		where = r->place;
 	}
-	for (i = 0; i < o->nrows; i++) {
-		const share_row *r = &o->rows[i];
-		bool refused = r->kind == SG_REFUSED;
-		bool dead = refused || r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM;
-
-		if (!prog_shown(r)) continue;
-		if (total > most && shown == most - 1) {
-			int more = total - shown;
-
-			snprintf(b->label[k], sizeof b->label[k], TN(S_SHARE_AND_MORE, more), more);
-			b->rows[b->n++] = (menu_row){ b->label[k], NULL, true };
-			break;
-		}
-		if (r->kind == SG_BIOS) {
-			const system_cfg *s = sys_of_folder(r->folder);
-
-			snprintf(b->label[k], sizeof b->label[k], T(S_SHARE_BIOS_ROW), r->title);
-			if (refused) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_NOT_TAKEN));
-			else snprintf(b->value[k], sizeof b->value[k], T(S_SHARE_BIOS_FOR), s ? s->name : r->folder);
-		} else {
-			snprintf(b->label[k], sizeof b->label[k], "%s", r->title);
-			if (refused) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_NOT_TAKEN));
-			else if (r->kind == SG_SAME) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_ALREADY_HERE));
-			else if (r->kind == SG_OTHER) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_OTHER_HERE));
-			else if (r->kind == SG_NO_ROOM) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_NO_ROOM));
-			else if (r->kind == SG_CHECKING) snprintf(b->value[k], sizeof b->value[k], "%s", T(S_SHARE_CHECKING));
-			else bytes_text(r->bytes, b->value[k], sizeof b->value[k]);
-		}
-		b->rows[b->n++] = (menu_row){ b->label[k], b->value[k], !dead };
-		k++;
-		shown++;
-	}
-	if (o->two) {
-		b->rows[b->n++] = MENU_RULE;
-		b->card_row = b->n;
-		b->rows[b->n++] = (menu_row){ T(S_CARD2_CARD), card2_card_name(o->card), true };
-	}
-	bytes_text(o->take, take, sizeof take);
-	bytes_text(o->free, room, sizeof room);
-	snprintf(b->room, sizeof b->room, T(o->two ? S_SHARE_ROOM_CARD : S_SHARE_ROOM_HERE), take, room);
-	/* Which way it came, where that is the cable in this handheld's port:
-	 * with no such line it came over the network */
-	if (cable) b->rows[b->n++] = MENU_NOTE(T(S_SHARE_CAME_CABLE));
+	quiet_text(total - b->n, here, false, b->quiet, sizeof b->quiet);
+	/* The room is the card's: on the Card row where there are two */
+	if (o->two) snprintf(b->card, sizeof b->card, T(S_SHARE_CARD_FREE), card2_card_name(o->card), room);
+	else snprintf(b->free, sizeof b->free, T(S_SHARE_FREE_HERE), room);
 	if (items && where) {
 		char shown_place[SHARE_PLACE_MAX * 2];
 
 		place_text(where, shown_place, sizeof shown_place);
 		if (several) snprintf(b->place, sizeof b->place, "%s", T(S_SHARE_PLACE_SEVERAL));
 		else snprintf(b->place, sizeof b->place, T(S_SHARE_PLACE_TO), shown_place);
-		b->rows[b->n++] = MENU_NOTE(b->place);
 	}
-	b->rows[b->n++] = MENU_NOTE(b->room);
 }
 
-static void offer_draw(app *a, const offer_view *o, int sel, float fill)
+/* Where the page's parts are: the rows from the body's top, the quiet line,
+ * the line that says where items land, the Card row; and from the foot up
+ * the keys, the answers where a page's line over the keys is, and a rule */
+typedef struct {
+	int quiet, place, card;   /* the lines' middles, the Card row's top */
+	int rows, rule, keys;     /* the foot of the last of them; the rule; the keys' top */
+	ds_answers_lay ans;
+} offer_lay;
+
+static ds_answers offer_answers(int sel, float fill)
+{
+	return (ds_answers){ { T(S_SHARE_NOT_NOW), T(S_SHARE_TAKE_THEM) }, { DS_CONFIRM_B, 0 }, fill, sel == 2,
+	                     sel == 2 ? 0 : sel, -1, 0.0f };
+}
+
+static void offer_place(const ds_page_frame *pf, const offer_rows *b, const ds_answers *ans, offer_lay *l)
+{
+	int y = pf->body.y + b->n * DS_PAGE_ROW;
+
+	memset(l, 0, sizeof *l);
+	l->quiet = y + DS_LINE_META / 2;
+	y += DS_LINE_META;
+	l->place = y + DS_LINE_META / 2;
+	if (b->place[0]) y += DS_LINE_META;
+	l->card = y;
+	if (b->card[0]) y += DS_PAGE_ROW;
+	l->rows = y;
+	l->keys = pf->foot_y - DS_HINT_GLYPH / 2;
+	ds_answers_layout(ans, (ZYPEROS_SCREEN_W - DS_PAGE_ANSWERS_W) / 2, l->keys - DS_PAGE_LINE_OVER - DS_MENU_ROW,
+	                  DS_PAGE_ANSWERS_W, &l->ans);
+	l->rule = l->ans.slab[0].y - DS_SECTION - DS_RULE;
+}
+
+/* The page (src/ds/page.h), Zyper beside its heading: `sel` 0 Not Now, 1
+ * Take Them, 2 the Card row; `hints` off while it takes no button yet */
+static void offer_draw(app *a, const offer_view *o, int sel, float fill, bool hints)
 {
 	static offer_rows b;
+	const ds_answers ans = offer_answers(sel, fill);
+	ds_page_frame pf = page_top(a, 0.0f);
+	offer_lay l;
+	int i;
 
 	offer_build(o, &b);
-	confirm_rows_show(a, b.head, T(S_SHARE_NOT_NOW), T(S_SHARE_TAKE_THEM), b.rows, b.n,
-	                  sel == 2 ? 2 + b.card_row : sel, fill);
+	offer_place(&pf, &b, &ans, &l);
+	ds_page_head(a->r, &pf, DS_HEAD_SUB, b.head, b.sub, way_mark(o->way), anim_now());
+	for (i = 0; i < b.n; i++) ds_page_row_draw(a->r, &pf, &b.row[i], pf.body.y + i * DS_PAGE_ROW);
+	ds_page_quiet(a->r, &pf, b.quiet, UI_GLYPH_CARD, b.free, l.quiet);
+	if (b.place[0]) ds_page_quiet(a->r, &pf, b.place, UI_GLYPH_COUNT, NULL, l.place);
+	if (b.card[0]) {
+		const ds_page_row card = { .name = T(S_CARD2_CARD), .value = b.card, .bar = -1, .turns = true, .focus = sel == 2 };
+
+		ds_page_row_draw(a->r, &pf, &card, l.card);
+	}
+	ds_panel_rule(a->r, pf.x0 + DS_GRID_GAP, l.rule, pf.x1 - pf.x0 - 2 * DS_GRID_GAP, ui_col(theme()->edge, 255));
+	ds_answers_draw(a->r, &ans, &l.ans);
+	if (hints) {
+		const char *K[3] = { KEYHINT_LEFT_RIGHT, "A", "B" };
+		const char *W[3] = { T(S_KEYHINT_MOVE), T(S_KEYHINT_CHOOSE), T(S_SHARE_NOT_NOW) };
+
+		ds_page_foot(a->r, &pf, K, W, 3, DS_PAGE_FOOT_GAP, DS_PAGE_FOOT_GAP_TIGHT);
+	}
 }
 
 /* The card an offer starts on, on a handheld with two: the System Card
@@ -1804,25 +1888,25 @@ static int offer_card(unsigned long long take)
 	return need > free0 && need <= free1 ? 1 : 0;
 }
 
-/* Another handheld offers games: the question over the home, the cursor on
- * Not Now (anyone on the Wi-Fi can ask). It comes by itself, so a button
- * held or just pressed as it appears is not its answer (DESIGN.md 11.36).
- * Left and Right between the answers; on a handheld with two cards Up and
- * Down reach the Card row, whose Left and Right pick the card. B is Not Now. */
+/* Another handheld offers games: the question on a page of its own, the
+ * cursor on Not Now (anyone on the Wi-Fi can ask). It comes by itself, so a
+ * button held or just pressed as it appears is not its answer (DESIGN.md
+ * 11.36). Left and Right between the answers; on a handheld with two cards
+ * Up goes to the Card row over them, whose Left and Right pick the card, and
+ * Down back. B is Not Now. */
 static bool offer_page(app *a)
 {
 	static offer_view o;
 	static offer_rows b;
 	usbpower_guard guard;
 	tween fill;
-	int lv, sel = 0;
+	int base, sel = 0, was = 0;   /* `was`: the answer the cursor left for the Card row */
 	bool taken = false, carded = false;
-	float k;
 
 	G.pages++;
 	uisound_play(DS_SOUND_ACCEPT);
 	tween_snap(&fill, 0.0f);
-	lv = panel_open();
+	base = panel_base();
 	ask_guard_start(a, &guard);
 	for (;;) {
 		page_key pk = page_input_guarded(a, &guard);
@@ -1847,6 +1931,8 @@ static bool offer_page(app *a)
 				offer_build(&o, &b);
 			}
 		}
+		/* The second card taken out with the cursor on its row */
+		if (sel == 2 && !o.two) sel = was;
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); share_recv_no(); break; }
 		if (sel == 2 && (pk == PK_LEFT || pk == PK_RIGHT || pk == PK_A)) {
 			moved_sound(a, pk == PK_LEFT ? IN_LEFT : IN_RIGHT);
@@ -1857,8 +1943,13 @@ static bool offer_page(app *a)
 			step_sound(a, pk == PK_LEFT ? IN_LEFT : IN_RIGHT, sel, to);
 			sel = to;
 		} else if ((pk == PK_UP || pk == PK_DOWN) && o.two) {
-			moved_sound(a, pk == PK_UP ? IN_UP : IN_DOWN);
-			sel = sel == 2 ? 1 : 2;
+			/* The Card row is over the answers: Up to it, Down back to the
+			 * one the fill was left on */
+			int to = pk == PK_UP ? 2 : sel == 2 ? was : sel;
+
+			step_sound(a, pk == PK_UP ? IN_UP : IN_DOWN, sel, to);
+			if (sel < 2) was = sel;
+			sel = to;
 		} else if (pk == PK_A && sel == 0) {
 			uisound_play(DS_SOUND_BACK);
 			share_recv_no();
@@ -1879,11 +1970,9 @@ static bool offer_page(app *a)
 		}
 		if (sel < 2) tween_to(&fill, (float)sel, DS_MS_QUICK, now);
 		if (tween_moving(&fill, now)) redraw_now();
-		if (!panel_frame(a, lv, &k)) continue;
 		tick_tint(a);
-		draw_shelf(a);
-		ui_scrim_k(a->r, 0, k);
-		offer_draw(a, &o, sel, tween_at(&fill, now));
+		offer_draw(a, &o, sel, tween_at(&fill, now), g_tiles_hints);
+		panel_leave_draw(a, 0);
 #ifdef ZYPEROS_DESK
 		/* For a check's walk: the question up and taking buttons
 		 * (ask_settle), the answer under the cursor */
@@ -1895,7 +1984,7 @@ static bool offer_page(app *a)
 		ui_frame_rest(8);
 	}
 	g_tiles_hints = true;
-	panel_close(a, lv, !a->running);
+	mm_close(base, anim_now(), 0, g_menu_closing);
 	G.pages--;
 	page_flush(a);
 	if (taken && a->running) progress_page(a, false);
@@ -3078,19 +3167,25 @@ static void shot_offer(offer_view *o, const char *k)
 {
 	memset(o, 0, sizeof *o);
 	snprintf(o->from, sizeof o->from, "%s", "Pixel 2 7F2A");
+	/* Three games that come and a BIOS file, one that is here already and
+	 * one that is here in another copy */
 	o->rows[0] = shot_row("Lumen Drift", "Game Boy Advance", SG_SAME, SF_WAIT, 9400000ull, 0);
 	o->rows[1] = shot_row("Moss Knight", "Game Boy Advance", SG_NEW, SF_WAIT, 12600000ull, 0);
-	o->rows[2] = shot_row("Sky Tide", "Game Boy Advance", SG_OTHER, SF_WAIT, 7800000ull, 0);
-	o->rows[3] = shot_row("scph5501.bin", "PlayStation", SG_BIOS, SF_WAIT, 524288ull, 0);
-	o->nrows = 4;
-	o->take = 1200000000ull;
+	o->rows[2] = shot_row("Ember Vale", "PlayStation", SG_NEW, SF_WAIT, 1120000000ull, 0);
+	o->rows[3] = shot_row("Sky Tide", "Game Boy Advance", SG_OTHER, SF_WAIT, 7800000ull, 0);
+	o->rows[4] = shot_row("Harbor Lights", "SNES", SG_NEW, SF_WAIT, 3100000ull, 0);
+	o->rows[5] = shot_row("scph5501.bin", "PlayStation", SG_BIOS, SF_WAIT, 524288ull, 0);
+	o->nrows = 6;
+	o->take = 12600000ull + 1120000000ull + 3100000ull + 524288ull;
 	o->free = 9800000000ull;
+	/* offer-card: the cursor on Card, on the second one; offer-card-more:
+	 * on Not Now, with more rows than fit; offer-files-card: plain items */
+	if (!strncmp(k, "offer-card", 10) || !strcmp(k, "offer-files-card")) o->two = true;
 	if (!strcmp(k, "offer-card")) {
-		o->two = true;
 		o->card = 1;
 		o->free = 76800000000ull;
 	}
-	if (!strcmp(k, "offer-cable")) o->cable = true;
+	if (!strcmp(k, "offer-cable")) o->way = WAY_CABLE;
 	/* Plain files and folders: to Received, or each to a folder of its own */
 	if (!strncmp(k, "offer-files", 11)) {
 		o->rows[0] = shot_row("Trip", "", SG_NEW, SF_WAIT, 12600000ull, 0);
@@ -3107,33 +3202,43 @@ static void shot_offer(offer_view *o, const char *k)
 	}
 	/* A port, and a file under Bios that is no system's BIOS: no place here */
 	if (!strcmp(k, "offer-refused")) {
-		o->rows[1] = shot_row("Cave Runner", "Ports", SG_REFUSED, SF_WAIT, 48000000ull, 0);
-		o->rows[3] = shot_row("pico8_64", "PICO-8", SG_REFUSED, SF_WAIT, 1900000ull, 0);
+		o->rows[2] = shot_row("Cave Runner", "Ports", SG_REFUSED, SF_WAIT, 48000000ull, 0);
+		o->rows[5] = shot_row("pico8_64", "PICO-8", SG_REFUSED, SF_WAIT, 1900000ull, 0);
+		o->take = 12600000ull + 3100000ull;
 	}
-	if (!strcmp(k, "offer-more")) {
-		o->rows[1] = shot_row("Ember Vale", "PlayStation", SG_CHECKING, SF_WAIT, 1120000000ull, 0);
-		o->rows[2] = shot_row("Harbor Lights", "SNES", SG_NO_ROOM, SF_WAIT, 3100000ull, 0);
-		o->rows[4] = shot_row("Sky Tide", "Game Boy Advance", SG_OTHER, SF_WAIT, 7800000ull, 0);
-		o->rows[5] = shot_row("Pocket Comet", "Game Boy Advance", SG_NEW, SF_WAIT, 6100000ull, 0);
-		o->rows[6] = shot_row("Tin Rocket", "SNES", SG_NEW, SF_WAIT, 2100000ull, 0);
-		o->nrows = 7;
+	/* More rows than fit, one still compared and one without room */
+	if (!strcmp(k, "offer-more") || !strcmp(k, "offer-card-more")) {
+		o->rows[2].kind = SG_CHECKING;
+		o->rows[4].kind = SG_NO_ROOM;
+		o->rows[6] = shot_row("Pocket Comet", "Game Boy Advance", SG_NEW, SF_WAIT, 6100000ull, 0);
+		o->rows[7] = shot_row("Tin Rocket", "SNES", SG_NEW, SF_WAIT, 2100000ull, 0);
+		o->nrows = 8;
+	}
+	/* One game comes and one is here */
+	if (!strcmp(k, "offer-one")) {
+		o->nrows = 2;
+		o->take = 12600000ull;
 	}
 }
 
 /* A made-up offer's layout, for check-confirm (--confirm-fit): the offer
- * with the most rows a handheld with two cards shows */
-void share_shot_offer_lay(app *a, ds_confirm_lay *l, int *rows_h)
+ * with the most it lists, on a handheld with two cards */
+void share_shot_offer_lay(ds_answers_lay *ans, int *rows, int *rule, int *keys)
 {
 	static offer_view o;
 	static offer_rows b;
-	int i;
+	const ds_page_frame pf = ds_page_frame_of(true);
+	const ds_answers words = offer_answers(0, 0.0f);
+	offer_lay l;
 
 	shot_offer(&o, "offer-more");
 	o.two = true;
 	offer_build(&o, &b);
-	confirm_rows_lay(a, b.head, T(S_SHARE_NOT_NOW), T(S_SHARE_TAKE_THEM), b.rows, b.n, l);
-	*rows_h = 0;
-	for (i = 0; i < b.n; i++) *rows_h += ds_confirm_row_h(&b.rows[i]);
+	offer_place(&pf, &b, &words, &l);
+	*ans = l.ans;
+	*rows = l.rows;
+	*rule = l.rule;
+	*keys = l.keys;
 }
 
 bool share_shot(app *a, const char *k)
@@ -3263,9 +3368,7 @@ bool share_shot(app *a, const char *k)
 	}
 	if (!strncmp(k, "offer", 5)) {
 		shot_offer(&ov, k);
-		draw_shelf(a);
-		ui_scrim(a->r, 0);
-		offer_draw(a, &ov, !strcmp(k, "offer-card") ? 2 : 0, 0.0f);
+		offer_draw(a, &ov, !strcmp(k, "offer-card") ? 2 : 0, 0.0f, true);
 		return true;
 	}
 	if (!strncmp(k, "still-", 6) || !strncmp(k, "before-game", 11)) {
