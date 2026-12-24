@@ -23,6 +23,8 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
 - a system turned off in Home Systems builds the shelves again, and the
   cursor stays on the second of two games of one file name, not on the other
   system's;
+- Down held in its List goes to the card for no game's video, whatever
+  folder its rows are of, and the game it stops on is looked at once it is let go;
 - Right in its List jumps a letter, and the letter is over the rows as it
   lands and gone after letter-hold and fade-out.
 
@@ -268,6 +270,46 @@ try:
     ck(off is not None and 'NGPC' in off[0], f'the Neo Geo Pocket Color is off the home ({off})')
     ck(w.at('systems', 'ALL') and w.step('a', 'games'), f'still on All Games ({w.state()})')
     ck(w.state().get('cursor') == ALL - 1, f'the cursor still on the second Tetris Attack ({w.state()})')
+finally:
+    if w.proc.poll() is None:
+        w.proc.kill()
+    w.proc.wait()
+
+# Down held in the List, a game of another folder on every row, and more
+# folders than the shelf keeps the names of (SNAP_NAMES_KEEP): none is read
+# for a video until it is let go, then the one it stopped on
+keep = int(re.search(r'#define SNAP_NAMES_KEEP (\d+)', (ROOT / 'src/shelf_draw.c').read_text()).group(1))
+few, GAMES = GAMES, {}
+EXT = {'A2600': 'a26', 'NES': 'nes', 'SMS': 'sms', 'GB': 'gb', 'MD': 'md', 'LYNX': 'lnx', 'GG': 'gg', 'SFC': 'sfc',
+       'GBC': 'gbc', 'NGPC': 'ngc', 'WS': 'ws', 'GBA': 'gba'}
+for line in (ROOT / 'config/systems.cfg').read_text().splitlines():
+    f = line.split('|')
+    if f[0] == 'sys' and f[4] in EXT:
+        GAMES[f[4]] = (f[2], [])
+ck(len(GAMES) == len(EXT) > keep, f'more folders than are kept ({len(GAMES)} of {keep})')
+for i in range(120):
+    tag = list(GAMES)[i % len(GAMES)]
+    GAMES[tag][1].append((f'Row {i:03}.{EXT[tag]}', 0))
+base, env = card('held', {'home.all': 'on'})
+GAMES = few
+run(env, '--set', 'startup_system=All Games')
+w = walk(base, env, 'held')
+
+
+def media_reads():
+    return dw.ask(w.sock, 'stats').get('media_reads')
+
+
+try:
+    ck(w.up('systems') and w.step('a', 'games'), f'All Games of many folders open ({w.state()})')
+    dw.ask(w.sock, 'press down')
+    ck(dw.until(lambda: w.state().get('cursor') >= 3), f'Down held goes down it ({w.state()})')
+    was, at = media_reads(), w.state().get('cursor')
+    ck(dw.until(lambda: w.state().get('cursor') >= at + 3 * keep), f'...over many folders ({w.state()})')
+    now = media_reads()
+    dw.ask(w.sock, 'release down')
+    ck(was is not None and now == was, f'and no frame of it goes to the card for a video ({was}, then {now})')
+    ck(dw.until(lambda: media_reads() > now), f'let go, the game it stopped on is looked at ({media_reads()})')
 finally:
     if w.proc.poll() is None:
         w.proc.kill()
