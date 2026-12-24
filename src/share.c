@@ -1703,7 +1703,9 @@ static void send_to(char addr[16])
 /* One request: its status, -1 when the other one was not reached or the
  * connection broke. A body from memory, or `len` bytes of `fd` from `off`
  * (each chunk counted into S.v.done for the screen); the reply's body into
- * `out`, and the session's cookie into S.cookie when it sets one. */
+ * `out`, as much of it as fits, and the session's cookie into S.cookie when
+ * it sets one. A reply that broke off before its headers' end, or for `out`
+ * before the length it said, is a connection that broke. */
 static int http(const char *method, const char *path, const void *body, size_t blen,
                 int fd, long long off, long long len, char *out, size_t outn)
 {
@@ -1755,15 +1757,25 @@ static int http(const char *method, const char *path, const void *body, size_t b
 	}
 	while (got + 1 < cap && (r = recv(s, reply + got, cap - 1 - got, 0)) > 0) got += (size_t)r;
 	reply[got] = '\0';
-	if (sscanf(reply, "HTTP/1.%*d %d", &status) != 1) { status = -1; goto out; }
 	{
-		char *c = strstr(reply, "Set-Cookie: hare="), *e = strstr(reply, "\r\n\r\n");
+		static const char LEN[] = "\r\nContent-Length: ", COOKIE[] = "\r\nSet-Cookie: hare=";
+		char *e = strstr(reply, "\r\n\r\n"), *c;
+		unsigned long long whole;
 
-		if (c) {
-			c += 17;
+		if (!e || sscanf(reply, "HTTP/1.%*d %3d", &status) != 1 || status < 100) { status = -1; goto out; }
+		*e = '\0';              /* the headers, by themselves */
+		e += 4;
+		if (out && outn) {
+			c = strstr(reply, LEN);
+			if (c) c += sizeof LEN - 1;
+			if (!c || !num_in(c, c + strcspn(c, "\r"), ULLONG_MAX, &whole) ||
+			    (got + 1 < cap && got - (size_t)(e - reply) < whole)) { status = -1; goto out; }
+			snprintf(out, outn, "%s", e);
+		}
+		if ((c = strstr(reply, COOKIE))) {
+			c += sizeof COOKIE - 1;
 			snprintf(S.cookie, sizeof S.cookie, "%.*s", (int)strcspn(c, ";\r\n"), c);
 		}
-		if (out && outn && e) snprintf(out, outn, "%s", e + 4);
 	}
 out:
 	free(big);
@@ -1851,7 +1863,9 @@ static int ask_answer(char *out, size_t n)
 
 static void rows_done(int moving_file, unsigned long long moving_bytes);
 
-/* What the other one keeps of a file: -1 for no answer, 1 when it is in */
+/* What the other one keeps of a file: -1 for no answer, 1 when it is in, and
+ * KEPT_NONE for an answer that is no part of this file */
+#define KEPT_NONE (-2)
 static int kept(const sfile *f, const char *q, long long *have)
 {
 	char out[256], path[2048];
@@ -1861,11 +1875,12 @@ static int kept(const sfile *f, const char *q, long long *have)
 	st = http("GET", path, NULL, 0, -1, 0, 0, out, sizeof out);
 	if (st != 200) return -1;
 	{
-		const char *h = strstr(out, "\"have\":"), *d = strstr(out, "\"done\":true");
+		const char *h = strstr(out, "\"have\":");
+		unsigned long long n;
 
-		*have = h ? strtoll(h + 7, NULL, 10) : 0;
-		(void)f;
-		return d ? 1 : 0;
+		if (!h || !num_in(h + 7, h + 7 + strcspn(h + 7, ",}"), f->size, &n)) return KEPT_NONE;
+		*have = (long long)n;
+		return strstr(out, "\"done\":true") ? 1 : 0;
 	}
 }
 
@@ -1903,6 +1918,10 @@ static bool send_file(int i)
 		if (S.stop == 2) break;
 		k = kept(f, q, &have);
 		if (k == 1) { close(fd); return true; }
+		if (k == KEPT_NONE) {
+			say("%s: the other one holds no part of it that can be", f->dest);
+			break;
+		}
 		if (k == 0) {
 			/* The other one's count is the one that counts: what it keeps,
 			 * then this request's bytes as they go */
@@ -1948,9 +1967,61 @@ static void rows_done(int moving_file, unsigned long long moving_bytes)
 	pthread_mutex_unlock(&S.mu);
 }
 
+/* The other one's "take", a line at a time: the token, each file that goes
+ * and where ("put"), and each row as the other one judged it ("row": its
+ * kind, the bytes of it that go and where it lands). False for one that no
+ * ZyperOS gives: a file or a row that is none of the offer, more bytes than
+ * the row has, a place it could not be asked for, no token, a line with no
+ * end. Nothing is sent on half of what was said. */
+static bool take_read(const char *ans, char token[40])
+{
+	const char *p, *e;
+
+	token[0] = '\0';
+	for (p = ans; *p; p = e + 1) {
+		if (!(e = strchr(p, '\n'))) return false;
+		if (!strncmp(p, "token\t", 6)) {
+			if (e - p - 6 != 32 || strspn(p + 6, "0123456789abcdef") != 32) return false;
+			put_cut(token, 40, p + 6, 32);
+		} else if (!strncmp(p, "put\t", 4)) {
+			const char *d = memchr(p + 4, '\t', (size_t)(e - p - 4));
+			int i = d ? index_in(p + 4, d, S.nf) : -1;
+			sfile *f;
+
+			if (i < 0 || e - d < 2 || (size_t)(e - d) > sizeof S.f[i].dest) return false;
+			f = &S.f[i];
+			put_cut(f->dest, sizeof f->dest, d + 1, (size_t)(e - d - 1));
+			if (!clean(f->dest) || !link_fits(f->dest, f->size, f->mod)) return false;
+			f->take = true;
+		} else if (!strncmp(p, "row\t", 4)) {
+			const char *k = memchr(p + 4, '\t', (size_t)(e - p - 4));
+			const char *b = k ? memchr(k + 1, '\t', (size_t)(e - k - 1)) : NULL;
+			const char *at = b ? memchr(b + 1, '\t', (size_t)(e - b - 1)) : NULL;
+			int row = at ? index_in(p + 4, k, S.v.nrows) : -1;
+			unsigned long long bytes;
+			share_row *r;
+			bool ok;
+
+			if (row < 0) return false;
+			r = &S.v.rows[row];
+			if (!num_in(b + 1, at, r->bytes, &bytes)) return false;
+			pthread_mutex_lock(&S.mu);
+			for (size_t w = 0; w < sizeof KIND_WORD / sizeof KIND_WORD[0]; w++)
+				if (strlen(KIND_WORD[w]) == (size_t)(b - k - 1) && !strncmp(k + 1, KIND_WORD[w], (size_t)(b - k - 1)))
+					r->kind = (share_game_kind)w;
+			if (S.item[row]) r->bytes = bytes;
+			put_cut(r->place, sizeof r->place, at + 1, (size_t)(e - at - 1));
+			ok = clean(r->place);
+			pthread_mutex_unlock(&S.mu);
+			if (!ok) return false;
+		}
+	}
+	return token[0] != '\0';
+}
+
 static void *send_run(void *arg)
 {
-	char *ans = NULL, *p, *e, path[64];
+	char *ans = NULL, path[64];
 	size_t an = 256 + (size_t)S.nf * (REL_MAX + 96) + (size_t)S.v.nrows * (SHARE_PLACE_MAX + 64);
 	char buf[512], from[16], *fl[8];
 	int n, port, tries;
@@ -1971,7 +2042,12 @@ static void *send_run(void *arg)
 			usleep(50 * 1000);
 			while ((n = udp_read(udp, buf, sizeof buf, fl, 8, from, &port)) >= 0) {
 				if (n < 2 || strcmp(from, to) || strcmp(fl[1], S.offer)) continue;
-				if (!strcmp(fl[0], "OPEN") && n >= 3) { S.port = atoi(fl[2]); open = S.port > 0; }
+				if (!strcmp(fl[0], "OPEN") && n >= 3) {
+					unsigned long long at;
+
+					open = num_in(fl[2], fl[2] + strlen(fl[2]), 65535, &at) && at;
+					if (open) S.port = (int)at;
+				}
 				if (!strcmp(fl[0], "BUSY")) tries = 10;
 			}
 		}
@@ -1999,40 +2075,15 @@ static void *send_run(void *arg)
 		http("POST", "/share/end?how=stop", NULL, 0, -1, 0, 0, NULL, 0);
 		goto out;
 	}
-	if (strncmp(ans, "take", 4) || !(p = strstr(ans, "token\t"))) { stage(SS_FAILED); goto out; }
 	{
 		char token[40];
 
-		snprintf(token, sizeof token, "%.*s", (int)strcspn(p + 6, "\n"), p + 6);
-		snprintf(S.token, sizeof S.token, "%s", token);
-		/* A line at a time: each file that goes and where ("put"), and
-		 * each row as the other one judged it ("row": its kind, the bytes
-		 * of it that go and where it lands) */
-		for (p = ans; *p; p = e + (*e == '\n')) {
-			e = p + strcspn(p, "\n");
-			if (!strncmp(p, "put\t", 4)) {
-				int i = atoi(p + 4);
-				char *d = memchr(p + 4, '\t', (size_t)(e - p - 4));
-
-				if (!d || i < 0 || i >= S.nf) continue;
-				snprintf(S.f[i].dest, sizeof S.f[i].dest, "%.*s", (int)(e - d - 1), d + 1);
-				S.f[i].take = true;
-			} else if (!strncmp(p, "row\t", 4)) {
-				int row = atoi(p + 4);
-				char *k = memchr(p + 4, '\t', (size_t)(e - p - 4));
-				char *b = k ? memchr(k + 1, '\t', (size_t)(e - k - 1)) : NULL;
-				char *at = b ? memchr(b + 1, '\t', (size_t)(e - b - 1)) : NULL;
-
-				if (!at || row < 0 || row >= S.v.nrows) continue;
-				pthread_mutex_lock(&S.mu);
-				for (size_t w = 0; w < sizeof KIND_WORD / sizeof KIND_WORD[0]; w++)
-					if (strlen(KIND_WORD[w]) == (size_t)(b - k - 1) && !strncmp(k + 1, KIND_WORD[w], (size_t)(b - k - 1)))
-						S.v.rows[row].kind = (share_game_kind)w;
-				if (S.item[row]) S.v.rows[row].bytes = strtoull(b + 1, NULL, 10);
-				put_cut(S.v.rows[row].place, sizeof S.v.rows[row].place, at + 1, (size_t)(e - at - 1));
-				pthread_mutex_unlock(&S.mu);
-			}
+		if (strncmp(ans, "take", 4) || !take_read(ans, token)) {
+			say("the other one's answer is none");
+			stage(SS_FAILED);
+			goto out;
 		}
+		snprintf(S.token, sizeof S.token, "%s", token);
 		/* The rows that go, and the ones that stay there */
 		pthread_mutex_lock(&S.mu);
 		S.v.total = 0;
