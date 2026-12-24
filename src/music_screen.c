@@ -522,6 +522,11 @@ static int song_mark(const ms_lib *m, int song)
 static pl_list  g_fav;
 static bool     g_fav_ok;
 static unsigned g_fav_lib;
+/* The favorites by their paths (src/playlist.h's pl_index), true of g_fav
+ * while g_fav_ix_ok: a page asks of each row it draws, at each frame,
+ * whether its song is one, and the list was walked for each */
+static pl_index g_fav_ix;
+static bool     g_fav_ix_ok;
 
 /* The favorites, a playlist of the card's (src/playlist.h), read again when
  * the library is */
@@ -532,6 +537,7 @@ static pl_list *favs(void)
 		pl_read(g_mp4_root, PL_FAVORITES, &g_fav);
 		g_fav_ok = true;
 		g_fav_lib = g_mp4_gen;
+		g_fav_ix_ok = false;
 	}
 	return &g_fav;
 }
@@ -546,7 +552,12 @@ static void list_written(const char *name)
 
 static bool song_fav(const char *path)
 {
-	return path && pl_find(favs(), path) >= 0;
+	const pl_list *f = favs();
+
+	if (!path) return false;
+	/* With no memory for the table, the walk */
+	if (!g_fav_ix_ok && !(g_fav_ix_ok = pl_index_make(&g_fav_ix, f))) return pl_find(f, path) >= 0;
+	return pl_index_find(&g_fav_ix, f, path) >= 0;
 }
 
 /* Y on a song: a favorite made is a reward, one taken away goes back, as a
@@ -558,6 +569,8 @@ static void song_fav_flip(const char *path)
 
 	if (!path || !path[0]) { uisound_play(DS_SOUND_DENY); return; }
 	at = pl_find(f, path);
+	/* The list changes from here: its table is made again when next asked */
+	g_fav_ix_ok = false;
 	if (at >= 0) pl_remove(f, at);
 	else if (!pl_add(f, path)) { uisound_play(DS_SOUND_DENY); return; }
 	/* The card did not take the file (full, or read only): the favorites are
