@@ -13889,7 +13889,7 @@ the player sends it, or leaves with **B**.
   player left, or cancelled before a file was whole); refused. A Not Now and
   no answer come back to the list, as for games, and the end is the one the
   player leaves with. Refused is the system taking none of it. A list it
-  cannot use (nothing in it, more than 64 paths, a path that is not
+  cannot use (nothing in it, more than 48 paths, an offer's most, a path that is not
   absolute) opens no page, and it is the app that may say so. What the
   engine refuses (a system folder, a hidden file, a name the other card
   cannot keep, too many files) is said on Send To as for any plain file, and

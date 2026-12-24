@@ -98,9 +98,10 @@ typedef enum {
 	                      * the engine refused it, something moves already, File Transfer is on or there
 	                      * is no way to another handheld (the player has read why) */
 } share_app_end;
-/* The paths an app can ask for at once. An offer holds fewer items
- * (SHARE_GAMES, share.h): what is over that is the engine's refusal, said. */
-#define SHARE_APP_PATHS 64
+/* The paths an app can ask for at once: as many as an offer holds items
+ * (SHARE_GAMES, share.h), so what is over it is refused before a page shows
+ * and never after the player chose a handheld. */
+#define SHARE_APP_PATHS SHARE_GAMES
 /* The same send for an app that asked the system for it: `file` holds the
  * real absolute paths with a zero byte between them (one after the last does
  * no harm), and is only read here. Its pages name the app and list what would
