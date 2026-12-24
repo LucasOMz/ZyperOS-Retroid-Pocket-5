@@ -128,6 +128,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "musicdl.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -9924,12 +9925,15 @@ int main(int argc, char *argv[])
 		if (cover_answers()) redraw_now();
 
 		/* Albums straight in Music/ filed under their artists, from what the
-		 * player says their tags are; the shelf read again once anything
-		 * moved. See file_album. */
+		 * player says their tags are; MP4's shelf read again once anything
+		 * moved, no console's folder with it: a song chosen lets go of an
+		 * album, and the screen must not stand still for it. A download of
+		 * covers and lyrics holds the filing up, and what moved before it
+		 * is not waited for. See file_album. */
 		mp4_file_albums();
-		if (g_mp4_moved && !flat_albums_waiting()) {
+		if (g_mp4_moved && (!flat_albums_waiting() || musicdl_running())) {
 			g_mp4_moved = false;
-			rescan_all(&a);
+			shelves_card2_rebuild(&a);
 			redraw_now();
 		}
 		/* Files that arrived over a File Transfer behind the shelf, once

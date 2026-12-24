@@ -15,6 +15,7 @@
 #include "macfiles.h"
 #include "mp4c.h"
 #include "mp4keys.h"   /* MP4_TAG */
+#include "musicdl.h"
 #include "pico8.h"
 #include "pminstall.h"
 #include "savedlib.h"
@@ -1838,13 +1839,16 @@ static void flat_answer(int i, const char *name)
 
 /* One step: take what the player has answered, look at one album the queue
  * held and may have let go of, and ask about the next with no answer yet.
- * From the main loop and the transfer screen's. */
+ * From the main loop and the transfer screen's. Not while the downloads get
+ * covers and lyrics: they go by the paths and the places in the library that
+ * they began with. */
 void mp4_file_albums(void)
 {
 	char dir[LIB_PATH * 2], name[256];
 	unsigned now = plat_now_ms();
 	int i;
 
+	if (musicdl_running()) return;
 	while (mp4c_artist_take(dir, sizeof dir, name, sizeof name))
 		for (i = 0; i < g_nflat; i++) {
 			if (g_flat[i].done || g_flat[i].held || strcmp(g_flat[i].dir, dir)) continue;
