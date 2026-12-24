@@ -81,6 +81,30 @@ u16 busy;                          /* the most lines of the 262 a frame's work t
 u16 ten_now;                       /* the last step whose number ends in 0 */
 u16 letters_gone;                  /* the title's bubbles that burst */
 
+/* ---- the best score, kept behind the battery ----
+ * Eight bytes at $70:0000: FTCH, the number, and the number turned over. A
+ * new cartridge holds anything at all, so what does not agree is no score. */
+#define KEPT ((vuint16 *)0x700000)
+#define KEPT_FT 0x5446
+#define KEPT_CH 0x4843
+#define BEST_MOST 9999
+
+void best_read(void) {
+	u16 turned = KEPT[3];              /* by itself: inside the sum below 816-tcc takes its address for it */
+	best = KEPT[2];
+	turned ^= best;
+	if (KEPT[0] != KEPT_FT || KEPT[1] != KEPT_CH || turned != 0xffff || best > BEST_MOST) best = 0;
+}
+
+void best_is(void) {
+	if (score <= best) return;
+	best = score;
+	KEPT[0] = KEPT_FT;
+	KEPT[1] = KEPT_CH;
+	KEPT[2] = best;
+	KEPT[3] = best ^ 0xffff;
+}
+
 /* ---- effects ---- */
 #define FX 18                      /* engine.asm's FX_COUNT */
 u16 fx_kind[FX], fx_t[FX], fx_x[FX], fx_y[FX], fx_a[FX], fx_b[FX];
@@ -174,6 +198,11 @@ void hud_put(u16 slot, u16 toy, u16 got) {
 	at = MAP1 + 32 + slot_x0 + slot + (slot << 1);
 	send(at, from, ROWS | hud_map_bank, 6);
 	send(at + 32, from + 6, ROWS | hud_map_bank, 6);
+}
+
+/* The title's foot names who made the music; the grass comes back with the game */
+void credit_clear(void) {
+	send(MAP1 + (CREDIT_ROW << 5), ADDR(bg1_map) + (CREDIT_ROW << 6), ROWS | bg1_map_bank, CREDIT_MAP_BYTES);
 }
 
 /* ---- the dogs ---- */
@@ -444,12 +473,17 @@ void draw_zees(u16 i) {
 	}
 }
 
+const u16 tens[3] = { 1000, 100, 10 };
 void draw_number(u16 n, u16 x, u16 y) {
-	u16 d;
-	d = 0;
-	while (n >= 100) n -= 100;
-	while (n >= 10) { n -= 10; d++; }
-	if (d) { draw(digit_art[d], x, y, PRIO(3)); x += 6; }
+	u16 k, d, on;
+	if (n > BEST_MOST) n = BEST_MOST;
+	on = 0;
+	for (k = 0; k < 3; k++) {
+		d = 0;
+		while (n >= tens[k]) { n -= tens[k]; d++; }
+		if (d) on = 1;
+		if (on) { draw(digit_art[d], x, y, PRIO(3)); x += 6; }
+	}
 	draw(digit_art[n], x, y, PRIO(3));
 }
 
@@ -792,12 +826,20 @@ void sleep_all(void) {
 const u16 sun_y[62] = { 136, 131, 126, 121, 116, 111, 106, 101, 96, 92, 87, 83, 78, 74, 70, 67, 63, 60, 57, 54, 51, 49, 46, 45, 43, 41, 40, 39, 39, 38, 38, 38, 39, 39, 40, 41, 43, 45, 46, 49, 51, 54, 57, 60, 63, 67, 70, 74, 78, 83, 87, 92, 96, 101, 106, 111, 116, 121, 126, 131, 136, 137 };
 
 void sun_run(void) {
-	u16 s, f;
+	u16 s;
+	s16 rise;
 	if (state == PLAY || (state == DAWN && sky_step < 40) || state == PARTY) {
+		/* A pixel at a time both ways: across in one product, as parts that
+		 * are each rounded move together, and by three. The table is read
+		 * once a line, as 816-opt takes two reads in one for the same */
 		s = day_pos >> 4;
-		f = day_pos & 15;
-		sun_w = 22 + (day_pos >> 3) + (day_pos >> 4) + (day_pos >> 5);
-		sun_h = sun_y[s] + (((s16)(sun_y[s + 1] - sun_y[s]) * (s16)f) >> 4);
+		sun_w = 22 + ((day_pos * 55) >> 8);
+		sun_h = sun_y[s];
+		s++;
+		rise = sun_y[s];
+		rise -= sun_h;
+		rise *= day_pos & 15;
+		sun_h += rise >> 4;
 		return;
 	}
 	/* The moon: up when it is dark, down again in the morning */
@@ -947,7 +989,7 @@ void step(void) {
 			seed += now;
 			friend_plays = pad_keysdown[1] != 0;
 			friend_idle = 0;
-			if (state == TITLE) { f = fx_new(FX_POP, 42 + cam, 92); fx_a[f] = 0; SOUND(SND_POP, 42, 0) }
+			if (state == TITLE) { f = fx_new(FX_POP, 42 + cam, 92); fx_a[f] = 0; SOUND(SND_POP, 42, 0) credit_clear(); }
 			letters_gone = 1;
 			state_t = 0;
 		}
@@ -962,7 +1004,7 @@ void step(void) {
 		i = day > 6 ? 35 : day_frames[day - 1];
 		while (day_part >= i) { day_part -= i; day_pos++; }
 		want_step = day_pos >> 4;
-		if (toys_got == toys_day) { state = PARTY; state_t = 0; arch_col = 0; SOUND(SND_DONE, 128, 0) if (score > best) best = score; }
+		if (toys_got == toys_day) { state = PARTY; state_t = 0; arch_col = 0; SOUND(SND_DONE, 128, 0) best_is(); }
 		else if (day_pos >= 960) {
 			/* The night came first: the bubbles burst and the dogs sleep */
 			for (i = 0; i < 3; i++) if (bub_on[i]) { f = fx_new(FX_POP, bub_dx[i], bub_dy[i]); fx_a[f] = 0; bub_on[i] = 0; }
@@ -970,7 +1012,7 @@ void step(void) {
 			state_t = 0;
 			SOUND(SND_LATE, 128, 0)
 			want_step = 63;
-			if (score > best) best = score;
+			best_is();
 		}
 	} else if (state == PARTY) {
 		players();
@@ -1023,6 +1065,8 @@ void load(void) {
 	dmaCopyVram((u8 *)&bg2_tiles, 0x3000, BG2_TILES_BYTES);
 	dmaCopyVram((u8 *)&bg3_tiles, 0x5000, BG3_TILES_BYTES);
 	dmaCopyVram((u8 *)&bg1_map, MAP1, BG1_MAP_BYTES);
+	dmaCopyVram((u8 *)&credit_tiles, CREDIT_AT, CREDIT_TILES_BYTES);
+	dmaCopyVram((u8 *)&credit_map, MAP1 + (CREDIT_ROW << 5), CREDIT_MAP_BYTES);
 	dmaCopyVram((u8 *)&bg2_map, MAP2, BG2_MAP_BYTES);
 	dmaCopyVram((u8 *)&bg3_map, MAP3, BG3_MAP_BYTES);
 	*(vuint8 *)0x2101 = 0;                 /* sprites of 8 and 16, names at 0 */
@@ -1049,7 +1093,8 @@ int main(void) {
 	nmi_palette = 63 * 512;
 	nmi_sky = ADDR(skies) + 63 * SKY_BYTES;
 	seed = 0x2B57;
-	best = score = 0;
+	score = 0;
+	best_read();
 	letters_gone = 0;
 	friend_plays = 0;
 	dog_new(ZY, 112, 0);

@@ -13,6 +13,7 @@
  *   is NAME VALUE        fail unless it is; also `min NAME VALUE` and `max NAME VALUE`
  *   print NAME           its value
  *   bot P 1 / bot P 0    a player that fetches holds controller P, or no longer
+ *   card save FILE       what the battery keeps, to FILE; `card load FILE` puts it back
  *   shot FILE.ppm        the picture now
  *   hash                 a sum of the picture and of the console's memory
  *   record 1 / record 0  every picture from here to FRAMES.rgb and the sound to
@@ -288,9 +289,9 @@ int main(int argc, char **argv)
 	clock_gettime(CLOCK_MONOTONIC, &t0);
 	if (!(f = fopen(argv[4], "r"))) { perror(argv[4]); return 2; }
 	while (fgets(text, sizeof text, f)) {
-		char op[16] = "", name[240] = "", value[64] = "", most[16] = "";
+		char op[16] = "", name[240] = "", value[240] = "", most[16] = "";
 		line++;
-		if (sscanf(text, "%15s %239s %63s %15s", op, name, value, most) < 1 || op[0] == '#') continue;
+		if (sscanf(text, "%15s %239s %239s %15s", op, name, value, most) < 1 || op[0] == '#') continue;
 		if (!strcmp(op, "to")) while (g_frame < (unsigned)atoi(name)) frame();
 		else if (!strcmp(op, "run")) for (int n = atoi(name); n > 0; n--) frame();
 		else if (!strcmp(op, "pad")) g_pad[atoi(name) - 1] = buttons(value);
@@ -307,6 +308,14 @@ int main(int argc, char **argv)
 		else if (!strcmp(op, "print")) printf("%u %s %u\n", g_frame, name, word(find(name)));
 		else if (!strcmp(op, "hash")) printf("%u picture %08x memory %08x\n", g_frame, sum(g_rgb, g_w * g_h * 3), sum(g_ram, 0x20000));
 		else if (!strcmp(op, "record")) g_on = atoi(name) != 0;
+		else if (!strcmp(op, "card")) {              /* card save|load FILE: what the battery keeps */
+			uint8_t *kept = CORE("retro_get_memory_data", void *(*)(unsigned))(0);
+			const size_t size = CORE("retro_get_memory_size", size_t (*)(unsigned))(0);
+			FILE *c = fopen(value, *name == 's' ? "wb" : "rb");
+			if (!kept || size != 2048 || !c) fail(line, "no battery of 2 KB, or no %s", value);
+			if ((*name == 's' ? fwrite(kept, 1, size, c) : fread(kept, 1, size, c)) != size) fail(line, "%s is not 2 KB", value);
+			fclose(c);
+		}
 		else if (!strcmp(op, "shot")) {
 			FILE *o = fopen(name, "wb");
 			if (!o) { perror(name); return 2; }

@@ -39,9 +39,9 @@
   NAME "FETCH                "
   FASTROM
   LOROM
-  CARTRIDGETYPE $00
+  CARTRIDGETYPE $02             ; a battery behind 2 KB, for one number: the best score
   ROMSIZE $0B
-  SRAMSIZE $00
+  SRAMSIZE $01
   COUNTRY $01
   LICENSEECODE $00
   VERSION $00
