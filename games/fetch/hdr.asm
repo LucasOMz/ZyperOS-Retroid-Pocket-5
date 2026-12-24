@@ -32,7 +32,7 @@
 
 .endif
 
-.ROMBANKS 16
+.ROMBANKS 48                    ; 1.5 MB, the music from bank 20: src/sound.asm
 
 .SNESHEADER
   ID "SNES"
@@ -40,7 +40,7 @@
   FASTROM
   LOROM
   CARTRIDGETYPE $00
-  ROMSIZE $09
+  ROMSIZE $0B
   SRAMSIZE $00
   COUNTRY $01
   LICENSEECODE $00

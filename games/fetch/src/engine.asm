@@ -38,14 +38,16 @@ oam_hi        dsb 512        ; a sprite's size and ninth x bit, at its OAM offse
 
 ; The library's interrupt calls this first thing in the blank, after OAM
 fetch_nmi:
-	lda.w nmi_ready
-	bne +
-	rtl
-+	stz.w nmi_ready
 	phb
 	pea $8080
 	plb
 	plb
+	jsl fetch_music            ; its time comes, the picture whole or not
+	lda.w nmi_ready
+	bne +
+	plb
+	rtl
++	stz.w nmi_ready
 	lda.w #$1801               ; both bytes of a VRAM word
 	sta.w $4300
 	ldx.w #0
@@ -110,7 +112,7 @@ fetch_nmi:
 	sta.w $210f
 	lda.w nmi_back+1
 	sta.w $210f
-	lda.b #$0e
+	lda.b #$1e
 	sta.w $420c
 	lda.w nmi_bright
 	sta.w $2100

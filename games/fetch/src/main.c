@@ -15,6 +15,7 @@
  * behind pointers, so each thing about a dog is an array of two. */
 #include "engine.h"
 #include "../art.h"
+#include "../gen/sounds.h"
 
 #define ZY 0
 #define SH 1
@@ -199,6 +200,7 @@ void bark(u16 i) {
 	else x += dog_nose[i] + 9;
 	f = fx_new(FX_WOOF, x, dog_py[i] - dog_top[i] + 2);
 	fx_a[f] = dog_left[i];
+	SOUND(i ? SND_BARK_FRIEND : SND_BARK_ZYPER, dog_px[i] - cam, now & 3)
 }
 
 /* One step of a dog at what his player asks: site/player-two.js's move() */
@@ -236,6 +238,7 @@ void move(u16 i) {
 			vy = -JUMP;
 			dog_lie[i] = dog_up[i] = 0;
 			dog_moved[i] = 1;
+			SOUND(SND_JUMP, dog_px[i] - cam, i ? 0 : 4)
 		}
 	} else if (mode == IN_AIR) {
 		/* Held past the top of the jump, or pressed again in the air: the cape */
@@ -251,6 +254,7 @@ void move(u16 i) {
 		}
 	}
 	if (mode == FLYING) {
+		if (!dog_flew[i]) SOUND(SND_JUMP, dog_px[i] - cam, i ? 5 : 9)
 		dog_flew[i] = 1;
 		if (!in_a) mode = IN_AIR;
 		else {
@@ -279,6 +283,7 @@ void move(u16 i) {
 		if (want < TOP) { want = TOP; if (vy < 0) vy = 0; }
 		if (want >= FLOOR) {
 			want = FLOOR;
+			if (vy > 200) SOUND(SND_LAND, dog_px[i] - cam, i ? 0 : 5)
 			vy = 0;
 			mode = ON_GROUND;
 			dog_flew[i] = 0;
@@ -444,6 +449,8 @@ void draw_number(u16 n, u16 x, u16 y) {
 }
 
 /* ---- effects ---- */
+/* The music's own scale, from D: a toy at home rings higher than the one before */
+const u16 scale[10] = { 0, 3, 5, 7, 10, 12, 15, 17, 19, 22 };
 void fx_run(void) {
 	u16 i, k, t, x, y;
 	fx_move();
@@ -453,7 +460,7 @@ void fx_run(void) {
 		t = fx_t[i];
 		if (k == FX_TOY) {
 			/* To its place at the top: quick, then slower, in a bow */
-			if (t >= 32) { fx_kind[i] = FX_NONE; hud_put(fx_b[i], fx_a[i], 1); continue; }
+			if (t >= 32) { fx_kind[i] = FX_NONE; hud_put(fx_b[i], fx_a[i], 1); SOUND(SND_HOME, 128, scale[fx_b[i]]) continue; }
 			fx_vx[i] -= fx_vx[i] >> 4;
 			fx_vy[i] -= fx_vy[i] >> 4;
 			ms_attr = PRIO(3);
@@ -518,6 +525,7 @@ void bubble_new(void) {
 	bub_drift[b] = day > 2 && y < 130 && (toys_out & 1);
 	toys_out++;
 	bub_gold[b] = toys_out == toys_day;
+	if (bub_gold[b]) SOUND(SND_GOLD, x - cam, 0)
 	next_bubble = 40;
 }
 
@@ -560,6 +568,7 @@ void fetched(u16 b, u16 i) {
 	y = bub_dy[b];
 	bub_on[b] = 0;
 	f = fx_new(FX_POP, x, y);
+	SOUND(SND_POP, x - cam, now & 3)
 	fx_a[f] = bub_gold[b] ? RECOLOR(2) : i ? RECOLOR(1) : 0;
 	/* A low sun takes tiles of the lines the dogs are on: a spark fewer */
 	for (k = sun_h > 80 && sun_h < 122; k < 6; k++) {
@@ -886,6 +895,22 @@ void players(void) {
 	move(SH);
 }
 
+/* The music: soft while the dogs sleep, gone while the title's letters burst,
+ * and from its start with the day (step()) */
+#define MUSIC_DAY 74
+#define MUSIC_NIGHT 34
+void sound_run(void) {
+	u16 i;
+	if (letters_gone) { if (mus_volume > 2) mus_volume -= 3; }
+	else {
+		i = state == TITLE || state == NIGHT || (state == EVENING && toys_got != toys_day) ? MUSIC_NIGHT : MUSIC_DAY;
+		if (mus_volume < i) mus_volume++;
+		else if (mus_volume > i && now & 1) mus_volume--;
+	}
+	for (i = 0; i < 2; i++)
+		if (dog_mode[i] == NAP && dog_sleep[i] > 60 && (now & 255) == (i ? 160 : 32)) SOUND(SND_SNORE, dog_px[i] - cam, i ? 0 : 7)
+}
+
 void step(void) {
 	u16 pressed, i, f;
 	now++;
@@ -900,6 +925,7 @@ void step(void) {
 				if (state == TITLE && letters_gone < 5) {
 					f = fx_new(FX_POP, 42 + letters_gone * 43 + cam, letters_gone & 1 ? 64 : 92);
 					fx_a[f] = letters_gone & 1 ? RECOLOR(1) : 0;
+					SOUND(SND_POP, 42 + letters_gone * 43, letters_gone << 1)
 				}
 				letters_gone++;
 				if (letters_gone > 5) {
@@ -907,6 +933,8 @@ void step(void) {
 					day = 0;
 					score = 0;
 					day_new();
+					mus_again = 1;
+					mus_volume = MUSIC_DAY;
 					for (i = 0; i < 2; i++) { dog_mode[i] = ON_GROUND; dog_woke[i] = 59; dog_moved[i] = 0; }
 				}
 			}
@@ -914,7 +942,7 @@ void step(void) {
 			seed += now;
 			friend_plays = pad_keysdown[1] != 0;
 			friend_idle = 0;
-			if (state == TITLE) { f = fx_new(FX_POP, 42 + cam, 92); fx_a[f] = 0; }
+			if (state == TITLE) { f = fx_new(FX_POP, 42 + cam, 92); fx_a[f] = 0; SOUND(SND_POP, 42, 0) }
 			letters_gone = 1;
 			state_t = 0;
 		}
@@ -929,12 +957,13 @@ void step(void) {
 		i = day > 6 ? 35 : day_frames[day - 1];
 		while (day_part >= i) { day_part -= i; day_pos++; }
 		want_step = day_pos >> 4;
-		if (toys_got == toys_day) { state = PARTY; state_t = 0; arch_col = 0; if (score > best) best = score; }
+		if (toys_got == toys_day) { state = PARTY; state_t = 0; arch_col = 0; SOUND(SND_DONE, 128, 0) if (score > best) best = score; }
 		else if (day_pos >= 960) {
 			/* The night came first: the bubbles burst and the dogs sleep */
 			for (i = 0; i < 3; i++) if (bub_on[i]) { f = fx_new(FX_POP, bub_dx[i], bub_dy[i]); fx_a[f] = 0; bub_on[i] = 0; }
 			state = EVENING;
 			state_t = 0;
+			SOUND(SND_LATE, 128, 0)
 			want_step = 63;
 			if (score > best) best = score;
 		}
@@ -978,6 +1007,7 @@ void step(void) {
 	}
 	sky_run();
 	sun_run();
+	sound_run();
 }
 
 void load(void) {
@@ -1000,6 +1030,7 @@ void load(void) {
 	for (i = 0x210e; i < 0x2114; i += 2) { *(vuint8 *)i = 0xff; *(vuint8 *)i = 0xff; }      /* row 0 on line 1 */
 	*(vuint8 *)0x212c = 0x17;              /* the three layers and the sprites */
 	*(vuint8 *)0x212d = 0;
+	sound_load();
 	lines_init();
 }
 

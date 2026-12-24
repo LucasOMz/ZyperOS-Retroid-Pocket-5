@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Plays the ROM on a libretro core with no window and no sound, and looks
+/* Plays the ROM on a libretro core with no window and nothing to hear, and looks
  * into the console as it goes.
  *
- *   play CORE ROM SYM SCRIPT [FRAMES.rgb]
+ *   play CORE ROM SYM SCRIPT [FRAMES.rgb [SOUND.s16]]
  *
  * SCRIPT has a line a thing to do, `#` a note:
  *   to N                 run to frame N
@@ -15,7 +15,8 @@
  *   bot P 1 / bot P 0    a player that fetches holds controller P, or no longer
  *   shot FILE.ppm        the picture now
  *   hash                 a sum of the picture and of the console's memory
- *   record 1 / record 0  every picture from here to FRAMES.rgb, or no more
+ *   record 1 / record 0  every picture from here to FRAMES.rgb and the sound to
+ *                        SOUND.s16 (stereo, the core's rate), or no more
  * NAME is a name from SYM, with `+N` for bytes after it.
  *
  * On every frame it reads the sprites as the PPU will and counts them a line:
@@ -35,7 +36,7 @@ static int g_format = 0;
 static unsigned g_w, g_h;
 static uint8_t g_rgb[512 * 480 * 3];
 static uint16_t g_pad[2];
-static FILE *g_record;
+static FILE *g_record, *g_sound;
 static bool g_on, g_failed;
 static uint8_t *g_ram;
 static unsigned g_frame, g_line_sprites, g_line_tiles, g_all_sprites, g_worst_frame, g_worst_line, g_slivers;
@@ -71,8 +72,8 @@ static void video(const void *p, unsigned w, unsigned h, size_t pitch)
 			}
 		}
 }
-static void one(int16_t l, int16_t r) { (void)l; (void)r; }
-static size_t many(const int16_t *d, size_t n) { (void)d; return n; }
+static void one(int16_t l, int16_t r) { if (g_on && g_sound) { fwrite(&l, 2, 1, g_sound); fwrite(&r, 2, 1, g_sound); } }
+static size_t many(const int16_t *d, size_t n) { if (g_on && g_sound) fwrite(d, 4, n, g_sound); return n; }
 static void poll(void) {}
 static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
@@ -144,7 +145,7 @@ static void lines(void)
 	static uint8_t sprites[256], tiles[256];
 	const uint8_t *o = g_ram + g_oam;
 	unsigned n = 0;
-	if (g_frame < 30) return;                /* the console's memory is not the game's yet */
+	if (g_frame < 60) return;                /* the console's memory is not the game's yet */
 	memset(sprites, 0, sizeof sprites);
 	memset(tiles, 0, sizeof tiles);
 	for (int i = 0; i < 128; i++) {
@@ -236,10 +237,10 @@ static void (*g_run)(void);
 static void frame(void)
 {
 	for (int i = 0; i < 2; i++) if (g_bot[i]) g_pad[i] = bot(i);
-	const unsigned late = g_frame > 30 ? word(g_lag) : 0;
+	const unsigned late = g_frame > 60 ? word(g_lag) : 0;
 	g_run();
 	g_frame++;
-	if (g_frame > 31 && word(g_lag) != late) fprintf(stderr, "  frame %u came late\n", g_frame);
+	if (g_frame > 61 && word(g_lag) != late) fprintf(stderr, "  frame %u came late\n", g_frame);
 	lines();
 	if (g_on && g_record) fwrite(g_rgb, 3, g_w * g_h, g_record);
 }
@@ -253,7 +254,7 @@ int main(int argc, char **argv)
 	long lag;
 	int line = 0;
 	struct timespec t0, t1;
-	if (argc < 5) { fprintf(stderr, "play CORE ROM SYM SCRIPT [FRAMES.rgb]\n"); return 2; }
+	if (argc < 5) { fprintf(stderr, "play CORE ROM SYM SCRIPT [FRAMES.rgb [SOUND.s16]]\n"); return 2; }
 	if (!(h = dlopen(argv[1], RTLD_NOW))) { fprintf(stderr, "%s\n", dlerror()); return 2; }
 #define CORE(name, type) ((type)dlsym(h, name))
 	for (int i = 2; i < 4; i++) {
@@ -267,6 +268,7 @@ int main(int argc, char **argv)
 		if (i == 2) { game.path = argv[i]; game.data = d; game.size = (size_t)n; } else g_sym = d;
 	}
 	if (argc > 5) g_record = fopen(argv[5], "wb");
+	if (argc > 6) g_sound = fopen(argv[6], "wb");
 	CORE("retro_set_environment", void (*)(void *))((void *)env);
 	CORE("retro_set_video_refresh", void (*)(void *))((void *)video);
 	CORE("retro_set_audio_sample", void (*)(void *))((void *)one);
@@ -319,5 +321,6 @@ int main(int argc, char **argv)
 	printf("%u frames of %u x %u in %.2f s, %u late; sprites: %u at once, a line %u of 32, tiles %u of 34 (frame %u), %u lines short of a spark\n", g_frame, g_w, g_h,
 	       (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) / 1e9, word(lag), g_all_sprites, g_line_sprites, g_line_tiles, g_worst_frame, g_slivers);
 	if (g_record) fclose(g_record);
+	if (g_sound) fclose(g_sound);
 	return g_failed;
 }
