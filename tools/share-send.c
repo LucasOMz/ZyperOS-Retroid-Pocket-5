@@ -25,7 +25,12 @@
  *     build-native/share-send open UID GID MODE file|folder
  *
  * prints "open" or "closed": whether one of that owner, that group and that
- * mode (octal) may go (src/shareopen.h). */
+ * mode (octal) may go (src/shareopen.h).
+ *
+ *     build-native/share-send listed NAME ENTRY...
+ *
+ * prints "listed" or "not listed": whether a folder that lists the ENTRYs has
+ * NAME, for a step of a path to send (share_list_has). */
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
@@ -83,6 +88,17 @@ int main(int argc, char **argv)
 			       !!(a->ifa_flags & IFF_LOOPBACK), !!(a->ifa_flags & IFF_BROADCAST), addr, brd);
 		}
 		freeifaddrs(all);
+		return 0;
+	}
+	if (argc > 2 && !strcmp(argv[1], "listed")) {
+		static char names[4096];
+		size_t len = 0;
+
+		for (int i = 3; i < argc && len + strlen(argv[i]) + 1 <= sizeof names; i++) {
+			memcpy(names + len, argv[i], strlen(argv[i]) + 1);
+			len += strlen(argv[i]) + 1;
+		}
+		puts(share_list_has(names, len, argv[2]) ? "listed" : "not listed");
 		return 0;
 	}
 	if (argc == 6 && !strcmp(argv[1], "open")) {

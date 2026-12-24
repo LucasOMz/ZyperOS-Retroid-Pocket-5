@@ -2495,11 +2495,88 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 
 /* ---- plain files and folders -------------------------------------------- */
 
+bool share_list_has(const char *names, size_t len, const char *name)
+{
+	for (const char *p = names; p < names + len; p += strlen(p) + 1)
+		if (!strcmp(p, name)) return true;
+	return false;
+}
+
+/* The names a folder lists, each with its zero byte, read once for the paths
+ * judged together: many are in one folder, which can hold thousands. One for
+ * each step of a path, by its depth. The launcher's thread alone. */
+#define LISTED_STEPS 8
+static struct {
+	char dir[REL_MAX + 256];
+	char *names;
+	size_t len;
+} g_listed[LISTED_STEPS];
+
+static void listed_forget(void)
+{
+	for (int i = 0; i < LISTED_STEPS; i++) {
+		free(g_listed[i].names);
+		g_listed[i].names = NULL;
+		g_listed[i].dir[0] = '\0';
+	}
+}
+
+static bool listed_read(int at, const char *dir)
+{
+	size_t cap = 0, len = 0;
+	char *names = NULL;
+	struct dirent *e;
+	DIR *d;
+
+	free(g_listed[at].names);
+	g_listed[at].names = NULL;
+	g_listed[at].dir[0] = '\0';
+	if (!(d = card2io_opendir(dir))) return false;
+	errno = 0;
+	while ((e = readdir(d))) {
+		size_t n = strlen(e->d_name) + 1;
+
+		if (len + n > cap) {
+			char *more = realloc(names, cap = (cap + n) * 2);
+
+			if (!more) break;
+			names = more;
+		}
+		memcpy(names + len, e->d_name, n);
+		len += n;
+		errno = 0;
+	}
+	/* A list that is not whole is none to go by */
+	if (e || errno) {
+		free(names);
+		names = NULL;
+	}
+	closedir(d);
+	if (!names) return false;
+	snprintf(g_listed[at].dir, sizeof g_listed[at].dir, "%s", dir);
+	g_listed[at].names = names;
+	g_listed[at].len = len;
+	return true;
+}
+
+/* Whether the folder `dir`, the `step`-th of a path, lists `name`, byte for
+ * byte, so the names the rules were asked of are the ones that are there. The
+ * card is never asked with the name: FAT and exFAT open Apps by
+ * "Apps." and Developer by "DEVELO~1", and a rule that goes by names would
+ * let those through. */
+static bool listed(const char *dir, const char *name, int step)
+{
+	const int at = step % LISTED_STEPS;
+
+	if ((!g_listed[at].names || strcmp(g_listed[at].dir, dir)) && !listed_read(at, dir)) return false;
+	return share_list_has(g_listed[at].names, g_listed[at].len, name);
+}
+
 /* The place of a path of this card, as an item goes by it (share.h): the
  * root it is in and its path under that, whether it is a folder, and why not
  * when Share sends nothing from there. Its names are checked as they are
  * written before the card is asked anything, then each one on the way from
- * its root down is looked at where it is: a folder, never a link, and at the
+ * its root down is one its folder lists (listed), and is looked at where it is: a folder, never a link, and at the
  * end a file or a folder; each open by its mode (share_open_to). */
 static share_refusal item_at(const char *path, char *abs, size_t an, char *root, size_t rn,
                              const char **rel, bool *folder)
@@ -2507,6 +2584,7 @@ static share_refusal item_at(const char *path, char *abs, size_t an, char *root,
 	const char *c2, *under = NULL;
 	struct stat st;
 	size_t len, best = 0;
+	int step = 0;
 
 	if (!path || path[0] != '/' || !clean(path) || strchr(path, '\\')) return SHN_PLACE;
 	if (snprintf(abs, an, "%s", path) >= (int)an) return SHN_NAME;
@@ -2561,14 +2639,19 @@ static share_refusal item_at(const char *path, char *abs, size_t an, char *root,
 		if (!item_ok(root, under)) return SHN_PLACE;
 	}
 	/* Each name on the way, where it is: no link is gone through */
-	for (char *p = abs + (under - abs); ; ) {
+	for (char *p = abs + (under - abs); ; step++) {
 		char *e = strchr(p, '/');
-		int got;
+		bool there = true;
 
 		if (e) *e = '\0';
-		got = card2io_lstat(abs, &st);
+		if (*p) {
+			p[-1] = '\0';
+			there = listed(abs, p, step);
+			p[-1] = '/';
+		}
+		there = there && card2io_lstat(abs, &st) == 0;
 		if (e) *e = '/';
-		if (got != 0) return SHN_PLACE;
+		if (!there) return SHN_PLACE;
 		if (!e) break;
 		if (!S_ISDIR(st.st_mode) || !share_open_to(&st)) return SHN_PLACE;
 		p = e + 1;
@@ -2689,15 +2772,14 @@ share_refusal share_paths_judge(const char *const *paths, int n)
 	char abs[REL_MAX + 256], root[16];
 	const char *rel;
 	bool folder;
+	share_refusal w = SHN_NONE;
 
 	if (n <= 0 || !paths) return SHN_EMPTY;
 	if (n > SHARE_GAMES) return SHN_MANY;
-	for (int i = 0; i < n; i++) {
-		share_refusal w = item_at(paths[i], abs, sizeof abs, root, sizeof root, &rel, &folder);
-
-		if (w) return w;
-	}
-	return SHN_NONE;
+	listed_forget();
+	for (int i = 0; i < n && !w; i++) w = item_at(paths[i], abs, sizeof abs, root, sizeof root, &rel, &folder);
+	listed_forget();
+	return w;
 }
 
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
@@ -2710,6 +2792,7 @@ bool share_send_paths(const char *self, const char *to_name, const char *addr,
 	else w = share_paths_judge(paths, n);
 	if (!w && !send_begin(self, to_name, addr)) w = SHN_FAILED;
 	for (int i = 0; !w && i < n; i++) w = item_add(paths[i]);
+	listed_forget();
 	if (!w && !S.v.nrows) w = SHN_EMPTY;
 	/* Two files for one place there (one path given twice, a folder and a
 	 * file in it, two of one name for Received): one would be the other's

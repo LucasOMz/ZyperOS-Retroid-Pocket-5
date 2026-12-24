@@ -374,16 +374,21 @@ typedef enum {
 	SHN_EMPTY,      /* no file in them */
 	SHN_FAILED,     /* a folder would not be read, or no memory */
 } share_refusal;
+/* Whether a folder's list, `len` bytes of names each with its zero byte, has
+ * `name`, byte for byte: what a step of a path to send is held to */
+bool share_list_has(const char *names, size_t len, const char *name);
 /* Why these paths would not be sent, by their places and names alone, SHN_NONE
  * when they may go: how many they are, and each one's place, names and way
- * there. No folder is read, so it answers at once; what is found inside one (a
+ * there. No folder that is named is read, only the names in the ones above
+ * it, so it answers at once; what is found inside one (a
  * name in it, too many files, none) is share_send_paths' to say. */
 share_refusal share_paths_judge(const char *const *paths, int n);
 /* Send what is at these paths of this card: files and folders, by their
  * places (above). Each is the absolute path of a file or a folder on this
  * card (share_recv_init's folders, or the second card), each step of it open
  * by its mode to user 0 with no capability (src/shareopen.h), and so is all
- * that goes from below it: what is closed is left out. A folder is walked
+ * that goes from below it, and each step a name its folder lists, byte for
+ * byte (a card of FAT finds Apps by "Apps." too, which is no name there): what is closed is left out. A folder is walked
  * here with no link followed; dot files and dot folders, and anything that
  * is neither a file nor a folder, are left out. Only files go, and a folder
  * is made there on the way to one: a folder with no file in it, given or
