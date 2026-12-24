@@ -46,7 +46,9 @@ typedef struct {
 	char dest[REL_MAX + 64];     /* the receiver's page path for it */
 	bool take, in;
 	unsigned long crc_here, crc_there;
-	bool has_here, has_there, asked;
+	bool has_here, has_there;
+	bool asked;                  /* its sum is wanted: the receiver's, to compare; the
+	                              * sender's, by the answer in hand */
 	bool keep;                   /* a plain item's file that stays out: another copy
 	                              * is there, or its place is none to write to */
 } sfile;
@@ -306,6 +308,31 @@ static int fields(char *line, char **out, int max)
 		line = t + 1;
 	}
 	return n;
+}
+
+/* A whole number the other handheld wrote, from `s` to `end`: digits alone,
+ * and `max` at most. Anything else is no number of its, never a nearby one. */
+static bool num_in(const char *s, const char *end, unsigned long long max, unsigned long long *out)
+{
+	unsigned long long v = 0;
+
+	if (s >= end) return false;
+	for (; s < end; s++) {
+		unsigned long long d = (unsigned long long)(*s - '0');
+
+		if (*s < '0' || *s > '9' || d > max || v > (max - d) / 10) return false;
+		v = v * 10 + d;
+	}
+	*out = v;
+	return true;
+}
+
+/* An index the other handheld wrote, of a list of `count`: -1 for none of it */
+static int index_in(const char *s, const char *end, int count)
+{
+	unsigned long long v;
+
+	return count > 0 && num_in(s, end, (unsigned long long)count - 1, &v) ? (int)v : -1;
 }
 
 static unsigned long file_crc(const char *abs, const volatile bool *cancel)
@@ -1749,6 +1776,52 @@ static void stage(share_send_stage st)
 	pthread_mutex_unlock(&S.mu);
 }
 
+/* The files a "checking" answer wants the sums of (`asked`): its lines "want
+ * <TAB>index", whole ones, a file marked once however often it is named, and
+ * an index of none of the offer's files left out */
+static void sums_asked(const char *ans)
+{
+	const char *p, *e;
+
+	for (int i = 0; i < S.nf; i++) S.f[i].asked = false;
+	for (p = ans; (e = strchr(p, '\n')); p = e + 1) {
+		int i = strncmp(p, "want\t", 5) ? -1 : index_in(p + 5, e, S.nf);
+
+		if (i >= 0) S.f[i].asked = true;
+	}
+}
+
+/* The sums asked for, a line each: "index<TAB>crc". The lines are of the
+ * files offered, each at most once, and the room is for exactly that many,
+ * whatever the answer said. */
+#define SUM_LINE 24                     /* four digits, a tab, eight of the sum, the end */
+static bool sums_give(void)
+{
+	static const volatile bool never = false;
+	size_t cap = (size_t)S.nf * SUM_LINE + 1, k = 0;
+	char *sums = malloc(cap);
+
+	if (!sums) return false;
+	for (int i = 0; i < S.nf; i++) {
+		int w;
+
+		if (!S.f[i].asked) continue;
+		/* Summed once, and said each time it is asked for: the other one
+		 * asks again when it judges the offer again (its Card row), or
+		 * when this answer never reached it */
+		if (!S.f[i].has_here) {
+			S.f[i].crc_here = file_crc(S.f[i].abs, &never);
+			S.f[i].has_here = true;
+		}
+		w = snprintf(sums + k, cap - k, "%d\t%08lx\n", i, S.f[i].crc_here);
+		if (w < 0 || (size_t)w >= cap - k) { free(sums); return false; }
+		k += (size_t)w;
+	}
+	if (k) http("POST", "/share/sums", sums, k, -1, 0, 0, NULL, 0);
+	free(sums);
+	return true;
+}
+
 /* The other one's answer to an offer, asked until it is one */
 static int ask_answer(char *out, size_t n)
 {
@@ -1764,28 +1837,8 @@ static int ask_answer(char *out, size_t n)
 			if (strncmp(out, "wait", 4) && strncmp(out, "ask", 3) && strncmp(out, "checking", 8)) return 200;
 			if (!strncmp(out, "ask", 3)) stage(SS_ASKING);
 			if (!strncmp(out, "checking", 8)) {
-				/* Sums of the files it asks for */
-				char *sums = malloc((size_t)S.nf * 24 + 16), *p, *e;
-				size_t k = 0;
-
-				if (!sums) return -1;
-				for (p = out; (p = strstr(p, "want\t")); p = e) {
-					int i = atoi(p + 5);
-					static const volatile bool never = false;
-
-					e = p + 5;
-					if (i < 0 || i >= S.nf) continue;
-					/* Summed once, and said each time it is asked for: the
-					 * other one asks again when it judges the offer again
-					 * (its Card row), or when this answer never reached it */
-					if (!S.f[i].has_here) {
-						S.f[i].crc_here = file_crc(S.f[i].abs, &never);
-						S.f[i].has_here = true;
-					}
-					k += (size_t)snprintf(sums + k, (size_t)S.nf * 24 + 16 - k, "%d\t%08lx\n", i, S.f[i].crc_here);
-				}
-				if (k) http("POST", "/share/sums", sums, k, -1, 0, 0, NULL, 0);
-				free(sums);
+				sums_asked(out);
+				if (!sums_give()) return -1;
 			}
 		} else if (now_ms() - last_ok > gone_ms()) {
 			return -1;
