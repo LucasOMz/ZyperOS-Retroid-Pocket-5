@@ -82,6 +82,7 @@ int main(void)
 	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\nOl\xE1 sim", 1.5), "Ol\xC3\xA1 sim") &&
 	      !strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\nOl\xE1", 1.5), "Ol\xC3\xA1"), "Windows-1252 still: %s", said);
 	CHECK(!*ONE("1\n00:00:-1,000 --> 00:00:02,000\nx\n", 1) && !*ONE("1\n9999999:00:01 --> 9999999:00:02\nx\n", 1), "times that are none: %s", said);
+	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\na <b\nc> d <i>e</i> {\\an8\n", 1.5), "a <b\nc> d e {\\an8"), "a tag is on one line: %s", said);
 	/* What a sign is drawn with is not said */
 	CHECK(!*ONE("1\n00:00:01,000 --> 00:00:02,000\n{\\an7\\p1}m 0 0 l 100 0 100 50{\\p0}\n", 1.5), "a drawing: %s", said);
 	CHECK(!strcmp(ONE("1\n00:00:01,000 --> 00:00:02,000\n{\\p2}m 0 0{\\p0}Exit {\\pos(10,20)}here{\\pbo4} now\n", 1.5), "Exit here now"), "words beside a drawing: %s", said);

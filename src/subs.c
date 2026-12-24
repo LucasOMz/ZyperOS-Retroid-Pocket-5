@@ -94,20 +94,27 @@ static void words(const char *s, size_t len, char *out, size_t n)
 	};
 	const char *end = s + len;
 	size_t k = 0, e;
-	bool drawn = false, open_for_good[2] = { false, false };
+	const char *line_end = NULL;
+	bool drawn = false, unclosed[2] = { false, false };
 
 	while (s < end && *s && k + 5 < n) {
-		/* A tag to its close, looked for once where there is none */
-		if ((*s == '<' || *s == '{') && s + 1 < end && !open_for_good[*s == '{'] &&
+		if (!line_end || s > line_end) {
+			line_end = memchr(s, '\n', (size_t)(end - s));
+			if (!line_end) line_end = end;
+			unclosed[0] = unclosed[1] = false;
+		}
+		/* A tag is on one line and starts as one: "<3" and "{ " are words.
+		 * Its close is looked for once in a line that has none. */
+		if ((*s == '<' || *s == '{') && s + 1 < line_end && !unclosed[*s == '{'] &&
 		    (*s == '{' ? s[1] == '\\' : isalpha((unsigned char)s[1]) || s[1] == '/' || isdigit((unsigned char)s[1]))) {
-			const char *close = memchr(s, *s == '<' ? '>' : '}', (size_t)(end - s));
+			const char *close = memchr(s, *s == '<' ? '>' : '}', (size_t)(line_end - s));
 
 			if (close) {
 				if (*s == '{') drawn = drawing(s, close, drawn);
 				s = close + 1;
 				continue;
 			}
-			open_for_good[*s == '{'] = true;
+			unclosed[*s == '{'] = true;
 		}
 		if (drawn) { s++; continue; }
 		if (*s == '&') {
