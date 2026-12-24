@@ -679,7 +679,6 @@ static bool core_start_once(diatom_core *c, const char *rom_path)
 		if (c->proc_let_go) ps_before_start();
 		if (c->proc_let_go) pc_starts();
 		c->init();
-		pc_started();
 		c->initialized = true;
 		fprintf(stderr, "diatom: retro_init %-25s %6.1f ms\n",
 		        dbg_base(c->path), dbg_now_ms() - t0);
@@ -914,12 +913,18 @@ static bool one_game_per_load(const diatom_core *c)
 
 /* The core put down and its library closed. Its option table goes first: it
  * borrows the library's strings. */
+/* retro_deinit, where the core was initialized */
+static void put_down(diatom_core *c)
+{
+	if (!c->initialized) return;
+	c->deinit();
+	if (c->proc_let_go) pc_ended();
+	c->initialized = false;
+}
+
 static void close_library(diatom_core *c)
 {
-	if (c->initialized) {
-		c->deinit();
-		c->initialized = false;
-	}
+	put_down(c);
 	diatom_options_forget(c);
 	dlclose(c->handle);
 	c->handle = NULL;
@@ -941,10 +946,7 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	}
 	if (!diatom_hw_vulkan_failed()) return false;
 	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
-	if (c->initialized) {
-		c->deinit();
-		c->initialized = false;
-	}
+	put_down(c);
 	return core_start_once(c, rom_path);
 }
 
@@ -971,10 +973,7 @@ void diatom_core_stop(diatom_core *c)
 		 * a resident Diatom ran no emulation at all (2026-11-04). Its
 		 * retro_init takes 0.1 ms. flycast2021 is now unloaded as well
 		 * (one_game_per_load): retro_init did not reset its render state. */
-		if (gpu && c->initialized) {
-			c->deinit();
-			c->initialized = false;
-		}
+		if (gpu) put_down(c);
 		/* Its context last: a core may delete its GL objects only as it
 		 * ends, and both N64 cores do (hw.c) */
 		diatom_hw_end();

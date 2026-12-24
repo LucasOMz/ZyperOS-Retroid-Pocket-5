@@ -13,6 +13,8 @@
 #define LIBRARY_VAR "LD_PRELOAD"
 #define FILE_VAR    "ZYPEROS_CLOCK"
 
+extern char **environ;
+
 static char *g_preload;   /* what LIBRARY_VAR was, NULL for nothing */
 static bool  g_set;
 
@@ -70,7 +72,7 @@ void pc_starts(void)
 	g_set = true;
 }
 
-void pc_started(void)
+void pc_ended(void)
 {
 	if (!g_set) return;
 	if (g_preload) setenv(LIBRARY_VAR, g_preload, 1);
@@ -79,6 +81,34 @@ void pc_started(void)
 	free(g_preload);
 	g_preload = NULL;
 	g_set = false;
+}
+
+char **pc_environ(void)
+{
+	static char **out, *was;
+	size_t i, n = 0;
+	char **grown;
+
+	if (!g_set) return environ;
+	while (environ[n]) n++;
+	if (!(grown = realloc(out, (n + 1) * sizeof *out))) return environ;
+	out = grown;
+	free(was);
+	was = NULL;
+	for (i = n = 0; environ[i]; i++) {
+		if (!strncmp(environ[i], FILE_VAR "=", sizeof FILE_VAR)) continue;
+		if (!strncmp(environ[i], LIBRARY_VAR "=", sizeof LIBRARY_VAR)) {
+			size_t len = sizeof LIBRARY_VAR + (g_preload ? strlen(g_preload) : 0) + 1;
+
+			if (!g_preload || !(was = malloc(len))) continue;
+			snprintf(was, len, "%s=%s", LIBRARY_VAR, g_preload);
+			out[n++] = was;
+			continue;
+		}
+		out[n++] = environ[i];
+	}
+	out[n] = NULL;
+	return out;
 }
 
 static void name(const char *work, char *out, size_t n)

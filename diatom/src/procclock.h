@@ -17,10 +17,16 @@
 /* Not on the card: a load after a restart makes it anew */
 #define PC_FILE "/run/zyperos-game-clock"
 
-/* The game's process starts between the two (retro_init), with the library in it, its offset 0.
- * Diatom's environment is as it was after pc_started. */
+/* Before retro_init and after retro_deinit. Between the two each process of
+ * the game's that starts has the library in it: Reset, from the menu or for an
+ * option that asks for one, starts another, from inside the core. The offset
+ * is 0 at the first, and a later one goes on with what stands. */
 void pc_starts(void);
-void pc_started(void);
+void pc_ended(void);
+
+/* Diatom's environment without the library, for what it starts itself (CRIU):
+ * this module's, until the next call */
+char **pc_environ(void);
 
 /* The game's time as it stands, into the work folder. True where nothing is
  * needed. */

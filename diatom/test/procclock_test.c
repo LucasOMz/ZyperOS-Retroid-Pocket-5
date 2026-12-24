@@ -44,6 +44,17 @@ static void state(int64_t at)
 	fclose(f);
 }
 
+/* `name` as pc_environ has it, NULL for not there */
+static const char *given(const char *name)
+{
+	char **e = pc_environ();
+	size_t n = strlen(name);
+
+	for (; *e; e++)
+		if (!strncmp(*e, name, n) && (*e)[n] == '=') return *e + n + 1;
+	return NULL;
+}
+
 int main(void)
 {
 	const int64_t hour = 3600LL * 1000000000LL;
@@ -59,7 +70,7 @@ int main(void)
 	t_time = true;
 	pc_starts();
 	ck(!getenv("LD_PRELOAD") && !getenv("ZYPEROS_CLOCK") && access(f, F_OK) != 0, "the game starts with no library");
-	pc_started();
+	pc_ended();
 	ck(pc_save(dir) && pc_load(dir, &before) && access(f, F_OK) != 0, "and nothing is kept or written");
 
 	printf("one without:\n");
@@ -67,17 +78,20 @@ int main(void)
 	t_here = false;
 	pc_starts();
 	ck(!getenv("LD_PRELOAD"), "no states on this handheld: no library either");
-	pc_started();
+	pc_ended();
 	t_here = true;
 	pc_starts();
 	ck(getenv("LD_PRELOAD") && !strcmp(getenv("LD_PRELOAD"), procstates_clock()) && getenv("ZYPEROS_CLOCK") &&
 	   !strcmp(getenv("ZYPEROS_CLOCK"), f) && offset_get(&before) && before == 0, "the game starts with it, at offset 0");
-	pc_started();
-	ck(!getenv("LD_PRELOAD") && !getenv("ZYPEROS_CLOCK"), "and nothing else does");
+	ck(!given("LD_PRELOAD") && !given("ZYPEROS_CLOCK") && given("PATH") && getenv("LD_PRELOAD"),
+	   "what Diatom starts itself does not, and a Reset still will");
+	pc_ended();
+	ck(!getenv("LD_PRELOAD") && !getenv("ZYPEROS_CLOCK"), "after the game nothing does");
 	setenv("LD_PRELOAD", "/x.so", 1);
 	pc_starts();
 	ck(strstr(getenv("LD_PRELOAD"), ":/x.so") != NULL, "beside one that is there");
-	pc_started();
+	ck(given("LD_PRELOAD") && !strcmp(given("LD_PRELOAD"), "/x.so"), "which is all that Diatom's own have");
+	pc_ended();
 	ck(!strcmp(getenv("LD_PRELOAD"), "/x.so"), "which stays as it was");
 	unsetenv("LD_PRELOAD");
 

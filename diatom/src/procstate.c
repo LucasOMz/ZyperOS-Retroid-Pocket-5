@@ -31,7 +31,6 @@
  * and stderr were, a line each, for the new ones to go in their places */
 #define LINKS "links"
 
-extern char **environ;
 
 static void say(diatom_log_level lvl, const char *fmt, ...)
 {
@@ -106,7 +105,7 @@ static int run_criu(char *const av[], const char *work, const char *log)
 	posix_spawn_file_actions_init(&fa);
 	posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
 	posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
-	rc = posix_spawn(&pid, av[0], &fa, NULL, av, environ);
+	rc = posix_spawn(&pid, av[0], &fa, NULL, av, pc_environ());
 	posix_spawn_file_actions_destroy(&fa);
 	if (rc) {
 		say(DIATOM_LOG_ERROR, "state: %s: %s", av[0], strerror(rc));
