@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Share Games' screens (src/share_screen.h) */
 #include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,7 +120,9 @@ static struct {
 	bool send_bg;               /* games go behind the shelf */
 	bool send_stop_here;        /* this one asked the send to stop: one that stopped otherwise was stopped there */
 	bool send_items;            /* what goes is plain files and folders, not games (share_send_paths) */
+	bool send_app;              /* ...for an app: it is under the pages, so nothing of it moves behind the shelf */
 	const char *send_file;      /* --share-send FILE: paths to send from the home, a line each */
+	const char *send_file_app;  /* --share-send-app NAME FILE: ...for the app of this name, a zero byte between them */
 	/* Not Now, last heard: from where and when. The other one answers that
 	 * address busy for SHARE_GONE_MS after it */
 	char no_addr[SHARECABLE_ADDR_MAX];
@@ -592,7 +595,7 @@ static bool offer_page(app *a);
 static int recv_counts(int *games_in);
 static int moving_pct(bool *sender, bool *held);
 static bool rows_have_items(const share_row *rows, int n);
-static void send_file_flow(app *a, const char *file);
+static void send_file_flow(app *a, const char *file, const char *app_name);
 
 /* The bytes that are in of the rows that come: a game between two of its
  * files has a part in and none moving */
@@ -732,14 +735,15 @@ void share_tick(app *a, bool home)
 	if (!home || G.pages) return;
 	/* On the home itself: another handheld's offer asked, and what moved
 	 * behind the shelf said as it ends */
-	/* --share-send: the paths a file lists, sent from the home once */
+	/* --share-send, --share-send-app: the paths a file lists, sent from the
+	 * home once */
 	if (G.send_file) {
-		const char *file = G.send_file;
+		const char *file = G.send_file, *app_name = G.send_file_app;
 		bool shelf = g_ctl_shelf_pass;
 
 		G.send_file = NULL;
 		g_ctl_shelf_pass = false;
-		send_file_flow(a, file);
+		send_file_flow(a, file, app_name);
 		g_ctl_shelf_pass = shelf;
 		return;
 	}
@@ -1435,6 +1439,12 @@ static const still_tile STILL_SEND[3] = {
 	{ S_SHARE_TILE_STOP_AFTER, S_SHARE_STOP_AFTER_SAYS, UI_GLYPH_FINISH },
 	{ S_SHARE_TILE_CANCEL_NOW, S_SHARE_CANCEL_NOW_SAYS_SENDER, UI_GLYPH_CANCEL },
 };
+/* For an app: it waits under the page, and there is no shelf to move behind */
+static const still_tile STILL_APP[3] = {
+	{ S_SHARE_TILE_KEEP_GOING, S_SHARE_KEEP_GOING_SAYS_APP, UI_GLYPH_ARROWS },
+	{ S_SHARE_TILE_STOP_AFTER, S_SHARE_STOP_AFTER_SAYS, UI_GLYPH_FINISH },
+	{ S_SHARE_TILE_CANCEL_NOW, S_SHARE_CANCEL_NOW_SAYS_SENDER, UI_GLYPH_CANCEL },
+};
 static const still_tile STILL_RECV[3] = {
 	{ S_SHARE_TILE_KEEP_GOING, S_SHARE_KEEP_GOING_SAYS, UI_GLYPH_ARROWS },
 	{ S_SHARE_TILE_STOP_AFTER, S_SHARE_STOP_AFTER_SAYS, UI_GLYPH_FINISH },
@@ -1486,7 +1496,9 @@ static void recv_cancel(prog_view *keep)
 static void progress_page(app *a, bool sender)
 {
 	prog_view *v = &g_prog;
-	bool frozen = false, said = false, behind = false;
+	/* An app's send has no shelf to move behind: the page stays to its end */
+	const bool app_waits = sender && G.send_app;
+	bool frozen = false, said = false, behind = false, leaving = false;
 	int base;
 
 	G.pages++;
@@ -1499,15 +1511,27 @@ static void progress_page(app *a, bool sender)
 		page_key pk = page_input(a);
 		bool end;
 
-		if (pk == PK_GONE) {
+		if (pk == PK_GONE && !app_waits) {
 			/* MENU: back to the shelf, the games moving behind it */
 			behind = v->stage < PG_DONE;
 			break;
+		}
+		if (pk == PK_GONE) {
+			/* For an app MENU asks what B asks; the power going stops the
+			 * send, and the page leaves once its thread says it stopped */
+			if (menu_closing()) {
+				g_menu_closing = false;
+				pk = PK_B;
+			} else if (!leaving) {
+				send_stop(true);
+				leaving = true;
+			}
 		}
 		tick_tint(a);
 		tick_theme(a);
 		if (!frozen) prog_now(v, sender);
 		end = v->stage >= PG_DONE;
+		if (end && leaving) break;
 		/* From its end on the page shows its own copy of the rows and the
 		 * totals: the engine forgets a share that is over by itself
 		 * (SHARE_GONE_MS), and at once when it is closed */
@@ -1529,9 +1553,10 @@ static void progress_page(app *a, bool sender)
 			int c;
 
 			uisound_play(DS_SOUND_ACCEPT);
-			c = sender ? still_ask(a, STILL_SEND, 3, S_KEYHINT_KEEP_GOING)
-			           : still_ask(a, STILL_RECV, 3, S_KEYHINT_KEEP_GOING);
+			c = still_ask(a, app_waits ? STILL_APP : sender ? STILL_SEND : STILL_RECV, 3, S_KEYHINT_KEEP_GOING);
 			if (!a->running) break;
+			if (app_waits) g_menu_closing = false;   /* MENU over the question is its B */
+			if (app_waits && (c == 0 || c == -1)) continue;
 			if (c == 0 || c == -1) { behind = true; break; }
 			if (sender && c == 1) send_stop(false);
 			if (sender && c == 2) send_stop(true);
@@ -2149,6 +2174,18 @@ static void recv_page(app *a)
 
 /* ---- Send To --------------------------------------------------------------- */
 
+/* The last part of a path, a slash at its end put aside: where it begins, and
+ * how long it is */
+static int path_name(const char *path, const char **name)
+{
+	size_t end = strlen(path), from;
+
+	while (end > 1 && path[end - 1] == '/') end--;
+	for (from = end; from > 0 && path[from - 1] != '/'; ) from--;
+	*name = path + from;
+	return (int)(end - from);
+}
+
 typedef struct {
 	char name[SHARE_NAME_MAX];
 	char addr[16];                 /* on this network; "" for one on its own */
@@ -2166,7 +2203,65 @@ typedef struct {
 	bool cable;                    /* this handheld can send over a USB-C cable too */
 	bool cable_only;               /* ...and has no Wi-Fi to look on */
 	bool net_other;                /* the network it looks on is not Wi-Fi's */
+	bool app;                      /* an app asked: who asks and what goes, fitted to... */
+	char app_list[LB_LINE];        /* ...the list's panel */
+	char app_page[LB_LINE];        /* ...the Link Cable's panel, looking and asking */
 } to_view;
+
+/* "Files sends: Trip, notes.txt and 1 more" in `w` units of **meta**: the
+ * app, then the names of what it asks to send, as many whole ones as the line
+ * takes, and how many are left. A name that no line takes whole even alone is
+ * shortened as a name is everywhere (ui_fit_text), so the first one is always
+ * said; and an app's name has half the line at most. */
+static void app_sends(const char *app_name, const char *const *paths, int n, int w, char *out, size_t on)
+{
+	TTF_Font *f = ui_font(UI_F_META);
+	char who[LB_LINE], names[LB_LINE] = "", what[LB_LINE + 64], line[2 * LB_LINE + 128], more[64];
+	size_t at = 0;
+	int k;
+
+	ui_fit_text(f, app_name, who, sizeof who, w / 2);
+	out[0] = '\0';
+	for (k = 1; k <= n; k++) {
+		const char *name;
+		int len = path_name(paths[k - 1], &name);
+		int put = snprintf(names + at, sizeof names - at, "%s%.*s", k > 1 ? T(S_SHELF_LIST_SEP) : "", len, name);
+
+		if (put < 0 || (size_t)put >= sizeof names - at) break;
+		at += (size_t)put;
+		snprintf(line, sizeof line, T(S_SHARE_APP_SENDS), who, names);
+		if (ui_text_width(f, line) > w) break;
+		if (k < n) {
+			snprintf(more, sizeof more, TN(S_SHARE_AND_N_MORE, n - k), n - k);
+			snprintf(what, sizeof what, "%s %s", names, more);
+			snprintf(line, sizeof line, T(S_SHARE_APP_SENDS), who, what);
+			if (ui_text_width(f, line) > w) continue;
+		}
+		snprintf(out, on, "%s", line);
+	}
+	if (!out[0] && n > 0) {
+		const char *name;
+		char first[LIB_PATH * 2], cut[LB_LINE];
+		int len = path_name(paths[0], &name);
+
+		snprintf(first, sizeof first, "%.*s", len, name);
+		more[0] = '\0';
+		if (n > 1) snprintf(more, sizeof more, TN(S_SHARE_AND_N_MORE, n - 1), n - 1);
+		snprintf(what, sizeof what, "%s%s", n > 1 ? " " : "", more);
+		snprintf(line, sizeof line, T(S_SHARE_APP_SENDS), who, what);
+		ui_fit_text(f, first, cut, sizeof cut, w - ui_text_width(f, line));
+		snprintf(what, sizeof what, "%s%s%s", cut, n > 1 ? " " : "", more);
+		snprintf(out, on, T(S_SHARE_APP_SENDS), who, what);
+	}
+}
+
+/* The two of them, for the two panels the pages before a send have */
+static void to_app(app *a, to_view *tv, const char *app_name, const char *const *paths, int n)
+{
+	tv->app = true;
+	app_sends(app_name, paths, n, menu_std_width(a), tv->app_list, sizeof tv->app_list);
+	app_sends(app_name, paths, n, linkpanel_line_w(), tv->app_page, sizeof tv->app_page);
+}
 
 /* The handhelds that answer on this network, then the networks handhelds
  * made of their own (a scan's), by the name each carries */
@@ -2225,13 +2320,15 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 			/* On a cable the other one answers from its Receive page only */
 			if (tv->cable) v.lines[2] = T(S_SHARE_LOOKING_CABLE);
 		}
+		/* An app asked: who, and what goes, last on every page */
+		if (tv->app) v.lines[LINKPANEL_LINES - 1] = tv->app_page;
 		v.dots = true;
 		v.legend = legend1("B", S_SHARE_HINT_BACK);
 		lp_draw(a, T(S_SHARE_SEND_TO), &v, k, present);
 		return;
 	}
 	{
-		menu_row rows[SHARE_NEAR * 2 + 3];
+		menu_row rows[SHARE_NEAR * 2 + 4];
 		char value[SHARE_NEAR * 2][96];
 		int n = 0, i;
 
@@ -2246,6 +2343,7 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		}
 		rows[n++] = MENU_RULE;
 		rows[n++] = MENU_WAIT(T(S_SHARE_LOOKING_MORE));
+		if (tv->app) rows[n++] = MENU_QUIET(tv->app_list);
 		rows[n++] = MENU_QUIET(count);
 		tick_tint(a);
 		draw_shelf(a);
@@ -2325,15 +2423,17 @@ static bool to_page(app *a, to_view *tv, target *out)
 	return picked && a->running;
 }
 
-/* A waiting page of Send To: its large line, a line under it, the dots and
- * B's word; one frame */
-static void wait_draw(app *a, const char *big, const char *line, const char *line2, str_id b_word, float k)
+/* A waiting page of Send To: its large line, the lines under it, the dots
+ * and B's word; one frame */
+static void wait_draw(app *a, const char *big, const char *line, const char *line2, const char *line3, str_id b_word,
+                      float k)
 {
 	lp_view v = { 0 };
 
 	v.big = big;
 	v.lines[0] = line;
 	v.lines[1] = line2;
+	v.lines[2] = line3;
 	v.dots = true;
 	v.legend = legend1("B", b_word);
 	lp_draw(a, T(S_SHARE_SEND_TO), &v, k, true);
@@ -2368,7 +2468,7 @@ static bool own_join(app *a, target *t)
 	lv = panel_open();
 	/* One frame before the join's start, which forks the supplicant's client */
 	draw_shelf(a);
-	wait_draw(a, big, NULL, NULL, S_KEYHINT_STOP, 1.0f);
+	wait_draw(a, big, NULL, NULL, NULL, S_KEYHINT_STOP, 1.0f);
 	G.looked = true;
 	if (!wifi_join_temp(t->ssid, t->bssid, pass)) {
 		G.pages--;
@@ -2408,7 +2508,7 @@ static bool own_join(app *a, target *t)
 		 * supplicant: given up after the Link Cable's own limit */
 		if (!there && plat_now_ms() - t0 >= OWNNET_JOIN_MS) break;
 		if (!panel_frame(a, lv, &k)) continue;
-		wait_draw(a, big, NULL, NULL, S_KEYHINT_STOP, k);
+		wait_draw(a, big, NULL, NULL, NULL, S_KEYHINT_STOP, k);
 #ifdef ZYPEROS_DESK
 		desk_note_focus(T(S_SHARE_SEND_TO), -1, "joining");
 #endif
@@ -2478,6 +2578,7 @@ static bool pick_files(const pick *p, sp_list *out)
 typedef struct {
 	const char *const *paths;
 	int npaths;
+	const char *app;            /* the app that asked for it, by its name; NULL for the player's own */
 } send_what;
 
 /* The size of a file, or of every file in a folder, links never followed
@@ -2548,6 +2649,7 @@ static bool send_begin(app *a, const target *t, const send_what *w, char *said, 
 	if (ok) {
 		G.send_stop_here = false;
 		G.send_items = w->paths != NULL;
+		G.send_app = w->app != NULL;
 		G.way = t->own ? WAY_THEIRS : t->cable ? WAY_CABLE : WAY_WIFI;
 		snprintf(G.send_addr, sizeof G.send_addr, "%s", t->addr);
 	}
@@ -2599,7 +2701,7 @@ static ask_end asking_page(app *a, const target *t, const to_view *tv)
 		}
 		if (pk == PK_A) uisound_play(DS_SOUND_DENY);
 		if (panel_frame(a, lv, &k)) {
-			wait_draw(a, big, line, count, S_KEYHINT_STOP, k);
+			wait_draw(a, big, line, tv->app ? tv->app_page : count, tv->app ? count : NULL, S_KEYHINT_STOP, k);
 #ifdef ZYPEROS_DESK
 			desk_note_focus(T(S_SHARE_SEND_TO), -1, "asking");
 #endif
@@ -2635,16 +2737,34 @@ static ask_end asking_page(app *a, const target *t, const to_view *tv)
 	return end;
 }
 
+/* What came of a send for an app, from the page's own copy of its end. A page
+ * that left before one (the launcher closing) has only the rows that are in
+ * to go by: the bytes then count a part of a file. */
+static share_app_end app_end(const prog_view *v)
+{
+	bool some = v->stage >= PG_DONE && v->done > 0, all = v->stage == PG_DONE;
+	int i;
+
+	for (i = 0; i < v->nrows; i++) {
+		const share_row *r = &v->rows[i];
+
+		if (r->state == SF_IN) some = true;
+		if (r->kind == SG_NO_ROOM || r->kind == SG_REFUSED || r->state == SF_LEFT) all = false;
+	}
+	return !some ? SHARE_APP_NONE : all ? SHARE_APP_SENT : SHARE_APP_PART;
+}
+
 /* The picked games sent: Send To, the other one's own network joined where
  * it made one, the question on it waited for, then the page while they
  * move. True when they went (or go on behind the shelf): the picks are done
- * with. */
-static bool send_flow(app *a, const send_what *w)
+ * with. `end` is what came of it, for an app. */
+static bool send_flow(app *a, const send_what *w, share_app_end *end)
 {
 	to_view tv = { 0 };
 	bool went = false;
 	int i;
 
+	*end = SHARE_APP_REFUSED;
 	ended_finish(a, T(S_SHARE_SEND_TO));
 	if (g_xs.on) { say(a, T(S_SHARE_SEND_TO), T(S_SHARE_BUSY_TRANSFER)); return false; }
 	share_send_now(&G.sv);
@@ -2663,10 +2783,12 @@ static bool send_flow(app *a, const send_what *w)
 		tv.items = true;
 		tv.games = w->npaths;
 		for (i = 0; i < w->npaths; i++) tv.bytes += path_bytes(w->paths[i], 0);
+		if (w->app) to_app(a, &tv, w->app, w->paths, w->npaths);
 	} else {
 		tv.games = P.n;
 		tv.bytes = P.bytes;
 	}
+	*end = SHARE_APP_NONE;
 	/* The cable is this flow's from here to its end, and the games' after
 	 * it while they go over it (cable_want) */
 	G.cable_flow = true;
@@ -2678,6 +2800,7 @@ static bool send_flow(app *a, const send_what *w)
 		if (!to_page(a, &tv, &t)) break;
 		if (t.own && !own_join(a, &t)) continue;
 		if (!send_begin(a, &t, w, said, sizeof said)) {
+			*end = SHARE_APP_REFUSED;
 			send_net_end();
 			say(a, T(S_SHARE_SEND_TO), said);
 			break;
@@ -2686,13 +2809,14 @@ static bool send_flow(app *a, const send_what *w)
 		if (e == ASK_TAKEN) {
 			went = true;
 			progress_page(a, true);
+			*end = app_end(&g_prog);
 		} else {
 			/* Not Now, no answer or B: off its network, the list again */
 			send_net_end();
 		}
 	}
 	if (!went) send_net_end();
-	G.cable_flow = false;
+	G.cable_flow = G.send_app = false;
 	return went;
 }
 
@@ -2787,12 +2911,14 @@ static void pick_toggle(app *a, int owner, const game_entry *g)
 /* START: the picked games sent; none picked says no */
 static void pick_send(app *a)
 {
+	share_app_end end;
+
 	if (!P.n) {
 		uisound_play(DS_SOUND_DENY);
 		return;
 	}
 	uisound_play(DS_SOUND_ACCEPT);
-	if (send_flow(a, &(send_what){ NULL, 0 })) pick_leave();
+	if (send_flow(a, &(send_what){ 0 }, &end)) pick_leave();
 	redraw_now();
 }
 
@@ -2921,6 +3047,7 @@ void share_send_one(app *a, int owner, const game_entry *g)
 	static pick one;
 	unsigned long long kept_bytes = P.bytes;
 	int kept_n = P.n;
+	share_app_end end;
 
 	if (!share_can_send(a, owner, g) || !pick_of(a, owner, g, &one)) {
 		say(a, T(S_SHARE_SEND_TO_HANDHELD), T(S_SHARE_PICK_NOT_THIS));
@@ -2930,7 +3057,7 @@ void share_send_one(app *a, int owner, const game_entry *g)
 	P.p[0] = one;
 	P.n = 1;
 	P.bytes = one.bytes;
-	send_flow(a, &(send_what){ NULL, 0 });
+	send_flow(a, &(send_what){ 0 }, &end);
 	memcpy(P.p, kept, sizeof kept);
 	P.n = kept_n;
 	P.bytes = kept_bytes;
@@ -2940,27 +3067,97 @@ void share_send_one(app *a, int owner, const game_entry *g)
 
 bool share_send_paths_flow(app *a, const char *const *paths, int n)
 {
-	send_what w = { paths, n };
+	send_what w = { paths, n, NULL };
+	share_app_end end;
 
 	if (!paths || n <= 0) return false;
-	return send_flow(a, &w);
+	return send_flow(a, &w, &end);
+}
+
+/* The paths `file` holds, a zero byte between them, in memory of their own
+ * (`*text`, the caller's to free) and each by its start in `paths`: how many,
+ * 0 for a file that cannot be read whole, holds nothing or more than
+ * SHARE_APP_PATHS, or has one that is not absolute. */
+static int app_paths(const char *file, char **text, const char *paths[SHARE_APP_PATHS])
+{
+	/* No path the engine takes is as long as this */
+	const size_t cap = (size_t)SHARE_APP_PATHS * PATH_MAX;
+	FILE *f = fopen(file, "rb");
+	size_t len, at;
+	bool whole;
+	int n = 0;
+
+	*text = NULL;
+	if (!f) return 0;
+	if ((*text = malloc(cap + 1))) {
+		len = fread(*text, 1, cap, f);
+		whole = !ferror(f) && fgetc(f) == EOF;
+	}
+	fclose(f);
+	if (!*text || !whole) return 0;
+	(*text)[len] = '\0';
+	for (at = 0; at < len; at += strlen(*text + at) + 1) {
+		if (n == SHARE_APP_PATHS || (*text)[at] != '/') return 0;
+		paths[n++] = *text + at;
+	}
+	return n;
+}
+
+share_app_end share_send_app_flow(app *a, const char *app_name, const char *file)
+{
+	const char *paths[SHARE_APP_PATHS];
+	share_app_end end = SHARE_APP_REFUSED;
+	char *text;
+	int n = app_paths(file, &text, paths);
+
+	if (n) {
+		/* MENU on these pages closes them alone, not a menu of the app's */
+		g_menu_closing = false;
+		/* The loop was the app's: what is known of the radio and the network
+		 * is from before it */
+		share_tick(a, false);
+		send_flow(a, &(send_what){ paths, n, app_name }, &end);
+		g_menu_closing = false;
+		/* The app has the loop again, as a game has: nothing answers another
+		 * handheld, and the port is left as it was (share_before_game) */
+		share_recv_listen(false, NULL);
+		cable_leave();
+	} else {
+		fprintf(stderr, "share: what %s asks to send is no list of paths: refused\n", app_name);
+	}
+	free(text);
+	return end;
 }
 
 void share_send_file_set(const char *file)
 {
 	G.send_file = file;
+	G.send_file_app = NULL;
+}
+
+void share_send_app_set(const char *app_name, const char *file)
+{
+	G.send_file = file;
+	G.send_file_app = app_name;
 }
 
 /* --share-send FILE: its lines, a path each, sent as share_send_paths_flow
- * sends them */
-static void send_file_flow(app *a, const char *file)
+ * sends them; --share-send-app NAME FILE: share_send_app_flow, its end said */
+static void send_file_flow(app *a, const char *file, const char *app_name)
 {
+	static const char *const END[] = {
+		[SHARE_APP_SENT] = "sent", [SHARE_APP_PART] = "part", [SHARE_APP_NONE] = "none", [SHARE_APP_REFUSED] = "refused",
+	};
 	static char line[SHARE_GAMES][LIB_PATH * 2];
 	const char *paths[SHARE_GAMES];
-	FILE *f = fopen(file, "r");
+	FILE *f;
 	int n = 0;
 
-	if (!f) {
+	if (app_name) {
+		fprintf(stderr, "share: --share-send-app: %s\n", END[share_send_app_flow(a, app_name, file)]);
+		return;
+	}
+	if (!(f = fopen(file, "r"))) {
 		fprintf(stderr, "share: --share-send: %s cannot be read\n", file);
 		return;
 	}
@@ -3075,6 +3272,15 @@ void share_shot_set(const char *kind)
 		}
 	}
 }
+
+/* What an app asks to send, made up: two short names, then one that no line
+ * takes, then two more: "Trip, notes.txt and 1 more" of the first three, "and
+ * 3 more" of them all */
+static const char *const SHOT_APP[] = {
+	"/Trip", "/notes.txt",
+	"/The summer by the sea, every picture of it, from the first morning on the ferry to the last evening on the pier",
+	"/Albums", "/Manuals",
+};
 
 static share_row shot_row(const char *title, const char *folder, share_game_kind kind, share_file_state state,
                           unsigned long long bytes, unsigned long long done)
@@ -3280,6 +3486,14 @@ bool share_shot(app *a, const char *k)
 		tv.net_other = !strcmp(k, "to-looking-net");
 		/* to-list-items: plain files and folders to send */
 		tv.items = !strncmp(k, "to-list-item", 12);
+		/* to-list-app, to-looking-app: an app asked; the second with the
+		 * most lines the page has */
+		if (strstr(k, "-app")) {
+			tv.items = true;
+			tv.cable = !strcmp(k, "to-looking-app");
+			tv.games = tv.cable ? 5 : 3;
+			to_app(a, &tv, "Files", SHOT_APP, tv.games);
+		}
 		if (!strncmp(k, "to-list", 7)) {
 			snprintf(tv.t[0].name, sizeof tv.t[0].name, "%s", "Brick 0C11");
 			snprintf(tv.t[1].name, sizeof tv.t[1].name, "%s", "R36S 1A2B");
@@ -3305,9 +3519,16 @@ bool share_shot(app *a, const char *k)
 			/* asking-one: one game */
 			snprintf(big, sizeof big, T(S_SHARE_ASKING), "Brick 0C11");
 			snprintf(line, sizeof line, T(S_SHARE_ASKING_LINE), "Brick 0C11");
-			games_size(!strcmp(k, "asking-one") ? 1 : 3, 1200000000ull, false, count, sizeof count);
+			games_size(!strcmp(k, "asking-one") ? 1 : 3, 1200000000ull, !strcmp(k, "asking-app"), count, sizeof count);
 			v.lines[0] = line;
 			v.lines[1] = count;
+			if (!strcmp(k, "asking-app")) {
+				static to_view tv;
+
+				to_app(a, &tv, "Files", SHOT_APP, 3);
+				v.lines[1] = tv.app_page;
+				v.lines[2] = count;
+			}
 		} else {
 			snprintf(big, sizeof big, T(S_SHARE_FINISHING), "Ember Vale");
 			v.legend = legend1("B", S_KEYHINT_BACK_TO_SHELF);
@@ -3367,7 +3588,7 @@ bool share_shot(app *a, const char *k)
 		/* ...-keep, ...-not-now: the first tile; ...-cancel: the last */
 		int at = strstr(k, "-keep") || strstr(k, "-not-now") ? 0 : strstr(k, "-cancel") ? 2 : 1;
 
-		shot_prog(&pv, sender, !strcmp(k, "still-items") ? "sending-items" : sender ? "sending" : "receiving");
+		shot_prog(&pv, sender, !strcmp(k, "still-items") || !strcmp(k, "still-app") ? "sending-items" : sender ? "sending" : "receiving");
 		if (!strncmp(k, "before-game", 11)) {
 			bool items = !strcmp(k, "before-game-items");
 
@@ -3379,6 +3600,7 @@ bool share_shot(app *a, const char *k)
 			prog_draw(a, &pv, anim_now());
 			ui_scrim(a->r, 0);
 			if (!strcmp(k, "still-items")) still_show(a, STILL_SEND, 3, 1, true, true, "Trip", S_KEYHINT_KEEP_GOING);
+			else if (!strcmp(k, "still-app")) still_show(a, STILL_APP, 3, 0, true, true, "Trip", S_KEYHINT_KEEP_GOING);
 			else if (sender) still_show(a, STILL_SEND, 3, at, true, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
 			else still_show(a, STILL_RECV, 3, at, false, false, "Ember Vale", S_KEYHINT_KEEP_GOING);
 		}

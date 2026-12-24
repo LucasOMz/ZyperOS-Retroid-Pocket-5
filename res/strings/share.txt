@@ -1644,3 +1644,16 @@ ja = 読み取れないフォルダがあります。
 it = Impossibile leggere una cartella.
 vi = Không đọc được một thư mục.
 ko = 폴더를 읽지 못했어요.
+
+[share.app_sends]
+note = On Send To, while it looks for a handheld and while it asks one, when an app (a store app, Files) asked the system to send: which app (the first %s, its name) and what would go (the second %s: the names of the files and folders, "Trip, notes.txt", then share.and_n_more when they do not all fit). It is what tells the player what the app wants to send, before anything moves. One line, no period.
+en = %s sends: %s
+
+[share.and_n_more]
+note = After the names in share.app_sends when there are more than fit the line, a space before it: "Trip, notes.txt and 3 more". %d is how many files and folders are not named. It goes on in the middle of a line, so no capital. No period.
+en.one = and %d more
+en.other = and %d more
+
+[share.keep_going_says_app]
+note = What the Keep Going tile does while files an app asked for move (share.keep_going_says is the same tile's line elsewhere): the app waits under the page, so nothing goes on behind it and the page stays up until they are in. One sentence, short.
+en = This page stays while they move.
