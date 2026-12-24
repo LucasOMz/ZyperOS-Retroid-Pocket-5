@@ -622,7 +622,8 @@ say how each was found):
   is held rather than following the jack, `ALSA_CONFIG_PATH` in `device.sh`
   where alsa-lib's config is elsewhere, and `EQ_SLAVE` and `EQ_SLAVE_USB`
   there so the equalizer (`package/zyperos-eq`, `sd/zyperos/eq-port.sh`)
-  reaches a port's sound: unset, a port plays without it.
+  reaches a port's sound: unset, a port plays without it, and one with save
+  states cannot let go of the card (the same package's relay).
 - **Brightness:** the backlight's rungs and the boost over the top (a
   gamma table where the display has one, as the R36S's tree adds). A new
   card starts at `src/brightseed.h`'s rung; where the kernel leaves the

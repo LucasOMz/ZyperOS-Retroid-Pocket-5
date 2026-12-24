@@ -82,12 +82,7 @@ bt_a2dp_ready() {
 bt_port_sound() {
 	grep -q "^pcm\.$1 " "$USERDATA_PATH/.asoundrc" 2> /dev/null || return 1
 	bt_a2dp_ready "$(echo "${1#bt_}" | tr '_' ':')" || return 1
-	cat > /tmp/zyperos_port_bt.conf <<-EOF || return 1
-	pcm.!default {
-	    type plug
-	    slave.pcm "$1"
-	}
-	EOF
+	sh "$ZYPEROS_DIR/eq-port.sh" --headset "$1" > /tmp/zyperos_port_bt.conf || return 1
 	sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_bt.conf > "$2"
 }
 

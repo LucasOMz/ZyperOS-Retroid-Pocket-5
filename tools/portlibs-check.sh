@@ -1058,7 +1058,7 @@ else
 	fail "$P/package/bash/bash.mk does not build bash with its own readline"
 fi
 
-mkdir -p "$D/armhf/lib" "$D/armhf/usr/lib32/gbm" "$D/armhf/usr/lib32/ladspa"
+mkdir -p "$D/armhf/lib" "$D/armhf/usr/lib32/gbm" "$D/armhf/usr/lib32/ladspa" "$D/armhf/usr/lib32/alsa-lib"
 : > "$D/armhf/lib/ld-linux-armhf.so.3"
 grep -v '^[[:space:]]*#' "$L32" | awk 'NF { print $1 }' > "$D/names32"
 while read -r so; do : > "$D/armhf/usr/lib32/$so"; done < "$D/names32"

@@ -10006,8 +10006,15 @@ none of it, as before. The launcher is not running during a port, so the
 plugin reads the bands from `/run/zyperos/eq` at the start of every period
 (a mapped file, no system call), which the port's in-game menu can change;
 a cable plugged in during a port reaches its bands at the port's next start.
-A port that opens the hardware itself (`hw:0`) keeps its own sound. The
-Brick runs no ports yet; its device.sh names no `EQ_SLAVE`.
+A port that opens the hardware itself (`hw:0`) keeps its own sound. A port
+with save states has a relay over the plugin (`zyrelay.c`, an alsa-lib I/O
+plugin, in the chain while launch.sh sets `ZYPEROS_RELAY=1`, over a headset
+too): asked by SDL2's gate between two frames it closes the mix and all that
+the mix holds, the card's file, its timer and its shared memory, whoever
+plays, SDL2 or OpenAL, and opens it again after. The port's sound thread
+waits in it meanwhile and then hears of one underrun, as after the in-game
+menu; the queued sound, 43 ms at most on the Pixel 2, is not heard
+(`check-portrelay`). The Brick runs no ports yet; its device.sh names no `EQ_SLAVE`.
 *Measured:* the plugin through the Pixel 2's own alsa-lib (its SDK's
 sysroot, tools/eqplugin-alsa.sh, with a system default that goes to the mix
 as `/etc/asound.conf`'s does): a 1 kHz tone flat at 0.000 dB, through Voice
