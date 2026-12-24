@@ -1149,13 +1149,15 @@ static void share_route(httpd_req *r, bool done)
 	if ((!strcmp(path, "/share/offer") || !strcmp(path, "/share/sums")) && !strcmp(m, "POST")) {
 		bool offer = !strcmp(path, "/share/offer");
 
+		/* Asked as its body begins and again as it is in: another one can
+		 * have ended meanwhile, and the player answered it */
+		if (R.stage != (offer ? SR_OPENING : SR_ASKING) ||
+		    httpd_content_len(r) <= 0 || httpd_content_len(r) > LIST_MAX) {
+			if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+			httpd_reply_status(r, 400, "not now");
+			return;
+		}
 		if (!done) {
-			if ((offer && R.stage != SR_OPENING) || (!offer && R.stage != SR_ASKING) ||
-			    httpd_content_len(r) <= 0 || httpd_content_len(r) > LIST_MAX) {
-				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-				httpd_reply_status(r, 400, "not now");
-				return;
-			}
 			unlink(R.list_path);
 			httpd_want_body(r, HTTPD_BODY_FILE, R.list_path);
 			return;
