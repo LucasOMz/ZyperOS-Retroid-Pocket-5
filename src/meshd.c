@@ -22,6 +22,7 @@
 #include "meshd.h"
 #include "meshspeed.h"
 #include "platform.h"
+#include "wipe.h"
 
 #ifdef MSG_NOSIGNAL
 #define NOSIGPIPE MSG_NOSIGNAL
@@ -536,12 +537,12 @@ static void tell_it(void)
 		         g.token[0] ? ",\"token\":\"" : "", g.token, g.token[0] ? "\"" : "",
 		         g.server[0] ? ",\"server\":\"" : "", g.server, g.server[0] ? "\"" : "");
 		if (say(line)) {
-			memset(g.token, 0, sizeof g.token);
+			wipe(g.token, sizeof g.token);
 			g.ask = false;
 			g.gave = true;
 			g.network = g.refresh = g.cancel = false;
 		}
-		memset(line, 0, sizeof line);
+		wipe(line, sizeof line);
 	}
 	/* signed out after it is no word from before the sign-in: another server's
 	 * took the one there was off the card */
@@ -841,7 +842,7 @@ void meshd_sign_out(void)
 		g.leave = true;
 		g.run = MR_SIGNED_OUT;
 		g.ask = g.cancel = false;
-		memset(g.token, 0, sizeof g.token);
+		wipe(g.token, sizeof g.token);
 		memset(&g.st, 0, sizeof g.st);
 		g.word[0] = '\0';
 		g.changed = true;
@@ -859,7 +860,7 @@ void meshd_cancel(void)
 	if (before) {
 		g.ask = false;
 		g.cancel = g.pid > 0;
-		memset(g.token, 0, sizeof g.token);
+		wipe(g.token, sizeof g.token);
 		set_state(g.pid ? MS_ENDED : MS_JOINING, MW_NONE);
 	}
 	UNLOCK();

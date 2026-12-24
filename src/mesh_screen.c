@@ -33,13 +33,11 @@
 #include "uisound.h"
 #include "usbdrive_screen.h"
 #include "wifi.h"
+#include "wipe.h"
 #include "zyperdraw.h"
 #include "device/desk.h"
 
 static const char *g_shot_kind;
-
-/* A token leaves the memory it was typed in, whatever the compiler thinks */
-static void *(*const volatile wipe)(void *, int, size_t) = memset;
 
 /* ---- the start and every pass --------------------------------------------- */
 
@@ -720,7 +718,7 @@ static menu_result card_key(app *a, void *ctx, in_button key, int sel)
 static void phone_stop(mesh_view *v)
 {
 	meshd_cancel();
-	wipe(v->url, 0, sizeof v->url);
+	wipe(v->url, sizeof v->url);
 }
 
 /* The page before this sign-in */
@@ -745,8 +743,8 @@ static void code_stop(void)
 	hare_stop();
 	hare_only_mesh(false);
 	hare_set_mesh(NULL, NULL);
-	wipe(g_code->seal, 0, sizeof g_code->seal);
-	wipe(g_code->url, 0, sizeof g_code->url);
+	wipe(g_code->seal, sizeof g_code->seal);
+	wipe(g_code->url, sizeof g_code->url);
 	g_code = NULL;
 }
 
@@ -796,7 +794,7 @@ static void sign_in_start(mesh_view *v)
 	}
 	if (v->svc->by_link) {
 		uisound_play(DS_SOUND_ACCEPT);
-		wipe(v->url, 0, sizeof v->url);
+		wipe(v->url, sizeof v->url);
 		v->keyed = false;
 		v->code_at = 0;
 		meshd_sign_in(v->svc, NULL, v->server);
@@ -833,7 +831,7 @@ static bool phone_token(const char *text, char *why, size_t n)
 
 	if (is == MT_TOKEN && g_code->at != MP_CODE) is = MT_OLD;
 	if (is == MT_TOKEN) token_given(g_code, token);
-	wipe(token, 0, sizeof token);
+	wipe(token, sizeof token);
 	if (is == MT_TOKEN || is == MT_HELLO) return true;
 	snprintf(why, n, "%s", is == MT_OLD ? T(S_MESH_TOKEN_OLD) : T(S_MESH_TOKEN_BAD));
 	return false;
@@ -849,8 +847,8 @@ static bool type_it(mesh_view *v)
 		if (v->svc->token(buf, token, sizeof token)) token_given(v, token);
 		else result_message(v->a, T(v->svc->s_token), T(v->svc->s_bad));
 	}
-	wipe(buf, 0, sizeof buf);
-	wipe(token, 0, sizeof token);
+	wipe(buf, sizeof buf);
+	wipe(token, sizeof token);
 	return k != KB_POWER;
 }
 
