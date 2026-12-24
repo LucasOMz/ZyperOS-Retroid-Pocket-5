@@ -159,6 +159,31 @@ bool coreopt_add(coreopt *set, int *n, int max, const char *key, const char *val
 	return true;
 }
 
+typedef struct { coreopt *set; int *n, max, lost; } reading;
+
+/* A row of the player's. Refused whole, not stored short: half a key=value
+ * pair is still a valid-looking one, and it would be sent to a core as
+ * though someone meant it. */
+static bool read_row(const char *key, const char *value, void *ctx)
+{
+	reading *r = ctx;
+
+	if (*r->n >= r->max) r->lost++;
+	else if (!coreopt_add(r->set, r->n, r->max, key, value) && strchr(key + strlen(PREFIX), '.'))
+		fprintf(stderr, "coreopts: entry too long, ignoring: %.40s\n", key);
+	return true;
+}
+
+int coreopts_read(db *lib, coreopt *set, int *n, int max)
+{
+	reading r = { set, n, max, 0 };
+
+	db_each_prefix(lib, PREFIX, read_row, &r);
+	if (r.lost)
+		fprintf(stderr, "coreopts: no room for %d of the options set in Core Settings, %d are sent\n", r.lost, max);
+	return r.lost;
+}
+
 /* As the library's ORDER BY key: "coreopt.<tag>.<option>", byte by byte,
  * so every system's (the empty tag, '.' first) come before a tag's */
 static int by_key(const void *pa, const void *pb)

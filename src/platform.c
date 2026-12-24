@@ -54,25 +54,14 @@
  * so a DMG cartridge comes out colorized and framed in a border, on a shelf
  * that says Game Boy. Pinning the model globally would force GBC titles into
  * DMG mode too, and a 0xC0 cartridge would refuse to boot. */
-#define COREOPT_MAX 96
+/* Every system's rows and the defaults, all in one set */
+#define COREOPT_MAX CORE_OPTIONS_MAX
 static coreopt coreopts[COREOPT_MAX];
 static int  ncoreopts = -1;   /* -1 = not read yet */
 
 void plat_coreopts_invalidate(void)
 {
 	ncoreopts = -1;
-}
-
-/* A row of the player's. Refused whole, not stored short: half a key=value
- * pair is still a valid-looking one, and it would be sent to a core as
- * though someone meant it. */
-static bool coreopt_row(const char *key, const char *value, void *ctx)
-{
-	(void)ctx;
-	if (ncoreopts >= COREOPT_MAX) return false;
-	if (!coreopt_add(coreopts, &ncoreopts, COREOPT_MAX, key, value) && strchr(key + strlen("coreopt."), '.'))
-		fprintf(stderr, "coreopts: entry too long, ignoring: %.40s\n", key);
-	return true;
 }
 
 /* Keys are "coreopt.<tag>.<option>", with an empty tag for a global - so
@@ -86,7 +75,7 @@ static void coreopts_load(void)
 	const device_profile *p = plat_profile();
 
 	ncoreopts = 0;
-	db_each_prefix(db_lib(), "coreopt.", coreopt_row, NULL);
+	coreopts_read(db_lib(), coreopts, &ncoreopts, COREOPT_MAX);
 	coreopt_defaults(coreopts, &ncoreopts, COREOPT_MAX, p->coreopts);
 }
 

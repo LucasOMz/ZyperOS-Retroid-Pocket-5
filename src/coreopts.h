@@ -26,6 +26,10 @@ typedef struct { char tag[8]; char kv[192]; } coreopt;
  * `kv` (half a pair would still look meant), or a full set. */
 bool coreopt_add(coreopt *set, int *n, int max, const char *key, const char *value);
 
+/* The player's rows in `lib`, every system's, into `set` (`*n` of `max`).
+ * How many had no room, which stderr says too. */
+int coreopts_read(db *lib, coreopt *set, int *n, int max);
+
 /* The defaults under what `set` holds: the device's `dev` (ending in
  * { NULL, NULL }; NULL for none), then every device's, each only where
  * `set` has none of that option; then `set` sorted by key as the library's

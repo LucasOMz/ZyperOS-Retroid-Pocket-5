@@ -47,9 +47,10 @@
 /* What a launcher asks for one game. 32 until 2026-11-22: ZyperOS sends
  * every system's options to every game (some 20), and the Game Boy's Link
  * Cable (its src/link.h) adds Gambatte's fourteen, the mode, the port and
- * the server's address a digit a key; the 33rd was refused. 208 bytes an
- * entry. */
-#define MAX_PENDING 64
+ * the server's address a digit a key; the 33rd was refused. 64 until
+ * 1.1.3: a player who set more than that for one core lost the rest. 208
+ * bytes an entry. */
+#define MAX_PENDING CORE_OPTIONS_MAX
 
 typedef struct {
 	char        key[80];
@@ -475,7 +476,10 @@ bool diatom_options_set(const char *key, const char *value)
 		for (i = 0; i < g_npending; i++)
 			if (!strcmp(g_pending[i].key, key)) break;
 		if (i == g_npending) {
-			if (g_npending >= MAX_PENDING) return false;
+			if (g_npending >= MAX_PENDING) {
+				log_(DIATOM_LOG_WARN, "options: no room for %s, %d are kept", key, MAX_PENDING);
+				return false;
+			}
 			snprintf(g_pending[i].key, sizeof g_pending[0].key, "%s", key);
 			g_npending++;
 		}

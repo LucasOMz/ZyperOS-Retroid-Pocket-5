@@ -313,6 +313,20 @@ static void full(void)
 	g_warned = 0;
 	diatom_options_define_v2(&v2);
 	check(!g_warned, "declared again without them, nothing is said");
+
+	/* And as many named by the launcher before a core has declared any */
+	diatom_options_clear_pending();
+	diatom_options_forget(many);
+	g_warned = 0;
+	for (i = 0; i < CORE_OPTIONS_MAX; i++)
+		if (!diatom_options_set(key[i], "on")) break;
+	check(i == CORE_OPTIONS_MAX && !g_warned, "a table's worth of options can be named before the core has any");
+	check(!diatom_options_set(key[CORE_OPTIONS_MAX], "on") && g_warned == 1 && strstr(g_warning, key[CORE_OPTIONS_MAX]),
+	      "one more is refused, and the log names it");
+	diatom_options_bind(many);
+	diatom_options_define_v2(&v2);
+	check(!strcmp(diatom_options_get(key[CORE_OPTIONS_MAX - 1]), "on"), "the last one named reaches the core");
+	diatom_options_clear_pending();
 }
 
 int main(void)

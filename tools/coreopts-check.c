@@ -258,30 +258,19 @@ static void migrate(void)
 	}
 }
 
-/* The library's rows into `set`, as src/platform.c reads them */
-typedef struct { coreopt *set; int n; } rows_ctx;
-
-static bool row_in(const char *key, const char *value, void *ctx)
-{
-	rows_ctx *c = ctx;
-
-	coreopt_add(c->set, &c->n, MAX, key, value);
-	return true;
-}
-
 /* What `tag`'s games are sent from `lib`, the Pixel 2's defaults under its
  * rows, as sent() says it */
 static void sent_lib(db *lib, const char *tag, char *out, size_t n)
 {
 	static coreopt set[MAX];
-	rows_ctx c = { set, 0 };
+	int k = 0;
 	const char *kv;
 	int i;
 
-	db_each_prefix(lib, "coreopt.", row_in, &c);
-	coreopt_defaults(set, &c.n, MAX, dev_coreopts_pixel2);
+	coreopts_read(lib, set, &k, MAX);
+	coreopt_defaults(set, &k, MAX, dev_coreopts_pixel2);
 	out[0] = '\0';
-	for (i = 0; coreopt_nth(set, c.n, tag, i, &kv); i++) {
+	for (i = 0; coreopt_nth(set, k, tag, i, &kv); i++) {
 		strncat(out, kv, n - strlen(out) - 1);
 		strncat(out, ";", n - strlen(out) - 1);
 	}
@@ -315,6 +304,12 @@ static void reset(void)
 	   db_has(lib, "coreopt..mgba_sgb_borders"), "no tag: never every system's rows");
 	ck(coreopts_own(NULL, "GB", mgba, 4) == 0 && coreopts_reset(NULL, "GB", mgba, 4) == 0,
 	   "no library: nothing");
+	{
+		static coreopt few[2];
+		int k = 0;
+
+		ck(coreopts_read(lib, few, &k, 2) == 3 && k == 2, "five picks and room for two: three have none, and it is said");
+	}
 	sent_lib(lib, "GB", line, sizeof line);
 	ck(has(line, "mgba_gb_colors=Grayscale") && has(line, "mgba_frameskip=disabled"),
 	   "before: the Game Boy's games are sent the player's picks");
