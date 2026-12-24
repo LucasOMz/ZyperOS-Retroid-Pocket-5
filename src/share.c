@@ -4,6 +4,7 @@
 #include "card2io.h"
 #include "hare.h"
 #include "httpd.h"
+#include "shareopen.h"
 #include "xfer.h"
 
 #include <arpa/inet.h>
@@ -44,6 +45,7 @@ typedef struct {
 	int row;
 	char abs[REL_MAX + 256];     /* the sender's file; the receiver's place for it */
 	char dest[REL_MAX + 64];     /* the receiver's page path for it */
+	bool plain;                  /* the sender's: a plain item's file (mine_open) */
 	bool take, in;
 	unsigned long crc_here, crc_there;
 	bool has_here, has_there;
@@ -373,12 +375,12 @@ static int index_in(const char *s, const char *end, int count)
 	return count > 0 && num_in(s, end, (unsigned long long)count - 1, &v) ? (int)v : -1;
 }
 
-static unsigned long file_crc(const char *abs, const volatile bool *cancel)
+/* The sum of what is open at `fd`, which it closes; 0 for -1 */
+static unsigned long file_crc(int fd, const volatile bool *cancel)
 {
 	unsigned char buf[1 << 16];     /* each end can sum at once, on its own thread */
 	unsigned long crc = crc32(0L, Z_NULL, 0);
 	ssize_t got;
-	int fd = card2io_open(abs, O_RDONLY, 0);
 	/* tools/share-check.py's big game, whose sum takes long; never set on
 	 * a handheld */
 	const char *slow = getenv("ZYPEROS_SHARE_SUM_MS");
@@ -667,7 +669,7 @@ static void *sums_run(void *arg)
 		pthread_mutex_lock(&R.mu);
 		if (!R.f[i].asked || R.f[i].has_here) { pthread_mutex_unlock(&R.mu); continue; }
 		pthread_mutex_unlock(&R.mu);
-		c = file_crc(R.f[i].abs, &R.sum_cancel);
+		c = file_crc(card2io_open(R.f[i].abs, O_RDONLY, 0), &R.sum_cancel);
 		pthread_mutex_lock(&R.mu);
 		R.f[i].crc_here = c;
 		R.f[i].has_here = !R.sum_cancel;
@@ -1965,6 +1967,21 @@ static void sums_asked(const char *ans)
 	pthread_mutex_unlock(&S.mu);
 }
 
+/* A file of this card's opened to be summed or sent. A plain one is judged
+ * again on what was opened, since time passed: still a plain file, no link
+ * in its place, and open by its mode (share_open_to). -1 with errno. */
+static int mine_open(const sfile *f)
+{
+	int fd = card2io_open(f->abs, f->plain ? O_RDONLY | O_NOFOLLOW | O_NONBLOCK : O_RDONLY, 0);
+	struct stat st;
+
+	if (fd < 0 || !f->plain) return fd;
+	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && share_open_to(&st)) return fd;
+	close(fd);
+	errno = EACCES;
+	return -1;
+}
+
 static void *send_sums_run(void *arg)
 {
 	(void)arg;
@@ -1976,7 +1993,7 @@ static void *send_sums_run(void *arg)
 		wanted = S.f[i].asked && !S.f[i].has_here;
 		pthread_mutex_unlock(&S.mu);
 		if (!wanted) continue;
-		c = file_crc(S.f[i].abs, &S.sum_cancel);
+		c = file_crc(mine_open(&S.f[i]), &S.sum_cancel);
 		pthread_mutex_lock(&S.mu);
 		S.f[i].crc_here = c;
 		S.f[i].has_here = !S.sum_cancel;
@@ -2117,7 +2134,7 @@ static bool send_file(int i)
 	char enc[REL_MAX * 3 + 64], q[REL_MAX * 3 + 160], path[REL_MAX * 3 + 200];
 	unsigned lost = 0;
 	long long held = -1;
-	int fd = card2io_open(f->abs, O_RDONLY, 0);
+	int fd = mine_open(f);
 
 	if (fd < 0) {
 		say("%s could not be read here: %s", f->dest, strerror(errno));
@@ -2483,7 +2500,7 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
  * when Share sends nothing from there. Its names are checked as they are
  * written before the card is asked anything, then each one on the way from
  * its root down is looked at where it is: a folder, never a link, and at the
- * end a file or a folder. */
+ * end a file or a folder; each open by its mode (share_open_to). */
 static share_refusal item_at(const char *path, char *abs, size_t an, char *root, size_t rn,
                              const char **rel, bool *folder)
 {
@@ -2553,10 +2570,10 @@ static share_refusal item_at(const char *path, char *abs, size_t an, char *root,
 		if (e) *e = '/';
 		if (got != 0) return SHN_PLACE;
 		if (!e) break;
-		if (!S_ISDIR(st.st_mode)) return SHN_PLACE;
+		if (!S_ISDIR(st.st_mode) || !share_open_to(&st)) return SHN_PLACE;
 		p = e + 1;
 	}
-	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) return SHN_PLACE;
+	if ((!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) || !share_open_to(&st)) return SHN_PLACE;
 	*folder = S_ISDIR(st.st_mode);
 	*rel = under;
 	return SHN_NONE;
@@ -2583,34 +2600,45 @@ static share_refusal file_add(const char *root, const char *item, const char *re
 	f->mod = (long long)st->st_mtim.tv_sec * 1000 + st->st_mtim.tv_nsec / 1000000;
 #endif
 	f->row = row;
+	f->plain = true;
 	S.nf++;
 	return SHN_NONE;
 }
 
 /* A folder's files, and its folders' below it: no link followed (each name
- * looked at where it is, and only a file or a folder taken), no dot file and
- * no dot folder */
+ * looked at in the folder that is open, and only a file or a folder taken),
+ * no dot file and no dot folder, and nothing its mode closes (share_open_to),
+ * left out as a dot name is, with nothing said */
 static share_refusal walk(const char *root, const char *item, const char *abs, const char *rel, int row)
 {
 	DIR *d = card2io_opendir(abs);
 	share_refusal why = SHN_NONE;
 	struct dirent *e;
+	struct stat own;
 
 	if (!d) return SHN_FAILED;
+	/* What was opened is what was looked at, or it is left out */
+	if (fstat(dirfd(d), &own) != 0 || !share_open_to(&own)) {
+		closedir(d);
+		return SHN_NONE;
+	}
 	while (!why && (e = readdir(d))) {
 		char cabs[REL_MAX + 256], crel[REL_MAX];
 		struct stat st;
 
 		if (e->d_name[0] == '.') continue;
+		if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+			why = SHN_FAILED;
+			break;
+		}
+		if ((!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) || !share_open_to(&st)) continue;
 		if (!plain_name_ok(e->d_name, strlen(e->d_name)) ||
 		    snprintf(cabs, sizeof cabs, "%s/%s", abs, e->d_name) >= (int)sizeof cabs ||
 		    snprintf(crel, sizeof crel, "%s%s%s", rel, *rel ? "/" : "", e->d_name) >= (int)sizeof crel) {
 			why = SHN_NAME;
-		} else if (card2io_lstat(cabs, &st) != 0) {
-			why = SHN_FAILED;
 		} else if (S_ISDIR(st.st_mode)) {
 			why = walk(root, item, cabs, crel, row);
-		} else if (S_ISREG(st.st_mode)) {
+		} else {
 			why = file_add(root, item, crel, cabs, &st, row);
 		}
 	}

@@ -11,6 +11,7 @@
 #include "macfiles.h"
 #include "pathat.h"
 #include "portinfo.h"
+#include "shareopen.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -2915,8 +2916,8 @@ static int g_sum_n;
 static unsigned long long g_sum_each[ST_SUM_MAX];
 static int g_sum_got;                     /* how many of them are counted: both under g_mu */
 
-/* A file's length, or a folder's files', links never followed and dot names
- * left out, as the engine walks one (share_send_paths) */
+/* A file's length, or a folder's files', links never followed, dot names and
+ * what its mode closes left out, as the engine walks one (share_send_paths) */
 static unsigned long long sum_path(const char *path, int depth)
 {
 	unsigned long long total = 0;
@@ -2924,7 +2925,7 @@ static unsigned long long sum_path(const char *path, int depth)
 	struct stat st;
 	DIR *d;
 
-	if (g_sum.cancel || card2io_lstat(path, &st) != 0) return 0;
+	if (g_sum.cancel || card2io_lstat(path, &st) != 0 || !share_open_to(&st)) return 0;
 	if (S_ISREG(st.st_mode)) return (unsigned long long)st.st_size;
 	if (!S_ISDIR(st.st_mode) || depth > 32 || !(d = card2io_opendir(path))) return 0;
 	while (!g_sum.cancel && (e = readdir(d))) {

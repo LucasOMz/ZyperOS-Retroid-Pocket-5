@@ -381,7 +381,9 @@ typedef enum {
 share_refusal share_paths_judge(const char *const *paths, int n);
 /* Send what is at these paths of this card: files and folders, by their
  * places (above). Each is the absolute path of a file or a folder on this
- * card (share_recv_init's folders, or the second card). A folder is walked
+ * card (share_recv_init's folders, or the second card), each step of it open
+ * by its mode to user 0 with no capability (src/shareopen.h), and so is all
+ * that goes from below it: what is closed is left out. A folder is walked
  * here with no link followed; dot files and dot folders, and anything that
  * is neither a file nor a folder, are left out. Only files go, and a folder
  * is made there on the way to one: a folder with no file in it, given or

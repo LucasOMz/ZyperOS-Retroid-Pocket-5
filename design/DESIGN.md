@@ -13884,7 +13884,9 @@ Transfer shows (Roms, Music, Audiobooks, Videos, Menu Music, Saves, the
 Second Card when both have one in) goes to the same place and path on the
 other card, and anything else to a folder **Received** at the card's top,
 under the item's own name. Nothing is sent from the system's own folders, on
-either card, and no state. The receiving handheld says where a file may land, as for a
+either card, and no state; and nothing that its mode closes to an app, which
+a second card in ext4 can hold: a path to it is refused, and it is left out of
+a folder that goes, as a hidden name is. The receiving handheld says where a file may land, as for a
 game, and a file that is there with other bytes is never replaced. The size
 of what goes is counted while Send To is up, never before it, on a thread
 behind everything as Storage measures a card (11.32): the line is "3 items"

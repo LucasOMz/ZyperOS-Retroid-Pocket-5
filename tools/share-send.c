@@ -20,7 +20,12 @@
  *
  * prints "bcast ADDR" for each address Send To asks who is there on, then
  * "if NAME UP LOOPBACK BROADCAST ADDR ITS_BROADCAST" for each IPv4 address
- * of this machine. */
+ * of this machine.
+ *
+ *     build-native/share-send open UID GID MODE file|folder
+ *
+ * prints "open" or "closed": whether one of that owner, that group and that
+ * mode (octal) may go (src/shareopen.h). */
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
@@ -34,6 +39,7 @@
 #include "../src/card2io.h"
 #include "../src/i18n.h"
 #include "../src/share.h"
+#include "../src/shareopen.h"
 
 static const char *const STAGE[] = { "idle", "looking", "offering", "asking", "moving", "held", "done",
                                      "stopped", "refused", "failed" };
@@ -77,6 +83,15 @@ int main(int argc, char **argv)
 			       !!(a->ifa_flags & IFF_LOOPBACK), !!(a->ifa_flags & IFF_BROADCAST), addr, brd);
 		}
 		freeifaddrs(all);
+		return 0;
+	}
+	if (argc == 6 && !strcmp(argv[1], "open")) {
+		struct stat st = { 0 };
+
+		st.st_uid = (uid_t)atoi(argv[2]);
+		st.st_gid = (gid_t)atoi(argv[3]);
+		st.st_mode = (mode_t)strtoul(argv[4], NULL, 8) | (!strcmp(argv[5], "folder") ? S_IFDIR : S_IFREG);
+		puts(share_open_to(&st) ? "open" : "closed");
 		return 0;
 	}
 	if (argc < 5) {
