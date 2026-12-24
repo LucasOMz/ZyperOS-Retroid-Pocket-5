@@ -1746,12 +1746,26 @@ static mp4_exit playlists_page(app *a)
 
 static char g_q_name[160], g_q_end[200];
 
+/* The rows are the queue from the song playing on, so the list moves up a row
+ * each time a song ends. The cursor is on a song, not on a row: it moves with
+ * its song, and it is not left on the song that came up under it, which A
+ * would play and X would open. The first row is the song playing, whichever
+ * song that is, so a cursor there stays there; so does one whose song has
+ * played. `ctx` is the page's own: the place in the queue of the first row
+ * when the rows were last counted, -1 before the first count. */
 static int queue_count(mpage *p)
 {
 	const mu_now *mn = mp4c_now();
+	const int n = loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	int *first = p->ctx;
 
-	(void)p;
-	return loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	if (n && *first >= 0 && mn->index != *first && p->cursor > 0) {
+		const int to = *first + p->cursor - mn->index;
+
+		p->cursor = to > 0 ? to : 0;
+	}
+	*first = n ? mn->index : -1;
+	return n;
 }
 
 static const char *queue_path(int i) { return mp4c_track(mp4c_now()->index + i); }
@@ -1824,6 +1838,7 @@ static bool queue_x(app *a, mpage *p, mp4_exit *how)
 
 mp4_exit music_up_next(app *a)
 {
+	int first = -1;
 	mpage p = {
 		.count = queue_count, .name_of = queue_name_of, .end_of = queue_end_of, .lead = queue_lead,
 		.mark_of = queue_mark_of, .layout = layout_wide, .hints = queue_hints, .accept = queue_accept,
@@ -1832,6 +1847,7 @@ mp4_exit music_up_next(app *a)
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_NOW), T(S_MP4_UP_NEXT));
+	p.ctx = &first;
 	return page_run(a, &p);
 }
 
