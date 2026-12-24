@@ -59,7 +59,9 @@
 #                which stays the default (config/systems.cfg): Mednafen's
 #                pce_fast with the SuperGrafx, which Beetle PCE Fast lacks.
 #                The commit ROCKNIX pins, the same source sha256. C++, its
-#                CHD reader libretro-common's own. Not patched, so no stamp.
+#                CHD reader libretro-common's own. Patched:
+#                mednafen_supergrafx-second-game.patch, the second game in
+#                one run of the core, which crashed at its first sound.
 #   genesis_plus_gx  Genesis, Master System, Game Gear and SG-1000 (Genesis
 #                Plus GX), the commit the buildbot's build of 2026-11-16 was
 #                pinned at (b9c2316), for two fixes since the build before it:
