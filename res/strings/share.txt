@@ -514,16 +514,16 @@ ko = %s에서 ‘나중에’를 선택했어요.
 
 [share.no_answer]
 note = Said on the sender when the other handheld stopped answering before the games went: %s is its name.
-en = %s did not answer.
-zh-Hans = %s 没有回应。
-es = %s no respondió.
-pt-BR = %s não respondeu.
-fr = %s n'a pas répondu.
-de = %s antwortet nicht.
-ja = %s が応答しません。
-it = %s non ha risposto.
-vi = %s không phản hồi.
-ko = %s에서 응답이 없어요.
+en = %s did not answer. Make sure it is still on, then try again.
+zh-Hans = %s 没有回应。请确认它仍开着机，然后重试。
+es = %s no respondió. Comprueba que siga encendida e inténtalo de nuevo.
+pt-BR = %s não respondeu. Veja se continua ligado e tente de novo.
+fr = %s n'a pas répondu. Vérifiez que la console est encore allumée et réessayez.
+de = %s antwortet nicht. Prüfe, ob das Gerät noch an ist, und versuche es erneut.
+ja = %s が応答しません。電源が入っているか確認して、もう一度お試しください。
+it = %s non ha risposto. Controlla che sia ancora accesa e riprova.
+vi = %s không phản hồi. Hãy chắc là máy vẫn đang bật rồi thử lại.
+ko = %s 응답이 없습니다. 상대 기기가 켜져 있는지 확인하고 다시 시도하세요.
 
 [share.busy_there]
 note = Said on the sender when the other handheld (%s, its name) answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. Two short sentences.

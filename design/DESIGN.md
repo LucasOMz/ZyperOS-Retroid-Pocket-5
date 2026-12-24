@@ -13620,7 +13620,7 @@ Cable's form is a row.
 
 **Asking.** "Asking Brick 0C11" with the dots, what to do on the other one
 and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. A
-no says "Brick 0C11 said Not Now.", silence "Brick 0C11 did not answer.",
+no says "Brick 0C11 said Not Now.", silence "Brick 0C11 did not answer. Make sure it is still on, then try again.",
 and both come back to the list.
 
 **Receive.** The same panel: "Waiting for games", "This one is Brick 0C11,
