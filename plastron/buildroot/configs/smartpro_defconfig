@@ -103,6 +103,11 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# A Java phone game's save states (diatom/src/procstate.h): its game is a
+# process of its own, which CRIU writes to files and makes again from them
+BR2_PACKAGE_ZYPEROS_CRIU=y
+# and its clocks go on after a restart, for which Linux 4.9 has nothing
+BR2_PACKAGE_ZYPEROS_ONECLOCK=y
 # Private Network's Meshnet program (MENU > Connections > Private Network,
 # meshnet/), which the launcher runs only once a player signed in
 BR2_PACKAGE_ZYPER_MESHNET=y

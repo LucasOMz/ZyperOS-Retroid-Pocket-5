@@ -3243,14 +3243,16 @@ static void ingame_rows(void)
 
 		if (!mkdtemp(d)) { ck(false, "a folder to look in"); return; }
 		snprintf(cmd, sizeof cmd, "mkdir -p %s/self/ns && : > %s/self/ns/pid", d, d);
-		none = system(cmd) == 0 && procstates_at("/bin/sh", d);
+		none = system(cmd) == 0 && procstates_at("/bin/sh", d, "/bin/sh");
 		snprintf(p, sizeof p, "%s/self/timers", d);
 		fclose(fopen(p, "w"));
-		some = procstates_at("/no/criu", d);
-		all = procstates_at("/bin/sh", d);
+		some = procstates_at("/no/criu", d, "/bin/sh") || procstates_at("/bin/sh", d, "/no/clock");
+		all = procstates_at("/bin/sh", d, "/bin/sh");
+		snprintf(cmd, sizeof cmd, ": > %s/self/ns/time", d);
+		all = all && system(cmd) == 0 && procstates_at("/bin/sh", d, "/no/clock");
 		snprintf(cmd, sizeof cmd, "rm -r %s", d);
 		ck(system(cmd) == 0 && !none && !some && all,
-		   "a Java game's states need CRIU and the kernel's checkpoints, both");
+		   "a Java game's states need CRIU, the kernel's checkpoints, and its time namespaces or the clock library");
 		ck(ctl_has_states("J2ME") == procstates_here(), "and J2ME has its rows where they are");
 	}
 	u.quick = 2;

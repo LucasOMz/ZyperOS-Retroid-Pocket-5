@@ -12,6 +12,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "procclock.h"
 #include "procfile.h"
 #include "procrecords.h"
 #include "procstate.h"
@@ -195,6 +196,10 @@ bool ps_take(diatom_core *c, const char *work)
 			say(DIATOM_LOG_ERROR, "state: the game's records could not be copied");
 			ok = false;
 		}
+		if (ok && !pc_save(work)) {
+			say(DIATOM_LOG_ERROR, "state: the game's clock could not be kept");
+			ok = false;
+		}
 		kill(pid, SIGCONT);
 	}
 	c->proc_go_on();
@@ -256,7 +261,8 @@ done:
 bool ps_put(diatom_core *c, const char *work)
 {
 	char records[1024], note[2048];
-	int  old = 0, pid, to_app = -1, from_app = -1;
+	int  old = 0, pid = 0, to_app = -1, from_app = -1;
+	int64_t clock;
 	bool ok = false;
 
 	/* The one that runs lets go too: of the sound device, for the new one,
@@ -272,7 +278,11 @@ bool ps_put(diatom_core *c, const char *work)
 		return false;
 	}
 	kill(old, SIGSTOP);
-	if ((pid = restore(work, &to_app, &from_app))) {
+	/* The game's clock before the game: it runs as soon as it is made. The
+	 * one that stands still has it back below, if it is to go on */
+	if (!pc_load(work, &clock))
+		say(DIATOM_LOG_ERROR, "state: the game's clock could not be set");
+	else if ((pid = restore(work, &to_app, &from_app))) {
 		if (!records[0] || (records_note(records, note, sizeof note) && pr_put(work, records, note))) {
 			c->proc_take_up(pid, to_app, from_app);
 			ok = true;
@@ -285,6 +295,7 @@ bool ps_put(diatom_core *c, const char *work)
 		}
 	}
 	if (!ok) {
+		pc_back(clock);
 		kill(old, SIGCONT);
 		c->proc_go_on();
 	}
