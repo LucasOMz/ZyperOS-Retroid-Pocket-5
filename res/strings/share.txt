@@ -223,10 +223,28 @@ ko = 이건 보낼 수 없어요.
 [share.pick_port]
 note = Said when the player picks a port to send, or PortMaster's entry: ports are not sent. Two short sentences.
 en = This one cannot be sent. Ports stay on their handheld.
+zh-Hans = 这个无法发送。移植游戏会留在原来的掌机上。
+es = Esto no se puede enviar. Los ports se quedan en su consola.
+pt-BR = Este não pode ser enviado. Os ports ficam no portátil deles.
+fr = Celui-ci ne peut pas être envoyé. Les portages restent sur leur console.
+de = Das lässt sich nicht senden. Ports bleiben auf ihrem Handheld.
+ja = これは送れません。移植ゲームはその本体に残ります。
+it = Questo non si può inviare. I port restano sulla loro console.
+vi = Mục này không gửi được. Bản port ở lại trên máy của nó.
+ko = 이건 보낼 수 없어요. 포트 게임은 원래 기기에 남아요.
 
 [share.pick_no_files]
 note = Said when the player picks a game to send and its files could not be read from the card. Two short sentences; the second is the one ZyperOS uses everywhere for a card that did not read.
 en = This game's files could not be read. Check the card and try again.
+zh-Hans = 无法读取这个游戏的文件。请检查存储卡后重试。
+es = No se pudieron leer los archivos de este juego. Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = Não foi possível ler os arquivos deste jogo. Verifique o cartão e tente de novo.
+fr = Les fichiers de ce jeu sont illisibles. Vérifiez la carte et réessayez.
+de = Die Dateien dieses Spiels konnten nicht gelesen werden. Prüfe die Karte und versuche es erneut.
+ja = このゲームのファイルを読み取れませんでした。カードを確認して、もう一度お試しください。
+it = Impossibile leggere i file di questo gioco. Controlla la scheda e riprova.
+vi = Không đọc được tệp của trò chơi này. Hãy kiểm tra thẻ nhớ và thử lại.
+ko = 이 게임의 파일을 읽지 못했어요. 카드를 확인하고 다시 시도하세요.
 
 [share.send_to]
 note = The heading of the page that lists the handhelds near, to send the picked games to. Title Case.
@@ -614,15 +632,15 @@ ko = 주변에 Wi-Fi가 없어서 직접 만들었어요.
 [share.other_code]
 note = On the Receive page with its own network, under the four-digit code: what to do on the other handheld. "Send" as share.send. Ends with a period.
 en = On the other one: Share Games, Send, then this code.
-zh-Hans = 在另一台上：发送，然后输入这个代码。
-es = En la otra: Enviar y luego este código.
-pt-BR = No outro: Enviar e depois este código.
-fr = Sur l'autre : Envoyer, puis ce code.
-de = Auf dem anderen: Senden, dann dieser Code.
-ja = もう一台で：送る、そしてこのコード。
-it = Sull'altra: Invia, poi questo codice.
-vi = Trên máy kia: Gửi, rồi nhập mã này.
-ko = 다른 기기에서 보내기를 선택하고 이 코드를 입력하세요.
+zh-Hans = 在另一台上：分享游戏，发送，然后输入这个代码。
+es = En la otra: Compartir juegos, Enviar y luego este código.
+pt-BR = No outro: Compartilhar jogos, Enviar e depois este código.
+fr = Sur l'autre : Partage de jeux, Envoyer, puis ce code.
+de = Auf dem anderen: Spiele teilen, Senden, dann dieser Code.
+ja = もう一台で：ゲーム共有、送る、そしてこのコード。
+it = Sull'altra: Condividi giochi, Invia, poi questo codice.
+vi = Trên máy kia: Chia sẻ trò chơi, Gửi, rồi nhập mã này.
+ko = 다른 기기에서 게임 공유 > 보내기를 선택하고 이 코드를 입력하세요.
 
 [share.own_starting]
 note = The large line of the Receive page while its own Wi-Fi network starts. No period.
@@ -640,15 +658,15 @@ ko = 자체 네트워크 만드는 중
 [share.own_failed]
 note = Said when the Receive page could not start its own Wi-Fi network. One sentence.
 en = The Wi-Fi network did not start. Try again.
-zh-Hans = 自己的网络未能启动。
-es = Su propia red no se inició.
-pt-BR = A rede própria não iniciou.
-fr = Son réseau n'a pas démarré.
-de = Das eigene Netz ist nicht gestartet.
-ja = 独自のネットワークを起動できませんでした。
-it = La sua rete non si è avviata.
-vi = Không tạo được mạng riêng.
-ko = 자체 네트워크를 시작하지 못했어요.
+zh-Hans = Wi-Fi 网络未能启动。请重试。
+es = La red Wi-Fi no se inició. Inténtalo de nuevo.
+pt-BR = A rede Wi-Fi não iniciou. Tente de novo.
+fr = Le réseau Wi-Fi n'a pas démarré. Réessayez.
+de = Das WLAN-Netz ist nicht gestartet. Versuche es erneut.
+ja = Wi-Fi ネットワークを起動できませんでした。もう一度お試しください。
+it = La rete Wi-Fi non si è avviata. Riprova.
+vi = Không tạo được mạng Wi-Fi. Hãy thử lại.
+ko = Wi-Fi 네트워크를 시작하지 못했어요. 다시 시도하세요.
 
 [share.offer_heading]
 note = The heading of the offer's page on the receiving handheld, over its home: %s is the name of the handheld that sends.
@@ -1365,14 +1383,14 @@ ko = 게임 %d개 도착: %s
 [share.wifi_first]
 note = Said when Send or Receive needs a Wi-Fi network and the handheld is on none and cannot make its own. One sentence.
 en = Connect both handhelds to Wi-Fi first.
-zh-Hans = 请先让两台掌机都连接 Wi-Fi 网络。
-es = Primero conecta ambas consolas a una red Wi-Fi.
-pt-BR = Primeiro conecte os dois portáteis a uma rede Wi-Fi.
-fr = Connectez d'abord les deux consoles à un réseau Wi-Fi.
-de = Verbinde zuerst beide Handhelds mit einem WLAN.
+zh-Hans = 请先让两台掌机都连接 Wi-Fi。
+es = Conecta ambas consolas al Wi-Fi primero.
+pt-BR = Conecte os dois portáteis ao Wi-Fi primeiro.
+fr = Connectez d'abord les deux consoles au Wi-Fi.
+de = Verbinde zuerst beide Handhelds mit dem WLAN.
 ja = 先に両方の本体を Wi-Fi に接続してください。
-it = Prima connetti entrambe le console a una rete Wi-Fi.
-vi = Hãy cho cả hai máy vào mạng Wi-Fi trước.
+it = Connetti prima entrambe le console al Wi-Fi.
+vi = Hãy kết nối Wi-Fi cho cả hai máy trước.
 ko = 먼저 두 기기를 Wi-Fi에 연결하세요.
 
 [share.busy_transfer]
@@ -1591,15 +1609,15 @@ ko = 보낼 수 없는 항목이 있어요. ZyperOS 자체 폴더와 숨김 파�
 [share.no_name]
 note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. One sentence.
 en = One name here does not work on the other card. Rename that file, then send again.
-zh-Hans = 这里有个名称是对方存储卡无法保存的。
-es = Hay un nombre que la otra tarjeta no puede guardar.
-pt-BR = Há um nome que o outro cartão não aceita.
-fr = L'autre carte ne peut pas garder un des noms.
-de = Einen Namen hier kann die andere Karte nicht speichern.
-ja = 相手のカードで使えない名前があります。
-it = Un nome qui non può stare sull'altra scheda.
-vi = Có tên mà thẻ kia không lưu được.
-ko = 상대 카드에 저장할 수 없는 이름이 있어요.
+zh-Hans = 这里有个名称在对方存储卡上无法使用。请重命名那个文件，然后重新发送。
+es = Hay un nombre que no sirve en la otra tarjeta. Renombra ese archivo y envía de nuevo.
+pt-BR = Há um nome que não funciona no outro cartão. Renomeie esse arquivo e envie de novo.
+fr = Un des noms ne va pas sur l'autre carte. Renommez ce fichier, puis renvoyez.
+de = Ein Name hier geht auf der anderen Karte nicht. Benenne die Datei um und sende erneut.
+ja = 相手のカードで使えない名前があります。そのファイルの名前を変更して、もう一度送ってください。
+it = Un nome qui non va bene sull'altra scheda. Rinomina quel file, poi invia di nuovo.
+vi = Có một tên không dùng được trên thẻ kia. Hãy đổi tên tệp đó, rồi gửi lại.
+ko = 상대 카드에서 쓸 수 없는 이름이 있어요. 그 파일의 이름을 바꾼 뒤 다시 보내세요.
 
 [share.no_twice]
 note = Said when two of the files or folders to send would land on one name on the other handheld. Two short sentences.
@@ -1630,25 +1648,25 @@ ko = 한 번에 최대 항목 %d개, 파일 %d개까지 보낼 수 있어요.
 [share.no_empty]
 note = Said when the folders picked to send have no file in them. One sentence.
 en = These folders are empty. There is nothing to send.
-zh-Hans = 里面没有文件。
-es = No hay ningún archivo en ellas.
-pt-BR = Não há nenhum arquivo nelas.
-fr = Ils ne contiennent aucun fichier.
-de = Darin ist keine Datei.
-ja = 中にファイルがありません。
-it = Non contengono file.
-vi = Bên trong không có tệp nào.
-ko = 안에 파일이 없어요.
+zh-Hans = 这些文件夹是空的。没有可发送的内容。
+es = Estas carpetas están vacías. No hay nada que enviar.
+pt-BR = Estas pastas estão vazias. Não há nada para enviar.
+fr = Ces dossiers sont vides. Il n'y a rien à envoyer.
+de = Diese Ordner sind leer. Es gibt nichts zu senden.
+ja = これらのフォルダは空です。送るものがありません。
+it = Queste cartelle sono vuote. Non c'è niente da inviare.
+vi = Các thư mục này trống. Không có gì để gửi.
+ko = 이 폴더들은 비어 있어요. 보낼 것이 없어요.
 
 [share.no_read]
 note = Said when a folder picked to send could not be read. One sentence.
 en = A folder could not be read. Check the card and try again.
-zh-Hans = 有个文件夹无法读取。
-es = No se pudo leer una carpeta.
-pt-BR = Não foi possível ler uma pasta.
-fr = Un dossier est illisible.
-de = Ein Ordner konnte nicht gelesen werden.
-ja = 読み取れないフォルダがあります。
-it = Impossibile leggere una cartella.
-vi = Không đọc được một thư mục.
-ko = 폴더를 읽지 못했어요.
+zh-Hans = 有个文件夹无法读取。请检查存储卡后重试。
+es = No se pudo leer una carpeta. Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = Não foi possível ler uma pasta. Verifique o cartão e tente de novo.
+fr = Un dossier est illisible. Vérifiez la carte et réessayez.
+de = Ein Ordner konnte nicht gelesen werden. Prüfe die Karte und versuche es erneut.
+ja = 読み取れないフォルダがあります。カードを確認して、もう一度お試しください。
+it = Impossibile leggere una cartella. Controlla la scheda e riprova.
+vi = Không đọc được một thư mục. Hãy kiểm tra thẻ nhớ và thử lại.
+ko = 폴더를 읽지 못했어요. 카드를 확인하고 다시 시도하세요.
