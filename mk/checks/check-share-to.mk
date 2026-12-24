@@ -3,7 +3,7 @@ CHECKS += check-share-to
 #| pass, and the cursor stays on its handheld when one leaves or comes over it on this network and
 #| when a scan sorts the networks handhelds made of their own; a handheld is its row by the way to
 #| it (its address here, its network's BSSID or name), never by its name alone; and the row it was
-#| on where its handheld is gone
+#| on where its handheld is gone; and nobody found is long from ten seconds on
 
 check-share-to: build-native/sharetarget-check
 	@./build-native/sharetarget-check

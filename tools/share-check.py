@@ -377,11 +377,12 @@ class Liar:
     connection that broke in the middle leaves it. `kept` is what it says it
     holds of a file (GET /api/upload), and `door` the port it says it opened,
     from the one it did; with `breaks` a file sent to it gets no answer, the
-    connection ended. What the sender asked of it is in `asked`: the
+    connection ended. `lists` is what it answers the offer's list. What the
+    sender asked of it is in `asked`: the
     method, the path and the body of each request"""
 
     def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p, breaks=False,
-                 refuses=0, name='Liar'):
+                 refuses=0, name='Liar', lists=200):
         liar = self
         self.answer, self.asked, self.asks, self.door = answer, [], 0, door
 
@@ -400,6 +401,8 @@ class Liar:
                     liar.asks += 1
                     said = liar.answer(liar)
                     self.reply(200, *(said if isinstance(said, tuple) else (said,)))
+                elif self.path == '/share/offer':
+                    self.reply(lists, 'ok\n' if lists == 200 else 'not a list of games')
                 elif self.path.startswith('/api/upload') and self.command == 'GET':
                     self.reply(refuses or 200, kept)
                 elif self.command == 'PUT' and breaks:
@@ -745,20 +748,29 @@ def plain_cases(base):
             ('a file with no item or game', [f('music', 'Album/x.mp3')]),
             ('more items than an offer holds', [l for i in range(49) for l in (f'item\tmusic\t{i}.mp3\tfile', f('music', f'{i}.mp3'))]),
             ('more files than an offer holds', ['item\tmusic\tAlbum\tfolder'] + [f('music', f'Album/{i}.mp3') for i in range(1025)])):
+        # What it says of this offer from here on, not of the one before
+        serve.until(lambda l, b: l == 'stage\topening', 5)
         got = forger.post(lines)
         check(got == 400, f'{what} is refused, the list whole: {got}')
         if got == 200:
-            # Taken: that offer is over, and the next list gets one of its own
             serve.say('close')
+        # A refused list ends its offer at once, well inside the ten seconds
+        # one that names a list and never sends it is given: the handheld
+        # answers who is there and takes the next offer
+        at = time.time()
+        there = serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 5) is not None
+        if got == 400 and what == 'a root that is the launcher':
+            check(there, f'and that offer is over at once: {time.time() - at:.1f} s')
+        if not there:
             serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 10)
-            forger = Forger(env)
+        forger = Forger(env)
     check(quiet(b) == before and not (b / 'ZyperOS').exists(), 'and nothing was made on the card for any of them')
     # One it takes, to know the door was open all along; then what it would
     # write is asked of the server itself
     got = forger.post(['item\tcard\tTrip Photos\tfolder', f('card', 'Trip Photos/day 1/a.png'),
                        'item\tmusic\tNight Drive\tfolder', f('music', 'Night Drive/09 New.flac'),
                        'item\tcard\tsub/Trip Photos\tfolder', f('card', 'sub/Trip Photos/day 1/a.png')])
-    check(got == 200, f'a list as a sender makes them is taken: {got}')
+    check(got == 200, f'a list as a sender makes them, right after one refused, is taken: {got}')
     asked(serve)
     serve.say('take')
     ans = ''
@@ -1565,7 +1577,7 @@ def peer_cases(base):
         said += more
     second.close()
     ans = forger.answer()
-    check(got == 200 and 'put\t0\treceived/Fine.txt' in first and b' 400 ' in said.split(b'\r\n')[0] and ans == first,
+    check(got == 200 and 'put\t0\treceived/Fine.txt' in first and b' 409 ' in said.split(b'\r\n')[0] and ans == first,
           f"it is refused, and what the player took stays what it was: {said.split(chr(13).encode())[0]}, {ans.splitlines()[:1]}, "
           f"{[l for l in ans.splitlines() if l.startswith('put')]}")
     serve.stop()
@@ -1677,16 +1689,28 @@ def liar_cases(base):
     send.stop()
     liar.stop()
 
+    print('a receiver of another version, which refuses the list:')
+    a, liar, send, end = lied_to(base, 'liarlist', ['lumen'], lambda liar: 'no\n', lists=400)
+    why = [l for l in send.all if l.startswith('why\t')]
+    check(end == 'end\tfailed' and why == ['why\trefused'] and not liar.asks,
+          f'the send ends refused, which is not no answer: {end}, {why}')
+    send.stop()
+    liar.stop()
+
     print('a receiver of a name longer than its room, whose answer is no word of it:')
     a, liar, send, end = lied_to(base, 'liarname', ['lumen'], lambda liar: 'maybe\n', name='あ' * 9)
     check('near\t' + 'あ' * 7 + '\t127.0.0.1' in send.all, f"its name is cut at a whole character: {[l for l in send.all if l.startswith('near')]}")
-    check(end == 'end\tfailed' and not liar.files(), f'and the send ends, nothing sent: {end}')
+    why = [l for l in send.all if l.startswith('why\t')]
+    check(end == 'end\tfailed' and why == ['why\trefused'] and not liar.files(),
+          f'and the send ends, nothing sent, by the versions and not by no answer: {end}, {why}')
     send.stop()
     liar.stop()
 
     print('a receiver whose door is no port:')
     a, liar, send, end = lied_to(base, 'liardoor', ['lumen'], lambda liar: 'no\n', door=lambda p: p + 65536)
-    check(end == 'end\tfailed' and not liar.asked, f'it is not opened at another one: {end}, {len(liar.asked)} requests')
+    why = [l for l in send.all if l.startswith('why\t')]
+    check(end == 'end\tfailed' and why == ['why\tno-answer'] and not liar.asked,
+          f'it is not opened at another one, and that is no answer: {end}, {why}, {len(liar.asked)} requests')
     send.stop()
     liar.stop()
 
@@ -1794,7 +1818,7 @@ def main():
             check(curl('-b', str(jar), '-X', 'POST', f"{origin}/api/delete?p=roms") == '403', 'no delete')
             check(curl(f'{origin}/') in ('401', '403') and curl('-b', str(jar), f'{origin}/') == '403',
                   "no File Transfer page")
-            check(curl('-X', 'POST', '--data-binary', 'x', f'{origin}/share/offer') in ('400', '403'),
+            check(curl('-X', 'POST', '--data-binary', 'x', f'{origin}/share/offer') in ('409', '403'),
                   'no second offer on it')
             # A break in the middle of the big file: it goes on from the byte kept
             time.sleep(1.0)

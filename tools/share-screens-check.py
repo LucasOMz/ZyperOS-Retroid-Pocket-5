@@ -39,6 +39,9 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     To opens and before a folder beside it is read;
   - X on Send To opens Details, a row for each game or item that goes with
     its size; B and X go back to the same handheld, which was asked nothing;
+  - with nobody found for ten seconds Send To says which version the other
+    one needs, and one that answers and refuses the list has another
+    version, not no answer;
   - the size of what goes is counted while Send To is up, never before it.
 
 Every wait is for an event, never a time or a count of frames
@@ -439,6 +442,7 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
         check('share: --share-send-app: ' not in w.text(), 'the flow is not over while its page is up')
         w.press('b')
         check(app_ends(w, 'sent'), 'B: the end is sent')
+        check(VERSION not in w.drawn(), 'and with a handheld found nothing said of versions')
         check(items_same(a, b, sc), "they are in the other card's Received byte for byte")
         check(dw.until(lambda: w.at('systems') or w.proc.poll() is not None) and w.at('systems'), 'the home again')
     finally:
@@ -501,6 +505,45 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
         stop(w, sock)
 
 
+VERSION = 'The other handheld needs ZyperOS 1.1.3 or newer.'
+
+
+def finds_nobody(binary, tmp, rs, desk, sc, shots):
+    """A handheld with no Share Games never answers, and one of another
+    version answers and refuses the list"""
+    print('Send To with nobody to find, then one of another version:')
+    a = tmp / 'nobody'
+    launcher_card(a, rs, desk)
+    sc.put(a / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    items_card(a, sc)
+    paths = tmp / 'nobody.txt'
+    paths.write_text(f"{a / 'notes.txt'}\n")
+    port = sc.free_port()
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', ZYPEROS_SHARE_PORT=str(port)),
+                    tmp, 'nobody', ['--share-send', str(paths)])
+    liar = None
+    try:
+        # Ten seconds alone is check-share-to's to hold; here the page says
+        # so in the end and not from its first frame
+        said(w, lambda d: d == 'Looking for a handheld', 'it looks')
+        check(VERSION not in w.drawn(), 'with no word of versions as it begins')
+        said(w, lambda d: d == VERSION, f'after ten seconds with nobody: {VERSION}')
+        shot(w, shots, 'looking-version')
+        liar = sc.Liar(port, lambda liar: 'no\n', name='Brick 0C11', lists=400)
+        check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              'one comes: it is on the list')
+        w.press('a')
+        said(w, lambda d: d.startswith('Brick 0C11 has another'), 'A: it refuses the list, and the page says that its version is another')
+        shot(w, shots, 'refused-version')
+        check(not any('did not answer' in d for d in w.drawn()), 'never that it did not answer')
+        check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              'then the list again')
+    finally:
+        stop(w, sock)
+        if liar:
+            liar.stop()
+
+
 def receives_files(binary, tmp, rs, desk, sc, shots):
     print('the launcher receives a folder and a file from another handheld:')
     a, b = tmp / 'files-from', tmp / 'files-to'
@@ -558,6 +601,7 @@ def main():
     page(binary, tmp, rs, desk, sc, shots)
     sends_files(binary, tmp, rs, desk, sc, shots)
     sends_from_app(binary, tmp, rs, desk, sc, shots)
+    finds_nobody(binary, tmp, rs, desk, sc, shots)
     receives_files(binary, tmp, rs, desk, sc, shots)
     if fails:
         print(f'check-share-screens: {len(fails)} failed (logs in {tmp})')

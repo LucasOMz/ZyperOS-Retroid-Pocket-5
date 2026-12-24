@@ -89,13 +89,27 @@ static void gone_or_none(void)
 	CHECK(share_target_sel(one, 1, 3, NULL) == 0);
 }
 
+/* Looking with nobody found: the line about the other one's version comes
+ * at ten seconds, on a clock that can go round */
+static void looked_long(void)
+{
+	CHECK(!share_look_late(5000u, 5000u));
+	CHECK(!share_look_late(5000u, 14000u));
+	CHECK(!share_look_late(5000u, 14999u));
+	CHECK(share_look_late(5000u, 15000u));
+	CHECK(share_look_late(5000u, 90000u));
+	CHECK(!share_look_late(0xfffffff0u, 0x100u));
+	CHECK(share_look_late(0xfffffff0u, 0x2710u));
+}
+
 int main(void)
 {
 	this_network();
 	own_networks();
 	not_by_name();
 	gone_or_none();
+	looked_long();
 	if (fails) printf("check-share-to: %d FAILED\n", fails);
-	else printf("check-share-to: the cursor on Send To stays on its handheld\n");
+	else printf("check-share-to: the cursor on Send To stays on its handheld, and ten seconds alone is long\n");
 	return fails != 0;
 }
