@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The pads and keyboards plugged into the handheld, for a game
+ * (diatom_port_usb): found, read and let go of by ZyperOS's own reader, the
+ * one its screens use (src/device/outread.c), so a pad has the same buttons
+ * over a game as on the shelf. Here its left stick stays a stick: whether it
+ * is the d-pad too is the host's (RUN lstick=dpad), as the handheld's own is.
+ *
+ * Included whole, as the reader is, by no other file of Diatom's; the
+ * handhelds' ports (port/pixel2.mk, port/brick.mk) link it and call the
+ * three below beside their own keys. */
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "padmap.h"
+#include "usbpad.h"
+#include "../../src/device/evcode_linux.h"
+#include "../../src/outpad.c"
+#include "../../src/stickpad.c"
+#include "../../src/device/outread.c"
+
+static diatom_usb g_usb;
+static uint32_t   g_level_held, g_level_pressed;
+
+/* A button's edge. MENU, the d-pad and the rest are the host's; the level
+ * keys are volume and brightness, as the handheld's own */
+static void usb_say(void *ctx, in_button b, bool down)
+{
+	const int btn = padmap_btn(b);
+	const uint32_t level = padmap_level(b);
+
+	(void)ctx;
+	if (btn >= 0) {
+		if (down) {
+			g_usb.held    |= DIATOM_BIT(btn);
+			g_usb.pressed |= DIATOM_BIT(btn);
+		} else {
+			g_usb.held &= ~DIATOM_BIT(btn);
+		}
+	}
+	if (down) {
+		g_level_held    |= level;
+		g_level_pressed |= level;
+	} else {
+		g_level_held &= ~level;
+	}
+}
+
+void usbpad_poll(void)
+{
+	if (!outdev_started) {
+		outdev.sticks = true;
+		outdev_start();
+	}
+	outdev_plugs();
+	g_usb.pressed = 0;
+	outdev_read(usb_say, NULL);
+	outpad_sticks(&outdev, g_usb.axes);
+}
+
+void usbpad_reset(void)
+{
+	if (!outdev_started) return;
+	outdev_flush();
+	memset(&g_usb, 0, sizeof g_usb);
+	g_level_held = g_level_pressed = 0;
+}
+
+uint32_t usbpad_level_keys(void)
+{
+	const uint32_t out = g_level_held | g_level_pressed;
+
+	g_level_pressed = 0;
+	return out;
+}
+
+bool diatom_port_usb(diatom_usb *u)
+{
+	*u = g_usb;
+	return outdev_there(OUTPAD_PAD) || outdev_there(OUTPAD_KEYS);
+}

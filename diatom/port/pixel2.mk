@@ -11,7 +11,8 @@ PIXEL2_PKGS := sdl2 egl glesv2 gbm libdrm
 # motor, through the joypad's force feedback (port/rumble_evdev.c); the
 # display's gamma table, emptied (port/panelgamma.c); the FPS readout,
 # ZyperOS's own drawing of it too (port/hud.c)
-SRC += port/osdbar.c port/themefile.c port/rumble_evdev.c port/panelgamma.c port/hud.c
+# and the pads plugged into it (port/usbpad.c)
+SRC += port/osdbar.c port/themefile.c port/rumble_evdev.c port/panelgamma.c port/hud.c port/usbpad.c
 # Vulkan cores (src/vkhw.c, port/vk_gpu.h): the PSP's on PanVK where the
 # port says so (RK_VULKAN); Vulkan's headers from the device system's, its
 # loader opened only when a core asks

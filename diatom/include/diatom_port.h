@@ -489,6 +489,19 @@ bool diatom_port_input_sticks_pushed(void);
  * and diatom_port_input_reset clears it. */
 uint32_t diatom_port_input_pressed(void);
 
+/* The pads and keyboards plugged into the handheld (a USB pad), apart from
+ * its own buttons, so the host can have them play as player 1 with the
+ * handheld or as player 2 (env.c). */
+typedef struct {
+	uint32_t held;       /* DIATOM_BIT, as diatom_port_input_state has them */
+	uint32_t pressed;    /* went down during the last poll, a tap too */
+	int16_t  axes[4];    /* as diatom_port_input_axes, 0 with no stick */
+} diatom_usb;
+
+/* All of them together, as the last poll left them. False, and all 0, with
+ * nothing plugged in or on a port that reads none. */
+bool diatom_port_usb(diatom_usb *u);
+
 /* Where the player's MENU Button is not the handheld's own MENU key
  * (ZyperOS's src/menubutton.h): `also`, the buttons (DIATOM_BIT) that are
  * MENU too (R3 or L3, 0 for none), said at each game's start; and `held`,

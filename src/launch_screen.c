@@ -1224,7 +1224,7 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	 * its own, while Left Stick as D-pad is on for the game: its own,
 	 * its system's, or the old MENU row's (src/lstick.h) */
 	{
-		const char *ls = lstick_run_key(s, lstick_here(plat_profile()), lstick_scope(s->tag, romfile));
+		const char *ls = lstick_run_key(s, lstick_scope(s->tag, romfile));
 
 		if (ls[0] && strlen(keys) + strlen(ls) + 2 <= sizeof keys)
 			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",

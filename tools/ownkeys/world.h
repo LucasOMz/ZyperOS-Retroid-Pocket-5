@@ -45,6 +45,8 @@ static const w_dev w_devs[W_COUNT] = {
 /* eventN is w_devs[w_at[N]], the folder listed in the same order */
 static int  w_at[W_COUNT];
 static bool w_there[W_COUNT], w_open[W_COUNT], w_grab[W_COUNT];
+/* Pulled out and put back since it was opened: that file is dead, the node is there */
+static bool w_stale[W_COUNT];
 static int  w_opens;
 static struct input_event w_q[W_COUNT][32];
 static int  w_qn[W_COUNT];
@@ -71,7 +73,7 @@ static void w_set(int first)
 	for (i = 0; i < W_COUNT; i++) {
 		w_at[i] = (first ? out_first : out_last)[i];
 		w_there[i] = true;
-		w_open[i] = w_grab[i] = false;
+		w_open[i] = w_grab[i] = w_stale[i] = false;
 		w_qn[i] = 0;
 	}
 	w_opens = 0;
@@ -87,6 +89,7 @@ static int w_openf(const char *path, int flags, ...)
 		return -1;
 	}
 	w_open[w_at[n]] = true;
+	w_stale[w_at[n]] = false;
 	w_opens++;
 	return FD(w_at[n]);
 }
@@ -112,6 +115,7 @@ static int w_ioctl(int fd, unsigned long req, ...)
 	int i;
 
 	if (fd < W_FD || fd >= W_FD + W_COUNT) { errno = EBADF; return -1; }
+	if (w_stale[fd - W_FD] || !w_there[fd - W_FD]) { errno = ENODEV; return -1; }
 	d = &w_devs[fd - W_FD];
 	va_start(ap, req);
 	if (what == 0x102) {
@@ -161,7 +165,7 @@ static ssize_t w_read(int fd, void *to, size_t len)
 	size_t n;
 
 	if (fd == W_WATCH) return w_plugs(to, len);
-	if (dev < 0 || dev >= W_COUNT || !w_there[dev]) { errno = ENODEV; return -1; }
+	if (dev < 0 || dev >= W_COUNT || !w_there[dev] || w_stale[dev]) { errno = ENODEV; return -1; }
 	n = len / sizeof w_q[0][0];
 	if ((int)n > w_qn[dev]) n = (size_t)w_qn[dev];
 	if (!n) { errno = EAGAIN; return -1; }

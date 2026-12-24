@@ -27,6 +27,7 @@
 #include "idle.h"
 #include "osdbar.h"
 #include "pkcopy.h"
+#include "pkusb.h"
 #include "pkhot.h"
 #include "pkkeys.h"
 #include "portmenu.h"
@@ -254,6 +255,19 @@ static void pc_pad_gone(void) { pc_gone++; }
 static int pc_poll(long now, int pad) { (void)now; (void)pad; pc_polls++; return -1; }
 static int pc_poll_fd(void) { return -1; }
 static void pc_ff(void) { pc_ffs++; }
+/* What is plugged in (usb_*, src/device/outread.c, outside the extracted
+ * code: tools/ownkeys-check.py runs that): asked once a pass, and an event of
+ * the joypad it covers goes nowhere */
+#define OUTDEV_FDS 9
+static int usb_reads, usb_covers = -1;
+static pkusb USB;
+static nfds_t outdev_fds(struct pollfd *p) { (void)p; return 0; }
+static bool usb_own(const struct input_event *e) { return e->type != EV_KEY || e->code != usb_covers; }
+static void usb_read(pk_key *keys, int *nk, bool *unreliable, int64_t us)
+{
+	(void)keys; (void)nk; (void)unreliable; (void)us;
+	usb_reads++;
+}
 /* Developer SSH over the port (tools/pkssh.c, outside the extracted code):
  * nothing to look at. The TERM flag is set by the menu over a port still
  * starting's TERM case alone (menu_waiting_checks), and cleared after it. */
@@ -626,6 +640,8 @@ static void reset(void)
 	vpad_held = vpad_home = false; vpad_wait = -1; vpad_polls = vpad_resyncs = vpad_gone = vpad_events = 0;
 	vpad_axes = vpad_axis_code = vpad_axis_value = 0;
 	pc_wait = -1; pc_polls = pc_resyncs = pc_gone = pc_events = pc_ffs = 0;
+	usb_reads = 0; usb_covers = -1;
+	memset(&USB, 0, sizeof USB);
 	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false;
 	memset(has_menu, 0, sizeof has_menu); memset(has_vol, 0, sizeof has_vol);
 	memset(dropped, 0, sizeof dropped); memset(resync, 0, sizeof resync);
@@ -1317,6 +1333,7 @@ int main(void)
 	   pc_codes[1] == SYN_REPORT && pc_types[2] == EV_ABS && pc_codes[2] == 1,
 	   "the joypad's every event reaches the port's pad as read, reports too, and only the joypad's");
 	ck(pc_polls == 1, "each pass asks the port's pad for its turn");
+	ck(usb_reads == 1, "and reads what is plugged in");
 	reset(); n = 1; has_menu[0] = true; limit = 2;
 	put(0, 900000, EV_SYN, SYN_DROPPED, 0); put(0, 900001, EV_KEY, PKHOT_BTN_SOUTH, 1);
 	put(0, 900002, EV_SYN, SYN_REPORT, 0);

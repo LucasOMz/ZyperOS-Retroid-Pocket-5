@@ -47,6 +47,8 @@ PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; retur
 
 /* portkeys empties a stopped program's input queues after the menu over it */
 PLAT_DEFAULT void plat_input_alone(void) { }
+/* No pad plugged in is read */
+PLAT_DEFAULT int plat_usb_pad(void) { return -1; }
 
 /* ---- the sticks: none to calibrate ---- */
 

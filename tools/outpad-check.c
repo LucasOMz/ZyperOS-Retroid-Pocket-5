@@ -165,6 +165,23 @@ static void pads(void)
 	outpad_gone(&o, n, say, &s);
 	CK(none(&s) && s.ups[IN_ACCEPT] == 1, "let go as the last is unplugged");
 
+	/* Two keys of a keyboard that are one button */
+	{
+		keys kb = { { 0 } };
+
+		key(&kb, EVC_KEY_ENTER);
+		key(&kb, EVC_KEY_KPENTER);
+		i = outpad_add(&o, kb.k, LONGS, 1);
+		memset(&s, 0, sizeof s);
+		outpad_event(&o, i, EVC_EV_KEY, EVC_KEY_ENTER, 1, say, &s);
+		outpad_event(&o, i, EVC_EV_KEY, EVC_KEY_KPENTER, 1, say, &s);
+		outpad_event(&o, i, EVC_EV_KEY, EVC_KEY_ENTER, 0, say, &s);
+		CK(s.down[IN_START], "START held by the keypad's Enter yet");
+		outpad_event(&o, i, EVC_EV_KEY, EVC_KEY_KPENTER, 0, say, &s);
+		CK(none(&s) && s.downs[IN_START] == 1, "both Enters let go");
+		outpad_gone(&o, i, say, &s);
+	}
+
 	/* A joystick with numbers for buttons is not taken */
 	key(&j, 0x120);
 	CK(outpad_add(&o, j.k, LONGS, 1) == -1, "a joystick with no A");
@@ -257,6 +274,93 @@ static void typing(void)
 	CK(!outpad_text_take(&o, t, sizeof t), "a flush throws the text away");
 }
 
+/* The right stick and the triggers told apart by where they rest, and the
+ * sticks as a game takes them */
+static void sticks(void)
+{
+	outpads o;
+	seen s;
+	int16_t ax[4];
+	keys k = pad_keys(false), raw = { { 0 } };
+	int i, c;
+
+	/* Xbox: RX and RY the stick */
+	memset(&o, 0, sizeof o);
+	memset(&s, 0, sizeof s);
+	o.sticks = true;
+	CK(!outpad_sticks(&o, ax), "no pad, no sticks");
+	i = xbox(&o);
+	outpad_axis(&o, i, EVC_ABS_RX, 0, -32768, 32767, 128);
+	outpad_axis(&o, i, EVC_ABS_RY, 0, -32768, 32767, 128);
+	axis(&o, i, EVC_ABS_X, 2000, &s);
+	CK(outpad_sticks(&o, ax) && !ax[0] && !ax[1] && !ax[2] && !ax[3], "a stick a little off its middle");
+	axis(&o, i, EVC_ABS_X, -32768, &s);
+	axis(&o, i, EVC_ABS_RY, 32767, &s);
+	outpad_sticks(&o, ax);
+	CK(ax[0] == -0x7fff && !ax[1] && !ax[2] && ax[3] == 0x7fff, "both sticks to their ends: %d %d", ax[0], ax[3]);
+	CK(none(&s), "and no button of the d-pad");
+	axis(&o, i, EVC_ABS_Z, 1023, &s);
+	CK(s.down[IN_L2], "Z is L2");
+
+	/* Eight buttons, no trigger, the right stick on Z and RZ: an axis reads
+	 * 0 until the first report, which is not a push */
+	memset(&o, 0, sizeof o);
+	memset(&s, 0, sizeof s);
+	o.sticks = true;
+	i = outpad_add(&o, k.k, LONGS, 0x0079);
+	outpad_axis(&o, i, EVC_ABS_X, 0, 0, 255, 15);
+	outpad_axis(&o, i, EVC_ABS_Y, 0, 0, 255, 15);
+	outpad_axis(&o, i, EVC_ABS_Z, 0, 0, 255, 15);
+	outpad_axis(&o, i, EVC_ABS_RZ, 0, 0, 255, 15);
+	outpad_sticks(&o, ax);
+	CK(!ax[0] && !ax[1] && !ax[2] && !ax[3], "nothing pushed before the first report");
+	outpad_event(&o, i, EVC_EV_ABS, EVC_ABS_X, 128, say, &s);
+	outpad_event(&o, i, EVC_EV_ABS, EVC_ABS_Y, 127, say, &s);
+	outpad_event(&o, i, EVC_EV_ABS, EVC_ABS_Z, 128, say, &s);
+	axis(&o, i, EVC_ABS_RZ, 128, &s);
+	outpad_sticks(&o, ax);
+	CK(none(&s) && !ax[0] && !ax[1] && !ax[2] && !ax[3], "a right stick at rest is not L2 and R2");
+	axis(&o, i, EVC_ABS_Z, 255, &s);
+	outpad_sticks(&o, ax);
+	CK(none(&s) && ax[2] == 0x7fff, "Z is the right stick");
+
+	/* A DualSense by its report's order: the cross is A, its triggers' axes
+	 * are RX and RY and rest at 0, its right stick Z and RZ */
+	for (c = 0; c < 14; c++) key(&raw, EVC_BTN_SOUTH + c);
+	memset(&o, 0, sizeof o);
+	memset(&s, 0, sizeof s);
+	o.sticks = true;
+	i = outpad_add(&o, raw.k, LONGS, 0x054c);
+	for (c = 0; c < 6; c++) {
+		static const int all[] = { EVC_ABS_X, EVC_ABS_Y, EVC_ABS_Z, EVC_ABS_RZ, EVC_ABS_RX, EVC_ABS_RY };
+
+		outpad_axis(&o, i, all[c], c < 4 ? 128 : 0, 0, 255, 0);
+	}
+	axis(&o, i, EVC_ABS_RZ, 255, &s);
+	outpad_sticks(&o, ax);
+	CK(!ax[2] && ax[3] == 0x7fff, "its right stick: %d %d", ax[2], ax[3]);
+	{
+		static const in_button want[] = { IN_Y, IN_ACCEPT, IN_BACK, IN_X, IN_L1, IN_R1, IN_L2, IN_R2,
+		                                  IN_SELECT, IN_START, IN_L3, IN_R3, IN_MENU };
+
+		for (c = 0; c < 13; c++) tap(&o, i, EVC_BTN_SOUTH + c, &s, want[c], "a button by its number");
+	}
+	memset(&s, 0, sizeof s);
+	outpad_event(&o, i, EVC_EV_KEY, EVC_BTN_SOUTH + 13, 1, say, &s);
+	CK(none(&s), "the touchpad's click");
+
+	/* A range of all 32 bits */
+	memset(&o, 0, sizeof o);
+	memset(&s, 0, sizeof s);
+	i = outpad_add(&o, k.k, LONGS, 1);
+	outpad_axis(&o, i, EVC_ABS_X, 0, -2147483647 - 1, 2147483647, 0);
+	outpad_axis(&o, i, EVC_ABS_Y, 0, -2147483647 - 1, 2147483647, 0);
+	axis(&o, i, EVC_ABS_X, 1000, &s);
+	CK(none(&s), "a hair off the middle of a wide range");
+	axis(&o, i, EVC_ABS_X, 2147483647, &s);
+	CK(s.down[IN_RIGHT], "and its end");
+}
+
 static void s_hold(void *c, in_button b, bool d) { ((seen *)c)->down[b] = d; }
 static void s_press(void *c, in_button b) { ((seen *)c)->downs[b]++; }
 static void s_hand(void *c, in_button b, bool d) { (void)c; (void)b; (void)d; }
@@ -295,6 +399,7 @@ int main(void)
 {
 	pads();
 	typing();
+	sticks();
 	engine();
 	printf("check-outpad: %s, %d checks\n", fails ? "FAIL" : "PASS", checks);
 	return fails != 0;

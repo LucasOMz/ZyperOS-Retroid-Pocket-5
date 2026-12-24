@@ -2194,14 +2194,17 @@ its rows. A line too long for its place slides to show its end.
 On the Pixel 2, the R36S and its family, the G350, the Brick and the Brick
 Pro, a pad or a keyboard on the USB port moves the shelf and every menu
 beside the handheld's own buttons, from the moment it is plugged in. Pull it
-out with a button held, and the button is let go. In games and in ports it is
-not a player's pad yet: there the handheld's own buttons play.
+out with a button held, and the button is let go.
+
+In games it plays as player 1 together with the handheld's own buttons, its
+sticks as sticks where the game's system has them. It does the same in ports
+and PICO-8, a pad plugged in while they run too.
 
 - **Pads.** Xbox pads and the ones that speak their protocol, PlayStation's
   and most that call themselves a gamepad. **A** is the button with an A on
   it, on a Nintendo pad too, and the cross on PlayStation's. The left stick
-  is the d-pad, and the guide button is MENU. A Switch Pro Controller needs a
-  driver the Brick and the Brick Pro do not have.
+  is the d-pad on ZyperOS's screens, and the guide button is MENU, in games
+  and ports too. Two pads plugged in are one player.
 - **Keyboards.** The arrows move, **X** is A, **Z** is B, **S** is X, **A**
   is Y, **Q** and **W** are L1 and R1, **E** and **R** are L2 and R2,
   **Enter** is START, **Backspace** is SELECT, **Esc** is MENU, and **-** and
@@ -2209,6 +2212,13 @@ not a player's pad yet: there the handheld's own buttons play.
   keyboard is open, the letters, digits and symbols type there, as on a US
   keyboard: Enter is done, Backspace deletes, Escape cancels, and Left and
   Right move the cursor.
+  In games it plays with the same keys. A port reads the keyboard itself, so
+  there the keys are what the port makes of them.
+- **What does not work.** Pads over Bluetooth: USB only. A Switch Pro
+  Controller on the Brick and the Brick Pro, which have no driver for it. And
+  joysticks whose buttons have numbers and no names, since nothing says which
+  one is A. A few ports that cannot use ZyperOS's own pad look for the USB pad
+  by themselves, and may take it as a second one.
 - **POWER is the handheld's own.** Nothing plugged in turns it off or locks
   it, a keyboard's power key included.
 

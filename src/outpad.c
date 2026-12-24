@@ -25,6 +25,12 @@ static const row PAD[] = {
 	{ EVC_KEY_VOLUMEUP, IN_VOLUP },  { EVC_KEY_VOLUMEDOWN, IN_VOLDN },
 };
 
+/* A PlayStation pad's report, first button to last (the touchpad's click left
+ * out), from BTN_SOUTH on */
+static const signed char SONY_RAW[] = {
+	IN_Y, IN_ACCEPT, IN_BACK, IN_X, IN_L1, IN_R1, IN_L2, IN_R2, IN_SELECT, IN_START, IN_L3, IN_R3, IN_MENU,
+};
+
 /* src/device/keymap.h's, by the kernel's codes; P, its POWER, left out */
 static const row KEYS[] = {
 	{ EVC_KEY_LEFT, IN_LEFT },       { EVC_KEY_RIGHT, IN_RIGHT },
@@ -59,6 +65,7 @@ static const char SHIFTED[] = "  !@#$%^&*()_+  QWERTYUIOP{}  ASDFGHJKL:\"~ |ZXCV
 #define ROWS(t) (int)(sizeof (t) / sizeof (t)[0])
 #define BIT(b) ((uint64_t)1 << (b))
 #define VENDOR_NINTENDO 0x057e
+#define VENDOR_SONY     0x054c
 
 static bool has(const unsigned long *keys, int n, int code)
 {
@@ -77,13 +84,17 @@ int outpad_kind(const unsigned long *keys, int n)
 	return OUTPAD_NONE;
 }
 
-in_button outpad_button(int kind, bool nintendo, int code)
+in_button outpad_button(int kind, int layout, int code)
 {
 	const row *t = kind == OUTPAD_PAD ? PAD : KEYS;
 	const int n = kind == OUTPAD_PAD ? ROWS(PAD) : kind == OUTPAD_KEYS ? ROWS(KEYS) : 0;
 	int i;
 
-	if (kind == OUTPAD_PAD && nintendo) {
+	if (kind == OUTPAD_PAD && layout == OUTPAD_SONY_RAW && code >= EVC_BTN_SOUTH) {
+		code -= EVC_BTN_SOUTH;
+		return code < ROWS(SONY_RAW) ? (in_button)SONY_RAW[code] : IN_NONE;
+	}
+	if (kind == OUTPAD_PAD && layout == OUTPAD_NINTENDO) {
 		if (code == EVC_BTN_SOUTH) code = EVC_BTN_EAST;
 		else if (code == EVC_BTN_EAST) code = EVC_BTN_SOUTH;
 	}
@@ -136,8 +147,12 @@ int outpad_add(outpads *o, const unsigned long *keys, int n, unsigned vendor)
 		if (p->kind != OUTPAD_NONE) continue;
 		memset(p, 0, sizeof *p);
 		p->kind = kind;
-		p->nintendo = vendor == VENDOR_NINTENDO;
-		p->triggers = !has(keys, n, EVC_BTN_TL2);
+		/* BTN_C: Sony's own drivers name no such button, the generic one's
+		 * numbering does */
+		p->layout = vendor == VENDOR_NINTENDO ? OUTPAD_NINTENDO
+		          : vendor == VENDOR_SONY && has(keys, n, EVC_BTN_C) ? OUTPAD_SONY_RAW : OUTPAD_LETTERS;
+		p->trigger_keys = p->layout == OUTPAD_SONY_RAW || has(keys, n, EVC_BTN_TL2);
+		p->right = p->trig = -1;
 		return i;
 	}
 	return -1;
@@ -150,6 +165,8 @@ static int axis_of(int code)
 	case EVC_ABS_Y:     return OA_Y;
 	case EVC_ABS_Z:     return OA_Z;
 	case EVC_ABS_RZ:    return OA_RZ;
+	case EVC_ABS_RX:    return OA_RX;
+	case EVC_ABS_RY:    return OA_RY;
 	case EVC_ABS_HAT0X: return OA_HAT_X;
 	case EVC_ABS_HAT0Y: return OA_HAT_Y;
 	default:            return -1;
@@ -183,23 +200,56 @@ static void say_held(outpads *o, outpad_say say, void *ctx)
 		if ((now ^ was) & BIT(i)) say(ctx, (in_button)i, (now & BIT(i)) != 0);
 }
 
-/* A trigger as an axis alone, 0 at rest: held from half the way, let go
- * under a third, as a stick's push is (src/stickpad.h). An axis whose rest
- * is its middle is a pad's right stick, and holds nothing. */
-static bool trigger(const outpad *p, int a, bool was)
+/* Whether a pair of axes both rest at their low end, as triggers do and a
+ * stick's do not */
+static bool low(const outpad *p, int a)
 {
-	const int range = p->axis[a].max - p->axis[a].min, at = p->axis[a].value - p->axis[a].min;
+	int k;
 
-	return p->triggers && p->axis[a].known && p->axis[a].min == 0 &&
-	       (long)at * 100 >= (long)range * (was ? STICK_OFF_PCT : STICK_ON_PCT);
+	for (k = a; k < a + 2; k++)
+		if (((long)p->axis[k].value - p->axis[k].min) * 4 >= (long)p->axis[k].max - p->axis[k].min) return false;
+	return true;
 }
 
-static void axes_apply(outpad *p)
+/* The right stick and the triggers told apart, at the first report: RX, RY
+ * and Z, RZ by most drivers, the other way round by a PlayStation pad's
+ * report, and Z, RZ a right stick with no analog trigger at all on many */
+static void axes_named(outpad *p)
+{
+	const bool r = p->axis[OA_RX].known && p->axis[OA_RY].known;
+	const bool z = p->axis[OA_Z].known && p->axis[OA_RZ].known;
+
+	if (r && !(z && low(p, OA_RX))) {
+		p->right = OA_RX;
+		p->trig = z ? OA_Z : -1;
+	} else if (z && !low(p, OA_Z)) {
+		p->right = OA_Z;
+		p->trig = r ? OA_RX : -1;
+	} else {
+		p->right = -1;
+		p->trig = z ? OA_Z : -1;
+	}
+	p->reported = true;
+}
+
+/* A trigger as an axis alone: held from half the way, let go under a third,
+ * as a stick's push is (src/stickpad.h) */
+static bool trigger(const outpad *p, int k, bool was)
+{
+	const int a = p->trig + k;
+
+	if (p->trigger_keys || p->trig < 0) return false;
+	return ((long)p->axis[a].value - p->axis[a].min) * 100 >=
+	       ((long)p->axis[a].max - p->axis[a].min) * (was ? STICK_OFF_PCT : STICK_ON_PCT);
+}
+
+static void axes_apply(outpad *p, bool sticks)
 {
 	uint64_t now = 0;
 	int k;
 
-	if (p->axis[OA_X].known && p->axis[OA_Y].known) {
+	if (!p->reported) axes_named(p);
+	if (!sticks && p->axis[OA_X].known && p->axis[OA_Y].known) {
 		int rx, ry, x, y;
 
 		x = stickpad_centred(p->axis[OA_X].value, p->axis[OA_X].min, p->axis[OA_X].max, p->axis[OA_X].flat, &rx);
@@ -220,15 +270,22 @@ static void axes_apply(outpad *p)
 		if (p->axis[OA_HAT_Y].value < 0) now |= BIT(IN_UP);
 		if (p->axis[OA_HAT_Y].value > 0) now |= BIT(IN_DOWN);
 	}
-	if (trigger(p, OA_Z, (p->axes & BIT(IN_L2)) != 0)) now |= BIT(IN_L2);
-	if (trigger(p, OA_RZ, (p->axes & BIT(IN_R2)) != 0)) now |= BIT(IN_R2);
+	if (trigger(p, 0, (p->axes & BIT(IN_L2)) != 0)) now |= BIT(IN_L2);
+	if (trigger(p, 1, (p->axes & BIT(IN_R2)) != 0)) now |= BIT(IN_R2);
 	p->axes = now;
+}
+
+/* One key less on a button: let go with the last */
+static void key_up(outpad *p, in_button b)
+{
+	if (p->down[b]) p->down[b]--;
+	if (!p->down[b]) p->keys &= ~BIT(b);
 }
 
 void outpad_event(outpads *o, int i, int type, int code, int value, outpad_say say, void *ctx)
 {
 	outpad *p = &o->p[i];
-	in_button b;
+	in_button b, as_text = IN_NONE;
 
 	if (p->kind == OUTPAD_NONE) return;
 	if (type == EVC_EV_SYN) {
@@ -236,18 +293,20 @@ void outpad_event(outpads *o, int i, int type, int code, int value, outpad_say s
 			int a;
 
 			p->dropped = true;
+			if (p->kind == OUTPAD_KEYS) o->shift[0] = o->shift[1] = false;
 			p->keys = p->axes = 0;
+			memset(p->down, 0, sizeof p->down);
 			memset(&p->stick, 0, sizeof p->stick);
 			/* An axis whose way back was lost would hold its button for
 			 * good: at rest until it moves again */
 			for (a = 0; a < OUTPAD_AXES; a++)
-				p->axis[a].value = p->axis[a].min < 0 || a <= OA_Y
-				                 ? (p->axis[a].min + p->axis[a].max) / 2 : p->axis[a].min;
+				p->axis[a].value = p->trig >= 0 && (a == p->trig || a == p->trig + 1) ? p->axis[a].min
+				                 : (int)(((long)p->axis[a].min + p->axis[a].max) / 2);
 		} else if (p->dropped) {
 			/* The rest of the report that ran over; the next is whole */
 			p->dropped = false;
 		} else {
-			axes_apply(p);
+			axes_apply(p, o->sticks);
 		}
 		say_held(o, say, ctx);
 		return;
@@ -271,19 +330,76 @@ void outpad_event(outpads *o, int i, int type, int code, int value, outpad_say s
 
 			kbtype_add(o->typed, (int)sizeof o->typed, &o->ntyped, one);
 		}
-		/* Both ways let go: X that was A before the keyboard opened comes
-		 * up as text, and would stay held */
-		if (!value && (b = outpad_text_button(code)) != IN_NONE) p->keys &= ~BIT(b);
-		if (o->text && value) {
-			if (value == 1 && (b = outpad_text_button(code)) != IN_NONE) p->keys |= BIT(b);
-			say_held(o, say, ctx);
-			return;
-		}
+		as_text = outpad_text_button(code);
 	}
 	if (value == 2) return;
-	b = outpad_button(p->kind, p->nintendo, code);
-	if (b != IN_NONE) p->keys = value ? p->keys | BIT(b) : p->keys & ~BIT(b);
+	b = outpad_button(p->kind, p->layout, code);
+	/* A key goes up both ways: X that was A before the on-screen keyboard
+	 * opened comes up as text, and would stay held */
+	if (as_text != IN_NONE && as_text != b && !value) key_up(p, as_text);
+	if (o->text && p->kind == OUTPAD_KEYS && value) b = as_text;
+	if (b == IN_NONE) {
+		say_held(o, say, ctx);
+		return;
+	}
+	if (o->level_keys && p->kind == OUTPAD_KEYS && b != IN_VOLUP && b != IN_VOLDN) return;
+	/* Two keys of one keyboard may be one button (Enter and the keypad's) */
+	if (value) p->down[b]++;
+	else key_up(p, b);
+	if (p->down[b]) p->keys |= BIT(b);
 	say_held(o, say, ctx);
+}
+
+/* A stick's dead middle: the kernel's flat, or a tenth of the way where that
+ * is less. A pad's flat is next to nothing (0 on a PlayStation's, 128 of
+ * 32767 on an Xbox one's), and its stick rests a few steps off its middle:
+ * a game would creep, and Auto Off would never count. */
+#define STICK_DEAD_PCT 10
+
+/* One axis as a stick's, its dead middle out and the rest stretched */
+static int stick_at(const outpad *p, int a)
+{
+	int reach, v, dead;
+	long out;
+
+	if (!p->axis[a].known) return 0;
+	dead = (int)(((long)p->axis[a].max - p->axis[a].min) / 2 * STICK_DEAD_PCT / 100);
+	if (dead < p->axis[a].flat) dead = p->axis[a].flat;
+	v = stickpad_centred(p->axis[a].value, p->axis[a].min, p->axis[a].max, dead, &reach);
+	if (reach <= 0) return 0;
+	out = (long)v * 0x7fff / reach;
+	return (int)(out > 0x7fff ? 0x7fff : out < -0x7fff ? -0x7fff : out);
+}
+
+bool outpad_sticks(const outpads *o, int16_t axes[4])
+{
+	long far[2] = { 0, 0 };
+	bool any = false;
+	int i, k;
+
+	memset(axes, 0, 4 * sizeof axes[0]);
+	for (i = 0; i < OUTPAD_MAX; i++) {
+		const outpad *p = &o->p[i];
+
+		if (p->kind != OUTPAD_PAD) continue;
+		any = true;
+		if (p->dropped || !p->reported) continue;
+		for (k = 0; k < 2; k++) {
+			const int a = k ? p->right : OA_X;
+			int x, y;
+			long d;
+
+			if (a < 0) break;
+			x = stick_at(p, a);
+			y = stick_at(p, a + 1);
+			d = (long)(x < 0 ? -x : x) + (y < 0 ? -y : y);
+			if (d <= far[k]) continue;
+			far[k] = d;
+			axes[k * 2] = (int16_t)x;
+			axes[k * 2 + 1] = (int16_t)y;
+		}
+	}
+	return any;
 }
 
 void outpad_gone(outpads *o, int i, outpad_say say, void *ctx)
@@ -300,6 +416,7 @@ void outpad_forget(outpads *o)
 
 	for (i = 0; i < OUTPAD_MAX; i++) {
 		o->p[i].keys = o->p[i].axes = 0;
+		memset(o->p[i].down, 0, sizeof o->p[i].down);
 		memset(&o->p[i].stick, 0, sizeof o->p[i].stick);
 	}
 	o->held = 0;

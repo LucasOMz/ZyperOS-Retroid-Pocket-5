@@ -7,7 +7,8 @@ Each program's own search for its keys, cut out of its source as it stands and b
 handheld with a keyboard, an Xbox pad and a Bluetooth pad on it (tools/ownkeys/world.h), all three
 sending POWER and listed first, then listed last: the launcher's (pixel2.c, brick.c), Diatom's two
 ports', portkeys's, zyhome's, and plastron's hwdog, powerkey, usbdrive and splash. Then
-src/device/outdev.c whole: the plugged-in ones read, a plug, an unplug and a flush. No copy of any
+src/device/outdev.c whole: the plugged-in ones read, a plug, an unplug and a flush; and so Diatom's
+diatom/port/usbpad.c and portkeys's part for a USB pad over a port. No copy of any
 of them lives here: a boundary that moved fails loudly."""
 import os
 import shlex
@@ -26,6 +27,8 @@ BITS = '''
 #define HAS(b, c)       BIT_IS_SET(b, c)
 #define SW_NLONGS       NLONGS(SW_MAX)
 '''
+# The launcher passes over portkeys's copy of the joypad too (src/portpad.h), which is not here
+NOCOPY = 'static bool portpad_is_copy(int fd) { (void)fd; return false; }\n'
 OWN = '\tCHECK(!w_open[W_KBD] && !w_open[W_XBOX] && !w_open[W_BT], "a device from outside is kept open");\n'
 
 
@@ -48,7 +51,7 @@ def between(path, first, last):
 
 
 CASES = {
-    'the launcher, pixel2.c': (BITS + '''
+    'the launcher, pixel2.c': (BITS + NOCOPY + '''
 #define RK_JACK 1
 #define RK_FN_SW -1
 static int fd_pad, pad_node, motor_node, fd_keys, fd_power, jack_fd, mute_fd;
@@ -64,7 +67,7 @@ static void plat_motor_found(bool on) { own_motor = on; }
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 	CHECK(own_motor && motor_node == w_node(W_PAD), "the motor");
 ''' + OWN),
-    'the launcher, brick.c': (BITS + '''
+    'the launcher, brick.c': (BITS + NOCOPY + '''
 static int fd_pad, fd_keys, fd_power, jack_fd;
 static bool plat_in_wants_axis(int code) { return code < 2; }
 static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; (void)a; (void)b; (void)f; }
@@ -105,44 +108,274 @@ static int g_pad_fd, g_keys_fd, g_jack_fd, g_axis_max;
 #define NLONGS(n)       (((n) + 8 * sizeof(long) - 1) / (8 * sizeof(long)))
 #define HAS(b, c)       (((b)[(c) / (8 * sizeof(long))] >> ((c) % (8 * sizeof(long)))) & 1)
 static struct pollfd fds[10];
-static bool has_menu[8], has_vol[8], outside[8];
+static bool has_menu[8], has_vol[8];
 static int n, jack, powfd;
-static char buzz_node[300];
+static char buzz_node[300], pad_path[300];
 static void scan(int menu_code, int bright_code)
 {
 	DIR *d = opendir("/dev/input");
 	struct dirent *e;
 	int clk_err = 0;
 
-''' + between('tools/portkeys.c', '\tfor (int pass = 0; d && pass < 2;', '\tif (d) closedir(d);\n\tif (!n) return 1;') + '''
+''' + between('tools/portkeys.c', '\twhile (d && (e = readdir(d)) && n < 7) {', '\tif (d) closedir(d);\n') + '''
 	(void)clk_err;
 }
 ''', '''
-	int i, menus = 0, vols = 0, own_vols = 0, others = 0;
+	int i, menus = 0, vols = 0, own_vols = 0;
 	char own[32];
 
 	n = 0;
 	jack = powfd = -1;
-	buzz_node[0] = 0;
+	buzz_node[0] = pad_path[0] = 0;
 	memset(has_menu, 0, sizeof has_menu);
 	memset(has_vol, 0, sizeof has_vol);
-	memset(outside, 0, sizeof outside);
 	/* The Brick's MENU code, which every pad there is sends */
 	scan(BTN_MODE, -1);
 	snprintf(own, sizeof own, "/dev/input/event%d", w_node(W_PAD));
 	CHECK(powfd == FD(W_POWER), "POWER");
 	CHECK(jack == FD(W_JACK), "the jack");
 	CHECK(!strcmp(buzz_node, own), "the motor");
+	CHECK(!strcmp(pad_path, own), "the joypad a port gets a copy of");
 	for (i = 0; i < n; i++) {
 		if (has_menu[i]) { menus++; CHECK(fds[i].fd == FD(W_PAD), "MENU is a plugged-in pad's"); }
 		if (has_vol[i]) { vols++; own_vols += fds[i].fd == FD(W_KEYS); }
-		if (outside[i]) others++;
-		CHECK(outside[i] == (fds[i].fd < FD(W_POWER)), "own and outside mixed up");
 	}
 	CHECK(menus == 1, "one MENU");
-	/* A headset's and a keyboard's volume keys are the volume too */
-	CHECK(own_vols == 1 && vols == 3, "the volume keys");
-	CHECK(others == 3, "a key on a plugged-in pad is not somebody there");
+	CHECK(own_vols == 1 && vols == 1, "the volume keys");
+'''+ OWN),
+    "Diatom, port/usbpad.c": ('''
+#include "inbutton.h"
+#include "platform_stub.h"
+static ssize_t w_plugs(void *to, size_t len)
+{
+	struct inotify_event *e = to;
+
+	(void)len;
+	if (!w_nmade) { errno = EAGAIN; return -1; }
+	memset(e, 0, sizeof *e + 16);
+	e->mask = IN_CREATE;
+	e->len = 16;
+	snprintf(e->name, 16, "event%d", w_made[--w_nmade]);
+	return (ssize_t)(sizeof *e + 16);
+}
+#define PLUGS_WHOLE 1
+/* The kernel's numbers are held to Linux's by the handheld's own build */
+#define ZYPEROS_EVCODE_LINUX_H
+#include "../diatom/port/usbpad.c"
+''', '''
+	diatom_usb u;
+
+	memset(&outdev, 0, sizeof outdev);
+	memset(&g_usb, 0, sizeof g_usb);
+	outdev_started = false;
+	outdev_held_alone = 0;
+	g_level_held = g_level_pressed = 0;
+	w_there[W_XBOX] = w_there[W_KBD] = false;
+	usbpad_poll();
+	CHECK(!diatom_port_usb(&u) && !u.held && !u.pressed, "nothing plugged in");
+	w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	usbpad_poll();
+	CHECK(diatom_port_usb(&u) && !w_grab[W_XBOX], "a pad that comes during a game");
+
+	/* A tap between two polls, B held, the left stick pushed: a stick, never
+	 * the d-pad here; the right one, and the hat, which is the d-pad */
+	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 0);
+	w_put(W_XBOX, EV_KEY, 0x131, 1);
+	w_put(W_XBOX, EV_ABS, ABS_X, -32768);
+	w_put(W_XBOX, EV_ABS, ABS_RY, 32767);
+	w_put(W_XBOX, EV_ABS, 0x11, -1);
+	w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+	usbpad_poll();
+	diatom_port_usb(&u);
+	CHECK(u.held == (DIATOM_BIT(DIATOM_BTN_B) | DIATOM_BIT(DIATOM_BTN_UP)), "held %x", (unsigned)u.held);
+	CHECK(u.pressed == (u.held | DIATOM_BIT(DIATOM_BTN_A)), "pressed %x", (unsigned)u.pressed);
+	CHECK(u.axes[0] == -0x7fff && !u.axes[1] && !u.axes[2] && u.axes[3] == 0x7fff, "the sticks");
+	usbpad_poll();
+	diatom_port_usb(&u);
+	CHECK(u.held && !u.pressed, "a press is new once");
+	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+	usbpad_poll();
+	diatom_port_usb(&u);
+	CHECK(u.pressed == DIATOM_BIT(DIATOM_BTN_MENU), "the guide is MENU");
+
+	/* The menu's time over a pause, and an unplug */
+	usbpad_reset();
+	diatom_port_usb(&u);
+	CHECK(!u.held && !u.pressed, "after a pause");
+	w_put(W_XBOX, EV_KEY, 0x133, 1);
+	usbpad_poll();
+	w_there[W_XBOX] = false;
+	usbpad_poll();
+	CHECK(!diatom_port_usb(&u) && !u.held && !u.axes[0], "pulled out with a button and a stick held");
+
+	/* A keyboard: a pad's buttons, and the volume, never a core's */
+	w_there[W_KBD] = true;
+	w_made[w_nmade++] = w_node(W_KBD);
+	w_put(W_KBD, EV_KEY, 45, 1);
+	w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 1);
+	w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 0);
+	w_put(W_KBD, EV_KEY, KEY_POWER, 1);
+	usbpad_poll();
+	CHECK(diatom_port_usb(&u) && u.held == DIATOM_BIT(DIATOM_BTN_A), "a keyboard's X is A");
+	CHECK(usbpad_level_keys() == DIATOM_LEVEL_KEY_VOLUME_UP && !usbpad_level_keys(), "its volume key once");
+'''),
+    'portkeys, what is plugged in': ('''
+#include "outpad.h"
+#include "device/pixel2_input.h"
+#include "../../tools/pkkeys.h"
+#include "../../tools/pkusb.h"
+#include "platform_stub.h"
+static ssize_t w_plugs(void *to, size_t len)
+{
+	struct inotify_event *e = to;
+
+	(void)len;
+	if (!w_nmade) { errno = EAGAIN; return -1; }
+	memset(e, 0, sizeof *e + 16);
+	e->mask = IN_CREATE;
+	e->len = 16;
+	snprintf(e->name, 16, "event%d", w_made[--w_nmade]);
+	return (ssize_t)(sizeof *e + 16);
+}
+#define PLUGS 1
+#include "device/outread.c"
+#undef input_event_sec
+#undef input_event_usec
+#define input_event_sec  time.tv_sec
+#define input_event_usec time.tv_usec
+/* The R36S's kind of handheld, with sticks, and the Pixel 2's, with none */
+static const struct { dev_input input; } STICKS = { { DEV_KEYS(PIXEL2_KEYS), {
+	{ true, ABS_X, ABS_Y, IN_LEFT, 0 }, { true, ABS_RX, ABS_RY, IN_RS_LEFT, 0 } } } },
+	NONE = { PIXEL2_INPUT };
+static __typeof__(STICKS) *dev;
+#define DEV (*dev)
+static bool pc_held, vpad_held, idle_input;
+static char said[512];
+static void pc_event(uint16_t type, uint16_t code, int32_t v)
+{
+	if (pc_held) snprintf(said + strlen(said), sizeof said - strlen(said), "%d:%d:%d ", type, code, v);
+}
+static int hot;
+static pkkeys K;
+static void vpad_axis(uint16_t code, int32_t v) { (void)code; (void)v; }
+static bool relevant(int code) { return code == BTN_TRIGGER_HAPPY1 || code == KEY_VOLUMEUP; }
+#define pkkeys_relevant(k, code, v) ((void)(k), (void)(v), relevant(code))
+''' + between('tools/portkeys.c', '/* ---- a USB pad over the port', '/* Devices: the poll set') + '''
+static void pad_key(const struct input_event *e) { hot += e->value; }
+/* A pass: what the port's pad was told, and what pkkeys got, by code */
+static pk_key keys[16];
+static int nk;
+static const char *pass(void)
+{
+	bool lost = false;
+
+	said[0] = 0;
+	nk = 0;
+	idle_input = false;
+	usb_read(keys, &nk, &lost, 5000);
+	CHECK(!lost, "a pass thrown away");
+	return said;
+}
+static bool own(int type, int code, int v)
+{
+	struct input_event e;
+
+	memset(&e, 0, sizeof e);
+	e.type = (uint16_t)type; e.code = (uint16_t)code; e.value = v;
+	return usb_own(&e);
+}
+#define IS(want) CHECK(!strcmp(pass(), want), "the port's pad was told '%s'", said)
+''', '''
+	int sticks;
+
+	for (sticks = 0; sticks < 2; sticks++) {
+		dev = sticks ? &STICKS : &NONE;
+		memset(&outdev, 0, sizeof outdev);
+		memset(&USB, 0, sizeof USB);
+		memset(usb_axes, 0, sizeof usb_axes);
+		memset(w_grab, 0, sizeof w_grab);
+		memset(w_qn, 0, sizeof w_qn);
+		outdev_started = vpad_held = false;
+		outdev_held_alone = 0;
+		pc_held = true;
+		w_there[W_XBOX] = false;
+		usb_start(FD(W_PAD));
+		IS("");
+
+		/* A pad that comes while the port runs, held for the port at once,
+		 * and the keyboard left to it */
+		w_there[W_XBOX] = true;
+		w_made[w_nmade++] = w_node(W_XBOX);
+		IS("");
+		CHECK(w_grab[W_XBOX] && !w_grab[W_KBD], "the pad held, the keyboard the port's");
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+		hot = 0;
+		IS("1:304:1 0:0:0 ");
+		CHECK(hot == 1 && nk == 0 && idle_input, "as the joypad's own A, and somebody there");
+
+		/* Both hold A: down once, up with the last */
+		CHECK(!own(EV_KEY, BTN_SOUTH, 1), "A again from the joypad");
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 0);
+		IS("");
+		CHECK(own(EV_KEY, BTN_SOUTH, 0), "the last to let go is the one heard");
+
+		/* The guide is the handheld's MENU, whatever its code is */
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 0);
+		pass();
+		CHECK(nk == 2 && keys[0].code == BTN_TRIGGER_HAPPY1 && keys[0].value == 1 && keys[1].value == 0, "MENU");
+
+		/* The keyboard: its volume keys, and nothing else but somebody there */
+		w_put(W_KBD, EV_KEY, 45, 1);
+		w_put(W_KBD, EV_KEY, 45, 0);
+		w_put(W_KBD, EV_KEY, KEY_POWER, 1);
+		w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 1);
+		w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 0);
+		IS("");
+		CHECK(nk == 2 && keys[0].code == KEY_VOLUMEUP && idle_input, "a keyboard's volume keys alone");
+
+		/* The left stick: the joypad's, or its d-pad where it has none */
+		w_put(W_XBOX, EV_ABS, ABS_X, 32767);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		pass();
+		CHECK(!strcmp(said, sticks ? "3:0:32767 3:1:0 0:0:0 " : "1:547:1 0:0:0 "), "pushed right: '%s'", said);
+		CHECK(own(EV_ABS, ABS_Y, 9) == !sticks, "the joypad's own stick at rest");
+		w_put(W_XBOX, EV_ABS, ABS_X, 0);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		pass();
+		CHECK(!strcmp(said, sticks ? "3:0:0 3:1:0 0:0:0 " : "1:547:0 0:0:0 "), "let go: '%s'", said);
+		CHECK(own(EV_ABS, ABS_Y, 9), "the joypad's own stick again");
+
+		/* Pulled out with B held */
+		w_put(W_XBOX, EV_KEY, 0x131, 1);
+		pass();
+		w_there[W_XBOX] = false;
+		IS("1:305:0 0:0:0 ");
+
+		/* Back, and the launcher up over the port with A held: nothing is
+		 * held here, and the pad is the launcher's */
+		w_there[W_XBOX] = true;
+		w_made[w_nmade++] = w_node(W_XBOX);
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+		pass();
+		usb_let_go();
+		CHECK(!w_grab[W_XBOX] && own(EV_KEY, BTN_SOUTH, 0), "let go of for the launcher");
+
+		/* No copy of the joypad: the pad is the port's, but for MENU, and a
+		 * let-go is not missed */
+		w_put(W_XBOX, EV_KEY, 0x131, 1);
+		pass();
+		pc_held = false;
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+		w_put(W_XBOX, EV_KEY, 0x131, 0);
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+		pass();
+		CHECK(!w_grab[W_XBOX] && nk == 1 && own(EV_KEY, 0x131, 0) && own(EV_KEY, BTN_SOUTH, 0), "with no copy");
+		w_there[W_XBOX] = false;
+		pass();
+	}
 '''),
     'zyhome': ('''
 #include "device/pixel2_input.h"
@@ -225,7 +458,8 @@ static ssize_t w_plugs(void *to, size_t len)
 	int i;
 
 	memset(&outdev, 0, sizeof outdev);
-	outdev_started = outdev_held_alone = false;
+	outdev_started = false;
+	outdev_held_alone = 0;
 	w_there[W_XBOX] = false;
 	outdev_start();
 	CHECK(w_opens == 1 && w_open[W_KBD], "a node that is not a USB device's was opened");
@@ -260,6 +494,23 @@ static ssize_t w_plugs(void *to, size_t len)
 	for (i = 0; i < IN_COUNT; i++) CHECK(!st.held[i], "button %d held by a pad that is gone", i);
 	CHECK(!w_open[W_XBOX] && outdev_fds(p) == 2, "an unplug");
 
+	/* Pulled out and put back between two polls, under the number it had */
+	w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	outdev_poll(&st);
+	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+	outdev_poll(&st);
+	w_stale[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	CHECK(plat_usb_pad() == 1, "put back over a game");
+	outdev_poll(&st);
+	CHECK(!st.held[IN_ACCEPT] && w_open[W_XBOX] && !w_stale[W_XBOX], "put back, and dead");
+	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+	outdev_poll(&st);
+	CHECK(st.held[IN_ACCEPT], "a press on the one put back");
+	w_there[W_XBOX] = false;
+	outdev_poll(&st);
+
 	/* A flush: nothing said, nothing held, and the let-go after it nothing */
 	w_put(W_KBD, EV_KEY, 45, 1);
 	i = st.edges;
@@ -269,7 +520,8 @@ static ssize_t w_plugs(void *to, size_t len)
 	CHECK(st.edges == i && !st.held[IN_ACCEPT], "a press a flush threw away");
 
 	/* Over a stopped port: held alone, one plugged in meanwhile too */
-	outdev_alone();
+	CHECK(plat_usb_pad() == 1, "a keyboard is something plugged in");
+	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS);
 	w_there[W_XBOX] = true;
 	w_made[w_nmade++] = w_node(W_XBOX);
 	outdev_poll(&st);
@@ -313,8 +565,9 @@ with tempfile.TemporaryDirectory(prefix='ownkeys-') as tmp:
         cmd = shlex.split(os.environ.get('CC', 'cc')) + [
             '-std=gnu11', '-D_GNU_SOURCE', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function',
             '-Wno-unused-variable', '-Wno-unused-but-set-variable', '-Wno-misleading-indentation',
-            '-I' + str(ROOT / 'tools/ownkeys'), '-I' + tmp, '-I' + str(ROOT / 'src'), str(c)]
-        if '#define PLUGS' in code:
+            '-I' + str(ROOT / 'tools/ownkeys'), '-I' + tmp, '-I' + str(ROOT / 'src'),
+            '-I' + str(ROOT / 'diatom/include'), str(c)]
+        if '#define PLUGS 1' in code:
             cmd += [str(ROOT / 'src/outpad.c'), str(ROOT / 'src/stickpad.c')]
         subprocess.run(cmd + ['-o', str(exe)], check=True)
         r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=20)

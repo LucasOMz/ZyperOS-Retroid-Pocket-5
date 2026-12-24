@@ -188,6 +188,8 @@ struct dma_buf_sync { __u64 flags; };
 #include "pkssh.h"
 #include "pkvpad.h"
 #include "pkcopy.h"
+#include "pkusb.h"
+#include "device/outread.c"   /* the pads and keyboards plugged in */
 #include "powerhold.h"
 #include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
@@ -2235,6 +2237,7 @@ static void keys_load(void);
  * before anything else may read it: the launcher's menu */
 static void vpad_let_go(void);
 static void pc_let_go(void);
+static void usb_let_go(void);
 
 static void nap_ms(int ms)
 {
@@ -2912,6 +2915,7 @@ static int menu_show_as(const char *extra)
 	vbl_close();
 	vpad_let_go();
 	pc_let_go();
+	usb_let_go();
 	/* A framebuffer panel: no master to borrow (pkfb.h) */
 	if (pkdev_menu_fb) return menu_show_fb(extra);
 	if (!master_copy_settled()) {
@@ -3931,16 +3935,156 @@ static void pc_ff(void)
 	pkcopy_ff(&PC);
 }
 
+/* ---- a USB pad over the port ----------------------------------------------
+ *
+ * What is plugged into the handheld, before the port starts or while it runs
+ * (src/device/outread.c). A pad plays as player 1 beside the handheld's own
+ * buttons (src/outpad.h's OUTPAD_PLAYER): each button of it is the joypad's
+ * own code for that button (tools/pkusb.h), taken from there on as the
+ * joypad's own press is, so the port, MENU, its chords and PICO-8's hotkeys
+ * hear one pad. That needs the joypad held and a copy of it for the port to
+ * read (pc_*, vpad_*), and the USB pad is held then too, or the port would
+ * read it twice. With no copy the pad is the port's to find by itself, and
+ * so it is with OUTPAD_PLAYER 2, its MENU button still MENU.
+ *
+ * A keyboard is the port's own to read, always: a port may want its letters.
+ * Its volume keys are the volume, and a key of either is somebody there
+ * (Auto Off). */
+static pkusb USB;
+static struct input_absinfo usb_abs[2][2];
+static int16_t usb_axes[4];
+
+static bool usb_joins(void)
+{
+	return OUTPAD_PLAYER == 1 && (pc_held || vpad_held);
+}
+
+/* The joypad's axis of stick `k`, `y` or x, -1 where it has no such stick */
+static int usb_axis_code(int k, int y)
+{
+	const dev_stick *s = &DEV.input.stick[k ? DEV_STICK_R : DEV_STICK_L];
+
+	return !s->present ? -1 : y ? s->axis_y : s->axis_x;
+}
+
+/* Before the port starts; `pad` is the joypad, for its sticks' ranges */
+static void usb_start(int pad)
+{
+	int k, y;
+
+	outdev.level_keys = true;
+	outdev.sticks = DEV.input.stick[DEV_STICK_L].present;
+	for (k = 0; k < 2; k++)
+		for (y = 0; y < 2; y++)
+			if (usb_axis_code(k, y) >= 0 && pad >= 0) ioctl(pad, EVIOCGABS(usb_axis_code(k, y)), &usb_abs[k][y]);
+	outdev_start();
+}
+
+/* The launcher is up over the port and reads the pads itself: nothing of
+ * theirs is held here, or heard later */
+static void usb_let_go(void)
+{
+	outdev_alone(0);
+	outdev_flush();
+	memset(USB.usb, 0, sizeof USB.usb);
+	memset(USB.pushed, 0, sizeof USB.pushed);
+	memset(usb_axes, 0, sizeof usb_axes);
+}
+
+/* Whether an event of the joypad goes on: not a button a USB pad holds
+ * already or still, nor a stick at rest while a USB pad's is pushed */
+static bool usb_own(const struct input_event *e)
+{
+	int k;
+
+	if (e->type == EV_KEY && e->value != 2) return pkusb_own(&USB, e->code, e->value != 0);
+	for (k = 0; e->type == EV_ABS && k < 2; k++)
+		if (USB.pushed[k] && (e->code == usb_axis_code(k, 0) || e->code == usb_axis_code(k, 1))) return false;
+	return true;
+}
+
+static void pad_key(const struct input_event *e);
+
+/* A USB pad's button, as the joypad's press of it (usb_read's `ctx`) */
+typedef struct {
+	pk_key  *keys;
+	int     *nk;
+	bool    *unreliable, fed;
+	int64_t  us;
+} usb_pass;
+
+static void usb_say(void *ctx, in_button b, bool down)
+{
+	usb_pass *p = ctx;
+	const bool level = b == IN_VOLUP || b == IN_VOLDN;
+	const int code = b == IN_VOLUP ? KEY_VOLUMEUP : b == IN_VOLDN ? KEY_VOLUMEDOWN : dev_code_of(&DEV.input, b);
+	struct input_event e;
+
+	if (code < 0) return;
+	if (!level) {
+		const bool ours = usb_joins() || b == IN_MENU;
+
+		/* A let-go is noted whoever has the pad now, or a button held as
+		 * the copy went would be down for good */
+		if ((!ours && down) || !pkusb_out(&USB, code, down) || !ours) return;
+	}
+	memset(&e, 0, sizeof e);
+	e.input_event_sec = p->us / 1000000;
+	e.input_event_usec = p->us % 1000000;
+	e.type = EV_KEY;
+	e.code = (uint16_t)code;
+	e.value = down;
+	if (!level && usb_joins()) {
+		pc_event(EV_KEY, e.code, e.value);
+		pad_key(&e);
+		p->fed = true;
+	}
+	if (!pkkeys_relevant(&K, code, down)) return;
+	if (*p->nk == PK_PASS_MAX) *p->unreliable = true;
+	else p->keys[(*p->nk)++] = (pk_key){ p->us, e.code, e.value };
+}
+
+/* The USB pads read, after the handheld's own keys: a plug, an unplug (which
+ * lets go of all it held), their buttons at `us`, this pass's time, and
+ * their sticks as the joypad's */
+static void usb_read(pk_key *keys, int *nk, bool *unreliable, int64_t us)
+{
+	usb_pass p = { keys, nk, unreliable, false, us };
+	int16_t axes[4];
+	int k, y;
+
+	outdev_alone(usb_joins() ? 1u << OUTPAD_PAD : 0);
+	outdev_plugs();
+	outdev_busy = false;
+	outdev_read(usb_say, &p);
+	idle_input |= outdev_busy;
+	outpad_sticks(&outdev, axes);
+	for (k = 0; k < 2; k++) {
+		const bool pushed = axes[k * 2] || axes[k * 2 + 1];
+
+		idle_input |= pushed;
+		if (!usb_joins() || (!pushed && !USB.pushed[k])) continue;
+		for (y = 0; y < 2; y++) {
+			const int code = usb_axis_code(k, y);
+			const int at = pkusb_axis(axes[k * 2 + y], usb_abs[k][y].minimum, usb_abs[k][y].maximum);
+
+			if (code < 0 || (pushed == USB.pushed[k] && axes[k * 2 + y] == usb_axes[k * 2 + y])) continue;
+			pc_event(EV_ABS, (uint16_t)code, at);
+			vpad_axis(code, at);
+			p.fed = true;
+		}
+		USB.pushed[k] = pushed;
+	}
+	memcpy(usb_axes, axes, sizeof usb_axes);
+	if (p.fed) pc_event(EV_SYN, SYN_REPORT, 0);
+}
+
 /* Devices: the poll set's first n entries, and for each whether it has MENU
  * or the volume keys, whether the kernel's queue for it overflowed
  * (SYN_DROPPED) and what it sent since is still to be skipped, and whether
  * what is down on it must be queried after discarding this pass. */
-static struct pollfd fds[12];
+static struct pollfd fds[12 + OUTDEV_FDS];
 static bool has_menu[8], has_vol[8], dropped[8], resync[8];
-/* Plugged in, not the handheld's own (src/device/evown.h): somebody at it is
- * somebody there (key_seen, Auto Off), and its volume keys are the volume;
- * no other key of it is portkeys's, whatever its code is on the handheld */
-static bool outside[8];
 static int n;
 static pkkeys K;
 /* A removed input invalidates the batch and its held state. */
@@ -4274,6 +4418,7 @@ static void drop_device(int i)
 	lost_menu |= has_menu[i];
 	lost_vol |= has_vol[i];
 	if (has_menu[i]) {
+		memset(USB.own, 0, sizeof USB.own);
 		pkhot_resync(&HOT, 0);
 		vpad_pad_gone();
 		pc_pad_gone();
@@ -4283,7 +4428,6 @@ static void drop_device(int i)
 	fds[i] = fds[n];
 	has_menu[i] = has_menu[n];
 	has_vol[i] = has_vol[n];
-	outside[i] = outside[n];
 	dropped[i] = dropped[n];
 	resync[i] = resync[n];
 }
@@ -4304,10 +4448,8 @@ static bool keys_pass(const pk_key *keys, int nk, int64_t cutoff)
  * over your PICO-8, judged in the order the kernel queued them (pkhot.h) and
  * done after the pass (hot_do). The joypad's state is followed with no
  * hotkeys too, so a table given after a menu starts from the pad as it is. */
-static void key_seen(int i, const struct input_event *e)
+static void pad_key(const struct input_event *e)
 {
-	idle_input = true;
-	if (!has_menu[i]) return;
 	/* MENU by pkhot's own code for it, whatever the handheld's is */
 	hot_pending |= pkhot_key(&HOT, e->code == menu_code ? PK_BTN_MENU : e->code, e->value,
 	                         (uint64_t)((int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000));
@@ -4316,6 +4458,12 @@ static void key_seen(int i, const struct input_event *e)
 	 * go after it opens no menu */
 	vpad_event(e->code, e->value, (int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000);
 	if (vpad_held && e->code == PKHOT_BTN_START && e->value == 1 && K.menu_held) pkkeys_menu_state(&K, true);
+}
+
+static void key_seen(int i, const struct input_event *e)
+{
+	idle_input = true;
+	if (has_menu[i]) pad_key(e);
 }
 
 /* The joypad's file (the device with MENU), -1 when it is gone */
@@ -4381,6 +4529,11 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 				}
 				continue;
 			}
+			/* The joypad's, that a USB pad's own state does not cover */
+			if (has_menu[i] && !usb_own(&ev[k])) {
+				idle_input |= ev[k].type == EV_KEY;
+				continue;
+			}
 			/* The joypad's every event on to the port's pad, as it came */
 			if (has_menu[i]) pc_event(ev[k].type, ev[k].code, ev[k].value);
 			/* A plug in or out: the other output's window, as the
@@ -4392,7 +4545,6 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 			if (ev[k].type == EV_KEY) key_seen(i, &ev[k]);
 			/* The joypad's left stick, on to PICO-8's pad while it is held */
 			if (ev[k].type == EV_ABS && has_menu[i]) vpad_axis(ev[k].code, ev[k].value);
-			if (outside[i] && ev[k].code != KEY_VOLUMEUP && ev[k].code != KEY_VOLUMEDOWN) continue;
 			if (ev[k].type != EV_KEY || !pkkeys_relevant(&K, ev[k].code, ev[k].value)) continue;
 			if (*nk == PK_PASS_MAX) {
 				*unreliable = true;
@@ -4424,6 +4576,7 @@ static void resync_devices(bool *plugged)
 				continue;
 			}
 			if (has_menu[i]) {
+				pkusb_resync(&USB, down, (int)(sizeof down / sizeof down[0]));
 				pkkeys_menu_state(&K, K.menu_held || (menu_code >= 0 && HAS(down, menu_code)));
 				/* and SELECT's rule from what is down now (pkhot_resync) */
 				pkhot_resync(&HOT, pad_held(down));
@@ -4596,12 +4749,10 @@ int main(int argc, char **argv)
 	 * joypad, BTN_MODE on the Brick's pad, which has its F1 and F2 too), and
 	 * the headphone switch: found by what they report rather than by number,
 	 * which follows probe order. The order found in no longer matters: the
-	 * events are handled in the order of their times. The handheld's own on
-	 * the first pass over the folder, and what is plugged in on the second
-	 * (outside), so a keyboard, which has a POWER and volume keys of its own,
-	 * never takes the power key's place or one of the seven. */
-	for (int pass = 0; d && pass < 2; pass++, rewinddir(d))
-	while ((e = readdir(d)) && n < 7) {
+	 * events are handled in the order of their times. The handheld's own
+	 * alone: a keyboard plugged in has a POWER and volume keys of its own,
+	 * and what is plugged in is usb_read's. */
+	while (d && (e = readdir(d)) && n < 7) {
 		char path[300];
 		unsigned long keys[NLONGS(KEY_MAX)] = { 0 }, sw[NLONGS(SW_MAX + 1)] = { 0 };
 		int fd, clk = CLOCK_MONOTONIC;
@@ -4610,7 +4761,7 @@ int main(int argc, char **argv)
 		snprintf(path, sizeof path, "/dev/input/%s", e->d_name);
 		/* Not blocking, so a pass reads each device to the end of its queue */
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		if (evown_fd(fd) != (pass == 0)) {
+		if (!evown_fd(fd)) {
 			close(fd);
 			continue;
 		}
@@ -4620,17 +4771,6 @@ int main(int argc, char **argv)
 		if (ioctl(fd, EVIOCSCLOCKID, &clk) < 0 && !clk_err) clk_err = errno ? errno : EINVAL;
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
 		ioctl(fd, EVIOCGBIT(EV_SW, sizeof sw), sw);
-		if (pass == 1) {
-			if (!HAS(keys, KEY_VOLUMEUP) && !HAS(keys, BTN_SOUTH) && !HAS(keys, KEY_ENTER)) {
-				close(fd);
-				continue;
-			}
-			has_vol[n] = HAS(keys, KEY_VOLUMEUP) || HAS(keys, KEY_VOLUMEDOWN);
-			outside[n] = true;
-			fds[n].fd = fd;
-			fds[n++].events = POLLIN;
-			continue;
-		}
 		/* The motor for the boost's buzz (boost_buzz): the first device
 		 * with force feedback that rumbles, the joypad */
 		if (!buzz_node[0]) {
@@ -4659,6 +4799,7 @@ int main(int argc, char **argv)
 	/* The port's pad, before anything else can read the joypad's first
 	 * presses: launch.sh starts the port once it has the line */
 	pc_start(pad_out, joypad_fd(), pad_path);
+	usb_start(joypad_fd());
 	if (!n) return 1;
 	if (!event_clock_fallback(clk_err)) return 1;
 	/* The plug as the port starts: a plug in or out from here on is a
@@ -4781,6 +4922,8 @@ int main(int argc, char **argv)
 			fds[m].fd = pc_poll_fd();
 			fds[m++].events = POLLIN;
 		}
+		/* And what is plugged in, and a plug (usb_read) */
+		m += (int)outdev_fds(fds + m);
 		if (poll(fds, (nfds_t)m, wait) < 0) continue;
 		if (pi >= 0 && (fds[pi].revents & (POLLIN | POLLHUP | POLLERR))) release(true);
 		if (pw >= 0 && fds[pw].revents) power_read();
@@ -4804,6 +4947,7 @@ int main(int argc, char **argv)
 				drop_device(i--);
 			}
 		}
+		usb_read(keys, &nk, &unreliable, cutoff);
 		for (i = 0; i < n; i++) unreliable |= dropped[i] || resync[i];
 		unreliable |= lost_menu || lost_vol;
 		if (unreliable || !keys_pass(keys, nk, cutoff)) resync_devices(&plugged);

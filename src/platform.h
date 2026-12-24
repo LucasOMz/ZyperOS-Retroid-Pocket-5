@@ -289,6 +289,11 @@ void plat_input_flush(void);   /* required */
  * keyboard's port read both in src/device/outdev.c. */
 void plat_text(bool on);   /* optional: nothing to type with */
 int plat_text_take(char *out, int cap);   /* optional: 0, nothing typed */
+/* A pad or a keyboard plugged into the handheld now (src/outpad.h): 1 for
+ * any, 0 for none, -1 on a handheld that reads none, where nothing is said of
+ * them. Good over a running game too, whose pads Diatom reads: a look at the
+ * plugs, a few times a second at most. */
+int plat_usb_pad(void);   /* optional: -1 */
 /* A let-go of `b` that a flush threw away, told by each device's flush: POWER
  * is up then in the state every loop shares (g_power, platform.c), or its
  * next press would be nothing and a hold under way would go on to the

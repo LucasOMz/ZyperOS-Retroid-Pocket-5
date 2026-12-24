@@ -13,6 +13,7 @@ PKG_CONFIG ?= pkg-config
 # PowerVR's EGL and GLES, whose headers and pkg-config files plastron's
 # pvr-ge8300 package puts in the sysroot.
 BRICK_PKGS := sdl2 egl glesv2
-SRC += port/osdbar.c port/themefile.c port/panelgamma.c port/hud.c
+# And the pads plugged into it (port/usbpad.c).
+SRC += port/osdbar.c port/themefile.c port/panelgamma.c port/hud.c port/usbpad.c
 CFLAGS  += $(shell $(PKG_CONFIG) --cflags $(BRICK_PKGS))
 LDFLAGS += $(shell $(PKG_CONFIG) --libs $(BRICK_PKGS)) -lm -ldl -lpthread

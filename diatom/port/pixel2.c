@@ -146,6 +146,7 @@
 #include "port_power.h"
 #include "rumble_evdev.h"
 #include "themefile.h"
+#include "usbpad.h"
 #include "xrunburst.h"
 
 #define AUDIO_RATE 48000
@@ -1723,6 +1724,7 @@ void diatom_port_input_poll(void)
 	/* And a key a resync found down whose press was in the events dropped */
 	g_pressed |= g_buttons & ~before;
 	sticks_log_reach();
+	usbpad_poll();
 
 	/* The volume keys are level keys, never reported as buttons and never
 	 * sent to a core. With MENU held they are brightness instead, the
@@ -1778,6 +1780,7 @@ void diatom_port_input_reset(void)
 	memset(g_level_key, 0, sizeof g_level_key);
 	g_pressed = 0;
 	pad_resync();
+	usbpad_reset();
 }
 
 /* ---------- levels: the hardware under them --------------------------------- */
@@ -1869,7 +1872,7 @@ uint32_t diatom_port_level_keys(void)
 			out |= g_level_key[k].bright ? as_bright[k] : as_volume[k];
 		g_level_key[k].pressed = false;
 	}
-	return out;
+	return out | usbpad_level_keys();
 }
 
 void diatom_port_level_shown(diatom_level_kind kind, int pos, int positions)

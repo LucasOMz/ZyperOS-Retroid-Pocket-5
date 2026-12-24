@@ -855,6 +855,37 @@ bool diatom_input_same(void)
 	return g_same;
 }
 
+/* What is plugged in (diatom_port_usb), read with player 1's pad: player 1's
+ * too, beside the handheld's own buttons, or port 1's alone under
+ * diatom_input_set_usb2. Its left stick is the d-pad as the handheld's own is
+ * (g_lstick_on), whoever plays with it. */
+static bool       g_usb2;
+static diatom_usb g_usb;
+static uint32_t   g_usb_lstick, g_usb_lstick_down;
+
+void diatom_input_set_usb2(bool on)
+{
+	g_usb2 = on;
+}
+
+bool diatom_input_usb2(void)
+{
+	return g_usb2;
+}
+
+/* The buttons of `pad` that are player 1's: all, or MENU alone while the pad
+ * is player 2's, as MENU is Diatom's and no player's */
+static uint32_t usb_p1(uint32_t pad)
+{
+	return g_usb2 ? pad & DIATOM_BIT(DIATOM_BTN_MENU) : pad;
+}
+
+/* And player 2's */
+static uint32_t usb_p2(void)
+{
+	return g_usb2 ? (g_usb.held & ~DIATOM_BIT(DIATOM_BTN_MENU)) | g_usb_lstick : 0;
+}
+
 void diatom_env_frame_begin(void)
 {
 	g_polled = false;
@@ -874,6 +905,7 @@ void diatom_input_set_lstick(bool on)
 {
 	g_lstick_on = on;
 	g_lstick = g_lstick_down = g_pad_was = 0;
+	g_usb_lstick = g_usb_lstick_down = 0;
 }
 
 /* RUN menu=r3 or l3: the stick's press that is MENU (DIATOM_BIT), 0 none.
@@ -907,17 +939,30 @@ void diatom_env_input_poll(void)
 	g_lstick = g_lstick_on && diatom_port_input_lstick(&x, &y)
 	         ? stick_dpad_of(g_lstick, x, y, STICK_FULL) : 0;
 	g_lstick_down = g_lstick & ~g_pad_was;
+	{
+		const uint32_t was = g_usb.held | g_usb_lstick;
+
+		if (!diatom_port_usb(&g_usb)) memset(&g_usb, 0, sizeof g_usb);
+		g_usb_lstick = g_lstick_on ? stick_dpad_of(g_usb_lstick, g_usb.axes[0], g_usb.axes[1], STICK_FULL) : 0;
+		g_usb_lstick_down = g_usb_lstick & ~was;
+	}
 }
 
 uint32_t diatom_env_input_state(void)
 {
-	return as_menu(diatom_port_input_state()) | g_lstick;
+	return as_menu(diatom_port_input_state() | usb_p1(g_usb.held | g_usb_lstick)) | g_lstick;
 }
 
 /* What went down at the last poll, the stick's d-pad's too */
 static uint32_t env_input_pressed(void)
 {
-	return as_menu(diatom_port_input_pressed()) | g_lstick_down;
+	return as_menu(diatom_port_input_pressed() | usb_p1(g_usb.pressed | g_usb_lstick_down)) | g_lstick_down;
+}
+
+bool diatom_env_sticks_pushed(void)
+{
+	return diatom_port_input_sticks_pushed() ||
+	       g_usb.axes[0] || g_usb.axes[1] || g_usb.axes[2] || g_usb.axes[3];
 }
 
 static void cb_input_poll(void)
@@ -943,9 +988,9 @@ uint32_t diatom_env_pressed(void)
 
 uint32_t diatom_env_p2_pad(void)
 {
-	uint32_t any = 0;
+	uint32_t any = usb_p2();
 
-	if (!p2_on()) return 0;
+	if (!p2_on()) return any;
 	for (unsigned k = 0; k < P2S_GUESTS; k++) any |= g_p2_pad[k];
 	return any;
 }
@@ -1432,6 +1477,11 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 			x = axes[index * 2];
 			y = axes[index * 2 + 1];
 		}
+		/* And a USB pad's, where the handheld's is at rest or is none */
+		if (!x && !y && !g_usb2 && index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT) {
+			x = g_usb.axes[index * 2];
+			y = g_usb.axes[index * 2 + 1];
+		}
 		return id == RETRO_DEVICE_ID_ANALOG_X ? x : id == RETRO_DEVICE_ID_ANALOG_Y ? y : 0;
 	}
 	/* Ports 1 to 3 are the guests' joypads, as p2d wrote them: no map, no
@@ -1443,6 +1493,21 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 	if (port >= 1 && port <= P2S_GUESTS && device == RETRO_DEVICE_JOYPAD && p2_on()) {
 		const uint32_t pad = g_p2_pad[port - 1];
 
+		if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)pad;
+		return id <= 15 && ((pad >> id) & 1u);
+	}
+	/* A USB pad as player 2 (diatom_input_set_usb2): its buttons and sticks
+	 * as they are, no map and no chord, as a guest's */
+	if (port == 1 && g_usb2 && device == RETRO_DEVICE_ANALOG && index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT)
+		return id == RETRO_DEVICE_ID_ANALOG_X ? g_usb.axes[index * 2]
+		     : id == RETRO_DEVICE_ID_ANALOG_Y ? g_usb.axes[index * 2 + 1] : 0;
+	if (port == 1 && g_usb2 && device == RETRO_DEVICE_JOYPAD) {
+		const uint32_t held = usb_p2();
+		uint32_t pad = 0;
+
+		ensure_identity();
+		for (b = 0; b < DIATOM_BTN_COUNT; b++)
+			if ((held & DIATOM_BIT(b)) && identity_map[b] >= 0) pad |= 1u << identity_map[b];
 		if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)pad;
 		return id <= 15 && ((pad >> id) & 1u);
 	}

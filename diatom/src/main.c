@@ -100,6 +100,8 @@ typedef struct diatom_session {
 	bool          stick_pad;
 	/* RUN lstick=dpad: the left stick is the d-pad too (stick.h) */
 	bool          lstick_dpad;
+	/* RUN usbpad=2: a pad plugged in is player 2 (diatom_input_set_usb2) */
+	bool          usb2;
 	/* RUN pace=smooth: the display's rate where it is close to the core's
 	 * (src/pace.h, DISPLAY LOCK), the launcher's Timing: Smooth. Without
 	 * it, the core's own rate (Exact) */
@@ -2411,6 +2413,7 @@ static void player2_set(bool on, uint32_t buttons, long players)
 			 * not come back by itself when the guest's player 2 stops.
 			 * Said by nothing: the launcher turned it off first (its
 			 * SETSAME on=0, answered), so this is only one owner kept */
+			diatom_input_set_usb2(false);
 			if (diatom_input_same()) {
 				diatom_input_set_same(false);
 				printf("diatom: same buttons off: player 2's guest has port 1\n");
@@ -2427,6 +2430,27 @@ static void player2_set(bool on, uint32_t buttons, long players)
 /* Same Buttons (diatom.h's diatom_input_set_same), which the launcher's
  * in-game Player 2 row turns on and off over the paused game, for this play
  * of the game only */
+static void usb2_emit(void)
+{
+	diatom_proto_send("USB2\ton=%d", diatom_input_usb2() ? 1 : 0);
+}
+
+/* A USB pad as player 2, by the rules of Same Buttons below */
+static void usb2_set(bool on)
+{
+	if (g_phase != PHASE_RUNNING || p2_on()) on = false;
+	if (on && !diatom_input_usb2() && !port_give(1, g_port0_dev)) {
+		printf("diatom: a USB pad as player 2 refused: the core has no port 1\n");
+		on = false;
+	}
+	if (on) diatom_input_set_same(false);
+	if (on != diatom_input_usb2()) {
+		diatom_input_set_usb2(on);
+		printf("diatom: a USB pad is player %d\n", on ? 2 : 1);
+	}
+	usb2_emit();
+}
+
 static void same_emit(void)
 {
 	diatom_proto_send("SAME\ton=%d", diatom_input_same() ? 1 : 0);
@@ -2444,6 +2468,8 @@ static void same_set(bool on)
 		printf("diatom: same buttons refused: the core has no port 1\n");
 		on = false;
 	}
+	/* The last asked for has port 1 */
+	if (on) diatom_input_set_usb2(false);
 	if (on != diatom_input_same()) {
 		diatom_input_set_same(on);
 		printf("diatom: same buttons %s\n", on ? "on, port 1 is port 0" : "off");
@@ -2594,6 +2620,8 @@ static bool state_plane_msg(const diatom_msg *m)
 	case DIATOM_MSG_SETPLAYER2: player2_set(m->on, m->buttons, m->players); return true;
 	case DIATOM_MSG_SAME:       same_emit();         return true;
 	case DIATOM_MSG_SETSAME:    same_set(m->on != 0); return true;
+	case DIATOM_MSG_USB2:       usb2_emit();         return true;
+	case DIATOM_MSG_SETUSB2:    usb2_set(m->on != 0); return true;
 	case DIATOM_MSG_PREMAP:
 		/* The launcher has drawn: the cores it names and the sound device,
 		 * which both waited so as not to compete with its start. Said again
@@ -3429,6 +3457,11 @@ static int run_session_inner(const diatom_session *sn)
 	/* The guests' ports are set when player 2 first turns on (guest_ports),
 	 * port 1 for Same Buttons when it first turns on (same_set) */
 	memset(g_port_dev, 0, sizeof g_port_dev);
+	/* But for a USB pad that is player 2 from the start */
+	if (sn->usb2 && port_give(1, g_port0_dev)) {
+		diatom_input_set_usb2(true);
+		printf("diatom: a USB pad is player 2\n");
+	}
 
 	/* SRAM first: it is the game's own data and is not optional. A state, if
 	 * the launcher asked for one, is layered on top - and a state that fails
@@ -4107,7 +4140,7 @@ static int run_session_inner(const diatom_session *sn)
 		/* Player 2's presses keep the game awake too: in a game played in
 		 * turns, player 1 touches nothing for all of player 2's */
 		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0 ||
-		                diatom_port_input_sticks_pushed());
+		                diatom_env_sticks_pushed());
 
 		/* Latched at whichever entry point began these frames - game start or
 		 * menu resume - and narrowed here: a button the player has genuinely
@@ -4578,8 +4611,9 @@ static int run_session_inner(const diatom_session *sn)
 	/* And player 2's file goes now, before EXIT, so it is gone by the time
 	 * the launcher hears the game end (player2.h) */
 	p2_set(false, 0, 0);
-	/* Same Buttons is this play's alone */
+	/* Same Buttons is this play's alone, and who a USB pad is */
 	diatom_input_set_same(false);
+	diatom_input_set_usb2(false);
 
 	/* A quick save still on its thread is finished and said before EXIT; a
 	 * quick load is not handed to a game that is over. */
@@ -4749,6 +4783,7 @@ static int run_session(const diatom_session *sn)
 	/* Off for every game until the launcher asks (player2.h) */
 	p2_set(false, 0, 0);
 	diatom_input_set_same(false);
+	diatom_input_set_usb2(false);
 	rc = run_session_inner(sn);
 	diatom_now_end();
 	/* The game is unloaded and the launcher has its EXIT: what the game
@@ -5072,6 +5107,7 @@ int main(int argc, char **argv)
 			sn.stick_plain = !strcmp(m.stick, "plain") || !strcmp(m.stick, "plain-pad");
 			sn.stick_pad = !strcmp(m.stick, "dpad-pad") || !strcmp(m.stick, "plain-pad");
 			sn.lstick_dpad = !strcmp(m.lstick, "dpad");
+			sn.usb2 = m.usbpad == 2;
 			sn.pace_smooth = !strcmp(m.pace, "smooth");
 			/* The Super Game Boy, if the game's header says it can be one */
 			diatom_sgb_set(diatom_sgb_parse(m.sgb));

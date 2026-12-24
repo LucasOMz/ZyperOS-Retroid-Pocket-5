@@ -24,12 +24,16 @@
 #define BTN_SELECT 0x13a
 #define BTN_START 0x13b
 #define BTN_MODE 0x13c
+#define BTN_TRIGGER_HAPPY1 0x2c0
 #define KEY_MAX 0x2ff
 #define SW_HEADPHONE_INSERT 2
 #define SW_MAX 0x11
 #define FF_RUMBLE 0x50
 #define FF_MAX 0x7f
 #define ABS_X 0x00
+#define ABS_Y 0x01
+#define ABS_RX 0x03
+#define ABS_RY 0x04
 #define ABS_MAX 0x3f
 
 struct input_event { struct timeval time; uint16_t type, code; int32_t value; };

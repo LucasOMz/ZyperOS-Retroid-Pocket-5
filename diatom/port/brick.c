@@ -68,6 +68,7 @@
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "themefile.h"
+#include "usbpad.h"
 
 #define AUDIO_RATE 48000
 /* Capacity in FRAMES (one frame = two int16 samples). 4096 at 48kHz is ~85ms,
@@ -2989,6 +2990,7 @@ void diatom_port_input_poll(void)
 	}
 	/* And a key a resync found down whose press was in the events dropped */
 	g_pressed |= g_buttons & ~before;
+	usbpad_poll();
 
 	while (g_keys_fd >= 0 && (n = read(g_keys_fd, ev, sizeof ev)) > 0) {
 		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
@@ -3262,6 +3264,7 @@ void diatom_port_input_reset(void)
 	memset(g_vol_key, 0, sizeof g_vol_key);
 	g_pressed = 0;
 	pad_resync();
+	usbpad_reset();
 }
 
 /* ---------- levels: the hardware under them --------------------------------- */
@@ -3355,7 +3358,7 @@ uint32_t diatom_port_level_keys(void)
 			out |= g_vol_key[k].bright ? as_bright[k] : as_volume[k];
 		g_vol_key[k].pressed = false;
 	}
-	return out;
+	return out | usbpad_level_keys();
 }
 
 void diatom_port_level_shown(diatom_level_kind kind, int pos, int positions)
