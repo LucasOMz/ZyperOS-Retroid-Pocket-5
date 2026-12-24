@@ -890,6 +890,39 @@ def plain_cases(base):
           f'it is there to the byte, and the system card as it was: {end and end[-1]}')
     serve.stop()
     send.stop()
+
+    print('the card in the slot changed between the question and the send:')
+    a2 = base / 'swap-a2'
+    a, b, serve, env = pair(base, 'swap', [], fill=lambda a, b: put(a2 / 'photos/sea.png', 9_000), send=False)
+    first = 'seq 2\nstate mounted\nslot TF2\nfs vfat\nserial 1A2B-3C4D\n'
+    other = first.replace('seq 2', 'seq 6').replace('1A2B', '9F00')
+    for what, now in (('another card', other), ('no card', 'seq 7\nstate absent\nslot TF2\n'),
+                      ('the same card, out and in again', first.replace('seq 2', 'seq 5'))):
+        state.write_text(first)
+        send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', f'card2={a2}', 'judge', f'path={a2}/photos'], env)
+        check(send.until(lambda l, b: l == 'judged\tnone', 10) is not None, f'{what}: its paths judged with the first one in')
+        state.write_text(now)
+        send.say('go')
+        if now != other and 'mounted' in now:
+            rows = items_of(asked(serve) or [])
+            check(rows.get('photos', ('',))[0] == 'new', f'{what}: the folder goes: {rows}')
+            send.say('cancel')
+            send.until(lambda l, b: l and l.startswith('end\t'), 20)
+        else:
+            got = send.until(lambda l, b: l and l.startswith(('refused\t', 'stage\tasking')), 10)
+            check(got and got[-1] == 'refused\tplace', f'{what}: the same path is no place it sends from: {got and got[-1]}')
+        send.stop()
+    serve.stop()
+    state.write_text(first)
+    a, b, serve, send = pair(base, 'swapasked', [], [f'card2={a2}', f'path={a2}/photos'])
+    asked(serve)
+    state.write_text(other)
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+    check(end and end[-1] != 'end\tdone' and not list(b.rglob('sea.png')),
+          f'changed while the other one is asked: nothing of the new card goes: {end and end[-1]}')
+    serve.stop()
+    send.stop()
     del os.environ['ZYPEROS_CARDSLOT_STATE']
     a2 = base / 'one-a2'
     a, b, serve, env = pair(base, 'one', [], fill=lambda a, b: put(a2 / 'roms/psx/Crash Site.chd', 80_000), send=False)
