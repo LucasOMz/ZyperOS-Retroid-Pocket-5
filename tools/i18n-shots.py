@@ -875,7 +875,8 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "no-place", "no-name", "no-twice", "no-many", "no-empty", "no-read", "busy-items",
            "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs", "sending-one",
            "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now",
-           "to-list-items-count", "to-list-item-one-count", "to-list-app", "to-looking-app", "asking-app", "still-app"):
+           "to-list-items-count", "to-list-item-one-count",
+           "to-details-app", "to-details-games", "to-details-many", "to-list-app", "to-looking-app", "asking-app", "still-app"):
     EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
 # ...the shelf in pick mode: none picked, three, and what a pick says when it cannot
 for _k in ("pick-none", "pick", "pick-full", "pick-not-this", "pick-port", "pick-no-files"):

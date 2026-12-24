@@ -2549,8 +2549,9 @@ games; the top bar counts them and their size. **START** sends them. **B** on th
 leaves without sending.
 
 **Send To** lists the handhelds it finds, each by its name (`Brick 0C11`)
-and the way to it. Choose one with **A**. It says **Asking Brick 0C11**
-until the other one answers.
+and the way to it. **X** opens **Details**: everything that goes, with its
+size. Choose a handheld with **A**. It says **Asking Brick 0C11** until the
+other one answers.
 
 **On the other one**, on the same Wi-Fi, there is nothing to open: it only
 has to show its home, not a game. A page comes up, **Games from Pixel 2

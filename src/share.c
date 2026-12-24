@@ -1676,6 +1676,7 @@ static struct {
 	bool looking;
 	char self[SHARE_NAME_MAX], also[16];
 	unsigned last_who;
+	unsigned rest_at;               /* a page over Send To since then (share_look_rest); 0 none */
 	share_near near[SHARE_NEAR];
 	int nnear;
 	/* the send */
@@ -1716,6 +1717,21 @@ void share_look(bool on, const char *self, const char *also)
 		S.nnear = 0;
 	}
 	S.last_who = 0;
+	pthread_mutex_unlock(&S.mu);
+}
+
+void share_look_rest(bool on)
+{
+	unsigned now = now_ms();
+
+	pthread_mutex_lock(&S.mu);
+	if (on) {
+		S.rest_at = now ? now : 1;
+	} else if (S.rest_at) {
+		for (int i = 0; i < S.nnear; i++) S.near[i].seen += now - S.rest_at;
+		S.rest_at = 0;
+		S.last_who = 0;
+	}
 	pthread_mutex_unlock(&S.mu);
 }
 

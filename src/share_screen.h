@@ -160,7 +160,9 @@ bool share_shelf_due(void);
  * before-game-not-now; for an app that asked: to-list-app (one more than
  * fits), to-looking-app (with the cable's line too, three more than fit),
  * asking-app, still-app (on Keep Going); before the size of plain items is
- * counted: to-list-items-count, to-list-item-one-count; value-sending,
+ * counted: to-list-items-count, to-list-item-one-count; X on Send To:
+ * to-details-app (its last one not counted yet), to-details-games,
+ * to-details-many (more rows than fit); value-sending,
  * value-receiving, value-waiting and value-needs-wifi only the state, for
  * MENU's row (--menu "Share Games"). */
 void share_shot_set(const char *kind);

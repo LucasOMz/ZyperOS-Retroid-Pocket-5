@@ -2912,7 +2912,8 @@ unsigned long long st_delete_ds_copies(const st_paths *p, const st_systems *s, i
 static st_store g_sum;
 static const char *const *g_sum_paths;
 static int g_sum_n;
-static unsigned long long g_sum_bytes;    /* the thread's until walk_done */
+static unsigned long long g_sum_each[ST_SUM_MAX];
+static int g_sum_got;                     /* how many of them are counted: both under g_mu */
 
 /* A file's length, or a folder's files', links never followed and dot names
  * left out, as the engine walks one (share_send_paths) */
@@ -2942,7 +2943,15 @@ static void *sum_worker(void *arg)
 
 	(void)arg;
 	walk_behind();
-	for (i = 0; i < g_sum_n; i++) g_sum_bytes += sum_path(g_sum_paths[i], 0);
+	for (i = 0; i < g_sum_n && !g_sum.cancel; i++) {
+		unsigned long long bytes = sum_path(g_sum_paths[i], 0);
+
+		if (g_sum.cancel) break;
+		pthread_mutex_lock(&g_mu);
+		g_sum_each[i] = bytes;
+		g_sum_got = i + 1;
+		pthread_mutex_unlock(&g_mu);
+	}
 	walk_done(&g_sum);
 	return NULL;
 }
@@ -2951,21 +2960,34 @@ void st_sum_start(const char *const *paths, int n)
 {
 	st_sum_stop();
 	g_sum_paths = paths;
-	g_sum_n = n;
-	g_sum_bytes = 0;
+	g_sum_n = n < ST_SUM_MAX ? n : ST_SUM_MAX;
+	g_sum_got = 0;
 	walk_start(&g_sum, sum_worker, NULL);
 }
 
 bool st_sum_now(unsigned long long *bytes)
 {
 	bool done;
+	int i;
 
 	if (!g_sum.th_on) return false;
 	pthread_mutex_lock(&g_mu);
 	done = g_sum.th_done;
+	if (done) for (i = 0, *bytes = 0; i < g_sum_got; i++) *bytes += g_sum_each[i];
 	pthread_mutex_unlock(&g_mu);
-	if (done) *bytes = g_sum_bytes;
 	return done;
+}
+
+bool st_sum_item(int i, unsigned long long *bytes)
+{
+	bool got;
+
+	if (!g_sum.th_on || i < 0) return false;
+	pthread_mutex_lock(&g_mu);
+	got = i < g_sum_got;
+	if (got) *bytes = g_sum_each[i];
+	pthread_mutex_unlock(&g_mu);
+	return got;
 }
 
 void st_sum_stop(void)

@@ -117,7 +117,7 @@ int menu_value_w(TTF_Font *fm, const char *v)
 		return ui_text_width(fm, words) + pw;
 	}
 	if (menu_glyph_is_meta(v))
-		return DS_PAGE_SUB_MARK + DS_HINT_GAP + ui_text_width(ui_font(UI_F_META), menu_glyph_words(v));
+		return (menu_glyph_of(v) < 0 ? 0 : DS_PAGE_SUB_MARK + DS_HINT_GAP) + ui_text_width(ui_font(UI_F_META), menu_glyph_words(v));
 	if (menu_glyph_is(v)) return MENU_GLYPH_SIZE + MENU_GLYPH_GAP + ui_text_width(fm, menu_glyph_words(v));
 	if (v == MENU_KEY_X) return ui_button_width("X", MENU_KEY_SIZE);
 	if (ds_scale_is(v)) return DS_SCALE_MIN_W + ds_scale_num_w();
@@ -1279,22 +1279,23 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			/* ...or both a size smaller (MENU_GLYPH_META_MARK) */
 			const bool meta = menu_glyph_is_meta(rows[i].value);
 			TTF_Font *fv = meta ? ui_font(UI_F_META) : fm;
-			const int size = meta ? DS_PAGE_SUB_MARK : MENU_GLYPH_SIZE, air = meta ? DS_HINT_GAP : MENU_GLYPH_GAP;
+			const int g = menu_glyph_of(rows[i].value);   /* -1: words alone (menu_meta_value) */
+			const int size = g < 0 ? 0 : meta ? DS_PAGE_SUB_MARK : MENU_GLYPH_SIZE;
+			const int air = g < 0 ? 0 : meta ? DS_HINT_GAP : MENU_GLYPH_GAP;
 			const int ww = ui_text_width(fv, words), lw = ui_text_width(fm, rows[i].label);
 			const int room = content_w - lw - fit_gap - size - air;
 			const int cy = y + ROW_H(rows[i]) / 2, vy = meta ? ui_cap_y(fv, cy) : ty;
-			const ui_glyph g = (ui_glyph)menu_glyph_of(rows[i].value);
 			char val[192];
 
 			ui_fit_value(words);
 			ui_text(a->r, fm, rows[i].label, content_x, ty, -1, lc);
 			if (ww <= room) {
 				ui_text(a->r, fv, words, content_x + content_w, vy, 1, vc);
-				ui_glyph_draw(a->r, g, content_x + content_w - ww - air - size / 2, cy, size, vc);
+				if (g >= 0) ui_glyph_draw(a->r, (ui_glyph)g, content_x + content_w - ww - air - size / 2, cy, size, vc);
 			} else if (room > 0) {
 				const int wx = content_x + content_w - room;
 
-				ui_glyph_draw(a->r, g, wx - air - size / 2, cy, size, vc);
+				if (g >= 0) ui_glyph_draw(a->r, (ui_glyph)g, wx - air - size / 2, cy, size, vc);
 				if (menu_row_moves(rows[i], i == sel, visits_all)) {
 					menu_marquee(a->r, fv, words, wx, vy, room, mq_row_phase(i == sel, heading, n, sel), vc);
 				} else {

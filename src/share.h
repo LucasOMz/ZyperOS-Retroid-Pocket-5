@@ -339,6 +339,10 @@ typedef struct {
  * `also`, an address or NULL: the other one's own network's, 10.42.1.1) */
 void share_look(bool on, const char *self, const char *also);
 int  share_near_list(share_near *out, int max);
+/* A page over Send To (its Details): nobody is asked while it is up, since
+ * the list is what asks (share_near_list), and the handhelds that were there
+ * are not held to have gone for the time they were not asked */
+void share_look_rest(bool on);
 /* Where WHO is broadcast: the broadcast address of each IPv4 network this
  * handheld is on - every interface that is up, is not loopback and has one
  * (getifaddrs) - each once. Not 255.255.255.255: Linux sends that out of

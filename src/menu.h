@@ -60,6 +60,9 @@ int menu_glyph_of(const char *value);          /* its ui_glyph, -1 for none */
 const char *menu_glyph_words(const char *value);
 void menu_glyph_value(int glyph, const char *words, char *out, size_t n);
 void menu_glyph_meta_value(int glyph, const char *words, char *out, size_t n);
+/* ...and words in **meta** with no mark (menu_glyph_of is -1): a size at a
+ * row's right, on Send To's Details */
+void menu_meta_value(const char *words, char *out, size_t n);
 #define MENU_PARTNER_SIZE 32
 #define MENU_KEYS_SIZE 44
 bool menu_keys_is(const char *label);

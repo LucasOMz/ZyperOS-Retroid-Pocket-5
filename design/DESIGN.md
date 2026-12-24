@@ -13618,6 +13618,16 @@ own runs every 3 s while the page is up (the Link Cable's pace,
 `src/ownnet.h`); only a network that carries a handheld's name in the Link
 Cable's form is a row.
 
+**X** opens **Details**, as X does everywhere, on Send To with a handheld in
+it or none: what leaves this handheld, a row for each game by its title and
+each file or folder by its name, its size at the right in **meta**. A plain
+item's size comes as it is counted, its name alone until then. It is a menu
+panel of the standard width like any other, more rows than fit scroll, A has
+nothing to do in it, and **B** or X closes it. While it is up no handheld is
+asked anything, and Send To is then as it was, the cursor on the same
+handheld (`share_look_rest`). Send To says it with the last row of its panel,
+the hint **X** Details, and before B's while it looks.
+
 **Asking.** "Asking Brick 0C11" with the dots, what to do on the other one
 and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. A
 no says "Brick 0C11 said Not Now.", silence "Brick 0C11 did not answer. Make sure it is still on, then try again.",
@@ -13953,7 +13963,8 @@ offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
 `offer-card-more`, `offer-more` (more rows than fit), `offer-one`,
 `offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
 `offer-files-card`; plain files not counted yet `to-list-items-count`,
-`to-list-item-one-count`; for an app `to-list-app` (one more than fits),
+`to-list-item-one-count`; X on Send To `to-details-app`,
+`to-details-games`, `to-details-many`; for an app `to-list-app` (one more than fits),
 `to-looking-app` (three more, and the cable's line), `asking-app`,
 `still-app`; the page while games move `sending`, `sending-one`,
 `sending-held`, `sending-back`, `sending-cable`,

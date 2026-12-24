@@ -868,7 +868,7 @@ void share_mark(status_marks *m)
 
 /* ---- the pages' helpers --------------------------------------------------- */
 
-typedef enum { PK_NONE, PK_A, PK_B, PK_UP, PK_DOWN, PK_LEFT, PK_RIGHT, PK_START, PK_GONE } page_key;
+typedef enum { PK_NONE, PK_A, PK_B, PK_UP, PK_DOWN, PK_LEFT, PK_RIGHT, PK_START, PK_X, PK_GONE } page_key;
 
 /* One pass of a page's input: what was pressed; MENU, POWER and the idle
  * timer close it (PK_GONE) */
@@ -889,6 +889,7 @@ static page_key page_input_guarded(app *a, usbpower_guard *guard)
 	if (a->in.pressed[IN_ACCEPT]) return PK_A;
 	if (a->in.pressed[IN_BACK]) return PK_B;
 	if (a->in.pressed[IN_START]) return PK_START;
+	if (a->in.pressed[IN_X]) return PK_X;
 	if (in_repeat(&a->in, IN_UP)) return PK_UP;
 	if (in_repeat(&a->in, IN_DOWN)) return PK_DOWN;
 	if (in_repeat(&a->in, IN_LEFT)) return PK_LEFT;
@@ -2198,6 +2199,9 @@ typedef struct {
 	unsigned long long bytes;
 	bool sized;                    /* ...is known: plain items' is counted while the page is up */
 	const char *const *count;      /* the paths still to be counted; NULL once the count began */
+	const char *const *paths;      /* the plain items; NULL for the picked games (P) */
+	unsigned long long each[SHARE_GAMES];   /* the size of each thing that goes... */
+	int neach;                     /* ...of the first so many, as they are known */
 	bool cable;                    /* this handheld can send over a USB-C cable too */
 	bool cable_only;               /* ...and has no Wi-Fi to look on */
 	bool net_other;                /* the network it looks on is not Wi-Fi's */
@@ -2302,9 +2306,20 @@ static void to_list(to_view *tv, const wifi_net *nets, int nn, const target *hel
 	tv->sel = share_target_sel(tv->t, tv->n, tv->sel, held);
 }
 
-/* The size of plain items, as the count of it ends (st_sum_now) */
+/* What goes counted from here on (st_sum_start), once */
+static void to_count_begin(to_view *tv)
+{
+	if (!tv->count) return;
+	st_sum_start(tv->count, tv->games);
+	tv->count = NULL;
+}
+
+/* The size of plain items, each as it is counted (st_sum_item) and all of
+ * them as the count ends (st_sum_now) */
 static void to_sized(to_view *tv)
 {
+	if (tv->paths && !tv->count)
+		while (tv->neach < tv->games && st_sum_item(tv->neach, &tv->each[tv->neach])) tv->neach++;
 	if (tv->sized || tv->count || !st_sum_now(&tv->bytes)) return;
 	tv->sized = true;
 	fprintf(stderr, "share: what goes is %llu bytes\n", tv->bytes);
@@ -2315,6 +2330,71 @@ static void to_count(const to_view *tv, char *out, size_t on)
 {
 	if (tv->sized) games_size(tv->games, tv->bytes, tv->items, out, on);
 	else snprintf(out, on, TN(S_SHARE_ITEMS_N, tv->games), tv->games);
+}
+
+/* Send To's Details (X): a row for each thing that goes, a game by its title
+ * and a file or a folder by its name, with its size at the right in **meta**
+ * once it is counted. The count goes on while it is up. */
+static int details_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	static char name[SHARE_GAMES][LIB_NAME], size[SHARE_GAMES][32];
+	to_view *tv = ctx;
+	int i;
+
+	*heading = T(S_GAMES_DETAILS);
+	to_sized(tv);
+	for (i = 0; i < tv->games && i < max && i < SHARE_GAMES; i++) {
+		char bytes[24];
+
+		if (tv->paths) {
+			const char *own;
+			int len = path_name(tv->paths[i], &own);
+
+			snprintf(name[i], sizeof name[i], "%.*s", len, own);
+		} else {
+			snprintf(name[i], sizeof name[i], "%s", P.p[i].title);
+		}
+		size[i][0] = '\0';
+		if (i < tv->neach) {
+			bytes_text(tv->each[i], bytes, sizeof bytes);
+			menu_meta_value(bytes, size[i], sizeof size[i]);
+		}
+		rows[i] = (menu_row){ name[i], size[i][0] ? size[i] : NULL, true };
+	}
+	return i;
+}
+
+/* X closes it as B does; its rows are only read */
+static menu_result details_key(app *a, void *ctx, in_button key, int sel)
+{
+	(void)a;
+	(void)ctx;
+	(void)sel;
+	if (key != IN_X) return MENU_STAY;
+	uisound_play(DS_SOUND_BACK);
+	return MENU_DONE;
+}
+
+/* Over Send To, whose handhelds are asked nothing meanwhile and are as they
+ * were when it closes (share_look_rest) */
+static void to_details(app *a, to_view *tv)
+{
+	unsigned char sound[SHARE_GAMES];
+
+	memset(sound, MENU_SND_NO_A, sizeof sound);
+	to_count_begin(tv);
+	share_look_rest(true);
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = sound },
+	         details_build, details_key, tv);
+	share_look_rest(false);
+}
+
+/* Send To's keys: what it says of X, and B where it has nothing to choose */
+static const char *to_legend(bool back)
+{
+	const key_hint h[2] = { { "X", T(S_GAMES_DETAILS) }, { "B", T(S_SHARE_HINT_BACK) } };
+
+	return keyhints_legend(h, back ? 2 : 1);
 }
 
 static void to_draw(app *a, const to_view *tv, float k, bool present)
@@ -2338,12 +2418,12 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		/* An app asked: who, and what goes, last on every page */
 		if (tv->app) v.lines[LINKPANEL_LINES - 1] = tv->app_page;
 		v.dots = true;
-		v.legend = legend1("B", S_SHARE_HINT_BACK);
+		v.legend = to_legend(true);
 		lp_draw(a, T(S_SHARE_SEND_TO), &v, k, present);
 		return;
 	}
 	{
-		menu_row rows[SHARE_NEAR * 2 + 4];
+		menu_row rows[SHARE_NEAR * 2 + 5];
 		char value[SHARE_NEAR * 2][96];
 		int n = 0, i;
 
@@ -2360,6 +2440,7 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 		rows[n++] = MENU_WAIT(T(S_SHARE_LOOKING_MORE));
 		if (tv->app) rows[n++] = MENU_QUIET(tv->app_list);
 		rows[n++] = MENU_QUIET(count);
+		rows[n++] = MENU_NOTE(to_legend(false));
 		tick_tint(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
@@ -2417,6 +2498,11 @@ static bool to_page(app *a, to_view *tv, target *out)
 		to_sized(tv);
 		to_list(tv, nets, nn, drawn ? &held : NULL);
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); break; }
+		if (pk == PK_X) {
+			uisound_play(DS_SOUND_ACCEPT);
+			to_details(a, tv);
+			continue;
+		}
 		if (tv->n && (pk == PK_UP || pk == PK_DOWN))
 			tv->sel = list_step_heard(a, pk == PK_UP ? IN_UP : IN_DOWN, tv->n, tv->sel);
 		if (pk == PK_A) {
@@ -2436,10 +2522,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 		/* What goes is counted from the page's first frame on, as Storage
 		 * measures a card while its page is up: a large folder keeps nobody
 		 * waiting with no page */
-		if (tv->count) {
-			st_sum_start(tv->count, tv->games);
-			tv->count = NULL;
-		}
+		to_count_begin(tv);
 #ifdef ZYPEROS_DESK
 		desk_note_focus(T(S_SHARE_SEND_TO), tv->n ? tv->sel : -1, tv->n ? tv->t[tv->sel].name : "");
 #endif
@@ -2799,12 +2882,13 @@ static bool send_flow(app *a, const send_what *w, share_app_end *end)
 		}
 		tv.items = true;
 		tv.games = w->npaths;
-		tv.count = w->paths;
+		tv.count = tv.paths = w->paths;
 		if (w->app) to_app(a, &tv, w->app, w->paths, w->npaths);
 	} else {
 		tv.games = P.n;
 		tv.bytes = P.bytes;
 		tv.sized = true;
+		for (tv.neach = 0; tv.neach < P.n; tv.neach++) tv.each[tv.neach] = P.p[tv.neach].bytes;
 	}
 	*end = SHARE_APP_NONE;
 	/* The cable is this flow's from here to its end, and the games' after
@@ -3315,6 +3399,37 @@ static const char *const SHOT_APP[] = {
 	"/Albums", "/Manuals",
 };
 
+/* What Send To's Details lists in a shot, over the shelf: an app's three
+ * things with the last not counted yet, or picked games, more than fit in
+ * to-details-many */
+static void shot_details(app *a, const char *k)
+{
+	static const char *const GAMES[] = { "Moss Knight", "Ember Vale", "Harbor Lights", "Lumen Drift" };
+	static to_view tv;
+	menu_row rows[SHARE_GAMES];
+	const char *heading;
+	int n, i;
+
+	memset(&tv, 0, sizeof tv);
+	if (!strcmp(k, "to-details-app")) {
+		tv.paths = SHOT_APP;
+		tv.games = 3;
+		tv.neach = 2;
+	} else {
+		tv.games = tv.neach = !strcmp(k, "to-details-many") ? 20 : 3;
+		for (i = 0; i < tv.games; i++) {
+			if (i < 4) snprintf(P.p[i].title, sizeof P.p[i].title, "%s", GAMES[i]);
+			else snprintf(P.p[i].title, sizeof P.p[i].title, "%s %d", GAMES[i % 4], i / 4 + 1);
+		}
+	}
+	for (i = 0; i < tv.neach; i++) tv.each[i] = 12600000ull * (unsigned)(i * i + 1);
+	n = details_build(&tv, rows, SHARE_GAMES, &heading);
+	tick_tint(a);
+	draw_shelf(a);
+	ui_scrim(a->r, 0);
+	panel_show(a, PANEL_MENU, heading, rows, n, 0, menu_std_width(a), MENU_ZYPEROS, NULL, false, 0, NULL);
+}
+
 static share_row shot_row(const char *title, const char *folder, share_game_kind kind, share_file_state state,
                           unsigned long long bytes, unsigned long long done)
 {
@@ -3505,6 +3620,10 @@ bool share_shot(app *a, const char *k)
 	}
 	if (!strcmp(k, "page") || !strcmp(k, "page-receive")) {
 		page_draw(a, !strcmp(k, "page-receive"), 1.0f);
+		return true;
+	}
+	if (!strncmp(k, "to-details", 10)) {
+		shot_details(a, k);
 		return true;
 	}
 	if (!strncmp(k, "to-looking", 10) || !strncmp(k, "to-list", 7)) {
