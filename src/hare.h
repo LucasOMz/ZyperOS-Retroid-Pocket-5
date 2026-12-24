@@ -225,7 +225,8 @@ void hare_set_card2(const char *slot,
  *                   characters, new for each share) in place of the PIN,
  *                   the same lockout
  *   GET and DELETE /api/upload, PUT /api/file   with a session, and only of
- *                   a file `allowed` says the player took, at that size:
+ *                   a file `allowed` says the player took, at that size
+ *                   (`put`: to write it, not to ask what is here of it):
  *                   every rule of an upload as ever (the card's room, no
  *                   link followed, a .part renamed only when whole, a
  *                   broken one kept to go on from)
@@ -238,7 +239,7 @@ void hare_set_card2(const char *slot,
 typedef struct {
 	const char *token;
 	void (*route)(httpd_req *r, bool done);
-	bool (*allowed)(const char *page_path, long long size);
+	bool (*allowed)(const char *page_path, long long size, bool put);
 	void (*placed)(const char *abs);
 } hare_share;
 void hare_set_share(const hare_share *share);

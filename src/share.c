@@ -1259,12 +1259,16 @@ static bool folders_for(const sfile *f)
 	return true;
 }
 
-static bool share_allowed(const char *page_path, long long size)
+static bool share_allowed(const char *page_path, long long size, bool put)
 {
-	if (R.stage != SR_MOVING && R.stage != SR_HELD) return false;
+	if (R.stage < SR_MOVING || R.stage > SR_DONE) return false;
 	for (int i = 0; i < R.nf; i++)
-		if (R.f[i].take && !R.f[i].in && (long long)R.f[i].size == size && !strcmp(R.f[i].dest, page_path))
+		if (R.f[i].take && (long long)R.f[i].size == size && !strcmp(R.f[i].dest, page_path))
 		{
+			/* In already: said so to a sender that lost the answer to
+			 * its last bytes, and never taken again */
+			if (R.f[i].in) return !put;
+			if (R.stage == SR_DONE) return false;
 			/* Stop After This here: no new row */
 			if (R.stop_after && R.f[i].row != R.hand) return false;
 			if (!folders_for(&R.f[i])) {
@@ -1739,14 +1743,17 @@ static void send_to(char addr[16])
  * (each chunk counted into S.v.done for the screen); the reply's body into
  * `out`, as much of it as fits, and the session's cookie into S.cookie when
  * it sets one. A reply that broke off before its headers' end, or for `out`
- * before the length it said, is a connection that broke. */
+ * before the length it said, is a connection that broke. HTTP_NO_READ is
+ * this end's: `fd` gave no byte where there should be some, errno why, 0 for
+ * a file that is shorter than it was. */
+#define HTTP_NO_READ (-2)
 static int http(const char *method, const char *path, const void *body, size_t blen,
                 int fd, long long off, long long len, char *out, size_t outn)
 {
 	static char buf[1 << 16];
 	char head[XFER_PATH_MAX + 512], *reply = buf, *big = NULL;   /* a path as a link, and the rest */
 	char addr[16];
-	int s, status = -1, hn;
+	int s, status = -1, hn, why = 0;
 	size_t got = 0, cap = sizeof buf;
 	ssize_t r;
 
@@ -1774,7 +1781,12 @@ static int http(const char *method, const char *path, const void *body, size_t b
 			if (chunk_ms > 0) usleep((useconds_t)chunk_ms * 1000);
 			ssize_t n = pread(fd, buf, (size_t)(end - at < (long long)sizeof buf ? end - at : (long long)sizeof buf), at);
 
-			if (n <= 0 || S.stop == 2 || !send_all(s, buf, (size_t)n)) goto out;
+			if (n <= 0) {
+				why = n < 0 ? errno : 0;
+				status = HTTP_NO_READ;
+				goto out;
+			}
+			if (S.stop == 2 || !send_all(s, buf, (size_t)n)) goto out;
 			at += n;
 			pthread_mutex_lock(&S.mu);
 			S.v.done += (unsigned long long)n;
@@ -1814,6 +1826,7 @@ static int http(const char *method, const char *path, const void *body, size_t b
 out:
 	free(big);
 	close(s);
+	if (status == HTTP_NO_READ) errno = why;
 	return status;
 }
 
@@ -1940,9 +1953,12 @@ static int ask_answer(char *out, size_t n)
 
 static void rows_done(int moving_file, unsigned long long moving_bytes);
 
-/* What the other one keeps of a file: -1 for no answer, 1 when it is in, and
- * KEPT_NONE for an answer that is no part of this file */
-#define KEPT_NONE (-2)
+/* What the other one keeps of a file: -1 for no answer, 1 when it is in,
+ * KEPT_NONE for an answer that is no part of this file, and KEPT_REFUSED,
+ * the status in `have`, when it will not have it. Its second card out (410)
+ * is no answer yet: the part is on that card, to go on with when it is back. */
+#define KEPT_NONE    (-2)
+#define KEPT_REFUSED (-3)
 static int kept(const sfile *f, const char *q, long long *have)
 {
 	char out[256], path[2048];
@@ -1950,7 +1966,11 @@ static int kept(const sfile *f, const char *q, long long *have)
 
 	snprintf(path, sizeof path, "/api/upload?%s", q);
 	st = http("GET", path, NULL, 0, -1, 0, 0, out, sizeof out);
-	if (st != 200) return -1;
+	if (st < 0 || st == 410) return -1;
+	if (st != 200) {
+		*have = st;
+		return KEPT_REFUSED;
+	}
 	{
 		const char *h = strstr(out, "\"have\":");
 		unsigned long long n;
@@ -1977,15 +1997,21 @@ static bool other_over(void)
 }
 
 /* One file to the other one, from what it keeps; on a break, asked again
- * every SHARE_ASK_EVERY_MS until it answers or HARE_PAUSE_MS go by */
+ * every SHARE_ASK_EVERY_MS until it holds more than it did or HARE_PAUSE_MS go
+ * by: an answer alone is no byte in. A file this card gives no more of, and
+ * one the other one refuses, end here with the reason said. */
 static bool send_file(int i)
 {
 	sfile *f = &S.f[i];
 	char enc[REL_MAX * 3 + 64], q[REL_MAX * 3 + 160], path[REL_MAX * 3 + 200];
 	unsigned lost = 0;
+	long long held = -1;
 	int fd = card2io_open(f->abs, O_RDONLY, 0);
 
-	if (fd < 0) return false;
+	if (fd < 0) {
+		say("%s could not be read here: %s", f->dest, strerror(errno));
+		return false;
+	}
 	url_enc(f->dest, enc, sizeof enc);
 	snprintf(q, sizeof q, "p=%s&size=%llu&mod=%lld", enc, f->size, f->mod);
 	for (;;) {
@@ -1999,15 +2025,24 @@ static bool send_file(int i)
 			say("%s: the other one holds no part of it that can be", f->dest);
 			break;
 		}
+		if (k == KEPT_REFUSED) {
+			if (!other_over()) say("%s refused: %lld", f->dest, have);
+			break;
+		}
 		if (k == 0) {
 			/* The other one's count is the one that counts: what it keeps,
 			 * then this request's bytes as they go */
 			rows_done(i, (unsigned long long)have);
 			if (S.v.stage == SS_HELD) stage(SS_MOVING);
-			lost = 0;
+			if (have > held) lost = 0;
+			held = have;
 			snprintf(path, sizeof path, "/api/file?%s&from=%lld", q, have);
 			st = http("PUT", path, NULL, 0, fd, have, (long long)f->size - have, NULL, 0);
 			if (st == 200) { close(fd); return true; }
+			if (st == HTTP_NO_READ) {
+				say("%s could not be read here: %s", f->dest, errno ? strerror(errno) : "it is shorter than it was");
+				break;
+			}
 			if (st > 0 && st != 409) {
 				if (!other_over()) say("%s refused: %d", f->dest, st);
 				break;

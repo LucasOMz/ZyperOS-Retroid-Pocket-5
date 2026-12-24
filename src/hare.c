@@ -2402,7 +2402,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			 * one cut shorter here would be another file's name there */
 			httpd_query(r, "p", req, sizeof req);
 			if (!signed_in || !(up || put) || !query_num(r, "size", false, &size) ||
-			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size)) {
+			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size, put)) {
 				if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 				httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
 				return;

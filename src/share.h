@@ -32,8 +32,10 @@
  *               /api/file from that byte). A connection that breaks keeps
  *               the part there; the sender asks again every two seconds and
  *               goes on from the byte kept, for as long as the page would
- *               (HARE_PAUSE_MS). Nothing it did not take is accepted there,
- *               at any path or size.
+ *               (HARE_PAUSE_MS) with no more of it in. A file its own card
+ *               gives no more of, or that the other one refuses, ends the
+ *               send there, the rest of its rows left. Nothing it did not
+ *               take is accepted there, at any path or size.
  *
  * PLAIN FILES AND FOLDERS (share_send_paths) go by the same steps, an offer
  * of items in place of games. Where an item lands is its place on the
