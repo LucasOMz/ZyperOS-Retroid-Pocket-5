@@ -862,7 +862,7 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # in, and its sign-in ended; and
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
-           "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
+           "failed", "failed-full", "failed-tunnel", "failed-card", "failed-service", "home", "home-off", "home-joining",
            "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "pick", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
            "ts-qr-silent", "ts-qr-own", "ts-other", "ts-bad", "ts-server-bad", "ts-wait-approve", "ts-done", "ts-home", "ts-ended",
            "ts-ended-own", "ts-home-approve"):

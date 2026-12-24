@@ -25,7 +25,8 @@ typedef enum {
 	MW_TUNNEL,      /* the kernel gave no tunnel */
 	MW_FULL,        /* the account has all the devices it may have */
 	MW_REMOVED,     /* the player took this handheld off the network elsewhere */
-	MW_APPROVE      /* the network's owner has to let this handheld in */
+	MW_APPROVE,     /* the network's owner has to let this handheld in */
+	MW_CARD         /* the card has no room for a new sign-in */
 } mesh_why;
 
 #define MESH_DEVICES 64

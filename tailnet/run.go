@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -46,6 +47,9 @@ const (
 	// ZyperOS keeps no more (src/meshline.h, MESH_DEVICES)
 	maxDevices = 64
 
+	// More than a sign-in writes
+	signInRoom = 256 << 10
+
 	// In the service's folder: that the player is signed in, which ZyperOS
 	// reads too, and their own server
 	signedFile = "signed-in"
@@ -67,11 +71,14 @@ type session struct {
 	lost    bool // their own server's address cannot be read
 	refused bool
 	done    bool
+	room    func(dir string) error
+	waits   cmd // a sign-in there was no room for: nothing of it has begun
+	noRoom  why // and why not
 }
 
 func newSession(b backend, dir string) *session {
 	_, err := os.Stat(filepath.Join(dir, signedFile))
-	s := &session{b: b, dir: dir, signed: err == nil}
+	s := &session{b: b, dir: dir, signed: err == nil, room: hasRoom}
 	s.readServer()
 	return s
 }
@@ -82,6 +89,21 @@ func (s *session) readServer() {
 	b, err := os.ReadFile(filepath.Join(s.dir, serverFile))
 	s.server = string(b)
 	s.lost = err == nil && len(b) == 0 || err != nil && !errors.Is(err, fs.ErrNotExist)
+}
+
+// hasRoom writes as much as a sign-in may, and takes it away again. The
+// library says nothing when its own write fails: the new sign-in would be up,
+// and gone at the next start.
+func hasRoom(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, "room")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(make([]byte, signInRoom))
+	return errors.Join(err, f.Sync(), f.Close(), os.Remove(f.Name()))
 }
 
 // keep writes a file whole or not at all, and not again when it is the same:
@@ -127,6 +149,15 @@ func (s *session) start(key string, now time.Time) {
 func (s *session) do(c cmd, now time.Time) {
 	switch c.Do {
 	case "link", "token":
+		// Before anything of the sign-in there is goes
+		s.waits, s.noRoom = cmd{}, ""
+		if err := s.room(s.dir); err != nil {
+			s.waits, s.noRoom = c, whyTunnel
+			if errors.Is(err, syscall.ENOSPC) {
+				s.noRoom = whyCard
+			}
+			break
+		}
 		if s.server != c.Server || s.lost {
 			// Another server knows nothing of this device's key
 			s.forget()
@@ -135,6 +166,10 @@ func (s *session) do(c cmd, now time.Time) {
 		s.asked, s.linked = true, false
 		s.start(c.Token, now)
 	case "cancel":
+		if s.noRoom != "" {
+			s.waits, s.noRoom = cmd{}, ""
+			break
+		}
 		// Closed, so that a phone that goes on with the link after all signs
 		// nothing in. One that was through before the stop has.
 		if s.look(now); !s.asked {
@@ -151,7 +186,9 @@ func (s *session) do(c cmd, now time.Time) {
 		s.b.Close()
 		s.started, s.stopped = false, true
 	case "refresh":
-		if s.broken {
+		if s.noRoom != "" {
+			s.do(s.waits, now)
+		} else if s.broken {
 			s.start(s.key, now)
 		}
 	case "signout":
@@ -191,6 +228,9 @@ func (s *session) status(now time.Time) status {
 }
 
 func (s *session) look(now time.Time) status {
+	if s.noRoom != "" && !s.done {
+		return status{State: failed, Why: s.noRoom}
+	}
 	if s.stopped && !s.done {
 		return status{State: ended}
 	}

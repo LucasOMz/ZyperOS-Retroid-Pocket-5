@@ -67,6 +67,7 @@ const (
 	whyToken   why = "token"   // the auth key was refused
 	whyOffline why = "offline" // no answer
 	whyApprove why = "approve" // the network's owner has to let this device in
+	whyCard    why = "card"    // the card has no room for a new sign-in
 	whyTunnel  why = "tunnel"  // the system gave no interface, or no way into it
 )
 

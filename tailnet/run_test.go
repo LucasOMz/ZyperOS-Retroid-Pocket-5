@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -319,6 +320,7 @@ func TestTheLinesZyperOSReads(t *testing.T) {
 		{State: joining, Why: whyApprove, Me: pixel},
 		{State: ended, Me: pixel, Devices: []device{{Name: "den \"pc\" \\ <1>\u2028", Addr: "100.64.0.7", OS: "macos"}}},
 		{State: failed, Why: whyTunnel},
+		{State: failed, Why: whyCard},
 		{State: needToken, Why: whyToken},
 	} {
 		got.WriteString(s.line() + "\n")
@@ -372,6 +374,51 @@ func TestTheirServerIsKeptInANewFolder(t *testing.T) {
 	s.begin(at(2))
 	if len(f.starts) != 1 || f.starts[0] != "https://vpn.example.com|" {
 		t.Fatal(f.starts)
+	}
+}
+
+// The sign-in there is stays as it was, whatever the new one is
+func TestNoRoomForANewSignIn(t *testing.T) {
+	f, s, dir := signedIn(t)
+	f.l = look{State: "NeedsLogin"}
+	want(t, s, 1, ended, "")
+	state := filepath.Join(dir, "tailscaled.state")
+	s.room = func(string) error { return &os.PathError{Op: "write", Path: "room", Err: syscall.ENOSPC} }
+	for _, c := range []string{`{"do":"link"}`, `{"do":"link","server":"https://vpn.example.com"}`, `{"do":"token","token":"tskey-auth-k1"}`} {
+		s.do(command(c), at(2))
+		want(t, s, 2, failed, whyCard)
+		if _, err := os.Stat(state); err != nil || len(f.starts) != 1 || f.closes != 0 {
+			t.Fatal(c, err, f.starts, f.closes)
+		}
+	}
+	s.do(command(`{"do":"refresh"}`), at(3))
+	want(t, s, 3, failed, whyCard)
+	// stopped: ended as before
+	s.do(command(`{"do":"cancel"}`), at(4))
+	want(t, s, 4, ended, "")
+	// with room made, Try Again is that sign-in
+	s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(5))
+	s.room = hasRoom
+	s.do(command(`{"do":"refresh"}`), at(6))
+	if len(f.starts) != 2 || f.starts[1] != "|tskey-auth-k1" || s.waits.Token != "" {
+		t.Fatal(f.starts, s.waits)
+	}
+	files, _ := os.ReadDir(dir)
+	for _, e := range files {
+		if strings.HasPrefix(e.Name(), "room") {
+			t.Fatal("left on the card: ", e.Name())
+		}
+	}
+	// and a first sign-in with no room leaves nothing at its sign-out
+	f, dir = &fake{}, t.TempDir()
+	s = newSession(f, dir)
+	s.room = func(string) error { return syscall.ENOSPC }
+	s.do(command(`{"do":"link"}`), at(0))
+	want(t, s, 1, failed, whyCard)
+	s.do(command(`{"do":"signout"}`), at(2))
+	want(t, s, 2, needToken, "")
+	if len(f.starts) != 0 || f.logouts != 0 {
+		t.Fatal(f.starts, f.logouts)
 	}
 }
 

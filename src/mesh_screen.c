@@ -167,6 +167,7 @@ static void failed_words(const mesh_view *v, char *out, size_t n)
 	switch (v->st.why) {
 	case MW_FULL:    snprintf(out, n, T(S_MESH_FULL), whose(v)); break;
 	case MW_TUNNEL:  snprintf(out, n, "%s", T(S_MESH_TUNNEL)); break;
+	case MW_CARD:    snprintf(out, n, "%s", T(S_MESH_CARD_FULL)); break;
 	case MW_OFFLINE:
 	case MW_SERVICE: snprintf(out, n, T(S_MESH_SERVICE), whose(v)); break;
 	default:         snprintf(out, n, "%s", T(S_MESH_ENDED)); break;
@@ -1197,7 +1198,7 @@ static void shot_network(const char *k)
 	else if (!strcmp(k, "wait-trying")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
 	else if (!strncmp(k, "failed", 6) || !strcmp(k, "value-failed") || !strcmp(k, "card-failed")) {
 		st.state = MS_FAILED;
-		st.why = !strcmp(k, "failed-full") ? MW_FULL : !strcmp(k, "failed-tunnel") ? MW_TUNNEL
+		st.why = !strcmp(k, "failed-full") ? MW_FULL : !strcmp(k, "failed-tunnel") ? MW_TUNNEL : !strcmp(k, "failed-card") ? MW_CARD
 		       : !strcmp(k, "failed-service") ? MW_SERVICE : MW_NONE;
 	} else if (!strncmp(k, "intro", 5) || !strncmp(k, "qr", 2) || !strcmp(k, "nonet") || !strcmp(k, "value-sign-in") ||
 	           !strcmp(k, "signed-out") || !strcmp(k, "bad") || !strcmp(k, "pick") || !strcmp(k, "other") || !strcmp(k, "server-bad")) {

@@ -368,6 +368,19 @@ it = Questa console non è riuscita ad aprire la rete.
 vi = Máy này không mở được mạng.
 ko = 이 기기에서 네트워크를 열지 못했습니다.
 
+[mesh.card_full]
+note = Why a sign-in did not begin: the card has no room to keep it. A then says Try Again.
+en = The card is full. Make room on it, then try again.
+zh-Hans = 存储卡已满。请腾出空间后重试。
+es = La tarjeta está llena. Libera espacio y vuelve a intentarlo.
+pt-BR = O cartão está cheio. Libere espaço e tente de novo.
+fr = La carte est pleine. Libérez de la place, puis réessayez.
+de = Die Karte ist voll. Schaffe Platz und versuche es erneut.
+ja = カードがいっぱいです。空きを作ってから、もう一度お試しください。
+it = La scheda è piena. Libera spazio, poi riprova.
+vi = Thẻ nhớ đã đầy. Hãy dọn chỗ, rồi thử lại.
+ko = 카드가 가득 찼습니다. 공간을 확보한 뒤 다시 시도하세요.
+
 [mesh.service]
 note = Why it could not join: the service answered with an error. %s is Nord.
 en = %s had a problem. Try again later.

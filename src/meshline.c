@@ -57,7 +57,7 @@ bool meshline_read(const char *line, mesh_status *out)
 {
 	/* In the enums' order; the words are meshnet/proto.rs's and tailnet/lines.go's */
 	static const char *const STATE[] = { "need_token", "joining", "up", "known_only", "failed", "link", "ended" };
-	static const char *const WHY[] = { "", "token", "offline", "service", "tunnel", "full", "removed", "approve" };
+	static const char *const WHY[] = { "", "token", "offline", "service", "tunnel", "full", "removed", "approve", "card" };
 	mesh_status s;
 	char w[32];
 	jsv root, self, devices, it = { 0 }, d;
@@ -69,7 +69,7 @@ bool meshline_read(const char *line, mesh_status *out)
 	if (!text(root, "state", w, sizeof w) || (i = word(w, STATE, 7)) < 0) return false;
 	s.state = (mesh_state)i;
 	if (!text(root, "why", w, sizeof w)) return false;
-	i = word(w, WHY, 8);
+	i = word(w, WHY, 9);
 	s.why = i < 0 ? MW_SERVICE : (mesh_why)i;
 	if (!js_member(root, "self", &self) || !text(self, "name", s.name, sizeof s.name) ||
 	    !text(self, "addr", s.addr, sizeof s.addr) || !js_member(root, "devices", &devices))

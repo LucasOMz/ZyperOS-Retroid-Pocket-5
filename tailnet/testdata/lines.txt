@@ -3,4 +3,5 @@
 {"state":"joining","why":"approve","self":{"name":"pixel-2","addr":"100.64.0.2"},"devices":[]}
 {"state":"ended","why":"","self":{"name":"pixel-2","addr":"100.64.0.2"},"devices":[{"name":"den \"pc\" \\ <1>\u2028","addr":"100.64.0.7","os":"macos","online":false,"seen":0}]}
 {"state":"failed","why":"tunnel","self":{"name":"","addr":""},"devices":[]}
+{"state":"failed","why":"card","self":{"name":"","addr":""},"devices":[]}
 {"state":"need_token","why":"token","self":{"name":"","addr":""},"devices":[]}
