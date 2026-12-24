@@ -2,11 +2,13 @@
 /* A game's files for Share Games. See sendplan.h for the rules. */
 #include "sendplan.h"
 #include "card2io.h"
+#include "sheet.h"
 
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 /* As deep as a game's own folder is walked: Delete Game's TREE_DEPTH */
@@ -123,6 +125,39 @@ static bool add_tree(sp_list *l, const gd_card *card, sp_kind k, const char *dir
 	return ok;
 }
 
+/* When a file goes (sendplan.h's order): what others name before what names
+ * them, and the file the game starts by after all of its others */
+enum { FIRST_DATA, THEN_SHEET, THEN_PLAYLIST, THEN_LAUNCH, THEN_REST };
+
+static int turn(const gd_game *g, const sp_file *f)
+{
+	const char *rel = under(f->rel, g->folder), *ext = strrchr(f->rel, '.');
+
+	if (f->kind != SP_GAME) return THEN_REST + (int)f->kind;
+	if (rel && !strcmp(rel, g->file)) return THEN_LAUNCH;
+	if (ext && !strcasecmp(ext, ".m3u")) return THEN_PLAYLIST;
+	/* A .ccd and an .mds say what is in the image beside them by its stem */
+	if (sheet_is(f->rel) || (ext && (!strcasecmp(ext, ".ccd") || !strcasecmp(ext, ".mds")))) return THEN_SHEET;
+	return FIRST_DATA;
+}
+
+/* `l` in that order, files of one turn as they were */
+static bool in_turn(const gd_game *g, sp_list *l)
+{
+	sp_file *f;
+	int n = 0;
+
+	if (l->n < 2) return true;
+	if (!(f = malloc((size_t)l->n * sizeof *f))) return false;
+	for (int t = FIRST_DATA; t < THEN_REST + SP_KINDS; t++)
+		for (int i = 0; i < l->n; i++)
+			if (turn(g, &l->f[i]) == t) f[n++] = l->f[i];
+	free(l->f);
+	l->f = f;
+	l->cap = l->n;
+	return true;
+}
+
 bool sp_list_make(const gd_card *card, const gd_game *g, unsigned kinds, sp_list *out)
 {
 	static gd_plan plan;
@@ -152,6 +187,11 @@ bool sp_list_make(const gd_card *card, const gd_game *g, unsigned kinds, sp_list
 			out->why = GD_TOO_MANY;
 			return false;
 		}
+	}
+	if (!in_turn(g, out)) {
+		sp_free(out);
+		out->why = GD_TOO_MANY;
+		return false;
 	}
 	return true;
 }

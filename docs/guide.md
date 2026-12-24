@@ -2603,7 +2603,9 @@ that fills as they go (**MENU > Connections > Share Games** opens the page
 again); **Stop After This Game**, on the one that sends, lets the one on
 its way finish; **Cancel Now** stops at once and deletes the half file that
 had arrived. Files of a game that came whole before a stop stay, and when
-you send that game again only the rest of it goes. If the two lose each other (out of range, the cable out), the
+you send that game again only the rest of it goes. The file a game starts by
+is sent last, so a disc of several files that did not all come has no
+**.cue** yet: send it again to finish it. If the two lose each other (out of range, the cable out), the
 page says **Waiting for ...**: what arrived is kept, and it goes on by
 itself when they are back, for ten minutes. A game cannot start while games
 move: starting one asks **Not Now**, **Play After This Game** or **Cancel

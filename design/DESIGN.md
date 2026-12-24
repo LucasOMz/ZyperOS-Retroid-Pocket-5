@@ -13780,6 +13780,15 @@ Receive's and "2 games from Pixel 2 7F2A".
   leaves it, is no copy of its own: when that part has the same sums the rest
   comes, a row like any other with the size of what comes. A cover or a video
   that is there stays, and does not say which copy the game is.
+- **What a game starts by goes last.** A game's files go one at a time, each in
+  its place before the next begins: the tracks, then the sheets that name them,
+  then the playlist, and the file the shelf starts it by after all of them, its
+  cover and video last. So a send that is stopped, cut or out of room leaves no
+  sheet whose tracks never came, and a loose disc with no sheet yet is no game
+  on the shelf. Two halves are still games there, as the shelf reads a card: a
+  disc of several that came whole, and a folder of a game's own, which the
+  shelf starts by a track where it has no sheet. The rest goes the next time
+  that game is sent.
 - **BIOS files go along** *(my pick)*: the ones the picked games' systems
   read (systems.cfg's lists), which this card has in Bios and the other one
   lacks, each a row of the offer, placed in its Bios folder.

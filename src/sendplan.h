@@ -52,6 +52,12 @@ typedef struct {
 	long long mod_ms;          /* its time, as an upload names its file (size and mod) */
 } sp_file;
 
+/* THE ORDER IS THE ORDER THEY ARE SENT IN, and the other handheld has each
+ * one in place before the next begins. So the file the game starts by is the
+ * last of its files: a send that is cut, cancelled or out of room leaves no
+ * sheet that names a track that never came. Before it the sheets of its discs
+ * (a playlist after the ones it names), before those the tracks and every
+ * other file; its art after the game, its saves and states last. */
 typedef struct {
 	sp_file *f;                /* malloc'd; sp_free */
 	int n, cap;
@@ -63,7 +69,7 @@ typedef struct {
 
 /* The files of game `g` on `card` that a send of `kinds` takes. False, with
  * `why` (and nothing listed), when Delete Game's plan refuses the game, a
- * path is too long, or memory runs out. `card->keep_saves` is ignored: the
+ * path is too long, or memory runs out. In the order above. `card->keep_saves` is ignored: the
  * kinds say what goes. */
 bool sp_list_make(const gd_card *card, const gd_game *g, unsigned kinds, sp_list *out);
 void sp_free(sp_list *l);
