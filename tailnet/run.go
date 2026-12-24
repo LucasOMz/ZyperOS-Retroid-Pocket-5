@@ -152,6 +152,9 @@ func (s *session) do(c cmd, now time.Time) {
 		// Before anything of the sign-in there is goes
 		s.waits, s.noRoom = cmd{}, ""
 		if err := s.room(s.dir); err != nil {
+			// One still open is not wanted either: its link would go on
+			// behind the page
+			s.halt(now)
 			s.waits, s.noRoom = c, whyTunnel
 			if errors.Is(err, syscall.ENOSPC) {
 				s.noRoom = whyCard
@@ -166,25 +169,8 @@ func (s *session) do(c cmd, now time.Time) {
 		s.asked, s.linked = true, false
 		s.start(c.Token, now)
 	case "cancel":
-		if s.noRoom != "" {
-			s.waits, s.noRoom = cmd{}, ""
-			break
-		}
-		// Closed, so that a phone that goes on with the link after all signs
-		// nothing in. One that was through before the stop has.
-		if s.look(now); !s.asked {
-			break
-		}
-		if s.started && !s.broken && s.b.Look().Through {
-			s.in()
-			break
-		}
-		if s.asked = false; !s.signed {
-			s.forget()
-			break
-		}
-		s.b.Close()
-		s.started, s.stopped = false, true
+		s.waits, s.noRoom = cmd{}, ""
+		s.halt(now)
 	case "refresh":
 		if s.noRoom != "" {
 			s.do(s.waits, now)
@@ -207,6 +193,25 @@ func (s *session) do(c cmd, now time.Time) {
 		}
 		s.done = true
 	}
+}
+
+// halt stops a sign-in the player no longer waits for. Closed, so that a phone
+// that goes on with the link after all signs nothing in. One that was through
+// before the stop has.
+func (s *session) halt(now time.Time) {
+	if s.look(now); !s.asked {
+		return
+	}
+	if s.started && !s.broken && s.b.Look().Through {
+		s.in()
+		return
+	}
+	if s.asked = false; !s.signed {
+		s.forget()
+		return
+	}
+	s.b.Close()
+	s.started, s.stopped = false, true
 }
 
 // forget leaves nothing of the sign-in on the card

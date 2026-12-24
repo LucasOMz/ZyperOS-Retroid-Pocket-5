@@ -422,6 +422,37 @@ func TestNoRoomForANewSignIn(t *testing.T) {
 	}
 }
 
+// A link is on the screen, and the player tries another way in: the link is
+// over, room or not
+func TestNoRoomForTheSecondWayIn(t *testing.T) {
+	for _, stop := range []bool{false, true} {
+		f, s, _ := signedIn(t)
+		f.l = look{State: "NeedsLogin"}
+		want(t, s, 1, ended, "")
+		s.do(command(`{"do":"link"}`), at(2))
+		f.l.Link = "https://login.tailscale.com/a/new"
+		want(t, s, 3, link, "")
+		s.room = func(string) error { return syscall.ENOSPC }
+		s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(4))
+		want(t, s, 4, failed, whyCard)
+		if f.closes != 1 {
+			t.Fatal("its link is still waited for")
+		}
+		f.l = look{State: "Running", Through: true}
+		want(t, s, 5, failed, whyCard)
+		if stop {
+			s.do(command(`{"do":"cancel"}`), at(6))
+			want(t, s, 6, ended, "")
+			continue
+		}
+		s.room = hasRoom
+		s.do(command(`{"do":"refresh"}`), at(6))
+		if len(f.starts) != 3 || f.starts[2] != "|tskey-auth-k1" {
+			t.Fatal(f.starts)
+		}
+	}
+}
+
 // Tailscale's server is never asked in the place of theirs
 func TestTheirServerLost(t *testing.T) {
 	dir := t.TempDir()
