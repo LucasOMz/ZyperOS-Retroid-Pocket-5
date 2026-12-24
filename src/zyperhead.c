@@ -156,6 +156,7 @@ zy_look zy_look_at(const zr_pose *p)
 	o.tongue = t < 0 ? 0 : t > 8 ? 8 : t;
 	o.ears = (int)jround(p->ears);
 	o.asleep = p->mouth >= 0.5f;
+	o.worried = p->worry >= 0.5f;
 	o.squash = p->squash < 0.985f;
 	o.shut = p->blink >= 0.5f;
 	o.pant = p->tongue > 0.5f && p->pant > 0.5f;
@@ -207,14 +208,14 @@ static void set(zy_frame *f, int x, int y, uint8_t c)
 
 /* A mouth all the way shut, asleep or the tongue in: a small smile, a row of
  * cells with its two ends a cell up, as wide as his size, its middle in the
- * cell (x, y) */
-static void mouth_smile(zy_frame *f, int n, int x, int y)
+ * cell (x, y). Worried, the same row with its ends a cell down */
+static void mouth_smile(zy_frame *f, int n, int x, int y, bool worried)
 {
 	const int k = (int)jround(n * 3 / 32.0), half = k > 1 ? k : 1;
 	int dx;
 
 	for (dx = -half; dx <= half; dx++) {
-		const int cx = x + dx, cy = y + (abs(dx) == half ? 0 : 1);
+		const int cx = x + dx, cy = y + 1 + (abs(dx) == half ? (worried ? 1 : -1) : 0);
 		const uint8_t c = at(f, cx, cy);
 
 		if (c && c != ZY_TONGUE) f->c[cy][cx] = ZY_INK;
@@ -383,7 +384,8 @@ bool zy_head(int n, const zy_look *o, zy_frame *f)
 			mx = ZS_ZCX + (mx - ZS_ZCX) * wide;
 			my = chin + (my - chin) * sq;
 		}
-		mouth_smile(f, n, (int)floor((mx - ZS_VX) / u - f->i0), (int)floor((my - ZS_VY) / u - f->j0));
+		mouth_smile(f, n, (int)floor((mx - ZS_VX) / u - f->i0), (int)floor((my - ZS_VY) / u - f->j0),
+		            o->worried);
 	} else if (mline) {
 		mouth_line(f, mline, u);
 	}

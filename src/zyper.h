@@ -44,6 +44,8 @@ typedef struct {
 	int  ears;      /* degrees each ear tip swings out about its fold */
 	bool asleep;    /* the mouth shut, a small smile, whatever the tongue (the
 	                 * charging screen) */
+	bool worried;   /* the shut mouth's two ends a cell down, not up: a failure,
+	                 * a wrong PIN, low battery */
 	bool squash;    /* a hop's landing: ZS_SQUASH of his height about his chin */
 	bool shut;      /* the eyes, an arch each */
 	bool pant;      /* the tongue a cell lower */

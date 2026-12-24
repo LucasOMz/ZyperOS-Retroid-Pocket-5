@@ -1091,6 +1091,10 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   asleep or with the tongue in, is a small smile where his open mouth is: a
   row of cells with its two ends a cell up, seven wide on a head 33 across
   and as wide as his size on others. His head keeps its tilt asleep.
+  **Worried**, the same row has its two ends a cell down: after a failure,
+  at a wrong PIN and at low battery, where a smile would say that all is
+  well. The rig turns it down when something fails and up again when he
+  goes back to rest.
   *(My picks in the sleep face lab, 2026-12-24. It was a straight line
   across the beard, which read as a stern mouth, and a dash with its outer
   end up.)*

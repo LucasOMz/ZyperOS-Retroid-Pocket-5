@@ -362,7 +362,7 @@ def _crossings(p, y):
 
 
 def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
-          shut=False, pant=False, outline=False):
+          shut=False, pant=False, outline=False, worried=False):
     """His head on n cells across VW: (i0, j0, rows), the cell box's corner
     in cells from VX, VY and its rows of color names (None for no cell)."""
     u = VW / n
@@ -451,7 +451,7 @@ def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
         mx, my = math.floor((mx - VX) / u - i0), math.floor((my - VY) / u - j0)
         half = max(1, jround(n * 3 / 32))
         for dx in range(-half, half + 1):
-            x, y = mx + dx, my + (0 if abs(dx) == half else 1)
+            x, y = mx + dx, my + 1 + ((1 if worried else -1) if abs(dx) == half else 0)
             if at(x, y) and g[y][x] and g[y][x] != "tongue":
                 g[y][x] = "ink"
     elif mline:
@@ -542,13 +542,14 @@ def check_frames():
     out, and each of the rest of a pose alone and together."""
     extras = ({}, {"shut": True}, {"pant": True}, {"squash": True}, {"asleep": True},
               {"ears": -8}, {"tdx": 4}, {"ears": 7, "tdx": -3},
-              {"squash": True, "pant": True}, {"shut": True, "asleep": True})
+              {"squash": True, "pant": True}, {"shut": True, "asleep": True},
+              {"worried": True})
     k = 0
     for n in (10, 12, 16, 20, 24, 26, 29, 30, 31, 36, 40, 47, 52, 64, 80):
         for tilt in (-18, -8, 0, 10, 18):
             for tongue in (0, 4, 7, 8):
                 o = dict(tilt=tilt, tongue=tongue, tdx=0, ears=0, asleep=False, squash=False,
-                         shut=False, pant=False, outline=k % 2 == 0)
+                         shut=False, pant=False, worried=False, outline=k % 2 == 0)
                 o.update(extras[k % len(extras)])
                 k += 1
                 yield n, o
@@ -563,10 +564,10 @@ def check_text():
     for n, o in check_frames():
         i0, j0, g = cells(n, tilt=o["tilt"], tongue=o["tongue"] / 8, tdx=o["tdx"], ears=o["ears"],
                           mouth=1.0 if o["asleep"] else 0.0, squash=SQUASH if o["squash"] else 1.0,
-                          shut=o["shut"], pant=o["pant"], outline=o["outline"])
-        out.append("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %s" % (
+                          shut=o["shut"], pant=o["pant"], outline=o["outline"], worried=o["worried"])
+        out.append("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %s" % (
             n, o["tilt"], o["tongue"], o["tdx"], o["ears"], o["asleep"], o["squash"], o["shut"],
-            o["pant"], o["outline"], i0, j0, len(g[0]), len(g),
+            o["pant"], o["outline"], o["worried"], i0, j0, len(g[0]), len(g),
             "/".join("".join(code[c] for c in r) for r in g)))
     return "\n".join(out) + "\n"
 
