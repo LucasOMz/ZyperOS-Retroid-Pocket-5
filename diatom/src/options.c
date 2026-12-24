@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "coreoptmax.h"
 #include "diatom.h"
 
 /* One table per core the process keeps open. Eight until 2026-11-06, while the
@@ -39,10 +40,10 @@
  * Diatom three frames into its game ("free(): invalid size"; the same core
  * as the first of a run, with a table, ran). Seen in QEMU after one game on
  * each of 25 shelves, and again after 16 systems in a row.
- * A table is about 34 KB, in zeroed memory that costs nothing until a core
- * binds it. */
+ * A table is about 90 KB, in zeroed memory of which only the options a core
+ * declares are ever written. */
 #define MAX_TABLES  DIATOM_MAX_RESIDENT
-#define MAX_OPTS    96      /* measured worst case is 40; headroom is cheap */
+#define MAX_OPTS    CORE_OPTIONS_MAX    /* the launcher's Core Settings' too */
 /* What a launcher asks for one game. 32 until 2026-11-22: ZyperOS sends
  * every system's options to every game (some 20), and the Game Boy's Link
  * Cable (its src/link.h) adds Gambatte's fourteen, the mode, the port and
@@ -63,6 +64,7 @@ typedef struct {
 	const void   *owner;            /* the diatom_core this belongs to */
 	diatom_option opt[MAX_OPTS];
 	int           n;
+	int           dropped;          /* declared past MAX_OPTS */
 	bool          dirty;            /* a value changed since the core last asked */
 	/* The oldest format's descriptions and values, split from the core's
 	 * strings (diatom_options_define_vars); NULL for the other formats */
@@ -94,7 +96,7 @@ void diatom_options_bind(const void *owner)
 		if (g_tables[i].owner == owner) { g_active = &g_tables[i]; return; }
 	for (i = 0; i < MAX_TABLES; i++)
 		if (!g_tables[i].owner) {
-			memset(&g_tables[i], 0, sizeof g_tables[i]);
+			/* Zeroed as it is: a table once bound is never free again */
 			g_tables[i].owner = owner;
 			g_active = &g_tables[i];
 			return;
@@ -109,6 +111,7 @@ static void empty_table(diatom_option_table *t)
 	free(t->legacy);
 	t->legacy = NULL;
 	t->n = 0;
+	t->dropped = 0;
 }
 
 /* Before a core is unloaded: its table empties, keeping the slot, so nothing
@@ -166,7 +169,8 @@ static diatom_option *add(const char *key, const char *deflt)
 
 	if (!g_active || !key || !*key) return NULL;
 	if (g_active->n >= MAX_OPTS) {
-		log_(DIATOM_LOG_WARN, "options: table full at %d, dropping %s", MAX_OPTS, key);
+		if (!g_active->dropped++)
+			log_(DIATOM_LOG_WARN, "options: table full at %d, dropping %s", MAX_OPTS, key);
 		return NULL;
 	}
 	o = &g_active->opt[g_active->n++];
@@ -179,6 +183,14 @@ static diatom_option *add(const char *key, const char *deflt)
 	return o;
 }
 
+/* After a core's last option: how many of them the table had no room for */
+static void say_dropped(void)
+{
+	if (g_active->dropped)
+		log_(DIATOM_LOG_WARN, "options: %d of the core's %d options dropped",
+		     g_active->dropped, g_active->n + g_active->dropped);
+}
+
 void diatom_options_define(const struct retro_core_option_definition *defs)
 {
 	const struct retro_core_option_definition *d;
@@ -189,7 +201,7 @@ void diatom_options_define(const struct retro_core_option_definition *defs)
 	for (d = defs; d->key; d++) {
 		diatom_option *o = add(d->key, d->default_value);
 		int i;
-		if (!o) break;
+		if (!o) continue;
 		o->desc   = d->desc;
 		o->values = d->values;
 		for (i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX && d->values[i].value; i++)
@@ -198,6 +210,7 @@ void diatom_options_define(const struct retro_core_option_definition *defs)
 		apply_pending(o);
 	}
 	log_(DIATOM_LOG_INFO, "options: core declared %d (v1)", g_active->n);
+	say_dropped();
 }
 
 static const struct retro_core_option_definition *
@@ -233,7 +246,7 @@ void diatom_options_define_intl(const struct retro_core_options_intl *in)
 		diatom_option *o = add(d->key, d->default_value);
 		int i;
 
-		if (!o) break;
+		if (!o) continue;
 		if (l && l->desc) {
 			o->desc = l->desc;
 			translated++;
@@ -248,6 +261,7 @@ void diatom_options_define_intl(const struct retro_core_options_intl *in)
 	}
 	log_(DIATOM_LOG_INFO, "options: core declared %d (v1, %d translated)",
 	     g_active->n, translated);
+	say_dropped();
 }
 
 void diatom_options_define_v2(const struct retro_core_options_v2 *v2)
@@ -260,7 +274,7 @@ void diatom_options_define_v2(const struct retro_core_options_v2 *v2)
 	for (d = v2->definitions; d->key; d++) {
 		diatom_option *o = add(d->key, d->default_value);
 		int i;
-		if (!o) break;
+		if (!o) continue;
 		o->desc   = d->desc;
 		o->values = d->values;
 		for (i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX && d->values[i].value; i++)
@@ -269,6 +283,7 @@ void diatom_options_define_v2(const struct retro_core_options_v2 *v2)
 		apply_pending(o);
 	}
 	log_(DIATOM_LOG_INFO, "options: core declared %d", g_active->n);
+	say_dropped();
 }
 
 static const struct retro_core_option_v2_definition *
@@ -306,7 +321,7 @@ void diatom_options_define_v2_intl(const struct retro_core_options_v2 *us,
 		diatom_option *o = add(d->key, d->default_value);
 		int i;
 
-		if (!o) break;
+		if (!o) continue;
 		if (l && l->desc) {
 			o->desc = l->desc;
 			translated++;
@@ -321,6 +336,7 @@ void diatom_options_define_v2_intl(const struct retro_core_options_v2 *us,
 	}
 	log_(DIATOM_LOG_INFO, "options: core declared %d (%d translated)",
 	     g_active->n, translated);
+	say_dropped();
 }
 
 /* The pre-v1 format (SET_VARIABLES): value is "Description; first|second|third",
@@ -372,7 +388,7 @@ void diatom_options_define_vars(const struct retro_variable *vars)
 		int k = 0;
 
 		if (!semi) {
-			if (!add(v->key, NULL)) break;
+			add(v->key, NULL);
 			continue;
 		}
 		len = strlen(v->value) + 1;
@@ -391,7 +407,7 @@ void diatom_options_define_vars(const struct retro_variable *vars)
 		}
 		val[k].value = val[k].label = NULL;
 		o = add(v->key, val[0].value);
-		if (!o) break;
+		if (!o) continue;
 		o->desc = text;
 		o->values = val;
 		o->nvalues = k;
@@ -400,6 +416,7 @@ void diatom_options_define_vars(const struct retro_variable *vars)
 		val += k + 1;
 	}
 	log_(DIATOM_LOG_INFO, "options: core declared %d (legacy format)", g_active->n);
+	say_dropped();
 }
 
 const char *diatom_options_get(const char *key)

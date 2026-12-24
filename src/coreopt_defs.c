@@ -254,6 +254,20 @@ bool codef_parse_more(const char *line, codef *o)
 	return true;
 }
 
+void codefs_line(codefs *s, const char *line)
+{
+	codef o;
+
+	if (s->n > 0 && codef_parse_more(line, &s->opt[s->n - 1])) return;
+	if (!codef_parse_line(line, &o)) return;
+	if (s->n >= CODEFS_MAX) {
+		fprintf(stderr, "coreopts: more than %d options, dropping %s\n", CODEFS_MAX, o.key);
+		codef_clear(&o);
+		return;
+	}
+	s->opt[s->n++] = o;
+}
+
 bool codefs_load_file(codefs *out, const char *path)
 {
 	FILE *f;
@@ -265,16 +279,8 @@ bool codefs_load_file(codefs *out, const char *path)
 	f = fopen(path, "r");
 	if (!f) return false;
 	while (fgets(line, sizeof line, f)) {
-		codef o;
-
 		line[strcspn(line, "\r\n")] = '\0';
-		if (out->n > 0 && codef_parse_more(line, &out->opt[out->n - 1])) continue;
-		if (!codef_parse_line(line, &o)) continue;
-		if (out->n >= CODEFS_MAX) {
-			codef_clear(&o);
-			break;
-		}
-		out->opt[out->n++] = o;
+		codefs_line(out, line);
 	}
 	fclose(f);
 	return out->n > 0;

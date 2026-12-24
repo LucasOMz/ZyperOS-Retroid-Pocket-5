@@ -11,7 +11,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define CODEFS_MAX       96
+#include "coreoptmax.h"
+
+#define CODEFS_MAX       CORE_OPTIONS_MAX   /* Diatom's table's too */
 #define CODEFS_KEY_MAX   80
 #define CODEFS_VAL_MAX   128
 #define CODEFS_DESC_MAX  160
@@ -80,6 +82,11 @@ void codef_set_labels(codef *o, const char *pipe);
 /* What the page shows for value `i`: the core's label, else the value
  * itself. "" for an `i` that is not a value. */
 const char *codef_label(const codef *o, int i);
+
+/* One line of Diatom's answer (or of the cache) into `s`: an OPTION line's
+ * option after the others, an OPTMORE line's values onto the last one, any
+ * other line nothing. An option past CODEFS_MAX is dropped, said in the log. */
+void codefs_line(codefs *s, const char *line);
 
 /* Read a cache file of OPTION lines into `out` (cleared first). */
 bool codefs_load_file(codefs *out, const char *path);

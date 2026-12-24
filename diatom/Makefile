@@ -226,7 +226,7 @@ OPTIONS_TEST := $(BUILD)/options-test
 check-options: $(OPTIONS_TEST)
 	@./$(OPTIONS_TEST)
 
-$(OPTIONS_TEST): test/options_test.c src/options.c src/diatom.h
+$(OPTIONS_TEST): test/options_test.c src/options.c src/coreoptmax.h src/diatom.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g $(BOUNDS_SAN) \
 	      -Iinclude -Isrc -o $@ test/options_test.c src/options.c
