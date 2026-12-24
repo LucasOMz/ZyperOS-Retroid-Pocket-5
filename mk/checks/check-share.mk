@@ -38,7 +38,8 @@ CHECKS += check-share
 #| row, a size, a place or a token that is none or that the network cut short, more or less of a
 #| file held than there is, a port that is none; and a
 #| sender that lies past its list: a link longer than any path, that begins as a file it was given, a
-#| second list that ends after the first was taken
+#| second list that ends after the first was taken, sizes, times and sums that are no numbers, names
+#| longer than their room
 
 SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)

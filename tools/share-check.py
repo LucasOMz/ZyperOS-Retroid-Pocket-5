@@ -312,18 +312,20 @@ class Forger:
     """A sender of this file's own, for lists the real one never makes: it
     names an offer as a handheld does and posts what it is told to"""
 
-    def __init__(self, env):
+    def __init__(self, env, name='Forger'):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(5)
-        s.sendto(b'ZSHARE1\tOFFER\tfeedc0defeedc0de\tForger\t1\t10', ('127.0.0.1', int(env['ZYPEROS_SHARE_PORT'])))
+        s.sendto(f'ZSHARE1\tOFFER\tfeedc0defeedc0de\t{name}\t1\t10'.encode(), ('127.0.0.1', int(env['ZYPEROS_SHARE_PORT'])))
         word = s.recvfrom(512)[0].decode().split('\t')
         s.close()
         self.origin = f'http://127.0.0.1:{word[3]}' if word[1] == 'OPEN' else None
 
     def post(self, lines):
-        body = ('ZSHARE1\tForger\n' + ''.join(l + '\n' for l in lines)).encode()
+        return self.post_to('/share/offer', 'ZSHARE1\tForger\n' + ''.join(l + '\n' for l in lines))
+
+    def post_to(self, path, text):
         try:
-            with urllib.request.urlopen(urllib.request.Request(f'{self.origin}/share/offer', data=body, method='POST'),
+            with urllib.request.urlopen(urllib.request.Request(f'{self.origin}{path}', data=text.encode(), method='POST'),
                                         timeout=10) as r:
                 return r.status
         except urllib.error.HTTPError as e:
@@ -633,6 +635,13 @@ def plain_cases(base):
             ('a file item with a file below it', ['item\tmusic\ta.mp3\tfile', f('music', 'a.mp3/b.mp3')]),
             ('a kind that is none', ['item\tmusic\tAlbum\tlink', f('music', 'Album/x.mp3')]),
             ('escapes that would spell the way out', ['item\tmusic\tAlbum\tfolder', f('music', 'Album%2f%2e%2e%2f%2e%2e%2fZyperOS%2fx')]),
+            ('a size that is no number', ['item\tmusic\tAlbum\tfolder', 'file\tmusic\tAlbum/x.mp3\tten\t1']),
+            ('a size under nothing', ['item\tmusic\tAlbum\tfolder', 'file\tmusic\tAlbum/x.mp3\t-1\t1']),
+            ('a size past any number', ['item\tmusic\tAlbum\tfolder', 'file\tmusic\tAlbum/x.mp3\t18446744073709551616\t1']),
+            ('a time that is no number', ['item\tmusic\tAlbum\tfolder', 'file\tmusic\tAlbum/x.mp3\t10\tnow']),
+            ("a game's file of no size", ['game\tX\tNES\tNES\tx.nes', 'file\troms\tNES/x.nes\t\t1']),
+            ('a BIOS file of a size with more behind it', ['bios\tscph5501.bin\t10x\t1\tPlayStation']),
+            ('a folder longer than any system has', ['game\tX\t' + 'N' * 64 + '\tNES\tx.nes']),
             ('a file with no item or game', [f('music', 'Album/x.mp3')]),
             ('more items than an offer holds', [l for i in range(49) for l in (f'item\tmusic\t{i}.mp3\tfile', f('music', f'{i}.mp3'))]),
             ('more files than an offer holds', ['item\tmusic\tAlbum\tfolder'] + [f('music', f'Album/{i}.mp3') for i in range(1025)])):
@@ -1203,6 +1212,25 @@ def peer_cases(base):
     check(got == 200 and 'put\t0\treceived/Fine.txt' in first and b' 400 ' in said.split(b'\r\n')[0] and ans == first,
           f"it is refused, and what the player took stays what it was: {said.split(chr(13).encode())[0]}, {ans.splitlines()[:1]}, "
           f"{[l for l in ans.splitlines() if l.startswith('put')]}")
+    serve.stop()
+
+    print('sums by an index that is none of the offer, and names longer than their room:')
+    a, b, serve, env = pair(base, 'forgedsums', [], fill=plain, send=False)
+    forger = Forger(env, 'あ' * 9)
+    song = f"{zlib.crc32((b / 'Music/Loose Song.mp3').read_bytes()):08x}"
+    got = forger.post(['item\tmusic\tLoose Song.mp3\tfile', 'file\tmusic\tLoose Song.mp3\t60000\t1',
+                       f'game\t{"あ" * 40}\tNES\tNES\tx.nes', 'file\troms\tNES/x.nes\t10\t1'])
+    said = [forger.post_to('/share/sums', f'{i}\t{c}\n') for i, c in
+            (('4294967296', song), ('-0', song), ('', song), ('0', ''), ('0', song + '0'), ('0', 'g' * 8))]
+    ans = forger.answer()
+    check(got == 200 and set(said) == {200} and ans.startswith('checking') and 'want\t0' in ans.splitlines(),
+          f'none of them is taken for the sum of the first file: {got}, {said}, {ans.splitlines()}')
+    said = forger.post_to('/share/sums', f'0\t{song}\n')
+    block = asked(serve) or []
+    rows = rows_of(block)
+    check(said == 200 and rows.get('Loose Song.mp3', ('',))[0] == 'same', f'and its sum, as a sender gives it, is: {said}, {rows}')
+    check('あ' * 31 in rows and any(l.startswith('take\t') and l.endswith('\tfrom\t' + 'あ' * 7) for l in block),
+          f"a game's name and a handheld's longer than their room are cut at a whole character: {sorted(rows)}, {block[-1:]}")
     serve.stop()
 
 
