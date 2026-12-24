@@ -288,9 +288,16 @@ void vplay_draw(app *a, int band, float k)
 
 void vplay_ended(void)
 {
-	char said[256];
+	const char *track = mp4c_track(mp4c_now()->index);
+	char said[256], title[160];
 
-	video_end_words(mp4c_track(mp4c_now()->index), said, sizeof said);
+	if (mp4c_take_failed()) {
+		video_title(track, title, sizeof title);
+		snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
+		ds_pop_say(-1, said, plat_now_ms());
+		return;
+	}
+	video_end_words(track, said, sizeof said);
 	ds_pop_say(UI_GLYPH_CHECK, said, plat_now_ms());
 }
 

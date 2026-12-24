@@ -37,6 +37,7 @@ typedef struct {
 static struct {
 	char     track[LIB_PATH];
 	unsigned idx;           /* the index its tracks are from (mp4idx_gen) */
+	bool     read;          /* ...which had read this video by then */
 	trk      sub[TRACKS], snd[TRACKS];
 	int      n, nsnd;
 	int      on;            /* -1 off */
@@ -159,6 +160,7 @@ static void take(const char *track)
 
 	snprintf(S.track, sizeof S.track, "%s", track);
 	S.idx = mp4idx_gen();
+	S.read = v && v->mtime > 0;
 	S.n = find_subs(track, S.sub);
 	S.nsnd = inside(v ? v->sound : NULL, false, S.snd, TRACKS);
 	on = choose(S.sub, S.n, WANT, true);
@@ -199,11 +201,14 @@ bool vidsubs_step(void)
 		take(track);
 		mp4c_subs(stream_on());
 	} else if (S.idx != mp4idx_gen()) {
-		/* The index read again: this video's tracks can be new in it */
+		/* The index read again, as it is several times while a card's
+		 * videos are read: this one's tracks are new in it once, and
+		 * taken again they would lose the lines that are here */
+		const mi_video *v = mp4idx_video(track);
 		const int was = stream_on(), s = mp4c_sound_now();
 		int sound;
 
-		if (S.nsnd) {
+		if (S.read || !v || v->mtime <= 0) {
 			S.idx = mp4idx_gen();
 		} else {
 			take(track);

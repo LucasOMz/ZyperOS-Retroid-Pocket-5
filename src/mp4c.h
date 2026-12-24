@@ -173,8 +173,14 @@ bool mp4c_take_ended(char *out, size_t n);
  * card's Hide), until another file is played. */
 void mp4c_stop_at_end(bool on);
 /* True once when a queue of videos played its last to the end, or stopped
- * there as asked: the player's screen has nothing more to show. */
+ * there as asked, or at one that does not play: the player's screen has
+ * nothing more to show. */
 bool mp4c_take_over(void);
+/* Forgets such an end from before, unless it was at one that does not play */
+void mp4c_drop_over(void);
+/* True once when it stopped at a video that would not open, or that the card
+ * stopped giving: the queue is still on it */
+bool mp4c_take_failed(void);
 
 void mp4c_toggle(void);       /* pause or resume */
 /* The next and previous track - or, in a book whose file has chapters, the

@@ -25,6 +25,7 @@ int main(void)
 	check(vw_into_the_end(1261, 1320), "into the last minute: watched");
 	check(!vw_into_the_end(30, 80), "a clip of 80 s has no last minute: its end counts");
 	check(!vw_into_the_end(5000, 0), "no length known: not watched");
+	check(!vw_into_the_end(5000, 1320), "a place past the end is another file's: not watched");
 
 	printf("the next episode\n");
 	check(vw_next(s, 4) == 0 && vw_last(s, 4) == -1, "a show never touched: its first");
@@ -87,6 +88,26 @@ int main(void)
 		check(vw_too_big(most, hd30) && vw_too_big(most, hd60), "then 1080p30 too big: both");
 		check(vw_limit(most, hd60, true) == most, "a bigger one says nothing new");
 		check(vw_limit(most, hd60, false) == 0, "one as big plays fine: the mark goes");
+	}
+	{
+		vw_limits l = { 0 };
+		char codec[16];
+		double most = -1;
+		int i;
+
+		printf("the limits, kept as they were read\n");
+		check(!vw_limits_get(&l, "hevc", &most) && most == -1, "one not read yet");
+		vw_limits_put(&l, "hevc", 0);
+		check(vw_limits_get(&l, "hevc", &most) && most == 0, "none known is kept too");
+		vw_limits_put(&l, "hevc", 5e7);
+		vw_limits_put(&l, "av1", 6e7);
+		check(vw_limits_get(&l, "hevc", &most) && most == 5e7 && vw_limits_get(&l, "av1", &most) && most == 6e7,
+		      "each format its own, the last said");
+		for (i = 0; i < 2 * VW_LIMITS; i++) {
+			snprintf(codec, sizeof codec, "c%d", i);
+			vw_limits_put(&l, codec, i);
+		}
+		check(vw_limits_get(&l, codec, &most) && most == 2 * VW_LIMITS - 1, "more formats than it holds: the newest are there");
 	}
 	if (fails) { printf("check-vidwatch: %d failed\n", fails); return 1; }
 	printf("ok\n");

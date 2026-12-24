@@ -119,6 +119,7 @@ static struct {
 	int    vw, vh;                    /* the picture's size; 0 for sound alone */
 	double ch_at[256];
 	char   ch_title[256][96];
+	bool   at_place;    /* a PLAY that started part way, nothing given yet */
 	int    ev_meta, ev_end, ev_state, ev_sink;   /* for the main thread to announce */
 	char   ev_err[160];
 	char   sink[128];                 /* g_dev, for the main thread to report */
@@ -365,6 +366,7 @@ static void handle(const qcmd *q)
 		drop();
 		if (reopen(q->at)) {
 			snapshot();
+			S.at_place = q->at > 0;
 			/* Held where it opened, nothing written to the device: a
 			 * RESUME plays from S.heard, which reopen set to `at`, and a
 			 * video's first picture there goes out paused as after a
@@ -390,6 +392,7 @@ static void handle(const qcmd *q)
 		break;
 	case C_SEEK:
 		if (S.state == ST_STOPPED) break;
+		S.at_place = false;
 		drop();
 		if (!reopen(q->at)) break;
 		wake();
@@ -539,8 +542,20 @@ static void *player(void *arg)
 		if (n > 0) {
 			double h = dec_pos(g_dec) - (double)pcm_queued() * S.speed / DEC_RATE;
 
+			S.at_place = false;
 			S.heard = h > 0 ? h : 0;
 			vid_clock(S.heard, true, S.speed);
+			continue;
+		}
+		/* The place a PLAY was to start from is past the file's end: another
+		 * file has its name now, a shorter one. From its beginning, or it
+		 * was over before it was seen, marked watched, and the next began.
+		 * By what the file gives and not by its length, which is a guess
+		 * for some, and a book's place past a guess is a true one. */
+		if (n == 0 && S.at_place && !dec_gave(g_dec) && !dec_broke(g_dec, NULL, 0)) {
+			say("nothing at the place asked for: from the start");
+			S.at_place = false;
+			reopen(0);
 			continue;
 		}
 		if (n == 0) {

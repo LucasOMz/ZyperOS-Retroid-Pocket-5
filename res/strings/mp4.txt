@@ -1639,6 +1639,19 @@ it = Terminato
 vi = Đã xem hết
 ko = 완료
 
+[mp4.vid_failed]
+note = A video would not open, or the card stopped giving it: a pop-up says so, and nothing plays after it. %s is its title
+en = Cannot play %s
+zh-Hans = 无法播放%s
+es = No se puede reproducir %s
+pt-BR = Não é possível reproduzir %s
+fr = Impossible de lire %s
+de = %s kann nicht abgespielt werden
+ja = %sを再生できません
+it = Impossibile riprodurre %s
+vi = Không phát được %s
+ko = 재생할 수 없음: %s
+
 [mp4.subs]
 note = A video's subtitles: the panel's heading, its row in More, and the pill over the controls
 en = Subtitles

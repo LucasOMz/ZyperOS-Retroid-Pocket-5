@@ -326,7 +326,7 @@ static bool mark_at(const char *p, int *season, int *episode, const char **end)
 
 void vn_read(const char *file, vn_episode *out)
 {
-	char s[512], body[512];
+	char s[512], body[512], rest[sizeof s + 2];
 	const char *p, *end = NULL, *from = NULL;
 	int season = -1, episode = -1, v;
 	const char *start = NULL;
@@ -350,9 +350,10 @@ void vn_read(const char *file, vn_episode *out)
 		snprintf(body, sizeof body, "%s", s);
 		cut_release(body);
 		snprintf(s, sizeof s, "%s", body);
-		/* "03 Name", "03 - Name", "03. Name", "03" */
+		/* "03 Name", "03 - Name", "03. Name", "03", and "1071 Name" of a
+		 * show that long; four digits that are a year are a film's name */
 		p = s;
-		v = number(&p, 3);
+		v = year_at(p) ? -1 : number(&p, 4);
 		if (v >= 0 && (!*p || strchr(" -:)", *p) || (*p == '.' && !DIGIT(p[1])))) {
 			episode = v;
 			start = s;
@@ -369,11 +370,11 @@ void vn_read(const char *file, vn_episode *out)
 			start = p;
 			end = q;
 		}
-		/* "Name 07": two digits or three, the last word */
+		/* "Name 07": two digits to four, no year, the last word */
 		if (!end && (p = strrchr(s, ' ')) && DIGIT(p[1]) && DIGIT(p[2])) {
 			const char *q = p + 1;
 
-			if ((v = number(&q, 3)) >= 0 && !*q) { episode = v; start = p; end = q; }
+			if (!year_at(q) && (v = number(&q, 4)) >= 0 && !*q) { episode = v; start = p; end = q; }
 		}
 		if (end) out->how = VN_NUMBER;
 	}
@@ -383,10 +384,10 @@ void vn_read(const char *file, vn_episode *out)
 	put(out->show, s, (size_t)(start - s));
 	/* What follows the number, less the release. The cut never takes a first
 	 * word for a title's, so one goes in front of it. */
-	snprintf(body, sizeof body, "- %s", end);
-	cut_release(body);
-	trim(body);
-	if (body[0]) put(out->title, body, strlen(body));
+	snprintf(rest, sizeof rest, "- %s", end);
+	cut_release(rest);
+	trim(rest);
+	if (rest[0]) put(out->title, rest, strlen(rest));
 }
 
 vn_folder vn_season(const char *folder, int *season, char show[VN_NAME])

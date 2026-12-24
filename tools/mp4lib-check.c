@@ -302,6 +302,9 @@ static void card(void)
 	touch("card/Audiobooks/Dungeon Crawler Carl 3/Book 3.m4b");
 	touch("card/Audiobooks/Dungeon Crawler Carl 3/Book 3.jpg");
 	touch("card/Audiobooks/Dungeon Crawler Carl 3/Book 3.cue");
+	/* An album with a poster beside its cover, in either order of the folder */
+	touch("card/Music/Blur/Parklife/Poster.jpg");
+	touch("card/Music/Blur/Parklife/folder.png");
 	dir("card/Audiobooks/Banks");
 	dir("card/Audiobooks/Banks/The Hydrogen Sonata");
 	touch("card/Audiobooks/Banks/The Hydrogen Sonata/disc 02.mp3");
@@ -527,6 +530,17 @@ static void shows(void)
 	put("Season 1/One.mp4");
 	put("Season 1/Two.mp4");
 	put("Empty/Deeper/notes.txt");
+	/* Seasons by their numbers alone, and a film whose name is one: the
+	 * folder it is in, with a film or another folder beside it, is no show */
+	put("TV/Salt Road/1/01 Out.mkv");
+	put("TV/Salt Road/2/01 Back.mkv");
+	put("TV/Fog Coast/1/01 Ebb.mkv");
+	put("TV/Fog Coast/1/02 Flow.mkv");
+	put("TV/Fog Coast/Letters/Letters.mkv");
+	put("Numbers/9/9.mkv");
+	put("Numbers/Tin Boats/Tin Boats.mkv");
+	put("Alone/21/21.mkv");
+	put("Alone/Paper Boats.mkv");
 	snprintf(c, sizeof c, "%s/scard", root);
 	CHECK(ml_scan_card(c, &l), "the card scans");
 
@@ -537,6 +551,11 @@ static void shows(void)
 	SHOW_IS("Far Hill", "1.1 S01E01*|1.2 S01E02*");
 	SHOW_IS("Long Road", "3.7 The Bend");
 	SHOW_IS("Season 1", "1.-1 One|1.-1 Two");
+	SHOW_IS("Salt Road", "1.1 Out|2.1 Back");
+	SHOW_IS("Fog Coast", "1.1 Ebb|1.2 Flow");
+	CHECK(album_named(&l, "Numbers") < 0 && album_named(&l, "Alone") < 0 && album_named(&l, "9") >= 0 &&
+	      album_named(&l, "21") >= 0 && album_named(&l, "Tin Boats") >= 0 && album_named(&l, "Paper Boats") >= 0,
+	      "a film named by a number makes no show of the folder it is in");
 
 	al = album_named(&l, "Night Ferry");
 	CHECK(ml_seasons(&l, al) == 3 && ml_season(&l, al, 2, &s, &first, &n) && s == 0 && first == 3 && n == 2 &&
@@ -566,7 +585,7 @@ static void shows(void)
 	CHECK(!strcmp(img, want), "a show among others keeps its cover by its name: %s", img);
 
 	CHECK(album_named(&l, "TV") < 0 && album_named(&l, "Movies") < 0 && album_named(&l, "Empty") < 0 &&
-	      ml_count_kind(&l, ML_VIDEOS) == 12, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
+	      ml_count_kind(&l, ML_VIDEOS) == 19, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
 	for (i = 0, n = 0; i < l.nartists; i++) {
 		if (l.artists[i].first != n) break;
 		n += l.artists[i].n;

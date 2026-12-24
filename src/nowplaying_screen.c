@@ -1275,8 +1275,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 	mp4_input_reset();
 	ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 	ctl_at = plat_now_ms();
-	/* An end from before this screen is not one to leave it for */
-	mp4c_take_over();
+	/* An end from before this screen is not one to leave it for, but a video
+	 * that would not open may have said so while this one came up */
+	mp4c_drop_over();
 	vplay_still();
 
 	while (!want_quit && a->running) {

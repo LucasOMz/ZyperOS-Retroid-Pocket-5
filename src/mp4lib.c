@@ -825,10 +825,12 @@ static void visit_mixed(vscan *v, const vnode *n, bool artists)
  * episodes' numbers. One file that says S01E03 is enough; a number alone is
  * a film's as often ("12 Angry Men"), so those count when most of two files
  * or more have one. A folder where the episodes are of several shows, or are
- * a few among films, is not one. */
+ * a few among films, is not one. A folder named by a number alone is a
+ * season ("2") when it has several videos; with one it can be a film's ("9"),
+ * and is a season's only where nothing else is beside it. */
 static bool is_show(const vnode *n)
 {
-	int i, k, sure = 0, numbered = 0;
+	int i, k, sure = 0, numbered = 0, bare = 0, others = 0;
 	char who[VN_NAME], first[VN_NAME] = "", self[VN_NAME];
 	bool many = false;
 
@@ -836,7 +838,10 @@ static bool is_show(const vnode *n)
 	for (i = 0; i < n->ndirs; i++) {
 		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
 
-		if ((is == VN_SEASON && (!who[0] || akin(who, n->name))) || is == VN_SEASON_BARE) return true;
+		if (is == VN_SEASON && (!who[0] || akin(who, n->name))) return true;
+		if (is == VN_SEASON_BARE && n->dirs[i]->files.n >= 2) return true;
+		if (is == VN_SEASON_BARE) bare++;
+		else if (is != VN_EXTRAS) others++;
 	}
 	for (i = 0; i < n->files.n; i++) {
 		vn_episode e;
@@ -850,6 +855,7 @@ static bool is_show(const vnode *n)
 		else if (!akin(first, e.show)) many = true;
 	}
 	if (many) return false;
+	if (bare && !others && (sure || numbered == n->files.n)) return true;
 	return sure ? sure * 2 >= n->files.n : n->files.n >= 2 && numbered * 2 > n->files.n;
 }
 
@@ -989,8 +995,7 @@ bool ml_folder_image(const char *root, const ml_lib *l, int al, char *out, size_
 	const char *p;
 	DIR *d;
 	struct dirent *e;
-	int pictures = 0, k;
-	bool found = false;
+	int pictures = 0, found = -1, k;
 
 	if (al < 0 || al >= l->nalbums || l->albums[al].n <= 0) return false;
 	p = l->tracks[l->albums[al].first].path;
@@ -1007,22 +1012,27 @@ bool ml_folder_image(const char *root, const ml_lib *l, int al, char *out, size_
 		if (!l->albums[al].own) return false;
 	}
 	if (!(d = opendir(dir))) return false;
-	while ((e = readdir(d)) && !found) {
+	/* The first of NAMED there is, whatever order the folder gives them in:
+	 * an album's cover before the poster beside it */
+	while ((e = readdir(d)) && found) {
 		const char *dot = strrchr(e->d_name, '.');
 
 		if (card_hidden_name(e->d_name) || !dot) continue;
 		if (strcasecmp(dot, ".jpg") && strcasecmp(dot, ".jpeg") &&
 		    strcasecmp(dot, ".png"))
 			continue;
+		pictures++;
 		for (k = 0; NAMED[k]; k++)
 			if ((size_t)(dot - e->d_name) == strlen(NAMED[k]) &&
 			    !strncasecmp(e->d_name, NAMED[k], strlen(NAMED[k])))
-				found = true;
-		if (found || pictures++ == 0)
+				break;
+		if (NAMED[k] ? found < 0 || k < found : pictures == 1) {
 			snprintf(only, sizeof only, "%s", e->d_name);
+			if (NAMED[k]) found = k;
+		}
 	}
 	closedir(d);
-	if (!found && pictures != 1) return false;
+	if (found < 0 && pictures != 1) return false;
 	return snprintf(out, n, "%s/%s", dir, only) < (int)n;
 }
 

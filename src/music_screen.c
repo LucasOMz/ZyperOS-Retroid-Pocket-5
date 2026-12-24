@@ -233,7 +233,7 @@ const char *music_sleep_text(void)
 
 	if (g_sleep.kind == SLP_OFF) return T(S_MENU_OFF_TITLE);
 	if (g_sleep.kind == SLP_SONG)
-		return T(!mp4c_is_videos() ? S_MP4_SLEEP_SONG
+		return T(!mpage_loaded() || !mp4c_is_videos() ? S_MP4_SLEEP_SONG
 		         : video_is_episode(mp4c_track(mp4c_now()->index)) ? S_MP4_SLEEP_EPISODE : S_MP4_SLEEP_FILM);
 	/* The minutes it has left, which are its whole time as it is set */
 	snprintf(text, sizeof text, T(S_MP4_LEN_MIN), slp_left_min(&g_sleep, plat_now_ms()));
@@ -1984,6 +1984,7 @@ static void found_layout(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 {
 	album_layout(p, sf, b);
 	p->col.y += DS_MORE_H;
+	p->rows = (b->media.h - DS_MORE_H) / p->row_h;
 }
 
 /* Both, or the one there is. A tab turned leaves the one page for the other. */

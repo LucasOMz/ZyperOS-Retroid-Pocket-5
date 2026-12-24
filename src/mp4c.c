@@ -78,6 +78,7 @@ static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
 static bool    g_stop_at_end;       /* see mp4c_stop_at_end */
 static bool    g_over;              /* see mp4c_take_over */
+static bool    g_failed;            /* see mp4c_take_failed */
 static char    g_ended[LIB_PATH];   /* the last file that played out, see mp4c_take_ended */
 static bool    g_unnamed;           /* a PLAY whose file the daemon has not named yet */
 static double  g_speed = 1.0;       /* see mp4c_set_speed */
@@ -290,7 +291,7 @@ static void play_current(void)
 
 	if (t < 0 || t >= g_qn) return;
 	q = g_q[t];
-	g_stop_at_end = g_over = false;
+	g_stop_at_end = g_over = g_failed = false;
 	/* Until the daemon names this file, a second it reports is the one of
 	 * the file before, sent as this PLAY was on its way */
 	g_unnamed = true;
@@ -426,7 +427,7 @@ static void event(const char *line)
 				g_idx.again = false;
 				g_idx.wanted = true;
 				g_idx.heard = false;
-				g_idx.done = g_idx.n = g_idx.songs = 0;
+				g_idx.done = g_idx.n = g_idx.songs = g_idx.videos = 0;
 				index_send();
 			}
 		}
@@ -602,7 +603,14 @@ static void event(const char *line)
 		 * folder problem, and walking it at a frame a track says nothing.
 		 * Not one opened held (mp4c_hold_next): the next track's PLAY
 		 * would play, and nobody pressed anything; it stops there. */
-		if (g_held_sent) { g_held_sent = false; g_now.state = MU_STOPPED; }
+		if (g_videos) {
+			/* Nor a video: the next episode in place of the one asked
+			 * for, or after half of one, tells what was not seen yet.
+			 * It stops there, and the player says which (vplay_ended) */
+			g_held_sent = g_asked = false;
+			g_now.state = MU_STOPPED;
+			g_over = g_failed = true;
+		} else if (g_held_sent) { g_held_sent = false; g_now.state = MU_STOPPED; }
 		else if (++g_skips < 8) advance(true);
 		else g_now.state = MU_STOPPED;
 	}
@@ -1360,6 +1368,16 @@ bool mp4c_take_over(void)
 	bool r = g_over;
 
 	g_over = false;
+	return r;
+}
+
+void mp4c_drop_over(void) { if (!g_failed) g_over = false; }
+
+bool mp4c_take_failed(void)
+{
+	bool r = g_failed;
+
+	g_failed = false;
 	return r;
 }
 

@@ -38,6 +38,7 @@
 	"aformat=sample_fmts=s16:channel_layouts=stereo"
 
 struct dec {
+	int              ever;      /* a sample was given since it was opened */
 	AVFormatContext *fmt;
 	AVCodecContext  *cc;
 	int              si;
@@ -239,6 +240,7 @@ int dec_read(dec *d, int16_t *buf, int max)
 		got = n < max ? (int)n : max;
 		memset(buf, 0, (size_t)got * DEC_CHANNELS * sizeof *buf);
 		d->given += got;
+		if (got > 0) d->ever = 1;
 		return got;
 	}
 
@@ -274,13 +276,19 @@ int dec_read(dec *d, int16_t *buf, int max)
 		}
 	}
 	d->given += got;
+	if (got > 0) d->ever = 1;
 	return got;
+}
+
+bool dec_gave(const dec *d)
+{
+	return d->ever != 0;
 }
 
 bool dec_broke(const dec *d, char *why, size_t n)
 {
 	if (!d || !d->broke) return false;
-	av_strerror(d->broke, why, n);
+	if (n) av_strerror(d->broke, why, n);
 	return true;
 }
 

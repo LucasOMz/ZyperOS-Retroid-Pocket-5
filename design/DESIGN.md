@@ -14193,7 +14193,10 @@ are `src/mpage.h`'s, as the music pages' are (11.92).
 depth. A folder is a show when it has season folders ("Season 2", "S02",
 "Specials", in any of the launcher's languages) or when its files say which
 episode they are ("S01E03", "1x03"; or most of two or more have a number,
-"Episode 3", "03 Harbor Watch"). Season folders with the show's name in front
+"Episode 3", "03 Harbor Watch", "1071 Harbor Watch"; four digits that are a
+year are a film's name). A folder named by a number alone is a season when it
+has several videos, or when nothing but such folders is beside it: a film
+called "9" in a folder of its own makes no show of the films around it. Season folders with the show's name in front
 ("Night Ferry S02") beside each other are one show, as are one show's files
 in a folder of several. Every other video is a film. A folder that holds only
 folders is no card; what is in it is. A name is said without what a release
@@ -14225,8 +14228,9 @@ show and plays anything else.
 **text-dim** when it is watched; "12 min left" in **accent-ink** when it is
 started; "Too big" in **warning** when this handheld is known not to keep up
 with it; else how long it is. Lengths, sizes and tracks are the daemon's, read
-once into `Videos/.media/index.tsv` (`src/mp4index.h`), before the songs'.
-Nothing waits for it: a row it has not read says no length.
+once into `Videos/.media/index.tsv` (`src/mp4index.h`), before the songs', and
+saved every 15 seconds on the way. Nothing waits for it: a row it has not read
+says no length.
 
 **Watched, started, next** (`src/vidwatch.h`, kept by `src/vidstate.c`). A
 video is watched once it has played into its last minute, or by hand; it is
@@ -14235,6 +14239,12 @@ next number, so the order needs no clock. A show's next episode is the last
 one touched while it is unfinished, else the one after it. Continue Watching
 is the films that are started and the next episode of each show in progress,
 the newest first; a show leaves it with its last episode.
+
+**One that does not play** stops there, on the player as in the queue: the
+player leaves with the pill "Cannot play Harbor Watch", and nothing after it
+starts. Music goes on to the next song (11.14); the next episode in place of
+the one asked for would tell what was not seen yet. A place past the end of a
+file, kept from a longer one that had its name, plays it from its start.
 
 **Too big, before it is started.** Never by a guess: the daemon says a video
 is too big as it plays (11.14), and the smallest that was, in pixels a second,

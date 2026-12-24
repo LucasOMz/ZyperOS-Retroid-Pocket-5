@@ -31,9 +31,11 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
  * how many, 0 at the end of the file, <0 on an error the file cannot recover
  * from. */
 int dec_read(dec *d, int16_t *buf, int max);
+/* Whether dec_read has given a sample since the file was opened */
+bool dec_gave(const dec *d);
 
 /* Once dec_read says the end: whether that was the card failing to read on,
- * and why, not the file's own end */
+ * and why (`n` 0: not asked), not the file's own end */
 bool dec_broke(const dec *d, char *why, size_t n);
 
 /* The stream it plays, -1 for a file with no sound */

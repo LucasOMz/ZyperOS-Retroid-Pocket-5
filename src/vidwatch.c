@@ -4,12 +4,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "vidplace.h"
 
 bool vw_into_the_end(double at, double len)
 {
-	return len > 2 * VIDPLACE_EDGE && at >= len - VIDPLACE_EDGE;
+	return len > 2 * VIDPLACE_EDGE && at >= len - VIDPLACE_EDGE && at <= len;
 }
 
 bool vw_touched(const vw_state *s) { return s->turn > 0 || s->watched || s->at > 0; }
@@ -94,4 +95,37 @@ double vw_limit(double most, double load, bool too_big)
 	/* One as big as the smallest that was too big played fine: that said
 	 * nothing of the others */
 	return most > 0 && load >= most ? 0 : most;
+}
+
+static int limit_at(const vw_limits *l, const char *codec)
+{
+	int i;
+
+	for (i = 0; i < l->n; i++)
+		if (!strcmp(l->of[i].codec, codec)) return i;
+	return -1;
+}
+
+bool vw_limits_get(const vw_limits *l, const char *codec, double *most)
+{
+	const int i = limit_at(l, codec);
+
+	if (i < 0) return false;
+	*most = l->of[i].most;
+	return true;
+}
+
+void vw_limits_put(vw_limits *l, const char *codec, double most)
+{
+	int i = limit_at(l, codec);
+
+	/* A name longer than its room would be found by no one */
+	if (strlen(codec) >= sizeof l->of[0].codec) return;
+	if (i < 0) {
+		i = l->next;
+		l->next = (l->next + 1) % VW_LIMITS;
+		if (l->n < VW_LIMITS) l->n++;
+	}
+	snprintf(l->of[i].codec, sizeof l->of[i].codec, "%s", codec);
+	l->of[i].most = most;
 }

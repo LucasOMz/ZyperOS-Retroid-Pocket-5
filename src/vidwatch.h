@@ -23,7 +23,8 @@ typedef struct {
 } vw_state;
 
 /* Played this far, is it watched? (`len` 0 not known.) A clip of two minutes
- * or less has no last minute of its own: only its end counts (vidplace) */
+ * or less has no last minute of its own: only its end counts (vidplace). Nor
+ * does a place past the end, kept from a longer file of the same name. */
 bool vw_into_the_end(double at, double len);
 
 /* Started or watched at all */
@@ -63,6 +64,16 @@ double vw_load(int w, int h, int fps_milli);       /* pixels a second; 0 not kno
 /* `most` is the smallest said too big, 0 for none. After a video of `load`
  * was said too big, or played on fine: what it is now */
 double vw_limit(double most, double load, bool too_big);
+/* The limits as they were read, by format, so a list of episodes asks the
+ * database once for a format and not once a row at every pass. One that is
+ * full gives its oldest up, which is then read again. */
+#define VW_LIMITS 8
+typedef struct {
+	struct { char codec[32]; double most; } of[VW_LIMITS];
+	int n, next;
+} vw_limits;
+bool vw_limits_get(const vw_limits *l, const char *codec, double *most);
+void vw_limits_put(vw_limits *l, const char *codec, double most);
 static inline bool vw_too_big(double most, double load) { return most > 0 && load >= most; }
 
 #endif

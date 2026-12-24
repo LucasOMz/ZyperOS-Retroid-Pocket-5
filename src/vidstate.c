@@ -183,18 +183,24 @@ void vidstate_mark(int first, int n, bool watched)
 
 /* ---- too big for this handheld ------------------------------------------------ */
 
+static vw_limits g_limits;
+
 static double limit_of(const char *codec)
 {
 	const char *big = plat_video_big();
 	const size_t n = strlen(codec);
 	char key[64], val[32], first[64];
+	double most;
 
+	if (vw_limits_get(&g_limits, codec, &most)) return most;
 	snprintf(key, sizeof key, BIG "%s", codec);
 	/* What was measured on the handheld, until one is seen here */
 	first[0] = '\0';
 	if (big && !strncmp(big, codec, n) && big[n] == ' ') snprintf(first, sizeof first, "%s", big + n + 1);
 	db_get_str(db_dev(), key, val, sizeof val, first);
-	return atof(val);
+	most = atof(val);
+	vw_limits_put(&g_limits, codec, most);
+	return most;
 }
 
 static const mi_video *known(const char *path, double *load)
@@ -227,5 +233,6 @@ void vidstate_judged(const char *track, bool too_big)
 	snprintf(key, sizeof key, BIG "%s", v->codec);
 	snprintf(val, sizeof val, "%.0f", now);
 	db_set_str(db_dev(), key, val);
+	vw_limits_put(&g_limits, v->codec, now);
 	V.gen++;
 }

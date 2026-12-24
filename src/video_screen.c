@@ -544,7 +544,7 @@ static void show_layout(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 	 * touch the focused tab's line */
 	p->col = (SDL_Rect){ sf->sys.x, b->list.y + (p->tabs ? DS_MORE_H : 0),
 	                     sf->sys.w - DS_VIDEO_PANE - DS_SECTION - DS_ROWS_PLATE_OUT, 0 };
-	p->rows = b->media.h / p->row_h;
+	p->rows = (b->media.h - (p->tabs ? DS_MORE_H : 0)) / p->row_h;
 }
 
 /* The focused episode: its picture, its title, which one it is and what is
@@ -957,7 +957,7 @@ static void tabbed_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 {
 	mpage_wide(p, sf, b);
 	p->col.y += DS_MORE_H;
-	p->rows = b->media.h / p->row_h;
+	p->rows = (b->media.h - DS_MORE_H) / p->row_h;
 }
 
 static mp4_exit list_page(app *a, list_kind kind, const char *query, const video_tabs *tabs)
