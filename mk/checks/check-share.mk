@@ -17,7 +17,8 @@ CHECKS += check-share
 #| it says its end, names in the ten languages and with `%`, `+`, `#`, `&`, an empty file, 1024 files in one
 #| offer and 1025 or 49 items refused before it, the second card to the other's or to `Received/`;
 #| what is never sent from (ZyperOS and what an update keeps beside it, TortOS, Apps, the user data and states, Emulators, Developer, on either
-#| card, dot folders, `..`, a link, off the card) refused by the sender, every path judged before a folder is read, and, in a list forged by the check's
+#| card, dot folders, `..`, a link, off the card) refused by the sender, every path judged before a folder is read, what is closed to
+#| user 0 with no capability by its mode refused by its own path and left out of its folder, and, in a list forged by the check's
 #| own client, by the receiver whole (400); a name is plain bytes, never an escape (`100%.gba`,
 #| `a%20b`, `50%25` and `gamelist%2exml` land under exactly those names, and a link that would
 #| decode to another names no file of the share), one as long as a card keeps goes and a path too

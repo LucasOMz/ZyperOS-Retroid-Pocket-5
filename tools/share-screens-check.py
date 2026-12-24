@@ -479,14 +479,13 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
     finally:
         stop(w, sock)
 
-    # A folder that may go and cannot be read, then one that may not go: read
-    # first, it is what the launcher would say (as root it is read, and only
-    # the page and the count are held). No other handheld is there, so a Send
-    # To that opened would look for one until the walk gave up.
-    locked = a / 'Locked'
-    sc.put(locked / 'x.txt', 10)
-    locked.chmod(0)
-    paths.write_bytes(f"{locked}\0{a / 'ZyperOS'}".encode())
+    # A folder that may go, with a name in it that no card keeps, then one
+    # that may not go: read first, that name is what the launcher would say.
+    # No other handheld is there, so a Send To that opened would look for one
+    # until the walk gave up.
+    odd = a / 'Odd'
+    sc.put(odd / 'Game: Subtitle.txt', 10)
+    paths.write_bytes(f"{odd}\0{a / 'ZyperOS'}".encode())
     net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
     w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'app-judged',
                     ['--share-send-app', 'Files', str(paths)])
@@ -496,11 +495,10 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
         check(any(d.startswith('Something here cannot') for d in drawn), 'the player reads why')
         check('Looking for a handheld' not in drawn and not any(d.startswith('Sending from Files: ') for d in drawn),
               'with no Send To page')
-        check('A folder could not be read.' not in drawn and 'share: what goes is ' not in w.text(),
+        check(not any(d.startswith('One name here') for d in drawn) and 'share: what goes is ' not in w.text(),
               'and the good one was not read')
     finally:
         stop(w, sock)
-        locked.chmod(0o755)
 
 
 def receives_files(binary, tmp, rs, desk, sc, shots):

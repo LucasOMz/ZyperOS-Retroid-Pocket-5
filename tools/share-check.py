@@ -602,14 +602,10 @@ def plain_cases(base):
         put(a / name, 10, seed=name)
     got = refused(env, a, *paths(own[0], *(n.split('/')[0] for n in own[1:])))
     check(got.startswith('not refused'), f"a file and folders of the player's whose names only begin as the system's are sent: {got}")
-    # The good one first, and unreadable: a walk of it before the bad one is
-    # judged says so. As root it is read, and the check then sees nothing of it
-    locked = a / 'Locked'
-    put(locked / 'x.txt', 10)
-    locked.chmod(0)
-    got = refused(env, a, *paths('Locked', 'ZyperOS'))
+    # The good one first, with a name in it that only reading it shows: a
+    # walk of it before the bad one is judged says that name
+    got = refused(env, a, *paths('Odd', 'ZyperOS'))
     check(got == 'place', f'every path is judged before a folder of any is read: {got}')
-    locked.chmod(0o755)
     got = refused(env, a, *paths('Odd'))
     check(got == 'name', f'a name the other card could not keep is refused: {got}')
     got = refused(env, a, *paths('Twice A/same name.txt', 'Twice B/same name.txt'))
@@ -634,6 +630,45 @@ def plain_cases(base):
     check(end and end[-1] == 'end\tdone' and got == 1024, f'and every one of them came: {end and end[-1]}, {got}')
     serve.stop()
     send.stop()
+
+    print('what a file or a folder is open to:')
+    # As user 0 with no capability and no group but 0 is asked: the owner's
+    # bits where the owner is 0, else the group's where the group is 0, else
+    # everybody's; a file to read, a folder to list and to go into
+    for uid, gid, mode, kind, want in (
+            (0, 5, 0o400, 'file', True), (0, 0, 0o044, 'file', False), (1000, 0, 0o040, 'file', True),
+            (1000, 0, 0o604, 'file', False), (1000, 1000, 0o604, 'file', True), (1000, 1000, 0o600, 'file', False),
+            (1000, 1000, 0o660, 'file', False), (0, 0, 0o500, 'folder', True), (0, 0, 0o400, 'folder', False),
+            (1000, 0, 0o750, 'folder', True), (1000, 1000, 0o755, 'folder', True), (1000, 1000, 0o700, 'folder', False),
+            (1000, 1000, 0o744, 'folder', False), (1000, 1000, 0o711, 'folder', False)):
+        got = subprocess.run([str(SEND), 'open', str(uid), str(gid), f'{mode:o}', kind], capture_output=True, text=True).stdout.strip()
+        check(got == ('open' if want else 'closed'),
+              f"a {kind} of user {uid}, group {gid}, mode {mode:o} is {'open' if want else 'closed'}: {got}")
+    if os.getuid() == 0:
+        print('     (as root the check\'s own files are user 0\'s: a closed one on the card is not shown here)')
+    else:
+        # The check is another user than 0, so what is its own alone is closed
+        def shut(a, b):
+            put(a / 'Mixed/open.txt', 1_000)
+            put(a / 'Mixed/secret.txt', 2_000)
+            put(a / 'Mixed/inner/deep.txt', 4_000)
+            for f, mode in (('Mixed', 0o755), ('Mixed/open.txt', 0o644), ('Mixed/secret.txt', 0o600), ('Mixed/inner', 0o700),
+                            ('Mixed/inner/deep.txt', 0o644)):
+                (a / f).chmod(mode)
+        a, b, serve, send = pair(base, 'closed', [], paths('Mixed'), fill=shut)
+        rows = items_of(asked(serve) or [])
+        check(rows.get('Mixed') == ('new', 1_000, 'received'), f'a closed file and what is in a closed folder are left out: {rows}')
+        serve.say('take')
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+        got = sorted(str(q.relative_to(b / 'Received')) for q in (b / 'Received').rglob('*') if q.is_file())
+        check(end and end[-1] == 'end\tdone' and got == ['Mixed/open.txt'], f'and the open one came alone: {got}')
+        serve.stop()
+        send.stop()
+        a, b, serve, env = pair(base, 'closednamed', [], fill=shut, send=False)
+        for rel in ('Mixed/secret.txt', 'Mixed/inner', 'Mixed/inner/deep.txt'):
+            got = refused(env, a, *paths(rel))
+            check(got == 'place', f'{rel} by its own path is no place it sends from: {got}')
+        serve.stop()
 
     print('a list no sender makes:')
     a, b, serve, env = pair(base, 'forged', [], fill=plain, send=False)
