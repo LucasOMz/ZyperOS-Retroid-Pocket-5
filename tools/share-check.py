@@ -225,6 +225,12 @@ def stuff_a(card):
                    '.userdata/shared/.zyperos/NES', 'Odd', 'Twice A', 'Twice B', 'Nothing/in it'):
         (card / folder).mkdir(parents=True, exist_ok=True)
     put(card / 'ZyperOS/zyperos.elf', 5_000)
+    # The system's own by its name at the top: ZyperOS, a dash and more (the
+    # logs Report a Bug saves there), a folder of that kind too; and a file
+    # of the player's whose name only begins like it
+    put(card / 'zyperos-logs.tar.gz', 700)
+    put(card / 'ZyperOS-old/x.txt', 50)
+    put(card / 'zyperos notes.txt', 60)
     put(card / 'Apps/files/app.bin', 5_000)
     put(card / '.secret/key.txt', 50)
     put(card / 'Emulators/drastic/drastic', 5_000)
@@ -448,6 +454,8 @@ def plain_cases(base):
     for what, args in (
             ('the launcher', ['ZyperOS']), ('a file of the launcher', ['ZyperOS/zyperos.elf']),
             ('the launcher, in small letters', ['zyperos/zyperos.elf']), ("an app's own folder", ['Apps/files']),
+            ("the system's saved logs", ['zyperos-logs.tar.gz']), ("a folder named as the system's, a dash and more", ['ZyperOS-old']),
+            ('a file in such a folder', ['ZyperOS-old/x.txt']),
             ('a dot folder', ['.secret']), ('a dot folder in a folder', ['Trip Photos/.thumbs']),
             ('a dot file', ['Trip Photos/.DS_Store']), ('the user data', ['.userdata']),
             ("the states' folder", ['.userdata/shared/.zyperos/NES']), ('the emulators', ['Emulators/drastic']),
@@ -459,6 +467,8 @@ def plain_cases(base):
             ('one bad path among good ones', ['notes.txt', 'ZyperOS/zyperos.elf', 'Shelf'])):
         got = refused(env, a, *paths(*args))
         check(got == 'place', f'{what} is no place it sends from: {got}')
+    got = refused(env, a, *paths('zyperos notes.txt'))
+    check(got.startswith('not refused'), f"a file of the player's whose name only begins as the system's is sent: {got}")
     # The good one first, and unreadable: a walk of it before the bad one is
     # judged says so. As root it is read, and the check then sees nothing of it
     locked = a / 'Locked'
@@ -686,7 +696,7 @@ def plain_cases(base):
             ('the launcher', 'ZyperOS'), ('the launcher, in small letters', 'zyperos'),
             ("an app's own folder", 'Apps/files/data'), ('the user data', '.userdata/shared'),
             ('the emulators', 'Emulators/drastic'), ("the developer's folder", 'Developer'),
-            ('Save States', 'Save States/NES')):
+            ('Save States', 'Save States/NES'), ("the system's saved logs", 'zyperos-logs.tar.gz')):
         put(a2 / rel / 'x.txt', 50)
         got = refused(env, a, f'card2={a2}', f'path={a2}/{rel}')
         check(got == 'place', f'{what} of a second card is no place it sends from either: {got}')
