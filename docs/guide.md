@@ -2906,7 +2906,7 @@ sound.
 | **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; Fit or Fill, for a video; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back. Subtitles, for a video |
 | **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its Details, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
-| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen. For a book: Lock Screen |
+| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |

@@ -3,6 +3,7 @@
 #define ZYPEROS_VIDEO_SCREEN_H
 
 #include "app.h"
+#include "ds/bottom_menu.h"
 #include "ds/tabs.h"
 
 /* MP4's video pages (src/video_screen.c, DESIGN.md 11.93) */
@@ -25,6 +26,13 @@ void video_row_words(int track, char *name, size_t n, char *end, size_t en);
 /* The library's video `track` played from where it was left, its show as the
  * queue */
 void video_play(int track);
+/* What a video's Details say of the library's video `track`, copies all: its
+ * name, its show and which it is ("Night Ferry · S1 E3") or a film's year,
+ * and what is left of it, how long it is, or that it is watched. "" for one
+ * there is nothing of. And the same as the bottom menu's heading. */
+typedef struct { char title[160], by[208], facts[64]; } video_words;
+void video_about(int track, video_words *w);
+void video_about_head(ds_bottom_menu *m, const video_words *w);
 /* What the next card says of `track`, after `now`: "4 · Two Lamps", with the
  * season before it where that one is new */
 void video_next_name(const char *track, const char *now, char *out, size_t n);

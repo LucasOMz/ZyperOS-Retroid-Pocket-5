@@ -727,7 +727,7 @@ mp4_exit mp4_menu(app *a, sm_mp4_place place)
 	void (*const base_page)(app *, void *) = g_base_page;
 	void *const base_ctx = g_base_ctx;
 
-	/* A video's stands over its picture, as its More does */
+	/* A video's stands over its picture, as its Details do */
 	if (np_video_up()) { g_base_page = np_video_under; g_base_ctx = NULL; }
 	g_menu_place = place;
 	zyperos_menu_for(a, SCREEN_GAMES);
@@ -1414,7 +1414,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 			memset(&drawn, 0, sizeof drawn);
 			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 		}
-		/* A video's X is its More (DESIGN.md 11.93), the picture still
+		/* A video's X is its Details (DESIGN.md 11.93), the picture still
 		 * under it and its sound going on, as under MENU */
 		if (video && a->in.pressed[IN_X]) {
 			uisound_play(DS_SOUND_ACCEPT);
@@ -1431,7 +1431,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		if (in_repeat(&a->in, IN_R1))       { moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next(); }
 		if (in_repeat(&a->in, IN_LEFT))     { moved_sound(a, IN_LEFT); mp4c_seek_by(-seek_step(&a->in, IN_LEFT)); }
 		if (in_repeat(&a->in, IN_RIGHT))    { moved_sound(a, IN_RIGHT); mp4c_seek_by(+seek_step(&a->in, IN_RIGHT)); }
-		/* X: a song's and a video's More above; a book's here, with the
+		/* X: a song's and a video's Details above; a book's here, with the
 		 * lock in it */
 		if (lock || (music || video ? mp4_keys_chord(a) : keys_more(a, np_under))) {
 			g_mp4_keys_panel = false;

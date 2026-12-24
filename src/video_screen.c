@@ -66,6 +66,15 @@ static void season_name(int season, char *out, size_t n)
 	else snprintf(out, n, "%s", T(S_MP4_SPECIALS));
 }
 
+/* Which episode of its show, as the player says it: S1 E3 */
+static void episode_tag(const ml_track *t, char *out, size_t n)
+{
+	out[0] = '\0';
+	if (t->episode < 0) return;
+	if (t->season > 0) snprintf(out, n, "S%d E%d", t->season, t->episode);
+	else snprintf(out, n, T(S_MP4_EPISODE_N), t->episode);
+}
+
 /* The place of `track` in album `al`, or -1 */
 static int place_of(int al, const char *track)
 {
@@ -267,6 +276,33 @@ void video_next_name(const char *track, const char *now, char *out, size_t n)
 	else episode_name(t, out + k, n - k);
 }
 
+void video_about(int track, video_words *w)
+{
+	const ml_track *t = &g_mp4.tracks[track];
+	const ml_album *al = &g_mp4.albums[ml_album_of(&g_mp4, t->path)];
+	char tag[48] = "";
+
+	if (al->show) {
+		episode_name(t, w->title, sizeof w->title);
+		episode_tag(t, tag, sizeof tag);
+		snprintf(w->by, sizeof w->by, "%s%s%s", al->name, tag[0] ? " \xc2\xb7 " : "", tag);
+	} else {
+		snprintf(w->title, sizeof w->title, "%s", al->name);
+		w->by[0] = '\0';
+		if (al->year) snprintf(w->by, sizeof w->by, "%d", al->year);
+	}
+	if (watched(track)) snprintf(w->facts, sizeof w->facts, "%s", T(S_MP4_WATCHED));
+	else status(track, w->facts, sizeof w->facts);
+}
+
+void video_about_head(ds_bottom_menu *m, const video_words *w)
+{
+	m->title = w->title;
+	m->nlines = 0;
+	if (w->by[0]) m->line[m->nlines++] = w->by;
+	if (w->facts[0]) m->line[m->nlines++] = w->facts;
+}
+
 void video_end_words(const char *track, char *out, size_t n)
 {
 	const int i = video_index(track), al = i < 0 ? -1 : ml_album_of(&g_mp4, track);
@@ -280,53 +316,16 @@ void video_end_words(const char *track, char *out, size_t n)
 	snprintf(out, n, T(S_MP4_NEXT), name);
 }
 
-/* ---- More on a video -------------------------------------------------------- */
+/* ---- a video's Details ------------------------------------------------------- */
 
 typedef enum { MORE_START, MORE_MARK, MORE_SEASON, MORE_ROWS } more_row;
 
+/* Its words are copies: the library can be read again while they are up */
 typedef struct {
-	int        al, ep;
-	mpage     *under;
-	more_row   row[MORE_ROWS];
-	int        n, picked;
-	char       title[160];
-	menu_style st;
+	more_row      row[MORE_ROWS];
+	ds_bottom_row out[MORE_ROWS];
+	video_words   words;
 } more_ctx;
-
-static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
-{
-	more_ctx *c = ctx;
-	int i;
-
-	*heading = c->title;
-	for (i = 0; i < c->n && i < max; i++) {
-		const str_id name = c->row[i] == MORE_START  ? S_MP4_MORE_START
-		                  : c->row[i] == MORE_SEASON ? S_MP4_MORE_SEASON
-		                  : watched(track_of(c->al, c->ep)) ? S_MP4_MORE_UNWATCHED : S_MP4_MORE_WATCHED;
-
-		rows[i] = (menu_row){ T(name), NULL, true };
-	}
-	return i;
-}
-
-static menu_result more_key(app *a, void *ctx, in_button key, int sel)
-{
-	more_ctx *c = ctx;
-
-	(void)a;
-	if (key == IN_X) return MENU_DONE;
-	if (key != IN_ACCEPT || sel < 0 || sel >= c->n) return MENU_STAY;
-	c->picked = c->row[sel];
-	return MENU_DONE;
-}
-
-static void more_backdrop(app *a, void *ctx, float scrim)
-{
-	more_ctx *c = ctx;
-
-	mpage_under(a, c->under);
-	ui_scrim_k(a->r, 0, scrim);
-}
 
 /* Which season episode `ep` of album `al` is in: its first episode and how
  * many it has */
@@ -352,36 +351,45 @@ static mp4_exit play_from_start(app *a, int al, int ep)
 	return play_from(a, al, ep);
 }
 
-/* The rows More has for the video, and its heading */
-static void more_fill(more_ctx *c)
+/* The rows Details have for the video, and what they are of */
+static void more_fill(more_ctx *c, bottom_run *b, int al, int ep)
 {
-	const ml_album *al = &g_mp4.albums[c->al];
-	const vw_state *w = state_of(track_of(c->al, c->ep));
+	const int track = track_of(al, ep);
+	const vw_state *w = state_of(track);
+	int n = 0;
 
-	if (al->show) episode_name(&g_mp4.tracks[track_of(c->al, c->ep)], c->title, sizeof c->title);
-	else snprintf(c->title, sizeof c->title, "%s", al->name);
-	if (w && w->at > 0) c->row[c->n++] = MORE_START;
-	c->row[c->n++] = MORE_MARK;
-	if (al->show) c->row[c->n++] = MORE_SEASON;
+	if (w && w->at > 0) {
+		c->row[n] = MORE_START;
+		c->out[n++] = (ds_bottom_row){ .word = T(S_MP4_MORE_START) };
+	}
+	c->row[n] = MORE_MARK;
+	c->out[n++] = (ds_bottom_row){ .word = T(watched(track) ? S_MP4_MORE_UNWATCHED : S_MP4_MORE_WATCHED) };
+	if (g_mp4.albums[al].show) {
+		c->row[n] = MORE_SEASON;
+		c->out[n++] = (ds_bottom_row){ .word = T(S_MP4_MORE_SEASON) };
+	}
+	b->m.row = c->out;
+	b->m.nrows = n;
+	video_about(track, &c->words);
+	video_about_head(&b->m, &c->words);
 }
 
 /* X on a video of a page: true to leave the page, `how` said */
 static bool more_run(app *a, mpage *p, int al, int ep, mp4_exit *how)
 {
-	more_ctx c = { .al = al, .ep = ep, .under = p, .picked = -1 };
+	more_ctx c;
+	bottom_run b = { .under = mpage_under, .under_ctx = p };
 	const unsigned gen = g_mp4_gen;
 	const int track = track_of(al, ep);
-	int season, first, n;
+	int season, first, n, picked;
 	char name[32], said[96];
 
-	more_fill(&c);
-	c.st.accent = ZYPEROS_ACCENT;
-	c.st.fixed_w = menu_std_width(a);
-	c.st.backdrop = more_backdrop;
-	menu_run(a, &c.st, more_build, more_key, &c);
-	if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
+	more_fill(&c, &b, al, ep);
+	picked = bottom_menu_run(a, &b, true);
+	if (picked == BOTTOM_GONE || !a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 	if (gen != g_mp4_gen) { *how = MP4_REBUILT; return true; }
-	switch (c.picked) {
+	if (picked < 0) return false;
+	switch (c.row[picked]) {
 	case MORE_START: return mpage_after(a, play_from_start(a, al, ep), how);
 	case MORE_MARK:  flip_watched(track); break;
 	case MORE_SEASON:
@@ -745,15 +753,6 @@ static int fill_continue(list_item *out)
 	for (i = 0; i < n; i++) out[i] = (list_item){ r[i].item, r[i].episode };
 	free(r);
 	return n;
-}
-
-/* Which episode of its show, as the player says it: S1 E3 */
-static void episode_tag(const ml_track *t, char *out, size_t n)
-{
-	out[0] = '\0';
-	if (t->episode < 0) return;
-	if (t->season > 0) snprintf(out, n, "S%d E%d", t->season, t->episode);
-	else snprintf(out, n, T(S_MP4_EPISODE_N), t->episode);
 }
 
 /* What `query` finds, best first (src/search.h): a show or a film by its
@@ -1223,16 +1222,12 @@ void video_shot(app *a, const char *page, int arg, int row)
 	}
 	/* X on episode `row` of the first show */
 	else if (!strcmp(page, "more") && show >= 0) {
-		more_ctx c = { .al = show, .ep = row };
-		menu_row rows[MORE_ROWS];
-		const char *heading = "";
-		int n;
+		more_ctx c;
+		bottom_run b = { 0 };
 
-		more_fill(&c);
-		n = more_build(&c, rows, MORE_ROWS, &heading);
+		more_fill(&c, &b, show, row);
 		video_show_page(a, show, false);
-		ui_scrim(a->r, 0);
-		menu_draw(a, heading, rows, n, 0, menu_std_width(a), ZYPEROS_ACCENT);
+		ds_bottom_menu_draw(a->r, &b.m, anim_now());
 	}
 	/* The player on episode `row` of the first show (vplay_shot) */
 	else if (!strcmp(page, "player") && show >= 0) vplay_shot(a, show, row, arg);

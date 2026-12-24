@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What MP4's player has over a video beside its controls (DESIGN.md 11.93):
  * the card that names the next episode, what the pill says of where a video
- * goes on from, and X's More. The player itself, its keys, its picture and
+ * goes on from, and X's Details. The player itself, its keys, its picture and
  * its controls, is src/nowplaying_screen.c. */
 #ifndef ZYPEROS_VIDEO_PLAYER_H
 #define ZYPEROS_VIDEO_PLAYER_H
@@ -44,11 +44,11 @@ float vplay_fill(void);
 /* How fast video `track` plays: kept for its show, or for the film, as a
  * book's is */
 double vplay_speed_of(const char *track);
-/* X: the video's More over `under`, which draws the player. True to lock. */
+/* X: the video's Details over `under`, which draws the player. True to lock. */
 bool vplay_more(app *a, void (*under)(app *a, void *ctx));
 
 /* The player on episode `ep` of show `al`, for a shot: `what` 0 the card
- * alone, 1 the card over the controls, 2 More, 3 More with the Sleep Timer at
+ * alone, 1 the card over the controls, 2 Details, 3 Details with the Sleep Timer at
  * the end, 4 the pill of a video that goes on from where it was left, 5 the
  * Subtitles panel, 6 to 8 the subtitles in each size, the controls away, 9
  * with them, 10 under the next card, 11 to 14 in Japanese, Korean, Chinese

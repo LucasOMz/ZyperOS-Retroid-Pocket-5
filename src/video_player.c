@@ -12,6 +12,7 @@
 #include "mp4c.h"
 #include "mp4thumb.h"
 #include "mp4video.h"
+#include "mpage.h"
 #include "music_screen.h"
 #include "nextcard.h"
 #include "nowplaying_screen.h"
@@ -238,7 +239,6 @@ void vplay_draw(app *a, int band, float k)
 	char left[48], name[200];
 	SDL_Rect box, pic;
 	SDL_Texture *tex;
-	SDL_Color soft = UI_TEXT_SOFT;
 	int x, y, room, over;
 
 	if (!vplay_card() || !next) { ds_pop_draw(r, plat_now_ms()); return; }
@@ -280,7 +280,6 @@ void vplay_draw(app *a, int band, float k)
 		               pic.x + page_hint_width("A", T(S_MP4_HINT_PLAY_NEXT), false) + DS_HINTS_GAP, cy, false, false, al);
 	}
 	/* How far to the next one, along the card's foot */
-	soft.a = 255;
 	ds_bar_in(r, &(SDL_Rect){ box.x + pad, box.y + box.h - pad - UI_BAR_H, box.w - 2 * pad, UI_BAR_H },
 	          (box.w - 2 * pad) * (NC_BEFORE_S - g_vp.card.left) / NC_BEFORE_S, ui_col(t->track, 255),
 	          ui_col(t->accent_ink, 255));
@@ -295,23 +294,16 @@ void vplay_ended(void)
 	ds_pop_say(UI_GLYPH_CHECK, said, plat_now_ms());
 }
 
-/* ---- X: More ------------------------------------------------------------------ */
+/* ---- X: Details ---------------------------------------------------------------- */
 
 typedef enum { VM_SUBS, VM_AUDIO, VM_SPEED, VM_PICTURE, VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
 
-#define VSUBS_MAX  44      /* Off, the tracks, Size and Delay */
-#define VAUDIO_MAX 40
+#define VSUBS_MAX 44       /* Off, the tracks, Size and Delay */
 
 typedef struct {
-	void     (*under)(app *a, void *ctx);
-	bool       lock;
-	char       title[200], subs[128];
-	char       audio[VAUDIO_MAX][128];
-	const char *audio_name[VAUDIO_MAX];
-	char       speed[SPEEDS_N][8];
-	const char *speed_name[SPEEDS_N];
-	menu_choice choice[VM_ROWS];
-	menu_style st;
+	video_words   words;
+	char          subs[128], audio[128], speed[8];
+	ds_bottom_row row[VM_ROWS];
 } vmore_ctx;
 
 typedef struct {
@@ -399,87 +391,65 @@ void vplay_subs(app *a, void (*under)(app *a, void *ctx))
 	vsubs_run(a, under);
 }
 
-static int vmore_build(void *ctx, menu_row *rows, int max, const char **heading)
+/* The rows as they read now, and the video that plays: another may have
+ * started by itself since the last frame */
+static void vmore_rows(bottom_run *b)
 {
-	vmore_ctx *c = ctx;
-
-	(void)max;
-	*heading = c->title;
-	const int n = vidsubs_n(), on = vidsubs_on();
-	int sounds = vidsubs_sounds(), i;
+	vmore_ctx *c = b->ctx;
+	const mu_now *mn = mp4c_now();
+	const int track = video_index(mp4c_track(mn->index)), n = vidsubs_n(), on = vidsubs_on(), sound = vidsubs_sound_on();
+	char left[48];
 	bool file;
+
+	if (track >= 0) video_about(track, &c->words);
+	else c->words = (video_words){ 0 };
+	if (!c->words.title[0]) snprintf(c->words.title, sizeof c->words.title, "%s", mn->title);
+	/* What is left of it now, not where it was last kept */
+	c->words.facts[0] = '\0';
+	mpage_length((long long)((mn->len - mn->at) * 1000), left, sizeof left);
+	if (left[0]) snprintf(c->words.facts, sizeof c->words.facts, T(S_MP4_LEFT), left);
+	video_about_head(&b->m, &c->words);
 
 	snprintf(c->subs, sizeof c->subs, "%s", T(n ? S_MENU_OFF_TITLE : S_MP4_SUBS_NONE));
 	if (on >= 0) vidsubs_name(on, c->subs, sizeof c->subs, &file);
-	rows[VM_SUBS] = (menu_row){ T(S_MP4_SUBS), c->subs, n > 0 };
-	if (sounds > VAUDIO_MAX) sounds = VAUDIO_MAX;
-	for (i = 0; i < sounds; i++) {
-		vidsubs_sound_name(i, c->audio[i], sizeof c->audio[i]);
-		c->audio_name[i] = c->audio[i];
-	}
-	i = vidsubs_sound_on() < 0 ? 0 : vidsubs_sound_on();
-	c->choice[VM_AUDIO] = sounds > 1 ? (menu_choice){ .n = (unsigned char)sounds, .cur = (unsigned char)i, .labels = c->audio_name }
-	                                 : (menu_choice){ 0 };
+	c->row[VM_SUBS] = (ds_bottom_row){ .word = T(S_MP4_SUBS), .value = c->subs, .dead = n < 1 };
 	/* Nothing known of its sound: one track, which it does not name */
-	if (!sounds) snprintf(c->audio[0], sizeof c->audio[0], T(S_MP4_TRACK_N), 1);
-	rows[VM_AUDIO] = (menu_row){ T(S_MP4_AUDIO), c->audio[i], sounds > 1 };
-	for (i = 0; i < SPEEDS_N; i++) {
-		snprintf(c->speed[i], sizeof c->speed[i], "%gx", SPEEDS[i]);
-		c->speed_name[i] = c->speed[i];
+	if (vidsubs_sounds() > 0) vidsubs_sound_name(sound < 0 ? 0 : sound, c->audio, sizeof c->audio);
+	else snprintf(c->audio, sizeof c->audio, T(S_MP4_TRACK_N), 1);
+	c->row[VM_AUDIO] = (ds_bottom_row){ .word = T(S_MP4_AUDIO), .value = c->audio, .dead = vidsubs_sounds() < 2 };
+	snprintf(c->speed, sizeof c->speed, "%gx", SPEEDS[speed_at(mp4c_speed())]);
+	c->row[VM_SPEED] = (ds_bottom_row){ .word = T(S_MP4_SPEED), .value = c->speed };
+	c->row[VM_PICTURE] = (ds_bottom_row){ .word = T(S_MP4_PICTURE), .value = T(vplay_filled() ? S_MP4_FILL : S_MP4_FIT) };
+	c->row[VM_SLEEP] = (ds_bottom_row){ .word = T(S_MP4_SLEEP), .value = music_sleep_text() };
+	c->row[VM_LOCK] = (ds_bottom_row){ .word = T(S_SYSMENU_MP4_LOCK) };
+	b->m.row = c->row;
+	b->m.nrows = VM_ROWS;
+}
+
+static bool vmore_turn(bottom_run *b, int row, int d)
+{
+	(void)b;
+	switch (row) {
+	case VM_AUDIO:   vidsubs_sound_turn(d); return true;
+	case VM_SPEED:   speed_turn(d); return true;
+	case VM_PICTURE: vplay_fill_turn(plat_now_ms()); return true;
+	case VM_SLEEP:   music_sleep_turn(d); return true;
+	default:         return false;
 	}
-	i = speed_at(mp4c_speed());
-	c->choice[VM_SPEED] = (menu_choice){ .n = SPEEDS_N, .cur = (unsigned char)i, .labels = c->speed_name };
-	rows[VM_SPEED] = (menu_row){ T(S_MP4_SPEED), c->speed[i], true };
-	rows[VM_PICTURE] = (menu_row){ T(S_MP4_PICTURE), T(vplay_filled() ? S_MP4_FILL : S_MP4_FIT), true };
-	rows[VM_SLEEP] = (menu_row){ T(S_MP4_SLEEP), music_sleep_text(), true };
-	rows[VM_LOCK] = (menu_row){ T(S_SYSMENU_MP4_LOCK), NULL, true };
-	return VM_ROWS;
-}
-
-static menu_result vmore_key(app *a, void *ctx, in_button key, int sel)
-{
-	vmore_ctx *c = ctx;
-	const int d = key == IN_LEFT ? -1 : key == IN_RIGHT || key == IN_ACCEPT ? 1 : 0;
-
-	/* X closes what X opened */
-	if (key == IN_X) return MENU_DONE;
-	if (!d) return MENU_STAY;
-	if (sel == VM_SUBS && key == IN_ACCEPT) { vsubs_run(a, c->under); return MENU_CHANGED; }
-	if (sel == VM_AUDIO && key != IN_ACCEPT) { vidsubs_sound_turn(d); return MENU_CHANGED; }
-	if (sel == VM_SPEED && key != IN_ACCEPT) { speed_turn(d); return MENU_CHANGED; }
-	if (sel == VM_PICTURE) { vplay_fill_turn(plat_now_ms()); return MENU_CHANGED; }
-	if (sel == VM_SLEEP) { music_sleep_turn(d); return MENU_CHANGED; }
-	if (sel == VM_LOCK && key == IN_ACCEPT) { c->lock = true; return MENU_DONE; }
-	return MENU_STAY;
-}
-
-static void vmore_backdrop(app *a, void *ctx, float scrim)
-{
-	vmore_ctx *c = ctx;
-
-	c->under(a, NULL);
-	ui_scrim_k(a->r, 0, scrim);
-}
-
-static void vmore_open(vmore_ctx *c)
-{
-	const char *track = mp4c_track(mp4c_now()->index);
-
-	if (!video_title(track, c->title, sizeof c->title))
-		snprintf(c->title, sizeof c->title, "%s", mp4c_now()->title);
 }
 
 bool vplay_more(app *a, void (*under)(app *a, void *ctx))
 {
-	vmore_ctx c = { .under = under };
+	vmore_ctx c;
+	bottom_run b = { .under = under, .live = true, .rows = vmore_rows, .turn = vmore_turn, .ctx = &c };
+	int picked = bottom_menu_run(a, &b, true);
 
-	vmore_open(&c);
-	c.st.accent = ZYPEROS_ACCENT;
-	c.st.fixed_w = menu_std_width(a);
-	c.st.backdrop = vmore_backdrop;
-	c.st.choices = c.choice;
-	menu_run(a, &c.st, vmore_build, vmore_key, &c);
-	return c.lock && a->running && !g_mp4_gone;
+	/* The subtitles' own list, and Details again on the same row */
+	while (picked == VM_SUBS && a->running && !g_mp4_gone) {
+		vsubs_run(a, under);
+		if (a->running && !g_mp4_gone) picked = bottom_menu_run(a, &b, false);
+	}
+	return picked == VM_LOCK && a->running && !g_mp4_gone;
 }
 
 /* ---- the ways out of the picture ------------------------------------------------ */
@@ -654,13 +624,10 @@ void vplay_shot(app *a, int al, int ep, int what)
 		menu_draw(a, heading, rows, i, vidsubs_on() + 1, menu_std_width(a), ZYPEROS_ACCENT);
 	}
 	if (what == 2 || what == 3) {
-		static vmore_ctx c;
-		menu_row rows[VM_ROWS];
-		const char *heading = "";
+		vmore_ctx c;
+		bottom_run b = { .ctx = &c };
 
-		vmore_open(&c);
-		i = vmore_build(&c, rows, VM_ROWS, &heading);
-		ui_scrim(a->r, 0);
-		menu_draw(a, heading, rows, i, 0, menu_std_width(a), ZYPEROS_ACCENT);
+		vmore_rows(&b);
+		ds_bottom_menu_draw(a->r, &b.m, anim_now());
 	}
 }

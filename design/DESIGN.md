@@ -14068,7 +14068,10 @@ measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
 
 **Y** on a video marks it watched, or not any more, and says it in the pill.
 **X** is Details: **Play from Start** while it is started, **Mark as Watched** (or
-**Mark as Not Watched**), and on an episode **Mark Season as Watched**.
+**Mark as Not Watched**), and on an episode **Mark Season as Watched**. They
+are the bottom menu over the page, as a song's are (11.92): the heading is the
+video's name; under it, the show and which episode it is ("Night Ferry · S1
+E3") or a film's year, then what is left of it, how long it is, or Watched.
 
 **A show's page.** With two seasons or more, a tab for each in the heading's
 place (`src/ds/tabs.h`, a row that ends): **Season 1**, **Season 2**,
@@ -14151,11 +14154,17 @@ header comes down over it on **surface** at 92%, as the controls' band is.
 Kept for every video. A picture of the screen's shape has neither, and Y plays
 **edge**.
 
-**X on a video is Details:** **Subtitles**, the same panel; **Audio**, the file's
-sound tracks, kept as the subtitles are; **Speed**, 1x, 1.25x, 1.5x, 2x and
+**X on a video is Details**, the bottom menu over its picture, which goes on
+under it: its name, its show and which episode it is, and what is left of it,
+then **Subtitles**, the same panel, and B from it is Details again; **Audio**,
+the file's sound tracks, kept as the subtitles are; **Speed**, 1x, 1.25x, 1.5x, 2x and
 0.75x, kept for the show or the film as a book's is, "1.5x" before the time
 left when it is not 1x; **Picture**, Fit or Fill; the **Sleep Timer** (Off, 15,
-30 and 60 min, End of Episode, or End of Film) and **Lock Screen**.
+30 and 60 min, End of Episode, or End of Film) and **Lock Screen**. Audio,
+Speed, Picture and the Sleep Timer turn where they are read, on A, Left and
+Right, and the menu stays. Subtitles and Episodes stay panels in the middle:
+the words said are at the picture's foot, where Size and Delay show what they
+do.
 
 Faster is more pictures to decode a second: at 2x a film at 24 is one at 48.
 The Pixel 2 decodes H.264 at 242 a second at 640x360, 142 at 854x480 and 68 at

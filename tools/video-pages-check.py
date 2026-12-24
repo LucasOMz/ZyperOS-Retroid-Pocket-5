@@ -10,9 +10,9 @@ episode plays it and opens the player, which says which episode it is by the
 library's name, not the file's title tag; R1 there plays Season 2's first. B
 is the show's page again, on Season 2, where the player got to. An episode
 played into its last minute is watched, and the next one, started, is Continue
-Watching's; Y marks it watched and X opens More. In an episode's last 20 seconds
+Watching's; Y marks it watched and X opens its Details. In an episode's last 20 seconds
 a card names the next one: A plays it, B hides it and the video stops at its
-end. A started video says where it goes on from, and X is its More. Up is its
+end. A started video says where it goes on from, and X is its Details. Up is its
 subtitles, of a file beside it and of a track in it, kept for the next video;
 Down is the season's episodes, Y is Fit and Fill, and MENU is the video's.
 Speed is the show's, and Search finds an episode by its title.
@@ -239,8 +239,8 @@ def run(desk, tmp, card):
             check(ok, 'Y marks it watched, and says so')
             if ok:
                 key('x')
-                ok = waited(lambda: drawn('Mark Season as Watched'), 'X: More')
-            check(ok, 'X opens More on the next one')
+                ok = waited(lambda: drawn('Mark Season as Watched'), 'X: Details')
+            check(ok, 'X opens Details on the next one')
             boat = 'video.Videos/Night Ferry/Specials/The Making of the Boat.mp4'
             if ok:
                 key('x')
@@ -292,11 +292,11 @@ def run(desk, tmp, card):
             keep('from')
             if ok:
                 key('x')
-                ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: More')
+                ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: Details')
                 for k in ('down', 'down', 'down', 'down', 'a', 'a', 'a', 'a'):
                     key(k)
                 ok = ok and waited(lambda: drawn('End of Episode'), 'A turns the Sleep Timer')
-            check(ok, 'X on a video is More, its Sleep Timer to the end of the episode')
+            check(ok, 'X on a video is Details, its Sleep Timer to the end of the episode')
             if ok:
                 # Up from the Sleep Timer: Picture, Speed, and Audio, the file's second sound
                 key('up')
@@ -305,12 +305,12 @@ def run(desk, tmp, card):
                 key('up')
                 key('right')
                 ok = ok and waited(lambda: 'SPEED\tx=1.25' in list(daemon.got) and drawn('1.25x'), 'Speed: 1.25x')
-                check(ok, 'Picture and Speed turn in More, Fill kept and the speed sent')
+                check(ok, 'Picture and Speed turn in Details, Fill kept and the speed sent')
                 keep('more')
                 key('up')
                 key('right')
                 ok = waited(lambda: 'SOUND\tstream=2' in list(daemon.got) and drawn('\u65e5\u672c\u8a9e'), 'Audio: the second track')
-            check(ok, 'Audio in More plays the file\'s other sound')
+            check(ok, 'Audio in Details plays the file\'s other sound')
             if ok:
                 key('x')
                 key('up')
@@ -343,6 +343,26 @@ def run(desk, tmp, card):
                             'L1: another episode, with the same subtitles')
             check(ok, 'the next video starts with the same subtitles and sound')
             keep('said')
+            if ok:
+                # Details' first row is the same list: Off and the track again, and B is Details on that row,
+                # over Audio, which A turns to the file's first sound and back
+                n = len(list(daemon.got))
+                key('x')
+                key('a')
+                key('up')
+                key('a')
+                ok = waited(lambda: seen('videosubs') == '', 'Details, A on Subtitles: Off in the list')
+                key('down')
+                key('a')
+                ok = ok and waited(lambda: seen('videosubs') == 'jpn/', 'and the track again')
+                key('b')
+                key('down')
+                key('a')
+                ok = ok and waited(lambda: 'SOUND\tstream=1' in list(daemon.got)[n:], 'B: Details, and A on Audio under it')
+                key('a')
+                ok = ok and waited(lambda: 'SOUND\tstream=2' in list(daemon.got)[n:], 'A on Audio: the second again')
+                key('x')
+            check(ok, 'Subtitles in Details opens their list, and B from it is Details on the same row')
             if ok:
                 # Y is Fit again, and Down the season's episodes
                 key('y')
