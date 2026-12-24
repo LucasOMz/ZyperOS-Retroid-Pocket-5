@@ -1040,10 +1040,14 @@ static bool game_snap(void *ctx, int i, bool kept)
 	return game_media_listed(game_roms_root(sc, g), folder, g->file, name, ES_VIDEO, s->stems, s->n);
 }
 
-/* games_info.snap_of */
+/* games_info.snap_of, and while a direction is held */
 static bool game_has_snap(void *ctx, int i)
 {
 	return game_snap(ctx, i, false);
+}
+static bool game_has_snap_kept(void *ctx, int i)
+{
+	return game_snap(ctx, i, true);
 }
 
 /* The heading of a shelf: its system, and on a folder of its games the
@@ -1571,8 +1575,10 @@ static void draw_games(app *a)
 				.howto = splore_is_offer(a, owner, g),
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
 		.origin = shelf_origin(a, owner, g),
-		/* No video snap's mark on a shot, and no snap */
-		.snap_of = shots ? NULL : game_has_snap,
+		/* No video snap's mark on a shot, and no snap. While a direction is
+		 * held the marks are of the folders in hand: on a shelf of many
+		 * systems each step can bring another's (DESIGN.md 11.39) */
+		.snap_of = shots ? NULL : dir_held(a) ? game_has_snap_kept : game_has_snap,
 		/* The heart before the name, not on Favorites (2026-11-09), and on
 		 * Recents by the game's own system; not on a shot */
 		.favorite = g && !folder && !shots && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&

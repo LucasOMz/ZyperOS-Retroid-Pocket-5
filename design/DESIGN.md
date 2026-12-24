@@ -6683,7 +6683,8 @@ turning View moves only the middle:
   than the first pace, the focused game's cover on the right is drawn if
   it is in hand and none is asked, as its snap waits for the let-go, and
   so does the card's read for one (on All Games every row is another
-  folder's): a
+  folder's, and so on the cover row, whose play marks are then those of
+  the folders already read): a
   cover put on costs about 5 ms of a frame on the Pixel 2, and at two
   frames a row it cost every other frame, for a cover seen for two. The
   one the hold slows or stops on is asked at once, the newest first
