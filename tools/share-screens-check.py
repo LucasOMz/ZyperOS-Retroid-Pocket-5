@@ -37,6 +37,8 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     `none` after Not Now there and B here, and `refused`, with no page, for
     a path that is not absolute; one that may not go is refused before Send
     To opens and before a folder beside it is read;
+  - X on Send To opens Details, a row for each game or item that goes with
+    its size; B and X go back to the same handheld, which was asked nothing;
   - the size of what goes is counted while Send To is up, never before it.
 
 Every wait is for an event, never a time or a count of frames
@@ -123,6 +125,21 @@ def same(a, b, sc):
                sc.sha(a / 'Roms' / GBA / f) == sc.sha(b / 'Roms' / GBA / f) for f in FILES)
 
 
+def details(w, serve, items):
+    """X on Send To, over the handheld it is on: the list of what goes, each
+    with its size, and B and X back to the same handheld, nobody asked"""
+    names = [n for n, _ in items]
+    check(w.step('x', 'Details', names[0]), f"X on Send To: Details ({w.state().get('screen')})")
+    rows = w.rows()
+    check(rows == names, f'a row for each thing that goes and no other: {rows}')
+    for name, size in items:
+        said(w, lambda d: d == size, f'{name} with its size, {size}')
+    check(w.step('b', 'Send To', 'Brick 0C11'), 'B: Send To again, on the same handheld')
+    check(w.step('x', 'Details', names[0]) and w.step('x', 'Send To', 'Brick 0C11'), 'and X closes it too')
+    lines = serve.all + list(serve.q.queue)
+    check('stage\tasking' not in lines and 'stage\topening' not in lines, 'the other handheld was asked nothing')
+
+
 def sends(binary, tmp, rs, desk, sc, shots):
     print('the launcher sends a game to another handheld:')
     a, b = tmp / 'send-here', tmp / 'send-there'
@@ -146,6 +163,7 @@ def sends(binary, tmp, rs, desk, sc, shots):
         check(w.to('down', 'Send to a Handheld', 'Moss Knight', most=16) and
               w.step('a', 'Send To', 'Brick 0C11'), 'A: Send To lists the other one by its name')
         shot(w, shots, 'send-to')
+        details(w, serve, [('Moss Knight', '394 KB')])
         w.press('a')
         block = serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
         rows = sc.rows_of(block or [])
@@ -399,6 +417,7 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
         check(counted(w), 'counted with the page up, not before it')
         check(not (b / 'Received').exists(), 'nothing has moved')
         shot(w, shots, 'send-to-app')
+        details(w, serve, [('Trip', '65 KB'), ('notes.txt', '3 KB')])
         w.press('a')
         block = serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
         check(set(sc.items_of(block or [])) == {'Trip', 'notes.txt'}, 'A: the other one is asked')

@@ -16,7 +16,8 @@ CHECKS += check-share-screens
 #| anything moves, B's Keep Going and MENU leave the page up while they move, and the end is said: `sent`
 #| with the same bytes there, `none` after Not Now, `refused` with no page for a path that is not absolute,
 #| and for one that may not go, before a folder beside it is read. The size of files and folders is
-#| counted while Send To is up, never before it
+#| counted while Send To is up, never before it. X there opens Details: a row for each game or item that
+#| goes, with its size, and B back on the same handheld with nobody asked
 #| (builds the host launcher and the two stand-ins)
 
 check-share-screens: native build-native/share-serve build-native/share-send
