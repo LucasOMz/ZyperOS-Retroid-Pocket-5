@@ -1429,6 +1429,20 @@ ko = 항목 %d개 · %s
 note = The same line as share.items_size while the size is still counted: how many plain files and folders (%d), alone. No period.
 en.one = %d item
 en.other = %d items
+zh-Hans = %d 项
+es.one = %d elemento
+es.other = %d elementos
+pt-BR.one = %d item
+pt-BR.other = %d itens
+fr.one = %d élément
+fr.other = %d éléments
+de.one = %d Element
+de.other = %d Elemente
+ja = %d 件
+it.one = %d elemento
+it.other = %d elementi
+vi = %d mục
+ko = 항목 %d개
 
 [share.items_in]
 note = The heading of the receiver's page at the end when plain files and folders came, not games: how many (%d).
