@@ -84,19 +84,6 @@ it = Invia
 vi = Gửi
 ko = 보내기
 
-[share.send_line]
-note = The small line under the Send tile. A short sentence with a period.
-en = Games to another handheld.
-zh-Hans = 把游戏发给另一台掌机。
-es = Juegos a otra consola.
-pt-BR = Jogos para outro portátil.
-fr = Des jeux vers une autre console.
-de = Spiele an einen anderen Handheld.
-ja = もう一台にゲームを送ります。
-it = Giochi a un'altra console.
-vi = Gửi trò chơi sang máy khác.
-ko = 다른 기기로 게임을 보내요.
-
 [share.receive]
 note = The second tile of the Share Games page, and the heading of its page: this handheld receives games. A verb, Title Case, one word.
 en = Receive
@@ -109,32 +96,6 @@ ja = 受け取る
 it = Ricevi
 vi = Nhận
 ko = 받기
-
-[share.receive_line]
-note = The small line under the Receive tile. A short sentence with a period.
-en = Games from another handheld.
-zh-Hans = 从另一台掌机接收游戏。
-es = Juegos desde otra consola.
-pt-BR = Jogos de outro portátil.
-fr = Des jeux d'une autre console.
-de = Spiele von einem anderen Handheld.
-ja = もう一台からゲームを受け取ります。
-it = Giochi da un'altra console.
-vi = Nhận trò chơi từ máy khác.
-ko = 다른 기기에서 게임을 받아요.
-
-[share.page_line]
-note = Under the two tiles of the Share Games page: how it works, in two short sentences. "This ZyperOS" is this version of the system.
-en = One sends and the other receives. Both need this ZyperOS.
-zh-Hans = 一台发送，另一台接收。两台都需要这个版本的 ZyperOS。
-es = Una envía y la otra recibe. Ambas necesitan este ZyperOS.
-pt-BR = Um envia e o outro recebe. Os dois precisam deste ZyperOS.
-fr = L'une envoie, l'autre reçoit. Les deux ont besoin de ce ZyperOS.
-de = Einer sendet, der andere empfängt. Beide brauchen dieses ZyperOS.
-ja = 一台が送り、もう一台が受け取ります。両方にこの ZyperOS が必要です。
-it = Una invia e l'altra riceve. Serve questo ZyperOS su entrambe.
-vi = Một máy gửi, máy kia nhận. Cả hai cần bản ZyperOS này.
-ko = 한 대는 보내고 한 대는 받아요. 둘 다 이 ZyperOS가 필요해요.
 
 [share.receive_wait]
 note = Under the two tiles of the Share Games page while Receive is in focus: what it does. Under Send the same place says "Pick games to send" (share.pick_none). No period.

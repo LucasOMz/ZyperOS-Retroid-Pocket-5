@@ -21,6 +21,7 @@
 #include "device/desk.h"
 #include "ds/mark.h"
 #include "ds/page.h"
+#include "ds/pixel.h"
 #include "ds/pop.h"
 #include "gamedel.h"
 #include "hare.h"
@@ -2901,16 +2902,17 @@ static void send_file_flow(app *a, const char *file)
 
 /* ---- the Share Games page -------------------------------------------------- */
 
-static const int PAGE_MARKS[2] = { UI_GLYPH_SEND, UI_GLYPH_RECEIVE };
+static const int PAGE_MARKS[2] = { DS_PIXEL_SEND, DS_PIXEL_RECEIVE };
 
+/* A mark and one word a tile, and under them one line for the tile in focus */
 static void page_draw(app *a, int sel, float k)
 {
 	menu_row rows[5];
 
-	rows[0] = (menu_row){ T(S_SHARE_SEND), T(S_SHARE_SEND_LINE), true };
-	rows[1] = (menu_row){ T(S_SHARE_RECEIVE), T(S_SHARE_RECEIVE_LINE), true };
+	rows[0] = (menu_row){ T(S_SHARE_SEND), NULL, true };
+	rows[1] = (menu_row){ T(S_SHARE_RECEIVE), NULL, true };
 	rows[2] = MENU_NOTE(NULL);
-	rows[3] = MENU_NOTE(T(S_SHARE_PAGE_LINE));
+	rows[3] = MENU_NOTE(T(sel ? S_SHARE_RECEIVE_WAIT : S_SHARE_PICK_NONE));
 	rows[4] = MENU_NOTE(tiles_hints(T(S_KEYHINT_CLOSE_TILES)));
 	tick_tint(a);
 	draw_shelf(a);

@@ -569,6 +569,10 @@ its own says why beside it.
 | **page-tile-w** | 472 | a page's tile, two side by side from the insets |
 | **page-tile-h** | 280 | its height |
 | **page-tile-pad** | 32 | its words from its sides |
+| **page-row** | 64 | a row of a page's list (Share Games' games), its system's art a square as tall |
+| **page-row-gap** | 18 | that art to the row's name |
+| **page-row-dead** | 45 | the art of a row that does not move, percent of its opacity |
+| **page-answers-w** | 912 | a page's two answers side by side, centered (a question's slabs: src/ds/confirm.h) |
 | **menu-row** | 72 | a menu's row: on the grid, 45 whole pixels on the Pixel 2 (1.5 menu lines, 73, until 1.0.6) |
 | **menu-pad** | 56 | a menu panel's padding: 35 whole pixels on the Pixel 2 (3/4 of a row, 54, until 1.0.6) |
 | **tab-move-name** | 96 | a tab's turn (L1, R1): the tab names move this far the press's way |
@@ -592,6 +596,9 @@ its own says why beside it.
 | **tile-sub-top** | 92 | a name's top in a tile with a smaller line under it |
 | **tile-mark** | 72 | a tile's mark |
 | **tile-mark-sub** | 64 | a tile's mark over a name and a smaller line |
+| **tile-pixel** | 100 | a tile's pixel art is no taller than this without its outline, in whole panel pixels a cell (src/ds/pixel.h) |
+| **tile-pixel-mid** | 82 | ...its middle from the tile's top |
+| **tile-pixel-name** | 144 | ...and the top of the name under it, on one line |
 | **list-mark** | 64 | a list row's mark |
 | **list-row-gap** | 12 | between a list's rows |
 | **list-pad-y** | 14 | a list row's words from its top and foot |
@@ -611,6 +618,11 @@ its own says why beside it.
 | **mark-line** | 36 | a mark beside its words over the keys |
 | **mark-line-pad** | 14 | that mark to its words |
 | **mark-stat** | 44 | a count's mark |
+| **wait-dot** | 22 | the three dots of a page that waits: one, across |
+| **wait-dot-gap** | 16 | ...between two |
+| **wait-dot-small** | 12 | the same beside a line of words |
+| **wait-dot-small-gap** | 10 | ...between two |
+| **topbar-pill** | 52 | a pill in the top bar, between the clock and the battery (Share Games' picks): its height, its middle the bar's |
 | **hint-glyph** | 32 | a hint's button glyph |
 | **hint-glyph-focus** | 40 | a hint's button glyph where the focus is |
 | **hint-gap** | 12 | a button glyph to its word |
