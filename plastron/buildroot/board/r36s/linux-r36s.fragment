@@ -37,3 +37,10 @@ CONFIG_CHARGER_GPIO=y
 # an aux device of the sound card that drives that line with the speaker's
 # path. The genuine R36S's tree has no such node, so nothing binds to it there.
 CONFIG_SND_SOC_SIMPLE_AMPLIFIER=y
+
+# The R36S-V30's own overlay (overlays/board-v30.dts, its Wi-Fi chip's 3.3 V),
+# built in and laid for zyperos.board=v30 on a card whose boot.scr does not
+# lay it: one written with 1.1.2, which System Update leaves its boot files
+# (board/px2/patches/linux/9-r36s-board-overlays.patch). No other board's
+# start changes, and the Pixel 2 and the G350 leave the option out.
+CONFIG_ROCKCHIP_BOARD_OVERLAYS=y

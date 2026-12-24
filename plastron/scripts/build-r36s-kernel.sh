@@ -45,6 +45,8 @@ done
 D=arch/arm64/boot/dts/rockchip
 cp /src/buildroot/board/px2/dts/rk3326.dtsi "$D/"
 cp /src/buildroot/board/r36s/dts/* "$D/"
+# And the overlay the kernel lays itself (9-r36s-board-overlays.patch)
+cp /src/buildroot/board/r36s/overlays/board-v30.dts drivers/soc/rockchip/board-v30.dtso
 printf '%s\n' 'dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s.dtb rk3326-gameconsole-r36s-zyperos.dtb' \
 	'dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s-clone-zyperos.dtb' \
 	'dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s-y3506-zyperos.dtb' \

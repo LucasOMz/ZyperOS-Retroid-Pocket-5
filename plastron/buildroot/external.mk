@@ -71,10 +71,13 @@ endif
 # The R36S's device trees (board/r36s/dts: ROCKNIX's and ZyperOS's over it),
 # on the Pixel 2's rk3326.dtsi, as the Pixel 2's are added, and built with
 # their symbols (-@), so the boot script can lay a panel's overlay on them
-# (board/r36s/boot-prelude.cmd)
+# (board/r36s/boot-prelude.cmd). And the overlay the kernel lays itself for a
+# card whose boot files are older than it (9-r36s-board-overlays.patch), from
+# the source of the card's own
 define R36S_LINUX_ADD_DTS
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts/* \
 		$(@D)/arch/arm64/boot/dts/rockchip/
+	cp $(BR2_EXTERNAL_PX2_PATH)/board/r36s/overlays/board-v30.dts $(@D)/drivers/soc/rockchip/board-v30.dtso
 	grep -q rk3326-gameconsole-r36s-y3506-zyperos $(@D)/arch/arm64/boot/dts/rockchip/Makefile || \
 		printf '%s\n' 'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s.dtb rk3326-gameconsole-r36s-zyperos.dtb' \
 		'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s-clone-zyperos.dtb' \
