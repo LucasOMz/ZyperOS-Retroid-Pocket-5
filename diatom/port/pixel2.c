@@ -409,9 +409,15 @@ void diatom_port_input_menu(uint32_t also, bool held)
 }
 
 /* MENU held, its own key or the player's MENU Button */
-static bool menu_down(void)
+static bool menu_own(void)
 {
 	return (g_buttons & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)) || g_menu_held;
+}
+
+/* Or a USB pad's: whoever holds it, a volume key is brightness then */
+static bool menu_down(void)
+{
+	return menu_own() || (usbpad_held() & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also));
 }
 static uint32_t g_pressed;          /* went down during the last poll */
 static bool     g_input_debug;
@@ -1724,7 +1730,7 @@ void diatom_port_input_poll(void)
 	/* And a key a resync found down whose press was in the events dropped */
 	g_pressed |= g_buttons & ~before;
 	sticks_log_reach();
-	usbpad_poll();
+	usbpad_poll(menu_own(), g_menu_also);
 
 	/* The volume keys are level keys, never reported as buttons and never
 	 * sent to a core. With MENU held they are brightness instead, the

@@ -349,6 +349,57 @@ static void sticks(void)
 	outpad_event(&o, i, EVC_EV_KEY, EVC_BTN_SOUTH + 13, 1, say, &s);
 	CK(none(&s), "the touchpad's click");
 
+	/* A thumb on the pad as it is plugged in: the right stick up and left, and
+	 * L2 held, at the first report. Told by the driver (Sony's), by the
+	 * range (Xbox), and with neither the pair on RX and RY */
+	for (c = 0; c < 4; c++) {
+		static const int all[] = { EVC_ABS_X, EVC_ABS_Y, EVC_ABS_Z, EVC_ABS_RZ, EVC_ABS_RX, EVC_ABS_RY };
+		const bool x = c == 1, r = c == 3;
+		const int stick = r ? EVC_ABS_Z : EVC_ABS_RX;
+		int a;
+
+		memset(&o, 0, sizeof o);
+		memset(&s, 0, sizeof s);
+		o.sticks = true;
+		i = outpad_add(&o, r ? raw.k : k.k, LONGS, c == 0 || r ? 0x054c : 1);
+		for (a = 0; a < 6; a++) {
+			const bool t = r ? a >= 4 : a == 2 || a == 3;
+
+			outpad_axis(&o, i, all[a], 0, x && !t ? -32768 : 0, x ? 32767 : 255, 0);
+			outpad_event(&o, i, EVC_EV_ABS, all[a], t || x ? 0 : 128, say, &s);
+		}
+		outpad_event(&o, i, EVC_EV_ABS, stick, x ? -32768 : 0, say, &s);
+		outpad_event(&o, i, EVC_EV_ABS, r ? EVC_ABS_RZ : EVC_ABS_RY, x ? -32768 : 0, say, &s);
+		if (c == 0) outpad_event(&o, i, EVC_EV_ABS, EVC_ABS_Z, 255, say, &s);
+		outpad_event(&o, i, EVC_EV_SYN, 0, 0, say, &s);
+		outpad_sticks(&o, ax);
+		CK(ax[2] == -0x7fff && ax[3] == -0x7fff, "a push as it is plugged in, %d: %d %d", c, ax[2], ax[3]);
+		CK(s.down[IN_L2] == (c == 0) && !s.down[IN_R2], "and the triggers, %d", c);
+	}
+
+	/* A flush with the hat, a trigger and a key held: none of them again
+	 * before it is let go, whatever else the pad reports */
+	memset(&o, 0, sizeof o);
+	memset(&s, 0, sizeof s);
+	i = xbox(&o);
+	axis(&o, i, EVC_ABS_HAT0X, 1, &s);
+	axis(&o, i, EVC_ABS_Z, 1023, &s);
+	outpad_forget(&o);
+	memset(&s, 0, sizeof s);
+	axis(&o, i, EVC_ABS_Y, 300, &s);
+	CK(none(&s), "held over a flush");
+	outpad_forget(&o);
+	axis(&o, i, EVC_ABS_Y, 0, &s);
+	CK(none(&s), "and over two");
+	axis(&o, i, EVC_ABS_HAT0Y, -1, &s);
+	CK(s.down[IN_UP] && !s.down[IN_RIGHT] && !s.down[IN_L2], "a press beside them");
+	axis(&o, i, EVC_ABS_HAT0Y, 0, &s);
+	axis(&o, i, EVC_ABS_HAT0X, 0, &s);
+	axis(&o, i, EVC_ABS_Z, 0, &s);
+	axis(&o, i, EVC_ABS_HAT0X, 1, &s);
+	axis(&o, i, EVC_ABS_Z, 1023, &s);
+	CK(s.downs[IN_RIGHT] == 1 && s.downs[IN_L2] == 1, "let go and pressed again");
+
 	/* A range of all 32 bits */
 	memset(&o, 0, sizeof o);
 	memset(&s, 0, sizeof s);

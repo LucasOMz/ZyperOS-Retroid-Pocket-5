@@ -27,6 +27,7 @@ static int  outdev_fd[OUTPAD_MAX], outdev_node[OUTPAD_MAX];
 static int  outdev_watch = -1;
 static bool outdev_started;
 static unsigned outdev_held_alone;      /* the kinds this process holds alone, bits of 1 << OUTPAD_* */
+static bool outdev_mine[OUTPAD_MAX];   /* and whether each one is: a grab may be refused */
 static bool outdev_busy;                /* a key of one went down or up, whatever it is; the reader's to clear */
 
 static void outdev_hush(void *ctx, in_button b, bool down) { (void)ctx; (void)b; (void)down; }
@@ -43,6 +44,13 @@ static bool outdev_usb(int node)
 	if (fscanf(f, "%x", &bus) != 1) bus = 0;
 	fclose(f);
 	return bus == EVOWN_BUS_USB;
+}
+
+/* One of them held by this process alone, or let go of */
+static void outdev_grab(int i, bool on)
+{
+	if (on == outdev_mine[i]) return;
+	if (ioctl(outdev_fd[i], EVIOCGRAB, on ? 1 : 0) == 0 || !on) outdev_mine[i] = on;
 }
 
 static void outdev_take(int node)
@@ -80,7 +88,8 @@ static void outdev_take(int node)
 	}
 	outdev_fd[i] = fd;
 	outdev_node[i] = node;
-	if (outdev_held_alone & 1u << outdev.p[i].kind) ioctl(fd, EVIOCGRAB, 1);
+	outdev_mine[i] = false;
+	outdev_grab(i, outdev_held_alone >> outdev.p[i].kind & 1);
 	fprintf(stderr, "input: a USB %s on event%d, %04x:%04x \"%s\"\n",
 	        outdev.p[i].kind == OUTPAD_PAD ? "pad" : "keyboard", node, id.vendor, id.product, name);
 }
@@ -157,16 +166,38 @@ __attribute__((unused)) static void outdev_flush(void)
 }
 
 /* Those of `kinds` held by this process alone, the others let go of: these,
- * and one plugged in meanwhile */
-__attribute__((unused)) static void outdev_alone(unsigned kinds)
+ * and one plugged in meanwhile. Asked again, one that was refused is tried
+ * again. With `up`, for a caller that asks at each turn, one with a button
+ * down waits until it is let go: another program that had the press would
+ * never have its end. */
+__attribute__((unused)) static void outdev_alone(unsigned kinds, bool up)
 {
 	int i;
 
-	if (kinds == outdev_held_alone) return;
 	outdev_held_alone = kinds;
-	for (i = 0; i < OUTPAD_MAX; i++)
-		if (outdev.p[i].kind != OUTPAD_NONE)
-			ioctl(outdev_fd[i], EVIOCGRAB, (kinds >> outdev.p[i].kind) & 1);
+	for (i = 0; i < OUTPAD_MAX; i++) {
+		const bool on = kinds >> outdev.p[i].kind & 1;
+
+		if (outdev.p[i].kind == OUTPAD_NONE || (on && up && outdev.p[i].keys)) continue;
+		outdev_grab(i, on);
+	}
+}
+
+/* Whether a key of one is down, as the kernel says; what it had queued is
+ * the caller's to throw away */
+__attribute__((unused)) static bool outdev_down(void)
+{
+	int i, k;
+
+	for (i = 0; i < OUTPAD_MAX; i++) {
+		unsigned long keys[OUTDEV_LONGS];
+
+		memset(keys, 0, sizeof keys);
+		if (outdev.p[i].kind == OUTPAD_NONE || ioctl(outdev_fd[i], EVIOCGKEY(sizeof keys), keys) < 0) continue;
+		for (k = 0; k < OUTDEV_LONGS; k++)
+			if (keys[k]) return true;
+	}
+	return false;
 }
 
 /* Whether one of `kind` is plugged in now: the kernel asked, so one pulled

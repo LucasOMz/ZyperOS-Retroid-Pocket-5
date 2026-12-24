@@ -733,7 +733,8 @@ run_port() {
 	# Andreas's does), and then MENU and MENU+START are its alone. So where
 	# the port has a namespace of its own (PORT_ROOT), portkeys holds the
 	# joypad and gives the port a copy of it (tools/pkcopy.h), whose nodes it
-	# writes to a FIFO here: "REAL=COPY" pairs, or an empty line for none.
+	# writes to a FIFO here: "REAL=COPY" pairs, and "-NODE" for a USB pad's
+	# node to hide from the port, or an empty line for none.
 	# The port starts once the line is read, with it in PORTPAD_ENV, and
 	# portroot puts the copy at the joypad's node in the port's namespace
 	# (src/portpad.h). A portkeys that writes nothing in 3 s gives no copy,

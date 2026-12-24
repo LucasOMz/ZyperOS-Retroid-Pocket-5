@@ -2913,9 +2913,9 @@ static int menu_show_as(const char *extra)
 	 * launcher's again, nothing held on PICO-8's pad (vpad_let_go) */
 	release(false);
 	vbl_close();
+	usb_let_go();
 	vpad_let_go();
 	pc_let_go();
-	usb_let_go();
 	/* A framebuffer panel: no master to borrow (pkfb.h) */
 	if (pkdev_menu_fb) return menu_show_fb(extra);
 	if (!master_copy_settled()) {
@@ -3761,6 +3761,11 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 static pkcopy PC = { .fd = -1, .ff = -1 };
 static bool pc_held;
 static int pc_pad = -1, pc_wait = -1;
+/* For a USB pad there before the port (usb_start): the copy has sticks the
+ * joypad has not, and the pad's own nodes, each " -NODE", which the port is
+ * not to find (src/portroot.h) */
+static bool pc_sticks;
+static char pc_hide[640];
 /* The keys the copy shows down: let go of when the joypad is let go of or
  * resynced, so the port is never left with a key held */
 static unsigned long pc_down[NLONGS(KEY_MAX + 1)];
@@ -3801,7 +3806,7 @@ static void pc_drop(int pad)
  * `pad` the joypad's file and `path` its node, `out` launch.sh's FIFO */
 static void pc_start(const char *out, int pad, const char *path)
 {
-	char line[256] = "", js[64], *nl;
+	char line[256 + sizeof pc_hide] = "", js[64], *nl;
 	int fd;
 
 	if (!out) return;
@@ -3809,7 +3814,8 @@ static void pc_start(const char *out, int pad, const char *path)
 		fprintf(stderr, "portkeys: no joypad, so no copy of it for the port\n");
 	} else if (menu_tag && port_hotkeys(menu_tag)) {
 		/* Your PICO-8: its own pad while it has hotkeys (vpad_*) */
-	} else if (pkcopy_open(&PC, pad, path, "/dev/uinput", buzz_node, pkdev_motor, pk_rumble_pct(db))) {
+	} else if (pkcopy_open(&PC, pad, path, "/dev/uinput", buzz_node, pkdev_motor, pk_rumble_pct(db),
+	                       pc_sticks)) {
 		if (ioctl(pad, EVIOCGRAB, 1) != 0) {
 			fprintf(stderr, "portkeys: the joypad cannot be held (%s); the port reads it, no copy\n",
 			        strerror(errno));
@@ -3820,10 +3826,12 @@ static void pc_start(const char *out, int pad, const char *path)
 			/* MENU+START from nothing held (a zychord never set is due) */
 			zychord_init(&ZC);
 			pkcopy_js_of(path, js, sizeof js);
-			if (!pkcopy_line(line, sizeof line - 1, path, PC.node, js, PC.js) || !line[0]) {
+			if (!pkcopy_line(line, 255, path, PC.node, js, PC.js) || !line[0]) {
 				fprintf(stderr, "portkeys: the copy's node not found; the port reads the joypad\n");
 				pc_drop(pad);
 				line[0] = '\0';
+			} else {
+				strcat(line, pc_hide);
 			}
 		}
 	}
@@ -3947,48 +3955,150 @@ static void pc_ff(void)
  * read it twice. With no copy the pad is the port's to find by itself, and
  * so it is with OUTPAD_PLAYER 2, its MENU button still MENU.
  *
+ * On a handheld with no sticks (the Pixel 2, the Brick, the RG35XX SP) the
+ * copy has two where a USB pad with sticks is there as the port starts, and
+ * that pad's are they. SDL maps such a copy by its codes, as it does the
+ * joypad. One plugged in later finds a pad with no sticks, which cannot get
+ * them while the port has it open: its left stick is the d-pad until the
+ * port's next start. With no USB pad the copy is the joypad's to the bit.
+ *
  * A keyboard is the port's own to read, always: a port may want its letters.
  * Its volume keys are the volume, and a key of either is somebody there
  * (Auto Off). */
 static pkusb USB;
 static struct input_absinfo usb_abs[2][2];
 static int16_t usb_axes[4];
+static bool usb_joined;             /* usb_joins, as usb_hold last found it */
 
 static bool usb_joins(void)
 {
 	return OUTPAD_PLAYER == 1 && (pc_held || vpad_held);
 }
 
-/* The joypad's axis of stick `k`, `y` or x, -1 where it has no such stick */
+/* The joypad's axis of stick `k`, `y` or x, or the copy's own (pc_sticks); -1
+ * where there is no such stick */
 static int usb_axis_code(int k, int y)
 {
 	const dev_stick *s = &DEV.input.stick[k ? DEV_STICK_R : DEV_STICK_L];
 
-	return !s->present ? -1 : y ? s->axis_y : s->axis_x;
+	if (!s->present) return !pc_sticks ? -1 : k ? (y ? ABS_RY : ABS_RX) : y ? ABS_Y : ABS_X;
+	return y ? s->axis_y : s->axis_x;
 }
 
-/* Before the port starts; `pad` is the joypad, for its sticks' ranges */
+/* A USB pad's node, for the port not to find */
+static void usb_hide(const char *node)
+{
+	const size_t at = strlen(pc_hide);
+
+	if (node[0] && at + strlen(node) + 3 <= sizeof pc_hide) snprintf(pc_hide + at, sizeof pc_hide - at, " -%s", node);
+}
+
+/* Before the joypad's copy is made (pc_start), which goes by what is plugged
+ * in; `pad` is the joypad, for its sticks' ranges. usb_go is after it. */
 static void usb_start(int pad)
 {
-	int k, y;
+	int i, k, y;
 
 	outdev.level_keys = true;
-	outdev.sticks = DEV.input.stick[DEV_STICK_L].present;
 	for (k = 0; k < 2; k++)
 		for (y = 0; y < 2; y++)
 			if (usb_axis_code(k, y) >= 0 && pad >= 0) ioctl(pad, EVIOCGABS(usb_axis_code(k, y)), &usb_abs[k][y]);
 	outdev_start();
+	pc_hide[0] = '\0';
+	for (i = 0; OUTPAD_PLAYER == 1 && i < OUTPAD_MAX; i++) {
+		char node[32], js[64];
+
+		if (outdev.p[i].kind != OUTPAD_PAD) continue;
+		if (outdev.p[i].axis[OA_X].known && outdev.p[i].axis[OA_Y].known)
+			pc_sticks = !DEV.input.stick[DEV_STICK_L].present;
+		snprintf(node, sizeof node, OUTDEV_DIR "/event%d", outdev_node[i]);
+		usb_hide(node);
+		pkcopy_js_of(node, js, sizeof js);
+		usb_hide(js);
+	}
+	/* The copy's, over a joypad with none */
+	for (k = 0; k < 2; k++)
+		for (y = 0; y < 2; y++)
+			if (!DEV.input.stick[k ? DEV_STICK_R : DEV_STICK_L].present)
+				usb_abs[k][y] = (struct input_absinfo){ .minimum = -PKCOPY_STICK, .maximum = PKCOPY_STICK };
 }
 
-/* The launcher is up over the port and reads the pads itself: nothing of
- * theirs is held here, or heard later */
-static void usb_let_go(void)
+/* The USB pads' sticks at `axes`, as the joypad's: whether one was told */
+static bool usb_sticks(const int16_t axes[4])
 {
-	outdev_alone(0);
+	bool fed = false;
+	int k, y;
+
+	for (k = 0; k < 2; k++) {
+		const bool pushed = axes[k * 2] || axes[k * 2 + 1];
+
+		if (!usb_joins() || (!pushed && !USB.pushed[k])) continue;
+		for (y = 0; y < 2; y++) {
+			const int code = usb_axis_code(k, y);
+			const int at = pkusb_axis(axes[k * 2 + y], usb_abs[k][y].minimum, usb_abs[k][y].maximum);
+
+			if (code < 0 || (pushed == USB.pushed[k] && axes[k * 2 + y] == usb_axes[k * 2 + y])) continue;
+			pc_event(EV_ABS, (uint16_t)code, at);
+			vpad_axis(code, at);
+			fed = true;
+		}
+		USB.pushed[k] = pushed;
+	}
+	memcpy(usb_axes, axes, sizeof usb_axes);
+	return fed;
+}
+
+/* The joypad's axes were just told as they are (pc_resync): a USB pad's stick
+ * held still sends nothing by itself, so it is told again */
+static void usb_resync(void)
+{
+	int16_t axes[4];
+
+	memset(USB.pushed, 0, sizeof USB.pushed);
+	outpad_sticks(&outdev, axes);
+	if (usb_sticks(axes)) pc_event(EV_SYN, SYN_REPORT, 0);
+}
+
+/* The pads held for the port as the joypad is, at once and not at their first
+ * press, which would reach the port twice; and let go of with it. Once a
+ * pass, after the joypad's turn (vpad_poll, pc_poll). */
+static void usb_hold(void)
+{
+	const bool was = usb_joined;
+
+	usb_joined = usb_joins();
+	outdev_alone(usb_joined ? 1u << OUTPAD_PAD : 0, true);
+	if (usb_joined && !was) usb_resync();
+}
+
+/* The copy made, or not (pc_start) */
+static void usb_go(void)
+{
+	if (!pc_held) pc_sticks = false;
+	outdev.sticks = pc_sticks || DEV.input.stick[DEV_STICK_L].present;
+	usb_hold();
+}
+
+/* What the pads and keyboards queued thrown away, and nothing of theirs held.
+ * As the launcher comes up over the port (usb_let_go), and again when it has
+ * ended: what was pressed in it was the launcher's, though it was queued here
+ * too, and one held yet is up for the port until it is pressed again. */
+static void usb_drain(void)
+{
 	outdev_flush();
 	memset(USB.usb, 0, sizeof USB.usb);
-	memset(USB.pushed, 0, sizeof USB.pushed);
-	memset(usb_axes, 0, sizeof usb_axes);
+}
+
+/* The launcher is up over the port and reads the pads itself. Before the
+ * joypad is let go of: the port's sticks to their middle first */
+static void usb_let_go(void)
+{
+	static const int16_t middle[4];
+
+	if (usb_sticks(middle)) pc_event(EV_SYN, SYN_REPORT, 0);
+	outdev_alone(0, false);
+	usb_drain();
+	usb_joined = false;
 }
 
 /* Whether an event of the joypad goes on: not a button a USB pad holds
@@ -4017,9 +4127,20 @@ static void usb_say(void *ctx, in_button b, bool down)
 {
 	usb_pass *p = ctx;
 	const bool level = b == IN_VOLUP || b == IN_VOLDN;
-	const int code = b == IN_VOLUP ? KEY_VOLUMEUP : b == IN_VOLDN ? KEY_VOLUMEDOWN : dev_code_of(&DEV.input, b);
+	int code = b == IN_VOLUP ? KEY_VOLUMEUP : b == IN_VOLDN ? KEY_VOLUMEDOWN : dev_code_of(&DEV.input, b);
 	struct input_event e;
 
+	/* Somebody there, whatever it was: a hat and a trigger are no keys */
+	idle_input = true;
+	/* The copy's sticks' clicks, the port's alone: on the Brick the code is
+	 * its brightness key's */
+	if (code < 0 && pc_sticks && (b == IN_L3 || b == IN_R3)) {
+		code = b == IN_L3 ? BTN_THUMBL : BTN_THUMBR;
+		if (!pkusb_out(&USB, code, down) || !usb_joins()) return;
+		pc_event(EV_KEY, (uint16_t)code, down);
+		p->fed = true;
+		return;
+	}
 	if (code < 0) return;
 	if (!level) {
 		const bool ours = usb_joins() || b == IN_MENU;
@@ -4051,31 +4172,14 @@ static void usb_read(pk_key *keys, int *nk, bool *unreliable, int64_t us)
 {
 	usb_pass p = { keys, nk, unreliable, false, us };
 	int16_t axes[4];
-	int k, y;
 
-	outdev_alone(usb_joins() ? 1u << OUTPAD_PAD : 0);
 	outdev_plugs();
 	outdev_busy = false;
 	outdev_read(usb_say, &p);
 	idle_input |= outdev_busy;
 	outpad_sticks(&outdev, axes);
-	for (k = 0; k < 2; k++) {
-		const bool pushed = axes[k * 2] || axes[k * 2 + 1];
-
-		idle_input |= pushed;
-		if (!usb_joins() || (!pushed && !USB.pushed[k])) continue;
-		for (y = 0; y < 2; y++) {
-			const int code = usb_axis_code(k, y);
-			const int at = pkusb_axis(axes[k * 2 + y], usb_abs[k][y].minimum, usb_abs[k][y].maximum);
-
-			if (code < 0 || (pushed == USB.pushed[k] && axes[k * 2 + y] == usb_axes[k * 2 + y])) continue;
-			pc_event(EV_ABS, (uint16_t)code, at);
-			vpad_axis(code, at);
-			p.fed = true;
-		}
-		USB.pushed[k] = pushed;
-	}
-	memcpy(usb_axes, axes, sizeof usb_axes);
+	idle_input |= axes[0] || axes[1] || axes[2] || axes[3];
+	p.fed |= usb_sticks(axes);
 	if (p.fed) pc_event(EV_SYN, SYN_REPORT, 0);
 }
 
@@ -4090,8 +4194,8 @@ static pkkeys K;
 /* A removed input invalidates the batch and its held state. */
 static bool lost_menu, lost_vol;
 
-/* Until no key is down on the joypad or the volume keys' device, as the
- * kernel says (EVIOCGKEY), `ms` at most. Marked unused for
+/* Until no key is down on the joypad, the volume keys' device or a plugged-in
+ * one, as the kernel says (EVIOCGKEY), `ms` at most. Marked unused for
  * tools/portkeys-flow-check.py, which builds these devices' code with a
  * menu_show of its own that never calls it. */
 __attribute__((unused)) static void wait_released(int ms)
@@ -4112,6 +4216,7 @@ __attribute__((unused)) static void wait_released(int ms)
 			for (k = 0; k < NLONGS(KEY_MAX + 1); k++)
 				if (down[k]) held = true;
 		}
+		held |= outdev_down();
 		if (!held || now_ms() - t0 >= ms) {
 			if (now_ms() - t0 > 20)
 				fprintf(stderr, "portkeys: %s the buttons to be let go, %ld ms\n",
@@ -4582,6 +4687,7 @@ static void resync_devices(bool *plugged)
 				pkhot_resync(&HOT, pad_held(down));
 				vpad_resync();
 				pc_resync(fds[i].fd, down);
+				usb_resync();
 			}
 		}
 		if (fds[i].fd == jack) *plugged = true;
@@ -4798,8 +4904,9 @@ int main(int argc, char **argv)
 	if (d) closedir(d);
 	/* The port's pad, before anything else can read the joypad's first
 	 * presses: launch.sh starts the port once it has the line */
-	pc_start(pad_out, joypad_fd(), pad_path);
 	usb_start(joypad_fd());
+	pc_start(pad_out, joypad_fd(), pad_path);
+	usb_go();
 	if (!n) return 1;
 	if (!event_clock_fallback(clk_err)) return 1;
 	/* The plug as the port starts: a plug in or out from here on is a
@@ -4958,6 +5065,7 @@ int main(int argc, char **argv)
 		 * from what is down now. */
 		if (pkkeys_menu_tapped(&K) && !vpad_home && menu_show()) {
 			power_drain();
+			usb_drain();
 			resync_devices(&plugged);
 		}
 		/* MENU's chords (src/menukeys.h): the screenshot, the lock */
@@ -4973,6 +5081,7 @@ int main(int argc, char **argv)
 			 * after the menu */
 			if ((mk & (1u << MK_LOCK)) && lock_show()) {
 				power_drain();
+				usb_drain();
 				resync_devices(&plugged);
 			}
 		}
@@ -4982,6 +5091,7 @@ int main(int argc, char **argv)
 			pw_lock = false;
 			if (lock_show()) {
 				power_drain();
+				usb_drain();
 				resync_devices(&plugged);
 			}
 		}
@@ -4993,6 +5103,7 @@ int main(int argc, char **argv)
 			hot_pending = 0;
 			if (hot_do(acts)) {
 				power_drain();
+				usb_drain();
 				resync_devices(&plugged);
 			}
 		}
@@ -5004,6 +5115,7 @@ int main(int argc, char **argv)
 		/* The port's pad: the joypad held again after the launcher was up
 		 * over the port, and MENU+START's hold while it is (pc_poll) */
 		pc_wait = pc_poll(now_ms(), joypad_fd());
+		usb_hold();
 
 		if (plugged) plug_changed();
 

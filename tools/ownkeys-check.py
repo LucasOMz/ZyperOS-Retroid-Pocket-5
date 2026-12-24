@@ -171,11 +171,11 @@ static ssize_t w_plugs(void *to, size_t len)
 	outdev_held_alone = 0;
 	g_level_held = g_level_pressed = 0;
 	w_there[W_XBOX] = w_there[W_KBD] = false;
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	CHECK(!diatom_port_usb(&u) && !u.held && !u.pressed, "nothing plugged in");
 	w_there[W_XBOX] = true;
 	w_made[w_nmade++] = w_node(W_XBOX);
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	CHECK(diatom_port_usb(&u) && !w_grab[W_XBOX], "a pad that comes during a game");
 
 	/* A tap between two polls, B held, the left stick pushed: a stick, never
@@ -187,16 +187,16 @@ static ssize_t w_plugs(void *to, size_t len)
 	w_put(W_XBOX, EV_ABS, ABS_RY, 32767);
 	w_put(W_XBOX, EV_ABS, 0x11, -1);
 	w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	diatom_port_usb(&u);
 	CHECK(u.held == (DIATOM_BIT(DIATOM_BTN_B) | DIATOM_BIT(DIATOM_BTN_UP)), "held %x", (unsigned)u.held);
 	CHECK(u.pressed == (u.held | DIATOM_BIT(DIATOM_BTN_A)), "pressed %x", (unsigned)u.pressed);
 	CHECK(u.axes[0] == -0x7fff && !u.axes[1] && !u.axes[2] && u.axes[3] == 0x7fff, "the sticks");
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	diatom_port_usb(&u);
 	CHECK(u.held && !u.pressed, "a press is new once");
 	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	diatom_port_usb(&u);
 	CHECK(u.pressed == DIATOM_BIT(DIATOM_BTN_MENU), "the guide is MENU");
 
@@ -205,9 +205,9 @@ static ssize_t w_plugs(void *to, size_t len)
 	diatom_port_usb(&u);
 	CHECK(!u.held && !u.pressed, "after a pause");
 	w_put(W_XBOX, EV_KEY, 0x133, 1);
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	w_there[W_XBOX] = false;
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	CHECK(!diatom_port_usb(&u) && !u.held && !u.axes[0], "pulled out with a button and a stick held");
 
 	/* A keyboard: a pad's buttons, and the volume, never a core's */
@@ -217,15 +217,36 @@ static ssize_t w_plugs(void *to, size_t len)
 	w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 1);
 	w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 0);
 	w_put(W_KBD, EV_KEY, KEY_POWER, 1);
-	usbpad_poll();
+	usbpad_poll(false, 0);
 	CHECK(diatom_port_usb(&u) && u.held == DIATOM_BIT(DIATOM_BTN_A), "a keyboard's X is A");
 	CHECK(usbpad_level_keys() == DIATOM_LEVEL_KEY_VOLUME_UP && !usbpad_level_keys(), "its volume key once");
+
+	/* MENU held, on the handheld or on what is plugged in: brightness, and
+	 * so until the key is let go */
+	w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 1);
+	usbpad_poll(true, 0);
+	CHECK(usbpad_level_keys() == DIATOM_LEVEL_KEY_BRIGHTNESS_UP, "MENU+VOL, MENU the handheld's");
+	usbpad_poll(false, 0);
+	CHECK(usbpad_level_keys() == DIATOM_LEVEL_KEY_BRIGHTNESS_UP, "held on after MENU");
+	w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 0);
+	w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	usbpad_poll(false, 0);
+	CHECK(!usbpad_level_keys(), "and let go");
+	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+	usbpad_poll(false, 0);
+	CHECK(usbpad_held() & DIATOM_BIT(DIATOM_BTN_MENU), "the pad's MENU, for the handheld's volume keys");
+	w_put(W_KBD, EV_KEY, KEY_VOLUMEDOWN, 1);
+	usbpad_poll(false, 0);
+	CHECK(usbpad_level_keys() == DIATOM_LEVEL_KEY_BRIGHTNESS_DOWN, "MENU+VOL, MENU the pad's");
 '''),
     'portkeys, what is plugged in': ('''
 #include "outpad.h"
 #include "device/pixel2_input.h"
 #include "../../tools/pkkeys.h"
 #include "../../tools/pkusb.h"
+#include "../../tools/pkcopy.h"
+#define pkcopy_js_of(node, js, n) snprintf(js, n, "/dev/input/js9")
 #include "platform_stub.h"
 static ssize_t w_plugs(void *to, size_t len)
 {
@@ -251,7 +272,8 @@ static const struct { dev_input input; } STICKS = { { DEV_KEYS(PIXEL2_KEYS), {
 	NONE = { PIXEL2_INPUT };
 static __typeof__(STICKS) *dev;
 #define DEV (*dev)
-static bool pc_held, vpad_held, idle_input;
+static bool pc_held, vpad_held, idle_input, pc_sticks;
+static char pc_hide[640];
 static char said[512];
 static void pc_event(uint16_t type, uint16_t code, int32_t v)
 {
@@ -275,6 +297,7 @@ static const char *pass(void)
 	nk = 0;
 	idle_input = false;
 	usb_read(keys, &nk, &lost, 5000);
+	usb_hold();
 	CHECK(!lost, "a pass thrown away");
 	return said;
 }
@@ -297,11 +320,13 @@ static bool own(int type, int code, int v)
 		memset(usb_axes, 0, sizeof usb_axes);
 		memset(w_grab, 0, sizeof w_grab);
 		memset(w_qn, 0, sizeof w_qn);
-		outdev_started = vpad_held = false;
+		outdev_started = vpad_held = pc_sticks = usb_joined = false;
 		outdev_held_alone = 0;
-		pc_held = true;
 		w_there[W_XBOX] = false;
 		usb_start(FD(W_PAD));
+		CHECK(!pc_sticks && !pc_hide[0], "no USB pad: the joypad's copy as it is");
+		pc_held = true;
+		usb_go();
 		IS("");
 
 		/* A pad that comes while the port runs, held for the port at once,
@@ -360,8 +385,62 @@ static bool own(int type, int code, int v)
 		w_made[w_nmade++] = w_node(W_XBOX);
 		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
 		pass();
+		w_put(W_XBOX, EV_ABS, ABS_X, 32767);
+		w_put(W_XBOX, EV_ABS, 0x10, 1);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		pass();
+		said[0] = 0;
 		usb_let_go();
+		CHECK(!strcmp(said, sticks ? "3:0:0 3:1:0 0:0:0 " : ""), "the port's stick to its middle: '%s'", said);
+		pc_held = false;
 		CHECK(!w_grab[W_XBOX] && own(EV_KEY, BTN_SOUTH, 0), "let go of for the launcher");
+		/* What was pressed in the launcher is queued here too, and A, the
+		 * hat and the stick are held yet as the port goes on: no press of
+		 * it reaches the port, nor MENU, but the stick is where it is */
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 0);
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 0);
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+		w_put(W_KBD, EV_KEY, KEY_VOLUMEUP, 1);
+		usb_drain();
+		IS("");
+		CHECK(nk == 0, "a key of the launcher's time");
+		pc_held = true;
+		said[0] = 0;
+		usb_hold();
+		CHECK(w_grab[W_XBOX] && !strcmp(said, sticks ? "3:0:32767 3:1:0 0:0:0 " : ""), "held again: '%s'", said);
+		w_put(W_XBOX, EV_ABS, ABS_Y, 1);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		IS("");
+		w_put(W_XBOX, EV_KEY, BTN_SOUTH, 0);
+		w_put(W_XBOX, EV_ABS, 0x10, 0);
+		w_put(W_XBOX, EV_ABS, ABS_X, 0);
+		w_put(W_XBOX, EV_ABS, ABS_Y, 0);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		pass();
+		CHECK(!strcmp(said, sticks ? "3:0:0 3:1:0 0:0:0 " : ""), "their let-gos: '%s'", said);
+		w_put(W_XBOX, EV_ABS, 0x10, 1);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		IS("1:547:1 0:0:0 ");
+		CHECK(idle_input, "a hat is somebody there");
+		w_put(W_XBOX, EV_ABS, 0x10, 0);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		pass();
+
+		/* Another program held the pad: asked again, once no button of it is
+		 * down, whose end that program would never have */
+		pc_held = false;
+		pass();
+		pc_held = w_refuse = true;
+		pass();
+		CHECK(!w_grab[W_XBOX], "refused");
+		w_refuse = false;
+		w_put(W_XBOX, EV_KEY, 0x131, 1);
+		pass();
+		CHECK(!w_grab[W_XBOX], "not under a press");
+		w_put(W_XBOX, EV_KEY, 0x131, 0);
+		pass();
+		CHECK(w_grab[W_XBOX], "asked again");
 
 		/* No copy of the joypad: the pad is the port's, but for MENU, and a
 		 * let-go is not missed */
@@ -376,6 +455,47 @@ static bool own(int type, int code, int v)
 		w_there[W_XBOX] = false;
 		pass();
 	}
+
+	/* A pad with sticks there before the port, on a handheld with none: the
+	 * port's pad has them, and their clicks, and the pad's nodes are hidden */
+	dev = &NONE;
+	memset(&outdev, 0, sizeof outdev);
+	memset(&USB, 0, sizeof USB);
+	memset(usb_axes, 0, sizeof usb_axes);
+	memset(w_grab, 0, sizeof w_grab);
+	memset(w_qn, 0, sizeof w_qn);
+	outdev_started = pc_held = pc_sticks = usb_joined = false;
+	outdev_held_alone = 0;
+	w_there[W_XBOX] = true;
+	usb_start(FD(W_PAD));
+	{
+		char want[64];
+
+		snprintf(want, sizeof want, " -/dev/input/event%d -/dev/input/js9", w_node(W_XBOX));
+		CHECK(pc_sticks && !strcmp(pc_hide, want), "for the copy: '%s'", pc_hide);
+	}
+	pc_held = true;
+	usb_go();
+	CHECK(w_grab[W_XBOX], "held before the port has its first press");
+	w_put(W_XBOX, EV_ABS, ABS_X, 32767);
+	w_put(W_XBOX, EV_ABS, ABS_RY, -32768);
+	w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+	IS("3:0:32767 3:1:0 3:3:0 3:4:-32767 0:0:0 ");
+	said[0] = 0;
+	usb_resync();
+	CHECK(!strcmp(said, "3:0:32767 3:1:0 3:3:0 3:4:-32767 0:0:0 "), "held still, told again: '%s'", said);
+	hot = 0;
+	w_put(W_XBOX, EV_KEY, BTN_THUMBL, 1);
+	w_put(W_XBOX, EV_KEY, BTN_THUMBL, 0);
+	IS("1:317:1 1:317:0 0:0:0 ");
+	CHECK(!hot && !nk, "L3 is the port's alone");
+	w_there[W_XBOX] = false;
+	pass();
+	/* No copy could be made: none of it */
+	pc_held = false;
+	pc_sticks = true;
+	usb_go();
+	CHECK(!pc_sticks && !outdev.sticks, "no copy, no sticks of its own");
 '''),
     'zyhome': ('''
 #include "device/pixel2_input.h"
@@ -521,7 +641,7 @@ static ssize_t w_plugs(void *to, size_t len)
 
 	/* Over a stopped port: held alone, one plugged in meanwhile too */
 	CHECK(plat_usb_pad() == 1, "a keyboard is something plugged in");
-	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS);
+	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS, false);
 	w_there[W_XBOX] = true;
 	w_made[w_nmade++] = w_node(W_XBOX);
 	outdev_poll(&st);

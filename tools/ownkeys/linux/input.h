@@ -24,6 +24,8 @@
 #define BTN_SELECT 0x13a
 #define BTN_START 0x13b
 #define BTN_MODE 0x13c
+#define BTN_THUMBL 0x13d
+#define BTN_THUMBR 0x13e
 #define BTN_TRIGGER_HAPPY1 0x2c0
 #define KEY_MAX 0x2ff
 #define SW_HEADPHONE_INSERT 2

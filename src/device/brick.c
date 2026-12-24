@@ -834,7 +834,7 @@ void plat_input_alone(void)
 
 	for (i = 0; i < 3; i++)
 		if (fds[i] >= 0 && ioctl(fds[i], EVIOCGRAB, 1) == 0) held++;
-	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS);
+	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS, false);
 	fprintf(stderr, "input: %d of the buttons' devices held for the menu over the port\n", held);
 #endif
 }

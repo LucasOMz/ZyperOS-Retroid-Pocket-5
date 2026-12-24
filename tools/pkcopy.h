@@ -70,9 +70,14 @@ typedef struct {
  * through `uinput`; `name` its node, for the log. Its motor: the device with
  * force feedback at `ff_node`, or with none ("") the plain line `line`, or
  * none (NULL); at `pct` percent. False, with a line on stderr, where it
- * cannot be made; `c->fd` is -1 then. */
+ * cannot be made; `c->fd` is -1 then. With `sticks` the copy has two sticks
+ * and their clicks besides, those of them the joypad has not: for a USB pad
+ * that plays through it (portkeys's usb_*). */
 bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, const char *ff_node,
-                 const pkmotor_line *line, int pct);
+                 const pkmotor_line *line, int pct, bool sticks);
+
+/* The range of an axis that `sticks` gave the copy: both ways from 0 */
+#define PKCOPY_STICK 0x7fff
 
 /* Whether a pad with force feedback made through uinput may be given to a
  * port on Linux `release` (uname's). Before 4.14 uinput hangs a CPU for good

@@ -12,8 +12,10 @@
  * BTN_EAST on Nintendo's, whose A is on the right. The left stick and the
  * hat are the d-pad; triggers that are only an axis are L2 and R2 past half
  * the way. Which two axes are the triggers and which the right stick differs
- * by driver, and is told by where they rest, at the pad's first report. A pad that sends joystick codes (BTN_TRIGGER on, a number and no
- * name) is not taken: nothing says which of its buttons is A.
+ * by driver: told by the driver where it is known, by a range that goes below
+ * 0 (a stick's), or else by where they rest, at the pad's first report. A pad
+ * that sends joystick codes (BTN_TRIGGER on, a number and no name) is not
+ * taken: nothing says which of its buttons is A.
  *
  * A keyboard is the buttons by the one map there is, src/device/keymap.h's
  * (tools/keymap-check.py holds the two together), but for POWER: nothing
@@ -59,12 +61,14 @@ typedef struct {
 	int      layout;                /* OUTPAD_LETTERS and the rest */
 	bool     trigger_keys;          /* L2 and R2 are keys */
 	bool     reported;              /* a whole report came: before it an axis reads 0, wherever it rests */
+	bool     rx_right;              /* RX and RY are the right stick, by the driver (Sony's own) */
 	int      right, trig;           /* the first axis of the right stick and of the triggers, -1 for none */
 	bool     dropped;               /* its queue ran over: nothing until its next report */
 	struct { int value, min, max, flat; bool known; } axis[OUTPAD_AXES];
 	stickpad stick;
 	uint8_t  down[IN_COUNT];        /* how many of its keys hold each button */
 	uint64_t keys, axes;            /* the buttons its keys hold, and its axes */
+	uint64_t hide;                  /* what its axes held at a flush: not held until let go, as a key is */
 } outpad;
 
 typedef struct {
@@ -113,7 +117,8 @@ void outpad_gone(outpads *o, int i, outpad_say say, void *ctx);
  * taken out. Of several pads, each stick is the one pushed furthest. False,
  * and all 0, with no pad. */
 bool outpad_sticks(const outpads *o, int16_t axes[4]);
-/* Everything held forgotten, no edge said: a flush (ie_forget) */
+/* Everything held forgotten, no edge said, and none of it held again before
+ * it is let go and pressed: a flush (ie_forget) */
 void outpad_forget(outpads *o);
 
 #endif

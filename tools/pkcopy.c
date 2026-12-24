@@ -131,7 +131,7 @@ uint16_t pkcopy_share(uint16_t strength, int pct, uint16_t gain)
 }
 
 bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, const char *ff_node,
-                 const pkmotor_line *line, int pct)
+                 const pkmotor_line *line, int pct, bool sticks)
 {
 	memset(c, 0, sizeof *c);
 	c->fd = c->ff = -1;
@@ -140,7 +140,8 @@ bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, cons
 	pkmotor_init(&c->line, NULL);
 	for (int k = 0; k < PKCOPY_EFFECTS; k++) c->real_id[k] = -1;
 #ifdef __linux__
-	unsigned long ev[NLONGS(EV_MAX + 1)], props[NLONGS(INPUT_PROP_MAX + 1)];
+	static const uint16_t STICKS[4] = { ABS_X, ABS_Y, ABS_RX, ABS_RY };
+	unsigned long ev[NLONGS(EV_MAX + 1)], props[NLONGS(INPUT_PROP_MAX + 1)], abs[NLONGS(ABS_MAX + 1)];
 	struct uinput_setup us;
 	struct input_id id;
 	char sys[64] = "", dir[160];
@@ -162,6 +163,9 @@ bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, cons
 	step = "its buttons and axes";
 	if (HAS(ev, EV_KEY) && (ioctl(c->fd, UI_SET_EVBIT, EV_KEY) < 0 ||
 	                        !bits(real, c->fd, EV_KEY, KEY_MAX, UI_SET_KEYBIT)))
+		goto fail;
+	if (sticks && (ioctl(c->fd, UI_SET_EVBIT, EV_KEY) < 0 || ioctl(c->fd, UI_SET_KEYBIT, BTN_THUMBL) < 0 ||
+	               ioctl(c->fd, UI_SET_KEYBIT, BTN_THUMBR) < 0))
 		goto fail;
 	if (HAS(ev, EV_REL) && (ioctl(c->fd, UI_SET_EVBIT, EV_REL) < 0 ||
 	                        !bits(real, c->fd, EV_REL, REL_MAX, UI_SET_RELBIT)))
@@ -211,11 +215,9 @@ bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, cons
 	if (ioctl(c->fd, UI_SET_PHYS, PORTPAD_PHYS) < 0) goto fail;
 	step = "the copy";
 	if (ioctl(c->fd, UI_DEV_SETUP, &us) < 0) goto fail;
+	memset(abs, 0, sizeof abs);
 	if (HAS(ev, EV_ABS)) {
-		unsigned long abs[NLONGS(ABS_MAX + 1)];
-
 		step = "its axes";
-		memset(abs, 0, sizeof abs);
 		if (ioctl(c->fd, UI_SET_EVBIT, EV_ABS) < 0 || ioctl(real, EVIOCGBIT(EV_ABS, sizeof abs), abs) < 0)
 			goto fail;
 		for (k = 0; k <= ABS_MAX; k++) {
@@ -227,6 +229,20 @@ bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, cons
 			if (ioctl(real, EVIOCGABS(k), &as.absinfo) < 0 || ioctl(c->fd, UI_SET_ABSBIT, k) < 0 ||
 			    ioctl(c->fd, UI_ABS_SETUP, &as) < 0)
 				goto fail;
+		}
+	}
+	if (sticks) {
+		step = "its sticks";
+		if (ioctl(c->fd, UI_SET_EVBIT, EV_ABS) < 0) goto fail;
+		for (k = 0; k < 4; k++) {
+			struct uinput_abs_setup as;
+
+			if (HAS(abs, STICKS[k])) continue;
+			memset(&as, 0, sizeof as);
+			as.code = STICKS[k];
+			as.absinfo.minimum = -PKCOPY_STICK;
+			as.absinfo.maximum = PKCOPY_STICK;
+			if (ioctl(c->fd, UI_SET_ABSBIT, STICKS[k]) < 0 || ioctl(c->fd, UI_ABS_SETUP, &as) < 0) goto fail;
 		}
 	}
 	step = "the copy";
@@ -255,6 +271,7 @@ fail:
 	(void)uinput;
 	(void)ff_node;
 	(void)line;
+	(void)sticks;
 	fprintf(stderr, "portkeys: no copy of the joypad for the port (no uinput on this system)\n");
 	return false;
 #endif

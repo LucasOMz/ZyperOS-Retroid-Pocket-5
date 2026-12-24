@@ -25,13 +25,17 @@
 
 static diatom_usb g_usb;
 static uint32_t   g_level_held, g_level_pressed;
+static bool       g_usb_menu;       /* MENU held on the handheld, and what is MENU too */
+static uint32_t   g_usb_menu_also;
 
 /* A button's edge. MENU, the d-pad and the rest are the host's; the level
  * keys are volume and brightness, as the handheld's own */
 static void usb_say(void *ctx, in_button b, bool down)
 {
 	const int btn = padmap_btn(b);
-	const uint32_t level = padmap_level(b);
+	const uint32_t bright = b == IN_VOLUP ? DIATOM_LEVEL_KEY_BRIGHTNESS_UP
+	                      : b == IN_VOLDN ? DIATOM_LEVEL_KEY_BRIGHTNESS_DOWN : 0;
+	uint32_t level = padmap_level(b);
 
 	(void)ctx;
 	if (btn >= 0) {
@@ -43,15 +47,20 @@ static void usb_say(void *ctx, in_button b, bool down)
 		}
 	}
 	if (down) {
+		/* MENU+VOL, whichever of them is whose; what the key was as it
+		 * went down it is until it is let go */
+		if (bright && (g_usb_menu || (g_usb.held & (DIATOM_BIT(DIATOM_BTN_MENU) | g_usb_menu_also)))) level = bright;
 		g_level_held    |= level;
 		g_level_pressed |= level;
 	} else {
-		g_level_held &= ~level;
+		g_level_held &= ~(level | bright);
 	}
 }
 
-void usbpad_poll(void)
+void usbpad_poll(bool menu, uint32_t also)
 {
+	g_usb_menu = menu;
+	g_usb_menu_also = also;
 	if (!outdev_started) {
 		outdev.sticks = true;
 		outdev_start();
@@ -69,6 +78,8 @@ void usbpad_reset(void)
 	memset(&g_usb, 0, sizeof g_usb);
 	g_level_held = g_level_pressed = 0;
 }
+
+uint32_t usbpad_held(void) { return g_usb.held; }
 
 uint32_t usbpad_level_keys(void)
 {

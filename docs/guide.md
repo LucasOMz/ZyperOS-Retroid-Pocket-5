@@ -2197,14 +2197,18 @@ beside the handheld's own buttons, from the moment it is plugged in. Pull it
 out with a button held, and the button is let go.
 
 In games it plays as player 1 together with the handheld's own buttons, its
-sticks as sticks where the game's system has them. It does the same in ports
-and PICO-8, a pad plugged in while they run too.
+sticks as sticks where the game's system has them. It plays in ports and
+PICO-8 the same way, a pad plugged in while they run too. On a handheld with
+no sticks of its own, plug the pad in before you open a port that needs
+sticks: a pad that comes later has its buttons and d-pad at once, its left
+stick is the d-pad, and its sticks work from the port's next start.
 
 - **Pads.** Xbox pads and the ones that speak their protocol, PlayStation's
   and most that call themselves a gamepad. **A** is the button with an A on
   it, on a Nintendo pad too, and the cross on PlayStation's. The left stick
   is the d-pad on ZyperOS's screens, and the guide button is MENU, in games
-  and ports too. Two pads plugged in are one player.
+  and ports too: with a volume key it is the brightness. Two pads plugged in
+  are one player.
 - **Keyboards.** The arrows move, **X** is A, **Z** is B, **S** is X, **A**
   is Y, **Q** and **W** are L1 and R1, **E** and **R** are L2 and R2,
   **Enter** is START, **Backspace** is SELECT, **Esc** is MENU, and **-** and

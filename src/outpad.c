@@ -152,6 +152,7 @@ int outpad_add(outpads *o, const unsigned long *keys, int n, unsigned vendor)
 		p->layout = vendor == VENDOR_NINTENDO ? OUTPAD_NINTENDO
 		          : vendor == VENDOR_SONY && has(keys, n, EVC_BTN_C) ? OUTPAD_SONY_RAW : OUTPAD_LETTERS;
 		p->trigger_keys = p->layout == OUTPAD_SONY_RAW || has(keys, n, EVC_BTN_TL2);
+		p->rx_right = vendor == VENDOR_SONY && p->layout != OUTPAD_SONY_RAW;
 		p->right = p->trig = -1;
 		return i;
 	}
@@ -211,22 +212,34 @@ static bool low(const outpad *p, int a)
 	return true;
 }
 
+/* Whether a pair of axes goes below 0, as a stick's may and a trigger's never */
+static bool below(const outpad *p, int a) { return p->axis[a].min < 0 || p->axis[a + 1].min < 0; }
+
 /* The right stick and the triggers told apart, at the first report: RX, RY
  * and Z, RZ by most drivers, the other way round by a PlayStation pad's
- * report, and Z, RZ a right stick with no analog trigger at all on many */
+ * report, and Z, RZ a right stick with no analog trigger at all on many. By
+ * the driver or the range first, which a thumb on the pad as it is plugged in
+ * does not change, and where they rest last */
 static void axes_named(outpad *p)
 {
 	const bool r = p->axis[OA_RX].known && p->axis[OA_RY].known;
 	const bool z = p->axis[OA_Z].known && p->axis[OA_RZ].known;
 
-	if (r && !(z && low(p, OA_RX))) {
+	if (p->layout == OUTPAD_SONY_RAW) {
+		p->right = z ? OA_Z : -1;
+		p->trig = r ? OA_RX : -1;
+	} else if (r && (p->rx_right || below(p, OA_RX))) {
 		p->right = OA_RX;
 		p->trig = z ? OA_Z : -1;
-	} else if (z && !low(p, OA_Z)) {
+	} else if (r && !(z && (below(p, OA_Z) || low(p, OA_RX)))) {
+		p->right = OA_RX;
+		p->trig = z ? OA_Z : -1;
+	} else if (z && (below(p, OA_Z) || !low(p, OA_Z))) {
 		p->right = OA_Z;
 		p->trig = r ? OA_RX : -1;
 	} else {
-		p->right = -1;
+		/* Both pairs at their low end: a push of the stick, on most */
+		p->right = r ? OA_RX : -1;
 		p->trig = z ? OA_Z : -1;
 	}
 	p->reported = true;
@@ -270,9 +283,10 @@ static void axes_apply(outpad *p, bool sticks)
 		if (p->axis[OA_HAT_Y].value < 0) now |= BIT(IN_UP);
 		if (p->axis[OA_HAT_Y].value > 0) now |= BIT(IN_DOWN);
 	}
-	if (trigger(p, 0, (p->axes & BIT(IN_L2)) != 0)) now |= BIT(IN_L2);
-	if (trigger(p, 1, (p->axes & BIT(IN_R2)) != 0)) now |= BIT(IN_R2);
-	p->axes = now;
+	if (trigger(p, 0, ((p->axes | p->hide) & BIT(IN_L2)) != 0)) now |= BIT(IN_L2);
+	if (trigger(p, 1, ((p->axes | p->hide) & BIT(IN_R2)) != 0)) now |= BIT(IN_R2);
+	p->hide &= now;
+	p->axes = now & ~p->hide;
 }
 
 /* One key less on a button: let go with the last */
@@ -294,7 +308,7 @@ void outpad_event(outpads *o, int i, int type, int code, int value, outpad_say s
 
 			p->dropped = true;
 			if (p->kind == OUTPAD_KEYS) o->shift[0] = o->shift[1] = false;
-			p->keys = p->axes = 0;
+			p->keys = p->axes = p->hide = 0;
 			memset(p->down, 0, sizeof p->down);
 			memset(&p->stick, 0, sizeof p->stick);
 			/* An axis whose way back was lost would hold its button for
@@ -415,9 +429,9 @@ void outpad_forget(outpads *o)
 	int i;
 
 	for (i = 0; i < OUTPAD_MAX; i++) {
+		o->p[i].hide |= o->p[i].axes;
 		o->p[i].keys = o->p[i].axes = 0;
 		memset(o->p[i].down, 0, sizeof o->p[i].down);
-		memset(&o->p[i].stick, 0, sizeof o->p[i].stick);
 	}
 	o->held = 0;
 	o->ntyped = 0;

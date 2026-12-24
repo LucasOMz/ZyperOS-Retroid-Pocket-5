@@ -2402,6 +2402,8 @@ static void guest_ports(void)
 	}
 }
 
+static void usb2_emit(void);
+
 static void player2_set(bool on, uint32_t buttons, long players)
 {
 	if (g_phase != PHASE_RUNNING) on = false;
@@ -2413,7 +2415,11 @@ static void player2_set(bool on, uint32_t buttons, long players)
 			 * not come back by itself when the guest's player 2 stops.
 			 * Said by nothing: the launcher turned it off first (its
 			 * SETSAME on=0, answered), so this is only one owner kept */
-			diatom_input_set_usb2(false);
+			if (diatom_input_usb2()) {
+				diatom_input_set_usb2(false);
+				printf("diatom: a USB pad is player 1: player 2's guest has port 1\n");
+				usb2_emit();
+			}
 			if (diatom_input_same()) {
 				diatom_input_set_same(false);
 				printf("diatom: same buttons off: player 2's guest has port 1\n");
@@ -3649,6 +3655,8 @@ static int run_session_inner(const diatom_session *sn)
 	/* And a press the last game's polls gathered after its last turn is
 	 * not this one's */
 	(void)diatom_env_pressed();
+	/* Nor is a volume key pressed on the shelf, already acted on there */
+	(void)diatom_port_level_keys();
 	sty_wait = 0;
 	diatom_env_suppress(held_at_entry | (g_dual ? scr_own_keys(sty_on()) : 0));
 	sel_reset(prev_buttons);

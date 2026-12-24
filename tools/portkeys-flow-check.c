@@ -259,7 +259,12 @@ static void pc_ff(void) { pc_ffs++; }
  * code: tools/ownkeys-check.py runs that): asked once a pass, and an event of
  * the joypad it covers goes nowhere */
 #define OUTDEV_FDS 9
-static int usb_reads, usb_covers = -1;
+static int usb_reads, usb_drains, usb_holds, usb_covers = -1;
+static bool outdev_down(void) { return false; }
+static void usb_resync(void) { }
+static void usb_hold(void) { usb_holds++; }
+/* The keys pressed in the launcher's menu, thrown away as it ends */
+static void usb_drain(void) { usb_drains++; }
 static pkusb USB;
 static nfds_t outdev_fds(struct pollfd *p) { (void)p; return 0; }
 static bool usb_own(const struct input_event *e) { return e->type != EV_KEY || e->code != usb_covers; }
@@ -458,7 +463,8 @@ static void headset_checks(void)
 #define EVIOCGRAB 0x40044590ul
 #endif
 static pkcopy PC = { .fd = -1, .ff = -1 };
-static bool pc_held;
+static bool pc_held, pc_sticks;
+static char pc_hide[640];
 static int pc_pad = -1, pad_grabs, pad_closed;
 static int pad_ioctl(int fd, unsigned long request, long on)
 {
@@ -466,9 +472,9 @@ static int pad_ioctl(int fd, unsigned long request, long on)
 	if (request == EVIOCGRAB) pad_grabs = on ? 1 : 0;
 	return 0;
 }
-static bool pad_open(pkcopy *c, int real, const char *path, const char *uinput)
+static bool pad_open(pkcopy *c, int real, const char *path, const char *uinput, bool sticks)
 {
-	(void)c; (void)real; (void)path; (void)uinput;
+	(void)c; (void)real; (void)path; (void)uinput; (void)sticks;
 	return true;
 }
 static bool pad_line(char *out, size_t n, const char *re, const char *ce, const char *rj, const char *cj)
@@ -480,7 +486,7 @@ static bool pad_line(char *out, size_t n, const char *re, const char *ce, const 
 static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
 #define ioctl(fd, request, on) pad_ioctl(fd, request, on)
 /* The joypad's motor and its share are check-pkmotor's */
-#define pkcopy_open(c, real, path, uinput, ...) pad_open(c, real, path, uinput)
+#define pkcopy_open(c, real, path, uinput, ff, line, pct, sticks) pad_open(c, real, path, uinput, sticks)
 #define pkcopy_close(c) ((void)(c), pad_closed++)
 #define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
 #define pkcopy_line pad_line
@@ -505,9 +511,11 @@ static void pad_checks(void)
 	snprintf(fifo, sizeof fifo, "%s/pad", dir);
 	snprintf(PC.node, sizeof PC.node, "/dev/input/event9");
 	ck(mkfifo(fifo, 0600) == 0 && (fd = open(fifo, O_RDWR | O_NONBLOCK)) >= 0, "launch.sh waits at it");
+	strcpy(pc_hide, " -/dev/input/event7");
 	pc_start(fifo, 5, "/dev/input/event3");
-	ck(read(fd, got, sizeof got - 1) > 0 && !strcmp(got, "/dev/input/event3=/dev/input/event9\n"),
-	   "launch.sh is told of the copy");
+	ck(read(fd, got, sizeof got - 1) > 0 && !strcmp(got, "/dev/input/event3=/dev/input/event9 -/dev/input/event7\n"),
+	   "launch.sh is told of the copy, and of a USB pad's node to hide");
+	pc_hide[0] = '\0';
 	ck(pc_held && pc_pad == 5 && pad_grabs == 1 && !pad_closed, "and the joypad is held");
 	/* It waits 3 s, closes it and starts the port on the joypad */
 	pc_held = false; pc_pad = -1; pad_grabs = 0;
@@ -640,7 +648,7 @@ static void reset(void)
 	vpad_held = vpad_home = false; vpad_wait = -1; vpad_polls = vpad_resyncs = vpad_gone = vpad_events = 0;
 	vpad_axes = vpad_axis_code = vpad_axis_value = 0;
 	pc_wait = -1; pc_polls = pc_resyncs = pc_gone = pc_events = pc_ffs = 0;
-	usb_reads = 0; usb_covers = -1;
+	usb_reads = usb_drains = usb_holds = 0; usb_covers = -1;
 	memset(&USB, 0, sizeof USB);
 	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false;
 	memset(has_menu, 0, sizeof has_menu); memset(has_vol, 0, sizeof has_vol);
@@ -1178,8 +1186,8 @@ int main(void)
 		put(pad, 1000050, EV_KEY, PK_BTN_MENU, 0);
 		put(2, 1000060, EV_KEY, KEY_POWER, 1);
 		run_loop();
-		ck(menu_shows == 1 && steps == 0 && kills == 0 && queries == 2 && qpos[2] == qlen[2],
-		   "MENU alone: the in-game menu once, then the power key drained and the keys resynced");
+		ck(menu_shows == 1 && steps == 0 && kills == 0 && queries == 2 && qpos[2] == qlen[2] && usb_drains == 1,
+		   "MENU alone: the in-game menu once, then the power key and the USB pads drained and the keys resynced");
 
 		reset(); has_menu[pad] = has_vol[vol] = true; ready = 1 << pad;
 		put(pad, 1000000, EV_KEY, PK_BTN_MENU, 1);
@@ -1218,8 +1226,8 @@ int main(void)
 		run_loop();
 		ck(lock_shows == 1 && shots_taken == 0 && menu_shows == 0 && steps == 0,
 		   "MENU+L2: the launcher's lock over the port once, and no menu");
-		ck(kills == 0 && queries == 2 && qpos[2] == qlen[2],
-		   "after the lock: the power key drained unread, the keys resynced");
+		ck(kills == 0 && queries == 2 && qpos[2] == qlen[2] && usb_drains == 1,
+		   "after the lock: the power key and the USB pads drained unread, the keys resynced");
 
 		reset(); has_menu[pad] = has_vol[vol] = true; ready = 1 << pad; lock_answer = 0;
 		put(pad, 1000000, EV_KEY, PK_BTN_MENU, 1);
@@ -1333,7 +1341,7 @@ int main(void)
 	   pc_codes[1] == SYN_REPORT && pc_types[2] == EV_ABS && pc_codes[2] == 1,
 	   "the joypad's every event reaches the port's pad as read, reports too, and only the joypad's");
 	ck(pc_polls == 1, "each pass asks the port's pad for its turn");
-	ck(usb_reads == 1, "and reads what is plugged in");
+	ck(usb_reads == 1 && usb_holds == 1, "and reads and holds what is plugged in");
 	reset(); n = 1; has_menu[0] = true; limit = 2;
 	put(0, 900000, EV_SYN, SYN_DROPPED, 0); put(0, 900001, EV_KEY, PKHOT_BTN_SOUTH, 1);
 	put(0, 900002, EV_SYN, SYN_REPORT, 0);

@@ -45,6 +45,7 @@ static const w_dev w_devs[W_COUNT] = {
 /* eventN is w_devs[w_at[N]], the folder listed in the same order */
 static int  w_at[W_COUNT];
 static bool w_there[W_COUNT], w_open[W_COUNT], w_grab[W_COUNT];
+static bool w_refuse;               /* another program holds what is asked for (EVIOCGRAB) */
 /* Pulled out and put back since it was opened: that file is dead, the node is there */
 static bool w_stale[W_COUNT];
 static int  w_opens;
@@ -119,8 +120,11 @@ static int w_ioctl(int fd, unsigned long req, ...)
 	d = &w_devs[fd - W_FD];
 	va_start(ap, req);
 	if (what == 0x102) {
-		w_grab[fd - W_FD] = va_arg(ap, int) != 0;
+		const bool on = va_arg(ap, int) != 0;
+
 		va_end(ap);
+		if (on && w_refuse) { errno = EBUSY; return -1; }
+		w_grab[fd - W_FD] = on;
 		return 0;
 	}
 	p = va_arg(ap, void *);
