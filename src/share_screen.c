@@ -2692,6 +2692,7 @@ typedef struct {
 	const char *const *paths;
 	int npaths;
 	const char *app;            /* the app that asked for it, by its name; NULL for the player's own */
+	share_card2 card;           /* the second card the paths were judged on */
 } send_what;
 
 /* Why a send of paths did not begin, in a plain line */
@@ -2725,7 +2726,7 @@ static bool send_begin(app *a, const target *t, const send_what *w, char *said, 
 		share_refusal why = SHN_NONE;
 		char buf[160];
 
-		ok = share_send_paths(self_name(), t->name, t->addr, w->paths, w->npaths, &why);
+		ok = share_send_paths(self_name(), t->name, t->addr, w->paths, w->npaths, &w->card, &why);
 		if (!ok) snprintf(said, sn, "%s", refusal_text(why, buf, sizeof buf));
 	} else {
 		for (i = 0; i < P.n; i++) {
@@ -2850,7 +2851,7 @@ static share_app_end app_end(const prog_view *v)
  * it made one, the question on it waited for, then the page while they
  * move. True when they went (or go on behind the shelf): the picks are done
  * with. `end` is what came of it, for an app. */
-static bool send_flow(app *a, const send_what *w, share_app_end *end)
+static bool send_flow(app *a, send_what *w, share_app_end *end)
 {
 	to_view tv = { 0 };
 	bool went = false;
@@ -2873,7 +2874,7 @@ static bool send_flow(app *a, const send_what *w, share_app_end *end)
 	if (w->paths) {
 		/* The engine's word on the paths first: one it refuses ends this
 		 * with no page to choose on, and no folder read */
-		share_refusal why = share_paths_judge(w->paths, w->npaths);
+		share_refusal why = share_paths_judge(w->paths, w->npaths, &w->card);
 		char buf[160];
 
 		if (why) {
@@ -3184,7 +3185,7 @@ void share_send_one(app *a, int owner, const game_entry *g)
 
 bool share_send_paths_flow(app *a, const char *const *paths, int n)
 {
-	send_what w = { paths, n, NULL };
+	send_what w = { .paths = paths, .npaths = n };
 	share_app_end end;
 
 	if (!paths || n <= 0) return false;
@@ -3233,7 +3234,7 @@ share_app_end share_send_app_flow(app *a, const char *app_name, const char *file
 		/* The loop was the app's: what is known of the radio and the network
 		 * is from before it */
 		share_tick(a, false);
-		send_flow(a, &(send_what){ paths, n, app_name }, &end);
+		send_flow(a, &(send_what){ .paths = paths, .npaths = n, .app = app_name }, &end);
 		g_menu_closing = false;
 		/* The app has the loop again, as a game has: nothing answers another
 		 * handheld, and the port is left as it was (share_before_game) */

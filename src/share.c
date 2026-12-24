@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Share Games' engine, both ends. See share.h for the protocol. */
 #include "share.h"
+#include "card2.h"
 #include "card2io.h"
 #include "hare.h"
 #include "httpd.h"
@@ -1699,6 +1700,7 @@ static struct {
 	                                 * said with every request after it */
 	sfile *f;
 	int nf;
+	share_card2 card2;              /* the second card its plain items are on */
 	char addr[16], offer[24], cookie[64];
 	int port;
 	char *list;                     /* the offer's list */
@@ -1967,16 +1969,39 @@ static void sums_asked(const char *ans)
 	pthread_mutex_unlock(&S.mu);
 }
 
+/* The second card in the slot now, by the state cardslot keeps */
+static void card2_id(char *out, size_t n)
+{
+	card2_state st;
+
+	card2_read(card2_state_path(), &st);
+	if (st.state != CARD2_MOUNTED) out[0] = '\0';
+	else if (st.serial[0]) snprintf(out, n, "%s", st.serial);
+	else snprintf(out, n, "seq %lu", st.seq);
+}
+
+/* Whether the card some paths were judged on is the one in now */
+static bool card2_still(const share_card2 *card)
+{
+	char now[sizeof card->id];
+
+	if (!card->on) return true;
+	card2_id(now, sizeof now);
+	return !strcmp(now, card->id);
+}
+
 /* A file of this card's opened to be summed or sent. A plain one is judged
  * again on what was opened, since time passed: still a plain file, no link
- * in its place, and open by its mode (share_open_to). -1 with errno. */
+ * in its place, open by its mode (share_open_to), and of the card it was
+ * judged on. -1 with errno. */
 static int mine_open(const sfile *f)
 {
 	int fd = card2io_open(f->abs, f->plain ? O_RDONLY | O_NOFOLLOW | O_NONBLOCK : O_RDONLY, 0);
 	struct stat st;
 
 	if (fd < 0 || !f->plain) return fd;
-	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && share_open_to(&st)) return fd;
+	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && share_open_to(&st) &&
+	    (!card2io_rel(f->abs) || card2_still(&S.card2))) return fd;
 	close(fd);
 	errno = EACCES;
 	return -1;
@@ -2767,15 +2792,20 @@ static share_refusal item_add(const char *path)
 	return SHN_NONE;
 }
 
-share_refusal share_paths_judge(const char *const *paths, int n)
+share_refusal share_paths_judge(const char *const *paths, int n, share_card2 *card)
 {
 	char abs[REL_MAX + 256], root[16];
 	const char *rel;
 	bool folder;
 	share_refusal w = SHN_NONE;
 
+	card->on = false;
+	card->id[0] = '\0';
 	if (n <= 0 || !paths) return SHN_EMPTY;
 	if (n > SHARE_GAMES) return SHN_MANY;
+	/* The card first, then the paths on it: one put in between is another */
+	for (int i = 0; i < n; i++) if (paths[i] && card2io_rel(paths[i])) card->on = true;
+	if (card->on) card2_id(card->id, sizeof card->id);
 	listed_forget();
 	for (int i = 0; i < n && !w; i++) w = item_at(paths[i], abs, sizeof abs, root, sizeof root, &rel, &folder);
 	listed_forget();
@@ -2783,14 +2813,19 @@ share_refusal share_paths_judge(const char *const *paths, int n)
 }
 
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
-                      const char *const *paths, int n, share_refusal *why)
+                      const char *const *paths, int n, const share_card2 *card, share_refusal *why)
 {
 	share_refusal w = SHN_NONE;
+	share_card2 now;
 
 	if (S.busy) w = SHN_BUSY;
 	else if (!addr) w = SHN_EMPTY;
-	else w = share_paths_judge(paths, n);
+	else w = share_paths_judge(paths, n, &now);
+	/* Another card in the slot since: the same path there is no place that
+	 * was asked about */
+	if (!w && card && card->on && strcmp(card->id, now.id) != 0) w = SHN_PLACE;
 	if (!w && !send_begin(self, to_name, addr)) w = SHN_FAILED;
+	if (!w) S.card2 = now;
 	for (int i = 0; !w && i < n; i++) w = item_add(paths[i]);
 	listed_forget();
 	if (!w && !S.v.nrows) w = SHN_EMPTY;

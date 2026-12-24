@@ -13926,7 +13926,8 @@ the player sends it, or leaves with **B**.
   first, before Send To opens and before any folder is read: a system folder,
   a hidden file, a name the other card cannot keep. What only reading a
   folder shows, such a name inside it or too many files, is said once a
-  handheld is chosen.
+  handheld is chosen. A second card changed for another one in between gives
+  nothing: the paths were judged on the first, known by its serial.
 - **The keeper**, the program that runs the app in its box, stands between
   the two. It turns each path the app sees into the real one, following no
   link, and writes them to a file of its own with a zero byte between them,

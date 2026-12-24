@@ -374,6 +374,14 @@ typedef enum {
 	SHN_EMPTY,      /* no file in them */
 	SHN_FAILED,     /* a folder would not be read, or no memory */
 } share_refusal;
+/* The second card some paths were judged on: another one can be in the slot
+ * by the time they are sent, with the same path on it. `on` false where no
+ * path is on it; `id` its filesystem's serial (src/card2.h), or the number of
+ * cardslot's state for one with none, "" with no card in. */
+typedef struct {
+	bool on;
+	char id[48];
+} share_card2;
 /* Whether a folder's list, `len` bytes of names each with its zero byte, has
  * `name`, byte for byte: what a step of a path to send is held to */
 bool share_list_has(const char *names, size_t len, const char *name);
@@ -382,7 +390,7 @@ bool share_list_has(const char *names, size_t len, const char *name);
  * there. No folder that is named is read, only the names in the ones above
  * it, so it answers at once; what is found inside one (a
  * name in it, too many files, none) is share_send_paths' to say. */
-share_refusal share_paths_judge(const char *const *paths, int n);
+share_refusal share_paths_judge(const char *const *paths, int n, share_card2 *card);
 /* Send what is at these paths of this card: files and folders, by their
  * places (above). Each is the absolute path of a file or a folder on this
  * card (share_recv_init's folders, or the second card), each step of it open
@@ -399,7 +407,7 @@ share_refusal share_paths_judge(const char *const *paths, int n);
  * share_send's: share_send_now, share_send_stop (after this item, or now),
  * share_send_forget. */
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
-                      const char *const *paths, int n, share_refusal *why);
+                      const char *const *paths, int n, const share_card2 *card, share_refusal *why);
 /* The other one is at `addr` now: the send's next request goes there, the
  * file on its way from the byte kept */
 void share_send_addr(const char *addr);

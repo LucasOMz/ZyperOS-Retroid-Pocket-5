@@ -13,7 +13,9 @@
  * "end STAGE" when it is over. With "path=" it sends plain files and
  * folders (share_send_paths), each PATH under CARD or, with a slash first,
  * as it is; "card2=DIR" is the second card's mount. Paths that are refused
- * print "refused WHY" and "end not-sent". A line on stdin: "stop" (after
+ * print "refused WHY" and "end not-sent". With "judge" the paths are judged
+ * first, as Send To does when it opens ("judged WHY"), and sent after a line
+ * on stdin. A line on stdin: "stop" (after
  * this game), "cancel" (now), "addr ADDR" (the other one is there now). No SDL.
  *
  *     build-native/share-send broadcasts
@@ -64,6 +66,7 @@ int main(int argc, char **argv)
 	const char *paths[SHARE_GAMES + 2];
 	char roms[1024], saves[1024], states[1024], shared[1024];
 	int ng = 0, nb = 0, nn = 0, np = 0;
+	bool judge = false;
 	share_recv_cfg cfg;
 	gd_card card;
 
@@ -134,6 +137,7 @@ int main(int argc, char **argv)
 			card2io_mount(argv[i] + 6);
 			continue;
 		}
+		if (!strcmp(argv[i], "judge")) { judge = true; continue; }
 		if (!strncmp(argv[i], "path=", 5)) {
 			if (np >= SHARE_GAMES + 2) continue;
 			if (argv[i][5] == '/') snprintf(pabs[np], sizeof pabs[np], "%s", argv[i] + 5);
@@ -193,8 +197,18 @@ int main(int argc, char **argv)
 	fflush(stdout);
 	if (np) {
 		share_refusal why = SHN_NONE;
+		share_card2 card = { 0 };
 
-		if (!share_send_paths(argv[2], near[0].name, near[0].addr, paths, np, &why)) {
+		/* The launcher judges as Send To opens, and sends once a handheld
+		 * is chosen */
+		if (judge) {
+			char go[64];
+
+			printf("judged\t%s\n", WHY[share_paths_judge(paths, np, &card)]);
+			fflush(stdout);
+			if (read(0, go, sizeof go) <= 0) return 1;
+		}
+		if (!share_send_paths(argv[2], near[0].name, near[0].addr, paths, np, judge ? &card : NULL, &why)) {
 			printf("refused\t%s\nend\tnot-sent\n", WHY[why]);
 			return 1;
 		}
