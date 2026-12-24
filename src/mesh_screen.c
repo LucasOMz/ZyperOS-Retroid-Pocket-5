@@ -98,6 +98,8 @@ void mesh_tick(app *a, bool home)
 	f.lan_ip = f.network ? lan_ip : 0;
 	f.range_taken = f.network && taken;
 	f.hot = g_heat.hot;
+	/* The program reads the card, which the start needs */
+	f.starting = !late_work_start_over();
 	if (meshd_tick(&f, now)) redraw_now();
 }
 
