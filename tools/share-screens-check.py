@@ -31,7 +31,7 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     same from the other one ("Files from Pixel 2 7F2A", "2 items are in")
     into its own Received;
   - the same for an app (--share-send-app, as the Files app asks): Send To
-    says who asks and what would go ("Files sends: Trip, notes.txt"), before
+    says who asks and what would go ("Sending from Files: Trip, notes.txt"), before
     anything moves; while they move, B's Keep Going stays on the page and
     MENU asks the same; the end is `sent` once all is there byte for byte,
     `none` after Not Now there and B here, and `refused`, with no page, for
@@ -383,7 +383,7 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
     # As the keeper of the app writes it: the paths, a zero byte between them
     paths = tmp / 'app.paths'
     paths.write_bytes(f"{a / 'Trip'}\0{a / 'notes.txt'}".encode())
-    sends = 'Files sends: Trip, notes.txt'
+    sends = 'Sending from Files: Trip, notes.txt'
 
     net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
     serve = sc.Proc([str(sc.SERVE), str(b), str(a / 'web'), 'Brick 0C11'], dict(os.environ, **net))
@@ -475,7 +475,7 @@ def sends_from_app(binary, tmp, rs, desk, sc, shots):
         check(app_ends(w, 'refused'), "ZyperOS's own folder after a good one: the end is refused")
         drawn = w.drawn()
         check(any(d.startswith('Something here cannot') for d in drawn), 'the player reads why')
-        check('Looking for a handheld' not in drawn and not any(d.startswith('Files sends: ') for d in drawn),
+        check('Looking for a handheld' not in drawn and not any(d.startswith('Sending from Files: ') for d in drawn),
               'with no Send To page')
         check('A folder could not be read.' not in drawn and 'share: what goes is ' not in w.text(),
               'and the good one was not read')

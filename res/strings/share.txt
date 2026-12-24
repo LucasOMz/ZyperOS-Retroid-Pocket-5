@@ -1666,16 +1666,16 @@ ko = 폴더를 읽지 못했어요.
 
 [share.app_sends]
 note = On Send To, while it looks for a handheld and while it asks one, when an app (a store app, Files) asked the system to send: which app (the first %s, its name) and what would go (the second %s: the names of the files and folders, "Trip, notes.txt", then share.and_n_more when they do not all fit). It is what tells the player what the app wants to send, before anything moves. One line, no period.
-en = %s sends: %s
-zh-Hans = %s 要发送：%s
-es = %s envía: %s
-pt-BR = %s envia: %s
-fr = %s envoie : %s
-de = %s sendet: %s
-ja = %s が送信：%s
-it = %s invia: %s
-vi = %s gửi: %s
-ko = %s에서 보내기: %s
+en = Sending from %s: %s
+zh-Hans = 正在从 %s 发送：%s
+es = Enviando desde %s: %s
+pt-BR = Enviando de %s: %s
+fr = Envoi depuis %s : %s
+de = Sende aus %s: %s
+ja = %s から送信中：%s
+it = Invio da %s: %s
+vi = Đang gửi từ %s: %s
+ko = %s에서 보내는 중: %s
 
 [share.and_n_more]
 note = After the names in share.app_sends when there are more than fit the line, a space before it: "Trip, notes.txt and 3 more". %d is how many files and folders are not named. It goes on in the middle of a line, so no capital. No period.

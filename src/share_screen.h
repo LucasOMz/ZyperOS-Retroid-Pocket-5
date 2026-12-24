@@ -107,7 +107,7 @@ typedef enum {
 /* The same send for an app that asked the system for it: `file` holds the
  * real absolute paths with a zero byte between them (one after the last does
  * no harm), and is only read here. Its pages name the app and list what would
- * go before anything moves ("Files sends: Trip, notes.txt and 1 more"), and
+ * go before anything moves ("Sending from Files: Trip, notes.txt and 1 more"), and
  * nothing moves behind the shelf, since the app is what is under the pages:
  * it comes back at an end, with the network and the cable let go as before a
  * game. The caller has the app paused, the display the launcher's and

@@ -13871,7 +13871,7 @@ of its own: it asks the system with `zy_send`, and gets
 since the pages before anything moves say who asks and what would go, and
 the player sends it, or leaves with **B**.
 
-- **Who asks and what goes** is one line, "Files sends: Trip, notes.txt and
+- **Who asks and what goes** is one line, "Sending from Files: Trip, notes.txt and
   1 more": the app's name, then the names of the files and folders in the
   order it gave them, each the last part of its path. As many whole names as
   the line takes stand there, and "and 1 more" counts the rest; a name is

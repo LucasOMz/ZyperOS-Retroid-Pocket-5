@@ -2210,7 +2210,7 @@ typedef struct {
 	char app_page[LB_LINE];        /* ...the Link Cable's panel, looking and asking */
 } to_view;
 
-/* "Files sends: Trip, notes.txt and 1 more" in `w` units of **meta**: the
+/* "Sending from Files: Trip, notes.txt and 1 more" in `w` units of **meta**: the
  * app, then the names of what it asks to send, as many whole ones as the line
  * takes, and how many are left. A name that no line takes whole even alone is
  * shortened as a name is everywhere (ui_fit_text), so the first one is always
