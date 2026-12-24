@@ -2328,15 +2328,31 @@ static share_refusal item_add(const char *path)
 	return SHN_NONE;
 }
 
+share_refusal share_paths_judge(const char *const *paths, int n)
+{
+	char abs[REL_MAX + 256], root[16];
+	const char *rel;
+	bool folder;
+
+	if (n <= 0 || !paths) return SHN_EMPTY;
+	if (n > SHARE_GAMES) return SHN_MANY;
+	for (int i = 0; i < n; i++) {
+		share_refusal w = item_at(paths[i], abs, sizeof abs, root, sizeof root, &rel, &folder);
+
+		if (w) return w;
+	}
+	return SHN_NONE;
+}
+
 bool share_send_paths(const char *self, const char *to_name, const char *addr,
                       const char *const *paths, int n, share_refusal *why)
 {
 	share_refusal w = SHN_NONE;
 
 	if (S.busy) w = SHN_BUSY;
-	else if (n <= 0 || !paths || !addr) w = SHN_EMPTY;
-	else if (n > SHARE_GAMES) w = SHN_MANY;
-	else if (!send_begin(self, to_name, addr)) w = SHN_FAILED;
+	else if (!addr) w = SHN_EMPTY;
+	else w = share_paths_judge(paths, n);
+	if (!w && !send_begin(self, to_name, addr)) w = SHN_FAILED;
 	for (int i = 0; !w && i < n; i++) w = item_add(paths[i]);
 	if (!w && !S.v.nrows) w = SHN_EMPTY;
 	/* Two files for one place there (one path given twice, a folder and a

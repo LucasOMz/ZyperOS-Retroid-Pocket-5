@@ -1425,6 +1425,11 @@ it.other = %d elementi · %s
 vi = %d mục · %s
 ko = 항목 %d개 · %s
 
+[share.items_n]
+note = The same line as share.items_size while the size is still counted: how many plain files and folders (%d), alone. No period.
+en.one = %d item
+en.other = %d items
+
 [share.items_in]
 note = The heading of the receiver's page at the end when plain files and folders came, not games: how many (%d).
 en.one = %d item is in

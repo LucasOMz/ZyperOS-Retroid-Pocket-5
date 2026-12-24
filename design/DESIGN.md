@@ -13860,7 +13860,10 @@ Second Card when both have one in) goes to the same place and path on the
 other card, and anything else to a folder **Received** at the card's top,
 under the item's own name. Nothing is sent from the system's own folders, on
 either card, and no state. The receiving handheld says where a file may land, as for a
-game, and a file that is there with other bytes is never replaced.
+game, and a file that is there with other bytes is never replaced. The size
+of what goes is counted while Send To is up, never before it, on a thread
+behind everything as Storage measures a card (11.32): the line is "3 items"
+until it is known, then "3 items · 1.2 GB".
 
 **From an app** *(2026-12-24)*. A store app has no way to another handheld
 of its own: it asks the system with `zy_send`, and gets
@@ -13889,11 +13892,14 @@ the player sends it, or leaves with **B**.
   player left, or cancelled before a file was whole); refused. A Not Now and
   no answer come back to the list, as for games, and the end is the one the
   player leaves with. Refused is the system taking none of it. A list it
-  cannot use (nothing in it, more than 48 paths, an offer's most, a path that is not
-  absolute) opens no page, and it is the app that may say so. What the
-  engine refuses (a system folder, a hidden file, a name the other card
-  cannot keep, too many files) is said on Send To as for any plain file, and
-  so are no network and a send already on its way.
+  cannot use (nothing in it, more than 48 paths, an offer's most, a path that
+  is not absolute) opens no page, and it is the app that may say so. What the
+  engine refuses is said to the player in a line, as for any plain file, and
+  so are no network and a send already on its way. The paths are judged
+  first, before Send To opens and before any folder is read: a system folder,
+  a hidden file, a name the other card cannot keep. What only reading a
+  folder shows, such a name inside it or too many files, is said once a
+  handheld is chosen.
 - **The keeper**, the program that runs the app in its box, stands between
   the two. It turns each path the app sees into the real one, following no
   link, and writes them to a file of its own with a zero byte between them,
@@ -13931,7 +13937,8 @@ Host shots (`--share KIND`): the page `page`, `page-receive`; the pick mode
 offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
 `offer-card-more`, `offer-more` (more rows than fit), `offer-one`,
 `offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
-`offer-files-card`; for an app `to-list-app` (one more than fits),
+`offer-files-card`; plain files not counted yet `to-list-items-count`,
+`to-list-item-one-count`; for an app `to-list-app` (one more than fits),
 `to-looking-app` (three more, and the cable's line), `asking-app`,
 `still-app`; the page while games move `sending`, `sending-one`,
 `sending-held`, `sending-back`, `sending-cable`,

@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Share Games' screens (src/share_screen.h) */
-#include <dirent.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,6 +42,7 @@
 #include "sharecable.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
+#include "storage.h"            /* st_sum_*: the size of what goes */
 #include "taskhold.h"
 #include "theme.h"
 #include "topbar.h"
@@ -2200,6 +2200,8 @@ typedef struct {
 	int games;
 	bool items;                    /* ...which are plain files and folders */
 	unsigned long long bytes;
+	bool sized;                    /* ...is known: plain items' is counted while the page is up */
+	const char *const *count;      /* the paths still to be counted; NULL once the count began */
 	bool cable;                    /* this handheld can send over a USB-C cable too */
 	bool cable_only;               /* ...and has no Wi-Fi to look on */
 	bool net_other;                /* the network it looks on is not Wi-Fi's */
@@ -2302,11 +2304,26 @@ static void to_list(to_view *tv, const wifi_net *nets, int nn)
 	if (tv->sel >= tv->n) tv->sel = tv->n ? tv->n - 1 : 0;
 }
 
+/* The size of plain items, as the count of it ends (st_sum_now) */
+static void to_sized(to_view *tv)
+{
+	if (tv->sized || tv->count || !st_sum_now(&tv->bytes)) return;
+	tv->sized = true;
+	fprintf(stderr, "share: what goes is %llu bytes\n", tv->bytes);
+}
+
+/* "3 items · 1.2 MB", and "3 items" until their size is counted */
+static void to_count(const to_view *tv, char *out, size_t on)
+{
+	if (tv->sized) games_size(tv->games, tv->bytes, tv->items, out, on);
+	else snprintf(out, on, TN(S_SHARE_ITEMS_N, tv->games), tv->games);
+}
+
 static void to_draw(app *a, const to_view *tv, float k, bool present)
 {
 	char count[96];
 
-	games_size(tv->games, tv->bytes, tv->items, count, sizeof count);
+	to_count(tv, count, sizeof count);
 	if (!tv->n) {
 		lp_view v = { 0 };
 
@@ -2394,6 +2411,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 			}
 		}
 		first = false;
+		to_sized(tv);
 		to_list(tv, nets, nn);
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); break; }
 		if (tv->n && (pk == PK_UP || pk == PK_DOWN))
@@ -2410,6 +2428,13 @@ static bool to_page(app *a, to_view *tv, target *out)
 		}
 		if (!panel_frame(a, lv, &k)) continue;
 		to_draw(a, tv, k, true);
+		/* What goes is counted from the page's first frame on, as Storage
+		 * measures a card while its page is up: a large folder keeps nobody
+		 * waiting with no page */
+		if (tv->count) {
+			st_sum_start(tv->count, tv->games);
+			tv->count = NULL;
+		}
 #ifdef ZYPEROS_DESK
 		desk_note_focus(T(S_SHARE_SEND_TO), tv->n ? tv->sel : -1, tv->n ? tv->t[tv->sel].name : "");
 #endif
@@ -2581,28 +2606,6 @@ typedef struct {
 	const char *app;            /* the app that asked for it, by its name; NULL for the player's own */
 } send_what;
 
-/* The size of a file, or of every file in a folder, links never followed
- * and dot names left out, as the engine walks one (share_send_paths) */
-static unsigned long long path_bytes(const char *path, int depth)
-{
-	unsigned long long total = 0;
-	struct dirent *e;
-	struct stat st;
-	DIR *d;
-
-	if (lstat(path, &st) != 0) return 0;
-	if (S_ISREG(st.st_mode)) return (unsigned long long)st.st_size;
-	if (!S_ISDIR(st.st_mode) || depth > 32 || !(d = opendir(path))) return 0;
-	while ((e = readdir(d))) {
-		char sub[LIB_PATH * 2];
-
-		if (e->d_name[0] == '.') continue;
-		if (snprintf(sub, sizeof sub, "%s/%s", path, e->d_name) < (int)sizeof sub) total += path_bytes(sub, depth + 1);
-	}
-	closedir(d);
-	return total;
-}
-
 /* Why a send of paths did not begin, in a plain line */
 static const char *refusal_text(share_refusal why, char *buf, size_t n)
 {
@@ -2661,7 +2664,7 @@ typedef enum { ASK_TAKEN, ASK_NO, ASK_LEFT } ask_end;
 
 /* Asking: the other one's player has the question. Taken, the page while
  * they move opens; Not Now and no answer are said; B stops asking. */
-static ask_end asking_page(app *a, const target *t, const to_view *tv)
+static ask_end asking_page(app *a, const target *t, to_view *tv)
 {
 	char big[96], line[160], count[96];
 	ask_end end = ASK_LEFT;
@@ -2671,7 +2674,6 @@ static ask_end asking_page(app *a, const target *t, const to_view *tv)
 
 	snprintf(big, sizeof big, T(S_SHARE_ASKING), t->name);
 	snprintf(line, sizeof line, T(S_SHARE_ASKING_LINE), t->name);
-	games_size(tv->games, tv->bytes, tv->items, count, sizeof count);
 	G.pages++;
 	page_flush(a);
 	lv = panel_open();
@@ -2701,6 +2703,8 @@ static ask_end asking_page(app *a, const target *t, const to_view *tv)
 		}
 		if (pk == PK_A) uisound_play(DS_SOUND_DENY);
 		if (panel_frame(a, lv, &k)) {
+			to_sized(tv);
+			to_count(tv, count, sizeof count);
 			wait_draw(a, big, line, tv->app ? tv->app_page : count, tv->app ? count : NULL, S_KEYHINT_STOP, k);
 #ifdef ZYPEROS_DESK
 			desk_note_focus(T(S_SHARE_SEND_TO), -1, "asking");
@@ -2762,7 +2766,6 @@ static bool send_flow(app *a, const send_what *w, share_app_end *end)
 {
 	to_view tv = { 0 };
 	bool went = false;
-	int i;
 
 	*end = SHARE_APP_REFUSED;
 	ended_finish(a, T(S_SHARE_SEND_TO));
@@ -2780,13 +2783,23 @@ static bool send_flow(app *a, const send_what *w, share_app_end *end)
 		return false;
 	}
 	if (w->paths) {
+		/* The engine's word on the paths first: one it refuses ends this
+		 * with no page to choose on, and no folder read */
+		share_refusal why = share_paths_judge(w->paths, w->npaths);
+		char buf[160];
+
+		if (why) {
+			say(a, T(S_SHARE_SEND_TO), refusal_text(why, buf, sizeof buf));
+			return false;
+		}
 		tv.items = true;
 		tv.games = w->npaths;
-		for (i = 0; i < w->npaths; i++) tv.bytes += path_bytes(w->paths[i], 0);
+		tv.count = w->paths;
 		if (w->app) to_app(a, &tv, w->app, w->paths, w->npaths);
 	} else {
 		tv.games = P.n;
 		tv.bytes = P.bytes;
+		tv.sized = true;
 	}
 	*end = SHARE_APP_NONE;
 	/* The cable is this flow's from here to its end, and the games' after
@@ -2808,6 +2821,7 @@ static bool send_flow(app *a, const send_what *w, share_app_end *end)
 		e = asking_page(a, &t, &tv);
 		if (e == ASK_TAKEN) {
 			went = true;
+			st_sum_stop();
 			progress_page(a, true);
 			*end = app_end(&g_prog);
 		} else {
@@ -2815,6 +2829,7 @@ static bool send_flow(app *a, const send_what *w, share_app_end *end)
 			send_net_end();
 		}
 	}
+	st_sum_stop();
 	if (!went) send_net_end();
 	G.cable_flow = G.send_app = false;
 	return went;
@@ -3476,9 +3491,11 @@ bool share_shot(app *a, const char *k)
 	if (!strncmp(k, "to-looking", 10) || !strncmp(k, "to-list", 7)) {
 		to_view tv = { 0 };
 
-		/* to-list-item-one: one plain file */
-		tv.games = !strcmp(k, "to-list-item-one") ? 1 : 3;
+		/* to-list-item-one, to-list-item-one-count: one plain file */
+		tv.games = !strncmp(k, "to-list-item-one", 16) ? 1 : 3;
 		tv.bytes = 1200000000ull;
+		/* ...-count: the size of plain items not counted yet */
+		tv.sized = !strstr(k, "-count");
 		/* to-looking-cable: the third line, where a cable is a way too;
 		 * to-looking-cable-only: with no Wi-Fi to look on */
 		tv.cable = strstr(k, "cable") != NULL;
