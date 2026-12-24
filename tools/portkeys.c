@@ -170,6 +170,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "menukeys.h"
 #include "canvasfit.h"
 #include "device/profile.h"
+#include "device/evown.h"
 #include "pkdev.h"
 #include "pkfb.h"
 #include "pklayer.h"
@@ -3936,6 +3937,10 @@ static void pc_ff(void)
  * what is down on it must be queried after discarding this pass. */
 static struct pollfd fds[12];
 static bool has_menu[8], has_vol[8], dropped[8], resync[8];
+/* Plugged in, not the handheld's own (src/device/evown.h): somebody at it is
+ * somebody there (key_seen, Auto Off), and its volume keys are the volume;
+ * no other key of it is portkeys's, whatever its code is on the handheld */
+static bool outside[8];
 static int n;
 static pkkeys K;
 /* A removed input invalidates the batch and its held state. */
@@ -4278,6 +4283,7 @@ static void drop_device(int i)
 	fds[i] = fds[n];
 	has_menu[i] = has_menu[n];
 	has_vol[i] = has_vol[n];
+	outside[i] = outside[n];
 	dropped[i] = dropped[n];
 	resync[i] = resync[n];
 }
@@ -4386,6 +4392,7 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 			if (ev[k].type == EV_KEY) key_seen(i, &ev[k]);
 			/* The joypad's left stick, on to PICO-8's pad while it is held */
 			if (ev[k].type == EV_ABS && has_menu[i]) vpad_axis(ev[k].code, ev[k].value);
+			if (outside[i] && ev[k].code != KEY_VOLUMEUP && ev[k].code != KEY_VOLUMEDOWN) continue;
 			if (ev[k].type != EV_KEY || !pkkeys_relevant(&K, ev[k].code, ev[k].value)) continue;
 			if (*nk == PK_PASS_MAX) {
 				*unreliable = true;
@@ -4589,8 +4596,12 @@ int main(int argc, char **argv)
 	 * joypad, BTN_MODE on the Brick's pad, which has its F1 and F2 too), and
 	 * the headphone switch: found by what they report rather than by number,
 	 * which follows probe order. The order found in no longer matters: the
-	 * events are handled in the order of their times. */
-	while (d && (e = readdir(d)) && n < 7) {
+	 * events are handled in the order of their times. The handheld's own on
+	 * the first pass over the folder, and what is plugged in on the second
+	 * (outside), so a keyboard, which has a POWER and volume keys of its own,
+	 * never takes the power key's place or one of the seven. */
+	for (int pass = 0; d && pass < 2; pass++, rewinddir(d))
+	while ((e = readdir(d)) && n < 7) {
 		char path[300];
 		unsigned long keys[NLONGS(KEY_MAX)] = { 0 }, sw[NLONGS(SW_MAX + 1)] = { 0 };
 		int fd, clk = CLOCK_MONOTONIC;
@@ -4599,12 +4610,27 @@ int main(int argc, char **argv)
 		snprintf(path, sizeof path, "/dev/input/%s", e->d_name);
 		/* Not blocking, so a pass reads each device to the end of its queue */
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		if (evown_fd(fd) != (pass == 0)) {
+			close(fd);
+			continue;
+		}
 		/* First, while nothing is queued yet: a change of clock empties a
 		 * queue that has anything in it and says SYN_DROPPED, which is
 		 * resynced like any other */
 		if (ioctl(fd, EVIOCSCLOCKID, &clk) < 0 && !clk_err) clk_err = errno ? errno : EINVAL;
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
 		ioctl(fd, EVIOCGBIT(EV_SW, sizeof sw), sw);
+		if (pass == 1) {
+			if (!HAS(keys, KEY_VOLUMEUP) && !HAS(keys, BTN_SOUTH) && !HAS(keys, KEY_ENTER)) {
+				close(fd);
+				continue;
+			}
+			has_vol[n] = HAS(keys, KEY_VOLUMEUP) || HAS(keys, KEY_VOLUMEDOWN);
+			outside[n] = true;
+			fds[n].fd = fd;
+			fds[n++].events = POLLIN;
+			continue;
+		}
 		/* The motor for the boost's buzz (boost_buzz): the first device
 		 * with force feedback that rumbles, the joypad */
 		if (!buzz_node[0]) {

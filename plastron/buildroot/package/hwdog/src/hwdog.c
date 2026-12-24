@@ -118,6 +118,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "device/evown.h"   /* ZyperOS's src/: the handheld's own power key */
+
 #define DEVICE     "/dev/watchdog"
 #define KMSG       "/dev/kmsg"
 #define BEAT       "/run/zyperos-heartbeat"     /* ZyperOS's WDOG_BEAT */
@@ -136,7 +138,7 @@ static volatile sig_atomic_t g_stop;
 static const char *g_device = DEVICE, *g_kmsg = KMSG, *g_beat = BEAT, *g_sysrq = SYSRQ;
 static unsigned g_pet_s, g_beat_s = BEAT_S;   /* g_pet_s 0: from the timeout */
 /* -p MS: POWER held that long, the card made safe and the handheld off (above),
- * 0 none. The power key's device: the first of /dev/input's with KEY_POWER,
+ * 0 none. The power key's device: the handheld's own with KEY_POWER,
  * or the check's file; the mounts from /proc/mounts, or the check's file */
 static unsigned g_hold_ms;
 static const char *g_input, *g_mounts = "/proc/mounts";
@@ -317,8 +319,8 @@ static unsigned mono_ms(void)
 	return (unsigned)t.tv_sec * 1000u + (unsigned)(t.tv_nsec / 1000000);
 }
 
-/* The power key: the first input device that has KEY_POWER, read without
- * waiting; -1 for none */
+/* The power key: the first of the handheld's own input devices that has
+ * KEY_POWER, never a keyboard plugged in, read without waiting; -1 for none */
 static int power_key_open(void)
 {
 	unsigned long bits[KEY_MAX / (8 * sizeof(unsigned long)) + 1];
@@ -330,7 +332,7 @@ static int power_key_open(void)
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
 		memset(bits, 0, sizeof bits);
-		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof bits), bits) >= 0 &&
+		if (evown_fd(fd) && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof bits), bits) >= 0 &&
 		    (bits[KEY_POWER / (8 * sizeof(unsigned long))] >> (KEY_POWER % (8 * sizeof(unsigned long)))) & 1)
 			return fd;
 		close(fd);

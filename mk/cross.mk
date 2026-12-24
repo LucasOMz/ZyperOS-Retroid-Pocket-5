@@ -237,7 +237,7 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h 
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h tools/pkmotor.h diatom/port/brick_motor.h src/portpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
-                   src/fileio.h src/device/handhelds.h
+                   src/fileio.h src/device/handhelds.h src/device/evown.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -Isrc -Idiatom/src -Idiatom/include -I$(SYSROOT)/usr/include \
 	      -DZYPEROS_PROFILE=device_profile_$(DEVICE) -DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$(DEVICE) $(LDFLAGS) \
@@ -270,7 +270,7 @@ $(BUILD)/p8fx.so: $(P8FX_SRC) src/p8fx.h src/strength.h src/i18n_ids.h diatom/po
 ZYHOME_INPUT := $(shell echo $(DEVICE) | tr a-z A-Z)_IMAGE_INPUT
 $(BUILD)/zyhome: tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h \
                  src/device/$(DEVICE)_input.h $(wildcard src/device/$(ZYDEV_BACKEND)_input.h) \
-                 src/device/devinput.h src/device/evcode.h
+                 src/device/devinput.h src/device/evcode.h src/device/evown.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -Isrc \
 	      -DZYHOME_INPUT_H='"device/$(DEVICE)_input.h"' -DZYHOME_INPUT=$(ZYHOME_INPUT) \

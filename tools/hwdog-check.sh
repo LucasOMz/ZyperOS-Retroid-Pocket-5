@@ -23,7 +23,7 @@ fi
 T=$(mktemp -d "${TMPDIR:-/tmp}/hwdog-check.XXXXXX")
 pids=
 trap 'for p in $pids; do kill -9 $p 2> /dev/null; done; rm -rf "$T"' EXIT
-${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -DHWDOG_CHECK -o "$T/hwdog" \
+${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -DHWDOG_CHECK -iquote src -o "$T/hwdog" \
 	plastron/buildroot/package/hwdog/src/hwdog.c || exit 1
 # Never the computer's own heartbeat or sysrq, in any case below
 export HWDOG_BEAT="$T/no-beat" HWDOG_SYSRQ="$T/sysrq"

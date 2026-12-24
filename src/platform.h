@@ -285,7 +285,8 @@ void plat_input_flush(void);   /* required */
  * (src/device/keytext.h's keymap_text_button), and plat_text_take hands what
  * was typed since its last call to `out`: printable ASCII alone, oldest
  * first, at most cap - 1 of it, ended by a 0 (src/kbtype.h). The count; 0
- * where no keyboard reaches the launcher yet. */
+ * where no keyboard reaches the launcher. The handhelds with a pad's or a
+ * keyboard's port read both in src/device/outdev.c. */
 void plat_text(bool on);   /* optional: nothing to type with */
 int plat_text_take(char *out, int cap);   /* optional: 0, nothing typed */
 /* A let-go of `b` that a flush threw away, told by each device's flush: POWER

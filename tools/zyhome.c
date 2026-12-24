@@ -47,6 +47,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "../src/ctl.h"
+#include "../src/device/evown.h"
 #include "zychord.h"
 /* The device's table: ZYHOME_INPUT_H its header, ZYHOME_INPUT its value */
 #include ZYHOME_INPUT_H
@@ -236,6 +237,12 @@ int main(void)
 		if (strncmp(e->d_name, "event", 5)) continue;
 		snprintf(path, sizeof path, "/dev/input/%s", e->d_name);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* The handheld's own: its table's codes say nothing of a pad
+		 * plugged in (src/device/evown.h) */
+		if (!evown_fd(fd)) {
+			close(fd);
+			continue;
+		}
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
 		/* A node that sends the table's MENU, START or HOME */
 		for (i = 0; i < g_input.n_keys && !ours; i++)

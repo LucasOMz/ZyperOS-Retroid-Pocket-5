@@ -1257,7 +1257,7 @@ static void dac_full(int card)
 }
 
 /* The driver for a device, by its alias ("usb:v0BDAp8179...",
- * "sdio:c00v0296d5347"; ur_module_alias). Not waited for: SIGCHLD is
+ * "hid:b0003g0001v...", "sdio:c00v0296d5347"; ur_module_alias). Not waited for: SIGCHLD is
  * ignored, so nothing has to reap it. */
 static void load_driver(const char *alias)
 {

@@ -68,6 +68,7 @@
 #include "cardslot.h"   /* package/cardslot: the second card's files */
 #include "cfgaside.h"
 #include "device.h"
+#include "device/evown.h"   /* ZyperOS's src/: the handheld's own keys */
 #include "drive.h"
 #include "drivestat.h"
 #include "gbind.h"
@@ -762,7 +763,7 @@ static int power_open(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && (keys[KEY_POWER / 8] & (1 << (KEY_POWER % 8)))) {
+		if (evown_fd(fd) && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && (keys[KEY_POWER / 8] & (1 << (KEY_POWER % 8)))) {
 			ioctl(fd, EVIOCGRAB, 1);
 			return fd;
 		}
@@ -792,7 +793,7 @@ static int input_with(int code)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && (keys[code / 8] & (1 << (code % 8))))
+		if (evown_fd(fd) && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) >= 0 && (keys[code / 8] & (1 << (code % 8))))
 			return fd;
 		close(fd);
 	}

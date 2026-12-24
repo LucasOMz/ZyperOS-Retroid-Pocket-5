@@ -134,6 +134,7 @@
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
 #include "../safemove.h"
+#include "evown.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -945,6 +946,7 @@ static int fd_power = -1;   /* "rk805 pwrkey" */
 static int jack_fd = -1;    /* "rk817_int Headphones": the jack switch, for the settings */
 static int mute_fd = -1;    /* the FN switch's node, where RK_FN_SW names one */
 static int dbg_input;
+#include "outdev.c"        /* the pads and keyboards plugged in */
 /* The pad's sticks, where its profile has them (the R36S's): each axis
  * its profile reads, with its range and flat as the kernel gives them, told
  * to the engine (src/inengine.h), which makes their pushes buttons. The
@@ -989,10 +991,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
 		 * there while the in-game menu over a port runs: the joypad is
 		 * the menu's then */
-		if (portpad_is_copy(fd)) {
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
 			close(fd);
 			continue;
 		}
@@ -1042,6 +1046,7 @@ bool plat_input_init(void)
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
+	outdev_start();
 	return true;
 }
 
@@ -1063,6 +1068,7 @@ void plat_input_flush(void)
 	drain(fd_pad);
 	drain(fd_keys);
 	drain(fd_power);
+	outdev_flush();
 	plat_menu_forget();
 }
 
@@ -1189,12 +1195,13 @@ static void poll_fd(int fd, in_state *st)
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[3];
+	struct pollfd p[3 + OUTDEV_FDS];
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+	n += outdev_fds(p + n);
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1231,6 +1238,7 @@ void plat_input_poll(in_state *st)
 	poll_fd(fd_pad, st);
 	poll_fd(fd_keys, st);
 	poll_fd(fd_power, st);
+	outdev_poll(st);
 	plat_power_poll(st);
 	plat_menu_after(st);
 }

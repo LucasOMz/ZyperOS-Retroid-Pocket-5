@@ -40,9 +40,9 @@
 #include "stickpad.h"
 
 /* Where a press comes from: the handheld's own keys, a keyboard or desk
- * mode, a stick, and MENU's stand-in (ie_menu_as: R3 or L3 held, from the
- * pad or a keyboard) */
-enum { IE_SRC_PAD, IE_SRC_KEYS, IE_SRC_STICK_L, IE_SRC_STICK_R, IE_SRC_AS };
+ * mode, a stick, MENU's stand-in (ie_menu_as: R3 or L3 held, from the
+ * pad or a keyboard), and a pad or a keyboard plugged in (src/outpad.h) */
+enum { IE_SRC_PAD, IE_SRC_KEYS, IE_SRC_STICK_L, IE_SRC_STICK_R, IE_SRC_AS, IE_SRC_OUT };
 
 /* What the engine says, as it goes */
 typedef struct {
@@ -62,7 +62,8 @@ typedef struct {
 	bool (*take)(in_button b);
 	/* L2 and R2 together, where battery_chord: the lights show the level */
 	void (*battery)(void);
-	/* The handheld's own MENU key went down, itself and not its stand-in;
+	/* The handheld's own MENU key went down, itself and not its stand-in or
+	 * a plugged-in pad's;
 	 * NULL for nobody to tell */
 	void (*own)(void);
 
@@ -105,6 +106,9 @@ in_button ie_code(const device_profile *p, int code);
 bool ie_key(inengine *e, const ie_sink *s, int code, int value);
 /* A button from a keyboard or desk mode, down or up */
 void ie_button(inengine *e, const ie_sink *s, in_button b, bool down);
+/* The same from a pad or a keyboard plugged into the handheld (src/outpad.h):
+ * every button but POWER, which is the handheld's own key alone */
+void ie_outside(inengine *e, const ie_sink *s, in_button b, bool down);
 
 /* Whether one of the profile's sticks has the EV_ABS `code` */
 bool ie_wants_axis(const device_profile *p, int code);

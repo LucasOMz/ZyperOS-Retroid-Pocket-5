@@ -63,6 +63,7 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "evown.h"
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #endif
@@ -99,6 +100,9 @@ static int jack_fd = -1;    /* "audiocodec sunxi Audio Jack": the jack switch, f
 /* ZYPEROS_INPUT_DEBUG=1 logs raw evdev codes, so one press tells you exactly
  * which device a control arrives on. */
 static int dbg_input;
+#ifdef BRICK_HW
+#include "outdev.c"        /* the pads and keyboards plugged in */
+#endif
 
 const char *P_ROOT = "/mnt/SDCARD/ZyperOS";
 const char *P_CARD = "/mnt/SDCARD";
@@ -720,10 +724,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
 		 * there while the in-game menu over a port runs: the joypad is
 		 * the menu's then */
-		if (portpad_is_copy(fd)) {
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
 			close(fd);
 			continue;
 		}
@@ -763,6 +769,7 @@ bool plat_input_init(void)
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
+	outdev_start();
 #endif
 	return true;
 }
@@ -791,6 +798,7 @@ void plat_input_flush(void)
 			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev)
 				if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
 	}
+	outdev_flush();
 #endif
 	plat_menu_forget();
 }
@@ -826,6 +834,7 @@ void plat_input_alone(void)
 
 	for (i = 0; i < 3; i++)
 		if (fds[i] >= 0 && ioctl(fds[i], EVIOCGRAB, 1) == 0) held++;
+	outdev_alone();
 	fprintf(stderr, "input: %d of the buttons' devices held for the menu over the port\n", held);
 #endif
 }
@@ -1032,11 +1041,13 @@ static void poll_fd(int fd, in_state *st)
  * mode's and the Simulator's: every button the launcher reads has a key, so a
  * keyboard can go wherever the handheld can, out of the tutorial too
  * (docs/building.md lists them) */
+#ifndef BRICK_HW
 static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
 
-/* A keyboard's text while the on-screen keyboard is open (plat_text): SDL's
- * text events from a keyboard plugged into the handheld, kept here until
- * src/keyboard.c takes them. In desk mode the computer's keyboard is the
+/* A keyboard's text while the on-screen keyboard is open (plat_text), from
+ * SDL's text events, kept here until src/keyboard.c takes it. On the handheld
+ * outdev.c has both, as on every other one. In desk mode the computer's
+ * keyboard is the
  * handheld's buttons, so text comes from tools/desk's `type` alone
  * (src/device/desk.c), and SDL's text input stays off. */
 static bool g_text_on;
@@ -1065,15 +1076,23 @@ int plat_text_take(char *out, int cap)
 #endif
 	return kbtype_take(g_typed, &g_typed_n, out, cap);
 }
+#endif
 
 void plat_input_wait(unsigned ms)
 {
+#ifdef BRICK_HW
+	struct pollfd p[3 + OUTDEV_FDS];
+#else
 	struct pollfd p[3];
+#endif
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+#ifdef BRICK_HW
+	n += outdev_fds(p + n);
+#endif
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1136,6 +1155,10 @@ void plat_input_poll(in_state *st)
 		case SDL_QUIT:
 			st->quit_requested = true;
 			break;
+#ifndef BRICK_HW
+		/* A computer's keyboard. On the handheld one plugged in is read
+		 * by outdev.c, its text too, and SDL's own reading of it, P its
+		 * POWER, is not */
 		case SDL_TEXTINPUT:
 			if (g_text_on) kbtype_add(g_typed, (int)sizeof g_typed, &g_typed_n, e.text.text);
 			break;
@@ -1153,11 +1176,15 @@ void plat_input_poll(in_state *st)
 				                       : map_key(e.key.keysym.scancode), true);
 			}
 			break;
+#endif
 		}
 	}
 	poll_fd(fd_pad, st);
 	poll_fd(fd_keys, st);
 	poll_fd(fd_power, st);
+#ifdef BRICK_HW
+	outdev_poll(st);
+#endif
 	plat_power_poll(st);
 	plat_menu_after(st);
 }

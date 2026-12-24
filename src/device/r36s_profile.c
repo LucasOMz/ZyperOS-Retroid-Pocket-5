@@ -98,9 +98,9 @@ extern const dev_default dev_coreopts_r36s[];
 	.slot2_name = "TF2", \
 	/* ...and it is a USB host by default, as ArkOS, dArkOSRE-R36 and \
 	 * ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no Wi-Fi of its \
-	 * own) works on a plain USB-C to USB-A adapter with no question and no \
-	 * setting, and it charges from its DC port. USB pads and drives would \
-	 * need USB HID and usb-storage, which its kernel, the Pixel 2's \
+	 * own), a pad or a keyboard works on a plain USB-C to USB-A adapter with \
+	 * no question and no setting, and it charges from its DC port. USB \
+	 * drives would need usb-storage, which its kernel, the Pixel 2's \
 	 * (board/px2/linux.config), leaves out on both. Its board agrees: the \
 	 * OTG port's CC lines say "source" (test.2 fed a Mac that took the sink \
 	 * side) and nothing reads an ID pin. plastron's usbrole holds it a host \
