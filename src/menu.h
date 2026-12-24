@@ -52,7 +52,7 @@ extern const char MENU_KEY_X[];
 #define MENU_GLYPH_SIZE 40
 #define MENU_GLYPH_GAP  (DS_GRID * 3 / 2)
 /* The same with the words in **meta** and the mark DS_PAGE_SUB_MARK across:
- * the way to each handheld on Share Games' Send To (DESIGN.md 11.88) */
+ * the way to each handheld on Share Games' Send To (DESIGN.md 11.89) */
 #define MENU_GLYPH_META_MARK "\x1bg"
 bool menu_glyph_is(const char *value);         /* either of the two */
 bool menu_glyph_is_meta(const char *value);
@@ -168,7 +168,7 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
 /* A QUIET note is a caption in **meta**, a line of it high, centered as a
  * note is: in **text-dim**, or, one that WAITS, in **text-soft** with the
  * small waiting dots at its right (ds_wait_dots): "Looking for more" and
- * "3 games · 1.2 GB" under Send To's list (DESIGN.md 11.88). */
+ * "3 games · 1.2 GB" under Send To's list (DESIGN.md 11.89). */
 #define MENU_QUIET_MARK ((const char *)4)
 #define MENU_WAIT_MARK  ((const char *)5)
 #define MENU_QUIET(s)   ((menu_row){ (s), MENU_QUIET_MARK, false })

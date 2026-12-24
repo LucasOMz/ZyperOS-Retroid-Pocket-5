@@ -21,7 +21,7 @@
 enum {
 	/* A handheld with an arrow out of it at its right, and one into it at
 	 * its left, the arrow's middle on the handheld's middle row: Share
-	 * Games' Send and Receive (DESIGN.md 11.88) */
+	 * Games' Send and Receive (DESIGN.md 11.89) */
 	DS_PIXEL_SEND = UI_GLYPH_COUNT + 1, DS_PIXEL_RECEIVE,
 	DS_PIXEL_END
 };

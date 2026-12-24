@@ -3,7 +3,7 @@
 #define ZYPEROS_SHARE_H
 
 /* Share Games: games, with their covers and videos, copied from one ZyperOS
- * handheld to another (DESIGN.md 11.88), and plain files and folders the
+ * handheld to another (DESIGN.md 11.89), and plain files and folders the
  * same way (Files' Send to a Handheld). This is the engine of both ends; the
  * screens are src/share_screen.c's.
  *

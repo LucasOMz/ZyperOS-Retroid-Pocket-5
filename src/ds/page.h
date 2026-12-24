@@ -78,7 +78,7 @@ void ds_page_line(SDL_Renderer *r, const ds_page_frame *f, const ds_line_item *i
 
 /* A page's list: rows DS_PAGE_ROW apart in the body, each what it is about
  * at the left and what is known of it at the right (Share Games' games,
- * DESIGN.md 11.88). The page keeps the window; it says what is hidden in its
+ * DESIGN.md 11.89). The page keeps the window; it says what is hidden in its
  * own words (ds_page_quiet). */
 #define DS_PAGE_ROW_BAR 1000   /* a row's bar, full */
 typedef struct {

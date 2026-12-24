@@ -1703,7 +1703,7 @@ question with three answers or more stays as it is (11.18, 11.36).
   ends it at once.
 - **On a page.** The two answers are a part of their own (`ds_answers`): a
   page that ends in a question's answers has them at its foot with the same
-  slabs, the same fill and B's glyph (Share Games' offer, 11.88). The page
+  slabs, the same fill and B's glyph (Share Games' offer, 11.89). The page
   runs its own keys and is no row of the table.
 
 It is one drawer and one run: `src/ds/confirm.h` lays it out and draws it,
@@ -2981,7 +2981,7 @@ it has priority for direct volume or brightness feedback.
   **accent-ink** as far as the upload on its way. Not while its own screen is
   up. *(My pick in the File Transfer 2 lab, 2026-11-06: "A mark in the
   corner".)* Share Games' games behind the shelf have the same mark, the
-  ring as far as they all are (11.88).
+  ring as far as they all are (11.89).
 - **A download**, 30 wide, right of the USB plug, while System Update
   downloads or installs behind the screen (11.17), or a Scraper or
   Achievements run goes on behind it (11.19): an arrow down into a tray in
@@ -6376,7 +6376,7 @@ copies, connected browsers and phones, a Developer Mode SSH session, MP4's
 album covers, Sync while it works (files moving, a folder scanned, a
 pairing open, a game's start waiting on a newer save or a BIOS file: 11.83,
 said by Sync's own pass, so it ends with the work), Share Games while games
-move or this handheld asks another (11.88), and music playing
+move or this handheld asks another (11.89), and music playing
 (`idle_due`). The rule is one function,
 `long_task_busy` in src/zyperdraw.c, asked by `idle_due` for every screen
 and by the game's SETIDLE; a new job is one more thing it asks, or a
@@ -7962,7 +7962,7 @@ the tiles' style is read off a name.
 | Layout engine | `src/ds/flex.c`, `flex.h` | boxes laid out by rules (section 5, The system): `ds_flex_begin`, `ds_flex_add`, `ds_flex_solve`, `ds_flex_rect`; `check-flex` holds its rules |
 | Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (33) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
 | A row of tabs | `src/ds/tabs.c`, `tabs.h` | 11.3's tab row: `ds_tabs_draw` (the L1 and R1 glyphs, the tab on in **label**, the others in **meta** **text-dim**, the move between two), `ds_tabs_bar` (the **accent-ink** bar under the name on), `ds_tabs_turn`, `ds_tabs_p`. A row that goes round (MENU's, the in-game menu's) or one that ends at its first and last tab (Storage's cards, 11.32) |
-| Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); a list's row and the quiet line under it (`ds_page_row_draw`, `ds_page_quiet`: 11.88); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
+| Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); a list's row and the quiet line under it (`ds_page_row_draw`, `ds_page_quiet`: 11.89); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
 | A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press); its two answers alone, for a page that ends in them (`ds_answers_layout`, `ds_answers_draw`: Share Games' offer). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy), and `confirm_preview` draws one for a shot. `check-confirm` |
 | Tiles and the list | `src/ds/tiles.c`, `tiles.h` | `ds_tiles_draw`: `DS_TILES_ROW`, `DS_TILES_GRID`, `DS_TILES_LIST`. In `src/main.c`, `tiles_show` takes the style as the panel's kind (`PANEL_TILES`, `PANEL_TILES_GRID`, `PANEL_LIST`) and each tile's mark. |
 | Pixel art as a mark | `src/ds/pixel.c`, `pixel.h`; the sprites `design/pixel` → `src/pixelart.h` (`design/tools/pixelart.py`) | `ds_pixel_draw`: a sprite in whole cells, the largest whole number of the panel's pixels a cell, on whole pixels, one cell of outline round it, the palette's own colors in both themes; `DS_PIXEL_SEND`, `DS_PIXEL_RECEIVE`. A tile takes one where it takes a stroke mark, over a name on one line (**tile-pixel**, **tile-pixel-mid**, **tile-pixel-name**). |
@@ -13508,7 +13508,7 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
 
-### 11.88 Share Games
+### 11.89 Share Games
 
 *(My picks in the Share Games lab, 2026-12-16: Connections, and a game's
 details; the name Share Games; the shelf, in a pick mode; Asks on its home;

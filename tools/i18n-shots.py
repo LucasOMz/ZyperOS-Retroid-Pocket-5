@@ -849,7 +849,7 @@ for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", 
            "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
-# Share Games (src/share_screen.h, DESIGN.md 11.88), each screen with a
+# Share Games (src/share_screen.h, DESIGN.md 11.89), each screen with a
 # made-up state: its page of two tiles, Send To (looking, on a network that is
 # not Wi-Fi's, with a USB-C cable as a way, the list, the other one's own
 # network joined), asking and what comes of it, the Receive page on each way,
