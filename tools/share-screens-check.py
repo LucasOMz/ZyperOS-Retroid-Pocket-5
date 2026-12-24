@@ -18,6 +18,13 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     ("Games from Pixel 2 7F2A"), the cursor on Not Now; Right, A (Take
     Them); the page ends on "1 game is in", the files are on its card byte
     for byte, and the game is on its shelf;
+  - what the offer and the page say of games of every kind: the way and what
+    would come under the heading, a row for each that comes, a BIOS file by
+    its system ("PlayStation BIOS") and never by its file's name, the ones
+    already here counted in one line, the card's free room; how much is in of
+    how much over the rows while they move, and how many came at the end;
+  - the Share Games page: one line under its tiles, for the one in focus, and
+    Send's pill over the shelf;
   - plain files and folders (the Files app's Send to a Handheld): the
     launcher sends a folder and a file of its card (--share-send), which
     land in the other card's Received byte for byte; and it receives the
@@ -192,6 +199,101 @@ def receives(binary, tmp, rs, desk, sc, shots):
             send.stop()
 
 
+def said(w, test, what):
+    """A string drawn that `test` holds for: waited for, once a run each"""
+    ok = dw.until(lambda: any(test(d) for d in w.drawn()) or w.proc.poll() is not None)
+    check(ok and any(test(d) for d in w.drawn()), what)
+
+
+def size_text(n):
+    """A size as the launcher writes it in English (sys_menu_bytes)"""
+    return f'{(n + 999) // 1000} KB' if n < 1_000_000 else f'{(n + 500_000) // 1_000_000} MB'
+
+
+def receives_many(binary, tmp, rs, desk, sc, shots):
+    """Three games that come and their BIOS file, one that is here already
+    and one that is here in another copy: a row only for what moves"""
+    print('the launcher is offered games of every kind:')
+    a, b = tmp / 'many-there', tmp / 'many-here'
+    sc.card_a(a)
+    launcher_card(b, rs, desk)
+    here = b / 'Roms' / GBA
+    sc.put(here / 'Coral Bay.gba', 100_000)
+    sc.put(here / 'Lumen Drift.gba', 200_000, seed='lumen')
+    sc.put(here / 'Sky Tide.gba', 250_000, seed='sky-theirs')
+    disc = a / 'Roms/PlayStation/Ember Vale'
+    comes = [a / 'Roms' / GBA / f for f in FILES] + [a / 'Roms' / GBA / 'Big Harbor.gba',
+                                                     disc / 'Ember Vale.cue', disc / 'Ember Vale.bin',
+                                                     a / 'Bios/scph5501.bin']
+    total = size_text(sum(f.stat().st_size for f in comes))
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(b, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'receives-many')
+    send = None
+    try:
+        check(w.up('systems'), 'its home')
+        send = sc.Proc([str(sc.SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] +
+                       [sc.GAMES[g] for g in ('lumen', 'moss', 'ember', 'sky', 'big')] +
+                       ['bios=scph5501.bin:PlayStation'], dict(os.environ, **net))
+        check(dw.until(lambda: w.at('Games from Pixel 2 7F2A', 'Not Now') or w.proc.poll() is not None) and
+              w.proc.poll() is None, 'the offer opens, the cursor on Not Now')
+        # The two that are here are compared first: then they are counted
+        said(w, lambda d: d == '2 others are already here', 'the two that are here are one line, counted')
+        said(w, lambda d: d == f'Wi-Fi \u00b7 {total}', f'under the heading the way and what would come: Wi-Fi, {total}')
+        said(w, lambda d: d == 'PlayStation BIOS', "the BIOS file's row has its system's name")
+        said(w, lambda d: d.endswith(' free here'), "the card's free room is there")
+        drawn = w.drawn()
+        check(all(t in drawn for t in ('Moss Knight', 'Ember Vale', 'Big Harbor')), 'a row for each game that comes')
+        shot(w, shots, 'offer-many')
+        check(w.step('left', 'Games from Pixel 2 7F2A', 'Not Now') and
+              w.step('right', 'Games from Pixel 2 7F2A', 'Take Them'), 'Left stays on Not Now, Right is Take Them')
+        w.press('a')
+        check(dw.until(lambda: w.at('3 games are in') or w.proc.poll() is not None) and w.proc.poll() is None,
+              f"A: the page ends on 3 games are in ({w.state().get('screen')})")
+        said(w, lambda d: d.endswith(f'B of {total}'), f'while they moved the first row said how much of {total} was in')
+        said(w, lambda d: d == f'3 games \u00b7 {total}', 'at the end, how many came and their size')
+        shot(w, shots, 'received-many')
+        check(not any('scph5501' in d for d in w.drawn()), "the BIOS file's own name is on no screen")
+        check(w.step('b', 'systems'), 'B: the home again')
+    finally:
+        stop(w, sock)
+        if send:
+            send.stop()
+
+
+def page(binary, tmp, rs, desk, sc, shots):
+    print('the Share Games page, and the shelf in pick mode:')
+    a = tmp / 'page'
+    launcher_card(a, rs, desk)
+    sc.put(a / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'page')
+    try:
+        ok = w.up('systems') and w.press('menu')
+        check(ok and dw.until(lambda: w.state().get('screen', 'systems') != 'systems' or w.proc.poll() is not None),
+              'its home, and MENU')
+        for _ in range(6):
+            if w.at('Connections'):
+                break
+            was = w.state().get('screen')
+            w.press('r1')
+            dw.until(lambda: w.state().get('screen') != was or w.proc.poll() is not None)
+        check(w.to('down', 'Share Games', 'Connections', most=16) and w.step('a', 'Share Games', 'Send'),
+              'Connections, Share Games: the cursor on Send')
+        said(w, lambda d: d == 'Pick games to send', 'one line under the tiles, what Send does')
+        check('Wait for the other handheld' not in w.drawn(), "and not Receive's")
+        check(w.step('right', 'Share Games', 'Receive'), 'Right: Receive')
+        said(w, lambda d: d == 'Wait for the other handheld', "the line is Receive's")
+        shot(w, shots, 'page-receive')
+        check(w.step('left', 'Share Games', 'Send') and w.step('a', 'systems'), 'A on Send: the shelves, to pick on')
+        check(w.to('right', 'GBA', 'systems', most=24) and w.step('a', 'games', 'Coral Bay'), "the game's shelf")
+        w.press('y')
+        said(w, lambda d: d == '1 picked \u00b7 100 KB', 'Y picks it: the pill counts it')
+        said(w, lambda d: d == 'Unpick', "A's word beside its name is Unpick")
+        shot(w, shots, 'pick')
+    finally:
+        stop(w, sock)
+
+
 ITEMS = ('Trip/a.png', 'Trip/Day 2/b.png', 'notes.txt')
 
 
@@ -297,6 +399,8 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-share-screens-'))
     sends(binary, tmp, rs, desk, sc, shots)
     receives(binary, tmp, rs, desk, sc, shots)
+    receives_many(binary, tmp, rs, desk, sc, shots)
+    page(binary, tmp, rs, desk, sc, shots)
     sends_files(binary, tmp, rs, desk, sc, shots)
     receives_files(binary, tmp, rs, desk, sc, shots)
     if fails:

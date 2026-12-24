@@ -42,11 +42,12 @@ LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko")
 QUESTIONS = 58
 LINE = re.compile(r"confirm-fit: (\S+) (\S+) side=(\d) small=(\d) meta=(\d) lines=(\d+) scroll=(\d) "
                   r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+)")
-# A question that lists what it asks about (src/ds/confirm.h's rows): its
-# rows' room, what the rows themselves take, the room between them and the
-# answers, and the panel's height of what the screen gives it
-ROWS = re.compile(r"confirm-rows: (\S+) (\S+) side=(\d) whole=(\d) rows=(\d+) each=(\d+) gap=(-?\d+) "
-                  r"h=(\d+) of=(\d+)")
+# A page that ends in the same two answers (src/ds/confirm.h's
+# ds_answers): Share Games' offer with the most it lists. The answers side by
+# side and whole, the foot of what it lists, the rule, the answers' top and
+# foot, and the top of the keys under them
+PAGE = re.compile(r"answers-page: (\S+) (\S+) side=(\d) whole=(\d) rows=(\d+) rule=(\d+) top=(\d+) "
+                  r"foot=(\d+) keys=(\d+)")
 
 
 def lay(device, tmp, item=None):
@@ -66,10 +67,10 @@ def lay(device, tmp, item=None):
         code, name, *v = m.groups()
         rows[(code, name)] = dict(zip(("side", "small", "meta", "lines", "scroll", "whole", "heading",
                                        "rule", "w", "h"), map(int, v)))
-    r.listed = {}
-    for m in ROWS.finditer(r.stdout):
+    r.pages = {}
+    for m in PAGE.finditer(r.stdout):
         code, name, *v = m.groups()
-        r.listed[(code, name)] = dict(zip(("side", "whole", "rows", "each", "gap", "h", "of"), map(int, v)))
+        r.pages[(code, name)] = dict(zip(("side", "whole", "rows", "rule", "top", "foot", "keys"), map(int, v)))
     return r, rows
 
 
@@ -120,16 +121,15 @@ def main():
                     code, "%d lines%s" % (most["lines"], " (meta)" if most["meta"] else "") if most else "-",
                     ", ".join(sorted(worst)[:3]), ", ".join(meta) or "none",
                     ", ".join(sorted(n for n, v in mine.items() if v["small"])) or "none"))
-            # The question that lists what it asks about (Share Games' offer
-            # with the most rows it shows): its rows whole between the heading
-            # and the answers, which follow them at once, side by side, on a
-            # panel no taller than the screen gives
+            # The page that ends in the two answers (Share Games' offer with
+            # the most it lists): what it lists, the rule, the answers side by
+            # side and the keys, one under the other and none over another
             for code in LANGS:
-                v = r.listed.get((code, "share-offer"))
+                v = r.pages.get((code, "share-offer"))
                 if not v:
-                    fails.append("%s %s: the question with rows was not laid out" % (device, code))
-                elif not v["side"] or not v["whole"] or v["gap"] or v["rows"] < v["each"] or v["h"] > v["of"]:
-                    fails.append("%s %s share-offer: its rows do not fit between the heading and the answers: %s"
+                    fails.append("%s %s: the offer's page was not laid out" % (device, code))
+                elif not v["side"] or not v["whole"] or not v["rows"] <= v["rule"] < v["top"] < v["foot"] < v["keys"]:
+                    fails.append("%s %s share-offer: its rows, its answers and its keys do not fit the page: %s"
                                  % (device, code, v))
             gd = rows.get(("de", "game-delete"))
             if gd:
