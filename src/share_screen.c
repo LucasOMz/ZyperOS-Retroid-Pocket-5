@@ -3117,7 +3117,7 @@ bool share_pick_home_keys(app *a)
 		if (P.n) {
 			char words[256];
 
-			cq_text(CQ_SHARE_LEAVE, words, sizeof words, P.n);
+			cq_text(CQ_SHARE_LEAVE, words, sizeof words);
 			if (!confirm_ask(a, CQ_SHARE_LEAVE, words)) {
 				redraw_now();
 				return true;

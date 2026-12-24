@@ -13588,9 +13588,9 @@ the Screenshots shelf, whose X is Delete, it plays **deny**.
   foot has **A** Pick first, as it has A out of pick mode.
 - START opens Send To; with nothing picked it plays **deny**. B on the home
   leaves pick mode, at once with nothing picked, else asked first in 11.3's
-  form: heading **Stop Picking**, "Leave without sending? Your picks are
-  forgotten." ("Your pick is forgotten." for one), **Keep Picking** on the
-  left with the cursor on it and B's glyph in it, and **Leave**, in no
+  form: heading **Stop Picking**, "Nothing is sent. Only the ticks go, your
+  games stay." (one sentence for one pick and for many), **Keep Picking** on the
+  left with the cursor on it and B's glyph in it, and **Stop**, in no
   warning, since every game is still on its shelf. On a shelf B goes back to the
   home as ever, the picks kept, so games of several systems go in one send.
 - One send takes 48 games (`SHARE_GAMES`, the offer's list): the next pick

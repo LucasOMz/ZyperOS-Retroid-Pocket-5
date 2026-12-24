@@ -212,17 +212,16 @@ note = The heading of the question B brings on the home while games are picked t
 en = Stop Picking
 
 [share.pick_stop_ask]
-note = Under share.pick_stop: the picks are the games ticked to send, which stay on the handheld and only lose their tick. The first form is for one game picked; neither says how many.
-en.one = Leave without sending? Your pick is forgotten.
-en.other = Leave without sending? Your picks are forgotten.
+note = Under share.pick_stop, for one game ticked and for many: nothing was sent, the games stay on the handheld and only lose their tick. Where the language has no plain word for the tick on a game's cover, its word for a selection. Two short sentences.
+en = Nothing is sent. Only the ticks go, your games stay.
 
 [share.pick_keep]
 note = The safe answer of share.pick_stop, which B gives: back to picking, the picks as they were. Title Case.
 en = Keep Picking
 
 [share.pick_leave]
-note = The other answer of share.pick_stop: picking ends, nothing is sent. Title Case, one word if the language allows.
-en = Leave
+note = The other answer of share.pick_stop: picking ends, nothing is sent. The verb of the heading again ("Stop Picking"), alone. Title Case, one word if the language allows.
+en = Stop
 
 [share.pick_not_this]
 note = Said when the player picks something that cannot be sent and is neither a port nor a game: a folder, what MP4 plays, Splore's entry. One sentence.
