@@ -498,6 +498,8 @@ def plain_cases(base):
             ('the emulators', ['item\tcard\tEmulators\tfolder', f('card', 'Emulators/x')]),
             ("the developer's folder", ['item\tcard\tDeveloper\tfolder', f('card', 'Developer/x')]),
             ('Save States', ['item\tcard\tSave States\tfolder', f('card', 'Save States/x')]),
+            ('the launcher by the second card', ['item\tcard2\tZyperOS\tfolder', f('card2', 'ZyperOS/zyperos.elf')]),
+            ("an app's folder on the second card", ['item\tcard2\tapps/files\tfolder', f('card2', 'apps/files/app.bin')]),
             ('the user data', ['item\tcard\t.userdata/shared\tfolder', f('card', '.userdata/shared/x')]),
             ("the states' root", ['item\tstates\tNES\tfolder', f('states', 'NES/x.state')]),
             ('Received named as a root', ['item\treceived\tx.txt\tfile', f('received', 'x.txt')]),
@@ -672,6 +674,14 @@ def plain_cases(base):
     a, b, serve, env = pair(base, 'one', [], fill=lambda a, b: put(a2 / 'roms/psx/Crash Site.chd', 80_000), send=False)
     got = refused(env, a, f'card2={a2}', f'path={a2}')
     check(got == 'place', f"the second card's top is no item: {got}")
+    for what, rel in (
+            ('the launcher', 'ZyperOS'), ('the launcher, in small letters', 'zyperos'),
+            ("an app's own folder", 'Apps/files/data'), ('the user data', '.userdata/shared'),
+            ('the emulators', 'Emulators/drastic'), ("the developer's folder", 'Developer'),
+            ('Save States', 'Save States/NES')):
+        put(a2 / rel / 'x.txt', 50)
+        got = refused(env, a, f'card2={a2}', f'path={a2}/{rel}')
+        check(got == 'place', f'{what} of a second card is no place it sends from either: {got}')
     send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', f'card2={a2}', f'path={a2}/roms/psx'], env)
     rows = items_of(asked(serve) or [])
     check(rows.get('psx') == ('new', 80_000, 'received'), f"with none in the other, it goes to Received: {rows}")

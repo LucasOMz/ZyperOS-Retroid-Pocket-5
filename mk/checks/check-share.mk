@@ -16,8 +16,8 @@ CHECKS += check-share
 #| Now, a send stopped halfway into its second file counting the first one's bytes alone from the moment
 #| it says its end, names in the ten languages and with `%`, `+`, `#`, `&`, an empty file, 1024 files in one
 #| offer and 1025 or 49 items refused before it, the second card to the other's or to `Received/`;
-#| what is never sent from (ZyperOS, Apps, the user data and states, Emulators, Developer, dot
-#| folders, `..`, a link, off the card) refused by the sender and, in a list forged by the check's
+#| what is never sent from (ZyperOS, Apps, the user data and states, Emulators, Developer, on either
+#| card, dot folders, `..`, a link, off the card) refused by the sender and, in a list forged by the check's
 #| own client, by the receiver whole (400); a name is plain bytes, never an escape (`100%.gba`,
 #| `a%20b`, `50%25` and `gamelist%2exml` land under exactly those names, and a link that would
 #| decode to another names no file of the share), one as long as a card keeps goes and a path too
