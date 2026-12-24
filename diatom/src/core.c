@@ -909,15 +909,34 @@ static bool one_game_per_load(const diatom_core *c)
 	                           !strcmp(si.library_name, "Flycast"));
 }
 
+/* The core put down and its library closed. Its option table goes first: it
+ * borrows the library's strings. */
+static void close_library(diatom_core *c)
+{
+	if (c->initialized) {
+		c->deinit();
+		c->initialized = false;
+	}
+	diatom_options_forget(c);
+	dlclose(c->handle);
+	c->handle = NULL;
+}
+
 /* A game whose core could not get its frames shown on Vulkan is loaded once
  * more. The core asks whether Vulkan works here as it loads, hears no
  * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again
  * in between, as between two games on the GPU (diatom_core_stop). Not for a
- * core that must also be unloaded: only the registry opens a core again. */
+ * core that must also be unloaded: only the registry opens a core again. That
+ * core is closed here, as after a game: ParaLLEl N64 keeps a dead emulator
+ * from a ROM it refused, and its next game would start on it. */
 bool diatom_core_start(diatom_core *c, const char *rom_path)
 {
 	if (core_start_once(c, rom_path)) return true;
-	if (!diatom_hw_vulkan_failed() || one_game_per_load(c)) return false;
+	if (one_game_per_load(c)) {
+		close_library(c);
+		return false;
+	}
+	if (!diatom_hw_vulkan_failed()) return false;
 	fprintf(stderr, "diatom: the game loads again, on OpenGL ES\n");
 	if (c->initialized) {
 		c->deinit();
@@ -957,17 +976,8 @@ void diatom_core_stop(diatom_core *c)
 		 * ends, and both N64 cores do (hw.c) */
 		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
-		 * unloaded; the registry opens it again for its next game. Its
-		 * option table goes first: it borrows the library's strings. */
-		if (one_game_per_load(c)) {
-			if (c->initialized) {
-				c->deinit();
-				c->initialized = false;
-			}
-			diatom_options_forget(c);
-			dlclose(c->handle);
-			c->handle = NULL;
-		}
+		 * unloaded; the registry opens it again for its next game */
+		if (one_game_per_load(c)) close_library(c);
 	}
 	/* Last, once the core has unloaded its game and, if it is put down,
 	 * ended too: nothing of it reads the staged file after this. */
