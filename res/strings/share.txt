@@ -100,6 +100,15 @@ ko = 받기
 [share.receive_wait]
 note = Under the two tiles of the Share Games page while Receive is in focus: what it does. Under Send the same place says "Pick games to send" (share.pick_none). No period.
 en = Wait for the other handheld
+zh-Hans = 等待另一台掌机
+es = Espera a la otra consola
+pt-BR = Espere o outro portátil
+fr = Attendez l'autre console
+de = Warte auf das andere Handheld
+ja = もう一台を待ちます
+it = Aspetta l'altra console
+vi = Chờ máy kia
+ko = 다른 기기를 기다리세요
 
 [share.pick_none]
 note = The pill over the shelf in pick mode while no game is picked, and the line under the tiles of the Share Games page while Send is in focus: what to do. No period.
@@ -383,6 +392,15 @@ ko = USB-C 케이블
 [share.way_size]
 note = Under the heading of the offer: the way the games come (first %s, "Wi-Fi", "USB-C cable") and how much would come (second %s, "1.1 GB"). No period.
 en = %s · %s
+zh-Hans = %s · %s
+es = %s · %s
+pt-BR = %s · %s
+fr = %s · %s
+de = %s · %s
+ja = %s · %s
+it = %s · %s
+vi = %s · %s
+ko = %s · %s
 
 [share.games_size]
 note = How many games (%d) and their size together (%s, "1.2 GB"): under Send To's list and on the Asking page. No period.
@@ -641,6 +659,20 @@ ko = %s에서 보낸 게임
 note = One quiet line under the rows of the offer and of the receiver's page while games move: how many of the games offered (%d) are not sent, since this handheld has them already, the same or another copy. "Others" are games, or files and folders. No period.
 en.one = %d other is already here
 en.other = %d others are already here
+zh-Hans = 另有 %d 项本机已有
+es.one = %d más ya está aquí
+es.other = %d más ya están aquí
+pt-BR.one = Mais %d já está aqui
+pt-BR.other = Mais %d já estão aqui
+fr.one = %d autre est déjà ici
+fr.other = %d autres sont déjà ici
+de.one = %d weiteres ist schon hier
+de.other = %d weitere sind schon hier
+ja = ほか %d 件はこちらにあり
+it.one = %d altro è già qui
+it.other = %d altri sono già qui
+vi = %d mục khác đã có sẵn
+ko = 다른 %d개는 이미 있음
 
 [share.checking]
 note = A game's value in the offer while both handhelds compare their copies of it. Starts with a capital. Short.
@@ -684,6 +716,15 @@ ko = 받을 수 없음
 [share.bios_of]
 note = A row of the offer and of the page while games move: the BIOS file of a system that goes along, by the system's name (%s, "PlayStation"). BIOS is a name. No period.
 en = %s BIOS
+zh-Hans = %s BIOS
+es = BIOS de %s
+pt-BR = BIOS de %s
+fr = BIOS de %s
+de = %s-BIOS
+ja = %s の BIOS
+it = BIOS di %s
+vi = BIOS %s
+ko = %s BIOS
 
 [share.and_more]
 note = Under the rows of the offer and of the page while games move, when there are more than fit: how many more (%d). It can be followed by " · " and share.already_here_n.
@@ -707,10 +748,28 @@ ko = 외 %d개
 [share.free_here]
 note = Under the offer's rows, after a card's mark: the room on this handheld's card (%s, "9.8 GB"). No period.
 en = %s free here
+zh-Hans = 本机可用 %s
+es = %s libres aquí
+pt-BR = %s livres aqui
+fr = %s libres ici
+de = %s frei hier
+ja = こちらの空き %s
+it = %s liberi qui
+vi = máy này còn trống %s
+ko = 남은 공간 %s
 
 [share.card_free]
 note = The value of the offer's Card row on a handheld with two cards: the card the games go to (first %s, "System Card" or "Second Card") and the room on it (second %s, "9.8 GB"). No period.
 en = %s · %s free
+zh-Hans = %s · 可用 %s
+es = %s · %s libres
+pt-BR = %s · %s livres
+fr = %s · %s libres
+de = %s · %s frei
+ja = %s · 空き %s
+it = %s · %s liberi
+vi = %s · %s trống
+ko = %s · %s 남음
 
 [share.not_now]
 note = The offer's first answer, where the cursor starts: the games do not come. Title Case.
@@ -813,6 +872,20 @@ ko = %s 기다리는 중
 note = The same line on the sender's page: how many of the games (%d) are not sent, since the other handheld has them already. No period.
 en.one = %d other is already there
 en.other = %d others are already there
+zh-Hans = 另有 %d 项对方已有
+es.one = %d más ya está allí
+es.other = %d más ya están allí
+pt-BR.one = Mais %d já está lá
+pt-BR.other = Mais %d já estão lá
+fr.one = %d autre est déjà là-bas
+fr.other = %d autres sont déjà là-bas
+de.one = %d weiteres ist schon dort
+de.other = %d weitere sind schon dort
+ja = ほか %d 件は相手にあり
+it.one = %d altro è già lì
+it.other = %d altri sono già lì
+vi = Máy kia đã có %d mục khác
+ko = 다른 %d개는 상대에 있음
 
 [share.stayed]
 note = A game's value after a send that was stopped: this game was not sent. One word, starts with a capital.
@@ -843,6 +916,15 @@ ko = %s MB/s
 [share.of]
 note = The first row of the page while games move, over the bar for them all: how much is in (first %s, "766 MB") of how much comes (second %s, "1.1 GB"). No period.
 en = %s of %s
+zh-Hans = %s / %s
+es = %s de %s
+pt-BR = %s de %s
+fr = %s sur %s
+de = %s von %s
+ja = %s / %s
+it = %s di %s
+vi = %s / %s
+ko = %s / %s
 
 [share.held_sender]
 note = The line over the button hints on the sender while the other handheld is out of reach. Two short sentences.
