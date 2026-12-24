@@ -146,11 +146,12 @@ int main(void)
 	{
 		char one[256], many[256];
 
-		cq_text(CQ_SHARE_LEAVE, one, sizeof one, 1);
-		cq_text(CQ_SHARE_LEAVE, many, sizeof many, 3);
+		/* One sentence for one pick and for many: it counts nothing */
+		cq_text(CQ_SHARE_LEAVE, one, sizeof one);
+		snprintf(many, sizeof many, "%s", T(S_SHARE_PICK_STOP_ASK));
 		check(cq_of(CQ_SHARE_LEAVE)->left == S_SHARE_PICK_KEEP && cq_of(CQ_SHARE_LEAVE)->right == S_SHARE_PICK_LEAVE &&
-		      !(cq_of(CQ_SHARE_LEAVE)->flags & (CQ_LOSES | CQ_B_NONE)) && strcmp(one, many) != 0,
-		      "leaving the picks: Keep Picking, Leave, B Keep Picking", NULL);
+		      !(cq_of(CQ_SHARE_LEAVE)->flags & (CQ_LOSES | CQ_B_NONE | CQ_COUNTED)) && !strcmp(one, many) && !strchr(one, '%'),
+		      "leaving the picks: Keep Picking, Stop, B Keep Picking, one sentence whatever the count", NULL);
 	}
 	/* Report a Bug over a phone's tethering: A sends (the cursor on Send
 	 * Logs), B is Not Now, nothing lost either way */

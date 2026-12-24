@@ -393,12 +393,12 @@ def page(binary, tmp, rs, desk, sc, shots):
         # B on the home asks while something is picked
         check(w.step('b', 'systems'), 'B: the home, the pick kept')
         check(w.step('b', 'Stop Picking', 'Keep Picking'), 'B there asks, on Keep Picking')
-        said(w, lambda d: d.startswith('Leave without sending?'), 'and says what is lost')
+        said(w, lambda d: d == 'Nothing is sent. Only the ticks go, your games stay.', 'and says that only the ticks go')
         shot(w, shots, 'stop-picking')
         check(w.step('b', 'systems') and w.step('start', 'Send To'), 'B keeps the pick: START still sends it')
         check(w.step('b', 'systems'), 'B: the home again')
-        check(w.step('b', 'Stop Picking', 'Keep Picking') and w.step('right', 'Stop Picking', 'Leave') and
-              w.step('a', 'systems'), 'Leave: the home')
+        check(w.step('b', 'Stop Picking', 'Keep Picking') and w.step('right', 'Stop Picking', 'Stop') and
+              w.step('a', 'systems'), 'Stop: the home')
         w.press('b')
         for _ in range(3):
             w.state()
