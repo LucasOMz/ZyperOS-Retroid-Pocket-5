@@ -1085,6 +1085,15 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   eighths (the mouth shuts as the tongue goes in), a pant is the tongue a
   cell lower, a blink is one shut frame, a landing one frame squashed 6%,
   and a hop or a breath moves him by whole cells.
+- **Shut**: a shut eye is an arch, four cells of ink with its two ends a
+  cell down (three cells under 30 across), so a blink and a sleeping eye
+  look content and never frown under his brows. A mouth all the way shut,
+  asleep or with the tongue in, is a small smile where his open mouth is: a
+  row of cells with its two ends a cell up, seven wide on a head 33 across
+  and as wide as his size on others. His head keeps its tilt asleep.
+  *(My picks in the sleep face lab, 2026-12-24. It was a straight line
+  across the beard, which read as a stern mouth, and a dash with its outer
+  end up.)*
 - **Try It's hero**: the side view on cells of 3.2 units with the cell round
   him. Each leg steps in its own time: a walk is a dog's, a hind paw, the
   fore paw of its side, then the other side's two, a quarter of a step
@@ -1094,10 +1103,12 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   so the site's row of tips goes by under his paws. Lying down, his back legs go back, behind his tail. Crawling, each
   leg reaches on past where lying puts it and back, so he stays on his
   belly. His secret's poses (11.74) are new shapes on the same cells, never
-  a picture turned or stretched: asleep, his head on his paws with his eyes
-  a dash (three cells of ink stamped on the row through the eye, as the
-  head's shut eye is), then curled up in a round loaf with his tail tucked
-  and his haunch drawn in the cap's grey; the play bow, his fore legs bent
+  a picture turned or stretched: asleep, his head on his paws with his eye
+  a bowl (four cells of ink stamped at the eye, two on its row and the two
+  ends a cell up) and no mouth, which his beard hides from the side, then
+  curled up in a round loaf with his tail tucked, his haunch drawn in the
+  cap's grey and his chest behind his beard, so no ground shows between its
+  tufts and his body; the play bow, his fore legs bent
   at the elbow (a leg's lower part turns about its knee), standing on his
   lowest paw, with a yawn (his jaw dropped open over the beard, the tongue
   in it); his hind legs stretched back; his cape, a cloth from his

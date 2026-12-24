@@ -214,6 +214,7 @@ def arc_point(cx, cy, rx, ry, a):
 MOUTH_Y = 44.0                 # the mouth's top line, which it shuts onto
 MOUTH_SHUT = 0.9
 MOUTH_DEPTH = 34.0             # the open mouth, below its top line
+SMILE_Y = 50.0                 # the shut mouth's smile, the cell its middle is in
 EAR_FOLD = (-50.0, -100.0)
 EYE = (32.0, -22.0)            # the right eye's middle; the left's is its mirror
 
@@ -260,6 +261,7 @@ def c_header():
              ("VX", VX), ("VY", VY), ("VW", VW), ("ZCX", ZCX), ("ZCY", ZCY), ("ZH", ZH),
              ("TILT", TILT), ("BROW_LIFT", BROW_LIFT), ("TONGUE_Y0", TONGUE_Y0),
              ("TONGUE_X", 12.0), ("MOUTH_Y", MOUTH_Y), ("MOUTH_SHUT", MOUTH_SHUT),
+             ("SMILE_Y", SMILE_Y),
              ("EAR_FOLD_X", EAR_FOLD[0]), ("EAR_FOLD_Y", EAR_FOLD[1]),
              ("EYE_X", EYE[0]), ("EYE_Y", EYE[1]), ("SQUASH", SQUASH))] + [
          "/* Where the tongue hangs, ZS_TONGUE_X, is head()'s; and its mouth, as",
@@ -296,10 +298,14 @@ def hexf(rgb):
 # sampled: each is stamped, 2 cells wide and 3 tall with a light cell at its
 # top left from n 30, 2 x 2 under it, where the sampled eye is, a little out
 # and up, and moved off the nose or the mouth when it would touch one along a
-# side. A shut eye is a dash of 3 cells, its outer end a cell up (2 cells under
-# n 30). A mouth thinner than a cell, shut or nearly, is not sampled either: its
-# lower edge is drawn corner to corner as a joined line of cells. Then a cell
-# of OUT round him on the four sides.
+# side. A shut eye is an arch, its ends a cell down: 4 cells from n 30, 3 under
+# it. A mouth thinner than a cell is not sampled either. All the way shut
+# (asleep, or the tongue in) it is a small smile, stamped: a row of cells with
+# its two ends a cell up, as wide as his size (3 cells of every 32 across,
+# each side of its middle: 7 wide at n 33), its middle in the cell SMILE_Y
+# under his head's origin. Nearly shut, the tongue
+# on its way in, its lower edge is drawn corner to corner as a joined line of
+# cells. Then a cell of OUT round him on the four sides.
 #
 # His pose on the grid: `tilt` degrees, `tongue` 0 to 1 out, `tdx` the tongue
 # sideways in units, `ears` degrees, `mouth` 0 to 1 shut (asleep), `squash` his
@@ -437,7 +443,18 @@ def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
     def at(x, y):
         return 0 <= y < h and 0 <= x < w
 
-    if mline:
+    if mline and shutby >= 1:
+        r = math.radians(tilt)
+        mx, my = -SMILE_Y * math.sin(r), SMILE_Y * math.cos(r)
+        if sq != 1:
+            mx, my = xf(mx, my)
+        mx, my = math.floor((mx - VX) / u - i0), math.floor((my - VY) / u - j0)
+        half = max(1, jround(n * 3 / 32))
+        for dx in range(-half, half + 1):
+            x, y = mx + dx, my + (0 if abs(dx) == half else 1)
+            if at(x, y) and g[y][x] and g[y][x] != "tongue":
+                g[y][x] = "ink"
+    elif mline:
         path = [(math.floor((x - VX) / u - i0), math.floor((y - VY) / u - j0))
                 for x, y in mline[1:] + mline[:1]]
         for (x, y), (x1, y1) in zip(path, path[1:]):
@@ -471,11 +488,10 @@ def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
         cy = (ey - VY) / u - j0 - .6
         if shut:
             y = jround(cy)
-            x0 = jround(cx - (1.5 if big else 1))
-            for x in range(x0, x0 + (3 if big else 2)):
-                put(x, y, "ink")
-            if big:
-                put(x0 + (0 if side < 0 else 2), y - 1, "ink")
+            wd = 4 if big else 3
+            x0 = jround(cx - wd / 2)
+            for x in range(x0, x0 + wd):
+                put(x, y if x in (x0, x0 + wd - 1) else y - 1, "ink")
             continue
         x0, y0 = jround(cx - 1), jround(cy - (1.5 if big else 1))
         eh = 3 if big else 2

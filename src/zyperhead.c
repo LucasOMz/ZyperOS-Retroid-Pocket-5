@@ -205,7 +205,24 @@ static void set(zy_frame *f, int x, int y, uint8_t c)
 	if (at(f, x, y)) f->c[y][x] = c;
 }
 
-/* A shut mouth, its lower edge corner to corner, as a joined line of cells */
+/* A mouth all the way shut, asleep or the tongue in: a small smile, a row of
+ * cells with its two ends a cell up, as wide as his size, its middle in the
+ * cell (x, y) */
+static void mouth_smile(zy_frame *f, int n, int x, int y)
+{
+	const int k = (int)jround(n * 3 / 32.0), half = k > 1 ? k : 1;
+	int dx;
+
+	for (dx = -half; dx <= half; dx++) {
+		const int cx = x + dx, cy = y + (abs(dx) == half ? 0 : 1);
+		const uint8_t c = at(f, cx, cy);
+
+		if (c && c != ZY_TONGUE) f->c[cy][cx] = ZY_INK;
+	}
+}
+
+/* A mouth nearly shut, its lower edge corner to corner, as a joined line of
+ * cells */
 static void mouth_line(zy_frame *f, const shape *m, double u)
 {
 	int k;
@@ -358,7 +375,17 @@ bool zy_head(int n, const zy_look *o, zy_frame *f)
 			}
 		}
 	}
-	if (mline) mouth_line(f, mline, u);
+	if (mline && shutby >= 1.0) {
+		double mx = -ZS_SMILE_Y * sin(rad(o->tilt)), my = ZS_SMILE_Y * cos(rad(o->tilt));
+
+		if (sq != 1.0) {
+			mx = ZS_ZCX + (mx - ZS_ZCX) * wide;
+			my = chin + (my - chin) * sq;
+		}
+		mouth_smile(f, n, (int)floor((mx - ZS_VX) / u - f->i0), (int)floor((my - ZS_VY) / u - f->j0));
+	} else if (mline) {
+		mouth_line(f, mline, u);
+	}
 
 	/* The eyes, stamped where the sampled eye is, a little out and up */
 	for (side = -1; side <= 1; side += 2) {
@@ -373,11 +400,11 @@ bool zy_head(int n, const zy_look *o, zy_frame *f)
 		cx = (ex - ZS_VX) / u - f->i0 + side * 0.7;
 		cy = (ey - ZS_VY) / u - f->j0 - 0.6;
 		if (o->shut) {
-			const int y = (int)jround(cy), x0 = (int)jround(cx - (big ? 1.5 : 1.0));
+			/* an arch, its two ends a cell down */
+			const int wd = big ? 4 : 3, y = (int)jround(cy), x0 = (int)jround(cx - wd / 2.0);
 			int x;
 
-			for (x = x0; x < x0 + (big ? 3 : 2); x++) set(f, x, y, ZY_INK);
-			if (big) set(f, x0 + (side < 0 ? 0 : 2), y - 1, ZY_INK);
+			for (x = x0; x < x0 + wd; x++) set(f, x, x == x0 || x == x0 + wd - 1 ? y : y - 1, ZY_INK);
 		} else {
 			static const int fit[6][2] = { { 0, 0 }, { 1, 0 }, { 0, -1 }, { 1, -1 }, { 0, 1 }, { 1, 1 } };
 			const int eh = big ? 3 : 2;
