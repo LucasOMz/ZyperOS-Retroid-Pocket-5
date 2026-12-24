@@ -670,6 +670,26 @@ def plain_cases(base):
             check(got == 'place', f'{rel} by its own path is no place it sends from: {got}')
         serve.stop()
 
+    print('a name the card finds and its folder does not list:')
+    # A disk that ignores capitals, as a card does, opens "trip photos" as
+    # Trip Photos; the names its rules go by are the ones it lists
+    a, b, serve, env = pair(base, 'listed', [], fill=lambda a, b: stuff_a(a), send=False)
+    if (a / 'trip photos').exists():
+        for what, rel in (('the first name', 'trip photos'), ('a later one', 'Trip Photos/DAY 1'),
+                          ('one on the way', 'Trip Photos/DAY 1/a.png'), ('a file', 'NOTES.txt'),
+                          ("a root's", 'music/Night Drive'), ("an app's folder", 'apps/files')):
+            got = refused(env, a, *paths(rel))
+            check(got == 'place', f'{what} in other capitals than the list has, {rel}, is not there: {got}')
+        # What a card of FAT or exFAT does with a dot at a name's end; here
+        # only a disk that does the same can show it
+        put(a / 'Dotted/x.txt', 10)
+        if (a / 'Dotted.').exists():
+            got = refused(env, a, *paths('Dotted.'))
+            check(got == 'place', f'a dot at its end that the list does not have: {got}')
+    else:
+        print('     (this disk tells capitals apart: not shown here)')
+    serve.stop()
+
     print('a list no sender makes:')
     a, b, serve, env = pair(base, 'forged', [], fill=plain, send=False)
     before = quiet(b)
