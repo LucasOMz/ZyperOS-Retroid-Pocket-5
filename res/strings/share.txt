@@ -210,18 +210,54 @@ ko = 한 번에 최대 %d개까지 보낼 수 있어요.
 [share.pick_stop]
 note = The heading of the question B brings on the home while games are picked to send and nothing has gone yet: leaving the picking. The action, in Title Case, never a question.
 en = Stop Picking
+zh-Hans = 停止选择
+es = Parar de marcar
+pt-BR = Parar de marcar
+fr = Arrêter de cocher
+de = Auswahl beenden
+ja = 選ぶのをやめる
+it = Smetti di scegliere
+vi = Dừng chọn
+ko = 그만 고르기
 
 [share.pick_stop_ask]
 note = Under share.pick_stop, for one game ticked and for many: nothing was sent, the games stay on the handheld and only lose their tick. Where the language has no plain word for the tick on a game's cover, its word for a selection. Two short sentences.
 en = Nothing is sent. Only the ticks go, your games stay.
+zh-Hans = 不会发送任何内容。只取消勾选，游戏会保留。
+es = No se envía nada. Solo se van las marcas, no tus juegos.
+pt-BR = Nada é enviado. Só as marcas saem, seus jogos ficam.
+fr = Rien n'est envoyé. Seules les coches partent, pas vos jeux.
+de = Nichts wird gesendet. Nur die Häkchen gehen, Spiele bleiben.
+ja = 何も送られません。チェックが外れるだけで、ゲームは残ります。
+it = Non si invia nulla. Via solo le spunte, i giochi restano.
+vi = Không gửi gì cả. Chỉ bỏ dấu chọn, trò chơi vẫn còn.
+ko = 보내는 건 없어요. 선택만 풀리고 게임은 남아요.
 
 [share.pick_keep]
 note = The safe answer of share.pick_stop, which B gives: back to picking, the picks as they were. Title Case.
 en = Keep Picking
+zh-Hans = 继续选择
+es = Seguir marcando
+pt-BR = Continuar marcando
+fr = Continuer à cocher
+de = Weiter wählen
+ja = 選び続ける
+it = Continua a scegliere
+vi = Chọn tiếp
+ko = 계속 고르기
 
 [share.pick_leave]
 note = The other answer of share.pick_stop: picking ends, nothing is sent. The verb of the heading again ("Stop Picking"), alone. Title Case, one word if the language allows.
 en = Stop
+zh-Hans = 停止
+es = Parar
+pt-BR = Parar
+fr = Arrêter
+de = Beenden
+ja = やめる
+it = Smetti
+vi = Dừng
+ko = 그만
 
 [share.pick_not_this]
 note = Said when the player picks something that cannot be sent and is neither a port nor a game: a folder, what MP4 plays, Splore's entry. One sentence.
