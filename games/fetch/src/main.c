@@ -190,6 +190,7 @@ void dog_new(u16 i, u16 x, u16 left) {
 	dog_touch[i] = 0;
 }
 
+u16 zyper_take;                    /* which of his two barks it is */
 void bark(u16 i) {
 	u16 f, x;
 	if (dog_bark[i] || dog_mode[i] == NAP) return;
@@ -200,7 +201,11 @@ void bark(u16 i) {
 	else x += dog_nose[i] + 9;
 	f = fx_new(FX_WOOF, x, dog_py[i] - dog_top[i] + 2);
 	fx_a[f] = dog_left[i];
-	SOUND(i ? SND_BARK_FRIEND : SND_BARK_ZYPER, dog_px[i] - cam, now & 3)
+	if (i) SOUND(SND_BARK_FRIEND, dog_px[i] - cam, now & 3)
+	else {
+		zyper_take ^= 1;
+		SOUND(SND_BARK_ZYPER + zyper_take, dog_px[i] - cam, now & 1)
+	}
 }
 
 /* One step of a dog at what his player asks: site/player-two.js's move() */

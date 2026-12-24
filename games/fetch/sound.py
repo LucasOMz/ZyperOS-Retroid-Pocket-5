@@ -126,6 +126,58 @@ def ours(name):
     return third(x)
 
 
+def yap(low, seed, seconds=0.21):
+    """Zyper's own voice, a miniature schnauzer's with a deep one: `low` is its
+    pitch at the top. What makes it a dog and not a horn: no two beats of the
+    folds are alike in length or strength; they stumble into every other beat
+    at the start and the end, where the voice breaks; the breath goes through
+    them with each beat; the mouth snaps open and closes slowly, so the sound
+    goes from "o" to "a" to "u"; and air is left when the voice is done"""
+    fine = 3 * RATE
+    air = noise(seed)
+    pitch = ramp([(0, 0.62 * low), (0.022, 0.97 * low), (0.05, low), (0.10, 0.88 * low), (0.15, 0.66 * low), (seconds, 0.5 * low)])
+    loud = ramp([(0, 0), (0.006, 0.9), (0.03, 1), (0.085, 0.8), (0.14, 0.30), (0.175, 0.05), (seconds, 0)])
+    rough = ramp([(0, 0.55), (0.03, 0.22), (0.09, 0.18), (0.15, 0.6), (seconds, 0.7)])
+    breath = ramp([(0, 0), (0.004, 1.0), (0.02, 0.45), (0.10, 0.40), (0.15, 0.55), (0.18, 0.35), (seconds, 0)])
+    n = int(seconds * fine)
+    flow, gate, at, beat = [0.0] * n, [0.0] * n, 0.0, 0
+    while at < n:
+        t = at / fine
+        long = fine / (pitch(t) * (1 + 0.045 * next(air)))
+        much = loud(t) * (1 + 0.22 * next(air)) * (1 - rough(t) * (beat & 1))
+        opens, shuts = 0.46 + 0.05 * next(air), 0.13
+        for i in range(int(at), min(n, int(at + long) + 1)):
+            p = (i - at) / long
+            v = (1 - math.cos(math.pi * p / opens)) / 2 if p < opens else math.cos(math.pi * (p - opens) / (2 * shuts)) if p < opens + shuts else 0.0
+            if p >= 0:
+                flow[i], gate[i] = v * much, v
+        at += long
+        beat += 1
+    buzz = [b - a for a, b in zip([0.0] + flow, flow)]
+    top = max(map(abs, buzz))
+    hiss, was = [], 0.0
+    for i in range(n):
+        was += (next(air) - was) * 0.6
+        hiss.append(was * breath(i / fine) * (0.25 + 0.75 * gate[i]))
+    # Hertz over the bark, its q, its part of the buzz and of the breath; by
+    # turns the other way up, as the resonances of one throat are
+    throat = (([(0, 520), (0.03, 980), (0.09, 900), (0.17, 560)], 4.5, 1.0, 0.30),
+              ([(0, 1250), (0.03, 1850), (0.09, 1700), (0.17, 1200)], 6, -0.75, 0.55),
+              ([(0, 2700), (0.03, 3150), (0.17, 2700)], 6, 0.85, 0.8),
+              ([(0, 4300), (0.17, 4100)], 5, -0.55, 0.8))
+    out = [0.25 * f * loud(i / fine) for i, f in enumerate(flow)]
+    middle = sum(out) / n
+    out = [v - middle * loud(i / fine) for i, v in enumerate(out)]
+    for hz, q, voiced, blown in throat:
+        for i, v in enumerate(band([voiced * b / top + 0.18 * blown * h for b, h in zip(buzz, hiss)], ramp(hz), q, fine)):
+            out[i] += v
+    top = max(map(abs, out))
+    # The ground gives a little of it back
+    late = int(0.011 * fine)
+    out = [v + (0.16 * out[i - late] if i >= late else 0) for i, v in enumerate(out)]
+    return third([math.tanh(2.0 * v / top) for v in out])
+
+
 D5, F5, A4 = 587.33, 698.46, 440.0
 BELL = ((1, 1.0, 1.0), (2, 0.35, 1.6), (3, 0.16, 2.6), (5.4, 0.07, 5.0))
 
@@ -144,11 +196,9 @@ def sounds():
     thud = [next(air) for _ in range(int(0.07 * RATE))]
     thud = [v * math.exp(-i / (0.018 * RATE)) for i, v in enumerate(band(thud, 420, 0.9))]
     return (
-        # A miniature schnauzer's: high, short, a sharp start
-        ("bark_zyper", 90, bark(0.17, [(0, 420), (0.03, 860), (0.075, 760), (0.16, 380)],
-                                 [(0, 0), (0.008, 1), (0.07, 0.85), (0.165, 0)],
-                                 [([(0, 900), (0.05, 1500), (0.15, 900)], 3.5, 1.0), ([(0, 2300), (0.05, 2900), (0.15, 2300)], 5, 0.7), ([(0, 4300)], 5, 0.25)],
-                                 0.18, 0x9E3779B9)),
+        # Two of Zyper's, by turns: the same one again would be a machine's
+        ("bark_zyper", 96, yap(470, 0x9E3779B9)),
+        ("bark_zyper2", 96, yap(440, 0x51D7348D, 0.23)),
         # A golden retriever's: a round woof from the chest
         ("bark_friend", 104, bark(0.26, [(0, 150), (0.045, 330), (0.11, 270), (0.25, 120)],
                                   [(0, 0), (0.014, 1), (0.12, 0.8), (0.255, 0)],
