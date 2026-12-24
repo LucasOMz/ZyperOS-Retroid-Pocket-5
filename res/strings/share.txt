@@ -134,7 +134,7 @@ vi = Đã chọn %d · %s
 ko = %d개 선택 · %s
 
 [share.hint_pick]
-note = A button hint on the shelf in pick mode: Y marks the game under the cursor to send. A verb, one word.
+note = The word of button A beside the game's name on the shelf in pick mode: it marks that game to send. A verb, one word.
 en = Pick
 zh-Hans = 选中
 es = Marcar
@@ -147,7 +147,7 @@ vi = Chọn
 ko = 선택
 
 [share.hint_unpick]
-note = A button hint on the shelf in pick mode: Y takes the mark off the game under the cursor. A verb, one word.
+note = The word of button A beside a marked game's name on the shelf in pick mode: it takes the mark off. A verb, one word.
 en = Unpick
 zh-Hans = 取消选中
 es = Quitar

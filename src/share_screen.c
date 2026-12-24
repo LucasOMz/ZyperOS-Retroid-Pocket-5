@@ -44,6 +44,7 @@
 #include "shots_screen.h"
 #include "taskhold.h"
 #include "theme.h"
+#include "topbar.h"
 #include "tween.h"
 #include "ui.h"
 #include "uisound.h"
@@ -2852,30 +2853,29 @@ const char *share_pick_a_word(app *a)
 	return T(share_pick_badge(a, v->cursor) == AB_PICKED ? S_SHARE_HINT_UNPICK : S_SHARE_HINT_PICK);
 }
 
-int share_pick_foot(app *a, key_hint *h, int max)
+int share_pick_foot(app *a, key_hint *h, int max, bool a_here)
 {
-	sysview *v = &a->view[a->sys_cursor];
-	bool on = false;
+	int n = 0;
 
 	if (max < 3) return 0;
-	if (v->list.count > 0 && v->cursor >= 0 && v->cursor < v->list.count)
-		on = share_pick_badge(a, v->cursor) == AB_PICKED;
-	h[0] = (key_hint){ "Y", T(on ? S_SHARE_HINT_UNPICK : S_SHARE_HINT_PICK) };
-	h[1] = (key_hint){ "START", T(S_SHARE_HINT_SEND) };
-	h[2] = (key_hint){ "B", T(S_SHARE_HINT_BACK) };
-	return 3;
+	if (a_here && a->view[a->sys_cursor].list.count > 0)
+		h[n++] = (key_hint){ "A", share_pick_a_word(a) ? share_pick_a_word(a) : T(S_GAMES_OPEN) };
+	h[n++] = (key_hint){ "START", T(S_SHARE_HINT_SEND) };
+	h[n++] = (key_hint){ "B", T(S_SHARE_HINT_BACK) };
+	return n;
 }
 
 /* The pill: Send's mark and "3 picked · 412 MB" on a surface slab with an
- * edge ring, centered under the top bar */
+ * edge ring, in the top bar between the clock and the battery. Drawn after
+ * the bar, whose marks it stays clear of on both sides. */
 void share_pick_draw(app *a)
 {
 	const ds_theme *t = theme();
-	TTF_Font *f = ui_font(UI_F_META);
-	const int h = DS_LINE_LABEL, mark = DS_LINE_META, pad = DS_GRID_GAP, gap = DS_HINT_GAP;
-	char text[96], sz[24];
+	TTF_Font *f = page_font(PAGE_TOPBAR);
+	const int h = DS_TOPBAR_PILL, mark = DS_TYPE_TOPBAR, pad = DS_GRID_GAP, gap = DS_HINT_GAP, ring = DS_BADGE_RING;
+	const int mid = ZYPEROS_SCREEN_W / 2, right = g_corner_box.w ? g_corner_box.x : TOPBAR_RIGHT;
+	char text[96], fit[LB_LINE], sz[24];
 	SDL_Rect q;
-	int w;
 
 	if (!P.on) return;
 	if (P.n) {
@@ -2884,16 +2884,16 @@ void share_pick_draw(app *a)
 	} else {
 		snprintf(text, sizeof text, "%s", T(S_SHARE_PICK_NONE));
 	}
-	w = pad + mark + gap + ui_text_width(f, text) + pad;
-	q.w = w;
+	ui_fit_text(f, text, fit, sizeof fit, 2 * (right - pad - mid) - 2 * pad - mark - gap);
+	q.w = pad + mark + gap + ui_text_width(f, fit) + pad;
 	q.h = h;
-	q.x = (ZYPEROS_SCREEN_W - w) / 2;
-	q.y = DS_HEADER + DS_SECTION;
-	ui_round_rect(a->r, &(SDL_Rect){ q.x - DS_FRAME, q.y - DS_FRAME, q.w + 2 * DS_FRAME, q.h + 2 * DS_FRAME },
-	              h / 2 + DS_FRAME, ui_col(t->edge, 255));
+	q.x = mid - q.w / 2;
+	q.y = TOPBAR_MID - h / 2;
+	ui_round_rect(a->r, &(SDL_Rect){ q.x - ring, q.y - ring, q.w + 2 * ring, q.h + 2 * ring }, h / 2 + ring,
+	              ui_col(t->edge, 255));
 	ui_round_rect(a->r, &q, h / 2, ui_col(t->surface, 255));
-	ui_glyph_draw(a->r, UI_GLYPH_SEND, q.x + pad + mark / 2, q.y + h / 2, mark, UI_TEXT_SOFT);
-	ui_text(a->r, f, text, q.x + pad + mark + gap, ui_cap_y(f, q.y + h / 2), -1, UI_TEXT);
+	ui_glyph_draw(a->r, UI_GLYPH_SEND, q.x + pad + mark / 2, TOPBAR_MID, mark, UI_TEXT_SOFT);
+	ui_text(a->r, f, fit, q.x + pad + mark + gap, ui_cap_y(f, TOPBAR_MID), -1, UI_TEXT);
 }
 
 /* A game's details: Send To with that one game, the picks of the shelf's

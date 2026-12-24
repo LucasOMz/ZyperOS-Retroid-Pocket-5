@@ -1315,8 +1315,8 @@ static void draw_games(app *a)
 			si.snap_k = si.snap ? 1 : 0;
 			shots_hints(a, v, true, sfoot, &snf, &saw);
 		}
-		/* Send's pick mode: its three hints for the shelf's own */
-		if (picking) snf = share_pick_foot(a, sfoot, 4);
+		/* Send's pick mode: its hints for the shelf's own, A's among them */
+		if (picking) snf = share_pick_foot(a, sfoot, 4, true);
 		/* A page or a menu over the view keeps its band up, as a press
 		 * does: the snap holds under it (snapshelf's `covered`) and would
 		 * otherwise rest the band down behind the page */
@@ -1381,8 +1381,8 @@ static void draw_games(app *a)
 		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
 		g_snap_shelf.at_once = false;
 		if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
-		/* Send's pick mode: its three hints, and the tick on a picked game */
-		if (picking) snf = share_pick_foot(a, sfoot, 4);
+		/* Send's pick mode: its hints, and the tick on a picked game */
+		if (picking) snf = share_pick_foot(a, sfoot, 4, false);
 		if (v->grid) {
 			/* MENU > View > Grid (DESIGN.md 11.47): the shape kept for
 			 * this shelf read as it opens, what its covers measured kept
@@ -1479,8 +1479,8 @@ static void draw_games(app *a)
 	const char *saw = NULL;
 
 	if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
-	/* Send's pick mode: its three hints, and the tick on a picked cover */
-	if (share_picking()) snf = share_pick_foot(a, sfoot, 4);
+	/* Send's pick mode: its hints, and the tick on a picked cover */
+	if (share_picking()) snf = share_pick_foot(a, sfoot, 4, false);
 	games_info info = {
 		.system = head, .title = g ? g->title : T(S_SHELF_NO_GAMES),
 		.count = v->list.count, .cursor = v->cursor,
@@ -1784,12 +1784,13 @@ void draw_shelf(app *a)
 	if (no_games(a)) { snap_off(); draw_no_games(a); }
 	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
 	else draw_games(a);
-	/* Send's pick mode: its pill under the top bar (src/share_screen.h) */
-	if (share_picking() && !no_games(a)) share_pick_draw(a);
 	draw_status(a);
 	if (a->screen == SCREEN_SYSTEMS) g_title_caps = (SDL_Rect){0};
+	/* Send's pick mode: its pill in the top bar's middle, where the song's
+	 * name goes otherwise (src/share_screen.h) */
+	if (share_picking() && !no_games(a)) share_pick_draw(a);
 	/* Not on MP4's own shelf, which is what plays there (mp4_shelf_shown) */
-	if (!mp4_shelf_shown(a))
+	else if (!mp4_shelf_shown(a))
 	{
 		/* The song's name slides when it is wider than its room, on its
 		 * own clock, started over by a new song */
