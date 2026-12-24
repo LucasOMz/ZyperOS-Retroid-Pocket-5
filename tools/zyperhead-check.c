@@ -122,6 +122,35 @@ static void launcher(void)
 	CHECK(count(&g, ZY_TONGUE) == 0 && count(&g, ZY_INK) < count(&f, ZY_INK),
 	      "the tongue in: %d tongue cells, ink %d of rest's %d", count(&g, ZY_TONGUE),
 	      count(&g, ZY_INK), count(&f, ZY_INK));
+	/* a mouth all the way shut is a smile, never a straight line: its lowest
+	 * row is one run of ink, and the row above holds its two ends and nothing
+	 * between them. Asleep and awake, at the sizes the launcher draws */
+	{
+		static const int sizes[] = { 16, 20, 26, 33, 36, 47 };
+		size_t i;
+		int asleep;
+
+		for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+			for (asleep = 0; asleep <= 1; asleep++) {
+				int x, y, x0 = -1, x1 = -1, between = 0;
+
+				o = zy_rest();
+				o.tongue = 0;
+				o.asleep = o.shut = asleep;
+				zy_head(sizes[i], &o, &g);
+				for (y = g.h - 1; y > 0 && x0 < 0; y--)
+					for (x = 0; x < g.w; x++)
+						if (g.c[y][x] == ZY_INK) {
+							if (x0 < 0) x0 = x;
+							x1 = x;
+						}
+				y++;
+				for (x = x0; x <= x1; x++) between += g.c[y][x] != ZY_INK || g.c[y - 1][x] == ZY_INK;
+				CHECK(x0 > 0 && between == 0 && g.c[y - 1][x0 - 1] == ZY_INK && g.c[y - 1][x1 + 1] == ZY_INK,
+				      "n %d %s: the shut mouth is not a smile (row %d, cells %d to %d)", sizes[i],
+				      asleep ? "asleep" : "awake", y, x0, x1);
+			}
+	}
 	/* a big eye has its light, and a blink has none */
 	CHECK(count(&f, ZY_SHINE) == 2, "at rest, n 36: %d light cells in the eyes", count(&f, ZY_SHINE));
 	o = zy_rest();
