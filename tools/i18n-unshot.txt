@@ -324,6 +324,7 @@ launch.bios_fixed  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_fixed_many.one  # wrapped onto balanced lines, as launch.bios_size
 launch.bios_fixed_many.other  # wrapped onto balanced lines, as launch.bios_size
 launch.couldnt_start
+launch.ended  # wrapped onto balanced lines, as launch.bios_size
 launch.game_empty  # wrapped onto balanced lines, as launch.bios_size
 launch.game_short  # wrapped onto balanced lines, as launch.bios_size
 launch.core_machine  # wrapped onto balanced lines, as launch.bios_size

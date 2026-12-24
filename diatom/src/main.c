@@ -3781,6 +3781,7 @@ static int run_session_inner(const diatom_session *sn)
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
 	bool     menu_armed = false, menu_chorded = false;
 	bool     state_late;        /* the state goes in after the warmup */
+	bool     saved = true;      /* the state on exit, when one was asked for */
 	bool     state_lost = false;   /* the card did not take the state at the end */
 	long     fast_frames = 0, fast_unshown = 0;
 	double   fast_us = 0.0;        /* the wall clock's time in fast turns */
@@ -5274,7 +5275,8 @@ static int run_session_inner(const diatom_session *sn)
 	 * or from none. */
 	diatom_save_shutdown();
 	save_report(true);
-	if (sn->state_exit && !left_in_boot && !diatom_state_save(g_core, sn->state_exit)) state_lost = diatom_state_failed();
+	if (sn->state_exit && !left_in_boot) saved = diatom_state_save(g_core, sn->state_exit);
+	if (!saved) state_lost = diatom_state_failed();
 	if (state_lost) diatom_proto_send("ERROR\tcode=state_failed\tmsg=%s", sn->state_exit);
 	/* A recording's file is whole, and said, before EXIT: the launcher
 	 * counts the card's pictures at that */
@@ -5431,8 +5433,12 @@ static int run_session_inner(const diatom_session *sn)
 	 * button, so still the player. The other two reasons the protocol lists are
 	 * produced elsewhere: `crash` by the handler above, since a crash never
 	 * reaches this line, and `error` by nothing yet - there is no post-RUNNING
-	 * failure Diatom can currently detect that is not a crash. */
-	diatom_proto_send("EXIT\treason=user");
+	 * failure Diatom can currently detect that is not a crash.
+	 *
+	 * state=none: the game ended itself and left nothing to save, as a Java
+	 * game's Exit does, so what the state on exit's file has is from before
+	 * the player left the game. */
+	diatom_proto_send("EXIT\treason=user%s", diatom_env_core_quit() && !saved && !state_lost ? "\tstate=none" : "");
 	return 0;
 }
 

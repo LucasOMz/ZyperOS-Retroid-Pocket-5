@@ -197,7 +197,7 @@ static const char *const ANSWERS[] = {
 	"PREVIEW\tpath=/tmp/resident-check.png\nREFUSED\tpath=/tmp/Game One.auto.state\nSHOWN\n"
 	"PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2\n",
 	/* SETPLAYER2 on=1 again: the game ended first */
-	"EXIT\treason=user\n",
+	"EXIT\treason=user\tstate=none\n",
 	/* the third: nothing at all */
 	"",
 	/* SETSTICK from the Controls tab: its answer; then RESUME, and R2 turns
@@ -915,6 +915,7 @@ int main(int argc, char **argv)
 	 * 500 ms of 1000 (2026-11-24). */
 	CHECK(plat_now_ms() - t0 < SYNC_MS / 2, "and it does not wait out its time for one");
 	CHECK(plat_resident_wait() == RES_EXIT, "the EXIT is left for the wait loop, which ends the game");
+	CHECK(plat_resident_left_none(), "and it says that the game left no state (state=none)");
 
 	printf("nothing at all:\n");
 	CHECK(plat_resident_line("SETPLAYER2\ton=0"), "the line goes");

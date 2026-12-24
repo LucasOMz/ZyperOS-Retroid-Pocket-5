@@ -115,6 +115,7 @@ static bool d_shown;
  * RUNNING is taken instead, or a recording would keep the game black. */
 static bool d_says_shown;
 static bool d_begins;                 /* READY's begins=1 (plat_resident_begins) */
+static bool d_left_none;         /* its EXIT said state=none */
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
@@ -794,6 +795,7 @@ bool plat_resident_send(const plat_game_run *run)
 		if (!dconnect()) return false;
 		while ((l = dline(0))) { }                 /* drop stale events */
 		d_refused_new = false;
+		d_left_none = false;
 		/* The drain is also what finds a connection Diatom closed under us:
 		 * it reads the EOF and closes our end. Connect again rather than
 		 * send a game into nothing - which failed the first launch after
@@ -1226,6 +1228,8 @@ void plat_resident_opt(const char *key, const char *value)
 	else
 		d_opt[0] = '\0';
 }
+
+bool plat_resident_left_none(void) { return d_left_none; }
 
 bool plat_resident_refused(char *out, size_t n)
 {
@@ -1762,6 +1766,7 @@ static int diatom_wait(void)
 					fprintf(stderr, "diatom: %s\n", l);
 				d_crashed = strstr(l, "reason=crash") != NULL;
 				if (d_crashed) d_note_vulkan(l);
+				d_left_none = strstr(l, "\tstate=none") != NULL;
 				d_apply_levels();
 				/* The crashed one is on its way out, and its socket stays
 				 * open until it is gone. Kept, it is a resident that

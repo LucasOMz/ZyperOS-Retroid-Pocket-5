@@ -39,7 +39,8 @@
 #define GAP_MS   3000
 
 static const char *sysdir, *savedir;
-static int fails, down;
+static int fails, down, other;
+static bool ended;              /* the core said the game is over */
 static uint32_t sq[5];          /* the five squares KeyProbe paints */
 
 static void check(int ok, const char *fmt, ...)
@@ -69,6 +70,7 @@ static bool env(unsigned cmd, void *data)
 	switch (cmd) {
 	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY: *(const char **)data = sysdir; return true;
 	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:   *(const char **)data = savedir; return true;
+	case RETRO_ENVIRONMENT_SHUTDOWN: ended = true; return true;
 	case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
 		return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
@@ -108,7 +110,8 @@ static void poll_(void) {}
 static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id)
 {
 	(void)idx;
-	return port == 0 && dev == RETRO_DEVICE_JOYPAD && id == RETRO_DEVICE_ID_JOYPAD_DOWN && down;
+	return port == 0 && dev == RETRO_DEVICE_JOYPAD &&
+	       ((id == RETRO_DEVICE_ID_JOYPAD_DOWN && down) || (id == RETRO_DEVICE_ID_JOYPAD_UP && other));
 }
 
 static void (*core_run)(void);
@@ -242,6 +245,21 @@ int main(int argc, char **argv)
 		down = 0; frames(30);
 		check(sq[4] != 0xFFFFFF && sq[4] > 500 && sq[4] < GAP_MS,
 		      "the game's clock stood still over a gap of %d ms (held for %u ms, to the game)", GAP_MS, sq[4]);
+	}
+
+	/* KeyProbe's Exit: over once, and no app to save any more */
+	{
+		int pid;
+
+		check(!ended, "the game is not over before its Exit");
+		other = 1; frames(6);
+		other = 0;
+		for (int i = 0; i < 120 && !ended; i++) frames(1);
+		check(ended, "its Exit ends the game (RETRO_ENVIRONMENT_SHUTDOWN)");
+		ended = false;
+		check(!let_go(1000, &pid, records, sizeof records), "and there is nothing left to save");
+		frames(5);
+		check(!ended, "said once");
 	}
 
 	SYM(retro_unload_game)();

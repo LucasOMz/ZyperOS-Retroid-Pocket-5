@@ -1823,6 +1823,9 @@ static void launch_on_run(app *a)
 	files_state files = FILES_FINE;
 	/* Its Vulkan start crashed with a damaged file, written again since */
 	bool vk_by_file = false;
+	/* The game ended itself and left no state */
+	bool own_end = false, ended_at_once = false;
+	unsigned run_at = 0;
 	char core_msg[320] = "";
 	/* The game and its system by name, for when the shelves have moved */
 	char picked[LIB_PATH], tag[CFG_STR], title[LIB_NAME];
@@ -2313,7 +2316,8 @@ static void launch_on_run(app *a)
 			 * opened or written - the launch path does no I/O for this, on
 			 * purpose, because a millisecond bought here is the first of
 			 * several. See stats.h. */
-			stats_begin(s->tag, romfile, plat_now_ms());
+			run_at = plat_now_ms();
+			stats_begin(s->tag, romfile, run_at);
 
 			/* Straight after RUN and the levels, and for the same reason: the
 			 * mode is Diatom's own global and survives from the last game, so
@@ -2459,6 +2463,12 @@ static void launch_on_run(app *a)
 			               !plat_resident_stop_asked() && !plat_run_power_pressed() && !plat_terminating();
 			by_itself = died && !start_failed && plat_resident_started() && !plat_resident_stop_asked();
 			if (vk_crashed) resident = false;
+			/* The game's own Exit (a Java game's): where it was left before is
+			 * no place to go on from. One that ended as it began says so, as
+			 * it can be an error that looks like an Exit */
+			own_end = resident && plat_resident_left_none();
+			if (own_end) keep_refused_resume(st);
+			ended_at_once = own_end && plat_now_ms() - run_at < 20000;
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(died);
@@ -2478,7 +2488,7 @@ static void launch_on_run(app *a)
 			 * Diatom wrote the state it belongs to, so the two cannot drift.
 			 * Between exits the card keeps the previous session's frame, which
 			 * is exactly what resuming would give you. */
-			if (resident) {
+			if (resident && !own_end) {
 				char ap[LIB_PATH * 2];
 
 				preview_path(a, o, sv_game(v, v->cursor),
@@ -2707,6 +2717,11 @@ static void launch_on_run(app *a)
 		if (srm_lost_take())
 			hometoast_show(&(notice){ .head = T(S_POPUP_SRM_FAILED_HEAD), .body = T(S_POPUP_SRM_FAILED_BODY),
 			                          .art = TOASTART_CARD, .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
+	}
+	if (ended_at_once) {
+		tick_theme(a);
+		render(a);
+		result_message(a, title, T(S_LAUNCH_ENDED));     /* by name: Recents may have moved the shelves */
 	}
 	/* Its shots in Album's group on the home, the first one making it
 	 * (DESIGN.md 11.68): added to its number, and no folder is read */

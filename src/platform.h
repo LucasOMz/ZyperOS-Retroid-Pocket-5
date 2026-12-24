@@ -781,6 +781,9 @@ bool plat_resident_shown(void);                               /* shared: residen
  * it, beside this launcher in a folder whose copy was cut short, would answer
  * nothing */
 bool plat_resident_begins(void);                              /* shared: resident.c */
+/* The last game ended itself with no state to go on from: the one that is
+ * there is from before the player left it (keep_refused_resume) */
+bool plat_resident_left_none(void);              /* shared: resident.c */
 /* The stylus of a game with two screens, as Diatom last said (STYLUS on=):
  * R2 turns it in the game, where this process cannot see. Off at every RUN.
  * _note records what the menu just asked for, so the row says it at once. */
