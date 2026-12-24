@@ -876,7 +876,7 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now"):
     EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
 # ...the shelf in pick mode: none picked, three, and what a pick says when it cannot
-for _k in ("pick-none", "pick", "pick-full", "pick-not-this"):
+for _k in ("pick-none", "pick", "pick-full", "pick-not-this", "pick-port", "pick-no-files"):
     EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--screen", "games", "--share", _k]))
 for _v in ("sending", "receiving", "waiting", "needs-wifi"):
     EXTRA.setdefault("share-row-" + _v, ("demo", "PS1", ["--share", "value-" + _v, "--menu", "Share Games"]))

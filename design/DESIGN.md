@@ -13598,8 +13598,8 @@ a wired link), the dots, **B** Back. Where this handheld has the cable's
 ends, a third line: "Or on a USB-C cable: Share Games, then Receive." With
 no radio and no network, the cable alone: "Put a USB-C cable between the
 two handhelds." and "On the other one: Share Games, then Receive." With
-none of the three it says, and stops there, "Join a Wi-Fi network on both
-handhelds first."
+none of the three it says, and stops there, "Connect both handhelds to
+Wi-Fi first."
 
 Once one answers, a menu panel (11.3) of the standard width: a row for each
 handheld, its name and at the right the way to it in **meta** after its
@@ -13799,7 +13799,7 @@ which way leads to each.
   way with a prefix of its own, so neither lists the other's): "Making its
   own network", then "No Wi-Fi network here: this one made its own.", the
   code in **title** **accent-ink**, tabular (`4821`), "This one is Brick
-  0C11." and "On the other one: Send, then this code." The one that sends
+  0C11." and "On the other one: Share Games, Send, then this code." The one that sends
   sees it on Send To as "Its own network"; A opens the number pad (11.5),
   "Code shown on Brick 0C11", and START with the four digits joins:
   "Joining Brick 0C11" with the dots, **B** Stop. A wrong code and a

@@ -2763,6 +2763,19 @@ static bool pick_of(app *a, int owner, const game_entry *g, pick *p)
 }
 
 /* Y or A on a game: picked, or its pick taken off */
+/* Why this one cannot be picked or sent, in the player's words: a port
+ * stays on its handheld; a game that can be sent and whose files could not
+ * be listed says that; anything else (a folder, what MP4 plays, Splore's
+ * entry) has the plain line */
+static const char *not_this_text(app *a, int owner, const game_entry *g)
+{
+	const system_cfg *s = &a->sys.systems[owner];
+
+	if (g && !g->folder && (is_port(s) || pm_is_offer(a, owner, g))) return T(S_SHARE_PICK_PORT);
+	if (share_can_send(a, owner, g)) return T(S_SHARE_PICK_NO_FILES);
+	return T(S_SHARE_PICK_NOT_THIS);
+}
+
 static void pick_toggle(app *a, int owner, const game_entry *g)
 {
 	const system_cfg *s = &a->sys.systems[owner];
@@ -2776,7 +2789,7 @@ static void pick_toggle(app *a, int owner, const game_entry *g)
 		uisound_play(DS_SOUND_BACK);
 	} else if (!share_can_send(a, owner, g) || (P.n < SHARE_GAMES && !pick_of(a, owner, g, &P.p[P.n]))) {
 		uisound_play(DS_SOUND_DENY);
-		ds_pop_say(-1, T(S_SHARE_PICK_NOT_THIS), plat_now_ms());
+		ds_pop_say(-1, not_this_text(a, owner, g), plat_now_ms());
 	} else if (P.n >= SHARE_GAMES) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
 		uisound_play(DS_SOUND_DENY);
@@ -2928,7 +2941,7 @@ void share_send_one(app *a, int owner, const game_entry *g)
 	int kept_n = P.n;
 
 	if (!share_can_send(a, owner, g) || !pick_of(a, owner, g, &one)) {
-		say(a, T(S_SHARE_SEND_TO_HANDHELD), T(S_SHARE_PICK_NOT_THIS));
+		say(a, T(S_SHARE_SEND_TO_HANDHELD), not_this_text(a, owner, g));
 		return;
 	}
 	memcpy(kept, P.p, sizeof kept);
@@ -3072,7 +3085,7 @@ void share_shot_set(const char *kind)
 	G.shot = kind;
 	G.radio = G.network = strcmp(kind, "value-needs-wifi") != 0 && strcmp(kind, "needs-wifi") != 0;
 	if (!strcmp(kind, "pick") || !strcmp(kind, "pick-none") || !strcmp(kind, "pick-full") ||
-	    !strcmp(kind, "pick-not-this")) {
+	    !strcmp(kind, "pick-not-this") || !strcmp(kind, "pick-port") || !strcmp(kind, "pick-no-files")) {
 		P.on = true;
 		if (strcmp(kind, "pick-none")) {
 			P.n = 3;
@@ -3250,10 +3263,11 @@ bool share_shot(app *a, const char *k)
 		share_pick_draw(a);
 		return true;
 	}
-	if (!strcmp(k, "pick-full") || !strcmp(k, "pick-not-this")) {
+	if (!strcmp(k, "pick-full") || !strcmp(k, "pick-not-this") || !strcmp(k, "pick-port") || !strcmp(k, "pick-no-files")) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
 		share_pick_draw(a);
-		ds_pop_say(-1, !strcmp(k, "pick-full") ? line : T(S_SHARE_PICK_NOT_THIS), anim_now() - 600u);
+		ds_pop_say(-1, !strcmp(k, "pick-full") ? line : !strcmp(k, "pick-port") ? T(S_SHARE_PICK_PORT) :
+		           !strcmp(k, "pick-no-files") ? T(S_SHARE_PICK_NO_FILES) : T(S_SHARE_PICK_NOT_THIS), anim_now() - 600u);
 		ds_pop_draw(a->r, anim_now());
 		return true;
 	}

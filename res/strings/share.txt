@@ -208,7 +208,7 @@ vi = Mỗi lần gửi tối đa %d trò chơi.
 ko = 한 번에 최대 %d개까지 보낼 수 있어요.
 
 [share.pick_not_this]
-note = Said when the player picks something that cannot be sent (a port, or a game whose files it cannot list). One sentence.
+note = Said when the player picks something that cannot be sent and is neither a port nor a game: a folder, what MP4 plays, Splore's entry. One sentence.
 en = This one cannot be sent.
 zh-Hans = 这个无法发送。
 es = Esto no se puede enviar.
@@ -219,6 +219,14 @@ ja = これは送れません。
 it = Questo non si può inviare.
 vi = Mục này không gửi được.
 ko = 이건 보낼 수 없어요.
+
+[share.pick_port]
+note = Said when the player picks a port to send, or PortMaster's entry: ports are not sent. Two short sentences.
+en = This one cannot be sent. Ports stay on their handheld.
+
+[share.pick_no_files]
+note = Said when the player picks a game to send and its files could not be read from the card. Two short sentences; the second is the one ZyperOS uses everywhere for a card that did not read.
+en = This game's files could not be read. Check the card and try again.
 
 [share.send_to]
 note = The heading of the page that lists the handhelds near, to send the picked games to. Title Case.
@@ -605,7 +613,7 @@ ko = 주변에 Wi-Fi가 없어서 직접 만들었어요.
 
 [share.other_code]
 note = On the Receive page with its own network, under the four-digit code: what to do on the other handheld. "Send" as share.send. Ends with a period.
-en = On the other one: Send, then this code.
+en = On the other one: Share Games, Send, then this code.
 zh-Hans = 在另一台上：发送，然后输入这个代码。
 es = En la otra: Enviar y luego este código.
 pt-BR = No outro: Enviar e depois este código.
@@ -631,7 +639,7 @@ ko = 자체 네트워크 만드는 중
 
 [share.own_failed]
 note = Said when the Receive page could not start its own Wi-Fi network. One sentence.
-en = Its own network did not start.
+en = The Wi-Fi network did not start. Try again.
 zh-Hans = 自己的网络未能启动。
 es = Su propia red no se inició.
 pt-BR = A rede própria não iniciou.
@@ -1356,7 +1364,7 @@ ko = 게임 %d개 도착: %s
 
 [share.wifi_first]
 note = Said when Send or Receive needs a Wi-Fi network and the handheld is on none and cannot make its own. One sentence.
-en = Join a Wi-Fi network on both handhelds first.
+en = Connect both handhelds to Wi-Fi first.
 zh-Hans = 请先让两台掌机都连接 Wi-Fi 网络。
 es = Primero conecta ambas consolas a una red Wi-Fi.
 pt-BR = Primeiro conecte os dois portáteis a uma rede Wi-Fi.
@@ -1582,7 +1590,7 @@ ko = 보낼 수 없는 항목이 있어요. ZyperOS 자체 폴더와 숨김 파�
 
 [share.no_name]
 note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. One sentence.
-en = A name here is one the other card cannot keep.
+en = One name here does not work on the other card. Rename that file, then send again.
 zh-Hans = 这里有个名称是对方存储卡无法保存的。
 es = Hay un nombre que la otra tarjeta no puede guardar.
 pt-BR = Há um nome que o outro cartão não aceita.
@@ -1621,7 +1629,7 @@ ko = 한 번에 최대 항목 %d개, 파일 %d개까지 보낼 수 있어요.
 
 [share.no_empty]
 note = Said when the folders picked to send have no file in them. One sentence.
-en = There is no file in them.
+en = These folders are empty. There is nothing to send.
 zh-Hans = 里面没有文件。
 es = No hay ningún archivo en ellas.
 pt-BR = Não há nenhum arquivo nelas.
@@ -1634,7 +1642,7 @@ ko = 안에 파일이 없어요.
 
 [share.no_read]
 note = Said when a folder picked to send could not be read. One sentence.
-en = A folder could not be read.
+en = A folder could not be read. Check the card and try again.
 zh-Hans = 有个文件夹无法读取。
 es = No se pudo leer una carpeta.
 pt-BR = Não foi possível ler uma pasta.
