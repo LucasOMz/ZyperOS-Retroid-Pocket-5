@@ -10,7 +10,8 @@
  * on ZYPEROS_SHARE_PORT) and prints "near NAME ADDR" when it answers, then
  * sends the games' files and their art (src/sendplan.h) and prints a line
  * at each change: "stage NAME", "row STATE DONE/BYTES TITLE KIND PLACE";
- * "end STAGE" when it is over. With "path=" it sends plain files and
+ * "end STAGE" when it is over, after "why refused" or "why no-answer" for one
+ * that failed. With "path=" it sends plain files and
  * folders (share_send_paths), each PATH under CARD or, with a slash first,
  * as it is; "card2=DIR" is the second card's mount. Paths that are refused
  * print "refused WHY" and "end not-sent". With "judge" the paths are judged
@@ -233,6 +234,7 @@ int main(int argc, char **argv)
 			fflush(stdout);
 		}
 		if (v.stage >= SS_DONE) {
+			if (v.stage == SS_FAILED) printf("why\t%s\n", v.why == SFL_REFUSED ? "refused" : "no-answer");
 			printf("end\t%s\n", STAGE[v.stage]);
 			share_send_forget();
 			return v.stage == SS_DONE ? 0 : 4;

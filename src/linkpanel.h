@@ -16,8 +16,8 @@
  * what it shows, opens and closes it as every panel; this draws it. */
 
 /* The lines under the large one, at most: Share Games' Send To for an app has
- * four on a handheld with the cable's ends */
-#define LINKPANEL_LINES 4
+ * five on a handheld with the cable's ends, once it has looked long */
+#define LINKPANEL_LINES 5
 #define LINKPANEL_HOSTS 6         /* LINK_HOSTS_MAX */
 /* The panel's rows as a page hands them to PANEL_LINK, with no host: the
  * large line, the lines, the dots, the code and the legend */

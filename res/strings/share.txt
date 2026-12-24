@@ -324,6 +324,10 @@ it = O con un cavo USB-C: Condividi giochi, poi Ricevi.
 vi = Hoặc qua cáp USB-C: Chia sẻ trò chơi, rồi Nhận.
 ko = 또는 USB-C 케이블로: 게임 공유 > 받기.
 
+[share.looking_version]
+note = A line under "Looking for a handheld", once ten seconds have gone by with nobody found: the other handheld may have an older ZyperOS, which has no Share Games and never answers. 1.1.3 is the first version with Share Games; the number stays as it is. One sentence, with a period.
+en = The other handheld needs ZyperOS 1.1.3 or newer.
+
 [share.cable_plug]
 note = On Send To and on the Receive page of a handheld that is on no Wi-Fi network and cannot make one: what to do first. A handheld, never a model. USB-C is a name. Ends with a period.
 en = Put a USB-C cable between the two handhelds.
@@ -524,6 +528,10 @@ ja = %s が応答しません。電源が入っていてゲーム中でないか
 it = %s non ha risposto. Controlla che sia accesa e senza giochi aperti, poi riprova.
 vi = %s không phản hồi. Hãy chắc máy đang bật và không trong trò chơi, rồi thử lại.
 ko = %s 응답이 없습니다. 전원이 켜져 있고 게임 중이 아닌지 확인한 뒤 다시 시도하세요.
+
+[share.refused_version]
+note = Said on the sender when the other handheld (%s, its name) answered but does not know what this one sends, or the other way round: the two have different versions of ZyperOS. Two short sentences.
+en = %s has another ZyperOS version. Update both, then try again.
 
 [share.busy_there]
 note = Said on the sender when the other handheld (%s, its name) answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. Two short sentences.

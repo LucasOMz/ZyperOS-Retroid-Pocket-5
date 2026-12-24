@@ -93,8 +93,9 @@ typedef enum {
 	SHARE_APP_SENT,      /* all went: each item is on the other handheld, sent now or there already */
 	SHARE_APP_PART,      /* some went: stopped, or broken off for good, with a file of them there; or
 	                      * the other one had no room or no place for an item */
-	SHARE_APP_NONE,      /* nothing went: the player left Send To (after a Not Now or no answer the list
-	                      * is back, and they left there), or it was cancelled before a file was whole */
+	SHARE_APP_NONE,      /* nothing went: the player left Send To (after a Not Now, no answer or a
+	                      * handheld of another version the list is back, and they left there), or it
+	                      * was cancelled before a file was whole */
 	SHARE_APP_REFUSED,   /* the launcher took none of it: the list cannot be read or is empty, has more
 	                      * than SHARE_APP_PATHS or a path that is not absolute (nothing is shown); or
 	                      * the engine refused it, something moves already, File Transfer is on or there
@@ -159,6 +160,8 @@ bool share_shelf_due(void);
  * still-sending-keep, still-sending-cancel, still-receiving-cancel,
  * before-game-not-now; for an app that asked: to-list-app (one more than
  * fits), to-looking-app (with the cable's line too, three more than fit),
+ * to-looking-version (nobody found for ten seconds), to-looking-app-version
+ * (the most lines it has), refused-version (the other one took no list),
  * asking-app, still-app (on Keep Going); before the size of plain items is
  * counted: to-list-items-count, to-list-item-one-count; X on Send To:
  * to-details-app (its last one not counted yet), to-details-games,

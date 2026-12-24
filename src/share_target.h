@@ -47,4 +47,13 @@ static inline int share_target_sel(const share_target *t, int n, int sel, const 
 	return sel >= n ? (n ? n - 1 : 0) : sel;
 }
 
+/* Whether Send To has looked long with nobody found: `alone` is when it
+ * began, or last had one on its list. A handheld on its home answers in a
+ * second, so one that has not in ten may have no Share Games at all. */
+#define SHARE_LOOK_LATE_MS 10000u
+static inline bool share_look_late(unsigned alone, unsigned now)
+{
+	return now - alone >= SHARE_LOOK_LATE_MS;
+}
+
 #endif

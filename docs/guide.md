@@ -2551,7 +2551,9 @@ leaves without sending.
 **Send To** lists the handhelds it finds, each by its name (`Brick 0C11`)
 and the way to it. **X** opens **Details**: everything that goes, with its
 size. Choose a handheld with **A**. It says **Asking Brick 0C11** until the
-other one answers.
+other one answers. If nobody is found, look at the other handheld's version:
+Share Games is in ZyperOS 1.1.3 and newer, and an older one never answers. If
+it says that the other one **has another ZyperOS version**, update both.
 
 **On the other one**, on the same Wi-Fi, there is nothing to open: it only
 has to show its home, not a game. A page comes up, **Games from Pixel 2

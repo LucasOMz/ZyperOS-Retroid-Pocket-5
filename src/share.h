@@ -106,7 +106,8 @@
  *   file  ROOT REL SIZE MOD       a file of the item above: REL under
  *                                 ROOT, PATH itself or below it
  *
- * A receiver that does not know a line refuses the list whole (400), so one
+ * A receiver that does not know a line refuses the list whole (400) and its
+ * offer is over at once (409 is a list it was not waiting for), so one
  * from before items refuses an offer of them and nothing is sent. Its answer
  * to a list it took (GET /share/answer) is "ask" or "checking" with a
  * "want<TAB>index" for each file whose sum it needs, then "take" (or "over")
@@ -320,14 +321,23 @@ typedef enum {
 	SS_DONE,       /* every file taken is in */
 	SS_STOPPED,    /* Stop After This Game, or Cancel Now, here or on the other one: the rest stayed */
 	SS_REFUSED,    /* the other one said Not Now */
-	SS_FAILED,     /* the other one never answered, or gave up on it */
+	SS_FAILED,     /* the other one never answered, or gave up on it (share_fail) */
 } share_send_stage;
+
+/* Why a send is SS_FAILED */
+typedef enum {
+	SFL_NO_ANSWER,  /* nothing came from the other one, or it went */
+	SFL_REFUSED,    /* it answered, and not as this version does: it takes no list like this
+	                 * one (400), or its answer is none this one knows. Two handhelds of one
+	                 * version never do. */
+} share_fail;
 
 /* A row's `kind`, `bytes` and `place` are the sender's own guess (new, all of
  * it, the same place) until the other one's player took the offer; from then they are what the other one judged: Already
  * here, Another copy here, No room, the bytes that go, where it landed. */
 typedef struct {
 	share_send_stage stage;
+	share_fail why;                 /* of SS_FAILED */
 	char to[SHARE_NAME_MAX];
 	int  nrows;
 	share_row rows[SHARE_GAMES + 8];

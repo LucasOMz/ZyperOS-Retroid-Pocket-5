@@ -2200,6 +2200,7 @@ typedef struct {
 	int games;
 	bool items;                    /* ...which are plain files and folders */
 	unsigned long long bytes;
+	bool late;                     /* it has looked long with nobody found (share_look_late) */
 	bool sized;                    /* ...is known: plain items' is counted while the page is up */
 	const char *const *count;      /* the paths still to be counted; NULL once the count began */
 	const char *const *paths;      /* the plain items; NULL for the picked games (P) */
@@ -2407,19 +2408,19 @@ static void to_draw(app *a, const to_view *tv, float k, bool present)
 	to_count(tv, count, sizeof count);
 	if (!tv->n) {
 		lp_view v = { 0 };
+		int n = 0;
 
 		v.big = T(S_SHARE_LOOKING);
-		if (tv->cable_only) {
-			v.lines[0] = T(S_SHARE_CABLE_PLUG);
-			v.lines[1] = T(S_SHARE_OTHER_RECEIVE);
-		} else {
-			v.lines[0] = T(S_SHARE_LOOKING_LINE1);
-			v.lines[1] = T(tv->net_other ? S_SHARE_LOOKING_LINE2_NET : S_SHARE_LOOKING_LINE2);
-			/* On a cable the other one answers from its Receive page only */
-			if (tv->cable) v.lines[2] = T(S_SHARE_LOOKING_CABLE);
-		}
+		v.lines[n++] = T(tv->cable_only ? S_SHARE_CABLE_PLUG : S_SHARE_LOOKING_LINE1);
+		v.lines[n++] = T(tv->cable_only ? S_SHARE_OTHER_RECEIVE
+		                 : tv->net_other ? S_SHARE_LOOKING_LINE2_NET : S_SHARE_LOOKING_LINE2);
+		/* A handheld with no Share Games never answers, on any way: it
+		 * has no Receive to open either */
+		if (tv->late) v.lines[n++] = T(S_SHARE_LOOKING_VERSION);
+		/* On a cable the other one answers from its Receive page only */
+		if (tv->cable && !tv->cable_only) v.lines[n++] = T(S_SHARE_LOOKING_CABLE);
 		/* An app asked: who, and what goes, last on every page */
-		if (tv->app) v.lines[LINKPANEL_LINES - 1] = tv->app_page;
+		if (tv->app) v.lines[n++] = tv->app_page;
 		v.dots = true;
 		v.legend = to_legend(true);
 		lp_draw(a, T(S_SHARE_SEND_TO), &v, k, present);
@@ -2468,6 +2469,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 	 * never a row the player has not seen under the cursor */
 	target held;
 	bool drawn = false;
+	unsigned alone = plat_now_ms();      /* since when nobody is on the list */
 	float k;
 
 	share_look(true, self_name(), look_also());
@@ -2500,10 +2502,14 @@ static bool to_page(app *a, to_view *tv, target *out)
 		first = false;
 		to_sized(tv);
 		to_list(tv, nets, nn, drawn ? &held : NULL);
+		if (tv->n) alone = now;
+		tv->late = share_look_late(alone, now);
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); break; }
 		if (pk == PK_X) {
 			uisound_play(DS_SOUND_ACCEPT);
 			to_details(a, tv);
+			/* Nobody was asked meanwhile: that time is no looking */
+			alone += plat_now_ms() - now;
 			continue;
 		}
 		if (tv->n && (pk == PK_UP || pk == PK_DOWN))
@@ -2818,6 +2824,9 @@ static ask_end asking_page(app *a, const target *t, to_view *tv)
 			snprintf(G.no_addr, sizeof G.no_addr, "%s", t->addr);
 			G.no_at = now ? now : 1;
 			snprintf(said, sizeof said, T(S_SHARE_SAID_NOT_NOW), t->name);
+		} else if (G.sv.stage == SS_FAILED && G.sv.why == SFL_REFUSED) {
+			/* It answered: never "did not answer" */
+			snprintf(said, sizeof said, T(S_SHARE_REFUSED_VERSION), t->name);
 		} else if (G.no_at && now - G.no_at < SHARE_GONE_MS && !strcmp(G.no_addr, t->addr)) {
 			snprintf(said, sizeof said, T(S_SHARE_BUSY_THERE), t->name);
 		} else {
@@ -3643,13 +3652,15 @@ bool share_shot(app *a, const char *k)
 		tv.cable = strstr(k, "cable") != NULL;
 		tv.cable_only = !strcmp(k, "to-looking-cable-only");
 		tv.net_other = !strcmp(k, "to-looking-net");
+		/* ...-version: looked long with nobody found */
+		tv.late = strstr(k, "-version") != NULL;
 		/* to-list-items: plain files and folders to send */
 		tv.items = !strncmp(k, "to-list-item", 12);
 		/* to-list-app, to-looking-app: an app asked; the second with the
 		 * most lines the page has */
 		if (strstr(k, "-app")) {
 			tv.items = true;
-			tv.cable = !strcmp(k, "to-looking-app");
+			tv.cable = !strncmp(k, "to-looking-app", 14);
 			tv.games = tv.cable ? 5 : 3;
 			to_app(a, &tv, "Files", SHOT_APP, tv.games);
 		}
@@ -3796,6 +3807,7 @@ bool share_shot(app *a, const char *k)
 			{ "said-no", S_SHARE_SEND_TO, S_SHARE_SAID_NOT_NOW },
 			{ "no-answer", S_SHARE_SEND_TO, S_SHARE_NO_ANSWER },
 			{ "busy-there", S_SHARE_SEND_TO, S_SHARE_BUSY_THERE },
+			{ "refused-version", S_SHARE_SEND_TO, S_SHARE_REFUSED_VERSION },
 			{ "no-place", S_SHARE_SEND_TO, S_SHARE_NO_PLACE },
 			{ "no-name", S_SHARE_SEND_TO, S_SHARE_NO_NAME },
 			{ "no-twice", S_SHARE_SEND_TO, S_SHARE_NO_TWICE },

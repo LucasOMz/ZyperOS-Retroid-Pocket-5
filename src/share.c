@@ -523,6 +523,7 @@ static struct {
 	bool peer_said;                          /* `addr` is one said later (share_recv_peer): taken
 	                                          * only with the token */
 	bool stop_after;                         /* Stop After This here: only the row in hand goes on */
+	bool no_list;                            /* the list that came is none: the offer ends once that is said */
 	int hand;                                /* that row, -1 for none */
 	/* Not Now: its sender's address, and since when it listens again */
 	char quiet[16];
@@ -574,7 +575,7 @@ static void recv_forget(void)
 	R.offer[0] = R.from[0] = R.addr[0] = '\0';
 	R.take = R.free = R.moved = 0;
 	R.ntake = 0;
-	R.stopped = R.ending = R.told = R.stop_after = R.peer_said = false;
+	R.stopped = R.ending = R.told = R.stop_after = R.peer_said = R.no_list = false;
 	R.hand = -1;
 	memset(R.token, 0, sizeof R.token);
 }
@@ -1281,7 +1282,7 @@ static void share_route(httpd_req *r, bool done)
 		if (R.stage != (offer ? SR_OPENING : SR_ASKING) ||
 		    httpd_content_len(r) <= 0 || httpd_content_len(r) > LIST_MAX) {
 			if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-			httpd_reply_status(r, 400, "not now");
+			httpd_reply_status(r, 409, "not now");
 			return;
 		}
 		if (!done) {
@@ -1294,6 +1295,7 @@ static void share_route(httpd_req *r, bool done)
 				httpd_reply_status(r, 400, "not a list of games");
 				unlink(R.list_path);
 				say("the offer from %s was no list of games", R.addr);
+				R.no_list = true;
 				return;
 			}
 			decide(false);
@@ -1621,7 +1623,9 @@ void share_recv_tick(unsigned now)
 	if (R.udp >= 0) recv_datagrams(now);
 	switch (R.stage) {
 	case SR_OPENING:
-		if (now - R.since > OPEN_MS) share_recv_close();
+		/* A list that is none ends its offer, once the sender has the
+		 * answer that says so: its connection is closed as it is written */
+		if ((R.no_list && !httpd_conn_count()) || now - R.since > OPEN_MS) share_recv_close();
 		break;
 	case SR_ASKING:
 		if (now - R.seen > gone_ms()) share_recv_close();
@@ -2079,6 +2083,14 @@ static bool sums_give(void)
 	return ok;
 }
 
+static void failed(share_fail why)
+{
+	pthread_mutex_lock(&S.mu);
+	S.v.stage = SS_FAILED;
+	S.v.why = why;
+	pthread_mutex_unlock(&S.mu);
+}
+
 /* The other one's answer to an offer, asked until it is one */
 static int ask_answer(char *out, size_t n)
 {
@@ -2320,7 +2332,12 @@ static void *send_run(void *arg)
 	if (udp >= 0) close(udp);
 	if (!open) { stage(S.stop ? SS_STOPPED : SS_FAILED); goto out; }
 	/* 2. Its list */
-	if (http("POST", "/share/offer", S.list, S.nlist, -1, 0, 0, NULL, 0) != 200) { stage(SS_FAILED); goto out; }
+	n = http("POST", "/share/offer", S.list, S.nlist, -1, 0, 0, NULL, 0);
+	if (n != 200) {
+		if (n == 400) say("the other one does not know a list like this: its version is another");
+		failed(n == 400 ? SFL_REFUSED : SFL_NO_ANSWER);
+		goto out;
+	}
 	stage(SS_ASKING);
 	/* 3. The answer */
 	answered = (ans = malloc(an)) && ask_answer(ans, an) == 200;
@@ -2347,7 +2364,7 @@ static void *send_run(void *arg)
 
 		if (strncmp(ans, "take", 4) || !take_read(ans, token)) {
 			say("the other one's answer is none");
-			stage(SS_FAILED);
+			failed(SFL_REFUSED);
 			goto out;
 		}
 		snprintf(S.token, sizeof S.token, "%s", token);

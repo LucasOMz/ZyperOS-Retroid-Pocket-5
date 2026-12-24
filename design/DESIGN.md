@@ -13597,9 +13597,12 @@ this network." on a network that is not a Wi-Fi's: a phone's USB tethering,
 a wired link), the dots, **B** Back. Where this handheld has the cable's
 ends, a third line: "Or on a USB-C cable: Share Games, then Receive." With
 no radio and no network, the cable alone: "Put a USB-C cable between the
-two handhelds." and "On the other one: Share Games, then Receive." With
-none of the three it says, and stops there, "Connect both handhelds to
-Wi-Fi first."
+two handhelds." and "On the other one: Share Games, then Receive." After ten
+seconds with nobody found (`share_look_late`) a line under the first two, on
+each of these: "The other handheld needs ZyperOS 1.1.3 or newer." An older
+one has no Share Games, so it never answers and has no Receive to open. It
+goes when a handheld is found. With none of the three it says, and stops
+there, "Connect both handhelds to Wi-Fi first."
 
 Once one answers, a menu panel (11.3) of the standard width: a row for each
 handheld, its name and at the right the way to it in **meta** after its
@@ -13631,7 +13634,9 @@ the hint **X** Details, and before B's while it looks.
 **Asking.** "Asking Brick 0C11" with the dots, what to do on the other one
 and "3 games · 1.2 GB" under it, **B** Stop. A yes opens the page below. A
 no says "Brick 0C11 said Not Now.", silence "Brick 0C11 did not answer. Make
-sure it is on and not in a game, then try again.", and both come back to the
+sure it is on and not in a game, then try again." One of another version,
+which answers and takes no list like this one's: "Brick 0C11 has another
+ZyperOS version. Update both, then try again." All three come back to the
 list.
 
 **Receive.** The same panel: "Waiting for games", "This one is Brick 0C11,
@@ -13968,7 +13973,9 @@ offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
 `offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
 `offer-files-card`; plain files not counted yet `to-list-items-count`,
 `to-list-item-one-count`; X on Send To `to-details-app`,
-`to-details-games`, `to-details-many`; for an app `to-list-app` (one more than fits),
+`to-details-games`, `to-details-many`; nobody found for ten seconds
+`to-looking-version`, `to-looking-app-version` (the most lines it has), one of
+another version `refused-version`; for an app `to-list-app` (one more than fits),
 `to-looking-app` (three more, and the cable's line), `asking-app`,
 `still-app`; the page while games move `sending`, `sending-one`,
 `sending-held`, `sending-back`, `sending-cable`,
