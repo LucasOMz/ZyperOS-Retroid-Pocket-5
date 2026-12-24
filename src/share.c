@@ -49,8 +49,9 @@ typedef struct {
 	bool has_here, has_there;
 	bool asked;                  /* its sum is wanted: the receiver's, to compare; the
 	                              * sender's, by the answer in hand */
-	bool keep;                   /* a plain item's file that stays out: another copy
-	                              * is there, or its place is none to write to */
+	bool keep;                   /* it stays out: a plain item's file where another copy
+	                              * is, or whose place is none to write to; a game's
+	                              * cover or video where there is one */
 } sfile;
 
 typedef struct {
@@ -62,6 +63,9 @@ typedef struct {
 	bool full;                   /* a plain item past the card's room */
 	bool bios;                   /* a BIOS file's row */
 	bool no;                     /* a file of it has no place here: refused whole */
+	bool part;                   /* a game some of whose files are here and the rest not:
+	                              * the rest goes when the ones here are the same */
+	bool other;                  /* ...and they were not, by their sums */
 } srow_key;
 
 /* A row's kind, as the receiver says it to the sender */
@@ -624,6 +628,15 @@ static unsigned long long card_free(int card)
 	return (unsigned long long)v.f_bavail * v.f_frsize;
 }
 
+/* The bytes of a row's files, all of them */
+static unsigned long long row_size(int i)
+{
+	unsigned long long n = 0;
+
+	for (int j = 0; j < R.nf; j++) if (R.f[j].row == i) n = add_sat(n, R.f[j].size);
+	return n;
+}
+
 static bool exists_as(const char *abs, unsigned long long *size)
 {
 	struct stat st;
@@ -744,6 +757,72 @@ static void item_judge(int i)
 	}
 }
 
+/* A game whose every file has a place here, against the card. None of its
+ * files there: new. All of them there at their sizes: their sums say whether
+ * it is the same game. Some of them there at their sizes and the rest not
+ * there at all, as a send that stopped or a power cut leaves it: the sums of
+ * the ones there, and when they are the same bytes the rest goes, so a game
+ * is never kept from coming by its own first half. Any file there at another
+ * size, or that is no file: another copy, which stays as it is.
+ *
+ * Its cover and its video do not say which copy it is: the handheld makes a
+ * cover smaller as it comes (src/artshrink.h), and a player picks another. One
+ * that is there stays, one that is not goes with the rest. */
+static void game_judge(int i)
+{
+	share_row *r = &R.rows[i];
+	unsigned long long lacks = 0, have;
+	char launch[REL_MAX + 64], abs[REL_MAX + 256];
+	bool other = R.keys[i].other, listed = false;
+	int files = 0, there = 0, goes = 0;
+
+	launch[0] = '\0';
+	if (dest_dir(r->folder, launch, sizeof launch) &&
+	    strlen(launch) + 1 + strlen(R.keys[i].file) < sizeof launch) {
+		strcat(launch, "/");
+		strcat(launch, R.keys[i].file);
+	}
+	for (int j = 0; j < R.nf; j++) {
+		sfile *f = &R.f[j];
+		struct stat st;
+
+		if (f->row != i) continue;
+		files++;
+		if (!strcmp(f->dest, launch)) listed = true;
+		if (card2io_lstat(f->abs, &st) != 0) {
+			/* Not there; else the card would not say, and what it will
+			 * not say is not written to */
+			if (errno != ENOENT) other = true;
+			lacks = add_sat(lacks, f->size);
+			goes++;
+		} else if (strstr(f->rel, "/.media/")) {
+			f->keep = true;
+		} else if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != f->size) {
+			other = true;
+		} else {
+			f->asked = true;
+			there++;
+		}
+	}
+	/* Its launch file there, and none of the files it is sent with */
+	if (!listed && page_resolve(launch, abs, sizeof abs) && exists_as(abs, &have)) other = true;
+	if (other) {
+		for (int j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].asked = false;
+		r->kind = SG_OTHER;
+		return;
+	}
+	r->kind = there ? SG_CHECKING : goes || !files ? SG_NEW : SG_SAME;
+	R.keys[i].part = there && goes;
+	if (goes) r->bytes = lacks;
+}
+
+/* Whether files of a game's row go, as far as is known: it is new, or the
+ * rest of it goes unless a sum says otherwise */
+static bool game_goes(int i)
+{
+	return !R.keys[i].item && (R.rows[i].kind == SG_NEW || (R.rows[i].kind == SG_CHECKING && R.keys[i].part));
+}
+
 /* Whether this handheld lets a share write a file at this page path: the
  * launcher's say (share.h's place_ok). With nobody to say, every place File
  * Transfer's rules allow, but a plain item never goes under bios/: files
@@ -758,8 +837,10 @@ static bool place_free(const char *dest, const srow_key *row)
 /* Each game against the card the player picked, each plain item against the
  * card its place is on, then the room. A row with a file that has no place
  * here is refused whole first: where a peer's files land is this handheld's
- * to say, never the list's. */
-static void decide(void)
+ * to say, never the list's. `again` is the same offer on the same card, a
+ * game's sums just in: what they said of each game stands, and so do this
+ * card's own sums. */
+static void decide(bool again)
 {
 	bool card2_in = xfer_card2_state() == XFER_CARD2_IN;
 	unsigned long long avail[2];
@@ -770,12 +851,17 @@ static void decide(void)
 	R.free = card_free(R.card);
 	R.take = 0;
 	R.ntake = 0;
-	for (i = 0; i < R.nrows; i++) R.keys[i].no = false;
+	for (i = 0; i < R.nrows; i++) {
+		R.keys[i].no = R.keys[i].part = false;
+		if (!again) R.keys[i].other = false;
+	}
 	for (i = 0; i < R.nf; i++) {
 		sfile *f = &R.f[i];
-		char dir[REL_MAX + 64];
+		char dir[REL_MAX + 64], was[REL_MAX + 256];
+		const bool summed = again && f->has_here;
 		const char *rest;
 
+		snprintf(was, sizeof was, "%s", f->abs);
 		/* The sender's sum of a file stays, once it gave it: the file is
 		 * its own, whichever card this one is judged against, and it
 		 * answers for each file once */
@@ -802,11 +888,11 @@ static void decide(void)
 			f->abs[0] = '\0';
 			R.keys[f->row].no = true;
 		}
+		f->has_here = summed && !strcmp(was, f->abs);
 	}
 	for (i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
 		unsigned long long have;
-		bool any = false, all = true, sizes = true;
 
 		r->done = 0;
 		r->state = SF_WAIT;
@@ -820,6 +906,7 @@ static void decide(void)
 
 			if (dest_dir(r->folder, dir, sizeof dir)) put_cut(r->place, sizeof r->place, dir, strlen(dir));
 		}
+		if (!R.keys[i].item) r->bytes = row_size(i);
 		/* Refused whole: nothing of it is summed, taken or given room */
 		if (R.keys[i].no) {
 			r->kind = SG_REFUSED;
@@ -830,40 +917,14 @@ static void decide(void)
 			item_judge(i);
 			continue;
 		}
-		r->kind = R.keys[i].bios ? SG_BIOS : SG_NEW;
-		for (j = 0; j < R.nf; j++) {
-			if (R.f[j].row != i) continue;
-			if (!R.f[j].abs[0]) { all = false; sizes = false; continue; }
-			if (exists_as(R.f[j].abs, &have)) {
-				any = true;
-				if (have != R.f[j].size) sizes = false;
-			} else {
-				all = false;
-			}
-		}
-		if (r->kind == SG_BIOS) {
-			/* A BIOS file the other card has in any size stays its own */
-			if (any) r->state = SF_SKIPPED;
+		if (!R.keys[i].bios) {
+			game_judge(i);
 			continue;
 		}
-		/* The launch file there, or any of its files: there already */
-		{
-			char launch[REL_MAX + 64], abs[REL_MAX + 256];
-			bool there = false;
-
-			if (dest_dir(r->folder, launch, sizeof launch) &&
-			    strlen(launch) + 1 + strlen(R.keys[i].file) < sizeof launch) {
-				strcat(launch, "/");
-				strcat(launch, R.keys[i].file);
-				there = page_resolve(launch, abs, sizeof abs) && exists_as(abs, &have);
-			}
-			if (!there && !any) r->kind = SG_NEW;
-			else if (all && sizes) r->kind = SG_CHECKING;
-			else r->kind = SG_OTHER;
-		}
-		if (r->kind == SG_CHECKING)
-			for (j = 0; j < R.nf; j++)
-				if (R.f[j].row == i) R.f[j].asked = true;
+		/* A BIOS file the other card has in any size stays its own */
+		r->kind = SG_BIOS;
+		for (j = 0; j < R.nf; j++)
+			if (R.f[j].row == i && exists_as(R.f[j].abs, &have)) r->state = SF_SKIPPED;
 	}
 	/* The room: new games and plain items in the order sent while it holds
 	 * (a game's on the card the player picked, an item's on the card its
@@ -876,7 +937,7 @@ static void decide(void)
 
 		if (r->kind == SG_REFUSED) continue;
 		if (R.keys[i].item) c = card2_in && !strcmp(R.keys[i].root, "card2");
-		else if (r->kind != SG_NEW) continue;
+		else if (!game_goes(i)) continue;
 		if (!asked_room[c]) {
 			unsigned long long room = card_free(c);
 
@@ -899,10 +960,15 @@ static void decide(void)
 			r->kind = item_kind(i);
 			continue;
 		}
-		if (r->bytes > avail[c]) { r->kind = SG_NO_ROOM; continue; }
+		if (r->bytes > avail[c]) {
+			r->kind = SG_NO_ROOM;
+			for (j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].asked = false;
+			continue;
+		}
 		avail[c] -= r->bytes;
 		R.take = add_sat(R.take, r->bytes);
-		for (j = 0; j < R.nf; j++) if (R.f[j].row == i) R.f[j].take = true;
+		for (j = 0; j < R.nf; j++)
+			if (R.f[j].row == i && !R.f[j].asked && !R.f[j].keep) R.f[j].take = true;
 	}
 	for (i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
@@ -911,7 +977,7 @@ static void decide(void)
 
 		if (r->kind != SG_BIOS || r->state == SF_SKIPPED) continue;
 		for (j = 0; j < R.nrows; j++)
-			if (!R.keys[j].item && R.rows[j].kind == SG_NEW && !strcmp(R.rows[j].folder, r->folder)) wanted = true;
+			if (!R.keys[j].bios && game_goes(j) && !strcmp(R.rows[j].folder, r->folder)) wanted = true;
 		if (!wanted || r->bytes > avail[c]) { r->state = SF_SKIPPED; continue; }
 		avail[c] -= r->bytes;
 		R.take = add_sat(R.take, r->bytes);
@@ -922,9 +988,13 @@ static void decide(void)
 	R.sum_running = pthread_create(&R.sum_th, NULL, sums_run, NULL) == 0;
 }
 
-/* The sums in: a game whose every file has both is the same or another copy */
-static void sums_settle(void)
+/* The sums in: a game whose every file that is here has both is the same or
+ * another copy; the same with files that are not here, those go. True when a
+ * game the rest of which was to go is another copy after all. */
+static bool sums_look(void)
 {
+	bool stays = false;
+
 	pthread_mutex_lock(&R.mu);
 	for (int i = 0; i < R.nrows; i++) {
 		share_row *r = &R.rows[i];
@@ -937,13 +1007,28 @@ static void sums_settle(void)
 			continue;
 		}
 		for (int j = 0; j < R.nf; j++) {
-			if (R.f[j].row != i) continue;
+			if (R.f[j].row != i || !R.f[j].asked) continue;
 			if (!R.f[j].has_here || !R.f[j].has_there) { known = false; break; }
 			if (R.f[j].crc_here != R.f[j].crc_there) same = false;
 		}
-		if (known) r->kind = same ? SG_SAME : SG_OTHER;
+		if (!known) continue;
+		if (same) {
+			r->kind = R.keys[i].part ? SG_NEW : SG_SAME;
+		} else {
+			r->kind = SG_OTHER;
+			if (R.keys[i].part) R.keys[i].other = stays = true;
+		}
 	}
 	pthread_mutex_unlock(&R.mu);
+	return stays;
+}
+
+/* A game found to be another copy gives back the room and the BIOS file it was
+ * given: the offer is judged again without it, once for each at most, and the
+ * sums that are in settle the others at once */
+static void sums_settle(void)
+{
+	while (sums_look()) decide(true);
 }
 
 /* The offer's list (share.h): "ZSHARE1<TAB>name", then a "game" line and
@@ -1196,7 +1281,7 @@ static void share_route(httpd_req *r, bool done)
 				say("the offer from %s was no list of games", R.addr);
 				return;
 			}
-			decide();
+			decide(false);
 			R.stage = SR_ASKING;
 			R.since = now_ms();
 			say("%s offers %d rows, %d files", R.from, R.nrows, R.nf);
@@ -1373,7 +1458,7 @@ bool share_recv_take(void)
 		if (!place_free(R.f[i].dest, &R.keys[R.f[i].row]) || !page_resolve(R.f[i].dest, abs, sizeof abs) ||
 		    strcmp(abs, R.f[i].abs) != 0) {
 			say("%s is no place to take it to any more", R.f[i].dest);
-			decide();
+			decide(false);
 			return false;
 		}
 	}
@@ -1398,7 +1483,7 @@ void share_recv_card(int card)
 {
 	if (R.stage != SR_ASKING || card == R.card) return;
 	R.card = card;
-	decide();
+	decide(false);
 }
 
 int share_recv_card_now(void)
@@ -1436,8 +1521,7 @@ int share_recv_rows(char *from, size_t fn, share_row *rows, int max,
 				}
 			}
 			rows[n].done = d;
-			rows[n].state = (R.keys[i].item ? !goes : !R.rows[i].bytes) ||
-			                !(r->kind == SG_NEW || r->kind == SG_BIOS) ? SF_SKIPPED
+			rows[n].state = !goes || !(r->kind == SG_NEW || r->kind == SG_BIOS) ? SF_SKIPPED
 			               : R.stage == SR_DONE ? SF_LEFT : moving ? SF_MOVING : SF_WAIT;
 		}
 		n++;
@@ -1600,7 +1684,6 @@ static struct {
 	                                 * said with every request after it */
 	sfile *f;
 	int nf;
-	bool item[SHARE_GAMES + 8];     /* the rows that are plain items */
 	char addr[16], offer[24], cookie[64];
 	int port;
 	char *list;                     /* the offer's list */
@@ -2121,7 +2204,7 @@ static bool take_read(const char *ans, char token[40])
 			for (size_t w = 0; w < sizeof KIND_WORD / sizeof KIND_WORD[0]; w++)
 				if (strlen(KIND_WORD[w]) == (size_t)(b - k - 1) && !strncmp(k + 1, KIND_WORD[w], (size_t)(b - k - 1)))
 					r->kind = (share_game_kind)w;
-			if (S.item[row]) r->bytes = bytes;
+			r->bytes = bytes;
 			put_cut(r->place, sizeof r->place, at + 1, (size_t)(e - at - 1));
 			ok = clean(r->place);
 			pthread_mutex_unlock(&S.mu);
@@ -2285,7 +2368,6 @@ static bool send_begin(const char *self, const char *to_name, const char *addr)
 	S.nlist = 0;
 	if (!S.f || !S.list) return false;
 	memset(&S.v, 0, sizeof S.v);
-	memset(S.item, 0, sizeof S.item);
 	S.v.cur = -1;
 	snprintf(S.v.to, sizeof S.v.to, "%s", to_name ? to_name : addr);
 	snprintf(S.self, sizeof S.self, "%s", self ? self : "");
@@ -2539,7 +2621,7 @@ static share_refusal item_add(const char *path)
 		r->bytes += S.f[i].size;
 		if (!list_put("file\t%s\t%s\t%llu\t%lld\n", root, S.f[i].rel, S.f[i].size, S.f[i].mod)) return SHN_MANY;
 	}
-	S.item[S.v.nrows++] = true;
+	S.v.nrows++;
 	return SHN_NONE;
 }
 

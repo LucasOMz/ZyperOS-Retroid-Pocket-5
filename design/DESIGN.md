@@ -13776,7 +13776,10 @@ Receive's and "2 games from Pixel 2 7F2A".
   nothing is sent. Any other copy of it stays exactly as it is, and nothing
   is sent either. The two are counted together in the quiet line, since the
   player does the same about both: nothing. Nothing on the other card is
-  ever replaced.
+  ever replaced. A game only a part of which is there, as a send that stopped
+  leaves it, is no copy of its own: when that part has the same sums the rest
+  comes, a row like any other with the size of what comes. A cover or a video
+  that is there stays, and does not say which copy the game is.
 - **BIOS files go along** *(my pick)*: the ones the picked games' systems
   read (systems.cfg's lists), which this card has in Bios and the other one
   lacks, each a row of the offer, placed in its Bios folder.

@@ -67,6 +67,14 @@
  * it is summed, given room, taken or accepted, and the sender's row says
  * the same and ends left, its send done with the rest.
  *
+ * A game is judged whole: one with every file here is summed; one with some of
+ * its files here at their sizes and the rest not here at all (a send that
+ * stopped, a power cut) is summed for the ones here, and with the same bytes
+ * the rest goes, new, its bytes the ones that go. A file here in another size
+ * or with other bytes makes it another copy, and nothing of it goes. A cover
+ * or a video here in any bytes stays and says nothing of the game: a
+ * handheld makes a cover smaller as it comes.
+ *
  * An item is judged a file at a time, not whole as a game is: a file that
  * is not there is new and goes; one there at the same size is summed on
  * both ends, and the same sums are "Already here"; one there with other
@@ -153,8 +161,8 @@ typedef struct {
 /* ---- a game in an offer, as each end sees it ------------------------------- */
 
 typedef enum {
-	SG_NEW,        /* not on the other card: it goes */
-	SG_CHECKING,   /* there at the same sizes: its sums are being compared */
+	SG_NEW,        /* not on the other card, or a part of it is: what is not there goes */
+	SG_CHECKING,   /* there at the same sizes, all of it or a part: its sums are being compared */
 	SG_SAME,       /* there, the same bytes: Already here */
 	SG_OTHER,      /* there in another copy: it stays as it is */
 	SG_NO_ROOM,    /* new, past the room the other card has */
@@ -174,7 +182,8 @@ typedef struct {
 	char title[SHARE_TITLE_MAX];   /* the shelf's name, or the BIOS file's */
 	char folder[64];               /* its Roms folder (a BIOS file: the system's it is for) */
 	share_game_kind kind;
-	unsigned long long bytes;      /* its files' sizes */
+	unsigned long long bytes;      /* its files' sizes; of a game a part of which is there, the
+	                                * ones that go */
 	unsigned long long done;       /* of them, on the other card */
 	share_file_state state;
 	/* Where it lands there: the File Transfer page path of the folder it
@@ -313,9 +322,8 @@ typedef enum {
 	SS_FAILED,     /* the other one never answered, or gave up on it */
 } share_send_stage;
 
-/* A row's `kind`, and a plain item's `bytes` and `place`, are the sender's
- * own guess (new, all of it, the same place) until the other one's player
- * took the offer; from then they are what the other one judged: Already
+/* A row's `kind`, `bytes` and `place` are the sender's own guess (new, all of
+ * it, the same place) until the other one's player took the offer; from then they are what the other one judged: Already
  * here, Another copy here, No room, the bytes that go, where it landed. */
 typedef struct {
 	share_send_stage stage;
