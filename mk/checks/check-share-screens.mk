@@ -14,7 +14,9 @@ CHECKS += check-share-screens
 #| Received, and the same received ("Files from Pixel 2 7F2A", "2 items are in") into its own.
 #| The same two for an app (`--share-send-app`): Send To says "Files sends: Trip, notes.txt" before
 #| anything moves, B's Keep Going and MENU leave the page up while they move, and the end is said: `sent`
-#| with the same bytes there, `none` after Not Now, `refused` with no page for a path that is not absolute
+#| with the same bytes there, `none` after Not Now, `refused` with no page for a path that is not absolute,
+#| and for one that may not go, before a folder beside it is read. The size of files and folders is
+#| counted while Send To is up, never before it
 #| (builds the host launcher and the two stand-ins)
 
 check-share-screens: native build-native/share-serve build-native/share-send

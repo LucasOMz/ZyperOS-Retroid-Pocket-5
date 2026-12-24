@@ -459,6 +459,14 @@ def plain_cases(base):
             ('one bad path among good ones', ['notes.txt', 'ZyperOS/zyperos.elf', 'Shelf'])):
         got = refused(env, a, *paths(*args))
         check(got == 'place', f'{what} is no place it sends from: {got}')
+    # The good one first, and unreadable: a walk of it before the bad one is
+    # judged says so. As root it is read, and the check then sees nothing of it
+    locked = a / 'Locked'
+    put(locked / 'x.txt', 10)
+    locked.chmod(0)
+    got = refused(env, a, *paths('Locked', 'ZyperOS'))
+    check(got == 'place', f'every path is judged before a folder of any is read: {got}')
+    locked.chmod(0o755)
     got = refused(env, a, *paths('Odd'))
     check(got == 'name', f'a name the other card could not keep is refused: {got}')
     got = refused(env, a, *paths('Twice A/same name.txt', 'Twice B/same name.txt'))
