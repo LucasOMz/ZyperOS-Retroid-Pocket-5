@@ -181,21 +181,29 @@ static bool item_root_ok(const char *root)
 	return false;
 }
 
-/* The folders at a card's top that Share never sends from, and never takes a
- * list that names: the system's own, the apps', the emulators' and the
+/* What Share never sends from a card's top, and never takes a list that
+ * names, a file or a folder, by its first name: a dot name; ZyperOS, and with
+ * a dot and more what an update keeps beside it (ZyperOS.next, .prev, .swap),
+ * or a dash and more what the system writes there under its own name (the
+ * logs Report a Bug saves); TortOS, the apps', the emulators' and the
  * launcher's data. A second card's too: one that was a system card has them,
  * and no folder of games goes by one of these names (systems.cfg). In any
- * case: a vfat card opens "zyperos" as ZyperOS. */
+ * case: a vfat card opens "zyperos" as ZyperOS.
+ *
+ * THE SAME RULE as src/cardown.h's cardown_sent, which the apps' side of a
+ * send asks, name for name; that header is not in this tree yet. Once it is,
+ * this asks cardown_sent itself and the names here go. */
 static bool top_refused(const char *rel)
 {
-	static const char *const no[] = { "ZyperOS", "Apps", ".userdata", "Emulators", "Developer", "Save States" };
-	size_t n = strcspn(rel, "/");
+	static const char *const no[] = { "TortOS", "Apps", "Developer", "Emulators", "Save States" };
+	static const char stem[] = "ZyperOS";
+	const size_t n = strcspn(rel, "/"), s = sizeof stem - 1;
 
+	if (!n || rel[0] == '.') return true;
+	if (n >= s && !strncasecmp(rel, stem, s) && (n == s || rel[s] == '.' || rel[s] == '-')) return true;
 	for (size_t i = 0; i < sizeof no / sizeof no[0]; i++)
 		if (strlen(no[i]) == n && !strncasecmp(rel, no[i], n)) return true;
-	/* The system's own by its name too, a file as well as a folder: ZyperOS,
-	 * a dash and more (the logs Report a Bug saves at the top) */
-	return n > 8 && !strncasecmp(rel, "zyperos-", 8);
+	return false;
 }
 
 /* A plain item's root and its path under it, as both ends check them: PATH
