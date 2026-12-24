@@ -1648,12 +1648,44 @@ ko = 폴더를 읽지 못했어요.
 [share.app_sends]
 note = On Send To, while it looks for a handheld and while it asks one, when an app (a store app, Files) asked the system to send: which app (the first %s, its name) and what would go (the second %s: the names of the files and folders, "Trip, notes.txt", then share.and_n_more when they do not all fit). It is what tells the player what the app wants to send, before anything moves. One line, no period.
 en = %s sends: %s
+zh-Hans = %s 要发送：%s
+es = %s envía: %s
+pt-BR = %s envia: %s
+fr = %s envoie : %s
+de = %s sendet: %s
+ja = %s が送信：%s
+it = %s invia: %s
+vi = %s gửi: %s
+ko = %s에서 보내기: %s
 
 [share.and_n_more]
 note = After the names in share.app_sends when there are more than fit the line, a space before it: "Trip, notes.txt and 3 more". %d is how many files and folders are not named. It goes on in the middle of a line, so no capital. No period.
 en.one = and %d more
 en.other = and %d more
+zh-Hans = 还有 %d 项
+es.one = y %d más
+es.other = y %d más
+pt-BR.one = e mais %d
+pt-BR.other = e mais %d
+fr.one = et %d de plus
+fr.other = et %d de plus
+de.one = und %d mehr
+de.other = und %d mehr
+ja = ほか %d 件
+it.one = e %d in più
+it.other = e %d in più
+vi = và %d mục nữa
+ko = 외 %d개
 
 [share.keep_going_says_app]
 note = What the Keep Going tile does while files an app asked for move (share.keep_going_says is the same tile's line elsewhere): the app waits under the page, so nothing goes on behind it and the page stays up until they are in. One sentence, short.
 en = This page stays while they move.
+zh-Hans = 传输期间会停留在此页面。
+es = Esta página sigue durante la transferencia.
+pt-BR = Esta página fica durante a transferência.
+fr = Cette page reste pendant le transfert.
+de = Diese Seite bleibt, solange sie laufen.
+ja = 転送中はこの画面のままです。
+it = Questa pagina resta durante il trasferimento.
+vi = Trang này vẫn mở trong khi chuyển.
+ko = 전송하는 동안 이 화면이 유지돼요.
