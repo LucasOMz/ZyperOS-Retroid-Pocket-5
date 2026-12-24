@@ -364,12 +364,14 @@ class Liar:
     it is found and opens for any offer, takes every request, and says to
     GET /share/answer what `answer(self)` returns: the text, or the text and
     how many bytes more its Content-Length names than it sends, as a
-    connection that broke in the middle leaves it. What the sender asked of
-    it is in `asked`: the method, the path and the body of each request"""
+    connection that broke in the middle leaves it. `kept` is what it says it
+    holds of a file (GET /api/upload), and `door` the port it says it opened,
+    from the one it did. What the sender asked of it is in `asked`: the
+    method, the path and the body of each request"""
 
-    def __init__(self, port, answer):
+    def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p):
         liar = self
-        self.answer, self.asked, self.asks = answer, [], 0
+        self.answer, self.asked, self.asks, self.door = answer, [], 0, door
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def reply(self, status, text, short=0):
@@ -386,6 +388,8 @@ class Liar:
                     liar.asks += 1
                     said = liar.answer(liar)
                     self.reply(200, *(said if isinstance(said, tuple) else (said,)))
+                elif self.path.startswith('/api/upload') and self.command == 'GET':
+                    self.reply(200, kept)
                 else:
                     self.reply(200, 'ok\n')
 
@@ -415,11 +419,15 @@ class Liar:
             if f[1] == 'WHO':
                 self.udp.sendto(b'ZSHARE1\tHERE\tLiar', who)
             elif f[1] == 'OFFER':
-                self.udp.sendto(f'ZSHARE1\tOPEN\t{f[2]}\t{self.web.server_port}'.encode(), who)
+                self.udp.sendto(f'ZSHARE1\tOPEN\t{f[2]}\t{self.door(self.web.server_port)}'.encode(), who)
 
     def sums(self):
         """The lines of sums the sender gave, a request's at a time"""
         return [body.decode('latin-1') for method, path, body in self.asked if (method, path) == ('POST', '/share/sums')]
+
+    def files(self):
+        """The files the sender sent it something of"""
+        return [path for method, path, _ in self.asked if method == 'PUT']
 
     def stop(self):
         self.on = False
@@ -429,12 +437,12 @@ class Liar:
         self.udp.close()
 
 
-def lied_to(base, name, games, answer, secs=20, slow=0):
+def lied_to(base, name, games, answer, secs=20, slow=0, **lies):
     """A sender pointed at a Liar: its card, the Liar, the sender and the
     line it ended with, None where it never said one"""
     a, port = base / f'{name}-a', free_port()
     card_a(a)
-    liar = Liar(port, answer)
+    liar = Liar(port, answer, **lies)
     env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(port)}
     send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games],
                 {**env, 'ZYPEROS_SHARE_CHUNK_MS': str(slow)} if slow else env)
@@ -1227,6 +1235,53 @@ def liar_cases(base):
                                  lambda liar: ('checking\nwant\t0\nwant\t1', 3) if liar.asks < 3 else 'no\n')
     check(end == 'end\trefused' and not any(l.startswith('1\t') for x in liar.sums() for l in x.splitlines()),
           f'an answer cut in the middle of a line names no file by half a number: {end}, {liar.sums()}')
+    send.stop()
+    liar.stop()
+
+    print('a receiver whose Take Them is no answer:')
+    token, there = 'token\t' + 'a1' * 16 + '\n', f'roms/{GBA}/Lumen Drift.gba'
+    row = f'row\t0\tnew\t200000\troms/{GBA}\n'
+    a, liar, send, end = lied_to(base, 'liarwell', ['lumen'], lambda liar: f'take\n{token}{row}put\t0\t{there}\n')
+    check(end == 'end\tdone' and len(liar.files()) == 1, f'one as a ZyperOS gives it is one: {end}, {liar.files()}')
+    send.stop()
+    liar.stop()
+    for n, (what, text) in enumerate((
+            ('a file that comes round to its first in 32 bits', f'{token}{row}put\t4294967296\t{there}\n'),
+            ('a file by no number', f'{token}{row}put\tx\t{there}\n'),
+            ('a file past its last', f'{token}{row}put\t1\t{there}\n'),
+            ('a file with no place', f'{token}{row}put\t0\t\n'),
+            ('a place longer than any', f'{token}{row}put\t0\troms/{"a" * 3000}\n'),
+            ('a place too long to ask it for', f'{token}{row}put\t0\troms/{"a " * 200}\n'),
+            ('a place with a control character', f'{token}{row}put\t0\troms/a\x01b\n'),
+            ('a row by no number', f'{token}row\t-1\tnew\t200000\troms\nput\t0\t{there}\n'),
+            ('a row of more bytes than it was offered', f'{token}row\t0\tnew\t200001\troms\nput\t0\t{there}\n'),
+            ('a row of a size that is no number', f'{token}row\t0\tnew\t-1\troms\nput\t0\t{there}\n'),
+            ('a token that is none', f'token\tshort\n{row}put\t0\t{there}\n'),
+            ('a line with no end', f'{token}{row}put\t0\t{there}'))):
+        a, liar, send, end = lied_to(base, f'liartake{n}', ['lumen'], lambda liar, t=text: 'take\n' + t)
+        check(end == 'end\tfailed' and not liar.files(), f'one that names {what} is none, and nothing is sent on it: {end}, {liar.files()}')
+        send.stop()
+        liar.stop()
+    a, liar, send, end = lied_to(base, 'liartakecut', ['lumen', 'sky'],
+                                 lambda liar: (f'take\n{token}{row}put\t0\t{there}\n', 40) if liar.asks < 3 else 'no\n')
+    check(end == 'end\trefused' and not liar.files(),
+          f'one the network cut short is asked for again, never taken for the whole of it: {end}, {liar.files()}')
+    send.stop()
+    liar.stop()
+
+    print('a receiver that holds what no file has:')
+    for n, (what, kept) in enumerate((('less than nothing', '{"have":-5,"done":false}'),
+                                      ('more than the file', '{"have":200001,"done":false}'),
+                                      ('more than any number', '{"have":99999999999999999999,"done":false}'),
+                                      ('no number', '{"have":x}'), ('nothing it says', '{}'))):
+        a, liar, send, end = lied_to(base, f'liarkept{n}', ['lumen'], lambda liar: f'take\n{token}{row}put\t0\t{there}\n', kept=kept)
+        check(end == 'end\tfailed' and not liar.files(), f'{what}: the send ends, and is not said to be in: {end}, {liar.files()}')
+        send.stop()
+        liar.stop()
+
+    print('a receiver whose door is no port:')
+    a, liar, send, end = lied_to(base, 'liardoor', ['lumen'], lambda liar: 'no\n', door=lambda p: p + 65536)
+    check(end == 'end\tfailed' and not liar.asked, f'it is not opened at another one: {end}, {len(liar.asked)} requests')
     send.stop()
     liar.stop()
 

@@ -34,7 +34,9 @@ CHECKS += check-share
 #| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
 #| the machine's `getifaddrs`; a sender at another address taken only with the share's token; and a
 #| receiver that lies (a server of the check's own): more sums asked for than files offered, a file
-#| that is none of the offer, an answer cut in the middle of a line; and a
+#| that is none of the offer, an answer cut in the middle of a line, a Take Them with a file, a
+#| row, a size, a place or a token that is none or that the network cut short, more or less of a
+#| file held than there is, a port that is none; and a
 #| sender that lies past its list: a link longer than any path, that begins as a file it was given, a
 #| second list that ends after the first was taken
 
