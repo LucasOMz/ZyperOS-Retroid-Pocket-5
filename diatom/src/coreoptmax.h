@@ -12,7 +12,7 @@
  * the log.
  *
  * 96 until 1.1.3, a number of its own on each side. No core ZyperOS had then
- * declares more than 68, but FBNeo adds an option for each cheat and IPS
+ * declares more than 77, but FBNeo adds an option for each cheat and IPS
  * patch a game has files for. make check-coreopt-max counts the options of
  * every core in vendor/cores against it. */
 #define CORE_OPTIONS_MAX 256
