@@ -39,6 +39,7 @@
 #include "sendplan.h"
 #include "share.h"
 #include "share_screen.h"
+#include "share_target.h"
 #include "sharecable.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
@@ -2149,13 +2150,8 @@ static void recv_page(app *a)
 
 /* ---- Send To --------------------------------------------------------------- */
 
-typedef struct {
-	char name[SHARE_NAME_MAX];
-	char addr[16];                 /* on this network; "" for one on its own */
-	char ssid[WIFI_SSID_MAX], bssid[20];
-	bool own;
-	bool cable;                    /* the other end of the USB-C cable */
-} target;
+/* A handheld on the list (src/share_target.h) */
+typedef share_target target;
 
 typedef struct {
 	target t[SHARE_NEAR * 2];
@@ -2204,7 +2200,7 @@ static void to_list(to_view *tv, const wifi_net *nets, int nn)
 		t->own = true;
 		tv->n++;
 	}
-	if (tv->sel >= tv->n) tv->sel = tv->n ? tv->n - 1 : 0;
+	tv->sel = share_target_sel(tv->t, tv->n, tv->sel, NULL);
 }
 
 static void to_draw(app *a, const to_view *tv, float k, bool present)
