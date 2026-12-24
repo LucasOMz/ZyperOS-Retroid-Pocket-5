@@ -31,8 +31,8 @@ const (
 
 // tunnel is Tailscale's library on a network interface of ours. It carries
 // the player's devices only: each has a route of its own, and the default
-// route, the name server and the firewall stay as they are, which is why no router of the library's is in
-// the build.
+// route, the name server and the firewall stay as they are, which is why no
+// router of the library's is in the build.
 type tunnel struct {
 	dir, name string
 	news      chan<- struct{}

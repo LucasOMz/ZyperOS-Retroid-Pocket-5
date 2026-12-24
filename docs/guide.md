@@ -2565,15 +2565,15 @@ Tailscale's **Machines** page and choose **Disable key expiry**.
    has there. If another device does not list it yet, open Meshnet on that
    device.
 
-**The list of devices** of Tailscale is always the newest. Meshnet's comes from Nord when you open the page or turn the
-network on, and at no other time. So open the page once after you add a device
-to your Meshnet, or take one off it: until then the handheld goes by the list
-it has.
+**The list of devices** of Tailscale is always the newest. Meshnet's comes
+from Nord when you open the page or turn the network on, and at no other time.
+So open the page once after you add a device to your Meshnet, or take one off
+it: until then the handheld goes by the list it has.
 
-For Meshnet on a computer, open the address under the code and type the PIN; that page is
-not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
-the handheld instead. A token can last 30 days or have no end. When one ends,
-the devices it already knows still connect, and the row says
+For Meshnet on a computer, open the address under the code and type the PIN;
+that page is not encrypted, so use it only on a Wi-Fi you trust. **Y** types
+the token on the handheld instead. A token can last 30 days or have no end.
+When one ends, the devices it already knows still connect, and the row says
 `Sign in again`.
 
 **The mark in the top bar,** three joined dots left of the Wi-Fi's, shows it
