@@ -10,6 +10,7 @@
 #include "mp4idx.h"
 #include "platform.h"
 #include "subs.h"
+#include "vidkeys.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -20,7 +21,7 @@
 #define WANT  "videosubs"
 #define SOUND "videosound"
 #define SIZE  "videosubsize"
-#define DELAY "videodelay."
+#define DELAY VIDKEY_DELAY
 
 #define TRACKS 40
 /* A quarter of a second a press, five seconds each way */

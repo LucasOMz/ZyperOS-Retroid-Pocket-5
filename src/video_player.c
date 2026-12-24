@@ -127,6 +127,8 @@ void vplay_still(void)
 {
 	nc_reset(&g_vp.card);
 	g_vp.up = false;
+	/* What the queue did while no player was up is not said now */
+	if (g_vp.index >= 0) g_vp.index = mp4c_now()->index;
 }
 
 /* What plays after this one by itself, NULL for nothing or itself again */
@@ -170,6 +172,8 @@ bool vplay_step(unsigned now)
 			video_season_of(mp4c_track(g_vp.index), before, sizeof before);
 			if (strcmp(is, before)) ds_pop_say(-1, is, now);
 		}
+		/* And where it goes on from, as one that was picked */
+		if (g_vp.index >= 0) g_vp.from = mp4c_began_at();
 		g_vp.index = mn->index;
 	}
 	/* In the seconds that pass, which at 2x are half the video's */
@@ -294,6 +298,7 @@ void vplay_ended(void)
 	if (mp4c_take_failed()) {
 		video_title(track, title, sizeof title);
 		snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
+		fprintf(stderr, "mp4: %s\n", said);
 		ds_pop_say(-1, said, plat_now_ms());
 		return;
 	}

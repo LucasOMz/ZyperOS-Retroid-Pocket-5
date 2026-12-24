@@ -73,6 +73,8 @@ static bool    g_book;              /* the queue is a book: in order, always */
 static bool    g_videos;            /* or videos: in order too */
 static bool    g_videos_call;       /* inside mp4c_play_videos */
 static double  g_start_at;          /* where the first PLAY of a queue starts */
+static double  g_began;             /* where the last one sent did, see mp4c_began_at */
+static double (*g_place_fn)(const char *track);   /* see mp4c_places_by */
 static bool    g_start_held;        /* and that it opens held, paused (mp4c_hold_next) */
 static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
@@ -317,22 +319,36 @@ static void play_current(void)
 	now_for(q);
 	if (g_start_held) g_now.state = MU_PAUSED;
 	g_held_sent = g_start_held;
+	g_began = g_start_at;
 	g_start_at = 0;
 	g_start_held = false;
 	g_seeking = false;
+}
+
+/* The queue has moved on from track `was`: a video goes on from the place it
+ * was left at, as one that is picked does. The same one again (Repeat One) and
+ * a song start at their beginning. */
+static void play_on(int was)
+{
+	const int t = muq_current(&g_order);
+
+	g_start_at = g_videos && g_place_fn && t >= 0 && t < g_qn && t != was ? g_place_fn(g_q[t]) : 0;
+	play_current();
 }
 
 /* The next track the queue's mode names, or the end. `failed` is a track that
  * would not play rather than one that finished - see muq_failed. */
 static void advance(bool failed)
 {
+	const int was = muq_current(&g_order);
+
 	if (!failed && g_stop_at_end) {
 		g_stop_at_end = false;
 		g_now.state = MU_STOPPED;
 		g_ran_out = true;
 		g_over = g_videos;
 	} else if ((failed ? muq_failed(&g_order) : muq_ended(&g_order)) >= 0) {
-		play_current();
+		play_on(was);
 		g_advanced = true;
 	} else {
 		g_now.state = MU_STOPPED;
@@ -892,6 +908,10 @@ void mp4c_play_videos(const char *const *paths, int n, int start, double at,
 
 bool mp4c_is_videos(void) { return g_videos; }
 
+void mp4c_places_by(double (*fn)(const char *track)) { g_place_fn = fn; }
+
+double mp4c_began_at(void) { return g_began; }
+
 void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
                                char *album, size_t aln))
 {
@@ -1047,12 +1067,14 @@ const char *mp4c_sink_now(void)
 
 void mp4c_next(void)
 {
+	const int was = muq_current(&g_order);
+
 	if (g_book && g_nch > 1) {
 		int c = mp4c_chapter_now();
 
 		if (c + 1 < g_nch) { seek_to(g_ch_at[c + 1]); return; }
 	}
-	if (muq_next(&g_order) >= 0) play_current();
+	if (muq_next(&g_order) >= 0) play_on(was);
 }
 
 /* Seek, and hold the shown position there until the daemon says it landed:
@@ -1069,6 +1091,8 @@ static void seek_to(double t)
 
 void mp4c_prev(void)
 {
+	const int was = muq_current(&g_order);
+
 	/* The way every player does it: three seconds in, "back" means the start
 	 * of this track; before that it means the one before - and where there is
 	 * none before, the start of this one again. */
@@ -1080,7 +1104,7 @@ void mp4c_prev(void)
 		if (c > 0)                { seek_to(g_ch_at[c - 1]); return; }
 	}
 	if (g_now.at > 3.0 || muq_prev(&g_order) < 0) seek_to(0);
-	else play_current();
+	else play_on(was);
 }
 
 void mp4c_seek_by(double delta)

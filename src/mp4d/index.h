@@ -30,7 +30,9 @@
 #define INDEX_SAVE_EVERY 200
 /* The videos' is saved this often on the way, and the launcher reads it
  * again each time: not at every video, which are as many times all its rows */
+#ifndef INDEX_VIDEOS_SAVE_MS
 #define INDEX_VIDEOS_SAVE_MS 15000
+#endif
 
 /* Start a run over `card`. One at a time: a run under way for the same card
  * goes on, and one for another card is stopped first. */

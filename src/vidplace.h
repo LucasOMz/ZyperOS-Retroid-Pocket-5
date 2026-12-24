@@ -7,9 +7,11 @@
  * first and last minute: starting near the start is starting it, and a place
  * near the end would only replay the credits.
  *
- * Arriving at a file changes nothing. Until it has been past its first minute
- * this time, its row stays as it was found, so R1, L1 or the next episode
- * starting by itself loses no place.
+ * A file starts at its place, whether it is picked, reached with R1 or L1, or
+ * comes by itself after another. Arriving changes nothing: one that starts at
+ * its beginning (Play from Start) keeps the row it had until it is past its
+ * first minute this time. One taken back there while it plays (L1's Start
+ * Over) and left there has none.
  *
  * Written as a book's place is (src/main.c's book_keep): as the file plays,
  * each time it is VIDPLACE_EVERY from the second last written, so a handheld

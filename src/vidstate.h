@@ -31,6 +31,10 @@ double vidstate_place_of(const char *track);
  * its place away. `n` videos from the library's `first` on at once. */
 void vidstate_watched(const char *track);
 void vidstate_mark(int first, int n, bool watched);
+/* A file or a folder of videos has another path, both relative to the card:
+ * what is kept of each video in it follows (src/vidkeys.h). For whoever moves
+ * or renames files on the card, once the move is done. */
+void vidstate_moved(const char *from, const char *to);
 
 /* Whether video `track` of the library is too big for this handheld, as far
  * as the index and what was seen here say (vw_too_big) */

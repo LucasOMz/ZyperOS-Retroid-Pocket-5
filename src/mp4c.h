@@ -142,6 +142,11 @@ void mp4c_snap(const char *path, int vol, bool hold);
 void mp4c_play_videos(const char *const *paths, int n, int start, double at,
                        double speed, const char *artist, const char *album);
 bool mp4c_is_videos(void);
+/* Where a video was left, in seconds: asked as the queue moves on to it, by
+ * itself or by a key, so it goes on from there as one that is picked does */
+void mp4c_places_by(double (*fn)(const char *track));
+/* The second the last file sent to play began at */
+double mp4c_began_at(void);
 
 /* Whether the queue is a book. */
 bool mp4c_is_book(void);

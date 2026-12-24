@@ -2310,6 +2310,7 @@ static void mp4_setup(bool shot, bool route, const char *mode)
 	mp4c_init(shot ? "" : bin, P_CARD);
 	mp4c_on_before_heard(route ? aout_before_mp4 : NULL);
 	mp4c_names_by(mp4_track_names);
+	mp4c_places_by(vidstate_place_of);
 	mp4c_titles_by(video_title);
 	mp4c_tracks_by(vidsubs_play);
 	mp4c_subs_by(vidsubs_said);

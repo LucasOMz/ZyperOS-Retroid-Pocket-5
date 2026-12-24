@@ -3413,10 +3413,10 @@ keyed by the file, not the tag, and keep their names.
   per file, however it is left: another file by L1, R1 or a pick, a
   power-off. None is kept in its first or last minute, and one played out
   has none: it starts from the top next time, as does one taken back to its
-  start (L1, the d-pad) and left there. A file the queue moves on to (L1,
-  R1, the next by itself) starts from the top, and the place it had stays
-  until it is past its first minute; only the file picked starts at its
-  place. While it plays it is written every thirty seconds, as a book's is,
+  start (L1, the d-pad) and left there. A file starts at its place however
+  it is reached: picked, by L1 or R1, or the next by itself. One started from
+  the top on purpose (Play from Start) keeps the place it had until it is past
+  its first minute. While it plays it is written every thirty seconds, as a book's is,
   so a battery that dies loses half a minute at most.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
@@ -14301,7 +14301,9 @@ says "Next: 3 · Harbor Watch", or that the show or the film is finished.
 
 **A started video goes on** where it was left, on every way of playing it, and
 the pill says "From 18:20" with L1's **Start Over** as it opens; a place in the
-first minute is the start and says nothing.
+first minute is the start and says nothing. A file that moves on the card, or
+its folder, takes its place, its mark and its subtitles' delay with it
+(`src/vidkeys.h`).
 
 **Subtitles** (`src/subs.h`, `src/vidsubs.h`, drawn by `src/ds/caption.h`) are
 the `.srt` files beside a video with its name (`Low Tide.srt`,

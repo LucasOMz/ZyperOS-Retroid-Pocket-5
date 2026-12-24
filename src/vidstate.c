@@ -6,13 +6,14 @@
 #include "db.h"
 #include "mp4idx.h"
 #include "platform.h"
+#include "vidkeys.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define PLACE "video."
-#define SEEN  "videoseen."
+#define PLACE VIDKEY_PLACE
+#define SEEN  VIDKEY_SEEN
 #define BIG   "videobig."
 
 static struct {
@@ -157,6 +158,12 @@ void vidstate_watched(const char *track)
 	if (V.s[i].turn > V.turn) V.turn = V.s[i].turn;
 	V.gen++;
 	put_seen(i);
+}
+
+void vidstate_moved(const char *from, const char *to)
+{
+	/* Read again from their rows, for the library as it is by then */
+	if (vidkeys_moved(db_dev(), from, to) > 0) V.read = false;
 }
 
 void vidstate_mark(int first, int n, bool watched)
