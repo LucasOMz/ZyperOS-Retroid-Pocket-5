@@ -137,8 +137,29 @@ int main(void)
 	begin("a restart from the beginning", "1200.0", "");
 	playing(A, 1200);
 	playing(A, 0);
+	rows_say("1200.0", "", "a key pressed by mistake: the place it was at stays");
+	watch(A, 1, 59);
 	playing(B, 0);
-	rows_say("", "", "left in its first minute after being past it: no place");
+	rows_say("1200.0", "", "left in its first minute, it stays too");
+
+	begin("a restart from the beginning, played on", "600.0", "");
+	playing(A, 600);
+	playing(A, 615);
+	playing(A, 0);
+	rows_say("615.0", "", "the second it was at, not the last one written");
+	watch(A, 1, 59);
+	power_off(A, 59);
+	rows_say("615.0", "", "a power-off in its first minute keeps it");
+	watch(A, 60, 70);
+	playing(B, 0);
+	rows_say("70.0", "", "past its first minute again, a new place");
+
+	begin("a restart from its last minute", "", "");
+	playing(A, 1200);
+	playing(A, LEN - 40);
+	playing(A, 0);
+	playing(B, 0);
+	rows_say("", "", "it was over: no place");
 
 	begin("a pause and a length not known", "", "");
 	vidplace_see(&v, A, true, true, 100, 0, false, put);

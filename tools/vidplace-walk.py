@@ -8,8 +8,8 @@ second and third with a place kept, the first back on its player after a
 power-off (mp4.resume):
   - R1 in its middle keeps the first's place, and the second plays from its
     own, even with a second of the first's still on its way from the daemon;
-  - L1 there is its start, and it has no place; L1 again is the first, from
-    its place;
+  - L1 there is its start, and its place stays for its first minute; L1 again
+    is the first, from its place;
   - a file played past its first minute takes a new place;
   - a file that plays out to its end has none, and the one the queue goes on
     to by itself plays from its own;
@@ -226,13 +226,13 @@ def steps(card, daemon, p, dsock):
     walk.ask(dsock, 'release l1')
     waited(lambda: 'SEEK\tat=0.0' in list(daemon.got), 'L1: to its start')
     taken()
-    says('1200.0', '', '700.0', 'taken back to its start on purpose: no place')
+    says('1200.0', '900.0', '700.0', 'taken back to its start: its place stays for its first minute')
     move('l1', ONE)
     check(begins() == '1200.0', f'L1 again: the file before, from its place ({begins()})')
-    says('1200.0', '', '700.0', 'which stays')
+    says('1200.0', '900.0', '700.0', 'which stays, as the second\'s does')
 
     move('r1', TWO)
-    check(begins() == '0.0', f'one with no place from its start ({begins()})')
+    check(begins() == '900.0', f'the second from its place again ({begins()})')
     at(1500.0, TWO)
     says('1200.0', '1500.0', '700.0', 'the second past its first minute takes a new place')
     # Short of the length said, as a file whose length is a guess ends

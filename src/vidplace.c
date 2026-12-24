@@ -35,6 +35,13 @@ void vidplace_see(vidplace *v, const char *track, bool heard, bool playing, doub
 		v->past = false;
 		v->wrote = at;
 	}
+	/* Back in its first minute from further on (Start Over): where it was
+	 * is its place until it is past that minute again */
+	if (!fresh && v->past && at < VIDPLACE_EDGE) {
+		write_place(track, v->at, v->len, put);
+		v->past = false;
+		v->wrote = at;
+	}
 	if (at >= VIDPLACE_EDGE) v->past = true;
 	/* Not written before the first minute is past: the row is from the time before */
 	if (v->past && (now || fresh || playing != v->playing || fabs(at - v->wrote) >= VIDPLACE_EVERY)) {

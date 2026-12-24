@@ -3412,11 +3412,11 @@ keyed by the file, not the tag, and keep their names.
   (plat_video_under), so nothing scales it twice. A video keeps its place,
   per file, however it is left: another file by L1, R1 or a pick, a
   power-off. None is kept in its first or last minute, and one played out
-  has none: it starts from the top next time, as does one taken back to its
-  start (L1, the d-pad) and left there. A file starts at its place however
+  has none: it starts from the top next time. A file starts at its place however
   it is reached: picked, by L1 or R1, or the next by itself. One started from
-  the top on purpose (Play from Start) keeps the place it had until it is past
-  its first minute. While it plays it is written every thirty seconds, as a book's is,
+  the top (Play from Start), or taken back there (L1's Start Over, the d-pad),
+  keeps the place it had until it is past its first minute, so a key pressed
+  by mistake loses none. While it plays it is written every thirty seconds, as a book's is,
   so a battery that dies loses half a minute at most.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and

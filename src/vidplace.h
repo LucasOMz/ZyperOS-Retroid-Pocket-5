@@ -8,10 +8,10 @@
  * near the end would only replay the credits.
  *
  * A file starts at its place, whether it is picked, reached with R1 or L1, or
- * comes by itself after another. Arriving changes nothing: one that starts at
- * its beginning (Play from Start) keeps the row it had until it is past its
- * first minute this time. One taken back there while it plays (L1's Start
- * Over) and left there has none.
+ * comes by itself after another. One that starts at its beginning (Play from
+ * Start), or is taken back there while it plays (L1's Start Over), keeps the
+ * place it had until it is past its first minute: a key pressed by mistake
+ * loses none.
  *
  * Written as a book's place is (src/main.c's book_keep): as the file plays,
  * each time it is VIDPLACE_EVERY from the second last written, so a handheld
