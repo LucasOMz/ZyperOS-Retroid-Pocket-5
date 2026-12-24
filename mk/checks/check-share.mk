@@ -34,7 +34,8 @@ CHECKS += check-share
 #| saying what the receiver decided; after Not Now the same address not asked again at once; sizes
 #| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
 #| the machine's `getifaddrs`; a sender at another address taken only with the share's token; a game a
-#| part of which is here (a send that stopped, no cover, a cover of its own) offered for the rest,
+#| part of which is here (a send that stopped, no cover, a cover of its own) offered for the rest, the file
+#| it starts by never there without the others of a loose disc cut or cancelled halfway,
 #| nothing of it replaced, and a part of another copy left as it is; sums that take longer
 #| than an offer waits for its sender, and B while they are made; a file that gets shorter on the
 #| sender's card as it goes; and a

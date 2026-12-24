@@ -4,7 +4,8 @@ CHECKS += check-sendgame
 #| video, save and states, a disc set in its folder and a loose `.cue` with its tracks, each kind
 #| only when asked; what stays (a fetch's leftovers, the cover put aside, Undo Load's state, the
 #| achievement set's cache, a computer's dot files); a game that leads out of its folders refused;
-#| then every file sent with curl, the launcher's own HTTP client, to the real File Transfer server
+#| the file a game starts by the last of its files, after the sheets of its discs and their tracks, and
+#| tracks with no sheet yet no game on the other shelf; then every file sent with curl, the launcher's own HTTP client, to the real File Transfer server
 #| (`build-native/portal-serve`) over a second scratch card: each there to the byte, no `.part`
 #| left, nothing else on that card touched, its shelf listing the games with their picture and
 #| video, a file the other card has whole not sent again, and an upload cut halfway (the server's

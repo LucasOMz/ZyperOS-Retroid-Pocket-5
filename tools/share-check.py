@@ -286,6 +286,7 @@ def pair(base, name, games, extra=(), space=None, slow=0, fill=None, opts=(), se
     env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(free_port())}
     serve = Proc([str(SERVE), str(b), str(web), 'Brick 0C11'] + ([f'space={space}'] if space else []) + list(opts),
                  {**env, 'ZYPEROS_SHARE_GONE_MS': str(gone)} if gone else env)
+    serve.port = env['ZYPEROS_SHARE_PORT']
     serve.until(lambda l, b: l == 'ready')
     if not send:
         return a, b, serve, env
@@ -1261,6 +1262,48 @@ def half_cases(base):
           f"the sender's row is of the bytes that went: {sent_rows(send).get('Ember Vale')}")
     serve.stop()
     send.stop()
+
+    # A loose disc of two files, each less than a chunk, so the slow sender
+    # rests before each: whichever comes first is alone for that long
+    sheet, track = f'Roms/{PS1}/Glass Garden.cue', f'Roms/{PS1}/Glass Garden.bin'
+    glass = f'{PS1}:PS1:Glass Garden.cue:Glass Garden'
+
+    def loose(a, b):
+        put(a / sheet, data=b'FILE "Glass Garden.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
+        put(a / track, 40_000)
+
+    def first_in(b, secs=20):
+        end = time.time() + secs
+        while time.time() < end and not any((b / f).is_file() for f in (sheet, track)):
+            time.sleep(0.02)
+
+    for name, what in (('glasscut', 'cut'), ('glasscancel', 'cancelled')):
+        print(f'a loose disc, its send {what} after its first file:')
+        a, b, serve, send = pair(base, name, [], [glass], fill=loose, slow=1500)
+        asked(serve)
+        serve.say('take')
+        first_in(b)
+        if what == 'cut':
+            send.p.kill()
+        else:
+            send.say('cancel')
+            end = send.until(lambda l, b: l and l.startswith('end\t'), 20)
+            check(end and end[-1] == 'end\tstopped', f'it stops: {end and end[-1]}')
+        send.p.wait()
+        serve.say('close')
+        serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 20)
+        check((b / track).is_file() and not (b / sheet).exists(),
+              f'its track is there and the file it starts by is not: {[f for f in (sheet, track) if (b / f).exists()]}')
+        send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', glass],
+                    {**os.environ, 'ZYPEROS_SHARE_PORT': serve.port})
+        rows = items_of(asked(serve) or [])
+        check(rows.get('Glass Garden') == ('new', (a / sheet).stat().st_size, f'roms/{PS1}'),
+              f'sent again, it is offered for the file it starts by: {rows}')
+        end = sent(serve, send)
+        check(end == 'end\tdone' and all((b / f).is_file() and sha(b / f) == sha(a / f) for f in (sheet, track)) and
+              any(l.startswith(f'landed\t{PS1}\t') for l in serve.all), f'and is whole, on its shelf: {end}')
+        serve.stop()
+        send.stop()
 
     print('a game whose cover and video never came, or whose cover here is another one:')
     for n, (what, fill, want, kept) in enumerate((

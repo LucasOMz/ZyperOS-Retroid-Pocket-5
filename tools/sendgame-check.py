@@ -231,6 +231,19 @@ def main():
         check(rc == 0 and got == [f'{PS1}/Glass Garden (Track 1).bin', f'{PS1}/Glass Garden (Track 2).bin',
                                   f'{PS1}/Glass Garden.cue'],
               f'a loose .cue: the sheet and the tracks it names: {got}')
+        def last(files):
+            return [f['rel'] for f in files if f['kind'] == 'game'][-1:]
+        check(last(ember) == [f'{PS1}/Ember Vale/Ember Vale.cue'] and last(glass) == [f'{PS1}/Glass Garden.cue'],
+              f'the file each starts by is the last of its files: {last(ember)}, {last(glass)}')
+        twin = base / 'c'
+        for d in (1, 2):
+            put(twin / 'Roms' / PS1 / f'Twin/Twin (Disc {d}).cue', data=f'FILE "Twin (Disc {d}).bin" BINARY\n'.encode())
+            put(twin / 'Roms' / PS1 / f'Twin/Twin (Disc {d}).bin', 1_000)
+        put(twin / 'Roms' / PS1 / 'Twin/Twin.m3u', data=b'Twin (Disc 1).cue\nTwin (Disc 2).cue\n')
+        rc, two, _ = plan(twin, PS1, 'PS1', 'Twin/Twin.m3u', 'Twin', 'game,art', 'pcsx_rearmed', 'cue,chd,m3u')
+        ends = [f['rel'].rsplit('.', 1)[1] for f in two]
+        check(rc == 0 and ends == ['bin', 'bin', 'cue', 'cue', 'm3u'],
+              f'of two discs, the tracks go first, then the sheet of each, then the playlist: {ends}')
         rc, _, out = plan(a, PS1, 'PS1', '../Glass Garden.cue', 'Glass Garden')
         check(rc == 2 and out.startswith('refused\toutside'), f'a game out of its folders is refused: {out.strip()}')
 
@@ -243,8 +256,9 @@ def main():
             res = [sender.send(f, a) for f in mossall + ember]
             check(all(r == 'sent' for r in res), f'every file of the cartridge and the disc set sent: {res}')
             big, rest = glass[0] if glass[0]['size'] > 1 << 24 else glass[1], None
-            rest = [f for f in glass if f is not big]
-            check(all(sender.send(f, a) == 'sent' for f in rest), "the loose .cue's sheet and small track sent")
+            sheet = next(f for f in glass if f['rel'].endswith('.cue'))
+            rest = [f for f in glass if f is not big and f is not sheet]
+            check(all(sender.send(f, a) == 'sent' for f in rest), "the loose .cue's small track sent")
             # A drop in the middle of the big track: the send goes slowly,
             # the server ends every connection once part of it is on the card
             check(sender.folders(big), "the big track's folder is there")
@@ -269,6 +283,9 @@ def main():
             r = sender.send(big, a)
             check(r == 'sent', f"and it goes on from byte {k['have']}: {r}")
             check(sender.send(big, a) == 'kept', 'a file the server took whole is not sent again')
+            shelf = subprocess.run([str(SERVE), str(b), str(web), 'games'], capture_output=True, text=True).stdout
+            check('Glass Garden' not in shelf, 'its tracks alone, with no sheet yet, are no game on the shelf there')
+            check(sender.send(sheet, a) == 'sent', 'and the sheet last')
         finally:
             server.stop()
         after = tree(b)
