@@ -9,7 +9,9 @@ CHECKS += check-share-screens
 #| every kind: the way and what would come under the heading, a row for each that comes, the BIOS file
 #| by its system's name, the ones already here counted in one line, the free room, how much is in of how
 #| much while they move and how many came at the end. The Share Games page: the line for the tile in
-#| focus, and Send's pill over the shelf. And plain files:
+#| focus, and Send's pill over the shelf; while picking, X the game's details, a game deleted there no
+#| pick, no Pick said on a screenshot, and B on the home asking while something is picked. B on
+#| Stopping, after Cancel and Play, back to the shelf with the stop still told. And plain files:
 #| a folder and a file of its card sent from the home (`--share-send`) into the other card's
 #| Received, and the same received ("Files from Pixel 2 7F2A", "2 items are in") into its own.
 #| The same two for an app (`--share-send-app`): Send To says "Sending from Files: Trip, notes.txt" before

@@ -127,7 +127,7 @@ int main(void)
 	int q, l, loses = 0, bnone = 0;
 	char text[2048], what[256];
 
-	check(CQ_COUNT == 58, "58 questions with two answers", NULL);
+	check(CQ_COUNT == 59, "59 questions with two answers", NULL);
 	/* A second card not seen yet: its cursor on Add Its Games, the only
 	 * one that starts on the right; B is Not Now; its heading names the
 	 * slot as the handheld prints it */
@@ -140,6 +140,18 @@ int main(void)
 	check(cq_of(CQ_PHONE_NET)->right == S_XFER_PHONE_NET_YES &&
 	      !(cq_of(CQ_PHONE_NET)->flags & (CQ_LOSES | CQ_B_NONE)),
 	      "the phone's internet: Go Online, nothing lost, B Cancel", NULL);
+	/* Share Games' pick mode left with games picked: B keeps them; they are
+	 * still on the shelf, so nothing no press brings back is lost. One pick
+	 * and many have words of their own */
+	{
+		char one[256], many[256];
+
+		cq_text(CQ_SHARE_LEAVE, one, sizeof one, 1);
+		cq_text(CQ_SHARE_LEAVE, many, sizeof many, 3);
+		check(cq_of(CQ_SHARE_LEAVE)->left == S_SHARE_PICK_KEEP && cq_of(CQ_SHARE_LEAVE)->right == S_SHARE_PICK_LEAVE &&
+		      !(cq_of(CQ_SHARE_LEAVE)->flags & (CQ_LOSES | CQ_B_NONE)) && strcmp(one, many) != 0,
+		      "leaving the picks: Keep Picking, Leave, B Keep Picking", NULL);
+	}
 	/* Report a Bug over a phone's tethering: A sends (the cursor on Send
 	 * Logs), B is Not Now, nothing lost either way */
 	check(cq_of(CQ_REPORT_METERED)->right == S_REPORT_SEND && cq_of(CQ_REPORT_METERED)->left == S_REPORT_NOT_NOW &&
@@ -240,7 +252,7 @@ int main(void)
 		}
 	}
 	if (!fails)
-		printf("check-confirm: 58 questions, 42 marked as losing something, B the safe answer or "
+		printf("check-confirm: 59 questions, 42 marked as losing something, B the safe answer or "
 		       "none, the second card's, Report a Bug's and Test This Build's starting on their right answer, the keys, "
 		       "and the words in %d "
 		       "languages\n", LANG_COUNT);

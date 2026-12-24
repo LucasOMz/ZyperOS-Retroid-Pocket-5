@@ -24,7 +24,11 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     already here counted in one line, the card's free room; how much is in of
     how much over the rows while they move, and how many came at the end;
   - the Share Games page: one line under its tiles, for the one in focus, and
-    Send's pill over the shelf;
+    Send's pill over the shelf; picking, X is the game's details and a game
+    deleted there is no pick any more, a screenshot's tile says no Pick, and
+    B on the home asks while something is picked;
+  - a game started while games come, Cancel and Play: B goes back to the
+    shelf while the one that sends is still to hear of it, and it hears;
   - plain files and folders (the Files app's Send to a Handheld): the
     launcher sends a folder and a file of its card (--share-send), which
     land in the other card's Received byte for byte; and it receives the
@@ -57,6 +61,7 @@ import importlib.machinery
 import importlib.util
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -239,6 +244,45 @@ def size_text(n):
     return f'{(n + 999) // 1000} KB' if n < 1_000_000 else f'{(n + 500_000) // 1_000_000} MB'
 
 
+def stops_receiving(binary, tmp, rs, desk, sc, shots):
+    """A game started while games come: Cancel and Play tells the one that
+    sends, which is out of reach, and B goes back to the shelf meanwhile"""
+    print('B while the launcher stops what comes, for a game to start:')
+    a, b = tmp / 'stop-there', tmp / 'stop-here'
+    sc.card_a(a)
+    launcher_card(b, rs, desk)
+    sc.put(b / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(b, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'stops')
+    send = None
+    try:
+        check(w.up('systems'), 'its home')
+        # The big game, slowly: it is on its way for as long as the walk is
+        send = sc.Proc([str(sc.SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', sc.GAMES['big']],
+                       dict(os.environ, ZYPEROS_SHARE_CHUNK_MS='200', **net))
+        check(dw.until(lambda: w.at('Games from Pixel 2 7F2A', 'Not Now') or w.proc.poll() is not None) and
+              w.step('right', 'Games from Pixel 2 7F2A', 'Take Them') and w.step('a', 'From Pixel 2 7F2A'), 'taken')
+        check(send.until(lambda l, blk: l == 'stage\tmoving', 20) is not None, 'and on its way')
+        check(w.step('b', 'Games are still moving', 'KeepGoing') and w.step('a', 'systems'), 'Keep Going: behind the shelf')
+        check(w.to('right', 'GBA', 'systems', most=24) and w.step('a', 'games', 'Coral Bay'), 'a game of its own')
+        check(w.step('a', 'Games are still moving', 'NotNow') and w.step('left', 'Games are still moving', 'Canceland Play'),
+              'A on it asks: Cancel and Play')
+        send.p.send_signal(signal.SIGSTOP)
+        check(w.step('a', 'Games are still moving', 'Stopping'), 'it stops, and waits for the other one to hear of it')
+        said(w, lambda d: d == 'Back to the Shelf', "with B's word")
+        shot(w, shots, 'stopping')
+        check(w.step('b', 'games', 'Coral Bay') and 'launch: ' not in w.text(), 'B: the shelf, and no game started')
+        send.p.send_signal(signal.SIGCONT)
+        end = send.until(lambda l, blk: bool(l) and l.startswith('end\t'), 30)
+        check(bool(end) and end[-1] == 'end\tstopped', f'the one that sends hears of the stop all the same: {end and end[-1]}')
+        check(not list((b / 'Roms').rglob('Big Harbor*')), 'and nothing of the game is here')
+    finally:
+        stop(w, sock)
+        if send:
+            send.p.send_signal(signal.SIGCONT)
+            send.stop()
+
+
 def receives_many(binary, tmp, rs, desk, sc, shots):
     """Three games that come and their BIOS file, one that is here already
     and one that is here in another copy: a row only for what moves"""
@@ -294,6 +338,12 @@ def page(binary, tmp, rs, desk, sc, shots):
     a = tmp / 'page'
     launcher_card(a, rs, desk)
     sc.put(a / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    sc.put(a / 'Roms' / GBA / 'Moss Knight.gba', 300_000)
+    # A picture of the launcher's own repository under a shot's name: a shelf
+    # with a tile that is no game
+    picture = a / 'Screenshots' / GBA / 'Coral Bay 2026-11-18 21.40.05.png'
+    picture.parent.mkdir(parents=True)
+    shutil.copy(ROOT / 'site/pixel/icons/pad.png', picture)
     net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
     w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'page')
     try:
@@ -314,11 +364,45 @@ def page(binary, tmp, rs, desk, sc, shots):
         said(w, lambda d: d == 'Wait for the other handheld', "the line is Receive's")
         shot(w, shots, 'page-receive')
         check(w.step('left', 'Share Games', 'Send') and w.step('a', 'systems'), 'A on Send: the shelves, to pick on')
-        check(w.to('right', 'GBA', 'systems', most=24) and w.step('a', 'games', 'Coral Bay'), "the game's shelf")
+        # First, while nothing else has drawn the word
+        check(w.to('right', 'SHOT', 'systems', most=24) and w.step('a', 'games'), 'the Screenshots shelf')
+        said(w, lambda d: d == 'Send', 'the hints of picking')
+        check('Pick' not in w.drawn(), 'on a screenshot, which cannot be sent, A is not said to pick')
+        shot(w, shots, 'pick-shot')
+        check(w.step('b', 'systems') and w.to('right', 'GBA', 'systems', most=24) and w.step('a', 'games', 'Coral Bay'),
+              "the game's shelf")
+        said(w, lambda d: d == 'Pick', 'on a game it is')
         w.press('y')
         said(w, lambda d: d == '1 picked \u00b7 100 KB', 'Y picks it: the pill counts it')
         said(w, lambda d: d == 'Unpick', "A's word beside its name is Unpick")
         shot(w, shots, 'pick')
+        check(w.to('right', 'Moss Knight', 'games', most=3), 'the next game')
+        w.press('a')
+        said(w, lambda d: d == '2 picked \u00b7 400 KB', 'A picks it')
+        # X is the game's Details, as on every shelf; a pick follows its game
+        check(w.to('right', 'Coral Bay', 'games', most=3) and w.step('x', 'Coral Bay'), "X: the game's details")
+        rows = w.rows(most=20)
+        check('Send to a Handheld' in rows and 'Delete Game' in rows, f'all of them: {", ".join(rows)}')
+        check(w.step('x', 'games', 'Coral Bay'), 'X closes them, on the same game')
+        check(w.step('x', 'Coral Bay') and w.to('down', 'Delete Game', 'Coral Bay', most=20) and
+              w.step('a', 'Delete Game', 'Cancel') and w.step('right', 'Delete Game', 'Delete'), 'Delete Game asks')
+        w.press('a')
+        said(w, lambda d: d == '1 picked \u00b7 300 KB', 'a picked game deleted there is no pick any more')
+        check(dw.until(lambda: w.at('games', 'Moss Knight') or w.proc.poll() is not None) and w.at('games', 'Moss Knight'),
+              'and the shelf has the other one')
+        # B on the home asks while something is picked
+        check(w.step('b', 'systems'), 'B: the home, the pick kept')
+        check(w.step('b', 'Stop Picking', 'Keep Picking'), 'B there asks, on Keep Picking')
+        said(w, lambda d: d.startswith('Leave without sending?'), 'and says what is lost')
+        shot(w, shots, 'stop-picking')
+        check(w.step('b', 'systems') and w.step('start', 'Send To'), 'B keeps the pick: START still sends it')
+        check(w.step('b', 'systems'), 'B: the home again')
+        check(w.step('b', 'Stop Picking', 'Keep Picking') and w.step('right', 'Stop Picking', 'Leave') and
+              w.step('a', 'systems'), 'Leave: the home')
+        w.press('b')
+        for _ in range(3):
+            w.state()
+        check(w.at('systems'), 'with nothing picked B asks nothing')
     finally:
         stop(w, sock)
 
@@ -598,6 +682,7 @@ def main():
     sends(binary, tmp, rs, desk, sc, shots)
     receives(binary, tmp, rs, desk, sc, shots)
     receives_many(binary, tmp, rs, desk, sc, shots)
+    stops_receiving(binary, tmp, rs, desk, sc, shots)
     page(binary, tmp, rs, desk, sc, shots)
     sends_files(binary, tmp, rs, desk, sc, shots)
     sends_from_app(binary, tmp, rs, desk, sc, shots)
