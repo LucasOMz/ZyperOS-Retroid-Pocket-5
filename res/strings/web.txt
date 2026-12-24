@@ -3122,17 +3122,17 @@ vi = Đăng nhập Meshnet
 ko = Meshnet 로그인
 
 [web.mesh.lead]
-note = Under it: where the token pasted here goes, and no other place. Nord is a name.
-en = Your token goes to your handheld and to Nord, and nowhere else.
-zh-Hans = 你的令牌只会发送到你的掌机和 Nord，不会发送到其他地方。
-es = Tu token va a tu consola y a Nord, y a ningún otro lugar.
-pt-BR = O seu token vai para o seu console e para a Nord, e para mais nenhum lugar.
-fr = Votre jeton va à votre console et à Nord, et nulle part ailleurs.
-de = Dein Token geht an deine Konsole und an Nord, sonst nirgendwohin.
-ja = トークンは本体と Nord にだけ送られます。
-it = Il tuo token va alla tua console e a Nord, e da nessun'altra parte.
-vi = Token của bạn chỉ được gửi tới máy chơi game của bạn và Nord.
-ko = 토큰은 내 기기와 Nord에만 전송됩니다.
+note = Under it: what the token pasted here does, where it goes, and no other place. Nord is a name.
+en = A token signs your handheld in to Nord. It goes to your handheld and to Nord, and nowhere else.
+zh-Hans = 令牌用于让你的掌机登录 Nord。它只会发送到你的掌机和 Nord，不会发送到其他地方。
+es = Un token inicia la sesión de tu consola en Nord. Va a tu consola y a Nord, y a ningún otro lugar.
+pt-BR = Um token conecta o seu console à sua conta Nord. Ele vai para o console e para a Nord, e para mais nenhum lugar.
+fr = Un jeton connecte votre console à Nord. Il va à votre console et à Nord, et nulle part ailleurs.
+de = Mit einem Token meldet sich deine Konsole bei Nord an. Er geht an deine Konsole und an Nord, sonst nirgendwohin.
+ja = トークンは、本体を Nord にサインインさせるためのものです。本体と Nord にだけ送られます。
+it = Un token fa accedere la tua console a Nord. Va alla tua console e a Nord, e da nessun'altra parte.
+vi = Token giúp máy của bạn đăng nhập Nord. Nó chỉ được gửi tới máy của bạn và Nord.
+ko = 토큰은 내 기기를 Nord에 로그인하는 데 쓰여요. 내 기기와 Nord에만 전송됩니다.
 
 [web.mesh.step_open]
 note = The first of three steps: Nord's own website, in a new tab. A link to it follows.

@@ -89,6 +89,7 @@ bool meshline_read(const char *line, mesh_status *out)
 	if (s.state == MS_LINK && (!text(root, "link", s.link, sizeof s.link) || !s.link[0] || strlen(s.link) == sizeof s.link - 1))
 		return false;
 	text(root, "server", s.server, sizeof s.server);
+	text(root, "account", s.account, sizeof s.account);
 	*out = s;
 	return true;
 }

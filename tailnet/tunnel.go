@@ -149,6 +149,10 @@ func (t *tunnel) Look() look {
 	l.State = st.BackendState
 	if st.Self != nil {
 		l.Me = me{Name: name(st.Self), Addr: address(st.Self)}
+		l.Silent = !st.Self.Online
+	}
+	if st.CurrentTailnet != nil {
+		l.Account = st.CurrentTailnet.Name
 	}
 	var ways []string
 	for _, p := range st.Peer {

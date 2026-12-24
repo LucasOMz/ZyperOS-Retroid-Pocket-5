@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["항목 %d개를 삭제할까요?", "항목 %d개를 삭제할까요?"],
   "del.many_in": "폴더 안의 내용도 모두 삭제됩니다: %s.",
   "mesh.title": "Meshnet 로그인",
-  "mesh.lead": "토큰은 내 기기와 Nord에만 전송됩니다.",
+  "mesh.lead": "토큰은 내 기기를 Nord에 로그인하는 데 쓰여요. 내 기기와 Nord에만 전송됩니다.",
   "mesh.step_open": "Nord Account에 로그인하세요.",
   "mesh.open": "Nord Account 열기",
   "mesh.step_find": "NordVPN을 선택한 다음 \"Get access token\"을 선택하세요.",

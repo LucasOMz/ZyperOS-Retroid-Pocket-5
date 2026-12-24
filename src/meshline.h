@@ -47,6 +47,7 @@ typedef struct {
 	int ndev;
 	char link[192];              /* MS_LINK's */
 	char server[160];            /* the player's own, empty for the service's */
+	char account[96];            /* whose network it is, empty where it is not said */
 } mesh_status;
 
 /* A line into out. False, and out as it was, for a line that is no status. */

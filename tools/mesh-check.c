@@ -90,6 +90,7 @@ static void tailscale_lines(void)
 	fclose(f);
 	OK(s[0].state == MS_UP && s[0].ndev == MESH_DEVICES && strlen(s[0].name) == 63 && strlen(s[0].server) == 159 &&
 	   !strcmp(s[0].addr, "100.127.255.254"), "the largest one: %d devices", s[0].ndev);
+	OK(!strcmp(s[0].account, "ana@example.com") && !s[2].account[0], "whose network it is: %s", s[0].account);
 	OK(strlen(s[0].dev[63].name) == 63 && !strcmp(s[0].dev[63].addr, "100.127.255.163") && !s[0].dev[63].online, "its last device");
 	OK(s[1].state == MS_LINK && !strcmp(s[1].link, "https://login.tailscale.com/a/1a2b?x=1&y=<2>") &&
 	   !strcmp(s[1].server, "http://vpn.example.com:8080"), "the link: %s", s[1].link);

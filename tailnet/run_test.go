@@ -196,6 +196,33 @@ func TestConnectingAgainAfterBeingUp(t *testing.T) {
 	want(t, s, 1021, joining, whyOffline)
 }
 
+// A Wi-Fi with no internet: the devices on it still connect, and the page says
+// what is silent
+func TestTheServerGoesSilentWhileUp(t *testing.T) {
+	f, s, _ := signedIn(t)
+	want(t, s, 1000, up, "")
+	f.l.Silent = true
+	want(t, s, 1001, up, "")
+	want(t, s, 1019, up, "")
+	want(t, s, 1020, up, whyOffline)
+	f.l.Silent = false
+	want(t, s, 1021, up, "")
+	f.l.Silent = true
+	want(t, s, 1022, up, "")
+}
+
+func TestWhoseNetworkItIs(t *testing.T) {
+	f, s, _ := signedIn(t)
+	f.l.Account = "ana@example.com"
+	if got := want(t, s, 1, up, ""); got.Account != "ana@example.com" {
+		t.Fatal(got)
+	}
+	s.do(command(`{"do":"signout"}`), at(2))
+	if got := s.status(at(3)); got.Account != "" {
+		t.Fatal(got)
+	}
+}
+
 func TestAnAuthKey(t *testing.T) {
 	f := &fake{}
 	s := newSession(f, t.TempDir())
@@ -356,7 +383,7 @@ func TestTheLinesZyperOSReads(t *testing.T) {
 	pixel := me{"pixel-2", "100.64.0.2"}
 	var got strings.Builder
 	for _, s := range []status{
-		{State: up, Server: "https://" + strings.Repeat("a", 143) + ".example", Me: me{strings.Repeat("p", 63), "100.127.255.254"}, Devices: many},
+		{State: up, Server: "https://" + strings.Repeat("a", 143) + ".example", Account: "ana@example.com", Me: me{strings.Repeat("p", 63), "100.127.255.254"}, Devices: many},
 		{State: link, Link: "https://login.tailscale.com/a/1a2b?x=1&y=<2>", Server: "http://vpn.example.com:8080"},
 		{State: joining, Why: whyApprove, Me: pixel},
 		{State: ended, Me: pixel, Devices: []device{{Name: "den \"pc\" \\ <1>\u2028", Addr: "100.64.0.7", OS: "macos"}}},

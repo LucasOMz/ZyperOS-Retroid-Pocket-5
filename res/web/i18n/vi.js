@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["Xóa %d mục?", "Xóa %d mục?"],
   "del.many_in": "Mọi thứ trong các thư mục cũng bị xóa: %s.",
   "mesh.title": "Đăng nhập Meshnet",
-  "mesh.lead": "Token của bạn chỉ được gửi tới máy chơi game của bạn và Nord.",
+  "mesh.lead": "Token giúp máy của bạn đăng nhập Nord. Nó chỉ được gửi tới máy của bạn và Nord.",
   "mesh.step_open": "Đăng nhập Nord Account của bạn.",
   "mesh.open": "Mở Nord Account",
   "mesh.step_find": "Chọn NordVPN, rồi \"Get access token\".",

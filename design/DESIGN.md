@@ -7790,7 +7790,7 @@ ahead are asked for again when the grid is back. The row keeps eight.
 
 *(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
 handheld joins the private network the player already has, so their computer,
-phone and server reach it from any Wi-Fi, and it reaches them. It is
+phone and server reach it from any Wi-Fi. It is
 Tailscale or NordVPN's Meshnet, one at a time; each is one line of
 `src/meshsvc.c`, and an image without a service's program shows nothing of
 it. The engine is
@@ -7808,13 +7808,18 @@ of a page stands between two edges, the left one Zyper's own and the right one
 as far in: the code, the picture and the tiles begin where he does. Only a
 sentence under a picture, and the keys, are in the middle.
 
-- **Your Private Network**, signed out, "Which one do you use?": a tile for
-  each service, as the devices' own, its picture, its name and who makes it.
-  B on the next page comes back here. An image with one service has no such
-  page.
+- **Private Network**, signed out, "Which app do you use?": a tile for
+  each service, as the devices' own, its picture, its name and who makes it,
+  and over the keys a sentence on what it is for. B on the next page comes
+  back here. An image with one service has no such page.
+- **What You Need**, on Y there, for a player with neither service: the
+  sign-in page's form, with a code that opens the guide's section and the
+  three steps before a sign-in. It names both services in the tiles' order,
+  recommends none, and says that each has its own prices.
 - **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
   this handheld, a phone and a server in pixels with the two ways between
-  them moving, and whose account it uses. A signs in. After the service
+  them moving, and that the account is the one the other devices use: a second
+  account is an empty network, with no error. A signs in. After the service
   refused a token, or the player took this handheld off the network on
   another device, the line under the picture says so, in **warning**.
 - **Connect to Wi-Fi First**, the same picture with the ways still and
@@ -7842,15 +7847,20 @@ sentence under a picture, and the keys, are in the middle.
   server by its address.
 - **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
   Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
-  Network**, with its name there, and that another device may list it only
-  after its own app is opened.
+  Network**, with its name there and what to do next: Wi-Fi File Transfer
+  here, the service's app on the other device, which may list this one only
+  after that.
 - **Meshnet**, the network's devices as tiles, this one first: its picture by
   the system it runs (a phone, a laptop, a server), its name, and Online,
   when it was last connected here, or Not seen. One away is drawn at 40%.
   The **accent** glides from tile to tile in quick; the address of the one in
   focus is under them, with its place among them when they are more than the
-  page shows. A and X open its details (11.4), and this handheld's have
-  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+  page shows. X, which the foot names, and A open its details (11.4), and
+  this handheld's have its Account, where the service says whose network it
+  is, Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+  With no answer from the service, a Wi-Fi without internet, the line over
+  the keys says so in **warning**: "Connecting" alone is only the first
+  seconds.
 - Nord is asked only for what the player does: a sign-in, a sign-out,
   this page opened, the network turned on. Nothing asks on a clock, at a start
   or at another Wi-Fi; the last list and the key are all the network needs. A
@@ -7893,9 +7903,10 @@ Wi-Fi whose own addresses are the private network's own ends it: it would
 take the way to the router.
 
 **What it opens.** Only what the player opened is reached through it: File
-Transfer while its page is up (its way in, 11.35, then has "From away" and
-this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
-Nothing is sent through it that was not going to one of its devices, so a
+Transfer while its page is up (its way in, 11.35, then has "From another
+Wi-Fi" and this handheld's address there in the place of zyperos.local), and
+SSH when it is on. Sync needs none of it: its paired devices find each other
+from any Wi-Fi. Nothing is sent through it that was not going to one of its devices, so a
 download, an achievement and the clock go out as before.
 
 **Never said.** No token, link, name or address of the network goes into a log, and

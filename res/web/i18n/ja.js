@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["%d 件を削除しますか？", "%d 件を削除しますか？"],
   "del.many_in": "フォルダの中身もすべて削除されます：%s。",
   "mesh.title": "Meshnet にサインイン",
-  "mesh.lead": "トークンは本体と Nord にだけ送られます。",
+  "mesh.lead": "トークンは、本体を Nord にサインインさせるためのものです。本体と Nord にだけ送られます。",
   "mesh.step_open": "Nord Account にサインインします。",
   "mesh.open": "Nord Account を開く",
   "mesh.step_find": "NordVPN を選び、「Get access token」を選びます。",

@@ -107,6 +107,7 @@ void mesh_tick(app *a, bool home)
 
 typedef enum {
 	MP_PICK,    /* signed out, and the image has more than one service: which */
+	MP_NEED,    /* for a player with neither: what it takes */
 	MP_INTRO,   /* signed out: what it is, and A signs in */
 	MP_NONET,   /* A there with no network */
 	MP_CODE,    /* the code for a phone, waiting for it */
@@ -265,27 +266,19 @@ static void picture(const mesh_view *v, const ds_page_frame *pf, bool moves, con
 	if (l1) line_at(v, pf, l1, y, warn ? ui_col(theme()->warning, 255) : UI_TEXT_SOFT);
 }
 
-static void code_draw(const mesh_view *v, const ds_page_frame *pf)
+/* A code at the left and three steps beside it; where the line under the code
+ * goes. Before the code is there its tile is, as large as most of them. */
+static int steps_draw(const mesh_view *v, const ds_page_frame *pf, const char *url, char text[3][160])
 {
 	SDL_Renderer *r = v->a->r;
 	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(DS_TYPE_SUPPORT, true);
-	/* Before the code is there its tile is, as large as most of them */
-	const int across = hotpanel_code_side(v->url[0] ? v->url : "https://login.tailscale.com/a/1a2b3c4d5e6f", 1);
+	const int across = hotpanel_code_side(url[0] ? url : "https://login.tailscale.com/a/1a2b3c4d5e6f", 1);
 	const int cell = CODE_SIDE / across, side = across * cell, top = pf->body.y, line_h = STEP_DISC;
 	const int x = pf->x0 + side + 5 * DS_GRID, tx = x + STEP_DISC + 2 * DS_GRID;
-	char text[3][160], lines[3][2][LB_LINE], line[192];
+	char lines[3][2][LB_LINE], line[8];
 	int n[3], i, k, y, gap = side;
-	bool silent = false;
 
-	if (v->svc->by_link) {
-		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_PHONE));
-		snprintf(text[1], sizeof text[1], "%s", T(v->server[0] ? S_MESH_STEP_THERE : S_MESH_STEP_CONNECT));
-	} else {
-		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_SCAN));
-		snprintf(text[1], sizeof text[1], T(S_MESH_STEP_PASTE), v->svc->account);
-	}
-	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_STEP_ON));
-	if (v->url[0]) hotpanel_code(r, pf->x0, top, cell, v->url);
+	if (url[0]) hotpanel_code(r, pf->x0, top, cell, url);
 	else ui_round_rect(r, &(SDL_Rect){ pf->x0, top, side, side }, DS_RADIUS_CARD, ui_col(theme()->surface, 255));
 	/* The steps from the code's top to its foot, the same air between each
 	 * two; a line is as tall as its number's disc, so the words' first line
@@ -304,20 +297,55 @@ static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 		for (k = 0; k < n[i]; k++)
 			ui_text(r, fm, lines[i][k], tx, ui_cap_y(fm, y + k * line_h + STEP_DISC / 2), -1, UI_TEXT_SOFT);
 	}
-	/* the other way in, from the same left edge, or why there is no code yet */
-	if (v->svc->by_link) {
-		const char *at = strstr(v->url, "://");
+	return top + side + 5 * DS_GRID;
+}
 
-		silent = !at && v->st.why == MW_OFFLINE;
-		if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
-		else if (at) snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), at + 3);
-		else return;
-		if (ui_text_width(fm, line) > pf->x1 - pf->x0 && ui_face_at(DS_TYPE_SUPPORT, false)) fm = ui_face_at(DS_TYPE_SUPPORT, false);
-		if (ui_text_width(fm, line) > pf->x1 - pf->x0) return;   /* one nobody would type */
+/* The line under the code, from its left edge: smaller where it is wider than
+ * the page, and none where it still is, one nobody would type */
+static void under_code(const mesh_view *v, const ds_page_frame *pf, const char *line, int cy, bool warn)
+{
+	TTF_Font *f = ui_font(UI_F_META);
+
+	if (ui_text_width(f, line) > pf->x1 - pf->x0 && ui_face_at(DS_TYPE_SUPPORT, false)) f = ui_face_at(DS_TYPE_SUPPORT, false);
+	if (ui_text_width(f, line) > pf->x1 - pf->x0) return;
+	ui_text(v->a->r, f, line, pf->x0, ui_cap_y(f, cy), -1, warn ? ui_col(theme()->warning, 255) : UI_TEXT_DIM);
+}
+
+static void code_draw(const mesh_view *v, const ds_page_frame *pf)
+{
+	const char *at = strstr(v->url, "://");
+	const bool silent = v->svc->by_link && !at && v->st.why == MW_OFFLINE;
+	char text[3][160], line[192];
+	int cy;
+
+	if (v->svc->by_link) {
+		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_PHONE));
+		snprintf(text[1], sizeof text[1], "%s", T(v->server[0] ? S_MESH_STEP_THERE : S_MESH_STEP_CONNECT));
 	} else {
-		snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
+		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_SCAN));
+		snprintf(text[1], sizeof text[1], T(S_MESH_STEP_PASTE), v->svc->account);
 	}
-	ui_text(r, fm, line, pf->x0, ui_cap_y(fm, top + side + 5 * DS_GRID), -1, silent ? ui_col(theme()->warning, 255) : UI_TEXT_DIM);
+	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_STEP_ON));
+	cy = steps_draw(v, pf, v->url, text);
+	/* the other way in, or why there is no code yet */
+	if (!v->svc->by_link) snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
+	else if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
+	else if (at) snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), at + 3);
+	else return;
+	under_code(v, pf, line, cy, silent);
+}
+
+/* What it takes, for a player with neither service, and the guide's page */
+#define GUIDE "zyperos.com/private-network"   /* site/_redirects */
+static void need_draw(const mesh_view *v, const ds_page_frame *pf)
+{
+	char text[3][160], line[192];
+
+	snprintf(text[0], sizeof text[0], "%s", T(S_MESH_NEED_ACCOUNT));
+	snprintf(text[1], sizeof text[1], "%s", T(S_MESH_NEED_APP));
+	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_NEED_THEN));
+	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), GUIDE);
+	under_code(v, pf, line, steps_draw(v, pf, "https://" GUIDE, text), false);
 }
 
 /* Two or three things to choose from, as the devices are drawn: a picture, a
@@ -376,6 +404,8 @@ static void choices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 		ui_text(r, fs, fit, art.x + w / 2, ui_cap_y(fs, y + ui_font_line(UI_F_META) + DS_GRID), 0,
 		        i == v->pick ? ink : UI_TEXT_SOFT);
 	}
+	/* what it is for, over the keys */
+	if (v->at == MP_PICK) line_at(v, pf, T(S_MESH_FOR), pf->line_y, UI_TEXT_SOFT);
 }
 
 /* How many devices the page shows at once */
@@ -514,12 +544,27 @@ static void view_draw(mesh_view *v, unsigned now)
 	pf.body.y += 2 * DS_GRID;
 	pf.body.h -= 2 * DS_GRID;
 	switch (v->at) {
-	case MP_PICK:
+	case MP_PICK: {
+		const char *K[3] = { "A", "Y", "B" };
+		const char *W[3] = { T(S_KEYHINT_CHOOSE), T(S_MESH_NEITHER), T(S_DOWNLOADS_KEY_BACK) };
+
+		head(v, &pf, T(S_MESH_ROW), T(S_MESH_WHICH), false, now);
+		choices_draw(v, &pf, now);
+		foot(v, &pf, K, W, 3);
+		break;
+	}
+	case MP_NEED: {
+		const char *K[1] = { "B" }, *W[1] = { T(S_DOWNLOADS_KEY_BACK) };
+
+		head(v, &pf, T(S_MESH_NEED_HEADING), T(S_MESH_NEED_PRICES), false, now);
+		need_draw(v, &pf);
+		foot(v, &pf, K, W, 1);
+		break;
+	}
 	case MP_OTHER: {
 		const char *K[2] = { "A", "B" }, *W[2] = { T(S_KEYHINT_CHOOSE), T(S_DOWNLOADS_KEY_BACK) };
 
-		if (v->at == MP_PICK) head(v, &pf, T(S_MESH_PICK_HEADING), T(S_MESH_WHICH), false, now);
-		else head(v, &pf, T(S_MESH_OTHER_HEADING), "", false, now);
+		head(v, &pf, T(S_MESH_OTHER_HEADING), "", false, now);
 		choices_draw(v, &pf, now);
 		foot(v, &pf, K, W, 2);
 		break;
@@ -572,9 +617,8 @@ static void view_draw(mesh_view *v, unsigned now)
 
 		head(v, &pf, T(S_MESH_JOINED_HEADING), "", false, now);
 		snprintf(s, sizeof s, T(S_MESH_JOINED_NAME), v->st.name);
-		snprintf(s2, sizeof s2, T(S_MESH_JOINED_LATE), name);
-		/* Tailscale tells the other devices itself, at once */
-		picture(v, &pf, true, s, false, v->svc->by_link ? NULL : s2, now);
+		snprintf(s2, sizeof s2, T(S_MESH_JOINED_NEXT), name);
+		picture(v, &pf, true, s, false, s2, now);
 		foot(v, &pf, K, W, 1);
 		break;
 	}
@@ -600,15 +644,15 @@ static void view_draw(mesh_view *v, unsigned now)
 		break;
 	}
 	case MP_HOME: {
-		/* X opens the same details, and the foot names them once */
-		const char *K[2] = { "A", "B" }, *W[2] = { T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_BACK) };
+		/* A opens the same details, and the foot names them once */
+		const char *K[2] = { "X", "B" }, *W[2] = { T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_BACK) };
 
 		head(v, &pf, name, home_words(v), false, now);
 		devices_draw(v, &pf, now);
 		if (v->run == MR_CLASH) line_at(v, &pf, T(S_MESH_CLASH), pf.line_y, ui_col(theme()->warning, 255));
 		else if (again(v)) line_at(v, &pf, T(S_MESH_AGAIN), pf.line_y, ui_col(theme()->warning, 255));
-		if (v->run == MR_RUN && v->st.why == MW_APPROVE) {
-			snprintf(s, sizeof s, T(S_MESH_APPROVE), whose(v));
+		else if (v->run == MR_RUN && (v->st.why == MW_APPROVE || v->st.why == MW_OFFLINE || v->st.why == MW_SERVICE)) {
+			snprintf(s, sizeof s, T(v->st.why == MW_APPROVE ? S_MESH_APPROVE : S_MESH_TRYING), whose(v));
 			line_at(v, &pf, s, pf.line_y, ui_col(theme()->warning, 255));
 		}
 		foot(v, &pf, K, W, 2);
@@ -626,6 +670,12 @@ static void view_base(app *a, void *ctx)
 /* ---- a device's details, and this handheld's own with what ends its
  * sign-in. Where the page shows no devices X opens that alone. */
 
+/* This handheld's rows before the ones that do something */
+static int card_told(const mesh_view *v)
+{
+	return v->at != MP_HOME ? 0 : v->st.account[0] ? 2 : 1;
+}
+
 static int card_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	static char seen[64];
@@ -641,6 +691,7 @@ static int card_build(void *ctx, menu_row *rows, int max, const char **heading)
 		                        live(v) && d->online ? T(S_MEDIA_NOW) : seen_words(d, seen, sizeof seen), true };
 		return n;
 	}
+	if (card_told(v) == 2) rows[n++] = (menu_row){ T(S_SYSMENU_SS_ACCOUNT), v->st.account, true };
 	if (v->at == MP_HOME) {
 		rows[n] = again(v) ? (menu_row){ T(S_RADL_KEY_SIGN_IN), NULL, true }
 		                   : (menu_row){ meshd_on() ? T(S_KEYHINT_TURN_OFF) : T(S_KEYHINT_TURN_ON), NULL, true };
@@ -840,13 +891,15 @@ static void sign_out(mesh_view *v)
 static void card_open(mesh_view *v)
 {
 	const bool home = v->at == MP_HOME;
+	int act;
 
 	uisound_play(DS_SOUND_ACCEPT);
 	v->chosen = -1;
 	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a) }, card_build, card_key, v);
 	if (!v->a->running || (home && v->sel) || v->chosen < 0) return;
-	if (v->chosen == (home ? 2 : 0)) sign_out(v);
-	else if (home && v->chosen == 1) {
+	act = v->chosen - card_told(v);
+	if (act == (home ? 1 : 0)) sign_out(v);
+	else if (home && !act) {
 		if (again(v)) sign_in_start(v);
 		else meshd_set_on(!meshd_on());
 	}
@@ -996,9 +1049,9 @@ static bool pressed(mesh_view *v, unsigned now)
 	app *a = v->a;
 	const bool *p = a->in.pressed;
 	/* What the foot names; another button is a press nothing acts on (11.4) */
-	const bool acts = v->at != MP_CODE && v->at != MP_WAIT, more = v->at == MP_HOME || v->at == MP_FAILED || v->at == MP_ENDED;
+	const bool acts = v->at != MP_CODE && v->at != MP_WAIT && v->at != MP_NEED, more = v->at == MP_HOME || v->at == MP_FAILED || v->at == MP_ENDED;
 
-	if ((p[IN_ACCEPT] && !acts) || (p[IN_X] && !more) || (p[IN_Y] && v->at != MP_CODE)) uisound_play(DS_SOUND_DENY);
+	if ((p[IN_ACCEPT] && !acts) || (p[IN_X] && !more) || (p[IN_Y] && v->at != MP_CODE && v->at != MP_PICK)) uisound_play(DS_SOUND_DENY);
 	switch (v->at) {
 	case MP_PICK:
 	case MP_OTHER:
@@ -1017,7 +1070,13 @@ static bool pressed(mesh_view *v, unsigned now)
 				power_off(a);
 				return false;
 			}
+		} else if (p[IN_Y] && v->at == MP_PICK) {
+			uisound_play(DS_SOUND_ACCEPT);
+			v->at = MP_NEED;
 		}
+		break;
+	case MP_NEED:
+		if (p[IN_BACK]) { uisound_play(DS_SOUND_BACK); v->at = MP_PICK; }
 		break;
 	case MP_INTRO:
 		if (p[IN_BACK]) {
@@ -1088,7 +1147,7 @@ static bool moves(const mesh_view *v, unsigned now)
 {
 	if (v->at == MP_WAIT) return v->run == MR_RUN;
 	if (v->at != MP_HOME && v->at != MP_PICK && v->at != MP_OTHER)
-		return v->at != MP_NONET && v->at != MP_FAILED && v->at != MP_ENDED;
+		return v->at != MP_NEED && v->at != MP_NONET && v->at != MP_FAILED && v->at != MP_ENDED;
 	return v->glide_at && now - v->glide_at < DS_MS_QUICK + 40;
 }
 
@@ -1148,7 +1207,7 @@ void mesh_row_open(app *a)
 		if (panel_leave_draw(a, 0)) dirty = true;
 #ifdef ZYPEROS_DESK
 		{
-			static const char *const PAGE[] = { "pick", "intro", "nonet", "code", "other", "wait", "done", "failed", "ended", "home" };
+			static const char *const PAGE[] = { "pick", "need", "intro", "nonet", "code", "other", "wait", "done", "failed", "ended", "home" };
 
 			desk_note_focus(v->svc->name, v->at == MP_PICK || v->at == MP_OTHER ? v->pick : v->at == MP_HOME ? v->sel : -1, PAGE[v->at]);
 		}
@@ -1211,6 +1270,7 @@ static void shot_network(const char *k)
 
 	snprintf(st.name, sizeof st.name, "pixel-2");
 	snprintf(st.addr, sizeof st.addr, "100.64.0.7");
+	snprintf(st.account, sizeof st.account, "ana@example.com");
 	for (i = 0; i < n; i++) {
 		mesh_device *d = &st.dev[st.ndev++];
 
@@ -1236,13 +1296,13 @@ static void shot_network(const char *k)
 		                                                            : "https://login.tailscale.com/a/1a2b3c4d5e6f");
 	} else if (!strcmp(k, "qr-getting")) st.state = MS_JOINING;
 	else if (!strcmp(k, "qr-silent")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
-	else if (!strcmp(k, "wait-trying")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
+	else if (!strcmp(k, "wait-trying") || !strcmp(k, "home-trying")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
 	else if (!strncmp(k, "failed", 6) || !strcmp(k, "value-failed") || !strcmp(k, "card-failed")) {
 		st.state = MS_FAILED;
 		st.why = !strcmp(k, "failed-full") ? MW_FULL : !strcmp(k, "failed-tunnel") ? MW_TUNNEL : !strcmp(k, "failed-card") ? MW_CARD
 		       : !strcmp(k, "failed-service") ? MW_SERVICE : MW_NONE;
 	} else if (!strncmp(k, "intro", 5) || !strncmp(k, "qr", 2) || !strcmp(k, "nonet") || !strcmp(k, "value-sign-in") ||
-	           !strcmp(k, "signed-out") || !strcmp(k, "bad") || !strcmp(k, "pick") || !strcmp(k, "other") || !strcmp(k, "server-bad")) {
+	           !strcmp(k, "signed-out") || !strcmp(k, "bad") || !strcmp(k, "pick") || !strcmp(k, "need") || !strcmp(k, "other") || !strcmp(k, "server-bad")) {
 		memset(&st, 0, sizeof st);
 		run = MR_SIGNED_OUT;
 		st.why = !strcmp(k, "intro-removed") ? MW_REMOVED : !strcmp(k, "intro-refused") || !strcmp(k, "qr-refused") ? MW_TOKEN : MW_NONE;
@@ -1261,7 +1321,7 @@ bool mesh_shot(app *a, const char *k)
 		{ "wait-network", MP_WAIT }, { "wait-battery", MP_WAIT }, { "done", MP_DONE },
 		{ "failed", MP_FAILED }, { "failed-full", MP_FAILED }, { "failed-tunnel", MP_FAILED },
 		{ "failed-service", MP_FAILED }, { "signed-out", MP_INTRO }, { "bad", MP_CODE },
-		{ "pick", MP_PICK }, { "other", MP_OTHER }, { "server-bad", MP_OTHER }, { "qr-getting", MP_CODE },
+		{ "pick", MP_PICK }, { "need", MP_NEED }, { "other", MP_OTHER }, { "server-bad", MP_OTHER }, { "qr-getting", MP_CODE },
 		{ "qr-own", MP_CODE }, { "qr-silent", MP_CODE }, { "wait-approve", MP_WAIT }, { "ended", MP_ENDED }, { "ended-own", MP_ENDED },
 		{ "card-failed", MP_FAILED },
 	};
@@ -1286,7 +1346,7 @@ bool mesh_shot(app *a, const char *k)
 	if (!strcmp(k, "card")) v->sel = 3;
 	view_draw(v, 0);
 	if (!strcmp(k, "card") || !strcmp(k, "card-own") || !strcmp(k, "card-failed")) {
-		menu_row rows[4];
+		menu_row rows[5];
 		const char *heading = "";
 		int n = card_build(v, rows, 4, &heading);
 

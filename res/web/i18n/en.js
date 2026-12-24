@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["Delete %d item?", "Delete %d items?"],
   "del.many_in": "Everything in the folders goes too: %s.",
   "mesh.title": "Sign In to Meshnet",
-  "mesh.lead": "Your token goes to your handheld and to Nord, and nowhere else.",
+  "mesh.lead": "A token signs your handheld in to Nord. It goes to your handheld and to Nord, and nowhere else.",
   "mesh.step_open": "Sign in to your Nord Account.",
   "mesh.open": "Open Nord Account",
   "mesh.step_find": "Choose NordVPN, then \"Get access token\".",

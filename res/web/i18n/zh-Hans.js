@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["删除 %d 项？", "删除 %d 项？"],
   "del.many_in": "文件夹中的所有内容也会删除：%s。",
   "mesh.title": "登录 Meshnet",
-  "mesh.lead": "你的令牌只会发送到你的掌机和 Nord，不会发送到其他地方。",
+  "mesh.lead": "令牌用于让你的掌机登录 Nord。它只会发送到你的掌机和 Nord，不会发送到其他地方。",
   "mesh.step_open": "登录你的 Nord Account。",
   "mesh.open": "打开 Nord Account",
   "mesh.step_find": "选择 NordVPN，然后选择“Get access token”。",

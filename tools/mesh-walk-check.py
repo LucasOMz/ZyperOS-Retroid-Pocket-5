@@ -19,7 +19,10 @@ waits for:
 The second begins signed out with both services in the image, on a network that
 is a file (ZYPEROS_DESK_NET), and is Tailscale's:
 
-  - the two services, each with its first page, and B back to the choice;
+  - the two services, each with its first page, and B back to the choice; Y
+    there is the page for a player with neither, and B back again;
+  - this handheld's details name the account, and each of their rows still
+    does what it says;
   - with no network the page for that, and with one the code;
   - a server of the player's own, typed, that says no: the page says so in its
     name, its details have Sign Out, and A brings the link after all;
@@ -212,6 +215,9 @@ def sign_ins(tmp):
 
     try:
         to_page(w, TS, 'pick')
+        must(w.step('y', None, 'need'), 'Y: for a player with neither')
+        must('zyperos.com/private-network' in w.text(), 'the guide\'s page is named there')
+        must(w.step('b', None, 'pick'), 'B: the choice')
         must(w.step('right', None, 'pick', lambda: w.state().get('cursor') == 1), 'Right: the other service')
         must(w.step('a', PAGE, 'intro'), 'A: its first page')
         must(w.step('b', None, 'pick'), 'B: the choice again')
@@ -245,6 +251,9 @@ def sign_ins(tmp):
         must(dw.until(lambda: w.at(TS, 'done')), 'a key it accepts: on the network')
         must((folder / 'signed-in').is_file(), 'the sign-in is on the card')
         must(w.step('a', TS, 'home'), 'A: the devices')
+        must(w.step('x', None, 'Address') and 'ana@example.com' in w.text(), 'X: its details name the account')
+        w.to('down', 'Sign Out')
+        must(w.step('a', 'Sign Out', 'Cancel') and w.step('b', TS, 'home'), 'Sign Out there asks, and B is the devices')
         must(w.step('b', 'Connections', 'Private Network'), 'B: the row')
         must(w.step('a', TS, 'intro'), 'opened again, and taken off the network elsewhere: signed out')
         must('This handheld was taken off' in w.text(), 'with those words')

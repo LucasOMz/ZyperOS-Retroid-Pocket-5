@@ -91,6 +91,7 @@ type status struct {
 	Why     why      `json:"why"`
 	Link    string   `json:"link,omitempty"`
 	Server  string   `json:"server,omitempty"` // the player's own
+	Account string   `json:"account,omitempty"`
 	Me      me       `json:"self"`
 	Devices []device `json:"devices"`
 }

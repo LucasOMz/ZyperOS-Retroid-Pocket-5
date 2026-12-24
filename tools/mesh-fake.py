@@ -40,7 +40,7 @@ def say(word, why="", devices=(), **more):
 
 
 def up(**more):
-    say("up", **more, devices=[{"name": "den-pc", "addr": "100.88.14.3", "os": "macos", "online": True, "seen": 1797990000}])
+    say("up", account="ana@example.com", **more, devices=[{"name": "den-pc", "addr": "100.88.14.3", "os": "macos", "online": True, "seen": 1797990000}])
 
 
 def keep(token):

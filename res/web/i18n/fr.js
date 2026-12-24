@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["Supprimer %d élément ?", "Supprimer %d éléments ?"],
   "del.many_in": "Tout le contenu des dossiers est aussi supprimé : %s.",
   "mesh.title": "Connexion à Meshnet",
-  "mesh.lead": "Votre jeton va à votre console et à Nord, et nulle part ailleurs.",
+  "mesh.lead": "Un jeton connecte votre console à Nord. Il va à votre console et à Nord, et nulle part ailleurs.",
   "mesh.step_open": "Connectez-vous à votre Nord Account.",
   "mesh.open": "Ouvrir Nord Account",
   "mesh.step_find": "Choisissez NordVPN, puis \"Get access token\".",

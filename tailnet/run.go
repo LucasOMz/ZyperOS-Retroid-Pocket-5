@@ -24,6 +24,8 @@ type look struct {
 	Removed bool   // this device is no longer on the player's network
 	Through bool   // a sign-in is done, though the library may not run yet
 	NoWay   bool   // it runs, and the system took no address or way of it
+	Silent  bool   // it runs, and the server is not heard
+	Account string // whose network it is, as the service names it
 	Me      me
 	Devices []device
 }
@@ -69,6 +71,7 @@ type session struct {
 	started bool
 	stopped bool // the player stopped a new sign-in, and the one before had ended
 	since   time.Time
+	heard   time.Time // the server last was, while it runs
 	broken  bool
 	lost    bool // their own server's address cannot be read
 	refused bool
@@ -254,7 +257,10 @@ func (s *session) look(now time.Time) status {
 		return status{State: failed, Why: whyTunnel}
 	}
 	l := s.b.Look()
-	st := status{State: joining, Me: l.Me, Devices: few(l.Devices)}
+	st := status{State: joining, Account: l.Account, Me: l.Me, Devices: few(l.Devices)}
+	if l.State != "Running" || !l.Silent {
+		s.heard = now
+	}
 	if l.Refused {
 		s.refused, s.key = true, ""
 	}
@@ -270,6 +276,10 @@ func (s *session) look(now time.Time) status {
 	case l.State == "Running":
 		s.in()
 		st.State = up
+		if now.Sub(s.heard) >= silent {
+			// The devices on the same Wi-Fi still connect
+			st.Why = whyOffline
+		}
 	case l.State == "NeedsLogin" && l.Removed && s.signed && !s.asked:
 		return status{State: needToken, Why: whyRemoved}
 	case l.No:
@@ -360,7 +370,7 @@ func run(conn io.ReadWriter, dir string, b backend, news <-chan struct{}) {
 			return
 		}
 		wait := tick
-		if st.State == joining && st.Why == "" || st.State == ended && time.Since(s.since) < silent {
+		if (st.State == joining || st.State == up && s.heard.Before(s.since)) && st.Why == "" || st.State == ended && time.Since(s.since) < silent {
 			// In its first seconds the library does not say that this device
 			// was removed
 			wait = silent / 4

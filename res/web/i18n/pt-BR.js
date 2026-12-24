@@ -250,7 +250,7 @@ window.ZYPEROS_STRINGS = {
   "del.many_head": ["Excluir %d item?", "Excluir %d itens?"],
   "del.many_in": "Tudo o que está nas pastas também será excluído: %s.",
   "mesh.title": "Entrar no Meshnet",
-  "mesh.lead": "O seu token vai para o seu console e para a Nord, e para mais nenhum lugar.",
+  "mesh.lead": "Um token conecta o seu console à sua conta Nord. Ele vai para o console e para a Nord, e para mais nenhum lugar.",
   "mesh.step_open": "Entre na sua Nord Account.",
   "mesh.open": "Abrir a Nord Account",
   "mesh.step_find": "Escolha NordVPN e depois \"Get access token\".",
