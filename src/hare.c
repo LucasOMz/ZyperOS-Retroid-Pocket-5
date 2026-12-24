@@ -2393,12 +2393,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			return;
 		}
 		if (strcmp(path, "/api/auth") != 0) {
-			char req[XFER_PATH_MAX], dec[XFER_PATH_MAX];
+			char req[XFER_URL_MAX], dec[XFER_PATH_MAX];
 			long long size = -1;
 			bool signed_in = session_valid(r);
 
 			/* The path as the share named it: decoded, as xfer_resolve
-			 * reads it after */
+			 * reads it after, and as much of the link as the routes read:
+			 * one cut shorter here would be another file's name there */
 			httpd_query(r, "p", req, sizeof req);
 			if (!signed_in || !(up || put) || !query_num(r, "size", false, &size) ||
 			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size)) {
