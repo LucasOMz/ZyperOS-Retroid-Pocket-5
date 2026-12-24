@@ -350,7 +350,7 @@ static int index_in(const char *s, const char *end, int count)
 
 static unsigned long file_crc(const char *abs, const volatile bool *cancel)
 {
-	static unsigned char buf[1 << 16];
+	unsigned char buf[1 << 16];     /* each end can sum at once, on its own thread */
 	unsigned long crc = crc32(0L, Z_NULL, 0);
 	ssize_t got;
 	int fd = card2io_open(abs, O_RDONLY, 0);
@@ -1594,6 +1594,13 @@ static struct {
 	size_t nlist;
 	unsigned long long sent_at_mark;
 	unsigned mark;
+	/* the sums the other one asks for, on a thread of their own: the
+	 * send's goes on asking for the answer, which keeps the offer there,
+	 * and hears a stop */
+	pthread_t sum_th;
+	bool sum_running;
+	bool sum_over;                  /* it went through the files, under `mu` */
+	volatile bool sum_cancel;
 } S = { .mu = PTHREAD_MUTEX_INITIALIZER, .udp = -1 };
 
 void share_look(bool on, const char *self, const char *also)
@@ -1815,43 +1822,86 @@ static void sums_asked(const char *ans)
 {
 	const char *p, *e;
 
+	pthread_mutex_lock(&S.mu);
 	for (int i = 0; i < S.nf; i++) S.f[i].asked = false;
 	for (p = ans; (e = strchr(p, '\n')); p = e + 1) {
 		int i = strncmp(p, "want\t", 5) ? -1 : index_in(p + 5, e, S.nf);
 
 		if (i >= 0) S.f[i].asked = true;
 	}
+	pthread_mutex_unlock(&S.mu);
 }
 
-/* The sums asked for, a line each: "index<TAB>crc". The lines are of the
- * files offered, each at most once, and the room is for exactly that many,
- * whatever the answer said. */
+static void *send_sums_run(void *arg)
+{
+	(void)arg;
+	for (int i = 0; i < S.nf && !S.sum_cancel; i++) {
+		unsigned long c;
+		bool wanted;
+
+		pthread_mutex_lock(&S.mu);
+		wanted = S.f[i].asked && !S.f[i].has_here;
+		pthread_mutex_unlock(&S.mu);
+		if (!wanted) continue;
+		c = file_crc(S.f[i].abs, &S.sum_cancel);
+		pthread_mutex_lock(&S.mu);
+		S.f[i].crc_here = c;
+		S.f[i].has_here = !S.sum_cancel;
+		pthread_mutex_unlock(&S.mu);
+	}
+	pthread_mutex_lock(&S.mu);
+	S.sum_over = true;
+	pthread_mutex_unlock(&S.mu);
+	return NULL;
+}
+
+/* The thread joined: `cancel` ends it at the 64 KB it is at */
+static void send_sums_stop(bool cancel)
+{
+	if (!S.sum_running) return;
+	S.sum_cancel = cancel;
+	pthread_join(S.sum_th, NULL);
+	S.sum_running = false;
+	S.sum_cancel = false;
+}
+
+/* The sums asked for that are made, a line each: "index<TAB>crc". The lines
+ * are of the files offered, each at most once, and the room is for exactly
+ * that many, whatever the answer said. The ones still missing are the
+ * thread's, started when it is not at work: the next answer asks for them
+ * again. */
 #define SUM_LINE 24                     /* four digits, a tab, eight of the sum, the end */
 static bool sums_give(void)
 {
-	static const volatile bool never = false;
 	size_t cap = (size_t)S.nf * SUM_LINE + 1, k = 0;
 	char *sums = malloc(cap);
+	bool ok = true, missing = false, over;
 
 	if (!sums) return false;
-	for (int i = 0; i < S.nf; i++) {
+	pthread_mutex_lock(&S.mu);
+	for (int i = 0; i < S.nf && ok; i++) {
 		int w;
 
 		if (!S.f[i].asked) continue;
 		/* Summed once, and said each time it is asked for: the other one
 		 * asks again when it judges the offer again (its Card row), or
 		 * when this answer never reached it */
-		if (!S.f[i].has_here) {
-			S.f[i].crc_here = file_crc(S.f[i].abs, &never);
-			S.f[i].has_here = true;
-		}
+		if (!S.f[i].has_here) { missing = true; continue; }
 		w = snprintf(sums + k, cap - k, "%d\t%08lx\n", i, S.f[i].crc_here);
-		if (w < 0 || (size_t)w >= cap - k) { free(sums); return false; }
-		k += (size_t)w;
+		ok = w >= 0 && (size_t)w < cap - k;
+		if (ok) k += (size_t)w;
 	}
-	if (k) http("POST", "/share/sums", sums, k, -1, 0, 0, NULL, 0);
+	over = S.sum_over;
+	pthread_mutex_unlock(&S.mu);
+	if (ok && missing && (!S.sum_running || over)) {
+		send_sums_stop(false);
+		S.sum_over = false;
+		S.sum_running = pthread_create(&S.sum_th, NULL, send_sums_run, NULL) == 0;
+		ok = S.sum_running;
+	}
+	if (ok && k) http("POST", "/share/sums", sums, k, -1, 0, 0, NULL, 0);
 	free(sums);
-	return true;
+	return ok;
 }
 
 /* The other one's answer to an offer, asked until it is one */
@@ -2044,7 +2094,7 @@ static void *send_run(void *arg)
 	char buf[512], from[16], *fl[8];
 	int n, port, tries;
 	int udp = udp_open(0);
-	bool open = false;
+	bool open = false, answered;
 
 	(void)arg;
 	/* 1. The offer named, until the other one opens for it */
@@ -2076,7 +2126,9 @@ static void *send_run(void *arg)
 	if (http("POST", "/share/offer", S.list, S.nlist, -1, 0, 0, NULL, 0) != 200) { stage(SS_FAILED); goto out; }
 	stage(SS_ASKING);
 	/* 3. The answer */
-	if (!(ans = malloc(an)) || ask_answer(ans, an) != 200) {
+	answered = (ans = malloc(an)) && ask_answer(ans, an) == 200;
+	send_sums_stop(true);
+	if (!answered) {
 		if (S.stop) http("POST", "/share/end?how=cancel", NULL, 0, -1, 0, 0, NULL, 0);
 		stage(S.stop ? SS_STOPPED : SS_FAILED);
 		goto out;

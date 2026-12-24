@@ -116,7 +116,9 @@
  *
  * The receiving end runs on the launcher's own thread (share_tick, and
  * hare_poll for its server), its sums on a thread of their own; the sending
- * end on a thread of its own, its screens reading a snapshot (share_send_now).
+ * end on a thread of its own, its screens reading a snapshot (share_send_now),
+ * and its sums on another: it goes on asking for the answer while they are
+ * made, so the other one's offer stays however big the games are.
  * No SDL: tools/share-serve.c and tools/share-send.c run each end over a
  * scratch card for tools/share-check.py. */
 
