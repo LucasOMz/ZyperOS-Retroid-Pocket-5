@@ -2538,11 +2538,16 @@ its saves and states stay, here and on your other devices.
 ## Private Network
 
 Private Network puts the handheld on the network your own devices already
-share, so your computer, phone and home server reach it from any Wi-Fi, and
-it reaches them. It works with **Tailscale** and with NordVPN's **Meshnet**,
-one at a time, on the account you already have; ZyperOS adds no server and no
-account of its own. It is off until you sign in, in **MENU > Connections >
-Private Network**, where you first choose the one you use.
+share, so your computer, phone and home server reach it from any Wi-Fi. It
+works with **Tailscale** and with NordVPN's **Meshnet**, one at a time, on the
+account you already have; ZyperOS adds no server and no account of its own. It
+is off until you sign in, in **MENU > Connections > Private Network**, where
+you first choose the one you use. To change from one to the other, sign out
+first.
+
+If you use neither, you need an account with one of them, and its app on your
+computer or phone, first. ZyperOS is not part of either and gets nothing from
+them. **Y** on that first page shows these steps, with a code for this page.
 
 **Signing in to Tailscale.** Your phone can be on any network.
 
@@ -2587,18 +2592,19 @@ is connected. It is faint while it connects or waits, and red when it could
 not connect or needs you to sign in again; the row in MENU says which.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
-SSH while it is on, and the devices you paired in Sync. File
-Transfer then shows two addresses: the one for this Wi-Fi, and **With Private
-Network**, which your other devices open from anywhere.
-Downloads and everything else use your Wi-Fi as before. It is no VPN for the
+and SSH while it is on. File Transfer then shows two addresses: the one for
+this Wi-Fi, and **From another Wi-Fi**, which your other devices open from
+anywhere. Sync does not need it: paired devices find each other from any Wi-Fi
+without it. Downloads and everything else use your Wi-Fi as before. It is no VPN for the
 handheld's other traffic.
 
 **In a game it stops**, and goes on when you leave the game, so it costs no
 speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
 
-**Turning it off.** Press **A** on this handheld, the first in the row. **Turn
-Off** keeps the sign-in. **Sign Out** takes the token or the key off the card
+**Turning it off.** Press **X** on this handheld, the first in the row: its
+details name the account, where the service says it. **Turn Off** keeps the
+sign-in. **Sign Out** takes the token or the key off the card
 and the handheld off your network. Signed out with no network, after the
 sign-in ended, or just before the power goes, the handheld can stay listed
 there: remove it in the Meshnet page of any of your other devices, or on
