@@ -374,7 +374,7 @@ class Liar:
     method, the path and the body of each request"""
 
     def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p, breaks=False,
-                 refuses=0):
+                 refuses=0, name='Liar'):
         liar = self
         self.answer, self.asked, self.asks, self.door = answer, [], 0, door
 
@@ -424,7 +424,7 @@ class Liar:
                 continue
             f = word.decode().split('\t')
             if f[1] == 'WHO':
-                self.udp.sendto(b'ZSHARE1\tHERE\tLiar', who)
+                self.udp.sendto(f'ZSHARE1\tHERE\t{name}'.encode(), who)
             elif f[1] == 'OFFER':
                 self.udp.sendto(f'ZSHARE1\tOPEN\t{f[2]}\t{self.door(self.web.server_port)}'.encode(), who)
 
@@ -1466,6 +1466,13 @@ def liar_cases(base):
     a, liar, send, end = lied_to(base, 'liarrefuses', ['lumen'], well, refuses=403)
     check(end == 'end\tfailed' and not liar.files() and any('refused: 403' in l for l in send.err),
           f'a refusal is an answer, not a network that went: {end} after {time.time() - t0:.1f} s')
+    send.stop()
+    liar.stop()
+
+    print('a receiver of a name longer than its room, whose answer is no word of it:')
+    a, liar, send, end = lied_to(base, 'liarname', ['lumen'], lambda liar: 'maybe\n', name='あ' * 9)
+    check('near\t' + 'あ' * 7 + '\t127.0.0.1' in send.all, f"its name is cut at a whole character: {[l for l in send.all if l.startswith('near')]}")
+    check(end == 'end\tfailed' and not liar.files(), f'and the send ends, nothing sent: {end}')
     send.stop()
     liar.stop()
 
