@@ -755,7 +755,7 @@ fr = %s libres ici
 de = %s frei hier
 ja = こちらの空き %s
 it = %s liberi qui
-vi = máy này còn trống %s
+vi = Máy này còn trống %s
 ko = 남은 공간 %s
 
 [share.card_free]
