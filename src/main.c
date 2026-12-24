@@ -9381,7 +9381,8 @@ int main(int argc, char *argv[])
 	/* A new card's home, after the tutorial, starts on Add your games
 	 * (DESIGN.md 11.88): with free games alone on it, how the player's own
 	 * get there comes first. This start only; the next is where they left. */
-	if (!a.resume_menu && !shot_path && tour_wanted(db_dev()))
+	const bool tour_first = !a.resume_menu && tour_wanted(db_dev());   /* one read: asked again below */
+	if (tour_first && !shot_path)
 		for (int i = 0; i < a.sys.count; i++)
 			if (is_add(&a.sys.systems[i])) a.sys_cursor = i;
 	/* Back from a port: on its game list, as a Diatom game comes back. */
@@ -9603,7 +9604,7 @@ int main(int argc, char *argv[])
 	 * shelf is ever drawn (DESIGN.md 11.10). Not on a start straight back
 	 * into a game: that handheld has been played, and it runs at the next
 	 * start that comes to the shelf. */
-	else if (a.running && tour_wanted(db_dev())) {
+	else if (a.running && tour_first) {
 		fprintf(stderr, "tour: %s is not set, so the tutorial comes first\n", TOUR_DONE_KEY);
 		tour_run(&a, true);
 	}
