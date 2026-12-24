@@ -479,9 +479,9 @@ static void launcher_ends(void)
 	join('a');
 	s = now_status();
 	n = meshd_private(&s, names, MESH_PRIVATE);
-	OK(n == 4, "%d names", n);
-	for (int i = 0; i < 4 && n == 4; i++)
-		OK(!strcmp(names[i], ((const char *[]){ "pixel-2", "100.101.7.42", "den-pc", "100.88.14.3" })[i]), "%s", names[i]);
+	OK(n == 5, "%d names", n);
+	for (int i = 0; i < 5 && n == 5; i++)
+		OK(!strcmp(names[i], ((const char *[]){ "ana@example.com", "pixel-2", "100.101.7.42", "den-pc", "100.88.14.3" })[i]), "%s", names[i]);
 
 	pid = meshd_pid();
 	facts.battery = 1;

@@ -7909,7 +7909,7 @@ SSH when it is on. Sync needs none of it: its paired devices find each other
 from any Wi-Fi. Nothing is sent through it that was not going to one of its devices, so a
 download, an achievement and the clock go out as before.
 
-**Never said.** No token, link, name or address of the network goes into a log, and
+**Never said.** No token, link, account, name or address of the network goes into a log, and
 a log pack masks them (`src/logpack.h`).
 
 **Checks.** `make check-mesh-page` (the phone's page in Chrome, in every

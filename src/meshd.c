@@ -964,6 +964,7 @@ int meshd_private(const mesh_status *s, const char **out, int max)
 	if (s->link[0] && n < max) out[n++] = s->link;
 	/* its host, which its address has in it too */
 	if (s->server[0] && n < max) out[n++] = strstr(s->server, "://") ? strstr(s->server, "://") + 3 : s->server;
+	if (s->account[0] && n < max) out[n++] = s->account;
 	if (s->name[0] && n < max) out[n++] = s->name;
 	if (s->addr[0] && n < max) out[n++] = s->addr;
 	for (i = 0; i < s->ndev; i++) {

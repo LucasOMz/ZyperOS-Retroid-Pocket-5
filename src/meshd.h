@@ -108,9 +108,9 @@ void meshd_note_closed(int fd, const char *peer, unsigned open_ms);
 /* A shot's or a check's made-up network, nothing run and nothing asked */
 void meshd_shot(const mesh_service *svc, mesh_run run, const mesh_status *st);
 
-/* What a log pack must never say: every name, address and link in s, up to max.
+/* What a log pack must never say: every name, account, address and link in s, up to max.
  * They point into s. */
-#define MESH_PRIVATE (4 + 2 * MESH_DEVICES)
+#define MESH_PRIVATE (5 + 2 * MESH_DEVICES)
 int meshd_private(const mesh_status *s, const char **out, int max);
 
 #endif
