@@ -31,6 +31,63 @@ static void put(const char *dir, const char *rel, const char *text)
 	fclose(f);
 }
 
+/* A small ELF (64-bit, little-endian) with a dynamic symbol table: each
+ * name defined, but one that starts with "?" (written without it), which
+ * is only asked for, as a library names what it takes from another */
+static void wr(unsigned char *p, unsigned long long v, int bytes)
+{
+	int i;
+
+	for (i = 0; i < bytes; i++) p[i] = (unsigned char)(v >> (8 * i));
+}
+
+static void put_elf(const char *dir, const char *rel, const char *const *names, int n)
+{
+	static unsigned char b[8192];
+	char path[1024];
+	unsigned long long stroff = 64, strlen_ = 1, symoff, shoff;
+	FILE *f;
+	int i;
+
+	memset(b, 0, sizeof b);
+	memcpy(b, "\177ELF", 4);
+	b[4] = 2;
+	b[5] = 1;
+	for (i = 0; i < n; i++) strlen_ += strlen(names[i] + (names[i][0] == '?')) + 1;
+	symoff = stroff + strlen_;
+	shoff = symoff + 24ull * (unsigned)(n + 1);
+	wr(b + 0x28, shoff, 8);
+	wr(b + 0x3a, 64, 2);
+	wr(b + 0x3c, 3, 2);
+	{
+		unsigned long long at = 1;
+
+		for (i = 0; i < n; i++) {
+			const char *nm = names[i] + (names[i][0] == '?');
+			unsigned char *sym = b + symoff + 24ull * (unsigned)(i + 1);
+
+			memcpy(b + stroff + at, nm, strlen(nm));
+			wr(sym, at, 4);
+			wr(sym + 6, names[i][0] == '?' ? 0 : 1, 2);
+			at += strlen(nm) + 1;
+		}
+	}
+	/* section 1: the symbols (type 11), their names in section 2 (type 3) */
+	wr(b + shoff + 64 + 4, 11, 4);
+	wr(b + shoff + 64 + 0x18, symoff, 8);
+	wr(b + shoff + 64 + 0x20, 24ull * (unsigned)(n + 1), 8);
+	wr(b + shoff + 64 + 0x28, 2, 4);
+	wr(b + shoff + 64 + 0x38, 24, 8);
+	wr(b + shoff + 128 + 4, 3, 4);
+	wr(b + shoff + 128 + 0x18, stroff, 8);
+	wr(b + shoff + 128 + 0x20, strlen_, 8);
+	put(dir, rel, "");
+	snprintf(path, sizeof path, "%s/%s", dir, rel);
+	if (!(f = fopen(path, "wb"))) { printf("  FAIL cannot write %s\n", path); fails++; return; }
+	fwrite(b, 1, (size_t)(shoff + 3 * 64), f);
+	fclose(f);
+}
+
 int main(void)
 {
 	char dir[] = "/tmp/portgfx-check-XXXXXX", sys[1100], key[128], cmd[1200], lib[2048];
@@ -92,6 +149,35 @@ int main(void)
 	CHECK(!portgfx_system(), "nor one where the file is empty");
 	put(dir, "sys/libFNA3D.so.0", "so");
 	CHECK(portgfx_system(), "one with it has");
+
+	/* Whether ZyperOS's FNA3D can stand in for a port's own: by the
+	 * functions each has */
+	{
+		static const char *const OURS[] = { "FNA3D_CreateDevice", "FNA3D_Clear", "FNA3D_SwapBuffers", "SDL_helper",
+		                                    "?SDL_Init" };
+		static const char *const SAME[] = { "FNA3D_SwapBuffers", "FNA3D_CreateDevice", "FNA3D_Clear", "?SDL_Init" };
+		static const char *const OLDER[] = { "FNA3D_CreateDevice", "FNA3D_Clear", "?FNA3D_NotHere" };
+		static const char *const NEWER[] = { "FNA3D_CreateDevice", "FNA3D_Clear", "FNA3D_SwapBuffers",
+		                                     "FNA3D_NewIn2400" };
+		static const char *const NONE[] = { "SDL_Init", "?FNA3D_Clear" };
+		char at[1200];
+
+		put_elf(dir, "sys/libFNA3D.so.0", OURS, 5);
+		put_elf(dir, "fit/same.so", SAME, 4);
+		put_elf(dir, "fit/older.so", OLDER, 3);
+		put_elf(dir, "fit/newer.so", NEWER, 4);
+		put_elf(dir, "fit/none.so", NONE, 2);
+		put(dir, "fit/text.so", "so");
+#define FITS(name) (snprintf(at, sizeof at, "%s/fit/" name, dir), portgfx_fits(at))
+		CHECK(FITS("same.so"), "a port's FNA3D with the same functions as ZyperOS's fits");
+		CHECK(FITS("older.so"), "one with fewer fits (what it only asks for does not count)");
+		CHECK(!FITS("newer.so"), "one with a function ZyperOS's lacks does not");
+		CHECK(!FITS("none.so"), "a library with no FNA3D function of its own does not");
+		CHECK(!FITS("text.so"), "nor a file that is no ELF");
+		CHECK(!FITS("gone.so"), "nor one that is not there");
+		put(dir, "sys/libFNA3D.so.0", "so");
+		CHECK(!FITS("same.so"), "and nothing fits a system library that is no ELF");
+	}
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
 	if (system(cmd) != 0) printf("  (left %s)\n", dir);

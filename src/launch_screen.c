@@ -150,13 +150,15 @@ static void respawn_resident(app *a)
 static const char *port_graphics_lib(const system_cfg *s, const char *root, const char *folder,
                                      const char *file, char *lib, size_t n)
 {
-	char dir[LIB_PATH * 2], key[CFG_STR + LIB_PATH + 16], kept[16] = "";
+	char dir[LIB_PATH * 2], key[CFG_STR + LIB_PATH + 16], kept[16] = "", own[LIB_PATH * 4];
 
 	/* The system's library first, one stat: a handheld without it reads no
-	 * port's folders for this */
+	 * port's folders for this. Then the port's own FNA3D, and whether
+	 * ZyperOS's has every function of it (portgfx_fits) */
 	if (strcmp(s->core, PORT_CORE) || !portgfx_system()) return "";
 	snprintf(dir, sizeof dir, "%s/%s", root, folder);
-	if (!portgfx_fna(dir, file, lib, n)) return "";
+	if (!lib) { lib = own; n = sizeof own; }
+	if (!portgfx_fna(dir, file, lib, n) || !portgfx_fits(lib)) return "";
 	portgfx_key(s->tag, file, key, sizeof key);
 	db_get_str(db_dev(), key, kept, sizeof kept, "");
 	return portgfx_word(kept, file);

@@ -2522,6 +2522,26 @@ PORT_FOCUS["info-port-graphics"] = "Star Farm.sh"
 FNA3D_SHOTS = {"info-port-graphics"}
 
 
+def fna3d_elf(names=("FNA3D_CreateDevice", "FNA3D_SwapBuffers")):
+    """A stand-in for a libFNA3D.so.0: the smallest 64-bit little-endian ELF
+    with a dynamic symbol table that has these functions, which is what the
+    launcher reads of the port's library and of the system's
+    (src/portgfx.h, portgfx_fits)"""
+    import struct
+    strtab = b"\0" + b"".join(n.encode() + b"\0" for n in names)
+    syms, at = b"\0" * 24, 1
+    for n in names:
+        syms += struct.pack("<IBBHQQ", at, 0x12, 0, 1, 0, 0)
+        at += len(n) + 1
+    stroff, symoff = 64, 64 + len(strtab)
+    shoff = symoff + len(syms)
+    head = b"\x7fELF\x02\x01\x01" + b"\0" * 9 + b"\0" * 24 + struct.pack("<Q", shoff) + b"\0" * 10 + struct.pack("<HH", 64, 3) + b"\0" * 2
+
+    def section(kind, off, size, link, ent):
+        return struct.pack("<IIQQQQIIQQ", 0, kind, 0, 0, off, size, link, 0, 0, ent)
+    return head + strtab + syms + b"\0" * 64 + section(11, symoff, len(syms), 2, 24) + section(3, stroff, len(strtab), 0, 0)
+
+
 # The demonstration card with one game in each system that has none (a name
 # and its first extension, from config/systems.cfg), so that every system is
 # a shelf, and its in-game menu and Controls are the ones of its games
@@ -2578,7 +2598,7 @@ def make_cards(top):
     R.ports_card(cards["ports"])
     R.portdocs_card(cards["portdocs"])
     (cards["portdocs"] / "Roms/Ports/starfarm/libs").mkdir(parents=True, exist_ok=True)
-    (cards["portdocs"] / "Roms/Ports/starfarm/libs/libFNA3D.so.0").write_text("so")
+    (cards["portdocs"] / "Roms/Ports/starfarm/libs/libFNA3D.so.0").write_bytes(fna3d_elf())
     R.portdocs_card(cards["pmcard"])
     (cards["pmcard"] / "Roms/Ports/PortMaster").mkdir()
     (cards["pmcard"] / "Roms/Ports/PortMaster/pugwash").touch()
@@ -2853,7 +2873,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             if name in FNA3D_SHOTS:
                 fna = Path(tmp) / ("fna3d-" + name)
                 fna.mkdir(exist_ok=True)
-                (fna / "libFNA3D.so.0").write_text("so")
+                (fna / "libFNA3D.so.0").write_bytes(fna3d_elf())
                 env["ZYPEROS_FNA3D"] = str(fna)
             if name in LIGHT_TREES:
                 tree = Path(tmp) / ("tree-" + name)

@@ -59,6 +59,15 @@ bool portgfx_system(void);
  * libFNA3D.so.0 in one of its folders (src/portinfo.h), or one folder down
  * ("celeste/libs"); its path into `lib`, which may be NULL */
 bool portgfx_fna(const char *dir, const char *script, char *lib, size_t n);
+/* ZyperOS's FNA3D can stand in for the port's own, `lib` (portgfx_fna's):
+ * every FNA3D_ function the port's library has, ZyperOS's has too. A port's
+ * FNA.dll calls only what its own library has, so none of its calls is
+ * missing; PortMaster's FNA ports bring seven different builds of FNA3D
+ * (2026-12, by hash), and one newer than ZyperOS's 22.03 may have a function
+ * it lacks, which would stop the game at its start. Both files' dynamic
+ * symbols are read (ELF, 64-bit, little-endian); a file that is not one, or
+ * has no such function, does not fit. */
+bool portgfx_fits(const char *lib);
 /* Measured faster with Vulkan: the ports that start with it */
 bool portgfx_measured(const char *script);
 /* What the port starts with: the kept word if it is one of the two, else
