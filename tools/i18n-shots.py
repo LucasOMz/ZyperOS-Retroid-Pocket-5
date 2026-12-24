@@ -872,7 +872,7 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "still-receiving", "still-items", "before-game", "before-game-items", "finishing", "stopping",
            "needs-wifi", "wifi-first", "busy-transfer", "busy", "popup-sent", "popup-from", "popup-items",
            "no-place", "no-name", "no-twice", "no-many", "no-empty", "no-read", "busy-items",
-           "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs",
+           "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs", "sending-one",
            "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now"):
     EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
 # ...the shelf in pick mode: none picked, three, and what a pick says when it cannot

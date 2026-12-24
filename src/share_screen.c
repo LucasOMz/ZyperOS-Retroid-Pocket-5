@@ -62,7 +62,7 @@
 /* Rows of the page while games move, and of an offer, in sight: an offer's
  * Card row and the line that says where plain items land each take one's
  * room */
-#define PROG_ROWS  5
+#define PROG_ROWS  4
 #define OFFER_ROWS 4
 #define ALL_ROWS   (SHARE_GAMES + 8)
 
@@ -1166,12 +1166,6 @@ static int prog_games(const prog_view *v, int *in)
 	return n;
 }
 
-/* A row's place among those shown: a BIOS file the other one has is no row */
-static bool prog_shown(const share_row *r)
-{
-	return !(r->kind == SG_BIOS && r->state == SF_SKIPPED);
-}
-
 static void rate_text(unsigned rate, char *out, size_t n)
 {
 	char num[16];
@@ -1194,25 +1188,36 @@ static void prog_heading(const prog_view *v, char *out, size_t n)
 	else snprintf(out, n, "%s", T(S_SHARE_NOTHING_CAME));
 }
 
+/* The window's first row, of `n` shown: the row before `at`, the one that
+ * moves, first in it, so what is in goes by and what comes is in sight; at
+ * the end the last ones */
+static int prog_first(int n, int at)
+{
+	int from = at < 0 ? n - PROG_ROWS : at - 1;
+
+	if (from > n - PROG_ROWS) from = n - PROG_ROWS;
+	return from < 0 ? 0 : from;
+}
+
 /* The page, on the ground with Zyper beside its heading (src/ds/page.h):
- * the heading and what is under it, a row a game in the page's body, the
- * window following the one that moves, a bar for them all under the rows,
- * a line over the keys and B's hint */
+ * the heading and what is under it; while they move, how much is in of how
+ * much and the speed over a bar for them all; a row for each game that
+ * moves, the window following the one on its way; the quiet line for the
+ * rest; a line over the keys and B's hint */
 static void prog_draw(app *a, const prog_view *v, unsigned now)
 {
 	const ds_theme *t = theme();
-	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	ds_page_frame pf = page_top(a, v->stage == PG_DONE ? 1.0f : 0.0f);
-	const int row_h = DS_LINE_MENU, bar_w = DS_SCALE_MIN_W, pad = DS_GRID_GAP;
 	const bool end = v->stage >= PG_DONE, held = v->stage == PG_HELD;
-	char head[160], sub[200], line[240], sz[24], way[96];
-	int shown[ALL_ROWS], ns = 0, at = -1, from, i, in = 0;
+	char head[160], sub[200], line[240], sz[24], way[96], quiet[200];
+	int shown[ALL_ROWS], ns = 0, at = -1, here = 0, from, i, in = 0, y = pf.body.y;
 	ui_glyph mark = UI_GLYPH_COUNT;
-	SDL_Color ink = ui_col(held ? t->warning : t->accent_ink, 255);
 
 	for (i = 0; i < v->nrows; i++) {
-		if (!prog_shown(&v->rows[i])) continue;
-		if (i == v->cur) at = ns;
+		if (row_here(&v->rows[i])) here++;
+		if (!row_shown(&v->rows[i])) continue;
+		/* The one on its way, or the next one between two of them */
+		if (i == v->cur || (at < 0 && v->cur < 0 && !end && v->rows[i].state == SF_WAIT)) at = ns;
 		shown[ns++] = i;
 	}
 	bytes_text(v->done, sz, sizeof sz);
@@ -1222,6 +1227,7 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 	if (end) {
 		mark = UI_GLYPH_CHECK;
 		if (v->stage == PG_STOPPED) snprintf(sub, sizeof sub, T(S_SHARE_REST_STAYED), sz);
+		else if (in) games_size(in, v->done, v->items, sub, sizeof sub);
 		else snprintf(sub, sizeof sub, "%s", sz);
 	} else if (held) {
 		mark = UI_GLYPH_CLOCK;
@@ -1243,61 +1249,37 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 	}
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, head, sub, mark, now);
 
-	/* The rows: the window keeps the one that moves in its middle */
-	from = (at < 0 ? ns : at) - PROG_ROWS / 2;
-	if (from > ns - PROG_ROWS) from = ns - PROG_ROWS;
-	if (from < 0) from = 0;
-	for (i = from; i < ns && i < from + PROG_ROWS; i++) {
-		const share_row *r = &v->rows[shown[i]];
-		int y = pf.body.y + (i - from) * row_h, cy = y + row_h / 2, right = pf.x1 - pad;
-		bool dead = r->kind == SG_SAME || r->kind == SG_OTHER || r->kind == SG_NO_ROOM || r->kind == SG_REFUSED ||
-		            r->state == SF_LEFT;
-		char name[SHARE_TITLE_MAX + 32], fit[LB_LINE], val[64];
-		const char *value = val;
-		int vw;
+	/* How much is in of how much, and the speed, over a bar for them all */
+	if (!end) {
+		const unsigned long long done = v->done > v->total ? v->total : v->done;
+		const SDL_Rect track = { pf.x0 + DS_GRID_GAP, y + DS_LINE_MENU, pf.x1 - pf.x0 - 2 * DS_GRID_GAP, DS_FOCUS_BAR_H * 2 };
+		TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
+		char all[24], sum[64], rate[48];
 
-		if (r->kind == SG_BIOS) snprintf(name, sizeof name, T(S_SHARE_BIOS_ROW), r->title);
-		else snprintf(name, sizeof name, "%s", r->title);
-		if (r->kind == SG_SAME) value = T(v->sender ? S_SHARE_ALREADY_THERE : S_SHARE_ALREADY_HERE);
-		else if (r->kind == SG_REFUSED) value = T(S_SHARE_NOT_TAKEN);
-		else if (r->kind == SG_OTHER) value = T(v->sender ? S_SHARE_OTHER_THERE : S_SHARE_OTHER_HERE);
-		else if (r->kind == SG_NO_ROOM) value = T(S_SHARE_NO_ROOM);
-		else if (r->state == SF_LEFT) value = T(S_SHARE_STAYED);
-		else bytes_text(r->state == SF_MOVING ? r->done : r->bytes, val, sizeof val);
-		vw = ui_text_width(fs, value);
-		ui_text(a->r, fs, value, right, ui_cap_y(fs, cy), 1, dead ? UI_TEXT_DIM : UI_TEXT_SOFT);
-		right -= vw + pad / 2;
-		if (r->state == SF_IN) {
-			/* in: a tick before its size */
-			ui_glyph_draw(a->r, UI_GLYPH_CHECK, right - DS_MARK_LINE / 2, cy, DS_MARK_LINE, ui_col(t->accent_ink, 255));
-			right -= DS_MARK_LINE + pad / 2;
-		} else if (r->state == SF_MOVING && r->bytes) {
-			/* on its way: its own bar before what is in of it */
-			SDL_Rect track = { right - bar_w, cy - DS_BAR / 2, bar_w, DS_BAR }, fill = track;
-
-			fill.w = (int)((unsigned long long)bar_w * (r->done > r->bytes ? r->bytes : r->done) / r->bytes);
-			ui_round_rect(a->r, &track, DS_BAR / 2, ui_col(t->track, 255));
-			if (fill.w >= DS_BAR) ui_round_rect(a->r, &fill, DS_BAR / 2, ink);
-			right -= bar_w + pad / 2;
+		bytes_text(v->total, all, sizeof all);
+		snprintf(sum, sizeof sum, T(S_SHARE_OF), sz, all);
+		ui_text(a->r, fm, sum, track.x, ui_cap_y(fm, y + DS_LINE_MENU / 2), -1, UI_TEXT);
+		if (v->rate && !held) {
+			rate_text(v->rate, rate, sizeof rate);
+			ui_text(a->r, fs, rate, track.x + track.w, ui_cap_y(fs, y + DS_LINE_MENU / 2), 1, UI_TEXT_SOFT);
 		}
-		ui_fit_text(fm, name, fit, sizeof fit, right - (pf.x0 + pad));
-		ui_text(a->r, fm, fit, pf.x0 + pad, ui_cap_y(fm, cy), -1, dead ? UI_TEXT_DIM : UI_TEXT);
+		ds_bar_in(a->r, &track, v->total ? (int)((unsigned long long)track.w * done / v->total) : 0,
+		          ui_col(t->track, 255), ui_col(held ? t->warning : t->accent_ink, 255));
+		y = track.y + track.h + DS_RELATED;
 	}
-	/* More rows over or under the window */
-	if (from > 0) ds_more(a->r, (float)(pf.x0 + pf.x1) / 2, (float)(pf.body.y - DS_MORE_H), true, UI_TEXT_DIM);
-	if (from + PROG_ROWS < ns)
-		ds_more(a->r, (float)(pf.x0 + pf.x1) / 2, (float)(pf.body.y + PROG_ROWS * row_h), false, UI_TEXT_DIM);
-	/* All of them, under the rows */
-	{
-		int rows = ns < PROG_ROWS ? ns : PROG_ROWS;
-		SDL_Rect track = { pf.x0 + pad, pf.body.y + rows * row_h + pad, pf.x1 - pf.x0 - 2 * pad, DS_FOCUS_BAR_H * 2 };
-		SDL_Rect fill = track;
-		unsigned long long done = v->done > v->total ? v->total : v->done;
 
-		fill.w = v->total ? (int)((unsigned long long)track.w * done / v->total) : end ? track.w : 0;
-		ui_round_rect(a->r, &track, track.h / 2, ui_col(t->track, 255));
-		if (fill.w >= track.h) ui_round_rect(a->r, &fill, track.h / 2, ink);
+	/* The rows, and the quiet line under them */
+	from = prog_first(ns, at);
+	for (i = from; i < ns && i < from + PROG_ROWS; i++, y += DS_PAGE_ROW) {
+		row_words w;
+		ds_page_row row;
+
+		row_build(&v->rows[shown[i]], held, &w, &row);
+		ds_page_row_draw(a->r, &pf, &row, y);
 	}
+	quiet_text(ns - i, here, v->sender, quiet, sizeof quiet);
+	ds_page_quiet(a->r, &pf, quiet, UI_GLYPH_COUNT, NULL, y + DS_LINE_META / 2);
+
 	/* The line over the keys */
 	line[0] = '\0';
 	if (v->note) {
@@ -1312,19 +1294,6 @@ static void prog_draw(app *a, const prog_view *v, unsigned now)
 		                                                   ? S_SHARE_STAY_HERE_ITEMS : S_SHARE_STAY_HERE));
 		else if (v->items) snprintf(line, sizeof line, "%s", T(in == 1 ? S_SHARE_ITEM_HERE_ONE : S_SHARE_ITEMS_HERE));
 		else snprintf(line, sizeof line, "%s", T(in == 1 ? S_SHARE_ON_SHELF_ONE : S_SHARE_ON_SHELVES));
-	} else if (!end && v->cur >= 0 && v->cur < v->nrows) {
-		const share_row *r = &v->rows[v->cur];
-		char name[SHARE_TITLE_MAX + 32], rate[48];
-
-		if (r->kind == SG_BIOS) snprintf(name, sizeof name, T(S_SHARE_BIOS_ROW), r->title);
-		else snprintf(name, sizeof name, "%s", r->title);
-		if (v->rate) {
-			rate_text(v->rate, rate, sizeof rate);
-			/* The game on its way and the speed, a dot between two facts */
-			snprintf(line, sizeof line, "%s \xc2\xb7 %s", name, rate);
-		} else {
-			snprintf(line, sizeof line, "%s", name);
-		}
 	}
 	if (line[0]) {
 		ds_line_item it = { UI_GLYPH_COUNT, line, held ? DS_TONE_WARN : DS_TONE_INFO };
@@ -3106,7 +3075,7 @@ static share_row shot_row(const char *title, const char *folder, share_game_kind
 }
 
 /* A made-up send or receive, as far as `k` says: three games and a BIOS
- * file, the first there already */
+ * file that move, and two games the other one has already */
 static void shot_prog(prog_view *v, bool sender, const char *k)
 {
 	bool held = strstr(k, "held") != NULL, done = !strncmp(k, "sent", 4) || !strncmp(k, "received", 8);
@@ -3141,6 +3110,11 @@ static void shot_prog(prog_view *v, bool sender, const char *k)
 	v->rate = 2900000u;
 	v->stage = held ? PG_HELD : PG_MOVING;
 	if (!strcmp(k, "sending-theirs")) v->way = WAY_THEIRS;
+	/* sending-one: the other one has one of them already */
+	if (!strcmp(k, "sending-one")) {
+		v->rows[3].kind = SG_NEW;
+		v->rows[3].state = SF_WAIT;
+	}
 	if (!strcmp(k, "sending-back")) {
 		v->note = true;
 		v->note_from = 753000000ull;

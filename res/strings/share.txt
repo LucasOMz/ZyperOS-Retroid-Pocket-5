@@ -637,32 +637,6 @@ it = Giochi da %s
 vi = Trò chơi từ %s
 ko = %s에서 보낸 게임
 
-[share.already_here]
-note = A game's value in the offer: the same game, the same bytes, is on this handheld already, so it is not sent. Starts with a capital.
-en = Already here
-zh-Hans = 本机已有
-es = Ya está aquí
-pt-BR = Já está aqui
-fr = Déjà ici
-de = Schon hier
-ja = こちらにあり
-it = Già qui
-vi = Đã có sẵn
-ko = 이미 있음
-
-[share.other_here]
-note = A game's value in the offer: this handheld has another copy of the game (another revision); it stays as it is and nothing is sent. Starts with a capital.
-en = Another copy here
-zh-Hans = 本机有其他版本
-es = Otra copia aquí
-pt-BR = Outra cópia aqui
-fr = Autre copie ici
-de = Andere Kopie hier
-ja = 別の版あり
-it = Altra copia qui
-vi = Có bản khác
-ko = 다른 버전 있음
-
 [share.already_here_n]
 note = One quiet line under the rows of the offer and of the receiver's page while games move: how many of the games offered (%d) are not sent, since this handheld has them already, the same or another copy. "Others" are games, or files and folders. No period.
 en.one = %d other is already here
@@ -706,19 +680,6 @@ ja = 対象外
 it = Non accettato qui
 vi = Máy này không nhận
 ko = 받을 수 없음
-
-[share.bios_row]
-note = A row of the offer and of the page while games move: a BIOS file that goes along (%s, its file name). BIOS is a name.
-en = BIOS: %s
-zh-Hans = BIOS：%s
-es = BIOS: %s
-pt-BR = BIOS: %s
-fr = BIOS : %s
-de = BIOS: %s
-ja = BIOS：%s
-it = BIOS: %s
-vi = BIOS: %s
-ko = BIOS: %s
 
 [share.bios_of]
 note = A row of the offer and of the page while games move: the BIOS file of a system that goes along, by the system's name (%s, "PlayStation"). BIOS is a name. No period.
@@ -847,32 +808,6 @@ ja = %s を待っています
 it = In attesa di %s
 vi = Đang chờ %s
 ko = %s 기다리는 중
-
-[share.already_there]
-note = A game's value on the sender's page: the other handheld has the same game already. Starts with a capital.
-en = Already there
-zh-Hans = 对方已有
-es = Ya está allí
-pt-BR = Já está lá
-fr = Déjà là-bas
-de = Schon dort
-ja = 相手にあり
-it = Già lì
-vi = Máy kia đã có
-ko = 상대에 있음
-
-[share.other_there]
-note = A game's value on the sender's page: the other handheld has another copy of the game, which stays. Starts with a capital.
-en = Another copy there
-zh-Hans = 对方有其他版本
-es = Otra copia allí
-pt-BR = Outra cópia lá
-fr = Autre copie là-bas
-de = Andere Kopie dort
-ja = 相手に別の版あり
-it = Altra copia lì
-vi = Máy kia có bản khác
-ko = 상대에 다른 버전
 
 [share.already_there_n]
 note = The same line on the sender's page: how many of the games (%d) are not sent, since the other handheld has them already. No period.

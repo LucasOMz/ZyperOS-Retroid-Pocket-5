@@ -120,6 +120,7 @@ bool share_shelf_due(void);
  * no-empty, no-read, busy-items; and the forms of one: asking-one,
  * to-list-item-one, popup-from-one, popup-item-one; a way and the tiles'
  * other lines: sending-theirs (over the other one's own network),
+ * sending-one (one of them is there already),
  * still-sending-keep, still-sending-cancel, still-receiving-cancel,
  * before-game-not-now; value-sending,
  * value-receiving, value-waiting and value-needs-wifi only the state, for
