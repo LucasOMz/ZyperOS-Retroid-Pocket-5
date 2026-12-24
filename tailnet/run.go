@@ -20,6 +20,8 @@ type look struct {
 	State   string // ipn.State's name
 	Link    string // where a phone signs in
 	Refused bool   // the auth key was
+	No      bool   // the server's answer to a sign-in with none
+	Removed bool   // this device is no longer on the player's network
 	Through bool   // a sign-in is done, though the library may not run yet
 	NoWay   bool   // it runs, and the system took no address or way of it
 	Me      me
@@ -121,6 +123,12 @@ func keep(path string, b []byte) error {
 	if err == nil {
 		err = os.Rename(path+".new", path)
 	}
+	// Its name too: ZyperOS takes a sign-in with no signed-in for one that was
+	// cut, and clears it
+	if d, e := os.Open(filepath.Dir(path)); e == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
 	return err
 }
 
@@ -174,7 +182,7 @@ func (s *session) do(c cmd, now time.Time) {
 	case "refresh":
 		if s.noRoom != "" {
 			s.do(s.waits, now)
-		} else if s.broken {
+		} else if s.broken || s.started && s.b.Look().No {
 			s.start(s.key, now)
 		}
 	case "signout":
@@ -262,6 +270,10 @@ func (s *session) look(now time.Time) status {
 	case l.State == "Running":
 		s.in()
 		st.State = up
+	case l.State == "NeedsLogin" && l.Removed && s.signed && !s.asked:
+		return status{State: needToken, Why: whyRemoved}
+	case l.No:
+		return status{State: failed, Why: whyService}
 	case l.State == "NeedsLogin" && s.signed && !s.asked:
 		st.State = ended
 	case l.State == "NeedsLogin" && l.Link != "":
@@ -285,7 +297,7 @@ func (s *session) look(now time.Time) status {
 // in is the sign-in done
 func (s *session) in() {
 	if !s.signed {
-		s.signed = os.WriteFile(filepath.Join(s.dir, signedFile), nil, 0o600) == nil
+		s.signed = keep(filepath.Join(s.dir, signedFile), nil) == nil
 	}
 	s.asked, s.key = false, ""
 }
@@ -315,11 +327,12 @@ func few(all []device) []device {
 	return out
 }
 
-// refusal is whether an error of the library's is the server's no to an auth
-// key: not one that comes after the key did its work, and not the server's
-// "later", which the library waits for itself
+// refusal is whether an error of the library's is the server's no to a
+// sign-in: not one that comes after it was done, not the server's "later",
+// which the library waits for itself, and not the library's own about this
+// program
 func refusal(say string, joined bool) bool {
-	return !joined && !strings.Contains(say, "rate limited")
+	return !joined && !strings.Contains(say, "rate limited") && !strings.Contains(say, "consumer fell behind")
 }
 
 // run is the loop, until the player signs out or ZyperOS goes. news is the
@@ -347,7 +360,9 @@ func run(conn io.ReadWriter, dir string, b backend, news <-chan struct{}) {
 			return
 		}
 		wait := tick
-		if st.State == joining && st.Why == "" {
+		if st.State == joining && st.Why == "" || st.State == ended && time.Since(s.since) < silent {
+			// In its first seconds the library does not say that this device
+			// was removed
 			wait = silent / 4
 		}
 		select {

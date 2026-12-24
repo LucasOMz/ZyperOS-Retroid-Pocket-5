@@ -759,17 +759,17 @@ vi = Đây không phải là khóa xác thực. Hãy kiểm tra và thử lại.
 ko = 인증 키가 아닙니다. 확인하고 다시 시도하세요.
 
 [mesh.key_refused]
-note = After the service said no to the auth key. %s is Tailscale, or the address of the player's own server.
-en = %s did not accept this key.
-zh-Hans = %s 未接受此密钥。
-es = %s no aceptó esta clave.
-pt-BR = %s não aceitou esta chave.
-fr = %s n'a pas accepté cette clé.
-de = %s hat den Schlüssel abgelehnt.
-ja = %s がキーを拒否しました。
-it = %s non ha accettato questa chiave.
-vi = %s không chấp nhận khóa này.
-ko = %s에서 이 키를 받지 않았습니다.
+note = After the service said no to the auth key. %s is Tailscale, or the address of the player's own server. "A new one" is a new key. Two lines at most.
+en = %s did not accept this key. Make a new one and try again.
+zh-Hans = %s 未接受此密钥。请创建新密钥后重试。
+es = %s no aceptó esta clave. Crea una nueva e inténtalo de nuevo.
+pt-BR = %s não aceitou esta chave. Crie uma nova e tente de novo.
+fr = %s n'a pas accepté cette clé. Créez-en une nouvelle, puis réessayez.
+de = %s hat den Schlüssel abgelehnt. Erstelle einen neuen und versuche es erneut.
+ja = %s がキーを拒否しました。新しいキーを作成して、もう一度お試しください。
+it = %s non ha accettato questa chiave. Creane una nuova e riprova.
+vi = %s không chấp nhận khóa này. Hãy tạo khóa mới, rồi thử lại.
+ko = %s에서 이 키를 받지 않았습니다. 새 키를 만든 뒤 다시 시도하세요.
 
 [mesh.approve]
 note = While the handheld joins: the network's owner has to let new devices in, on the service's own page. %s is Tailscale, or an address.

@@ -266,6 +266,47 @@ func TestSignOutAfterAFailedStart(t *testing.T) {
 	want(t, s, 4, needToken, "")
 }
 
+// The server has answered, and the answer was no: a phone that did its part
+// is not waited for
+func TestTheServersNoToALink(t *testing.T) {
+	f := &fake{}
+	s := newSession(f, t.TempDir())
+	s.do(command(`{"do":"link"}`), at(0))
+	f.l = look{State: "NeedsLogin", No: true}
+	want(t, s, 1, failed, whyService)
+	f.l.Link = "https://login.tailscale.com/a/used"
+	want(t, s, 2, failed, whyService)
+	s.do(command(`{"do":"refresh"}`), at(3))
+	if len(f.starts) != 2 {
+		t.Fatal("not tried again", f.starts)
+	}
+	f.l = look{State: "NeedsLogin", Link: "https://login.tailscale.com/a/new"}
+	want(t, s, 4, link, "")
+	f.l = look{State: "Running"}
+	want(t, s, 5, up, "")
+
+	// one that had a sign-in, and at a start with it
+	f, s, _ = signedIn(t)
+	f.l = look{State: "NoState", No: true}
+	want(t, s, 1, failed, whyService)
+	f.l = look{State: "Running"}
+	want(t, s, 2, up, "")
+}
+
+// The player took it off their network, or its sign-in ran out: two reasons
+func TestRemovedIsNotEnded(t *testing.T) {
+	f, s, _ := signedIn(t)
+	f.l = look{State: "NeedsLogin", Removed: true}
+	want(t, s, 1, needToken, whyRemoved)
+	f, s, _ = signedIn(t)
+	f.l = look{State: "NeedsLogin"}
+	want(t, s, 1, ended, "")
+	// A new sign-in is under way: that it was removed before is no news
+	s.do(command(`{"do":"link"}`), at(2))
+	f.l = look{State: "NeedsLogin", Removed: true, Link: "https://login.tailscale.com/a/new"}
+	want(t, s, 3, link, "")
+}
+
 // It runs, and nothing gets into the network: not the server's silence
 func TestNoWayIntoTheNetwork(t *testing.T) {
 	f := &fake{l: look{State: "Running", NoWay: true}}
@@ -546,6 +587,7 @@ func TestWhatRefusesAKey(t *testing.T) {
 		{"node registration rate limited; will retry after 5s", false, false},
 		{"IPN bus consumer fell behind", true, false},
 		{"invalid key: unable to validate API key", true, false},
+		{"IPN bus consumer fell behind; closing watch", false, false},
 	} {
 		if refusal(c.say, c.joined) != c.want {
 			t.Fatal(c)

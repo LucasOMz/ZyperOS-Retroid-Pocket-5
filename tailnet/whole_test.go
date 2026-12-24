@@ -7,11 +7,13 @@ package main
 import (
 	"errors"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -202,6 +204,41 @@ func TestAKeyRefusedAndOneTaken(t *testing.T) {
 	w.until("refused", func(s status) bool { return s.State == needToken && s.Why == whyToken })
 	w.say(`{"do":"token","token":"tskey-auth-good","server":"` + c.BaseURL() + `"}`)
 	w.until("up", is(up))
+}
+
+// The server says no to a sign-in by link
+func TestALinkRefused(t *testing.T) {
+	t.Parallel()
+	w := begin(t, control(t, "tskey-auth-good"), t.TempDir(), "pixel-2")
+	w.say(`{"do":"link","server":"` + w.c.BaseURL() + `"}`)
+	w.until("refused", func(s status) bool { return s.State == failed && s.Why == whyService })
+}
+
+// Taken off the network on another device, while it is connected and while it
+// is not
+func TestRemovedElsewhere(t *testing.T) {
+	t.Parallel()
+	removed := func(s status) bool { return s.State == needToken && s.Why == whyRemoved }
+	var gone atomic.Bool
+	c := control(t, "")
+	c.MaybeRejectRequest = func(r *http.Request) (int, string, string) {
+		if gone.Load() && strings.HasSuffix(r.URL.Path, "/machine/map") {
+			return http.StatusNotFound, "", "node not found"
+		}
+		return 0, "", ""
+	}
+	dir := t.TempDir()
+	w := begin(t, c, dir, "pixel-2")
+	w.phone()
+	w.until("up", is(up))
+	gone.Store(true)
+	c.HTTPTestServer.CloseClientConnections()
+	w.until("removed while connected", removed)
+	w.conn.Close()
+	w.end()
+
+	w = begin(t, c, dir, "pixel-2")
+	w.until("removed while it was off", removed)
 }
 
 func TestSignOutWithNoInterface(t *testing.T) {

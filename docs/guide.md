@@ -2595,9 +2595,10 @@ is hot, and with no Wi-Fi.
 
 **Turning it off.** Press **A** on this handheld, the first in the row. **Turn
 Off** keeps the sign-in. **Sign Out** takes the token or the key off the card
-and the handheld off your network. Signed out with no network, or after the
-sign-in ended, the handheld stays listed there: remove it in the Meshnet page
-of any of your other devices, or on Tailscale's **Machines** page.
+and the handheld off your network. Signed out with no network, after the
+sign-in ended, or just before the power goes, the handheld can stay listed
+there: remove it in the Meshnet page of any of your other devices, or on
+Tailscale's **Machines** page.
 
 **Who can read it.** The card has no lock, so anybody who holds it can read the
 token and the handheld's key, as they can your Wi-Fi's password. If you lose

@@ -19,6 +19,7 @@ import (
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/net/tsaddr"
+	"tailscale.com/tsconst"
 	"tailscale.com/tsnet"
 )
 
@@ -51,6 +52,7 @@ type tunnel struct {
 	mu      sync.Mutex
 	link    string
 	refused bool
+	no      bool // the same with no key
 	joined  bool // a sign-in is done since the start
 }
 
@@ -61,7 +63,7 @@ func ip(args ...string) bool { return exec.Command("ip", args...).Run() == nil }
 func (t *tunnel) Start(server, key string) error {
 	t.Close()
 	t.mu.Lock()
-	t.link, t.refused, t.joined = "", false, false
+	t.link, t.refused, t.no, t.joined = "", false, false, false
 	t.mu.Unlock()
 	dev, err := t.open()
 	if err != nil {
@@ -115,13 +117,13 @@ func (t *tunnel) watch(ctx context.Context, lc *local.Client, key bool) {
 			return
 		}
 		if n.LoginFinished != nil || n.State != nil && *n.State == ipn.Running {
-			t.joined = true
+			t.joined, t.no = true, false
 		}
 		if n.BrowseToURL != nil {
-			t.link = *n.BrowseToURL
+			t.link, t.no = *n.BrowseToURL, false
 		}
-		if n.ErrMessage != nil && key && refusal(*n.ErrMessage, t.joined) {
-			t.refused = true
+		if n.ErrMessage != nil && refusal(*n.ErrMessage, t.joined) {
+			t.refused, t.no = key, !key
 		}
 		t.mu.Unlock()
 		select {
@@ -135,8 +137,11 @@ func (t *tunnel) Look() look {
 	ctx, cancel := context.WithTimeout(context.Background(), answer)
 	defer cancel()
 	t.mu.Lock()
-	l := look{Link: t.link, Refused: t.refused, Through: t.joined}
+	l := look{Link: t.link, Refused: t.refused, No: t.no, Through: t.joined}
 	t.mu.Unlock()
+	if h, ok := t.srv.Sys().HealthTracker.GetOK(); ok {
+		_, l.Removed = h.CurrentState().Warnings[tsconst.HealthWarnableNodeRemoved]
+	}
 	st, err := t.lc.Status(ctx)
 	if err != nil {
 		return l

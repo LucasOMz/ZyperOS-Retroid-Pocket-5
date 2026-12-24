@@ -66,6 +66,8 @@ type why string
 const (
 	whyToken   why = "token"   // the auth key was refused
 	whyOffline why = "offline" // no answer
+	whyService why = "service" // it answered, and the answer was no
+	whyRemoved why = "removed" // the player took this device off the network elsewhere
 	whyApprove why = "approve" // the network's owner has to let this device in
 	whyCard    why = "card"    // the card has no room for a new sign-in
 	whyTunnel  why = "tunnel"  // the system gave no interface, or no way into it

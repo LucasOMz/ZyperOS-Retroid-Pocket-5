@@ -649,7 +649,13 @@ static void phone_stop(mesh_view *v)
 }
 
 /* The page before this sign-in */
-static mesh_page_at page_before(const mesh_view *v) { return v->fresh ? MP_INTRO : MP_HOME; }
+static mesh_page_at page_before(mesh_view *v)
+{
+	if (!v->fresh) return MP_HOME;
+	/* The first page speaks of the service's own server, and A there asks it */
+	v->server[0] = '\0';
+	return MP_INTRO;
+}
 
 static void token_given(mesh_view *v, const char *token);
 static bool phone_token(const char *text, char *why, size_t n);
@@ -831,6 +837,8 @@ static void ended(mesh_view *v, mesh_why why)
 {
 	v->at = g_code && why == MW_TOKEN ? MP_CODE : MP_INTRO;
 	v->refused = why;
+	/* a reason names the server it is of; with none the page is the first */
+	if (why == MW_NONE) v->server[0] = '\0';
 	uisound_play(DS_SOUND_DENY);
 }
 
@@ -993,6 +1001,7 @@ static bool pressed(mesh_view *v, unsigned now)
 			if (v->nhave < 2) return false;
 			uisound_play(DS_SOUND_BACK);
 			v->refused = MW_NONE;
+			v->server[0] = '\0';   /* of the service that is left */
 			v->at = MP_PICK;
 		}
 		if (p[IN_ACCEPT]) sign_in_start(v);
