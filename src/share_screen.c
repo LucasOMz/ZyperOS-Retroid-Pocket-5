@@ -36,6 +36,7 @@
 #include "ownnet.h"
 #include "panel.h"
 #include "platform.h"
+#include "private.h"
 #include "sendplan.h"
 #include "share.h"
 #include "share_screen.h"
@@ -2062,9 +2063,11 @@ static void recv_draw(app *a, const recv_view *rv, float k)
 		v.lines[1] = l1;
 		v.lines[2] = T(S_SHARE_OTHER_CODE);
 		v.code = rv->code;
+		private_mark();         /* the code lets anyone near on its network */
 	} else {
-		/* The network's name where it has one: a Wi-Fi network's */
-		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, rv->ssid);
+		/* The network's name where it has one: a Wi-Fi network's, which
+		 * tells where the player is */
+		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, private_name(rv->ssid));
 		else snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_NET), rv->self);
 		v.big = T(S_SHARE_WAITING_FOR_GAMES);
 		v.lines[0] = l1;
