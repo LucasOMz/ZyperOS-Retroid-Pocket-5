@@ -2013,6 +2013,10 @@ static void *send_run(void *arg)
 		if (!row_ok) break;
 		if (S.stop == 1) break;
 	}
+	/* Before the end is said: what a send that is over has in is whole files
+	 * alone. A screen keeps its copy as it first sees the end, and one that
+	 * was stopped halfway into a file still counted that file's part. */
+	rows_done(-1, 0);
 	pthread_mutex_lock(&S.mu);
 	S.v.cur = -1;
 	{
@@ -2026,7 +2030,6 @@ static void *send_run(void *arg)
 	snprintf(path, sizeof path, "/share/end?how=%s",
 	         S.v.stage == SS_DONE ? "done" : S.stop == 2 ? "cancel" : "stop");
 	http("POST", path, NULL, 0, -1, 0, 0, NULL, 0);
-	rows_done(-1, 0);
 out:
 	free(ans);
 	return NULL;
