@@ -671,13 +671,21 @@ def plain_cases(base):
         serve.stop()
 
     print('a name the card finds and its folder does not list:')
+    # What FAT and exFAT open besides what they list: a short name, a dot or a
+    # space at the end, other capitals. The step alone, on a made-up list
+    lists = ('Emulators', 'Save States', '.hidden', 'Trip')
+    for name in lists + ('EMULAT~1', 'SAVEST~1', 'HIDDEN~1', 'Emulators.', 'Trip ', 'emulators', 'Tri', ''):
+        got = subprocess.run([str(SEND), 'listed', name, *lists], capture_output=True, text=True).stdout.strip()
+        check(got == ('listed' if name in lists else 'not listed'),
+              f"{name!r} in a folder of {', '.join(lists)} is {'' if name in lists else 'not '}listed: {got}")
     # A disk that ignores capitals, as a card does, opens "trip photos" as
     # Trip Photos; the names its rules go by are the ones it lists
     a, b, serve, env = pair(base, 'listed', [], fill=lambda a, b: stuff_a(a), send=False)
     if (a / 'trip photos').exists():
         for what, rel in (('the first name', 'trip photos'), ('a later one', 'Trip Photos/DAY 1'),
                           ('one on the way', 'Trip Photos/DAY 1/a.png'), ('a file', 'NOTES.txt'),
-                          ("a root's", 'music/Night Drive'), ("an app's folder", 'apps/files')):
+                          ("a root's", 'music/Night Drive'), ("an app's folder", 'apps/files'),
+                          ('the emulators', 'emulators/drastic')):
             got = refused(env, a, *paths(rel))
             check(got == 'place', f'{what} in other capitals than the list has, {rel}, is not there: {got}')
         # What a card of FAT or exFAT does with a dot at a name's end; here
