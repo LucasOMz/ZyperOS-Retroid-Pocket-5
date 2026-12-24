@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "aout_route.h"
 #include "app.h"
@@ -42,9 +43,23 @@ static void *(*const volatile wipe)(void *, int, size_t) = memset;
 
 /* ---- the start and every pass --------------------------------------------- */
 
+#ifdef ZYPEROS_DESK
+/* A host's desk build has no network of its own: a file in its place, there or
+ * not, which a check makes and takes away (tools/mesh-walk-check.py) */
+static const char *desk_net(void)
+{
+	const char *path = getenv("ZYPEROS_DESK_NET");
+
+	return path && *path ? path : NULL;
+}
+#endif
+
 /* A network of any kind: Wi-Fi, a cable's, a phone's */
 static bool online(void)
 {
+#ifdef ZYPEROS_DESK
+	if (desk_net()) return access(desk_net(), F_OK) == 0;
+#endif
 	return net_internet(NULL) || menu_wifi(NULL, 0) == WIFI_CONNECTED;
 }
 
@@ -73,6 +88,9 @@ void mesh_tick(app *a, bool home)
 	/* The network's address once a second: another Wi-Fi is told by it */
 	if (meshd_signed_in() && (!at || now - at >= 1000 || !lan_ip)) {
 		lan_ip = meshd_lan_ip();
+#ifdef ZYPEROS_DESK
+		if (desk_net()) lan_ip = 0xC0A8012A;   /* 192.168.1.42, whatever the host's is */
+#endif
 		at = now ? now : 1;
 	}
 	f.lan_ip = f.network ? lan_ip : 0;
@@ -1124,7 +1142,11 @@ void mesh_row_open(app *a)
 		/* a panel closed onto the page is going: the next frame too */
 		if (panel_leave_draw(a, 0)) dirty = true;
 #ifdef ZYPEROS_DESK
-		desk_note_focus(v->svc->name, -1, "");
+		{
+			static const char *const PAGE[] = { "pick", "intro", "nonet", "code", "other", "wait", "done", "failed", "ended", "home" };
+
+			desk_note_focus(v->svc->name, v->at == MP_PICK || v->at == MP_OTHER ? v->pick : v->at == MP_HOME ? v->sel : -1, PAGE[v->at]);
+		}
 #endif
 		plat_draw_osd(a->r);
 		plat_present();

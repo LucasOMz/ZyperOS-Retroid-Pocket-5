@@ -11,7 +11,8 @@ What it does is in the token's first letter:
 Started as Tailscale's (--dir), a sign-in by link waits for its phone for
 ever, one at a server of the player's own finds it at once, and a refresh
 ends the sign-in. At gone.example.com no phone comes, and a stop finds the
-sign-in before it gone from the card.
+sign-in before it gone from the card. A server that begins with q. says no to
+the first sign-in by link, and gives one, for no phone, when asked again.
 
 MESH_FAKE_LOG is a file it writes what it was given to: its arguments, then
 each line, with the token's letters after the first left out, and "heard" when
@@ -48,7 +49,7 @@ def keep(token):
         f.write(token)
 
 
-gone = False
+gone = no = False
 log("args " + " ".join(sys.argv[1:]))
 if not os.path.samestat(os.fstat(1), os.stat(os.devnull)):
     log("heard")
@@ -65,6 +66,10 @@ for line in s.makefile("r"):
     log((do + (" " + cmd["token"][0] if do == "token" else "") + " " + cmd.get("server", "")).rstrip())
     if do == "link":
         own = {"server": cmd["server"]} if cmd.get("server") else {}
+        no = "//q." in cmd.get("server", "")
+        if no:
+            say("failed", "service", **own)
+            continue
         say("link", link="https://login.example.com/a/secretlink", **own)
         gone = "gone.example.com" in cmd.get("server", "")
         if own and not gone:
@@ -77,7 +82,11 @@ for line in s.makefile("r"):
         os.remove(state)
         say("need_token")
         continue
-    if do == "cancel" or (by_link and do == "refresh"):
+    if do == "refresh" and no:
+        no = False
+        say("link", link="https://login.example.com/a/secondlink", **own)
+        continue
+    if do == "cancel" or (by_link and do == "refresh" and token[:1] != "r"):
         say("ended")
         continue
     if do == "token":
