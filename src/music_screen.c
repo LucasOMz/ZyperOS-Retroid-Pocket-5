@@ -685,12 +685,10 @@ const char *music_sleep_text(void)
  * library's own order) */
 static int song_at(const ms_lib *m, const char *path)
 {
-	int al = path ? ml_album_of(&g_mp4, path) : -1, j;
-
-	if (!m || al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return -1;
-	for (j = 0; j < g_mp4.albums[al].n; j++)
-		if (!strcmp(g_mp4.tracks[g_mp4.albums[al].first + j].path, path)) return m->albums[al].first + j;
-	return -1;
+	/* By the songs' table of paths (src/mp4songs.h). It was a walk of the
+	 * albums and then of the album's files, for each song of a playlist
+	 * and three times for each row of Up Next at each frame. */
+	return ms_song_at(&g_mp4, m, path);
 }
 
 /* ---- a song's More (DESIGN.md 11.92): what can be done with it, on X ------------ */
@@ -1840,7 +1838,10 @@ static const char *queue_end_of(void *ctx, int i)
 static void queue_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
 {
 	const char *path = queue_path(i);
-	int al = path ? ml_album_of(&g_mp4, path) : -1;
+	const ms_lib *m = music();
+	const int song = song_at(m, path);
+	/* A song's album by the song; a book's or a video's by the albums */
+	int al = song >= 0 ? m->songs[song].album : path ? ml_album_of(&g_mp4, path) : -1;
 
 	(void)ctx; (void)ink;
 	if (al >= 0) cover_in(g_lead_app, al, THUMB_PX, thumb_box(box));

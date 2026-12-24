@@ -88,8 +88,23 @@ static void folders_only(void)
 	CHECK(!strcmp(m.songs[m.az[0]].title, "Blue Hour") && !strcmp(m.songs[m.az[m.nsongs - 1]].title, "Windows Down"),
 	      "A to Z runs %s to %s", m.songs[m.az[0]].title, m.songs[m.az[m.nsongs - 1]].title);
 	CHECK(!m.albums[0].ms && !m.albums[0].year && !m.total_ms, "lengths with no index");
+	/* A song by its file's path: each one found at its own place, and a file that is no
+	 * song of the music (the book's, one not on the card, none) found nowhere */
+	for (i = 0; i < m.nsongs; i++)
+		CHECK(ms_song_at(&L, &m, L.tracks[m.songs[i].track].path) == i, "song %d by its path: %d", i,
+		      ms_song_at(&L, &m, L.tracks[m.songs[i].track].path));
+	for (i = 0; i < L.ntracks; i++) {
+		int k, at = -1;
+
+		for (k = 0; k < m.nsongs; k++)
+			if (m.songs[k].track == i) at = k;
+		CHECK(ms_song_at(&L, &m, L.tracks[i].path) == at, "the library's file %d (%s): %d for %d", i, L.tracks[i].path,
+		      ms_song_at(&L, &m, L.tracks[i].path), at);
+	}
+	CHECK(ms_song_at(&L, &m, "Music/Low Tide/Nowhere/01 None.mp3") == -1 && ms_song_at(&L, &m, "") == -1 &&
+	      ms_song_at(&L, &m, NULL) == -1, "a file that is no song was found");
 	ms_free(&m);
-	CHECK(!m.songs && !m.nsongs, "a freed library keeps something");
+	CHECK(!m.songs && !m.nsongs && !m.slot && ms_song_at(&L, &m, L.tracks[0].path) == -1, "a freed library keeps something");
 }
 
 static void with_tags(const char *file)
@@ -131,7 +146,7 @@ static void with_tags(const char *file)
 	      m.songs[m.order[m.albums[0].first + 2]].track == 0, "First Light does not play by its numbers");
 	CHECK(!strcmp(m.songs[0].title, "First Light (Tag)") && !strcmp(m.songs[2].title, "Home Again"),
 	      "a title is the tag's, and the file's name where the tag has none");
-	CHECK(m.albums[0].ms == 616000 && m.albums[0].year == 2021, "First Light is %d ms of %d", m.albums[0].ms, m.albums[0].year);
+	CHECK(m.albums[0].ms == 616000 && m.albums[0].year == 2021, "First Light is %lld ms of %d", m.albums[0].ms, m.albums[0].year);
 	CHECK(m.albums[1].ms == 0 && m.albums[1].year == 2023, "an album with a length not known has a whole length");
 	CHECK(!strcmp(m.songs[4].artist, "Low Tide feat. Ada"), "a song is by its album's artist over its own tag");
 	CHECK(!strcmp(m.songs[5].artist, "One"), "a mixtape's song lost its artist");
@@ -174,6 +189,6 @@ int main(void)
 	unlink(file);
 	if (fails) { fprintf(stderr, "mp4songs-check: %d failed\n", fails); return 1; }
 	printf("mp4songs-check: a card with no index by its folders, the tags' titles, numbers, lengths and years, "
-	       "who an album is by, Singles' own artists, books left out, the letter of a name\n");
+	       "who an album is by, Singles' own artists, books left out, a song found by its path, the letter of a name\n");
 	return 0;
 }
