@@ -327,6 +327,19 @@ static bool num_in(const char *s, const char *end, unsigned long long max, unsig
 	return true;
 }
 
+/* A file's size and its time in a list, the time with a minus before 1970 */
+static bool stamp_in(const char *size, const char *mod, sfile *f)
+{
+	bool before = *mod == '-';
+	unsigned long long t;
+
+	if (!num_in(size, size + strlen(size), ULLONG_MAX, &f->size)) return false;
+	mod += before;
+	if (!num_in(mod, mod + strlen(mod), LLONG_MAX, &t)) return false;
+	f->mod = before ? -(long long)t : (long long)t;
+	return true;
+}
+
 /* An index the other handheld wrote, of a list of `count`: -1 for none of it */
 static int index_in(const char *s, const char *end, int count)
 {
@@ -947,12 +960,12 @@ static bool parse_list(const char *path)
 			share_row *r;
 
 			if (R.nrows >= SHARE_GAMES || !clean(fl[1]) || !rel_ok(fl[2]) || strchr(fl[2], '/') ||
-			    !clean(fl[3]) || !rel_ok(fl[4])) { ok = false; break; }
+			    strlen(fl[2]) >= sizeof r->folder || !clean(fl[3]) || !rel_ok(fl[4])) { ok = false; break; }
 			cur = R.nrows++;
 			r = &R.rows[cur];
 			memset(r, 0, sizeof *r);
 			memset(&R.keys[cur], 0, sizeof R.keys[cur]);
-			snprintf(r->title, sizeof r->title, "%s", fl[1]);
+			put_cut(r->title, sizeof r->title, fl[1], strlen(fl[1]));
 			snprintf(r->folder, sizeof r->folder, "%s", fl[2]);
 			snprintf(R.keys[cur].tag, sizeof R.keys[cur].tag, "%s", fl[3]);
 			snprintf(R.keys[cur].file, sizeof R.keys[cur].file, "%s", fl[4]);
@@ -995,8 +1008,7 @@ static bool parse_list(const char *path)
 			f = &R.f[R.nf++];
 			snprintf(f->root, sizeof f->root, "%s", fl[1]);
 			snprintf(f->rel, sizeof f->rel, "%s", fl[2]);
-			f->size = strtoull(fl[3], NULL, 10);
-			f->mod = strtoll(fl[4], NULL, 10);
+			if (!stamp_in(fl[3], fl[4], f)) { ok = false; break; }
 			f->row = cur;
 		} else if (!strcmp(fl[0], "file") && n == 5 && cur >= 0) {
 			sfile *f;
@@ -1007,8 +1019,7 @@ static bool parse_list(const char *path)
 			f = &R.f[R.nf++];
 			snprintf(f->root, sizeof f->root, "roms");
 			snprintf(f->rel, sizeof f->rel, "%s", fl[2]);
-			f->size = strtoull(fl[3], NULL, 10);
-			f->mod = strtoll(fl[4], NULL, 10);
+			if (!stamp_in(fl[3], fl[4], f)) { ok = false; break; }
 			f->row = cur;
 			R.rows[cur].bytes = add_sat(R.rows[cur].bytes, f->size);
 		} else if (!strcmp(fl[0], "bios") && n == 5) {
@@ -1016,19 +1027,18 @@ static bool parse_list(const char *path)
 			sfile *f;
 
 			if (R.nrows >= SHARE_GAMES + 8 || R.nf >= SHARE_FILES || !rel_ok(fl[1]) || !rel_ok(fl[4]) ||
-			    strchr(fl[4], '/')) { ok = false; break; }
+			    strchr(fl[4], '/') || strlen(fl[4]) >= sizeof r->folder) { ok = false; break; }
 			r = &R.rows[R.nrows];
 			memset(r, 0, sizeof *r);
 			memset(&R.keys[R.nrows], 0, sizeof R.keys[R.nrows]);
 			R.keys[R.nrows].bios = true;
-			snprintf(r->title, sizeof r->title, "%s", fl[1]);
+			put_cut(r->title, sizeof r->title, fl[1], strlen(fl[1]));
 			snprintf(r->folder, sizeof r->folder, "%s", fl[4]);
 			r->kind = SG_BIOS;
 			f = &R.f[R.nf++];
 			snprintf(f->root, sizeof f->root, "bios");
 			snprintf(f->rel, sizeof f->rel, "%s", fl[1]);
-			f->size = strtoull(fl[2], NULL, 10);
-			f->mod = strtoll(fl[3], NULL, 10);
+			if (!stamp_in(fl[2], fl[3], f)) { ok = false; break; }
 			f->row = R.nrows++;
 			r->bytes = f->size;
 			cur = -1;
@@ -1040,7 +1050,8 @@ static bool parse_list(const char *path)
 	return ok && R.nrows > 0;
 }
 
-/* The sender's sums: "index<TAB>crc" lines */
+/* The sender's sums: "index<TAB>crc" lines, the crc its eight digits. A line
+ * that is not that is no file's sum, and the file is asked for again. */
 static void parse_sums(const char *path)
 {
 	FILE *fp = fopen(path, "r");
@@ -1053,8 +1064,8 @@ static void parse_sums(const char *path)
 
 		line[strcspn(line, "\n")] = '\0';
 		if (fields(line, fl, 2) != 2) continue;
-		i = atoi(fl[0]);
-		if (i < 0 || i >= R.nf || !R.f[i].asked) continue;
+		i = index_in(fl[0], fl[0] + strlen(fl[0]), R.nf);
+		if (i < 0 || !R.f[i].asked || strlen(fl[1]) != 8 || strspn(fl[1], "0123456789abcdef") != 8) continue;
 		R.f[i].crc_there = strtoul(fl[1], NULL, 16);
 		R.f[i].has_there = true;
 	}
@@ -1448,7 +1459,7 @@ static void recv_datagrams(unsigned now)
 			}
 			recv_forget();
 			snprintf(R.offer, sizeof R.offer, "%s", f[1]);
-			snprintf(R.from, sizeof R.from, "%s", f[2]);
+			put_cut(R.from, sizeof R.from, f[2], strlen(f[2]));
 			snprintf(R.addr, sizeof R.addr, "%s", from);
 			{
 				/* The token, as hare makes a session's */
@@ -1619,7 +1630,7 @@ int share_near_list(share_near *out, int max)
 				if (S.nnear >= SHARE_NEAR) continue;
 				S.nnear++;
 			}
-			snprintf(S.near[i].name, sizeof S.near[i].name, "%s", f[1]);
+			put_cut(S.near[i].name, sizeof S.near[i].name, f[1], strlen(f[1]));
 			snprintf(S.near[i].addr, sizeof S.near[i].addr, "%s", from);
 			S.near[i].seen = now;
 		}
@@ -2199,7 +2210,7 @@ bool share_send(const char *self, const char *to_name, const char *addr, const s
 		if (!clean(games[g].title) || !list_put("game\t%s\t%s\t%s\t%s\n", games[g].title, games[g].folder,
 		                                        games[g].tag, games[g].file)) return false;
 		memset(r, 0, sizeof *r);
-		snprintf(r->title, sizeof r->title, "%s", games[g].title);
+		put_cut(r->title, sizeof r->title, games[g].title, strlen(games[g].title));
 		snprintf(r->folder, sizeof r->folder, "%s", games[g].folder);
 		/* Where it lands, until the other one says (its Card row) */
 		snprintf(r->place, sizeof r->place, "roms/");
