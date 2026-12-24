@@ -594,6 +594,18 @@ static int moving_pct(bool *sender, bool *held);
 static bool rows_have_items(const share_row *rows, int n);
 static void send_file_flow(app *a, const char *file);
 
+/* The bytes that are in of the rows that come: a game between two of its
+ * files has a part in and none moving */
+static unsigned long long rows_done(const share_row *rows, int n)
+{
+	unsigned long long done = 0;
+	int i;
+
+	for (i = 0; i < n; i++)
+		if ((rows[i].kind == SG_NEW || rows[i].kind == SG_BIOS) && rows[i].state != SF_SKIPPED) done += rows[i].done;
+	return done;
+}
+
 void share_tick(app *a, bool home)
 {
 	unsigned now = plat_now_ms();
@@ -649,14 +661,10 @@ void share_tick(app *a, bool home)
 	 * and where it goes on from after the other one was out of reach */
 	if (recv_moving(rs)) {
 		share_row rows[ALL_ROWS];
-		unsigned long long take = 0, done = 0;
+		unsigned long long take = 0, done;
 		int n = share_recv_rows(NULL, 0, rows, ALL_ROWS, &take, NULL), i;
 
-		/* What is in of each row that comes: a game between two of its
-		 * files has a part in and none moving */
-		for (i = 0; i < n; i++)
-			if ((rows[i].kind == SG_NEW || rows[i].kind == SG_BIOS) && rows[i].state != SF_SKIPPED)
-				done += rows[i].done;
+		done = rows_done(rows, n);
 		if (!G.rate_at || done < G.rate_done) {
 			G.rate_at = now ? now : 1;
 			G.rate_done = done;
@@ -1141,9 +1149,11 @@ static void prog_now(prog_view *v, bool sender)
 
 		v->nrows = share_recv_rows(v->other, sizeof v->other, v->rows, ALL_ROWS, &take, NULL);
 		v->total = take;
-		v->done = G.recv_done;
 		v->rate = G.recv_rate;
 		for (i = 0; i < v->nrows; i++) if (v->rows[i].state == SF_MOVING) v->cur = i;
+		/* What is in, of these rows: the pass's own sum (G.recv_done) is of
+		 * the last pass that moved, short of what came after it at the end */
+		v->done = rows_done(v->rows, v->nrows);
 		v->stage = rs == SR_HELD ? PG_HELD : rs == SR_MOVING ? PG_MOVING : PG_DONE;
 		v->way = G.recv_on_cable ? WAY_CABLE : G.own ? WAY_OWN : WAY_WIFI;
 		v->items = rows_have_items(v->rows, v->nrows);
