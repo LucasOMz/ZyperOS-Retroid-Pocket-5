@@ -182,7 +182,7 @@
     {
       "key": "3DO",
       "name": "3DO",
-      "description": "Disc tray · open and close",
+      "description": "Disc tray \u00b7 open and close",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -860,50 +860,6 @@
       "still": "A7800-still.png",
       "atlas_sha256": "f0cf761388f9a88e1a9fc7f7b234bab5b829ba7b1979036254cb20f343120695",
       "still_sha256": "717ae4994256f757ddc9c241c7cddd8d06166694f1c249179b8bea2f6855e05f"
-    },
-    {
-      "key": "ADD",
-      "name": "Add your games",
-      "description": "A cartridge with ZyperOS's lime plus and sparkles (drawn by script)",
-      "cell": 256,
-      "cols": 1,
-      "rows": 1,
-      "unique": 1,
-      "duration_ms": 1000,
-      "kind": "system",
-      "static": true,
-      "placeholder": true,
-      "expected_poses": 1,
-      "motion_bounds": [
-        0,
-        0,
-        256,
-        256
-      ],
-      "frames": [
-        {
-          "tile": 0,
-          "ms": 1000
-        }
-      ],
-      "still_time_ms": 0,
-      "decoded_atlas_bytes": 262144,
-      "inputs": [
-        "placeholders/add-card.py"
-      ],
-      "renderers": [
-        "placeholders/add-card.py"
-      ],
-      "input_sha256": {
-        "placeholders/add-card.py": "312595745072f1e86cb818997f5144f2bcb8c6c84f15e67582c21fd90192ec7b"
-      },
-      "renderer_sha256": {
-        "placeholders/add-card.py": "312595745072f1e86cb818997f5144f2bcb8c6c84f15e67582c21fd90192ec7b"
-      },
-      "atlas": "ADD.png",
-      "still": "ADD-still.png",
-      "atlas_sha256": "a4abc19e3ec1fa65edc35ff361ffddd51109cb185101c703f325b46038e04f88",
-      "still_sha256": "a4abc19e3ec1fa65edc35ff361ffddd51109cb185101c703f325b46038e04f88"
     },
     {
       "key": "ARCADE",
@@ -1756,7 +1712,7 @@
     },
     {
       "key": "FOLDER",
-      "name": "Folder · large",
+      "name": "Folder \u00b7 large",
       "description": "Large folder with space for the game count",
       "cell": 256,
       "cols": 1,
@@ -1803,7 +1759,7 @@
     },
     {
       "key": "FOLDER_SMALL",
-      "name": "Folder · list",
+      "name": "Folder \u00b7 list",
       "description": "Simple folder for list rows",
       "cell": 256,
       "cols": 1,
@@ -1851,7 +1807,7 @@
     {
       "key": "GB",
       "name": "Game Boy",
-      "description": "Original startup · 256 × 256",
+      "description": "Original startup \u00b7 256 \u00d7 256",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -2243,7 +2199,7 @@
     {
       "key": "GBC",
       "name": "Game Boy Color",
-      "description": "Original startup · color sweep",
+      "description": "Original startup \u00b7 color sweep",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -2591,7 +2547,7 @@
     {
       "key": "GG",
       "name": "Game Gear",
-      "description": "Launch-model display · backlight power",
+      "description": "Launch-model display \u00b7 backlight power",
       "cell": 256,
       "cols": 2,
       "rows": 1,
@@ -2654,7 +2610,7 @@
     {
       "key": "GW",
       "name": "Game & Watch",
-      "description": "Ball clock · segmented LCD",
+      "description": "Ball clock \u00b7 segmented LCD",
       "cell": 256,
       "cols": 2,
       "rows": 1,
@@ -2745,7 +2701,7 @@
     {
       "key": "J2ME",
       "name": "Java ME",
-      "description": "Nokia 6600 · display backlight",
+      "description": "Nokia 6600 \u00b7 display backlight",
       "cell": 256,
       "cols": 2,
       "rows": 1,
@@ -2808,7 +2764,7 @@
     {
       "key": "LYNX",
       "name": "Atari Lynx",
-      "description": "Lynx II · backlight control",
+      "description": "Lynx II \u00b7 backlight control",
       "cell": 256,
       "cols": 2,
       "rows": 1,
@@ -3593,7 +3549,7 @@
     {
       "key": "NDS",
       "name": "Nintendo DS",
-      "description": "Original startup · both LCD screens",
+      "description": "Original startup \u00b7 both LCD screens",
       "cell": 256,
       "cols": 8,
       "rows": 2,
@@ -4299,7 +4255,7 @@
     {
       "key": "NGP",
       "name": "Neo Geo Pocket",
-      "description": "Original startup · monochrome",
+      "description": "Original startup \u00b7 monochrome",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -4450,7 +4406,7 @@
     {
       "key": "NGPC",
       "name": "Neo Geo Pocket Color",
-      "description": "Original startup · color",
+      "description": "Original startup \u00b7 color",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -4887,8 +4843,8 @@
     },
     {
       "key": "PKMINI",
-      "name": "Pokémon mini",
-      "description": "Original startup · monochrome LCD",
+      "name": "Pok\u00e9mon mini",
+      "description": "Original startup \u00b7 monochrome LCD",
       "cell": 256,
       "cols": 8,
       "rows": 2,
@@ -5093,7 +5049,7 @@
     {
       "key": "PS1",
       "name": "PlayStation",
-      "description": "Disc lid · open and close",
+      "description": "Disc lid \u00b7 open and close",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -5244,7 +5200,7 @@
     {
       "key": "PSP",
       "name": "PlayStation Portable",
-      "description": "Original startup · Sony wave",
+      "description": "Original startup \u00b7 Sony wave",
       "cell": 256,
       "cols": 8,
       "rows": 6,
@@ -6307,7 +6263,7 @@
     {
       "key": "SNES",
       "name": "SNES",
-      "description": "Cartridge · insert and remove",
+      "description": "Cartridge \u00b7 insert and remove",
       "cell": 256,
       "cols": 8,
       "rows": 4,
@@ -7091,7 +7047,7 @@
     {
       "key": "WS",
       "name": "WonderSwan",
-      "description": "Original startup · Bandai mark",
+      "description": "Original startup \u00b7 Bandai mark",
       "cell": 256,
       "cols": 8,
       "rows": 2,
@@ -7202,7 +7158,7 @@
     {
       "key": "WSC",
       "name": "WonderSwan Color",
-      "description": "Original startup · Bandai mark",
+      "description": "Original startup \u00b7 Bandai mark",
       "cell": 256,
       "cols": 8,
       "rows": 3,
@@ -7327,6 +7283,6 @@
       "still_sha256": "720489e430bf46129b472b4c817508a0dfd1ec120f4e623ab9df1e0a8771aa07"
     }
   ],
-  "total_png_bytes": 20879784,
+  "total_png_bytes": 20877642,
   "largest_decoded_atlas_bytes": 12582912
 }

@@ -13622,9 +13622,9 @@ The home starts on it once, right after the tutorial *(mine, after trying the
 new card on an R36S, 2026-12-23)*; Right from there goes round to the first
 console, and a later start is where the player left.
 
-- Its picture is the art's own `ADD` (design/systems/original/animations): a
-  gray cartridge, an **accent** disc with a plus over its lower right corner,
-  and two **accent** sparkles at the upper right.
+- Its picture is the art's own `ADD` (design/systems/original/pixel): a blank
+  cartridge with an **accent** plus. It hops and lands, the plus swells, and
+  two sparks flash.
 - The name is **Add your games**, and "From a computer or a phone" is where
   a system has its count. A's hint is **Show me how**.
 - Words are wider than a console's name, so the name takes the size below
