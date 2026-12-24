@@ -94,19 +94,20 @@ static void words(const char *s, size_t len, char *out, size_t n)
 	};
 	const char *end = s + len;
 	size_t k = 0, e;
-	bool drawn = false;
+	bool drawn = false, open_for_good[2] = { false, false };
 
 	while (s < end && *s && k + 5 < n) {
-		if (*s == '<' || *s == '{') {
+		/* A tag to its close, looked for once where there is none */
+		if ((*s == '<' || *s == '{') && s + 1 < end && !open_for_good[*s == '{'] &&
+		    (*s == '{' ? s[1] == '\\' : isalpha((unsigned char)s[1]) || s[1] == '/' || isdigit((unsigned char)s[1]))) {
 			const char *close = memchr(s, *s == '<' ? '>' : '}', (size_t)(end - s));
 
-			/* A tag is on one line and starts as one: "<3" and "{ " are words */
-			if (close && !memchr(s, '\n', (size_t)(close - s)) &&
-			    (*s == '{' ? s[1] == '\\' : isalpha((unsigned char)s[1]) || s[1] == '/' || isdigit((unsigned char)s[1]))) {
+			if (close) {
 				if (*s == '{') drawn = drawing(s, close, drawn);
 				s = close + 1;
 				continue;
 			}
+			open_for_good[*s == '{'] = true;
 		}
 		if (drawn) { s++; continue; }
 		if (*s == '&') {

@@ -282,9 +282,50 @@ fail:
 	return NULL;
 }
 
+/* Words said since longer than this before a seek's keyframe are left out: how
+ * far back mpv reads for them too (demuxer-mkv-subtitle-preroll-secs-index) */
+#define SUB_BACK 10.0
+
+/* A seek starts at the picture's keyframe before `at`, and Matroska keeps a
+ * line of words where it begins, so one begun before that keyframe and still
+ * said would be missed. The file's index has where each line begins (the other
+ * formats' demuxers seek each track to its own): the words from there to the
+ * keyframe are read, and no picture of them decoded. True when it read, and
+ * the file is no longer at the keyframe. */
+static bool words_before(vdec *d, double at)
+{
+	AVStream *pic = d->fmt->streams[d->si], *sub;
+	const AVIndexEntry *e;
+	int64_t key, from;
+	double sub_tb;
+
+	if (d->ssi < 0 || !strstr(d->fmt->iformat->name, "matroska")) return false;
+	sub = d->fmt->streams[d->ssi];
+	sub_tb = av_q2d(sub->time_base);
+	/* Copies: an entry is good until the next call */
+	if (!(e = avformat_index_get_entry_from_timestamp(pic, (int64_t)(at / d->tb), AVSEEK_FLAG_BACKWARD))) return false;
+	key = e->timestamp;
+	if (!(e = avformat_index_get_entry_from_timestamp(sub, (int64_t)(at / sub_tb), AVSEEK_FLAG_BACKWARD))) return false;
+	from = e->timestamp;
+	if (from * sub_tb >= key * d->tb || key * d->tb - from * sub_tb > SUB_BACK) return false;
+	if (av_seek_frame(d->fmt, d->si, (int64_t)(from * sub_tb / d->tb), AVSEEK_FLAG_BACKWARD) < 0) return false;
+	while (av_read_frame(d->fmt, d->pkt) >= 0) {
+		const int64_t ts = d->pkt->pts != AV_NOPTS_VALUE ? d->pkt->pts : d->pkt->dts;
+		const bool there = d->pkt->stream_index == d->si && ts != AV_NOPTS_VALUE && ts >= key;
+
+		if (d->pkt->stream_index == d->ssi) sub_packet(d);
+		av_packet_unref(d->pkt);
+		if (there) break;
+	}
+	return true;
+}
+
 static void vdec_seek(vdec *d, double at)
 {
-	av_seek_frame(d->fmt, d->si, (int64_t)(at / d->tb), AVSEEK_FLAG_BACKWARD);
+	const int64_t ts = (int64_t)(at / d->tb);
+
+	av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
+	if (words_before(d, at)) av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	avcodec_flush_buffers(d->cc);
 	d->flushed = d->eof = false;
 	d->skip_before = at;

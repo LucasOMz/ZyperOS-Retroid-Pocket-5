@@ -14193,7 +14193,8 @@ first minute is the start and says nothing.
 **Subtitles** (`src/subs.h`, `src/vidsubs.h`, drawn by `src/ds/caption.h`) are
 the `.srt` files beside a video with its name (`Low Tide.srt`,
 `Low Tide.pt-BR.srt`, `Low Tide.en.forced.srt`), and the text tracks in it,
-which the player's program reads as the picture reaches them. Only the words:
+which the player's program reads as the picture reaches them, and after a seek
+the line that was being said there. Only the words:
 a track's own fonts, colors and places are dropped, and tracks that are
 pictures (PGS, VobSub) are not listed. They are white with a black edge in
 either theme, since what is under them is the picture: SemiBold, centered,

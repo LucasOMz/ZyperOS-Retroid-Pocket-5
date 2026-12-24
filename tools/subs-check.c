@@ -100,6 +100,12 @@ int main(void)
 		CHECK(subs_srt(big, (size_t)(w - big), &l) == MANY && *at(&l, MANY - 0.5), "a long file: %d", l.n);
 		CHECK((double)(clock() - from) / CLOCKS_PER_SEC < 5, "a long file read in %.1f s", (double)(clock() - from) / CLOCKS_PER_SEC);
 		subs_free(&l);
+		/* One cue as long, all tags that never close, in a drawing */
+		w = big + sprintf(big, "1\n00:00:01,000 --> 00:00:02,000\n{\\p1}");
+		while (w < big + (size_t)MANY * 100) { memcpy(w, "{\\<a", 4); w += 4; }
+		from = clock();
+		CHECK(subs_srt(big, (size_t)(w - big), &l) == 0 && (double)(clock() - from) / CLOCKS_PER_SEC < 5, "tags that never close: %.1f s", (double)(clock() - from) / CLOCKS_PER_SEC);
+		subs_free(&l);
 		free(big);
 	}
 
