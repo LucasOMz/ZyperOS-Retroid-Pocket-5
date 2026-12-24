@@ -401,7 +401,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
     const char *a_word=info->a_word?info->a_word:
                        T(info->folder>0||info->opens?S_GAMES_OPEN:info->howto?S_PICO8_HOW_TO_ADD:info->install?S_PORTMASTER_INSTALL:
                          info->resumable?S_GAMES_RESUME:S_GAMES_PLAY);
-    int hint_x=SHELF_HINT_X, hint_w=page_hint_width("A",a_word,true), hint_end=sf.keys.x+sf.keys.w;
+    int hint_x=SHELF_HINT_X, hint_w=*a_word?page_hint_width("A",a_word,true):0, hint_end=sf.keys.x+sf.keys.w;
     if(info->count && info->grey && hint_x+hint_w>hint_end) hint_x=hint_end-hint_w;
     const int origin_right=GAMES_ORIGIN_RIGHT-(SHELF_HINT_X-hint_x);
     int tx=sf.title.x,tw=hint_x-SHELF_TITLE_END-sf.title.x;
@@ -467,7 +467,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
     }
     /* and how many of its cheats are on (DESIGN.md 11.66), last */
     if(info->cheats && *info->cheats) meta_part(r,chrome,info->cheats,x,my);
-    if(info->count) page_hint(r,"A",a_word,hint_x,GAMES_TITLE_Y+SHELF_HINT_DY,true,false);
+    if(info->count && *a_word) page_hint(r,"A",a_word,hint_x,GAMES_TITLE_Y+SHELF_HINT_DY,true,false);
     /* The foot, spread from B at the left to X at the right (DESIGN.md
      * 11.4): START turns the shelf into the grid, the next View (11.47) */
     key_hint foot[4]; int nf=0;

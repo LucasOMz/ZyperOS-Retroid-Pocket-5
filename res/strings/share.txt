@@ -207,6 +207,23 @@ it = Ogni invio prende al massimo %d giochi.
 vi = Mỗi lần gửi tối đa %d trò chơi.
 ko = 한 번에 최대 %d개까지 보낼 수 있어요.
 
+[share.pick_stop]
+note = The heading of the question B brings on the home while games are picked to send and nothing has gone yet: leaving the picking. The action, in Title Case, never a question.
+en = Stop Picking
+
+[share.pick_stop_ask]
+note = Under share.pick_stop: the picks are the games ticked to send, which stay on the handheld and only lose their tick. The first form is for one game picked; neither says how many.
+en.one = Leave without sending? Your pick is forgotten.
+en.other = Leave without sending? Your picks are forgotten.
+
+[share.pick_keep]
+note = The safe answer of share.pick_stop, which B gives: back to picking, the picks as they were. Title Case.
+en = Keep Picking
+
+[share.pick_leave]
+note = The other answer of share.pick_stop: picking ends, nothing is sent. Title Case, one word if the language allows.
+en = Leave
+
 [share.pick_not_this]
 note = Said when the player picks something that cannot be sent and is neither a port nor a game: a folder, what MP4 plays, Splore's entry. One sentence.
 en = This one cannot be sent.

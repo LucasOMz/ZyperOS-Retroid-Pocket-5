@@ -2550,8 +2550,9 @@ Handheld** in its details. In a game, the in-game menu has it too.
 **Send**. The shelf comes back with **Pick games to send** in the top bar.
 Press **A** or **Y** on a game to pick it: a tick shows on its cover, and the
 same button takes it off again. Pick on as many shelves as you like, up to 48
-games; the top bar counts them and their size. **START** sends them. **B** on the home
-leaves without sending.
+games; the top bar counts them and their size. **X** opens a game's details, as on
+any shelf. **START** sends them. **B** on the home stops picking; with games
+picked it asks first.
 
 **Send To** lists the handhelds it finds, each by its name (`Brick 0C11`)
 and the way to it. **X** opens **Details**: everything that goes, with its

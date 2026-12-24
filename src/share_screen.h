@@ -56,11 +56,16 @@ bool share_row_open(app *a);
 bool share_picking(void);
 bool share_pick_keys(app *a);
 bool share_pick_home_keys(app *a);
+/* A game's details changed it (X on the shelf while picking): its pick, if it
+ * is one, follows it to `now`, its files counted again, or goes with a game
+ * that was deleted (NULL). `file` and `card` are what it was. */
+void share_pick_follow(app *a, int owner, const char *file, int card, const game_entry *now);
 /* A cover's badge (games_info's badge_of, the grid's and the list's): the
  * tick on a picked game, AB_NONE on the others */
 int  share_pick_badge(void *ctx, int i);
-/* A's word beside the focused game in pick mode (Pick, Unpick); NULL where
- * A does what it does on any shelf (a folder), and out of pick mode */
+/* A's word beside the focused game in pick mode (Pick, Unpick); "" on what
+ * cannot be sent (a screenshot, a port), where A says no; NULL where A does
+ * what it does on any shelf (a folder), and out of pick mode */
 const char *share_pick_a_word(app *a);
 /* The shelf's foot in pick mode: START and B; and A before them where the
  * view has no place for A's word beside the game's name (`a_here`, Video) */

@@ -13563,8 +13563,11 @@ shelf in its pick mode; Receive opens its page.
 of names by system: a game is found where it always is, by its cover)*. The
 home and the shelves are as they are, in every view. On a system's shelf
 **Y** ticks the game under the cursor, and Y again takes the tick off; A
-does the same on a game and opens a folder as ever; X, which has no details
-to open here, only plays **deny**.
+does the same on a game and opens a folder as ever. **X** is the game's
+details, as on every shelf, all of their rows live: Send to a Handheld there
+sends that one game with the picks put aside meanwhile, and a pick follows its
+game through Rename and Cover and Video and goes with one that is deleted. On
+the Screenshots shelf, whose X is Delete, it plays **deny**.
 
 - **The tick** is an art badge (11.1, `AB_PICKED`): the badge's disc at the
   art's top left with a tick in it, on every picked cover in sight, in
@@ -13580,10 +13583,15 @@ to open here, only plays **deny**.
   are.
 - **The foot** is two hints: **START** Send and **B** Back. A's word beside
   the game's name is Pick, or Unpick on a picked game, so the foot does not
-  say it again for Y. The Video view has no word beside the name, and its
+  say it again for Y. What cannot be sent (a screenshot, a port) has no A
+  hint: A says no there. The Video view has no word beside the name, and its
   foot has **A** Pick first, as it has A out of pick mode.
 - START opens Send To; with nothing picked it plays **deny**. B on the home
-  leaves pick mode and forgets the picks; on a shelf B goes back to the
+  leaves pick mode, at once with nothing picked, else asked first in 11.3's
+  form: heading **Stop Picking**, "Leave without sending? Your picks are
+  forgotten." ("Your pick is forgotten." for one), **Keep Picking** on the
+  left with the cursor on it and B's glyph in it, and **Leave**, in no
+  warning, since every game is still on its shelf. On a shelf B goes back to the
   home as ever, the picks kept, so games of several systems go in one send.
 - One send takes 48 games (`SHARE_GAMES`, the offer's list): the next pick
   says "One send takes 48 games at most." in the pop-up pill (11.77). What
@@ -13777,7 +13785,10 @@ Receive's and "2 games from Pixel 2 7F2A".
 - **A game's start asks first** while games move, in the same tiles: **Not
   Now** ("Back to the shelf. The games keep moving."), **Play After This
   Game** ("Finishing Ember Vale" with the dots, then the game) or **Cancel
-  and Play**; on the one that receives, Not Now and Cancel and Play. With
+  and Play**; on the one that receives, Not Now and Cancel and Play. While
+  the one on its way finishes, or "Stopping" waits for the other handheld to
+  hear of the cancel (6 s at most), **B** goes Back to the Shelf on both ends
+  with no game started, and what was asked goes on behind it. With
   nothing moving the game starts: an offer still on its way in is let go,
   and a network Receive made ends first.
 - **What goes, and what never does** *(my pick: The game and its art)*. A
@@ -13952,7 +13963,8 @@ here), and what did not go "Stayed". A count and a size are joined by " · "
 (12). BIOS, USB-C and ZyperOS are names in every language; Wi-Fi is WLAN in
 German. The words are `res/strings/share.txt`.
 
-**Motion and sound.** Every panel opens and closes as 8.2 says (**move**
+**Motion and sound.** No button is silent on these pages: X, but on Send To,
+and Y have nothing to do and play **deny**. Every panel opens and closes as 8.2 says (**move**
 and **exit**); the offer and the page while games move are pages and are
 there at once; the offer's focus fill glides between its answers in
 **quick**; the dots step every 300 ms (11.72's panel); the pop-up pill is
@@ -13981,7 +13993,8 @@ another version `refused-version`; for an app `to-list-app` (one more than fits)
 `sending-held`, `sending-back`, `sending-cable`,
 `sent`, `stopped`, `receiving`, `receiving-held`, `receiving-cable`,
 `received`, `received-one`, `nothing`; the tiles `still-sending`,
-`still-receiving`, `before-game`, `finishing`; what a page says when it
+`still-receiving`, `before-game`, `finishing`, `stopping`; `--ask share-leave`
+(its item 1 for one pick); what a page says when it
 cannot, `needs-wifi`, `wifi-first`, `busy-transfer`, `busy`; the pop-ups
 `popup-sent`, `popup-from`; and MENU's row, `--menu "Share Games"` with
 `value-sending`, `value-receiving`, `value-waiting` or `value-needs-wifi`.

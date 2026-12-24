@@ -366,12 +366,17 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_RENAME))) {
 		/* Renamed: the page stays, on the game under its new name, which
 		 * its shelf may have put somewhere else */
+		char was[LIB_PATH];
+		const int owner = c->owner, card = c->g->card;
+
+		snprintf(was, sizeof was, "%s", c->g->file);
 		c->said[0] = '\0';
 		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said)) {
 			c->v = &a->view[a->sys_cursor];
 			c->g = &c->v->list.items[c->v->cursor];
 			c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
 			c->st.accent = a->sys.systems[c->owner].accent;
+			share_pick_follow(a, owner, was, card, c->g);
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
 		gi_gather(a, c->owner, c->g, &c->gi);
@@ -394,9 +399,14 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		/* Gone: this page describes a game that is not there, so it closes
 		 * onto the shelf as it is now, and the message follows it. Still
 		 * here (Cancel, a BIOS, a refusal): the page stays, as it was. */
+		char was[LIB_PATH];
+		const int owner = c->owner, card = c->g->card;
+
+		snprintf(was, sizeof was, "%s", c->g->file);
 		c->said[0] = '\0';
 		if (game_delete(a, c->owner, c->g, c->said, sizeof c->said)) {
 			c->deleted = true;
+			share_pick_follow(a, owner, was, card, NULL);
 			return MENU_DONE;
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_DELETE), c->said);
@@ -426,6 +436,8 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		/* The title sort moved entries, but retained this shelf's selection. */
 		c->g = &c->v->list.items[c->v->cursor];
 		c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
+		/* Its cover and its video go with it, and may be others now */
+		share_pick_follow(a, c->owner, c->g->file, c->g->card, c->g);
 	}
 	gi_gather(a, c->owner, c->g, &c->gi);
 	plat_input_flush();

@@ -114,6 +114,7 @@ static struct {
 	/* Stopped from here (Stop After This Game, Cancel Now): its server
 	 * stays for the sender to hear it, and the engine closes it */
 	bool recv_own_end;
+	bool recv_cancelled;        /* ...by Cancel Now, which the sender has not heard yet */
 	bool recv_held;             /* the last pass saw SR_HELD */
 	unsigned long long recv_done, rate_done;
 	unsigned rate_at, recv_rate;
@@ -718,7 +719,7 @@ void share_tick(app *a, bool home)
 
 	/* A session at its end that no page shows and that does not go on
 	 * behind the shelf: closed, its server with it */
-	if (rs <= SR_LISTENING) G.recv_own_end = false;
+	if (rs <= SR_LISTENING) G.recv_own_end = G.recv_cancelled = false;
 	/* Games that came behind the shelf, at their end: what the home will
 	 * say of it is kept now, on whichever pass sees it first */
 	if (rs == SR_DONE && G.recv_bg && !G.recv_ended) {
@@ -759,7 +760,9 @@ void share_tick(app *a, bool home)
 		g_ctl_shelf_pass = shelf;
 		return;
 	}
-	if (G.recv_bg && !recv_moving(rs)) {
+	/* A Cancel Now the sender is still to hear of keeps the network this one
+	 * made until it has, or is out of reach: the engine says when */
+	if (G.recv_bg && !recv_moving(rs) && !(G.hot && G.recv_cancelled)) {
 		char line[160];
 		int in = G.recv_ended ? G.recv_end_in : 0;
 
@@ -872,8 +875,10 @@ void share_mark(status_marks *m)
 typedef enum { PK_NONE, PK_A, PK_B, PK_UP, PK_DOWN, PK_LEFT, PK_RIGHT, PK_START, PK_X, PK_GONE } page_key;
 
 /* One pass of a page's input: what was pressed; MENU, POWER and the idle
- * timer close it (PK_GONE) */
-static page_key page_input_guarded(app *a, usbpower_guard *guard)
+ * timer close it (PK_GONE). X comes where the page has something for it
+ * (`has_x`: Send To's Details); elsewhere it says no, and Y on every page: no
+ * press is silent (DESIGN.md 1). */
+static page_key page_input_guarded(app *a, usbpower_guard *guard, bool has_x)
 {
 	plat_input_poll(&a->in);
 	/* A question that came by itself: a button down as it appeared, or
@@ -890,7 +895,8 @@ static page_key page_input_guarded(app *a, usbpower_guard *guard)
 	if (a->in.pressed[IN_ACCEPT]) return PK_A;
 	if (a->in.pressed[IN_BACK]) return PK_B;
 	if (a->in.pressed[IN_START]) return PK_START;
-	if (a->in.pressed[IN_X]) return PK_X;
+	if (a->in.pressed[IN_X] && has_x) return PK_X;
+	if (a->in.pressed[IN_X] || a->in.pressed[IN_Y]) uisound_play(DS_SOUND_DENY);
 	if (in_repeat(&a->in, IN_UP)) return PK_UP;
 	if (in_repeat(&a->in, IN_DOWN)) return PK_DOWN;
 	if (in_repeat(&a->in, IN_LEFT)) return PK_LEFT;
@@ -900,7 +906,7 @@ static page_key page_input_guarded(app *a, usbpower_guard *guard)
 
 static page_key page_input(app *a)
 {
-	return page_input_guarded(a, NULL);
+	return page_input_guarded(a, NULL, false);
 }
 
 static void page_flush(app *a)
@@ -1492,7 +1498,7 @@ static void recv_cancel(prog_view *keep)
 		if (keep->rows[i].state == SF_MOVING || keep->rows[i].state == SF_WAIT) keep->rows[i].state = SF_LEFT;
 	keep->cur = -1;
 	keep->stage = PG_DONE;
-	G.recv_own_end = true;
+	G.recv_own_end = G.recv_cancelled = true;
 	share_recv_close();
 }
 
@@ -1632,6 +1638,51 @@ static void own_end_before_game(app *a)
 	own_stop();
 }
 
+/* What comes ending before a game starts: the one on its way in (`game`), or,
+ * cancelled, the sender told so. Either ends by itself, so B goes back to the
+ * shelf with that still to come and no game started, as while this one sends.
+ * False when it did. */
+static bool recv_wait(app *a, const char *game, bool cancelled, bool items)
+{
+	const char *heading = T(items ? S_XFER_STILL_MOVING : S_SHARE_STILL_MOVING);
+	char big[SHARE_TITLE_MAX + 64];
+	int lv = panel_open();
+	bool back = false;
+	lp_view v = { 0 };
+	float k;
+
+	if (cancelled) snprintf(big, sizeof big, "%s", T(S_SHARE_STOPPING));
+	else snprintf(big, sizeof big, T(S_SHARE_FINISHING), game);
+	v.big = big;
+	v.dots = true;
+	G.pages++;
+	for (;;) {
+		page_key pk = page_input(a);
+		share_recv_stage rs;
+
+		if (pk == PK_GONE || pk == PK_B) {
+			if (pk == PK_B) uisound_play(DS_SOUND_BACK);
+			back = true;
+			break;
+		}
+		if (pk == PK_A) uisound_play(DS_SOUND_DENY);
+		tick_theme(a);
+		rs = share_recv_stage_now();
+		if (cancelled ? rs != SR_DONE : !recv_moving(rs)) break;
+		if (!panel_frame(a, lv, &k)) continue;
+		v.legend = legend1("B", S_KEYHINT_BACK_TO_SHELF);
+		lp_draw(a, heading, &v, k, true);
+#ifdef ZYPEROS_DESK
+		desk_note_focus(heading, -1, big);
+#endif
+		ui_frame_rest(8);
+	}
+	G.pages--;
+	panel_close(a, lv, !a->running);
+	page_flush(a);
+	return !back && a->running;
+}
+
 bool share_before_game(app *a)
 {
 	char game[SHARE_TITLE_MAX];
@@ -1639,6 +1690,8 @@ bool share_before_game(app *a)
 	int c;
 
 	if (G.shot) return true;
+	/* Cancelled, B, and a game again before the sender heard of it */
+	if (G.recv_cancelled && share_recv_stage_now() == SR_DONE && !recv_wait(a, "", true, G.recv_end_items)) return false;
 	if (!anything_moving(&sender, &items, game, sizeof game)) {
 		/* Nothing moves: the game starts, and nothing answers another
 		 * handheld while it runs; an offer still on its way in is let go */
@@ -1655,47 +1708,16 @@ bool share_before_game(app *a)
 	if (c == 0 || c == -1) return false;
 	if (c != -2 && !sender) {
 		/* Play after this game: nothing new starts, and this waits for the
-		 * one on its way to be in, B going back with it still to end.
-		 * Cancel and play: its part deleted at once, and this waits for the
-		 * sender to have heard it, as long as the engine does. Either way
-		 * no session is left open under the game. */
+		 * one on its way to be in. Cancel and play: its part deleted at
+		 * once, and this waits for the sender to have heard it, as long as
+		 * the engine does. Either way no session is left open under the
+		 * game. */
 		static prog_view keep;
-		lp_view v = { 0 };
-		char big[SHARE_TITLE_MAX + 64];
-		int lv = panel_open();
-		bool back = false;
-		float k;
 
 		G.recv_own_end = true;
 		if (c == 1) share_recv_stop_after();
 		else recv_cancel(&keep);
-		G.pages++;
-		for (;;) {
-			page_key pk = page_input(a);
-			share_recv_stage rs;
-
-			if (pk == PK_GONE) { back = true; break; }
-			tick_theme(a);
-			rs = share_recv_stage_now();
-			if (c == 1 ? !recv_moving(rs) : rs != SR_DONE) break;
-			if (pk == PK_B && c == 1) {
-				uisound_play(DS_SOUND_BACK);
-				back = true;
-				break;
-			}
-			if (!panel_frame(a, lv, &k)) continue;
-			if (c == 1) snprintf(big, sizeof big, T(S_SHARE_FINISHING), game);
-			else snprintf(big, sizeof big, "%s", T(S_SHARE_STOPPING));
-			v.big = big;
-			v.dots = true;
-			v.legend = c == 1 ? legend1("B", S_KEYHINT_BACK_TO_SHELF) : NULL;
-			lp_draw(a, T(items ? S_XFER_STILL_MOVING : S_SHARE_STILL_MOVING), &v, k, true);
-			ui_frame_rest(8);
-		}
-		G.pages--;
-		panel_close(a, lv, !a->running);
-		page_flush(a);
-		if (back || !a->running) return false;
+		if (!recv_wait(a, game, c == 2, items)) return false;
 		if (share_recv_serving()) share_recv_close();
 		G.recv_bg = G.recv_ended = false;
 	} else if (c != -2) {
@@ -1917,7 +1939,7 @@ static bool offer_page(app *a)
 	base = panel_base();
 	ask_guard_start(a, &guard);
 	for (;;) {
-		page_key pk = page_input_guarded(a, &guard);
+		page_key pk = page_input_guarded(a, &guard, false);
 		unsigned now = anim_now();
 
 		if (pk == PK_GONE) { share_recv_no(); break; }
@@ -2478,7 +2500,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 	page_flush(a);
 	lv = panel_open();
 	for (;;) {
-		page_key pk = page_input(a);
+		page_key pk = page_input_guarded(a, NULL, true);
 		unsigned now = plat_now_ms();
 
 		if (pk == PK_GONE) break;
@@ -2998,7 +3020,6 @@ static bool pick_of(app *a, int owner, const game_entry *g, pick *p)
 	return n > 0;
 }
 
-/* Y or A on a game: picked, or its pick taken off */
 /* Why this one cannot be picked or sent, in the player's words: a port
  * stays on its handheld; a game that can be sent and whose files could not
  * be listed says that; anything else (a folder, what MP4 plays, Splore's
@@ -3012,6 +3033,7 @@ static const char *not_this_text(app *a, int owner, const game_entry *g)
 	return T(S_SHARE_PICK_NOT_THIS);
 }
 
+/* Y or A on a game: picked, or its pick taken off */
 static void pick_toggle(app *a, int owner, const game_entry *g)
 {
 	const system_cfg *s = &a->sys.systems[owner];
@@ -3063,8 +3085,10 @@ bool share_pick_keys(app *a)
 		pick_send(a);
 		return true;
 	}
-	/* A folder opens with A as ever; X has no details to open here */
-	if (a->in.pressed[IN_X]) {
+	/* X is the game's details, as on every shelf, and no folder's (the
+	 * shelf's own keys, after these). On a screenshot X is Delete, which is
+	 * no business of picking. */
+	if (a->in.pressed[IN_X] && shots_shelf(a, a->sys_cursor)) {
 		uisound_play(DS_SOUND_DENY);
 		return true;
 	}
@@ -3086,8 +3110,19 @@ bool share_pick_home_keys(app *a)
 		pick_send(a);
 		return true;
 	}
+	/* B leaves pick mode, asked first while games are picked: they were
+	 * found one at a time, on as many shelves as it took */
 	if (a->in.pressed[IN_BACK]) {
 		uisound_play(DS_SOUND_BACK);
+		if (P.n) {
+			char words[256];
+
+			cq_text(CQ_SHARE_LEAVE, words, sizeof words, P.n);
+			if (!confirm_ask(a, CQ_SHARE_LEAVE, words)) {
+				redraw_now();
+				return true;
+			}
+		}
 		pick_leave();
 		return true;
 	}
@@ -3097,6 +3132,21 @@ bool share_pick_home_keys(app *a)
 		return true;
 	}
 	return false;
+}
+
+void share_pick_follow(app *a, int owner, const char *file, int card, const game_entry *now)
+{
+	int at = P.on ? pick_find(a->sys.systems[owner].tag, file, card) : -1;
+
+	if (at < 0) return;
+	P.bytes -= P.p[at].bytes;
+	if (now && pick_of(a, owner, now, &P.p[at])) {
+		P.bytes += P.p[at].bytes;
+	} else {
+		memmove(&P.p[at], &P.p[at + 1], (size_t)(P.n - at - 1) * sizeof P.p[0]);
+		P.n--;
+	}
+	redraw_now();
 }
 
 int share_pick_badge(void *ctx, int i)
@@ -3116,23 +3166,27 @@ int share_pick_badge(void *ctx, int i)
 }
 
 /* A's word beside the focused game in pick mode: it ticks the game, or
- * takes the tick off; NULL on a folder, which A opens as ever */
+ * takes the tick off; "" on what cannot be sent, where A says no and why; NULL
+ * on a folder, which A opens as ever */
 const char *share_pick_a_word(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
 
 	if (!P.on || v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) return NULL;
 	if (v->list.items[v->cursor].folder) return NULL;
+	if (shots_shelf(a, a->sys_cursor) ||
+	    !share_can_send(a, shelf_owner(a, a->sys_cursor, v->cursor), &v->list.items[v->cursor])) return "";
 	return T(share_pick_badge(a, v->cursor) == AB_PICKED ? S_SHARE_HINT_UNPICK : S_SHARE_HINT_PICK);
 }
 
 int share_pick_foot(app *a, key_hint *h, int max, bool a_here)
 {
+	const char *word = share_pick_a_word(a);
 	int n = 0;
 
 	if (max < 3) return 0;
-	if (a_here && a->view[a->sys_cursor].list.count > 0)
-		h[n++] = (key_hint){ "A", share_pick_a_word(a) ? share_pick_a_word(a) : T(S_GAMES_OPEN) };
+	if (a_here && a->view[a->sys_cursor].list.count > 0 && (!word || *word))
+		h[n++] = (key_hint){ "A", word ? word : T(S_GAMES_OPEN) };
 	h[n++] = (key_hint){ "START", T(S_SHARE_HINT_SEND) };
 	h[n++] = (key_hint){ "B", T(S_SHARE_HINT_BACK) };
 	return n;
@@ -3703,10 +3757,7 @@ bool share_shot(app *a, const char *k)
 			snprintf(big, sizeof big, T(S_SHARE_FINISHING), "Ember Vale");
 			v.legend = legend1("B", S_KEYHINT_BACK_TO_SHELF);
 		}
-		if (!strcmp(k, "stopping")) {
-			snprintf(big, sizeof big, "%s", T(S_SHARE_STOPPING));
-			v.legend = NULL;
-		}
+		if (!strcmp(k, "stopping")) snprintf(big, sizeof big, "%s", T(S_SHARE_STOPPING));
 		v.big = big;
 		lp_draw(a, T(!strcmp(k, "finishing") || !strcmp(k, "stopping") ? S_SHARE_STILL_MOVING : S_SHARE_SEND_TO), &v,
 		        1.0f, false);

@@ -81,6 +81,7 @@ typedef enum {
 	CQ_TEST_DONE_OFF,        /* ...with no internet: the report without logs */
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
+	CQ_SHARE_LEAVE,          /* B on the home in Share Games' pick mode, with games picked */
 	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
 	CQ_COUNT
 } cq_id;
@@ -96,8 +97,8 @@ enum {
 	 * offer's Keep Asking, saved for good; PICO-8's Later, the cart going on
 	 * with the menu closed). Otherwise B gives the left answer, Cancel. */
 	CQ_B_NONE = 1u << 1,
-	/* The question's first conversion is a count (%d), its plural form
-	 * picked by it (TN) */
+	/* cq_text's first argument is a count, which picks the question's plural
+	 * form (TN): its first conversion (%d), or a number the words do not say */
 	CQ_COUNTED = 1u << 2,
 	/* The cursor starts on the right answer: a question whose right answer
 	 * is the one nearly everybody gives and loses nothing, where the left
