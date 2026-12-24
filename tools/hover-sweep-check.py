@@ -46,8 +46,12 @@ CASES = [
      THEME),
     ("brick", "demo", "PS1", True, "brick", {}, [],
      {("menu", "Home Screen"), ("menu", "Battery Icon"), ("menu", "Language")} | THEME),
+    # MP4's shelf of covers: View shows as on a system. Player Look and Tape
+    # Style draw a picture of the choice beside the list and change nothing
+    # behind it (a hover with `draw` alone), so the sweep has nothing of
+    # theirs to show
     ("mp4", "media", "MP4", False, "pixel2", {}, [],
-     {("system", "Player Look")}),
+     {("system", "View")}),
 ]
 
 
