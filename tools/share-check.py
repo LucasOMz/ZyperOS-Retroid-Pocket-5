@@ -1166,6 +1166,84 @@ def rules_cases(base):
     send.stop()
 
 
+def half_cases(base):
+    """Games this handheld has a part of: what a send that stopped left, and
+    what is its player's own"""
+    disc, bin_ = f'Roms/{PS1}/Ember Vale/Ember Vale.cue', f'Roms/{PS1}/Ember Vale/Ember Vale.bin'
+    rom, cover, video = (f'Roms/{GBA}/{n}' for n in ('Moss Knight.gba', '.media/Moss Knight.png', '.media/Moss Knight.mp4'))
+
+    def sent(serve, send):
+        serve.say('take')
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+        return end and end[-1]
+
+    print('a game of two files whose send stopped after the first:')
+    a, b, serve, env = pair(base, 'half', [], send=False)
+    forger = Forger(env)
+    forger.post([f'game\tEmber Vale\t{PS1}\tPS1\tEmber Vale/Ember Vale.cue'] +
+                [f'file\troms\t{f[5:]}\t{(a / f).stat().st_size}\t1' for f in (disc, bin_)])
+    asked(serve)
+    serve.say('take')
+    curl = forger.sign_in(forger.taken(), base / 'jar-half')
+    code = curl('-T', str(a / disc), f"{forger.origin}/api/file?p={urllib.parse.quote(f'roms/{disc[5:]}', safe='')}"
+                                     f"&size={(a / disc).stat().st_size}&mod=1&from=0")
+    forger.post_to('/share/end?how=cancel', '')
+    serve.say('close')
+    serve.until(lambda l, b: l is None and any(x == 'stage\tlistening' for x in b), 10)
+    check(code == '200' and (b / disc).is_file() and not (b / bin_).exists(), f'its first file is there and the other is not: {code}')
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', GAMES['ember']], env)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Ember Vale') == ('new', 500_000, f'roms/{PS1}'), f'sent again, it is offered for what is not there: {rows}')
+    end = sent(serve, send)
+    check(end == 'end\tdone' and all((b / f).is_file() and sha(b / f) == sha(a / f) for f in (disc, bin_)) and
+          any(l.startswith(f'landed\t{PS1}\t') for l in serve.all), f'and is whole, on its shelf: {end}')
+    check(sent_rows(send).get('Ember Vale', [''] * 6)[2] == '500000/500000',
+          f"the sender's row is of the bytes that went: {sent_rows(send).get('Ember Vale')}")
+    serve.stop()
+    send.stop()
+
+    print('a game whose cover and video never came, or whose cover here is another one:')
+    for n, (what, fill, want, kept) in enumerate((
+            ('the game alone', lambda a, b: shutil.copy(a / rom, b / rom), 94_000, []),
+            ('the game and a cover made smaller here',
+             lambda a, b: (shutil.copy(a / rom, b / rom), put(b / cover, 2_500, seed='smaller')), 90_000, [cover]),
+            ('a cover alone', lambda a, b: put(b / cover, 4_000, seed='mine'), 390_000, [cover]))):
+        a, b, serve, send = pair(base, f'art{n}', ['moss'], fill=fill)
+        mine = {f: sha(b / f) for f in kept}
+        rows = items_of(asked(serve) or [])
+        check(rows.get('Moss Knight') == ('new', want, f'roms/{GBA}'), f'{what} is here: the rest is offered: {rows}')
+        end = sent(serve, send)
+        check(end == 'end\tdone' and all((b / f).is_file() and sha(b / f) == mine.get(f, sha(a / f)) for f in (rom, cover, video)),
+              f'and comes, a cover that was here as it was: {end}')
+        serve.stop()
+        send.stop()
+
+    print("a part of another copy, the player's own:")
+    a, b, serve, send = pair(base, 'otherhalf', ['ember', 'moss'], ['bios=scph5501.bin:PlayStation'], space=100_000_000 + 600_000,
+                             fill=lambda a, b: put(b / disc, (a / disc).stat().st_size, seed='theirs'))
+    before = quiet(b)
+    block = asked(serve) or []
+    rows = items_of(block)
+    take = [l.split('\t')[1] for l in block if l.startswith('take\t')]
+    check(rows.get('Ember Vale', ('',))[0] == 'other' and rows.get('Moss Knight', ('',))[0] == 'new' and
+          'scph5501.bin' not in rows and take == ['394000'],
+          f'it is another copy, nothing goes to it, and the room it was given is the next one\'s: {rows}, {take}')
+    end = sent(serve, send)
+    check(end == 'end\tdone' and {k: v for k, v in quiet(b).items() if 'Moss Knight' not in k} == before,
+          f'it stays as it was: {end}')
+    serve.stop()
+    send.stop()
+    a, b, serve, send = pair(base, 'otherwhole', ['ember'],
+                             fill=lambda a, b: (put(b / disc, data=(a / disc).read_bytes()), put(b / bin_, 500_000, seed='theirs')))
+    before = quiet(b)
+    rows = items_of(asked(serve) or [])
+    check(rows.get('Ember Vale', ('',))[0] == 'other' and quiet(b) == before, f'and a whole one of which one file is the same stays too: {rows}')
+    serve.say('no')
+    send.until(lambda l, b: l and l.startswith('end\t'), 20)
+    serve.stop()
+    send.stop()
+
+
 def long_cases(base):
     """What takes long, or ends in the middle, on the sender"""
     print('sums that take longer than an offer waits for its sender:')
@@ -1564,6 +1642,7 @@ def main():
         send.stop()
         plain_cases(base)
         rules_cases(base)
+        half_cases(base)
         long_cases(base)
         peer_cases(base)
         liar_cases(base)
