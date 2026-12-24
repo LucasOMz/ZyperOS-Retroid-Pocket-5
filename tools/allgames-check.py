@@ -14,6 +14,8 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
 - with the SNES turned off the home, every game still, and A on a SNES game
   on it starts it on the SNES's own core and folder (a stand-in Diatom says
   what it was given);
+- the in-game menu over a Nintendo 64 game started from it, whose Pak row
+  reads the game by its place;
 - Delete Game on it takes the game off the card, its system and All Games;
 - in desk mode, the cursor on a SNES game of All Games, the SNES's own
   shelf sorted another way (MENU > Sort By), and back on All Games: the
@@ -23,8 +25,9 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
 - a system turned off in Home Systems builds the shelves again, and the
   cursor stays on the second of two games of one file name, not on the other
   system's;
-- Down held in its List goes to the card for no game's video, whatever
-  folder its rows are of, and the game it stops on is looked at once it is let go;
+- Down held in its List, and Right on its covers, goes to the card for no
+  game's video, whatever folders its games are of, and the game it stops on is
+  looked at once it is let go;
 - Right in its List jumps a letter, and the letter is over the rows as it
   lands and gone after letter-hold and fade-out.
 
@@ -71,7 +74,7 @@ def ck(ok, what):
         fails.append(what)
 
 
-def card(name, settings):
+def card(name, settings, games=GAMES):
     base = OUT / name
     if base.exists():
         shutil.rmtree(base)
@@ -80,9 +83,9 @@ def card(name, settings):
     rows = []
     for line in (ROOT / 'config/systems.cfg').read_text().splitlines():
         f = line.split('|')
-        if line.startswith('sys|') and f[4] in GAMES:
+        if line.startswith('sys|') and f[4] in games:
             rows.append(line)
-            folder, files = GAMES[f[4]]
+            folder, files = games[f[4]]
             for g, when in files:
                 p = base / 'Roms' / folder / g
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -188,6 +191,15 @@ g, log = start(base, env, 'ALL', 'Golden Sun (USA).gba')
 ck(g is not None and g.get('--rom') == str(base / 'Roms/Game Boy Advance/RPGs/Golden Sun (USA).gba'),
    f'the game in a folder of games starts from its folder ({g and g.get("--rom")})')
 
+# The in-game menu over a Nintendo 64 game of All Games: its Pak is the game's
+# own, read by its place (All Games has no list of its own)
+base, env = card('pak', {'home.all': 'on'}, {'N64': ('Nintendo 64', [('Wave Race 64 (USA).z64', 0)])})
+run(env, '--set', 'startup_system=All Games')
+r = subprocess.run([str(BIN), '--shot', str(OUT / 'pak.png'), '--screen', 'games', '--gamemenu', '0',
+                    '--status', STATUS], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60)
+ck(all_line(r.stderr) is not None and r.returncode == 0,
+   f'the in-game menu opens over a Nintendo 64 game on All Games (exit {r.returncode})')
+
 # Delete Game on All Games: off the card, its system and All Games
 base, env = card('delete', {'home.all': 'on'})
 (base / 'root/.last').write_text('ALL\nMetroid Fusion (USA).gba\n\n')
@@ -275,45 +287,44 @@ finally:
         w.proc.kill()
     w.proc.wait()
 
-# Down held in the List, a game of another folder on every row, and more
-# folders than the shelf keeps the names of (SNAP_NAMES_KEEP): none is read
-# for a video until it is let go, then the one it stopped on
+# A direction held, Down in the List and Right on the covers, a game of
+# another folder on every step, and more folders than the shelf keeps the
+# names of (SNAP_NAMES_KEEP): none is read for a video until it is let go,
+# then the one it stopped on
 keep = int(re.search(r'#define SNAP_NAMES_KEEP (\d+)', (ROOT / 'src/shelf_draw.c').read_text()).group(1))
-few, GAMES = GAMES, {}
+MANY = {}
 EXT = {'A2600': 'a26', 'NES': 'nes', 'SMS': 'sms', 'GB': 'gb', 'MD': 'md', 'LYNX': 'lnx', 'GG': 'gg', 'SFC': 'sfc',
        'GBC': 'gbc', 'NGPC': 'ngc', 'WS': 'ws', 'GBA': 'gba'}
 for line in (ROOT / 'config/systems.cfg').read_text().splitlines():
     f = line.split('|')
     if f[0] == 'sys' and f[4] in EXT:
-        GAMES[f[4]] = (f[2], [])
-ck(len(GAMES) == len(EXT) > keep, f'more folders than are kept ({len(GAMES)} of {keep})')
+        MANY[f[4]] = (f[2], [])
+ck(len(MANY) == len(EXT) > keep, f'more folders than are kept ({len(MANY)} of {keep})')
 for i in range(120):
-    tag = list(GAMES)[i % len(GAMES)]
-    GAMES[tag][1].append((f'Row {i:03}.{EXT[tag]}', 0))
-base, env = card('held', {'home.all': 'on'})
-GAMES = few
-run(env, '--set', 'startup_system=All Games')
-w = walk(base, env, 'held')
+    tag = list(MANY)[i % len(MANY)]
+    MANY[tag][1].append((f'Row {i:03}.{EXT[tag]}', 0))
+for view, way in (('list', 'down'), ('covers', 'right')):
+    base, env = card(f'held-{view}', {'home.all': 'on', 'view.ALL': view}, MANY)
+    run(env, '--set', 'startup_system=All Games')
+    w = walk(base, env, f'held-{view}')
 
+    def media_reads():
+        return dw.ask(w.sock, 'stats').get('media_reads')
 
-def media_reads():
-    return dw.ask(w.sock, 'stats').get('media_reads')
-
-
-try:
-    ck(w.up('systems') and w.step('a', 'games'), f'All Games of many folders open ({w.state()})')
-    dw.ask(w.sock, 'press down')
-    ck(dw.until(lambda: w.state().get('cursor') >= 3), f'Down held goes down it ({w.state()})')
-    was, at = media_reads(), w.state().get('cursor')
-    ck(dw.until(lambda: w.state().get('cursor') >= at + 3 * keep), f'...over many folders ({w.state()})')
-    now = media_reads()
-    dw.ask(w.sock, 'release down')
-    ck(was is not None and now == was, f'and no frame of it goes to the card for a video ({was}, then {now})')
-    ck(dw.until(lambda: media_reads() > now), f'let go, the game it stopped on is looked at ({media_reads()})')
-finally:
-    if w.proc.poll() is None:
-        w.proc.kill()
-    w.proc.wait()
+    try:
+        ck(w.up('systems') and w.step('a', 'games'), f'All Games of many folders open, {view} ({w.state()})')
+        dw.ask(w.sock, f'press {way}')
+        ck(dw.until(lambda: w.state().get('cursor') >= 3), f'{way} held goes along it ({w.state()})')
+        was, at = media_reads(), w.state().get('cursor')
+        ck(dw.until(lambda: w.state().get('cursor') >= at + 3 * keep), f'...over many folders ({w.state()})')
+        now = media_reads()
+        dw.ask(w.sock, f'release {way}')
+        ck(was is not None and now == was, f'and no frame of it goes to the card for a video ({was}, then {now})')
+        ck(dw.until(lambda: media_reads() > now), f'let go, the game it stopped on is looked at ({media_reads()})')
+    finally:
+        if w.proc.poll() is None:
+            w.proc.kill()
+        w.proc.wait()
 
 # The letter as a jump lands: Right in the List. Its slab is 176 square, over
 # the middle of the game's picture, (736, 424) (src/shelf_draw.c's
