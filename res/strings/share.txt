@@ -327,6 +327,15 @@ ko = 또는 USB-C 케이블로: 게임 공유 > 받기.
 [share.looking_version]
 note = A line under "Looking for a handheld", once ten seconds have gone by with nobody found: the other handheld may have an older ZyperOS, which has no Share Games and never answers. 1.1.3 is the first version with Share Games; the number stays as it is. One sentence, with a period.
 en = The other handheld needs ZyperOS 1.1.3 or newer.
+zh-Hans = 另一台需要 ZyperOS 1.1.3 或更高版本。
+es = La otra necesita ZyperOS 1.1.3 o más nuevo.
+pt-BR = O outro precisa do ZyperOS 1.1.3 ou mais novo.
+fr = L'autre doit avoir ZyperOS 1.1.3 ou plus récent.
+de = Das andere braucht ZyperOS 1.1.3 oder neuer.
+ja = もう一台には ZyperOS 1.1.3 以降が必要です。
+it = L'altra richiede ZyperOS 1.1.3 o successivo.
+vi = Máy kia cần ZyperOS 1.1.3 trở lên.
+ko = 다른 기기에는 ZyperOS 1.1.3 이상이 필요합니다.
 
 [share.cable_plug]
 note = On Send To and on the Receive page of a handheld that is on no Wi-Fi network and cannot make one: what to do first. A handheld, never a model. USB-C is a name. Ends with a period.
@@ -532,6 +541,15 @@ ko = %s 응답이 없습니다. 전원이 켜져 있고 게임 중이 아닌지 
 [share.refused_version]
 note = Said on the sender when the other handheld (%s, its name) answered but does not know what this one sends, or the other way round: the two have different versions of ZyperOS. Two short sentences.
 en = %s has another ZyperOS version. Update both, then try again.
+zh-Hans = %s 的 ZyperOS 版本不同。请将两台都更新后重试。
+es = %s tiene otra versión de ZyperOS. Actualiza las dos y reintenta.
+pt-BR = %s está com outra versão do ZyperOS. Atualize os dois e tente de novo.
+fr = %s a une autre version de ZyperOS. Mettez les deux à jour, puis réessayez.
+de = %s hat eine andere ZyperOS-Version. Aktualisiere beide und versuche es dann erneut.
+ja = %s は ZyperOS のバージョンが違います。両方をアップデートしてから、もう一度お試しください。
+it = %s ha un'altra versione di ZyperOS. Aggiorna entrambe, poi riprova.
+vi = %s dùng phiên bản ZyperOS khác. Hãy cập nhật cả hai máy, rồi thử lại.
+ko = %s 기기의 ZyperOS 버전이 다릅니다. 두 기기를 모두 업데이트한 뒤 다시 시도하세요.
 
 [share.busy_there]
 note = Said on the sender when the other handheld (%s, its name) answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. Two short sentences.
