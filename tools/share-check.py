@@ -331,6 +331,26 @@ class Forger:
         except urllib.error.URLError as e:
             return str(e)
 
+    def taken(self):
+        """The answer once the player took the offer, "" when none came"""
+        for _ in range(50):
+            ans = self.answer()
+            if ans.startswith('take'):
+                return ans
+            time.sleep(0.1)
+        return ''
+
+    def sign_in(self, ans, jar):
+        """The share's session, by the token of its answer: a curl that has
+        it, and says the status it got"""
+        def curl(*args):
+            return subprocess.run(['curl', '-sS', '-o', '/dev/null', '-w', '%{http_code}', '-b', str(jar), *args],
+                                  capture_output=True, text=True).stdout
+
+        token = next((l.split('\t')[1] for l in ans.splitlines() if l.startswith('token\t')), '')
+        curl('-c', str(jar), '--data-binary', token, f'{self.origin}/api/auth')
+        return curl
+
     def answer(self):
         try:
             with urllib.request.urlopen(f'{self.origin}/share/answer', timeout=10) as r:
@@ -1121,6 +1141,35 @@ def rules_cases(base):
     send.stop()
 
 
+def peer_cases(base):
+    """A sender that lies, past its list: what the receiving handheld's
+    server takes of it"""
+    print('a link that names more than the file that was taken:')
+    a, b, serve, env = pair(base, 'longlink', [], send=False)
+    forger = Forger(env)
+    # Its page path written all in escapes is 1023 bytes, as long as a path
+    # that is not: a link that is cut there names this file
+    rel = 'Long/' + 'a' * 200 + '/' + 'b' * 126
+    page = 'received/' + rel
+    got = forger.post(['item\tcard\tLong\tfolder', f'file\tcard\t{rel}\t10\t1'])
+    asked(serve)
+    serve.say('take')
+    ans = forger.taken()
+    check(got == 200 and f'put\t0\t{page}' in ans.splitlines(), f'the file is taken: {got}')
+    curl = forger.sign_in(ans, base / 'jar-longlink')
+    ten = base / 'ten-longlink'
+    ten.write_bytes(b'0123456789')
+    escaped = lambda text: ''.join(f'%{c:02x}' for c in text.encode())
+    url = lambda text: f'{forger.origin}/api/file?p={escaped(text)}&size=10&mod=1&from=0'
+    code = curl('-T', str(ten), url(page + '.sh'))
+    there = sorted(q.name[126:] for q in b.rglob('bbb*'))
+    check(len(escaped(page)) == 1023 and code == '403' and not there,
+          f'the same name with more behind it is no file of the share, and nothing is written: {code}, {there}')
+    code = curl('-T', str(ten), url(page))
+    check(code == '200' and (b / 'Received' / rel).is_file(), f'and the file itself is taken, by the same long link: {code}')
+    serve.stop()
+
+
 def liar_cases(base):
     """A receiver that lies: what a sender does with an answer no ZyperOS
     gives"""
@@ -1320,6 +1369,7 @@ def main():
         send.stop()
         plain_cases(base)
         rules_cases(base)
+        peer_cases(base)
         liar_cases(base)
     print('check-share: ' + ('passed' if not fails else f'{fails} failed'))
     return 1 if fails else 0
