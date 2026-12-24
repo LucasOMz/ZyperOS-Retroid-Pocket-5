@@ -22,13 +22,28 @@ typedef struct {
 	bool cable;                    /* the other end of the USB-C cable */
 } share_target;
 
-/* The cursor's row in the list just built: `sel`, or the last row where the
- * list is shorter. `held` is the handheld the cursor was on as the list was
- * last drawn, NULL for none. */
+/* Whether two rows are one handheld: by the way to it, never by its name,
+ * which two can carry. On this network its address there; on a network of
+ * its own that network's BSSID where both scans read one, else its name. */
+static inline bool share_target_same(const share_target *a, const share_target *b)
+{
+	if (a->own != b->own) return false;
+	if (!a->own) return !strcmp(a->addr, b->addr);
+	if (a->bssid[0] && b->bssid[0]) return !strcmp(a->bssid, b->bssid);
+	return !strcmp(a->ssid, b->ssid);
+}
+
+/* The cursor's row in the list just built. `held` is the handheld the
+ * cursor was on as the list was last drawn, NULL for none: the cursor goes
+ * with its row when one came, went or was sorted over it. `sel` where its
+ * handheld is gone or none was drawn, the last row where the list is
+ * shorter. */
 static inline int share_target_sel(const share_target *t, int n, int sel, const share_target *held)
 {
-	(void)t;
-	(void)held;
+	int i;
+
+	for (i = 0; held && i < n; i++)
+		if (share_target_same(&t[i], held)) return i;
 	return sel >= n ? (n ? n - 1 : 0) : sel;
 }
 

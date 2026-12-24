@@ -13610,7 +13610,10 @@ waiting dots at its right, a size smaller than a panel's
 (**wait-dot-small**), and what would go, "3 games · 1.2 GB", in
 **text-dim**. Up and Down move, A chooses. It
 asks who is there once a second, and a handheld not heard for 3 s leaves
-the list (`SHARE_SEEN_MS`). A scan for the networks handhelds made of their
+the list (`SHARE_SEEN_MS`). The cursor stays on its handheld when one comes,
+goes or is sorted over it (`src/share_target.h`: a row is its handheld by
+the way to it, never by its name), and A asks the one that was drawn under
+it. A scan for the networks handhelds made of their
 own runs every 3 s while the page is up (the Link Cable's pace,
 `src/ownnet.h`); only a network that carries a handheld's name in the Link
 Cable's form is a row.

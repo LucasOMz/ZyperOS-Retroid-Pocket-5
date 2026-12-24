@@ -2166,7 +2166,7 @@ typedef struct {
 
 /* The handhelds that answer on this network, then the networks handhelds
  * made of their own (a scan's), by the name each carries */
-static void to_list(to_view *tv, const wifi_net *nets, int nn)
+static void to_list(to_view *tv, const wifi_net *nets, int nn, const target *held)
 {
 	share_near near[SHARE_NEAR];
 	int n = share_near_list(near, SHARE_NEAR), i;
@@ -2200,7 +2200,9 @@ static void to_list(to_view *tv, const wifi_net *nets, int nn)
 		t->own = true;
 		tv->n++;
 	}
-	tv->sel = share_target_sel(tv->t, tv->n, tv->sel, NULL);
+	/* The cursor goes with its handheld: one that came, went or was sorted
+	 * over it does not put another under A */
+	tv->sel = share_target_sel(tv->t, tv->n, tv->sel, held);
 }
 
 static void to_draw(app *a, const to_view *tv, float k, bool present)
@@ -2262,6 +2264,11 @@ static bool to_page(app *a, to_view *tv, target *out)
 	int lv, nn = 0;
 	unsigned scan_at = 0;
 	bool scanning = false, picked = false, first = true;
+	/* The handheld under the cursor as the list was last drawn: the cursor
+	 * finds its row again in the list built since, and A asks that one,
+	 * never a row the player has not seen under the cursor */
+	target held;
+	bool drawn = false;
 	float k;
 
 	share_look(true, self_name(), look_also());
@@ -2292,22 +2299,24 @@ static bool to_page(app *a, to_view *tv, target *out)
 			}
 		}
 		first = false;
-		to_list(tv, nets, nn);
+		to_list(tv, nets, nn, drawn ? &held : NULL);
 		if (pk == PK_B) { uisound_play(DS_SOUND_BACK); break; }
 		if (tv->n && (pk == PK_UP || pk == PK_DOWN))
 			tv->sel = list_step_heard(a, pk == PK_UP ? IN_UP : IN_DOWN, tv->n, tv->sel);
 		if (pk == PK_A) {
-			if (!tv->n) {
+			if (!drawn) {
 				uisound_play(DS_SOUND_DENY);
 			} else {
 				uisound_play(DS_SOUND_ACCEPT);
-				*out = tv->t[tv->sel];
+				*out = held;
 				picked = true;
 				break;
 			}
 		}
 		if (!panel_frame(a, lv, &k)) continue;
 		to_draw(a, tv, k, true);
+		drawn = tv->n > 0;
+		if (drawn) held = tv->t[tv->sel];
 #ifdef ZYPEROS_DESK
 		desk_note_focus(T(S_SHARE_SEND_TO), tv->n ? tv->sel : -1, tv->n ? tv->t[tv->sel].name : "");
 #endif
