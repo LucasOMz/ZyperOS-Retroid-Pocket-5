@@ -1370,7 +1370,7 @@ static mp4_exit playlists_page(app *a)
 	static lists_ctx c;
 	mpage p = {
 		.ctx = &c, .count = lists_count, .name_of = lists_name_of, .end_of = lists_end_of, .lead = lists_lead,
-		.layout = mpage_wide, .hints = lists_hints, .accept = lists_accept, .x_key = lists_x,
+		.layout = mpage_wide, .hints = lists_hints, .accept = lists_accept, .x_key = lists_x, .keys_on = lists_own,
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 

@@ -223,6 +223,12 @@ def run(desk, tmp, card):
             if ok:
                 ok = waited(on_screen('show-later'), 'the show\'s page')
             if ok:
+                # Above the episode the player reached is the one that is watched
+                key('up')
+                ok = waited(lambda: drawn('Not Watched'), 'Up, on a watched one: Y is Not Watched')
+                key('down')
+            check(ok, 'the foot has the word for what Y will do')
+            if ok:
                 key('b')
                 key('b')
                 key('up')          # from Shows, where the cursor was left, to Continue Watching

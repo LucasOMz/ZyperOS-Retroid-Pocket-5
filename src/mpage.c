@@ -207,6 +207,12 @@ static void page_base(app *a, void *ctx)
 	mpage_behind(a, ctx);
 }
 
+/* Whether X and Y act on the focused row, where the page has them at all */
+static bool keys_here(const mpage *p)
+{
+	return p->n > 0 && (!p->keys_on || p->keys_on(p));
+}
+
 mp4_exit mpage_run(app *a, mpage *p)
 {
 	void (*const base_page)(app *, void *) = g_base_page;
@@ -307,7 +313,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
 		if (mp4_select() && p->in_now) { uisound_play(DS_SOUND_BACK); break; }
 		if (a->in.pressed[IN_X]) {
-			if (p->n == 0 || !p->x_key) { uisound_play(DS_SOUND_DENY); continue; }
+			if (!p->x_key || !keys_here(p)) { uisound_play(DS_SOUND_DENY); continue; }
 			uisound_play(DS_SOUND_ACCEPT);
 			if (p->x_key(a, p, &how)) break;
 			plat_input_flush();
@@ -317,7 +323,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 			continue;
 		}
 		if (a->in.pressed[IN_Y]) {
-			if (p->n == 0 || !p->y_key) uisound_play(DS_SOUND_DENY);
+			if (!p->y_key || !keys_here(p)) uisound_play(DS_SOUND_DENY);
 			else p->y_key(a, p);
 			dirty = true;
 			continue;

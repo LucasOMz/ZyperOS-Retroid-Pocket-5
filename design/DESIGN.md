@@ -14573,6 +14573,9 @@ measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
 1920x1080 and 60 a second).
 
 **Y** on a video marks it watched, or not any more, and says it in the pill.
+The foot has the word for what Y will do: **Watched**, and **Not Watched** on a
+watched one. A show's row in Continue Watching, Shows and Search has neither X
+nor Y: the foot leaves them out, and both are **deny**.
 **X** is Details: **Play from Start** while it is started, **Mark as Watched** (or
 **Mark as Not Watched**), and on an episode **Mark Season as Watched**. They
 are the bottom menu over the page, as a song's are (11.92): the heading is the

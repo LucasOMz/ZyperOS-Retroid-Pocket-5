@@ -215,6 +215,12 @@ static bool watched(int track)
 	return w && w->watched && w->at <= 0;
 }
 
+/* What Y makes of it */
+static const char *mark_word(int track)
+{
+	return T(watched(track) ? S_MP4_SAID_UNWATCHED : S_MP4_WATCHED);
+}
+
 static int row_mark(int track)
 {
 	if (mpage_loaded() && !strcmp(mp4c_path(), g_mp4.tracks[track].path)) return UI_GLYPH_PLAY;
@@ -602,10 +608,11 @@ static void show_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b
 
 static int show_hints(mpage *p, key_hint *h)
 {
-	(void)p;
+	const show_ctx *c = p->ctx;
+
 	h[0] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	h[1] = (key_hint){ "X", T(S_GAMES_DETAILS) };
-	h[2] = (key_hint){ "Y", T(S_MP4_WATCHED) };
+	h[2] = (key_hint){ "Y", mark_word(track_of(c->al, c->first + p->cursor)) };
 	return 3;
 }
 
@@ -963,7 +970,7 @@ static int vl_hints(mpage *p, key_hint *h)
 	h[n++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	if (p->n > 0 && c->item[p->cursor].ep >= 0) {
 		h[n++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
-		h[n++] = (key_hint){ "Y", T(S_MP4_WATCHED) };
+		h[n++] = (key_hint){ "Y", mark_word(track_of(c->item[p->cursor].al, c->item[p->cursor].ep)) };
 	}
 	return n;
 }
@@ -985,6 +992,14 @@ static bool list_accept(app *a, mpage *p, mp4_exit *how)
 			if (c->item[i].ep >= 0 && track_of(c->item[i].al, c->item[i].ep) == now) p->cursor = i;
 	}
 	return mpage_after(a, got, how);
+}
+
+/* A show's row has no Details, and is not marked whole */
+static bool list_keys_on(const mpage *p)
+{
+	const list_ctx *c = p->ctx;
+
+	return c->item[p->cursor].ep >= 0;
 }
 
 static bool list_x(app *a, mpage *p, mp4_exit *how)
@@ -1017,7 +1032,7 @@ static mp4_exit list_page(app *a, list_kind kind, const char *query, const video
 	mpage p = {
 		.ctx = &c, .videos = true, .count = list_count, .name_of = list_name_of, .end_of = list_end_of, .mark_of = list_mark_of,
 		.tone_of = list_tone_of, .done_of = list_done_of, .lead = list_lead, .layout = mpage_wide,
-		.hints = vl_hints, .accept = list_accept, .x_key = list_x, .y_key = list_y,
+		.hints = vl_hints, .accept = list_accept, .x_key = list_x, .y_key = list_y, .keys_on = list_keys_on,
 		.row_h = DS_LIST_ROW, .lead_w = DS_VIDEO_THUMB + DS_ROWS_LEAD_GAP,
 	};
 	mp4_exit how;

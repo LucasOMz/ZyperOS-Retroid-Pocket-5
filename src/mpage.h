@@ -66,6 +66,10 @@ struct mpage {
 	/* Y on the focused row (a video watched, or not), heard by itself. NULL: Y
 	 * does nothing here. */
 	void (*y_key)(app *a, mpage *p);
+	/* Whether X and Y have something to do on the focused row, on a page whose
+	 * rows are not all of a kind; where they have not they are denied. NULL:
+	 * on every row. */
+	bool (*keys_on)(const mpage *p);
 	/* What a list with no rows says in their place; NULL nothing */
 	const char *empty;
 	const char *empty_why;   /* a second line under it, or NULL */

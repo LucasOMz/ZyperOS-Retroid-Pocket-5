@@ -1419,7 +1419,7 @@ vi = Tiếp tục
 ko = 이어서 보기
 
 [mp4.watched]
-note = Y's word on a video, and what it did: the video is marked as watched. One word if it can be
+note = Y's word on a video that is not marked as watched, and what it did: the video is marked so. One word if it can be
 en = Watched
 zh-Hans = 已看
 es = Visto
@@ -1432,8 +1432,8 @@ vi = Đã xem
 ko = 시청함
 
 [mp4.said_unwatched]
-note = What Y did on a watched video: it is no longer marked so
-en = Not watched
+note = Y's word on a watched video, and what it did: the video is no longer marked so. Short: it stands in the foot. Title Case
+en = Not Watched
 zh-Hans = 未看
 es = No visto
 pt-BR = Não visto
