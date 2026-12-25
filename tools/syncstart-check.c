@@ -64,9 +64,23 @@ static int  drawn_wifi, drawn_save, drawn;
 static int  rejoined_at;     /* the frame at which the supplicant is back, 0 never */
 static bool saw_wifi_first;  /* Sync asked only after the join */
 
-/* The frames' clock stands still: the wait draws after 300 ms with no answer,
- * and a busy computer can take that long to start the stand-in wpa_cli */
-unsigned plat_now_ms(void) { return 1000; }
+/* The clock of all that is built into this check (-Dclock_gettime=held_clock
+ * in its .mk): it stands still, and wifi_now_later alone moves the look's, a frame
+ * the wait's in the row that counts them. A busy
+ * computer can take a second to start the stand-in; no row goes by that. */
+int held_clock(clockid_t id, struct timespec *t)
+{
+	(void)id;
+	t->tv_sec = 1000;
+	t->tv_nsec = 0;
+	return 0;
+}
+
+static unsigned frames_ms;   /* the wait's clock */
+static bool     ticks;       /* a frame moves it */
+static unsigned first_drawn; /* where it was at the first picture */
+
+unsigned plat_now_ms(void) { return 1000 + frames_ms; }
 
 bool plat_has_wifi(void) { return radio; }
 bool net_beside_wifi(void) { return beside; }
@@ -81,6 +95,7 @@ void ui_frame_rest(Uint32 ms)
 	struct timespec t = { 0, (long)ms * 1000000L };
 
 	nanosleep(&t, NULL);
+	if (ticks) frames_ms += ms;
 }
 
 void plat_input_poll(in_state *st)
@@ -92,7 +107,8 @@ void plat_input_poll(in_state *st)
 bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *legend, unsigned at_ms)
 {
 	(void)a; (void)fill; (void)legend; (void)at_ms;
-	drawn++;
+	if (!drawn++) first_drawn = frames_ms;
+	if (ticks && drawn == 3) put("gate", "");   /* the answer comes at this frame */
 	if (!strcmp(line, T(S_SYNC_LOADING_WIFI))) drawn_wifi++; else drawn_save++;
 	if (rejoined_at && drawn == rejoined_at) {
 		put("says", "COMPLETED");
@@ -131,11 +147,17 @@ wifi_state wifi_status_read(const char *text, char *ssid, int ssid_cap, char *ip
 /* The shelf's look has just said Connected, and then `now` is what is */
 static void shelf(const char *now)
 {
-	const unsigned t = wifi_now_ms();
+	unsigned t;
 
+	wifi_now_later(1);
+	t = wifi_now_ms();
+	put("gate", "");
 	put("says", "COMPLETED");
 	while (!wifi_look_since(t)) ui_frame_rest(2);
 	put("says", now);
+	wifi_now_later(1);
+	frames_ms = first_drawn = 0;
+	ticks = false;
 	save_calls = save_for = drawn_wifi = drawn_save = drawn = rejoined_at = 0;
 	beside = coming_back = back_no_address = press_b = saw_wifi_first = false;
 	radio = true;
@@ -160,7 +182,7 @@ int main(int argc, char *argv[])
 	if (!mkdtemp(dir)) return 1;
 	mkdir(in("sock"), 0755);
 	put("sock/wlan0", "");
-	snprintf(text, sizeof text, "#!/bin/sh\ncat '%s/says'\n", dir);
+	snprintf(text, sizeof text, "#!/bin/sh\nwhile [ ! -e '%s/gate' ]; do sleep 0.02; done\ncat '%s/says'\n", dir, dir);
 	put("wpa_cli", text);
 	chmod(in("wpa_cli"), 0755);
 	{
@@ -211,6 +233,13 @@ int main(int argc, char *argv[])
 	rejoined_at = 2;
 	start();
 	ck(drawn_wifi >= 2 && save_calls == 1, "a join on its way is waited for");
+
+	shelf("COMPLETED");
+	unlink(in("gate"));
+	ticks = true;
+	start();
+	ck(drawn == drawn_wifi && drawn >= 3 && first_drawn >= 300 && first_drawn < 316 && save_calls == 1,
+	   "an answer that does not come: the shelf for 300 ms, then the picture until it does");
 
 	shelf("COMPLETED");
 	radio = false;

@@ -19,6 +19,8 @@
 #include "../src/spawnread.h"
 #include "../src/wifinow.h"
 
+#define LONG 10000   /* naps, 20 s and more: only a row that is to fail waits so long */
+
 static char dir[128];
 static int  fails;
 
@@ -67,12 +69,15 @@ static void nap(void)
 
 static void wait_for(const char *name) { while (!there(name)) nap(); }
 
-static unsigned now_ms(void)
+/* The clock of all that is built into this check (-Dclock_gettime=held_clock
+ * in its .mk): it stands still, and wifi_now_later alone moves the look's. A
+ * busy computer can take a second to start a stand-in; no row goes by that. */
+int held_clock(clockid_t id, struct timespec *t)
 {
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (unsigned)t.tv_sec * 1000u + (unsigned)(t.tv_nsec / 1000000);
+	(void)id;
+	t->tv_sec = 1000;
+	t->tv_nsec = 0;
+	return 0;
 }
 
 /* ---- the stand-ins ---------------------------------------------------- */
@@ -323,9 +328,11 @@ static bool rejoining(void) { backs++; return back; }
 
 static bool coming(bool other)
 {
-	const unsigned asked = wifi_now_ms();
+	unsigned asked;
 	bool known, c;
 
+	wifi_now_later(1);
+	asked = wifi_now_ms();
 	while (c = wifi_coming(asked, other, rejoining, &known), !known) nap();
 	return c;
 }
@@ -348,15 +355,15 @@ static void looks(void)
 	ck(wifi_look_since(wifi_now_ms()) != NULL, "which is an answer at once");
 	put("sock/wlan0", "");
 	c = w->count;
-	t0 = now_ms();
-	for (i = 0; i < 100; i++) w = wifi_look();
-	ck(now_ms() - t0 < 1000 && w->count == c, "a hundred frames go by while wpa_cli thinks");
+	for (i = 0; i < 100; i++) w = wifi_look();   /* one that waited would never end: the gate is shut */
+	ck(w->count == c, "a hundred frames go by while wpa_cli thinks");
 	ck(w->state == WIFI_CONNECTING, "until its first answer it is connecting");
 	put("gate-cli", "");
 	w = past(c);
 	ck(w->state == WIFI_CONNECTED && !strcmp(w->ssid, "Home") && !strcmp(w->ip, "192.168.1.7") &&
 	   strstr(w->signal, "RSSI=-60"), "then the network, the address and the signal together");
 	unlink(in("status"));
+	wifi_now_later(1999);
 	for (i = 0; i < 50; i++) { wifi_look(); nap(); }
 	ck(!there("status"), "not asked again before two seconds");
 
@@ -406,7 +413,7 @@ static void looks(void)
 	wifi_now_later(3600000);
 	unlink(in("status"));
 	c = wifi_look()->count;
-	for (i = 0; i < 100 && !there("status"); i++) nap();
+	for (i = 0; i < LONG && !there("status"); i++) nap();
 	ck(there("status"), "heard an hour ago: asked again at the first look");
 	ck(!strcmp(past(c)->ssid, "Home"), "and the answer is today's");
 	/* One that ended with nobody looking */
@@ -439,11 +446,12 @@ static void looks(void)
 	ck(there("status") && w->state == WIFI_IDLE, "an older question's answer never goes over what was heard");
 	put("says-status", home);
 	put("says-signal", "RSSI=-80\n");
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < 2; i++) {
 		wifi_heard(wifi_now_ms(), WIFI_CONNECTED, "Home", "192.168.1.7");
 		wifi_now_later(1900);
-		for (t0 = 0; t0 < 200; t0++) { wifi_look(); nap(); }
+		wifi_look();
 	}
+	for (i = 0; i < LONG && !strstr(wifi_look()->signal, "RSSI=-80"); i++) nap();
 	ck(strstr(wifi_look()->signal, "RSSI=-80") != NULL, "the signal goes on while another asks every two seconds");
 
 	put("says-status", "wpa_state=COMPLETED\nssid=Home\n");
@@ -458,7 +466,7 @@ static void looks(void)
 	pid = asking();
 	unlink(in("sock/wlan0"));
 	ck(wifi_look()->state == WIFI_OFF, "the supplicant gone: off at once");
-	for (i = 0; i < 500 && spawn_alive(pid); i++) { wifi_look_tend(); nap(); }
+	for (i = 0; i < LONG && spawn_alive(pid); i++) { wifi_look_tend(); nap(); }
 	ck(!spawn_alive(pid), "and the question to it ended and reaped, with nobody looking");
 	put("gate-cli", "");
 }

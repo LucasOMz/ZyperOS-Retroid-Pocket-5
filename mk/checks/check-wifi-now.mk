@@ -17,5 +17,5 @@ check-wifi-now: build-native/wifinow-check
 build-native/wifinow-check: tools/wifinow-check.c src/wifinow.c src/wifinow.h src/wifi.c src/wifi.h src/spawnread.c \
                             src/spawnread.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -Dclock_gettime=held_clock -O1 -g \
 	      -o $@ tools/wifinow-check.c src/wifinow.c src/wifi.c src/spawnread.c src/spawn.c $(I18N_SRC)

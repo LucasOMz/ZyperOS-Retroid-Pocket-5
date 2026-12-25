@@ -12,6 +12,6 @@ build-native/syncstart-check: tools/syncstart-check.c src/syncstart.c src/syncst
                               src/spawnread.c src/spawnread.h src/spawn.c src/spawn.h src/keyhints.c src/app.h src/panel.h \
                               $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -Dclock_gettime=held_clock -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
 	      -o $@ tools/syncstart-check.c src/syncstart.c src/wifinow.c src/spawnread.c src/spawn.c \
 	      src/keyhints.c $(I18N_SRC)
