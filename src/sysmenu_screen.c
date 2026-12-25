@@ -49,6 +49,7 @@
 #include "menu_panel.h"
 #include "menu_pick.h"
 #include "nowplaying_looks.h"
+#include "music_screen.h"
 #include "nowplaying_screen.h"
 #include "osdbar.h"
 #include "panel.h"
@@ -1335,6 +1336,7 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.mp4_tape  = u.mp4 ? tape_style_name(np_tape()) : NULL;
 		u.mp4_tape_live = u.mp4 && np_look() == MP4L_CASSETTE;
 		u.mp4_repeat = u.mp4 ? T(REPEAT_TEXT[repeat_at()]) : NULL;
+		u.mp4_sleep  = u.mp4 ? music_sleep_text() : NULL;
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
 		u.sort       = u.mp4 ? ml_order_label_kind((ml_order)a->view[sys].sort, mp4_kind_shown())
 		                      : sort_label(a->view[sys].sort);
@@ -1481,7 +1483,7 @@ void look_load(void)
 	db_get_str(db_dev(), "look.corners", co, sizeof co, "rounded");
 	db_get_str(db_dev(), "look.zyper", zy, sizeof zy, "on");
 	db_get_str(db_dev(), "look.folders", fo, sizeof fo, "system");
-	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "bar");
+	db_get_str(db_dev(), "look.focus", hl, sizeof hl, "lift");
 	l = look_parse(ac, li, dk, co, zy);
 	l.folder = look_folder_parse(fo);
 	l.focus = look_focus_parse(hl);
@@ -1494,26 +1496,27 @@ void look_load(void)
 	}
 }
 
-/* A new look: on, kept, and every screen told. The bar's other programs read
- * it from the theme file theme_init writes (themefile.h), so that is written
- * again too; cards and marks drawn in the old colors are drawn again. */
+static void look_put_db(void *ctx, const char *key, const char *word)
+{
+	(void)ctx;
+	db_set_str(db_dev(), key, word);
+}
+
+/* A new look: on, the rows it changes kept (look_keep), and every screen
+ * told. The bar's other programs read it from the theme file theme_init
+ * writes (themefile.h), so that is written again too; cards and marks drawn
+ * in the old colors are drawn again. */
 static void look_change(app *a, const look *l)
 {
-	const int was = look_now()->accent;
+	const look was = *look_now();
 
 	look_set(l);
 	look_bar_colors();
-	db_set_str(db_dev(), "look.accent", DS_ACCENT_ID[l->accent]);
-	db_set_str(db_dev(), "look.light", DS_TONE_ID[DS_LIGHT][l->tone[DS_LIGHT]]);
-	db_set_str(db_dev(), "look.dark", DS_TONE_ID[DS_DARK][l->tone[DS_DARK]]);
-	db_set_str(db_dev(), "look.corners", l->square ? "square" : "rounded");
-	db_set_str(db_dev(), "look.zyper", l->zyper_off ? "off" : "on");
-	db_set_str(db_dev(), "look.folders", look_folder_word(l->folder));
-	db_set_str(db_dev(), "look.focus", look_focus_word(l->focus));
+	look_keep(&was, look_now(), look_put_db, NULL);
 	theme_init(theme_appearance());
 	theme_changed(a);
 	/* LED Lights' Theme Accent at rest follows it (src/sidelights.h) */
-	if (l->accent != was) lights_accent_changed();
+	if (l->accent != was.accent) lights_accent_changed();
 }
 
 /* A time of day, `m` minutes in, as MENU > Clock writes one: "7:00 AM",
@@ -2858,6 +2861,11 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (key != IN_ACCEPT) return MENU_STAY;
 				mp4_ask_shuffle();
 				return MENU_DONE;
+			} else if (id == SMM_SLEEP) {
+				/* Off, 15, 30 and 60 minutes, End of Song: round either
+				 * way, and on with A */
+				if (d || key == IN_ACCEPT) music_sleep_turn(d ? d : 1);
+				return MENU_STAY;
 			} else if (id == SMM_LOOK) {
 				/* Round the looks either way, kept at once; A opens their
 				 * list, the picture the look under the cursor
@@ -2890,6 +2898,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			} else {
 				if (key != IN_ACCEPT) return MENU_STAY;
 				if (id == SMM_ART) { album_art_screen(a); return MENU_STAY; }
+				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
 				wait_panel(a, "MP4", T(S_LIBRARY_SCANNING));
 				rescan_all(a);

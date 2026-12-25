@@ -86,7 +86,9 @@ extern int shot_shots_delete_now;
  * shot's CPU */
 extern bool shot_unread;
 /* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
- * --zip-damaged, 2: for one that is damaged (src/startfail.h) */
+ * --zip-damaged, 2: for one that is damaged (src/startfail.h);
+ * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
+ * --card-damaged, 4: for ZyperOS's own files damaged (src/ownfile.h) */
 extern int shot_zip_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
@@ -207,6 +209,8 @@ extern int shot_slot_sel;
 extern int shot_slots;
 extern int shot_jump;
 extern int shot_np_paused;
+extern const char *shot_music;
+extern int shot_music_arg, shot_music_row;
 extern int shot_np;
 extern int shot_np_track;
 extern int shot_locked;
