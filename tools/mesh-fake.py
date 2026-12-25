@@ -10,7 +10,7 @@ What it does is in the token's first letter:
   x  joins, and at a refresh ends by itself.
 Started as Tailscale's (--dir), a sign-in by link waits for its phone for
 ever, one at a server of the player's own finds it at once, and a refresh
-ends the sign-in. At gone.example.com no phone comes, and a stop finds the
+ends the sign-in, on the card too. At gone.example.com no phone comes, and a stop finds the
 sign-in before it gone from the card. A server that begins with q. says no to
 the first sign-in by link, and gives one, for no phone, when asked again.
 
@@ -56,7 +56,9 @@ if not os.path.samestat(os.fstat(1), os.stat(os.devnull)):
 s = socket.socket(socket.AF_UNIX)
 s.connect(args["--socket"])
 token = open(state).read() if os.path.exists(state) else ""
-if token:
+if token == "-":
+    say("ended")
+elif token:
     up()
 else:
     say("need_token")
@@ -86,6 +88,9 @@ for line in s.makefile("r"):
         no = False
         say("link", link="https://login.example.com/a/secondlink", **own)
         continue
+    if do == "refresh" and by_link and token and token[:1] != "r":
+        token = "-"
+        keep(token)
     if do == "cancel" or (by_link and do == "refresh" and token[:1] != "r"):
         say("ended")
         continue

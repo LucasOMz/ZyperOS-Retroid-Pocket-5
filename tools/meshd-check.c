@@ -19,6 +19,8 @@
  *   - by a link (Tailscale's): the link is the page's and in no log; stopped,
  *     nothing is left; signed in, the sign-in that ended waits for the
  *     player, and a new one stopped leaves it so; the player's own server;
+ *     a program that has to start again while the code waits is asked for
+ *     another, by itself or at Try Again;
  *   - signed out of one service and at once in to the other: each its own
  *     program and folder;
  *   - the word that names the network: the same after a lost Wi-Fi, off and
@@ -393,7 +395,7 @@ static void removed(void)
 static void links(void)
 {
 	const mesh_service *have[4];
-	int starts = logged("args");
+	int starts = logged("args"), asked;
 
 	OK(meshd_services(have, 4) == 2 && have[0] == &meshsvc_tailscale, "the services");
 	good();
@@ -405,6 +407,28 @@ static void links(void)
 	/* B on the code's page */
 	meshd_cancel();
 	OK(!meshd_signed_in(), "a sign-in stopped is one");
+	UNTIL(!meshd_pid());
+	OK(!on_card(), "its folder is left");
+
+	/* another network with such addresses while the code waits for a phone:
+	 * no old code, and a new one by itself once that network is gone */
+	meshd_sign_in(&meshsvc_tailscale, NULL, "");
+	UNTIL(now_status().state == MS_LINK);
+	facts.range_taken = true;
+	UNTIL(!meshd_pid());
+	OK(meshd_signed_in() && now_status().state == MS_JOINING && !now_status().link[0], "its code is still said");
+	asked = logged("link");
+	facts.range_taken = false;
+	UNTIL(now_status().state == MS_LINK);
+	OK(logged("link") == asked + 1, "asked %d times", logged("link") - asked);
+	/* and one that ended by itself, at Try Again */
+	kill((pid_t)meshd_pid(), SIGKILL);
+	UNTIL(now_status().state == MS_FAILED);
+	OK(meshd_signed_in(), "signed out by a program that ended");
+	meshd_retry();
+	UNTIL(now_status().state == MS_LINK);
+	OK(logged("link") == asked + 2, "asked %d times", logged("link") - asked);
+	meshd_cancel();
 	UNTIL(!meshd_pid());
 	OK(!on_card(), "its folder is left");
 
@@ -425,8 +449,9 @@ static void links(void)
 	meshd_quit();
 	meshd_init("Pixel 2", NULL);
 	OK(meshd_service() == &meshsvc_tailscale, "forgotten at the next start");
+	asked = logged("link");
 	UNTIL(now_status().state == MS_UP);
-	OK(logged("link") == 2, "a link nobody asked for");
+	OK(logged("link") == asked, "a link nobody asked for");
 
 	/* the sign-in ends, and waits for the player */
 	meshd_refresh();
@@ -434,8 +459,23 @@ static void links(void)
 	OK(meshd_signed_in() && !mesh_carries("100.88.14.3"), "ended");
 	meshd_sign_in(&meshsvc_tailscale, NULL, "");
 	UNTIL(now_status().state == MS_LINK);
+	/* the program starts again there: it says that the old one ended, and the
+	 * player waits for the new one's code */
+	facts.range_taken = true;
+	UNTIL(!meshd_pid());
+	facts.range_taken = false;
+	asked = logged("link");
+	UNTIL(now_status().state == MS_LINK);
+	OK(logged("link") == asked + 1, "asked %d times", logged("link") - asked);
 	meshd_cancel();
 	UNTIL(now_status().state == MS_ENDED);
+	/* stopped, it is not asked for again */
+	facts.range_taken = true;
+	UNTIL(!meshd_pid());
+	facts.range_taken = false;
+	UNTIL(now_status().state == MS_ENDED && meshd_pid());
+	PASSES(20);
+	OK(logged("link") == asked + 1 && now_status().state == MS_ENDED, "a stopped sign-in came back");
 	OK(meshd_signed_in() && on_card(), "a new one stopped takes the old one with it");
 	/* one at another server, whose program took the old one off the card: no
 	 * page asks to renew what is gone */

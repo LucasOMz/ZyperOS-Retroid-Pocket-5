@@ -70,6 +70,7 @@ static struct {
 	bool ask;                  /* a sign-in: with the token, or by link with none */
 	char token[160], server[160];
 	bool gave, refresh, network, leave, cancel;
+	bool linking;              /* a sign-in by link, until it is on the network */
 	bool needed;               /* a start of the launcher does not hold it back */
 	/* what the launcher last drew */
 	bool changed;
@@ -447,6 +448,11 @@ static void end(bool forget, unsigned grace)
 static void quit_it(bool forget)
 {
 	end(forget, QUIT_MS);
+	/* The link goes with the program that has it open */
+	if (g.st.state == MS_LINK) {
+		g.st.link[0] = '\0';
+		set_state(MS_JOINING, MW_NONE);
+	}
 	say("{\"do\":\"quit\"}\n");
 	/* Not connected yet: it finds nobody there */
 	close_fd(&g.listener);
@@ -461,7 +467,7 @@ static void refused(mesh_why why)
 	memset(&g.st, 0, sizeof g.st);
 	g.word[0] = '\0';
 	set_state(MS_NEED_TOKEN, why);
-	g.signed_in = false;
+	g.signed_in = g.linking = false;
 	g.run = MR_SIGNED_OUT;
 	mark_out(g.svc);
 	quit_it(true);
@@ -472,6 +478,13 @@ static void heard(const char *line)
 	mesh_status s;
 
 	if (g.ending || !meshline_read(line, &s)) return;
+	/* One started again while the player's phone was waited for: it knows
+	 * nothing of that sign-in, only of the one before it, if any */
+	if (g.linking && !g.gave && ((s.state == MS_NEED_TOKEN && s.why == MW_NONE) || s.state == MS_ENDED)) {
+		g.ask = true;
+		return;
+	}
+	if (s.state == MS_UP || s.why == MW_APPROVE) g.linking = false;
 	if (s.state == MS_NEED_TOKEN) {
 		/* What it says before it has read what it was just given */
 		if (s.why == MW_NONE && (g.gave || g.ask)) return;
@@ -763,6 +776,7 @@ void meshd_sign_in(const mesh_service *svc, const char *token, const char *serve
 		g.want = svc;
 		if (!g.pid && !g.leave) g.svc = svc;
 		g.ask = true;
+		g.linking = !*token;
 		g.cancel = false;
 		snprintf(g.token, sizeof g.token, "%s", token);
 		snprintf(g.server, sizeof g.server, "%s", server);
@@ -841,7 +855,7 @@ void meshd_sign_out(void)
 		g.signed_in = false;
 		g.leave = true;
 		g.run = MR_SIGNED_OUT;
-		g.ask = g.cancel = false;
+		g.ask = g.cancel = g.linking = false;
 		wipe(g.token, sizeof g.token);
 		memset(&g.st, 0, sizeof g.st);
 		g.word[0] = '\0';
@@ -858,7 +872,7 @@ void meshd_cancel(void)
 	LOCK();
 	before = g.signed_in && kept(g.want);
 	if (before) {
-		g.ask = false;
+		g.ask = g.linking = false;
 		g.cancel = g.pid > 0;
 		wipe(g.token, sizeof g.token);
 		set_state(g.pid ? MS_ENDED : MS_JOINING, MW_NONE);

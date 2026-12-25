@@ -17,7 +17,7 @@ CHECKS += check-mesh
 #| a sign-out cut at any step is signed out at the next start, with nothing on the card, and a sign-in cut before it was one leaves nothing there either;
 #| not started again pass after pass when it ends by itself; no pass waits for it; no token, link, name or
 #| address on a command line or in the log; the word that names the network (`mesh_network`), the same
-#| after a restart and another after each sign-in; a sign-in by link stopped, done, ended and done again, at a
+#| after a restart and another after each sign-in; a sign-in by link stopped, done, ended and done again, asked for again when its program had to start anew, at a
 #| server of the player's own too, and out of one service at once in to the other. And both programs and the kernel's tunnel (`CONFIG_TUN`) in
 #| every image a release builds whose handheld has a way to a network and a sum for each source they are built from (`tools/mesh-image-check.py`)
 #| Where Go is there, the tests of Tailscale's program that need no source of Tailscale's (`tailnet/run_test.go`): what happens when,

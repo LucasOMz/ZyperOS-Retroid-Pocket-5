@@ -988,8 +988,12 @@ static bool follow(mesh_view *v)
 	case MP_WAIT:
 		switch (meshrule_turn(meshd_signed_in(), run, &st)) {
 		case MN_WAIT:
-			/* a page that let the first phone go has another code */
-			if (run == MR_RUN && st.state == MS_LINK && !v->keyed) v->at = MP_CODE;
+			/* a page that let the first phone go has another code, and so
+			 * has a program that had to start again */
+			if (run == MR_RUN && st.state == MS_LINK && !v->keyed) {
+				snprintf(v->url, sizeof v->url, "%s", st.link);
+				v->at = MP_CODE;
+			}
 			break;
 		case MN_UP:
 			v->at = MP_DONE;
