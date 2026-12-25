@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_MESH_SCREEN_H
 #define ZYPEROS_MESH_SCREEN_H
 
-/* Private Network's screens (DESIGN.md 11.88; src/meshd.h is the engine):
+/* Private Network's screens (DESIGN.md 11.98; src/meshd.h is the engine):
  * MENU > Connections > Private Network, the services this image has, the
  * page before a sign-in with its picture, the one with the code a phone
  * signs in with (Tailscale's own page, or ours for Meshnet's token), the

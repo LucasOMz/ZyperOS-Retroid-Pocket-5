@@ -32,6 +32,7 @@
 #include "mp4c.h"
 #include "net.h"
 #include "notice.h"
+#include "ownfile.h"
 #include "pacing.h"
 #include "sgbmode.h"
 #include "border_pic.h"
@@ -466,8 +467,8 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		 * Diatom game's shot is; Splore and PICO-8's own start are
 		 * PICO-8's */
 		snprintf(name, sizeof name, "%s", p8 ? "PICO-8" : s->folder);
-		if (!splore_file(file) && v->list.count > 0 && !strcmp(v->list.items[v->cursor].file, file))
-			snprintf(name, sizeof name, "%s", v->list.items[v->cursor].name);
+		if (!splore_file(file) && v->list.count > 0 && !strcmp(sv_game(v, v->cursor)->file, file))
+			snprintf(name, sizeof name, "%s", sv_game(v, v->cursor)->name);
 		for (i = 0; name[i]; i++)
 			if (name[i] == '/' || name[i] == '\t' || name[i] == '\\') name[i] = '-';
 		snprintf(folder, sizeof folder, "Screenshots/%s", s->folder);
@@ -1005,15 +1006,15 @@ void launch(app *a)
 	}
 	/* A second card's game while its card is out: nothing starts, and the
 	 * pop-up says where the card goes (DESIGN.md "A second card") */
-	if (card2_shelf_deny(&v->list.items[v->cursor])) return;
+	if (card2_shelf_deny(sv_game(v, v->cursor))) return;
 	s = &a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)];
-	swap = !g_launch_core_named && core_game_get(s, v->list.items[v->cursor].file, own, sizeof own) &&
+	swap = !g_launch_core_named && core_game_get(s, sv_game(v, v->cursor)->file, own, sizeof own) &&
 	       strcmp(own, s->core);
 	if (swap) {
 		snprintf(was, sizeof was, "%s", s->core);
 		snprintf(s->core, sizeof s->core, "%s", own);
 		fprintf(stderr, "core: %s starts on its own %s (the shelf's %s)\n",
-		        v->list.items[v->cursor].file, own, was);
+		        sv_game(v, v->cursor)->file, own, was);
 	}
 	launch_on(a);
 	if (swap) snprintf(s->core, sizeof s->core, "%s", was);
@@ -1048,13 +1049,56 @@ void keep_refused_resume(const char *st)
 }
 
 
+/* The program that runs the games and the game's core, against the system's
+ * own copies of them (src/ownfile.h): asked once for a start, when no Diatom
+ * stays up or it died as it loaded the game, and never for one that goes
+ * well. A new Diatom puts everything right but this: a file the card lost
+ * dies the same way each time, and no game would start again on that card
+ * (the Board's 377).
+ *
+ * A damaged one is written again from the system's copy, once, and only then
+ * is the game worth starting again (FILES_REPAIRED). One the card will not
+ * keep or not give is FILES_DAMAGED, and the shelf says so. */
+typedef enum { FILES_FINE, FILES_REPAIRED, FILES_DAMAGED } files_state;
+
+static files_state own_files(const system_cfg *s)
+{
+	/* One repair that did not work is the answer until the next start */
+	static bool refused;
+	char core[CFG_STR + 32], said[256];
+	const char *of[2] = { "diatom", core };
+	files_state r = FILES_FINE;
+
+	snprintf(core, sizeof core, "cores/%s_libretro.so", s->core);
+	for (int i = 0; i < 2; i++) {
+		own_file f = ownfile_check(P_ROOT, ownfile_system(), of[i]);
+
+		ownfile_say(&f, of[i], said, sizeof said);
+		if (said[0]) fprintf(stderr, "launch: %s\n", said);
+		/* Not there at all is no damage: somebody took it away */
+		if (f.state == OWN_UNREADABLE && f.err != ENOENT) r = FILES_DAMAGED;
+		if (f.state != OWN_DIFFERS) continue;
+		if (!refused && ownfile_repair(P_ROOT, ownfile_system(), of[i], said, sizeof said)) {
+			fprintf(stderr, "launch: ZyperOS/%s written again from the system's copy, "
+			                "the damaged one kept as %s.damaged\n", of[i], of[i]);
+			if (r == FILES_FINE) r = FILES_REPAIRED;
+			continue;
+		}
+		fprintf(stderr, "launch: ZyperOS/%s left as it is: %s\n", of[i],
+		        refused ? "one was refused before" : said);
+		refused = true;
+		r = FILES_DAMAGED;
+	}
+	return r;
+}
+
 /* What a game's start hands Diatom of the player's, for the RUN that follows:
  * RUN's keys beyond the usual, the button map and the one option of the
  * game's own. The only place that says so: each start calls it, a second one
  * after an emulator that died too, since plat_resident_send uses them up.
- * `entry`: the shelf's name of the game; `paused`: held at its first frame;
+ * `g`: the game as its shelf has it, `romfile` its file; `paused`: held at its first frame;
  * `gba_use`: the BIOS a Game Boy Advance resume needs, "" for the player's. */
-static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const char *entry,
+static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const game_entry *g,
                            const char *save, const char *saves_dir, const char *gba_use,
                            bool paused, bool cheats_without)
 {
@@ -1126,8 +1170,9 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 		{
 			/* The game's part of the name as src/shotname.h has it,
 			 * which the Screenshots shelf reads back */
-			shot_game_part(entry, name, sizeof name);
-			snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR, s->folder, name);
+			shot_game_part(g->name, name, sizeof name);
+			snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR,
+			         game_system_folder(s, g), name);
 			if (strlen(keys) + strlen(shots) + 8 <= sizeof keys)
 				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sshots=%s",
 				         keys[0] ? "\t" : "", shots);
@@ -1154,7 +1199,7 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 		         keys[0] ? "\t" : "", mb_word(mk_menu_button()));
 	/* The cheats that are on for this game, handed over as it loads
 	 * (src/cheats_screen.h): cheats= on RUN, none for most games */
-	cheats_game_begin(s, romfile, cheats_without, keys, sizeof keys);
+	cheats_game_begin(s, game_system_folder(s, g), romfile, cheats_without, keys, sizeof keys);
 	/* Its loading picture's file and times (src/loadstate.h): drawn
 	 * only if Diatom is still loading after hold-load and asks */
 	loadstate_start(a, keys, sizeof keys);
@@ -1249,9 +1294,13 @@ static void launch_on_run(app *a)
 	/* It died as it was played, with nobody asking it to stop; and there was
 	 * no Diatom to give it to */
 	bool by_itself = false, no_diatom = false;
-	/* Diatom said its core would not load (src/startfail.h): the shelf says
-	 * so, and it is not tried again in a Diatom that would fail the same way */
+	/* Diatom said its core would not load (src/startfail.h), or the card lost
+	 * a file of ZyperOS's own (own_files): the shelf says so, and it is not
+	 * tried again in a Diatom that would fail the same way */
 	bool core_said = false;
+	/* own_files was asked, and what it said */
+	bool looked = false;
+	files_state files = FILES_FINE;
 	char core_msg[320] = "";
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
 	 * run in, whether it starts fresh, and its auto state as it was */
@@ -1287,8 +1336,9 @@ static void launch_on_run(app *a)
 	/* Captured once, beside the path it goes into: play time is keyed on the
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
-	const char *romfile = v->list.items[v->cursor].file;
-	fprintf(stderr, "launch: %s/%s on %s\n", s->folder, romfile, s->core);
+	const char *romfile = sv_game(v, v->cursor)->file;
+	fprintf(stderr, "launch: %s/%s on %s\n", game_system_folder(s, sv_game(v, v->cursor)), romfile,
+	        s->core);
 
 	/* A second card's game whose file, or a file its sheet names, is no
 	 * plain file there reached with no link (src/card2lib.h), before any
@@ -1299,13 +1349,13 @@ static void launch_on_run(app *a)
 		char dir[sizeof rom];
 		card2_game_check check;
 
-		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-		         game_folder(s, &v->list.items[v->cursor]));
+		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		         game_folder(s, sv_game(v, v->cursor)));
 		if (card2io_rel(dir) && (check = card2_game_plain(dir, romfile)) != CARD2_GAME_PLAIN) {
 			fprintf(stderr, "launch: %s refused: %s is no plain file on the second card\n",
 			        s->name, romfile);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, T(S_LAUNCH_COULDNT_START));
+			result_message(a, sv_game(v, v->cursor)->title, T(S_LAUNCH_COULDNT_START));
 			/* a game gone from the card since it was listed (or kept, src/card2lib.h):
 			 * the card read again, so its shelf says what is there */
 			if (check == CARD2_GAME_GONE) card2_shelf_reread();
@@ -1321,11 +1371,11 @@ static void launch_on_run(app *a)
 	if (is_port(s)) {
 		char dir[sizeof rom];
 
-		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-		         game_folder(s, &v->list.items[v->cursor]));
-		if (port_needs_pm(a, s, dir, &v->list.items[v->cursor])) return;
-		launch_port_core(a, s, romfile, s->core, game_roms_root(s, &v->list.items[v->cursor]),
-		                 game_folder(s, &v->list.items[v->cursor]));
+		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		         game_folder(s, sv_game(v, v->cursor)));
+		if (port_needs_pm(a, s, dir, sv_game(v, v->cursor))) return;
+		launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
+		                 game_folder(s, sv_game(v, v->cursor)));
 		return;
 	}
 
@@ -1333,8 +1383,8 @@ static void launch_on_run(app *a)
 	gm_mem_reset();
 	/* The game on its own card (src/card2_shelf.h); its saves on the
 	 * system card's, as every game's (DESIGN.md "A second card") */
-	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-	         game_folder(s, &v->list.items[v->cursor]), romfile);
+	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+	         game_folder(s, sv_game(v, v->cursor)), romfile);
 	snprintf(save, sizeof save, "%s/Saves", P_CARD);
 	snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
 
@@ -1352,7 +1402,7 @@ static void launch_on_run(app *a)
 			gamefile_message(gs, have, msg, sizeof msg);
 			fprintf(stderr, "launch: %s refused: %s is %llu bytes\n", s->name, romfile, have);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, msg);
+			result_message(a, sv_game(v, v->cursor)->title, msg);
 			return;
 		}
 	}
@@ -1367,7 +1417,7 @@ static void launch_on_run(app *a)
 		if (m >= 0 && !gamefile_zip_reads(m)) {
 			fprintf(stderr, "launch: %s refused: %s is compressed by method %d\n", s->name, romfile, m);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, T(S_LAUNCH_ZIP_METHOD));
+			result_message(a, sv_game(v, v->cursor)->title, T(S_LAUNCH_ZIP_METHOD));
 			return;
 		}
 	}
@@ -1429,7 +1479,7 @@ static void launch_on_run(app *a)
 	 * the core's order, so a bad first name is said even beside a good later
 	 * one the core never reaches (src/biosfile.h). */
 	{
-		const char *gf = v->list.items[v->cursor].file;
+		const char *gf = sv_game(v, v->cursor)->file;
 		bios_result br;
 		bios_fixed fx;
 
@@ -1453,7 +1503,7 @@ static void launch_on_run(app *a)
 			else
 				fprintf(stderr, "launch: %s refused: Bios/%s is not on the card\n", s->name, br.name);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, msg);
+			result_message(a, sv_game(v, v->cursor)->title, msg);
 			return;
 		}
 	}
@@ -1466,7 +1516,7 @@ static void launch_on_run(app *a)
 	/* The autosave story, by path rather than by convention: the state and the
 	 * preview live beside each other, the launch hands both over, and a game
 	 * always comes up where it was left. */
-	state_path(a, o, &v->list.items[v->cursor], st, sizeof st);
+	state_path(a, o, sv_game(v, v->cursor), st, sizeof st);
 	/* Not a resume a DS game would come back from in another language than
 	 * the one Game Language says now (src/dsresume.h) */
 	ds_fresh = ds_resume_fresh(s, romfile, st, ds_lang, sizeof ds_lang);
@@ -1498,21 +1548,21 @@ static void launch_on_run(app *a)
 	/* Not for a start without the resume */
 	if (save_fresh || g_ctl_fresh) gba_use[0] = '\0';
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
-	quick_bind(a, o, &v->list.items[v->cursor]);
+	quick_bind(a, o, sv_game(v, v->cursor));
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
 	 * written from this only when the game actually ends, below. */
 	pause_preview_path(pv, sizeof pv);
 	/* and the frame its card will show once played (src/cardart.h) */
-	card_frame_path(a, o, &v->list.items[v->cursor], cf, sizeof cf);
-	persist_dir_ensure(a, o, &v->list.items[v->cursor]);
+	card_frame_path(a, o, sv_game(v, v->cursor), cf, sizeof cf);
+	persist_dir_ensure(a, o, sv_game(v, v->cursor));
 
 	/* Achievements, if this game has any. Most of a library does not, and that
 	 * is not a failure: chv_load says so by returning false and everything
 	 * below carries on with console 0 and no set, which is what Diatom reads
 	 * as "this game has none". */
 	{
-		chv_path(game_roms_root(s, &v->list.items[v->cursor]), game_folder(s, &v->list.items[v->cursor]),
-		         v->list.items[v->cursor].name,
+		chv_path(game_roms_root(s, sv_game(v, v->cursor)), game_folder(s, sv_game(v, v->cursor)),
+		         sv_game(v, v->cursor)->name,
 		         set, sizeof set);
 		/* Every launch, not just a first play: this is what a late fetch is
 		 * checked against, and it has to name the game on screen now rather
@@ -1627,9 +1677,17 @@ static void launch_on_run(app *a)
 	 * were missing, and nothing read its answers (Super Mario 64 with the
 	 * stick dead, 2026-12-23). */
 	for (tries = 0; tries < 2 && !resident; tries++) {
-		if (!(tries ? plat_resident_start() : game_resident())) {
+		bool up = tries ? plat_resident_start() : game_resident();
+
+		/* None that stays up: is the program itself still whole? */
+		if (!up && !looked && !plat_run_power_pressed() && !plat_terminating()) {
+			looked = true;
+			files = own_files(s);
+			up = files == FILES_REPAIRED && plat_resident_start();
+		}
+		if (!up) {
 			fprintf(stderr, "launch: %s not started: no emulator to run it\n", s->name);
-			no_diatom = true;
+			no_diatom = files != FILES_DAMAGED;
 			break;
 		}
 		/* The emulator is already up, holding its context and the home's
@@ -1647,7 +1705,7 @@ static void launch_on_run(app *a)
 		syncd_game_begin();
 		meshd_game_begin();
 		/* Beside the RUN they go with, so what is on now is what is sent */
-		game_hand_over(a, s, romfile, v->list.items[v->cursor].name, save, saves_dir, gba_use,
+		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
 		               want_menu || link_open, cheats_without);
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
@@ -1840,7 +1898,7 @@ static void launch_on_run(app *a)
 			if (resident) {
 				char ap[LIB_PATH * 2];
 
-				preview_path(a, o, &v->list.items[v->cursor],
+				preview_path(a, o, sv_game(v, v->cursor),
 				             ap, sizeof ap);
 				copy_file(plat_resident_last_preview(), ap);
 			}
@@ -1888,14 +1946,29 @@ static void launch_on_run(app *a)
 			 * whose crash was said does, its last state to go on from. */
 			if (!resident) {
 				plat_start_error se;
+				bool load_error = plat_resident_start_error(&se);
+				bool core_load = load_error && !strcmp(se.code, "core_load");
 
-				/* A core that would not load: a new Diatom is the same one
-				 * with the same core, and the game would go straight back to
-				 * the shelf with nothing said (Davistoa's bsnes and MAME,
-				 * Discord, 2026-11-18). The reason is on the shelf instead. A
-				 * damaged zip is the same. */
-				if (plat_resident_start_error(&se) && startfail_message(&se, core_msg, sizeof core_msg)) {
-					if (!strcmp(se.code, "core_load"))
+				/* It died as it loaded the game, or its core would not
+				 * load: with a file the card lost, a new Diatom does the
+				 * same. One written again is worth one more try, whichever
+				 * this was. A damaged zip is the game's own file, not these. */
+				files = FILES_FINE;
+				if (start_failed && (died || core_load) && !looked) {
+					looked = true;
+					files = own_files(s);
+				}
+				if (files == FILES_REPAIRED) {
+					tries = 0;
+				} else if (files == FILES_DAMAGED) {
+					start_failed = false;
+				} else if (load_error && startfail_message(&se, core_msg, sizeof core_msg)) {
+					/* A core that would not load: a new Diatom is the same one
+					 * with the same core, and the game would go straight back to
+					 * the shelf with nothing said (Davistoa's bsnes and MAME,
+					 * Discord, 2026-11-18). The reason is on the shelf instead.
+					 * A damaged zip is the same. */
+					if (core_load)
 						fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n",
 						        s->name, se.core, se.why, se.name[0] ? " " : "", se.name);
 					else
@@ -1912,6 +1985,11 @@ static void launch_on_run(app *a)
 		} else {
 			fprintf(stderr, "resident emulator did not take the game\n");
 		}
+	}
+	if (files == FILES_DAMAGED) {
+		fprintf(stderr, "launch: %s not started: ZyperOS's files on the card are damaged\n", s->name);
+		core_said = true;
+		snprintf(core_msg, sizeof core_msg, "%s", T(S_LAUNCH_CARD_DAMAGED));
 	}
 
 	/* The emulator died with the game or as it ended (EXIT reason=crash, a
@@ -1933,7 +2011,7 @@ static void launch_on_run(app *a)
 	ds_resume_record(st, ds_lang, &ds_before, ds_had);
 	/* Sync's engine goes on, and the game's folders are scanned at once: its
 	 * save leaves as it ends (src/syncd.h) */
-	syncd_game_end(game_folder(s, &v->list.items[v->cursor]));
+	syncd_game_end(game_folder(s, sv_game(v, v->cursor)));
 	meshd_game_end();
 	/* The zipped DS games DSperate unpacked beside this one, kept under its
 	 * own frontend's cap, this game's copy kept (src/dscache.h) */
@@ -1942,8 +2020,8 @@ static void launch_on_run(app *a)
 		int went = 0;
 		unsigned long long freed;
 
-		if (snprintf(romdir, sizeof romdir, "%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-		             game_folder(s, &v->list.items[v->cursor])) < (int)sizeof romdir &&
+		if (snprintf(romdir, sizeof romdir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		             game_folder(s, sv_game(v, v->cursor))) < (int)sizeof romdir &&
 		    dsc_dir(romdir, romfile, dir, sizeof dir) &&
 		    dsc_image(romdir, romfile, keep, sizeof keep) &&
 		    (freed = dsc_trim(dir, DSC_CAP, keep, &went)) > 0)
@@ -1964,7 +2042,7 @@ static void launch_on_run(app *a)
 	 * while every card beside it was already there. The question was never
 	 * "did the preview change", it is "is this card showing the preview". */
 	{
-		game_entry *g = &v->list.items[v->cursor];
+		game_entry *g = sv_game(v, v->cursor);
 		int o = shelf_owner(a, a->sys_cursor, v->cursor);
 
 		if (v->tex[v->cursor] && !has_box_art(game_roms_root(&a->sys.systems[o], g),
@@ -2006,7 +2084,7 @@ static void launch_on_run(app *a)
 		/* It never ran: not first on Recents, and the reason on the screen */
 		tick_theme(a);
 		render(a);
-		result_message(a, v->list.items[v->cursor].title, core_msg);
+		result_message(a, sv_game(v, v->cursor)->title, core_msg);
 	} else {
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
@@ -2022,7 +2100,7 @@ static void launch_on_run(app *a)
 		tick_theme(a);
 		render(a);
 		if (!coreopts_start_failed(a, s))
-			game_said(a, v->list.items[v->cursor].title,
+			game_said(a, sv_game(v, v->cursor)->title,
 			          T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
 	} else if (by_itself || no_diatom) {
 		/* Back at the shelf with no press of the player's: said, so it does
@@ -2030,7 +2108,7 @@ static void launch_on_run(app *a)
 		 * untouched, and the next start goes on from it. */
 		tick_theme(a);
 		render(a);
-		game_said(a, v->list.items[v->cursor].title,
+		game_said(a, sv_game(v, v->cursor)->title,
 		          T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
