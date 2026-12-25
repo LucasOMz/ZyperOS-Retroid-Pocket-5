@@ -24,7 +24,7 @@
 #include "zyperdraw.h"
 #include "levels.h"
 #ifdef ZYPEROS_DESK
-#include "device/desk.h"   /* desk_note_cover_looks: tools/desk's `state` */
+#include "device/desk.h"   /* desk_note_cover_looks, desk_note_focus: tools/desk's `state` */
 #endif
 
 #include <SDL.h>
@@ -1075,6 +1075,12 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 		/* As the main loop draws a shelf: the cover row's no-art sweep
 		 * plays here as on any shelf (draw_shelf_live) */
 		draw_shelf_live(a);
+#ifdef ZYPEROS_DESK
+		/* What is in front, for tools/desk's `state`: this loop draws its
+		 * own frames, so the main loop's word on the shelf never comes, and
+		 * the page before (the Library) was still said to be in front */
+		desk_note_focus("games", v->cursor, v->list.count > 0 ? sv_game(v, v->cursor)->title : "");
+#endif
 		panel_leave_draw(a, 0);
 		plat_draw_osd(a->r);
 		plat_present();
