@@ -18,6 +18,8 @@ typedef enum { REST, SHOW, DEVICES, LINKS, GIVEN_UP } step;
 
 static spawn_read g_ask;
 static step       g_step;
+static bool       g_over;          /* the one that ran has ended, with g_rc */
+static int        g_rc;
 static bool       g_all, g_due = true;
 static unsigned   g_next;
 static bt_look    g_last, g_new;
@@ -36,6 +38,7 @@ static bool ask(step s, const char *program, const char *a)
 	char *hci[] = { (char *)program, (char *)a, NULL };
 
 	g_step = s;
+	g_over = false;
 	return spawn_read_begin(&g_ask, s == LINKS ? hci : ctl, ASK_S);
 }
 
@@ -56,9 +59,14 @@ static void links(unsigned now, unsigned every_ms)
 	if (!g_new.n || !ask(LINKS, g_hcitool, "con")) done(now, every_ms);
 }
 
+void btlook_tend(void)
+{
+	if (g_step != REST && !g_over && spawn_read_ended(&g_ask, &g_rc)) g_over = true;
+}
+
 const bt_look *btlook_now(unsigned now, unsigned every_ms, bool all)
 {
-	int rc = -1;
+	int rc;
 
 	/* The page opened over MENU's own look: its list is not in that one */
 	if (all && !g_all) {
@@ -66,10 +74,12 @@ const bt_look *btlook_now(unsigned now, unsigned every_ms, bool all)
 		g_all = true;
 	}
 	if (g_step != REST) {
-		if (!spawn_read_ended(&g_ask, &rc)) return &g_last;
+		btlook_tend();
+		if (!g_over) return &g_last;
 	} else if (!g_due && (int)(now - g_next) < 0) {
 		return &g_last;
 	}
+	rc = g_rc;
 	switch (g_step) {
 	case REST:
 	case GIVEN_UP:

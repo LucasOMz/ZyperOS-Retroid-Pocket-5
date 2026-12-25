@@ -52,6 +52,10 @@ void bt_screen(app *a)
 	unsigned scan_until = 0, note_until = 0, look_seen = 0;
 	long seen = bt_seen_now();
 	int sel = 0;                  /* ROW space: 0 is the toggle, then devices */
+	/* Whether the rows are what BlueZ said since the page opened and since the
+	 * last job ended. Until then no button acts: "Connected" on a headset just
+	 * let go would let it go again */
+	bool sure = false;
 	bool done = false;
 	int lv = panel_open();
 	float k;
@@ -70,10 +74,17 @@ void bt_screen(app *a)
 			u.note[0] = '\0';
 			note_until = 0;
 		} else if ((said = bt_ended(&seen))) {
+			sure = false;
 			snprintf(u.note, sizeof u.note, "%s", said);
 			note_until = now + 4000;
 		}
-		turn = bt_turn_now(NULL);
+		turn = bt_turn_now(&said);
+		if (turn == BT_TURN_FAILED && !u.busy) {
+			/* The start at boot, or one that failed with no page open */
+			if (said) snprintf(u.note, sizeof u.note, "%s", said);
+			note_until = now + 4000;
+			btjob_told();
+		}
 		if (turn == BT_TURN_UP || turn == BT_TURN_DOWN) {
 			/* Nothing to list, and nobody asked: the stack is half up */
 			u.state = BT_POWERED_OFF;
@@ -81,6 +92,7 @@ void bt_screen(app *a)
 			look_seen = 0;
 		} else if (turn != BT_TURN_ON) {
 			/* No adapter, whatever the last answer was */
+			sure = true;
 			u.state = BT_NO_ADAPTER;
 			u.n = 0;
 			look_seen = 0;
@@ -98,6 +110,7 @@ void bt_screen(app *a)
 					snprintf(at, sizeof at, "%s", u.dev[sel - 1].mac);
 				look_seen = l->count;
 				if (l->all) u.state = l->state;
+				sure = l->all;
 				u.n = l->n;
 				memcpy(u.dev, l->dev, sizeof u.dev);
 				for (i = 0; i < u.n; i++) {
@@ -140,8 +153,8 @@ void bt_screen(app *a)
 		/* One job at a time: a press while one runs is refused, never kept
 		 * for later */
 		if (a->in.pressed[IN_Y])
-			uisound_play(u.state == BT_READY && !u.busy ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
-		if (a->in.pressed[IN_Y] && u.state == BT_READY && !u.busy) {
+			uisound_play(u.state == BT_READY && !u.busy && sure ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+		if (a->in.pressed[IN_Y] && u.state == BT_READY && !u.busy && sure) {
 			/* TWENTY seconds, not ten. Classic inquiry runs in cycles of
 			 * about 10.24 s and a device answers probabilistically within
 			 * one, so a single cycle misses devices that are plainly there:
@@ -160,8 +173,8 @@ void bt_screen(app *a)
 
 		dev = u.cursor >= 0 && u.cursor < u.n;
 		if (a->in.pressed[IN_ACCEPT])
-			uisound_play(u.busy ? DS_SOUND_DENY : DS_SOUND_ACCEPT);
-		if (a->in.pressed[IN_ACCEPT] && !u.busy) {
+			uisound_play(u.busy || !sure ? DS_SOUND_DENY : DS_SOUND_ACCEPT);
+		if (a->in.pressed[IN_ACCEPT] && !u.busy && sure) {
 			if (!dev) {
 				bt_turn(u.state != BT_READY);
 			} else {
@@ -176,7 +189,7 @@ void bt_screen(app *a)
 		/* X forgets a paired headset, and only that, after asking as Wi-Fi's
 		 * Forget asks (CQ_BT_FORGET; my call, 2026-11-23): it has to be
 		 * paired again to be used */
-		dev = dev && u.dev[u.cursor].bonded && !u.busy;
+		dev = dev && u.dev[u.cursor].bonded && !u.busy && sure;
 		if (a->in.pressed[IN_X]) uisound_play(dev ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 		if (a->in.pressed[IN_X] && dev && bt_forget_asked(a, &u.dev[u.cursor]))
 			btjob_start(BTJOB_FORGET, u.dev[u.cursor].mac, P_ROOT, P_USERDATA);
@@ -188,7 +201,8 @@ void bt_screen(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, "Bluetooth", rows, nrows, sel - u.top, menu_std_width(a),
+		menu_draw(a, "Bluetooth", rows, nrows,
+		          u.cursor < 0 ? 0 : u.cursor - u.top + 1, menu_std_width(a),
 		          MENU_ZYPEROS);
 		plat_draw_osd(a->r);
 		plat_present();

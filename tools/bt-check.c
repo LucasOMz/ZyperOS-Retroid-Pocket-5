@@ -23,6 +23,7 @@
 #include "../src/bt_menu.h"
 #include "../src/btjob.h"
 #include "../src/btlook.h"
+#include "../src/spawnread.h"
 #include "legend.h"   /* legend_form: DESIGN.md 11.4's one form */
 
 #include <stdio.h>
@@ -435,6 +436,18 @@ static bt_err fake_work(btjob_kind kind, const char *mac, const char *root, cons
 		while (access(gate, F_OK) != 0) nap();
 	}
 	if (!strcmp(how, "die")) raise(SIGKILL);
+	if (!strcmp(how, "gone")) { kill(getppid(), SIGKILL); raise(SIGKILL); }
+	if (!strcmp(how, "hang")) {
+		/* A step that never ends, with a program it started beside it, whose
+		 * number it leaves */
+		pid_t beside = fork();
+		FILE *f;
+
+		if (beside == 0) for (;;) pause();
+		snprintf(gate, sizeof gate, "%s/beside", root);
+		if ((f = fopen(gate, "w"))) { fprintf(f, "%ld\n", (long)beside); fclose(f); }
+		for (;;) pause();
+	}
 	if (!strcmp(how, "fail")) return kind == BTJOB_ON ? BT_NOT_UP : BT_NO_CONNECT;
 	if (kind == BTJOB_ON) {
 		snprintf(gate, sizeof gate, "%s/hci0", root);
@@ -444,6 +457,9 @@ static bt_err fake_work(btjob_kind kind, const char *mac, const char *root, cons
 	return BT_OK;
 }
 
+/* A kind's longest: a second for the one that hangs here */
+static int fake_limit(btjob_kind kind) { return kind == BTJOB_FORGET ? 1 : 100; }
+
 /* Looked at until it ends, as frames do; the alarm bounds it */
 static btjob job_end(void)
 {
@@ -451,6 +467,16 @@ static btjob job_end(void)
 
 	while ((j = btjob_look()).running) nap();
 	return j;
+}
+
+/* A process that is gone, or only not reaped yet */
+static bool ended(long pid)
+{
+	char cmd[64];
+
+	if (kill((pid_t)pid, 0) != 0) return true;
+	snprintf(cmd, sizeof cmd, "ps -o stat= -p %ld | grep -q Z", pid);
+	return system(cmd) == 0;
 }
 
 static void jobs(void)
@@ -495,12 +521,45 @@ static void jobs(void)
 	   "the state is failed, with its line");
 	ck(btjob_start(BTJOB_ON, NULL, jobroot, "die"), "one that dies can follow it at once");
 	j = job_end();
-	ck(j.err == BT_DIED, "a job that dies with nothing said is seen");
+	ck(j.err == BT_DIED, "work that dies with nothing said is seen");
 	ck(bt_turn_now(&why) == BT_TURN_FAILED && why && !strcmp(why, "Bluetooth did not come up"),
 	   "and is a start that failed, with the same line");
+	ck(btjob_start(BTJOB_ON, NULL, jobroot, "gone"), "and a job that is killed whole");
+	j = job_end();
+	ck(j.err == BT_DIED, "is seen by its process being gone");
 	btjob_paths(NULL, NULL, NULL, NULL);
 	ck(!btjob_look().running && btjob_look().err == BT_DIED,
 	   "and a new launcher does not find it running");
+
+	printf("a failure is told once, wherever the player was:\n");
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why, "a new launcher still has it to tell");
+	btjob_told();
+	ck(bt_turn_now(&why) == BT_TURN_OFF && !why, "shown, it is off");
+	btjob_paths(NULL, NULL, NULL, NULL);
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "and a new launcher does not tell it again");
+	mkdir(in_job("hci0"), 0755);
+	ck(btjob_start(BTJOB_OFF, NULL, jobroot, "die"), "an Off that fails");
+	job_end();
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why && !strcmp(why, "Bluetooth did not turn off"),
+	   "has a line too, with the adapter still there");
+	btjob_told();
+	ck(bt_turn_now(NULL) == BT_TURN_ON, "and shown, it is what the adapter says");
+	rmdir(in_job("hci0"));
+
+	printf("a job always ends:\n");
+	ck(btjob_start(BTJOB_FORGET, mac, jobroot, "hang"), "a step that never ends");
+	j = job_end();
+	ck(j.err == BT_DIED && !strcmp(btjob_why(&j), "It would not unpair"),
+	   "is ended by the job itself, as a failure with its line");
+	{
+		FILE *f = fopen(in_job("beside"), "r");
+		long pid = 0;
+
+		if (f) { if (fscanf(f, "%ld", &pid) != 1) pid = 0; fclose(f); }
+		ck(pid > 0, "it had started a program");
+		/* Reaped by init, or a zombie where nothing reaps: gone either way */
+		while (pid > 0 && !ended(pid)) nap();
+	}
 	btjob_paths(NULL, "/nosuchprogram", NULL, NULL);
 	ck(!btjob_start(BTJOB_ON, NULL, jobroot, ""), "a program that is not there is said");
 	ck(!btjob_look().running, "and nothing runs");
@@ -527,14 +586,22 @@ static void jobs(void)
 }
 
 /* The system's script at work with nobody of ours having asked: launch.sh's
- * start at boot. A child that holds the lock as the script does, `word` in it,
- * until it is killed. */
-static pid_t script_runs(const char *word)
+ * start at boot. A child that holds the lock as the script does, begun `ago`
+ * seconds ago, until it is killed. */
+static pid_t script_runs(const char *what, long ago)
 {
+	char word[32];
+	struct timespec t;
 	int up[2];
 	char c;
 	pid_t pid;
 
+#ifdef __linux__
+	clock_gettime(CLOCK_BOOTTIME, &t);
+#else
+	clock_gettime(CLOCK_MONOTONIC, &t);
+#endif
+	snprintf(word, sizeof word, "%s %ld\n", what, (long)t.tv_sec - ago);
 	if (pipe(up) < 0) return -1;
 	pid = fork();
 	if (pid == 0) {
@@ -553,25 +620,42 @@ static pid_t script_runs(const char *word)
 
 static void at_boot(void)
 {
+	const char *why;
 	pid_t pid;
+	FILE *f;
 
 	printf("the launcher comes up while launch.sh's start still runs:\n");
 	btjob_paths(in_job("bootjob"), NULL, NULL, NULL);
 	rmdir(in_job("hci0"));
 	ck(bt_turn_now(NULL) == BT_TURN_OFF, "no lock yet and no adapter: off");
-	pid = script_runs("start\n");
+	pid = script_runs("start", 5);
 	ck(bt_turn_now(NULL) == BT_TURN_UP, "the script's start is turning on, with no job of ours");
 	mkdir(in_job("hci0"), 0755);
 	ck(bt_turn_now(NULL) == BT_TURN_UP, "still, with the adapter there and the rest not");
 	kill(pid, SIGKILL);
 	waitpid(pid, NULL, 0);
 	ck(bt_turn_now(NULL) == BT_TURN_ON, "a script that is gone holds nothing: on, by the adapter");
-	pid = script_runs("stop\n");
+	pid = script_runs("stop", 5);
 	ck(bt_turn_now(NULL) == BT_TURN_DOWN, "its stop is turning off");
 	kill(pid, SIGKILL);
 	waitpid(pid, NULL, 0);
 	rmdir(in_job("hci0"));
 	ck(bt_turn_now(NULL) == BT_TURN_OFF, "then off");
+
+	pid = script_runs("start", BTJOB_SCRIPT_S + 5);
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why && !strcmp(why, "Bluetooth did not come up"),
+	   "a start past its longest is a failure, and not turning on for ever");
+	btjob_told();
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "told once, though it is still there");
+	kill(pid, SIGKILL);
+	waitpid(pid, NULL, 0);
+	if ((f = fopen(in_job("lock"), "w"))) { fputs("failed\n", f); fclose(f); }
+	btjob_paths(NULL, NULL, NULL, NULL);
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why, "a start at boot that ended with no adapter is told");
+	btjob_told();
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "once");
+	btjob_paths(NULL, NULL, NULL, NULL);
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "and not by the next launcher");
 }
 
 /* A program of BlueZ's, as a script: `body` with the check's folder as $D */
@@ -594,6 +678,22 @@ static const bt_look *look_past(unsigned count)
 	return l;
 }
 
+/* A program that ended in time and is asked about after its deadline, as when
+ * MENU closed in between: what it said, not a timeout. The deadline is passed
+ * as it begins. */
+static void asked_late(void)
+{
+	char *argv[] = { (char *)"/bin/sh", (char *)"-c", (char *)"echo said", NULL };
+	spawn_read r = { 0 };
+	siginfo_t info;
+	int rc = -9;
+
+	if (!spawn_read_begin(&r, argv, 0)) { ck(false, "a program to ask late"); return; }
+	while (waitid(P_PID, (id_t)r.pid, &info, WEXITED | WNOWAIT) != 0) nap();
+	ck(spawn_read_ended(&r, &rc) && rc == 0 && !strcmp(r.out, "said\n"),
+	   "one that ended in time is heard, however late it is asked");
+}
+
 static void looks(void)
 {
 	static char ctl[256], hci[256], adapter[256];
@@ -602,24 +702,29 @@ static void looks(void)
 	int i;
 
 	printf("the page's looks, with nothing waited on:\n");
+	asked_late();
 	snprintf(ctl, sizeof ctl, "%s", in_job("bluetoothctl"));
 	snprintf(hci, sizeof hci, "%s", in_job("hcitool"));
 	snprintf(adapter, sizeof adapter, "%s", in_job("hci0"));
 	btlook_paths(ctl, hci, adapter);
 	unlink(in_job("gate"));
 	script("bluetoothctl",
+	       ": > $D/ran\n"
 	       "while [ ! -e $D/gate ]; do sleep 0.01; done\n"
 	       "case $3 in\nshow) echo 'Powered: yes' ;;\n"
 	       "devices) echo 'Device AA:BB:CC:DD:EE:FF Shokz'; echo 'Device 11:22:33:44:55:66 JBL' ;;\nesac");
 	script("hcitool", "echo '> ACL 11:22:33:44:55:66 handle 1 state 1 lm MASTER'");
 
 	l = look_past(0);
-	ck(l->state == BT_NO_ADAPTER && l->n == 0, "no adapter: answered, and no program run");
+	ck(l->state == BT_NO_ADAPTER && l->n == 0 && access(in_job("ran"), F_OK) != 0,
+	   "no adapter: answered, and no program run");
 	mkdir(adapter, 0755);
 	c = l->count;
 	for (i = 0; i < 20; i++) l = btlook_now(0, 0, true);
 	ck(l->count == c, "a program that does not answer leaves the last answer");
 	touch(in_job("gate"));
+	/* Nobody on the page: tended all the same, and it starts nothing */
+	for (i = 0; i < 20; i++) btlook_tend();
 	l = look_past(c);
 	ck(l->all && l->state == BT_READY && l->n == 2, "then both headsets");
 	ck(l->n == 2 && !l->dev[0].connected && l->dev[1].connected, "and the one connected");
@@ -658,7 +763,7 @@ int main(int argc, char *argv[])
 {
 	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) {
 		alarm(120);
-		return btjob_main(argc, argv, fake_work);
+		return btjob_main(argc, argv, fake_work, fake_limit);
 	}
 	setvbuf(stdout, NULL, _IOLBF, 0);   /* the last line said, if the alarm ends it */
 	alarm(120);

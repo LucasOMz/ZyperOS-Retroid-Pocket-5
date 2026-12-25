@@ -33,6 +33,10 @@ const bt_look *btlook_now(unsigned now, unsigned every_ms, bool all);
  * with `drop` (Bluetooth was turned on or off) there is none. */
 void btlook_again(bool drop);
 
+/* The look that runs, tended with no screen that asks: ended at its bound and
+ * reaped. Starts nothing. */
+void btlook_tend(void);
+
 /* For the check: the two programs and what stands for the adapter */
 void btlook_paths(const char *bluetoothctl, const char *hcitool, const char *adapter);
 

@@ -20,7 +20,8 @@ void bt_follow(void);
 const char *bt_doing(void);
 
 /* The line for the job that ended since `seen`, once: NULL when none did. ""
- * for one with nothing to say. `seen` starts as bt_seen_now(). */
+ * for one with nothing to say. A failure is told here though it happened with
+ * no page open. `seen` starts as bt_seen_now(). */
 const char *bt_ended(long *seen);
 long bt_seen_now(void);
 

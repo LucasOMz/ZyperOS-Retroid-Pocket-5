@@ -7445,7 +7445,7 @@ int main(int argc, char *argv[])
 	/* The kernel's log into the start's log, from launch.sh (src/kfollow.h) */
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
 	/* Bluetooth's slow work, beside the launcher (src/btjob.h) */
-	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) return btjob_main(argc, argv, bt_work);
+	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) return btjob_main(argc, argv, bt_work, bt_work_limit);
 	if (argc > 1 && !strcmp(argv[1], STATS_PORT_PLAYED_ARG)) return port_played_main();
 	if (argc > 1 && !strcmp(argv[1], ALSA_TRY_ARG)) return alsa_try_main(argc, argv);
 	/* The launcher before this one crashed: its record made a report, as a

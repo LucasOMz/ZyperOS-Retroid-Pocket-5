@@ -54,8 +54,14 @@ static bool routed_to(const char *mac)
  * 2026-09-26). */
 void bt_follow(void)
 {
+	static bool first = true;
 	const btjob j = btjob_look();
 
+	btlook_tend();
+	/* One that ended before this launcher is an old choice: the headsets may
+	 * have come and gone since */
+	if (first && !j.running) g_handled = j.id;
+	first = false;
 	if (j.running) return;
 	if (j.id != g_handled) {
 		g_handled = j.id;
@@ -105,8 +111,10 @@ const char *bt_doing(void)
 
 long bt_seen_now(void)
 {
-	/* The one that goes on is still to be told */
-	return bt_doing() ? 0 : btjob_look().id;
+	const btjob j = btjob_look();
+
+	/* Still to be told: the one that goes on, and a failure nobody saw */
+	return j.running || g_chosen[0] || (j.err != BT_OK && !j.told) ? 0 : j.id;
 }
 
 const char *bt_ended(long *seen)
@@ -117,6 +125,7 @@ const char *bt_ended(long *seen)
 	j = btjob_look();
 	if (!j.id || j.id == *seen) return NULL;
 	*seen = j.id;
+	btjob_told();
 	switch (j.kind) {
 	case BTJOB_ON:         if (j.err == BT_OK) return T(S_BT_ON); break;
 	case BTJOB_OFF:        if (j.err == BT_OK) return T(S_BT_OFF); break;

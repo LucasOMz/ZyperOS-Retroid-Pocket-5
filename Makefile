@@ -3967,6 +3967,7 @@ check-bt: build-native/bt-check
 	@! grep -nE '(^|[^a-z_])$(BT_WAITS)\(' $(filter-out src/bt.c,$(wildcard src/*.c)) || \
 	  { echo "  FAIL these wait on the launcher's loop: start a job (src/btjob.h)"; exit 1; }
 	@./build-native/bt-check
+	@sh tools/bt-script-check.sh
 
 BT_CHECK_SRC = tools/bt-check.c src/bt.c src/bt_menu.c src/btjob.c src/btlook.c src/spawnread.c \
                src/keyhints.c src/spawn.c

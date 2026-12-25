@@ -29,6 +29,7 @@ books.finished
 # bt: no shot draws it yet
 bt.turning_on
 bt.turning_off
+bt.not_off
 bt.not_up
 bt.disconnecting
 bt.disconnected

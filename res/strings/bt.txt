@@ -41,6 +41,19 @@ it = Il Bluetooth non si è attivato
 vi = Bluetooth không khởi động được
 ko = Bluetooth를 켜지 못했습니다
 
+[bt.not_off]
+note = The note under the list when Bluetooth was switched off and it did not go off. As bt.not_up
+en = Bluetooth did not turn off
+zh-Hans = 蓝牙未能关闭
+es = Bluetooth no se desactivó
+pt-BR = O Bluetooth não desligou
+fr = Le Bluetooth ne s'est pas désactivé
+de = Bluetooth ist nicht ausgeschaltet
+ja = Bluetooth をオフにできませんでした
+it = Il Bluetooth non si è disattivato
+vi = Bluetooth không tắt được
+ko = Bluetooth를 끄지 못했습니다
+
 [bt.on]
 note = The note under the list after Bluetooth is switched on
 en = On

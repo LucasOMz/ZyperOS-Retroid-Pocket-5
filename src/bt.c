@@ -23,6 +23,19 @@
 #define BONDS        "/var/lib/bluetooth"   /* bluetoothd's own default */
 #define BT_SCRIPT    "/etc/init.d/bluetooth"
 
+/* Asking something costs a second or two; pairing legitimately takes longer,
+ * because the headset has to answer. Neither may take forever. */
+#define BT_ASK_S   6
+#define BT_ACT_S  20
+#define BT_SH_S   10      /* bt-alsa.sh writing one small file */
+/* How many more looks, half a second apart, a connect gets for BlueZ to say
+ * Connected: yes after bluetoothctl came back (bt_connect) */
+#define BT_SETTLE_TRIES 10
+/* The system's script. A clean start takes about 5 s; the bound covers its
+ * three tries with a power cycle between */
+#define BT_UP_S   70
+#define BT_DOWN_S 15
+
 /* AA:BB:CC:DD:EE:FF and nothing else. Everything that reaches bluetoothctl as
  * an argument goes through this first: a name can be arbitrary, an address
  * cannot, and refusing what is not an address is cheaper than trusting the
@@ -131,8 +144,7 @@ const char *bt_err_text(bt_err e)
 	case BT_NO_CONNECT:     return T(S_BTLINK_NO_CONNECT);
 	case BT_NOT_UNPAIRED:   return T(S_BT_NOT_UNPAIRED);
 	case BT_NOT_UP:         return T(S_BT_NOT_UP);
-	/* Its switch still says On, which is the whole of it */
-	case BT_STILL_ON:
+	case BT_STILL_ON:       return T(S_BT_NOT_OFF);
 	case BT_DIED:           break;
 	}
 	return "";
@@ -284,13 +296,6 @@ bool bt_hold_edit(const char *path, const char *mac, bool on)
 /* bluetoothctl with the agent always supplied. A headset will not pair without
  * one, and bluetoothctl registers a default agent only in interactive mode -
  * which is the single fact that made pairing work at all. */
-/* Asking something costs a second or two; pairing legitimately takes longer,
- * because the headset has to answer. Neither may take forever. */
-#define BT_ASK_S   6
-#define BT_ACT_S  20
-/* How many more looks, half a second apart, a connect gets for BlueZ to say
- * Connected: yes after bluetoothctl came back (bt_connect) */
-#define BT_SETTLE_TRIES 10
 
 static int btctl(char *out, size_t cap, int timeout_s, const char *a, const char *b)
 {
@@ -582,7 +587,7 @@ bool bt_up(void)
 	char out[512];
 	char *argv[] = { (char *)BT_SCRIPT, (char *)"start", NULL };
 
-	bool up = spawn_capture(argv, out, sizeof out, 70) == 0 &&
+	bool up = spawn_capture(argv, out, sizeof out, BT_UP_S) == 0 &&
 	          access("/sys/class/bluetooth/hci0", F_OK) == 0;
 
 	fprintf(stderr, "bt: the stack %s\n", up ? "is up" : "did not come up");
@@ -594,7 +599,7 @@ void bt_down(void)
 	char out[512];
 	char *argv[] = { (char *)BT_SCRIPT, (char *)"stop", NULL };
 
-	spawn_capture(argv, out, sizeof out, 15);
+	spawn_capture(argv, out, sizeof out, BT_DOWN_S);
 }
 
 bool bt_disconnect(const char *mac)
@@ -612,6 +617,9 @@ int bt_disconnect_others(const char *keep)
 	int n = bt_bonded(bonded, BT_MAX), i, gone = 0;
 
 	bt_mark_connected_now(bonded, n);
+	/* Gone again since it was chosen: letting the others go would leave none */
+	for (i = 0; i < n && strcasecmp(bonded[i].mac, keep); i++) { }
+	if (i == n || !bonded[i].connected) return 0;
 	for (i = 0; i < n; i++)
 		if (bonded[i].connected && strcasecmp(bonded[i].mac, keep) &&
 		    bt_disconnect(bonded[i].mac))
@@ -663,7 +671,7 @@ bool bt_asoundrc(const char *zyperos_dir, const char *userdata_dir)
 {
 	char script[512];
 	char *argv[6];
-	pid_t pid;
+	char said[256];
 	int st;
 
 	if (!zyperos_dir || !*zyperos_dir || !userdata_dir || !*userdata_dir) return false;
@@ -681,18 +689,9 @@ bool bt_asoundrc(const char *zyperos_dir, const char *userdata_dir)
 	argv[4] = (char *)userdata_dir;
 	argv[5] = NULL;
 
-	pid = fork();
-	if (pid < 0) return false;
-	if (pid == 0) {
-		/* Nothing between fork and exec that is not async-signal-safe: the
-		 * launcher has threads. stderr stays, so a failure lands in the log. */
-		int null = open("/dev/null", O_RDONLY);
-		if (null >= 0) { dup2(null, 0); close(null); }
-		execv(argv[0], argv);
-		_exit(127);
-	}
-	if (waitpid(pid, &st, 0) != pid) return false;
-	return WIFEXITED(st) && WEXITSTATUS(st) == 0;
+	st = spawn_capture(argv, said, sizeof said, BT_SH_S);
+	if (st != 0) fprintf(stderr, "bt: the headsets' ALSA config was not written (%d) %s\n", st, said);
+	return st == 0;
 }
 
 bool bt_loop_start(const char *zyperos_dir)
@@ -754,6 +753,28 @@ bool bt_loop_start(const char *d) { (void)d; return false; }
 
 #endif
 
+/* The longest each job can take, in seconds: its steps' own bounds together
+ * and a little more. Past it a step did not end at its bound, which a program
+ * stuck in the kernel can do. */
+int bt_work_limit(btjob_kind kind)
+{
+	/* The looks after a connect, half a second apart */
+	const int connect = BT_ACT_S + (BT_SETTLE_TRIES + 1) * BT_ASK_S + BT_SETTLE_TRIES / 2;
+
+	switch (kind) {
+	case BTJOB_ON:         return 3 * BT_ASK_S + BT_UP_S + BT_SH_S + 5;
+	case BTJOB_OFF:        return BT_ASK_S + BT_DOWN_S + 5;
+	case BTJOB_PAIR:       return 4 * BT_ASK_S + BT_ACT_S + BT_SH_S + connect + 5;
+	case BTJOB_CONNECT:    return connect + 5;
+	case BTJOB_DISCONNECT: return BT_ACT_S + BT_ASK_S + 5;
+	case BTJOB_FORGET:     return 2 * BT_ASK_S + BT_SH_S + 5;
+	/* A radio has seven links at most */
+	case BTJOB_OTHERS:     return BT_ASK_S + 7 * (BT_ACT_S + BT_ASK_S) + 5;
+	case BTJOB_NONE:       break;
+	}
+	return 0;
+}
+
 /* The work of each job (btjob.h), in the job's own process, where a wait
  * holds nobody. The order in each is the one the Bluetooth screen had. */
 bt_err bt_work(btjob_kind kind, const char *mac, const char *root, const char *userdata,
@@ -774,7 +795,7 @@ bt_err bt_work(btjob_kind kind, const char *mac, const char *root, const char *u
 			 * after a pair. The one written at boot had none to read */
 			bt_asoundrc(root, userdata);
 		}
-		bt_power(true);
+		if (!bt_power(true) && bt_status() != BT_READY) return BT_NOT_UP;
 		/* The loop that says where the sound goes, which only a boot with
 		 * Bluetooth on started: without it a headset connected now stayed
 		 * off the sound until a restart. One of it at most (bt.h) */

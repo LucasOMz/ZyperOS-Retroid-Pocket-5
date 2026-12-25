@@ -4,13 +4,18 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 #include "i18n.h"
 #include "spawn.h"
@@ -22,6 +27,7 @@ static char g_lock[256]    = BTJOB_LOCK;
 
 static btjob g_job;          /* the last one known of */
 static long  g_pid;          /* its process, from its start or its file */
+static bool  g_script_told;  /* the script's failure was shown */
 static bool  g_read;         /* a job from before this launcher was looked for */
 
 void btjob_paths(const char *file, const char *program, const char *adapter,
@@ -34,9 +40,10 @@ void btjob_paths(const char *file, const char *program, const char *adapter,
 	memset(&g_job, 0, sizeof g_job);
 	g_pid = 0;
 	g_read = false;
+	g_script_told = false;
 }
 
-/* One line: id, kind, running, connecting, err, count, pid, address or "-".
+/* One line: id, kind, running, connecting, err, count, told, pid, address or "-".
  * Written beside and renamed over, so a reader never has half of it. */
 static bool put(const btjob *j, long pid)
 {
@@ -45,35 +52,57 @@ static bool put(const btjob *j, long pid)
 
 	snprintf(tmp, sizeof tmp, "%s.tmp", g_file);
 	if (!(f = fopen(tmp, "w"))) return false;
-	fprintf(f, "%ld %d %d %d %d %d %ld %s\n", j->id, (int)j->kind, j->running ? 1 : 0,
-	        j->connecting ? 1 : 0, (int)j->err, j->count, pid, j->mac[0] ? j->mac : "-");
+	fprintf(f, "%ld %d %d %d %d %d %d %ld %s\n", j->id, (int)j->kind, j->running ? 1 : 0,
+	        j->connecting ? 1 : 0, (int)j->err, j->count, j->told ? 1 : 0, pid, j->mac[0] ? j->mac : "-");
 	if (fclose(f) != 0) { unlink(tmp); return false; }
 	return rename(tmp, g_file) == 0;
 }
 
 static bool get(btjob *j, long *pid)
 {
-	int kind, running, connecting, err, n;
+	int kind, running, connecting, err, told, n;
 	char mac[BT_MAC_MAX];
 	FILE *f = fopen(g_file, "r");
 
 	if (!f) return false;
 	memset(j, 0, sizeof *j);
-	n = fscanf(f, "%ld %d %d %d %d %d %ld %17s", &j->id, &kind, &running, &connecting, &err,
-	           &j->count, pid, mac);
+	n = fscanf(f, "%ld %d %d %d %d %d %d %ld %17s", &j->id, &kind, &running, &connecting, &err,
+	           &j->count, &told, pid, mac);
 	fclose(f);
-	if (n != 8 || kind <= BTJOB_NONE || kind > BTJOB_OTHERS || err < BT_OK || err > BT_DIED)
+	if (n != 9 || kind <= BTJOB_NONE || kind > BTJOB_OTHERS || err < BT_OK || err > BT_DIED)
 		return false;
 	j->kind = (btjob_kind)kind;
 	j->running = running != 0;
 	j->connecting = connecting != 0;
+	j->told = told != 0;
 	j->err = (bt_err)err;
 	if (bt_mac_valid(mac)) snprintf(j->mac, sizeof j->mac, "%s", mac);
 	return true;
 }
 
+#ifdef __linux__
+/* The process is there and has not ended: not a zombie, which has no
+ * arguments either */
+static bool at_work(long pid)
+{
+	char path[64], stat[512], *end;
+	size_t n;
+	FILE *f;
+
+	snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+	if (!(f = fopen(path, "r"))) return false;
+	n = fread(stat, 1, sizeof stat - 1, f);
+	fclose(f);
+	stat[n] = '\0';
+	/* "pid (name) S ...", and the name may hold a bracket of its own */
+	end = strrchr(stat, ')');
+	return end && end[1] == ' ' && end[2] && end[2] != 'Z' && end[2] != 'X';
+}
+#endif
+
 /* Whether `pid` is still the job. On Linux by its own arguments too, since a
- * number can be another program's by now. */
+ * number can be another program's by now. They read empty for a moment as it
+ * becomes the program, which spawn_detached does not wait out. */
 static bool alive(long pid)
 {
 	if (pid <= 0 || (kill((pid_t)pid, 0) != 0 && errno == ESRCH)) return false;
@@ -88,6 +117,7 @@ static bool alive(long pid)
 		n = fread(args, 1, sizeof args - 1, f);
 		fclose(f);
 		args[n] = '\0';
+		if (!n) return at_work(pid);
 		for (i = 0; i < n; i += strlen(args + i) + 1)
 			if (!strcmp(args + i, BTJOB_ARG)) return true;
 		return false;
@@ -166,67 +196,192 @@ const char *btjob_why(const btjob *j)
 
 	if (e == BT_DIED)
 		e = j->kind == BTJOB_ON      ? BT_NOT_UP
+		  : j->kind == BTJOB_OFF     ? BT_STILL_ON
 		  : j->kind == BTJOB_PAIR    ? (j->connecting ? BT_NO_CONNECT : BT_PAIR_FAILED)
 		  : j->kind == BTJOB_CONNECT ? BT_NO_CONNECT
 		  : j->kind == BTJOB_FORGET  ? BT_NOT_UNPAIRED : BT_OK;
 	return bt_err_text(e);
 }
 
-/* What the system's script does now, whoever started it: BT_TURN_UP or DOWN,
- * or OFF when nobody runs it. The lock goes with its process, so a script that
- * was killed leaves none. Ours is given back at once: a script that comes in
- * between waits that long. */
-static bt_turn_state script_now(void)
+/* The uptime, as /proc/uptime has it and the script writes it */
+static long uptime_s(void)
 {
-	char word[8] = "";
-	bool held;
+	struct timespec t;
+
+#ifdef __linux__
+	clock_gettime(CLOCK_BOOTTIME, &t);
+#else
+	clock_gettime(CLOCK_MONOTONIC, &t);
+#endif
+	return (long)t.tv_sec;
+}
+
+/* What the system's script does now, whoever started it: BT_TURN_UP or DOWN;
+ * BT_TURN_FAILED for one that is past its longest or whose start ended with no
+ * adapter, until that was shown; else OFF. The lock goes with its processes,
+ * so a script that was killed leaves none. Ours is given back at once: a
+ * script that comes in between waits that long. */
+static bt_turn_state script_now(bt_err *err)
+{
+	static long began;           /* the start the last look saw */
+	char text[32] = "", word[8] = "";
+	long at = 0;
+	bool held, down;
+	ssize_t n;
 	int fd = open(g_lock, O_RDONLY | O_CLOEXEC);
 
 	if (fd < 0) return BT_TURN_OFF;
 	held = flock(fd, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK;
-	if (held && read(fd, word, sizeof word - 1) < 0) word[0] = '\0';
+	n = read(fd, text, sizeof text - 1);
 	close(fd);
-	return !held ? BT_TURN_OFF : !strncmp(word, "stop", 4) ? BT_TURN_DOWN : BT_TURN_UP;
+	text[n > 0 ? n : 0] = '\0';
+	if (sscanf(text, "%7s %ld", word, &at) < 1) return held ? BT_TURN_UP : BT_TURN_OFF;
+	down = !strcmp(word, "stop");
+	*err = down ? BT_STILL_ON : BT_NOT_UP;
+	if (held) {
+		if (at != began) { began = at; g_script_told = false; }
+		if (at <= 0 || uptime_s() - at < BTJOB_SCRIPT_S) return down ? BT_TURN_DOWN : BT_TURN_UP;
+		return g_script_told ? BT_TURN_OFF : BT_TURN_FAILED;
+	}
+	return !strcmp(word, "failed") && !g_script_told ? BT_TURN_FAILED : BT_TURN_OFF;
+}
+
+void btjob_told(void)
+{
+	int fd = open(g_lock, O_RDWR | O_CLOEXEC);
+	char word[8] = "";
+
+	/* One still at work past its longest is remembered here; one that ended
+	 * leaves the file, so the next launcher does not tell it again */
+	g_script_told = true;
+	if (fd >= 0) {
+		if (flock(fd, LOCK_EX | LOCK_NB) == 0 && read(fd, word, 6) == 6 && !strcmp(word, "failed") &&
+		    ftruncate(fd, 0) != 0) fprintf(stderr, "bt: %s: %s\n", g_lock, strerror(errno));
+		close(fd);
+	}
+	if (!g_job.id || g_job.running || g_job.err == BT_OK || g_job.told) return;
+	g_job.told = true;
+	put(&g_job, 0);
 }
 
 bt_turn_state bt_turn_now(const char **why)
 {
 	const btjob j = btjob_look();
 	bt_turn_state script;
+	bt_err err = BT_OK;
 
 	if (why) *why = NULL;
 	if (j.running && j.kind == BTJOB_ON)  return BT_TURN_UP;
 	if (j.running && j.kind == BTJOB_OFF) return BT_TURN_DOWN;
-	if ((script = script_now()) != BT_TURN_OFF) return script;
-	/* The adapter comes with the stack and goes with it (bt_up, bt_down) */
-	if (access(g_adapter, F_OK) == 0) return BT_TURN_ON;
-	if (j.kind == BTJOB_ON && j.err != BT_OK) {
+	script = script_now(&err);
+	if (script == BT_TURN_UP || script == BT_TURN_DOWN) return script;
+	if ((j.kind == BTJOB_ON || j.kind == BTJOB_OFF) && !j.running && j.err != BT_OK && !j.told) {
 		if (why) *why = btjob_why(&j);
 		return BT_TURN_FAILED;
 	}
-	return BT_TURN_OFF;
+	/* The adapter comes with the stack and goes with it (bt_up, bt_down) */
+	if (access(g_adapter, F_OK) == 0 && err != BT_STILL_ON) return BT_TURN_ON;
+	if (script == BT_TURN_FAILED) {
+		if (why) *why = bt_err_text(err);
+		return BT_TURN_FAILED;
+	}
+	return access(g_adapter, F_OK) == 0 ? BT_TURN_ON : BT_TURN_OFF;
 }
 
-/* ---- in the job's own process -------------------------------------------- */
+/* ---- in the job's own processes ------------------------------------------- */
 
-static btjob g_me;
+/* From the one that works to the one that waits for it */
+typedef struct { int connecting, err, count; } word;
 
-static void me_connecting(void)
+static int g_say = -1;
+
+static void say(int connecting, bt_err err, int count)
 {
-	g_me.connecting = true;
-	put(&g_me, (long)getpid());
+	const word w = { connecting, (int)err, count };
+
+	if (write(g_say, &w, sizeof w) < 0) _exit(1);
 }
 
-int btjob_main(int argc, char *argv[], btjob_work work)
+static void say_connecting(void) { say(1, BT_OK, 0); }
+
+static long long ms_now(void)
 {
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+int btjob_main(int argc, char *argv[], btjob_work work, int (*limit)(btjob_kind kind))
+{
+	btjob me = { 0 };
+	long long until;
+	bool ended = false;
+#ifdef __linux__
+	const pid_t self = getpid();
+#endif
+	pid_t worker;
+	int fd[2];
+
 	if (argc < 8) return 2;
 	snprintf(g_file, sizeof g_file, "%s", argv[2]);
-	g_me.id = atol(argv[3]);
-	g_me.kind = (btjob_kind)atoi(argv[4]);
-	g_me.running = true;
-	if (bt_mac_valid(argv[5])) snprintf(g_me.mac, sizeof g_me.mac, "%s", argv[5]);
-	put(&g_me, (long)getpid());
-	g_me.err = work(g_me.kind, g_me.mac, argv[6], argv[7], me_connecting, &g_me.count);
-	g_me.running = false;
-	return put(&g_me, (long)getpid()) ? 0 : 1;
+	me.id = atol(argv[3]);
+	me.kind = (btjob_kind)atoi(argv[4]);
+	me.running = true;
+	if (bt_mac_valid(argv[5])) snprintf(me.mac, sizeof me.mac, "%s", argv[5]);
+	put(&me, (long)getpid());
+
+	until = ms_now() + limit(me.kind) * 1000LL;
+	if (pipe(fd) != 0) return 1;
+	/* Not in what the work starts: the pipe's end is the work's */
+	fcntl(fd[0], F_SETFD, FD_CLOEXEC);
+	fcntl(fd[1], F_SETFD, FD_CLOEXEC);
+	worker = fork();
+	if (worker < 0) return 1;
+	if (worker == 0) {
+		int count = 0;
+		bt_err e;
+
+		/* A group of its own, with all it starts, to be ended as one */
+		setpgid(0, 0);
+#ifdef __linux__
+		prctl(PR_SET_PDEATHSIG, SIGKILL);
+		if (getppid() != self) _exit(1);
+#endif
+		close(fd[0]);
+		g_say = fd[1];
+		e = work(me.kind, me.mac, argv[6], argv[7], say_connecting, &count);
+		say(0, e, count);
+		_exit(0);
+	}
+	setpgid(worker, worker);
+	close(fd[1]);
+	me.err = BT_DIED;
+	while (!ended) {
+		struct pollfd p = { fd[0], POLLIN, 0 };
+		const long long left = until - ms_now();
+		word w;
+
+		if (left <= 0) {
+			fprintf(stderr, "bt: job %d did not end in %d s, ended\n", (int)me.kind, limit(me.kind));
+			break;
+		}
+		if (poll(&p, 1, (int)left) <= 0) continue;
+		if (read(fd[0], &w, sizeof w) != (ssize_t)sizeof w) break;     /* it died */
+		if (w.connecting) {
+			me.connecting = true;
+			put(&me, (long)getpid());
+			continue;
+		}
+		me.err = (bt_err)w.err;
+		me.count = w.count;
+		ended = true;
+	}
+	/* Work that gave no answer goes with all it started, the system's script
+	 * too, or the next start would wait for that. Never waited for here: one
+	 * stuck in the kernel goes when that lets it. Work that said it failed has
+	 * ended, and the daemons that did start stay */
+	if (!ended) kill(-worker, SIGKILL);
+	me.running = false;
+	return put(&me, (long)getpid()) ? 0 : 1;
 }

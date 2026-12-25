@@ -11,6 +11,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 static unsigned ms_now(void)
 {
@@ -22,6 +25,9 @@ static unsigned ms_now(void)
 
 bool spawn_read_begin(spawn_read *r, char *const argv[], int timeout_s)
 {
+#ifdef __linux__
+	const pid_t self = getpid();
+#endif
 	struct rlimit lim;
 	int fd[2], maxfd, i;
 	pid_t pid;
@@ -38,8 +44,14 @@ bool spawn_read_begin(spawn_read *r, char *const argv[], int timeout_s)
 	if (pid < 0) { close(fd[0]); close(fd[1]); return false; }
 	if (pid == 0) {
 		/* Only system calls from here: the launcher has threads */
-		int null = open("/dev/null", O_RDONLY);
+		int null;
 
+#ifdef __linux__
+		/* It ends with the launcher, which alone holds its deadline */
+		prctl(PR_SET_PDEATHSIG, SIGKILL);
+		if (getppid() != self) _exit(1);
+#endif
+		null = open("/dev/null", O_RDONLY);
 		if (null >= 0) dup2(null, 0);
 		dup2(fd[1], 1);
 		dup2(fd[1], 2);
@@ -76,11 +88,15 @@ bool spawn_read_ended(spawn_read *r, int *status)
 	pid_t got;
 
 	if (r->pid <= 0) return true;
-	if (!r->killed && (int)(ms_now() - r->until) >= 0) spawn_read_stop(r);
-	/* Its end first and its words after it, so none are missed */
+	/* Its end first and its words after it, so none are missed. And before
+	 * its deadline: one that ended in time may be asked about much later, as
+	 * nobody looks while its screen is closed */
 	got = waitpid((pid_t)r->pid, &st, WNOHANG);
 	take(r);
-	if (got == 0 || (got < 0 && errno == EINTR)) return false;
+	if (got == 0 || (got < 0 && errno == EINTR)) {
+		if ((int)(ms_now() - r->until) >= 0) spawn_read_stop(r);
+		return false;
+	}
 	close(r->fd);
 	r->pid = 0;
 	if (status) *status = r->killed ? -2 : got > 0 && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
