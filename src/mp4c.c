@@ -75,6 +75,7 @@ static bool    g_videos_call;       /* inside mp4c_play_videos */
 static double  g_start_at;          /* where the first PLAY of a queue starts */
 static double  g_began;             /* where the last one sent did, see mp4c_began_at */
 static double (*g_place_fn)(const char *track);   /* see mp4c_places_by */
+static double (*g_speed_fn)(const char *track);   /* see mp4c_speeds_by */
 static bool    g_start_held;        /* and that it opens held, paused (mp4c_hold_next) */
 static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
@@ -331,8 +332,11 @@ static void play_current(void)
 static void play_on(int was)
 {
 	const int t = muq_current(&g_order);
+	const bool other = g_videos && t >= 0 && t < g_qn && t != was;
 
-	g_start_at = g_videos && g_place_fn && t >= 0 && t < g_qn && t != was ? g_place_fn(g_q[t]) : 0;
+	g_start_at = other && g_place_fn ? g_place_fn(g_q[t]) : 0;
+	/* A show has one speed; a film its own */
+	if (other && g_order.each && g_speed_fn) g_speed = g_speed_fn(g_q[t]);
 	play_current();
 }
 
@@ -839,6 +843,7 @@ bool mp4c_hand_out(mp4hand *h)
 	h->seed = g_order.seed;
 	h->book = g_book;
 	h->videos = g_videos;
+	h->each = g_order.each;
 	h->names_each = g_names_each;
 	h->speed = g_speed;
 	snprintf(h->root, sizeof h->root, "%s", g_root);
@@ -884,6 +889,7 @@ void mp4c_hand_in(const mp4hand *h)
 	memcpy(g_order.order, h->order, (size_t)h->n * sizeof *h->order);
 	g_order.pos = h->pos;
 	g_order.seed = h->seed;
+	g_order.each = h->each;
 	g_book = h->book;
 	g_videos = h->videos;
 	g_speed = h->speed >= 0.5 && h->speed <= 2.0 ? h->speed : 1.0;
@@ -906,9 +912,17 @@ void mp4c_play_videos(const char *const *paths, int n, int start, double at,
 	g_videos_call = false;
 }
 
+void mp4c_play_films(const char *const *paths, int n, int start, double at, double speed)
+{
+	mp4c_play_videos(paths, n, start, at, speed, NULL, NULL);
+	g_order.each = true;
+}
+
 bool mp4c_is_videos(void) { return g_videos; }
 
 void mp4c_places_by(double (*fn)(const char *track)) { g_place_fn = fn; }
+
+void mp4c_speeds_by(double (*fn)(const char *track)) { g_speed_fn = fn; }
 
 double mp4c_began_at(void) { return g_began; }
 

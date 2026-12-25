@@ -604,6 +604,8 @@ int book_place(int al, double *at);
 double book_speed(int al);
 void mp4_play_videos(const char *const *paths, int n, int start,
                       const char *artist, const char *album);
+/* Films from `start`, L1 and R1 the others (mp4c_play_films) */
+void mp4_play_films(const char *const *paths, int n, int start);
 void evict_far(sysview *v, int keep);
 /* The grid's: by rows round its window, or the rows in sight alone (main.c) */
 void evict_grid(sysview *v, int cols, bool in_sight);

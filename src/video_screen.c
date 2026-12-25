@@ -105,14 +105,43 @@ bool video_title(const char *track, char *out, size_t n)
 	return true;
 }
 
-/* Album `al`'s videos as the queue, from its `i`th */
+/* The films (albums) of the list that is open, in its order: into `al`, how
+ * many. 0 with none open. */
+static int list_films(int *al);
+
+void video_films(const int *al, int n, int film)
+{
+	const char **paths = calloc((size_t)n + 1, sizeof *paths);
+	int i, k = 0, start = -1;
+
+	if (!paths) return;
+	for (i = 0; i < n; i++) {
+		if (al[i] < 0 || al[i] >= g_mp4.nalbums || !g_mp4.albums[al[i]].solo) continue;
+		if (al[i] == film) start = k;
+		paths[k++] = g_mp4.tracks[g_mp4.albums[al[i]].first].path;
+	}
+	/* In none of them it is a list of itself */
+	if (start < 0) { start = 0; k = 1; paths[0] = g_mp4.tracks[g_mp4.albums[film].first].path; }
+	mp4_play_films(paths, k, start);
+	free(paths);
+}
+
+/* Album `al`'s videos as the queue, from its `i`th; a film with the others of
+ * the list it is in */
 static void queue_from(int al, int i)
 {
 	const ml_album *b = &g_mp4.albums[al];
-	const char **paths = calloc((size_t)b->n, sizeof *paths);
+	const char **paths;
 	int k;
 
-	if (!paths) return;
+	if (b->solo) {
+		int *films = calloc((size_t)g_mp4.nalbums + (size_t)g_mp4.ntracks + 1, sizeof *films);
+
+		if (films) video_films(films, list_films(films), al);
+		free(films);
+		return;
+	}
+	if (!(paths = calloc((size_t)b->n, sizeof *paths))) return;
 	for (k = 0; k < b->n; k++) paths[k] = g_mp4.tracks[b->first + k].path;
 	mp4_play_videos(paths, b->n, i, "", b->name);
 	free(paths);
@@ -713,6 +742,19 @@ typedef struct {
 	const char *query;                       /* VL_SEARCH's: what was typed */
 } list_ctx;
 
+static const list_ctx *g_list;               /* the list that is open */
+
+static int list_films(int *al)
+{
+	int i, n = 0;
+
+	/* Of a library that is gone the numbers are others' */
+	if (!g_list || !g_list->item || g_list->lib != (unsigned)g_mp4_gen) return 0;
+	for (i = 0; i < g_list->n; i++)
+		if (g_mp4.albums[g_list->item[i].al].solo) al[n++] = g_list->item[i].al;
+	return n;
+}
+
 typedef struct { long long at; list_item it; } added_row;
 
 static int by_added(const void *a, const void *b)
@@ -932,8 +974,16 @@ static bool list_accept(app *a, mpage *p, mp4_exit *how)
 	const list_item it = c->item[p->cursor];
 	const mp4_exit got = it.ep < 0 ? video_show_page(a, it.al, false) : play_from(a, it.al, it.ep);
 
-	/* What played is the newest, at the list's top */
+	/* What played is the newest, at the list's top; in the others the cursor
+	 * is on the film the player reached */
 	if (c->kind == VL_CONTINUE) p->cursor = 0;
+	else if (it.ep >= 0 && c->lib == (unsigned)g_mp4_gen) {
+		const int now = video_index(mp4c_track(mp4c_now()->index));
+		int i;
+
+		for (i = 0; i < c->n; i++)
+			if (c->item[i].ep >= 0 && track_of(c->item[i].al, c->item[i].ep) == now) p->cursor = i;
+	}
 	return mpage_after(a, got, how);
 }
 
@@ -963,6 +1013,7 @@ static void tabbed_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 static mp4_exit list_page(app *a, list_kind kind, const char *query, const video_tabs *tabs)
 {
 	list_ctx c = { .kind = kind, .query = query };
+	const list_ctx *const was = g_list;
 	mpage p = {
 		.ctx = &c, .videos = true, .count = list_count, .name_of = list_name_of, .end_of = list_end_of, .mark_of = list_mark_of,
 		.tone_of = list_tone_of, .done_of = list_done_of, .lead = list_lead, .layout = mpage_wide,
@@ -985,7 +1036,9 @@ static mp4_exit list_page(app *a, list_kind kind, const char *query, const video
 		p.layout = tabbed_wide;
 	}
 	if (g_mpage_shot >= 0) p.cursor = g_mpage_shot;
+	g_list = &c;
 	how = mpage_run(a, &p);
+	g_list = was;
 	free(c.item);
 	return how;
 }

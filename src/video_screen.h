@@ -26,6 +26,9 @@ void video_row_words(int track, char *name, size_t n, char *end, size_t en);
 /* The library's video `track` played from where it was left, its show as the
  * queue */
 void video_play(int track);
+/* The film that is album `film` played, with the films among the albums `al`,
+ * the list it is picked from, on L1 and R1 */
+void video_films(const int *al, int n, int film);
 /* What a video's Details say of the library's video `track`, copies all: its
  * name, its show and which it is ("Night Ferry · S1 E3") or a film's year,
  * and what is left of it, how long it is, or that it is watched. "" for one

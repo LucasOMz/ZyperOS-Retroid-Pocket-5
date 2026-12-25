@@ -54,6 +54,7 @@ typedef struct {
 	unsigned seed;             /* its shuffle's generator */
 	bool     book;             /* a book: in order, always */
 	bool     videos;           /* videos: in order too */
+	bool     each;             /* films: none follows another by itself (muq.each) */
 	bool     names_each;       /* each track's own artist and album (Shuffle All) */
 	bool     all;              /* Shuffle All's queue, for the resume row (MR_ALL) */
 	double   speed;            /* a book's or a video's, 1.0 otherwise */

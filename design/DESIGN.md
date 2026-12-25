@@ -14517,6 +14517,15 @@ A number is ordered as a number, 9 before 10.
 **The queue is the show**: every episode of every season, Specials last, so a
 season's last episode is followed by the next one's first.
 
+**A film's queue is the films of the list it was opened from**, in that list's
+order: Films, Recently Added, Continue Watching, or what Search found. L1 and
+R1 go from one to the next, each from its own place and at its
+own speed, and on the last R1 goes nowhere, as on the last song of an album.
+No film follows another by itself: the end of one is the end, there is no next
+card, and Repeat All plays the film again as Repeat One does. After a
+power-off the queue is every film. B goes back to the list, on the film the
+player reached.
+
 **The Videos page** is to `Videos/` what the Library is to the music (11.92):
 MP4's first page on a card of videos alone, and the Library's Videos row on
 any other (a card with books and videos has the Library too). Rows of
@@ -14686,5 +14695,5 @@ through both: where it finds songs and videos, each has a tab, on L1 and R1.
 **Checks.** `check-nextcard` (when the card is up), `check-subs` (what a file
 and a track say, and when), `check-vidname` (what a name says), `check-vidwatch` (watched, next,
 Continue Watching, too big), `check-mp4index` (the index's file), `check-mp4lib` (shows, seasons
-and films at any depth) and `check-video-pages`, the pages walked on the real
-launcher.
+and films at any depth), and on the real launcher `check-video-pages`, the
+pages walked, and `check-film-next`, L1 and R1 on a film from each list.

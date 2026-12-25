@@ -2261,18 +2261,34 @@ void mp4_play(const char *const *paths, int n, int start, double at,
 	mp4c_play(paths, n, start, at, book, speed, artist, album);
 }
 
-/* A queue of videos, from `start`, at its file's kept place. */
-void mp4_play_videos(const char *const *paths, int n, int start,
-                      const char *artist, const char *album)
+/* What a new queue of videos replaces, written first (mp4_play) */
+static void videos_new(void)
 {
 	book_keep(true);
 	g_bk.al = -1;
 	g_vk.track[0] = '\0';
 	g_rs = (mp4resume_seen){ 0 };
 	g_rs_queue = MR_ALBUM;
+}
+
+/* A queue of videos, from `start`, at its file's kept place. */
+void mp4_play_videos(const char *const *paths, int n, int start,
+                      const char *artist, const char *album)
+{
+	videos_new();
 	const double at = start >= 0 && start < n ? vidstate_place_of(paths[start]) : 0;
 
 	mp4c_play_videos(paths, n, start, at, start >= 0 && start < n ? vplay_speed_of(paths[start]) : 1.0, artist, album);
+	vplay_from(at);
+}
+
+void mp4_play_films(const char *const *paths, int n, int start)
+{
+	if (start < 0 || start >= n) return;
+	videos_new();
+	const double at = vidstate_place_of(paths[start]);
+
+	mp4c_play_films(paths, n, start, at, vplay_speed_of(paths[start]));
 	vplay_from(at);
 }
 
@@ -2330,6 +2346,10 @@ static bool resume_start(void)
 			if (g_mp4.albums[i].kind == ML_MUSIC)
 				for (t = 0; t < g_mp4.albums[i].n; t++)
 					paths[n++] = g_mp4.tracks[g_mp4.albums[i].first + t].path;
+	} else if (g_mp4.albums[al].solo) {
+		/* The list it was opened from is not kept: every film */
+		for (i = 0; i < g_mp4.nalbums; i++)
+			if (g_mp4.albums[i].solo) paths[n++] = g_mp4.tracks[g_mp4.albums[i].first].path;
 	} else {
 		for (t = 0; t < g_mp4.albums[al].n; t++)
 			paths[n++] = g_mp4.tracks[g_mp4.albums[al].first + t].path;
@@ -2342,14 +2362,13 @@ static bool resume_start(void)
 		mp4_play(paths, n, start, r.at, false, 1.0, NULL, NULL);
 	} else {
 		const ml_album *b = &g_mp4.albums[al];
-		const char *artist = b->solo ? "" : g_mp4.artists[mp4_artist_of(al)].name;
+		const char *artist = g_mp4.artists[mp4_artist_of(al)].name;
 
-		if (b->kind == ML_VIDEOS) {
-			book_keep(true);
-			g_bk.al = -1;
-			g_vk.track[0] = '\0';
-			g_rs = (mp4resume_seen){ 0 };
-			g_rs_queue = MR_ALBUM;
+		if (b->solo) {
+			videos_new();
+			mp4c_play_films(paths, n, start, r.at, vplay_speed_of(r.track));
+		} else if (b->kind == ML_VIDEOS) {
+			videos_new();
 			mp4c_play_videos(paths, n, start, r.at, vplay_speed_of(r.track), artist, b->name);
 		} else {
 			mp4_play(paths, n, start, r.at, b->book, b->book ? book_speed(al) : 1.0, artist, b->name);
@@ -2369,7 +2388,8 @@ static void mp4_track_names(const char *track, char *artist, size_t an,
 
 	artist[0] = album[0] = '\0';
 	if (al < 0) return;
-	snprintf(artist, an, "%s", g_mp4.artists[mp4_artist_of(al)].name);
+	/* A film is by nobody */
+	if (!g_mp4.albums[al].solo) snprintf(artist, an, "%s", g_mp4.artists[mp4_artist_of(al)].name);
 	snprintf(album, aln, "%s", g_mp4.albums[al].name);
 }
 
@@ -2405,6 +2425,7 @@ static void mp4_setup(bool shot, bool route, const char *mode)
 	mp4c_on_before_heard(route ? aout_before_mp4 : NULL);
 	mp4c_names_by(mp4_track_names);
 	mp4c_places_by(vidstate_place_of);
+	mp4c_speeds_by(vplay_speed_of);
 	mp4c_titles_by(video_title);
 	mp4c_tracks_by(vidsubs_play);
 	mp4c_subs_by(vidsubs_said);

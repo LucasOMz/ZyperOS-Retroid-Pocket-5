@@ -141,7 +141,13 @@ void mp4c_snap(const char *path, int vol, bool hold);
  * otherwise like music - no chapters by L1 and R1. */
 void mp4c_play_videos(const char *const *paths, int n, int start, double at,
                        double speed, const char *artist, const char *album);
+/* Films, in the order of the list the one at `start` was opened from: L1 and
+ * R1 go from one to the next, and the end of one is the end, since the film
+ * after it in a list is not what comes next. Each by its own name. */
+void mp4c_play_films(const char *const *paths, int n, int start, double at, double speed);
 bool mp4c_is_videos(void);
+/* How fast a film plays: asked as the queue moves on to it */
+void mp4c_speeds_by(double (*fn)(const char *track));
 /* Where a video was left, in seconds: asked as the queue moves on to it, by
  * itself or by a key, so it goes on from there as one that is picked does */
 void mp4c_places_by(double (*fn)(const char *track));

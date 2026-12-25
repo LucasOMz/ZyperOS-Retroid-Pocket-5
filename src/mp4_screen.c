@@ -738,16 +738,12 @@ static mp4_exit mp4_book(app *a, int al)
  * back to the shelf - a list of one file would be a screen with nothing to
  * choose. Nothing new for the film already playing or paused, which A only
  * opens. */
-static mp4_exit mp4_film(app *a, int al)
+static mp4_exit mp4_film(app *a, const sysview *v, int al)
 {
 	const mu_now *mn = mp4c_now();
 	bool loaded = mn->state == MU_PLAYING || mn->state == MU_PAUSED;
 
-	if (!loaded || mp4_playing_album(NULL) != al) {
-		const char *p = g_mp4.tracks[g_mp4.albums[al].first].path;
-
-		mp4_play_videos(&p, 1, 0, "", g_mp4.albums[al].name);
-	}
+	if (!loaded || mp4_playing_album(NULL) != al) video_films(v->album, v->list.count, al);
 	return mp4_now_screen(a);
 }
 
@@ -758,7 +754,7 @@ static mp4_exit mp4_album(app *a, const sysview *v, int k)
 {
 	if (!v->album || k < 0 || k >= v->list.count) return MP4_BACK;
 	if (g_mp4.albums[v->album[k]].book) return mp4_book(a, v->album[k]);
-	if (g_mp4.albums[v->album[k]].solo) return mp4_film(a, v->album[k]);
+	if (g_mp4.albums[v->album[k]].solo) return mp4_film(a, v, v->album[k]);
 	if (g_mp4.albums[v->album[k]].show) return video_show_page(a, v->album[k], false);
 	/* An album of music has its page (src/music_screen.h) */
 	if (g_mp4.albums[v->album[k]].kind == ML_MUSIC) return music_album_page(a, v->album[k]);
