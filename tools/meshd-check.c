@@ -26,7 +26,8 @@
  *   - the word that names the network: the same after a lost Wi-Fi, off and
  *     on and a restart; another after each sign-in, off the card from its
  *     first moment; none while nothing is carried;
- *   - the launcher ends: so does it; one an older launcher left is ended;
+ *   - the launcher ends: so does it; one an older launcher left is ended,
+ *     and no other program whose number its file has;
  *   - a sign-out cut at any step, by a crash or with the power, is signed out
  *     at the next start, with nothing on the card; a sign-in cut before it
  *     was one leaves nothing either;
@@ -41,6 +42,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -551,6 +553,42 @@ static bool looked_for(const char *part) { (void)part; looks++; return true; }
 
 /* The launcher starts: the program, which reads the card, waits until that is
  * over, unless the player wants the network now */
+/* What the number in an older launcher's file names is another program: it
+ * goes on */
+static void another(void)
+{
+	char path[700];
+	pid_t it = fork();
+	int i, st;
+
+	if (!it) {
+		execlp("sleep", "sleep", "60", (char *)NULL);
+		_exit(127);
+	}
+	OK(it > 0, "no other program");
+	if (it <= 0) return;
+	usleep(200000);   /* sleep by now, and not this check's own name */
+	snprintf(path, sizeof path, "%s/sock.pid", dir);
+	for (i = 0; i < 2; i++) {
+		FILE *f;
+
+		/* a number too large for one, whose low half is its; then its own,
+		 * where the system tells a program's name */
+		if (i && access("/proc/self/cmdline", F_OK)) break;
+		if (!(f = fopen(path, "w"))) { OK(false, "no file"); break; }
+		fprintf(f, "%lld\n", (i ? 0LL : 1LL << 32) + (long long)it);
+		fclose(f);
+		meshd_init("Pixel 2", NULL);
+		OK(access(path, F_OK) != 0, "the file is left");
+		if (waitpid(it, &st, WNOHANG)) {
+			OK(false, "another program was ended (%d)", i);
+			return;
+		}
+	}
+	signal_it(it, SIGKILL);
+	waitpid(it, &st, 0);
+}
+
 static void held_back(void)
 {
 	char value[96];
@@ -881,6 +919,7 @@ int main(int argc, char **argv)
 	links();
 	which();
 	launcher_ends();
+	another();
 	held_back();
 	one_look();
 	out_and_cut();

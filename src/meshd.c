@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
+#include <limits.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -284,10 +285,12 @@ static void end_left_over(void)
 	if (fscanf(f, "%ld", &pid) != 1) pid = 0;
 	fclose(f);
 	unlink(path);
-	if (pid <= 1 || kill((pid_t)pid, 0)) return;
-	/* Another program may have its number by now */
-	snprintf(path, sizeof path, "/proc/%ld/cmdline", pid);
-	if ((f = fopen(path, "r"))) {
+	if (pid <= 1 || pid > INT_MAX || kill((pid_t)pid, 0)) return;
+	/* Another program may have its number by now: ended only by its name,
+	 * where the system can tell it */
+	if (!access("/proc/self/cmdline", F_OK)) {
+		snprintf(path, sizeof path, "/proc/%ld/cmdline", pid);
+		if (!(f = fopen(path, "r"))) return;
 		len = fread(cmdline, 1, sizeof cmdline - 1, f);
 		fclose(f);
 		for (i = 0; i < len; i++) if (!cmdline[i]) cmdline[i] = ' ';
