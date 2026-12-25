@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/types.h>
@@ -110,4 +111,27 @@ void spawn_read_stop(spawn_read *r)
 	 * does not leave for less */
 	kill((pid_t)r->pid, SIGKILL);
 	r->killed = true;
+}
+
+bool spawn_alive(long pid)
+{
+	if (pid <= 0 || (kill((pid_t)pid, 0) != 0 && errno == ESRCH)) return false;
+#ifdef __linux__
+	{
+		char path[64], stat[512], *end;
+		size_t n;
+		FILE *f;
+
+		snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+		if (!(f = fopen(path, "r"))) return false;
+		n = fread(stat, 1, sizeof stat - 1, f);
+		fclose(f);
+		stat[n] = '\0';
+		/* "pid (name) S ...", and the name may hold a bracket of its own */
+		end = strrchr(stat, ')');
+		return end && end[1] == ' ' && end[2] && end[2] != 'Z' && end[2] != 'X';
+	}
+#else
+	return true;
+#endif
 }

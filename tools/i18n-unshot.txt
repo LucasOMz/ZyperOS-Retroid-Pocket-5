@@ -492,6 +492,7 @@ wifi.forgot
 wifi.forget_failed
 wifi.turning_on
 wifi.did_not_come_up
+wifi.not_off
 wifi.connecting
 wifi.connected_to
 wifi.connect_failed

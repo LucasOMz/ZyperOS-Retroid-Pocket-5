@@ -19,6 +19,7 @@
 
 #include "i18n.h"
 #include "spawn.h"
+#include "spawnread.h"
 
 static char g_file[256]    = BTJOB_FILE;
 static char g_program[256] = "/proc/self/exe";
@@ -80,26 +81,6 @@ static bool get(btjob *j, long *pid)
 	return true;
 }
 
-#ifdef __linux__
-/* The process is there and has not ended: not a zombie, which has no
- * arguments either */
-static bool at_work(long pid)
-{
-	char path[64], stat[512], *end;
-	size_t n;
-	FILE *f;
-
-	snprintf(path, sizeof path, "/proc/%ld/stat", pid);
-	if (!(f = fopen(path, "r"))) return false;
-	n = fread(stat, 1, sizeof stat - 1, f);
-	fclose(f);
-	stat[n] = '\0';
-	/* "pid (name) S ...", and the name may hold a bracket of its own */
-	end = strrchr(stat, ')');
-	return end && end[1] == ' ' && end[2] && end[2] != 'Z' && end[2] != 'X';
-}
-#endif
-
 /* Whether `pid` is still the job. On Linux by its own arguments too, since a
  * number can be another program's by now. They read empty for a moment as it
  * becomes the program, which spawn_detached does not wait out. */
@@ -117,7 +98,7 @@ static bool alive(long pid)
 		n = fread(args, 1, sizeof args - 1, f);
 		fclose(f);
 		args[n] = '\0';
-		if (!n) return at_work(pid);
+		if (!n) return spawn_alive(pid);
 		for (i = 0; i < n; i += strlen(args + i) + 1)
 			if (!strcmp(args + i, BTJOB_ARG)) return true;
 		return false;

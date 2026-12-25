@@ -14,7 +14,7 @@ typedef struct {
 	size_t   used;
 	unsigned until;          /* its deadline, by the monotonic clock's ms */
 	bool     killed;
-	char     out[4096];      /* NUL-terminated; what is past it is dropped */
+	char     out[8192];      /* NUL-terminated; what is past it is dropped */
 } spawn_read;
 
 /* Start argv[0] with argv, its stdout and stderr to be read, killed when it is
@@ -31,5 +31,11 @@ bool spawn_read_ended(spawn_read *r, int *status);
 /* Give it up: killed, and to be asked with spawn_read_ended until that says
  * true. Nothing when there is none. */
 void spawn_read_stop(spawn_read *r);
+
+
+/* Whether the process `pid` is there and at work: not one that has ended and
+ * waits to be reaped. For one started with spawn_detached, whose number the
+ * caller has. */
+bool spawn_alive(long pid);
 
 #endif

@@ -12,6 +12,7 @@
 #include "pcm_share.h"
 #include "platform.h"
 #include "uisound.h"
+#include "wifinow.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -561,6 +562,7 @@ static void aout_apply_now(bool force)
 
 void aout_apply(bool force)
 {
+	wifi_look_tend();   /* here as each loop comes by: a game's asks for no Wi-Fi */
 	bt_follow();   /* before the state is read: a headset's job may have ended */
 	aout_apply_now(force);
 }
