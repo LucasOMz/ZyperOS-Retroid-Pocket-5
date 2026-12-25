@@ -22,7 +22,7 @@
 # The result is checked before it is installed, as build-flycast.sh does:
 # no unversioned undefined symbol (it would not dlopen) but OpenGL ES's own.
 #
-# Six patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
+# Seven patches of ours. mk/patches/parallel-n64-andimm64-genimm.patch: the
 # aarch64 dynarec encoded an AND's immediate inside assert(), which this
 # release build (NDEBUG) drops, so SDL/SDR stored through a broken address
 # and Conker's Bad Fur Day crashed. mk/patches/parallel-n64-free-rom-on-unload.patch:
@@ -41,6 +41,11 @@
 # of a core off Diatom's main thread in F-Zero X on an RK3326. The patches
 # say more. mk/core-stamp.sh stamps the core with them, so a core built
 # without them is never put on a card.
+#
+# mk/patches/parallel-n64-dynarec-searches.patch: two searches of the
+# aarch64 dynarec's pass 4 are asked once an instruction, not once a register,
+# so a long translation (a race's loading) takes less time; the code that
+# comes out is the same (the patch says more).
 #
 # And the libco every cothread core here is built with (mk/libco-aarch64.sh,
 # mk/patches/libco-aarch64-fpregs.patch): the dynarec needs libco (the core
@@ -81,7 +86,8 @@ tar -xzf "$TAR" -C "$SRC"
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-programs.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide-tables.patch" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-crc32-armv8.patch" &&
- patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide64-joined-draws.patch")
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-glide64-joined-draws.patch" &&
+ patch -s -p1 < "$ROOT/mk/patches/parallel-n64-dynarec-searches.patch")
 # What a game's shader programs leave in the GL driver: the source
 # before the glide-programs patch fails here
 sh "$ROOT/mk/n64-glide-programs-check.sh" "$SRC/parallel-n64-$PIN"
