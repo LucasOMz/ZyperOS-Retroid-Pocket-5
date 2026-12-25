@@ -16,7 +16,7 @@
  *
  * The two answers are a part of their own (ds_answers): a page that ends in
  * the same question's answers lays them out and draws them as the panel does
- * (Share Games' offer, DESIGN.md 11.89). */
+ * (Share Games' offer, DESIGN.md 11.101). */
 #ifndef ZYPEROS_DS_CONFIRM_H
 #define ZYPEROS_DS_CONFIRM_H
 

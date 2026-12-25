@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* A handheld on Share Games' Send To (src/share_screen.c, DESIGN.md 11.89),
+/* A handheld on Share Games' Send To (src/share_screen.c, DESIGN.md 11.101),
  * and the cursor's row in its list. The list is built again at every pass:
  * the handhelds that answer on this network in the order they answered, then
  * the networks handhelds made of their own, a scan's, by signal. So a row can

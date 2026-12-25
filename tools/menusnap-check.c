@@ -94,7 +94,7 @@ int main(void)
 	   s.zy.hop_at == 1234,
 	   "and the copy says what was drawn after the screen's own rows change");
 
-	/* Send To's rows (DESIGN.md 11.89): the way with its mark, and the two
+	/* Send To's rows (DESIGN.md 11.101): the way with its mark, and the two
 	 * quiet notes */
 	{
 		char way[32];

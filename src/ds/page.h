@@ -56,6 +56,8 @@ typedef enum {
 	 * `sub` is given a smaller line under it in **meta** **text-soft** with a
 	 * mark before it; each cut to the page's side (the Scraper) */
 	DS_HEAD_SUB,
+	/* ...the line under it what went wrong, in **warning** */
+	DS_HEAD_SUB_WARN,
 } ds_head_style;
 
 /* The heading. `sub` and `mark` (a ui_glyph, UI_GLYPH_COUNT for none) are
@@ -78,7 +80,7 @@ void ds_page_line(SDL_Renderer *r, const ds_page_frame *f, const ds_line_item *i
 
 /* A page's list: rows DS_PAGE_ROW apart in the body, each what it is about
  * at the left and what is known of it at the right (Share Games' games,
- * DESIGN.md 11.89). The page keeps the window; it says what is hidden in its
+ * DESIGN.md 11.101). The page keeps the window; it says what is hidden in its
  * own words (ds_page_quiet). */
 #define DS_PAGE_ROW_BAR 1000   /* a row's bar, full */
 typedef struct {

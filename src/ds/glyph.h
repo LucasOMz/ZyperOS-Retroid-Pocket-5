@@ -38,7 +38,9 @@
  * one meridian and the equator. And the second card's two (11.12, "A second
  * card"): a card, filled, its top right corner cut and a notch in its right
  * side, for a game or a place on the second card; and its outline crossed
- * out, for the card when it is out of its slot. And Share Games' two: a
+ * out, for the card when it is out of its slot. And the keyboard's (11.5):
+ * a hollow arrow up for shift, filled while the capitals are on, and a tag
+ * pointing left with a cross in it for delete. And Share Games' two: a
  * handheld, its screen filled, with an arrow out of its right side for Send,
  * and one into its left side for Receive. */
 typedef enum {
@@ -56,6 +58,13 @@ typedef enum {
 	UI_GLYPH_GLOBE,
 	UI_GLYPH_CARD, UI_GLYPH_CARD_OUT,
 	UI_GLYPH_EJECT,
+	/* MP4's Library (11.92): two notes on a beam for the songs, a head
+	 * and shoulders for the artists, three lines with their dots for a
+	 * list of songs, a record for the albums */
+	UI_GLYPH_NOTE, UI_GLYPH_PERSON, UI_GLYPH_LIST, UI_GLYPH_DISC,
+	/* ...and a plus, for New Playlist */
+	UI_GLYPH_PLUS,
+	UI_GLYPH_SHIFT, UI_GLYPH_SHIFT_ON, UI_GLYPH_DELETE,
 	UI_GLYPH_SEND, UI_GLYPH_RECEIVE,
 	UI_GLYPH_COUNT
 } ui_glyph;

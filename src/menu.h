@@ -52,7 +52,7 @@ extern const char MENU_KEY_X[];
 #define MENU_GLYPH_SIZE 40
 #define MENU_GLYPH_GAP  (DS_GRID * 3 / 2)
 /* The same with the words in **meta** and the mark DS_PAGE_SUB_MARK across:
- * the way to each handheld on Share Games' Send To (DESIGN.md 11.89) */
+ * the way to each handheld on Share Games' Send To (DESIGN.md 11.101) */
 #define MENU_GLYPH_META_MARK "\x1bg"
 bool menu_glyph_is(const char *value);         /* either of the two */
 bool menu_glyph_is_meta(const char *value);
@@ -171,7 +171,7 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
 /* A QUIET note is a caption in **meta**, a line of it high, centered as a
  * note is: in **text-dim**, or, one that WAITS, in **text-soft** with the
  * small waiting dots at its right (ds_wait_dots): "Looking for more" and
- * "3 games · 1.2 GB" under Send To's list (DESIGN.md 11.89). */
+ * "3 games · 1.2 GB" under Send To's list (DESIGN.md 11.101). */
 #define MENU_QUIET_MARK ((const char *)4)
 #define MENU_WAIT_MARK  ((const char *)5)
 #define MENU_QUIET(s)   ((menu_row){ (s), MENU_QUIET_MARK, false })
@@ -206,6 +206,21 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
  * found" under a rule is exactly that), and the walk stops at the ends of the
  * list. Pure, so tools/menu-check.c holds it to both. */
 int menu_step_sel(const menu_row *rows, int n, int sel, int dir);
+
+/* The cursor's place in a list just built, by which row it was on: `held`,
+ * that row's id (menu_style's ids, one a row), or -1 for a list not seen yet.
+ * A row that came or went above it moves the cursor with its row, so A acts
+ * on the row the player chose. `sel` as it was where the row is gone, or the
+ * list has no ids. */
+int menu_sel_held(const unsigned char *ids, int n, int sel, int held);
+
+/* Ids for a list that is read again whole, a Wi-Fi scan's or Bluetooth's:
+ * `ids` for its `n` rows, each keeping the one it had in the list before
+ * (`was`, `nwas` rows) where `same(ctx, i, j)` says row i is the old row j,
+ * and one no row has where it is new. 1 to 255, none twice; 0 is left for
+ * a row of the screen's own. Pure. */
+void menu_ids_keep(unsigned char *ids, int n, const unsigned char *was, int nwas,
+                   bool (*same)(const void *ctx, int i, int j), const void *ctx);
 
 /* The same step, going round: Down on the last live row goes to the first,
  * Up on the first to the last. What a fresh PRESS does (DESIGN.md 11.3, my

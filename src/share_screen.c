@@ -36,7 +36,6 @@
 #include "ownnet.h"
 #include "panel.h"
 #include "platform.h"
-#include "private.h"
 #include "sendplan.h"
 #include "share.h"
 #include "share_screen.h"
@@ -78,7 +77,7 @@ typedef struct {
 	char tag[CFG_STR], folder[CFG_STR], core[CFG_STR], exts[CFG_STR], roms[LIB_PATH];
 	char file[LIB_PATH], name[LIB_NAME], title[LIB_NAME];
 	unsigned dir;
-	unsigned char card;
+	unsigned char card, sib;    /* game_entry's: its card, and which folder of its system's there */
 	unsigned long long bytes;   /* its files and its art (SP_GAME_AND_ART) */
 } pick;
 
@@ -368,7 +367,7 @@ static bool recv_dest(const char *folder, int card, char *out, size_t n)
 	if (!s) return false;
 	if (card == 1 && second_card_in()) {
 		char shown[LIB_PATH];
-		const char *f = card2_game_folder(s->tag, s->folder, 1);
+		const char *f = card2_game_folder(s, 1, 0);
 
 		card2_root_shown(card2_game_root(P_ROMS, 1), card2_mount_path(), shown, sizeof shown);
 		if (shown[0]) return snprintf(out, n, "card2/%s/%s", shown, f) < (int)n;
@@ -2085,11 +2084,9 @@ static void recv_draw(app *a, const recv_view *rv, float k)
 		v.lines[1] = l1;
 		v.lines[2] = T(S_SHARE_OTHER_CODE);
 		v.code = rv->code;
-		private_mark();         /* the code lets anyone near on its network */
 	} else {
-		/* The network's name where it has one: a Wi-Fi network's, which
-		 * tells where the player is */
-		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, private_name(rv->ssid));
+		/* The network's name where it has one: a Wi-Fi network's */
+		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, rv->ssid);
 		else snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_NET), rv->self);
 		v.big = T(S_SHARE_WAITING_FOR_GAMES);
 		v.lines[0] = l1;
@@ -2963,12 +2960,12 @@ static bool send_flow(app *a, send_what *w, share_app_end *end)
 
 bool share_picking(void) { return P.on; }
 
-static int pick_find(const char *tag, const char *file, int card)
+static int pick_find(const char *tag, const char *file, int card, int sib)
 {
 	int i;
 
 	for (i = 0; i < P.n; i++)
-		if (P.p[i].card == card && !strcmp(P.p[i].tag, tag) && !strcmp(P.p[i].file, file)) return i;
+		if (P.p[i].card == card && P.p[i].sib == sib && !strcmp(P.p[i].tag, tag) && !strcmp(P.p[i].file, file)) return i;
 	return -1;
 }
 
@@ -3013,6 +3010,7 @@ static bool pick_of(app *a, int owner, const game_entry *g, pick *p)
 	snprintf(p->title, sizeof p->title, "%s", g->title);
 	p->dir = g->dir;
 	p->card = g->card;
+	p->sib = g->sib;
 	if (!pick_files(p, &l)) return false;
 	p->bytes = l.bytes;
 	n = l.n;
@@ -3037,7 +3035,7 @@ static const char *not_this_text(app *a, int owner, const game_entry *g)
 static void pick_toggle(app *a, int owner, const game_entry *g)
 {
 	const system_cfg *s = &a->sys.systems[owner];
-	int at = share_can_send(a, owner, g) ? pick_find(s->tag, g->file, g->card) : -1;
+	int at = share_can_send(a, owner, g) ? pick_find(s->tag, g->file, g->card, g->sib) : -1;
 	char line[160];
 
 	if (at >= 0) {
@@ -3080,7 +3078,7 @@ bool share_pick_keys(app *a)
 	const game_entry *g;
 
 	if (!P.on || v->list.count <= 0) return false;
-	g = &v->list.items[v->cursor];
+	g = sv_game(v, v->cursor);
 	if (a->in.pressed[IN_START] && !a->in.down[IN_MENU] && !a->in.down[IN_SELECT]) {
 		pick_send(a);
 		return true;
@@ -3134,9 +3132,9 @@ bool share_pick_home_keys(app *a)
 	return false;
 }
 
-void share_pick_follow(app *a, int owner, const char *file, int card, const game_entry *now)
+void share_pick_follow(app *a, int owner, const char *file, int card, int sib, const game_entry *now)
 {
-	int at = P.on ? pick_find(a->sys.systems[owner].tag, file, card) : -1;
+	int at = P.on ? pick_find(a->sys.systems[owner].tag, file, card, sib) : -1;
 
 	if (at < 0) return;
 	P.bytes -= P.p[at].bytes;
@@ -3159,10 +3157,10 @@ int share_pick_badge(void *ctx, int i)
 	if (!P.on || i < 0 || i >= v->list.count) return AB_NONE;
 	/* A shot's made-up picks: the game under the cursor and the one after */
 	if (G.shot) return P.n && (i == v->cursor || i == (v->cursor + 1) % v->list.count) ? AB_PICKED : AB_NONE;
-	g = &v->list.items[i];
+	g = sv_game(v, i);
 	if (g->folder) return AB_NONE;
 	owner = shelf_owner(a, a->sys_cursor, i);
-	return pick_find(a->sys.systems[owner].tag, g->file, g->card) >= 0 ? AB_PICKED : AB_NONE;
+	return pick_find(a->sys.systems[owner].tag, g->file, g->card, g->sib) >= 0 ? AB_PICKED : AB_NONE;
 }
 
 /* A's word beside the focused game in pick mode: it ticks the game, or
@@ -3173,9 +3171,9 @@ const char *share_pick_a_word(app *a)
 	sysview *v = &a->view[a->sys_cursor];
 
 	if (!P.on || v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) return NULL;
-	if (v->list.items[v->cursor].folder) return NULL;
+	if (sv_game(v, v->cursor)->folder) return NULL;
 	if (shots_shelf(a, a->sys_cursor) ||
-	    !share_can_send(a, shelf_owner(a, a->sys_cursor, v->cursor), &v->list.items[v->cursor])) return "";
+	    !share_can_send(a, shelf_owner(a, a->sys_cursor, v->cursor), sv_game(v, v->cursor))) return "";
 	return T(share_pick_badge(a, v->cursor) == AB_PICKED ? S_SHARE_HINT_UNPICK : S_SHARE_HINT_PICK);
 }
 

@@ -96,7 +96,7 @@ const char *gm_pak_other(const char *value);           /* the one it steps to */
 const char *gm_pak_name(const char *value);            /* "Rumble Pak" ... */
 void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 
-#define GI_MAX 15         /* eight facts at most, Favorite, Add to Collection, Buttons and four actions;
+#define GI_MAX 16         /* eight facts at most, Favorite, Add to Collection, Buttons and five actions;
                            * PortMaster's page, with no scraped fact, has its own two in their room */
 
 /* The genre line, from the scrape. Sized from the card rather than guessed:

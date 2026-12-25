@@ -35,7 +35,7 @@ void ds_more(SDL_Renderer *r, float cx, float top, bool up, SDL_Color c);
 /* A row whose value Left and Right turn, on a page: ds_more's triangle on
  * its side, DS_MORE_H wide and DS_MORE_W tall, its outer edge at `x`, its
  * middle at `cy`, pointing left or right (the offer's Card row, DESIGN.md
- * 11.89) */
+ * 11.101) */
 void ds_side_mark(SDL_Renderer *r, float x, float cy, bool left, SDL_Color c);
 
 /* The three dots of a screen that waits, in **accent-ink**, the brightest

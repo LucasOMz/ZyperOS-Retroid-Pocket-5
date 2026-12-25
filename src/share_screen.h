@@ -58,8 +58,9 @@ bool share_pick_keys(app *a);
 bool share_pick_home_keys(app *a);
 /* A game's details changed it (X on the shelf while picking): its pick, if it
  * is one, follows it to `now`, its files counted again, or goes with a game
- * that was deleted (NULL). `file` and `card` are what it was. */
-void share_pick_follow(app *a, int owner, const char *file, int card, const game_entry *now);
+ * that was deleted (NULL). `file`, `card` and `sib`
+ * (game_entry's) are what it was. */
+void share_pick_follow(app *a, int owner, const char *file, int card, int sib, const game_entry *now);
 /* A cover's badge (games_info's badge_of, the grid's and the list's): the
  * tick on a picked game, AB_NONE on the others */
 int  share_pick_badge(void *ctx, int i);
