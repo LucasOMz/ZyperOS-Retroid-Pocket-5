@@ -255,6 +255,10 @@ static struct {
 	bool find_ok, dirty;
 	int mount_err, umount_err, pid;
 	int checks_started, stopped, mounts, umounts, detached, repairs, rpid;
+	int said;                /* what the check's output says */
+	int offs, off_err;       /* the mark taken off: how often, what it answers */
+	const char *fs;          /* NULL: exfat */
+	int stays, taken;        /* log lines: the mark stays, the mark is off */
 	char state[1024];
 	int writes;
 	long now;
@@ -267,7 +271,7 @@ static bool f_find(void *ctx, cs_part *out)
 	memset(out, 0, sizeof *out);
 	snprintf(out->dev, sizeof out->dev, "/dev/mmcblk1p1");
 	out->size = 255869321216ULL;
-	snprintf(out->fs.fs, sizeof out->fs.fs, "exfat");
+	snprintf(out->fs.fs, sizeof out->fs.fs, "%s", F.fs ? F.fs : "exfat");
 	snprintf(out->fs.kind, sizeof out->fs.kind, "exFAT");
 	snprintf(out->fs.label, sizeof out->fs.label, "GAMES");
 	snprintf(out->fs.serial, sizeof out->fs.serial, "1A2B-3C4D");
@@ -276,17 +280,129 @@ static bool f_find(void *ctx, cs_part *out)
 }
 static int f_check_start(void *ctx, const cs_part *p) { (void)ctx; (void)p; F.checks_started++; return F.pid; }
 static int f_repair_start(void *ctx, const cs_part *p) { (void)ctx; (void)p; F.repairs++; return F.rpid; }
+static int f_check_read(void *ctx, const cs_part *p) { (void)ctx; (void)p; return F.said; }
+static int f_mark_off(void *ctx, const cs_part *p) { (void)ctx; (void)p; F.offs++; return F.off_err; }
 static void f_check_stop(void *ctx, int pid) { (void)ctx; (void)pid; F.stopped++; }
 static int f_mount(void *ctx, const cs_part *p) { (void)ctx; (void)p; F.now += 40; if (!F.mount_err) F.mounts++; return F.mount_err; }
 static int f_umount(void *ctx, bool detach) { (void)ctx; if (detach) { F.detached++; return 0; } if (!F.umount_err) F.umounts++; return F.umount_err; }
 static void f_write(void *ctx, const char *text) { (void)ctx; snprintf(F.state, sizeof F.state, "%s", text); F.writes++; }
 static long f_now(void *ctx) { (void)ctx; return F.now; }
-static void f_log(void *ctx, const char *line) { (void)ctx; (void)line; }
+static void f_log(void *ctx, const char *line) { (void)ctx; if (strstr(line, "the mark stays")) F.stays++; if (strstr(line, "took the mark off")) F.taken++; }
 
 static const cs_ops ops = { .find = f_find, .check_start = f_check_start, .repair_start = f_repair_start,
+	.check_read = f_check_read, .mark_off = f_mark_off,
 	.check_stop = f_check_stop, .mount = f_mount, .umount = f_umount, .write = f_write, .now_ms = f_now, .log = f_log };
 
 static bool has(const char *line) { return strstr(F.state, line) != NULL; }
+
+/* An exFAT card marked as not unmounted cleanly: the mark is taken off where
+ * the check found nothing, and nothing else is written */
+static void mark(void)
+{
+	static const int found[] = { 1, 4, 8, 127, 143 };
+	uint8_t sector[512], was[512];
+	cs_machine m;
+	cs_config c;
+	size_t i;
+
+#define V "exfatprogs version : 1.2.9\n"
+#define OK "/dev/x: clean. directories 2, files 3\n"
+	ck(cs_check_read(V OK, "/dev/x") == CS_CLEAN, "a clean card's two lines");
+	ck(cs_check_read(V "ERROR: /a: unknown entry type 0x95 at 0x40\n" OK, "/dev/x") == CS_FAULT,
+	   "status 0 with an error named is a fault");
+	ck(cs_check_read(V OK "/dev/x: files corrupted 0, files fixed 1\n", "/dev/x") == CS_FAULT,
+	   "status 0 with a file counted is a fault");
+	{
+		static const char *const other[] = {
+			"", V, OK, V "a new message\n" OK, V OK "a new message\n", V OK V OK,
+			V "/dev/x: clean. directories 2, files 3", V "/dev/y: clean. directories 2, files 3\n",
+			V "/dev/x: clean. directories 2, files 3 and more\n", V "/dev/x: corrupted. directories 2, files 3\n",
+		};
+		size_t k;
+
+		for (k = 0; k < sizeof other / sizeof *other; k++)
+			ck(cs_check_read(other[k], "/dev/x") == CS_UNKNOWN, "anything else is not a clean card's");
+	}
+
+	for (i = 0; i < sizeof sector; i++) sector[i] = (uint8_t)(i * 7);
+	memcpy(sector + 3, "EXFAT   ", 8);
+	memcpy(sector + 100, "\x4d\x3c\x2b\x1a", 4);
+	sector[106] = 0x0b;
+	memcpy(was, sector, sizeof was);
+	ck(!cs_mark_clear(sector, "1A2B-3C4E") && !memcmp(sector, was, sizeof was),
+	   "another card under the same name: nothing changed");
+	was[106] = 0x09;
+	ck(cs_mark_clear(sector, "1A2B-3C4D") && !memcmp(sector, was, sizeof was), "the mark's bit alone changes");
+	ck(!cs_mark_clear(sector, "1A2B-3C4D") && !memcmp(sector, was, sizeof was), "no mark: nothing changed");
+	sector[106] |= 2;
+	sector[3] = 'N';
+	ck(!cs_mark_clear(sector, "1A2B-3C4D") && sector[106] == 0x0b, "not exFAT: nothing changed");
+
+	cs_config_parse("DISK=mmcblk1\nSLOT=TF2\n", &c);
+	memset(&F, 0, sizeof F);
+	F.find_ok = F.dirty = true;
+	F.pid = 321;
+	cs_start(&m, &ops, &c, false);
+
+	cs_added(&m);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_MOUNTED && F.offs == 1 && F.taken == 1 && !F.stays && !F.repairs && has("status 0\n"),
+	   "a marked card with nothing found: the mark taken off, then mounted");
+	cs_removed(&m);
+
+	F.said = CS_FAULT;
+	cs_added(&m);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_MOUNTED && F.offs == 1 && F.stays == 1 && has("status 4\n"),
+	   "a check that ends with 0 and names a fault: nothing written, the repair offered");
+	cs_removed(&m);
+	F.said = CS_UNKNOWN;
+	cs_added(&m);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_MOUNTED && F.offs == 1 && F.stays == 2 && has("status 0\n"),
+	   "an output that is not a clean card's: nothing written, mounted as before");
+	cs_removed(&m);
+	F.said = CS_CLEAN;
+
+	for (i = 0; i < sizeof found / sizeof *found; i++) {
+		cs_added(&m);
+		cs_check_done(&m, 321, found[i]);
+		ck(m.state == CS_MOUNTED && F.offs == 1, "a check that did not end with 0: mounted, nothing written");
+		cs_removed(&m);
+	}
+
+	F.fs = "vfat";
+	cs_added(&m);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_MOUNTED && F.offs == 1, "a FAT card: nothing written");
+	cs_removed(&m);
+	F.fs = "ext4";
+	cs_added(&m);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_MOUNTED && F.offs == 1, "an ext card: nothing written");
+	cs_removed(&m);
+	F.fs = NULL;
+
+	cs_added(&m);
+	cs_request(&m, CS_REQ_EJECT);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_EJECTED && F.offs == 1, "Eject during the check: ejected, its mark left on");
+	cs_removed(&m);
+
+	cs_added(&m);
+	cs_request(&m, CS_REQ_HOLD);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_HELD && F.offs == 1, "lent to the computer during the check: held, its mark left on");
+	cs_removed(&m);
+	cs_request(&m, CS_REQ_RELEASE);
+
+	F.off_err = EROFS;
+	cs_added(&m);
+	cs_check_done(&m, 321, 0);
+	ck(m.state == CS_MOUNTED && F.offs == 2 && F.stays == 3 && has("status 0\n"),
+	   "a card that takes no write: mounted as before, one line in the log");
+	cs_removed(&m);
+}
 
 static void machine(void)
 {
@@ -508,6 +624,7 @@ int main(int argc, char **argv)
 	pick();
 	there();
 	machine();
+	mark();
 	printf("cardslot: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;
 }

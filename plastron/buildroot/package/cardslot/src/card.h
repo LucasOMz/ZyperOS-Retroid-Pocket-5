@@ -7,6 +7,7 @@
 #define CARDSLOT_CARD_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stddef.h>
 
 /* What a partition's first bytes say */
@@ -24,6 +25,18 @@ typedef bool (*cs_read_fn)(void *ctx, unsigned long long off, void *buf, size_t 
 /* The filesystem on a partition of `size` bytes: exFAT, FAT or ext2/3/4.
  * False for anything else (NTFS, an empty card, an external journal). */
 bool cs_probe(cs_read_fn rd, void *ctx, unsigned long long size, cs_fs *out);
+
+/* fsck.exfat -n's whole output, of a check that ended with 0. CS_CLEAN only
+ * for exactly the two lines of a card with nothing found: the version, then
+ * "<dev>: clean. directories N, files N". CS_FAULT where it names an error or
+ * a file it counted. CS_UNKNOWN for anything else */
+enum { CS_CLEAN, CS_FAULT, CS_UNKNOWN };
+int cs_check_read(const char *out, const char *dev);
+
+/* Takes VolumeDirty off an exFAT first sector (512 bytes): false, and nothing
+ * changed, where it is no exFAT, has no mark or has not the serial number
+ * (cs_fs's) of the card that was checked */
+bool cs_mark_clear(uint8_t *sector, const char *serial);
 
 /* The fsck that checks it ("fsck.exfat", "fsck.fat", "e2fsck") and its
  * option: "-n", read only, for all three (card.c says why); it never asks
@@ -95,6 +108,10 @@ typedef struct {
 	int (*check_start)(void *ctx, const cs_part *p);
 	/* Starts the asked repair the same way: the process's id, or -1 */
 	int (*repair_start)(void *ctx, const cs_part *p);
+	/* What the last check's output says (cs_check_read) */
+	int (*check_read)(void *ctx, const cs_part *p);
+	/* Clears an exFAT card's mark (cs_mark_clear), written out: 0, or the errno */
+	int (*mark_off)(void *ctx, const cs_part *p);
 	/* Stops a running check (the card went) */
 	void (*check_stop)(void *ctx, int pid);
 	/* mount(2) at CS_MOUNT: 0, or the errno */
