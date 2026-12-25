@@ -30,7 +30,7 @@
  * comes back before then turns the screen on again and is said.
  *
  * Some of the loop's own work is long and legitimately does not come round:
- * Bluetooth's power and pairing, Wi-Fi's joins, the hotspot's start and stop,
+ * Wi-Fi's joins, the hotspot's start and stop,
  * Storage's deletes of whole folders, Download logs' archive, a card's sync,
  * a whole read of the card's shelves. Each is marked, wdog_hold before and
  * wdog_release after, and while one is held the watchdog waits however long

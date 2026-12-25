@@ -74,26 +74,48 @@ void bt_label(const bt_device *d, char *out, size_t n);
  * they did, when each had its own source. */
 int bt_mark_connected_now(bt_device *list, int n);
 
+/* Waits for bluetoothctl's answer, so for a job alone; a screen looks with
+ * btlook.h. */
 bt_state bt_status(void);
 
 /* Bonded devices, read from the bond directories - no fork. */
 int bt_bonded(bt_device *out, int max);
 
-/* Everything BlueZ currently knows about, bonded or merely seen. One fork. */
-int bt_visible(bt_device *out, int max);
+/* Everything BlueZ currently knows about, bonded or merely seen: `text` is
+ * what `bluetoothctl devices` printed (src/btlook.c asks it), the bonded ones
+ * marked and added when they are not in it. No fork. */
+int bt_merge(const char *text, bt_device *out, int max);
 
 /* Scan in the background for `secs`, so the UI never blocks on it. Results
- * arrive in bt_visible as they are found. */
+ * arrive in the page's looks (btlook.h) as they are found. */
 bool bt_scan(int secs);
 
-/* Each of these forks once and blocks. `err` takes something worth showing. */
-bool bt_pair(const char *mac, char *err, size_t n);
-bool bt_connect(const char *mac, char *err, size_t n);
+/* How a pair, a connect or a turn ended. A number, as the work is done in a
+ * process of its own (btjob.h), which has no language; bt_err_text is its
+ * line in the launcher's. */
+typedef enum {
+	BT_OK,
+	BT_NOT_UP,           /* the stack did not start */
+	BT_STILL_ON,         /* the adapter is there after a stop */
+	BT_NOT_ADDRESS,
+	BT_PAIR_REFUSED,
+	BT_PAIR_FAILED,
+	BT_PAIR_NOT_SAVED,
+	BT_NO_CONNECT,
+	BT_NOT_UNPAIRED,
+	BT_DIED              /* the job ended with nothing said */
+} bt_err;
+const char *bt_err_text(bt_err e);
+
+/* EVERYTHING FROM HERE TO bt_forget WAITS, a minute and more at worst, and
+ * runs in a job (btjob.h), never on the launcher's loop. */
+bt_err bt_pair(const char *mac);
+bt_err bt_connect(const char *mac);
 /* Is this one connected, asked of BlueZ rather than inferred. One fork, so
  * the caller decides how often - the screen asks only about the row under the
  * cursor.
  *
- * bt_visible marks connections from /tmp/zyperos_btsink, which launch.sh writes
+ * The sound's route reads /tmp/zyperos_btsink, which launch.sh writes
  * on a twenty-second poll. That is fine for a headset that reconnected on its
  * own and useless right after the UI connects one: the file has not caught up,
  * so the row redraws saying "paired" and the screen looks like it did nothing.

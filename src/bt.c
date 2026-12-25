@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "bt.h"
+#include "btjob.h"
 #include "i18n.h"
 #include "spawn.h"
 
@@ -95,7 +96,7 @@ int bt_parse_devices(const char *text, bt_device *out, int max)
 		 *
 		 * "No name" has two spellings: the field is absent, or BlueZ has
 		 * substituted the address with dashes. Both are skipped. A device
-		 * that is BONDED is added back by bt_visible whatever its name, so
+		 * that is BONDED is added back by bt_merge whatever its name, so
 		 * one that was paired before it had a name can still be forgotten. */
 		if (!line[24]) continue;
 		if (!name_is_address(line + 25, out[n].mac)) continue;
@@ -117,6 +118,24 @@ void bt_label(const bt_device *d, char *out, size_t n)
 	if (d->connected)   snprintf(out, n, "%s", T(S_BTLINK_CONNECTED));
 	else if (d->bonded) snprintf(out, n, "%s", T(S_BTLINK_PAIRED));
 	else                snprintf(out, n, "%s", T(S_BTLINK_IN_RANGE));
+}
+
+const char *bt_err_text(bt_err e)
+{
+	switch (e) {
+	case BT_OK:             return "";
+	case BT_NOT_ADDRESS:    return T(S_BTLINK_NOT_ADDRESS);
+	case BT_PAIR_REFUSED:   return T(S_BTLINK_PAIR_REFUSED);
+	case BT_PAIR_FAILED:    return T(S_BTLINK_PAIR_FAILED);
+	case BT_PAIR_NOT_SAVED: return T(S_BTLINK_PAIR_NOT_SAVED);
+	case BT_NO_CONNECT:     return T(S_BTLINK_NO_CONNECT);
+	case BT_NOT_UNPAIRED:   return T(S_BT_NOT_UNPAIRED);
+	case BT_NOT_UP:         return T(S_BT_NOT_UP);
+	/* Its switch still says On, which is the whole of it */
+	case BT_STILL_ON:
+	case BT_DIED:           break;
+	}
+	return "";
 }
 
 /* "\t> ACL A8:F5:E1:4A:93:71 handle 128 state 1 lm MASTER AUTH ENCRYPT" */
@@ -371,14 +390,12 @@ int bt_bonded(bt_device *out, int max)
 	return n;
 }
 
-int bt_visible(bt_device *out, int max)
+/* What `devices` says, and the paired ones it does not */
+int bt_merge(const char *text, bt_device *out, int max)
 {
-	char text[4096];
 	int n, i, j, nb;
 	bt_device bond[BT_MAX];
 
-	if (!out || max <= 0) return 0;
-	if (btctl(text, sizeof text, BT_ASK_S, "devices", NULL) != 0) return bt_bonded(out, max);
 	n = bt_parse_devices(text, out, max);
 
 	/* Mark the ones that are bonded, so the screen can say which will come
@@ -391,8 +408,6 @@ int bt_visible(bt_device *out, int max)
 				if (bond[j].name[0]) snprintf(out[i].name, BT_NAME_MAX, "%s", bond[j].name);
 				break;
 			}
-
-	bt_mark_connected_now(out, n);
 
 	/* A bonded device out of range does not appear in `devices` at all, and
 	 * leaving it out would make forgetting one impossible. */
@@ -485,12 +500,11 @@ static void log_failed(const char *what, const char *mac, const char *out)
 	fprintf(stderr, "bt: %s %s failed: %.*s\n", what, mac, n > 120 ? 120 : n, p);
 }
 
-bool bt_pair(const char *mac, char *err, size_t n)
+bt_err bt_pair(const char *mac)
 {
 	char out[1024], scratch[256];
 
-	if (err && n) err[0] = '\0';
-	if (!bt_mac_valid(mac)) { if (err) snprintf(err, n, "%s", T(S_BTLINK_NOT_ADDRESS)); return false; }
+	if (!bt_mac_valid(mac)) return BT_NOT_ADDRESS;
 
 	/* Bondable for the pairing and no longer. The adapter comes up
 	 * non-bondable, and then the kernel negotiates no-bonding: the pairing
@@ -506,10 +520,7 @@ bool bt_pair(const char *mac, char *err, size_t n)
 
 	if (!info_says(mac, "Paired: yes")) {
 		log_failed("pair", mac, out);
-		if (err) snprintf(err, n, "%s", strstr(out, "AuthenticationFailed")
-		                  ? T(S_BTLINK_PAIR_REFUSED)
-		                  : T(S_BTLINK_PAIR_FAILED));
-		return false;
+		return strstr(out, "AuthenticationFailed") ? BT_PAIR_REFUSED : BT_PAIR_FAILED;
 	}
 	/* Judged by the key on disk, not by `Paired: yes`, which was the check
 	 * that let a memory-only pairing through. Removed rather than left, or a
@@ -517,14 +528,13 @@ bool bt_pair(const char *mac, char *err, size_t n)
 	if (!bond_has_key(mac)) {
 		fprintf(stderr, "bt: pair %s: paired, but no key saved; removed\n", mac);
 		btctl(scratch, sizeof scratch, BT_ASK_S, "remove", mac);
-		if (err) snprintf(err, n, "%s", T(S_BTLINK_PAIR_NOT_SAVED));
-		return false;
+		return BT_PAIR_NOT_SAVED;
 	}
 	/* Trusted, or it will not reconnect on its own at the next boot - which
 	 * is the whole reason the bond is worth having. */
 	btctl(out, sizeof out, BT_ASK_S, "trust", mac);
 	fprintf(stderr, "bt: pair %s: paired and trusted\n", mac);
-	return true;
+	return BT_OK;
 }
 
 /* Ask launch.sh's bt_reconnect for a pass now rather than at the end of its
@@ -537,12 +547,11 @@ static void publish_soon(void)
 	if (fd >= 0) close(fd);
 }
 
-bool bt_connect(const char *mac, char *err, size_t n)
+bt_err bt_connect(const char *mac)
 {
 	char out[1024];
 
-	if (err && n) err[0] = '\0';
-	if (!bt_mac_valid(mac)) { if (err) snprintf(err, n, "%s", T(S_BTLINK_NOT_ADDRESS)); return false; }
+	if (!bt_mac_valid(mac)) return BT_NOT_ADDRESS;
 	btctl(out, sizeof out, BT_ACT_S, "connect", mac);
 	/* And for a few seconds after: `connect` can come back, with Failed or
 	 * with nothing, before BlueZ says Connected: yes, and "It did not
@@ -553,11 +562,10 @@ bool bt_connect(const char *mac, char *err, size_t n)
 		if (!info_says(mac, "Connected: yes")) continue;
 		fprintf(stderr, "bt: connect %s: connected%s\n", mac, i ? " after a wait" : "");
 		publish_soon();
-		return true;
+		return BT_OK;
 	}
 	log_failed("connect", mac, out);
-	if (err) snprintf(err, n, "%s", T(S_BTLINK_NO_CONNECT));
-	return false;
+	return BT_NO_CONNECT;
 }
 
 bool bt_power(bool on)
@@ -730,10 +738,10 @@ bool bt_loop_start(const char *zyperos_dir)
 
 bt_state bt_status(void) { return BT_NO_ADAPTER; }
 int  bt_bonded(bt_device *out, int max) { (void)out; (void)max; return 0; }
-int  bt_visible(bt_device *out, int max) { (void)out; (void)max; return 0; }
+int  bt_merge(const char *t, bt_device *out, int max) { return bt_parse_devices(t, out, max); }
 bool bt_scan(int secs) { (void)secs; return false; }
-bool bt_pair(const char *m, char *e, size_t n) { (void)m; if (e && n) e[0] = 0; return false; }
-bool bt_connect(const char *m, char *e, size_t n) { (void)m; if (e && n) e[0] = 0; return false; }
+bt_err bt_pair(const char *m) { (void)m; return BT_PAIR_FAILED; }
+bt_err bt_connect(const char *m) { (void)m; return BT_NO_CONNECT; }
 int  bt_mark_connected_now(bt_device *l, int n) { (void)l; (void)n; return 0; }
 bool bt_power(bool on) { (void)on; return false; }
 bool bt_up(void) { return false; }
@@ -745,3 +753,67 @@ bool bt_asoundrc(const char *t, const char *d) { (void)t; (void)d; return false;
 bool bt_loop_start(const char *d) { (void)d; return false; }
 
 #endif
+
+/* The work of each job (btjob.h), in the job's own process, where a wait
+ * holds nobody. The order in each is the one the Bluetooth screen had. */
+bt_err bt_work(btjob_kind kind, const char *mac, const char *root, const char *userdata,
+               void (*connecting)(void), int *count)
+{
+	bt_err e;
+
+	switch (kind) {
+	case BTJOB_ON:
+		/* The stack first when there is no adapter (Bluetooth was off at
+		 * boot), so the switch works now and not at the next boot. Never
+		 * bt_power without one: bluetoothctl waits for a controller that is
+		 * not coming. */
+		if (bt_status() == BT_NO_ADAPTER) {
+			if (!bt_up()) return BT_NOT_UP;
+			/* The bonds are readable now (on the Brick they're on plastron's
+			 * state partition, which bt_up mounts), so a PCM for each, as
+			 * after a pair. The one written at boot had none to read */
+			bt_asoundrc(root, userdata);
+		}
+		bt_power(true);
+		/* The loop that says where the sound goes, which only a boot with
+		 * Bluetooth on started: without it a headset connected now stayed
+		 * off the sound until a restart. One of it at most (bt.h) */
+		bt_loop_start(root);
+		return BT_OK;
+	case BTJOB_OFF:
+		bt_power(false);
+		bt_down();
+		if (access("/sys/class/bluetooth/hci0", F_OK) != 0) return BT_OK;
+		fprintf(stderr, "bt: the adapter is still there after the stop\n");
+		return BT_STILL_ON;
+	case BTJOB_PAIR:
+		if ((e = bt_pair(mac)) != BT_OK) return e;
+		/* A PCM for the new bond. The emulator and MP4 already running see
+		 * it at their next open - see bt.h. */
+		bt_asoundrc(root, userdata);
+		connecting();
+		/* fall through */
+	case BTJOB_CONNECT:
+		/* Chosen again: the loop may keep it connected */
+		bt_hold_edit(BT_HOLD_FILE, mac, false);
+		return bt_connect(mac);
+	case BTJOB_DISCONNECT:
+		/* Let go, and kept so: the reconnect loop dials no headset in the
+		 * hold until it is connected here again (bt.h). Before the
+		 * disconnect, so no pass between the two dials it back. */
+		bt_hold_edit(BT_HOLD_FILE, mac, true);
+		bt_disconnect(mac);
+		return BT_OK;
+	case BTJOB_FORGET:
+		if (!bt_forget(mac)) return BT_NOT_UNPAIRED;
+		bt_hold_edit(BT_HOLD_FILE, mac, false);
+		bt_asoundrc(root, userdata);
+		return BT_OK;
+	case BTJOB_OTHERS:
+		*count = bt_disconnect_others(mac);
+		return BT_OK;
+	case BTJOB_NONE:
+		break;
+	}
+	return BT_DIED;
+}

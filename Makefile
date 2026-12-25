@@ -3961,14 +3961,20 @@ build-native/sort-check: tools/sort-check.c src/sort.h src/library.h src/stats.c
 # headset, arriving over the air into a process running as root; an ADDRESS is
 # the one value handed back to bluetoothctl. This checks the boundary between
 # them.
+# And no file but bt.c calls what waits: a job does it (src/btjob.h).
+BT_WAITS = bt_(status|mark_connected_now|pair|connect|power|up|down|disconnect|disconnect_others|forget|asoundrc|loop_start)
 check-bt: build-native/bt-check
+	@! grep -nE '(^|[^a-z_])$(BT_WAITS)\(' $(filter-out src/bt.c,$(wildcard src/*.c)) || \
+	  { echo "  FAIL these wait on the launcher's loop: start a job (src/btjob.h)"; exit 1; }
 	@./build-native/bt-check
 
-build-native/bt-check: tools/bt-check.c tools/legend.h src/bt.c src/bt.h src/bt_menu.c \
-                      src/bt_menu.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
+BT_CHECK_SRC = tools/bt-check.c src/bt.c src/bt_menu.c src/btjob.c src/btlook.c src/spawnread.c \
+               src/keyhints.c src/spawn.c
+build-native/bt-check: $(BT_CHECK_SRC) tools/legend.h src/bt.h src/bt_menu.h src/btjob.h src/btlook.h \
+                      src/spawnread.h src/spawn.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/bt-check.c src/bt.c src/bt_menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
+	      -o $@ $(BT_CHECK_SRC) $(I18N_SRC)
 
 # MP4's view of the Music folder: the two shapes it reads, the litter a Mac
 # leaves beside every track, and where an album's cover is kept.

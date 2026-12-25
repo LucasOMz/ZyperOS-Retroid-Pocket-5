@@ -11,15 +11,26 @@
  * exactly or a headset gets a PCM under one name and is looked for under
  * another.
  *
+ * And that nothing of it waits on the launcher's loop: the jobs (btjob.h) and
+ * the looks (btlook.h), with a stand-in for the work that is slow, fails or
+ * dies. A slow one is held by a file the check makes, not by a time, so a
+ * call that waited for it would never come back and the alarm ends the check.
+ * This same program is started for each job, as the launcher is.
+ *
  * Links src/bt.c and NOT SDL.
  */
 #include "../src/bt.h"
 #include "../src/bt_menu.h"
+#include "../src/btjob.h"
+#include "../src/btlook.h"
 #include "legend.h"   /* legend_form: DESIGN.md 11.4's one form */
 
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <signal.h>
+#include <limits.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -77,7 +88,7 @@ static void device_lines(void)
 	/* A scan in an ordinary room finds a dozen BLE beacons and somebody's
 	 * phone, and BlueZ prints an address for everything it cannot name. Those
 	 * filled the list with rows nobody could identify, so they are skipped -
-	 * a bonded one is added back by bt_visible whatever it is called. */
+	 * a bonded one is added back by bt_merge whatever it is called. */
 	n = bt_parse_devices("Device AA:BB:CC:DD:EE:FF\n", d, 8);
 	ck(n == 0, "a device with no name at all is skipped");
 	n = bt_parse_devices("Device AA:BB:CC:DD:EE:FF AA-BB-CC-DD-EE-FF\n", d, 8);
@@ -219,6 +230,10 @@ static void rows_are_shaped_like_the_others(void)
 	ck(strstr(legend_text(bt_menu_footer(&u)), "A: Disconnect") != NULL,
 	   "and connected offers disconnect");
 
+	u.busy = "Connecting...";
+	ck(!strcmp(legend_text(bt_menu_footer(&u)), "Connecting..."),
+	   "a job at work says so, and offers no button");
+	u.busy = NULL;
 	snprintf(u.note, sizeof u.note, "Forgotten");
 	ck(!strcmp(legend_text(bt_menu_footer(&u)), "Forgotten"),
 	   "a message about what just happened takes the same slot");
@@ -382,8 +397,219 @@ static void hold(void)
 	ck(bt_hold_edit(path, "11:22:33:44:55:66", false), "taking out of no file is fine");
 }
 
-int main(void)
+/* ---- the jobs and the looks ---- */
+
+static char jobroot[64], self[PATH_MAX];
+
+static const char *in_job(const char *rel)
 {
+	static char buf[4][256];
+	static int k;
+
+	k = (k + 1) % 4;
+	snprintf(buf[k], sizeof buf[k], "%s/%s", jobroot, rel);
+	return buf[k];
+}
+
+static void nap(void)
+{
+	struct timespec t = { 0, 2000000 };
+
+	nanosleep(&t, NULL);
+}
+
+/* The work's stand-in, in the job's own process: `root` is the check's
+ * folder, `userdata` how it goes */
+static bt_err fake_work(btjob_kind kind, const char *mac, const char *root, const char *how,
+                        void (*connecting)(void), int *count)
+{
+	char gate[256];
+
+	(void)mac;
+	if (kind == BTJOB_PAIR) connecting();
+	if (!strcmp(how, "slow")) {
+		snprintf(gate, sizeof gate, "%s/gate", root);
+		while (access(gate, F_OK) != 0) nap();
+	}
+	if (!strcmp(how, "die")) raise(SIGKILL);
+	if (!strcmp(how, "fail")) return kind == BTJOB_ON ? BT_NOT_UP : BT_NO_CONNECT;
+	if (kind == BTJOB_ON) {
+		snprintf(gate, sizeof gate, "%s/hci0", root);
+		mkdir(gate, 0755);
+	}
+	if (kind == BTJOB_OTHERS) *count = 2;
+	return BT_OK;
+}
+
+/* Looked at until it ends, as frames do; the alarm bounds it */
+static btjob job_end(void)
+{
+	btjob j;
+
+	while ((j = btjob_look()).running) nap();
+	return j;
+}
+
+static void jobs(void)
+{
+	const char *mac = "AA:BB:CC:DD:EE:FF", *why;
+	btjob j;
+	long id;
+
+	printf("Bluetooth's work, off the loop:\n");
+	btjob_paths(in_job("job"), self, in_job("hci0"));
+	ck(bt_turn_now(&why) == BT_TURN_OFF && !why, "no adapter and no job is off");
+
+	ck(btjob_start(BTJOB_ON, NULL, jobroot, "slow"), "a slow start is begun");
+	ck(btjob_look().running, "and still runs when the start has returned");
+	ck(bt_turn_now(NULL) == BT_TURN_UP, "its state is turning on");
+	ck(!btjob_start(BTJOB_OFF, NULL, jobroot, ""), "a second job is refused meanwhile");
+	id = btjob_look().id;
+	/* A launcher started again in the middle knows nothing but the file,
+	 * which the job writes first of all */
+	while (access(in_job("job"), F_OK) != 0) nap();
+	btjob_paths(NULL, NULL, NULL);
+	ck(btjob_look().running && btjob_look().id == id, "a new launcher finds the job at work");
+	ck(bt_turn_now(NULL) == BT_TURN_UP, "with the same state");
+	touch(in_job("gate"));
+	j = job_end();
+	ck(j.err == BT_OK && j.id == id, "it ends well");
+	ck(bt_turn_now(NULL) == BT_TURN_ON, "and the state is on, by the adapter");
+	unlink(in_job("gate"));
+
+	ck(btjob_start(BTJOB_OFF, NULL, jobroot, "slow"), "a slow stop");
+	ck(bt_turn_now(NULL) == BT_TURN_DOWN, "is turning off, with the adapter still there");
+	touch(in_job("gate"));
+	job_end();
+	rmdir(in_job("hci0"));
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "then off");
+
+	printf("a start that fails, and one that dies:\n");
+	ck(btjob_start(BTJOB_ON, NULL, jobroot, "fail"), "a start that fails is begun");
+	j = job_end();
+	ck(j.err == BT_NOT_UP, "it says why");
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why && !strcmp(why, "Bluetooth did not come up"),
+	   "the state is failed, with its line");
+	ck(btjob_start(BTJOB_ON, NULL, jobroot, "die"), "one that dies can follow it at once");
+	j = job_end();
+	ck(j.err == BT_DIED, "a job that dies with nothing said is seen");
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why && !strcmp(why, "Bluetooth did not come up"),
+	   "and is a start that failed, with the same line");
+	btjob_paths(NULL, NULL, NULL);
+	ck(!btjob_look().running && btjob_look().err == BT_DIED,
+	   "and a new launcher does not find it running");
+	btjob_paths(NULL, "/nosuchprogram", NULL);
+	ck(!btjob_start(BTJOB_ON, NULL, jobroot, ""), "a program that is not there is said");
+	ck(!btjob_look().running, "and nothing runs");
+	btjob_paths(NULL, self, NULL);
+
+	printf("a headset's jobs:\n");
+	ck(!btjob_start(BTJOB_PAIR, "AA:BB; reboot", jobroot, ""), "not an address, refused");
+	ck(!btjob_start(BTJOB_CONNECT, NULL, jobroot, ""), "no address, refused");
+	unlink(in_job("gate"));
+	ck(btjob_start(BTJOB_PAIR, mac, jobroot, "slow"), "a pair");
+	while (!btjob_look().connecting) nap();
+	ck(btjob_look().running, "says when it has come to its connect");
+	touch(in_job("gate"));
+	j = job_end();
+	ck(j.err == BT_OK && !strcmp(j.mac, mac), "and ends with its headset's address");
+	ck(btjob_start(BTJOB_CONNECT, mac, jobroot, "fail"), "a connect that fails");
+	j = job_end();
+	ck(!strcmp(btjob_why(&j), "it did not connect"), "has its own line");
+	ck(btjob_start(BTJOB_CONNECT, mac, jobroot, "die"), "and one that dies");
+	j = job_end();
+	ck(!strcmp(btjob_why(&j), "it did not connect"), "the same");
+	ck(btjob_start(BTJOB_OTHERS, mac, jobroot, ""), "the others let go");
+	ck(job_end().count == 2, "are counted");
+}
+
+/* A program of BlueZ's, as a script: `body` with the check's folder as $D */
+static void script(const char *name, const char *body)
+{
+	FILE *f = fopen(in_job(name), "w");
+
+	if (!f) { ck(false, "a script for the looks"); return; }
+	fprintf(f, "#!/bin/sh\nD='%s'\n%s\n", jobroot, body);
+	fclose(f);
+	chmod(in_job(name), 0755);
+}
+
+/* Asked as frames do until an answer past `count`; every_ms 0 */
+static const bt_look *look_past(unsigned count)
+{
+	const bt_look *l;
+
+	while ((l = btlook_now(0, 0, true))->count == count) nap();
+	return l;
+}
+
+static void looks(void)
+{
+	static char ctl[256], hci[256], adapter[256];
+	const bt_look *l;
+	unsigned c;
+	int i;
+
+	printf("the page's looks, with nothing waited on:\n");
+	snprintf(ctl, sizeof ctl, "%s", in_job("bluetoothctl"));
+	snprintf(hci, sizeof hci, "%s", in_job("hcitool"));
+	snprintf(adapter, sizeof adapter, "%s", in_job("hci0"));
+	btlook_paths(ctl, hci, adapter);
+	unlink(in_job("gate"));
+	script("bluetoothctl",
+	       "while [ ! -e $D/gate ]; do sleep 0.01; done\n"
+	       "case $3 in\nshow) echo 'Powered: yes' ;;\n"
+	       "devices) echo 'Device AA:BB:CC:DD:EE:FF Shokz'; echo 'Device 11:22:33:44:55:66 JBL' ;;\nesac");
+	script("hcitool", "echo '> ACL 11:22:33:44:55:66 handle 1 state 1 lm MASTER'");
+
+	l = look_past(0);
+	ck(l->state == BT_NO_ADAPTER && l->n == 0, "no adapter: answered, and no program run");
+	mkdir(adapter, 0755);
+	c = l->count;
+	for (i = 0; i < 20; i++) l = btlook_now(0, 0, true);
+	ck(l->count == c, "a program that does not answer leaves the last answer");
+	touch(in_job("gate"));
+	l = look_past(c);
+	ck(l->all && l->state == BT_READY && l->n == 2, "then both headsets");
+	ck(l->n == 2 && !l->dev[0].connected && l->dev[1].connected, "and the one connected");
+
+	c = l->count;
+	unlink(in_job("gate"));
+	btlook_now(0, 0, true);
+	btlook_again(false);
+	ck(btlook_now(0, 0, true)->n == 2, "given up, the last answer stays");
+	btlook_again(true);
+	ck(btlook_now(0, 0, true)->count == 0, "and with a turn there is none");
+	touch(in_job("gate"));
+	ck(look_past(0)->n == 2, "the next look answers");
+
+	script("bluetoothctl", "exit 1");
+	c = btlook_now(0, 0, true)->count;
+	btlook_again(false);
+	l = look_past(c);
+	ck(l->state == BT_NO_ADAPTER && l->n == 0, "a BlueZ that fails is no adapter");
+}
+
+static void off_the_loop(const char *argv0)
+{
+	char cmd[96];
+
+	snprintf(jobroot, sizeof jobroot, "/tmp/zyperos-bt-job-XXXXXX");
+	if (!realpath(argv0, self) || !mkdtemp(jobroot)) { ck(false, "a scratch folder for the jobs"); return; }
+	jobs();
+	looks();
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", jobroot);
+	system(cmd);
+}
+
+int main(int argc, char *argv[])
+{
+	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) {
+		alarm(120);
+		return btjob_main(argc, argv, fake_work);
+	}
+	setvbuf(stdout, NULL, _IOLBF, 0);   /* the last line said, if the alarm ends it */
+	alarm(120);
 	addresses();
 	device_lines();
 	connections();
@@ -392,6 +618,7 @@ int main(void)
 	footers_are_legends();
 	sweep();
 	hold();
+	off_the_loop(argv[0]);
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }
 	printf("\nok: addresses are validated and names are only ever data\n");
 	return 0;

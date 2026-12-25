@@ -22,6 +22,7 @@ typedef struct {
 	int       top;         /* first device shown, for a list that scrolls */
 	bt_state  state;
 	bool      scanning;
+	const char *busy;      /* what a job does now; NULL when none runs */
 	char      note[96];    /* what just happened; empty for the key legend */
 	char      vals[BT_MAX][32];
 } bt_ui;
@@ -31,7 +32,7 @@ typedef struct {
 int bt_menu_build(const bt_ui *u, menu_row *out, int max, int visible);
 
 /* The footer text for the current cursor: what just happened if anything did,
- * otherwise what the buttons do HERE. A pairs a device that is only in range
+ * what a job does while one runs, otherwise what the buttons do HERE. A pairs a device that is only in range
  * and connects one already bonded, and X has nothing to forget until it is -
  * so a fixed legend would be wrong two rows out of three. */
 const char *bt_menu_footer(const bt_ui *u);

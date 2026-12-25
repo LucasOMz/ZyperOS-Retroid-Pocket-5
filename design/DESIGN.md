@@ -1753,6 +1753,12 @@ Headset**, "Forget WH-1000XM4? Pair it again to use it.", Cancel and
 at once until 1.1.0; my call, 2026-11-23, after the confirm panels lab
 listed it: it asks as Wi-Fi's does.)*
 
+**The Bluetooth screen never stops.** Turning Bluetooth on or off, pairing,
+connecting, disconnecting and forgetting go on beside the launcher
+(src/btjob.h) while the screen draws: the line under the list says which
+("Connecting..."), and its end after it, as before. One at a time: A, X and Y
+play **deny** meanwhile, B and MENU leave, and what was begun goes on.
+
 **A headset's sound follows the Bluetooth screen.** A headset connected
 there takes the sound at once, MP4's and a game's, whether Bluetooth was on
 at the start or turned on there: the loop that keeps a remembered headset
