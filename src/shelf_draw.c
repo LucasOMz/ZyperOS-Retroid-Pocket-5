@@ -37,6 +37,7 @@
 #include "panel.h"
 #include "menumotion.h"
 #include "place.h"
+#include "startwrites.h"
 #include "powerscreens.h"
 #include "rahash.h"
 #include "shelfbuild.h"
@@ -2730,6 +2731,15 @@ void power_off_with(app *a, void (*anim)(app *a))
 	/* A File Transfer behind the shelf, and its hotspot, go with it */
 	xs_end();
 	snap_off();
+	/* The start's own writes first (src/startwrites.h): what follows writes
+	 * the same record, row and note again, and must come after them. Done
+	 * long before, but for a power-off in a start's first moments on a card
+	 * that answers late */
+	{
+		unsigned w = startwrites_wait_all();
+
+		if (w >= 500) fprintf(stderr, "power: waited %u ms for the start's writes to reach the card\n", w);
+	}
 	remember_place(a);
 	book_keep(true);
 	/* The battery's use since its last charge, for the next start's time

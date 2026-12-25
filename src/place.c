@@ -6,6 +6,9 @@
 #include "homesys.h"
 #include "platform.h"
 #include "shelfbuild.h"
+#include "startwrites.h"
+
+#include <pthread.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -45,6 +48,15 @@ static void playing_path(char *out, size_t n)
 	snprintf(out, n, "%s/.playing", P_ROOT);
 }
 
+/* A stale record that the start found is removed after the first frame
+ * (src/startwrites.h), by another thread. The record's file has one lock, so
+ * that removal and a new record never cross: a game started meanwhile writes
+ * its own record, and the stale one's removal is then called off, not run on
+ * the new file. */
+static pthread_mutex_t g_rec = PTHREAD_MUTEX_INITIALIZER;
+static bool g_stale;      /* a stale record waits to be removed */
+static bool g_starting;   /* inside the start's look at the record (playing_restore) */
+
 void playing_set(app *a)
 {
 	char p[CFG_STR * 2];
@@ -54,13 +66,16 @@ void playing_set(app *a)
 
 	if (v->list.count == 0) return;
 	playing_path(p, sizeof p);
+	pthread_mutex_lock(&g_rec);
+	g_stale = false;
 	f = atomic_open(p, 0644);
-	if (!f) return;
+	if (!f) { pthread_mutex_unlock(&g_rec); return; }
 	/* The GAME's system, not the shelf's - launching from Favorites otherwise
 	 * records a system that does not own the ROM, exactly as the launch path
 	 * itself had to learn. */
 	fprintf(f, "%s\n%s\n", a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
 	atomic_commit(f, p);
+	pthread_mutex_unlock(&g_rec);
 }
 
 /* The third line, "off": the power-off was asked for (playing_mark_clean).
@@ -86,7 +101,41 @@ void playing_clear(void)
 	char p[CFG_STR * 2];
 
 	playing_path(p, sizeof p);
+	pthread_mutex_lock(&g_rec);
+	g_stale = false;
 	remove(p);
+	pthread_mutex_unlock(&g_rec);
+}
+
+/* The stale record's removal, on the start's list: nothing if a game wrote
+ * its own record since, or the record was cleared */
+static void stale_go(void)
+{
+	char p[CFG_STR * 2];
+
+	playing_path(p, sizeof p);
+	pthread_mutex_lock(&g_rec);
+	if (g_stale) {
+		g_stale = false;
+		remove(p);
+	}
+	pthread_mutex_unlock(&g_rec);
+}
+
+void playing_clear_later(void)
+{
+	pthread_mutex_lock(&g_rec);
+	g_stale = true;
+	pthread_mutex_unlock(&g_rec);
+	startwrites_add("the stale playing record", stale_go);
+}
+
+/* A record the look found stale: in the start it goes after the first frame,
+ * later (the second card's games are in) at once */
+static void record_stale(void)
+{
+	if (g_starting) playing_clear_later();
+	else playing_clear();
 }
 
 /* A game of a system off the home (app.parked) has no shelf of its own to
@@ -152,9 +201,9 @@ static bool restore_record(app *a, bool may_wait)
 	if (fgets(file, sizeof file, f)) file[strcspn(file, "\r\n")] = 0;
 	if (fgets(off, sizeof off, f)) off[strcspn(off, "\r\n")] = 0;
 	fclose(f);
-	if (!tag[0] || !file[0]) { playing_clear(); return false; }
+	if (!tag[0] || !file[0]) { record_stale(); return false; }
 	/* Not powered off on purpose: a crash or a power cut. The home, then */
-	if (strcmp(off, "off") != 0) { playing_clear(); return false; }
+	if (strcmp(off, "off") != 0) { record_stale(); return false; }
 
 	/* The systems off the home too, whose games resume on a group */
 	for (i = 0; i < sys_kept(a); i++) {
@@ -170,12 +219,12 @@ static bool restore_record(app *a, bool may_wait)
 				/* The game is gone from under the state, or the autosave
 				 * never landed. Clear the marker rather than trying every
 				 * boot from here on. */
-				playing_clear();
+				record_stale();
 				return false;
 			}
 			if (i >= a->sys.count) {
 				if (resume_on_group(a, i, file)) return true;
-				playing_clear();      /* on no shelf of the home */
+				record_stale();      /* on no shelf of the home */
 				return false;
 			}
 			a->sys_cursor = i;
@@ -193,14 +242,19 @@ static bool restore_record(app *a, bool may_wait)
 		        tag, file);
 		return false;
 	}
-	playing_clear();                  /* the ROM or its system is no longer here */
+	record_stale();                  /* the ROM or its system is no longer here */
 	return false;
 }
 
 bool playing_restore(app *a)
 {
+	bool r;
+
 	g_wait.on = false;
-	return restore_record(a, plat_card_slots() > 1);
+	g_starting = true;
+	r = restore_record(a, plat_card_slots() > 1);
+	g_starting = false;
+	return r;
 }
 
 bool playing_waits(char *tag, size_t tn, char *file, size_t fn)

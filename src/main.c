@@ -199,6 +199,7 @@
 #include "bt_screen.h"
 #include "panel.h"
 #include "place.h"
+#include "startwrites.h"
 #include "pminstall.h"
 #include "portload.h"
 #include "loadstate.h"
@@ -253,6 +254,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <math.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -286,8 +288,23 @@ bool g_port_waiting;
  * grew out of, the phase everyone assumed was expensive turned out to be 8%
  * of startup -- which is only knowable by measuring. */
 unsigned t_boot0;
+/* A step that took half a second or more is named, in a line of its own: the
+ * start waits for the card, and a card can take seconds for one small read
+ * or write (the Board's 409). The marks alone left a gap of 18 s with no
+ * name in it. t_step is a mark with no line of its own: it only names a slow
+ * step, for the many small steps between two marks. */
+#define T_SLOW_MS 500u
+static unsigned t_last;
+static void t_step(const char *what)
+{
+	unsigned now = plat_now_ms(), from = t_last ? t_last : t_boot0;
+
+	if (now - from >= T_SLOW_MS) fprintf(stderr, "boot: slow: %s took %u ms\n", what, now - from);
+	t_last = now;
+}
 static void t_mark(const char *what)
 {
+	t_step(what);
 	fprintf(stderr, "boot: %-14s %5u ms\n", what, plat_now_ms() - t_boot0);
 }
 
@@ -4283,6 +4300,11 @@ static const char *usb_kept_path(void)
 	return p;
 }
 
+static void usb_kept_remove(void)
+{
+	remove(usb_kept_path());
+}
+
 static void usb_auto_load(void)
 {
 	char v[8];
@@ -4315,7 +4337,10 @@ static void usb_auto_load(void)
 	}
 	g_usb_kept = access(usb_kept_path(), F_OK) == 0;
 	if (g_usb_kept) {
-		remove(usb_kept_path());
+		/* The note goes off the card after the first frame
+		 * (src/startwrites.h); the fact is in g_usb_kept. The power-off,
+		 * which writes the note again, waits for the list first */
+		startwrites_add("the accessory's note", usb_kept_remove);
 		fprintf(stderr, "usb: an accessory was powered at the last power-off\n");
 	}
 }
@@ -5480,7 +5505,18 @@ static bool g_up_channel_due;
  * one. Written whole, synced and renamed, and only when it changes: every
  * start asks, and a rewrite at every start is a rename on the card that a
  * power cut soon after can leave half done (db_write_boot_env). */
+static void up_channel_copy_once(void);
+/* From the start's list, on its thread, and from MENU when the player
+ * changes the channel: one at a time, so two never write the same file */
 static void up_channel_copy(void)
+{
+	static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+
+	pthread_mutex_lock(&one);
+	up_channel_copy_once();
+	pthread_mutex_unlock(&one);
+}
+static void up_channel_copy_once(void)
 {
 	char p[512], tmp[520], was[16] = "";
 	const char *now = g_up_test ? "test" : "stable";
@@ -5512,7 +5548,10 @@ static void up_channel_load(bool shot)
 	db_get_str(db_dev(), "update_channel", v, sizeof v, "stable");
 	g_up_test = !strcmp(v, "test");
 	if (g_up_test) fprintf(stderr, "update: channel test\n");
-	if (!shot && up_have()) up_channel_copy();
+	/* The copy for the update program goes after the first frame
+	 * (src/startwrites.h): it can end in a whole sync(), and nothing on
+	 * the home waits for it */
+	if (!shot && up_have()) startwrites_add("the update channel's copy", up_channel_copy);
 }
 
 /* A change looks again at once on the new channel: what the last look
@@ -9651,10 +9690,14 @@ int main(int argc, char *argv[])
 	/* MENU > Clock, which the corner's first frame is drawn in */
 	clock24_load();
 	batt_icon_load();
+	t_step("the clock's and the battery icon's settings");
 	if (!shot_path) usb_auto_load();
+	t_step("the USB port's set-up and its note on the card");
 	/* The battery's use since its last charge, from before the power-off */
 	if (!shot_path) battery_eta_restore();
+	t_step("the battery's kept use");
 	up_channel_load(shot_path != NULL);
+	t_step("the update channel");
 	if (shot_path && shot_st.h24 >= 0) g_clock24 = shot_st.h24;
 	if (shot_path && shot_st.icon >= 0) g_batt_mode = shot_st.icon;
 	a.sys_cursor = 0;
@@ -9665,12 +9708,15 @@ int main(int argc, char *argv[])
 				a.sys_cursor = i;
 				break;
 			}
+	t_step("the startup system");
 	restore_place(&a);
+	t_step("the place on the shelf (.last)");
 	/* After restore_place, so it wins: `.last` says where the shelf was and
 	 * this says what was actually being played. Before the card priming
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	t_step("the game to go back into (its record and its state)");
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));
@@ -9685,14 +9731,17 @@ int main(int argc, char *argv[])
 	if (!access(plat_flag(CTL_HOME_FLAG), F_OK)) {
 		unlink(plat_flag(CTL_HOME_FLAG));
 		a.resume_menu = false;
-		playing_clear();
+		playing_clear_later();
 		a.screen = SCREEN_SYSTEMS;
 		fprintf(stderr, "zyhome: started on the home\n");
 	}
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
+	t_step("the port's and the home's flags");
 	sync_start(&a);
+	t_step("Sync's set-up");
 	mesh_start();
+	t_step("the network services' set-up");
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -10271,6 +10320,9 @@ int main(int argc, char *argv[])
 				if (!last_render) {
 					t_mark("first frame");
 					late_work_first_frame();
+					/* The start's own writes begin now, on a thread of
+					 * their own (src/startwrites.h) */
+					startwrites_go();
 					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();
@@ -10329,6 +10381,10 @@ done:
 	 * runs next, or the handheld goes off, and it never runs in a game */
 	syncd_quit();
 	meshd_quit();
+	/* The start's own writes, if the launcher ends before their thread did
+	 * (it leaves for a port, or it never drew a frame): on the card, and the
+	 * thread over, before anything else of the launcher goes */
+	startwrites_wait_all();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();
