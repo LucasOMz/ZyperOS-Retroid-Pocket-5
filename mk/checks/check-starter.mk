@@ -1,4 +1,5 @@
 CHECKS += check-starter
+#@ handhelds
 #| the free games of a new card (`res/starter`): each has its fields, a cover, a silent clip or the reason for none, a system and a line
 #| in THIRD-PARTY-LICENSES.md, and a notice with the whole text of each of its licenses and, for the
 #| GPL, AGPL and MPL, the source of this version; one `off` line takes a game out; every board's card image has them in root B, and the first start's
