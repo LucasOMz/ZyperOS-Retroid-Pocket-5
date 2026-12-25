@@ -619,7 +619,7 @@ int bt_disconnect_others(const char *keep)
 	bt_mark_connected_now(bonded, n);
 	/* Gone again since it was chosen: letting the others go would leave none */
 	for (i = 0; i < n && strcasecmp(bonded[i].mac, keep); i++) { }
-	if (i == n || !bonded[i].connected) return 0;
+	if (i == n || !bonded[i].connected) return -1;
 	for (i = 0; i < n; i++)
 		if (bonded[i].connected && strcasecmp(bonded[i].mac, keep) &&
 		    bt_disconnect(bonded[i].mac))
@@ -832,7 +832,7 @@ bt_err bt_work(btjob_kind kind, const char *mac, const char *root, const char *u
 		return BT_OK;
 	case BTJOB_OTHERS:
 		*count = bt_disconnect_others(mac);
-		return BT_OK;
+		return *count < 0 ? BT_NO_CONNECT : BT_OK;
 	case BTJOB_NONE:
 		break;
 	}

@@ -35,7 +35,7 @@
 #define BTJOB_ARG  "--bt-job"
 #define BTJOB_FILE "/tmp/zyperos_btjob"
 /* /etc/init.d/bluetooth's: "start" or "stop" and the uptime it began at, in
- * seconds; after a start with no adapter, "failed". A system from before it
+ * seconds; after a start that failed, "failed". A system from before it
  * has none, and then only the jobs are known */
 #define BTJOB_LOCK "/var/run/bluetooth.lock"
 /* The script's longest: three tries at the chip, 21 s each with the power off

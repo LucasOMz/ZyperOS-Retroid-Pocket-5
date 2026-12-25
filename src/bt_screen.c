@@ -56,6 +56,9 @@ void bt_screen(app *a)
 	 * last job ended. Until then no button acts: "Connected" on a headset just
 	 * let go would let it go again */
 	bool sure = false;
+	/* The answer that stood when the page first asked, which is from before it */
+	unsigned stale = 0;
+	bool met = false;
 	bool done = false;
 	int lv = panel_open();
 	float k;
@@ -90,15 +93,19 @@ void bt_screen(app *a)
 			u.state = BT_POWERED_OFF;
 			u.n = 0;
 			look_seen = 0;
+			met = false;
 		} else if (turn != BT_TURN_ON) {
 			/* No adapter, whatever the last answer was */
 			sure = true;
 			u.state = BT_NO_ADAPTER;
 			u.n = 0;
 			look_seen = 0;
+			met = false;
 		} else {
 			const bt_look *l = btlook_now(now, 2000, true);
 
+			if (!met) stale = l->count;
+			met = true;
 			/* Before the page's own first answer: on, as the adapter is
 			 * there, with the headsets MENU's row knew of */
 			if (!l->count || !l->all) u.state = BT_READY;
@@ -110,7 +117,7 @@ void bt_screen(app *a)
 					snprintf(at, sizeof at, "%s", u.dev[sel - 1].mac);
 				look_seen = l->count;
 				if (l->all) u.state = l->state;
-				sure = l->all;
+				sure = l->all && l->count != stale;
 				u.n = l->n;
 				memcpy(u.dev, l->dev, sizeof u.dev);
 				for (i = 0; i < u.n; i++) {

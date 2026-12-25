@@ -131,8 +131,9 @@ const char *bt_ended(long *seen)
 	case BTJOB_OFF:        if (j.err == BT_OK) return T(S_BT_OFF); break;
 	case BTJOB_DISCONNECT: if (j.err == BT_OK) return T(S_BT_DISCONNECTED); break;
 	case BTJOB_FORGET:     if (j.err == BT_OK) return T(S_BT_FORGOTTEN); break;
-	/* The connect before it went well, whatever became of the others */
-	case BTJOB_OTHERS:     return j.count ? T(S_BT_CONNECTED_OTHER_PAIRED) : T(S_BT_CONNECTED);
+	/* The connect before it went well, and the headset is still there */
+	case BTJOB_OTHERS:     if (j.err != BT_OK) break;
+	                       return j.count ? T(S_BT_CONNECTED_OTHER_PAIRED) : T(S_BT_CONNECTED);
 	case BTJOB_PAIR:
 	case BTJOB_CONNECT:    if (j.err == BT_OK) return T(S_BT_CONNECTED); break;
 	case BTJOB_NONE:       break;

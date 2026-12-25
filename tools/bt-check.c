@@ -652,6 +652,9 @@ static void at_boot(void)
 	if ((f = fopen(in_job("lock"), "w"))) { fputs("failed\n", f); fclose(f); }
 	btjob_paths(NULL, NULL, NULL, NULL);
 	ck(bt_turn_now(&why) == BT_TURN_FAILED && why, "a start at boot that ended with no adapter is told");
+	mkdir(in_job("hci0"), 0755);
+	ck(bt_turn_now(&why) == BT_TURN_FAILED && why, "with the adapter there too");
+	rmdir(in_job("hci0"));
 	btjob_told();
 	ck(bt_turn_now(NULL) == BT_TURN_OFF, "once");
 	btjob_paths(NULL, NULL, NULL, NULL);

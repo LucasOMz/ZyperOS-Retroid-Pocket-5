@@ -27,7 +27,7 @@ RUN=/var/run
 # The second waits for the first, then finds everything running. Held until
 # this script and what it waits for end, however they end. In it, for the
 # launcher (src/btjob.h): start or stop and the uptime it began at, and after
-# a start with no adapter, failed. Descriptor 8, closed (8>&-) for the
+# a start that failed, failed. Descriptor 8, closed (8>&-) for the
 # daemons, which outlive this script and would keep it.
 LOCK=$RUN/bluetooth.lock
 STATE=/var/lib/state
@@ -171,7 +171,7 @@ start() {
 	# pause, next and previous for MP4 (they arrive as keys on its AVRCP
 	# keyboard, which nothing else reads), and its own volume. After
 	# bluetoothd, whose restart forgets the player it registers
-	[ -x $BTPLAYER ] && daemon btplayer $BTPLAYER
+	if [ -x $BTPLAYER ]; then daemon btplayer $BTPLAYER; fi
 }
 
 stop() {
@@ -195,7 +195,7 @@ lock() {
 # A start's end, its exit status as it was
 ended() {
 	set -- $?
-	[ -d /sys/class/bluetooth/hci0 ] || echo failed > "$LOCK"
+	[ $1 = 0 ] && [ -d /sys/class/bluetooth/hci0 ] || echo failed > "$LOCK"
 	return $1
 }
 

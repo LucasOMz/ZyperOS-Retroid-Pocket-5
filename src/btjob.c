@@ -217,8 +217,8 @@ static long uptime_s(void)
 }
 
 /* What the system's script does now, whoever started it: BT_TURN_UP or DOWN;
- * BT_TURN_FAILED for one that is past its longest or whose start ended with no
- * adapter, until that was shown; else OFF. The lock goes with its processes,
+ * BT_TURN_FAILED for one that is past its longest or whose start failed,
+ * until that was shown; else OFF. The lock goes with its processes,
  * so a script that was killed leaves none. Ours is given back at once: a
  * script that comes in between waits that long. */
 static bt_turn_state script_now(bt_err *err)
@@ -279,12 +279,11 @@ bt_turn_state bt_turn_now(const char **why)
 		if (why) *why = btjob_why(&j);
 		return BT_TURN_FAILED;
 	}
-	/* The adapter comes with the stack and goes with it (bt_up, bt_down) */
-	if (access(g_adapter, F_OK) == 0 && err != BT_STILL_ON) return BT_TURN_ON;
 	if (script == BT_TURN_FAILED) {
 		if (why) *why = bt_err_text(err);
 		return BT_TURN_FAILED;
 	}
+	/* The adapter comes with the stack and goes with it (bt_up, bt_down) */
 	return access(g_adapter, F_OK) == 0 ? BT_TURN_ON : BT_TURN_OFF;
 }
 

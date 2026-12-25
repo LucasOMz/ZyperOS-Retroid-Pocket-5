@@ -130,7 +130,8 @@ bool bt_up(void);
 void bt_down(void);
 
 bool bt_disconnect(const char *mac);
-/* Disconnect every connected bonded device but `keep`, and return how many.
+/* Disconnect every connected bonded device but `keep`, and return how many;
+ * -1, and none let go, when `keep` is itself not connected any more.
  * For the Bluetooth screen, where connecting a headset means choosing it. */
 int  bt_disconnect_others(const char *keep);
 bool bt_forget(const char *mac);
