@@ -5,10 +5,10 @@
 #include "config.h"
 #include "homesys.h"
 #include "platform.h"
+#include "playrec.h"
 #include "shelfbuild.h"
 #include "startwrites.h"
 
-#include <pthread.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -48,13 +48,8 @@ static void playing_path(char *out, size_t n)
 	snprintf(out, n, "%s/.playing", P_ROOT);
 }
 
-/* A stale record that the start found is removed after the first frame
- * (src/startwrites.h), by another thread. The record's file has one lock, so
- * that removal and a new record never cross: a game started meanwhile writes
- * its own record, and the stale one's removal is then called off, not run on
- * the new file. */
-static pthread_mutex_t g_rec = PTHREAD_MUTEX_INITIALIZER;
-static bool g_stale;      /* a stale record waits to be removed */
+/* The record's file is written and removed under one lock, with the removal
+ * that a start asks for after its first frame (src/playrec.h) */
 static bool g_starting;   /* inside the start's look at the record (playing_restore) */
 
 void playing_set(app *a)
@@ -62,20 +57,13 @@ void playing_set(app *a)
 	char p[CFG_STR * 2];
 	sysview *v = &a->view[a->sys_cursor];
 	int o = shelf_owner(a, a->sys_cursor, v->cursor);
-	FILE *f;
 
 	if (v->list.count == 0) return;
 	playing_path(p, sizeof p);
-	pthread_mutex_lock(&g_rec);
-	g_stale = false;
-	f = atomic_open(p, 0644);
-	if (!f) { pthread_mutex_unlock(&g_rec); return; }
 	/* The GAME's system, not the shelf's - launching from Favorites otherwise
 	 * records a system that does not own the ROM, exactly as the launch path
 	 * itself had to learn. */
-	fprintf(f, "%s\n%s\n", a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
-	atomic_commit(f, p);
-	pthread_mutex_unlock(&g_rec);
+	playrec_write(p, a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
 }
 
 /* The third line, "off": the power-off was asked for (playing_mark_clean).
@@ -85,15 +73,9 @@ void playing_set(app *a)
 void playing_mark_clean(void)
 {
 	char p[CFG_STR * 2];
-	FILE *f;
 
 	playing_path(p, sizeof p);
-	if (access(p, F_OK) != 0) return;
-	if (!(f = fopen(p, "a"))) return;
-	fputs("off\n", f);
-	fflush(f);
-	fsync(fileno(f));
-	fclose(f);
+	playrec_mark_clean(p);
 }
 
 void playing_clear(void)
@@ -101,33 +83,16 @@ void playing_clear(void)
 	char p[CFG_STR * 2];
 
 	playing_path(p, sizeof p);
-	pthread_mutex_lock(&g_rec);
-	g_stale = false;
-	remove(p);
-	pthread_mutex_unlock(&g_rec);
-}
-
-/* The stale record's removal, on the start's list: nothing if a game wrote
- * its own record since, or the record was cleared */
-static void stale_go(void)
-{
-	char p[CFG_STR * 2];
-
-	playing_path(p, sizeof p);
-	pthread_mutex_lock(&g_rec);
-	if (g_stale) {
-		g_stale = false;
-		remove(p);
-	}
-	pthread_mutex_unlock(&g_rec);
+	playrec_clear(p);
 }
 
 void playing_clear_later(void)
 {
-	pthread_mutex_lock(&g_rec);
-	g_stale = true;
-	pthread_mutex_unlock(&g_rec);
-	startwrites_add("the stale playing record", stale_go);
+	char p[CFG_STR * 2];
+
+	playing_path(p, sizeof p);
+	playrec_stale(p);
+	if (playrec_stale_waits()) startwrites_add("the stale playing record", playrec_stale_go);
 }
 
 /* A record the look found stale: in the start it goes after the first frame,

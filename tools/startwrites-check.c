@@ -1,6 +1,7 @@
 /* The start's writes, after the first frame (src/startwrites.h): each case in a process of its own, since the
  * list is one a launcher. A "slow card" is a write that waits on a gate the test opens. */
 #include "../src/startwrites.h"
+#include "../src/playrec.h"
 
 #include <pthread.h>
 #include <signal.h>
@@ -100,9 +101,100 @@ static int c_late(void)
 	return 0;
 }
 
+/* The "playing" record's file (src/playrec.h): a removal that waits never touches a record written after it */
+static char rec[256];
+static int rec_is(const char *want)
+{
+	char got[256] = "";
+	FILE *f = fopen(rec, "r");
+	size_t n;
+
+	if (!f) return want == NULL;
+	n = fread(got, 1, sizeof got - 1, f);
+	got[n] = 0;
+	fclose(f);
+	return want && !strcmp(got, want);
+}
+static void rec_put(const char *text)
+{
+	FILE *f = fopen(rec, "w");
+
+	if (f) { fputs(text, f); fclose(f); }
+}
+static void rec_dir(void)
+{
+	char dir[] = "/tmp/playrec-check.XXXXXX";
+
+	if (!mkdtemp(dir)) _exit(90);
+	snprintf(rec, sizeof rec, "%s/.playing", dir);
+}
+
+/* A stale record's removal waits; a game starts; the list runs: the record is the game's */
+static int c_rec_new(void)
+{
+	rec_dir();
+	rec_put("GBA\nold.gba\n");
+	playrec_stale(rec);
+	if (!playrec_stale_waits() || !rec_is("GBA\nold.gba\n")) return 1;   /* not removed yet */
+	startwrites_add("the stale playing record", playrec_stale_go);
+	if (!playrec_write(rec, "NES", "new.nes")) return 2;
+	if (playrec_stale_waits()) return 3;                                  /* called off */
+	startwrites_wait_all();
+	return rec_is("NES\nnew.nes\n") ? 0 : 4;
+}
+
+/* ...with no game started, the list removes it */
+static int c_rec_gone(void)
+{
+	rec_dir();
+	rec_put("GBA\nold.gba\n");
+	playrec_stale(rec);
+	startwrites_add("the stale playing record", playrec_stale_go);
+	startwrites_go();
+	startwrites_wait_all();
+	return rec_is(NULL) && !playrec_stale_waits() ? 0 : 1;
+}
+
+/* ...and a power-off before the list ran (the charging screen's path) never marks the stale record "off" */
+static int c_rec_mark(void)
+{
+	rec_dir();
+	rec_put("GBA\nold.gba\n");
+	playrec_stale(rec);
+	startwrites_add("the stale playing record", playrec_stale_go);
+	playrec_mark_clean(rec);
+	if (!rec_is(NULL)) return 1;                 /* gone, not marked */
+	startwrites_wait_all();
+	if (!rec_is(NULL)) return 2;
+	/* A record that is not stale is marked as ever, and no record makes none */
+	playrec_mark_clean(rec);
+	if (!rec_is(NULL)) return 3;
+	playrec_write(rec, "NES", "new.nes");
+	playrec_mark_clean(rec);
+	return rec_is("NES\nnew.nes\noff\n") ? 0 : 4;
+}
+
+/* A plain removal calls the waiting one off too: a record written after it stays */
+static int c_rec_clear(void)
+{
+	rec_dir();
+	rec_put("GBA\nold.gba\n");
+	playrec_stale(rec);
+	startwrites_add("the stale playing record", playrec_stale_go);
+	playrec_clear(rec);
+	if (!rec_is(NULL) || playrec_stale_waits()) return 1;
+	playrec_write(rec, "NES", "new.nes");
+	startwrites_wait_all();
+	return rec_is("NES\nnew.nes\n") ? 0 : 2;
+}
+
 int main(void)
 {
 	static const struct { const char *what; int (*f)(void); } cases[] = {
+		{ "a stale record's removal waits, a game starts, the list runs: the record is the game's", c_rec_new },
+		{ "a stale record's removal with no game started: the list removes it", c_rec_gone },
+		{ "a power-off before the list ran removes a stale record and never marks it off", c_rec_mark },
+		{ "a plain removal calls the waiting one off: a record written after it stays", c_rec_clear },
 		{ "nothing before the first frame, then all in order on another thread, once", c_order },
 		{ "a write the card answers late does not hold the caller, and the order holds", c_slow },
 		{ "an end or a power-off before any first frame still writes the list", c_no_frame },
