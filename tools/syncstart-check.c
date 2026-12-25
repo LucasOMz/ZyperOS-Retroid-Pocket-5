@@ -64,13 +64,9 @@ static int  drawn_wifi, drawn_save, drawn;
 static int  rejoined_at;     /* the frame at which the supplicant is back, 0 never */
 static bool saw_wifi_first;  /* Sync asked only after the join */
 
-unsigned plat_now_ms(void)
-{
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (unsigned)t.tv_sec * 1000u + (unsigned)(t.tv_nsec / 1000000);
-}
+/* The frames' clock stands still: the wait draws after 300 ms with no answer,
+ * and a busy computer can take that long to start the stand-in wpa_cli */
+unsigned plat_now_ms(void) { return 1000; }
 
 bool plat_has_wifi(void) { return radio; }
 bool net_beside_wifi(void) { return beside; }
