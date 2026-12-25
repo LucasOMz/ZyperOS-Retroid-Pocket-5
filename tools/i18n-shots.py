@@ -606,6 +606,7 @@ EXTRA = {
     # About's hold (L2 and R2) turning it off again: its message
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     "empty-ways": ("empty", "", ["--ways", "none,brick"]),
+    "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
     # MENU > Scraper's page (DESIGN.md 11.19): the plan with videos off, on
     # for three systems and for one (the plurals' one), Systems with a long
     # name in focus too, Videos for, Settings, the run, done (and with one
@@ -690,7 +691,8 @@ EXTRA = {
     "downloads-no-games": ("demo", "PS1", ["--downloads", "28"]),
     # A game's Cover and Video (DESIGN.md 11.34) in every state, a tile of
     # each kind and region focused, Delete's question and the message of a
-    # download that did not come; and the details row's other value
+    # download that did not come, or of a cover the card did not take; and
+    # the details row's other value
     "info-art": ("demo", "PS1", ["--screen", "games", "--info", "--info-art"]),
     "media-fetching": ("demo", "PS1", ["--screen", "games", "--media", "fetching", "--media-art", "{card}/media-art"]),
     "media-offline": ("demo", "PS1", ["--screen", "games", "--media", "offline", "--media-art", "{card}/media-art"]),
@@ -699,6 +701,7 @@ EXTRA = {
     "media-videoget": ("demo", "PS1", ["--screen", "games", "--media", "videoget", "--media-art", "{card}/media-art"]),
     "media-delete": ("demo", "PS1", ["--screen", "games", "--media", "delete", "--media-art", "{card}/media-art"]),
     "media-failed": ("demo", "PS1", ["--screen", "games", "--media", "failed", "--media-art", "{card}/media-art"]),
+    "media-unchanged": ("demo", "PS1", ["--screen", "games", "--media", "unchanged", "--media-art", "{card}/media-art"]),
     "media-novideo": ("demo", "PS1", ["--screen", "games", "--media", "novideo", "--media-art", "{card}/media-art"]),
     "media-tile-1": ("demo", "PS1", ["--screen", "games", "--media", "page", "1", "--media-art", "{card}/media-art"]),
     "media-tile-2": ("demo", "PS1", ["--screen", "games", "--media", "page", "2", "--media-art", "{card}/media-art"]),
@@ -807,6 +810,8 @@ for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "
     EXTRA.setdefault("steps-%s-nobrowser-noname" % _way, ("demo", "PS1", ["--hare-steps", _way, "nobrowser", "noname"]))
     # the way in with a long address, for the fit (DESIGN.md 11.35)
     EXTRA.setdefault("steps-%s-longaddr" % _way, ("demo", "PS1", ["--hare-steps", _way, "browser", "--hare-addr", "192.168.100.200"]))
+# and the address for the player's other networks, while Private Network is up
+EXTRA.setdefault("steps-wifi-browser-away", ("demo", "PS1", ["--hare-steps", "wifi", "browser", "--hare-away", "100.124.255.248"]))
 # the line about which cable under the cable's loading bar, on a port that is
 # a host until File Transfer holds it (src/usbport.h, cable_hint)
 EXTRA.setdefault("steps-usb-cable-note", ("demo", "PS1", ["--hare-cable-note", "--hare-steps", "usb", "taking"]))
@@ -842,7 +847,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "mesh-sign-out", "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
@@ -871,6 +876,18 @@ for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", 
            "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
+# Private Network (DESIGN.md 11.88, src/mesh_screen.h): before a sign-in
+# (and signed out from elsewhere, and refused), with no network, the code, a
+# token that is none, the wait (and the service not answering), joined, what
+# went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
+# same addresses, the sign-in ended, one device's details and this one's, what X has where it failed, signed out; and
+# MENU's row in each of its states
+for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
+           "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out"):
+    EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
+for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
+    EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with
 # one game and with its games at the card's top; its pop-ups; a game of it
 # grey while it is out (A's word, the List's grey row) and its details' Card
@@ -902,7 +919,8 @@ for _k in ("available", "ready", "drive", "room"):
 # and About ZyperOS's Last Restart row, from the card's copy said yesterday
 EXTRA.setdefault("lastboot-start", ("demo", "PS1", ["--lastboot", "stage=L1;reason=W;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-froze", ("demo", "PS1", ["--lastboot", "stage=H;reason=P;kernel_time=18342.5"]))
-EXTRA.setdefault("lastboot-wifi", ("demo", "PS1", ["--lastboot", "stage=H;reason=W;wifi=usb;kernel_time=4.9"]))
+EXTRA.setdefault("lastboot-reset", ("demo", "PS1", ["--lastboot", "stage=L1;reason=E;kernel_time=118.4"]))
+EXTRA.setdefault("lastboot-wifi", ("demo", "PS1", ["--lastboot", "stage=H;reason=E;wifi=usb;kernel_time=4.9"]))
 EXTRA.setdefault("lastboot-crash", ("demo", "PS1", ["--lastboot", "stage=H;reason=C"]))
 EXTRA.setdefault("about-0-restart", ("demo", "PS1", ["--about", "0"]))
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
@@ -1754,6 +1772,10 @@ SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
 # A zip whose game Diatom cannot unpack (DESIGN.md 11.63): its message
 EXTRA.setdefault("launch-zip-method", ("demo", "SFC", ["--screen", "games", "--zip-said"]))
 EXTRA.setdefault("launch-game-damaged", ("demo", "SFC", ["--screen", "games", "--zip-damaged"]))
+# A game that ended by itself as it was played: its message on the shelf
+EXTRA.setdefault("launch-game-stopped", ("demo", "SFC", ["--screen", "games", "--game-stopped"]))
+# ZyperOS's own files damaged on the card: its message, up to five lines
+EXTRA.setdefault("launch-card-damaged", ("demo", "SFC", ["--screen", "games", "--card-damaged"]))
 # Two cores on the Game Boy shelves (DESIGN.md 11.62): the GB shelf's menu
 # on Core, and a game's details with its Core fact
 EXTRA.setdefault("system-menu-core-gb", ("demo", "GB", ["--screen", "games", "--menu", "Core"]))

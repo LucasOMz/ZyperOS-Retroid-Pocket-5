@@ -481,6 +481,10 @@ int bottom_menu_run(app *a, bottom_run *b, bool rise)
 			if (b->rows) b->rows(b);
 			b->under(a, b->under_ctx);
 			ds_bottom_menu_draw(a->r, &b->m, anim_now());
+#ifdef ZYPEROS_DESK
+			/* In front for tools/desk's `state`, not the page just drawn under it */
+			desk_note_focus(b->m.title ? b->m.title : "", b->m.sel, b->m.row[b->m.sel].word ? b->m.row[b->m.sel].word : "");
+#endif
 			plat_draw_osd(a->r);
 			plat_present();
 			due = now + 1000;

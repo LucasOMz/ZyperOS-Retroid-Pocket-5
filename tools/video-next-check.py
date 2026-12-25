@@ -8,7 +8,7 @@ A show of four episodes: the second was left at 1:40, the third has a place
 past its end (a longer file had its name), and the fourth does not open. A on
 the fourth says so and is the show's page again, its place kept and nothing
 marked watched. At the first's end the second comes by itself, from 1:40, and
-says so. R1 to the third, whose place is no last minute, marks nothing. R1 to
+says so. MENU in its Episodes closes them alone, and Down opens them again. R1 to the third, whose place is no last minute, marks nothing. R1 to
 the fourth stops there and says so: no other episode is started in its place.
 
 Every wait is for an event, never a time. build-native/zyperos must be built
@@ -195,6 +195,27 @@ def run(desk, tmp, card):
                 ok = waited(lambda: drawn('From 1:40') and drawn('Start Over'), 'and says from where')
                 taken()
             check(ok and row(f'video.{TWO}') == '100.0', f'its place stays ({row(f"video.{TWO}")!r})')
+
+            # The season's episodes, opened on the second, which plays. The
+            # panel is where the cursor is said, so a step in it tells one
+            # that is open from one that closed as it came
+            def at(cursor):
+                return lambda: walk.ask(dsock, 'state').get('cursor') == cursor
+
+            if ok:
+                key('down')
+                ok = waited(lambda: walk.ask(dsock, 'state').get('focus', '').endswith('The Rope Locker'), 'Down: its episodes')
+            if ok:
+                key('menu')
+                taken()
+                key('down')
+                taken()
+                key('down')
+                ok = waited(at(2), 'MENU, Down, and Down again: one row on')
+            check(ok, 'MENU in the episodes closes them alone, and Down opens them again')
+            if ok:
+                key('b')
+                taken()
 
             # The third: a place that is another, longer file's
             if ok:

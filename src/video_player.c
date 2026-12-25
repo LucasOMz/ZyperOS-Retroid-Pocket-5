@@ -394,7 +394,7 @@ static void vsubs_run(app *a, void (*under)(app *a, void *ctx))
 	c.under = under;
 	c.st = (menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a), .backdrop = vsubs_backdrop,
 	                     .sound = c.sound, .choices = c.choice, .start_sel = vidsubs_on() + 1 };
-	menu_run(a, &c.st, vsubs_build, vsubs_key, &c);
+	mp4_panel_run(a, &c.st, vsubs_build, vsubs_key, &c);
 }
 
 void vplay_subs(app *a, void (*under)(app *a, void *ctx))
@@ -554,7 +554,7 @@ void vplay_episodes(app *a, void (*under)(app *a, void *ctx))
 	if (!veps_open(&c, MENU_RUN_ROWS)) return;
 	c.st = (menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a), .backdrop = veps_backdrop,
 	                     .start_sel = c.now - c.from };
-	menu_run(a, &c.st, veps_build, veps_key, &c);
+	mp4_panel_run(a, &c.st, veps_build, veps_key, &c);
 	free(c.row);
 	/* A card read again under it has other tracks */
 	if (c.picked >= 0 && c.gen == g_mp4_gen && a->running && !g_mp4_gone) video_play(c.picked);

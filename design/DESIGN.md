@@ -586,6 +586,9 @@ its own says why beside it.
 | **scale-knob** | 32 | the value's knob, across |
 | **scale-mark** | 8 | a mark under the track at an end or a half |
 | **scale-zero** | 12 | zero's mark, through the track and this much past it |
+| **mesh-tile-w** | 208 | a device's tile: four and their gaps between a page's two edges, or the more a wider page gives |
+| **mesh-tile-h** | 296 | its height |
+| **mesh-art-h** | 176 | its picture's part of it, from its top |
 | **scale-min-w** | 192 | the least a bar is, so the words beside it stay at most about 313 units |
 | **tile-w** | 272 | a tile, three in a row |
 | **tile-w-wide** | 408 | a tile, two in a row or the grid's |
@@ -1906,8 +1909,10 @@ caption: it is OK everywhere.
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
-and the field as wide as the keys, so their edges line up. Every place in it
-is on the grid of 8 (5):
+and the field as wide as the keys, so their edges line up. A heading that
+would come nearer than half that padding to the panel's edge (a network's
+name, the Link Cable's code for a long name) takes the next text size down:
+**menu**, then **meta**. Every place in it is on the grid of 8 (5):
 
 | Part | Units |
 |---|---|
@@ -3045,6 +3050,16 @@ it has priority for direct volume or brightness feedback.
   driver cannot say. On but not connected (no network, or one joined with no
   address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
   4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
+- **Private Network**, 30 wide, directly left of the fan and right of the
+  headphones, while it is on (11.88): three devices, discs of radius 4.75,
+  each joined to both others by a 3-unit line. In **text-soft** connected; in
+  **track**, as the fan's unlit arcs, while it connects and while it waits
+  for the battery or to cool down; in **warning** when it could not connect,
+  the sign-in ended or the Wi-Fi has its addresses, as Sync's arrows after a
+  cut. None when it is off or signed out, with no network (the fan says it)
+  and in a game, which stops it. The same mark for every service. Host shot:
+  `--status mesh=on`, `mesh=wait` or `mesh=lost`. *(My pick of three,
+  2026-12-23, over a key and a shield; left of the fan.)*
 - **Online through a phone**, 38 wide, right of the fan, on the Pixel 2
   while the route out to the internet with the lowest metric is a phone's
   USB tethering (11.36; `net_via_phone`, phonelink_way_out's own reading of
@@ -3057,7 +3072,7 @@ it has priority for direct volume or brightness feedback.
   tethering lab, 2026-11-30, for #481: an icon next to the battery.)*
 - **Bluetooth**, 20 wide: the rune, a 4-unit stroke in **text-soft**, on the
   Brick while a headset is connected.
-- **Headphones**, 30 wide, between the rune and the fan, while a cable is in
+- **Headphones**, 30 wide, after the rune, while a cable is in
   the jack (the codec's SW_HEADPHONE_INSERT): a headband of radius 11.25, a
   4-unit stroke as the rune's, its ends inside two cups 7.5 by 12.5, in
   **text-soft** (2026-11-09). Audio Channels' Auto plays stereo there.
@@ -4172,9 +4187,14 @@ It follows the port, live: on the Pixel 2 the cable and the USB Wi-Fi adapter
 share it, so the way that cannot start now has its name, mark and steps in
 **text-dim**, its button plain, and one line at the card's foot saying why in
 **text-soft** ("Unplug the Wi-Fi adapter." / "Plug in the Wi-Fi adapter
-first."); its button plays **deny**. The Brick's words are its own (a cable
-that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
-itself.
+first."); its button plays **deny**. On a port that powers accessories only on
+demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
+five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
+Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
+its foot reads "Turn USB Accessories on first." while USB Accessories is off
+and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
+own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
+it moves by itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4183,7 +4203,7 @@ the **ground** (65%) on **move**, Zyper hops and pants (8.3) at the middle,
 the tutorial's lime check pops on **zyper-pop**, his bubble says "12
 games!", and with the **reward** sound it holds **tour-reward** and leaves
 on **fade-out**. Any button ends it early. Host shots: `--ways
-usb|wifi|both|none[,brick]` on a card with no games, and `--cheer MS` over a
+usb|wifi|both|none[,brick|demand[,host]]` on a card with no games, and `--cheer MS` over a
 home. *(My picks in the empty home lab,
 2026-11-06: Two cards, with the USB
 trident; Follow the port; Zyper cheers first.)*
@@ -4929,9 +4949,26 @@ say so, green for the R36S-V21, mine). The choices' names are the tree's
 words by Theme's accent names (3.5): Green or Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
-colour is one. The clone boards' light, one red LED on their own trees,
-names no colours: no Color row there, and the gauge keeps it dark at rest
-whatever a card carried over says.
+colour is one. A clone board whose lights are not known names nothing:
+no Color row there, and the gauge keeps it dark at rest whatever a card
+carried over says.
+
+**Off, where the light can go dark** (2026-12-21). Some clone boards have a
+red and a blue LED, each on a line of its own, or one LED that is lit or
+dark, so their light can show nothing at rest, as the genuine R36S's cannot.
+Such a board's tree says so beside the colours (`led-goes-dark`), and Color
+has Off as its last choice. It ships with its low colour at rest: Blue on a
+board with both, then Red, then Off; Blue and Off where only the blue is
+sure; and Off, as its light always was, then Red, where there is red alone.
+Left and Right go round them; A turns two over and opens the list of three
+(9). Off has no dot before it. With Off every part shows as it always does,
+in the colours it has with the low colour at rest, and the light is dark
+when none has anything to say: a low battery's flash is red on dark, the
+charging red, a full battery on the charger the low colour. Kept as
+`one=off`; a gauge from before it reads the word as the low colour. The
+genuine R36S's tree never says it, so there is no Off there, and a card set
+to Off in another board shows its low colour in an R36S, on the page and on
+the light.
 
 - **Charging Bar**, on the cable: the lights held for each full quarter, then
   one more every 400 ms up to all four, and again, in games as on the shelf
@@ -5763,9 +5800,10 @@ its own, `ZYPEROS_SHARED/storage-<serial>.cache` by its filesystem's serial,
 so a card put back opens at once with its own numbers and never another
 card's. Its systems are where the library reads them (src/card2lib.h's
 listing: its `roms/` or `Roms/` folder in any case, else its top; a
-system's own folder while it has games, else its EmulationStation folder
-with the most), whether or not its games are in the library. Its first walk
-is the system card's first walk: Zyper over "Measuring the card".
+system's own folder and its EmulationStation ones, a row for each with
+games, its caption naming it), whether or not its games are in the library.
+Its first walk is the system card's first walk: Zyper over "Measuring the
+card".
 
 Host shots: `--storage main|system|art|states|delete|done|first|music|videos|books|media-delete|videos-delete [ROW]`
 and `--storage-sort size|az|last`, on a stand-in card of 128 GB nearly full;
@@ -6006,13 +6044,19 @@ for Look Closer; libretro's come whole with the answer. They land in RAM and
 are decoded off the frame (src/mediatex.h).
 
 **On the card**, the cover is `.media/<name>.png` as before; Use as Cover
-copies the picture in beside it and renames it over, the one there was
-renamed to `.media/.before/<name>.png` first; Put Back swaps the two. Where
-each came from is kept in the library database (src/artsrc.h), and a Box Art
-run records its covers' too. Delete Game takes Before with the game (11.31),
-Storage counts it as the game's art and as unused art once the game is gone
-(11.32). The video is `.media/<name>.mp4`, downloaded beside it and renamed
-over only once it starts as an MP4 does.
+copies the picture in beside it and renames it over, the one there was renamed
+to `.media/.before/<name>.png` first; Put Back swaps the two. A cover of the
+player's own that is Before stays Before when a second source's is tried, as
+no source has it; what goes then is the source's on the shelf. One that would
+go and may be the player's own is kept as `.media/<name>.png.kept`. A change
+that the card does not take leaves the two as they were, and says "The cover
+was not changed. Check the card and try again." A cover that a power cut left
+between the two (`.png.swap`) is put back as the page opens, never written
+over. Where each came from is kept in the library database (src/artsrc.h), and
+a Box Art run records its covers' too. Delete Game takes Before with the game
+(11.31), Storage counts it as the game's art and as unused art once the game
+is gone (11.32). The video is `.media/<name>.mp4`, downloaded beside it and
+renamed over only once it starts as an MP4 does.
 
 Host shots: `--media page|look|video|videoget|fetching|offline|nothing|after|novideo|delete|failed [TILE]`,
 `--media live` (the real sources for the game under the cursor, over the network, then the page; never in a check),
@@ -6226,7 +6270,10 @@ soon (a cable swapped for an adapter in a second, 2026-11-10). One thing does: a
 powered again at the next start, with no question, when it is the first
 plug and there from the start (usbpower_resume; the handheld cannot see
 what happened while it was off, so a computer put in its place gets the 2 s
-Automatic gives one). And a question that comes by itself, this one or
+Automatic gives one). On a port that is powered only when asked (the G350's
+USB Accessories, Off and On) the port is On again at that start, once, when
+no power comes in, and Off again after 10 s when nothing is on it
+(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself, this one or
 Computer Connected (11.18), came while the player was pressing through the
 menus, and a press meant for them answered it (Discord, 2026-11-11): a
 button that was down as it appeared counts only once let go and pressed
@@ -6797,16 +6844,28 @@ library's rows, so the card still works in the other system.
 - **Folders.** Each system has ES's names for its folder beside ZyperOS's
   (config/systems.cfg, `es` lines: `nds` for Nintendo DS, `megadrive` and
   `md` for Genesis, `pcengine`, `tg16`, `pcenginecd` for TurboGrafx-16, ROGUE
-  OS's as tools/from-rogue.sh copies them). A shelf reads ONE folder: its
-  own while that has a game, else the ES folder with the most games, the
-  first listed on a tie. Every new card has ZyperOS's folders, empty
-  (mk/payload.sh), so a copied ES folder is read; a card set up for ZyperOS
-  reads as it always did. The log names the folder a shelf reads and any it
-  leaves, with its game count. The choice is made when the card is read (a
-  rescan, the check after a start) and kept by the saved library, so a
-  start reads nothing more. States, the library's rows and covers go with
-  the folder read, as they always went with a shelf's folder; the libretro
-  and ScreenScraper tables still know the system by ZyperOS's name.
+  OS's as tools/from-rogue.sh copies them). A shelf shows the games of ALL
+  of them in one list, in its Sort By *(from 1.1.3; before it a shelf read
+  one folder, and a card with games in `cps1`, `cps2` and `cps3` showed the
+  games of one of the three)*. One folder is the shelf's own: the system's
+  while that has a game, else the ES folder with the most games, the first
+  listed on a tie. The others with a game are its siblings, after it in the
+  `es` line's order (src/folderpick.h). The same file in two of them, in any
+  case, is one game: the shelf's own folder's, else the first sibling's.
+  Deleted or renamed, the other takes its place, the card read again behind
+  the shelf; a rename onto a name another of the folders has is refused as
+  one its own folder has is.
+  Every new card has ZyperOS's folders, empty (mk/payload.sh); a card with
+  one folder a system reads as it always did. The log names each folder a
+  shelf reads, with its game count and how many of its games another folder
+  has already. The choice is made when the card is read (a rescan, the check
+  after a start) and kept by the saved library, a row for each folder, so a
+  start reads nothing more. A game's states, cheats, screenshots, library
+  rows, cover and video go with the folder it is in (`game_folder`,
+  src/card2_shelf.h), as they went with a shelf's folder while it read one;
+  the libretro and ScreenScraper tables still know the system by ZyperOS's
+  name. MENU > Downloads and MENU > Storage have one row for the system, with
+  the games and the room of all its folders.
 - **Covers and video snaps.** ZyperOS's own come first (`.media/`). A game
   with none shows ES's: `gamelist.xml`'s `<thumbnail>` (the box, on
   Batocera), `<image>`, then the files ES's scrapers name after the game in
@@ -6901,8 +6960,10 @@ renames. The details page stays open on the game, under its new name.
   Discord: "Ports, Arcade, MAME and Neo Geo are unable to change the game's
   names")*. The same row and keyboard, opened on the name it shows, titled
   **Rename Shown Name**, its quiet line led by a few words in the hints'
-  ink, "file keeps its name", before L1/R1's and MENU's as on every
-  keyboard; once the field is empty, the name it would have back is in it,
+  ink, "file name stays", before L1/R1's and MENU's as on every
+  keyboard, the three a **hints-gap** apart, or as close as a
+  **hints-gap-spread** where the keys' width asks it; once the field is
+  empty, the name it would have back is in it,
   dimmed (a placeholder), so the way back needs no words. START keeps the name typed in
   the library (its own table, `user_titles`), and no file moves: its saves,
   states, cover and play time stay as they are. Any title's characters are
@@ -7259,11 +7320,86 @@ one, and a friend's page cannot follow it to a new one.
 game's own, drawn as pixels, as large as its room takes it: whole device
 pixels unless that leaves it under 85% of the room, then the room itself.
 Held upright, the status and **Picture off** in a bar at the top, the
-picture right under it, and the pad in the rest: the d-pad left, B and A
-right, SELECT and START under them, each control 48 CSS px or more, a
-thumb's, **raised** on **ground** and filled with **accent** while it is
-held, with a 15 ms tick under the finger as it goes down where the browser
-can: Chrome on Android, not on silent. Android's sign-in sheet is a
+picture right under it in an **ink** frame with the panel's lift, SELECT
+and START under the picture, out of the thumbs' way, and the pad low in
+the rest, where the thumbs rest: the d-pad left, B and A right on the
+thumb's arc, A up and out. *(My picks in the Player 2 Page lab,
+2026-12-23: wide areas with a d-pad that follows, one size; and in the
+Player 2 Pixel Pad lab, 2026-12-24, after a try on a real phone: the pad in
+pixel art, Beard on a light page and Ink on a dark one.)*
+
+**A thumb does not look where it lands**, so a touch is not asked to hit a
+drawing (res/web/play/pad.js, plain functions that `check-p2pad` runs with
+no browser). Everything under SELECT and START is the pad: the left half
+steers and the right half is B and A, the nearest one, so no touch there
+does nothing. The d-pad's middle is where it is drawn until the thumb goes
+past its arrows (36% of its width); then the middle comes along, so the
+way back to the other side stays as short as on a real d-pad wherever the
+thumb drifted; its dead middle is 9% of its width, and a direction holds
+15% of an eighth past its edge, so it never flickers. The place between B
+and A is both, a run and a jump with one thumb, and a thumb rolls from one
+to the other with a button held all the way. SELECT and START take only a
+touch that starts on them, and a finger that started elsewhere never
+becomes one. A thumb that leaves the pad holds the one direction it went,
+and its lift, or the system taking the touch (a call, a swipe from the
+screen's edge), lets go of everything.
+
+**The pad is pixel art** (10.1), drawn by the page on a canvas that is the
+screen's own pixels, so a cell is whole device pixels on every phone and
+nothing is blurred: the d-pad 48 cells with the cell of outline round it, B
+and A 28, SELECT and START pills of 34 by 12 with their words on cells, the
+d-pad and each round key in a round well (three cells of well round the
+d-pad, two round a key), the light from the top left (a cell of highlight
+on the upper and left edges, two of shade on the lower and right). One
+grid for all of it, its cell the largest whole number of device pixels
+that fits, 4 CSS px at the most (3 on a 375 or 390 wide phone).
+
+**Its spacings count what is drawn**, every outline and the wells too
+*(my note on the first pictures, 2026-12-24: "check the controller
+spacings")*: nothing drawn meets another thing or the picture; the space
+between the d-pad's well and B's is the space between B's and A's, 8 px or
+more; the d-pad's well stands at the page's margin on the left and A's at
+the same margin on the right; SELECT and START are in the middle of the
+page with the same space over them and under them; and on its side
+SELECT is over the d-pad, START over B and A, B's and A's wells together
+are as wide as the d-pad's, and the picture is in the middle with the same
+space to the pad at each side. Where a phone is small the cell goes down,
+never the space. Two sets of the same
+shapes in Zyper's palette: **Beard**, off-white keys in a cap-grey well, on
+a light page, and **Ink**, ink keys in a grey well with white legends, on a
+dark one. Held, a key is the **accent**, sunk (no highlight, its shade all
+round, its legend in **on-accent**). The d-pad leans to the held side, as a
+real one tips on its pivot *(my note, 2026-12-24: "keep that cool
+inclination animation")*: the held side goes away from the eye and is
+drawn smaller, the other comes nearer and larger, by 26 degrees with the
+eye near, and it slides three cells to the held side, so the lean is plain
+at a phone's size; the d-pad is drawn again on the cells for it, each of the eight directions
+half way and all the way (a diagonal is the lean to one side and then the
+other, so no edge is torn), never a picture turned. It is flat with its arm
+lit at the touch itself, half way 55 ms on and all the way 55 ms after
+that, and it springs back the same way at the lift *(approved as it is,
+its amount, its speed and its corner, 2026-12-24: "player 2 d pad is
+perfect")*. B and A have the same press, straight down *(my question the
+same day: "does the a/b button have the same dynamic vertically?")*: a
+held key is a cell smaller all round and a cell lower, two and two all the
+way, its letter going down with it and the well showing over it. It goes
+down as a real key does *(my word on the first press: "the button should
+go down faster, as in real life, and move a little as you drag your
+finger")*: down a step at the touch itself and all the way 24 ms after,
+quicker than it comes up (45 ms a step); and a key that is down moves with
+the finger that drags on it, by whole cells, 12% of the finger's distance
+from the key's middle and two cells at the most, so it stays in its well.
+B and A under one thumb go down together, each toward the thumb. Each direction lights
+its arm or its two arms, and that side of the well fills with a dithered
+light of the accent, wider than the thumb over it, so the eye sees it at its edge while
+it looks at the game. The bar's switch and the status dot are that art
+too, on cells of 2 CSS px; the bar's words stay Lexend. The art is written
+once, by `design/tools/genpad.py` into `design/pixel/pad`, and the page's
+`art.js` is its export; the accent's two colors are letters there, which
+the page fills. The buttons answer at the touch; only the drawing follows,
+and with Reduce Motion the d-pad stays flat. A 15 ms tick under the
+finger as a button goes down where the browser can: Chrome on Android, not
+on silent. Android's sign-in sheet is a
 WebView in an app without the right to vibrate, so there the call does
 nothing; Safari has no Vibration API, and its one haptic, a switch
 control's, comes on a finished tap, so on the lift. Nothing zooms the page
@@ -7271,12 +7407,21 @@ control's, comes on a finished tap, so on the lift. Nothing zooms the page
 viewport's limits, which the sign-in sheet keeps and Safari drops;
 `touch-action: none` on every element; and play.js's noZoom, which cancels
 Safari's gesture events, a double tap's second tap (never on Picture off)
-and two fingers moving off the pad, and where the limits hold undoes a
-zoom that came anyway by putting them again. On its side, and on a
-computer, the picture takes the whole height
-between the pad's halves. Picture off drops the picture and the pad grows
-into the room, for a friend who watches the handheld. A computer with a
-mouse shows its keys in the bar: the arrows, Z for B, X for A, Shift for
+and two fingers moving with one of them over the pad, and where the limits
+hold undoes a zoom that came anyway by putting them again. On its side,
+and on a computer, the picture takes the whole height between the pad's
+halves, each half 3.6 thumbs wide (170 to 240 px), SELECT and START at the
+top of the halves. Everything stays inside the screen's safe area. Picture
+off drops the picture and B and A grow, for a friend who watches the
+handheld. A state the friend can do nothing in takes the whole page: "The
+game is full", "The host stopped Player 2" and "The game ended" stand
+under Zyper at rest with one line of what happens next ("This page joins
+by itself when a place is free.", "The game plays here again when the host
+starts Player 2.", "You can close this page."), read out as they change;
+connecting, and a link that dropped, keep the pad, dimmed, since they play
+again by themselves. A computer with a mouse shows its keys, in a line
+under the bar or, on its side, a column over the d-pad: the arrows, Z for
+B, X for A, Shift for
 SELECT, Enter for START, by the key printed on them on any layout. The
 status says "Connecting", "Player 2", "The game is full", "The host stopped
 Player 2" or "The game ended". "The host stopped Player 2" is the handheld
@@ -7285,13 +7430,26 @@ and keeps trying every 2 seconds, so on the cable and on the network it
 plays again by itself when Player 2 is turned on again (on the network with
 the PIN the tab kept; on the hotspot, once the phone is on the new network:
 its password is new each time). "The game ended" is final.
+
+**Picture off** moves nothing: the picture's ink frame stays where it is,
+and Zyper falls asleep in it, as in Try It and on the clock: he lies down
+(**move**), his head goes down onto his paws over **zyper-doze** (out), his
+eyes shut at 60% of it, and at its end he curls up (10.1's curled sleep: a
+breath over **zyper-sleep**, his three z's over **zyper-z**, where the
+launcher has them). He is drawn in the picture's own pixels, so he is pixel
+art at the game's size, with the switch's name under him. With Reduce
+Motion he is curled up at once and lies still, a z in each lane. *(2026-12-24: the picture's place is never empty, and the pad never
+jumps under a thumb.)*
+
 Picture off switched off, or the tab shown again, the picture is back at
 once: the page asks for a KEY (`'K'`, below) rather than wait for the next.
 A page left for another (Back, a link) closes its socket as it goes, so its
 place is free at once, and one that Back brings back from the browser's
 cache connects again. A browser that cannot unpack a frame (Safari before
 16.4) says it is too old, and opens no connection. The words are the
-handheld's language, and the page wears the handheld's theme (below).
+handheld's language. The page is light or dark by the friend's own phone
+(its dark mode, and it changes with it at once), on Beard's ground or Salt
+& Pepper's, and it wears the handheld's accent (below).
 
 **The parts.**
 
@@ -7335,7 +7493,14 @@ handheld's language, and the page wears the handheld's theme (below).
   beat or look at the share, some 20 wakeups a second for a game nobody
   joins, not a 2 ms loop: a handheld's battery. With a guest, the 2 ms loop.
 - **The page** (res/web/play): plain JavaScript, no framework and no build
-  step, as File Transfer's page.
+  step, as File Transfer's page. pad.js is where the pad's parts are and
+  which buttons a finger holds, points in and buttons out; play.js draws
+  what it says and sends the mask. The page's frame is two files of
+  its own, frame.css and frame.js (the tokens and faces, the bar with the
+  status and a switch, the PIN's gate, a state that takes the whole page, a
+  plain button, the words and the guards against a zoom), which name no
+  folder and need no inline style or script, so another page the handheld
+  serves to a friend's browser links the same two and looks like this one.
 - **The launcher** (src/p2.c, no SDL, every process and protocol action
   through `p2_ops` so tools/p2-check.c drives it on fakes): the row and the
   page, the start in order (any PLAYER2 answer still waiting read away
@@ -7476,13 +7641,19 @@ handheld's language, and the page wears the handheld's theme (below).
   bit and the pixels as they are, behind the same `p2c_*` functions. Not
   built yet.
 
-**The theme file.** The page wears the handheld's look, not the phone's:
-the launcher writes the theme it shows now (light or dark by the handheld,
-the accent, the background tones and the corners, 3.5) as one `:root` rule
-of play.css's custom properties into /tmp/zyperos-webtheme.css
-(src/webtheme.c), at the start and again on a change, and p2d serves it as
-`/play/theme.css`, read afresh at each request. With no file, the page
-keeps play.css's own tokens, light or dark by the browser.
+**The theme file.** The page is light or dark by the friend's own phone,
+and from the handheld it takes the accent and the corners (3.5), so a held
+key, a switch that is on and the status light are the color the handheld's
+own focus is *(my answer after the Pixel Pad lab, 2026-12-24: "the phone's
+own dark mode; the accent the same as the theme")*. The launcher writes the
+accent it shows now into /tmp/zyperos-webtheme.css (src/webtheme.c), at
+the start and again on a change: the accent, the text on it and the
+accent's ink for Beard's ground, the same three for Salt & Pepper's inside
+a `prefers-color-scheme: dark` block, each worked out by the launcher's own
+rule for an accent on a ground (src/look.c), and `--corner`. p2d serves it
+as `/play/theme.css`, read afresh at each request. With no file, the page
+keeps frame.css's own accent. The grounds and the text are the page's own
+tokens, never the handheld's tones.
 
 **Later** (the design's Plans 2 and 3): HTTPS, with a certificate of each
 Pixel's own under `play.zyperos.com`, asked for once and only when the owner
@@ -7874,6 +8045,101 @@ a glide still shows stays until it ends. Held, the steps can outrun the
 decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
+
+### 11.88 Private Network
+
+*(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
+handheld joins the private network the player already has, so their computer,
+phone and server reach it from any Wi-Fi, and it reaches them. NordVPN's
+Meshnet is the first service; each is one line of `src/meshsvc.c`, and an
+image without a service's program shows nothing of it. The engine is
+`src/meshd.c`, the pages `src/mesh_screen.c`, the pictures
+`src/meshart.c`.
+
+**Where.** MENU > Connections > Private Network, right under Sync. Its value
+is the state: Sign in, Off, Needs Wi-Fi, Needs another Wi-Fi, Battery low,
+Cooling down, Connecting..., Connected, Sign in again, Could not connect. The
+top bar has its mark beside the Wi-Fi's (11.12).
+Until the player signs in nothing runs and nothing is on the card.
+
+**The pages** are whole pages (11.19's frame), never a list of settings. All
+of a page stands between two edges, the left one Zyper's own and the right one
+as far in: the code, the picture and the tiles begin where he does. Only a
+sentence under a picture, and the keys, are in the middle.
+
+- **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
+  this handheld, a phone and a server in pixels with the two ways between
+  them moving, and whose account it uses. A signs in. After the service
+  refused a token, or the player took this handheld off the network on
+  another device, the line under the picture says so, in **warning**.
+- **Connect to Wi-Fi First**, the same picture with the ways still and
+  **track**: A opens Wi-Fi, and the sign-in goes on from there.
+- **Sign In to Meshnet**: a QR code from the left edge, and beside it three
+  steps, the first at its top and the last at its foot with the same air
+  between each two, a step's number level with its first line. Under the code,
+  from the same edge, the page's address and its PIN for a computer. Y types the token
+  here. The code's own link carries the PIN, so a phone that scans it types
+  nothing, and a key that hides the token on its way (`src/meshseal.h`); once
+  that page has opened, and before it sends the PIN, no token that comes
+  without the key is taken. A token the service refused brings this page back, that in
+  **warning** in the place of "Waiting for your phone", and the phone's page
+  takes another. Zyper does not smile while a page says what went wrong.
+- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
+  Network**, with its name there, and that another device may list it only
+  after its own app is opened.
+- **Meshnet**, the network's devices as tiles, this one first: its picture by
+  the system it runs (a phone, a laptop, a server), its name, and Online,
+  when it was last connected here, or Not seen. One away is drawn at 40%.
+  The **accent** glides from tile to tile in quick; the address of the one in
+  focus is under them, with its place among them when they are more than the
+  page shows. A and X open its details (11.4), and this handheld's have
+  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+- The service is asked only for what the player does: a sign-in, a sign-out,
+  this page opened, the network turned on. Nothing asks on a clock, at a start
+  or at another Wi-Fi; the last list and the key are all the network needs. A
+  sign-in with no answer is tried four times more, over 15 minutes.
+- Once the token has ended, the devices known by then still connect: the page
+  says to sign in again to see new ones, and Sign In is a row of this
+  handheld's details, in Turn Off's place.
+- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
+
+The names are **game-title**, all of them one size: where the longest is wider
+than a tile they are **support**'s together, and past that it is cut and whole
+on the line under the tiles. The words under a name are **support**. Fewer
+devices than the page has room for stand in its middle, over their line. A
+sentence wider than the page takes two lines.
+
+**The phone's page** (`res/web/mesh.html`, served by src/hare.c only while the
+code is on the screen, and then nothing of the card with it) is File
+Transfer's (11.15) to the part: its tokens, its PIN screen with Zyper's
+manners, and a **panel** with the update's three numbered steps (Nord's own
+page behind a quiet button, where the token is on it, and that it can be made
+for 30 days or with no end), a dialog's field, and one **accent** button,
+Join. What is no token, or one Nord refuses, is said under it in **warning**
+while Zyper cocks his head; once the handheld has joined the page says so and
+he hops. A page whose address was typed has no key, and says over the field
+that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
+ten minutes for the player to make one (11.38).
+
+**Never in a game.** The program is stopped before a game starts and goes on
+after it, as it waits on a low battery, a hot handheld and no network. A
+Wi-Fi whose own addresses are the private network's own ends it: it would
+take the way to the router.
+
+**What it opens.** Only what the player opened is reached through it: File
+Transfer while its page is up (its way in, 11.35, then has "From away" and
+this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
+Nothing is sent through it that was not going to one of its devices, so a
+download, an achievement and the clock go out as before.
+
+**Never said.** No token, name or address of the network goes into a log, and
+a log pack masks them (`src/logpack.h`).
+
+**Checks.** `make check-mesh-page` (the phone's page in Chrome, in every
+language, light and dark), `check-hare` (its routes), `make check-mesh` (the lines, the rules, the engine with a stand-in
+for the program, the images' parts), `check-menus` (the row), and
+`check-i18n-shots` (every page and every value, `--mesh KIND`).
 
 ## 12. Copy
 
@@ -11168,7 +11434,10 @@ it once (src/lastboot.h):
 - **Zyper's bubble on the home** (11.23's, as System Update's news): "I had
   to restart!" in **label**, and in **meta**, balanced on up to three lines,
   "The last start did not finish. Code K1W · 0.6 s." A freeze after the home
-  says "The handheld froze." first. Under the lines, 12 below them, **the
+  says "The handheld froze." first. A restart over the reset line, after the
+  home or in a start, is no freeze and says so: "I was restarted!" over
+  "RESET was pressed, or the power dipped. Code HE · 50 s." (my words,
+  2026-12-24, after RESET on my R36S was said as a freeze). Under the lines, 12 below them, **the
   key row**: X's glyph, 40 units, plain (11.9: **raised** in an **edge**
   ring, which reads on the bubble's **text** in both themes), then **Report
   a Bug** in **meta** **ground**, the row a hint's 44 high; the bubble grows
@@ -11192,8 +11461,10 @@ it once (src/lastboot.h):
   the home. Reason: W a watchdog (the launcher's, or a reset with no panic
   before the home, which is the chip's), P a panic (a lockup and an RCU stall
   panic too), T a task stuck (hung_task), R the card not found (rootwait), X a
-  reset after the home with nothing of its own to say, C a crash of ZyperOS
-  itself (below). One decimal under 10 s, whole seconds above. K1W against
+  reset after the home with nothing of its own to say, E the reset line pulled
+  low, as the RK817 of an R36S says (RESET pressed, or a short dip of the
+  power; its `ON_SOURCE` reads 0x14, where the chip's own watchdog's is 0x04),
+  C a crash of ZyperOS itself (below). One decimal under 10 s, whole seconds above. K1W against
   K2W tells the card's probe from what comes after it.
 - **A reset that takes the RAM with it** (the PMIC's power cut, POWER held
   over a frozen start) leaves pstore empty. So crashlog keeps a marker on the
@@ -11216,7 +11487,8 @@ it once (src/lastboot.h):
   that one start. The setting is not changed: the switch in the menu turns
   it on, and so does pulling the adapter and putting it back. Zyper's second
   line is then "The Wi-Fi adapter was starting, so I left Wi-Fi off this
-  time. Code HW · 4.9 s.", with the same key. A reset later than that, a
+  time. Code HE · 4.9 s.", with the same key, and it goes before the reset
+  line's own words. A reset later than that, a
   panic and the launcher's own watchdog hold nothing back.
 - **A crash of ZyperOS itself** (a signal in the launcher, src/crashrec.h):
   the handheld does not restart, the boot screen shows for a moment and the
@@ -12333,9 +12605,9 @@ second card since the start nothing changes either: no Card row, no mark.
 the system card's, in each shelf's Sort By, with nothing to set
 (src/card2lib.h, src/card2_shelf.h). Its tree is read as it is: its `roms`
 or `Roms` folder in any case, else its top (ArkOS's second card); each
-system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
-while it has games, else the EmulationStation folder with the most
-(ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
+system's folders there by the shelves' own rule (src/folderpick.h), ZyperOS's
+and its EmulationStation ones (ROCKNIX's `gba`; Knulli's `cps1`, `cps2` and
+`cps3`) together. Nothing is moved or renamed. A system with games on the
 second card alone has its shelf on the home. MP4 stays the system card's;
 MENU > Downloads takes the second card's games as it takes the system
 card's (below).
