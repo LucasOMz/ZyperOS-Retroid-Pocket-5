@@ -38,6 +38,7 @@
 #include "menumotion.h"
 #include "place.h"
 #include "startwrites.h"
+#include "wdog.h"
 #include "powerscreens.h"
 #include "rahash.h"
 #include "shelfbuild.h"
@@ -2734,10 +2735,21 @@ void power_off_with(app *a, void (*anim)(app *a))
 	/* The start's own writes first (src/startwrites.h): what follows writes
 	 * the same record, row and note again, and must come after them. Done
 	 * long before, but for a power-off in a start's first moments on a card
-	 * that answers late */
-	{
-		unsigned w = startwrites_wait_all();
+	 * that answers late. Then the send-off's first picture stands while the
+	 * card is waited for, so POWER's press shows at once and nobody holds
+	 * the button over a home that does not answer; the send-off plays from
+	 * that same picture after the writes. The order of no write changes.
+	 * The wait is a long task of the loop's own for the watchdog (wdog.h). */
+	if (!startwrites_done()) {
+		unsigned w;
 
+		if (anim == anim_poweroff) {
+			poweroff_frame(a, 0);
+			plat_present();
+		}
+		wdog_hold("the start's writes, before the power-off");
+		w = startwrites_wait_all();
+		wdog_release();
 		if (w >= 500) fprintf(stderr, "power: waited %u ms for the start's writes to reach the card\n", w);
 	}
 	remember_place(a);
