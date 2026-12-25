@@ -17,7 +17,6 @@
  "Support": "Поддержка",
  "Download <span aria-hidden=\"true\">↓</span>": "Скачать <span aria-hidden=\"true\">↓</span>",
  "Download ZyperOS.": "Скачать ZyperOS.",
- "A fresh start for your TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 or Anbernic RG35XX SP.": "Новый старт для вашего TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 или Anbernic RG35XX SP.",
  "ZyperOS Installer downloads the system and writes it to your microSD card.": "ZyperOS Установщик загружает систему и записывает ее на вашу microSD карту.",
  "Free and open source.": "Бесплатно и с открытым исходным кодом.",
  "Choose your computer or phone.": "Выберите компьютер или телефон.",
@@ -49,7 +48,6 @@
  "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "Создайте резервную копию файлов, которые хотите сохранить. <strong>Удаление и установка удаляет выбранную карту.</strong>",
  "Check the card name and capacity before you confirm.": "Проверьте имя и емкость карты перед подтверждением.",
  "Steps for your handheld": "Инструкции для вашей консоли",
- "Made for TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 and Anbernic RG35XX SP.": "Создано для TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 и Anbernic RG35XX SP.",
  "Footer": "Нижний колонтитул",
  "ZyperOS": "ZyperOS",
  "About": "О программе",
@@ -64,5 +62,7 @@
  "Close": "Закрыть",
  "Menu": "Меню",
  "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?",
- "Devices": "Устройства"
+ "Devices": "Устройства",
+ "A fresh start for your TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, R36S Plus, R36H, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 or Anbernic RG35XX SP.": "Новый старт для вашего TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, R36S Plus, R36H, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 или Anbernic RG35XX SP.",
+ "Made for TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, R36S Plus, R36H, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 and Anbernic RG35XX SP.": "Создано для TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, R36S Plus, R36H, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 и Anbernic RG35XX SP."
 }
