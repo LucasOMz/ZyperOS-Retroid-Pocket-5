@@ -487,6 +487,79 @@ static void put(const char *path)
 	touch(p);
 }
 
+static void list_file(const char *path, const char *data, size_t n)
+{
+	FILE *f = fopen(path, "w");
+
+	if (!f) return;
+	fwrite(data, 1, n, f);
+	fclose(f);
+}
+
+/* The videos' kept list: written, read back and made a library, it is the one
+ * the folders gave, `l`, album by album */
+static void kept(const char *card, const ml_lib *l)
+{
+	char path[600], *all;
+	ml_videos now, back, none;
+	ml_lib again;
+	size_t size, cut;
+	FILE *f;
+	int i, bad = 0;
+
+	printf("the videos' kept list\n");
+	snprintf(path, sizeof path, "%s/saved-videos", root);
+	ml_videos_read(card, &now);
+	CHECK(now.folder && now.n == l->ntracks, "every video is in it: %d of %d", now.n, l->ntracks);
+	CHECK(ml_videos_save(path, &now) && ml_videos_load(path, &back) && ml_videos_same(&now, &back),
+	      "written and read back");
+	/* The card's name is a folder that is not there: only the list can say */
+	CHECK(ml_scan_card_with("/nonexistent", &back, &again), "a library without the folders");
+	CHECK(again.nalbums == l->nalbums && again.ntracks == l->ntracks && again.nartists == l->nartists,
+	      "as many shows and films: %d of %d", again.nalbums, l->nalbums);
+	for (i = 0; i < l->nalbums && i < again.nalbums; i++) {
+		const ml_album *a = &l->albums[i], *b = &again.albums[i];
+
+		bad += strcmp(a->name, b->name) || a->show != b->show || a->solo != b->solo || a->own != b->own ||
+		       a->dir != b->dir || a->year != b->year || a->first != b->first || a->n != b->n;
+	}
+	for (i = 0; i < l->ntracks && i < again.ntracks; i++) {
+		const ml_track *a = &l->tracks[i], *b = &again.tracks[i];
+
+		bad += strcmp(a->path, b->path) || strcmp(a->name, b->name) || a->season != b->season ||
+		       a->episode != b->episode || a->titled != b->titled;
+	}
+	CHECK(!bad, "%d of them are not the same", bad);
+	ml_free(&again);
+	ml_videos_free(&back);
+
+	/* One more video, and the list is another */
+	put("TV/Rusty/2. Rusty Naps.mp4");
+	ml_videos_read(card, &back);
+	CHECK(back.n == now.n + 1 && !ml_videos_same(&now, &back), "a new episode is a change");
+	ml_videos_free(&back);
+
+	/* A file cut anywhere is no list */
+	f = fopen(path, "r");
+	all = malloc(65536);
+	size = f && all ? fread(all, 1, 65536, f) : 0;
+	if (f) fclose(f);
+	for (bad = 0, cut = 0; cut < size; cut++) {
+		list_file(path, all, cut);
+		if (ml_videos_load(path, &back)) { bad++; ml_videos_free(&back); }
+	}
+	CHECK(size > 100 && !bad, "cut short it is no list: %d lengths were", bad);
+	list_file(path, "ZyperOS videos 1\t1\t1\t12\nMusic/a.mp3\0", 36);
+	CHECK(!ml_videos_load(path, &back) && !back.n && !back.text, "nor with a path outside Videos");
+	free(all);
+
+	/* No Videos folder is a list too, and an empty one */
+	memset(&none, 0, sizeof none);
+	CHECK(ml_videos_save(path, &none) && ml_videos_load(path, &back) && !back.n && !back.folder, "a card with none");
+	ml_videos_free(&back);
+	ml_videos_free(&now);
+}
+
 /* Videos as people keep it: at any depth, shows by season folders or by
  * their files' numbers, films, and what is neither */
 static void shows(void)
@@ -593,6 +666,7 @@ static void shows(void)
 	CHECK(i == l.nartists && n == l.nalbums, "every album is under one folder, in the shelf's order");
 	for (i = 0, n = 0; i < l.ntracks; i++) if (ml_album_of(&l, l.tracks[i].path) >= 0) n++;
 	CHECK(n == l.ntracks, "every video is in an album: %d of %d", n, l.ntracks);
+	kept(c, &l);
 	ml_free(&l);
 }
 

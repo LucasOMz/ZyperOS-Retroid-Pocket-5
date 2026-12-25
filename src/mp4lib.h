@@ -42,8 +42,8 @@
  * What a name says is src/vidname.h's.
  *
  * Tracks sort by file name, which puts "01 ..." before "02 ..."; the number
- * is then taken off the name that is shown. Pure: directory reads and nothing
- * else, so tools/mp4lib-check.c can hand it a folder and look. */
+ * is then taken off the name that is shown. Pure: directory reads and the
+ * videos' kept list (ml_videos), so tools/mp4lib-check.c can hand it a folder and look. */
 
 /* `season` and `episode` are a show's: season 0 is its Specials, episode -1 a
  * file with no number. `titled`: `name` is the episode's own title; without
@@ -101,6 +101,29 @@ bool ml_scan(const char *root, ml_lib *out);
  * "Audiobooks/..." and "Videos/..." - and so is everything built from them.
  * False only when none of the folders is there. */
 bool ml_scan_card(const char *card, ml_lib *out);
+
+/* The videos of <card>/Videos as a list: each one's path from the card, ended
+ * by a NUL, one after another in the order a read finds them, folders at any
+ * depth. Everything the shelf shows of them comes from this list, so a start
+ * makes the shelf from the last one it kept and reads the folders after its
+ * first frame (src/shelfbuild.c). `folder`: Videos/ is there. */
+typedef struct {
+	char  *text;
+	size_t len, cap;
+	int    n;
+	bool   folder;
+} ml_videos;
+
+void ml_videos_read(const char *card, ml_videos *out);
+bool ml_videos_same(const ml_videos *a, const ml_videos *b);
+bool ml_videos_copy(const ml_videos *from, ml_videos *to);
+void ml_videos_free(ml_videos *v);
+/* Kept in `path`, whole or not at all. A file that is missing, cut short or
+ * not this is no list: false, and `out` is empty. */
+bool ml_videos_save(const char *path, const ml_videos *v);
+bool ml_videos_load(const char *path, ml_videos *out);
+/* ml_scan_card with the videos of `v`, and Videos/ not read */
+bool ml_scan_card_with(const char *card, const ml_videos *v, ml_lib *out);
 
 /* How many albums of one kind: books, or music; ML_ALL, every album. */
 int ml_count(const ml_lib *l, bool books);

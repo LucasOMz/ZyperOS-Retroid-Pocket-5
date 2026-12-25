@@ -14572,6 +14572,13 @@ plays for a minute with nothing said takes the mark away. A handheld that was
 measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
 1920x1080 and 60 a second).
 
+**The start does not read Videos/.** It is read at any depth, so the shelf
+comes up with the videos of the last read, kept in `saved-videos`, and the
+folders are read again after the first frame, with the saved library's own
+check (`lib_check`). A video that came or went since builds the shelves again
+in place, as a game does. With no video in the list Videos/ is read before the
+frame: a folder with none costs nothing, and a filled one never shows as empty.
+
 **Y** on a video marks it watched, or not any more, and says it in the pill.
 The foot has the word for what Y will do: **Watched**, and **Not Watched** on a
 watched one. A show's row in Continue Watching, Shows and Search has neither X

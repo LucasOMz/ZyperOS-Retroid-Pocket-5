@@ -4046,10 +4046,10 @@ build-native/bt-check: tools/bt-check.c tools/legend.h src/bt.c src/bt.h src/bt_
 check-mp4lib: build-native/mp4lib-check
 	@./build-native/mp4lib-check
 
-build-native/mp4lib-check: tools/mp4lib-check.c src/mp4lib.c src/mp4lib.h src/vidname.c src/vidname.h $(I18N_SRC) FORCE
+build-native/mp4lib-check: tools/mp4lib-check.c src/mp4lib.c src/mp4lib.h src/vidname.c src/vidname.h src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/mp4lib-check.c src/mp4lib.c src/vidname.c $(I18N_SRC)
+	      -o $@ tools/mp4lib-check.c src/mp4lib.c src/vidname.c src/atomic.c $(I18N_SRC)
 
 # The logs pack: names and Bluetooth addresses masked, and a whole pack
 # unpacked with the same tar and read back; the ports' own logs, the newest

@@ -10,6 +10,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#include "atomic.h"
 #include "i18n.h"
 #include "macfiles.h"
 #include "mp4ext.h"
@@ -337,7 +338,9 @@ static void list_dir(const char *dir, names *dirs, names *files, bool videos)
 		if (card_hidden_name(e->d_name)) continue;
 		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full)
 			continue;
-		if (stat(full, &st) != 0) continue;
+		/* What it is, from the folder itself where the file system says */
+		st.st_mode = e->d_type == DT_DIR ? S_IFDIR : S_IFREG;
+		if (e->d_type != DT_DIR && e->d_type != DT_REG && stat(full, &st) != 0) continue;
 		if (S_ISDIR(st.st_mode)) { if (dirs) names_add(dirs, e->d_name); }
 		else if (files && (videos ? ml_is_video(e->d_name) : ml_is_audio(e->d_name)))
 			names_add(files, e->d_name);
@@ -865,18 +868,168 @@ static void visit(vscan *v, const vnode *n)
 	else visit_mixed(v, n, false);
 }
 
-static bool scan_videos(ml_lib *out, caps *c, const char *card, const char *folder)
+/* ---- the videos as a list -------------------------------------------------- */
+
+#define VIDEOS "Videos"
+#define VIDEOS_MAGIC "ZyperOS videos 1"
+/* More than any card's: a file that says so is damaged */
+#define VIDEOS_MOST (64u << 20)
+
+void ml_videos_free(ml_videos *v)
+{
+	free(v->text);
+	memset(v, 0, sizeof *v);
+}
+
+static void videos_add(ml_videos *v, const char *rel, const char *file)
+{
+	size_t need = strlen(rel) + strlen(file) + 2;
+
+	if (need > LIB_PATH) return;
+	if (v->len + need > v->cap) {
+		size_t cap = (v->cap ? v->cap * 2 : 4096) + need;
+		char *t = realloc(v->text, cap);
+
+		if (!t) return;
+		v->text = t;
+		v->cap = cap;
+	}
+	v->len += (size_t)snprintf(v->text + v->len, need, "%s/%s", rel, file) + 1;
+	v->n++;
+}
+
+/* A folder's files, then its folders': videos_tree reads it back so */
+static void videos_flat(ml_videos *v, const vnode *n)
+{
+	int i;
+
+	for (i = 0; i < n->files.n; i++) videos_add(v, n->rel, n->files.v[i]);
+	for (i = 0; i < n->ndirs; i++) videos_flat(v, n->dirs[i]);
+}
+
+void ml_videos_read(const char *card, ml_videos *out)
 {
 	char dir[LIB_PATH * 2];
-	vscan v = { out, c };
-	vnode *top;
 	struct stat st;
+	vnode *top;
 
-	snprintf(dir, sizeof dir, "%s/%s", card, folder);
-	if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
-	if ((top = vnode_read(card, folder, folder))) visit_mixed(&v, top, true);
+	memset(out, 0, sizeof *out);
+	snprintf(dir, sizeof dir, "%s/" VIDEOS, card);
+	if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) return;
+	out->folder = true;
+	if ((top = vnode_read(card, VIDEOS, VIDEOS))) videos_flat(out, top);
 	vnode_free(top);
+}
+
+bool ml_videos_same(const ml_videos *a, const ml_videos *b)
+{
+	return a->folder == b->folder && a->len == b->len && (!a->len || !memcmp(a->text, b->text, a->len));
+}
+
+bool ml_videos_copy(const ml_videos *from, ml_videos *to)
+{
+	*to = *from;
+	to->text = NULL;
+	to->cap = from->len;
+	if (!from->len) return true;
+	if (!(to->text = malloc(from->len))) { memset(to, 0, sizeof *to); return false; }
+	memcpy(to->text, from->text, from->len);
 	return true;
+}
+
+bool ml_videos_save(const char *path, const ml_videos *v)
+{
+	FILE *f = atomic_open(path, 0644);
+
+	if (!f) return false;
+	fprintf(f, VIDEOS_MAGIC "\t%d\t%d\t%zu\n", v->folder, v->n, v->len);
+	if (v->len) fwrite(v->text, 1, v->len, f);
+	if (ferror(f)) { atomic_abort(f, path); return false; }
+	return atomic_commit(f, path);
+}
+
+/* Every path of it one in Videos/, and as many as it says */
+static bool videos_whole(const ml_videos *v)
+{
+	size_t at = 0;
+	int n = 0;
+
+	if (v->len && v->text[v->len - 1]) return false;
+	for (; at < v->len; at += strlen(v->text + at) + 1, n++)
+		if (strncmp(v->text + at, VIDEOS "/", sizeof VIDEOS) || strlen(v->text + at) >= LIB_PATH) return false;
+	return n == v->n;
+}
+
+bool ml_videos_load(const char *path, ml_videos *out)
+{
+	FILE *f = fopen(path, "r");
+	char line[96];
+	int folder, end = 0;
+	bool ok;
+
+	memset(out, 0, sizeof *out);
+	if (!f) return false;
+	ok = fgets(line, sizeof line, f) &&
+	     sscanf(line, VIDEOS_MAGIC "\t%d\t%d\t%zu%n", &folder, &out->n, &out->len, &end) == 3 && line[end] == '\n' &&
+	     out->n >= 0 && out->len <= VIDEOS_MOST;
+	if (ok && out->len) {
+		out->cap = out->len;
+		ok = (out->text = malloc(out->len)) && fread(out->text, 1, out->len, f) == out->len;
+	}
+	ok = ok && fgetc(f) == EOF && !ferror(f) && videos_whole(out);
+	fclose(f);
+	if (!ok) ml_videos_free(out);
+	else out->folder = folder;
+	return ok;
+}
+
+static vnode *vnode_new(const char *rel, size_t rlen, const char *name, size_t nlen)
+{
+	vnode *n = calloc(1, sizeof *n);
+
+	if (!n) return NULL;
+	n->rel = strndup(rel, rlen);
+	n->name = strndup(name, nlen);
+	if (n->rel && n->name) return n;
+	vnode_free(n);
+	return NULL;
+}
+
+/* The folders a list came from. In its order what a folder has is together,
+ * so the one a path goes on in is always the last. */
+static vnode *videos_tree(const ml_videos *v)
+{
+	vnode *top = vnode_new(VIDEOS, sizeof VIDEOS - 1, VIDEOS, sizeof VIDEOS - 1);
+	size_t at;
+
+	for (at = 0; top && at < v->len; at += strlen(v->text + at) + 1) {
+		const char *p = v->text + at, *s = p + sizeof VIDEOS, *e;
+		vnode *n = top;
+
+		for (; n && (e = strchr(s, '/')); s = e + 1) {
+			vnode *last = n->ndirs ? n->dirs[n->ndirs - 1] : NULL;
+
+			if (!last || strncmp(last->name, s, (size_t)(e - s)) || last->name[e - s]) {
+				vnode **d = realloc(n->dirs, (size_t)(n->ndirs + 1) * sizeof *d);
+
+				if (d) n->dirs = d;
+				last = d ? vnode_new(p, (size_t)(e - p), s, (size_t)(e - s)) : NULL;
+				if (last) n->dirs[n->ndirs++] = last;
+			}
+			n = last;
+		}
+		if (n) names_add(&n->files, s);
+	}
+	return top;
+}
+
+static void scan_videos(ml_lib *out, caps *c, const ml_videos *list)
+{
+	vscan v = { out, c };
+	vnode *top = videos_tree(list);
+
+	if (top) visit_mixed(&v, top, true);
+	vnode_free(top);
 }
 
 int ml_seasons(const ml_lib *l, int al)
@@ -917,17 +1070,28 @@ bool ml_scan(const char *root, ml_lib *out)
 
 bool ml_scan_card(const char *card, ml_lib *out)
 {
+	ml_videos v;
+	bool ok;
+
+	ml_videos_read(card, &v);
+	ok = ml_scan_card_with(card, &v, out);
+	ml_videos_free(&v);
+	return ok;
+}
+
+bool ml_scan_card_with(const char *card, const ml_videos *v, ml_lib *out)
+{
 	char dir[LIB_PATH * 2];
 	caps c = { 0 };
-	bool music, books, videos;
+	bool music, books;
 
 	memset(out, 0, sizeof *out);
 	snprintf(dir, sizeof dir, "%s/Music", card);
 	music = scan_into(out, &c, dir, "Music", ML_MUSIC);
 	snprintf(dir, sizeof dir, "%s/Audiobooks", card);
 	books = scan_into(out, &c, dir, "Audiobooks", ML_BOOKS);
-	videos = scan_videos(out, &c, card, "Videos");
-	return music || books || videos;
+	scan_videos(out, &c, v);
+	return music || books || v->folder;
 }
 
 int ml_count_kind(const ml_lib *l, ml_kind k)

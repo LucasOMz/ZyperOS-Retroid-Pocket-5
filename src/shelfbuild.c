@@ -1842,6 +1842,53 @@ void mp4_file_albums(void)
 	}
 }
 
+/* The videos the shelf is made of, and their file for the next start. Videos/
+ * is read at any depth, a folder for each season, so no start does it before
+ * its first frame: it shows the videos of the last read, and lib_check reads
+ * the folders again after it. */
+static ml_videos g_videos;
+static SDL_atomic_t g_lib_gen;  /* one more at every scan: a check older is moot */
+static SDL_mutex *g_save_lock;  /* the start's kept files, written by a scan and by a check */
+
+static void videos_path(char *out, size_t n)
+{
+	snprintf(out, n, "%s/saved-videos", P_USERDATA);
+}
+
+static void videos_save(const ml_videos *v)
+{
+	char path[LIB_PATH];
+
+	videos_path(path, sizeof path);
+	if (!ml_videos_save(path, v)) fprintf(stderr, "videos: could not write %s\n", path);
+}
+
+/* `known`: the last read's do. With none in it Videos/ is read all the same:
+ * a folder with no video costs nothing to read, and one that was filled since
+ * must not show as empty. `keep`: a read is kept for the next start. */
+static void videos_for_shelf(bool known, bool keep)
+{
+	char path[LIB_PATH];
+	unsigned t0 = plat_now_ms();
+
+	if (known && !g_videos.n) {
+		ml_videos_free(&g_videos);
+		videos_path(path, sizeof path);
+		ml_videos_load(path, &g_videos);
+	}
+	if (known && g_videos.n) {
+		fprintf(stderr, "videos: %d from the last read, Videos/ not read\n", g_videos.n);
+		return;
+	}
+	ml_videos_free(&g_videos);
+	ml_videos_read(g_mp4_root, &g_videos);
+	fprintf(stderr, "videos: Videos/ read for the shelf in %u ms, %d videos\n", plat_now_ms() - t0, g_videos.n);
+	if (!keep) return;
+	if (g_save_lock) SDL_LockMutex(g_save_lock);
+	videos_save(&g_videos);
+	if (g_save_lock) SDL_UnlockMutex(g_save_lock);
+}
+
 /* MP4's card, at the end of the shelf, when there is music to play.
  *
  * After Favorites and after the empty systems are hidden, so it is neither
@@ -1853,7 +1900,7 @@ void mp4_file_albums(void)
  *
  * Hidden when the folder is empty or missing, the same rule an empty system
  * and an empty Favorites shelf follow: a card should lead somewhere. */
-static void build_mp4_shelf(app *a, bool tidy)
+static void build_mp4_shelf(app *a, bool tidy, bool known)
 {
 	system_cfg *s;
 	int i;
@@ -1872,7 +1919,8 @@ static void build_mp4_shelf(app *a, bool tidy)
 	/* Loose songs into Singles at a start or a rescan, never from a process
 	 * beside a program (mp4_shelf_alone), which only reads the card */
 	if (tidy) mp4_tidy_singles();
-	if (!ml_scan_card(g_mp4_root, &g_mp4) || g_mp4.ntracks == 0) {
+	videos_for_shelf(known, tidy);
+	if (!ml_scan_card_with(g_mp4_root, &g_videos, &g_mp4) || g_mp4.ntracks == 0) {
 		fprintf(stderr, "scan: %-16s no music, books or videos in %s\n", "MP4", g_mp4_root);
 		return;
 	}
@@ -1928,7 +1976,7 @@ static void build_mp4_shelf(app *a, bool tidy)
  * same library. The card read and not written: no loose song moved */
 void mp4_shelf_alone(app *a)
 {
-	build_mp4_shelf(a, false);
+	build_mp4_shelf(a, false, false);
 }
 
 /* ---------- the saved library (src/savedlib.h) ---------------------------
@@ -1979,8 +2027,6 @@ static int g_saved_extra;     /* the file's shelves for folders no system has */
 /* The start's games the file had no added time for (src/savedlib.h): the
  * check after it reads theirs off the card and writes the file again */
 static int g_saved_unknown;
-static SDL_atomic_t g_lib_gen;  /* one more at every scan: a check older is moot */
-static SDL_mutex *g_save_lock;
 
 static void saved_path(char *out, size_t n)
 {
@@ -2447,7 +2493,7 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	 * is no game (no_games, pm_only_offer) */
 	pm_offer_refresh(a);
 	show_off_systems(a);
-	build_mp4_shelf(a, true);
+	build_mp4_shelf(a, true, saved != NULL);
 	return from_saved;
 }
 
@@ -2502,6 +2548,9 @@ struct lib_check {
 	char        changed[96];      /* the folders the shelves are behind on, for the log */
 	bool        behind;           /* and whether there are any */
 	unsigned    ms;
+	/* Videos/ as it is now, and as the shelf shows it */
+	ml_videos   videos, vshown;
+	bool        vdiffers;
 	/* The games it has found so far, for the home to count with while it
 	 * reads (lib_check_found): the folders read whole (`done`, this
 	 * thread's alone) and the one it is reading, as far as it has got */
@@ -2542,6 +2591,7 @@ lib_check *lib_check_begin(void)
 		memcpy(c->es[k], g_shown[k].es, sizeof c->es[k]);
 		memcpy(c->core[k], g_shown[k].core, sizeof c->core[k]);
 	}
+	ml_videos_copy(&g_videos, &c->vshown);
 	atomic_init(&c->found, 0);
 	return c;
 }
@@ -2615,6 +2665,26 @@ static void check_sibs(lib_check *c, int k, sib_lists *sibs)
 	sib_lists_free(sibs);
 }
 
+/* Videos/, which a start does not read before its first frame */
+static void check_videos(lib_check *c)
+{
+	unsigned t0 = plat_now_ms();
+	size_t at = strlen(c->changed);
+
+	ml_videos_read(P_CARD, &c->videos);
+	c->vdiffers = !ml_videos_same(&c->videos, &c->vshown);
+	fprintf(stderr, "videos: Videos/ read after the first frame in %u ms, %d videos, %s\n", plat_now_ms() - t0,
+	        c->videos.n, c->vdiffers ? "not what the shelf shows" : "as the shelf shows them");
+	if (!c->vdiffers) return;
+	c->behind = true;
+	if (at + sizeof ", Videos" < sizeof c->changed)
+		snprintf(c->changed + at, sizeof c->changed - at, "%sVideos", at ? ", " : "");
+	SDL_LockMutex(g_save_lock);
+	/* Not over a rescan's */
+	if (SDL_AtomicGet(&g_lib_gen) == c->gen) videos_save(&c->videos);
+	SDL_UnlockMutex(g_save_lock);
+}
+
 void lib_check_run(lib_check *c)
 {
 	unsigned t0 = plat_now_ms();
@@ -2653,6 +2723,7 @@ void lib_check_run(lib_check *c)
 		if (d != c->shown[k] || c->moved[k]) check_behind(c, k, c->fresh[k].folder);
 		if (c->es[k][0]) check_sibs(c, k, &sibs);
 	}
+	check_videos(c);
 	c->got = calloc((size_t)c->nfresh, sizeof *c->got);
 	if (c->rewrite) {
 		savedlib_row *rows = calloc((size_t)c->nfresh, sizeof *rows);
@@ -3389,6 +3460,12 @@ bool lib_check_apply(app *a, lib_check *c, lib_change *ch, bool force)
 	/* A folder the check chose again, for the systems.cfg rebuild reads */
 	for (int k = 0; k < c->n; k++)
 		if (c->moved[k]) lib_folder_set(c->home[k], c->fresh[k].folder);
+	/* and its videos, for MP4's */
+	if (c->vdiffers) {
+		ml_videos_free(&g_videos);
+		g_videos = c->videos;
+		memset(&c->videos, 0, sizeof c->videos);
+	}
 	pre.shelves = c->fresh;
 	pre.count = c->nfresh;
 	rebuild(a, &pre, true);
@@ -3414,6 +3491,8 @@ void lib_check_free(lib_check *c)
 		lib_free(&c->fresh[k].list);
 		if (c->got) es_import_free(&c->got[k]);
 	}
+	ml_videos_free(&c->videos);
+	ml_videos_free(&c->vshown);
 	free(c->got);
 	free(c->fresh);
 	free(c->side);
