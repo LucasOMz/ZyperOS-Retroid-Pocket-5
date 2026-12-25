@@ -20,7 +20,9 @@ static unsigned g_until;
 
 void bt_turn(bool on)
 {
-	if (btjob_look().running) return;
+	const bt_turn_state now = bt_turn_now(NULL);
+
+	if (btjob_look().running || now == BT_TURN_UP || now == BT_TURN_DOWN) return;
 	/* The preference first: launch.sh reads it at boot and starts the stack
 	 * or not. */
 	db_set_int(db_dev(), "bluetooth", on ? 1 : 0);
@@ -77,7 +79,17 @@ const char *bt_doing(void)
 	bt_follow();
 	j = btjob_look();
 	if (g_chosen[0]) return T(S_BT_CONNECTING);
-	if (!j.running) return NULL;
+	if (!j.running) {
+		/* The start at boot, which is no job of ours */
+		switch (bt_turn_now(NULL)) {
+		case BT_TURN_UP:     return T(S_BT_TURNING_ON);
+		case BT_TURN_DOWN:   return T(S_BT_TURNING_OFF);
+		case BT_TURN_OFF:
+		case BT_TURN_ON:
+		case BT_TURN_FAILED: break;
+		}
+		return NULL;
+	}
 	switch (j.kind) {
 	case BTJOB_ON:         return T(S_BT_TURNING_ON);
 	case BTJOB_OFF:        return T(S_BT_TURNING_OFF);

@@ -28,10 +28,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <limits.h>
 #include <time.h>
+#include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int fails;
@@ -457,7 +460,7 @@ static void jobs(void)
 	long id;
 
 	printf("Bluetooth's work, off the loop:\n");
-	btjob_paths(in_job("job"), self, in_job("hci0"));
+	btjob_paths(in_job("job"), self, in_job("hci0"), in_job("lock"));
 	ck(bt_turn_now(&why) == BT_TURN_OFF && !why, "no adapter and no job is off");
 
 	ck(btjob_start(BTJOB_ON, NULL, jobroot, "slow"), "a slow start is begun");
@@ -468,7 +471,7 @@ static void jobs(void)
 	/* A launcher started again in the middle knows nothing but the file,
 	 * which the job writes first of all */
 	while (access(in_job("job"), F_OK) != 0) nap();
-	btjob_paths(NULL, NULL, NULL);
+	btjob_paths(NULL, NULL, NULL, NULL);
 	ck(btjob_look().running && btjob_look().id == id, "a new launcher finds the job at work");
 	ck(bt_turn_now(NULL) == BT_TURN_UP, "with the same state");
 	touch(in_job("gate"));
@@ -495,13 +498,13 @@ static void jobs(void)
 	ck(j.err == BT_DIED, "a job that dies with nothing said is seen");
 	ck(bt_turn_now(&why) == BT_TURN_FAILED && why && !strcmp(why, "Bluetooth did not come up"),
 	   "and is a start that failed, with the same line");
-	btjob_paths(NULL, NULL, NULL);
+	btjob_paths(NULL, NULL, NULL, NULL);
 	ck(!btjob_look().running && btjob_look().err == BT_DIED,
 	   "and a new launcher does not find it running");
-	btjob_paths(NULL, "/nosuchprogram", NULL);
+	btjob_paths(NULL, "/nosuchprogram", NULL, NULL);
 	ck(!btjob_start(BTJOB_ON, NULL, jobroot, ""), "a program that is not there is said");
 	ck(!btjob_look().running, "and nothing runs");
-	btjob_paths(NULL, self, NULL);
+	btjob_paths(NULL, self, NULL, NULL);
 
 	printf("a headset's jobs:\n");
 	ck(!btjob_start(BTJOB_PAIR, "AA:BB; reboot", jobroot, ""), "not an address, refused");
@@ -521,6 +524,54 @@ static void jobs(void)
 	ck(!strcmp(btjob_why(&j), "it did not connect"), "the same");
 	ck(btjob_start(BTJOB_OTHERS, mac, jobroot, ""), "the others let go");
 	ck(job_end().count == 2, "are counted");
+}
+
+/* The system's script at work with nobody of ours having asked: launch.sh's
+ * start at boot. A child that holds the lock as the script does, `word` in it,
+ * until it is killed. */
+static pid_t script_runs(const char *word)
+{
+	int up[2];
+	char c;
+	pid_t pid;
+
+	if (pipe(up) < 0) return -1;
+	pid = fork();
+	if (pid == 0) {
+		int fd = open(in_job("lock"), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+
+		alarm(120);
+		if (fd < 0 || flock(fd, LOCK_EX) != 0 || write(fd, word, strlen(word)) < 0 ||
+		    write(up[1], "x", 1) != 1) _exit(1);
+		for (;;) pause();
+	}
+	close(up[1]);
+	if (read(up[0], &c, 1) != 1) ck(false, "a stand-in that holds the lock");
+	close(up[0]);
+	return pid;
+}
+
+static void at_boot(void)
+{
+	pid_t pid;
+
+	printf("the launcher comes up while launch.sh's start still runs:\n");
+	btjob_paths(in_job("bootjob"), NULL, NULL, NULL);
+	rmdir(in_job("hci0"));
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "no lock yet and no adapter: off");
+	pid = script_runs("start\n");
+	ck(bt_turn_now(NULL) == BT_TURN_UP, "the script's start is turning on, with no job of ours");
+	mkdir(in_job("hci0"), 0755);
+	ck(bt_turn_now(NULL) == BT_TURN_UP, "still, with the adapter there and the rest not");
+	kill(pid, SIGKILL);
+	waitpid(pid, NULL, 0);
+	ck(bt_turn_now(NULL) == BT_TURN_ON, "a script that is gone holds nothing: on, by the adapter");
+	pid = script_runs("stop\n");
+	ck(bt_turn_now(NULL) == BT_TURN_DOWN, "its stop is turning off");
+	kill(pid, SIGKILL);
+	waitpid(pid, NULL, 0);
+	rmdir(in_job("hci0"));
+	ck(bt_turn_now(NULL) == BT_TURN_OFF, "then off");
 }
 
 /* A program of BlueZ's, as a script: `body` with the check's folder as $D */
@@ -597,6 +648,7 @@ static void off_the_loop(const char *argv0)
 	snprintf(jobroot, sizeof jobroot, "/tmp/zyperos-bt-job-XXXXXX");
 	if (!realpath(argv0, self) || !mkdtemp(jobroot)) { ck(false, "a scratch folder for the jobs"); return; }
 	jobs();
+	at_boot();
 	looks();
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", jobroot);
 	system(cmd);

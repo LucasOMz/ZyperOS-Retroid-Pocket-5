@@ -13,6 +13,10 @@
  * that dies is seen because its process is gone while its file says it is
  * running. There is no time limit here: each wait of bt.c has its own.
  *
+ * The system's script that starts and stops the stack is run by others too:
+ * launch.sh, at boot, when Bluetooth was left on. It holds a lock while it
+ * runs (BTJOB_LOCK), so its start is the same "turning on" whoever asked.
+ *
  * One job at a time. No SDL, and nothing of the device's: tools/bt-check.c
  * runs the whole of it with a stand-in for the work (btjob_work). */
 #ifndef ZYPEROS_BTJOB_H
@@ -24,6 +28,9 @@
 
 #define BTJOB_ARG  "--bt-job"
 #define BTJOB_FILE "/tmp/zyperos_btjob"
+/* /etc/init.d/bluetooth's, with "start" or "stop" in it. A system from
+ * before it has none, and then only the jobs are known */
+#define BTJOB_LOCK "/var/run/bluetooth.lock"
 
 typedef enum {
 	BTJOB_NONE,
@@ -64,7 +71,7 @@ typedef enum { BT_TURN_OFF, BT_TURN_UP, BT_TURN_ON, BT_TURN_DOWN, BT_TURN_FAILED
 
 /* Bluetooth's one state, for whoever shows it: off, turning on, on, turning
  * off, or a start that failed, with its line in `why` (may be NULL). Safe
- * every frame: btjob_look and at most one stat. */
+ * every frame: btjob_look, a look at the script's lock and one stat. */
 bt_turn_state bt_turn_now(const char **why);
 
 /* The work itself. `step` says a pair has come to its connect; `count` takes
@@ -77,9 +84,10 @@ bt_err bt_work(btjob_kind kind, const char *mac, const char *root, const char *u
 /* BTJOB_ARG's main, in the program started for the job */
 int btjob_main(int argc, char *argv[], btjob_work work);
 
-/* For the check: the state's file, the program to start and what stands for
- * the adapter; NULL leaves one as it is. Forgets the job known of, as a new
+/* For the check: the state's file, the program to start, what stands for the
+ * adapter and the script's lock; NULL leaves one as it is. Forgets the job known of, as a new
  * launcher does. */
-void btjob_paths(const char *file, const char *program, const char *adapter);
+void btjob_paths(const char *file, const char *program, const char *adapter,
+                 const char *lock);
 
 #endif

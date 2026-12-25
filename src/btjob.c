@@ -3,10 +3,12 @@
 #include "btjob.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -16,16 +18,19 @@
 static char g_file[256]    = BTJOB_FILE;
 static char g_program[256] = "/proc/self/exe";
 static char g_adapter[256] = "/sys/class/bluetooth/hci0";
+static char g_lock[256]    = BTJOB_LOCK;
 
 static btjob g_job;          /* the last one known of */
 static long  g_pid;          /* its process, from its start or its file */
 static bool  g_read;         /* a job from before this launcher was looked for */
 
-void btjob_paths(const char *file, const char *program, const char *adapter)
+void btjob_paths(const char *file, const char *program, const char *adapter,
+                 const char *lock)
 {
 	if (file)    snprintf(g_file, sizeof g_file, "%s", file);
 	if (program) snprintf(g_program, sizeof g_program, "%s", program);
 	if (adapter) snprintf(g_adapter, sizeof g_adapter, "%s", adapter);
+	if (lock)    snprintf(g_lock, sizeof g_lock, "%s", lock);
 	memset(&g_job, 0, sizeof g_job);
 	g_pid = 0;
 	g_read = false;
@@ -167,13 +172,32 @@ const char *btjob_why(const btjob *j)
 	return bt_err_text(e);
 }
 
+/* What the system's script does now, whoever started it: BT_TURN_UP or DOWN,
+ * or OFF when nobody runs it. The lock goes with its process, so a script that
+ * was killed leaves none. Ours is given back at once: a script that comes in
+ * between waits that long. */
+static bt_turn_state script_now(void)
+{
+	char word[8] = "";
+	bool held;
+	int fd = open(g_lock, O_RDONLY | O_CLOEXEC);
+
+	if (fd < 0) return BT_TURN_OFF;
+	held = flock(fd, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK;
+	if (held && read(fd, word, sizeof word - 1) < 0) word[0] = '\0';
+	close(fd);
+	return !held ? BT_TURN_OFF : !strncmp(word, "stop", 4) ? BT_TURN_DOWN : BT_TURN_UP;
+}
+
 bt_turn_state bt_turn_now(const char **why)
 {
 	const btjob j = btjob_look();
+	bt_turn_state script;
 
 	if (why) *why = NULL;
 	if (j.running && j.kind == BTJOB_ON)  return BT_TURN_UP;
 	if (j.running && j.kind == BTJOB_OFF) return BT_TURN_DOWN;
+	if ((script = script_now()) != BT_TURN_OFF) return script;
 	/* The adapter comes with the stack and goes with it (bt_up, bt_down) */
 	if (access(g_adapter, F_OK) == 0) return BT_TURN_ON;
 	if (j.kind == BTJOB_ON && j.err != BT_OK) {

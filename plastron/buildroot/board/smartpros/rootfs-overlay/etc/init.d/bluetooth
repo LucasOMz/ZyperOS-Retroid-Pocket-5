@@ -23,6 +23,12 @@
 M=/usr/lib/smartpros
 FW=/lib/firmware/aic8800d80
 RUN=/var/run
+# One at a time, whoever asks: ZyperOS's start at boot, its Bluetooth page.
+# The second waits for the first, then finds everything running. Held until
+# this script ends, however it ends; the word in it, start or stop, is what
+# the launcher shows meanwhile (src/btjob.h). Descriptor 8, closed (8>&-) for
+# the daemons, which outlive this script and would keep it.
+LOCK=$RUN/bluetooth.lock
 STATE=/var/lib/state
 BTPLAYER=/mnt/SDCARD/ZyperOS/btplayer
 # The adapter's address, kept (see address below)
@@ -56,7 +62,7 @@ daemon() {
 	n=$1
 	shift
 	running $RUN/$n.pid && return 0
-	"$@" > /dev/null 2>&1 &
+	"$@" > /dev/null 2>&1 8>&- &
 	echo $! > $RUN/$n.pid
 }
 
@@ -178,9 +184,15 @@ stop() {
 	stopd syslogd
 }
 
+lock() {
+	exec 8>> "$LOCK"
+	flock 8
+	echo "$1" > "$LOCK"
+}
+
 case "$1" in
-	start) start ;;
-	stop) stop ;;
-	restart) stop; start ;;
+	start) lock start; start ;;
+	stop) lock stop; stop ;;
+	restart) lock start; stop; start ;;
 	*) echo "usage: $0 start|stop|restart" >&2; exit 1 ;;
 esac
