@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -38,10 +39,38 @@ type whole struct {
 	over chan bool
 }
 
+// cuts is the server's listener, and can end every connection it took. The
+// library's own becomes another protocol's, which httptest no longer closes.
+type cuts struct {
+	net.Listener
+	mu  sync.Mutex
+	all []net.Conn
+}
+
+func (l *cuts) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err == nil {
+		l.mu.Lock()
+		l.all = append(l.all, c)
+		l.mu.Unlock()
+	}
+	return c, err
+}
+
+func (l *cuts) cut() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, c := range l.all {
+		_ = c.Close()
+	}
+	l.all = nil
+}
+
 func control(t *testing.T, key string) *testcontrol.Server {
 	c := &testcontrol.Server{DERPMap: integration.RunDERPAndSTUN(t, logger.Discard, "127.0.0.1"),
 		RequireAuth: key == "", RequireAuthKey: key, AllNodesSameUser: true, MagicDNSDomain: "t.net", Logf: logger.Discard}
 	c.HTTPTestServer = httptest.NewUnstartedServer(c)
+	c.HTTPTestServer.Listener = &cuts{Listener: c.HTTPTestServer.Listener}
 	c.HTTPTestServer.Start()
 	t.Cleanup(c.HTTPTestServer.Close)
 	return c
@@ -232,7 +261,7 @@ func TestRemovedElsewhere(t *testing.T) {
 	w.phone()
 	w.until("up", is(up))
 	gone.Store(true)
-	c.HTTPTestServer.CloseClientConnections()
+	c.HTTPTestServer.Listener.(*cuts).cut()
 	w.until("removed while connected", removed)
 	w.conn.Close()
 	w.end()
