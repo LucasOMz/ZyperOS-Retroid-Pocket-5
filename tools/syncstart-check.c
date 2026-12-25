@@ -56,7 +56,7 @@ static void put(const char *name, const char *text)
 
 volatile sig_atomic_t want_quit;
 
-static bool radio, phone, coming_back, press_b;
+static bool radio, beside, coming_back, press_b;
 static bool back_no_address;  /* back since the look, its address not in yet */
 static int  save_calls;      /* how often Sync was asked for a save on its way */
 static int  save_for;        /* ...and for how many of them one is */
@@ -73,7 +73,7 @@ unsigned plat_now_ms(void)
 }
 
 bool plat_has_wifi(void) { return radio; }
-bool net_via_phone(void) { return phone; }
+bool net_beside_wifi(void) { return beside; }
 /* As last read: up to half a second old, from before the drop */
 bool net_internet(bool *metered) { if (metered) *metered = false; return true; }
 void sync_tick(app *a, bool home) { (void)a; (void)home; }
@@ -141,7 +141,7 @@ static void shelf(const char *now)
 	while (!wifi_look_since(t)) ui_frame_rest(2);
 	put("says", now);
 	save_calls = save_for = drawn_wifi = drawn_save = drawn = rejoined_at = 0;
-	phone = coming_back = back_no_address = press_b = saw_wifi_first = false;
+	beside = coming_back = back_no_address = press_b = saw_wifi_first = false;
 	radio = true;
 }
 
@@ -201,9 +201,9 @@ int main(int argc, char *argv[])
 	ck(save_calls == 1 && !drawn, "a drop it does not come back from: no wait");
 
 	shelf("SCANNING");
-	coming_back = phone = true;
+	coming_back = beside = true;
 	start();
-	ck(save_calls == 1 && !drawn, "a phone's network there: no wait for Wi-Fi");
+	ck(save_calls == 1 && !drawn, "a phone's or a wired network there: no wait for Wi-Fi");
 
 	shelf("SCANNING");
 	back_no_address = true;

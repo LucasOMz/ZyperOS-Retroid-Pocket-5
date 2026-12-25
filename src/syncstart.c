@@ -58,7 +58,7 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 		sync_tick(a, false);
 		/* Not by the way out as sync_tick has it (net_internet), which
 		 * can be from before the drop too */
-		if (plat_has_wifi()) joining = wifi_coming(asked, net_via_phone(), rejoin_now, &known);
+		if (plat_has_wifi()) joining = wifi_coming(asked, net_beside_wifi(), rejoin_now, &known);
 		coming = known ? 0 : -1;
 		/* The answer takes a few ms; past that it is said as a join is */
 		if (!known) joining = plat_now_ms() - t0 >= 300;

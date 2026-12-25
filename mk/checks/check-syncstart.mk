@@ -2,7 +2,7 @@ CHECKS += check-syncstart
 #| A game's start with Sync on, its wait as the launcher runs it (`src/syncstart.c`), against a
 #| stand-in supplicant: a drop of Wi-Fi just before A, which neither the shelf's last answer nor the
 #| way out as last read knows of, is waited for, and the newer save it brings after it; B plays
-#| without; no wait when the supplicant does not come back, over a phone's network, with no radio, or
+#| without; no wait when the supplicant does not come back, with another way out, with no radio, or
 #| connected with nothing on its way
 
 check-syncstart: build-native/syncstart-check

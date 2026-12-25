@@ -377,7 +377,7 @@ static void looks(void)
 	backs = 0;
 	ck(wifi_look()->state == WIFI_CONNECTED && coming(false) && backs == 1,
 	   "Sync's start after that drop waits, as the supplicant comes back from it");
-	ck(!coming(true), "not with a phone's network there");
+	ck(!coming(true), "not with another way out there");
 	back = false;
 	ck(!coming(false), "nor when it does not come back");
 	put("says-status", "wpa_state=ASSOCIATING\n");

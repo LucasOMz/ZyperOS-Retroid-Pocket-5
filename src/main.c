@@ -5065,6 +5065,17 @@ bool net_via_phone(void)
 	return via;
 }
 
+/* A way out that is not Wi-Fi's: a phone's tethering, a wired adapter. Wi-Fi's
+ * own route can still stand in the table a moment after a drop, so it is left
+ * out. The table read at each call. */
+bool net_beside_wifi(void)
+{
+	char route[4096];
+
+	route_table(route, sizeof route);
+	return phonelink_way_beside(route, "wlan0");
+}
+
 /* The cable as File Transfer's way, MENU's row and the screen it opens
  * alike (usbport_cable_first): a way now (plat_cable_way), and not on a
  * free port that is a host by default while Wi-Fi of the board's own has a

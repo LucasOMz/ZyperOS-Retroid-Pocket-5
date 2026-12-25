@@ -78,4 +78,8 @@ bool phonelink_new(char last[64], const char *ifname, const char *ip);
  * and nothing large starts by itself over it. */
 bool phonelink_way_out(bool wifi, const char *route, bool *metered);
 
+/* A way out on another link than `ifname` (Wi-Fi's), whatever their metrics:
+ * one that is there while Wi-Fi is not */
+bool phonelink_way_beside(const char *route, const char *ifname);
+
 #endif
