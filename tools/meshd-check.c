@@ -422,7 +422,7 @@ static void links(void)
 	UNTIL(now_status().state == MS_LINK);
 	OK(logged("link") == asked + 1, "asked %d times", logged("link") - asked);
 	/* and one that ended by itself, at Try Again */
-	kill((pid_t)meshd_pid(), SIGKILL);
+	signal_it(meshd_pid(), SIGKILL);
 	UNTIL(now_status().state == MS_FAILED);
 	OK(meshd_signed_in(), "signed out by a program that ended");
 	meshd_retry();
