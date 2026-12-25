@@ -316,6 +316,20 @@ static long asking(void)
 	return atol(pid);
 }
 
+static bool back;           /* what the supplicant says of a drop */
+static int  backs;
+
+static bool rejoining(void) { backs++; return back; }
+
+static bool coming(bool other)
+{
+	const unsigned asked = wifi_now_ms();
+	bool known, c;
+
+	while (c = wifi_coming(asked, other, rejoining, &known), !known) nap();
+	return c;
+}
+
 static void looks(void)
 {
 	static const char home[] = "bssid=02:00:00:00:00:01\nssid=Home\nwpa_state=COMPLETED\nip_address=192.168.1.7\n";
@@ -355,6 +369,22 @@ static void looks(void)
 	   "a drop in those two seconds: the shelf's answer is not one to a start's question");
 	put("gate-cli", "");
 	ck(since(t0)->state != WIFI_CONNECTED, "and the one that is says so");
+	put("says-status", home);
+	wifi_now_later(5000);
+	past(wifi_look()->count);
+	put("says-status", "wpa_state=SCANNING\n");
+	back = true;
+	backs = 0;
+	ck(wifi_look()->state == WIFI_CONNECTED && coming(false) && backs == 1,
+	   "Sync's start after that drop waits, as the supplicant comes back from it");
+	ck(!coming(true), "not with a phone's network there");
+	back = false;
+	ck(!coming(false), "nor when it does not come back");
+	put("says-status", "wpa_state=ASSOCIATING\n");
+	backs = 0;
+	ck(coming(true) && !backs, "a join on its way is waited for");
+	put("says-status", home);
+	ck(!coming(false) && !backs, "connected: nothing more asked, no wait");
 	/* A question already on its way when the start asks */
 	put("says-status", home);
 	wifi_now_later(5000);

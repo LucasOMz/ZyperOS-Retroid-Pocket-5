@@ -27,12 +27,12 @@
 #include "sync_screen.h"
 #include "syncd.h"
 #include "syncpair.h"
+#include "syncstart.h"
 #include "sysmenu_screen.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
 #include "wifi.h"
-#include "wifinow.h"
 #include "zyperdraw.h"
 
 static char g_value[96];
@@ -1180,30 +1180,13 @@ bool sync_state_from(app *a, int sys, int cursor, char *name, size_t n)
 	return r == 1;
 }
 
-/* The supplicant on its way back to a network after a drop (wifi_rejoining),
- * asked at most twice a second: each answer is three wpa_cli forks out of
- * the launcher */
-static bool rejoin_now(void)
-{
-	static unsigned at;
-	static bool was;
-	unsigned now = plat_now_ms();
-
-	if (!at || now - at >= 500) {
-		was = wifi_rejoining();
-		at = now;
-	}
-	return was;
-}
-
 bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
 	const game_entry *ge;
-	char stem[512], rel[1024], base[1024], from[SYNCD_NAME], line[256], tag[16], bios[512];
+	char stem[512], rel[1024], base[1024], tag[16], bios[512];
 	const char *folder, *slash;
-	const unsigned t0 = plat_now_ms(), asked = wifi_now_ms();
-	int pct = -1;
+	const unsigned t0 = plat_now_ms();
 
 	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
 	folder = game_folder(s, ge);
@@ -1211,48 +1194,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 	slash = strrchr(rel, '/');
 	snprintf(base, sizeof base, "%s", slash ? slash + 1 : rel);
 	if (strlen(base) > 11 && !strcmp(base + strlen(base) - 11, ".auto.state")) base[strlen(base) - 11] = '\0';
-	/* A newer save on its way: the loading picture says from where, and B
-	 * plays with the one this handheld has. The Wi-Fi joining after a wake
-	 * is waited for the same way, and so is the supplicant on its way back
-	 * after a drop, while its own state says it is (wifi_rejoining): a drop
-	 * of a few seconds stops Syncthing, and a start in it would read
-	 * nothing on its way and start the older save (an R36S, 2026-12-18:
-	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
-	 * already announced). How Wi-Fi is by an answer to a question of this
-	 * start's: the shelf's can be from two seconds ago, before the drop. */
-	for (;;) {
-		const wifi_held *w = plat_has_wifi() ? wifi_look_since(asked) : NULL;
-		const bool unknown = plat_has_wifi() && !w;
-		bool joining;
-		int coming = unknown ? -1 : 0;
-
-		sync_tick(a, false);
-		/* Its answer takes a few ms; past that it is said as a join is */
-		joining = unknown ? plat_now_ms() - t0 >= 300
-		                  : w && (w->state == WIFI_CONNECTING || (!g_network && rejoin_now()));
-		if (!joining && !unknown) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
-		if (!joining && !coming) break;
-		plat_input_poll(&a->in);
-		if (a->in.pressed[IN_BACK] || want_quit) {
-			uisound_play(DS_SOUND_ACCEPT);
-			page_flush(a);
-			break;
-		}
-		/* Asked of Sync's thread, or of Wi-Fi, and not answered yet: a few ms, the
-		 * shelf as it is, the keys read */
-		if (!joining && coming < 0) {
-			ui_frame_rest(16);
-			continue;
-		}
-		if (joining) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
-		else if (coming == 2) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), from);
-		else if (coming == 3) snprintf(line, sizeof line, T(S_SYNC_LOADING_BIOS), from);
-		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), from);
-		loadstate_draw_waiting(a, line, pct >= 0 ? (float)pct / 100.0f : -1.0f,
-		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), plat_now_ms() - t0);
-		plat_present();
-		ui_frame_rest(16);
-	}
+	sync_start_wait(a, folder, stem, base, bios, t0);
 	/* What the start waited for Sync, for a log read after the fact: 0 ms
 	 * when the events already said nothing is on its way. Every start says
 	 * it, with Sync's state, so a start that did not wait says why */

@@ -47,6 +47,12 @@ const wifi_held *wifi_look(void);
 /* To act on: an answer to a question asked at `asked` (wifi_now_ms) or later,
  * asked for at once. NULL while it is on its way; call again. */
 const wifi_held *wifi_look_since(unsigned asked);
+/* Whether Wi-Fi is on its way to a network, for a start that waits for it
+ * (Sync's): by an answer to a question asked at `asked` or later, `known`
+ * false until there is one. Joining is on its way; so is a drop that
+ * `rejoining` says the supplicant comes back from, asked only when it is not
+ * connected and no `other` way out is there. */
+bool wifi_coming(unsigned asked, bool other, bool (*rejoining)(void), bool *known);
 /* The look's clock, which runs while asleep too */
 unsigned wifi_now_ms(void);
 /* Each loop's: what runs here tended with nobody looking. The question on its

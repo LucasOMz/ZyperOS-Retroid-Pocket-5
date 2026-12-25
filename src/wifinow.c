@@ -224,9 +224,10 @@ void wifi_look_tend(void)
 
 const wifi_held *wifi_look(void)
 {
-	const unsigned now = wifi_now_ms();
+	unsigned now;
 
 	wifi_look_tend();
+	now = wifi_now_ms();       /* after it: an end it has just seen is not ahead of now */
 	if (!answering()) {
 		/* No supplicant, nobody to ask: one stat, and no answer from before */
 		if (g_last.state != WIFI_OFF || !g_last.count) {
@@ -282,6 +283,19 @@ const wifi_held *wifi_look_since(unsigned asked)
 	}
 	wifi_look();
 	return g_last.count && (int)(g_last_at - asked) >= 0 ? &g_last : NULL;
+}
+
+bool wifi_coming(unsigned asked, bool other, bool (*rejoining)(void), bool *known)
+{
+	const wifi_held *w = wifi_look_since(asked);
+
+	*known = w != NULL;
+	if (!w || w->state == WIFI_CONNECTED) return false;
+	if (w->state == WIFI_CONNECTING) return true;
+	if (other) return false;
+	/* wifi_rejoining hears how it is as it asks (wifi_heard): back since the
+	 * look, with no address yet, is a join on its way */
+	return rejoining() || w->state == WIFI_CONNECTING;
 }
 
 void wifi_heard(unsigned asked, wifi_state state, const char *ssid, const char *ip)

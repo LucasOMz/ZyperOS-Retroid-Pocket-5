@@ -118,6 +118,9 @@ $(OBJ)/%.o: src/%.c $(HDRS) $(CREDS)
 $(BUILD)/zyperos: $(OBJS) tools/hostsync.c
 	$(CC) $(CFLAGS) -o $@ $(OBJS) tools/hostsync.c $(LDLIBS)
 
+# A start's wait with Sync on, which tools/syncstart-check.c runs by itself
+MAIN_SRC += src/syncstart.c
+
 # Focused home behavior and renderer checks use the real production modules:
 # the launcher's own objects, all but main.c's and the files split out of it
 # (MAIN_SRC), which need main.c's own symbols.

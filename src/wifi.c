@@ -529,10 +529,14 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 
 bool wifi_rejoining(void)
 {
-	char status[2048], scan[8192], nets[4096];
+	char status[2048], scan[8192], nets[4096], name[WIFI_SSID_MAX], addr[64];
+	const unsigned asked = wifi_now_ms();
+	wifi_state st;
 
 	if (!wpa_running()) return false;
 	if (wpa(status, sizeof status, "status", NULL, NULL, NULL) != 0) return false;
+	st = wifi_status_read(status, name, sizeof name, addr, sizeof addr);
+	wifi_heard(asked, st, name, addr);
 	if (wpa(scan, sizeof scan, "scan_results", NULL, NULL, NULL) != 0) scan[0] = '\0';
 	if (wpa(nets, sizeof nets, "list_networks", NULL, NULL, NULL) != 0) nets[0] = '\0';
 	return wifi_rejoin_parse(status, scan, nets);
