@@ -17,13 +17,16 @@ waits for:
     sign-in is off the card.
 
 The second begins signed out with both services in the image, on a network that
-is a file (ZYPEROS_DESK_NET), and is Tailscale's:
+is a file (ZYPEROS_DESK_NET), whatever networks this computer has, and is
+Tailscale's:
 
   - the two services, each with its first page, and B back to the choice; Y
     there is the page for a player with neither, and B back again;
   - this handheld's details name the account, and each of their rows still
     does what it says;
   - with no network the page for that, and with one the code;
+  - a second network with addresses of a private network's range: the page
+    waits and says so, and has a code again once that network is gone;
   - a server of the player's own, typed, that says no: the page says so in its
     name, its details have Sign Out, and A brings the link after all;
   - that server is asked no more once the player went back, to the first page
@@ -231,6 +234,13 @@ def sign_ins(tmp):
         sign_in('', 'with a network')
         must(dw.until(lambda: 'Waiting for your phone' in w.text()), 'the code is there for a phone')
         must(w.step('y', TS, 'other') and w.step('b', TS, 'code'), 'Y, the other ways, and B, the code')
+
+        n = len(asked())
+        dw.write_whole(net, '100.100.1.1')
+        must(dw.until(lambda: w.at(TS, 'wait')), 'a second network has such addresses: the page waits')
+        must('use the same addresses' in ' '.join(w.drawn()), 'and says why')
+        dw.write_whole(net, '')
+        must(dw.until(lambda: len(asked()) > n and w.at(TS, 'code')), 'that network is gone: a new code by itself')
 
         own_server()
         must('q.o had a problem' in w.text(), 'in its name')

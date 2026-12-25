@@ -2,6 +2,7 @@
 /* Private Network's screens (src/mesh_screen.h) */
 #include "mesh_screen.h"
 
+#include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,12 +44,26 @@ static const char *g_shot_kind;
 
 #ifdef ZYPEROS_DESK
 /* A host's desk build has no network of its own: a file in its place, there or
- * not, which a check makes and takes away (tools/mesh-walk-check.py) */
+ * not, which a check makes and takes away (tools/mesh-walk-check.py). What it
+ * says is the address of a second network there. The host's own networks count
+ * for nothing: it may be in a private network itself */
 static const char *desk_net(void)
 {
 	const char *path = getenv("ZYPEROS_DESK_NET");
 
 	return path && *path ? path : NULL;
+}
+
+static bool desk_range_taken(void)
+{
+	FILE *f = fopen(desk_net(), "r");
+	char text[INET_ADDRSTRLEN] = "";
+	struct in_addr ip;
+
+	if (!f) return false;
+	if (!fgets(text, sizeof text, f)) text[0] = 0;
+	fclose(f);
+	return inet_pton(AF_INET, text, &ip) == 1 && meshrule_shared(ntohl(ip.s_addr));
 }
 #endif
 
@@ -90,7 +105,10 @@ void mesh_tick(app *a, bool home)
 		lan_ip = meshd_lan_ip();
 		taken = meshd_range_taken();
 #ifdef ZYPEROS_DESK
-		if (desk_net()) lan_ip = 0xC0A8012A;   /* 192.168.1.42, whatever the host's is */
+		if (desk_net()) {
+			lan_ip = 0xC0A8012A;   /* 192.168.1.42 */
+			taken = desk_range_taken();
+		}
 #endif
 		at = now ? now : 1;
 	}
