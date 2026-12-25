@@ -274,7 +274,7 @@ system, or one custom color for all.)*
   Gallery, the Grid) and the shelves (the Covers row, the Grid, the List)
   one of four ways. Menus, option lists, the keyboard and the in-game menu
   keep their fill whatever it says.
-  - **Bar**, as it ships: the item grows a little on a soft lift, and a
+  - **Bar**: the item grows a little on a soft lift, and a
     pill of **accent-ink**, focus-bar-w x focus-bar-h, sits focus-bar-under
     under it (a system's under its name); on a row, the fill as always. On
     the Covers row it gives way to the video snap's wait bar while that
@@ -285,7 +285,8 @@ system, or one custom color for all.)*
     gap of focus-gap of ground, its corners the item's own plus the gap and
     the ring, so the curves are parallel; on the home Grid round a
     **surface** card under the system and its name; on a row, inside it.
-  - **Lift**: it grows more and rises on a deeper lift; a cover gets one
+  - **Lift**, as it ships *(2026-12-19; Bar up to 1.1.2)*: it grows more
+    and rises on a deeper lift; a cover gets one
     light across it as it lands (the **sheen** token, once).
   - **None**: no mark; it grows, and on a row its name stands in a little.
   In every one the items out of focus step back, drawn a fifth of the way
@@ -1850,8 +1851,10 @@ caption: it is OK everywhere.
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
-and the field as wide as the keys, so their edges line up. Every place in it
-is on the grid of 8 (5):
+and the field as wide as the keys, so their edges line up. A heading that
+would come nearer than half that padding to the panel's edge (a network's
+name, the Link Cable's code for a long name) takes the next text size down:
+**menu**, then **meta**. Every place in it is on the grid of 8 (5):
 
 | Part | Units |
 |---|---|
@@ -4116,9 +4119,14 @@ It follows the port, live: on the Pixel 2 the cable and the USB Wi-Fi adapter
 share it, so the way that cannot start now has its name, mark and steps in
 **text-dim**, its button plain, and one line at the card's foot saying why in
 **text-soft** ("Unplug the Wi-Fi adapter." / "Plug in the Wi-Fi adapter
-first."); its button plays **deny**. The Brick's words are its own (a cable
-that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
-itself.
+first."); its button plays **deny**. On a port that powers accessories only on
+demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
+five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
+Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
+its foot reads "Turn USB Accessories on first." while USB Accessories is off
+and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
+own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
+it moves by itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4127,7 +4135,7 @@ the **ground** (65%) on **move**, Zyper hops and pants (8.3) at the middle,
 the tutorial's lime check pops on **zyper-pop**, his bubble says "12
 games!", and with the **reward** sound it holds **tour-reward** and leaves
 on **fade-out**. Any button ends it early. Host shots: `--ways
-usb|wifi|both|none[,brick]` on a card with no games, and `--cheer MS` over a
+usb|wifi|both|none[,brick|demand[,host]]` on a card with no games, and `--cheer MS` over a
 home. *(My picks in the empty home lab,
 2026-11-06: Two cards, with the USB
 trident; Follow the port; Zyper cheers first.)*
@@ -4726,15 +4734,20 @@ starts again onto it (plastron's last step of the power-off, as the charger
 itself starts an off handheld only for a cable that comes while it is off).
 POWER pressed from "Unplugged" to the end of those 5 s starts ZyperOS, as a
 press starts an off handheld, without the hold the charging screen asks
-for. On an R36S charging from its DC port the dark screen also turns the
-handheld off by itself, once the charge has been over for ten minutes in a
+for. On an R36S charging from its DC port, and on a G350, the dark screen
+also turns the handheld off by itself, once the charge has been over for ten minutes in a
 row (the battery at 100% and taking under 100 mA), with nothing drawn and
 nothing lit, and it stays off with the cable in: that port's charger cannot
 end a charge while the handheld draws through it, and an R36S Plus left on
 this screen stayed hot for as long as the cable was in (docs/devices/
 r36s.md, "Charging"). Any button before that lights the screen as ever and
 the handheld stays on while it is lit; after it, POWER starts it as from off
-(2026-12-23, Board #244).
+(2026-12-23, Board #244). The home does the same: left on a charger, Auto
+Off's time turns only its screen off (src/chargedark.h), and from there the
+same ten minutes turn the handheld off, counted from the end of whatever
+still runs behind the dark (a download, an update, a File Transfer; never
+with Developer Mode on). Auto Off at Never keeps the home lit, and on
+(2026-12-24, Board #346 and #347).
 src/charging.h has the words, the time to full (the current smoothed
 over 30 s; the last 15% of the charge falling toward the end current, as a
 battery's CV phase does) and the rules; a host shot:
@@ -4868,9 +4881,26 @@ say so, green for the R36S-V21, mine). The choices' names are the tree's
 words by Theme's accent names (3.5): Green or Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
-colour is one. The clone boards' light, one red LED on their own trees,
-names no colours: no Color row there, and the gauge keeps it dark at rest
-whatever a card carried over says.
+colour is one. A clone board whose lights are not known names nothing:
+no Color row there, and the gauge keeps it dark at rest whatever a card
+carried over says.
+
+**Off, where the light can go dark** (2026-12-21). Some clone boards have a
+red and a blue LED, each on a line of its own, or one LED that is lit or
+dark, so their light can show nothing at rest, as the genuine R36S's cannot.
+Such a board's tree says so beside the colours (`led-goes-dark`), and Color
+has Off as its last choice. It ships with its low colour at rest: Blue on a
+board with both, then Red, then Off; Blue and Off where only the blue is
+sure; and Off, as its light always was, then Red, where there is red alone.
+Left and Right go round them; A turns two over and opens the list of three
+(9). Off has no dot before it. With Off every part shows as it always does,
+in the colours it has with the low colour at rest, and the light is dark
+when none has anything to say: a low battery's flash is red on dark, the
+charging red, a full battery on the charger the low colour. Kept as
+`one=off`; a gauge from before it reads the word as the low colour. The
+genuine R36S's tree never says it, so there is no Off there, and a card set
+to Off in another board shows its low colour in an R36S, on the page and on
+the light.
 
 - **Charging Bar**, on the cable: the lights held for each full quarter, then
   one more every 400 ms up to all four, and again, in games as on the shelf
@@ -5660,7 +5690,9 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   while cardslot unmounts the card, runs the filesystem's own repair
   (fsck.exfat -p, fsck.fat -a, e2fsck -p), checks what is left and mounts it
   again, and until the page has read the card again (its walk ended,
-  `st2_walks`): the state followed, never a time. Then "Repaired. Every
+  `st2_walks`): the state followed, never a time. The card pulled out, or
+  put in again, before the page has read it ends the wait, and its tab says
+  what is so. Then "Repaired. Every
   folder can be read."; or, something still wrong, "Repaired, but some of
   it is still damaged.", with "3 folders still cannot be read." when some
   still cannot be read. Refused, a file still open on the card: "It is
@@ -5944,13 +5976,19 @@ for Look Closer; libretro's come whole with the answer. They land in RAM and
 are decoded off the frame (src/mediatex.h).
 
 **On the card**, the cover is `.media/<name>.png` as before; Use as Cover
-copies the picture in beside it and renames it over, the one there was
-renamed to `.media/.before/<name>.png` first; Put Back swaps the two. Where
-each came from is kept in the library database (src/artsrc.h), and a Box Art
-run records its covers' too. Delete Game takes Before with the game (11.31),
-Storage counts it as the game's art and as unused art once the game is gone
-(11.32). The video is `.media/<name>.mp4`, downloaded beside it and renamed
-over only once it starts as an MP4 does.
+copies the picture in beside it and renames it over, the one there was renamed
+to `.media/.before/<name>.png` first; Put Back swaps the two. A cover of the
+player's own that is Before stays Before when a second source's is tried, as
+no source has it; what goes then is the source's on the shelf. One that would
+go and may be the player's own is kept as `.media/<name>.png.kept`. A change
+that the card does not take leaves the two as they were, and says "The cover
+was not changed. Check the card and try again." A cover that a power cut left
+between the two (`.png.swap`) is put back as the page opens, never written
+over. Where each came from is kept in the library database (src/artsrc.h), and
+a Box Art run records its covers' too. Delete Game takes Before with the game
+(11.31), Storage counts it as the game's art and as unused art once the game
+is gone (11.32). The video is `.media/<name>.mp4`, downloaded beside it and
+renamed over only once it starts as an MP4 does.
 
 Host shots: `--media page|look|video|videoget|fetching|offline|nothing|after|novideo|delete|failed [TILE]`,
 `--media live` (the real sources for the game under the cursor, over the network, then the page; never in a check),
@@ -6164,7 +6202,10 @@ soon (a cable swapped for an adapter in a second, 2026-11-10). One thing does: a
 powered again at the next start, with no question, when it is the first
 plug and there from the start (usbpower_resume; the handheld cannot see
 what happened while it was off, so a computer put in its place gets the 2 s
-Automatic gives one). And a question that comes by itself, this one or
+Automatic gives one). On a port that is powered only when asked (the G350's
+USB Accessories, Off and On) the port is On again at that start, once, when
+no power comes in, and Off again after 10 s when nothing is on it
+(usbpower_kept_step, 2026-12-24, Board #357). And a question that comes by itself, this one or
 Computer Connected (11.18), came while the player was pressing through the
 menus, and a press meant for them answered it (Discord, 2026-11-11): a
 button that was down as it appeared counts only once let go and pressed
@@ -6598,8 +6639,8 @@ turning View moves only the middle:
   from y 200 to 648, eight in sight; names in **meta** at x 120, 320 units
   of room, **text-soft**,
   the focused one on an **accent** plate in **on-accent** (radius.row) -
-  with Highlight's Bar, as it ships; with Border a ring of the row's corners
-  inside the plate's place, with Lift a plate of **surface** on a soft lift,
+  with Highlight's Bar; with Border a ring of the row's corners
+  inside the plate's place, with Lift (as it ships) a plate of **surface** on a soft lift,
   with None no plate and the name 12 in, each in **text** (3.5) - sliding
   when too long; the others fitted. The plate and the window glide
   in **ms.move** and **out**; a jump of more than a row lands with a short
@@ -6851,8 +6892,10 @@ renames. The details page stays open on the game, under its new name.
   Discord: "Ports, Arcade, MAME and Neo Geo are unable to change the game's
   names")*. The same row and keyboard, opened on the name it shows, titled
   **Rename Shown Name**, its quiet line led by a few words in the hints'
-  ink, "file keeps its name", before L1/R1's and MENU's as on every
-  keyboard; once the field is empty, the name it would have back is in it,
+  ink, "file name stays", before L1/R1's and MENU's as on every
+  keyboard, the three a **hints-gap** apart, or as close as a
+  **hints-gap-spread** where the keys' width asks it; once the field is
+  empty, the name it would have back is in it,
   dimmed (a placeholder), so the way back needs no words. START keeps the name typed in
   the library (its own table, `user_titles`), and no file moves: its saves,
   states, cover and play time stay as they are. Any title's characters are
@@ -11306,7 +11349,7 @@ a watchdog or a panic, and plastron's crashlog writes a report at the start
 after: zyperos-crash.txt on PX2BOOT, crash-*.txt in the logs File Transfer's
 Download logs packs, and a summary of it in `/run/zyperos-lastboot.txt` and
 PX2BOOT's zyperos-lastboot.txt (key=value: reason, stage, kernel_time, time,
-version, device, last, report), on
+version, device, last, report, and wifi, below), on
 the Pixel 2, whose kernel keeps its log across a reset (pstore); the Brick
 and the Smart Pro keep none yet, so there it never shows. The launcher says
 it once (src/lastboot.h):
@@ -11314,7 +11357,10 @@ it once (src/lastboot.h):
 - **Zyper's bubble on the home** (11.23's, as System Update's news): "I had
   to restart!" in **label**, and in **meta**, balanced on up to three lines,
   "The last start did not finish. Code K1W · 0.6 s." A freeze after the home
-  says "The handheld froze." first. Under the lines, 12 below them, **the
+  says "The handheld froze." first. A restart over the reset line, after the
+  home or in a start, is no freeze and says so: "I was restarted!" over
+  "RESET was pressed, or the power dipped. Code HE · 50 s." (my words,
+  2026-12-24, after RESET on my R36S was said as a freeze). Under the lines, 12 below them, **the
   key row**: X's glyph, 40 units, plain (11.9: **raised** in an **edge**
   ring, which reads on the bubble's **text** in both themes), then **Report
   a Bug** in **meta** **ground**, the row a hint's 44 high; the bubble grows
@@ -11338,8 +11384,10 @@ it once (src/lastboot.h):
   the home. Reason: W a watchdog (the launcher's, or a reset with no panic
   before the home, which is the chip's), P a panic (a lockup and an RCU stall
   panic too), T a task stuck (hung_task), R the card not found (rootwait), X a
-  reset after the home with nothing of its own to say, C a crash of ZyperOS
-  itself (below). One decimal under 10 s, whole seconds above. K1W against
+  reset after the home with nothing of its own to say, E the reset line pulled
+  low, as the RK817 of an R36S says (RESET pressed, or a short dip of the
+  power; its `ON_SOURCE` reads 0x14, where the chip's own watchdog's is 0x04),
+  C a crash of ZyperOS itself (below). One decimal under 10 s, whole seconds above. K1W against
   K2W tells the card's probe from what comes after it.
 - **A reset that takes the RAM with it** (the PMIC's power cut, POWER held
   over a frozen start) leaves pstore empty. So crashlog keeps a marker on the
@@ -11351,6 +11399,20 @@ it once (src/lastboot.h):
   the chip's own reset (`zyreset=chip` on the kernel's line, from the Pixel
   2's RK817), else X, and no time ("L1X"). Its cost: one small
   write at every start, synced in the background.
+- **A reset as a USB Wi-Fi adapter came up** (the Pixel 2, the R36S and the
+  G350, whose Wi-Fi is an adapter's). An adapter can pull the handheld's
+  supply down as it starts to send, and the power chip then resets the
+  handheld; with Wi-Fi left on it does so again at every start (an R36S,
+  2026-12-23, five in a row, no time to turn anything off). The start
+  script says in the kernel's log when an adapter's Wi-Fi comes up, once it
+  has been up for 30 s, and when it goes down; a reset with the first of
+  them as the last puts `wifi=usb` in the summary, and Wi-Fi stays off for
+  that one start. The setting is not changed: the switch in the menu turns
+  it on, and so does pulling the adapter and putting it back. Zyper's second
+  line is then "The Wi-Fi adapter was starting, so I left Wi-Fi off this
+  time. Code HE · 4.9 s.", with the same key, and it goes before the reset
+  line's own words. A reset later than that, a
+  panic and the launcher's own watchdog hold nothing back.
 - **A crash of ZyperOS itself** (a signal in the launcher, src/crashrec.h):
   the handheld does not restart, the boot screen shows for a moment and the
   home comes back. The launcher that starts next finds the record and says
@@ -11373,11 +11435,14 @@ it once (src/lastboot.h):
   rest of About stays read-only.
 
 Host shots: `--lastboot "stage=L1;reason=W;kernel_time=118.4"` (the bubble;
-`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS),
+`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS,
+`wifi=usb` a reset as the adapter came up),
 `--about 0` on a card whose
 `.userdata/<device>/lastboot.txt` was said within 30 days.
 `check-lastboot` holds the summary in letters and in words, the code, a
 crash of ZyperOS, said once, the card's copy and the 30 days;
+`check-crashlog`, `check-wifi-start` and `check-wifi-held` the adapter's
+lines, the summary's `wifi=usb` and Wi-Fi left off once;
 `check-restart-key` the keys in the real launcher (X on the bubble, another
 press, About's A) and a launcher that dies of a signal, its record at
 `$ZYPEROS_CRASHREC` on a computer; check-i18n-shots the bubble with the
