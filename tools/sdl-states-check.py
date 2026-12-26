@@ -33,7 +33,9 @@ source and no build of it:
     state as it was; every name is found, above a large hole of freed ones too,
     and one that was given and never used; every kind of uniform goes back;
     a texture of each format comes back, plain, fixed, cube and compressed, or
-    is refused at the save, where the port can still go on;
+    is refused at the save, where the port can still go on; what a load would
+    refuse, whatever it is, is refused at the save, which tries it in a second
+    context;
   - the check of the blocks is tried on a patch with one call outside one,
     and has to find it.
 """

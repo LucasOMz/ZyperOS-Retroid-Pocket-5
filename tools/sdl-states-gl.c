@@ -24,12 +24,23 @@ static struct vao { int a[4][8]; const void *p[4]; float c[4][4]; int eb; } vao[
 static int blit_l, blit_s, rbo_red[NO_], rbo_w[NO_], fbo_at[NO_][6][4], sam[NO_][16];
 /* What a program sets and must find again */
 static struct { int i[GL_LAST_][4]; float f[GL_LAST_][4]; unsigned char on[GL_LAST_], mask[4]; int unit, tex[UNITS][2], sam[UNITS], ubo[UNITS][3]; } g;
-static int err;
+static int err, samples, full;           /* full: the driver has no memory for this many textures */
 static int kid(GLenum t) { return t == GL_TEXTURE_CUBE_MAP; }
 static void gen(int k, int n, GLuint *o) { int i, m = 1; for (i = 0; i < n; i++) { while (given[k][m]) m++; given[k][m] = 1; o[i] = m; } }
+/* GL's own rule: what is deleted is bound nowhere any more, but only the bound
+ * framebuffers and the bound vertex array let go of it; others keep the name */
+static void detach(int k, GLuint m) { int i, j, *p;
+	for (i = 0; i < UNITS; i++) { for (j = 0; j < 2; j++) if (k == TEX && g.tex[i][j] == (int)m) g.tex[i][j] = 0;
+		if (k == SAM && g.sam[i] == (int)m) g.sam[i] = 0;
+		if (k == BUF && g.ubo[i][0] == (int)m) g.ubo[i][0] = 0; }
+	if (k == RBO && g.i[GL_RENDERBUFFER_BINDING][0] == (int)m) g.i[GL_RENDERBUFFER_BINDING][0] = 0;
+	if (k == BUF) { const int b[] = { GL_ARRAY_BUFFER_BINDING, GL_COPY_READ_BUFFER_BINDING, GL_COPY_WRITE_BUFFER_BINDING, GL_PIXEL_PACK_BUFFER_BINDING, GL_PIXEL_UNPACK_BUFFER_BINDING, GL_UNIFORM_BUFFER_BINDING }; for (i = 0; i < 6; i++) if (g.i[b[i]][0] == (int)m) g.i[b[i]][0] = 0; }
+ if (k == TEX || k == RBO) for (j = 0; j < 2; j++) for (i = 0; i < 6; i++) { p = fbo_at[g.i[j ? GL_READ_FRAMEBUFFER_BINDING : GL_DRAW_FRAMEBUFFER_BINDING][0]][i]; if (p[0] == (k == TEX ? GL_TEXTURE : GL_RENDERBUFFER) && p[1] == (int)m) memset(p, 0, 16); }
+	if (k == BUF) { struct vao *v = &vao[g.i[GL_VERTEX_ARRAY_BINDING][0]]; for (i = 0; i < 4; i++) if (v->a[i][7] == (int)m) v->a[i][7] = 0; if (v->eb == (int)m) v->eb = 0; } }
 static void del(int k, int n, const GLuint *o)
 {
 	while (n--) { GLuint m = o[n]; given[k][m] = 0; if (m >= NO_) continue;
+		detach(k, m);
 		if (k == TEX) memset(&tex[m], 0, sizeof *tex); else if (k == PRG) memset(&prg[m], 0, sizeof *prg); else if (k == BUF) memset(&buf[m], 0, sizeof *buf); else if (k == VAO) memset(&vao[m], 0, sizeof *vao); }
 }
 #define NAMES_OF(K, s) \
@@ -94,7 +105,7 @@ GL void glPolygonOffset(GLfloat a, GLfloat b) { GF(GL_POLYGON_OFFSET_FACTOR, a);
 GL void glDrawBuffers(GLsizei n, const GLenum *b) { (void)n; (void)b; }
 GL void glReadBuffer(GLenum b) { (void)b; }
 GL void glGetIntegerv(GLenum e, GLint *v) {
-	if (e == GL_MAJOR_VERSION) *v = 3; else if (e == GL_MINOR_VERSION) *v = 2; else if (e == GL_NUM_PROGRAM_BINARY_FORMATS) *v = 1;
+	if (e == GL_MAJOR_VERSION) *v = 3; else if (e == GL_MINOR_VERSION) *v = 2; else if (e == GL_NUM_PROGRAM_BINARY_FORMATS) *v = 1; else if (e == GL_MAX_COLOR_ATTACHMENTS) *v = 4;
 	else if (e == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS || e == GL_MAX_UNIFORM_BUFFER_BINDINGS) *v = UNITS; else if (e == GL_MAX_VERTEX_ATTRIBS) *v = 4;
 	else if (e == GL_ACTIVE_TEXTURE) *v = GL_TEXTURE0 + g.unit; else if (e == GL_TEXTURE_BINDING_2D) *v = g.tex[g.unit][0]; else if (e == GL_TEXTURE_BINDING_CUBE_MAP) *v = g.tex[g.unit][1];
 	else if (e == GL_SAMPLER_BINDING) *v = g.sam[g.unit]; else if (e == GL_ELEMENT_ARRAY_BUFFER_BINDING) *v = vao[g.i[GL_VERTEX_ARRAY_BINDING][0]].eb;
@@ -263,6 +274,7 @@ static unsigned texel(int fmt, GLenum ef, GLenum ty, const void *px)
 }
 static int good(int in, GLenum ef, GLenum ty) { size_t i; for (i = 0; i < sizeof takes / sizeof *takes; i++) if (takes[i][0] == (GLenum)in && takes[i][1] == ef && takes[i][2] == ty) return 1; return 0; }
 GL void glTexImage2D(GLenum t, GLint l, GLint f, GLsizei w, GLsizei h, GLint b, GLenum ef, GLenum ty, const void *px) { struct tex *x = at(t); (void)b;
+	if (full && --full == 0) { err = GL_OUT_OF_MEMORY; return; }
 	if (x->imm || !good(f, ef, ty)) { err = GL_INVALID_OPERATION; return; }
 	if (!l) { x->w = w; x->h = h; x->fmt = f; x->comp = 0; x->type = GL_UNSIGNED_NORMALIZED; x->rs = grey(f) || depth(f) ? 0 : ty == GL_UNSIGNED_SHORT_4_4_4_4 || f == GL_RGBA4 ? 4 : ty == GL_UNSIGNED_SHORT_5_5_5_1 || ty == GL_UNSIGNED_SHORT_5_6_5 || f == GL_RGB5_A1 || f == GL_RGB565 ? 5 : 8; }
 	if (l >= x->levels) x->levels = l + 1;
@@ -272,9 +284,9 @@ GL void glTexSubImage2D(GLenum t, GLint l, GLint x, GLint y, GLsizei w, GLsizei 
 GL void glTexStorage2D(GLenum t, GLsizei l, GLenum f, GLsizei w, GLsizei h) { struct tex *x = at(t); x->imm = 1; x->levels = l; x->w = w; x->h = h; x->fmt = f; x->type = GL_UNSIGNED_NORMALIZED;
 	x->rs = grey(f) || depth(f) ? 0 : f == GL_RGBA4 ? 4 : f == GL_RGB5_A1 || f == GL_RGB565 ? 5 : f == GL_RGB10_A2 ? 10 : 8; }
 #define AT fbo_at[g.i[GL_DRAW_FRAMEBUFFER_BINDING][0]]
-GL void glFramebufferTexture2D(GLenum t, GLenum a, GLenum tt, GLuint n, GLint l) { int *p = AT[a - GL_COLOR_ATTACHMENT0]; (void)t; p[0] = GL_TEXTURE; p[1] = n; p[2] = l; p[3] = tt == GL_TEXTURE_2D ? 0 : (int)tt; }
-GL void glFramebufferRenderbuffer(GLenum t, GLenum a, GLenum r, GLuint n) { int *p = AT[a - GL_COLOR_ATTACHMENT0]; (void)t; (void)r; p[0] = GL_RENDERBUFFER; p[1] = n; }
-GL void glGetFramebufferAttachmentParameteriv(GLenum t, GLenum a, GLenum e, GLint *v) { int *p = AT[a - GL_COLOR_ATTACHMENT0]; (void)t; *v = p[e == GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE ? 0 : e == GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME ? 1 : e == GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL ? 2 : 3]; }
+GL void glFramebufferTexture2D(GLenum t, GLenum a, GLenum tt, GLuint n, GLint l) { int *p = AT[a - GL_COLOR_ATTACHMENT0]; (void)t; if (n && (!is(TEX, n) || (tex[n].target == GL_TEXTURE_2D) != (tt == GL_TEXTURE_2D))) { err = GL_INVALID_OPERATION; return; } p[0] = GL_TEXTURE; p[1] = n; p[2] = l; p[3] = tt == GL_TEXTURE_2D ? 0 : (int)tt; }
+GL void glFramebufferRenderbuffer(GLenum t, GLenum a, GLenum r, GLuint n) { int *p = AT[a - GL_COLOR_ATTACHMENT0]; (void)t; (void)r; if (n && !is(RBO, n)) { err = GL_INVALID_OPERATION; return; } p[0] = GL_RENDERBUFFER; p[1] = n; }
+GL void glGetFramebufferAttachmentParameteriv(GLenum t, GLenum a, GLenum e, GLint *v) { int *p = AT[a - GL_COLOR_ATTACHMENT0]; (void)t; if (e == GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_SAMPLES_EXT) { *v = samples; return; } *v = p[e == GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE ? 0 : e == GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME ? 1 : e == GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL ? 2 : 3]; }
 /* Luminance, alpha and compressed ones cannot be drawn into, so they are read by drawing them */
 GL GLenum glCheckFramebufferStatus(GLenum t) { struct tex *x = &tex[AT[0][1]]; (void)t; return grey(x->fmt) || x->comp ? 1 : GL_FRAMEBUFFER_COMPLETE; }
 GL void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLenum ty, void *px) { int i, *p = AT[0]; (void)x; (void)y; (void)f; (void)ty; for (i = 0; i < w * h; i++) memcpy((char *)px + 4 * i, &tex[p[1]].px[p[2]][p[3] ? face(p[3]) : 0], 4); }
@@ -303,6 +315,16 @@ static int bad;
 static void row(int ok, const char *what, const char *said) { printf("%s%s%s%s\n", ok ? "  ok: " : "  FAIL: ", what, *said ? ": " : "", said); bad |= !ok; }
 static void fresh(void) { memset(given, 0, sizeof given); memset(tex, 0, sizeof tex); memset(buf, 0, sizeof buf); memset(prg, 0, sizeof prg); memset(vao, 0, sizeof vao); memset(rbo_red, 0, sizeof rbo_red); memset(rbo_w, 0, sizeof rbo_w);
 	blit_l = blit_s = 0; memset(fbo_at, 0, sizeof fbo_at); memset(sam, 0, sizeof sam); memset(&g, 0, sizeof g); err = 0; g.i[GL_UNPACK_ALIGNMENT][0] = g.i[GL_PACK_ALIGNMENT][0] = 4; glColorMask(1, 1, 1, 1); }
+/* The second context a save is tried in: all there is goes aside, and comes back */
+static bool other(void *to, bool on)
+{
+	static struct { unsigned char given[sizeof given]; __typeof__(tex) tex; __typeof__(buf) buf; __typeof__(prg) prg; __typeof__(vao) vao; __typeof__(g) g; __typeof__(fbo_at) fbo_at; __typeof__(sam) sam; __typeof__(rbo_red) red; __typeof__(rbo_w) w; } o;
+#define ASIDE(X) X(o.given, given) X(o.tex, tex) X(o.buf, buf) X(o.prg, prg) X(o.vao, vao) X(o.g, g) X(o.fbo_at, fbo_at) X(o.sam, sam) X(o.red, rbo_red) X(o.w, rbo_w)
+#define OUT(a, b) memcpy(&a, &b, sizeof b);
+#define IN(a, b) memcpy(&b, &a, sizeof b);
+	(void)to; if (on) { ASIDE(OUT) fresh(); } else { ASIDE(IN) }
+	return true;
+}
 /* `n` textures, each with a colour and parameters of its own */
 static void textures(int n) { GLuint t; unsigned c; int i; while (n--) { glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); c = t * 2654435761u; glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &c); for (i = 0; i < 13; i++) tex[t].par[i] = (int)t + i; } }
 /* One texture of a format: made with what a program gives, every level and face another colour */
@@ -359,7 +381,7 @@ static void never(const char *what, int fmt) { scene(); one(fmt, 0, 0, 0, 1, 0);
 static void refused(const char *what)
 {
 	char why[200] = "", said[300]; FILE *f = tmpfile(); bool r; int e;
-	all(was); r = gls_save(f, why, sizeof why); e = glGetError(); all(now); fclose(f);
+	all(was); r = gls_save(f, other, NULL, why, sizeof why); e = glGetError(); all(now); fclose(f);
 	snprintf(said, sizeof said, "%s%s%s", r ? "was saved" : why, memcmp(was, now, sizeof was) ? ", and the program's own state is not as it was" : "", e ? ", and an error is left" : "");
 	row(!r && *why && !e && !memcmp(was, now, sizeof was), what, said);
 }
@@ -368,7 +390,7 @@ static void again(const char *what)
 {
 	char why[200] = "", said[300]; FILE *f = tmpfile(); bool r; int i, k, lost = 0, un_ = 0, e = 0;
 	static unsigned char had[KINDS][NM]; static struct tex t2[NO_]; static struct prg p2[NO_]; static struct buf b2[NO_]; static __typeof__(g) g2; static int f2[NO_][6][4];
-	all(was); r = gls_save(f, why, sizeof why); all(now);
+	all(was); r = gls_save(f, other, NULL, why, sizeof why); all(now);
 	if (r && memcmp(was, now, sizeof was)) { r = false; snprintf(why, sizeof why, "the save itself changed the program's state"); }
 	memcpy(had, given, sizeof had); memcpy(t2, tex, sizeof t2); memcpy(p2, prg, sizeof p2); memcpy(b2, buf, sizeof b2); memcpy(&g2, &g, sizeof g); memcpy(f2, fbo_at, sizeof f2);
 	if (r) { fresh(); rewind(f); r = gls_load(f, why, sizeof why); }
@@ -393,6 +415,13 @@ int main(void)
 	scene(); buf[1].mapped = 1; refused("a mapped buffer");
 	scene(); rbo_red[1] = 8; refused("a colour renderbuffer");
 	scene(); prg[2].nobin = 1; refused("a program with no binary");
+	scene(); glBindFramebuffer(GL_FRAMEBUFFER, 0); glBindTexture(GL_TEXTURE_2D, 0); o = 2; glDeleteTextures(1, &o); refused("a deleted texture that a framebuffer still draws into");
+	glGenTextures(1, &o); glBindTexture(GL_TEXTURE_CUBE_MAP, o); refused("the same, its name given again to a cube");
+	scene(); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 1); glBindFramebuffer(GL_FRAMEBUFFER, 0); o = 1; glDeleteRenderbuffers(1, &o); refused("a deleted renderbuffer that a framebuffer still draws into");
+	scene(); vao[1].a[1][7] = 1; glBindVertexArray(0); o = 1; glDeleteBuffers(1, &o); refused("a deleted buffer that a vertex array still reads");
+	scene(); samples = 4; refused("a texture drawn into with samples"); samples = 0;
+	scene(); g.i[GL_CONTEXT_FLAGS][0] = GL_CONTEXT_FLAG_NO_ERROR_BIT_KHR; refused("a context that tells no errors");
+	scene(); full = 3; refused("a load that would run out of memory"); full = 0;
 	fresh(); held("no texture", 0);
 	fresh(); textures(700); for (i = 0; i < 300; i++) h[i] = 101 + i; glDeleteTextures(300, h); held("700 textures, 101 to 400 of them freed", 700);
 	again("the same, saved and loaded");
