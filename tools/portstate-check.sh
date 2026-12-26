@@ -199,8 +199,10 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	criu_env="DIATOM_CRIU=$T/criu DIATOM_STATE_KEY=$T/key"
 	runs_with() { # LINE ... : asked one after the other, the answers in $also; "=TEXT" is written to the port's own file
 		$SUDO env $criu_env RUN_IN="$P/Mine" PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run $resume --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
-		i=0
-		while got=$(ask can); [ "$got" = "no starting" ] || [ -z "$got" ]; do [ $i -lt 50 ] || break; sleep 0.1; i=$((i + 1)); done
+		if [ -n "$quiet" ]; then sleep 1.5; got=quiet; else
+			i=0
+			while got=$(ask can); [ "$got" = "no starting" ] || [ -z "$got" ]; do [ $i -lt 50 ] || break; sleep 0.1; i=$((i + 1)); done
+		fi
 		also=$got
 		for line in "$@"; do
 			case $line in "="*) echo "${line#=}" > "$P/Mine/save.txt" ;; *) also="$also, $(ask "$line" | cut -d' ' -f1,2 | sed 's/^\(saved\) .*/\1/')" ;; esac
@@ -210,7 +212,7 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 		$SUDO rm -rf "$T/rwork" "$T/r.sock.pid"
 	}
 	gives() { [ "$also" = "$1" ] && [ ! -e "$K" ] && [ "$(cat "$P/Mine/save.txt")" = one ] && ok "$2" || { bad "$2: it said \"$also\"$([ -e "$K" ] && echo ", and a copy waits")"; $SUDO rm -rf "$K"; }; }
-	resume=
+	resume= quiet=
 	runs_with =one "save $ST" goon
 	gives "yes, saved, back" "a state with one of the port's files"
 	printf '#!/bin/bash\ncd "/roms/ports/Mine"\n' > "$P/Second.sh"
@@ -234,6 +236,21 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	gives "yes, saved, back" "and with that script gone it is saved again"
 	runs_with "load $ST" goon
 	gives "yes, no failed, back" "a load whose CRIU makes nothing leaves the files and no copy"
+	# What the port wrote before anybody asked for a state: its folder is looked
+	# at as it draws first, not at the first question. "quiet" asks nothing
+	quiet=1
+	runs_with =two "save $T/Mine.sh.3.state" goon
+	[ "$also" = "quiet, saved, back" ] && ok "a save that is the first thing asked" || bad "a save that is the first thing asked: it said \"$also\""
+	echo three > "$P/Mine/save.txt"
+	quiet= resume="--resume $T/Mine.sh.3.state"
+	runs_with why
+	[ "$also" = "yes, started newer" ] && ok "has the file the port wrote before it: another one there now is newer" || bad "a file written before the first question is not in the state: it said \"$also\""
+	quiet=1 resume=
+	echo one > "$P/Mine/save.txt"
+	runs_with "load $ST" goon
+	grep -q "not in the port's folders" "$T/in.err" && bad "a load that is the first thing asked does not know the port's folder" || ok "a load that is the first thing asked knows the port's folder"
+	gives "quiet, no failed, back" "and says no as any whose CRIU makes nothing"
+	quiet=
 	# The copy is the only one of those files: it waits for its card, and a load
 	# here neither empties it nor is held up by another card's
 	cut_load "$T/card2/Roms/Ports/Theirs"

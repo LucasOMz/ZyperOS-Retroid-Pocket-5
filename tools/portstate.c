@@ -2583,6 +2583,9 @@ static int run(int argc, char **argv)
 
 			/* Its "ready" is taken inside; anything else was not asked for */
 			if (gate_line(&g_cur, said, sizeof said, 0) > 0) say("the port said \"%s\" unasked", said);
+			/* Now, not when a state is first asked for: a file the port
+			 * wrote before that was taken for one it found */
+			roots_late();
 		} else if (pf[2].revents) {
 			/* The port closed its side: no SDL2 of ours in it */
 			close(g_cur.from);
