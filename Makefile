@@ -1331,6 +1331,7 @@ check-port-menu: native
 # (src/portstates.h), against a stand-in for the helper
 check-portstates: build-native/portstates-check
 	@./build-native/portstates-check
+	@sh tools/portrelay-start-check.sh
 
 # What becomes of a port's states (src/portkeep.h): every row of starts, loads
 # and ends, with the power cut after each step

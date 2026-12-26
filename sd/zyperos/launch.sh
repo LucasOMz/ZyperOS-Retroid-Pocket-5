@@ -715,6 +715,24 @@ run_port() {
 		"$ZYPEROS_DIR/zyperos.elf" --mp4-follow >> "$LOG" 2>&1 &
 		follow=$!
 	fi
+	# A port with save states: the launcher left a hand-over
+	# (src/portstates.h), and the image's helper starts the script in the
+	# place of this shell, with the state to go on from when there is one.
+	# The port runs in a session under the helper's, so PORT_PID is the
+	# helper; it ends with the script's own status
+	local stem= resume=
+	PORT_STATES=
+	if [ -z "$2" ] && [ -x /usr/lib/zyperos/portstate ] && [ -f "$PORT_STATES_FILE" ]; then
+		{ IFS= read -r stem; IFS= read -r resume; } < "$PORT_STATES_FILE"
+		[ -n "$stem" ] && mkdir -p /run/zyperos && PORT_STATES=1
+		# Who played last: portkeys reads who plays now
+		rm -f /run/zyperos/portstate.sock.pid
+	fi
+	[ -n "$PORT_STATES" ] || rm -f "$PORT_STATES_FILE"
+	# Such a port plays through the relay, which can close the sound card for
+	# a state (eq-port.sh, for the speaker and for a headset)
+	local ZYPEROS_RELAY=
+	[ -z "$PORT_STATES" ] || export ZYPEROS_RELAY=1
 	# The Bluetooth headset the sound goes to (the request's seventh field),
 	# made this port's ALSA default (bt-alsa.sh's bt_port_sound): the
 	# system's is the codec's mix, so a port played on the speaker with a
@@ -807,21 +825,6 @@ run_port() {
 	# with the one the in-game menu picked, for as long as it asks
 	# (port_quit), unless POWER came meanwhile; portkeys, the follower and
 	# MP4 go on through it
-	#
-	# A port with save states: the launcher left a hand-over
-	# (src/portstates.h), and the image's helper starts the script in the
-	# place of this shell, with the state to go on from when there is one.
-	# The port runs in a session under the helper's, so PORT_PID is the
-	# helper; it ends with the script's own status
-	local stem= resume=
-	PORT_STATES=
-	if [ -z "$2" ] && [ -x /usr/lib/zyperos/portstate ] && [ -f "$PORT_STATES_FILE" ]; then
-		{ IFS= read -r stem; IFS= read -r resume; } < "$PORT_STATES_FILE"
-		[ -n "$stem" ] && mkdir -p /run/zyperos && PORT_STATES=1
-		# Who played last: portkeys reads who plays now
-		rm -f /run/zyperos/portstate.sock.pid
-	fi
-	[ -n "$PORT_STATES" ] || rm -f "$PORT_STATES_FILE"
 	while :; do
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
