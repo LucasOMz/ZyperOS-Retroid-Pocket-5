@@ -206,7 +206,7 @@ plat_settings_init
 plat_spawn_detached
 plat_sticks_pushed
 plat_video_init
-playing_clear
+playing_clear_later notes the removal, which goes after the first frame
 playing_restore
 pm_after_run
 port_menu_main
@@ -271,6 +271,7 @@ ss_signed_in
 sscanf
 sshlink_stop
 start_rcu
+startwrites_go right before a game, the tutorial or MP4, which come in the home's place
 stats_handed_back
 stats_mono_ms
 stats_recover
@@ -291,6 +292,7 @@ sync_start
 system_order_apply
 system_order_load
 t_mark
+t_step a line in the log
 take_shot
 testbuild_offer
 testbuild_offer_due

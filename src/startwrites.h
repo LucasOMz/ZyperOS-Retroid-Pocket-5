@@ -8,8 +8,10 @@
  * directory entry), and the home waited with it.
  *
  * So what a start must write goes on this list, and a thread of its own
- * writes it once the first frame is up (startwrites_go). The home is drawn
- * and answers meanwhile. The order of the list is kept. Whoever needs all of
+ * writes it once the first frame is up (startwrites_go), or right before a
+ * start opens something that can stay for hours in place of the home: the
+ * game it goes back into, the tutorial, MP4. The home is drawn and answers
+ * meanwhile. The order of the list is kept. Whoever needs all of
  * it on the card waits for it: the power-off, and the launcher's end
  * (startwrites_wait_all). A power cut before the list ran leaves the card as
  * a start that was cut before these writes always left it.
@@ -23,12 +25,14 @@
 #define STARTWRITES_MAX 8
 
 /* One write for after the first frame, with a name for the log. From the
- * launcher's thread, before startwrites_go. Over the list's size, or after
- * the list began: it runs here, at once, as before this list (false) */
+ * launcher's thread. After the list began the thread takes it too, at once
+ * when nothing is before it. Over the list's size, or after an end waited
+ * for the list (startwrites_wait_all): it runs here, at once, as before this
+ * list (false) */
 bool startwrites_add(const char *name, void (*fn)(void));
 
-/* The first frame is up: the list begins, on a thread of its own. Once;
- * nothing to do with an empty list */
+/* The first frame is up, or what comes in its place opens: the list begins,
+ * on a thread of its own. Once; nothing to do with an empty list */
 void startwrites_go(void);
 
 /* Wait until the whole list is on the card. It begins the list first if it

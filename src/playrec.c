@@ -17,12 +17,14 @@ bool playrec_write(const char *path, const char *tag, const char *file)
 	bool ok = false;
 
 	pthread_mutex_lock(&g_rec);
-	g_stale = false;
 	f = atomic_open(path, 0644);
 	if (f) {
 		fprintf(f, "%s\n%s\n", tag, file);
 		ok = atomic_commit(f, path);
 	}
+	/* The card refused it (full, or read only): the old record is still
+	 * there, and still stale */
+	if (ok) g_stale = false;
 	pthread_mutex_unlock(&g_rec);
 	return ok;
 }

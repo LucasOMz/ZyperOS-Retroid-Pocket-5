@@ -10,7 +10,8 @@
  * a removal that still waits.
  *
  * The rule: a removal that waits never touches a record written after it
- * was asked for. A new record calls it off; so does a plain removal. And a
+ * was asked for. A new record calls it off, once it is on the card; so does a
+ * plain removal. And a
  * record that waits to be removed is never marked "off": the mark removes it
  * in place of marking it.
  *
@@ -24,7 +25,8 @@
 
 #include <stdbool.h>
 
-/* A new record: the game's system and file. It calls a waiting removal off */
+/* A new record: the game's system and file. On the card, it calls a waiting
+ * removal off; refused by the card (false), the removal still waits */
 bool playrec_write(const char *path, const char *tag, const char *file);
 
 /* The record removed, now. A waiting removal is called off with it */

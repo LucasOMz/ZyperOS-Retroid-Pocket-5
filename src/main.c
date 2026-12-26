@@ -5755,8 +5755,10 @@ static void up_news(const char *key, const char *fmt, const char *version, bool 
 /* This start reached the home: plastron's start marker on the card goes
  * (its crashlog makes it at every start, and reports one it finds at the
  * next, when the RAM kept nothing: src/lastboot.h). An unlink and no sync:
- * the kernel writes it back within seconds, and none of it is on the
- * frame's way. None on a computer, nor on a handheld without crashlog. */
+ * the kernel writes it back within seconds. A slow card can take seconds
+ * for the unlink itself, so it goes with the start's writes, off the home's
+ * thread (src/startwrites.h), and only from a start that drew the home.
+ * None on a computer, nor on a handheld without crashlog. */
 static void start_reached_home(void)
 {
 	char p[512];
@@ -9964,6 +9966,10 @@ int main(int argc, char *argv[])
 		 * the game ends. */
 		if (!shot_path && !hand_back) resume_start();
 		a.screen = SCREEN_GAMES;
+		/* The game can run for hours, and the start's writes do not wait
+		 * for its end: a power cut in it would leave them all undone. The
+		 * same before the tutorial and MP4 below */
+		startwrites_go();
 		launch(&a);
 	}
 	/* Or, on a handheld that has never shown it, the tutorial, before the
@@ -9972,6 +9978,7 @@ int main(int argc, char *argv[])
 	 * start that comes to the shelf. */
 	else if (a.running && tour_wanted(db_dev())) {
 		fprintf(stderr, "tour: %s is not set, so the tutorial comes first\n", TOUR_DONE_KEY);
+		startwrites_go();
 		tour_run(&a, true);
 	}
 	/* Or MP4, where it was when the power went while it played: Now
@@ -9980,6 +9987,7 @@ int main(int argc, char *argv[])
 	 * game resumed at the start, above, it is held with no screen. Not back
 	 * from a program that kept MP4 playing: no power-off came. */
 	else if (a.running && !shot_path && !hand_back && resume_start()) {
+		startwrites_go();
 		mp4_resume_open(&a);
 	}
 	/* Or, back from a PortMaster that closed with an error, its page with
@@ -10351,11 +10359,12 @@ int main(int argc, char *argv[])
 					t_mark("first frame");
 					late_work_first_frame();
 					/* The start's own writes begin now, on a thread of
-					 * their own (src/startwrites.h) */
+					 * their own (src/startwrites.h). They began before
+					 * a game or MP4 that came first: then this one's */
+					startwrites_add("the start's marker", start_reached_home);
 					startwrites_go();
 					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
-					start_reached_home();
 				}
 				last_render = plat_now_ms();
 			} else if (focus_due) {

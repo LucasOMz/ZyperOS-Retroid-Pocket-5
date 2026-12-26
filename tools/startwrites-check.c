@@ -84,7 +84,33 @@ static int c_empty(void)
 	return 0;
 }
 
-/* A write that comes after the list began, or beyond its size, runs at once, as before this list */
+/* A write that comes after the list began (the home's own, after a game that came first): the thread takes it,
+ * behind a slow one or on a thread of its own, and its caller is not held */
+static int c_after(void)
+{
+	pthread_t me = pthread_self();
+
+	startwrites_add("slow", slow);
+	startwrites_go();
+	if (!startwrites_add("two", w2)) return 1;
+	usleep(50000);
+	if (norder != 0 || startwrites_done()) return 2;
+	gate_open = 1;
+	for (int i = 0; i < 1000 && !startwrites_done(); i++) usleep(5000);
+	if (norder != 2 || order[0] != 9 || order[1] != 2) return 3;
+	gate_open = 0;                                 /* the list came to its end: once more */
+	if (!startwrites_add("slow", slow) || !startwrites_add("three", w3)) return 4;
+	usleep(50000);
+	if (norder != 2 || startwrites_done()) return 5;
+	gate_open = 1;
+	startwrites_wait_all();
+	if (norder != 4 || order[2] != 9 || order[3] != 3 || !startwrites_done()) return 6;
+	for (int i = 0; i < 4; i++)
+		if (pthread_equal(ran_on[i], me)) return 7;
+	return 0;
+}
+
+/* A write beyond the list's size, or after an end waited for the list, runs at once, as before this list */
 static int c_late(void)
 {
 	pthread_t me = pthread_self();
@@ -143,6 +169,24 @@ static int c_rec_new(void)
 	return rec_is("NES\nnew.nes\n") ? 0 : 4;
 }
 
+/* ...the card refuses the new record (here one for a folder that is not there): the old one is still stale, and the list removes it; nothing marks it "off" */
+static int c_rec_refused(void)
+{
+	char dir[256], sub[300];
+
+	rec_dir();
+	rec_put("GBA\nold.gba\n");
+	playrec_stale(rec);
+	startwrites_add("the stale playing record", playrec_stale_go);
+	snprintf(dir, sizeof dir, "%s", rec);
+	*strrchr(dir, '/') = 0;
+	snprintf(sub, sizeof sub, "%s/none/.playing", dir);
+	if (playrec_write(sub, "NES", "new.nes")) return 1;                   /* a folder that is not there refuses */
+	if (!playrec_stale_waits()) return 2;                                 /* the old one's removal still waits */
+	playrec_mark_clean(rec);
+	return rec_is(NULL) && !playrec_stale_waits() ? 0 : 3;
+}
+
 /* ...with no game started, the list removes it */
 static int c_rec_gone(void)
 {
@@ -192,6 +236,7 @@ int main(void)
 {
 	static const struct { const char *what; int (*f)(void); } cases[] = {
 		{ "a stale record's removal waits, a game starts, the list runs: the record is the game's", c_rec_new },
+		{ "a new record that the card refuses leaves the stale one's removal waiting", c_rec_refused },
 		{ "a stale record's removal with no game started: the list removes it", c_rec_gone },
 		{ "a power-off before the list ran removes a stale record and never marks it off", c_rec_mark },
 		{ "a plain removal calls the waiting one off: a record written after it stays", c_rec_clear },
@@ -199,7 +244,8 @@ int main(void)
 		{ "a write the card answers late does not hold the caller, and the order holds", c_slow },
 		{ "an end or a power-off before any first frame still writes the list", c_no_frame },
 		{ "an empty list waits for nothing", c_empty },
-		{ "a write over the list's size or after it began runs at once", c_late },
+		{ "a write after the list began goes on its thread too, and holds nobody", c_after },
+		{ "a write over the list's size, or after an end waited for it, runs at once", c_late },
 	};
 	int fails = 0;
 

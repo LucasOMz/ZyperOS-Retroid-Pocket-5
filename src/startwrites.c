@@ -9,12 +9,14 @@ static struct {
 	const char *name;
 	void (*fn)(void);
 } g_list[STARTWRITES_MAX];
-static int g_n;
+static int g_n;                 /* kept... */
+static int g_next;              /* ...and the first not begun */
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_cond = PTHREAD_COND_INITIALIZER;
 static bool g_began, g_done;
+static bool g_closed;           /* waited for by an end: nothing goes behind it any more */
 static pthread_t g_thread;
-static bool g_joined;
+static bool g_threaded;         /* g_thread is there to be joined */
 
 static unsigned now_ms(void)
 {
@@ -27,36 +29,59 @@ static unsigned now_ms(void)
 static void *run(void *arg)
 {
 	(void)arg;
-	for (int i = 0; i < g_n; i++) {
-		unsigned t0 = now_ms(), took;
+	pthread_mutex_lock(&g_lock);
+	while (g_next < g_n) {
+		int i = g_next++;
+		unsigned t0, took;
 
+		pthread_mutex_unlock(&g_lock);
+		t0 = now_ms();
 		g_list[i].fn();
 		took = now_ms() - t0;
 		/* The card's answer to one small write, said when it is slow: the
 		 * next report then names what waited */
 		if (took >= 500)
 			fprintf(stderr, "start: slow: %s took %u ms, after the first frame\n", g_list[i].name, took);
+		pthread_mutex_lock(&g_lock);
 	}
-	pthread_mutex_lock(&g_lock);
 	g_done = true;
 	pthread_cond_broadcast(&g_cond);
 	pthread_mutex_unlock(&g_lock);
 	return NULL;
 }
 
+static void join(void)
+{
+	if (g_threaded) pthread_join(g_thread, NULL);
+	g_threaded = false;
+}
+
+/* A thread for what waits on the list. None to be had: here and now, as a
+ * start did it before */
+static void begin(void)
+{
+	join();                         /* an earlier one, at its end */
+	g_threaded = pthread_create(&g_thread, NULL, run, NULL) == 0;
+	if (!g_threaded) run(NULL);
+}
+
 bool startwrites_add(const char *name, void (*fn)(void))
 {
-	bool kept = false;
+	bool kept = false, again = false;
 
 	pthread_mutex_lock(&g_lock);
-	if (!g_began && g_n < STARTWRITES_MAX) {
+	if (!g_closed && g_n < STARTWRITES_MAX) {
 		g_list[g_n].name = name;
 		g_list[g_n].fn = fn;
 		g_n++;
 		kept = true;
+		/* The list began, and its thread came to the end: another */
+		again = g_began && g_done;
+		if (again) g_done = false;
 	}
 	pthread_mutex_unlock(&g_lock);
 	if (!kept) fn();
+	if (again) begin();
 	return kept;
 }
 
@@ -74,11 +99,7 @@ void startwrites_go(void)
 		return;
 	}
 	pthread_mutex_unlock(&g_lock);
-	/* No thread to be had: the list here and now, as a start did it before */
-	if (pthread_create(&g_thread, NULL, run, NULL) != 0) {
-		g_joined = true;
-		run(NULL);
-	}
+	begin();
 }
 
 unsigned startwrites_wait_all(void)
@@ -87,14 +108,12 @@ unsigned startwrites_wait_all(void)
 
 	startwrites_go();
 	pthread_mutex_lock(&g_lock);
+	g_closed = true;
 	while (!g_done) pthread_cond_wait(&g_cond, &g_lock);
 	pthread_mutex_unlock(&g_lock);
 	/* The thread itself is over too, so nothing of it runs as the launcher
 	 * leaves for a port or ends */
-	if (g_n && !g_joined) {
-		g_joined = true;
-		pthread_join(g_thread, NULL);
-	}
+	join();
 	return now_ms() - t0;
 }
 
