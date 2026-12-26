@@ -2002,6 +2002,25 @@ int main(void)
 		CHECK(get(url, NULL) == 401 && req("DELETE", url, NULL, NULL, 0, NULL, 0) == 401,
 		      "asking about a kept upload needed no PIN");
 
+		/* A PUT of the stopped sending that comes after its DELETE: the
+		 * browser sent it again by itself when it broke, and it waited on
+		 * a connection of its own. Nothing of it is taken; the same file
+		 * sent anew (another run=) is */
+		snprintf(url, sizeof url, "/api/file?%s&from=0&run=71", K);
+		put_cut(url, data, sizeof data, 100000, false);
+		CHECK(wait_have(K, 100000, false), "the cut before the second DELETE is not kept");
+		snprintf(url, sizeof url, "/api/upload?%s&run=71", K);
+		CHECK(req("DELETE", url, g_cookie, NULL, 0, b, sizeof b) == 200, "the second DELETE was refused: %s", b);
+		snprintf(url, sizeof url, "/api/file?%s&from=0&run=71", K);
+		put_head(url, sizeof data, resp, sizeof resp);
+		CHECK(!strncmp(resp, "HTTP/1.1 410", 12), "a stopped upload began again: %.80s", resp);
+		CHECK(!exists(part) && upload_have(K, NULL, NULL) == 0 && hare_paused() == 0,
+		      "a stopped upload left a part");
+		snprintf(url, sizeof url, "/api/file?%s&from=0&run=72", K);
+		CHECK(req("PUT", url, g_cookie, data, sizeof data, b, sizeof b) == 200, "the file sent anew was refused: %s", b);
+		CHECK(exists(dest), "the file sent anew is not there");
+		remove(dest);
+
 		/* File Transfer closed and opened again keeps it; a part of a
 		 * transfer that died goes, by the list of parts. What a launcher
 		 * that died in the middle of a plain upload leaves: its part, and
