@@ -238,7 +238,7 @@ def sign_ins(tmp):
         n = len(asked())
         dw.write_whole(net, '100.100.1.1')
         must(dw.until(lambda: w.at(TS, 'wait')), 'a second network has such addresses: the page waits')
-        must('use the same addresses' in ' '.join(w.drawn()), 'and says why')
+        must('cannot work on this Wi-Fi' in ' '.join(w.drawn()), 'and says why')
         dw.write_whole(net, '')
         must(dw.until(lambda: len(asked()) > n and w.at(TS, 'code')), 'that network is gone: a new code by itself')
 
@@ -266,7 +266,7 @@ def sign_ins(tmp):
         must(w.step('a', 'Sign Out', 'Cancel') and w.step('b', TS, 'home'), 'Sign Out there asks, and B is the devices')
         must(w.step('b', 'Connections', 'Private Network'), 'B: the row')
         must(w.step('a', TS, 'intro'), 'opened again, and taken off the network elsewhere: signed out')
-        must('This handheld was taken off' in w.text(), 'with those words')
+        must('This handheld was removed from' in w.text(), 'with those words')
         must(dw.until(lambda: not folder.exists()), 'and nothing of it is on the card')
 
         sign_in('', 'after that')

@@ -340,7 +340,7 @@ static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 		snprintf(text[1], sizeof text[1], "%s", T(v->server[0] ? S_MESH_STEP_THERE : S_MESH_STEP_CONNECT));
 	} else {
 		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_SCAN));
-		snprintf(text[1], sizeof text[1], T(S_MESH_STEP_PASTE), v->svc->account);
+		snprintf(text[1], sizeof text[1], "%s", T(S_MESH_STEP_PASTE));
 	}
 	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_STEP_ON));
 	cy = steps_draw(v, pf, v->url, text);
@@ -591,7 +591,7 @@ static void view_draw(mesh_view *v, unsigned now)
 
 		head(v, &pf, T(S_MESH_INTRO_HEADING), "", false, now);
 		snprintf(s, sizeof s, T(S_MESH_INTRO_ACCOUNT), v->svc->account);
-		if (v->refused == MW_REMOVED) snprintf(s, sizeof s, "%s", T(S_MESH_REMOVED));
+		if (v->refused == MW_REMOVED) snprintf(s, sizeof s, T(S_MESH_REMOVED), v->svc->account);
 		else if (v->refused == MW_TOKEN) snprintf(s, sizeof s, T(v->svc->s_refused), whose(v));
 		picture(v, &pf, true, s, v->refused != MW_NONE, NULL, now);
 		foot(v, &pf, K, W, 2);

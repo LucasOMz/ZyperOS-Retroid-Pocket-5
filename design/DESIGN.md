@@ -8077,11 +8077,12 @@ sentence under a picture, and the keys, are in the middle.
   address is typed and whose own page the code then opens; with nothing typed
   it is Tailscale's again. A sentence that names who answered names that
   server by its address.
-- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
-  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
-  Network**, with its name there and what to do next: Wi-Fi File Transfer
-  here, the service's app on the other device, which may list this one only
-  after that.
+- **Connecting**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **This Handheld Is
+  Connected**, with the name the other devices see and what to do next: the
+  service's app on the phone, then the second address of Wi-Fi File Transfer
+  there. "Network" is the Wi-Fi to most people, so no text here says the
+  handheld is on one.
 - **Meshnet**, the network's devices as tiles, this one first: its picture by
   the system it runs (a phone, a laptop, a server), its name, and Online,
   when it was last connected here, or Not seen. One away is drawn at 40%.

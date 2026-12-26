@@ -44,17 +44,17 @@ vi = Đăng nhập tài khoản %s mà các thiết bị khác của bạn dùng
 ko = 다른 기기에서 쓰는 %s 계정으로 로그인하세요.
 
 [mesh.removed]
-note = Under the heading, after the player took this handheld off the network on another device: why it is signed out, and what brings it back. Two lines at most.
-en = This handheld was taken off your network. Sign in to add it again.
-zh-Hans = 本掌机已从你的网络中移除。登录即可重新添加。
-es = Esta consola se quitó de tu red. Inicia sesión para agregarla de nuevo.
-pt-BR = Este console foi removido da sua rede. Entre para adicioná-lo de novo.
-fr = Cette console a été retirée de votre réseau. Connectez-vous pour l'ajouter à nouveau.
-de = Diese Konsole wurde aus deinem Netz entfernt. Melde dich an, um sie neu hinzuzufügen.
-ja = この本体はネットワークから外されました。もう一度追加するには、サインインしてください。
-it = Questa console è stata rimossa dalla tua rete. Accedi per aggiungerla di nuovo.
-vi = Máy này đã bị gỡ khỏi mạng của bạn. Hãy đăng nhập để thêm lại.
-ko = 이 기기가 네트워크에서 제거됐어요. 다시 추가하려면 로그인하세요.
+note = Under the heading, after the player took this handheld off the account's list on another device: why it is signed out, and what brings it back. %s is Tailscale or Nord. Two lines at most.
+en = This handheld was removed from your %s account. Sign in to add it again.
+zh-Hans = 本掌机已从你的 %s 账户中移除。登录即可重新添加。
+es = Esta consola se quitó de tu cuenta de %s. Inicia sesión para agregarla de nuevo.
+pt-BR = Este console foi removido da sua conta %s. Entre para adicioná-lo de novo.
+fr = Cette console a été retirée du compte %s. Connectez-vous pour l'ajouter à nouveau.
+de = Diese Konsole wurde aus deinem %s-Konto entfernt. Melde dich an, um sie neu hinzuzufügen.
+ja = この本体は %s アカウントから削除されました。追加し直すには、サインインしてください。
+it = Questa console è stata rimossa dal tuo account %s. Accedi per aggiungerla di nuovo.
+vi = Máy này đã bị gỡ khỏi tài khoản %s của bạn. Hãy đăng nhập để thêm lại.
+ko = 이 기기가 내 %s 계정에서 제거됐어요. 다시 추가하려면 로그인하세요.
 
 [mesh.nonet_heading]
 note = The heading when A is pressed with no network.
@@ -135,17 +135,17 @@ vi = Quét mã trên cùng Wi-Fi.
 ko = 같은 Wi-Fi에서 코드를 스캔하세요.
 
 [mesh.step_paste]
-note = The second step: the page the code opens says how to get a token, and takes it. %s is Nord. A token is a long line of letters and numbers. Two lines at most.
-en = Get a %s token and paste it on that page.
-zh-Hans = 获取 %s 令牌，并粘贴到该页面。
-es = Obtén un token de %s y pégalo en esa página.
-pt-BR = Gere um token da %s e cole nessa página.
-fr = Créez un jeton %s et collez-le sur la page.
-de = Hol einen %s-Token und füg ihn dort ein.
-ja = %s のトークンを取り、そのページに貼ります。
-it = Crea un token %s e incollalo lì.
-vi = Lấy token %s rồi dán vào trang đó.
-ko = %s 토큰을 발급받아 그 페이지에 붙여넣으세요.
+note = The second step: the page the code opens says how to get a token, and takes it. A token is a long line of letters and numbers. Two lines at most.
+en = The page helps you get a token. Paste it there.
+zh-Hans = 页面会帮你获取令牌。把它粘贴到那里。
+es = La página te ayuda con el token. Pégalo ahí.
+pt-BR = A página ajuda com o token. Cole-o ali.
+fr = La page aide à créer le jeton. Collez-le là.
+de = Die Seite hilft beim Token. Füg ihn dort ein.
+ja = ページでトークンを取り、そこに貼ります。
+it = La pagina ti aiuta col token. Incollalo lì.
+vi = Trang giúp bạn lấy token. Dán vào đó.
+ko = 페이지에서 토큰을 받아 거기에 붙여넣으세요.
 
 [mesh.step_on]
 note = The third step: the next page comes with no press. Two lines at most.
@@ -239,17 +239,17 @@ vi = %s không chấp nhận token này.
 ko = %s에서 이 토큰을 받지 않았습니다.
 
 [mesh.joining]
-note = The heading while the handheld joins.
-en = Joining Your Network
-zh-Hans = 正在加入你的网络
-es = Uniéndose a tu red
-pt-BR = Entrando na sua rede
-fr = Connexion à votre réseau
-de = Verbindet mit deinem Netzwerk
-ja = ネットワークに参加しています
-it = Accesso alla tua rete
-vi = Đang vào mạng của bạn
-ko = 네트워크에 참가하는 중
+note = The heading while the handheld connects.
+en = Connecting
+zh-Hans = 正在连接
+es = Conectando
+pt-BR = Conectando
+fr = Connexion en cours
+de = Verbindung läuft
+ja = 接続中
+it = Connessione in corso
+vi = Đang kết nối
+ko = 연결 중
 
 [mesh.trying]
 note = Under that heading while the service does not answer. %s is Nord.
@@ -265,56 +265,56 @@ vi = %s không trả lời. Đang thử lại.
 ko = %s에서 응답이 없습니다. 다시 시도 중입니다.
 
 [mesh.joined_heading]
-note = The heading once it is on the network. Two lines at most.
-en = Your Handheld Is on Your Network
-zh-Hans = 掌机已加入你的网络
-es = Tu consola está en tu red
-pt-BR = O console está na sua rede
-fr = Votre console est sur votre réseau
-de = Deine Konsole ist in deinem Netzwerk
-ja = 本体がネットワークに参加しました
-it = La console è nella tua rete
-vi = Máy đã vào mạng của bạn
-ko = 기기가 네트워크에 참가했어요
+note = The heading once it is connected. Not "network", which is the Wi-Fi to most people. Two lines at most.
+en = This Handheld Is Connected
+zh-Hans = 本掌机已连接
+es = Esta consola está conectada
+pt-BR = Este console está conectado
+fr = Cette console est connectée
+de = Diese Konsole ist verbunden
+ja = 本体が接続されました
+it = Questa console è connessa
+vi = Máy này đã kết nối
+ko = 이 기기가 연결됐어요
 
 [mesh.joined_name]
 note = Under the picture on that page: what the other devices call this handheld. %s is a name such as pixel-2.
-en = Its name there is %s.
-zh-Hans = 它在网络中的名称是 %s。
-es = Ahí se llama %s.
-pt-BR = Lá, o nome dele é %s.
-fr = Son nom y est %s.
-de = Dort heißt sie %s.
-ja = ネットワークでの名前は %s です。
-it = Lì si chiama %s.
-vi = Tên của máy ở đó là %s.
-ko = 네트워크에서의 이름: %s
+en = Your other devices see it as %s.
+zh-Hans = 其他设备上看到的名称是 %s。
+es = Tus otros dispositivos la ven como %s.
+pt-BR = Seus outros aparelhos o veem como %s.
+fr = Vos autres appareils la voient comme %s.
+de = Deine anderen Geräte sehen sie als %s.
+ja = ほかの機器には %s と表示されます。
+it = Gli altri dispositivi la vedono come %s.
+vi = Thiết bị khác thấy máy này là %s.
+ko = 다른 기기에 보이는 이름: %s
 
 [mesh.joined_next]
-note = Under it: what to do next. Wi-Fi File Transfer is MENU's row (sysmenu.xfer_wifi); %s is Tailscale or Meshnet, which lists the handheld once it is open there. Two lines at most.
-en = Next, open Wi-Fi File Transfer here, and %s on your other device.
-zh-Hans = 接下来，在这里打开 Wi-Fi 文件传输，并在另一台设备上打开 %s。
-es = Ahora abre aquí Transferir Wi-Fi, y %s en tu otro dispositivo.
-pt-BR = Agora abra aqui Transferir Wi-Fi, e o %s no outro aparelho.
-fr = Ensuite, ouvrez Transfert Wi-Fi ici, et %s sur l'autre appareil.
-de = Öffne nun hier WLAN-Transfer und %s auf dem anderen Gerät.
-ja = 次に、ここで Wi-Fi ファイル転送を開き、ほかの機器で %s を開きます。
-it = Ora apri qui Trasferisci Wi-Fi, e %s sull'altro dispositivo.
-vi = Tiếp theo, mở Truyền tệp qua Wi-Fi ở đây, và %s trên thiết bị kia.
-ko = 이제 여기서 Wi-Fi 파일 전송을 열고, 다른 기기에서는 %s을 여세요.
+note = Under it: what to do next, on the phone. %s is Tailscale or Meshnet, the app to turn on there. Wi-Fi File Transfer is MENU's row (sysmenu.xfer_wifi), whose page shows two addresses; the second is the one from another Wi-Fi. Two lines at most.
+en = Turn on %s on your phone. Then open Wi-Fi File Transfer's second address there.
+zh-Hans = 在手机上开启 %s，然后在手机上打开 Wi-Fi 文件传输的第二个地址。
+es = Activa %s en tu celular. Luego abre ahí la segunda dirección de Transferir Wi-Fi.
+pt-BR = Ative o %s no celular. Depois, abra nele o segundo endereço do Transferir Wi-Fi.
+fr = Activez %s sur votre téléphone, puis ouvrez-y la deuxième adresse de Transfert Wi-Fi.
+de = Schalte %s am Handy ein. Öffne dort dann die zweite Adresse von WLAN-Transfer.
+ja = スマホで %s をオンにして、Wi-Fi ファイル転送の 2 つ目のアドレスを開きます。
+it = Attiva %s sul telefono. Poi apri lì il secondo indirizzo di Trasferisci Wi-Fi.
+vi = Bật %s trên điện thoại. Rồi mở địa chỉ thứ hai của Truyền tệp qua Wi-Fi trên đó.
+ko = 휴대폰에서 %s 앱을 켜고, Wi-Fi 파일 전송의 두 번째 주소를 휴대폰에서 여세요.
 
 [mesh.clash]
-note = Under the heading while this Wi-Fi's own network addresses are the ones the private network uses. Two lines at most.
-en = This Wi-Fi and your private network use the same addresses. Use another Wi-Fi.
-zh-Hans = 此 Wi-Fi 与你的专用网络使用相同的网络地址。请换用其他 Wi-Fi。
-es = Este Wi-Fi y tu red privada usan las mismas direcciones. Usa otro Wi-Fi.
-pt-BR = Este Wi-Fi e a sua rede privada usam os mesmos endereços. Use outro Wi-Fi.
-fr = Ce Wi-Fi et votre réseau privé utilisent les mêmes adresses. Utilisez un autre Wi-Fi.
-de = Dieses WLAN und dein privates Netz nutzen dieselben Adressen. Nimm ein anderes WLAN.
-ja = この Wi-Fi と専用ネットワークは同じアドレスを使っています。別の Wi-Fi をお使いください。
-it = Questo Wi-Fi e la tua rete privata usano gli stessi indirizzi. Usa un altro Wi-Fi.
-vi = Wi-Fi này và mạng riêng của bạn dùng cùng địa chỉ. Hãy dùng Wi-Fi khác.
-ko = 이 Wi-Fi와 내 사설 네트워크가 같은 주소를 사용합니다. 다른 Wi-Fi를 쓰세요.
+note = Under the heading while this Wi-Fi's own network addresses are the ones the private network uses, which the guide explains. Private Network is the feature's name (mesh.row). Two lines at most.
+en = Private Network cannot work on this Wi-Fi. Use another one.
+zh-Hans = 专用网络在此 Wi-Fi 下无法使用。请换一个 Wi-Fi。
+es = La Red privada no funciona en este Wi-Fi. Usa otro.
+pt-BR = A Rede privada não funciona neste Wi-Fi. Use outro.
+fr = Le Réseau privé ne fonctionne pas sur ce Wi-Fi. Utilisez-en un autre.
+de = Das Private Netz geht in diesem WLAN nicht. Nimm ein anderes.
+ja = この Wi-Fi では専用ネットワークを使えません。別の Wi-Fi をお使いください。
+it = La Rete privata non funziona con questo Wi-Fi. Usane un altro.
+vi = Mạng riêng không dùng được trên Wi-Fi này. Hãy dùng Wi-Fi khác.
+ko = 이 Wi-Fi에서는 사설 네트워크를 쓸 수 없어요. 다른 Wi-Fi를 쓰세요.
 
 [mesh.again]
 note = Under the heading after the token ended: the devices it knows still connect.
@@ -629,17 +629,17 @@ vi = Tài khoản Tailscale hoặc NordVPN của bạn.
 ko = 내 Tailscale 또는 NordVPN 계정.
 
 [mesh.need_app]
-note = The second step: the app of the one chosen. Two lines at most.
-en = Its app on your phone or computer, signed in.
-zh-Hans = 手机或电脑上装好它的应用，并已登录。
-es = Su app, ya conectada, en celular o computadora.
-pt-BR = O app no celular ou computador, já logado.
-fr = Son appli sur téléphone ou ordinateur, connectée.
-de = Die App auf Handy oder Computer, angemeldet.
-ja = そのアプリをスマホかパソコンに入れてサインイン。
-it = La sua app su telefono o computer, connessa.
-vi = Đăng nhập ứng dụng đó trên điện thoại/máy tính.
-ko = 휴대폰이나 컴퓨터에 해당 앱을 설치하고 로그인.
+note = The second step: the app of the one chosen, on the phone; with NordVPN, Meshnet has to be turned on in it. Two lines at most.
+en = Its app on your phone (NordVPN: Meshnet on).
+zh-Hans = 手机上的应用（NordVPN 要开 Meshnet）。
+es = Su app, en tu celular. NordVPN: usa Meshnet.
+pt-BR = O app no seu celular. NordVPN: Meshnet ativo.
+fr = Son appli sur mobile. NordVPN\u00a0: Meshnet actif.
+de = Die App dazu am Handy. NordVPN: Meshnet an.
+ja = スマホのアプリ（NordVPN は Meshnet オン）。
+it = La sua app sul telefono. NordVPN: attiva Meshnet.
+vi = App đó trên điện thoại (NordVPN: bật Meshnet).
+ko = 휴대폰에 설치한 해당 앱 (NordVPN은 Meshnet 켜기).
 
 [mesh.need_then]
 note = The third step, back on this handheld. Two lines at most.
@@ -850,17 +850,17 @@ vi = %s không chấp nhận khóa này. Hãy tạo khóa mới, rồi thử l�
 ko = %s에서 이 키를 받지 않았습니다. 새 키를 만든 뒤 다시 시도하세요.
 
 [mesh.approve]
-note = While the handheld joins: the network's owner, who may be somebody else, has to let new devices in, on the service's own page. %s is Tailscale, or an address. Two lines at most.
-en = The network's owner must approve this handheld in %s.
-zh-Hans = 网络所有者需要在 %s 中批准本掌机。
-es = El dueño de la red debe aprobar esta consola en %s.
-pt-BR = O dono da rede precisa aprovar este console em %s.
-fr = Le propriétaire du réseau doit approuver cette console dans %s.
-de = Der Besitzer des Netzwerks muss diese Konsole in %s freigeben.
-ja = ネットワークの所有者が %s でこの本体を承認する必要があります。
-it = Il proprietario della rete deve approvare questa console in %s.
-vi = Chủ mạng cần duyệt máy này trong %s.
-ko = 네트워크 주인이 %s에서 이 기기를 승인해야 해요.
+note = While the handheld joins: somebody has to let new devices in, on the service's own page: the network's owner, most often the player. %s is Tailscale, or an address. Two lines at most.
+en = This handheld waits for a yes in %s, from you or the network's owner.
+zh-Hans = 本掌机正在等待你或网络所有者在 %s 中批准。
+es = Esta consola espera un sí en %s, tuyo o del dueño de la red.
+pt-BR = Este console espera um sim em %s, seu ou do dono da rede.
+fr = Cette console attend un oui dans %s, de vous ou du propriétaire du réseau.
+de = Diese Konsole wartet in %s auf ein Ja, von dir oder vom Besitzer des Netzwerks.
+ja = %s で、あなたかネットワーク所有者が承認するのを待っています。
+it = Questa console aspetta un sì in %s, da te o dal proprietario della rete.
+vi = Máy đang chờ bạn hoặc chủ mạng đồng ý trong %s.
+ko = %s에서 본인이나 네트워크 주인의 승인을 기다리고 있어요.
 
 [mesh.ended_heading]
 note = The heading once the sign-in ran out: nothing connects until a new one.
