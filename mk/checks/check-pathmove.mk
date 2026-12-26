@@ -12,7 +12,11 @@ CHECKS += check-pathmove
 #| three renames; a said move cut at each step; a swap in one go swaps lines and plays, once, with
 #| the power cut at each step; a delete is said once the file is gone and waits its turn behind a
 #| kept move; a system move is no start, and a go is given up only for a store that is lost; a move
-#| taken back is heard before the album's next rename; and how long a start with 4096 pairs takes
+#| taken back is heard before the album's next rename; the picture beside a song or an album follows
+#| a go that does not say where it went (a new name, a new folder with no .media yet, a song's own, a
+#| dot in an album's name, capitals alone), nothing written over, a swap swaps two pictures, a chain
+#| goes whole or not at all, and nothing outside Music is touched; and how long a start with 4096
+#| pairs takes
 
 check-pathmove: build-native/pathmove-check
 	@./build-native/pathmove-check
