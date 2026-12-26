@@ -4,8 +4,8 @@
 # (tools/ss-check/pair/ss_creds.h, made up) reaches no other build.
 #
 #   1. The pair's words are in that one file, and only check-ss's own rules
-#      in the Makefile name its folder: nothing a release is built from (the
-#      sources, the build's files, plastron, the cards' files) has either.
+#      in the Makefile name its folder: nothing the handhelds' programs and
+#      images are built from (READ, below, and tools/) has either.
 #   2. mk/cross.mk, for each device: no include path into tools/, and the
 #      folder it takes ss_creds.h from is its own BUILD.
 #   3. The header mk/cross.mk and mk/native.mk write has what the environment
@@ -30,14 +30,16 @@ T=$(mktemp -d "${TMPDIR:-/tmp}/ss-pair.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
 trap 'exit 1' INT TERM
 WORDS='made-up-(id|pass)-of-check-ss'
+READ='src mk config sd res update meshnet
+diatom/Makefile diatom/include diatom/port diatom/src diatom/tools diatom/vendor
+plastron/Makefile plastron/buildroot plastron/docker plastron/scripts'
 
 echo "the made-up developer pair, held to this check:"
 grep -Eq "$WORDS" tools/ss-check/pair/ss_creds.h
 ck $? "its words are not in tools/ss-check/pair/ss_creds.h: this check looks for the wrong ones"
 
 # ---- 1. nothing a release is built from has it ------------------------------
-got=$(grep -rElI "$WORDS|ss-check/pair" src mk config sd res diatom/src diatom/Makefile diatom/port \
-	plastron/Makefile plastron/buildroot/package plastron/buildroot/board 2> "$T/err")
+got=$(grep -rElI "$WORDS|ss-check/pair" $READ 2> "$T/err")
 [ -z "$got" ]; ck $? "named in what a release is built from: $got"
 [ ! -s "$T/err" ]; ck $? "not everything was read: $(head -1 "$T/err")"
 got=$(find tools -type f \( -name '*.c' -o -name '*.h' -o -name '*.sh' -o -name '*.py' \) \
@@ -61,10 +63,11 @@ for f in config/device/*.mk; do
 done
 
 # ---- 3. the header each build writes ----------------------------------------
-# An id and a password of this script's, never the environment's
+# An id and a password of this script's, never the environment's, nor those of
+# `make check-ss SS_DEVID=...`, which make hands on in MAKEFLAGS
 header() { # MAKEFILE ID PASS: the header it writes, comments off
 	rm -rf "$T/h"
-	SS_DEVID=$2 SS_DEVPASS=$3 make -s --no-print-directory -f "$1" BUILD="$T/h" creds > "$T/err" 2>&1 ||
+	MAKEFLAGS='' SS_DEVID=$2 SS_DEVPASS=$3 make -s --no-print-directory -f "$1" BUILD="$T/h" creds > "$T/err" 2>&1 ||
 		{ echo "make: $(head -3 "$T/err")"; return; }
 	grep '^#define' "$T/h/ss_creds.h"
 }

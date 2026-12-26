@@ -89,6 +89,7 @@ int main(void)
 	snprintf(LIB, sizeof LIB, "/tmp/zyperos-ss-live-%ld-library.db", (long)getpid());
 	scrub();
 	if (!db_init(DEV, LIB, NULL)) {
+		memset(pass, 0, sizeof pass);
 		printf("ss-live: no database\n");
 		return 1;
 	}
