@@ -754,8 +754,6 @@ static void text_of(const char *path, char *out, size_t n)
 	out[got > 0 ? got : 0] = '\0';
 }
 
-/* A UNIX socket bound at `path`: a file name a card from another system can
- * hold, which no open(2) reads or writes */
 /* A device node at path: made there, or /dev/null's own bound over an empty
  * file where only the making is refused (root in a container). 0 where the
  * computer allows neither, 1 made, 2 bound */
@@ -792,6 +790,8 @@ static bool mode_passed_over(const char *path)
 	return d != NULL;
 }
 
+/* A UNIX socket bound at `path`: a file name a card from another system can
+ * hold, which no open(2) reads or writes */
 static bool make_socket(const char *path)
 {
 	struct sockaddr_un a;
