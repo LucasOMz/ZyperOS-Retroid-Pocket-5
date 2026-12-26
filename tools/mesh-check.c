@@ -276,15 +276,18 @@ static void tokens(void)
 }
 
 /* An auth key, and the player's own server, as typed */
+/* The form of one of Tailscale's, made up: in two parts, so that no search for lost keys takes it for a real one */
+#define AUTH_KEY "tskey-" "auth-kEXAMPLE12CNTRL-NotAKey34"
+
 static void keys(void)
 {
 	char out[256];
 
-	OK(meshrule_key(" tskey-auth-kAb12CNTRL-Zz9 \n", out, sizeof out) && !strcmp(out, "tskey-auth-kAb12CNTRL-Zz9"), "a key: %s", out);
+	OK(meshrule_key(" " AUTH_KEY " \n", out, sizeof out) && !strcmp(out, AUTH_KEY), "a key: %s", out);
 	OK(meshrule_key("0123456789abcdef0123456789abcdef0123456789abcdef", out, sizeof out), "an own server's old key");
 	OK(!meshrule_key("", out, sizeof out) && !out[0] && !meshrule_key("short", out, sizeof out), "too short");
-	OK(!meshrule_key("tskey-auth-\"},{", out, sizeof out) && !out[0], "what a line cannot carry");
-	OK(!meshrule_key("tskey-auth-kAb12CNTRL-Zz9", out, 10) && !out[0], "no room");
+	OK(!meshrule_key("tskey-" "auth-\"},{", out, sizeof out) && !out[0], "what a line cannot carry");
+	OK(!meshrule_key(AUTH_KEY, out, 10) && !out[0], "no room");
 
 	static const struct { const char *in, *want; } S[] = {
 		{ "vpn.example.com", "https://vpn.example.com" }, { " https://vpn.example.com/ ", "https://vpn.example.com" },

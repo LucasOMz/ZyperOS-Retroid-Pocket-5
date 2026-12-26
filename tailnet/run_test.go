@@ -14,6 +14,10 @@ import (
 	"time"
 )
 
+// How an auth key of Tailscale's begins, in two parts: the keys here are made up, and no search for lost keys takes
+// one for real
+const keyForm = "tskey-" + "auth-"
+
 type fake struct {
 	l                       look
 	starts                  []string
@@ -226,15 +230,15 @@ func TestWhoseNetworkItIs(t *testing.T) {
 func TestAnAuthKey(t *testing.T) {
 	f := &fake{}
 	s := newSession(f, t.TempDir())
-	s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(0))
-	if f.starts[0] != "|tskey-auth-k1" {
+	s.do(command(`{"do":"token","token":"`+keyForm+`k1"}`), at(0))
+	if f.starts[0] != "|"+keyForm+"k1" {
 		t.Fatal(f.starts)
 	}
 	f.l = look{State: "NeedsLogin", Refused: true}
 	want(t, s, 1, needToken, whyToken)
 	f.l = look{State: "NeedsLogin", Link: "https://x/a"}
 	want(t, s, 2, needToken, whyToken)
-	s.do(command(`{"do":"token","token":"tskey-auth-k2"}`), at(3))
+	s.do(command(`{"do":"token","token":"`+keyForm+`k2"}`), at(3))
 	f.l = look{State: "Running"}
 	want(t, s, 4, up, "")
 }
@@ -452,7 +456,7 @@ func TestNoRoomForANewSignIn(t *testing.T) {
 	want(t, s, 1, ended, "")
 	state := filepath.Join(dir, "tailscaled.state")
 	s.room = func(string) error { return &os.PathError{Op: "write", Path: "room", Err: syscall.ENOSPC} }
-	for _, c := range []string{`{"do":"link"}`, `{"do":"link","server":"https://vpn.example.com"}`, `{"do":"token","token":"tskey-auth-k1"}`} {
+	for _, c := range []string{`{"do":"link"}`, `{"do":"link","server":"https://vpn.example.com"}`, `{"do":"token","token":"` + keyForm + `k1"}`} {
 		s.do(command(c), at(2))
 		want(t, s, 2, failed, whyCard)
 		if _, err := os.Stat(state); err != nil || len(f.starts) != 1 || f.closes != 0 {
@@ -465,10 +469,10 @@ func TestNoRoomForANewSignIn(t *testing.T) {
 	s.do(command(`{"do":"cancel"}`), at(4))
 	want(t, s, 4, ended, "")
 	// with room made, Try Again is that sign-in
-	s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(5))
+	s.do(command(`{"do":"token","token":"`+keyForm+`k1"}`), at(5))
 	s.room = hasRoom
 	s.do(command(`{"do":"refresh"}`), at(6))
-	if len(f.starts) != 2 || f.starts[1] != "|tskey-auth-k1" || s.waits.Token != "" {
+	if len(f.starts) != 2 || f.starts[1] != "|"+keyForm+"k1" || s.waits.Token != "" {
 		t.Fatal(f.starts, s.waits)
 	}
 	files, _ := os.ReadDir(dir)
@@ -501,7 +505,7 @@ func TestNoRoomForTheSecondWayIn(t *testing.T) {
 		f.l.Link = "https://login.tailscale.com/a/new"
 		want(t, s, 3, link, "")
 		s.room = func(string) error { return syscall.ENOSPC }
-		s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(4))
+		s.do(command(`{"do":"token","token":"`+keyForm+`k1"}`), at(4))
 		want(t, s, 4, failed, whyCard)
 		if f.closes != 1 {
 			t.Fatal("its link is still waited for")
@@ -515,7 +519,7 @@ func TestNoRoomForTheSecondWayIn(t *testing.T) {
 		}
 		s.room = hasRoom
 		s.do(command(`{"do":"refresh"}`), at(6))
-		if len(f.starts) != 3 || f.starts[2] != "|tskey-auth-k1" {
+		if len(f.starts) != 3 || f.starts[2] != "|"+keyForm+"k1" {
 			t.Fatal(f.starts)
 		}
 	}
@@ -573,11 +577,11 @@ func TestTheirServerIsWrittenOnce(t *testing.T) {
 func TestTryAgainKeepsTheKey(t *testing.T) {
 	f := &fake{broken: true}
 	s := newSession(f, t.TempDir())
-	s.do(command(`{"do":"token","token":"tskey-auth-k1"}`), at(0))
+	s.do(command(`{"do":"token","token":"`+keyForm+`k1"}`), at(0))
 	want(t, s, 1, failed, whyTunnel)
 	f.broken = false
 	s.do(command(`{"do":"refresh"}`), at(2))
-	if f.starts[1] != "|tskey-auth-k1" {
+	if f.starts[1] != "|"+keyForm+"k1" {
 		t.Fatal(f.starts)
 	}
 	f.l = look{State: "Running"}
