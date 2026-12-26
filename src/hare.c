@@ -1779,6 +1779,14 @@ typedef struct {
 } kept_up;
 
 static kept_up g_kept[KEPT_MAX];
+
+/* The sendings a page stopped last, by the number it gave each (run=). A PUT
+ * that broke is sent again whole by the browser itself, on a connection of its
+ * own that can be read after the page's DELETE: without this it began the
+ * stopped file anew, and its part stayed. The file sent again by the player has
+ * another number. */
+static long long g_stopped[KEPT_MAX];
+static int g_stopped_at;
 static unsigned (*g_clock)(void) = now_ms32;
 
 void hare_set_clock(unsigned (*now)(void)) { g_clock = now ? now : now_ms32; }
@@ -2085,6 +2093,23 @@ static int upload_key(const httpd_req *r, bool put, long long *size, long long *
 	return 1;
 }
 
+/* The number of this sending (run=), 0 from a page that gives none */
+static long long upload_run(const httpd_req *r)
+{
+	long long run;
+
+	return query_num(r, "run", false, &run) ? run : 0;
+}
+
+static bool run_stopped(long long run)
+{
+	int i;
+
+	for (i = 0; run && i < KEPT_MAX; i++)
+		if (g_stopped[i] == run) return true;
+	return false;
+}
+
 /* 409: not from where this one asked, and how much is here, in a header the
  * page reads and in words a person can */
 static void reply_have(httpd_req *r, long long have)
@@ -2125,6 +2150,12 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 	kept_up *k = kept_find(abs);
 	bool same = k && !k->done && k->size == size && k->mod == mod;
 
+	/* Stopped on the page already: nothing of it is taken */
+	if (run_stopped(upload_run(r))) {
+		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, 410, T(S_HARE_NOT_PLACED));
+		return;
+	}
 	/* Closing after the file on its way: that file, paused, still goes on */
 	if (g_closing && !same) {
 		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -2289,6 +2320,12 @@ static void route_upload(httpd_req *r, bool del)
 		k = NULL;
 	}
 	if (del) {
+		const long long run = upload_run(r);
+
+		if (run && !run_stopped(run)) {
+			g_stopped[g_stopped_at] = run;
+			g_stopped_at = (g_stopped_at + 1) % KEPT_MAX;
+		}
 		if (k && !k->done) {
 			note(T(S_HARE_FAILED), base_of(abs));
 			kept_forget(k);
