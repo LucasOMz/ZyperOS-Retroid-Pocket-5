@@ -717,7 +717,7 @@ static outcome expect(const device_profile *p, tour_step s, in_button b)
 	if (s == TOUR_MOVE && (b == IN_L1 || b == IN_R1)) return X_JUMP;
 	if (s == TOUR_QUIT && b == IN_MENU) return X_ACCEPT;
 	if ((s == TOUR_A && b == IN_ACCEPT) || (s == TOUR_B && b == IN_BACK) || (s == TOUR_X && b == IN_X) ||
-	    (s == TOUR_Y && b == IN_Y) || (s == TOUR_MENU && b == IN_MENU) ||
+	    (s == TOUR_FAV && b == IN_ACCEPT) || (s == TOUR_MENU && b == IN_MENU) ||
 	    (s == TOUR_SELECT && b == IN_SELECT))
 		return X_DONE;
 	(void)p;
@@ -805,6 +805,8 @@ static void tutorial(const device_profile *p)
 			 * where brightness is MENU with it */
 			if (s == TOUR_LOCK && (b == IN_L2 || b == IN_MENU)) ext = menu;
 			if (s == TOUR_LOCK && b == IN_MENU) ext = "L2";
+			if (s == TOUR_SHOT && b == IN_L1) ext = menu;
+			if (s == TOUR_SHOT && b == IN_MENU) ext = "L1";
 			if (s == TOUR_QUIT && b == IN_X) ext = menu;
 			if (s == TOUR_MOVE) ext = "LEFT or RIGHT";
 			if (s == TOUR_BRIGHT && fn && (b == IN_VOLUP || b == IN_VOLDN || b == IN_MENU)) {
@@ -843,7 +845,7 @@ static void tutorial(const device_profile *p)
 		tour_on(&r, (tour_step)s);
 		chord(&r, IN_L1);
 		snprintf(what, sizeof what, "%s+L1", menu);
-		answered(&r, (tour_step)s, what, s == TOUR_MENU ? X_DONE : X_QUIET, "", NULL);
+		answered(&r, (tour_step)s, what, s == TOUR_MENU || s == TOUR_SHOT ? X_DONE : X_QUIET, "", NULL);
 		ck(g_shots == 1, "%s: %s in %s takes the screenshot", p->id, what, tour_step_info((tour_step)s)->title);
 		if (fn) {
 			rig_init(&r, p);

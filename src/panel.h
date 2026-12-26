@@ -133,6 +133,10 @@ typedef struct {
 	/* Where the cursor is, written on every pass, for a screen that keeps
 	 * it when the menu closes (MENU, by tab); NULL for none */
 	int     *sel_out;
+	/* Which row each is, by place, as the build made them (menu_bufs's id):
+	 * the cursor stays on its row when one comes or goes above it
+	 * (menu_sel_held). NULL: a list whose cursor keeps its place. */
+	const unsigned char *ids;
 	/* A mark drawn before a row's value, at the value's left with its
 	 * right edge at `right` and centered on `cy`: Theme's accent dot and
 	 * the themes' chips (DESIGN.md 11.42). `on_fill` is how much of the
@@ -290,6 +294,9 @@ bool timed_message(app *a, const char *heading, const menu_row *rows,
 bool result_message(app *a, const char *heading, const char *text);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
+/* The same for the words of a search, every one of them: B with nothing left
+ * to delete closes it (kb_search_next) */
+kb_result keyboard_search(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
@@ -384,7 +391,7 @@ SDL_FRect panel_scaled(const SDL_Rect *q, float s);
  * clocks was never the two columns. It was the selected row against the rest,
  * and only one row is ever selected. */
 enum { MQ_SHELF, MQ_MENU, MQ_FIXED, MQ_NOTE0, MQ_NOTE1, MQ_VSCROLL,
-       MQ_HEAD, MQ_NP, MQ_SONG, MQ_SLOTS };
+       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_SLOTS };
 unsigned mq_phase(int who, int key_a, int key_b);
 unsigned mq_row_phase(bool selected, const char *heading, int n, int sel);
 /* The last menu panel and its body (main.c) */
@@ -504,9 +511,9 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > About > Report a Bug's screen (src/reportpanel.h),
+/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > About > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
        PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
 typedef struct {
@@ -545,6 +552,28 @@ void game_info_screen(app *a);
  * portkeys powers off there over a port. */
 #define TEX_KEEP_NEAR   8   /* card textures kept around the cursor, in view  */
 extern unsigned t_boot0;
+
+/* Work that can wait (src/latework.h): may it run now? Not before the home's
+ * first frame, not in the ten seconds after it, not from a game's first pass
+ * until ten seconds after its last. Asked where such work begins, and again
+ * between the steps of work that goes on; from any thread. */
+bool late_work_may(void);
+/* For a check on the host: ZYPEROS_LATE_WORK_MS in the environment names a
+ * shorter wait than the ten seconds (a whole number of ms, 0 for none), for
+ * both questions. It can only shorten, and the first frame and a game hold
+ * as ever. Never set on a handheld. */
+/* Is the start over? True from the first time late_work_may() is, and then
+ * for as long as the launcher runs, also in a game: for what begins once the
+ * start is over and then stays. The launcher's thread only. */
+bool late_work_start_over(void);
+/* A game's whole span, for late_work_may(): from its start to its end
+ * (launch_on). The launcher's thread. */
+void late_work_game_open(void);
+void late_work_game_close(void);
+/* A device's own work that can wait (launch.sh's device_late), started once,
+ * the first time late_work_may() is true. From every screen's loop
+ * (tick_theme); the launcher's thread. */
+void late_work_tick(void);
 extern home_song g_home_song;
 extern SDL_Texture *g_folder_icon;
 extern bool g_theme_late;
@@ -704,6 +733,7 @@ void anim_launch(app *a);
 bool up_read(const char *path, char *buf, size_t n);
 void up_first_line(const char *path, char *buf, size_t n);
 bool xs_before_game(app *a);
+bool xs_make_way(app *a);
 
 /* ---- what src/sysmenu_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
@@ -802,6 +832,7 @@ bool wifi_join_saved(app *a);
 menu_result ra_signin_screen(app *a);
 void usb_power_ask(app *a, unsigned plug);
 void dev_screen(app *a);
+void dev_screen_at(app *a, int row);
 bool xs_row_cable(void);
 const char *xs_row_value(void);
 void xfer_screen(app *a);

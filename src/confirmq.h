@@ -24,7 +24,7 @@
 #include "i18n.h"
 
 typedef enum {
-	CQ_WIFI_FORGET,          /* X on a saved network (MENU > Wi-Fi) */
+	CQ_WIFI_FORGET,          /* Forget in a saved network's details (MENU > Wi-Fi) */
 	CQ_WIFI_FORGET_JOINED,   /* ...the network the handheld is on */
 	CQ_P8_RESTART_DISPLAY,   /* your PICO-8's Display row, a mode not on */
 	CQ_P8_RESTART_BUTTONS,   /* your PICO-8's menu closing after new buttons */
@@ -47,6 +47,7 @@ typedef enum {
 	CQ_PORT_DELETE,          /* Delete Game on a PortMaster port */
 	CQ_ROLLBACK,             /* System Update's Roll Back */
 	CQ_COLLECT_DELETE,       /* Delete Collection */
+	CQ_PLAYLIST_DELETE,      /* MP4's Delete Playlist */
 	CQ_SHOT_DELETE,          /* X on a screenshot */
 	CQ_MEDIA_VIDEO_DELETE,   /* a game's Video page, Delete */
 	CQ_SGDB_UNLINK,          /* SteamGridDB's Unlink */
@@ -56,17 +57,18 @@ typedef enum {
 	CQ_BUTTONS_RESET_ALL,    /* ...All <System> */
 	CQ_USB_OFFER,            /* Zyper's one-time offer of Automatic */
 	CQ_RA_SIGN_OUT,          /* RetroAchievements' Sign Out */
+	CQ_MESH_SIGN_OUT,        /* Private Network's: %s its service */
 	CQ_DL_DELETE_VIDEOS,     /* Downloads > On the Card's Videos */
 	CQ_DL_DELETE_CHEATS,     /* ...Cheats */
 	CQ_DL_DELETE_SETS,       /* ...Achievements */
 	CQ_DL_SYS_VIDEOS,        /* Downloads' Systems, X on a Videos cell */
 	CQ_DL_SYS_SETS,          /* ...an Achievements cell */
 	CQ_DL_SYS_CHEATS,        /* ...a Cheats cell */
-	CQ_BT_FORGET,            /* X on a paired headset (MENU > Bluetooth) */
+	CQ_BT_FORGET,            /* Forget in a paired headset's details (MENU > Bluetooth) */
 	CQ_LINK_GAMBATTE,        /* the Link Cable row on a Game Boy game on mGBA */
 	CQ_STORE_DS_COPIES,      /* Storage's Unpacked DS Games (src/dscache.h) */
 	CQ_UPDATE_TEST,          /* MENU > Update Channel going to Test */
-	CQ_STICKS_RESET,         /* X on Calibrate Sticks, a calibration kept */
+	CQ_STICKS_RESET,         /* START on Calibrate Sticks, a calibration kept */
 	CQ_PHONE_NET,            /* a phone's tethering on a port that is a host by default */
 	CQ_CARD2_ASK,            /* a second card not seen yet, in its slot (src/card2_shelf.h) */
 	CQ_STORE_BOTH,           /* Storage's Games on Both Cards: the second card's copies */

@@ -346,8 +346,7 @@ static void job_take(app *a)
 {
 	const card2_state *st = card2_now();
 	bool recheck = g_job.recheck;
-	card2_shelf *first;
-	int n;
+	int n, at;
 
 	if (!g_job.on || !SDL_AtomicGet(&g_job.done)) return;
 	if (g_job.t) SDL_WaitThread(g_job.t, NULL);
@@ -405,8 +404,7 @@ static void job_take(app *a)
 		 * it before the rest of the card is read, which the pass after
 		 * the game does. Not among them, or the player moved: the rest
 		 * now, whose join says what became of the record */
-		first = card2_listing_find(&g_job.got, g_job.tag);
-		if (!first || lib_find_entry(&first->list, NULL, 0, g_job.file) < 0) {
+		if (!card2_listing_game(&g_job.got, g_job.tag, g_job.file, &at)) {
 			card2_listing_free(&g_job.got);
 			job_start(J_READY, st);
 			g_job.recheck = recheck;
@@ -524,29 +522,12 @@ static void use_moved(app *a)
 	}
 }
 
-/* The card's size as Storage heads its page: "256 GB" for a card of a
- * size sold, else to a tenth */
-static void size_text(unsigned long long bytes, char *out, size_t n)
-{
-	unsigned long long sold = st_nominal(bytes);
-	char num[32];
-
-	if (sold != bytes || bytes % 1000000000ull == 0) {
-		snprintf(num, sizeof num, "%llu", sold / 1000000000ull);
-	} else {
-		unsigned long long tenths = bytes / 100000000ull + (bytes % 100000000ull >= 50000000ull);
-
-		snprintf(num, sizeof num, "%llu%s%llu", tenths / 10, T(S_MENU_DECIMAL_POINT), tenths % 10);
-	}
-	snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
-}
-
 void card2_ask_text(unsigned long long bytes, const char *kind, int count, const char *shown,
                     char *out, size_t n)
 {
 	char size[48], games[160];
 
-	size_text(bytes, size, sizeof size);
+	sys_menu_card_size(st_nominal(bytes), size, sizeof size);
 	if (shown && shown[0]) snprintf(games, sizeof games, TN(S_CARD2_ASK_GAMES, count), count, shown);
 	else snprintf(games, sizeof games, TN(S_CARD2_ASK_GAMES_TOP, count), count);
 	/* Its words in the question's, which the panel wraps where it may:
@@ -743,15 +724,15 @@ bool card2_shelf_seen(void)
 
 int card2_shelf_join(const system_cfg *sc, game_list *l)
 {
-	return g_lib_serial[0] ? card2_join(card2_listing_find(&g_lib, sc->tag), l) : 0;
+	return g_lib_serial[0] ? card2_join_all(&g_lib, sc->tag, l) : 0;
 }
 
 void card2_shelf_forget(const char *tag, const char *file)
 {
-	card2_shelf *sh = card2_listing_find(&g_lib, tag);
+	card2_shelf *sh;
 	int k;
 
-	if (!sh || (k = lib_find_entry(&sh->list, NULL, 0, file)) < 0) return;
+	if (!(sh = card2_listing_game(&g_lib, tag, file, &k))) return;
 	memmove(&sh->list.items[k], &sh->list.items[k + 1],
 	        (size_t)(sh->list.count - k - 1) * sizeof *sh->list.items);
 	sh->list.count--;
@@ -774,10 +755,10 @@ bool card2_shelf_unhide(const char *tag, const char *file)
 void card2_shelf_renamed(const char *tag, const char *file, const char *new_file,
                          const char *new_name)
 {
-	card2_shelf *sh = card2_listing_find(&g_lib, tag);
+	card2_shelf *sh;
 	int k;
 
-	if (!sh || (k = lib_find_entry(&sh->list, NULL, 0, file)) < 0) return;
+	if (!(sh = card2_listing_game(&g_lib, tag, file, &k))) return;
 	snprintf(sh->list.items[k].file, sizeof sh->list.items[k].file, "%s", new_file);
 	snprintf(sh->list.items[k].name, sizeof sh->list.items[k].name, "%s", new_name);
 	if (g_job.on) g_job.lib_changed = true;
@@ -831,7 +812,7 @@ bool card2_shelf_dl(dl_card2 *out)
 {
 	memset(out, 0, sizeof *out);
 	if (!card2_shelf_dl_in()) return false;
-	for (int i = 0; i < g_lib.count && out->n < CFG_MAX_SYSTEMS; i++) {
+	for (int i = 0; i < g_lib.count && out->n < LIB_SHELF_FOLDERS; i++) {
 		if (g_lib.shelves[i].list.count <= 0) continue;
 		snprintf(out->s[out->n].tag, sizeof out->s[out->n].tag, "%s", g_lib.shelves[i].tag);
 		snprintf(out->s[out->n].folder, sizeof out->s[out->n].folder, "%s", g_lib.shelves[i].folder);
@@ -855,7 +836,12 @@ const char *game_roms_root(const system_cfg *s, const game_entry *g)
 
 const char *game_folder(const system_cfg *s, const game_entry *g)
 {
-	return card2_game_folder(s->tag, s->folder, g && g->card);
+	return card2_game_folder(s, g && g->card, g ? g->sib : 0);
+}
+
+const char *game_system_folder(const system_cfg *s, const game_entry *g)
+{
+	return g && g->card ? s->folder : game_folder(s, g);
 }
 
 void card2_shelf_pose(bool seen, bool out, bool busy)

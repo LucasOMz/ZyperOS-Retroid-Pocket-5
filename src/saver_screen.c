@@ -65,6 +65,12 @@ static struct {
 	int         *shelf, *game;       /* the pool: a game on a shelf with a snap */
 	int          n, cap;
 	int          at;                 /* the pool entry on screen */
+	/* The shelves as the pool counts them, by tag, and the file of the game
+	 * on screen: a shelf that comes as this runs (Recents, by Sync) moves
+	 * the ones after it (saver_pool_follow) */
+	char         tags[CFG_MAX_SYSTEMS][sizeof ((system_cfg *)0)->tag];
+	int          ntags;
+	char         file[LIB_PATH];
 	char         title[LIB_NAME], sysname[CFG_STR];
 	unsigned     accent;
 	SDL_Texture *cover;
@@ -77,6 +83,12 @@ static void saver_pool_free(void)
 	free(g_sv.game);
 	g_sv.shelf = g_sv.game = NULL;
 	g_sv.n = g_sv.cap = 0;
+}
+
+static void saver_tags_note(const app *a)
+{
+	for (g_sv.ntags = 0; g_sv.ntags < sys_kept(a); g_sv.ntags++)
+		snprintf(g_sv.tags[g_sv.ntags], sizeof g_sv.tags[0], "%s", a->sys.systems[g_sv.ntags].tag);
 }
 
 static bool saver_pool_add(int shelf, int game)
@@ -95,6 +107,37 @@ static bool saver_pool_add(int shelf, int game)
 	g_sv.shelf[g_sv.n] = shelf;
 	g_sv.game[g_sv.n++] = game;
 	return true;
+}
+
+/* The pool's shelves where they are now: a shelf that went is past the last */
+static void saver_pool_follow(app *a)
+{
+	int to[CFG_MAX_SYSTEMS], i;
+	bool moved = false;
+
+	for (i = 0; i < g_sv.ntags; i++) {
+		if ((to[i] = sys_at_tag(a, g_sv.tags[i])) < 0) to[i] = CFG_MAX_SYSTEMS;
+		if (to[i] != i && g_sv.tags[i][0]) moved = true;
+	}
+	if (!moved) return;
+	for (i = 0; i < g_sv.n; i++)
+		if (g_sv.shelf[i] < g_sv.ntags) g_sv.shelf[i] = to[g_sv.shelf[i]];
+	saver_tags_note(a);
+}
+
+/* The game on screen, by its shelf's tag and its file, as A finds it now;
+ * false when it is off the card */
+static bool saver_here(app *a, int *shelf, int *game)
+{
+	const game_list *gl;
+
+	saver_pool_follow(a);
+	*shelf = g_sv.shelf[g_sv.at];
+	if (*shelf >= a->sys.count) return false;
+	gl = sys_games(&a->view[*shelf]);
+	for (*game = 0; *game < gl->count; ++*game)
+		if (!strcmp(gl->items[*game].file, g_sv.file)) return true;
+	return false;
 }
 
 /* A console's covers by stem, sorted, as snap_names_for lists its snaps: one
@@ -144,6 +187,7 @@ static void saver_pool_build(app *a, bool video)
 	int i, j;
 
 	saver_pool_free();
+	saver_tags_note(a);
 	for (i = 0; i < a->sys.count; i++) {
 		const system_cfg *s = &a->sys.systems[i];
 		/* Every game of the system, in every folder (sys_games): the index
@@ -151,18 +195,23 @@ static void saver_pool_build(app *a, bool video)
 		const game_list *gl = sys_games(&a->view[i]);
 
 		if (is_mp4(s) || a->view[i].owner || pm_only_offer(a, i) || !s->folder[0]) continue;
-		/* Each card's games of the system from that card's folder: the
-		 * system card's, then a second card's (src/card2_shelf.h), whose
-		 * games are not shown while it is out */
-		for (int card = 0; card < 2; card++) {
-			const game_entry *first = NULL;
+		/* Each card's games of the system from the folders they are in
+		 * there (game_folder): the system card's, then a second card's
+		 * (src/card2_shelf.h), whose games are not shown while it is out */
+		const game_entry *firsts[2][LIB_SIBS + 1] = { { NULL } };
+
+		for (j = 0; j < gl->count; j++) {
+			const game_entry *g = &gl->items[j];
+			const game_entry **at = &firsts[g->card ? 1 : 0][g->sib <= LIB_SIBS ? g->sib : 0];
+
+			if (!g->folder && !*at && !card2_shelf_grey(g)) *at = g;
+		}
+		for (int c = 0; c < 2 * (LIB_SIBS + 1); c++) {
+			const game_entry *first = firsts[c / (LIB_SIBS + 1)][c % (LIB_SIBS + 1)];
 			const char *roms, *folder;
 			char **stems = NULL;
 			int n = 0;
 
-			for (j = 0; j < gl->count && !first; j++)
-				if (!gl->items[j].folder && gl->items[j].card == card && !card2_shelf_grey(&gl->items[j]))
-					first = &gl->items[j];
 			if (!first) continue;
 			roms = game_roms_root(s, first);
 			folder = game_folder(s, first);
@@ -181,7 +230,8 @@ static void saver_pool_build(app *a, bool video)
 			for (j = 0; j < gl->count; j++) {
 				const game_entry *g = &gl->items[j];
 
-				if (g->folder || g->card != card || card2_shelf_grey(g)) continue;
+				if (g->folder || g->card != first->card || g->sib != first->sib || card2_shelf_grey(g))
+					continue;
 				if (game_media_listed(roms, folder, g->file, g->name, video ? ES_VIDEO : ES_COVER,
 				                      stems, n) &&
 				    !saver_pool_add(i, j))
@@ -221,6 +271,7 @@ static bool saver_next(app *a, unsigned now)
 	int tries = 6, k;
 
 	if (g_sv.cover) { SDL_DestroyTexture(g_sv.cover); g_sv.cover = NULL; }
+	saver_pool_follow(a);
 	for (k = 0; k < tries; k++) {
 		int i = saver_pick(g_sv.n, rg_random(), &g_sv.recent);
 		const system_cfg *s;
@@ -242,6 +293,7 @@ static bool saver_next(app *a, unsigned now)
 		g_sv.at = i;
 		snprintf(g_sv.title, sizeof g_sv.title, "%s", g->title[0] ? g->title : g->name);
 		snprintf(g_sv.sysname, sizeof g_sv.sysname, "%s", s->name);
+		snprintf(g_sv.file, sizeof g_sv.file, "%s", g->file);
 		g_sv.accent = s->accent;
 		saver_show_begin(&g_sv.show, now, !g_sv.video);
 		if (g_sv.video) {
@@ -251,7 +303,7 @@ static bool saver_next(app *a, unsigned now)
 			snap_ask(path, false);
 			g_snap_force_vol = -1;
 		}
-		fprintf(stderr, "saver: %s/%s (%s)\n", s->folder, g->file, g_sv.video ? "video" : "cover");
+		fprintf(stderr, "saver: %s/%s (%s)\n", game_system_folder(s, g), g->file, g_sv.video ? "video" : "cover");
 		return true;
 	}
 	return false;
@@ -415,7 +467,7 @@ void saver_shot(app *a)
 		for (i = 0; i < a->sys.count; i++)
 			if (!is_mp4(&a->sys.systems[i]) && !a->view[i].owner && a->view[i].list.count > 0) break;
 	if (i < a->sys.count) {
-		const game_entry *g = &a->view[i].list.items[j < a->view[i].list.count ? j : 0];
+		const game_entry *g = sv_game(&a->view[i], j < a->view[i].list.count ? j : 0);
 
 		snprintf(g_sv.title, sizeof g_sv.title, "%s", g->title[0] ? g->title : g->name);
 		snprintf(g_sv.sysname, sizeof g_sv.sysname, "%s", a->sys.systems[i].name);
@@ -516,6 +568,7 @@ static bool saver_pass_once(app *a)
 		bool boot = a->in.pressed[IN_START] && g_sv.at >= 0 && g_sv.at < g_sv.n;
 		int shelf = boot ? g_sv.shelf[g_sv.at] : -1, game = boot ? g_sv.game[g_sv.at] : -1;
 
+		if (boot) boot = saver_here(a, &shelf, &game);
 		saver_stop(a, boot ? "START" : "a button");
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
