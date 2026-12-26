@@ -1202,6 +1202,12 @@ again. A network that already joined with its password now tries again at
 once instead, one time for each join, so a password that really changed
 still waits as before.
 
+A password hides as you type it, as on a phone: each letter shows for a
+second or until the next one, then it is a dot. **SELECT** shows all of it,
+to check it before **START**, and hides it again. The same goes for the
+RetroAchievements, ScreenScraper and SteamGridDB sign-ins and Private
+Network's token.
+
 On the Play Time screen, **left and right** change the window - all time, this
 year, this month, this week, today - and **Y** switches between one row per
 game and one per system. The row under the cursor gets its own line at the
@@ -2051,7 +2057,7 @@ for (Up and Down move, **A** chooses):
 
 | | |
 |---|---|
-| **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works as before (the adapter brings Wi-Fi, the headphones the sound). On the Brick and Brick Pro a keyboard's keys are the buttons, and while the on-screen keyboard is open its letters, digits and symbols type there: Enter is done, Backspace deletes, Escape cancels, Left and Right move the cursor |
+| **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works as before (the adapter brings Wi-Fi, the headphones the sound). On the Brick and Brick Pro a keyboard's keys are the buttons, and while the on-screen keyboard is open its letters, digits and symbols type there: Enter is done, Backspace deletes, Escape cancels, Tab shows a password or hides it, Left and Right move the cursor |
 | **Computer** | where it starts, and what B and MENU mean: no power, and a message says your computer didn't connect: unplug the cable and plug it back in. It can take a few tries: at each plug, the computer's USB-C port and the handheld's settle which side gives power, and only one way round makes the link. Some computers' USB-C ports take the waiting side every time, as a phone's does, and then plugging in again never helps. Under the message, a smaller line names the way that always works: a USB-A to USB-C cable, with USB-A at the computer, whose port always gives power. A computer with only USB-C ports can use a USB-C to USB-A adapter, or a USB-C hub, with that cable |
 | **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
 

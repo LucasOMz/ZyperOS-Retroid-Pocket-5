@@ -534,6 +534,8 @@ its own says why beside it.
 
 | Token | Units | For |
 |---|---|---|
+| **secret-dot** | 16 | a password's hidden letter: a dot this wide |
+| **secret-gap** | 8 | ...and from one to the next |
 | **page-zyper-x** | 123 | Zyper's middle beside a page's heading |
 | **page-zyper-y** | 168 | his middle's height |
 | **page-zyper-h** | 124 | his height there |
@@ -779,6 +781,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **launch** | 190 | in | a card zooming into its game |
 | **fade-out** | 200 | fade | the bar, a notice going away |
 | **hold-bar** | 1500 | - | the bar after the last press |
+| **secret-peek** | 1000 | - | the letter just typed in a secret field, before it is a dot too (DESIGN.md 11.5) |
 | **hold-short** | 1600 | - | a one-line message |
 | **hold-long** | 2200 | - | a two-line message |
 | **hold-line** | 600 | - | each further line of a message after its second, on top of hold-long |
@@ -1867,6 +1870,20 @@ space mark. A mark is the same in every language and never crowds its key.
 units to spare at each side.)* One line under the row, in **meta**
 **text-dim**, names the two with no key: L1/R1 cursor, MENU cancel. A has no
 caption: it is OK everywhere.
+
+**A password's field.** *(2026-12-26; it was in clear, as a password typed on
+a d-pad goes wrong easily.)* A field for a password, a key or a token
+(`secret` in src/keyboard.h) hides what is typed as a phone does: each
+character is a dot (**secret-dot**, **secret-gap** to the next, in **text**),
+but the one just typed, which shows for **secret-peek** or until the next.
+Shift and the way to the next key leave it; a delete or the cursor hides it,
+and neither shows another. An old text is dots alone, its last character
+too. **SELECT** shows it all, and hides it again: the line under the keys
+has **SELECT Show**, or **Hide**, between the other two, and Tab does the
+same on a keyboard plugged in. It acts as SELECT is let go alone, so a
+screenshot's buttons open nothing. Every field opens hidden. X stays Shift
+here, as on every keyboard. User names, addresses, searches and names stay
+in clear, and so does the Link Cable's code, which the other handheld shows.
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,

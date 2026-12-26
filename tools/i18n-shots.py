@@ -432,6 +432,9 @@ EXTRA = {
     "keyboard": ("demo", "PS1", ["--keyboard"]),
     # The ScreenScraper sign-in's title, the longest the keyboard has
     "keyboard-ss-user": ("demo", "PS1", ["--keyboard", "--kb-ss-user"]),
+    # A password: the line under the keys with SELECT's word in it, both of them
+    "keyboard-secret": ("demo", "PS1", ["--keyboard", "--kb-secret", "typed"]),
+    "keyboard-secret-shown": ("demo", "PS1", ["--keyboard", "--kb-secret", "shown"]),
     # Rename on an arcade set or a port: the name shown only, its title and
     # its note before the hints; emptied, the original name dimmed in the
     # field (src/gamern_screen.c)

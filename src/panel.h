@@ -294,6 +294,9 @@ bool timed_message(app *a, const char *heading, const menu_row *rows,
 bool result_message(app *a, const char *heading, const char *text);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
+/* The same for a password, a key or a token: dots, and SELECT to show it
+ * (src/kbsecret.h) */
+kb_result keyboard_prompt_secret(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);

@@ -621,7 +621,7 @@ static bool phone_token(const char *text, char *why, size_t n)
 static bool type_it(mesh_view *v)
 {
 	char buf[256] = "", token[MESH_TOKEN_LEN + 1];
-	kb_result k = keyboard_prompt(v->a, T(S_MESH_TOKEN), buf, sizeof buf);
+	kb_result k = keyboard_prompt_secret(v->a, T(S_MESH_TOKEN), buf, sizeof buf);
 
 	if (k == KB_ACCEPT && buf[0]) {
 		if (meshrule_token(buf, token, sizeof token)) token_given(v, token);
