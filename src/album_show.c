@@ -239,12 +239,14 @@ static void step(show *w, unsigned now)
 static void draw_slide(show *w, const slide *d, float part)
 {
 	SDL_Renderer *r = w->st->a->r;
+	const alb_item *it;
 	const float k = ds_focus_k();
 	int ow, oh;
 	SDL_FRect q;
 
 	if (!d->x.t || part <= 0) return;
-	if (alb_from_immich(w->it[d->i])) private_mark();
+	it = w->it[d->i];
+	if (alb_from_immich(it)) private_mark();
 	slide_size(d, &ow, &oh);
 	q.w = (float)ow / k;
 	q.h = (float)oh / k;

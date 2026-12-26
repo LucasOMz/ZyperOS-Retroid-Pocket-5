@@ -274,7 +274,7 @@ KNOWN = {
     "album_view.c:view_draw": "if (alb_from_immich(album_at(st, v->i))) private_mark();",
     "album_view.c:want": "see album_view.c:view_draw",
     "album_show.c:draw_slide": "if (alb_from_immich(it)) private_mark();",
-    "album_show.c:draw_words": "if (d->i >= 0 && alb_from_immich(w->it[d->i])) private_mark();",
+    "album_show.c:draw_words": "if (alb_from_immich(w->it[d->i])) private_mark();",
     "album_show.c:slide_want": "see album_show.c:draw_slide",
     # nothing on the screen
     "diatompid.c:is_by_name": "no: the name of a program that runs, compared and never drawn",
