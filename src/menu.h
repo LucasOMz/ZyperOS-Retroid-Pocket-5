@@ -69,12 +69,6 @@ bool menu_keys_is(const char *label);
 /* The buttons after the mark, or `label` itself when it has none */
 const char *menu_keys_names(const char *label);
 
-/* Y's glyph at a row's right with On or Off before it: a setting Y toggles
- * from anywhere on its page, its state still read (the details page's
- * Favorite, 2026-11-09). Known by their addresses, as MENU_KEY_X is. */
-extern const char MENU_KEY_Y_ON[];
-extern const char MENU_KEY_Y_OFF[];
-
 /* How a row answers left, right and A (DESIGN.md 9). The menu runner plays
  * the sound on the press, before the screen's handler: a handler may take a
  * while - the in-game menu's Display waits up to 150 ms on Diatom's new
@@ -172,8 +166,8 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
  * note is: in **text-dim**, or, one that WAITS, in **text-soft** with the
  * small waiting dots at its right (ds_wait_dots): "Looking for more" and
  * "3 games · 1.2 GB" under Send To's list (DESIGN.md 11.101). */
-#define MENU_QUIET_MARK ((const char *)4)
-#define MENU_WAIT_MARK  ((const char *)5)
+#define MENU_QUIET_MARK ((const char *)5)
+#define MENU_WAIT_MARK  ((const char *)6)
 #define MENU_QUIET(s)   ((menu_row){ (s), MENU_QUIET_MARK, false })
 #define MENU_WAIT(s)    ((menu_row){ (s), MENU_WAIT_MARK, false })
 #define ROW_IS_QUIET(r) ((r).value == MENU_QUIET_MARK || (r).value == MENU_WAIT_MARK)
@@ -191,11 +185,19 @@ int menu_choice_steps(const menu_choice *c, int to, bool *right);
 #define MENU_HR_MARK ((const char *)3)
 #define MENU_HR      ((menu_row){ NULL, MENU_HR_MARK, false })
 
+/* The air of a rule with no rule in it: inside a body, over a heading that
+ * belongs to the lines under it (About's testers, a handheld at a time) */
+#define MENU_GAP_MARK ((const char *)4)
+#define MENU_GAP      ((menu_row){ NULL, MENU_GAP_MARK, false })
+
 /* A value that is one of the marks above, not text: never a key's name or
  * a word to draw (ds_page_foot) */
 #define MENU_IS_MARK(v) ((v) == MENU_NOTE_MARK || (v) == MENU_BODY_MARK || \
-                         (v) == MENU_HR_MARK || (v) == MENU_QUIET_MARK || (v) == MENU_WAIT_MARK)
-#define ROW_IS_HR(r) ((r).label == NULL && (r).value == MENU_HR_MARK)
+                         (v) == MENU_HR_MARK || (v) == MENU_GAP_MARK || \
+                         (v) == MENU_QUIET_MARK || (v) == MENU_WAIT_MARK)
+#define ROW_IS_GAP(r) ((r).label == NULL && (r).value == MENU_GAP_MARK)
+/* A row inside a body that is no text: a rule, or the gap */
+#define ROW_IS_HR(r) (((r).label == NULL && (r).value == MENU_HR_MARK) || ROW_IS_GAP(r))
 
 /* Move to the next live row in `dir` (+1 or -1), or stay put if none is.
  *
