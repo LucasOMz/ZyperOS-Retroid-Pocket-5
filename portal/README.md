@@ -1089,10 +1089,11 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
   names the session and takes the place of its own row. 60 are open at most.
   Level 1 and 2 need two to four `answers`, the suggested one first, and `why`, one
   line of 200 characters at most that says why it is suggested.
-- `decision { id }` and `my_decisions { session? }`: the state (`open`, `answered`,
+- `decision { id, session? }` and `my_decisions { session? }`: the state (`open`, `answered`,
   `answered with a note`, `in work`, `done`, `withdrawn`, `expired`), the answer, and
-  `maintainer_note`, what the maintainer wrote beside it.
-- `decision_progress { id, state, note? }`: `in work` takes the answer and returns
+  `maintainer_note`, what the maintainer wrote beside it. With no `session`, `my_decisions`
+  also has `other_sign_in`: what another sign-in of the same tool asked, with no answer.
+- `decision_progress { id, state, note?, session? }`: `in work` takes the answer and returns
   it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
 - `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
 
@@ -1127,7 +1128,10 @@ What an answer may do, each rule in the statement that writes it:
 3. An answer is taken once. Until then the row has Undo. One that no session took in
    a day has expired.
 4. A session takes the answer before it acts, and acts on what that call returned.
-   Its own decisions are those of its sign-in, not of a tool with the same name.
+   Its own decisions are those of its sign-in, not of a tool with the same name. A tool
+   that signs in again is a new one, so a session that gives the `session` it asked with,
+   through a tool of the same name, has its decisions back. One asked with no session
+   cannot be given back: the session asks again and withdraws the old one.
 
 An answered row is quiet in the fold Answered, with how far it is; an hour after it is
 done it is a line under the rows, for a day. Each step is kept in `decision_steps`,
