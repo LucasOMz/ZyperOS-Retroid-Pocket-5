@@ -37,4 +37,8 @@ CHECKS += check-mergetrain
 #| the same tree that stopped with no verdict (`--go-on DIR`): the checks with no verdict there run, the
 #| rest taken from its logs, the two held together to the list; one that went on already, a check or the
 #| devices job that failed there of itself, and a release's gate refused; and `tools/release.sh` sets
-#| `CHECK_RELEASE_GATE` for all it runs, before its first check
+#| `CHECK_RELEASE_GATE` for all it runs, before its first check; and the short second run of a
+#| gate that was red in a check's own test script (`--second-run DIR --cause FILE`): the repaired check
+#| runs in both halves, the others stand on the first gate's logs; a change outside one red check's own
+#| script, a red with no repair or from a time limit, a missing cause, another head or main, a third run
+#| and a release's gate refused
