@@ -37,7 +37,7 @@ grep -q '$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR
 	bad "plastron's package/zyperos does not put portstate in /usr/lib/zyperos for a device with ports"
 
 if [ "$(uname -s)" != Linux ]; then
-	echo "  skip the build and the runs: portstate is a Linux program (this is $(uname -s))"
+	echo "  skipped: the build and the runs, portstate is a Linux program (this is $(uname -s))"
 	[ "$fails" -eq 0 ] && { echo "check-portstate: ok"; exit 0; }
 	echo "check-portstate: $fails failure(s)"; exit 1
 fi
@@ -64,9 +64,9 @@ rc=$?
 SUDO=
 [ "$(id -u)" = 0 ] || { sudo -n true 2> /dev/null && SUDO="sudo -n"; }
 if [ "$(id -u)" != 0 ] && [ -z "$SUDO" ]; then
-	echo "  skip the socket's words: a process number space needs root, and sudo asks for a password"
+	echo "  skipped: the socket's and the folders' rows need root, and sudo asks for a password"
 elif ! $SUDO unshare --pid --fork true 2> /dev/null; then
-	echo "  skip the socket's words: this root may not make a process number space (a container without the right)"
+	echo "  skipped: the socket's and the folders' rows, this root may not make a process number space (a container without the right)"
 else
 	$SUDO "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$T/seven.sh" 2> "$T/root.err"
 	rc=$?
@@ -276,7 +276,9 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 		$SUDO mount --bind "$C/Roms" "$T/roms" 2> /dev/null &&
 			{ runs_in "$T/roms/Ports/Mine" yes "its own folder by another path of the card is its own"
 			  runs_in "$T/roms/Ports" "no failed" "and the folder of the port scripts by that path is not"
-			  $SUDO umount "$T/roms"; } || echo "  skip the card's other path: no mount here"
+			  $SUDO umount "$T/roms"; } || echo "  skipped: the card's other path, no mount here"
+	else
+		echo "  skipped: the card's other path, this root may not make a mount namespace"
 	fi
 	grep -q "it has no states" "$T/in.err" && ok "and the log says why" || bad "nothing in the log says why"
 	$SUDO rm -rf "$T/rwork" "$T/rwork.keep" "$T/r.sock.pid" 2> /dev/null

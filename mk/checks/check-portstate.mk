@@ -1,3 +1,4 @@
+#@ skips: mac linux
 CHECKS += check-portstate
 #| a port's save states from outside the port (`tools/portstate.c`): the image carries it in
 #| `/usr/lib/zyperos` where the device runs ports (`mk/cross.mk`, plastron's `package/zyperos`); on
