@@ -178,8 +178,8 @@ fetch_core neocd             684caf31de3f1efe3c7fa583d0d5db61ce00097c6e8311fa34d
 
 # The PlayStation, PCSX-ReARMed (libretro/pcsx_rearmed 7b0e8f8, which ZyperOS
 # shipped up to 1.0.5 as the buildbot built it, 07cb263f...), IS NOT FETCHED
-# since 1.0.6: mk/build-pcsx-rearmed.sh builds it from the same commit with
-# the buildbot's toolchain and its patches, mk/patches/pcsx_rearmed-* (a game
+# since 1.0.6: mk/build-pcsx-rearmed.sh builds it (e18c574 now) with the
+# buildbot's toolchain and its patches, mk/patches/pcsx_rearmed-* (a game
 # saw a new memory card after every start from its auto state; one with no save
 # yet got the last game's card; the frameskip on "auto" lost pictures; a
 # playlist had eight discs at most). Wants a

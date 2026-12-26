@@ -1550,12 +1550,27 @@ static bool version_twins(const char *have, const char *want)
  * touches a *SaveState or *LoadState function, and the state holds a format
  * number of its own and no version. Without the row every Saturn resume point
  * is lost to the update. Drop it when the core moves: a "v3.4.2" state is
- * 39535a6's and no other build's. */
+ * 39535a6's and no other build's.
+ *
+ * PCSX-ReARMed r26 7b0e8f8 -> r26 e18c574: the PlayStation core ZyperOS 1.0.6
+ * to 1.1.2 built and the one after it (mk/build-pcsx-rearmed.sh), both with
+ * mk/patches/pcsx_rearmed-memcard-resume.patch. The save side did not
+ * change: libpcsxcore/misc.c (SaveState, LoadState, its SaveVersion
+ * 0x8b410006) is the same, and so is every freeze function it calls and
+ * what they write (the GPU's, the SPU's, sio, cdrom, hw, counters, mdec,
+ * the pad, ari64's block list; gpulib's struct changes are in state it
+ * does not save). The one change in frontend/libretro.c's state reads
+ * and writes (cc7439d) is for lightrec's map at address 0; ZyperOS builds
+ * ari64. ZyperOS's mk/pcsx-memcard-check.sh loads a state the 7b0e8f8
+ * core made into each core it builds, and a game's auto state from the
+ * 7b0e8f8 core was loaded into the e18c574 core on the Pixel 2 and ran on
+ * (the core update's PR). */
 static const struct { const char *core, *from, *to; } STATE_READS[] = {
 	{ "DSperate", "v3.0.5", "v3.4.1" },
 	{ "Snes9x 2010", "1.52.4 7db129b", "1.52.4 fe690dd" },
 	{ "Genesis Plus GX", "v1.7.4 b7e79b3", "v1.7.4 b9c2316" },
 	{ "YabaSanshiro", "v3.4.2", "v3.4.2 39535a6" },
+	{ "PCSX-ReARMed", "r26 7b0e8f8", "r26 e18c574" },
 };
 
 static bool state_reads(const char *core, const char *have, const char *want)
