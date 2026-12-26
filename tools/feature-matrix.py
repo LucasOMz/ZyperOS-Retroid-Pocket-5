@@ -1051,6 +1051,12 @@ def watchdog(h):
     return yes() if h.img.on("BR2_PACKAGE_HWDOG") else no(h.img.why_off("BR2_PACKAGE_HWDOG", "hwdog"))
 
 
+def fast_start(h):
+    if h.img.on("BR2_PACKAGE_ZYSTART"):
+        return yes()
+    return no(h.img.why_off("BR2_PACKAGE_ZYSTART", "zystart"))
+
+
 def turn_on(h):
     if not h.v("pwron"):
         return no("its profile names no power chip that keeps the time (`pwron`)")
@@ -1508,6 +1514,13 @@ ROWS = [
         add="`hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node "
             "(step 4)",
         check="`make check-hwdog-devices`"),
+    row("Power and lights", "The last home first at a start",
+        "Yes where its image carries zystart: after a normal power-off, the home as it was last is on the screen while "
+        "the system still starts",
+        fast_start, ["pkg:ZYSTART", "pkg:ZYSTART_DEVICE"],
+        add="`zystart` in its board's own config, with a header of its power chip's and panel's facts "
+            "(`package/zystart/src/r36s.h`)",
+        check="`make check-zystart`", since="1.1.3"),
     row("Power and lights", "How long POWER is held to turn it on",
         "The times of the power chip the profile's `pwron` names: MENU > Power Button > Turn On",
         turn_on, ["pwron"],
@@ -2285,6 +2298,7 @@ SITE = {
     "Equalizer over ports": ("Equalizer over ports", False),
     "Charge Limit": ("Charge Limit", False),
     "A full battery turns it off": ("Turns off when the battery is full", False),
+    "The last home first at a start": None,
     "Saves before the battery cuts out": ("Saves before the battery cuts out", False),
     "LED Lights": ("LED Lights", False),
     "LED Lights' Color": ("LED Lights' Color", False),

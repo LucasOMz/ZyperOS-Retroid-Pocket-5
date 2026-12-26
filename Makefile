@@ -2539,6 +2539,10 @@ check-refused-start:
 check-datapart:
 	@sh tools/datapart-check.sh
 
+# The start's first program, its questions and its place in an image
+check-zystart:
+	@sh tools/zystart-check.sh
+
 # The card's check as the boot screen is told of it (the splash's
 # cardcheck.sh, which each datapart sources): the measure, the splash's
 # line, the total kept on the boot partition for the same card only

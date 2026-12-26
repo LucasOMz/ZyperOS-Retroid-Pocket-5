@@ -186,6 +186,27 @@ for BOARD; do
 		done
 	done
 
+	# The player's switch for plain starts (r36s-boot.txt): that word alone, on
+	# the kernel's line once, whatever else the card says; anything else, the
+	# line's own comment and a damaged file start as a card without it
+	if [ "$BOARD" = r36s ]; then
+		card "$C" "$KEPT"
+		plainly=$(start "$C")
+		cp "$B/r36s/r36s-boot.txt" "$C/"
+		is "the card's own file as it comes" "$([ "$(start "$C")" = "$plainly" ] || echo differs)" "!differs"
+		sed 's/^#zy_start=/zy_start=/' "$B/r36s/r36s-boot.txt" > "$C/r36s-boot.txt"
+		is "zy_start=plain, its # taken off" "$(start "$C")" "started kernel b" " zyperos.start=plain " "watchdog.open_timeout=60" "!start=plain zyperos.start"
+		printf 'zy_args=ro rootwait\nzy_start=plain\nzy_clone=ss2601\n' > "$C/r36s-boot.txt"
+		mkdir -p "$C/overlays"
+		echo overlay > "$C/overlays/clone-ss2601.dtbo"
+		echo "tree y" > "$C/b/rk3326-gameconsole-r36s-y3506-zyperos.dtb"
+		is "zy_start=plain beside a clone and a line of the card's own" "$(start "$C")" "started kernel b" " ro rootwait zyperos.start=plain zyusbrole=pin "
+		for v in zy_start= zy_start=fast zy_start=Plain zy_start=plain2 zy_start zy_star=plain '#zy_start=plain'; do
+			printf '%s\n' "$v" > "$C/r36s-boot.txt"
+			is "$v: as without it" "$([ "$(start "$C")" = "$plainly" ] || echo differs)" "!differs"
+		done
+	fi
+
 	# a card that reads badly now and then, its files whole
 	card "$C" "$KEPT"
 	is "a kernel not read once: the slot, at the second try" "$(UNREAD=1 start "$C"; cat "$C/bootstate.txt")" \
