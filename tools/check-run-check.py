@@ -1774,7 +1774,7 @@ def skips(cr):
 # not see: a second part left out in a file that says one already, a tool kept
 # in a variable first (tools/wifi-dhcp-check.sh's have_flock), and
 # "command -v X || return"
-LOOKS = {
+LOOKS_FOR = {
     '.sh': re.compile(r'^\s*(?:el)?if .*(?:command -v|id -u|uname -s)|\|\| \{[^}]*exit 0'),
     '.py': re.compile(r'shutil\.which\(|geteuid\(\)|sys\.platform|except ImportError'),
     '.c': re.compile(r'\bif \(!?geteuid\(\)'),
@@ -1805,7 +1805,7 @@ def unsaid(name, text):
     if name in LEAVES_NOTHING or re.search(r'["\'][^"\'\n]*\bskipped\b', text):
         return bad
     looks = [(n, line.strip()) for n, line in enumerate(text.splitlines(), 1)
-             if LOOKS[end].search(line) and not EITHER.search(line)]
+             if LOOKS_FOR[end].search(line) and not EITHER.search(line)]
     if end == '.c':
         looks += [(text.count('\n', 0, m.start()) + 1, m.group(0).splitlines()[0].strip()) for m in ON_ONE.finditer(text)
                   if re.search(r'^(?![ \t]*#).*\S', m.group(1), re.M)]
