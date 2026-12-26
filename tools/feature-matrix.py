@@ -774,6 +774,12 @@ def sync(h):
     return no(h.img.why_off("BR2_PACKAGE_SYNCTHING", "Syncthing"))
 
 
+def share_games(h):
+    if has_wifi(h) or h.v("link_cable"):
+        return yes()
+    return no("no Wi-Fi, and its port is not a host for another")
+
+
 def private_network(h):
     if "meshnet" not in h.img.parts:
         return no(h.img.why_off("BR2_PACKAGE_ZYPER_MESHNET", "the Meshnet program"))
@@ -1330,6 +1336,12 @@ ROWS = [
         private_network, ["part:meshnet", "pkg:ZYPER_MESHNET"],
         add="`BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
         check="`make check-mesh`, `make check-mesh-page`", since="1.1.3"),
+    row("Connections", "Share Games",
+        "Yes where it has Wi-Fi (the profile's `wifi`) or a USB-C port that can be the host for the other "
+        "handheld (`link_cable`)",
+        share_games, ["wifi", "link_cable"],
+        add="nothing of its own: the profile's `wifi`, and `link_cable` for one USB-C cable between two",
+        check="`make check-share`, `make check-sharecable`, `make check-sendgame`", since="1.1.3"),
     row("Connections", "USB Wi-Fi adapter turned off with the handheld",
         "Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns the adapter off at "
         "power-off (the rtw88 patch among its kernel's patches)",
@@ -2303,6 +2315,7 @@ SITE = {
     "PICO-8 Shader and Border": ("Shader and Border for your own PICO-8", False),
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,
+    "Share Games": None,
     "System Update": ("System Update", False),
     "GPIO page": None,
     "The USB port's 5 V": None,

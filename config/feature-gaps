@@ -89,6 +89,18 @@ r36h | Private Network with Meshnet | untried | it is built in, and nobody has s
 rgb20s | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an RGB20S yet | board/246 pull/1265
 brickpro | Private Network with Meshnet | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246 pull/1265
 r46h | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R46H yet | board/246 pull/1265
+pixel2 | Share Games | untried | it is built in, and nobody has sent a game from a Pixel 2 yet | board/19 pull/901
+brick | Share Games | untried | it is built in, and nobody has sent a game from a Brick yet | board/19 pull/901
+smartpro | Share Games | untried | it is built in, and nobody has sent a game from a Smart Pro yet | board/19 pull/901
+r36s | Share Games | untried | it is built in, and nobody has sent a game from an R36S yet | board/19 pull/901
+rg35xxsp | Share Games | untried | it is built in, and nobody has sent a game from an RG35XX SP yet | board/19 pull/901
+g350 | Share Games | untried | it is built in, and nobody has sent a game from a G350 yet | board/19 pull/901
+smartpros | Share Games | untried | it is built in, and nobody has sent a game from a Smart Pro S yet | board/19 pull/901
+r36splus | Share Games | untried | it is built in, and nobody has sent a game from an R36S Plus yet | board/19 pull/901
+r36h | Share Games | untried | it is built in, and nobody has sent a game from an R36H yet | board/19 pull/901
+rgb20s | Share Games | untried | it is built in, and nobody has sent a game from an RGB20S yet | board/19 pull/901
+brickpro | Share Games | untried | it is built in, and nobody has sent a game from a Brick Pro yet | board/19 pull/901
+r46h | Share Games | untried | it is built in, and nobody has sent a game from an R46H yet | board/19 pull/901
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
@@ -255,6 +267,7 @@ r36hpromax | Hotspot (Wi-Fi File Transfer with no network) | untried | its own c
 r36hpromax | NES Player 2 | untried | on, and nobody has played it on one
 r36hpromax | Link Cable over Wi-Fi | untried | on, and nobody has played it on one
 r36hpromax | Link Cable over one USB-C cable | untried | its USB ports have not been tried
+r36hpromax | Share Games | untried | on, and nobody has sent a game from one yet
 r36hpromax | Flash Drive | untried | its USB ports have not been tried
 r36hpromax | A phone's internet over USB | untried | the R36S's, not tried there either
 r36hpromax | SSH over the cable | untried | its USB ports have not been tried; SSH over Wi-Fi worked on one
