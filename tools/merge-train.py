@@ -1370,30 +1370,45 @@ TRAIN_SAID = "train.json"
 
 
 
-def gated_tree(log):
-    """The tree a half's run said it was of (tools/check-run.py's first
-    line), "" for none"""
-    for line in Path(log).read_text(errors="replace").splitlines():
+def run_said(log):
+    """What a half's first run said it was (tools/check-run.py's first
+    line), {} for none"""
+    for line in Path(log).read_text(errors="replace").splitlines() if log and Path(log).is_file() else []:
         if line.startswith(RUN_SAID):
             try:
-                return str(json.loads(line[len(RUN_SAID):]).get("tree") or "")
+                return dict(json.loads(line[len(RUN_SAID):]))
             except ValueError:
-                return ""
-    return ""
+                return {}
+    return {}
+
+
+def gated_tree(log):
+    """The tree a half's run said it was of, "" for none"""
+    return str(run_said(log).get("tree") or "")
 
 
 def loaders(tree, path):
     """The files, other than path, with a line that loads it: imports it by
-    its module's name, or runs, sources or opens it by its file's name
-    from a program. Nobody's word makes such a file one that only names it"""
+    its module's name, runs or sources it, or, in a program, has its file's
+    name on any line that is not a comment (module("x", ROOT / "tools/x.py"),
+    an open, a name handed over in the environment). Nobody's word makes
+    such a file one that only names it. A document (.md, .txt) and a
+    check's own file in mk/checks are no programs"""
     def plain(word):
         return re.sub(r"([.+*?(){}|^$\\\[\]])", r"\\\1", word)
     stem, name = plain(Path(path).stem), plain(Path(path).name)
     forms = (r"(^|[^A-Za-z0-9_])(import|from)[[:space:]]+([A-Za-z0-9_., ]*[^A-Za-z0-9_])?%s([^A-Za-z0-9_]|$)" % stem,
              r"(importlib|runpy|import_module|spec_from_file_location|subprocess|os\.system|popen|exec).*%s" % stem,
              r"(^|[^A-Za-z0-9_])(sh|bash|python3?|source|\.)[[:space:]]+[^[:space:];|&]*%s" % name)
-    got = git("grep", "-l", "-E", *[x for f in forms for x in ("-e", f)], cwd=tree, check=False).stdout.split("\n")
-    return [f for f in got if f and f != path]
+    got = set(git("grep", "-l", "-E", *[x for f in forms for x in ("-e", f)], cwd=tree, check=False).stdout.split("\n"))
+    for row in git("grep", "-n", "-F", "-e", Path(path).name, cwd=tree, check=False).stdout.splitlines():
+        f, _, line = (row.split(":", 2) + ["", ""])[:3]
+        if f.endswith((".md", ".txt")) or f.startswith("mk/checks/"):
+            continue
+        if not line.strip().startswith(("#", "//", "/*", "*")):
+            got.add(f)
+    return sorted(f for f in got if f and f != path)
+
 
 
 def repairs(tree, gated, reds, cause):
@@ -1418,6 +1433,10 @@ def repairs(tree, gated, reds, cause):
     for how, path in rows:
         if how != "M":
             raise Stop("%s is %s, not changed in place: the whole gate" % (path, {"A": "new", "D": "gone"}.get(how, how)))
+        if git("rev-parse", "%s:%s" % (gated, path), cwd=tree).stdout == git("rev-parse", "%s:%s" % (now, path),
+                                                                                  cwd=tree).stdout:
+            raise Stop("%s has the same words as in the gated tree (its mode alone changed): that repairs nothing. "
+                       "The whole gate" % path)
         if not path.startswith(REPAIRED_IN):
             raise Stop("%s is no test script of one check (a repair is under %s, nowhere else): the whole gate"
                        % (path, ", ".join(REPAIRED_IN)))
@@ -1452,15 +1471,28 @@ def repairs(tree, gated, reds, cause):
     return owner
 
 
-def reading(tree, paths):
-    """The checks of the tree that read one of these paths, by what make
-    says each goes through (the tree's own tools/checkdeps.py), and the
-    ones RECHECKED keeps for the whole tree: a repaired script is a file
-    of the tree, and these look at every file"""
+# The checks that read every check's own script, and say so nowhere make
+# can see: they run with any repair
+EVERY_SCRIPT = ("check-handheld-list",)
+
+
+def reading(tree, owner):
+    """The checks of the tree that read a repaired file ({path: its
+    check}), by what make says each goes through (the tree's own
+    tools/checkdeps.py), with the ones RECHECKED keeps for the whole tree and
+    EVERY_SCRIPT: a repaired script is a file of the tree, and these look
+    at every file. Stop when make's word does not even name a repaired
+    file's own check: then it said nothing that can be gone by"""
     spec = importlib.util.spec_from_file_location("checkdeps_of_tree", Path(tree) / "tools/checkdeps.py")
     deps = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(deps)
-    return sorted(set(deps.touched(deps.all_checks(), list(paths))) | set(readers()))
+    got = set(deps.touched(deps.all_checks(), list(owner)))
+    unseen = sorted(set(owner.values()) - got)
+    if unseen:
+        raise Stop("which checks read the repaired files cannot be told: make does not say that %s reads its own "
+                   "script. The whole gate" % some(unseen))
+    return sorted(got | set(readers()) | set(EVERY_SCRIPT))
+
 
 
 def second_run(tree, tmp, name, docker, first, cause, same=None):
@@ -1584,8 +1616,6 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
         moved = [n for n, h in (was.get("heads") or {}).items() if same[1].get(n) != h]
         if moved:
             raise Stop("not at the first gate's head, or not in this train: #%s: the whole gate" % ", #".join(moved))
-    (first / SECOND_MADE).write_text("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M"), tmp))
-    (Path(tmp) / SECOND).write_text("%s\n" % first)
 
     beside = [c for c in reading(tree, owner) if c in every and c not in owner.values()]
     again = sorted(set(owner.values()) | set(beside), key=every.index)
@@ -1598,6 +1628,9 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
     parts.append(("a short second run on the gate in %s: %s repaired; each red's cause in %s (sha256 %s)" % (
         first, files, cause, sha[:16]), True, 0.0, None))
     slot = take_slot(name, "a short second run: " + " ".join(again))
+    # Only now is the one second run spent: nothing above ran a check
+    (first / SECOND_MADE).write_text("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M"), tmp))
+    (Path(tmp) / SECOND).write_text("%s\n" % first)
     jobs = os.environ.get("CHECK_JOBS")
     # One check at a time: a long check beside the others made a fixed wait
     # of one of them late in the first second run there was (2026-12-25)
@@ -1624,12 +1657,18 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
                 w, "FAILED" if bad else "passed", time.time() - t0, ": " + " ".join(bad) if bad else ""), flush=True)
             # Each check of the list: green in the first log, or run here and green
             lost = [c for c in want[w] if c not in run and not seen[w][c][0][0]]
-            ok = not bad and not lost and (counted is None or counted[1])
+            # The greens of the first gate and these are of one computer and
+            # one system, compiler and Python, or they say nothing together
+            was, now = run_said(logs[w]), run_said(log) if run else {}
+            other = [k for k in ("computer", "image") if run and (not was.get(k) or was.get(k) != now.get(k))]
+            ok = not bad and not lost and not other and (counted is None or counted[1])
             what = Counted("every check on the list ran (%s): %d of %d; %d of them in the second run, the others "
                            "green in the first gate's log" % (w, len(want[w]), len(want[w]), len(run)) if ok else
                            "NOT every check on the list is green (%s): %s" % (w, "; ".join(filter(None, (
                                "failed in the second run: " + some(bad) if bad else "",
                                "red in the first gate and not run again: " + some(lost) if lost else "",
+                               "not the first gate's %s, or one of them did not say it" % " and ".join(other)
+                               if other else "",
                                "the second run: " + counted[0] if counted and not counted[1] else "")))))
             what.more = {"half": w, "listed": len(every), "ran": len(want[w]), "second_run": len(run),
                          "left_out": [c for c in every if c not in set(want[w])][:20],
