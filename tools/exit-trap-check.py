@@ -37,7 +37,6 @@ release runs in on the Mac.
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -151,25 +150,24 @@ def release_trap():
 def main():
     bad = []
     n = 0
-    t = tempfile.mkdtemp()
-    for top in ('tools', 'mk'):
-        for dirpath, dirnames, filenames in os.walk(ROOT / top):
-            dirnames[:] = sorted(d for d in dirnames if d not in ('__pycache__', 'node_modules'))
-            for name in sorted(filenames):
-                path = Path(dirpath) / name
-                try:
-                    text = path.read_text()
-                except (UnicodeDecodeError, OSError):
-                    continue
-                if not shell(path, text):
-                    continue
-                said = problems(path, text)
-                if said is None:
-                    continue
-                n += 1
-                bad += [f'{path.relative_to(ROOT)}: {s}' for s in said]
-                bad += trap_runs(path, text, t)
-    shutil.rmtree(t)
+    with tempfile.TemporaryDirectory() as t:
+        for top in ('tools', 'mk'):
+            for dirpath, dirnames, filenames in os.walk(ROOT / top):
+                dirnames[:] = sorted(d for d in dirnames if d not in ('__pycache__', 'node_modules'))
+                for name in sorted(filenames):
+                    path = Path(dirpath) / name
+                    try:
+                        text = path.read_text()
+                    except (UnicodeDecodeError, OSError):
+                        continue
+                    if not shell(path, text):
+                        continue
+                    said = problems(path, text)
+                    if said is None:
+                        continue
+                    n += 1
+                    bad += [f'{path.relative_to(ROOT)}: {s}' for s in said]
+                    bad += trap_runs(path, text, t)
     bad += release_trap()
     for b in bad:
         print('check-exit-trap: FAIL ' + b)
