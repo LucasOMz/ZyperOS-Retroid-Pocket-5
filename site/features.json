@@ -289,8 +289,7 @@
    "id": "hotspot",
    "group": "Connections",
    "name": "Wi-Fi File Transfer with no network around",
-   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["untried"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]},
-   "untried": {"rg35xxsp": "hostapd with nl80211 is in its image (board/rg35xxsp/rg35xxsp.config)"}
+   "cells": {"pixel2": ["works"],"brick": ["works"],"smartpro": ["works"],"r36s": ["works"],"rg35xxsp": ["works"],"g350": ["works"],"smartpros": ["works"],"r36splus": ["works"],"r36h": ["works"],"rgb20s": ["works"],"brickpro": ["works"]}
   },
   {
    "id": "bluetooth",

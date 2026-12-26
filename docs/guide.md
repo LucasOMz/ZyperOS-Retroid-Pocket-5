@@ -300,9 +300,9 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 
 - **Install it with ZyperOS Installer.** Pick **Anbernic RG35XX SP**, then, on the **Panel** step, its screen panel: **Plus panel**, the card's own default and the panel most units have, or **V2 panel**. If the screen stays black, install again and pick the other one; **Update card** keeps the panel the card has. It needs no closed files. Put the card in **TF1/INT**.
 - **Its screen, keys and speaker.** Its 640x480 screen on either panel, its keys as printed (the d-pad, A, B, X, Y, L1, L2, R1, R2, SELECT, START and **MENU**), and its speaker. It has no sticks and no brightness keys: **MENU** with **VOL+** or **VOL-** sets the brightness, as on the Pixel 2. The tutorial and the Controls tab draw it open flat.
-- **Wi-Fi is built in,** for Wi-Fi File Transfer, box art and System Update, with no adapter.
+- **Wi-Fi is built in,** for Wi-Fi File Transfer, box art, System Update, [Player 2](#player-2) on a phone and the [Link Cable](#link-cable), with no adapter.
 - **The USB-C port** charges it. File Transfer over the cable does not work in 1.1.2 ([Board 257](https://zyperos.com/board/257)): use Wi-Fi File Transfer.
-- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, Player 2 on a phone, the Link Cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
+- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, the Link Cable over a USB cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
 
@@ -2287,9 +2287,9 @@ Cable](#link-cable).
 
 ### A friend's phone
 
-On every handheld but the Anbernic RG35XX SP, a friend can play an
-NES or a Super Nintendo game with you as player 2, on their phone or on a
-computer, with nothing to install. The handheld's own buttons stay player 1, and the sound stays on
+On every handheld, a friend can play an NES or a Super Nintendo game with you
+as player 2, on their phone or on a computer, with nothing to install. The
+handheld's own buttons stay player 1, and the sound stays on
 the handheld.
 
 <div align="center">
@@ -2317,7 +2317,7 @@ the cursor. **A** on Phone starts it at once:
 | | |
 |---|---|
 | **On a Wi-Fi network** (the handheld joined your home Wi-Fi, say) | the page shows a QR code, the network's name and a four-digit **Game PIN**, with the address to open under them (`192.168.1.73/play`, say). The friend's phone or computer is on the same network: the phone's camera on the code opens the game at once, and a browser that opens the address asks for the PIN first. The handheld stays on its network, the internet too. The PIN is new for each game, and the same all game, so the friend's page comes back by itself after you stop and start Player 2 |
-| **With Wi-Fi** (an adapter in, on the Pixel 2 and the R36S; always, on the Brick and the Smart Pro) and no network joined | the handheld makes its own Wi-Fi network, as File Transfer does with no network around, and shows its QR code, the network's name and its password. The friend points the phone's camera at the code and joins; the game opens on the phone by itself, in its sign-in sheet. If it does not, open `10.42.1.1/play` in the phone's browser, which the page says under the password |
+| **With Wi-Fi** (an adapter in, on the Pixel 2 and the R36S; always, on the Brick, the Smart Pro and the RG35XX SP) and no network joined | the handheld makes its own Wi-Fi network, as File Transfer does with no network around, and shows its QR code, the network's name and its password. The friend points the phone's camera at the code and joins; the game opens on the phone by itself, in its sign-in sheet. If it does not, open `10.42.1.1/play` in the phone's browser, which the page says under the password |
 | **With a computer on the USB cable** | the cable's link comes up, as USB File Transfer's does, and the page says to open `zyperos.local/play` on the computer (the handheld's own address with `/play`, as the File Transfer page shows it, works too). Windows 10 has no driver for the link, as for USB File Transfer. The R36S's port cannot tell a computer until it is held for one, so its page offers the cable whenever nothing is plugged into the port, and says to use a USB-A to USB-C cable from the computer: A holds the port, then plug the computer in |
 | **With neither** (a Pixel 2 with no adapter in, or an R36S with an accessory in its port that is no Wi-Fi adapter) | Phone is dim, the page says to plug in a Wi-Fi adapter or a computer, and A on it does nothing until you do. The page sees one plugged in while it is open. Off and Same Buttons still work |
 
@@ -2418,16 +2418,16 @@ It needs the page over HTTPS, which comes with a later update.
 
 On two handhelds, a Game Boy or Game Boy Color game can be linked as by the
 Game Boy's link cable: trade and battle in Pokémon, or play Tetris against
-each other. Two Pixel 2s, two Bricks, two Smart Pros, or any two of them:
-each Pixel 2 needs a Wi-Fi adapter in, and a Brick's and a Smart Pro's Wi-Fi is
-built in. The game runs on
+each other. Two Pixel 2s, two Bricks, two Smart Pros, two RG35XX SPs, or any two of them:
+each Pixel 2 needs a Wi-Fi adapter in, and a Brick's, a Smart Pro's and an
+RG35XX SP's Wi-Fi is built in. The game runs on
 **Gambatte**: in the Game Boy's (or the Game Boy Color's) system menu, set
 **Core** to gambatte. mGBA has no link.
 
 1. Start the same game on both, or two that link (Pokémon Red and Blue).
 2. On one: MENU, then **Link Cable** on the Game tab, then **Host**. It makes
-   its own Wi-Fi network, says its name, `Pixel 2 7F2A`, `Brick 7F2A` or
-   `Smart Pro 7F2A`, and
+   its own Wi-Fi network, says its name, `Pixel 2 7F2A`, `Brick 7F2A`,
+   `Smart Pro 7F2A` or `RG35XX SP 7F2A`, and
    shows a code of four digits, `4821`. The code is new each time it hosts.
 3. On the other: MENU, **Link Cable**, **Join**. It looks for a handheld that
    hosts and lists it; choose it with **A**, type the four digits the first
@@ -2444,7 +2444,7 @@ network.
 
 **With a USB-C cable instead** (two Pixel 2s, two Bricks, a Pixel 2 with an
 R36S or a Brick, or a Brick with an R36S; not the
-Smart Pro, whose port is never a USB host): take the Wi-Fi adapters out and
+Smart Pro or the RG35XX SP, whose ports are never a USB host): take the Wi-Fi adapters out and
 join the two with one USB-C to USB-C cable. The cable itself picks which one
 gives the power, each time it goes in, and that one joins first. An R36S
 always gives the power, from the moment the cable goes in, so it always joins

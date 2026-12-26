@@ -107,7 +107,16 @@ const device_profile device_profile_rg35xxsp = {
 	 * the single-ADC joypad driver): false until a unit has felt the
 	 * buzz. */
 	.rumble = false,
-	.player2 = false,       /* not built or tried on it */
+	/* NES Player 2 on its own radio's hotspot (hostapd on its RTL8821CS, the
+	 * network Wi-Fi File Transfer makes) and on the USB cable to a computer,
+	 * with p2d in its payload. No unit has played it yet
+	 * (docs/devices/rg35xxsp.md, "Player 2 and the Link Cable") */
+	.player2 = true,
+	/* The Link Cable over its own Wi-Fi, the same hotspot as Player 2's.
+	 * Not on the USB cable: usbrole never makes its port the host
+	 * (board/rg35xxsp's /etc/default/usbrole, ROLE=device) */
+	.link_wifi = true,
+	.link_cable = false,
 	/* Its USB-C is the port to a computer and its charger; the Wi-Fi radio
 	 * is built in, so no adapter shares the port and nothing is unplugged
 	 * for the cable (the Pixel 2's and R36S's shared port is not this) */

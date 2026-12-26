@@ -144,14 +144,15 @@ time (it runs only where the card has already failed to boot).
 | The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
 | Sound | the H616 codec's route is set at the start; the volume window is unmeasured | `src/device/rg35xxsp_levels.h` |
 | The headphone jack | not read: the tree has no detect line, so the image has no jackswitch | below, "The hardware" |
-| Wi-Fi, the hotspot | built (RTL8821CS, wpa_supplicant, hostapd); not tried | `board/rg35xxsp/rg35xxsp.config` |
+| Wi-Fi, the hotspot | on one unit (2026-12-24) it joined a home network, and the hotspot came up in 1.4 s. On another (2026-12-26, [Board 449](https://zyperos.com/board/449)) a phone joined that hotspot and used Wi-Fi File Transfer on it | `board/rg35xxsp/rg35xxsp.config` |
+| Player 2 (NES and Super Nintendo), the Link Cable over Wi-Fi | built: p2d in the payload, the kernel's `INET_DIAG_DESTROY` for the link's cut; not tried | the profile's `player2` and `link_wifi`; below, "Player 2 and the Link Cable" |
 | The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
 | File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
-| Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
+| Bluetooth, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 
 On the host, every screen can be seen as the RG35XX SP:
@@ -379,6 +380,32 @@ what the kernel sends for it.
 - Time three cold starts with a stopwatch, press to first ZyperOS frame, and
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.
+
+### 6. Player 2 and the Link Cable
+
+Both go over the handheld's own Wi-Fi network, so start with that. Each step
+says what to see. Stop at the first one that fails and send the logs.
+
+1. **The hotspot.** MENU > Connections: turn Wi-Fi off. Open **Wi-Fi File
+   Transfer**, point a phone's camera at the code and join. The page asks for
+   the PIN on the phone. Leave the screen.
+2. **Player 2 on the hotspot.** Start an NES game for two players. MENU >
+   **Player 2** > **Phone**, and join with the phone's camera. The page says
+   `Connected`, and the phone shows the game. Play five minutes: the phone's
+   buttons move player 2, the picture keeps up, and the game's own speed and
+   sound stay as they were. The same in a Super Nintendo game.
+3. **Player 2 on your home Wi-Fi.** The same with both on that network.
+4. **Off again.** **Player 2** > **Off**, then quit the game: Wi-Fi is as it was
+   before, on or off.
+5. **The Link Cable,** with a second ZyperOS handheld (each one with Wi-Fi) and
+   a Game Boy game that links. Set **Core** to gambatte on both. The SP hosts and
+   the other joins; then the other hosts and the SP joins. Both say
+   `Linked with ...`, and a trade or a match goes through.
+6. **The cut.** While linked, turn the other handheld off. The SP's game goes on
+   after about six seconds: it does not stay frozen.
+
+In the logs: the `hotspot:` lines, and for the Link Cable the `link:` lines,
+`link: linked with ...` and, at step 6, `link: the game's link cut`.
 
 ## What only a real RG35XX SP can answer
 
