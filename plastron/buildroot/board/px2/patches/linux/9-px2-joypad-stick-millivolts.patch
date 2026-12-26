@@ -34,12 +34,17 @@ is now a percent of a millivolt read.
 A launcher that keeps a stick's reach has to know which of the two it was
 measured in, and the device tree is the same on both kernels: abs_unit,
 beside the gains, says "mv". A kernel without this patch has no such file.
+
+The numbers that find the center of a stick held at the start
+(9-px2-joypad-stick-center) are in the same unit, so they move with it:
+the middle from 512 counts to 900 mV, near it from 128 to 225, and still
+from 6 to 11.
 ---
 diff --git a/drivers/input/joystick/rocknix-singleadc-joypad.c b/drivers/input/joystick/rocknix-singleadc-joypad.c
-index 9a5e2dd..7799843 100644
+index b257fb4..b1e6860 100644
 --- a/drivers/input/joystick/rocknix-singleadc-joypad.c
 +++ b/drivers/input/joystick/rocknix-singleadc-joypad.c
-@@ -332,6 +332,13 @@ static int joypad_amux_select(struct analog_mux *amux, int channel)
+@@ -336,6 +336,13 @@ static int joypad_amux_select(struct analog_mux *amux, int channel)
  }
  
  /*----------------------------------------------------------------------------*/
@@ -53,7 +58,7 @@ index 9a5e2dd..7799843 100644
  static int joypad_adc_read(struct analog_mux *amux, struct bt_adc *adc)
  {
  	int value;
-@@ -340,7 +347,7 @@ static int joypad_adc_read(struct analog_mux *amux, struct bt_adc *adc)
+@@ -344,7 +351,7 @@ static int joypad_adc_read(struct analog_mux *amux, struct bt_adc *adc)
  	if (joypad_amux_select(amux, adc->amux_ch))
  		return 0;
  
@@ -62,7 +67,7 @@ index 9a5e2dd..7799843 100644
  		return 0;
  
  	value *= adc->scale;
-@@ -488,6 +495,20 @@ JOYPAD_TUNING_ATTR(abs_rx_pos_tuning, ABS_RX, false);
+@@ -492,6 +499,20 @@ JOYPAD_TUNING_ATTR(abs_rx_pos_tuning, ABS_RX, false);
  JOYPAD_TUNING_ATTR(abs_ry_neg_tuning, ABS_RY, true);
  JOYPAD_TUNING_ATTR(abs_ry_pos_tuning, ABS_RY, false);
  
@@ -83,7 +88,7 @@ index 9a5e2dd..7799843 100644
  static struct attribute *joypad_tuning_attrs[] = {
  	&dev_attr_abs_x_neg_tuning.attr.attr,
  	&dev_attr_abs_x_pos_tuning.attr.attr,
-@@ -497,6 +518,7 @@ static struct attribute *joypad_tuning_attrs[] = {
+@@ -501,6 +522,7 @@ static struct attribute *joypad_tuning_attrs[] = {
  	&dev_attr_abs_rx_pos_tuning.attr.attr,
  	&dev_attr_abs_ry_neg_tuning.attr.attr,
  	&dev_attr_abs_ry_pos_tuning.attr.attr,
@@ -91,3 +96,16 @@ index 9a5e2dd..7799843 100644
  	NULL,
  };
  
+@@ -539,9 +561,9 @@ static void joypad_gpio_check(struct input_dev *input)
+  * stays as it is, and so does one of a stick that never rests near it.
+  */
+ /*----------------------------------------------------------------------------*/
+-#define JOYPAD_ADC_MID		512	/* the RK3326's SARADC, 10 bits */
+-#define JOYPAD_REST_NEAR	128	/* a quarter of the way to an end */
+-#define JOYPAD_REST_STILL	6	/* the ADC's noise, each way */
++#define JOYPAD_ADC_MID		900	/* mV: the RK3326's SARADC reads 0 to 1800 */
++#define JOYPAD_REST_NEAR	225	/* a quarter of the way to an end */
++#define JOYPAD_REST_STILL	11	/* the ADC's noise, each way */
+ #define JOYPAD_REST_MS		500
+ 
+ static bool joypad_off_center(int raw, int scale)
