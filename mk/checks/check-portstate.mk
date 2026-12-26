@@ -7,7 +7,9 @@ CHECKS += check-portstate
 #| leaves no state, reads the two numbers a `save` may carry after a tab and says `no failed` to ones that are
 #| none, `none` to `why`, `no gl` to `can` for a listed port with gl32's server in its tree, `back` to `goon` with nothing let go, `no failed` to an unknown
 #| word, a port that cannot take its devices back after a save starts again (`lost CODE`, then
-#| `back`, and `why` says `started CODE`), and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
+#| `back`, and `why` says `started CODE`), a game that runs in its own folder below the port
+#| scripts' can be saved and one in any wider folder, in the system's or elsewhere cannot, a cut
+#| load of another port gives this one no folder, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
 #| saves and loads themselves run in the Simulator VM)
 
 check-portstate:

@@ -15,7 +15,9 @@
 #    number space: the socket answers "no notlisted" to can and to save for
 #    a script that is on no list, "none" to why, "back" to goon with nothing
 #    let go, "no failed" to a word it does not know, leaves no state behind,
-#    and TERM ends the script with it. Elsewhere it says what it skipped.
+#    and TERM ends the script with it. A game that runs in its own folder
+#    below the port scripts' can be saved; one in any wider folder, in the
+#    system's or elsewhere cannot. Elsewhere it says what it skipped.
 set -u
 cd "$(dirname "$0")/.."
 fails=0
@@ -123,6 +125,58 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	said goon back "which goes on"
 	$SUDO pkill -TERM -f "$B/portstate run --sock $T/r.sock" 2> /dev/null
 	wait 2> /dev/null
+	# Whose files a state carries: only those of the game's own folder, the one
+	# right below the folder of the port scripts. The game runs in FOLDER and
+	# is asked if it can be saved; with no folder of its own it has no states
+	C="$T/card" P="$T/card/Roms/Ports"
+	mkdir -p "$P/Mine/conf" "$P/Shelf/Other" "$T/card/ZyperOS" "$T/away/games/Mine" "$T/roms" "$T/deep"
+	: > "$P/Shelf/Other Port.sh"
+	printf '%s\n' '#!/bin/bash' "cd \"\$RUN_IN\" || exit 1" "\"$PWD/$B/portstate-check\" port > /dev/null" true > "$P/Mine.sh"
+	printf 'Mine.sh\n' > "$T/list"
+	runs_in() { # FOLDER ANSWER WHAT [WORK FOLDER]
+		w=${4:-$T/rwork}
+		$SUDO env RUN_IN="$1" PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$w" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+		i=0
+		while got=$(ask can); [ "$got" = "no starting" ] || [ -z "$got" ]; do [ $i -lt 50 ] || break; sleep 0.1; i=$((i + 1)); done
+		[ "$got" = "$2" ] && ok "$3" || bad "$3: it said \"$got\""
+		$SUDO pkill -TERM -f "$B/portstate run --sock $T/r.sock" 2> /dev/null
+		wait 2> /dev/null
+		$SUDO rm -rf "$w" "$w.keep" "$T/r.sock.pid"
+	}
+	runs_in "$P/Mine" yes "a game in its own folder beside its script can be saved"
+	runs_in "$P/Mine/conf" yes "and one in a folder inside that"
+	runs_in "$P" "no failed" "not one in the folder of all the port scripts"
+	runs_in "$C/Roms" "no failed" "not one in the folder of all the systems"
+	runs_in "$C/ZyperOS" "no failed" "not one in the system's folder"
+	runs_in "$C" "no failed" "not one at the card's top"
+	runs_in / "no failed" "not one in /"
+	runs_in "$T/away/games/Mine" "no failed" "not one in a folder elsewhere"
+	runs_in "$P/Shelf/Other" "no failed" "not one below a folder that holds other ports' scripts"
+	runs_in "$P/Mine" "no failed" "not one whose folder holds the helper's work folder" "$P/Mine/work"
+	# The power went in the middle of another port's load: the port that starts
+	# next puts that one's files back, and takes no folder of it for its own
+	cut_load() { # the other port's folder: as a cut load leaves the copy of its files
+		$SUDO mkdir -p "$T/rwork.keep"
+		printf 'before' | $SUDO tee "$T/rwork.keep/pfile.0" > /dev/null
+		printf '0\t%s\n' "$1/save.txt" | $SUDO tee "$T/rwork.keep/saves" > /dev/null
+		printf '%s\n' "$1" | $SUDO tee "$T/rwork.keep/roots" > /dev/null
+		$SUDO touch "$T/rwork.keep/whole"
+	}
+	mkdir -p "$P/Theirs"
+	echo after > "$P/Theirs/save.txt"
+	cut_load "$P/Theirs"
+	runs_in "$C" "no failed" "after another port's cut load, that port's folder is not this one's"
+	[ "$(cat "$P/Theirs/save.txt")" = before ] && ok "and the other port's file is as it was before its load" || bad "the other port's file was not put back"
+	cut_load "$P/Gone"
+	runs_in "$P/Mine" yes "a cut load of a port that is deleted since holds nothing up"
+	grep -q "is gone" "$T/in.err" && [ ! -e "$P/Gone" ] && ok "its files are not made again, and the log says so" || bad "a deleted port's folder came back, or the log says nothing"
+	if $SUDO unshare --mount true 2> /dev/null; then
+		$SUDO mount --bind "$C/Roms" "$T/roms" 2> /dev/null &&
+			{ runs_in "$T/roms/Ports/Mine" yes "its own folder by another path of the card is its own"
+			  runs_in "$T/roms/Ports" "no failed" "and the folder of the port scripts by that path is not"
+			  $SUDO umount "$T/roms"; } || echo "  skip the card's other path: no mount here"
+	fi
+	grep -q "it has no states" "$T/in.err" && ok "and the log says why" || bad "nothing in the log says why"
 	$SUDO rm -rf "$T/rwork" "$T/rwork.keep" "$T/r.sock.pid" 2> /dev/null
 fi
 

@@ -1510,34 +1510,81 @@ static seen *seen_find(const char *path)
 	return g_seen_n ? bsearch(&key, g_seen, (size_t)g_seen_n, sizeof *g_seen, seen_cmp) : NULL;
 }
 
-/* With no root named by the caller: the folder the game runs in, when it is
- * one folder below the script's. Looked up once, at the game's first frame. */
+/* `path` is `dir` or lies below it, told by the folders themselves and not
+ * by their names: a card can be reached by two paths */
+static bool below(const char *path, const struct stat *dir)
+{
+	char at[1024];
+	struct stat st;
+
+	snprintf(at, sizeof at, "%s", path);
+	for (;;) {
+		char *slash = strrchr(at, '/');
+
+		if (stat(at, &st) == 0 && st.st_dev == dir->st_dev && st.st_ino == dir->st_ino) return true;
+		if (!slash || !at[1]) return false;
+		slash[slash == at] = '\0';
+	}
+}
+
+/* A port's script among the files of `dir` itself */
+static bool holds_script(const char *dir)
+{
+	struct dirent *e;
+	DIR  *d = opendir(dir);
+	bool  hit = false;
+
+	if (!d) return true;
+	while (!hit && (e = readdir(d))) {
+		size_t n = strlen(e->d_name);
+
+		hit = n > 3 && e->d_name[0] != '.' && !strcasecmp(e->d_name + n - 3, ".sh");
+	}
+	closedir(d);
+	return hit;
+}
+
+/* The game's own folder, from a folder it runs in or was saved with: the one
+ * right below the folder of the port scripts. NULL, or why there is none: a
+ * wider one would put the files of other games, or the system's, into a
+ * state, and a load would put them back as they were. */
+static const char *own_folder(const char *in, char *own, size_t n)
+{
+	char  up[1024], *slash;
+	struct stat scripts, st;
+
+	parent_of(g_script, up, sizeof up);
+	if (stat(up, &scripts) != 0) return "the folder of its script cannot be read";
+	if (in[0] != '/' || strstr(in, "/..") || strlen(in) >= sizeof up) return "that is no folder";
+	snprintf(up, sizeof up, "%s", in);
+	do {
+		snprintf(own, n, "%s", up);
+		if (!(slash = strrchr(up, '/')) || !up[1]) return "not in a folder of its own beside its script";
+		slash[slash == up] = '\0';
+	} while (stat(up, &st) != 0 || st.st_dev != scripts.st_dev || st.st_ino != scripts.st_ino);
+	if (stat(own, &st) != 0 || !S_ISDIR(st.st_mode)) return "that folder cannot be read";
+	if (holds_script(own)) return "a folder with port scripts in it is not one game's own";
+	if (below(g_work, &st)) return "the helper's own work folder is in there";
+	return NULL;
+}
+
+/* With no root named by the caller: the game's own folder, by the one it
+ * runs in. Looked up once, at the game's first frame. */
 static void roots_late(void)
 {
-	char link[64], cwd[1024], dir[1024];
+	char link[64], cwd[1024];
+	const char *why;
 	ssize_t n;
-	size_t  k;
 
 	if (!g_roots_late || g_cur.drawer <= 0) return;
 	g_roots_late = false;
 	snprintf(link, sizeof link, "/proc/%d/cwd", (int)g_cur.drawer);
 	if ((n = readlink(link, cwd, sizeof cwd - 1)) <= 0) return;
 	cwd[n] = '\0';
-	parent_of(g_script, dir, sizeof dir);
-	k = strlen(dir);
-	if (!strncmp(cwd, dir, k) && cwd[k] == '/' && cwd[k + 1]) cwd[k + 1 + strcspn(cwd + k + 1, "/")] = '\0';
-	else {
-		/* Elsewhere: that folder itself, when it is a folder of the game's and not a whole card */
-		int deep = 0;
-		const char *c;
-
-		for (c = cwd; *c; c++) deep += *c == '/';
-		if (deep < 3 || !strcmp(cwd, dir)) {
-			say("the game runs in %s, not in a folder of its own: its save files cannot be followed, so it has no states", cwd);
-			return;
-		}
+	if ((why = own_folder(cwd, g_roots[0], sizeof g_roots[0]))) {
+		say("the game runs in %s: %s. Its save files cannot be followed, so it has no states", cwd, why);
+		return;
 	}
-	snprintf(g_roots[0], sizeof g_roots[0], "%s", cwd);
 	g_roots_n = 1;
 	seen_take();
 }
@@ -1551,15 +1598,6 @@ static bool in_roots(const char *path)
 		size_t k = strlen(g_roots[i]);
 
 		if (!strncmp(path, g_roots[i], k) && path[k] == '/') return true;
-	}
-	if (!g_roots_n) {
-		/* A resume before any root is known: only below the script's folder */
-		char   dir[1024];
-		size_t k;
-
-		parent_of(g_script, dir, sizeof dir);
-		k = strlen(dir);
-		return !strncmp(path, dir, k) && path[k] == '/';
 	}
 	return false;
 }
@@ -1640,30 +1678,45 @@ static bool saves_note(const char *work)
 }
 
 /* A resume where the caller named no folder: the folders the state was
- * saved with, each one only when it is below the script's folder or is a
- * folder of at least three parts, as roots_late takes them */
+ * saved with, each one only when it is this game's own (own_folder) */
 static void roots_from(const char *work)
 {
-	char path[1100], dir[1024], *text, *at;
+	char path[1100], own[1024], *text, *at;
+	const char *why;
 
 	if (g_roots_n) return;
 	snprintf(path, sizeof path, "%s/" F_ROOTS, work);
 	if (!(text = slurp(path, &(size_t){ 0 }))) return;
-	parent_of(g_script, dir, sizeof dir);
 	for (at = text; *at && g_roots_n < 8; ) {
-		char *nl = strchr(at, '\n'), *c;
-		int   deep = 0;
+		char *nl = strchr(at, '\n');
 
 		if (nl) *nl = '\0';
-		for (c = at; *c; c++) deep += *c == '/';
-		if (at[0] == '/' && !strstr(at, "/..") && deep >= 3 && strcmp(at, dir) != 0)
+		if (*at && !(why = own_folder(at, own, sizeof own)) && !strcmp(at, own))
 			snprintf(g_roots[g_roots_n++], sizeof g_roots[0], "%s", at);
+		else if (*at) say("the state's folder %s is not taken: %s", at, why ? why : "it is not the game's whole folder");
 		if (!nl) break;
 		at = nl + 1;
 	}
 	free(text);
 	g_roots_late = false;
 	seen_take();
+}
+
+/* The port whose files these are was deleted: its folder is not there, and
+ * the folder that held it is */
+static bool roots_gone(const char *work)
+{
+	char  path[1100], up[1024], *text;
+	struct stat st;
+	bool  gone;
+
+	snprintf(path, sizeof path, "%s/" F_ROOTS, work);
+	if (!(text = slurp(path, &(size_t){ 0 }))) return false;
+	text[strcspn(text, "\n")] = '\0';
+	parent_of(text, up, sizeof up);
+	gone = text[0] == '/' && lstat(text, &st) != 0 && errno == ENOENT && stat(up, &st) == 0;
+	free(text);
+	return gone;
 }
 
 /* Each line of a list of the port's files: its number, its path */
@@ -2396,14 +2449,21 @@ static int run(int argc, char **argv)
 	snprintf(g_keep, sizeof g_keep, "%s.keep", g_work);
 	snprintf(line, sizeof line, "%s/whole", g_keep);
 	if (access(line, F_OK) == 0) {
+		bool named = g_roots_n > 0;
+
 		/* The power went in the middle of a load: the files it had changed, back first */
 		say("a load was cut; the port's files go back as they were before it");
-		if (!g_roots_n) roots_from(g_keep);
-		if (!keep_back()) {
+		if (!named) roots_from(g_keep);
+		if (!named && !g_roots_n && roots_gone(g_keep)) {
+			say("that port is gone from the card, and nothing goes back");
+			pf_folder_drop(g_keep);
+		} else if (!keep_back()) {
 			say("they could not be put back; their copy stays in %s", g_keep);
 			snprintf(g_note, sizeof g_note, "started failed");
 			state = NULL;
 		}
+		/* It may have been another port's load: its folder is not this port's */
+		if (!named) { g_roots_n = 0; g_seen_ok = false; }
 	} else pf_folder_drop(g_keep);
 	/* Before the port runs, and before a resume puts the state's files back */
 	if (g_roots_n) seen_take();
