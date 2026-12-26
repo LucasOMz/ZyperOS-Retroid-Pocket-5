@@ -495,13 +495,21 @@ function open(path) {
 	go(path).catch(err => { if (err.message !== 'unauthorized') toast(err.message, true); });
 }
 
+/* The newest place asked for. A listing is asked for and answered later, and
+ * two can be in flight at once (an upload's end lists the folder again while
+ * the person opens another): only the newest one's answer is drawn, so an
+ * older one that lands last does not take the page back to where it was. */
+let goSeq = 0;
+
 async function go(path, hist) {
 	if (path === SETTINGS) return openSettings(hist);
 	if (!path) path = roots.length ? roots[0].path : 'roms';
+	const seq = ++goSeq;
 	let r;
 	try {
 		r = await api('GET', '/api/list?p=' + enc(path) + (showHidden ? '&hidden=1' : ''));
 	} catch (err) {
+		if (seq !== goSeq) return;
 		/* The second card not in: its place, empty, saying so */
 		if (err.status !== 410 || !onCard2(path)) throw err;
 		cardOut(path.split('/')[0], err.message, hist);
@@ -509,6 +517,7 @@ async function go(path, hist) {
 		return;
 	}
 	const data = await r.json();
+	if (seq !== goSeq) return;
 	if (data.path !== cwd) selected.clear();
 	cwd = data.path;
 	settingsShown(false);
@@ -605,6 +614,8 @@ function settingsShown(on) {
 }
 
 function openSettings(hist) {
+	/* Newer than any listing still in flight, which must not close it */
+	goSeq++;
 	settingsShown(true);
 	const nav = $('crumbs');
 	const here = document.createElement('span');
@@ -771,6 +782,9 @@ function draw() {
 			else pick(e, li);
 		}, true);
 		li.addEventListener('pointerdown', (ev) => dragDown(ev, e, li));
+		/* On the row, which hears its finger let go even if the list was
+		 * drawn again under it and the row is no longer in the page */
+		li.addEventListener('touchend', heldEnd, { passive: false });
 
 		/* What leads the row: an artist's albums, an album's cover, a game's
 		 * box art (or its empty frame, so a folder of games lines up), a
@@ -1008,6 +1022,7 @@ function openRowMenu(e, at, row) {
 const selected = new Set();
 let drag = null;            /* the press that may become a drag */
 let swallowClick = false;   /* the click a drop ends in is not a press */
+let heldTouch = false;      /* the finger that lifted a row is still to be let go */
 const LIFT_MS = 450;        /* a finger held this long lifts the row */
 
 /* ---- picking several (1.0.6) ------------------------------------------
@@ -1099,6 +1114,7 @@ addEventListener('keydown', (ev) => {
 
 function dragDown(ev, e, li) {
 	if (ev.button !== 0 || ev.target.closest('.iconbtn') || drag) return;
+	heldTouch = false;
 	drag = { paths: selected.has(e.path) ? [...selected] : [e.path], name: e.name, entry: e,
 	         id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY,
 	         touch: ev.pointerType !== 'mouse', on: false, over: null, ghost: null, timer: 0 };
@@ -1109,6 +1125,7 @@ function dragDown(ev, e, li) {
 function dragLift() {
 	if (!drag || drag.on) return;
 	drag.on = true;
+	heldTouch = drag.touch;
 	/* A console's own folder stays where it is: the line, and no chip */
 	if (drag.entry.console) {
 		drag.denied = true;
@@ -1166,9 +1183,19 @@ function dragEnd(dropping) {
 	if (d.over) d.over.classList.remove('over');
 	for (const row of document.querySelectorAll('#list li.lifted')) row.classList.remove('lifted');
 	if (!d.on) return;
+	/* A mouse's click comes with its button let go. A finger's comes later,
+	 * at the browser's own time, so there it is not asked for: heldEnd */
 	swallowClick = true;
 	setTimeout(() => { swallowClick = false; }, 0);
 	if (dropping && d.over) moveAll(d.paths, d.over.dataset.path);
+}
+
+/* A finger that lifted a row makes no click as it is let go: the click
+ * would be a press on the row, and put down what the hold has picked */
+function heldEnd(ev) {
+	if (!heldTouch) return;
+	heldTouch = false;
+	ev.preventDefault();
 }
 
 addEventListener('pointermove', (ev) => {
