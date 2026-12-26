@@ -51,7 +51,7 @@ void bt_screen(app *a)
 	menu_row rows[BT_VISIBLE + 4];
 	unsigned scan_until = 0, note_until = 0, look_seen = 0;
 	long seen = bt_seen_now();
-	int sel = 0;                  /* ROW space: 0 is the toggle, then devices */
+	int sel = 0;                  /* 0 is the toggle, then the devices, shown or not */
 	/* Whether the rows are what BlueZ said since the page opened and since the
 	 * last job ended. Until then no button acts: "Connected" on a headset just
 	 * let go would let it go again */
@@ -68,7 +68,7 @@ void bt_screen(app *a)
 		const char *said;
 		bt_turn_state turn;
 		bool dev;
-		int nrows, i;
+		int nrows, at, i;
 
 		/* What a job does now, and how the last one ended (src/bt_run.h):
 		 * the page draws on through all of it, and may be left */
@@ -111,21 +111,14 @@ void bt_screen(app *a)
 			if (!l->count || !l->all) u.state = BT_READY;
 			if (!l->count) u.n = 0;
 			if (l->count && l->count != look_seen) {
-				char at[BT_MAC_MAX] = "";
-
-				if (sel > 0 && sel <= u.n)
-					snprintf(at, sizeof at, "%s", u.dev[sel - 1].mac);
 				look_seen = l->count;
 				if (l->all) u.state = l->state;
 				sure = l->all && l->count != stale;
-				u.n = l->n;
-				memcpy(u.dev, l->dev, sizeof u.dev);
-				for (i = 0; i < u.n; i++) {
+				/* An answer can come at any frame: the cursor stays on its
+				 * headset, not on its row's number */
+				sel = bt_menu_list(&u, l->dev, l->n, sel);
+				for (i = 0; i < u.n; i++)
 					bt_label(&u.dev[i], u.vals[i], sizeof u.vals[0]);
-					/* An answer can come at any frame: the cursor stays
-					 * on its headset, not on its row's number */
-					if (at[0] && !strcasecmp(at, u.dev[i].mac)) sel = i + 1;
-				}
 			}
 		}
 		if (scan_until && now >= scan_until) scan_until = 0;
@@ -138,11 +131,11 @@ void bt_screen(app *a)
 
 		if (sel > u.n) sel = u.n;
 		if (sel < 0) sel = 0;
-		u.cursor = sel - 1;
 		/* The window follows the cursor, so a long list scrolls a row at a
-		 * time from either end. */
-		if (u.cursor < u.top) u.top = u.cursor < 0 ? 0 : u.cursor;
-		if (u.cursor >= u.top + BT_VISIBLE) u.top = u.cursor - BT_VISIBLE + 1;
+		 * time from either end. The device under it is the one drawn there:
+		 * past seven, the place in the window and in the list were added up
+		 * twice, and A acted on a device other than the one marked */
+		at = bt_menu_place(&u, sel, BT_VISIBLE);
 		nrows = bt_menu_build(&u, rows, (int)(sizeof rows / sizeof rows[0]),
 		                      BT_VISIBLE);
 
@@ -208,8 +201,7 @@ void bt_screen(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, "Bluetooth", rows, nrows,
-		          u.cursor < 0 ? 0 : u.cursor - u.top + 1, menu_std_width(a),
+		menu_draw(a, "Bluetooth", rows, nrows, at, menu_std_width(a),
 		          MENU_ZYPEROS);
 		plat_draw_osd(a->r);
 		plat_present();

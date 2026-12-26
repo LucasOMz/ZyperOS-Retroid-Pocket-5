@@ -94,8 +94,8 @@ bool phonelink_new(char last[64], const char *ifname, const char *ip)
 }
 
 /* The interface of the default route with the lowest metric, lo and `skip`
- * (may be NULL) left out; "" for none */
-static void best_route(const char *route, const char *skip, char best[32])
+ * (may be NULL) left out, and the phone's when its link is down; "" for none */
+static void best_route(const char *route, const char *skip, bool phone_linked, char best[32])
 {
 	const char *line = route;
 	long best_metric = -1;
@@ -117,6 +117,7 @@ static void best_route(const char *route, const char *skip, char best[32])
 			continue;
 		if (dest != 0 || !(flags & 1ul) || !strcmp(ifc, "lo")) continue;   /* RTF_UP */
 		if (skip && !strcmp(ifc, skip)) continue;
+		if (!phone_linked && !strcmp(ifc, PHONELINK_IF)) continue;
 		if (best_metric < 0 || metric < best_metric) {
 			best_metric = metric;
 			snprintf(best, 32, "%s", ifc);
@@ -124,19 +125,19 @@ static void best_route(const char *route, const char *skip, char best[32])
 	}
 }
 
-bool phonelink_way_out(bool wifi, const char *route, bool *metered)
+bool phonelink_way_out(bool wifi, const char *route, bool phone_linked, bool *metered)
 {
 	char best[32];
 
-	best_route(route, NULL, best);
+	best_route(route, NULL, phone_linked, best);
 	if (metered) *metered = best[0] && !strcmp(best, PHONELINK_IF);
 	return wifi || best[0];
 }
 
-bool phonelink_way_beside(const char *route, const char *ifname)
+bool phonelink_way_beside(const char *route, const char *ifname, bool phone_linked)
 {
 	char best[32];
 
-	best_route(route, ifname, best);
+	best_route(route, ifname, phone_linked, best);
 	return best[0] != '\0';
 }
