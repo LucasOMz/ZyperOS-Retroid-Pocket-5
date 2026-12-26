@@ -61,7 +61,11 @@ FOOT = quit_check.FOOT
 
 class Daemon(quit_check.Daemon):
     """The stand-in mp4d, which answers the first INDEX as the daemon answers
-    a new connection: with the end of the run before, another launcher's"""
+    a new connection: with the end of the run before, another launcher's. Each
+    INDEX then gets where its own run stands, as the daemon says it (mp4d.c's
+    index_say). A launcher that hears nothing of its run in 5 s asks the same
+    again (mp4c.c's INDEX_ASK_AGAIN_MS), and on a busy computer this walk
+    takes longer than that"""
 
     def command(self, line):
         if line.split('\t')[0] != 'INDEX':
@@ -72,6 +76,8 @@ class Daemon(quit_check.Daemon):
             self.got.append(line)
             if first:
                 self.send(f'INDEX\tdone=3\tn=3\tsongs=9\tend=1\tchanged=1\trun={OTHER_RUN}')
+            for run in self.asked()[-1:]:
+                self.send(f'INDEX\tdone=0\tn=1\tsongs=0\tend=0\tchanged=0\trun={run}')
 
     def asked(self):
         """The runs the launcher asked for, by their numbers"""
