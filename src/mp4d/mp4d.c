@@ -318,6 +318,7 @@ static int reopen(double at)
 	if (!g_dec) { vid_close(); fail(err); return 0; }
 	S.len = dec_len(g_dec);
 	S.heard = at;
+	S.heard_si = dec_sound(g_dec);
 	/* The picture to the same place. vid_sync leaves a picture alone that is
 	 * already there, so a pause and resume, which reopens the sound, does
 	 * not make the video seek. */
@@ -338,7 +339,6 @@ static void snapshot(void)
 	if (!S.artist[0])
 		snprintf(S.artist, sizeof S.artist, "%s", dec_tag(g_dec, "album_artist"));
 	snprintf(S.album, sizeof S.album, "%s", dec_tag(g_dec, "album"));
-	S.heard_si = dec_sound(g_dec);
 	S.nch = dec_chapters(g_dec);
 	if (S.nch > 256) S.nch = 256;
 	for (i = 0; i < S.nch; i++) {

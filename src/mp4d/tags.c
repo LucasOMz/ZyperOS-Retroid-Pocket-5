@@ -131,6 +131,12 @@ int tags_lyrics_to(const char *path, const char *file)
 	return r;
 }
 
+/* Not the file's fault: the card did not give it, or the system had no room */
+static bool not_now(int r)
+{
+	return r == AVERROR(EIO) || r == AVERROR(ENOMEM) || r == AVERROR(EMFILE) || r == AVERROR(ENFILE);
+}
+
 int tags_of_song(const char *path, tags_song *out)
 {
 	AVFormatContext *f = NULL;
@@ -138,7 +144,7 @@ int tags_of_song(const char *path, tags_song *out)
 
 	memset(out, 0, sizeof *out);
 	if ((r = avformat_open_input(&f, path, NULL, NULL)) < 0)
-		return r == AVERROR(EIO) || r == AVERROR(ENOMEM) || r == AVERROR(EMFILE) || r == AVERROR(ENFILE) ? -2 : -1;
+		return not_now(r) ? -2 : -1;
 	if ((si = audio_stream(f)) < 0) { avformat_close_input(&f); return 0; }
 	tag_of(f, si, "title", out->title, sizeof out->title);
 	tag_of(f, si, "artist", out->artist, sizeof out->artist);
@@ -186,18 +192,20 @@ int tags_of_video(const char *path, tags_video *out)
 	AVFormatContext *f = NULL;
 	const AVCodecParameters *p;
 	unsigned i;
-	int si;
+	int si, r;
 
 	memset(out, 0, sizeof *out);
-	if (avformat_open_input(&f, path, NULL, NULL) < 0) return -1;
+	if ((r = avformat_open_input(&f, path, NULL, NULL)) < 0) return not_now(r) ? -2 : -1;
 	si = picture_stream(f);
 	/* MP4 and Matroska say it all in the header; AVI and the MPEG streams
 	 * leave the picture, its rate or the length to be found */
 	if (si < 0 || f->streams[si]->codecpar->width <= 0 || !fps_milli_of(f->streams[si]) ||
 	    f->duration == AV_NOPTS_VALUE) {
-		avformat_find_stream_info(f, NULL);
+		r = avformat_find_stream_info(f, NULL);
 		si = picture_stream(f);
 	}
+	/* What was left out is not to be taken for the file's own word */
+	if (not_now(r) || (f->pb && not_now(f->pb->error))) { avformat_close_input(&f); return -2; }
 	if (si < 0) { avformat_close_input(&f); return 0; }
 	p = f->streams[si]->codecpar;
 	out->w = p->width > 0 ? p->width : 0;

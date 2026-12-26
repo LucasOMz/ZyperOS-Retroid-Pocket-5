@@ -260,11 +260,12 @@ static void run_videos(const char *card)
 		mi_video *v = &rows[todo[i]];
 		const int first = mine.n;
 		tags_video t;
+		int got;
 
 		snprintf(abs, sizeof abs, "%s/%s", card, v->path);
 		/* One that will not open, or has no picture, keeps an empty line,
 		 * so it is not tried at every run */
-		if (tags_of_video(abs, &t) > 0 && names_add(&mine, t.codec) && names_add(&mine, t.sound) &&
+		if ((got = tags_of_video(abs, &t)) > 0 && names_add(&mine, t.codec) && names_add(&mine, t.sound) &&
 		    names_add(&mine, t.subs)) {
 			v->ms = t.ms;
 			v->w = t.w;
@@ -274,7 +275,9 @@ static void run_videos(const char *card)
 			v->sound = mine.v[first + 1];
 			v->subs = mine.v[first + 2];
 		}
-		v->mtime = mtime[i];
+		/* ...but one the card would not give now has no time yet, and the
+		 * next run reads it again */
+		if (got != -2) v->mtime = mtime[i];
 		unsaved = true;
 		if (now_ms() - saved < INDEX_VIDEOS_SAVE_MS) continue;
 		if (videos_save(card, rows, n)) unsaved = false;

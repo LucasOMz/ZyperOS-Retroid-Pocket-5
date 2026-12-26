@@ -48,7 +48,7 @@ int tags_of_song(const char *path, tags_song *out);
 /* What a video is, for the videos' index: its length, its picture and its
  * tracks, from the header, its streams probed only where the header leaves
  * something out. 1 read; 0 there is no picture in it; -1 it could not be
- * opened */
+ * opened; -2 the card or the system would not give it now, as tags_of_song */
 typedef struct {
 	int  ms, w, h, fps_milli;
 	char codec[32];

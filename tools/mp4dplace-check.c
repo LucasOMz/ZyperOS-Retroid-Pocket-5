@@ -25,7 +25,7 @@ static int fails;
 
 /* A file is its name: "100" a hundred seconds, "0" nothing in it, "broken" one
  * the card does not give */
-struct dec { double at, len; bool broken, gave; };
+struct dec { double at, len; int sound; bool broken, gave; };
 
 #define STEP 10.0                    /* seconds of the file a read gives */
 static char opened[200];             /* where each open was, "5000 0" */
@@ -35,12 +35,13 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 {
 	dec *d = calloc(1, sizeof *d);
 
-	(void)speed; (void)sound; (void)err; (void)errn;
+	(void)speed; (void)err; (void)errn;
 	snprintf(opened + strlen(opened), sizeof opened - strlen(opened), "%s%.0f", opened[0] ? " " : "", at);
 	if (!d) return NULL;
 	d->broken = !strcmp(path, "broken");
 	d->len = d->broken ? 100 : atof(path);
 	d->at = at;
+	d->sound = sound >= 0 ? sound : 1;
 	return d;
 }
 int dec_read(dec *d, int16_t *buf, int max)
@@ -57,7 +58,7 @@ bool dec_gave(const dec *d) { return d->gave; }
 double dec_pos(const dec *d) { return d->at; }
 double dec_len(const dec *d) { return d->len; }
 bool dec_video(const dec *d, int *w, int *h) { (void)d; *w = 640; *h = 360; return true; }
-int dec_sound(const dec *d) { (void)d; return 1; }
+int dec_sound(const dec *d) { return d->sound; }
 const char *dec_tag(const dec *d, const char *key) { (void)d; (void)key; return ""; }
 int dec_chapters(const dec *d) { (void)d; return 0; }
 double dec_chapter_at(const dec *d, int i) { (void)d; (void)i; return 0; }
@@ -193,6 +194,20 @@ int main(void)
 	send_cmd(&past);
 	send_cmd(&resume);
 	ends("a seek past the end", "END", "50 5000 5000", 0);
+
+	/* Another language picked: META says the one that plays, not the one
+	 * the file was opened with */
+	begin("100", 50, true);
+	CHECK(!strcmp(until(true), "held"), "it never opened held");
+	pthread_mutex_lock(&S.mu);
+	CHECK(S.heard_si == 1, "opened with sound %d", S.heard_si);
+	pthread_mutex_unlock(&S.mu);
+	send_cmd(&(qcmd){ .c = C_SOUND, .sound = 2 });
+	send_cmd(&resume);
+	ends("another sound", "END", "50 50 50", 50);
+	pthread_mutex_lock(&S.mu);
+	CHECK(S.heard_si == 2, "another sound picked, and %d is said", S.heard_si);
+	pthread_mutex_unlock(&S.mu);
 
 	pthread_mutex_lock(&S.mu);
 	g_quit = 1;

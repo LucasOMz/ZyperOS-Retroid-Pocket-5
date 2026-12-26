@@ -21,7 +21,7 @@ static int fails;
 } while (0)
 
 static char card[128], file[300];
-static int reads, stop_at;
+static int reads, stop_at, not_now;
 static char seen[8][8];         /* at each read, what of a, b and c the file had */
 
 /* "ab-": a and b with their length, c not; "" for no file */
@@ -49,6 +49,7 @@ int tags_of_video(const char *path, tags_video *out)
 	if (reads < 8) look(seen[reads]);
 	reads++;
 	memset(out, 0, sizeof *out);
+	if (reads == not_now) return -2;
 	out->ms = 60000;
 	out->w = 640;
 	out->h = 360;
@@ -142,6 +143,17 @@ int main(void)
 	n = go(NEVER, 0);
 	look(now);
 	CHECK(n == 1 && reads == 0 && !strcmp(now, ".bc"), "one gone from the card: %d read, %s", reads, now);
+
+	/* One the card would not give is read again, the others are not */
+	sh("rm Videos/" MI_FILE);
+	not_now = 1;
+	go(NEVER, 0);
+	not_now = 0;
+	look(now);
+	CHECK(reads == 2 && strlen(now) == 3 && strcspn(now, "-") < 3, "a card that would not give one: %d read, %s", reads, now);
+	n = go(NEVER, 0);
+	look(now);
+	CHECK(n == 1 && reads == 1 && !strcmp(now, ".bc"), "read by the next run: %d read, %s", reads, now);
 
 	/* The songs' part, which this does not run, is not to be called unused */
 	index_stop();
