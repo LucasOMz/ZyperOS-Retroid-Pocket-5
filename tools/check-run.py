@@ -264,8 +264,8 @@ SAID = {'PYTHONUNBUFFERED': '1', 'PYTHONFAULTHANDLER': '1'}
 SAMPLES = 4
 
 # A line saying a check (or a part of it) skipped: not a test's own "ok ..."
-# line, nor a recipe echoed into the log
-SKIPPED = re.compile(r'^(?!\s*(?:ok|PASS|FAIL|pass|fail)\b)(?!.*\becho\b)'
+# line, nor a recipe echoed into the log, nor a count of none ("0 skipped")
+SKIPPED = re.compile(r'^(?!\s*(?:ok|PASS|FAIL|pass|fail)\b)(?!.*\becho\b)(?!.*\b0 skipped\b)'
                      r'(?:.*\bskipped\b|\s*\(?(?:[\w./-]+: )?skip\b(?!\s+check-)).*$', re.M)
 # Its parts: whose line it is, what was left out where that is said before the
 # word, and what comes after it

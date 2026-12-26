@@ -119,7 +119,6 @@ run --spider "$U" > /dev/null
 rm -f "$T/wget.args"
 run "$U" > /dev/null
 [ -f "$T/wget.args" ] && ok "no -O: the system's wget" || bad "no -O: not the system's wget"
-
 # No curl, with nothing but the shim and a stand-in on PATH
 rm -f "$T/wget.args"
 PATH="$BIN:$T/nocurl" "$BIN/wget" "$U" -q -O "$F" 2> "$T/err"

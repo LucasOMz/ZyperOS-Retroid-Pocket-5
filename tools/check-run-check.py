@@ -1748,6 +1748,7 @@ def skips(cr):
             'check-bare': 'skipped: no SDL2 here to build the launcher with\n',
             'check-part': 'ok one\nshotfeel: PICO-8\'s shutter skipped, no ALSA on this computer\nok two\n',
             'check-ran': 'ok   a layout that skipped the parser\nPASS frames skipped none\ncheck-ran: ok\n',
+            'check-none': '12 passed, 0 skipped\n',
             'check-echo': '\techo "check-y: skipped, no SDL2"; \\\ncheck-echo: ok\n',
             'check-failed': 'check-failed: skipped, but then FAIL\n',
         }
@@ -1761,15 +1762,18 @@ def skips(cr):
               'skips: a part of a check skipped, named in the same words')
         check(got.get('check-other') == 'skipped: two joins at once: no flock; no ALSA; no node',
               f'skips: every part, once each, "skip" read as well ({got.get("check-other")})')
-        check(not {'check-ran', 'check-echo', 'check-failed', 'check-nolog'} & set(got),
-              'skips: not a test\'s ok line, an echoed recipe, a failed check or a missing log')
+        check(not {'check-ran', 'check-none', 'check-echo', 'check-failed', 'check-nolog'} & set(got),
+              'skips: not a test\'s ok line, a count of none, an echoed recipe, a failed check or a missing log')
     finally:
         cr.LOGS = old
 
 
 # What a check looks for before it leaves a part out: a tool, a system, root
 # or a module. A check's file that looks for one has a line that says
-# "skipped", or is named here with why it leaves nothing out
+# "skipped", or is named here with why it leaves nothing out. What it does
+# not see: a second part left out in a file that says one already, a tool kept
+# in a variable first (tools/wifi-dhcp-check.sh's have_flock), and
+# "command -v X || return"
 LOOKS = {
     '.sh': re.compile(r'^\s*(?:el)?if .*(?:command -v|id -u|uname -s)|\|\| \{[^}]*exit 0'),
     '.py': re.compile(r'shutil\.which\(|geteuid\(\)|sys\.platform|except ImportError'),

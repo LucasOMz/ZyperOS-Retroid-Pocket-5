@@ -227,14 +227,14 @@ handheld stay on the Mac.
 Each check registers itself in a file of its own, `mk/checks/NAME.mk`:
 `CHECKS += NAME`, and its row of the table below as lines that start `#|`.
 Every check runs on Linux and on a Mac; one that needs what a computer lacks
-says it skipped there (the simulator's off a Mac, the GL ones off Linux). All of
-it or a part, it says so on a line of its own, `skipped: WHAT, WHY` ("skipped:
-two joins at once, no flock on this computer"), and the run names it at the end
-with every part it left out. `check-checkrun` fails for a check's file that looks
-for a tool, a system or root and has no such line. `make building-doc` writes the table from those files, in the
-names' order, and
-`check-building-doc` fails while it is not current, or a check has no rule.
-Two pull requests that each add a check add a file each and merge without a
+says it skipped there (the simulator's off a Mac, the GL ones off Linux). All
+of it or a part, it says so on a line of its own, `skipped: WHAT, WHY`
+("skipped: two joins at once, no flock on this computer"), and the run names it
+at the end with every part it left out. `check-checkrun` fails for a check's
+file that looks for a tool, a system or root and has no such line. `make
+building-doc` writes the table from those files, in the names' order, and
+`check-building-doc` fails while it is not current, or a check has no rule. Two
+pull requests that each add a check add a file each and merge without a
 conflict.
 
 Each part can be run alone (`make check-NAME`), and each exists because
