@@ -45,12 +45,22 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
  #include "SDL_loadso.h"
  #include "SDL_hints.h"
  
-@@ -1081,12 +1082,15 @@
+@@ -952,6 +953,9 @@
+ 
+     if (_this->gl_config.share_with_current_context) {
+         share_context = (EGLContext)SDL_GL_GetCurrentContext();
++        if (zy_state_on) {
++            share_context = (EGLContext)ZY_StateReal((void *)share_context);
++        }
+     }
+ 
+ #ifdef SDL_VIDEO_DRIVER_ANDROID
+@@ -1081,12 +1085,15 @@
          }
      }
  
 +    if (zy_state_on) {
-+        ZY_StateContext((void *)egl_context, NULL);
++        return (SDL_GLContext)ZY_StateMade((void *)egl_context);
 +    }
      return (SDL_GLContext)egl_context;
  }
@@ -62,7 +72,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
  
      if (!_this->egl_data) {
          return SDL_SetError("EGL not initialized");
-@@ -1165,7 +1169,7 @@
+@@ -1165,7 +1172,7 @@
  
  void SDL_EGL_DeleteContext(_THIS, SDL_GLContext context)
  {
@@ -71,12 +81,12 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
  
      /* Clean up GLES and EGL */
      if (!_this->egl_data) {
-@@ -1174,6 +1178,9 @@
+@@ -1174,6 +1181,9 @@
  
      if (egl_context != NULL && egl_context != EGL_NO_CONTEXT) {
          _this->egl_data->eglDestroyContext(_this->egl_data->egl_display, egl_context);
 +        if (zy_state_on) {
-+            ZY_StateContext(NULL, context);
++            ZY_StateGone(context);
 +        }
      }
  }
@@ -111,7 +121,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
  
 --- /dev/null
 +++ b/src/video/SDL_zygl.h
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,424 @@
 +/* The GL functions SDL_zyglstate.c and SDL_zystate.c call, found at run time
 + * (SDL_GL_GetProcAddress): SDL links no GL */
 +#ifndef SDL_zygl_h_
@@ -193,6 +203,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +    __typeof__(&glGetUniformLocation) GetUniformLocation;
 +    __typeof__(&glGetUniformfv) GetUniformfv;
 +    __typeof__(&glGetUniformiv) GetUniformiv;
++    __typeof__(&glGetUniformuiv) GetUniformuiv;
 +    __typeof__(&glGetVertexAttribPointerv) GetVertexAttribPointerv;
 +    __typeof__(&glGetVertexAttribfv) GetVertexAttribfv;
 +    __typeof__(&glGetVertexAttribiv) GetVertexAttribiv;
@@ -333,6 +344,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +    { "glGetUniformLocation", offsetof(struct zygl, GetUniformLocation) },
 +    { "glGetUniformfv", offsetof(struct zygl, GetUniformfv) },
 +    { "glGetUniformiv", offsetof(struct zygl, GetUniformiv) },
++    { "glGetUniformuiv", offsetof(struct zygl, GetUniformuiv) },
 +    { "glGetVertexAttribPointerv", offsetof(struct zygl, GetVertexAttribPointerv) },
 +    { "glGetVertexAttribfv", offsetof(struct zygl, GetVertexAttribfv) },
 +    { "glGetVertexAttribiv", offsetof(struct zygl, GetVertexAttribiv) },
@@ -470,6 +482,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#define glGetUniformLocation zygl.GetUniformLocation
 +#define glGetUniformfv zygl.GetUniformfv
 +#define glGetUniformiv zygl.GetUniformiv
++#define glGetUniformuiv zygl.GetUniformuiv
 +#define glGetVertexAttribPointerv zygl.GetVertexAttribPointerv
 +#define glGetVertexAttribfv zygl.GetVertexAttribfv
 +#define glGetVertexAttribiv zygl.GetVertexAttribiv
@@ -535,7 +548,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#endif
 --- /dev/null
 +++ b/src/video/SDL_zyglstate.c
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,410 @@
 +#include "../SDL_internal.h"
 +#if SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL
 +#pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
@@ -645,31 +658,59 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +	{ float p[2]; if (save) { glGetFloatv(GL_POLYGON_OFFSET_FACTOR, p); glGetFloatv(GL_POLYGON_OFFSET_UNITS, p + 1); fwrite(p, 4, 2, f); } else if (fread(p, 4, 2, f) == 2) glPolygonOffset(p[0], p[1]); }
 +}
 +
-+/* The highest name in use of a kind: what the driver would give next, less one */
++/* The highest name of a kind that the program holds, or -1: this driver's names
++ * cannot be told. Every name is asked, from NAMES down, so a hole of freed
++ * names under it, however large, hides none. A name that was given and never
++ * bound is no object yet, and the driver says so: it shows as a gap in the
++ * names given to us, which are the lowest free ones in their order. */
++#define NAMES 65536
 +static int top(void (*gen)(GLsizei, GLuint *), void (*del)(GLsizei, const GLuint *), GLboolean (*is)(GLuint))
 +{
-+	GLuint g[256]; int hi = 0, k, r;
-+	/* the lowest free ones fill any holes; a batch wholly above every used
-+	 * name says where they end */
-+	GLuint *all = NULL; int na = 0;
-+	for (r = 0; r < 64; r++) {
-+		gen(256, g); all = realloc(all, sizeof(GLuint) * (na + 256)); memcpy(all + na, g, sizeof g); na += 256;
-+		if (g[255] - g[0] == 255) break;
++	GLuint g[256], *all = NULL, *more; int hi, last = 0, na = 0, k; bool gap, order = true, end = false;
++	for (hi = NAMES; hi > 0 && !is(hi); hi--) { }
++	if (hi > NAMES / 2) return -1;
++	while (order && !end && na <= NAMES && (more = realloc(all, sizeof g + sizeof *g * na))) {
++		all = more; gen(256, g); memcpy(all + na, g, sizeof g); na += 256;
++		for (k = 0, gap = false; k < 256 && order; last = (int)g[k++]) {
++			if ((int)g[k] <= last) order = false;
++			if ((int)g[k] > last + 1) { if (k) gap = true; if ((int)g[k] - 1 > hi) hi = (int)g[k] - 1; }
++		}
++		end = !gap && (int)g[0] > hi;
 +	}
-+	hi = (int)g[0] + 255;
-+	del(na, all); free(all);
-+	for (k = hi; k > 0 && !is(k); k--) { }
-+	return k;
++	if (na) del(na, all);
++	free(all);
++	return order && end ? hi : -1;
 +}
 +
-+static int uni_n(GLenum t, char *kind)
++/* How many numbers a uniform of this type is, and which: 'f', 'i' (samplers
++ * too), 'u', or a matrix, 'm' with its columns and rows */
++static int uni_n(GLenum t, int *kind)
 +{
++#define MAT(c, r) *kind = 'm' | (c) << 8 | (r) << 12; return (c) * (r)
++	*kind = 'f';
++	switch (t) {
++	case GL_FLOAT: return 1; case GL_FLOAT_VEC2: return 2; case GL_FLOAT_VEC3: return 3; case GL_FLOAT_VEC4: return 4;
++	case GL_FLOAT_MAT2: MAT(2, 2); case GL_FLOAT_MAT3: MAT(3, 3); case GL_FLOAT_MAT4: MAT(4, 4);
++	case GL_FLOAT_MAT2x3: MAT(2, 3); case GL_FLOAT_MAT2x4: MAT(2, 4); case GL_FLOAT_MAT3x2: MAT(3, 2);
++	case GL_FLOAT_MAT3x4: MAT(3, 4); case GL_FLOAT_MAT4x2: MAT(4, 2); case GL_FLOAT_MAT4x3: MAT(4, 3); }
++	*kind = 'u';
++	switch (t) { case GL_UNSIGNED_INT: return 1; case GL_UNSIGNED_INT_VEC2: return 2; case GL_UNSIGNED_INT_VEC3: return 3; case GL_UNSIGNED_INT_VEC4: return 4; }
 +	*kind = 'i';
 +	switch (t) {
-+	case GL_FLOAT: *kind = 'f'; return 1; case GL_FLOAT_VEC2: *kind = 'f'; return 2; case GL_FLOAT_VEC3: *kind = 'f'; return 3; case GL_FLOAT_VEC4: *kind = 'f'; return 4;
-+	case GL_FLOAT_MAT2: *kind = 'm'; return 4; case GL_FLOAT_MAT3: *kind = 'm'; return 9; case GL_FLOAT_MAT4: *kind = 'm'; return 16;
 +	case GL_INT_VEC2: case GL_BOOL_VEC2: return 2; case GL_INT_VEC3: case GL_BOOL_VEC3: return 3; case GL_INT_VEC4: case GL_BOOL_VEC4: return 4;
 +	default: return 1; }
++}
++static void uni_put(int loc, int n, int kind, const float *v)
++{
++	const GLint *i = (const GLint *)v; const GLuint *u = (const GLuint *)v;
++	switch (kind & 0xff) {
++	case 'f': (n == 1 ? glUniform1fv : n == 2 ? glUniform2fv : n == 3 ? glUniform3fv : glUniform4fv)(loc, 1, v); return;
++	case 'i': (n == 1 ? glUniform1iv : n == 2 ? glUniform2iv : n == 3 ? glUniform3iv : glUniform4iv)(loc, 1, i); return;
++	case 'u': (n == 1 ? glUniform1uiv : n == 2 ? glUniform2uiv : n == 3 ? glUniform3uiv : glUniform4uiv)(loc, 1, u); return; }
++	switch (kind >> 8) {
++	case 0x22: glUniformMatrix2fv(loc, 1, 0, v); return; case 0x33: glUniformMatrix3fv(loc, 1, 0, v); return; case 0x44: glUniformMatrix4fv(loc, 1, 0, v); return;
++	case 0x32: glUniformMatrix2x3fv(loc, 1, 0, v); return; case 0x42: glUniformMatrix2x4fv(loc, 1, 0, v); return; case 0x23: glUniformMatrix3x2fv(loc, 1, 0, v); return;
++	case 0x43: glUniformMatrix3x4fv(loc, 1, 0, v); return; case 0x24: glUniformMatrix4x2fv(loc, 1, 0, v); return; case 0x34: glUniformMatrix4x3fv(loc, 1, 0, v); return; }
 +}
 +
 +static void uniforms(FILE *f, GLuint p, bool save)
@@ -679,41 +720,28 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +		glUseProgram(p); nu = ri(f);
 +		for (i = 0; i < nu; i++) { int loc = ri(f), cn = ri(f), kind = ri(f); float v[16];
 +			if (fread(v, 4, 16, f) != 16) return;
-+			if (kind == 'f') (cn == 1 ? glUniform1fv : cn == 2 ? glUniform2fv : cn == 3 ? glUniform3fv : glUniform4fv)(loc, 1, v);
-+			else if (kind == 'm') (cn == 4 ? glUniformMatrix2fv : cn == 9 ? glUniformMatrix3fv : glUniformMatrix4fv)(loc, 1, 0, v);
-+			else (cn == 1 ? glUniform1iv : cn == 2 ? glUniform2iv : cn == 3 ? glUniform3iv : glUniform4iv)(loc, 1, (GLint *)v); }
++			uni_put(loc, cn, kind, v); }
++		{ GLenum e = glGetError(); if (e) fprintf(stderr, "zystate: program %u: a uniform was not taken, 0x%x\n", p, e); }
 +		nu = ri(f); for (i = 0; i < nu; i++) glUniformBlockBinding(p, i, ri(f));
 +		return;
 +	}
 +	long at = ftell(f); wi(f, 0); glGetProgramiv(p, GL_ACTIVE_UNIFORMS, &k);
-+	for (i = 0; i < k; i++) { char name[300], e[320]; GLint sz; GLenum ty; char kind; int j, cn;
++	for (i = 0; i < k; i++) { char name[300], e[320]; GLint sz; GLenum ty; int kind, j, cn;
 +		glGetActiveUniform(p, i, sizeof name, NULL, &sz, &ty, name); cn = uni_n(ty, &kind);
 +		if (strlen(name) > 3 && !strcmp(name + strlen(name) - 3, "[0]")) name[strlen(name) - 3] = 0;
 +		for (j = 0; j < sz; j++) { float v[16] = { 0 }; int loc;
 +			snprintf(e, sizeof e, sz > 1 ? "%s[%d]" : "%s", name, j); loc = glGetUniformLocation(p, e); if (loc < 0) continue;
-+			if (kind == 'i') glGetUniformiv(p, loc, (GLint *)v); else glGetUniformfv(p, loc, v);
++			if (kind == 'i') glGetUniformiv(p, loc, (GLint *)v); else if (kind == 'u') glGetUniformuiv(p, loc, (GLuint *)v); else glGetUniformfv(p, loc, v);
 +			wi(f, loc); wi(f, cn); wi(f, kind); fwrite(v, 4, 16, f); nu++; } }
 +	fseek(f, at, SEEK_SET); wi(f, nu); fseek(f, 0, SEEK_END);
 +	glGetProgramiv(p, GL_ACTIVE_UNIFORM_BLOCKS, &k); wi(f, k);
 +	for (i = 0; i < k; i++) { GLint b; glGetActiveUniformBlockiv(p, i, GL_UNIFORM_BLOCK_BINDING, &b); wi(f, b); }
 +}
 +
-+static bool tex_save(FILE *f, int name, GLuint fbo, GLuint *bp, char *why, size_t n)
++/* Its levels, its own parameters aside */
++static bool tex_levels(FILE *f, int name, int t, int levels, GLuint fbo, GLuint *bp, char *why, size_t n)
 +{
-+	int t, i, l, levels, imm = 0, il = 0; GLint v;
-+	for (t = 0, clr(); t < ARR(TT); t++) { glBindTexture(TT[t], name); if (!glGetError()) break; }
-+	if (t == ARR(TT)) NO("a 3D, array or multisample texture (%d)", name);
-+	wi(f, name); wi(f, t);
-+	glGetTexParameteriv(TT[t], GL_TEXTURE_IMMUTABLE_FORMAT, &imm); glGetTexParameteriv(TT[t], GL_TEXTURE_IMMUTABLE_LEVELS, &il);
-+	GLenum first = t ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D;
-+	for (levels = 0; levels < 15; levels++) { glGetTexLevelParameteriv(first, levels, GL_TEXTURE_WIDTH, &v); if (!v) break; }
-+	if (imm) levels = il;
-+	wi(f, imm); wi(f, levels);
-+	/* its own parameters go aside while its levels are read */
-+	int par[ARR(TP)]; for (i = 0; i < ARR(TP); i++) { par[i] = 0; glGetTexParameteriv(TT[t], TP[i], &par[i]); wi(f, par[i]); }
-+	glTexParameteri(TT[t], GL_TEXTURE_BASE_LEVEL, 0); glTexParameteri(TT[t], GL_TEXTURE_MAX_LEVEL, 1000);
-+	glTexParameteri(TT[t], GL_TEXTURE_MIN_FILTER, levels > 1 ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST); glTexParameteri(TT[t], GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-+	for (i = 9; i < 13; i++) glTexParameteri(TT[t], TP[i], GL_RED + i - 9);
++	int i, l; GLenum first = t ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D;
 +	for (l = 0; l < levels; l++) for (i = 0; i < (t ? 6 : 1); i++) {
 +		GLint w, h, fmt, comp, rs, dep, srgb, rt; GLenum tg = first + i;
 +		glGetTexLevelParameteriv(tg, l, GL_TEXTURE_WIDTH, &w); glGetTexLevelParameteriv(tg, l, GL_TEXTURE_HEIGHT, &h);
@@ -736,9 +764,29 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +		} else glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
 +		fwrite(px, 4, (size_t)w * h, f); free(px);
 +	}
++	return true;
++}
++
++static bool tex_save(FILE *f, int name, GLuint fbo, GLuint *bp, char *why, size_t n)
++{
++	int t, i, levels, imm = 0, il = 0; GLint v; bool ok;
++	for (t = 0, clr(); t < ARR(TT); t++) { glBindTexture(TT[t], name); if (!glGetError()) break; }
++	if (t == ARR(TT)) NO("a 3D, array or multisample texture (%d)", name);
++	wi(f, name); wi(f, t);
++	glGetTexParameteriv(TT[t], GL_TEXTURE_IMMUTABLE_FORMAT, &imm); glGetTexParameteriv(TT[t], GL_TEXTURE_IMMUTABLE_LEVELS, &il);
++	GLenum first = t ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D;
++	for (levels = 0; levels < 15; levels++) { glGetTexLevelParameteriv(first, levels, GL_TEXTURE_WIDTH, &v); if (!v) break; }
++	if (imm) levels = il;
++	wi(f, imm); wi(f, levels);
++	/* its own parameters go aside while its levels are read */
++	int par[ARR(TP)]; for (i = 0; i < ARR(TP); i++) { par[i] = 0; glGetTexParameteriv(TT[t], TP[i], &par[i]); wi(f, par[i]); }
++	glTexParameteri(TT[t], GL_TEXTURE_BASE_LEVEL, 0); glTexParameteri(TT[t], GL_TEXTURE_MAX_LEVEL, 1000);
++	glTexParameteri(TT[t], GL_TEXTURE_MIN_FILTER, levels > 1 ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST); glTexParameteri(TT[t], GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++	for (i = 9; i < 13; i++) glTexParameteri(TT[t], TP[i], GL_RED + i - 9);
++	ok = tex_levels(f, name, t, levels, fbo, bp, why, n);
 +	for (i = 0; i < ARR(TP); i++) glTexParameteri(TT[t], TP[i], par[i]);
 +	clr();
-+	return true;
++	return ok;
 +}
 +
 +/* RGBA bytes as `fmt` wants them */
@@ -785,20 +833,16 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +	return true;
 +}
 +
-+bool gls_save(FILE *f, char *why, size_t n)
++/* Every object into f. A NO leaves here at once: what this has bound, made and
++ * switched is gls_save's to put back */
++static bool objects(FILE *f, GLuint *fbo, GLuint *bp, char *why, size_t n)
 +{
-+	int hi, k, i, c; long at; GLuint fbo, bp[2] = { 0 }; FILE *s; char *sb; size_t sn;
-+	if (gi(GL_MAJOR_VERSION) * 10 + gi(GL_MINOR_VERSION) < 31) NO("this driver answers less than GLES 3.1");
-+	if (!gi(GL_NUM_PROGRAM_BINARY_FORMATS)) NO("this driver gives no program binaries");
-+	clr(); glFinish();
-+	if (!(s = open_memstream(&sb, &sn))) NO("no memory");
-+	state(s, true); fclose(s);              /* first: what follows binds over it */
-+	fwrite("ZYGL1\n\0", 8, 1, f); wi(f, (int)sn); fwrite(sb, sn, 1, f);
-+	plain();
++	int hi, fhi, k, i, c; long at;
 +#define HEAD(is) at = ftell(f); wi(f, hi); wi(f, 0); for (k = 1, c = 0; k <= hi; k++) if (is(k)) { c++;
 +#define TAIL } fseek(f, at + 4, SEEK_SET); wi(f, c); fseek(f, 0, SEEK_END);
 +	/* programs and shaders share their names */
-+	{ GLuint p = glCreateProgram(); hi = (int)p; glDeleteProgram(p); for (i = 0, k = hi; i < 512; i++, k++) if (glIsProgram(k) || glIsShader(k)) hi = k + 1, i = 0; hi--; }
++	for (hi = NAMES; hi > 0 && !glIsProgram(hi) && !glIsShader(hi); hi--) { }
++	if (hi > NAMES / 2) NO("too many programs");
 +	at = ftell(f); wi(f, hi); wi(f, 0);
 +	for (k = 1, c = 0; k <= hi; k++) {
 +		if (glIsShader(k)) { GLint ty, len, ok, del; char *src; c++;
@@ -811,23 +855,24 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +			wi(f, k); wi(f, 0); wi(f, na); fwrite(sh, 4, na, f); wi(f, bf); wi(f, len); fwrite(b, 1, len, f); free(b);
 +			if (len) uniforms(f, k, true); else if (ok) NO("program %d has no binary", k); }
 +	}
-+	TAIL_SH: fseek(f, at + 4, SEEK_SET); wi(f, c); fseek(f, 0, SEEK_END);
-+	hi = top(glGenBuffers, glDeleteBuffers, glIsBuffer);
++	fseek(f, at + 4, SEEK_SET); wi(f, c); fseek(f, 0, SEEK_END);
++	if ((hi = top(glGenBuffers, glDeleteBuffers, glIsBuffer)) < 0) NO("names of glGenBuffers");
 +	HEAD(glIsBuffer) GLint sz, us, mp; void *p; glBindBuffer(GL_COPY_READ_BUFFER, k);
 +		glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_SIZE, &sz); glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_USAGE, &us); glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_MAPPED, &mp);
 +		if (mp) NO("buffer %d is mapped", k);
 +		wi(f, k); wi(f, sz); wi(f, us); if (sz) { if (!(p = glMapBufferRange(GL_COPY_READ_BUFFER, 0, sz, GL_MAP_READ_BIT))) NO("buffer %d cannot be read", k); fwrite(p, 1, sz, f); glUnmapBuffer(GL_COPY_READ_BUFFER); }
 +	TAIL
 +	glBindBuffer(GL_COPY_READ_BUFFER, 0);
-+	hi = top(glGenTextures, glDeleteTextures, glIsTexture); int fhi = top(glGenFramebuffers, glDeleteFramebuffers, glIsFramebuffer);
-+	glGenFramebuffers(1, &fbo);
-+	HEAD(glIsTexture) if (!tex_save(f, k, fbo, bp, why, n)) return false; TAIL
-+	hi = top(glGenRenderbuffers, glDeleteRenderbuffers, glIsRenderbuffer);
++	if ((hi = top(glGenTextures, glDeleteTextures, glIsTexture)) < 0) NO("names of glGenTextures"); 
++	if ((fhi = top(glGenFramebuffers, glDeleteFramebuffers, glIsFramebuffer)) < 0) NO("names of glGenFramebuffers");
++	glGenFramebuffers(1, fbo);
++	HEAD(glIsTexture) if (!tex_save(f, k, *fbo, bp, why, n)) return false; TAIL
++	if ((hi = top(glGenRenderbuffers, glDeleteRenderbuffers, glIsRenderbuffer)) < 0) NO("names of glGenRenderbuffers");
 +	HEAD(glIsRenderbuffer) GLint w, h, fm, sm, r; glBindRenderbuffer(GL_RENDERBUFFER, k); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &w); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &h);
 +		glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_INTERNAL_FORMAT, &fm); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES, &sm); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_RED_SIZE, &r);
 +		if (r) NO("a colour renderbuffer (%d)", k);
 +		wi(f, k); wi(f, w); wi(f, h); wi(f, fm); wi(f, sm); TAIL
-+	glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(1, &fbo); hi = fhi;
++	glBindFramebuffer(GL_FRAMEBUFFER, 0); glDeleteFramebuffers(1, fbo); *fbo = 0; hi = fhi;
 +	HEAD(glIsFramebuffer) GLenum a[] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3, GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT };
 +		glBindFramebuffer(GL_FRAMEBUFFER, k); wi(f, k);
 +		for (i = 0; i < 6; i++) { GLint ty = 0, nm = 0, lv = 0, face = 0; glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, a[i], GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &ty);
@@ -835,20 +880,37 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +			if (ty == GL_TEXTURE) { glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, a[i], GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LEVEL, &lv); glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, a[i], GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_CUBE_MAP_FACE, &face); }
 +			wi(f, a[i]); wi(f, ty); wi(f, nm); wi(f, lv); wi(f, face); }
 +		for (i = 0; i < 4; i++) wi(f, gi(GL_DRAW_BUFFER0 + i)); wi(f, gi(GL_READ_BUFFER)); TAIL
-+	hi = top(glGenSamplers, glDeleteSamplers, glIsSampler);
++	if ((hi = top(glGenSamplers, glDeleteSamplers, glIsSampler)) < 0) NO("names of glGenSamplers");
 +	HEAD(glIsSampler) wi(f, k); for (i = 0; i < ARR(SP); i++) { GLint v; glGetSamplerParameteriv(k, SP[i], &v); wi(f, v); } TAIL
-+	hi = top(glGenVertexArrays, glDeleteVertexArrays, glIsVertexArray); { int na = gi(GL_MAX_VERTEX_ATTRIBS); if (na > 16) na = 16;
++	if ((hi = top(glGenVertexArrays, glDeleteVertexArrays, glIsVertexArray)) < 0) NO("names of glGenVertexArrays"); { int na = gi(GL_MAX_VERTEX_ATTRIBS); if (na > 16) na = 16;
 +	at = ftell(f); wi(f, hi); wi(f, 0);
 +	for (k = 0, c = 0; k <= hi; k++) if (!k || glIsVertexArray(k)) { c++; glBindVertexArray(k); wi(f, k); wi(f, gi(GL_ELEMENT_ARRAY_BUFFER_BINDING)); wi(f, na);
 +		for (i = 0; i < na; i++) { GLenum q[] = { GL_VERTEX_ATTRIB_ARRAY_ENABLED, GL_VERTEX_ATTRIB_ARRAY_SIZE, GL_VERTEX_ATTRIB_ARRAY_TYPE, GL_VERTEX_ATTRIB_ARRAY_NORMALIZED, GL_VERTEX_ATTRIB_ARRAY_STRIDE, GL_VERTEX_ATTRIB_ARRAY_INTEGER, GL_VERTEX_ATTRIB_ARRAY_DIVISOR, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING };
 +			int j; void *p; float cv[4]; for (j = 0; j < 8; j++) { GLint v = 0; glGetVertexAttribiv(i, q[j], &v); wi(f, v); }
 +			glGetVertexAttribPointerv(i, GL_VERTEX_ATTRIB_ARRAY_POINTER, &p); fwrite(&p, sizeof p, 1, f); glGetVertexAttribfv(i, GL_CURRENT_VERTEX_ATTRIB, cv); fwrite(cv, 4, 4, f); } }
 +	fseek(f, at + 4, SEEK_SET); wi(f, c); fseek(f, 0, SEEK_END); }
++	return true;
++}
++
++bool gls_save(FILE *f, char *why, size_t n)
++{
++	GLuint fbo = 0, bp[2] = { 0 }; FILE *s; char *sb; size_t sn; bool ok; GLenum e; int i;
++	if (gi(GL_MAJOR_VERSION) * 10 + gi(GL_MINOR_VERSION) < 31) NO("this driver answers less than GLES 3.1");
++	if (!gi(GL_NUM_PROGRAM_BINARY_FORMATS)) NO("this driver gives no program binaries");
++	clr(); glFinish();
++	if (!(s = open_memstream(&sb, &sn))) NO("no memory");
++	state(s, true); if (fclose(s)) NO("no memory");       /* first: what follows binds over it */
++	if (!(s = fmemopen(sb, sn, "r"))) { free(sb); NO("no memory"); }
++	fwrite("ZYGL1\n\0", 8, 1, f); wi(f, (int)sn); fwrite(sb, sn, 1, f);
++	plain();
++	ok = objects(f, &fbo, bp, why, n);
++	/* the one way out, saved or not: the game goes on in this context, with its own state again */
++	if (fbo) glDeleteFramebuffers(1, &fbo);
 +	for (i = 0; i < 2; i++) if (bp[i]) glDeleteProgram(bp[i]);
-+	/* and the game's state again, for one that goes on in this context */
-+	{ FILE *r = fmemopen(sb, sn, "r"); state(r, false); fclose(r); } free(sb);
-+	GLenum e = glGetError(); if (e) NO("GL error 0x%x at the save", e);
-+	if (0) goto TAIL_SH;
++	if (!ok) clr();
++	state(s, false); fclose(s); free(sb);
++	if (!ok) { clr(); return false; }
++	if ((e = glGetError())) NO("GL error 0x%x at the save", e);
 +	return !ferror(f);
 +}
 +
@@ -912,7 +974,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +bool gls_load(FILE *f, char *why, size_t n);
 --- /dev/null
 +++ b/src/video/SDL_zystate.c
-@@ -0,0 +1,340 @@
+@@ -0,0 +1,388 @@
 +#include "../SDL_internal.h"
 +#if SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL
 +#include "SDL_zystate.h"
@@ -943,8 +1005,17 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +static pthread_mutex_t plock = PTHREAD_MUTEX_INITIALIZER;
 +static SDL_VideoDevice *vid;
 +static SDL_Window *win;
-+static void *ctx_seen, *ctx_real;   /* the pointer the program holds, and the context behind it */
-+static int nctx, ctx_major, ctx_minor, swapint;
++/* The program's contexts. What it holds is ours, a ZyContext: the driver's own
++ * is another one after each take back, and its address may be given again */
++typedef struct ZyContext { void *real; struct ZyContext *next; } ZyContext;
++static ZyContext *ctxs;
++static ZyContext *asked_ctx;        /* the one a request is about */
++static bool ctx_untold;             /* one that could not be noted: no save */
++static pthread_mutex_t ctx_lock = PTHREAD_MUTEX_INITIALIZER;
++static int ctx_major, ctx_minor, swapint;
++/* Held from let go to take back, and by another thread for the time it shows a
++ * turned panel's last picture */
++static pthread_mutex_t dlock = PTHREAD_MUTEX_INITIALIZER;
 +
 +#define NO(...) do { snprintf(why, n, __VA_ARGS__); return false; } while (0)
 +
@@ -959,19 +1030,49 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +    return 0;
 +}
 +
-+void ZY_StateContext(void *made, void *gone)
++void *ZY_StateMade(void *real)
 +{
-+    if (made && nctx++ == 0) ctx_seen = ctx_real = made;
-+    if (gone && --nctx == 0) ctx_seen = ctx_real = NULL;
++    ZyContext *c = malloc(sizeof *c);
++    pthread_mutex_lock(&ctx_lock);
++    if (c) { c->real = real; c->next = ctxs; ctxs = c; } else ctx_untold = true;
++    pthread_mutex_unlock(&ctx_lock);
++    return c ? c : real;
 +}
-+void *ZY_StateReal(void *context) { return context && context == ctx_seen ? ctx_real : context; }
++void ZY_StateGone(void *context)
++{
++    ZyContext **p, *c;
++    pthread_mutex_lock(&ctx_lock);
++    for (p = &ctxs; (c = *p) && c != context; p = &c->next) { }
++    if (c) *p = c->next;
++    pthread_mutex_unlock(&ctx_lock);
++    free(c);
++}
++void *ZY_StateReal(void *context)
++{
++    ZyContext *c; void *r = context;
++    pthread_mutex_lock(&ctx_lock);
++    for (c = ctxs; c; c = c->next) if (c == context) r = c->real;
++    pthread_mutex_unlock(&ctx_lock);
++    return r;
++}
++/* The program's one context; NULL when it has none, or more */
++static ZyContext *the_ctx(void)
++{
++    ZyContext *c;
++    pthread_mutex_lock(&ctx_lock);
++    c = ctxs && !ctxs->next && !ctx_untold ? ctxs : NULL;
++    pthread_mutex_unlock(&ctx_lock);
++    return c;
++}
++bool ZY_StateDisplayTry(void) { return pthread_mutex_trylock(&dlock) == 0; }
++void ZY_StateDisplayDone(void) { pthread_mutex_unlock(&dlock); }
 +
 +/* ---- GL, order 20: every object out of the context, and the context gone ---- */
 +static bool gl_can(void *c, char *why, size_t n)
 +{
 +    const char *v;
-+    if (nctx != 1) NO("gl %d contexts", nctx);
-+    if (SDL_GL_GetCurrentContext() != ctx_seen) NO("threads no context where it presents");
++    if (!(asked_ctx = the_ctx())) NO("gl not one context");
++    if (SDL_GL_GetCurrentContext() != asked_ctx) NO("threads no context where it presents");
 +    if (!zygl_load()) NO("gl a function is missing");
 +    v = (const char *)glGetString(GL_VERSION);
 +    if (!v || strncmp(v, "OpenGL ES", 9)) NO("gl not GLES: %s", v ? v : "none");
@@ -1082,8 +1183,9 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +static bool kms_letgo(void *c, const char *dir, char *why, size_t n)
 +{
 +    vid->egl_data->eglMakeCurrent(vid->egl_data->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-+    vid->egl_data->eglDestroyContext(vid->egl_data->egl_display, (EGLContext)ctx_real);
-+    ctx_real = NULL;
++    vid->egl_data->eglDestroyContext(vid->egl_data->egl_display, (EGLContext)asked_ctx->real);
++    asked_ctx->real = NULL;
++    pthread_mutex_lock(&dlock);     /* given back once the display is there again */
 +    return ZY_KmsLetGo(vid, win, why, n);
 +}
 +static bool kms_back(void *c, const char *dir, char *why, size_t n)
@@ -1092,10 +1194,11 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +    if (!ZY_KmsTakeBack(vid, win, why, n)) return false;
 +    at[1] = ctx_major; at[3] = ctx_minor;
 +    vid->egl_data->eglBindAPI(EGL_OPENGL_ES_API);
-+    ctx_real = vid->egl_data->eglCreateContext(vid->egl_data->egl_display, vid->egl_data->egl_config, EGL_NO_CONTEXT, at);
-+    if (!ctx_real) NO("gl no context: 0x%x", vid->egl_data->eglGetError());
-+    if (vid->GL_MakeCurrent(vid, win, ctx_seen) < 0) NO("gl %s", SDL_GetError());
++    asked_ctx->real = vid->egl_data->eglCreateContext(vid->egl_data->egl_display, vid->egl_data->egl_config, EGL_NO_CONTEXT, at);
++    if (!asked_ctx->real) NO("gl no context: 0x%x", vid->egl_data->eglGetError());
++    if (vid->GL_MakeCurrent(vid, win, asked_ctx) < 0) NO("gl %s", SDL_GetError());
 +    vid->egl_data->eglSwapInterval(vid->egl_data->egl_display, swapint);
++    pthread_mutex_unlock(&dlock);
 +    return true;
 +}
 +
@@ -1160,13 +1263,20 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +}
 +
 +/* ---- the gate ---- */
++/* The helper's pipe, and not a file of the program's: a program inside a port
++ * whose parent closed the pipes can have its own files at these numbers */
++static bool pipe_end(int fd, int mode)
++{
++    struct stat st; int fl = fcntl(fd, F_GETFL);
++    return fl >= 0 && (fl & O_ACCMODE) == mode && !fstat(fd, &st) && S_ISFIFO(st.st_mode);
++}
 +void ZY_StateInit(void)
 +{
 +    static const ZY_StatePart own[] = { { "gl", 20, NULL, gl_can, gl_letgo, gl_back }, { "display", 30, NULL, kms_can, kms_letgo, kms_back }, { "pads", 40, NULL, in_can, in_letgo, in_back } };
 +    const char *e = getenv("ZY_STATE_FDS"); int i, r, w;
 +    if (inited) return;
 +    inited = 1;
-+    if (!e || sscanf(e, "%d,%d", &r, &w) != 2 || fcntl(r, F_GETFD) < 0 || fcntl(w, F_GETFD) < 0) return;
++    if (!e || sscanf(e, "%d,%d", &r, &w) != 2 || !pipe_end(r, O_RDONLY) || !pipe_end(w, O_WRONLY)) return;
 +    for (i = 0; i < 3; i++) ZY_StateAdd(&own[i]);
 +    fcntl(r, F_SETFL, fcntl(r, F_GETFL) | O_NONBLOCK);
 +    zy_state_r = r; wfd = w; zy_state_on = 1;
@@ -1239,23 +1349,23 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 + * that has it by then keeps it, and the request waits for the next picture */
 +void ZY_StatePump(void)
 +{
-+    SDL_Window *window; void *now;
-+    if (!shown_id || !ctx_seen) return;
++    SDL_Window *window; void *now; ZyContext *c;
++    if (!shown_id || !(c = the_ctx())) return;
 +    now = SDL_GL_GetCurrentContext();
-+    if (now == ctx_seen) {
++    if (now == c) {
 +        window = SDL_GL_GetCurrentWindow();
 +        if (window && SDL_GetWindowID(window) == shown_id) ask(window, true);
 +        return;
 +    }
 +    if (now || SDL_ThreadID() != shown_by || !wanted() || !(window = SDL_GetWindowFromID(shown_id))) return;
-+    if (SDL_GL_MakeCurrent(window, ctx_seen) < 0) return;
++    if (SDL_GL_MakeCurrent(window, c) < 0) return;
 +    ask(window, true);
 +    SDL_GL_MakeCurrent(NULL, NULL);
 +}
 +#endif /* SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL */
 --- /dev/null
 +++ b/src/video/SDL_zystate.h
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,48 @@
 +/* Save states of a running program: lets go of the display, GL and the pads
 + * when the helper outside asks, and takes them back. The helper gives the
 + * program two pipes, named in ZY_STATE_FDS=R,W. A program started without it
@@ -1280,8 +1390,11 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +void ZY_StateInit(void);
 +void ZY_StateFrame(SDL_Window *window);         /* at the start of a present */
 +void ZY_StatePump(void);                        /* where a program asks for its buttons: a still screen presents nothing */
-+void ZY_StateContext(void *made, void *gone);   /* a GL context was made or deleted */
-+void *ZY_StateReal(void *context);              /* the program's context, as it is today */
++void *ZY_StateMade(void *real);                 /* a GL context was made: what the program gets for it */
++void *ZY_StateReal(void *context);              /* the driver's context behind that, as it is today */
++void ZY_StateGone(void *context);               /* it was deleted */
++bool ZY_StateDisplayTry(void);                  /* the display for a moment, from any thread; false: it is let go */
++void ZY_StateDisplayDone(void);
 +/* SDL_kmsdrmvideo.c */
 +bool ZY_KmsCan(SDL_VideoDevice *_this, SDL_Window *window, char *why, size_t n);
 +bool ZY_KmsLetGo(SDL_VideoDevice *_this, SDL_Window *window, char *why, size_t n);
@@ -1294,18 +1407,47 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#define ZY_StateInit() do { } while (0)
 +#define ZY_StateFrame(window) do { } while (0)
 +#define ZY_StatePump() do { } while (0)
-+#define ZY_StateContext(made, gone) do { } while (0)
++#define ZY_StateMade(real) (real)
 +#define ZY_StateReal(context) (context)
++#define ZY_StateGone(context) do { } while (0)
++#define ZY_StateDisplayTry() true
++#define ZY_StateDisplayDone() do { } while (0)
 +#endif
 +#endif
 --- a/src/video/kmsdrm/SDL_kmsdrmrotate.c
 +++ b/src/video/kmsdrm/SDL_kmsdrmrotate.c
-@@ -672,5 +672,40 @@
-         }
-     }
- }
-+
+@@ -40,6 +40,7 @@
+ #include "SDL_log.h"
+ #include "SDL_timer.h"
+ #include "SDL_kmsdrmvideo.h"
++#include "../SDL_zystate.h"
+ #include "SDL_kmsdrmdyn.h"
+ #include "SDL_kmsdrmopengles.h" /* SDL_EGL_VideoData, for the swap */
  
+@@ -659,6 +660,11 @@
+     SDL_VideoData *viddata = (SDL_VideoData *)_this->driverdata;
+     int i;
+ 
++    if (zy_state_on) {
++        if (!ZY_StateDisplayTry()) {
++            return;
++        }
++    }
+     for (i = 0; i < viddata->num_windows; i++) {
+         SDL_WindowData *windata = (SDL_WindowData *)viddata->windows[i]->driverdata;
+         KMSDRM_Rotator *r = windata ? windata->rotator : NULL;
+@@ -669,8 +675,46 @@
+                 rot_flip(_this, viddata->windows[i]);
+             }
+             SDL_UnlockMutex(r->lock);
++        }
++    }
++    if (zy_state_on) {
++        ZY_StateDisplayDone();
++    }
++}
++
++
 +/* ---- save states (video/SDL_zystate.c): the newest picture shown, turned back
 + * the program's way round, RGBA, the bottom row first as GL has it ---- */
 +void *ZY_RotatorShown(KMSDRM_Rotator *r, int w, int h);
@@ -1331,15 +1473,15 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +                out[(size_t)(h - 1 - y) * w + x] = r->degrees == 90 ? in[(size_t)x * h + (h - 1 - y)]
 +                                                                   : in[(size_t)(w - 1 - x) * h + y];
 +            }
-+        }
+         }
 +    } else {
 +        free(out);
 +        out = NULL;
-+    }
+     }
 +    free(in);
 +    return out;
-+}
-+
+ }
+ 
  #endif /* SDL_VIDEO_DRIVER_KMSDRM */
 --- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
 +++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c

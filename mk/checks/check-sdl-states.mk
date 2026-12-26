@@ -4,6 +4,10 @@ CHECKS += check-sdl-states
 #| in a program no helper started, which is the launcher, Diatom and every port with no save states:
 #| from the patch alone, SDL's own files keep their lines, what they gain is behind two flags that
 #| only a helper's open pipes set (`ZY_StateInit`, cut out and run), and an SDL without KMSDRM, the
-#| Brick's and the Smart Pro's, has none of the code
+#| Brick's and the Smart Pro's, has none of the code. In a program that has a helper: the save and
+#| the load of GL's objects run over a stand-in for the driver (`tools/sdl-states-gl.c`), where a
+#| refused save leaves the program's GL state as it was, every name is found above a hole of freed
+#| ones, and each kind of uniform goes back; two contexts at one address are two; no event thread
+#| turns a picture while the display is let go
 check-sdl-states:
 	@python3 tools/sdl-states-check.py
