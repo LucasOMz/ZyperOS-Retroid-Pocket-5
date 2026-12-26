@@ -16,7 +16,7 @@
 #include <sys/inotify.h>
 
 #include "evown.h"
-#include "outpad.h"
+#include "../outpad.h"
 
 #define OUTDEV_DIR   "/dev/input"
 #define OUTDEV_NODES 64
