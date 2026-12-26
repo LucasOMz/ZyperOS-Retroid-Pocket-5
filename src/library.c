@@ -4,6 +4,7 @@
 #include "macfiles.h"
 #include "sheet.h"
 #include "titletext.h"
+#include "textadd.h"
 #include "wadnames.h"
 
 #include <dirent.h>
@@ -636,9 +637,7 @@ static void apart_tags(const game_list *l, apart_one *g, int n)
 					everyone = k == i || has_bracket(&g[k], g[i].b[b]);
 				if (everyone) continue;
 			}
-			at += (size_t)snprintf(g[i].tag + at, sizeof g[i].tag - at, "%s%s",
-			                       at ? " " : "", g[i].b[b]);
-			if (at >= sizeof g[i].tag) break;
+			if (!text_addf(g[i].tag, sizeof g[i].tag, &at, "%s%s", at ? " " : "", g[i].b[b])) break;
 		}
 	}
 	if (tags_differ(g, n)) return;
