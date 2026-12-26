@@ -5,4 +5,5 @@ CHECKS += check-shelffolders
 #| and a folder gone seen by the read after the start with the cursor kept, a game of `cps1` started
 #| and deleted by its own folder's name, the other copy of a set listed when the first is deleted,
 #| Screenshots with shots of two of them, of OpenBOR's own and of the launcher's, memory handed out filled,
-#| and a card with one folder a system as it always was
+#| a card with one folder a system as it always was, and a game moved from the File Transfer page whose
+#| rows did not follow yet: the card read then, not the saved library

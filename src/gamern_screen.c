@@ -404,14 +404,16 @@ void game_moved(void)
 	games_moved_finish(NULL);
 }
 
-void games_moved_finish(const char *start_card)
+int games_moved_finish(const char *start_card)
 {
 	card2_state in;
+	int n;
 
-	if (!gr_moves_waiting()) return;
+	if (!gr_moves_waiting()) return 0;
 	wdog_hold("games moved from the page");
-	gr_moves_finish(start_card, card2_in(&in), shared_now());
+	n = gr_moves_finish(start_card, card2_in(&in), shared_now());
 	wdog_release();
+	return n;
 }
 
 void game_rename_asked(app *a)

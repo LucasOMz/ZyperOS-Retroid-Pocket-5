@@ -25,6 +25,6 @@ const char *game_moving(const char *from, const char *to);
 void game_moved(void);
 /* The moves noted and not finished (gr_moves_finish), with the second card as
  * it is now; `start_card` at a start, NULL later */
-void games_moved_finish(const char *start_card);
+int games_moved_finish(const char *start_card);
 
 #endif
