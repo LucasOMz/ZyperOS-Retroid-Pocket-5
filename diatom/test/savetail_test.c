@@ -1286,6 +1286,91 @@ static void name_twice(size_t n)
 		check(!memcmp(ram, want, n) && !twice_there, "and the last one is the next start's");
 		diatom_save_shutdown();
 	}
+	/* The found one is not to be read whole, so the name stays twice; its
+	 * first save moves it aside, and then the other. With that one's rename
+	 * refused (k = 1) as the game ends, the new save is whole all the same */
+	for (k = 0; k < 2; k++) {
+		int i;
+
+		two_files(n, 1700000100, n, 1700000000);
+		bad = (long)n / 2;
+		start(n);
+		bad = -1;
+		check(twice_there && all_of(srm, 0x61, n) && all_of(second, 0x62, n), "one that can't be read whole: both as they were");
+		for (i = 0; i < 2; i++) {
+			memset(ram, 0xb0 + i, n);
+			memcpy(want, ram, n);
+			if (k) break;
+			play_on();
+			check(have(0x61, n) == 1 && have(0x62, n) == 1, "then save %d: both whole", i + 1);
+		}
+		if (k) news = 0;
+		diatom_save_shutdown();
+		news = -1;
+		check(have(0x61, n) == 1 && have(0x62, n) == 1 && have((uint8_t)want[0], n) == 1, "and as the game ends%s: both, and the last save",
+		      k ? ", a rename refused" : "");
+		start(n);
+		diatom_save_shutdown();
+		check(have(0x61, n) == 1 && have(0x62, n) == 1 && have((uint8_t)want[0], n) >= 1, "and after one more start");
+	}
+	/* The same as the game ends, where a kept one is on the found one's data */
+	{
+		char own[640];
+
+		two_files(n, 1700000100, n, 1700000000);
+		room = (long)n / 2;
+		diatom_save_find(dir, "/roms/Game.chd");
+		room = -1;
+		found_before = true;
+		start(n);
+		found_before = false;
+		snprintf(own, sizeof own, "%s/.Game.srm.zyperos-kept", dir);
+		fill_of(own, 0x61, n, 1700000100);
+		memset(ram, 0xb2, n);
+		news = 0;
+		diatom_save_shutdown();
+		news = -1;
+		check(have(0x61, n) >= 1 && have(0x62, n) == 1 && have(0xb2, n) == 1, "a last save with its rename refused: all three whole");
+	}
+	/* One shorter than the core's battery RAM goes aside as the game starts */
+	for (k = 0; k < 2; k++) {
+		two_files(n / 2, 1700000000, n, 1700000100);
+		twice_there = 0;
+		unlink(second);
+		rename(srm, tmp);
+		diatom_save_find(dir, "/roms/Game.chd");
+		check(all_of(srm, 0x61, n / 2), "a .tmp of a power of two, alone: named");
+		fill_of(second, 0x62, n, 1700000100);
+		twice_there = 1;
+		first_n = 0;
+		if (k) news = 0;
+		found_before = true;
+		start(n);
+		found_before = false;
+		news = -1;
+		game_saves((uint8_t)(0xb3 + k));
+		play_on();
+		check(have(0x61, n / 2) == 1 && have(0x62, n) == 1, "a short one, and the other of the name behind it%s: both whole", k ? ", a rename refused" : "");
+		diatom_save_shutdown();
+	}
+	/* Any other file (diatom_write_atomic, the clock's too): a kept one on the
+	 * found one's data, and one more of the name */
+	for (k = 0; k < 2; k++) {
+		static uint8_t now[BIG];
+		char own[640];
+		bool ok;
+
+		two_files(n, 1700000100, n, 1700000000);
+		first_n = 0;
+		snprintf(own, sizeof own, "%s/.Game.srm.zyperos-kept", dir);
+		fill_of(own, 0x61, n, 1700000100);
+		memset(now, 0xb5, n);
+		if (k) news = 0;
+		ok = diatom_write_atomic(srm, now, n);
+		news = -1;
+		check(ok == !k && have(0x61, n) >= 1 && have(0x62, n) == 1 && have(0xb5, n) == 1 && all_of(srm, k ? 0x62 : 0xb5, n),
+		      "another file written%s: all three whole", k ? ", a rename refused" : "");
+	}
 	/* Another write's .tmp there: neither is touched here */
 	two_files(n, 1700000000, n, 1700000100);
 	fill_of(tmp, 0x63, n / 2, 1700000200);

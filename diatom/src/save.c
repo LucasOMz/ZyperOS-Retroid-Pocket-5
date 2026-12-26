@@ -448,9 +448,14 @@ static bool write_atomic(const char *path, const void *data, size_t n)
 
 	if (!tmp_write(path, tmp, sizeof tmp, data, n, NULL, 0, 0, true)) return false;
 	card_path(path, real, sizeof real);
-	if ((r = apart(real)) < 0 || (r && !freed(real))) {
+	if ((r = apart(real)) < 0) {
 		logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 		unlink(tmp);
+		return false;
+	}
+	if (r && !freed(real)) {
+		/* As a save's (srm_write): the next write clears it (name_free) */
+		logf_(DIATOM_LOG_ERROR, "save: %s is another file, and stays; what was written is %s", real, tmp);
 		return false;
 	}
 	r = take(tmp, real, true, true);
@@ -551,14 +556,18 @@ static bool srm_write(const void *data, bool say)
 	}
 	if (!tmp_write(g_sram_path, tmp, sizeof tmp, data, g_sram_size, g_tail, g_tail_size, 0, say)) return false;
 	r = apart(real);
-	/* The next try moves the one that stays (set_aside) */
-	if (r > 0 && !freed(real)) {
-		g_unread = true;
-		r = -1;
-	}
 	/* A file the card could not say of at the start may be none, and there is
 	 * nothing to move */
-	if (r < 0 || (!r && g_unread && diatom_save_look(real, &now) && !set_aside(real, real, say))) {
+	if (!r && g_unread && diatom_save_look(real, &now)) r = set_aside(real, real, say) ? 1 : -1;
+	if (r > 0 && !freed(real)) {
+		/* The game's own file has another name now, and the .tmp is all there
+		 * is of this save: it stays. The next try, or the next start, keeps
+		 * it, and moves what has the name (set_aside) */
+		if (say) logf_(DIATOM_LOG_ERROR, "save: %s is another file, and stays; the save is %s", real, tmp);
+		g_unread = true;
+		return false;
+	}
+	if (r < 0) {
 		if (r < 0 && say) logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 		unlink(tmp);
 		return false;
@@ -1152,7 +1161,11 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 		logf_(DIATOM_LOG_ERROR, "save: %s is %lld of the core's %zu bytes, not whole; not read",
 		      from, (long long)st.st_size, g_sram_size);
 		tell();
-		if (set_aside(from, g_sram_path, true)) found = TMP_NONE;
+		if (set_aside(from, g_sram_path, true)) {
+			found = TMP_NONE;
+			/* One more of the name that stays is not this game's to replace */
+			if (!freed(g_sram_path)) g_unread = true;
+		}
 		cut_short = true;
 	}
 	f = cut_short ? NULL : fopen(from, "rb");
