@@ -26,6 +26,9 @@
 #include "usbdrive_screen.h"
 #include "zyperdraw.h"
 #include "levels.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
+#endif
 
 #include <ctype.h>
 #include <math.h>
@@ -1435,6 +1438,11 @@ static mp4_exit mp4_now_screen_run(app *a)
 			unsigned wait = np_draw_now(a, mn, next);
 			Uint32 osd;
 
+#ifdef ZYPEROS_DESK
+			/* For tools/desk's `state`: this screen is in front, with no
+			 * rows, and the song it shows */
+			desk_note_focus(T(S_MP4_LIB_NOW), -1, mn->title);
+#endif
 			/* A song's two pages, said in the top bar's middle: the d-pad's
 			 * up and down, Lyrics over the tape and Up Next under it */
 			if (music) {

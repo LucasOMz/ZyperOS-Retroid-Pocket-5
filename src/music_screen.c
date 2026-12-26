@@ -2000,6 +2000,10 @@ static void lyrics_draw(app *a, float pos, int sung, uint32_t *wait)
 	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - sf.keys.h * 6, ZYPEROS_SCREEN_W, sf.keys.h * 12 },
 	        ZYPEROS_ACCENT, UI_LIFT_WASH);
 
+#ifdef ZYPEROS_DESK
+	/* What is in front, for tools/desk's `state`: this page has no rows */
+	desk_note_focus(T(S_MP4_LYRICS), -1, mn->title);
+#endif
 	/* The song and who it is by on the shelf's line, its time at the end */
 	if (mn->artist[0]) snprintf(head, sizeof head, "%s \xc2\xb7 %s", mn->title, mn->artist);
 	else snprintf(head, sizeof head, "%s", mn->title);
