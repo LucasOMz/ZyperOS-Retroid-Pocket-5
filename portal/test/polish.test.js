@@ -56,7 +56,7 @@ describe("one-line messages", () => {
     const followed = await call(`/board/${id}/follow`, { method: "POST", cookie: c });
     expect(followed.headers.get("set-cookie")).toContain("zb_ok=unfollowed;");
     const said = await call(`/board/${id}/comment`, { method: "POST", cookie: c, form: { body: "hello there" } });
-    expect(said.headers.get("set-cookie")).toContain("zb_ok=commented;");
+    expect(said.headers.get("set-cookie")).toContain("zb_ok=commented-follows;");
   });
 });
 

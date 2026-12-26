@@ -40,7 +40,12 @@ describe("a comment", () => {
   });
   it("makes its writer follow the item, so they hear a developer's answer, until they stop it", async () => {
     const { id, dc } = await setUp(), [oc, leo] = await signedIn("Leo"), [xc, mia] = await signedIn("Mia");
-    await say(id, oc, "Which file is it?");
+    const button = async cookie => (await (await call(`/board/${id}`, { cookie })).text()).match(new RegExp(`action="/board/${id}/follow"><button[^>]*>([^<]+)`))[1];
+    expect(await button(oc)).toBe("Follow");
+    // The page that comes back says so, on the button and in its message, once
+    expect((await say(id, oc, "Which file is it?")).headers.get("set-cookie")).toContain("zb_ok=commented-follows;");
+    expect(await button(oc)).toBe("Following");
+    expect((await say(id, oc, "The first one?")).headers.get("set-cookie")).toContain("zb_ok=commented;");
     expect(await all("SELECT person_id FROM follows WHERE request_id = ? AND person_id = ?", id, leo)).toHaveLength(1);
     await say(id, xc, "Mine is fine."); // another person's comment is no news to who only follows
     expect(await heard(leo)).toEqual([]);

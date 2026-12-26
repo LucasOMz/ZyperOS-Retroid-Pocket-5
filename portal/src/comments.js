@@ -74,9 +74,10 @@ async function keepComment(env, ctx, p, r, f, said) {
   const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
   // Who writes on an item follows it, as who votes does, so the answer reaches them.
   // Not its reporter, who hears of each comment, nor a developer, who would follow all of them
+  const follows = !isDev && r.person_id !== p.id;
   const [{ results: [{ id: cid }] }] = await env.DB.batch([
     env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id").bind(id, p.id, body, isDev, now()),
-    ...(isDev || r.person_id === p.id ? [] : [follow(env.DB, id, p.id)])]);
+    ...(follows ? [follow(env.DB, id, p.id)] : [])]);
   said.saved = true; said.files = pics.length + logs.length;
   ctx.waitUntil(translateComment(env, cid).catch(() => {}));
   if (isDev) await touch(env.DB, id, p.id);
@@ -85,7 +86,7 @@ async function keepComment(env, ctx, p, r, f, said) {
   const kept = ready ? await keepLogs(env, ctx, p, r, ready, cid) : { kept: 0, stop: null }, logsKept = !kept.stop;
   await tell(env, ctx, r, p, { isDev, asker, logs: kept.kept });
   if (pics.length && !(await storeCommentPictures(env, p, id, cid, pics))) return done(`/board/${id}#c-last`, "commented-no-pics");
-  return done(`/board/${id}#c-last`, !logsKept ? "commented-no-logs" : ready && ready.hidden ? "commented-hidden" : "commented");
+  return done(`/board/${id}#c-last`, !logsKept ? "commented-no-logs" : ready && ready.hidden ? "commented-hidden" : follows && !r.followed ? "commented-follows" : "commented");
 }
 
 // Who hears of a comment: the one who posted the item and the developers on it,
