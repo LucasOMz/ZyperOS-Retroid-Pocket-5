@@ -19,7 +19,7 @@ enum { UNITS = 4, UTYPES = 24 };
 static unsigned char given[KINDS][NM];  /* 1 given, 2 an object */
 static struct tex { int target, w, h, fmt, levels, imm, comp, rs, type, par[16]; unsigned px[2][6]; } tex[NO_];
 static struct buf { int size, usage, mapped; unsigned char d[64]; } buf[NO_];
-static struct prg { int shader, linked, nobin, cube; float u[UTYPES][16]; } prg[NO_];
+static struct prg { int shader, linked, nobin, cube, gone; float u[UTYPES][16]; } prg[NO_];
 static struct vao { int a[4][8]; const void *p[4]; float c[4][4]; int eb; } vao[NO_];
 static int blit_l, blit_s, rbo_red[NO_], rbo_w[NO_], fbo_at[NO_][6][4], sam[NO_][16];
 /* What a program sets and must find again */
@@ -77,7 +77,6 @@ GL void glBindTexture(GLenum t, GLuint n) {
 	if (n && given[TEX][n] != 2) { given[TEX][n] = 2; memset(&tex[n], 0, sizeof tex[n]); tex[n].target = t; }
 	if (t != GL_TEXTURE_2D && t != GL_TEXTURE_CUBE_MAP) return;
 	g.tex[g.unit][kid(t)] = n; }
-GL void glUseProgram(GLuint n) { g.i[GL_CURRENT_PROGRAM][0] = n; }
 GL void glBindVertexArray(GLuint n) { if (n) given[VAO][n] = 2; g.i[GL_VERTEX_ARRAY_BINDING][0] = n; }
 GL void glBindRenderbuffer(GLenum t, GLuint n) { (void)t; if (n) given[RBO][n] = 2; g.i[GL_RENDERBUFFER_BINDING][0] = n; }
 GL void glBindFramebuffer(GLenum t, GLuint n) { if (n) given[FBO][n] = 2; if (t != GL_READ_FRAMEBUFFER) g.i[GL_DRAW_FRAMEBUFFER_BINDING][0] = n; if (t != GL_DRAW_FRAMEBUFFER) g.i[GL_READ_FRAMEBUFFER_BINDING][0] = n; }
@@ -125,7 +124,9 @@ static void put(int loc, int n, char k, const void *v) { int p = g.i[GL_CURRENT_
 static GLuint made(int shader) { GLuint n; gen(PRG, 1, &n); given[PRG][n] = 2; if (n < NO_) { prg[n].shader = shader; } return n; }
 GL GLuint glCreateProgram(void) { return made(0); }
 GL GLuint glCreateShader(GLenum t) { return made(t); }
-GL void glDeleteProgram(GLuint n) { del(PRG, 1, &n); }
+/* GL's own rule: one that is deleted while it is in use goes when another is used */
+GL void glDeleteProgram(GLuint n) { if (n && n == (GLuint)g.i[GL_CURRENT_PROGRAM][0]) prg[n].gone = 1; else if (n) del(PRG, 1, &n); }
+GL void glUseProgram(GLuint n) { GLuint o = g.i[GL_CURRENT_PROGRAM][0]; if (n && !is(PRG, n)) { err = GL_INVALID_VALUE; return; } g.i[GL_CURRENT_PROGRAM][0] = n; if (o && o != n && prg[o].gone) del(PRG, 1, &o); }
 GL void glDeleteShader(GLuint n) { del(PRG, 1, &n); }
 GL void glShaderSource(GLuint n, GLsizei c, const GLchar *const *s, const GLint *l) { (void)c; (void)l; prg[n].cube = strstr(*s, "samplerCube") != NULL; }
 GL void glCompileShader(GLuint n) { (void)n; }
@@ -133,7 +134,7 @@ GL void glAttachShader(GLuint p, GLuint s) { prg[p].cube |= prg[s].cube; }
 GL void glLinkProgram(GLuint p) { prg[p].linked = 1; }
 GL void glGetShaderiv(GLuint n, GLenum e, GLint *v) { *v = e == GL_SHADER_TYPE ? prg[n].shader : 0; }
 GL void glGetShaderSource(GLuint n, GLsizei m, GLsizei *l, GLchar *s) { (void)n; (void)m; (void)l; (void)s; }
-GL void glGetProgramiv(GLuint n, GLenum e, GLint *v) { struct prg *p = &prg[n]; *v = e == GL_LINK_STATUS ? p->linked : e == GL_PROGRAM_BINARY_LENGTH ? p->linked && !p->nobin ? 4 : 0 : e == GL_ACTIVE_UNIFORMS ? NU : 0; }
+GL void glGetProgramiv(GLuint n, GLenum e, GLint *v) { struct prg *p = &prg[n]; *v = e == GL_LINK_STATUS ? p->linked : e == GL_DELETE_STATUS ? p->gone : e == GL_PROGRAM_BINARY_LENGTH ? p->linked && !p->nobin ? 4 : 0 : e == GL_ACTIVE_UNIFORMS ? NU : 0; }
 GL void glGetAttachedShaders(GLuint n, GLsizei m, GLsizei *c, GLuint *s) { (void)n; (void)m; (void)s; *c = 0; }
 GL void glGetProgramBinary(GLuint n, GLsizei m, GLsizei *l, GLenum *f, void *b) { (void)m; *l = prg[n].nobin ? 0 : 4; *f = 1; if (*l) memcpy(b, "BIN", 4); }
 GL void glProgramBinary(GLuint n, GLenum f, const void *b, GLsizei l) { (void)f; prg[n].linked = l == 4 && !memcmp(b, "BIN", 4); }
@@ -421,6 +422,9 @@ int main(void)
 	scene(); vao[1].a[1][7] = 1; glBindVertexArray(0); o = 1; glDeleteBuffers(1, &o); refused("a deleted buffer that a vertex array still reads");
 	scene(); samples = 4; refused("a texture drawn into with samples"); samples = 0;
 	scene(); g.i[GL_CONTEXT_FLAGS][0] = GL_CONTEXT_FLAG_NO_ERROR_BIT_KHR; refused("a context that tells no errors");
+	scene(); glDeleteProgram(2); refused("a deleted program that is the one in use");
+	scene(); g.i[GL_PROGRAM_PIPELINE_BINDING][0] = 1; refused("a program pipeline in use");
+	scene(); g.i[GL_SHADER_STORAGE_BUFFER_BINDING][0] = 1; refused("a storage buffer in use");
 	scene(); full = 3; refused("a load that would run out of memory"); full = 0;
 	fresh(); held("no texture", 0);
 	fresh(); textures(700); for (i = 0; i < 300; i++) h[i] = 101 + i; glDeleteTextures(300, h); held("700 textures, 101 to 400 of them freed", 700);

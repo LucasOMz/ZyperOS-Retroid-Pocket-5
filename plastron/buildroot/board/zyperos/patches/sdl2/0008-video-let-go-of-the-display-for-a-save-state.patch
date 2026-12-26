@@ -548,7 +548,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#endif
 --- /dev/null
 +++ b/src/video/SDL_zyglstate.c
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,520 @@
 +#include "../SDL_internal.h"
 +#if SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL
 +#pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
@@ -965,6 +965,20 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +	return true;
 +}
 +
++/* What is in use and has no place in the file. A program that was deleted while
++ * it is the current one lives only until another is used, and the save uses its
++ * own. Asked first, before anything is bound. */
++static bool alone(char *why, size_t n)
++{
++	static const struct { GLenum e; const char *what; } Q[] = { { GL_PROGRAM_PIPELINE_BINDING, "a program pipeline" }, { GL_TRANSFORM_FEEDBACK_ACTIVE, "transform feedback" }, { GL_TRANSFORM_FEEDBACK_BINDING, "transform feedback" },
++		{ GL_SHADER_STORAGE_BUFFER_BINDING, "a storage buffer" }, { GL_ATOMIC_COUNTER_BUFFER_BINDING, "an atomic counter" }, { GL_DRAW_INDIRECT_BUFFER_BINDING, "an indirect draw" }, { GL_DISPATCH_INDIRECT_BUFFER_BINDING, "an indirect compute" } };
++	int i, p = gi(GL_CURRENT_PROGRAM); GLint del = 0;
++	if (p) glGetProgramiv(p, GL_DELETE_STATUS, &del);
++	if (del) NO("the program in use (%d) is a deleted one", p);
++	for (i = 0; i < ARR(Q); i++) if (gi(Q[i].e)) NO("%s is in use", Q[i].what);
++	return true;
++}
++
 +bool gls_save(FILE *f, gls_other *other, void *to, char *why, size_t n)
 +{
 +	long at = ftell(f);
@@ -972,7 +986,8 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +	if (gi(GL_MAJOR_VERSION) * 10 + gi(GL_MINOR_VERSION) < 31) NO("this driver answers less than GLES 3.1");
 +	if (!gi(GL_NUM_PROGRAM_BINARY_FORMATS)) NO("this driver gives no program binaries");
 +	clr(); if (gi(GL_CONTEXT_FLAGS) & GL_CONTEXT_FLAG_NO_ERROR_BIT_KHR) NO("a context that tells no errors");
-+	clr(); glFinish(); unpacked = 0;
++	clr(); if (!alone(why, n)) { clr(); return false; }
++	glFinish(); unpacked = 0;
 +	if (!(s = open_memstream(&sb, &sn))) NO("no memory");
 +	state(s, true); if (fclose(s)) NO("no memory");       /* first: what follows binds over it */
 +	if (!(s = fmemopen(sb, sn, "r"))) { free(sb); NO("no memory"); }
@@ -995,31 +1010,37 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 + * those not in use are given back when the caller knows they are free */
 +#define RESERVE(gen) do { hi = ri(f); c = ri(f); if (hi) { GLuint *g = malloc(sizeof(GLuint) * hi); gen(hi, g); if (g[0] != 1 || g[hi - 1] != (GLuint)hi) { free(g); NO(#gen " gives other names"); } free(g); } } while (0)
 +
-+bool gls_load(FILE *f, char *why, size_t n)
++/* The load's own memory, a place for each use: it goes at the end, whatever way
++ * that is. A load that is only a proof ends in a game that plays on. */
++enum { STATE, MADE, USED, GOING, SOURCE, BINARY, BYTES, PLACES };
++static void *place[PLACES];
++static void *room_for(int i, size_t z) { free(place[i]); return place[i] = calloc(1, z ? z : 1); }
++
++static bool load(FILE *f, char *why, size_t n)
 +{
 +	char m[8]; int hi, c, i, sn; char *sb; GLuint *mk; int nmk = 0; unsigned char *isused;
 +	if (fread(m, 8, 1, f) != 1 || memcmp(m, "ZYGL2", 5)) NO("no GL state");
-+	sn = ri(f); sb = malloc(sn); if (fread(sb, sn, 1, f) != 1) NO("the file ends");
++	sn = ri(f); if (!(sb = room_for(STATE, sn))) NO("no memory"); if (fread(sb, sn, 1, f) != 1) NO("the file ends");
 +	clr(); plain();
-+	hi = ri(f); c = ri(f); mk = calloc(hi + 1, 4); isused = calloc(hi + 1, 1); (void)nmk;
++	hi = ri(f); c = ri(f); mk = room_for(MADE, (hi + 1) * sizeof *mk); isused = room_for(USED, hi + 1); (void)nmk;
 +	{ /* each made under its name: shaders and programs share one row of names, in the order they are made */
-+	  long at = ftell(f); int kind[2]; int next = 1; int *delsh = calloc(hi + 1, 4), nd = 0;
-+	  (void)at;
++	  long at = ftell(f); int kind[2]; int next = 1; int *delsh = room_for(GOING, (hi + 1) * sizeof *delsh), nd = 0;
++	  (void)at; if (!mk || !isused || !delsh) NO("no memory");
 +	  for (i = 0; i < c; i++) { int k = ri(f); kind[0] = ri(f);
 +		while (next < k) { mk[next] = glCreateProgram(); if ((int)mk[next] != next) NO("programs get other names"); next++; }
-+		if (kind[0]) { int ok = ri(f), del = ri(f), len = ri(f); char *src = calloc(1, len + 1); const char *q = src; GLuint s;
-+			if (len && fread(src, 1, len, f) != (size_t)len) NO("the file ends"); s = glCreateShader(kind[0]); if ((int)s != k) NO("shader %d came as %u", k, s);
-+			if (len) glShaderSource(s, 1, &q, NULL); if (ok) glCompileShader(s); free(src); if (del) delsh[nd++] = k; }
++		if (kind[0]) { int ok = ri(f), del = ri(f), len = ri(f); char *src = room_for(SOURCE, len + 1); const char *q = src; GLuint s;
++			if (!src) NO("no memory"); if (len && fread(src, 1, len, f) != (size_t)len) NO("the file ends"); s = glCreateShader(kind[0]); if ((int)s != k) NO("shader %d came as %u", k, s);
++			if (len) glShaderSource(s, 1, &q, NULL); if (ok) glCompileShader(s); if (del) delsh[nd++] = k; }
 +		else { int na = ri(f), j, len; GLuint sh[8], p = glCreateProgram(); GLenum bf; void *b; GLint ok;
 +			if ((int)p != k) NO("program %d came as %u", k, p); for (j = 0; j < na; j++) sh[j] = ri(f);
-+			bf = ri(f); len = ri(f); b = malloc(len + 1); if (len && fread(b, 1, len, f) != (size_t)len) NO("the file ends");
++			bf = ri(f); len = ri(f); if (!(b = room_for(BINARY, len + 1))) NO("no memory"); if (len && fread(b, 1, len, f) != (size_t)len) NO("the file ends");
 +			if (len) { glProgramBinary(p, bf, b, len); glGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) NO("program %d: its binary is not taken", k); if (!uniforms(f, p, false)) NO("program %d: a uniform is not taken", k); }
-+			free(b); for (j = 0; j < na; j++) mk[0] = sh[j], glAttachShader(p, sh[j]); clr(); }
++			for (j = 0; j < na; j++) mk[0] = sh[j], glAttachShader(p, sh[j]); clr(); }
 +		isused[k] = 1; next = k + 1; }
-+	  glUseProgram(0); for (i = 1; i <= hi; i++) if (!isused[i] && mk[i]) glDeleteProgram(i); for (i = 0; i < nd; i++) glDeleteShader(delsh[i]); free(delsh); }
-+	free(mk); free(isused);
++	  glUseProgram(0); for (i = 1; i <= hi; i++) if (!isused[i] && mk[i]) glDeleteProgram(i); for (i = 0; i < nd; i++) glDeleteShader(delsh[i]); }
 +	RESERVE(glGenBuffers);
-+	for (i = 0; i < c; i++) { int k = ri(f), sz = ri(f), us = ri(f); void *p = malloc(sz + 1); if (sz && fread(p, 1, sz, f) != (size_t)sz) NO("the file ends"); glBindBuffer(GL_COPY_WRITE_BUFFER, k); if (sz) glBufferData(GL_COPY_WRITE_BUFFER, sz, p, us); free(p); }
++	for (i = 0; i < c; i++) { int k = ri(f), sz = ri(f), us = ri(f); void *p = room_for(BYTES, sz); if (!p) NO("no memory"); if (sz && fread(p, 1, sz, f) != (size_t)sz) NO("the file ends"); glBindBuffer(GL_COPY_WRITE_BUFFER, k); if (sz) glBufferData(GL_COPY_WRITE_BUFFER, sz, p, us); }
++	room_for(BYTES, 0);
 +	glBindBuffer(GL_COPY_WRITE_BUFFER, 0); STEP("buffers");
 +	RESERVE(glGenTextures); for (i = 0; i < c; i++) if (!tex_load(f, why, n)) return false;
 +	RESERVE(glGenRenderbuffers); for (i = 0; i < c; i++) { int k = ri(f), w = ri(f), h = ri(f), fm = ri(f), sm = ri(f); glBindRenderbuffer(GL_RENDERBUFFER, k); if (w) glRenderbufferStorageMultisample(GL_RENDERBUFFER, sm, fm, w, h); }
@@ -1036,9 +1057,16 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +			glBindBuffer(GL_ARRAY_BUFFER, v[7]); if (v[7] || !k) { if (v[5]) glVertexAttribIPointer(a, v[1], v[2], v[4], p); else glVertexAttribPointer(a, v[1], v[2], v[3], v[4], p); } glVertexAttribDivisor(a, v[6]); if (v[0]) glEnableVertexAttribArray(a); if (!k) glVertexAttrib4fv(a, cv); }
 +		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, eb); }
 +	STEP("vertex arrays");
-+	{ FILE *s = fmemopen(sb, sn, "r"); state(s, false); fclose(s); } free(sb);
++	{ FILE *s = fmemopen(sb, sn, "r"); state(s, false); fclose(s); }
 +	{ GLenum e = glGetError(); if (e) NO("GL error 0x%x at the load", e); }
 +	return true;
++}
++
++bool gls_load(FILE *f, char *why, size_t n)
++{
++	bool ok = load(f, why, n); int i;
++	for (i = 0; i < PLACES; i++) { free(place[i]); place[i] = NULL; }
++	return ok;
 +}
 +#endif /* SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL */
 --- /dev/null
