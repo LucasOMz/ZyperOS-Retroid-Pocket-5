@@ -108,6 +108,12 @@ trait Reach {
 
 struct Reader;
 
+/// Reader's last check, for the tests: the system's list, then the card open
+#[cfg(all(test, unix))]
+pub(crate) fn reader_still(card: &mut crate::device::DeviceCard, id: &str, size: u64, key: &str) -> Result<(), String> {
+    Reader.still(card, id, size, key)
+}
+
 impl Reach for Reader {
     type Card = crate::device::DeviceCard;
     fn writable(&self, id: &str, size: u64, key: &str) -> Result<(), String> {
@@ -789,7 +795,7 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("zyperos-fake-pkexec-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let pkexec = format!(
-                "#!/bin/sh\necho \"$*\" > '{d}/asked'\n[ -e '{d}/dismissed' ] && exit 126\necho writing 1 4\ntimeout 20 head -n 1 > /dev/null\nif [ $? = 124 ]; then echo 'error my stdin was never closed'; else echo error cancelled; fi\n",
+                "#!/bin/sh\necho \"$*\" > '{d}/asked'\n[ -e '{d}/dismissed' ] && exit 126\necho writing 1 4\ntimeout 20 head -n 1 > /dev/null\nended=$?\nif [ $ended = 0 ]; then echo error cancelled; else echo \"error my stdin wasn't closed: $ended\"; fi\n",
                 d = dir.display()
             );
             std::fs::write(dir.join("pkexec"), pkexec).unwrap();

@@ -31,6 +31,14 @@ pub struct DeviceCard {
     disk: u32,
 }
 
+/// A card of a file, for the tests of the checks that read the card open
+#[cfg(all(test, unix))]
+impl DeviceCard {
+    pub fn of_file(file: File) -> DeviceCard {
+        DeviceCard { file }
+    }
+}
+
 impl Read for DeviceCard {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
