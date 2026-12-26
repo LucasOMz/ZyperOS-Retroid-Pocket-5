@@ -124,6 +124,7 @@ levels_init
 levels_keys
 lib_read_again
 lib_read_step
+lib_saves_at the scan picks the copy of a game that has its save by these two folders' names: two strings copied, nothing read
 link_desk_holds_idle
 link_setup
 link_shot_parse
