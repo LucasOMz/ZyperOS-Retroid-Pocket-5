@@ -7,7 +7,7 @@ import { px } from "./pages/pixel.js";
 import { now, requestById, countSince, freesAt, dbRefused } from "./db.js";
 import { waitWords, unlimited } from "./limits.js";
 import { currentPerson } from "./auth/session.js";
-import { canSee } from "./requests.js";
+import { canSee, follow } from "./requests.js";
 import { touch } from "./claims.js";
 import { answered } from "./asks.js";
 import { notify } from "./notify.js";
@@ -72,7 +72,11 @@ async function keepComment(env, ctx, p, r, f, said) {
   const ready = logs.length ? await checkLogs(env, p, id, logs, { count: pics.length, size: pics.reduce((n, x) => n + x.bytes.length, 0) }) : null;
   if (ready && ready.stop) return no(...ready.stop);
   const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
-  const cid = (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id").bind(id, p.id, body, isDev, now()).first()).id;
+  // Who writes on an item follows it, as who votes does, so the answer reaches them.
+  // Not its reporter, who hears of each comment, nor a developer, who would follow all of them
+  const [{ results: [{ id: cid }] }] = await env.DB.batch([
+    env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id").bind(id, p.id, body, isDev, now()),
+    ...(isDev || r.person_id === p.id ? [] : [follow(env.DB, id, p.id)])]);
   said.saved = true; said.files = pics.length + logs.length;
   ctx.waitUntil(translateComment(env, cid).catch(() => {}));
   if (isDev) await touch(env.DB, id, p.id);

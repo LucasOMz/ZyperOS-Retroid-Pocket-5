@@ -8,7 +8,8 @@ email, through Resend (`RESEND_KEY`).
 Updates wait 10 minutes to be joined and a person gets one email in 6 hours at
 most. A comment tells the person who posted the item and the developers on it; a
 developer's comment tells everyone who follows it too, and one person's comments
-within an hour are one update. Signing in by email goes the same way, at most 40
+within an hour are one update. Who comments follows the item from then on, as who votes
+does, and one press on Follow ends it; its reporter and developers are left as they are. Signing in by email goes the same way, at most 40
 links a day; with no `RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
 request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. Until then it is in no list for visitors, but its link works
