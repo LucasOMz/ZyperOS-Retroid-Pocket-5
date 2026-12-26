@@ -340,9 +340,12 @@ def slots(cr):
     # once the light ones have all ended, and 1.5 s at least after the run says
     # that the heavy one waits (the wait is said on its line from 1 s), "kill
     # other" in the trace as it is: the order of the lines says the rest. The
-    # 1.5 s are the wait's own, not this test's: the run begins 0.7 s after the
-    # killer here, as it does by itself on a loaded computer, where a count from
-    # the killer's start left the wait under 1 s and its words unsaid
+    # 1.5 s are the wait's own, not this test's: the run begins 1.6 s after the
+    # killer here, as it can by itself on a loaded computer. With a count from
+    # the killer's start those 1.5 s are over before the run begins, the other
+    # run is killed as the last light one ends, the end of that one wakes the
+    # waiting heavy one at the same moment, and it starts after a wait of well
+    # under 1 s, its words unsaid (a merge train's gate, 2026-12-26)
     trace.unlink()
     trace.write_text('')
     os.environ['CHECK_HEAVY_SLOTS'] = '1'
@@ -376,7 +379,7 @@ def slots(cr):
     import threading
     threading.Thread(target=killer, daemon=True).start()
     import contextlib
-    time.sleep(0.7)
+    time.sleep(1.6)
     with contextlib.redirect_stdout(out):
         rc = cr.main(['-j', '3', 'heavy-1', 'light-1', 'light-2', 'light-fails'])
     other.wait()
