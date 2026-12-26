@@ -26,6 +26,15 @@ void task_note(task_id t, unsigned now_ms)
 	g_set[t] = true;
 }
 
+bool task_noted_is(task_id t, unsigned now_ms)
+{
+	unsigned age;
+
+	if ((int)t < 0 || t >= TASK_COUNT || !g_set[t]) return false;
+	age = now_ms - g_at[t];
+	return age > 0x80000000u || age <= TASK_HOLD_MS;
+}
+
 bool task_noted(unsigned now_ms, task_id *which)
 {
 	bool any = false;

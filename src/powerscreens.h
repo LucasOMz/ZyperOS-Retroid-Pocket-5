@@ -54,5 +54,8 @@ bool charge_instead(app *a);
  * `busy` holds that back, a job behind the dark. */
 void charge_dark_began(void);
 bool charge_dark_over(app *a, bool busy);
+/* The same ten minutes under the screensaver, counted from charge_dark_began
+ * too: its charge is over, and it need not go on */
+bool charge_home_full(void);
 
 #endif

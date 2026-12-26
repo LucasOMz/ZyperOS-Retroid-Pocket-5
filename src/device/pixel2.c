@@ -1817,7 +1817,7 @@ void plat_settings_init(void)
 	if (cur_vol >= 0) apply_volume(cur_vol);
 	apply_brightness(cur_bright);
 	/* Lit, whatever the launcher before this one left: it turns the light off
-	 * for MP4's lock and for the shelf on the charger (src/chargedark.h),
+	 * for MP4's lock and for the home left alone (src/putdown.h),
 	 * and one killed in either kept the panel dark until the next boot. */
 	plat_backlight(true, "start");
 }
@@ -1853,7 +1853,7 @@ static void show_black(void)
 /* Off and back on at the same level: bl_power, the backlight's own switch,
  * and the brightness at 0 with it, the level kept to come back to
  * (src/device/pixel2_backlight.h, which says why both). MP4's pocket lock,
- * the shelf's dark screen on the charger (src/chargedark.h), and the rest.
+ * the home's dark screen (src/putdown.h), and the rest.
  *
  * Each change is said in the log, at CLOCK_MONOTONIC ms and with who asked,
  * with what the backlight says back, or why the write failed. Two testers'

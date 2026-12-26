@@ -3505,11 +3505,10 @@ build-native/ctl-check: tools/ctl-check.c src/ctl.c src/ctl.h FORCE
 check-idle: build-native/idle-check
 	@./build-native/idle-check
 
-build-native/idle-check: tools/idle-check.c src/idle.c src/idle.h src/chargedark.c \
-                         src/chargedark.h FORCE
+build-native/idle-check: tools/idle-check.c src/idle.c src/idle.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/idle-check.c src/idle.c src/chargedark.c
+	      -o $@ tools/idle-check.c src/idle.c
 
 # Long tasks and Auto Off (src/taskhold.h): what a loop says holds the clock,
 # lets go by itself, and the real clock does not fire during a task and comes
@@ -3541,10 +3540,10 @@ build-native/putdown-check: tools/putdown-check.c src/putdown.c src/putdown.h sr
 check-saver: build-native/saver-check
 	@./build-native/saver-check
 
-build-native/saver-check: tools/saver-check.c src/saver.c src/saver.h src/idle.c src/idle.h FORCE
+build-native/saver-check: tools/saver-check.c src/saver.c src/saver.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/saver-check.c src/saver.c src/idle.c
+	      -o $@ tools/saver-check.c src/saver.c
 
 # Date & Time: each row moving only itself, the 12-hour and 24-hour words, the
 # shelf's short clock, the zone list running west to east, and Time Zone's

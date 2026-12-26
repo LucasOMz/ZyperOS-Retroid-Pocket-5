@@ -2770,7 +2770,7 @@ void xfer_screen_way(app *a, int way)
 
 		/* The screen's light, ahead of every press: a press that lights a
 		 * dark or dim screen is the light's alone, POWER's too, as on the
-		 * shelf (src/chargedark.h) */
+		 * shelf (src/putdown.h) */
 		{
 			pace_light was = scr.light, light;
 			bool press = false, spent;

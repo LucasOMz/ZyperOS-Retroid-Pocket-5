@@ -39,7 +39,9 @@ static bool play_over(putdown *p, const putdown_set *set, const putdown_in *in, 
 
 putdown_stage putdown_step(putdown *p, const putdown_set *set, const putdown_in *in, unsigned now_ms, bool *woke)
 {
-	const bool gap = !p->started || now_ms - p->last_ms > IDLE_GAP_MS;
+	/* In the dark nothing else can have the screen: a pass that took long
+	 * there (a card read) is not somebody back */
+	const bool gap = !p->started || (p->stage != PUTDOWN_DARK && now_ms - p->last_ms > IDLE_GAP_MS);
 	const bool plug = p->started && in->cable != p->cable;
 	const bool dimmed = p->started && (p->stage == PUTDOWN_DIM || p->stage == PUTDOWN_DARK);
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "putdown_home.h"
 #include "usbdrive_screen.h"
 #include "saver_screen.h"
 
@@ -1159,6 +1160,7 @@ bool usb_questions(app *a)
 	 * question, once per plug (usblink.h) */
 	if (usblink_follow(db_dev(), plat_now_ms())) {
 		saver_stop(a, "a computer was plugged in");
+		putdown_home_light("a computer was plugged in");
 		usb_ask(a);
 		asked = true;
 	}
@@ -1170,6 +1172,7 @@ bool usb_questions(app *a)
 
 		g_power_ask = 0;
 		saver_stop(a, "something was plugged in");
+		putdown_home_light("something was plugged in");
 		usb_power_ask(a, plug);
 		asked = true;
 	}
@@ -1183,6 +1186,7 @@ bool usb_questions(app *a)
 
 		g_net_due = 0;
 		saver_stop(a, "a phone shared its network");
+		putdown_home_light("a phone shared its network");
 		cq_text(CQ_PHONE_NET, q, sizeof q);
 		ask_guard_start(a, &guard);
 		r = confirm_ask_ex(a, CQ_PHONE_NET, q, NULL, NULL, &guard);

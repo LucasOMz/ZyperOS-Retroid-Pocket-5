@@ -212,6 +212,8 @@ static void presses(void)
 
 		for (; t < 200000; t += PASS_MS) putdown_step(&p, &set, &cable, t, &woke);
 		CHECK(p.stage == PUTDOWN_DARK, "not dark on the cable: %d", p.stage);
+		t += 9000;
+		CHECK(putdown_step(&p, &set, &cable, t, &woke) == PUTDOWN_DARK && !woke, "a long pass lit a dark screen");
 		CHECK(putdown_step(&p, &set, &wake, t, &woke) == PUTDOWN_LIT && woke, "by %d: not lit", by);
 	}
 }

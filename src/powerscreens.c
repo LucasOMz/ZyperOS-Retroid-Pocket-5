@@ -782,7 +782,7 @@ bool charge_boot_gate(app *a)
 	return false;
 }
 
-/* The home dark on the cable (src/chargedark.h): the same rule as the
+/* The home dark on the cable (src/putdown.h): the same rule as the
  * charging screen's in the dark, for a handheld left charging without being
  * turned off (Board #346). Read every CHG_READ_MS from when it went dark, its
  * ten minutes counted from the last job's end: `busy` is main.c's, whatever
@@ -796,15 +796,31 @@ void charge_dark_began(void)
 	g_home_read = plat_now_ms();
 }
 
-bool charge_dark_over(app *a, bool busy)
+static bool home_charge_over(bool busy, ch_reading *r)
 {
 	unsigned now = plat_now_ms();
+
+	if (now - g_home_read >= CHG_READ_MS) {
+		g_home_read = now;
+		ch_over_note(&g_home_over, now, !busy && plat_charge_read(r) && plat_charge_over(r));
+	}
+	return ch_over_due(&g_home_over, now, CS_DARK);
+}
+
+/* The same rule under a screensaver that has no end of its own on the
+ * charger: over for as long, it is time for the dark */
+bool charge_home_full(void)
+{
 	ch_reading r = { 0 };
 
-	if (now - g_home_read < CHG_READ_MS) return false;
-	g_home_read = now;
-	ch_over_note(&g_home_over, now, !busy && plat_charge_read(&r) && plat_charge_over(&r));
-	if (!ch_over_due(&g_home_over, now, CS_DARK) || !system_stays_off()) return false;
+	return home_charge_over(false, &r);
+}
+
+bool charge_dark_over(app *a, bool busy)
+{
+	ch_reading r = { 0 };
+
+	if (!home_charge_over(busy, &r) || !system_stays_off()) return false;
 	fprintf(stderr, "charging: the charge is over (%d%%, %d mV, %d mA) with the home dark, turning off\n",
 	        r.pct, r.mv, r.ma);
 	stay_off_mark();

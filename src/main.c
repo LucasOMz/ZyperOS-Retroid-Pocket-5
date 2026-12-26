@@ -111,7 +111,6 @@
 #include "usblog.h"
 #include "phoneclient.h"
 #include "phonelink.h"
-#include "chargedark.h"
 #include "pace.h"
 #include "idle.h"
 #include "notice.h"
@@ -143,6 +142,7 @@
 #include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
+#include "putdown_home.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
 #include "vidplace.h"    /* when a video's place is written (DESIGN.md 11.14) */
@@ -9821,6 +9821,7 @@ int main(int argc, char *argv[])
 		 * device has no trust store of its own - res/ssl/README.md. */
 		a.auto_off = auto_off_load();
 		saver_load();
+		putdown_load(a.auto_off);
 		g_charge_limit = charge_limit_load();
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
@@ -10418,7 +10419,7 @@ int main(int argc, char *argv[])
 	 * loop. */
 	const Uint32 RAM_IDLE_MS = 2000;
 	Uint32 last_pass = 0, last_render = 0, last_busy = plat_now_ms();
-	charge_dark dark = { 0 };    /* the screen off on the charger: src/chargedark.h */
+	home_step home;
 
 	/* At full, whatever a launcher before this one left it at. */
 	g_ram_idle = true;
@@ -10524,35 +10525,25 @@ int main(int argc, char *argv[])
 		 * running behind the shelf */
 		if (g_xs.on) game_rename_asked(&a);
 
-		/* Auto Off is the same line as the power button, on every screen
-		 * that draws. Diatom watches it during a game, because it owns the
-		 * pad then; everywhere else the launcher can see input itself.
-		 *
-		 * The charger HOLDS the clock, inside idle_due. It used to gate only
-		 * the shot, which let the countdown run to zero while plugged in and
-		 * sit there expired - so unplugging powered the device off in the
-		 * same instant, however long it had been on the cable. Found on the
-		 * device 2026-08-30 at a 30s timeout. Counting the charger as
-		 * activity is also what the setting says: unplugging starts a whole
-		 * fresh countdown, because until then the timeout was not running. */
-		/* On the cable, Auto Off's time turns the screen off instead, and
-		 * while it is off every button - power too - only lights it again
-		 * (src/chargedark.h). Ahead of the power check for that reason. */
-		{
-			bool any = false;
-
-			for (int b = 0; b < IN_COUNT && !any; b++)
-				any = a.in.pressed[b] || a.in.down[b];
-			switch (charge_dark_poll(&dark, a.auto_off, plat_now_ms(), any,
-			                         on_charger(), mp4c_playing() || screenshare_watched())) {
-			case CHARGE_GO_DARK:
-				saver_stop(&a, "the screen went dark on the cable");
-				snap_off(); plat_backlight(false, "charger dark");
-				screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
-				charge_dark_began();
+		/* What the home does when nobody presses a button, one clock for all
+		 * of it (src/putdown.h): the screensaver, the dim, the screen off,
+		 * the power off. While the light is dim or off every button - power
+		 * too - only lights it again: ahead of the power check for that
+		 * reason. Every other screen asks idle_due, and Diatom watches Auto
+		 * Off during a game, because it owns the pad then. */
+		if (idle_due_home(&a)) {        /* an empty battery */
+			putdown_home_light("the battery is empty");
+			power_off(&a);
+			break;
+		}
+		home = putdown_home(&a);
+		if (home == HOME_OFF) { power_off(&a); break; }
+		if (home != HOME_LIT && home != HOME_SAVER) {
+			switch (home) {
+			case HOME_GO_DARK:
 				continue;
-			case CHARGE_DARK:
-				/* Dark on the cable, and still moving files behind it */
+			case HOME_DARK:
+				/* Dark, and still moving files behind it */
 				/* Developer Mode on a release image holds its link and its
 				 * SSH with the screen dark: the cable is the very reason it
 				 * is dark (Auto Off on the charger), and a computer plugged
@@ -10566,7 +10557,7 @@ int main(int argc, char *argv[])
 				 * with the handheld on: off, as the charging screen does
 				 * in the dark. Not under a job, a File Transfer or
 				 * Developer Mode's link */
-				if (charge_dark_over(&a, long_task_busy() || g_xs.on || link_desk_holds_idle() ||
+				if (on_charger() && charge_dark_over(&a, long_task_busy() || g_xs.on || link_desk_holds_idle() ||
 				                         usblink_dev_image() || usblink_developer(db_dev()))) continue;
 				/* ...and the Downloads lanes go on: the dark is the
 				 * screen's, not the jobs'. A pass here draws nothing, so
@@ -10577,14 +10568,9 @@ int main(int argc, char *argv[])
 				if (g_xs.on) { xs_tick(&a); game_rename_asked(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
 				else SDL_Delay(dlq_wait(100));
 				continue;
-			case CHARGE_WAKE:
-				plat_backlight(true, "charger wake");
-				idle_use(&a.idle, plat_now_ms());   /* what lit it is spent here, and is somebody */
-				plat_input_flush();
-				memset(&a.in, 0, sizeof a.in);
+			default:                        /* lit again */
 				redraw_now();
 				continue;
-			case CHARGE_LIT:     break;
 			}
 		}
 
@@ -10608,7 +10594,7 @@ int main(int argc, char *argv[])
 		 * the link. */
 		phone_link_follow();
 
-		if (a.in.pressed[IN_POWER] || idle_due(&a)) { power_off(&a); break; }
+		if (a.in.pressed[IN_POWER]) { power_off(&a); break; }
 
 		levels_keys(&a.in, BOOST_HIDE);
 
@@ -10628,12 +10614,11 @@ int main(int argc, char *argv[])
 			if (!a.running) break;
 			continue;
 		}
-		/* The screensaver (src/saver.h): after the delay with nothing
-		 * pressed it takes the shelf's place, and goes on taking it until a
-		 * button. After idle_due above, which is why it can never keep the
-		 * device on past Auto Off; after px2-open's commands, which a
-		 * screensaver must not hold up. */
-		if (saver_pass(&a)) {
+		/* The screensaver (src/saver.h) in the shelf's place, when the
+		 * home's clock above says so, until a button. After px2-open's
+		 * commands, which a screensaver must not hold up. */
+		if (saver_pass(&a, home == HOME_SAVER)) {
+			putdown_home_passed();
 			screenshare_poll(&a);   /* somebody who joins ends it, and a share left alone ends */
 			continue;
 		}
@@ -10774,7 +10759,7 @@ int main(int argc, char *argv[])
 	/* A launcher stopped while the shelf sat still leaves nothing slow
 	 * behind for whatever runs next, and nothing dark. */
 	ram_idle_set(false);
-	if (dark.dark) plat_backlight(true, "launcher stop");
+	putdown_home_light("launcher stop");
 	/* A File Transfer behind the shelf ends with the launcher */
 	xs_end();
 

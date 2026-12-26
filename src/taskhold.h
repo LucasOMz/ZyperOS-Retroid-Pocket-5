@@ -73,6 +73,8 @@ void task_note(task_id t, unsigned now_ms);
 /* Whether any task was noted within TASK_HOLD_MS, and which was noted last in
  * *which (may be NULL). */
 bool task_noted(unsigned now_ms, task_id *which);
+/* ...and whether this one was */
+bool task_noted_is(task_id t, unsigned now_ms);
 
 /* Its name, as the log says it. */
 const char *task_name(task_id t);

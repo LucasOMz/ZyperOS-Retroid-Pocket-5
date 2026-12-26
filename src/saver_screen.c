@@ -67,7 +67,7 @@ static struct {
 	bool         clock;              /* the clock in place of them */
 	unsigned     started, last_draw;
 	saver_beat   beat;               /* its passes' ends: another had the screen */
-	saver_start  st;                 /* when it starts: lives while it is off too */
+	bool         spent;              /* it cannot be shown now: not again until a press */
 	saver_show   show;
 	saver_recent recent;
 	int         *shelf, *game;       /* the pool: a game on a shelf with a snap */
@@ -332,6 +332,12 @@ static bool saver_next(app *a, unsigned now)
 	return false;
 }
 
+bool saver_up(void) { return g_sv.on; }
+
+bool saver_spent(void) { return g_sv.spent; }
+
+void saver_fresh(void) { g_sv.spent = false; }
+
 void saver_stop(app *a, const char *why)
 {
 	(void)a;
@@ -365,7 +371,7 @@ static bool saver_begin(app *a, unsigned now)
 	if (g_sv.n == 0 || !saver_next(a, now)) {
 		fprintf(stderr, "saver: nothing to show (no snaps, no covers); waits for a button\n");
 		saver_pool_free();
-		saver_spend(&g_sv.st);
+		g_sv.spent = true;
 		return false;
 	}
 	fprintf(stderr, "saver: starts, %d %s\n", g_sv.n, g_sv.video ? "games with a video" : "games (no snaps on the card: covers)");
@@ -584,51 +590,37 @@ void saver_shot(app *a)
 	g_sv.cover = NULL;
 }
 
-static bool saver_pass_once(app *a);
+static bool saver_pass_once(app *a, bool due);
 
 /* One pass of the shelf's loop, after the power button and Auto Off have had
  * theirs. True when the screensaver took the pass (the loop goes round
  * again). Its end is kept, whatever the pass did and however long its snap
  * took to open, so the next pass's gap is only what came between
  * (saver_beat_lost). */
-bool saver_pass(app *a)
+bool saver_pass(app *a, bool due)
 {
-	bool took = saver_pass_once(a);
+	bool took = saver_pass_once(a, due);
 
 	if (g_sv.on) saver_beat_done(&g_sv.beat, plat_now_ms());
 	return took;
 }
 
-static bool saver_pass_once(app *a)
+static bool saver_pass_once(app *a, bool due)
 {
 	unsigned now = plat_now_ms();
-	bool any = false, press = false, busy, newpic = false, ready, draw;
-	saver_end why;
+	bool press = false, newpic = false, ready, draw;
 	float alpha = 0;
-	int pct = -1, b;
-	bool charging = false;
+	int b;
 
 	/* A gap: a menu, a game or a message had the screen in between, and
 	 * whatever this drew is not on it any more */
 	if (g_sv.on && saver_beat_lost(&g_sv.beat, now)) saver_stop(a, "something else had the screen");
-	for (b = 0; b < IN_COUNT && !any; b++)
-		any = a->in.pressed[b] || a->in.down[b];
-	if (!battery_now(&pct, &charging)) pct = -1;
-	/* Not idle: music playing, File Transfer on, a long task at work, or
-	 * the Video view's snap playing on the shelf: a video somebody is
-	 * watching, which the screensaver's own would take the place of, and
-	 * whose first press it would eat (2026-11-19, on the 1.1.0 test build:
-	 * every key only brought the collapsed bar up) */
-	busy = mp4c_playing() || g_xs.on || long_task_busy() || shelf_video_playing();
-
 	if (!g_sv.on) {
-		if (g_sv.waits && (any || busy)) {
-			album_saver_end();
+		if (!due) {
+			if (g_sv.waits) album_saver_end();
 			g_sv.waits = false;
 			return false;
 		}
-		if (!g_sv.waits && !saver_due(&g_sv.st, now, g_saver_s, any, busy || saver_low_battery(pct, charging)))
-			return false;
 		/* Screensaver Shows on Album: its slideshow, once the card is
 		 * read; the games' videos where it has no picture */
 		/* A handheld whose clock was never set has no time to tell: the games */
@@ -658,20 +650,10 @@ static bool saver_pass_once(app *a)
 	 * the screensaver goes, and the shelf says it as it does on any pass
 	 * (heat_watch takes it). It stays gone until a button. */
 	if (g_heat.due) {
-		saver_spend(&g_sv.st);
+		g_sv.spent = true;
 		saver_stop(a, "the chip is getting hot");
 		return true;
 	}
-	why = saver_must_end(now, g_sv.started, busy, pct, charging);
-	if (why != SAVER_GO_ON) {
-		/* Ended on its own: on battery's cap or a low battery it waits for a
-		 * button; a task starting only waits for the task */
-		if (why != SAVER_END_HELD) saver_spend(&g_sv.st);
-		saver_stop(a, why == SAVER_END_HELD ? "a long task began"
-		              : why == SAVER_END_BATTERY ? "the battery is low" : "on battery for long enough");
-		return true;
-	}
-
 	/* A button: START boots the game on screen, as A on its card would; the
 	 * volume and brightness keys do their own work and leave it be; any
 	 * other goes back to the shelf as it was, and is spent doing that */
@@ -697,6 +679,13 @@ static bool saver_pass_once(app *a)
 		return true;
 	}
 
+	/* Its time is over, and no button: something works now, somebody joined
+	 * a share, a low battery (src/putdown.h) */
+	if (!due) {
+		saver_stop(a, "the home is wanted");
+		return true;
+	}
+
 	if (g_sv.clock) {
 		newpic = clock_saver_step(now);
 		ready = true;
@@ -711,7 +700,7 @@ static bool saver_pass_once(app *a)
 	}
 	if (!g_sv.album && !g_sv.clock && saver_show_step(&g_sv.show, now, ready, &alpha)) {
 		if (!saver_next(a, now)) {
-			saver_spend(&g_sv.st);
+			g_sv.spent = true;
 			saver_stop(a, "nothing more to show");
 			return true;
 		}

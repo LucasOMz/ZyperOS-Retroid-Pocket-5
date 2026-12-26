@@ -9,6 +9,7 @@
 #include "panel.h"
 #include "menukeys_screen.h"
 #include "platform.h"
+#include "putdown_home.h"
 #include "shelfbuild.h"
 #include "launch_screen.h"
 
@@ -210,6 +211,7 @@ static void ctl_open_now(app *a, const ctl_target *t, bool fresh)
 	core_loan loan;
 
 	core_lend(a, t->sys, t->core, &loan);
+	putdown_home_light("an open");
 	memset(&a->in, 0, sizeof a->in);
 	g_pick.shelf = t->sys;
 	g_pick.game = t->game;

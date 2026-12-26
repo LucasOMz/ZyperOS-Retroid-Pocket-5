@@ -42,7 +42,7 @@ typedef struct {
 typedef struct {
 	bool input;      /* any button or stick, as idle_check's */
 	bool cable;      /* on the charger */
-	bool hold;       /* somebody is there with no button: a watched share */
+	bool hold;       /* somebody is there with no button: a watched share, a recording */
 	bool work;       /* a download, music: the power stays, the light need not */
 	bool low;        /* a low battery or a hot chip: no screensaver */
 	bool video;      /* a snap plays in the Video view, which it would cover */
