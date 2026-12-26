@@ -24,6 +24,7 @@
 #include "diatom_port.h"
 #include "port_clock.h"
 #include "port_power.h"
+#include "toastplace.h"
 
 #define WINDOW_W 960
 #define WINDOW_H 720
