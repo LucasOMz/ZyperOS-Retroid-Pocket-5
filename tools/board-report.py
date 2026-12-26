@@ -110,6 +110,12 @@ reported. What each part reads:
            (another one is "own"), of "for" only plain letters, digits and
            a few signs, never a path. Any other field is not sent. With no
            file, or one that is not whole, the computer is not reported.
+           With "lane" and "locks" in place of "state" this script finds the
+           same by itself, on this machine only: "lane" is the folder of the
+           program that hands the jobs over (order.tsv, asks.d, fed, feed.hold,
+           fed-away-since, runs.jsonl), "locks" the path that each place's lock
+           begins with (then "-1" and on), and "places" how many of each size;
+           the small ones' locks come after the main ones'.
   trains   The jobs above whose command matches "match" are merge trains.
            Their pull requests are the numbers that merge-train.py gets: in
            the job's command, else, for a train that runs, in the process
@@ -282,6 +288,7 @@ refused (400): the next one goes without them, and its answer says again.
 """
 import argparse
 import ast
+import calendar
 import contextlib
 import datetime
 import fcntl
@@ -988,8 +995,8 @@ def train_of(cmd, conf, pid=None):
     numbers are not guessed at."""
     if not conf or not conf.get("match") or not re.search(conf["match"], cmd):
         return None
-    m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b", cmd)
-    name = m.group(1) if m else ""
+    m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b|/train(\d\w*)/gate", cmd)     # .../train7b/gate7.sh: a gate in halves, without merge-train.py
+    name = (m.group(1) or m.group(2)) if m else ""
     script = re.search(r"[^\s'\"]*train-[\w-]+\.sh\b", cmd)
     script, refused = path(script.group(0)) if script else "", []
     prs = train_args(cmd.split()) or (train_below(pid) if pid else [])
@@ -1608,14 +1615,103 @@ def collect_workers(conf, now):
     out = []
     for w in conf[:MAX_WORKERS]:
         try:
-            with open(path(w["state"]), encoding="utf-8") as h:
-                got = worker_of(json.load(h), now)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            if w.get("lane"):
+                got = worker_of(lane_state(w, now), now)
+            else:
+                with open(path(w["state"]), encoding="utf-8") as h:
+                    got = worker_of(json.load(h), now)
+        except Exception as e:      # whatever is wrong with it, the machine's own report goes on
+            if not isinstance(e, FileNotFoundError):
+                print("board-report: a computer that works for this one is left out: %s" % type(e).__name__, file=sys.stderr)
             continue
         name = plain_name(str(w.get("name") or ""))[:MAX_WORKER_NAME].strip()
         if got and name:
             out.append(dict({"name": name}, **got))
     return out
+
+
+# A job of the lane gives up when the other computer says nothing for this long
+LANE_GONE = 300
+
+
+def lane_jobs(w, places):
+    """What runs in the lane: each process of laptop-lane.py that has a place's
+    lock open. The lock is only looked at: taking it, even for a moment, could
+    turn a job away that starts just then"""
+    pids = [m.group(1) for m in re.finditer(r"^\s*(\d+)\s.*laptop-lane\.py\s", sh(["ps", "-axww", "-o", "pid=,command="]), re.M)]
+    locks, pid, held = os.path.realpath(path(w["locks"])) + "-", "", {}
+    for line in sh(["lsof", "-a", "-Fpn", "-p", ",".join(pids)]).splitlines() if pids else []:
+        if line[:1] == "p":
+            pid = line[1:]
+        elif line.startswith("n" + locks) and line[1 + len(locks):].isdigit():
+            held[int(line[1 + len(locks):])] = pid
+    ages, words, out = programs(list(held.values())), commands(list(held.values())), []
+    for n, pid in sorted(held.items()):
+        if pid not in ages or pid not in words:
+            continue
+        said = words[pid].split()
+        at = next((i for i, t in enumerate(said) if t in WORKER_JOBS), None)
+        # Its result's folder has the job's name; the one inside it is named for the computer
+        folder = said[at + 1].rstrip("/") if at is not None and at + 1 < len(said) else ""
+        name = os.path.basename(os.path.dirname(folder) if os.path.basename(folder) == "laptop" else folder)
+        out.append({"size": "main" if n <= places["main"] else "small", "place": n if n <= places["main"] else n - places["main"],
+                    "what": said[at] if at is not None else "own", "for": name, "age": ages[pid][0]})
+    return out
+
+
+def lane_rows(lane):
+    """How many jobs wait there: (those that may start, those on hold)"""
+    asks = {f[:-4] for f in os.listdir(os.path.join(lane, "asks.d")) if f.endswith(".tsv")} if os.path.isdir(os.path.join(lane, "asks.d")) else set()
+    gone, free, held = lambda n: os.path.exists(os.path.join(lane, "fed", n)), set(), set()
+    with open(os.path.join(lane, "order.tsv"), encoding="utf-8") as h:
+        for line in h:
+            name = line.lstrip("#+").split("\t")[0].strip()
+            # A line of words is a remark and no job
+            if name and not gone(name) and (name in asks or line.count("\t") >= 5):
+                (held if line[0] == "#" else free).add(name)
+    free |= {n for n in asks - free - held if not gone(n)}
+    return (0, len(free | held)) if os.path.exists(os.path.join(lane, "feed.hold")) else (len(free), len(held - free))
+
+
+def lane_state(w, now):
+    """The state of a lane as its files and processes on this machine say it, in
+    the form of a "state" file. Whether the other computer answers is what its
+    own programs last found; no connection is opened here"""
+    now, lane, places = int(now), path(w["lane"]), {k: w["places"].get(k, 0) for k in PLACE_SIZES}
+    jobs = lane_jobs(w, places)
+    # A job looks at the other computer all the time, so while it goes on there was an answer
+    yes, no = max((now - min(j["age"], LANE_GONE) for j in jobs), default=0), 0
+    try:
+        with open(os.path.join(lane, "runs.jsonl"), "rb") as h:
+            h.seek(max(0, os.path.getsize(h.name) - 65536))
+            ends = h.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        ends = []
+    for line in ends:
+        try:
+            e = json.loads(line)
+            t = calendar.timegm(time.strptime(e["ended"], "%Y-%m-%d %H:%M:%SZ"))
+        except (ValueError, TypeError, KeyError):
+            continue        # the first line may be a part of one
+        if t <= now and e.get("end") in (0, 1):
+            yes = max(yes, t)
+        elif t <= now and e.get("end") == 69:
+            no = max(no, t)
+    away = os.path.join(lane, "fed-away-since")
+    if os.path.exists(away):
+        # It stands there for as long as each look finds nothing, and a hold ends the looks
+        hold = os.path.join(lane, "feed.hold")
+        no = max(no, int(os.path.getmtime(hold if os.path.exists(hold) else away)) if os.path.exists(hold) or not lane_fed(lane) else now)
+    if not yes and not no:
+        return None
+    free, held = lane_rows(lane)
+    return {"v": 1, "looked_at": min(now, max(yes, no)) * 1000, "answers": yes >= no, "answered_at": yes * 1000 or None, "places": places,
+            "running": [dict(j, since=(now - j["age"]) * 1000) for j in jobs], "waiting": free, "held": held}
+
+
+def lane_fed(lane):
+    """Whether the program that hands the jobs over is up"""
+    return any(re.search(re.escape(os.path.join(lane, "feed.py")) + r"\s+--keep\s*$", x) for x in sh(["ps", "-axww", "-o", "command="]).splitlines())
 
 
 def worker_of(s, now):
@@ -2100,6 +2196,60 @@ def worker_cases(d, conf):
     return ok
 
 
+def lane_cases(d, conf):
+    """A lane read from its own files and processes"""
+    now, lane, locks = int(time.time()), os.path.join(d, "lane"), os.path.join(d, "lane.lock")
+    for f in ("asks.d", "fed/done"):
+        os.makedirs(os.path.join(lane, f))
+
+    def put(name, text):
+        with open(os.path.join(lane, name), "w") as h:
+            h.write(text)
+    row = lambda name: "\t".join((name, "-", "part", "tree", "0" * 40, "checks")) + "\n"
+    put("order.tsv", "# the order\tsince noon\n" + row("done") + row("next") + "+" + row("quick") + "#" + row("later") + "asked\nno-ask\n")
+    for n in ("asked", "own-ask", "done"):
+        put("asks.d/%s.tsv" % n, row(n))
+    put("asks.d/asked.why", "no")
+    at = lambda s: time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(now - s))
+    end = lambda s, rc: json.dumps({"ended": at(s), "end": rc, "why": "", "out": "/Users/x"}) + "\n"
+    said = lambda: report(dict(conf, cache=os.path.join(d, "cache.json"), workers=[{"name": "Laptop", "lane": lane, "locks": locks, "places": {"main": 2, "small": 3}}]))["workers"]     # the time as a run takes it
+    ago = lambda w, k: round((now * 1000 - w[k]) / 1000)
+    ok = [("a lane that nobody looked at yet is not reported", said() == [])]
+    put("runs.jsonl", 'a part"}\n' + end(900, 69) + end(600, 0) + end(60, 75) + end(400, 1))
+    w = said()[0]
+    ok.append(("a lane answers by its last end with a result, and its rows count without remarks, ended rows and a name with no ask",
+               (w["answers"], ago(w, "looked_at"), ago(w, "answered_at"), w["running"], w["waiting"], w["held"], w["main"], w["small"]) == (True, 400, 400, [], 4, 1, 2, 3)))
+    put("runs.jsonl", end(900, 0) + end(100, 69))
+    w = said()[0]
+    ok.append(("a job that lost it says that it does not answer, and when it did", (w["answers"], ago(w, "looked_at"), ago(w, "answered_at")) == (False, 100, 900)))
+    put("feed.hold", "why")
+    ok.append(("a hold holds every row", [said()[0][k] for k in ("waiting", "held")] == [0, 5]))
+    os.unlink(os.path.join(lane, "feed.hold"))
+    # Two jobs, a main one and a small one, and one that has no place yet
+    prog = os.path.join(d, "laptop-lane.py")
+    with open(prog, "w") as h:
+        h.write("import sys, time\nh = open(sys.argv[-1], 'w') if sys.argv[-1] != '-' else None\ntime.sleep(60)\n")
+    jobs = [subprocess.Popen([sys.executable, prog, "/Users/x/tree", job, out, lock]) for job, out, lock in
+            (("preflight", "/Users/x/fed/train13-join/laptop", locks + "-2"), ("own", "/Users/x/by-hand", locks + "-5"), ("checks", "/Users/x/waits", "-"))]
+    try:
+        for _ in range(50):
+            w = said()[0]
+            if len(w["running"]) == 2:
+                break
+            time.sleep(0.1)
+        ok.append(("what runs there is each process that has a place, by its size, its job and the name of its folder, and never a path",
+                   [(r["size"], r["place"], r["what"], r["for"]) for r in w["running"]] == [("main", 2, "preflight", "train13-join"), ("small", 3, "own", "by-hand")]
+                   and all(0 <= time.time() * 1000 - r["since"] < 60000 for r in w["running"]) and "/Users/" not in json.dumps(w)))
+        ok.append(("while a job goes on it answers, whatever ended before", w["answers"] is True and w["looked_at"] >= (now - 60) * 1000))
+    finally:
+        for p in jobs:
+            p.kill()
+            p.wait()
+    os.unlink(os.path.join(lane, "order.tsv"))
+    ok.append(("a lane with no list is left out, and the report still goes", said() == []))
+    return ok
+
+
 def light_cases(d, conf, work, gone, host, own):
     """The light places: what is read of them, and to which Board it is sent"""
     os.makedirs(d)
@@ -2535,6 +2685,7 @@ def self_test():
         ]
         ok += light_cases(os.path.join(d, "light"), conf, work, gone, host, own)
         ok += worker_cases(os.path.join(d, "workers"), conf)
+        ok += lane_cases(os.path.join(d, "lanes"), conf)
         # One report at a time, and a kick only 10 seconds after the last one
         first = turn(conf, False, 1000)
         ok.append(("while a report is sent, no other is, of either kind", first is not None and turn(conf, False, 1100) is None and turn(conf, True, 1100) is None))
