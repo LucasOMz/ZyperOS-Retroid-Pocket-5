@@ -2104,6 +2104,17 @@ mod tests {
         assert!(writable(fake::ID, size, &key).is_err_and(|e| e.starts_with("Two cards in this computer look the same")));
         fake::card(dir, one, false, true);
         assert!(writable(fake::ID, size, &key).is_err());
+        // Linux: a removable disk that isn't on USB is no card, though it has
+        // the chosen card's own ids
+        #[cfg(target_os = "linux")]
+        {
+            fake::card(dir, one, false, false);
+            let json = fs::read_to_string(dir.join("lsblk.json")).unwrap();
+            for bus in ["null", r#""sata""#] {
+                write(dir.join("lsblk.json"), json.replace(r#""tran":"usb""#, &format!(r#""tran":{bus}"#))).unwrap();
+                assert_eq!(writable(fake::ID, size, &key), Err(FIXED_REFUSED.into()), "{bus}");
+            }
+        }
         // Reader's last check reads the card open too: the list has the card
         // chosen, and the disk has another one's bytes. On Linux a file has no
         // block cache to drop, so the check says nothing of it
