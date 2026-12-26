@@ -107,6 +107,9 @@ typedef struct {
 	 * this game paused (true) or going on (false), said to the other
 	 * handheld's core. NULL for every other core. */
 	void   (*link_pause)(bool);
+	/* The last start was refused because the game's zip is damaged, for the
+	 * launcher's ERROR line (main.c) */
+	bool     zip_damaged;
 } diatom_core;
 
 /* zip.c - launcher libraries arrive zipped, one ROM per archive */
@@ -118,6 +121,10 @@ bool diatom_zip_is(const char *path);
 void diatom_zip_on_progress(void (*fn)(double frac));
 bool diatom_zip_load(const char *path, void **out, size_t *out_len,
                      char *name, size_t name_n);
+/* After a diatom_zip_load that refused its file: whether the file is damaged,
+ * cut short or changed since it was made (its CRC-32), rather than one of a
+ * method this cannot read, or gone */
+bool diatom_zip_damaged(void);
 
 /* core.c */
 bool diatom_core_open(diatom_core *c, const char *path);
@@ -227,6 +234,12 @@ void diatom_vk_frame(void);
 void diatom_vk_idle(void);
 void diatom_vk_end(void);
 bool diatom_vk_booting(void);
+/* Vulkan is being checked or started, or is up with no frame of the core's
+ * yet: a crash now is a failed Vulkan start (crashline.h). Reads two words,
+ * for the crash handler. */
+bool diatom_vk_unproven(void);
+/* Whether this game may draw with Vulkan (RUN novulkan=, --no-vulkan) */
+void diatom_vk_allow(bool on);
 /* The port shows the images the core draws into. False: they were refused,
  * or the core made none, and Vulkan is not tried again this run. */
 bool diatom_vk_shown(void);
@@ -376,6 +389,8 @@ typedef enum {
 	DIATOM_MSG_SETSCREENS, /* set it: `layout`, `swap` = 1 | 0 */
 	DIATOM_MSG_STYLUS,     /* report whether stylus mode is on */
 	DIATOM_MSG_SETSTYLUS,  /* turn it on or off: `on` = 1 | 0 */
+	DIATOM_MSG_SETMENU,    /* RUN's menu= for the game running: `menu`, with
+	                        * no answer */
 	DIATOM_MSG_SETHOTKEYS, /* SELECT's hotkeys: `hotkeys` (sent as `keys=`),
 	 * chord.h's chord_keys_parse form, and `ffspeed`; answered HOTKEYS ok=1|0 */
 	DIATOM_MSG_SETSTICK,   /* the d-pad as the stick: `dmode` (sent as `mode=`)
@@ -549,6 +564,9 @@ typedef struct {
 	 * frame it is paused at and PAUSED. Absent or anything but "1", it runs
 	 * at once, as ever */
 	int  paused;
+	/* RUN novulkan=1: this game's Vulkan start crashed Diatom before
+	 * (crashline.h, draw=vulkan), so it draws with OpenGL ES */
+	int  novulkan;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
