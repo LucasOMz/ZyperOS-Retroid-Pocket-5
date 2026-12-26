@@ -10,6 +10,7 @@
  */
 #include "wifi_menu.h"
 #include "keyhints.h"
+#include "wifinow.h"
 #include "i18n.h"
 
 #include <stdio.h>
