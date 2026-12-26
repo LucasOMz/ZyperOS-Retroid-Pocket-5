@@ -1522,8 +1522,10 @@ struct Unsure;
 
 fn verdict(card: &mut impl crate::writer::Card, lister: Lister, size: u64, key: &str) -> Verdict {
     use std::io::SeekFrom;
-    // On Linux from the card, not from the system's cache of the one before
-    if card.drop_cache().is_err() {
+    // On Linux from the card, not from the system's cache of the one before;
+    // and a table counted in 512-byte sectors, as both systems count it on
+    // a card of 512-byte blocks only
+    if card.drop_cache().is_err() || card.block_size().map_or(true, |b| b != SECTOR) {
         return Verdict::Unsure;
     }
     let way = listed(
@@ -1633,6 +1635,12 @@ type Table = (Option<u32>, Vec<Part>);
 /// neither 0 nor 0x80 in any entry (msdos.c: a volume's boot code there).
 /// Unsure where the two systems' ways aren't both known to be this one
 fn table(read: &mut ReadAt, head: &[u8], size: u64, lister: Lister) -> Result<Option<Table>, Unsure> {
+    // An Apple partition map: its driver map's "ER", or "PM" in sector 1.
+    // macOS lists it with no 0x55AA, or over an MBR when its driver map is
+    // there (IOApplePartitionScheme); Linux on kernels that read it (mac.c)
+    if head.starts_with(b"ER") || head.get(512..514) == Some(b"PM") {
+        return Err(Unsure);
+    }
     if head.len() < 512 || head[510..512] != [0x55, 0xAA] {
         return Ok(None);
     }
@@ -1640,10 +1648,13 @@ fn table(read: &mut ReadAt, head: &[u8], size: u64, lister: Lister) -> Result<Op
     if mbr.iter().any(|e| e.kind == 0xEE) {
         // Linux takes it for a GPT only when the entry starts at sector 1
         // (efi.c, pmbr_part_valid)
-        if !mbr.iter().any(|e| e.kind == 0xEE && e.start == 1) {
+        // macOS reads a second one as an MBR (IOGUIDPartitionScheme)
+        if !mbr.iter().any(|e| e.kind == 0xEE && e.start == 1)
+            || (lister == Lister::Diskutil && mbr.iter().filter(|e| e.kind == 0xEE).count() > 1)
+        {
             return Err(Unsure);
         }
-        return gpt(read, size).map(|parts| Some((None, parts)));
+        return gpt(read, size, lister).map(|parts| Some((None, parts)));
     }
     // macOS checks the flag of the entries in use only
     // (IOFDiskPartitionScheme, isPartitionCorrupt), and what it lists then
@@ -1724,8 +1735,9 @@ fn solaris(read: &mut ReadAt, start: u64, sectors: u64) -> Result<bool, Unsure> 
 /// partition in its first entry, inside the extended one, and the link to
 /// the next in its second, past that partition. Numbered from 5, as both systems
 /// name them. Another chain (more entries, an empty record, a link back or
-/// out, no 0x55AA, more than 64 records, on macOS a flag or a link of
-/// another kind than 0x05): Unsure
+/// out, no 0x55AA, more than 64 records, on macOS a flag, a link of
+/// another kind than 0x05, or an entry of an extended kind with no length,
+/// which it follows by its kind): Unsure
 fn logicals(read: &mut ReadAt, first: u64, len: u64, lister: Lister) -> Result<Vec<Part>, Unsure> {
     let inside = |start: u64, n: u64| start >= first && start + n <= first + len;
     let mut parts = Vec::new();
@@ -1736,7 +1748,8 @@ fn logicals(read: &mut ReadAt, first: u64, len: u64, lister: Lister) -> Result<V
         let data = &e[0];
         if record[510..512] != [0x55, 0xAA] || e[2].len > 0 || e[3].len > 0 || parts.len() == 64
             || data.len == 0 || data.kind == 0 || is_extended(data.kind) || data.start == 0 || !inside(at + data.start, data.len)
-            || (lister == Lister::Diskutil && (!e.iter().filter(|e| in_use(e)).all(flag) || (e[1].len > 0 && e[1].kind != 0x05)))
+            || (lister == Lister::Diskutil
+                && (!e.iter().filter(|e| in_use(e)).all(flag) || (e[1].len > 0 && e[1].kind != 0x05) || e.iter().any(|e| e.len == 0 && is_extended(e.kind))))
         {
             return Err(Unsure);
         }
@@ -1766,9 +1779,10 @@ fn crc32(bytes: &[u8]) -> u32 {
 /// its signature, size and CRC32, that it is where it says, 128-byte
 /// entries and their CRC32. Unsure when it fails one (macOS then lists the
 /// protective entry as a partition, Linux nothing: it reads the copy at the
-/// end only when started with "gpt"), and for an entry out of the usable
-/// sectors or over another one
-fn gpt(read: &mut ReadAt, size: u64) -> Result<Vec<Part>, Unsure> {
+/// end only when started with "gpt"), for an entry out of the usable
+/// sectors or over another one, and on macOS for one a sector long, which
+/// it skips as a placeholder (IOGUIDPartitionScheme) and Linux lists
+fn gpt(read: &mut ReadAt, size: u64, lister: Lister) -> Result<Vec<Part>, Unsure> {
     let h = read(SECTOR, SECTOR as usize)?;
     let long = |b: &[u8], at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
     let word = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
@@ -1792,7 +1806,7 @@ fn gpt(read: &mut ReadAt, size: u64) -> Result<Vec<Part>, Unsure> {
     // An entry of no kind is unused, and neither system lists it
     for (i, e) in listed.chunks_exact(each).take(count).enumerate().filter(|(_, e)| e[..16].iter().any(|&b| b != 0)) {
         let (start, end) = (long(e, 32), long(e, 40));
-        if start < first || end > last || end < start {
+        if start < first || end > last || end < start || (lister == Lister::Diskutil && end == start) {
             return Err(Unsure);
         }
         parts.push(Part { start: start * SECTOR, len: (end - start + 1) * SECTOR, number: i as u32 + 1, guid: Some(e[16..32].try_into().unwrap()), extended: false });
@@ -3021,6 +3035,21 @@ mod tests {
         unsure(&card, &[(Lister::Diskutil, "2097152// 491520// 130560// 130560//"), (Lister::Lsblk, linux)]);
     }
 
+    /// A logical record's link of an extended kind with no length, in its
+    /// second entry or a later one: macOS follows it by its kind
+    /// (IOFDiskPartitionScheme), Linux ends the chain there
+    #[test]
+    fn a_logical_link_of_no_length_says_nothing_on_macos() {
+        let linux = "2097152// 491520/5ca1ab1e-01/ 1024/5ca1ab1e-02/ 130560/5ca1ab1e-05/";
+        for links in [[(0, 0x05, 512, 0), (0, 0, 0, 0)], [(0, 0, 0, 0), (0, 0x05, 512, 0)]] {
+            let mut card = extended();
+            put_mbr(&mut card, 1024, &[(0, 0x83, 1, 255), links[0], links[1]]);
+            put_mbr(&mut card, 1536, &[(0, 0x83, 1, 255)]);
+            unsure(&card, &[(Lister::Diskutil, "2097152// 491520// 130560// 130560//")]);
+            assert_eq!(judged(&card, 1 << 21, Lister::Lsblk, linux), Verdict::Same, "{links:?}");
+        }
+    }
+
     #[test]
     fn more_than_64_logical_records_say_nothing() {
         let chain = |records: u32| {
@@ -3152,6 +3181,89 @@ mod tests {
     fn a_gpt_entry_out_of_the_usable_sectors_says_nothing() {
         let card = gpt_card(1, 128, &[(64, 5000)]);
         unsure(&card, &[(Lister::Diskutil, "2097152//"), (Lister::Lsblk, "")]);
+    }
+
+    /// A second protective entry: macOS then lists the MBR's entries, not
+    /// the GPT (IOGUIDPartitionScheme), Linux the GPT behind the first one
+    #[test]
+    fn two_protective_entries_say_nothing_on_macos() {
+        let mut card = gpt_card(1, 128, &[(64, 1000)]);
+        put_mbr(&mut card, 0, &[(0, 0xEE, 1, 4095), (0, 0xEE, 2, 1)]);
+        unsure(&card, &[(Lister::Diskutil, "2097152// 2096640// 512//")]);
+        assert_eq!(judged(&card, 1 << 21, Lister::Lsblk, "2097152// 479744/01010101-0101-0101-0101-010101010101/"), Verdict::Same);
+    }
+
+    /// A GPT entry one sector long: macOS skips it as a placeholder
+    /// (IOGUIDPartitionScheme), Linux lists it
+    #[test]
+    fn a_gpt_entry_one_sector_long_says_nothing_on_macos() {
+        let card = gpt_card(1, 128, &[(64, 1000), (2000, 2000)]);
+        unsure(&card, &[(Lister::Diskutil, "2097152// 479744/01010101-0101-0101-0101-010101010101/")]);
+        let linux = "2097152// 479744/01010101-0101-0101-0101-010101010101/ 512/02020202-0202-0202-0202-020202020202/";
+        assert_eq!(judged(&card, 1 << 21, Lister::Lsblk, linux), Verdict::Same);
+    }
+
+    /// An Apple partition map, with its driver map or not, and with an MBR
+    /// in the same sector or not: macOS lists the map when it has no 0x55AA
+    /// or its driver map outscores the MBR (IOApplePartitionScheme), Linux
+    /// on kernels that read it (mac.c)
+    #[test]
+    fn an_apple_partition_map_says_nothing() {
+        let keys = [(Lister::Diskutil, "2097152// 32256// 2064896//"), (Lister::Lsblk, "2097152// 32256// 2064896//")];
+        let mut apm = vec![0u8; 1 << 21];
+        apm[..2].copy_from_slice(b"ER");
+        apm[512..514].copy_from_slice(b"PM");
+        unsure(&apm, &keys);
+        put_mbr(&mut apm, 0, &[(0, 0xAF, 64, 4032)]);
+        unsure(&apm, &keys);
+        let mut map = vec![0u8; 1 << 21];
+        map[512..514].copy_from_slice(b"PM");
+        unsure(&map, &keys);
+        // A driver map of 2048-byte blocks, its map in the next one, with an
+        // MBR, as hybrid disc images have
+        let mut hybrid = vec![0u8; 1 << 21];
+        hybrid[..4].copy_from_slice(&[b'E', b'R', 0x08, 0x00]);
+        hybrid[2048..2050].copy_from_slice(b"PM");
+        put_mbr(&mut hybrid, 0, &[(0, 0xAF, 64, 4032)]);
+        unsure(&hybrid, &keys);
+    }
+
+    /// A partition in the card's last sector: Linux reads no Solaris label
+    /// past the card for its kind 0x82, and both read its volume inside it
+    #[test]
+    fn a_partition_in_the_last_sector_is_read_inside_the_card() {
+        let mut card = base_mbr();
+        put_mbr(&mut card, 0, &[(0, 0x0C, 64, 960), (0, 0x83, 1024, 3071), (0, 0x82, 4095, 1)]);
+        let linux = "2097152// 491520/5ca1ab1e-01/ 1572352/5ca1ab1e-02/ 512/5ca1ab1e-03/";
+        assert_eq!(judged(&card, 1 << 21, Lister::Lsblk, linux), Verdict::Same);
+        assert_eq!(judged(&card, 1 << 21, Lister::Diskutil, "2097152// 491520// 1572352// 512//"), Verdict::Same);
+    }
+
+    /// A disk of 4096-byte blocks: Linux counts its table's sectors in them
+    /// (msdos.c, efi.c), and this reads them as 512 bytes. And one whose
+    /// block size can't be asked
+    #[test]
+    fn a_disk_of_other_blocks_says_nothing() {
+        struct Blocks<'a>(std::io::Cursor<&'a [u8]>, Option<u64>);
+        impl std::io::Read for Blocks<'_> {
+            fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.0.read(b) }
+        }
+        impl std::io::Write for Blocks<'_> {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> { Err(std::io::Error::other("written")) }
+            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+        }
+        impl std::io::Seek for Blocks<'_> {
+            fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> { self.0.seek(to) }
+        }
+        impl crate::writer::Card for Blocks<'_> {
+            fn sync(&mut self) -> std::io::Result<()> { Ok(()) }
+            fn block_size(&mut self) -> std::io::Result<u64> { self.1.ok_or_else(|| std::io::Error::other("no size")) }
+        }
+        let (stock, linux) = (&listed_cards()[0].1, listed_cards()[0].3);
+        assert_eq!(verdict(&mut Blocks(std::io::Cursor::new(&stock[..]), Some(512)), Lister::Lsblk, stock.len() as u64, linux), Verdict::Same);
+        for blocks in [Some(4096), None] {
+            assert_eq!(verdict(&mut Blocks(std::io::Cursor::new(&stock[..]), blocks), Lister::Lsblk, stock.len() as u64, linux), Verdict::Unsure, "{blocks:?}");
+        }
     }
 
     #[test]
