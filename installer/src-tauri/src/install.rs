@@ -773,6 +773,63 @@ mod tests {
         assert!(child.wait().unwrap().success());
     }
 
+    /// The helper as the window runs it (run_helper): through pkexec, with
+    /// the card and the write on its command line, its lines read as they
+    /// come, and its stdin kept, so Cancel (stop_helper) closes it and the
+    /// helper stops. Run again as a child with a pkexec of its own first on
+    /// its PATH, which says one line of progress and then waits up to 20
+    /// seconds for its stdin to close; or exits as pkexec does when the
+    /// password is dismissed
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_helper_hears_cancel_through_pkexec() {
+        use std::os::unix::fs::PermissionsExt;
+        const NAME: &str = "install::tests::the_helper_hears_cancel_through_pkexec";
+        let Ok(dir) = std::env::var("ZYPEROS_FAKE_PKEXEC") else {
+            let dir = std::env::temp_dir().join(format!("zyperos-fake-pkexec-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let pkexec = format!(
+                "#!/bin/sh\necho \"$*\" > '{d}/asked'\n[ -e '{d}/dismissed' ] && exit 126\necho writing 1 4\ntimeout 20 head -n 1 > /dev/null\nif [ $? = 124 ]; then echo 'error my stdin was never closed'; else echo error cancelled; fi\n",
+                d = dir.display()
+            );
+            std::fs::write(dir.join("pkexec"), pkexec).unwrap();
+            std::fs::set_permissions(dir.join("pkexec"), std::fs::Permissions::from_mode(0o755)).unwrap();
+            let child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--nocapture"])
+                .env("PATH", format!("{}:/bin:/usr/bin", dir.display()))
+                .env("ZYPEROS_FAKE_PKEXEC", &dir)
+                .output()
+                .unwrap();
+            let _ = std::fs::remove_dir_all(&dir);
+            let out = format!("{}{}", String::from_utf8_lossy(&child.stdout), String::from_utf8_lossy(&child.stderr));
+            assert!(child.status.success() && out.contains("1 passed"), "{out}");
+            return;
+        };
+        let dir = Path::new(&dir);
+        fn run(cancel: &AtomicBool, progress: &mut dyn FnMut(Progress)) -> Result<(), String> {
+            let closed = crate::closed::Fetched::default();
+            run_helper("/dev/sdc", Action::Fresh, Path::new("/tmp/ZyperOS.img.xz"), 64, "", &closed, None, None, None, &[], progress, cancel)
+        }
+        // Cancel while it writes: its stdin was kept, and closing it stops it
+        let mut lines = 0;
+        let result = run(&AtomicBool::new(false), &mut |p| {
+            assert!(matches!(p, Progress::Writing { done: 1, total: 4 }));
+            assert!(HELPER_STDIN.lock().unwrap().is_some(), "the helper's stdin was not kept for Cancel");
+            lines += 1;
+            stop_helper();
+        });
+        assert_eq!((result, lines), (Err("cancelled".to_string()), 1));
+        let asked = std::fs::read_to_string(dir.join("asked")).unwrap();
+        let me = std::env::current_exe().unwrap();
+        assert!(asked.starts_with(&format!("{} --write fresh /dev/sdc /tmp/ZyperOS.img.xz 64 {NO_KEY} ", me.display())), "{asked}");
+        // Cancel before the helper started: its stdin closed at once
+        assert_eq!(run(&AtomicBool::new(true), &mut |_| {}), Err("cancelled".to_string()));
+        // The password dismissed: pkexec's 126, with no line from the helper
+        std::fs::write(dir.join("dismissed"), "").unwrap();
+        let dismissed = run(&AtomicBool::new(false), &mut |_| {});
+        assert_eq!(dismissed, Err("The card wasn't opened: the password was cancelled or not accepted.".to_string()));
+    }
+
     /// The card chosen, in its reader all along, but one the list says must
     /// not be written (locked, fixed, a Flash Drive, or with a twin in
     /// another reader): refused before it is opened, and left as it was,

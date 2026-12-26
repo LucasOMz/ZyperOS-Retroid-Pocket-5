@@ -1924,6 +1924,129 @@ mod tests {
         assert_eq!(writable_after(|| Ok(()), || vec![mine.clone()], "disk4", 64, "mine"), Ok(()));
     }
 
+    /// The checks before a write as they run (still, writable): they ask the
+    /// system's own tools, and on Linux only once udev has settled. Run again
+    /// as a child with a diskutil, or a udevadm and an lsblk, of its own first
+    /// on its PATH; the test changes their answers through the files they read
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn the_checks_ask_the_system() {
+        use std::os::unix::fs::PermissionsExt;
+        const NAME: &str = "cards::tests::the_checks_ask_the_system";
+        let Ok(dir) = std::env::var("ZYPEROS_FAKE_DISKS") else {
+            let dir = std::env::temp_dir().join(format!("zyperos-fake-disks-{}", std::process::id()));
+            create_dir_all(&dir).unwrap();
+            for (tool, body) in fake::tools(&dir) {
+                let script = format!("#!/bin/sh\necho \"$*\" >> '{}/{tool}.asked'\n{body}\n", dir.display());
+                write(dir.join(tool), script).unwrap();
+                fs::set_permissions(dir.join(tool), fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            let child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--nocapture"])
+                .env("PATH", format!("{}:/bin", dir.display()))
+                .env("ZYPEROS_FAKE_DISKS", &dir)
+                .output()
+                .unwrap();
+            let _ = fs::remove_dir_all(&dir);
+            let out = format!("{}{}", String::from_utf8_lossy(&child.stdout), String::from_utf8_lossy(&child.stderr));
+            assert!(child.status.success() && out.contains("1 passed"), "{out}");
+            return;
+        };
+        let dir = Path::new(&dir);
+        let size = 62_534_975_488;
+        let (one, other) = fake::VOLUMES;
+        let key = fake::key(one);
+        let changed = format!("{CHANGED} Nothing was written.");
+        fake::card(dir, one, false, false);
+        // The card chosen, as the system lists it
+        assert_eq!(still(fake::ID, size, &key), Ok(()));
+        assert_eq!(writable(fake::ID, size, &key), Ok(()));
+        // Another size, or a disk that isn't there
+        assert_eq!(still(fake::ID, size + 512, &key), Err(changed.clone()));
+        assert!(writable(fake::ID, size + 512, &key).is_err());
+        assert_eq!(still(fake::GONE, size, &key), Err(changed.clone()));
+        assert!(writable(fake::GONE, size, &key).is_err());
+        // Another card in that reader, with other ids
+        fake::card(dir, other, false, false);
+        assert_eq!(still(fake::ID, size, &key), Err(changed.clone()));
+        assert_eq!(writable(fake::ID, size, &key), Err(CHANGED.into()));
+        // A twin of it in another reader, or its lock switch down
+        fake::card(dir, one, true, false);
+        assert!(writable(fake::ID, size, &key).is_err_and(|e| e.starts_with("Two cards in this computer look the same")));
+        fake::card(dir, one, false, true);
+        assert!(writable(fake::ID, size, &key).is_err());
+        // Linux: until udev has settled, nothing is written and lsblk isn't asked
+        #[cfg(target_os = "linux")]
+        {
+            fake::card(dir, one, false, false);
+            write(dir.join("settle"), "1").unwrap();
+            let asked = |tool: &str| fs::read_to_string(dir.join(format!("{tool}.asked"))).unwrap_or_default();
+            let lsblk = asked("lsblk").lines().count();
+            let busy = "This computer is still reading the cards in it. Try again in a moment. Nothing was written.";
+            assert_eq!(still(fake::ID, size, &key), Err(busy.into()));
+            assert_eq!(writable(fake::ID, size, &key), Err(busy.into()));
+            assert_eq!(asked("lsblk").lines().count(), lsblk, "lsblk was asked before udev settled");
+            assert!(asked("udevadm").lines().all(|l| l.starts_with("settle")));
+        }
+    }
+
+    /// the_checks_ask_the_system's diskutil, and the card it lists
+    #[cfg(target_os = "macos")]
+    mod fake {
+        use std::path::Path;
+        pub const ID: &str = "disk5";
+        pub const GONE: &str = "disk9";
+        pub const VOLUMES: (&str, &str) = ("8CEFC36F-DE1E-324B-9431-C6141CEAF6EE", "E20D30D3-723B-35BA-AAD0-2CB0459B008A");
+        pub fn key(volume: &str) -> String {
+            format!("62534975488// 62533926912//{volume}")
+        }
+        pub fn tools(dir: &Path) -> Vec<(&'static str, String)> {
+            let d = dir.display();
+            let answers = format!(
+                "case \"$*\" in\n\"list -plist\"|\"list -plist disk5\") cat '{d}/list.plist' ;;\n\"info -plist /\") cat '{d}/root.plist' ;;\n\"info -plist disk5\"|\"info -plist disk6\") cat '{d}/card.plist' ;;\n*) exit 1 ;;\nesac"
+            );
+            vec![("diskutil", answers)]
+        }
+        pub fn card(dir: &Path, volume: &str, twin: bool, locked: bool) {
+            let plist = |body: String| format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>{body}</dict></plist>\n");
+            let disk = |id: &str| format!(
+                "<dict><key>DeviceIdentifier</key><string>{id}</string><key>Size</key><integer>62534975488</integer><key>Partitions</key><array><dict><key>DeviceIdentifier</key><string>{id}s1</string><key>Size</key><integer>62533926912</integer><key>VolumeName</key><string>NO NAME</string><key>VolumeUUID</key><string>{volume}</string></dict></array></dict>"
+            );
+            let system = "<dict><key>DeviceIdentifier</key><string>disk0</string><key>Size</key><integer>500107862016</integer></dict>";
+            let disks = [system.to_string(), disk("disk5"), if twin { disk("disk6") } else { String::new() }].concat();
+            std::fs::write(dir.join("list.plist"), plist(format!("<key>AllDisksAndPartitions</key><array>{disks}</array>"))).unwrap();
+            std::fs::write(dir.join("root.plist"), plist("<key>ParentWholeDisk</key><string>disk0</string>".into())).unwrap();
+            let writable = if locked { "<false/>" } else { "<true/>" };
+            std::fs::write(dir.join("card.plist"), plist(format!(
+                "<key>RemovableMedia</key><true/><key>VirtualOrPhysical</key><string>Physical</string><key>BusProtocol</key><string>USB</string><key>TotalSize</key><integer>62534975488</integer><key>MediaName</key><string>SD Card Reader</string><key>IORegistryEntryName</key><string>SD Card Reader Media</string><key>WritableMedia</key>{writable}"
+            ))).unwrap();
+        }
+    }
+
+    /// the_checks_ask_the_system's udevadm and lsblk, and the card lsblk lists
+    #[cfg(target_os = "linux")]
+    mod fake {
+        use std::path::Path;
+        pub const ID: &str = "/dev/sdc";
+        pub const GONE: &str = "/dev/sdx";
+        pub const VOLUMES: (&str, &str) = ("6B2F-F6A9", "8B22-15FB");
+        pub fn key(volume: &str) -> String {
+            format!("62534975488// 62533926912/5ca1ab1e-01/{volume}")
+        }
+        pub fn tools(dir: &Path) -> Vec<(&'static str, String)> {
+            let d = dir.display();
+            vec![("udevadm", format!("exit $(cat '{d}/settle')")), ("lsblk", format!("cat '{d}/lsblk.json'"))]
+        }
+        pub fn card(dir: &Path, volume: &str, twin: bool, locked: bool) {
+            let disk = |name: &str| format!(
+                r#"{{"name":"{name}","path":"/dev/{name}","size":62534975488,"rm":true,"tran":"usb","ro":{locked},"type":"disk","vendor":"Generic-","model":"SD/MMC","label":null,"fstype":null,"mountpoint":null,"mountpoints":[null],"uuid":null,"partuuid":null,"children":[{{"name":"{name}1","path":"/dev/{name}1","size":62533926912,"rm":true,"tran":null,"ro":{locked},"type":"part","vendor":null,"model":null,"label":"NO NAME","fstype":"exfat","mountpoint":null,"mountpoints":[null],"uuid":"{volume}","partuuid":"5ca1ab1e-01"}}]}}"#
+            );
+            let disks = if twin { format!("{},{}", disk("sdc"), disk("sdd")) } else { disk("sdc") };
+            std::fs::write(dir.join("lsblk.json"), format!(r#"{{"blockdevices":[{disks}]}}"#)).unwrap();
+            std::fs::write(dir.join("settle"), "0").unwrap();
+        }
+    }
+
     /// The stock card read, known by its ids; one whose ids couldn't be read
     /// yet is known by its reader while it is in, with no board taken from
     /// it, and read again
