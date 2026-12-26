@@ -3403,6 +3403,24 @@ mod tests {
         assert_eq!(still_read(&mut card, lister, size, &key), Ok(()));
     }
 
+    /// The card open on a real Linux block device, as the helper has it: its
+    /// cache dropped and its block size asked of the kernel, then read as
+    /// the key. Run as root on a loop device: `CARD_FILE=/dev/loop0
+    /// CARD_KEY=... cargo test card_device -- --ignored --nocapture`.
+    /// Prints what it found.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn card_device() {
+        use crate::writer::Card;
+        let var = |name| std::env::var(name).expect(name);
+        let mut card = crate::device::DeviceCard::of_file(std::fs::File::open(var("CARD_FILE")).unwrap());
+        let size = std::io::Seek::seek(&mut card, std::io::SeekFrom::End(0)).unwrap();
+        println!("card cache {:?}", card.drop_cache().map_err(|e| e.to_string()));
+        println!("card blocks {:?}", card.block_size().map_err(|e| e.to_string()));
+        println!("card verdict {:?}", verdict(&mut card, Lister::Lsblk, size, &var("CARD_KEY")));
+    }
+
     /// What this computer's cards are, printed: `cargo test print_cards --
     /// --ignored --nocapture`. Reads only.
     #[test]
