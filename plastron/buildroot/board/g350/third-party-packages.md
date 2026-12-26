@@ -30,6 +30,7 @@ the boot loader and the closed parts.
 | expat (32-bit) | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | ffmpeg | 6.1.5 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
 | fluidsynth | 2.4.7 | LGPL-2.1+ | https://github.com/FluidSynth/fluidsynth/archive/v2.4.7 |
+| fna3d | 22.03 | Zlib (FNA3D, MojoShader), Apache-2.0 or MIT (Vulkan-Headers) | https://github.com/FNA-XNA/FNA3D/archive/22.03 |
 | fontconfig | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | fontconfig (32-bit) | 2.17.1 | fontconfig license | https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1 |
 | freetype | 2.14.3 | FTL or GPL-2.0+ | https://download.savannah.gnu.org/releases/freetype |
