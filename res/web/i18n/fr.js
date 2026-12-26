@@ -15,6 +15,8 @@ window.ZYPEROS_STRINGS = {
   "play.old_browser": "Ce navigateur est trop ancien pour afficher le jeu. Mettez-le à jour ou ouvrez cette page dans un autre navigateur.",
   "play.picture_off": "Sans image",
   "play.dpad": "Croix",
+  "play.keys.show": "Touches",
+  "play.keys.off": "Cliquez ici pour jouer au clavier",
   "play.key.arrows": "Flèches",
   "play.key.shift": "Maj",
   "play.key.enter": "Entrée",

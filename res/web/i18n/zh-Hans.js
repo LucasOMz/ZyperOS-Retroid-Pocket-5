@@ -15,6 +15,8 @@ window.ZYPEROS_STRINGS = {
   "play.old_browser": "此应用版本过旧，无法显示游戏。请更新后再试，或用其他应用打开此页面。",
   "play.picture_off": "关闭画面",
   "play.dpad": "方向键",
+  "play.keys.show": "键位",
+  "play.keys.off": "点这里用键盘操作",
   "play.key.arrows": "键盘方向键",
   "play.key.shift": "Shift",
   "play.key.enter": "回车",
