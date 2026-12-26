@@ -999,7 +999,7 @@ def train_of(cmd, conf, pid=None):
     numbers are not guessed at."""
     if not conf or not conf.get("match") or not re.search(conf["match"], cmd):
         return None
-    m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b|/train(\d\w*)/gate", cmd)     # .../train7b/gate7.sh: a gate in halves, without merge-train.py
+    m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b|/(?:train-?|gate)(\d\w*)/gate", cmd)     # .../train7b/gate7.sh, .../gate10/gate10.sh: a gate in halves, without merge-train.py
     name = (m.group(1) or m.group(2)) if m else ""
     script = re.search(r"[^\s'\"]*train-[\w-]+\.sh\b", cmd)
     script, refused = path(script.group(0)) if script else "", []
@@ -2692,6 +2692,8 @@ def self_test():
             ("not from an option's number", train_of("python3 -u tools/merge-train.py --merge --small 8 $(cat \"$1/train-g.prs\") sh /x/release-112/y", conf["trains"]) == {"name": "g", "prs": [1101, 1102]}),
             ("or from its own list", train_of("sh /x/train-g.sh", conf["trains"]) == {"name": "g", "prs": [1101, 1102]}),
             ("or from its name", train_of("bash /x/train-1009-1005-run.sh", conf["trains"]) == {"name": "1009-1005", "prs": [1009, 1005]}),
+            ("a gate in halves is a train by its folder's number, in each way that such a folder is named",
+             [(train_of("bash /x/%s/gate.sh mac" % f, {"match": r"/gate\.sh mac"}) or {}).get("name") for f in ("train7b", "train-11", "gate10", "gates", "investigate10")] == ["7b", "11", "10", "", ""]),
             ("and none when nothing says", train_of("sh /x/train-e.sh", conf["trains"]) == {"name": "e", "prs": []}),
             ("a train's numbers come after its options too", train_of("python3 tools/merge-train.py --merge --no-bisect --small 14 --name train-113-x 1220 995", conf["trains"])["prs"] == [1220, 995]),
             ("or from its script, where it writes them out", train_of("bash %s/own/train-s1.sh" % d, conf["trains"]) == {"name": "s1", "prs": [1134, 1094]}),
