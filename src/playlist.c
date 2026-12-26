@@ -223,7 +223,6 @@ static bool room(pl_list *l)
 	return true;
 }
 
-/* At the end: what was kept after the last song is before this one now */
 /* ---- the songs by their paths ---------------------------------------------- */
 
 static unsigned path_hash(const char *s)
@@ -284,6 +283,7 @@ int pl_index_find(const pl_index *x, const pl_list *l, const char *song)
 	return -1;
 }
 
+/* At the end: what was kept after the last song is before this one now */
 static bool push(pl_list *l, const char *song)
 {
 	if (!room(l)) return false;
