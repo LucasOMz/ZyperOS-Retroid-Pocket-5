@@ -3,7 +3,7 @@
 # are src/bt_menu.c's. "Bluetooth" itself, the panel's heading, is a name.
 
 [bt.turning_on]
-note = A wait panel under the heading "Bluetooth", after A on the toggle row
+note = The line under the list while Bluetooth turns on or off, after A on the toggle row
 en = Turning on...
 zh-Hans = 正在开启…
 es = Activando...
@@ -16,7 +16,7 @@ vi = Đang bật...
 ko = 켜는 중...
 
 [bt.turning_off]
-note = A wait panel under the heading "Bluetooth", after A on the toggle row
+note = The line under the list while Bluetooth turns on or off, after A on the toggle row
 en = Turning off...
 zh-Hans = 正在关闭…
 es = Desactivando...
@@ -40,6 +40,19 @@ ja = Bluetooth を起動できませんでした
 it = Il Bluetooth non si è attivato
 vi = Bluetooth không khởi động được
 ko = Bluetooth를 켜지 못했습니다
+
+[bt.not_off]
+note = The note under the list when Bluetooth was switched off and it did not go off. As bt.not_up
+en = Bluetooth did not turn off
+zh-Hans = 蓝牙未能关闭
+es = Bluetooth no se desactivó
+pt-BR = O Bluetooth não desligou
+fr = Le Bluetooth ne s'est pas désactivé
+de = Bluetooth ist nicht ausgeschaltet
+ja = Bluetooth をオフにできませんでした
+it = Il Bluetooth non si è disattivato
+vi = Bluetooth không tắt được
+ko = Bluetooth를 끄지 못했습니다
 
 [bt.on]
 note = The note under the list after Bluetooth is switched on
@@ -68,7 +81,7 @@ vi = Đã tắt
 ko = 꺼짐
 
 [bt.disconnecting]
-note = A wait panel: a headset being disconnected
+note = The line under the list meanwhile: a headset being disconnected
 en = Disconnecting...
 zh-Hans = 正在断开…
 es = Desconectando...
@@ -94,7 +107,7 @@ vi = Đã ngắt kết nối
 ko = 연결 해제됨
 
 [bt.pairing]
-note = A wait panel: a new headset being paired
+note = The line under the list meanwhile: a new headset being paired
 en = Pairing...
 zh-Hans = 正在配对…
 es = Emparejando...
@@ -107,7 +120,7 @@ vi = Đang ghép nối...
 ko = 페어링 중...
 
 [bt.connecting]
-note = A wait panel: a headset being connected
+note = The line under the list meanwhile: a headset being connected
 en = Connecting...
 zh-Hans = 正在连接…
 es = Conectando...
@@ -146,7 +159,7 @@ vi = Đã kết nối
 ko = 연결됨
 
 [bt.forgetting]
-note = A wait panel: a paired headset being forgotten (unpaired), with X
+note = The line under the list meanwhile: a paired headset being forgotten (unpaired), with X
 en = Forgetting...
 zh-Hans = 正在忘记设备…
 es = Olvidando...

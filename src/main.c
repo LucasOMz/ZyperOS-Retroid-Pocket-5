@@ -50,6 +50,7 @@
 #include "nowplaying_looks.h"
 #include "nowplaying_screen.h"
 #include "bt.h"
+#include "btjob.h"
 #include "btvol.h"
 #include "bt_menu.h"
 #include "db.h"
@@ -119,6 +120,7 @@
 #include "keyboard.h"
 #include "logpack.h"
 #include "wifi.h"
+#include "wifinow.h"
 #include "audioout.h"
 #include "uisound.h"
 #include "menu_pick.h"
@@ -4233,7 +4235,6 @@ static void on_quick(int what, const char *path)
 	}
 }
 
-static unsigned g_wifi_asked_at;   /* when menu_wifi last forked, plat_now_ms */
 
 /* ---------- the status corner ---------------------------------------------- */
 
@@ -4431,26 +4432,21 @@ static unsigned status_blink(status_marks *m)
 }
 
 /* Wi-Fi's signal in steps, from `wpa_cli signal_poll`, every two seconds
- * while connected, as the state is. A second fork, my call: neither
- * kernel fills /proc/net/wireless, which would have cost none (cfg80211's
- * wireless extensions are off in plastron's Pixel 2 config and unset in the
- * Brick's). Not on a frame that menu_wifi has just forked on, so the two
- * forks never stack into one 60 ms frame; and, as the state, not asked while
- * the shelf moves (the caller's). A driver that cannot say shows full: a
- * connection is true, a guess at its strength is not. */
+ * while connected, with the state (src/wifinow.h). By a program, my call:
+ * neither kernel fills /proc/net/wireless (cfg80211's wireless extensions are
+ * off in plastron's Pixel 2 config and unset in the Brick's). As the state,
+ * not asked while the shelf moves (the caller's). A driver that cannot say
+ * shows full: a connection is true, a guess at its strength is not. */
 static int status_signal(void)
 {
-	static unsigned next;
+	static unsigned count;
 	static int steps = STATUS_WIFI_FULL;
-	unsigned now = plat_now_ms();
+	const wifi_held *w = wifi_look();
+	int dbm;
 
-	if ((next == 0 || (int)(now - next) >= 0) && now - g_wifi_asked_at >= 500) {
-		char out[512];
-		int dbm;
-
-		next = now + 2000;
-		steps = wifi_signal_poll(out, sizeof out) && status_rssi_dbm(out, &dbm)
-		      ? status_wifi_steps(dbm) : STATUS_WIFI_FULL;
+	if (w->count != count) {
+		count = w->count;
+		steps = status_rssi_dbm(w->signal, &dbm) ? status_wifi_steps(dbm) : STATUS_WIFI_FULL;
 	}
 	return steps;
 }
@@ -5244,21 +5240,15 @@ char g_scraper_val[32];
  *
  * The cache existed and said why; the two rows below it defeated it. So the
  * cache moves out here where it covers all of them, and nothing calls
- * wifi_status directly from a per-frame path again. */
+ * wifi_status directly from a per-frame path again. Since then the fork's
+ * child is not waited for either (src/wifinow.h): the answer is read a frame
+ * or two after it was asked for. */
 wifi_state menu_wifi(char *ssid, int cap)
 {
-	static unsigned   next;
-	static wifi_state st = WIFI_OFF;
-	static char       name[WIFI_SSID_MAX];
-	unsigned now = plat_now_ms();
+	const wifi_held *w = wifi_look();
 
-	if (next == 0 || now >= next) {
-		st = wifi_status(name, sizeof name, NULL, 0);
-		next = now + 2000;
-		g_wifi_asked_at = now;
-	}
-	if (ssid && cap) snprintf(ssid, (size_t)cap, "%s", name);
-	return st;
+	if (ssid && cap) snprintf(ssid, (size_t)cap, "%s", w->ssid);
+	return w->state;
 }
 
 /* The routes, as /proc/net/route lists them, for the two below: the
@@ -5322,6 +5312,17 @@ bool net_via_phone(void)
 		at = now ? now : 1;
 	}
 	return via;
+}
+
+/* A way out that is not Wi-Fi's: a phone's tethering, a wired adapter. Wi-Fi's
+ * own route can still stand in the table a moment after a drop, so it is left
+ * out. The table read at each call. */
+bool net_beside_wifi(void)
+{
+	char route[4096];
+
+	route_table(route, sizeof route);
+	return phonelink_way_beside(route, "wlan0");
 }
 
 /* The cable as File Transfer's way, MENU's row and the screen it opens
@@ -7709,6 +7710,8 @@ int main(int argc, char *argv[])
 	if (argc > 1 && !strcmp(argv[1], MP4_FOLLOW_ARG)) return mp4_follow_main();
 	/* The kernel's log into the start's log, from launch.sh (src/kfollow.h) */
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
+	/* Bluetooth's slow work, beside the launcher (src/btjob.h) */
+	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) return btjob_main(argc, argv, bt_work, bt_work_limit);
 	if (argc > 1 && !strcmp(argv[1], STATS_PORT_PLAYED_ARG)) return port_played_main();
 	if (argc > 1 && !strcmp(argv[1], ALSA_TRY_ARG)) return alsa_try_main(argc, argv);
 	/* The launcher before this one crashed: its record made a report, as a

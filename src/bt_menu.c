@@ -23,6 +23,8 @@ static const char *legend(const char *a, const char *y, const char *x)
 const char *bt_menu_footer(const bt_ui *u)
 {
 	if (!u) return "";
+	/* While a job runs no button here does anything but leave */
+	if (u->busy) return u->busy;
 	if (u->note[0]) return u->note;
 	/* No adapter means the stack was never started, which only launch.sh can
 	 * do and only at boot. A toggle is still worth offering - it saves the

@@ -565,6 +565,7 @@ void theme_changed(app *a);
 void boot_theme_changed(void);
 bool net_internet(bool *metered);
 bool net_via_phone(void);
+bool net_beside_wifi(void);
 extern bool g_clock24;
 extern bool g_song_popup;
 /* --status, for a shot: what the corner shows in place of the device's

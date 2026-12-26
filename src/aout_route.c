@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "bgm.h"
+#include "bt_run.h"
 #include "btvol.h"
 #include "db.h"
 #include "eq.h"
@@ -11,6 +12,7 @@
 #include "pcm_share.h"
 #include "platform.h"
 #include "uisound.h"
+#include "wifinow.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -500,7 +502,7 @@ void ui_sounds_follow(void)
 	sound_clocks_follow();
 }
 
-void aout_apply(bool force)
+static void aout_apply_now(bool force)
 {
 	static char  link_seen[32];
 	aout_state  s    = aout_now();
@@ -556,6 +558,13 @@ void aout_apply(bool force)
 	eq_tell(&s, diatom_dev, mp4 ? out : "");
 	bt_volume_follow(out, fresh);
 	ui_sounds_route(&s, ours && diatom_let_go(out));
+}
+
+void aout_apply(bool force)
+{
+	wifi_look_tend();   /* here as each loop comes by: a game's asks for no Wi-Fi */
+	bt_follow();   /* before the state is read: a headset's job may have ended */
+	aout_apply_now(force);
 }
 
 /* The hook mp4c calls just before a PLAY or RESUME, so the track starts on

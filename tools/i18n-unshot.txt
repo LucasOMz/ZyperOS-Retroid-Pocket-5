@@ -29,6 +29,7 @@ books.finished
 # bt: no shot draws it yet
 bt.turning_on
 bt.turning_off
+bt.not_off
 bt.not_up
 bt.disconnecting
 bt.disconnected
@@ -505,6 +506,7 @@ wifi.forgot
 wifi.forget_failed
 wifi.turning_on
 wifi.did_not_come_up
+wifi.not_off
 wifi.connecting
 wifi.connected_to
 wifi.connect_failed
