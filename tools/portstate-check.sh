@@ -181,6 +181,59 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	cut_load "$P/Gone"
 	runs_in "$P/Mine" yes "a cut load of a port that is deleted since holds nothing up"
 	grep -q "is gone" "$T/in.err" && [ ! -e "$P/Gone" ] && [ ! -e "$K" ] && [ "$($SUDO cat "$K.gone/pfile.0")" = before ] && ok "its files are not made again, their copy is put aside, and the log says so" || bad "a deleted port's folder came back, its copy is lost, or the log says nothing"
+	# Its "whole" is the first to go: a power cut in the middle of the removal
+	# must not leave a copy that says it is complete with a file missing
+	cut_load "$P/Theirs"
+	for i in 1 2 3 4 5 6 7 8 9 a b c; do $SUDO touch "$K/pfile.$i"; done
+	"$PWD/$B/portstate-check" first "$K" > "$T/first" &
+	sleep 0.3
+	runs_in "$P/Mine" yes "a copy that went back"
+	[ "$(cat "$T/first")" = whole ] && [ ! -e "$K" ] && ok "is removed, the word that it is complete first" || bad "a copy that went back lost \"$(cat "$T/first")\" first"
+	# A state whose files are not in the port's folder now: a script that names
+	# the folder too came since. No load, and no copy that could never go back.
+	# The CRIU here says yes and does nothing: a state is written, none comes back
+	printf '#!/bin/sh\nexit 0\n' > "$T/criu"
+	chmod +x "$T/criu"
+	head -c 32 /dev/zero > "$T/key"
+	ST="$T/Mine.sh.1.state" K=$(keep_of "$P")
+	criu_env="DIATOM_CRIU=$T/criu DIATOM_STATE_KEY=$T/key"
+	runs_with() { # LINE ... : asked one after the other, the answers in $also; "=TEXT" is written to the port's own file
+		$SUDO env $criu_env RUN_IN="$P/Mine" PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run $resume --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
+		i=0
+		while got=$(ask can); [ "$got" = "no starting" ] || [ -z "$got" ]; do [ $i -lt 50 ] || break; sleep 0.1; i=$((i + 1)); done
+		also=$got
+		for line in "$@"; do
+			case $line in "="*) echo "${line#=}" > "$P/Mine/save.txt" ;; *) also="$also, $(ask "$line" | cut -d' ' -f1,2 | sed 's/^\(saved\) .*/\1/')" ;; esac
+		done
+		$SUDO pkill -TERM -f "$B/portstate run .*--sock $T/r.sock" 2> /dev/null
+		wait 2> /dev/null
+		$SUDO rm -rf "$T/rwork" "$T/r.sock.pid"
+	}
+	gives() { [ "$also" = "$1" ] && [ ! -e "$K" ] && [ "$(cat "$P/Mine/save.txt")" = one ] && ok "$2" || { bad "$2: it said \"$also\"$([ -e "$K" ] && echo ", and a copy waits")"; $SUDO rm -rf "$K"; }; }
+	resume=
+	runs_with =one "save $ST" goon
+	gives "yes, saved, back" "a state with one of the port's files"
+	printf '#!/bin/bash\ncd "/roms/ports/Mine"\n' > "$P/Second.sh"
+	resume="--resume $ST"
+	runs_with why
+	gives "no failed, started failed" "started from it, with a second script for that folder: the port starts, and no copy waits"
+	# After such a start the port's folder is asked for anew, at its first frame
+	mv "$P/Second.sh" "$T/second"
+	cp "$T/second" "$P/Second.sh"
+	criu_env="$criu_env PORT_LATE=2000"
+	( sleep 1; rm "$P/Second.sh" ) &
+	runs_with why
+	criu_env="${criu_env% *}"
+	gives "yes, started failed" "and once it is the port's alone again, that run can be saved"
+	mv "$T/second" "$P/Second.sh"
+	resume=
+	runs_with "load $ST" goon
+	gives "no failed, no failed, back" "loaded so: no, the port goes on, and no copy waits"
+	rm "$P/Second.sh"
+	runs_with "save $T/Mine.sh.2.state" goon
+	gives "yes, saved, back" "and with that script gone it is saved again"
+	runs_with "load $ST" goon
+	gives "yes, no failed, back" "a load whose CRIU makes nothing leaves the files and no copy"
 	# The copy is the only one of those files: it waits for its card, and a load
 	# here neither empties it nor is held up by another card's
 	cut_load "$T/card2/Roms/Ports/Theirs"

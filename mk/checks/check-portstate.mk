@@ -10,7 +10,8 @@ CHECKS += check-portstate
 #| `back`, and `why` says `started CODE`), a game that runs in its own folder below the port
 #| scripts' can be saved and one in any wider folder, in the system's or elsewhere cannot, nor one
 #| whose folder a second start script names, a cut load of another port gives this one no folder and
-#| its copy is never emptied while it waits, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
+#| its copy is never emptied while it waits, a state with files outside the port's folder leaves no
+#| copy, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
 #| saves and loads themselves run in the Simulator VM)
 
 check-portstate:

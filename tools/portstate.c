@@ -1827,10 +1827,7 @@ static const char *saves_back(const char *work)
 	return no;
 }
 
-/* Before a load changes one of the port's files: those files as they are
- * now, on the card and flushed, in a folder that outlasts a power cut. Its
- * last file, "whole", says that the copy is complete. False, and nothing
- * has changed. */
+/* A copy is there that could not go back yet */
 static bool keep_waits(void)
 {
 	char whole[1100];
@@ -1839,6 +1836,22 @@ static bool keep_waits(void)
 	return access(whole, F_OK) == 0;
 }
 
+/* The copy is not needed any more. "whole" goes first, and is gone on the card
+ * before the rest: a power cut in between leaves no copy that says it is
+ * complete with one of its files missing. */
+static void keep_drop(void)
+{
+	char whole[1100];
+
+	snprintf(whole, sizeof whole, "%s/whole", g_keep);
+	if (unlink(whole) == 0) pf_dir_sync(g_keep);
+	pf_folder_drop(g_keep);
+}
+
+/* Before a load changes one of the port's files: those files as they are
+ * now, on the card and flushed, in a folder that outlasts a power cut. Its
+ * last file, "whole", says that the copy is complete. False, and nothing
+ * has changed. */
 static bool keep_make(const char *work)
 {
 	char  list[1100], to[1100], *text, *at, *path;
@@ -1849,6 +1862,12 @@ static bool keep_make(const char *work)
 	/* A copy that could not go back yet is the only one of those files */
 	if (keep_waits()) { say("a copy of a port's files still waits in %s: no load before it went back", g_keep); return false; }
 	snprintf(list, sizeof list, "%s/" F_SAVES, work);
+	/* A file outside the port's folder is not changed by the load (saves_back),
+	 * and a copy with it could never go back: it would hold up every load here */
+	if (!(text = slurp(list, &(size_t){ 0 }))) return false;
+	for (at = text; (at = saves_next(at, &num, &path)); )
+		if (!in_roots(path)) { say("the state names %s, which is not in the port's folders", path); free(text); return false; }
+	free(text);
 	if (!(text = slurp(list, &(size_t){ 0 }))) return false;
 	snprintf(list, sizeof list, "%s/" F_SAVES, g_keep);
 	if (!pf_folder_new(g_keep) || !(out = fopen(list, "we"))) { free(text); return false; }
@@ -1876,7 +1895,7 @@ static bool keep_make(const char *work)
 		close(fd);
 	} else ok = false;
 	ok = ok && pf_dir_sync(g_keep);
-	if (!ok) { say("the port's files could not be kept before the load: %s", strerror(errno)); pf_folder_drop(g_keep); }
+	if (!ok) { say("the port's files could not be kept before the load: %s", strerror(errno)); keep_drop(); }
 	return ok;
 }
 
@@ -1884,12 +1903,9 @@ static bool keep_make(const char *work)
  * False when one could not be put back; the copy then stays. */
 static bool keep_back(void)
 {
-	char whole[1100];
-
-	snprintf(whole, sizeof whole, "%s/whole", g_keep);
-	if (access(whole, F_OK) != 0) { pf_folder_drop(g_keep); return true; }
+	if (!keep_waits()) { keep_drop(); return true; }
 	if (saves_back(g_keep)) return false;
-	pf_folder_drop(g_keep);
+	keep_drop();
 	return true;
 }
 
@@ -2300,7 +2316,7 @@ static void do_goon(char *out, size_t n)
 		g_loaded = false;
 		pf_folder_drop(g_work);
 		pf_folder_drop(g_work_old);
-		pf_folder_drop(g_keep);
+		keep_drop();
 		/* The group that plays, named before the menu is told */
 		pid_note();
 		snprintf(out, n, "back");
@@ -2446,7 +2462,7 @@ static int resume(const char *state)
 	}
 	/* The port that starts anew in the place of the state must find its files as they were */
 	if (kept && no && !keep_back()) say("the port's files are still the state's; their copy stays in %s", g_keep);
-	if (!no) pf_folder_drop(g_keep);
+	if (!no) keep_drop();
 	pf_folder_drop(g_work);
 	if (!no) return 0;
 	snprintf(g_note, sizeof g_note, "started %s", no);
@@ -2533,7 +2549,7 @@ static int run(int argc, char **argv)
 		/* It may have been another port's load: its folder is not this port's */
 		g_roots_n = 0;
 		g_seen_ok = false;
-	} else pf_folder_drop(g_keep);
+	} else keep_drop();
 	/* Before a resume puts the state's files back */
 	g_roots_late = true;
 	if ((lfd = serve(g_sock)) < 0) say("no socket at %s: %s; the port has no states", g_sock, strerror(errno));

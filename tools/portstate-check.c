@@ -6,7 +6,8 @@
  *                              its own output, and the port's side of the two pipes in ZY_STATE_FDS
  *                              as plastron's SDL2 speaks it. PORT_NO=CODE: it cannot be saved.
  *                              PORT_LATE=MS: it presents its first frame after that long
- *   portstate-check ask SOCK LINE    a line to the helper's socket; its answer's lines */
+ *   portstate-check ask SOCK LINE    a line to the helper's socket; its answer's lines
+ *   portstate-check first DIR        waits, and prints the first name that is removed in DIR */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -14,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/inotify.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <time.h>
@@ -103,8 +105,21 @@ static int ask(const char *sock, const char *line)
 	return 0;
 }
 
+static int first(const char *dir)
+{
+	char buf[4096] __attribute__((aligned(8)));
+	int  fd = inotify_init1(IN_CLOEXEC);
+
+	if (fd < 0 || inotify_add_watch(fd, dir, IN_DELETE) < 0) return 2;
+	alarm(20);
+	if (read(fd, buf, sizeof buf) <= 0) return 1;
+	printf("%s\n", ((struct inotify_event *)buf)->name);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
+	if (argc == 3 && !strcmp(argv[1], "first")) return first(argv[2]);
 	if (argc == 2 && !strcmp(argv[1], "port")) return port();
 	if (argc == 4 && !strcmp(argv[1], "ask")) return ask(argv[2], argv[3]);
 	return 2;
