@@ -218,11 +218,12 @@ static void stopped_again(const pid_t *p, int n)
 }
 
 /* The first process of a number space takes the others with it */
-static void port_end(port *p)
+static bool port_end(port *p)
 {
-	if (p->root > 0) {
+	bool gone = p->root <= 0;
+
+	if (!gone) {
 		double end = now_ms() + TERM_MS;
-		bool   gone = false;
 
 		kill(p->root, SIGKILL);
 		tree_signal(p->root, SIGKILL);
@@ -241,6 +242,7 @@ static void port_end(port *p)
 	if (p->from >= 0) close(p->from);
 	p->root = 0;
 	p->to = p->from = -1;
+	return gone;
 }
 
 static void pid_note(void)
@@ -2125,14 +2127,19 @@ static void old_back(void)
 /* The port was let go for a save and could not take its devices back: it has
  * ended, or is of no use. Nobody loses the game for that: the script starts
  * from its beginning, as after a state that does not load, and the state that
- * was saved stays. False: that did not start either. */
+ * was saved stays. False: that did not start either, or the old one is still
+ * there and may hold the display. */
 static bool anew(const char *why)
 {
-	say("the port could not go on after its save (%s): it starts again", why);
+	bool gone;
+
+	say("the port could not go on after its save (%s)", why);
 	if (g_keys > 0) { keys_stop(g_keys, true); g_keys = 0; }
-	port_end(&g_cur);
+	gone = port_end(&g_cur);
 	mounts_undo();
 	g_cur = NO_PORT;
+	if (!gone) return false;
+	say("it starts again");
 	snprintf(g_note, sizeof g_note, "started %s", why);
 	return port_start(g_cmd);
 }
