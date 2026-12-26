@@ -18,6 +18,7 @@
  * list every time would undo the point of it being quick. */
 void remember_place(app *a)
 {
+	home_saved_write(a);
 	char p[CFG_STR * 2];
 	sysview *v = &a->view[a->sys_cursor];
 	FILE *f;
@@ -195,6 +196,14 @@ static bool restore_record(app *a, bool may_wait)
 	}
 	playing_clear();                  /* the ROM or its system is no longer here */
 	return false;
+}
+
+bool playing_left(void)
+{
+	char p[CFG_STR * 2];
+
+	playing_path(p, sizeof p);
+	return access(p, F_OK) == 0;
 }
 
 bool playing_restore(app *a)
