@@ -791,6 +791,9 @@ def may_skip(tree, check, where):
 GO_ON = "CHECK_GO_ON"
 RELEASE = "CHECK_RELEASE_GATE"
 COMPUTER = "CHECK_RUN_COMPUTER"
+# A gate draws the language pictures itself: no pass kept by an earlier run of
+# tools/i18n-shots.py counts in it, on this computer or in a container
+SHOTS_KEPT_OFF = "ZYPEROS_SHOTS_CACHE=0"
 IMAGE_SAID = "CHECK_RUN_IMAGE"
 WENT_ON = re.compile(r"^check-run: going on from .* \(sha256 ([0-9a-f]{64})\): \d+ of \d+ checks passed there; "
                      r"\d+ run now$", re.M)
@@ -974,7 +977,7 @@ def linux_half(tree, tmp, log, before=None):
         with SAY.in_box(tree) as said:
             rc = run_group(["docker", "run", "--rm", "--init", "-u", "ci", "-e", "CHECK_JOBS=" + jobs,
                             "-e", "CHECK_TIMES_FILE=/times/check-times.tsv",
-                            "-e", "%s=%s" % (COMPUTER, platform.node()), "-e", "%s=%s" % (IMAGE_SAID, tag)] + go_on +
+                            "-e", SHOTS_KEPT_OFF, "-e", "%s=%s" % (COMPUTER, platform.node()), "-e", "%s=%s" % (IMAGE_SAID, tag)] + go_on +
                            ["--security-opt", "seccomp=%s" % seccomp,
                             "-v", "%s:/in:ro" % tar.parent, "-v", "%s:/times" % LINUX_TIMES] + said +
                            [tag, "bash", "-c", script], None, log)
@@ -1374,7 +1377,7 @@ def run_checks(tree, tmp, checks, where, prep=True, english=False):
             r = subprocess.run(["docker", "run", "--rm", "--init", "-u", "ci",
                                 "-e", "CHECK_JOBS=" + (os.environ.get("CHECK_JOBS") or "4"),
                                 "-e", "CHECK_TIMES_FILE=/times/check-times.tsv",
-                                "-e", "%s=%s" % (COMPUTER, platform.node()), "-e", "%s=%s" % (IMAGE_SAID, image),
+                                "-e", SHOTS_KEPT_OFF, "-e", "%s=%s" % (COMPUTER, platform.node()), "-e", "%s=%s" % (IMAGE_SAID, image),
                                 "--security-opt", "seccomp=%s" % seccomp,
                                 "-v", "%s:/in:ro" % box, "-v", "%s:/times" % LINUX_TIMES] + said +
                                [image, "bash", "-c", script], stdout=f, stderr=subprocess.STDOUT)
@@ -1868,6 +1871,7 @@ def free_name(name):
 
 def main():
     global SLOT_WAIT
+    os.environ.update([SHOTS_KEPT_OFF.split("=")])        # for every check this train runs on this computer
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("prs", nargs="+", type=int, help="pull request numbers, in merge order")
     mode = ap.add_mutually_exclusive_group()

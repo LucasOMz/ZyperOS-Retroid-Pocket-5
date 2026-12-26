@@ -482,6 +482,8 @@ publish() {
 # one that stopped, and no kept gate that went on counts (tools/merge-train.py,
 # tools/check-run.py), in whatever this script or a program under it runs
 export CHECK_RELEASE_GATE=1
+# ... and it draws every language picture: no kept pass of tools/i18n-shots.py
+export ZYPEROS_SHOTS_CACHE=0
 
 say "Checks"
 sh tools/check-version.sh
