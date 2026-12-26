@@ -67,7 +67,7 @@ void hotend_addr(const char *iface, const char *addr, bool up)
 }
 
 /* This process's name, as its children have it before they are a program */
-static void own_name(char *out, size_t cap)
+static void program_name(char *out, size_t cap)
 {
 	FILE *f = fopen("/proc/self/comm", "r");
 
@@ -145,7 +145,7 @@ void hotend_run(const hotend *h, const char *was)
 	size_t i;
 
 	if (!was) {
-		own_name(own, sizeof own);
+		program_name(own, sizeof own);
 		was = own;
 	}
 	/* Before anything else touches the radio or the supplicant */
@@ -166,7 +166,7 @@ bool hotend_start(const hotend *h)
 	char *argv[13];
 	int i;
 
-	own_name(was, sizeof was);
+	program_name(was, sizeof was);
 	for (i = 0; i < 3; i++) snprintf(n[i], sizeof n[i], "%ld", h->first[i]);
 	snprintf(n[3], sizeof n[3], "%ld", h->udhcpd);
 	snprintf(n[4], sizeof n[4], "%ld", h->hostapd);
