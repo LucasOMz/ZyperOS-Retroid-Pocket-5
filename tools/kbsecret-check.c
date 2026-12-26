@@ -68,15 +68,17 @@ static int spy_fill(SDL_Renderer *r, const SDL_Rect *q)
 static const char *field(void)
 {
 	static char s[1300];
+	const int room = (int)sizeof s - 1;
+	const char *c;
 	int i, n = 0;
 	bool put = !text_on;
 
 	for (i = 0; i <= ndots; i++) {
 		if (!put && (i == ndots || dots[i] > text_x)) {
-			n += snprintf(s + n, sizeof s - (size_t)n, "%s", text_is);
+			for (c = text_is; *c && n < room; c++) s[n++] = *c;
 			put = true;
 		}
-		if (i < ndots) s[n++] = '*';
+		if (i < ndots && n < room) s[n++] = '*';
 	}
 	s[n] = '\0';
 	return s;
