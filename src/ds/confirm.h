@@ -36,7 +36,7 @@ enum {
 /* The two answers side by side: a **raised** slab each, **menu-row** tall,
  * the focus fill gliding between them */
 typedef struct {
-	const char *word[2];      /* left, right */
+	const char *word[2];      /* left, right; NULL for no right one */
 	unsigned mark[2];
 	float fill;               /* where the focus fill is, 0 on the left answer to 1 on the right */
 	bool away;                /* the cursor is on something else: no fill on either */

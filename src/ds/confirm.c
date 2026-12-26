@@ -80,26 +80,28 @@ void ds_answers_layout(const ds_answers *c, int x, int y, int w, ds_answers_lay 
 {
 	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	const int row = DS_MENU_ROW, half = (w - DS_CONFIRM_GAP) / 2;
+	const int na = c->word[1] ? 2 : 1;
 	int i;
 
 	/* Side by side, each in its half, in **menu** when both fit theirs, in
 	 * **meta** (the pair keeps one size) when one does not, stacked only
-	 * when one does not fit its half even then */
-	*l = (ds_answers_lay){ .side = true, .whole = true };
-	for (i = 0; i < 2; i++)
+	 * when one does not fit its half even then. One answer alone has the
+	 * whole width, as a stacked one */
+	*l = (ds_answers_lay){ .side = na == 2, .whole = true };
+	for (i = 0; i < na; i++)
 		if (answer_need(fm, c->word[i], c->mark[i]) > half) l->small = true;
 	if (l->small)
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < na; i++)
 			if (answer_need(fs, c->word[i], c->mark[i]) > half) l->side = false;
 	if (!l->side) {
 		l->small = false;
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < na; i++)
 			if (answer_need(fm, c->word[i], c->mark[i]) > w) l->small = true;
-		for (i = 0; i < 2; i++)
+		for (i = 0; i < na; i++)
 			if (answer_need(fs, c->word[i], c->mark[i]) > w) l->whole = false;
 	}
-	l->h = l->side ? row : 2 * row;
-	for (i = 0; i < 2; i++)
+	l->h = l->side ? row : na * row;
+	for (i = 0; i < na; i++)
 		l->slab[i] = l->side ? (SDL_Rect){ x + i * (half + DS_CONFIRM_GAP), y, half, row }
 		                     : (SDL_Rect){ x, y + i * row, w, row };
 }
@@ -211,10 +213,11 @@ void ds_answers_draw(SDL_Renderer *r, const ds_answers *c, const ds_answers_lay 
 	const float fill = c->fill < 0.0f ? 0.0f : c->fill > 1.0f ? 1.0f : c->fill;
 	const SDL_Rect a = l->slab[0], b = l->slab[1];
 	TTF_Font *fa = ui_font(l->small ? UI_F_META : UI_F_MENU);
+	const int na = c->word[1] ? 2 : 1;
 	SDL_Rect f;
 	int i;
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < na; i++) {
 		SDL_Rect s = c->pressed == i ? pressed(l->slab[i], c->press) : l->slab[i];
 
 		ui_round_rect(r, &s, DS_RADIUS_ROW, ui_col(thm->raised, 255));
@@ -224,7 +227,7 @@ void ds_answers_draw(SDL_Renderer *r, const ds_answers *c, const ds_answers_lay 
 	if (c->pressed >= 0 && c->pressed == c->sel) f = pressed(f, c->press);
 	if (!c->away) ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < na; i++) {
 		const char *word = c->word[i] ? c->word[i] : "";
 		float w = c->away ? 0.0f : 1.0f - fabsf(fill - (float)i);
 		SDL_Color rest = c->mark[i] & DS_CONFIRM_WARN ? ui_col(thm->warning, 255) : UI_TEXT_SOFT;
