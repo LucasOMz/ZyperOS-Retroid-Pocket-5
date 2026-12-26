@@ -796,9 +796,12 @@ run_port() {
 	# ZYPEROS_DISPLAY (your PICO-8's, sd/zyperos/PICO-8.sh). Started again
 	# with the one the in-game menu picked, for as long as it asks
 	# (port_quit), unless POWER came meanwhile; portkeys, the follower and
-	# MP4 go on through it
+	# MP4 go on through it.
+	# Its PATH ends with ZyperOS's sudo for ports made for a system that has
+	# one (res/portmaster/sudo); nothing else here finds it
 	while :; do
 		( cd "${1%/*}" &&
+		  export PATH="$PATH:$ZYPEROS_DIR/portmaster/bin" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
 		  if [ -n "$pm_ports" ]; then
 			export HM_PORTS_DIR=$pm_ports HM_SCRIPTS_DIR=$pm_ports

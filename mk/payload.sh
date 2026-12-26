@@ -313,6 +313,11 @@ if has_helper ports; then
 	cp "$ROOT/res/portmaster/control.txt" "$ROOT/res/portmaster/libgl_ZyperOS.txt" \
 	   "$ROOT/res/portmaster/mod_ZyperOS.txt" "$ROOT/res/portmaster/pm-install.py" \
 	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/harbourmaster-info.py" "$P/portmaster/"
+	# sudo, for ports that call it: at the end of a port's PATH alone
+	# (launch.sh's run_port)
+	mkdir -p "$P/portmaster/bin"
+	cp "$ROOT/res/portmaster/sudo" "$P/portmaster/bin/sudo"
+	chmod +x "$P/portmaster/bin/sudo"
 	# Its art under the names the launcher asks for (src/pminstall.h)
 	for f in cover-light cover-dark icon; do
 		cp "$ROOT/design/systems/original/utility/portmaster-$f.png" "$P/portmaster/$f.png"
