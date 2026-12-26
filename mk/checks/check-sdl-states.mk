@@ -7,7 +7,8 @@ CHECKS += check-sdl-states
 #| Brick's and the Smart Pro's, has none of the code. In a program that has a helper: the save and
 #| the load of GL's objects run over a stand-in for the driver (`tools/sdl-states-gl.c`), where a
 #| refused save leaves the program's GL state as it was, every name is found above a hole of freed
-#| ones, and each kind of uniform goes back; two contexts at one address are two; no event thread
+#| ones, each kind of uniform goes back, and a texture of each format does or is refused at the
+#| save (what the driver takes is Mesa's own table); two contexts at one address are two; no event thread
 #| turns a picture while the display is let go
 check-sdl-states:
 	@python3 tools/sdl-states-check.py

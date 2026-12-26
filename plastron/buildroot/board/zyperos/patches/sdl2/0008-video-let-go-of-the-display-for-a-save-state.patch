@@ -548,7 +548,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#endif
 --- /dev/null
 +++ b/src/video/SDL_zyglstate.c
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,442 @@
 +#include "../SDL_internal.h"
 +#if SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL
 +#pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
@@ -738,21 +738,78 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +	for (i = 0; i < k; i++) { GLint b; glGetActiveUniformBlockiv(p, i, GL_UNIFORM_BLOCK_BINDING, &b); wi(f, b); }
 +}
 +
-+/* Its levels, its own parameters aside */
-+static bool tex_levels(FILE *f, int name, int t, int levels, GLuint fbo, GLuint *bp, char *why, size_t n)
++/* The colour formats that go back, and how their texels are given: the save
++ * takes no other one, and put_level() asks the same row */
++static const struct { GLenum in, ef; int c; } FM[] = {
++	{ GL_RGBA, GL_RGBA, 4 }, { GL_RGBA8, GL_RGBA, 4 }, { GL_RGBA4, GL_RGBA, 4 }, { GL_RGB5_A1, GL_RGBA, 4 }, { GL_RGB, GL_RGB, 3 }, { GL_RGB8, GL_RGB, 3 }, { GL_RGB565, GL_RGB, 3 },
++	{ GL_BGRA_EXT, GL_BGRA_EXT, 4 }, { GL_BGRA8_EXT, GL_BGRA_EXT, 4 }, { GL_RED, GL_RED, 1 }, { GL_R8, GL_RED, 1 }, { GL_RG, GL_RG, 2 }, { GL_RG8, GL_RG, 2 },
++	{ GL_ALPHA, GL_ALPHA, 1 }, { GL_ALPHA8_EXT, GL_ALPHA, 1 }, { GL_LUMINANCE, GL_LUMINANCE, 1 }, { GL_LUMINANCE8_EXT, GL_LUMINANCE, 1 },
++	{ GL_LUMINANCE_ALPHA, GL_LUMINANCE_ALPHA, 2 }, { GL_LUMINANCE8_ALPHA8_EXT, GL_LUMINANCE_ALPHA, 2 } };
++static int colour(GLenum in) { int i; for (i = 0; i < ARR(FM); i++) if (FM[i].in == in) return i; return -1; }
++
++/* RGBA bytes as `fmt` wants them */
++static void put_level(GLenum tg, int l, int fmt, int w, int h, unsigned char *px, bool sub, bool comp, bool depth, int rs)
 +{
-+	int i, l; GLenum first = t ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D;
++	GLenum ef = GL_RGBA, ty = GL_UNSIGNED_BYTE, in = fmt; int i, c = 4, np = w * h;
++	if (depth) { ef = GL_DEPTH_COMPONENT; ty = GL_UNSIGNED_INT; if (fmt == GL_DEPTH24_STENCIL8 || fmt == GL_DEPTH_STENCIL) { ef = GL_DEPTH_STENCIL; ty = GL_UNSIGNED_INT_24_8; }
++		if (fmt == GL_DEPTH_COMPONENT32F) ty = GL_FLOAT;
++		if (fmt == GL_DEPTH32F_STENCIL8) { ef = GL_DEPTH_STENCIL; ty = GL_FLOAT_32_UNSIGNED_INT_24_8_REV; }
++		if (!sub) glTexImage2D(tg, l, in, w, h, 0, ef, ty, NULL); return; }
++	if (comp) in = GL_RGBA8;
++	/* 16 bits a texel, also where the driver only says "RGB" (rs is red's bits): kept so, as smoothing rounds by the size */
++	if (!comp && (rs == 5 || rs == 4) && (in == GL_RGB || in == GL_RGB565 || in == GL_RGBA || in == GL_RGBA4 || in == GL_RGB5_A1)) {
++		unsigned short *o = (unsigned short *)px; bool rgb = in == GL_RGB || in == GL_RGB565;
++#define ZB(v, m) (((v) * (m) + 127) / 255)
++		for (i = 0; i < np; i++) { unsigned char *s = px + i * 4; unsigned r = s[0], g = s[1], b = s[2], a = s[3];
++			o[i] = rgb ? ZB(r, 31) << 11 | ZB(g, 63) << 5 | ZB(b, 31) : rs == 4 ? ZB(r, 15) << 12 | ZB(g, 15) << 8 | ZB(b, 15) << 4 | ZB(a, 15) : ZB(r, 31) << 11 | ZB(g, 31) << 6 | ZB(b, 31) << 1 | ZB(a, 1); }
++		ef = rgb ? GL_RGB : GL_RGBA; ty = rgb ? GL_UNSIGNED_SHORT_5_6_5 : rs == 4 ? GL_UNSIGNED_SHORT_4_4_4_4 : GL_UNSIGNED_SHORT_5_5_5_1;
++		if (sub) glTexSubImage2D(tg, l, 0, 0, w, h, ef, ty, px); else glTexImage2D(tg, l, in, w, h, 0, ef, ty, px);
++		return;
++	}
++	if ((i = colour(in)) >= 0) { ef = FM[i].ef; c = FM[i].c; }
++	for (i = 0; i < np && (c < 4 || ef == GL_BGRA_EXT); i++) { unsigned char *s = px + i * 4, *d = px + i * c, r = s[0], g = s[1], b = s[2], a = s[3];
++		if (ef == GL_ALPHA) d[0] = a; else if (ef == GL_LUMINANCE_ALPHA) d[0] = r, d[1] = a; else if (ef == GL_BGRA_EXT) d[0] = b, d[1] = g, d[2] = r, d[3] = a;
++		else { d[0] = r; if (c > 1) d[1] = g; if (c > 2) d[2] = b; } }
++	if (sub) glTexSubImage2D(tg, l, 0, 0, w, h, ef, ty, px); else glTexImage2D(tg, l, in, w, h, 0, ef, ty, px);
++}
++
++/* Whether this driver takes such a texture back, tried once a format with one
++ * texel: at the load it would be too late to say no */
++static bool taken(int fmt, int rs, bool imm, bool comp, bool dep)
++{
++	static struct { int fmt, rs, how; } seen[32]; static int ns;
++	int i, how = imm | comp << 1 | dep << 2; unsigned px[4] = { 0 }; GLuint x; bool ok;
++	for (i = 0; i < ns; i++) if (seen[i].fmt == fmt && seen[i].rs == rs && seen[i].how == how) return true;
++	clr(); glGenTextures(1, &x); glBindTexture(GL_TEXTURE_2D, x);
++	if (imm) glTexStorage2D(GL_TEXTURE_2D, 1, comp ? GL_RGBA8 : fmt, 1, 1);
++	put_level(GL_TEXTURE_2D, 0, fmt, 1, 1, dep ? NULL : (unsigned char *)px, imm, comp, dep, rs);
++	ok = !glGetError(); glDeleteTextures(1, &x);
++	if (ok && ns < ARR(seen)) { seen[ns].fmt = fmt; seen[ns].rs = rs; seen[ns++].how = how; }
++	return ok;
++}
++
++/* Its levels, its own parameters aside */
++static bool tex_levels(FILE *f, int name, int t, int levels, bool imm, GLuint fbo, GLuint *bp, char *why, size_t n)
++{
++	int i, l; bool back; GLenum first = t ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D;
 +	for (l = 0; l < levels; l++) for (i = 0; i < (t ? 6 : 1); i++) {
-+		GLint w, h, fmt, comp, rs, dep, srgb, rt; GLenum tg = first + i;
++		GLint w, h, fmt, comp, rs, dep, srgb, rt, at = 0; GLenum tg = first + i;
 +		glGetTexLevelParameteriv(tg, l, GL_TEXTURE_WIDTH, &w); glGetTexLevelParameteriv(tg, l, GL_TEXTURE_HEIGHT, &h);
 +		glGetTexLevelParameteriv(tg, l, GL_TEXTURE_INTERNAL_FORMAT, &fmt); glGetTexLevelParameteriv(tg, l, GL_TEXTURE_COMPRESSED, &comp);
 +		glGetTexLevelParameteriv(tg, l, GL_TEXTURE_RED_SIZE, &rs); glGetTexLevelParameteriv(tg, l, GL_TEXTURE_DEPTH_SIZE, &dep);
-+		glGetTexLevelParameteriv(tg, l, GL_TEXTURE_RED_TYPE, &rt);
-+		srgb = fmt == GL_SRGB8 || fmt == GL_SRGB8_ALPHA8 || fmt == GL_COMPRESSED_SRGB8_ETC2 || fmt == GL_COMPRESSED_SRGB8_ALPHA8_ETC2_EAC;
++		glGetTexLevelParameteriv(tg, l, GL_TEXTURE_RED_TYPE, &rt); glGetTexLevelParameteriv(tg, l, GL_TEXTURE_ALPHA_TYPE, &at);
++		srgb = fmt == GL_SRGB8 || fmt == GL_SRGB8_ALPHA8 || fmt == GL_COMPRESSED_SRGB8_ETC2 || fmt == GL_COMPRESSED_SRGB8_PUNCHTHROUGH_ALPHA1_ETC2 || fmt == GL_COMPRESSED_SRGB8_ALPHA8_ETC2_EAC ||
++			(fmt >= 0x8C4C && fmt <= 0x8C4F) || (fmt >= 0x93D0 && fmt <= 0x93DD) || fmt == 0x8E8D;       /* S3TC, ASTC, BPTC */
 +		wi(f, w); wi(f, h); wi(f, fmt); wi(f, comp); wi(f, rs); wi(f, dep);
-+		if (!w || dep) continue;               /* depth: nothing of last frame's is used again */
-+		if (rt == GL_FLOAT || rt == GL_INT || rt == GL_UNSIGNED_INT) NO("a float or integer texture (%d, 0x%x)", name, fmt);
-+		if (srgb) NO("an sRGB texture (%d)", name);
++		if (!w) continue;
++		if (!dep) {
++			if ((rt != GL_UNSIGNED_NORMALIZED && rt != GL_NONE) || (at != GL_UNSIGNED_NORMALIZED && at != GL_NONE)) NO("a float, integer or signed texture (%d, 0x%x)", name, fmt);
++			if (srgb) NO("an sRGB texture (%d)", name);
++			if (rs > 8 || (!comp && colour(fmt) < 0)) NO("a texture of a format that is not put back (%d, 0x%x)", name, fmt);
++		}
++		back = taken(fmt, rs, imm, comp, dep); glBindTexture(TT[t], name);     /* its place was the try's */
++		if (!back) NO("a texture this driver would not take back (%d, 0x%x)", name, fmt);
++		if (dep) continue;                     /* depth: nothing of last frame's is used again */
 +		unsigned char *px = malloc((size_t)w * h * 4);
 +		glBindFramebuffer(GL_FRAMEBUFFER, fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tg, name, l);
 +		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
@@ -783,35 +840,10 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +	glTexParameteri(TT[t], GL_TEXTURE_BASE_LEVEL, 0); glTexParameteri(TT[t], GL_TEXTURE_MAX_LEVEL, 1000);
 +	glTexParameteri(TT[t], GL_TEXTURE_MIN_FILTER, levels > 1 ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST); glTexParameteri(TT[t], GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 +	for (i = 9; i < 13; i++) glTexParameteri(TT[t], TP[i], GL_RED + i - 9);
-+	ok = tex_levels(f, name, t, levels, fbo, bp, why, n);
++	ok = tex_levels(f, name, t, levels, imm, fbo, bp, why, n);
 +	for (i = 0; i < ARR(TP); i++) glTexParameteri(TT[t], TP[i], par[i]);
 +	clr();
 +	return ok;
-+}
-+
-+/* RGBA bytes as `fmt` wants them */
-+static void put_level(GLenum tg, int l, int fmt, int w, int h, unsigned char *px, bool sub, bool comp, bool depth, int rs)
-+{
-+	GLenum ef = GL_RGBA, ty = GL_UNSIGNED_BYTE, in = fmt; int i, c = 4, np = w * h;
-+	if (depth) { ef = GL_DEPTH_COMPONENT; ty = GL_UNSIGNED_INT; if (fmt == GL_DEPTH24_STENCIL8 || fmt == GL_DEPTH_STENCIL) { ef = GL_DEPTH_STENCIL; ty = GL_UNSIGNED_INT_24_8; }
-+		if (fmt == GL_DEPTH_COMPONENT32F) ty = GL_FLOAT; if (!sub) glTexImage2D(tg, l, in, w, h, 0, ef, ty, NULL); return; }
-+	if (comp) in = GL_RGBA8;
-+	/* 16 bits a texel, also where the driver only says "RGB" (rs is red's bits): kept so, as smoothing rounds by the size */
-+	if (!comp && (rs == 5 || rs == 4) && (in == GL_RGB || in == GL_RGB565 || in == GL_RGBA || in == GL_RGBA4 || in == GL_RGB5_A1)) {
-+		unsigned short *o = (unsigned short *)px; bool rgb = in == GL_RGB || in == GL_RGB565;
-+#define ZB(v, m) (((v) * (m) + 127) / 255)
-+		for (i = 0; i < np; i++) { unsigned char *s = px + i * 4; unsigned r = s[0], g = s[1], b = s[2], a = s[3];
-+			o[i] = rgb ? ZB(r, 31) << 11 | ZB(g, 63) << 5 | ZB(b, 31) : rs == 4 ? ZB(r, 15) << 12 | ZB(g, 15) << 8 | ZB(b, 15) << 4 | ZB(a, 15) : ZB(r, 31) << 11 | ZB(g, 31) << 6 | ZB(b, 31) << 1 | ZB(a, 1); }
-+		ef = rgb ? GL_RGB : GL_RGBA; ty = rgb ? GL_UNSIGNED_SHORT_5_6_5 : rs == 4 ? GL_UNSIGNED_SHORT_4_4_4_4 : GL_UNSIGNED_SHORT_5_5_5_1;
-+		if (sub) glTexSubImage2D(tg, l, 0, 0, w, h, ef, ty, px); else glTexImage2D(tg, l, in, w, h, 0, ef, ty, px);
-+		return;
-+	}
-+	switch (in) { case GL_ALPHA: case GL_LUMINANCE: c = 1; ef = in; break; case GL_LUMINANCE_ALPHA: c = 2; ef = in; break;
-+	case GL_RGB: case GL_RGB8: case GL_RGB565: c = 3; ef = GL_RGB; break; case GL_R8: c = 1; ef = GL_RED; break; case GL_RG8: c = 2; ef = GL_RG; break; case GL_BGRA_EXT: ef = in; break; }
-+	for (i = 0; i < np && (c < 4 || ef == GL_BGRA_EXT); i++) { unsigned char *s = px + i * 4, *d = px + i * c, r = s[0], g = s[1], b = s[2], a = s[3];
-+		if (ef == GL_ALPHA) d[0] = a; else if (ef == GL_LUMINANCE_ALPHA) d[0] = r, d[1] = a; else if (ef == GL_BGRA_EXT) d[0] = b, d[1] = g, d[2] = r, d[3] = a;
-+		else { d[0] = r; if (c > 1) d[1] = g; if (c > 2) d[2] = b; } }
-+	if (sub) glTexSubImage2D(tg, l, 0, 0, w, h, ef, ty, px); else glTexImage2D(tg, l, in, w, h, 0, ef, ty, px);
 +}
 +
 +static bool tex_load(FILE *f, char *why, size_t n)

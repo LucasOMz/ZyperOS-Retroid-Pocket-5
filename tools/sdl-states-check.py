@@ -32,6 +32,8 @@ source and no build of it:
     (tools/sdl-states-gl.c): a save that is refused leaves the program's GL
     state as it was; every name is found, above a large hole of freed ones too,
     and one that was given and never used; every kind of uniform goes back;
+    a texture of each format comes back, plain, fixed, cube and compressed, or
+    is refused at the save, where the port can still go on;
   - the check of the blocks is tried on a patch with one call outside one,
     and has to find it.
 """
