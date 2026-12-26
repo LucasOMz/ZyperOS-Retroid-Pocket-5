@@ -90,8 +90,11 @@ def walk(name, settings, steps, more=()):
         base = Path(tmp) / 'card'
         env = card(base, settings, more)
         sock = Path(tmp) / 'desk.sock'
-        env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(sock), 'ZYPEROS_FLAG_DIR': str(base / 'flags'),
-                'ZYPEROS_CTL_DIR': str(base / 'ctl'), 'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
+        # The screen alone: with no GPU, the handheld drawn around it takes
+        # 160 ms of every frame, the page 11
+        env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_FRAME': '0', 'ZYPEROS_DESK_SOCK': str(sock),
+                'ZYPEROS_FLAG_DIR': str(base / 'flags'), 'ZYPEROS_CTL_DIR': str(base / 'ctl'),
+                'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
                 'ZYPEROS_DIATOM_PIDFILE': str(Path(tmp) / 'd.pid')}
         env.pop('ZYPEROS_HEADLESS')
         log = Path(tmp) / 'log'
@@ -316,10 +319,11 @@ def held(w, base, ck):
         shutil.copy(art / 'Zed 000.png', art / f'{Path(g).stem}.png')
     w.step('menu', None, 'Search Games')
     search(w, ck)
-    ck(dw.until(lambda: (tiles()[1] or 0) >= 5), f'the first covers are in ({tiles()})')
+    ck(dw.until(lambda: (tiles()[1] or 0) >= 4), f'the covers in sight are in ({tiles()})')
     was = tiles()
     dw.ask(w.sock, 'press down')
-    ck(dw.until(lambda: (w.state().get('cursor') or 0) > 150), f'Down held goes far down ({brief(w)})')
+    ck(dw.until(lambda: (w.state().get('cursor') or 0) > 150),
+       f"Down held goes far down ({brief(w)}, {w.state().get('fps')} frames a second)")
     now = tiles()
     dw.ask(w.sock, 'release down')
     ck(now[1] > was[1] + 20, f'covers land while it is held ({was}, then {now})')
