@@ -109,9 +109,11 @@ static bool            g_late_file;
 /* The card could not say what there is of its save, not at the start either:
  * what is found there later was never seen by the game */
 static bool            g_unknown;
-/* The game starts from an older save, the newer one beside it, as the card
- * refused a rename (one_of_two): the player hears of it */
+/* One of two files of the save's name was not put aside (one_of_two): the
+ * player hears of it */
 static bool            g_older;
+/* The log has had its line about a folder entry in two sectors (tmp_write) */
+static bool            g_split_said;
 /* What diatom_save_find found beside the save's name, for diatom_save_init.
  * TMP_ASK: the card could not say, and is asked again there */
 static enum { TMP_NONE, TMP_NAMED, TMP_AS_IS, TMP_ODD, TMP_ASK } g_found;
@@ -338,7 +340,7 @@ static void asides_ask(void)
 }
 
 /* `data`, and `tail` after it when there is one, in <path>.tmp (its name in
- * `tmp`), on the card whole, or no such file. `at`, when not 0, is its time. */
+ * `tmp`), on the card whole, or no such file. `at`, when not 0, is its time */
 static bool tmp_write(const char *path, char *tmp, size_t tmp_n, const void *data, size_t n,
                       const void *tail, size_t tail_n, time_t at, bool say)
 {
@@ -350,11 +352,12 @@ static bool tmp_write(const char *path, char *tmp, size_t tmp_n, const void *dat
 	snprintf(tmp, tmp_n, "%s.tmp", path);
 	if (!name_free(path, tmp, false, say)) return false;
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-	/* Before a byte is in it: on exFAT its rename must be one write */
+	/* Before a byte is in it: on exFAT the entry's change of name is then one
+	 * write */
 	if (fd >= 0 && (dir = safemove_folder(tmp, &leaf)) >= 0) {
 		fd = onesector_new(dir, leaf, fd, &split);
-		if (fd >= 0 && split && say)
-			logf_(DIATOM_LOG_INFO, "save: %s has its entry in two sectors: no better place for it", tmp);
+		if (fd >= 0 && split && say && !__atomic_exchange_n(&g_split_said, true, __ATOMIC_RELAXED))
+			logf_(DIATOM_LOG_INFO, "save: %s: its folder entry is in two sectors", tmp);
 		safemove_close(dir);
 	}
 	if (fd < 0) {
@@ -601,6 +604,8 @@ static void own_data(void)
 	free(d);
 }
 
+static uint8_t *read_whole(const char *path, size_t *n);
+
 static void tell(void)
 {
 	if (g_told) return;
@@ -796,47 +801,97 @@ static bool tail_load(FILE *f, long len)
 	return true;
 }
 
-/* The save's name twice in its folder (onesector_twice): one is left, and the
- * other is kept aside, whole. The one left is the newer by its time; an empty
- * one is never the newer, and with one time on both it is the one a look-up
- * finds. Nothing is changed where there is a .tmp already, another write's, or
- * no kept name is free.
+/* A numbered kept name that is free, for the file `leaf`: one whose entry has
+ * no more pieces than `leaf`'s, so that it stays in its place */
+static bool kept_place(int dir, const char *leaf, char *kept, size_t n)
+{
+	return leftover_free_name(dir, NULL, kept, n) && onesector_pieces(kept) <= onesector_pieces(leaf);
+}
+
+/* The save's name twice in its folder (onesector_twice), or more often: the
+ * one a look-up finds is compared with those behind it, one after the other.
+ * The newer by its time has the name in the end, and each other one is kept
+ * aside, whole. An empty one is never the newer, and with one time on both it
+ * is the one found first. Nothing is changed where there is a .tmp already,
+ * another write's, or no kept name is free.
  *
- * The one found goes through the .tmp's name, as the other can't be asked
- * before it has moved. Where the card takes the first rename and refuses the
- * next, the newer is beside the name, whole (tmp_newer), and the player hears
- * of it (g_older) */
-static void one_of_two(const char *path, const char *tmp)
+ * Those behind can be asked only once the one found has another name. So it is
+ * first written again as the .tmp, with its time: until the end there is a
+ * whole one of it that no rename touches, and the .tmp takes the name only
+ * where it is free. What a refused rename leaves is whole, under one of the
+ * names, and the player hears of it (g_older).
+ *
+ * True: one from behind has the name now, and may not be the last */
+static bool one_of_two(const char *path)
 {
 	struct stat found, other, st;
-	char kept[NAME_MAX + 1];
-	const char *leaf, *aside = strrchr(tmp, '/');
-	int dir = safemove_folder(path, &leaf);
-	bool newer;
+	char kept[NAME_MAX + 1], tmp[1088], real[1024];
+	const char *leaf, *aside, *back;
+	uint8_t *data = NULL;
+	bool newer = false;
+	size_t n = 0;
+	int dir = safemove_folder(path, &leaf), r;
 
+	if (dir < 0) return false;
+	if (!onesector_twice(dir, leaf) || lstat(path, &found) || !S_ISREG(found.st_mode)) goto out;
+	/* The card's spelling, while the one found has it */
+	card_path(path, real, sizeof real);
+	back = strrchr(real, '/');
+	back = back ? back + 1 : real;
+	snprintf(tmp, sizeof tmp, "%s.tmp", path);
+	aside = strrchr(tmp, '/');
 	aside = aside ? aside + 1 : tmp;
-	if (dir < 0) return;
-	if (!onesector_twice(dir, leaf) || lstat(path, &found) || !lstat(tmp, &st) || errno != ENOENT ||
-	    !leftover_free_name(dir, NULL, kept, sizeof kept) || name_take(path, tmp, true) == SAFEMOVE_NOT) {
-		safemove_close(dir);
-		return;
+	/* A .tmp that is this one's, of a start before: out of the way, whole */
+	if (!lstat(tmp, &st) && found.st_size && st.st_size == found.st_size && st.st_mtime == found.st_mtime)
+		name_free(path, tmp, true, true);
+	if (!lstat(tmp, &st) || errno != ENOENT) {
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: there is a %s", path, aside);
+		goto out;
 	}
-	/* The name is the other one's now. No answer of it: the one found has it again */
-	if (lstat(path, &other)) {
-		g_older = name_take(tmp, path, true) == SAFEMOVE_NOT;
-		safemove_close(dir);
-		return;
+	if (!kept_place(dir, leaf, kept, sizeof kept)) {
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: no name to keep one under", path);
+		goto out;
 	}
-	newer = other.st_size && (!found.st_size || onesector_newer(&other, &found));
-	if (safemove_new_at(dir, newer ? aside : leaf, dir, kept) == SAFEMOVE_NOT) {
-		logf_(DIATOM_LOG_ERROR, "save: %s twice, and one stays as %s: %s", path, tmp, strerror(errno));
-		g_older = !newer;
-	} else {
-		logf_(DIATOM_LOG_WARN, "save: %s twice, as a power cut left it: the older is now %s", path, kept);
-		/* Refused here, it is a whole .tmp with no save: taken as one below */
-		if (!newer) name_take(tmp, path, true);
+	if (found.st_size &&
+	    (!(data = read_whole(path, &n)) || n != (size_t)found.st_size ||
+	     !tmp_write(path, tmp, sizeof tmp, data, n, NULL, 0, found.st_mtime, true))) {
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: no second one of the first", path);
+		goto out;
 	}
+	if ((r = safemove_new_at(dir, leaf, dir, kept)) == SAFEMOVE_NOT) {
+		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and both stay: %s", path, strerror(errno));
+		/* Written just now, and the one it was read from is where it was */
+		if (n) unlink(tmp);
+		goto out;
+	}
+	/* The name is the next one's now */
+	while (!lstat(path, &other)) {
+		newer = !n || (other.st_size && onesector_newer(&other, &found));
+		if (newer) {
+			logf_(DIATOM_LOG_WARN, "save: two files are named %s: the newer is the save, the other is now %s", path, kept);
+			/* Its file is under the kept name, on the card */
+			if (n && r == SAFEMOVE_DONE) unlink(tmp);
+			goto out;
+		}
+		if (!kept_place(dir, leaf, kept, sizeof kept) || safemove_new_at(dir, leaf, dir, kept) == SAFEMOVE_NOT) {
+			logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and one stays as %s: %s", path, tmp, strerror(errno));
+			g_older = true;
+			goto out;
+		}
+		logf_(DIATOM_LOG_WARN, "save: two files are named %s: the newer is the save, the other is now %s", path, kept);
+	}
+	/* Only where the name is free: the card may not have said what has it.
+	 * Refused, it is a whole .tmp: taken as one below, or kept (tmp_newer) */
+	if (n && safemove_new_at(dir, aside, dir, back) == SAFEMOVE_NOT) {
+		const int err = errno;
+
+		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and one stays as %s: %s", path, tmp, strerror(err));
+		g_older = err == EEXIST && (lstat(path, &other) || !other.st_size || !onesector_newer(&other, &found));
+	}
+out:
+	free(data);
 	safemove_close(dir);
+	return newer;
 }
 
 /* A save written whole that never got its name, with nothing under the
@@ -863,8 +918,8 @@ void diatom_save_find(const char *save_dir, const char *rom_path)
 	if (!rom_path) return;
 	name_files(save_dir, rom_path);
 	snprintf(tmp, sizeof tmp, "%s.tmp", g_sram_path);
-	g_older = false;
-	one_of_two(g_sram_path, tmp);
+	g_older = g_split_said = false;
+	for (r = 0; r < LEFTOVER_ASKED && one_of_two(g_sram_path); r++) { }
 	/* An empty file is no save either */
 	if ((r = diatom_save_look(g_sram_path, &st)) < 0) {
 		g_found = TMP_ASK;

@@ -44,6 +44,17 @@ static inline bool onesector_newer(struct stat *a, struct stat *b)
 	return x->tv_sec != y->tv_sec ? x->tv_sec > y->tv_sec : x->tv_nsec > y->tv_nsec;
 }
 
+/* The pieces of `name`'s entry: two, and one for each 15 of its UTF-16 units */
+static inline int onesector_pieces(const char *name)
+{
+	const unsigned char *p = (const unsigned char *)name;
+	int units = 0;
+
+	for (; *p; p++)
+		if ((*p & 0xc0) != 0x80) units += *p >= 0xf0 ? 2 : 1;
+	return 2 + (units + 14) / 15;
+}
+
 #ifdef __linux__
 #include <stdint.h>
 #include <sys/statfs.h>
@@ -66,17 +77,6 @@ static inline bool onesector_card(int dir)
 	struct statfs fs;
 
 	return !fstatfs(dir, &fs) && (unsigned long)fs.f_type == (unsigned long)ONESECTOR_EXFAT;
-}
-
-/* The pieces of `name`'s entry: two, and one for each 15 of its UTF-16 units */
-static inline int onesector_pieces(const char *name)
-{
-	const unsigned char *p = (const unsigned char *)name;
-	int units = 0;
-
-	for (; *p; p++)
-		if ((*p & 0xc0) != 0x80) units += *p >= 0xf0 ? 2 : 1;
-	return 2 + (units + 14) / 15;
 }
 
 /* Whether `name` is the first file a reading from `pos` gives. -1 not known */
@@ -162,7 +162,7 @@ static inline bool onesector_split(int dir, const char *name)
 
 /* The next numbered kept name from *nth on, in `out`. One digit alone: with
  * two the name needs a piece more than the shortest .tmp has. One that is
- * there and empty is a place kept by a save the power cut: it holds nothing,
+ * there and empty is a place kept for an earlier save: it holds nothing,
  * and is taken away. False when there is none */
 static inline bool onesector_keeper(int dir, char *out, size_t n, int *nth)
 {
@@ -182,12 +182,10 @@ static inline bool onesector_keeper(int dir, char *out, size_t n, int *nth)
 /* The file `name` in `dir`, just made, empty, and open for writing at `fd`:
  * made again further on until its entry is in one sector. The file made
  * before keeps its place meanwhile, empty, under a kept name, which no start
- * takes for a save and Sync leaves out. A folder that has to grow for it on
- * a full card is no reason to save less than before: the kept places are
+ * takes for a save and Sync leaves out. On a full card the kept places are
  * given back, and the file is made there again. `*split`: its entry lies over
- * two sectors all the same, though it could lie in one (a name of more than
- * 210 characters never can, and is not told). The descriptor to write to, or
- * -1 with errno */
+ * two sectors all the same, though it could lie in one. The descriptor to
+ * write to, or -1 with errno */
 static inline int onesector_new(int dir, const char *name, int fd, bool *split)
 {
 	char kept[ONESECTOR_TRIES][NAME_MAX + 1];
@@ -214,10 +212,8 @@ static inline int onesector_new(int dir, const char *name, int fd, bool *split)
 	return fd;
 }
 
-/* Whether the folder `dir` has the name `name` twice. A rename onto a name
- * makes the new entry first and removes the old one after it: with the power
- * gone between them exFAT has both, each with its own data. A look-up finds
- * the first alone, and a save replaces that one alone */
+/* Whether the folder `dir` has the name `name` twice. The start then keeps
+ * the newer one (save.c, one_of_two) */
 static inline bool onesector_twice(int dir, const char *name)
 {
 	struct dirent *e;
