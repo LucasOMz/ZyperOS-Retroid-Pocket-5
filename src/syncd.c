@@ -3972,7 +3972,9 @@ void syncd_game_end(const char *folder)
 	UNLOCK();
 	/* Favorites, Play Time and the settings out first, then the game's
 	 * folders scanned at once (Sync's thread asks): its save leaves as the
-	 * game ends */
+	 * game ends. The save's folder is the first one: a game started while it
+	 * is scanned stops Syncthing before the others are asked, and theirs
+	 * are asked again as that game ends. */
 	lists_merge(my_short, name, mask);
 	settings_merge(my_short, name, mask);
 	LOCK();
