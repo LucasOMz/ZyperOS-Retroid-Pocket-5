@@ -115,7 +115,11 @@ reported. What each part reads:
            program that hands the jobs over (order.tsv, asks.d, fed, feed.hold,
            fed-away-since, runs.jsonl), "locks" the path that each place's lock
            begins with (then "-1" and on), and "places" how many of each size;
-           the small ones' locks come after the main ones'.
+           the small ones' locks come after the main ones'. launchd's agent
+           may not read a folder like ~/Documents. What it cannot read there
+           it leaves out (the two counts, the last ends), and takes from
+           "times", the list of the lane's ended jobs, and from "state", if
+           they are given and there.
   trains   The jobs above whose command matches "match" are merge trains.
            Their pull requests are the numbers that merge-train.py gets: in
            the job's command, else, for a train that runs, in the process
@@ -1616,7 +1620,8 @@ def collect_workers(conf, now):
     for w in conf[:MAX_WORKERS]:
         try:
             if w.get("lane"):
-                got = worker_of(lane_state(w, now), now)
+                got = lane_state(w, now)
+                got = got and worker_of(got, now)
             else:
                 with open(path(w["state"]), encoding="utf-8") as h:
                     got = worker_of(json.load(h), now)
@@ -1638,9 +1643,14 @@ def lane_jobs(w, places):
     """What runs in the lane: each process of laptop-lane.py that has a place's
     lock open. The lock is only looked at: taking it, even for a moment, could
     turn a job away that starts just then"""
-    pids = [m.group(1) for m in re.finditer(r"^\s*(\d+)\s.*laptop-lane\.py\s", sh(["ps", "-axww", "-o", "pid=,command="]), re.M)]
+    every = sh(["ps", "-axww", "-o", "pid=,command="], 5)
+    pids = [m.group(1) for m in re.finditer(r"^\s*(\d+)\s.*laptop-lane\.py\s", every, re.M)]
+    files = sh(["lsof", "-w", "-b", "-a", "-d", "0-99", "-Fpn", "-p", ",".join(pids)], 5) if pids else ""
+    # A busy machine may give no answer in time. That is not a lane where nothing runs
+    if not every or (pids and not files and any(alive(p) for p in pids)):
+        raise TimeoutError("no answer from ps or lsof")
     locks, pid, held = os.path.realpath(path(w["locks"])) + "-", "", {}
-    for line in sh(["lsof", "-a", "-Fpn", "-p", ",".join(pids)]).splitlines() if pids else []:
+    for line in files.splitlines():
         if line[:1] == "p":
             pid = line[1:]
         elif line.startswith("n" + locks) and line[1 + len(locks):].isdigit():
@@ -1660,7 +1670,8 @@ def lane_jobs(w, places):
 
 
 def lane_rows(lane):
-    """How many jobs wait there: (those that may start, those on hold)"""
+    """How many jobs wait there: (those that may start, those on hold). An
+    OSError where its files may not be read: macOS says so only at the read"""
     asks = {f[:-4] for f in os.listdir(os.path.join(lane, "asks.d")) if f.endswith(".tsv")} if os.path.isdir(os.path.join(lane, "asks.d")) else set()
     gone, free, held = lambda n: os.path.exists(os.path.join(lane, "fed", n)), set(), set()
     with open(os.path.join(lane, "order.tsv"), encoding="utf-8") as h:
@@ -1697,14 +1708,32 @@ def lane_state(w, now):
             yes = max(yes, t)
         elif t <= now and e.get("end") == 69:
             no = max(no, t)
+    try:
+        # A line for each job that ended, with its exit code last: the file's time is the last one's
+        with open(path(w["times"]), encoding="utf-8") as h:
+            rc, t = h.read().splitlines()[-1].split("\t")[-1], int(os.fstat(h.fileno()).st_mtime)
+        yes, no = max(yes, t if rc in ("0", "1") else 0), max(no, t if rc == "69" else 0)
+    except (OSError, KeyError, IndexError):
+        pass
+    try:
+        with open(path(w["state"]), encoding="utf-8") as h:
+            told = worker_of(json.load(h), now) or {}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        told = {}
+    if told:
+        yes, no = max(yes, (told["answered_at"] or 0) // 1000), max(no, 0 if told["answers"] else told["looked_at"] // 1000)
     away = os.path.join(lane, "fed-away-since")
     if os.path.exists(away):
         # It stands there for as long as each look finds nothing, and a hold ends the looks
         hold = os.path.join(lane, "feed.hold")
         no = max(no, int(os.path.getmtime(hold if os.path.exists(hold) else away)) if os.path.exists(hold) or not lane_fed(lane) else now)
+    yes, no = min(yes, now), min(no, now)       # a job may have ended since this run began
     if not yes and not no:
         return None
-    free, held = lane_rows(lane)
+    try:
+        free, held = lane_rows(lane)
+    except OSError:
+        free, held = told.get("waiting"), told.get("held")
     return {"v": 1, "looked_at": min(now, max(yes, no)) * 1000, "answers": yes >= no, "answered_at": yes * 1000 or None, "places": places,
             "running": [dict(j, since=(now - j["age"]) * 1000) for j in jobs], "waiting": free, "held": held}
 
@@ -2210,9 +2239,10 @@ def lane_cases(d, conf):
     for n in ("asked", "own-ask", "done"):
         put("asks.d/%s.tsv" % n, row(n))
     put("asks.d/asked.why", "no")
+    more = {}
     at = lambda s: time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(now - s))
     end = lambda s, rc: json.dumps({"ended": at(s), "end": rc, "why": "", "out": "/Users/x"}) + "\n"
-    said = lambda: report(dict(conf, cache=os.path.join(d, "cache.json"), workers=[{"name": "Laptop", "lane": lane, "locks": locks, "places": {"main": 2, "small": 3}}]))["workers"]     # the time as a run takes it
+    said = lambda: report(dict(conf, cache=os.path.join(d, "cache.json"), workers=[dict({"name": "Laptop", "lane": lane, "locks": locks, "places": {"main": 2, "small": 3}}, **more)]))["workers"]     # the time as a run takes it
     ago = lambda w, k: round((now * 1000 - w[k]) / 1000)
     ok = [("a lane that nobody looked at yet is not reported", said() == [])]
     put("runs.jsonl", 'a part"}\n' + end(900, 69) + end(600, 0) + end(60, 75) + end(400, 1))
@@ -2245,8 +2275,26 @@ def lane_cases(d, conf):
         for p in jobs:
             p.kill()
             p.wait()
-    os.unlink(os.path.join(lane, "order.tsv"))
-    ok.append(("a lane with no list is left out, and the report still goes", said() == []))
+    # As launchd's agent has it: the lane's folder may not be read
+    for f in ("order.tsv", "runs.jsonl"):
+        os.chmod(os.path.join(lane, f), 0)
+    more["times"], more["state"] = os.path.join(d, "times.tsv"), os.path.join(d, "told.json")
+    ok.append(("a lane that may not be read, with nothing else known, is not reported", said() == []))
+    with open(more["times"], "w") as h:
+        h.write("checks\tsh laptop.sh\t9\t0\nchecks\tsh laptop.sh\t9\t69\n")
+    os.utime(more["times"], (now - 50, now - 50))
+    w = said()[0]
+    ok.append(("its last end is then told by the list of times, and no count is made up", (w["answers"], ago(w, "looked_at"), w["answered_at"], "waiting" in w, "held" in w) == (False, 50, None, False, False)))
+    with open(more["times"], "w") as h:
+        h.write("checks\tsh laptop.sh\t9\t0\n")
+    os.utime(more["times"], (now + 30, now + 30))
+    w = said()[0]
+    ok.append(("an end just after the run began counts as now", w["answers"] is True and w["answered_at"] == w["looked_at"]))
+    os.utime(more["times"], (now - 50, now - 50))
+    with open(more["state"], "w") as h:
+        json.dump({"v": 1, "looked_at": now * 1000 - 9000, "answers": True, "answered_at": now * 1000 - 9000, "places": {"main": 2, "small": 3}, "waiting": 7, "held": 8}, h)
+    w = said()[0]
+    ok.append(("and the counts and a newer answer by the state file", (w["answers"], ago(w, "looked_at"), w["waiting"], w["held"]) == (True, 9, 7, 8)))
     return ok
 
 
