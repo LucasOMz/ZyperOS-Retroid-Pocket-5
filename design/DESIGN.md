@@ -1879,7 +1879,8 @@ but the one just typed, which shows for **secret-peek** or until the next.
 Shift and the way to the next key leave it; a delete or the cursor hides it,
 and neither shows another. An old text is dots alone, its last character
 too. **SELECT** shows it all, and hides it again: the line under the keys
-has **SELECT Show**, or **Hide**, between the other two, and Tab does the
+has **SELECT Show**, or **Hide**, between the other two (where the three are
+wider than the keys, they run into the panel's padding), and Tab does the
 same on a keyboard plugged in. It acts as SELECT is let go alone, so a
 screenshot's buttons open nothing. Every field opens hidden. X stays Shift
 here, as on every keyboard. User names, addresses, searches and names stay

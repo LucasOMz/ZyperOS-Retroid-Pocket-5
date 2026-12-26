@@ -913,7 +913,8 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	 * it, words alone in the same ink, a pair's space before the verbs:
 	 * what the name typed changes, where the title cannot say it all
 	 * (Rename on a game whose file keeps its name). The line is never
-	 * wider than the keys: its parts stand closer, with a note down to
+	 * wider than the keys but where three pairs need the panel's padding too:
+	 * its parts stand closer, with a note down to
 	 * LINE_SEP_MIN, and only a note too long for that is cut, which the
 	 * language shots report. The number pad has no cursor to walk, and its
 	 * line is MENU's alone. */
@@ -943,7 +944,12 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 			if (total + n * sep > KB_GRID_W) sep = (KB_GRID_W - total) / n;
 			total += sep;
 		} else if (n > 1 && total + (n - 1) * sep > KB_GRID_W) {
-			sep = (KB_GRID_W - total) / (n - 1);
+			/* Three pairs, long words and keys with their names on them:
+			 * into the panel's padding before they touch */
+			int room = KB_GRID_W;
+
+			if (total + (n - 1) * LINE_SEP_MIN > room) room = panel.w - 2 * LINE_SEP_MIN;
+			sep = (room - total) / (n - 1);
 		}
 		total += (n - 1) * sep;
 		x = panel.x + (panel.w - total) / 2;

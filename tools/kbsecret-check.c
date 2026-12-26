@@ -37,6 +37,8 @@ int canvas_w = 1024, canvas_h = 768;
 
 /* ---- what a frame drew */
 static int dots[600], ndots, text_x, text_on, caret_x;
+static int key_w = 40;            /* a button's glyph; words printed on it make it wide */
+static int line_end, line_gap;    /* the line under the keys: its right end, its least gap */
 static char text_is[600], every[4096];
 
 static SDL_Surface *spy_render(TTF_Font *f, const char *s, SDL_Color c)
@@ -111,6 +113,8 @@ void plat_input_poll(in_state *in)
 	if (s->with >= 0) in->pressed[s->with] = in->down[s->with] = in->down[s->press] = true;
 	asked = 0;
 	ndots = text_on = 0;
+	line_end = 0;
+	line_gap = 1000;
 	caret_x = -1;
 }
 
@@ -162,7 +166,8 @@ int ui_text_width(TTF_Font *f, const char *s) { (void)f; return (int)strlen(s) *
 int ui_text_overhang(TTF_Font *f, const char *s) { (void)f; (void)s; return 0; }
 int ui_text(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int y, int al, SDL_Color c)
 {
-	(void)r; (void)f; (void)x; (void)y; (void)al; (void)c;
+	(void)r; (void)f; (void)c;
+	if (al < 0 && y > kb_geometry_of(false).line_cy - 40) line_end = x + (int)strlen(s) * LETTER;
 	if (strlen(s) > 1) snprintf(every + strlen(every), sizeof every - strlen(every), "{%s}", s);
 	return 0;
 }
@@ -173,10 +178,13 @@ void ui_fit_text(TTF_Font *f, const char *src, char *dst, size_t n, int w)
 }
 void ui_button(SDL_Renderer *r, const char *l, int cx, int cy, int size, int style)
 {
-	(void)r; (void)cx; (void)cy; (void)size; (void)style;
+	(void)r; (void)size; (void)style;
+	if (cy == kb_geometry_of(false).line_cy) {
+		if (line_end && cx - key_w / 2 - line_end < line_gap) line_gap = cx - key_w / 2 - line_end;
+	}
 	if (!strcmp(l, "SELECT")) snprintf(every + strlen(every), sizeof every - strlen(every), "<SELECT>");
 }
-int ui_button_width(const char *l, int size) { (void)l; return size; }
+int ui_button_width(const char *l, int size) { (void)l; (void)size; return key_w; }
 void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size, SDL_Color c)
 {
 	(void)r; (void)g; (void)cx; (void)cy; (void)size; (void)c;
@@ -314,6 +322,17 @@ int main(void)
 			{ "shown too", PRESS(IN_SELECT), "second", -1 },
 			{ "and left", PRESS(IN_START), NULL, -1 }, { 0 } }, two, 2);
 	}
+
+	/* The line under the keys: with short words, and with keys and words wider
+	 * together than the keyboard's (German on the RG35XX SP) */
+	for (key_w = 40; key_w <= 160; key_w += 40) {
+		const SDL_Rect q = kb_geometry_of(false).panel;
+
+		play(r, (step[]){ { "the line", NO, NULL, -1 }, { 0 } }, &one, 1);
+		is(line_gap >= LINE_SEP_MIN, "the parts of the line under the keys keep a gap");
+		is(line_end <= q.x + q.w - LINE_SEP_MIN, "and it ends inside the panel");
+	}
+	key_w = 40;
 
 	/* A long one: the caret and the last dots stay in the field */
 	memset(buf, 'n', 63);

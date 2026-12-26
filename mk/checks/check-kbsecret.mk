@@ -3,6 +3,7 @@ CHECKS += check-kbsecret
 #| the letter just typed shows for a second or until the next one, the rest are dots, one width each,
 #| the caret after them; an old text is dots alone, and a delete and the cursor show nothing; SELECT
 #| alone shows it all and hides it, named under the keys, and every open and every field starts hidden;
+#| the line under the keys keeps a gap between its parts and stays in the panel, however wide they are;
 #| a field that is no secret stays in clear (skips without SDL2)
 
 KBSECRET_PKG := sdl2 SDL2_ttf
