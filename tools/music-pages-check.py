@@ -61,6 +61,7 @@ quit_check = module('mp4quit_check', ROOT / 'tools/mp4quit-check.py')
 walk = quit_check.walk
 CEILING = walk.CEILING
 FOOT = quit_check.FOOT
+NAME_ASKED = 'Playlist Name'                          # mp4.pl_name, the keyboard's title
 NAME_BAD = 'That name cannot be used. Try another.'   # res/strings/mp4.txt, mp4.pl_name_bad
 WHOLE = ['Go to Album']   # mp4.more_album: the last row of a song's Details on a page
 # A song another process counted in the record of plays (src/mp4plays.h): one this walk never plays
@@ -103,16 +104,6 @@ def run(desk, tmp, card):
         def ok():
             seen.append(quit_check.rows(shot(tag), *FOOT))
             return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
-        return ok
-
-    def on_screen_not(tag, was):
-        """As on_screen, and its foot is no longer `was`: the screen before
-        the key went, and the next one stands"""
-        seen = []
-
-        def ok():
-            seen.append(quit_check.rows(shot(tag), *FOOT))
-            return any(seen[-1]) and seen[-1] != was and len(seen) > 1 and seen[-2] == seen[-1]
         return ok
 
     def foot_of(tag):
@@ -169,6 +160,9 @@ def run(desk, tmp, card):
             log has each string once a run, and an earlier part of this walk may have drawn it.
             A list read whole ends with Go to Album (WHOLE)"""
             return desk_walk.rows() if desk_walk.step('x', focus='Play Next') else []
+
+        def cursor():
+            return desk_walk.state().get('cursor')
 
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
@@ -314,10 +308,8 @@ def run(desk, tmp, card):
                 # the favorites. The file keeps the order the move gave it: the favorites
                 # held in memory had the order from before the move, and the next change
                 # to the favorites wrote that order back over the file
-                page = quit_check.rows(shots['favs'], *FOOT)
-                key('down')
-                key('x')
-                ok = waited(on_screen_not('favs-more', page), 'X on the second favorite: its More')
+                ok = (waited(lambda: desk_walk.step('down', 'Playlists / Favorites', 'Open Road'), 'Down: the second favorite') and
+                      waited(lambda: desk_walk.step('x', focus='Play Next'), 'X on the second favorite: its Details'))
             if ok:
                 for _ in range(4):     # Play Next, Add to Up Next, Add to Playlist, Remove Favorite: Move Up
                     key('down')
@@ -327,10 +319,9 @@ def run(desk, tmp, card):
                       waited(foot_of('favs'), 'the favorites\' page under the More list again'))
             if ok:
                 # The cursor went up with the song: the third favorite is two rows under it
-                key('down')
-                key('down')
-                key('x')
-                ok = waited(on_screen_not('favs-more2', page), 'X on the third favorite: its More')
+                ok = (waited(lambda: desk_walk.step('down', 'Playlists / Favorites', 'First Light'), 'Down: the other one') and
+                      waited(lambda: desk_walk.step('down', 'Playlists / Favorites', 'Home Again'), 'Down: the third favorite') and
+                      waited(lambda: desk_walk.step('x', focus='Play Next'), 'X on the third favorite: its Details'))
             if ok:
                 for _ in range(3):     # Play Next, Add to Up Next, Add to Playlist: Remove Favorite
                     key('down')
@@ -350,21 +341,25 @@ def run(desk, tmp, card):
                 # name, and what was not read must not be freed
                 key('up')
                 key('a')
-                ok = waited(lambda: drawn('Playlist Name'), 'A on New Playlist: the keyboard')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED), 'A on New Playlist: the keyboard')
             if ok:
-                asked = quit_check.rows(shot('name'), *FOOT)
+                # The message goes by itself after its hold (DS_MS_HOLD_LONG), and a shot on a
+                # busy computer can come after that: no shot is asked to catch it. The log keeps
+                # what it said. The keyboard that asks again is a new one, its cursor on the key
+                # each keyboard opens on: this one's cursor is moved off that key first
+                opens_on = cursor()
+                key('right')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED) and cursor() != opens_on, 'Right on the keyboard: the next key')
+            if ok:
                 key('start')
-                ok = (waited(lambda: drawn(NAME_BAD), 'START with no name: said') and
-                      waited(on_screen_not('name-bad', asked), 'the message over the keyboard'))
+                ok = waited(lambda: drawn(NAME_BAD), 'START with no name: said')
             check(ok, 'New Playlist says a name a file cannot have')
             if ok:
-                said = quit_check.rows(shots['name-bad'], *FOOT)
-                key('a')
-                ok = waited(on_screen_not('name-again', said), 'A on the message: the keyboard again')
+                ok = waited(lambda: desk_walk.at(NAME_ASKED) and cursor() == opens_on, 'after the message: the keyboard again')
             if ok:
-                again = quit_check.rows(shots['name-again'], *FOOT)
                 key('menu')
-                ok = waited(on_screen_not('lists-again', again), 'MENU on the keyboard: the playlists again')
+                ok = waited(lambda: desk_walk.at('Music / Playlists', 'New Playlist'), 'MENU on the keyboard: the playlists again')
+            check(ok, 'and asks for the name again, until MENU gives the playlist up')
             if ok:
                 key('up')
                 key('a')
