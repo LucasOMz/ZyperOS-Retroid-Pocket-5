@@ -90,7 +90,8 @@ define R36S_LINUX_ADD_DTS
 endef
 ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += R36S_LINUX_ADD_DTS
-LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts \
+	$(BR2_EXTERNAL_PX2_PATH)/board/r36s/overlays/board-v30.dts
 endif
 
 # The RG35XX SP's device trees (board/rg35xxsp/dts: ZyperOS's over ROCKNIX's
