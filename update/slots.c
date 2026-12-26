@@ -16,6 +16,7 @@
  * standing for the root partitions). */
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -302,6 +303,50 @@ int up_clear_new(const char *dir, const char *left, const char *name)
 	return r;
 }
 
+int up_clear_new_spent(const char *dir, const char *left, const char *name)
+{
+	char p[PATH_MAX];
+	struct stat st;
+
+	snprintf(p, sizeof p, "%s/%s", dir, name);
+	if (lstat(p, &st) || !S_ISREG(st.st_mode) || st.st_size) return up_clear_new(dir, left, name);
+	snprintf(p, sizeof p, "%s/%s", dir, left);
+	return unlink(p) && errno != ENOENT ? -1 : 0;
+}
+
+int up_put_new(const char *dir, const char *left, const char *name)
+{
+	int fd = open(dir, O_RDONLY | O_DIRECTORY), r, err;
+
+	if (fd < 0) return SAFEMOVE_NOT;
+	r = leftover_apart_at(fd, name) < 0 ? SAFEMOVE_NOT : safemove_at(fd, left, fd, name);
+	err = errno;
+	close(fd);
+	errno = err;
+	return r;
+}
+
+/* Whether a kept name of bootstate.txt's (src/leftover.h) is, or may be, on
+ * bootstate.txt's own data. Its blocks are asked and not its size and time,
+ * as in up_clear_new. The kept names are looked at up to the first number not
+ * taken, where the last one went */
+static bool bootstate_has_twin(const char *dir)
+{
+	int fd = open(dir, O_RDONLY | O_DIRECTORY), i, r = 0;
+	char kept[NAME_MAX + 1];
+	struct stat st;
+
+	if (fd < 0) return false;
+	for (i = 1; !r && i <= LEFTOVER_KEPT_MAX; i++) {
+		if (!leftover_kept_name(kept, sizeof kept, "bootstate.txt", i) ||
+		    fstatat(fd, kept, &st, AT_SYMLINK_NOFOLLOW))
+			break;
+		r = leftover_shares_at(fd, kept, "bootstate.txt");
+	}
+	close(fd);
+	return r != 0;
+}
+
 /* bootstate.txt's lines; every field is shorter than what holds them */
 static size_t bootstate_text(char *out, size_t n, const up_bootstate *b)
 {
@@ -310,7 +355,9 @@ static size_t bootstate_text(char *out, size_t n, const up_bootstate *b)
 }
 
 /* Written whole under another name and renamed over in safemove.h's order: a
- * cut write leaves the old file, which U-Boot reads as it was */
+ * cut write leaves the old file, which U-Boot reads as it was. Where a kept
+ * name is on the old file's data, a rename would give that data back under
+ * it: then it is written in place */
 int up_bootstate_write(const char *dir, const up_bootstate *b)
 {
 	char p[512], tmp[520], text[256];
@@ -322,6 +369,7 @@ int up_bootstate_write(const char *dir, const up_bootstate *b)
 	snprintf(tmp, sizeof tmp, "%s/bootstate.new", dir);
 	/* One left by a cut may be bootstate.txt's own data: not written over */
 	if (up_clear_new(dir, "bootstate.new", "bootstate.txt")) return SAFEMOVE_NOT;
+	if (bootstate_has_twin(dir)) return up_bootstate_overwrite(dir, b);
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
 	if (fd < 0) return SAFEMOVE_NOT;
 	ok = write(fd, text, (size_t)n) == n && fsync(fd) == 0;
@@ -337,8 +385,9 @@ int up_bootstate_write(const char *dir, const up_bootstate *b)
 /* Into bootstate.txt's own blocks, as U-Boot writes it at a start on trial:
  * nothing is renamed or removed, so a name that shares its data keeps it. A
  * shorter text is padded with NULs, where U-Boot and up_bootstate_read stop,
- * so the file's size and blocks stay */
-bool up_bootstate_overwrite(const char *dir, const up_bootstate *b)
+ * so the file's size and blocks stay. SAFEMOVE_NOT where nothing was written,
+ * SAFEMOVE_UNSYNCED where that is not known */
+int up_bootstate_overwrite(const char *dir, const up_bootstate *b)
 {
 	char p[512], text[1024] = "";
 	struct stat st;
@@ -348,13 +397,13 @@ bool up_bootstate_overwrite(const char *dir, const up_bootstate *b)
 
 	n = bootstate_text(text, sizeof text, b);
 	snprintf(p, sizeof p, "%s/bootstate.txt", dir);
-	if ((fd = open(p, O_WRONLY)) < 0) return false;
+	if ((fd = open(p, O_WRONLY)) < 0) return SAFEMOVE_NOT;
 	ok = fstat(fd, &st) == 0;
 	if (ok && (size_t)st.st_size > n && (size_t)st.st_size <= sizeof text) n = (size_t)st.st_size;
 	ok = ok && write(fd, text, n) == (ssize_t)n && fsync(fd) == 0;
 	ok = close(fd) == 0 && ok;
 	sync();
-	return ok;
+	return ok ? SAFEMOVE_DONE : SAFEMOVE_UNSYNCED;
 }
 
 const char *up_bootstate_version(const up_bootstate *b, char slot)

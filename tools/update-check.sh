@@ -655,6 +655,19 @@ expect "  ...and slot a's first start puts the folder back" \
 	"$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS.prev/VERSION"):$(cat "$CARD/.userdata/pixel2/update/result")" "0.1.0:0.2.0:rolled-back 0.2.0"
 rm -rf "$CARD/ZyperOS.prev"
 
+# A Roll Back that cannot be written: no download failed, and the page is not
+# to offer one
+on_b
+folders 0.2.0 0.2.0 0.1.0
+run check --source "file://$T/rel2/"
+mkdir "$SL/boot/bootstate.new"
+run rollback
+expect "slots: a Roll Back that cannot be written is no failed download" \
+	"$?:$(state):$(field not-installed):$(bootstate slot)" "2:error:back:b"
+[ -e "$RB" ] && bad "  ...the folder's step back waits" || ok "  ...and no folder step back waits"
+rmdir "$SL/boot/bootstate.new"
+rm -rf "$CARD/ZyperOS.prev"
+
 # U-Boot started slot b for one time, as the card did not read slot a's files
 # (zyperos.once=1, boot.scr's start-refused.cmd): bootstate.txt still says slot
 # a, and the next start tries it again. So the folder waits for it too: the
@@ -1200,6 +1213,13 @@ cmp -s "$SL/sys5/boot/Image" "$SL/boot/b/Image" && [ -e "$SL/boot/b/.Image.zyper
 	ok "  ...a boot file's twin is put aside, the new one in place" || bad "  ...the boot file's twin was written over"
 [ -e "$SL/boot/.bootstate.txt.zyperos-kept" ] && [ ! -e "$SL/boot/bootstate.new" ] &&
 	ok "  ...bootstate's twin is put aside" || bad "  ...bootstate's twin was written over"
+# Two names are on the kept data, and a rename over one gives it back to the
+# card under the other. A hard link counts its names and FAT does not, so what
+# is looked at is that the second name is still there
+[ "$SL/boot/b/.Image.zyperos-kept" -ef "$SL/boot/b/.Image.zyperos-kept2" ] &&
+	ok "  ...and the boot file itself beside it, so nothing frees the kept data" || bad "  ...the kept boot file's data was given back"
+[ "$SL/boot/bootstate.txt" -ef "$SL/boot/.bootstate.txt.zyperos-kept" ] &&
+	ok "  ...bootstate.txt is written where it is, not replaced" || bad "  ...the kept bootstate's data was given back"
 [ -e "$SL/boot/closed/libEGL.so" ] && [ -e "$SL/boot/closed/libEGL.so.new" ] &&
 	ok "  ...closed/: neither of two names on one data goes" || bad "  ...closed/: one of two names on one data was removed"
 [ -e "$SL/boot/closed/$EGL" ] && [ -e "$SL/boot/closed/$EGL.new" ] && [ -e "$SL/boot/closed/.$EGL.zyperos-kept" ] &&
@@ -1285,6 +1305,26 @@ expect "half copies: an install with no room is refused" "$(state)" "error"
 [ -e "$SL/boot/closed/$FW.new" ] && bad "  ...the half closed file is left" || ok "  ...and the half closed file"
 [ -e "$SL/boot/closed/$EGL.new" ] && ok "  ...what is not the start of its file stays" ||
 	bad "  ...a file that is no half copy was removed"
+# A rename that was cut can leave the new name empty and the old one with all
+# the bytes (Linux's vfat writes them in that order). In a slot that holds no
+# system, and in closed/ where the file is at hand, that copy goes: kept aside
+# it would take a kernel's room for good
+closedcard
+printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=0.1.0\nb=-\n' > "$SL/boot/bootstate.txt"
+mkdir -p "$SL/boot/b"
+: > "$SL/boot/b/Image"
+cp "$SL/sys5/boot/Image" "$SL/boot/b/Image.new"
+: > "$SL/boot/closed/$FW"
+cp "$PUB/fw_xr829.bin" "$SL/boot/closed/$FW.new"
+run check --source "file://$T/rel5/" > /dev/null
+(export ZYPEROS_UPDATE_BOOT_FREE=0; run download --source "file://$T/rel5/")
+expect "whole copies: an install with no room is refused" "$(state)" "error"
+expect "  ...the copy beside an empty name is gone, and none kept aside" \
+	"$(find "$SL/boot/b" "$SL/boot/closed" -name '*.new' -o -name '*zyperos-kept*' | wc -l | tr -d ' ')" "0"
+run download --source "file://$T/rel5/"
+expect "  ...and with room it installs" "$?:$(state):$(bootstate slot):$(bootstate b)" "0:ready:b:0.5.0"
+cmp -s "$SL/boot/closed/$FW" "$PUB/fw_xr829.bin" && cmp -s "$SL/sys5/boot/Image" "$SL/boot/b/Image" &&
+	ok "  ...both files whole" || bad "  ...a file is not whole"
 closedcard
 mkdir -p "$SL/boot/b"
 head -c 1000 "$SL/sys5/boot/Image" > "$SL/boot/b/Image.new"
