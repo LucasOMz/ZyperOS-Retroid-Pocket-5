@@ -19,11 +19,13 @@ SDL's dummy drivers: no window, no sound.
 
     python3 test/replay.py
 """
-import os, re, socket, subprocess, sys, tempfile, time
+import os, re, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 REPLAY, PLAIN = f"{ROOT}/build/desktop-replay", f"{ROOT}/build/desktop"
-TMP = tempfile.mkdtemp(prefix="diatom-replay-")
+TMP = scratch.folder("diatom-replay-")
 FRAMES = 420   # of the game; the sums are compared to frame 360
 
 fails = []
