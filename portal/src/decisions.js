@@ -173,6 +173,7 @@ const owns = (d, tool, session) => d.client_id === tool.id || (d.client === tool
 const NONE = "No such decision.", AGAIN = "Another sign-in of this tool asked it. If your session did, before it signed in again, give session: the id it was asked with.", NO_SESSION = "Another sign-in of this tool asked it, with no session, so its answer cannot be given to you. If it was yours, ask it again with your session, then withdraw this one.";
 // The log of steps says which sign-in it was, since a tool names itself
 const by = tool => `${tool.name}, sign-in ${tool.id}`;
+const NO_NAME = "You gave no session: if your tool signs in again, its answer cannot be given to you. Call revise now with session, your own session's id.";
 const again = d => (d.session ? AGAIN : NO_SESSION);
 async function mine(db, person, tool, id, session) {
   const d = read(await db.prepare("SELECT * FROM decisions WHERE id = ? AND person_id = ?").bind(Number.isInteger(id) ? id : 0, person.id).first());
@@ -198,14 +199,14 @@ export const ask = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, d = checked(args, t), open = await live(db, person.id);
   // The same question again, such as after an answer that did not arrive, is the one that is there
   const same = open.find(x => owns(x, tool, d.session) && x.state === "open" && (x.session || null) === d.session && asked(x) === asked(d));
-  if (same) return { ...seen(env, same, t), already: true };
+  if (same) return { ...seen(env, same, t), already: true, ...(d.session ? {} : { next: NO_NAME }) };
   if (open.length >= LIMITS.open) no(`${LIMITS.open} decisions are open. Withdraw some first.`);
   const [r] = await db.batch([
     db.prepare(`INSERT INTO decisions (person_id, client, client_id, session, kind, level, rank, who, since, question, facts, answers, why, reply, url, created_at, changed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`).bind(person.id, tool.name, tool.id, d.session, d.kind, d.level, d.rank, d.who, d.since, d.question, JSON.stringify(d.facts), JSON.stringify(d.answers), d.why, d.reply && JSON.stringify(d.reply), d.url, t, t),
     db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, created_at) VALUES (last_insert_rowid(), ?, 'ask', ?, 1, ?)").bind(person.id, by(tool), t),
   ]);
-  return seen(env, read(r.results[0]), t);
+  return { ...seen(env, read(r.results[0]), t), ...(d.session ? {} : { next: NO_NAME }) };
 });
 
 export const decision = (env, person, tool, args, t = now()) => caught(async () => seen(env, await mine(env.DB, person, tool, args.id, args.session), t));

@@ -147,6 +147,16 @@ describe("rule 1: only the person's own browser answers", () => {
     expect(ids[0]).not.toBe(ids[1]);
     expect((await env.DB.prepare("SELECT step, via FROM decision_steps WHERE decision_id = ? AND step IN ('ask', 'work') ORDER BY id").bind(id).all()).results.slice(0, 2)).toEqual([{ step: "ask", via: `Claude Code, sign-in ${ids[0]}` }, { step: "work", via: `Claude Code, sign-in ${ids[1]}` }]);
   });
+  it("asked with no session it says to give one, and revise gives it with no new version", async () => {
+    const d = await data("ask", CHOICE);
+    expect(d.next).toBe("You gave no session: if your tool signs in again, its answer cannot be given to you. Call revise now with session, your own session's id.");
+    expect((await data("ask", CHOICE)).next).toBe(d.next);
+    expect((await data("ask", { ...CHOICE, session: "local_2" })).next).toBeUndefined();
+    await answer(d.id, { version: 1, answer: "train" });
+    expect(await data("revise", { id: d.id, session: "local_1" })).toMatchObject({ version: 1, state: "answered" });
+    const same = await toolToken(c), s = (await session(same)).id;
+    expect((await tool(same, s, "decision", { id: d.id, session: "local_1" })).data.answer.key).toBe("train");
+  });
   it("asked again after a new sign-in it is the same one, and revise changes it", async () => {
     const { id } = await data("ask", { ...CHOICE, session: "local_1" }), same = await toolToken(c), s = (await session(same)).id;
     expect((await tool(same, s, "ask", { ...CHOICE, session: "local_1" })).data).toMatchObject({ id, already: true });
