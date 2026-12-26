@@ -30,6 +30,7 @@ static struct {
 	long pid;            /* its script; 0 from the moment it was seen ended, as
 	                      * the number is another program's one day */
 	bool on, wish;
+	bool job;            /* not the script alone (wifi_turn_job) */
 	bool had;            /* it ended, and what came of it was not looked at yet */
 } g_own;
 
@@ -64,7 +65,7 @@ static void begin(bool on)
 	char *argv[] = { (char *)g_script, (char *)(on ? "start" : "stop"), NULL };
 
 	g_own.on = g_own.wish = on;
-	g_own.had = false;
+	g_own.had = g_own.job = false;
 	g_own.pid = spawn_detached(argv, NULL, NULL);
 	if (g_own.pid > 0) return;
 	g_own.pid = 0;
@@ -79,13 +80,52 @@ static void own_tend(void)
 	if (g_own.wish != g_own.on) begin(g_own.wish);
 }
 
+long wifi_turn_pid(void)
+{
+	own_tend();
+	return g_own.pid;
+}
+
+bool wifi_turn_job(char *const argv[], bool on)
+{
+	const long pid = spawn_detached(argv, NULL, NULL);
+
+	if (pid <= 0) return false;
+	g_own.pid = pid;
+	g_own.on = g_own.wish = on;
+	g_own.job = true;
+	g_own.had = false;
+	return true;
+}
+
+void wifi_turn_wait(void)
+{
+	const struct timespec t = { 0, 20 * 1000000L };
+
+	while (wifi_turn_pid()) nanosleep(&t, NULL);
+}
+
+const char *wifi_script(void) { return g_script; }
+const char *wifi_cli(void) { return g_cli; }
+const char *wifi_sock(void) { return g_sock; }
+
+bool wifi_running(void) { return answering(); }
+
+bool wifi_to_be_on(void)
+{
+	const wifi_turn_state s = wifi_turn_now(NULL);
+
+	return s == WIFI_TURN_UP || s == WIFI_TURN_ON || (s == WIFI_TURN_FAILED && answering());
+}
+
 wifi_turn_state wifi_turn_now(str_id *why)
 {
 	char word[16];
 	bool held, on;
 
 	own_tend();
-	if (g_own.pid) return g_own.wish ? WIFI_TURN_UP : WIFI_TURN_DOWN;
+	/* A hotspot's end with no Wi-Fi to give back: off, as it was */
+	if (g_own.pid) return g_own.wish ? WIFI_TURN_UP : g_own.job && !g_own.on ? WIFI_TURN_OFF : WIFI_TURN_DOWN;
 	held = script_word(word, sizeof word);
 	/* Its end written and the lock still held: a moment, and a stop's */
 	if (held && (!strcmp(word, "stop") || !strcmp(word, "down") || !strcmp(word, "kept"))) return WIFI_TURN_DOWN;
@@ -285,17 +325,23 @@ const wifi_held *wifi_look_since(unsigned asked)
 	return g_last.count && (int)(g_last_at - asked) >= 0 ? &g_last : NULL;
 }
 
-bool wifi_coming(unsigned asked, bool other, bool (*rejoining)(void), bool *known)
+bool wifi_coming(unsigned asked, bool other, int (*rejoining)(void), bool *known)
 {
 	const wifi_held *w = wifi_look_since(asked);
+	int back;
 
 	*known = w != NULL;
 	if (!w || w->state == WIFI_CONNECTED) return false;
 	if (w->state == WIFI_CONNECTING) return true;
 	if (other) return false;
+	/* No supplicant yet, and on its way */
+	if (w->state == WIFI_OFF && wifi_turn_now(NULL) == WIFI_TURN_UP) return true;
 	/* wifi_rejoining hears how it is as it asks (wifi_heard): back since the
 	 * look, with no address yet, is a join on its way */
-	return rejoining() || w->state == WIFI_CONNECTING;
+	back = rejoining();
+	if (w->state == WIFI_CONNECTING) return true;
+	*known = back >= 0;
+	return back > 0;
 }
 
 void wifi_heard(unsigned asked, wifi_state state, const char *ssid, const char *ip)

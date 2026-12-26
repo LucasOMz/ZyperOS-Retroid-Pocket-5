@@ -448,8 +448,8 @@ bool         link_scanned(void);
 bool         link_holds_radio(void);
 /* What the link is on, LINK_NONE while off */
 link_medium  link_medium_now(void);
-/* A network is up for the link (the hotspot, or the host's joined): its
- * stop brings the Wi-Fi back, a second or two, said on a panel first */
+/* The host's network is joined for the link: its stop is waited for, a second
+ * or two, said on a panel first. The hotspot's is not (hotend.h). */
 bool         link_owes_wifi(void);
 /* The code this handheld's network takes while it hosts, "" otherwise:
  * its page shows it */

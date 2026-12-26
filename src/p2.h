@@ -186,6 +186,9 @@ typedef struct {
 	 * read), and that count taken away for a new PIN, false when it stays */
 	int  (*pin_wrong)(void);
 	bool (*pin_wrong_clear)(void);
+	/* The handheld's Wi-Fi is being turned on, the hotspot's end giving it
+	 * back too (wifi_turn_now, one stat): no network can be joined yet */
+	bool (*net_turning)(void);
 	const char *p2d;      /* the binary */
 	const char *root;     /* the folder p2d serves play/ and i18n/ from */
 	/* The handheld's own address on the cable, which p2d binds there: each

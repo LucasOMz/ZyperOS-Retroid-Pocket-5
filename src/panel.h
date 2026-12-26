@@ -29,6 +29,7 @@
 #include "tour.h"
 #include "uisound.h"
 #include "wifi.h"
+#include "wifinow.h"
 
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -649,6 +650,7 @@ typedef struct {
 	hare_stats  st;
 	hotspot_state hs;
 	unsigned    addr_at, moved_at, link_lost_at, restart_at;
+	unsigned    wifi_seen;      /* the answer the address is from (wifi_look's count) */
 	int         busy;
 	link_steps  steps;          /* the link, step by step (linksteps.h) */
 	link_sense  sense;          /* the cable's facts, read five times a second */
@@ -826,6 +828,10 @@ bool up_have(void);
 bool random_pick(app *a, bool all, int *shelf, int *game);
 void wifi_screen(app *a);
 bool wifi_join_saved(app *a);
+/* Wi-Fi by an answer to a question asked now, for a page that decides by it
+ * what it will be: the frame that is up stays, the buttons are read, and B
+ * takes what is known already. Bounded by wpa_cli's own bound. */
+wifi_held wifi_fresh(app *a);
 menu_result ra_signin_screen(app *a);
 void usb_power_ask(app *a, unsigned plug);
 void dev_screen(app *a);

@@ -62,6 +62,8 @@ static int  save_calls;      /* how often Sync was asked for a save on its way *
 static int  save_for;        /* ...and for how many of them one is */
 static int  drawn_wifi, drawn_save, drawn;
 static int  rejoined_at;     /* the frame at which the supplicant is back, 0 never */
+static int  thinks;          /* so many looks go by before its answer to a drop */
+static int  anews;           /* starts that gave up an answer still on its way */
 static bool saw_wifi_first;  /* Sync asked only after the join */
 
 /* The clock of all that is built into this check (-Dclock_gettime=held_clock
@@ -128,12 +130,14 @@ int syncd_fetching(const char *folder, const char *stem, const char *state_base,
 }
 
 /* src/wifi.c's, whose Linux part has the device's own paths */
-bool wifi_rejoining(void)
+int wifi_rejoining(void)
 {
+	if (thinks) { thinks--; return -1; }
 	if (back_no_address) wifi_heard(wifi_now_ms(), WIFI_CONNECTING, "Home", "");
 	return coming_back;
 }
 
+void wifi_rejoining_anew(void) { anews++; }
 void wifi_scan_tend(void) { }
 wifi_state wifi_status_read(const char *text, char *ssid, int ssid_cap, char *ip, int ip_cap)
 {
@@ -158,6 +162,7 @@ static void shelf(const char *now)
 	wifi_now_later(1);
 	frames_ms = first_drawn = 0;
 	ticks = false;
+	thinks = anews = 0;
 	save_calls = save_for = drawn_wifi = drawn_save = drawn = rejoined_at = 0;
 	beside = coming_back = back_no_address = press_b = saw_wifi_first = false;
 	radio = true;
@@ -217,6 +222,15 @@ int main(int argc, char *argv[])
 	shelf("SCANNING");
 	start();
 	ck(save_calls == 1 && !drawn, "a drop it does not come back from: no wait");
+
+	shelf("SCANNING");
+	coming_back = true;
+	thinks = 40;
+	rejoined_at = 3;
+	start();
+	ck(!thinks && drawn_wifi >= 3 && save_calls == 1 && saw_wifi_first,
+	   "whether it does takes a while to know: nothing started before it is, then waited for");
+	ck(anews == 1, "and an older start's question is not this one's answer");
 
 	shelf("SCANNING");
 	coming_back = beside = true;

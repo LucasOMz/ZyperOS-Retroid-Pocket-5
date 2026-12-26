@@ -1044,7 +1044,7 @@ static bool lop_scan_start(void)
 {
 	if (desk_wifi()) return true;
 	if (!g_radio_known) {
-		g_radio_was_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
+		g_radio_was_off = !wifi_to_be_on();
 		g_radio_known = true;
 	}
 	return wifi_up() && wifi_scan_start();
@@ -1090,16 +1090,9 @@ static bool lop_join_start(const char *ssid, const char *bssid, const char *pass
 	return wifi_join_temp(ssid, bssid, pass);
 }
 
-/* The supplicant asked at most twice a second: each ask is a fork of
- * wpa_cli out of the launcher */
 static int lop_join_poll(char *addr, unsigned n)
 {
-	static unsigned at;
-	unsigned now = plat_now_ms();
-
 	if (desk_wifi()) return 0;
-	if (at && now - at < 500u) return 0;
-	at = now ? now : 1;
 	return wifi_join_temp_poll(addr, (int)n);
 }
 

@@ -957,14 +957,17 @@ bool plat_has_wifi(void);   /* optional: false, no radio */
  * never waited on, since the screen's loading bar moves while it comes: the
  * supplicant stopped already, plat_wifi_radio_on asks for it and is asked
  * again each frame, and says 1 once wlan0 is there and up for hostapd, 0
- * while it is still coming, -1 when it did not come. Off: the radio as Wi-Fi
- * Off leaves it, after hostapd has gone, an on still coming ended first; it
- * blocks while the radio goes. A USB adapter's wlan0 stays as the supplicant
- * goes, so on the Pixel 2 on is only a look at wlan0 and off nothing; a chip
- * whose driver Wi-Fi Off takes out (the Brick's) is powered on and off here,
- * its on a second or two of the chip's firmware loading. */
+ * while it is still coming, -1 when it did not come. Leave: the launcher is
+ * done with it, and whether it is to be turned off as Wi-Fi Off does, by the
+ * system's script, after hostapd has gone and after `*coming`, the process of
+ * an on still coming (0 none), has ended; the hotspot's end does it
+ * (src/hotend.h), as the launcher waits for neither. A USB adapter's wlan0
+ * stays as the supplicant goes, so on the Pixel 2 on is only a look at wlan0
+ * and there is no off; a chip whose driver Wi-Fi Off takes out (the Brick's)
+ * is powered on and off, its on a second or two of the chip's firmware
+ * loading. */
 int  plat_wifi_radio_on(void);   /* optional: -1, no radio */
-void plat_wifi_radio_off(void);   /* optional: nothing */
+bool plat_wifi_radio_leave(long *coming);   /* optional: false, no off */
 /* plat_has_bluetooth, plat_gpu_shaders, plat_speaker_mono,
  * plat_brightness_on_volume, plat_battery_lights and plat_player2: facts
  * about the handheld, answered from its profile (src/device/profile.h). */

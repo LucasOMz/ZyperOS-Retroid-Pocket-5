@@ -112,7 +112,8 @@ static int cli(const char *what)
 	snprintf(pid, sizeof pid, "%ld", (long)getpid());
 	put(what, pid);
 	wait_for("gate-cli");
-	get(!strcmp(what, "status") ? "says-status" : "says-signal", text, sizeof text);
+	get(!strcmp(what, "status") ? "says-status" : !strcmp(what, "signal_poll") ? "says-signal" :
+	    !strcmp(what, "scan_results") ? "says-scan" : "says-list", text, sizeof text);
 	fputs(text, stdout);
 	return 0;
 }
@@ -321,10 +322,15 @@ static long asking(void)
 	return atol(pid);
 }
 
-static bool back;           /* what the supplicant says of a drop */
-static int  backs;
+static int  back;           /* what the supplicant says of a drop */
+static int  backs, thinks;  /* asked so often, and answered after so many */
 
-static bool rejoining(void) { backs++; return back; }
+static int rejoining(void)
+{
+	backs++;
+	if (thinks) { thinks--; return -1; }
+	return back;
+}
 
 static bool coming(bool other)
 {
@@ -380,12 +386,15 @@ static void looks(void)
 	wifi_now_later(5000);
 	past(wifi_look()->count);
 	put("says-status", "wpa_state=SCANNING\n");
-	back = true;
+	back = 1;
 	backs = 0;
 	ck(wifi_look()->state == WIFI_CONNECTED && coming(false) && backs == 1,
 	   "Sync's start after that drop waits, as the supplicant comes back from it");
 	ck(!coming(true), "not with another way out there");
-	back = false;
+	thinks = 5;
+	backs = 0;
+	ck(coming(false) && backs == 6, "what it says of the drop takes a while: not known until then");
+	back = 0;
 	ck(!coming(false), "nor when it does not come back");
 	put("says-status", "wpa_state=ASSOCIATING\n");
 	backs = 0;
@@ -469,7 +478,56 @@ static void looks(void)
 	for (i = 0; i < LONG && spawn_alive(pid); i++) { wifi_look_tend(); nap(); }
 	ck(!spawn_alive(pid), "and the question to it ended and reaped, with nobody looking");
 	put("gate-cli", "");
+	/* A start in the seconds after the hotspot closed */
+	clean("ok");
+	wifi_turn(true);
+	backs = 0;
+	ck(coming(false) && !backs, "off and being turned on: a game's start waits for it");
+	ck(!coming(true), "not with another way out there");
+	put("gate-on", "");
+	settled(NULL);
 }
+
+#ifdef __linux__   /* src/wifi.c's own, the handhelds' */
+static int rejoined(void)
+{
+	int is;
+
+	while ((is = wifi_rejoining()) < 0) nap();
+	return is;
+}
+
+static void drops(void)
+{
+	int i, n = 0;
+
+	printf("a drop, and whether it comes back:\n");
+	clean("ok");
+	ck(wifi_rejoining() == 0, "no supplicant: no, and nobody asked");
+	put("sock/wlan0", "");
+	put("says-status", "wpa_state=SCANNING\n");
+	put("says-scan", "bssid / frequency / signal level / flags / ssid\n"
+	                 "02:00:00:00:00:01\t2412\t-45\t[WPA2-PSK-CCMP][ESS]\tHome\n");
+	put("says-list", "network id / ssid / bssid / flags\n0\tHome\tany\t\n");
+	unlink(in("gate-cli"));
+	for (i = 0; i < 100; i++) n += wifi_rejoining() == -1;
+	ck(n == 100, "a hundred frames go by while wpa_cli thinks");
+	put("gate-cli", "");
+	ck(rejoined() == 1, "its network is in the air: it comes back");
+	put("says-scan", "bssid / frequency / signal level / flags / ssid\n");
+	ck(rejoined() == 0, "its network is away: it does not");
+	/* A start that was left, its question still on its way */
+	unlink(in("gate-cli"));
+	unlink(in("status"));
+	wifi_rejoining();
+	asking();
+	put("says-status", "wpa_state=ASSOCIATING\n");
+	unlink(in("status"));
+	wifi_rejoining_anew();
+	put("gate-cli", "");
+	ck(rejoined() == 1 && there("status"), "given up: the next answer is to a new question");
+}
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -502,6 +560,9 @@ int main(int argc, char *argv[])
 	}
 	turns();
 	looks();
+#ifdef __linux__
+	drops();
+#endif
 	snprintf(text, sizeof text, "rm -rf '%s'", dir);
 	if (system(text) != 0) fails++;
 	if (fails) printf("%d FAILED\n", fails);

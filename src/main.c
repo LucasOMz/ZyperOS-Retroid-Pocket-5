@@ -51,6 +51,7 @@
 #include "nowplaying_screen.h"
 #include "bt.h"
 #include "btjob.h"
+#include "hotend.h"
 #include "btvol.h"
 #include "bt_menu.h"
 #include "db.h"
@@ -7712,6 +7713,8 @@ int main(int argc, char *argv[])
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
 	/* Bluetooth's slow work, beside the launcher (src/btjob.h) */
 	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) return btjob_main(argc, argv, bt_work, bt_work_limit);
+	/* The hotspot's end, and Wi-Fi back on, beside the launcher (src/hotend.h) */
+	if (argc > 1 && !strcmp(argv[1], HOTEND_ARG)) return hotend_main(argc, argv);
 	if (argc > 1 && !strcmp(argv[1], STATS_PORT_PLAYED_ARG)) return port_played_main();
 	if (argc > 1 && !strcmp(argv[1], ALSA_TRY_ARG)) return alsa_try_main(argc, argv);
 	/* The launcher before this one crashed: its record made a report, as a

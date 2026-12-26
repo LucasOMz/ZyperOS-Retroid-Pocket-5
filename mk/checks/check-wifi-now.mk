@@ -9,7 +9,8 @@ CHECKS += check-wifi-now
 #| question asked before Sync's at a game's start is none to it (a drop in the shelf's two seconds),
 #| nor one from an hour ago; the state, the network, the address and the signal together, off at
 #| once with no supplicant, an answer that was waited for kept over an older question's, one that
-#| never answers ended
+#| never answers ended; whether a drop comes back, asked with nothing waited for (on Linux, where
+#| `src/wifi.c` has it), and a game's start while Wi-Fi is being turned on, which waits
 
 check-wifi-now: build-native/wifinow-check
 	@./build-native/wifinow-check

@@ -942,7 +942,7 @@ int          link_host_count(void)  { return g.nhosts; }
 const char  *link_host_name(int i)  { return i >= 0 && i < g.nhosts ? g.hosts[i].name : ""; }
 bool         link_scanned(void)     { return g.scanned; }
 const char  *link_joining_name(void) { return g.joining; }
-bool         link_owes_wifi(void)   { return g.hot || g.joined; }
+bool         link_owes_wifi(void)   { return g.joined; }
 bool         link_holds_radio(void) { return g.hot || g.joined || g.looked; }
 link_medium  link_medium_now(void)
 {

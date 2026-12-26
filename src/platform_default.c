@@ -103,7 +103,7 @@ PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
 PLAT_DEFAULT bool plat_has_wifi(void) { return false; }
 /* On never comes; off is where it already is */
 PLAT_DEFAULT int  plat_wifi_radio_on(void) { return -1; }
-PLAT_DEFAULT void plat_wifi_radio_off(void) { }
+PLAT_DEFAULT bool plat_wifi_radio_leave(long *coming) { (void)coming; return false; }
 
 /* ---- side lights ---- */
 
