@@ -114,6 +114,7 @@ static void   (*g_before_heard)(void);
 
 static void seek_to(double t);
 static void line_file(const char *line, char *out, size_t n);
+static void index_unsent(void);
 
 void mp4c_init(const char *mp4_bin, const char *root)
 {
@@ -197,6 +198,8 @@ static void drop(const char *why, int err)
 	g_show = -1;
 	g_bands_sent = -1;
 	g_bands_ms = 0;
+	/* Nor does it know of a run of the music index */
+	index_unsent();
 }
 
 static void sendf(const char *fmt, ...);
@@ -401,13 +404,25 @@ static unsigned run_new(void)
  * asking as nothing */
 #define INDEX_ASK_AGAIN_MS 5000
 
-static void index_send(void)
+/* `now` is from before the socket was last read, so what was there by then
+ * has been heard. Called when a run is asked for and at the end of
+ * mp4c_poll, and not for a line of the daemon's: the answer can be in the
+ * lines behind it. */
+static void index_send(unsigned now)
 {
 	if (g_fd < 0 || !g_idx.wanted) return;
-	if (g_idx.sent && (g_idx.heard || plat_now_ms() - g_idx.sent_ms < INDEX_ASK_AGAIN_MS)) return;
+	if (g_idx.sent && (g_idx.heard || now - g_idx.sent_ms < INDEX_ASK_AGAIN_MS)) return;
 	g_idx.sent = true;
-	g_idx.sent_ms = plat_now_ms();
+	g_idx.sent_ms = now;
 	sendf("INDEX\tcard=%s\trun=%u", g_root, g_idx.run);
+}
+
+/* The connection is lost: the next one is asked again. Not at its READY: a
+ * run can be asked for before READY is read, on the same connection, and a
+ * second asking of a run that has ended by then is a whole run more. */
+static void index_unsent(void)
+{
+	g_idx.sent = g_idx.heard = false;
 }
 
 static void event(const char *line)
@@ -416,9 +431,6 @@ static void event(const char *line)
 
 	if (!strncmp(line, "READY", 5)) {
 		show_send();
-		/* A daemon started anew knows of no run */
-		g_idx.sent = g_idx.heard = false;
-		index_send();
 		if (g_pending) play_current();
 	} else if (!strncmp(line, "LYRICS", 6)) {
 		field(line, "path", g_lyr_path, sizeof g_lyr_path);
@@ -442,14 +454,14 @@ static void event(const char *line)
 			g_idx.wanted = g_idx.sent = false;
 			/* Asked for again while it went (songs copied on, and the
 			 * library read again): the run listed the card before them,
-			 * so one more reads them. This end stays to be taken */
+			 * so one more reads them, which mp4c_poll asks for. This end
+			 * stays to be taken */
 			if (g_idx.again) {
 				g_idx.again = false;
 				g_idx.wanted = true;
 				g_idx.run = run_new();
 				g_idx.heard = false;
 				g_idx.done = g_idx.n = g_idx.songs = 0;
-				index_send();
 			}
 		}
 	} else if (!strncmp(line, "BANDS", 5)) {
@@ -753,6 +765,7 @@ static void bands_lapse(void);
 void mp4c_poll(void)
 {
 	ssize_t got;
+	unsigned now;
 
 	headset_keys();
 	bands_lapse();
@@ -765,7 +778,7 @@ void mp4c_poll(void)
 		if ((!g_pending && g_qn == 0 && !g_snap_want[0] && !g_idx.wanted) || !connected()) return;
 	}
 	snap_send();
-	index_send();
+	now = plat_now_ms();
 	for (;;) {
 		got = recv(g_fd, g_in + g_have, sizeof g_in - g_have - 1, MSG_DONTWAIT);
 		if (got == 0) { drop("closed by MP4", 0); return; }
@@ -789,6 +802,9 @@ void mp4c_poll(void)
 		}
 		if (g_have >= sizeof g_in - 1) g_have = 0;
 	}
+	/* Where nobody polled for a while, the word of the run asked for was
+	 * waiting: it is read by now, and the run not asked for again */
+	index_send(now);
 }
 
 void mp4c_play(const char *const *paths, int n, int start, double at, bool book,
@@ -1228,7 +1244,7 @@ void mp4c_index_ask(void)
 	g_idx.run = run_new();
 	g_idx.sent = g_idx.heard = g_idx.ended = false;
 	g_idx.done = g_idx.n = g_idx.songs = 0;
-	if (connected()) index_send();
+	if (connected()) index_send(plat_now_ms());
 }
 
 void mp4c_index_now(mp4c_index_run *out)
