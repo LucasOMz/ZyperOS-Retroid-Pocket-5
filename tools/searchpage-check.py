@@ -81,6 +81,11 @@ def given(base):
     return None
 
 
+def say(ok, what):
+    """Each step as it is known: a run stopped at its limit says where"""
+    print(('ok   ' if ok else 'FAIL ') + what, flush=True)
+
+
 def walk(name, settings, steps, more=(), left=None):
     """`steps(w, base, ck)` on a launcher of its own; its results. `left(base)`
     leaves a game running on the card, and the launcher is up on its menu"""
@@ -88,6 +93,7 @@ def walk(name, settings, steps, more=(), left=None):
 
     def ck(ok, what):
         res.append((bool(ok), f'{name}: {what}'))
+        say(*res[-1])
 
     with tempfile.TemporaryDirectory(prefix='zy-search-') as tmp:
         base = Path(tmp) / 'card'
@@ -95,8 +101,11 @@ def walk(name, settings, steps, more=(), left=None):
         if left:
             left(base)
         sock = Path(tmp) / 'desk.sock'
-        env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(sock), 'ZYPEROS_FLAG_DIR': str(base / 'flags'),
-                'ZYPEROS_CTL_DIR': str(base / 'ctl'), 'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
+        # The screen alone: with no GPU, the handheld drawn around it is most
+        # of every frame (5 a second with it, 15 to 20 without)
+        env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_FRAME': '0', 'ZYPEROS_DESK_SOCK': str(sock),
+                'ZYPEROS_FLAG_DIR': str(base / 'flags'), 'ZYPEROS_CTL_DIR': str(base / 'ctl'),
+                'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
                 'ZYPEROS_DIATOM_PIDFILE': str(Path(tmp) / 'd.pid')}
         env.pop('ZYPEROS_HEADLESS')
         log = Path(tmp) / 'log'
@@ -415,8 +424,10 @@ def resumes(steps):
 
 # From its resume point with A, from its beginning with Y
 res.append((resumes(A) and not resumes(Y), 'A resumes the game and Y starts it from its beginning'))
+say(*res[-1])
 bad = [what for ok, what in res if not ok]
-for ok, what in res:
-    print(('ok   ' if ok else 'FAIL ') + what)
+# Once more, together, under the launchers' own logs
+for what in bad:
+    say(False, what)
 print(f'{len(bad)} failed' if bad else 'the Search page: ok')
 sys.exit(bool(bad))
