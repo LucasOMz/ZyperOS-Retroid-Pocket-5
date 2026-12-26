@@ -45,6 +45,9 @@
  *     that is there, is not taken;
  *   - how long a save took, in the log: the first in play, one far slower than
  *     those before it, and the one on the way out, not every one of them;
+ *   - the save's name twice in its folder: one is left, the newer that is not
+ *     empty, the other whole under a kept name, and the next save stays; with
+ *     a rename refused, a .tmp there or no name free, both are there still;
  *   - what is left beside a save: a start removes nothing of it, it never
  *     is the save, and never stops a save from having data of its own;
  *   - stopped at any step: the old file whole, or the new one whole,
@@ -124,6 +127,14 @@ static int card_fsync(int fd)
 	return 0;
 }
 
+/* The second file of the save's name: a look-up finds it only once the first
+ * has another name (twice_there) */
+static char second[620];
+static bool twice_there, nonew;     /* it is there; no rename to a free name */
+static void second_shows(const char *was, int r);
+static bool card_twice(int dir, const char *name) { (void)dir, (void)name; return twice_there; }
+static int card_no_replace(int da, const char *a, int db, const char *b);
+
 static int card_renameat(int da, const char *a, int db, const char *b)
 {
 	int r;
@@ -131,6 +142,7 @@ static int card_renameat(int da, const char *a, int db, const char *b)
 	power();
 	if (norename) { errno = EIO; return -1; }
 	r = renameat(da, a, db, b);
+	second_shows(a, r);
 	power();
 	/* Before it is counted: a test that saw the rename may change `slow`,
 	 * and this save has had its own */
@@ -229,6 +241,9 @@ static int writer_waits(pthread_cond_t *c, pthread_mutex_t *m)
 #define access        card_access
 #define malloc        full_malloc
 #define clock_gettime card_clock
+#define SAFEMOVE_NO_REPLACE card_no_replace
+#include "../src/onesector.h"
+#define onesector_twice card_twice
 #include "../src/save.c"
 #undef write
 #undef pthread_create
@@ -248,6 +263,23 @@ static int writer_waits(pthread_cond_t *c, pthread_mutex_t *m)
 #define BIG RAM_MAX
 
 static char dir[] = "/tmp/diatom-savetail-XXXXXX", srm[600], tmp[620];
+
+static int card_no_replace(int da, const char *a, int db, const char *b)
+{
+	int r;
+
+	if (nonew) { errno = EIO; return -1; }
+	r = safemove_no_replace(da, a, db, b);
+	second_shows(a, r);
+	return r;
+}
+
+static void second_shows(const char *was, int r)
+{
+	if (r || !twice_there || strcmp(was, "Game.srm")) return;
+	twice_there = false;
+	rename(second, srm);
+}
 
 static uint8_t old_at(size_t i) { return (uint8_t)(i * 7 + i / 256 + 3); }
 
@@ -1052,6 +1084,110 @@ static bool all_of(const char *path, uint8_t v, size_t n)
 	while (f && (c = fgetc(f)) == v) i++;
 	if (f) fclose(f);
 	return f && i == n;
+}
+
+/* The save's name twice: `a` the file a look-up finds, `b` the other, each
+ * with its length and time */
+static void two_files(size_t a, time_t at_a, size_t b, time_t at_b)
+{
+	unkeep();
+	unlink(tmp);
+	fill_of(srm, 0x61, a, at_a);
+	fill_of(second, 0x62, b, at_b);
+	twice_there = true;
+}
+
+/* How many files of the folder are `n` bytes of `v` */
+static int have(uint8_t v, size_t n)
+{
+	char path[900];
+	struct dirent *e;
+	DIR *d = opendir(dir);
+	int k = 0;
+
+	while (d && (e = readdir(d))) {
+		snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+		if (e->d_name[0] != '.' || e->d_name[1] >= '0') k += all_of(path, v, n);
+	}
+	if (d) closedir(d);
+	return k;
+}
+
+static void name_twice(size_t n)
+{
+	static const struct { const char *what; size_t a; time_t at_a; size_t b; time_t at_b; uint8_t left; } R[] = {
+		{ "the one found is the newer", 1, 1700000100, 1, 1700000000, 0x61 },
+		{ "the other one is the newer", 1, 1700000000, 1, 1700000100, 0x62 },
+		{ "one time on both", 1, 1700000000, 1, 1700000000, 0x61 },
+		{ "the newer one empty", 1, 1700000000, 0, 1700000100, 0x61 },
+		{ "the one found empty, the newer by its time", 0, 1700000100, 1, 1700000000, 0x62 },
+	};
+	char kept_1[640];
+	size_t i;
+	int k;
+
+	snprintf(kept_1, sizeof kept_1, "%s/.1.zyperos-kept", dir);
+	snprintf(second, sizeof second, "%s/.0second", dir);
+	for (i = 0; i < sizeof R / sizeof R[0]; i++) {
+		uint8_t aside = R[i].left == 0x61 ? 0x62 : 0x61;
+
+		two_files(R[i].a * n, R[i].at_a, R[i].b * n, R[i].at_b);
+		start(n);
+		check(all_of(srm, R[i].left, n) && ram[0] == R[i].left && all_of(kept_1, aside, (aside == 0x61 ? R[i].a : R[i].b) * n) &&
+		      access(tmp, F_OK) && !twice_there && !diatom_save_failed(), "the name twice, %s: that one plays, the other aside", R[i].what);
+		game_saves(0xc7);
+		diatom_save_shutdown();
+		start(n);
+		check(!memcmp(ram, want, n), "and the save made then is the next start's");
+		diatom_save_shutdown();
+	}
+	/* The rename that puts the older one aside refused: both whole, and the
+	 * player hears of it when the older one is what plays */
+	for (k = 0; k < 2; k++) {
+		two_files(n, 1700000000 + 100 * k, n, 1700000100 - 100 * k);
+		nonew = true;
+		diatom_save_find(dir, "/roms/Game.chd");
+		nonew = false;
+		found_before = true;
+		start(n);
+		found_before = false;
+		check(have(0x61, n) == 1 && have(0x62, n) == 1 && ram[0] == 0x62 && !diatom_save_failed() == !k,
+		      "a card that refuses the second rename, the %s found first: both whole%s", k ? "newer" : "older",
+		      k ? ", and the player hears of it" : "");
+		diatom_save_shutdown();
+	}
+	/* Another write's .tmp there: neither is touched here */
+	two_files(n, 1700000000, n, 1700000100);
+	fill_of(tmp, 0x63, n / 2, 1700000200);
+	start(n);
+	check(twice_there && all_of(srm, 0x61, n) && all_of(second, 0x62, n) && have(0x63, n / 2) == 1, "with a .tmp there: both as they were");
+	diatom_save_shutdown();
+	/* No kept name free */
+	two_files(n, 1700000000, n, 1700000100);
+	for (k = 1; k <= LEFTOVER_KEPT_MAX; k++) {
+		char path[640];
+
+		snprintf(path, sizeof path, "%s/.%d.zyperos-kept", dir, k);
+		fill_of(path, 0x64, 1, 1600000000);
+	}
+	diatom_save_find(dir, "/roms/Game.chd");
+	check(twice_there && all_of(srm, 0x61, n) && all_of(second, 0x62, n) && access(tmp, F_OK), "with no kept name free: both as they were");
+	for (k = 1; k <= LEFTOVER_KEPT_MAX; k++) {
+		char path[640];
+
+		snprintf(path, sizeof path, "%s/.%d.zyperos-kept", dir, k);
+		unlink(path);
+	}
+	twice_there = false;
+	unlink(second);
+	unlink(srm);
+	unkeep();
+#ifdef __linux__
+	check(onesector_pieces("Game.srm.tmp") == 3 && onesector_pieces("Game1234567.srm") == 3 &&
+	      onesector_pieces("Game12345678.srm") == 4 && onesector_pieces("ゲームゲームゲーム.srm.tmp") == 4 &&
+	      onesector_pieces("\xf0\x9f\x8e\xae" "Game123456.srm") == 4,
+	      "an entry's pieces: by the name's UTF-16 units, a Japanese one's and one past them");
+#endif
 }
 
 /* A game started on what a cut left, and ended with no save made */
@@ -1908,6 +2044,7 @@ int main(void)
 	aside_twin(0x2000);
 	newer_stays(0x2000);
 	left_beside_start(0x2000);
+	name_twice(0x2000);
 	late_part(0x200);
 	clock_named(0x2000);
 	bad_spot(0x2000, 0x12000, 0x9000);

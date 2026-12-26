@@ -39,6 +39,7 @@
 #include "diatom.h"
 #include "gbclock.h"
 #include "leftover.h"
+#include "onesector.h"
 #include "safemove.h"
 #include "procfile.h"
 #include "procstate.h"
@@ -108,6 +109,9 @@ static bool            g_late_file;
 /* The card could not say what there is of its save, not at the start either:
  * what is found there later was never seen by the game */
 static bool            g_unknown;
+/* The game starts from an older save, the newer one beside it, as the card
+ * refused a rename (one_of_two): the player hears of it */
+static bool            g_older;
 /* What diatom_save_find found beside the save's name, for diatom_save_init.
  * TMP_ASK: the card could not say, and is asked again there */
 static enum { TMP_NONE, TMP_NAMED, TMP_AS_IS, TMP_ODD, TMP_ASK } g_found;
@@ -334,16 +338,25 @@ static void asides_ask(void)
 }
 
 /* `data`, and `tail` after it when there is one, in <path>.tmp (its name in
- * `tmp`), on the card whole, or no such file. `at`, when not 0, is its time */
+ * `tmp`), on the card whole, or no such file. `at`, when not 0, is its time. */
 static bool tmp_write(const char *path, char *tmp, size_t tmp_n, const void *data, size_t n,
                       const void *tail, size_t tail_n, time_t at, bool say)
 {
 	const struct timespec t[2] = { { .tv_sec = at }, { .tv_sec = at } };
-	int fd;
+	const char *leaf;
+	bool split = false;
+	int fd, dir;
 
 	snprintf(tmp, tmp_n, "%s.tmp", path);
 	if (!name_free(path, tmp, false, say)) return false;
 	fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	/* Before a byte is in it: on exFAT its rename must be one write */
+	if (fd >= 0 && (dir = safemove_folder(tmp, &leaf)) >= 0) {
+		fd = onesector_new(dir, leaf, fd, &split);
+		if (fd >= 0 && split && say)
+			logf_(DIATOM_LOG_INFO, "save: %s has its entry in two sectors: no better place for it", tmp);
+		safemove_close(dir);
+	}
 	if (fd < 0) {
 		if (say) logf_(DIATOM_LOG_ERROR, "save: open %s: %s", tmp, strerror(errno));
 		return false;
@@ -783,6 +796,49 @@ static bool tail_load(FILE *f, long len)
 	return true;
 }
 
+/* The save's name twice in its folder (onesector_twice): one is left, and the
+ * other is kept aside, whole. The one left is the newer by its time; an empty
+ * one is never the newer, and with one time on both it is the one a look-up
+ * finds. Nothing is changed where there is a .tmp already, another write's, or
+ * no kept name is free.
+ *
+ * The one found goes through the .tmp's name, as the other can't be asked
+ * before it has moved. Where the card takes the first rename and refuses the
+ * next, the newer is beside the name, whole (tmp_newer), and the player hears
+ * of it (g_older) */
+static void one_of_two(const char *path, const char *tmp)
+{
+	struct stat found, other, st;
+	char kept[NAME_MAX + 1];
+	const char *leaf, *aside = strrchr(tmp, '/');
+	int dir = safemove_folder(path, &leaf);
+	bool newer;
+
+	aside = aside ? aside + 1 : tmp;
+	if (dir < 0) return;
+	if (!onesector_twice(dir, leaf) || lstat(path, &found) || !lstat(tmp, &st) || errno != ENOENT ||
+	    !leftover_free_name(dir, NULL, kept, sizeof kept) || name_take(path, tmp, true) == SAFEMOVE_NOT) {
+		safemove_close(dir);
+		return;
+	}
+	/* The name is the other one's now. No answer of it: the one found has it again */
+	if (lstat(path, &other)) {
+		g_older = name_take(tmp, path, true) == SAFEMOVE_NOT;
+		safemove_close(dir);
+		return;
+	}
+	newer = other.st_size && (!found.st_size || onesector_newer(&other, &found));
+	if (safemove_new_at(dir, newer ? aside : leaf, dir, kept) == SAFEMOVE_NOT) {
+		logf_(DIATOM_LOG_ERROR, "save: %s twice, and one stays as %s: %s", path, tmp, strerror(errno));
+		g_older = !newer;
+	} else {
+		logf_(DIATOM_LOG_WARN, "save: %s twice, as a power cut left it: the older is now %s", path, kept);
+		/* Refused here, it is a whole .tmp with no save: taken as one below */
+		if (!newer) name_take(tmp, path, true);
+	}
+	safemove_close(dir);
+}
+
 /* A save written whole that never got its name, with nothing under the
  * save's name and the .tmp alone. It is written out before anything touches the save's name
  * (tmp_write), so with nothing there it is the save, and is given its name:
@@ -807,6 +863,8 @@ void diatom_save_find(const char *save_dir, const char *rom_path)
 	if (!rom_path) return;
 	name_files(save_dir, rom_path);
 	snprintf(tmp, sizeof tmp, "%s.tmp", g_sram_path);
+	g_older = false;
+	one_of_two(g_sram_path, tmp);
 	/* An empty file is no save either */
 	if ((r = diatom_save_look(g_sram_path, &st)) < 0) {
 		g_found = TMP_ASK;
@@ -1056,7 +1114,7 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	}
 	/* The player hears why the game is not where it was, too; not of a file
 	 * the memory card gave whole, as what is said is to look at that one */
-	if (g_unread && !none) tell();
+	if ((g_unread && !none) || g_older) tell();
 	/* Not to be written over: diatom_save_find. Nor a file whose end there
 	 * is no memory for */
 	if (!whole) tell();
