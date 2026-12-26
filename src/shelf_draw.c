@@ -1914,6 +1914,11 @@ static void draw_add_page(SDL_Renderer *r)
 
 	eh_poll(false);
 	eh_page_draw(r, &g_eh, &h, empty_zyper);
+#ifdef ZYPEROS_DESK
+	/* tools/desk's `state`: the page in front; a menu over it says its own
+	 * after this */
+	desk_note_focus("add", -1, STARTER_ADD_TAG);
+#endif
 }
 
 /* While MENU > Storage's page is up, the shelf's place under every panel it
@@ -1944,7 +1949,9 @@ void draw_shelf(app *a)
 	prime_home(a);
 	draw_background(a);
 	g_video_playing = false;           /* the Video view's, below, says otherwise */
-	if (g_add_up) draw_add_page(a->r);
+	/* MP4 opened over the page draws its own shelf (a card with films or
+	 * books and no music): the page is back when MP4 closes */
+	if (g_add_up && !mp4_up()) draw_add_page(a->r);
 	else if (no_games(a)) { snap_off(); draw_no_games(a); }
 	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
 	else draw_games(a);

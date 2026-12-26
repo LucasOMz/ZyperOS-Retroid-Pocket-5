@@ -11,7 +11,8 @@ from desk's `state`:
 - free games alone, the tutorial not seen: START skips it, and the home is on
   Add your games, its last card; Right goes round to the first console;
 - on its page, MENU and SELECT open the home's menu and MP4, and B on them
-  comes back to the page;
+  comes back to the page: MP4's shelf, drawn over the page, on a card with a
+  film alone, and MP4's Library on one with a song;
 - the next start is on a console, as the tutorial is done;
 - with a game of the player's own there is no such card, and the home starts
   on the first console.
@@ -56,12 +57,39 @@ def card(base, own):
                    stderr=subprocess.DEVNULL)
     (base / 'flags').mkdir()
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
-               ZYPEROS_FLAG_DIR=str(base / 'flags'), ZYPEROS_CTL_DIR=str(base / 'ctl'))
+               ZYPEROS_FLAG_DIR=str(base / 'flags'), ZYPEROS_CTL_DIR=str(base / 'ctl'),
+               ZYPEROS_MP4_SOCKET=str(base / 'mp4.sock'))
     env.pop('ZYPEROS_HEADLESS', None)
     return env, rows
 
 
-def start(base, env, tour):
+def media(base, name):
+    (base / name).parent.mkdir(parents=True, exist_ok=True)
+    (base / name).write_bytes(b'\0' * 32)
+
+
+def page(sock, key, what, shown):
+    """Add your games' page is up: `key` opens `what`, drawn in front (desk's
+    `state` has what the last frame drew), and B comes back to the page, where
+    Right moves nothing"""
+    def screen():
+        return ask(sock, 'state').get('screen')
+
+    at = until(screen, lambda s: s == 'add')
+    tap(sock, key)
+    settle(sock)
+    seen = until(screen, shown)
+    check(at == 'add' and shown(seen), f'{key.upper()} opens {what} over the page ({at}, then {seen!r})')
+    settle(sock)
+    for k in ('b', 'right'):
+        tap(sock, k)
+        settle(sock)
+    st = ask(sock, 'state')
+    check((st.get('screen'), st.get('focus')) == ('add', 'ADD'),
+          f'B comes back to the page ({st.get("screen")}, {st.get("focus")})')
+
+
+def start(base, env, tour, song=False):
     """The home's focus as the launcher comes to it, and after Right"""
     sock = Path(tempfile.gettempdir()) / f'zyperos-sthome-{os.getpid()}.sock'
     log = base / 'log'
@@ -81,18 +109,19 @@ def start(base, env, tour):
         if first == 'ADD':
             tap(sock, 'a')
             settle(sock)
-            for key, what in (('menu', 'the menu'), ('select', 'MP4')):
-                # With the page still up under it, Right moves nothing
-                for k in (key, 'b', 'right'):
-                    tap(sock, k)
-                    settle(sock)
-                at = ask(sock, 'state').get('focus')
-                check(at == 'ADD', f'{key.upper()} opens {what} over the page, and B comes back to it ({at})')
+            page(sock, 'menu', 'the menu', lambda s: s not in ('add', 'mp4', 'systems'))
+            page(sock, 'select', "MP4's shelf", lambda s: s == 'mp4')
             tap(sock, 'b')
             settle(sock)
         tap(sock, 'right')
         settle(sock)
-        return first, ask(sock, 'state').get('focus')
+        right = ask(sock, 'state').get('focus')
+        if song:
+            for k in ('left', 'left', 'a'):   # back over the first console, round to the last card
+                tap(sock, k)
+                settle(sock)
+            page(sock, 'select', "MP4's Library", lambda s: s not in ('add', 'mp4', 'systems'))
+        return first, right
     finally:
         try:
             ask(sock, 'quit')
@@ -110,11 +139,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix='zyperos-sthome-') as d:
         print('free games alone, after the tutorial:')
         env, rows = card(Path(d) / 'new', False)
+        media(Path(d) / 'new', 'Videos/A Film.mp4')
         first, right = start(Path(d) / 'new', env, True)
         check(first == 'ADD', f'the home is on Add your games ({first})')
         check(right == rows[0][4], f'Right goes round to the first console ({right})')
         print('the next start:')
-        first, _ = start(Path(d) / 'new', env, False)
+        media(Path(d) / 'new', 'Music/Somebody/An Album/01 A Song.mp3')
+        first, _ = start(Path(d) / 'new', env, False, song=True)
         check(first == rows[0][4], f'on the first console ({first})')
         print('with a game of the player\'s own, after the tutorial:')
         env, rows = card(Path(d) / 'own', True)
