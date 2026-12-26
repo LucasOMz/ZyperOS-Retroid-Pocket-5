@@ -6,7 +6,9 @@ wifi_status is a fork of wpa_cli that is waited for, up to its ten seconds;
 wifi_look (src/wifinow.h) has the same answer with nothing waited for. The
 files below may still ask it: they wait for Wi-Fi anyhow, behind a panel or
 with no screen at all. And src/hotspot.c hands its end to a program beside
-the launcher (src/hotend.h), so it has no wait of its own left.
+the launcher (src/hotend.h), so it has no wait of its own left. The Link
+Cable's scan asks whether a turn is at work before it brings Wi-Fi up, which
+waits for one.
 """
 import pathlib
 import re
@@ -44,6 +46,13 @@ def main():
             bad.append(f"src/hotspot.c:{n}: waits on the launcher's loop: src/hotend.c")
     if not any("hotend_start" in line for line in lines):
         bad.append("src/hotspot.c: its end is not handed over (hotend_start)")
+    # The Link Cable's scan starts after a turn that is at work, not behind it
+    scan = code(ROOT / "src/link_screen.c")
+    for name in ("lop_scan_start", "lop_scan_poll"):
+        body = re.search(rf"\b{name}\(void\)\s*\{{(.*?)\n\}}", scan, re.S)
+        turn, up = (body[1].find(w) for w in ("wifi_turn_pid(", "wifi_up(")) if body else (-1, -1)
+        if not 0 <= turn < up:
+            bad.append(f"src/link_screen.c: {name}: wifi_up before wifi_turn_pid is asked")
     for b in bad:
         print(f"check-wifi-waits: {b}")
     if not bad:

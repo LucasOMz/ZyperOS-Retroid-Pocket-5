@@ -752,6 +752,24 @@ static void join_failures(void)
 	CHECK(link_failure_now() == LINK_FAIL_NETWORK);
 	link_stop();
 	g_scan_ok = true;
+	/* One that waited for Wi-Fi's own turn: looking all that time, and the
+	 * same words when it would not start then */
+	g_scan_state = 0;
+	CHECK(link_join_look("Tetris"));
+	run(20000);
+	CHECK(link_state_now() == LINK_JOIN_LOOKING);
+	g_scan_state = LINK_SCAN_REFUSED;
+	run(100);
+	CHECK(link_state_now() == LINK_FAILED && link_failure_now() == LINK_FAIL_NETWORK);
+	link_stop();
+	/* and a later one of the list's leaves the list, and is tried again */
+	g_scan_state = 1;
+	link_join_look("Tetris");
+	run(100);
+	g_scan_state = LINK_SCAN_REFUSED;
+	run(10000);
+	CHECK(link_state_now() == LINK_JOIN_LOOKING);
+	link_stop();
 
 	/* A scan alone owes the radio back as it was too */
 	g_scan_state = 1;

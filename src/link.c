@@ -805,6 +805,7 @@ void link_tick(unsigned now_ms)
 		if (g.scanning) {
 			r = g_ops->scan_poll();
 			if (r == 1) { take_hosts(); g.scanning = false; g.scan_at = t; }
+			else if (r == LINK_SCAN_REFUSED && !g.scanned) fail(LINK_FAIL_NETWORK, "no scan would start");
 			else if (r < 0) { g.scanning = false; g.scan_at = t; g.scanned = true; }
 		} else if (t - g.scan_at >= RESCAN_MS) {
 			g.scanning = g_ops->scan_start();

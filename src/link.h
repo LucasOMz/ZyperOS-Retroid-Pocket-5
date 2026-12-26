@@ -300,6 +300,9 @@ typedef struct {
 	char bssid[LINK_BSSID_MAX];
 } link_heard;
 
+/* scan_poll's word for a scan that was to wait and then would not start */
+#define LINK_SCAN_REFUSED (-2)
+
 typedef struct {
 	/* One protocol line to Diatom, as plat_resident_line sends it */
 	bool (*resident)(const char *line);
@@ -314,7 +317,8 @@ typedef struct {
 	void (*hotspot_stop)(void);
 	/* A Wi-Fi scan not waited for, as wifi_scan_start, _poll and
 	 * _take_named: the links' networks heard, one a radio, into `out`,
-	 * their count */
+	 * their count. One asked for while Wi-Fi is being turned starts after
+	 * that, in its poll, which says LINK_SCAN_REFUSED when it would not */
 	bool (*scan_start)(void);
 	int  (*scan_poll)(void);
 	int  (*scan_take)(link_heard *out, int max);

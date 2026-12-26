@@ -1040,16 +1040,32 @@ static void lop_hs_stop(void) { hotspot_stop(); }
  * supplicant up, and the end of the link puts it back down if it was */
 static bool g_radio_known, g_radio_was_off;
 
+/* A scan asked for while a hotspot's end or a press on the switch is at work:
+ * it needs the radio as that leaves it, and the picture goes on meanwhile */
+static bool g_scan_owed;
+
 static bool lop_scan_start(void)
 {
+	g_scan_owed = false;
 	if (desk_wifi()) return true;
 	if (!g_radio_known) {
 		g_radio_was_off = !wifi_to_be_on();
 		g_radio_known = true;
 	}
-	return wifi_up() && wifi_scan_start();
+	g_scan_owed = wifi_turn_pid() != 0;
+	return g_scan_owed || (wifi_up() && wifi_scan_start());
 }
-static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
+
+static int lop_scan_poll(void)
+{
+	if (desk_wifi()) return 1;
+	if (g_scan_owed) {
+		if (wifi_turn_pid()) return 0;
+		g_scan_owed = false;
+		return wifi_up() && wifi_scan_start() ? 0 : LINK_SCAN_REFUSED;
+	}
+	return wifi_scan_poll();
+}
 
 static int lop_scan_take(link_heard *out, int max)
 {

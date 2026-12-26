@@ -309,13 +309,37 @@ static void ends(void)
 	ck(wifi_turn_now(NULL) == WIFI_TURN_UP, "its press on the switch is kept");
 	gates();
 	ck(settled(NULL) == WIFI_TURN_ON && !strcmp(get("log"), "udhcpd;hostapd;stop;start;"), "and comes after that end");
+	clean();
+	h = both(false, true);
+	h.script = path;
+	hotend_start(&h);
+	wifi_turn(false);
+	wifi_now_paths(NULL, NULL, NULL, NULL);
+	ck(wifi_turn_now(NULL) == WIFI_TURN_DOWN && !wifi_to_be_on(), "Off pressed, then a launcher anew: still on its way off");
+	gates();
+	ck(settled(NULL) == WIFI_TURN_OFF && !strcmp(get("log"), "udhcpd;hostapd;start;stop;"), "and off after that end");
+	clean();
+	h = both(false, true);
+	h.script = path;
+	hotend_start(&h);
+	other = wifi_turn_pid();
+	wifi_turn(false);
+	gates();
+	while (spawn_alive(other)) nap();
+	ck(there("sock/wlan0"), "Off pressed, and the end over with no launcher there: Wi-Fi is on");
+	wifi_now_paths(NULL, NULL, NULL, NULL);
+	ck(settled(NULL) == WIFI_TURN_OFF && !strcmp(get("log"), "udhcpd;hostapd;start;stop;"), "the next launcher turns it off");
+	wifi_turn(true);
+	ck(settled(NULL) == WIFI_TURN_ON, "On, pressed after that");
+	wifi_now_paths(NULL, NULL, NULL, NULL);
+	ck(!wifi_turn_pid() && wifi_turn_now(NULL) == WIFI_TURN_ON, "and no launcher after it turns it off again");
 #ifdef __linux__   /* by /proc */
 	clean();
 	other = up("other", "");
 	{
 		char text[64];
 
-		snprintf(text, sizeof text, "%ld 1 1\n", other);
+		snprintf(text, sizeof text, "%ld 1 1 1\n", other);
 		put("lock.job", text);
 	}
 	ck(!wifi_turn_pid() && wifi_turn_now(NULL) == WIFI_TURN_OFF, "its number, another program's by now: no turn");

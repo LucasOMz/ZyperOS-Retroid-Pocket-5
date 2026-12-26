@@ -5,7 +5,7 @@ CHECKS += check-hotend
 #| on the switch meanwhile comes after it; the supplicant's own stop is waited for first; a hostapd
 #| that does not go is killed, and a number that is another program's by now left alone; the
 #| launcher gone right after, and the next one, which finds the end at work and keeps a press for
-#| after it; Wi-Fi that does not come back told as any turn's failure
+#| after it, also one made before it started and with that end over by then, once; Wi-Fi that does not come back told as any turn's failure
 
 check-hotend: build-native/hotend-check
 	@./build-native/hotend-check

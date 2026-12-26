@@ -76,7 +76,9 @@ static void begin(bool on)
 /* A job (wifi_turn_job) outlives the launcher that started it: after a port,
  * a restart or a crash the next one finds it here, beside the script's lock,
  * and has it as its own. Its number alone could be another program's by then,
- * so the moment it started is with it. */
+ * so the moment it started is with it, and what is to come after it (a press
+ * on the switch meanwhile) too. The file goes as its end is seen: one that is
+ * still here has not been followed by what it was to be. */
 static const char *job_file(void)
 {
 	static char at[256];
@@ -110,7 +112,7 @@ static unsigned long long started(long pid)
 static void job_write(void)
 {
 	FILE *f = fopen(job_file(), "we");
-	bool ok = f && fprintf(f, "%ld %llu %d\n", g_own.pid, started(g_own.pid), g_own.on) > 0;
+	bool ok = f && fprintf(f, "%ld %llu %d %d\n", g_own.pid, started(g_own.pid), g_own.on, g_own.wish) > 0;
 
 	if (f && fclose(f) != 0) ok = false;
 	if (!ok) fprintf(stderr, "wifi: %s: %s\n", job_file(), strerror(errno));
@@ -122,17 +124,23 @@ static void job_find(void)
 {
 	unsigned long long at;
 	long pid;
-	int on, n;
+	int on, wish, n;
 	FILE *f;
 
 	if (g_found) return;
 	g_found = true;
 	if (!(f = fopen(job_file(), "re"))) return;
-	n = fscanf(f, "%ld %llu %d", &pid, &at, &on);
+	n = fscanf(f, "%ld %llu %d %d", &pid, &at, &on, &wish);
 	fclose(f);
-	if (n != 3 || !spawn_alive(pid) || started(pid) != at) return;
+	if (n != 4 || !spawn_alive(pid) || started(pid) != at) {
+		unlink(job_file());
+		/* It ended with no launcher there to begin what was to come after it */
+		if (n == 4 && !wish != !on) begin(wish != 0);
+		return;
+	}
 	g_own.pid = pid;
-	g_own.on = g_own.wish = on != 0;
+	g_own.on = on != 0;
+	g_own.wish = wish != 0;
 	g_own.job = true;
 	fprintf(stderr, "wifi: a hotspot's end from before this start still at work\n");
 }
@@ -143,6 +151,7 @@ static void own_tend(void)
 	if (!g_own.pid || spawn_alive(g_own.pid)) return;
 	g_own.pid = 0;
 	g_own.had = true;
+	if (g_own.job) unlink(job_file());
 	if (g_own.wish != g_own.on) begin(g_own.wish);
 }
 
@@ -236,7 +245,9 @@ void wifi_turn(bool on)
 	const wifi_turn_state now = wifi_turn_now(NULL);
 
 	if (g_own.pid) {
+		if (g_own.wish == on) return;
 		g_own.wish = on;
+		if (g_own.job) job_write();
 		return;
 	}
 	/* A radio that is on keeps its network; one that another turns off is
