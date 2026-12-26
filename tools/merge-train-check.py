@@ -1673,7 +1673,9 @@ def second(tmp):
         for path, text in (files or {}).items():
             (tree / path).write_text(text)
         sh(tree, 'git', 'add', '-A')
-        sh(tree, *git, 'commit', '-qm', what)
+        # As old as a gate's tree is when its Linux half unpacks it (counted has why)
+        sh(tree, 'env', 'GIT_AUTHOR_DATE=2026-01-01T00:00:00Z', 'GIT_COMMITTER_DATE=2026-01-01T00:00:00Z',
+           *git, 'commit', '-qm', what)
         return sh(tree, 'git', 'rev-parse', 'HEAD')
 
     sh(tree, 'git', 'init', '-q')
