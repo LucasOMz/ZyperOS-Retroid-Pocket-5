@@ -614,6 +614,15 @@ static mp_plays *plays(void)
 	return &g_plays;
 }
 
+/* A folder or a file of the card has another path (src/pathmove.h), and the
+ * card's files say so already: the copies kept here are of the old paths,
+ * and the next favorite or the next song heard would write them back */
+void music_paths_moved(void)
+{
+	g_fav_ok = false;
+	g_plays_ok = false;
+}
+
 void music_heard(void)
 {
 	static char last[LIB_PATH];
@@ -656,6 +665,10 @@ void music_sleep_step(void)
 	const mu_now *mn = mp4c_now();
 
 	if (g_sleep.kind == SLP_OFF) return;
+	/* While the player's connection is being found again the state reads
+	 * as not playing: a timer that came due then was used up, and the track
+	 * started anew played on with no timer */
+	if (mp4c_lost()) return;
 	if (!slp_due(&g_sleep, plat_now_ms(), mn->state == MU_PLAYING, mp4c_at_live(), mn->len)) return;
 	fprintf(stderr, "mp4: sleep timer, paused\n");
 	mp4c_toggle();
@@ -918,7 +931,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 	c.st.accent = ZYPEROS_ACCENT;
 	c.st.fixed_w = menu_std_width(a);
 	c.st.backdrop = more_backdrop;
-	menu_run(a, &c.st, more_build, more_key, &c);
+	mp4_panel_run(a, &c.st, more_build, more_key, &c);
 	if (!a->running || g_mp4_gone) return MP4_CLOSE;
 	/* The library read again under the list: the song may be another, or
 	 * gone; the pages under it are told */
@@ -1770,7 +1783,7 @@ static bool lists_x(app *a, mpage *p, mp4_exit *how)
 	/* Its own copy: the page's names are read again under the panels */
 	snprintf(name, sizeof name, "%s", c->names[p->cursor - KL_KEPT]);
 	x.name = name;
-	menu_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a) }, pl_more_build, pl_more_key, &x);
+	mp4_panel_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a) }, pl_more_build, pl_more_key, &x);
 	if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 	c->fresh = false;
 	if (x.picked == 0) {
@@ -2001,6 +2014,10 @@ static void lyrics_draw(app *a, float pos, int sung, uint32_t *wait)
 	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - sf.keys.h * 6, ZYPEROS_SCREEN_W, sf.keys.h * 12 },
 	        ZYPEROS_ACCENT, UI_LIFT_WASH);
 
+#ifdef ZYPEROS_DESK
+	/* What is in front, for tools/desk's `state`: this page has no rows */
+	desk_note_focus(T(S_MP4_LYRICS), -1, mn->title);
+#endif
 	/* The song and who it is by on the shelf's line, its time at the end */
 	if (mn->artist[0]) snprintf(head, sizeof head, "%s \xc2\xb7 %s", mn->title, mn->artist);
 	else snprintf(head, sizeof head, "%s", mn->title);
@@ -2176,7 +2193,7 @@ mp4_exit music_lyrics(app *a)
  * a card of thousands of songs with no lyrics anywhere would otherwise be
  * asked about whole at every run */
 #define LYR_ASK_AGAIN_S (30LL * 24 * 3600)
-#define LYR_ASKED_FILE  ".media/lyrics-asked.tsv"    /* under Music/, as the plays' record (src/mp4plays.h) */
+#define LYR_ASKED_FILE  MP_LYR_ASKED    /* under Music/, as the plays' record (src/mp4plays.h) */
 
 static int asked_by_song(const void *a, const void *b)
 {

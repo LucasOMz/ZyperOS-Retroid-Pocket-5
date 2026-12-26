@@ -391,6 +391,59 @@ static bool same_file(const char *card, const char *a, const char *b)
  * Such a card keeps a name's letters as they were first written, and a file
  * written over it keeps them too, so the list goes by way of a third name
  * (`to` with a ~). The card has the whole playlist at every step. */
+/* The name a list has between its old name and its new one in other
+ * capitals: on a card that does not tell them apart the two are one file,
+ * so the list is written under this name, the old file taken away, and the
+ * list written under the new name. A power cut between the last two leaves
+ * the list whole under this name, and unfinished() gives it its own. */
+#define PL_MID ".renaming"
+#define PL_UNFINISHED 8          /* the names between that one listing finishes */
+
+/* A rename by capitals that a power cut stopped: a list under a name
+ * between, with none under its own. It gets its own name; one whose own
+ * name is there already was cut a step later, and only the name between
+ * goes. Before the card's lists are named (pl_names). */
+static void unfinished(const char *card)
+{
+	char path[PL_PATH], file[PL_PATH + 300], name[PL_NAME], own[PL_NAME];
+	struct dirent *e;
+	struct stat st;
+	bool again = true;
+	int passes;
+	DIR *d;
+
+	snprintf(path, sizeof path, "%s/" PL_DIR, card);
+	/* One at a time, the folder read anew after each: a file is written
+	 * and one taken away in it. Another pass only after a name between is
+	 * really gone, and PL_UNFINISHED of them at the most: a card that
+	 * refuses the delete, or has more such files than any rename leaves,
+	 * does not hold the page that lists the playlists. */
+	for (passes = 0; again && passes < PL_UNFINISHED; passes++) {
+		again = false;
+		if (!(d = opendir(path))) return;
+		while ((e = readdir(d)) && !again) {
+			const char *dot = strrchr(e->d_name, '.');
+			size_t len = dot ? (size_t)(dot - e->d_name) : 0;
+			pl_list l = { 0 };
+
+			/* The file as pl_write names it and pl_delete finds it */
+			if (!dot || strcmp(dot, PL_EXT) || len <= sizeof PL_MID - 1 || len >= PL_NAME ||
+			    strncmp(e->d_name + len - (sizeof PL_MID - 1), PL_MID, sizeof PL_MID - 1))
+				continue;
+			if (snprintf(file, sizeof file, "%s/%s", path, e->d_name) >= (int)sizeof file || lstat(file, &st) != 0 ||
+			    !S_ISREG(st.st_mode))
+				continue;
+			snprintf(name, sizeof name, "%.*s", (int)len, e->d_name);
+			snprintf(own, sizeof own, "%.*s", (int)(len - (sizeof PL_MID - 1)), e->d_name);
+			if (!pl_name_ok(own)) continue;
+			if (pl_exists(card, own) || (pl_read(card, name, &l) && !l.part && pl_write(card, own, &l)))
+				again = pl_delete(card, name) && lstat(file, &st) != 0;
+			pl_free(&l);
+		}
+		closedir(d);
+	}
+}
+
 static bool recase(const char *card, const char *from, const char *to)
 {
 	char mid[PL_NAME];
@@ -398,12 +451,12 @@ static bool recase(const char *card, const char *from, const char *to)
 	pl_list l;
 	bool ok;
 
-	/* A name at its longest gives a whole character up for the ~ */
-	if (len + 1 + sizeof PL_EXT > PL_NAME) {
-		len = PL_NAME - sizeof PL_EXT - 1;
+	/* A name at its longest gives whole characters up for the name between */
+	if (len + sizeof PL_MID - 1 + sizeof PL_EXT > PL_NAME) {
+		len = PL_NAME - sizeof PL_EXT - (sizeof PL_MID - 1);
 		while (len && ((unsigned char)to[len] & 0xc0) == 0x80) len--;
 	}
-	snprintf(mid, sizeof mid, "%.*s~", (int)len, to);
+	snprintf(mid, sizeof mid, "%.*s" PL_MID, (int)len, to);
 	if (!pl_name_ok(mid) || pl_exists(card, mid) || !pl_read(card, from, &l)) return false;
 	if ((ok = pl_write(card, mid, &l))) {
 		pl_delete(card, from);
@@ -493,6 +546,7 @@ bool pl_read(const char *card, const char *name, pl_list *out)
 	if (!(text = malloc((size_t)size + 1))) { fclose(f); out->part = true; return true; }
 	got = fread(text, 1, (size_t)size, f);
 	if (cut || ferror(f) || memchr(text, '\0', got)) out->part = true;
+	if (!ferror(f) && (cut || memchr(text, '\0', got))) out->bad = true;
 	fclose(f);
 	/* Half a line at the cut is no line */
 	while (cut && got && text[got - 1] != '\n') got--;
@@ -596,6 +650,7 @@ int pl_names(const char *card, char names[][PL_NAME], int max)
 	DIR *d;
 	int n = 0, cap = 0, i, k;
 
+	unfinished(card);
 	snprintf(path, sizeof path, "%s/" PL_DIR, card);
 	if (!(d = opendir(path))) return 0;
 	/* Every name first, then their order, then the cut: the first `max` as

@@ -51,13 +51,14 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		 * USB tethering is the way out (u->online), as what fetches from the
 		 * internet does. Audio Output stays, since a cable and the speaker
 		 * are still two places. */
-		if (u->no_wifi && r == PM_WIFI) continue;
+		if (u->no_wifi && !u->wifi_port_kept && r == PM_WIFI) continue;
 		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
 		/* Sync where the image has its engine; with no network it stays
 		 * and says so (sync_dead) */
 		if (u->no_sync && r == PM_SYNC) continue;
+		if (u->no_mesh && r == PM_MESH) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
@@ -99,7 +100,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_MESH: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -288,7 +289,7 @@ int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int
 	ids[n] = LR_NONE;
 	out[n++] = MENU_RULE;
 	ids[n] = LR_ONE;
-	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_lit(on)), true };
+	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_now(colors, on)), true };
 	return n;
 }
 
@@ -468,6 +469,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 	memset(b->sound, 0, sizeof b->sound);
 	memset(b->choice, 0, sizeof b->choice);
+	b->n_ids = 0;
+	for (int k = 0; k < MENU_MAX_ROWS; k++) b->id[k] = (unsigned char)k;
 
 	if (u->games) {
 		snprintf(b->a, sizeof b->a, "%d", u->game_count);
@@ -576,6 +579,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 			                              u->mp4_both, u->no_wifi && !u->online, ids);
 
 			for (k = 0; k < n; k++) b->sound[k] = smm_sound(ids[k]);
+			for (k = 0; k < n; k++) b->id[k] = (unsigned char)ids[k];
+			b->n_ids = n;
 			if (u->smm_choice)
 				for (k = 0; k < n; k++) b->choice[k] = u->smm_choice[ids[k]];
 			for (k = 0; k < n; k++)
@@ -718,9 +723,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 			for (k = 0; k < n; k++) {
 				out[k] = full[ids[k]];
+				b->id[k] = (unsigned char)ids[k];
 				b->sound[k] = SM_SOUND[ids[k]];
 				if (u->sm_choice) b->choice[k] = u->sm_choice[ids[k]];
 			}
+			b->n_ids = n;
 			return n;
 		}
 	}
@@ -744,6 +751,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		         u->wifi == WIFI_CONNECTING ? T(S_SYSMENU_WIFI_CONNECTING) :
 		         u->wifi == WIFI_IDLE       ? T(S_MENU_NOT_CONNECTED) : T(S_MENU_OFF_TITLE));
 	full[PM_WIFI]         = (menu_row){ T(S_MENU_WIFI), b->b, true };
+	/* No radio, and why: the row opens SSH over USB's page */
+	if (u->no_wifi && u->wifi_port_kept)
+		full[PM_WIFI].value = T(S_SYSMENU_WIFI_SSH_USB_FIRST);
 	full[PM_BT]           = (menu_row){ "Bluetooth",
 	                                   u->bt_name ? u->bt_name : T(S_MENU_NOT_CONNECTED),
 	                                   true  };
@@ -794,7 +804,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * Over the USB cable, where a device does it that way, it is Down to the
 	 * Wire, and the cable is always there to try. */
 	full[PM_XFER]         = u->cable_xfer
-	                      ? (menu_row){ XFER_NAME_CABLE, NULL, true }
+	                      ? (menu_row){ XFER_NAME_CABLE, u->via_phone ? T(S_XFER_PHONE_ON) : NULL, true }
 	                      : (menu_row){ XFER_NAME_WIFI, NEEDS_WIFI(net), net };
 	/* On no network with an adapter that can host one, the screen makes its
 	 * own (src/hotspot.h), and the row says that is what will happen. */
@@ -806,6 +816,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* Saves, states and the chosen settings on the player's other devices
 	 * (src/sync_screen.h): the state as its value, Off until it is on */
 	full[PM_SYNC]         = (menu_row){ T(S_SYNC_ROW), u->sync ? u->sync : T(S_MENU_OFF_TITLE), !u->sync_dead };
+	/* The player's own network (src/mesh_screen.h): Sign in until they did */
+	full[PM_MESH]         = (menu_row){ T(S_MESH_ROW), u->mesh ? u->mesh : T(S_SYSMENU_SIGN_IN), true };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };
@@ -953,10 +965,12 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 		for (k = 0; k < n; k++) {
 			out[k] = full[ids[k]];
+			b->id[k] = (unsigned char)ids[k];
 			b->sound[k] = PM_SOUND[ids[k]];
 			b->vcol[k] = ids[k] == PM_TEST ? SM_VCOL_INK : 0u;
 			if (u->pm_choice) b->choice[k] = u->pm_choice[ids[k]];
 		}
+		b->n_ids = n;
 		return n;
 	}
 }

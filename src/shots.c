@@ -3,6 +3,7 @@
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "mesh_screen.h"
 #include "sync_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
@@ -11,6 +12,7 @@
 
 #include "about_screen.h"
 #include "app.h"
+#include "wifi_menu.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
 #include "ds/pop.h"
@@ -136,6 +138,7 @@ int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
 int shot_ra = -1;          /* --ra-page ROW: MENU > RetroAchievements' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
+const char *shot_mesh;     /* --mesh KIND: a page of Private Network's (src/mesh_screen.h) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
@@ -159,7 +162,7 @@ nq_kind shot_notice_kind = NQ_SET;
 /* --notice-heat: the notice with the thermometer where a badge goes, as
  * "Getting hot" is over a game (DESIGN.md 11.23) */
 int shot_notice_mark;
-/* --popup saved|loaded|save_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
+/* --popup saved|loaded|save_failed|srm_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
  * player2_waiting|player2_cable:
@@ -322,6 +325,7 @@ static void gm_said_preview(app *a, int k)
 int shot_controls = -1;
 int shot_hotkeys = -1, shot_hk_scope = -1, shot_hk_capture, shot_hk_key = -1;
 const char *shot_menu_button;
+bool shot_no_menu_key;
 int shot_stickcal = -1;
 /* --glyph-warm: the button faces a long session has opened asked for first
  * (src/ui.c, button_font), so a shot shows a glyph as it is drawn after an
@@ -356,6 +360,8 @@ int shot_language = -2;
  * cursor, the note pinned under the rows as a card's footer is, so a check
  * can measure it whatever the window shows */
 int shot_music_page = -2, shot_music_steps;
+/* --wifi-page: the Wi-Fi page, on, two networks of its own */
+bool shot_wifi_page;
 /* --update: MENU > System Update's page as the status file in
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
@@ -401,6 +407,7 @@ const char *shot_hare_move;                         /* --hare-move: the tiles' s
  * state, its hint shown where the state has one: unplugged, nocomputer,
  * noanswer, nodriver, address, noaddress, browser, nobrowser, nonetwork */
 const char *shot_steps_way, *shot_steps_state, *shot_steps_addr;
+const char *shot_steps_away; /* --hare-away ADDRESS: Private Network is up */
 bool shot_steps_noname;      /* ... noname: as when mDNS could not start */
 bool shot_steps_cable_note;  /* --hare-cable-note: the line about which cable */
 const char *shot_wait, *shot_wait_msg;   /* NULL: library.scanning's */
@@ -418,7 +425,8 @@ int shot_osd_boost;              /* ... +CELLS: the boost open past the top */
  * a press of the wrong button KEY, MS ago; --fn-volume the Pixel 2's keys,
  * whose brightness is MENU+VOL. --tour-pick N [MS]: in a choice step, the
  * focus moved to choice N MS ago (default long since); --tour-music a card
- * with menu music, so the strip counts its step. --tour-ids: the handheld's
+ * with menu music, so the strip counts its step. --tour-other stick|select:
+ * Settings landed by the stick's press or SELECT held, not MENU. --tour-ids: the handheld's
  * keys each in a color of its own (td_ids), each color said on stderr
  * ("TOUR-ID: l2 047df8"), so a check reads where the drawing puts a key. */
 int shot_tour = -2;          /* -2 none, -1 the skip message */
@@ -426,6 +434,7 @@ int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
+int shot_tour_other = -1;    /* 1 the stick's press, 0 SELECT held */
 bool shot_tour_music;
 bool shot_tour_ids;
 int shot_fn_volume;
@@ -602,6 +611,10 @@ bool shot_status_parse(const char *spec)
 		else if (!strcmp(w, "muted")) shot_st.m.muted = true;
 		/* online through a phone's USB tethering: the link mark */
 		else if (!strcmp(w, "tether=on")) shot_st.m.tether = true;
+		/* Private Network: connected, connecting, or lost */
+		else if (!strcmp(w, "mesh=on")) shot_st.m.mesh = STATUS_MESH_UP;
+		else if (!strcmp(w, "mesh=wait")) shot_st.m.mesh = STATUS_MESH_WAIT;
+		else if (!strcmp(w, "mesh=lost")) shot_st.m.mesh = STATUS_MESH_LOST;
 		/* the second card being read: its mark, card2=STEP of its pulse */
 		else if (!strncmp(w, "card2=", 6) && w[6] >= '0' && w[6] <= '9') {
 			shot_st.m.card2 = true;
@@ -1030,9 +1043,10 @@ static void shot_draw_gamemenu(app *a)
 	 * (src/cheats_screen.h): the Game tab's Cheats row, and its list */
 	if ((shot_cheats || shot_cheats_page >= 0) && a->view[a->sys_cursor].list.count > 0) {
 		const sysview *cv = &a->view[a->sys_cursor];
+		const system_cfg *cs = &a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)];
+		const game_entry *cg = sv_game(cv, cv->cursor);
 
-		cheats_shot_game(&a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)],
-		                 sv_game(cv, cv->cursor)->file, false);
+		cheats_shot_game(cs, game_system_folder(cs, cg), cg->file, false);
 	}
 	gm_gather(a, &u);
 	if (shot_cheats_page >= 0 && !u.port) {
@@ -1290,6 +1304,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
 	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
+	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	/* a test build's first start: its version */
@@ -1909,17 +1924,19 @@ static void shot_compose_once(app *a)
 	if (shot_menu && shot_key >= 0) {
 		sysmenu_ctx c;
 		const menu_choice *ch = NULL;
+		static menu_row mr[MENU_MAX_ROWS];
+		const char *mh;
+		int mn;
 
 		memset(&c, 0, sizeof c);
 		c.a = a;
 		c.screen = a->screen;
+		/* The rows a key acts on are the ones built (menu_bufs's id), as
+		 * the runner builds them before it sends one */
+		mn = menu_build(a, a->screen, a->sys_cursor, mr, &c.bufs, &mh);
 		/* A on an option row, as the runner answers it (menu_choose): its
 		 * list over the shelf for more than two, the other one for two */
 		if (shot_key == IN_ACCEPT) {
-			static menu_row mr[MENU_MAX_ROWS];
-			const char *mh;
-			int mn = menu_build(a, a->screen, a->sys_cursor, mr, &c.bufs, &mh);
-
 			ch = menu_choice_at(c.bufs.choice, mn, shot_menu_sel);
 			if (ch && !ch->own && (ch->n > 2 || ch->list)) {
 				shot_pick = *ch;
@@ -1941,6 +1958,23 @@ static void shot_compose_once(app *a)
 		}
 	}
 	draw_shelf(a);
+	if (shot_wifi_page) {
+		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
+		menu_row rows[8];
+		const char *heading;
+		int n;
+
+		snprintf(w.nets[0].ssid, sizeof w.nets[0].ssid, "Tortoise");
+		w.nets[0].known = true;
+		snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
+		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "Hare");
+		w.nets[1].secured = true;
+		snprintf(w.vals[1], sizeof w.vals[1], "%s", wifi_strength(-70));
+		n = wifi_build(&w, rows, 8, &heading);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, n, 1, menu_std_width(a), MENU_ZYPEROS);
+		return;
+	}
 	if (shot_music_page > -2) {
 		bgm_view v;
 		menu_row rows[BGM_ROWS + 3];
@@ -2126,6 +2160,7 @@ static void shot_compose_once(app *a)
 	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
+	if (shot_mesh) mesh_shot(a, shot_mesh);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);
@@ -2195,7 +2230,7 @@ static void shot_compose_once(app *a)
 		if (shot_kb_rename_shown && v->list.count > 0) {
 			const game_entry *e = sv_game(v, v->cursor);
 
-			gr_shown_plain(a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)].folder,
+			gr_shown_plain(game_folder(&a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)], e),
 			               e->file, e->name, plain, sizeof plain);
 			kb_placeholder_next(plain);
 			if (shot_kb_rename_empty) shot_kb_text = "";
@@ -2247,10 +2282,15 @@ static void shot_compose_once(app *a)
 	if (shot_shots_said) result_preview(a, T(S_SHOTS_DELETE), T(S_SHOTS_FAILED));
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
 	if (shot_collect_said >= 0) collect_said_preview(a, shot_collect_said);
-	/* --zip-said: a zip whose game Diatom cannot unpack, said under its name */
+	/* --zip-said: a zip whose game Diatom cannot unpack, or (--zip-damaged)
+	 * whose bytes are not the ones it was made of, or (--game-stopped) a game
+	 * that ended by itself as it was played, or (--card-damaged) one no core
+	 * can run, ZyperOS's own files being damaged, said under its name */
 	if (shot_zip_said && a->view[a->sys_cursor].list.count > 0)
 		result_preview(a, sv_game(&a->view[a->sys_cursor], a->view[a->sys_cursor].cursor)->title,
-		               T(S_LAUNCH_ZIP_METHOD));
+		               T(shot_zip_said == 4 ? S_LAUNCH_CARD_DAMAGED :
+		                 shot_zip_said == 3 ? S_LAUNCH_STOPPED :
+		                 shot_zip_said == 2 ? S_LAUNCH_GAME_DAMAGED : S_LAUNCH_ZIP_METHOD));
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
 		menu_row rows[CTL_MAX_ROWS];
@@ -2579,7 +2619,7 @@ static void shot_compose_once(app *a)
 			                 xs_way_legend());
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
-			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, "4071");
+			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, shot_steps_away, "4071");
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
 			                xs_way_legend());
@@ -2595,7 +2635,7 @@ static void shot_compose_once(app *a)
 		/* The tiles as the screen sets them (xs_move_set), from a
 		 * session's numbers over Wi-Fi (--hare-move): nothing moving after
 		 * a file came in, a file coming in (its bar at 62%), one going
-		 * out, both, closing after the one coming in, Play after this
+		 * out, both, closing after the one coming in, Play After This
 		 * file's wait, Wi-Fi gone with the totals kept, and Wi-Fi gone in
 		 * the middle of a file, paused with its part kept (its bar at 58%,
 		 * hare_paused). `now` is the Now row's words for the file
@@ -2640,7 +2680,7 @@ static void shot_compose_once(app *a)
 			ui_scrim(a->r, 0);
 			xs_page_show(a, head, rows, n);
 		} else if (m == 5) {
-			/* Play after this file's wait, as xs_before_game draws it */
+			/* Play After This File's wait, as xs_before_game draws it */
 			menu_row rows[3];
 
 			draw_shelf(a);
@@ -2771,6 +2811,11 @@ static void shot_compose_once(app *a)
 		else if (!strcmp(shot_popup, "loaded"))       shot_notice_head = T(S_POPUP_LOADED);
 		else if (!strcmp(shot_popup, "save_failed"))  shot_notice_head = T(S_POPUP_SAVE_FAILED);
 		else if (!strcmp(shot_popup, "load_failed"))  shot_notice_head = T(S_POPUP_LOAD_FAILED);
+		else if (!strcmp(shot_popup, "srm_failed")) {
+			/* The game's own save, which the card did not take */
+			shot_notice_head = T(S_POPUP_SRM_FAILED_HEAD);
+			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_SRM_FAILED_BODY));
+		}
 		else if (!strcmp(shot_popup, "slot_empty"))   shot_notice_head = T(S_POPUP_SLOT_EMPTY);
 		else if (!strcmp(shot_popup, "no_states")) {
 			shot_notice_head = T(S_POPUP_NO_STATES);
@@ -3504,6 +3549,8 @@ static void shot_tour_draw(app *a)
 		tour_set_empty(&t, no_games(a));
 		/* The sticks step where the handheld has it, and in its own shot */
 		tour_set_sticks(&t, plat_stick_tuning_here() || t.step == TOUR_STICKS);
+		tour_other_from(&t);
+		if (shot_tour_other >= 0) tour_pose_other(&t, shot_tour_other);
 		if (t.step == TOUR_STICKS) {
 			const int stage = shot_stickcal >= SCS_REST && shot_stickcal <= SCS_RIGHT_HOLD ? shot_stickcal : SCS_LEFT;
 

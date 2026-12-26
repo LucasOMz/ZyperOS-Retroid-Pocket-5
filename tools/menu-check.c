@@ -146,6 +146,45 @@ static void scanned_state(void)
 	ck(!strcmp(rows[1].value, "Strong - saved"), "a saved network in range shows both");
 }
 
+/* A scan's results come sorted by signal over the saved networks, or over the
+ * last scan's: the cursor stays on its network */
+static void scan_under_the_cursor(void)
+{
+	static wifi_ui w;
+	wifi_net a[3], b[4];
+	menu_row rows[64];
+	const char *heading;
+	int n, held;
+
+	printf("a scan's results under the cursor:\n");
+	memset(&w, 0, sizeof w);
+	memset(a, 0, sizeof a);
+	memset(b, 0, sizeof b);
+	w.on = w.scanned = w.connected = true;
+	snprintf(a[0].ssid, sizeof a[0].ssid, "Attic");
+	snprintf(a[1].ssid, sizeof a[1].ssid, "Home");
+	snprintf(a[2].ssid, sizeof a[2].ssid, "Shop");
+	wifi_list(&w, a, 3);
+	n = wifi_build(&w, rows, 64, &heading);
+	held = w.row_id[2];
+	ck(!strcmp(rows[2].label, "Home") && held > 0 && w.row_id[0] == 0, "each network has an id, the switch its own");
+	snprintf(b[0].ssid, sizeof b[0].ssid, "Next Door");
+	b[1] = a[2];
+	b[2] = a[0];
+	b[3] = a[1];
+	wifi_list(&w, b, 4);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(menu_sel_held(w.row_id, n, 2, held) == 4 && !strcmp(rows[4].label, "Home"),
+	   "sorted again, one more on top: the cursor goes with its network");
+	wifi_list(&w, b, 3);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(menu_sel_held(w.row_id, n, 3, held) == 3, "its network not heard: the cursor keeps its place");
+	ck(menu_sel_held(w.row_id, n, 0, 0) == 0, "and the switch stays the switch");
+	b[0] = a[1];
+	wifi_list(&w, b, 3);
+	ck(w.id[0] != w.id[1] && w.id[0] != w.id[2] && w.id[1] != w.id[2], "no id twice");
+}
+
 /* The Wi-Fi screen's footer, in every state it has: where it names a button
  * it is a key legend in DESIGN.md 11.4's one form, like the Bluetooth
  * screen's and MENU > Controls'. "Scanning..." and the two that say there is
@@ -190,6 +229,39 @@ static void wifi_footer_is_a_legend(void)
 		ck(legend_form(note), msg);
 	}
 	ck(legends == 2, "both footers after a scan name buttons");
+}
+
+/* The internet through a phone on the USB cable: the Wi-Fi page says so in
+ * every state, over its own footer, and never when it is not so */
+static bool has_label(const menu_row *rows, int n, const char *label);
+static bool phone_yes(void) { return true; }
+static bool phone_no(void) { return false; }
+
+static void wifi_via_phone(void)
+{
+	int k;
+
+	printf("the Wi-Fi page with a phone's internet:\n");
+	for (k = 0; k < 4; k++) {
+		wifi_ui w;
+		menu_row rows[64];
+		const char *heading;
+		int n, was;
+
+		memset(&w, 0, sizeof w);
+		w.on = k > 0;
+		w.scanned = w.connected = true;
+		w.n = k > 1 ? 2 : 0;
+		w.nets[0].known = k == 3;
+		w.via_phone = phone_no;
+		was = wifi_build(&w, rows, 64, &heading);
+		ck(!has_label(rows, was, T(S_XFER_PHONE_ONLINE)), "no phone: no line");
+		w.via_phone = phone_yes;
+		n = wifi_build(&w, rows, 64, &heading);
+		ck(n == was + 1 && ROW_IS_NOTE(rows[n - 2]) && !strcmp(rows[n - 2].label, T(S_XFER_PHONE_ONLINE)),
+		   "a phone: one line more, over the footer");
+		ck(ROW_IS_NOTE(rows[n - 1]), "the footer still last");
+	}
 }
 
 /* The bands are a judgment on a measured number and the boundary is not
@@ -332,6 +404,36 @@ static void sync_row(void)
 	n = sys_menu_zyperos_rows(&u, ids);
 	for (i = 0, sync = -1; i < n; i++) sync = ids[i] == PM_SYNC ? i : sync;
 	ck(sync < 0, "no row where the image has no Syncthing");
+}
+
+/* Private Network (DESIGN.md 11.98): in Connections right under Sync, its
+ * value the engine's word, never dead (its page says what it needs); and no
+ * row where the image has no service's program */
+static void mesh_row(void)
+{
+	sys_ui u = { .no_mesh = true };
+	menu_row rows[MENU_MAX_ROWS];
+	menu_bufs b;
+	const char *heading;
+	pm_row ids[PM_ROWS];
+	int n, i, sync = -1, mesh = -1;
+
+	printf("the Private Network row:\n");
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) mesh = ids[i] == PM_MESH ? i : mesh;
+	ck(mesh < 0, "no row where the image has no program for it");
+	u.no_mesh = false;
+	u.mesh = "Needs Wi-Fi";
+	u.no_wifi = true;
+	n = sys_menu_zyperos_rows(&u, ids);
+	for (i = 0; i < n; i++) {
+		if (ids[i] == PM_SYNC) sync = i;
+		if (ids[i] == PM_MESH) mesh = i;
+	}
+	ck(sync >= 0 && mesh == sync + 1 && sys_menu_tab_of(PM_MESH) == PT_CONNECTIONS, "under Sync, in Connections");
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0, mesh = -1; i < n; i++) mesh = rows[i].label && !strcmp(rows[i].label, "Private Network") ? i : mesh;
+	ck(mesh >= 0 && !strcmp(val(&rows[mesh]), "Needs Wi-Fi") && rows[mesh].live, "its value the engine's word, live");
 }
 
 static void channels_row(void)
@@ -1900,6 +2002,11 @@ static void radio_less(void)
 	   "as USB File Transfer, where the list says it is");
 	ck(i < k && rows[i].live && !rows[i].value, "live, and not asking for Wi-Fi");
 	ck(!has_label(rows, n, "Wi-Fi File Transfer"), "never under its Wi-Fi name");
+	u.via_phone = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(i < n && rows[i].live && rows[i].value && !strcmp(rows[i].value, T(S_XFER_PHONE_ON)),
+	   "and Online while a phone's internet is the way out");
+	u.via_phone = false;
 
 	/* The Pixel 2 with a phone's USB tethering on its port: no radio, but a
 	 * way out to the internet (2026-11-13), so what fetches comes back */
@@ -1952,6 +2059,20 @@ static void radio_less(void)
 	k = sys_menu_mp4_rows(false, false, false, mu);
 	for (i = 0, ok = false; i + 1 < k; i++) if (mu[i] == SMM_ART && mu[i + 1] == SMM_LYRICS) ok = true;
 	ck(ok, "with Wi-Fi, Get Lyrics is under Album Art");
+
+	/* SSH over USB keeps the port, so no adapter is seen: the Wi-Fi row says
+	 * which switch is in the way, and A works on it */
+	memset(&u, 0, sizeof u);
+	u.no_wifi = u.no_bt = u.wifi_port_kept = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	k = sys_menu_zyperos_rows(&u, pm);
+	printf("ZyperOS menu, no radio while SSH over USB keeps the port:\n");
+	for (i = 0; i < k && pm[i] != PM_WIFI; i++) { }
+	ck(n == k && i < k && !strcmp(rows[i].label, "Wi-Fi") && rows[i].live &&
+	   !strcmp(val(&rows[i]), "Turn off SSH over USB first"), "the Wi-Fi row stays, live, and says why");
+	u.no_wifi = false;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[i]), "Off"), "with a radio it is Wi-Fi's own value again");
 }
 
 /* The bound is the point. An all-dead menu must terminate, not spin. */
@@ -1965,6 +2086,75 @@ static void step_terminates(void)
 	ck(menu_step_sel(dead, 3, 1, +1) == 1, "forward stays put");
 	ck(menu_step_sel(dead, 3, 1, -1) == 1, "backward stays put");
 	ck(menu_step_sel(dead, 0, 0, +1) == 0, "an empty menu is survivable");
+}
+
+/* A row that comes or goes above the cursor's takes the cursor with its row:
+ * Wi-Fi's on Connections, as an adapter starts with the menu open */
+static void cursor_keeps_its_row(void)
+{
+	static menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	const char *heading;
+	sys_ui u;
+	pm_row ids[PM_ROWS];
+	bool same = true;
+	int n, k, m, at = 2, held;
+
+	printf("a row that comes above the cursor's:\n");
+	memset(&u, 0, sizeof u);
+	u.tab = PT_CONNECTIONS;
+	u.no_usb_wait = u.no_wifi = true;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	m = sys_menu_tab_rows(&u, PT_CONNECTIONS, ids);
+	for (k = 0; k < n && k < m; k++)
+		if (b.id[k] != ids[k]) same = false;
+	ck(same && n == m && b.n_ids == n && n > 2 && ids[0] != PM_WIFI, "the build says which row each is");
+	held = b.id[at];
+	u.no_wifi = false;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	k = menu_sel_held(b.id, n, at, held);
+	ck(b.id[0] == PM_WIFI && k > at && b.id[k] == held, "Wi-Fi on top: the cursor stays on its row");
+	u.no_wifi = true;
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	ck(menu_sel_held(b.id, n, k, held) == at, "and as it goes away again");
+	ck(menu_sel_held(b.id, n, 1, PM_WIFI) == 1, "its own row gone: the cursor keeps its place");
+	ck(menu_sel_held(b.id, n, 1, -1) == 1 && menu_sel_held(NULL, n, 1, 0) == 1,
+	   "and in a list not seen yet, or with no ids");
+	u.games = true;
+	u.sys_name = "Test";
+	n = sys_menu_build(&u, rows, &b, &heading);
+	{
+		sm_row sm[SM_ROWS];
+
+		m = sys_menu_system_rows(&u, sm);
+		for (k = 0, same = n == m && b.n_ids == n; same && k < n; k++) same = b.id[k] == sm[k];
+		ck(same, "a system's menu: its own rows' ids");
+	}
+
+	/* MP4's: Album Art and Get Lyrics come above Rescan and Quit as an adapter
+	 * starts, so the row the player is on is two further down, and A is its */
+	{
+		sm_mp4_row want[] = { SMM_RESCAN, SMM_QUIT };
+
+		u.mp4 = u.mp4_songs = true;
+		for (k = 0; k < 2; k++) {
+			u.no_wifi = true;
+			n = sys_menu_build(&u, rows, &b, &heading);
+			for (at = 0; at < n && b.id[at] != want[k]; at++) ;
+			held = b.id[at];
+			ck(b.n_ids == n && at < n && !strcmp(rows[at].label, k ? "Quit" : "Rescan Folder"),
+			   k ? "MP4's menu: Quit is where its id is" : "MP4's menu: Rescan is where its id is");
+			u.no_wifi = false;
+			m = sys_menu_build(&u, rows, &b, &heading);
+			ck(m == n + 2 && menu_sel_held(b.id, m, at, held) == at + 2 && b.id[at] != held,
+			   "Album Art and Get Lyrics come in above it: the cursor goes with it");
+		}
+		u.mp4 = false;
+	}
+	u.fav = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(b.n_ids == 0 && n > 1 && menu_sel_held(b.id, n, 1, b.id[1]) == 1,
+	   "a shelf whose rows never move: the cursor's place is its row");
 }
 
 /* A menu does not wrap (2026-11-07: the end of a menu does not go back up
@@ -4350,7 +4540,8 @@ static void lights_row(void)
 	{
 		const side_lights one = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER);
 		const side_one rg = { 7, 2, 0 }, rb = { 7, 4, 0 }, either = { 7, 2, 4 };   /* DS_ACCENT: red 7th, green 2nd, blue 4th */
-		const side_lights red = side_one_put(LIGHTS_DEFAULT, true);
+		const side_lights red = side_one_put(LIGHTS_DEFAULT, SL_ONE_HIGH), off = side_one_put(LIGHTS_DEFAULT, SL_ONE_DARK);
+		const side_one ultra = { 7, 4, 0, true }, clone = { 7, 0, 0, true };
 		menu_row rest[LIGHTS_REST_ROWS];
 		int rids[LIGHTS_REST_ROWS];
 
@@ -4371,6 +4562,13 @@ static void lights_row(void)
 		   "a card that does not say the board's colour: Green or Blue, never Green alone");
 		n = sys_menu_lights_one_rows(red, either, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "and Red there too");
+		sys_menu_lights_one_rows(off, ultra, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Off") && !strcmp(side_lights_value(off, one, buf, sizeof buf), "All on"),
+		   "a light that can go dark: Off, and the parts still count as on");
+		sys_menu_lights_one_rows(off, rg, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Green"), "that card in an R36S, whose light has no dark: Green, never Off");
+		sys_menu_lights_one_rows(LIGHTS_DEFAULT, clone, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Off"), "one red LED: Off on a new card, as the light always was");
 	}
 
 	/* RGB lights (DESIGN.md 11.27): under the parts, a rule and the look at
@@ -4608,11 +4806,14 @@ int main(void)
 	off_state();
 	scanning_state();
 	scanned_state();
+	scan_under_the_cursor();
 	wifi_footer_is_a_legend();
 	strength_words();
+	wifi_via_phone();
 	respects_max();
 	zyperos_menu_offline();
 	sync_row();
+	mesh_row();
 	look_rows();
 	clock_row();
 	zyperos_menu_online();
@@ -4626,6 +4827,7 @@ int main(void)
 	slots();
 	save_slot();
 	step_terminates();
+	cursor_keeps_its_row();
 	step_does_not_wrap();
 	step_goes_round();
 	menu_tabs();

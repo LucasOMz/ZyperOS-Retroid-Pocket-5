@@ -125,6 +125,10 @@
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
+/* PM_MESH is Private Network, under Sync: the network of the player's own
+ * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
+ * A opens its page, which says what it needs. Only where the image has the
+ * program of a service (no_mesh). */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -182,7 +186,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_MESH, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
@@ -375,6 +379,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * cap back to 12 and watching the build succeed. */
 _Static_assert(MENU_MAX_ROWS >= PM_ROWS, "MENU_MAX_ROWS < PM_ROWS");
 _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
+_Static_assert(PM_ROWS <= 255, "a pm_row does not fit menu_bufs's id");
 
 /* The file server's two names, one per way the files travel: over the air,
  * Wi-Fi File Transfer; over the USB cable (the GKD Pixel 2), USB File Transfer.
@@ -400,6 +405,13 @@ typedef struct {
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
+	/* Which row each is and how many: a pm_row on the ZyperOS menu's tabs,
+	 * an sm_mp4_row on MP4's shelf, an sm_row on a system's. What a key acts
+	 * on is what was drawn, not the device asked again. A shelf whose rows
+	 * never move (Favorites, Recents, Screenshots, Collections) has its
+	 * places there, and n_ids 0. */
+	unsigned char id[MENU_MAX_ROWS];
+	int n_ids;
 	/* And each row's value color by place (menu_style's vcolors): SM_VCOL_INK
 	 * for Test This Build's name, 0 the rest */
 	unsigned vcol[MENU_MAX_ROWS];
@@ -444,6 +456,10 @@ typedef struct {
 	 * is. False means present, so a caller or a check that says nothing about
 	 * it gets the Brick. */
 	bool        no_wifi;
+	/* No radio seen because SSH over USB keeps the port a computer's
+	 * (dev_usb_keeps_wifi_off): the Wi-Fi row stays, saying that switch comes
+	 * first, and opens its page. Only read with no_wifi. */
+	bool        wifi_port_kept;
 	bool        no_bt;
 	/* Files move over the USB cable rather than Wi-Fi (plat_cable_way), so
 	 * the transfer row stays without a radio, under its cable name. */
@@ -478,6 +494,10 @@ typedef struct {
 	 * way it runs, `xfer_cable` saying which; NULL when it is off */
 	const char *xfer;
 	bool        xfer_cable;
+	/* The internet comes through a phone on the USB cable (net_via_phone):
+	 * USB File Transfer's row, which is that phone's, says so. The Wi-Fi
+	 * page has the room to say it whole */
+	bool        via_phone;
 	/* No lights of its own that Side Lights sets (plat_side_light_parts),
 	 * so no Side Lights row. False means present like the two above, so a check that
 	 * says nothing gets every row in the enum's order - on a Brick the
@@ -610,6 +630,9 @@ typedef struct {
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
+	/* Private Network: whether the image has a service for it, and the state */
+	bool        no_mesh;
+	const char *mesh;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;
@@ -775,8 +798,9 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
 /* ...or, where the lights are one LED whose tree names its colours
  * (src/sidelights.h, side_one_read), a rule and Color (`colors`' low or
  * high one, as the setting has it, side_one_name: "Green or Blue" where
- * the board's low colour is not known), stepped by Left, Right or A between
- * the two. `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
+ * the board's low colour is not known; or Off, where the light can go dark),
+ * stepped by Left or Right through what the light can show (A turns two
+ * over and opens three's list). `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
  * many rows, at most LIGHTS_REST_ROWS. */
 int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
 

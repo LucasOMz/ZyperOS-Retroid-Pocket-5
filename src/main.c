@@ -15,6 +15,7 @@
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
 #include "jumppop.h"
 #include "lastboot.h"
+#include "latework.h"
 #include "atomic.h"
 #include "autozone.h"
 #include "coreopts.h"   /* coreopts_migrate: 1.0.6's defaults at run time */
@@ -33,6 +34,8 @@
 #include "config.h"
 #include "ctl.h"
 #include "ctl_channel.h"
+#include "mesh_screen.h"
+#include "meshd.h"
 #include "update_screen.h"
 #include "search_screen.h"
 #include "clock_screen.h"
@@ -98,6 +101,7 @@
 #include "usblink.h"
 #include "usbport.h"   /* usbport_cable_first: File Transfer's way */
 #include "usblog.h"
+#include "phoneclient.h"
 #include "phonelink.h"
 #include "chargedark.h"
 #include "pace.h"
@@ -287,6 +291,99 @@ unsigned t_boot0;
 static void t_mark(const char *what)
 {
 	fprintf(stderr, "boot: %-14s %5u ms\n", what, plat_now_ms() - t_boot0);
+}
+
+/* Work that can wait (src/latework.h): the one beat for it. The main thread
+ * moves it, at the first frame, at a game's start and end, and in each pass
+ * of a game's loop; any thread asks. `since` is put before `game` and `drawn`
+ * and read after them, so nobody sees the first frame or a game's end with
+ * the time before it. */
+#define LATE_HOOK "/run/zyperos-late"
+static latework g_late;
+/* The wait, ten seconds; a check on the host names a shorter one in
+ * ZYPEROS_LATE_WORK_MS, so that it need not stand ten real seconds. Read at
+ * the first frame, before `drawn` is put, so every asker sees it */
+static unsigned g_late_after = LATEWORK_AFTER_MS;
+static latework late_get(void)
+{
+	latework l;
+
+	l.drawn = __atomic_load_n(&g_late.drawn, __ATOMIC_SEQ_CST);
+	l.game = __atomic_load_n(&g_late.game, __ATOMIC_SEQ_CST);
+	l.since = __atomic_load_n(&g_late.since, __ATOMIC_SEQ_CST);
+	return l;
+}
+static void late_put(const latework *l)
+{
+	__atomic_store_n(&g_late.since, l->since, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.game, l->game, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.drawn, l->drawn, __ATOMIC_SEQ_CST);
+}
+static void late_work_first_frame(void)
+{
+	latework l = late_get();
+
+	/* For launch.sh: this launcher drew its home (latework_home_mark) */
+	if (!l.drawn) {
+		latework_home_mark(LATE_HOOK ".home");
+		g_late_after = latework_after_env(getenv("ZYPEROS_LATE_WORK_MS"));
+	}
+	latework_first_frame(&l, plat_now_ms());
+	late_put(&l);
+}
+/* A game from its start to its end (launch_on, both ways into Diatom): the
+ * span, as the passes stop under the in-game menu and a game run the slow way
+ * has a loop of its own. The launcher's thread. */
+void late_work_game_open(void)
+{
+	latework l = late_get();
+
+	latework_game_open(&l);
+	late_put(&l);
+}
+void late_work_game_close(void)
+{
+	latework l = late_get();
+
+	latework_game_close(&l, plat_now_ms());
+	late_put(&l);
+}
+static void late_work_game(void)
+{
+	latework l = late_get();
+
+	latework_game(&l, plat_now_ms());
+	late_put(&l);
+}
+bool late_work_may(void)
+{
+	latework l = late_get();
+
+	return latework_may_after(&l, plat_now_ms(), g_late_after);
+}
+bool late_work_start_over(void)
+{
+	latework l = late_get();
+
+	l.over = g_late.over;
+	g_late.over = latework_start_over_after(&l, plat_now_ms(), g_late_after);
+	return g_late.over;
+}
+/* A device's own work that can wait (the card's launch.sh, device_late): a
+ * job of the script waits on LATE_HOOK, and this starts it, once, the first
+ * time such work may run (src/latework.h, latework_hook_start). So it begins
+ * by the launcher's word, which knows the first frame and a game, and not by
+ * a clock. From every screen's loop; the launcher's thread. */
+void late_work_tick(void)
+{
+	static bool told;
+	int r;
+
+	if (told || !late_work_may()) return;
+	told = true;
+	r = latework_hook_start(LATE_HOOK);
+	if (r > 0) fprintf(stderr, "start: the device's work that can wait begins\n");
+	else if (r < 0) fprintf(stderr, "start: the device's work that can wait was not started: %s\n", strerror(errno));
 }
 
 /* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its
@@ -820,8 +917,7 @@ static void core_game_key(const system_cfg *s, const char *file, char *key, size
  * directory, as a launch already takes (gamefile_zip_method). */
 static void core_game_kind(const system_cfg *s, const char *file, char *kind, size_t n)
 {
-	const char *base, *dot;
-	int card;
+	const char *base, *dot, *root, *folder;
 
 	kind[0] = '\0';
 	if (!file || !cfg_has_takes(s)) return;
@@ -832,14 +928,13 @@ static void core_game_kind(const system_cfg *s, const char *file, char *kind, si
 		snprintf(kind, n, "%s", dot + 1);
 		return;
 	}
-	/* On the system card, else the second (src/card2lib.h): the name
-	 * alone does not say which, and a shelf's two cards' games share it */
-	for (card = 0; card < 2; card++) {
-		const char *root = card2_game_root(P_ROMS, card);
+	/* In one of the system's folders on the system card, else on the
+	 * second (src/card2lib.h): the name alone does not say which, and it is
+	 * one game's in them all */
+	for (int f = 0; (folder = card2_system_folder(s, P_ROMS, f, &root)); f++) {
 		char path[LIB_PATH * 3], entry[LIB_PATH];
 
-		if (!root) continue;
-		snprintf(path, sizeof path, "%s/%s/%s", root, card2_game_folder(s->tag, s->folder, card), file);
+		snprintf(path, sizeof path, "%s/%s/%s", root, folder, file);
 		if (gamefile_zip_entry(path, entry, sizeof entry) < 0) continue;
 		base = strrchr(entry, '/');
 		dot = strrchr(base ? base + 1 : entry, '.');
@@ -1466,7 +1561,7 @@ static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *f
 		shots_png(g, frame, fn);
 		cover[0] = '\0';
 		if (SHOTS_CARD_COVER) {
-			box_art_path(P_ROMS, a->sys.systems[o].folder, g->name, cover, cn);
+			box_art_path(P_ROMS, game_folder(&a->sys.systems[o], g), g->name, cover, cn);
 			if (stat(cover, &sb) != 0 || sb.st_size <= 0) cover[0] = '\0';
 		}
 		return true;
@@ -1959,6 +2054,15 @@ static void video_write(const char *track, const char *value)
 
 	video_key(track, key, sizeof key);
 	db_set_str(db_dev(), key, value);
+}
+
+/* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
+ * video's and a book's place let go of what they remember, where the next
+ * film started wrote the deleted film's place back */
+void mp4_places_forget(void)
+{
+	g_vk = (vidplace){ 0 };
+	g_bk.al = -1;
 }
 
 static void video_keep(bool now)
@@ -3610,13 +3714,18 @@ static int throttle_load(void)
 {
 	const device_profile *p = plat_profile();
 
-	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, db_get_int(db_dev(), THROTTLE_KEY, 0));
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c,
+	                      db_get_int(db_dev(), THROTTLE_KEY, 0));
 }
 
 void throttle_apply(void)
 {
+	int warn = plat_profile()->throttle.warn_c;
+
 	if (!g_throttle_c) return;
-	heat_set_trip(&g_heat, (unsigned)g_throttle_c * 1000u);
+	/* "Getting hot" at the trip, or at the profile's own degrees where
+	 * they do not follow it (the TrimUI handhelds' 85 C) */
+	heat_set_trip(&g_heat, (unsigned)(warn > 0 ? warn : g_throttle_c) * 1000u);
 	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
 }
 
@@ -3628,6 +3737,8 @@ static void on_game_tick(void)
 {
 	char msg[96];
 
+	/* Nothing that can wait runs behind a game (src/latework.h) */
+	late_work_game();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
@@ -4106,6 +4217,18 @@ static void on_disk(const char *state, int disk, char side)
 	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(head, body);
 }
 
+/* The game that ended left a save the card did not take: said on the shelf
+ * once it is up (launch_screen.c), taken there */
+static bool g_srm_lost;
+
+bool srm_lost_take(void)
+{
+	const bool lost = g_srm_lost;
+
+	g_srm_lost = false;
+	return lost;
+}
+
 /* Called from inside plat_resident_wait for the quick slot (platform.h's
  * PLAT_QUICK_*). SELECT+R1 and SELECT+L1 ask, and the slot is this
  * process's to know (quick_slot_get), so the SAVE or LOAD goes back to
@@ -4116,6 +4239,16 @@ static void on_quick(int what, const char *path)
 {
 	char slot[32];
 
+	/* The game's own save, which the card did not take: over the game, or on
+	 * the shelf the game has ended to */
+	if (what == PLAT_QUICK_SRM_FAILED) {
+		notice_queue(NQ_ALERT, 0, 4000, T(S_POPUP_SRM_FAILED_HEAD), T(S_POPUP_SRM_FAILED_BODY), NULL, 0, 0);
+		return;
+	}
+	if (what == PLAT_QUICK_SRM_LOST) {
+		g_srm_lost = true;
+		return;
+	}
 	if (what == PLAT_QUICK_ASK_SAVE || what == PLAT_QUICK_ASK_LOAD) {
 		bool load = what == PLAT_QUICK_ASK_LOAD;
 		int n;
@@ -4253,7 +4386,6 @@ void usb_kept_save(void)
 	FILE *f;
 
 	remove(usb_kept_path());
-	if (plat_usb_port()->host_demand) return;
 	if (!plat_usb_power(&p) || !p.host || p.computer) return;
 	if ((f = fopen(usb_kept_path(), "w"))) {
 		fprintf(f, "accessory plug %u\n", p.plug);
@@ -4543,6 +4675,12 @@ static void status_gather(status_marks *m, bool moving)
 	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
+	switch (meshd_mark()) {
+	case MM_NONE: m->mesh = STATUS_MESH_NONE; break;
+	case MM_WAIT: m->mesh = STATUS_MESH_WAIT; break;
+	case MM_LOST: m->mesh = STATUS_MESH_LOST; break;
+	case MM_UP:   m->mesh = STATUS_MESH_UP; break;
+	}
 	/* System Update at work behind the screen, and how far its download is:
 	 * not on its own page, which shows it whole */
 	if (!g_up_shown && up_working()) {
@@ -5110,12 +5248,19 @@ static bool snap_wanted(const char *folder, const char *file)
 {
 	const char *tag = NULL, *key = folder;
 	const card2_listing *c2 = card2_lib_held();
+	char home[LIB_NAME];
 	int which, i;
 	long secs = 0, last = 0;
 
 	if (g_snap_run_off) return false;
-	for (i = 0; g_snap_sys && i < g_snap_sys->count; i++)
-		if (!strcmp(g_snap_sys->systems[i].folder, folder)) { tag = g_snap_sys->systems[i].tag; break; }
+	/* A game in another of its system's folders ("cps2", src/library.h) is
+	 * asked by that one: the switch is its system's folder's */
+	lib_folder_home(folder, home, sizeof home);
+	for (i = 0; g_snap_sys && i < g_snap_sys->count && !tag; i++)
+		if (!strcmp(g_snap_sys->systems[i].folder, folder) || !strcmp(g_snap_sys->systems[i].home, home)) {
+			tag = g_snap_sys->systems[i].tag;
+			key = g_snap_sys->systems[i].folder;
+		}
 	/* A second card's game is asked by the folder it is in there ("gb"):
 	 * its system's switch is the system card's folder's (src/dlcard2.h) */
 	for (i = 0; !tag && c2 && i < c2->count; i++)
@@ -5209,16 +5354,18 @@ bool net_internet(bool *metered)
 		char route[4096];     /* about 30 routes; a line is 128 bytes */
 
 		route_table(route, sizeof route);
-		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, &meter);
+		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, phoneclient_linked(), &meter);
 		at = now ? now : 1;
 	}
 	if (metered) *metered = out && meter;
 	return out;
 }
 
+static bool g_shot_phone_online;    /* --phone-online */
+
 /* Online through a phone's USB tethering: the route out to the internet
  * with the lowest metric is the phone's link (phonelink_way_out's metered),
- * Wi-Fi or not. The top bar's link mark (#481). /proc/net/route alone, no
+ * Wi-Fi or not. The top bar's link mark (#481). Two small files alone, no
  * fork, so it may be asked on every draw; read again at most twice a
  * second, as net_internet's is. */
 bool net_via_phone(void)
@@ -5227,11 +5374,12 @@ bool net_via_phone(void)
 	static bool via;
 	unsigned now = plat_now_ms();
 
+	if (g_shot_phone_online) return true;
 	if (!at || now - at >= 500u) {
 		char route[4096];
 
 		route_table(route, sizeof route);
-		phonelink_way_out(false, route, &via);
+		phonelink_way_out(false, route, phoneclient_linked(), &via);
 		at = now ? now : 1;
 	}
 	return via;
@@ -5255,7 +5403,7 @@ bool xfer_link_up(void)
 {
 	char pip[64];
 
-	return xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
+	return g_shot_phone_online || xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
 }
 
 /* Gather what the device currently is, and hand it to sys_menu_build.
@@ -7098,7 +7246,8 @@ void pick_launch(app *a)
 	/* The game by its file: the index is of every game of the system, and
 	 * the shelf may show one folder of them (src/shelfdir.h) */
 	snprintf(file, sizeof file, "%s", sys_game(&a->view[shelf], game)->file);
-	fprintf(stderr, "pick: %s/%s\n", a->sys.systems[shelf].folder, file);
+	fprintf(stderr, "pick: %s/%s\n",
+	        game_folder(&a->sys.systems[shelf], sys_game(&a->view[shelf], game)), file);
 	if (a->screen == SCREEN_GAMES && shelf != was)
 		evict_far(&a->view[was], TEX_KEEP_FAR);
 	a->sys_cursor = shelf;
@@ -7156,7 +7305,7 @@ void copy_file(const char *from, const char *to)
 const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_LANG] = "lang", [TOUR_WELCOME] = "welcome", [TOUR_MOVE] = "move", [TOUR_A] = "a",
 	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_Y] = "y", [TOUR_MENU] = "menu",
-	[TOUR_QUIT] = "quit", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
+	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
 	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
 	[TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
@@ -7529,13 +7678,13 @@ static int port_menu_main(int argc, char **argv)
 	 * Splore's entry for Splore and for PICO-8's own start */
 	{
 		static char file[LIB_PATH], title[LIB_PATH];
-		char dir[CFG_STR * 2];
-		const char *base = strrchr(game, '/');
-		size_t dn;
+		const char *base = strrchr(game, '/'), *in = NULL;
+		size_t rn = strlen(P_ROMS);
 
-		snprintf(dir, sizeof dir, "%s/%s/", P_ROMS, s->folder);
-		dn = strlen(dir);
-		snprintf(file, sizeof file, "%s", !strncmp(game, dir, dn) ? game + dn : base ? base + 1 : game);
+		/* past Roms/ and the game's folder in it, the shelf's own or
+		 * another of its folders (src/library.h) */
+		if (!strncmp(game, P_ROMS, rn) && game[rn] == '/') in = strchr(game + rn + 1, '/');
+		snprintf(file, sizeof file, "%s", in ? in + 1 : base ? base + 1 : game);
 		if (!file[0]) snprintf(file, sizeof file, "%s", SPLORE_FILE);
 		snprintf(title, sizeof title, "%s", splore_file(file) ? SPLORE_NAME : base ? base + 1 : file);
 		if (!splore_file(file) && (base = strrchr(title, '.'))) title[base - title] = '\0';
@@ -7701,6 +7850,10 @@ int main(int argc, char *argv[])
 		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
 		 * its page of that name over the shelf; value-* only the state,
 		 * for MENU's row */
+		else if (!strcmp(argv[i], "--mesh") && i + 1 < argc) {
+			mesh_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_mesh = argv[i];
+		}
 		else if (!strcmp(argv[i], "--sync") && i + 1 < argc) {
 			sync_shot_set(argv[++i]);
 			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
@@ -7849,6 +8002,9 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
 		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
+		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
+		else if (!strcmp(argv[i], "--game-stopped")) shot_zip_said = 3;
+		else if (!strcmp(argv[i], "--card-damaged")) shot_zip_said = 4;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
 		/* The Buttons page a game with its own buttons opens from its details */
 		else if (!strcmp(argv[i], "--info-buttons")) shot_info = 4;
@@ -7901,9 +8057,11 @@ int main(int argc, char *argv[])
 			}
 			shot_home = home_parse(value);
 		}
-		/* --ways usb|wifi|both|none[,brick]: which of the empty home's ways
-		 * can start, and a Brick-like device (no shared port, Wi-Fi built in)
-		 * with ",brick"; the shot draws them as the device would */
+		/* --ways usb|wifi|both|none[,brick|demand[,host]]: which of the empty
+		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
+		 * built in) with ",brick", a host_demand port with ",demand", and USB
+		 * Accessories (host mode) on with ",host"; the shot draws them as the
+		 * device would */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -7916,12 +8074,17 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_libpop_ms = atoi(argv[++i]);
 		}
+		/* MENU as SSH over USB keeps the port and no adapter is seen */
+		else if (!strcmp(argv[i], "--port-kept")) g_dev_port_kept_shot = true;
 		else if (!strcmp(argv[i], "--ways") && i + 1 < argc) {
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
 			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
+			if (strstr(w, ",demand")) g_eh_shot |= 8;
+			if (strstr(w, ",host")) g_eh_shot |= 16;
+			if (strstr(w, ",kept")) g_eh_shot |= 32;
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
@@ -8138,6 +8301,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--tour-music")) shot_tour_music = true;
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
 		/* --port-waiting: with --gamemenu N port, the menu over a program
 		 * still starting (Keep Waiting) */
 		else if (!strcmp(argv[i], "--port-waiting")) g_port_waiting = true;
@@ -8159,7 +8323,8 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--portmaster")) {
 			/* The Install PortMaster page, as ZYPEROS_PM_STATUS's file
 			 * says, with any of running, nonet, nopython, installed, card
-			 * (PortMaster's file in Roms/Ports/PortMaster-offline); and
+			 * (PortMaster's file in Roms/Ports/PortMaster-offline), needs
+			 * (opened by A on a port, ZYPEROS_PM_NEEDS or Star Farm); and
 			 * Reinstall PortMaster's with repair, or failed (the error
 			 * ZYPEROS_PM_WHY says, a missing module when it says none) */
 			g_pm_shot = 0;
@@ -8172,6 +8337,7 @@ int main(int argc, char *argv[])
 				if (strstr(w, "repair"))    g_pm_shot |= PM_SHOT_REPAIR;
 				if (strstr(w, "failed"))    g_pm_shot |= PM_SHOT_FAILED;
 				if (strstr(w, "card"))      g_pm_shot |= PM_SHOT_CARD;
+				if (strstr(w, "needs"))     g_pm_shot |= PM_SHOT_NEEDS;
 			}
 		}
 		else if (!strcmp(argv[i], "--storage-sort") && i + 1 < argc) {
@@ -8359,6 +8525,8 @@ int main(int argc, char *argv[])
 		/* The MENU Button for the shot (src/menubutton.h): menu, r3, l3,
 		 * select; one the handheld does not offer is its first */
 		else if (!strcmp(argv[i], "--menu-button") && i + 1 < argc) shot_menu_button = argv[++i];
+		/* A unit without the MENU key its profile prints (mb_no_key) */
+		else if (!strcmp(argv[i], "--no-menu-key")) shot_no_menu_key = true;
 		/* The sticks' calibration at a stage (SCS_*), and the card's
 		 * calibration kept or not (src/stickcal_screen.h) */
 		else if (!strcmp(argv[i], "--stickcal") && i + 1 < argc) shot_stickcal = atoi(argv[++i]);
@@ -8463,6 +8631,10 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { g_replug.say = USBPOWER_SAY_PHONE; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { g_replug.say = USBPOWER_SAY_IPHONE; i++; }
 		}
+		/* --phone-online: the internet through a phone on the USB cable,
+		 * for MENU's row; with --wifi-page, for the Wi-Fi page's line */
+		else if (!strcmp(argv[i], "--phone-online")) g_shot_phone_online = true;
+		else if (!strcmp(argv[i], "--wifi-page")) shot_wifi_page = true;
 		else if (!strcmp(argv[i], "--usb-menu")) {
 			shot_usb_menu = true;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "auto")) { g_usb_auto = true; i++; }
@@ -8618,6 +8790,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--hotspot-in")) shot_hot_in = 1;
 		/* --hare-addr ADDR: the way in's address (a long one, for the fit) */
 		else if (!strcmp(argv[i], "--hare-addr") && i + 1 < argc) shot_steps_addr = argv[++i];
+		else if (!strcmp(argv[i], "--hare-away") && i + 1 < argc) shot_steps_away = argv[++i];
 		/* --hare-cable-note: the way in over the cable with the line about
 		 * which cable, as on a port that is a host until File Transfer
 		 * (usbport.h, cable_hint) */
@@ -9302,30 +9475,6 @@ int main(int argc, char *argv[])
 	}
 	t_mark("mp4+accounts");
 
-	/* Scan every system now, not when one is opened: it is three directory
-	 * reads, it happens behind the boot animation, and it means walking into
-	 * a system is a frame rather than a wait.
-	 *
-	 * On a thread of its own, while this one starts the display, the input,
-	 * the sounds and the faces, which need nothing from it: the shelves are
-	 * first wanted after the join below ("scan joined"). On my card
-	 * (8,844 games, exFAT) the scan was 514 ms of a 900 ms start and the
-	 * display's start 190 ms, one after the other (2026-11-07). The
-	 * databases are shared with this thread, and db_open makes every
-	 * connection serialized for that; nothing here reads a.sys, a.view or
-	 * the MP4 library until the join.
-	 *
-	 * The folders' listings come from the saved library when there is one
-	 * (src/savedlib.h), and the card is read again once the shelf is up
-	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
-	 * My card became 506-521 ms (2026-11-07). */
-	/* The second card's mount, before any thread that opens a game's
-	 * files: every open there goes through src/pathat.h (src/card2io.h) */
-	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
-	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
-
-	if (!scanner) scan_thread(&a);
-
 	/* The theme, from the saved Appearance - or from --theme, for a shot,
 	 * which is asked to be one theme or the other whatever the device has
 	 * saved. theme_init also writes THEME_FILE (src/themefile.h) for the two
@@ -9364,7 +9513,7 @@ int main(int argc, char *argv[])
 		/* --look's, for a shot: ACCENT,LIGHT,DARK,CORNERS,ZYPER as the
 		 * database keeps them ("blue,cool,deepblue,square,off"), and
 		 * FOLDERS and HIGHLIGHT after them if given (",teal,border";
-		 * System Colors and Bar without) */
+		 * System Colors and Lift without) */
 		if (shot_path && shot_look) {
 			char w[7][16] = { "", "", "", "", "", "", "" };
 			look l;
@@ -9388,6 +9537,40 @@ int main(int argc, char *argv[])
 			                                        : appearance_parse(ap));
 		}
 	}
+
+	/* Scan every system now, not when one is opened: it is three directory
+	 * reads, it happens behind the boot animation, and it means walking into
+	 * a system is a frame rather than a wait.
+	 *
+	 * After the language, the look and the theme, because the shelves copy
+	 * from them as they are built: the names of Favorites, Recents,
+	 * Collections and Screenshots, and ZyperOS's accent (shelfbuild.c,
+	 * group_fill). Started before them, the scan of a card with few games
+	 * could be there first, and the shelf was then "Recents" in every
+	 * language until it was built again. All they read is in the settings
+	 * database, open by here: 1 to 2 ms, measured on one handheld, a Pixel
+	 * 2, on a test version of 1.1.3 (check-scan-order).
+	 *
+	 * On a thread of its own, while this one starts the display, the input,
+	 * the sounds and the faces, which need nothing from it: the shelves are
+	 * first wanted after the join below ("scan joined"). On my card
+	 * (8,844 games, exFAT) the scan was 514 ms of a 900 ms start and the
+	 * display's start 190 ms, one after the other (2026-11-07). The
+	 * databases are shared with this thread, and db_open makes every
+	 * connection serialized for that; nothing here reads a.sys, a.view or
+	 * the MP4 library until the join.
+	 *
+	 * The folders' listings come from the saved library when there is one
+	 * (src/savedlib.h), and the card is read again once the shelf is up
+	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
+	 * My card became 506-521 ms (2026-11-07). */
+	/* The second card's mount, before any thread that opens a game's
+	 * files: every open there goes through src/pathat.h (src/card2io.h) */
+	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
+
+	if (!scanner) scan_thread(&a);
+
 	{
 		char value[24];
 		db_get_str(db_dev(), "home", value, sizeof value, "spotlight");
@@ -9482,7 +9665,8 @@ int main(int argc, char *argv[])
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
-	if (shot_menu_button) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
+	if (shot_no_menu_key) mb_no_key(true);
+	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
 	/* Nothing is handed in any more. The two-tier lookup this replaces - a
 	 * shipped default and the player's saved level - is one key each in the
@@ -9584,6 +9768,7 @@ int main(int argc, char *argv[])
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
 	sync_start(&a);
+	mesh_start();
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -9970,7 +10155,9 @@ int main(int argc, char *argv[])
 			                         on_charger(), mp4c_playing())) {
 			case CHARGE_GO_DARK:
 				saver_stop(&a, "the screen went dark on the cable");
-				snap_off(); plat_backlight(false, "charger dark"); continue;
+				snap_off(); plat_backlight(false, "charger dark");
+				charge_dark_began();
+				continue;
 			case CHARGE_DARK:
 				/* Dark on the cable, and still moving files behind it */
 				/* Developer Mode on a release image holds its link and its
@@ -9982,6 +10169,12 @@ int main(int argc, char *argv[])
 				if (!usblink_dev_image() && usblink_developer(db_dev()))
 					usblink_follow(db_dev(), plat_now_ms());
 				dev_ssh_tick();
+				/* A charge that is over on a charger that cannot end it
+				 * with the handheld on: off, as the charging screen does
+				 * in the dark. Not under a job, a File Transfer or
+				 * Developer Mode's link */
+				if (charge_dark_over(&a, long_task_busy() || g_xs.on || link_desk_holds_idle() ||
+				                         usblink_dev_image() || usblink_developer(db_dev()))) continue;
 				/* ...and the Downloads lanes go on: the dark is the
 				 * screen's, not the jobs'. A pass here draws nothing, so
 				 * tick_theme, which steps them as a screen draws, never
@@ -10153,6 +10346,7 @@ int main(int argc, char *argv[])
 				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
+					late_work_first_frame();
 					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();
@@ -10210,6 +10404,7 @@ done:
 	/* Sync's Syncthing stops with the launcher, its database whole: a port
 	 * runs next, or the handheld goes off, and it never runs in a game */
 	syncd_quit();
+	meshd_quit();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();

@@ -132,7 +132,10 @@ def run(desk, tmp, card):
 
         try:
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
-                  dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn'))
+                  dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
+                  # The home's pictures in before the Library opens: one that is ready later waits
+                  # for a shelf to take it, the Library takes none, and `art` stays false over it
+                  waited(settled, 'the home\'s pictures in'))
             if ok:
                 w.press('select')
                 ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library') and \

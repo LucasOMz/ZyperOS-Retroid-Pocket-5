@@ -397,6 +397,9 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
 void book_keep(bool now);
+/* Files of MP4's are gone from the card: the keepers of a video's and a
+ * book's place forget the one they remember */
+void mp4_places_forget(void);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
@@ -527,6 +530,8 @@ void premap_home_changed(void);
 void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
 void gm_quit(void);
+/* Whether the game that just ended left a save the card did not take, once */
+bool srm_lost_take(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */
 void popup_say(const char *head, const char *body);
