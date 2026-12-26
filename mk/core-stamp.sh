@@ -51,6 +51,7 @@ freej2me_plus freej2me-plus- build-freej2me.sh
 gambatte gambatte- build-small-cores.sh
 genesis_plus_gx genesis_plus_gx- build-small-cores.sh
 genesis_plus_gx_beehive genesis_plus_gx_beehive- build-small-cores.sh
+mednafen_supergrafx mednafen_supergrafx- build-small-cores.sh
 mednafen_supergrafx_beehive mednafen_supergrafx_beehive- build-small-cores.sh
 mednafen_vb mednafen_vb- build-small-cores.sh
 mupen64plus_next mupen64plus-next- build-mupen64plus-next.sh
