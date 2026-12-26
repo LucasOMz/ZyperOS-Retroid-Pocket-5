@@ -451,7 +451,9 @@ bool syncgroups_merge(db *dev, db *lib, unsigned mask, const char *dir, const ch
 		rec_value(r, cur.v[i].value);
 	}
 	for (i = 0; i < recs.n; i++)
-		if (recs.v[i].present && rec_find(&cur, recs.v[i].lib, recs.v[i].key) < 0) {
+		/* One whose game is being looked for was not taken away */
+		if (recs.v[i].present && rec_find(&cur, recs.v[i].lib, recs.v[i].key) < 0 &&
+		    !db_aside_has(recs.v[i].lib ? lib : dev, recs.v[i].key)) {
 			/* Back to its default here */
 			recs.v[i].present = false;
 			recs.v[i].at = now;

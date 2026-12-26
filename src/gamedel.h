@@ -44,7 +44,12 @@
 /* What Sync shares, in gd_card.keep_saves */
 #define GD_SYNC_SAVES  1u
 #define GD_SYNC_STATES 2u
-#define GD_SYNC_CHEATS 4u
+#define GD_SYNC_CHEATS 4u   /* and which of them are on, and a game's Core choice */
+#define GD_SYNC_LISTS  8u   /* the favorites */
+/* Before a row's key: a rename on this device left that row there, for the
+ * others' game of that name (src/gamern.c). Of no group, so it is told to
+ * no other device */
+#define GD_LEFT_ROW "stayed."
 
 /* The card's three roots */
 typedef struct {

@@ -557,6 +557,22 @@ static void check_groups(void)
 	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4100, NULL, 0, NULL, NULL, &r);
 	CHECK(!db_has(lb, "coreopt.GB.mgba_gb_model") && r.changed[SG_GAMEOPTS] == 0,
 	      "the Brick, another model, never had it");
+	/* The rows of a moved game that is being looked for (src/gamern_ask.h)
+	 * are not told as taken away, nor written again under its old name */
+	db_aside(la, "a move", "cheats.NDS.Moss Knight.nds");
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4200, NULL, 0, NULL, NULL, &r);
+	CHECK(file_has(p1, "set\tgameopts\tL\tcheats.NDS.Moss Knight.nds\t1000\t1\t0,2"), "a cheat's row set aside is still on");
+	CHECK(!db_has(la, "cheats.NDS.Moss Knight.nds"), "and no new game of that name gets it");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4300, NULL, 0, NULL, NULL, &r);
+	CHECK(db_has(lb, "cheats.NDS.Moss Knight.nds"), "and on the Brick too");
+	db_set_str(lb, "cheats.NDS.Moss Knight.nds", "1");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4400, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4500, NULL, 0, NULL, NULL, &r);
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "1"), "the Brick's newer word is taken, got %s", v);
+	CHECK(db_aside_back(la, "a move", "cheats.NDS.Moss Knight.nds", "cheats.NDS.Moss.nds"), "the game is found");
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "1"), "and the newer word stays, got %s", v);
 
 	/* Accounts and networks, their own folder, with their group on on both */
 	{

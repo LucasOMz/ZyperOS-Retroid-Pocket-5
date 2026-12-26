@@ -18,6 +18,7 @@
 #include "ds/page.h"
 #include "esmedia.h"
 #include "favorites.h"
+#include "gamern_screen.h"
 #include "hare.h"
 #include "hareart.h"
 #include "hotpanel.h"
@@ -1952,6 +1953,8 @@ static bool xs_open(app *a, int way)
 	hare_set_report(xs_report_info, reportsend_card_remove);
 	hare_set_before_delete(mp4_before_delete);
 	hare_set_after_rename(mp4_after_rename);
+	hare_set_game_rename(true);     /* src/gamern_screen.h */
+	hare_set_move(game_moving, game_moved);
 	/* Box art fetched by the page is USB File Transfer's alone (hareart.h);
 	 * a cover uploaded into a shelf's .media is shrunk on every device. */
 	hareart_init(&a->sys, P_ROMS);
@@ -2610,6 +2613,9 @@ void xfer_screen_way(app *a, int way)
 		 * in a frame - see httpd.h. */
 		xs_tick(a);
 		if (!a->running || !g_xs.on) break;
+		/* A game's rename the page asked for: no screen under this one holds
+		 * a game's entry across its frames */
+		game_rename_asked(a);
 		/* The hotspot did not come up: closed, and xs_stop says so */
 		if (g_xs.hot_failed && !g_xs.hot_up) { stop = true; break; }
 

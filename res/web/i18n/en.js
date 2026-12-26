@@ -60,6 +60,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "Rename folder",
   "rename.file": "Rename file",
   "ops.renamed": "Renamed",
+  "ops.rename_dropped": "The handheld was busy. Nothing was renamed.",
+  "ops.rename_unknown": "No answer yet. Check the name in the list.",
   "del.head": "Delete %s?",
   "del.undone": "This cannot be undone.",
   "del.files": ["%d file", "%d files"],

@@ -176,11 +176,6 @@ bool syncconfl_set_aside(const char *dir, const char *vdir, const char *file)
 	return fill(dir, file, &cur) && syncolder_aside(dir, file, vdir, file);
 }
 
-bool syncconfl_older(const char *vdir, const char *name, const char *file)
-{
-	return syncolder_aside(vdir, name, vdir, file);
-}
-
 /* ---- who played a version ------------------------------------------------ */
 
 /* Seven base32 characters, as a device's short ID is */

@@ -45,6 +45,10 @@
  * claimed it was going to send. Without it a browser tab left open on a dead
  * network holds a slot until the screen is closed. */
 #define IDLE_MS      20000
+/* How much of a refused body is read and dropped before the connection ends.
+ * The page sends a file under 8 MiB without asking first (res/web/app.js,
+ * RESUME.min), so this is twice what it sends unasked */
+#define DRAIN_MAX    (16L * 1024 * 1024)
 
 typedef enum {
 	C_FREE, C_HEAD, C_BODY, C_RESP, C_FILE, C_DRAIN
@@ -106,6 +110,7 @@ typedef struct {
 	unsigned    last_ms;
 	unsigned    since_ms;
 	bool        close_after;
+	long        drain_left;      /* C_DRAIN: how much more is read and dropped */
 	char        peer[48];        /* the client's address, as text */
 	httpd_req   r;
 } conn;
@@ -143,6 +148,7 @@ static const char *status_text(int s)
 {
 	switch (s) {
 	case 200: return "OK";
+	case 202: return "Accepted";
 	case 204: return "No Content";
 	case 304: return "Not Modified";
 	case 400: return "Bad Request";
@@ -905,6 +911,35 @@ static void end_request(conn *c, bool whole, httpd_end end, void *ctx)
 	c->r.ended = true;
 }
 
+/* The rest of a refused body, read and dropped, so that a client still
+ * sending it gets to its answer. Returns false to close: all of it came,
+ * DRAIN_MAX was reached, or the client hung up. */
+static bool pump_drain(conn *c, int *did)
+{
+	size_t budget = POLL_BUDGET;
+
+	while (budget > 0 && c->drain_left > 0) {
+		char    drop[CHUNK];
+		size_t  want = sizeof drop;
+		ssize_t got;
+
+		if (want > budget) want = budget;
+		if ((long)want > c->drain_left) want = (size_t)c->drain_left;
+		got = recv(c->fd, drop, want, 0);
+		if (got == 0) return false;
+		if (got < 0) {
+			if (errno == EINTR) continue;
+			return errno == EAGAIN || errno == EWOULDBLOCK;
+		}
+		*did = 1;
+		g_in += (unsigned long)got;
+		budget -= (size_t)got;
+		c->drain_left -= (long)got;
+		c->last_ms = now_ms32();
+	}
+	return c->drain_left > 0;
+}
+
 /* Write what is queued, up to the budget. Returns false to close. */
 static bool pump_write(conn *c, httpd_end end, void *ctx, int *did)
 {
@@ -957,7 +992,21 @@ static bool pump_write(conn *c, httpd_end end, void *ctx, int *did)
 				hand_over(c);
 				return true;
 			}
-			if (c->close_after) return false;
+			if (c->close_after) {
+				long left = r->content_len - r->body_got - (long)c->used;
+
+				if (left <= 0) return false;
+				/* Closed with a body still coming, the connection is reset,
+				 * and a browser that is still sending never reads the answer
+				 * (a taken name, a full card). So only the writing side ends
+				 * here, and the rest is taken and dropped. */
+				shutdown(c->fd, SHUT_WR);
+				req_reset(r);
+				c->used = 0;
+				c->drain_left = left < DRAIN_MAX ? left : DRAIN_MAX;
+				c->st = C_DRAIN;
+				return true;
+			}
 			/* The request is finished; the connection's buffer is not
 			 * necessarily empty. Anything still in it is the next request,
 			 * and httpd_poll consumes it without waiting for POLLIN. */
@@ -1188,6 +1237,8 @@ int httpd_poll(httpd_handler fn, httpd_end end, void *ctx)
 			live = pump_read(c, fn, ctx, &did);
 		if (live && c->st == C_RESP)
 			live = pump_write(c, end, ctx, &did);
+		if (live && c->st == C_DRAIN)
+			live = pump_drain(c, &did);
 		if (!live) {
 			end_request(c, false, end, ctx);
 			conn_close(c);

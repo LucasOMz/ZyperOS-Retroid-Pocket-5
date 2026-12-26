@@ -38,6 +38,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <signal.h>
 
 #include "../src/httpd.h"
 
@@ -91,6 +92,10 @@ static void handler(httpd_req *r, bool done, void *ctx)
 
 	if (!done) {
 		/* First call: decide what happens to the body. */
+		if (!strcmp(p, "/refuse")) {
+			httpd_reply_status(r, 412, "that name is taken");
+			return;
+		}
 		if (!strcmp(m, "PUT")) {
 			httpd_want_body(r, HTTPD_BODY_FILE, g_sink);
 		} else if (!strcmp(m, "POST")) {
@@ -741,6 +746,41 @@ int main(void)
 		      "httpd_always(NULL) left the header on: \"%s\"", resp);
 		close(fd);
 		settle();
+	}
+
+	printf("  a refusal reaches a client that is still sending:\n");
+	fresh(tmpf);
+	{
+		static char block[64 * 1024];
+		const size_t total = 4u * 1024 * 1024;
+		int fd = cl_connect();
+		char req[128];
+		size_t sent = 0;
+
+		signal(SIGPIPE, SIG_IGN);
+		snprintf(req, sizeof req, "PUT /refuse HTTP/1.1\r\nHost: x\r\nContent-Length: %zu\r\n\r\n", total);
+		CHECK(cl_write(fd, req, strlen(req)), "the request's head did not go");
+		/* As a browser does: the whole body first, then the answer */
+		while (sent < total && cl_write(fd, block, sizeof block)) sent += sizeof block;
+		CHECK(sent == total, "the connection broke after %zu bytes of the body", sent);
+		resp[0] = '\0';
+		talk(fd, "", 0, resp, sizeof resp);
+		CHECK(status_of(resp) == 412 && strstr(body_of(resp), "that name is taken"),
+		      "the refusal did not arrive: \"%s\"", resp);
+		close(fd);
+		settle();
+		CHECK(httpd_conn_count() == 0, "the refused connection was not let go");
+
+		/* Only so much is read for nothing: past that the connection ends */
+		fd = cl_connect();
+		snprintf(req, sizeof req, "PUT /refuse HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n",
+		         200 * 1024 * 1024);
+		cl_write(fd, req, strlen(req));
+		for (sent = 0; sent < 64u * 1024 * 1024 && cl_write(fd, block, sizeof block); sent += sizeof block) ;
+		CHECK(sent < 64u * 1024 * 1024, "a refused body was read without end");
+		close(fd);
+		settle();
+		CHECK(httpd_conn_count() == 0, "the cut-off connection was not let go");
 	}
 
 	shutdown_server();
