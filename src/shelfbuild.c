@@ -2001,6 +2001,8 @@ bool g_pm_offer;
 bool pm_can_install(void)
 {
 	char p[LIB_PATH];
+	const char *off = getenv("ZYPEROS_PORTS_UNAVAILABLE");
+	if (off && !strcmp(off, "1")) return false;
 
 	snprintf(p, sizeof p, "%s/%s", P_ROOT, PM_INSTALLER);
 	return access(p, R_OK) == 0;

@@ -605,9 +605,7 @@ fn write(
     // PortMaster's file only onto a started card's games partition, of a
     // device that runs ports: the page offers it for nothing else
     if portmaster {
-        if !device.spec().ports {
-            return Err(format!("{} runs no ports, so PortMaster isn't offered for it.", device_name(device)));
-        }
+        device.spec().require_offline_portmaster()?;
         if action != install::Action::Update || !card.started {
             return Err(PM_NOT_STARTED.into());
         }
@@ -688,8 +686,8 @@ fn add(
     if zip.is_none() && !portmaster {
         return Err(NOTHING_TO_ADD.into());
     }
-    if portmaster && !card.device.is_some_and(|d| d.spec().ports) {
-        return Err("This card's handheld runs no ports, so PortMaster isn't offered for it.".into());
+    if portmaster {
+        card.device.ok_or("This card's handheld is not known.")?.spec().require_offline_portmaster()?;
     }
     games_volume(&card)?;
     let p8 = zip.map(pico8::load).transpose()?;

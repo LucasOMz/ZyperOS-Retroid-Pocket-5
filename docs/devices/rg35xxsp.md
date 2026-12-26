@@ -148,7 +148,7 @@ time (it runs only where the card has already failed to boot).
 | The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
 | File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
-| Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
+| Ports, PortMaster | common runtime, SP gamepad and portkeys; image and payload must pass their checks | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
 | Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |

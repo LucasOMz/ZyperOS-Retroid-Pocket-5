@@ -7,14 +7,35 @@
 # The Pixel 2's system with what this board is: a built-in radio (RTL8821CS on
 # SDIO, rtw88) and no Bluetooth, a USB-C port that is both charger and data,
 # a panel that is not turned, and a d-pad with no sticks. Its payload carries
-# zyhome and the updater (src/device/rg35xxsp_build.c), and nothing built for
-# the Pixel 2's ports.
+# zyhome, the updater and the SP's portkeys (src/device/rg35xxsp_build.c).
 
 export USERDATA_PATH=$SDCARD/.userdata/rg35xxsp
 
-HAS_PORTS=0        # port scripts are bash, and this image has none
-HAS_PORTMASTER=0   # its files are in the Pixel 2's payload only
-HAS_PORTKEYS=0     # not in its payload (src/device/rg35xxsp_build.c)
+HAS_PORTS=1
+HAS_PORTMASTER=1
+HAS_PORTKEYS=1
+rg35xxsp_ports_ready() (
+    [ "$1" = "anbernic,rg35xx-sp" ] &&
+    [ -x "$2/bin/bash" ] && [ -x "$2/usr/bin/python3" ] &&
+    [ -x "$3/portkeys" ] && [ -x "$3/openbor/OpenBOR" ] &&
+    [ -s "$2/usr/share/zyperos/rg35xxsp-ports.sha256" ] || exit 1
+    cd "$3" || exit 1
+    actual=$(sha256sum openbor/LICENSE openbor/LICENSE.libvpx openbor/OpenBOR portkeys \
+        portmaster/control.txt portmaster/cover-dark.png portmaster/cover-light.png \
+        portmaster/device.txt portmaster/harbourmaster-info.py portmaster/icon.png \
+        portmaster/libgl_ZyperOS.txt portmaster/mod_ZyperOS.txt portmaster/pm-fix.py \
+        portmaster/pm-install.py 2>/dev/null) || exit 1
+    recorded=$(cat "$2/usr/share/zyperos/rg35xxsp-ports.sha256") || exit 1
+    [ "$actual" = "$recorded" ]
+)
+if ! rg35xxsp_ports_ready "$(tr '\000' '\n' < /proc/device-tree/compatible | head -n 1)" "" "$ZYPEROS_DIR"; then
+    HAS_PORTS=0
+    HAS_PORTMASTER=0
+    HAS_PORTKEYS=0
+    export ZYPEROS_PORTS_UNAVAILABLE=1
+else
+    unset ZYPEROS_PORTS_UNAVAILABLE
+fi
 HAS_PORT_STILL=0   # a port's loading screen has nothing to hold here
 HAS_PORT_TURN=0    # its panel is not turned
 HAS_ZYHOME=1       # MENU+START held: zyhome knows its keys (tools/zyhome.c)

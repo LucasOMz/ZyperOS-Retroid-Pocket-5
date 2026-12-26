@@ -123,6 +123,8 @@ typedef struct device_profile {
 		float active_w_mm, active_h_mm;  /* the lit area, landscape */
 		int   inset_t, inset_r, inset_b, inset_l;   /* panel pixels */
 		int   aspect_w, aspect_h;
+		/* Scanout and rendering may register different DRM primary nodes. */
+		bool  separate_kms;
 		bool  still;                     /* a panel still can be saved */
 	} screen;
 	dev_chords        chords;

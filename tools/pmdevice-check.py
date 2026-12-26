@@ -32,7 +32,7 @@ own does on a system it does not know. Then:
   ZyperOS.
 
 A handheld whose image runs no ports (no HAS_PORTS=1 in its image's
-sd/<image>/device.sh, the RG35XX SP's today) has no portmaster.txt and is not
+sd/<image>/device.sh) has no portmaster.txt and is not
 held to any of this, as check-portlibs does not hold its image to the list.
 
 Nothing runs on a device and nothing is downloaded.
@@ -58,6 +58,7 @@ PM_LIST = {
     'gkd-pixel2':       (640, 480, 0),
     'r36s':             (640, 480, 2),
     'rgb20s':           (640, 480, 2),
+    'rg35xx-sp':        (640, 480, 0),
 }
 # Which handheld each of them is (the same file's DEVICES: "TrimUI Brick",
 # "TrimUI Smart Pro", "GKD Pixel 2", "R36S Retro Handheld", "Powkiddy
@@ -68,6 +69,7 @@ PM_IS = {
     'pixel2':   'gkd-pixel2',
     'r36s':     'r36s',
     'rgb20s':   'rgb20s',
+    'rg35xxsp': 'rg35xx-sp',
 }
 
 # A kernel line as the boot writes it, before zyperos.handheld=

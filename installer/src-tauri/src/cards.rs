@@ -67,10 +67,12 @@ pub struct Spec {
     /// file at its boot partition's top whose zy_panel= line picks one
     /// (panels.rs); None where the card drives the one panel every unit has
     pub panels: Option<&'static crate::panels::Panels>,
-    /// Its system runs PortMaster's ports ("ports" in its build's
-    /// ZYDEV_HELPERS, config/device/<id>.mk): the page offers PortMaster for
-    /// use without Wi-Fi for its cards (portmaster.rs), and only for them
+    /// The installer offers offline PortMaster and its Ports systems step.
+    /// That is a promise about supported cards, not just the build's helpers.
     pub ports: bool,
+    /// Its firmware carries ports helpers but checks the running root and
+    /// card together; offline provisioning is not supported by the installer.
+    pub ports_runtime_gated: bool,
     /// The handheld whose card image carries it, on that one's system with
     /// a board of its own (config/handhelds: "id image"), "" for one with an
     /// image of its own: the TrimUI Brick Pro's is the Brick's, the Powkiddy
@@ -78,6 +80,24 @@ pub struct Spec {
     /// a line naming it, or its own board's on an image whose boards are
     /// picked), and its boot label, build and image file that handheld's
     pub carried_by: &'static str,
+}
+
+impl Spec {
+    /// Offline provisioning must not be offered on a runtime-gated image:
+    /// this installer cannot attest the active root and its card together.
+    pub fn offers_offline_portmaster(&self) -> bool {
+        self.ports && !self.ports_runtime_gated
+    }
+
+    pub fn require_offline_portmaster(&self) -> Result<(), String> {
+        if self.offers_offline_portmaster() {
+            return Ok(());
+        }
+        if self.ports_runtime_gated {
+            return Err(format!("{} checks Ports on the running system; offline PortMaster isn't offered for its cards yet.", self.the));
+        }
+        Err(format!("{} runs no ports, so PortMaster isn't offered for it.", self.the))
+    }
 }
 
 /// Every handheld this installer knows, in the order the page shows them.
@@ -97,6 +117,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "",
     },
     Spec {
@@ -110,6 +131,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "",
     },
     // The TrimUI Smart Pro runs the Brick's system: its card is the Brick's
@@ -125,6 +147,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "",
     },
     // The R36S, on the Pixel 2's system and card layout with its own boot
@@ -141,6 +164,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &crate::r36s::BOARDS,
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "",
     },
     // The TrimUI Brick Pro (TG4040), on the Brick's image with a board of its
@@ -158,6 +182,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "brick",
     },
     // The BatleXP G350, on the RK3326 card layout with its own boot partition
@@ -174,6 +199,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: Some(&crate::panels::G350),
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "",
     },
     // The TrimUI Smart Pro S (TrimUI's TG5050, Allwinner A523): an image of
@@ -192,6 +218,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "",
     },
     // The Powkiddy RGB20S, on the R36S's image with a board of its own: its
@@ -208,6 +235,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: None,
         ports: true,
+        ports_runtime_gated: false,
         carried_by: "r36s",
     },
     // The Anbernic RG35XX SP (Allwinner H700): an image of its own
@@ -226,6 +254,7 @@ pub static DEVICES: [Spec; 9] = [
         boards: &[],
         panels: Some(&crate::panels::RG35XXSP),
         ports: false,
+        ports_runtime_gated: true,
         carried_by: "",
     },
 ];
@@ -379,7 +408,7 @@ pub struct Card {
     /// when there is none (pico8.rs)
     pub pico8: Option<String>,
     /// PortMaster's own full installer in Roms/Ports/PortMaster-offline on
-    /// its games partition, for an install with no Wi-Fi (portmaster.rs)
+    /// its games partition. File presence only; it is not the offline offer.
     pub portmaster: bool,
     /// On a Flash Drive: what the handheld says of itself in its note at
     /// the drive's root (drive.rs), for Update over Flash Drive. None
@@ -514,7 +543,7 @@ fn read_contents(card: &mut Card, root: &Path, system: Option<Device>) {
     card.songs = count_songs(&root.join("Music"));
     card.books = count_books(root);
     card.pico8 = system.and_then(|_| crate::pico8::on_card(root));
-    card.portmaster = system.is_some_and(|d| d.spec().ports) && crate::portmaster::on_card(root);
+    card.portmaster = system.is_some() && crate::portmaster::on_card(root);
 }
 
 #[cfg(target_os = "macos")]
@@ -1292,6 +1321,19 @@ mod tests {
         assert!(c.portmaster);
         read_contents(&mut c, &root, Some(dev("r36s")));
         assert!(c.portmaster, "the R36S runs ports too");
+        // A stale offline installer and VERSION on an SP card do not attest
+        // which root it will boot, even if the host knows the model. Show the
+        // file and games it has, without offering another offline install.
+        write(root.join("ZyperOS/VERSION"), "1.1.2\n").unwrap();
+        let port = root.join("Roms/Ports/KeepMe.sh");
+        write(&port, "#!/bin/sh\n").unwrap();
+        read_contents(&mut c, &root, Some(dev("rg35xxsp")));
+        assert!(c.portmaster);
+        assert_eq!(c.games, 4);
+        assert_eq!(fs::read_to_string(&port).unwrap(), "#!/bin/sh\n");
+        assert_eq!(c.version.as_deref(), Some("1.1.2"));
+        assert!(dev("rg35xxsp").spec().require_offline_portmaster().is_err());
+        assert!(dev("r36s").spec().require_offline_portmaster().is_ok());
         // A card with no ZyperOS isn't asked
         let mut other = card();
         read_contents(&mut other, &root, None);
@@ -1921,10 +1963,13 @@ mod tests {
             let genimage = fs::read_to_string(board.join("genimage.cfg")).unwrap();
             assert_eq!(Some(s.boot_loader_at), boot_loader_offset(&genimage), "{}: {}", s.id, board.display());
             assert_eq!(s.closed, lists_closed_files(&repo, &config), "{}: its image's build's closed-file lists", s.id);
-            // Ports where its build carries PortMaster's part (mk/payload.sh's
-            // has_helper ports): PortMaster without Wi-Fi only for those
+            // The payload needs the ports helpers for either supported route.
+            // Only an ungated installer route offers offline provisioning.
             let helpers = build.lines().find_map(|l| l.strip_prefix("ZYDEV_HELPERS = ")).unwrap_or("");
-            assert_eq!(s.ports, helpers.split_whitespace().any(|h| h == "ports"), "{}: ZYDEV_HELPERS {helpers}", s.id);
+            assert_eq!(s.ports || s.ports_runtime_gated, helpers.split_whitespace().any(|h| h == "ports"), "{}: ZYDEV_HELPERS {helpers}", s.id);
+            assert_eq!(s.ports_runtime_gated, s.id == "rg35xxsp", "{}: runtime-gated ports", s.id);
+            assert!(!(s.ports && s.ports_runtime_gated), "{}: contradictory provisioning", s.id);
+            assert_eq!(s.ports, s.offers_offline_portmaster(), "{}: installer/UI contract", s.id);
             assert_eq!(system_of(s.boot_label), Some(d.image()));
             for o in Device::all().filter(|&o| o != d && !o.carried() && !d.carried()) {
                 let t = o.spec();
@@ -1952,6 +1997,7 @@ mod tests {
             assert_eq!(row["name"], s.name, "{}", s.id);
             assert_eq!(row["boot_label"], s.boot_label, "{}", s.id);
             assert_eq!(row["closed"], s.closed, "{}", s.id);
+            assert_eq!(row["ports"], s.offers_offline_portmaster(), "{}", s.id);
             assert_eq!(row["update_skip"], s.boot_loader_at, "{}", s.id);
             assert_eq!(row["boards"], !s.boards.is_empty(), "{}", s.id);
             assert_eq!(row["carried_by"], s.carried_by, "{}", s.id);
@@ -1976,7 +2022,7 @@ mod tests {
                 let s = d.spec();
                 let note = if s.id == "brickpro" { "TG4040 only" } else { "" };
                 serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "boards": !s.boards.is_empty(),
-                "panels": s.panels.is_some(), "ports": s.ports, "closed": s.closed, "image": d.image().id(),
+                "panels": s.panels.is_some(), "ports": s.offers_offline_portmaster(), "closed": s.closed, "image": d.image().id(),
                 "note": note })
             })
             .collect();

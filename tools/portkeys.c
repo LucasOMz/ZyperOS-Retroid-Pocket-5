@@ -54,7 +54,7 @@
  * DRM master, and setting any plane is a master's ioctl, so no other process
  * can show anything while it runs - there is no compositor to ask. What this
  * does is borrow the port's own file: pidfd_getfd copies the port's open
- * /dev/dri/card0 into this process (root may), and a copy of a master's file
+ * display node into this process (root may), and a copy of a master's file
  * IS master. With it the bar goes up on the VOP's cursor window, above the
  * game, with the legacy cursor ioctl - which the kernel applies as an
  * asynchronous update, outside the commits the port's page flips go through,
@@ -120,6 +120,7 @@
 #include <drm/drm_mode.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 /* The DMA buffer's sync, for a frame read off the DRM display (frame_open):
  * the kernel's own header from 4.11 on, written out for an older one (the
  * Brick's 4.9 has no DRM display to read, and builds this all the same) */
@@ -171,6 +172,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "canvasfit.h"
 #include "device/profile.h"
 #include "pkdev.h"
+#include "pkdrm.h"
 #include "pkfb.h"
 #include "pklayer.h"
 #include "thermal.h"
@@ -243,7 +245,12 @@ bool pkdev_switch_mutes;
  * profile's batt_empty_mv). tools/portkeys-flow-check.c has its own. */
 static int menu_code = PK_BTN_MENU, batt_empty_mv;
 
-#define CARD       "/dev/dri/card0"
+#define CARD       "/dev/dri/card0"   /* legacy handhelds' primary */
+
+static bool separate_kms(void)
+{
+	return plat_profile()->screen.separate_kms;
+}
 
 /* The launcher's units on the panel (src/canvasfit.h): the canvas the
  * panel's shape and its lit height make, as the launcher has it there, and
@@ -370,7 +377,8 @@ static void apply_brightness(void)
 
 static struct {
 	int fd, pidfd, pid, their_fd;
-	uint32_t crtc;
+	char card[64];               /* the borrowed file's own node */
+	uint32_t crtc, connector;
 	int crtc_index;              /* its place in the card's list, as possible_crtcs counts */
 	int pw, ph;                  /* the panel's mode: 480 x 640 */
 	int cw;                      /* a buffer's width: bh, padded to 16 pixels */
@@ -410,6 +418,7 @@ static struct {
 	unsigned gen;                /* a new one at each new drawing of it */
 	long hud_next;               /* its next half second */
 	long retry;                  /* the next borrow while wanted and not held */
+	char card[64];               /* same node as the borrowed frame */
 	uint32_t crtc;               /* the panel's CRTC, its place in the list */
 	int crtc_index;
 	int vfd;                     /* a display file of this process's own, or -1 */
@@ -452,7 +461,8 @@ static bool is_master(int fd)
 	struct drm_mode_set_plane p;
 
 	memset(&p, 0, sizeof p);
-	return ioctl(fd, DRM_IOCTL_MODE_SETPLANE, &p) == 0 || errno != EACCES;
+	if (ioctl(fd, DRM_IOCTL_MODE_SETPLANE, &p) == 0) return true;
+	return separate_kms() ? errno == ENOENT : errno != EACCES;
 }
 
 static void release(bool port_gone)
@@ -540,6 +550,7 @@ static bool held(void)
  * everything made at them, made again when the panel is not the one they
  * were made for */
 static void notices_fit(void);
+static void vbl_close(void);
 
 static void panel_fit(int lw, int lh)
 {
@@ -555,6 +566,32 @@ static void panel_fit(int lw, int lh)
 	        pk_lit_h_mm, pk_canvas.w, pk_canvas.h, pk_s);
 }
 
+static int drm_call(int fd, unsigned long request, void *arg)
+{
+	return ioctl(fd, request, arg);
+}
+
+/* The loading splash has a mode but need not own the DRM master. Never
+ * keep a master while checking whether a node is actually the display. */
+static int open_unmastered(const char *path)
+{
+	int fd = open(path, O_RDWR | O_CLOEXEC);
+
+	if (fd >= 0) ioctl(fd, DRM_IOCTL_DROP_MASTER, 0);
+	return fd;
+}
+
+static int waiting_display_node(void)
+{
+	glob_t cards = { 0 };
+	int fd = -1;
+
+	if (glob("/dev/dri/card[0-9]*", 0, NULL, &cards) == 0)
+		fd = pkdrm_pick(cards.gl_pathv, cards.gl_pathc, open_unmastered, drm_call, close);
+	globfree(&cards);
+	return fd;
+}
+
 /* The CRTC lighting the panel, its place in the card's list and its mode. */
 static bool find_crtc(int fd)
 {
@@ -562,6 +599,19 @@ static bool find_crtc(int fd)
 	uint32_t ids[8];
 	unsigned i;
 
+	G.connector = 0;
+	if (separate_kms()) {
+		pkdrm_route route;
+
+		if (!pkdrm_active(fd, drm_call, &route)) return false;
+		G.connector = route.connector;
+		G.crtc = route.crtc;
+		G.crtc_index = route.index;
+		G.pw = route.width;
+		G.ph = route.height;
+		panel_fit(G.ph > G.pw ? G.ph : G.pw, G.ph > G.pw ? G.pw : G.ph);
+		return true;
+	}
 	memset(&res, 0, sizeof res);
 	if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return false;
 	if (res.count_crtcs > 8) res.count_crtcs = 8;
@@ -659,6 +709,16 @@ static pid_t gone_pid;
  * the display, which a copy would take from it) */
 static pk_looks LOOKS;
 static int last_find;
+static pid_t port_group(void);
+static int pgrp_of(int pid);
+
+static bool drm_same_node(int fd, const char *path)
+{
+	struct stat actual, node;
+
+	return fstat(fd, &actual) == 0 && S_ISCHR(actual.st_mode) &&
+	       stat(path, &node) == 0 && S_ISCHR(node.st_mode) && actual.st_rdev == node.st_rdev;
+}
 
 /* Every process but this one with the display open, until one of the copies
  * is the master's: that copy, in G with the pid, its pidfd, the number the
@@ -668,7 +728,9 @@ static int last_find;
  * was held before. Returns 1, 0, or -1 as last_find says. */
 static int master_find(void)
 {
-	DIR *proc = opendir("/proc");
+	const bool split = separate_kms();
+	const pid_t pg = split ? port_group() : 0;
+	DIR *proc = !split || (pg > 1 && pg != getpgrp()) ? opendir("/proc") : NULL;
 	struct dirent *pe;
 	int self = getpid();
 	long now = now_ms();
@@ -681,7 +743,8 @@ static int master_find(void)
 		DIR *fds;
 		struct dirent *fe;
 
-		if (pid <= 1 || pid == self || pid == gone_pid) continue;
+		if (pid <= 1 || pid == self || pid == gone_pid ||
+		    (split && pgrp_of(pid) != pg)) continue;
 		snprintf(dir, sizeof dir, "/proc/%d/fd", pid);
 		if (!(fds = opendir(dir))) continue;
 		pidfd = -1;
@@ -694,17 +757,19 @@ static int master_find(void)
 			snprintf(link, sizeof link, "%s/%s", dir, fe->d_name);
 			if ((n = readlink(link, target, sizeof target - 1)) <= 0) continue;
 			target[n] = '\0';
-			if (strcmp(target, CARD)) continue;
+			if (split ? !pkdrm_primary(target) : strcmp(target, CARD) != 0) continue;
 			/* Looked at, not copied, until it has settled */
 			if (!pk_looks_seen(&LOOKS, pid, theirs, now)) continue;
 			if (pidfd < 0 && (pidfd = (int)syscall(SYS_pidfd_open, pid, 0)) < 0) break;
 			fd = (int)syscall(SYS_pidfd_getfd, pidfd, theirs, 0);
 			if (fd < 0) continue;
-			if (!is_master(fd) || !find_crtc(fd)) {
+			if ((split && (!drm_same_node(fd, target) || pgrp_of(pid) != pg)) ||
+			    !is_master(fd) || !find_crtc(fd)) {
 				close(fd);
 				continue;
 			}
 			G.fd = fd;
+			snprintf(G.card, sizeof G.card, "%s", target);
 			G.pidfd = pidfd;
 			G.pid = pid;
 			G.their_fd = theirs;
@@ -749,7 +814,11 @@ static bool master_copy_settled(void)
 static bool borrow(void)
 {
 	if (!master_copy()) return false;
-	/* The CRTC the blanks are counted on, kept past the copy (vbl_arm) */
+	/* The same node and CRTC for blanks, kept past the copy (vbl_arm).
+	 * Reopen when a TV or panel moved the active pipe. */
+	if (O.vfd >= 0 && (strcmp(O.card, G.card) || O.crtc != G.crtc ||
+	                   O.crtc_index != G.crtc_index)) vbl_close();
+	snprintf(O.card, sizeof O.card, "%s", G.card);
 	O.crtc = G.crtc;
 	O.crtc_index = G.crtc_index;
 	if (!buffers()) {
@@ -1446,7 +1515,8 @@ static void vbl_arm(void)
 	union drm_wait_vblank w;
 
 	if (O.vfd < 0) {
-		if (!O.crtc || (O.vfd = open(CARD, O_RDWR | O_CLOEXEC | O_NONBLOCK)) < 0) return;
+		if (!O.crtc || !O.card[0] ||
+		    (O.vfd = open(O.card, O_RDWR | O_CLOEXEC | O_NONBLOCK)) < 0) return;
 		ioctl(O.vfd, DRM_IOCTL_DROP_MASTER, 0);
 		pkover_fps_init(&O.fps);
 	}
@@ -1868,7 +1938,7 @@ static time_t night_looked;
 
 static void port_gamma(void)
 {
-	int raw = pkdev_ladder[L.bright], n;
+	int raw = pkdev_brightness_raw(L.bright), n;
 	panelgamma_color c;
 
 	if (!held()) {
@@ -1915,7 +1985,7 @@ static void night_tick(void)
 	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
 	c.night = w;
 	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
+	n = panelgamma_apply_color(G.fd, pkdev_brightness_raw(L.bright), &c);
 	fprintf(stderr, "portkeys: Night Mode %s%s\n", w ? "on" : "off",
 	        n < 0 ? ": could not set the display's gamma table" : "");
 	if (!borrowed) release(false);
@@ -1949,7 +2019,7 @@ static void lift_start(void)
 	panelgamma_color_read(PANELGAMMA_COLOR_FILE, &c);
 	c.night = night_on;
 	c.lift = pk_boost_lift(&BO);
-	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
+	n = panelgamma_apply_color(G.fd, pkdev_brightness_raw(L.bright), &c);
 	fprintf(stderr, "portkeys: the brightness boost's lift %d%s\n", c.lift,
 	        n < 0 ? ": could not set the display's gamma table" : n ? ", loaded" : ", already on");
 	release(false);
@@ -2404,6 +2474,7 @@ static uint32_t crtc_connector(void)
 	unsigned i;
 
 	memset(&res, 0, sizeof res);
+	if (G.connector) return G.connector;   /* the route already read from this primary */
 	res.count_connectors = 8;
 	res.connector_id_ptr = (uintptr_t)ids;
 	if (ioctl(G.fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return 0;
@@ -2615,7 +2686,8 @@ static int menu_waiting(bool lock)
 	int fd, status = 0, how = PORT_MENU_CONTINUE, i;
 	long t0 = now_ms();
 
-	if ((fd = open(CARD, O_RDWR | O_CLOEXEC)) < 0) return 0;
+	fd = separate_kms() ? waiting_display_node() : open(CARD, O_RDWR | O_CLOEXEC);
+	if (fd < 0) return 0;
 	/* Opened while nobody is master (splash let go of it), this file has
 	 * become master, and the menu could never take the display: let go.
 	 * Nothing below needs it until the menu has ended. */
@@ -2680,7 +2752,7 @@ static int menu_waiting(bool lock)
 		port_input_flush(pg);
 		kill(-pg, SIGCONT);
 	}
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	headset_volume();
 	pk_boost_load(db, &L, &BO);
 	fprintf(stderr, "portkeys: %s %ld ms while the port started: %s\n",
@@ -2866,7 +2938,7 @@ static int menu_show_fb(const char *extra)
 	wait_released(1500);
 	port_input_flush(pg);
 	kill(-pg, SIGCONT);
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	headset_volume();
 	pk_boost_load(db, &L, &BO);
 	over_load();
@@ -2924,7 +2996,7 @@ static int menu_show_as(const char *extra)
 	}
 	pid = G.pid;
 	pg = getpgid(pid);
-	if (pg <= 1 || pg == getpgrp()) {
+	if (pg <= 1 || pg == getpgrp() || (separate_kms() && pg != port_group())) {
 		fprintf(stderr, "portkeys: MENU, but pid %d is not a port's; no menu\n", pid);
 		release(false);
 		return 0;
@@ -2990,7 +3062,7 @@ static int menu_show_as(const char *extra)
 	/* The launcher's volume and brightness keys, saved where these are, and
 	 * the boosts it kept beside them, its gain written again (pkkeys.h);
 	 * and On-Screen Stats, as the menu left it */
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	headset_volume();
 	pk_boost_load(db, &L, &BO);
 	over_load();
@@ -4288,7 +4360,7 @@ int main(int argc, char **argv)
 	/* As the launcher starts: the saved levels, or for the backlight the
 	 * rung nearest what the panel is at. A volume never saved stays
 	 * untouched until the first press, which starts from the middle. */
-	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
+	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	/* And the boosts past the top kept beside them (pkkeys.h): the volume's
 	 * gain written to the file the port's plugin reads, so the port starts
 	 * with it; the backlight's lift below, with Night Mode's warmth */
