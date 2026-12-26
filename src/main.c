@@ -101,6 +101,7 @@
 #include "usblink.h"
 #include "usbport.h"   /* usbport_cable_first: File Transfer's way */
 #include "usblog.h"
+#include "phoneclient.h"
 #include "phonelink.h"
 #include "chargedark.h"
 #include "pace.h"
@@ -3678,13 +3679,18 @@ static int throttle_load(void)
 {
 	const device_profile *p = plat_profile();
 
-	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, db_get_int(db_dev(), THROTTLE_KEY, 0));
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c,
+	                      db_get_int(db_dev(), THROTTLE_KEY, 0));
 }
 
 void throttle_apply(void)
 {
+	int warn = plat_profile()->throttle.warn_c;
+
 	if (!g_throttle_c) return;
-	heat_set_trip(&g_heat, (unsigned)g_throttle_c * 1000u);
+	/* "Getting hot" at the trip, or at the profile's own degrees where
+	 * they do not follow it (the TrimUI handhelds' 85 C) */
+	heat_set_trip(&g_heat, (unsigned)(warn > 0 ? warn : g_throttle_c) * 1000u);
 	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
 }
 
@@ -4176,6 +4182,18 @@ static void on_disk(const char *state, int disk, char side)
 	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(head, body);
 }
 
+/* The game that ended left a save the card did not take: said on the shelf
+ * once it is up (launch_screen.c), taken there */
+static bool g_srm_lost;
+
+bool srm_lost_take(void)
+{
+	const bool lost = g_srm_lost;
+
+	g_srm_lost = false;
+	return lost;
+}
+
 /* Called from inside plat_resident_wait for the quick slot (platform.h's
  * PLAT_QUICK_*). SELECT+R1 and SELECT+L1 ask, and the slot is this
  * process's to know (quick_slot_get), so the SAVE or LOAD goes back to
@@ -4186,6 +4204,16 @@ static void on_quick(int what, const char *path)
 {
 	char slot[32];
 
+	/* The game's own save, which the card did not take: over the game, or on
+	 * the shelf the game has ended to */
+	if (what == PLAT_QUICK_SRM_FAILED) {
+		notice_queue(NQ_ALERT, 0, 4000, T(S_POPUP_SRM_FAILED_HEAD), T(S_POPUP_SRM_FAILED_BODY), NULL, 0, 0);
+		return;
+	}
+	if (what == PLAT_QUICK_SRM_LOST) {
+		g_srm_lost = true;
+		return;
+	}
 	if (what == PLAT_QUICK_ASK_SAVE || what == PLAT_QUICK_ASK_LOAD) {
 		bool load = what == PLAT_QUICK_ASK_LOAD;
 		int n;
@@ -5291,16 +5319,18 @@ bool net_internet(bool *metered)
 		char route[4096];     /* about 30 routes; a line is 128 bytes */
 
 		route_table(route, sizeof route);
-		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, &meter);
+		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, phoneclient_linked(), &meter);
 		at = now ? now : 1;
 	}
 	if (metered) *metered = out && meter;
 	return out;
 }
 
+static bool g_shot_phone_online;    /* --phone-online */
+
 /* Online through a phone's USB tethering: the route out to the internet
  * with the lowest metric is the phone's link (phonelink_way_out's metered),
- * Wi-Fi or not. The top bar's link mark (#481). /proc/net/route alone, no
+ * Wi-Fi or not. The top bar's link mark (#481). Two small files alone, no
  * fork, so it may be asked on every draw; read again at most twice a
  * second, as net_internet's is. */
 bool net_via_phone(void)
@@ -5309,11 +5339,12 @@ bool net_via_phone(void)
 	static bool via;
 	unsigned now = plat_now_ms();
 
+	if (g_shot_phone_online) return true;
 	if (!at || now - at >= 500u) {
 		char route[4096];
 
 		route_table(route, sizeof route);
-		phonelink_way_out(false, route, &via);
+		phonelink_way_out(false, route, phoneclient_linked(), &via);
 		at = now ? now : 1;
 	}
 	return via;
@@ -5337,7 +5368,7 @@ bool xfer_link_up(void)
 {
 	char pip[64];
 
-	return xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
+	return g_shot_phone_online || xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
 }
 
 /* Gather what the device currently is, and hand it to sys_menu_build.
@@ -7997,6 +8028,8 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_libpop_ms = atoi(argv[++i]);
 		}
+		/* MENU as SSH over USB keeps the port and no adapter is seen */
+		else if (!strcmp(argv[i], "--port-kept")) g_dev_port_kept_shot = true;
 		else if (!strcmp(argv[i], "--ways") && i + 1 < argc) {
 			const char *w = argv[++i];
 
@@ -8005,6 +8038,7 @@ int main(int argc, char *argv[])
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
+			if (strstr(w, ",kept")) g_eh_shot |= 32;
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
@@ -8551,6 +8585,10 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { g_replug.say = USBPOWER_SAY_PHONE; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { g_replug.say = USBPOWER_SAY_IPHONE; i++; }
 		}
+		/* --phone-online: the internet through a phone on the USB cable,
+		 * for MENU's row; with --wifi-page, for the Wi-Fi page's line */
+		else if (!strcmp(argv[i], "--phone-online")) g_shot_phone_online = true;
+		else if (!strcmp(argv[i], "--wifi-page")) shot_wifi_page = true;
 		else if (!strcmp(argv[i], "--usb-menu")) {
 			shot_usb_menu = true;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "auto")) { g_usb_auto = true; i++; }
@@ -9391,30 +9429,6 @@ int main(int argc, char *argv[])
 	}
 	t_mark("mp4+accounts");
 
-	/* Scan every system now, not when one is opened: it is three directory
-	 * reads, it happens behind the boot animation, and it means walking into
-	 * a system is a frame rather than a wait.
-	 *
-	 * On a thread of its own, while this one starts the display, the input,
-	 * the sounds and the faces, which need nothing from it: the shelves are
-	 * first wanted after the join below ("scan joined"). On my card
-	 * (8,844 games, exFAT) the scan was 514 ms of a 900 ms start and the
-	 * display's start 190 ms, one after the other (2026-11-07). The
-	 * databases are shared with this thread, and db_open makes every
-	 * connection serialized for that; nothing here reads a.sys, a.view or
-	 * the MP4 library until the join.
-	 *
-	 * The folders' listings come from the saved library when there is one
-	 * (src/savedlib.h), and the card is read again once the shelf is up
-	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
-	 * My card became 506-521 ms (2026-11-07). */
-	/* The second card's mount, before any thread that opens a game's
-	 * files: every open there goes through src/pathat.h (src/card2io.h) */
-	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
-	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
-
-	if (!scanner) scan_thread(&a);
-
 	/* The theme, from the saved Appearance - or from --theme, for a shot,
 	 * which is asked to be one theme or the other whatever the device has
 	 * saved. theme_init also writes THEME_FILE (src/themefile.h) for the two
@@ -9477,6 +9491,40 @@ int main(int argc, char *argv[])
 			                                        : appearance_parse(ap));
 		}
 	}
+
+	/* Scan every system now, not when one is opened: it is three directory
+	 * reads, it happens behind the boot animation, and it means walking into
+	 * a system is a frame rather than a wait.
+	 *
+	 * After the language, the look and the theme, because the shelves copy
+	 * from them as they are built: the names of Favorites, Recents,
+	 * Collections and Screenshots, and ZyperOS's accent (shelfbuild.c,
+	 * group_fill). Started before them, the scan of a card with few games
+	 * could be there first, and the shelf was then "Recents" in every
+	 * language until it was built again. All they read is in the settings
+	 * database, open by here: 1 to 2 ms, measured on one handheld, a Pixel
+	 * 2, on a test version of 1.1.3 (check-scan-order).
+	 *
+	 * On a thread of its own, while this one starts the display, the input,
+	 * the sounds and the faces, which need nothing from it: the shelves are
+	 * first wanted after the join below ("scan joined"). On my card
+	 * (8,844 games, exFAT) the scan was 514 ms of a 900 ms start and the
+	 * display's start 190 ms, one after the other (2026-11-07). The
+	 * databases are shared with this thread, and db_open makes every
+	 * connection serialized for that; nothing here reads a.sys, a.view or
+	 * the MP4 library until the join.
+	 *
+	 * The folders' listings come from the saved library when there is one
+	 * (src/savedlib.h), and the card is read again once the shelf is up
+	 * (lib_read_step): after a cold boot, 742 ms to the first frame on
+	 * My card became 506-521 ms (2026-11-07). */
+	/* The second card's mount, before any thread that opens a game's
+	 * files: every open there goes through src/pathat.h (src/card2io.h) */
+	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
+
+	if (!scanner) scan_thread(&a);
+
 	{
 		char value[24];
 		db_get_str(db_dev(), "home", value, sizeof value, "spotlight");
