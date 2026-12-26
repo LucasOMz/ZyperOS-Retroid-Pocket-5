@@ -968,15 +968,10 @@ static bool are_numbered(const vnode *n)
 
 		if (e[i].how != VN_NUMBER) continue;
 		for (k = 0; k < all; k++) {
-			const char *file = n->files.v[k], *at;
-
 			if (e[k].how != VN_NUMBER || (e[k].show[0] != '\0') != (e[i].show[0] != '\0') ||
 			    (e[i].show[0] && !vn_same(e[k].show, e[i].show)))
 				continue;
-			/* The number as it is written: the first in the name, after the show's */
-			at = e[k].show[0] ? strrchr(file, ' ') : file;
-			while (at && *at == ' ') at++;
-			if (at && e[k].episode < 10 && at[0] == '0' && isdigit((unsigned char)at[1])) zero = true;
+			zero = zero || e[k].zero;
 			v[had++] = e[k].episode;
 		}
 		is = had * 2 > all && run_of(v, had, zero);

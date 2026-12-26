@@ -382,6 +382,8 @@ void vn_read(const char *file, vn_episode *out)
 	out->season = season;
 	out->episode = episode;
 	put(out->show, s, (size_t)(start - s));
+	while (start < end && !DIGIT(*start)) start++;
+	out->zero = start[0] == '0' && DIGIT(start[1]);
 	/* What follows the number, less the release. The cut never takes a first
 	 * word for a title's, so one goes in front of it. */
 	snprintf(rest, sizeof rest, "- %s", end);

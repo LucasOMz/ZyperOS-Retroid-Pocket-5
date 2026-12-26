@@ -6,6 +6,7 @@
 #include <libavformat/avformat.h>
 
 static int left = -1;               /* packets the card still gives, -1 all */
+static int no_times, given;         /* packets that say no time; how many were read */
 
 static int card_read(AVFormatContext *f, AVPacket *p)
 {
@@ -16,7 +17,11 @@ static int card_read(AVFormatContext *f, AVPacket *p)
 		return AVERROR_EOF;
 	}
 	if (left > 0) left--;
-	return av_read_frame(f, p);
+	const int r = av_read_frame(f, p);
+
+	if (r >= 0) given++;
+	if (r >= 0 && no_times) p->pts = p->dts = AV_NOPTS_VALUE;
+	return r;
 }
 #define av_read_frame card_read
 #include "../src/mp4d/dec.c"
@@ -64,6 +69,21 @@ int main(int argc, char **argv)
 	want("the card out in the middle", got, 5, 12, end, -1);
 	got = plays(argv[1], 12, 0, &end);
 	want("the card out before it starts", got, 12, 12.5, end, -1);
+	no_times = 1;
+	got = plays(argv[1], 0, -1, &end);
+	want("packets with no times", got, 19.5, 20.5, end, 0);
+	got = plays(argv[1], 0, 80, &end);
+	want("and the card out in the middle", got, 5, 12, end, -1);
+	{
+		static int16_t buf[4800 * DEC_CHANNELS];
+		char err[160] = "";
+		dec *d = dec_open(argv[1], 0, 1, -1, err, sizeof err);
+
+		left = -1;
+		given = 0;
+		if (!d || dec_read(d, buf, 4800) <= 0 || given > 10) { printf("  FAIL one read took %d packets of the file\n", given); fails++; }
+		if (d) dec_close(d);
+	}
 	if (fails) { printf("check-silentfilm: %d failed\n", fails); return 1; }
 	printf("check-silentfilm: a film with no sound plays to its end, and fails where the card stops giving it\n");
 	return 0;

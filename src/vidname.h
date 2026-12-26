@@ -39,6 +39,7 @@ typedef struct {
 	vn_how how;
 	int season;               /* -1: the name does not say */
 	int episode;              /* -1: none */
+	bool zero;                /* the number is written with a zero before it, "03" */
 	char title[VN_NAME];      /* the episode's own title, "" for none; with
 	                           * VN_NONE the whole name, cleaned */
 	char show[VN_NAME];       /* what stands before the number, "" for nothing */

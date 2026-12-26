@@ -154,6 +154,7 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 		for (i = 0; i < d->fmt->nb_streams; i++)
 			if ((int)i != d->vi) d->fmt->streams[i]->discard = AVDISCARD_ALL;
 		if (!(d->pkt = av_packet_alloc())) { snprintf(err, errn, "no memory"); goto fail; }
+		d->read_to = d->at;
 		if (d->at > 0) av_seek_frame(d->fmt, -1, (int64_t)(d->at * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
 		return d;
 	}
@@ -255,6 +256,9 @@ static int feed(dec *d)
 static bool still_there(dec *d, double to)
 {
 	const AVStream *st = d->fmt->streams[d->vi];
+	const double first = st->start_time != AV_NOPTS_VALUE ? st->start_time * av_q2d(st->time_base) : 0;
+	const double rate = av_q2d(st->avg_frame_rate.num > 0 && st->avg_frame_rate.den > 0 ? st->avg_frame_rate
+	                           : (AVRational){ 25, 1 });
 
 	while (!d->read_err && !d->fed_eof && d->read_to < to) {
 		const int r = av_read_frame(d->fmt, d->pkt);
@@ -264,9 +268,14 @@ static bool still_there(dec *d, double to)
 			d->fed_eof = 1;
 			break;
 		}
-		if (d->pkt->stream_index == d->vi && d->pkt->dts != AV_NOPTS_VALUE)
-			d->read_to = (double)(d->pkt->dts - (st->start_time != AV_NOPTS_VALUE ? st->start_time : 0)) *
-			             av_q2d(st->time_base);
+		if (d->pkt->stream_index == d->vi) {
+			const int64_t ts = d->pkt->pts != AV_NOPTS_VALUE ? d->pkt->pts : d->pkt->dts;
+
+			/* By the frame, as vid.c, where packets say no time: a
+			 * read never takes the whole file for its one share */
+			if (ts == AV_NOPTS_VALUE) d->read_to += 1 / rate;
+			else d->read_to = FFMAX(d->read_to, ts * av_q2d(st->time_base) - first);
+		}
 		av_packet_unref(d->pkt);
 	}
 	return !d->read_err;

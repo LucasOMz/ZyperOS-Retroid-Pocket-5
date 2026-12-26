@@ -665,6 +665,11 @@ static void shows(void)
 	put("Years/Base S01/e01.mkv");
 	/* ...and one show, whose year only some of its folders say */
 	put("Partly/Tin Moon S01/Tin Moon S01E01.mkv");
+	/* A zero before the number, however the name is written */
+	put("Part_Way/Part_Way_03.mkv");
+	put("Part_Way/Part_Way_05.mkv");
+	put("Late Tide/Late Tide 03 720p.mkv");
+	put("Late Tide/Late Tide 05 720p.mkv");
 	put("Partly/Tin Moon (2010) S02/Tin Moon S02E01.mkv");
 	snprintf(c, sizeof c, "%s/scard", root);
 	CHECK(ml_scan_card(c, &l), "the card scans");
@@ -699,6 +704,8 @@ static void shows(void)
 	SHOW_IS("Old Fort (2015)", "1.1 S01E01*|1.2 S01E02*");
 	SHOW_IS("Base 1999", "1.1 S01E01*");
 	SHOW_IS("Base", "1.1 S01E01*");
+	SHOW_IS("Part Way", "1.3 S01E03*|1.5 S01E05*");
+	SHOW_IS("Late Tide", "1.3 S01E03*|1.5 S01E05*");
 	SHOW_IS("Tin Moon", "1.1 S01E01*|2.1 S02E01*");
 
 	al = album_named(&l, "Night Ferry");
@@ -729,7 +736,7 @@ static void shows(void)
 	CHECK(!strcmp(img, want), "a show among others keeps its cover by its name: %s", img);
 
 	CHECK(album_named(&l, "TV") < 0 && album_named(&l, "Movies") < 0 && album_named(&l, "Empty") < 0 &&
-	      ml_count_kind(&l, ML_VIDEOS) == 47, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
+	      ml_count_kind(&l, ML_VIDEOS) == 49, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
 	for (i = 0, n = 0; i < l.nartists; i++) {
 		if (l.artists[i].first != n) break;
 		n += l.artists[i].n;
