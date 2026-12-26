@@ -224,6 +224,18 @@ r36h | Search page and All Games | untried | it is the same on every handheld, a
 rgb20s | Search page and All Games | untried | it is the same on every handheld, and nobody has opened it on an RGB20S yet | board/27 board/90 pull/1111
 brickpro | Search page and All Games | untried | it is the same on every handheld, and nobody has opened it on a Brick Pro yet | board/27 board/90 pull/1111
 r46h | Search page and All Games | untried | it is the same on every handheld, and nobody has opened it on an R46H yet | board/27 board/90 pull/1111
+pixel2 | Free games on a new card | untried | nobody has started a new card with them on a Pixel 2 yet | board/292
+brick | Free games on a new card | untried | nobody has started a new card with them on a Brick yet | board/292
+smartpro | Free games on a new card | untried | nobody has started a new card with them on a Smart Pro yet | board/292
+r36s | Free games on a new card | untried | nobody has started a new card with them on an R36S yet | board/292
+rg35xxsp | Free games on a new card | untried | nobody has started a new card with them on an RG35XX SP yet | board/292
+g350 | Free games on a new card | untried | nobody has started a new card with them on a G350 yet | board/292
+smartpros | Free games on a new card | untried | nobody has started a new card with them on a Smart Pro S yet | board/292
+r36splus | Free games on a new card | untried | nobody has started a new card with them on an R36S Plus yet | board/292
+r36h | Free games on a new card | untried | nobody has started a new card with them on an R36H yet | board/292
+rgb20s | Free games on a new card | untried | nobody has started a new card with them on an RGB20S yet | board/292
+brickpro | Free games on a new card | untried | nobody has started a new card with them on a Brick Pro yet | board/292
+r46h | Free games on a new card | untried | nobody has started a new card with them on an R46H yet | board/292
 rg35xxsp | PortMaster ports | unbuilt | its system has none of the parts that ports need yet // no bash among them | board/117
 rg35xxsp | PICO-8 Shader and Border | unbuilt | your own PICO-8 runs as a port, and it runs no ports yet | board/117
 * | Rumble in ports | unbuilt | a port asks the pad for rumble, and this one's pad offers none yet | board/128 pull/1168
@@ -262,3 +274,4 @@ r36hpromax | Rumble | waiting | its board has a motor's line, and nothing shook 
 r36hpromax | LED Lights | untried | one light beside the glass in the maker's picture, not seen lit
 r36hpromax | LED Lights' Color | untried | not seen lit on one
 r36hpromax | Second card slot | untried | no card has been tried in it
+r36hpromax | Free games on a new card | untried | nobody has started a new card with them on an R36H Pro Max yet | board/292

@@ -479,6 +479,15 @@
    "how": []
   },
   {
+   "id": "free-games-on-a-new-card",
+   "group": "Games and ports",
+   "name": "Free games on a new card",
+   "rule": "Yes where its card's image has them in the second system slot (`starter.squashfs` in its board's `genimage.cfg`): a new card's first start copies them to the games partition (`res/starter/games.txt`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "untried","why": "nobody has started a new card with them on a Pixel 2 yet","links": ["board/292"]},{"on": ["brick"],"state": "untried","why": "nobody has started a new card with them on a Brick yet","links": ["board/292"]},{"on": ["smartpro"],"state": "untried","why": "nobody has started a new card with them on a Smart Pro yet","links": ["board/292"]},{"on": ["r36s"],"state": "untried","why": "nobody has started a new card with them on an R36S yet","links": ["board/292"]},{"on": ["rg35xxsp"],"state": "untried","why": "nobody has started a new card with them on an RG35XX SP yet","links": ["board/292"]},{"on": ["g350"],"state": "untried","why": "nobody has started a new card with them on a G350 yet","links": ["board/292"]},{"on": ["smartpros"],"state": "untried","why": "nobody has started a new card with them on a Smart Pro S yet","links": ["board/292"]},{"on": ["r36splus"],"state": "untried","why": "nobody has started a new card with them on an R36S Plus yet","links": ["board/292"]},{"on": ["r36h"],"state": "untried","why": "nobody has started a new card with them on an R36H yet","links": ["board/292"]},{"on": ["rgb20s"],"state": "untried","why": "nobody has started a new card with them on an RGB20S yet","links": ["board/292"]},{"on": ["brickpro"],"state": "untried","why": "nobody has started a new card with them on a Brick Pro yet","links": ["board/292"]},{"on": ["r36hpromax"],"state": "untried","why": "nobody has started a new card with them on an R36H Pro Max yet","links": ["board/292"]}],
+   "how": []
+  },
+  {
    "id": "portmaster-ports",
    "group": "Games and ports",
    "name": "PortMaster ports",
@@ -719,15 +728,6 @@
    "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
    "coming": true,
    "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["pull/1162","board/21"]}],
-   "how": []
-  },
-  {
-   "id": "starter-games",
-   "group": "Coming in 1.1.3",
-   "name": "Starter games",
-   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/free-games-113","board/292"]}],
    "how": []
   },
   {

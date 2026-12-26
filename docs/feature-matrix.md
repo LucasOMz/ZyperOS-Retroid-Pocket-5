@@ -104,6 +104,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Search page and All Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
+| Free games on a new card | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | PortMaster ports | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Rumble in ports | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | No (hardware) | Not tried yet | Not built yet | Not built yet |
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
@@ -144,7 +145,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Files, with its text editor | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work |
 | Book reader | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work |
 | A screenshot as a game's cover | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| Starter games | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MSX2 cartridges start with no BIOS brought | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Beehive packs | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Vulkan for ports | In work | Not built yet | Not built yet | In work | Not built yet | Not built yet | Not built yet | In work | In work | In work | Not built yet | In work |
@@ -189,7 +189,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 - **Book reader** joins Games and ports. (branch `tarikbc/app-reader-17a8c8`) ([Board #253](https://zyperos.com/board/253))
   - Anbernic RG35XX SP (Not built yet): it is an app, and its image cannot start apps yet.
 - **A screenshot as a game's cover** joins Games and ports. ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162)) ([Board #21](https://zyperos.com/board/21))
-- **Starter games** joins Games and ports. (branch `free-games-113`) ([Board #292](https://zyperos.com/board/292))
 - **MSX2 cartridges start with no BIOS brought** joins Games and ports. ([pull request #1174](https://github.com/tarikbc/ZyperOS/pull/1174)) ([Board #316](https://zyperos.com/board/316))
 - **Beehive packs** joins Games and ports. ([pull request #860](https://github.com/tarikbc/ZyperOS/pull/860))
 - **Vulkan for ports** joins Games and ports. (branch `ports-vulkan`)
@@ -915,6 +914,27 @@ The second slot's name where the profile's `card_slots` is 2.
 <details><summary>How the table knows</summary>
 
 Yes on every handheld: the launcher's own. All Games as a shelf of every system's games, and a Search page with covers (`src/search_page.c`).
+
+</details>
+
+### Free games on a new card
+
+- **GKD Pixel 2** (Not tried yet): nobody has started a new card with them on a Pixel 2 yet. ([Board #292](https://zyperos.com/board/292))
+- **TrimUI Brick** (Not tried yet): nobody has started a new card with them on a Brick yet. ([Board #292](https://zyperos.com/board/292))
+- **TrimUI Smart Pro** (Not tried yet): nobody has started a new card with them on a Smart Pro yet. ([Board #292](https://zyperos.com/board/292))
+- **R36S** (Not tried yet): nobody has started a new card with them on an R36S yet. ([Board #292](https://zyperos.com/board/292))
+- **Anbernic RG35XX SP** (Not tried yet): nobody has started a new card with them on an RG35XX SP yet. ([Board #292](https://zyperos.com/board/292))
+- **BatleXP G350** (Not tried yet): nobody has started a new card with them on a G350 yet. ([Board #292](https://zyperos.com/board/292))
+- **TrimUI Smart Pro S** (Not tried yet): nobody has started a new card with them on a Smart Pro S yet. ([Board #292](https://zyperos.com/board/292))
+- **R36S Plus** (Not tried yet): nobody has started a new card with them on an R36S Plus yet. ([Board #292](https://zyperos.com/board/292))
+- **R36H** (Not tried yet): nobody has started a new card with them on an R36H yet. ([Board #292](https://zyperos.com/board/292))
+- **Powkiddy RGB20S** (Not tried yet): nobody has started a new card with them on an RGB20S yet. ([Board #292](https://zyperos.com/board/292))
+- **TrimUI Brick Pro** (Not tried yet): nobody has started a new card with them on a Brick Pro yet. ([Board #292](https://zyperos.com/board/292))
+- **R36H Pro Max** (Not tried yet): nobody has started a new card with them on an R36H Pro Max yet. ([Board #292](https://zyperos.com/board/292))
+
+<details><summary>How the table knows</summary>
+
+Yes where its card's image has them in the second system slot (`starter.squashfs` in its board's `genimage.cfg`): a new card's first start copies them to the games partition (`res/starter/games.txt`).
 
 </details>
 

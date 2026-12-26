@@ -99,8 +99,6 @@ rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
 
 + A screenshot as a game's cover | Games and ports | pull/1162 board/21 | src/album_screen.c
 
-+ Starter games | Games and ports | branch/free-games-113 board/292 | src/starter.c
-
 + MSX2 cartridges start with no BIOS brought | Games and ports | pull/1174 board/316 | mk/msx-bios-check.sh
 
 + Beehive packs | Games and ports | pull/860 | mk/build-beehive.sh

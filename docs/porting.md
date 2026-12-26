@@ -1073,6 +1073,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **A card without its closed files says what to do.** Add the picture at its panel's size (`design/tools/genclosed.py`). Check: `make check-closedpic`, `make check-brick-closed`.
 - **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.
+- **Free games on a new card.** Add `image = "starter.squashfs"` in the second system slot of its board's `genimage.cfg`. Check: `make check-starter`, `make check-starter-home`.
 - **PortMaster ports.** Add `DEV_HELPER_PORTS` and `DEV_HELPER_PORTKEYS` in its build; `tools/pkdev_<backend>.c`; `HAS_PORTS` and the rest in `sd/<id>/device.sh`. Check: `make check-portkernel`, `make check-portlibs`, `make check-pkkeys`. Say it in [the guide](guide.md#portmaster).
 - **Rumble in ports.** Add the motor on its pad's driver (`has_rumble`), or a pad for ports that has it. Check: `make check-rumble`. Say it in [the guide](guide.md#rumble).
 - **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).

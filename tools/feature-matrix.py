@@ -806,6 +806,13 @@ def closed_missing(h):
     return no(f"its image's boot screen has no picture for it (`{rel(folder)}/closed-missing.bin`)")
 
 
+def free_games(h):
+    card = BR / "board" / h.img.board / "genimage.cfg"
+    if re.search(r'image\s*=\s*"starter\.squashfs"', card.read_text()):
+        return yes()
+    return no(f"its card's image has no free games in the second system slot (`{rel(card)}`)")
+
+
 def flash_drive(h):
     on, words = h.img.sh("HAS_USBDRIVE")
     if "usbdrive" in h.img.parts and on:
@@ -1563,6 +1570,11 @@ ROWS = [
         "with covers (`src/search_page.c`)",
         everywhere, add="nothing: it comes with the launcher", check="`make check-allgames`, `make check-searchpage`",
         since="1.1.3"),
+    row("Games and ports", "Free games on a new card",
+        "Yes where its card's image has them in the second system slot (`starter.squashfs` in its board's "
+        "`genimage.cfg`): a new card's first start copies them to the games partition (`res/starter/games.txt`)",
+        free_games, add="`image = \"starter.squashfs\"` in the second system slot of its board's `genimage.cfg`",
+        check="`make check-starter`, `make check-starter-home`", since="1.1.3"),
     row("Games and ports", "PortMaster ports",
         "Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys over a port "
         "(`DEV_HELPER_PORTKEYS`)",
@@ -2271,6 +2283,7 @@ SITE = {
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
     "Search page and All Games": None,
+    "Free games on a new card": None,
     "USB Wi-Fi adapter turned off with the handheld": None,
     "Zyper's bubble after a restart opens Report a Bug": None,
     "A card without its closed files says what to do": None,
