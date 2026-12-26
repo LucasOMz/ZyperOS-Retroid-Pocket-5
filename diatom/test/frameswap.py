@@ -21,7 +21,10 @@ What is held here:
   - a core that hands over its new picture on the undrawn frame and nothing
     (NULL, "the last one again") on the drawn one after it has its frames
     copied from then on;
-  - a new game's first preview is its own.
+  - a new game's first preview is its own, and so is one of two screens.
+
+A screenshot and the blurred Border read the same frame by paths of their own:
+test/shotfeel.py and test/border.py run with the buffer filled the same way.
 
 On the desktop port's test clock, so the same frames are late on any machine.
 Needs build/desktop (diatom and stubcore.so) and SKIPS without it.
@@ -137,7 +140,7 @@ def counts(text):
 # pause or a stop is as likely as not right after frames left out
 SLOW = "0:2000,60:25000"
 g = Game("game", STUBCORE_FRAME_US_AT=SLOW)
-p1, p2, p3, p4 = (f"{TMP}/{n}.bmp" for n in ("first", "second", "null", "paused"))
+p1, p2, p3, p4, p5 = (f"{TMP}/{n}.bmp" for n in ("first", "second", "null", "paused", "two"))
 g.send(f"RUN\tcore={STUB}\tframeskip=late\tpreview={p1}")
 check("the game ran into its slow stretch", g.ran(200), len(g.shown()))
 g.send("PAUSE")
@@ -181,6 +184,14 @@ g.send("STOP")
 g.lines("EXIT")
 got = picture(p4)
 check("a game ended from its pause: the preview made then is whole", got == (0, True), got)
+# Two screens (a DS game): the preview is put together from the frame
+g.send(f"RUN\tcore={STUB}\tscreens=2\tframeskip=late\tpreview={p5}")
+g.lines("RUNNING")
+g.ran(100)
+g.send("STOP")
+g.lines("EXIT")
+got = picture(p5)
+check("a game of two screens: its preview has no pixel of the old buffer", got is not None and got[0] == 0, got)
 text = g.quit()
 c = counts(text)
 # The warmup's three frames are presented without an exchange

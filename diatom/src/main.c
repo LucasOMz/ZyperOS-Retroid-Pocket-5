@@ -51,7 +51,7 @@
 #include "../../src/crashcode.h"   /* the code of a crash, kept for the launcher */
 
 /* --- the frame the core last handed us ----------------------------------- */
-static void       *g_frame;
+static void       *g_frame_buf;
 static size_t      g_frame_cap;
 static int         g_frame_w, g_frame_h;
 static size_t      g_frame_pitch;
@@ -59,9 +59,9 @@ static bool        g_frame_fresh;
 static bool        g_frame_gpu;     /* the last frame handed over was the GPU's (hw.c) */
 /* The frame's pixels once the port took them (diatom_port_present_swap):
  * read there, never written, until the next present. NULL while they are in
- * g_frame. Then g_frame is a spare that holds an old frame, so whatever wants
- * the picture asks frame_px, and whatever writes into it, or keeps it over a
- * stop of the presents, calls frame_own first. */
+ * g_frame_buf. Otherwise g_frame_buf is a spare that holds an old frame: so
+ * whatever wants the picture asks frame_px, and whatever writes into it, or
+ * keeps it over a stop of the presents, calls frame_own first. */
 static const void *g_frame_lent;
 /* This core frame will not be put on the panel (frameskip): its pixels are
  * left where they are (diatom_on_video) */
@@ -74,27 +74,27 @@ static bool        g_unseen_skipped, g_unseen_copy;
  * and pictures the port took without a copy */
 static long        g_unseen_frames, g_swapped_frames;
 
-static const void *frame_px(void) { return g_frame_lent ? g_frame_lent : g_frame; }
+static const void *frame_px(void) { return g_frame_lent ? g_frame_lent : g_frame_buf; }
 
-/* The frame's pixels in g_frame, ours to write. Without the memory for them
+/* The frame's pixels in g_frame_buf, ours to write. Without the memory for them
  * there is no frame: false, and no size either, which every reader checks. */
 static bool frame_own(void)
 {
 	size_t need = g_frame_pitch * (size_t)(g_frame_h > 0 ? g_frame_h : 0);
 
-	if (!g_frame_lent) return g_frame != NULL;
+	if (!g_frame_lent) return g_frame_buf != NULL;
 	if (need > g_frame_cap) {
-		void *p = realloc(g_frame, need);
+		void *p = realloc(g_frame_buf, need);
 
 		if (!p) {
 			g_frame_lent = NULL;
 			g_frame_w = g_frame_h = 0;
 			return false;
 		}
-		g_frame = p;
+		g_frame_buf = p;
 		g_frame_cap = need;
 	}
-	memcpy(g_frame, g_frame_lent, need);
+	memcpy(g_frame_buf, g_frame_lent, need);
 	g_frame_lent = NULL;
 	return true;
 }
@@ -361,7 +361,7 @@ static int          g_nplanes;
  * preview is that rect's picture, composed (scr_compose) - the in-game menu
  * then sits over what the player was looking at, not over a tall strip
  * squeezed into the wrong box. Once per pause and once at exit. */
-/* A GPU frame (hw.c) is no pixels until asked: read back into g_frame as
+/* A GPU frame (hw.c) is no pixels until asked: read back into g_frame_buf as
  * XRGB8888, top row first, for a preview. Once per pause and once at exit,
  * like the preview itself, so the cost of the read never reaches a frame. */
 static bool gpu_snapshot(void)
@@ -372,12 +372,12 @@ static bool gpu_snapshot(void)
 	if (need == 0) return false;
 	g_frame_lent = NULL;
 	if (need > g_frame_cap) {
-		void *p = realloc(g_frame, need);
+		void *p = realloc(g_frame_buf, need);
 		if (!p) return false;
-		g_frame = p;
+		g_frame_buf = p;
 		g_frame_cap = need;
 	}
-	if (!diatom_port_gpu_read(g_frame, &w, &h, g_frame_cap)) return false;
+	if (!diatom_port_gpu_read(g_frame_buf, &w, &h, g_frame_cap)) return false;
 	g_frame_w = w;
 	g_frame_h = h;
 	g_frame_pitch = (size_t)w * 4;
@@ -391,7 +391,7 @@ static bool gpu_snapshot(void)
 static uint8_t *preview_encode(size_t *len)
 {
 	*len = 0;
-	/* No picture rather than the last game's pixels, which g_frame still
+	/* No picture rather than the last game's pixels, which g_frame_buf still
 	 * holds while a GPU game draws none of its own */
 	if (diatom_hw_active() && !gpu_snapshot()) return NULL;
 	if (g_dual && g_nplanes > 0 && frame_px()) {
@@ -1130,7 +1130,7 @@ static uint64_t g_pictures;
 static bool     g_frame_pic;     /* this core frame handed over a picture (not NULL) */
 
 /* The frame turned by the game's rotation (SET_ROTATION, see env.c), written
- * packed into g_frame. Libretro's quarter turns are counter-clockwise: a
+ * packed into g_frame_buf. Libretro's quarter turns are counter-clockwise: a
  * source pixel (x, y) in a w x h frame lands at
  *
  *   1  (y, w-1-x)        in an h x w frame
@@ -1144,7 +1144,7 @@ static bool     g_frame_pic;     /* this core frame handed over a picture (not N
 #define ROTATE_LOOP(T)                                                      \
 	do {                                                                    \
 		const unsigned char *s = data;                                      \
-		T *d = g_frame;                                                     \
+		T *d = g_frame_buf;                                                     \
 		unsigned dx, dy;                                                    \
 		for (dy = 0; dy < dh; dy++)                                         \
 			for (dx = 0; dx < dw; dx++) {                                   \
@@ -1210,9 +1210,9 @@ void diatom_on_video(const void *data, unsigned w, unsigned h, size_t pitch)
 	 * loop allocates nothing once it has seen its largest frame. */
 	need = pitch * h;
 	if (need > g_frame_cap) {
-		void *p = realloc(g_frame, need);
+		void *p = realloc(g_frame_buf, need);
 		if (!p) return;
-		g_frame = p;
+		g_frame_buf = p;
 		g_frame_cap = need;
 	}
 	if (rot) {
@@ -1231,14 +1231,14 @@ void diatom_on_video(const void *data, unsigned w, unsigned h, size_t pitch)
 		 * the bytes they skip. */
 		if (pitch > row && pitch - row >= row / 4) {
 			const unsigned char *s = data;
-			unsigned char *d = g_frame;
+			unsigned char *d = g_frame_buf;
 			unsigned y;
 
 			for (y = 0; y < h; y++)
 				memcpy(d + (size_t)y * row, s + (size_t)y * pitch, row);
 			g_frame_pitch = row;
 		} else {
-			memcpy(g_frame, data, need);
+			memcpy(g_frame_buf, data, need);
 			g_frame_pitch = pitch;
 		}
 		g_frame_w = (int)w;
@@ -3355,20 +3355,20 @@ static void present_frame(bool fresh)
 		return;
 	}
 	again = rec_moves(fresh);
-	if (cur || !fresh || !g_frame) {
+	if (cur || !fresh || !g_frame_buf) {
 		/* The cursor is drawn into the frame and taken out again, so the
 		 * port gets a copy with it in; and a copy of a picture that stands
 		 * still, for a recording's pill to move over */
 		const bool pill = !cur && again && frame_own();
 
 		if (cur && !frame_own()) return;
-		if (cur) sty_stamp(g_frame, g_frame_pitch, bpp, g_frame_w, g_frame_h);
-		diatom_port_present((cur || pill) ? g_frame : NULL,
+		if (cur) sty_stamp(g_frame_buf, g_frame_pitch, bpp, g_frame_w, g_frame_h);
+		diatom_port_present((cur || pill) ? g_frame_buf : NULL,
 		                    g_frame_w, g_frame_h, g_frame_pitch,
 		                    g_policy.pixfmt, g_dst, g_filter);
-		if (cur) sty_unstamp(g_frame, g_frame_pitch, bpp);
+		if (cur) sty_unstamp(g_frame_buf, g_frame_pitch, bpp);
 	} else if (frame_own()) {
-		g_frame_lent = diatom_port_present_swap(&g_frame, &g_frame_cap,
+		g_frame_lent = diatom_port_present_swap(&g_frame_buf, &g_frame_cap,
 		                                        g_frame_w, g_frame_h, g_frame_pitch,
 		                                        g_policy.pixfmt, g_dst, g_filter);
 		if (g_frame_lent) g_swapped_frames++;
@@ -3742,7 +3742,7 @@ static bool start_paused(const diatom_session *sn)
 		if (k == DIATOM_MSG_HANGUP) return true;
 		game_msg(&m);
 	}
-	/* A software core's frame is the warmup's last, kept in g_frame; a GPU
+	/* A software core's frame is the warmup's last, kept in g_frame_buf; a GPU
 	 * core's the one drawn above */
 	present_frame(diatom_hw_active() ? g_frame_fresh : true);
 	/* The menu is the launcher's, at the governor's clock and under no
@@ -4268,7 +4268,7 @@ static int run_session_inner(const diatom_session *sn)
 			if (diatom_hw_active())
 				present_frame(g_frame_fresh);
 			else
-				diatom_port_present(g_frame, g_frame_w, g_frame_h, g_frame_pitch,
+				diatom_port_present(g_frame_buf, g_frame_w, g_frame_h, g_frame_pitch,
 				                    g_policy.pixfmt, g_dst,
 				                    g_filter);
 		}
@@ -5834,6 +5834,6 @@ int main(int argc, char **argv)
 	}
 	diatom_audio_tap_close();
 	diatom_port_shutdown();
-	free(g_frame);
+	free(g_frame_buf);
 	return 0;
 }

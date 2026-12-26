@@ -91,7 +91,10 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
     inp = f"{TMP}/{tag}.input"
     e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
              DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, STUBCORE_SHOWN_LOG=f"{inp}.at",
-             DIATOM_HOLD_LOG="1", FAKE_REC=fake)
+             DIATOM_HOLD_LOG="1", FAKE_REC=fake,
+             # the buffer the port gives back is written over: a recording's
+             # picture or a shot made of it is not the game's (test/frameswap.py)
+             DIATOM_TEST_SWAP="1")
     # Room for the whole of a recording, but where it is the encoder that is
     # slow: a busy machine can keep a quick one from its turn for longer than
     # the 0.8 s a handheld's has room for, and what is dropped then is right
