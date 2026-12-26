@@ -150,6 +150,15 @@
    "how": []
   },
   {
+   "id": "private-network-with-tailscale",
+   "group": "Connections",
+   "name": "Private Network with Tailscale",
+   "rule": "Yes where its image carries the Tailscale program (the \"has\" line's `tailscale`) and its kernel has the tunnel it needs (`CONFIG_TUN`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has signed in on a Brick yet","links": ["board/246"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has signed in on a Smart Pro yet","links": ["board/246"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has signed in on an R36S yet","links": ["board/246"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has signed in on an RG35XX SP yet","links": ["board/246"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has signed in on a G350 yet","links": ["board/246"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has signed in on a Smart Pro S yet","links": ["board/246"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has signed in on an R36S Plus yet","links": ["board/246"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has signed in on an R36H yet","links": ["board/246"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has signed in on an RGB20S yet","links": ["board/246"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has signed in on a Brick Pro yet","links": ["board/246"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has signed in on an R36H Pro Max yet","links": ["board/246"]}],
+   "how": []
+  },
+  {
    "id": "usb-wi-fi-adapter-turned-off-with-the-handheld",
    "group": "Connections",
    "name": "USB Wi-Fi adapter turned off with the handheld",
@@ -549,15 +558,6 @@
    "rule": "The regulator the profile's `usb_5v` names",
    "cells": [{"on": ["pixel2","g350"],"state": "works","text": "`otg_switch`"},{"on": ["brick","smartpro","brickpro"],"state": "works","text": "`axp2202-drivevbus`"},{"on": ["r36s","r36splus","r36h","r36hpromax"],"state": "works","text": "`vcc_host`"},{"on": ["rg35xxsp"],"state": "works","text": "`usb0-vbus`"},{"on": ["smartpros"],"state": "unbuilt","why": "its USB port gives no power yet"},{"on": ["rgb20s"],"state": "works","text": "`vbus_otg`"}],
    "how": [{"on": ["smartpros"],"text": "The port's 5 V: none in this image. Its tree keeps the USB-C port the gadget's alone (plastron's board/smartpros dts: usbc0's usb_port_type 0, the HUSB311 Type-C chip and the OTG port's host off), so nothing gives 5 V out. (`src/device/smartpros_profile.c`, `.usb_5v`)"}]
-  },
-  {
-   "id": "private-network-with-tailscale",
-   "group": "Coming in 1.1.3",
-   "name": "Private Network with Tailscale",
-   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"state": "coming","links": ["branch/mesh-tailscale","board/246"]}],
-   "how": []
   },
   {
    "id": "an-iphones-internet-over-usb",

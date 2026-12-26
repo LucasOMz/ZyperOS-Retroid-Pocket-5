@@ -34,6 +34,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Link Cable over one USB-C cable | Yes | Not tried yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not tried yet | Not tried yet |
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
+| Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet |
 | A phone's internet over USB | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Not tried yet |
@@ -125,7 +126,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Private Network with Tailscale | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | An iPhone's internet over USB | In work | In work | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | In work | In work |
 | Share Screen | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work |
 | Share Screen on a TV | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | In work |
@@ -151,7 +151,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Save states for Java games | Tried | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work |
 | Save states in ports | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work |
 
-- **Private Network with Tailscale** joins Connections. (branch `mesh-tailscale`) ([Board #246](https://zyperos.com/board/246))
 - **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
   - TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): its image does not have the part that pairs with an iPhone.
 - **Share Screen** joins Connections. (branch `cast`) ([Board #96](https://zyperos.com/board/96))
@@ -345,6 +344,26 @@ Yes where its image carries Syncthing (the "has" line's `syncthing`).
 <details><summary>How the table knows</summary>
 
 Yes where its image carries the Meshnet program (the "has" line's `meshnet`) and its kernel has the tunnel it needs (`CONFIG_TUN`).
+
+</details>
+
+### Private Network with Tailscale
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has signed in on a Brick yet. ([Board #246](https://zyperos.com/board/246))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has signed in on a Smart Pro yet. ([Board #246](https://zyperos.com/board/246))
+- **R36S** (Not tried yet): it is built in, and nobody has signed in on an R36S yet. ([Board #246](https://zyperos.com/board/246))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has signed in on an RG35XX SP yet. ([Board #246](https://zyperos.com/board/246))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has signed in on a G350 yet. ([Board #246](https://zyperos.com/board/246))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has signed in on a Smart Pro S yet. ([Board #246](https://zyperos.com/board/246))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has signed in on an R36S Plus yet. ([Board #246](https://zyperos.com/board/246))
+- **R36H** (Not tried yet): it is built in, and nobody has signed in on an R36H yet. ([Board #246](https://zyperos.com/board/246))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has signed in on an RGB20S yet. ([Board #246](https://zyperos.com/board/246))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has signed in on a Brick Pro yet. ([Board #246](https://zyperos.com/board/246))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has signed in on an R36H Pro Max yet. ([Board #246](https://zyperos.com/board/246))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image carries the Tailscale program (the "has" line's `tailscale`) and its kernel has the tunnel it needs (`CONFIG_TUN`).
 
 </details>
 

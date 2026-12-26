@@ -89,6 +89,18 @@ r36h | Private Network with Meshnet | untried | it is built in, and nobody has s
 rgb20s | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an RGB20S yet | board/246 pull/1265
 brickpro | Private Network with Meshnet | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246 pull/1265
 r46h | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R46H yet | board/246 pull/1265
+brick | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick yet | board/246
+smartpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro yet | board/246
+r36s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S yet | board/246
+rg35xxsp | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RG35XX SP yet | board/246
+g350 | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a G350 yet | board/246
+smartpros | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro S yet | board/246
+r36splus | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S Plus yet | board/246
+r36h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H yet | board/246
+rgb20s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RGB20S yet | board/246
+brickpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246
+r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
+r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
