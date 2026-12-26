@@ -1131,15 +1131,16 @@ static void pictures(void)
 		CHECK(is_text(card, "Music/.media/G.jpg", "f pic") && !there(card, "Music/.media/F.jpg"), "the folder's own picture did not follow");
 	}
 	/* Other capitals alone: the picture's name takes them, on a card that
-	 * tells capitals apart and on one that does not */
+	 * tells capitals apart and on one that does not. An album that is not
+	 * on the card yet: the other name must be free where they are two */
 	{
-		const char *const go[][2] = { { "Music/low tide", "Music/Low Tide" } };
+		const char *const go[][2] = { { "Music/quiet bay", "Music/Quiet Bay" } };
 
-		file(card, "Music/low tide/1.mp3", "1");
-		file(card, "Music/.media/low tide.jpg", "tide");
-		CHECK(card_rename(card, "Music/low tide", "Music/Low Tide") && say(card, go, 1) == 1, "the check could not change the capitals");
-		CHECK(listed(card, "Music/.media", "Low Tide.jpg") && !listed(card, "Music/.media", "low tide.jpg") &&
-		      is_text(card, "Music/.media/Low Tide.jpg", "tide"), "a change of capitals alone: the picture kept the old spelling, or is gone");
+		file(card, "Music/quiet bay/1.mp3", "1");
+		file(card, "Music/.media/quiet bay.jpg", "bay");
+		CHECK(card_rename(card, "Music/quiet bay", "Music/Quiet Bay") && say(card, go, 1) == 1, "the check could not change the capitals");
+		CHECK(listed(card, "Music/.media", "Quiet Bay.jpg") && !listed(card, "Music/.media", "quiet bay.jpg") &&
+		      is_text(card, "Music/.media/Quiet Bay.jpg", "bay"), "a change of capitals alone: the picture kept the old spelling, or is gone");
 	}
 	card_drop(card);
 }
