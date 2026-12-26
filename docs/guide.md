@@ -2588,9 +2588,9 @@ its saves and states stay, here and on your other devices.
 
 ## Private Network
 
-With Private Network, your own devices can reach your handheld from any Wi-Fi,
-not only the one at home. A computer at work can open File Transfer and send a
-game to it. On the same Wi-Fi you do not need it.
+With Private Network, your handheld and your other devices can reach each other
+from any Wi-Fi, not only the one at home. For example, a computer at work can
+open File Transfer and send a game to it. On the same Wi-Fi you do not need it.
 
 It works with **Tailscale** and with NordVPN's **Meshnet**, one at a time. Both
 are apps that join your own phone, computer and handheld in a private group

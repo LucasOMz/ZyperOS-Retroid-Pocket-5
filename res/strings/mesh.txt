@@ -291,17 +291,17 @@ vi = Thiết bị khác thấy máy này là %s.
 ko = 다른 기기에 보이는 이름: %s
 
 [mesh.joined_next]
-note = Under it: what to do next, on the phone. %s is Tailscale or Meshnet, the app to turn on there. Wi-Fi File Transfer is MENU's row (sysmenu.xfer_wifi), whose page shows two addresses; the second is the one from another Wi-Fi. Two lines at most.
-en = Turn on %s on your phone. Then open Wi-Fi File Transfer's second address there.
-zh-Hans = 在手机上开启 %s，然后在手机上打开 Wi-Fi 文件传输的第二个地址。
-es = Activa %s en tu celular. Luego abre ahí la segunda dirección de Transferir Wi-Fi.
-pt-BR = Ative o %s no celular. Depois, abra nele o segundo endereço do Transferir Wi-Fi.
-fr = Activez %s sur votre téléphone, puis ouvrez-y la deuxième adresse de Transfert Wi-Fi.
-de = Schalte %s am Handy ein. Öffne dort dann die zweite Adresse von WLAN-Transfer.
-ja = スマホで %s をオンにして、Wi-Fi ファイル転送の 2 つ目のアドレスを開きます。
-it = Attiva %s sul telefono. Poi apri lì il secondo indirizzo di Trasferisci Wi-Fi.
-vi = Bật %s trên điện thoại. Rồi mở địa chỉ thứ hai của Truyền tệp qua Wi-Fi trên đó.
-ko = 휴대폰에서 %s 앱을 켜고, Wi-Fi 파일 전송의 두 번째 주소를 휴대폰에서 여세요.
+note = Under it: they are the other devices of the line above, and it is this handheld. %s is Tailscale or Meshnet, the app that has to be on there. No one use as the next step: a private network has many. Two lines at most.
+en = They can reach it from anywhere, with %s on.
+zh-Hans = 这些设备开启 %s 后，随时随地都能连接本掌机。
+es = Con %s activado, pueden acceder a ella desde cualquier lugar.
+pt-BR = Com o %s ativado, eles podem acessá-lo de qualquer lugar.
+fr = Avec %s activé, ils peuvent la joindre de n'importe où.
+de = Ist %s dort an, erreichen sie die Konsole von überall.
+ja = その機器で %s をオンにすれば、どこからでもこの本体に接続できます。
+it = Con %s attivo, possono raggiungerla da ovunque.
+vi = Khi bật %s, chúng có thể kết nối tới máy này từ mọi nơi.
+ko = 거기서 %s 앱을 켜면 어디서나 연결할 수 있어요.
 
 [mesh.clash]
 note = Under the heading while this Wi-Fi's own network addresses are the ones the private network uses, which the guide explains. Private Network is the feature's name (mesh.row). Two lines at most.
@@ -564,17 +564,17 @@ vi = Bạn dùng ứng dụng nào?
 ko = 어떤 앱을 쓰나요?
 
 [mesh.for]
-note = Under those pictures: what a private network is for here. Sending games is Wi-Fi File Transfer's, from a computer or a phone. Two lines at most.
-en = Send games to this handheld from any Wi-Fi, not only at home.
-zh-Hans = 在任何 Wi-Fi 下都能把游戏传到本掌机，不限于家里。
-es = Envía juegos a esta consola desde cualquier Wi-Fi, no solo en casa.
-pt-BR = Envie jogos para este console de qualquer Wi-Fi, não só em casa.
-fr = Envoyez des jeux à cette console depuis tout Wi-Fi, pas seulement chez vous.
-de = Sende Spiele aus jedem WLAN an diese Konsole, nicht nur zu Hause.
-ja = 自宅以外のどの Wi-Fi からでも、この本体にゲームを送れます。
-it = Invia giochi a questa console da qualsiasi Wi-Fi, non solo da casa.
-vi = Gửi trò chơi tới máy này từ mọi Wi-Fi, không chỉ ở nhà.
-ko = 집뿐 아니라 어떤 Wi-Fi에서든 이 기기로 게임을 보낼 수 있어요.
+note = Under those pictures: what a private network is for here, whatever it is used for, in both directions; the devices can be on different Wi-Fi. Two lines at most.
+en = Your devices and this handheld reach each other on any Wi-Fi.
+zh-Hans = 无论在哪个 Wi-Fi 下，本掌机和你的设备都能互相连接。
+es = Tus dispositivos y esta consola se conectan entre sí desde cualquier Wi-Fi.
+pt-BR = Seus aparelhos e este console se conectam entre si em qualquer Wi-Fi.
+fr = Vos appareils et cette console communiquent depuis n'importe quel Wi-Fi.
+de = Deine Geräte und diese Konsole erreichen sich aus jedem WLAN.
+ja = 自分の機器とこの本体は、どの Wi-Fi からでもつながります。
+it = I tuoi dispositivi e questa console si raggiungono da qualsiasi Wi-Fi.
+vi = Máy này và thiết bị của bạn kết nối được với nhau trên mọi Wi-Fi.
+ko = 어떤 Wi-Fi에서든 다른 기기와 이 기기가 서로 연결돼요.
 
 [mesh.neither]
 note = A button hint's word on that page: Y, for a player who uses neither Tailscale nor Meshnet. Short.

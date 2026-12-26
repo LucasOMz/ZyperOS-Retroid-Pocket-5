@@ -8079,9 +8079,10 @@ sentence under a picture, and the keys, are in the middle.
   server by its address.
 - **Connecting**, B stops it, and what it waits for (Needs Wi-Fi,
   Battery low, Cooling down) is under the picture in **warning**, the ways still; then **This Handheld Is
-  Connected**, with the name the other devices see and what to do next: the
-  service's app on the phone, then the second address of Wi-Fi File Transfer
-  there. "Network" is the Wi-Fi to most people, so no text here says the
+  Connected**, with the name the other devices see, and that they reach it from
+  anywhere with the service's app on. It names no use as the next step: a
+  private network has many, and File Transfer's own page says its second
+  address. "Network" is the Wi-Fi to most people, so no text here says the
   handheld is on one.
 - **Meshnet**, the network's devices as tiles, this one first: its picture by
   the system it runs (a phone, a laptop, a server), its name, and Online,
