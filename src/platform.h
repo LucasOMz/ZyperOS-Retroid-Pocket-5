@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <time.h>
 
+#include "bootfiles.h"   /* plat_boot_read_open and _close: a file of the boot partition, with no SDL */
 #include "sidelights.h"
 #include "startfail.h"   /* plat_start_error: why a game never started, with no SDL */
 #include "device/profile.h"   /* what the handheld is, and the answers it gives */
@@ -341,11 +342,6 @@ void plat_terminate(void);   /* shared: platform.c */
  * process's own environment, or NULL for that environment alone. */
 int  plat_run(char *const argv[], const char *const envkv[], const char *workdir);   /* shared: platform.c */
 bool plat_run_power_pressed(void);   /* shared: platform.c */
-/* While plat_run waits for its child: `fn` every 100 ms (NULL none), the
- * launcher's slice of a game run the slow way; and plat_run_stop ends the
- * child as a power press would, TERM then KILL, without counting as one */
-void plat_run_on_tick(void (*fn)(void));   /* shared: platform.c */
-void plat_run_stop(void);   /* shared: platform.c */
 /* Say that something equivalent to a power press has happened, for the paths
  * the evdev watchdog cannot see: a screen the launcher is drawing over a
  * paused game, where plat_resident_wait is not running and so nothing is
@@ -390,8 +386,13 @@ bool plat_resident_ready(void);   /* shared: resident.c */
  * the shelf; not while a game is in plat_resident_wait. */
 void plat_resident_restart(void);   /* shared: resident.c */
 /* plat_resident_ready, waiting up to max_ms for a Diatom that is running but
- * not answering yet (still starting); false at once when none is running. */
+ * not answering yet, and for one that is still starting, this process's or
+ * launch.sh's, as long as its start may take; false at once when none is
+ * running. */
 bool plat_resident_await(unsigned max_ms, unsigned *waited_ms);   /* shared: resident.c */
+/* plat_resident_restart, and the new one waited for: true when a game can be
+ * sent to it; false at once when it did not stay up. */
+bool plat_resident_start(void);   /* shared: resident.c */
 /* What one game is run with (plat_resident_send). Paths "" or NULL for none.
  * `console` is a RetroAchievements console id and `cheevos` a set file for
  * Diatom to watch; 0 and NULL mean the game has no achievements, which is the
@@ -453,11 +454,14 @@ bool plat_resident_set_stick(const char *mode);   /* shared: resident.c */
  * and SELECT+L1 (PLAT_QUICK_ASK_*, no path), and the answers to a SAVE or
  * LOAD sent while the game runs, with the state's path: SAVED and LOADED, or
  * their ERRORs. The menu's own SAVE and LOAD are answered the same way, so a
- * callback acts on a path it asked for. NULL to stop. */
+ * callback acts on a path it asked for. The last two nobody asks for: the
+ * game's own save (its .srm, the path) that the card did not take, in play
+ * (Diatom tries it again) and as the game ended. NULL to stop. */
 enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
-	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED
+	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED,
+	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the
@@ -584,6 +588,9 @@ bool plat_resident_source_surface(int *w, int *h);   /* shared: resident.c */
 /* Whether the game that just ended took the resident emulator with it (its
  * EXIT said reason=crash): then there is no resident until one is started */
 bool plat_resident_crashed(void);   /* shared: resident.c */
+/* Whether the launcher asked the last game to stop (Quit, POWER, px2-open...):
+ * one that then died on its way out did not stop by itself */
+bool plat_resident_stop_asked(void);   /* shared: resident.c */
 /* Waits up to `max_ms` for no Diatom to be running (a crashed one still on
  * its way out); false when one still is */
 bool plat_resident_wait_gone(unsigned max_ms);   /* shared: resident.c */
