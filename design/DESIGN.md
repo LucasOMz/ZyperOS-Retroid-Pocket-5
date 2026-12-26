@@ -4556,9 +4556,20 @@ down cleanly *(2026-12-17: a second card a Mac had indexed, its records
 damaged, "failed to load alloc-bitmap"; the system card's own partition
 can be damaged the same way)*: datapart repairs it as it repairs a dirty
 one (fsck.exfat -p), says why in the card's check report, and mounts it
-again, once. What the repair could not mend stays unmounted, as before.
-ZyperOS cannot start without that partition and it is ZyperOS's own, so it
-is not asked, as a second card's repair is (11.32's Repair).
+again, once. What the repair could not mend stays unmounted (A damaged card,
+below). ZyperOS cannot start without that partition and it is ZyperOS's own,
+so it is not asked, as a second card's repair is (11.32's Repair).
+
+**A damaged card** *(2026-12-26: a card whose games partition a computer
+showed as RAW said "Setting up ZyperOS" for ever, the first start's line over
+a copy that had nowhere to go)*. A games partition that is there, will not
+mount and was not mended by its check ends the start (C4, zyperos.init's).
+From 5 s, where a slow start's two lines are and as they arrive: "This card is
+damaged" in **label** **text-soft** (baseline 80) and "Write it again with
+ZyperOS Installer." in **meta** **text-dim** (baseline 136), for as long as
+the screen is up, with no step at the foot, as none is under way. Nothing is
+formatted and nothing is written, there or on the boot partition: a computer
+may still read the saves off that card.
 
 `check-bootslow` holds all of it on the splash's own code and frames, and
 `check-genbootslow` the pictures; `check-cardcheck` the measuring and the
