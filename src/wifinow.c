@@ -33,6 +33,7 @@ static struct {
 	bool job;            /* not the script alone (wifi_turn_job) */
 	bool had;            /* it ended, and what came of it was not looked at yet */
 } g_own;
+static bool g_found;     /* job_find has looked */
 
 static bool answering(void)
 {
@@ -72,8 +73,73 @@ static void begin(bool on)
 	fprintf(stderr, "wifi: could not %s the service\n", on ? "start" : "stop");
 }
 
+/* A job (wifi_turn_job) outlives the launcher that started it: after a port,
+ * a restart or a crash the next one finds it here, beside the script's lock,
+ * and has it as its own. Its number alone could be another program's by then,
+ * so the moment it started is with it. */
+static const char *job_file(void)
+{
+	static char at[256];
+
+	snprintf(at, sizeof at, "%s.job", g_lock);
+	return at;
+}
+
+/* When process `pid` started, in the kernel's ticks since boot; 0 with no
+ * /proc to say */
+static unsigned long long started(long pid)
+{
+	char path[64], stat[512], *p;
+	unsigned long long t = 0;
+	size_t n;
+	FILE *f;
+	int i;
+
+	snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+	if (!(f = fopen(path, "r"))) return 0;
+	n = fread(stat, 1, sizeof stat - 1, f);
+	fclose(f);
+	stat[n] = '\0';
+	/* The 22nd word, counted from after the name, the second, which can hold
+	 * spaces and brackets of its own */
+	p = strrchr(stat, ')');
+	for (i = 2; p && i < 22; i++) p = strchr(p + 1, ' ');
+	return p && sscanf(p, " %llu", &t) == 1 ? t : 0;
+}
+
+static void job_write(void)
+{
+	FILE *f = fopen(job_file(), "we");
+	bool ok = f && fprintf(f, "%ld %llu %d\n", g_own.pid, started(g_own.pid), g_own.on) > 0;
+
+	if (f && fclose(f) != 0) ok = false;
+	if (!ok) fprintf(stderr, "wifi: %s: %s\n", job_file(), strerror(errno));
+}
+
+/* Once, before anything else is asked: one the launcher before this left at
+ * work */
+static void job_find(void)
+{
+	unsigned long long at;
+	long pid;
+	int on, n;
+	FILE *f;
+
+	if (g_found) return;
+	g_found = true;
+	if (!(f = fopen(job_file(), "re"))) return;
+	n = fscanf(f, "%ld %llu %d", &pid, &at, &on);
+	fclose(f);
+	if (n != 3 || !spawn_alive(pid) || started(pid) != at) return;
+	g_own.pid = pid;
+	g_own.on = g_own.wish = on != 0;
+	g_own.job = true;
+	fprintf(stderr, "wifi: a hotspot's end from before this start still at work\n");
+}
+
 static void own_tend(void)
 {
+	job_find();
 	if (!g_own.pid || spawn_alive(g_own.pid)) return;
 	g_own.pid = 0;
 	g_own.had = true;
@@ -95,6 +161,8 @@ bool wifi_turn_job(char *const argv[], bool on)
 	g_own.on = g_own.wish = on;
 	g_own.job = true;
 	g_own.had = false;
+	g_found = true;
+	job_write();
 	return true;
 }
 
@@ -219,6 +287,7 @@ void wifi_now_paths(const char *script, const char *lock, const char *sock, cons
 	if (sock)    g_sock = sock;
 	if (wpa_cli) g_cli = wpa_cli;
 	memset(&g_own, 0, sizeof g_own);
+	g_found = false;
 	memset(&g_last, 0, sizeof g_last);
 	g_due = g_away = true;
 	if (g_step != REST) { spawn_read_stop(&g_ask); g_step = GIVEN_UP; }

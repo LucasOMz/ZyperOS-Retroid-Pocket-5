@@ -123,7 +123,7 @@ static int script(const char *verb)
 
 static void clean(void)
 {
-	static const char *const all[] = { "gate-on", "gate-off", "lock", "log", "sock/wlan0", "no-adapter",
+	static const char *const all[] = { "gate-on", "gate-off", "lock", "lock.job", "log", "sock/wlan0", "no-adapter",
 	                                   "up-hostapd", "up-udhcpd", "up-other" };
 	size_t i;
 
@@ -290,10 +290,37 @@ static void ends(void)
 	other = fork();
 	if (!other) _exit(hotend_start(&h) ? 0 : 1);
 	waitpid((pid_t)other, &i, 0);
+	ck(wifi_turn_now(NULL) == WIFI_TURN_UP && wifi_turn_pid() && wifi_to_be_on(),
+	   "the next launcher has Wi-Fi turning on, before the script has said a word");
 	gates();
 	while (!there("sock/wlan0")) nap();
 	ck(i == 0 && !strcmp(get("log"), "udhcpd;hostapd;stop;start;"), "the launcher gone right after it: all of it still");
-	while (wifi_turn_now(NULL) != WIFI_TURN_ON) nap();
+	ck(settled(NULL) == WIFI_TURN_ON, "and has it on after");
+	wifi_now_paths(NULL, NULL, NULL, NULL);
+	ck(!wifi_turn_pid() && wifi_turn_now(NULL) == WIFI_TURN_ON, "an end that is over is no turn for the one after");
+	clean();
+	h = both(true, false);
+	h.script = path;
+	hotend_start(&h);
+	wifi_now_paths(NULL, NULL, NULL, NULL);
+	ck(wifi_turn_now(NULL) == WIFI_TURN_OFF && wifi_turn_pid(),
+	   "a new launcher with Wi-Fi off before: off, and its next hotspot sees the end at work");
+	wifi_turn(true);
+	ck(wifi_turn_now(NULL) == WIFI_TURN_UP, "its press on the switch is kept");
+	gates();
+	ck(settled(NULL) == WIFI_TURN_ON && !strcmp(get("log"), "udhcpd;hostapd;stop;start;"), "and comes after that end");
+#ifdef __linux__   /* by /proc */
+	clean();
+	other = up("other", "");
+	{
+		char text[64];
+
+		snprintf(text, sizeof text, "%ld 1 1\n", other);
+		put("lock.job", text);
+	}
+	ck(!wifi_turn_pid() && wifi_turn_now(NULL) == WIFI_TURN_OFF, "its number, another program's by now: no turn");
+	kill((pid_t)other, SIGKILL);
+#endif
 
 	printf("what waits for it:\n");
 	clean();

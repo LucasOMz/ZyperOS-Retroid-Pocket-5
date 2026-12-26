@@ -38,7 +38,8 @@ bool wifi_running(void);
 /* A turn that is not the script alone: `argv`, a program that ends with Wi-Fi
  * `on`, or leaves it off (the hotspot's end, src/hotend.h). A turn of this
  * launcher's from its start to its end, as a press on the switch is. The one
- * that is under way (wifi_turn_pid) is waited for by the program. False when
+ * that is under way (wifi_turn_pid) is waited for by the program. It outlives
+ * this launcher, and the next one finds it at work. False when
  * it could not be started. */
 bool wifi_turn_job(char *const argv[], bool on);
 /* The process of this launcher's own turn, 0 with none under way */
