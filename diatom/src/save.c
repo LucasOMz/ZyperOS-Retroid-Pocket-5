@@ -246,6 +246,39 @@ static int apart(const char *path)
 	return r;
 }
 
+/* A numbered kept name that is free, for the file `leaf`: one whose entry has
+ * no more pieces than `leaf`'s, so that it stays in its place */
+static bool kept_place(int dir, const char *leaf, char *kept, size_t n)
+{
+	return leftover_free_name(dir, NULL, kept, n) && onesector_pieces(kept) <= onesector_pieces(leaf);
+}
+
+/* The name `path`, whose file has just been moved aside, free for a rename that
+ * replaces: in a folder with the name twice (onesector_twice) the next one has
+ * it now, and goes to a kept name of its own. False when one stays */
+static bool freed(const char *path)
+{
+	const char *leaf;
+	char kept[NAME_MAX + 1];
+	struct stat st;
+	int dir = safemove_folder(path, &leaf), i;
+	bool ok = false;
+
+	if (dir < 0) return false;
+	for (i = 0; i <= LEFTOVER_ASKED; i++) {
+		if (fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW)) {
+			ok = errno == ENOENT;
+			break;
+		}
+		if (!kept_place(dir, leaf, kept, sizeof kept) || safemove_new_at(dir, leaf, dir, kept) == SAFEMOVE_NOT) break;
+		logf_(DIATOM_LOG_WARN, "save: one more file is named %s: it is now %s", path, kept);
+	}
+	safemove_close(dir);
+	return ok;
+}
+
+static void tell(void);
+
 /* `left` under the first free hidden name of no file's (leftover.h): nothing
  * gives that one back or removes it */
 static bool hide(const char *left)
@@ -415,7 +448,7 @@ static bool write_atomic(const char *path, const void *data, size_t n)
 
 	if (!tmp_write(path, tmp, sizeof tmp, data, n, NULL, 0, 0, true)) return false;
 	card_path(path, real, sizeof real);
-	if (apart(real) < 0) {
+	if ((r = apart(real)) < 0 || (r && !freed(real))) {
 		logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 		unlink(tmp);
 		return false;
@@ -518,6 +551,11 @@ static bool srm_write(const void *data, bool say)
 	}
 	if (!tmp_write(g_sram_path, tmp, sizeof tmp, data, g_sram_size, g_tail, g_tail_size, 0, say)) return false;
 	r = apart(real);
+	/* The next try moves the one that stays (set_aside) */
+	if (r > 0 && !freed(real)) {
+		g_unread = true;
+		r = -1;
+	}
 	/* A file the card could not say of at the start may be none, and there is
 	 * nothing to move */
 	if (r < 0 || (!r && g_unread && diatom_save_look(real, &now) && !set_aside(real, real, say))) {
@@ -595,6 +633,12 @@ static void own_data(void)
 		if (r < 0) {
 			logf_(DIATOM_LOG_ERROR, "save: %s stays, and is not written over", real);
 			unlink(tmp);
+		} else if (r && !freed(real)) {
+			/* Its own file has a kept name, and another one the save's: the
+			 * next save moves that one (srm_write) */
+			logf_(DIATOM_LOG_ERROR, "save: %s is another file, and stays", real);
+			g_unread = true;
+			tell();
 		} else if ((r = take(tmp, real, true, true)) != SAFEMOVE_NOT) {
 			if (r == SAFEMOVE_DONE) unpair(&st);
 			logf_(DIATOM_LOG_INFO, "save: %s has data of its own again", real);
@@ -801,13 +845,6 @@ static bool tail_load(FILE *f, long len)
 	return true;
 }
 
-/* A numbered kept name that is free, for the file `leaf`: one whose entry has
- * no more pieces than `leaf`'s, so that it stays in its place */
-static bool kept_place(int dir, const char *leaf, char *kept, size_t n)
-{
-	return leftover_free_name(dir, NULL, kept, n) && onesector_pieces(kept) <= onesector_pieces(leaf);
-}
-
 /* The save's name twice in its folder (onesector_twice), or more often: the
  * one a look-up finds is compared with those behind it, one after the other.
  * The newer by its time has the name in the end, and each other one is kept
@@ -816,16 +853,16 @@ static bool kept_place(int dir, const char *leaf, char *kept, size_t n)
  * another write's, or no kept name is free.
  *
  * Those behind can be asked only once the one found has another name. So it is
- * first written again as the .tmp, with its time: until the end there is a
- * whole one of it that no rename touches, and the .tmp takes the name only
- * where it is free. What a refused rename leaves is whole, under one of the
- * names, and the player hears of it (g_older).
+ * first written again as the .tmp, with its time, and the .tmp takes the name
+ * only where it is free: until then no rename touches it. What a refused
+ * rename leaves is whole, under one of the names, and the player hears of it
+ * (g_older).
  *
  * True: one from behind has the name now, and may not be the last */
 static bool one_of_two(const char *path)
 {
 	struct stat found, other, st;
-	char kept[NAME_MAX + 1], tmp[1088], real[1024];
+	char first[NAME_MAX + 1], kept[NAME_MAX + 1], tmp[1088], real[1024];
 	const char *leaf, *aside, *back;
 	uint8_t *data = NULL;
 	bool newer = false;
@@ -848,7 +885,7 @@ static bool one_of_two(const char *path)
 		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: there is a %s", path, aside);
 		goto out;
 	}
-	if (!kept_place(dir, leaf, kept, sizeof kept)) {
+	if (!kept_place(dir, leaf, first, sizeof first)) {
 		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: no name to keep one under", path);
 		goto out;
 	}
@@ -858,17 +895,20 @@ static bool one_of_two(const char *path)
 		logf_(DIATOM_LOG_WARN, "save: two files are named %s, and both stay: no second one of the first", path);
 		goto out;
 	}
-	if ((r = safemove_new_at(dir, leaf, dir, kept)) == SAFEMOVE_NOT) {
-		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and both stay: %s", path, strerror(errno));
-		/* Written just now, and the one it was read from is where it was */
-		if (n) unlink(tmp);
+	if ((r = safemove_new_at(dir, leaf, dir, first)) == SAFEMOVE_NOT) {
+		const int err = errno;
+
+		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and both stay: %s", path, strerror(err));
+		/* Refused before a change: the one it was read from is as it was. With
+		 * another answer that is not known, and the .tmp stays (tmp_newer) */
+		if (n && err == EEXIST) unlink(tmp);
 		goto out;
 	}
 	/* The name is the next one's now */
 	while (!lstat(path, &other)) {
 		newer = !n || (other.st_size && onesector_newer(&other, &found));
 		if (newer) {
-			logf_(DIATOM_LOG_WARN, "save: two files are named %s: the newer is the save, the other is now %s", path, kept);
+			logf_(DIATOM_LOG_WARN, "save: two files are named %s: the newer is the save, the other is now %s", path, first);
 			/* Its file is under the kept name, on the card */
 			if (n && r == SAFEMOVE_DONE) unlink(tmp);
 			goto out;
@@ -886,7 +926,7 @@ static bool one_of_two(const char *path)
 		const int err = errno;
 
 		logf_(DIATOM_LOG_ERROR, "save: two files are named %s, and one stays as %s: %s", path, tmp, strerror(err));
-		g_older = err == EEXIST && (lstat(path, &other) || !other.st_size || !onesector_newer(&other, &found));
+		g_older = lstat(path, &other) ? errno != ENOENT : !other.st_size || !onesector_newer(&other, &found);
 	}
 out:
 	free(data);

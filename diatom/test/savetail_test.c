@@ -1182,6 +1182,7 @@ static void name_twice(size_t n)
 		news = k;
 		diatom_save_find(dir, "/roms/Game.chd");
 		news = -1;
+		if (!k) check(all_of(tmp, 0x61, n) && all_of(srm, 0x61, n), "a card that refuses the first rename: the second one of the file stays");
 		found_before = true;
 		start(n);
 		found_before = false;
@@ -1203,6 +1204,42 @@ static void name_twice(size_t n)
 		start(n);
 		found_before = false;
 		check(ram[0] == 0x62 && have(0x61, n) >= 1 && diatom_save_failed(), "and the player hears of it");
+		diatom_save_shutdown();
+	}
+	/* Nor does it take the .tmp under the name: the other one plays */
+	two_files(n, 1700000100, n, 1700000000);
+	looks = news = 1;
+	diatom_save_find(dir, "/roms/Game.chd");
+	looks = news = -1;
+	found_before = true;
+	start(n);
+	found_before = false;
+	check(ram[0] == 0x62 && have(0x61, n) >= 1 && have(0x62, n) == 1 && !bare && diatom_save_failed(),
+	      "no answer, and the name refused: both whole, and the player hears of it");
+	diatom_save_shutdown();
+	/* The first rename refused, and at the start as many taken as `k`: the
+	 * name is still there twice as the start, or the first save, gives the
+	 * found one's data another name. Neither goes at any of them */
+	for (k = 0; k < 6; k++) {
+		int i;
+
+		two_files(n, 1700000100, n, 1700000000);
+		news = 0;
+		diatom_save_find(dir, "/roms/Game.chd");
+		news = k;
+		found_before = true;
+		start(n);
+		found_before = false;
+		news = -1;
+		check(have(0x61, n) >= 1 && have(0x62, n) == 1, "the name twice, and a start with %d renames: both whole", k);
+		for (i = 0; i < 2; i++) {
+			game_saves((uint8_t)(0xc7 + i));
+			play_on();
+		}
+		check(have(0x61, n) >= 1 && have(0x62, n) == 1, "and after two saves");
+		diatom_save_shutdown();
+		start(n);
+		check(!memcmp(ram, want, n), "and the last one is the next start's");
 		diatom_save_shutdown();
 	}
 	/* Three of them, the newest found first, second and last */
@@ -1228,6 +1265,27 @@ static void name_twice(size_t n)
 	diatom_save_find(dir, "/roms/Game.chd");
 	room = -1;
 	check(twice_there && all_of(srm, 0x61, n) && all_of(second, 0x62, n) && access(tmp, F_OK), "on a full card: both as they were");
+	/* The same, and a kept one on the found one's data by the time of the
+	 * first save: the save moves the one, and then the other */
+	{
+		char own[640];
+		int i;
+
+		found_before = true;
+		start(n);
+		found_before = false;
+		snprintf(own, sizeof own, "%s/.Game.srm.zyperos-kept", dir);
+		fill_of(own, 0x61, n, 1700000100);
+		for (i = 0; i < 2; i++) {
+			game_saves((uint8_t)(0xc9 + i));
+			play_on();
+			check(have(0x61, n) >= 1 && have(0x62, n) == 1, "then save %d: both whole", i + 1);
+		}
+		diatom_save_shutdown();
+		start(n);
+		check(!memcmp(ram, want, n) && !twice_there, "and the last one is the next start's");
+		diatom_save_shutdown();
+	}
 	/* Another write's .tmp there: neither is touched here */
 	two_files(n, 1700000000, n, 1700000100);
 	fill_of(tmp, 0x63, n / 2, 1700000200);
