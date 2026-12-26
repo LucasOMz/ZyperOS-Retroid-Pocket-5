@@ -2588,31 +2588,38 @@ its saves and states stay, here and on your other devices.
 
 ## Private Network
 
-Private Network puts the handheld on the network your own devices already
-share, so your computer, phone and home server reach it from any Wi-Fi. It
-works with **Tailscale** and with NordVPN's **Meshnet**, one at a time, on the
-account you already have; ZyperOS adds no server and no account of its own. It
-is off until you sign in, in **MENU > Connections > Private Network**, where
-you first choose the one you use. To change from one to the other, sign out
+With Private Network, your own devices can reach your handheld from any Wi-Fi,
+not only the one at home. A computer at work can open File Transfer and send a
+game to it. On the same Wi-Fi you do not need it.
+
+It works with **Tailscale** and with NordVPN's **Meshnet**, one at a time. Both
+are apps that join your own phone, computer and handheld in a private group
+over the internet. Nobody else is in it. You use your own account; ZyperOS adds
+no server and no account of its own, is not part of either app, and gets
+nothing from them.
+
+It is off until you sign in, in **MENU > Connections > Private Network**, where
+you first choose the app you use. To change from one to the other, sign out
 first.
 
-If you use neither, you need an account with one of them, and its app on your
-computer or phone, first. ZyperOS is not part of either and gets nothing from
-them. **Y** on that first page shows these steps, with a code for this page.
+If you use neither, first make an account with one of them and sign in to its
+app on your computer or phone. In NordVPN, turn Meshnet on too. **Y** on that
+first page shows these steps, with a code for this page.
 
 **Signing in to Tailscale.** Your phone can be on any network.
 
 1. Press **A**, and scan the code with your phone.
 2. Sign in on Tailscale's page, and choose **Connect**.
-3. The handheld says **Your Handheld Is on Your Network**, and the name it
-   has there.
+3. The handheld says **This Handheld Is Connected**, and the name your other
+   devices see.
 
 On a computer, open the address under the code instead. **Y** has two more
-ways. **Auth Key** is a key from Tailscale's settings, typed on the handheld:
-good for a handheld you set up for somebody else. **Own Server** is for people
-who run Headscale: type its address, and the code opens that server's page.
-With `http://` in front, the handheld cannot tell your server from another one
-that answers in its place, so use that only on a Wi-Fi you trust.
+ways, which most people never need. **Auth Key** is a key from Tailscale's
+settings, typed on the handheld: good for a handheld you set up for somebody
+else. **Own Server** is for people who run Headscale: type its address, and the
+code opens that server's page. With `http://` in front, the handheld cannot
+tell your server from another one that answers in its place, so use that only
+on a Wi-Fi you trust.
 
 A sign-in to Tailscale ends after 180 days at most. Then nothing connects, and
 the row says `Sign in again`. To keep it, open the handheld's menu on
@@ -2623,14 +2630,12 @@ Tailscale's **Machines** page and choose **Disable key expiry**.
 1. Press **A**, and scan the code with your phone.
 2. On the page that opens, follow its steps to make an access token in your
    Nord account, paste it and press **Join**.
-3. The handheld says **Your Handheld Is on Your Network**, and the name it
-   has there. If another device does not list it yet, open Meshnet on that
+3. The handheld says **This Handheld Is Connected**, and the name your other
+   devices see. If another device does not list it yet, open Meshnet on that
    device.
 
-**The list of devices** of Tailscale is always the newest. Meshnet's comes
-from Nord when you open the page or turn the network on, and at no other time.
-So open the page once after you add a device to your Meshnet, or take one off
-it: until then the handheld goes by the list it has.
+**Added a device to Meshnet,** or took one off it? Open the Private Network
+page once, so the handheld sees it. With Tailscale it sees it by itself.
 
 For Meshnet on a computer, open the address under the code and type the PIN;
 that page is not encrypted, so use it only on a Wi-Fi you trust. **Y** types
@@ -2643,17 +2648,17 @@ is connected. It is faint while it connects or waits, and red when it could
 not connect or needs you to sign in again; the row in MENU says which.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
-and SSH while it is on. File Transfer then shows two addresses: the one for
-this Wi-Fi, and **From another Wi-Fi**, which your other devices open from
-anywhere. Sync does not need it: paired devices find each other from any Wi-Fi
-without it. Downloads and everything else use your Wi-Fi as before. It is no VPN for the
-handheld's other traffic.
+and SSH, for developers, while it is on. File Transfer then shows two
+addresses: the one for this Wi-Fi, and **From another Wi-Fi**. Open that one on
+your computer or phone, with Tailscale or Meshnet on there. Sync does not need
+Private Network: paired devices find each other from any Wi-Fi without it. It
+does not hide or change the handheld's other internet use.
 
 **In a game it stops**, and goes on when you leave the game, so it costs no
 speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
 
-**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **This Wi-Fi and your private network use the same addresses. Use another Wi-Fi.**
+**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **Private Network cannot work on this Wi-Fi. Use another one.**
 
 **Turning it off.** Press **X** on this handheld, the first in the row: its
 details name the account, where the service says it. **Turn Off** keeps the
