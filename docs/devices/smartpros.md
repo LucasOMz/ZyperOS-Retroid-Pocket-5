@@ -97,8 +97,10 @@ run on a tester's unit from 1.1.2's release candidates.
 - **NES Player 2 and the Link Cable over Wi-Fi**, as on the Smart Pro: p2d
   in its payload, on its own radio's hotspot (the AIC8800 as an access
   point, its Wi-Fi script's `radio`) and on the USB cable to a computer.
-  Not the Link Cable on a USB cable: its port's role is its Type-C chip's
-  (HUSB311), which nothing here drives yet.
+  Not the Link Cable on a USB cable: it has two USB-C ports, and the role of
+  the bottom one, where it charges and a computer goes, is its Type-C chip's
+  (HUSB311), which nothing here drives yet. The top one is a host port of its
+  own in TrimUI's tree (`ehci1`, `ohci1`, its 5 V switched by PE6), off here.
 - **Ports**, as on the Pixel 2, whose DRM display it shares. What they need
   of this image, and what gives it: the ports' part of the system
   (`board/zyperos/ports.config`, bash and the libraries and commands
