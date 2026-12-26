@@ -14,6 +14,7 @@
 #include "startearly.h"
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
+#include "crashcode.h"  /* ...and whether the code was still the card's */
 #include "jumppop.h"
 #include "lastboot.h"
 #include "latework.h"
@@ -9041,6 +9042,9 @@ int main(int argc, char *argv[])
 	bool hand_back = false;
 	const bool asks = argc > 1 && cli_asks(argv[1]);
 
+	/* A crash's code beside the card's (src/crashcode.h): before the handler
+	 * below, whose record it is still reading */
+	if (argc > 1 && !strcmp(argv[1], CRASHCODE_ARG)) return crashcode_main(argc, argv);
 	/* A crash says where it was, in the log and in a record the next start
 	 * makes a report of (src/crashrec.h), in every one of this binary's
 	 * modes */
@@ -9072,10 +9076,15 @@ int main(int argc, char *argv[])
 	/* The launcher before this one crashed: its record made a report, as a
 	 * kernel panic's is, by plastron's crashlog (the Pixel 2's) */
 	if (crashrec_waiting(crashrec_path())) {
+		char code[CFG_STR];
+
 		/* ...and Zyper says it on the home, with its code (lastboot_watch);
 		 * read before crashlog takes the record away */
 		lastboot_crash_seen(crashrec_path());
-		if (access(CRASHLOG, X_OK) == 0) {
+		snprintf(code, sizeof code, "%s%s", crashrec_path(), CRASHCODE_END);
+		if (crashcode_start(code, crashrec_path())) {
+			fprintf(stderr, "crash: the launcher before this one crashed: its code is compared with the card's\n");
+		} else if (access(CRASHLOG, X_OK) == 0) {
 			char *cl[] = { CRASHLOG, "--launcher", (char *)crashrec_path(), NULL };
 
 			fprintf(stderr, "crash: the launcher before this one crashed: %s\n",

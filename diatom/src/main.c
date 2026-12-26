@@ -48,6 +48,7 @@
 #include "../port/recpill.h"     /* RECPILL_TV */
 #define SHARESIGN_TV_HERE sharesign_tv_beside()
 #include "../port/sharesign.h"
+#include "../../src/crashcode.h"   /* the code of a crash, kept for the launcher */
 
 /* --- the frame the core last handed us ----------------------------------- */
 static void       *g_frame;
@@ -880,6 +881,10 @@ static void crash_hex(const char *label, uintptr_t v)
 	if (write(2, buf, n) < 0) { /* nothing to do about it here */ }
 }
 
+/* Where the code it stopped in is kept, for the launcher to hold beside the
+ * card's (../../src/crashcode.h) */
+static char g_crash_code[256] = CRASHCODE_DIATOM;
+
 static void crash_where(siginfo_t *si, void *uc)
 {
 	char chunk[4096], line[512];
@@ -930,6 +935,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc)
 	/* Then where, for the log: after the launcher has heard, since a stalled
 	 * stderr would block these writes. */
 	crash_where(si, uc);
+	crashcode_take(g_crash_code, uc);
 
 	/* Then die of the original signal with its original disposition. Anything
 	 * else lies about how the process ended: the wait status is how a
@@ -973,7 +979,10 @@ static void install_crash_handlers(void)
 	static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };   /* crashline.h's */
 	static stack_t ss;
 	struct sigaction sa;
+	const char *code = getenv(CRASHCODE_ENV);
 	size_t i;
+
+	if (code) snprintf(g_crash_code, sizeof g_crash_code, "%s", code);
 
 	/* A private stack, because the failure most likely to arrive here is a
 	 * core recursing without bound, and a SIGSEGV raised by an exhausted stack

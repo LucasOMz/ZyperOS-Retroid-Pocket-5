@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include "crashrec.h"
+#include "crashcode.h"
 
 #include <fcntl.h>
 #include <signal.h>
@@ -22,6 +23,7 @@
 #define FRAMES 48
 
 static char                  g_record[256];
+static char                  g_code[sizeof g_record + sizeof CRASHCODE_END];
 static char                  g_version[48];
 static volatile sig_atomic_t g_in;
 /* The main thread's stack for the handler: a fixed size, since SIGSTKSZ is
@@ -110,7 +112,6 @@ static void on_crash(int sig, siginfo_t *si, void *uc)
 	int nf;
 #endif
 
-	(void)uc;
 	/* A crash in the handler itself: the signal's own action, at once */
 	if (g_in) {
 		signal(sig, SIG_DFL);
@@ -139,12 +140,16 @@ static void on_crash(int sig, siginfo_t *si, void *uc)
 	fd = g_record[0] ? open(g_record, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644) : -1;
 	fds[0] = STDERR_FILENO;
 	fds[1] = fd;
+	/* What is known first, and the code it stopped in, for the next start to
+	 * hold beside the card's: after a jump to nowhere the backtrace reads
+	 * there too, and the process dies in it */
+	for (k = 0; k < 2; k++) say(fds[k], &head);
+	crashcode_take(g_code, uc);
 #ifdef HAVE_BACKTRACE
 	nf = backtrace(frames, FRAMES);
 #endif
 	for (k = 0; k < 2; k++) {
 		if (fds[k] < 0) continue;
-		say(fds[k], &head);
 		say(fds[k], &bt);
 #ifdef HAVE_BACKTRACE
 		backtrace_symbols_fd(frames, nf, fds[k]);
@@ -164,6 +169,11 @@ void crashrec_install(const char *record, const char *version)
 
 	strncpy(g_record, record ? record : "", sizeof g_record - 1);
 	g_record[sizeof g_record - 1] = '\0';
+	g_code[0] = '\0';
+	if (g_record[0]) {
+		strcpy(g_code, g_record);
+		strcat(g_code, CRASHCODE_END);
+	}
 	strncpy(g_version, version ? version : "", sizeof g_version - 1);
 	g_version[sizeof g_version - 1] = '\0';
 #ifdef HAVE_BACKTRACE

@@ -25,6 +25,7 @@
 #include "biosfile.h"
 #include "gamefile.h"
 #include "gbabios.h"
+#include "crashcode.h"
 #include "ctl.h"
 #include "hkstore.h"
 #include "ctl_channel.h"
@@ -2556,6 +2557,8 @@ static void launch_on_run(app *a)
 		 * would answer, and respawn_resident would start none */
 		if (!plat_resident_wait_gone(2000))
 			fprintf(stderr, "resident emulator crashed and is still running after 2 s\n");
+		/* Whether its code was still the card's, in the log (crashcode.h) */
+		else crashcode_start(CRASHCODE_DIATOM, NULL);
 		respawn_resident(a);
 	}
 

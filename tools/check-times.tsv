@@ -111,6 +111,7 @@ check-corepins	0.5
 check-corestate	1.2
 check-corner	39.3
 check-covercolor	1.4
+check-crashcode	1.0
 check-crashlog	9.3
 check-crashrec	1.8
 check-crustymesa	0.7

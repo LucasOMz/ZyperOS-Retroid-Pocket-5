@@ -62,6 +62,8 @@ clock24_load
 core_load
 coreopts_migrate
 cover_answers
+crashcode_main a mode of its own, no home
+crashcode_start a start after a crash only: a process beside, not waited for
 crashrec_install
 crashrec_path
 crashrec_waiting
