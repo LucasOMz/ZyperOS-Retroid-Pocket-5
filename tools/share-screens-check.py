@@ -70,6 +70,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import scratch  # noqa: E402
 
 GBA = 'Game Boy Advance'
 FILES = ('Moss Knight.gba', '.media/Moss Knight.png', '.media/Moss Knight.mp4')
@@ -678,7 +679,7 @@ def main():
     shots = args.shots.resolve() if args.shots else None
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-share-screens-'))
+    tmp = Path(scratch.folder('zyperos-share-screens-'))
     sends(binary, tmp, rs, desk, sc, shots)
     receives(binary, tmp, rs, desk, sc, shots)
     receives_many(binary, tmp, rs, desk, sc, shots)
@@ -691,7 +692,6 @@ def main():
     if fails:
         print(f'check-share-screens: {len(fails)} failed (logs in {tmp})')
         return 1
-    shutil.rmtree(tmp, ignore_errors=True)
     print('ok: Share Games in the real launcher sends and receives a game, and a folder and a file, byte for byte')
     return 0
 
