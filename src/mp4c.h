@@ -111,6 +111,8 @@ bool mp4c_video(void);
  * dark lock, costs what its sound does and no more. Sent when it changes,
  * and again to a daemon that has just started. */
 void mp4c_video_show(bool on);
+/* How many times the pictures came up: another number, and they were away */
+unsigned mp4c_video_shown(void);
 
 /* Bars on screen (MP4's Player Looks, src/mp4look.h): every frame that
  * draws them keeps the daemon measuring the sound for MP4C_BANDS_LEASE

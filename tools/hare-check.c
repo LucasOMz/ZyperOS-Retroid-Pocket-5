@@ -800,6 +800,20 @@ static int answer_on(int fd)
 	return head_on(fd, resp, sizeof resp);
 }
 
+/* What the launcher is told of a path that moves */
+static int g_going, g_went;
+static char g_went_from[1024], g_went_to[1024];
+
+static void path_going(const char *abs) { (void)abs; g_going++; }
+
+static void path_went(const char *from, const char *to, bool tidied)
+{
+	(void)tidied;
+	g_went++;
+	snprintf(g_went_from, sizeof g_went_from, "%s", from);
+	snprintf(g_went_to, sizeof g_went_to, "%s", to);
+}
+
 int main(void)
 {
 	char body[4096];
@@ -1229,6 +1243,27 @@ int main(void)
 		CHECK(post("/api/move?p=roms/NES/Hacks/Move%20Me.nes&to=roms/NES", g_cookie) == 200,
 		      "a move up failed");
 		CHECK(stat(p, &st) == 0, "the file did not come back");
+		/* A video renamed or moved: the launcher is told, before and after,
+		 * as for a song, so what it keeps of it follows; a game is not its */
+		{
+			snprintf(p, sizeof p, "%s/Videos", g_card); mkdir(p, 0755);
+			snprintf(p, sizeof p, "%s/Videos/Show", g_card); mkdir(p, 0755);
+			snprintf(p, sizeof p, "%s/Videos/One.mp4", g_card); mkfile(p, "V");
+			hare_set_before_delete(path_going);
+			hare_set_after_rename(path_went);
+			CHECK(post("/api/rename?p=videos/One.mp4&to=Two.mp4", g_cookie) == 200 && g_going == 1 && g_went == 1 &&
+			      strstr(g_went_from, "/Videos/One.mp4") && strstr(g_went_to, "/Videos/Two.mp4"),
+			      "a video renamed: said %d before and %d after, %s to %s", g_going, g_went, g_went_from, g_went_to);
+			CHECK(post("/api/move?p=videos/Two.mp4&to=videos/Show", g_cookie) == 200 && g_going == 2 && g_went == 2 &&
+			      strstr(g_went_from, "/Videos/Two.mp4") && strstr(g_went_to, "/Videos/Show/Two.mp4"),
+			      "a video moved: said %d before and %d after, %s to %s", g_going, g_went, g_went_from, g_went_to);
+			CHECK(post("/api/rename?p=roms/NES/Move%20Me.nes&to=Moved.nes", g_cookie) == 200 &&
+			      post("/api/rename?p=roms/NES/Moved.nes&to=Move%20Me.nes", g_cookie) == 200 && g_went == 2,
+			      "a game renamed was said to MP4");
+			hare_set_before_delete(NULL);
+			hare_set_after_rename(NULL);
+			snprintf(p, sizeof p, "%s/NES/Move Me.nes", g_roms);
+		}
 		/* Into the folder it is in: nothing to do, and nothing done */
 		CHECK(post("/api/move?p=roms/NES/Move%20Me.nes&to=roms/NES", g_cookie) == 200 &&
 		      stat(p, &st) == 0, "a move onto its own folder lost it");

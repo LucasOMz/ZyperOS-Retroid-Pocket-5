@@ -30,6 +30,14 @@ int main(void)
 	CHECK(nc_see(&c, 0, 1390, 1400, true) && nc_hide(&c) && c.hidden && !nc_hide(&c), "B hides it once");
 	CHECK(!nc_see(&c, 0, 1395, 1400, true) && c.hidden, "hidden: up again");
 	CHECK(!nc_see(&c, 0, 1300, 1400, true) && !c.hidden && nc_see(&c, 0, 1385, 1400, true), "not back after a seek");
+	/* The lock, or a page over the player, is no answer: hidden still, and
+	 * one that was up comes up again */
+	CHECK(nc_hide(&c), "B again");
+	nc_away(&c);
+	CHECK(!nc_see(&c, 0, 1390, 1400, true) && c.hidden, "hidden, and back from the lock: up again");
+	CHECK(!nc_see(&c, 0, 1300, 1400, true) && nc_see(&c, 0, 1385, 1400, true), "not back after a seek");
+	nc_away(&c);
+	CHECK(!c.hidden && nc_see(&c, 0, 1386, 1400, true) && c.left == 14, "up, and gone after the lock");
 	/* ...and so does the next video */
 	nc_hide(&c);
 	CHECK(!nc_see(&c, 1, 0, 0, true) && !c.hidden && nc_see(&c, 1, 1385, 1400, true), "another video: still hidden");

@@ -1063,8 +1063,13 @@ void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
 
 bool mp4c_video(void) { return g_now.vw > 0 && g_now.state != MU_OFF; }
 
+static unsigned g_shown;            /* see mp4c_video_shown */
+
+unsigned mp4c_video_shown(void) { return g_shown; }
+
 void mp4c_video_show(bool on)
 {
+	g_shown += on && !g_show_want;
 	g_show_want = on;
 	show_send();
 }

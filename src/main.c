@@ -2071,6 +2071,8 @@ void mp4_places_forget(void)
 	g_bk.al = -1;
 }
 
+void mp4_place_marked(const char *track, bool watched) { vidplace_marked(&g_vk, track, watched); }
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();

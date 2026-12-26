@@ -25,6 +25,9 @@ typedef struct {
 
 /* No card, nothing answered */
 void nc_reset(nextcard *c);
+/* The card away without an answer (the lock, a page over the player): B's
+ * answer for this video stays */
+void nc_away(nextcard *c);
 /* The player as it is: video `index`, `at` of `len` seconds in (0: not
  * known), `next` another one follows by itself. True while the card is up. */
 bool nc_see(nextcard *c, int index, double at, double len, bool next);

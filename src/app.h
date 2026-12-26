@@ -400,6 +400,9 @@ void book_keep(bool now);
 /* Files of MP4's are gone from the card: the keepers of a video's and a
  * book's place forget the one they remember */
 void mp4_places_forget(void);
+/* Video `track` was marked by hand, watched or not: the player, which may
+ * still have it, writes no place of it until it goes on (src/vidplace.h) */
+void mp4_place_marked(const char *track, bool watched);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);

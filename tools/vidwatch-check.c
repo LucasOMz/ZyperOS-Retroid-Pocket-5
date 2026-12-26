@@ -46,6 +46,26 @@ int main(void)
 		check(vw_next(old, 3) == 2, "places kept before turns were: the last of them");
 	}
 
+	{
+		/* By hand: watched, with no turn (src/vidstate.c) */
+		vw_state m[6] = { { 0 } };
+
+		m[0] = (vw_state){ 0, true, 1 };
+		m[4] = (vw_state){ 300, false, 9 };
+		m[2] = (vw_state){ 0, true, 0 };
+		check(vw_next(m, 6) == 4, "an older one marked by hand: the one that is started is next still");
+		m[4] = (vw_state){ 0, true, 9 };
+		check(vw_next(m, 6) == 5, "the one that is started marked by hand: the one after it");
+		m[0] = m[4] = (vw_state){ 0 };
+		m[0].watched = m[1].watched = true;
+		check(vw_next(m, 6) == 3 && !vw_continue(m, 6, true, 0, &r[0]) && vw_watched(m, 6) == 3,
+		      "the first three by hand, none played: the fourth, and not in Continue Watching");
+		m[0] = (vw_state){ 0, true, 2 };
+		check(vw_next(m, 6) == 3, "played on to ones marked by hand: past them");
+		m[1] = (vw_state){ 0, true, 1 };
+		check(vw_next(m, 6) == 1, "the show watched again from its start: its second, watched before");
+	}
+
 	printf("Continue Watching\n");
 	check(!vw_continue(s, 4, true, 7, &r[0]), "a finished show is not there");
 	s[3] = (vw_state){ 0 };
@@ -88,6 +108,16 @@ int main(void)
 		check(vw_too_big(most, hd30) && vw_too_big(most, hd60), "then 1080p30 too big: both");
 		check(vw_limit(most, hd60, true) == most, "a bigger one says nothing new");
 		check(vw_limit(most, hd60, false) == 0, "one as big plays fine: the mark goes");
+	}
+	{
+		vw_minute m = { .index = -1 };
+
+		check(!vw_minute_passed(&m, true, 0, 1, 1000) && !vw_minute_passed(&m, true, 0, 1, 60999) &&
+		      vw_minute_passed(&m, true, 0, 1, 61000) && !vw_minute_passed(&m, true, 0, 1, 61010), "a minute with its pictures: once");
+		check(!vw_minute_passed(&m, true, 0, 2, 200000) && !vw_minute_passed(&m, true, 0, 2, 259000) &&
+		      vw_minute_passed(&m, true, 0, 2, 260000), "a minute under a panel says nothing of it");
+		check(!vw_minute_passed(&m, false, 0, 2, 400000) && !vw_minute_passed(&m, true, 0, 2, 459000) &&
+		      !vw_minute_passed(&m, true, 1, 2, 460001), "nor one that was paused, or another video");
 	}
 	{
 		vw_limits l = { 0 };

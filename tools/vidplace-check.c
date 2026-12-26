@@ -166,6 +166,59 @@ int main(void)
 	vidplace_see(&v, A, true, false, 101, 0, false, put);
 	rows_say("101.0", "", "written at the pause");
 
+	/* Marked by hand, its row goes, and the player still has the file */
+	begin("paused, then marked watched", "", "900.0");
+	watch(A, 0, 1200);
+	vidplace_see(&v, A, true, false, 1200, LEN, false, put);
+	put(A, "");
+	vidplace_marked(&v, A, true);
+	writes = 0;
+	vidplace_see(&v, A, true, false, 1200, LEN, false, put);
+	vidplace_see(&v, A, true, false, 1200, LEN, true, put);
+	rows_say("", "900.0", "a power-off writes no place of it");
+	playing(B, 900);
+	rows_say("", "900.0", "nor does the next file");
+
+	begin("paused, marked watched, and gone on with", "", "");
+	watch(A, 0, 1200);
+	vidplace_see(&v, A, true, false, 1200, LEN, false, put);
+	put(A, "");
+	vidplace_marked(&v, A, true);
+	watch(A, 1200, 1210);
+	playing(B, 0);
+	rows_say("1210.0", "", "it has a place again");
+
+	begin("marked watched as it plays", "", "");
+	watch(A, 0, 1200);
+	put(A, "");
+	vidplace_marked(&v, A, true);
+	watch(A, 1201, 1300);
+	rows_say("", "", "none as it plays out");
+	vidplace_see(&v, A, true, false, 1300, LEN, false, put);
+	playing(B, 0);
+	rows_say("", "", "nor when it is paused and left");
+
+	begin("marked not watched as it plays", "", "");
+	watch(A, 0, 1200);
+	put(A, "");
+	vidplace_marked(&v, A, false);
+	watch(A, 1201, 1300);
+	playing(B, 0);
+	rows_say("1300.0", "", "it plays on, and has its place");
+
+	begin("another is marked", "", "");
+	watch(A, 0, 1200);
+	vidplace_marked(&v, B, true);
+	playing(B, 0);
+	rows_say("1200.0", "", "the one that plays keeps its own");
+
+	begin("opened held after a power-off, watched", "", "");
+	vidplace_see(&v, A, true, false, 1200, LEN, false, put);
+	vidplace_see(&v, A, true, false, 1200, LEN, true, put);
+	rows_say("", "", "no place until it plays");
+	vidplace_see(&v, A, true, false, 1500, LEN, true, put);
+	rows_say("1500.0", "", "or is moved");
+
 	begin("nothing of the videos plays", "1200.0", "900.0");
 	playing(A, 1200);
 	vidplace_see(&v, NULL, true, true, 3, 200, true, put);

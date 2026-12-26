@@ -121,11 +121,16 @@ static struct {
 	int      index;         /* the queue's place at the last pass, -1 none */
 } g_vp = { .index = -1 };
 
-void vplay_from(double at) { g_vp.from = at; g_vp.index = -1; }
+void vplay_from(double at)
+{
+	g_vp.from = at;
+	g_vp.index = -1;
+	nc_reset(&g_vp.card);       /* a new queue: nothing is answered in it */
+}
 
 void vplay_still(void)
 {
-	nc_reset(&g_vp.card);
+	nc_away(&g_vp.card);
 	g_vp.up = false;
 	/* What the queue did while no player was up is not said now */
 	if (g_vp.index >= 0) g_vp.index = mp4c_now()->index;

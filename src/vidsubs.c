@@ -10,7 +10,7 @@
 #include "mp4idx.h"
 #include "platform.h"
 #include "subs.h"
-#include "vidkeys.h"
+#include "pathrows.h"
 
 #include <dirent.h>
 #include <stdio.h>

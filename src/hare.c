@@ -662,6 +662,21 @@ static const xfer_root *tidy_root(const char *abs)
 	return NULL;
 }
 
+/* In a folder MP4 plays from: what Tidy names takes, and Videos, whose names
+ * it leaves */
+static bool mp4_plays_from(const char *abs)
+{
+	int i;
+
+	for (i = 0; i < xfer_root_count(); i++) {
+		const xfer_root *rt = xfer_root_at(i);
+		const size_t n = strlen(rt->path);
+
+		if (!strcmp(rt->name, "videos") && !strncmp(abs, rt->path, n) && abs[n] == '/' && abs[n + 1]) return true;
+	}
+	return tidy_root(abs) != NULL;
+}
+
 static int tidy_by_from(const void *a, const void *b)
 {
 	return strcmp(((const tidy_item *)a)->from, ((const tidy_item *)b)->from);
@@ -3201,9 +3216,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 			return;
 		}
-		/* In Music or Audiobooks, MP4 stopped first if it plays this or from
+		/* In Music, Audiobooks or Videos, MP4 stopped first if it plays this or from
 		 * in here, and the launcher told after, as for Tidy names */
-		music = tidy_root(abs) != NULL;
+		music = mp4_plays_from(abs);
 		if (music && g_before_delete) g_before_delete(abs);
 		if (card_rename(abs, dst) != 0) {
 			httpd_reply_status(r, 500, strerror(errno));
@@ -3511,9 +3526,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 				return;
 			}
-		/* In Music or Audiobooks, MP4 stopped first if it plays this, and
+		/* In Music, Audiobooks or Videos, MP4 stopped first if it plays this, and
 		 * the launcher told after, as for a rename */
-		music = tidy_root(abs) != NULL;
+		music = mp4_plays_from(abs);
 		if (music && g_before_delete) g_before_delete(abs);
 		for (moved = 0; moved < n; moved++)
 			if (card_rename(from[moved], into[moved]) != 0) break;

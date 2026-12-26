@@ -14524,16 +14524,25 @@ are `src/mpage.h`'s, as the music pages' are (11.92).
 **What is a show** (`src/mp4lib.h`, `src/vidname.h`). `Videos/` is read at any
 depth. A folder is a show when it has season folders ("Season 2", "S02",
 "Specials", in any of the launcher's languages) or when its files say which
-episode they are ("S01E03", "1x03"; or most of two or more have a number,
-"Episode 3", "03 Harbor Watch", "1071 Harbor Watch"; four digits that are a
-year are a film's name). A folder named by a number alone is a season when it
-has several videos, or when nothing but such folders is beside it: a film
-called "9" in a folder of its own makes no show of the films around it. Season folders with the show's name in front
+episode they are ("S01E03", "1x03", or more than half say "Episode 3"). Numbers alone
+("03 Harbor Watch", "1071 Harbor Watch") are episodes only where they are a
+season's: more than half of the files have one in the same place, and they are
+written with a zero, begin at 1 with few left out, or follow each other, four
+or more of them or in the thousands. Else they are films' names ("12 Angry
+Men", "Ocean's 11"), and four digits that are a year always are. A folder
+named by a number alone is a season by the same rule, or by what its own files
+say: a film called "9" in a folder of its own makes no show of the films
+around it. Where it is not sure that a folder is a show, its videos are films:
+a film too many in a list is found, and one made an episode of a show that is
+none is not. Season folders with the show's name in front
 ("Night Ferry S02") beside each other are one show, as are one show's files
 in a folder of several. Every other video is a film. A folder that holds only
-folders is no card; what is in it is. A name is said without what a release
-adds to it ("720p", "x264", a group's name), a film's year apart from its
-title, and a file with no number keeps its name, after the ones with one.
+folders is no card; what is in it is. Two shows of one name are told
+apart by their years, and wear them ("Star Dock (1978)", "Star Dock (2003)").
+**Every video is in a list**: a release's sample ("sample.mkv", or a video's
+name and "sample") is no episode, but it plays, so it is a film. A name is
+said without what a release adds to it ("720p", "x264", a group's name), a
+film's year apart from its title, and a file with no number keeps its name, after the ones with one.
 A number is ordered as a number, 9 before 10.
 
 **The queue is the show**: every episode of every season, Specials last, so a
@@ -14575,9 +14584,13 @@ says no length.
 
 **Watched, started, next** (`src/vidwatch.h`, kept by `src/vidstate.c`). A
 video is watched once it has played into its last minute, or by hand; it is
-started while it has a place (11.14). Each one started or watched takes the
+started while it has a place (11.14). Each one that plays takes the
 next number, so the order needs no clock. A show's next episode is the last
-one touched while it is unfinished, else the one after it. Continue Watching
+one played while it is unfinished, else the one after it. A mark by hand is no
+place in the show: it moves nothing that is next, and an episode that has only
+a mark is passed over. It takes the video's place away, on the player too: one
+that is paused, or plays its last minutes under the mark, writes none until
+somebody goes on with it. Continue Watching
 is the films that are started and the next episode of each show in progress,
 the newest first; a show leaves it with its last episode.
 
@@ -14590,7 +14603,9 @@ file, kept from a longer one that had its name, plays it from its start.
 **Too big, before it is started.** Never by a guess: the daemon says a video
 is too big as it plays (11.14), and the smallest that was, in pixels a second,
 is kept for each format; another as big or bigger is marked. One as big that
-plays for a minute with nothing said takes the mark away. A handheld that was
+plays for a minute with its pictures up and nothing said takes the mark
+away; under a panel or the lock none are decoded, and that minute counts for
+nothing. A handheld that was
 measured starts with that (`video_big` in its profile: the Pixel 2's AV1 at
 1920x1080 and 60 a second).
 
@@ -14643,7 +14658,7 @@ The controls' hints say Play Next and Hide while it is up, and the card says
 them itself where the controls are away. There is none with Repeat One, with
 the Sleep Timer at the end of the episode, after the show's last, or on a
 video not twice as long as the card's time. Going back before the last 20
-seconds takes a Hide back.
+seconds takes a Hide back; the lock, or a page over the player, does not.
 
 A season's last episode is followed by the next season's first, and the
 Specials last; the pill says the season's name as it begins. A video that
@@ -14653,8 +14668,9 @@ says "Next: 3 · Harbor Watch", or that the show or the film is finished.
 **A started video goes on** where it was left, on every way of playing it, and
 the pill says "From 18:20" with L1's **Start Over** as it opens; a place in the
 first minute is the start and says nothing. A file that moves on the card, or
-its folder, takes its place, its mark and its subtitles' delay with it
-(`src/vidkeys.h`).
+its folder, takes its place, its mark, its speed and its subtitles' delay with
+it (`src/pathrows.h`), in Wi-Fi File Transfer too, and one deleted on the
+handheld leaves none of them.
 
 **Subtitles** (`src/subs.h`, `src/vidsubs.h`, drawn by `src/ds/caption.h`) are
 the `.srt` files beside a video with its name (`Low Tide.srt`,

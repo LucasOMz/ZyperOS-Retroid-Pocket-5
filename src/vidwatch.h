@@ -12,7 +12,9 @@
  * clock is needed, and a handheld whose clock was wrong orders them right.
  *
  * The NEXT episode of a show is the last one started or watched if it is not
- * watched to its end, else the one after it; none when that was the last. */
+ * watched to its end, else the one after it; none when that was the last. A
+ * mark by hand is no place in the show: it takes no turn, so it does not move
+ * what is next, and an episode that has nothing but one is passed over. */
 
 #include <stdbool.h>
 
@@ -27,11 +29,11 @@ typedef struct {
  * does a place past the end, kept from a longer file of the same name. */
 bool vw_into_the_end(double at, double len);
 
-/* Started or watched at all */
+/* Started, or played to its end */
 bool vw_touched(const vw_state *s);
 /* Which of `n` episodes was touched last, or -1 for none */
 int vw_last(const vw_state *s, int n);
-/* The next episode: 0 for a show never touched, -1 for one that is finished */
+/* The next episode: the first of a show never touched, -1 for one that is finished */
 int vw_next(const vw_state *s, int n);
 /* How many are watched */
 int vw_watched(const vw_state *s, int n);
@@ -74,6 +76,13 @@ typedef struct {
 } vw_limits;
 bool vw_limits_get(const vw_limits *l, const char *codec, double *most);
 void vw_limits_put(vw_limits *l, const char *codec, double most);
+/* Whether video `index` of the queue has played on for a minute with its
+ * pictures kept up: true once for each. `fine` is this pass: it plays at its
+ * own speed and the daemon says nothing against it. `shown` counts the times
+ * the pictures came up: under a panel or the lock none are decoded, so a
+ * minute of that says nothing of the video. */
+typedef struct { int index; unsigned shown, from; } vw_minute;
+bool vw_minute_passed(vw_minute *m, bool fine, int index, unsigned shown, unsigned now);
 static inline bool vw_too_big(double most, double load) { return most > 0 && load >= most; }
 
 #endif

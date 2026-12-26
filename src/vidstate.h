@@ -14,7 +14,7 @@
  * as it always was (src/vidplace.h), and "videoseen.<path>" when it was last
  * started or watched, and whether it is watched. They are read once for each
  * library (g_mp4_gen) and written as they change. A video moved or renamed
- * on the card starts anew. */
+ * on the card takes them with it (src/pathrows.h). */
 
 /* The videos' states, by their number in the library, or NULL on a card with
  * none; made again with the library, so taken anew each time */
@@ -31,10 +31,9 @@ double vidstate_place_of(const char *track);
  * its place away. `n` videos from the library's `first` on at once. */
 void vidstate_watched(const char *track);
 void vidstate_mark(int first, int n, bool watched);
-/* A file or a folder of videos has another path, both relative to the card:
- * what is kept of each video in it follows (src/vidkeys.h). For whoever moves
- * or renames files on the card, once the move is done. */
-void vidstate_moved(const char *from, const char *to);
+/* The rows were changed by others (src/pathrows.h, a file that moved or went):
+ * read again before they are next asked for */
+void vidstate_reread(void);
 
 /* Whether video `track` of the library is too big for this handheld, as far
  * as the index and what was seen here say (vw_too_big) */

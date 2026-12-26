@@ -30,12 +30,20 @@
 /* Seconds of the file from one write to the next, a seek that far included */
 #define VIDPLACE_EVERY 30.0
 
+/* When a file that is on the player has no place to write */
+typedef enum {
+	VP_KEEPS,        /* it has: every rule above */
+	VP_RESTS,        /* paused where it opened, or marked by hand: none until it plays or is moved */
+	VP_DONE,         /* marked watched while it plays: none until it is started again */
+} vidplace_rest;
+
 typedef struct {
 	char   track[LIB_PATH];         /* the file on the player, "" none */
 	bool   past;                    /* past its first minute, this time */
 	bool   playing;                 /* as last seen */
 	double at, len;                 /* as last seen */
 	double wrote;                   /* the second last written, or arrived at */
+	vidplace_rest rest;
 } vidplace;
 
 /* A file's row to write: the second, or "" for no place */
@@ -47,6 +55,11 @@ typedef void (*vidplace_put)(const char *track, const char *value);
  * the queue has moved on, is written first, as it was left. */
 void vidplace_see(vidplace *v, const char *track, bool heard, bool playing, double at,
                   double len, bool now, vidplace_put put);
+
+/* `track` was marked by hand, `watched` or not, and its row taken away. On the
+ * player still, paused or playing out, it writes none until somebody goes on
+ * with it: the place it had came back as the next file started. */
+void vidplace_marked(vidplace *v, const char *track, bool watched);
 
 /* `track` played out to its end: it has no place */
 void vidplace_ended(vidplace *v, const char *track, vidplace_put put);

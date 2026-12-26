@@ -13,7 +13,10 @@ bool vw_into_the_end(double at, double len)
 	return len > 2 * VIDPLACE_EDGE && at >= len - VIDPLACE_EDGE && at <= len;
 }
 
-bool vw_touched(const vw_state *s) { return s->turn > 0 || s->watched || s->at > 0; }
+/* Watched by hand alone: it was never played here */
+static bool by_hand(const vw_state *s) { return s->watched && !s->turn && s->at <= 0; }
+
+bool vw_touched(const vw_state *s) { return !by_hand(s) && (s->turn > 0 || s->watched || s->at > 0); }
 
 int vw_last(const vw_state *s, int n)
 {
@@ -29,11 +32,12 @@ int vw_last(const vw_state *s, int n)
 int vw_next(const vw_state *s, int n)
 {
 	const int last = vw_last(s, n);
+	int next = last + 1;
 
-	if (last < 0) return n > 0 ? 0 : -1;
 	/* Watched, and started again since: it goes on */
-	if (!s[last].watched || s[last].at > 0) return last;
-	return last + 1 < n ? last + 1 : -1;
+	if (last >= 0 && (!s[last].watched || s[last].at > 0)) return last;
+	while (next < n && by_hand(&s[next])) next++;
+	return next < n ? next : -1;
 }
 
 int vw_watched(const vw_state *s, int n)
@@ -128,4 +132,13 @@ void vw_limits_put(vw_limits *l, const char *codec, double most)
 	}
 	snprintf(l->of[i].codec, sizeof l->of[i].codec, "%s", codec);
 	l->of[i].most = most;
+}
+
+bool vw_minute_passed(vw_minute *m, bool fine, int index, unsigned shown, unsigned now)
+{
+	const bool on = fine && index == m->index && shown == m->shown;
+
+	if (on && now - m->from < 60000) return false;
+	*m = (vw_minute){ index, shown, now };
+	return on;
 }

@@ -6,7 +6,7 @@
 #include "db.h"
 #include "mp4idx.h"
 #include "platform.h"
-#include "vidkeys.h"
+#include "pathrows.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,11 +160,7 @@ void vidstate_watched(const char *track)
 	put_seen(i);
 }
 
-void vidstate_moved(const char *from, const char *to)
-{
-	/* Read again from their rows, for the library as it is by then */
-	if (vidkeys_moved(db_dev(), from, to) > 0) V.read = false;
-}
+void vidstate_reread(void) { V.read = false; }
 
 void vidstate_mark(int first, int n, bool watched)
 {
@@ -175,8 +171,10 @@ void vidstate_mark(int first, int n, bool watched)
 	db_begin(db_dev());
 	for (i = first; i < first + n && i < g_mp4.ntracks; i++) {
 		if (V.s[i].at > 0) put_place(g_mp4.tracks[i].path, "");
+		mp4_place_marked(g_mp4.tracks[i].path, watched);
 		if (watched) {
-			V.s[i] = (vw_state){ 0, true, ++V.turn };
+			/* Its turn is when it played: a mark by hand is none */
+			V.s[i] = (vw_state){ 0, true, V.s[i].turn };
 		} else {
 			/* As if it was never played: the show goes on from the one
 			 * touched before it */

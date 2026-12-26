@@ -6,6 +6,8 @@
 
 void nc_reset(nextcard *c) { *c = (nextcard){ .index = -1 }; }
 
+void nc_away(nextcard *c) { c->left = 0; }
+
 bool nc_see(nextcard *c, int index, double at, double len, bool next)
 {
 	const double left = len - at;

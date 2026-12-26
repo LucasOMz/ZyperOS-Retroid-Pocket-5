@@ -1266,10 +1266,6 @@ static void np_video_under(app *a, void *ctx)
 	np_draw_video(a, mp4c_now(), 1, 0);
 }
 
-/* So long with nothing said against a video, it plays here: thirty of the
- * daemon's stretches (src/mp4d/vidtry.h) */
-#define FINE_FOR_MS 60000
-
 static mp4_exit mp4_now_screen_run(app *a)
 {
 	struct {
@@ -1282,8 +1278,8 @@ static mp4_exit mp4_now_screen_run(app *a)
 	} shown, drawn;
 	unsigned due = 0, ctl_until = 0, ctl_at = 0;
 	float ctl = 1, ctl_drawn = -1, grow = 0, grow_drawn = -1;
-	int trouble_seen = MPF_FINE, fine_index = -1;
-	uint32_t fine_from = 0;
+	int trouble_seen = MPF_FINE;
+	vw_minute fine = { .index = -1 };
 	mp4_exit how = MP4_BACK;
 
 	mq_reset(MQ_NP);
@@ -1499,14 +1495,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 			}
 			/* Played on for a minute with its pictures kept up: not too
 			 * big here, whatever was said of one like it */
-			if (tr != MPF_FINE || mn->state != MU_PLAYING || mn->index != fine_index ||
-			    fabs(mp4c_speed() - 1.0) > 0.01) {
-				fine_index = mn->index;
-				fine_from = now;
-			} else if (now - fine_from >= FINE_FOR_MS) {
+			if (vw_minute_passed(&fine, tr == MPF_FINE && mn->state == MU_PLAYING && fabs(mp4c_speed() - 1.0) <= 0.01,
+			                     mn->index, mp4c_video_shown(), now))
 				vidstate_judged(mp4c_path(), false);
-				fine_from = now;
-			}
 			/* Any key shows them and does what it does */
 			for (b = 0; b < IN_COUNT; b++)
 				if (a->in.pressed[b]) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
