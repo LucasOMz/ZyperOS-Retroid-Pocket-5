@@ -1842,8 +1842,11 @@ def second(tmp):
         refused('a first gate that does not say its tree', 'does not say which tree',
                 first(lambda name, text: ''.join(l + '\n' for l in text.splitlines() if not l.startswith(mt.RUN_SAID))
                       if name == 'make-check.log' else text))
-        elsewhere = first(lambda name, text: text.replace('"computer": "a test"', '"computer": "another"')
+        # The run's line holds the computer's name as a sum, so the word is found by its key
+        elsewhere = first(lambda name, text: re.sub(r'"computer": "[^"]*"', '"computer": "another"', text)
                           if name == 'make-check.log' else text)
+        check(mt.run_said(elsewhere / 'make-check.log').get('computer') == 'another',
+              'second run: the played first gate of another computer says so')
         got, ok, stop = run(elsewhere)
         check(not ok and stop is None and any("not the first gate's computer" in g for g in got),
               f'second run: a first gate made on another computer fails it ({got}, {stop}; the first gate says '
