@@ -194,6 +194,9 @@ void diatom_env_rumble_level(int pct);
 bool diatom_rumble_asked(void);
 void diatom_env_core_quit_reset(void);
 void diatom_env_suppress(uint32_t mask);
+/* The core reads every pad and stick as at rest: the press that answers Auto
+ * Off's line (main.c's idle_note_input) */
+void diatom_env_deaf(bool on);
 /* Called at every poll the core makes, with the pad just read and what went
  * down in it (diatom_port_input_pressed: a tap let go again before the poll
  * too), before the core reads a button of it: returns what to hide from the
@@ -308,7 +311,9 @@ typedef enum {
 	 * end of what the launcher sends with the game, and the game pauses on
 	 * its first frame then (main.c, start_paused) */
 	DIATOM_MSG_PAUSE,
-	DIATOM_MSG_SETIDLE,    /* report idleness after `ms` without input; 0 off */
+	DIATOM_MSG_SETIDLE,    /* report idleness after `ms` without input; 0 off.
+	                        * `warn`: ALONE ms= so long before, and ALONE ms=0
+	                        * as somebody is back */
 	DIATOM_MSG_RESUME,     /* leave the menu, Diatom takes the display back */
 	/* The menu is closing toward RESUME: the display is Diatom's from here,
 	 * and what comes before RESUME (a LOAD, a RESET) is part of the resume's

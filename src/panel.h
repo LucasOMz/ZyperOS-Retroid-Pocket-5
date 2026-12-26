@@ -702,7 +702,7 @@ extern bool g_pending_hashing;
 extern unsigned g_watch_ms;
 extern char g_watch_active[LIB_PATH * 2];
 extern int g_idle_secs;
-extern bool g_idle_charging;
+void game_idle_tell(bool started);
 extern noticeq g_nq;
 void present_ground(app *a);
 bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,

@@ -165,7 +165,7 @@ int shot_notice_mark;
 /* --popup saved|loaded|save_failed|srm_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
- * player2_waiting|player2_cable:
+ * player2_waiting|player2_cable|alone:
  * the pop-up of the SELECT hotkeys, as on_quick and on_speed put it over a
  * game (notice_render, no badge, no Zyper), and Player 2's pop-ups and
  * notices; N is the step for speed, in halves (3 is 1.5x) */
@@ -2892,6 +2892,13 @@ static void shot_compose_once(app *a)
 			else snprintf(pbody, sizeof pbody,
 			              T(!strcmp(shot_popup, "link_left") ? S_LINK_LEFT : S_LINK_LINKED_WITH),
 			              "Pixel\xc2\xa0" "2 0C11");
+		} else if (!strcmp(shot_popup, "alone")) {
+			/* The line before Auto Off, at its widest (alone_tick) */
+			static char ahead[96];
+
+			snprintf(ahead, sizeof ahead, T(S_POPUP_ALONE), (int)(IDLE_LINE_MS / 1000));
+			shot_notice_head = ahead;
+			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_ALONE_BODY));
 		} else if (!strncmp(shot_popup, "disk_", 5)) {
 			/* L1 or R1 moving a Famicom Disk System game's disk (on_disk):
 			 * disk_side, disk_in, disk_out on disk 1's side B, disk_first

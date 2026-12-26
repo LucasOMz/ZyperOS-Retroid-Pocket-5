@@ -516,6 +516,11 @@ static void (*d_on_quick)(int what, const char *path);
 
 void plat_resident_on_quick(void (*fn)(int what, const char *path)) { d_on_quick = fn; }
 
+/* Diatom's ALONE: how long until its IDLE, 0 as somebody is back */
+static void (*d_on_alone)(int ms);
+
+void plat_resident_on_alone(void (*fn)(int ms)) { d_on_alone = fn; }
+
 /* The player's hotkeys (src/hotkeys.h) that are the launcher's to carry
  * out: a screenshot written (SHOT path=), the next shader or display mode
  * (HOTKEY key=shader|display) */
@@ -1498,6 +1503,9 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "LOADED\tpath=", 12) == 0) {
 				if (d_on_quick) d_on_quick(PLAT_QUICK_LOADED, l + 12);
+			}
+			else if (strncmp(l, "ALONE\tms=", 9) == 0) {
+				if (d_on_alone) d_on_alone(atoi(l + 9));
 			}
 			/* Nobody has pressed anything for as long as the player asked.
 			 * Handled exactly as a power press: STOP the game, and the
