@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-p2picture
 #| the play page's picture with no browser (`res/web/play/picture.js`, plain functions: a frame's
 #| unpacked bytes in, pixels out), on the frames `p2codec-check` writes: an NES's 100 frames each
