@@ -329,7 +329,7 @@ int up_put_new(const char *dir, const char *left, const char *name)
 /* Whether a kept name of bootstate.txt's (src/leftover.h) is, or may be, on
  * bootstate.txt's own data. Its blocks are asked and not its size and time,
  * as in up_clear_new. The kept names are looked at up to the first number not
- * taken, where the last one went */
+ * taken, where the last one went; one that cannot be looked at may be */
 static bool bootstate_has_twin(const char *dir)
 {
 	int fd = open(dir, O_RDONLY | O_DIRECTORY), i, r = 0;
@@ -338,9 +338,11 @@ static bool bootstate_has_twin(const char *dir)
 
 	if (fd < 0) return false;
 	for (i = 1; !r && i <= LEFTOVER_KEPT_MAX; i++) {
-		if (!leftover_kept_name(kept, sizeof kept, "bootstate.txt", i) ||
-		    fstatat(fd, kept, &st, AT_SYMLINK_NOFOLLOW))
+		if (!leftover_kept_name(kept, sizeof kept, "bootstate.txt", i)) break;
+		if (fstatat(fd, kept, &st, AT_SYMLINK_NOFOLLOW)) {
+			r = errno != ENOENT;
 			break;
+		}
 		r = leftover_shares_at(fd, kept, "bootstate.txt");
 	}
 	close(fd);
@@ -385,22 +387,37 @@ int up_bootstate_write(const char *dir, const up_bootstate *b)
 /* Into bootstate.txt's own blocks, as U-Boot writes it at a start on trial:
  * nothing is renamed or removed, so a name that shares its data keeps it. A
  * shorter text is padded with NULs, where U-Boot and up_bootstate_read stop,
- * so the file's size and blocks stay. SAFEMOVE_NOT where nothing was written,
+ * so the file's size and blocks stay. A longer one gets its room first, as
+ * NULs behind the old text: the size is written after the bytes, and a cut
+ * between them would end the new text where the old one did. So a cut leaves
+ * the whole old text or the whole new one (it is less than a sector).
+ * SAFEMOVE_NOT where nothing was written,
  * SAFEMOVE_UNSYNCED where that is not known */
 int up_bootstate_overwrite(const char *dir, const up_bootstate *b)
 {
+	static const char none[1024];
 	char p[512], text[1024] = "";
 	struct stat st;
-	size_t n;
+	size_t n, room;
 	int fd;
 	bool ok;
 
 	n = bootstate_text(text, sizeof text, b);
 	snprintf(p, sizeof p, "%s/bootstate.txt", dir);
 	if ((fd = open(p, O_WRONLY)) < 0) return SAFEMOVE_NOT;
-	ok = fstat(fd, &st) == 0;
-	if (ok && (size_t)st.st_size > n && (size_t)st.st_size <= sizeof text) n = (size_t)st.st_size;
-	ok = ok && write(fd, text, n) == (ssize_t)n && fsync(fd) == 0;
+	if (fstat(fd, &st)) { close(fd); return SAFEMOVE_NOT; }
+	if ((size_t)st.st_size > n && (size_t)st.st_size <= sizeof text) n = (size_t)st.st_size;
+	if ((size_t)st.st_size < n) {
+		room = n - (size_t)st.st_size;
+		if (pwrite(fd, none, room, st.st_size) != (ssize_t)room || fsync(fd)) {
+			int err = errno;
+
+			close(fd);
+			errno = err;
+			return SAFEMOVE_NOT;
+		}
+	}
+	ok = write(fd, text, n) == (ssize_t)n && fsync(fd) == 0;
 	ok = close(fd) == 0 && ok;
 	sync();
 	return ok ? SAFEMOVE_DONE : SAFEMOVE_UNSYNCED;

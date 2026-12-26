@@ -546,6 +546,13 @@ slots_env() {
 	export ZYPEROS_UPDATE_PART2=$SL/p2 ZYPEROS_UPDATE_PART4=$SL/p4
 }
 bootstate() { sed -n "s/^$1=//p" "$SL/boot/bootstate.txt"; }
+# bootstate.txt written in place, the power cut inside each of its fsyncs
+mkdir -p "$T/inplace"
+# shellcheck disable=SC2046
+if ${CC:-cc} -std=gnu11 -w -D_GNU_SOURCE $(pkg-config --cflags libcrypto) -o "$T/bootstate-check" tools/bootstate-check.c \
+	$(pkg-config --libs libcrypto) && "$T/bootstate-check" "$T/inplace"; then
+	ok "bootstate.txt in place: a power cut leaves the whole old text or the whole new one"
+else bad "bootstate.txt in place: a power cut leaves half a text"; fi
 slots_env
 # The boot partition's closed/ (the Brick's GPU and Wi-Fi files, the
 # player's own copy) is never System Update's to touch
