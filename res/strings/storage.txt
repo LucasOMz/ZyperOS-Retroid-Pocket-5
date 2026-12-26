@@ -459,7 +459,7 @@ ko = 설정·라이브러리·기타 파일
 ru = Настройки, библиотека и всё остальное
 
 [storage.delete_snaps]
-note = A row on a system's page: deletes all of that system's video snaps (the glossary's Video Snaps). Also the heading of every question that deletes video snaps. tight
+note = A row on a system's page: deletes all of that system's video snaps (the glossary's Video Snaps). Also the heading of every question that deletes video snaps. Also the row of Details (X) on a Videos cell of Downloads' Systems. tight
 en = Delete Video Snaps
 zh-Hans = 删除视频预览
 es = Borrar avances en video
@@ -627,7 +627,7 @@ ko = 게임에 속하지 않은 폴더 내 파일
 ru = Файлы в его папках, которые не принадлежат ни одной игре
 
 [storage.sort_size]
-note = The order of a Storage list, beside X under it: the largest first. tight
+note = The order of a Storage list, beside Y under it: the largest first. tight
 en = Size
 zh-Hans = 大小
 es = Tamaño

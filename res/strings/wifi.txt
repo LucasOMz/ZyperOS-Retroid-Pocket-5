@@ -2,7 +2,7 @@
 # screen's rows are src/wifi_menu.c's.
 
 [wifi.forget_joined]
-note = A yes/no question, X on the network the handheld is on; %s is the network's name.
+note = A yes/no question, Forget in Details (X) on the network the handheld is on; %s is the network's name.
 en = Forget %s? You are connected to it and will lose the network.
 zh-Hans = 要忘记 %s 吗？你正连接着它，会断开网络。
 es = ¿Olvidar %s? Estás conectado a esta red y la perderás.
@@ -16,7 +16,7 @@ ko = %s 저장 정보를 지울까요? 현재 연결이 끊깁니다.
 ru = Забыть %s? Вы подключены к ней и потеряете сеть.
 
 [wifi.forget_ask]
-note = A yes/no question, X on a saved network; %s is the network's name.
+note = A yes/no question, Forget in Details (X) on a saved network; %s is the network's name.
 en = Forget %s?
 zh-Hans = 要忘记 %s 吗？
 es = ¿Olvidar %s?
@@ -30,7 +30,7 @@ ko = %s 저장 정보를 지울까요?
 ru = Забыть %s?
 
 [wifi.forget]
-note = The yes answer to wifi.forget_ask: the network's password is dropped.
+note = The row in Details (X) on a saved network, and the yes answer to wifi.forget_ask: the network's password is dropped.
 en = Forget
 zh-Hans = 忘记
 es = Olvidar
@@ -44,7 +44,7 @@ ko = 저장 정보 삭제
 ru = Забыть
 
 [wifi.forget_heading]
-note = The heading of the question X asks on a saved network (wifi.forget_ask). A heading, the action.
+note = The heading of the question Forget asks on a saved network (wifi.forget_ask). A heading, the action.
 en = Forget Network
 zh-Hans = 忘记网络
 es = Olvidar red

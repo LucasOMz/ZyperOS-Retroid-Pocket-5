@@ -263,7 +263,7 @@ ko = 홈 화면·보기
 ru = Главный экран или вид
 
 [controls.favorite]
-note = What Y does on a shelf: mark the game a favorite.
+note = The Favorite row of a game's details (X): A marks the game a favorite.
 en = Favorite
 zh-Hans = 收藏
 es = Favorito
