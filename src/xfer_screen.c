@@ -923,7 +923,10 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 	 * first pair that holds a path is the one that moves it. */
 	if (strcmp(frel, trel)) tidy_pair(&go, from, to);
 	tidy_say(&go);
-	if (strcmp(frel, trel)) {
+	/* A book's cover beside its folder. Music's pictures went with the go
+	 * (covers_moved in src/mp4moved.c), and one that stayed there had its
+	 * place taken: it is not written over that one here */
+	if (strcmp(frel, trel) && (strncmp(frel, "Music/", 6) || strncmp(trel, "Music/", 6))) {
 		for (k = 0; k < 2; k++) {
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
 			         fbase + 1, EXT[k]);
