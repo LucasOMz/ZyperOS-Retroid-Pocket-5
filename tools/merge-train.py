@@ -169,6 +169,7 @@ merged. Needs git 2.38 or later and gh, and Docker for the Linux half.
 import argparse
 import contextlib
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -1136,8 +1137,8 @@ def register(name, parts, when=None):
             continue
         where = ("macOS preflight" if what.startswith("make preflight") else
                  "macOS English first" if what.startswith("make " + SHOTS) else
-                 "macOS" if what.startswith("make check") else
-                 "Linux" if what.startswith("check-linux") else
+                 "macOS" if what.startswith(("make check", "the second run (macOS)")) else
+                 "Linux" if what.startswith(("check-linux", "the second run (Ubuntu)")) else
                  "Linux devices" if what.startswith("devices") else None)
         if where == "Linux devices":
             text = Path(log).read_text(errors="replace") if Path(log).is_file() else ""
@@ -1350,9 +1351,12 @@ def gate(tree, tmp, name, docker, before=None):
 
 
 # ---- the short second run of a gate that was red ----------------------------------
-# Where no repair may be for a short second run: what the firmware, the
-# Board and every check are made of
-NEVER = ("src/", "res/", "diatom/", "board/", "design/", "mk/", "Makefile")
+# Where a short second run's repair may be: the checks' own test scripts
+# are there. Nothing else: not the firmware, the Board, the design, a rule
+REPAIRED_IN = ("tools/",)
+# What says how the checks are made and run: a file here that names a
+# repaired script is never one that "only names it"
+RULES = ("Makefile", "mk/", ".github/")
 # In the first gate's folder once a second run was made from it, and in a
 # second run's own: there is no third
 SECOND_MADE = "second-run-made"
@@ -1395,11 +1399,11 @@ def loaders(tree, path):
 def repairs(tree, gated, reds, cause):
     """The files a short second run's tree differs in from the gated one,
     each with the red check it is of: {path: check}. Stop unless each is a
-    file changed in place, outside NEVER and RECHECKED, that one check's own
-    file in mk/checks names and no other file does (but the docs' table, the
-    file itself, and the ones the cause file says only name it; a file that
-    loads it, loaders, is never one of those); that check was red; and each
-    red check has one"""
+    file changed in place, in REPAIRED_IN and not one RECHECKED lists, that
+    one check's own file in mk/checks names and no other file does (but the
+    docs' table, the file itself, and the ones the cause file says only name
+    it; a file that loads it, loaders, and a file of RULES are never one of
+    those); that check was red; and each red check has one"""
     now = git("rev-parse", "HEAD^{tree}", cwd=tree).stdout.strip()
     if git("status", "--porcelain", "--untracked-files=no", cwd=tree).stdout.strip():
         raise Stop("the tree has changes that are not committed: a second run is of a tree with a name")
@@ -1414,14 +1418,16 @@ def repairs(tree, gated, reds, cause):
     for how, path in rows:
         if how != "M":
             raise Stop("%s is %s, not changed in place: the whole gate" % (path, {"A": "new", "D": "gone"}.get(how, how)))
-        if path.startswith(NEVER) or path in NEVER:
-            raise Stop("%s is no test script of one check (never %s): the whole gate" % (path, ", ".join(NEVER)))
+        if not path.startswith(REPAIRED_IN):
+            raise Stop("%s is no test script of one check (a repair is under %s, nowhere else): the whole gate"
+                       % (path, ", ".join(REPAIRED_IN)))
         if any(is_at(path, at) for at in RECHECKED):
             raise Stop("%s is a file RECHECKED lists: the whole gate" % path)
         named = git("grep", "-l", "-F", "-e", Path(path).name, cwd=tree, check=False).stdout.split("\n")
         named = [f for f in named if f and f not in (path, "docs/building.md")]
         checks = [Path(f).stem for f in named if f.startswith("mk/checks/") and f.endswith(".mk")]
         other = [f for f in named if not f.startswith("mk/checks/") and ONLY_NAMES + f not in said]
+        rules = [f for f in named if not f.startswith("mk/checks/") and (f.startswith(RULES) or f in RULES)]
         if len(checks) != 1:
             raise Stop("%s is %s: a repair is in one check's own test script: the whole gate" % (
                 path, "named by %s" % some(checks) if checks else "named by no check's file in mk/checks"))
@@ -1429,6 +1435,9 @@ def repairs(tree, gated, reds, cause):
         if loads:
             raise Stop("%s is loaded by %s (an import, or a line that runs it): it is no check's own. The whole gate"
                        % (path, some(loads)))
+        if rules:
+            raise Stop("%s is named by %s, which says how the checks are made and run: nobody's word makes that "
+                       "a file that only names it. The whole gate" % (path, some(rules)))
         if other:
             raise Stop("%s is named by %s too. A file more than one program loads is no check's own: the whole "
                        "gate. If each only names it (a comment, a row), say so in %s, a line each: \"%s%s\"" % (
@@ -1443,10 +1452,23 @@ def repairs(tree, gated, reds, cause):
     return owner
 
 
+def reading(tree, paths):
+    """The checks of the tree that read one of these paths, by what make
+    says each goes through (the tree's own tools/checkdeps.py), and the
+    ones RECHECKED keeps for the whole tree: a repaired script is a file
+    of the tree, and these look at every file"""
+    spec = importlib.util.spec_from_file_location("checkdeps_of_tree", Path(tree) / "tools/checkdeps.py")
+    deps = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(deps)
+    return sorted(set(deps.touched(deps.all_checks(), list(paths))) | set(readers()))
+
+
 def second_run(tree, tmp, name, docker, first, cause, same=None):
     """The short second run of a gate that was red in a check's own test
-    script: the repaired checks run, whole, in both halves, and every other
-    check stands on its green line in the first gate's logs. Each part's
+    script: the repaired checks run, whole, in both halves, with every
+    check that reads a repaired file and the ones that look at the whole
+    tree (reading), and every other check stands on its green line in the
+    first gate's logs. Each part's
     (what, ok, s, log), as gate's.
 
     first: the first gate's folder (make-check.log, linux.log), read only.
@@ -1468,7 +1490,7 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
     RECHECKED's files is not made again and not taken over: the parts say
     nothing of it, so the record is no kept gate and a main that moves
     while the PRs merge stops the merges.
-    Never a change in NEVER, never a red from a time limit or a loaded
+    Never a change outside REPAIRED_IN, never a red from a time limit or a loaded
     computer (that is a condition, not a cause: no repair), never from a
     gate that went on or was a second run itself, never twice from one
     gate, never in a release's gate. A red here: the cause first, then the
@@ -1482,13 +1504,17 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
     logs = {"macOS": first / "make-check.log"}
     if docker:
         logs["Ubuntu"] = first / "linux.log"
+    elif (first / "linux.log").exists():
+        raise Stop("the first gate had a Linux half (%s), and this run has none (--no-docker): a second run is of "
+                   "the halves the first had" % (first / "linux.log"))
     gone = [str(f) for f in logs.values() if not f.is_file()]
     if gone:
         raise Stop("the first gate's log is not there: %s" % some(gone))
     for mark, why in ((SECOND_MADE, "a second run was made from this gate already"),
-                      (SECOND, "the gate in it is a second run itself")):
+                      (SECOND, "the gate in it is a second run itself"),
+                      (WENT_ON_MADE, "a gate went on from this one")):
         if (first / mark).exists():
-            raise Stop("%s (%s): there is no third run. The cause first, then the whole gate" % (why, first / mark))
+            raise Stop("%s (%s): no other run rests on it. The cause first, then the whole gate" % (why, first / mark))
     if any(WENT_ON.search(f.read_text(errors="replace")) for f in logs.values()):
         raise Stop("the first gate went on from another: its checks are in two logs. The whole gate")
     try:
@@ -1529,6 +1555,10 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
         bad = [b for b in failed_itself(logs["Ubuntu"], set()) if b.startswith("the ")]
         if bad:
             raise Stop("%s failed in the first gate: the whole gate" % some(bad))
+        ended = set(logs["Ubuntu"].read_text(errors="replace").splitlines())
+        unsaid = [job for job, _ in ci_commands(tree) if job != "check-linux" and JOB_ENDED % (job, 0) not in ended]
+        if unsaid:
+            raise Stop("the first gate's log does not say that the %s job ended with 0: the whole gate" % some(unsaid))
         if unlisted_reads(logs["Ubuntu"]) != []:
             raise Stop("the first gate's look at who read the files RECHECKED lists was not whole: the whole gate")
         said = {"Linux": shots_said(logs["Ubuntu"]),
@@ -1557,12 +1587,14 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
     (first / SECOND_MADE).write_text("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M"), tmp))
     (Path(tmp) / SECOND).write_text("%s\n" % first)
 
-    again = sorted(set(owner.values()), key=every.index)
+    beside = [c for c in reading(tree, owner) if c in every and c not in owner.values()]
+    again = sorted(set(owner.values()) | set(beside), key=every.index)
     files = ", ".join("%s (%s)" % (p, c) for p, c in sorted(owner.items()))
     sha = hashlib.sha256(proof_said.encode()).hexdigest()
     print("merge train: a short second run: the gated tree %s with %s repaired; the cause of each red in %s "
-          "(sha256 %s), a person's proof; %s run again, whole, the other %d checks stand on the first gate's logs in %s"
-          % (gated[:12], files, cause, sha[:16], " ".join(again), len(every) - len(again), first), flush=True)
+          "(sha256 %s), a person's proof; %s run again, whole (%d of them read a repaired file or the whole "
+          "tree), the other %d checks stand on the first gate's logs in %s"
+          % (gated[:12], files, cause, sha[:16], " ".join(again), len(beside), len(every) - len(again), first), flush=True)
     parts.append(("a short second run on the gate in %s: %s repaired; each red's cause in %s (sha256 %s)" % (
         first, files, cause, sha[:16]), True, 0.0, None))
     slot = take_slot(name, "a short second run: " + " ".join(again))
@@ -1785,9 +1817,9 @@ def release_sets(script):
 
 
 def short_gate(rec):
-    """Whether a kept gate went on from another:
-    a release does not rest on it"""
-    return any("went_on" in p for p in rec.get("parts") or [])
+    """Whether a kept gate went on from another or was a short second run:
+    a release rests on neither"""
+    return any("went_on" in p or "second_run" in p for p in rec.get("parts") or [])
 
 
 def passed_before(tree_sha, docker=True):
@@ -2202,7 +2234,7 @@ def main():
         (["--no-bisect"] if args.no_bisect else []) + ["--small", str(args.small), "--slot-wait",
                                                        "%g" % args.slot_wait, "--base", args.base]
     later = []
-    if args.merge and args.small > 0 and len(args.prs) > args.small and not args.go_on:
+    if args.merge and args.small > 0 and len(args.prs) > args.small and not (args.go_on or args.second_run):
         later = args.prs[args.small:]
         args.prs = args.prs[:args.small]
         print("merge train: %d PRs: this train %s, then %s" % (
