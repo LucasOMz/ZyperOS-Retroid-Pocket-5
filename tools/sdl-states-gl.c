@@ -24,7 +24,7 @@ static struct vao { int a[4][8]; const void *p[4]; float c[4][4]; int eb; } vao[
 static int blit_l, blit_s, rbo_red[NO_], rbo_w[NO_], fbo_at[NO_][6][4], sam[NO_][16];
 /* What a program sets and must find again */
 static struct { int i[GL_LAST_][4]; float f[GL_LAST_][4]; unsigned char on[GL_LAST_], mask[4]; int unit, tex[UNITS][2], sam[UNITS], ubo[UNITS][3]; } g;
-static int err, samples, full;           /* full: the driver has no memory for this many textures */
+static int err, samples, indexed, full; static GLuint query;           /* full: the driver has no memory for this many textures */
 static int kid(GLenum t) { return t == GL_TEXTURE_CUBE_MAP; }
 static void gen(int k, int n, GLuint *o) { int i, m = 1; for (i = 0; i < n; i++) { while (given[k][m]) m++; given[k][m] = 1; o[i] = m; } }
 /* GL's own rule: what is deleted is bound nowhere any more, but only the bound
@@ -105,11 +105,14 @@ GL void glDrawBuffers(GLsizei n, const GLenum *b) { (void)n; (void)b; }
 GL void glReadBuffer(GLenum b) { (void)b; }
 GL void glGetIntegerv(GLenum e, GLint *v) {
 	if (e == GL_MAJOR_VERSION) *v = 3; else if (e == GL_MINOR_VERSION) *v = 2; else if (e == GL_NUM_PROGRAM_BINARY_FORMATS) *v = 1; else if (e == GL_MAX_COLOR_ATTACHMENTS) *v = 4;
-	else if (e == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS || e == GL_MAX_UNIFORM_BUFFER_BINDINGS) *v = UNITS; else if (e == GL_MAX_VERTEX_ATTRIBS) *v = 4;
+	else if (e == GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS || e == GL_MAX_UNIFORM_BUFFER_BINDINGS || e == GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS) *v = UNITS; else if (e == GL_MAX_VERTEX_ATTRIBS) *v = 4;
 	else if (e == GL_ACTIVE_TEXTURE) *v = GL_TEXTURE0 + g.unit; else if (e == GL_TEXTURE_BINDING_2D) *v = g.tex[g.unit][0]; else if (e == GL_TEXTURE_BINDING_CUBE_MAP) *v = g.tex[g.unit][1];
 	else if (e == GL_SAMPLER_BINDING) *v = g.sam[g.unit]; else if (e == GL_ELEMENT_ARRAY_BUFFER_BINDING) *v = vao[g.i[GL_VERTEX_ARRAY_BINDING][0]].eb;
 	else if (e == GL_VIEWPORT || e == GL_SCISSOR_BOX) memcpy(v, g.i[e], 16); else *v = g.i[e][0]; }
-GL void glGetIntegeri_v(GLenum e, GLuint i, GLint *v) { (void)e; *v = g.ubo[i][0]; }
+GL void glGetIntegeri_v(GLenum e, GLuint i, GLint *v) { *v = e == GL_UNIFORM_BUFFER_BINDING ? g.ubo[i][0] : e == GL_SHADER_STORAGE_BUFFER_BINDING && i == 3 ? indexed : 0; }
+GL GLboolean glIsQuery(GLuint n) { return n && n == query; }
+GL GLboolean glIsTransformFeedback(GLuint n) { (void)n; return 0; }
+GL GLboolean glIsProgramPipeline(GLuint n) { (void)n; return 0; }
 GL void glGetInteger64i_v(GLenum e, GLuint i, GLint64 *v) { *v = g.ubo[i][e == GL_UNIFORM_BUFFER_START ? 1 : 2]; }
 GL void glGetFloatv(GLenum e, GLfloat *v) { int n = e == GL_COLOR_CLEAR_VALUE || e == GL_BLEND_COLOR ? 4 : e == GL_DEPTH_RANGE ? 2 : 1; memcpy(v, g.f[e], 4 * n); }
 GL void glGetBooleanv(GLenum e, GLboolean *v) { (void)e; memcpy(v, g.mask, 4); }
@@ -425,6 +428,8 @@ int main(void)
 	scene(); glDeleteProgram(2); refused("a deleted program that is the one in use");
 	scene(); g.i[GL_PROGRAM_PIPELINE_BINDING][0] = 1; refused("a program pipeline in use");
 	scene(); g.i[GL_SHADER_STORAGE_BUFFER_BINDING][0] = 1; refused("a storage buffer in use");
+	scene(); indexed = 1; refused("one at an index alone"); indexed = 0;
+	scene(); query = 9; refused("a query that the program holds"); query = 0;
 	scene(); full = 3; refused("a load that would run out of memory"); full = 0;
 	fresh(); held("no texture", 0);
 	fresh(); textures(700); for (i = 0; i < 300; i++) h[i] = 101 + i; glDeleteTextures(300, h); held("700 textures, 101 to 400 of them freed", 700);

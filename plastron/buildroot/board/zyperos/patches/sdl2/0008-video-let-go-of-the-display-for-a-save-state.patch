@@ -121,7 +121,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
  
 --- /dev/null
 +++ b/src/video/SDL_zygl.h
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,433 @@
 +/* The GL functions SDL_zyglstate.c and SDL_zystate.c call, found at run time
 + * (SDL_GL_GetProcAddress): SDL links no GL */
 +#ifndef SDL_zygl_h_
@@ -211,10 +211,13 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +    __typeof__(&glIsEnabled) IsEnabled;
 +    __typeof__(&glIsFramebuffer) IsFramebuffer;
 +    __typeof__(&glIsProgram) IsProgram;
++    __typeof__(&glIsProgramPipeline) IsProgramPipeline;
++    __typeof__(&glIsQuery) IsQuery;
 +    __typeof__(&glIsRenderbuffer) IsRenderbuffer;
 +    __typeof__(&glIsSampler) IsSampler;
 +    __typeof__(&glIsShader) IsShader;
 +    __typeof__(&glIsTexture) IsTexture;
++    __typeof__(&glIsTransformFeedback) IsTransformFeedback;
 +    __typeof__(&glIsVertexArray) IsVertexArray;
 +    __typeof__(&glLineWidth) LineWidth;
 +    __typeof__(&glLinkProgram) LinkProgram;
@@ -352,10 +355,13 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +    { "glIsEnabled", offsetof(struct zygl, IsEnabled) },
 +    { "glIsFramebuffer", offsetof(struct zygl, IsFramebuffer) },
 +    { "glIsProgram", offsetof(struct zygl, IsProgram) },
++    { "glIsProgramPipeline", offsetof(struct zygl, IsProgramPipeline) },
++    { "glIsQuery", offsetof(struct zygl, IsQuery) },
 +    { "glIsRenderbuffer", offsetof(struct zygl, IsRenderbuffer) },
 +    { "glIsSampler", offsetof(struct zygl, IsSampler) },
 +    { "glIsShader", offsetof(struct zygl, IsShader) },
 +    { "glIsTexture", offsetof(struct zygl, IsTexture) },
++    { "glIsTransformFeedback", offsetof(struct zygl, IsTransformFeedback) },
 +    { "glIsVertexArray", offsetof(struct zygl, IsVertexArray) },
 +    { "glLineWidth", offsetof(struct zygl, LineWidth) },
 +    { "glLinkProgram", offsetof(struct zygl, LinkProgram) },
@@ -490,10 +496,13 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#define glIsEnabled zygl.IsEnabled
 +#define glIsFramebuffer zygl.IsFramebuffer
 +#define glIsProgram zygl.IsProgram
++#define glIsProgramPipeline zygl.IsProgramPipeline
++#define glIsQuery zygl.IsQuery
 +#define glIsRenderbuffer zygl.IsRenderbuffer
 +#define glIsSampler zygl.IsSampler
 +#define glIsShader zygl.IsShader
 +#define glIsTexture zygl.IsTexture
++#define glIsTransformFeedback zygl.IsTransformFeedback
 +#define glIsVertexArray zygl.IsVertexArray
 +#define glLineWidth zygl.LineWidth
 +#define glLinkProgram zygl.LinkProgram
@@ -548,7 +557,7 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +#endif
 --- /dev/null
 +++ b/src/video/SDL_zyglstate.c
-@@ -0,0 +1,520 @@
+@@ -0,0 +1,526 @@
 +#include "../SDL_internal.h"
 +#if SDL_VIDEO_DRIVER_KMSDRM && SDL_VIDEO_OPENGL_EGL
 +#pragma GCC diagnostic ignored "-Wdeclaration-after-statement"
@@ -967,15 +976,21 @@ stay off, and do what they did. An SDL without KMSDRM has none of the code.
 +
 +/* What is in use and has no place in the file. A program that was deleted while
 + * it is the current one lives only until another is used, and the save uses its
-+ * own. Asked first, before anything is bound. */
++ * own. Asked first, before anything is bound. Fences cannot be listed: one that
++ * the program still waits for is not known after a load. */
 +static bool alone(char *why, size_t n)
 +{
 +	static const struct { GLenum e; const char *what; } Q[] = { { GL_PROGRAM_PIPELINE_BINDING, "a program pipeline" }, { GL_TRANSFORM_FEEDBACK_ACTIVE, "transform feedback" }, { GL_TRANSFORM_FEEDBACK_BINDING, "transform feedback" },
 +		{ GL_SHADER_STORAGE_BUFFER_BINDING, "a storage buffer" }, { GL_ATOMIC_COUNTER_BUFFER_BINDING, "an atomic counter" }, { GL_DRAW_INDIRECT_BUFFER_BINDING, "an indirect draw" }, { GL_DISPATCH_INDIRECT_BUFFER_BINDING, "an indirect compute" } };
-+	int i, p = gi(GL_CURRENT_PROGRAM); GLint del = 0;
++	static const struct { GLenum max, e; const char *what; } X[] = { { GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS, GL_SHADER_STORAGE_BUFFER_BINDING, "a storage buffer" }, { GL_MAX_ATOMIC_COUNTER_BUFFER_BINDINGS, GL_ATOMIC_COUNTER_BUFFER_BINDING, "an atomic counter" } };
++	int i, k, p = gi(GL_CURRENT_PROGRAM); GLint del = 0, b;
 +	if (p) glGetProgramiv(p, GL_DELETE_STATUS, &del);
 +	if (del) NO("the program in use (%d) is a deleted one", p);
 +	for (i = 0; i < ARR(Q); i++) if (gi(Q[i].e)) NO("%s is in use", Q[i].what);
++	for (i = 0; i < ARR(X); i++) for (k = gi(X[i].max); k-- > 0; ) { b = 0; glGetIntegeri_v(X[i].e, k, &b); if (b) NO("%s is in use", X[i].what); }
++	/* one that is only held is lost too: its name would be nothing, or be given again */
++	for (k = NAMES; k > 0; k--) if (glIsQuery(k) || glIsTransformFeedback(k) || glIsProgramPipeline(k)) NO("a query, transform feedback or program pipeline (%d)", k);
++	clr();
 +	return true;
 +}
 +
