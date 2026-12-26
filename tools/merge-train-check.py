@@ -1806,7 +1806,7 @@ def second(tmp):
         bare = here / 'bare.txt'
         bare.write_text('check-own: red with the wait taken out, green with it back\n')
         refused('a file that names the script, and the cause file does not say it only names it',
-                'tools/own-check.sh is named by notes.txt too', why=bare)
+                'tools/own-check.sh is named by notes.txt, tools/named.py too', why=bare)
         bare.write_text('the test was wrong\nonly names it: notes.txt\n')
         refused('a cause file that does not name the red check', 'does not name check-own', why=bare)
         bare.write_text('\n')
@@ -1846,7 +1846,9 @@ def second(tmp):
                           if name == 'make-check.log' else text)
         got, ok, stop = run(elsewhere)
         check(not ok and stop is None and any("not the first gate's computer" in g for g in got),
-              f'second run: a first gate made on another computer fails it ({got}, {stop})')
+              f'second run: a first gate made on another computer fails it ({got}, {stop}; the first gate says '
+              f'{mt.run_said(elsewhere / "make-check.log").get("computer")!r}, this run '
+              f'{[mt.run_said(p[3]).get("computer") for p in last if len(p) > 3 and p[3]]})')
         refused('a pull request at another head', "not at the first gate's head, or not in this train: #7",
                 same=(train[0], {'7': 'i' * 40}))
         refused('another main', 'main is cccccccccccc', same=('c' * 40, train[1]))
