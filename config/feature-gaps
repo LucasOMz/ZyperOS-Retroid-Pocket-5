@@ -180,6 +180,7 @@ g350 | The last home first at a start | unbuilt | its first program is made for 
 r36splus | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 r36h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 rgb20s | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
+r36hpromax | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 r46h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 * | Saves before the battery cuts out | waiting | the battery's level alone turns it off until somebody measures how low its battery really goes // the voltage where it cuts out under load
 * | LED Lights | none | it has no lights that ZyperOS can set
