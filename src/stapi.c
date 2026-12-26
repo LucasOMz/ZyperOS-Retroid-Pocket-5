@@ -14,6 +14,7 @@
 #include "stapi.h"
 
 #define LOOK_MS 10   /* how often a wait that may be given up looks (stapi_do_until) */
+#define GAVE_UP (-2) /* the status then: sent, and its answer not waited for */
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0   /* a Mac's host build: SO_NOSIGPIPE below */
@@ -145,7 +146,13 @@ static char *req(const stapi *s, const char *method, const char *path, const cha
 			buf = nb;
 			cap = nc;
 		}
-		if (stop && !answer_there(fd, wait_ms, stop)) break;
+		if (stop && !answer_there(fd, wait_ms, stop)) {
+			if (n || !stop()) break;
+			close(fd);
+			free(buf);
+			if (status) *status = GAVE_UP;
+			return NULL;
+		}
 		r = recv(fd, buf + n, cap - n - 1, 0);
 		if (r < 0 && errno == EINTR) continue;
 		if (r <= 0) break;
@@ -184,7 +191,7 @@ bool stapi_do_until(const stapi *s, const char *method, const char *path, bool (
 	int st;
 
 	free(req(s, method, path, NULL, &st, STAPI_WAIT_MS, stop));
-	return st >= 200 && st < 300;
+	return st == GAVE_UP || (st >= 200 && st < 300);
 }
 
 bool stapi_do(const stapi *s, const char *method, const char *path, const char *body)

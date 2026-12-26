@@ -2130,15 +2130,15 @@ static bool scan_ask(const char *id)
 {
 	char path[256];
 	stapi api;
-	bool ok, asks;
+	bool ok;
 
 	if (!can_ask() || !rpath(path, sizeof path, "/rest/db/scan?folder=", id, NULL, NULL)) return false;
 	api = g.api;
 	UNLOCK();
 	ok = stapi_do_until(&api, "POST", path, start_asks_now);
 	LOCK();
-	if ((asks = start_asks())) fetch_read();
-	return ok || asks;
+	if (start_asks()) fetch_read();
+	return ok;
 }
 
 /* Sync Now (syncd_sync_now), on Sync's thread. Every paired device that is
