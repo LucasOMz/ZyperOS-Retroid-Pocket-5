@@ -24,6 +24,7 @@ static int checked_no_replace(int from_dir, const char *from, int to_dir, const 
  * play it: a Mac does not hold an appending write to one) */
 static int short_line(int fd, const char *fmt, const char *line);
 #define dprintf(fd, fmt, line) short_line(fd, fmt, line)
+#include <dirent.h>
 #include "../src/safemove.h"
 
 static const char *g_shut;   /* a name the card does not open */
@@ -64,12 +65,22 @@ static int checked_openat(int dir, const char *name, int flags, ...)
 	return openat(dir, name, flags, mode);
 }
 
+/* The folders read, each counted */
+static int g_reads;
+static DIR *counted_fdopendir(int fd)
+{
+	g_reads++;
+	return fdopendir(fd);
+}
+
 /* card2io.c too, so that its renames ask the same fsync */
+#define fdopendir counted_fdopendir
 #define openat checked_openat
 #define fsync list_fsync
 #include "../src/card2io.c"
 #undef openat
 #undef fsync
+#undef fdopendir
 
 static struct { ino_t ino; bool moved, held; } g_log[16];
 static int g_n, g_fail, g_bad;
@@ -470,6 +481,40 @@ static void aparts(void)
 	twin("p/f/in/g", "p/f/in/.g.zyperos-kept", "game");
 	CHECK(!card2io_lift("p/f", "p") && gone("p/f/in/g") && gone("p/f/in/.g.zyperos-kept"));
 	CHECK(holds("p/.zyperos-twins/.1.zyperos-kept", "game") && holds("p/.zyperos-twins/.2.zyperos-kept", "game"));
+}
+
+/* A rename of many files cut after its last: every line's kept name follows,
+ * and their folder is read once, not once a line */
+static void once(void)
+{
+	char a[64], b[64], was[64], now[64];
+	struct stat st;
+	FILE *f;
+
+	CHECK(!mkdir("o", 0755));
+	card2io_recase_list("o/list");
+	f = fopen("o/list", "w");
+	CHECK(f != NULL);
+	if (!f) return;
+	for (int i = 0; i < 40; i++) {
+		snprintf(a, sizeof a, "o/new%02d", i);
+		snprintf(was, sizeof was, "o/.old%02d.zyperos-kept", i);
+		twin(a, was, "rom!");
+		CHECK(!stat(a, &st));
+		fprintf(f, "\to/old%02d\t%s\t%lld\t%lld\n", i, a, (long long)st.st_size, (long long)st.st_mtime);
+	}
+	CHECK(!fclose(f));
+	g_reads = 0;
+	card2io_recase_run();
+	CHECK(g_reads == 1);
+	for (int i = 0; i < 40; i++) {
+		snprintf(was, sizeof was, "o/.old%02d.zyperos-kept", i);
+		snprintf(now, sizeof now, "o/.new%02d.zyperos-kept", i);
+		snprintf(b, sizeof b, "o/new%02d", i);
+		CHECK(gone(was) && holds(now, "rom!") && holds(b, "rom!"));
+	}
+	CHECK(gone("o/list"));
+	card2io_recase_list(NULL);
 }
 
 /* The rename over a name that has moved aside fails: the old file goes back
@@ -1265,6 +1310,7 @@ int main(void)
 	drops();
 	recases();
 	aparts();
+	once();
 	backs();
 	follows();
 	tells();

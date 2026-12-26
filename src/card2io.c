@@ -13,6 +13,7 @@
 #include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -458,6 +459,81 @@ static void tell(const char *path, const char *name)
 		t_told(t_ctx, old);
 }
 
+/* The kept names of the folders a start's pass has read, so that the lines of
+ * one folder read it once (g_list). Each folder stays open: vfat and exFAT
+ * number one in use the same each time it is found. A kept name the pass makes
+ * is added; one that has gone is found gone when it is asked for */
+typedef struct { DIR *d; dev_t dev; ino_t ino; char **name; size_t n, cap; } kept_dir;
+static kept_dir g_read[16];
+static int g_nread;
+static bool g_passing;
+
+static void kept_forget(void)
+{
+	while (g_nread) {
+		kept_dir *k = &g_read[--g_nread];
+
+		while (k->n) free(k->name[--k->n]);
+		free(k->name);
+		closedir(k->d);
+	}
+}
+
+static bool kept_add(kept_dir *k, const char *name)
+{
+	if (k->n == k->cap) {
+		size_t cap = k->cap ? 2 * k->cap : 64;
+		char **p = realloc(k->name, cap * sizeof *p);
+
+		if (!p) return false;
+		k->name = p;
+		k->cap = cap;
+	}
+	return (k->name[k->n] = strdup(name)) && ++k->n;
+}
+
+/* The folder at `dir` among those read, or NULL */
+static kept_dir *kept_known(int dir)
+{
+	struct stat st;
+
+	if (!g_nread || fstat(dir, &st)) return NULL;
+	for (int i = 0; i < g_nread; i++)
+		if (g_read[i].dev == st.st_dev && g_read[i].ino == st.st_ino) return &g_read[i];
+	return NULL;
+}
+
+/* leftover_numbers, from the folder as this pass read it */
+static int numbers(int dir, const char *name, unsigned char *taken)
+{
+	kept_dir *k = g_passing ? kept_known(dir) : NULL;
+	char owner[NAME_MAX + 1];
+	struct dirent *e;
+	struct stat st;
+	int fd, err;
+
+	if (!k && g_passing && g_nread < (int)(sizeof g_read / sizeof g_read[0])) {
+		k = &g_read[g_nread];
+		memset(k, 0, sizeof *k);
+		fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		if (fd < 0) return -1;
+		if (fstat(fd, &st) || !(k->d = fdopendir(fd))) return done(fd, -1);
+		k->dev = st.st_dev;
+		k->ino = st.st_ino;
+		g_nread++;
+		while ((errno = 0, e = readdir(k->d)))
+			if (leftover_kept_of(e->d_name, owner, sizeof owner) && !kept_add(k, e->d_name)) break;
+		if ((err = errno)) {
+			kept_forget();
+			errno = err;
+			return -1;
+		}
+	}
+	if (!k) return leftover_numbers(dir, name, taken);
+	for (size_t i = 0; i < k->n; i++) leftover_mark(k->name[i], name, taken);
+	return 0;
+}
+
 /* The kept names of `from`'s own numbering (`numbered`: of the .<n> form) that
  * hold the file of that size and time, to kept names of `to`'s. False when one
  * could not go */
@@ -466,11 +542,12 @@ static bool kept_move(int fdir, const char *from, const char *path, bool numbere
 {
 	unsigned char taken[LEFTOVER_KEPT_MAX / 8 + 1] = { 0 };
 	char kept[NAME_MAX + 1], next[NAME_MAX + 1];
+	kept_dir *read;
 	struct stat k;
 	bool all = true;
 	int i, r;
 
-	if (leftover_numbers(fdir, numbered ? NULL : from, taken)) return false;
+	if (numbers(fdir, numbered ? NULL : from, taken)) return false;
 	for (i = 1; i <= LEFTOVER_KEPT_MAX; i++) {
 		if (!(taken[i / 8] & 1 << i % 8) ||
 		    !leftover_nth_name(kept, sizeof kept, numbered ? NULL : from, i)) continue;
@@ -483,6 +560,7 @@ static bool kept_move(int fdir, const char *from, const char *path, bool numbere
 		    (errno != ENAMETOOLONG || !leftover_free_name(tdir, NULL, next, sizeof next))) return false;
 		if ((r = safemove_new_at(fdir, kept, tdir, next)) == SAFEMOVE_NOT) return false;
 		tell(path, kept);
+		if ((read = kept_known(tdir)) && !kept_add(read, next)) kept_forget();
 		/* Moved and not written out: a cut could put it back */
 		if (r != SAFEMOVE_DONE) all = false;
 	}
@@ -509,7 +587,9 @@ static bool kept_follow(int fdir, const char *from, const char *path, int tdir, 
 		if ((r = one_file(fdir, from, tdir, to))) return r > 0;
 		/* Not on one data: the rename never ran */
 		if ((r = alike(fdir, from, tdir, to, (off_t)size)) <= 0) return !r;
-		if (leftover_spare_at(fdir, from, tdir, to) < 0) return false;
+		r = leftover_spare_at(fdir, from, tdir, to);
+		kept_forget();   /* a kept name this did not add */
+		if (r < 0) return false;
 	} else if (errno != ENOENT) return false;
 	/* A name short enough for the suffix has its own; one that is not, past
 	 * some number, the numbered form */
@@ -555,6 +635,7 @@ static bool recase_stays(const char *via, bool finish)
 	char folder[PATH_MAX], name[PATH_MAX], *slash;
 	size_t n = strlen(via), s = sizeof RECASE - 1;
 	struct stat st;
+	int err;
 
 	if (*via == '\t') return move_stays(via, finish);
 	if (strchr(via, '\t')) return back_stays(via, finish);
@@ -571,7 +652,9 @@ static bool recase_stays(const char *via, bool finish)
 	/* Taken: by a file made since, and both stay, or by the same data after a
 	 * cut inside one of the two renames. Then the second name is kept aside
 	 * (src/leftover.h). A folder's two cannot be told apart */
-	return card2io_spare(via, name) < 0;
+	err = card2io_spare(via, name);
+	kept_forget();   /* a kept name it may have made */
+	return err < 0;
 }
 
 /* The start's pass over the list; with `finish` false no name is given back,
@@ -587,6 +670,7 @@ static void list_read(bool finish, char *drop)
 	FILE *f;
 
 	if (!*g_recase || !(f = list_open(g_recase, O_RDWR, "r+"))) return;
+	g_passing = finish;
 	for (; fgets(line, sizeof line, f); at = next) {
 		size_t n = strlen(line);
 
@@ -600,6 +684,8 @@ static void list_read(bool finish, char *drop)
 		    pwrite(fileno(f), "", 1, at) == 1) marked = true;
 		else kept = next;
 	}
+	g_passing = false;
+	kept_forget();
 	unread = ferror(f);
 	if (!unread && kept) {
 		/* Only where something changed. A cut can take back a mark or the new
