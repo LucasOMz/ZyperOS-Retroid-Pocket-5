@@ -14,9 +14,9 @@ ends the sign-in, on the card too. At gone.example.com no phone comes, and a sto
 sign-in before it gone from the card. A server that begins with q. says no to
 the first sign-in by link, and gives one, for no phone, when asked again.
 
-MESH_FAKE_LOG is a file it writes what it was given to: its arguments, then
-each line, with the token's letters after the first left out, and "heard" when
-what it prints goes anywhere."""
+MESH_FAKE_LOG is a file it writes what it was given to: its number, its
+arguments, then each line, with the token's letters after the first left out,
+and "heard" when what it prints goes anywhere."""
 import json
 import os
 import socket
@@ -53,6 +53,7 @@ def keep(token):
 
 
 gone = no = False
+log("pid %d" % os.getpid())
 log("args " + " ".join(sys.argv[1:]))
 if not os.path.samestat(os.fstat(1), os.stat(os.devnull)):
     log("heard")

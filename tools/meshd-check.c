@@ -768,6 +768,12 @@ static void cut(bool power)
 		for (int i = 0; i < 200 && state_of(pid) != '?'; i++) usleep(10000);
 		snprintf(path, sizeof path, "%s/sock.pid", dir);
 		unlink(path);
+	} else if (pid) {
+		/* A launcher takes longer to come back than its program to start.
+		 * Until that is over Linux has no name for it: not ended then */
+		snprintf(path, sizeof path, "pid %ld\n", pid);
+		for (int i = 0; i < 200 && !logged(path); i++) usleep(10000);
+		OK(logged(path), "the program never ran");
 	}
 	meshd_init("Pixel 2", NULL);
 	good();
