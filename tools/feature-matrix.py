@@ -455,6 +455,7 @@ class Image:
             raise SystemExit(f"feature-matrix: {len(found)} flavors say DEVICE={image} "
                              "(plastron/buildroot/board/*/*.flavor)")
         self.board, facts = found[0]
+        self.facts = facts
         self.files = [BR / "configs" / facts["DEFCONFIG"]] + \
             [BR / "board" / f for f in facts.get("FRAGMENTS", "").split()]
         self.config, self.where = {}, {}
@@ -1051,6 +1052,14 @@ def watchdog(h):
     return yes() if h.img.on("BR2_PACKAGE_HWDOG") else no(h.img.why_off("BR2_PACKAGE_HWDOG", "hwdog"))
 
 
+def lz4_kernel(h):
+    """The kernel's file in the image is the compressed one: the form its
+    flavor adds beside the plain one, or the only one it has"""
+    if h.img.facts.get("SYSTEM_BOOT_LZ4") or "Image.lz4" in h.img.facts.get("SYSTEM_BOOT", "").split():
+        return yes()
+    return no("its flavor names no compressed kernel (`SYSTEM_BOOT_LZ4`)")
+
+
 def fast_start(h):
     if h.img.on("BR2_PACKAGE_ZYSTART"):
         return yes()
@@ -1514,6 +1523,13 @@ ROWS = [
         add="`hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node "
             "(step 4)",
         check="`make check-hwdog-devices`"),
+    row("Power and lights", "A kernel that starts sooner",
+        "Yes where its image carries the kernel compressed, about half as large: U-Boot reads it from the card in less "
+        "time",
+        lz4_kernel, [],
+        add="the kernel's `Image.lz4` in its image and its flavor, with a U-Boot that unpacks it at speed "
+            "(`docs/updates.md`, The kernel's form)",
+        check="`make check-plastron-flavors`"),
     row("Power and lights", "The last home first at a start",
         "Yes where its image carries zystart: after a normal power-off, the home as it was last is on the screen while "
         "the system still starts",
@@ -2298,6 +2314,7 @@ SITE = {
     "Equalizer over ports": ("Equalizer over ports", False),
     "Charge Limit": ("Charge Limit", False),
     "A full battery turns it off": ("Turns off when the battery is full", False),
+    "A kernel that starts sooner": None,
     "The last home first at a start": None,
     "Saves before the battery cuts out": ("Saves before the battery cuts out", False),
     "LED Lights": ("LED Lights", False),

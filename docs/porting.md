@@ -1064,6 +1064,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **LED Lights.** Add the profile's `side_lights`; plastron's `gauge` in its image, and its board's gauge file. Check: `make check-sidelights`, `make check-gauge`.
 - **LED Lights' Color.** Add `rgb_lights` and `light_zones`, or `one_light`; `FRAME_LEVELS` and `FRAME_ZONES` in its board's gauge file. Check: `make check-rgb-lights`, `make check-devices`.
 - **Hardware watchdog.** Add `hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node (step 4). Check: `make check-hwdog-devices`.
+- **A kernel that starts sooner.** Add the kernel's `Image.lz4` in its image and its flavor, with a U-Boot that unpacks it at speed (`docs/updates.md`, The kernel's form). Check: `make check-plastron-flavors`.
 - **The last home first at a start.** Add `zystart` in its board's own config, with a header of its power chip's and panel's facts (`package/zystart/src/r36s.h`). Check: `make check-zystart`.
 - **How long POWER is held to turn it on.** Add the profile's `pwron`, its power chip from `src/device/pwron_chips.h`. Check: `make check-pwron`, `make check-power-walk`.
 - **Safe power off from a freeze.** Add `-p` on hwdog's two inittab lines, under the time its power chip cuts the power at. Check: `make check-hwdog`.
