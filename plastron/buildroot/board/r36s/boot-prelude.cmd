@@ -7,6 +7,9 @@
 # a test card").
 setenv kernel_addr_r 0x02200000
 setenv zy_root /dev/mmcblk0p
+# When neither slot starts (board/zyperos/start-refused.cmd): off, as
+# board/px2/boot-prelude.cmd says
+setenv zy_off 'mw.l ff18001c 7f; mw.l ff180000 9; echo boot: off; mw.l ff180100 21f440; mw.l ff180000 1; mw.l ff180010 3; md.l ff18001c 1; md.l ff18001c 1; md.l ff18001c 1; mw.l ff180000 11'
 setenv zy_dtb rk3326-gameconsole-r36s-zyperos.dtb
 # ROCKNIX's way for the R36S's other panels: an overlay on the boot
 # partition, applied over the device tree when it is there
@@ -28,7 +31,7 @@ setenv zy_args "rootfstype=squashfs ro rootwait console=ttyS2,1500000 console=tt
 # emptied first, so only a line on the card names a handheld.
 setenv zy_handheld
 # zy_board_id, the board ZyperOS Installer made the card for, is the card's
-# alone too (boot-slots.cmd passes it on for MENU > About > Report a Bug,
+# alone too (boot-slots.cmd passes it on for MENU > Help > Report a Bug,
 # and zy_own_board below reads it)
 setenv zy_board_id
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /r36s-boot.txt; then
@@ -181,6 +184,9 @@ if test "${zy_clone}" = "ssp4"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
 fi
 if test "${zy_clone}" = "ss2548"; then
+	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
+fi
+if test "${zy_clone}" = "ssv06"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
 fi
 # And a Y3506's USB port follows its ID pin (zyusbrole=pin, package/usbrole),

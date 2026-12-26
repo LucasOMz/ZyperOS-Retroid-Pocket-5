@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_REPORT_SCREEN_H
 #define ZYPEROS_REPORT_SCREEN_H
 
-/* MENU > About > Report a Bug (DESIGN.md 11.84): a screen with one job, a
+/* MENU > Help > Report a Bug (DESIGN.md 11.84): a screen with one job, a
  * QR code a phone scans to open the Board's bug form filled in with what
  * About already shows (src/reportlink.h), as large as the panel allows on
  * the smallest screen ZyperOS runs on (src/reportpanel.h).
@@ -24,7 +24,7 @@
  * hour from one network) says so: "Too many reports. Try again later."
  *
  * Where they cannot go (no radio, Not Now, no network joined), the same pack
- * is saved on the card, zyperos-logs.tar.gz in its top folder, and the line
+ * is saved on the card, zyperos-logs.tar.gz in ZyperOS/logs, and the line
  * says so (src/reportsend.h's reportsend_save). X then turns Wi-Fi on, or on
  * a handheld with no radio opens USB File Transfer, whose page sends the
  * pack through the computer and opens the same form (src/hare.c's
@@ -39,7 +39,7 @@
 #include "menumotion.h"
 
 void report_screen(app *a);
-/* MENU > About > Suggest an Idea (DESIGN.md 11.86): the same screen, its
+/* MENU > Help > Suggest an Idea (DESIGN.md 11.86): the same screen, its
  * name Suggest an Idea, "Scan it: the Board opens on an idea.", the code
  * the Board's form on an idea (&k=i), with no restart code; no logs, no
  * What It Sends, B alone */

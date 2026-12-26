@@ -320,10 +320,10 @@ function cardDevice(c) {
 const channel = (h) => (h.test ? "Test" : "Stable");
 const driveKey = (h) => h.device + " " + channel(h);
 
-// A card that can be chosen: not locked, and no handheld's Flash Drive but
-// one that can take an update
+// A card that can be chosen: not locked, not a fixed disk, and no handheld's
+// Flash Drive but one that can take an update
 function choosable(c) {
-	return !c.locked && (!c.flash_drive || updatable(c));
+	return !c.locked && !c.fixed && (!c.flash_drive || updatable(c));
 }
 
 // One line for a card's row: what is on it, and the reader it is in
@@ -334,6 +334,7 @@ function describe(c) {
 	if (c.flash_drive)
 		return ["ZyperOS " + c.handheld.version + " for " + DEVICE[c.handheld.device] + " · its Flash Drive · "
 			+ channel(c.handheld) + " channel", false];
+	if (c.fixed) return ["Looks like a fixed disk, as a hard drive is, so it is never written. If it is your card, try another card reader.", true];
 	if (c.locked) return ["Locked: slide the switch on its side up", true];
 	if (c.device) {
 		const os = c.os || "ZyperOS";
@@ -586,13 +587,14 @@ function problem(step, card) {
 		return state.device ? null : { text: "Choose the handheld." };
 	case "card":
 		if (!card && state.cardId) return { text: "The card isn't there anymore. Put it back in, or choose another.", warn: true };
-		if (!state.cards.length) return { text: state.listed ? "Put a card in this computer." : "Looking for cards." };
+		if (state.cards.every((c) => c.fixed)) return { text: state.listed ? "Put a card in this computer." : "Looking for cards." };
 		// A handheld's Flash Drive and no card that can be chosen: the card
 		// itself has to go in a reader
 		if (!card && !state.cards.some(choosable) && state.cards.some((c) => c.flash_drive))
 			return { text: "Put the card in a card reader." };
 		if (!card) return { text: "Choose the card." };
 		if (card.flash_drive && !updatable(card)) return { text: card.handheld ? card.handheld.off : FLASH_DRIVE, warn: true };
+		if (card.fixed) return { text: "This looks like a fixed disk, not a card. Choose another.", warn: true };
 		if (card.locked) return { text: "This card is locked: slide the switch on its side up.", warn: true };
 		return null;
 	case "action":
@@ -856,7 +858,8 @@ if (document.fonts) document.fonts.ready.then(fitTrack);
 function renderDevice(card) {
 	setOn("device", state.device);
 	if (state.step !== "device") return;
-	const only = state.cards.length === 1 ? state.cards[0] : card;
+	const cards = state.cards.filter((c) => !c.fixed);
+	const only = cards.length === 1 ? cards[0] : card;
 	if (only && only.device && !state.deviceByHand && only.device === state.device)
 		$("step-sub").textContent = "Your card has " + (only.os || "ZyperOS") + " for " + THE[only.device] + ".";
 	else if (updatable(only) && !state.deviceByHand && only.handheld.device === state.device)
@@ -1346,11 +1349,13 @@ async function refresh() {
 	if (state.screen !== "main") return;
 	const before = state.cardId;
 	state.cards = cards;
-	// Up to the Card step, the only card is chosen; with several, none until
-	// one is clicked. Past it, the card chosen stays chosen while it is out,
+	const [only, more] = cards.filter((c) => !c.fixed);
+	// Up to the Card step, the only card is chosen, unless it is a large disk
+	// with no ZyperOS on it, which may be no card; with several, none until one
+	// is clicked. Past it, the card chosen stays chosen while it is out,
 	// and nothing else is chosen in its place
-	if (!cards.some((c) => c.id === state.cardId) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
-		state.cardId = cards.length === 1 && choosable(cards[0]) ? cards[0].id : null;
+	if (!cards.some((c) => c.id === state.cardId && !c.fixed) && FLOW.indexOf(state.step) <= FLOW.indexOf("card"))
+		state.cardId = only && choosable(only) && (cardDevice(only) || only.size_bytes <= LARGE) && !more ? only.id : null;
 	if (state.cardId !== before) cardChanged(); else render();
 }
 
@@ -2222,7 +2227,7 @@ function demo() {
 		{"id": "rgb20s", "name": "Powkiddy RGB20S", "group": "common", "panel": "rgb20s", "parts": "rgb20s"},
 		{"id": "hl-r36h-v20", "name": "HL-R36H-V20", "group": "common", "panel": "4", "handheld": "r36h"},
 		{"id": "hl-r36h-v21", "name": "HL-R36H-V21", "group": "common", "panel": "4v22", "handheld": "r36h"},
-		{"id": "hl-r45h-v22", "name": "HL-R45H-V22 (R36H Pro Max)", "group": "common", "panel": "r45hv22", "handheld": "r46h", "parts": "r45hv22"},
+		{"id": "hl-r45h-v22", "name": "HL-R45H-V22 (R36H Pro Max)", "group": "common", "panel": "r45hv22", "handheld": "r36hpromax", "parts": "r45hv22"},
 		{"id": "hl-r46h-v20", "name": "HL-R46H-V20", "group": "common", "panel": "r46h", "handheld": "r46h", "parts": "r46h"},
 		{"id": "hl-r46h-v22", "name": "HL-R46H-V22", "group": "common", "panel": "r46hv22", "handheld": "r46h", "parts": "r46hv22"},
 		{"id": "y02", "name": "R36S-Y02", "group": "other", "panel": "0"},
@@ -2242,12 +2247,14 @@ function demo() {
 		{"id": "k36p4", "name": "K36 · Panel 4", "group": "clone", "panel": null, "clone": "k36p4"},
 		{"id": "ultrav1", "name": "R36 Ultra · V1", "group": "clone", "panel": null, "clone": "ultrav1"},
 		{"id": "ultrav2", "name": "R36 Ultra · V2", "group": "clone", "panel": null, "clone": "ultrav2"},
+		{"id": "ultrax", "name": "R36 Ultra X", "group": "clone", "panel": null, "clone": "ultrax"},
 		{"id": "ss2551", "name": "Y3506_V05_20251215 · 2551 (Panel 3)", "group": "clone", "panel": null, "clone": "ss2551"},
 		{"id": "ss2601", "name": "Y3506_V05_20251215 · 2601 (Panel 5)", "group": "clone", "panel": null, "clone": "ss2601"},
 		{"id": "ssp1", "name": "Y3506 · Panel 1", "group": "clone", "panel": null, "clone": "ssp1"},
 		{"id": "ssp2", "name": "Y3506 · Panel 2", "group": "clone", "panel": null, "clone": "ssp2"},
 		{"id": "ssp4", "name": "Y3506 · Panel 4", "group": "clone", "panel": null, "clone": "ssp4"},
 		{"id": "ss2548", "name": "Y3506_V04_20250529 · 2548 (Panel 2)", "group": "clone", "panel": null, "clone": "ss2548"},
+		{"id": "ssv06", "name": "Y3506_V06_20260120 (Panel 2)", "group": "clone", "panel": null, "clone": "ssv06"},
 		{"id": "panel-0", "name": "Panel 0", "group": "panel", "panel": "0"},
 		{"id": "panel-1", "name": "Panel 1", "group": "panel", "panel": "1"},
 		{"id": "panel-2", "name": "Panel 2", "group": "panel", "panel": "2"},

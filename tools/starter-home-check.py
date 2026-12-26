@@ -4,7 +4,7 @@
 
     make check-starter-home
 
-DESIGN.md 11.88. The real host launcher in desk mode's dummy window, on a
+DESIGN.md 11.97. The real host launcher in desk mode's dummy window, on a
 card of three consoles, played with keys; where the home's cursor is comes
 from desk's `state`:
 
