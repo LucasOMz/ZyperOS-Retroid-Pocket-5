@@ -1617,9 +1617,23 @@ def jobs_order():
         mt.ci_commands = old
 
 
+def draws():
+    """A gate takes no kept pass of the language pictures: the train says so
+    to its own checks and to each container it starts"""
+    text = Path(mt.__file__).read_text()
+    runs = text.count('"docker", "run"')
+    check(mt.SHOTS_KEPT_OFF == 'ZYPEROS_SHOTS_CACHE=0' and runs and text.count('"-e", SHOTS_KEPT_OFF') == runs,
+          f'kept pictures: every container a gate starts is told to draw ({runs} docker runs)')
+    check('os.environ.update([SHOTS_KEPT_OFF.split("=")])' in text.split('\ndef main():\n')[1][:400],
+          'kept pictures: the train tells its own checks to draw, before anything else')
+    release = (ROOT / 'tools' / 'release.sh').read_text()
+    check('\nexport ZYPEROS_SHOTS_CACHE=0\n' in release, "kept pictures: a release's script says it too")
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mergetrain-'))
     try:
+        draws()
         jobs_order()
         said(tmp)
         counted(tmp)
