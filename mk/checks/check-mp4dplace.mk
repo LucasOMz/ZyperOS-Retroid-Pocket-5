@@ -8,7 +8,7 @@ check-mp4dplace: build-native/mp4dplace-check
 	@./build-native/mp4dplace-check
 
 build-native/mp4dplace-check: tools/mp4dplace-check.c src/mp4d/mp4d.c src/mp4d/dec.h src/mp4d/pcm.h src/mp4d/vid.h \
-                              src/mp4d/index.h src/eqdsp.c src/eqdsp.h FORCE
+                              src/mp4d/index.h src/eqdsp.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/mp4dplace-check.c src/eqdsp.c -lm -lpthread
+	      -o $@ tools/mp4dplace-check.c -lm -lpthread

@@ -2807,6 +2807,11 @@ row for them, and one with no music at all opens on their shelf as before).
   games - in a horizontal row, with Up/Down jumping from one initial to the
   next. Audiobooks and Videos open the same shelf on theirs.
 - **Songs** is every song on the card by title.
+- **A cover** is the picture in the album's songs, or a `cover.jpg`,
+  `folder.jpg` or `.png` in its folder. A picture up to 4096 pixels on a side
+  is shown: a JPEG or a PNG, and also a GIF, a BMP or a WebP saved under one
+  of those names. For a larger one, or a picture of another kind, MP4 draws
+  the album's cover itself, as it does for an album with none.
 - **An album** opens its page: the cover, the year, how long it plays, and its
   songs in the order they play, each with its number and its length. A on a
   song plays the album from there and opens Now Playing; on the song already
@@ -2823,7 +2828,8 @@ row's end.
 A playlist is a file: `Music/Playlists/<name>.m3u8`, a song a line, the way
 music programs on a computer write them. Copy your own playlists there with
 File Transfer and they show under Playlists (an `.m3u` is read too); the
-ones made on the handheld open on a computer. The favorites are
+ones made on the handheld open on a computer. A change made on the handheld
+keeps what else your music program wrote in the file. The favorites are
 `Favorites.m3u8` in the same folder.
 
 The titles, numbers, lengths and years come from the songs' tags. MP4 reads

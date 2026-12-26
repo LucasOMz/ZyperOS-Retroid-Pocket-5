@@ -45,7 +45,8 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 }
 int dec_read(dec *d, int16_t *buf, int max)
 {
-	if (d->broken || d->at >= d->len) return 0;
+	if (d->broken) return -1;
+	if (d->at >= d->len) return 0;
 	memset(buf, 0, (size_t)max * DEC_CHANNELS * sizeof *buf);
 	d->at += STEP;
 	d->gave = true;
@@ -53,11 +54,6 @@ int dec_read(dec *d, int16_t *buf, int max)
 	return max;
 }
 bool dec_gave(const dec *d) { return d->gave; }
-bool dec_broke(const dec *d, char *why, size_t n)
-{
-	if (d->broken && n) snprintf(why, n, "Input/output error");
-	return d->broken;
-}
 double dec_pos(const dec *d) { return d->at; }
 double dec_len(const dec *d) { return d->len; }
 bool dec_video(const dec *d, int *w, int *h) { (void)d; *w = 640; *h = 360; return true; }
@@ -100,7 +96,7 @@ int cover_extract(const char *path, const char *base, char *out, size_t n) { (vo
 int tags_folder_artist(const char *dir, char *out, size_t n) { (void)dir; (void)out; (void)n; return 0; }
 double tags_folder_length(const char *dir) { (void)dir; return 0; }
 int tags_lyrics_to(const char *path, const char *file) { (void)path; (void)file; return 0; }
-void index_start(const char *card, void (*w)(void)) { (void)card; (void)w; }
+void index_start(const char *card, unsigned asker, void (*w)(void)) { (void)card; (void)asker; (void)w; }
 void index_stop(void) {}
 bool index_take(index_status *st, bool all) { (void)st; (void)all; return false; }
 
@@ -181,7 +177,7 @@ int main(void)
 	begin("100", 5000, false);
 	ends("a place past its end: from its start, once", "END", "5000 0", 100);
 	begin("0", 5000, false);
-	ends("a file with nothing in it is not opened for ever", "END", "5000 0", 0);
+	ends("a file with nothing in it does not open for ever: it cannot be played", "ERROR", "5000 0", 0);
 	begin("broken", 5000, false);
 	ends("a card that cannot be read is an error, not a start over", "ERROR", "5000", 0);
 

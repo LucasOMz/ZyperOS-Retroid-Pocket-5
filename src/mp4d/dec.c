@@ -38,6 +38,7 @@
 	"aformat=sample_fmts=s16:channel_layouts=stereo"
 
 struct dec {
+	int              read_err;  /* the card would not give the rest of the file (feed) */
 	int              ever;      /* a sample was given since it was opened */
 	AVFormatContext *fmt;
 	AVCodecContext  *cc;
@@ -60,7 +61,6 @@ struct dec {
 	int              silent;
 	double           len;
 	int              vw, vh;     /* the picture's size, 0 with none */
-	int              broke;      /* why the file could not be read on, 0 it could */
 };
 
 /* A stream worth watching: a cover carried as a one-frame video does not
@@ -217,9 +217,13 @@ static int feed(dec *d)
 		/* The decoder wants a packet. */
 		r = av_read_frame(d->fmt, d->pkt);
 		if (r < 0) {
-			/* Demuxers say the end for a file that cannot be read
-			 * on as well; the input keeps which it was */
-			if (d->fmt->pb && d->fmt->pb->error < 0 && d->fmt->pb->error != AVERROR_EOF) d->broke = d->fmt->pb->error;
+			/* The file's end, or a read the card refused: not the same.
+			 * Both ended the song before, so a bad place on the card in
+			 * the middle of a book was the book's end, and the book was
+			 * marked finished. What is decoded plays out either way, and
+			 * dec_read then says which it was. */
+			if (r != AVERROR_EOF) d->read_err = r;
+			else if (d->fmt->pb && d->fmt->pb->error) d->read_err = d->fmt->pb->error;
 			avcodec_send_packet(d->cc, NULL);      /* flush, then drain above */
 			continue;
 		}
@@ -264,7 +268,12 @@ int dec_read(dec *d, int16_t *buf, int max)
 			int r = av_buffersink_get_frame(d->sink, d->out);
 
 			if (r >= 0) { d->out_have = 1; d->out_off = 0; continue; }
-			if (r == AVERROR_EOF) break;
+			/* The end of what there is: the file's end, or where the card
+			 * stopped giving it, which is a failure once the rest is out */
+			if (r == AVERROR_EOF) {
+				if (d->read_err && !got) return -1;
+				break;
+			}
 			if (r != AVERROR(EAGAIN)) return got ? got : -1;
 		}
 		{
@@ -283,13 +292,6 @@ int dec_read(dec *d, int16_t *buf, int max)
 bool dec_gave(const dec *d)
 {
 	return d->ever != 0;
-}
-
-bool dec_broke(const dec *d, char *why, size_t n)
-{
-	if (!d || !d->broke) return false;
-	if (n) av_strerror(d->broke, why, n);
-	return true;
 }
 
 int dec_sound(const dec *d) { return d && !d->silent ? d->si : -1; }
