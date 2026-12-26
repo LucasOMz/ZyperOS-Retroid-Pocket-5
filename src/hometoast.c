@@ -236,6 +236,18 @@ void hometoast_lay(SDL_Renderer *r, const notice *n, float alpha, int foot)
 #define LIVE_GONE_MS 100
 static struct { int x0, x1; float k; Uint32 at; } g_live_over;
 
+int hometoast_shot_ms = -1;
+
+/* A shot's toast: at rest as it is drawn, or as it is that long after it came */
+static bool shot_life(float *k, float *rise)
+{
+	*k = 1.0f;
+	*rise = 0.0f;
+	if (hometoast_shot_ms < 0) return true;
+	songpop_show(&g_life, NULL, NULL, first_hold(), 0);
+	return songpop_at(&g_life, (unsigned)hometoast_shot_ms, k, rise);
+}
+
 float hometoast_over_bar(int *x0, int *x1)
 {
 	const Uint32 now = plat_now_ms();
@@ -244,9 +256,9 @@ float hometoast_over_bar(int *x0, int *x1)
 	if (g_n) {
 		SDL_FRect at;
 
-		/* A shot's is at rest as it is drawn */
-		if (!g_said) k = shot_st.shot ? 1.0f : 0.0f;
-		else if (!songpop_at(&g_life, now, &k, &rise)) k = 0.0f;
+		if (!g_said) {
+			if (!shot_st.shot || !shot_life(&k, &rise)) k = 0.0f;
+		} else if (!songpop_at(&g_life, now, &k, &rise)) k = 0.0f;
 		if (k <= 0.0f || !px_make()) return 0.0f;
 		at = stands(&g_first, 0.0f);
 		/* Under the level bar it is under the clock's row too */
@@ -359,7 +371,9 @@ void hometoast_draw(SDL_Renderer *r)
 
 void hometoast_shot(SDL_Renderer *r)
 {
+	float k, rise;
+
 	if (!g_n) return;
-	draw_first(r, 1.0f, 0.0f);
+	if (shot_life(&k, &rise)) draw_first(r, k, rise);
 	first_gone();
 }

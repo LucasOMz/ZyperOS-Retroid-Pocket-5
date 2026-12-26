@@ -82,7 +82,9 @@ float hometoast_over_bar(int *x0, int *x1);
  * is held (ui_pingpong_reach) */
 int hometoast_over(const char *news, const char *detail, int stand_w);
 
-/* For the host's pictures: the first one waiting, at rest, and it is gone */
+/* For the host's pictures: the first one waiting, at rest or as it is
+ * --toast-ms after it came, and it is gone */
+extern int hometoast_shot_ms;    /* -1 at rest */
 void hometoast_shot(SDL_Renderer *r);
 
 #endif
