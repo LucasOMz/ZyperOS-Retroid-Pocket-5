@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The free games of a new card: see starter.h. */
 #include "starter.h"
+#include "safemove.h"
 #include "cableid.h"
 
 #include <fcntl.h>
@@ -132,7 +133,7 @@ static bool list_change(const char *path, const char *folder, const char *file, 
 	fclose(in);
 	ok = !fflush(out) && !fsync(fileno(out));
 	ok = !fclose(out) && ok;
-	if (found && ok && rename(tmp, path) == 0) return true;
+	if (found && ok && safe_rename(tmp, path) >= 0) return true;
 	unlink(tmp);
 	return false;
 }
