@@ -47,9 +47,7 @@ cfg_load_systems
 cfg_two_sticks_set before cfg_load_systems, which takes a map2| line by it
 channels_load
 charge_boot_gate
-charge_dark_began
 charge_dark_over
-charge_dark_poll
 charge_limit_apply
 charge_limit_load
 chv_earned_load
@@ -118,8 +116,7 @@ homesys_setup
 hw_note_gl
 i18n_lang
 i18n_set
-idle_due
-idle_use the light back on the charger is somebody at the handheld
+idle_due_home the empty battery's stop, asked each pass
 immich_start  copies the names of the systems, and asks nothing of a card or a network
 immichd_load  a few settings: Album is on the home for a server's photos alone, too
 jumppop_hide behind a MENU press on the home only: no work in a start
@@ -163,7 +160,6 @@ mp4_open
 mp4_poll
 mp4_resume_open
 mp4_setup
-mp4c_playing
 mp4keys_last_migrate
 mp4keys_migrate
 mp4keys_tag_migrate
@@ -181,7 +177,6 @@ p8_take_now
 page_fonts_init
 paths_init
 phone_link_follow
-plat_backlight
 plat_cable_id
 plat_card_slots
 plat_clock_zone
@@ -189,7 +184,6 @@ plat_coreopt
 plat_coreopt_count
 plat_each_poll sets a pointer
 plat_flag
-plat_input_flush
 plat_input_init
 plat_input_poll
 plat_input_settle
@@ -200,10 +194,10 @@ plat_profile_boot
 plat_profile_ids
 plat_profile_select
 plat_renderer
+plat_resident_on_alone a hook set: one pointer
 plat_resident_on_battery_empty
 plat_resident_on_disk
 plat_resident_on_hotkey
-plat_resident_on_alone a hook set: one pointer
 plat_resident_on_idle a hook set: one pointer
 plat_resident_on_loading
 plat_resident_on_progress
@@ -237,6 +231,10 @@ prime_window
 printf
 private_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 progress_popups_load
+putdown_home the shelf's one idle clock: a few compares
+putdown_home_light the light back up as the home is left
+putdown_home_passed one stamp
+putdown_load three settings, before the home's clock starts
 puts
 ra_creds_load
 ra_flush_poll
@@ -257,15 +255,12 @@ result_message
 resume_start
 saver_load
 saver_pass
-saver_stop
 scan_thread
 scraper_after_run
 scraper_page
-screenshare_leave a share ends with the light, on the charger
 screenshare_poll its look at two small files, as the shelf's loop
 screenshare_setup where the senders are: paths only
 screenshare_sound_start before the first write of the level, or a quiet speaker stays
-screenshare_watched one word that screenshare_poll left, as the screen would go dark on the charger
 
 setenv
 sgdb_have_key
@@ -284,7 +279,6 @@ shot_portload_take
 shot_status_parse
 signal
 snap_new_picture
-snap_off
 snprintf
 song_keys
 song_watch

@@ -98,7 +98,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_SEARCH: case PM_STATS: case PM_RANDOM: case PM_SCRAPER:
 		return PT_GAMES;
 	case PM_APPEARANCE: case PM_THEME: case PM_HOME:
-	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SAVER_SHOWS: case PM_SHADER:
+	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
 	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
@@ -418,15 +418,14 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	/* Off, Low, Medium, Full, stopping at Off and Full: heard after, by
 	 * whether it moved, as Auto Off; A opens its list */
 	[PM_RUMBLE]     = MENU_SND_NO_A,
-	[PM_SLEEP]      = MENU_SND_NO_A,
+	/* Their page on A; Left and Right step the time they say, to its ends */
+	[PM_SLEEP]      = MENU_SND_ENDS,
+	[PM_SAVER]      = MENU_SND_ENDS,
 	/* Its jobs round; A opens the list */
 	[PM_FNSWITCH]   = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
 	/* Its three degrees round, as Charge Limit's; A opens their list */
 	[PM_THROTTLE]   = MENU_SND_RING,
-	[PM_SAVER]      = MENU_SND_NO_A,
-	/* Clock, Game Videos, Album, round; A opens the list */
-	[PM_SAVER_SHOWS] = MENU_SND_RING,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
@@ -874,11 +873,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * writes its temperature ("85°C"), stepped round like Charge Limit */
 	if (u->throttle > 0) snprintf(b->th, sizeof b->th, "%d\xc2\xb0" "C", u->throttle);
 	full[PM_THROTTLE]     = (menu_row){ T(S_SYSMENU_SLOW_DOWN_AT), u->throttle > 0 ? b->th : NULL, true };
-	/* The screensaver's delay, or off (src/saver.h) */
+	/* The screensaver's delay, or off (src/saver.h); A opens its page, as
+	 * Auto Off's does (src/putdown_page.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };
-	/* What it shows; nothing to choose while it is off */
-	full[PM_SAVER_SHOWS]  = (menu_row){ T(S_SYSMENU_SAVER_SHOWS), T(u->saver_shows == 2 ? S_ALBUM_NAME : u->saver_shows == 1 ? S_SYSMENU_SAVER_VIDEOS : S_SYSMENU_SAVER_CLOCK), u->saver > 0 };
 	full[PM_HOME] = (menu_row){ T(S_SYSMENU_HOME_SCREEN), u->home ? u->home : T(S_HOME_SPOTLIGHT), true };
 	/* The systems' order on the home, A to Z or by release date, stepped
 	 * round like Home Screen (the controls lab, 2026-11-06) */

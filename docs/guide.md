@@ -9,7 +9,7 @@ the reasons behind them.
 
 - [Installing](#installing), [the first start](#the-first-start), [the TrimUI Brick](#the-trimui-brick), [the TrimUI Brick Pro](#the-trimui-brick-pro), [the TrimUI Smart Pro](#the-trimui-smart-pro), [the TrimUI Smart Pro S](#the-trimui-smart-pro-s), [the R36S](#the-r36s), [the Powkiddy RGB20S](#the-powkiddy-rgb20s), [the BatleXP G350](#the-batlexp-g350) and [the Anbernic RG35XX SP](#the-anbernic-rg35xx-sp)
 - [Supported systems](#supported-systems), [BIOS files](#bios-files) and a note for [each system](#nintendo-ds)
-- [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
+- [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [When nobody presses a button](#when-nobody-presses-a-button), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
 - [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update) and [PortMaster](#portmaster)
 - [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Share Screen](#share-screen), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
@@ -871,9 +871,8 @@ than any one console:
 | **Date & Time** | the clock and the time zone, set with left and right - see below |
 | **Clock** | `12-hour` or `24-hour`, for the clock on the shelf and here. `12-hour` on a new device |
 | **Power Button** | **A** opens its page. **Turn On** is how long POWER is held to start the handheld: `Press`, the shortest and what a new card has, or `Hold 0.5 s`, and `Hold 1 s` or `Hold 2 s` too on the TrimUI handhelds and the RG35XX SP, whose power chip has them. The handheld's power chip keeps the time, so it holds while the handheld is off; a battery run flat puts the chip's own back for one start. **Turn Off** is `Press`, what a new card has, or `Hold`, POWER held for a second - see [POWER](#controls-and-menus) |
-| **Auto Off** | how long without a button before the device powers itself down. In a game a line counts down the last 20 seconds: any button keeps the handheld on, and the game does not get that press. It waits while a job runs in the background, and counts again from the start when the job ends: a download from **MENU > Downloads** (covers, videos, names and details, achievements, cheats), a System Update download or install, PortMaster's install or update, the library updating, the second card being read, checked or repaired, Storage measuring a card, files moving over File Transfer or a browser on its page, an SSH session or Developer Mode's SSH with a computer on the cable, album covers coming in MP4, a recording of the screen or of a game, and music playing. In a game the downloads from **MENU > Downloads** wait, and so Auto Off does not wait for them there. On the charger it does not power down; on the shelf the screen goes off instead, the downloads going on in the dark, and any button (power too) lights it again. On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
-| **Screensaver** | `Off`, `30s`, `1m`, `2m`, `5m` or `10m` with nothing pressed on the shelf before the screensaver comes on; any button goes back. `1m` on a new device. It never starts in a game, a menu, MP4 or File Transfer, while music plays or a long job runs, or under 20% on battery; on battery it ends by itself after 10 minutes, and Auto Off still powers the device off at its own time - see **Screensaver** below |
-| **Screensaver Shows** | `Clock`, `Game Videos` or `Album`. `Clock` on a new device |
+| **Auto Off** | how long a game or a menu waits without a button before the handheld turns off, `2 min` on a new device; the home screen has its own line. **A** opens the page - see [When nobody presses a button](#when-nobody-presses-a-button). On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
+| **Screensaver** | what the handheld does on its home screen when nobody presses a button: when the screensaver comes, what it shows and how long it plays. `After 1 min` on a new device - see [When nobody presses a button](#when-nobody-presses-a-button) |
 | **LED Lights** | the Pixel 2 and the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, whose LEDs also have **Color**, **Effect**, **Brightness** and a switch for each place (above), and the R36S (its one light has Charging Bar, Low Battery, Files and Covers and Achievements, and **Color**, `Red` or its other color (`Green`, `Blue`, or `Green or Blue` where the card does not say), its color when nothing else shows, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
 | **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C`, `90°C` or `95°C`. It is `90°C` on the R36S and `85°C` on the others until you change it. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start. On the TrimUI handhelds it stays at or under where their own system slows the chip, never over it: `58°C` or `63°C` on the Brick and Brick Pro, `70°C`, `75°C` or `80°C` on the Smart Pro, `60°C`, `65°C` or `70°C` on the Smart Pro S, the highest until you change it. Lower keeps the handheld cooler, and a heavy game slows down sooner; **Getting hot** stays at `85°C` there |
 | **FN Switch** | in System, under Sticks, on the TrimUI handhelds: the FN switch's job while it is on, `Mute`, `Fast Forward`, `Night Mode`, `Lights Off`, `Wi-Fi Off` or `Nothing` - see **The FN switch** above. `Mute` on a new card, `Nothing` on the Smart Pro |
@@ -1106,6 +1105,41 @@ In a game, **MENU** has an **Achievements** tab, one **L1** from Game: the game'
 
 An unlock shows its badge, its name and its points for a few seconds, with Zyper at the right. Each achievement's badge is a small picture (64 pixels) from RetroAchievements, kept on the card beside the game's achievements. It is fetched when the handheld is online and the game is not running, never during a game, so no frame waits on the network. Until a badge is on the card, in the list and in the pop-up a trophy takes its place, and it changes to the badge by itself. A handheld that is never online can get them from a computer: `tools/ra-sets.py` puts each game's achievements and badges on the card.
 
+### When nobody presses a button
+
+**MENU > Screensaver** and **MENU > Auto Off** open the same page. It has three
+tabs, **Home**, **Charger** and **Game** (L1 and R1), and each shows in small
+pictures what the screen does, in order, and for how long.
+
+- **On the home screen**, the screensaver comes after its time, plays for its
+  whole time at your own brightness, then the screen dims for 20 seconds, goes
+  dark, and the handheld turns off. **Plays For** is 1, 2, 5, 10 or 30 minutes,
+  1 hour, or `Until a press`, which ends when 20% of the battery is left. It is
+  5 minutes on a new device. With the screensaver off, **Turns Off After** sets
+  how long the home screen waits.
+- **On the charger**, the screen goes dark at the end and the handheld stays on.
+  The screensaver plays for the same time, or `Until a press`: a clock on your
+  desk. The R36S and its relatives and the G350 cannot end a charge while they are
+  on, so they turn off when the battery is full.
+- **In a game**, there is no screensaver. **Turns Off After** is the time without
+  a button, 30 seconds to 10 minutes, or `Never`. 20 seconds before the end a
+  line counts down over the game; any button keeps the handheld on, and the game
+  does not get that press. The game goes on where you were the next time, if its
+  system has save states. Your own PICO-8 has none and shows no line: play since
+  the cart last saved is lost. A port is never turned off, and neither is a game
+  on the charger.
+
+A press while the screen is dim or dark only lights it. The handheld stays on
+while a job runs in the background, with the screen dark: a download from **MENU
+> Downloads**, a System Update, PortMaster's install, the library updating, a
+card being checked, files moving over File Transfer, an SSH session, or music
+playing. In a game the downloads wait, so they do not keep it on there. A
+recording of the screen or of a game keeps the handheld on, and the home screen
+lit.
+
+If you update from an older version, your times stay as they were, and the
+handheld never turns off sooner than before.
+
 ### Screensaver
 
 <div align="center">
@@ -1113,13 +1147,13 @@ An unlock shows its badge, its name and its points for a few seconds, with Zyper
 <img src="../res/readme/screensaver.png" width="420" alt="Game Videos: Metal Gear Solid's video snap over the whole screen, the time at the top left, START's hint, Play, at the top right, and its console, system and name at the foot">
 </div>
 
-MENU > **Screensaver** comes on after the delay you pick, `Off` or 30 seconds
-to 10 minutes, `1m` to start with, when nothing has been pressed on the shelf.
-**Any button** goes back to the shelf as it was, and does nothing else. The
-volume and brightness buttons change their own setting and leave it be.
+The screensaver comes on when nothing has been pressed on the home screen or a
+shelf for the time you pick, a minute to start with. **Any button** goes back
+to the shelf as it was, and does nothing else. The volume and brightness
+buttons change their own setting and leave it be.
 
-**Screensaver Shows**, the row under it, picks what plays. A opens the list,
-with a picture of each, and the tutorial asks for it too:
+**MENU > Screensaver > Shows** picks what plays. A opens the list, with a
+picture of each, and the tutorial asks for it too:
 
 - **Clock**, to start with: the time and the day over a pixel-art place that
   keeps the same hour. The sun and the moon cross its sky, windows light up at
@@ -1139,13 +1173,11 @@ with a picture of each, and the tutorial asks for it too:
 - It never starts in a game or over a menu, MP4 or File Transfer, while music
   plays, File Transfer is on or a long job (a fetch, an update, PortMaster's
   install) runs, or under 20% on battery.
-- **It never keeps the device on past Auto Off.** Auto Off powers the device
-  off at its own time with the screensaver up; on the cable, its time turns the
-  screen off as it does for the shelf. A delay as long as Auto Off's is never
-  seen on battery.
-- **It is cheap:** muted, drawn only when the picture changes, and on battery
-  it ends by itself after 10 minutes, or when the chip gets hot or the battery
-  falls under 20%, and waits for a button.
+- **It plays for as long as you pick**, at your own brightness: see [When
+  nobody presses a button](#when-nobody-presses-a-button).
+- **It is cheap:** muted, and drawn only when the picture changes. On battery
+  it ends when the battery falls under 20%, or when the chip gets hot, and
+  waits for a button.
 - It plays the snaps on the card (`Roms/<console>/.media/<name>.mp4`) of the
   consoles whose Video Snaps are on. **With no snaps on the card it shows the
   games' covers**, each for 8 seconds; with no covers either, it does nothing.

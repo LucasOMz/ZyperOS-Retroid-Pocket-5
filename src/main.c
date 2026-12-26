@@ -3504,6 +3504,7 @@ static int auto_off_load(void)
 
 void auto_off_save(int seconds)
 {
+	putdown_pin();
 	db_set_int(db_dev(), "autooff", seconds);
 }
 
@@ -3529,6 +3530,7 @@ void saver_load(void)
 
 void saver_save(int seconds)
 {
+	putdown_pin();
 	db_set_int(db_dev(), "saver", seconds);
 }
 

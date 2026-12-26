@@ -1943,14 +1943,37 @@ def set_lib(card, settings, on):
 for _tab in range(6):
     EXTRA.setdefault("menu-tab-%d" % _tab, ("demo", "PS1", ["--menu-tab", str(_tab), "--menu", "0"]))
 EXTRA.setdefault("menu-display-theme", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Theme"]))
-# Screensaver Shows (DESIGN.md 11.37), what the screensaver plays
-EXTRA.setdefault("menu-display-saver", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows"]))
-# ...its list, the cursor on each choice, its picture beside it
+# What the handheld does when nobody presses a button (DESIGN.md 11.38): the
+# page's three tabs, each row lit, the screensaver off, Never, the longest
+# play and the cable's other one
+for _k, _name in enumerate(("saver", "shows", "plays")):
+    EXTRA.setdefault("putdown-home-" + _name, ("demo", "PS1", ["--look-page", "putdown-home", str(_k)]))
+EXTRA.setdefault("putdown-home-off", ("demo", "PS1", ["--look-page", "putdown-home", "1"]))
+SHOT_PUTDOWN = {"putdown-home-off": {"saver": "0"}}
+EXTRA.setdefault("putdown-home-never", ("demo", "PS1", ["--look-page", "putdown-home", "1"]))
+SHOT_PUTDOWN["putdown-home-never"] = {"saver": "0", "autooff": "0"}
+EXTRA.setdefault("putdown-home-press", ("demo", "PS1", ["--look-page", "putdown-home", "2"]))
+SHOT_PUTDOWN["putdown-home-press"] = {"saver.play": "0"}
+EXTRA.setdefault("putdown-plays-list", ("demo", "PS1", ["--look-page", "putdown-home", "2", "--pick-at", "5"]))
+EXTRA.setdefault("putdown-charger", ("demo", "PS1", ["--look-page", "putdown-charger", "0"]))
+EXTRA.setdefault("putdown-charger-press", ("demo", "PS1", ["--look-page", "putdown-charger", "0"]))
+SHOT_PUTDOWN["putdown-charger-press"] = {"saver.cable": "1"}
+EXTRA.setdefault("putdown-charger-off", ("demo", "PS1", ["--look-page", "putdown-charger", "0"]))
+SHOT_PUTDOWN["putdown-charger-off"] = {"saver": "0"}
+# A handheld that must turn off to end a charge, at both of its notes
+EXTRA.setdefault("putdown-charger-dark", ("demo", "PS1", ["--look-page", "putdown-charger-full", "0"]))
+EXTRA.setdefault("putdown-charger-full", ("demo", "PS1", ["--look-page", "putdown-charger-full", "0"]))
+SHOT_PUTDOWN["putdown-charger-full"] = {"saver.cable": "1"}
+EXTRA.setdefault("putdown-game", ("demo", "PS1", ["--look-page", "putdown-game", "0"]))
+EXTRA.setdefault("putdown-game-never", ("demo", "PS1", ["--look-page", "putdown-game", "0"]))
+SHOT_PUTDOWN["putdown-game-never"] = {"autooff": "0"}
+EXTRA.setdefault("putdown-game-list", ("demo", "PS1", ["--look-page", "putdown-game", "0", "--pick-at", "5"]))
+# Shows' list, the cursor on each choice, its picture beside it
 for _k, _name in enumerate(("clock", "games", "album")):
-    EXTRA.setdefault("menu-saver-shows-" + _name, ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", str(_k)]))
+    EXTRA.setdefault("menu-saver-shows-" + _name, ("demo", "PS1", ["--look-page", "putdown-home", "1", "--pick-at", str(_k)]))
 # ...and Clock's note on a handheld whose clock was never set (a day before
 # 2026): its corner has no clock, and the battery alone
-EXTRA.setdefault("menu-saver-shows-clock-unset", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", "0",
+EXTRA.setdefault("menu-saver-shows-clock-unset", ("demo", "PS1", ["--look-page", "putdown-home", "1", "--pick-at", "0",
                                                                     "--status", "10:08 date=2020-01-01 batt=82"]))
 # ...and the tutorial's step on such a handheld, Clock looked at
 EXTRA.setdefault("tour-saver-clock-unset", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-music", "--status", "10:08 date=2020-01-01"]))
@@ -1969,10 +1992,8 @@ for _k in range(2):
 # Display's Screensaver at off: "Off", a status begun with a capital as every
 # row's value is (menu.off, and scraper.off and ssh.off, its words)
 EXTRA.setdefault("menu-saver-off", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver"]))
-# An option row's list (DESIGN.md 11.3), A on the row: Auto Off's every
-# value (its seconds and minutes); Display's, with what the mode under the
+# An option row's list (DESIGN.md 11.3), A on the row: Display's, with what the mode under the
 # cursor does under it, from a system's menu and from the in-game menu
-EXTRA.setdefault("menu-autooff-list", ("demo", "PS1", ["--menu", "Auto Off", "--press", "a"]))
 # MENU's values off their defaults, each on its row: the clock in 12 hours
 # and the battery's icon as the mark alone, as time left and as both (the
 # shot's own --status, SHOT_STATUS; Time Left also on the hour, so each of
@@ -1991,6 +2012,7 @@ EXTRA.setdefault("menu-battery-time-hours", ("demo", "PS1", ["--menu-tab", "1", 
 SHOT_STATUS["menu-battery-time-hours"] = "10:08 24h wifi=off batt=82 eta=180 icon=time"
 EXTRA.setdefault("menu-autooff-never", ("demo", "PS1", ["--menu", "Auto Off"]))
 SHOT_SETTINGS["menu-autooff-never"] = {"autooff": "0"}
+SHOT_SETTINGS.update(SHOT_PUTDOWN)
 EXTRA.setdefault("menu-order-release", ("demo", "PS1", ["--menu-tab", "1", "--menu", "System Order"]))
 SHOT_SETTINGS["menu-order-release"] = {"systems.order": "release"}
 EXTRA.setdefault("system-menu-display-list", ("demo", "PS1", ["--screen", "games", "--menu", "Display", "--press", "a"]))

@@ -1034,6 +1034,8 @@ bool plat_charge_read(struct ch_reading *r);   /* optional: false */
  * and the home dark on the cable (charge_dark_over) turn it off. False, the default, where the charger ends its charge by
  * itself with the handheld on. */
 bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
+/* ...and whether this handheld is one with such a charger, for the words */
+bool plat_charge_needs_off(void);   /* optional: false */
 
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and

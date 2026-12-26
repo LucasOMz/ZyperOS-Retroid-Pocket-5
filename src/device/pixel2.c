@@ -3203,6 +3203,8 @@ bool plat_charge_over(const ch_reading *r)
 	       ch_dc_over(r, read_int(RK_BATTERY "/voltage_max_design") / 1000);
 }
 
+bool plat_charge_needs_off(void) { return RK_DC_ENDS_OFF; }
+
 /* MENU > Charge Limit: plastron's rk817 driver's end threshold, where it
  * stops charging, and its start threshold, CHARGE_LIMIT_GAP under it, where
  * it charges again: 80% holds between 78 and 80%. Or the fake gauge's file.

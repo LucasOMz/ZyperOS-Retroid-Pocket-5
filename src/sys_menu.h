@@ -67,8 +67,8 @@
 /* PM_SAVER is Screensaver, on Display after Battery Icon (1.0.5's tabs): the
  * video snaps of random games over the whole screen
  * after this long with nothing pressed on the shelf (src/saver.h, DESIGN.md
- * 11.37). Its value is the delay, in Auto Off's words, stepped round with
- * left and right the way Auto Off is, or off. On every device. */
+ * 11.37). Its value is the delay, in Auto Off's words, or off; A opens the
+ * page it shares with Auto Off (src/putdown_page.h). On every device. */
 /* PM_THROTTLE is Slow Down At, under LED Lights and over Storage, the last of
  * the rows about the handheld's own hardware: the temperature at which the
  * kernel starts to slow the chip down to cool it, the device tree's (85 C)
@@ -190,7 +190,7 @@ typedef enum {
 	/* Games */
 	PM_SEARCH, PM_STATS, PM_RANDOM, PM_SCRAPER,
 	/* Display */
-	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER, PM_SAVER_SHOWS,
+	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER,
 	PM_SHADER,
 	PM_STRENGTH,
 	PM_SCREEN,
@@ -594,7 +594,6 @@ typedef struct {
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
-	int         saver_shows; /* Screensaver Shows: 0 the clock, 1 the games' videos, 2 Album */
 	int         charge_limit;   /* percent, 0 for Off */
 	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
 	 * for no value, which the launcher never leaves where the row is */

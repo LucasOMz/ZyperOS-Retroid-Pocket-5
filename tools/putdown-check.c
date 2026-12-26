@@ -306,8 +306,25 @@ static void rungs(void)
 	CHECK(putdown_saver_kept(-1, 120, 120) == 0 && putdown_saver_kept(60, 120, 120) == 120, "one that was never seen");
 }
 
+/* The three cards there are, on battery with nobody near, each at its whole
+ * length: said here in seconds, so a change to any of them is seen */
+static void cards(void)
+{
+	const putdown_set fresh = { .saver_s = 60, .play_s = putdown_play_kept(-1, 60, 120, true), .off_s = 120 };
+	film f = play(kept(60, 120), QUIET, 5000, 700000u);
+
+	printf("putdown: a card nobody changed, one with its own times, and a new one\n");
+	CHECK(f.saver == 60000u && f.dim == 120000u && f.off == 140000u,
+	      "1.1.2 untouched: %u, %u, %u: 2 min as before, then the dim", f.saver, f.dim, f.off);
+	f = play(kept(30, 600), QUIET, 5000, 1200000u);
+	CHECK(f.saver == 30000u && f.dim == 600000u && f.off == 620000u, "30 s and 10 min: %u, %u, %u", f.saver, f.dim, f.off);
+	f = play(fresh, QUIET, 5000, 700000u);
+	CHECK(f.saver == 60000u && f.dim == 360000u && f.off == 380000u, "a new card: %u, %u, %u", f.saver, f.dim, f.off);
+}
+
 int main(void)
 {
+	cards();
 	order();
 	saver_off();
 	until_press();

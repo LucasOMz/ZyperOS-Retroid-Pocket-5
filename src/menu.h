@@ -70,6 +70,8 @@ const char *menu_keys_names(const char *label);
 #define MENU_SND_RING  1  /* left and right step its value round: move, always */
 #define MENU_SND_NO_A  2  /* A does nothing on it: deny */
 #define MENU_SND_OWN   4  /* its screen plays its sounds itself (UI Sounds) */
+#define MENU_SND_ENDS  8  /* left and right step its value to its ends, and A opens a list or a page: heard as a row with
+                           * none of these is; it says that they do step it (check-menu-rows) */
 
 /* Row `sel`'s, from the classes a build set beside its rows, by the row's
  * place and never by its text: a Wi-Fi network or a headset is named by its
@@ -99,6 +101,7 @@ typedef struct menu_choice {
 	unsigned char cur;           /* the one that is on, or that steps go on from */
 	bool own;                    /* opens its own list on A */
 	bool none;                   /* none of them is on as a whole */
+	const char *title;           /* its list's heading, where the row's name is short for it; NULL: the row's name */
 	const char *const *labels;   /* their words, n of them (NULL with own) */
 	const char *const *notes;    /* what each one does, shown under the list for the one under
 	                              * the cursor (Display Mode's); NULL for none */

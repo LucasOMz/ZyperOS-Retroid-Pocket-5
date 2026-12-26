@@ -1638,7 +1638,7 @@ Video Snaps, Menu Music:
     the stats where and as the choice puts them.
 
   No preview, and why: FN Switch (what a flip of the switch does, which the
-  switch shows when flipped), Screensaver and Auto Off (a wait), Charge Limit (how
+  switch shows when flipped), Turns Off After and Plays For (a wait: the page's line of pictures over them says it, 11.38), Charge Limit (how
   far the battery charges), Night From and Until (a time of day; Night
   Mode's own rows show the warmth), Core and a DS game's Game Language
   (only in a game), Disc (it swaps the disc: an action, never on a hover),
@@ -1699,7 +1699,8 @@ Video Snaps, Menu Music:
   steps a row of more than two choices**: it opens their list.
 - **A row that opens a page and says one of its choices** steps that
   choice on Left and Right in place, and A opens the page: MENU's Theme
-  (the accent), Night Mode (the mode) and Screen Colors (the look), and the
+  (the accent), Night Mode (the mode), Screen Colors (the look),
+  Screensaver and Auto Off (the time: 11.38), and the
   in-game menu's Screen Colors *(2026-12-13: "a row with several options
   opens its list on A, and Left/Right changes the value"; Screen Colors only
   opened, and Hotkeys' MENU Button and Hold to Unlock changed on A)*.
@@ -2756,7 +2757,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Calibrate the Sticks (11.74), only where the sticks can be calibrated | the stick measured as the handheld prints its click, L3 then R3, lit on the handheld | the calibration's own measure on the stage: "Let go of both sticks." while a ring fills, then "Spin the left stick all the way round." with the circle and the outline growing, then the right stick; "Saved. Every push now reaches the end." | the measure ends by itself, both sticks done and kept; every button press is a wrong one but Y from a stick's spin on, which skips that stick (the other is measured, or with both skipped the step ends with nothing kept); START skips it, leaving the sticks as they were |
 | Theme | none: the choices side by side | the home screen in Light and in Dark | A, on the one focused |
 | Home Screen | none | the home screen in Spotlight, in Gallery and in Grid | A |
-| Screensaver | none | Screensaver Shows' three in small screens: the clock telling the time, and the pixel art of Game Videos and of Album | A |
+| Screensaver's page | Shows | Screensaver Shows' three in small screens: the clock telling the time, and the pixel art of Game Videos and of Album | A |
 | Sounds | none | four tiles, Wood, Glass, Bubble and Off, heard as they are focused | A |
 | Menu Music | none, and no step on a card without tracks | On and Off, the music playing while On is focused | A |
 | Finish | A | Zyper hops among falling confetti, "You're all set!" in his bubble, "Every button is in MENU > Controls." | A |
@@ -3064,7 +3065,7 @@ of the player's own goes on from wherever the loop was.
 - **The choices**: after the power step's reward and before the finish,
   five steps make the handheld the player's - **Theme** (Appearance, Light
   or Dark), **Home Screen** (Spotlight, Gallery or Grid), **Screensaver**
-  (Screensaver Shows: Clock, Game Videos or Album), **Sounds** (UI Sounds:
+  (Shows: Clock, Game Videos or Album), **Sounds** (UI Sounds:
   Wood, Glass, Bubble or Off) and **Menu Music** (On or Off), the last only
   on a card with menu music to play. *(Added on
   2026-11-06, so the first start asks for the theme, the display mode and
@@ -5139,11 +5140,11 @@ end a charge while the handheld draws through it, and an R36S Plus left on
 this screen stayed hot for as long as the cable was in (docs/devices/
 r36s.md, "Charging"). Any button before that lights the screen as ever and
 the handheld stays on while it is lit; after it, POWER starts it as from off
-(2026-12-23, Board #244). The home does the same: left on a charger, Auto
-Off's time turns only its screen off (src/chargedark.h), and from there the
-same ten minutes turn the handheld off, counted from the end of whatever
+(2026-12-23, Board #244). The home does the same: left on a charger, its
+line ends with the screen off and the handheld on (11.38, src/putdown.h), and
+from there the same ten minutes turn the handheld off, counted from the end of whatever
 still runs behind the dark (a download, an update, a File Transfer; never
-with Developer Mode on). Auto Off at Never keeps the home lit, and on
+with Developer Mode on). Auto Off at Never with no screensaver keeps the home lit, and on
 (2026-12-24, Board #346 and #347).
 src/charging.h has the words, the time to full (the current smoothed
 over 30 s; the last 15% of the charge falling toward the end current, as a
@@ -6845,8 +6846,8 @@ back to the shelf as it was. *(2026-11-12: a screensaver of random games'
 videos from the collection, where Start on one boots that game.)* Host shot: `--saver [cover]`, with
 `--saver-pic FILE` and `--saver-alpha F`.
 
-**Screensaver Shows**, the row under it *(2026-12-22)*: **Clock**, as it
-ships, **Game Videos** or **Album**. A opens its list, each choice with its
+**Shows**, on the screensaver's page (11.38), its list headed **Screensaver
+Shows** *(2026-12-22)*: **Clock**, as it ships, **Game Videos** or **Album**. A opens its list, each choice with its
 picture beside it and what it does under that: the clock is the clock
 itself, telling the time. The tutorial asks for it too (11.10). Album is the
 card's favorites, every picture when there are none, as Album's slideshow
@@ -6859,7 +6860,7 @@ first: MENU > Date & Time." in place of what it shows, the row as MENU names
 it. The tutorial's screensaver step (11.10) says the same sentence, in its
 note's place, while Clock is the one looked at: at a first start the clock
 is seldom set. Any button goes back. Kept on the handheld (`saver.shows`);
-dead while Screensaver is Off.
+not on the page while Screensaver is Off.
 
 **Clock** is the time in large pixel digits over a place that keeps the same
 hour (src/clockscene.h), and Zyper lives there. All of it is pixel art on
@@ -6903,10 +6904,9 @@ of the shelf's. The sprites, the digits and the sky reach the launcher as
 `src/clockart.h`, by `make design`. Host shot: `--saver clock HH:MM`, with
 `--saver-at MS` (how far into it) and `--saver-south`.
 
-**When.** **MENU > Screensaver**, on Display after Battery Icon: **off**, 30s, 1m, 2m,
-5m or 10m with nothing pressed, Auto Off's ladder, stepped with Left and
-Right; **1m** to start with, shorter than Auto Off's two minutes so that a
-handheld on battery shows it before it powers off. It starts only on the
+**When.** **MENU > Screensaver**, on Display after Battery Icon, opens the
+page of 11.38, whose first row is **Screensaver**: **off**, or after 30 s, 1,
+2, 5 or 10 min with nothing pressed; **1 min** to start with. It starts only on the
 shelf, the home or a games shelf, once its delay has passed with no button
 down. Never in a game, over a menu, MP4's shelf, its Now Playing or File Transfer, and
 not while music plays, File Transfer is on behind the shelf, a long task
@@ -6972,20 +6972,14 @@ at once by `game_media_listed`): a picture or a video gamelist.xml names,
 `.media` alone, and a system whose gamelist.xml named its pictures never
 came on (moroboshi69 on the Discord: only his PlayStation did).
 
-**Auto Off and the battery.** It never keeps the device on past Auto Off:
-every pass of the shelf's loop asks idle_due before it asks the
-screensaver, so Auto Off fires at its own time with the screensaver up as
-with the shelf up, and nothing here touches its clock. On the charger Auto
-Off's time darkens the screen (11.25), which ends the screensaver. A
-delay as long as Auto Off's or longer is never seen on battery, since Auto
-Off comes first. Its cost is kept low by what it does not do: it plays muted,
-draws a frame only when the daemon has put out a new picture, while a fade
-moves, for the volume bar and once a second (a cover is one drawn frame
-for 8 s), and ends by itself, until a button, when the chip reports
-"Getting hot" (11.23), the battery falls under 20% off the cable, a long
-task begins, or - on battery only - it has run for 10 minutes, so a
-forgotten handheld with Auto Off at never does not play video until it is
-flat.
+**How long, and the battery.** It plays for its whole **Plays For** at the
+player's own light, and only then the screen dims (11.38). A press ends it
+before that, and so do the chip at "Getting hot" (11.23), the battery under
+20% off the cable and a long task that begins; the home's line goes on from
+there and the screensaver stays away until a button. Its cost is kept low by
+what it does not do: it plays muted, draws a frame only when the daemon has
+put out a new picture, while a fade moves, for the volume bar and once a
+second (a cover is one drawn frame for 8 s).
 
 **Buttons.** START boots the game as Random Game's pick does (pick_launch:
 the shelf is put on the game and A's launch runs). The volume and brightness
@@ -6994,7 +6988,61 @@ everywhere. Any other button, MENU and SELECT too, leaves, and is spent
 doing so: it opens nothing. Nothing is heard. *(Defaults mine: a minute, 15 s
 a clip, START and then anything.)*
 
-### 11.38 Long tasks and Auto Off
+### 11.38 When nobody presses a button
+One line, the same every time (src/putdown.h):
+
+**the home > the screensaver > dim > the screen off > the power off**
+
+- **The screensaver plays its whole time at the player's own light.** It is
+  there to be watched, on a desk or a shelf, so the dim comes after it, never
+  over it *(my pick, 2026-12-26)*. Its time counts from the moment it comes,
+  so no two settings can be in the wrong order.
+- **Dim** is the last 20 s before the dark, the light at the lowest step the
+  handheld's own ladder has, which is a step a player can pick and a panel
+  comes back from. Nothing to set.
+- **A press in the dim or the dark lights the screen and does nothing else.**
+- **On the charger** it ends at the screen off, the handheld on.
+- **With a job at work** (Long tasks, below) the power stays: the home dims
+  and goes dark at Auto Off's time, and the job goes on in the dark.
+- **In a game and in a menu** there is no screensaver and no dim: Auto Off's
+  time is the one that counts. 20 s before its end a game shows one line,
+  **Turning off in 20 s** over **Press any button to stay on**, the seconds
+  counting down, in the notice's place and look (11.7). That press is the
+  line's and never the game's, nor MENU's: the game hears nothing from the
+  line's coming until every button is let go. A cutscene has no press in it for minutes,
+  and somebody is watching *(zyperos.com/board/341)*. In Diatom: SETIDLE's `warn`, and
+  ALONE (diatom/src/main.c, test/idleline.py).
+
+**The page** (src/putdown_page.c), headed by its tabs, **Home**, **Charger**
+and **Game**, round with L1 and R1. MENU > Display > **Screensaver** opens it
+on Home and MENU > System > **Auto Off** on Game; each row says its value, and
+Left and Right step it there (11.3). A tab is a line of small pictures and at
+most three rows:
+
+- **The pictures** say what the screen does there, in order: 160 x 120
+  each in Hover's small screen, up to 72 apart with a row of 8-unit squares
+  in the gap, the time under each in **meta**. The one the cursor's row is
+  about has the **accent-ink** ring and its words in **text**.
+- **Home:** **Screensaver** (Off, or after 30 s to 10 min), **Shows** (11.37)
+  and **Plays For** (1, 2, 5, 10 or 30 min, 1 hour, Until a press; 5 min on a
+  new card). With the screensaver off, **Turns Off After** in place of the
+  last two. Until a press ends at 20% of battery, and the picture and a note
+  under the rows say so.
+- **Charger:** **Plays For**, Same time (as Home's) or Until a press; dead
+  with no screensaver. A note under it says how it ends, on the handhelds that
+  turn off to end a charge too (11.25).
+- **Game:** **Turns Off After** (30 s to 10 min, or Never), a note under it.
+  It says nothing of saving: a core with no states, a full card and PICO-8 keep
+  no place to go back to.
+
+**A card from before the page** (1.1.2 and older) had the screensaver's wait
+and Auto Off's time, both counted from the last press. Its screensaver plays
+for what was between the two, one that was never seen is off, and no handheld
+goes dark or off sooner than it did: tools/putdown-check.c runs the old rule
+beside this one over every pair. Host shots: `--look-page
+putdown-home|putdown-charger|putdown-game ROW`.
+
+#### Long tasks
 **One rule.** A job running in the background holds Auto Off the way the
 charger does: the countdown does not run while it works, and a whole fresh
 one starts when it ends. The jobs: MENU > Downloads' lanes (covers, videos,

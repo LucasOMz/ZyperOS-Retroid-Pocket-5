@@ -426,7 +426,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 				const menu_choice *c = menu_choice_at(st->choices, n, sel);
 
 				if (c && !c->own && c->n >= 2) {
-					if (menu_choose(a, z, st, on_key, ctx, rows[sel].label, c, sel) == MENU_DONE)
+					if (menu_choose(a, z, st, on_key, ctx, c->title ? c->title : rows[sel].label, c, sel) == MENU_DONE)
 						return MENU_LEFT_SCREEN;
 					if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
 					if (g_menu_closing) return MENU_LEFT_BACK;

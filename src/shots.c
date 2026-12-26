@@ -2,6 +2,7 @@
 #include "hometoast.h"
 #include "jumppop.h"
 #include "lastboot.h"
+#include "putdown_page.h"
 #include "shareview_screen.h"
 #include "ds/hover.h"
 #include "shots.h"
@@ -138,7 +139,7 @@ int shot_menu_steps;
 /* --menu-tab-from M: the tab MENU's move comes from, or -1 */
 int shot_tab_from = -1, shot_tab_ms;
 /* --look ACCENT,LIGHT,DARK,CORNERS,ZYPER: the look for the shot; and
- * --look-page theme|night|night-list|screen|screen-looks [row]: Theme's
+ * --look-page theme|night|night-list|screen|screen-looks|putdown-TAB [row]: Theme's
  * page, Night Mode's, a Night Mode row's list (--pick-at for its cursor),
  * Screen Colors' or its Look's list (DESIGN.md 11.42), the cursor on `row` */
 const char *shot_look, *shot_look_page;
@@ -1870,6 +1871,18 @@ static void shot_draw_look(app *a)
 		eq_preset_choice(&ch);
 		shot_list_draw(a, eq_out_name(g_shot_eq_phones ? EQ_OUT_PHONES : eq_out_of(aout_resolve(&s))), &ch,
 		               menu_most_w(), MENU_ZYPEROS);
+		return;
+	}
+	/* --look-page putdown-home|putdown-charger|putdown-charger-full|putdown-game
+	 * ROW: the page of MENU's Screensaver and Auto Off, -full as a handheld
+	 * that must turn off to end a charge; with --pick-at, the row's list over it */
+	if (!strncmp(shot_look_page, "putdown-", 8)) {
+		const char *t = shot_look_page + 8;
+		const menu_choice *ch = putdown_page_shot(a, !strcmp(t, "game") ? PUTDOWN_TAB_GAME : !strncmp(t, "charger", 7) ? PUTDOWN_TAB_CHARGER : PUTDOWN_TAB_HOME, shot_look_row,
+		                                          !strcmp(t, "charger-full"));
+
+		if (ch && shot_pick_at >= 0)
+			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : S_PUTDOWN_PLAYS), ch, menu_std_width(a), MENU_ZYPEROS);
 		return;
 	}
 	/* --look-page power ROW: MENU > System > Power Button's page */
