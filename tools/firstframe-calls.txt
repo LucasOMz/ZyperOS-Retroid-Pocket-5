@@ -209,6 +209,7 @@ plat_video_init
 playing_clear
 playing_restore
 pm_after_run
+port_graphics_said back from a port whose Vulkan drew nothing: said with the shelf it came back to; on any other start one look for the note in the flags
 port_menu_main
 port_played_main
 port_quiet_hand

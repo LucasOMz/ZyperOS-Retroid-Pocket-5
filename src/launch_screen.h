@@ -44,6 +44,11 @@ void launch(app *a);
  * for it (zyperos.db; nothing kept for the one it starts with unasked). */
 const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file);
 void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file);
+/* A port put back to OpenGL after a start with Vulkan that drew nothing: said
+ * on its shelf, where the player is back, in Zyper's slab, and only for the
+ * game under the cursor, the one that was started. On any other start one look
+ * for the note in the flags. */
+void port_graphics_said(app *a);
 /* A resume that will not be gone on from, kept from the auto state the game
  * writes as it ends: one the start does not hand Diatom, or one its core
  * refused (Diatom's REFUSED, on_game_tick) */

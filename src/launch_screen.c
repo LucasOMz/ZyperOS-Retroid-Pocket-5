@@ -59,6 +59,7 @@
 #include "syncconfl.h"
 #include "../diatom/include/diatom_save.h"
 #include "shelfbuild.h"
+#include "shelf_draw.h"
 #include "shots_screen.h"
 #include "shotname.h"
 #include "startfail.h"
@@ -174,6 +175,20 @@ void port_graphics_step(const system_cfg *s, const char *root, const char *folde
 	else db_set_str(db_dev(), key, to);
 	fprintf(stderr, "port: %s/%s draws with %s\n", s->folder, file, portgfx_name(to));
 }
+
+void port_graphics_said(app *a)
+{
+	char key[CFG_STR + LIB_PATH + 16], mine[CFG_STR + LIB_PATH + 16];
+	const game_list *l = &a->view[a->sys_cursor].list;
+	int at = a->view[a->sys_cursor].cursor;
+
+	if (portgfx_failed_key(plat_flag(PORTGFX_SAID), key, sizeof key) && a->screen == SCREEN_GAMES && l->count > 0) {
+		portgfx_key(a->sys.systems[shelf_owner(a, a->sys_cursor, at)].tag, l->items[at].file, mine, sizeof mine);
+		if (!strcmp(key, mine)) shelf_note_say(l->items[at].title, T(S_GAMEMENU_GRAPHICS_OPENGL_NOW));
+	}
+	unlink(plat_flag(PORTGFX_SAID));
+}
+
 bool is_port(const system_cfg *s)
 {
 	return !strcmp(s->core, PORT_CORE) ||

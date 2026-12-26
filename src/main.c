@@ -9700,23 +9700,7 @@ int main(int argc, char *argv[])
 		games_reset(&a.view[a.sys_cursor].row, a.view[a.sys_cursor].cursor, a.view[a.sys_cursor].list.count, plat_now_ms());
 		}
 	}
-	/* A port put back to OpenGL after a start with Vulkan that drew
-	 * nothing (src/portgfx.h): said on its shelf, where the player is
-	 * back, in Zyper's slab. Only for the game under the cursor, the one
-	 * that was started; another's note says nothing. */
-	{
-		char key[CFG_STR + LIB_PATH + 16], mine[CFG_STR + LIB_PATH + 16];
-
-		if (portgfx_failed_key(plat_flag(PORTGFX_SAID), key, sizeof key) && a.screen == SCREEN_GAMES &&
-		    a.view[a.sys_cursor].list.count > 0) {
-			const game_entry *g = &a.view[a.sys_cursor].list.items[a.view[a.sys_cursor].cursor];
-
-			portgfx_key(a.sys.systems[shelf_owner(&a, a.sys_cursor, a.view[a.sys_cursor].cursor)].tag, g->file,
-			            mine, sizeof mine);
-			if (!strcmp(key, mine)) shelf_note_say(g->title, T(S_GAMEMENU_GRAPHICS_OPENGL_NOW));
-		}
-		unlink(plat_flag(PORTGFX_SAID));
-	}
+	port_graphics_said(&a);
 	/* MENU+START (tools/zyhome.c): the home, whatever was running and
 	 * whatever the records say */
 	if (!access(plat_flag(CTL_HOME_FLAG), F_OK)) {
