@@ -19,8 +19,11 @@ Nothing else changes, and the code that comes out is the same:
 tools/n64-dynarec-searches-check.c runs pass 4 as it was and as it is on the
 same states and holds every table it writes to be equal.
 
-This makes the stop shorter, by 15% at most. It does not remove it: how much
-code is translated at once stays as it was.
+Measured with the whole translator on an Apple CPU, 70,833 instructions of
+compiled C: 110.2 ms before, 96.1 ms after, 13% less, and the 4.5 MB of code
+that came out are the same bytes. Not measured on the RK3326 yet, where the
+profile allows 15% at most. The stop does not go away: how much code is
+translated at once stays as it was.
 
 --- a/mupen64plus-core/src/r4300/new_dynarec/new_dynarec_64.c
 +++ b/mupen64plus-core/src/r4300/new_dynarec/new_dynarec_64.c
