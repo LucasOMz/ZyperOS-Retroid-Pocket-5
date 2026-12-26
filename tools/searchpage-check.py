@@ -90,8 +90,8 @@ def walk(name, settings, steps, more=()):
         base = Path(tmp) / 'card'
         env = card(base, settings, more)
         sock = Path(tmp) / 'desk.sock'
-        # The screen alone: with no GPU, the handheld drawn around it takes
-        # 160 ms of every frame, the page 11
+        # The screen alone: with no GPU, the handheld drawn around it is most
+        # of every frame (5 a second with it, 15 to 20 without)
         env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_FRAME': '0', 'ZYPEROS_DESK_SOCK': str(sock),
                 'ZYPEROS_FLAG_DIR': str(base / 'flags'), 'ZYPEROS_CTL_DIR': str(base / 'ctl'),
                 'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
