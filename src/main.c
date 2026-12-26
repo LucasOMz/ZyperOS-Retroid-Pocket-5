@@ -10137,7 +10137,7 @@ int main(int argc, char *argv[])
 		if (xs_shelf_due()) lib_read_again(&a, false);
 		/* A game's rename the File Transfer page asked for, its server
 		 * running behind the shelf */
-		game_rename_asked(&a);
+		if (g_xs.on) game_rename_asked(&a);
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the

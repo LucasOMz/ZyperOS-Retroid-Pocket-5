@@ -781,6 +781,22 @@ static bool bring_beside(const noted *m, const char *to, unsigned shared)
 	return true;
 }
 
+static bool a_first(const char *key, const char *value, void *ctx)
+{
+	(void)key;
+	(void)value;
+	*(bool *)ctx = true;
+	return false;
+}
+
+bool gr_moves_waiting(void)
+{
+	bool any = false;
+
+	db_each_prefix(db_lib(), MOVING, a_first, &any);
+	return any;
+}
+
 int gr_moves_finish(const char *start_card, const char *card2_in, unsigned shared)
 {
 	noted *head = NULL, *m;
@@ -797,6 +813,8 @@ int gr_moves_finish(const char *start_card, const char *card2_in, unsigned share
 
 		/* A card that is out, or another in its place, is not looked at */
 		m->in = !*m->f[F_CARD] || (card2_in && !strcmp(card2_in, m->f[F_CARD]));
+		/* ...and its rows are aside since an earlier start: nothing to write */
+		if (!m->in && m->aside_now) continue;
 		if (m->in) at_new = found_at(m->f[F_NEW_ABS], m->f[F_NEW], size, mtime, exact);
 		if (m->in && at_new != AT_THERE)
 			at_old = found_at(m->f[F_OLD_ABS], m->f[F_OLD], size, mtime, exact);

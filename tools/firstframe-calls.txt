@@ -97,8 +97,10 @@ fprintf
 fread
 game_delete_now
 game_names_load
+game_rename_asked only with File Transfer on, which a screen opens: never called before the frame
 gamerows_dump
 gamerows_put
+games_moved_finish a move from the File Transfer page that a power cut stopped, ended before Favorites and Recents are built by the games' paths; with no note, as nearly always, one read by the library's index
 games_reset
 games_select
 getenv

@@ -81,6 +81,9 @@ gr_move_how gr_move_note(const gr_places *at, const gr_system *sys, int n, const
                          const char *dst);
 /* The starts that look for a noted game before its note goes */
 #define GR_NOTE_STARTS 30
+/* Whether there is any note: one read by the library's index, so a start with
+ * none, as nearly every one is, does nothing more */
+bool gr_moves_waiting(void);
 /* Every note: a game at its new path has its rows follow, one still at the old
  * path never moved, in one transaction with the notes. `start_card`: at a
  * start, the system card, for its collections; NULL later. `card2_in`: the

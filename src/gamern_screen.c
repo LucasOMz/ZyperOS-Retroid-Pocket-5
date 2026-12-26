@@ -408,6 +408,7 @@ void games_moved_finish(const char *start_card)
 {
 	card2_state in;
 
+	if (!gr_moves_waiting()) return;
 	wdog_hold("games moved from the page");
 	gr_moves_finish(start_card, card2_in(&in), shared_now());
 	wdog_release();

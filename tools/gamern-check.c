@@ -630,9 +630,12 @@ static void folder_rows(void)
 	rows_for("Packs/One.gb");
 	CHECK(coll_create("Kept", "Game Boy", "Packs/One.gb") >= 0);
 
+	CHECK(!gr_moves_waiting());
 	CHECK(ask_move("Roms/Game Boy/Packs", "Roms/Game Boy/Sets") == GR_MOVE_FOLLOWS);
+	CHECK(gr_moves_waiting());         /* all that a start asks (main.c) */
 	moved_dir("Roms/Game Boy/Packs", "Roms/Game Boy/Sets");
 	CHECK(gr_moves_finish(NULL, CARD, 0) == 1);
+	CHECK(!gr_moves_waiting());
 	CHECK(rows_at("Sets/One.gb", "Packs/One.gb"));
 	CHECK(gr_moves_finish(NULL, CARD, 0) == 0);
 
@@ -720,6 +723,9 @@ static void folder_rows(void)
 		CHECK(gr_moves_finish(root, NULL, 0) == 0);
 		CHECK(!fav_is("GB", "Away/Gone.gb") && !coll_has(coll_find("Kept"), "Game Boy", "Away/Gone.gb"));
 		CHECK(!db_user_title(db_lib(), "Game Boy", "Away/Gone.gb", t2, sizeof t2));
+		/* Still out at the next starts: the same */
+		CHECK(gr_moves_finish(root, NULL, 0) == 0 && gr_moves_finish(root, "0000-0000", 0) == 0);
+		CHECK(gr_moves_waiting() && !fav_is("GB", "Away/Gone.gb"));
 		put("Roms/Game Boy/Away/Gone.gb", "another game, under the old name");
 		db_set_str(db_lib(), "pak.GB.Away/Gone.gb", "new");
 		CHECK(!rename(b, a));
