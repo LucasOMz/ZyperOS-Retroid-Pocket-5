@@ -2709,7 +2709,8 @@ static bool pick_files(const pick *p, sp_list *out)
 
 	snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
 	snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
-	card = (gd_card){ p->roms, saves, states, NULL, false };
+	/* No backups: the installer's of a save are this card's and stay here */
+	card = (gd_card){ p->roms, saves, states, NULL, 0, false };
 	g = (gd_game){ p->folder, p->tag, p->core, p->exts, p->file, p->name, p->dir };
 	return sp_list_make(&card, &g, SP_GAME_AND_ART, out);
 }
