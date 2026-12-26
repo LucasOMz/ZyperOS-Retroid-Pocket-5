@@ -195,6 +195,7 @@ plat_resident_on_hotkey
 plat_resident_on_loading
 plat_resident_on_progress
 plat_resident_on_quick
+plat_resident_on_rate
 plat_resident_on_speed
 plat_resident_on_stick
 plat_resident_on_tick
