@@ -111,8 +111,13 @@ def run(desk, tmp, card):
         return False
 
     def key(k):
+        """One key, and the frame it makes: two that a busy computer's
+        launcher reads in one pass are lost where a menu opens or closes on
+        the first, which takes back what was pressed. Let go before the
+        wait: held through a slow frame it would repeat"""
         walk.ask(dsock, f'press {k}')
         walk.ask(dsock, f'release {k}')
+        walk.ask(dsock, 'wait-frames 1', timeout=CEILING)
 
     def taken():
         """what the daemon has said so far is read: the launcher answers its
@@ -146,6 +151,9 @@ def run(desk, tmp, card):
     def refused():
         return log().count('mp4: Cannot play ')
 
+    def said(name):
+        return any(t.startswith('Cannot play ') and name in t for t in walk.drawn_lines(log()))
+
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
         try:
@@ -168,9 +176,8 @@ def run(desk, tmp, card):
             if ok:
                 key('a')
                 ok = waited(sent(1, FOUR), 'A on the fourth: PLAY sent')
-                ok = ok and waited(lambda: refused() == 1, 'it does not open: said')
-            check(ok and any(t.startswith('Cannot play ') and 'The Lamp Room' in t for t in walk.drawn_lines(log())),
-                  'a video that does not open says so, by its name')
+                ok = ok and waited(lambda: refused() == 1 and said('The Lamp Room'), 'it does not open: said, and drawn')
+            check(ok, 'a video that does not open says so, by its name')
             if ok:
                 ok = waited(on_screen('after'), 'the show\'s page again')
                 taken()

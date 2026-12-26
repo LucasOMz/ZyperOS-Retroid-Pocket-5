@@ -60,13 +60,20 @@ FOOT = quit_check.FOOT
 
 
 class Daemon(quit_check.Daemon):
-    """The stand-in, which says what it plays is a video, whose first sound is stream 1, and reads the words of
-    its text track 3"""
+    """The stand-in, which says what it plays is a video, and the sound it hears of it: the one PLAY asked for,
+    or its first, stream 1, as the daemon does. It reads the words of its text track 3"""
+
+    hears = 1
 
     def send(self, line):
-        super().send(line.replace('\tvideo=0x0', '\tvideo=640x360\tsound=1') if line.startswith('META') else line)
+        super().send(line.replace('\tvideo=0x0', f'\tvideo=640x360\tsound={self.hears}') if line.startswith('META') else line)
 
     def command(self, line):
+        f = dict(kv.split('=', 1) for kv in line.split('\t')[1:] if '=' in kv)
+        if line.startswith('PLAY\t'):
+            self.hears = int(f['sound']) if int(f.get('sound', -1)) >= 0 else 1
+        elif line.startswith('SOUND\t'):
+            self.hears = int(f['stream'])
         super().command(line)
         if line == 'SUBS\tstream=3':
             with self.lock:
@@ -121,8 +128,13 @@ def run(desk, tmp, card):
         return False
 
     def key(k):
+        """One key, and the frame it makes: two that a busy computer's
+        launcher reads in one pass are lost where a menu opens or closes on
+        the first, which takes back what was pressed. Let go before the
+        wait: held through a slow frame it would repeat"""
         walk.ask(dsock, f'press {k}')
         walk.ask(dsock, f'release {k}')
+        walk.ask(dsock, 'wait-frames 1', timeout=CEILING)
 
     def seen(name):
         """A row of the handheld's database, as the launcher keeps it"""

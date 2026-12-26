@@ -74,13 +74,15 @@ class Daemon(quit_check.Daemon):
                 self.send(f'INDEX\tdone=3\tn=3\tsongs=9\tend=1\tchanged=1\trun={OTHER_RUN}')
 
     def asked(self):
-        """The runs the launcher asked for, by their numbers"""
+        """The runs the launcher asked for, by their numbers: each once,
+        since it asks again for one it has heard nothing of for a while
+        (src/mp4c.c, INDEX_ASK_AGAIN_MS), which is no other run"""
         out = []
         for line in list(self.got):
             f = dict(kv.split('=', 1) for kv in line.split('\t')[1:] if '=' in kv)
             if line.split('\t')[0] == 'INDEX' and 'card' in f:
                 out.append(int(f.get('run', 0)))
-        return out
+        return list(dict.fromkeys(out))
 
     def run_end(self, run):
         with self.lock:
