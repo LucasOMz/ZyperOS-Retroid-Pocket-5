@@ -72,6 +72,7 @@ typedef struct {
 	int      content_y;     /* the rows' top */
 	const menu_row *rows;   /* the rows drawn beside it, and the cursor's (-1 none) */
 	int      n, sel;
+	int      rows_h;        /* the height the list has on the panel, its window's where it scrolls */
 	/* The panel is the screen's own, drawn by its loop now, and not a copy
 	 * of one drawn leaving (src/menusnap.h) */
 	bool     live;
@@ -166,6 +167,11 @@ typedef struct {
 	 * list sets it, so what the choice under the cursor does stays in view
 	 * (menu_pick); elsewhere a long list's footer goes round with it. */
 	bool     pin_foot;
+	/* So many rows' height kept free under the list for `side`'s picture,
+	 * where the picture is under the rows and not beside them (What's New,
+	 * DESIGN.md 11.94): a list that would need them scrolls in what is
+	 * left. Only with `side`. */
+	int      side_foot;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still

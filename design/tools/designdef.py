@@ -417,6 +417,14 @@ LAYOUT = [
     ("preview-col-min", 200, "...narrower where the list's choices run long, to this"),
     ("preview-gap",     32,  "the column to the list's rows"),
     ("preview-note-gap", 16, "the small screen's foot to its note's first line"),
+    # What's New's picture and words under its rows (src/whatsnew.c, DESIGN.md 11.94)
+    ("news-rule-gap",   24,  "the list's foot to the rule under it, clear of its more mark"),
+    ("news-rule-h",     2,   "that rule"),
+    ("news-art-w",      176, "the picture's column, at the rows' left"),
+    ("news-art-gap",    32,  "the picture's column to the words"),
+    ("news-mark",       112, "Zyper's head as a picture"),
+    ("news-cell",       6,   "a cell of an icon as a picture, 20 by 20 of them"),
+    ("news-text-min",   600, "the least the words have, so the longest language keeps to three lines"),
     # MP4's Player Looks (src/nowplaying_looks.c, DESIGN.md 11.64): every
     # edge on the grid, so whole pixels on the Pixel 2 as on the Brick
     ("look-bar-w",      16,  "a bar: 10 whole pixels on the Pixel 2"),

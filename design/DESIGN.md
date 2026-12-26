@@ -655,6 +655,13 @@ its own says why beside it.
 | **preview-col-min** | 200 | ...narrower where the list's choices run long, to this |
 | **preview-gap** | 32 | the column to the list's rows |
 | **preview-note-gap** | 16 | the small screen's foot to its note's first line |
+| **news-rule-gap** | 24 | the list's foot to the rule under it, clear of its more mark |
+| **news-rule-h** | 2 | that rule |
+| **news-art-w** | 176 | the picture's column, at the rows' left |
+| **news-art-gap** | 32 | the picture's column to the words |
+| **news-mark** | 112 | Zyper's head as a picture |
+| **news-cell** | 6 | a cell of an icon as a picture, 20 by 20 of them |
+| **news-text-min** | 600 | the least the words have, so the longest language keeps to three lines |
 | **look-bar-w** | 16 | a bar: 10 whole pixels on the Pixel 2 |
 | **look-bar-gap** | 8 | between two bars: 5 |
 | **look-cap** | 4 | a bar's cap: its height, and its gap over the bar |
@@ -1769,7 +1776,7 @@ where it was.)*
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while it is on, 11.80) |
-| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86) |
+| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, What's New (11.94, where the handheld has any of it), Report a Bug (11.84), Suggest an Idea (11.86) |
 
 *(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
 how the buttons work, telling us things and developer pages. It is **Help**
@@ -13869,7 +13876,7 @@ pictures, with a save alone, and with a maker not known).
 
 ### 11.84 Report a Bug
 
-MENU > Help > Report a Bug, under Show Tutorial (*2026-12-22*; About's second
+MENU > Help > Report a Bug, under What's New (*2026-12-22*; About's second
 row until then): a screen with one
 job, a QR code a phone scans to open the Board's bug form at
 zyperos.com/board filled in with what About already shows. Sized for the
@@ -14079,6 +14086,38 @@ It Sends: **B** Back alone in the hints. *(My pick in the Tests and Pack lab,
 2026-12-18: its own row.)* Checks: `check-reportlink` (k=i),
 `check-menus` (the row), the i18n shot `report-idea`; host shot `--report
 idea`.
+
+### 11.94 What's New
+
+MENU > Help's row between Show Tutorial and Report a Bug (*2026-12-23*):
+what this version adds that no other screen says is new. Its page is a menu's
+panel (11.3), as tall as the screen allows, its heading "New in ZyperOS" and
+the version. A row for each new thing a player can open, turn on or feel in a
+game, the strongest first, each by the name its own screen has; repairs, new
+handhelds and small settings are in the release's notes. Two rows of the
+panel stay free under the list (`menu_style.side_foot`), so a longer list scrolls: four rows show on a canvas 768 high, more on a
+taller one. Under the rows an **edge** rule, `news-rule-gap` under the last; under
+that the picture of the thing under the cursor in a column `news-art-w` wide
+at the rows' left, and beside it, `news-art-gap` on, what it is and where it
+is in **meta** **text-soft**, at most three lines, both in the middle of the
+height that is left. The panel is MENU's width, or wider where the words
+would have less than `news-text-min`. A row is a name alone, with no arrow at
+its end (*2026-12-26*). **A** opens the thing's page, or says what is missing,
+never nothing. For one that is a row of MENU and no page (Search Games) it
+closes the page, and MENU goes to that row in its own tab, as it does for an
+account Downloads asks for (11.53). For one that lives in a game or in a list
+A is refused, and the words say where it is.
+Nothing marks a row as new, and nothing opens the page by itself.
+
+A thing is there only where this handheld and this image have it, by its own
+feature's answer; with none the row is not in MENU. The version and the
+things are one table at the top of `src/whatsnew.c`, its pictures ones
+ZyperOS has already: a shelf's still, or an icon of zyperos.com's
+(`src/siteicons.h`, written by `design/tools/site-pixel-icons.py --launcher`)
+with cells of `news-cell`, or the nearest whole pixels, in both themes. The words are
+`res/strings/whatsnew.txt`: a release changes those two. Buttons in the words
+are the hotkeys' own, as the player set them. Checks: `check-menus` (the row
+and its place), the i18n shots `whatsnew-*`; host shot `--whatsnew KEY`.
 
 ### 11.87 The Board's emails
 
