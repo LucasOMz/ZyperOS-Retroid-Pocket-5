@@ -1177,7 +1177,6 @@
  "{ok} OK": "ОК: {ok}",
  "{page} lists every tool you connected, with Cancel.": "{page}: все подключённые вами инструменты, у каждого есть «Отмена».",
  "{percent}% like yours": "Сходство с вашим: {percent}%",
- "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} сохраняет логи на карту в файл {file} в корневой папке. Добавьте этот файл сюда.",
  "{set} have a Discord account set; {given} got their bones.": "Аккаунт Discord указан: {set}; кости получили: {given}.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "примечания к релизу {v}",

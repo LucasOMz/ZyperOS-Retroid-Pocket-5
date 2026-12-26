@@ -2476,6 +2476,7 @@ ja = %s TB
 it = %s TB
 vi = %s TB
 ko = %s TB
+ru = %s ТБ
 
 [sysmenu.usb_accessories]
 note = A MENU row on the Pixel 2, under File Transfer: what the handheld does when something that wants power is plugged into its USB port (headphones, a Wi-Fi adapter, a keyboard). Its value is sysmenu.usb_ask or sysmenu.usb_auto. Title Case in English.

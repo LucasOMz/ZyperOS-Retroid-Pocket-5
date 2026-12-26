@@ -38,7 +38,7 @@
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "Как и на всех клонах, верхняя панель не отображает метку наушников, а память работает на частоте 333 МГц, что медленнее, чем в стандартной системе.",
  "Install ZyperOS on a G80CA-MB": "Установка ZyperOS на материнскую плату G80CA-MB",
  "Read the board's name under the back cover.": "Прочитайте название платы под задней крышкой.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте установщик ZyperOS на компьютере с картой microSD, выберите R36S, затем карту и выберите «Стереть и установить».",
+ "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте установщик ZyperOS на компьютере с картой microSD, выберите R36S, затем карту и выберите «Erase and install».",
  "At the Board step, open Clone boards and pick G80C-MB or G80CA-MB · Panel 8.": "На шаге Board откройте «Клонированные платы» и выберите G80C-MB или G80CA-MB · Панель 8.",
  "Put the card in the TF1-OS slot and turn it on; if the screen stays black, write the card again with Panel 9.": "Вставьте карту в слот TF1-OS и включите ее; если экран останется черным, запишите карту еще раз с помощью Панели 9.",
  "Every other clone board is on the <a href=\"/handhelds/r36s-clones/\">R36S clones page</a>.": "Все остальные клонированные платы находятся на странице клонов <a href=\"/handhelds/r36s-clones/\">R36S</a>.",

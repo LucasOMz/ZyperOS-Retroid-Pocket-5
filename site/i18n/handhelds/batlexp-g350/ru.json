@@ -45,7 +45,7 @@
  "[yes] For rev-1 boards, from their stock tree: ZyperOS Installer's Panel step picks it": "[yes] Для плат rev-1, из их стандартного дерева: ZyperOS На шаге «Панель» установщика выбирается нужный вариант",
  "Install ZyperOS on the G350": "Установите ZyperOS на G350",
  "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick BatleXP G350, then the card.": "Откройте установщик ZyperOS на компьютере или на телефоне Android с кардридером USB, в который вставлена ​​карта microSD, и выберите BatleXP G350, затем карту.",
- "Pick your unit's screen panel on the Panel step (Panel 0 or Panel 1), and choose Erase and install.": "Выберите экранную панель вашего устройства на шаге «Панель» (Панель 0 или Панель 1) и выберите «Стереть и установить».",
+ "Pick your unit's screen panel on the Panel step (Panel 0 or Panel 1), and choose Erase and install.": "Выберите экранную панель вашего устройства на шаге «Панель» (Панель 0 или Панель 1) и выберите «Erase and install».",
  "Put the card in the TF1/INT slot and turn the G350 on.": "Вставьте карту в слот TF1/INT и включите G350.",
  "If the screen stays black, your unit has the other panel: install again and pick the other one. An update keeps your pick.": "Если экран остается черным, на вашем устройстве установлена ​​другая панель: установите снова и выберите другую. Обновление сохранит ваш выбор.",
  "Questions": "Вопросы",

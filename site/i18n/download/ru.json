@@ -44,7 +44,7 @@
  "Get ZyperOS Installer": "Получить ZyperOS Installer",
  "Download the image": "Скачать образ",
  "Ready to install?": "Готовы к установке?",
- "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "Создайте резервную копию файлов, которые хотите сохранить. <strong>Удаление и установка удаляет выбранную карту.</strong>",
+ "Back up the files you want to keep. <strong>Erase and install erases the selected card.</strong>": "Создайте резервную копию файлов, которые хотите сохранить. <strong>Erase and install стирает выбранную карту.</strong>",
  "Check the card name and capacity before you confirm.": "Проверьте имя и емкость карты перед подтверждением.",
  "Steps for your handheld": "Инструкции для вашей консоли",
  "Footer": "Нижний колонтитул",

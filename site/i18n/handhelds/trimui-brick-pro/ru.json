@@ -33,7 +33,7 @@
  "Install ZyperOS on the Brick Pro": "Установите ZyperOS на Brick Pro",
  "Check the label on the back says TG4040.": "Убедитесь, что на задней панели указано TG4040.",
  "Open ZyperOS Installer on your computer with a microSD card in it, pick TrimUI Brick Pro, then the card.": "Откройте установщик ZyperOS на вашем компьютере с картой microSD, выберите TrimUI Brick Pro, затем карту.",
- "Choose Erase and install. The installer writes the Brick's card, the Brick Pro's line on it, and the closed files.": "Выберите «Стереть и установить». Установщик запишет данные на карту Brick, строку Brick Pro на нее и закрытые файлы.",
+ "Choose Erase and install. The installer writes the Brick's card, the Brick Pro's line on it, and the closed files.": "Выберите «Erase and install». Установщик запишет данные на карту Brick, строку Brick Pro на нее и закрытые файлы.",
  "Put the card in the Brick Pro and turn it on.": "Вставьте карту в Brick Pro и включите его.",
  "Questions": "Вопросы",
  "Does ZyperOS run on the TrimUI Brick Pro?": "Работает ли ZyperOS на TrimUI Brick Pro?",

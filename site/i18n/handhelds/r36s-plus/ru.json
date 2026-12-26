@@ -30,7 +30,7 @@
  "USB cable to a computer": "USB кабеле к компьютеру",
  "[unk] File Transfer and Flash Drive over the cable, and a phone's USB tethering, with the R36S's USB port settings": "[unk] Передача файлов и флешка по кабелю, а также USB-модем телефона, с настройками порта USB как у R36S",
  "Install ZyperOS on the R36S Plus": "Установка ZyperOS на R36S Plus",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте установщик ZyperOS на компьютере с картой microSD, выберите R36S, затем карту и выберите «Стереть и установить».",
+ "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте установщик ZyperOS на компьютере с картой microSD, выберите R36S, затем карту и выберите «Erase and install».",
  "At the Board step, pick R36S Plus-V20.": "На шаге Board выберите R36S Plus-V20.",
  "Put the card in the TF1-OS slot and turn the R36S Plus on.": "Вставьте карту в слот TF1-OS и включите R36S Plus.",
  "Wait about a minute while the first start sets the card up, then follow the tutorial, which also measures the sticks.": "Подождите около минуты, пока первый запуск настроит карту, затем следуйте инструкциям, которые также измеряют параметры модулей.",

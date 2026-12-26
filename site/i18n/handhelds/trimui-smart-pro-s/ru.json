@@ -37,7 +37,7 @@
  "[yes] USB File Transfer over the cable": "[yes] Передача файлов USB по кабелю",
  "Install ZyperOS on the Smart Pro S": "Установка ZyperOS на Smart Pro S",
  "Open ZyperOS Installer on your computer with a microSD card in it, and pick TrimUI Smart Pro S, then the card.": "Откройте установщик ZyperOS на компьютере с установленной картой microSD, выберите TrimUI Smart Pro S, а затем карту.",
- "Choose Erase and install. The installer writes the Smart Pro S's image and adds ARM's graphics library to the card.": "Выберите «Стереть и установить». Установщик запишет образ Smart Pro S и добавит графическую библиотеку ARM на карту.",
+ "Choose Erase and install. The installer writes the Smart Pro S's image and adds ARM's graphics library to the card.": "Выберите «Erase and install». Установщик запишет образ Smart Pro S и добавит графическую библиотеку ARM на карту.",
  "Put the card in the Smart Pro S and turn it on.": "Вставьте карту в Smart Pro S и включите его.",
  "Follow the first start's setup: pick your language, and the tutorial shows you each button.": "Следуйте инструкциям по настройке при первом запуске: выберите язык, и руководство покажет вам каждую кнопку.",
  "Questions": "Вопросы",
