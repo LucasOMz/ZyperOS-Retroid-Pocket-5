@@ -777,6 +777,94 @@ int main(void)
 		settle();
 	}
 
+	/* Seven bodies at work and one connection just opened, whose words are
+	 * still on their way when another request comes: a browser that opened it
+	 * for a request does not send that again when it is closed. */
+	printf("  a connection just opened keeps its place until it could speak:\n");
+	fresh(tmpf);
+	settle();
+	{
+		const char *post = "POST /body HTTP/1.1\r\nHost: x\r\nContent-Length: 40\r\n\r\n";
+		const char *del = "GET /echo?v=late HTTP/1.1\r\nHost: x\r\n\r\n";
+		const char *req = "GET /echo?v=other HTTP/1.1\r\nHost: x\r\n\r\n";
+		int i, busy[7], just, other;
+
+		for (i = 0; i < 7; i++) {
+			busy[i] = cl_connect();
+			cl_write(busy[i], post, strlen(post));
+			cl_write(busy[i], "0123456789", 10);
+		}
+		wait_conns(7);
+		usleep(20000);                /* every body's first part is read */
+		just = cl_connect();
+		wait_conns(8);
+		usleep(20000);                /* taken, looked at, and silent */
+		other = cl_connect();
+		cl_write(other, req, strlen(req));
+		usleep(300000);               /* a packet lost and sent again */
+		talk(just, del, strlen(del), resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "late"),
+		      "a request 0.3 s after its connection was opened was answered %d", status_of(resp));
+		talk(other, "", 0, resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "other"), "the one that waited for a place was answered %d", status_of(resp));
+		for (i = 0; i < 7; i++) {
+			talk(busy[i], "012345678901234567890123456789", 30, resp, sizeof resp);
+			CHECK(status_of(resp) == 200, "a body at work was answered %d", status_of(resp));
+			close(busy[i]);
+		}
+		close(just); close(other);
+		settle();
+	}
+
+	/* A request that comes slowly, over a poor Wi-Fi, keeps its place for as
+	 * long as it needs while there is a free one. With all places in use, one
+	 * that has not ended its head in time makes room for a new one. */
+	printf("  a slow request keeps its place while one is free, and else makes room:\n");
+	fresh(tmpf);
+	settle();
+	{
+		const char *req = "GET /echo?v=turn HTTP/1.1\r\nHost: x\r\n\r\n";
+		const char *head = "GET /echo?v=slow HTTP/1.1\r\nHost: x\r\nX: ";
+		int i, t, slow[8], more;
+
+		for (i = 0; i < 7; i++) {
+			slow[i] = cl_connect();
+			cl_write(slow[i], head, strlen(head));
+			wait_conns(i + 1);
+		}
+		for (t = 0; t < 28; t++) {     /* longer than HEAD_MS, and never silent for SPEAK_MS */
+			usleep(200000);
+			for (i = 0; i < 7; i++) cl_write(slow[i], "a", 1);
+		}
+		more = cl_connect();
+		talk(more, req, strlen(req), resp, sizeof resp);
+		CHECK(status_of(resp) == 200, "the free place was answered %d", status_of(resp));
+		close(more);
+		talk(slow[0], "\r\n\r\n", 4, resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "slow"),
+		      "a slow request with a place free beside it was answered %d", status_of(resp));
+		close(slow[0]);
+		{
+			const long until = now_ms() + WAIT_MS;
+
+			while (httpd_conn_count() > 6 && now_ms() < until) usleep(500);
+		}
+		/* Two silent ones that just came fill the last places: a slow one goes, not they */
+		slow[0] = cl_connect();
+		slow[7] = cl_connect();
+		wait_conns(8);
+		more = cl_connect();
+		talk(more, req, strlen(req), resp, sizeof resp);
+		CHECK(status_of(resp) == 200 && !strcmp(body_of(resp), "turn"),
+		      "with every place in use a new request was answered %d", status_of(resp));
+		CHECK(httpd_conn_count() == 8, "%d connections are open, not 8", httpd_conn_count());
+		talk(slow[0], req, strlen(req), resp, sizeof resp);
+		CHECK(status_of(resp) == 200, "one that had just come was answered %d", status_of(resp));
+		close(more);
+		for (i = 0; i < 8; i++) close(slow[i]);
+		settle();
+	}
+
 	/* Four bodies at work, four idle, and eight requests that all come while
 	 * the server looks elsewhere: more than there is room for at once. They
 	 * are served in turns, and none pushes out another that has asked. */
