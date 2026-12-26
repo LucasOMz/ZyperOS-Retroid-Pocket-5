@@ -3577,7 +3577,7 @@ def check():
                   "python3 tools/i18n-shots.py --write-unshot" % n)
     if any((t, "en") in runs and (o, "en") in runs for t, o in room_pairs()):
         if importlib.util.find_spec("PIL") is None:
-            print("note the room on a taller canvas is not measured: no Pillow (python3 -m pip install Pillow)")
+            print("skipped: the room on a taller canvas, no Pillow (python3 -m pip install Pillow)")
         for device, said_bad in room_check(runs).items():
             results[(device, "en")][1].extend(said_bad)
     bad = 0

@@ -2672,6 +2672,8 @@ int main(void)
 				CHECK(mknod(p, S_IFCHR | 0666, makedev(1, 3)) == 0, "no device node: %s", strerror(errno));
 				CHECK(get("/api/file?p=card2/roms/psx/Node.bin", g_cookie) != 200, "a device node was downloaded");
 				remove(p);
+			} else {
+				printf("  skipped: a device node as a download, only root can make one\n");
 			}
 
 			/* A folder the card will not open or describe (a damaged exFAT
@@ -2703,6 +2705,8 @@ int main(void)
 				snprintf(p, sizeof p, "%s/g.bin", blind);    remove(p);
 				rmdir(blind);
 				rmdir(locked);
+			} else {
+				printf("  skipped: the folders that will not open, a file's mode does not stop root\n");
 			}
 
 			/* FIFOs, last: a FIFO opened as a file holds its opener until
