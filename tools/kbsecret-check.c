@@ -238,6 +238,21 @@ int main(void)
 	play(r, (step[]){
 		{ "a keyboard's letter shows", TYPE("a"), "a", -1 },
 		{ "of three at once, the last", TYPE("bcd"), "***d", -1 }, { 0 } }, &one, 1);
+	/* No press at all: frame after frame, 16 ms each, and it goes by itself */
+	{
+		enum { FRAMES = DS_MS_SECRET_PEEK / 16 + 8 };
+		step idle[FRAMES + 2] = { { "a letter, then hands off", TYPE("z"), "z", -1 } };
+		int i, gone = 0;
+
+		for (i = 1; i <= FRAMES; i++)
+			idle[i] = (step){ "hands off", NO, i * 16 < DS_MS_SECRET_PEEK ? "z" : "*", -1 };
+		buf[0] = '\0';
+		gone = fails;
+		play(r, idle, &one, 1);
+		is(gone == fails && at == FRAMES + 1, "it becomes a dot after its second with no press, and not before");
+	}
+	buf[0] = '\0';
+	play(r, (step[]){ { "three at once again", TYPE("bcd"), "**d", -1 }, { 0 } }, &one, 1);
 	is(!strstr(every, "ab") && !strstr(every, "bc"), "no two letters drawn together");
 
 	/* What was there before, a delete and the cursor */
@@ -285,6 +300,20 @@ int main(void)
 		{ "its letter", TYPE("x"), "***x", -1 },
 		{ "done", PRESS(IN_START), NULL, -1 }, { 0 } }, two, 2) == KB_ACCEPT &&
 	   !strcmp(user, "zypers") && !strcmp(buf, "oldx"), "both come back as typed");
+
+	/* Two secrets one after the other, the first shown as it is left; then the
+	 * keyboard again on both, as after a sign-in that did not work */
+	two[0].secret = true;
+	for (int again = 0; again < 2; again++) {
+		strcpy(user, "first");
+		strcpy(buf, "second");
+		play(r, (step[]){
+			{ "the first field opens hidden", NO, "*****", -1 },
+			{ "shown", PRESS(IN_SELECT), "first", -1 },
+			{ "the next one opens hidden", PRESS(IN_START), "******", -1 },
+			{ "shown too", PRESS(IN_SELECT), "second", -1 },
+			{ "and left", PRESS(IN_START), NULL, -1 }, { 0 } }, two, 2);
+	}
 
 	/* A long one: the caret and the last dots stay in the field */
 	memset(buf, 'n', 63);
