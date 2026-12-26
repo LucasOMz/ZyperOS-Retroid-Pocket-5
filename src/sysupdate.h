@@ -34,7 +34,7 @@ typedef struct {
 	int files_done, files_total;
 	char message[160];
 	char not_installed[8];    /* state error that is not a download's:
-	                           * "failed" or "test" (update/update.h) */
+	                           * "failed", "test" or "back" (update/update.h) */
 	bool system;              /* a system update (kind system): the root and
 	                           * kernel for the other slot, docs/updates.md */
 	char other[32];           /* the version in the other system slot */

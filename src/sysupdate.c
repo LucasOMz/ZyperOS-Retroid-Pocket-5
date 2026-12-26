@@ -437,7 +437,12 @@ void su_page_build(const su_view *v, su_page *p)
 		key(p, "B", T(S_UPDATE_LATER), SUA_BACK);
 		return;
 	case SU_ERROR:
-		if (v->st.version[0]) {
+		if (!strcmp(v->st.not_installed, "back")) {
+			/* A Roll Back that could not be written: Y asks for it
+			 * again, and nothing is to be downloaded */
+			snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_BACK_FAILED));
+			if (reach(v)) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
+		} else if (v->st.version[0]) {
 			size_line(v, p->sub, sizeof p->sub);
 			snprintf(p->warn, sizeof p->warn, "%s",
 			         T(!strcmp(v->st.not_installed, "test")     ? S_UPDATE_TEST_REFUSED :

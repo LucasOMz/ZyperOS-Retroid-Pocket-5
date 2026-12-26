@@ -240,6 +240,12 @@ int main(void)
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.warn, "This is a test version. Choose the Test channel to install it.") &&
 	      is(&pg, "A", "Try Again", SUA_DOWNLOAD), "a test build refused on Stable: its own line");
+	v = base("state error\nversion 0.0.9\nkind system\nother 0.0.9\nrollback-folder back\nnot-installed back\n");
+	snprintf(v.prev, sizeof v.prev, "0.0.9");
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.warn, "Roll Back did not work. If this happens again, use Report a Bug.") &&
+	      is(&pg, "A", "Look Again", SUA_CHECK) && is(&pg, "Y", "Roll Back to 0.0.9", SUA_ROLLBACK),
+	      "a Roll Back that failed: says that, Y goes again, and nothing offers a download");
 	v = base("state space\nversion 0.2.0\ndownload 14200000\n");
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.warn, "The card is too full for the update. Make room on it, then try again.") &&

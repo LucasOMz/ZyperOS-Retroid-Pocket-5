@@ -2245,6 +2245,9 @@ UPDATE_STATES = {
                              "not-installed failed\ntime {now}\n", True),
     "update-error-test": ("state error\nversion 0.1.1-rc.1\ndownload 83000000\nkind system\n"
                           "not-installed test\ntime {now}\n", True),
+    # A Roll Back that could not be written
+    "update-error-back": ("state error\nversion 0.0.9\nkind system\nother 0.0.9\nrollback-folder back\n"
+                          "not-installed back\ntime {now}\n", True),
     "update-needs-system": ("state needs-system\nversion 0.3.0\ntime {now}\n", True),
     "update-too-big": ("state too-big\nversion 0.3.0\nkind system\ntime {now}\n", True),
     # The card too full: what the update needs, beside the shot's stand-in
