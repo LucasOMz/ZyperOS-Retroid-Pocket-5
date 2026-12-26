@@ -112,6 +112,7 @@ enum { OWED_NONE, OWED_PLAIN, OWED_LETGO, OWED_BACK };
 static port  g_cur, g_old;        /* the one that runs; the one kept during a load */
 static bool  g_loaded;            /* g_cur is a state's, not yet told to go on */
 static const char *g_work, *g_sock, *g_script;
+static char **g_cmd;              /* the script and its arguments, as it was asked for */
 static char  g_work_old[1024], g_work_new[1024], g_pidfile[1024];
 static char  g_keep[1024];        /* the port's files as they were before a load changed them */
 /* The files that the tree holds open for writing only, at the last save: its logs */
@@ -2121,6 +2122,21 @@ static void old_back(void)
 	work_back();
 }
 
+/* The port was let go for a save and could not take its devices back: it has
+ * ended, or is of no use. Nobody loses the game for that: the script starts
+ * from its beginning, as after a state that does not load, and the state that
+ * was saved stays. False: that did not start either. */
+static bool anew(const char *why)
+{
+	say("the port could not go on after its save (%s): it starts again", why);
+	if (g_keys > 0) { keys_stop(g_keys, true); g_keys = 0; }
+	port_end(&g_cur);
+	mounts_undo();
+	g_cur = NO_PORT;
+	snprintf(g_note, sizeof g_note, "started %s", why);
+	return port_start(g_cmd);
+}
+
 static void do_goon(char *out, size_t n)
 {
 	char code[32], code2[32];
@@ -2160,8 +2176,14 @@ static void do_goon(char *out, size_t n)
 		return;
 	}
 	keys_start();
-	if ((lost = go_on(&g_cur, code, sizeof code))) snprintf(out, n, "lost %s", lost);
-	else snprintf(out, n, "back");
+	if (!(lost = go_on(&g_cur, code, sizeof code))) snprintf(out, n, "back");
+	/* Slow, and perhaps still on its way: it is left alone */
+	else if (!strcmp(lost, "noanswer")) snprintf(out, n, "lost %s", lost);
+	else if (anew(lost)) snprintf(out, n, "lost %s\nback", lost);
+	else {
+		snprintf(out, n, "lost %s", lost);
+		g_lost_both = true;
+	}
 	/* Not while an answer is on its way: the port may still write there */
 	if (!g_cur.owed) pf_folder_drop(g_work);
 }
@@ -2338,6 +2360,7 @@ static int run(int argc, char **argv)
 	if (!g_sock || !g_work || i + 1 >= argc) return 2;
 	argv += i + 1;
 	g_script = argv[1] ? argv[1] : argv[0];
+	g_cmd = argv;
 	snprintf(g_work_old, sizeof g_work_old, "%s.old", g_work);
 	snprintf(g_work_new, sizeof g_work_new, "%s.new", g_work);
 	snprintf(g_pidfile, sizeof g_pidfile, "%s.pid", g_sock);

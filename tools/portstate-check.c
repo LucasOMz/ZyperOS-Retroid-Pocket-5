@@ -71,6 +71,8 @@ static int port(void)
 			dprintf(w, "gone %d\n", (int)getpid());
 			/* Let go: it waits here, and here it is saved */
 			if (line_in(r, ask, sizeof ask)) return 3;
+			/* Once: a port that cannot take its devices back ends, as SDL2's part does */
+			if (getenv("PORT_LOST") && !unlink(getenv("PORT_LOST"))) { dprintf(w, "lost gl the check asked for it\n"); return 1; }
 			if (strcmp(ask, "goon") != 0 || !(f = fopen(path, "r"))) { dprintf(w, "lost failed %s\n", path); continue; }
 			if (fscanf(f, "%d", &count) != 1) count = -1000;
 			fclose(f);

@@ -6,7 +6,8 @@ CHECKS += check-portstate
 #| space of its own, its socket says `no notlisted` to `can` and `save` for a script on no list and
 #| leaves no state, reads the two numbers a `save` may carry after a tab and says `no failed` to ones that are
 #| none, `none` to `why`, `no gl` to `can` for a listed port with gl32's server in its tree, `back` to `goon` with nothing let go, `no failed` to an unknown
-#| word, and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
+#| word, a port that cannot take its devices back after a save starts again (`lost CODE`, then
+#| `back`, and `why` says `started CODE`), and TERM ends the script with it (it says what it skipped on a Mac or without the right; the
 #| saves and loads themselves run in the Simulator VM)
 
 check-portstate:

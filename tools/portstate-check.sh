@@ -103,6 +103,26 @@ else
 	$SUDO pgrep -f "$T/sleeps.sh" > /dev/null 2>&1 && bad "TERM to the helper left its script running" || ok "TERM to the helper ends its script"
 	wait 2> /dev/null
 	[ ! -e "$T/r.sock" ] && ok "and its socket is gone" || bad "its socket was left"
+	# A port that cannot take its devices back after a save (the save itself fails here: there is no CRIU) starts again
+	printf 'port.sh\n' > "$T/list"
+	printf '#!/bin/bash\necho start >> "%s/starts"\nexec "%s/portstate-check" port > "%s/port.log"\n' "$T" "$PWD/$B" "$T" > "$T/port.sh"
+	touch "$T/lose"
+	mkdir -p "$T/own"
+	$SUDO env PORTSTATE_LIST="$T/list" PORT_LOST="$T/lose" DIATOM_CRIU=/bin/false "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" --saves "$T/own" -- /bin/bash "$T/port.sh" 2> "$T/run3.err" &
+	i=0
+	while [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	said "save $T/port.sh.1.state" "no failed" "save: no failed without a CRIU, and the port waits"
+	said goon "lost gl
+back" "goon to a port that cannot take its devices back: lost, and a port plays"
+	i=0
+	while [ -S "$T/r.sock" ] && [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+	said can yes "it is one that can be saved again"
+	said why "started gl" "why: started, with the reason"
+	[ "$(grep -c start "$T/starts")" = 2 ] && ok "its script was started again, once" || bad "its script was started $(grep -c start "$T/starts") times"
+	said "save $T/port.sh.1.state" "no failed" "and the next save is asked of the new one"
+	said goon back "which goes on"
+	$SUDO pkill -TERM -f "$B/portstate run --sock $T/r.sock" 2> /dev/null
+	wait 2> /dev/null
 	$SUDO rm -rf "$T/rwork" "$T/rwork.keep" "$T/r.sock.pid" 2> /dev/null
 fi
 
