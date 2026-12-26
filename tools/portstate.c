@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
 /* portstate: a port's save states, from outside the port.
  *
- *     portstate run [--resume STATE] [--states DIR] [--saves DIR]... --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]
+ *     portstate run [--resume STATE] [--states DIR] --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]
  *
  * launch.sh starts it where it started the port's script. It starts the
  * script as the first process of a process number space and a clock space of
@@ -26,6 +26,7 @@
  * first process of the tree that plays is in SOCK.pid, a session and a group
  * of its own, and the in-game menu stops that group. */
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -1544,11 +1545,54 @@ static bool holds_script(const char *dir)
 	return hit;
 }
 
-/* The game's own folder, from a folder it runs in or was saved with: the one
- * right below the folder of the port scripts. NULL, or why there is none: a
- * wider one would put the files of other games, or the system's, into a
- * state, and a load would put them back as they were. */
-static const char *own_folder(const char *in, char *own, size_t n)
+/* `file` names the folder `word`, in a line that is no comment: right after
+ * a "/", a "=" or a quote, in any case. Every start script of a port names its
+ * folder so. One that cannot be read may name it. */
+static bool names_folder(int dir, const char *file, const char *word)
+{
+	size_t n = strlen(word), room = 0;
+	int    fd = openat(dir, file, O_RDONLY | O_CLOEXEC);
+	FILE  *f = fd < 0 ? NULL : fdopen(fd, "r");
+	char  *line = NULL;
+	bool   hit = false;
+
+	if (!f) { if (fd >= 0) close(fd); return true; }
+	while (!hit && getline(&line, &room, f) > 0) {
+		const char *at = line + strspn(line, " \t");
+
+		if (*at == '#') continue;
+		for (; !hit && (at = strcasestr(at, word)); at++)
+			hit = at > line && strchr("/=\"'", at[-1]) && !isalnum((unsigned char)at[n]) && (!at[n] || !strchr("_.-", at[n]));
+	}
+	free(line);
+	fclose(f);
+	return hit;
+}
+
+/* Another start script beside this one names the same folder: two games, or
+ * two ways into one, whose files a state of the first would take back too */
+static bool shared_folder(const char *own)
+{
+	char  dir[1024];
+	struct dirent *e;
+	DIR  *d;
+	bool  hit = false;
+
+	parent_of(g_script, dir, sizeof dir);
+	if (!(d = opendir(dir))) return true;
+	while (!hit && (e = readdir(d))) {
+		size_t n = strlen(e->d_name);
+
+		if (n > 3 && e->d_name[0] != '.' && !strcasecmp(e->d_name + n - 3, ".sh") && strcasecmp(e->d_name, base_of(g_script)))
+			hit = names_folder(dirfd(d), e->d_name, base_of(own));
+	}
+	closedir(d);
+	return hit;
+}
+
+/* The game's folder, from a folder it runs in or was saved with: the one
+ * right below the folder of the port scripts. NULL, or why there is none. */
+static const char *game_folder(const char *in, char *own, size_t n)
 {
 	char  up[1024], *slash;
 	struct stat scripts, st;
@@ -1562,7 +1606,20 @@ static const char *own_folder(const char *in, char *own, size_t n)
 		if (!(slash = strrchr(up, '/')) || !up[1]) return "not in a folder of its own beside its script";
 		slash[slash == up] = '\0';
 	} while (stat(up, &st) != 0 || st.st_dev != scripts.st_dev || st.st_ino != scripts.st_ino);
-	if (stat(own, &st) != 0 || !S_ISDIR(st.st_mode)) return "that folder cannot be read";
+	return stat(own, &st) == 0 && S_ISDIR(st.st_mode) ? NULL : "that folder cannot be read";
+}
+
+/* The same, and it is this game's alone. A wider one would put the files of
+ * other games, or the system's, into a state, and a load would put them back
+ * as they were. */
+static const char *own_folder(const char *in, char *own, size_t n)
+{
+	const char *why = game_folder(in, own, n);
+	struct stat st;
+
+	if (why) return why;
+	if (stat(own, &st) != 0) return "that folder cannot be read";
+	if (shared_folder(own)) return "another port script names that folder too";
 	if (holds_script(own)) return "a folder with port scripts in it is not one game's own";
 	if (below(g_work, &st)) return "the helper's own work folder is in there";
 	return NULL;
@@ -1678,8 +1735,10 @@ static bool saves_note(const char *work)
 }
 
 /* A resume where the caller named no folder: the folders the state was
- * saved with, each one only when it is this game's own (own_folder) */
-static void roots_from(const char *work)
+ * saved with, each one only when it is this game's own (own_folder). `kept`:
+ * they are of the copy a cut load left, made when that was asked already; it
+ * goes back also when a script was added since. */
+static void roots_from(const char *work, bool kept)
 {
 	char path[1100], own[1024], *text, *at;
 	const char *why;
@@ -1691,14 +1750,15 @@ static void roots_from(const char *work)
 		char *nl = strchr(at, '\n');
 
 		if (nl) *nl = '\0';
-		if (*at && !(why = own_folder(at, own, sizeof own)) && !strcmp(at, own))
+		if (*at && !(why = kept ? game_folder(at, own, sizeof own) : own_folder(at, own, sizeof own)) && !strcmp(at, own))
 			snprintf(g_roots[g_roots_n++], sizeof g_roots[0], "%s", at);
 		else if (*at) say("the state's folder %s is not taken: %s", at, why ? why : "it is not the game's whole folder");
 		if (!nl) break;
 		at = nl + 1;
 	}
 	free(text);
-	g_roots_late = false;
+	/* None taken: the game's folder at its first frame, as with no state */
+	g_roots_late = !g_roots_n;
 	seen_take();
 }
 
@@ -1771,6 +1831,14 @@ static const char *saves_back(const char *work)
  * now, on the card and flushed, in a folder that outlasts a power cut. Its
  * last file, "whole", says that the copy is complete. False, and nothing
  * has changed. */
+static bool keep_waits(void)
+{
+	char whole[1100];
+
+	snprintf(whole, sizeof whole, "%s/whole", g_keep);
+	return access(whole, F_OK) == 0;
+}
+
 static bool keep_make(const char *work)
 {
 	char  list[1100], to[1100], *text, *at, *path;
@@ -1778,6 +1846,8 @@ static bool keep_make(const char *work)
 	bool  ok = true;
 	int   num, k = 0, fd;
 
+	/* A copy that could not go back yet is the only one of those files */
+	if (keep_waits()) { say("a copy of a port's files still waits in %s: no load before it went back", g_keep); return false; }
 	snprintf(list, sizeof list, "%s/" F_SAVES, work);
 	if (!(text = slurp(list, &(size_t){ 0 }))) return false;
 	snprintf(list, sizeof list, "%s/" F_SAVES, g_keep);
@@ -2125,6 +2195,7 @@ static void do_load(const char *path, char *out, size_t n)
 
 	if (g_loaded || g_old.root) { snprintf(out, n, "no failed"); return; }
 	if (!listed()) { snprintf(out, n, "no notlisted"); return; }
+	if (keep_waits()) { say("a copy of a port's files still waits in %s: no load before it went back", g_keep); snprintf(out, n, "no failed"); return; }
 	/* Unpacked and checked beside, before the port that runs is touched */
 	g_made_n = 0;
 	if (!(no = state_read(path, g_work_new))) no = mounts_make(g_work_new);
@@ -2353,7 +2424,7 @@ static int resume(const char *state)
 
 	g_made_n = 0;
 	if (!no) no = mounts_make(g_work);
-	if (!no) roots_from(g_work);
+	if (!no) roots_from(g_work, false);
 	if (!no) no = saves_same(state, g_work);
 	if (!no && !keep_make(g_work)) no = "failed";
 	else if (!no) {
@@ -2408,13 +2479,6 @@ static int run(int argc, char **argv)
 		else if (!strcmp(argv[i], "--sock") && i + 1 < argc) g_sock = argv[++i];
 		else if (!strcmp(argv[i], "--work") && i + 1 < argc) g_work = argv[++i];
 		else if (!strcmp(argv[i], "--states") && i + 1 < argc) states = argv[++i];
-		else if (!strcmp(argv[i], "--saves") && i + 1 < argc && g_roots_n < 8) {
-			/* A folder in which this port keeps its own files; may be given more than once */
-			snprintf(g_roots[g_roots_n], sizeof g_roots[0], "%s", argv[++i]);
-			while (strlen(g_roots[g_roots_n]) > 1 && g_roots[g_roots_n][strlen(g_roots[g_roots_n]) - 1] == '/')
-				g_roots[g_roots_n][strlen(g_roots[g_roots_n]) - 1] = '\0';
-			g_roots_n++;
-		}
 		else return 2;
 	}
 	if (!g_sock || !g_work || i + 1 >= argc) return 2;
@@ -2446,28 +2510,32 @@ static int run(int argc, char **argv)
 		snprintf(line, sizeof line, "%s/port.shaders", getenv("USERDATA_PATH"));
 		setenv("MESA_SHADER_CACHE_DIR", line, 1);
 	}
-	snprintf(g_keep, sizeof g_keep, "%s.keep", g_work);
-	snprintf(line, sizeof line, "%s/whole", g_keep);
-	if (access(line, F_OK) == 0) {
-		bool named = g_roots_n > 0;
-
+	/* One copy for each folder of port scripts, so for each card: that of a card
+	 * which is not in now waits, and holds up no port of another */
+	parent_of(g_script, line, sizeof line);
+	for (i = 0; line[i]; i++) if (line[i] == '/') line[i] = '_';
+	snprintf(g_keep, sizeof g_keep, "%s.keep%s", g_work, line + (i > 120 ? i - 120 : 0));
+	if (keep_waits()) {
 		/* The power went in the middle of a load: the files it had changed, back first */
 		say("a load was cut; the port's files go back as they were before it");
-		if (!named) roots_from(g_keep);
-		if (!named && !g_roots_n && roots_gone(g_keep)) {
-			say("that port is gone from the card, and nothing goes back");
-			pf_folder_drop(g_keep);
+		roots_from(g_keep, true);
+		if (!g_roots_n && roots_gone(g_keep)) {
+			/* Aside and not dropped: another card can stand in this one's place */
+			snprintf(line, sizeof line, "%s.gone", g_keep);
+			pf_folder_drop(line);
+			if (rename(g_keep, line) != 0) say("%s: %s", g_keep, strerror(errno));
+			say("that port is gone from the card, and nothing goes back; the copy is %s", line);
 		} else if (!keep_back()) {
 			say("they could not be put back; their copy stays in %s", g_keep);
 			snprintf(g_note, sizeof g_note, "started failed");
 			state = NULL;
 		}
 		/* It may have been another port's load: its folder is not this port's */
-		if (!named) { g_roots_n = 0; g_seen_ok = false; }
+		g_roots_n = 0;
+		g_seen_ok = false;
 	} else pf_folder_drop(g_keep);
-	/* Before the port runs, and before a resume puts the state's files back */
-	if (g_roots_n) seen_take();
-	else g_roots_late = true;
+	/* Before a resume puts the state's files back */
+	g_roots_late = true;
 	if ((lfd = serve(g_sock)) < 0) say("no socket at %s: %s; the port has no states", g_sock, strerror(errno));
 	if ((!state || resume(state)) && !port_start(argv)) {
 		/* No number space here: the port as it always started */
@@ -2533,6 +2601,6 @@ static int run(int argc, char **argv)
 int main(int argc, char **argv)
 {
 	if (argc > 2 && !strcmp(argv[1], "run")) return run(argc - 2, argv + 2);
-	fprintf(stderr, "portstate run [--resume STATE] [--states DIR] [--saves DIR]... --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]\n");
+	fprintf(stderr, "portstate run [--resume STATE] [--states DIR] --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]\n");
 	return 2;
 }

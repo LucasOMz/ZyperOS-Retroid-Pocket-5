@@ -107,10 +107,10 @@ else
 	[ ! -e "$T/r.sock" ] && ok "and its socket is gone" || bad "its socket was left"
 	# A port that cannot take its devices back after a save (the save itself fails here: there is no CRIU) starts again
 	printf 'port.sh\n' > "$T/list"
-	printf '#!/bin/bash\necho start >> "%s/starts"\nexec "%s/portstate-check" port > "%s/port.log"\n' "$T" "$PWD/$B" "$T" > "$T/port.sh"
+	printf '#!/bin/bash\necho start >> "%s/starts"\ncd "%s/own" || exit 1\n"%s/portstate-check" port > "%s/port.log"\n' "$T" "$T" "$PWD/$B" "$T" > "$T/port.sh"
 	touch "$T/lose"
 	mkdir -p "$T/own"
-	$SUDO env PORTSTATE_LIST="$T/list" PORT_LOST="$T/lose" DIATOM_CRIU=/bin/false "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" --saves "$T/own" -- /bin/bash "$T/port.sh" 2> "$T/run3.err" &
+	$SUDO env PORTSTATE_LIST="$T/list" PORT_LOST="$T/lose" DIATOM_CRIU=/bin/false "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$T/rwork" -- /bin/bash "$T/port.sh" 2> "$T/run3.err" &
 	i=0
 	while [ "$(ask can)" != yes ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 	said "save $T/port.sh.1.state" "no failed" "save: no failed without a CRIU, and the port waits"
@@ -133,15 +133,16 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	: > "$P/Shelf/Other Port.sh"
 	printf '%s\n' '#!/bin/bash' "cd \"\$RUN_IN\" || exit 1" "\"$PWD/$B/portstate-check\" port > /dev/null" true > "$P/Mine.sh"
 	printf 'Mine.sh\n' > "$T/list"
-	runs_in() { # FOLDER ANSWER WHAT [WORK FOLDER]
+	runs_in() { # FOLDER ANSWER WHAT [WORK FOLDER [ANOTHER LINE FOR THE SOCKET, answered into $also]]
 		w=${4:-$T/rwork}
 		$SUDO env RUN_IN="$1" PORTSTATE_LIST="$T/list" "$PWD/$B/portstate" run --sock "$T/r.sock" --work "$w" -- /bin/bash "$P/Mine.sh" 2> "$T/in.err" &
 		i=0
 		while got=$(ask can); [ "$got" = "no starting" ] || [ -z "$got" ]; do [ $i -lt 50 ] || break; sleep 0.1; i=$((i + 1)); done
 		[ "$got" = "$2" ] && ok "$3" || bad "$3: it said \"$got\""
+		[ -z "${5:-}" ] || also=$(ask "$5")
 		$SUDO pkill -TERM -f "$B/portstate run --sock $T/r.sock" 2> /dev/null
 		wait 2> /dev/null
-		$SUDO rm -rf "$w" "$w.keep" "$T/r.sock.pid"
+		$SUDO rm -rf "$w" "$T/r.sock.pid"
 	}
 	runs_in "$P/Mine" yes "a game in its own folder beside its script can be saved"
 	runs_in "$P/Mine/conf" yes "and one in a folder inside that"
@@ -153,14 +154,24 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	runs_in "$T/away/games/Mine" "no failed" "not one in a folder elsewhere"
 	runs_in "$P/Shelf/Other" "no failed" "not one below a folder that holds other ports' scripts"
 	runs_in "$P/Mine" "no failed" "not one whose folder holds the helper's work folder" "$P/Mine/work"
+	# Several start scripts, one folder: the saves of one are the others' too
+	printf '#!/bin/bash\n# as MINE does\nGAMEDIR="/roms/ports/Mine2"\ncd "$GAMEDIR"\n' > "$P/Second.sh"
+	runs_in "$P/Mine" yes "a script beside it that names another folder, and this one in a comment only, takes nothing"
+	printf '#!/bin/bash\nGAMEDIR="/roms/ports/mine"\ncd "$GAMEDIR"\n' > "$P/Second.sh"
+	runs_in "$P/Mine" "no failed" "not one whose folder a second start script names, in any case"
+	rm "$P/Second.sh"
+	"$PWD/$B/portstate" run --saves / --sock "$T/s.sock" --work "$T/work" -- /bin/bash "$T/seven.sh" > /dev/null 2>&1
+	[ $? != 7 ] && ok "a caller can name no folder" || bad "a caller can name / for a port's files"
 	# The power went in the middle of another port's load: the port that starts
 	# next puts that one's files back, and takes no folder of it for its own
+	keep_of() { echo "$T/rwork.keep$(printf '%s' "$1" | tr / _)"; } # the folder of port scripts
 	cut_load() { # the other port's folder: as a cut load leaves the copy of its files
-		$SUDO mkdir -p "$T/rwork.keep"
-		printf 'before' | $SUDO tee "$T/rwork.keep/pfile.0" > /dev/null
-		printf '0\t%s\n' "$1/save.txt" | $SUDO tee "$T/rwork.keep/saves" > /dev/null
-		printf '%s\n' "$1" | $SUDO tee "$T/rwork.keep/roots" > /dev/null
-		$SUDO touch "$T/rwork.keep/whole"
+		K=$(keep_of "${1%/*}")
+		$SUDO mkdir -p "$K"
+		printf 'before' | $SUDO tee "$K/pfile.0" > /dev/null
+		printf '0\t%s\n' "$1/save.txt" | $SUDO tee "$K/saves" > /dev/null
+		printf '%s\n' "$1" | $SUDO tee "$K/roots" > /dev/null
+		$SUDO touch "$K/whole"
 	}
 	mkdir -p "$P/Theirs"
 	echo after > "$P/Theirs/save.txt"
@@ -169,7 +180,28 @@ back" "goon to a port that cannot take its devices back: lost, and a port plays"
 	[ "$(cat "$P/Theirs/save.txt")" = before ] && ok "and the other port's file is as it was before its load" || bad "the other port's file was not put back"
 	cut_load "$P/Gone"
 	runs_in "$P/Mine" yes "a cut load of a port that is deleted since holds nothing up"
-	grep -q "is gone" "$T/in.err" && [ ! -e "$P/Gone" ] && ok "its files are not made again, and the log says so" || bad "a deleted port's folder came back, or the log says nothing"
+	grep -q "is gone" "$T/in.err" && [ ! -e "$P/Gone" ] && [ ! -e "$K" ] && [ "$($SUDO cat "$K.gone/pfile.0")" = before ] && ok "its files are not made again, their copy is put aside, and the log says so" || bad "a deleted port's folder came back, its copy is lost, or the log says nothing"
+	# The copy is the only one of those files: it waits for its card, and a load
+	# here neither empties it nor is held up by another card's
+	cut_load "$T/card2/Roms/Ports/Theirs"
+	runs_in "$P/Mine" yes "another card's cut load holds nothing up here"
+	[ "$($SUDO cat "$K/pfile.0")" = before ] && [ -e "$K/whole" ] && ok "and its copy waits, whole" || bad "another card's copy was touched"
+	: > "$P/Mine/blocked"
+	cut_load "$P/Mine/blocked"
+	$SUDO rm -rf "$(keep_of "$P")"
+	$SUDO mv "$K" "$(keep_of "$P")"
+	K=$(keep_of "$P")
+	printf '%s\n' "$P/Mine" | $SUDO tee "$K/roots" > /dev/null
+	runs_in "$P/Mine" yes "a copy that cannot go back: the port plays" "" "load $T/none.state"
+	[ "$also" = "no failed" ] && [ "$($SUDO cat "$K/pfile.0")" = before ] && [ -e "$K/whole" ] && grep -q "still waits" "$T/in.err" &&
+		ok "no load before it went back, and it stays whole" || bad "a load went over a waiting copy: it said \"$also\""
+	$SUDO rm -rf "$K"
+	cut_load "$P/Theirs"
+	echo after > "$P/Theirs/save.txt"
+	printf '#!/bin/bash\ncd "/roms/ports/Theirs"\n' > "$P/Second.sh"
+	runs_in "$P/Mine" yes "a script that was added after a cut load"
+	[ "$(cat "$P/Theirs/save.txt")" = before ] && ok "does not keep the files from going back" || bad "the files did not go back: a script was added since"
+	rm "$P/Second.sh"
 	if $SUDO unshare --mount true 2> /dev/null; then
 		$SUDO mount --bind "$C/Roms" "$T/roms" 2> /dev/null &&
 			{ runs_in "$T/roms/Ports/Mine" yes "its own folder by another path of the card is its own"
