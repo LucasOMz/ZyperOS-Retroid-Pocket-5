@@ -648,16 +648,10 @@ static void game_page_facts(app *a, bool settled)
 	game_facts_read(a, owner, g, &g_game_page);
 }
 
+/* The frame goes to the card for a game's snap: a folder listed or looked at
+ * again, or a file looked for */
 #ifdef ZYPEROS_DESK
-/* How often the frame went to the card for a game's snap: a folder listed or
- * looked at again, or a file looked for. tools/desk's `stats` */
-static unsigned media_reads;
-
-unsigned shelf_media_reads(void)
-{
-	return media_reads;
-}
-#define MEDIA_READ() (media_reads++)
+#define MEDIA_READ() desk_media_read()
 #else
 #define MEDIA_READ() ((void)0)
 #endif

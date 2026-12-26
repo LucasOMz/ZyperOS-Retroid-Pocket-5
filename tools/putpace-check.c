@@ -24,7 +24,7 @@
  *
  * SDL_VIDEODRIVER=dummy, no window.
  */
-#include "card2_shelf.h"
+#include "card2grey.h"
 #include "covertile.h"
 #include "putpace.h"
 #include "texload.h"

@@ -607,9 +607,6 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving);
 int  header_half(void);
 unsigned title_phase(app *a);
 void snap_ask(const char *req, bool hold);
-#ifdef ZYPEROS_DESK
-unsigned shelf_media_reads(void);
-#endif
 extern int g_snap_force_vol;
 void sync_abandon(void);
 void refresh_game_titles(app *a);

@@ -193,6 +193,7 @@
 #include "app.h"
 #include "card2.h"
 #include "card2_shelf.h"
+#include "card2grey.h"
 #include "card2io.h"
 #include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"

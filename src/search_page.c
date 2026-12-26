@@ -5,6 +5,7 @@
 #include "aout_route.h"
 #include "artbadge_draw.h"
 #include "card2_shelf.h"
+#include "card2grey.h"
 #include "collect.h"
 #include "collect_screen.h"
 #include "covertile.h"

@@ -9,7 +9,7 @@
 #include "cartlabel.h"
 
 #include "screencard.h"
-#include "card2_shelf.h"   /* card2_grey_surface */
+#include "card2grey.h"
 #include "cardgen.h"   /* cardgen_kept: a card is shown in its own theme only */
 #include "putpace.h"
 

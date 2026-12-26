@@ -3,7 +3,6 @@
 #include "desk.h"
 #include "inmodel.h"   /* the buttons' words */
 
-#include "../app.h"        /* shelf_media_reads: `stats`' media_reads */
 #include "../covertile.h"  /* cover_tile_made: `state`'s tiles */
 #include "../device.h"
 #include "../db.h"         /* db_reads: `stats`' lib_reads */
@@ -1170,6 +1169,10 @@ static void json_copy(char *out, size_t cap, const char *in)
 static int g_trail[TRAIL_MAX], g_ntrail;
 static bool g_trail_lost;
 
+static unsigned g_media_reads;
+
+void desk_media_read(void) { g_media_reads++; }
+
 void desk_note_focus(const char *screen, int cursor, const char *name)
 {
 	char was[sizeof g_focus_screen];
@@ -1311,7 +1314,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 			          g_lat[(g_nlat - n + i) % 16]);
 		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld,"
 		          "\"media_reads\":%u}",
-		      fps_last_second(), g_presents, lat, db_reads(db_lib()), shelf_media_reads());
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads);
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);
