@@ -60,3 +60,18 @@ CONFIG_CHARGER_GPIO=y
 # an aux device of the sound card that drives that line with the speaker's
 # path. The genuine R36S's tree has no such node, so nothing binds to it there.
 CONFIG_SND_SOC_SIMPLE_AMPLIFIER=y
+
+# The root's squashfs unpacks on more than one core, and straight into the
+# page cache. With the kernel's default there is one decompressor and one
+# block's room for the whole filesystem, so whoever reads waits in one line:
+# the launcher's libraries behind the start's readers of the graphics' files.
+# Several decompressors, each made when it is needed, and not one a core
+# (MULTI_PERCPU): that one unpacks with the core's other work held off, and a
+# port's xz runtime takes tens of milliseconds a block, which sound would
+# hear. One that is made stays, with room for two blocks: 0.5 MB each here,
+# two a core at the most. Both are a choice of
+# the kernel's, so the default's own line goes as well.
+# CONFIG_SQUASHFS_FILE_CACHE is not set
+CONFIG_SQUASHFS_FILE_DIRECT=y
+# CONFIG_SQUASHFS_COMPILE_DECOMP_SINGLE is not set
+CONFIG_SQUASHFS_COMPILE_DECOMP_MULTI=y
