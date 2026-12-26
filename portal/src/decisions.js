@@ -168,7 +168,11 @@ const iso = t => (t ? new Date(t).toISOString() : null);
 // far it is, on the decisions of its own person and its own sign-in, or of its
 // own session from before it signed in again. tool is { id, name }
 const owns = (d, tool, session) => d.client_id === tool.id || (d.client === tool.name && !!d.session && d.session === session);
-const NONE = "No such decision of yours.", AGAIN = "Another sign-in of this tool asked it. If your session did, before it signed in again, give session: the id it was asked with.", NO_SESSION = "Another sign-in of this tool asked it, with no session, so its answer cannot be given to you. If it was yours, ask it again with your session, then withdraw this one.";
+// One that is not there and one of another tool or person get the same words, so
+// nobody learns that it is there
+const NONE = "No such decision.", AGAIN = "Another sign-in of this tool asked it. If your session did, before it signed in again, give session: the id it was asked with.", NO_SESSION = "Another sign-in of this tool asked it, with no session, so its answer cannot be given to you. If it was yours, ask it again with your session, then withdraw this one.";
+// The log of steps says which sign-in it was, since a tool names itself
+const by = tool => `${tool.name}, sign-in ${tool.id}`;
 const again = d => (d.session ? AGAIN : NO_SESSION);
 async function mine(db, person, tool, id, session) {
   const d = read(await db.prepare("SELECT * FROM decisions WHERE id = ? AND person_id = ?").bind(Number.isInteger(id) ? id : 0, person.id).first());
@@ -199,19 +203,20 @@ export const ask = (env, person, tool, args, t = now()) => caught(async () => {
   const [r] = await db.batch([
     db.prepare(`INSERT INTO decisions (person_id, client, client_id, session, kind, level, rank, who, since, question, facts, answers, why, reply, url, created_at, changed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`).bind(person.id, tool.name, tool.id, d.session, d.kind, d.level, d.rank, d.who, d.since, d.question, JSON.stringify(d.facts), JSON.stringify(d.answers), d.why, d.reply && JSON.stringify(d.reply), d.url, t, t),
-    db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, created_at) VALUES (last_insert_rowid(), ?, 'ask', ?, 1, ?)").bind(person.id, tool.name, t),
+    db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, created_at) VALUES (last_insert_rowid(), ?, 'ask', ?, 1, ?)").bind(person.id, by(tool), t),
   ]);
   return seen(env, read(r.results[0]), t);
 });
 
 export const decision = (env, person, tool, args, t = now()) => caught(async () => seen(env, await mine(env.DB, person, tool, args.id, args.session), t));
 // other_sign_in: what the same tool asked through another sign-in, so a session
-// that signed in again finds its own. Never the answer, only that there is one
+// that signed in again finds its own. Never the answer nor the session it was
+// asked with: the session that asked knows its own
 export async function myDecisions(env, person, tool, session, t = now()) {
-  const list = await live(env.DB, person.id), named = d => (d.session ? { session: d.session } : {});
+  const list = await live(env.DB, person.id);
   const others = session ? [] : list.filter(d => d.client === tool.name && !owns(d, tool));
-  return { decisions: list.filter(d => owns(d, tool, session) && (!session || d.session === session)).map(d => ({ ...seen(env, d, t), ...named(d) })),
-    ...(others.length ? { other_sign_in: others.map(d => { const s = stateOf(d, t); return { id: d.id, state: STATE_WORDS[s] || s, question: d.question, ...named(d), next: again(d) }; }) } : {}) };
+  return { decisions: list.filter(d => owns(d, tool, session) && (!session || d.session === session)).map(d => ({ ...seen(env, d, t), ...(d.session ? { session: d.session } : {}) })),
+    ...(others.length ? { other_sign_in: others.map(d => { const s = stateOf(d, t); return { id: d.id, state: STATE_WORDS[s] || s, question: d.question, next: again(d) }; }) } : {}) };
 }
 
 // Changes what is asked. An answer that waited for its session counts no more.
@@ -227,7 +232,7 @@ export const revise = (env, person, tool, args, t = now()) => caught(async () =>
   }
   const n = checked({ ...before, ...given }, t), fresh = asked(n) !== asked(d) || ["expired", "noted"].includes(stateOf(d, t));
   const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL" : ""}
-    WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", tool.name, t);
+    WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", by(tool), t);
   if (!got) no("It changed meanwhile. Read it again.");
   return seen(env, got, t);
 });
@@ -243,10 +248,10 @@ export const progress = (env, person, tool, args, t = now()) => caught(async () 
   const work = args.state === "in work";
   const r = await change(db, work ? db.prepare(`UPDATE decisions SET state = 'work', note = ? WHERE id = ? AND ${TAKES} RETURNING *`).bind(note, d.id, t - EXPIRES_MS)
     // An answer with nothing to do after it ("not now") is taken and done at once
-    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, t - EXPIRES_MS), d.id, work ? "work" : "done", tool.name, t, { note });
+    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, t - EXPIRES_MS), d.id, work ? "work" : "done", by(tool), t, { note });
   if (r) return { ...seen(env, r, t), ...(work ? { next: "The answer is yours. Act on exactly this one, once, then say done." } : {}) };
   // Taken before: the note is kept, and the answer is given to nobody again
-  const noted = work && await change(db, db.prepare("UPDATE decisions SET note = COALESCE(?, note) WHERE id = ? AND state = 'work' RETURNING *").bind(note, d.id), d.id, "work", tool.name, t, { note });
+  const noted = work && await change(db, db.prepare("UPDATE decisions SET note = COALESCE(?, note) WHERE id = ? AND state = 'work' RETURNING *").bind(note, d.id), d.id, "work", by(tool), t, { note });
   if (noted) { const { answer, maintainer_note, ...rest } = seen(env, noted, t); return { ...rest, already: true, next: NEXT.work }; }
   const s = stateOf(await mine(db, person, tool, args.id, args.session), t);
   return no(s === "open" ? "It has no answer that counts. Do not act." : ["expired", "noted"].includes(s) ? NEXT[s] : `It is ${s} already.`);
@@ -255,7 +260,7 @@ export const progress = (env, person, tool, args, t = now()) => caught(async () 
 export const withdraw = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, why = text(args.why, "why", LIMITS.note, { need: true }), d = read(await db.prepare("SELECT * FROM decisions WHERE id = ? AND person_id = ? AND client = ?").bind(Number.isInteger(args.id) ? args.id : 0, person.id, tool.name).first());
   if (!d) no(NONE);
-  const r = await change(db, db.prepare("UPDATE decisions SET state = 'withdrawn', note = ?, closed_at = ? WHERE id = ? AND state IN ('open', 'answered') RETURNING *").bind(why, t, d.id), d.id, "withdraw", tool.name, t, { note: why });
+  const r = await change(db, db.prepare("UPDATE decisions SET state = 'withdrawn', note = ?, closed_at = ? WHERE id = ? AND state IN ('open', 'answered') RETURNING *").bind(why, t, d.id), d.id, "withdraw", by(tool), t, { note: why });
   return r ? seen(env, r, t) : no(d.state === "work" ? "Its answer is in work. Say done when it is." : "It is closed already.");
 });
 

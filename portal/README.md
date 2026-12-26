@@ -1135,7 +1135,7 @@ What an answer may do, each rule in the statement that writes it:
    cannot be given back: the session asks again and withdraws the old one.
 
 An answered row is quiet in the fold Answered, with how far it is; an hour after it is
-done it is a line under the rows, for a day. Each step is kept in `decision_steps`,
+done it is a line under the rows, for a day. Each step is kept in `decision_steps`, with the tool and its sign-in,
 whose newest one is part of the page's stamp. Rows go 90 days after they closed.
 
 ### Sessions
