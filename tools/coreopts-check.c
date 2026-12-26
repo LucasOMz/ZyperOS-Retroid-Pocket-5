@@ -246,23 +246,6 @@ static void migrate(void)
 	ck(!coreopts_migrate(lib), "a second start does nothing");
 	ck(db_has(lib, "coreopt..picodrive_aspect"), "so a value set after it stays, even a default's");
 	ck(!coreopts_migrate(NULL), "and no library is nothing to do");
-	{
-		const char *was = "coreopt.PSP.ppsspp_gow_half_rate", *now = "coreopt.PSP.ppsspp_frame_rate";
-
-		ck(!coreopts_gow_to_rate(lib) && !db_has(lib, now), "no God of War row: no Frame Rate one");
-		db_set_str(lib, was, "disabled");
-		ck(coreopts_gow_to_rate(lib) && !db_has(lib, was), "God of War's row goes");
-		db_get_str(lib, now, v, sizeof v, "");
-		ck(!strcmp(v, "60"), "and its Off is Frame Rate's Up to 60");
-		db_set_str(lib, was, "disabled");
-		db_set_str(lib, now, "30");
-		coreopts_gow_to_rate(lib);
-		db_get_str(lib, now, v, sizeof v, "");
-		ck(!strcmp(v, "30"), "but not over a Frame Rate already picked");
-		db_del(lib, now);
-		db_set_str(lib, was, "enabled");
-		ck(coreopts_gow_to_rate(lib) && !db_has(lib, now) && !db_has(lib, was), "an On is Auto");
-	}
 	db_close(lib);
 	{
 		const char *suffix[] = { "", "-wal", "-shm" };

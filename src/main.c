@@ -9321,8 +9321,6 @@ int main(int argc, char *argv[])
 		 * now by the device the card is in (src/coreopts.h) */
 		if (!shot_path && coreopts_migrate(db_lib()))
 			fprintf(stderr, "coreopts: the seeded defaults left the library, once\n");
-		/* And God of War's own row, before Frame Rate */
-		if (!shot_path) coreopts_gow_to_rate(db_lib());
 		db_get_str(db_lib(), "timezone", tz, sizeof tz, "America/New_York");
 		plat_clock_zone(tz);
 	}
