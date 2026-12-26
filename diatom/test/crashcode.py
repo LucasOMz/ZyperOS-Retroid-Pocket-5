@@ -8,6 +8,8 @@
     memory's: it differs from the file at the instruction that stopped, and
     in those bytes only.
   - A crash with nothing wrong in memory (segv): the page is the file's.
+  - A page from before, which nobody asked about, is gone once a new Diatom
+    listens: the next crash is not held beside it.
 
 The comparison with the card is the launcher's (tools/crashcode-check.c).
 Linux only, as /proc is; SKIPS without build/desktop (diatom, stubcore.so).
@@ -86,6 +88,18 @@ for mode, sig in (("code", signal.SIGILL), ("segv", signal.SIGSEGV)):
               bad and all(at <= i < at + 4 for i in bad), (at, bad[:20]))
     else:
         check("segv: memory is the file's", not bad, bad[:20])
+
+old, sock = f"{TMP}/old.code", f"{TMP}/old.sock"
+open(old, "wb").write(b"a crash before")
+p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
+                     env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
+                              ZYPEROS_DIATOM_CRASHCODE=old), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+end = time.time() + 30
+while not os.path.exists(sock) and p.poll() is None and time.time() < end:
+    time.sleep(0.02)
+check("a new Diatom lets an old page go", os.path.exists(sock) and not os.path.exists(old), (os.path.exists(sock), p.poll()))
+p.kill()
+p.wait()
 
 if fails:
     print(f"FAIL: {len(fails)} crash code check(s)")

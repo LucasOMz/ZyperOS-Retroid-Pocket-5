@@ -6,7 +6,8 @@
  * such read, and a second mount of it is the first one's, its copies in
  * memory with it. So its partition is mounted a second time through a loop
  * device that reads the card directly, in a mount namespace of this process's
- * own, and goes with it. */
+ * own, and goes with it: never in the launcher's, and without the other
+ * partitions, so a games card the launcher lets go is not held here. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -29,10 +30,24 @@
 #include <sched.h>
 #include <sys/ioctl.h>
 #include <sys/mount.h>
+#include <sys/sysmacros.h>
 #include <sys/vfs.h>
 #endif
 
 #define COMPARE_S 10   /* a card that does not answer: the report goes without */
+
+#ifdef CRASHCODE_CHECK
+/* tools/crashcode-check.c: its own crashlog, and a card that is slow */
+extern const char *crashcode_check_crashlog;
+extern int         crashcode_check_slow_ms;
+#undef CRASHLOG
+#define CRASHLOG crashcode_check_crashlog
+#undef COMPARE_S
+#define COMPARE_S 2
+#define CARD_SLOW() usleep((useconds_t)crashcode_check_slow_ms * 1000)
+#else
+#define CARD_SLOW() ((void)0)
+#endif
 
 /* The file's name, for the log: a program's or a library's. Any other is not
  * named, as it could be a player's own */
@@ -144,10 +159,35 @@ static bool mounted_at(unsigned maj, unsigned min, const char *path, char *out, 
 	return got;
 }
 
-/* The same page through a mount of its own, for a squashfs */
-static int read_second_mount(const crashcode_part *p, uint8_t *page, const char **why)
+/* A view of the mounts of this process's own, once, with the other partitions
+ * let go in it but for those that `keep` is under */
+static bool own_view(unsigned maj, unsigned min, const char *keep)
 {
-	char dev[160], at[512], dir[] = "/tmp/crashcode.XXXXXX", loop[32], file[800];
+	static int view;
+	char line[1024], at[16][256];
+	unsigned a, b, n = 0;
+	FILE *f;
+
+	if (!view) view = unshare(CLONE_NEWNS) == 0 && mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) == 0 ? 1 : -1;
+	if (view < 0) return false;
+	if (!(f = fopen("/proc/self/mountinfo", "r"))) return true;
+	while (n < 16 && fgets(line, sizeof line, f)) {
+		size_t len;
+
+		if (sscanf(line, "%*d %*d %u:%u %*s %255s", &a, &b, at[n]) != 3 || !a || (a == maj && b == min)) continue;
+		len = strlen(at[n]);
+		if (!strcmp(at[n], "/") || (!strncmp(keep, at[n], len) && (keep[len] == '/' || !keep[len]))) continue;
+		n++;
+	}
+	fclose(f);
+	while (n--) umount2(at[n], MNT_DETACH | UMOUNT_NOFOLLOW);
+	return true;
+}
+
+/* The same page through a mount of its own on `dir`, for a squashfs */
+static int read_second_mount(const crashcode_part *p, uint8_t *page, const char *dir, const char **why)
+{
+	char dev[160], at[512], loop[32], file[800];
 	struct loop_info64 li;
 	int ctl = -1, back = -1, lo = -1, n = -1, k;
 
@@ -155,6 +195,8 @@ static int read_second_mount(const crashcode_part *p, uint8_t *page, const char 
 	if (!dev_name(p->dev_major, p->dev_minor, dev, sizeof dev) ||
 	    !mounted_at(p->dev_major, p->dev_minor, p->path, at, sizeof at))
 		return -1;
+	*why = "no mounts of its own to read it by";
+	if (!own_view(p->dev_major, p->dev_minor, at)) return -1;
 	*why = "no loop device that reads the card directly";
 	if ((back = open(dev, O_RDONLY | O_DIRECT | O_CLOEXEC)) < 0 ||
 	    (ctl = open("/dev/loop-control", O_RDWR | O_CLOEXEC)) < 0)
@@ -179,7 +221,7 @@ static int read_second_mount(const crashcode_part *p, uint8_t *page, const char 
 		goto out;
 	}
 	*why = "its partition was not mounted again";
-	if (!mkdtemp(dir)) goto out;
+	if (!dir[0]) goto out;
 	if (mount(loop, dir, "squashfs", MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL) == 0) {
 		int fd;
 
@@ -191,7 +233,6 @@ static int read_second_mount(const crashcode_part *p, uint8_t *page, const char 
 		}
 		umount2(dir, MNT_DETACH);
 	}
-	rmdir(dir);
 out:
 	if (lo >= 0) close(lo);
 	if (ctl >= 0) close(ctl);
@@ -201,43 +242,55 @@ out:
 
 #define SQUASHFS_NUMBER 0x73717368
 
-static int read_card(const crashcode_part *p, uint8_t *page, const char **why)
+static bool on_squashfs(const crashcode_part *p)
 {
 	struct statfs fs;
+
+	return statfs(p->path, &fs) == 0 && (unsigned long)fs.f_type == SQUASHFS_NUMBER;
+}
+
+static int read_card(const crashcode_part *p, uint8_t *page, const char *dir, const char **why)
+{
 	struct stat st;
 
 	*why = "its file is gone";
-	if (stat(p->path, &st) != 0 || !S_ISREG(st.st_mode) || statfs(p->path, &fs) != 0) return -1;
-	*why = "another file is in its place now";
-	if ((uint64_t)st.st_ino != p->inode) return -1;
+	if (stat(p->path, &st) != 0 || !S_ISREG(st.st_mode)) return -1;
+	/* An exFAT or FAT file has its number from the kernel, a new one each time
+	 * it comes back to memory: another number is not surely another file */
+	*why = "not surely the same file";
+	if ((uint64_t)st.st_ino != p->inode || major(st.st_dev) != p->dev_major || minor(st.st_dev) != p->dev_minor)
+		return -1;
 	*why = "no read past the memory on its partition";
-	if ((unsigned long)fs.f_type == SQUASHFS_NUMBER) return read_second_mount(p, page, why);
+	if (on_squashfs(p)) return read_second_mount(p, page, dir, why);
 	return read_direct(p->path, p->offset, page);
 }
 
-static void compare(const crashcode_raw *r, int to)
+static void compare(const crashcode_raw *r, const char *dir, int to)
 {
 	static uint8_t a[CRASHCODE_PAGE] __attribute__((aligned(CRASHCODE_PAGE)));
 	static uint8_t b[CRASHCODE_PAGE] __attribute__((aligned(CRASHCODE_PAGE)));
-	char line[640];
-	uint32_t i;
+	char line[2][640];
+	bool second[2] = { false, false };
+	uint32_t i, k;
 
-	/* The second mount stays this process's own, however it ends */
-	if (unshare(CLONE_NEWNS) == 0) mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL);
-	for (i = 0; i < r->parts; i++) {
-		const crashcode_part *p = &r->part[i];
+	CARD_SLOW();
+	for (i = 0; i < r->parts; i++) second[i] = r->part[i].path[0] && on_squashfs(&r->part[i]);
+	/* The system's partition last: after it the others are let go */
+	for (k = 0; k < 2 * r->parts; k++) {
+		const crashcode_part *p = &r->part[i = k % r->parts];
 		const char *why = "";
-		int na = -1, nb = -1, n;
+		int na = -1, nb = -1;
 
+		if (second[i] != (k >= r->parts)) continue;
 		if (p->path[0] && p->got) {
-			na = read_card(p, a, &why);
-			if (na > 0) nb = read_card(p, b, &why);
+			na = read_card(p, a, dir, &why);
+			if (na > 0) nb = read_card(p, b, dir, &why);
 		}
-		crashcode_verdict(line, sizeof line - 1, p, i ? "called from" : "it stopped at", a, na, b, nb, why);
-		n = (int)strlen(line);
-		line[n++] = '\n';
-		if (write(to, line, (size_t)n) != n) return;
+		crashcode_verdict(line[i], sizeof line[i] - 1, p, i ? "called from" : "it stopped at", a, na, b, nb, why);
+		strcat(line[i], "\n");
 	}
+	for (i = 0; i < r->parts; i++)
+		if (write(to, line[i], strlen(line[i])) < 0) return;
 }
 #endif
 
@@ -267,21 +320,22 @@ int crashcode_main(int argc, char *argv[])
 
 	if (!raw) return 2;
 	ok = read_raw(raw, &r);
-	/* Gone before the comparison: a crash meanwhile leaves its own */
 	unlink(raw);
 	if (ok) {
 #ifdef __linux__
-		char text[1400];
+		char text[1400], dir[] = "/tmp/crashcode.XXXXXX";
 		size_t len = 0;
 		int p[2], waited, st;
 		pid_t kid;
 
 		if (nice(10) < 0) { }
+		/* Made here: a child that is ended leaves nothing behind */
+		if (!mkdtemp(dir)) dir[0] = '\0';
 		/* The card is read in a child: one that never answers holds up
 		 * neither the report nor this process */
 		if (pipe2(p, O_CLOEXEC) == 0 && (kid = fork()) >= 0) {
 			if (kid == 0) {
-				compare(&r, p[1]);
+				compare(&r, dir, p[1]);
 				_exit(0);
 			}
 			close(p[1]);
@@ -304,17 +358,17 @@ int crashcode_main(int argc, char *argv[])
 			close(p[0]);
 			text[len] = '\0';
 			fputs(text, stderr);
-			/* Only a record that crashlog takes away: its time is its name
-			 * to the launcher (main.c, lastboot_crash_seen) */
-			if (record && access(CRASHLOG, X_OK) == 0) {
-				FILE *f = fopen(record, "a");
+			/* Never a new one: a record that is gone is somebody's already */
+			if (record) {
+				int fd = open(record, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW);
 
-				if (f) {
-					fputs(text, f);
-					fclose(f);
+				if (fd >= 0) {
+					if (write(fd, text, len) < 0) { /* the log has it */ }
+					close(fd);
 				}
 			}
 		}
+		if (dir[0]) rmdir(dir);
 #endif
 	}
 	if (record && access(CRASHLOG, X_OK) == 0) {
@@ -327,10 +381,25 @@ int crashcode_main(int argc, char *argv[])
 int crashcode_start(const char *raw, const char *record)
 {
 #ifdef __linux__
-	char *argv[] = { "/proc/self/exe", CRASHCODE_ARG, (char *)raw, (char *)record, NULL };
+	static unsigned nth;
+	char own[320], kept[320];
+	char *argv[] = { "/proc/self/exe", CRASHCODE_ARG, own, NULL, NULL };
 
-	if (access(raw, R_OK) != 0) return 0;
-	return spawn_detached(argv, NULL, "/") > 0;
+	/* Names of this comparison's own, before it starts: a crash meanwhile
+	 * leaves its own page and record, and a launcher that starts meanwhile
+	 * finds none of these */
+	snprintf(own, sizeof own, "%s.%ld-%u", raw, (long)getpid(), ++nth);
+	if (rename(raw, own) != 0) return 0;
+	/* Only a record that crashlog takes away: where there is none it stays,
+	 * its time is its name to the launcher (main.c, lastboot_crash_seen) */
+	if (record && access(CRASHLOG, X_OK) == 0) {
+		snprintf(kept, sizeof kept, "%s.%ld-%u", record, (long)getpid(), nth);
+		if (rename(record, kept) == 0) argv[3] = kept;
+	}
+	if (spawn_detached(argv, NULL, "/") > 0) return 1;
+	if (argv[3]) rename(kept, record);
+	unlink(own);
+	return 0;
 #else
 	(void)raw;
 	(void)record;

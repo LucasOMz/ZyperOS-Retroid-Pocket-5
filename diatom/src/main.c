@@ -933,9 +933,10 @@ static void on_crash(int sig, siginfo_t *si, void *uc)
 	p2_abandon();
 
 	/* Then where, for the log: after the launcher has heard, since a stalled
-	 * stderr would block these writes. */
-	crash_where(si, uc);
+	 * stderr would block these writes. The code goes to /run before them:
+	 * stderr is the log on the card, which may be gone. */
 	crashcode_take(g_crash_code, uc);
+	crash_where(si, uc);
 
 	/* Then die of the original signal with its original disposition. Anything
 	 * else lies about how the process ended: the wait status is how a
@@ -5579,6 +5580,9 @@ int main(int argc, char **argv)
 	 * game, so SDL init and every core dlopen are paid once at boot rather
 	 * than per launch. Measured: ~35 ms warm against 625-750 ms cold. */
 	if (sock) {
+		/* The code of a crash before this one that nobody asked about: it is
+		 * not the next one's */
+		unlink(g_crash_code);
 		if (!diatom_proto_listen(sock)) return 5;
 		/* AFTER listening, not before. Mapping first delayed the socket by
 		 * the best part of 400ms, and the launcher probes early: it found no

@@ -13,6 +13,13 @@
  *   - with no place to write, a full one or none, the crash ends as fast as
  *     without the page;
  *   - a record cut short, or none, says nothing, and each is gone after;
+ *   - while the first crash's comparison waits for a slow card, a launcher that
+ *     starts finds no record, and one that crashes keeps its own: two crashes,
+ *     two reports, each with its own verdict;
+ *   - a card that never answers: the report goes without, and no folder stays;
+ *   - no crashlog: the record stays under its name;
+ *   - a log that takes no word (a card that is gone): the record with its
+ *     backtrace and the page are whole all the same;
  *   - the verdict's own words for a card that answers twice in two ways, one
  *     that cannot be read, and a player's file, which is never named.
  * `crashcode-check --crash-code RAW` is the comparison, as the launcher's
@@ -27,6 +34,7 @@
 
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -40,6 +48,12 @@
 #endif
 #include <time.h>
 #include <unistd.h>
+
+/* What src/crashcode.c has in place of the system's crashlog, and how long
+ * its card takes: from the environment, as the comparison is a process of its
+ * own */
+const char *crashcode_check_crashlog = "/nonexistent/crashlog";
+int         crashcode_check_slow_ms;
 
 static int fails;
 
@@ -275,6 +289,154 @@ static void no_place(const char *lib, const char *dir)
 	ck(t_gone < base + 50000 && t_full < base + 50000, "no place for the page, and as fast", got);
 }
 
+static char *slurp(const char *path, char *b, size_t size)
+{
+	int fd = open(path, O_RDONLY);
+	ssize_t n = fd < 0 ? 0 : read(fd, b, size - 1);
+
+	if (fd >= 0) close(fd);
+	b[n > 0 ? n : 0] = '\0';
+	return b;
+}
+
+static size_t count(const char *pattern, char *first, size_t size)
+{
+	glob_t g;
+	size_t n = glob(pattern, 0, NULL, &g) == 0 ? g.gl_pathc : 0;
+
+	if (first && n) snprintf(first, size, "%s", g.gl_pathv[0]);
+	if (n) globfree(&g);
+	return n;
+}
+
+/* Up to 8 s for so many files */
+static bool come(const char *pattern, size_t want)
+{
+	int i;
+
+	for (i = 0; i < 400 && count(pattern, NULL, 0) != want; i++) usleep(20 * 1000);
+	return count(pattern, NULL, 0) == want;
+}
+
+static void crashed(const char *lib, const char *record, int how)
+{
+	int st;
+	pid_t kid = fork();
+
+	if (kid == 0) {
+		if (!freopen("/dev/null", "w", stderr)) _exit(6);
+		crashrec_install(record, "9.9.9-check");
+		crash(lib, how);
+	}
+	waitpid(kid, &st, 0);
+}
+
+/* Two crashes, the second and a start while the first is still compared */
+static void meanwhile(const char *lib, const char *top)
+{
+	char dir[300], record[320], raw[340], script[320], pat[400], b[8192], one[400] = "", slow[16];
+	FILE *f;
+	size_t tmp;
+
+	snprintf(dir, sizeof dir, "%s/meanwhile", top);
+	mkdir(dir, 0700);
+	snprintf(record, sizeof record, "%s/record.txt", dir);
+	snprintf(raw, sizeof raw, "%s%s", record, CRASHCODE_END);
+	snprintf(script, sizeof script, "%s/crashlog", dir);
+
+	/* No crashlog: the record keeps its name */
+	crashed(lib, record, SOUND);
+	ck(crashcode_start(raw, record) == 1, "no crashlog: the comparison starts", raw);
+	snprintf(pat, sizeof pat, "%s.*", raw);
+	ck(come(pat, 0), "no crashlog: its page is gone after it", pat);
+	ck(crashrec_waiting(record), "no crashlog: the record stays where it was", record);
+	unlink(record);
+
+	if (!(f = fopen(script, "w"))) return;
+	/* As plastron's: the record in a report, and let go */
+	fprintf(f, "#!/bin/sh\n[ \"$1\" = --launcher ] && [ -s \"$2\" ] || exit 0\n"
+	           "n=1; while [ -e '%s/report.'$n ]; do n=$((n + 1)); done\n"
+	           "cp \"$2\" '%s/new'; mv '%s/new' '%s/report.'$n; rm -f \"$2\"\n", dir, dir, dir, dir);
+	fclose(f);
+	chmod(script, 0755);
+	setenv("CRASHCODE_CHECK_CRASHLOG", script, 1);
+	setenv("CRASHCODE_CHECK_SLOW", "1000", 1);
+	crashcode_check_crashlog = script;
+
+	crashed(lib, record, PLANTED);
+	ck(crashcode_start(raw, record) == 1, "the first comparison starts", raw);
+	ck(!crashrec_waiting(record) && access(raw, F_OK) != 0, "a launcher that starts meanwhile finds no record", record);
+	ck(crashcode_start(raw, record) == 0, "...and no page", raw);
+	crashed(lib, record, NOWHERE);
+	snprintf(pat, sizeof pat, "%s/report.*", dir);
+	ck(come(pat, 1), "one report of the first crash", pat);
+	snprintf(one, sizeof one, "%s/report.1", dir);
+	slurp(one, b, sizeof b);
+	ck(strstr(b, "at 0x10 in thread") && strstr(b, "crash: code: it stopped at crashcode-lib.so"),
+	   "the first report has the first crash and its verdict", b);
+	slurp(record, b, sizeof b);
+	ck(strstr(b, "at 0x8 in thread") && !strstr(b, "crash: code:"), "the second crash's record is its own", b);
+	ck(crashcode_start(raw, record) == 1 && come(pat, 2), "a report of the second crash", raw);
+	snprintf(one, sizeof one, "%s/report.2", dir);
+	slurp(one, b, sizeof b);
+	ck(strstr(b, "at 0x8 in thread") && strstr(b, "it stopped at 0x8, in no program's file") && !strstr(b, "crashcode-lib"),
+	   "...with its own verdict alone", b);
+
+	/* A card that never answers */
+	tmp = count("/tmp/crashcode.*", NULL, 0);
+	snprintf(slow, sizeof slow, "%d", 6000);
+	setenv("CRASHCODE_CHECK_SLOW", slow, 1);
+	crashed(lib, record, SOUND);
+	ck(crashcode_start(raw, record) == 1 && come(pat, 3), "a card that never answers: the report goes without", raw);
+	snprintf(one, sizeof one, "%s/report.3", dir);
+	ck(strstr(slurp(one, b, sizeof b), "the card did not answer in 2 s") != NULL, "...and says so", b);
+	ck(count("/tmp/crashcode.*", NULL, 0) <= tmp, "...and its folder is gone", "/tmp/crashcode.*");
+	snprintf(pat, sizeof pat, "%s/record*", dir);
+	ck(count(pat, one, sizeof one) == 0, "nothing is left of the three", one);
+	unsetenv("CRASHCODE_CHECK_CRASHLOG");
+	unsetenv("CRASHCODE_CHECK_SLOW");
+	crashcode_check_crashlog = "/nonexistent/crashlog";
+}
+
+/* The log a pipe that is full: the crash waits in it, with all it knows
+ * already in its files */
+static void log_held(const char *lib, const char *dir)
+{
+	static char b[65536];
+	char record[300], raw[320];
+	struct stat st;
+	bool whole = false;
+	int p[2], i, end;
+	pid_t kid;
+
+	snprintf(record, sizeof record, "%s/held.txt", dir);
+	snprintf(raw, sizeof raw, "%s%s", record, CRASHCODE_END);
+	if (pipe(p) != 0) return;
+	fcntl(p[1], F_SETFL, O_NONBLOCK);
+	while (write(p[1], b, sizeof b) > 0) { }
+	while (write(p[1], b, 1) > 0) { }
+	fcntl(p[1], F_SETFL, 0);
+	if ((kid = fork()) == 0) {
+		dup2(p[1], STDERR_FILENO);
+		crashrec_install(record, "9.9.9-check");
+		crash(lib, SOUND);
+	}
+	for (i = 0; i < 250 && !whole; i++) {
+		usleep(20 * 1000);
+		slurp(record, b, sizeof b);
+		whole = strstr(b, "crash: SIGSEGV") && strstr(b, "crash: backtrace") && strstr(b, "crashcode-lib.so") &&
+		        stat(raw, &st) == 0 && st.st_size == (off_t)sizeof(crashcode_raw);
+	}
+	ck(whole, "a log that takes no word: the record and the page are whole", b);
+	ck(waitpid(kid, &end, WNOHANG) == 0, "...while the crash still waits for the log", record);
+	kill(kid, SIGKILL);
+	waitpid(kid, &end, 0);
+	close(p[0]);
+	close(p[1]);
+	unlink(record);
+	unlink(raw);
+}
+
 static void real(const char *self, const char *lib, const char *dir)
 {
 	char out[2000], cut[320];
@@ -304,6 +466,8 @@ static void real(const char *self, const char *lib, const char *dir)
 	   out);
 #endif
 	no_place(lib, dir);
+	meanwhile(lib, dir);
+	log_held(lib, dir);
 	snprintf(cut, sizeof cut, "%s/cut", dir);
 	if ((f = fopen(cut, "w"))) {
 		fputs("cc01 and no more", f);
@@ -320,6 +484,10 @@ static void real(const char *self, const char *lib, const char *dir)
 
 int main(int argc, char *argv[])
 {
+	const char *e;
+
+	if ((e = getenv("CRASHCODE_CHECK_CRASHLOG"))) crashcode_check_crashlog = e;
+	if ((e = getenv("CRASHCODE_CHECK_SLOW"))) crashcode_check_slow_ms = atoi(e);
 	if (argc > 1 && !strcmp(argv[1], CRASHCODE_ARG)) return crashcode_main(argc, argv);
 	words();
 #ifdef __linux__

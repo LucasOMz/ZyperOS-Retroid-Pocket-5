@@ -199,7 +199,8 @@ static inline void crashcode_take(const char *path, const void *uc)
 int crashcode_main(int argc, char *argv[]);
 
 /* Start that mode beside this process, when there is a RAW to compare: 0 and
- * nothing done without one */
+ * the record left where it is without one. RAW and the record are renamed
+ * first, so their names are free for the next crash. */
 int crashcode_start(const char *raw, const char *record);
 
 /* The verdict on one page, a line of text without its end: `a` and `b` are
