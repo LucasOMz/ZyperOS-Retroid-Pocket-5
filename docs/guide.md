@@ -2594,9 +2594,9 @@ game to it. On the same Wi-Fi you do not need it.
 
 It works with **Tailscale** and with NordVPN's **Meshnet**, one at a time. Both
 are apps that join your own phone, computer and handheld in a private group
-over the internet. Nobody else is in it. You use your own account; ZyperOS adds
-no server and no account of its own, is not part of either app, and gets
-nothing from them.
+over the internet. Nobody else is in it unless you invite them. You use your
+own account; ZyperOS adds no server and no account of its own, is not part of
+either app, and gets nothing from them.
 
 It is off until you sign in, in **MENU > Connections > Private Network**, where
 you first choose the app you use. To change from one to the other, sign out
