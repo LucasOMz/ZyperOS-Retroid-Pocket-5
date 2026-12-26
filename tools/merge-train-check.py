@@ -1624,7 +1624,9 @@ SECOND = {
                 'check-mac:\n\t@true\ninclude $(wildcard mk/checks/*.mk)\n',
     'mk/checks/check-a.mk': '#| a: tools/a-check.sh with tools/shared.sh\n'
                             'check-a:\n\t@cat portal/a.js > /dev/null && sh tools/a-check.sh\n',
-    'mk/checks/check-own.mk': '#| own: tools/own-check.sh with tools/shared.sh\ncheck-own:\n\t@sh tools/own-check.sh\n',
+    'mk/checks/check-own.mk': '#| own: tools/own-check.sh with tools/shared.sh and tools/own_lib.py\n'
+                              'check-own:\n\t@sh tools/own-check.sh\n',
+    'tools/own_lib.py': 'X = 1\n', 'tools/other.py': 'import calm, own_lib\n',
     'mk/checks/check-mac.mk': '#| mac\n', 'portal/a.js': 'a\n', 'src/a.c': 'int a;\n',
     'tools/a-check.sh': 'exit 0\n', 'tools/own-check.sh': 'exit 1\n', 'tools/shared.sh': 'true\n',
     'notes.txt': 'tools/own-check.sh is check-own\'s\n',
@@ -1673,8 +1675,9 @@ def second(tmp):
                       CHECK_TIMES_FILE=str(here / 'times.tsv'))
     train = ('b' * 40, {'7': 'h' * 40})
     cause = here / 'cause.txt'
-    cause.write_text('check-own: red with the wait taken out, green with it back\nonly names it: notes.txt\n')
-    n = [0]
+    cause.write_text('check-own: red with the wait taken out, green with it back\nonly names it: notes.txt\n'
+                     'only names it: tools/other.py\n')
+    n, last = [0], []
 
     def first(edit=lambda name, text: text):
         """A copy of the first gate's folder, its logs changed by edit"""
@@ -1700,6 +1703,7 @@ def second(tmp):
         finally:
             for k in more:
                 os.environ.pop(k, None)
+        last[:] = parts
         return [str(p[0]) for p in parts], bool(parts) and all(p[1] for p in parts), stop
 
     def refused(what, word, *a, **kw):
@@ -1718,6 +1722,7 @@ def second(tmp):
         good = commit('repair', {'tools/own-check.sh': 'exit 0\n'})
         one = first()
         got, ok, stop = run(one)
+        kept2 = list(last)
         check(ok and stop is None and
               'every check on the list ran (macOS): 3 of 3; 1 of them in the second run, the others green in the '
               'first gate\'s log' in got and
@@ -1727,6 +1732,8 @@ def second(tmp):
               'the second run (macOS): check-own' in got and 'the second run (Ubuntu): check-own' in got,
               f'second run: the repaired check runs in both halves, the others stand on the first gate\'s logs, and '
               f'the report names the repair and the file with the cause ({got}, {stop})')
+        check(got and not mt.proved(kept2) and not any(str(w).startswith(mt.PROOF) for w, _, _, _ in kept2),
+              'second run: it does not say RECHECKED held, so it is no kept gate and a main that moves stops the merges')
         refused('a second run was made from the gate already: no third', 'there is no third run', one)
         with contextlib.redirect_stdout(io.StringIO()):
             try:
@@ -1746,6 +1753,8 @@ def second(tmp):
                 ('a script two checks load', 'tools/shared.sh is named by check-a, check-own',
                  {'tools/shared.sh': 'true # more\n'}),
                 ('a new file', 'tools/new.sh is new, not changed in place', {'tools/new.sh': 'true\n'}),
+                ('a module another program imports, whatever the cause file says of it',
+                 'tools/own_lib.py is loaded by tools/other.py', {'tools/own_lib.py': 'X = 2\n'}),
                 ('a repair in a check that was not red', "tools/a-check.sh is check-a's, which was not red",
                  {'tools/a-check.sh': 'exit 0 # more\n'})):
             commit(what, files)
@@ -1795,6 +1804,12 @@ def second(tmp):
         refused("a release's gate, nothing written", "a release's gate", left, CHECK_RELEASE_GATE='1')
         check(not (left / mt.SECOND_MADE).exists(), 'second run: a refused one leaves the first gate\'s folder as it was')
 
+        # A repaired check that skips where its file does not say it may
+        commit('skips', {'tools/own-check.sh': 'echo "skipped: no SDL"\n'})
+        got, ok, stop = run()
+        check(not ok and stop is None and any('skipped, and no "#@ skips"' in g and 'check-own' in g for g in got),
+              f'second run: a repaired check that skips, its file not saying it may, fails it ({got}, {stop})')
+        sh(tree, 'git', 'reset', '-q', '--hard', good)
         # A red in the second run: no third
         commit('no repair', {'tools/own-check.sh': 'exit 1 # still\n'})
         one = first()

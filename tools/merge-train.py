@@ -1378,13 +1378,28 @@ def gated_tree(log):
     return ""
 
 
+def loaders(tree, path):
+    """The files, other than path, with a line that loads it: imports it by
+    its module's name, or runs, sources or opens it by its file's name
+    from a program. Nobody's word makes such a file one that only names it"""
+    def plain(word):
+        return re.sub(r"([.+*?(){}|^$\\\[\]])", r"\\\1", word)
+    stem, name = plain(Path(path).stem), plain(Path(path).name)
+    forms = (r"(^|[^A-Za-z0-9_])(import|from)[[:space:]]+([A-Za-z0-9_., ]*[^A-Za-z0-9_])?%s([^A-Za-z0-9_]|$)" % stem,
+             r"(importlib|runpy|import_module|spec_from_file_location|subprocess|os\.system|popen|exec).*%s" % stem,
+             r"(^|[^A-Za-z0-9_])(sh|bash|python3?|source|\.)[[:space:]]+[^[:space:];|&]*%s" % name)
+    got = git("grep", "-l", "-E", *[x for f in forms for x in ("-e", f)], cwd=tree, check=False).stdout.split("\n")
+    return [f for f in got if f and f != path]
+
+
 def repairs(tree, gated, reds, cause):
     """The files a short second run's tree differs in from the gated one,
     each with the red check it is of: {path: check}. Stop unless each is a
     file changed in place, outside NEVER and RECHECKED, that one check's own
     file in mk/checks names and no other file does (but the docs' table, the
-    file itself, and the ones the cause file says only name it); that check
-    was red; and each red check has one"""
+    file itself, and the ones the cause file says only name it; a file that
+    loads it, loaders, is never one of those); that check was red; and each
+    red check has one"""
     now = git("rev-parse", "HEAD^{tree}", cwd=tree).stdout.strip()
     if git("status", "--porcelain", "--untracked-files=no", cwd=tree).stdout.strip():
         raise Stop("the tree has changes that are not committed: a second run is of a tree with a name")
@@ -1410,6 +1425,10 @@ def repairs(tree, gated, reds, cause):
         if len(checks) != 1:
             raise Stop("%s is %s: a repair is in one check's own test script: the whole gate" % (
                 path, "named by %s" % some(checks) if checks else "named by no check's file in mk/checks"))
+        loads = [f for f in loaders(tree, path) if f not in ("mk/checks/%s.mk" % checks[0], "docs/building.md")]
+        if loads:
+            raise Stop("%s is loaded by %s (an import, or a line that runs it): it is no check's own. The whole gate"
+                       % (path, some(loads)))
         if other:
             raise Stop("%s is named by %s too. A file more than one program loads is no check's own: the whole "
                        "gate. If each only names it (a comment, a row), say so in %s, a line each: \"%s%s\"" % (
@@ -1444,6 +1463,11 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
     its "ok" line in the first gate's log, in both halves, by name, with the
     count of the list; main and each head are the first's; the first gate's
     Linux jobs, its look at RECHECKED and its language pictures were whole.
+    The repaired checks are held as a gate's are (ran_all: a line each, the
+    count, no skip their files do not allow). The look at who reads
+    RECHECKED's files is not made again and not taken over: the parts say
+    nothing of it, so the record is no kept gate and a main that moves
+    while the PRs merge stops the merges.
     Never a change in NEVER, never a red from a time limit or a loaded
     computer (that is a condition, not a cause: no repair), never from a
     gate that went on or was a second run itself, never twice from one
@@ -1555,28 +1579,39 @@ def second_run(tree, tmp, name, docker, first, cause, same=None):
             if run:
                 failed, log = run_checks(tree, tmp, run, where)
             bad = [c for c in run if failed[c]]
+            # Held as a gate's half is: each has its line, the count is
+            # theirs, and none skipped where its file does not say it may
+            counted, skipped = None, []
+            if run:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    counted = ran_all(tree, w, run, log)
+                skipped = counted[0].more["skipped"]
             parts.append(("the second run (%s): %s" % (w, " ".join(run) or "none of the repaired checks is on its list"),
                           not bad, time.time() - t0, log))
             print("merge train: the second run (%s) %s in %.0f s%s" % (
                 w, "FAILED" if bad else "passed", time.time() - t0, ": " + " ".join(bad) if bad else ""), flush=True)
             # Each check of the list: green in the first log, or run here and green
             lost = [c for c in want[w] if c not in run and not seen[w][c][0][0]]
-            ok = not bad and not lost
+            ok = not bad and not lost and (counted is None or counted[1])
             what = Counted("every check on the list ran (%s): %d of %d; %d of them in the second run, the others "
                            "green in the first gate's log" % (w, len(want[w]), len(want[w]), len(run)) if ok else
                            "NOT every check on the list is green (%s): %s" % (w, "; ".join(filter(None, (
                                "failed in the second run: " + some(bad) if bad else "",
-                               "red in the first gate and not run again: " + some(lost) if lost else "")))))
+                               "red in the first gate and not run again: " + some(lost) if lost else "",
+                               "the second run: " + counted[0] if counted and not counted[1] else "")))))
             what.more = {"half": w, "listed": len(every), "ran": len(want[w]), "second_run": len(run),
                          "left_out": [c for c in every if c not in set(want[w])][:20],
-                         "left_out_n": len(every) - len(want[w]), "skipped": [], "skipped_n": 0,
+                         "left_out_n": len(every) - len(want[w]), "skipped": skipped[:20], "skipped_n": len(skipped),
                          "missing": lost[:20], "missing_n": len(lost)}
             print("merge train: %s%s" % ("" if ok else "FAILED: ", what), flush=True)
             parts.append((what, ok, 0.0, log))
         if docker:
             parts.append(pictures if SHOTS not in reds else
                          (SHOTS_PROOF + ": shot whole in each half of the second run", True, 0.0, None))
-            parts.append(proof(True, logs["Ubuntu"]))
+            # No part says RECHECKED held: the first gate's look was at the
+            # checks as they were, and the repaired ones had none here. So
+            # this is no kept gate (whole_gate), and a main that moved
+            # during the merges stops them, for a whole gate
     finally:
         give_slot(slot)
         if jobs is None:
