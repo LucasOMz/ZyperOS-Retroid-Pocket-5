@@ -15,6 +15,8 @@ window.ZYPEROS_STRINGS = {
   "play.old_browser": "このブラウザは古いため、ゲームを表示できません。ブラウザを更新するか、別のブラウザでこのページを開いてください。",
   "play.picture_off": "画面オフ",
   "play.dpad": "十字キー",
+  "play.keys.show": "キー",
+  "play.keys.off": "ここをクリックするとキーボードで遊べます",
   "play.key.arrows": "矢印キー",
   "play.key.shift": "Shift",
   "play.key.enter": "Enter",

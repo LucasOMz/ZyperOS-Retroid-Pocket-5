@@ -15,6 +15,8 @@ window.ZYPEROS_STRINGS = {
   "play.old_browser": "Trình duyệt này quá cũ để hiển thị trò chơi. Hãy cập nhật, hoặc mở trang này bằng trình duyệt khác.",
   "play.picture_off": "Tắt hình",
   "play.dpad": "D-pad",
+  "play.keys.show": "Phím",
+  "play.keys.off": "Bấm vào đây để chơi bằng bàn phím",
   "play.key.arrows": "Phím mũi tên",
   "play.key.shift": "Shift",
   "play.key.enter": "Enter",

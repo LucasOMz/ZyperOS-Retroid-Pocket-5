@@ -7470,10 +7470,16 @@ under Zyper at rest with one line of what happens next ("This page joins
 by itself when a place is free.", "The game plays here again when the host
 starts Player 2.", "You can close this page."), read out as they change;
 connecting, and a link that dropped, keep the pad, dimmed, since they play
-again by themselves. A computer with a mouse shows its keys, in a line
-under the bar or, on its side, a column over the d-pad: the arrows, Z for
-B, X for A, Shift for
-SELECT, Enter for START, by the key printed on them on any layout. The
+again by themselves. A computer with a mouse shows its keys, each as a
+pixel-art keycap beside its own button, never nearer to another one: X by
+A, Z by B, Shift by SELECT, Enter by START, and the four arrows under the
+d-pad as they stand on a keyboard, by the key printed on them on any
+layout. A cap lights with its button, whatever holds it. The picture is as
+large as without them; in a window too small for all of them the arrows go
+first. While another window has the keyboard they are dim, and a line on
+the picture's lower edge says that a click brings it back. **Keys** in the
+bar takes them away and brings them back, and the browser keeps that. A
+phone has none; a tablet has them from the first key pressed on it. The
 status says "Connecting", "Player 2", "The game is full", "The host stopped
 Player 2" or "The game ended". "The host stopped Player 2" is the handheld
 stopping Player 2 while the game goes on: the page stays on it
