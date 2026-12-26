@@ -477,6 +477,16 @@ static const char *watched(const ml_lib *l, int al)
 	CHECK(al_ >= 0 && l.albums[al_].show && !strcmp(watched(&l, al_), want), "%s: %s", name, \
 	      al_ < 0 ? "not there" : watched(&l, al_)); } while (0)
 
+/* A film of this name */
+static bool film(const ml_lib *l, const char *name)
+{
+	const int al = album_named(l, name);
+
+	return al >= 0 && l->albums[al].solo && !l->albums[al].show;
+}
+
+static int nput;                 /* the videos put on the card */
+
 /* Folders and an empty file in them */
 static void put(const char *path)
 {
@@ -485,6 +495,7 @@ static void put(const char *path)
 	snprintf(p, sizeof p, "scard/Videos/%s", path);
 	for (s = p + 13; (s = strchr(s, '/')); s++) { *s = '\0'; dir(p); *s = '/'; }
 	touch(p);
+	if (ml_is_video(path)) nput++;
 }
 
 static void list_file(const char *path, const char *data, size_t n)
@@ -614,6 +625,47 @@ static void shows(void)
 	put("Numbers/Tin Boats/Tin Boats.mkv");
 	put("Alone/21/21.mkv");
 	put("Alone/Paper Boats.mkv");
+	/* A title that ends in Sample is a title */
+	put("TV/Harbor Watch/Season 1/Harbor Watch - S01E01 - Low Tide.mkv");
+	put("TV/Harbor Watch/Season 1/Harbor Watch - S01E02 - The Sample.mkv");
+	put("Loose/Free Sample.mp4");
+	put("Loose/A Kiln.mp4");
+	/* A release's samples: films, never episodes, and never in no list */
+	put("TV/Salt Flat/Salt.Flat.S01E01.mkv");
+	put("TV/Salt Flat/Salt.Flat.S01E01-sample.mkv");
+	put("TV/Salt Flat/Salt.Flat.S01E02.mkv");
+	put("Loose/Glass Hill (2011)/Glass Hill (2011).mkv");
+	put("Loose/Glass Hill (2011)/sample.mkv");
+	/* Films with numbers in their names, in small folders */
+	put("Launches/Apogee 13.mp4");
+	put("Launches/Harlan's 11.mp4");
+	put("Launches/Paper.mp4");
+	put("Two Films/12 Quiet Men.mkv");
+	put("Two Films/13 Going Home.mkv");
+	put("Trilogy/Harlan's 11.mkv");
+	put("Trilogy/Harlan's 12.mkv");
+	put("Trilogy/Harlan's 13.mkv");
+	put("One Number/7/7.mkv");
+	/* Episodes by their numbers alone, all of one name */
+	put("TV/Cooking/Cooking 04.mp4");
+	put("TV/Cooking/Cooking 05.mp4");
+	put("TV/Long Run/Long Run - 1071.mkv");
+	put("TV/Long Run/Long Run - 1072.mkv");
+	/* Two shows of one name: season folders beside each other, inside the
+	 * name's own folder, and files in one folder; a year in the name */
+	put("Remakes/Star Dock (1978) S01/Star Dock S01E01.mkv");
+	put("Remakes/Star Dock (2003) S01/Star Dock S01E01.mkv");
+	put("Remakes/Star Dock (2003) S02/Star Dock S02E01.mkv");
+	put("Iron Bay/Iron Bay (1981) S01/Iron Bay S01E01.mkv");
+	put("Iron Bay/Iron Bay (2005) S01/Iron Bay S01E01.mkv");
+	put("Files/Old Fort (1990) S01E01.mkv");
+	put("Files/Old Fort (2015) S01E01.mkv");
+	put("Files/Old Fort (2015) S01E02.mkv");
+	put("Years/Base 1999 S01/e01.mkv");
+	put("Years/Base S01/e01.mkv");
+	/* ...and one show, whose year only some of its folders say */
+	put("Partly/Tin Moon S01/Tin Moon S01E01.mkv");
+	put("Partly/Tin Moon (2010) S02/Tin Moon S02E01.mkv");
 	snprintf(c, sizeof c, "%s/scard", root);
 	CHECK(ml_scan_card(c, &l), "the card scans");
 
@@ -629,6 +681,25 @@ static void shows(void)
 	CHECK(album_named(&l, "Numbers") < 0 && album_named(&l, "Alone") < 0 && album_named(&l, "9") >= 0 &&
 	      album_named(&l, "21") >= 0 && album_named(&l, "Tin Boats") >= 0 && album_named(&l, "Paper Boats") >= 0,
 	      "a film named by a number makes no show of the folder it is in");
+
+	SHOW_IS("Harbor Watch", "1.1 Low Tide|1.2 The Sample");
+	SHOW_IS("Salt Flat", "1.1 S01E01*|1.2 S01E02*");
+	CHECK(film(&l, "Free Sample") && film(&l, "A Kiln") && film(&l, "Glass Hill") && film(&l, "Glass Hill Sample") &&
+	      film(&l, "Salt Flat S01E01-sample"), "a title that ends in Sample, and a release's samples, are films");
+	CHECK(film(&l, "Apogee 13") && film(&l, "Harlan's 11") && film(&l, "Paper") && film(&l, "12 Quiet Men") &&
+	      film(&l, "13 Going Home") && film(&l, "Harlan's 13") && film(&l, "7"),
+	      "films with numbers make no show of the folder they are in");
+	SHOW_IS("Cooking", "1.4 S01E04*|1.5 S01E05*");
+	SHOW_IS("Long Run", "1.1071 S01E1071*|1.1072 S01E1072*");
+	SHOW_IS("Star Dock (1978)", "1.1 S01E01*");
+	SHOW_IS("Star Dock (2003)", "1.1 S01E01*|2.1 S02E01*");
+	SHOW_IS("Iron Bay (1981)", "1.1 S01E01*");
+	SHOW_IS("Iron Bay (2005)", "1.1 S01E01*");
+	SHOW_IS("Old Fort (1990)", "1.1 S01E01*");
+	SHOW_IS("Old Fort (2015)", "1.1 S01E01*|1.2 S01E02*");
+	SHOW_IS("Base 1999", "1.1 S01E01*");
+	SHOW_IS("Base", "1.1 S01E01*");
+	SHOW_IS("Tin Moon", "1.1 S01E01*|2.1 S02E01*");
 
 	al = album_named(&l, "Night Ferry");
 	CHECK(ml_seasons(&l, al) == 3 && ml_season(&l, al, 2, &s, &first, &n) && s == 0 && first == 3 && n == 2 &&
@@ -658,7 +729,7 @@ static void shows(void)
 	CHECK(!strcmp(img, want), "a show among others keeps its cover by its name: %s", img);
 
 	CHECK(album_named(&l, "TV") < 0 && album_named(&l, "Movies") < 0 && album_named(&l, "Empty") < 0 &&
-	      ml_count_kind(&l, ML_VIDEOS) == 19, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
+	      ml_count_kind(&l, ML_VIDEOS) == 47, "folders of folders are no cards: %d", ml_count_kind(&l, ML_VIDEOS));
 	for (i = 0, n = 0; i < l.nartists; i++) {
 		if (l.artists[i].first != n) break;
 		n += l.artists[i].n;
@@ -666,6 +737,7 @@ static void shows(void)
 	CHECK(i == l.nartists && n == l.nalbums, "every album is under one folder, in the shelf's order");
 	for (i = 0, n = 0; i < l.ntracks; i++) if (ml_album_of(&l, l.tracks[i].path) >= 0) n++;
 	CHECK(n == l.ntracks, "every video is in an album: %d of %d", n, l.ntracks);
+	CHECK(l.ntracks == nput, "every video on the card is in the library: %d of %d", l.ntracks, nput);
 	kept(c, &l);
 	ml_free(&l);
 }

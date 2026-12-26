@@ -473,6 +473,7 @@ typedef struct vnode vnode;
 struct vnode {
 	char *name, *rel;
 	names files;
+	names samples;           /* a release's samples of them, their paths from here */
 	vnode **dirs;
 	int ndirs;
 };
@@ -485,9 +486,67 @@ static void vnode_free(vnode *n)
 	for (i = 0; i < n->ndirs; i++) vnode_free(n->dirs[i]);
 	free(n->dirs);
 	names_free(&n->files);
+	names_free(&n->samples);
 	free(n->name);
 	free(n->rel);
 	free(n);
+}
+
+/* Whether file `at` of `n` is a release's sample of a video beside it: named
+ * "sample" and nothing else, or as another file and "sample" after. A title
+ * can end in the word too ("Free Sample"), and no other file has its name. */
+static bool is_sample(const vnode *n, int at)
+{
+	const char *is = n->files.v[at];
+	size_t k;
+	int i;
+
+	if (n->files.n < 2 || !vn_sample(is)) return false;
+	k = strlen(is);
+	if (strrchr(is, '.')) k = (size_t)(strrchr(is, '.') - is);
+	if (k < sizeof "sample") return true;
+	k -= sizeof "sample";                /* the word and what is before it */
+	for (i = 0; i < n->files.n; i++)
+		if (i != at && !strncasecmp(n->files.v[i], is, k) && !isalnum((unsigned char)n->files.v[i][k])) return true;
+	return false;
+}
+
+static bool sample_folder(const char *name) { return !strcasecmp(name, "sample") || !strcasecmp(name, "samples"); }
+
+/* The samples away from the videos, in `n` and under it. They are no episodes,
+ * and count for nothing in what a folder is; but nothing that plays is left
+ * out of the library for its name, so each is a film (samples_done). */
+static void samples_apart(vnode *n)
+{
+	bool *is = calloc((size_t)n->files.n + 1, sizeof *is);
+	int i, k, d;
+
+	for (i = 0; is && i < n->files.n; i++) is[i] = is_sample(n, i);
+	for (i = k = 0; is && i < n->files.n; i++) {
+		if (is[i]) { names_add(&n->samples, n->files.v[i]); free(n->files.v[i]); }
+		else n->files.v[k++] = n->files.v[i];
+	}
+	if (is) n->files.n = k;
+	free(is);
+	for (i = d = 0; i < n->ndirs; i++) {
+		vnode *c = n->dirs[i];
+
+		samples_apart(c);
+		/* "Sample" beside a video: all in it are samples */
+		if (n->files.n > 0 && sample_folder(c->name) && c->ndirs == 0) {
+			for (k = 0; k < c->files.n + c->samples.n; k++) {
+				char in[LIB_PATH];
+
+				if (snprintf(in, sizeof in, "%s/%s", c->name, k < c->files.n ? c->files.v[k]
+				             : c->samples.v[k - c->files.n]) < (int)sizeof in)
+					names_add(&n->samples, in);
+			}
+			vnode_free(c);
+			continue;
+		}
+		n->dirs[d++] = c;
+	}
+	n->ndirs = d;
 }
 
 static vnode *vnode_read(const char *card, const char *rel, const char *name)
@@ -495,7 +554,7 @@ static vnode *vnode_read(const char *card, const char *rel, const char *name)
 	vnode *n = calloc(1, sizeof *n);
 	char dir[LIB_PATH * 2], sub[LIB_PATH];
 	names dirs = { 0 };
-	int i, k;
+	int i;
 
 	if (!n) return NULL;
 	n->name = strdup(name);
@@ -503,17 +562,10 @@ static vnode *vnode_read(const char *card, const char *rel, const char *name)
 	if (!n->name || !n->rel) { vnode_free(n); return NULL; }
 	snprintf(dir, sizeof dir, "%s/%s", card, rel);
 	list_dir(dir, &dirs, &n->files, true);
-	/* A download's sample of the film beside it is not a film */
-	for (i = k = 0; i < n->files.n; i++) {
-		if (n->files.n > 1 && vn_sample(n->files.v[i])) free(n->files.v[i]);
-		else n->files.v[k++] = n->files.v[i];
-	}
-	n->files.n = k;
 	n->dirs = calloc((size_t)dirs.n + 1, sizeof *n->dirs);
 	for (i = 0; n->dirs && i < dirs.n; i++) {
 		vnode *c;
 
-		if (n->files.n > 0 && vn_sample(dirs.v[i])) continue;
 		/* A path longer than a track's can be holds nothing that plays */
 		if (snprintf(sub, sizeof sub, "%s/%s", rel, dirs.v[i]) >= (int)sizeof sub) continue;
 		c = vnode_read(card, sub, dirs.v[i]);
@@ -528,6 +580,7 @@ static vnode *vnode_read(const char *card, const char *rel, const char *name)
 typedef struct { char path[LIB_PATH]; vn_episode v; } vfile;
 typedef struct {
 	char name[128];
+	char said[VN_NAME];      /* ...as a folder or a file has it, with its year */
 	int year;
 	const vnode *home;       /* the folder it is all in, NULL among others */
 	const vnode *in;         /* the folder that has it */
@@ -674,28 +727,73 @@ static void film_done(vscan *v, const vnode *n, const char *file, bool own)
 	t->titled = true;
 }
 
-/* The show called `name` among `s`, made when there is none yet */
-static vshow *show_named(vshow **s, int *n, int *cap, const char *name, const vnode *in)
+/* The samples of `n`'s videos, and of what is under it with `deep`, each a
+ * film by its own name; one that is only called "sample" by its folder's */
+static void samples_done(vscan *v, const vnode *n, bool deep)
 {
 	int i;
 
-	for (i = 0; i < *n; i++) if (vn_same((*s)[i].name, name)) return &(*s)[i];
+	for (i = 0; i < n->samples.n; i++) {
+		const char *file = strrchr(n->samples.v[i], '/') ? strrchr(n->samples.v[i], '/') + 1 : n->samples.v[i];
+		const int had = v->l->nalbums;
+		char name[VN_NAME], folder[VN_NAME], bare[VN_NAME];
+		int year;
+
+		film_done(v, n, n->samples.v[i], false);
+		if (v->l->nalbums == had) continue;
+		vn_film(file, name, &year);
+		if (sample_folder(name)) {
+			ml_album *al = &v->l->albums[had];
+
+			vn_film(n->name, folder, &year);
+			snprintf(bare, sizeof bare, "%.*s Sample", (int)sizeof bare - 8, folder);
+			snprintf(al->name, sizeof al->name, "%s", bare);
+			snprintf(v->l->tracks[al->first].name, sizeof v->l->tracks[0].name, "%s", bare);
+		}
+	}
+	for (i = 0; deep && i < n->ndirs; i++) samples_done(v, n->dirs[i], true);
+}
+
+/* The show called `name` among `s`, made when there is none yet. Of two shows
+ * of one name, a name that says no year is neither's (vn_same). */
+static vshow *show_named(vshow **s, int *n, int *cap, const char *name, const vnode *in)
+{
+	char title[VN_NAME];
+	int i, year, like = -1, likes = 0;
+
+	vn_film(name, title, &year);
+	for (i = 0; i < *n; i++) {
+		if (!vn_same((*s)[i].said, name)) continue;
+		if ((*s)[i].year == year) return &(*s)[i];
+		like = i;
+		likes++;
+	}
+	if (likes == 1) {
+		if (!(*s)[like].year) {
+			(*s)[like].year = year;
+			snprintf((*s)[like].said, sizeof (*s)[like].said, "%s", name);
+		}
+		return &(*s)[like];
+	}
 	if (!grow((void **)s, *n, cap, sizeof **s)) return NULL;
 	memset(&(*s)[*n], 0, sizeof **s);
 	vn_film(name, (*s)[*n].name, &(*s)[*n].year);
+	snprintf((*s)[*n].said, sizeof (*s)[*n].said, "%s", name);
 	(*s)[*n].in = in;
 	return &(*s)[(*n)++];
 }
 
-/* One name begins with the other: "Night Ferry" and "Night Ferry US" */
+/* One name begins with the other: "Night Ferry" and "Night Ferry US"; not one
+ * name with two years */
 static bool akin(const char *a, const char *b)
 {
 	char x[VN_NAME], y[VN_NAME];
-	int k;
+	int xy, yy;
 	size_t n;
 
-	vn_film(a, x, &k);
-	vn_film(b, y, &k);
+	vn_film(a, x, &xy);
+	vn_film(b, y, &yy);
+	if (xy && yy && xy != yy) return false;
 	n = strlen(x) < strlen(y) ? strlen(x) : strlen(y);
 	return n > 0 && (vn_same(x, y) || !strncasecmp(x, y, n));
 }
@@ -732,21 +830,23 @@ static void visit(vscan *v, const vnode *n);
 static void visit_show(vscan *v, const vnode *n)
 {
 	vshow s = { 0 };
-	char who[VN_NAME];
+	char who[VN_NAME], own[VN_NAME];
 	int i, k;
 
-	vn_film(n->name, s.name, &s.year);
+	snprintf(own, sizeof own, "%.*s", (int)sizeof own - 1, n->name);
 	s.home = s.in = n;
 	if (vn_season(n->name, &k, who) != VN_SEASON) k = -1;
-	else if (who[0]) vn_film(who, s.name, &s.year);
+	else if (who[0]) snprintf(own, sizeof own, "%s", who);
+	vn_film(who[0] && k >= 0 ? own : n->name, s.name, &s.year);
 	for (i = 0; i < n->files.n; i++) show_file(&s, n, n->files.v[i], k, NULL);
 	for (i = 0; i < n->ndirs; i++) {
 		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
 
-		if (is == VN_NO_SEASON || (is == VN_SEASON && who[0] && !akin(who, s.name))) visit(v, n->dirs[i]);
-		else show_tree(&s, n->dirs[i], k);
+		if (is == VN_NO_SEASON || (is == VN_SEASON && who[0] && !akin(who, own))) visit(v, n->dirs[i]);
+		else { show_tree(&s, n->dirs[i], k); samples_done(v, n->dirs[i], true); }
 	}
 	show_done(v, &s);
+	samples_done(v, n, false);
 }
 
 /* What a folder that is no show holds: the shows of season folders and of
@@ -758,9 +858,9 @@ static void visit_mixed(vscan *v, const vnode *n, bool artists)
 	vshow *s = NULL;
 	int ns = 0, cap = 0, i, k, before;
 	names films = { 0 };
-	bool *gone = calloc((size_t)n->ndirs + 1, sizeof *gone);
+	bool *gone = calloc((size_t)n->ndirs + 1, sizeof *gone), *kept = calloc((size_t)n->ndirs + 1, sizeof *kept);
 
-	for (i = 0; gone && i < n->ndirs; i++) {
+	for (i = 0; gone && kept && i < n->ndirs; i++) {
 		const vnode *d = n->dirs[i];
 		char who[VN_NAME];
 		vn_episode e;
@@ -777,7 +877,7 @@ static void visit_mixed(vscan *v, const vnode *n, bool artists)
 		/* All in this one folder, until another comes */
 		to->home = ns > had ? d : NULL;
 		show_tree(to, d, k);
-		gone[i] = true;
+		gone[i] = kept[i] = true;
 	}
 	for (i = 0; i < n->files.n; i++) {
 		vn_episode e;
@@ -818,39 +918,133 @@ static void visit_mixed(vscan *v, const vnode *n, bool artists)
 	before = v->l->nalbums;
 	for (i = 0; i < films.n; i++)
 		film_done(v, n, films.v[i], !artists && n->files.n == 1);
+	for (i = 0; kept && i < n->ndirs; i++) if (kept[i]) samples_done(v, n->dirs[i], true);
+	samples_done(v, n, false);
 	if (artists) video_artist(v, before, NULL);
 	names_free(&films);
 	free(s);
 	free(gone);
+	free(kept);
+}
+
+static int cmp_int(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
+
+/* Whether numbers are a season's: they begin at its beginning with few left
+ * out, or follow each other as nothing but episodes do, four or more of them
+ * or in the thousands. Two or three that follow each other further on are a
+ * film's as often ("Ocean's 11", 12 and 13). `zero`: written "03". */
+static bool run_of(int *v, int n, bool zero)
+{
+	int i, k = 0;
+
+	qsort(v, (size_t)n, sizeof *v, cmp_int);
+	for (i = 0; i < n; i++) if (!k || v[i] != v[k - 1]) v[k++] = v[i];
+	if (k < 2) return false;
+	if (zero) return true;
+	if (v[0] <= 1) return v[k - 1] <= 2 * k + 1;
+	return (k >= 4 || v[0] >= 1000) && v[k - 1] - v[0] < 2 * k;
+}
+
+/* Whether the files of `n` that have no more than a number are episodes: more
+ * than half of them, by the word ("Episode 3") or a season's numbers in one
+ * place, first in the name or after the same words. When it is not sure, they
+ * are films, each in the list by its name. */
+static bool are_numbered(const vnode *n)
+{
+	const int all = n->files.n;
+	vn_episode *e = calloc((size_t)all + 1, sizeof *e);
+	int *v = calloc((size_t)all + 1, sizeof *v);
+	int i, k, words = 0;
+	bool is = false;
+
+	for (i = 0; e && v && i < all; i++) {
+		vn_read(n->files.v[i], &e[i]);
+		words += e[i].how == VN_WORD || e[i].how == VN_SURE;
+	}
+	is = all >= 2 && words * 2 > all;
+	for (i = 0; e && v && !is && i < all; i++) {
+		int had = 0;
+		bool zero = false;
+
+		if (e[i].how != VN_NUMBER) continue;
+		for (k = 0; k < all; k++) {
+			const char *file = n->files.v[k], *at;
+
+			if (e[k].how != VN_NUMBER || (e[k].show[0] != '\0') != (e[i].show[0] != '\0') ||
+			    (e[i].show[0] && !vn_same(e[k].show, e[i].show)))
+				continue;
+			/* The number as it is written: the first in the name, after the show's */
+			at = e[k].show[0] ? strrchr(file, ' ') : file;
+			while (at && *at == ' ') at++;
+			if (at && e[k].episode < 10 && at[0] == '0' && isdigit((unsigned char)at[1])) zero = true;
+			v[had++] = e[k].episode;
+		}
+		is = had * 2 > all && run_of(v, had, zero);
+	}
+	free(e);
+	free(v);
+	return is;
+}
+
+static bool any_sure(const vnode *n)
+{
+	vn_episode e;
+	int i;
+
+	for (i = 0; i < n->files.n; i++) {
+		vn_read(n->files.v[i], &e);
+		if (e.how == VN_SURE) return true;
+	}
+	return false;
 }
 
 /* Whether a folder is one show's: it has season folders, or its files have
  * episodes' numbers. One file that says S01E03 is enough; a number alone is
- * a film's as often ("12 Angry Men"), so those count when most of two files
- * or more have one. A folder where the episodes are of several shows, or are
- * a few among films, is not one. A folder named by a number alone is a
- * season ("2") when it has several videos; with one it can be a film's ("9"),
- * and is a season's only where nothing else is beside it. */
+ * a film's as often ("12 Angry Men"), so are_numbered looks at them together.
+ * A folder where the episodes are of several shows, or are a few among films,
+ * is not one. A folder named by a number alone is a season ("2") when it has
+ * episodes itself; else it can be a film's ("9"), and is a season's only where
+ * the numbers are a season's and nothing else is beside them. */
 static bool is_show(const vnode *n)
 {
-	int i, k, sure = 0, numbered = 0, bare = 0, others = 0;
+	int i, k, sure = 0, bare = 0, others = 0, year = 0, seasons = 0;
 	char who[VN_NAME], first[VN_NAME] = "", self[VN_NAME];
-	bool many = false;
+	bool many = false, numbered;
+	int *nums;
 
 	if (vn_season(n->name, &k, self) == VN_SEASON) return true;
+	if (!(nums = calloc((size_t)n->ndirs + 1, sizeof *nums))) return false;
 	for (i = 0; i < n->ndirs; i++) {
 		vn_folder is = vn_season(n->dirs[i]->name, &k, who);
 
-		if (is == VN_SEASON && (!who[0] || akin(who, n->name))) return true;
-		if (is == VN_SEASON_BARE && n->dirs[i]->files.n >= 2) return true;
-		if (is == VN_SEASON_BARE) bare++;
-		else if (is != VN_EXTRAS) others++;
+		if (is == VN_SEASON && (!who[0] || akin(who, n->name))) {
+			char title[VN_NAME];
+			int y;
+
+			/* Two shows of one name, each with its year */
+			vn_film(who, title, &y);
+			if (y && year && y != year) many = true;
+			if (y) year = y;
+			seasons++;
+		} else if (is == VN_SEASON_BARE && (are_numbered(n->dirs[i]) || any_sure(n->dirs[i]))) {
+			seasons++;
+		} else if (is == VN_SEASON_BARE) {
+			nums[bare++] = k;
+		} else if (is != VN_EXTRAS) {
+			others++;
+		}
 	}
+	/* The one season there is so far, or the first few */
+	if (bare && !others && !seasons) {
+		if (bare > 1 ? run_of(nums, bare, false) : nums[0] == 1) seasons++;
+	}
+	free(nums);
+	if (many) return false;
+	if (seasons) return true;
 	for (i = 0; i < n->files.n; i++) {
 		vn_episode e;
 
 		vn_read(n->files.v[i], &e);
-		if (e.how != VN_NONE) numbered++;
 		if (e.how != VN_SURE) continue;
 		sure++;
 		if (!e.show[0] || akin(e.show, n->name)) continue;
@@ -858,8 +1052,46 @@ static bool is_show(const vnode *n)
 		else if (!akin(first, e.show)) many = true;
 	}
 	if (many) return false;
-	if (bare && !others && (sure || numbered == n->files.n)) return true;
-	return sure ? sure * 2 >= n->files.n : n->files.n >= 2 && numbered * 2 > n->files.n;
+	numbered = are_numbered(n);
+	if (bare && !others && (sure || numbered)) return true;
+	return sure ? sure * 2 >= n->files.n : numbered;
+}
+
+/* Album `al`'s name with its year, and the shelf's row that is it alone */
+static void with_year(ml_lib *l, int al)
+{
+	ml_album *a = &l->albums[al];
+	const size_t n = strlen(a->name);
+	int i;
+
+	if (n + 8 > sizeof a->name) return;
+	snprintf(a->name + n, sizeof a->name - n, " (%d)", a->year);
+	for (i = 0; i < l->nartists; i++)
+		if (l->artists[i].kind == ML_VIDEOS && l->artists[i].first == al && l->artists[i].n == 1)
+			snprintf(l->artists[i].name, sizeof l->artists[i].name, "%s", a->name);
+}
+
+/* Shows of one name have their years after it, so each is told from the other */
+static void shows_apart(ml_lib *l)
+{
+	int i, k;
+
+	for (i = 0; i < l->nalbums; i++) {
+		ml_album *a = &l->albums[i];
+		char was[sizeof a->name];
+		bool two = false;
+
+		if (a->kind != ML_VIDEOS || !a->show) continue;
+		snprintf(was, sizeof was, "%s", a->name);
+		for (k = i + 1; k < l->nalbums; k++) {
+			ml_album *b = &l->albums[k];
+
+			if (b->kind != ML_VIDEOS || !b->show || strcmp(b->name, was) || b->year == a->year) continue;
+			two = true;
+			if (b->year) with_year(l, k);
+		}
+		if (two && a->year) with_year(l, i);
+	}
 }
 
 static void visit(vscan *v, const vnode *n)
@@ -1028,7 +1260,9 @@ static void scan_videos(ml_lib *out, caps *c, const ml_videos *list)
 	vscan v = { out, c };
 	vnode *top = videos_tree(list);
 
+	if (top) samples_apart(top);
 	if (top) visit_mixed(&v, top, true);
+	shows_apart(out);
 	vnode_free(top);
 }
 

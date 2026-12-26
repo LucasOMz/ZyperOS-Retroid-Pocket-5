@@ -61,8 +61,10 @@ vn_folder vn_season(const char *folder, int *season, char show[VN_NAME]);
 /* A film's title (a show's, from its folder) and the year it says, 0 for none */
 void vn_film(const char *name, char title[VN_NAME], int *year);
 
-/* Two names for one show: letters and digits alone, case aside, a year at the
- * end aside */
+/* Two names for one show: letters and digits alone, case aside. A year tells
+ * two shows of one name apart ("Star Dock (1978)", "Star Dock (2003)"); one
+ * that only one of them says does not, but one that is written as the name's
+ * last word is the name's ("Base 1999" is not "Base"). */
 bool vn_same(const char *a, const char *b);
 
 /* A download's sample of a film: "sample", "Film-sample" */

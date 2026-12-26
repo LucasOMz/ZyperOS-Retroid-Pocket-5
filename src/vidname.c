@@ -461,7 +461,8 @@ void vn_film(const char *name, char title[VN_NAME], int *year)
 
 /* ---- comparing -------------------------------------------------------------- */
 
-static void squash(const char *in, char *out, size_t n)
+/* Letters and digits alone; the year the name says, 0 for none */
+static int squash(const char *in, char *out, size_t n)
 {
 	char t[VN_NAME];
 	size_t o = 0;
@@ -471,16 +472,24 @@ static void squash(const char *in, char *out, size_t n)
 	for (in = t; *in && o + 1 < n; in++)
 		if (ALNUM(*in)) out[o++] = (char)((unsigned char)*in < 0x80 ? tolower((unsigned char)*in) : *in);
 	out[o] = '\0';
-	if (o > 4 && year_at(out + o - 4)) out[o - 4] = '\0';
+	return y;
+}
+
+/* `with` is `name` with `year` as its last word */
+static bool year_last(const char *with, const char *name, int year)
+{
+	const size_t n = strlen(name);
+
+	return year && !strncmp(with, name, n) && year_at(with + n) == year;
 }
 
 bool vn_same(const char *a, const char *b)
 {
 	char x[VN_NAME], y[VN_NAME];
+	const int xy = squash(a, x, sizeof x), yy = squash(b, y, sizeof y);
 
-	squash(a, x, sizeof x);
-	squash(b, y, sizeof y);
-	return !strcmp(x, y);
+	if (!strcmp(x, y)) return !xy || !yy || xy == yy;
+	return (!xy && year_last(x, y, yy)) || (!yy && year_last(y, x, xy));
 }
 
 bool vn_sample(const char *name)

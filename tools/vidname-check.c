@@ -130,7 +130,9 @@ static void order(void)
 	CHECK(vn_cmp("a", "B") < 0 && vn_cmp("b", "A") > 0, "case aside");
 	CHECK(vn_cmp("Same", "Same") == 0 && vn_cmp("same", "Same") != 0, "never equal for two names");
 	CHECK(vn_same("Night Ferry", "night.ferry") && vn_same("Night Ferry (2019)", "Night Ferry") &&
-	      vn_same("Night Ferry 2019", "Night Ferry"), "one show however it is spelled");
+	      vn_same("Night Ferry 2019", "Night Ferry (2019)"), "one show however it is spelled");
+	CHECK(!vn_same("Night Ferry (1978)", "Night Ferry (2019)") && !vn_same("Base 1999", "Base") &&
+	      !vn_same("Night.Ferry.1978", "Night.Ferry.2019"), "two shows of one name by their years");
 	CHECK(!vn_same("Night Ferry", "Night Ferries"), "two shows");
 	CHECK(vn_sample("sample.mkv") && vn_sample("night.ferry.s01e01-sample.mkv") && vn_sample("Sample"),
 	      "a release's sample");
