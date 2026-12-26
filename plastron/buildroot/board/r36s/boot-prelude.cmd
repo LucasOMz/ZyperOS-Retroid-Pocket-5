@@ -34,6 +34,8 @@ setenv zy_handheld
 # alone too (boot-slots.cmd passes it on for MENU > Help > Report a Bug,
 # and zy_own_board below reads it)
 setenv zy_board_id
+# zy_start=plain, below: the card's alone too
+setenv zy_start
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /r36s-boot.txt; then
 	env import -t ${kernel_addr_r} ${filesize}
 fi
@@ -161,6 +163,13 @@ if test -n "${zy_clone}"; then
 	if test -z "${zy_audio}"; then
 		setenv zy_audio JACK
 	fi
+fi
+# zy_start=plain: no fast start on this card (package/zystart's gate.h reads
+# zyperos.start=plain), for a board whose picture or start is not right with
+# it. That word alone: with anything else, and with no line, the start goes by
+# its own rules as ever. Behind zy_args, which the card may have set too.
+if test "${zy_start}" = "plain"; then
+	setenv zy_args "${zy_args} zyperos.start=plain"
 fi
 # A board printed Y3506 (the R36S "Soy Sauce"), by its zy_clone=: its own
 # tree, rk3326-gameconsole-r36s-y3506-zyperos.dts, with its board's overlay

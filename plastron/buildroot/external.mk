@@ -85,8 +85,13 @@ define R36S_LINUX_ADD_DTS
 		'DTC_FLAGS_rk3326-gameconsole-r36s-y3506-zyperos := -@' \
 		>> $(@D)/arch/arm64/boot/dts/rockchip/Makefile
 endef
+# Its fragment held to the config the kernel is built with, before it is built
+define R36S_LINUX_CHECK_FRAGMENT
+	sh $(BR2_EXTERNAL_PX2_PATH)/../scripts/kernel-fragment-check.sh $(@D)/.config \
+		$(BR2_EXTERNAL_PX2_PATH)/board/r36s/linux-r36s.fragment
+endef
 ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
-LINUX_PRE_BUILD_HOOKS += R36S_LINUX_ADD_DTS
+LINUX_PRE_BUILD_HOOKS += R36S_LINUX_CHECK_FRAGMENT R36S_LINUX_ADD_DTS
 LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts
 endif
 
@@ -195,6 +200,19 @@ define PX2_BOOT_READ_MAKE
 	sh $(BR2_EXTERNAL_PX2_PATH)/board/px2/boot-read.sh $(TARGET_DIR) $(PX2_BOOT_SORT)
 endef
 ROOTFS_SQUASHFS_PRE_GEN_HOOKS += PX2_BOOT_READ_MAKE
+endif
+# The start's first program and the files it reads first (package/zystart),
+# after the order above; then whether the image leaves its records their room
+ifeq ($(BR2_PACKAGE_ZYSTART),y)
+define ZYSTART_IMAGE_MAKE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/start-first.sh $(TARGET_DIR) $(PX2_BOOT_SORT) \
+		$(BR2_EXTERNAL_PX2_PATH)/board/$(ZYSTART_DEVICE)/start-hot.txt $(TARGET_DIR)/usr/share/splash
+endef
+define ZYSTART_IMAGE_SIZE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/start-size.sh $@ /zyperos/src/startword.h
+endef
+ROOTFS_SQUASHFS_PRE_GEN_HOOKS += ZYSTART_IMAGE_MAKE
+ROOTFS_SQUASHFS_POST_GEN_HOOKS += ZYSTART_IMAGE_SIZE
 endif
 endif
 
