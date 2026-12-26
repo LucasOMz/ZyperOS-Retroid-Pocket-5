@@ -165,9 +165,9 @@ static void forget_files(const mesh_service *svc)
 	dir_of(svc, dir, sizeof dir);
 	remove_dir(dir, 3);
 	/* The mark is the last to go, and only from a folder that is gone on the
-	 * card too */
+	 * card too. With none there is nothing to take away, and unlink says so */
 	mark_of(svc, path, sizeof path);
-	if (access(path, F_OK) == 0 && access(dir, F_OK) && sync_names()) unlink(path);
+	if (access(dir, F_OK) && sync_names()) unlink(path);
 	snprintf(path, sizeof path, "%s/mesh", P_USERDATA);
 	rmdir(path);
 }
