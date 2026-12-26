@@ -2102,6 +2102,45 @@ static bool device_add(const char *id, const char *name, const char *addr, bool 
 	return rdo("PUT", path, body);
 }
 
+/* A game's start asked and has no answer yet. Under `mu`. */
+static bool start_asks(void)
+{
+	return g.fetch.on && !g.fetch.known;
+}
+
+/* The same from outside `mu`, while a scan's answer is waited for */
+static bool start_asks_now(void)
+{
+	bool r;
+
+	LOCK();
+	r = start_asks();
+	UNLOCK();
+	return r;
+}
+
+/* A folder looked at for changes (POST /rest/db/scan). Syncthing answers once
+ * it has looked; a long look outlasts the request, and the folder's state
+ * says that it still scans. A start that asks in the middle of it is answered
+ * at once: Syncthing goes on looking, whether its answer is read or not
+ * (lib/api/api.go, postDBScan; lib/model/folder.go, doInSync), and answers
+ * the start's questions meanwhile. False when it did not take it. Under `mu`,
+ * let go of while it goes. */
+static bool scan_ask(const char *id)
+{
+	char path[256];
+	stapi api;
+	bool ok, asks;
+
+	if (!can_ask() || !rpath(path, sizeof path, "/rest/db/scan?folder=", id, NULL, NULL)) return false;
+	api = g.api;
+	UNLOCK();
+	ok = stapi_do_until(&api, "POST", path, start_asks_now);
+	LOCK();
+	if ((asks = start_asks())) fetch_read();
+	return ok || asks;
+}
+
 /* Sync Now (syncd_sync_now), on Sync's thread. Every paired device that is
  * not connected dialled at once: Syncthing dials a device the moment it goes
  * from paused to not paused (lib/connections/service.go,
@@ -2138,13 +2177,15 @@ static bool now_run(void)
 		      rdo("POST", path, NULL);
 	}
 	for (i = 0; i < nf; i++)
-		ok &= rpath(path, sizeof path, "/rest/db/scan?folder=", fid[i], NULL, NULL) && rdo("POST", path, NULL);
+		ok &= scan_ask(fid[i]);
 	g.devices_dirty = g.status_dirty = true;
 	return ok;
 }
 
 /* The jobs left since the last pass, in order; then the folders they
- * change, once for all of them. Their numbers are done only then. */
+ * change, once for all of them. Their numbers are done only then. A start
+ * that asks while a folder is scanned does not wait for the scans that are
+ * left (scan_ask): a game's end puts one for each of its folders. */
 static void jobs_run(void)
 {
 	job q[JOBS];
@@ -2172,9 +2213,7 @@ static void jobs_run(void)
 			        rdo("DELETE", path, NULL);
 			break;
 		case JOB_SCAN:
-			/* Syncthing answers once it has looked; a long look outlasts
-			 * the request, and the folder's state says it still scans */
-			ok[i] = rpath(path, sizeof path, "/rest/db/scan?folder=", q[i].id, NULL, NULL) && rdo("POST", path, NULL);
+			ok[i] = scan_ask(q[i].id);
 			break;
 		case JOB_NOW:
 			ok[i] = now_run();
