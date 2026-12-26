@@ -50,9 +50,9 @@ def main():
     scan = code(ROOT / "src/link_screen.c")
     for name in ("lop_scan_start", "lop_scan_poll"):
         body = re.search(rf"\b{name}\(void\)\s*\{{(.*?)\n\}}", scan, re.S)
-        turn, up = (body[1].find(w) for w in ("wifi_turn_pid(", "wifi_up(")) if body else (-1, -1)
+        turn, up = (body[1].find(w) for w in ("wifi_turn_pid(", "scan_begin(")) if body else (-1, -1)
         if not 0 <= turn < up:
-            bad.append(f"src/link_screen.c: {name}: wifi_up before wifi_turn_pid is asked")
+            bad.append(f"src/link_screen.c: {name}: its scan begins before wifi_turn_pid is asked")
     for b in bad:
         print(f"check-wifi-waits: {b}")
     if not bad:

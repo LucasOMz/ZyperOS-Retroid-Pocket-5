@@ -1043,6 +1043,13 @@ static bool g_radio_known, g_radio_was_off;
 /* A scan asked for while a hotspot's end or a press on the switch is at work:
  * it needs the radio as that leaves it, and the picture goes on meanwhile */
 static bool g_scan_owed;
+static bool g_radio_raised;      /* a scan has brought Wi-Fi up: with none yet, nothing to put down */
+
+static bool scan_begin(void)
+{
+	g_radio_raised = true;
+	return wifi_up() && wifi_scan_start();
+}
 
 static bool lop_scan_start(void)
 {
@@ -1053,7 +1060,7 @@ static bool lop_scan_start(void)
 		g_radio_known = true;
 	}
 	g_scan_owed = wifi_turn_pid() != 0;
-	return g_scan_owed || (wifi_up() && wifi_scan_start());
+	return g_scan_owed || scan_begin();
 }
 
 static int lop_scan_poll(void)
@@ -1062,7 +1069,7 @@ static int lop_scan_poll(void)
 	if (g_scan_owed) {
 		if (wifi_turn_pid()) return 0;
 		g_scan_owed = false;
-		return wifi_up() && wifi_scan_start() ? 0 : LINK_SCAN_REFUSED;
+		return scan_begin() ? 0 : LINK_SCAN_REFUSED;
 	}
 	return wifi_scan_poll();
 }
@@ -1115,8 +1122,8 @@ static int lop_join_poll(char *addr, unsigned n)
 static void lop_join_end(void)
 {
 	if (!desk_wifi()) wifi_join_temp_end();
-	if (g_radio_known && g_radio_was_off) wifi_down();
-	g_radio_known = g_radio_was_off = false;
+	if (g_radio_raised && g_radio_was_off) wifi_down();
+	g_radio_known = g_radio_was_off = g_radio_raised = g_scan_owed = false;
 }
 static unsigned lop_now(void) { return plat_now_ms(); }
 
