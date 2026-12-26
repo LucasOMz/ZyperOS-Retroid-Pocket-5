@@ -10,6 +10,7 @@
 #include "card2_shelf.h"
 #include "ds/pop.h"
 #include "gamedel_screen.h"
+#include "gameinfo_screen.h"
 #include "home.h"
 #include "i18n.h"
 #include "menumotion.h"
@@ -77,7 +78,8 @@ typedef struct {
 	bool fixture;                 /* a shot's stand-in card */
 	int fix_count[ST_MAX_SYS];    /* ...and its systems' games */
 	int page;                     /* -1 the card, else a system: its place in c.sys */
-	int main_sel;                 /* the card's cursor while a system's page is up */
+	int main_sel;                 /* the card's cursor while a system's page is up, */
+	st_key main_key;              /* and its row, as the sizes under it change */
 	sp_row *rows;
 	int nrows, cap;
 	sp_page pg;
@@ -479,7 +481,7 @@ static bool store_game_size(store_view *v, const char *folder, const game_entry 
 	return st_game(folder, g->file, out);
 }
 
-/* Each list's order, X's (src/storage.h's st_sort), kept as Sort By keeps
+/* Each list's order, Y's (src/storage.h's st_sort), kept as Sort By keeps
  * a shelf's (src/sort.h): the card's, each system's by its tag, each media
  * folder's. A shot's are --storage-sort's, and a shot writes none. */
 int g_store_sort_shot = -1;
@@ -841,18 +843,33 @@ static void store_rest(store_view *v, unsigned long long whole, unsigned long lo
 	r->icon = SP_ICON_NONE;
 }
 
-/* The page's rows from the numbers as they are, in the list's order (X's),
+/* The page's rows from the numbers as they are, in the list's order (Y's),
  * the cursor kept on the row it was on */
+/* Which row it is, by what names it on the card (st_key) */
+static st_key store_key(store_view *v, const sp_row *r)
+{
+	switch (r->kind) {
+	case SR_SYSTEM: return st_key_of(r->kind, v->c.sys[r->index].folder);
+	case SR_MEDIA:  return st_key_of(r->kind, v->med[r->index].rel);
+	case SR_ORPHAN: return st_key_of(r->kind, v->orph[r->index].folder);
+	case SR_GAME: {
+		int sh = store_shelf(v->a, v->c.sys[v->page].folder);
+
+		return st_key_of(r->kind, sys_games(&v->a->view[sh])->items[r->index].file);
+	}
+	default: return st_key_of(r->kind, NULL);   /* one of each */
+	}
+}
+
 static void store_rows(store_view *v)
 {
 	const st_card *c = &v->c;
-	int was_kind = -1, was_index = -1, i, n = 0;
+	bool was = v->nrows > 0 && v->pg.sel >= 0 && v->pg.sel < v->nrows;
+	st_key was_key = { 0, 0 };
+	int i, n = 0;
 	st_item *it;
 
-	if (v->nrows > 0 && v->pg.sel >= 0 && v->pg.sel < v->nrows) {
-		was_kind = v->rows[v->pg.sel].kind;
-		was_index = v->rows[v->pg.sel].index;
-	}
+	if (was) was_key = v->rows[v->pg.sel].key;
 	v->nrows = 0;
 	v->cap_for = -1;
 	v->sort = store_sort_mode(v);
@@ -1094,11 +1111,10 @@ static void store_rows(store_view *v)
 		if (all_sized) store_rest(v, whole, owned);
 	}
 	/* Back on the row it was on, or the nearest */
+	for (i = 0; i < v->nrows; i++) v->rows[i].key = store_key(v, &v->rows[i]);
 	if (v->pg.sel >= v->nrows) v->pg.sel = v->nrows ? v->nrows - 1 : 0;
-	if (was_kind >= 0)
-		for (i = 0; i < v->nrows; i++)
-			if (v->rows[i].kind == was_kind && v->rows[i].index == was_index) { v->pg.sel = i; break; }
 	if (v->pg.sel < 0) v->pg.sel = 0;
+	if (was && v->nrows > 0) v->pg.sel = st_key_at(&v->rows[0].key, sizeof v->rows[0], v->nrows, was_key, v->pg.sel);
 }
 
 static void store_part(sp_page *p, unsigned long long bytes, SDL_Color c, const char *name,
@@ -1349,6 +1365,7 @@ static void store_page(store_view *v)
 		store_part(p, s->games, ui_col(th->store_games, 255), T(S_STORAGE_CAT_GAMES), g, false);
 		store_part(p, s->saves + s->states, ui_col(th->store_saves, 255), T(S_STORAGE_CAT_SAVES), sv, false);
 		store_part(p, s->covers + s->snaps, ui_col(th->store_art, 255), T(S_STORAGE_CAT_ART), ar, false);
+		if (p->nrows > 0 && v->rows[p->sel].kind == SR_GAME) p->more_label = T(S_GAMES_DETAILS);
 	}
 	if (p->nrows > 0 && !p->measuring) p->sort_label = store_sort_label(v->sort);
 	if (p->nrows > 0 && v->cap_for != p->sel) {
@@ -1400,6 +1417,14 @@ static void store_after(store_view *v)
 {
 	store_request(v);
 	store_refresh(v);
+}
+
+/* The library's games are not where they were: counted again, and the rows
+ * made again before anything reads one */
+static void library_moved(store_view *v)
+{
+	store_after(v);
+	store_rows(v);
 }
 
 static void store_said(app *a, const char *heading, unsigned long long bytes, str_id fmt)
@@ -1578,6 +1603,7 @@ static void store_act(store_view *v)
 	case SR_SYSTEM:
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
+		v->main_key = r->key;
 		v->page = r->index;
 		v->pg.sel = 0;
 		memset(&v->m, 0, sizeof v->m);
@@ -1662,6 +1688,7 @@ static void store_act(store_view *v)
 		 * songs can be looked through in Storage too) */
 		uisound_play(DS_SOUND_ACCEPT);
 		v->main_sel = v->pg.sel;
+		v->main_key = r->key;
 		v->media = r->kind == SR_MUSIC ? STM_MUSIC : r->kind == SR_VIDEOS ? STM_VIDEOS : STM_BOOKS;
 		v->pg.sel = 0;
 		memset(&v->m, 0, sizeof v->m);
@@ -1734,7 +1761,7 @@ static void store_act(store_view *v)
 		st_stop();
 		game_delete(a, sh, &sys_games(&a->view[sh])->items[r->index], said, sizeof said);
 		if (said[0] && a->running) result_message(a, T(S_GAMEMENU_DELETE), said);
-		store_after(v);
+		library_moved(v);
 		break;
 	}
 	default:
@@ -1742,6 +1769,24 @@ static void store_act(store_view *v)
 		uisound_play(DS_SOUND_DENY);
 		break;
 	}
+}
+
+/* X: Details of the game under the cursor, with Delete Game and
+ * Favorite in them (DESIGN.md 11.4). No other row has more than A opens. */
+static void store_more(store_view *v)
+{
+	app *a = v->a;
+	const sp_row *r = &v->rows[v->pg.sel];
+	int sh = r->kind == SR_GAME ? store_shelf(a, v->c.sys[v->page].folder) : -1;
+	char file[sizeof((game_entry *)0)->file];
+
+	if (sh < 0 || r->index >= sys_games(&a->view[sh])->count) { uisound_play(DS_SOUND_DENY); return; }
+	uisound_play(DS_SOUND_ACCEPT);
+	/* The page deletes and renames, so the walk stops first, as for A's
+	 * Delete Game */
+	st_stop();
+	game_info_of(a, sh, &sys_games(&a->view[sh])->items[r->index], file, sizeof file);
+	library_moved(v);
 }
 
 #ifdef ZYPEROS_DESK
@@ -1947,7 +1992,14 @@ void storage_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { st_stop(); power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		if (a->in.pressed[IN_SELECT]) {
+			const unsigned lib = g_mp4_gen;
+
+			mp4_open(a, NULL, NULL);
+			/* Rescan in MP4's menu reads every shelf again, and the rows
+			 * hold games by their place in one */
+			if (g_mp4_gen != lib) library_moved(v);
+		}
 		levels_keys(&a->in, BOOST_HIDE);
 
 		/* The second card's state, followed: Eject's answer, the card
@@ -2007,7 +2059,9 @@ void storage_screen(app *a)
 			memset(&v->m, 0, sizeof v->m);
 			v->nrows = 0;
 			store_rows(v);
-			v->pg.sel = v->main_sel < v->nrows ? v->main_sel : 0;
+			/* The walk may have ended meanwhile, and the list is by size */
+			v->pg.sel = v->nrows ? st_key_at(&v->rows[0].key, sizeof v->rows[0], v->nrows,
+			                                 v->main_key, v->main_sel) : 0;
 		} else if (v->nrows > 0) {
 			/* A row a step, as every list: held, sooner the longer
 			 * it is held (in_repeat, DESIGN.md 11.3) */
@@ -2015,10 +2069,12 @@ void storage_screen(app *a)
 
 			if (b != IN_NONE) v->pg.sel = list_step_heard(a, b, v->nrows, v->pg.sel);
 			if (a->in.pressed[IN_ACCEPT]) store_act(v);
-			/* X: the list's next order, the cursor kept on its row; a value
+			/* X: Details, a game's (DESIGN.md 11.4) */
+			else if (a->in.pressed[IN_X]) store_more(v);
+			/* Y: the list's next order, the cursor kept on its row; a value
 			 * stepping round, heard as move (DESIGN.md 9) */
-			else if (a->in.pressed[IN_X]) {
-				step_sound(a, IN_X, 0, 1);
+			else if (a->in.pressed[IN_Y]) {
+				step_sound(a, IN_Y, 0, 1);
 				store_sort_step(v);
 				store_rows(v);
 			}

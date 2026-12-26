@@ -17,7 +17,8 @@ CHECKS += check-sync
 #| nothing); the settings of the groups on (a shipped value never takes back a choice, a group
 #| off takes nothing, nothing of one handheld's hardware in any file, the accounts only with
 #| their group, the networks only the ones a handheld lacks); the folders other devices see (one
-#| a system, the PSP's one, the states' without the library, Staggered for 30 days); two saves
+#| a system, the PSP's one, the states' without the library, a system's saves without what Diatom
+#| keeps beside one, a line an earlier version's folder lacks sent for it alone, Staggered for 30 days); two saves
 #| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
 #| carries whose change won), each auto state with the save it was made with, a save alone after
 #| a state, the pick under the game's names and the rest in the older copies at the folder's root,
@@ -58,7 +59,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE

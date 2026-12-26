@@ -51,7 +51,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		 * USB tethering is the way out (u->online), as what fetches from the
 		 * internet does. Audio Output stays, since a cable and the speaker
 		 * are still two places. */
-		if (u->no_wifi && r == PM_WIFI) continue;
+		if (u->no_wifi && !u->wifi_port_kept && r == PM_WIFI) continue;
 		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
@@ -106,10 +106,10 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
-	case PM_DEVELOPER:
+	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
-	case PM_TEST: case PM_ABOUT: case PM_REPORT: case PM_IDEA: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
-		return PT_ABOUT;
+	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_REPORT: case PM_IDEA:
+		return PT_HELP;
 	case PM_ROWS:
 		break;
 	}
@@ -124,7 +124,7 @@ const char *sys_menu_tab_name(pm_tab t)
 	case PT_SOUND:       return T(S_SYSMENU_TAB_SOUND);
 	case PT_CONNECTIONS: return T(S_SYSMENU_TAB_CONNECTIONS);
 	case PT_SYSTEM:      return T(S_SYSMENU_TAB_SYSTEM);
-	case PT_ABOUT:       return T(S_SYSMENU_TAB_ABOUT);
+	case PT_HELP:        return T(S_SYSMENU_TAB_HELP);
 	case PT_TABS:        break;
 	}
 	return "ZyperOS";
@@ -469,6 +469,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 	memset(b->sound, 0, sizeof b->sound);
 	memset(b->choice, 0, sizeof b->choice);
+	b->n_ids = 0;
+	for (int k = 0; k < MENU_MAX_ROWS; k++) b->id[k] = (unsigned char)k;
 
 	if (u->games) {
 		snprintf(b->a, sizeof b->a, "%d", u->game_count);
@@ -577,6 +579,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 			                              u->mp4_both, u->no_wifi && !u->online, ids);
 
 			for (k = 0; k < n; k++) b->sound[k] = smm_sound(ids[k]);
+			for (k = 0; k < n; k++) b->id[k] = (unsigned char)ids[k];
+			b->n_ids = n;
 			if (u->smm_choice)
 				for (k = 0; k < n; k++) b->choice[k] = u->smm_choice[ids[k]];
 			for (k = 0; k < n; k++)
@@ -699,7 +703,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		 * nothing could ever change it. Games and Core are dead rows too and
 		 * they stay, because what they report is true - the shelf's count and
 		 * the core that will run it. The filter Show promised is on the shelf
-		 * already: Y marks a favorite and Favorites is its own shelf. */
+		 * already: a game's details mark a favorite and Favorites is its own shelf. */
 		/* full[SM_BUTTONS] = (menu_row){ "Button Mapping", NULL,    false }; */
 		/* Just this system: Downloads, the same page for this console (my
 		 * pick in the downloads lab: Box Art becomes Downloads). Live with no
@@ -719,9 +723,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 			for (k = 0; k < n; k++) {
 				out[k] = full[ids[k]];
+				b->id[k] = (unsigned char)ids[k];
 				b->sound[k] = SM_SOUND[ids[k]];
 				if (u->sm_choice) b->choice[k] = u->sm_choice[ids[k]];
 			}
+			b->n_ids = n;
 			return n;
 		}
 	}
@@ -745,6 +751,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		         u->wifi == WIFI_CONNECTING ? T(S_SYSMENU_WIFI_CONNECTING) :
 		         u->wifi == WIFI_IDLE       ? T(S_MENU_NOT_CONNECTED) : T(S_MENU_OFF_TITLE));
 	full[PM_WIFI]         = (menu_row){ T(S_MENU_WIFI), b->b, true };
+	/* No radio, and why: the row opens SSH over USB's page */
+	if (u->no_wifi && u->wifi_port_kept)
+		full[PM_WIFI].value = T(S_SYSMENU_WIFI_SSH_USB_FIRST);
 	full[PM_BT]           = (menu_row){ "Bluetooth",
 	                                   u->bt_name ? u->bt_name : T(S_MENU_NOT_CONNECTED),
 	                                   true  };
@@ -795,7 +804,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * Over the USB cable, where a device does it that way, it is Down to the
 	 * Wire, and the cable is always there to try. */
 	full[PM_XFER]         = u->cable_xfer
-	                      ? (menu_row){ XFER_NAME_CABLE, NULL, true }
+	                      ? (menu_row){ XFER_NAME_CABLE, u->via_phone ? T(S_XFER_PHONE_ON) : NULL, true }
 	                      : (menu_row){ XFER_NAME_WIFI, NEEDS_WIFI(net), net };
 	/* On no network with an adapter that can host one, the screen makes its
 	 * own (src/hotspot.h), and the row says that is what will happen. */
@@ -889,7 +898,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
-	/* Its name in the language on, as About's other rows; its pages stay
+	/* Its name in the language on, as System's other rows; its pages stay
 	 * English (src/devtools.h): a tool for people who use SSH */
 	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	/* A development image's is a switch (the link always up, usblink.h);
@@ -931,7 +940,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * while Wi-Fi is on (src/report_screen.h). Needs nothing to open: no
 	 * Wi-Fi is the code alone. */
 	full[PM_REPORT]       = (menu_row){ T(S_REPORT_ROW), NULL, true  };
-	/* On a test build, About's first: its tests on the Board and the logs
+	/* On a test build, Help's first: its tests on the Board and the logs
 	 * at the end (src/testbuild_screen.h), its value the build's name */
 	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
 	/* The Board's form on an idea, every build (src/report_screen.h) */
@@ -956,10 +965,12 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 		for (k = 0; k < n; k++) {
 			out[k] = full[ids[k]];
+			b->id[k] = (unsigned char)ids[k];
 			b->sound[k] = PM_SOUND[ids[k]];
 			b->vcol[k] = ids[k] == PM_TEST ? SM_VCOL_INK : 0u;
 			if (u->pm_choice) b->choice[k] = u->pm_choice[ids[k]];
 		}
+		b->n_ids = n;
 		return n;
 	}
 }

@@ -39,7 +39,9 @@ first start forgets the tutorial. So this shoots the host build headless
     its taller canvas; on the Smart Pro (--device smartpro) its own in the
     column a 16:9 canvas widens; on the R36H (--device r36h) its own
     landscape one, each lesson's keys lit where the drawing puts them and
-    no other key, its MENU the MENU Button's R3; on the TrimUI Brick Pro
+    no other key, its MENU the MENU Button's R3; on the R36H Pro Max
+    (--device r36hpromax) its own landscape one, its MENU the FN key on its
+    top edge; on the TrimUI Brick Pro
     (--device brickpro) its own the same way, its shoulders from the back;
     and a handheld in config/handhelds with a model of its own and no row
     in HANDHELD fails;
@@ -183,7 +185,7 @@ ON_ACCENT = (17, 19, 16)                                         # **on-accent**
 MENU_DOT = {"light": (61, 64, 62), "dark": (150, 153, 152)}      # text-soft, text-dim
 INSET = 24                      # **inset**: text from every screen edge
 WORDS = (1024 - INSET, 480, 1024, 660)  # right of the title, line and note
-LIT_SIDE = {"move": "lr", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "r",
+LIT_SIDE = {"move": "lr", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "r",
             "quit": "R", "shot": "lr", "lock": "lr", "unlock": "lr",
             "select": "lr", "vol": "l", "bright": "lr", "power": "r"}
 # The shoulders on the top edge, L1/R1 outside and L2/R2 inside: the ones a
@@ -424,7 +426,7 @@ def devices():
 # the side of the column it shows on - the shoulders, on its back ledge,
 # from the back, turned round, where L1 and L2 are at the right - and the
 # glass only from the front. Its F1 and F2 one ring, MENU the bottom row's.
-BRICK_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "l",
+BRICK_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "l",
                   "quit": "lr", "shot": "c", "lock": "c", "unlock": "c",
                   "select": "c", "vol": "l", "bright": "lr", "power": "r"}
 # The lessons whose keys are on the back ledge and the front (the d-pad with
@@ -459,7 +461,7 @@ def smartpro():
 # Where each lesson's lit keys are on the Smart Pro: the d-pad and L/R both
 # ends, A B X Y and START's lesson's SELECT at the right, MENU at the left,
 # the volume keys right of the middle, POWER left of it
-SMARTPRO_LIT_SIDE = {"move": "lr", "a": "r", "y": "r", "menu": "l", "quit": "lr", "shot": "l", "lock": "l", "unlock": "r",
+SMARTPRO_LIT_SIDE = {"move": "lr", "a": "r", "fav": "r", "menu": "l", "quit": "lr", "shot": "l", "lock": "l", "unlock": "r",
                      "vol": "r", "power": "l"}
 
 
@@ -521,7 +523,7 @@ def brick():
 # ledge. Brightness lights FN and the rocker: the right half at least. The
 # d-pad's lesson lights L1 and R1 too, whose paddles stand out past the
 # back, so R1's edge shows on the right: the left half is judged alone.
-R36S_LIT_SIDE = {"move": "L", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+R36S_LIT_SIDE = {"move": "L", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "c",
                  "quit": "cr", "shot": "c", "lock": "c", "unlock": "c",
                  "select": "c", "vol": "r", "bright": "cr", "power": "l"}
 
@@ -568,7 +570,7 @@ def rgb20s():
 # of the middle below, the volume rocker on the left side and POWER on the
 # right, the shoulders on its back ledge. Leave a Game lights M and X, the
 # lock M, Brightness M and the rocker: the left half at least.
-G350_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+G350_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "c",
                  "quit": "cr", "shot": "c", "lock": "c", "unlock": "c",
                  "select": "c", "vol": "l", "bright": "cl", "power": "r"}
 
@@ -586,7 +588,7 @@ def g350():
 # the left side and POWER on the right, the shoulders on the base's top
 # behind the lid, seen from the back. The G350's sides: Leave a Game lights
 # MENU and X, Brightness MENU and the volume key
-RG35XXSP_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+RG35XXSP_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "fav": "r", "x": "r", "menu": "c",
                      "quit": "cr", "shot": "c", "lock": "c", "unlock": "c",
                      "select": "c", "vol": "l", "bright": "cl", "power": "r"}
 
@@ -779,7 +781,7 @@ def choices():
 # them (--tour-ids) and no other: **accent** or the ring's **accent-ink** on
 # the key's own face. The top edge's keys are too small to fill with accent;
 # their ring's ink is on them.
-R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
             "menu": ("r3",), "quit": ("x", "r3"), "shot": ("l1", "r3"), "lock": ("l2", "r3"), "unlock": ("select", "start"),
             "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
             "bright": ("voldn", "volup", "r3"), "power": ("power",)}
@@ -855,6 +857,20 @@ def r46h():
     planted("r46h", lit_keys("r46h", R36H_LIT))
 
 
+# The R36H Pro Max (--device r36hpromax, src/device/r36hpromax_model.c), its
+# own landscape handheld: the R46H's front, and on its top edge L2 and R2
+# behind L1 and R1, the volume keys and FN, its MENU.
+R36HPROMAX_LIT = {**R36H_LIT, "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"),
+                  "lock": ("l2", "menu"), "bright": ("voldn", "volup", "menu")}
+
+
+def r36hpromax():
+    print("on the R36H Pro Max: its own handheld beside each lesson, each lesson's keys lit where the "
+          "drawing puts them, and no other")
+    handheld_box("--device", "r36hpromax")
+    lit_keys("r36hpromax", R36HPROMAX_LIT)
+
+
 # The TrimUI Brick Pro (--device brickpro, src/device/brickpro_model.c), its
 # own handheld on the Brick's slab: the Brick's face (the d-pad, A B X Y, F1
 # and F2, MENU, SELECT and START), the left stick below the d-pad moving as
@@ -862,7 +878,7 @@ def r46h():
 # shoulders on its back ledge. Each lesson's keys lit where the drawing puts
 # them and no other, the front at 2000 ms, then the shoulders' lessons
 # turned round to the back.
-BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
                 "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",), "lock": ("menu",), "unlock": ("select", "start"),
                 "select": ("select",), "vol": ("voldn", "volup"), "bright": ("f1", "f2"),
                 "power": ("power",)}
@@ -882,7 +898,7 @@ def brickpro():
 # block's left edge, 448 on the block): its sticks are keys, L3 and R3, the left one lit with the
 # d-pad it moves as, and HOME stands on its top edge beside POWER. Each
 # lesson's keys, by name, lit where the drawing puts them and no other.
-SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "y": ("y",), "x": ("x",),
+SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
                  "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"), "lock": ("l2", "menu"), "unlock": ("select", "start"),
                  "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
                  "bright": ("voldn", "volup", "menu"), "power": ("power",), "sticks": ("l3",)}
@@ -897,7 +913,7 @@ def smartpros():
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
             "g350": g350, "r36splus": r36splus, "r36h": r36h, "rgb20s": rgb20s, "brickpro": brickpro, "smartpros": smartpros,
-            "r46h": r46h, "rg35xxsp": rg35xxsp}
+            "r46h": r46h, "r36hpromax": r36hpromax, "rg35xxsp": rg35xxsp}
 
 
 def has_model(dev):
@@ -938,7 +954,7 @@ def main():
     for th in ("light", "dark"):
         wait = shot("a-wait-" + th, "--theme", th, "--tour", "a", "2000")
         done = shot("a-done-" + th, "--theme", th, "--tour", "a", "4000", "300")
-        wrong = shot("y-wrong-" + th, "--theme", th, "--tour", "y", "3000",
+        wrong = shot("fav-wrong-" + th, "--theme", th, "--tour", "fav", "3000",
                      "--tour-wrong", "x", "420")
         longest = shot("vol-wrong-" + th, "--theme", th, "--tour", "vol", "3000",
                        "--tour-wrong", "select", "420")
