@@ -209,13 +209,15 @@ def damage(env, tag, usual_lines):
     check('  a damaged core that would not load: written again, and the game starts',
           n == 2 and got == usual_lines and f.read_bytes() == whole and AGAIN in log, (n, log[-900:]))
     f.with_name(f.name + '.damaged').unlink()
-    # The game's own zip is the damaged one: the card's files are not looked at
+    # The game's own zip is the damaged one: the card's files are not looked at,
+    # so no line of own_files (src/launch_screen.c) is in the log. By the line's
+    # start: a checkout in a folder named ZyperOS has that name in its paths
     damaged(env, f'cores/{core}')
     lost = f.read_bytes()
     got, n, log = start(env, tag, up=True, refuses='ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged')
     check('  a damaged zip: said once, and no file of ZyperOS\'s is looked at',
           n == 1 and f'{GAMES[tag][1]} is damaged' in log and AGAIN not in log and CARD not in log
-          and 'ZyperOS/' not in log and f.read_bytes() == lost and not list(root.rglob('*.damaged')), (n, log[-900:]))
+          and 'launch: ZyperOS/' not in log and f.read_bytes() == lost and not list(root.rglob('*.damaged')), (n, log[-900:]))
     f.write_bytes(whole)
 
 
