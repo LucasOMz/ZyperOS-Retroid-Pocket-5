@@ -698,7 +698,7 @@ def plain_name(v):
 
 
 # merge-train.py's options that take a value: the word after one is no pull request
-TRAIN_VALUED = ("--name", "--base", "--small", "--slot-wait")
+TRAIN_VALUED = ("--name", "--base", "--small", "--slot-wait", "--go-on")
 
 
 def train_args(tokens):
