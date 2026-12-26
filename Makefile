@@ -3526,6 +3526,15 @@ build-native/taskhold-check: tools/taskhold-check.c src/taskhold.c src/taskhold.
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/taskhold-check.c src/taskhold.c src/idle.c src/card2.c src/db.c -lsqlite3
 
+# What the home does when nobody presses a button (src/putdown.h), every pair
+# of times, with 1.1.2's rule run beside it.
+check-putdown: build-native/putdown-check
+	@./build-native/putdown-check
+
+build-native/putdown-check: tools/putdown-check.c src/putdown.c src/putdown.h src/idle.c src/idle.h FORCE
+	@mkdir -p build-native
+	$(CC) -O2 -std=c11 -Wall -Wextra -Werror -Isrc -o $@ tools/putdown-check.c src/putdown.c src/idle.c
+
 # The screensaver's policy (src/saver.h): when it starts and what keeps it from
 # starting, when it ends on its own, a clip's fades, which one is next, and the
 # rule it is built on - Auto Off fires at its own time whatever it does.
