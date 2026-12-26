@@ -1687,7 +1687,11 @@ def second(tmp):
                                               ('devices', 'make preflight')],
                  'LINUX_TIMES': here / 'times', 'RECHECKED': {'portal/': ('check-a',)},
                  'shots_plan': lambda tree: {'Linux': 'x', 'macOS': 'x'}, 'shots_said': lambda log: 'x',
-                 'SAY': mt.calm.Calm('a test', silent=True)}
+                 'SAY': mt.calm.Calm('a test', silent=True),
+                 # Every screen in English, shot first: this tree has no language pictures. Every other call is
+                 # run_checks itself
+                 'run_checks': lambda tree, tmp, checks, where, prep=True, english=False, real=mt.run_checks: (
+                     ({c: False for c in checks}, None) if english else real(tree, tmp, checks, where, prep))}
     old, env = {k: getattr(mt, k) for k in stand_ins}, dict(os.environ)
     for k, v in stand_ins.items():
         setattr(mt, k, v)
