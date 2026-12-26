@@ -31,6 +31,7 @@ typedef struct {
 	void             *shm;
 	double            t0;
 	snd_pcm_uframes_t avail_min;
+	snd_pcm_uframes_t at;           /* played since the start */
 } dl;
 
 static double dl_now(void)
@@ -54,12 +55,19 @@ static snd_pcm_sframes_t dl_pointer(snd_pcm_ioplug_t *io)
 		at = io->appl_ptr;
 		d->t0 = dl_now() - (double)at / 48000;
 	}
+	/* Never back: a stream's last piece is seldom a whole period, and rounded
+	 * down after it was played, its end never came */
+	if (at < d->at) at = d->at;
+	d->at = at;
 	return (snd_pcm_sframes_t)at;
 }
 
 static int dl_start(snd_pcm_ioplug_t *io)
 {
-	((dl *)io->private_data)->t0 = dl_now();
+	dl *d = io->private_data;
+
+	d->t0 = dl_now();
+	d->at = 0;
 	return 0;
 }
 

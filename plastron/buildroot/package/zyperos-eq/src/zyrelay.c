@@ -526,7 +526,12 @@ static const snd_pcm_ioplug_callback_t CALLBACK = {
 static int limits(relay *r)
 {
 	const snd_pcm_uframes_t MOST = 1 << 18;         /* a slave with none (null, a file) */
-	const unsigned access = SND_PCM_ACCESS_RW_INTERLEAVED, format = (unsigned)r->format;
+	/* The plugs that convert (a rate, a format, a channel count) sit only on
+	 * a PCM with mmap access: without it only a program that plays in the
+	 * relay's own rate and format opens. alsa-lib keeps that buffer, plain
+	 * memory, and hands r_transfer the frames out of it */
+	const unsigned access[] = { SND_PCM_ACCESS_MMAP_INTERLEAVED, SND_PCM_ACCESS_RW_INTERLEAVED };
+	const unsigned format = (unsigned)r->format;
 	const unsigned frame = (unsigned)snd_pcm_format_physical_width(r->format) / 8 * r->channels;
 	snd_pcm_uframes_t pmin, pmax, bmin, bmax;
 	snd_pcm_hw_params_t *hw;
@@ -544,7 +549,7 @@ static int limits(relay *r)
 	if (bmin < pmin) bmin = pmin;
 	if (pmax > MOST) pmax = MOST;
 	if (bmax > MOST) bmax = MOST;
-	if ((e = snd_pcm_ioplug_set_param_list(io, SND_PCM_IOPLUG_HW_ACCESS, 1, &access)) < 0 ||
+	if ((e = snd_pcm_ioplug_set_param_list(io, SND_PCM_IOPLUG_HW_ACCESS, 2, access)) < 0 ||
 	    (e = snd_pcm_ioplug_set_param_list(io, SND_PCM_IOPLUG_HW_FORMAT, 1, &format)) < 0 ||
 	    (e = snd_pcm_ioplug_set_param_minmax(io, SND_PCM_IOPLUG_HW_CHANNELS, r->channels, r->channels)) < 0 ||
 	    (e = snd_pcm_ioplug_set_param_minmax(io, SND_PCM_IOPLUG_HW_RATE, r->rate, r->rate)) < 0 ||

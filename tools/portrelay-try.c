@@ -210,7 +210,8 @@ static void *player(void *arg)
 		else wrote += r;
 	}
 	snd_pcm_nonblock(p, 0);
-	if ((r = snd_pcm_drain(p)) < 0 && strcmp(way, "never")) {
+	/* An underrun here: the queue ran out before it was asked, all of it heard */
+	if ((r = snd_pcm_drain(p)) < 0 && r != -EPIPE && strcmp(way, "never")) {
 		printf("    to its end: %s\n", snd_strerror((int)r));
 		broken++;
 	}
