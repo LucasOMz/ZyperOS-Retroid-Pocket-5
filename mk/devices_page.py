@@ -147,8 +147,10 @@ def is_clone(page, feats):
 
 def is_board(page, feats):
     """A clone board: no body of its own to show, and it does what the R36S
-    does. They stand together, by what is printed on them."""
-    return is_clone(page, feats) and all(v in ("?", "cant") for v in page["line"]["differs"].values())
+    does. They stand together, by what is printed on them. A thing seen on
+    one of them that is Not tested on the R36S makes it no other handheld."""
+    r36s = {r["id"]: r["cells"][page["wears"]][0] for r in feats["rows"]}
+    return is_clone(page, feats) and all(v in ("?", "cant") or r36s.get(row) == "untried" for row, v in page["line"]["differs"].items())
 
 
 ROW = re.compile(r'<tr(?P<attrs>[^>]*)>\s*<th scope="row">(?P<title>.*?)</th>\s*<td>(?P<td>.*?)</td>\s*</tr>', re.S)
@@ -194,7 +196,8 @@ def claims(pages, feats):
                 if state is None:
                     continue  # it depends on the unit (config/handheld-names): the page says which
                 if (mark[1] == "yes" and state != "works") or (mark[1] == "no" and state in ("works", "untried")):
-                    bad.append('%s: the row "%s" has a %s, and ZyperOS %s\'s table says %s for "%s" on it: change the row, or the table (site/features.json)'
+                    bad.append('%s: the row "%s" has a %s, and ZyperOS %s\'s table says %s for "%s" on it: change the row, or the table '
+                               '(config/feature-gaps, then make feature-matrix and make site-features)'
                                % (where, title, {"yes": "tick", "no": "cross"}[mark[1]], feats["version"], say[state], name[f]))
     return bad
 
