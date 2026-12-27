@@ -102,6 +102,10 @@ void empty_keys(app *a);
 void empty_watch(app *a, bool empty);
 unsigned song_hold(const char *head, const char *body);
 void song_watch(void);
+/* A note of ZyperOS's own in the song pop-up's slab, two lines, for
+ * hold-long, whatever Song Pop-up is set to: shown at the main loop's next
+ * pass over a shelf (song_watch). A song that comes takes the slab. */
+void shelf_note_say(const char *head, const char *body);
 void song_popup_draw(app *a, unsigned now);
 /* The library's pop-up (src/libpop.h, DESIGN.md 11.79): its life, which the
  * start's read of the card again moves (lib_read_step); drawn by render,

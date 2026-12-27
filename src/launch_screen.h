@@ -38,6 +38,18 @@ void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *fai
 void pm_after_run(app *a);
 void port_after_run(app *a);
 void launch(app *a);
+/* A port's Graphics (src/portgfx.h): the word it starts with, "opengl" or
+ * "vulkan", for the port `file` of the shelf `s` in `root`/`folder`; ""
+ * for a port with no choice (no FNA game, one with save states, or a system
+ * without ZyperOS's FNA3D), and for what is no port. port_graphics_step keeps the other one
+ * for it (zyperos.db; nothing kept for the one it starts with unasked). */
+const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file);
+void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file);
+/* A port put back to OpenGL after a start with Vulkan that drew nothing: said
+ * on its shelf, where the player is back, in Zyper's slab, and only for the
+ * game under the cursor, the one that was started. On any other start one look
+ * for the note in the flags. */
+void port_graphics_said(app *a);
 /* A system on another of its cores for one launch, and back on its own after:
  * by its tag, as the play can put a shelf on the home or take one off it
  * (sys_at_tag), and only while it is still on the one it was lent. */

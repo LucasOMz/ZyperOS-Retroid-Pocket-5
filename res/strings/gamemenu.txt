@@ -569,6 +569,32 @@ it = Questo gioco
 vi = Trò chơi này
 ko = 이 게임
 
+[gamemenu.graphics]
+note = A port's details page row: what the port draws with, its value OpenGL or Vulkan (product names, not translated). Tight, one word.
+en = Graphics
+zh-Hans = 图形
+es = Gráficos
+pt-BR = Gráficos
+fr = Graphismes
+de = Grafik
+ja = グラフィック
+it = Grafica
+vi = Đồ họa
+ko = 그래픽
+
+[gamemenu.graphics_opengl_now]
+note = The second line of the shelf's pop-up after a port's start with Vulkan showed no picture and ZyperOS put the port back to OpenGL; the first line is the port's name. OpenGL is a product name. Short, one line.
+en = Starts with OpenGL now
+zh-Hans = 现在以 OpenGL 启动
+es = Ahora se inicia con OpenGL
+pt-BR = Agora inicia com OpenGL
+fr = Démarre maintenant avec OpenGL
+de = Startet jetzt mit OpenGL
+ja = 今後は OpenGL で起動します
+it = Ora si avvia con OpenGL
+vi = Giờ khởi động bằng OpenGL
+ko = 이제 OpenGL로 시작합니다
+
 [gamemenu.buttons]
 note = The game details page's row for a game with its own buttons: a row label beside its value, This Game (gamemenu.this_game). Tight, one word. A opens the Controls list for the game.
 en = Buttons
