@@ -17,7 +17,8 @@ CHECKS += check-sync
 #| nothing); the settings of the groups on (a shipped value never takes back a choice, a group
 #| off takes nothing, nothing of one handheld's hardware in any file, the accounts only with
 #| their group, the networks only the ones a handheld lacks); the folders other devices see (one
-#| a system, the PSP's one, the states' without the library, Staggered for 30 days); two saves
+#| a system, the PSP's one, the states' without the library, a system's saves without what Diatom
+#| keeps beside one, a line an earlier version's folder lacks sent for it alone, Staggered for 30 days); two saves
 #| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
 #| carries whose change won), each auto state with the save it was made with, a save alone after
 #| a state, the pick under the game's names and the rest in the older copies at the folder's root,
@@ -46,8 +47,8 @@ CHECKS += check-sync
 #| are not shared with holding nothing; a newer save on the confirmed device, an index the folder's
 #| summary has not counted, a summary begun before the index came, and a device just connected
 #| still holding it; a newer save waited for that turned out made apart from this one's own, held
-#| until its conflict copy is on the card, and not held with its device gone; an older ZyperOS's
-#| ignore lines sent again at a start, and none that are the same; and Syncthing in every image a release builds
+#| until its conflict copy is on the card, and not held with its device gone; a start that went on
+#| without the network and a newer save after it, both kept for Two Saves; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it
@@ -59,7 +60,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 	@python3 tools/sync-image-check.py
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
-                  src/syncconfl.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c src/rajson.c \
+                  src/syncconfl.c src/syncolder.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
                   src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
@@ -72,7 +73,7 @@ build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.
 # scanning the game's folders as it ends, waiting under 5% off the charger,
 # while hot and with no network, no folder for an unconfirmed device, told
 # to stop when Sync goes off; Up to Date, a device away, Sync Now
-SYNCD_CHECK_SRC := src/syncd.c $(SYNC_CHECK_SRC) src/spawn.c src/taskhold.c
+SYNCD_CHECK_SRC := src/syncd.c $(SYNC_CHECK_SRC) src/spawn.c src/rajson.c src/taskhold.c
 
 build-native/syncd-check: tools/syncd-check.c tools/sync-fake.py $(SYNCD_CHECK_SRC) src/syncd.h $(I18N_SRC) FORCE
 	@mkdir -p build-native

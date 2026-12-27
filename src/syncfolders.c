@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "rajson.h"
 #include "syncfolders.h"
 
 const char *const SYNCFOLDERS_CORE_DIRS[] = { "fbneo", "mame2003-plus", "reicast", "openbor", NULL };
@@ -162,39 +161,59 @@ bool syncfolders_json(const sync_folder *f, const char *self, const char *const 
 	return w >= 0 && (size_t)w < n - k;
 }
 
-bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n)
+/* The group's ignore lines, NULL after the last; NULL for the BIOS folder */
+static const char *const *ignore_lines(sync_group group)
 {
-	int w;
+	/* The library is a live database of this card's (Favorites and
+	 * Play Time go apart, src/synclists.h); the undo slot is the state
+	 * before this handheld's last load, nobody else's; and a Java
+	 * game's states load only on the card that made them
+	 * (diatom/src/statekey.h), known by the game's own ending,
+	 * whatever its Roms folder is called, and one cut off as it was
+	 * written (.tmp) too */
+	static const char *const STATES[] = { "/library.db", "/library.db-*", "*.undo.state", "*.undo.bmp",
+	                                      "(?i)*.jar.*.state*", "(?i)*.jar.*.bmp*",
+	                                      "(?i)*.kjx.*.state*", "(?i)*.kjx.*.bmp*",
+	                                      "*.state.tmp", "*.bmp.tmp",
+	                                      SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
+	                                      NULL };
+	/* A file beside a save, moved aside by Diatom
+	 * (diatom/src/save.c, set_aside) is this card's own, and so is one it is
+	 * still writing, or that has no name yet, a Java game's record too */
+	static const char *const SAVES[] = { SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp",
+	                                     SYNCFOLDERS_IGNORE_RECORD,
+	                                     SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, NULL };
+	static const char *const REST[] = { SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
+	                                      NULL };
 
-	if (f->group == SG_BIOS) return false;
-	if (f->group == SG_STATES)
-		/* The library is a live database of this card's (Favorites and
-		 * Play Time go apart, src/synclists.h); the undo slot is the state
-		 * before this handheld's last load, nobody else's; and a Java
-		 * game's states load only on the card that made them
-		 * (diatom/src/statekey.h), known by the game's own ending,
-		 * whatever its Roms folder is called, and one cut off as it was
-		 * written (.tmp) too */
-		w = snprintf(out, n, "{\"ignore\":[\"/library.db\",\"/library.db-*\",\"*.undo.state\","
-		             "\"*.undo.bmp\",\"(?i)*.jar.*.state*\",\"(?i)*.jar.*.bmp*\","
-		             "\"(?i)*.kjx.*.state*\",\"(?i)*.kjx.*.bmp*\",\"%s\",\"%s\"]}",
-		             SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT);
-	else
-		w = snprintf(out, n, "{\"ignore\":[\"%s\",\"%s\",\"%s\"]}", SYNCFOLDERS_IGNORE_TMP,
-		             SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_RECORD);
-	return w >= 0 && (size_t)w < n;
+	return group == SG_BIOS ? NULL : group == SG_STATES ? STATES : group == SG_SAVES ? SAVES : REST;
 }
 
-bool syncfolders_ignores_same(const char *want, const char *have)
+bool syncfolders_ignores_json(const sync_folder *f, char *out, size_t n)
 {
-	jsv a, b, ia = { 0 }, ib = { 0 }, x, y;
-	char s[256], t[256];
+	const char *const *l = ignore_lines(f->group);
+	size_t k = 0;
+	int w = 0;
 
-	if (!want || !have || !js_member(js_root(want, strlen(want)), "ignore", &a) ||
-	    !js_member(js_root(have, strlen(have)), "ignore", &b))
-		return false;
-	while (js_next(a, &ia, &x))
-		if (!js_next(b, &ib, &y) || !js_str(x, s, sizeof s) || !js_str(y, t, sizeof t) || strcmp(s, t))
-			return false;
-	return !js_next(b, &ib, &y);
+	if (!l) return false;
+	for (; *l && w >= 0 && k < n; l++, k += (size_t)w)
+		w = snprintf(out + k, n - k, "%s\"%s\"", k ? "," : "{\"ignore\":[", *l);
+	if (w < 0 || k >= n) return false;
+	w = snprintf(out + k, n - k, "]}");
+	return w >= 0 && (size_t)w < n - k;
+}
+
+bool syncfolders_ignored(sync_group group, const char *text)
+{
+	const char *const *l = ignore_lines(group);
+
+	for (; l && *l; l++) {
+		const char *p = text;
+		size_t len = strlen(*l);
+
+		while (p && !(strcspn(p, "\r\n") == len && !strncmp(p, *l, len)))
+			if ((p = strchr(p, '\n'))) p++;
+		if (!p) return false;
+	}
+	return true;
 }

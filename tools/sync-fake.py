@@ -57,7 +57,8 @@ before the index came and said after it), and
 available from it. The world's "kept" ({"folder", "file", "version"}) is a
 file as this one has it and no device has newer: /rest/db/file answers that
 version as both global and local. The world's "devices" are more devices of its config
-({"deviceID", "name"}).
+({"deviceID", "name"}). The world's "arrived" lists the folders another device's
+file came into, one ItemFinished event for each added to it.
 
 Its devices are paused and resumed as Syncthing's /rest/system/pause and
 /rest/system/resume do (a change of its config each, saved as any is); a
@@ -99,16 +100,6 @@ devices = {SELF: {"deviceID": SELF, "name": ""},
            OTHER: {"deviceID": OTHER, "name": "Not Confirmed"}}
 paused = set()
 folders = {}
-ignores = {}
-# The folders and their ignore lines from one start to the next, in the file
-# ZYPEROS_SYNC_FAKE_KEEP; with ZYPEROS_SYNC_FAKE_OLD=1 the states' lines are
-# read as an older ZyperOS left them, the undo slot's alone
-KEEP = os.environ.get("ZYPEROS_SYNC_FAKE_KEEP", "")
-if KEEP and os.path.exists(KEEP):
-    with open(KEEP) as kept:
-        folders, ignores = json.load(kept)
-    if os.environ.get("ZYPEROS_SYNC_FAKE_OLD") == "1":
-        ignores["zyperos-states"] = ["*.undo.state"]
 gone_pending = set()
 options = {"minHomeDiskFree": {"value": 1, "unit": "%"}}
 events = []
@@ -168,6 +159,9 @@ def world_events():
     for did in sorted(was - conn):
         add_event("DeviceDisconnected", {"id": did, "error": "gone"})
     state["#conn"] = conn
+    for fid in (world("arrived") or [])[len(state.get("#arrived", [])):]:
+        state.setdefault("#arrived", []).append(fid)
+        add_event("ItemFinished", {"folder": fid, "item": "", "error": None, "type": "file", "action": "update"})
     pend = set(world("cc_pending") or [])
     was_pend = state.setdefault("#pend", set())
     for did in sorted(was_pend - pend):
@@ -212,16 +206,9 @@ def world(part):
         return {}
 
 
-def keep():
-    if KEEP:
-        with open(KEEP, "w") as f:
-            json.dump([folders, ignores], f)
-
-
 def saved():
     """A config change: answered once it is on the card (the other requests
     answered meanwhile, as Syncthing's are)"""
-    keep()
     if SAVE_S:
         lock.release()
         try:
@@ -372,12 +359,6 @@ class Handler(BaseHTTPRequestHandler):
                 options.update(json.loads(body or "{}"))
             saved()
             return self.answer(200, options if method == "GET" else None)
-        if p == "/rest/db/ignores":
-            fid = (q.get("folder") or [""])[0]
-            if method == "POST":
-                ignores[fid] = json.loads(body)["ignore"]
-                keep()
-            return self.answer(200, {"error": None, "expanded": ignores.get(fid), "ignore": ignores.get(fid)})
         if p == "/rest/config/folders" and method == "GET":
             return self.answer(200, list(folders.values()))
         if p == "/rest/config/folders" and method == "PUT":
@@ -391,6 +372,16 @@ class Handler(BaseHTTPRequestHandler):
                     except OSError:
                         note("STIGNORE none")
             saved()
+            return self.answer(200)
+        if p == "/rest/db/ignores" and method == "POST":
+            # As Syncthing does: the lines are the folder's .stignore
+            fid = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("folder", [""])[0]
+            if fid in folders:
+                try:
+                    with open(os.path.join(folders[fid]["path"], ".stignore"), "w") as ign:
+                        ign.write("".join(line + "\n" for line in json.loads(body)["ignore"]))
+                except OSError:
+                    pass
             return self.answer(200)
         if p.startswith("/rest/config/folders/"):
             fid = urllib.parse.unquote(p.rsplit("/", 1)[1])
