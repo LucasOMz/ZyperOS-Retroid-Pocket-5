@@ -266,7 +266,12 @@ static bool kept_moved(const pm_pair *p, int n)
  *     any at the old place, which by then can be another album's.
  *   - Told twice is told once: after the first time no picture is at its
  *     old place. Not for a swap or a chain that was whole: that is open
- *     for every store (src/pathmove.h).
+ *     for every store (src/pathmove.h). The same for one that was cut
+ *     where the pictures differ in kind (.jpg and .png), or where one of
+ *     the things has none: a picture that has landed then looks like one
+ *     that is still to go. Nothing sends a swap today; none is lost.
+ *   - A move that the card refused is turned back. Where the new place had
+ *     another song of the name, the picture stays there with that one.
  *
  * Only on this card and under Music: MP4's music is there. */
 static const char *const COVER_END[] = { "jpg", "png" };
