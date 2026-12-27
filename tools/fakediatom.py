@@ -30,6 +30,8 @@ the root it is installed in:
 - diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
   as when the menu sound's file is missing or damaged;
 - diatom-leaves: while it is there, a Diatom says READY and is gone;
+- diatom-core-refuses: while it is there, the core refuses every game: ERROR
+  code=rom_unreadable in RUNNING's place, a new process's too;
 - diatom-err.txt: what it says itself, a fault of its own among it.
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
@@ -130,7 +132,9 @@ def main():
                 verb = line.split('\t')[0]
                 if verb == 'SETPOP' and (root / 'diatom-badpop').exists():
                     c.sendall(b'ERROR\tcode=bad_pop\tmsg=move.wav\n')
-                if verb == 'RUN':
+                if verb == 'RUN' and (root / 'diatom-core-refuses').exists():
+                    c.sendall(b'ERROR\tcode=rom_unreadable\tmsg=core refused the rom\n')
+                elif verb == 'RUN':
                     dies = root / 'diatom-dies'
                     left = int(dies.read_text()) if dies.exists() else 0
                     if left > 0:
