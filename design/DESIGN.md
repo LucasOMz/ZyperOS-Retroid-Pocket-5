@@ -11882,8 +11882,8 @@ never read for a link).
 **A port's Graphics** (2026-12-22). A port that is an FNA game (Celeste,
 TMNT: Shredder's Revenge) draws through FNA3D, which has an OpenGL
 renderer and a Vulkan one; every other port draws with OpenGL itself and
-has no choice. On a system with ZyperOS's FNA3D (the GKD Pixel 2 and the
-R36S, `src/portgfx.h`) such a port's details page has a **Graphics** row
+has no choice. On a system with ZyperOS's FNA3D (the GKD Pixel 2, the
+R36S's card and the G350, `src/portgfx.h`) such a port's details page has a **Graphics** row
 in the Core row's place (the Ports shelf has one core, so no page has
 both): **OpenGL** or **Vulkan**, the products' names in every language,
 turned by Left, Right or A, kept at once, for the port's next start.
