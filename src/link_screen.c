@@ -16,6 +16,7 @@
 #include "linkpanel.h"
 #include "panel.h"
 #include "uisound.h"
+#include "wdog.h"
 #include "wifi.h"
 #include "db.h"
 #include "usbpeer.h"
@@ -1122,7 +1123,12 @@ static int lop_join_poll(char *addr, unsigned n)
 static void lop_join_end(void)
 {
 	if (!desk_wifi()) wifi_join_temp_end();
-	if (g_radio_raised && g_radio_was_off) wifi_down();
+	if (g_radio_raised && g_radio_was_off) {
+		/* It waits for a turn under way too, with no end of its own (wdog.h) */
+		wdog_hold("Wi-Fi");
+		wifi_down();
+		wdog_release();
+	}
 	g_radio_known = g_radio_was_off = g_radio_raised = g_scan_owed = false;
 }
 static unsigned lop_now(void) { return plat_now_ms(); }
