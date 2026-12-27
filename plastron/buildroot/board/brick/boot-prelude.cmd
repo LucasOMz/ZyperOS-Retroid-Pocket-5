@@ -32,9 +32,15 @@ setenv zy_off 'i2c dev 0 && i2c read 34 27 1 ${zy_state} && setexpr.b zy_pm *${z
 # that one line is taken from the file, and the variable is emptied first,
 # so only the card names a handheld. Loaded where the kernel goes later, as
 # nothing is there yet.
+# -r: with the line ends of Windows too, whose mark would else stay at the end
+# of each word; the line's end written behind the file first is for a last line
+# without one (board/r36s/boot-prelude.cmd says why)
 setenv zy_handheld
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /brick-boot.txt; then
-	env import -t ${kernel_addr_r} ${filesize} zy_handheld
+	setexpr zy_end ${kernel_addr_r} + ${filesize}
+	mw.b ${zy_end} 0a
+	setexpr zy_end ${filesize} + 1
+	env import -t -r ${kernel_addr_r} ${zy_end} zy_handheld
 fi
 # A start a charger alone made, the cable plugged into a Brick or a Smart
 # Pro that was off: ZyperOS's charging screen (zycharge=1 on the kernel's
