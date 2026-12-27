@@ -97,7 +97,7 @@ A game goes back to its resume point unless something says that the point is sta
 
 ### Systems with no save states
 
-Three systems have none: ScummVM, J2ME and TIC-80. A port and a standalone emulator have none either, since they do not run in Diatom.
+Three systems have none: ScummVM, TIC-80 and J2ME. J2ME gets them on a handheld whose image carries CRIU, and no image does yet. A port and a standalone emulator have none either, since they do not run in Diatom.
 
 ## Going back into a game after a power off
 

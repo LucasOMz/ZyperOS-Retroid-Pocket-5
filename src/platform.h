@@ -530,7 +530,10 @@ enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
 	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED,
-	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
+	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST,
+	/* The state the game was to go on from was refused: said once, when the
+	 * game runs, with the state's path */
+	PLAT_QUICK_RESUME_REFUSED
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
 /* Called from inside plat_resident_wait at Diatom's IDLE, before it is taken

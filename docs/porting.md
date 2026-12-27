@@ -1145,6 +1145,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Rumble in ports.** Add its motor's force feedback, or its line as `pkdev_motor` in its `tools/pkdev_<backend>.c`. Check: `make check-rumble`, `make check-pkmotor`. Say it in [the guide](guide.md#rumble).
 - **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
+- **Save states for Java games.** Add `BR2_PACKAGE_ZYPEROS_CRIU=y` in its image's defconfig, the kernel options `linux-px2.config` has for it, and a Java game saved and loaded on a real one. Check: `make check-savekernel`, `make check-resumesave`. Say it in [the guide](guide.md#j2me).
 - **PICO-8 Shader and Border.** Add `DEV_HELPER_P8FX` in its build. Check: `make check-p8fx`, `make check-gpu-upright`. Say it in [the guide](guide.md#pico-8).
 - **A screenshot as a game's cover.** Add nothing. Check: `make check-media`.
 - **Screen recording.** Add `rec_systems`, each system in it measured on one.
