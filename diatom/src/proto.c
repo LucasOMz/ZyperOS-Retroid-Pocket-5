@@ -22,6 +22,11 @@
  * can say it on the screen. An older launcher reads the ERROR and no more.
  * A game whose zip is damaged is `ERROR code=rom_unreadable why=damaged`.
  *
+ * As a game ends Diatom writes its save, its state and its picture to the
+ * card before EXIT: `WRITING on=1` as it begins and `WRITING on=0` once they are
+ * there, so a launcher that ends a Diatom which does not answer STOP gives
+ * this one the time. An older launcher ignores both.
+ *
  * A state RUN hands over that the core refuses is `REFUSED path=<it>`: the
  * game starts without it, and the launcher keeps that file from the auto
  * state the game writes as it ends. An older launcher ignores the line.

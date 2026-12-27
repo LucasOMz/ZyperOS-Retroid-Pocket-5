@@ -9448,6 +9448,7 @@ int main(int argc, char *argv[])
 		plat_resident_on_hotkey(on_hotkey);
 		g_hotkey_app = &a;
 		plat_resident_on_tick(on_game_tick);
+		plat_on_power_asked(playing_mark_asked);
 		/* A start or resume still loading at hold-load: its picture */
 		plat_resident_on_loading(loadstate_answer);
 		plat_resident_on_battery_empty(battery_empty);

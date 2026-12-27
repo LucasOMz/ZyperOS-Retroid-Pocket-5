@@ -333,8 +333,9 @@ st, pv = f"{tmp}/game.state", f"{tmp}/game.bmp"
 send(f"RUN\tcore={ROOT}/build/desktop/stubcore.so\texit_state={st}\tpreview={pv}")
 print("RUN(persist) ->", drain(3.0))
 send("STOP"); got = drain(3.0)
-check_that("exit emits PREVIEW then EXIT, in that order",
-           len(got) >= 2 and got[-2].startswith("PREVIEW\tpath=") and got[-1].startswith("EXIT"),
+check_that("exit emits WRITING, PREVIEW, WRITING's end and then EXIT, in that order",
+           len(got) >= 4 and got[-4] == "WRITING\ton=1" and got[-3].startswith("PREVIEW\tpath=")
+           and got[-2] == "WRITING\ton=0" and got[-1].startswith("EXIT"),
            got)
 check_that("exit state and preview are on disk and non-empty",
            pathlib.Path(st).stat().st_size > 0 and pathlib.Path(pv).stat().st_size > 0,

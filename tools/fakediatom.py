@@ -25,6 +25,8 @@ the root it is installed in:
   PAUSED to a PAUSE and RUNNING to a RESUME: a game whose menu a check opens);
 - diatom-plays: a shell command, run as each game is played, before it ends: a
   play that takes its time, or something done to the card meanwhile;
+- diatom-idle: nobody plays the game: IDLE, as MENU > Auto Off says it, and
+  diatom-plays is run at the STOP that comes of it;
 - diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
   as when the menu sound's file is missing or damaged;
 - diatom-leaves: while it is there, a Diatom says READY and is gone;
@@ -153,6 +155,8 @@ def main():
                         c.settimeout(None)
                 elif verb in ('PAUSE', 'RESUME') and playing and held(root):
                     c.sendall(b'PAUSED\n' if verb == 'PAUSE' else b'RUNNING\n')
+                elif verb == 'SETIDLE' and playing and (root / 'diatom-idle').exists():
+                    c.sendall(b'IDLE\n')
                 elif verb == 'SETIDLE' and playing or verb == 'STOP':
                     how = root / 'diatom-ends'
                     how = how.read_text() if how.exists() else ''
@@ -166,7 +170,7 @@ def main():
                             c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
                         os._exit(139)
                     plays = root / 'diatom-plays'
-                    if verb == 'SETIDLE' and plays.exists():
+                    if plays.exists() and (verb == 'SETIDLE' or (root / 'diatom-idle').exists()):
                         subprocess.run(['sh', str(plays)])
                     playing = False
                     c.sendall(b'EXIT\treason=user\n')

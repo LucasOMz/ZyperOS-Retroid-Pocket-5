@@ -362,6 +362,10 @@ bool plat_run_power_pressed(void);   /* shared: platform.c */
  * reading the power key. Auto Off expiring in the in-game menu is exactly
  * that. Cleared with the flag, at the start of the next game. */
 void plat_note_power_pressed(void);   /* shared: platform.c */
+/* Called each time a power-off is asked for over a game or a port (POWER, Auto
+ * Off, the battery), before the game is told to stop: what the next start has
+ * to know is on the card by then (src/place.c, playing_mark_asked) */
+void plat_on_power_asked(void (*fn)(void));   /* shared: platform.c */
 
 /* Start a child and forget it: it outlives this process and leaves no zombie
  * behind. This is how a resident emulator that has died gets started again.

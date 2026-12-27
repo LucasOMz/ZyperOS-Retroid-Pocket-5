@@ -59,6 +59,7 @@
 #include "rumble.h"
 #include "remapstore.h"
 #include "resumesave.h"
+#include "statetake.h"
 #include "syncconfl.h"
 #include "../diatom/include/diatom_save.h"
 #include "shelfbuild.h"
@@ -1628,6 +1629,9 @@ static void launch_on_run(app *a)
 	 * preview live beside each other, the launch hands both over, and a game
 	 * always comes up where it was left. */
 	state_path(a, o, sv_game(v, v->cursor), st, sizeof st);
+	/* One written whole as the power went, before it had its name
+	 * (src/statetake.h): it is the game's state from here on */
+	state_take(st);
 	/* Not a resume a DS game would come back from in another language than
 	 * the one Game Language says now (src/dsresume.h) */
 	ds_fresh = ds_resume_fresh(s, romfile, st, ds_lang, sizeof ds_lang);

@@ -1408,9 +1408,20 @@ static bool d_crashed;
 
 bool plat_resident_crashed(void) { return d_crashed; }
 
+/* After STOP, the time for Diatom to say something more: SIGTERM, then
+ * SIGKILL. Longer once it has said that the game is over and that it writes
+ * the way out to the card (WRITING on=1): a PSP game's state is 18 MB. On a
+ * GKD Pixel 2 that took 0.3 to 1.0 s, and 10.2 s once (2026-12-26); 30 s is a
+ * chosen number, three times that. Ended in there, the game starts from an
+ * older place. */
+#define STOP_TERM_MS    2500
+#define STOP_KILL_MS    5000
+#define STOP_WRITING_MS 30000
+
 static int diatom_wait(void)
 {
 	int sent_stop = 0;
+	bool writing = false;
 	unsigned stop_at = 0, start = plat_now_ms();
 	gamestall stall;
 	int autostop_s = getenv("ZYPEROS_AUTOSTOP_S") ? atoi(getenv("ZYPEROS_AUTOSTOP_S")) : 0;
@@ -1496,6 +1507,13 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "PREVIEW\tpath=", 13) == 0)
 				snprintf(d_preview, sizeof d_preview, "%s", l + 13);
+			/* The way out: the save, the state and the picture are
+			 * being written, or are on the card. The clock of the STOP
+			 * below starts again at each */
+			else if (strncmp(l, "WRITING\ton=", 11) == 0) {
+				writing = l[11] == '1';
+				if (sent_stop) stop_at = plat_now_ms();
+			}
 			else if (strncmp(l, "LOADING\t", 8) == 0) d_note_loading(l);
 			else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 			else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
@@ -1675,12 +1693,14 @@ static int diatom_wait(void)
 		if (sent_stop && stop_at) {
 			unsigned waited = plat_now_ms() - stop_at;
 			pid_t pid = diatom_pid(NULL);
-			if (waited > 5000) {
+			if (waited > (writing ? STOP_WRITING_MS : STOP_KILL_MS)) {
+				fprintf(stderr, "resident: Diatom ended after %u ms without a word%s\n", waited,
+				        writing ? ", writing to the card" : "");
 				if (pid > 0) kill(pid, SIGKILL);
 				dclose();
 				return RES_DEAD;
 			}
-			if (waited > 2500 && pid > 0) kill(pid, SIGTERM);
+			if (!writing && waited > STOP_TERM_MS && pid > 0) kill(pid, SIGTERM);
 		}
 	}
 }

@@ -101,7 +101,14 @@ Three systems have none: ScummVM, J2ME and TIC-80. A port and a standalone emula
 
 ## Going back into a game after a power off
 
-The launcher keeps a small file, `.playing`, with the system and the game that is running. A power off that was asked for adds one more line to it. At the next start, that line and a resume point that can be read send the player back into the game, with the in-game menu up.
+The launcher keeps a small file, `.playing`, with the system and the game that is running. A power off that was asked for adds lines to it. At the next start, they and a resume point that can be read send the player back into the game, with the in-game menu up.
+
+- **`off` and `asked`** go in when POWER is pressed, before the game writes its state.
+- **`off` again** goes in when all is written and the handheld may turn off.
+
+A player who holds POWER can turn the handheld off between the two. Then the next start looks at the state's time. A state from the minute after the press means that the game got to its end, and the next start goes back into it. One from any other time means that the game stood still, and the next start is the home.
+
+A state gets its name only when all of it is on the card. Until then it is a file with `.tmp` at the end. A state ends with a sum of its own bytes, so the launcher can tell a whole one from a part. It gives a whole one its name at the next start, or when the game is opened (`src/statetake.c`). A part stays as it is, and the next state that Diatom writes takes its place.
 
 A crash or a power cut leaves no such line. The next start is the home, and the game starts from its battery save and its last resume point as on any other day.
 

@@ -771,8 +771,15 @@ unsigned in_glide_ms(const in_state *st, unsigned ms)
 static bool run_power_pressed;
 
 bool plat_run_power_pressed(void) { return run_power_pressed; }
-void plat_note_power_pressed(void) { run_power_pressed = true; }
-void plat_set_power_pressed(bool on) { run_power_pressed = on; }
+static void (*g_on_power_asked)(void);
+
+void plat_on_power_asked(void (*fn)(void)) { g_on_power_asked = fn; }
+void plat_note_power_pressed(void) { plat_set_power_pressed(true); }
+void plat_set_power_pressed(bool on)
+{
+	run_power_pressed = on;
+	if (on && g_on_power_asked) g_on_power_asked();
+}
 
 extern char **environ;
 
@@ -821,7 +828,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 	size_t alen = strlen(argv[0]);
 
 	if (!env) return -1;
-	run_power_pressed = false;
+	plat_set_power_pressed(false);
 	pid = fork();
 	if (pid < 0) { free(env); return -1; }
 	if (pid == 0) {
@@ -853,7 +860,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		if (r < 0) return -1;
 		usleep(100 * 1000);
 		if (device_power_pressed() && ms_since_term < 0) {
-			run_power_pressed = true;
+			plat_set_power_pressed(true);
 			kill(pid, SIGTERM);
 			ms_since_term = 0;
 		}

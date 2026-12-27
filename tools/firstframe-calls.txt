@@ -184,6 +184,7 @@ plat_input_poll
 plat_input_settle
 plat_now_ms
 plat_on_input_wait
+plat_on_power_asked
 plat_profile
 plat_profile_boot
 plat_profile_ids
