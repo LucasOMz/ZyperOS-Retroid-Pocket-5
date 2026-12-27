@@ -109,6 +109,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
 | Save states for Java games | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet |
+| Save states in ports | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Screen recording | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | System Update | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -149,7 +150,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | MSX2 cartridges start with no BIOS brought | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Beehive packs | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Vulkan for ports | In work | Not built yet | Not built yet | In work | Not built yet | Not built yet | Not built yet | In work | In work | In work | Not built yet | In work |
-| Save states in ports | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work |
 
 - **Private Network with Tailscale** joins Connections. (branch `mesh-tailscale`) ([Board #246](https://zyperos.com/board/246))
 - **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
@@ -194,9 +194,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 - **Beehive packs** joins Games and ports. ([pull request #860](https://github.com/tarikbc/ZyperOS/pull/860))
 - **Vulkan for ports** joins Games and ports. (branch `ports-vulkan`)
   - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): its image does not build the part that these ports draw with.
-- **Save states in ports** joins Games and ports. (branch `port-states-launcher`) (branch `portstate`) ([Board #80](https://zyperos.com/board/80))
-  - TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): its image has no part that saves a running port yet.
-  - Anbernic RG35XX SP (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
 
 ## Material
 
@@ -994,6 +991,27 @@ Yes where its image carries CRIU, which writes a running Java game to files and 
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - Anbernic RG35XX SP: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - BatleXP G350: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Smart Pro S: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+
+</details>
+
+### Save states in ports
+
+- **GKD Pixel 2** (Not tried yet): it is built in, and each port waits until somebody has saved and loaded it on one. ([Board #80](https://zyperos.com/board/80))
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image has no part that saves a running port yet. ([Board #80](https://zyperos.com/board/80))
+- **R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max** (Not tried yet): it is off until somebody has saved and loaded a port on one. ([Board #80](https://zyperos.com/board/80))
+- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+
+<details><summary>How the table knows</summary>
+
+The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image carries CRIU.
+
+- GKD Pixel 2: no port is on `sd/zyperos/portstates.txt` yet
+- TrimUI Brick, TrimUI Brick Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Smart Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
+- BatleXP G350: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - TrimUI Smart Pro S: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 
 </details>

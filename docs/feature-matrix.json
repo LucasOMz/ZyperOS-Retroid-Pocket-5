@@ -520,6 +520,15 @@
    "how": [{"on": ["brick","brickpro"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["smartpro"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax"],"text": "its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["rg35xxsp"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["g350"],"text": "its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["smartpros"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"}]
   },
   {
+   "id": "save-states-in-ports",
+   "group": "Games and ports",
+   "name": "Save states in ports",
+   "rule": "The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image carries CRIU",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "waiting","why": "it is built in, and each port waits until somebody has saved and loaded it on one","links": ["board/80"]},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "unbuilt","why": "its image has no part that saves a running port yet","links": ["board/80"]},{"on": ["r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "waiting","why": "it is off until somebody has saved and loaded a port on one","links": ["board/80"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it runs no ports yet","links": ["board/117"]}],
+   "how": [{"on": ["pixel2"],"text": "no port is on `sd/zyperos/portstates.txt` yet"},{"on": ["brick","brickpro"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["smartpro"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["r36s","r36splus","r36h","rgb20s","r36hpromax"],"text": "BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["rg35xxsp"],"text": "its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)"},{"on": ["g350"],"text": "BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"},{"on": ["smartpros"],"text": "CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`"}]
+  },
+  {
    "id": "pico-8-shader-and-border",
    "group": "Games and ports",
    "name": "PICO-8 Shader and Border",
@@ -765,15 +774,6 @@
    "coming": true,
    "cells": [{"on": ["pixel2","r36s","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["branch/ports-vulkan"]},{"on": ["brick","smartpro","rg35xxsp","g350","smartpros","brickpro"],"state": "unbuilt","why": "its image does not build the part that these ports draw with"}],
    "how": [{"on": ["brick","brickpro","smartpro","smartpros","rg35xxsp","g350"],"text": "FNA3D is in px2_defconfig and r36s_defconfig alone"}]
-  },
-  {
-   "id": "save-states-in-ports",
-   "group": "Coming in 1.1.3",
-   "name": "Save states in ports",
-   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax"],"state": "coming","links": ["branch/port-states-launcher","branch/portstate","board/80"]},{"on": ["brick","smartpro","smartpros","brickpro"],"state": "unbuilt","why": "its image has no part that saves a running port yet"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it runs no ports yet","links": ["board/117"]}],
-   "how": [{"on": ["brick","brickpro","smartpro","smartpros"],"text": "CRIU is in the px2, r36s and g350 defconfigs there"}]
   },
   {
    "id": "its-3d-model",
