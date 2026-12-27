@@ -348,6 +348,16 @@ EXTRA = {
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
     # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
+    # MENU > Help > What's New (src/whatsnew.c): its row, and the page on
+    # each thing, whose words stand on three lines beside its picture
+    "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
+    "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
+    "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
+    "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
+    "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
+    "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
+    "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
     # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
@@ -937,6 +947,11 @@ EXTRA.setdefault("card2-grey-video", ("demo", "PS1", ["--screen", "games", "--vi
 EXTRA.setdefault("card2-info-second", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "second"]))
 EXTRA.setdefault("card2-info-system", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "system"]))
 EXTRA.setdefault("card2-info-out", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "grey"]))
+# The empty home while a second card may still bring the games (DESIGN.md
+# 11.19): read with its end not known and known, and checked
+EXTRA.setdefault("card2-empty-read", ("empty", "", ["--ways", "card2-read:15007/0@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-read-of", ("empty", "", ["--ways", "card2-read:4310/15007@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-check", ("empty", "", ["--ways", "card2-check:0/0@2600", "--card2", "busy"]))
 EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82", "--card2", "busy"]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
 # end, the corner's mark of a download behind the shelf, and Zyper's news
@@ -3336,6 +3351,8 @@ def main():
     i18n-shots on a Mac), and the same launcher and inputs again print it
     and pass at once (make check run again after a change to a document,
     a check or the device's system). ZYPEROS_SHOTS_CACHE=0 shoots anyway.
+    A merge train's gate sets that (tools/merge-train.py), and a release's
+    gate (CHECK_RELEASE_GATE) takes and keeps none by itself.
     Kept only for a run that shoots and writes nothing (no --keep,
     --coverage, --write-unshot or --parts)."""
     def stop(signum, frame):
@@ -3351,7 +3368,11 @@ def main():
             binary = Path(argv[i + 1]).resolve()
         elif a.startswith("--binary="):
             binary = Path(a.split("=", 1)[1]).resolve()
-    if not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
+    # A release's gate draws every picture: it takes no kept pass and keeps
+    # none, whoever started it and with whatever else in its environment
+    if os.environ.get("CHECK_RELEASE_GATE"):
+        print("shots: a release's gate: no kept pass is taken or kept, every picture is drawn")
+    elif not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
         key = verdict_key(binary, argv)
         if key:
             kept = cache_dir() / (key + ".txt")
@@ -3588,7 +3609,7 @@ def check():
                   "python3 tools/i18n-shots.py --write-unshot" % n)
     if any((t, "en") in runs and (o, "en") in runs for t, o in room_pairs()):
         if importlib.util.find_spec("PIL") is None:
-            print("note the room on a taller canvas is not measured: no Pillow (python3 -m pip install Pillow)")
+            print("skipped: the room on a taller canvas, no Pillow (python3 -m pip install Pillow)")
         for device, said_bad in room_check(runs).items():
             results[(device, "en")][1].extend(said_bad)
     bad = 0

@@ -353,6 +353,37 @@ static void card(void)
 /* MP4's Videos: a film straight in the folder is an album of its own, told
  * apart from the films beside it by its file; a folder of videos is a series,
  * with a season under it like an album under an artist. */
+/* A folder and a song that are links (a card of a developer's, a share): the scan takes
+ * what an entry is from the folder's listing, and still asks after a link, which the
+ * listing names only as a link */
+static void links(void)
+{
+	char sub[512], from[600], to[600];
+	ml_lib l;
+	int far, own;
+
+	printf("links\n");
+	dir("elsewhere");
+	dir("elsewhere/Far Album");
+	touch("elsewhere/Far Album/01 Far.mp3");
+	dir("linked");
+	dir("linked/Someone");
+	dir("linked/Someone/Own Album");
+	snprintf(from, sizeof from, "%s/elsewhere/Far Album", root);
+	snprintf(to, sizeof to, "%s/linked/Someone/Far Album", root);
+	if (symlink(from, to) != 0) { printf("  (no links here: passed over)\n"); return; }
+	snprintf(from, sizeof from, "%s/elsewhere/Far Album/01 Far.mp3", root);
+	snprintf(to, sizeof to, "%s/linked/Someone/Own Album/01 Near.mp3", root);
+	if (symlink(from, to) != 0) { printf("  (no links here: passed over)\n"); return; }
+	snprintf(sub, sizeof sub, "%s/linked", root);
+	CHECK(ml_scan(sub, &l) && l.nalbums == 2, "an album that is a link and one with a linked song: %d albums", l.nalbums);
+	far = album_named(&l, "Far Album");
+	own = album_named(&l, "Own Album");
+	CHECK(far >= 0 && l.albums[far].n == 1, "the linked folder is an album of its song");
+	CHECK(own >= 0 && l.albums[own].n == 1, "the linked song is a song of its album");
+	ml_free(&l);
+}
+
 static void videos(void)
 {
 	char c[300], img[600], want[600];
@@ -461,6 +492,7 @@ int main(void)
 	orders();
 	card();
 	videos();
+	links();
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
 	if (system(cmd) != 0) { }

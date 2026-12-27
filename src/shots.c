@@ -85,6 +85,7 @@
 #include "tourdraw.h"
 #include "update_screen.h"
 #include "usbdrive_screen.h"
+#include "whatsnew.h"
 #include "usbport.h"
 #include "xfer_screen.h"
 
@@ -347,6 +348,7 @@ int shot_about = -1;
 const char *shot_devtools;
 const char *shot_report;
 const char *shot_testbuild;
+const char *shot_whatsnew;
 /* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
@@ -2109,6 +2111,11 @@ static void shot_compose_once(app *a)
 	if (shot_report) {
 		ui_scrim(a->r, 0);
 		if (!report_shot(a, shot_report)) fprintf(stderr, "--report: no such state: %s\n", shot_report);
+		return;
+	}
+	if (shot_whatsnew) {
+		ui_scrim(a->r, 0);
+		if (!whatsnew_shot(a, shot_whatsnew)) fprintf(stderr, "--whatsnew: no such thing: %s\n", shot_whatsnew);
 		return;
 	}
 	if (shot_testbuild) {
