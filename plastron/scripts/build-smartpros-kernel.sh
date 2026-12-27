@@ -63,6 +63,12 @@ IMAGES=$KDIR/images
 # One kernel build in a folder at a time (scripts/lock.sh)
 . /src/scripts/lock.sh
 plastron_lock "$KDIR"
+# The sum of what it is built from, taken before the first file is read and
+# written beside the finished kernel, for the image build to compare
+# (scripts/kernel-inputs.sh)
+. /src/scripts/kernel-inputs.sh
+INPUTS=$(kernel_inputs_sum "$(flavor_of_device "$DEV")")
+rm -f "$IMAGES/inputs.sum"
 mkdir -p /work/dl "$IMAGES"
 
 fetch() {
@@ -141,3 +147,4 @@ fi
 [ -z "$APPS_LEVEL" ] || strings "$IMAGES/Image" | grep "^Linux version" | grep -q " zyapps=$APPS_LEVEL " ||
 	{ echo "$(basename "$0"): the kernel does not state zyapps=$APPS_LEVEL" >&2; exit 1; }
 strings "$IMAGES/Image" | grep -m1 "^Linux version"
+echo "$INPUTS" > "$IMAGES/inputs.sum"
