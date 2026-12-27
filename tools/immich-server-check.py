@@ -325,7 +325,7 @@ def taken_back(b):
     b.set(asked=[])
     h.run('wifi', 'Cafe', 'net', 1, 'wait')
     check(b.state()['asked'] == [] and len(waiting(h)) == 1, 'on another Wi-Fi the server is asked nothing, and the key waits')
-    # Another sign-in, left in its turn: the first is not lost by it
+    # Another sign-in, left in its turn, that cannot remove the first one either: neither is lost
     b.set(fail=[dict(f) for f in gone])
     h.run('signin', b.url, *SAM, 'drop')
     st = b.state()
@@ -338,6 +338,21 @@ def taken_back(b):
     check([k['secret'] for k in b.state()['keys']] == [own] and not waiting(h) and h.settings()['immich.key'] == own, 'the next start takes both back, and leaves the account\'s own')
     raw = b''.join(p.read_bytes() for p in h.user.glob('zyperos.db*'))
     check(key['secret'].encode() not in raw, 'and nothing of them is on the handheld')
+    # The power went between the two writes of a sign-in that was kept: the account's own stays
+    with contextlib.closing(sqlite3.connect(h.user / 'zyperos.db')) as d, d:
+        d.execute('insert into settings (key, value) values (?, ?)', ('immich.back.3.key', '\n'.join((b.url, '', b.state()['keys'][0]['id'], own, '', 'Home'))))
+    check(len(waiting(h)) == 1, 'the account\'s own key, written down as one to be taken back too')
+    h.run('net', 1, 'wait')
+    check([k['secret'] for k in b.state()['keys']] == [own] and not waiting(h) and h.settings()['immich.key'] == own, 'is the account\'s, and stays')
+    # Begun on a network with no name: another with none is not known to be that one
+    b.set(reset=True, fail=[dict(f) for f in gone])
+    h = b.handheld()
+    h.run('wifi', '', 'signin', b.url, *SAM, 'drop')
+    b.set(fail=[], asked=[])
+    h.run('wifi', '', 'net', 1, 'wait')
+    check(b.state()['asked'] == [] and len(waiting(h)) == 1, 'left on a network with no name: on another with none the server is sent nothing')
+    h.run('signin', b.url, *SAM, 'drop')
+    check(b.state()['keys'] == [] and not h.settings(), 'and the next sign-in there removes it')
     # The server is off then too: it waits on, and a later network finds it
     b.set(reset=True, fail=[dict(f) for f in gone])
     h = b.handheld()

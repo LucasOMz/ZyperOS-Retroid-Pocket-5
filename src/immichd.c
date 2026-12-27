@@ -320,6 +320,13 @@ static void back_save(int i)
 	if (!ok) fprintf(stderr, "immich: a key to be taken back could not be written down\n");
 }
 
+/* Under `mu` */
+static void back_free(int i)
+{
+	wipe(&g.back[i], sizeof g.back[i]);
+	back_save(i);
+}
+
 static void back_load(void)
 {
 	for (int i = 0; i < BACK_N; i++) {
@@ -339,14 +346,9 @@ static void back_load(void)
 		wipe(v, sizeof v);
 		g.back[i].live = false;
 		g.back[i].due = true;
+		/* The power went as it was kept (immichd_connect): it is the account's */
+		if (g.on && !strcmp(a->key, g.acc.key)) back_free(i);
 	}
-}
-
-/* Under `mu` */
-static void back_free(int i)
-{
-	wipe(&g.back[i], sizeof g.back[i]);
-	back_save(i);
 }
 
 /* A place for the key that `a` is about to be asked for */
@@ -512,13 +514,17 @@ bool immichd_there(immichd_account *a, bool (*stop)(void *), void *ctx)
 	return true;
 }
 
-static bool away_locked(void)
+/* Not where the account's server may be asked by itself. A network with no
+ * name is never known to be the one it was signed in on. Under `mu`. */
+static bool elsewhere_locked(const immichd_account *a)
 {
 	/* Inside the player's private network it is locked, whatever Wi-Fi that
 	 * goes over */
-	if (imm_iface(g.acc.url)) return !reached(&g.acc);
-	return imm_url_plain(g.acc.url) && (!g.acc.wifi[0] || strcmp(g.acc.wifi, g.f.wifi));
+	if (imm_iface(a->url)) return !reached(a);
+	return imm_url_plain(a->url) && (!a->wifi[0] || strcmp(a->wifi, g.f.wifi));
 }
+
+static bool away_locked(void) { return elsewhere_locked(&g.acc); }
 
 /* What a job outside the backup asks with, `ctx` the immichd_account it is
  * for, kept yet or not: a server with no lock hears no more of it once the
@@ -580,13 +586,12 @@ bool immichd_account_now(immichd_account *a)
 }
 
 /* A key to be taken back whose server may be asked where the handheld is: as
- * its account would be (away_locked). Under `mu`. */
+ * its account's would be. Under `mu`. */
 static bool back_ready_locked(int i)
 {
 	const immichd_account *a = &g.back[i].a;
 
-	return g.back[i].due && !g.back[i].live && a->key[0] && g.f.network && reached(a) &&
-	       (!imm_url_plain(a->url) || imm_iface(a->url) || !strcmp(a->wifi, g.f.wifi));
+	return g.back[i].due && !g.back[i].live && a->key[0] && g.f.network && !elsewhere_locked(a);
 }
 
 static bool back_any_locked(void)
@@ -1999,15 +2004,16 @@ static bool keys_lost(immichd_account *a, const char *head, const char *name)
 	return n >= 0;
 }
 
-/* What a sign-in before this one, to this account, asked for and never heard
- * of: this session can see it. True when there is one. */
-static bool back_asked(const immichd_account *a, bool gone)
+/* What the sign-ins before this one, to this account, left on its server: this
+ * session can see it by its name, a key whose answer never came and one from a
+ * network with no name too. True when there is any. */
+static bool back_left(const immichd_account *a, bool gone)
 {
 	bool any = false;
 
 	LOCK();
 	for (int i = 0; i < BACK_N; i++) {
-		if (g.back[i].live || g.back[i].a.key[0] || !a->url[0] || strcmp(g.back[i].a.url, a->url) || strcmp(g.back[i].a.user, a->user)) continue;
+		if (g.back[i].live || !g.back[i].a.url[0] || strcmp(g.back[i].a.url, a->url) || strcmp(g.back[i].a.user, a->user)) continue;
 		any = true;
 		if (gone) back_free(i);
 	}
@@ -2075,7 +2081,7 @@ static immichd_job sign_in(job_arg *a)
 
 	snprintf(at.user, sizeof at.user, "%s", in.user);
 	immichd_key_name(name, sizeof name);
-	if (back_asked(&at, false) && !job_cut(&at) && keys_lost(&at, head, name)) back_asked(&at, true);
+	if (back_left(&at, false) && !job_cut(&at) && keys_lost(&at, head, name)) back_left(&at, true);
 	if (!job_cut(&at) && imm_key_body(name, body, sizeof body)) {
 		/* Never cut short by B: a server asked for a key makes it, and
 		 * its answer is what says which one is to be taken back. Written
