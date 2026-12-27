@@ -8167,6 +8167,16 @@ static void port_overlay(SDL_Renderer *r)
 	mk_overlay(r);
 }
 
+/* Quick Settings over the screen as it is (sheet_fn). Nothing to show, or no
+ * picture of the screen to come down over: the press did nothing */
+static void quick_run(app *a, sheet_where w)
+{
+	static const quick_where OVER[] = { [SHEET_HOME] = QUICK_AT_HOME, [SHEET_GAME] = QUICK_OVER_GAME,
+	                                    [SHEET_PORT] = QUICK_OVER_PORT };
+
+	if (!quick_open(a, OVER[w])) uisound_play(DS_SOUND_DENY);
+}
+
 /* --port-menu TAG GAME (src/portmenu.h): the in-game menu over a program of
  * its own (OpenBOR, the standalone Flycast, a port from the Ports
  * shelf and PortMaster itself, whose GAME is the port's script), and only
@@ -8335,6 +8345,7 @@ static int port_menu_main(int argc, char **argv)
 	g_port_unseen = !port_seen(tag);
 	plat_set_overlay(port_overlay);
 	plat_each_poll(port_menu_poll);
+	sheet_door(quick_run, true);   /* SELECT in it, as in a game's menu */
 	/* The buttons this menu's alone where portkeys cannot empty the
 	 * stopped program's queues of its presses afterwards (platform.h) */
 	plat_input_alone();
@@ -8653,13 +8664,6 @@ static bool restart_said_keys(app *a)
 			break;
 		}
 	return false;
-}
-
-/* Quick Settings over the screen as it is (sheet_fn). Nothing to show, or no
- * picture of the screen to come down over: the press did nothing */
-static void quick_run(app *a, sheet_where w)
-{
-	if (!quick_open(a, w == SHEET_GAME ? QUICK_OVER_GAME : QUICK_AT_HOME)) uisound_play(DS_SOUND_DENY);
 }
 
 /* The home drawn once with the processor and shown, while the graphics come

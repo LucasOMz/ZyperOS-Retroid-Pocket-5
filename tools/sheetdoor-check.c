@@ -264,7 +264,7 @@ int main(void)
 	sheet_door(sheet, false);
 	ck(go(S_CLOSE, NULL, NULL) == SELECT_BACK && opens == 1 && !mp4s && at == SHEET_HOME, "on a screen: the sheet, not MP4");
 	game();
-	ck(!sheet_opens(SHEET_GAME), "without games: MENU+SELECT is not offered");
+	ck(!sheet_opens(SHEET_GAME) && !sheet_opens(SHEET_PORT), "without games: MENU+SELECT is not offered");
 	ck(go(S_CLOSE, &over, &mine) == SELECT_BACK && !opens && mp4s == 1, "without games: MP4 in the in-game menu");
 
 	/* The second */
@@ -272,7 +272,11 @@ int main(void)
 	ck(sheet_opens(SHEET_GAME) && go(S_CLOSE, &over, &mine) == SELECT_BACK && opens == 1 && at == SHEET_GAME && !mp4s,
 	   "with games: the sheet in the in-game menu");
 	g_port_menu = true;
-	ck(!sheet_opens(SHEET_PORT) && go(S_CLOSE, &over, &mine) == SELECT_BACK && !opens && mp4s == 1, "over a port: MP4 still");
+	ck(sheet_opens(SHEET_PORT) && go(S_CLOSE, &over, &mine) == SELECT_BACK && opens == 1 && at == SHEET_PORT && !mp4s,
+	   "over a port: the sheet in its menu");
+	ck(go(S_POWER, &over, &mine) == SELECT_GONE && !offs && rules == 1 && rule_ctx == &mine,
+	   "POWER there: the menu's rule, which ends the port first");
+	ck(go(S_MP4, &over, &mine) == SELECT_BACK && mp4s == 1 && mp4_over == &over, "its song there: MP4 over the port");
 
 	/* In MP4, its screens and its menu: as anywhere */
 	game();
@@ -297,8 +301,9 @@ int main(void)
 	mp4_is_up = g_port_menu = true;
 	press(IN_SELECT);
 	frame_asked = false;
-	ck(select_now(&a, false, NULL) && !frame_asked && go(S_CLOSE, NULL, NULL) == SELECT_BACK && !opens,
-	   "in MP4 over a port: no sheet, and SELECT stays MP4's");
+	ck(!select_now(&a, false, NULL) && frame_asked && go(S_CLOSE, NULL, NULL) == SELECT_BACK && opens == 1,
+	   "in MP4 over a port: the sheet, as anywhere");
+	frame_asked = false;
 	mp4_is_up = g_port_menu = false;
 	ck(go(S_CLOSE, &over, &mine) == SELECT_BACK && message_seen == &over && !message_st,
 	   "a message the sheet shows is over the game, and none after it");
@@ -402,9 +407,10 @@ int main(void)
 		unders = 0;
 		ck(sheet_open(&a, &drawn, &mine) == SELECT_BACK && unders == 1, "over a game its own frame, as MENU+SELECT opens it");
 		frame_asked = false;
-		g_port_menu = true;
+		sheet_door(sheet, false);
 		press(IN_SELECT);
 		ck(select_now(&a, false, NULL) && !frame_asked, "where SELECT is MP4: at once, with no frame kept");
+		sheet_door(sheet, true);
 		on_home();
 	}
 

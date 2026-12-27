@@ -17,6 +17,7 @@
 #include "panel.h"
 #include "private.h"
 #include "saver.h"
+#include "sheetdoor.h"
 #include "shelf_draw.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
@@ -385,9 +386,10 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		 * borrows its backdrop and its power rule for as long as it is up.
 		 * Rebuilt on the way back, because anything may have changed while
 		 * MP4 covered it - a Bluetooth headset connecting, for one. */
-		/* Over a port's only when MP4 is kept playing over it (your
-		 * PICO-8, port_mp4_ready): launch.sh stops MP4 for every other */
-		if (!g_port_menu || port_mp4_ready(a)) {
+		/* Over a port with no sheet, MP4 only where it is kept playing over
+		 * it (your PICO-8, port_mp4_ready): launch.sh stops it for every
+		 * other */
+		if (!g_port_menu || sheet_opens(SHEET_PORT) || port_mp4_ready(a)) {
 			switch (page_select(a, &(select_page){ .over = st, .ctx = ctx })) {
 			case SELECT_GONE:   return MENU_LEFT_GONE;
 			case SELECT_RESUME: return MENU_LEFT_BACK;

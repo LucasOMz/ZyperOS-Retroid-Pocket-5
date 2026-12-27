@@ -164,6 +164,52 @@ def lock_walk(dw, start, card, tmp, flags):
     settings(card, {'autooff': '120'})
 
 
+def sheet_walk(dw, start, card, flags):
+    """Quick Settings over a port (src/sheetdoor.h): SELECT in the menu opens
+    it, SELECT closes it; no Auto Off and no song there; Lock Screen is the
+    port's lock, and opened the menu is back; Power Off ends the port as
+    POWER in the menu does"""
+    port = ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', 'pixel2']
+    settings(card, {'menukeys': '1;shot:l1,lock:l2,hold:500', 'autooff': '120'})
+    still(flags / 'zyperos-port-still.raw', 640, 480)
+    print('Quick Settings over a port, as the pixel2:')
+    w = start('sheet', port)
+    ok = w.up('Game', 'Continue')
+    check(ok, 'the menu')
+    if not ok:
+        return
+
+    def tile(name):
+        dw.sheet_tiles(w, name)
+        return w.state().get('focus') == name
+
+    check(w.step('select', dw.SHEET), 'SELECT: Quick Settings')
+    seen = dw.sheet_tiles(w)
+    check({'Brightness', 'Volume', 'Lock Screen', 'Power Off'} <= set(seen) and
+          not {'MP4', 'Auto Off', 'Wi-Fi', 'SSH'} & set(seen), f'its tiles, what works there ({seen})')
+    check(w.step('select', 'Game', 'Continue'), 'SELECT again: the menu')
+    check(w.step('select', dw.SHEET) and tile('Lock Screen'), 'Lock Screen')
+    w.press('a')
+    check(dw.until(lambda: 'lock: locked (Quick Settings, over a port)' in w.text()), 'A: the lock, over the port')
+    try:
+        dw.ask(w.sock, 'press select+start')
+        ok = dw.until(lambda: 'lock: unlocked' in w.text())
+        dw.ask(w.sock, 'release select+start')
+    except (OSError, ValueError):
+        ok = False
+    check(ok and w.up('Game', 'Continue'), 'opened: the menu again, and the port stopped still')
+    check(w.step('select', dw.SHEET) and tile('Power Off'), 'Power Off')
+    w.press('a')
+    check(dw.until(lambda: w.state().get('focus') == 'Cancel'), 'A asks first, on Cancel')
+    w.press('right')
+    dw.until(lambda: w.state().get('focus') != 'Cancel', 2)
+    if w.state().get('focus') == 'Cancel':
+        w.press('left')
+    rc = w.ends('a')
+    check(rc == POWER, f'yes: the program ended and the handheld off ({rc})')
+    (flags / 'zyperos-port-still.raw').unlink()
+
+
 def net_walk(dw, start, env, card, device):
     """An app that wants the network (--net-wanted, portkeys's word for the
     file the SDK's zy_net_wanted makes). A computer has no radio to ask:
@@ -572,6 +618,7 @@ def main():
             check(rc == CONTINUE, f'B keeps waiting ({rc})')
         if not states_only:
             lock_walk(dw, start, card, tmp, flags)
+            sheet_walk(dw, start, card, flags)
         states_walk(dw, start, card, tmp, flags, env)
     finally:
         for p in procs:

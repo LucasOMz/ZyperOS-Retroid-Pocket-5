@@ -157,6 +157,8 @@ bool mk_lock_port(app *a, SDL_Texture *frame);
  * over a game as Diatom paused for it (PAUSED, "power"). The next lock is
  * that one's, for the log */
 void mk_lock_by_power(void);
+/* ...or Quick Settings' over a port's menu */
+void mk_lock_by_tile(void);
 /* A tile of Quick Settings' locks a screen of the launcher's as MENU+L2 does,
  * whatever keys the chord has. Asked once the sheet has gone: the lock is over
  * the next frame drawn, blurred, and comes at the first poll after it; over

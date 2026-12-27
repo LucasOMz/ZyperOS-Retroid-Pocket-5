@@ -553,6 +553,8 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
 static pid_t mock_waitpid(pid_t p, int *status, int o) { (void)o; *status = launcher_status; return p; }
 static void port_input_flush(int pg) { note("queues emptied %d", pg); }
 static void over_load(void) {}
+static int nights;                     /* Night Mode read again: the menu can change it */
+static void night_again(void) { nights++; }
 /* A port with save states (src/portstates.h, check-portstates): sent on once
  * its group goes on, and the reason when the state could not */
 static const char *load_lost = "";
@@ -935,12 +937,13 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
-	applies = 0;
+	applies = nights = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
 	ck(applies == 1, "the level written once by this side after a launcher had the codec");
+	ck(nights == 1, "Night Mode read again: Quick Settings in the menu may have changed it");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);

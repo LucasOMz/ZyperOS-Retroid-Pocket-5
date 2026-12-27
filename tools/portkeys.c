@@ -2443,6 +2443,17 @@ static panelgamma_night night;
 static int night_on;
 static time_t night_looked;
 
+/* As the launcher left it, its table on the panel: before the port, and after
+ * the menu over it, whose Quick Settings turns it on and off */
+static void night_again(void)
+{
+	panelgamma_color c;
+
+	panelgamma_screen_read(PANELGAMMA_COLOR_FILE, &c, &night);
+	night_looked = time(NULL);
+	night_on = panelgamma_night_at(&night, (long long)night_looked);
+}
+
 static void port_gamma(void)
 {
 	int raw = pkdev_brightness_raw(L.bright), n;
@@ -3620,6 +3631,7 @@ static int menu_waiting(bool lock)
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
+	night_again();
 	fprintf(stderr, "portkeys: %s %ld ms while the port started: %s\n",
 	        lock ? "locked" : "the menu was up", now_ms() - t0,
 	        how == PORT_MENU_QUIT ? "Quit" : how == PORT_MENU_POWER ? "POWER" :
@@ -4049,6 +4061,7 @@ static int menu_show_fb(const char *extra)
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
+	night_again();
 	over_load();
 	keys_load();
 	fprintf(stderr, "portkeys: %s %ld ms: %s\n", lock ? "locked" : "the menu was up", now_ms() - t0,
@@ -4194,6 +4207,7 @@ static int menu_show_as(const char *extra)
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
+	night_again();
 	over_load();
 	/* And the hotkeys, which the menu's Controls may have changed, with
 	 * Auto Off's time (keys_load) */
@@ -6839,13 +6853,7 @@ int main(int argc, char **argv)
 	headset_volume();
 	pkset_zone_load(argc > 2 ? argv[2] : NULL);
 	/* Night Mode: the launcher left the table right as the port started */
-	{
-		panelgamma_color c;
-
-		panelgamma_screen_read(PANELGAMMA_COLOR_FILE, &c, &night);
-		night_on = panelgamma_night_at(&night, (long long)time(NULL));
-		night_looked = time(NULL);
-	}
+	night_again();
 	lift_start();
 	/* The heat notice the launcher left, in both themes (heat_check), said at
 	 * the degrees MENU > System > Slow Down At gave the kernel, as the

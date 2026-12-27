@@ -42,7 +42,7 @@ void sheet_door(sheet_fn open, bool games)
 
 bool sheet_opens(sheet_where w)
 {
-	return g_open && (w == SHEET_HOME || (w == SHEET_GAME && g_games));
+	return g_open && (w == SHEET_HOME || g_games);
 }
 
 sheet_where sheet_place(void)

@@ -935,7 +935,7 @@ than any one console:
 | **Achievements** | the RetroAchievements account, or `Sign in`. **A** opens its page, which downloads every game's achievements for offline play - see **Achievements** below |
 | **Shader** | `Off`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid` for ZyperOS's own screens: the home, the shelves, the menus and every screen while no game is on. A opens the list, and the choice under the cursor shows on the whole screen until you choose. Each system's games keep their own shader, set in the system's menu or in a game. `Off` on a new device and after an upgrade |
 | **Strength** | right under Shader while it is an old screen: `10%` to `100%`, how dark its lines and grid are on ZyperOS's screens. Left and right step it 10% at a time and stop at the ends. `100%` on a new device and after an upgrade |
-| **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and, on the R36S and its kin, SSH over USB; on a development image, `On` keeps the USB link to a computer always up, `Off` asks when one is plugged in - see **Plugging into a computer** |
+| **Developer Mode** | in System, under About ZyperOS, there once you unlock it (hold **L2** and **R2** together for five seconds on About ZyperOS's first page; the same hold turns it off again): its page has SSH over Wi-Fi and SSH over USB; on a development image, `On` keeps the USB link to a computer always up, `Off` asks when one is plugged in - see **Plugging into a computer** |
 | **ScreenScraper** | in Connections, under USB Accessories: the account Downloads' Videos and Names and Details need, and the covers' first source. `Link`, `Linked as <your name>`, `Sign in again` after a sign-in that did not work, or `Not in this build`. **A** with no account signs in: the user name, **START**, the password, on one keyboard. **A** on a linked one asks once, then unlinks it |
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
 | **About ZyperOS** | in System, under Update Channel: six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
@@ -961,14 +961,14 @@ while it is on, Album Art is back, and Downloads' download works.
 
 ### Quick Settings
 
-**SELECT** pulls Quick Settings down over the screen you are on: the home, a shelf, almost any menu or page. In a game SELECT is the game's, so press **MENU**, then **SELECT**, or hold MENU and press SELECT. Over your PICO-8, MENU then SELECT is MP4.
+**SELECT** pulls Quick Settings down over the screen you are on: the home, a shelf, almost any menu or page. In a game SELECT is the game's, so press **MENU**, then **SELECT**, or hold MENU and press SELECT. Over a port and your PICO-8 it is **MENU**, then **SELECT**.
 
 At the top are the time, the date and the battery. Under them are the song, the brightness, the volume, and a tile for each thing you may want to change at once:
 
 - **The song:** **A** opens [MP4](#mp4), and **Y** plays or pauses it from any tile. The cursor starts here, so SELECT, then A is the way to MP4. It is not there on a card with nothing to play.
 - **Brightness** and **Volume:** LEFT and RIGHT change them. At the top, RIGHT held for a second, or pressed three times, opens [the boost](#past-the-top-the-boost), as the brightness and volume keys do.
 - **Wi-Fi** and **Bluetooth:** **A** turns Wi-Fi on or off on a Pixel 2. On the other handhelds, and for Bluetooth on all of them, **A** opens the page with the switch.
-- **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on.
+- **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice. Appearance and Auto Off are there where the page has room for them.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
 
@@ -2436,9 +2436,12 @@ the page's **SSH over Wi-Fi** is on, which lets a key alone sign in, on every
 address, the cable's too. On the Brick, turn Wi-Fi off to sign in with the
 password over the cable.
 
+The page's **SSH over USB** is on with Developer Mode. Off, nobody signs in
+over the cable, in a game and over a port too, until you turn it on again.
+
 On the R36S (and the R36S Plus, R36H, R46H and RGB20S), whose USB port powers
-an adapter rather than waiting for a computer, the page has a third switch,
-**SSH over USB**, off as it ships. On, the port stays a computer's for as
+an adapter rather than waiting for a computer, **SSH over USB** is off as it
+ships. On, the port stays a computer's for as
 long as the handheld is on, through games, restarts and a power-off, so SSH
 over the cable is there with no File Transfer open, and a computer plugged
 in gets the same question as on the Pixel 2. While it is on the port powers
@@ -3597,8 +3600,7 @@ running game: the shelf, every menu, and the in-game menu, where the game
 waits paused underneath ([Quick Settings](#quick-settings)). Inside MP4 SELECT
 is Quick Settings too, as you let it go, and **A** on the song there is Now
 Playing, from any page while something plays or is paused. With START, SELECT
-locks the screen instead (below). Over your PICO-8, SELECT in MP4 is Now
-Playing itself, and closes it again. B goes back one screen: Now Playing to the page it was opened
+locks the screen instead (below). B goes back one screen: Now Playing to the page it was opened
 from, a page to the one before, and the Library out of MP4. The exceptions are Wi-Fi File Transfer and a
 Box Art fetch, which only keep working while they are on screen.
 

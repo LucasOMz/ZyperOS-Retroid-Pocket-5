@@ -10,6 +10,7 @@
 
 #include "device/profile.h"
 #include "fnswitch.h"
+#include "ingame_screen.h"
 #include "levels.h"
 #include "lights_screen.h"
 #include "lightsdark.h"
@@ -19,6 +20,7 @@
 #include "osdbar.h"
 #include "panel.h"
 #include "platform.h"
+#include "portmenu.h"
 #include "powerask.h"
 #include "rumble.h"
 #include "sheetdoor.h"
@@ -33,7 +35,8 @@ static bool always(app *a, quick_where where)
 	return true;
 }
 
-/* A port has its own way to lock and to turn off, which the sheet has not */
+/* Auto Off is off in the menu over a port, which has no state to come back
+ * to after it (port_menu_main): nothing for a tile to say there */
 static bool not_over_port(app *a, quick_where where)
 {
 	(void)a;
@@ -42,11 +45,13 @@ static bool not_over_port(app *a, quick_where where)
 
 /* The song's tile is MP4's door: only with something on the card to play,
  * asked of the library itself: a home with no games on it, and a shelf a
- * start came straight to, have not drawn the home's row */
+ * start came straight to, have not drawn the home's row. Over a port only
+ * where MP4 is kept playing over it (your PICO-8), made ready as the sheet
+ * first opens */
 static bool song_has(app *a, quick_where where)
 {
-	(void)a;
-	return where != QUICK_OVER_PORT && g_mp4.ntracks > 0;
+	if (where == QUICK_OVER_PORT && !port_mp4_ready(a)) return false;
+	return g_mp4.ntracks > 0;
 }
 
 /* ---- the song ------------------------------------------------------- */
@@ -295,17 +300,22 @@ static quick_result lock_press(app *a, quick_where where)
 	return QUICK_LEAVE;
 }
 
-/* With the sheet gone: the lock takes the screen at the next frame */
+/* With the sheet gone: the lock takes the screen at the next frame. Over a
+ * port it is the port's own (port_lock), over the frame it stopped on: opened,
+ * the menu is back, and POWER from it ends the port as POWER in its menu does */
 static void lock_after(app *a, quick_where where)
 {
-	(void)a;
-	(void)where;
-	(void)mk_lock_now();
+	if (where != QUICK_OVER_PORT) {
+		(void)mk_lock_now();
+		return;
+	}
+	mk_lock_by_tile();
+	if (port_lock(a) == PORT_MENU_POWER) sheet_power(a);
 }
 
 const quick_tile quick_tile_lock = {
 	.id = QUICK_LOCK, .kind = QUICK_KIND_ACTION, .name = S_SYSMENU_MP4_LOCK, .mark = "padlock",
-	.has = not_over_port, .state = no_state, .press = lock_press, .after = lock_after,
+	.has = always, .state = no_state, .press = lock_press, .after = lock_after,
 };
 
 /* The question, the cursor on Cancel, and then POWER's own way off: no
@@ -320,7 +330,7 @@ static quick_result power_press(app *a, quick_where where)
 
 const quick_tile quick_tile_power = {
 	.id = QUICK_POWER, .kind = QUICK_KIND_ACTION, .name = S_POWER_OFF, .mark = "power",
-	.has = not_over_port, .state = no_state, .press = power_press,
+	.has = always, .state = no_state, .press = power_press,
 };
 
 /* ---- Appearance and Auto Off ---------------------------------------- */
@@ -394,5 +404,5 @@ const quick_tile quick_tile_auto_off = {
 	.id = QUICK_AUTO_OFF, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_AUTO_OFF, .mark = "clock",
 	.filler = true,
 	.says_w = auto_off_says,
-	.has = always, .state = auto_off_state, .press = auto_off_press,
+	.has = not_over_port, .state = auto_off_state, .press = auto_off_press,
 };

@@ -2255,7 +2255,6 @@ It is another thing only where its reason stands:
 |---|---|---|
 | A game, its pad on a friend's phone (Player 2), and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
 | Quick Settings itself (11.99) | Y plays and pauses the song from any tile; X is Details where the tile has a page | the song is what is reached for most |
-| Your PICO-8 (11.55) | MENU, then SELECT is MP4, and in it SELECT is Now Playing, and closes it | the sheet has no way yet to lock or turn off over a port |
 | The keyboard (11.5) | X shift, Y the symbols, START Done, SELECT shows and hides a password | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
@@ -4703,9 +4702,11 @@ value, no switch on its page.)*
 
 On a release image, the row opens **Developer (SSH)**, a menu panel (11.3):
 **SSH over Wi-Fi** (Off as it ships), turned over by A, Left or Right, and
-under it, on a handheld
-whose USB port is a host by default (the R36S's, src/usbport.h), **SSH over
-USB** (Off as it ships): on, the port is kept for a computer while the
+under it **SSH over USB**. On a port that is a device already (the Pixel 2's)
+it is On with Developer Mode, and Off ends SSH on the cable at once and keeps
+it off, the cable's link let go with it, over a port too. On a handheld
+whose USB port is a host by default (the R36S's, src/usbport.h) it is Off as
+it ships: on, the port is kept for a computer while the
 handheld is on (usbport_keep: launch.sh's id holds it, through a port, a
 restart and a power-off, the setting kept in the card's database), so
 Developer Mode's SSH is on the cable with no File Transfer open and a plug
@@ -16549,9 +16550,7 @@ longer one, heard as a game's favorite is (reward, back) and said in the
 pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
 screen, and a favorite is never a key of its own);
 SELECT is Quick Settings (11.99), whose song is Now Playing while something
-plays or is paused, and B on Now Playing goes back to the page; over your
-PICO-8, where the sheet does not open, SELECT is Now Playing itself, and closes
-it again; MENU is MP4's menu; SELECT with START, and a short press on POWER,
+plays or is paused, and B on Now Playing goes back to the page; MENU is MP4's menu; SELECT with START, and a short press on POWER,
 lock. A on the song that plays opens
 Now Playing and does not start it over.
 
@@ -17430,7 +17429,14 @@ as a game's name is. No text is under **meta**.
 **What has a tile.** Only what works now on this handheld: no tile for a part
 that is not there (no Wi-Fi tile until the adapter is in, no Rumble without
 a motor, no LED Lights where they cannot all go dark), and SSH only once
-Developer Mode is unlocked. Over a paused game Wi-Fi and File
+Developer Mode is unlocked. **SSH** is one switch for both of the Developer
+page's: On while either is on, and Off turns both off. On turns both on, but
+not SSH over USB while something is in a port it would take the power from
+(the R36S's Wi-Fi adapter). **Over a port** SELECT in its menu opens the sheet
+as in a game's: Lock Screen is the port's own lock, with the menu back once it
+is opened, Power Off ends the port as POWER in the menu does, and the song is
+there only over your PICO-8, which MP4 plays on behind. Auto Off, Bluetooth and
+SSH have no tile there. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
 

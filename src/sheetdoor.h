@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Where Quick Settings opens from (DESIGN.md 11.61, "In a game too"): SELECT
  * on a screen of the launcher's, SELECT in the in-game menu and MENU+SELECT in
- * the game, the last two over the game as Diatom paused it. The sheet itself
+ * the game, the last two over the game as Diatom paused it, and SELECT in the
+ * menu over a port, which is a launcher of its own (port_menu_main). The sheet itself
  * is src/quick.h's; this is what stands round it: what it is over, the way
  * POWER goes from there, and how its caller goes on.
  *
@@ -16,7 +17,7 @@
 typedef enum {
 	SHEET_HOME,   /* the home, a page, a menu */
 	SHEET_GAME,   /* a game that Diatom holds paused */
-	SHEET_PORT    /* a program of its own, stopped as its menu stops it: no sheet yet */
+	SHEET_PORT    /* a program of its own, stopped as its menu stops it */
 } sheet_where;
 
 /* Runs the sheet over the screen as it is, until it has gone; nothing where
@@ -24,7 +25,7 @@ typedef enum {
 typedef void (*sheet_fn)(app *a, sheet_where w);
 
 /* The door opened, once, as the launcher starts; `games`: over a paused game
- * too. Without it SELECT in the in-game menu stays MP4 */
+ * and a port too. Without it SELECT in the in-game menu stays MP4 */
 void sheet_door(sheet_fn open, bool games);
 bool sheet_opens(sheet_where w);
 /* What the launcher is over now */

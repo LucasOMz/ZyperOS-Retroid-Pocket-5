@@ -581,6 +581,7 @@ static const char *const LOCK_BY_TILE[] = {
 static const char *const *g_lock_by = LOCK_BY;
 
 void mk_lock_by_power(void) { g_lock_by = LOCK_BY_POWER; }
+void mk_lock_by_tile(void) { g_lock_by = LOCK_BY_TILE; }
 
 /* ...or the lid shut with music playing (src/lid.h): the lock opens as the
  * lid does */
