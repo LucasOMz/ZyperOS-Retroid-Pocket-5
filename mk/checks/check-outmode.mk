@@ -17,7 +17,7 @@ build-native/outmode-check: tools/outmode-check.c src/outmode.h src/device/rg35x
                             src/device/rg35xxsp_hdmi.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g \
-	      -DRG35XXSP_DRM_SYSFS='"build-native/outmode-sys"' -Isrc \
+	      -DRG35XXSP_DRM_SYSFS='"build-native/outmode-sys"' -DRG35XXSP_PROBED=outmode_check_probed -Isrc \
 	      -o $@ tools/outmode-check.c src/device/rg35xxsp_hdmi.c
 
 build-native/rg35xxsp-still-check: tools/rg35xxsp-still-check.c src/device/rg35xxsp_still.h \

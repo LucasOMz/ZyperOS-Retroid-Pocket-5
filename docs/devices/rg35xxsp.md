@@ -193,7 +193,9 @@ so there is only one usable output. `device_display` (`sd/rg35xxsp/device.sh`) r
 start and before each launcher restart: only a connected TV reporting a mode
 turns the panel and its backlight off. Otherwise it keeps or restores the panel.
 An empty mode list does not count as a usable TV, even if the connector says
-connected; an empty EDID alone does not disqualify a reported mode. The panel has no
+connected; an empty EDID alone does not disqualify a reported mode. A plug
+updates the status alone, so the launcher writes `detect` once for each plug to
+have the modes listed. The panel has no
 hotplug pin, so `detect` leaves it disconnected once it has been off. The
 launcher also checks for a cable change before SDL finds its connector.
 

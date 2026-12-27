@@ -24,7 +24,10 @@
  *
  * The kernel says when: a hotplug on the DRM card is a uevent on the
  * kobject netlink (SUBSYSTEM=drm, HOTPLUG=1), after the connector's status
- * in sysfs has been updated. The socket is polled with the input, so a TV
+ * in sysfs has been updated - its modes have not: a plug only detects, and
+ * the list stays empty until something probes the connector. The console's
+ * framebuffer would, but it waits while a program has the display, which the
+ * launcher always does. So the modes are asked for here. The socket is polled with the input, so a TV
  * plugged in wakes the shelf. No udev in this image (plastron's
  * libudev-zero is for SDL alone), and none is needed for one message.
  *
@@ -62,6 +65,7 @@ typedef struct {
 	char panel[320];
 	char card[32];           /* the DRM primary node of both connectors */
 	int  uevent_fd;          /* -1 until opened */
+	bool asked;              /* a connected TV's modes, asked for since the last hotplug */
 } rg35xxsp_hdmi;
 
 /* Finds both connectors under /sys/class/drm and opens the uevent socket.
@@ -69,8 +73,11 @@ typedef struct {
  * half): then nothing here ever says a TV came. */
 bool rg35xxsp_hdmi_open(rg35xxsp_hdmi *h);
 /* True only for a connected TV with at least one mode reported by DRM.
- * A missing/unreadable/empty list is not usable, even with status connected. */
-bool rg35xxsp_hdmi_tv_ready(const rg35xxsp_hdmi *h);
+ * With none listed the kernel is asked to probe the port ("detect" in its
+ * status), once for each plug: the probe reads the TV's EDID, too slow for
+ * every look. A list still missing, unreadable or empty is not usable, even
+ * with status connected. */
+bool rg35xxsp_hdmi_tv_ready(rg35xxsp_hdmi *h);
 /* The panel forced off (its status reads "disconnected"): the picture of
  * this start is on the TV */
 bool rg35xxsp_hdmi_panel_off(const rg35xxsp_hdmi *h);

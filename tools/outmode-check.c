@@ -84,6 +84,60 @@ static void put(const char *path, const char *text)
 	if (f) { fputs(text, f); fclose(f); }
 }
 
+/* The kernel's side of a probe: "detect" written, the status read again and
+ * the modes listed. A plug alone does the first half only. */
+static int  probes;
+static const char *tv_modes;
+
+void outmode_check_probed(const char *dir)
+{
+	char path[352], got[16] = "";
+	FILE *f;
+
+	probes++;
+	snprintf(path, sizeof path, "%s/status", dir);
+	if ((f = fopen(path, "r"))) {
+		if (!fgets(got, sizeof got, f)) got[0] = '\0';
+		fclose(f);
+	}
+	ok(!strcmp(got, "detect"), "  the port is asked with \"detect\"");
+	put(path, "connected\n");
+	snprintf(path, sizeof path, "%s/modes", dir);
+	if (tv_modes) put(path, tv_modes);
+}
+
+/* A TV plugged in while the launcher has the display: connected, no modes */
+static void plugged(void)
+{
+	rg35xxsp_hdmi h;
+
+	put(SYS "/card1-DSI-1/status", "connected\n");
+	put(SYS "/card1-HDMI-A-1/status", "disconnected\n");
+	put(SYS "/card1-HDMI-A-1/modes", "");
+	probes = 0;
+	tv_modes = "1920x1080\n1280x720\n";
+	ok(rg35xxsp_hdmi_open(&h) && !rg35xxsp_hdmi_tv_ready(&h) && probes == 0,
+	   "nothing on the port: not probed");
+	put(SYS "/card1-HDMI-A-1/status", "connected\n");
+	ok(rg35xxsp_hdmi_tv_ready(&h) && probes == 1, "a TV just plugged in, its modes not read yet: ready");
+	ok(rg35xxsp_hdmi_tv_ready(&h) && probes == 1, "  and not probed again");
+
+	put(SYS "/card1-HDMI-A-1/status", "disconnected\n");
+	put(SYS "/card1-HDMI-A-1/modes", "");
+	ok(!rg35xxsp_hdmi_tv_ready(&h) && probes == 1, "taken out: not ready");
+	tv_modes = "";
+	put(SYS "/card1-HDMI-A-1/status", "connected\n");
+	ok(!rg35xxsp_hdmi_tv_ready(&h) && probes == 2, "a TV with no modes at all: stay on the panel");
+	for (int i = 0; i < 5; i++) (void)rg35xxsp_hdmi_tv_ready(&h);
+	ok(probes == 2, "  probed once, not at every look");
+	tv_modes = "1024x768\n";
+	put(SYS "/card1-HDMI-A-1/status", "disconnected\n");
+	ok(!rg35xxsp_hdmi_tv_ready(&h), "  out again");
+	put(SYS "/card1-HDMI-A-1/status", "connected\n");
+	ok(rg35xxsp_hdmi_tv_ready(&h) && probes == 3, "  and in, with one: ready");
+	tv_modes = NULL;
+}
+
 static void connectors(void)
 {
 	rg35xxsp_hdmi h;
@@ -149,6 +203,8 @@ int main(void)
 	uevents();
 	puts("rg35xxsp hdmi: the connectors in sysfs");
 	connectors();
+	puts("rg35xxsp hdmi: a TV plugged in while the launcher runs");
+	plugged();
 	puts("rg35xxsp: effective renderer raster");
 	rasters();
 	if (fails) { printf("outmode: %d failed\n", fails); return 1; }

@@ -55,6 +55,7 @@ bool rg35xxsp_hdmi_open(rg35xxsp_hdmi *h)
 
 	h->hdmi[0] = h->panel[0] = h->card[0] = '\0';
 	h->uevent_fd = -1;
+	h->asked = false;
 	if (!d) return false;
 	while ((e = readdir(d))) {
 		const char *dash;
@@ -120,18 +121,57 @@ static bool status_is(const char *dir, const char *want)
 	return !strcmp(s, want);
 }
 
-bool rg35xxsp_hdmi_tv_ready(const rg35xxsp_hdmi *h)
+/* tools/outmode-check.c answers the probe as the kernel does */
+#ifndef RG35XXSP_PROBED
+#define RG35XXSP_PROBED(dir) ((void)0)
+#else
+void RG35XXSP_PROBED(const char *dir);
+#endif
+
+static bool has_mode(const char *dir)
 {
 	char path[352], mode[64];
 	FILE *f;
 	bool ready;
 
-	if (!status_is(h->hdmi, "connected")) return false;
-	snprintf(path, sizeof path, "%s/modes", h->hdmi);
+	snprintf(path, sizeof path, "%s/modes", dir);
 	if (!(f = fopen(path, "r"))) return false;
 	ready = fgets(mode, sizeof mode, f) && strchr(mode, '\n') &&
 	        mode[strspn(mode, " \t\r\n")] != '\0';
 	fclose(f);
+	return ready;
+}
+
+/* The connector probed again, which fills its list of modes */
+static bool probe(const char *dir)
+{
+	char path[352];
+	int fd;
+	bool ok;
+
+	snprintf(path, sizeof path, "%s/status", dir);
+	if ((fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC)) < 0) return false;
+	ok = write(fd, "detect", 6) == 6;
+	close(fd);
+	RG35XXSP_PROBED(dir);
+	return ok;
+}
+
+bool rg35xxsp_hdmi_tv_ready(rg35xxsp_hdmi *h)
+{
+	bool asked, ready;
+
+	if (!status_is(h->hdmi, "connected")) {
+		h->asked = false;
+		return false;
+	}
+	if (has_mode(h->hdmi)) return true;
+	if (h->asked) return false;
+	h->asked = true;
+	asked = probe(h->hdmi);
+	ready = status_is(h->hdmi, "connected") && has_mode(h->hdmi);
+	fprintf(stderr, "hdmi: a TV with no modes yet, the port probed%s: %s\n",
+	        asked ? "" : " (refused)", ready ? "it has them now" : "still none");
 	return ready;
 }
 bool rg35xxsp_hdmi_panel_off(const rg35xxsp_hdmi *h) { return status_is(h->panel, "disconnected"); }
@@ -144,5 +184,6 @@ bool rg35xxsp_hdmi_hotplug_seen(rg35xxsp_hdmi *h)
 
 	while (h->uevent_fd >= 0 && (n = recv(h->uevent_fd, buf, sizeof buf, 0)) > 0)
 		if (rg35xxsp_hdmi_uevent_is_hotplug(buf, (size_t)n)) seen = true;
+	if (seen) h->asked = false;
 	return seen;
 }
