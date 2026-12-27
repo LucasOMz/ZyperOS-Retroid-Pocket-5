@@ -10549,6 +10549,10 @@ int main(int argc, char *argv[])
 			}
 		}
 
+		/* A computer plugged in under a menu closed it for its question
+		 * (src/menu_runner.c). The menu has closed, so the word for that
+		 * goes first: the question closed with it, answered Charge Only */
+		g_menu_closing = false;
 		/* USB's questions (usb_questions), after the dark screen's turn,
 		 * so they wait for the screen to be lit rather than opening in the
 		 * dark */
