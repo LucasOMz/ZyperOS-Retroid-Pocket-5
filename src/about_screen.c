@@ -177,18 +177,19 @@ void about_refresh(about_view *v, unsigned now)
 	int pct;
 	bool charging;
 
-	if (!v->primed || now - v->refreshed >= 2000) {
-		char ssid[WIFI_SSID_MAX], ip[64];
-		wifi_state ws = wifi_status(ssid, sizeof ssid, ip, sizeof ip);
+	const wifi_held *w = wifi_look();
 
+	/* The address as Wi-Fi's look has it, which asks every two seconds and
+	 * is never waited for */
+	snprintf(v->addr, sizeof v->addr, "%s", w->state == WIFI_CONNECTED
+	         ? (w->ip[0] ? w->ip : T(S_ABOUT_NO_ADDRESS_YET)) : T(S_ABOUT_NOT_CONNECTED));
+	if (!v->primed || now - v->refreshed >= 2000) {
 		/* The panel the kernel found, as the start marked it: once, as
 		 * it is the same until the next start (src/about.h) */
 		if (!v->primed)
 			v->has_panel = about_panel_read(plat_flag(ABOUT_BOOT_MARKS), v->panel, sizeof v->panel);
 		v->primed = true;
 		v->refreshed = now;
-		snprintf(v->addr, sizeof v->addr, "%s", ws == WIFI_CONNECTED
-		         ? (ip[0] ? ip : T(S_ABOUT_NO_ADDRESS_YET)) : T(S_ABOUT_NOT_CONNECTED));
 		about_read(&v->info, P_CARD, plat_battery_info_path());
 		v->ndetails = about_detail_rows(&v->info, v->details, &v->values);
 		/* After the six, on a handheld built with more than one panel

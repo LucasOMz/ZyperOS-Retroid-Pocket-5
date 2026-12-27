@@ -2716,19 +2716,13 @@ int plat_wifi_radio_on(void)
 	return radio_ended(-2);
 }
 
-void plat_wifi_radio_off(void)
+bool plat_wifi_radio_leave(long *coming)
 {
-	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"stop", NULL };
-
-	/* An on still going ends first, within its bound */
-	while (g_radio_pid > 0 && g_radio_on == 0) {
-		struct timespec nap = { 0, 20 * 1000000L };
-
-		if (plat_wifi_radio_on() != 0) break;
-		nanosleep(&nap, NULL);
-	}
+	/* An on still going ends before the off */
+	*coming = g_radio_pid;
+	g_radio_pid = 0;
 	g_radio_on = 0;
-	spawn_capture(argv, NULL, 0, RADIO_S);
+	return true;
 }
 #else
 /* No radio on the board. Wi-Fi is a USB adapter, there while one is plugged
@@ -2738,7 +2732,7 @@ bool plat_has_wifi(void)      { return access("/sys/class/net/wlan0", F_OK) == 0
 /* The adapter's wlan0 stays as the supplicant goes: nothing to power, and
  * nothing to wait for */
 int  plat_wifi_radio_on(void)  { return plat_has_wifi() ? 1 : -1; }
-void plat_wifi_radio_off(void) { }
+bool plat_wifi_radio_leave(long *coming) { (void)coming; return false; }
 #endif
 /* Bluetooth, the GPU's shaders, one speaker, brightness on FUNCTION with a
  * volume key (key_event), the side lights and Player 2: its profile's

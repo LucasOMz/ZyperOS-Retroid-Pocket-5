@@ -1984,12 +1984,10 @@ static void launch_on_run(app *a)
 			/* The game is over, and however it ended it ended here: Quit,
 			 * a crash (EXIT reason=crash) or Diatom gone (RES_DEAD), POWER,
 			 * the battery, Auto Off, px2-open's next game, a TERM. NES
-			 * Player 2 goes with it: p2d, Diatom's share, and the hotspot
-			 * with the Wi-Fi the player had back (a second or two, said as
-			 * File Transfer says it) or the cable's link as it was. */
+			 * Player 2 goes with it: p2d, Diatom's share, and the hotspot,
+			 * with the Wi-Fi the player had on its way back (hotend.h), or
+			 * the cable's link as it was. */
 			p2_game_over();          /* before the panel's tick: nothing more is said */
-			if (p2_link_on() == P2_HOTSPOT)
-				wait_panel(a, T(S_PLAYER2_ROW), T(S_XFER_CLOSING_HOTSPOT));
 			p2_stop();
 			/* And the Link Cable: bye to the other handheld, and this
 			 * one's Wi-Fi back as it was */

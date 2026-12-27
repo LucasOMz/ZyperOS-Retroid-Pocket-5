@@ -23,7 +23,7 @@ typedef struct {
 	bool     scanning;   /* a scan is running; the list is provisional */
 	bool     scanned;    /* a scan has finished at least once this visit */
 	bool     connected;  /* the last labeling found a connection */
-	long     look_next;  /* when to look for one again (time(), seconds) */
+	unsigned look_seen;  /* the answer it was labeled by (wifi_look's count) */
 	/* The internet comes through a phone on the USB cable, Wi-Fi joined or
 	 * not (net_via_phone): the page says so, as it costs mobile data. Asked
 	 * each frame, for a phone that comes or goes with the page open; NULL is

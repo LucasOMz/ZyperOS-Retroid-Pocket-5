@@ -1616,8 +1616,7 @@ static eh_state g_eh;
 int g_eh_shot = -1;
 static void eh_poll(bool force)
 {
-	static unsigned at, wifi_at;
-	static bool wifi_net;
+	static unsigned at;
 	static char last_addr[32];
 	unsigned now = plat_now_ms();
 	eh_state s;
@@ -1657,18 +1656,14 @@ static void eh_poll(bool force)
 		s.port_kept = dev_usb_keeps_wifi_off();
 		/* Wi-Fi File Transfer shows its address on a network, or makes its
 		 * own where it can (xfer_wants_hotspot): only the first needs
-		 * wpa_cli, which forks, so it is asked every two seconds */
+		 * the look at Wi-Fi */
 		if (plat_has_wifi()) {
 			if (hotspot_available()) {
 				s.ok[EH_WIFI] = true;
 			} else {
-				if (!wifi_at || now - wifi_at >= 2000u) {
-					char ip[64] = "";
+				const wifi_held *w = wifi_look();
 
-					wifi_at = now;
-					wifi_net = wifi_status(NULL, 0, ip, sizeof ip) == WIFI_CONNECTED && ip[0];
-				}
-				s.ok[EH_WIFI] = wifi_net;
+				s.ok[EH_WIFI] = w->state == WIFI_CONNECTED && w->ip[0];
 			}
 		}
 	}

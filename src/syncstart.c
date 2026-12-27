@@ -18,20 +18,23 @@
 #include "wifinow.h"
 
 /* The supplicant on its way back to a network after a drop (wifi_rejoining),
- * asked at most twice a second: each answer is three wpa_cli forks out of
- * the launcher */
-static struct { bool asked, was; unsigned at; } g_rejoin;
+ * asked at most twice a second and never waited for: each answer is three
+ * wpa_cli forks. The last one holds while the next is on its way; -1 before
+ * this start's first */
+static struct { bool known; int was; unsigned at; } g_rejoin;
 
-static bool rejoin_now(void)
+static int rejoin_now(void)
 {
 	const unsigned now = plat_now_ms();
+	int is;
 
-	if (!g_rejoin.asked || now - g_rejoin.at >= 500) {
-		g_rejoin.was = wifi_rejoining();
-		g_rejoin.asked = true;
-		g_rejoin.at = now;
-	}
-	return g_rejoin.was;
+	if (g_rejoin.known && now - g_rejoin.at < 500) return g_rejoin.was;
+	is = wifi_rejoining();
+	if (is < 0) return g_rejoin.known ? g_rejoin.was : -1;
+	g_rejoin.was = is;
+	g_rejoin.known = true;
+	g_rejoin.at = now;
+	return is;
 }
 
 void sync_start_wait(app *a, const char *folder, const char *stem, const char *base, const char *bios, unsigned t0)
@@ -43,7 +46,9 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 	bool gave_up = false;
 	int pct = -1;
 
-	g_rejoin.asked = false;    /* the last start's answer is not this one's */
+	/* The last start's answer is not this one's, nor one still on its way */
+	g_rejoin.known = false;
+	wifi_rejoining_anew();
 	/* A newer save on its way: the loading picture says from where, and B
 	 * plays with the one this handheld has. The Wi-Fi joining after a wake
 	 * is waited for the same way, and so is the supplicant on its way back

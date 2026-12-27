@@ -249,6 +249,9 @@ bool wifi_up(void)
 	char out[128], *said;
 	int i;
 
+	/* A hotspot's end or a press on the switch still at work: its start is
+	 * this one, and its stop would undo it */
+	wifi_turn_wait();
 	if (wpa(out, sizeof out, "ping", NULL, NULL, NULL) == 0 &&
 	    strstr(out, "PONG")) return true;
 
@@ -282,6 +285,8 @@ void wifi_down(void)
 {
 	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 	                 (char *)"stop", NULL };
+
+	wifi_turn_wait();
 	spawn_capture(argv, NULL, 0, 0);
 }
 
@@ -390,9 +395,12 @@ static bool scan_ask(int step, const char *what)
 	return true;
 }
 
+static void back_tend(void);
+
 /* Each loop's too: one left by a page that closed is ended and reaped */
 void wifi_scan_tend(void)
 {
+	back_tend();
 	if (g_scanning != SCAN_NONE && g_scanning != SCAN_REST && !g_scan_over)
 		g_scan_over = spawn_read_ended(&g_scan_ask, &g_scan_rc);
 }
@@ -527,27 +535,72 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	return st;
 }
 
-bool wifi_rejoining(void)
-{
-	char status[2048], scan[8192], nets[4096], name[WIFI_SSID_MAX], addr[64];
-	const unsigned asked = wifi_now_ms();
-	wifi_state st;
+/* Three questions, each asked once the one before it was answered */
+static struct {
+	spawn_read ask;
+	int        step;         /* 0 none, 1 status, 2 scan_results, 3 list_networks */
+	bool       over, left;   /* the one that ran has ended, with rc; nobody waits for it */
+	int        rc;
+	unsigned   asked;
+	char       status[2048], scan[8192];
+} g_back;
 
-	if (!wpa_running()) return false;
-	if (wpa(status, sizeof status, "status", NULL, NULL, NULL) != 0) return false;
-	st = wifi_status_read(status, name, sizeof name, addr, sizeof addr);
-	wifi_heard(asked, st, name, addr);
-	if (wpa(scan, sizeof scan, "scan_results", NULL, NULL, NULL) != 0) scan[0] = '\0';
-	if (wpa(nets, sizeof nets, "list_networks", NULL, NULL, NULL) != 0) nets[0] = '\0';
-	return wifi_rejoin_parse(status, scan, nets);
+static bool back_ask(int step, const char *what)
+{
+	char *argv[] = { (char *)wifi_cli(), (char *)"-p", (char *)wifi_sock(), (char *)"-i", (char *)WLAN,
+	                 (char *)what, NULL };
+
+	g_back.over = false;
+	g_back.step = spawn_read_begin(&g_back.ask, argv, 10) ? step : 0;
+	return g_back.step != 0;
 }
 
-bool wifi_signal_poll(char *out, int cap)
+static void back_tend(void)
 {
-	if (!out || cap <= 0) return false;
-	out[0] = '\0';
-	return wpa_running() &&
-	       wpa(out, (size_t)cap, "signal_poll", NULL, NULL, NULL) == 0;
+	if (g_back.step && !g_back.over) g_back.over = spawn_read_ended(&g_back.ask, &g_back.rc);
+	if (g_back.left && (!g_back.step || g_back.over)) {
+		g_back.step = 0;
+		g_back.left = false;
+	}
+}
+
+void wifi_rejoining_anew(void)
+{
+	if (!g_back.step) return;
+	if (!g_back.over) spawn_read_stop(&g_back.ask);
+	g_back.left = true;
+	back_tend();
+}
+
+int wifi_rejoining(void)
+{
+	char name[WIFI_SSID_MAX], addr[64];
+	const char *said;
+	wifi_state st;
+
+	back_tend();
+	if (g_back.left) return -1;
+	if (!g_back.step) {
+		if (!wifi_running()) return 0;
+		g_back.asked = wifi_now_ms();
+		return back_ask(1, "status") ? -1 : 0;
+	}
+	if (!g_back.over) return -1;
+	said = g_back.rc == 0 ? g_back.ask.out : "";
+	if (g_back.step == 1) {
+		if (g_back.rc != 0) { g_back.step = 0; return 0; }
+		snprintf(g_back.status, sizeof g_back.status, "%.*s", (int)sizeof g_back.status - 1, said);
+		st = wifi_status_read(g_back.status, name, sizeof name, addr, sizeof addr);
+		wifi_heard(g_back.asked, st, name, addr);
+		return back_ask(2, "scan_results") ? -1 : 0;
+	}
+	if (g_back.step == 2) {
+		snprintf(g_back.scan, sizeof g_back.scan, "%.*s", (int)sizeof g_back.scan - 1, said);
+		return back_ask(3, "list_networks") ? -1 : 0;
+	}
+	g_back.step = 0;
+	if (g_back.rc != 0) g_back.ask.out[0] = '\0';
+	return wifi_rejoin_parse(g_back.status, g_back.scan, g_back.ask.out);
 }
 
 /* The id wpa_supplicant already has for this SSID, or -1. */
@@ -709,6 +762,8 @@ bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
 
 static char g_temp_id[16];
 static bool g_temp_was_off;
+static unsigned g_temp_asked;    /* the join's last question */
+static bool     g_temp_heard;    /* ...and it was answered */
 
 bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk)
 {
@@ -717,6 +772,7 @@ bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk)
 
 	if (!ssid || !*ssid || g_temp_id[0]) return false;
 	if (bssid && *bssid && !wifi_bssid_ok(bssid)) return false;
+	wifi_turn_wait();          /* off is not what a hotspot's end leaves half way */
 	g_temp_was_off = !wpa_running();
 	if (!wifi_up()) return false;
 	if (wpa(out, sizeof out, "add_network", NULL, NULL, NULL) != 0) return false;
@@ -742,6 +798,8 @@ bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk)
 	 * supplicant (not in its file, which is never saved here):
 	 * wifi_join_temp_end enables them again */
 	if (!wpa_ok("select_network", g_temp_id, NULL, NULL)) goto fail;
+	g_temp_asked = wifi_now_ms();
+	g_temp_heard = false;
 	return true;
 
 fail:
@@ -753,15 +811,24 @@ fail:
 
 int wifi_join_temp_poll(char *ip, int n)
 {
-	char addr[32] = "";
+	const unsigned now = wifi_now_ms();
+	const wifi_held *w;
 
 	if (!g_temp_id[0]) return -1;
+	if (g_temp_heard) {
+		if (now - g_temp_asked < 500u) return 0;
+		g_temp_asked = now;
+		g_temp_heard = false;
+	}
+	/* To a question asked after the network was chosen: one from before it
+	 * is of the network the handheld was on */
+	if (!(w = wifi_look_since(g_temp_asked))) return 0;
+	g_temp_heard = true;
 	/* Joined, with the address its DHCP server gave: the system's client
 	 * let the last network's go at the drop select_network made, and asked
 	 * this one's at the join (wifi_status) */
-	if (wifi_status(NULL, 0, addr, sizeof addr) != WIFI_CONNECTED) return 0;
-	if (!addr[0] || !strncmp(addr, "169.254.", 8)) return 0;
-	if (ip && n > 0) snprintf(ip, (size_t)n, "%s", addr);
+	if (w->state != WIFI_CONNECTED || !w->ip[0] || !strncmp(w->ip, "169.254.", 8)) return 0;
+	if (ip && n > 0) snprintf(ip, (size_t)n, "%s", w->ip);
 	return 1;
 }
 
@@ -809,7 +876,8 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	if (ip && ip_cap) ip[0] = '\0';
 	return WIFI_OFF;
 }
-bool wifi_rejoining(void) { return false; }
+int wifi_rejoining(void) { return 0; }
+void wifi_rejoining_anew(void) { }
 bool wifi_forget(const char *ssid) { (void)ssid; return false; }
 bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
 {
@@ -821,10 +889,5 @@ bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk)
 }
 int  wifi_join_temp_poll(char *ip, int n) { (void)ip; (void)n; return -1; }
 void wifi_join_temp_end(void) { }
-bool wifi_signal_poll(char *out, int cap)
-{
-	if (out && cap > 0) out[0] = '\0';
-	return false;
-}
 
 #endif

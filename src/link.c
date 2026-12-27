@@ -805,6 +805,7 @@ void link_tick(unsigned now_ms)
 		if (g.scanning) {
 			r = g_ops->scan_poll();
 			if (r == 1) { take_hosts(); g.scanning = false; g.scan_at = t; }
+			else if (r == LINK_SCAN_REFUSED && !g.scanned) fail(LINK_FAIL_NETWORK, "no scan would start");
 			else if (r < 0) { g.scanning = false; g.scan_at = t; g.scanned = true; }
 		} else if (t - g.scan_at >= RESCAN_MS) {
 			g.scanning = g_ops->scan_start();
@@ -942,7 +943,7 @@ int          link_host_count(void)  { return g.nhosts; }
 const char  *link_host_name(int i)  { return i >= 0 && i < g.nhosts ? g.hosts[i].name : ""; }
 bool         link_scanned(void)     { return g.scanned; }
 const char  *link_joining_name(void) { return g.joining; }
-bool         link_owes_wifi(void)   { return g.hot || g.joined; }
+bool         link_owes_wifi(void)   { return g.joined; }
 bool         link_holds_radio(void) { return g.hot || g.joined || g.looked; }
 link_medium  link_medium_now(void)
 {

@@ -78,7 +78,8 @@ int wifi_known(wifi_net *out, int max);
  * wifi_scan() above is these three with the waiting put back in. */
 bool wifi_scan_start(void);
 int  wifi_scan_poll(void);
-/* A scan's question reaped with nobody polling (wifi_look_tend's) */
+/* A scan's question, and wifi_rejoining's, reaped with nobody polling
+ * (wifi_look_tend's) */
 void wifi_scan_tend(void);
 int  wifi_scan_take(wifi_net *out, int max);
 /* The same results, only the networks whose name starts with `prefix`, and
@@ -112,9 +113,13 @@ bool wifi_bssid_ok(const char *s);
  * scan_results and `nets` its list_networks. Destroys `scan` and `nets`.
  * Pure, and on every build, for the check. */
 bool wifi_rejoin_parse(const char *status, char *scan, char *nets);
-/* The same, asked of the supplicant: three wpa_cli forks, so a caller on a
- * per-frame path keeps its own clock. False with no supplicant. */
-bool wifi_rejoining(void);
+/* The same, asked of the supplicant and never waited for: three wpa_cli
+ * forks, one after the other. 1 on its way back, 0 not (no supplicant too),
+ * -1 while the answer comes: call again. A caller keeps its own clock between
+ * one answer and the next question. */
+int wifi_rejoining(void);
+/* The answer on its way given up, so the next is to a question asked now */
+void wifi_rejoining_anew(void);
 /* How long a join is waited for, wifi_connect's and a game's start's */
 #define WIFI_JOIN_WAIT_MS 20000u
 
@@ -123,14 +128,9 @@ bool wifi_rejoining(void);
  * with an internal timeout. */
 bool wifi_connect(const char *ssid, const char *psk);
 
-/* Current state. `ssid` and `ip` may be NULL. */
+/* Current state, waited for: a fork of wpa_cli, for what waits anyhow. A page
+ * that draws has wifi_look (src/wifinow.h). `ssid` and `ip` may be NULL. */
 wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap);
-
-/* What `wpa_cli signal_poll` answers for the network joined ("RSSI=-56",
- * LINKSPEED and the rest; src/status.c reads it), into `out`. False when the
- * supplicant does not answer. A fork, like wifi_status: a caller on a
- * per-frame path keeps its own clock (see the shelf's status_signal). */
-bool wifi_signal_poll(char *out, int cap);
 
 /* Drop a saved network and forget its credential. */
 bool wifi_forget(const char *ssid);
@@ -157,8 +157,9 @@ bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk);
  *   wifi_join_temp_poll(ip, n)  1 once it is joined and has an address in
  *                               `ip` (the system's DHCP client asks for a
  *                               lease as it joins: wifi.c's wifi_status),
- *                               0 not yet, -1 when no join is asked. A fork
- *                               of wpa_cli: a caller keeps its own clock.
+ *                               0 not yet, -1 when no join is asked. Safe
+ *                               every frame: asked twice a second, and
+ *                               nothing waited for (wifi_look_since).
  *   wifi_join_temp_end()        the network removed, every saved one enabled
  *                               again and joined as the supplicant picks
  *                               (a lease for it as it joins), and the
