@@ -796,18 +796,18 @@ ko = 서버가 너무 오래됐어요
 ru = Сервер слишком старый
 
 [immich.old_do]
-note = What to do about it. %s is the server's version (1.144.1). "It" is the player's own server.
-en = It has Immich %s. Update it to 2.0.0 or newer, then try again.
-zh-Hans = 当前为 Immich %s。请更新到 2.0.0 或更高版本，然后重试。
-es = Tiene Immich %s. Actualízalo a 2.0.0 o más y prueba otra vez.
-pt-BR = Tem o Immich %s. Atualize para 2.0.0 ou mais e tente de novo.
-fr = Il a Immich %s. Passez-le en 2.0.0 ou plus, puis réessayez.
-de = Bring Immich %s auf 2.0.0 oder neuer und versuche es erneut.
-ja = Immich %s です。2.0.0 以降に更新して、再度お試しください。
-it = Ha Immich %s. Aggiornalo alla 2.0.0 o successiva, poi riprova.
-vi = Máy chủ có Immich %s. Cập nhật lên 2.0.0 trở lên rồi thử lại.
-ko = Immich %s예요. 2.0.0 이상으로 업데이트한 뒤 다시 시도하세요.
-ru = На нём Immich %s. Обновите до 2.0.0 или новее и повторите.
+note = What to do about it. %s is the server's version (1.144.1). "It" is the player's own server. One line. The A button under it says Try Again.
+en = It has Immich %s. Update it to 2.0.0 or newer.
+zh-Hans = 当前为 Immich %s。请更新到 2.0.0 或更高版本。
+es = Tiene Immich %s. Actualízalo a 2.0.0 o más.
+pt-BR = Tem o Immich %s. Atualize para 2.0.0 ou mais.
+fr = Il a Immich %s. Passez-le en 2.0.0 ou plus.
+de = Er hat Immich %s. Bring ihn auf 2.0.0 oder neuer.
+ja = Immich %s です。2.0.0 以降に更新してください。
+it = Ha Immich %s. Aggiornalo alla 2.0.0 o successiva.
+vi = Máy chủ có Immich %s. Hãy cập nhật lên 2.0.0 trở lên.
+ko = Immich %s예요. 2.0.0 이상으로 업데이트하세요.
+ru = На нём Immich %s. Обновите до 2.0.0 или новее.
 
 [immich.lock]
 note = A page's heading: the server's https certificate could not be verified. Short.

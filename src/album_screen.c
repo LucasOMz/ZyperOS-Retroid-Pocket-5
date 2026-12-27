@@ -1342,7 +1342,7 @@ static void draw_cells(album_state *st, int top)
 				snprintf(s, sizeof s, "%d", al->count);
 				draw_pill(r, s, q.x + q.w - 8, q.y + q.h - 40);
 			}
-			ui_fit_text(nf, st->al_name[i], name, sizeof name, c->w - 4);
+			ui_fit_text(nf, al->kind == ALB_A_DELETED ? T(S_ALBUM_DELETED_SHORT) : st->al_name[i], name, sizeof name, c->w - 4);
 			ui_text(r, nf, name, q.x + 2, ui_cap_y(nf, q.y + q.h + 26), -1, UI_TEXT_SOFT);
 		}
 	}
