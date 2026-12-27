@@ -17,9 +17,11 @@
 
 /* The request for the file: url, headers, interface, address, its words in
  * the caller's own memory. Asked on the video's thread before each request,
- * so it may wait. False: none now (no network), and it is asked again. */
+ * so it may wait, and asks farvid_wanted several times a second as it does.
+ * False: none now (no network), and it is asked again. */
 typedef bool (*farvid_where)(void *ctx, net_req *q);
-/* The server said no (401, 403, 404...): true, it is asked again */
+/* The server said no (401, 403, 404...): true, it is asked again. It may wait
+ * as farvid_where may. */
 typedef bool (*farvid_no)(void *ctx, int http);
 typedef struct {
 	farvid_where where;
@@ -37,6 +39,12 @@ bool farvid_open(const farvid_from *from, char *path, size_t n);
  * and this only a moment later. */
 void farvid_close(void);
 
+/* For farvid_where and farvid_no as they wait: the player hears that the
+ * launcher is there, and false says the video is not wanted any more */
+bool farvid_wanted(void);
+/* What a launcher that died left behind: once, at the start */
+void farvid_init(void);
+
 typedef enum {
 	FARVID_NONE,
 	FARVID_COMES,
@@ -45,7 +53,8 @@ typedef enum {
 } farvid_state;
 farvid_state farvid_now(void);
 /* The player is to be held, and `held` whether it is: what is here ends soon,
- * or not enough has come yet to go on. `s` is the video's length, for how many
+ * or not enough has come yet to go on. Never once the server said no: what is
+ * here plays, and the player says that the rest is not. `s` is the video's length, for how many
  * bytes a second of it is; 0 where it is not known. */
 bool farvid_short(double s, bool held);
 /* How much of the file came over the network, for the log and the checks */

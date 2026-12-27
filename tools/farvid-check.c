@@ -12,22 +12,27 @@
 
 #include <libavformat/avformat.h>
 #include <libavutil/adler32.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
 static const char *url;
 static atomic_bool cut, off;
+static atomic_int asks;                  /* tenths of a second that the first question takes */
 static atomic_int moves;                 /* the network changes this often, each 5 MB */
 
 static bool where(void *ctx, net_req *q)
 {
 	(void)ctx;
 	if (atomic_load(&off)) return false;
+	/* An answer that takes longer than a launcher that is gone */
+	for (int i = atomic_exchange(&asks, 0); i > 0 && farvid_wanted(); i--) usleep(100000);
 	q->url = url;
 	q->header[0] = "x-api-key: a-key";
 	return true;
@@ -120,6 +125,7 @@ int main(int argc, char **argv)
 	url = argv[2];
 	av_log_set_level(AV_LOG_QUIET);
 	if (!strcmp(mode, "moved")) { atomic_store(&moves, 3); mode = "whole"; }
+	if (!strcmp(mode, "asks")) { atomic_store(&asks, FAR_GONE_MS / 100 + 20); mode = "whole"; }
 	if (!farvid_open(&(farvid_from){ .where = where, .cut = moved }, rel, sizeof rel)) { printf("no window\n"); return 1; }
 	snprintf(path, sizeof path, "/mnt/SDCARD/%s", rel);
 
@@ -152,6 +158,29 @@ int main(int argc, char **argv)
 		if (!farvid_open(&(farvid_from){ .where = where }, rel, sizeof rel)) return 1;
 		reads(&j);
 		printf("%s\n", j.err ? "ended" : "read");
+	} else if (!strncmp(mode, "apart", 5)) {
+		/* apartKEPT,DISTANCE: two readers that stand still, and a file
+		 * whose index is kept: what is asked for ends */
+		const int fd = open(FAR_PATH, O_RDWR);
+		far_head *h = mmap(NULL, FAR_HEAD, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		int kept = 0, dist = 0, least = 1 << 20;
+		long long was;
+
+		if (h == MAP_FAILED || sscanf(mode, "apart%d,%d", &kept, &dist) != 2) return 1;
+		FAR_SET(h->reader[0].live, (uint32_t)FAR_READING);
+		for (t = now(); far_slot(h, (uint64_t)kept) < 0 && now() - t < 20;) usleep(1000);
+		for (int i = 0; i < kept; i++) FAR_SET(h->keep[far_slot(h, (uint64_t)i)], 1u);
+		FAR_SET(h->reader[1].at, (uint64_t)(kept + dist) * FAR_BLOCK);
+		FAR_SET(h->reader[1].live, (uint32_t)FAR_READING);
+		FAR_SET(h->reader[0].at, (uint64_t)kept * FAR_BLOCK);
+		for (t = now(), was = -1; was != farvid_came() && now() - t < 20;) { was = farvid_came(); usleep(1500000); }
+		for (int k = 0; k < 2; k++) {
+			int n = 0;
+
+			while (far_slot(h, (uint64_t)(kept + k * dist + n)) >= 0) n++;
+			if (n < least) least = n;
+		}
+		printf("%s, %d blocks before each, short %d\n", was == farvid_came() ? "settled" : "goes on", least, farvid_short(30, true));
 	} else if (!strcmp(mode, "short")) {
 		/* A reader that plays: held while little is here, and let go */
 		job j = { path, AVMEDIA_TYPE_VIDEO, 0, 0, 0, 0, 0, 0 };

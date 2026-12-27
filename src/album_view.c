@@ -84,8 +84,9 @@ typedef struct {
 	 * which the card and the band stay a moment after */
 	bool video, begun, ended, cannot;
 	/* One of the server's (src/immichvid.h): held for want of more of it, or
-	 * let go again and not heard yet; since when it is not here to play */
-	bool far, held, go, away_shot;
+	 * let go again and not heard yet; A held it before it was heard to go on;
+	 * since when it is not here to play */
+	bool far, held, go, still, away_shot;
 	unsigned wait_at;
 	unsigned press_at;
 	float posed;                  /* a shot's: playing, this far through; 0 for none */
@@ -166,7 +167,7 @@ static bool is_video(const viewer *v)
 /* Playing now, or asked to */
 static bool video_moves(const viewer *v)
 {
-	return v->posed > 0 || (v->video && !v->ended && !v->cannot && (v->held || v->go || mp4c_playing() || mp4c_waiting()));
+	return v->posed > 0 || (v->video && !v->ended && !v->cannot && !v->still && (v->held || v->go || mp4c_playing() || mp4c_waiting()));
 }
 
 static void video_play(viewer *v)
@@ -175,7 +176,7 @@ static void video_play(viewer *v)
 	char path[320];
 
 	v->far = v->st->list_imm;
-	v->held = v->go = false;
+	v->held = v->go = v->still = false;
 	v->wait_at = 0;
 	if (v->far) {
 		if (!immvid_open(it->path + strlen(ALB_IMMICH_PATH), path, sizeof path)) {
@@ -202,17 +203,19 @@ static void video_stop(viewer *v)
 	mp4c_aside_end();
 	/* After the player has its next word: its reads of this one end by that */
 	if (v->far) farvid_close();
-	v->far = v->held = v->go = false;
+	v->far = v->held = v->go = v->still = false;
 	v->wait_at = 0;
 	fprintf(stderr, "album: video off\n");
 }
 
 /* It moves, and is to stand still. One of the server's that is not open yet
- * has nothing to hold: it is off again. */
+ * has nothing to hold: it is off again. One that was asked to go on and has
+ * not answered is held as it does. */
 static void video_hold(viewer *v)
 {
 	if (v->far && (v->held || v->go)) v->held = v->go = false;
-	else if (v->far && mp4c_waiting()) video_stop(v);
+	else if (v->far && mp4c_waiting() && !v->begun) video_stop(v);
+	else if (v->far && mp4c_waiting()) v->still = true;
 	else mp4c_toggle();
 }
 
@@ -221,6 +224,7 @@ static void video_hold(viewer *v)
 static void video_press(viewer *v)
 {
 	if (!v->video || v->ended || v->cannot) video_play(v);
+	else if (v->still) v->still = false;
 	else if (video_moves(v)) video_hold(v);
 	else mp4c_toggle();
 }
@@ -230,7 +234,16 @@ static void video_press(viewer *v)
 static void far_tick(viewer *v)
 {
 	const mu_now *n = mp4c_now();
-	const bool lack = farvid_short(n->len > 0 ? n->len : (double)album_at(v->st, v->i)->ms / 1000, v->held);
+	bool lack;
+
+	if (v->still) {
+		v->wait_at = 0;
+		if (mp4c_waiting()) return;
+		if (n->state == MU_PLAYING) mp4c_toggle();
+		v->still = false;
+		return;
+	}
+	lack = farvid_short(n->len > 0 ? n->len : (double)album_at(v->st, v->i)->ms / 1000, v->held);
 
 	if (v->held && !lack) {
 		v->held = false;
@@ -257,7 +270,8 @@ static void video_tick(viewer *v)
 	if (v->far) far_tick(v);
 	if (n->state == MU_PLAYING) v->begun = true;
 	if (mp4c_waiting() || n->state != MU_STOPPED) return;
-	if (v->begun) v->ended = true;
+	/* What was here played, and the server gives no more of it */
+	if (v->begun && !(v->far && farvid_now() == FARVID_NO)) v->ended = true;
 	else v->cannot = true;
 	v->press_at = anim_now();
 	fprintf(stderr, "album: video %s\n", v->ended ? "ended" : "cannot be played");

@@ -7,6 +7,7 @@
 #include <libavformat/avformat.h>
 #include <libavutil/mem.h>
 #include <libavutil/avstring.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,9 +43,11 @@ static long now_ms(void)
 	return t.tv_sec * 1000L + t.tv_nsec / 1000000L;
 }
 
+/* The window is another video's, or closed. One the server refused is there
+ * still: what came of it is read, and the rest is not waited for. */
 static bool gone(const far_file *f)
 {
-	return FAR_GET(f->h->id) != f->id || FAR_GET(f->h->state) != FAR_OPEN;
+	return FAR_GET(f->h->id) != f->id || FAR_GET(f->h->state) == FAR_CLOSED;
 }
 
 /* Until block `b` is here and its slot, or -1 */
@@ -61,7 +64,7 @@ static int wait_for(far_file *f, uint64_t b)
 	atomic_fetch_add(&g_waits, 1);
 	atomic_fetch_add(&g_waited, 1);
 	while ((s = far_slot(f->h, b)) < 0) {
-		if (gone(f) || (f->stop && f->stop(f->ctx))) break;
+		if (gone(f) || FAR_GET(f->h->state) != FAR_OPEN || (f->stop && f->stop(f->ctx))) break;
 		if (FAR_GET(f->h->beat) != beat) { beat = FAR_GET(f->h->beat); heard = now_ms(); }
 		if (now_ms() - heard > FAR_GONE_MS) break;
 		usleep(5000);
@@ -141,6 +144,8 @@ static void file_close(far_file *f)
 	free(f);
 }
 
+static pthread_mutex_t places = PTHREAD_MUTEX_INITIALIZER;
+
 static far_file *file_open(const char *path)
 {
 	const uint32_t pid = (uint32_t)getpid(), id = (uint32_t)strtoul(strstr(path, FAR_DIR) + strlen(FAR_DIR), NULL, 10);
@@ -156,6 +161,9 @@ static far_file *file_open(const char *path)
 	if ((p = mmap(NULL, FAR_HEAD, PROT_READ | PROT_WRITE, MAP_SHARED, f->fd, 0)) == MAP_FAILED) goto fail;
 	f->h = p;
 	if (f->h->magic != FAR_MAGIC || f->h->version != FAR_VERSION || gone(f)) goto fail;
+	/* The sound's thread and the picture's: a place that one has taken says
+	 * whose it is before the other looks */
+	pthread_mutex_lock(&places);
 	for (int i = 0; i < FAR_READERS; i++) {
 		far_reader *r = &f->h->reader[i];
 		uint32_t was = FAR_FREE;
@@ -168,6 +176,7 @@ static far_file *file_open(const char *path)
 			f->me = i;
 		}
 	}
+	pthread_mutex_unlock(&places);
 	if (f->me >= 0) return f;
 fail:
 	file_close(f);

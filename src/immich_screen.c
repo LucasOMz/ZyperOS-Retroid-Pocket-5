@@ -12,6 +12,7 @@
 #include "hometoast.h"
 #include "home.h"
 #include "i18n.h"
+#include "farvid.h"
 #include "immichd.h"
 #include "keyboard.h"
 #include "levels.h"
@@ -94,6 +95,7 @@ void immich_start(app *a)
 			if (f[0]) sys[n++] = (immichd_system){ f, a->sys.systems[i].name };
 	immichd_private_network(&(immichd_private){ mesh_carries, private_named, mesh_network, private_devices });
 	immichd_init(link_self_name(), sys, n);
+	if (!shot_immich) farvid_init();
 	if (shot_immich) {
 		const char *k = shot_immich;
 

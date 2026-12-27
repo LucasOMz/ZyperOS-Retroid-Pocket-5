@@ -258,7 +258,7 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	d->sub_req = sub_req;
 	snprintf(d->path, sizeof d->path, "%s", path);
 	if (far_open(&d->fmt, path, vdec_stop, d) < 0 ||
-	    avformat_find_stream_info(d->fmt, NULL) < 0 ||
+	    avformat_find_stream_info(d->fmt, NULL) < 0 || d->cut ||
 	    (d->si = video_stream(d->fmt)) < 0)
 		goto fail;
 	far_ready(d->fmt);

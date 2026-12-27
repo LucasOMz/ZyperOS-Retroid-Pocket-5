@@ -26,7 +26,7 @@ static bool halted(void *ctx)
 /* A request on its way ends with its network too, as src/immichpics.c's */
 static bool cut(void *ctx)
 {
-	return halted(ctx) || !immichd_network();
+	return halted(ctx) || !farvid_wanted() || !immichd_network();
 }
 
 /* ...and one that carries the key as another network comes in its place: the

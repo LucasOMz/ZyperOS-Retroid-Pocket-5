@@ -34,7 +34,9 @@ the search looks on this computer's loopback, at the stand-in's port. Then:
     being made whole: the server's photos in the viewer, and the focus stays;
   - a video of the server's: A plays it through the player's window
     (src/farwin.h), whose bytes are the server's; the player is held as what
-    is there runs out, and goes on by itself; A while it is held keeps it held;
+    is there runs out, and goes on by itself; A before it is heard to go on
+    holds it at its place; the player hears of the launcher while the server is
+    asked who it is; a no in the middle lets go of what is here and is said;
     a video on its way and Right, and one the server does not give;
   - with no Wi-Fi adapter in and no other network, a connected account's
     settings open: the backup off and on, and Disconnect.
@@ -278,10 +280,64 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
             check(waits(lambda: verbs()[-1] == 'PAUSE'), 'A holds it')
             w.press('a')
             check(waits(lambda: verbs()[-1] == 'RESUME'), 'A goes on')
+            w.press('a')
+            check(waits(lambda: verbs()[-1] == 'PAUSE'), 'A holds it again')
+            d.mute = ('RESUME',)
+            n = len(verbs())
+            w.press('a')
+            check(waits(lambda: verbs()[-1] == 'RESUME'), 'A: it is asked to go on, and does not answer yet')
+            w.press('a')
+            w.state()
+            w.state()
+            check(len(verbs()) == n + 1 and w.at('Album Viewer', photo(3)), f'A before it answered: not off, nor from its start: {verbs()[n:]}')
+            d.mute = ()
+            d.state('playing')
+            check(waits(lambda: verbs()[n:] == ['RESUME', 'PAUSE']), f'and held as it answers: {verbs()[n:]}')
+            # Another network: the server is asked who it is, for long
+            beat = lambda: (f.seek(16), struct.unpack('<I', f.read(4))[0])[1]
+            W.hold = True
+            W.fail = [{'on': 'GET /server/version', 'how': 'hold'}]
+            W.video_to = 3 << 20
+            n = len(W.asked)
+            away = w.text().count('farvid: no answer')
+            net.unlink()
+            reads(f, 11 << 20)
+            f.seek(TAG)
+            f.write(bytes(SLOTS * 8))                       # nothing is here any more
+            f.flush()
+            check(waits(lambda: w.text().count('farvid: no answer') > away), 'no network: nothing is asked')
+            net.write_text('')
+            check(waits(lambda: any(a['on'] == 'GET /server/version' for a in W.asked[n:])), 'another network: the server is asked who it is')
+            was, seen = beat(), 0
+            for _ in range(20):
+                time.sleep(0.1)
+                now = beat()
+                seen, was = seen + (now != was), now
+            check(seen >= 5, f'and the player hears of the launcher meanwhile: {seen} of 20 looks')
+            W.hold, W.fail, W.video_to = False, [], None
+            check(waits(lambda: len(here(f)) > 0), 'then its parts come again')
+            # A no in the middle
+            w.press('a')
+            check(waits(lambda: verbs()[-1] == 'RESUME'), 'A goes on')
+            W.video_to = 0
+            f.seek(TAG)
+            f.write(bytes(SLOTS * 8))
+            reads(f, 1 << 20)
+            check(waits(lambda: verbs()[-1] == 'PAUSE'), 'nothing is here: held')
+            W.fail = [{'on': 'GET /assets/{id}/video/playback', 'how': 404}]
+            W.video_cut = True
+            check(waits(lambda: verbs()[-1] == 'RESUME'), 'the server says no: let go, for what is here')
+            d.say('ERROR\twhy=could not be read to its end')
+            d.state('stopped')
+            check(waits(lambda: 'cannot be played' in w.text()) and 'video ended' not in w.text(), 'and it says that it cannot be played, not that it ended')
+            W.fail, W.video_cut, W.video_to = [], False, None
+        d.got.clear()
+        w.press('a')
+        check(waits(lambda: verbs() == ['PLAY']), 'A asks for it again')
         d.got.clear()
         check(w.step('right', 'Album Viewer', photo(4)) and waits(lambda: verbs() == ['STOP']) and waits(lambda: not far.exists()), 'Right: it stops, and its window is gone')
         # Before it is open: the daemon says nothing yet
-        d.mute = True
+        d.mute = ('PLAY',)
         W.video_to = 0
         check(w.step('left', 'Album Viewer', photo(3)), 'Left: the video')
         d.got.clear()
@@ -289,15 +345,15 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
         check(waits(lambda: verbs() == ['PLAY']), 'A, with a server that gives nothing yet')
         w.press('a')
         check(waits(lambda: verbs()[-1] == 'STOP') and waits(lambda: not far.exists()), 'A again: off')
-        d.mute = False
+        d.mute = ()
         W.video_to = None
         W.fail = [{'on': 'GET /assets/{id}/video/playback', 'how': 404}]
         d.got.clear()
         w.press('a')
-        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: 'net: answered HTTP 404' in w.text()), 'one the server does not have')
+        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: w.text().count('net: answered HTTP 404') == 2), 'one the server does not have')
         d.say('ERROR\twhy=cannot open the file')
         d.state('stopped')
-        check(waits(lambda: 'cannot be played' in w.text()) and w.at('Album Viewer', photo(3)), 'says so, over its picture')
+        check(waits(lambda: w.text().count('cannot be played') == 2) and w.at('Album Viewer', photo(3)), 'says so, over its picture')
         check(w.step('b', 'Album Lisbon 2026', photo(3)) and waits(lambda: not far.exists()), 'B: the album')
         bad = [(a['on'], a['bad']) for a in W.asked if a.get('bad')]
         check(not bad, f'and nothing was asked that the server\'s schema does not have: {bad[:5]}')

@@ -14,11 +14,14 @@
 #include <time.h>
 #include <unistd.h>
 
-/* How far ahead of a reader is asked for: most of the window where the sound
- * and the picture are read side by side, less where they are apart */
+/* How far ahead of a reader is asked for, at most: ahead_of says how far there
+ * is room for. BEHIND of what it has read stay for the other one. */
 #define AHEAD      96
-#define AHEAD_FAR  40
-#define APART      32
+#define BEHIND     2
+/* One run goes on until another reader has less than NEAR blocks before it,
+ * and this one more than FED */
+#define NEAR       4
+#define FED        12
 /* What is read as the file is opened is kept, this much of it: its index */
 #define KEEP       24
 #define LINGER_MS  1500
@@ -65,6 +68,8 @@ static const char *far_at(void)
 
 static void beat(far_video *v) { __atomic_add_fetch(&v->h->beat, 1, __ATOMIC_RELEASE); }
 
+static _Thread_local far_video *t_v;   /* the thread's own */
+
 static bool stopped(void *ctx)
 {
 	far_video *v = ctx;
@@ -72,6 +77,8 @@ static bool stopped(void *ctx)
 	beat(v);
 	return atomic_load(&v->closing) || (v->from.stop && v->from.stop(v->from.ctx));
 }
+
+bool farvid_wanted(void) { return t_v && !stopped(t_v); }
 
 /* The request under way is over, and the video may be not */
 static bool cut(void *ctx)
@@ -91,41 +98,58 @@ static int64_t missing(const far_head *h, int64_t b, int64_t end)
 	return -1;
 }
 
+/* How far ahead of each reader there is room for: with what is kept and one
+ * block under way, all that slot_for spares fits the window, so what is asked
+ * for never takes the place of what is asked for next */
 static int ahead_of(const far_head *h)
 {
-	int64_t lo = INT64_MAX, hi = -1;
+	int64_t at[FAR_READERS];
+	int n = 0, kept = 0, a;
 
+	for (int i = 0; i < FAR_SLOTS; i++) kept += FAR_GET(h->tag[i]) && FAR_GET(h->keep[i]) && kept < KEEP;
 	for (int i = 0; i < FAR_READERS; i++) {
 		int64_t b;
+		int k;
 
 		if (FAR_GET(h->reader[i].live) == FAR_FREE) continue;
 		b = (int64_t)(FAR_GET(h->reader[i].at) / FAR_BLOCK);
-		if (b < lo) lo = b;
-		if (b > hi) hi = b;
+		for (k = n++; k > 0 && at[k - 1] > b; k--) at[k] = at[k - 1];
+		at[k] = b;
 	}
-	return hi - lo > APART ? AHEAD_FAR : AHEAD;
+	for (a = AHEAD; a > 1; a--) {
+		int64_t all = 0;
+
+		for (int i = 0; i < n; i++)
+			all += i + 1 < n && at[i + 1] - at[i] < a + BEHIND ? at[i + 1] - at[i] : a + BEHIND;
+		if (all <= FAR_SLOTS - 1 - kept) break;
+	}
+	return a;
 }
 
 /* What is to come next: what a reader waits for, else what the nearest to its
- * end will want; -1 for nothing now */
-static int64_t next_block(far_video *v)
+ * end will want; -1 for nothing now. `on` is where the request under way goes
+ * on, -1 for none: another costs a new one, so two readers that are apart take
+ * turns of many blocks. */
+static int64_t next_block(far_video *v, int64_t on)
 {
 	const far_head *h = v->h;
 	const int64_t all = blocks(h);
 	const int ahead = ahead_of(h);
-	int64_t best = -1, gap = INT64_MAX;
+	int64_t best = -1, gap = INT64_MAX, mine = INT64_MAX;
 
 	if (!all) return 0;
+	if (on >= all || (on >= 0 && far_slot(h, (uint64_t)on) >= 0)) on = -1;
 	for (int i = 0; i < FAR_READERS; i++) {
 		int64_t b, m;
 
 		if (FAR_GET(h->reader[i].live) == FAR_FREE) continue;
 		b = (int64_t)(FAR_GET(h->reader[i].at) / FAR_BLOCK);
+		if (on >= b && on < b + ahead && on - b < mine) mine = on - b;
 		m = missing(h, b, b + ahead < all ? b + ahead : all);
 		if (m < 0) continue;
 		if (m - b < gap) { gap = m - b; best = m; }
 	}
-	return best;
+	return mine != INT64_MAX && (gap >= NEAR || mine <= FED) ? on : best;
 }
 
 /* A reader waits for a block, and nobody for the one under way */
@@ -169,7 +193,7 @@ static int slot_for(far_video *v)
 			if (FAR_GET(h->reader[k].live) == FAR_FREE) continue;
 			b = (int64_t)(t - 1) - (int64_t)(FAR_GET(h->reader[k].at) / FAR_BLOCK);
 			/* Just behind one is where the other still reads */
-			if (b >= -2 && b < ahead) { d = b < 0 ? 0 : b; break; }
+			if (b >= -BEHIND && b < ahead) { d = b < 0 ? 0 : b; break; }
 		}
 		if (keep) continue;
 		if (d == INT64_MAX) {
@@ -240,7 +264,7 @@ static bool data(void *ctx, const void *p, size_t n)
 		v->have = 0;
 		/* The window is full, or nobody reads: held here, and so is the server */
 		for (;;) {
-			const int64_t next = next_block(v);
+			const int64_t next = next_block(v, v->block + 1);
 
 			if (cut(v)) return false;
 			if (next == v->block + 1) break;
@@ -265,9 +289,11 @@ static void *fetcher(void *arg)
 	far_video *v = arg;
 	long since;
 
+	t_v = v;
+
 	while (!stopped(v) && !v->no) {
 		net_req q = { 0 };
-		int64_t b = next_block(v);
+		int64_t b = next_block(v, -1);
 		long long was;
 
 		if (b < 0) { usleep(20000); continue; }
@@ -363,6 +389,8 @@ void farvid_close(void)
 	g = NULL;
 }
 
+void farvid_init(void) { unlink(far_at()); }
+
 farvid_state farvid_now(void) { return g ? (farvid_state)atomic_load(&g->state) : FARVID_NONE; }
 long long farvid_came(void) { return g ? atomic_load(&g->came) : 0; }
 
@@ -371,10 +399,12 @@ bool farvid_short(double s, bool held)
 	const far_head *h;
 	double rate, least = 1e18;
 	int64_t all;
+	int ahead;
 
-	if (!g) return false;
+	if (!g || atomic_load(&g->state) == FARVID_NO) return false;
 	h = g->h;
 	if (!(all = blocks(h))) return false;
+	ahead = ahead_of(h);
 	rate = s > 0.5 ? (double)FAR_GET(h->size) / s : 512 * 1024;
 	for (int i = 0; i < FAR_READERS; i++) {
 		int64_t at, b, m;
@@ -382,7 +412,7 @@ bool farvid_short(double s, bool held)
 		if (FAR_GET(h->reader[i].live) != FAR_READING) continue;
 		at = (int64_t)FAR_GET(h->reader[i].at);
 		b = at / FAR_BLOCK;
-		m = missing(h, b, b + AHEAD_FAR < all ? b + AHEAD_FAR : all);
+		m = missing(h, b, b + ahead < all ? b + ahead : all);
 		/* Here to its end, or as far as is asked for */
 		if (m < 0) continue;
 		if ((double)(m * FAR_BLOCK - at) < least) least = (double)(m * FAR_BLOCK - at);

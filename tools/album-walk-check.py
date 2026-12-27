@@ -446,7 +446,7 @@ class Daemon:
     """A stand-in mp4d (src/mp4d/mp4d.c's protocol): what it is asked, in order"""
     def __init__(self, path):
         self.got, self.file, self.conn = [], '', None
-        self.mute = False            # hears, and says nothing: a file still opening
+        self.mute = ()               # hears these, and says nothing: a file still opening
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.bind(str(path))
         self.sock.listen(2)
@@ -480,7 +480,7 @@ class Daemon:
                 if verb == 'PLAY':
                     self.file = arg['path']
                 if verb in ('PLAY', 'PAUSE', 'RESUME', 'STOP'):
-                    if not self.mute or verb != 'PLAY':
+                    if verb not in self.mute:
                         self.state({'PLAY': 'playing', 'PAUSE': 'paused', 'RESUME': 'playing', 'STOP': 'stopped'}[verb])
                     self.got.append(verb if verb != 'PLAY' else 'PLAY ' + arg['path'])
 

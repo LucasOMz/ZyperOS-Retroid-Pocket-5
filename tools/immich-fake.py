@@ -75,6 +75,7 @@ class World:
         # there and no further, until that is None
         self.video = bytes(1 << 20)
         self.video_to = None
+        self.video_cut = False       # the connection of one under way ends
         self.users = [{'id': str(uuid.uuid4()), 'email': 'sam@example.com', 'name': 'Sam', 'password': 'correct horse'},
                       {'id': str(uuid.uuid4()), 'email': 'kim@example.com', 'name': 'Kim', 'password': 'battery staple'}]
         self.sessions = {}
@@ -469,6 +470,8 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         while at < end:
             to = W.video_to
+            if W.video_cut:
+                break
             if to is not None and at >= to:
                 time.sleep(0.02)
                 continue

@@ -128,6 +128,7 @@ static struct {
 	double ch_at[256];
 	char   ch_title[256][96];
 	bool   at_place;    /* a PLAY that started part way, nothing given yet */
+	bool   opening;              /* a PLAY of a file far away, not open yet (reopen) */
 	int    ev_meta, ev_end, ev_state, ev_sink;   /* for the main thread to announce */
 	char   ev_err[160];
 	char   sink[128];                 /* g_dev, for the main thread to report */
@@ -341,9 +342,13 @@ static int reopen(double at)
 	g_dec = NULL;
 	g_cut = false;
 	snprintf(path, sizeof path, "%s", S.path);
+	S.opening = away && g_first;
+	/* The last file's end is not this one's */
+	if (S.opening) { S.ev_end = 0; S.ev_err[0] = '\0'; }
 	if (away) pthread_mutex_unlock(&S.mu);
 	g_dec = dec_open(path, at, S.speed, S.sound, err, sizeof err);
 	if (away) pthread_mutex_lock(&S.mu);
+	S.opening = false;
 	if (g_cut) {
 		dec_close(g_dec);
 		g_dec = NULL;
@@ -432,7 +437,9 @@ static void handle(const qcmd *q)
 		break;
 	case C_RESUME:
 		if (S.state != ST_PAUSED) break;
-		if (reopen(S.heard)) { S.state = ST_PLAYING; S.ev_state = 1; wake(); }
+		/* Ended by the next command, it plays all the same: that one has its
+		 * turn, and the player opens it again */
+		if (reopen(S.heard) || g_cut) { S.state = ST_PLAYING; S.ev_state = 1; wake(); }
 		break;
 	case C_SEEK:
 		if (S.state == ST_STOPPED) break;
@@ -751,6 +758,9 @@ static void announce(int fd, int all)
 	char a[PATH_MAX_], b[256], c[256];
 
 	pthread_mutex_lock(&S.mu);
+	/* The path is the new file's and the rest is the last one's: whatever
+	 * was said now would be taken for the answer to the PLAY */
+	if (S.opening) { pthread_mutex_unlock(&S.mu); return; }
 	if (S.ev_meta || (all && S.state != ST_STOPPED)) {
 		int i;
 
