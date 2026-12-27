@@ -221,6 +221,19 @@ static bool until(const char *what)
 	return looked(what);
 }
 
+/* Passes until no line of the folder's list has it, 8 s at most: a hold is
+ * let go of once the lists of the other devices are in, whenever that is */
+static bool line_gone(const char *dir, const char *what)
+{
+	unsigned t0 = plat_now_ms();
+
+	if (!strstr(text_of(in(dir, ".stignore")), what)) return true;
+	while (strstr(text_of(in(dir, ".stignore")), what) && plat_now_ms() - t0 < 8000) ticks(40);
+	/* and Syncthing's look after it, for what is said of it */
+	ticks(500);
+	return !strstr(text_of(in(dir, ".stignore")), what);
+}
+
 /* The handheld starts: its first pass starts Syncthing, whose first look is
  * noted before it answers anything */
 static void boot(void)
@@ -347,7 +360,7 @@ static void check_back(void)
 	CHECK(until("LOOK BACK " GBC "/Gold [!].gbc.auto.state"), "its auto state too");
 	ticks(1500);
 	CHECK(!strcmp(text_of(in(saves, "Gold [!].srm")), "gold"), "the other's save is back");
-	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "and nothing of the hold is left");
+	CHECK(line_gone(saves, "Gold"), "and nothing of the hold is left");
 	CHECK(!looked(GOLD_DELETE) && !looked("LOOK DELETE " GBC), "and nothing is said of it");
 	stop();
 
@@ -377,6 +390,16 @@ static bool waited_for(void)
 	return false;
 }
 
+/* Passes until its row says so, or no more, 8 s at most: known once the lists
+ * are in, as in line_gone */
+static bool row_says(bool waits)
+{
+	unsigned t0 = plat_now_ms();
+
+	while (waited_for() != waits && plat_now_ms() - t0 < 8000) ticks(40);
+	return waited_for() == waits;
+}
+
 static void check_away(void)
 {
 	/* The other device is off: held, and nothing said of it. A second end
@@ -388,7 +411,7 @@ static void check_away(void)
 	boot();
 	ticks(1500);
 	CHECK(looked("LOOK HELD Gold [!].srm") && !looked("LOOK BACK") && !looked(GOLD_DELETE), "the other one off: held");
-	CHECK(waited_for(), "and its row says that a save waits for it");
+	CHECK(row_says(true), "and its row says that a save waits for it");
 	stop();
 	boot();
 	ticks(500);
@@ -438,7 +461,7 @@ static void check_nowhere(void)
 	not_written();
 	boot();
 	ticks(1500);
-	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "nobody has it: let go of");
+	CHECK(line_gone(saves, "Gold"), "nobody has it: let go of");
 	play();
 	put(in(saves, "Gold [!].srm"), "new");
 	syncd_game_end(GBC);
@@ -989,7 +1012,7 @@ static void check_psp(void)
 		stop();
 		boot();
 		ticks(1500);
-		CHECK(!strstr(text_of(in(dir, ".stignore")), "SAVEDATA") && psp_older("DATA") == 1,
+		CHECK(line_gone(dir, "SAVEDATA") && psp_older("DATA") == 1,
 		      "come: nothing of the hold is left (%d)", k);
 		stop();
 	}
@@ -1147,8 +1170,9 @@ static void check_three(void)
 			not_written();
 			boot();
 			ticks(1500);
+			if (!SEEN[k].held) line_gone(saves, "Gold");
 			CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold") == !SEEN[k].held, "%s", SEEN[k].what);
-			CHECK(waited_for() == SEEN[k].held, "its row says so (%s)", SEEN[k].what);
+			CHECK(row_says(SEEN[k].held), "its row says so (%s)", SEEN[k].what);
 			CHECK(!looked(GOLD_DELETE), "and nothing is said of it (%s)", SEEN[k].what);
 			stop();
 		}
@@ -1162,7 +1186,7 @@ static void check_three(void)
 	not_written();
 	boot();
 	ticks(1500);
-	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "every one's list in, and nobody has it: let go of");
+	CHECK(line_gone(saves, "Gold"), "every one's list in, and nobody has it: let go of");
 	stop();
 	/* Taken out by the player, with no start and no game after it: the one of
 	 * two that was off, then the only one */
@@ -1178,7 +1202,7 @@ static void check_three(void)
 		CHECK(strstr(text_of(in(saves, ".stignore")), "Gold"), "one is off: held (%d)", k);
 		syncd_device_remove(k ? OTHER : THIRD);
 		ticks(2500);
-		CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "that one taken out: let go of (%d)", k);
+		CHECK(line_gone(saves, "Gold"), "that one taken out: let go of (%d)", k);
 		stop();
 	}
 	third = 0;
