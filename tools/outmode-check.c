@@ -57,6 +57,52 @@ static void picks(void)
 	ok(outmode_pick(NULL, 0) == -1, "an empty list: none");
 }
 
+/* The panel of an R36S clone, its modes as its device tree lists them: the one
+ * marked is 60.6 Hz, over a TV's cap, and it is driven at that one */
+#define CLONE_TREE "plastron/buildroot/board/r36s/dts/rk3326-gameconsole-eeclone.dts"
+
+static void clone_panel(void)
+{
+	outmode m[32];
+	char line[256];
+	int n = 0, marked = -1, inside = 0;
+	FILE *f = fopen(CLONE_TREE, "r");
+
+	while (f && fgets(line, sizeof line, f) && n < N(m)) {
+		int clock, h[4], v[4], ht, vt;
+		const char *at = strstr(line, "\"M clock=");
+
+		if (!at || sscanf(at, "\"M clock=%d horizontal=%d,%d,%d,%d vertical=%d,%d,%d,%d", &clock,
+		                  &h[0], &h[1], &h[2], &h[3], &v[0], &v[1], &v[2], &v[3]) != 9) continue;
+		ht = h[0] + h[1] + h[2] + h[3];
+		vt = v[0] + v[1] + v[2] + v[3];
+		if (strstr(at, "default=1")) marked = n;
+		/* drm_mode_vrefresh: to the nearest */
+		m[n] = (outmode){ h[0], v[0], (int)((clock * 1000L + (long)ht * vt / 2) / ((long)ht * vt)),
+		                  marked == n, false };
+		if (outmode_inside(&m[n])) inside++;
+		n++;
+	}
+	if (f) fclose(f);
+	ok(n >= 2 && marked >= 0, "the clone panel's modes read from its tree, one of them marked");
+	if (n < 2 || marked < 0) return;
+	ok(m[marked].hz == 61 && inside > 0, "the marked one is over a TV's cap, and others are inside it");
+	ok(outmode_pick(m, n) != marked, "so a TV's rule would drive the panel at another mode");
+	ok(outmode_drive(m, n, false) == marked, "a panel is driven at its marked mode");
+}
+
+/* What is connected decides the rule */
+static void drives(void)
+{
+	outmode uhd[] = { { 3840, 2160, 30, true, false }, { 1920, 1080, 60, false, false } };
+	outmode none[] = { { 480, 640, 61, false, false }, { 480, 640, 60, false, false } };
+
+	ok(outmode_drive(uhd, N(uhd), true) == 1, "a TV: the mode inside the cap");
+	ok(outmode_drive(uhd, N(uhd), false) == 0, "a panel: the preferred mode, over the cap too");
+	ok(outmode_drive(none, N(none), false) == 0, "a panel with none marked: its first");
+	ok(outmode_drive(NULL, 0, false) == -1, "an empty list: none");
+}
+
 static void uevents(void)
 {
 	static const char hot[] = "change@/devices/platform/soc/6000000.hdmi/drm/card1\0ACTION=change\0"
@@ -199,6 +245,8 @@ int main(void)
 {
 	puts("outmode: the mode a display is driven at");
 	picks();
+	drives();
+	clone_panel();
 	puts("rg35xxsp hdmi: the kernel's hotplug");
 	uevents();
 	puts("rg35xxsp hdmi: the connectors in sysfs");

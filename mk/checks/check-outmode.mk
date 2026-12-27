@@ -1,11 +1,13 @@
 CHECKS += check-outmode
 #| the mode a display is driven at (src/outmode.h), as the launcher and Diatom both ask for it: a
-#| panel's one mode, a TV's preferred one up to 1920x1080 at 60 Hz, the biggest inside that for a
+#| panel's preferred mode whatever its rate (an R36S clone's, read from its device tree), a TV's preferred one up to 1920x1080 at 60 Hz, the biggest inside that for a
 #| 4K or a 120 Hz set, never an interlaced one; and the RG35XX SP's HDMI port
 #| (src/device/rg35xxsp_hdmi.c): the kernel's DRM hotplug told from every other uevent, and the
 #| port's connector and the panel's found and read in a stub /sys/class/drm; the full-raster still read in SDL software mode (skipped without SDL2); the SP still is published only after capture and restoration, and atomic writer failures leave no new still
 check-outmode: build-native/outmode-check build-native/rg35xxsp-still-write-check
 	@./build-native/outmode-check
+	@grep -q 'outmode_drive(m, n, conn->connector_type == DRM_MODE_CONNECTOR_HDMIA)' diatom/port/pixel2.c || \
+		{ echo "check-outmode: Diatom does not ask whether a TV is connected (diatom/port/pixel2.c)"; exit 1; }
 	@python3 tools/hdmi-route-check.py
 	@./build-native/rg35xxsp-still-write-check
 	@if pkg-config --exists sdl2 2>/dev/null; then \

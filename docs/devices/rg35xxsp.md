@@ -210,6 +210,16 @@ is the TV's preferred one up to 1920x1080 at 60 Hz (`src/outmode.h`, the same
 rule on the DRM connector's modes in both programs), and the launcher's
 4:3 canvas goes in its middle.
 
+Where the panel or its light does not take what a plug asks, the port is forced
+off and the panel is on again (`device_display panel`); the next start of the
+launcher looks at the port again.
+
+Two things to know. A change of display starts the launcher again, so a File
+Transfer or a download that runs then ends, and is started again by hand. And
+nothing looks at the port while a port of a game runs: a TV unplugged then
+leaves the panel off until that game ends, and MENU + START held for a second
+ends it.
+
 Sound stays on the speaker: nothing opens the HDMI sound card yet.
 
 ### The face buttons' codes

@@ -2196,7 +2196,9 @@ while : ; do
 	# before every start, and replace a resident on the previous output.
 	old_route=$DISPLAY_ROUTE
 	display_ok=1
-	device_display || display_ok=0
+	# One that will not settle: the handheld's own panel, and only with
+	# neither does this boot end
+	device_display || device_display panel || display_ok=0
 	if [ "$display_ok" = 1 ] && { [ "$old_route" != "$DISPLAY_ROUTE" ] || [ "$display_restart" = 1 ]; }; then
 		resident_stop
 		start_resident

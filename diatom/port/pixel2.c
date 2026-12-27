@@ -2181,7 +2181,8 @@ static bool kms_find(void)
 
 	g_connector_id = conn->connector_id;
 	/* The mode by src/outmode.h's rule, which the launcher's SDL follows too,
-	 * so a handover between them is no modeset */
+	 * so a handover between them is no modeset: a panel's preferred one, and
+	 * on a TV the one inside its cap. This file is every such handheld's */
 	{
 		outmode m[64];
 		const int n = conn->count_modes < 64 ? conn->count_modes : 64;
@@ -2191,7 +2192,7 @@ static bool kms_find(void)
 			                  (int)conn->modes[i].vrefresh,
 			                  (conn->modes[i].type & DRM_MODE_TYPE_PREFERRED) != 0,
 			                  (conn->modes[i].flags & DRM_MODE_FLAG_INTERLACE) != 0 };
-		g_mode = conn->modes[outmode_pick(m, n)];
+		g_mode = conn->modes[outmode_drive(m, n, conn->connector_type == DRM_MODE_CONNECTOR_HDMIA)];
 	}
 
 	enc = drmModeGetEncoder(g_drm_fd, conn->encoder_id ? conn->encoder_id : conn->encoders[0]);

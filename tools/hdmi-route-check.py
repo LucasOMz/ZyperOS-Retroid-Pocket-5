@@ -24,6 +24,7 @@ def main():
             '/sys/class/drm': str(root / 'drm'),
             '/sys/class/backlight/backlight/bl_power': str(light),
             'echo detect > "$hdmi/status"': ':',
+            'echo off > "$hdmi/status"': 'echo disconnected > "$hdmi/status"',
             'echo "$want" > "$panel/status"': (
                 'printf "%s\\n" "$(if [ "$want" = on ]; then echo connected; '
                 'else echo disconnected; fi)" > "$panel/status"'),
@@ -53,7 +54,7 @@ def main():
             ('unknown status', 'unknown', '1024x768\n', 'disconnected', 'on'),
         ]
         def check(name, status, mode, old, expected, initial_light=None,
-                  write='normal', success=True, light_missing=False):
+                  write='normal', success=True, light_missing=False, ask='', dark=False):
             nonlocal fails
             (hdmi / 'status').write_text(status + '\n')
             (panel / 'status').write_text(old + '\n')
@@ -67,21 +68,24 @@ def main():
             else:
                 modes.write_text(mode)
             cmd = ['sh', '-c', '. "$1"; LOG="$2"; BL_WRITE="$3"; '
-                   'DISPLAY_ROUTE=previous; device_display; rc=$?; '
+                   'DISPLAY_ROUTE=previous; device_display $4; rc=$?; '
                    'printf "%s" "$DISPLAY_ROUTE"; exit "$rc"',
-                   'sh', str(script), str(root / 'log'), write]
+                   'sh', str(script), str(root / 'log'), write, ask]
             result = subprocess.run(cmd, capture_output=True, text=True)
             want_panel = 'connected' if expected == 'on' else 'disconnected'
             want_light = ('0' if expected == 'on' else '4') if success else initial
             if not success and write == 'empty':
                 want_light = ''
             actual_light = light.read_text().strip() if light.exists() else None
-            if light_missing:
-                want_light = None
+            if dark:
+                want_light = initial
+            if light_missing:   # sysfs makes no file for a write, this folder does
+                want_light = actual_light if ask else None
             want_route = expected if success else 'previous'
             ok = ((result.returncode == 0) == success
                   and result.stdout == want_route
                   and (panel / 'status').read_text().strip() == want_panel
+                  and (ask != 'panel' or (hdmi / 'status').read_text().strip() == 'disconnected')
                   and actual_light == want_light)
             print(f'  {"ok" if ok else "FAIL"} {name}: rc={result.returncode}, '
                   f'route={result.stdout or "(none)"}, light={actual_light!r}; '
@@ -113,6 +117,18 @@ def main():
               'connected', 'on', initial_light='4', write='empty', success=False)
         check('no readable light state', 'disconnected', None,
               'connected', 'on', light_missing=True, success=False)
+        # The way back where a plug could not be settled: the TV left out, the
+        # panel on, its light asked for and no reason to end
+        check('back to the panel, the TV still there', 'connected', '1024x768\n',
+              'disconnected', 'on', ask='panel')
+        check('back to the panel, its light not written', 'connected', '1024x768\n',
+              'disconnected', 'on', write='fail', ask='panel', dark=True)
+        check('back to the panel, no light to read', 'connected', '1024x768\n',
+              'disconnected', 'on', light_missing=True, ask='panel')
+        loop = (ROOT / 'sd/zyperos/launch.sh').read_text()
+        if 'device_display || device_display panel || display_ok=0' not in loop:
+            print('  FAIL launch.sh goes back to the panel before it ends the boot')
+            fails += 1
         return int(fails != 0)
 
 if __name__ == '__main__':

@@ -102,6 +102,12 @@ device_radios() { [ "$WIFI" = 1 ] && radios_after_splash; }
 # the TV with the panel forced off, or the panel. The panel has no hotplug
 # pin: once forced off, "detect" leaves it disconnected, and "on" is what
 # gives it back. Its light goes with it.
+#
+# "device_display panel" is the way back where that could not be settled
+# (launch.sh): the port forced off, so that neither program finds the TV, and
+# the panel on. Its light is only asked for: a panel that may be dark is less
+# bad than a handheld that turns itself off. The next start looks at the port
+# again.
 BL_POWER=/sys/class/backlight/backlight/bl_power
 device_display() {
 	local c hdmi= card panel= st= was= mode= want=on light=0 power=
@@ -116,7 +122,10 @@ device_display() {
 		[ -e "$c/status" ] && { panel=$c; break; }
 	done
 	[ -n "$panel" ] || return 0
-	if ! echo detect > "$hdmi/status" 2>> "$LOG" || ! read -r st < "$hdmi/status"; then
+	if [ "$1" = panel ]; then
+		echo off > "$hdmi/status" 2>> "$LOG" || return 1
+		st="left out"
+	elif ! echo detect > "$hdmi/status" 2>> "$LOG" || ! read -r st < "$hdmi/status"; then
 		st=unknown
 	fi
 	read -r was < "$panel/status" || return 1
@@ -148,16 +157,16 @@ device_display() {
 	# The light may be out of step even if the connector is already right.
 	if ! read -r power 2>> "$LOG" < "$BL_POWER"; then
 		echo "display: could not read the panel's light" >> "$LOG"
-		return 1
+		[ "$1" = panel ] || return 1
 	fi
 	if [ "$power" != "$light" ]; then
 		if ! echo "$light" > "$BL_POWER" 2>> "$LOG"; then
 			echo "display: could not set the panel's light ($light)" >> "$LOG"
-			return 1
+			[ "$1" = panel ] || return 1
 		fi
 		if ! read -r power 2>> "$LOG" < "$BL_POWER" || [ "$power" != "$light" ]; then
 			echo "display: the panel's light did not take the requested state ($light)" >> "$LOG"
-			return 1
+			[ "$1" = panel ] || return 1
 		fi
 	fi
 	echo "display: HDMI $st, the panel ${panel##*/} $was" >> "$LOG"
