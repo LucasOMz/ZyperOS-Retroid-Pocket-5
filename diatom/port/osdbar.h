@@ -274,6 +274,11 @@ void osdbar_square(bool square);
  * painted, on the thread that draws */
 unsigned osdbar_gen(void);
 
+/* The color of the boost's parts in a tile under the cursor, where they lie
+ * on the accent: the theme's warning, and the light theme's surface, in both
+ * themes, where the accent is of the warning's own family (Red, Orange and
+ * Pink), on which it would be lost. Off the accent the boost is the warning. */
+ds_rgb osdbar_boost_on(const ds_theme *th);
 
 /* Draws the bar into px, w x h from osdbar_size, `stride` pixels a row,
  * clearing what is there. `theme` is DS_LIGHT or DS_DARK (src/design.h);

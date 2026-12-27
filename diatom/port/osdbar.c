@@ -237,6 +237,47 @@ unsigned osdbar_gen(void)
 	return colors_gen * 2 + (atomic_load(&square_on) ? 1 : 0);
 }
 
+/* A color's hue and how much of one it has, in OKLab */
+static void hue_of(ds_rgb c, float *hue, float *chroma)
+{
+	const uint8_t v[3] = { c.r, c.g, c.b };
+	float k[3], l, m, s, a, b;
+	int i;
+
+	for (i = 0; i < 3; i++) {
+		const float x = v[i] / 255.0f;
+
+		k[i] = x <= 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
+	}
+	l = cbrtf(0.4122214708f * k[0] + 0.5363325363f * k[1] + 0.0514459929f * k[2]);
+	m = cbrtf(0.2119034982f * k[0] + 0.6806995451f * k[1] + 0.1073969566f * k[2]);
+	s = cbrtf(0.0883024619f * k[0] + 0.2817188376f * k[1] + 0.6299787005f * k[2]);
+	a = 1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s;
+	b = 0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s;
+	*hue = atan2f(b, a);
+	*chroma = sqrtf(a * a + b * b);
+}
+
+/* The warning is a brick red. An accent within this angle of its hue is of its
+ * family: Red, Orange and Pink are, in both themes and every tone, and the
+ * nearest of the rest, Yellow, is not (tools/osdbar-check.c has them all).
+ * Silver has no hue to speak of. */
+#define FAMILY_HUE 0.87f   /* 50 degrees */
+#define FAMILY_CHROMA 0.04f
+
+ds_rgb osdbar_boost_on(const ds_theme *th)
+{
+	const float pi = 3.14159265f;
+	float hf, cf, hw, cw, d;
+
+	hue_of(th->accent, &hf, &cf);
+	hue_of(th->warning, &hw, &cw);
+	d = fabsf(hf - hw);
+	if (d > pi) d = 2 * pi - d;
+	if (cf < FAMILY_CHROMA || d > FAMILY_HUE) return th->warning;
+	return DS_THEME[DS_LIGHT].surface;
+}
+
 /* The kinds the volume's and brightness's boost is for: the levels */
 static bool is_level(int kind) { return kind == OSDBAR_VOLUME || kind == OSDBAR_BRIGHT; }
 
@@ -671,7 +712,7 @@ void osdbar_render_tile(uint32_t *px, int w, int h, int stride, float scale,
 	if (!rows || w < 1 || h < 1) return;
 	on = ink ? *ink : L.kind == OSDBAR_BRIGHT ? th->light : th->accent_ink;
 	off = ink ? *ink : th->track;
-	warn = th->warning;
+	warn = ink ? osdbar_boost_on(th) : th->warning;
 	/* the mark, then the boost's own part over it in the warning color, as
 	 * the pill has it */
 	tile_sprite(&t, rows, p, (h - mark) / 2, on);

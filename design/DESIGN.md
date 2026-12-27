@@ -2489,7 +2489,13 @@ launcher's own (tools/pkkeys.h's pk_buzz_pct; `check-pkkeys`). The opening fills
 and a key still held stops there: each further cell is a press. Each cell is
 a little taller than the one before, 16 to 28 units, so the boost reads by
 its shape too, with any accent (a Red, Orange or Pink accent's ink is near
-**warning**) and to a color-blind player. A cell fills from its left in
+**warning**) and to a color-blind player. **Under the cursor of Quick
+Settings** the bar lies on the accent itself, and with these three what it
+draws in **warning** would be lost there: it is in the light theme's
+**surface**, in both themes, for the volume and the brightness. The other
+seven accents, and every bar that lies on **surface**, the keys' own in all
+ten, keep **warning** (`osdbar_boost_on`; `check-osdbar` reads it in every
+accent, tone and theme). A cell fills from its left in
 **quick** and empties in **exit**; a press on a full boost pushes the end 6
 units out and back (**press**, then **exit**). The boost's parts of the mark
 are in **warning** too, so the mark keeps its color: a fourth wave, and

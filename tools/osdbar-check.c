@@ -11,7 +11,8 @@
  * frame; a fade step, which only converts the bar painted before it, the
  * same pixels as the bar painted fresh, and any other change painted again;
  * and its life, in and held and out, at the moments the hosts ask about.
- * And with Corners: Square the pill's own ends (square_ends).
+ * And with Corners: Square the pill's own ends (square_ends), and the color
+ * of its boost in each accent, tone and theme (boost_colors).
  * And the holds that fill the same pill (holds): SELECT's as MENU, with
  * MENU's key on its left as a mark or a word, and Hold to Unlock's, with an
  * open padlock, their segments over the hold's twentieths; and the motor's
@@ -23,6 +24,7 @@
  * Links src/osdbar.c and NOT SDL. */
 #include "../src/design.h"
 #include "../src/boost.h"
+#include "../src/look.h"
 #include "../src/osdbar.h"
 #include "../src/osdbar_marks.h"
 
@@ -1013,6 +1015,60 @@ static void square_ends(int theme, float scale)
 	ck(first && !memcmp(px, was, (size_t)w * h * sizeof *px), what);
 }
 
+/* The filled cells of an open boost, in the keys' bar and in a tile, off the
+ * cursor and on it, in every accent, tone and theme: the warning, but on the
+ * cursor's accent where that is of the warning's family */
+static bool drawn_with(const uint32_t *px, int n, ds_rgb c)
+{
+	int i, got = 0;
+
+	for (i = 0; i < n; i++) got += is_rgb(px[i], c);
+	return got > 40;
+}
+
+static void boost_colors(void)
+{
+	static uint32_t px[OSDBAR_W * OSDBAR_H];
+	static const int KIND[] = { OSDBAR_VOLUME, OSDBAR_BRIGHT };
+	enum { ACC_PINK = 5, ACC_RED = 6, ACC_ORANGE = 7 };
+	char what[200];
+	int t, a, k, j, i, w, h;
+
+	ck(!strcmp(DS_ACCENT_ID[ACC_PINK], "pink") && !strcmp(DS_ACCENT_ID[ACC_RED], "red") &&
+	   !strcmp(DS_ACCENT_ID[ACC_ORANGE], "orange"), "the accents are in the order this check names them in");
+	osdbar_size(1.0f, &w, &h);
+	for (t = 0; t < DS_THEMES; t++)
+		for (a = 0; a < DS_ACCENTS; a++)
+			for (k = 0; k < DS_TONES; k++)
+				for (j = 0; j < 2; j++) {
+					const bool family = a == ACC_PINK || a == ACC_RED || a == ACC_ORANGE;
+					const char *kind = j ? "brightness" : "volume";
+					const int top = j ? 11 : 20;
+					ds_theme th;
+					osdbar_look l;
+
+					look_theme(t, DS_TONE[t][k], DS_ACCENT[a], &th);
+					osdbar_colors(t, &th);
+					osdbar_look_plain(&l, KIND[j], top, top);
+					l.ncells = 6;
+					l.grow = l.morph = l.tick = 1;
+					for (i = 0; i < 4; i++) l.fill[i] = 1;
+					osdbar_render_look(px, w, h, w, 1.0f, t, &l, 1, false);
+					snprintf(what, sizeof what, "%s %s tone %d: the keys' bar's boost is in the warning (%s)",
+					         tag(t), DS_ACCENT_ID[a], k, kind);
+					ck(drawn_with(px, w * h, th.warning), what);
+					osdbar_render_tile(px, 600, 64, 600, 1.0f, t, &l, NULL, true, false);
+					snprintf(what, sizeof what, "%s %s tone %d: so is a tile's off the cursor (%s)", tag(t),
+					         DS_ACCENT_ID[a], k, kind);
+					ck(drawn_with(px, 600 * 64, th.warning), what);
+					osdbar_render_tile(px, 600, 64, 600, 1.0f, t, &l, &th.on_accent, true, false);
+					snprintf(what, sizeof what, "%s %s tone %d: on the cursor's accent it is in %s (%s)", tag(t),
+					         DS_ACCENT_ID[a], k, family ? "the light surface" : "the warning", kind);
+					ck(drawn_with(px, 600 * 64, family ? DS_THEME[DS_LIGHT].surface : th.warning), what);
+				}
+	for (t = 0; t < DS_THEMES; t++) osdbar_colors(t, NULL);
+}
+
 int main(int argc, char **argv)
 {
 	static uint32_t px[OSDBAR_W * OSDBAR_H];
@@ -1106,6 +1162,7 @@ int main(int argc, char **argv)
 		square_ends(t, 0.625f);
 		square_ends(t, 0.9375f);
 	}
+	boost_colors();
 
 	/* Its life */
 	ck(osdbar_envelope(0, 0, &a, &rise) && a == 0 && rise == OSDBAR_RISE,

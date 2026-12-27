@@ -858,10 +858,10 @@ build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastp
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/toast-check.c src/toast.c -lm
 
-build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h FORCE
+build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h src/look.c src/look.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/osdbar-check.c src/osdbar.c -lm
+	      -o $@ tools/osdbar-check.c src/osdbar.c src/look.c -lm
 
 # The shelf's status corner (src/status.c): the battery's low and critical
 # warnings, the signal's steps and wpa_cli signal_poll read for them, and the
