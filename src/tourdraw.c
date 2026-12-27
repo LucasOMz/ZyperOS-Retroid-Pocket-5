@@ -1651,7 +1651,7 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	words(r, UI_F_META, tour_line(t), words_at, LINE_Y, 0, th->text_soft, 1.0f);
 	/* Settings' offer of another button comes in where a note is, in text:
 	 * it is the way on for a unit with no MENU key */
-	if (tour_other_up(t, now)) {
+	if (tour_other_up(t, now) && !t->other_known) {
 		g_op = tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE);
 		lesson_note(r, t, now, tour_note(t, now), words_at, th->text);
 	} else {
@@ -2075,6 +2075,21 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 				rr(r, b.x, b.y, b.w, b.h, b.rad, col(rgb(th->surface), 1.0f));
 			}
 			ring(r, b.x, b.y, b.w, b.h, b.rad, DS_FRAME, col(rgb(th->edge), 1.0f));
+		} else if (t->step == TOUR_SAVER && hk && hk->saver) {
+			const SDL_Rect at = { (int)lroundf(b.x + g_ox), (int)lroundf(b.y + g_oy), (int)b.w, (int)b.h };
+
+			hk->saver(r, i, &at);
+			/* It comes in with the rest: the ground over it, going */
+			if (g_op < 1.0f) {
+				const ds_rgb g = th->ground;
+
+				SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+				SDL_SetRenderDrawColor(r, g.r, g.g, g.b, (Uint8)lroundf(255.0f * (1.0f - clampf(g_op, 0.0f, 1.0f))));
+				SDL_RenderFillRect(r, &at);
+			}
+		} else if (t->step == TOUR_SAVER) {
+			rr(r, b.x, b.y, b.w, b.h, b.rad, col(rgb(th->surface), 1.0f));
+			ring(r, b.x, b.y, b.w, b.h, b.rad, DS_FRAME, col(rgb(th->edge), 1.0f));
 		} else if (t->step == TOUR_SOUNDS) {
 			const bool off = i == n - 1;
 			/* The focused voice's waves ping as it is heard */
@@ -2140,11 +2155,11 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 		g_op = fade_in;
 	}
 
-	const float words_at = words_cx(st->title, st->line, st->note);
+	const float words_at = words_cx(st->title, st->line, tour_choice_note(t));
 
 	words(r, UI_F_TITLE, st->title, words_at, TITLE_Y, 0, th->text, 1.0f);
 	words(r, UI_F_META, st->line, words_at, LINE_Y, 0, th->text_soft, 1.0f);
-	lesson_note(r, t, now, st->note, words_at, th->text_dim);
+	lesson_note(r, t, now, tour_choice_note(t), words_at, th->text_dim);
 	step_corner(r, t, now, hk);
 }
 

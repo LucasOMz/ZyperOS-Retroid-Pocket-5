@@ -7,6 +7,7 @@
 #include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "platform.h"
+#include "posename.h"
 #include "fileio.h"
 #include "hotspot.h"
 #include "ingame_screen.h"
@@ -304,7 +305,7 @@ static void view_shot(link_view *v)
 	memset(v, 0, sizeof *v);
 	v->medium = LINK_WIFI;
 	v->self = self;
-	v->code = "4821";
+	v->code = pose_code("4821");
 	v->peer = v->joining = hosts[0];
 	switch (g_shot_link_kind) {
 	case LINK_SHOT_STARTING: v->st = LINK_HOST_STARTING; break;
@@ -494,6 +495,7 @@ void link_panel(app *a, const char *heading, const menu_row *rows, int n, int se
 	for (i = 0; i < LINKPANEL_LINES; i++) p.lines[i] = rows[1 + i].label;
 	p.dots = rows[4].label != NULL;
 	p.code = rows[5].label;
+	p.secret = rows[5].live;
 	if (p.code && !strncmp(p.code, LINKPANEL_QR_MARK, 2)) {
 		p.qr = p.code + 2;
 		p.code = NULL;

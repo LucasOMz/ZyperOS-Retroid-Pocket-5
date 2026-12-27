@@ -31,6 +31,7 @@
 #include "logcap.h"
 #include "cheevos.h"
 #include "clock.h"
+#include "clock_saver.h"
 #include "config.h"
 #include "ctl.h"
 #include "ctl_channel.h"
@@ -43,6 +44,7 @@
 #include "gamedel_screen.h"
 #include "gamern_screen.h"
 #include "storage_screen.h"
+#include "album_screen.h"
 #include "media_screen.h"
 #include "menu_panel.h"
 #include "confirmq.h"
@@ -57,6 +59,12 @@
 #include "stats.h"
 #include "sort.h"
 #include "sync_screen.h"
+#include "immich_screen.h"
+#include "immichd.h"
+#include "immichpics.h"
+#include "shareview_screen.h"
+#include "shareidle.h"  /* SCREENSHARE_ALONE_MS, for game_idle_tell */
+#include "sharepanel.h"
 #include "syncd.h"
 #include "coverflow.h"
 #include "library.h"
@@ -109,6 +117,7 @@
 #include "notice.h"
 #include "randgame.h"
 #include "saver.h"
+#include "saver_pick.h"
 #include "osdbar.h"
 #include "rafetch.h"
 #include "hometoast.h"
@@ -131,6 +140,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -143,6 +153,8 @@
 #include "mp4art.h"
 #include "mp4lib.h"
 #include "sgdb.h"
+#include "posename.h"
+#include "private.h"
 #include "snaps.h"
 #include "snapshelf.h"
 #include "snapview.h"
@@ -194,26 +206,33 @@
 #include "app.h"
 #include "card2.h"
 #include "card2_shelf.h"
+#include "card2grey.h"
 #include "card2io.h"
 #include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"
 #include "eq.h"         /* eq_share_cut: your PICO-8 quiet while MP4 plays */
 #include "bt_screen.h"
+#include "corner.h"
 #include "panel.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portclosed.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
 #include "raqueue.h"
 #include "shelfbuild.h"
 #include "shelfdir.h"
+#include "record.h"
 #include "shots_screen.h"
 #include "esmedia.h"
 #include "gamern.h"
 #include "stats_screen.h"
 #include "ingame_screen.h"
 #include "stickcal_screen.h"
+#include "recsign.h"
+#include "sysrec_screen.h"
+#include "capjoin.h"
 #include "sysmenu_screen.h"
 #include "launch_screen.h"
 #include "saver_screen.h"
@@ -226,6 +245,8 @@
 #include "devmode_screen.h"
 #include "signin_screen.h"
 #include "about_screen.h"
+#include "album_read.h"
+#include "albummend.h"
 #include "usbdrive_screen.h"
 #include "xfer_screen.h"
 #include "rmtree.h"
@@ -294,10 +315,10 @@ static void t_mark(const char *what)
 }
 
 /* Work that can wait (src/latework.h): the one beat for it. The main thread
- * moves it, at the first frame, at a game's start and end, and in each pass
- * of a game's loop; any thread asks. `since` is put before `game` and `drawn`
- * and read after them, so nobody sees the first frame or a game's end with
- * the time before it. */
+ * moves it, at the first frame, at a game's start and end, in each pass of a
+ * game's loop and at a recording's start and end; any thread asks. `since` is
+ * put before `game`, `held` and `drawn` and read after them, so nobody sees
+ * the first frame, or a game's or a recording's end, with the time before it. */
 #define LATE_HOOK "/run/zyperos-late"
 static latework g_late;
 /* The wait, ten seconds; a check on the host names a shorter one in
@@ -310,6 +331,7 @@ static latework late_get(void)
 
 	l.drawn = __atomic_load_n(&g_late.drawn, __ATOMIC_SEQ_CST);
 	l.game = __atomic_load_n(&g_late.game, __ATOMIC_SEQ_CST);
+	l.held = __atomic_load_n(&g_late.held, __ATOMIC_SEQ_CST);
 	l.since = __atomic_load_n(&g_late.since, __ATOMIC_SEQ_CST);
 	return l;
 }
@@ -317,6 +339,7 @@ static void late_put(const latework *l)
 {
 	__atomic_store_n(&g_late.since, l->since, __ATOMIC_SEQ_CST);
 	__atomic_store_n(&g_late.game, l->game, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.held, l->held, __ATOMIC_SEQ_CST);
 	__atomic_store_n(&g_late.drawn, l->drawn, __ATOMIC_SEQ_CST);
 }
 static void late_work_first_frame(void)
@@ -354,6 +377,29 @@ static void late_work_game(void)
 
 	latework_game(&l, plat_now_ms());
 	late_put(&l);
+}
+/* The one place that says whether Immich's backup waits; `rec`: the screen is
+ * recorded. Said as often as wanted, and Immich acts on a change alone */
+static void backup_look(bool rec)
+{
+	immichd_stand_back(latework_backup_waits(rec, screenshare_watched()));
+}
+/* ...and the one that moves `held`, by whether a recording runs */
+void late_work_recorded(void)
+{
+	const bool rec = sysrec_runs();
+	latework l = late_get();
+
+	backup_look(rec);
+	if (l.held == rec) return;
+	latework_hold(&l, rec, plat_now_ms());
+	late_put(&l);
+}
+/* Each pass of the launcher's screens and of a game: who watches may have
+ * changed. The recording is as late_work_recorded last had it */
+static void late_work_look(void)
+{
+	backup_look(late_get().held);
 }
 bool late_work_may(void)
 {
@@ -1546,26 +1592,10 @@ static bool recents_screen_paths(app *a, int o, const game_entry *g, char *frame
 
 /* A card made from a picture of play with the game's cover small in its
  * corner (src/screencard.h), for entry `g` of shelf `s` (system `o`):
- * Recents' Last Screen, and every shot on the Screenshots shelf (DESIGN.md
- * 11.68: the shot, and its game's cover as SHOTS_CARD_COVER says). False
- * for a card of another kind. */
+ * Recents' Last Screen. False for a card of another kind. */
 static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *frame, size_t fn,
                               char *cover, size_t cn)
 {
-	if (shots_shelf(a, s)) {
-		struct stat sb;
-
-		/* The game's own cover by its name (a shot's file is its
-		 * picture's, so EmulationStation's, by the game's file, is not
-		 * looked for) */
-		shots_png(g, frame, fn);
-		cover[0] = '\0';
-		if (SHOTS_CARD_COVER) {
-			box_art_path(P_ROMS, game_folder(&a->sys.systems[o], g), g->name, cover, cn);
-			if (stat(cover, &sb) != 0 || sb.st_size <= 0) cover[0] = '\0';
-		}
-		return true;
-	}
 	return g_recents_screen && s == shelf_recents_at(a) && recents_screen_paths(a, o, g, frame, fn, cover, cn);
 }
 
@@ -1703,8 +1733,8 @@ void sort_shelf(app *a, int sys)
 
 	v->nfav = 0;
 	if (is_mp4(&a->sys.systems[sys])) { mp4_order_view(v); return; }
-	/* Screenshots' three, each game's newest first (src/shots_screen.h) */
-	if (shots_shelf(a, sys)) { shots_sort(a, sys); return; }
+	/* Album's group is no shelf to put in order: its page has its own (src/album_screen.h) */
+	if (shots_shelf(a, sys)) return;
 	/* The added times this order reads, each game's from its own system's
 	 * folder (Favorites' from its owner's), where the scan left them unknown */
 	if (sort_needs_added(v->sort))
@@ -1767,7 +1797,7 @@ void sort_shelf(app *a, int sys)
 
 /* Favorites First (DESIGN.md 11.70) is a console shelf's: Favorites is
  * all favorites, Recents goes by when, a collection by its list, and MP4's
- * albums and Screenshots' shots are no games to favorite */
+ * albums and Album's group are no games to favorite */
 bool fav_first_offered(app *a, int sys)
 {
 	return sys >= 0 && sys < a->sys.count && !is_mp4(&a->sys.systems[sys]) &&
@@ -2056,6 +2086,15 @@ static void video_write(const char *track, const char *value)
 	db_set_str(db_dev(), key, value);
 }
 
+/* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
+ * video's and a book's place let go of what they remember, where the next
+ * film started wrote the deleted film's place back */
+void mp4_places_forget(void)
+{
+	g_vk = (vidplace){ 0 };
+	g_bk.al = -1;
+}
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
@@ -2118,6 +2157,9 @@ static void resume_keep(bool now, bool ran_out)
 	char v[MP4RESUME_PATH + 64];
 
 	if (ran_out) { resume_clear(); return; }
+	/* A track asked for and not opened yet, or one of a row of files that
+	 * will not open, is not what plays: the row stays the last file that did */
+	if (!mp4c_named()) return;
 	if (!mp4resume_due(&g_rs, heard, playing, track, at, now)) return;
 	if (g_rs_queue == MR_LIST && g_rs_list_new) resume_list_keep();
 	snprintf(r.track, sizeof r.track, "%s", track);
@@ -2129,8 +2171,13 @@ void book_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
 	const char *track;
-	bool ran_out = mp4c_take_ran_out();
+	bool ran_out;
 	int al;
+
+	/* A recording in Album's viewer: no place of it is kept, and MP4's own
+	 * was written before it began */
+	if (mp4c_aside_on()) return;
+	ran_out = mp4c_take_ran_out();
 
 	video_keep(now);
 	resume_keep(now, ran_out);
@@ -2140,6 +2187,10 @@ void book_keep(bool now)
 	if (al < 0 || !g_mp4.albums[al].book) { g_bk.al = -1; return; }
 	if (ran_out) { book_finish(al); g_bk.al = -1; return; }
 	if (mn->state != MU_PLAYING && mn->state != MU_PAUSED) return;
+	/* The place is of a file the daemon plays. The queue moves on from a
+	 * file that will not open before any answer comes, and the book's place
+	 * was written at the start of each file it passed, up to seven files on. */
+	if (!mp4c_named()) return;
 	if (now || al != g_bk.al || mn->index != g_bk.index || mn->state != g_bk.st ||
 	    fabs(mn->at - g_bk.at) >= 30) {
 		book_write(al, track, mn->at);
@@ -2410,9 +2461,21 @@ static void mp4_setup(bool shot, bool route, const char *mode)
  * ends for the program (launch_port), as the in-game menu over it closes
  * with MP4 opened, and as the follower beside it ends; with no queue, a
  * file of no tracks, which still says MP4 is kept over this program. */
+/* The clock the file's Sleep Timer is on: one every process of this start
+ * of the handheld reads alike, and the one plat_now_ms counts on, so a
+ * timer is due at the same moment whichever process has it */
+static long long hand_clock_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 bool mp4_hand_save(void)
 {
 	mp4hand h;
+	long long left;
 	bool ok;
 
 	if (!mp4c_hand_out(&h)) {
@@ -2421,10 +2484,13 @@ bool mp4_hand_save(void)
 		snprintf(h.root, sizeof h.root, "%s", P_CARD);
 	}
 	h.all = g_rs_queue == MR_ALL;
+	/* The Sleep Timer with it: the music it is to pause plays on */
+	music_sleep_out(&h.sleep, &left);
+	h.sleep_due = slp_minutes((slp_kind)h.sleep) ? hand_clock_ms() + left : 0;
 	ok = mp4hand_write(plat_flag(MP4HAND_PATH), &h);
-	fprintf(stderr, "mp4: %s %d track%s, %s, at %d\n", ok ? "handed over" : "could not hand over",
+	fprintf(stderr, "mp4: %s %d track%s, %s, at %d%s\n", ok ? "handed over" : "could not hand over",
 	        h.n, h.n == 1 ? "" : "s", h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return ok;
 }
@@ -2503,10 +2569,13 @@ bool mp4_hand_take(void)
 	 * a list (mp4_play), kept by its songs again from here */
 	g_rs_queue = h.all ? MR_ALL : h.names_each && !h.book && !h.videos ? MR_LIST : MR_ALBUM;
 	g_rs_list_new = g_rs_queue == MR_LIST;
+	/* The Sleep Timer as the file's writer had it: what a timed one has
+	 * left, on this process's clock from here */
+	music_sleep_in(h.sleep, h.sleep_due - hand_clock_ms());
 	any = h.n > 0;
-	fprintf(stderr, "mp4: took over %d track%s, %s, at %d\n", h.n, h.n == 1 ? "" : "s",
+	fprintf(stderr, "mp4: took over %d track%s, %s, at %d%s\n", h.n, h.n == 1 ? "" : "s",
 	        h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return any;
 }
@@ -2586,11 +2655,7 @@ static const char *slot_name(int slot)
  * PSP game's, a PlayStation classic's), whose states would all be one. */
 static const char *persist_base(app *a, int s, const game_entry *g)
 {
-	const char *base = strrchr(g->file, '/');
-
-	if (base && (lib_shelf_hooked(a->sys.systems[s].exts) || !strcasecmp(base + 1, "EBOOT.PBP")))
-		return g->name;
-	return base ? base + 1 : g->file;
+	return lib_state_base(g->file, g->name, lib_shelf_hooked(a->sys.systems[s].exts));
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
@@ -2908,7 +2973,8 @@ void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card)
 	ui_card_order_game(card, sc->tag, art, frames);
 }
 
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now)
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now)
 {
 	const system_cfg *sc = &a->sys.systems[o];
 	const char *roms = game_roms_root(sc, g), *folder = game_folder(sc, g);
@@ -2916,13 +2982,13 @@ bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Su
 
 	*now = NULL;
 	if (own_cover_path(a, o, g, theme_index(), art, sizeof art)) {
-		if (texload_want_art(sys, idx, art, NULL, theme_index())) return true;
+		if (texload_want_tile(sys, idx, art, NULL, theme_index(), t)) return true;
 		if (!g_loads_held) *now = load_surface(art);
 		return false;
 	}
 	box_art_path(roms, folder, g->name, art, sizeof art);
 	es_cover_key(roms, folder, g, es, sizeof es);
-	if (texload_want(sys, idx, art, es)) return true;
+	if (texload_want_tile(sys, idx, art, es, theme_index(), t)) return true;
 	if (g_loads_held) return true;
 	*now = load_surface(art);
 	if (!*now && es_cover_late(es + 1, es, sizeof es)) *now = load_surface(es);
@@ -2976,12 +3042,12 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 		}
 	} else if (game_card_wanted(v, i) &&
 	           screen_card_paths(a, s, o, sv_game(v, i), pm, sizeof pm, pmc, sizeof pmc)) {
-		/* Recents' Last Screen (DESIGN.md 11.48), and a shot (11.68):
-		 * made on a worker, art of no theme, so a change of theme keeps
-		 * it; a game with no cover has its generated card small in the
-		 * corner, as its shelf shows it, unless the card has no cover */
+		/* Recents' Last Screen (DESIGN.md 11.48): made on a worker, art of
+		 * no theme, so a change of theme keeps it; a game with no cover
+		 * has its generated card small in the corner, as its shelf shows
+		 * it */
 		ui_card_order card;
-		const ui_card_order *co = shots_shelf(a, s) && !SHOTS_CARD_COVER ? NULL : &card;
+		const ui_card_order *co = &card;
 
 		ui_card_order_set(&card, sv_game(v, i)->title, a->sys.systems[o].accent, false);
 		game_card_order(a, o, sv_game(v, i), &card);
@@ -3059,11 +3125,8 @@ void shelf_put(void *ctx, texload_got *g)
 	int s = g->sys, i = g->idx;
 	sysview *v;
 
-	/* The Screenshots viewer's picture (src/shots_screen.h), asked apart */
-	if (s == SHOTS_VIEW_SYS) {
-		shots_view_put(a, i, surf, g->card);
-		return;
-	}
+	/* Album's own (src/album_screen.h), under a menu over its page */
+	if (album_put(g)) return;
 	/* A row's cover on the Search page (src/search_page.h) */
 	if (s == SEARCH_LOADER_SYS) {
 		search_page_put(i, surf);
@@ -3385,6 +3448,8 @@ void free_shelf_textures(app *a)
 	 * g_np.tex would dangle, and np_cover, which sees it made, would draw it.
 	 * Forgotten, np_cover makes it again on the frame that next draws it. */
 	np_forget();
+	/* And Screensaver Shows' pictures, for the same reason */
+	saver_pick_free();
 	if (g_folder_icon) { SDL_DestroyTexture(g_folder_icon); g_folder_icon = NULL; }
 	for (int i = 0; i < a->sys.count; i++) {
 		for (int k = 0; k < a->view[i].list.count; k++)
@@ -3446,12 +3511,20 @@ void auto_off_save(int seconds)
  * shelf before the video snaps play, 0 for never. Stepped round on Auto Off's
  * ladder (saver_step); a minute to start with. */
 int g_saver_s = SAVER_DEFAULT_S;
+saver_shows g_saver_shows;
 
-static int saver_load(void)
+void saver_shows_set(saver_shows s)
 {
-	int v = db_get_int(db_dev(), "saver", -1);
+	g_saver_shows = s;
+	db_set_int(db_dev(), "saver.shows", (int)s);
+}
 
-	return v >= 0 ? v : SAVER_DEFAULT_S;
+void saver_load(void)
+{
+	const int s = db_get_int(db_dev(), "saver", -1), shows = db_get_int(db_dev(), "saver.shows", SAVER_SHOWS_CLOCK);
+
+	g_saver_s = s >= 0 ? s : SAVER_DEFAULT_S;
+	g_saver_shows = (unsigned)shows < SAVER_SHOWS ? (saver_shows)shows : SAVER_SHOWS_CLOCK;
 }
 
 void saver_save(int seconds)
@@ -3643,19 +3716,38 @@ ra_hash_kind g_game_no_hash;
  * goes. See on_charger, which lives beside battery_level. */
 int  g_idle_secs;         /* the Auto Off setting, 0 off */
 static int  g_idle_ms;    /* the time last sent with SETIDLE, 0 for none */
+static bool g_idle_share; /* and that it was a share's hour, not Auto Off's */
 static unsigned g_alone_end; /* when Auto Off is due, its line up; 0 for none */
 
 /* Diatom told how long to wait for a button, and only when that changed: each
- * SETIDLE starts its count again. 0 while something holds Auto Off or it is at
- * Never. `started`: a game started, and Diatom has forgotten. */
+ * SETIDLE starts its count again. Auto Off's time; or, while something holds
+ * Auto Off or it is at Never, the hour of a share that nobody touches
+ * (src/shareidle.h), as Diatom has the only clock that sees a game's buttons.
+ * Not while music plays: the hour starts again after it. The two never need
+ * the count at once: Auto Off's longest time is far under the hour, and it
+ * ends the share too. `started`: a game started, and Diatom has forgotten. */
 void game_idle_tell(bool started)
 {
-	const int ms = g_idle_secs > 0 && !idle_held() ? g_idle_secs * 1000 : 0;
+	const bool off = g_idle_secs > 0 && !idle_held();
+	const bool share = !off && screenshare_running() && !mp4c_playing();
+	const int ms = off ? g_idle_secs * 1000 : share ? (int)SCREENSHARE_ALONE_MS : 0;
 
-	if (!started && ms == g_idle_ms) return;
+	if (!started && ms == g_idle_ms && share == g_idle_share) return;
 	if (started) g_alone_end = 0;
 	g_idle_ms = ms;
-	plat_resident_line("SETIDLE\tms=%d\twarn=%d", ms, (int)IDLE_LINE_MS);
+	g_idle_share = share;
+	/* The line before Auto Off, not before a share's end, which the game
+	 * goes on after */
+	if (off) plat_resident_line("SETIDLE\tms=%d\twarn=%d", ms, (int)IDLE_LINE_MS);
+	else plat_resident_line("SETIDLE\tms=%d", ms);
+}
+
+/* Diatom's IDLE: the share's hour, or false for Auto Off's */
+static bool on_game_idle(void)
+{
+	if (!g_idle_share) return false;
+	screenshare_game_unused();
+	return true;
 }
 
 /* "Getting hot" (src/heat.h, DESIGN.md 11.23): the chip's temperature, read
@@ -3718,6 +3810,10 @@ static void on_game_tick(void)
 {
 	char msg[96];
 
+	/* A recording or a stream that began over the game may look, and a
+	 * pop-up from before it goes: it can name a computer */
+	if (capjoin_behind()) plat_resident_line("OVERLAY\tms=0");
+	record_tick();
 	/* Nothing that can wait runs behind a game (src/latework.h) */
 	late_work_game();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
@@ -3758,6 +3854,9 @@ static void on_game_tick(void)
 	/* NES Player 2 (src/p2.h): the hotspot coming up and p2d after it, and
 	 * a friend joining or leaving said over the game. Bounded. */
 	p2_tick(plat_now_ms());
+	/* Share Screen's, the same: who watches is told over the game too */
+	screenshare_poll_game();
+	late_work_look();
 	/* The Game Boy's Link Cable (src/link.h): the beat to the other
 	 * handheld, and a lost link said over the game. Bounded. */
 	link_tick(plat_now_ms());
@@ -3962,10 +4061,15 @@ static void notice_pump(void)
 	notice n;
 
 	if (!nq_next(&g_nq, plat_now_ms(), &it)) return;
+	/* Diatom puts it up over its game, where no frame is marked
+	 * (src/private.h). Asked as it is shown: it may have waited here since
+	 * before the capture. */
+	if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);
 	n = notice_of(&it);
-	if (notice_render(&n, NOTICE_FILE, theme_index()))
+	if (notice_render(&n, NOTICE_FILE, theme_index())) {
 		plat_resident_line("OVERLAY\tpath=%s\tms=%d", NOTICE_FILE, it.ms);
-	toast_sound(&n, true);
+		toast_sound(&n, true);
+	}
 }
 
 /* "Getting hot" over a game (DESIGN.md 11.23): the notice with a thermometer
@@ -4100,9 +4204,10 @@ static void on_cheevo_progress(int id, const char *text, int value, int target)
  * Past the queue, at once, and the queue waits for it to go. */
 static void popup_show(const notice *n)
 {
-	if (notice_render(n, NOTICE_FILE, theme_index()))
+	if (notice_render(n, NOTICE_FILE, theme_index())) {
 		plat_resident_line("OVERLAY\tpath=%s\tms=1500", NOTICE_FILE);
-	toast_sound(n, true);
+		toast_sound(n, true);
+	}
 	nq_hold(&g_nq, plat_now_ms(), 1500);
 }
 
@@ -4114,6 +4219,23 @@ static void popup_now(toastart_id art, toast_tone tone, const char *head, const 
 void popup_say(toastart_id art, const char *head, const char *body)
 {
 	popup_now(art, TOAST_PLAIN, head, body);
+}
+
+void popup_picture(toast_tone tone, const char *head, const char *body, const char *path)
+{
+	char where[CFG_STR * 2];
+
+	if (!body && path) {
+		const char *folder = strstr(path, "/Screenshots/");
+		const char *end = folder ? strrchr(path, '/') : NULL;
+
+		/* "Screenshots/Nintendo 64", where the file is */
+		if (folder && end > folder) snprintf(where, sizeof where, "%.*s", (int)(end - folder - 1), folder + 1);
+		else snprintf(where, sizeof where, "%s", path);
+		body = where;
+	}
+	popup_show(&(notice){ .head = head, .body = body, .art = TOASTART_CAMERA, .tone = tone, .picture = path });
+	fprintf(stderr, "hotkey: said over the game: %s / %s\n", head, body ? body : "");
 }
 
 /* The line before Auto Off (src/idle.h, IDLE_LINE_MS): the seconds left, a new
@@ -4177,10 +4299,20 @@ static void every_overlay(SDL_Renderer *r)
 	mk_overlay(r);
 }
 
+/* Whatever screen polls the buttons, in the dark too: a capture that began,
+ * how a recording goes, and whether Immich's backup waits for one of the two */
+static void every_poll(void)
+{
+	capjoin_poll();
+	sysrec_poll();
+	late_work_look();
+}
+
 static void on_hotkey(const char *key, const char *path)
 {
 	char body[CFG_STR * 2];
 
+	if (record_said(g_hotkey_app, key, path)) return;
 	if (!strcmp(key, "shot") && !path) {
 		const uis_cue c = uisound_shot(uisound_setting());
 
@@ -4197,15 +4329,11 @@ static void on_hotkey(const char *key, const char *path)
 		return;
 	}
 	if (!strcmp(key, "shot") && path) {
-		const char *folder = strstr(path, "/Screenshots/");
-		const char *end = folder ? strrchr(path, '/') : NULL;
-
-		/* "Screenshots/Nintendo 64", where the file is */
-		if (folder && end > folder) snprintf(body, sizeof body, "%.*s", (int)(end - folder - 1), folder + 1);
-		else snprintf(body, sizeof body, "%s", path);
-		popup_show(&(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
-		                      .picture = path });
-		/* and the Screenshots shelf read again once the game ends */
+		/* A hold where the system is not recorded took the screenshot
+		 * instead (src/record.h): the pop-up says that first */
+		if (record_refused()) popup_picture(TOAST_PLAIN, T(S_HOTKEYS_REC_NOT_ON), NULL, path);
+		else popup_picture(TOAST_PLAIN, T(S_HOTKEYS_SHOT_SAVED), NULL, path);
+		/* and Album's group read again once the game ends */
 		shots_taken();
 		return;
 	}
@@ -4492,6 +4620,7 @@ void drawn_forget(void)
 	g_corner_box = g_clock_box = g_menu_panel = g_title_caps = (SDL_Rect){ 0 };
 	g_marks_w = 0;
 	g_pct_natural = 0;
+	corner_none();
 }
 
 /* The critical blink, a second on and a second off, slow enough not to pull
@@ -4696,6 +4825,11 @@ static void status_gather(status_marks *m, bool moving)
 
 		m->sync = sm == SYNCMARK_RING ? STATUS_SYNC_RING : sm == SYNCMARK_WARN ? STATUS_SYNC_WARN : STATUS_SYNC_NONE;
 		m->sync_pct = pct < 0 ? 0 : pct;
+		/* The same arrows while pictures go to Immich */
+		if (m->sync == STATUS_SYNC_NONE && immichd_moving(&pct)) {
+			m->sync = STATUS_SYNC_RING;
+			m->sync_pct = pct;
+		}
 	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
@@ -4840,6 +4974,7 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 		wait = 0;
 	}
 	g_corner_box = g_topbar.marks;
+	if (g_corner_box.w > 0) corner_taken(g_corner_box.x);
 	g_clock_box = g_topbar.clock;
 	g_marks_w = g_topbar.marks_w;
 	g_pct_natural = g_topbar.batt_natural;
@@ -5033,7 +5168,9 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	s->header_h = g_menu_header_h;
 	s->side = (void *)g_menu_side;
 	s->side_w = g_menu_side_w;
+	s->side_foot = g_menu_side_foot;
 	s->pin_foot = g_menu_pin_foot;
+	s->secret = g_menu_secret;
 	if (panel_is_tiles(kind) || kind == PANEL_CONFIRM) {
 		int i;
 
@@ -5055,6 +5192,7 @@ void snap_draw(app *a, mm_pose pose)
 
 	if (!s->ok || !(pose.alpha > 0.0f)) return;
 	g_snap->frame = g_frame_no;
+	if (s->secret) private_mark();
 	if (panel_is_tiles(s->kind)) {
 		tiles_panel(a, s->kind, s->heading, s->rows, s->marks, s->n, s->sel, pose);
 		return;
@@ -5079,6 +5217,10 @@ void snap_draw(app *a, mm_pose pose)
 		testbuild_panel(a, s->rows, s->n, pose);
 		return;
 	}
+	if (s->kind == PANEL_SHARE) {
+		screenshare_panel(a, s->heading, s->rows, s->n, s->sel, s->accent, pose);
+		return;
+	}
 	if (s->kind == PANEL_MOVE) {
 		move_page(a, s->heading, s->rows, s->n, pose);
 		return;
@@ -5099,7 +5241,7 @@ void snap_draw(app *a, mm_pose pose)
 		void (*mark)(app *, const menu_row *, int, int, float) = g_row_mark;
 		void (*head)(app *, const SDL_Rect *) = g_menu_header;
 		void (*side)(app *, const menu_side *) = g_menu_side;
-		int head_h = g_menu_header_h, side_w = g_menu_side_w;
+		int head_h = g_menu_header_h, side_w = g_menu_side_w, side_foot = g_menu_side_foot;
 		bool pin = g_menu_pin_foot;
 
 		g_row_mark = (void (*)(app *, const menu_row *, int, int, float))s->row_mark;
@@ -5107,6 +5249,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_header_h = s->header_h;
 		g_menu_side = (void (*)(app *, const menu_side *))s->side;
 		g_menu_side_w = s->side_w;
+		g_menu_side_foot = s->side_foot;
 		g_menu_pin_foot = s->pin_foot;
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
@@ -5118,6 +5261,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_header_h = head_h;
 		g_menu_side = side;
 		g_menu_side_w = side_w;
+		g_menu_side_foot = side_foot;
 		g_menu_pin_foot = pin;
 	}
 	g_menu_tabs = tabs;
@@ -5171,12 +5315,14 @@ void panel_show(app *a, int kind, const char *heading,
 	}
 	snap_record(g_snap, kind, heading, rows, n, sel, fixed_w, accent, vcolors,
 	            visits_all, loop_at, heading_note);
+	if (g_menu_secret) private_mark();
 	if (panel_is_tiles(kind)) tiles_panel(a, kind, heading, rows, g_snap->marks, n, sel, f.panel);
 	else if (kind == PANEL_HOT) hot_panel(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_P2) p2_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_LINK) link_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_TEST) testbuild_panel(a, rows, n, f.panel);
+	else if (kind == PANEL_SHARE) screenshare_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
@@ -5233,14 +5379,18 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_header_h = st->header_h;
 	g_menu_side = st->side;
 	g_menu_side_w = st->side_w;
+	g_menu_side_foot = st->side_foot;
 	g_menu_pin_foot = st->pin_foot;
+	g_menu_secret = st->secret;
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
 	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
 	if (st->row_icon) g_row_icon = NULL;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
+	g_menu_side_foot = 0;
 	g_menu_pin_foot = false;
+	g_menu_secret = false;
 	g_menu_header = NULL;
 	g_row_mark = NULL;
 	g_menu_tabs = NULL;
@@ -6344,7 +6494,7 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 
 	rows[0] = (menu_row){ text ? text : "", NULL, false };
 	rows[1] = (menu_row){ T(d->left), NULL, true };
-	rows[2] = (menu_row){ T(d->right), NULL, true };
+	rows[2] = (menu_row){ d->flags & CQ_ONE ? NULL : T(d->right), NULL, true };
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
@@ -6353,6 +6503,21 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 /* A question's heading with the second slot's name in it (CQ_HEAD_SLOT2),
  * kept while its panel is up */
 static char g_cq_head[256];
+
+/* The name a heading is (CQ_HEAD_NAME), kept the same way: cut so that it
+ * goes on the heading's two lines at most */
+static char g_cq_name[256];
+
+void confirm_name(app *a, const char *name)
+{
+	ui_fit_text(ui_font(UI_F_LABEL), name ? name : "", g_cq_name, sizeof g_cq_name, menu_std_width(a) * 3 / 2);
+}
+
+static const char *confirm_heading(cq_id q)
+{
+	return cq_heading(q, cq_of(q)->flags & CQ_HEAD_NAME ? g_cq_name : plat_slot2_name(),
+	                  g_cq_head, sizeof g_cq_head);
+}
 
 void confirm_show(app *a, cq_id q, const char *text, int sel)
 {
@@ -6373,7 +6538,7 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 	}
 	g_tile_marks = marks;
 	g_tile_marks_n = 3;
-	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, 3, sel,
+	panel_show(a, PANEL_CONFIRM, confirm_heading(q), rows, 3, sel,
 	           menu_std_width(a), MENU_ZYPEROS,
 	           NULL, false, 0, NULL);
 	g_tile_marks = NULL;
@@ -6387,7 +6552,7 @@ void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 	ds_confirm c;
 
 	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(confirm_heading(q), rows, marks, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
 }
 
@@ -6521,7 +6686,7 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the question and the answer under the cursor,
 		 * as the menu runner says its panels (src/menu_runner.c) */
-		desk_note_focus(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), st.sel,
+		desk_note_focus(confirm_heading(q), st.sel,
 		                T(st.sel ? d->right : d->left));
 #endif
 		plat_draw_osd(a->r);
@@ -6657,8 +6822,8 @@ void refresh_game_titles(app *a)
 		/* Not All Games: its games are its systems' own, named in pass 0,
 		 * and its order follows them at the end (allgames_follow) */
 		if (v->ref) continue;
-		/* Not Screenshots: an entry's file is its picture's, and its title
-		 * is its game's as the shelf was read (DESIGN.md 11.68) */
+		/* Not Album's group: its one entry is no game, and its title is
+		 * the group's name (DESIGN.md 11.68) */
 		if (is_mp4(&a->sys.systems[si]) || shots_shelf(a, si) || v->list.count <= 0) continue;
 		owner = shelf_owner(a, si, v->cursor);
 		snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
@@ -6854,9 +7019,7 @@ static int menu_rows_widest(app *a)
 	for (i = 0; i < a->sys.count; i++) {
 		bool mp4 = is_mp4(&a->sys.systems[i]);
 		bool own  = mp4 || a->view[i].owner;
-		/* Screenshots' Sort By and View are its first two (SM_SHOT_ROWS) */
-		bool shots = i == shelf_shots_at(a);
-		int  srow = shots ? 0 : own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
+		int  srow = own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
 		int  drow = own ? -1 : sm_pos(a, i, SM_DISPLAY);
 		int  hrow = own ? -1 : sm_pos(a, i, SM_SHADER);
 		int  crow = own ? -1 : sm_pos(a, i, SM_CORE);
@@ -6865,9 +7028,11 @@ static int menu_rows_widest(app *a)
 		int  grow = own ? -1 : sm_pos(a, i, SM_SGB);
 		int  brow = own ? -1 : sm_pos(a, i, SM_BORDER);
 		int  bcrow = own ? -1 : sm_pos(a, i, SM_BORDER_COLOR);
-		int  vrow = mp4 ? -1 : shots ? 1 : a->view[i].owner ? 3 : sm_pos(a, i, SM_VIEW);
-		int  ffrow = own || shots ? -1 : sm_pos(a, i, SM_FAVFIRST);
+		int  vrow = mp4 ? -1 : a->view[i].owner ? 3 : sm_pos(a, i, SM_VIEW);
+		int  ffrow = own ? -1 : sm_pos(a, i, SM_FAVFIRST);
 
+		/* Album's group has no menu: A on its card opens its page */
+		if (i == shelf_shots_at(a)) continue;
 		n = menu_build(a, SCREEN_GAMES, i, rows, &bufs, &heading);
 		/* Recents' Card Picture at the longer of its two (DESIGN.md 11.48) */
 		if (i == shelf_recents_at(a) && n > SM_FAV_ROWS) {
@@ -7338,14 +7503,20 @@ const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
 	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
-	[TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
+	[TOUR_SAVER] = "saver", [TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
 
 /* The start's scan off the main thread (main says why): from the saved
  * library when there is one (src/savedlib.h), except for a shot, which shows
  * the card it is given */
+/* Games whose rows followed at this start (games_moved_finish): the saved
+ * library still has them at their old paths, so the card is read. Set before
+ * the scan's thread starts. */
+static bool g_moved_at_start;
+
 static int scan_thread(void *ctx)
 {
-	scan_all_start(ctx, !shot_path);
+	if (g_moved_at_start) fprintf(stderr, "saved library: not used, a game moved since\n");
+	scan_all_start(ctx, !shot_path && !g_moved_at_start);
 	t_mark("library scan");
 	return 0;
 }
@@ -7497,7 +7668,7 @@ static int mp4_follow_main(void)
 	port_quiet_follow(true);
 	while (!want_quit) {
 		struct timespec nap = { 0, 100 * 1000000L };
-		bool look = g_follow_cont;
+		bool look = g_follow_cont, sleeps;
 
 		/* The in-game menu's MP4 wrote the file as it closed: taken before
 		 * the daemon is read, as the menu's connection replaced this one
@@ -7522,7 +7693,18 @@ static int mp4_follow_main(void)
 				free(now);
 			}
 		}
+		sleeps = music_sleep_on();
 		mp4_poll();
+		/* The Sleep Timer came due here: the file says so from now. The
+		 * in-game menu takes the file as it is, and a timer still set in
+		 * it would pause the music a second time, after it was played on.
+		 * This process's own write is not one to take back. */
+		if (sleeps && !music_sleep_on()) {
+			mp4_hand_save();
+			if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
+			free(taken);
+			taken = hand_bytes(hand, &taken_n);
+		}
 		/* PICO-8 quiet while MP4 plays, heard again at a pause or the end */
 		port_quiet_follow(false);
 		/* And the boost's steps over PICO-8, portkeys's, on MP4 */
@@ -7562,6 +7744,68 @@ static int port_played_main(void)
 	return 0;
 }
 
+/* --port-recording FOLDER (src/portmenu.h): a recording's pop-ups, for
+ * portkeys to show over the program, in the player's language and look. No
+ * display and no input: the port has both. */
+static int port_rec_main(const char *folder)
+{
+	static const struct { const char *name; str_id head; int body; bool slot; toast_tone tone; } P[] = {
+		{ "saved",  S_HOTKEYS_REC_SAVED,  -1,                 true, TOAST_PLAIN },
+		{ "full",   S_HOTKEYS_REC_SAVED,  S_HOTKEYS_REC_FULL, true, TOAST_WARNING },
+		{ "big",    S_HOTKEYS_REC_SAVED,  S_HOTKEYS_REC_BIG,  true, TOAST_WARNING },
+		{ "none",   S_HOTKEYS_REC_FAILED, S_HOTKEYS_REC_FULL, false, TOAST_FAILED },
+		{ "failed", S_HOTKEYS_REC_FAILED, -1,                 false, TOAST_FAILED },
+		{ "cut",    S_HOTKEYS_REC_CUT,    S_HOTKEYS_REC_CUT_LINE, false, TOAST_WARNING },
+		{ "shared", S_HOTKEYS_REC_SHARED, S_HOTKEYS_REC_SHARED_LINE, false, TOAST_WARNING },
+	};
+	char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2], lc[16], path[128], tmp[140];
+	size_t i;
+	int t, bad = 0;
+
+	paths_init();
+	db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
+	if (!db_init(dev, lib, env)) fprintf(stderr, "port recording: no settings database; the shipped look\n");
+	db_get_str(db_dev(), "language", lc, sizeof lc, "en");
+	i18n_set(lang_parse(lc));
+	look_load();
+	if (!ui_init(NULL, P_FONT)) return 1;
+	ui_fonts_for(i18n_lang());
+	for (i = 0; i < sizeof P / sizeof P[0]; i++)
+		for (t = 0; t < DS_THEMES; t++) {
+			const char *body = P[i].body < 0 ? folder : T((str_id)P[i].body);
+
+			snprintf(path, sizeof path, PORT_REC_POPUP, P[i].name, t == DS_LIGHT ? "light" : "dark");
+			snprintf(tmp, sizeof tmp, "%s.tmp", path);
+			if (!notice_render(&(notice){ .head = T(P[i].head), .body = body, .art = TOASTART_CAMERA,
+			                              .tone = P[i].tone, .slot = P[i].slot }, tmp, t) || rename(tmp, path))
+				bad++;
+		}
+	db_shutdown();
+	if (bad) fprintf(stderr, "port recording: %d pop-up(s) not made\n", bad);
+	return bad != 0;
+}
+
+/* A capture that began, and the pill of a recording, which was portkeys's to
+ * draw until it lent this menu the display */
+static void port_menu_poll(void)
+{
+	capjoin_poll();
+	if (sysrec_can()) recsign_poll();
+}
+
+/* What this menu draws over every screen of it. There is one overlay
+ * (plat_set_overlay), so all of it is here: a second one would take the first
+ * one's place. Over a program that may not be seen every frame is a secret,
+ * whatever this menu shows: the program's own last picture is behind it.
+ * portkeys is not always at the capture to say so, one that began as MENU went
+ * down the least. And a notice, as over the home (mk_say). */
+static bool g_port_unseen;
+static void port_overlay(SDL_Renderer *r)
+{
+	if (g_port_unseen) private_mark();
+	mk_overlay(r);
+}
+
 /* --port-menu TAG GAME (src/portmenu.h): the in-game menu over a program of
  * its own (OpenBOR, the standalone Flycast, a port from the Ports
  * shelf and PortMaster itself, whose GAME is the port's script), and only
@@ -7599,6 +7843,10 @@ static int port_menu_main(int argc, char **argv)
 		if (!strcmp(argv[i], "--device") && !plat_profile_select(argv[i + 1]))
 			fprintf(stderr, "port menu: no profile \"%s\"\n", argv[i + 1]);
 	paths_init();
+	/* A share that went into the port is portkeys's to hold: this menu shows
+	 * it, and can stop it */
+	screenshare_setup();
+	screenshare_beside();
 	{
 		char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2], tz[64];
 
@@ -7667,9 +7915,16 @@ static int port_menu_main(int argc, char **argv)
 	a.r = plat_renderer();
 	tour_hint_draw_set(keyhints_width, tour_hint);
 	plat_input_init();
+	/* Its own word to a capture: portkeys says the port may be seen, not a
+	 * menu with a network's name. Before its first frame, too. */
+	capjoin_poll();
+	g_port_unseen = !port_seen(tag);
+	plat_set_overlay(port_overlay);
+	plat_each_poll(port_menu_poll);
 	/* The buttons this menu's alone where portkeys cannot empty the
 	 * stopped program's queues of its presses afterwards (platform.h) */
 	plat_input_alone();
+	screenshare_sound_start();   /* no speaker left quiet for a TV of an earlier launcher's */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
 	/* The sticks' gains from their calibration, before any game or port
@@ -7740,6 +7995,7 @@ static int port_menu_main(int argc, char **argv)
 	 * hotkeys in force, which its Controls may have changed; the shot's
 	 * folder stays the one the hand-over named (src/portmenu.h) */
 	if (port_hotkeys(s->tag)) p8_keys_save(s, g_port_file, NULL);
+	record_words_port(a.r);
 	/* MP4 opened from it: its queue back to the follower, as it is now */
 	if (g_port_mp4_up) {
 		book_keep(true);
@@ -7822,6 +8078,7 @@ int main(int argc, char *argv[])
 	 * makes it another's on the host */
 	canvas_init(plat_profile());
 	if (argc > 1 && !strcmp(argv[1], PORT_MENU_ARG)) return port_menu_main(argc, argv);
+	if (argc > 2 && !strcmp(argv[1], PORT_REC_ARG)) return port_rec_main(argv[2]);
 	if (argc > 1 && !strcmp(argv[1], MP4_FOLLOW_ARG)) return mp4_follow_main();
 	/* The kernel's log into the start's log, from launch.sh (src/kfollow.h) */
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
@@ -7894,6 +8151,10 @@ int main(int argc, char *argv[])
 		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
 		 * its page of that name over the shelf; value-* only the state,
 		 * for MENU's row */
+		else if (!strcmp(argv[i], "--immich") && i + 1 < argc) {
+			/* Immich made up as KIND says (src/immich_screen.h) */
+			shot_immich = argv[++i];
+		}
 		else if (!strcmp(argv[i], "--mesh") && i + 1 < argc) {
 			mesh_shot_set(argv[++i]);
 			if (strncmp(argv[i], "value-", 6)) shot_mesh = argv[i];
@@ -8045,11 +8306,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--collect-page") && i + 1 < argc) shot_collect_page = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--collect-delete")) shot_collect_delete = 1;
 		else if (!strcmp(argv[i], "--collect-said") && i + 1 < argc) shot_collect_said = atoi(argv[++i]);
-		/* Delete Screenshot's question on the Screenshots shelf (DESIGN.md 11.68) */
-		else if (!strcmp(argv[i], "--shots-delete")) shot_shots_delete = 1;
-		else if (!strcmp(argv[i], "--shots-said")) shot_shots_said = 1;
 		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
-		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
 		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
 		else if (!strcmp(argv[i], "--game-stopped")) shot_zip_said = 3;
@@ -8063,6 +8320,8 @@ int main(int argc, char *argv[])
 		/* PortMaster's details with a second card in: the cursor on Install
 		 * Ports On, the second card chosen */
 		else if (!strcmp(argv[i], "--info-pm-cards")) shot_info = 7;
+		/* --info-cover: the cursor on Change Cover */
+		else if (!strcmp(argv[i], "--info-cover")) shot_info = 8;
 		else if (!strcmp(argv[i], "--delete-ask")) shot_delete_ask = 1;
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
 		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-10 Rename's) */
@@ -8110,7 +8369,11 @@ int main(int argc, char *argv[])
 		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
 		 * built in) with ",brick", a host_demand port with ",demand", and USB
 		 * Accessories (host mode) on with ",host"; the shot draws them as the
-		 * device would */
+		 * device would.
+		 * card2-read or card2-check: a second card being read or checked,
+		 * which may still bring the games; then ":FOUND/OF@MS", the games
+		 * found, how many an earlier read found (0 for not known), and how
+		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -8129,7 +8392,11 @@ int main(int argc, char *argv[])
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
-			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
+			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI)
+			          : !strncmp(w, "card2-read", 10) ? 64 : !strncmp(w, "card2-check", 11) ? 128 : 0;
+			if (g_eh_shot & (64 | 128) && strchr(w, ':'))
+				sscanf(strchr(w, ':'), ":%d/%d@%u", &g_eh_wait_shot.found, &g_eh_wait_shot.of,
+				       &g_eh_wait_shot.ms);
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
@@ -8179,6 +8446,13 @@ int main(int argc, char *argv[])
 			if (shot_glide_at < 0) shot_glide_at = 0;
 		}
 		else if (!strcmp(argv[i], "--glide-at") && i + 1 < argc) shot_glide_at = atoi(argv[++i]);
+		/* --recording MS: the frame while the screen has been recorded for
+		 * that long, its top bar with room for the pill; --popup rec_bar or
+		 * rec_bar_closed, at 1200 and 83400, draws the pill in it */
+		else if (!strcmp(argv[i], "--recording") && i + 1 < argc) recsign_shot((unsigned)atoi(argv[++i]));
+		/* --sharing 1 to 4, or tv: the same while that many browsers, or a
+		 * TV, watch the screen; --popup share_bar_ and the same word draws it */
+		else if (!strcmp(argv[i], "--sharing") && i + 1 < argc) recsign_share_shot(share_shot_parse(argv[++i]));
 		/* --gamemenu [row] [dual]: the menu over a paused game, that row
 		 * selected, with a Nintendo DS game's three screen rows when dual */
 		else if (!strcmp(argv[i], "--ingame")) shot_ingame = 1;
@@ -8400,6 +8674,10 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') shot_media_tile = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--media-art") && i + 1 < argc) shot_media_art = argv[++i];
+		else if (!strcmp(argv[i], "--album")) {
+			shot_album = "library";
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_album = argv[++i];
+		}
 		/* --search QUERY [CURSOR]: what Search Games finds, as its page */
 		else if (!strcmp(argv[i], "--search") && i + 1 < argc) {
 			shot_search = argv[++i];
@@ -8496,6 +8774,7 @@ int main(int argc, char *argv[])
 		/* MENU > Help > Test This Build: start, sending, failed, limit,
 		 * last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
+		else if (!strcmp(argv[i], "--whatsnew") && i + 1 < argc) shot_whatsnew = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
@@ -8519,6 +8798,12 @@ int main(int argc, char *argv[])
 		 * how far the clip has faded up, 0 to 1 */
 		else if (!strcmp(argv[i], "--saver")) {
 			g_shot_saver = i + 1 < argc && !strcmp(argv[i + 1], "cover") ? (i++, 1) : 0;
+			/* --saver clock HH:MM */
+			if (i + 2 < argc && !strcmp(argv[i + 1], "clock")) g_shot_clock = argv[i += 2];
+		} else if (!strcmp(argv[i], "--saver-at") && i + 1 < argc) {
+			g_shot_clock_ms = atoi(argv[++i]);
+		} else if (!strcmp(argv[i], "--saver-south")) {
+			g_shot_clock_south = true;
 		}
 		else if (!strcmp(argv[i], "--saver-pic") && i + 1 < argc) {
 			g_shot_saver_pic = argv[++i];
@@ -8733,6 +9018,9 @@ int main(int argc, char *argv[])
 				shot_xfer_ask = atoi(argv[++i]);
 			if (i + 1 < argc && !strcmp(argv[i + 1], "game")) { shot_xfer_game = true; i++; }
 		}
+		/* --screen-share KIND: Share Screen's screen with made-up values, and its
+		 * rows saying that state (src/shareview_screen.h) */
+		else if (!strcmp(argv[i], "--screen-share") && i + 1 < argc) g_shot_screenshare = argv[++i];
 		else if (!strcmp(argv[i], "--player2") && i + 1 < argc) {
 			static char qr[160];
 			const char *kind = argv[++i];
@@ -8748,8 +9036,8 @@ int main(int argc, char *argv[])
 			v->cur = P2_CHOICE_PHONE;
 			v->other = P2_NO_LINK;          /* no Y: only the network's kinds have one */
 			v->players = 2;
-			v->ssid = "ZyperOS-7A2B";
-			v->pass = "q7mx-3kpa";
+			v->ssid = pose_name("ZyperOS-7A2B");
+			v->pass = pose_name("q7mx-3kpa");
 			captive_wifi_qr(qr, sizeof qr, v->ssid, v->pass);
 			v->qr = qr;
 			v->url = P2_HOTSPOT_ADDR "/play";
@@ -8805,10 +9093,10 @@ int main(int argc, char *argv[])
 
 				v->link = P2_NETWORK;
 				v->other = P2_HOTSPOT;
-				v->net = lng ? "Apartment 4B Guest Network 5 GHz" : "MyHome";
-				v->pin = "4071";
-				v->url = lng ? "192.168.100.200/play" : "192.168.1.73/play";
-				v->qr = lng ? "http://192.168.100.200/play/#4071" : "http://192.168.1.73/play/#4071";
+				v->net = private_name(pose_name(lng ? "Apartment 4B Guest Network 5 GHz" : "MyHome"));
+				v->pin = pose_code("4071");
+				v->url = pose_name(lng ? "192.168.100.200/play" : "192.168.1.73/play");
+				v->qr = pose_name(lng ? "http://192.168.100.200/play/#4071" : "http://192.168.1.73/play/#4071");
 				if (!strcmp(kind, "network-off")) v->st = P2_OFF;
 				else if (!strcmp(kind, "network-connected")) { v->st = P2_CONNECTED; v->guests = 1; }
 				else if (!strcmp(kind, "joining")) v->joining = true;
@@ -8938,6 +9226,11 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--kb-ss-user")) shot_kb_ss_user = 1;
 		else if (!strcmp(argv[i], "--kb-link")) shot_kb_link = 1;
+		else if (!strcmp(argv[i], "--kb-secret") && i + 1 < argc) {
+			i++;
+			shot_kb_secret = !strcmp(argv[i], "typed") ? KB_SHOT_TYPED
+			               : !strcmp(argv[i], "shown") ? KB_SHOT_SHOWN : KB_SHOT_DOTS;
+		}
 		else if (!strcmp(argv[i], "--kb-rename-shown")) {
 			shot_kb = 1;
 			shot_kb_rename_shown = 1;
@@ -9462,12 +9755,23 @@ int main(int argc, char *argv[])
 	system_order_apply(&a.sys);
 	/* Before the scan, which titles each game by it */
 	game_names_load();
+	/* ...and lists the copy of a game that has its save (src/library.h) */
+	{
+		char states[512], saves[512];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
+		lib_saves_at(states, saves);
+	}
 	power_button_load();
 	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
 	 * the first start (launch.sh copied it), never in a shot */
 	if (!shot_path) homesys_setup();
 	homesys_load();
+	/* Immich's account, before the home is built: Album is on it for a
+	 * server's photos alone, too (src/immichd.h) */
+	immichd_load();
 
 	/* Before the scan, because the scan builds the Favorites shelf out of
 	 * them and a shelf cannot be built from a list that has not been read. */
@@ -9493,6 +9797,7 @@ int main(int argc, char *argv[])
 		plat_resident_on_disk(on_disk);
 		plat_resident_on_quick(on_quick);
 		plat_resident_on_hotkey(on_hotkey);
+		plat_resident_on_idle(on_game_idle);
 		plat_resident_on_alone(on_game_alone);
 		g_hotkey_app = &a;
 		plat_resident_on_tick(on_game_tick);
@@ -9505,6 +9810,7 @@ int main(int argc, char *argv[])
 		plat_on_input_wait(dlq_wait);
 		dlq_on_step(downloads_stepped);
 		p2_setup();
+		screenshare_setup();
 		link_setup();
 		/* This handheld's own name (cableid.h), answered beside
 		 * zyperos.local on the USB cable alone (mdns.h) */
@@ -9514,7 +9820,7 @@ int main(int argc, char *argv[])
 		/* Without this every HTTPS request fails verification, because the
 		 * device has no trust store of its own - res/ssl/README.md. */
 		a.auto_off = auto_off_load();
-		g_saver_s = saver_load();
+		saver_load();
 		g_charge_limit = charge_limit_load();
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
@@ -9624,6 +9930,19 @@ int main(int argc, char *argv[])
 	/* The second card's mount, before any thread that opens a game's
 	 * files: every open there goes through src/pathat.h (src/card2io.h) */
 	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	/* A change of capitals a power cut stopped half way, finished before the
+	 * cards are read (src/card2io.h) */
+	{
+		char p[CFG_STR * 2];
+
+		snprintf(p, sizeof p, "%s/recase", P_SHARED);
+		card2io_recase_list(p);
+		card2io_recase_run();
+	}
+	/* Games the File Transfer page moved, ended before their rows followed
+	 * (gamern_ask.h): after the names are whole again, before Favorites and
+	 * Recents are built */
+	if (!shot_path) g_moved_at_start = games_moved_finish(P_CARD) > 0;
 	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);
@@ -9719,9 +10038,13 @@ int main(int argc, char *argv[])
 	/* The replug message, over every screen (DESIGN.md 11.36), and a
 	 * screenshot's notice (src/menukeys.h) */
 	plat_set_overlay(every_overlay);
+	plat_set_frame(corner_frame_end, recsign_frame);
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(&a);
+	/* ...and a recording of the whole system, which can be older than this
+	 * launcher */
+	plat_each_poll(every_poll);
 	if (shot_no_menu_key) mb_no_key(true);
 	if (shot_menu_button || shot_no_menu_key) mk_wear_menu_button(mb_parse(plat_profile(), shot_menu_button));
 	t_mark("input");
@@ -9730,6 +10053,7 @@ int main(int argc, char *argv[])
 	 * database, seeded once and overwritten by a nudge. That is also the end
 	 * of a bug it kept reintroducing: reapplying the config afterwards put
 	 * the shipped default ahead of the level the player last chose. */
+	screenshare_sound_start();   /* no speaker left quiet for a TV of an earlier launcher's */
 	plat_settings_init();
 	levels_init();   /* the boosts past the top kept from before (src/levels.c) */
 	/* The sticks' gains from their calibration, before any game or port
@@ -9804,6 +10128,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A second card alone with games, read by an earlier start: its games on
+	 * the first frame (src/card2_shelf.h). After both records, which can name
+	 * a game or a shelf of that card and are looked for again among them */
+	if (!shot_path) card2_shelf_first(&a);
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));
@@ -9825,6 +10153,8 @@ int main(int argc, char *argv[])
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
 	sync_start(&a);
+	/* Immich (src/immichd.h), which asks nothing until the player connects */
+	immich_start(&a);
 	mesh_start();
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
@@ -9839,6 +10169,7 @@ int main(int argc, char *argv[])
 	last_tint_ms = plat_now_ms();
 
 	if (shot_path) {
+		capjoin_behind();        /* a pose with a capture at its door (tools/private-pictures.py) */
 		if (shot_screen >= 0) a.screen = (screen_id)shot_screen;
 		home_asks = HOME_STILLS;          /* every still at once: no loader in a shot */
 		if (shot_view) {
@@ -9925,10 +10256,6 @@ int main(int argc, char *argv[])
 
 			fprintf(stderr, "delete: %s. %s\n", gone ? "deleted" : "kept", said);
 		}
-		/* --shots-delete-now: Delete Screenshot's yes on the shot under the
-		 * cursor (DESIGN.md 11.68) */
-		if (shot_shots_delete_now && shots_shelf(&a, a.sys_cursor) && a.view[a.sys_cursor].list.count > 0)
-			shots_delete_now(&a, &a.view[a.sys_cursor]);
 		if (shot_card2) shot_card2_set(&a);
 		if (a.screen == SCREEN_GAMES) prime_window(&a, a.sys_cursor);
 		if (shot_at >= 0 && !shot_launch && !shot_portload && !shot_loadstate && !shot_poweroff &&
@@ -10040,9 +10367,14 @@ int main(int argc, char *argv[])
 	 * what happened and Reinstall PortMaster */
 	else if (a.running && !shot_path) {
 		pm_after_run(&a);
+		/* ...or from a port that closed as it started, why */
+		if (a.running) port_after_run(&a);
 	}
-	/* Its record read or not, it is this start's alone */
-	if (!shot_path) unlink(PM_RAN);
+	/* Their records read or not, they are this start's alone */
+	if (!shot_path) {
+		unlink(PM_RAN);
+		unlink(plat_flag(PORT_RAN));
+	}
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
 
@@ -10188,6 +10520,9 @@ int main(int argc, char *argv[])
 		 * they have been still a moment, and the shelf after one ended:
 		 * read again behind it (lib_read_again) */
 		if (xs_shelf_due()) lib_read_again(&a, false);
+		/* A game's rename the File Transfer page asked for, its server
+		 * running behind the shelf */
+		if (g_xs.on) game_rename_asked(&a);
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the
@@ -10209,10 +10544,11 @@ int main(int argc, char *argv[])
 			for (int b = 0; b < IN_COUNT && !any; b++)
 				any = a.in.pressed[b] || a.in.down[b];
 			switch (charge_dark_poll(&dark, a.auto_off, plat_now_ms(), any,
-			                         on_charger(), mp4c_playing())) {
+			                         on_charger(), mp4c_playing() || screenshare_watched())) {
 			case CHARGE_GO_DARK:
 				saver_stop(&a, "the screen went dark on the cable");
 				snap_off(); plat_backlight(false, "charger dark");
+				screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
 				charge_dark_began();
 				continue;
 			case CHARGE_DARK:
@@ -10238,11 +10574,12 @@ int main(int argc, char *argv[])
 				 * comes, and a run behind the shelf stood still until a
 				 * button (dlq_wait: a step, and a wait cut short while a
 				 * lane runs) */
-				if (g_xs.on) { xs_tick(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
+				if (g_xs.on) { xs_tick(&a); game_rename_asked(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
 				else SDL_Delay(dlq_wait(100));
 				continue;
 			case CHARGE_WAKE:
 				plat_backlight(true, "charger wake");
+				idle_use(&a.idle, plat_now_ms());   /* what lit it is spent here, and is somebody */
 				plat_input_flush();
 				memset(&a.in, 0, sizeof a.in);
 				redraw_now();
@@ -10296,7 +10633,10 @@ int main(int argc, char *argv[])
 		 * button. After idle_due above, which is why it can never keep the
 		 * device on past Auto Off; after px2-open's commands, which a
 		 * screensaver must not hold up. */
-		if (saver_pass(&a)) continue;
+		if (saver_pass(&a)) {
+			screenshare_poll(&a);   /* somebody who joins ends it, and a share left alone ends */
+			continue;
+		}
 		g_ctl_shelf_pass = true;
 		tick_theme(&a);
 		g_ctl_shelf_pass = false;
@@ -10304,9 +10644,9 @@ int main(int argc, char *argv[])
 		 * and brought covers and snaps: the shelves take them here, on the
 		 * shelf's own pass, as the page's close does (scraper_screen.c) */
 		scraper_after_run(&a);
-		/* A screenshot MENU+L1 took (src/menukeys_screen.c) on its group,
-		 * read again here on the shelf's own pass, as after a game */
-		if (shots_take_new()) refresh_shots_shelf(&a);
+		/* A screenshot MENU+L1 took (src/menukeys_screen.c) in its group's
+		 * number, as after a game; and the card's count, once it is made */
+		shelf_album_pass(&a);
 
 		/* Back on the shelf, so any menu MENU closed is closed: put the flag
 		 * down before anything here can open another. See menu_leaving. And
@@ -10326,6 +10666,8 @@ int main(int argc, char *argv[])
 		heat_watch();
 		/* ...and that ZyperOS had to restart the last start, once */
 		lastboot_watch();
+		/* ...and that a recording cut short was kept, once */
+		sysrec_kept();
 		up_news_watch();
 		ra_news_watch();
 		dl_news_watch();
@@ -10442,7 +10784,13 @@ done:
 	/* Sync's Syncthing stops with the launcher, its database whole: a port
 	 * runs next, or the handheld goes off, and it never runs in a game */
 	syncd_quit();
+	imp_quit();
+	immichd_quit();
 	meshd_quit();
+	/* A cut recording being made whole waits for the next start: a port has
+	 * the handheld to itself, and Flash Drive the card */
+	albmend_stop();
+	album_count_stop();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();

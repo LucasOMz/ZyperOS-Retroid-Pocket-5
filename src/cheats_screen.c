@@ -20,6 +20,7 @@
 #include "menu_runner.h"
 #include "panel.h"
 #include "platform.h"
+#include "private.h"
 #include "rafetch.h"
 #include "storage_screen.h"
 #include "ui.h"
@@ -302,10 +303,10 @@ static void heading_now(void)
 	char part[96];
 
 	if (g_query[0]) {
-		snprintf(part, sizeof part, T(S_CHEATS_FOUND), g_query);
+		snprintf(part, sizeof part, T(S_CHEATS_FOUND), private_name(g_query));
 		snprintf(g_heading, sizeof g_heading, "%s · %s", T(S_CHEATS_ROW), part);
 		/* joined in the heading, so each said to the host's check apart */
-		ui_fit_drawn(part);
+		ui_fit_drawn(private_plain(part));
 	} else if (on > 0) {
 		snprintf(part, sizeof part, TN(S_CHEATS_ROW_ON, on), on);
 		snprintf(g_heading, sizeof g_heading, "%s · %s", T(S_CHEATS_ROW), part);

@@ -11,7 +11,10 @@
  * One WebSocket, /p2ws. From the handheld, a frame as a binary message
  * (src/p2d/codec.h: 'F', the flags, the size, the frame's number, a palette
  * when one changed, then the frame's palette indices, raw-deflated and XORed
- * with the frame before unless it is a KEY), and the status as text, "S" and
+ * with the frame before unless it is a KEY; a system after the NES has
+ * frames with MOVES, each 16 by 16 block XORed with the frame before moved
+ * as the game scrolled it, and WIDE ones, 5-6-5 pixels with no palette, for
+ * a picture of more than 256 colors), and the status as text, "S" and
  * a line of JSON: {"state":"playing","player":N,"buttons":M}, this browser
  * is player N with the game's buttons M; "taken", every player's place
  * held; "stopped", the handheld turned multiplayer off with the game going
@@ -76,17 +79,17 @@ function show(s, player) {
 	if (line) FRAME.fullPage(text, line);
 	else FRAME.clearPage();
 	document.title = s === 'playing' ? text : t('play.name');
+	keysLamp();
 }
 
 /* ---- the picture --------------------------------------------------------- */
 
-const KEY = 1, PAL = 2;
+const KEY = P2PIC.KEY, PAL = P2PIC.PAL;
 const canvas = $('screen');
 const ctx = canvas.getContext('2d', { alpha: false });
-/* The palette as ImageData's words: R, G, B, 255 in memory */
-const pal = new Uint32Array(256).fill(0xff000000);
-let idx = null;                 /* the last frame's palette indices */
-let iw = 0, ih = 0;             /* their size */
+/* The picture: its palette and the last frame, as picture.js keeps them
+ * (pic.idx is null while there is no frame to add a delta to) */
+const pic = P2PIC.make();
 let image = null, words32 = null;
 let pictureOn = true;
 
@@ -99,14 +102,14 @@ async function inflate(bytes) {
 }
 
 function paint() {
-	if (!image || canvas.width !== iw || canvas.height !== ih) {
-		canvas.width = iw;
-		canvas.height = ih;
-		image = ctx.createImageData(iw, ih);
+	if (!image || canvas.width !== pic.w || canvas.height !== pic.h) {
+		canvas.width = pic.w;
+		canvas.height = pic.h;
+		image = ctx.createImageData(pic.w, pic.h);
 		words32 = new Uint32Array(image.data.buffer);
 		place();
 	}
-	for (let i = 0; i < idx.length; i++) words32[i] = pal[idx[i]];
+	P2PIC.words(pic, words32);
 	ctx.putImageData(image, 0, 0);
 }
 
@@ -121,7 +124,7 @@ function askKey(sock) {
 /* Drawing again (Picture off switched off, the tab shown) with no frame to
  * add a delta to: the KEY asked for now, so the picture is back at once */
 function resume() {
-	if (drawing() && !idx) askKey(ws);
+	if (drawing() && !pic.idx) askKey(ws);
 }
 
 /* One frame message from `sock`, in its turn: a delta needs the frame before
@@ -137,7 +140,7 @@ async function frame(sock, buf) {
 	try {
 		await take(sock, b, n);
 	} catch (e) {
-		idx = null;             /* a frame that did not unpack: the next delta asks for a KEY */
+		pic.idx = null;         /* a frame that did not unpack: the next delta asks for a KEY */
 	}
 	if (sock.readyState === WebSocket.OPEN) {
 		sock.send(Uint8Array.of(0x41, n & 255, n >>> 8 & 255, n >>> 16 & 255, n >>> 24));
@@ -149,32 +152,17 @@ async function take(sock, b, n) {
 	const v = new DataView(b.buffer);
 	const flags = b[1], w = v.getUint16(2, true), h = v.getUint16(4, true);
 	let at = 10;
-	if (flags & PAL) {
-		const count = v.getUint16(at, true);
-		at += 2;
-		if (count > 256 || at + count * 3 > b.length) throw new Error('a palette cut short');
-		for (let i = 0; i < count; i++, at += 3)
-			pal[i] = (0xff000000 | b[at + 2] << 16 | b[at + 1] << 8 | b[at]) >>> 0;
-	}
-	const key = flags & KEY;
-	if (key) sock.keyAsked = false;
+	if (flags & PAL) at = P2PIC.palette(pic, b, at);
+	if (flags & KEY) sock.keyAsked = false;
 	if (!drawing()) {
-		idx = null;
+		pic.idx = null;
 		return;
 	}
-	if (!key && !(idx && w === iw && h === ih)) {
+	if (!P2PIC.fits(pic, flags, w, h)) {
 		askKey(sock);
 		return;
 	}
-	const d = await inflate(b.subarray(at));
-	if (d.length !== w * h) throw new Error('a frame of the wrong size');
-	if (key) {
-		idx = d;
-		iw = w;
-		ih = h;
-	} else {
-		for (let i = 0; i < d.length; i++) idx[i] ^= d[i];
-	}
+	P2PIC.add(pic, flags, w, h, await inflate(b.subarray(at)));
 	paint();
 	p2.frame = n;
 }
@@ -182,34 +170,32 @@ async function take(sock, b, n) {
 /* ---- the pad ------------------------------------------------------------ */
 
 /* Every RetroPad button the page can draw: its libretro bit (the mask's, the
- * one p2d puts in the share), its label, and its keys by KeyboardEvent.key,
- * so Z is the key printed Z on any layout. `dpad` is an arm of the d-pad;
+ * one p2d puts in the share) and its label; a computer's keys for them are
+ * pad.js's (KEYS). `dpad` is an arm of the d-pad;
  * `face` B and A, the right half's; `more` a game's other round buttons, in
- * a row over them; `mid` the pills. A game draws, reads and sends only the
+ * a row over them, or, in a game that has Y, X, B and A, Y and X in a diamond
+ * with those two and L and R as bars over the halves (pad.js says which);
+ * `mid` the pills. A game draws, reads and sends only the
  * buttons in its mask (`has`): the NES's until the status names others.
  * Where each is, and which a finger holds, is pad.js's. */
 const PAD = [
-	{ bit: 4, dir: 'up', place: 'dpad', keys: ['arrowup'] },
-	{ bit: 5, dir: 'down', place: 'dpad', keys: ['arrowdown'] },
-	{ bit: 6, dir: 'left', place: 'dpad', keys: ['arrowleft'] },
-	{ bit: 7, dir: 'right', place: 'dpad', keys: ['arrowright'] },
-	{ bit: 10, id: 'l', label: 'L', place: 'more', keys: ['q'] },
-	{ bit: 1, id: 'y', label: 'Y', place: 'more', keys: ['a'] },
-	{ bit: 0, id: 'b', label: 'B', place: 'face', keys: ['z'] },
-	{ bit: 9, id: 'x', label: 'X', place: 'more', keys: ['s'] },
-	{ bit: 8, id: 'a', label: 'A', place: 'face', keys: ['x'] },
-	{ bit: 11, id: 'r', label: 'R', place: 'more', keys: ['w'] },
-	{ bit: 2, id: 'select', label: 'SELECT', place: 'mid', keys: ['shift'], cap: t('play.key.shift') },
-	{ bit: 3, id: 'start', label: 'START', place: 'mid', keys: ['enter'], cap: t('play.key.enter') },
+	{ bit: 4, dir: 'up', place: 'dpad' },
+	{ bit: 5, dir: 'down', place: 'dpad' },
+	{ bit: 6, dir: 'left', place: 'dpad' },
+	{ bit: 7, dir: 'right', place: 'dpad' },
+	{ bit: 10, id: 'l', label: 'L', place: 'more' },
+	{ bit: 1, id: 'y', label: 'Y', place: 'more' },
+	{ bit: 0, id: 'b', label: 'B', place: 'face' },
+	{ bit: 9, id: 'x', label: 'X', place: 'more' },
+	{ bit: 8, id: 'a', label: 'A', place: 'face' },
+	{ bit: 11, id: 'r', label: 'R', place: 'more' },
+	{ bit: 2, id: 'select', label: 'SELECT', place: 'mid' },
+	{ bit: 3, id: 'start', label: 'START', place: 'mid' },
 ];
 const NES = P2PAD.NES;          /* B SELECT START UP DOWN LEFT RIGHT A */
 const ALL = PAD.reduce((m, b) => m | 1 << b.bit, 0);
 const ARM = {};                 /* a d-pad direction: its bit */
-const BY_KEY = {};              /* a key's name: its button's bit */
-for (const b of PAD) {
-	if (b.dir) ARM[b.dir] = 1 << b.bit;
-	for (const k of b.keys) BY_KEY[k] = 1 << b.bit;
-}
+for (const b of PAD) if (b.dir) ARM[b.dir] = 1 << b.bit;
 const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 
 /* The pad is pixel art (art.js, written by design/tools/genpad.py from
@@ -239,16 +225,19 @@ const lean = { dir: '', step: 0, timer: 0 };
  * most, so it stays in its well. */
 const PRESS_DOWN_MS = 24, PRESS_UP_MS = 45;
 const KEY_SLIDE = 0.12, KEY_SLIDE_MAX = 2;
-const press = { a: { step: 0, timer: 0, ox: 0, oy: 0 }, b: { step: 0, timer: 0, ox: 0, oy: 0 } };
+const FACE = ['a', 'b', 'x', 'y'];
+const press = {};
+for (const id of FACE) press[id] = { step: 0, timer: 0, ox: 0, oy: 0 };
 
 /* How far each held key is moved by its finger, in cells; true when that
  * changed */
 function keySlide() {
 	let changed = false;
-	for (const id of ['a', 'b']) {
-		const p = press[id], bit = id === 'a' ? P2PAD.BIT.a : P2PAD.BIT.b;
+	for (const id of FACE) {
+		const p = press[id], bit = P2PAD.BIT[id];
 		let ox = 0, oy = 0;
-		if (L && !still.matches) {
+		/* Y and X only where they are keys of a diamond */
+		if (L && L[id] && !still.matches) {
 			for (const f of fingers.fingers.values()) {
 				if (f.place !== 'face' || !(f.bits & bit) || !f.p) continue;
 				const cap = (v) => Math.max(-KEY_SLIDE_MAX, Math.min(KEY_SLIDE_MAX, Math.round(v * KEY_SLIDE / L.cell)));
@@ -301,23 +290,13 @@ function place() {
 	if (g.width <= 0 || g.height <= 0) return;
 	const o = { inset: safeArea(), dpr: window.devicePixelRatio || 1,
 		picture: { w: canvas.width, h: canvas.height }, has };
-	const line = $('keys'), shown = getComputedStyle(line).display !== 'none';
-	L = P2PAD.layout(g.width, g.height, o);
+	/* A computer's keys beside the buttons, and the arrows under the d-pad;
+	 * a page that shows them itself (the site's demo) has no button for them */
+	guided = keyboard() && $('keysbtn').getAttribute('aria-pressed') === 'true';
+	o.arrows = getComputedStyle($('keysbtn')).display !== 'none';
+	L = guided ? P2PAD.guide(g.width, g.height, o) : P2PAD.layout(g.width, g.height, o);
 	game.classList.toggle('side', L.side);
-	if (shown && !L.side) {
-		/* A computer's keys in a line under the bar: its height first, then
-		 * everything under it */
-		box(line, L.bar.x + L.gut, L.bar.y + L.bar.h, L.bar.w - 2 * L.gut, 0);
-		line.style.height = '';
-		o.under = line.offsetHeight;
-		L = P2PAD.layout(g.width, g.height, o);
-		line.style.top = L.bar.y + L.bar.h - o.under + 'px';
-	} else if (shown) {
-		box(line, L.dpad.cx - L.room / 2, L.select.y + L.select.h + 8, L.room - 8, 0);
-		line.style.height = '';
-	}
-	/* A window too short for the keys' column over the d-pad goes without it */
-	line.style.visibility = shown && L.side && L.select.y + L.select.h + 8 + line.offsetHeight > L.dpad.cy - L.dpad.d * 0.58 ? 'hidden' : '';
+	game.classList.toggle('guide', guided);
 	document.documentElement.style.setProperty('--gut', L.gut + 'px');
 	box(document.querySelector('.bar'), L.bar.x, L.bar.y, L.bar.w, L.bar.h);
 	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
@@ -327,10 +306,12 @@ function place() {
 	box(dpad, d.cx - d.d / 2, d.cy - d.d / 2, d.d, d.d);
 	for (const e of buttons) {
 		const id = e.id;
-		if (id === 'a' || id === 'b') {
+		if (L[id] && L[id].r) {
+			/* B and A, and a diamond's Y and X */
 			box(e, L[id].cx - L[id].r, L[id].cy - L[id].r, 2 * L[id].r, 2 * L[id].r);
 			e.style.fontSize = Math.round(L[id].r * 0.66) + 'px';
-		} else if (id === 'select' || id === 'start') {
+		} else if (L[id]) {
+			/* SELECT and START, and a diamond's L and R */
 			box(e, L[id].x, L[id].y, L[id].w, L[id].h);
 		} else {
 			const m = L.more.find((x) => x.id === id);
@@ -540,9 +521,11 @@ function light() {
 	for (const e of buttons) {
 		if (e.hidden) continue;
 		const id = e.id, held = (mask & 1 << e.dataset.bit) !== 0;
-		if (id === 'a' || id === 'b') {
+		if (L[id] && L[id].r) {
 			/* Down at the touch itself and all the way a moment after; up a
-			 * step at a time after the lift */
+			 * step at a time after the lift. A diamond's four keys are the
+			 * smaller ones (key-*), each in its own well */
+			const key = L.four ? 'key-' + id : id;
 			const p = press[id], bit = 1 << e.dataset.bit;
 			if (still.matches) p.step = 0;
 			else if (held && p.step === 0) p.step = 1;
@@ -554,12 +537,21 @@ function light() {
 					light();
 				}, held ? PRESS_DOWN_MS : PRESS_UP_MS);
 			}
-			blit(set + '-well-round', L[id].cx, L[id].cy, c);
-			blit(p.step > 0 ? id + '-press-' + p.step : held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c,
+			blit(set + (L.four ? '-well-key' : '-well-round'), L[id].cx, L[id].cy, c);
+			blit(p.step > 0 ? key + '-press-' + p.step : held ? key + '-held' : set + '-' + key, L[id].cx, L[id].cy, c,
 				held ? p.ox : 0, held ? p.oy : 0);
-		} else if (id === 'select' || id === 'start') {
-			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
+		} else if (L[id]) {
+			/* SELECT and START; a diamond's L and R, L as wide as what is
+			 * under it (the d-pad's well upright, a column on its side) */
+			const name = id === 'l' && L.side ? 'l-wide' : id;
+			blit(held ? name + '-held' : set + '-' + name, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
 		}
+	}
+	/* The keys' caps, on cells of their own, each with its button */
+	if (guided) {
+		g.globalAlpha = reaches() ? 1 : 0.45;
+		for (const q of L.caps) blit(mask & q.bit ? 'cap-' + q.cap + '-held' : set + '-cap-' + q.cap, q.cx, q.cy, Math.max(1, Math.round(L.capCell * k)));
+		g.globalAlpha = 1;
 	}
 	const mid = (e) => {
 		const r = e.getBoundingClientRect();
@@ -567,6 +559,12 @@ function light() {
 	};
 	let at = mid(document.querySelector('.switch i'));
 	blit($('picoff').checked ? 'switch-on' : 'switch-off', at[0], at[1], cb);
+	if (keyboard()) {
+		at = mid($('keysbtn').querySelector('i'));
+		g.globalAlpha = guided ? 1 : 0.45;
+		if (at[0] + gr.left > 0) blit(set + '-board', at[0], at[1], cb);
+		g.globalAlpha = 1;
+	}
 	at = mid(document.querySelector('.state i'));
 	blit(state === 'playing' ? 'dot-on' : 'dot-off', at[0], at[1], cb);
 }
@@ -626,7 +624,50 @@ function move(e) {
 	if ((f.bits & ~was & has) && e.pointerType !== 'mouse') buzz();
 }
 
-/* The game's buttons: drawn, in the keys line, and the only ones read or
+/* A computer's keys. There is a keyboard where there is a mouse, and
+ * anywhere else (a tablet) from the first key that is one of the pad's. The
+ * caps by the buttons say which key is which, and light with them; dim, the
+ * keys do not reach the game now, as another window has the keyboard. Only
+ * a page round this one (the site's demo) knows that better: it says so with
+ * the event keyslamp, true or false. */
+const MOUSE = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
+const KEYS_OFF = 'zyperos.p2.keys';
+const KEY_NAMES = { shift: t('play.key.shift'), enter: t('play.key.enter') };
+let typed1 = false;             /* a key was pressed here */
+let reach = null;               /* what the page round this one says */
+let guided = false;             /* the caps show */
+const keyboard = () => MOUSE.matches || typed1;
+const reaches = () => reach === null ? document.hasFocus() : reach;
+
+function keyName(bit) {
+	const cap = P2PAD.KEYS.find((k) => P2PAD.BIT[k.id] === bit).cap;
+	return KEY_NAMES[cap] || cap.toUpperCase();
+}
+
+function keysLamp() {
+	$('keyslamp').hidden = !(guided && reach === null && state === 'playing' && !reaches());
+	if (L) light();
+}
+
+/* The caps shown, or not, from the bar: kept for the next game */
+function keysShow(on) {
+	$('keysbtn').setAttribute('aria-pressed', on);
+	try {
+		if (on) localStorage.removeItem(KEYS_OFF);
+		else localStorage.setItem(KEYS_OFF, '1');
+	} catch (e) { /* a browser that keeps nothing */ }
+	place();
+	keysLamp();
+}
+
+function keyboardHere() {
+	if (keyboard() === game.classList.contains('keyboard')) return;
+	game.classList.toggle('keyboard', keyboard());
+	place();
+	keysLamp();
+}
+
+/* The game's buttons: drawn, named with their keys, and the only ones read or
  * sent. Any held that it has not got go at once. */
 function setButtons(m) {
 	has = m & ALL;
@@ -636,13 +677,8 @@ function setButtons(m) {
 	const line = [];
 	if (has & DPAD) line.push([t('play.key.arrows'), t('play.dpad')]);
 	for (const b of PAD)
-		if (b.place !== 'dpad' && has & 1 << b.bit) line.push([b.cap || b.keys[0].toUpperCase(), b.label]);
-	$('keys').replaceChildren(...line.map(([cap, what]) => {
-		const item = document.createElement('span'), kbd = document.createElement('kbd');
-		kbd.textContent = cap;
-		item.append(kbd, ' ' + what);
-		return item;
-	}));
+		if (b.place !== 'dpad' && has & 1 << b.bit) line.push([keyName(1 << b.bit), b.label]);
+	$('keys').textContent = line.map(([key, what]) => key + ' ' + what).join(', ');
 	place();
 	update();
 }
@@ -778,7 +814,7 @@ function connect() {
 		} else if (s === 'playing') {
 			gateDown();
 			/* A new player's first frame is a KEY with its palette */
-			idx = null;
+			pic.idx = null;
 			/* The game's buttons, which p2d names; an NES's if it does not */
 			setButtons(typeof msg.buttons === 'number' ? msg.buttons : NES);
 			show('playing', Number.isInteger(msg.player) ? msg.player : 2);
@@ -889,8 +925,12 @@ function play() {
 			return;
 		}
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
-		const bit = BY_KEY[(e.key || '').toLowerCase()];
-		if (bit === undefined || !(has & bit)) return;
+		const bit = P2PAD.keyBit(e);
+		if (!(has & bit)) return;
+		if (!typed1) {
+			typed1 = true;
+			keyboardHere();
+		}
 		e.preventDefault();
 		if (keys.get(e.code) === bit) return;
 		keys.set(e.code, bit);
@@ -901,7 +941,14 @@ function play() {
 		e.preventDefault();
 		update();
 	});
-	window.addEventListener('blur', letGo);
+	window.addEventListener('blur', () => { letGo(); keysLamp(); });
+	window.addEventListener('focus', keysLamp);
+	window.addEventListener('keyslamp', (e) => {
+		reach = e.detail;
+		keysLamp();
+	});
+	if (MOUSE.addEventListener) MOUSE.addEventListener('change', keyboardHere);
+	$('keysbtn').addEventListener('click', () => keysShow(!guided));
 	document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); else resume(); });
 	window.addEventListener('pagehide', leave);
 	window.addEventListener('pageshow', back);
@@ -923,6 +970,10 @@ function play() {
 
 	FRAME.gate({ onPin: typed });
 	pinLoad();
+	try {
+		if (localStorage.getItem(KEYS_OFF)) $('keysbtn').setAttribute('aria-pressed', 'false');
+	} catch (e) { /* a browser that keeps nothing */ }
+	game.classList.toggle('keyboard', keyboard());
 	setButtons(NES);
 	show('connecting');
 	connect();

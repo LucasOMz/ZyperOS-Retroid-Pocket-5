@@ -10,6 +10,7 @@
 #include "design.h"
 #include "net.h"
 #include "panel.h"
+#include "private.h"
 #include "rafetch.h"
 #include "sgdb.h"
 #include "ss.h"
@@ -82,8 +83,8 @@ menu_result ra_signin_screen(app *a)
 		return MENU_FAILED;
 	}
 
-	f[0] = (kb_field){ T(S_CHEEVOS_RA_USER), user, (int)sizeof user };
-	f[1] = (kb_field){ T(S_PANEL_PASSWORD), pass, (int)sizeof pass };
+	f[0] = (kb_field){ .title = T(S_CHEEVOS_RA_USER), .buf = user, .cap = (int)sizeof user };
+	f[1] = (kb_field){ .title = T(S_PANEL_PASSWORD), .buf = pass, .cap = (int)sizeof pass, .secret = true };
 	kr = keyboard_prompt_fields(a, f, 2);
 	if (kr == KB_POWER) { wipe(pass, sizeof pass); power_off(a); return MENU_STAY; }
 	if (kr != KB_ACCEPT || !user[0] || !pass[0]) { wipe(pass, sizeof pass); return MENU_STAY; }
@@ -138,8 +139,8 @@ menu_result ss_signin_screen(app *a)
 		return MENU_FAILED;
 	}
 
-	f[0] = (kb_field){ T(S_SCRAPER_SS_USER), user, (int)sizeof user };
-	f[1] = (kb_field){ T(S_PANEL_PASSWORD), pass, (int)sizeof pass };
+	f[0] = (kb_field){ .title = T(S_SCRAPER_SS_USER), .buf = user, .cap = (int)sizeof user };
+	f[1] = (kb_field){ .title = T(S_PANEL_PASSWORD), .buf = pass, .cap = (int)sizeof pass, .secret = true };
 	kr = keyboard_prompt_fields(a, f, 2);
 	if (kr == KB_POWER) { wipe(pass, sizeof pass); power_off(a); return MENU_STAY; }
 	if (kr != KB_ACCEPT || !user[0] || !pass[0]) { wipe(pass, sizeof pass); return MENU_STAY; }
@@ -197,7 +198,7 @@ static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
 	(void)ctx;
 	(void)max;
 	*heading = "RetroAchievements";
-	sys_menu_ra_value(ra_signed_in() ? ra_user() : NULL, g_ra_again, account, sizeof account);
+	sys_menu_ra_value(ra_signed_in() ? private_name(ra_user()) : NULL, g_ra_again, account, sizeof account);
 	return sys_menu_ra_rows(account, chv_progress_popups(), rows, ids);
 }
 
@@ -285,7 +286,7 @@ static int sgdb_build(void *ctx, menu_row *rows, int max, const char **heading)
 	(void)max;
 	*heading = "SteamGridDB";
 	sgdb_key_masked(masked, sizeof masked);
-	return sys_menu_sgdb_rows(sgdb_have_key() ? masked : NULL, sgdb_status_shown(),
+	return sys_menu_sgdb_rows(sgdb_have_key() ? private_name(masked) : NULL, sgdb_status_shown(),
 	                          rows, ids);
 }
 
@@ -319,7 +320,7 @@ static menu_result sgdb_enter(app *a)
 		return MENU_FAILED;
 	}
 	for (;;) {
-		kb_result kr = keyboard_prompt(a, T(S_SCRAPER_SGDB_API_KEY), key, (int)sizeof key);
+		kb_result kr = keyboard_prompt_secret(a, T(S_SCRAPER_SGDB_API_KEY), key, (int)sizeof key);
 		sgdb_try t;
 
 		if (kr == KB_POWER) { wipe(key, sizeof key); power_off(a); return MENU_STAY; }

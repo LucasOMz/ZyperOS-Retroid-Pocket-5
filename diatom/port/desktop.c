@@ -453,6 +453,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	out->audio_buffer_frames = AUDIO_BUFFER_FRAMES;   /* open or not yet */
 	out->present_blocks     = false;
 	out->gpu                = false;
+	out->vulkan             = false;
 	/* No motor, unless a test asks for one to read (DIATOM_RUMBLE_LOG). */
 	out->rumble             = rumble_log_open();
 	return true;
@@ -599,6 +600,7 @@ void diatom_port_strength(int percent) { (void)percent; }
  * the N-th as a refresh missed with the frame ready, as a shader on a capped
  * GPU makes them on the Pixel 2 (src/flipwatch.h). */
 static unsigned g_presents, g_refreshes_missed;
+static bool     g_on_glass;     /* presented since the last present_stop */
 
 unsigned diatom_port_refreshes_missed(void) { return g_refreshes_missed; }
 
@@ -643,6 +645,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 	draw_overlay();
 	deskfb_frame();
 	SDL_RenderPresent(g_renderer);
+	g_on_glass = true;
 }
 
 /* DIATOM_AUDIO_LOG=path, for a test: each write the game's sound makes, a
@@ -1107,12 +1110,57 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 	fflush(stdout);
 }
 
+/* ...and a recording's pill */
+void diatom_port_rec(bool on, const uint8_t *bgra, int w, int h)
+{
+	static int log = -1;
+
+	(void)bgra;
+	if (log < 0) log = getenv("DIATOM_HOLD_LOG") != NULL;
+	if (!log) return;
+	if (on) printf("diatom: rec pill on words=%dx%d\n", w, h);
+	else printf("diatom: rec pill off\n");
+	fflush(stdout);
+}
+
+void diatom_port_rec_again(void)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill again\n");
+	fflush(stdout);
+}
+
+void diatom_port_rec_at(uint32_t ms)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill at=%u\n", (unsigned)ms);
+	fflush(stdout);
+}
+
+void diatom_port_rec_beside(uint32_t ms)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill beside the frame at=%u\n", (unsigned)ms);
+	fflush(stdout);
+}
+
+void diatom_port_rec_share(int share)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill share=%d\n", share);
+	fflush(stdout);
+}
+
+/* DIATOM_PILL_REFUSED: a display that takes none, for test/rec.py */
+bool diatom_port_rec_refused(void) { return getenv("DIATOM_PILL_REFUSED") != NULL; }
+
 /* Nothing to drain: this port presents synchronously inside
  * diatom_port_present - SDL_RenderPresent has returned by the time it does,
  * so there is never a flip in flight to wait for. The definition exists
  * because the seam is part of the port interface, and a port that silently
  * lacked it would fail at link time on the day someone needed it. */
-void diatom_port_present_stop(diatom_park park) { (void)park; }
+void diatom_port_present_stop(diatom_park park) { (void)park; g_on_glass = false; }
+bool diatom_port_on_glass(void) { return g_on_glass; }
 
 /* No analog stage on a desktop, so there is nothing to hold off. Kept as state
  * so the host half can be exercised without hardware: a port that answers what
@@ -1120,6 +1168,10 @@ void diatom_port_present_stop(diatom_park park) { (void)park; }
 static bool g_muted;
 void diatom_port_mute_set(bool on) { g_muted = on; }
 bool diatom_port_mute_get(void) { return g_muted; }
+/* And no speaker of its own to cut, kept as state for the same reason */
+static bool g_speaker_quiet;
+void diatom_port_speaker_quiet_set(bool on) { g_speaker_quiet = on; }
+bool diatom_port_speaker_quiet_get(void) { return g_speaker_quiet; }
 /* No clocks to hold either. For test/flipwatch.py, the holds are written as
  * "1" or "0" to cpu_hold and gpu_hold in DIATOM_POWER_DIR (below), where
  * the Pixel 2 writes its CPU's and GPU's lowest clocks. */
@@ -1185,6 +1237,27 @@ void diatom_port_power_invalidate(void) { diatom_power_forget(&g_power_memo); }
 /* No GPU frames on the desktop yet: its window is an SDL renderer's, and a
  * core that asks for the GPU is refused (see diatom_port.h). */
 bool      diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return false; }
+/* No Vulkan cores either (caps.vulkan false): the fds are closed, as a
+ * port that takes them would */
+bool diatom_port_gpu_images(const diatom_gpu_images *imgs)
+{
+	int i;
+
+	for (i = 0; imgs && i < imgs->count && i < DIATOM_GPU_SLOTS; i++)
+		if (imgs->img[i].fd >= 0) close(imgs->img[i].fd);
+	return false;
+}
+int  diatom_port_gpu_slot(void) { return -1; }
+void diatom_port_gpu_fast(bool on) { (void)on; }
+void diatom_port_vk_env(bool on) { (void)on; }
+void diatom_port_gpu_drawn(int slot, int sync_fd) { (void)slot; if (sync_fd >= 0) close(sync_fd); }
+bool diatom_port_gpu_image_check(const diatom_gpu_images *imgs, int sync_fd, uint32_t rgba,
+                                 char *why, size_t n)
+{
+	(void)imgs; (void)sync_fd; (void)rgba;
+	snprintf(why, n, "no GPU frames on this port");
+	return false;
+}
 void      diatom_port_gpu_end(void) {}
 uintptr_t diatom_port_gpu_target(void) { return 0; }
 void     *diatom_port_gpu_proc(const char *name) { (void)name; return NULL; }

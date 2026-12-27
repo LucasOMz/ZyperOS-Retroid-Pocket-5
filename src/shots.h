@@ -72,14 +72,6 @@ extern int shot_delete_ask;
 extern int shot_collect_page, shot_collect_delete;
 /* --collect-said K: one of Collections' messages (0 to 2) */
 extern int shot_collect_said;
-/* --shots-delete: Delete Screenshot's question on the Screenshots shelf
- * (src/shots_screen.h) */
-extern int shot_shots_delete;
-/* --shots-said: the message when the card would not let a shot go */
-extern int shot_shots_said;
-/* --shots-delete-now: Delete Screenshot's yes on the shot under the cursor,
- * and the shot is the shelf after it (tools/homesys-groups-check.py) */
-extern int shot_shots_delete_now;
 /* --shot-unread: the screen is drawn and what does not fit in it said, and
  * --shot's file is left empty: tools/i18n-shots.py reads the words of most
  * shots and the picture of few, and packing one into a PNG was a fifth of a
@@ -125,6 +117,8 @@ extern const char *shot_devtools;
 extern const char *shot_report;
 /* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
+/* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
+extern const char *shot_whatsnew;
 extern int shot_language;
 extern int shot_music_page;
 extern bool shot_wifi_page;
@@ -198,6 +192,7 @@ extern int shot_failed;
 extern const char *shot_portload;
 extern int shot_poweroff;
 extern const char *shot_kb_text;
+extern kb_shot_secret shot_kb_secret;
 extern const char *shot_kb_title;
 extern int shot_kb_ss_user;      /* --kb-ss-user: the ScreenScraper sign-in's title */
 extern int shot_kb_link;         /* --kb-link: the Link Cable's code, asked */

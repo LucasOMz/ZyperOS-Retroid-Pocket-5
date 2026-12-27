@@ -27,6 +27,9 @@
 #include "zyperdraw.h"
 #include "levels.h"
 #include "textadd.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
+#endif
 
 #include <ctype.h>
 #include <math.h>
@@ -466,10 +469,11 @@ bool mp4_keys_chord(app *a)
 #define LOCK_MARK 84
 static void lock_mark(SDL_Renderer *r, int cx, int top, SDL_Color ink, SDL_Color ground)
 {
-	int s = LOCK_MARK, sw = s * 46 / 100, t = s / 9;
-	SDL_Rect shackle = { cx - sw / 2, top, sw, s * 62 / 100 };
+	int s = LOCK_MARK, sw = s * DS_LOCK_SHACKLE / 100, t = s / 9;
+	SDL_Rect shackle = { cx - sw / 2, top, sw, s * DS_LOCK_BODY_H / 100 };
 	SDL_Rect hole = { shackle.x + t, shackle.y + t, sw - 2 * t, shackle.h };
-	SDL_Rect body = { cx - s * 36 / 100, top + s * 38 / 100, s * 72 / 100, s * 62 / 100 };
+	SDL_Rect body = { cx - s * DS_LOCK_BODY / 200, top + s * (100 - DS_LOCK_BODY_H) / 100, s * DS_LOCK_BODY / 100,
+	                  s * DS_LOCK_BODY_H / 100 };
 
 	ui_round_rect(r, &shackle, sw / 2, ink);
 	ui_round_rect(r, &hole, hole.w / 2, ground);
@@ -1408,6 +1412,11 @@ static mp4_exit mp4_now_screen_run(app *a)
 			unsigned wait = np_draw_now(a, mn, next);
 			Uint32 osd;
 
+#ifdef ZYPEROS_DESK
+			/* For tools/desk's `state`: this screen is in front, with no
+			 * rows, and the song it shows */
+			desk_note_focus(T(S_MP4_LIB_NOW), -1, mn->title);
+#endif
 			/* A song's two pages, said in the top bar's middle: the d-pad's
 			 * up and down, Lyrics over the tape and Up Next under it */
 			if (music) {

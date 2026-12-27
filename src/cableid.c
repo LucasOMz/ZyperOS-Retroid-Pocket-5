@@ -42,7 +42,7 @@ static bool is_hex(char c)
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
 
-/* SHA-256, FIPS 180-4: plain and small, as src/p2d/sha1.c is SHA-1; the
+/* SHA-256, FIPS 180-4: plain and small, as src/sha1.c is SHA-1; the
  * boot helper runs before anything else and links nothing but libc */
 static const uint32_t K256[64] = {
 	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -137,7 +137,7 @@ bool cableid_make(const char *device, const char *serial, cable_id *out)
 	snprintf(out->addr, sizeof out->addr, "%d.%d.%u.%u", NET_A, NET_B, t, base + 1);
 	snprintf(out->peer, sizeof out->peer, "%d.%d.%u.%u", NET_A, NET_B, t, base + 2);
 	snprintf(out->dev_mac, sizeof out->dev_mac, "02:%02x:%02x:%02x:%02x:01", d[8], d[9], d[10], d[11]);
-	snprintf(out->host_mac, sizeof out->host_mac, "02:%02x:%02x:%02x:%02x:02", d[8], d[9], d[10], d[11]);
+	snprintf(out->host_mac, sizeof out->host_mac, CABLEID_HOST_OUI ":%02x:%02x:%02x", d[8], d[9], d[10]);
 	snprintf(out->name, sizeof out->name, "%s-%02x%02x", device, d[12], d[13]);
 	return true;
 }

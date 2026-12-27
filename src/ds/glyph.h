@@ -40,7 +40,10 @@
  * side, for a game or a place on the second card; and its outline crossed
  * out, for the card when it is out of its slot. And the keyboard's (11.5):
  * a hollow arrow up for shift, filled while the capitals are on, and a tag
- * pointing left with a cross in it for delete. */
+ * pointing left with a cross in it for delete. And Immich's (11.68): the
+ * cloud with an arrow up in it, for what goes to the server or waits to,
+ * crossed out for what cannot go now, and with a tick for what is there; a
+ * picture, a hill and the sun; and a key. */
 typedef enum {
 	UI_GLYPH_REPEAT, UI_GLYPH_REPEAT_ONE, UI_GLYPH_SHUFFLE,
 	UI_GLYPH_CHARGE, UI_GLYPH_TRANSFER, UI_GLYPH_TERMINAL,
@@ -63,6 +66,8 @@ typedef enum {
 	/* ...and a plus, for New Playlist */
 	UI_GLYPH_PLUS,
 	UI_GLYPH_SHIFT, UI_GLYPH_SHIFT_ON, UI_GLYPH_DELETE,
+	/* ...Immich's, and a picture and a key */
+	UI_GLYPH_CLOUD_UP, UI_GLYPH_CLOUD_OFF, UI_GLYPH_CLOUD_OK, UI_GLYPH_PICTURE, UI_GLYPH_KEY,
 	UI_GLYPH_COUNT
 } ui_glyph;
 void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size,

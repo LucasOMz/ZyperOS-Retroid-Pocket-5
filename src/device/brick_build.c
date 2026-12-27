@@ -11,7 +11,8 @@
  * files, OpenBOR, your PICO-8's scripts and its Shader and Border's
  * library (plastron's board/zyperos/ports.config is the system's part),
  * and portkeys, the volume and brightness keys, POWER and MENU over a
- * port (tools/portkeys.c, its hardware tools/pkdev_brick.c). */
+ * port (tools/portkeys.c, its hardware tools/pkdev_brick.c).
+ * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
 const dev_build device_build_brick = {

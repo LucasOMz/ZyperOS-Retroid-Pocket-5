@@ -26,6 +26,7 @@
 #include "device/profile.h"
 #include "i18n.h"
 #include "platform.h"
+#include "posename.h"
 #include "rajson.h"
 #include "atomic.h"
 #include "stapi.h"
@@ -1147,7 +1148,7 @@ static bool folders_apply(void)
 
 			snprintf(p, sizeof p, "%s/.stignore", where[i].path);
 			t = syncfile_read(p, 1 << 20, &tn);
-			ignores[i] = !syncfolders_ignored(where[i].group, t);
+			ignores[i] = !syncfolders_ignored(&where[i], t);
 			free(t);
 			continue;
 		}
@@ -1168,12 +1169,18 @@ static bool folders_apply(void)
 	else if (body.bad) ok = false;
 	/* The ignore lines of each changed folder, and of one that lacks some:
 	 * a file Syncthing writes in the folder (.stignore), no change of its
-	 * config */
+	 * config. What its owner wrote in it stays */
 	for (i = 0; ok && i < n; i++) {
-		char path[256];
+		char path[SYNCFOLDERS_PATH + 16], *there;
+		size_t len;
+		bool post;
 
-		if (!ignores[i] || !syncfolders_ignores_json(&where[i], json, sizeof json)) continue;
-		if (rpath(path, sizeof path, "/rest/db/ignores?folder=", where[i].id, NULL, NULL)) rdo("POST", path, json);
+		if (!ignores[i]) continue;
+		snprintf(path, sizeof path, "%s/.stignore", where[i].path);
+		there = syncfile_read(path, 1 << 20, &len);
+		post = syncfolders_ignores_json(&where[i], there, json, sizeof json);
+		free(there);
+		if (post && rpath(path, sizeof path, "/rest/db/ignores?folder=", where[i].id, NULL, NULL)) rdo("POST", path, json);
 	}
 	if (ok) {
 		bool bios = false;
@@ -2102,6 +2109,45 @@ static bool device_add(const char *id, const char *name, const char *addr, bool 
 	return rdo("PUT", path, body);
 }
 
+/* A game's start asked and has no answer yet. Under `mu`. */
+static bool start_asks(void)
+{
+	return g.fetch.on && !g.fetch.known;
+}
+
+/* The same from outside `mu`, while a scan's answer is waited for */
+static bool start_asks_now(void)
+{
+	bool r;
+
+	LOCK();
+	r = start_asks();
+	UNLOCK();
+	return r;
+}
+
+/* A folder looked at for changes (POST /rest/db/scan). Syncthing answers once
+ * it has looked; a long look outlasts the request, and the folder's state
+ * says that it still scans. A start that asks in the middle of it is answered
+ * at once: Syncthing goes on looking, whether its answer is read or not
+ * (lib/api/api.go, postDBScan; lib/model/folder.go, doInSync), and answers
+ * the start's questions meanwhile. False when it did not take it. Under `mu`,
+ * let go of while it goes. */
+static bool scan_ask(const char *id)
+{
+	char path[256];
+	stapi api;
+	bool ok;
+
+	if (!can_ask() || !rpath(path, sizeof path, "/rest/db/scan?folder=", id, NULL, NULL)) return false;
+	api = g.api;
+	UNLOCK();
+	ok = stapi_do_until(&api, "POST", path, start_asks_now);
+	LOCK();
+	if (start_asks()) fetch_read();
+	return ok;
+}
+
 /* Sync Now (syncd_sync_now), on Sync's thread. Every paired device that is
  * not connected dialled at once: Syncthing dials a device the moment it goes
  * from paused to not paused (lib/connections/service.go,
@@ -2138,13 +2184,15 @@ static bool now_run(void)
 		      rdo("POST", path, NULL);
 	}
 	for (i = 0; i < nf; i++)
-		ok &= rpath(path, sizeof path, "/rest/db/scan?folder=", fid[i], NULL, NULL) && rdo("POST", path, NULL);
+		ok &= scan_ask(fid[i]);
 	g.devices_dirty = g.status_dirty = true;
 	return ok;
 }
 
 /* The jobs left since the last pass, in order; then the folders they
- * change, once for all of them. Their numbers are done only then. */
+ * change, once for all of them. Their numbers are done only then. A start
+ * that asks while a folder is scanned does not wait for the scans that are
+ * left (scan_ask): a game's end puts one for each of its folders. */
 static void jobs_run(void)
 {
 	job q[JOBS];
@@ -2172,9 +2220,7 @@ static void jobs_run(void)
 			        rdo("DELETE", path, NULL);
 			break;
 		case JOB_SCAN:
-			/* Syncthing answers once it has looked; a long look outlasts
-			 * the request, and the folder's state says it still scans */
-			ok[i] = rpath(path, sizeof path, "/rest/db/scan?folder=", q[i].id, NULL, NULL) && rdo("POST", path, NULL);
+			ok[i] = scan_ask(q[i].id);
 			break;
 		case JOB_NOW:
 			ok[i] = now_run();
@@ -2964,7 +3010,7 @@ static bool busy_locked(void)
 /* The row's words: Starting while Syncthing comes up, Could Not Start when
  * it ended or refused before it answered, else the run's (src/syncrule.h).
  * Under `mu`. */
-static void value_locked(char *out, size_t n)
+static bool value_locked(char *out, size_t n)
 {
 	const char *why = g.on && g.engine && g.ready ? any_error() : NULL;
 
@@ -2980,8 +3026,9 @@ static void value_locked(char *out, size_t n)
 		              : g.run == SR_RUN && g.pid > 0 && !g.stopped ? (long long)(unsigned)(plat_now_ms() - g.run_ms) / 1000
 		              : 0;
 
-		syncstat_value(&g.st, g.run, now_s(), ran, out, n);
+		return syncstat_value(&g.st, g.run, now_s(), ran, out, n);
 	}
+	return false;
 }
 
 bool syncd_tick(const syncd_facts *f, unsigned now_ms)
@@ -3147,11 +3194,14 @@ void syncd_set_group(sync_group grp, bool on)
 	UNLOCK();
 }
 
-void syncd_value(char *out, size_t n)
+bool syncd_value(char *out, size_t n)
 {
+	bool named;
+
 	LOCK();
-	value_locked(out, n);
+	named = value_locked(out, n);
 	UNLOCK();
+	return named;
 }
 
 sync_mark syncd_mark(int *pct)
@@ -3933,7 +3983,9 @@ void syncd_game_end(const char *folder)
 	UNLOCK();
 	/* Favorites, Play Time and the settings out first, then the game's
 	 * folders scanned at once (Sync's thread asks): its save leaves as the
-	 * game ends */
+	 * game ends. The save's folder is the first one: a game started while it
+	 * is scanned stops Syncthing before the others are asked, and theirs
+	 * are asked again as that game ends. */
 	lists_merge(my_short, name, mask);
 	settings_merge(my_short, name, mask);
 	LOCK();
@@ -4069,7 +4121,7 @@ static const char *shot_peer(void)
 {
 	const char *p = getenv("ZYPEROS_SHOT_SYNC_PEER");
 
-	return p && *p ? p : "Brick 0C11";
+	return pose_name(p && *p ? p : "Brick 0C11");
 }
 
 void syncd_shot(const char *kind)
@@ -4114,10 +4166,10 @@ void syncd_shot(const char *kind)
 	g.dev[0].known = true;
 	g.dev[0].to_send = !strcmp(kind, "devices-up-to-date") ? 0 : !strcmp(kind, "devices-one") ? 1 : 3;
 	snprintf(g.dev[1].id, sizeof g.dev[1].id, "%s", SHOT_PC);
-	snprintf(g.dev[1].name, sizeof g.dev[1].name, "Den PC");
+	snprintf(g.dev[1].name, sizeof g.dev[1].name, "%s", pose_name("Den PC"));
 	snprintf(g.dev[2].id, sizeof g.dev[2].id, "%s", SHOT_OTHER);
-	snprintf(g.dev[2].name, sizeof g.dev[2].name, "Pixel 2 3B90");
-	snprintf(g.dev[2].via, sizeof g.dev[2].via, "Den PC");
+	snprintf(g.dev[2].name, sizeof g.dev[2].name, "%s", pose_name("Pixel 2 3B90"));
+	snprintf(g.dev[2].via, sizeof g.dev[2].via, "%s", pose_name("Den PC"));
 	g.dev[0].paired = g.dev[1].paired = g.dev[2].paired = true;
 	g.dev[1].seen = now - 9 * 60;
 	/* Den PC away three hours, the Pixel 2 met two days ago, the Brick up
@@ -4138,7 +4190,7 @@ void syncd_shot(const char *kind)
 	snprintf(g.near[0].id, sizeof g.near[0].id, "%s", SHOT_BRICK);
 	snprintf(g.near[0].name, sizeof g.near[0].name, "%s", shot_peer());
 	snprintf(g.near[1].id, sizeof g.near[1].id, "%s", SHOT_OTHER);
-	snprintf(g.near[1].name, sizeof g.near[1].name, "Pixel 2 3B90");
+	snprintf(g.near[1].name, sizeof g.near[1].name, "%s", pose_name("Pixel 2 3B90"));
 	if (!strcmp(kind, "handheld-looking") || !strcmp(kind, "computer-looking")) {
 		g.nnear = 0;
 	}
@@ -4147,9 +4199,9 @@ void syncd_shot(const char *kind)
 	 * by their address */
 	g.nfound = 0;
 	if (strcmp(kind, "computer-looking") && strcmp(kind, "computer-wifi-off") && strcmp(kind, "computer-starting")) {
-		shot_found(0, SHOT_PC, "Den PC", "192.168.1.23", true);
-		shot_found(1, SHOT_NAS, "", "192.168.1.40", false);
-		shot_found(2, SHOT_PHONE, "Living Room Media Server and Backups", "192.168.1.61", true);
+		shot_found(0, SHOT_PC, pose_name("Den PC"), pose_name("192.168.1.23"), true);
+		shot_found(1, SHOT_NAS, "", pose_name("192.168.1.40"), false);
+		shot_found(2, SHOT_PHONE, pose_name("Living Room Media Server and Backups"), pose_name("192.168.1.61"), true);
 		g.nfound = 3;
 	}
 	snprintf(g.hub_id, sizeof g.hub_id, "%s", SHOT_PC);
@@ -4175,7 +4227,7 @@ void syncd_shot(const char *kind)
 		}
 	}
 	g.shot_ask[0] = '\0';
-	if (!strcmp(kind, "away-asks")) snprintf(g.shot_ask, sizeof g.shot_ask, "Den PC");
+	if (!strcmp(kind, "away-asks")) snprintf(g.shot_ask, sizeof g.shot_ask, "%s", pose_name("Den PC"));
 	/* The row's words in each state */
 	syncstat_init(&g.st, now - 125);
 	if (!strcmp(kind, "value-syncing")) {
@@ -4199,7 +4251,7 @@ void syncd_shot(const char *kind)
 		g.st.up_at = now - 20;
 	} else if (!strcmp(kind, "value-away") || !strcmp(kind, "page-away")) {
 		/* Den PC not reached for 3 h, the engine running long */
-		snprintf(g.st.away, sizeof g.st.away, "Den PC");
+		snprintf(g.st.away, sizeof g.st.away, "%s", pose_name("Den PC"));
 		g.st.away_seen = now - 3 * 3600 - 300;
 	}
 	/* Sync Now pressed, its job not done yet: its row says so */

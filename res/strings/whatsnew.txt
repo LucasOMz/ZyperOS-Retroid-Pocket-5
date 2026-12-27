@@ -1,0 +1,120 @@
+# MENU > Help > What's New (src/whatsnew.c): what a version adds that no other
+# screen says is new. A name and a line for each thing, the line beside its
+# picture; the name of a feature is that feature's own string, not one here.
+
+[whatsnew.row]
+note = A row of MENU's Help tab, over Report a Bug: opens the page with what this version adds. Title Case.
+en = What's New
+zh-Hans = 新功能
+es = Novedades
+pt-BR = Novidades
+fr = Nouveautés
+de = Neuheiten
+ja = 新機能
+it = Novità
+vi = Có gì mới
+ko = 새로운 기능
+
+[whatsnew.player_none]
+note = A message titled MP4, when A on MP4 or Shows in What's New finds nothing on the card to play. Music/ and Videos/ are the card's folders, never translated.
+en = Your card has no songs or videos yet. Put songs in Music/ and videos in Videos/.
+zh-Hans = 存储卡里还没有歌曲或视频。请把歌曲放入 Music/，视频放入 Videos/。
+es = Tu tarjeta aún no tiene canciones ni videos. Pon las canciones en Music/ y los videos en Videos/.
+pt-BR = Seu cartão ainda não tem músicas nem vídeos. Coloque músicas em Music/ e vídeos em Videos/.
+fr = Aucune musique ni vidéo sur votre carte. Mettez la musique dans Music/ et les vidéos dans Videos/.
+de = Noch keine Songs oder Videos auf der Karte. Songs gehören in Music/, Videos in Videos/.
+ja = カードに曲や動画がまだありません。曲は Music/ に、動画は Videos/ に入れてください。
+it = Sulla scheda non ci sono ancora brani né video. Metti i brani in Music/ e i video in Videos/.
+vi = Thẻ nhớ chưa có bài hát hay video nào. Chép bài hát vào Music/, video vào Videos/.
+ko = 카드에 아직 노래나 영상이 없어요. 노래는 Music/, 영상은 Videos/에 넣으세요.
+
+[whatsnew.heading]
+note = That page's heading: %s is the name and the version, ZyperOS 1.1.3. Title size: keep it short.
+en = New in %s
+zh-Hans = %s 新功能
+es = Novedades de %s
+pt-BR = Novidades do %s
+fr = Nouveautés de %s
+de = Neu in %s
+ja = %s の新機能
+it = Novità di %s
+vi = Mới trong %s
+ko = %s의 새로운 기능
+
+[whatsnew.mp4_line]
+note = Under MP4, the music and video player: what is new in it and how to open it. At most three lines of 600 units, beside its picture.
+en = Now with artists, playlists and lyrics. Press SELECT on the home.
+zh-Hans = 新增艺人、播放列表和歌词。在主屏幕按 SELECT。
+es = Ahora con artistas, listas y letras. Presiona SELECT en el inicio.
+pt-BR = Agora com artistas, playlists e letras. Aperte SELECT no início.
+fr = Avec désormais artistes, playlists et paroles. Appuyez sur SELECT à l'accueil.
+de = Jetzt mit Künstlern, Playlists und Songtexten. Drücke SELECT auf dem Startbildschirm.
+ja = アーティスト、プレイリスト、歌詞に対応。ホームで SELECT を押します。
+it = Ora con artisti, playlist e testi. Premi SELECT nella Home.
+vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát. Nhấn SELECT ở màn hình chính.
+ko = 이제 아티스트, 재생목록, 가사를 지원해요. 홈 화면에서 SELECT를 누르세요.
+
+[whatsnew.allgames_line]
+note = Under All Games (home.all_games), a shelf that is off until the player turns it on: the first %s is MENU's tab, Display (sysmenu.tab_display), the second its row, Home Systems. At most three lines of 600 units, beside its picture.
+en = Every game on one shelf. Turn it on in MENU > %s > %s.
+zh-Hans = 所有游戏集中在一个列表。在 MENU > %s > %s 中开启。
+es = Todos los juegos en una sola lista. Actívala en MENU > %s > %s.
+pt-BR = Todos os jogos em uma só lista. Ative em MENU > %s > %s.
+fr = Tous les jeux dans une seule liste. Activez-la dans MENU > %s > %s.
+de = Alle Spiele in einer Liste. Aktiviere sie in MENU > %s > %s.
+ja = すべてのゲームを一つの一覧に。MENU > %s > %s でオンにできます。
+it = Tutti i giochi in un solo elenco. Attivalo in MENU > %s > %s.
+vi = Mọi trò chơi trong một danh sách. Bật trong MENU > %s > %s.
+ko = 모든 게임을 한 목록에서 볼 수 있어요. MENU > %s > %s에서 켜세요.
+
+[whatsnew.search_line]
+note = Under Search Games (sysmenu.search): %s is MENU's tab, Games (sysmenu.tab_games). At most three lines of 600 units, beside its picture.
+en = Results now have covers and details. In MENU > %s.
+zh-Hans = 搜索结果现在带有封面和详情。位于 MENU > %s。
+es = Los resultados ahora tienen carátulas y detalles. En MENU > %s.
+pt-BR = Os resultados agora têm capas e detalhes. Em MENU > %s.
+fr = Les résultats ont désormais jaquettes et détails. Dans MENU > %s.
+de = Die Ergebnisse haben jetzt Cover und Details. In MENU > %s.
+ja = 検索結果にパッケージ画像と詳細が付きました。MENU > %s にあります。
+it = Ora i risultati hanno copertine e dettagli. In MENU > %s.
+vi = Kết quả giờ có ảnh bìa và chi tiết. Trong MENU > %s.
+ko = 이제 검색 결과에 표지와 상세 정보가 나와요. MENU > %s에 있어요.
+
+[whatsnew.network_line]
+note = Under Private Network (mesh.row): the player's phone or computer reaches this handheld from another Wi-Fi. Meshnet is a product, never translated; %s is MENU's tab, Connections (sysmenu.tab_connections). At most three lines of 600 units, beside its picture.
+en = Reach this handheld from any Wi-Fi, with Meshnet. In MENU > %s.
+zh-Hans = 用 Meshnet，从任何 Wi-Fi 访问掌机。位于 MENU > %s。
+es = Accede a tu consola desde cualquier Wi-Fi con Meshnet. En MENU > %s.
+pt-BR = Acesse o console de qualquer Wi-Fi com Meshnet. Em MENU > %s.
+fr = Votre console depuis tout Wi-Fi, avec Meshnet. Dans MENU > %s.
+de = Deine Konsole aus jedem WLAN, mit Meshnet. In MENU > %s.
+ja = Meshnet で、どの Wi-Fi からでも本体につながります。MENU > %s にあります。
+it = Raggiungi la console da qualsiasi Wi-Fi con Meshnet. In MENU > %s.
+vi = Truy cập máy từ mọi Wi-Fi bằng Meshnet. Trong MENU > %s.
+ko = Meshnet으로 어느 Wi-Fi에서든 기기에 접속해요. MENU > %s에 있어요.
+
+[whatsnew.help_line]
+note = Under Help (sysmenu.tab_help), a new tab of MENU: what is in it. %s is one of its rows, Report a Bug (report.row). At most three lines, beside its picture.
+en = The controls, the tutorial and %s are in one tab of MENU.
+zh-Hans = 按键说明、教程和“%s”都在 MENU 的同一个标签页里。
+es = Los controles, el tutorial e %s están en una pestaña de MENU.
+pt-BR = Os controles, o tutorial e %s ficam em uma só aba do MENU.
+fr = Commandes, tutoriel et « %s » sont dans un même onglet de MENU.
+de = Steuerung, Tutorial und „%s“ sind in einem Tab von MENU.
+ja = 操作方法、チュートリアル、「%s」は MENU の一つのタブにあります。
+it = Comandi, tutorial e %s sono in un'unica scheda di MENU.
+vi = Điều khiển, hướng dẫn và “%s” nằm chung một thẻ trong MENU.
+ko = 조작법, 사용 안내, ‘%s’가 MENU의 한 탭에 있어요.
+
+[whatsnew.power_line]
+note = Under Power Button (sysmenu.power_button), its page: %s is MENU's tab, System (sysmenu.tab_system). At most three lines of 600 units, beside its picture.
+en = Pick how long to hold POWER to turn on. In MENU > %s.
+zh-Hans = 选择开机时要按住 POWER 多久。在 MENU > %s 中设置。
+es = Elige cuánto tiempo mantener POWER para encender. En MENU > %s.
+pt-BR = Escolha por quanto tempo segurar POWER para ligar. Em MENU > %s.
+fr = Choisissez combien de temps maintenir POWER pour allumer. Dans MENU > %s.
+de = Wähle, wie lange du POWER zum Einschalten hältst. In MENU > %s.
+ja = 電源を入れるときの POWER 長押しの時間を選べます。MENU > %s にあります。
+it = Scegli quanto tenere premuto POWER per accendere. In MENU > %s.
+vi = Chọn thời gian giữ POWER để bật máy. Trong MENU > %s.
+ko = 전원을 켤 때 POWER를 누르는 시간을 골라요. MENU > %s에 있어요.

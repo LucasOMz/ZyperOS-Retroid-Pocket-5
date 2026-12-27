@@ -35,6 +35,10 @@ unsigned plat_now_ms(void) { return now; }
 void plat_osd_now(int *kind, int *level) { *kind = osd; *level = 0; }
 const ds_theme *theme(void) { return &DS_THEME[0]; }
 int theme_index(void) { return 0; }
+bool record_runs(void) { return false; }
+static int marked;
+void private_mark(void) { marked++; }
+const char *private_plain(const char *s) { return s; }
 float notice_scale(void) { return 1.0f; }
 float notice_head_k(void) { return 1.0f; }
 int notice_head_w(const char *s) { return (int)strlen(s) * 10; }
@@ -256,6 +260,26 @@ int main(void)
 	say("over it", false);
 	run(8000);
 	whole("a toast in a live one's place");
+
+	/* Into a page that stays when the launcher is gone: the newest one, and
+	 * none left; not one whose time is over, and not a picture's */
+	ck(!hometoast_into(r), "nothing to put into a page");
+	say("older", false);
+	run(300);
+	say("newest", false);
+	ck(hometoast_into(r) && !hometoast_on(), "put into a page, and gone");
+	run(1000);
+	whole("put into a page");
+	hometoast_show(&(notice){ .head = "shot", .picture = "a.png" }, NULL, NULL, 0);
+	ck(!hometoast_into(r) && hometoast_on(), "a picture's stays out of the page");
+	hometoast_clear();
+	run(1000);
+	say("over", false);
+	run(100);
+	now += 20000;
+	ck(!hometoast_into(r), "one whose time is over stays out of the page");
+	run(2000);
+	whole("one whose time is over");
 
 	printf("hometoast-check: %d checks, %d failed, %d frames\n", ran, fails, frames);
 	return fails != 0;

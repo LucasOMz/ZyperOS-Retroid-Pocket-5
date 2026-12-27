@@ -9,7 +9,10 @@
  * the moment a game is opened until ten seconds after it is closed, when the
  * home has the card again for its own pictures. The whole span counts, not
  * the passes of the game's loop: the in-game menu over a paused game makes no
- * pass, and a game run the slow way (Diatom not resident) has another loop.
+ * pass, and a game run the slow way (Diatom not resident) has another loop. A
+ * recording of the whole screen holds it back as a game does (latework_hold):
+ * it writes the card and has the encoder, and work beside it costs the video
+ * pictures.
  *
  * Two questions (src/panel.h has both for the launcher's files):
  * late_work_may(), for work that stands back for every game and asks again
@@ -37,7 +40,8 @@ typedef struct {
 	bool     drawn;   /* the home's first frame is up */
 	bool     over;    /* the start is over (latework_start_over), for good */
 	bool     game;    /* a game is open, from its start to its end */
-	unsigned since;   /* when it came up, or a game's end or last pass, in ms */
+	bool     held;    /* a recording of the screen runs */
+	unsigned since;   /* when it came up, a game's end or last pass or a recording's end, in ms */
 } latework;
 
 /* The home's first frame, at `now`: the ten seconds begin. Once */
@@ -54,6 +58,24 @@ static inline void latework_first_frame(latework *l, unsigned now)
 static inline void latework_game(latework *l, unsigned now)
 {
 	if (l->drawn) l->since = now;
+}
+
+/* A recording of the screen runs, or does not any more: said as often as one
+ * likes, the ten seconds begin once, at its end */
+static inline void latework_hold(latework *l, bool on, unsigned now)
+{
+	if (l->held && !on && l->drawn) l->since = now;
+	l->held = on;
+}
+
+/* Does Immich's backup wait? While the screen is recorded, as all of this
+ * does (`rec`), and while somebody watches it live (`watched`): both have the
+ * encoder. A share holds back nothing else: it can run for hours, and a
+ * player waits for the rest. No state of its own, so the end of one of the
+ * two never lets go what the other still holds */
+static inline bool latework_backup_waits(bool rec, bool watched)
+{
+	return rec || watched;
 }
 
 /* A game is opened: nothing that can wait runs until latework_game_close,
@@ -77,7 +99,7 @@ static inline void latework_game_close(latework *l, unsigned now)
  * ten real seconds, and everything else of the rule holds for it as well */
 static inline bool latework_may_after(const latework *l, unsigned now, unsigned after)
 {
-	return l->drawn && !l->game && now - l->since >= after;
+	return l->drawn && !l->game && !l->held && now - l->since >= after;
 }
 
 /* May work that can wait run at `now`? */

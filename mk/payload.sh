@@ -15,6 +15,12 @@
 # card. Both offer Player 2 in an NES game's menu, and without p2d the row
 # would start nothing but an error.
 #
+# ZYSTREAM_ELF where the device has Share Screen, and needed there: its sender
+# to a browser (src/zystream/). The launcher shows no Share Screen row where
+# it is not beside it. ZYCAST_ELF, the sender to a TV (src/zycast/), only for a
+# device whose helpers name zycast (src/device/build.h, DEV_SHARE_TV):
+# one that is given for another device is left out.
+#
 # P8FX_SO for the Pixel 2, and needed there too: p8fx.so (src/p8fx/), the
 # library your PICO-8's script loads before SDL for the PICO-8 shelf's
 # Shader and Border (src/p8fx.h). Without it those rows would change nothing
@@ -42,6 +48,7 @@ if [ "$DEVICE" = brick ]; then OUT=${OUT:-$ROOT/out/sd}; else OUT=${OUT:-$ROOT/o
 P=$OUT/ZyperOS
 ZYPEROS_ELF=${ZYPEROS_ELF:-$ROOT/build/zyperos.elf}
 MP4D_ELF=${MP4D_ELF:-$ROOT/build/mp4d}
+ZYREC_ELF=${ZYREC_ELF:-$ROOT/build/zyrec}
 VENDOR_DIR=${VENDOR_DIR:-$ROOT/vendor}
 
 [ -f "$ZYPEROS_ELF" ] || { echo "run make first"; exit 1; }
@@ -50,6 +57,18 @@ DIATOM_ELF=${DIATOM_ELF:-$ROOT/diatom/build/$DIATOM_PORT/diatom}
 [ -f "$VENDOR_DIR/cores/fceumm_libretro.so" ] || { echo "run mk/fetch-vendor.sh first"; exit 1; }
 if has_helper p2d && [ ! -f "${P2D_ELF:-}" ]; then
 	echo "payload: no p2d for $DEVICE's Player 2 (set P2D_ELF)" >&2
+	exit 1
+fi
+if has_helper zystream && [ ! -f "${ZYSTREAM_ELF:-}" ]; then
+	echo "payload: no zystream for $DEVICE's Share Screen (set ZYSTREAM_ELF)" >&2
+	exit 1
+fi
+if has_helper zycast && [ ! -f "${ZYCAST_ELF:-}" ]; then
+	echo "payload: no zycast for $DEVICE's Share Screen on a TV (set ZYCAST_ELF)" >&2
+	exit 1
+fi
+if has_helper zycap && [ ! -f "${ZYCAP_ELF:-}" ]; then
+	echo "payload: no zycap for $DEVICE's recordings of the whole system (set ZYCAP_ELF)" >&2
 	exit 1
 fi
 if has_helper p8fx && [ ! -f "${P8FX_SO:-}" ]; then
@@ -64,6 +83,8 @@ mkdir -p "$P/system-icons" "$P/cores" "$P/res/web" \
 
 cp "$ZYPEROS_ELF" "$P/zyperos.elf"
 cp "$MP4D_ELF" "$P/mp4d"                  # the audio player's engine; MP4 cannot play without it
+cp "$ZYREC_ELF" "$P/zyrec"                # a screen recording's encoder (src/zyrec/), which Diatom starts
+[ -n "${ZYCAP_ELF:-}" ] && cp "$ZYCAP_ELF" "$P/zycap"       # the picture and sound of a recording of the whole system (src/zycap/)
 [ -n "$BTPLAYER_ELF" ] && cp "$BTPLAYER_ELF" "$P/btplayer"   # a headset's keys and volume
 [ -n "${PORTKEYS_ELF:-}" ] && cp "$PORTKEYS_ELF" "$P/portkeys" # the volume keys during a port
 [ -n "${ZYHOME_ELF:-}" ] && cp "$ZYHOME_ELF" "$P/zyhome"     # MENU+START, back to the home (src/device/<id>_build.c)
@@ -72,6 +93,10 @@ cp "$MP4D_ELF" "$P/mp4d"                  # the audio player's engine; MP4 canno
 # P_ROOT/p2d (src/main.c's p2_setup). It serves the page from res/web/play,
 # below.
 [ -n "${P2D_ELF:-}" ] && cp "$P2D_ELF" "$P/p2d"
+# Share Screen's sender, beside the launcher too (src/shareview_screen.c's
+# screenshare_setup). zystream serves its page from res/web/watch, below.
+[ -n "${ZYSTREAM_ELF:-}" ] && cp "$ZYSTREAM_ELF" "$P/zystream"
+has_helper zycast && cp "$ZYCAST_ELF" "$P/zycast"
 # The card's scripts: launch.sh, eq-port.sh, the device's device.sh and the
 # helpers' own (OpenBOR's, your PICO-8's, the headsets' ALSA config), one
 # list with make px2-programs (mk/card-scripts.sh)
@@ -199,9 +224,11 @@ sh "$ROOT/mk/core-stamp.sh" check "$VENDOR_DIR" ||
 # ...and no core, built here or fetched, with libco's old aarch64 co_switch,
 # which handed the frontend's d8-d15 and the core's cothread's to each other
 # at every switch (mk/libco-aarch64.sh)
-sh "$ROOT/mk/libco-aarch64.sh" scan "$VENDOR_DIR/cores/"*.so ||
+sh "$ROOT/mk/libco-aarch64.sh" scan $(ls "$VENDOR_DIR"/cores/*.so "$VENDOR_DIR"/cores-*/*.so 2>/dev/null) ||
 	{ echo "payload: a core in $VENDOR_DIR has libco's old co_switch" >&2; exit 1; }
-cp "$VENDOR_DIR/cores/"*.so "$P/cores/"
+# Every core in vendor/cores, then the ones built for this handheld's CPU
+# over them (vendor/cores-<ZYDEV_CPU>/: the PSP's, mk/build-ppsspp.sh)
+sh "$ROOT/mk/vendor-cores.sh" "$DEVICE" "$VENDOR_DIR" "$P/cores"
 # ScummVM's engine data and GUI theme, from mk/build-scummvm.sh with its core.
 # The core reads them from Bios/scummvm, which launch.sh fills from here: a
 # payload cannot write Bios/ over a player's card, and a ZyperOS update brings
@@ -292,12 +319,14 @@ if [ -z "$room" ] || [ "$ncores" -gt "$room" ]; then
 	exit 1
 fi
 
-chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d"
+chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d" "$P/zyrec"
 [ -f "$P/btplayer" ] && chmod +x "$P/btplayer"
 [ -f "$P/portkeys" ] && chmod +x "$P/portkeys"
 [ -f "$P/zyhome" ] && chmod +x "$P/zyhome"
 [ -f "$P/zyperos-update" ] && chmod +x "$P/zyperos-update"
 [ -f "$P/p2d" ] && chmod +x "$P/p2d"
+[ -f "$P/zystream" ] && chmod +x "$P/zystream"
+[ -f "$P/zycast" ] && chmod +x "$P/zycast"
 
 # PortMaster's control.txt for the Ports shelf, which launch.sh puts in place
 # before each port, and the installer the shelf runs when PortMaster is not on
@@ -312,7 +341,9 @@ if has_helper ports; then
 	mkdir -p "$P/portmaster"
 	cp "$ROOT/res/portmaster/control.txt" "$ROOT/res/portmaster/libgl_ZyperOS.txt" \
 	   "$ROOT/res/portmaster/mod_ZyperOS.txt" "$ROOT/res/portmaster/pm-install.py" \
-	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/harbourmaster-info.py" "$P/portmaster/"
+	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/harbourmaster-info.py" \
+	   "$ROOT/res/portmaster/port-runtimes.sh" "$ROOT/res/portmaster/port-runtimes.py" \
+	   "$ROOT/res/portmaster/port-env.sh" "$ROOT/res/portmaster/port-patch.sh" "$P/portmaster/"
 	# Its art under the names the launcher asks for (src/pminstall.h)
 	for f in cover-light cover-dark icon; do
 		cp "$ROOT/design/systems/original/utility/portmaster-$f.png" "$P/portmaster/$f.png"
