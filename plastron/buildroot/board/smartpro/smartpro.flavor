@@ -9,7 +9,7 @@ SYSTEM_NAME=TrimUI Smart Pro (on the Brick's system)
 # The Brick's kernel with its own patches (make smartpro-kernel)
 SOC=a133
 KERNEL=smartpro-kernel
-KERNEL_INPUTS=scripts/build-brick-kernel.sh docker/brick-kernel buildroot/board/brick/linux/patches buildroot/board/brick/linux/gpu-patches buildroot/board/smartpro/linux buildroot/board/smartpro/dts
+KERNEL_INPUTS=scripts/build-brick-kernel.sh docker/brick-kernel buildroot/board/brick/linux/patches buildroot/board/brick/linux/gpu-patches buildroot/board/smartpro/linux buildroot/board/smartpro/dts scripts/apps-level.sh
 DEFCONFIG=smartpro_defconfig
 FRAGMENTS=zyperos/ports.config zyperos/ports-lib32gl.config
 OUTPUT=/work/output-smartpro

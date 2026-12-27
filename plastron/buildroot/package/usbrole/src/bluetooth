@@ -14,6 +14,7 @@ import sys
 
 RUN = Path("/run/usb-bt")
 BONDS = RUN / "bluetooth"
+WORD = Path("/var/run/bluetooth.lock")
 MAC = r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}"
 # BlueZ's persistent settings, controller identity and per-peer bond files.
 # Store no discovery cache, temporary files or executable content from the card.
@@ -133,7 +134,8 @@ def start(card, interactive):
     restore(card)
     (RUN / "bluealsa").mkdir(exist_ok=True)
     # The core can precede an adapter on a boot with Bluetooth left on.
-    subprocess.run(["modprobe", "rfcomm"], check=True)
+    # uhid is how BlueZ hands a pad to the input layer.
+    subprocess.run(["modprobe", "-a", "rfcomm", "uhid"], check=True)
     if not Path("/run/dbus/system_bus_socket").exists():
         # Match Buildroot's S30dbus-daemon, including /var/lib/dbus -> /tmp/dbus.
         for directory in (Path("/run/dbus"), Path("/tmp/dbus")):
@@ -168,9 +170,38 @@ def start(card, interactive):
         raise
 
 
+def turning(action):
+    """The launcher's word of a start or a stop (src/btjob.h), as the other
+    handhelds' scripts give it: start or stop and the uptime it began at, held
+    with a lock, and failed after a start that failed."""
+    word = WORD.open("a")
+    fcntl.flock(word, fcntl.LOCK_EX)
+    begun = Path("/proc/uptime").read_text().split(".")[0]
+    say(word, f"{'stop' if action == 'stop' else 'start'} {begun}\n")
+    return word
+
+
+def say(word, text):
+    word.truncate(0)
+    word.write(text)
+    word.flush()
+
+
 def main(action):
     os.umask(0o077)
     RUN.mkdir(mode=0o700, exist_ok=True)
+    if action not in ("start", "boot", "stop"):
+        return run(action)
+    with turning(action) as word:
+        try:
+            run(action)
+        except BaseException:
+            if action != "stop":
+                say(word, "failed\n")
+            raise
+
+
+def run(action):
     with (RUN / "lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if action == "stop":

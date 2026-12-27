@@ -8,7 +8,7 @@ NAME=TrimUI Smart Pro S
 # smartpros-kernel, scripts/build-smartpros-kernel.sh) before the image
 SOC=a523
 KERNEL=smartpros-kernel
-KERNEL_INPUTS=scripts/build-smartpros-kernel.sh docker/brick-kernel buildroot/board/smartpros/linux buildroot/board/smartpros/dts
+KERNEL_INPUTS=scripts/build-smartpros-kernel.sh docker/brick-kernel buildroot/board/smartpros/linux buildroot/board/smartpros/dts scripts/apps-level.sh
 DEFCONFIG=smartpros_defconfig
 FRAGMENTS=zyperos/ports.config zyperos/ports-lib32gl.config
 OUTPUT=/work/output-smartpros

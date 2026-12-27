@@ -854,6 +854,27 @@ static const char *const words[][2] = {
 	{ "ZYPEROS_VIDTHREAD", "1" },
 };
 
+/* And with a USB Bluetooth adapter's service in the image, launch.sh's words
+ * for it: ALSA must find that file, empty until there is a headset, before
+ * the first sound (the same check compares these too) */
+#define BT_RUN "/run/usb-bt"
+static const char *const bt_words[][2] = {
+	{ "ZYPEROS_USB_BT", "1" },
+	{ "ZYPEROS_BT_PCM", BT_RUN "/alsa.conf" },
+	{ "ALSA_CONFIG_PATH", "/usr/share/alsa/alsa.conf:" BT_RUN "/alsa.conf" },
+};
+
+static void bt_words_set(void)
+{
+	int fd;
+
+	if (access("/usr/lib/zyperos/usb-bt", X_OK) || !there(SEED "/bt-alsa.sh")) return;
+	mkdir(BT_RUN, 0700);
+	if ((fd = open(bt_words[1][1], O_WRONLY | O_CREAT | O_CLOEXEC, 0644)) < 0) say("no %s: %s", bt_words[1][1], strerror(errno));
+	else close(fd);
+	for (size_t i = 0; i < sizeof bt_words / sizeof *bt_words; i++) setenv(bt_words[i][0], bt_words[i][1], 1);
+}
+
 static void words_set(void)
 {
 	const char *z = getenv("zyzone");
@@ -861,6 +882,7 @@ static void words_set(void)
 	for (size_t i = 0; i < sizeof words / sizeof *words; i++) setenv(words[i][0], words[i][1], 1);
 	for (size_t i = 0; i < sizeof dev_words / sizeof *dev_words; i++) setenv(dev_words[i][0], dev_words[i][1], 1);
 	if (z && strcmp(z, "-")) setenv("TZ", z, 1);
+	bt_words_set();
 }
 
 static pid_t launcher_start(void)
