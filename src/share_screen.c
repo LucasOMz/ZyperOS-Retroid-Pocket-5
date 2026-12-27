@@ -1917,9 +1917,14 @@ static void program_line(const offer_rows *b, int line, int w, char *out, size_t
 	}
 	if (b->ports > 1) snprintf(out, n, form, "", b->ports - 1);
 	else snprintf(out, n, form, "");
-	ui_fit_text(f, b->port, name, sizeof name, w - ui_text_width(f, out));
-	if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
-	else snprintf(out, n, form, name);
+	/* The line is measured whole: its parts beside each other come out a few
+	 * pixels narrower than it does, and what is too wide is cut again */
+	for (int room = w - ui_text_width(f, out), over; room > 0; room -= over) {
+		ui_fit_text(f, b->port, name, sizeof name, room);
+		if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
+		else snprintf(out, n, form, name);
+		if ((over = ui_text_width(f, out) - w) <= 0) break;
+	}
 }
 
 /* The offer as its page says it: a row for each game that comes and each
