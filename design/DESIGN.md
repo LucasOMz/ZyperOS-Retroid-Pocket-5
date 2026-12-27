@@ -3343,7 +3343,8 @@ of the player's own goes on from wherever the loop was.
     **scrim.menu**. It is the screensaver itself (11.37), at the panel's own
     pixels: the clock from the start of one of Zyper's turns, the card's own
     game videos (its covers with none), its own Album, and on a card with no
-    picture the tutorial's (`design/illustrations/tour/album/`), which are
+    picture but ZyperOS's own screens (Take a Screenshot has just left one on
+    a new card), none of them a favorite, the tutorial's (`design/illustrations/tour/album/`), which are
     never in the player's Album. Only the box of keys is left out, whose START
     would play a game. Under it: A **Keep**, B **Back**. A keeps it, as in its
     square; LEFT and RIGHT put it away and go on to the next, whose line starts;

@@ -33,8 +33,11 @@ void album_saver_draw(app *a, unsigned now);
 /* The same picture with nothing presented, into the target that is set: the
  * tutorial's demo of it (src/saver_demo.h) */
 void album_saver_frame(unsigned now);
-/* On a card with no picture, for that demo alone: the tutorial's own, from
- * the folder `from`. False when none of them is there. */
+/* Whether all it has are the launcher's own screens, none of them a
+ * favorite: Take a Screenshot in the tutorial leaves one on every new card */
+bool album_saver_own_screens(void);
+/* On a card with nothing else, for that demo alone: the tutorial's pictures,
+ * from the folder `from`. False when none of them is there. */
 bool album_saver_stand_in(app *a, const char *from);
 void album_saver_end(void);
 

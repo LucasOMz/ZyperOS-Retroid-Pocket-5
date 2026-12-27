@@ -550,13 +550,14 @@ static struct {
 	float        alpha;        /* the games' clip's */
 } g_demo = { .of = -1 };
 
-/* Album's pictures, the card's own or, on one with none, the tutorial's */
+/* Album's pictures, the card's own or, on one with none but the launcher's
+ * own screens, the tutorial's */
 static void demo_album(app *a)
 {
 	const album_saver_is is = album_saver_begin(a);
 
 	g_demo.reads = is == ALBUM_SAVER_WAIT;
-	if (is == ALBUM_SAVER_NONE) {
+	if (is == ALBUM_SAVER_NONE || (is == ALBUM_SAVER_READY && album_saver_own_screens())) {
 		char from[LIB_PATH * 2];
 
 		snprintf(from, sizeof from, "%s/res/tour/album", P_ROOT);

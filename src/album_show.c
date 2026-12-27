@@ -513,6 +513,16 @@ void album_saver_frame(unsigned now)
 	if (g_sv.on) draw(&g_sv.w, now);
 }
 
+bool album_saver_own_screens(void)
+{
+	static const char DIR[] = SHOT_DIR "/" SHOT_LAUNCHER_DIR "/";
+
+	if (!g_sv.on) return false;
+	for (int i = 0; i < g_sv.w.n; i++)
+		if (g_sv.it[i]->fav || strncmp(g_sv.it[i]->path, DIR, sizeof DIR - 1)) return false;
+	return true;
+}
+
 /* The tutorial's pictures: a moment of three of the games a card comes with,
  * each named as its game and by the folder of its system */
 static const struct { const char *folder, *name; } STAND_IN[] = {
@@ -556,6 +566,7 @@ bool album_saver_stand_in(app *a, const char *from)
 	begin(&g_sv.w, st, g_sv.it, n, 0);
 	g_sv.w.from = dir;
 	g_sv.on = true;
+	fprintf(stderr, "saver: starts, Album, %d of ZyperOS's own\n", n);
 	return true;
 }
 
