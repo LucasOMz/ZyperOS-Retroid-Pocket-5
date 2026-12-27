@@ -42,7 +42,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Share Screen | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Yes |
 | Share Screen on a TV | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Yes |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
-| Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| Flash Drive | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | USB pads and keyboards | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Sound on a USB-C DAC | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Yes | Not tried yet |
@@ -488,7 +488,7 @@ Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns
 
 ### Flash Drive
 
-- **Anbernic RG35XX SP** (Not built yet): the program is there and kept off, because it does not know this handheld's USB port yet. ([Board #92](https://zyperos.com/board/92)) ([pull request #978](https://github.com/tarikbc/ZyperOS/pull/978))
+- **Anbernic RG35XX SP** (Not tried yet): nobody has opened its card on a computer yet. ([Board #92](https://zyperos.com/board/92)) ([pull request #978](https://github.com/tarikbc/ZyperOS/pull/978)) ([pull request #1593](https://github.com/tarikbc/ZyperOS/pull/1593))
 - **R36S Plus** (Not tried yet): its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet.
 - **R36H Pro Max** (Not tried yet): its USB ports have not been tried.
 - **R36 Ultra X** (Not tried yet): it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet. ([Board #272](https://zyperos.com/board/272))
@@ -497,7 +497,7 @@ Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns
 
 Yes where its image carries usbdrive (the "has" line's `usbdrive`) and its start script runs it (`HAS_USBDRIVE` in `sd/<image>/device.sh`).
 
-- Anbernic RG35XX SP: the board's own USB facts (`usbdrive.h`) are missing; its image carries usbdrive and its start script leaves it off (`sd/rg35xxsp/device.sh`, `HAS_USBDRIVE=0`: Flash Drive: its OTG port as a USB device is untried)
+- Anbernic RG35XX SP: `usbdrive` knows its USB port (`board/rg35xxsp/usbdrive.h`, `HAS_USBDRIVE=1`)
 - R36S Plus: `usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)
 
 </details>
