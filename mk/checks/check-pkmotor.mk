@@ -4,7 +4,8 @@ CHECKS += check-pkmotor
 #| stop and erase as the kernel's ff-memless has them, two added up, all stopped for the in-game menu,
 #| and `diatom/port/brick_motor.h`'s duty cycle and its stop for a port gone quiet; MENU > Sound >
 #| Rumble's share and the port's gain (`pkcopy_share`: none at Off); which kernels may be given a pad
-#| with force feedback (`pkcopy_ff_safe`: before 4.14 only one that shows it has the fix); and on Linux the helper that
+#| with force feedback (`pkcopy_ff_safe`: before 4.14 only one that shows it has the fix); and on Linux the
+#| in-game menu's stop to a motor with force feedback (`pkcopy_hush`), and the helper that
 #| drives the line, on a file: started by the first play alone, and the line low when portkeys closes
 #| the pad, exits, is killed or gets a TERM with it
 

@@ -247,7 +247,6 @@ r46h | Search page and All Games | untried | it is the same on every handheld, a
 r36ultrax | Search page and All Games | untried | it is the same on every handheld, and nobody has opened it on an R36 Ultra X yet | board/27 board/90 pull/1111
 rg35xxsp | PortMaster ports | unbuilt | its system has none of the parts that ports need yet // no bash among them | board/117
 rg35xxsp | PICO-8 Shader and Border | unbuilt | your own PICO-8 runs as a port, and it runs no ports yet | board/117
-pixel2 | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by the joypad's force feedback | board/128 pull/1168
 brick | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
 brickpro | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
 smartpro | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168

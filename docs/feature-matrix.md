@@ -107,7 +107,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Search page and All Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | PortMaster ports | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Rumble in ports | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | No (hardware) | Not tried yet | Not tried yet | Not tried yet | Not built yet |
+| Rumble in ports | Yes | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | No (hardware) | Not tried yet | Not tried yet | Not tried yet | Not built yet |
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -985,7 +985,7 @@ Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys
 
 ### Rumble in ports
 
-- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port. ([Board #128](https://zyperos.com/board/128)) ([pull request #1168](https://github.com/tarikbc/ZyperOS/pull/1168))
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port. ([Board #128](https://zyperos.com/board/128)) ([pull request #1168](https://github.com/tarikbc/ZyperOS/pull/1168))
 - **R36S, R36S Plus** (Not tried yet): a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port.
 - **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
 - **BatleXP G350, Powkiddy RGB20S** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port.
@@ -997,7 +997,6 @@ Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys
 
 Yes where it runs ports and the profile's `rumble` is true, or its owner can add a motor: a port plays on portkeys' copy of the pad, which has the motor (`tools/pkcopy.c`).
 
-- GKD Pixel 2: on portkeys' copy of the pad (`tools/pkcopy.c`), by the joypad's force feedback
 - TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line
 - R36S, R36S Plus: the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`
 - Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)

@@ -160,6 +160,39 @@ static void start(pkmotor *m)
 	pkmotor_order(m, &(pkm_order){ .op = PKM_PLAY, .count = 1 });
 }
 
+/* pkcopy_hush over a motor with force feedback: a stop for each effect that
+ * was asked to play, also one that should have ended by its own time, as an
+ * upload may have made it longer; nothing for the others, and once */
+static void hush(void)
+{
+	static pkcopy c;
+	struct input_event e[8];
+	int p[2];
+	ssize_t n;
+
+	if (pipe2(p, O_NONBLOCK)) { ck(0, "a pipe for the motor's events"); return; }
+	c.fd = -1;
+	c.ff = p[1];
+	c.pct = 100;
+	for (int k = 0; k < PKCOPY_EFFECTS; k++) c.real_id[k] = (int16_t)(20 + k);
+	c.have[0] = c.have[1] = c.have[2] = true;
+	c.count[0] = 1;
+	c.until[0] = 1;                 /* long past */
+	c.fx[0].replay.length = 100;
+	c.count[2] = 3;
+	c.until[2] = -1;                /* never ends by itself */
+	c.count[3] = 1;                 /* erased */
+	pkcopy_hush(&c);
+	n = read(p[0], e, sizeof e);
+	ck(n == 2 * (ssize_t)sizeof e[0] && e[0].type == EV_FF && e[0].code == 20 && e[0].value == 0 &&
+	   e[1].type == EV_FF && e[1].code == 22 && e[1].value == 0,
+	   "the in-game menu stops each effect asked to play, whatever its time says, and no other");
+	pkcopy_hush(&c);
+	ck(read(p[0], e, sizeof e) < 0, "and one that is stopped gets no second stop");
+	close(p[0]);
+	close(p[1]);
+}
+
 static void helper(void)
 {
 	pkmotor m;
@@ -209,6 +242,7 @@ int main(void)
 	share();
 	kernels();
 #ifdef __linux__
+	hush();
 	helper();
 #else
 	printf("pkmotor: the helper's own part is Linux's, skipped here\n");
