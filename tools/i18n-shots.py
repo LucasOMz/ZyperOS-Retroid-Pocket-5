@@ -348,6 +348,16 @@ EXTRA = {
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
     # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
+    # MENU > Help > What's New (src/whatsnew.c): its row, and the page on
+    # each thing, whose words stand on three lines beside its picture
+    "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
+    "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
+    "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
+    "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
+    "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
+    "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
+    "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
     # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
@@ -434,6 +444,9 @@ EXTRA = {
     "keyboard": ("demo", "PS1", ["--keyboard"]),
     # The ScreenScraper sign-in's title, the longest the keyboard has
     "keyboard-ss-user": ("demo", "PS1", ["--keyboard", "--kb-ss-user"]),
+    # A password: the line under the keys with SELECT's word in it, both of them
+    "keyboard-secret": ("demo", "PS1", ["--keyboard", "--kb-secret", "typed"]),
+    "keyboard-secret-shown": ("demo", "PS1", ["--keyboard", "--kb-secret", "shown"]),
     # Rename on an arcade set or a port: the name shown only, its title and
     # its note before the hints; emptied, the original name dimmed in the
     # field (src/gamern_screen.c)
@@ -878,6 +891,10 @@ CONFIRM_QUESTIONS = (
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
+# Why a port closed (src/portclosed.h), over the Ports shelf it came back to
+for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
+           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+    EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
 # (Syncthing starting, looking, the list, the code, waiting, paired, not),
@@ -907,11 +924,17 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # (and signed out from elsewhere, and refused), with no network, the code, a
 # token that is none, the wait (and the service not answering), joined, what
 # went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
-# same addresses, the sign-in ended, one device's details and this one's, what X has where it failed, signed out; and
+# same addresses, the sign-in ended, one device's details and this one's,
+# what X has where it failed, signed out; which
+# service, and what it takes for a player with neither; Tailscale's own pages (ts-): the code, before it comes, and an own
+# server's, the other ways, what is none, the network's owner has to let it
+# in, and its sign-in ended; and
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
-           "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
-           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out"):
+           "failed", "failed-full", "failed-tunnel", "failed-card", "failed-service", "home", "home-off", "home-joining",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "pick", "need", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
+           "ts-qr-silent", "ts-qr-own", "ts-other", "ts-bad", "ts-server-bad", "ts-wait-approve", "ts-done", "ts-home", "ts-ended",
+           "ts-ended-own", "ts-home-approve", "ts-home-trying"):
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
 for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
     EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))
@@ -933,6 +956,11 @@ EXTRA.setdefault("card2-grey-video", ("demo", "PS1", ["--screen", "games", "--vi
 EXTRA.setdefault("card2-info-second", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "second"]))
 EXTRA.setdefault("card2-info-system", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "system"]))
 EXTRA.setdefault("card2-info-out", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "grey"]))
+# The empty home while a second card may still bring the games (DESIGN.md
+# 11.19): read with its end not known and known, and checked
+EXTRA.setdefault("card2-empty-read", ("empty", "", ["--ways", "card2-read:15007/0@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-read-of", ("empty", "", ["--ways", "card2-read:4310/15007@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-check", ("empty", "", ["--ways", "card2-check:0/0@2600", "--card2", "busy"]))
 EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82", "--card2", "busy"]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
 # end, the corner's mark of a download behind the shelf, and Zyper's news
@@ -964,6 +992,10 @@ EXTRA.setdefault("libpop-same", ("demo", "PS1", ["--libpop", "same"]))
 # ...and over a games shelf, where MENU > Rescan Folder reads the card again
 EXTRA.setdefault("libpop-shelf", ("demo", "PS1", ["--screen", "games", "--libpop", "found:600"]))
 EXTRA.setdefault("libpop-shelf-result", ("demo", "PS1", ["--screen", "games", "--libpop", "result:600,0,1"]))
+# The toast a computer on the cable brings up (DESIGN.md 11.36): with the key that
+# opens File Transfer, and without it while File Transfer runs over Wi-Fi
+EXTRA.setdefault("cable-toast", ("demo", "PS1", ["--cable-toast"]))
+EXTRA.setdefault("cable-toast-no-key", ("demo", "PS1", ["--cable-toast-no-key"]))
 EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
 EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row
@@ -2527,6 +2559,11 @@ EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-but
 # Settings left waiting five seconds: another button, for a unit with no MENU
 # key, and the lesson after it on one
 EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+# On a unit whose device tree says it has none (src/menubutton.h's
+# MB_NO_KEY_TREE, in the shot's ZYPEROS_FLAG_DIR), the stick's press is MENU,
+# and SELECT held is said under that line from the start
+TREE_NO_MENU_KEY = {"tour-menu-known"}
+EXTRA["tour-menu-known"] = ("demo", "PS1", ["--tour", "menu", "2000"])
 # ...and its line once that button landed it: the stick's press where the
 # handheld has one, and SELECT held
 EXTRA["tour-menu-now"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "stick"])
@@ -3053,7 +3090,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (tree / _f).parent.mkdir(parents=True, exist_ok=True)
                     (tree / _f).write_text(_text)
                 env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
-            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM:
+            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM or name in TREE_NO_MENU_KEY:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
                 if name in BOOT_MARKS:
@@ -3062,6 +3099,8 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (flags / "cmdline").write_text(CMDLINES[name])
                 if name in NO_ROOM:
                     (flags / "zyperos-no-room").write_text(NO_ROOM[name])
+                if name in TREE_NO_MENU_KEY:
+                    (flags / "zyperos,no-menu-key").touch()
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
@@ -3325,6 +3364,8 @@ def main():
     i18n-shots on a Mac), and the same launcher and inputs again print it
     and pass at once (make check run again after a change to a document,
     a check or the device's system). ZYPEROS_SHOTS_CACHE=0 shoots anyway.
+    A merge train's gate sets that (tools/merge-train.py), and a release's
+    gate (CHECK_RELEASE_GATE) takes and keeps none by itself.
     Kept only for a run that shoots and writes nothing (no --keep,
     --coverage, --write-unshot or --parts)."""
     def stop(signum, frame):
@@ -3340,7 +3381,11 @@ def main():
             binary = Path(argv[i + 1]).resolve()
         elif a.startswith("--binary="):
             binary = Path(a.split("=", 1)[1]).resolve()
-    if not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
+    # A release's gate draws every picture: it takes no kept pass and keeps
+    # none, whoever started it and with whatever else in its environment
+    if os.environ.get("CHECK_RELEASE_GATE"):
+        print("shots: a release's gate: no kept pass is taken or kept, every picture is drawn")
+    elif not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
         key = verdict_key(binary, argv)
         if key:
             kept = cache_dir() / (key + ".txt")
@@ -3577,7 +3622,7 @@ def check():
                   "python3 tools/i18n-shots.py --write-unshot" % n)
     if any((t, "en") in runs and (o, "en") in runs for t, o in room_pairs()):
         if importlib.util.find_spec("PIL") is None:
-            print("note the room on a taller canvas is not measured: no Pillow (python3 -m pip install Pillow)")
+            print("skipped: the room on a taller canvas, no Pillow (python3 -m pip install Pillow)")
         for device, said_bad in room_check(runs).items():
             results[(device, "en")][1].extend(said_bad)
     bad = 0
