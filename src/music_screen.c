@@ -1885,12 +1885,36 @@ static mp4_exit playlists_page(app *a)
 
 static char g_q_name[160], g_q_end[200];
 
+/* The rows are the queue from the song playing on, so the list moves up a row
+ * each time a song ends. The cursor is on a song, not on a row: it moves with
+ * its song, and it is not left on the song that came up under it, which A
+ * would play and X would open. The first row is the song playing, whichever
+ * song that is, so a cursor there stays there; so does one whose song has
+ * played. Another queue in this one's place (Shuffle All in the menu, an
+ * album played from a song's Details) moves nothing: the cursor keeps its
+ * row, as in any list read again. `ctx` is the page's own: the first row when
+ * the rows were last counted. */
+typedef struct {
+	int  at;                   /* its place in the queue, -1 before the first count */
+	char song[LIB_PATH];       /* and its song, which says whether the queue is the same one */
+} queue_first;
+
 static int queue_count(mpage *p)
 {
 	const mu_now *mn = mp4c_now();
+	const int n = loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	queue_first *first = p->ctx;
+	const char *song = first->at >= 0 ? mp4c_track(first->at) : NULL;
 
-	(void)p;
-	return loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	if (n && mn->index != first->at && p->cursor > 0 && song && !strcmp(song, first->song)) {
+		const int to = first->at + p->cursor - mn->index;
+
+		p->cursor = to > 0 ? to : 0;
+	}
+	song = n ? mp4c_track(mn->index) : NULL;
+	first->at = song ? mn->index : -1;
+	snprintf(first->song, sizeof first->song, "%s", song ? song : "");
+	return n;
 }
 
 static const char *queue_path(int i) { return mp4c_track(mp4c_now()->index + i); }
@@ -1966,6 +1990,7 @@ static bool queue_x(app *a, mpage *p, mp4_exit *how)
 
 mp4_exit music_up_next(app *a)
 {
+	queue_first first = { .at = -1 };
 	mpage p = {
 		.count = queue_count, .name_of = queue_name_of, .end_of = queue_end_of, .lead = queue_lead,
 		.mark_of = queue_mark_of, .layout = layout_wide, .hints = queue_hints, .accept = queue_accept,
@@ -1974,6 +1999,7 @@ mp4_exit music_up_next(app *a)
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_NOW), T(S_MP4_UP_NEXT));
+	p.ctx = &first;
 	return page_run(a, &p);
 }
 

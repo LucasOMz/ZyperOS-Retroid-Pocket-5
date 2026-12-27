@@ -14570,7 +14570,9 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   the file away, never a song; the lists ZyperOS keeps, the favorites and
   Menu Music have no X.
 - **Up Next** (`Now Playing / Up Next`): the song that plays, then the songs
-  that will, each with its cover and who it is by.
+  that will, each with its cover and who it is by. When a song ends the list
+  moves up a row, and the cursor moves with the song it is on; a cursor on the
+  first row stays on the song that plays.
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
