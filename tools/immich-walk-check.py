@@ -256,7 +256,7 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
         # The strip shows more of the server's than are kept at once (album_imm_item)
         def foot(word):
             # Again, for the page still drawn under it as it opens, with a foot of its own;
-            # and not for long: the screen dims, and the next press only wakes it
+            # and not for long: Auto Off puts a launcher that nobody presses off
             for _ in range(5):
                 w.afresh()
                 if dw.until(lambda: word in w.drawn_afresh(), 3) and not {'Zoom', 'Hide Bars'} & set(w.drawn_afresh()):
@@ -264,10 +264,12 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
             return False
         check(foot('Play'), f"its foot has Play, and none of a photo's words: {w.drawn_afresh()}")
         check(not any('playback' in a['on'] for a in W.asked), 'and it is not asked for yet')
+        check(proc.poll() is None, 'the launcher is up still, and not put off by Auto Off')
         w.press('a')
         check(waits(lambda: verbs() == ['PLAY']) and '/.far/' in d.got[0], f'A plays it: {d.got}')
         check(foot('Pause'), f'and has Pause: {w.drawn_afresh()}')
-        with open(far, 'r+b') as f:
+        # No buffer of Python's: it would give the same few bytes again
+        with open(far, 'r+b', buffering=0) as f:
             check(waits(lambda: head(f)[2] == len(W.video)) and str(head(f)[0]) == d.got[0].rsplit('/', 1)[1], 'its window has its size, and the number of the PLAY')
             check(oct(far.stat().st_mode & 0o777) == '0o600', 'and is this program\'s alone')
             check(waits(lambda: len(here(f)) >= 1), 'its first part comes')
@@ -314,7 +316,7 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
             d.mute = ()
             d.state('paused')
             W.video_to = None
-            check(waits(lambda: len(here(f)) > 40), 'its parts come')
+            check(waits(lambda: here(f) == list(range(11, 48))), f'its parts come, from the reader on: {here(f)}')
             for _ in range(5):
                 w.state()
             check(verbs()[n:] == ['RESUME', 'PAUSE'], f'told once, and it does not go on by itself: {verbs()[n:]}')
@@ -594,6 +596,12 @@ def main():
     binary = Path(args.binary)
     if not binary.is_file():
         print(f'check-immich-walk: {binary} missing (make native)')
+        return 1
+    # The stand-in server draws its pictures with it: none, and Album says that there is no answer
+    try:
+        import PIL.Image                                    # noqa: F401
+    except ImportError:
+        print(f'check-immich-walk: {sys.executable} has no Pillow: make check-immich-walk takes one that has')
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
