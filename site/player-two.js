@@ -657,10 +657,11 @@
    * whatever holds it, a key here or a finger on the pad. */
   const CAP_CELL = 2;
   const caps = section.querySelectorAll('[data-p2-cap]');
-  let capsHeld = -1;
+  let capsHeld = -1, capsDrawn = false;
   function drawCaps(all) {
     const inside = page.contentWindow, art = inside && inside.P2ART, table = inside && inside.P2PAD;
     if (!art || !table || !table.KEYS) return;
+    let drawn = 0;
     const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1)), set = night.matches ? 'ink' : 'beard';
     for (const cap of caps) {
       const key = table.KEYS.find(k => k.id === cap.dataset.p2Cap), bit = key ? table.BIT[key.id] : 0;
@@ -678,9 +679,14 @@
         g.fillStyle = c === 'X' ? art.pal.s : art.pal[c];
         g.fillRect(x * cell, y * cell, cell, cell);
       }));
+      drawn++;
     }
+    if (all) capsDrawn = drawn === caps.length;
     capsHeld = down;
   }
+  // The guide is there once the game is and every cap is drawn: with one that
+  // the phone's page has no key or no picture for, it would show empty keys
+  function seeGuide() { if (guide) guide.hidden = !(loaded && capsDrawn); }
   function showKeys() {
     if (!guide) return;
     guide.classList.toggle('on', running);
@@ -726,10 +732,11 @@
     inside.document.addEventListener('keydown', event => {
       if (event.code === 'Escape') giveBack();
       // A keyboard is there after all, on a tablet: its guide with it
-      if (guide && inside.P2PAD.keyBit(event)) guide.classList.add('used');
+      if (guide && inside.P2PAD.keyBit?.(event)) guide.classList.add('used');
     });
     section.dataset.p2Demo = 'ready';
     drawCaps(true);
+    seeGuide();
     showKeys();
     if (demo.open) demo.onopen();
   }
@@ -816,7 +823,9 @@
     section.dataset.p2Demo = 'loading';
     page.addEventListener('load', pageReady);
     const lang = document.documentElement.lang || 'en';
-    page.src = new URL(`play-demo/${page.dataset.p2Langs.split(' ').includes(lang) ? lang : 'en'}.html`, document.baseURI).href;
+    // Its version with it (mk/site_play.py), so a page kept from before is never the one shown
+    const kept = page.dataset.p2V ? `?v=${page.dataset.p2V}` : '';
+    page.src = new URL(`play-demo/${page.dataset.p2Langs.split(' ').includes(lang) ? lang : 'en'}.html${kept}`, document.baseURI).href;
     try {
       await script(new URL('player-two-art.js', document.baseURI).href);
       setArt(window.P2FETCH);
@@ -827,7 +836,7 @@
     loaded = true;
     phone.tabIndex = 0;
     section.querySelector('.p2-demo-actions').hidden = false;
-    if (guide) guide.hidden = false;
+    seeGuide();
     section.querySelectorAll('.p2-game-fallback').forEach(fallback => { fallback.hidden = true; });
     handheldScreen.hidden = false;
     fresh();
