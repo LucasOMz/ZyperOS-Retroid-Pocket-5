@@ -105,7 +105,7 @@ ja = %s と START を長押しで戻ります。
 it = Tieni %s e START per tornare.
 vi = Giữ %s và START để quay lại.
 ko = %s와 START를 길게 누르면 돌아갑니다.
-ru = Удерживайте %s+START для возврата.
+ru = Держите %s+START для возврата.
 
 [portload.go_back_hold]
 note = As portload.go_back, where MENU is opened by holding a button (MENU Button: Hold SELECT): that button held first, then START held with it. %s is the button as printed (SELECT); START never translated.
@@ -119,7 +119,7 @@ ja = %s を長押しし、続けて START で戻ります。
 it = Tieni %s, poi START, per tornare.
 vi = Giữ %s, rồi START, để quay lại.
 ko = 돌아가려면 %s를 누른 채 START를 누르세요.
-ru = Удерживайте %s, затем START, чтобы вернуться.
+ru = Держите %s, затем START для возврата.
 
 [portload.keep_waiting]
 note = The first row of the in-game menu MENU opens over a port that is still starting (its loading screen behind): it closes the menu and lets the port go on starting. Where Continue is over a running game.
