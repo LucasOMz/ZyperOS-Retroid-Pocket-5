@@ -1919,6 +1919,14 @@ static void send_to(char addr[16])
 	pthread_mutex_unlock(&S.mu);
 }
 
+/* Whether the other one's answer is here, or its end of the connection closed */
+static bool answered(int s)
+{
+	struct pollfd p = { .fd = s, .events = POLLIN };
+
+	return poll(&p, 1, 0) > 0;
+}
+
 /* One request: its status, -1 when the other one was not reached or the
  * connection broke. A body from memory, or `len` bytes of `fd` from `off`
  * (each chunk counted into S.v.done for the screen); the reply's body into
@@ -1967,7 +1975,12 @@ static int http(const char *method, const char *path, const void *body, size_t b
 				status = HTTP_NO_READ;
 				goto out;
 			}
-			if (S.stop == 2 || !send_all(s, buf, (size_t)n)) goto out;
+			if (S.stop == 2) goto out;
+			/* An answer before the last byte is a refusal: Cancel Now
+			 * there, a card that is full. The other one still takes what
+			 * comes and drops it, minutes of a disc, so no more goes. */
+			if (answered(s)) break;
+			if (!send_all(s, buf, (size_t)n)) goto out;
 			at += n;
 			pthread_mutex_lock(&S.mu);
 			S.v.done += (unsigned long long)n;

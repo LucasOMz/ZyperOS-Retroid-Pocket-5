@@ -395,12 +395,13 @@ class Liar:
     connection that broke in the middle leaves it. `kept` is what it says it
     holds of a file (GET /api/upload), and `door` the port it says it opened,
     from the one it did; with `breaks` a file sent to it gets no answer, the
-    connection ended. `lists` is what it answers the offer's list. What the
-    sender asked of it is in `asked`: the
-    method, the path and the body of each request"""
+    connection ended; with `early` it is refused before its bytes are in, and
+    they are read to the last all the same, as httpd.c does. `lists` is what
+    it answers the offer's list. What the sender asked of it is in `asked`:
+    the method, the path and the body of each request"""
 
     def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p, breaks=False,
-                 refuses=0, called='Liar', lists=200):
+                 refuses=0, called='Liar', lists=200, early=0):
         liar = self
         self.called = called
         self.answer, self.asked, self.asks, self.door = answer, [], 0, door
@@ -414,8 +415,14 @@ class Liar:
                 self.wfile.write(body)
 
             def any(self):
+                if early and self.command == 'PUT':
+                    self.reply(early, 'not a file of this share\n')
+                    self.connection.shutdown(socket.SHUT_WR)
+                    self.close_connection = True
                 body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
                 liar.asked.append((self.command, self.path, body))
+                if early and self.command == 'PUT':
+                    return              # answered already
                 if self.path == '/share/answer':
                     liar.asks += 1
                     said = liar.answer(liar)
@@ -473,7 +480,7 @@ class Liar:
         self.udp.close()
 
 
-def lied_to(base, name, games, answer, secs=20, pause=0, **lies):
+def lied_to(base, name, games, answer, secs=20, pause=0, slow=0, **lies):
     """A sender pointed at a Liar: its card, the Liar, the sender and the
     line it ended with, None where it never said one"""
     a, port = base / f'{name}-a', free_port()
@@ -482,6 +489,8 @@ def lied_to(base, name, games, answer, secs=20, pause=0, **lies):
     env = {**os.environ, 'ZYPEROS_SHARE_PORT': str(port)}
     if pause:
         env['ZYPEROS_SHARE_PAUSE_MS'] = str(pause)
+    if slow:
+        env['ZYPEROS_SHARE_CHUNK_MS'] = str(slow)
     send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1'] + [GAMES[g] for g in games], env)
     end = send.until(lambda l, b: l and l.startswith('end\t'), secs)
     if not end:
@@ -1810,6 +1819,18 @@ def liar_cases(base):
                                  lambda liar: (f'take\n{token}{row}put\t0\t{there}\n', 40) if liar.asks < 3 else 'no\n')
     check(end == 'end\trefused' and not liar.files(),
           f'one the network cut short is asked for again, never taken for the whole of it: {end}, {liar.files()}')
+    send.stop()
+    liar.stop()
+
+    print('a receiver whose Cancel Now came just before a file did, the file refused as it begins:')
+    big, size = f'roms/{GBA}/Big Harbor.gba', 25_166_601
+    over = lambda liar: 'over\n' if liar.files() or liar.asks > 1 else \
+        f'take\n{token}row\t0\tnew\t{size}\troms/{GBA}\nput\t0\t{big}\n'
+    a, liar, send, end = lied_to(base, 'liarearly', ['big'], over, secs=30, slow=20, early=403)
+    time.sleep(0.5)
+    sent = [len(body) for method, _, body in liar.asked if method == 'PUT']
+    check(end == 'end\tstopped' and len(sent) == 1 and sent[0] < size // 4,
+          f'the sender reads the answer at once, sends no more of the file, and hears "over": {end}, {sent} of {size} bytes')
     send.stop()
     liar.stop()
 
