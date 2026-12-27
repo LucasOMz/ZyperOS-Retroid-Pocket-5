@@ -980,6 +980,143 @@ static bool is_text(const char *card, const char *rel, const char *want)
 	return there(card, rel) && !strcmp(text(card, rel, got, sizeof got), want);
 }
 
+/* The pictures' store alone, asked as the call asks it */
+static bool pictures_told(const char *card, const char *from, const char *to)
+{
+	char buf[2][1200];
+	pm_pair go = { buf[0], buf[1] };
+
+	snprintf(buf[0], 1200, "%s/%s", card, from);
+	snprintf(buf[1], 1200, "%s/%s", card, to);
+	return MP4MOVED[MP4MOVED_N - 1].moved(&go, 1);
+}
+
+/* One picture for two things, names that are one to the card, a go cut in
+ * its middle, a move before its renames */
+static void pictures_kept(void)
+{
+	char card[64], at[2][1200];
+
+	card_make(card, sizeof card);
+	/* A song and another of its name share a picture: it stays with the one
+	 * that stays, and goes with the last of them */
+	{
+		const char *const go[][2] = { { "Music/Two/song.mp3", "Music/Two/tune.mp3" } };
+		const char *const go2[][2] = { { "Music/Two/song.flac", "Music/Two/air.flac" } };
+
+		file(card, "Music/Two/song.mp3", "m");
+		file(card, "Music/Two/song.flac", "f");
+		file(card, "Music/Two/.media/song.jpg", "both");
+		CHECK(card_rename(card, "Music/Two/song.mp3", "Music/Two/tune.mp3") && say(card, go, 1) == 1, "the check could not rename the song");
+		CHECK(is_text(card, "Music/Two/.media/song.jpg", "both") && !there(card, "Music/Two/.media/tune.jpg"),
+		      "a renamed song took the picture of another song of its name");
+		CHECK(card_rename(card, "Music/Two/song.flac", "Music/Two/air.flac") && say(card, go2, 1) == 1, "the check could not rename the song");
+		CHECK(is_text(card, "Music/Two/.media/air.jpg", "both"), "the last song of a name left its picture behind");
+	}
+	/* Both of one name renamed in one go: the picture goes, once */
+	{
+		const char *const go[][2] = { { "Music/Duo/a.mp3", "Music/Duo/b.mp3" }, { "Music/Duo/a.flac", "Music/Duo/b.flac" } };
+
+		file(card, "Music/Duo/a.mp3", "m");
+		file(card, "Music/Duo/a.flac", "f");
+		file(card, "Music/Duo/.media/a.jpg", "a");
+		CHECK(card_rename(card, "Music/Duo/a.mp3", "Music/Duo/b.mp3") && card_rename(card, "Music/Duo/a.flac", "Music/Duo/b.flac") &&
+		      say(card, go, 2) == 2, "the check could not rename the two songs");
+		CHECK(is_text(card, "Music/Duo/.media/b.jpg", "a") && !there(card, "Music/Duo/.media/a.jpg"),
+		      "two songs of one name, both renamed: their picture stayed behind");
+	}
+	/* What is no song takes none: a song's words, an album's .zip */
+	{
+		const char *const go[][2] = { { "Music/Two/air.lrc", "Music/Two/words.lrc" }, { "Music/Doolittle.zip", "Music/old.zip" } };
+
+		file(card, "Music/Two/air.lrc", "la");
+		file(card, "Music/Doolittle.zip", "z");
+		file(card, "Music/Doolittle/1.mp3", "1");
+		file(card, "Music/.media/Doolittle.jpg", "d");
+		CHECK(card_rename(card, "Music/Two/air.lrc", "Music/Two/words.lrc") && card_rename(card, "Music/Doolittle.zip", "Music/old.zip") &&
+		      say(card, go, 2) == 2, "the check could not rename the two files");
+		CHECK(is_text(card, "Music/Two/.media/air.jpg", "both") && is_text(card, "Music/.media/Doolittle.jpg", "d"),
+		      "a file that is no song took the picture of a song or an album");
+	}
+	/* Two new names that differ in capitals alone, one name on most cards:
+	 * no picture is lost */
+	{
+		const char *const go[][2] = { { "Music/Caps/1.mp3", "Music/Caps/My Song.mp3" }, { "Music/Caps/2.flac", "Music/Caps/my song.flac" } };
+
+		file(card, "Music/Caps/1.mp3", "1");
+		file(card, "Music/Caps/2.flac", "2");
+		file(card, "Music/Caps/.media/1.jpg", "one");
+		file(card, "Music/Caps/.media/2.jpg", "two");
+		CHECK(card_rename(card, "Music/Caps/1.mp3", "Music/Caps/My Song.mp3") && card_rename(card, "Music/Caps/2.flac", "Music/Caps/my song.flac") &&
+		      say(card, go, 2) == 2, "the check could not rename the two songs");
+		CHECK(is_text(card, "Music/Caps/.media/My Song.jpg", "one") || is_text(card, "Music/Caps/.media/1.jpg", "one"),
+		      "two new names in other capitals: the first picture was written over");
+		CHECK(is_text(card, "Music/Caps/.media/my song.jpg", "two") || is_text(card, "Music/Caps/.media/2.jpg", "two"),
+		      "two new names in other capitals: the second picture is gone");
+	}
+	card_drop(card);
+
+	/* A swap that the power cut stopped, told again as the next start does:
+	 * one aside, both aside, one landed. Each ends with both pictures at
+	 * their albums' new names */
+	{
+		static const char *const HAS[3][2][2] = {
+			{ { "Music/.media/.zy-moving-B1.jpg", "a" }, { "Music/.media/B1.jpg", "b" } },
+			{ { "Music/.media/.zy-moving-B1.jpg", "a" }, { "Music/.media/.zy-moving-A1.jpg", "b" } },
+			{ { "Music/.media/B1.jpg", "a" }, { "Music/.media/.zy-moving-A1.jpg", "b" } },
+		};
+		const char *const go[][2] = { { "Music/A1", "Music/B1" }, { "Music/B1", "Music/A1" } };
+		int k;
+
+		for (k = 0; k < 3; k++) {
+			card_make(card, sizeof card);
+			file(card, "Music/A1/b.mp3", "b");
+			file(card, "Music/B1/a.mp3", "a");
+			file(card, HAS[k][0][0], HAS[k][0][1]);
+			file(card, HAS[k][1][0], HAS[k][1][1]);
+			CHECK(say(card, go, 2) == 2, "the check could not say the swap again");
+			CHECK(is_text(card, "Music/.media/A1.jpg", "b") && is_text(card, "Music/.media/B1.jpg", "a") && none_waits(card, "Music/.media"),
+			      "a swap cut at step %d and told again: a picture is not at its album's new name", k + 1);
+			card_drop(card);
+		}
+	}
+
+	card_make(card, sizeof card);
+	/* A move of the system's own is said before its renames: a loose song's
+	 * own picture goes with it */
+	{
+		pm_pair go = { at[0], at[1] };
+
+		file(card, "Music/loose.mp3", "l");
+		file(card, "Music/.media/loose.jpg", "own");
+		snprintf(at[0], sizeof at[0], "%s/Music/loose.mp3", card);
+		snprintf(at[1], sizeof at[1], "%s/Music/Singles/loose.mp3", card);
+		CHECK(pm_move(&go, 1) == 1 && there(card, "Music/Singles/loose.mp3"), "the system's move of a loose song failed");
+		CHECK(is_text(card, "Music/Singles/.media/loose.jpg", "own") && !there(card, "Music/.media/loose.jpg"),
+		      "a loose song moved into Singles left its own picture behind");
+	}
+	/* A go kept for this store, whose song has gone on to a third name */
+	{
+		file(card, "Music/Kept/c.mp3", "c");
+		file(card, "Music/Kept/.media/a.jpg", "c");
+		CHECK(pictures_told(card, "Music/Kept/a.mp3", "Music/Kept/b.mp3") && pictures_told(card, "Music/Kept/b.mp3", "Music/Kept/c.mp3"),
+		      "a kept go was refused");
+		CHECK(is_text(card, "Music/Kept/.media/c.jpg", "c") && !there(card, "Music/Kept/.media/a.jpg"),
+		      "two goes kept for the pictures: the picture is not at the song's last name");
+	}
+	/* A .media that cannot be made is no "done": the go is kept */
+	if (geteuid() != 0) {
+		file(card, "Music/Shut/s.mp3", "s");
+		file(card, "Music/Open/.media/s.jpg", "s");
+		snprintf(at[0], sizeof at[0], "%s/Music/Shut", card);
+		CHECK(chmod(at[0], 0555) == 0, "the check could not close a folder");
+		CHECK(!pictures_told(card, "Music/Open/s.mp3", "Music/Shut/s.mp3"), "a picture whose new folder could not be made was said to be done");
+		CHECK(chmod(at[0], 0755) == 0 && pictures_told(card, "Music/Open/s.mp3", "Music/Shut/s.mp3") &&
+		      is_text(card, "Music/Shut/.media/s.jpg", "s"), "the picture did not follow when the folder could be made");
+	}
+	card_drop(card);
+}
+
 static void pictures(void)
 {
 	char card[64];
@@ -1062,8 +1199,7 @@ static void pictures(void)
 		      "a swap of two albums did not swap their pictures, or one was left under its waiting name");
 	}
 	/* A picture that a cut left under its waiting name, which has its new
-	 * name in it: a later go of a thing with that name and no picture of
-	 * its own lands it; one that brings a picture leaves it */
+	 * name in it: a later go of a thing to that name lands it */
 	{
 		const char *const go[][2] = { { "Music/Was", "Music/Left" } };
 
@@ -1160,6 +1296,7 @@ int main(void)
 	order();
 	forged();
 	pictures();
+	pictures_kept();
 	measure();
 	if (fails) { fprintf(stderr, "check-pathmove: %d failed\n", fails); return 1; }
 	printf("check-pathmove: a path that moves takes its playlists, favorites, plays and kept queue, or nothing moves\n");

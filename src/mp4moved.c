@@ -2,6 +2,8 @@
 /* MP4's files that keep a song's path, told of a move: see mp4moved.h. */
 #include "mp4moved.h"
 
+#include "macfiles.h"
+#include "mp4ext.h"
 #include "mp4hand.h"
 #include "mp4plays.h"
 #include "mp4resume.h"
@@ -245,6 +247,10 @@ static bool kept_moved(const pm_pair *p, int n)
  *   - All the go's pictures are found first, each where it is NOW: the
  *     folder that held it may have gone with a pair (the first pair that
  *     holds the path as it was before the go, as for every store).
+ *   - A song and another of its name (.mp3 and .flac), or a song and an
+ *     album folder of its name, share one picture. It stays with the one
+ *     that stays. A file that is no song (its .lrc, a .zip of the album)
+ *     has no picture to take.
  *   - Nothing is written over. A new place that has a picture which stays
  *     keeps it, and the one that would come stays where it is; so does
  *     every picture that would then come to the place of one that stays.
@@ -254,10 +260,13 @@ static bool kept_moved(const pm_pair *p, int n)
  *     name in it (COVER_WAITS, ".zy-moving-Doolittle.jpg"), so a swap of
  *     two albums swaps their pictures. A power cut in that moment leaves
  *     that one picture under the waiting name: the album has none then,
- *     and never another album's. A person can read whose it is, and a
- *     later go of a thing with that name and no picture lands it.
+ *     and never another album's. A person can read whose it is. The go
+ *     told again at the next start finds it there: a picture under the
+ *     waiting name of a pair's new place is that pair's picture, before
+ *     any at the old place, which by then can be another album's.
  *   - Told twice is told once: after the first time no picture is at its
- *     old place.
+ *     old place. Not for a swap or a chain that was whole: that is open
+ *     for every store (src/pathmove.h).
  *
  * Only on this card and under Music: MP4's music is there. */
 static const char *const COVER_END[] = { "jpg", "png" };
@@ -310,6 +319,22 @@ static bool cover_name(const char *rel, bool folder, const char *end, char *out,
 	return snprintf(out, size, "%.*s/.media/%.*s.%s", (int)(leaf - rel), rel, (int)len, leaf + 1, end) < (int)size;
 }
 
+static bool same_file(const struct stat *a, const struct stat *b) { return a->st_dev == b->st_dev && a->st_ino == b->st_ino; }
+
+/* A song by its name (src/mp4ext.h's list, as the library's) */
+static bool is_song(const char *name)
+{
+	static const char *const AUDIO[] = { MP4_AUDIO_EXTS };
+	const char *leaf = strrchr(name, '/'), *dot;
+	size_t i;
+
+	leaf = leaf ? leaf + 1 : name;
+	if (card_hidden_name(leaf) || !(dot = strrchr(leaf, '.'))) return false;
+	for (i = 0; i < sizeof AUDIO / sizeof AUDIO[0]; i++)
+		if (!strcasecmp(dot + 1, AUDIO[i])) return true;
+	return false;
+}
+
 /* One more picture that goes, unless one before it has the same old or
  * the same new place: two songs of one name share a picture, and it goes
  * once. False only with no memory. */
@@ -358,21 +383,35 @@ static bool cover_waits_at(const char *to, char *out, size_t size)
 	return false;
 }
 
-/* A picture that an earlier go left under its waiting name (the power was
- * cut in a swap), for a thing that brings none: landed, where nothing is
- * at its place */
-static void cover_left_lands(int card, const char *to)
+/* One picture's rename, over nothing: a file at `to` that is not this one
+ * is EEXIST, asked of the card just before, whatever was thought to be
+ * there. A name in other capitals can be the same file (FAT, exFAT), and a
+ * rename of a file to itself does nothing on Linux: it goes by way of its
+ * waiting name. */
+static int cover_put(int card, const char *from, const char *to)
 {
 	char wait[PM_PATH];
-	struct stat st;
+	struct stat a, b;
+	int err;
 
-	if (at_lstat(card, to, &st) == 0 || errno != ENOENT || !cover_waits_at(to, wait, sizeof wait)) return;
-	if (at_lstat(card, wait, &st) == 0 && S_ISREG(st.st_mode)) at_rename(card, wait, to);
+	if (!strcmp(from, to)) return 0;
+	if (at_lstat(card, from, &a) != 0) return -1;
+	if (at_lstat(card, to, &b) != 0) return errno == ENOENT ? at_rename(card, from, to) : -1;
+	if (!same_file(&a, &b) || !cover_waits_at(to, wait, sizeof wait) || at_lstat(card, wait, &b) == 0) {
+		errno = EEXIST;
+		return -1;
+	}
+	if (errno != ENOENT || at_rename(card, from, wait) != 0) return -1;
+	if (at_rename(card, wait, to) == 0) return 0;
+	err = errno;
+	at_rename(card, wait, from);
+	errno = err;
+	return -1;
 }
 
-/* The go's first places, sorted, so that "does any pair hold this path"
- * is a few looks and not a walk through the go: a go of thousands of pairs
- * asks it twice a pair */
+/* The go's first places, sorted, and its last ones, so that "does any pair
+ * hold this path" is a few looks and not a walk through the go: a go of
+ * thousands of pairs asks it twice a pair */
 static int from_cmp(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
 
 /* Whether a pair's first place is `path` or a folder above it. Not which
@@ -393,6 +432,12 @@ static bool cover_held(const char *const *froms, int n, const char *path)
 	return false;
 }
 
+/* Whether `path` is one of `places` itself */
+static bool cover_one_of(const char *const *places, int n, const char *path)
+{
+	return bsearch(&path, places, (size_t)n, sizeof *places, from_cmp) != NULL;
+}
+
 /* A .media folder's names, read once for the go. A go of thousands of
  * songs asks for two pictures a song, and nearly every answer is "none":
  * the names say that with no question to the card. They only ever say
@@ -405,6 +450,7 @@ typedef struct {
 	bool is;             /* read */
 	bool plain;          /* every name is plain ASCII, so a look without regard to capitals is as the card's own */
 	bool waits;          /* a picture under a waiting name may be in it */
+	bool whole;          /* no name of it was missed */
 	unsigned used;
 } media_dir;
 
@@ -438,14 +484,14 @@ static void media_read(int card, media_dir *d)
 	int fd, cap = 0;
 	DIR *dir;
 
-	d->is = d->plain = true;
+	d->is = d->plain = d->whole = true;
 	if ((fd = at_dir(card, d->dir, false)) < 0) {
-		if (errno != ENOENT && errno != ENOTDIR) d->plain = false, d->waits = true;
+		if (errno != ENOENT && errno != ENOTDIR) d->plain = d->whole = false, d->waits = true;
 		return;
 	}
 	if (!(dir = fdopendir(fd))) {
 		close(fd);
-		d->plain = false;
+		d->plain = d->whole = false;
 		d->waits = true;
 		return;
 	}
@@ -464,20 +510,17 @@ static void media_read(int card, media_dir *d)
 		if (!(d->name[d->n] = strdup(e->d_name))) break;
 		d->n++;
 	}
-	if (e || errno) d->plain = false, d->waits = true;
+	if (e || errno) d->plain = d->whole = false, d->waits = true;
 	closedir(dir);
 	qsort(d->name, (size_t)d->n, sizeof *d->name, name_cmp);
 }
 
-/* The .media beside the thing at `rel` */
-static media_dir *media_of(int card, const char *rel)
+/* The names of one folder under the card's top, read now or kept */
+static media_dir *names_of(int card, const char *dir)
 {
-	char dir[PM_PATH];
-	const char *slash = strrchr(rel, '/');
 	media_dir *d, *old = &g_media[0];
 	size_t i;
 
-	if (!slash || snprintf(dir, sizeof dir, "%.*s/.media", (int)(slash - rel), rel) >= (int)sizeof dir) return NULL;
 	for (i = 0; i < sizeof g_media / sizeof g_media[0]; i++) {
 		d = &g_media[i];
 		if (d->is && !strcmp(d->dir, dir)) {
@@ -491,6 +534,56 @@ static media_dir *media_of(int card, const char *rel)
 	old->used = ++g_media_tick;
 	media_read(card, old);
 	return old;
+}
+
+/* The .media beside the thing at `rel` */
+static media_dir *media_of(int card, const char *rel)
+{
+	char dir[PM_PATH];
+	const char *slash = strrchr(rel, '/');
+
+	if (!slash || snprintf(dir, sizeof dir, "%.*s/.media", (int)(slash - rel), rel) >= (int)sizeof dir) return NULL;
+	return names_of(card, dir);
+}
+
+/* Whether the picture that was at `was` and is at `now` is also that of a
+ * thing which stays: another song of its name, or an album folder of it.
+ * Not one that a pair of this go moves away or has just put there. What the
+ * card would not say is a yes: the picture stays. */
+static bool cover_shared(int card, const char *const *froms, const char *const *tos, int n, const char *was, const char *now)
+{
+	const char *wm = strstr(was, "/.media/"), *nm = strstr(now, "/.media/"), *dot;
+	char dir[PM_PATH], stem[PM_PATH], at[PM_PATH];
+	const media_dir *d;
+	struct stat st;
+	size_t len;
+	int lo = 0, hi, i;
+
+	if (!froms || !tos || !wm || !nm || !(dot = strrchr(nm, '.')) || dot <= nm + 8) return true;
+	len = (size_t)(dot - (nm + 8));
+	if (snprintf(dir, sizeof dir, "%.*s", (int)(nm - now), now) >= (int)sizeof dir ||
+	    snprintf(stem, sizeof stem, "%.*s", (int)len, nm + 8) >= (int)sizeof stem || !(d = names_of(card, dir)) || !d->whole)
+		return true;
+	/* The first name that is not before the stem: those that begin with it follow */
+	for (hi = d->n; lo < hi; ) {
+		const int mid = lo + (hi - lo) / 2;
+
+		if (strcasecmp(d->name[mid], stem) < 0) lo = mid + 1;
+		else hi = mid;
+	}
+	for (i = lo; i < d->n && !strncasecmp(d->name[i], stem, len); i++) {
+		const char *name = d->name[i];
+		const bool folder = !name[len];
+
+		if (!folder && (name[len] != '.' || strchr(name + len + 1, '.') || !is_song(name))) continue;
+		if (snprintf(at, sizeof at, "%s/%.*s/%s", g_card, (int)(wm - was), was, name) >= (int)sizeof at) return true;
+		if (cover_one_of(froms, n, at)) continue;
+		if (snprintf(at, sizeof at, "%s/%s/%s", g_card, dir, name) >= (int)sizeof at) return true;
+		if (cover_one_of(tos, n, at)) continue;
+		if (folder && at_lstat(card, at + strlen(g_card) + 1, &st) == 0 && !S_ISDIR(st.st_mode)) continue;
+		return true;
+	}
+	return false;
 }
 
 static bool media_may_have(const media_dir *d, const char *name)
@@ -521,21 +614,35 @@ static bool cover_may_be(int card, const char *const *froms, int n, const char *
 	return false;
 }
 
+/* Whether pair `i`'s thing is a folder, 1, a song, 0, or neither, -1. The
+ * card says so at its last place; at its first one for a move of the
+ * system's own, which is said before the renames; and where it is at
+ * neither (a go kept for this store, and the thing has gone on since), a
+ * song by its name and a folder for any other. */
+static int cover_kind(int card, const char *from, const char *to)
+{
+	struct stat st;
+
+	if (at_lstat(card, to, &st) == 0 || at_lstat(card, from, &st) == 0) {
+		if (S_ISDIR(st.st_mode)) return 1;
+		return S_ISREG(st.st_mode) && is_song(from) && is_song(to) ? 0 : -1;
+	}
+	return is_song(from) && is_song(to) ? 0 : 1;
+}
+
 /* The pictures of pair `i`'s thing, each where it is now */
-static bool cover_find(int card, const pm_pair *p, int n, const char *const *froms, int i, cover_go **v, int *m, int *cap)
+static bool cover_find(int card, const pm_pair *p, int n, const char *const *froms, const char *const *tos, int i, cover_go **v,
+                       int *m, int *cap)
 {
 	const char *from = music_rel(p[i].from), *to = music_rel(p[i].to);
 	char was[PM_PATH], now[PM_PATH], new[PM_PATH], whole[PM_PATH];
-	struct stat st, pic;
+	struct stat pic;
 	size_t e;
-	int j;
+	int j, kind;
 
-	if (!from || !to || !cover_may_be(card, froms, n, from, to)) return true;
-	/* What the thing is, the card says: its last place is there */
-	if (at_lstat(card, to, &st) != 0 || (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode))) return true;
+	if (!from || !to || !cover_may_be(card, froms, n, from, to) || (kind = cover_kind(card, from, to)) < 0) return true;
 	for (e = 0; e < sizeof COVER_END / sizeof COVER_END[0]; e++) {
-		if (!cover_name(from, S_ISDIR(st.st_mode), COVER_END[e], was, sizeof was) ||
-		    !cover_name(to, S_ISDIR(st.st_mode), COVER_END[e], new, sizeof new) ||
+		if (!cover_name(from, kind, COVER_END[e], was, sizeof was) || !cover_name(to, kind, COVER_END[e], new, sizeof new) ||
 		    snprintf(whole, sizeof whole, "%s/%s", g_card, was) >= (int)sizeof whole)
 			continue;
 		if (!cover_held(froms, n, whole)) {
@@ -552,16 +659,20 @@ static bool cover_find(int card, const pm_pair *p, int n, const char *const *fro
 			}
 		}
 		if (!strcmp(now, new)) continue;
-		if (at_lstat(card, now, &pic) != 0 || !S_ISREG(pic.st_mode)) {
-			cover_left_lands(card, new);
+		/* This go was cut: the pair's picture stands under its waiting name */
+		if (cover_waits_at(new, whole, sizeof whole) && at_lstat(card, whole, &pic) == 0 && S_ISREG(pic.st_mode)) {
+			if (!cover_add(v, m, cap, whole, new, &pic)) return false;
+			continue;
+		}
+		if (at_lstat(card, now, &pic) != 0 || !S_ISREG(pic.st_mode)) continue;
+		if (cover_shared(card, froms, tos, n, was, now)) {
+			fprintf(stderr, "mp4: the picture %s stays where it is: another there has its name\n", now);
 			continue;
 		}
 		if (!cover_add(v, m, cap, now, new, &pic)) return false;
 	}
 	return true;
 }
-
-static bool same_file(const struct stat *a, const struct stat *b) { return a->st_dev == b->st_dev && a->st_ino == b->st_ino; }
 
 /* What each new place has, as the card is before any picture goes; and the
  * pictures that cannot go taken out, with those that waited for their
@@ -590,14 +701,19 @@ static void cover_places(int card, cover_go *v, int m)
 }
 
 /* The .media of a picture's new place, made where it is not */
-static void cover_folder(int card, const char *to)
+static bool cover_folder(int card, const char *to)
 {
 	char dir[PM_PATH];
 	const char *slash = strrchr(to, '/');
 	int fd;
 
-	if (!slash || snprintf(dir, sizeof dir, "%.*s", (int)(slash - to), to) >= (int)sizeof dir) return;
-	if ((fd = at_dir(card, dir, true)) >= 0) close(fd);
+	if (!slash || snprintf(dir, sizeof dir, "%.*s", (int)(slash - to), to) >= (int)sizeof dir) {
+		errno = ENAMETOOLONG;
+		return false;
+	}
+	if ((fd = at_dir(card, dir, true)) < 0) return false;
+	close(fd);
+	return true;
 }
 
 /* A rename that did not work. A picture is not worth a go that is asked
@@ -619,12 +735,14 @@ static void cover_lands(int card, cover_go *v, int k, bool there, bool *ok)
 	char wait[PM_PATH];
 
 	if (!cover_waits_at(v[k].to, wait, sizeof wait)) return;
-	if (there && at_rename(card, wait, v[k].to) == 0) {
+	if (there && cover_put(card, wait, v[k].to) == 0) {
 		v[k].state = CG_LEFT;
 		return;
 	}
 	if (there) cover_failed(v[k].to, errno, ok);
-	if (at_rename(card, wait, v[k].now) != 0) cover_failed(wait, errno, ok);
+	/* Where its old place has another one by now, it stays under the
+	 * waiting name, and the go told again finds it there */
+	if (cover_put(card, wait, v[k].now) != 0) cover_failed(wait, errno, ok);
 	v[k].state = CG_STAYS;
 }
 
@@ -639,8 +757,10 @@ static bool covers_go(int card, cover_go *v, int m)
 	 * this, each place that will be free is free */
 	for (k = 0; k < m; k++) {
 		if (v[k].state != CG_GOES || v[k].at < 0) continue;
-		cover_folder(card, v[k].to);
-		if (cover_waits_at(v[k].to, wait, sizeof wait) && at_rename(card, v[k].now, wait) == 0) {
+		if (!cover_folder(card, v[k].to)) {
+			cover_failed(v[k].now, errno, &ok);
+			v[k].state = CG_STAYS;
+		} else if (cover_waits_at(v[k].to, wait, sizeof wait) && cover_put(card, v[k].now, wait) == 0) {
 			v[k].state = CG_WAITS;
 		} else {
 			if (errno != ENOENT) cover_failed(v[k].now, errno, &ok);
@@ -649,8 +769,10 @@ static bool covers_go(int card, cover_go *v, int m)
 	}
 	for (k = 0; k < m; k++) {
 		if (v[k].state != CG_GOES) continue;
-		cover_folder(card, v[k].to);
-		if (at_rename(card, v[k].now, v[k].to) == 0) {
+		if (!cover_folder(card, v[k].to)) {
+			cover_failed(v[k].now, errno, &ok);
+			v[k].state = CG_STAYS;
+		} else if (cover_put(card, v[k].now, v[k].to) == 0) {
 			v[k].state = CG_LEFT;
 		} else {
 			if (errno != ENOENT) cover_failed(v[k].now, errno, &ok);
@@ -686,7 +808,7 @@ static bool covers_go(int card, cover_go *v, int m)
 
 static bool covers_moved(const pm_pair *p, int n)
 {
-	const char **froms;
+	const char **froms, **tos;
 	cover_go *v = NULL;
 	bool ok = true;
 	int card, i, m = 0, cap = 0;
@@ -698,8 +820,13 @@ static bool covers_moved(const pm_pair *p, int n)
 		for (i = 0; i < n; i++) froms[i] = p[i].from;
 		qsort(froms, (size_t)n, sizeof *froms, from_cmp);
 	}
-	for (i = 0; i < n && ok; i++) ok = cover_find(card, p, n, froms, i, &v, &m, &cap);
+	if ((tos = malloc((size_t)n * sizeof *tos))) {
+		for (i = 0; i < n; i++) tos[i] = p[i].to;
+		qsort(tos, (size_t)n, sizeof *tos, from_cmp);
+	}
+	for (i = 0; i < n && ok; i++) ok = cover_find(card, p, n, froms, tos, i, &v, &m, &cap);
 	free(froms);
+	free(tos);
 	/* Before any picture goes: the names are of the card as it was */
 	media_forget();
 	if (ok) ok = covers_go(card, v, m);
