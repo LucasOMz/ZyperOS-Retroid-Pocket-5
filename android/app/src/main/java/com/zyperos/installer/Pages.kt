@@ -159,7 +159,7 @@ data class Plan(
     val keeps: Boolean = false,
     /** The card's own board lines, put in the image's file when [keeps]; null for none, nothing written */
     val keepLines: R36sBoot.CardLines? = null,
-    /** The card's own start lines an update keeps, its board picked or kept; null for none, and for an erase */
+    /** The card's own start line an update keeps, whatever the board; null for none, and for an erase */
     val ownLines: R36sBoot.OwnLines? = null,
     /** The board row the card's own zy_board_id names, when [keeps] and it is one */
     val keepBoard: InstallerData.Board? = null,
@@ -480,6 +480,7 @@ class Pages(val data: InstallerData) {
             board = board?.takeIf { it.value() != null },
             keeps = keeps,
             keepLines = if (keeps) c.boardLines else null,
+            ownLines = if (action == Action.UPDATE) c.ownLines else null,
             keepBoard = keptRow(s),
             motor = motor,
             writes = if (motor) board?.withMotor(data.r36s.motor) else board?.takeIf { it.value() != null },

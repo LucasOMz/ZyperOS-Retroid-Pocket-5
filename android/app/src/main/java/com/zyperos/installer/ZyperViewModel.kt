@@ -321,7 +321,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val prepared = if (s.source == Source.FILE) {
                     val img = s.image ?: throw IOException("No image file")
-                    Preparer.prepare(app, data, h, img.ref, img.name, plan.writes, plan.panel, plan.keepLines, home, progress)
+                    Preparer.prepare(app, data, h, img.ref, img.name, plan.writes, plan.panel, plan.keepLines, plan.ownLines, home, progress)
                 } else {
                     val release = s.release?.release ?: throw IOException("No release")
                     // A handheld another's image carries (the Brick Pro) is written with that image
@@ -332,7 +332,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
                     val kept = file.isFile && file.length() == asset.size &&
                         Preparer.sha256(file) { d, t -> progress(Stage.CHECK, d, t) } == sum
                     if (!kept) Releases.download(asset, sum, file) { d, t -> progress(Stage.DOWNLOAD, d, t) }
-                    Preparer.prepare(app, data, h, SourceRef.Xz(file.path), asset.name.removeSuffix(".xz"), plan.writes, plan.panel, plan.keepLines, home, progress)
+                    Preparer.prepare(app, data, h, SourceRef.Xz(file.path), asset.name.removeSuffix(".xz"), plan.writes, plan.panel, plan.keepLines, plan.ownLines, home, progress)
                 }
                 set { it.copy(launch = prepared) }
             } catch (e: CancellationException) {

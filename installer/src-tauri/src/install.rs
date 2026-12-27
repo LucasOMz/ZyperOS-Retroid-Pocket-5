@@ -118,8 +118,10 @@ pub fn write_here(
         return Err("Only an update keeps the card's board. Nothing was written.".into());
     }
     // `board` the page's pick, `kept` the card's own r36s-boot.txt to keep
-    let mut build = |board: Option<&str>, kept: Option<&str>| -> Result<Option<BootOver>, String> {
-        Ok(if folders.is_empty() && board.is_none() && kept.is_none() && handheld.is_none() && home.is_none() {
+    // its board's lines from, `own` the same to keep its start line from
+    let mut build = |board: Option<&str>, kept: Option<&str>, own: Option<&str>| -> Result<Option<BootOver>, String> {
+        let own = own.filter(|text| !crate::r36s::own_lines(text).is_empty());
+        Ok(if folders.is_empty() && board.is_none() && kept.is_none() && own.is_none() && handheld.is_none() && home.is_none() {
             None
         } else {
             if p8.is_some() {
@@ -134,7 +136,7 @@ pub fn write_here(
             }
             // The R36S's board's lines in its r36s-boot.txt, or a handheld's
             // panel in its own boot file (panels.rs), read back from the FAT
-            // before the card is opened; the writer then compares the card with
+            // before the card is written; the writer then compares the card with
             // these bytes, as with every other
             if let Some(board) = board {
                 boot = match crate::panels::find(board) {
@@ -150,6 +152,11 @@ pub fn write_here(
             // way: refused for an image from before it
             if let Some(d) = handheld.and_then(crate::cards::Device::from_id) {
                 boot = crate::carried::into_card(boot, d)?;
+            }
+            // The card's own start line, whatever the board (r36s.rs,
+            // own_into_boot), read back the same way
+            if let Some(card) = own {
+                boot = crate::r36s::own_into_boot(boot, card)?;
             }
             // The home's systems, read back the same way
             if let Some(home) = &home {
@@ -172,9 +179,9 @@ pub fn write_here(
         let mut card = crate::device::open(card_id)?;
         let over = match device.spec().panels {
             Some(panels) => crate::panels::on_device(&mut card, panels)
-                .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None)),
+                .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None, None)),
             None => crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT)
-                .and_then(|text| build(None, text.as_deref())),
+                .and_then(|text| build(None, text.as_deref(), text.as_deref())),
         };
         match over {
             Ok(over) => (over, card),
@@ -184,8 +191,27 @@ pub fn write_here(
             }
         }
     } else {
-        let over = build(board, None)?;
-        let mut card = crate::device::open(card_id)?;
+        // An update of an R36S's card keeps the card's own start line
+        // whatever the page picked (r36s.rs, own_into_boot): the card is
+        // opened first and its r36s-boot.txt read on it, as when its board is
+        // kept
+        let image = match action {
+            Action::Update => crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?,
+            Action::Fresh => None,
+        };
+        let (over, mut card) = if keeps_own_lines(action, image) {
+            let mut card = crate::device::open(card_id)?;
+            match crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT).and_then(|text| build(board, None, text.as_deref())) {
+                Ok(over) => (over, card),
+                Err(e) => {
+                    crate::device::close(card, card_id);
+                    return Err(e);
+                }
+            }
+        } else {
+            let over = build(board, None, None)?;
+            (over, crate::device::open(card_id)?)
+        };
         // An update for the image's own handheld of a card whose
         // brick-boot.txt names one the image carries (a Brick Pro's card
         // chosen as a Brick's, where this computer didn't mount its boot
@@ -193,9 +219,9 @@ pub fn write_here(
         // card, as the update would write the image's boot partition without
         // the line and the handheld would start as the other
         if action == Action::Update && handheld.is_none() {
-            let named = match crate::image::device_of(source) {
-                Ok(Some(system)) => crate::carried::on_device(&mut card, system),
-                _ => Ok(None),
+            let named = match image {
+                Some(system) => crate::carried::on_device(&mut card, system),
+                None => Ok(None),
             };
             match named {
                 Ok(None) => {}
@@ -452,19 +478,19 @@ fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<cr
     crate::closed::of_image(&|| crate::image::open(source), progress, &|| false)
 }
 
-/// Whether an update reads the card's own start lines to keep them (r36s.rs,
+/// Whether an update reads the card's own start line to keep it (r36s.rs,
 /// own_lines): for the image of a handheld with boards (the R36S's, which
-/// the RGB20S's card is too), whatever the page picked
+/// the RGB20S's card is too), whatever the page picked. Asked of the image,
+/// as the lines are in its boot file, Not sure and a carried handheld too
 fn keeps_own_lines(action: Action, image: Option<crate::cards::Device>) -> bool {
-    let _ = (action, image);
-    false
+    action == Action::Update && image.is_some_and(|d| !d.spec().boards.is_empty())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// An update keeps the card's own start lines for an image of a handheld
+    /// An update keeps the card's own start line for an image of a handheld
     /// with boards, whatever the page picked: a board, Not sure, Not sure with
     /// the motor, or the RGB20S that image carries all write the R36S's image,
     /// which is what is asked. An erase, and the images of handhelds without

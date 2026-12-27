@@ -116,7 +116,10 @@ Add, the extras when nothing can go on that card).
    there, and the card is read back whole after the write, as always. *Not
    sure*, chosen at first, writes nothing: the card drives panel 4, its own
    default. If the screen stays black, pick another board and install again
-   (or edit `r36s-boot.txt` on a computer, as the file says).
+   (or edit `r36s-boot.txt` on a computer, as the file says). An update
+   keeps the card's own `zy_start=plain` (by its last line) whatever the
+   board, *Not sure* and the RGB20S too, once; every other line is the
+   image's.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain

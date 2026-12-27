@@ -194,15 +194,26 @@ public final class CardProbe {
      * partition the same capped way: what an update of an R36S keeps. Null for a card with no ZyperOS,
      * no such file, none of the lines, a file over MAX_BOOT_TXT, or a boot partition this can't read.
      */
-    public static R36sBoot.OwnLines ownLinesOf(Disk d, Card card, InstallerData.R36s r36s) {
-        return null;
-    }
-
     public static R36sBoot.CardLines boardLinesOf(Disk d, Card card, InstallerData.R36s r36s) {
         if (card.system == null || card.bootStart < 0 || r36s == null) return null;
         try {
             byte[] file = BootFat.open(d, card.bootStart).read(r36s.bootTxt, MAX_BOOT_TXT);
             return file == null ? null : R36sBoot.cardLines(new String(file, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The start line the card's own r36s-boot.txt gives (R36sBoot.ownLines), read the same capped way:
+     * what an update of an R36S keeps whatever the board. Null for a card with no ZyperOS, no such
+     * file, no such line, a file over MAX_BOOT_TXT, or a boot partition this can't read.
+     */
+    public static R36sBoot.OwnLines ownLinesOf(Disk d, Card card, InstallerData.R36s r36s) {
+        if (card.system == null || card.bootStart < 0 || r36s == null) return null;
+        try {
+            byte[] file = BootFat.open(d, card.bootStart).read(r36s.bootTxt, MAX_BOOT_TXT);
+            return file == null ? null : R36sBoot.ownLines(new String(file, StandardCharsets.UTF_8));
         } catch (IOException | RuntimeException e) {
             return null;
         }

@@ -689,20 +689,7 @@ pub fn keep_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
     }
     let text = boot_txt(&boot)?;
     let want = KEPT.iter().zip(values).fold(text, |t, (key, v)| with_line(&t, &[key], key, v));
-    let mut disk = Cursor::new(boot);
-    {
-        let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).map_err(fat)?;
-        {
-            let put = |e: io::Error| format!("Putting the card's board in {BOOT_TXT}: {e}");
-            let mut file = fs.root_dir().open_file(BOOT_TXT).map_err(put)?;
-            file.seek(SeekFrom::Start(0)).map_err(put)?;
-            file.truncate().map_err(put)?;
-            file.write_all(want.as_bytes()).map_err(put)?;
-            file.flush().map_err(put)?;
-        }
-        fs.unmount().map_err(|e| format!("Finishing the boot partition: {e}"))?;
-    }
-    let boot = disk.into_inner();
+    let boot = put_boot_txt(boot, &want, "the card's board")?;
     let back = boot_txt(&boot)?;
     if back != want || KEPT.iter().zip(values).any(|(key, v)| value_in(&back, key) != v) {
         return Err(format!("{BOOT_TXT} didn't read back as written. Nothing was written."));
@@ -716,8 +703,7 @@ pub fn keep_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
 /// whose screen stayed dark puts it in; an update that took it out would make
 /// the screen dark again. Every other own line goes, as the image's file has it.
 pub fn own_lines(card: &str) -> Vec<(&'static str, &'static str)> {
-    let _ = card;
-    Vec::new()
+    (value_in(card, "zy_start") == Some("plain")).then_some(("zy_start", "plain")).into_iter().collect()
 }
 
 /// A boot partition's FAT (its whole bytes) with the start line the card's
@@ -727,8 +713,36 @@ pub fn own_lines(card: &str) -> Vec<(&'static str, &'static str)> {
 /// card without it keeps the image's file as it is. Read back from the FAT
 /// written.
 pub fn own_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
-    let _ = card;
+    let lines = own_lines(card);
+    if lines.is_empty() {
+        return Ok(boot);
+    }
+    let want = lines.iter().fold(boot_txt(&boot)?, |t, &(key, v)| with_line(&t, &[key], key, Some(v)));
+    let boot = put_boot_txt(boot, &want, "the card's start line")?;
+    let back = boot_txt(&boot)?;
+    if back != want || lines.iter().any(|&(key, v)| value_in(&back, key) != Some(v)) {
+        return Err(format!("{BOOT_TXT} didn't read back as written. Nothing was written."));
+    }
     Ok(boot)
+}
+
+/// A boot partition's FAT (its whole bytes) with `want` as its r36s-boot.txt,
+/// `what` naming the lines put in, for an error
+fn put_boot_txt(boot: Vec<u8>, want: &str, what: &str) -> Result<Vec<u8>, String> {
+    let mut disk = Cursor::new(boot);
+    {
+        let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).map_err(fat)?;
+        {
+            let put = |e: io::Error| format!("Putting {what} in {BOOT_TXT}: {e}");
+            let mut file = fs.root_dir().open_file(BOOT_TXT).map_err(put)?;
+            file.seek(SeekFrom::Start(0)).map_err(put)?;
+            file.truncate().map_err(put)?;
+            file.write_all(want.as_bytes()).map_err(put)?;
+            file.flush().map_err(put)?;
+        }
+        fs.unmount().map_err(|e| format!("Finishing the boot partition: {e}"))?;
+    }
+    Ok(disk.into_inner())
 }
 
 #[cfg(test)]

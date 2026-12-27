@@ -265,7 +265,7 @@ public final class R36sBoot {
 
     /** The start line {@code text} gives as the system reads it, or null when it gives none */
     public static OwnLines ownLines(String text) {
-        return null;
+        return "plain".equals(valueIn(text, "zy_start")) ? new OwnLines("plain") : null;
     }
 
     /**
@@ -273,7 +273,7 @@ public final class R36sBoot {
      * once, under its commented-out example, else at the end.
      */
     public static String withOwn(String text, OwnLines lines) {
-        return text;
+        return lines.start == null ? text : withLine(text, new String[]{"zy_start"}, "zy_start", lines.start);
     }
 
     /** The six values {@code text} gives, or null when it sets none of them (a line with no value sets none) */
