@@ -196,6 +196,7 @@
 #include "app.h"
 #include "card2.h"
 #include "card2_shelf.h"
+#include "card2grey.h"
 #include "card2io.h"
 #include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"
@@ -2911,7 +2912,8 @@ void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card)
 	ui_card_order_game(card, sc->tag, art, frames);
 }
 
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now)
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now)
 {
 	const system_cfg *sc = &a->sys.systems[o];
 	const char *roms = game_roms_root(sc, g), *folder = game_folder(sc, g);
@@ -2919,13 +2921,13 @@ bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Su
 
 	*now = NULL;
 	if (own_cover_path(a, o, g, theme_index(), art, sizeof art)) {
-		if (texload_want_art(sys, idx, art, NULL, theme_index())) return true;
+		if (texload_want_tile(sys, idx, art, NULL, theme_index(), t)) return true;
 		if (!g_loads_held) *now = load_surface(art);
 		return false;
 	}
 	box_art_path(roms, folder, g->name, art, sizeof art);
 	es_cover_key(roms, folder, g, es, sizeof es);
-	if (texload_want(sys, idx, art, es)) return true;
+	if (texload_want_tile(sys, idx, art, es, theme_index(), t)) return true;
 	if (g_loads_held) return true;
 	*now = load_surface(art);
 	if (!*now && es_cover_late(es + 1, es, sizeof es)) *now = load_surface(es);
