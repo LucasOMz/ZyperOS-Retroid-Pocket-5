@@ -14,6 +14,7 @@ import hashlib
 import http.server
 import os
 import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -31,6 +32,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVE = ROOT / 'build-native/share-serve'
 SEND = ROOT / 'build-native/share-send'
 PORTAL = ROOT / 'build-native/portal-serve'
+# The most files one offer has
+MOST = int(re.search(r'^#define SHARE_FILES\s+(\d+)', (ROOT / 'src/share.h').read_text(), re.M).group(1))
 GBA, PS1 = 'Game Boy Advance', 'PlayStation'
 fails = 0
 
@@ -593,7 +596,7 @@ def plain_cases(base):
     a, b, serve, env = pair(base, 'never', [], fill=lambda a, b: stuff_a(a), send=False)
     before = tree(b)
     crowd = a / 'Crowd'
-    for i in range(1025):
+    for i in range(MOST + 1):
         put(crowd / f'{i:04d} of a great many files, each with a name long enough.txt', 10)
     for what, args in (
             ('the launcher', ['ZyperOS']), ('a file of the launcher', ['ZyperOS/zyperos.elf']),
@@ -626,7 +629,7 @@ def plain_cases(base):
     got = refused(env, a, *paths('Nothing'))
     check(got == 'empty', f'a folder with no file in it is refused: {got}')
     got = refused(env, a, *paths('Crowd'))
-    check(got == 'many', f'more than {1024} files are refused before the offer: {got}')
+    check(got == 'many', f'more than {MOST} files are refused before the offer: {got}')
     got = refused(env, a, *paths(*[f'Crowd/{i:04d} of a great many files, each with a name long enough.txt' for i in range(49)]))
     check(got == 'many', f'more than 48 items are refused before the offer: {got}')
     check(not any(l.startswith('stage\topening') for l in serve.all) and tree(b) == before,
@@ -650,11 +653,11 @@ def plain_cases(base):
     (crowd / '0000 of a great many files, each with a name long enough.txt').unlink()
     send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', 'path=Crowd'], env)
     rows = items_of(asked(serve) or [])
-    check(rows.get('Crowd') == ('new', 10_240, 'received'), f'1024 files are one item: {rows}')
+    check(rows.get('Crowd') == ('new', MOST * 10, 'received'), f'{MOST} files are one item: {rows}')
     serve.say('take')
-    end = send.until(lambda l, b: l and l.startswith('end\t'), 120)
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 300)
     got = len(list((b / 'Received/Crowd').glob('*.txt'))) if (b / 'Received/Crowd').is_dir() else 0
-    check(end and end[-1] == 'end\tdone' and got == 1024, f'and every one of them came: {end and end[-1]}, {got}')
+    check(end and end[-1] == 'end\tdone' and got == MOST, f'and every one of them came: {end and end[-1]}, {got}')
     serve.stop()
     send.stop()
 
@@ -771,7 +774,7 @@ def plain_cases(base):
             ('a folder longer than any system has', ['game\tX\t' + 'N' * 64 + '\tNES\tx.nes']),
             ('a file with no item or game', [f('music', 'Album/x.mp3')]),
             ('more items than an offer holds', [l for i in range(49) for l in (f'item\tmusic\t{i}.mp3\tfile', f('music', f'{i}.mp3'))]),
-            ('more files than an offer holds', ['item\tmusic\tAlbum\tfolder'] + [f('music', f'Album/{i}.mp3') for i in range(1025)])):
+            ('more files than an offer holds', ['item\tmusic\tAlbum\tfolder'] + [f('music', f'Album/{i}.mp3') for i in range(MOST + 1)])):
         # What it says of this offer from here on, not of the one before
         serve.until(lambda l, b: l == 'stage\topening', 5)
         got = forger.post(lines)

@@ -377,6 +377,11 @@ def receives_port(binary, tmp, rs, desk, sc, shots):
         send.until(lambda l, blk: bool(l) and l.startswith('end\t'), 20)
         send.stop()
         check(not (b / 'Roms/Ports/Paper Boats.sh').exists() and not (b / 'Roms/Ports/paperboats').exists(), 'and nothing of it is there')
+        # After Not Now the same handheld is not asked again for half a minute:
+        # the launcher starts anew
+        stop(w, sock)
+        w, sock = start(binary, dict(desk.card_env(b, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'receives-port-alone')
+        check(w.up('systems'), 'its home again')
         send = sc.Proc(args + [sc.GAMES['port']], dict(os.environ, **net))
         check(offered(), 'the port alone is offered')
         said(w, lambda d: d == 'This is a program.', 'and is "This"')
