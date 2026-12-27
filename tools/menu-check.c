@@ -171,6 +171,38 @@ static void scanned_state(void)
 	ck(!strcmp(w.vals[0], "5 GHz only - saved"), "a network kept to a band says which");
 }
 
+/* Wi-Fi turned on and off in Quick Settings, over the page */
+static void wifi_changed_elsewhere(void)
+{
+	wifi_ui w = { .on = true, .turn_on = true, .scanning = false, .band = WIFI_5 };
+	wifi_net saved = { .ssid = "Home", .known = true };
+	menu_row rows[64];
+	const char *heading;
+
+	printf("Wi-Fi changed over its page:\n");
+	wifi_list(&w, &saved, 1);
+	wifi_follow(&w, true, true);
+	ck(w.on && w.n == 1 && !w.scan_due, "nothing changed: the page stays as it is");
+	wifi_follow(&w, false, false);
+	wifi_build(&w, rows, 64, &heading);
+	ck(!w.on && !w.n && w.band == WIFI_AUTO && !strcmp(rows[0].value, "Off"),
+	   "turned off elsewhere: the switch says Off, and A turns it on");
+	wifi_follow(&w, true, false);
+	wifi_build(&w, rows, 64, &heading);
+	ck(w.on && w.scan_due && w.scanning && !strcmp(rows[0].value, "On"),
+	   "turned on elsewhere: On at once, the scan once it can be asked for");
+	wifi_follow(&w, true, true);
+	ck(w.on && !w.scan_due, "the supplicant answers: the scan is asked for, once");
+	w.scan_due = w.scanning = true;
+	wifi_follow(&w, false, false);
+	ck(!w.on && !w.scan_due && !w.scanning, "it did not come up: Off again, no scan left to come");
+	/* The page's own switch, which the look sees after it */
+	w.on = true;
+	w.n = 1;
+	wifi_follow(&w, true, true);
+	ck(w.on && w.n == 1 && !w.scan_due, "the page's own press is not done twice");
+}
+
 static void wifi_band_picker(void)
 {
 	wifi_ui w = { .on = true, .scanning = true, .dual = true };
@@ -5202,6 +5234,7 @@ int main(void)
 	off_state();
 	scanning_state();
 	scanned_state();
+	wifi_changed_elsewhere();
 	wifi_band_picker();
 	not_seen_whole();
 	scan_under_the_cursor();
