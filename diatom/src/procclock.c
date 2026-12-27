@@ -83,31 +83,38 @@ void pc_ended(void)
 	g_set = false;
 }
 
+/* The entry Diatom's own programs get in `e`'s place, NULL for none. Without
+ * the library, LD_PRELOAD is what it was. */
+static const char *own(const char *e, char *was, size_t n)
+{
+	if (!g_set) return e;
+	if (!strncmp(e, FILE_VAR "=", sizeof FILE_VAR)) return NULL;
+	if (strncmp(e, LIBRARY_VAR "=", sizeof LIBRARY_VAR)) return e;
+	if (!g_preload) return NULL;
+	snprintf(was, n, "%s=%s", LIBRARY_VAR, g_preload);
+	return was;
+}
+
 char **pc_environ(void)
 {
-	static char **out, *was;
-	size_t i, n = 0;
-	char **grown;
+	const size_t max = sizeof LIBRARY_VAR + 1 + (g_preload ? strlen(g_preload) : 0);
+	size_t n = 0, bytes = 0, i;
+	char *was = malloc(max), **out = NULL, *to;
+	const char *e;
 
-	if (!g_set) return environ;
-	while (environ[n]) n++;
-	if (!(grown = realloc(out, (n + 1) * sizeof *out))) return environ;
-	out = grown;
-	free(was);
-	was = NULL;
-	for (i = n = 0; environ[i]; i++) {
-		if (!strncmp(environ[i], FILE_VAR "=", sizeof FILE_VAR)) continue;
-		if (!strncmp(environ[i], LIBRARY_VAR "=", sizeof LIBRARY_VAR)) {
-			size_t len = sizeof LIBRARY_VAR + (g_preload ? strlen(g_preload) : 0) + 1;
-
-			if (!g_preload || !(was = malloc(len))) continue;
-			snprintf(was, len, "%s=%s", LIBRARY_VAR, g_preload);
-			out[n++] = was;
-			continue;
+	if (!was) return NULL;
+	for (i = 0; environ[i]; i++)
+		if ((e = own(environ[i], was, max))) { n++; bytes += strlen(e) + 1; }
+	if ((out = malloc((n + 1) * sizeof *out + bytes))) {
+		to = (char *)(out + n + 1);
+		for (i = n = 0; environ[i]; i++) {
+			if (!(e = own(environ[i], was, max))) continue;
+			out[n++] = strcpy(to, e);
+			to += strlen(e) + 1;
 		}
-		out[n++] = environ[i];
+		out[n] = NULL;
 	}
-	out[n] = NULL;
+	free(was);
 	return out;
 }
 

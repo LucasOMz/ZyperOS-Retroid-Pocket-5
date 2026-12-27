@@ -24,8 +24,10 @@
 void pc_starts(void);
 void pc_ended(void);
 
-/* Diatom's environment without the library, for what it starts itself (CRIU):
- * this module's, until the next call */
+/* Diatom's environment without the library, for what it starts itself: CRIU,
+ * and a screen recording's encoder, which would read the game's shifted
+ * clocks. A copy for the caller to free, taken on the thread that starts and
+ * ends games; NULL with no memory. */
 char **pc_environ(void);
 
 /* The game's time as it stands, into the work folder. True where nothing is

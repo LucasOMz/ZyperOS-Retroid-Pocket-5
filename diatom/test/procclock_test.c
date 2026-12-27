@@ -1,9 +1,11 @@
 /* A game's clock over a restart on a kernel with no time namespaces
  * (src/procclock.h): the offset that makes this kernel's clock go on from
- * the game's, a load that fails, and the environment the game alone gets. */
+ * the game's, a load that fails, and the environment the game alone gets: CRIU
+ * and a screen recording's encoder (src/rec.c) start without the library. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -13,6 +15,7 @@ static bool t_time, t_here = true;
 #define procstates_time_at(p) (t_time)
 #define procstates_here()     (t_here)
 #include "../src/procclock.c"
+#include "../src/rec.h"
 
 static int fails;
 static void ck(bool ok, const char *what)
@@ -47,12 +50,46 @@ static void state(int64_t at)
 /* `name` as pc_environ has it, NULL for not there */
 static const char *given(const char *name)
 {
-	char **e = pc_environ();
-	size_t n = strlen(name);
+	static char got[1024];
+	char **env = pc_environ(), **e;
+	const size_t n = strlen(name);
+	bool there = false;
 
-	for (; *e; e++)
-		if (!strncmp(*e, name, n) && (*e)[n] == '=') return *e + n + 1;
-	return NULL;
+	for (e = env; e && *e && !there; e++)
+		if (!strncmp(*e, name, n) && (*e)[n] == '=') {
+			snprintf(got, sizeof got, "%s", *e + n + 1);
+			there = true;
+		}
+	free(env);
+	return there ? got : NULL;
+}
+
+uint64_t diatom_port_now_us(void) { return (uint64_t)(now() / 1000); }
+
+/* A screen recording of the game that runs, with an encoder that writes down
+ * what it was started with: whether the library was in it. -1: it never ran. */
+static int encoder_has_it(void)
+{
+	char bin[256], base[256], said[256], line[2048];
+	rec_spec s = { .bin = bin, .base = base, .rate = 44100, .fps = 60, .aspect = 1, .w = 8, .h = 8,
+	               .max_w = 8, .max_h = 8, .fmt = DIATOM_PIX_RGB565 };
+	rec_result r;
+	int has = -1;
+	FILE *f;
+
+	snprintf(bin, sizeof bin, "%s/encoder", dir);
+	snprintf(base, sizeof base, "%s/Game", dir);
+	snprintf(said, sizeof said, "%s/said", dir);
+	if (!(f = fopen(bin, "w"))) return -1;
+	fprintf(f, "#!/bin/sh\necho \"preload=$LD_PRELOAD clock=$ZYPEROS_CLOCK path=$PATH\" > '%s'\n", said);
+	fclose(f);
+	if (chmod(bin, 0755) || !rec_start(&s)) return -1;
+	rec_finish(&r);
+	if (!(f = fopen(said, "r"))) return -1;
+	if (fgets(line, sizeof line, f) && !strstr(line, "path=\n"))
+		has = strstr(line, procstates_clock()) || !strstr(line, "clock= ");
+	fclose(f);
+	return has;
 }
 
 int main(void)
@@ -85,6 +122,7 @@ int main(void)
 	   !strcmp(getenv("ZYPEROS_CLOCK"), f) && offset_get(&before) && before == 0, "the game starts with it, at offset 0");
 	ck(!given("LD_PRELOAD") && !given("ZYPEROS_CLOCK") && given("PATH") && getenv("LD_PRELOAD"),
 	   "what Diatom starts itself does not, and a Reset still will");
+	ck(encoder_has_it() == 0, "nor does a screen recording's encoder");
 	pc_ended();
 	ck(!getenv("LD_PRELOAD") && !getenv("ZYPEROS_CLOCK"), "after the game nothing does");
 	setenv("LD_PRELOAD", "/x.so", 1);

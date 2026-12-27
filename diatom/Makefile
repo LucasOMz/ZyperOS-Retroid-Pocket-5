@@ -614,9 +614,9 @@ PROCCLOCK_TEST := $(BUILD)/procclock-test
 check-procclock: $(PROCCLOCK_TEST)
 	@./$(PROCCLOCK_TEST)
 
-$(PROCCLOCK_TEST): test/procclock_test.c src/procclock.c src/procclock.h src/procstates.h
+$(PROCCLOCK_TEST): test/procclock_test.c src/procclock.c src/procclock.h src/procstates.h src/rec.c src/rec.h src/recproto.h
 	@mkdir -p $(BUILD)
-	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -Isrc -o $@ test/procclock_test.c
+	$(CC) -std=gnu11 -D_GNU_SOURCE -Wall -Wextra -O2 -g -Isrc -Iinclude -o $@ test/procclock_test.c src/rec.c -lpthread
 
 # Deliberately NOT part of `check`. It needs a build and it runs in real time -
 # Diatom paces to the core's frame rate, so 300 frames costs five seconds of
