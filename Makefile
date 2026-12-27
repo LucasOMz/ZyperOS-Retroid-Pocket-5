@@ -589,7 +589,8 @@ build-native/powerask-check: tools/powerask-check.c src/powerask.c src/powerask.
                              src/app.h src/panel.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
-	      -o $@ tools/powerask-check.c src/powerask.c src/confirmq.c src/usbpower.c $(I18N_SRC)
+	      -o $@ tools/powerask-check.c src/powerask.c src/confirmq.c src/usbpower.c src/atomic.c src/strength.c src/db.c \
+	      $(I18N_SRC) -lsqlite3 -lpthread
 
 build-native/powerhold-check: tools/powerhold-check.c src/powerhold.c src/powerhold.h src/osdbar.h \
                               src/design.h FORCE
@@ -4467,7 +4468,8 @@ build-native/coreopts-vulkan-check: tools/coreopts-vulkan-check.c src/coreopts_p
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' -O1 -g -Isrc \
 	      $(shell sdl2-config --cflags) -o $@ tools/coreopts-vulkan-check.c src/vkstart.c src/coreopts.c \
-	      src/coreopt_defs.c src/db.c src/atomic.c src/strength.c src/device/pixel2_coreopts.c -lsqlite3 -lpthread
+	      src/coreopt_defs.c src/db.c src/atomic.c src/strength.c src/menubutton.c src/menu_pick.c \
+	      src/device/pixel2_coreopts.c -lsqlite3 -lpthread
 
 # The sticks' calibration (src/stickcal.h) on the R36S's stick reader
 # (src/device/rocknix_sticks.c): the gains from the reaches, the device
