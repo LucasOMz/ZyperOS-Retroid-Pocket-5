@@ -22,7 +22,7 @@
  "Square screen": "Квадратный экран",
  "[no] ZyperOS draws the R36S's 4:3 layout on it": "[no] ZyperOS отображает на нем раскладку R36S 4:3",
  "Wi-Fi of its own": "Wi-Fi свой собственный",
- "[yes] The RK915 (2.4 GHz) is on, with Rockchip's driver built for ZyperOS's kernel, and Wi-Fi File Transfer works over it": "[yes] RK915 (2,4 ГГц) включен, драйвер Rockchip собран для ядра ZyperOS, и Wi-Fi File Transfer работает через него",
+ "[yes] The RK915 (2.4 GHz) is on, with Rockchip's driver built for ZyperOS's kernel, and Wi-Fi File Transfer works over it": "[yes] RK915 (2,4 ГГц) включен, драйвер Rockchip собран для ядра ZyperOS, и передача по Wi-Fi работает через него",
  "Second card slot": "Второй слот для карты",
  "[no] None: its Wi-Fi chip is on that slot's lines": "[no] Нет: его чип Wi-Fi подключен к линиям этого слота",
  "Speaker": "Динамик",

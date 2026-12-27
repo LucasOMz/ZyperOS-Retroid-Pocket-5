@@ -19,7 +19,7 @@
  "Keys, sticks, sound, both card slots, DC and OTG are the <a href=\"/handhelds/r36s/\">R36S</a>'s, pin for pin.": "Клавиши, стики, звук, оба слота для карт, DC и OTG – такие же, как у <a href=\"/handhelds/r36s/\">R36S</a>, контакт в контакт.",
  "Install ZyperOS on the R46H": "Установите ZyperOS на R46H",
  "Read the board's name under the back cover: HL-R46H-V20 or HL-R46H-V22.": "Прочитайте название платы под задней крышкой: HL-R46H-V20 или HL-R46H-V22.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте установщик ZyperOS на компьютере с картой microSD, выберите R36S, затем карту и выберите «Erase and install».",
+ "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте ZyperOS Installer на компьютере с картой microSD, выберите R36S, затем карту и выберите «Erase and install».",
  "At the Board step, pick HL-R46H-V20 or HL-R46H-V22: it writes the R46H's panel, board and handheld lines.": "На шаге Board выберите HL-R46H-V20 или HL-R46H-V22: это отобразит информацию о панели, плате и консоли R46H.",
  "Put the card in the TF1-OS slot, turn the R46H on, and press R3 for MENU.": "Вставьте карту в слот TF1-OS, включите R46H и нажмите R3 для открытия MENU.",
  "Questions": "Вопросы",

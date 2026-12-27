@@ -3,7 +3,7 @@
  "ZyperOS 1.1.2 runs on the TrimUI Brick Pro (TG4040) from the Brick's card, with its own device tree: how to install it, and what it has.": "ZyperOS 1.1.2 работает на TrimUI Brick Pro (TG4040) с карты Brick, со своим собственным деревом устройств: как ее установить и что она содержит.",
  "The Brick Pro (TG4040) on the Brick's card, with its own device tree.": "Brick Pro (TG4040) на карте Brick, со своим собственным деревом устройств.",
  "TrimUI Brick Pro": "TrimUI Brick Pro",
- "The TrimUI Brick Pro (TG4040) is the Brick's Allwinner A133P chip in a larger body, with a 3.95 in 1024x768 screen, two sticks, L3, R3 and HOME. From 1.1.2, the Brick's card runs it with a device tree of its own: ZyperOS Installer's <strong>TrimUI Brick Pro</strong> writes the Brick's card with the line that starts it, and its panel, keys and sticks are set as TrimUI's own firmware sets them.": "TrimUI Brick Pro (TG4040) – это чип Allwinner A133P от Brick в более крупном корпусе, с 3,95-дюймовым экраном 1024x768, двумя джойстиками, L3, R3 и HOME. Начиная с версии 1.1.2, карта Brick работает со своим собственным деревом устройств: пункт <strong>TrimUI Brick Pro</strong> в ZyperOS Installer записывает на карту Brick строку, которая её запускает, а её панель, клавиши и джойстики настраиваются так, как это делает собственная прошивка TrimUI.",
+ "The TrimUI Brick Pro (TG4040) is the Brick's Allwinner A133P chip in a larger body, with a 3.95 in 1024x768 screen, two sticks, L3, R3 and HOME. From 1.1.2, the Brick's card runs it with a device tree of its own: ZyperOS Installer's <strong>TrimUI Brick Pro</strong> writes the Brick's card with the line that starts it, and its panel, keys and sticks are set as TrimUI's own firmware sets them.": "TrimUI Brick Pro (TG4040) – это чип Allwinner A133P от Brick в более крупном корпусе, с 3,95-дюймовым экраном 1024x768, двумя джойстиками, L3, R3 и HOME. Начиная с версии 1.1.2, карта Brick запускает эту консоль с собственным деревом устройств: пункт <strong>TrimUI Brick Pro</strong> в ZyperOS Installer записывает на карту Brick строку, которая её запускает, а её панель, клавиши и джойстики настраиваются так, как это делает собственная прошивка TrimUI.",
  "First release": "Первый релиз",
  "ZyperOS 1.1.2": "ZyperOS 1.1.2",
  "Model": "Модель",
@@ -22,7 +22,7 @@
  "[yes] From TrimUI's own firmware for the TG4040": "[yes] Из собственной прошивки TrimUI для TG4040",
  "Wi-Fi and hotspot": "Wi-Fi и точка доступа",
  "[yes] The Brick's chip: File Transfer, System Update, box art, achievements and its own network for your phone": "[yes] Чип Brick: передача файлов, обновление системы, обложки, достижения и собственная сеть для вашего телефона",
- "Link Cable": "Кабель подключения",
+ "Link Cable": "Кабель связи",
  "[yes] With a Brick or a Pixel 2, over Wi-Fi or one USB-C cable": "[yes] С Brick или Pixel 2, через Wi-Fi или один кабель USB-C",
  "Bluetooth headphones": "Наушники Bluetooth",
  "[yes] The Brick's chip": "[yes] Чип Brick",
@@ -32,7 +32,7 @@
  "[no] None": "[no] Нет",
  "Install ZyperOS on the Brick Pro": "Установите ZyperOS на Brick Pro",
  "Check the label on the back says TG4040.": "Убедитесь, что на задней панели указано TG4040.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick TrimUI Brick Pro, then the card.": "Откройте установщик ZyperOS на вашем компьютере с картой microSD, выберите TrimUI Brick Pro, затем карту.",
+ "Open ZyperOS Installer on your computer with a microSD card in it, pick TrimUI Brick Pro, then the card.": "Откройте ZyperOS Installer на вашем компьютере с картой microSD, выберите TrimUI Brick Pro, затем карту.",
  "Choose Erase and install. The installer writes the Brick's card, the Brick Pro's line on it, and the closed files.": "Выберите «Erase and install». Установщик запишет данные на карту Brick, строку Brick Pro на нее и закрытые файлы.",
  "Put the card in the Brick Pro and turn it on.": "Вставьте карту в Brick Pro и включите его.",
  "Questions": "Вопросы",
@@ -44,5 +44,5 @@
  "No. ZyperOS runs from its own microSD card. Take it out, and the Brick Pro starts its own system.": "Нет. ZyperOS работает со своей собственной карты microSD. Выньте её, и Brick Pro запустит свою собственную систему.",
  "Card didn’t start? <a href=\"/fix/\">See what to do</a>.": "Карта не запустилась? <a href=\"/fix/\">См., что делать</a>.",
  "Can I write the Brick Pro's card with Raspberry Pi Imager or balenaEtcher?": "Можно ли записать карту Brick Pro с помощью Raspberry Pi Imager или balenaEtcher?",
- "Not on its own: the Brick's image has neither the closed files nor the line that starts a Brick Pro. Use ZyperOS Installer and pick TrimUI Brick Pro, which adds both.": "Само по себе это невозможно: образ Brick не содержит ни закрытых файлов, ни строки, которая запускает Brick Pro. Используйте установщик ZyperOS и выберите TrimUI Brick Pro, который добавит и то, и другое."
+ "Not on its own: the Brick's image has neither the closed files nor the line that starts a Brick Pro. Use ZyperOS Installer and pick TrimUI Brick Pro, which adds both.": "Одного образа недостаточно: образ Brick не содержит ни закрытых файлов, ни строки, которая запускает Brick Pro. Используйте ZyperOS Installer и выберите TrimUI Brick Pro, который добавит и то, и другое."
 }

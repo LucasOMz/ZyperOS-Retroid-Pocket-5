@@ -52,7 +52,7 @@
  "<strong>On a computer.</strong> <code class=\"nb\">make check-i18n-shots</code>. It is a heavy check.": "<strong>На компьютере.</strong> <code class=\"nb\">make check-i18n-shots</code>. Это тяжёлая проверка.",
  "<a href=\"/docs/porting/installer-site/#8-the-installer\">8. The installer</a>": "<a href=\"/docs/porting/installer-site/#8-the-installer\">8. Установщик</a>",
  "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#8-the-installer\">8. The installer</a>": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#8-the-installer\">8. Установщик</a>",
- "ZyperOS Installer lists the handheld and writes its card.": "Установщик ZyperOS показывает консоль в списке и записывает её карту.",
+ "ZyperOS Installer lists the handheld and writes its card.": "ZyperOS Installer показывает консоль в списке и записывает её карту.",
  "<strong>On a computer.</strong> <code class=\"nb\">make check-installer-data</code>, and the installer's own tests.": "<strong>На компьютере.</strong> <code class=\"nb\">make check-installer-data</code>, и собственные тесты установщика.",
  "<a href=\"/docs/porting/installer-site/#9-the-site-and-the-readme\">9. The site and the README</a>": "<a href=\"/docs/porting/installer-site/#9-the-site-and-the-readme\">9. Сайт и README</a>",
  "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#9-the-site-and-the-readme\">9. The site and the README</a>": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#9-the-site-and-the-readme\">9. Сайт и README</a>",

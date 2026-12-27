@@ -49,7 +49,7 @@
  "Flash Drive": "«Флешка»",
  "The card's games drive as a USB drive on a computer.": "Раздел игр на карте как USB-накопитель на компьютере.",
  "Developer Mode": "Режим разработчика",
- "How a player turns on SSH on a release, on purpose: hold <kbd class=\"key\">L2</kbd> and <kbd class=\"key\">R2</kbd> for five seconds on About's first page.": "Как игрок намеренно включает SSH в релизной сборке: удерживайте <kbd class=\"key\">L2</kbd> и <kbd class=\"key\">R2</kbd> пять секунд на первой странице раздела «О системе».",
+ "How a player turns on SSH on a release, on purpose: hold <kbd class=\"key\">L2</kbd> and <kbd class=\"key\">R2</kbd> for five seconds on About's first page.": "Как игрок намеренно включает SSH в релизной сборке: удерживайте <kbd class=\"key\">L2</kbd> и <kbd class=\"key\">R2</kbd> пять секунд на первой странице раздела «О ZyperOS».",
  "Achievements": "Достижения",
  "RetroAchievements, as the screen names them. The code and the card's folders say cheevos (<code class=\"nb\">src/cheevos.h</code>).": "RetroAchievements, как они называются на экране. В коде и в папках на карте для них используется название cheevos (<code class=\"nb\">src/cheevos.h</code>).",
  "The microSD card the handheld starts from. ZyperOS is on it twice: the system image in its own partitions, and the <code class=\"nb\">ZyperOS</code> folder on the games drive, beside <code class=\"nb\">Roms</code>.": "Карта microSD, с которой загружается консоль. ZyperOS находится на ней в двух местах: образ системы в собственном разделе и папка <code class=\"nb\">ZyperOS</code> на диске с играми, рядом с <code class=\"nb\">Roms</code>.",

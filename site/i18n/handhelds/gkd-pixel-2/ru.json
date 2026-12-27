@@ -34,7 +34,7 @@
  "[yes] An Android phone or handheld with USB tethering, on a USB-C cable, gives it box art, achievements and System Update with no adapter": "[yes] Телефон или консоль Android с подключением USB через кабель USB-C позволяет получить доступ к обложкам игр, достижениям и системным обновлениям без адаптера",
  "File Transfer": "Передача файлов",
  "[yes] A web page on any computer or phone, behind a PIN, over Wi-Fi or the USB cable": "[yes] Веб-страница на любом компьютере или телефоне, защищенная PIN-кодом, по Wi-Fi или USB-кабелю",
- "Link Cable": "Кабель подключения",
+ "Link Cable": "Кабель связи",
  "[yes] A Game Boy game linked with another Pixel 2 or an R36S over one USB-C cable, or over Wi-Fi with a Pixel 2, a TrimUI Brick or a TrimUI Smart Pro": "[yes] Игра Game Boy, подключенная к другому Pixel 2 или R36S через один кабель USB-C, или через Wi-Fi с Pixel 2, TrimUI Brick или TrimUI Smart Pro",
  "NES Player 2": "NES Игрок 2",
  "[yes] A friend plays the second controller in a phone's browser, over a Wi-Fi adapter, or on a computer over the USB cable": "[yes] Друг играет на втором контроллере в браузере телефона через адаптер Wi-Fi или на компьютере через кабель USB",
@@ -62,5 +62,5 @@
  "How do I go back to the Pixel 2's own system?": "Как вернуться к системе Pixel 2?",
  "Turn the Pixel 2 off and put the card it came with back in. ZyperOS changes only the card it is on.": "Выключите Pixel 2 и вставьте карту, которая шла в комплекте. ZyperOS изменяет только ту карту, на которой он находится.",
  "How do I update ZyperOS on the GKD Pixel 2?": "Как обновить ZyperOS на GKD Pixel 2?",
- "MENU &gt; System Update installs a new release over Wi-Fi, or over the USB cable from File Transfer's page. ZyperOS Installer's Update does the same from your computer. Each keeps your games, saves, music and settings.": "MENU &gt; Обновление системы устанавливает новую версию через Wi-Fi или через кабель USB со страницы File Transfer. Функция Update в ZyperOS Installer делает то же самое с вашего компьютера. Каждая из них сохраняет ваши игры, сохранения, музыку и настройки."
+ "MENU &gt; System Update installs a new release over Wi-Fi, or over the USB cable from File Transfer's page. ZyperOS Installer's Update does the same from your computer. Each keeps your games, saves, music and settings.": "MENU &gt; Обновление системы устанавливает новую версию через Wi-Fi или через кабель USB со страницы «Передачи файлов». Функция Update в ZyperOS Installer делает то же самое с вашего компьютера. Каждая из них сохраняет ваши игры, сохранения, музыку и настройки."
 }
