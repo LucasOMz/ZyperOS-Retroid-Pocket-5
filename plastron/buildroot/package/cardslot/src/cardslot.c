@@ -182,6 +182,22 @@ static int op_repair_start(void *ctx, const cs_part *p)
 	return fsck_start(p, true);
 }
 
+static bool op_repair_changed(void *ctx)
+{
+	char text[4096];   /* the last lines say it */
+	ssize_t n = -1;
+	int fd = open(CHECK_OUT, O_RDONLY | O_CLOEXEC);
+
+	(void)ctx;
+	if (fd < 0) return false;
+	if (lseek(fd, -(off_t)(sizeof text - 1), SEEK_END) >= 0 || lseek(fd, 0, SEEK_SET) == 0)
+		n = read(fd, text, sizeof text - 1);
+	close(fd);
+	if (n <= 0) return false;
+	text[n] = 0;
+	return cs_repair_changed(text);
+}
+
 static int op_check_read(void *ctx, const cs_part *p)
 {
 	char text[512];
@@ -268,7 +284,7 @@ static void op_log(void *ctx, const char *line)
 
 static const cs_ops g_ops = {
 	.find = op_find, .check_start = op_check_start, .repair_start = op_repair_start, .check_stop = op_check_stop,
-	.check_read = op_check_read, .mark_off = op_mark_off,
+	.repair_changed = op_repair_changed, .check_read = op_check_read, .mark_off = op_mark_off,
 	.mount = op_mount, .umount = op_umount, .write = op_write,
 	.now_ms = op_now_ms, .log = op_log,
 };
