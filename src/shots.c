@@ -1323,6 +1323,10 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		card2_ask_text(256000000000ull - 130000000ull, "exFAT", item && strchr(item, '1') ? 1 : 1019,
 		               item && strstr(item, "top") ? "" : "roms", out, n);
 		break;
+	/* why a port closed: a library's name of the longest kind */
+	case CQ_WHY_LIBRARY: case CQ_WHY_OLD_SYSTEM: case CQ_WHY_BAD_LIBRARY:
+		cq_text(q, out, n, "libSDL2_mixer-2.0.so.0");
+		break;
 	default: cq_text(q, out, n); break;
 	}
 }
@@ -1341,6 +1345,7 @@ static void shot_ask_draw(app *a)
 	 * with one, a system with no cardslot): never asked there, the screen
 	 * as it is */
 	if ((cq_of(q)->flags & CQ_HEAD_SLOT2) && !card2_offered()) return;
+	if (cq_of(q)->flags & CQ_HEAD_NAME) confirm_name(a, shot_ask_item ? shot_ask_item : "Stardew Valley");
 	shot_ask_text(q, shot_ask_item, text, sizeof text);
 	ui_scrim(a->r, 0);
 	confirm_preview(a, q, text);
@@ -1353,6 +1358,9 @@ static void confirm_fit_report(app *a)
 {
 	lang was = i18n_lang();
 	int l, q;
+
+	/* a port with a long name, on the heading's two lines */
+	confirm_name(a, "Castlevania - Symphony of the Night: Definitive Edition");
 
 	for (l = 0; l < LANG_COUNT; l++) {
 		i18n_set((lang)l);
@@ -3613,6 +3621,7 @@ static void shot_charging_draw(app *a)
 	ch_words(&g_chg.r, ch_eta_minutes(&g_chg.eta, T0, &g_chg.r), false, g_chg.speed,
 	         sizeof g_chg.speed, g_chg.when, sizeof g_chg.when);
 	if (shot_charging_kind == 1) {
+		ch_screen_tick(&g_chg.s, T0, false, false, true);
 		ch_screen_tick(&g_chg.s, now - DS_MS_HOLD_POWER / 2, true, true, true);
 		ch_screen_tick(&g_chg.s, now, false, true, true);
 	} else if (shot_charging_kind == 2)
