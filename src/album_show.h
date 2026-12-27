@@ -30,6 +30,12 @@ album_saver_is album_saver_begin(app *a);
 /* One pass: true when a frame is due (a fade moves, or a picture came) */
 bool album_saver_step(app *a, unsigned now);
 void album_saver_draw(app *a, unsigned now);
+/* The same picture with nothing presented, into the target that is set: the
+ * tutorial's demo of it (src/saver_demo.h) */
+void album_saver_frame(unsigned now);
+/* On a card with no picture, for that demo alone: the tutorial's own, from
+ * the folder `from`. False when none of them is there. */
+bool album_saver_stand_in(app *a, const char *from);
 void album_saver_end(void);
 
 /* One frame for a host shot, half way from the first picture to the next

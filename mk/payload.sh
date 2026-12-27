@@ -166,8 +166,11 @@ cp "$ROOT/res/bgm/"*.mp3 "$P/res/bgm/"
 # The tutorial's home screen previews (DESIGN.md 11.10, "The choices"): the
 # Theme and Home Screen steps read them from res/tour/, and show empty frames
 # without them.
-mkdir -p "$P/res/tour"
+mkdir -p "$P/res/tour/album"
 cp "$ROOT/design/illustrations/tour/"*.png "$P/res/tour/"
+# And the pictures its Album screensaver shows on a card with none yet
+# (src/album_show.c), a moment each of three of the games a card comes with.
+cp "$ROOT/design/illustrations/tour/album/"*.png "$P/res/tour/album/"
 # The Shader and Strength lists' pictures (src/shaderdemo.h), made by
 # tools/shaderdemo.c for each panel: the panels of the handhelds the image
 # runs alone, as its build says them (ZYDEV_SHADERDEMO: the Pixel 2's

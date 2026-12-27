@@ -58,6 +58,10 @@ typedef struct {
 	/* The Quick Settings step's sheet in `stage`, `down` of the way
 	 * (quick_scene). NULL draws none. */
 	void (*sheet)(void *ctx, SDL_Rect stage, float down);
+	/* That step's demo (src/tour.h): the screensaver as it runs, the whole
+	 * screen in a texture, drawn before this is called. NULL, or none yet,
+	 * draws the dark it starts from. */
+	SDL_Texture *(*demo)(void);
 } tour_hooks;
 
 /* The whole screen for `t` at `now`: the welcome, a step, or the finish.

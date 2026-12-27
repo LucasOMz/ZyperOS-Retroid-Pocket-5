@@ -999,6 +999,9 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
 | **tour-told** | 2600 | - | the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step |
+| **hold-demo** | 3000 | - | the tutorial's focus resting on a screensaver, a line filling its border, before that screensaver is shown (DESIGN.md 11.10) |
+| **demo-open** | 320 | out | ...and its square growing into the screensaver, on nine tenths of the screen |
+| **demo-shut** | 200 | out | ...and going back into its square |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
@@ -3332,6 +3335,24 @@ of the player's own goes on from wherever the loop was.
     The focus is a 6-unit **accent** ring 10 out from the choice, sliding to
     the next in **move** on **out**, the name's pill going with it. The
     reward's check sits on the kept choice's top right corner.
+  - **A screensaver shown** *(2026-12-23)*: the focus resting on one of
+    Screensaver's three for **hold-demo**, a line fills the ring round it from
+    the middle of its top, clockwise, the rest of the ring a track at 35%; then
+    its square grows in **demo-open** into that screensaver, running, on nine
+    tenths of the canvas whatever its shape, corners **radius.panel**, over
+    **scrim.menu**. It is the screensaver itself (11.37), at the panel's own
+    pixels: the clock from the start of one of Zyper's turns, the card's own
+    game videos (its covers with none), its own Album, and on a card with no
+    picture the tutorial's (`design/illustrations/tour/album/`), which are
+    never in the player's Album. Only the box of keys is left out, whose START
+    would play a game. Under it: A **Keep**, B **Back**. A keeps it, as in its
+    square; LEFT and RIGHT put it away and go on to the next, whose line starts;
+    any other button, START too, puts it back in its square in **demo-shut**,
+    with **back**, and it stays there until the focus moves. None of them is a
+    wrong press, and a wrong press in the square starts the line again. A
+    choice with nothing to show has no line. When there is a Reduce Motion
+    setting, the demo comes and goes in place, by its opacity alone. Host
+    shot: `--tour saver --tour-pick N --tour-demo MS`.
   - **The previews**: Theme shows the home screen in Spotlight in Light and
     in Dark, both, with the screen around them in the focused one; Home
     Screen shows Spotlight, Gallery and Grid in the theme that is on. They

@@ -801,6 +801,54 @@ static float rise_at(const tour_rise *r, uint32_t now)
 	return r->from + (r->to - r->from) * tour_ease(r->curve, now, r->t0, r->ms);
 }
 
+/* ---- the screensaver step's demo ---------------------------------------------- */
+
+/* The focus came to rest, at `now`: its line starts from nothing */
+static void demo_rest(tour *t, uint32_t now)
+{
+	t->demo_from = now;
+	t->demo_seen = false;
+}
+
+static bool demo_up(const tour *t)
+{
+	return t->demo.to > 0.5f;
+}
+
+/* Back into its square, from wherever it has grown to */
+static void demo_shut(tour *t, uint32_t now)
+{
+	if (!demo_up(t)) return;
+	t->demo = (tour_rise){ rise_at(&t->demo, now), 0.0f, now, DS_MS_DEMO_SHUT, TC_OUT };
+	t->demo_seen = true;
+}
+
+void tour_set_demos(tour *t, unsigned which)
+{
+	t->demos = which;
+}
+
+float tour_demo_line(const tour *t, uint32_t now)
+{
+	if (t->step != TOUR_SAVER || t->over || t->done || t->demo_seen || demo_up(t)) return 0.0f;
+	if (!(t->demos & 1u << t->pick[tour_choice_of(t->step)])) return 0.0f;
+	return clampf((float)since(now, t->demo_from) / DS_MS_HOLD_DEMO, 0.0f, 1.0f);
+}
+
+float tour_demo_at(const tour *t, uint32_t now, int *of)
+{
+	if (of) *of = t->demo_of;
+	return t->step == TOUR_SAVER ? rise_at(&t->demo, now) : 0.0f;
+}
+
+int tour_demo_want(const tour *t, uint32_t now)
+{
+	int of;
+
+	if (tour_demo_line(t, now) > 0.0f) return t->pick[tour_choice_of(t->step)];
+	return tour_demo_at(t, now, &of) > 0.0f ? of : -1;
+}
+
 /* The corner Zyper up (0) in **move** (out), or down (1) in **exit** (in), from
  * wherever he is at `at`. */
 static void rise_to(tour *t, float to, uint32_t at)
@@ -908,6 +956,8 @@ static void enter(tour *t, tour_step s, uint32_t now)
 	t->moved_at = now;
 	t->wrong = false;
 	t->unlock_from = 0;
+	demo_rest(t, now);
+	t->demo = (tour_rise){ 0.0f, 0.0f, now, 0, TC_OUT };
 	/* A choice starts on the setting as it is */
 	if (tour_choice_of(s) >= 0) {
 		const int c = tour_choice_of(s);
@@ -1146,6 +1196,8 @@ static int missed(tour *t, tour_key k, uint32_t now)
 		t->other_early = true;
 		t->other_at = now;
 	}
+	/* His answer is read before a demo covers it */
+	if (!t->demo_seen) t->demo_from = now;
 	/* His answer to a failure, the menu's (section 10): the tongue in and
 	 * the head cocked, held, then settled. Up from the bottom edge for it
 	 * in a step, but in the power step, whose Zyper is the stage's: there
@@ -1211,6 +1263,12 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		if (!tour_takes_power(t) || in_step < DEAF_MS) return TOUR_QUIET;
 		return landed(t, now);
 	}
+	/* A screensaver's demo up: A keeps it and LEFT and RIGHT go on, as with
+	 * it in its square (below); anything else, START too, puts it back */
+	if (t->step == TOUR_SAVER && demo_up(t) && !t->done) {
+		demo_shut(t, now);
+		if (k != TK_A && k != TK_LEFT && k != TK_RIGHT) return DS_SOUND_BACK;
+	}
 	if (k == TK_START) {
 		if (in_step < DEAF_MS) return TOUR_QUIET;
 		/* Skipped from the language step: the one under the cursor, the
@@ -1263,6 +1321,7 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 			t->pos_from = tour_focus_pos(t, now);
 			t->pick[c] = t->pos = at;
 			t->moved_at = now;
+			demo_rest(t, now);
 			return at != to ? DS_SOUND_EDGE : DS_SOUND_MOVE;
 		}
 		if (k != TK_A) return missed(t, k, now);
@@ -1367,6 +1426,11 @@ void tour_tick(tour *t, uint32_t now)
 	if (t->step == TOUR_QUIT && t->moves && !t->done && since(now, t->moved_at) >= TOUR_QUIT_WAIT_MS) {
 		t->moves = 0;
 		t->moved_at = now;
+	}
+	/* The line round a screensaver is whole: it is shown */
+	if (tour_demo_line(t, now) >= 1.0f) {
+		t->demo_of = t->pick[tour_choice_of(t->step)];
+		t->demo = (tour_rise){ rise_at(&t->demo, now), 1.0f, now, DS_MS_DEMO_OPEN, TC_OUT };
 	}
 	if (t->done && since(now, t->done_at) >= tour_reward_ms(t) && t->step < TOUR_FINISH)
 		enter(t, next_step(t, t->step), now);
@@ -1504,6 +1568,14 @@ void tour_pose_pick(tour *t, int pick, uint32_t now, int ms)
 	t->pos_from = (float)t->pick[c];
 	t->pick[c] = t->pos = pick;
 	t->moved_at = now - (uint32_t)ms;
+	demo_rest(t, t->moved_at);
+}
+
+void tour_pose_demo(tour *t, uint32_t now, int ms)
+{
+	if (t->step != TOUR_SAVER) return;
+	t->demo_of = t->pick[tour_choice_of(t->step)];
+	t->demo = (tour_rise){ 0.0f, 1.0f, now - (uint32_t)ms, DS_MS_DEMO_OPEN, TC_OUT };
 }
 
 /* ---- the setting -------------------------------------------------------------- */

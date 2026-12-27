@@ -390,6 +390,15 @@ typedef struct {
 	bool      other_known;   /* tour_set_known */
 	bool      other_early;
 	uint32_t  other_at;
+	/* The screensaver step's demo: which choices have one (tour_set_demos),
+	 * since when the focus has rested on the one it is on, whether that one
+	 * was shown and put away, and how far `demo_of`'s has grown out of its
+	 * square (0 in it, 1 the whole of it) */
+	unsigned  demos;
+	uint32_t  demo_from;
+	bool      demo_seen;
+	tour_rise demo;
+	int       demo_of;
 } tour;
 
 /* The language that was on when the tutorial started, which the cursor
@@ -525,6 +534,26 @@ int tour_segment(const tour *t);
  * from where it was when it last moved. */
 float tour_focus_pos(const tour *t, uint32_t now);
 
+/* ---- the screensaver step's demo (DESIGN.md 11.10) --------------------------- *
+ *
+ * The focus resting on a screensaver for hold-demo, a line filling the
+ * border round it, its square grows into that screensaver, running, on nine
+ * tenths of the screen. A keeps it, as with the demo in its square; LEFT and
+ * RIGHT go on to the next one; any other button, START too, puts it back in
+ * its square, where it stays until the focus moves. None of them is a wrong
+ * press. Nothing else changes while it is up. */
+
+/* The choices that can be shown, a bit each (1 << tour_choice_name's index),
+ * said every frame: one with nothing to show has no line and stays small */
+void tour_set_demos(tour *t, unsigned which);
+/* The line round the focused choice, 0 to 1; 0 while none fills */
+float tour_demo_line(const tour *t, uint32_t now);
+/* How far a demo has grown, 0 to 1, and in `of` (may be NULL) whose it is */
+float tour_demo_at(const tour *t, uint32_t now, int *of);
+/* The choice to have ready: the one whose line fills or that is shown; -1
+ * for none, and nothing needs to run */
+int tour_demo_want(const tour *t, uint32_t now);
+
 /* Whether POWER belongs to the tour rather than turning the handheld off:
  * in the power step, until it has been pressed. */
 bool tour_takes_power(const tour *t);
@@ -603,6 +632,8 @@ void tour_pose_wrong(tour *t, tour_key k, uint32_t now, int ms);
 /* And, in a choice step, the focus moved to `pick` `ms` ago from the one it
  * started on. */
 void tour_pose_pick(tour *t, int pick, uint32_t now, int ms);
+/* And, in the screensaver step, the focused choice's demo opened `ms` ago */
+void tour_pose_demo(tour *t, uint32_t now, int ms);
 /* And the player's first half `ms` ago: Leave a Game's MENU pressed (its
  * check on, the menu open), Unlock the Screen's SELECT and START held. */
 void tour_pose_held(tour *t, uint32_t now, int ms);

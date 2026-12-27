@@ -17,6 +17,7 @@
 #include "randgame.h"
 #include "saver_card.h"
 #include "shelf_draw.h"
+#include "shotname.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
@@ -26,6 +27,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 /* How long the page's own holds Auto Off, as a video that plays does: a
  * slideshow is looked at with nothing pressed, and one that nobody looks at
@@ -48,6 +51,7 @@ typedef struct {
 	album_state *st;      /* for its words and its renderer */
 	const alb_item **it;
 	const int *place;     /* where each is in the page's list; NULL for the screensaver's */
+	const char *from;     /* the folder their paths are of; NULL for the card */
 	int n;
 	ashow s;
 	slide on, next;
@@ -103,7 +107,8 @@ static void slide_want(show *w, slide *d, int i)
 	}
 	if (d->x.asked && d->gen != texload_gen()) d->x.asked = false;
 	if (d->x.t || d->x.asked || d->x.failed) return;
-	if (w->st->list_imm) {
+	if (w->from) snprintf(path, sizeof path, "%s/%s", w->from, w->it[i]->path);
+	else if (w->st->list_imm) {
 		/* On its way from the server: asked again the next pass */
 		if (!album_imm_show(w->st, w->place[i], path, sizeof path, &d->x.failed)) return;
 	} else {
@@ -503,9 +508,60 @@ bool album_saver_step(app *a, unsigned now)
 	return g_sv.w.s.fading || g_sv.w.came;
 }
 
-void album_saver_draw(app *a, unsigned now)
+void album_saver_frame(unsigned now)
 {
 	if (g_sv.on) draw(&g_sv.w, now);
+}
+
+/* The tutorial's pictures: a moment of three of the games a card comes with,
+ * each named as its game and by the folder of its system */
+static const struct { const char *folder, *name; } STAND_IN[] = {
+	{ "Genesis", "Dragon's Castle" }, { "Game Boy", "Libbet and the Magic Floor" }, { "Genesis", "Miniplanets" },
+};
+#define STAND_INS ((int)(sizeof STAND_IN / sizeof STAND_IN[0]))
+
+bool album_saver_stand_in(app *a, const char *from)
+{
+	static char dir[1024];
+	album_state *st;
+	int n = 0;
+
+	album_saver_end();
+	st = g_sv.st = calloc(1, sizeof *st);
+	g_sv.it = malloc(sizeof *g_sv.it * (size_t)STAND_INS);
+	if (st) st->it = calloc((size_t)STAND_INS, sizeof *st->it);
+	if (!st || !g_sv.it || !st->it) { album_saver_end(); return false; }
+	st->a = a;
+	snprintf(dir, sizeof dir, "%s", from);
+	for (int i = 0; i < STAND_INS; i++) {
+		alb_item *x = &st->it[n];
+		char path[1536];
+		time_t t = time(NULL);
+		struct tm tm;
+
+		snprintf(x->path, sizeof x->path, "%s.png", STAND_IN[i].name);
+		snprintf(path, sizeof path, "%s/%s", dir, x->path);
+		if (access(path, R_OK)) continue;
+		localtime_r(&t, &tm);
+		x->when = shot_secs(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+		x->kind = ALB_SHOT;
+		x->glen = (unsigned short)strlen(STAND_IN[i].name);
+		x->owner = -1;
+		for (int k = 0; k < sys_kept(a); k++)
+			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, STAND_IN[i].folder)) x->owner = (short)k;
+		g_sv.it[n++] = x;
+	}
+	st->n = n;
+	if (!n) { album_saver_end(); return false; }
+	begin(&g_sv.w, st, g_sv.it, n, 0);
+	g_sv.w.from = dir;
+	g_sv.on = true;
+	return true;
+}
+
+void album_saver_draw(app *a, unsigned now)
+{
+	album_saver_frame(now);
 	plat_draw_osd(a->r);
 	plat_present();
 }

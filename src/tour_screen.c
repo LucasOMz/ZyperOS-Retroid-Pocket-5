@@ -19,6 +19,7 @@
 #include "zypermark.h"
 #include "levels.h"
 #include "saver_pick.h"
+#include "saver_screen.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -275,7 +276,8 @@ void tour_sheet(void *ctx, SDL_Rect stage, float down)
 
 void tour_run(app *a, bool first)
 {
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, saver_pick_draw, tour_sheet };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, saver_pick_draw, tour_sheet,
+	                        saver_demo_picture };
 	tour t;
 	bool saved = false, shown = false, kept[TOUR_CHOICES] = { false };
 	int snd[IN_COUNT], n, i, at[TOUR_CHOICES], looked[TOUR_CHOICES];
@@ -284,7 +286,7 @@ void tour_run(app *a, bool first)
 	/* What Appearance was, Auto too, for a theme looked at and not kept */
 	const appearance look_was = theme_appearance();
 
-	bool lang_kept = false;
+	bool lang_kept = false, demos = false;
 	/* Settings' other buttons (tour_set_other): the offer up, so SELECT
 	 * held is MENU; its answer kept; the own key's presses so far */
 	bool other_up = false, other_kept = false;
@@ -442,6 +444,20 @@ void tour_run(app *a, bool first)
 			language_apply(a, (lang)tour_lang_kept(&t), true);
 			lang_kept = true;
 		}
+		/* The screensaver step's demos, from its first frame until it is
+		 * left (src/saver_screen.h) */
+		if ((t.step == TOUR_SAVER && !t.over) != demos) {
+			demos = !demos;
+			if (demos) tour_set_demos(&t, saver_demo_begin(a));
+			else saver_demo_end();
+		}
+		if (demos) {
+			int of;
+			const int want = tour_demo_want(&t, now);
+			const bool up = tour_demo_at(&t, now, &of) > 0.0f && of == want;
+
+			tour_set_demos(&t, saver_demo_step(a, want, up, now));
+		}
 		tick_theme(a);
 		/* Seen once past the power step's press, so the second POWER in
 		 * its reward, which turns the handheld off, leaves it seen */
@@ -463,6 +479,7 @@ void tour_run(app *a, bool first)
 	}
 	sticks_end();
 	if (other_up) plat_menu_as(mb_stand_in(mk_menu_button()));
+	if (demos) saver_demo_end();
 	mk_tour(false);
 	tour_draw_free();
 	if (!saved) tour_save(db_dev(), &t);

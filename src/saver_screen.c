@@ -376,11 +376,12 @@ static bool saver_begin(app *a, unsigned now)
 	return true;
 }
 
-/* One frame, `alpha` of the clip faded up. The picture on the ink both
+/* One frame, `alpha` of the clip faded up, into the target that is set; the
+ * two keys with `keys`. The picture on the ink both
  * themes keep for content (MP4's full view does too), and the game's name and
  * system and the two keys in boxes of pixel art (src/pixelbox.h), the clock's
  * own cells, so they read on any picture. */
-static void saver_draw(app *a, float alpha)
+static void saver_frame(app *a, float alpha, bool keys)
 {
 	SDL_Renderer *r = a->r;
 	const ds_rgb ink = DS_THEME[DS_DARK].ink;
@@ -463,25 +464,28 @@ static void saver_draw(app *a, float alpha)
 		saver_card_draw(r, &g_sv.card, &game, alpha, g_shot_saver >= 0 || g_clock_held || SDL_GetTicks() - g_sv.last_draw > 400 ? 1000 : plat_now_ms());
 		/* The keys, at the top's right: START plays it, anything else goes
 		 * back */
-		pixelbox_draw(r, &g_sv.keys_box, kx, ky, kw, kh, 0, 0, al);
-		page_hint_fade(r, "START", play, (int)cx, (int)(cy + DS_HINT_GLYPH / 2.0f), false, false, al);
-		ui_text(r, fc, back, (int)cx, ui_cap_y(fc, (int)lroundf(ky + (float)(kh - padv) * u - DS_LINE_META / 3.0f)), -1, dim);
+		if (keys) {
+			pixelbox_draw(r, &g_sv.keys_box, kx, ky, kw, kh, 0, 0, al);
+			page_hint_fade(r, "START", play, (int)cx, (int)(cy + DS_HINT_GLYPH / 2.0f), false, false, al);
+			ui_text(r, fc, back, (int)cx, ui_cap_y(fc, (int)lroundf(ky + (float)(kh - padv) * u - DS_LINE_META / 3.0f)), -1, dim);
+		}
 	}
 	/* It stays while one clip fades out and the next one in */
 	if (told) pixelbox_time(r, &g_sv.time_box, gx, ky, kh, pad, &tm, g_clock24);
-	plat_draw_osd(r);
+}
+
+static void saver_draw(app *a, float alpha)
+{
+	saver_frame(a, alpha, true);
+	plat_draw_osd(a->r);
 	plat_present();
 }
 
-/* --saver [cover]: one frame of it for a host shot, the first game on the
+/* --saver [cover]: what one frame of it is of, for a host shot, the first game on the
  * first shelf that has one, a test picture for its video or its cover when
  * the card has none (there is no daemon to play a snap) */
-void saver_shot(app *a)
+static void saver_shot_load(app *a)
 {
-	if (g_shot_clock) {
-		clock_saver_draw(a, 0);
-		return;
-	}
 	int i, j = 0;
 
 	/* The game the shelf is on, else the first game on the first shelf */
@@ -522,7 +526,175 @@ void saver_shot(app *a)
 			g_sv.ch = 480;
 		}
 	}
+}
+
+void saver_shot(app *a)
+{
+	if (g_shot_clock) {
+		clock_saver_draw(a, 0);
+		return;
+	}
+	saver_shot_load(a);
 	saver_draw(a, g_shot_saver_alpha);
+	g_sv.cover = NULL;
+}
+
+/* ---- in the tutorial (src/saver_screen.h) --------------------------------- */
+
+static struct {
+	unsigned     can;          /* 1 << saver_shows each */
+	bool         reads;        /* the card read for Album */
+	int          of;           /* the one that runs, -1 none */
+	SDL_Texture *t;
+	bool         drawn;        /* `t` is a picture of `of` */
+	float        alpha;        /* the games' clip's */
+} g_demo = { .of = -1 };
+
+/* Album's pictures, the card's own or, on one with none, the tutorial's */
+static void demo_album(app *a)
+{
+	const album_saver_is is = album_saver_begin(a);
+
+	g_demo.reads = is == ALBUM_SAVER_WAIT;
+	if (is == ALBUM_SAVER_NONE) {
+		char from[LIB_PATH * 2];
+
+		snprintf(from, sizeof from, "%s/res/tour/album", P_ROOT);
+		if (!album_saver_stand_in(a, from)) return;
+	}
+	if (!g_demo.reads) g_demo.can |= 1u << SAVER_SHOWS_ALBUM;
+}
+
+unsigned saver_demo_begin(app *a)
+{
+	saver_demo_end();
+	snap_off();
+	g_sv.video = true;
+	saver_pool_build(a, true);
+	if (!g_sv.n) {
+		g_sv.video = false;
+		saver_pool_build(a, false);
+	}
+	saver_recent_clear(&g_sv.recent);
+	g_demo.can = 1u << SAVER_SHOWS_CLOCK | (g_sv.n ? 1u << SAVER_SHOWS_GAMES : 0);
+	demo_album(a);
+	return g_demo.can;
+}
+
+/* `which` in place of the one that ran: what it needed is let go */
+static void demo_turn(app *a, int which, unsigned now)
+{
+	if (g_demo.of == SAVER_SHOWS_GAMES) {
+		snap_off();
+		if (g_sv.cover) SDL_DestroyTexture(g_sv.cover);
+		g_sv.cover = NULL;
+	}
+	g_demo.of = which;
+	g_demo.drawn = false;
+	g_demo.alpha = 0;
+	if (which == SAVER_SHOWS_GAMES && !saver_next(a, now)) {
+		g_demo.can &= ~(1u << SAVER_SHOWS_GAMES);
+		g_demo.of = -1;
+	}
+}
+
+/* Its next moment: true when a frame is due */
+static bool demo_moves(app *a, unsigned now)
+{
+	bool ready, due;
+
+	if (g_demo.of == SAVER_SHOWS_CLOCK) return clock_saver_step(now);
+	if (g_demo.of == SAVER_SHOWS_ALBUM) return album_saver_step(a, now);
+	due = g_sv.video && snapv_update(a->r);
+	ready = g_sv.video ? snapv_texture(NULL, NULL, NULL) != NULL : g_sv.cover != NULL;
+	if (saver_show_step(&g_sv.show, now, ready, &g_demo.alpha)) {
+		if (!saver_next(a, now)) g_demo.can &= ~(1u << SAVER_SHOWS_GAMES);
+		g_demo.alpha = 0;
+	}
+	return due || saver_show_moving(&g_sv.show);
+}
+
+/* The picture, at the panel's own pixels; what was the target is it again */
+static void demo_draw(app *a, unsigned now)
+{
+	SDL_Renderer *r = a->r;
+	const float k = ds_focus_k();
+	SDL_Texture *was;
+	SDL_Rect view;
+	float sx, sy;
+
+	if (!g_demo.t) {
+		g_demo.t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET,
+		                             (int)lroundf((float)ZYPEROS_SCREEN_W * k), (int)lroundf((float)ZYPEROS_SCREEN_H * k));
+		if (!g_demo.t) return;
+		SDL_SetTextureScaleMode(g_demo.t, SDL_ScaleModeLinear);
+	}
+	was = SDL_GetRenderTarget(r);
+	SDL_RenderGetViewport(r, &view);
+	SDL_RenderGetScale(r, &sx, &sy);
+	if (SDL_SetRenderTarget(r, g_demo.t) != 0) return;
+	SDL_RenderSetScale(r, k, k);
+	if (g_demo.of == SAVER_SHOWS_CLOCK) clock_saver_draw(a, now);
+	else if (g_demo.of == SAVER_SHOWS_ALBUM) album_saver_frame(anim_now());
+	else saver_frame(a, g_demo.alpha, false);
+	SDL_SetRenderTarget(r, was);
+	SDL_RenderSetScale(r, sx, sy);
+	SDL_RenderSetViewport(r, &view);
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	g_demo.drawn = true;
+}
+
+unsigned saver_demo_step(app *a, int want, bool up, unsigned now)
+{
+	bool due;
+
+	if (g_demo.reads) demo_album(a);
+	if (want != g_demo.of) demo_turn(a, want, now);
+	if (g_demo.of < 0) return g_demo.can;
+	/* The clock begins as it is shown, so what Zyper gets up to is seen from
+	 * its start; the others get their first picture ready before */
+	if (g_demo.of == SAVER_SHOWS_CLOCK && !up) return g_demo.can;
+	due = demo_moves(a, now);
+	if (up && (due || !g_demo.drawn)) demo_draw(a, now);
+	return g_demo.can;
+}
+
+SDL_Texture *saver_demo_picture(void)
+{
+	return g_demo.t;
+}
+
+void saver_demo_end(void)
+{
+	if (g_demo.can) {
+		snap_off();
+		album_saver_end();
+		clock_saver_end();
+		if (g_sv.cover) SDL_DestroyTexture(g_sv.cover);
+		g_sv.cover = NULL;
+		saver_art_free();
+		saver_pool_free();
+	}
+	if (g_demo.t) SDL_DestroyTexture(g_demo.t);
+	memset(&g_demo, 0, sizeof g_demo);
+	g_demo.of = -1;
+}
+
+void saver_demo_shot(app *a, int which)
+{
+	saver_demo_begin(a);
+	g_demo.of = which;
+	if (which == SAVER_SHOWS_GAMES) saver_shot_load(a);
+	if (which == SAVER_SHOWS_ALBUM) {
+		/* The card is read here: a shot has no next frame */
+		while (g_demo.reads) {
+			SDL_Delay(5);
+			demo_album(a);
+		}
+		album_saver_step(a, anim_now());
+	}
+	g_demo.alpha = g_shot_saver_alpha;
+	demo_draw(a, plat_now_ms());
 	g_sv.cover = NULL;
 }
 

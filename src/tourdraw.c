@@ -1577,8 +1577,9 @@ static void step_corner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 	if (z.corner) zyper(hk, CORNER_X, CORNER_Y + TOUR_FOOT + CORNER_DROP * z.drop, CORNER_H, &z.pose, 1.0f, 0.0f);
 	if (b.say) bubble(r, b.say, BUBBLE_X, b.cy, b.op, bubble_room(t));
 	/* Not in Unlock the Screen, whose START is half of its hold and skips
-	 * nothing there (tour_press) */
-	if (t->step != TOUR_UNLOCK) legend(r, t);
+	 * nothing there, nor beside a screensaver's demo, which it closes
+	 * (tour_press) */
+	if (t->step != TOUR_UNLOCK && tour_demo_at(t, now, NULL) <= 0.0f) legend(r, t);
 }
 
 static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
@@ -1833,6 +1834,8 @@ static void lang_step(SDL_Renderer *r, const tour *t, uint32_t now, const tour_h
 /* The focus ring: 6 wide, its inside 10 out from the choice */
 #define CH_RING_OUT 10.0f
 #define CH_RING_W   6.0f
+/* ...and how much of it is left as the track a line fills */
+#define CH_TRACK    0.35f
 /* A voice's waves ping in this long as it is focused */
 #define CH_PING_MS  420
 
@@ -2026,6 +2029,132 @@ static void tile_copy(SDL_Renderer *r, int k, float x, float y, float ax, float 
 	                                                     w * s, h * s });
 }
 
+/* The line that fills the focus's border, `part` of the way round from the
+ * middle of its top, clockwise: a strip along the ring's own two edges */
+static void ring_part(SDL_Renderer *r, float x, float y, float w, float h, float rad, float th, float part,
+                      SDL_Color c)
+{
+	enum { N = 4 * RR_STEPS + 2 };
+	SDL_FPoint out[N], in[N];
+	SDL_Vertex v[2 * N];
+	int idx[(N - 1) * 6], n = 0, i, k;
+	float len = 0.0f, left;
+
+	if (part <= 0.0f) return;
+	x += g_ox;
+	y += g_oy;
+	/* The top's middle, the corners from the top right on, and round to it */
+	out[0] = (SDL_FPoint){ x + w / 2.0f, y };
+	in[0] = (SDL_FPoint){ x + w / 2.0f, y + th };
+	for (k = 0; k < 4; k++)
+		for (i = 0; i < RR_STEPS; i++) {
+			const int q = (k + 3) % 4, at = 1 + k * RR_STEPS + i;
+			const float a = (float)M_PI / 2.0f * ((float)q + (float)i / (RR_STEPS - 1));
+
+			corner(x, y, w, h, rad, rad, q, i, &out[at].x, &out[at].y);
+			in[at] = (SDL_FPoint){ out[at].x - cosf(a) * th, out[at].y - sinf(a) * th };
+		}
+	out[N - 1] = out[0];
+	in[N - 1] = in[0];
+	for (i = 1; i < N; i++) len += hypotf(out[i].x - out[i - 1].x, out[i].y - out[i - 1].y);
+	left = len * clampf(part, 0.0f, 1.0f);
+	for (i = 0; i < N; i++) {
+		SDL_FPoint o = out[i], j = in[i];
+		bool last = i == N - 1;
+
+		if (i) {
+			const float d = hypotf(o.x - out[i - 1].x, o.y - out[i - 1].y);
+
+			if (d >= left) {
+				const float f = d > 0.0f ? left / d : 0.0f;
+
+				o = (SDL_FPoint){ lerpf(out[i - 1].x, o.x, f), lerpf(out[i - 1].y, o.y, f) };
+				j = (SDL_FPoint){ lerpf(in[i - 1].x, j.x, f), lerpf(in[i - 1].y, j.y, f) };
+				last = true;
+			}
+			left -= d;
+		}
+		v[2 * n] = (SDL_Vertex){ o, c, { 0, 0 } };
+		v[2 * n + 1] = (SDL_Vertex){ j, c, { 0, 0 } };
+		n++;
+		if (last) break;
+	}
+	for (i = 0; i < n - 1; i++) {
+		int *p = &idx[i * 6];
+
+		p[0] = 2 * i; p[1] = 2 * i + 1; p[2] = 2 * i + 2;
+		p[3] = 2 * i + 1; p[4] = 2 * i + 3; p[5] = 2 * i + 2;
+	}
+	geometry(r, v, 2 * n, idx, (n - 1) * 6);
+}
+
+/* The whole of `t` in a rect with round corners, at `a` */
+static void picture_rr(SDL_Renderer *r, SDL_Texture *t, float x, float y, float w, float h, float rad, float a)
+{
+	SDL_Vertex v[1 + 4 * RR_STEPS];
+	int idx[4 * RR_STEPS * 3], n = 4 * RR_STEPS, i, q;
+	const SDL_Color c = { 255, 255, 255, (Uint8)(255.0f * clampf(a, 0.0f, 1.0f) + 0.5f) };
+
+	v[0] = (SDL_Vertex){ { x + w / 2.0f, y + h / 2.0f }, c, { 0.5f, 0.5f } };
+	for (q = 0; q < 4; q++)
+		for (i = 0; i < RR_STEPS; i++) {
+			SDL_Vertex *p = &v[1 + q * RR_STEPS + i];
+
+			corner(x, y, w, h, rad, rad, q, i, &p->position.x, &p->position.y);
+			p->color = c;
+			/* In the texture whatever the floats say: SDL draws nothing
+			 * of a shape with one point outside it */
+			p->tex_coord = (SDL_FPoint){ clampf((p->position.x - x) / w, 0.0f, 1.0f),
+			                             clampf((p->position.y - y) / h, 0.0f, 1.0f) };
+		}
+	for (i = 0; i < n; i++) {
+		idx[i * 3] = 0;
+		idx[i * 3 + 1] = 1 + i;
+		idx[i * 3 + 2] = 1 + (i + 1) % n;
+	}
+	SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+	SDL_RenderGeometry(r, t, v, 1 + n, idx, n * 3);
+}
+
+/* The screensaver step's demo (src/tour.h): out of its square onto nine
+ * tenths of the canvas, whatever its shape, over the menu's scrim, and the
+ * keys in the room it leaves at the foot */
+#define DEMO_PART 0.9f
+static void demo(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+{
+	const ds_theme *th = theme();
+	int of;
+	const float k = tour_demo_at(t, now, &of);
+	const ch_box b = choice_box(tour_choice_count(t->step), (float)of);
+	const float w = TOUR_CW * DEMO_PART, h = TOUR_CH * DEMO_PART, top = (TOUR_CH - h) / 5.0f;
+	/* It comes and goes with the first part of the way: its square is under it */
+	const float a = clampf(3.0f * k, 0.0f, 1.0f);
+	SDL_Texture *tex = hk && hk->demo ? hk->demo() : NULL;
+	SDL_FRect q;
+	float rad;
+
+	if (k <= 0.0f) return;
+	g_ox = g_oy = 0.0f;
+	g_op = 1.0f;
+	rr(r, 0, 0, TOUR_CW, TOUR_CH, 0, col(rgb(th->ink), th->scrim_menu / 255.0f * k));
+	q = (SDL_FRect){ lerpf(b.x + TOUR_MID, (TOUR_CW - w) / 2.0f, k), lerpf(b.y + TOUR_TOP, top, k),
+	                 lerpf(b.w, w, k), lerpf(b.h, h, k) };
+	rad = lerpf(b.rad, DS_RADIUS_PANEL, k);
+	rr(r, q.x, q.y, q.w, q.h, rad, col(rgb(DS_THEME[DS_DARK].ink), a));
+	if (tex) picture_rr(r, tex, q.x, q.y, q.w, q.h, rad, a);
+	ring(r, q.x, q.y, q.w, q.h, rad, DS_FRAME, col(rgb(th->edge), a));
+	/* Once it is there, and gone as it leaves */
+	if (g_hint && !t->done && k > 0.98f) {
+		const char *keep = T(S_TOUR_DEMO_KEEP), *back = T(S_GAMES_BACK);
+		const int kw = g_hint_w("A", keep), bw = g_hint_w("B", back);
+		const int x = (int)lroundf((TOUR_CW - (float)(kw + DS_HINTS_GAP + bw)) / 2.0f);
+		const int cy = (int)lroundf((top + h + TOUR_CH) / 2.0f);
+
+		g_hint(r, "A", keep, x, cy);
+		g_hint(r, "B", back, x + kw + DS_HINTS_GAP, cy);
+	}
+}
+
 static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
 {
 	const ds_theme *th = theme();
@@ -2104,10 +2233,14 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	/* The focus: the ring sliding to the one looked at, in move */
 	{
 		const ch_box b = choice_box(n, pos);
-		const float o = CH_RING_OUT + CH_RING_W;
+		const float o = CH_RING_OUT + CH_RING_W, line = tour_demo_line(t, now);
+		/* A line filling it, the rest of it steps back to a track */
+		const float track = line > 0.0f ? tour_ease(TC_OUT, now, t->demo_from, DS_MS_MOVE) : 0.0f;
 
 		ring(r, b.x - o, b.y - o, b.w + 2.0f * o, b.h + 2.0f * o, b.rad + o, CH_RING_W,
-		     col(rgb(th->accent), 1.0f));
+		     col(rgb(th->accent), lerpf(1.0f, CH_TRACK, track)));
+		ring_part(r, b.x - o, b.y - o, b.w + 2.0f * o, b.h + 2.0f * o, b.rad + o, CH_RING_W, line,
+		          col(rgb(th->accent), 1.0f));
 	}
 
 	/* The names, the focused one on an accent pill: as near to it as the
@@ -2145,6 +2278,7 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	words(r, UI_F_META, st->line, words_at, LINE_Y, 0, th->text_soft, 1.0f);
 	lesson_note(r, t, now, tour_choice_note(t), words_at, th->text_dim);
 	step_corner(r, t, now, hk);
+	if (t->step == TOUR_SAVER) demo(r, t, now, hk);
 }
 
 /* ---- the whole screen ------------------------------------------------------------------ */

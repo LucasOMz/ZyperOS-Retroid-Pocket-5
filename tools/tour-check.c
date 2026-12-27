@@ -142,6 +142,85 @@ static void walk(bool fn, bool music, bool sticks)
 	ck(tour_press(&t, TK_A, now + 900) == TOUR_QUIET, "a tour that is over takes no press");
 }
 
+/* Pose the screensaver step on choice `pick`, the focus just come to rest at
+ * T0, every choice with a demo */
+static void demo_pose(tour *t, int pick)
+{
+	tour_pose(t, TOUR_SAVER, T0, 2000, -1, DEV(false));
+	tour_set_demos(t, 7);
+	if (pick) tour_pose_pick(t, pick, T0, 0);
+	else tour_press(t, TK_LEFT, T0), tour_press(t, TK_RIGHT, T0);
+}
+
+/* A screensaver shown: the line round it, its square growing, and what each
+ * button does while it is up. */
+static void demos(void)
+{
+	const uint32_t full = T0 + DS_MS_HOLD_DEMO, up = full + DS_MS_DEMO_OPEN;
+	tour t;
+	int of = -1, k;
+
+	printf("a screensaver shown:\n");
+	for (k = 0; k < 3; k++) {
+		demo_pose(&t, k);
+		ck(tour_demo_line(&t, T0) == 0.0f && fabsf(tour_demo_line(&t, T0 + DS_MS_HOLD_DEMO / 2) - 0.5f) < 0.01f,
+		   "the line fills in hold-demo, evenly");
+		tour_tick(&t, full - 1);
+		ck(tour_demo_at(&t, full - 1, NULL) == 0.0f && tour_demo_want(&t, full - 1) == k, "until it is whole the square stays, its show made ready");
+		tour_tick(&t, full);
+		ck(tour_demo_line(&t, full) == 0.0f && tour_demo_at(&t, up, &of) == 1.0f && of == k, "then it grows in demo-open");
+		ck(tour_demo_want(&t, up) == k && !t.done && !t.wrong, "and runs, nothing kept by it");
+		tour_tick(&t, up + 60000);
+		ck(tour_demo_at(&t, up + 60000, NULL) == 1.0f, "for as long as nothing is pressed");
+	}
+	/* Any button but A, LEFT and RIGHT */
+	for (k = 0; k < TK_KEYS; k++) {
+		int snd;
+
+		if (k == TK_A || k == TK_LEFT || k == TK_RIGHT) continue;
+		demo_pose(&t, 1);
+		tour_tick(&t, full);
+		snd = tour_press(&t, (tour_key)k, up);
+		if (k == TK_VOL || k == TK_BRIGHT || k == TK_POWER || k == TK_HOME || k == TK_LOCK || k == TK_SHOT) {
+			ck(snd == TOUR_QUIET && tour_demo_at(&t, up + DS_MS_DEMO_SHUT, NULL) == 1.0f, "the levels, POWER, HOME and MENU's chords leave it up");
+			continue;
+		}
+		ck(snd == DS_SOUND_BACK && !t.wrong && !t.over && !t.done && t.pick[2] == 1, "any other button is back: no wrong press, no skip, nothing kept");
+		ck(tour_demo_at(&t, up + DS_MS_DEMO_SHUT, NULL) == 0.0f, "and it is in its square again in demo-shut");
+		tour_tick(&t, up + 60000);
+		ck(tour_demo_at(&t, up + 60000, NULL) == 0.0f && tour_demo_line(&t, up + 60000) == 0.0f && tour_demo_want(&t, up + 60000) == -1,
+		   "where it stays, with nothing running");
+		ck(tour_press(&t, TK_START, up + 60000) == DS_SOUND_BACK && t.over && t.skipped, "START there skips, as ever");
+	}
+	demo_pose(&t, 1);
+	tour_tick(&t, full);
+	ck(tour_press(&t, TK_RIGHT, up) == DS_SOUND_MOVE && t.pick[2] == 2 && tour_demo_at(&t, up, &of) == 1.0f && of == 1,
+	   "RIGHT goes on to the next, this one going back from where it is");
+	ck(tour_demo_line(&t, up + DS_MS_HOLD_DEMO / 2) > 0.4f && tour_demo_want(&t, up + 10) == 2, "whose line starts");
+	tour_tick(&t, up + DS_MS_HOLD_DEMO);
+	ck(tour_demo_at(&t, up + DS_MS_HOLD_DEMO + DS_MS_DEMO_OPEN, &of) == 1.0f && of == 2, "and it is shown in its turn");
+	demo_pose(&t, 1);
+	tour_tick(&t, full);
+	ck(tour_press(&t, TK_B, full + 40) == DS_SOUND_BACK && tour_demo_at(&t, full + 40, NULL) > 0.0f && tour_demo_at(&t, full + 40, NULL) < 1.0f,
+	   "closed as it opens, it goes back from where it is");
+	demo_pose(&t, 1);
+	tour_tick(&t, full);
+	ck(tour_press(&t, TK_A, up) == DS_SOUND_REWARD && t.done && t.kept[2] == 1 && tour_demo_at(&t, up + DS_MS_DEMO_SHUT, NULL) == 0.0f,
+	   "A keeps it, and it goes back for the check");
+	tour_tick(&t, up + DS_MS_TOUR_REWARD);
+	ck(t.step == TOUR_SOUNDS && tour_demo_want(&t, up + DS_MS_TOUR_REWARD) == -1, "then the next step, with nothing running");
+	demo_pose(&t, 1);
+	ck(tour_press(&t, TK_X, T0 + 2000) == DS_SOUND_DENY && tour_demo_line(&t, T0 + 2000) == 0.0f, "a wrong press in the square starts the line again");
+	demo_pose(&t, 1);
+	tour_set_demos(&t, 5);
+	tour_tick(&t, full);
+	ck(tour_demo_line(&t, full) == 0.0f && tour_demo_at(&t, up, NULL) == 0.0f && tour_demo_want(&t, up) == -1, "one with nothing to show has no line and stays small");
+	tour_pose(&t, TOUR_THEME, T0, 2000, -1, DEV(false));
+	tour_set_demos(&t, 7);
+	tour_tick(&t, up);
+	ck(tour_demo_line(&t, up) == 0.0f && tour_demo_at(&t, up, NULL) == 0.0f, "and no other step has any of it");
+}
+
 /* The choices: where they start, how LEFT and RIGHT go round, what A keeps,
  * the wrong press's answer, the strip, and START. */
 static void choices(void)
@@ -1481,6 +1560,7 @@ int main(void)
 	walk(false, true, true);
 	sticks();
 	choices();
+	demos();
 	deaf();
 	start_skips();
 	wrong();

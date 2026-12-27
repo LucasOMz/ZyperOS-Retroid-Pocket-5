@@ -502,6 +502,7 @@ int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
 int shot_tour_other = -1;    /* 1 the stick's press, 0 SELECT held */
+int shot_tour_demo = -1;
 bool shot_tour_music;
 bool shot_tour_ids;
 int shot_fn_volume;
@@ -4000,7 +4001,8 @@ static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float
 static void shot_tour_draw(app *a)
 {
 	const uint32_t now = 1000000u;
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw, tour_sheet };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw, tour_sheet,
+	                        saver_demo_picture };
 	tour t;
 	int at[TOUR_CHOICES];
 
@@ -4070,6 +4072,11 @@ static void shot_tour_draw(app *a)
 		if (shot_tour_wrong >= 0)
 			tour_pose_wrong(&t, (tour_key)shot_tour_wrong, now, shot_tour_wrong_ms);
 		if (shot_tour_held >= 0) tour_pose_held(&t, now, shot_tour_held);
+		tour_set_demos(&t, (1u << SAVER_SHOWS) - 1);
+		if (shot_tour_demo >= 0 && t.step == TOUR_SAVER) {
+			tour_pose_demo(&t, now, shot_tour_demo);
+			saver_demo_shot(a, t.demo_of);
+		}
 		tour_draw(a->r, &t, now, &hk);
 		td_ids(false);
 	}
@@ -4080,6 +4087,7 @@ static void shot_tour_draw(app *a)
 		plat_draw_osd(a->r);
 	}
 	tour_draw_free();
+	saver_demo_end();
 }
 
 /* --charging's frame, on a clock of its own, the estimate settled */

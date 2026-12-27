@@ -615,6 +615,18 @@ window.ZYPER_TOKENS = {
       "ms": 2600,
       "curve": "-"
     },
+    "hold-demo": {
+      "ms": 3000,
+      "curve": "-"
+    },
+    "demo-open": {
+      "ms": 320,
+      "curve": "out"
+    },
+    "demo-shut": {
+      "ms": 200,
+      "curve": "out"
+    },
     "tour-pulse": {
       "ms": 440,
       "curve": "-"

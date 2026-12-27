@@ -799,6 +799,19 @@ vi = Âm thanh nút bấm
 ko = 버튼 효과음
 ru = Звуки кнопок
 
+[tour.demo.keep]
+note = The hint by A under a screensaver shown nearly as large as the screen, in the tutorial: A keeps it as the screensaver. Beside it, B is games.back.
+en = Keep
+zh-Hans = 选定
+es = Elegir
+pt-BR = Escolher
+fr = Choisir
+de = Behalten
+ja = 決定
+it = Scegli
+vi = Chọn
+ko = 선택
+
 [tour.choice.listen]
 note = Under the sounds' and the menu music's choices.
 en = Press LEFT or RIGHT to listen, A to keep it.
