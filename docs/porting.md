@@ -1066,6 +1066,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Hardware watchdog.** Add `hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node (step 4). Check: `make check-hwdog-devices`.
 - **A kernel that starts sooner.** Add the kernel's `Image.lz4` in its image and its flavor, with a U-Boot that unpacks it at speed (`docs/updates.md`, The kernel's form). Check: `make check-plastron-flavors`.
 - **The last home first at a start.** Add `zystart` in its board's own config, with a header of its power chip's and panel's facts (`package/zystart/src/r36s.h`). Check: `make check-zystart`.
+- **A loader that starts sooner.** Add `package/quickload` and a loader built for its chip and memory (`board/r36s/u-boot/quick`), its place in the image free, and its board on the list after a start on a real one. Check: `make check-quickload`.
 - **How long POWER is held to turn it on.** Add the profile's `pwron`, its power chip from `src/device/pwron_chips.h`. Check: `make check-pwron`, `make check-power-walk`.
 - **Safe power off from a freeze.** Add `-p` on hwdog's two inittab lines, under the time its power chip cuts the power at. Check: `make check-hwdog`.
 - **Temperature.** Add the profile's `thermal_zones`, by its device tree's names. Check: `make check-devices`.

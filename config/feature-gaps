@@ -183,6 +183,19 @@ smartpro | The last home first at a start | unbuilt | its first program is made 
 smartpros | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
 rg35xxsp | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
 g350 | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+r36s | A loader that starts sooner | waiting | it is in its image and switched off, until each board was seen to start with it
+pixel2 | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and each chip and memory needs its own
+g350 | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and each chip and memory needs its own
+brick | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+brickpro | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+smartpro | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+smartpros | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+rg35xxsp | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+r36splus | A loader that starts sooner | unbuilt | it is in the R36S's image, which it runs, and is made for the R36S's own boards so far
+r36h | A loader that starts sooner | unbuilt | it is in the R36S's image, which it runs, and is made for the R36S's own boards so far
+rgb20s | A loader that starts sooner | unbuilt | it is in the R36S's image, which it runs, and is made for the R36S's own boards so far
+r36hpromax | A loader that starts sooner | unbuilt | it is in the R36S's image, which it runs, and is made for the R36S's own boards so far
+r46h | A loader that starts sooner | unbuilt | it is in the R36S's image, which it runs, and is made for the R36S's own boards so far
 r36splus | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 r36h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 rgb20s | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
