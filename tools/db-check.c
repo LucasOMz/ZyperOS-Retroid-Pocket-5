@@ -22,10 +22,12 @@
 
 #include <pthread.h>
 #include <sqlite3.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int fails;
@@ -877,6 +879,143 @@ static void the_first_home_has_its_settings(void)
 	scrub();
 }
 
+/* A card with no room, below SQLite: the system's own files, but that a file
+ * does not grow, the -shm has no place, and with NO_NAME no new file is made */
+enum { ROOM, NO_ROOM, NO_NAME };
+static int card_is;
+static sqlite3_vfs card, *disk;
+/* The database's functions and the -wal's are two tables */
+static struct { sqlite3_io_methods on_card; const sqlite3_io_methods *on_disk; } kinds[4];
+
+static const sqlite3_io_methods *disk_of(const sqlite3_file *f)
+{
+	int i;
+
+	for (i = 0; f->pMethods != &kinds[i].on_card; i++) { }
+	return kinds[i].on_disk;
+}
+
+static int card_shm(sqlite3_file *f, int page, int size, int extend, void volatile **p)
+{
+	if (card_is == ROOM) return disk_of(f)->xShmMap(f, page, size, extend, p);
+	*p = NULL;
+	return SQLITE_IOERR_SHMSIZE;
+}
+
+static int card_write(sqlite3_file *f, const void *b, int n, sqlite3_int64 at)
+{
+	sqlite3_int64 size = 0;
+
+	if (card_is != ROOM && (disk_of(f)->xFileSize(f, &size) != SQLITE_OK || at + n > size)) return SQLITE_FULL;
+	return disk_of(f)->xWrite(f, b, n, at);
+}
+
+static int card_open(sqlite3_vfs *v, sqlite3_filename name, sqlite3_file *f, int flags, int *out)
+{
+	int rc, i;
+
+	(void)v;
+	if (card_is == NO_NAME && name && (flags & SQLITE_OPEN_WAL) && access(name, F_OK)) return SQLITE_CANTOPEN;
+	rc = disk->xOpen(disk, name, f, flags, out);
+	if (rc != SQLITE_OK || !f->pMethods) return rc;
+	for (i = 0; i < 4 && kinds[i].on_disk && kinds[i].on_disk != f->pMethods; i++) { }
+	if (i == 4) { ck(0, "a fifth kind of file"); return rc; }
+	if (!kinds[i].on_disk) {
+		kinds[i].on_disk = f->pMethods;
+		/* as long as its version says: no more is there to read */
+		memcpy(&kinds[i].on_card, f->pMethods, f->pMethods->iVersion >= 3 ? sizeof kinds[i].on_card
+		       : f->pMethods->iVersion == 2 ? offsetof(sqlite3_io_methods, xFetch) : offsetof(sqlite3_io_methods, xShmMap));
+		if (kinds[i].on_card.xShmMap) kinds[i].on_card.xShmMap = card_shm;
+		kinds[i].on_card.xWrite = card_write;
+	}
+	f->pMethods = &kinds[i].on_card;
+	return rc;
+}
+
+static void is(db *d, const char *key, const char *want, const char *what)
+{
+	char v[64] = "";
+
+	db_get_str(d, key, v, sizeof v, "the shipped one");
+	ck(!strcmp(v, want), what);
+}
+
+/* A full card gave no room for the -shm, the open was given up, and the
+ * launcher came up on the shipped defaults with every setting on the card
+ * (2026-12-27) */
+static void a_full_card_keeps_its_settings(void)
+{
+	char side[256];
+	struct stat st;
+	db *d;
+	pid_t p;
+	int said = 0;
+
+	scrub();
+	disk = sqlite3_vfs_find(NULL);
+	card = *disk;
+	card.zName = "card";
+	card.pNext = NULL;
+	card.xOpen = card_open;
+	ck(sqlite3_vfs_register(&card, 1) == SQLITE_OK, "a card for SQLite");
+	card_is = ROOM;
+	ck(db_init(DEV, LIB, BOOT), "a card with room opens");
+	db_set_str(db_dev(), "night.mode", "auto");
+	db_set_str(db_lib(), "timezone", "America/Sao_Paulo");
+	db_shutdown();
+
+	card_is = NO_ROOM;
+	ck(db_init(DEV, LIB, BOOT), "a card with no room opens");
+	is(db_dev(), "night.mode", "auto", "no room: the player's mode");
+	is(db_lib(), "timezone", "America/Sao_Paulo", "no room: the player's zone");
+	ck(!db_set_str(db_dev(), "night.mode", "dark"), "no room: a setting that is not kept says so");
+	is(db_dev(), "night.mode", "auto", "no room: and the old one stays");
+	card_is = ROOM;
+	ck(db_set_str(db_dev(), "night.mode", "dark"), "room made: a setting is kept at once");
+	db_shutdown();
+	ck(db_init(DEV, LIB, BOOT), "room made: the next start opens");
+	is(db_dev(), "night.mode", "dark", "room made: and it is there at the next start");
+	is(db_lib(), "timezone", "America/Sao_Paulo", "room made: the zone is still the player's");
+	db_shutdown();
+
+	/* A launcher that was killed left its last settings in the -wal */
+	fflush(stdout);
+	if (!(p = fork())) {
+		d = db_open(DEV, DB_DEVICE);
+		_exit(!d || !db_set_str(d, "night.mode", "light"));
+	}
+	ck(p > 0 && waitpid(p, &said, 0) == p && WIFEXITED(said) && !WEXITSTATUS(said), "a launcher that is killed");
+	snprintf(side, sizeof side, "%s-wal", DEV);
+	ck(!stat(side, &st) && st.st_size > 0, "it left a -wal");
+	card_is = NO_ROOM;
+	d = db_open(DEV, DB_DEVICE);
+	ck(d != NULL, "no room, with a -wal: opens");
+	is(d, "night.mode", "light", "no room, with a -wal: its settings are read too");
+	db_close(d);
+	card_is = ROOM;
+	db_close(db_open(DEV, DB_DEVICE));
+
+	/* No new file at all: only what is there, read */
+	card_is = NO_NAME;
+	d = db_open(DEV, DB_DEVICE);
+	ck(d != NULL, "no new file: opens");
+	is(d, "night.mode", "light", "no new file: the player's mode");
+	ck(!db_set_str(d, "night.mode", "auto"), "no new file: nothing is kept, and it says so");
+	db_close(d);
+	card_is = ROOM;
+	d = db_open(DEV, DB_DEVICE);
+	is(d, "night.mode", "light", "no new file: as it was at the next start");
+	db_close(d);
+
+	/* No database on a card with no room: none is made up */
+	scrub();
+	card_is = NO_NAME;
+	ck(!db_open(DEV, DB_DEVICE), "no database and no room: none");
+	card_is = ROOM;
+	sqlite3_vfs_unregister(&card);
+	scrub();
+}
+
 int main(void)
 {
 	if (!mkdtemp(test_dir)) { perror("mkdtemp"); return 1; }
@@ -902,6 +1041,7 @@ int main(void)
 	one_connection_two_threads();
 	a_start_reads_the_settings_whole();
 	the_first_home_has_its_settings();
+	a_full_card_keeps_its_settings();
 	cleanup();
 
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }

@@ -38,8 +38,12 @@ typedef enum { DB_DEVICE, DB_LIBRARY } db_scope;
  * deleted database therefore comes back as a fresh one with shipped defaults
  * rather than as a failure - there is no .db in the payload to drift from
  * this code - and so does one SQLite cannot read (not a database, or damaged
- * in its header or schema), which is set aside as PATH.broken first. NULL if
- * it cannot be opened. */
+ * in its header or schema), which is set aside as PATH.broken first. On a card
+ * with no room, or one that takes no write, what is there is read all the same
+ * and a setting that can't be written is a false from its setter. NULL if it
+ * cannot be opened: what is kept elsewhere from the settings (the next start's
+ * theme, language and light) must then stay as it is, as the defaults are not
+ * the player's. */
 db *db_open(const char *path, db_scope scope);
 void db_close(db *d);
 

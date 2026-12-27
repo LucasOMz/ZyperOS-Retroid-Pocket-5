@@ -305,6 +305,8 @@ static void tick_boot_theme(void)
 	const int bright = plat_brightness_raw(plat_brightness_get());
 	int r;
 
+	/* No settings: these are the shipped ones, and the card has the player's */
+	if (!db_dev() || !db_lib()) return;
 	/* A brightness changed (MENU, the chord, a game's) is a change of the
 	 * boot screen's words too, kept 2 s after the last one as the others are */
 	if (bright != bright_seen) {

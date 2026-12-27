@@ -385,7 +385,25 @@ static void carry_over(db *d, const char *path)
 	}
 }
 
-static db *open_once(const char *path, db_scope scope, int *code);
+/* How a database is opened. WAL keeps its index in a file of its own beside
+ * the database (-shm, 32 KB), and a card with no room for it refuses the open
+ * whole: the launcher came up on the shipped defaults, in another zone and
+ * language, with every setting on the card (2026-12-27, a full card).
+ *
+ * WAY_ALONE: SQLite's exclusive locking mode, which keeps that index in
+ * memory. It reads the -wal too, and writes again as soon as there is room.
+ * No other program can open the file meanwhile.
+ * WAY_READ: for a card that gives no -wal either (read only, or no room for
+ * its name): the file as it is, never written. It does not see a -wal, so it
+ * comes last. */
+typedef enum { WAY_SHARED, WAY_ALONE, WAY_READ } open_way;
+static db *open_once(const char *path, db_scope scope, open_way way, int *code);
+
+/* The card gives no room, or takes no write: what is on it can still be read */
+static bool no_room(int code)
+{
+	return code == SQLITE_FULL || code == SQLITE_IOERR || code == SQLITE_CANTOPEN || code == SQLITE_READONLY;
+}
 
 db *db_open(const char *path, db_scope scope)
 {
@@ -393,11 +411,21 @@ db *db_open(const char *path, db_scope scope)
 	db *d;
 
 	if (!path || !*path) return NULL;
-	if ((d = open_once(path, scope, &code)) || !unreadable(code)) return d;
+	if ((d = open_once(path, scope, WAY_SHARED, &code))) return d;
+	if (no_room(code)) {
+		const int first = code;
+
+		if ((d = open_once(path, scope, WAY_ALONE, &code)))
+			fprintf(stderr, "settings: %s opened alone (%s): the card is full?\n", path, sqlite3_errstr(first));
+		else if ((d = open_once(path, scope, WAY_READ, &code)))
+			fprintf(stderr, "settings: %s opened to read only (%s): nothing set now is kept\n", path, sqlite3_errstr(first));
+		return d;
+	}
+	if (!unreadable(code)) return NULL;
 	set_aside(path);
 	fprintf(stderr, "settings: %s could not be read (%s); set aside as %s.broken, "
 	        "a new one made\n", path, sqlite3_errstr(code), path);
-	d = open_once(path, scope, &code);
+	d = open_once(path, scope, WAY_SHARED, &code);
 	if (d && scope == DB_DEVICE) carry_over(d, path);
 	return d;
 }
@@ -464,12 +492,32 @@ out:
 	}
 }
 
-static db *open_once(const char *path, db_scope scope, int *code)
+/* `path` as SQLite's own address of a file that nothing writes. False: too long */
+static bool read_only_uri(const char *path, char *out, size_t n)
+{
+	size_t at = (size_t)snprintf(out, n, "file:");
+
+	for (; *path; path++) {
+		const bool plain = *path != '%' && *path != '?' && *path != '#';
+
+		if (at + 4 >= n) return false;
+		at += (size_t)snprintf(out + at, n - at, plain ? "%c" : "%%%02X", (unsigned char)*path);
+	}
+	return at + (size_t)snprintf(out + at, n - at, "?immutable=1") < n;
+}
+
+/* The settings can be read. With no room a table that is not there can't be
+ * made, and one that is needs nothing made */
+static bool has_settings(db *d) { return run(d, "SELECT value FROM settings LIMIT 1;"); }
+
+static db *open_once(const char *path, db_scope scope, open_way way, int *code)
 {
 	db *d;
 	const db_default *def;
 	size_t n, i;
+	char uri[1200];
 
+	if (way == WAY_READ && !read_only_uri(path, uri, sizeof uri)) return NULL;
 	if (!(d = calloc(1, sizeof *d))) return NULL;
 
 	/* Serialized, whatever the library's default: the start's scan thread
@@ -477,15 +525,29 @@ static db *open_once(const char *path, db_scope scope, int *code)
 	 * the settings. The device's SQLite is serialized already; macOS's is
 	 * multi-thread, where one connection on two threads at once corrupts
 	 * the heap, and a host shot crashed in db_get_str that way (2026-11-07). */
-	if ((*code = sqlite3_open_v2(path, &d->h, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |
+	if ((*code = sqlite3_open_v2(way == WAY_READ ? uri : path, &d->h,
+	                             (way == WAY_SHARED ? SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+	                              : way == WAY_ALONE ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY | SQLITE_OPEN_URI) |
 	                             SQLITE_OPEN_FULLMUTEX, NULL)) != SQLITE_OK) {
 		if (d->h) sqlite3_close(d->h);
 		free(d);
 		return NULL;
 	}
+	if (way != WAY_SHARED) {
+		/* Before the first read, which is what opens the index */
+		if ((way == WAY_ALONE && !run(d, "PRAGMA locking_mode=EXCLUSIVE;")) || !has_settings(d)) {
+			*code = sqlite3_errcode(d->h);
+			db_close(d);
+			return NULL;
+		}
+		if (way == WAY_ALONE) {
+			run(d, SCHEMA);
+			if (scope == DB_DEVICE) run(d, "PRAGMA secure_delete=ON;");
+			if (scope == DB_LIBRARY) games_schema(d);
+		}
 	/* The device's: a key or a token that is taken out is not left in the
 	 * file, where SQLite would only call its place free */
-	if (!run(d, SCHEMA) || (scope == DB_DEVICE && !run(d, "PRAGMA secure_delete=ON;")) || (scope == DB_LIBRARY && !games_schema(d))) {
+	} else if (!run(d, SCHEMA) || (scope == DB_DEVICE && !run(d, "PRAGMA secure_delete=ON;")) || (scope == DB_LIBRARY && !games_schema(d))) {
 		*code = sqlite3_errcode(d->h);
 		db_close(d);
 		return NULL;
