@@ -25,7 +25,7 @@ cat > "$T/t.c" <<'C'
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-struct bt_adc { int value, cal, scale, rest, rest_n; bool rested; };
+struct bt_adc { int value, cal, scale, rest, rest_n; bool rested, found; };
 #include "rest.h"
 static struct bt_adc x, y;
 static int bad;
@@ -56,6 +56,8 @@ int main(void)
 	is("moved slowly through the middle's place", 512, 512);
 	polls(40, 450, 560); is("let go", 450, 560);
 	fresh(); open_at(870, 780); polls(1100, 870, 780); is("a rest far out, 11 s still", 870, 780);
+	open_at(871, 779); is("...opened again there", 870, 780);
+	open_at(300, 512); is("...opened again, held the other way", 870, 780);
 	polls(40, 520, 470); is("...and nearer after all", 520, 470);
 	open_at(870, 780); is("opened again, held", 520, 470);
 	open_at(500, 500); is("opened again, at rest", 500, 500);
