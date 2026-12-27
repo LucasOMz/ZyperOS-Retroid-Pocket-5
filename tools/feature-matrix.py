@@ -2128,6 +2128,7 @@ FACTS = {
     "chords.stick_dpad": "what the pages say beside the d-pad",
     "input": "its key codes and sticks (check-inmodel)",
     "sdl_pad": "its pad as SDL knows it, for PICO-8",
+    "rate30": "the PSP games that Frame Rate's Auto starts at 30 there, a list (check-gamerate)",
     "buttons": "its controls as printed (check-inmodel, check-devtools)",
     "n_buttons": "its controls as printed",
     "usb_shared_port": "whether one port is for the computer and accessories: what the screens say",

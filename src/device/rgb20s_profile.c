@@ -24,6 +24,7 @@
 #include "rgb20s_gpio.h"
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
+#include "rk3326_rate.h"
 
 /* The R36S's core options (src/device/r36s_coreopts.c), in its image */
 extern const dev_default dev_coreopts_r36s[];
@@ -61,6 +62,7 @@ const device_profile device_profile_rgb20s = {
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
+	.rate30 = RK3326_RATE30,
 	/* One speaker, its slots between the sticks */
 	.speaker_mono = true,
 	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */

@@ -75,6 +75,17 @@ static void merge(void)
 	sent(NULL, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=disabled") && has(line, "ppsspp_auto_frameskip=disabled") &&
 	   has(line, "ppsspp_frame_duplication=disabled"), "the PSP draws every frame (the Pixel 2's)");
+	ck(!strstr(line, "ppsspp_gow_half_rate") && has(line, "ppsspp_frame_rate=60"),
+	   "Frame Rate at up to 60, and no God of War row");
+	{
+		static const char *const picked[] = { "coreopt.PSP.ppsspp_frame_rate", "auto", NULL };
+
+		sent(picked, dev_coreopts_pixel2, "PSP", line, sizeof line);
+		ck(has(line, "ppsspp_frame_rate=auto") && !has(line, "ppsspp_frame_rate=60"),
+		   "a player's Auto over it");
+	}
+	sent(NULL, NULL, "PSP", line, sizeof line);
+	ck(has(line, "ppsspp_frame_rate=60"), "up to 60 on every device, the Brick's too");
 	sent(mine, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=1") && !has(line, "ppsspp_frameskip=disabled"),
 	   "a player's PSP frameskip over the device's");
@@ -82,7 +93,7 @@ static void merge(void)
 	ck(has(line, "mgba_frameskip=disabled") && !has(line, "mgba_frameskip=auto"),
 	   "a player's mGBA frameskip over every device's");
 	sent(NULL, NULL, "PSP", line, sizeof line);
-	ck(!strstr(line, "ppsspp_") && has(line, "mgba_frameskip=auto"),
+	ck(!strstr(line, "ppsspp_frameskip") && has(line, "mgba_frameskip=auto"),
 	   "no device's own: every device's alone (the Brick's today)");
 	sent(NULL, NULL, "SATURN", line, sizeof line);
 	ck(has(line, "yabasanshiro_rbg_use_compute_shader=disabled"),

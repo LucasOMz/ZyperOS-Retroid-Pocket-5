@@ -26,6 +26,7 @@
 #include "r36s_gpio.h"
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
+#include "rk3326_rate.h"
 
 /* Its core options (src/device/r36s_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_r36s[];
@@ -61,6 +62,7 @@ extern const dev_default dev_coreopts_r36s[];
 	.gpu_shaders = true, \
 	.gpu_frames = true, \
 	.coreopts = dev_coreopts_r36s, \
+	.rate30 = RK3326_RATE30, \
 	.speaker_mono = true,   /* one speaker, between the d-pad and A B X Y */ \
 	/* Not heard on one yet. Then it is SPEAKER_QUIET_ALL, never _SPEAKER: \
 	 * its jack cannot be read (src/device/r36s.c, RK_JACK 0), so headphones \

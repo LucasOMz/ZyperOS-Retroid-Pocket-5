@@ -20,6 +20,7 @@
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "g350_input.h"
 #include "g350_gpio.h"
+#include "rk3326_rate.h"
 
 /* Its core options (src/device/g350_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_g350[];
@@ -86,6 +87,7 @@ const device_profile device_profile_g350 = {
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_g350,
+	.rate30 = RK3326_RATE30,
 	.speaker_mono = true,
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* PWM0 rumble motor on GPIO0_B7, driven through rocknix-singleadc-joypad
