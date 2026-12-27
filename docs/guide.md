@@ -1795,7 +1795,9 @@ and PortMaster's install work over it as over Wi-Fi. Since the phone may be
 on mobile data, **Download** in MENU > Downloads and a game's **Get What's
 Missing** ask first: **Download** goes on, and **Not Now** gets nothing and
 leaves the page as it was. A System Update download that was cut short waits
-for **A** rather than starting again by itself. A phone's or a handheld's Wi-Fi
+for **A** rather than starting again by itself. **Sync**, once you turned it
+on, also runs over the phone's internet, by itself: to stop it, turn **Sync**
+off in **MENU > Connections > Sync**. A phone's or a handheld's Wi-Fi
 hotspot, joined with a USB Wi-Fi adapter, is Wi-Fi like any other and holds
 nothing back.
 
