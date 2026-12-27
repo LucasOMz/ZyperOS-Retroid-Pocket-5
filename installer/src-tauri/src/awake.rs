@@ -14,17 +14,25 @@
 // line to say so, then cat of a pipe from the installer, which ends as the
 // installer closes the pipe, or as the kernel does when the installer ends.
 //
+// Windows: the job thread's own execution state (SetThreadExecutionState with
+// ES_CONTINUOUS and ES_SYSTEM_REQUIRED), given back with ES_CONTINUOUS alone,
+// and by Windows as the thread ends. It belongs to the thread that asked, so
+// an Awake never leaves its thread there.
+//
 // A computer that gives no keep-awake (no logind, a lock refused) writes as
-// it always has; Windows keeps its own behavior for now. Closing the lid
-// still does what the system's lid setting says: this holds off idle sleep.
+// it always has. Closing the lid still does what the system's lid setting
+// says: this holds off idle sleep. The screen may still go dark.
 
 /// The keep-awake, held while a job runs; given back as it is dropped
-#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux", windows)), allow(dead_code))]
 pub struct Awake {
     #[cfg(target_os = "macos")]
     id: u32,
     #[cfg(target_os = "linux")]
     lock: std::process::Child,
+    /// Not Send: the thread that asked gives it back
+    #[cfg(windows)]
+    _thread: std::marker::PhantomData<*const ()>,
 }
 
 /// The names the system shows the keep-awake by
@@ -39,7 +47,9 @@ pub fn hold() -> Option<Awake> {
     return mac::hold();
     #[cfg(target_os = "linux")]
     return hold_with("systemd-inhibit");
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(windows)]
+    return win::hold();
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     return None;
 }
 
@@ -54,6 +64,8 @@ impl Drop for Awake {
             drop(self.lock.stdin.take());
             let _ = self.lock.wait();
         }
+        #[cfg(windows)]
+        win::release();
     }
 }
 
@@ -101,6 +113,21 @@ mod mac {
 
     pub fn release(id: u32) {
         unsafe { IOPMAssertionRelease(id) };
+    }
+}
+
+#[cfg(windows)]
+mod win {
+    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+
+    pub fn hold() -> Option<super::Awake> {
+        // The state before this one, 0 when Windows refused
+        let was = unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+        (was.0 != 0).then_some(super::Awake { _thread: std::marker::PhantomData })
+    }
+
+    pub fn release() {
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
     }
 }
 
@@ -164,6 +191,32 @@ mod tests {
         .join();
         assert!(panicked.is_err());
         assert!(!listed(), "given back as its thread panics");
+    }
+
+    /// Windows: held on the thread that asked while the job runs, and given
+    /// back as it ends, whatever its result, and as the job panics
+    #[cfg(windows)]
+    #[test]
+    fn the_keep_awake_is_given_back() {
+        use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+        // Setting a state answers with the one before it: read, and put back
+        let held = || unsafe {
+            let was = SetThreadExecutionState(ES_CONTINUOUS);
+            SetThreadExecutionState(was | ES_CONTINUOUS);
+            was.0 & ES_SYSTEM_REQUIRED.0 != 0
+        };
+        assert!(!held());
+        let awake = hold();
+        assert!(awake.is_some() && held(), "held while the job runs");
+        drop(awake);
+        assert!(!held(), "given back as the job ends");
+        let panicked = std::panic::catch_unwind(|| {
+            let _awake = hold();
+            assert!(held());
+            panic!("a job that panics");
+        });
+        assert!(panicked.is_err());
+        assert!(!held(), "given back as the job panics");
     }
 
     /// Linux: the lock through a systemd-inhibit of the test's own, which

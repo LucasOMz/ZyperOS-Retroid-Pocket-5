@@ -315,9 +315,9 @@ page.
 From the start of a write to its end, its downloads too, the computer
 doesn't go to sleep by itself: on macOS through a power assertion (the one
 `caffeinate -i` takes), on Linux through logind's lock (`systemd-inhibit
---what=idle:sleep`). It is given back as the write ends, however it ends,
-and by the system if the installer is closed by force. Windows sleeps as
-its settings say.
+--what=idle:sleep`), on Windows through the thread's execution state
+(`SetThreadExecutionState`). It is given back as the write ends, however it
+ends, and by the system if the installer is closed by force.
 
 ## Building
 
