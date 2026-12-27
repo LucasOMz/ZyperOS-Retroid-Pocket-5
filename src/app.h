@@ -540,6 +540,8 @@ void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
 /* Whether a system is Apps (src/apps_screen.h) */
 bool is_apps(const system_cfg *s);
+/* The home's last card, Add your games (src/starter.h): no system, no games */
+bool is_add(const system_cfg *s);
 void gm_quit(void);
 /* Whether the game that just ended left a save the card did not take, once */
 bool srm_lost_take(void);

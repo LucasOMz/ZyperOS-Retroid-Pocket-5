@@ -52,6 +52,14 @@
 
 /* game_info and gi_rows: src/game_menu.h */
 
+static bool free_notice(const starter_game *g, char *out, size_t n)
+{
+	char dir[LIB_PATH];
+
+	snprintf(dir, sizeof dir, "%s/Licenses", P_CARD);
+	return starter_notice(dir, g, out, n);
+}
+
 static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 {
 	const system_cfg *s = &a->sys.systems[owner];
@@ -66,6 +74,17 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	gi->can_rename = !is_mp4(s) && gr_renames(s->core, g->file, g->dir);
 	gi->can_favorite = !is_mp4(s);
 	gi->favorite = gi->can_favorite && fav_is(s->tag, g->file);
+	{
+		const starter_game *f = shelf_starter(a, owner, g);
+
+		if (f) {
+			char notice[STARTER_NOTICE_MAX];
+
+			snprintf(gi->free_by, sizeof gi->free_by, "%s", f->author);
+			snprintf(gi->free_license, sizeof gi->free_license, "%s", f->license);
+			gi->free_notice = free_notice(f, notice, sizeof notice);
+		}
+	}
 	/* The core it starts on, where the shelf has more than one: its own
 	 * (core_game_get), or the shelf's, said as the shelf's */
 	if (cfg_core_count(s) > 1) {
@@ -428,6 +447,14 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		     es_details(game_roms_root(&a->sys.systems[c->owner], c->g), folder, c->g->file, c->g->name,
 		                &m, NULL)) && m.synopsis[0])
 			synopsis_screen(a, own.title, m.synopsis, c->st.accent);
+		return MENU_STAY;
+	}
+
+	if (!strcmp(rows[sel].label, T(S_STARTER_LICENSE))) {
+		char notice[STARTER_NOTICE_MAX];
+
+		if (free_notice(shelf_starter(a, c->owner, c->g), notice, sizeof notice))
+			synopsis_screen(a, c->g->title, notice, c->st.accent);
 		return MENU_STAY;
 	}
 

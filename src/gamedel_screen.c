@@ -50,6 +50,8 @@ void delete_ask_preview(app *a)
 	confirm_preview(a, CQ_GAME_DELETE, q);
 }
 
+bool game_delete_keeps_saves(void) { return syncd_on(); }
+
 /* The yes: the plan, held against every other game on the shelves, run, the
  * rows forgotten and the shelf put right in place. True when the game went;
  * `said` is the message either way, empty for none. `wait` draws the frame

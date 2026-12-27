@@ -123,6 +123,7 @@ const char *home_label(const char *key, const char *canonical)
     if (key && !strcmp(key, "RECENT")) return T(S_HOME_RECENTS);
     if (key && !strcmp(key, "COLL")) return T(S_HOME_COLLECTIONS);
     if (key && !strcmp(key, "SHOT")) return T(S_ALBUM_NAME);
+    if (key && !strcmp(key, "ADD")) return T(S_STARTER_ADD);
     if (key && !strcmp(key, "ALL")) return T(S_HOME_ALL_GAMES);
     for (unsigned i = 0; key && i < sizeof labels / sizeof *labels; i++)
         if (!strcmp(key, labels[i].key)) return labels[i].name;
@@ -1661,6 +1662,10 @@ static void hg_tile(home *h, SDL_Renderer *r, const home_item *item, const char 
     if (alpha <= 0) return;
     sm.ring = sm.bar = false;
     st = ds_focus_tile((SDL_FRect){ roundf(cx - s / 2.0f), y, s, s }, &sm, w);
+    /* A name of words, Add your games, is longer than a console's: a type
+     * down until it is whole */
+    if (ui_text_width(font, name) > (int)cw + DS_GRID_GAP - 8 && font == ui_font(UI_F_META)) font = page_font(PAGE_META);
+    if (ui_text_width(font, name) > (int)cw + DS_GRID_GAP - 8) font = page_font(PAGE_CHROME);
     alpha *= fg_dim_still(w);
     sprite_shade(h, r, item, st, m->lift, w * alpha);
     sprite(h, r, item, st, focus, phase, wait, alpha);
@@ -1883,8 +1888,12 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
     int title_x=gallery?HOME_MID_X:HOME_MARGIN+HOME_TEXT_IN,
         title_y=gallery?under_y+HOME_GALLERY_NAME:HOME_STILL_MID_Y-HOME_LINE;
     /* Unknown tags are fitted only as a last resort; configured labels use title size. */
-    char fitted[128]; ui_fit_text(ui_font(UI_F_TITLE),label,fitted,sizeof fitted,gallery?880:440);
-    ui_text(r,ui_font(UI_F_TITLE),fitted,title_x,ui_cap_y(ui_font(UI_F_TITLE),title_y),gallery?0:-1,
+    /* Words in the title's place, Add your games, take the size under it when
+     * they are wider than its room, so none is cut. */
+    TTF_Font *ft=ui_font(UI_F_TITLE);
+    if(ui_text_width(ft,label)>(gallery?880:440)) ft=page_font(PAGE_GAME_TITLE);
+    char fitted[128]; ui_fit_text(ft,label,fitted,sizeof fitted,gallery?880:440);
+    ui_text(r,ft,fitted,title_x,ui_cap_y(ft,title_y),gallery?0:-1,
             ui_fade(UI_TEXT,came));
     ui_text(r,page_font(PAGE_META),count_label?count_label:"",title_x,
             ui_cap_y(page_font(PAGE_META),title_y+HOME_LINE),gallery?0:-1,ui_fade(UI_TEXT_DIM,came));

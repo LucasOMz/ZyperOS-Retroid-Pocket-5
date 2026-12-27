@@ -5,6 +5,7 @@
 /* The shelves, built: the systems with games, Favorites, and MP4's card
  * with its albums; the card read at start and read again (Rescan, File
  * Transfer). Each is described in src/shelfbuild.c. */
+#include "starter.h"
 #include "app.h"
 #include "esmedia.h"
 #include "savedlib.h"
@@ -149,6 +150,15 @@ bool own_cover_path(const app *a, int sys, const game_entry *g, int theme_ix,
 void shelf_dirs_init(sysview *v);
 void shelf_dirs_free(sysview *v);
 bool shelf_show_dir(sysview *v, const char *dir);
+/* The free games a new card came with (src/starter.h). shelf_starters: how
+ * many of shelf `sys`'s games are among them; shelf_own_games: how many games
+ * of the player's own it has, neither those nor an offer; own_games: whether
+ * any system has one, on the home or turned off. shelf_starter: the free game
+ * `g` of system `sys` is, or NULL. */
+int  shelf_starters(const app *a, int sys);
+int  shelf_own_games(const app *a, int sys);
+bool own_games(const app *a);
+const starter_game *shelf_starter(const app *a, int sys, const game_entry *g);
 /* The Favorites shelf rebuilt after a favorite changed */
 void refresh_favorites_shelf(app *a);
 /* Recents, the games played last (src/homesys.h), built again after a game

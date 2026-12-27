@@ -232,6 +232,13 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		return false;
 	}
 	fprintf(stderr, "rename: %d library rows, %d collections followed\n", rows, colls);
+	/* and the free games' list: renamed, it is still one (src/starter.h) */
+	{
+		char list[LIB_PATH];
+
+		snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
+		if (!on_card2 && starter_rename(list, folder, file, plan->new_file)) starter_read(list, P_ROMS);
+	}
 	if (now) snprintf(now, nown, "%s", plan->new_file);
 	/* The one another folder of the shelf has at the old name comes onto it,
 	 * as after a delete (src/gamedel_screen.c) */

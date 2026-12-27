@@ -75,7 +75,7 @@ static void ctl_find(app *a, const char *folder, const char *file, int *si, int 
 
 	*gi = -1;
 	for (i = 0; i < n; i++)
-		folders[i] = a->view[i].owner || is_mp4(&a->sys.systems[i]) ? NULL
+		folders[i] = a->view[i].owner || is_mp4(&a->sys.systems[i]) || is_add(&a->sys.systems[i]) ? NULL
 		                                                             : a->sys.systems[i].folder;
 	/* Another of a shelf's folders (src/library.h) is that shelf */
 	for (i = 0; i < n; i++)
