@@ -263,6 +263,22 @@
   },
   {
    "boards": [
+    "r36prop4",
+    "rx6h"
+   ],
+   "init": "6ce5292ae0f36e2827afe5da7bbc2e5d7ff42f7998fdb82f921cc25f1c9fb6d0",
+   "volume": "ADC",
+   "reset": "gpio3 PB7 low",
+   "power": "gpio0 PB5 high",
+   "enable": "none",
+   "sticks": "gpio2 PB4 low",
+   "sound": "gpio3 PA7 high, headphone output",
+   "mode": "30000 640,46,2,44 480,16,2,14",
+   "native": false,
+   "jack": null
+  },
+  {
+   "boards": [
     "ultrav1"
    ],
    "init": "1029a6709bb3adcca9ce9e45c65c910a7a24f9a4703ae65591d8256e5108c1d9",
