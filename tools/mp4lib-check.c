@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 #include "../src/mp4lib.h"
+#include "../src/textadd.h"
 
 static int failures;
 
@@ -497,8 +498,8 @@ static const char *watched(const ml_lib *l, int al)
 	for (i = 0; al >= 0 && i < l->albums[al].n; i++) {
 		const ml_track *t = &l->tracks[l->albums[al].first + i];
 
-		o += (size_t)snprintf(s + o, sizeof s - o, "%s%d.%d %s%s", i ? "|" : "", t->season, t->episode,
-		                      t->name, t->titled ? "" : "*");
+		text_addf(s, sizeof s, &o, "%s%d.%d %s%s", i ? "|" : "", t->season, t->episode,
+		          t->name, t->titled ? "" : "*");
 	}
 	return s;
 }
