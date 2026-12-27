@@ -22,7 +22,9 @@ CHECKS += check-files
 #| for before the first byte and again at the run; a card that fills, is pulled, keeps fewer bytes
 #| than it says or takes none, each in the middle of a file, and a stop in a copy, a move and a
 #| delete and from another thread: what was done stays, the file in hand is as if never started,
-#| the rest is untouched; delete; rename (a name that is taken, one no card takes, other
+#| the rest is untouched; what a move says it moved (only what
+#| is wholly done: a folder that went whole once, else each file that went, the name each got, and
+#| nothing of a file that failed); delete; rename (a name that is taken, one no card takes, other
 #| capitals, read back from the folder also where the kernel says done and changes nothing, as
 #| Linux does on FAT and exFAT: held on a disk that takes capitals as the same), new folder, a free name, the sweep of parts; a
 #| part or a part folder's entry that can be a file's second name put aside as .name.zyperos-kept before a
