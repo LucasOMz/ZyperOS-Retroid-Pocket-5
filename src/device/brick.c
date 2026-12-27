@@ -2626,7 +2626,7 @@ void plat_sound_clocks(bool playing) { (void)playing; }
  * warning; the host has no zones. */
 bool plat_chip_temp(int *mc)
 {
-	FILE *f = fopen("/tmp/zyperos_fake_temp", "r");
+	FILE *f = fopen(plat_flag("/tmp/zyperos_fake_temp"), "r");
 	int v = -1;
 
 	if (f) {
