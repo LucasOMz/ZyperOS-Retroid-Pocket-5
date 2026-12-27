@@ -13660,7 +13660,12 @@ on from where it was played there; a save alone takes every state away with
 it, and the game starts from that save. Every other copy goes to the older
 copies of its Syncthing folder, at its root (`.zyperos/.stversions/<system>`
 for states: Syncthing syncs none and keeps them 30 days); no conflict copy
-stays in a shared folder. A file gone since the question moves nothing
+stays in a shared folder, but one that can't be read: that one has no copy,
+so it stays under its name, and is not asked about again once another one
+was picked. A save in use that can't be read is kept beside the picked one,
+hidden (`.<name>.zyperos-kept`); either of them picked itself starts nothing
+and changes nothing, and where neither can be read the next start is as with
+no conflict copy. A file gone since the question moves nothing
 (2026-12-12: a pick took the save only, and Continue started a race from the
 title; 2026-12-17: on an R36S the row named "Pixel 2" was the R36S's own
 menu, its copies named after the Pixel, and the Pixel's race was the row

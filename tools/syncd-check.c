@@ -1281,7 +1281,7 @@ int main(int argc, char **argv)
 		const char *base = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip", *stem = "Mario Kart DS (USA) (En,Fr,De,Es,It)";
 		const char *file = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip";
 		long long now = (long long)time(NULL);
-		syncd_conflict two[2];
+		syncd_conflict two[2], none[2];
 		FILE *lf;
 
 		snprintf(sd, sizeof sd, "%s/Saves/Nintendo DS", card);
@@ -1337,6 +1337,12 @@ int main(int argc, char **argv)
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
 		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
 		CHECK(begins(p, "R36S race") && holds(q, "R36S save"), "Continue loads the race, with its own save");
+		CHECK(syncd_conflict_starts("Nintendo DS", stem, base, 2, &two[0]), "the game starts from the one picked");
+		CHECK(!syncd_conflict_starts("Nintendo DS", stem, base, 2, &two[1]) &&
+		      !syncd_conflict_starts("Nintendo DS", stem, base, 2, NULL) &&
+		      !syncd_conflict_starts("Nintendo DS", stem, base, -1, NULL) &&
+		      syncd_conflict_starts("Nintendo DS", stem, base, 0, NULL),
+		      "from no other one, with no pick made and nothing known not at all, and with no question as always");
 		CHECK(!conflicts_in(sd) && !conflicts_in(td), "no conflict copy left in the shared folders");
 		CHECK(dir_holds(vd, "Pixel menu") && dir_holds(vd, "R36S old race"),
 		      "every other state in the states' folder's older copies, at its root (.zyperos/.stversions)");
@@ -1374,6 +1380,10 @@ int main(int argc, char **argv)
 		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
 		CHECK(holds(q, "R36S save only") && access(p, F_OK) != 0 && dir_holds(vd, "Pixel menu 2"),
 		      "its save in place and no state left to go over it: the game starts from that save");
+		CHECK(syncd_conflict_starts("Nintendo DS", stem, base, 2, &two[1]), "and may");
+		put_state(p, "comes", 1, q);
+		CHECK(!syncd_conflict_starts("Nintendo DS", stem, base, 2, &two[1]), "not with a state that came since");
+		unlink(p);
 
 		/* Nobody's session at that time: said plainly, never a name */
 		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-032000-3TAAKFN.srm", sd, stem);
@@ -1430,6 +1440,128 @@ int main(int argc, char **argv)
 		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[1]), "its copy gone: the pick says so");
 		snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
 		CHECK(begins(p, "there"), "and the state here is where it was, not moved to the older copies");
+		CHECK(!syncd_conflict_starts("Nintendo DS", "Race", "Race.zip", 2, &two[1]), "no start from it");
+		/* The other one is the game's already: until a save takes its place,
+		 * before the pick or after it */
+		CHECK(syncd_conflict_starts("Nintendo DS", "Race", "Race.zip", 2, &two[0]), "the one in use: a start");
+		snprintf(q, sizeof q, "%s/Race.srm", sd);
+		put(q, "comes", 5);
+		CHECK(!syncd_conflict_starts("Nintendo DS", "Race", "Race.zip", 2, &two[0]), "another save under its name: none");
+		/* The first use of Sync: the save is in Saves/ still, and the auto
+		 * states of two handhelds met. The start copies the save into its
+		 * system's folder, and that is no other save than the one picked.
+		 * With Sync on, as only then it copies: a Syncthing that ends as it
+		 * starts, since this is of the card's files alone */
+		{
+			int found, k;
+
+			setenv("ZYPEROS_SYNC_FAKE_FAIL", "1", 1);
+			syncd_set_on(true);
+			snprintf(q, sizeof q, "%s/Saves/Flat.srm", card);
+			put(q, "flat", 700);
+			snprintf(p, sizeof p, "%s/Flat.zip.auto.state", td);
+			put_state(p, "flat's", 690, q);
+			snprintf(p, sizeof p, "%s/Flat.zip.auto.sync-conflict-20261213-080001-3TAAKFN.state", td);
+			put_state(p, "far", 300, q);
+			found = syncd_conflict_find("Nintendo DS", "Flat", "Flat.zip", "NDS", "Flat.zip", none);
+			k = found > 0 && !strcmp(none[1].state, "Flat.zip.auto.state");
+			CHECK(found > 0 && syncd_conflict_pick("Nintendo DS", "Flat", "Flat.zip", &none[k]), "two states and a save in Saves/: picked");
+			syncd_save_dir("Nintendo DS", "Flat", key, sizeof key);
+			snprintf(q, sizeof q, "%s/Flat.srm", sd);
+			CHECK(!strcmp(key, sd) && holds(q, "flat"), "the start reads it in its system's folder: %s", key);
+			CHECK(syncd_conflict_starts("Nintendo DS", "Flat", "Flat.zip", found, &none[k]), "and starts at once");
+			syncd_set_on(false);
+			for (i = 0; i < 100 && syncd_engine_pid(); i++) pass(&f, 50);
+			CHECK(!syncd_engine_pid(), "Sync off again");
+			unsetenv("ZYPEROS_SYNC_FAKE_FAIL");
+		}
+		/* A conflict copy that can't be read (a link here, which is not
+		 * followed): the other one starts the game, the copy stays under its
+		 * name, and the question does not come back. Picked itself: no start,
+		 * and both stay */
+		{
+			struct stat st;
+			int k;
+
+			snprintf(p, sizeof p, "%s/Unread.srm", sd);
+			put(p, "can be read", 300);
+			snprintf(key, sizeof key, "%s/far-away.bin", card);
+			put(key, "can't be read", 200);
+			snprintf(q, sizeof q, "%s/Unread.sync-conflict-20261213-080001-3TAAKFN.srm", sd);
+			CHECK(!symlink(key, q), "a copy that can't be read");
+			CHECK(syncd_conflict_find("Nintendo DS", "Unread", "Unread.zip", "NDS", "Unread.zip", none) == 2, "asked");
+			k = strstr(none[1].save, "sync-conflict") != NULL;
+			CHECK(!syncd_conflict_pick("Nintendo DS", "Unread", "Unread.zip", &none[k]), "the copy picked: not made");
+			CHECK(holds(p, "can be read") && !lstat(q, &st), "both as they were");
+			CHECK(syncd_conflict_find("Nintendo DS", "Unread", "Unread.zip", "NDS", "Unread.zip", none) == 2, "asked again");
+			k = strstr(none[1].save, "sync-conflict") != NULL;
+			CHECK(syncd_conflict_pick("Nintendo DS", "Unread", "Unread.zip", &none[!k]) &&
+			      syncd_conflict_starts("Nintendo DS", "Unread", "Unread.zip", 2, &none[!k]), "the other one picked: it starts");
+			CHECK(holds(p, "can be read") && !lstat(q, &st), "the copy stays under its name");
+			CHECK(!syncd_conflict_find("Nintendo DS", "Unread", "Unread.zip", "NDS", "Unread.zip", none), "and is not asked about again");
+			unlink(q);
+			put(q, "another one", 100);
+			CHECK(syncd_conflict_find("Nintendo DS", "Unread", "Unread.zip", "NDS", "Unread.zip", none) == 2, "another copy is");
+			unlink(q);
+		}
+		/* Neither can be read: no answer starts the game, so after one that
+		 * failed it starts as it would with no copy, and both stay */
+		{
+			struct stat st;
+			int k;
+
+			snprintf(p, sizeof p, "%s/Neither.srm", sd);
+			snprintf(key, sizeof key, "%s/far-in-use.bin", card);
+			put(key, "in use", 300);
+			CHECK(!symlink(key, p), "a save in use that can't be read");
+			snprintf(q, sizeof q, "%s/Neither.sync-conflict-20261213-090001-3TAAKFN.srm", sd);
+			snprintf(key, sizeof key, "%s/far-copy.bin", card);
+			put(key, "the copy", 200);
+			CHECK(!symlink(key, q), "and its copy");
+			for (k = 0; k < 2; k++) {
+				CHECK(syncd_conflict_find("Nintendo DS", "Neither", "Neither.zip", "NDS", "Neither.zip", none) == 2, "asked");
+				CHECK(!syncd_conflict_pick("Nintendo DS", "Neither", "Neither.zip", &none[k]), "answer %d: not made", k);
+				CHECK(!syncd_conflict_find("Nintendo DS", "Neither", "Neither.zip", "NDS", "Neither.zip", none),
+				      "answer %d: the next start asks nothing", k);
+				CHECK(!lstat(p, &st) && !lstat(q, &st), "answer %d: both are there", k);
+				/* Another copy, for the other answer */
+				put(key, "another copy", 100);
+			}
+			unlink(p);
+			unlink(q);
+		}
+		/* A new game on a new card: no folder yet, for its saves or its
+		 * states, and it starts */
+		{
+			int found;
+
+			snprintf(q, sizeof q, "%s/Saves/WonderSwan", card);
+			CHECK(access(q, F_OK), "no such folder");
+			found = syncd_conflict_find("WonderSwan", "New", "New.ws", "WS", "New.ws", none);
+			CHECK(!found && syncd_conflict_starts("WonderSwan", "New", "New.ws", found, NULL),
+			      "no folder yet: a start (%d)", found);
+			/* One that can't be opened (a link to itself: for root too), and
+			 * no question known: as always */
+			/* the one the start made, out of the way with what Sync put in it */
+			snprintf(p, sizeof p, "%s/WonderSwan-made", card);
+			if (rename(q, p)) { }
+			CHECK(!symlink("WonderSwan", q), "a folder that can't be read");
+			found = syncd_conflict_find("WonderSwan", "New", "New.ws", "WS", "New.ws", none);
+			CHECK(!found && syncd_conflict_starts("WonderSwan", "New", "New.ws", found, NULL), "can't be read: a start (%d)", found);
+			/* The same with a conflict copy seen in the other folder: the
+			 * question is there, and can't be asked */
+			snprintf(p, sizeof p, "mkdir -p '%s/.zyperos/WonderSwan'", shared);
+			if (system(p)) { }
+			snprintf(p, sizeof p, "%s/.zyperos/WonderSwan/New.ws.auto.sync-conflict-20261212-080001-3TAAKFN.state", shared);
+			put(p, "there", 90);
+			found = syncd_conflict_find("WonderSwan", "New", "New.ws", "WS", "New.ws", none);
+			CHECK(found < 0 && !syncd_conflict_starts("WonderSwan", "New", "New.ws", found, NULL),
+			      "and with a question known: none (%d)", found);
+			unlink(q);
+		}
+		snprintf(q, sizeof q, "%s/Race.srm", sd);
+		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[0]) && holds(q, "comes"),
+		      "nor is that one taken for the one the question showed");
 	}
 #endif
 

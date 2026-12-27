@@ -55,7 +55,7 @@ CHECKS += check-sync
 #| moved under a game that runs, the file the card check named left alone in a folder Sync had
 #| before, with Sync turned off meanwhile, two writers of one hold, a file
 #| empty in a core's own folder, a PSP save held as a whole until its game wrote it again
-#| or another device's whole one took its place (`src/syncpsp.c`), and a save the player deleted still a delete; and Syncthing in every image a release builds
+#| or another device's whole one took its place (`src/syncpsp.c`), a start that ends as the save picked in Two Saves is not the game's any more, which holds nothing, a pick for a save that is held, which stays held by its name alone, and a save the player deleted still a delete; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it

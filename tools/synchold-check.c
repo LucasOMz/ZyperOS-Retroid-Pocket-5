@@ -1531,6 +1531,143 @@ static void check_torn(void)
 	free(held);
 }
 
+/* Two Saves with a hold and a note (syncd_conflict_find, _pick, _starts) */
+#define APART "Gold [!].sync-conflict-20261216-234012-P56IOI7.srm"
+#define GOLD_HELD "\n(?i)/Gold \\[!\\].srm\n"
+
+/* A save made apart, ten minutes older than the game's own */
+static void put_apart(const char *text)
+{
+	struct utimbuf t;
+
+	put(in(saves, APART), text);
+	t.actime = t.modtime = time(NULL) - 600;
+	utime(in(saves, APART), &t);
+}
+
+/* The question asked, and which of its two is the save named `name`; -1 none */
+static int asked(syncd_conflict two[2], const char *name)
+{
+	int i, n;
+
+	/* The saves alone: an auto state with no save of its own is a version too */
+	unlink(in(states, GBC "/Gold [!].gbc.auto.state"));
+	n = syncd_conflict_find(GBC, "Gold [!]", "Gold [!].gbc", "GBC", "Gold [!].gbc", two);
+
+	for (i = 0; n == 2 && i < 2; i++)
+		if (!strcmp(two[i].save, name)) return i;
+	return -1;
+}
+
+static bool picked(const syncd_conflict *c) { return syncd_conflict_pick(GBC, "Gold [!]", "Gold [!].gbc", c); }
+static bool starts(const syncd_conflict *c) { return syncd_conflict_starts(GBC, "Gold [!]", "Gold [!].gbc", 2, c); }
+
+/* A save with this text in the older copies */
+static bool older_with(const char *text)
+{
+	char dir[600];
+	DIR *d;
+	struct dirent *e;
+	bool found = false;
+
+	snprintf(dir, sizeof dir, "%s/.stversions", saves);
+	d = opendir(dir);
+	while (d && !found && (e = readdir(d)))
+		found = strstr(e->d_name, ".srm") && !strcmp(text_of(in(dir, e->d_name)), text);
+	if (d) closedir(d);
+	return found;
+}
+
+/* The save picked is not the game's any more once Sync is stopped: another
+ * one came. The start ends there, its note on the card already; `cut`: the
+ * handheld goes off before the note is shut */
+static void pick_gone(bool cut)
+{
+	const char *how = cut ? "off before the note is shut" : "back to the shelf";
+	syncd_conflict two[2];
+	synchold_names n;
+	int k;
+
+	fresh();
+	boot();
+	put_apart("apart");
+	k = asked(two, APART);
+	CHECK(k >= 0, "%s: two saves: asked", how);
+	if (k >= 0) {
+		CHECK(picked(&two[k]) && !strcmp(text_of(in(saves, "Gold [!].srm")), "apart"), "%s: the one made apart is the game's", how);
+		CHECK(older_with("gold"), "%s: the other one is in the older copies", how);
+		put(in(saves, "Gold [!].srm"), "came meanwhile");
+		play();
+		CHECK(!starts(&two[k]), "%s: another save under the name: the game does not start", how);
+		if (!cut) {
+			syncd_game_end(GBC);
+			CHECK(synchold_read(in(user, "sync/open-game"), &n) == SYNCHOLD_SHUT, "%s: its note is shut", how);
+		} else CHECK(synchold_read(in(user, "sync/open-game"), &n) == SYNCHOLD_OPEN, "%s: its note is open", how);
+	}
+	stop();
+	boot();
+	ticks(500);
+	CHECK(!looked("LOOK HELD Gold") && !looked(GOLD_DELETE), "%s: the next start holds nothing of it, and nothing is a delete", how);
+	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "%s: nor is a line of it left", how);
+	CHECK(!strcmp(text_of(in(saves, "Gold [!].srm")), "came meanwhile") && older_with("gold"), "%s: each save as it was", how);
+	stop();
+}
+
+/* A pick for a save that Sync holds (the other device off, a new save made
+ * from the start), and one made apart beside it: `held` picks the one held.
+ * The hold is of the game's name and stays, whichever it is */
+static void pick_held(bool held)
+{
+	const char *want = held ? "from the start" : "apart", *other = held ? "apart" : "from the start";
+	syncd_conflict two[2];
+	int k;
+
+	fresh();
+	boot();
+	world("gold", true);
+	not_written();
+	boot();
+	play();
+	put(in(saves, "Gold [!].srm"), "from the start");
+	syncd_game_end(GBC);
+	ticks(500);
+	put_apart("apart");
+	CHECK(strstr(text_of(in(saves, ".stignore")), GOLD_HELD), "the game's save is held");
+	k = asked(two, held ? "Gold [!].srm" : APART);
+	CHECK(k >= 0, "a held save and one made apart: asked");
+	if (k >= 0) {
+		CHECK(picked(&two[k]) && !strcmp(text_of(in(saves, "Gold [!].srm")), want), "\"%s\" is the game's", want);
+		CHECK(older_with(other) && !there(in(saves, APART)), "\"%s\" is in the older copies", other);
+		play();
+		CHECK(starts(&two[k]), "the game starts from \"%s\"", want);
+		CHECK(strstr(text_of(in(saves, ".stignore")), GOLD_HELD), "its name is still held");
+		CHECK(!strstr(text_of(in(saves, ".stignore")), "sync-conflict") && !strstr(text_of(in(saves, ".stignore")), "~"),
+		      "and the hold does not name the one that was not picked");
+		put(in(saves, "Gold [!].srm"), "played on");
+		syncd_game_end(GBC);
+		ticks(500);
+	}
+	stop();
+	world("gold", false);
+	boot();
+	CHECK(until("LOOK BACK Gold [!].srm"), "the other device on again: let go of");
+	ticks(1000);
+	CHECK(!looked(GOLD_DELETE), "no delete is said of it");
+	CHECK(!strcmp(text_of(in(saves, "Gold [!].srm")), "gold") && copy_with("played on"),
+	      "its save, and the one played on from \"%s\" beside it", want);
+	CHECK(older_with(other), "\"%s\" is still in the older copies", other);
+	CHECK(asked(two, "Gold [!].srm") >= 0, "and the next start asks again, of these two");
+	stop();
+}
+
+static void check_pick(void)
+{
+	pick_gone(false);
+	pick_gone(true);
+	pick_held(false);
+	pick_held(true);
+}
+
 int main(int argc, char **argv)
 {
 	char dev[500], lib[400], port[16], fake[4096];
@@ -1576,6 +1713,7 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[2], "writers")) check_writers();
 		else if (!strcmp(argv[2], "start")) check_start();
 		else if (!strcmp(argv[2], "psp")) check_psp();
+		else if (!strcmp(argv[2], "pick")) check_pick();
 		else {
 			check_ready();
 			check_clock();
@@ -1600,6 +1738,7 @@ int main(int argc, char **argv)
 	check_playing();
 	check_spelling();
 	check_note();
+	check_pick();
 done:
 	{
 		char cmd[300];

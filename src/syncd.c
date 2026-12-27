@@ -40,6 +40,7 @@
 #include "synchold.h"
 #include "syncpsp.h"
 #include "synclists.h"
+#include "syncolder.h"
 #include "syncpair.h"
 #include "syncpeers.h"
 #include "wifi.h"
@@ -4607,28 +4608,116 @@ static int game_sessions(const char *tag, const char *file, syncconfl_session *s
 	return c.n;
 }
 
-bool syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
-                         const char *file, syncd_conflict out[2])
+long long syncd_conflict_bytes(const char *folder, const char *stem, const char *state_base)
 {
 	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
-	char me[SYNCPAIR_SHORT_MAX];
-	syncconfl_session *ss;
-	syncconfl_version v[2];
-	bool has_state = state_base && *state_base;
-	int ns, n, i;
+	long long all;
+
+	if (!folder) return 0;
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	all = syncconfl_bytes(sdir, sfile);
+	if (!state_base || !*state_base) return all;
+	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", state_base);
+	return all + syncconfl_bytes(tdir, tfile) + syncconfl_bytes(tdir, bfile);
+}
+
+/* What is made beside a pick's files, and the rounding of each to a cluster
+ * (128 KB on a big card) */
+#define PICK_SLACK (1024LL * 1024)
+
+long syncd_conflict_short(const char *folder, const char *stem, const char *state_base)
+{
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	struct statvfs sv = { 0 }, tv = { 0 };
+	struct stat ss = { 0 }, ts = { 0 };
+	long long save, state = 0, lacks, more;
+	bool s_known, t_known;
+
+	if (!folder) return 0;
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	save = syncconfl_bytes(sdir, sfile) + PICK_SLACK;
+	if (state_base && *state_base) {
+		snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", state_base);
+		state = syncconfl_bytes(tdir, tfile) + syncconfl_bytes(tdir, bfile) + PICK_SLACK;
+	}
+	s_known = !stat(sdir, &ss) && !statvfs(sdir, &sv);
+	t_known = state && !stat(tdir, &ts) && !statvfs(tdir, &tv);
+	/* The saves and the states on one card, or each on its own */
+	if (s_known && t_known && ss.st_dev == ts.st_dev) {
+		save += state;
+		t_known = false;
+	}
+	lacks = s_known ? save - (long long)sv.f_bavail * (long long)sv.f_frsize : 0;
+	more = t_known ? state - (long long)tv.f_bavail * (long long)tv.f_frsize : 0;
+	if (more > lacks) lacks = more;
+	return lacks > 0 ? (long)((lacks + (1 << 20) - 1) >> 20) : 0;
+}
+
+bool syncd_conflict_to_end(const char *folder, const char *stem, const char *state_base)
+{
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME];
 
 	if (!folder || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)))) return false;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	return syncconfl_to_end(sdir, sfile) || (state_base && *state_base && syncconfl_to_end(tdir, tfile));
+}
+
+/* What was found out about a game's files (syncconfl_known), in this handheld's
+ * settings (sync.known.<folder>/<game>): the last numbers, newest first */
+#define KNOWN_KEPT 32
+
+static void known_key(char *key, size_t n, const char *folder, const char *stem)
+{
+	snprintf(key, n, "sync.known.%s/%s", folder, stem);
+}
+
+static bool known(void *ctx, unsigned long long what, bool learn)
+{
+	const char *key = ctx;
+	char have[17 * KNOWN_KEPT + 1], one[17], v[sizeof have + 18];
+
+	db_get_str(db_dev(), key, have, sizeof have, "");
+	snprintf(one, sizeof one, "%016llx", what);
+	if (strstr(have, one)) return true;
+	if (!learn) return false;
+	snprintf(v, sizeof v, "%s %.*s", one, 17 * (KNOWN_KEPT - 1) - 1, have);
+	return db_set_str(db_dev(), key, v);
+}
+
+int syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
+                        const char *file, syncd_conflict out[2])
+{
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char tv[900], reads[800], me[SYNCPAIR_SHORT_MAX], key[1400];
+	syncconfl_session *ss;
+	syncconfl_version v[2];
+	bool has_state = state_base && *state_base, ended;
+	int ns, n, i;
+
+	if (!folder || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)))) return 0;
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
 	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", has_state ? state_base : "");
+	/* The save the game will read, where it will read it: the first time with
+	 * Sync that copies it in from Saves/, and the question is of that one */
+	syncd_save_dir(folder, stem, reads, sizeof reads);
+	/* A pick that was not ended first: it is no question any more */
+	ended = syncconfl_end(sdir, sfile);
+	if (has_state) {
+		snprintf(tv, sizeof tv, "%s/.zyperos/.stversions/%s", P_SHARED, folder);
+		ended &= syncconfl_end_in(tdir, tv, tfile);
+		ended &= syncconfl_end_in(tdir, tv, bfile);
+	}
+	if (!ended) fprintf(stderr, "sync: %s: a pick made before could not be ended\n", stem);
 	/* The card's files alone: who played each version is Play Time's
 	 * record, not a copy's name (src/syncconfl.h) */
-	if (!(ss = calloc(SYNCD_SESSIONS, sizeof *ss))) return false;
-	ns = tag && file ? game_sessions(tag, file, ss, SYNCD_SESSIONS) : 0;
+	ss = calloc(SYNCD_SESSIONS, sizeof *ss);
+	ns = ss && tag && file ? game_sessions(tag, file, ss, SYNCD_SESSIONS) : 0;
+	known_key(key, sizeof key, folder, stem);
 	n = syncconfl_game_versions(&(syncconfl_game){ sdir, sfile, has_state ? tdir : NULL, has_state ? tfile : NULL,
-	                                               bfile },
+	                                               bfile, known, key },
 	                            ss, ns, v, 2);
 	free(ss);
-	if (n < 2) return false;
+	if (n < 2) return n < 0 ? -1 : 0;
 	LOCK();
 	snprintf(me, sizeof me, "%.7s", g.my_short);
 	UNLOCK();
@@ -4642,10 +4731,12 @@ bool syncd_conflict_find(const char *folder, const char *stem, const char *state
 		memcpy(out[i].bmp, v[i].bmp, sizeof out[i].bmp);
 		memcpy(out[i].by, v[i].by, sizeof out[i].by);
 		out[i].resumes = v[i].resumes;
+		out[i].save_is = v[i].save_is;
+		out[i].state_is = v[i].state_is;
 		out[i].mine = v[i].by[0] && !strcmp(v[i].by, me);
 		name_of(v[i].by, out[i].where, sizeof out[i].where);
 	}
-	return true;
+	return 2;
 }
 
 void syncd_conflict_picture(const char *folder, const syncd_conflict *c, char *out, size_t n)
@@ -4764,24 +4855,21 @@ static void note_shut(void)
 	if (!synchold_shut(p)) fprintf(stderr, "sync: could not shut the game's note: %s\n", strerror(errno));
 }
 
-/* `keep` in `dir` (the file's own name, or one of its conflict copies)
- * still there: the question was asked a moment ago, and a file renamed or
- * gone since is never acted on by its old name */
-static bool keep_ok(const char *dir, const char *keep)
+/* `keep` in `dir` (the file's own name, or one of its conflict copies) is the
+ * file the question showed still: one that was renamed, replaced or gone since
+ * is never acted on by its old name */
+static bool keep_ok(const char *dir, const char *keep, const syncconfl_mark *as)
 {
-	char p[1600];
-	struct stat st;
-
-	snprintf(p, sizeof p, "%s/%s", dir, keep);
-	if (!stat(p, &st) && S_ISREG(st.st_mode)) return true;
-	fprintf(stderr, "sync: %s is not there any more: nothing moved\n", keep);
+	if (syncconfl_is(dir, keep, as)) return true;
+	fprintf(stderr, "sync: %s is not the one that was asked about any more: nothing moved\n", keep);
 	return false;
 }
 
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
 {
 	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
-	char sv[900], tv[900];
+	char sv[900], tv[900], key[1400];
+	const char *save;
 	bool ok = true, has_state = state_base && *state_base;
 
 	if (!folder || !pick) return false;
@@ -4789,22 +4877,47 @@ bool syncd_conflict_pick(const char *folder, const char *stem, const char *state
 	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", has_state ? state_base : "");
 	snprintf(sv, sizeof sv, "%s/.stversions", sdir);
 	snprintf(tv, sizeof tv, "%s/.zyperos/.stversions/%s", P_SHARED, folder);
-	/* Each file of the version looked at first: one gone since the
-	 * question moves nothing at all */
-	if ((pick->save[0] && !keep_ok(sdir, pick->save)) || (pick->state[0] && !keep_ok(tdir, pick->state)) ||
-	    (pick->bmp[0] && !keep_ok(tdir, pick->bmp)))
+	/* Each file of the version looked at first: one gone, or another one since
+	 * the question, moves nothing at all. A state with no save of its own goes
+	 * on beside the save the game has */
+	save = pick->save[0] ? pick->save : sfile;
+	if (!keep_ok(sdir, save, &pick->save_is) || (has_state && pick->state[0] && !keep_ok(tdir, pick->state, &pick->state_is)))
 		return false;
+	/* A state that can't be read is no answer, and its save goes with it */
+	if (has_state && pick->state[0] && !syncolder_reads(tdir, pick->state)) {
+		fprintf(stderr, "sync: %s can't be read: nothing moved\n", pick->state);
+		ok = false;
+	}
 	/* Its save, its auto state and its picture under the game's own names,
 	 * every other copy into the older copies. A version with no state of
 	 * its own (a save alone) takes every state away with it: the game
-	 * starts from that save, as picked. */
-	if (pick->save[0]) ok &= syncconfl_resolve_into(sdir, sv, sfile, pick->save);
-	else ok &= syncconfl_resolve_into(sdir, sv, sfile, sfile);
-	if (has_state) {
-		ok &= syncconfl_resolve_into(tdir, tv, tfile, pick->state[0] ? pick->state : NULL);
-		ok &= syncconfl_resolve_into(tdir, tv, bfile, pick->state[0] && pick->bmp[0] ? pick->bmp : NULL);
+	 * starts from that save, as picked. A save that could not be put there
+	 * leaves the state too: the two go together. */
+	ok = ok && syncconfl_resolve_into(sdir, sv, sfile, save);
+	if (ok && has_state) {
+		ok = syncconfl_resolve_into(tdir, tv, tfile, pick->state[0] ? pick->state : NULL);
+		/* The picture starts nothing: without it the card shows none, or the other's */
+		if (ok && !syncconfl_resolve_into(tdir, tv, bfile, pick->state[0] && pick->bmp[0] ? pick->bmp : NULL))
+			fprintf(stderr, "sync: %s: its picture was not put in place\n", stem);
 	}
+	/* Nor is it asked about again where not one of them can be read: no
+	 * answer would start the game, so the next start is as with no copy */
+	known_key(key, sizeof key, folder, stem);
+	if (ok || !syncconfl_any_reads(sdir, sfile)) syncconfl_unread(sdir, sfile, known, key);
+	if (has_state && (ok || !syncconfl_any_reads(tdir, tfile))) syncconfl_unread(tdir, tfile, known, key);
 	return ok;
+}
+
+bool syncd_conflict_starts(const char *folder, const char *stem, const char *state_base, int found,
+                           const syncd_conflict *pick)
+{
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME];
+
+	if (!found) return true;
+	if (found < 0 || !folder || !pick) return false;
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	return syncconfl_is(sdir, sfile, &pick->save_is) &&
+	       (!state_base || !*state_base || syncconfl_is(tdir, tfile, &pick->state_is));
 }
 
 /* How far the note's thread is: what must be held is, and all of it */

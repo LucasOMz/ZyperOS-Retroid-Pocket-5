@@ -73,6 +73,20 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/vfs.h>
+
+/* The kind of card this check says it is on (check_odd_second), in front of
+ * libc's own statfs */
+static long card_type;
+int statfs(const char *path, struct statfs *st)
+{
+	(void)path;
+	memset(st, 0, sizeof *st);
+	st->f_type = card_type;
+	return 0;
+}
+#endif
 
 static int failures, checks;
 
@@ -1251,6 +1265,36 @@ static void check_security(void)
 	}
 }
 
+/* A file's odd second, which an older kernel's FAT shows until it lets go of
+ * the file, and the card never keeps: the save that was picked is the same
+ * one a second younger, on FAT alone, and in that direction alone */
+static void check_odd_second(void)
+{
+#ifdef __linux__
+	static const struct { long type, was, now; bool is; } c[] = {
+		{ 0x4d44, 1797475031, 1797475031, true }, { 0x4d44, 1797475031, 1797475030, true },
+		{ 0x4d44, 1797475030, 1797475030, true }, { 0x4d44, 1797475030, 1797475031, false },
+		{ 0x4d44, 1797475031, 1797475032, false }, { 0x4d44, 1797475030, 1797475028, false },
+		{ 0x4d44, 1797475031, 1797475029, false },
+		{ 0x2011BAB0, 1797475031, 1797475030, false }, { 0x2011BAB0, 1797475031, 1797475031, true },
+	};
+	char p[400];
+	size_t i;
+
+	at("Odd Second.srm", p, sizeof p);
+	for (i = 0; i < sizeof c / sizeof c[0]; i++) {
+		syncconfl_mark m = { 8, c[i].was }, longer = { 9, c[i].was };
+
+		card_type = c[i].type;
+		write_file(p, "the save", c[i].now);
+		CHECK(syncconfl_is(scratch, "Odd Second.srm", &m) == c[i].is, "card %lx, picked at %ld, now %ld: %s",
+		      c[i].type, c[i].was, c[i].now, c[i].is ? "the same save" : "another one");
+		CHECK(!syncconfl_is(scratch, "Odd Second.srm", &longer), "another length is another save");
+	}
+	card_type = 0;
+#endif
+}
+
 int main(void)
 {
 	snprintf(scratch, sizeof scratch, "/tmp/zyperos-sync-check-XXXXXX");
@@ -1262,6 +1306,7 @@ int main(void)
 	check_folders();
 	check_conflict();
 	check_who_played();
+	check_odd_second();
 	check_bios();
 	check_case();
 	check_security();

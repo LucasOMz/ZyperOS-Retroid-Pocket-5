@@ -1027,7 +1027,8 @@ void launch(app *a)
  * for a save Sync had just brought, went under the title screen's state).
  * Into the older copies of the states' folder, where Two Saves keeps the
  * one not picked (src/syncconfl.h): its root .stversions, which Syncthing
- * does not sync and keeps 30 days. */
+ * does not sync and keeps 30 days. A copy, so the watchdog is told: behind a
+ * running game this thread is away from its loop until it is written. */
 void keep_refused_resume(const char *st)
 {
 	char dir[1024], vdir[1200], bmp[600];
@@ -1040,13 +1041,18 @@ void keep_refused_resume(const char *st)
 		snprintf(vdir, sizeof vdir, "%.*s/.stversions%.*s", (int)(z - st + 9), st, (int)(slash - (z + 9)), z + 9);
 	else
 		snprintf(vdir, sizeof vdir, "%s/.stversions", dir);
-	if (!syncconfl_set_aside(dir, vdir, slash + 1)) return;
+	wdog_hold("Sync");
+	if (!syncconfl_set_aside(dir, vdir, slash + 1)) {
+		wdog_release();
+		return;
+	}
 	fprintf(stderr, "resume: %s kept in %s, not written over\n", slash + 1, vdir);
 	sl = strlen(slash + 1);
 	if (sl > 6 && !strcmp(slash + 1 + sl - 6, ".state")) {
 		snprintf(bmp, sizeof bmp, "%.*s.bmp", (int)(sl - 6), slash + 1);
 		syncconfl_set_aside(dir, vdir, bmp);
 	}
+	wdog_release();
 }
 
 
@@ -1326,6 +1332,10 @@ static void launch_on_run(app *a)
 	/* Not beside File Transfer: the game takes the loop that moves the files
 	 * (2026-11-06). Closed for it, or the player says when. */
 	if (!xs_before_game(a)) return;
+	/* A DraStic save (ROGUE OS's) taken over the first time, before Sync's
+	 * question: it is one of the game's saves then */
+	snprintf(save, sizeof save, "%s/Saves", P_CARD);
+	if (two_screens(s)) dsv_import(save, sv_game(v, v->cursor)->file);
 	/* Sync (src/sync_screen.h): a newer save of the game from another device
 	 * first, while the loading picture says so, and two saves of it met
 	 * asked about; B on that question leaves the game unstarted */
@@ -1387,7 +1397,6 @@ static void launch_on_run(app *a)
 	 * system card's, as every game's (DESIGN.md "A second card") */
 	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
 	         game_folder(s, sv_game(v, v->cursor)), romfile);
-	snprintf(save, sizeof save, "%s/Saves", P_CARD);
 	snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
 
 	/* The game's own file, before anything is sent or started for it: an
@@ -1424,13 +1433,11 @@ static void launch_on_run(app *a)
 		}
 	}
 
-	/* A DS game: two screens in one frame, a DraStic save (ROGUE OS's) to
-	 * take over the first time, and frames left undrawn when they run late -
-	 * DSperate's 3D is the heaviest thing a Cortex-A35 is asked to draw, and
-	 * a skipped drawing keeps the game at its speed where a late frame slows
-	 * it. */
+	/* A DS game: two screens in one frame, and frames left undrawn when they
+	 * run late - DSperate's 3D is the heaviest thing a Cortex-A35 is asked to
+	 * draw, and a skipped drawing keeps the game at its speed where a late
+	 * frame slows it. */
 	g_game_dual = two_screens(s);
-	if (g_game_dual) dsv_import(save, romfile);
 	/* The game stopped by itself last time while cheats were on: asked
 	 * first, the cursor on Without Cheats, which starts it with none this
 	 * time and keeps them set for later (DESIGN.md 11.66). B: not started. */
@@ -1510,6 +1517,9 @@ static void launch_on_run(app *a)
 		}
 	}
 
+	/* The save picked on Two Saves is the game's still (src/sync_screen.h) */
+	if (!sync_starts(a, sv_game(v, v->cursor)->title)) return;
+
 	/* A's answer, once nothing is left that can refuse the launch: the
 	 * work below reads files and is not to be waited for. Only for A: a game
 	 * resumed at boot, or started by ZYPEROS_AUTOLAUNCH, had no press. */
@@ -1546,7 +1556,13 @@ static void launch_on_run(app *a)
 			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
 			        "was made with: starting it from the save\n", romfile);
 	}
-	if (ds_fresh || core_fresh || bios_fresh || save_fresh) keep_refused_resume(st);
+	struct stat kept;
+	if ((ds_fresh || core_fresh || bios_fresh || save_fresh) && !stat(st, &kept)) {
+		/* POWER pressed meanwhile stays the start's to read, as before */
+		sync_copy_sign(a, kept.st_size);
+		keep_refused_resume(st);
+		sync_copy_over();
+	}
 	/* Not for a start without the resume */
 	if (save_fresh || g_ctl_fresh) gba_use[0] = '\0';
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
@@ -1710,6 +1726,15 @@ static void launch_on_run(app *a)
 		 * all while it runs */
 		sync_game_begin(a);
 		meshd_game_begin();
+		/* Nothing comes from another handheld any more: the save picked on
+		 * Two Saves is the game's still, and its state where it is handed
+		 * over. Not at a second try: Sync has been stopped since the first,
+		 * and what is there is this game's own */
+		if (!tries && !sync_stands(!(ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh))) {
+			core_said = true;
+			snprintf(core_msg, sizeof core_msg, "%s", T(S_LAUNCH_COULDNT_START));
+			break;
+		}
 		/* Beside the RUN they go with, so what is on now is what is sent */
 		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
 		               want_menu || link_open, cheats_without);

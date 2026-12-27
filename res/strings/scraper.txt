@@ -551,7 +551,7 @@ vi = Cho %d hệ máy đang bật video
 ko = 영상이 켜진 시스템 %d개
 
 [scraper.no_room]
-note = A run would not fit on the card, or the card filled up during one: said when A is pressed, and under "All done" when a run stopped for it
+note = A run would not fit on the card, or the card filled up during one: said when A is pressed, and under "All done" when a run stopped for it. Also the heading of a message at a game's start, over "Free up 12 MB on the card.", when there is no room to keep both of two saves
 en = Not enough room on the card
 zh-Hans = 存储卡空间不足
 es = No hay espacio suficiente en la tarjeta
