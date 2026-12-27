@@ -44,6 +44,8 @@ static const plane PLANES[] = {
 };
 static int zpos[6] = { 0, 1, 2, 3, 0, 5 };
 static bool later;                     /* a program has the last plane, at the same height as ours */
+static bool all;                       /* the file asked for all planes: without it the frame's own is not listed */
+static bool old, blank;                /* a kernel that has no such word; a CRTC with no frame */
 static bool unsaid;                    /* a display that says nothing of which is over which */
 static set on;                         /* the last asked of a plane */
 static frame fbs[64];
@@ -93,8 +95,8 @@ static int fake_ioctl(int fd, unsigned long req, void *arg)
 	case 0xB5: {
 		planes *p = arg;
 
-		for (int i = 0; i < 6; i++) ((uint32_t *)(uintptr_t)p->ids)[i] = PLANES[i].id;
-		p->n = 6;
+		p->n = 0;
+		for (int i = all ? 0 : 1; i < 6; i++) ((uint32_t *)(uintptr_t)p->ids)[p->n++] = PLANES[i].id;
 		return 0;
 	}
 	case 0xB6: {
@@ -103,10 +105,15 @@ static int fake_ioctl(int fd, unsigned long req, void *arg)
 
 		*p = PLANES[p->id - 31];
 		p->formats = to;
+		if (blank) p->crtc = p->fb = 0;
 		if (later && p->id == 36) { p->crtc = 40; p->fb = 902; }
 		if (to) *(uint32_t *)(uintptr_t)to = p->id == 36 ? 0x34325258u : 0x34325241u;
 		return 0;
 	}
+	case 0x0D:
+		if (old || ((uint64_t *)arg)[0] != 2 || ((uint64_t *)arg)[1] != 1) { errno = EINVAL; return -1; }
+		all = true;
+		return 0;
 	case 0xB9: {
 		props *p = arg;
 		uint32_t *ids = (uint32_t *)(uintptr_t)p->ids;
@@ -199,10 +206,12 @@ static void on_a_plane(void)
 	recplane_forget();
 	ck(dropped == nfb && gone == 2, "all let go of");
 	/* Under the frame nobody sees it, and the capture would count it as shown */
+	ck(recplane_show(&up, px, W, H, X, Y, true) && on.fb, "a share's sign is up");
 	zpos[0] = 4;
 	n = nfb;
+	all = false;                       /* the frame's plane is found by asking for it */
 	for (int i = 0; i < 20; i++) ck(!recplane_show(&up, px, W, H, X, Y, true), "a plane under the frame gets no sign");
-	ck(nfb == n && !on.fb, "...and nothing is put on it");
+	ck(nfb == n && !on.fb, "...nothing is put on it, and the sign before it goes");
 	zpos[0] = 0;
 	zpos[1] = 3;
 	ck(recplane_show(&up, px, W, H, X, Y, true), "of two at one height the later is over the other");
@@ -219,6 +228,13 @@ static void on_a_plane(void)
 	unsaid = true;
 	ck(!recplane_show(&up, px, W, H, X, Y, true), "a display that does not say which is over which gets none");
 	unsaid = false;
+	recplane_forget();
+	old = true;
+	ck(!recplane_show(&up, px, W, H, X, Y, true), "nor does one that does not show the frame's plane");
+	old = false;
+	blank = true;
+	ck(!recplane_show(&up, px, W, H, X, Y, true), "nor one with no frame to be over");
+	blank = false;
 	recplane_forget();
 	/* The display opened again, as after a TV: found again */
 	ck(recplane_show(&up, px, W, H, X, Y, false) && on.id == 34, "and up on the display's next file");

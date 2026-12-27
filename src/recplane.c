@@ -13,6 +13,7 @@
 /* Linux's _IOWR('d', nr, type), written out: a Mac's macros pack them
  * differently. The structures are the kernel's drm_mode.h, field for field. */
 #define RP_IOWR(nr, size) ((unsigned long)(3u << 30 | (unsigned)(size) << 16 | 'd' << 8 | (nr)))
+#define RP_IOW(nr, size)  ((unsigned long)(1u << 30 | (unsigned)(size) << 16 | 'd' << 8 | (nr)))
 
 struct rp_cursor {                     /* DRM_IOCTL_MODE_CURSOR */
 	uint32_t flags, crtc_id;
@@ -58,6 +59,7 @@ struct rp_prop {                       /* DRM_IOCTL_MODE_GETPROPERTY */
 	char     name[32];
 	uint32_t n_values, n_enums;
 };
+struct rp_cap { uint64_t cap, value; };  /* DRM_IOCTL_SET_CLIENT_CAP */
 _Static_assert(sizeof(struct rp_props) == 32, "drm_mode_obj_get_properties");
 _Static_assert(sizeof(struct rp_prop) == 64, "drm_mode_get_property");
 _Static_assert(sizeof(struct rp_card_res) == 64, "drm_mode_card_res");
@@ -81,6 +83,8 @@ _Static_assert(sizeof(struct rp_map_dumb) == 16, "drm_mode_map_dumb");
 #define RP_ADDFB2       RP_IOWR(0xB8, sizeof(struct rp_fb))
 #define RP_PROPS        RP_IOWR(0xB9, sizeof(struct rp_props))
 #define RP_PROP         RP_IOWR(0xAA, sizeof(struct rp_prop))
+#define RP_SET_CAP      RP_IOW(0x0D, sizeof(struct rp_cap))
+#define RP_ALL_PLANES   2u             /* DRM_CLIENT_CAP_UNIVERSAL_PLANES */
 #define RP_A_PLANE      0xeeeeeeeeu
 #define RP_AR24         0x34325241u
 #define RP_CURSOR_BO    1u
@@ -195,14 +199,18 @@ static int64_t place_of(int fd, uint32_t plane)
  * count it as shown (src/zycap/sign.h) while nobody sees it. So a plane is good
  * for one only while the display itself says that it lies over all that the
  * CRTC shows: by zpos, and of two the same the later one, as the kernel sorts
- * them. A display that does not say has no sign, and so no share. */
+ * them. A display that does not say has no sign, and so no share. The frame's
+ * own plane is in the list only for a file that asks for all of them; where no
+ * frame is seen there, nothing was compared, and that is no yes. */
 static bool over_all(const recplane_panel *p, uint32_t plane)
 {
 	uint32_t ids[32] = { 0 };
 	struct rp_plane_res res = { .planes = (uintptr_t)ids, .n = 32 };
 	const int64_t at = place_of(p->fd, plane);
+	bool frame = false;
 
-	if (at < 0 || recplane_os->ioctl(p->fd, RP_PLANE_RES, &res) < 0 || res.n > 32) return false;
+	if (at < 0 || recplane_os->ioctl(p->fd, RP_SET_CAP, &(struct rp_cap){ RP_ALL_PLANES, 1 }) < 0 ||
+	    recplane_os->ioctl(p->fd, RP_PLANE_RES, &res) < 0 || res.n > 32) return false;
 	for (uint32_t i = 0; i < res.n; i++) {
 		struct rp_plane q = { .plane = ids[i] };
 		int64_t its;
@@ -211,8 +219,9 @@ static bool over_all(const recplane_panel *p, uint32_t plane)
 		if (recplane_os->ioctl(p->fd, RP_PLANE, &q) < 0) return false;
 		if (!q.fb || q.crtc != p->crtc) continue;
 		if ((its = place_of(p->fd, ids[i])) < 0 || its > at || (its == at && ids[i] > plane)) return false;
+		frame = true;
 	}
-	return true;
+	return frame;
 }
 
 /* The buffer `next` on the plane, as the window would have it: a framebuffer
@@ -227,6 +236,8 @@ static bool plane_show(const recplane_panel *p, const struct rp_cursor *c, int n
 	if (!over_all(p, B.plane)) {
 		if (!g_under) fprintf(stderr, "recplane: overlay plane %u is not over the frame: no sign on it\n", B.plane);
 		g_under = true;
+		/* The one before it is under the frame too, with its mark */
+		recplane_os->ioctl(p->fd, RP_SET_PLANE, &(struct rp_set_plane){ .plane = B.plane });
 		errno = EBUSY;
 		return false;
 	}
