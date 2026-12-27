@@ -120,6 +120,13 @@ make sdk            # the last Pixel 2 build's toolchain and libraries, as an SD
 make shell          # a shell in the build container
 ```
 
+The Brick's, the Smart Pro's and the Smart Pro S's kernels are built outside
+Buildroot and stay in the volume (`make brick-kernel`, `smartpro-kernel`,
+`smartpros-kernel`). An image takes one only when it was built from the source
+as it is now: after a change to its patches, config, device tree or build
+script, the image's build stops at once and names the command to run
+(`scripts/kernel-inputs.sh`).
+
 The first build takes a while: it builds the whole toolchain. After that,
 Buildroot only rebuilds what changed. Buildroot alone never notices a change
 to a local package (the launcher and Diatom from the ZyperOS checkout, and the
@@ -333,6 +340,9 @@ scripts/build.sh            runs Buildroot inside it
 scripts/release.sh          builds a release, image and sources
 scripts/ports-libs.sh       whether a built root has every library in
                             ports-libs.txt (release.sh, the Pixel 2's)
+scripts/ports-own-cxx.py    whether a built root's graphics driver and
+                            OpenAL load beside an old libstdc++.so.6 a port
+                            brings, and OpenGL ES has the names ports link
 scripts/third-party.py      writes the package lists from the release build
 scripts/make-logo.py        draws docs/plastron.svg and the card above
 ```

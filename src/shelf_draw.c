@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "hometoast.h"
 #include "ds/hover.h"
 #include "link_screen.h"
 #include "mesh_screen.h"
 #include "shelf_draw.h"
+#include "immich_screen.h"
 #include "sync_screen.h"
+#include "shareview_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
-#include "ds/pop.h"
 #include "lastboot.h"
 #include "cheats_screen.h"
 #include "homesys.h"
@@ -20,6 +22,7 @@
 #include "cheevos.h"
 #include "clock.h"
 #include "clock_screen.h"
+#include "corner.h"
 #include "ctl_channel.h"
 #include "dlq.h"
 #include "devmode_screen.h"
@@ -47,6 +50,7 @@
 #include "snapview.h"
 #include "sort.h"
 #include "stats.h"
+#include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
 #include "usbport.h"
@@ -341,6 +345,8 @@ bool tick_theme(app *a)
 	/* NES Player 2's, in the screens over a paused game (its page, the
 	 * in-game menu): on with the game, nothing on the shelf */
 	p2_tick(plat_now_ms());
+	/* Share Screen's: a share that runs is this launcher's, and its news is told */
+	screenshare_poll(a);
 	/* The Link Cable's, the same way: its beat goes on while the game is
 	 * paused, so a menu open is never a lost link */
 	link_tick(plat_now_ms());
@@ -349,6 +355,8 @@ bool tick_theme(app *a)
 	 * the top bar; another handheld's ask opens on the shelf's own pass */
 	sync_tick(a, g_ctl_shelf_pass);
 	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
+	/* Immich's (src/immichd.h): nothing until the player connects one */
+	immich_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	/* A device's own work that can wait, started once (src/latework.h) */
 	late_work_tick();
@@ -425,9 +433,12 @@ static void draw_systems(app *a)
 
 		/* A shelf of one read "1 games". Favorites hits it first because it
 		 * starts empty and grows one at a time, but any system with a single
-		 * ROM has always said it. Screenshots counts its pictures. */
-		if (shots_shelf(a, a->sys_cursor))
-			snprintf(line, sizeof line, TN(S_SHELF_SCREENSHOTS, gc), gc);
+		 * ROM has always said it. Album counts its pictures, its group
+		 * holding none of them (shelf_album_count). */
+		if (shots_shelf(a, a->sys_cursor) && shelf_album_count() < 0)
+			snprintf(line, sizeof line, "%s", T(S_ALBUM_READING));   /* not counted yet (src/album_read.h) */
+		else if (shots_shelf(a, a->sys_cursor))
+			snprintf(line, sizeof line, TN(S_ALBUM_COUNT, shelf_album_count()), shelf_album_count());
 		else if (gc > 0)
 			snprintf(line, sizeof line, TN(S_SHELF_GAMES, gc), gc);
 		else snprintf(line, sizeof line, "%s", T(S_SHELF_NO_GAMES));
@@ -636,15 +647,6 @@ static void game_page_facts(app *a, bool settled)
 	g_game_page.cursor = v->cursor;
 	snprintf(g_game_page.file, sizeof g_game_page.file, "%s", g->file);
 	g_game_page.played[0] = '\0';
-	/* A shot (DESIGN.md 11.68): its line is its system and when it was
-	 * taken (shots_facts), none of its game's; nothing read */
-	if (shots_shelf(a, a->sys_cursor)) {
-		g_game_page.achievements = g_game_page.resume = g_game_page.crashed = false;
-		g_game_page.earned = g_game_page.total = 0;
-		g_game_page.needs[0] = g_game_page.cheats[0] = g_game_page.cheats_on[0] = '\0';
-		g_game_page.valid = true;
-		return;
-	}
 	game_facts_read(a, owner, g, &g_game_page);
 }
 
@@ -1131,10 +1133,10 @@ static bool list_grey(void *ctx, int i)
 	return i >= 0 && i < v->list.count && card2_shelf_grey(sv_game(v, i));
 }
 
-/* A's word on a grey game, else the shelf's own word (`saw`, a shot's) */
-static const char *grey_a_word(const game_entry *g, const char *saw)
+/* A's word on a grey game, else the shelf's own word */
+static const char *grey_a_word(const game_entry *g)
 {
-	return saw ? saw : g && card2_shelf_grey(g) ? T(S_CARD2_PLAY_OUT) : NULL;
+	return g && card2_shelf_grey(g) ? T(S_CARD2_PLAY_OUT) : NULL;
 }
 
 static bool list_fav(void *ctx, int i)
@@ -1340,8 +1342,7 @@ static void draw_album_views(app *a, sysview *v, const system_cfg *s)
 }
 
 /* On Recents, its system and when it was last played, "PICO-8 · today
- * 14:02", in the words the Screenshots shelf says when a shot was taken
- * (DESIGN.md 11.48; 1.1.0-rc.8: Recents shows when each game was last
+ * 14:02" (DESIGN.md 11.48; 1.1.0-rc.8: Recents shows when each game was last
  * played). When is the session's start, Recents' own order (Last
  * Played), so the line never says a game further along was played later.
  * A game whose last start it has not (none folded for a sort) has its
@@ -1359,13 +1360,11 @@ static const char *recents_facts(app *a, int owner, const game_entry *g)
 
 /* The line under the focused entry's name, first: its own system on a
  * shelf of many systems' games (Favorites, Recents, Collections), on
- * Recents with when it was last played, and on the Screenshots shelf its
- * system and when it was taken (DESIGN.md 11.68); NULL on a console's own
- * shelf, whose heading says it */
+ * Recents with when it was last played; NULL on a console's own shelf,
+ * whose heading says it */
 static const char *shelf_origin(app *a, int owner, const game_entry *g)
 {
 	if (!g || g->folder) return NULL;
-	if (shots_shelf(a, a->sys_cursor)) return shots_facts(a, owner, g);
 	if (owner != a->sys_cursor && !strcmp(a->sys.systems[a->sys_cursor].tag, HOMESYS_RECENT))
 		return recents_facts(a, owner, g);
 	return owner != a->sys_cursor ? a->sys.systems[owner].name : NULL;
@@ -1399,24 +1398,12 @@ static void draw_games(app *a)
 		games_info si = { 0 };
 		vv_info vi;
 		unsigned wait;
-		bool shots = shots_shelf(a, a->sys_cursor);
-		key_hint sfoot[4];
-		int snf = 0;
-		const char *saw = NULL;
 
 		games_select(&v->row, v->cursor, v->list.count, 0, now);
 		game_page_facts(a, !games_moving(&v->row, now));
 		g_snap_shelf.at_once = true;
-		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, !held, &si);
+		shelf_snap(a, v, g && !g->folder ? g : NULL, owner, !held, &si);
 		g_snap_shelf.at_once = false;
-		/* A shot (DESIGN.md 11.68): its picture where the snap goes, whole
-		 * on the screen, its card above the band until it is in */
-		if (shots && g) {
-			si.snap = shots_view_tex(a, v, &si.snap_w, &si.snap_h);
-			si.snap_src = (SDL_Rect){ 0, 0, 0, 0 };
-			si.snap_k = si.snap ? 1 : 0;
-			shots_hints(a, v, true, sfoot, &snf, &saw);
-		}
 		/* A page or a menu over the view keeps its band up, as a press
 		 * does: the snap holds under it (snapshelf's `covered`) and would
 		 * otherwise rest the band down behind the page */
@@ -1424,7 +1411,7 @@ static void draw_games(app *a)
 		vi = (vv_info){
 			.heading = head, .title = g ? g->title : NULL,
 			/* The heart as the cover row's: not on Favorites, nor a shot */
-			.favorite = g && !g->folder && !shots && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
+			.favorite = g && !g->folder && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
 			            fav_is(a->sys.systems[owner].tag, g->file),
 			.count = v->list.count, .cursor = v->cursor,
 			.accent = g ? a->sys.systems[owner].accent : s->accent,
@@ -1445,11 +1432,10 @@ static void draw_games(app *a)
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
 			.playing = si.snap && si.snap_k >= 1,
 			.band = g_shot_band,
-			.foot = shots ? sfoot : NULL, .nfoot = snf,
 		};
 		/* Somebody watching a snap holds the screensaver; a still shot
 		 * does not */
-		g_video_playing = vi.playing && !shots;
+		g_video_playing = vi.playing;
 		wait = vv_draw(&v->vm, &v->row, a->r, &vi, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 		jump_pop(a, ZYPEROS_SCREEN_W / 2, 330);
@@ -1470,16 +1456,11 @@ static void draw_games(app *a)
 		games_info si = { 0 };
 		gl_info li;
 		unsigned wait;
-		bool shots = shots_shelf(a, a->sys_cursor);
-		key_hint sfoot[4];
-		int snf = 0;
-		const char *saw = NULL;
 
 		game_page_facts(a, settled);
 		g_snap_shelf.at_once = !v->grid;
-		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
+		shelf_snap(a, v, g && !g->folder ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
 		g_snap_shelf.at_once = false;
-		if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
 		if (v->grid) {
 			/* MENU > View > Grid (DESIGN.md 11.47): the shape kept for
 			 * this shelf read as it opens, what its covers measured kept
@@ -1491,7 +1472,7 @@ static void draw_games(app *a)
 				.heading = head, .count = v->list.count, .cursor = v->cursor,
 				.accent = s->accent, .accent_of = v->owner ? list_accent : NULL,
 				.title_of = list_title, .folder_of = list_folder,
-				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) || shots ? NULL : list_fav,
+				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 				.label_of = v->ref ? allgames_label : NULL,
 				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
 				.played = g_game_page.valid ? g_game_page.played : "",
@@ -1507,9 +1488,9 @@ static void draw_games(app *a)
 				.earned = g_game_page.earned, .total = g_game_page.total,
 				.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
 				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
-				.has_snap = g && !shots && game_snap(a, v->cursor, dir_held(a)),
+				.has_snap = g && game_snap(a, v->cursor, dir_held(a)),
 				.start_word = T(S_GAMES_TO_LIST),
-				.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+				.a_word = grey_a_word(g),
 				.every = in_held_every(&a->in),
 			};
 			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
@@ -1533,7 +1514,7 @@ static void draw_games(app *a)
 			.title_of = list_title, .folder_of = list_folder,
 			/* Not on Favorites, where every game is one; on Recents, yes;
 			 * not on a shot */
-			.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) || shots ? NULL : list_fav,
+			.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 			.label_of = v->ref ? allgames_label : NULL,
 			.folder_icon = v->nfold ? folder_icon(a, look_folder_rgb(s->accent)) : NULL,
 			.played = g_game_page.valid ? g_game_page.played : "",
@@ -1552,10 +1533,10 @@ static void draw_games(app *a)
 			.earned = g_game_page.earned, .total = g_game_page.total,
 			.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
-			.has_snap = g && !shots && game_snap(a, v->cursor, dir_held(a)),
+			.has_snap = g && game_snap(a, v->cursor, dir_held(a)),
 			.details = g_shot_band,
 			.grey_of = list_grey,
-			.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+			.a_word = grey_a_word(g),
 			.every = in_held_every(&a->in), .peek = grid_peek,
 		};
 		/* A page or a menu over the list keeps its details up, as a press
@@ -1572,12 +1553,8 @@ static void draw_games(app *a)
 	game_page_facts(a, !games_moving(&v->row, now));
 	const game_entry *g = v->list.count ? sv_game(v, v->cursor) : NULL;
 	int owner = g ? shelf_owner(a, a->sys_cursor, v->cursor) : a->sys_cursor;
-	bool folder = g && g->folder, shots = shots_shelf(a, a->sys_cursor);
-	key_hint sfoot[4];
-	int snf = 0;
-	const char *saw = NULL;
+	bool folder = g && g->folder;
 
-	if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
 	games_info info = {
 		.system = head, .title = g ? g->title : T(S_SHELF_NO_GAMES),
 		.count = v->list.count, .cursor = v->cursor,
@@ -1592,22 +1569,21 @@ static void draw_games(app *a)
 				.howto = splore_is_offer(a, owner, g),
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
 		.origin = shelf_origin(a, owner, g),
-		/* No video snap's mark on a shot, and no snap. While a direction is
-		 * held the marks are of the folders in hand: on a shelf of many
-		 * systems each step can bring another's (DESIGN.md 11.39) */
-		.snap_of = shots ? NULL : dir_held(a) ? game_has_snap_kept : game_has_snap,
+		/* While a direction is held the marks are of the folders in hand: on a
+		 * shelf of many systems each step can bring another's (DESIGN.md 11.39) */
+		.snap_of = dir_held(a) ? game_has_snap_kept : game_has_snap,
 		/* The heart before the name, not on Favorites (2026-11-09), and on
 		 * Recents by the game's own system; not on a shot */
-		.favorite = g && !folder && !shots && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
+		.favorite = g && !folder && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
 		            fav_is(a->sys.systems[owner].tag, g->file),
 		/* A folder of games (src/shelfdir.h): A opens it */
 		.folder = folder ? g->folder : 0,
 		.inside = v->dir[0] != '\0',
-		.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+		.a_word = grey_a_word(g),
 		.grey = g && card2_shelf_grey(g),
 		.label_of = v->ref ? allgames_label : NULL,
 	};
-	shelf_snap(a, v, folder || shots ? NULL : g, owner, !games_moving(&v->row, now), &info);
+	shelf_snap(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), &info);
 	shelf_focusfx(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), now, &info);
 	unsigned wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
@@ -1643,10 +1619,23 @@ bool no_games(const app *a)
  * radio change under it as the cable or the adapter go in and out.
  * g_eh_shot is --ways's stand-in for a shot: -1 none, else EH_* bits, with
  * 4 for a Brick-like device (no shared port, Wi-Fi built in), 8 for a
- * host_demand port, 16 for USB Accessories (host mode) on, and 32 for a
- * port SSH over USB keeps. */
+ * host_demand port, 16 for USB Accessories (host mode) on, 32 for a port
+ * SSH over USB keeps, and 64 or 128 for a second card being read or
+ * checked. */
 static eh_state g_eh;
 int g_eh_shot = -1;
+
+/* What is done with a second card that may still bring the games */
+static eh_card2 eh_card2_now(void)
+{
+	if (g_eh_shot >= 0) return g_eh_shot & 64 ? EH_CARD2_READING : g_eh_shot & 128 ? EH_CARD2_CHECKING : EH_CARD2_NONE;
+	switch (card2_shelf_coming()) {
+	case CARD2_COMING_READING:  return EH_CARD2_READING;
+	case CARD2_COMING_CHECKING: return EH_CARD2_CHECKING;
+	default:                    return EH_CARD2_NONE;
+	}
+}
+
 static void eh_poll(bool force)
 {
 	static unsigned at, wifi_at;
@@ -1655,10 +1644,12 @@ static void eh_poll(bool force)
 	unsigned now = plat_now_ms();
 	eh_state s;
 	char addr[32] = "";
+	eh_card2 card2 = eh_card2_now();
 
-	if (!force && g_eh.cable_addr[0] && now - at < 500u) return;
+	if (!force && g_eh.card2 == card2 && g_eh.cable_addr[0] && now - at < 500u) return;
 	at = now;
 	memset(&s, 0, sizeof s);
+	s.card2 = card2;
 	s.music = g_mp4.ntracks > 0;
 	if (g_eh_shot >= 0) {
 		s.ok[EH_USB] = g_eh_shot & (1 << EH_USB);
@@ -1791,6 +1782,7 @@ void empty_keys(app *a)
 
 	if (w < 0) return;
 	eh_poll(true);
+	if (eh_waits(&g_eh, NULL, NULL)) return;   /* neither way is on the screen */
 	if (!g_eh.ok[w]) {
 		uisound_play(DS_SOUND_DENY);
 		return;
@@ -1855,10 +1847,44 @@ static void empty_zyper(SDL_Renderer *r, float cx, float cy, float h)
 	draw_zyper(r, cx, cy, h, ZYPER_TILT_DEG, 1.0f, 0.0f, 255);
 }
 
+/* While the page waits for the second card he breathes and blinks, as in the
+ * ZyperOS menu (src/zyperrig.h): a check can take minutes, and the corner's
+ * card stops its pulse after the first. 30 frames a second are enough for a
+ * breath, beside a card being read. */
+static cheer_ctx g_wait;
+eh_wait g_eh_wait_shot;             /* --ways's stand-in for the wait */
+static void wait_zyper(SDL_Renderer *r, float cx, float cy, float h)
+{
+	cheer_zyper(r, cx, cy, h, 1.0f, &g_wait);
+}
+
 static void draw_no_games(app *a)
 {
+	static bool waited;
+	static unsigned since, joins;
+	eh_wait w = g_eh_wait_shot;
+	bool waits;
+
 	eh_poll(false);
-	eh_draw(a->r, &g_eh, empty_zyper);
+	waits = eh_waits(&g_eh, NULL, NULL);
+	if (waits) {
+		g_wait.now = anim_now();
+		/* another card's wait is its own: the last one ended with games
+		 * on the home, where nothing here is drawn */
+		if (!waited || joins != card2_shelf_joins()) {
+			zr_init(&g_wait.z, g_wait.now, g_wait.now);
+			since = plat_now_ms();
+			joins = card2_shelf_joins();
+		}
+		if (g_eh_shot < 0) {
+			w.ms = plat_now_ms() - since;
+			w.found = card2_shelf_found(&w.of);
+		}
+		zr_tick(&g_wait.z, g_wait.now);
+		redraw_at(plat_now_ms() + 33);
+	}
+	waited = waits;
+	eh_draw(a->r, &g_eh, &w, waits ? wait_zyper : empty_zyper);
 }
 
 /* While MENU > Storage's page is up, the shelf's place under every panel it
@@ -1935,29 +1961,21 @@ static bool     g_songpop_mp4;         /* the words up are MP4's, not the menu m
 /* The main loop coming round this long after the pop-up's last frame: some
  * other screen had the display meanwhile, and the pop-up went with the shelf */
 #define SONG_GAP_MS   250
-/* Its top edge: MENU_TOP, a panel's, clear of the header and the volume bar
- * over it (DESIGN.md 11.12) */
-#define SONG_TOP      96
-/* Zyper as tall as in the menus (DESIGN.md 10) */
-#define SONG_ZYPER_H  64.0f
-/* The slab at its widest is the standard panel's (DESIGN.md 5), and a song
- * wider than its line there scrolls. Its padding is the notice's
- * (src/notice.c): a third of the menu line at the sides, a sixth above and
- * below. */
-static int song_pad_x(void)  { return ui_font_line(UI_F_MENU) / 3; }
-static int song_pad_y(void)  { return ui_font_line(UI_F_MENU) / 6; }
-static int song_zyper_w(void) { return (int)(SONG_ZYPER_H * ZYPER_W / ZYPER_H + 0.5f); }
-static int song_text_w(void) { return DS_PANEL_W - 3 * song_pad_x() - song_zyper_w(); }
+/* Zyper on the toast's tile: as tall as leaves the top of his hop
+ * (ZR_REACH) on the screen, the toast TOAST_TOP under its edge */
+#define SONG_ZYPER_H  56.0f
+/* His width on it; with Zyper off (DESIGN.md 3.5) there is no tile */
+static int song_stand_w(void)
+{
+	return look_zyper_off() ? 0 : (int)(SONG_ZYPER_H * ZYPER_W / ZYPER_H + 0.5f);
+}
 
 /* How long it stays after its words change: **hold-long**, a two-line
  * message's, or until a name too long for it has scrolled to its end and
  * rested there, if that is longer */
 unsigned song_hold(const char *head, const char *body)
 {
-	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
-	int hover = fh ? ui_text_width(fh, head) - song_text_w() : 0;
-	int bover = fb ? ui_text_width(fb, body) - song_text_w() : 0;
-	unsigned reach = ui_pingpong_reach(hover > bover ? hover : bover);
+	unsigned reach = ui_pingpong_reach(hometoast_over(body, head, song_stand_w()));
 
 	return reach > DS_MS_HOLD_LONG ? reach : DS_MS_HOLD_LONG;
 }
@@ -2054,108 +2072,71 @@ void song_watch(void)
 	redraw_now();
 }
 
-/* Zyper's slab at `now`, `k` of the way in and `rise` above its place: the
- * song pop-up's and the library's (zyper_slab_draw's callers). `head` in
- * **meta** **text-dim** over `body` in **label** **text**. A song's name
- * wider than the panel's room scrolls, `phase` ms into its slide; `own`
- * words, ZyperOS's and never a name, are drawn whole, and one too long
- * overflows the slab, which the host's shots say (check-i18n-shots), as no
- * word of the interface may slide or be cut (DESIGN.md 12). `count` draws
- * the head's digits each as wide as the widest (ui_text_tabular), for a
- * number that changes while it is up. */
-static void zyper_slab_draw(app *a, const char *head, const char *body, bool own, bool count,
-                            float k, float rise, zr_rig *rig, unsigned phase, unsigned now)
+/* Zyper's toast at `now`, `k` of the way in and `rise` above its place: the
+ * song pop-up's and the library's. `news` over `detail`, as on every toast
+ * (hometoast_live), and Zyper alive on its tile. A name wider than the room
+ * scrolls, `phase` ms into its slide; `own` words, ZyperOS's and never a
+ * name, are drawn whole, and one too long overflows the slab, which the
+ * host's shots say (check-i18n-shots), as no word of the interface may slide
+ * or be cut (DESIGN.md 12). `count` draws the detail's digits each as wide as
+ * the widest (ui_text_tabular), for a number that changes while it is up. */
+static void zyper_toast_draw(app *a, const char *news, const char *detail, bool own, bool count,
+                             float k, float rise, zr_rig *rig, unsigned phase, unsigned now)
 {
-	const ds_theme *t = theme();
-	TTF_Font *fh = ui_font(UI_F_META), *fb = ui_font(UI_F_LABEL);
-	/* With Zyper off (DESIGN.md 3.5) the slab is the two lines alone: his
-	 * width and the pad after him come off */
-	const int padx = song_pad_x(), pady = song_pad_y(),
-	          zw = look_zyper_off() ? -padx : song_zyper_w();
-	const int l1 = ui_font_line(UI_F_META), l2 = ui_font_line(UI_F_LABEL);
-	int tw, bw, hw, h, w, x, y, tx;
-	float zcx, zcy;
+	TTF_Font *f = ui_font(UI_F_META);
+	const SDL_Color ink = ui_fade(ui_col(theme()->text_soft, 255), k);
+	const int stand = song_stand_w();
+	toast_live at;
 	zr_pose p;
 
-	if (!fb) return;
-	if (!fh) fh = fb;
-	hw = count ? ui_text_tabular_width(fh, head) : ui_text_width(fh, head);
-	bw = ui_text_width(fb, body);
-	tw = hw > bw ? hw : bw;
-	if (tw > song_text_w()) tw = song_text_w();
-	/* The notice's two lines, and the quarter of the body's descender room
-	 * taken off the bottom */
-	h = l1 + l2 + pady * 2 - l2 / 12;
-	w = padx + zw + padx + tw + padx;
-	x = (ZYPEROS_SCREEN_W - w) / 2;
-	y = SONG_TOP - (int)(rise + 0.5f);
-	tx = x + padx + zw + padx;
-
-	/* Lifted as a menu panel is (**elevation.panel**): over the shelf, not
-	 * over a game as the notice is, it is a layer laid on what it covers,
-	 * a games shelf's heading too, which is another layer's to the host's
-	 * fit check, as under a scrim */
+	if (!f) return;
+	/* A layer laid on what it covers, a games shelf's heading too, which is
+	 * another layer's to the host's fit check, as under a scrim */
 	ui_fit_frame();
-	ui_lift_k(a->r, &(SDL_Rect){ x, y, w, h }, CFG_NO_COLOR, UI_LIFT_PANEL, k);
-	ui_round_rect(a->r, &(SDL_Rect){ x, y, w, h }, DS_RADIUS_PANEL,
-	              ui_col(t->surface, (Uint8)(217 * k + 0.5f)));
-	/* The small line is a game's or an artist's name: as long as the song's
-	 * at most, and scrolled like it past that */
-	if (own) {
-		if (count) {
-			ui_text_tabular(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady), -1,
-			                ui_fade(ui_col(t->text_dim, 255), k));
-			/* drawn a digit at a time, so said whole to the host's check */
-			ui_fit_drawn(head);
-		} else
-			ui_text(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady), -1,
-			        ui_fade(ui_col(t->text_dim, 255), k));
-		ui_text(a->r, fb, body, tx, ui_line_y(UI_F_LABEL, y + pady + l1), -1,
-		        ui_fade(ui_col(t->text, 255), k));
+	if (!hometoast_live(a->r, news, stand, count ? ui_text_tabular_width(f, detail) : ui_text_width(f, detail),
+	                    phase, k, rise, &at))
+		return;
+	if (count) {
+		ui_text_tabular(a->r, f, detail, at.x, at.top, -1, ink);
+		/* drawn a digit at a time, so said whole to the host's check */
+		ui_fit_drawn(detail);
+	} else if (own) {
+		ui_text(a->r, f, detail, at.x, at.top, -1, ink);
 	} else {
-		ui_text_marquee(a->r, fh, head, tx, ui_line_y(UI_F_META, y + pady),
-		                tw, phase, ui_fade(ui_col(t->text_dim, 255), k));
-		ui_text_marquee(a->r, fb, body, tx, ui_line_y(UI_F_LABEL, y + pady + l1),
-		                tw, phase, ui_fade(ui_col(t->text, 255), k));
+		ui_text_marquee(a->r, f, detail, at.x, at.top, at.w, phase, ink);
 	}
 
-	/* Zyper standing in the slab's middle at its left, his shadow first on
-	 * Beard; his hop takes him up over its edge */
-	zcx = x + padx + zw / 2.0f;
-	zcy = y + h / 2.0f;
+	/* Zyper standing in the tile's middle, his shadow first on Beard; his
+	 * hop takes him up over its edge */
 	zr_tick(rig, now);
 	p = zr_pose_at(rig, now);
-	if (!look_zyper_off()) {
+	if (stand) {
 		SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
-		zyper_shadow_draw(a->r, zcx, zcy, SONG_ZYPER_H, p.tilt, k);
-		draw_zyper_pose(a->r, zcx, zcy, SONG_ZYPER_H, &p, 0.0f,
-		                (Uint8)(255 * k + 0.5f));
+		zyper_shadow_draw(a->r, at.cx, at.cy, SONG_ZYPER_H, p.tilt, k);
+		draw_zyper_pose(a->r, at.cx, at.cy, SONG_ZYPER_H, &p, 0.0f, (Uint8)(255 * k + 0.5f));
 	}
 	/* Every frame while it is up: Zyper moves the whole time */
 	redraw_now();
 }
 
-/* The pop-up at `now`: DESIGN.md 11.7's notice slab, **surface** at 85% with
- * **radius.panel**, Zyper where an achievement's badge is, and beside him
- * where the song is from in **meta** **text-dim** over the song in **label**
- * **text**, a name too wide for the panel scrolling. Centered, its top
- * SONG_TOP, sliding down into place as it fades in. Every frame while it is
- * up: Zyper moves the whole time. */
+/* The pop-up at `now`: a toast (DESIGN.md 11.7) with Zyper on its tile, the
+ * song over where it is from, a name too wide for it scrolling. */
 void song_popup_draw(app *a, unsigned now)
 {
 	float k, rise;
 
-	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise)) return;
-	zyper_slab_draw(a, g_songpop.head, g_songpop.body, false, false, k, rise, &g_songpop_zyper,
-	                now - g_songpop.changed_at, now);
+	/* One at a time at the top: a toast has the place while it is up */
+	if (!ui_font(UI_F_LABEL) || !songpop_at(&g_songpop, now, &k, &rise) || hometoast_on()) return;
+	zyper_toast_draw(a, g_songpop.body, g_songpop.head, false, false, k, rise, &g_songpop_zyper,
+	                 now - g_songpop.changed_at, now);
 	g_songpop_drawn = now;
 }
 
 /* ---------- the library's pop-up (DESIGN.md 11.79, src/libpop.h) ---------- */
 
 /* Zyper saying the start's read of the card again: on the song pop-up's
- * slab and in its place, never over a menu, a game or MP4's screens. One
- * slab at a time: while the song's is up it has the place, and the
+ * toast and in its place, never over a menu, a game or MP4's screens. One
+ * toast at a time: while the song's is up it has the place, and the
  * library's comes in again once it has gone, as it does after another
  * screen had the display (SONG_GAP_MS). He hops as it comes up and as its
  * end is said, and breathes and blinks between. */
@@ -2189,8 +2170,8 @@ void libpop_draw(app *a, unsigned now)
 	g_libpop_up = false;
 	if (!g_libpop.on) return;
 	redraw_at(libpop_due(&g_libpop));
-	/* The song's pop-up has the place while it is up */
-	if (g_songpop.on) return;
+	/* The song's pop-up has the place while it is up, and a toast */
+	if (g_songpop.on || hometoast_on()) return;
 	if (g_libpop_drawn && now - g_libpop_drawn > SONG_GAP_MS) libpop_again(&g_libpop, now);
 	what = libpop_at(&g_libpop, now, &k, &rise);
 	if (what == LIBPOP_NONE) {
@@ -2207,8 +2188,8 @@ void libpop_draw(app *a, unsigned now)
 		fprintf(stderr, "library: said %s / %s, %u ms into the read\n", g_libpop_head, g_libpop_body,
 		        now - g_libpop.began);
 	}
-	zyper_slab_draw(a, g_libpop_head, g_libpop_body, true, what == LIBPOP_READING, k, rise,
-	                &g_libpop_zyper, now - g_libpop.shown_at, now);
+	zyper_toast_draw(a, g_libpop_body, g_libpop_head, true, what == LIBPOP_READING, k, rise,
+	                 &g_libpop_zyper, now - g_libpop.shown_at, now);
 	g_libpop_drawn = now;
 	g_libpop_up = true;
 }
@@ -2534,6 +2515,7 @@ bool focus_draw(app *a)
 	SDL_SetRenderDrawColor(a->r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
 	SDL_RenderFillRects(a->r, ground, n);
 	SDL_SetRenderDrawBlendMode(a->r, was);
+	corner_kept();                     /* the top bar is the last frame's */
 	wait = home_draw_focus(&a->home, a->r, items, a->sys.count, a->sys_cursor, now, true);
 	if (wait != UINT32_MAX) g_focus_at = plat_now_ms() + wait;
 	return true;
@@ -2569,9 +2551,6 @@ void render(app *a)
 	song_popup_draw(a, plat_now_ms());
 	libpop_draw(a, plat_now_ms());
 	heatpop_draw(a, plat_now_ms());
-	/* The pop-up pill (src/ds/pop.h): the second card's news */
-	ds_pop_draw(a->r, plat_now_ms());
-	if (ds_pop_up(plat_now_ms())) redraw_now();
 	plat_draw_osd(a->r);
 	/* The tint lands exactly on its target now (see tick_tint), so this is a
 	 * test that ends rather than one that is true forever. */
@@ -2776,11 +2755,15 @@ void anim_poweroff(app *a)
  * low-battery screen's from where Zyper already stands */
 void power_off_with(app *a, void (*anim)(app *a))
 {
+	plat_ending(true);
+	sysrec_off();
 	/* The downloads going on behind the screens stop: the next run starts
 	 * from what is missing */
 	dlq_stop_all();
 	/* A File Transfer behind the shelf, and its hotspot, go with it */
 	xs_end();
+	/* The screen goes off: nobody is shown a handheld that is off */
+	screenshare_leave(SCREENSHARE_WAY_OFF);
 	snap_off();
 	remember_place(a);
 	book_keep(true);
@@ -2806,7 +2789,11 @@ void power_off_with(app *a, void (*anim)(app *a))
 void power_off(app *a)
 {
 	/* Off is off, the charging screen in its place too */
+	sysrec_off();
 	dlq_stop_all();
+	/* On the charger the screen goes to the charging screen and not through
+	 * power_off_with: the share ends here for both ways */
+	screenshare_leave(SCREENSHARE_WAY_OFF);
 	if (charge_instead(a)) return;
 	power_off_with(a, anim_poweroff);
 }

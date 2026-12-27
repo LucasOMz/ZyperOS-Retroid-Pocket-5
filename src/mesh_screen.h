@@ -4,13 +4,16 @@
 
 /* Private Network's screens (DESIGN.md 11.98; src/meshd.h is the engine):
  * MENU > Connections > Private Network, the services this image has, the
- * page before a sign-in with its picture, the one a phone gives the token
- * through, the wait, the network's devices, and one device's details. */
+ * page before a sign-in with its picture, the one with the code a phone
+ * signs in with (Tailscale's own page, or ours for Meshnet's token), the
+ * other ways, the wait, the network's devices, one device's details, and
+ * the sign-in that ended. */
 
 #include <stdbool.h>
 #include <stddef.h>
 
 #include "app.h"
+#include "codepage.h"   /* need_steps_draw, for whoever includes this */
 
 /* Once at the start, after the library and the profile */
 void mesh_start(void);

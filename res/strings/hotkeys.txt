@@ -434,6 +434,19 @@ it = Ovunque, anche in gioco.
 vi = Ở mọi màn hình, cả trong trò chơi.
 ko = 게임 중을 포함한 모든 화면에서 사용합니다.
 
+[hotkeys.shot_note]
+note = The footer of MENU > System > Hotkeys, as hotkeys.menu_note, while the cursor is on Screenshot, on a handheld that records its whole screen: the same buttons, held, start a recording of the screen, and pressed while it records, a short press, end it. One line at the menu's size in the widest panel, about 750 units.
+en = Hold to record, press to stop.
+zh-Hans = 长按开始录像，短按停止。
+es = Mantén: grabar. Pulsa: parar.
+pt-BR = Segure: gravar. Aperte: parar.
+fr = Maintenir : filmer. Appui : arrêt.
+de = Halten: filmen. Drücken: Stopp.
+ja = 長押しで録画、押すと停止。
+it = Tieni: registra. Premi: ferma.
+vi = Giữ để quay, nhấn để dừng.
+ko = 길게 눌러 녹화, 짧게 눌러 중지.
+
 [hotkeys.hold_note]
 note = The footer of MENU > System > Hotkeys while the cursor is on Hold to Unlock: what the row's seconds are, how long SELECT and START are held together to open the lock (Lock Screen's and MP4's). SELECT and START are the buttons' printed names, drawn as their keys. One line at the menu's size in the widest panel, about 750 units.
 en = How long to hold SELECT+START.
@@ -525,3 +538,197 @@ it = Tieni %s e premi un tasto.
 vi = Giữ %s, rồi nhấn một nút.
 ko = %s와 함께 버튼을 누르세요.
 
+[hotkeys.rec_stop]
+note = The pill at the top right of the screen as a recording of a game begins, after a red dot and the time, for three seconds: %s is the chord (MENU + L1), drawn as two button glyphs with a + between; pressed, not held, it ends the recording. Keep it short.
+en = Press %s to stop
+zh-Hans = 按 %s 停止
+es = Pulsa %s para detener
+pt-BR = Aperte %s para parar
+fr = Appuyez sur %s pour arrêter
+de = Drücke %s zum Beenden
+ja = %s を押して停止
+it = Premi %s per fermare
+vi = Nhấn %s để dừng
+ko = %s 눌러 중지
+
+[hotkeys.rec_saved]
+note = The pop-up over the game as a recording of it is saved, first line, beside a frame of it, small; under it where it went (Screenshots/SNES, a folder's name, never translated). As hotkeys.shot_saved.
+en = Recording saved
+zh-Hans = 录像已保存
+es = Grabación guardada
+pt-BR = Gravação salva
+fr = Enregistrement sauvegardé
+de = Aufnahme gespeichert
+ja = 録画を保存しました
+it = Registrazione salvata
+vi = Đã lưu bản ghi
+ko = 녹화 저장됨
+
+[hotkeys.rec_failed]
+note = The pop-up over the game when a recording of it could not be kept, first line; under it the game's name. The card may be full or taken out.
+en = The recording was not saved
+zh-Hans = 录像未能保存
+es = No se guardó la grabación
+pt-BR = A gravação não foi salva
+fr = L'enregistrement n'a pas été sauvegardé
+de = Die Aufnahme wurde nicht gespeichert
+ja = 録画を保存できませんでした
+it = La registrazione non è stata salvata
+vi = Chưa lưu được bản ghi
+ko = 녹화가 저장되지 않았습니다
+
+[hotkeys.rec_cut]
+note = The first line of a pop-up, over a game or on the launcher: a screen recording ended by itself before the player ended it, as the memory card did not take it or its program stopped. What was recorded until then is kept. Not hotkeys.rec_failed, where nothing is kept. Short: at most 28 letters (14 in Chinese, Japanese and Korean).
+en = The recording stopped early
+zh-Hans = 录像提前停止了
+es = La grabación se cortó antes
+pt-BR = A gravação parou antes
+fr = Enregistrement interrompu
+de = Die Aufnahme endete zu früh
+ja = 録画が途中で止まりました
+it = Registrazione interrotta
+vi = Bản ghi đã dừng sớm
+ko = 녹화가 일찍 중단되었습니다
+
+[hotkeys.rec_cut_line]
+note = The second line of the pop-up, under hotkeys.rec_cut: ZyperOS repairs the video by itself once the player is back on the home (the launcher's main screen) and has let it rest a moment. Nothing is for the player to do. Short: a pop-up cuts what is longer than 28 letters (14 in Chinese, Japanese and Korean).
+en = The home screen repairs it
+zh-Hans = 会在主屏幕上自动修复
+es = Se reparará en el inicio
+pt-BR = Será reparada na tela inicial
+fr = Réparation à l'accueil
+de = Wird auf Start repariert
+ja = ホーム画面で修復します
+it = Si ripara nella Home
+vi = Sẽ được sửa ở màn hình chính
+ko = 홈 화면에서 고칩니다
+
+[hotkeys.rec_full]
+note = The second line of the pop-up over the game, under hotkeys.rec_saved or hotkeys.rec_failed: why the recording ended, or why there is none. The memory card has less than 200 MB free. Also a pill over Album's Immich pictures, when it has no room to keep them. Short.
+en = The card is almost full
+zh-Hans = 存储卡快满了
+es = La tarjeta está casi llena
+pt-BR = O cartão está quase cheio
+fr = La carte est presque pleine
+de = Die Karte ist fast voll
+ja = カードがほぼいっぱいです
+it = La scheda è quasi piena
+vi = Thẻ nhớ sắp đầy
+ko = 카드가 거의 가득 찼습니다
+
+[hotkeys.rec_big]
+note = As hotkeys.rec_full, under hotkeys.rec_saved: the video ended by itself, as its file came to 4 GB, the largest one can be. Hours of it. Short.
+en = The video reached 4 GB
+zh-Hans = 视频已达到 4 GB
+es = El video llegó a 4 GB
+pt-BR = O vídeo chegou a 4 GB
+fr = La vidéo a atteint 4 Go
+de = Video: 4 GB erreicht
+ja = ビデオが 4 GB に達しました
+it = Il video ha raggiunto 4 GB
+vi = Video đã đạt 4 GB
+ko = 동영상이 4 GB에 도달했습니다
+
+[hotkeys.rec_half]
+note = The recording's pill at the top right (hotkeys.rec_stop), a moment after it began over a game that needs all of the handheld's graphics chip, for three seconds: the video gets fewer pictures (frames) a second, so that the game itself runs smoothly. Not an error. One line, at most 42 letters (22 in Chinese, Japanese and Korean).
+en = Fewer pictures, for a smooth game
+zh-Hans = 减少视频帧数，让游戏流畅
+es = Menos cuadros, para un juego fluido
+pt-BR = Menos quadros, para um jogo fluido
+fr = Moins d'images, pour un jeu fluide
+de = Weniger Bilder, für ein flüssiges Spiel
+ja = コマ数を減らしてゲームをなめらかに
+it = Meno fotogrammi, per un gioco fluido
+vi = Ít khung hình hơn, để trò chơi mượt
+ko = 프레임을 줄여 게임을 부드럽게
+
+[hotkeys.rec_hidden]
+note = The recording's pill at the top right (hotkeys.rec_stop), beside a padlock, for three seconds, when a private screen (a password, an app) opens for the first time in a recording of the whole screen: the video shows a plain card in its place. One line, at most 42 letters (22 in Chinese, Japanese and Korean).
+en = Hidden in the recording
+zh-Hans = 录像中已隐藏
+es = Oculto en la grabación
+pt-BR = Oculto na gravação
+fr = Masqué dans l'enregistrement
+de = In der Aufnahme verborgen
+ja = 録画には映りません
+it = Nascosto nella registrazione
+vi = Đã ẩn trong bản ghi
+ko = 녹화에서 숨김
+
+[hotkeys.rec_shared]
+note = A pop-up's first line: the player held the recording hotkey while Share Screen shows the screen to somebody in a browser or on a TV. Only one of the two runs at a time. Short.
+en = Your screen is shared
+zh-Hans = 屏幕正在共享
+es = Tu pantalla se comparte
+pt-BR = Sua tela está compartilhada
+fr = Votre écran est partagé
+de = Dein Bildschirm wird geteilt
+ja = 画面を共有中です
+it = Il tuo schermo è condiviso
+vi = Đang chia sẻ màn hình
+ko = 화면을 공유 중이에요
+
+[hotkeys.rec_shared_line]
+note = Under "Your screen is shared" (hotkeys.rec_shared), a pop-up when the player holds the hotkey to record while Share Screen runs. Holding it again ends the sharing and starts the recording in its place: the line says "hold again" and "record", so that nobody reads it as the end of a recording. One line: at most 30 letters (14 in Chinese, Japanese and Korean).
+en = Hold again to record it instead
+zh-Hans = 再次按住：改为录像
+es = Mantén otra vez para grabar
+pt-BR = Segure de novo para gravar
+fr = Maintenez encore : enregistrer
+de = Erneut halten: nur aufnehmen
+ja = もう一度長押しで録画に切替
+it = Tieni ancora: registra invece
+vi = Giữ lần nữa: ghi thay vào
+ko = 다시 길게 눌러 대신 녹화
+
+[hotkeys.rec_card_head]
+note = A card in a video of the handheld's screen, in place of a screen with something private on it (a password, a code, an account), with Zyper over it. Big heading: whoever watches the video waits until it is over. Not an error, nothing loads. Short, at most 18 letters (8 in Chinese, Japanese and Korean).
+en = One Moment
+zh-Hans = 请稍候
+es = Un momento
+pt-BR = Um momento
+fr = Un instant
+de = Einen Moment
+ja = お待ちください
+it = Un momento
+vi = Chờ một chút
+ko = 잠시만요
+
+[hotkeys.rec_card]
+note = The line under hotkeys.rec_card_head, and alone on the card where Zyper is off: why the video shows nothing. It does not say what is hidden. May wrap onto two lines, at most 60 letters (30 in Chinese, Japanese and Korean).
+en = Something private is on the screen
+zh-Hans = 屏幕上有私密内容
+es = Hay algo privado en la pantalla
+pt-BR = Há algo privado na tela
+fr = Quelque chose de privé est à l'écran
+de = Auf dem Bildschirm ist etwas Privates
+ja = 画面に非公開の内容が表示されています
+it = C'è qualcosa di privato sullo schermo
+vi = Trên màn hình đang có nội dung riêng tư
+ko = 화면에 비공개 내용이 있어요
+
+[hotkeys.rec_kept]
+note = The pop-up on the home as the handheld starts again after its battery ran out during a recording, first line: the video was not lost and is in Album (album.name). Under it the game's name. Short.
+en = Your recording is in Album
+zh-Hans = 你的录像在相册中
+es = Tu grabación está en Álbum
+pt-BR = Sua gravação está no Álbum
+fr = Votre enregistrement est dans Album
+de = Deine Aufnahme ist im Album
+ja = 録画はアルバムにあります
+it = La tua registrazione è in Album
+vi = Bản ghi của bạn nằm trong Album
+ko = 녹화는 앨범에 있습니다
+
+[hotkeys.rec_not_on]
+note = The pop-up over the game when the screenshot's buttons are held to record a game of a system this handheld does not record: the first line, beside the screenshot the hold took instead, small; under it where that went (Screenshots/PlayStation), as hotkeys.shot_saved. No longer than English.
+en = ZyperOS does not record this system
+zh-Hans = ZyperOS 不支持录制此主机
+es = ZyperOS no graba este sistema
+pt-BR = O ZyperOS não grava este sistema
+fr = ZyperOS n'enregistre pas ce système
+de = Keine Aufnahme für dieses System
+ja = この機種は録画できません
+it = ZyperOS non registra questo sistema
+vi = ZyperOS không quay hệ máy này
+ko = 이 기종은 녹화할 수 없습니다

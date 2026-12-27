@@ -49,8 +49,9 @@ extern const struct pklayer_ops *const pkdev_layer;
 
 /* Position `vol` (0 to PK_VOL_MAX) on the codec, by its controls on the
  * mixer `mixer` (/dev/snd/controlC0, -1 for none), for the output in use:
- * `jack` a plug in the headphone jack */
-void pkdev_volume(int mixer, int vol, bool jack);
+ * `jack` a plug in the headphone jack, `quiet` the speaker cut because a TV
+ * plays the sound (src/speakerquiet.h) */
+void pkdev_volume(int mixer, int vol, bool jack, bool quiet);
 /* The FN switch's job is Mute (src/fnswitch.h), as portkeys read it from the
  * database as it started: where it is not, the switch cuts nothing */
 extern bool pkdev_switch_mutes;

@@ -133,8 +133,7 @@ check-checkrun:
 	@python3 tools/check-run-check.py
 
 # What more than one check builds, built once before any of them starts: the
-# host launcher, which nine checks draw with, and the ScreenScraper header it
-# shares with check-ss (without SDL2, the header alone); and player 2's p2d,
+# host launcher, which nine checks draw with; and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
 # check-p2codec, check-webtheme and check-play run; and System Update's
 # program, which check-update and check-checksync read; and Diatom's desktop
@@ -145,8 +144,6 @@ check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native && \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub >/dev/null; \
-	else \
-		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
 	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check \
 		build-native/zyperos-update
@@ -292,7 +289,7 @@ check-menukeys: native
 check-saver-art: native
 	@python3 tools/saver-art-check.py
 
-# The screensaver's cover clear of its slabs, its snap over the whole screen, off its frames
+# The screensaver's cover clear of its boxes, its snap over the whole screen, off its frames
 check-saver-place: native
 	@'$(PYIMG)' tools/saver-place-check.py
 
@@ -451,12 +448,12 @@ HARE_GAME_MEDIA = src/esmedia.c src/library.c src/snaps.c src/db.c
 HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src/gamedel.c \
                  src/portinfo.c src/favorites.c src/stats.c src/mediafile.c src/artsrc.c
 
-build-native/hare-check: tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
-	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
+	      -DHARE_PORTS=0 -DHARE_RENAME_WAIT_MS=500 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
-	      -o $@ tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c \
+	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
 
 # The File Transfer page on the host, over a scratch card: the same routes and
@@ -479,12 +476,13 @@ check-mesh-page: build-native/portal-serve
 check-mesh-walk: native
 	@'$(PYIMG)' tools/mesh-walk-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
+	      -DBORDER_TMP='"$(CURDIR)/build-native/portal-serve-border"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c \
+	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -598,14 +596,194 @@ build-native/premap-check: tools/premap-check.c src/premap.c src/premap.h src/ho
 
 # A screenshot's file name (src/shotname.h, DESIGN.md 11.68): read as the
 # Screenshot hotkey writes it, every other file left alone, its time kept by
-# the calendar and read back to the same name, and the Screenshots shelf's
-# three orders.
+# the calendar and read back to the same name.
 check-shotname: build-native/shotname-check
 	@./build-native/shotname-check
 
-build-native/shotname-check: tools/shotname-check.c src/shotname.c src/shotname.h FORCE
+build-native/shotname-check: tools/shotname-check.c src/shotname.c src/shotname.h src/gameshots.c src/gameshots.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/shotname-check.c src/shotname.c
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/shotname-check.c src/shotname.c src/gameshots.c
+
+# Album's model (src/album.h, DESIGN.md 11.68): the files it lists, the days'
+# headings, the albums, favorites and a deleted picture's 30 days, on a card
+# the check makes; and the grid's cells, moves and scroll (src/albumgrid.h).
+check-album: build-native/album-check
+	@./build-native/album-check
+
+build-native/album-check: tools/album-check.c tools/mp4make.h src/album.c src/album.h src/albumgrid.c src/albumgrid.h \
+                          src/albumkeys.c src/albumkeys.h src/albumshow.c src/albumshow.h src/inbutton.h src/design.h \
+                          src/vidstill.c src/vidstill.h src/recproto.h \
+                          src/shotname.c src/shotname.h src/db.c src/db.h src/atomic.c src/atomic.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/album-check.c src/album.c src/albumgrid.c src/albumkeys.c src/albumshow.c \
+	      src/shotname.c src/vidstill.c src/atomic.c src/db.c -lsqlite3 -lm
+
+# A cut recording made whole beside the screen (src/albummend.h)
+check-albummend: build-native/albummend-check
+	@./build-native/albummend-check 2> build-native/albummend.log
+
+build-native/albummend-check: tools/albummend-check.c tools/mp4make.h src/albummend.c src/albummend.h src/album.c src/album.h src/vidstill.c \
+                              src/recproto.h src/recname.h src/recnone.h src/spawn.c src/spawn.h src/shotname.c src/db.c src/atomic.c tools/read-fault.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -include tools/read-fault.h -O1 -g -o $@ tools/albummend-check.c src/albummend.c src/album.c src/vidstill.c \
+	      src/spawn.c src/shotname.c src/atomic.c src/db.c -lsqlite3 -lm -lpthread
+
+# Immich as words alone (tools/immich-check.c): its requests and replies
+# (src/immich.h), the card's list of what is there (src/immichup.h), and the
+# pictures kept (src/immichcache.h). No network.
+IMMICH_PURE := src/immich.c src/immichup.c src/immichcache.c src/rajson.c src/shotname.c src/sha1.c src/syncfile.c src/atomic.c
+check-immich: build-native/immich-check
+	@./build-native/immich-check
+
+build-native/immich-check: tools/immich-check.c $(IMMICH_PURE) src/immich.h src/immichup.h src/immichcache.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/immich-check.c $(IMMICH_PURE)
+
+# The launcher's side of Immich (src/immichd.h, src/immichpics.h) against a
+# strict stand-in for its server (tools/immich-fake.py), on 127.0.0.1
+IMMICHD_SRC := src/immich.c src/immichcache.c src/immichfind.c src/immichpics.c src/albumfit.c $(CARD2IO_SRC) src/rajson.c \
+               src/shotname.c src/sha1.c src/syncfile.c src/syncgroups.c src/atomic.c src/db.c
+check-immich-server: build-native/immichd-check
+	@'$(PYIMG)' tools/immich-server-check.py
+
+build-native/immichd-check: tools/immichd-check.c src/immichd.c src/immichup.c src/net.c $(IMMICHD_SRC) $(wildcard src/immich*.h) src/net.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"' -DNET_STALL_S=8 -DASK_S=8 $$(pkg-config --cflags sdl2 SDL2_image) -Isrc \
+	      -o $@ tools/immichd-check.c $(IMMICHD_SRC) $$(pkg-config --libs sdl2 SDL2_image) -lsqlite3 -lpthread
+
+# A picture made small for Album, off the frame (src/albumfit.h)
+check-albumfit: build-native/albumfit-check
+	@./build-native/albumfit-check
+
+build-native/albumfit-check: tools/albumfit-check.c src/albumfit.c src/albumfit.h src/vidstill.c src/vidstill.h src/vidstill_img.h \
+                             $(CARD2IO_SRC) src/card2io.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2 SDL2_image) \
+	      -o $@ tools/albumfit-check.c src/albumfit.c src/vidstill.c $(CARD2IO_SRC) $$(pkg-config --libs sdl2) -lm
+
+# The clock screensaver's picture, cell for cell (src/clockscene.h)
+check-clockscene: build-native/clockscene-check
+	@./build-native/clockscene-check
+
+build-native/clockscene-check: tools/clockscene-check.c src/clockscene.c src/clockscene.h src/clockscene_in.h src/clockplace.c src/clockzyper.c \
+                               src/hemisphere.c src/hemisphere.h src/clockart.h src/zyperbody.c src/zyperhead.c src/zyper.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -Isrc \
+	      -o $@ tools/clockscene-check.c src/clockscene.c src/clockplace.c src/clockzyper.c src/hemisphere.c src/zyperbody.c src/zyperhead.c -lm
+
+# Which systems a handheld records (src/recsys.h), by its own profile's list
+#
+# And the whole screen's recording is only on a handheld that can show its pill
+# on the launcher's own screens (plat_sign_room): nobody is recorded unseen
+check-recsys: build-native/recsys-check
+	@./build-native/recsys-check config/systems.cfg
+	@for f in $$(grep -lE '^ZYDEV_HELPERS.*[ =]zycap' config/device/*.mk); do \
+		grep -qE '^bool plat_sign_room|^#include "pixel2.c"' src/device/$$(basename $$f .mk).c || \
+			{ echo "check-recsys: $$f has zycap, and its handheld shows no pill (plat_sign_room)"; exit 1; }; \
+	done
+
+build-native/recsys-check: tools/recsys-check.c src/recsys.c src/recsys.h src/profile.c src/device/profile.h \
+                           $(DEVICE_PROFILES) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/recsys-check.c src/recsys.c src/profile.c $(DEVICE_PROFILES)
+
+# The recording pill (src/recpill.h) at both scales it is drawn at
+check-recpill: build-native/recpill-check
+	@./build-native/recpill-check
+
+build-native/recpill-check: tools/recpill-check.c src/recpill.c src/recpill.h src/recplane.h src/hudglyphs.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/recpill-check.c src/recpill.c -lm
+
+# zyrec, a recording's encoder (src/zyrec/), on this computer's FFmpeg and x264: made
+# frames and a tone in, the file read back; then a game's, Diatom's own
+# recording of the stub core through it (diatom/test/rec.py). Skipped where
+# there are no such libraries to build it with: no handheld's program is without it.
+ZYREC_PKGS := libavformat libavcodec libswresample libavutil x264
+check-zyrec:
+	@if pkg-config --exists $(ZYREC_PKGS) zlib 2> /dev/null; then \
+		$(MAKE) -s build-native/zyrec-check build-native/zyrec-fault && rm -rf build-native/zyrec-files && mkdir -p build-native/zyrec-files && \
+		ZYREC_FAULT=$(CURDIR)/build-native/zyrec-fault ./build-native/zyrec-check ./build-native/zyrec build-native/zyrec-files 2> build-native/zyrec.log && \
+		$(MAKE) -s build-native/recindex-check && ./build-native/recindex-check build-native/zyrec-files && \
+		$(MAKE) -s build-native/zycap-fake && \
+		./build-native/zyrec-check --capture ./build-native/zyrec build-native/zyrec-files ./build-native/zycap-fake 2>> build-native/zyrec.log && \
+		$(MAKE) -s -C diatom PORT=desktop all stub build/desktop/fakerec && \
+		ZYREC=$(CURDIR)/build-native/zyrec ZYREC_READ=$(CURDIR)/build-native/zyrec-check python3 diatom/test/rec.py -k zyrec; \
+	else echo "check-zyrec: skipped, no FFmpeg and x264 libraries (pkg-config $(ZYREC_PKGS))"; fi
+
+# zycap, the whole system's picture and sound (src/zycap/), over a source made
+# here in place of a panel and a codec (tools/zycap-fake.c)
+ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c pace.c serve.c share.c sign.c)
+check-zycap: build-native/zycap-check
+	@rm -rf build-native/zycap-files && mkdir -p build-native/zycap-files
+	@./build-native/zycap-check ./build-native/zycap-fake build-native/zycap-files 2> build-native/zycap.log
+
+# A share's sign as it sees it, and a share beside a recording: a check of its
+# own, with a program and a folder of its own, as both may run at once
+check-zycap-sign: build-native/zycap-sign-check
+	@mkdir -p build-native/zycap-sign-files
+	@./build-native/zycap-sign-check ./build-native/zycap-sign-fake build-native/zycap-sign-files 2> build-native/zycap-sign.log
+
+build-native/zycap-fake build-native/zycap-sign-fake: tools/zycap-fake.c tools/zycap-fake.h src/zycap/zycap.c $(ZYCAP_PLAIN) $(wildcard src/zycap/*.h) src/capshare.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-fake.c src/zycap/zycap.c $(ZYCAP_PLAIN) -lpthread -lm
+
+build-native/zycap-check: tools/zycap-check.c tools/zycap-door.h tools/zycap-fake.h src/capsay.c src/capsay.h build-native/zycap-fake FORCE
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-check.c \
+	      $(addprefix src/zycap/,card.c ear.c pace.c share.c) src/capsay.c -lpthread -lm
+
+build-native/zycap-sign-check: tools/zycap-sign-check.c tools/zycap-door.h tools/zycap-fake.h src/zycap/sign.c src/zycap/sign.h src/recplane.h src/capshare.h build-native/zycap-sign-fake FORCE
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-sign-check.c src/zycap/sign.c -lpthread -lm
+
+build-native/zyrec: $(wildcard src/zyrec/*.c) $(wildcard src/zyrec/*.h) src/recproto.h src/capshare.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
+	      $(wildcard src/zyrec/*.c) $$(pkg-config --libs $(ZYREC_PKGS)) -lm
+
+# The same, on a card that fails to read (tools/read-fault.h)
+build-native/zyrec-fault: $(wildcard src/zyrec/*.c) $(wildcard src/zyrec/*.h) src/recproto.h src/capshare.h tools/read-fault.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -include tools/read-fault.h -O2 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
+	      $(wildcard src/zyrec/*.c) $$(pkg-config --libs $(ZYREC_PKGS)) -lm
+
+build-native/recindex-check: tools/recindex-check.c src/zyrec/mp4.c src/zyrec/mp4.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
+	      tools/recindex-check.c src/zyrec/mp4.c $$(pkg-config --libs $(ZYREC_PKGS)) -lm
+
+build-native/zyrec-check: tools/zyrec-check.c src/recproto.h src/capshare.h build-native/zyrec FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
+	      tools/zyrec-check.c src/zyrec/core.c src/vidstill.c \
+	      $$(pkg-config --exists libavfilter && echo -DZYREC_PLAYER src/mp4d/dec.c $$(pkg-config --cflags --libs libavfilter)) \
+	      $$(pkg-config --libs $(ZYREC_PKGS)) -lm
+
+# A recording of the whole system as the launcher starts, finds and ends it
+# (src/sysrec.h), with zyrec and the capture over a source made here
+check-sysrec:
+	@if pkg-config --exists $(ZYREC_PKGS) zlib 2> /dev/null; then \
+		$(MAKE) -s build-native/sysrec-check build-native/zyrec build-native/zycap-fake && \
+		rm -rf build-native/sysrec-files && mkdir -p build-native/sysrec-files/bin && \
+		cp build-native/zyrec build-native/sysrec-files/bin/zyrec && cp build-native/zycap-fake build-native/sysrec-files/bin/zycap && \
+		./build-native/sysrec-check build-native/sysrec-files 2> build-native/sysrec.log && \
+		$(MAKE) -s native build-native/zyrec-check && '$(PYIMG)' tools/sysrec-launcher-check.py; \
+	else echo "check-sysrec: skipped, no FFmpeg and x264 libraries (pkg-config $(ZYREC_PKGS))"; fi
+
+build-native/sysrec-check: tools/sysrec-check.c src/sysrec.c src/sysrec.h src/capsay.c src/capsay.h src/spawn.c src/capshare.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/sysrec-check.c src/sysrec.c src/capsay.c src/spawn.c
+
+# A video beside MP4's queue (src/mp4c.h, mp4c_aside), against a stand-in
+# for its daemon, on a socket in a folder of its own
+check-mp4aside: build-native/mp4aside-check
+	@./build-native/mp4aside-check "$$(mktemp -d /tmp/zyaside.XXXXXX)"
+
+build-native/mp4aside-check: tools/mp4aside-check.c src/mp4c.c src/mp4c.h src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -o $@ tools/mp4aside-check.c \
+	      src/mp4c.c src/mp4hand.c src/mp4queue.c -lm
 
 # Collections on the card (src/collect.h): the lists read in their every
 # form and kept as written, added to and taken from, made, renamed and
@@ -638,6 +816,26 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
 	      -o $@ tools/levels-check.c src/levels.c -lm
+
+# The toast's painter and its place (src/toast.c, src/toastplace.h): whole
+# cells at every panel's scale, every part inside the slab, the tones told
+# apart, clear of the level bar. Its drawings are design/pixel/color's.
+TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
+             tv camera card cable check sd s-ok s-no s-warn
+.PHONY: check-toast toast-art
+check-toast: build-native/toast-check
+	@./build-native/toast-check
+	@python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ | cmp - src/toastart_pixels.h || \
+	  { echo "check-toast: src/toastart_pixels.h is not design/pixel/color's: make toast-art"; exit 1; }
+
+toast-art:
+	python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ > src/toastart_pixels.h
+
+build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastplace.h src/osdbar.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/toast-check.c src/toast.c -lm
 
 build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h FORCE
 	@mkdir -p build-native
@@ -712,8 +910,26 @@ build-native/sgbmode-check: tools/sgbmode-check.c src/sgbmode.c src/sgbmode.h sr
 # offers and steps round, a kept kind it cannot show reading Off, the room
 # rule at each mode on the Pixel 2's and the Brick's surfaces, NextUI's tags.
 # What Diatom draws, diatom's check-border and check-border-e2e.
-check-border: build-native/border-check
+check-border: build-native/border-check check-border-share
 	@./build-native/border-check
+	@if pkg-config --exists sdl2 SDL2_image 2>/dev/null; then \
+		$(MAKE) -s build-native/border-own-check && ./build-native/border-own-check; \
+	else echo "check-border: its picture skipped, no SDL2_image"; fi
+
+# What File Transfer's page may put in as a border, and the sentence for each
+# one refused (src/border_share.c). No SDL.
+check-border-share: build-native/border-share-check
+	@./build-native/border-share-check
+
+build-native/border-share-check: tools/border-share-check.c src/border_share.c src/border_share.h src/border.c src/dmodefit.c src/pathat.c $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/border-share-check.c src/border_share.c src/border.c src/dmodefit.c src/pathat.c $(I18N_SRC)
+
+build-native/border-own-check: tools/border-own-check.c src/border_own.c src/border_own.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2 SDL2_image) \
+	      -o $@ tools/border-own-check.c src/border_own.c $$(pkg-config --libs sdl2 SDL2_image)
 
 build-native/border-check: tools/border-check.c src/border.c src/border.h src/dmodefit.c src/dmodefit.h src/i18n_ids.h FORCE
 	@mkdir -p build-native
@@ -1074,8 +1290,9 @@ check-pico8-wget:
 # launcher) and the real launcher in desk mode's dummy window against a
 # stand-in daemon: the queue taken on back from PICO-8, the request and the
 # file written as a cart opens, the follower's next track and the boost's
-# gain it passes on from the equalizer's file (portkeys's), and SELECT in the
-# in-game menu over it opening Now Playing; PICO-8 quiet while MP4 plays
+# gain it passes on from the equalizer's file (portkeys's), SELECT in the
+# in-game menu over it opening Now Playing, and the Sleep Timer handed on
+# with the queue (due at the same moment, paused once); PICO-8 quiet while MP4 plays
 # (the equalizer's file's cut, as the launcher, the follower and the menu
 # write it, and the chain every port has, unchanged) and PICO-8 into a
 # USB-C DAC's chain only where it opens as PICO-8 opens it (--alsa-try,
@@ -1157,7 +1374,7 @@ check-p8fx-gl:
 	@python3 tools/p8fx-gl-check.py $(if $(P8FX_DOCKER),--docker)
 
 build-native/mp4hand-check: tools/mp4hand-check.c src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h \
-                            src/portmenu.h src/pico8.h FORCE
+                            src/mp4sleep.h src/portmenu.h src/pico8.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
 	      -o $@ tools/mp4hand-check.c src/mp4hand.c src/mp4queue.c -lm
@@ -1812,16 +2029,18 @@ check-rg35xxsp-cable: build-native/rg35xxsp-cable-check
 	@./build-native/rg35xxsp-cable-check
 
 build-native/rg35xxsp-cable-check: tools/rg35xxsp-cable-check.c src/emptyhome.c src/emptyhome.h \
-                                   src/device/rg35xxsp_usb.c src/device/rg35xxsp_usb.h src/linkowner.c src/sys_menu.c \
-                                   src/wifi_menu.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c \
+                                   src/device/rg35xxsp_usb.c src/device/rg35xxsp_usb.h src/linkowner.c src/cableid.c \
+                                   src/cableid.h src/sys_menu.c \
+                                   src/wifi_menu.c src/private.c src/capsay.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c \
                                    src/controls.c src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c \
                                    src/audioout.c src/sidelights.c src/keyhints.c src/spawn.c \
                                    src/device/td_model.c src/device/pixel2_model.c \
                                    src/device/brick_model.c src/canvas.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
-	      -o $@ tools/rg35xxsp-cable-check.c src/device/rg35xxsp_usb.c src/linkowner.c src/emptyhome.c src/sys_menu.c \
-	      src/wifi_menu.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c src/controls.c \
+	      -o $@ tools/rg35xxsp-cable-check.c src/device/rg35xxsp_usb.c src/linkowner.c src/cableid.c src/emptyhome.c \
+	      src/sys_menu.c \
+	      src/wifi_menu.c src/private.c src/capsay.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c src/controls.c \
 	      src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c src/audioout.c src/sidelights.c \
 	      src/keyhints.c src/spawn.c src/device/td_model.c src/device/pixel2_model.c \
 	      src/device/brick_model.c src/canvas.c $(I18N_SRC)
@@ -1942,6 +2161,7 @@ build-native/linksteps-check: tools/linksteps-check.c src/linksteps.c src/linkst
 # states the launcher draws its page for two drives in (tests/lend-check.sh).
 # Host compiler only, no device.
 check-usbdrive:
+	@CC="$(CC)" sh tools/usbdrive-keys-check.sh
 	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
 		-o build-native/usbdrive-check plastron/buildroot/package/usbdrive/tests/drive-check.c \
 		plastron/buildroot/package/usbdrive/src/drive.c plastron/buildroot/package/usbdrive/src/drivestat.c \
@@ -2050,6 +2270,17 @@ check-pmcard: native
 check-storage-walk: native
 	@python3 tools/storage-walk-check.py
 
+# Album by its keys in the real launcher (tools/album-walk-check.py): desk
+# mode's dummy window as the Pixel 2, from the home's group to the viewer, a
+# Delete into Recently Deleted, and a Restore
+check-album-walk: native
+	@'$(PYIMG)' tools/album-walk-check.py
+
+# Immich by its keys in the real launcher (tools/immich-walk-check.py), against
+# the stand-in for its server (tools/immich-fake.py)
+check-immich-walk: native
+	@'$(PYIMG)' tools/immich-walk-check.py
+
 # MENU > System's rows as drawn are the rows its keys act on, with an FN
 # switch and without one (tools/fnswitch-walk-check.py): desk mode's dummy
 # window as the Brick, the Smart Pro, the Pixel 2 and the R36S
@@ -2106,6 +2337,11 @@ check-accounts-redirect: native
 # compiler only, no device.
 check-start-soc:
 	@$(MAKE) --no-print-directory -C plastron start-soc-check
+
+# A stick held while the handheld starts gets its center when it is let go
+# (plastron's 9-px2-joypad-stick-center.patch). Host compiler only, no device.
+check-stick-center:
+	@CC="$(CC)" sh tools/stick-center-check.sh
 
 # When the Pixel 2's USB port may be a host (plastron's usbrole, its
 # src/rule.c): the nine plugs of a Mac traced on 2026-11-10 never host, and a
@@ -2236,6 +2472,15 @@ build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
+
+# What stands beside Share Screen's code, whole in every language (src/hotfit.h)
+check-hotfit: build-native/hotfit-check
+	@./build-native/hotfit-check
+
+build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h src/qr.c src/qr.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -o $@ tools/hotfit-check.c src/linebreak.c src/qr.c $(I18N_SRC)
 
 # The modules of a QR code as text, for pictures drawn on the host
 build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
@@ -2449,6 +2694,10 @@ check-portkeys-flow:
 # `make design` writes them; this only compares.
 check-design:
 	@python3 design/tools/designdef.py --check
+	@python3 design/tools/pixelart.py c $(PIXELART_C) | cmp -s - src/pixelart.h || \
+		{ echo "check-design: src/pixelart.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }
+	@python3 design/tools/pixelart.py clock | cmp -s - src/clockart.h || \
+		{ echo "check-design: src/clockart.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }
 
 # The ZyperOS Board (portal/), its Worker's tests in workerd. It needs Node 22
 # or newer and portal/node_modules (cd portal && npm install); without them it
@@ -2661,8 +2910,18 @@ cjk-font:
 	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-Regular.otf and -Bold.otf" >&2; exit 1; }
 	python3 design/tools/cjkfont.py $(CJK_SRC)
 
+# The sprites of design/pixel/ that the launcher draws itself, in
+# src/pixelart.h: Album's own albums with no picture to show, the tiles of
+# Immich's pages, and Private Network's devices and Share Screen's
+# (src/meshart.c)
+PIXELART_C := things/album-favorites things/album-pictures things/album-deleted \
+              things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
+              things/handheld things/laptop things/phone things/server things/key things/tv
+
 design:
 	python3 design/tools/designdef.py
+	python3 design/tools/pixelart.py c $(PIXELART_C) > src/pixelart.h
+	python3 design/tools/pixelart.py clock > src/clockart.h
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py
 
@@ -2919,7 +3178,7 @@ build-native/controls-check: tools/controls-check.c tools/legend.h src/controls.
 	      -o $@ tools/controls-check.c src/controls.c src/hotkeys.c src/powerhold.c src/remap.c src/config.c src/db.c src/atomic.c \
 	      $(I18N_SRC) $(DEVICE_PROFILES) -lsqlite3
 
-build-native/menu-check: tools/menu-check.c tools/legend.h src/wifi_menu.c src/wifi.c \
+build-native/menu-check: tools/menu-check.c tools/legend.h src/wifi_menu.c src/private.c src/capsay.c src/wifi.c \
                         src/sys_menu.c src/homesys.c src/homesys.h src/menu.c src/game_menu.c src/controls.c src/remap.c \
                         src/ctltab.c src/ctltab.h src/tdkey.h src/padglyph.h \
                         src/device/td_model.h src/device/td_model.c src/device/pixel2_model.c \
@@ -2928,7 +3187,7 @@ build-native/menu-check: tools/menu-check.c tools/legend.h src/wifi_menu.c src/w
                         src/controls.h src/spawn.c src/spawn.h src/fnswitch.c src/fnswitch.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ \
-	      tools/menu-check.c src/wifi_menu.c src/wifi.c src/sys_menu.c src/homesys.c \
+	      tools/menu-check.c src/wifi_menu.c src/private.c src/capsay.c src/wifi.c src/sys_menu.c src/homesys.c \
 	      src/menu.c src/game_menu.c src/controls.c src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c src/audioout.c \
 	      src/sidelights.c src/keyhints.c src/spawn.c src/fnswitch.c src/device/td_model.c src/device/pixel2_model.c \
 	      src/device/brick_model.c $(I18N_SRC)
@@ -3332,6 +3591,7 @@ build-native/usbhang-check-before: $(USBHANG_SRC) FORCE
 # descriptors
 check-spawn: build-native/spawn-check
 	@./build-native/spawn-check
+	@./build-native/spawn-check --prove
 
 build-native/spawn-check: tools/spawn-check.c src/spawn.c src/spawn.h FORCE
 	@mkdir -p build-native
@@ -3459,7 +3719,8 @@ build-native/rahash-check: tools/rahash-check.c $(RAHASH_SRC) src/rahashjob.c sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(LZMA_CFLAGS) \
 	      -o $@ tools/rahash-check.c $(RAHASH_SRC) $(CARD2IO_SRC) -lz $(LZMA_LIBS) -lpthread
 
-.PHONY: check-noticeq check-badges check-badge-shots check-radl check-dlq check-dl-recent check-dl-look check-dl-empty check-cheatsdl check-cheats check-rasubmit check-lowbatt check-battempty check-powerhold check-homesys check-collect check-shotname check-heat check-charging
+.PHONY: check-immich check-immich-server check-immich-walk
+.PHONY: check-noticeq check-badges check-badge-shots check-radl check-dlq check-dl-recent check-dl-look check-dl-empty check-cheatsdl check-cheats check-rasubmit check-lowbatt check-battempty check-powerhold check-homesys check-collect check-shotname check-album check-albumfit check-clockscene check-album-walk check-heat check-charging
 
 # The pop-ups over a game, one after another (src/noticeq.h)
 check-noticeq: build-native/noticeq-check
@@ -3637,18 +3898,36 @@ build-native/raset-check: tools/raset-check.c src/rafetch.c src/rajson.c $(RAHAS
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"' \
 	      $(LZMA_CFLAGS) -o $@ tools/raset-check.c src/rafetch.c $(CARD2IO_SRC) src/rajson.c $(RAHASH_SRC) src/net.c src/atomic.c src/db.c $(I18N_SRC) -lsqlite3 -lz $(LZMA_LIBS)
 
-# Whether this build can reach ScreenScraper, and whether an account survives
-# a restart. The live half needs a network and .screenscraper.env, and skips
-# cleanly without them - the same bargain check-raset makes.
-check-ss: build-native/ss-check
+# What a build does with ScreenScraper, and whether an account survives a
+# restart: once with no developer pair and once with one, made up
+# (tools/ss-check/pair) and held to this check (tools/ss-pair-check.sh). The
+# server is played by the check itself: no network, no .screenscraper.env.
+check-ss: build-native/ss-check build-native/ss-check-none
+	@./build-native/ss-check-none
 	@./build-native/ss-check
+	@sh tools/ss-pair-check.sh build-native/ss-check
 
-build-native/ss-check: tools/ss-check.c src/ss.c src/ss.h src/ssfetch.c src/ssfetch.h src/db.c src/net.c src/urlenc.c src/rajson.c src/library.c src/sheet.c $(I18N_SRC) FORCE
+SS_CHECK_SRC := src/ss.c src/ssfetch.c src/db.c src/urlenc.c src/rajson.c src/library.c src/sheet.c $(CARD2IO_SRC) $(I18N_SRC)
+SS_CHECK_CC = $(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"'
+
+build-native/ss-check: tools/ss-check.c tools/ss-check/pair/ss_creds.h $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
+	@mkdir -p build-native
+	$(SS_CHECK_CC) -DSS_CHECK_PAIR=1 -Itools/ss-check/pair -o $@ tools/ss-check.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
+
+build-native/ss-check-none: tools/ss-check.c tools/ss-check/none/ss_creds.h $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
+	@mkdir -p build-native
+	$(SS_CHECK_CC) -DSS_CHECK_PAIR=0 -Itools/ss-check/none -o $@ tools/ss-check.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
+
+# The real service, by hand and never a check: a sign-in and two lookups with
+# the pair and the account of .screenscraper.env, over the network
+ss-live: build-native/ss-live
+	@./build-native/ss-live
+
+.PHONY: ss-live
+build-native/ss-live: tools/ss-live.c $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
 	@mkdir -p build-native
 	@$(MAKE) -f mk/native.mk VERSION=$(VERSION) creds
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Ibuild-native \
-	      -DZYPEROS_VERSION='"check"' \
-	      -o $@ tools/ss-check.c src/ss.c src/ssfetch.c src/db.c src/net.c src/urlenc.c src/rajson.c src/library.c $(CARD2IO_SRC) src/sheet.c $(I18N_SRC) -lsqlite3 -lpthread
+	$(SS_CHECK_CC) -Ibuild-native -o $@ tools/ss-live.c src/net.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
 
 # Scraped display names: SQLite upgrade, real parser/runner, library fallback,
 # and the actual main.c refresh hooks with headless view stubs.
@@ -3965,12 +4244,14 @@ check-gamedel: build-native/gamedel-check
 check-gamern: build-native/gamern-check
 	@./build-native/gamern-check
 
-build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/gamedel.c src/sheet.c src/gamedel.h \
+build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/gamern_ask.c src/gamern_ask.h src/collect.c \
+                           src/synclists.c src/syncfile.c \
+                           src/gamedel.c src/sheet.c src/gamedel.h \
                            src/esmedia.c src/esmedia.h src/library.c src/db.c src/favorites.c src/stats.c \
                            src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/gamern-check.c src/gamern.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Dfsync=check_fsync \
+	      -o $@ tools/gamern-check.c src/gamern.c src/gamern_ask.c src/collect.c src/synclists.c src/syncfile.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
 	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # A second card's games in the library as one with the system card's
@@ -4032,7 +4313,7 @@ check-media: build-native/media-check
 	@./build-native/media-check
 
 build-native/media-check: tools/media-check.c tools/media-cut.c src/mediafile.c src/mediafetch.h src/artsrc.c src/artsrc.h \
-                          src/db.c src/db.h FORCE
+                          src/coverkeep.c src/coverkeep.h src/album.h src/db.c src/db.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
 	      -o $@ tools/media-check.c tools/media-cut.c $(CARD2IO_SRC) src/artsrc.c src/db.c -lsqlite3 -lpthread
@@ -4101,10 +4382,10 @@ check-bt: build-native/bt-check
 	@./build-native/bt-check
 
 build-native/bt-check: tools/bt-check.c tools/legend.h src/bt.c src/bt.h src/bt_menu.c \
-                      src/bt_menu.h src/menu.c src/menu.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
+                      src/bt_menu.h src/private.c src/capsay.c src/menu.c src/menu.h src/spawn.c src/spawn.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/bt-check.c src/bt.c src/bt_menu.c src/menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
+	      -o $@ tools/bt-check.c src/bt.c src/bt_menu.c src/private.c src/capsay.c src/menu.c src/keyhints.c src/spawn.c $(I18N_SRC)
 
 # MP4's view of the Music folder: the two shapes it reads, the litter a Mac
 # leaves beside every track, and where an album's cover is kept.
@@ -4235,10 +4516,168 @@ build-native/mp4lock-check: tools/mp4lock-check.c src/mp4lock.c src/mp4lock.h sr
 check-p2ws: build-native/p2ws-check
 	@./build-native/p2ws-check
 
-build-native/p2ws-check: tools/p2ws-check.c src/p2d/ws.c src/p2d/ws.h src/p2d/sha1.c src/p2d/sha1.h FORCE
+build-native/p2ws-check: tools/p2ws-check.c src/p2d/ws.c src/p2d/ws.h src/sha1.c src/sha1.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/p2ws-check.c src/p2d/ws.c src/p2d/sha1.c
+	      -o $@ tools/p2ws-check.c src/p2d/ws.c src/sha1.c
+
+# Share Screen's sender with no socket (src/zystream/): its STUN answer, the
+# offer and the answer, the packets and their seal against bytes made another
+# way, and every reader of network bytes against broken and random input,
+# under the address and the undefined-behavior sanitizers. Then zystream
+# itself over the loopback (tools/zystream-check.py): what a stranger gets,
+# the door, two viewers, a viewer gone silent. Each half skips without its
+# libraries (libcrypto; libx264 and Opus for the program).
+check-zystream: build-native/zystream-check build-native/zystream build-native/zystream-hard build-native/zystream-hostile
+	@if [ -x build-native/zystream-check ]; then ./build-native/zystream-check; \
+	 else echo "check-zystream: skipped (no libcrypto)"; fi
+	@$(MAKE) --no-print-directory build-native/zysource-check
+	@if [ -x build-native/zysource-check ]; then ./build-native/zysource-check build-native/zysource-check.cap build-native/zycap-fake 2> build-native/zysource.log; \
+	 else echo "check-zystream: the source's half skipped (no libx264 or Opus)"; fi
+	@python3 tools/zystream-check.py
+	@if [ -x build-native/zystream-hostile ]; then ./build-native/zystream-hostile build-native/zystream-hard tools/zystream-test; \
+	 else echo "check-zystream: the hostile half skipped (no OpenSSL)"; fi
+
+# zystream's source and encoder against the capture's memory, written as the
+# capture will write it (tools/zysource-check.c)
+build-native/zysource-check: tools/zysource-check.c tools/zycap-write.h src/capshare.h src/zystream/source.c src/zystream/encoder.c src/zycap/card.c src/zycap/card.h src/capsay.c src/capsay.h $(wildcard src/zystream/*.h) build-native/zycap-fake FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags x264 opus) -o $@ tools/zysource-check.c src/zystream/source.c src/zystream/encoder.c src/zycap/card.c src/capsay.c \
+		      $$(pkg-config --libs x264 opus) -lpthread -lm; \
+	 else rm -f $@; fi
+
+# The display's planes, read and listed (tools/planes-probe.c): Linux alone,
+# with the kernel's headers
+build-native/planes-probe: tools/planes-probe.c src/recplane.h
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -o $@ tools/planes-probe.c
+
+# A stand-in capture for a computer (tools/zycap-feed.c), for zystream --cap-file
+build-native/zycap-feed: tools/zycap-feed.c tools/zycap-write.h src/capshare.h
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -o $@ tools/zycap-feed.c -lm
+
+ZYSTREAM_CORE = src/zystream/stun.c src/zystream/sdp.c src/zystream/rtp.c src/zystream/srtp.c
+build-native/zystream-check: tools/zystream-check.c $(ZYSTREAM_CORE) $(wildcard src/zystream/*.h) src/sha1.c src/sha1.h FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists libcrypto 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags libcrypto) -o $@ tools/zystream-check.c $(ZYSTREAM_CORE) src/sha1.c \
+		      $$(pkg-config --libs libcrypto); \
+	 else rm -f $@; fi
+
+# Share Screen's page in a real browser (tools/watch-check.py)
+check-watch: build-native/zystream
+	@python3 tools/watch-check.py
+
+# Cast's control channel and discovery with no socket (src/zycast/)
+check-zycast-bytes: build-native/zycast-check build-native/zycaststream-check
+	@./build-native/zycast-check
+	@if [ -x build-native/zycaststream-check ]; then ./build-native/zycaststream-check; \
+	 else echo "check-zycast-bytes: the stream's half skipped (no libcrypto)"; fi
+
+# A whole session with a receiver that is none (tools/zycast-check.py)
+check-zycast: build-native/zycast build-native/zycap-fake
+	@python3 tools/zycast-check.py
+
+# zycast itself on the host, with the test picture, for tools/zycast-check.py
+# and its receiver that is none (tools/zycast-fake.py). Needs libx264, Opus
+# and OpenSSL; no file without them.
+build-native/zycast: $(wildcard src/zycast/*.c) $(wildcard src/zycast/*.h) src/zystream/source.c src/zystream/encoder.c $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/rajson.c src/mdns.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus openssl 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags x264 opus openssl) \
+		      -o $@ $(wildcard src/zycast/*.c) src/zystream/source.c src/zystream/encoder.c src/zycap/card.c src/rajson.c src/mdns.c \
+		      $$(pkg-config --libs x264 opus openssl) -lm; \
+	 fi
+
+build-native/zycaststream-check: tools/zycaststream-check.c src/zycast/caststream.c src/zycast/castsend.c $(wildcard src/zycast/*.h) src/rajson.c src/rajson.h FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists libcrypto 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags libcrypto) -o $@ tools/zycaststream-check.c src/zycast/caststream.c src/zycast/castsend.c src/rajson.c \
+		      $$(pkg-config --libs libcrypto); \
+	 fi
+
+ZYCAST_CORE = src/zycast/castmsg.c src/zycast/castctl.c src/zycast/castfind.c
+build-native/zycast-check: tools/zycast-check.c $(ZYCAST_CORE) $(wildcard src/zycast/*.h) src/mdns.c src/mdns.h src/rajson.c src/rajson.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/zycast-check.c $(ZYCAST_CORE) src/mdns.c src/rajson.c
+
+# The launcher's side of Share Screen (src/screenshare.c) on a pretend handheld,
+# of a share to a TV (src/sharetv.c), which TVs are listed (src/tvfind.c), and
+# when a share left alone ends (src/shareidle.h)
+check-screenshare: build-native/screenshare-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
+	@./build-native/screenshare-check
+	@./build-native/sharetv-check
+	@./build-native/tvfind-check
+	@./build-native/shareidle-check
+	@./build-native/sharetie-check
+	@./build-native/sharebeside-check
+
+# A share to a TV beside one to browsers: a TV that fails touches nothing of the other
+build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/sharebeside-check.c src/sharetv.c src/screenshare.c
+
+# Who holds a share, over a port and after it (src/sharetie.h), on real pipes
+build-native/sharetie-check: tools/sharetie-check.c src/sharetie.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/sharetie-check.c
+
+# A share left alone (src/shareidle.h), on Auto Off's own clock (src/idle.c)
+build-native/shareidle-check: tools/shareidle-check.c src/shareidle.h src/screenshare.h src/speakerquiet.h src/idle.c src/idle.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/shareidle-check.c src/idle.c
+
+build-native/tvfind-check: tools/tvfind-check.c src/tvfind.c src/tvfind.h src/zycast/castfind.c src/zycast/castfind.h src/mdns.c src/mdns.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/tvfind-check.c src/tvfind.c src/zycast/castfind.c src/mdns.c
+
+build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h src/screenshare.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/sharetv-check.c src/sharetv.c
+
+build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/latework.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/screenshare-check.c src/screenshare.c
+
+# zystream itself on the host (src/zystream/main.c), with its test picture:
+# for tools/zystream-check.py and for a browser on this computer. Needs
+# libx264, Opus and OpenSSL; no file without them.
+build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags x264 opus openssl zlib) \
+		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+	 else rm -f $@; fi
+
+# zystream under the address and the undefined-behavior sanitizers, and who
+# is hostile to it on the loopback (tools/zystream-hostile.c): a stranger
+# with no code, and a guest that was let in and sends what no browser sends
+build-native/zystream-hard: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags x264 opus openssl zlib) \
+		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+	 else rm -f $@; fi
+
+build-native/zystream-hostile: tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c $(wildcard src/zystream/*.h) src/sha1.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists openssl zlib 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags openssl zlib) \
+		      -o $@ tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c src/sha1.c $$(pkg-config --libs openssl zlib); \
+	 else rm -f $@; fi
 
 check-mp4frame: build-native/mp4frame-check
 	@./build-native/mp4frame-check
@@ -4293,7 +4732,7 @@ check-p2share: build-native/p2share-check
 
 build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -pthread \
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with
@@ -4319,7 +4758,7 @@ build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.
 # than FORCE, as is p2d-feed below: check-p2d and check-play both run them,
 # and two makes writing one binary at once under make check's parallel run
 # was a race. check-prep builds them first, so neither check builds them then.
-P2D_SRC = $(wildcard src/p2d/*.c) src/httpd.c src/captive.c
+P2D_SRC = $(wildcard src/p2d/*.c) src/httpd.c src/captive.c src/sha1.c
 build-native/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p2share.h \
                   src/monoclock.h src/xfer.h
 	@mkdir -p build-native
@@ -4493,7 +4932,7 @@ check-scale:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/scale-check tools/scale-check.c src/ds/scale.c src/ds/colorref.c src/ui.c src/canvas.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  -o build-native/scale-check tools/scale-check.c src/ds/scale.c src/ds/colorref.c src/ui.c src/private.c src/capsay.c src/canvas.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
 		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
@@ -4507,7 +4946,7 @@ check-textfade:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/textfade-check tools/textfade-check.c src/ui.c src/canvas.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  -o build-native/textfade-check tools/textfade-check.c src/ui.c src/private.c src/capsay.c src/canvas.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
 		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
@@ -4521,7 +4960,7 @@ check-cjkface:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/cjkface-check tools/cjkface-check.c src/ui.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  -o build-native/cjkface-check tools/cjkface-check.c src/ui.c src/private.c src/capsay.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
 		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
@@ -4535,7 +4974,7 @@ check-textarrows:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/textarrows-check tools/textarrows-check.c src/ui.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  -o build-native/textarrows-check tools/textarrows-check.c src/ui.c src/private.c src/capsay.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
 		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
@@ -4549,7 +4988,7 @@ check-textmarks:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/textmarks-check tools/textmarks-check.c src/ui.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  -o build-native/textmarks-check tools/textmarks-check.c src/ui.c src/private.c src/capsay.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
 		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
@@ -4563,7 +5002,7 @@ check-handface:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/handface-check tools/handface-check.c src/ui.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
+		  -o build-native/handface-check tools/handface-check.c src/ui.c src/private.c src/capsay.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c src/theme.c src/look.c \
 		  src/themefile.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c src/sysmark.c $(I18N_SRC) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lm && \
 		ZYPEROS_HEADLESS=1 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software \
@@ -4641,7 +5080,7 @@ check-tour-colors:
 		mkdir -p build-native; \
 		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra \
 		  $$(pkg-config --cflags sdl2 SDL2_ttf SDL2_image) -Isrc \
-		  -o build-native/tour-colors-check tools/tour-colors-check.c src/ui.c src/canvas.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c \
+		  -o build-native/tour-colors-check tools/tour-colors-check.c src/ui.c src/private.c src/capsay.c src/canvas.c src/ds/glyph.c src/ds/button.c src/folderart.c src/roundrect.c \
 		  src/theme.c src/themefile.c src/look.c src/linebreak.c src/blur.c src/cardgen.c src/cardart.c src/cardart_draw.c \
 		  src/sysmark.c src/tour.c src/powerhold.c src/menukeys.c src/hotkeys.c src/tourdraw.c src/tourdevice.c src/zyperrig.c src/osdbar.c src/db.c $(I18N_SRC) $(DEVICE_PROFILES) \
 		  $$(pkg-config --libs sdl2 SDL2_ttf SDL2_image) -lsqlite3 -lm && \

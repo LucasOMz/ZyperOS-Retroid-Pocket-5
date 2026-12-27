@@ -79,6 +79,7 @@ bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 bool fns_poll(bool own_volume) { (void)own_volume; return false; }
 bool fns_ffwd_held(void) { return false; }
 bool plat_muted(void) { return false; }
+bool plat_speaker_quiet_on(void) { return false; }
 void plat_set_power_pressed(bool on) { (void)on; }
 void plat_side_lights_say(const char *line) { (void)line; }
 bool plat_terminating(void) { return false; }
@@ -166,17 +167,19 @@ static void heard_hotkey(const char *key, const char *path)
 /* What it says to the Nth command line it reads, after READY */
 static const char *const ANSWERS[] = {
 	/* SETPLAYER2 on=1: a picture first, a state the core refused (REFUSED,
-	 * as a game starts), then the answer */
-	"PREVIEW\tpath=/tmp/resident-check.png\nREFUSED\tpath=/tmp/Game One.auto.state\n"
+	 * as a game starts), its first frame on the panel (SHOWN), then the
+	 * answer */
+	"PREVIEW\tpath=/tmp/resident-check.png\nREFUSED\tpath=/tmp/Game One.auto.state\nSHOWN\n"
 	"PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2\n",
 	/* SETPLAYER2 on=1 again: the game ended first */
 	"EXIT\treason=user\n",
 	/* the third: nothing at all */
 	"",
 	/* SETSTICK from the Controls tab: its answer; then RESUME, and R2 turns
-	 * the d-pad back in the game before MENU pauses it again */
+	 * the d-pad back in the game, whose first frame came (SHOWN), before
+	 * MENU pauses it again */
 	"STICK\ton=1\n",
-	"STICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nPAUSED\n",
+	"SHOWN\nSTICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nPAUSED\n",
 	/* SETSTICK again, its answer taken by a paused reader on its way to the
 	 * line it waits for, said after it; then RESUME and R2's turn */
 	"STICK\ton=0\nNOPE\tthere\n",
@@ -326,6 +329,8 @@ static void option_line(const char *line, void *ctx)
 static const char *refusing_later = "";
 /* It dies right after its answer to a RUN, as a crash does (_exit) */
 static bool refusing_dies;
+/* Its READY: a Diatom from before SHOWN, unless a check says otherwise */
+static const char *refusing_ready = "READY\tproto=14\tstate=idle\n";
 
 /* A Diatom whose core would not load: it answers a RUN with the ERROR its
  * real one sends (diatom/src/corefail.h), a STEP with refusing_later, and
@@ -337,7 +342,7 @@ static void fake_refusing(int listener, const char *error)
 	int c = accept(listener, NULL, NULL);
 
 	if (c < 0) _exit(1);
-	if (write(c, "READY\tproto=14\tstate=idle\n", 26) != 26) _exit(1);
+	if (write(c, refusing_ready, strlen(refusing_ready)) != (ssize_t)strlen(refusing_ready)) _exit(1);
 	for (;;) {
 		ssize_t n = read(c, buf + used, sizeof buf - used - 1);
 		char *nl;
@@ -737,6 +742,8 @@ int main(int argc, char **argv)
 	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game One.auto.state"),
 	      "and a resume the core refused, on the way, is kept for the launcher");
 	CHECK(!plat_resident_refused(out, sizeof out), "  ...given once");
+	CHECK(plat_resident_shown() && !plat_resident_shown(),
+	      "and the game's first frame on the panel (SHOWN), once too");
 
 	printf("a game that ended before the answer:\n");
 	CHECK(plat_resident_line("SETPLAYER2\ton=1\tbuttons=0x01FD\tplayers=2"), "the line goes");
@@ -762,6 +769,7 @@ int main(int argc, char **argv)
 	CHECK(plat_resident_wait() == RES_PAUSED, "the game is paused again");
 	CHECK(stick_calls == 1 && !stick_last,
 	      "the answer reached no callback (no pop-up); R2's turn back did");
+	CHECK(!plat_resident_shown(), "a SHOWN from before the pause says nothing of the panel after it");
 	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game Two.auto.state"),
 	      "a REFUSED in the game is kept by the wait loop too, never taken as a line");
 	CHECK(plat_resident_set_stick("toggle"), "SETSTICK again");
@@ -958,6 +966,25 @@ int main(int argc, char **argv)
 		refusing_dies = false;
 	}
 
+	/* A launcher and a Diatom of two versions, as a folder whose copy was
+	 * cut short has: a recording's hold ends with the game either way */
+	printf("the game's first frame, from a Diatom that says it and one that does not:\n");
+	{
+		plat_start_error e;
+		bool got;
+
+		refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0);
+		CHECK(plat_resident_shown(), "one from before SHOWN: its RUNNING is taken for it");
+		refused_by("ERROR\tcode=core_missing\tmsg=no core given\n", &e, &got, 0);
+		CHECK(!plat_resident_shown(), "  ...and a game that never ran showed nothing");
+		refusing_ready = "READY\tproto=14\tstate=idle\tshown=1\n";
+		refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0);
+		CHECK(!plat_resident_shown(), "one that says shown=1: RUNNING alone is not its first frame");
+		refused_by("RUNNING\nSHOWN\nEXIT\treason=user\n", &e, &got, 0);
+		CHECK(plat_resident_shown(), "  ...its SHOWN is");
+		refusing_ready = "READY\tproto=14\tstate=idle\n";
+	}
+
 	/* A load that failed after its LOADING (src/loadstate.h): the ERROR ends
 	 * the drawing of its picture as a RUNNING does, at once, nothing drawn
 	 * for a game that never started. It was drawn in full first, 170 to 340
@@ -1050,6 +1077,8 @@ int main(int argc, char **argv)
 	check_pid_is();
 #ifdef __linux__
 	check_one_diatom();
+#else
+	printf("  skipped: launch.sh's own Diatom in the process list, its /proc is Linux's\n");
 #endif
 
 	if (failures) { printf("%d resident check(s) failed\n", failures); return 1; }

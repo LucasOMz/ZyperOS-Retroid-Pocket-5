@@ -8,8 +8,11 @@
  * (plastron's board/rg35xxsp/genimage.cfg and
  * board/zyperos/post-image-slots.sh).
  *
- * Ports use the SP's own controller, codec and split DRM display. Home and
- * System Update remain as before. Player 2 and PICO-8 effects are separate. */
+ * Its helpers: Home (MENU+START, tools/zyhome.c, which knows its FN), System
+ * Update, as the R36S's, and PortMaster's ports with their keys, on its own
+ * controller, codec and split DRM display. Not yet NES Player 2 or your
+ * PICO-8's Shader and Border: each when it is tried on one.
+ * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
 const dev_build device_build_rg35xxsp = {

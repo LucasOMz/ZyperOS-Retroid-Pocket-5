@@ -18,7 +18,8 @@
  * (tools/portkeys.c, its hardware the Brick's, tools/pkdev_brick.c). A port
  * draws in landscape: fb0 is 1280x720 and the kernel's display driver turns
  * each page onto the upright panel with the G2D, as TrimUI's own system
- * does (sd/smartpro/portmaster.txt says how). */
+ * does (sd/smartpro/portmaster.txt says how).
+ * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
 const dev_build device_build_smartpro = {

@@ -7,6 +7,7 @@
 #include "linebreak.h"
 #include "panel.h"
 #include "place.h"
+#include "shareview_screen.h"
 #include "theme.h"
 #include "ui.h"
 #include "ds/flex.h"     /* the page's bands, laid out by rules */
@@ -475,6 +476,7 @@ static void update_screen_body(app *a)
 			 * and the image's switch puts the new version in before
 			 * anything runs */
 			uisound_play(DS_SOUND_ACCEPT);
+			screenshare_leave(SCREENSHARE_WAY_RESTART);
 			remember_place(a);
 			book_keep(true);
 			plat_request_reboot();

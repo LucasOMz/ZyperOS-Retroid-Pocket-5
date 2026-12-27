@@ -23,6 +23,7 @@
  * board's screen it wears (plat_profile_panel). Both are 4:3, so the
  * canvas is the same on both. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "r46h_buttons.h"
 #include "r46h_input.h"
@@ -38,6 +39,7 @@ extern const dev_default dev_coreopts_r36s[];
  * boards */
 #define R46H_PROFILE \
 	.id = "r46h", \
+	.rec_systems = try_rec, \
 	.name = "R46H", \
 	.short_name = "R46H", \
 	.kernel = "ROCKNIX", \
@@ -63,6 +65,8 @@ extern const dev_default dev_coreopts_r36s[];
 	/* One speaker path in its trees, as the R36S's; its case has a grille \
 	 * under each grip, and its listings say two speakers */ \
 	.speaker_mono = true, \
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */ \
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN, \
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS, \
 	/* A motor on a plain line, the joypad's force feedback once its \
 	 * board's overlay names the line (r46h_gpio.h). Not every unit has \

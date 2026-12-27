@@ -17,6 +17,7 @@
 #include "audioout.h"            /* aout_level_to_raw, the launcher's */
 #include "device/brick_levels.h"
 #include "device/profile.h"
+#include "speakerquiet.h"
 
 _Static_assert(VOL_MAX == PK_VOL_MAX && BRIGHT_MAX == PK_BRIGHT_MAX,
                "brick_levels.h's scale is the launcher's (pkkeys.h)");
@@ -51,9 +52,9 @@ bool pkdev_muted(void)
 	return ZYPEROS_PROFILE.fn_switch && pkdev_switch_mutes && pkdev_read_int(MUTE_GPIO) == 1;
 }
 
-void pkdev_volume(int mixer, int vol, bool jack)
+void pkdev_volume(int mixer, int vol, bool jack, bool quiet)
 {
-	const bool cut = vol == 0 || pkdev_muted();
+	const bool cut = spkquiet_cut(vol, pkdev_muted(), quiet);
 	const long raw = cut ? GAIN_RAW_MAX
 	               : aout_level_to_raw(vol, VOL_MAX, jack ? HP_RAW_TOP : SPK_RAW_TOP,
 	                                   jack ? HP_RAW_BOTTOM : SPK_RAW_BOTTOM);

@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "hometoast.h"
 #include "jumppop.h"
 #include "lastboot.h"
+#include "shareview_screen.h"
 #include "ds/hover.h"
 #include "shots.h"
 #include "mesh_screen.h"
 #include "sync_screen.h"
+#include "immich_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
 #include "aout_route.h"
@@ -15,7 +18,6 @@
 #include "wifi_menu.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
-#include "ds/pop.h"
 #include "bgm.h"
 #include "bgm_screen.h"
 #include "clock.h"
@@ -54,11 +56,12 @@
 #include "music_screen.h"
 #include "homesys_screen.h"
 #include "signin_screen.h"
-#include "shots_screen.h"
 #include "levels.h"
 #include "osdbar.h"
 #include "panel.h"
 #include "player2_screen.h"
+#include "reccard.h"
+#include "record.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
 #include "link_screen.h"
@@ -66,13 +69,17 @@
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
+#include "posename.h"
+#include "private.h"
 #include "rabadge.h"
 #include "remapstore.h"
+#include "saver_pick.h"
 #include "saver_screen.h"
 #include "radl_screen.h"
 #include "scraper_screen.h"
 #include "shelf_draw.h"
 #include "storage_screen.h"
+#include "album_screen.h"
 #include "search_page.h"
 #include "search_screen.h"
 #include "stickcal_screen.h"
@@ -85,6 +92,7 @@
 #include "tourdraw.h"
 #include "update_screen.h"
 #include "usbdrive_screen.h"
+#include "whatsnew.h"
 #include "usbport.h"
 #include "xfer_screen.h"
 
@@ -152,16 +160,16 @@ int shot_kb_row = 1, shot_kb_col;
 const char *shot_notice;
 const char *shot_notice_head = "Unlocked · 5 points";
 /* --notice-badge PNG and --notice-progress VALUE TARGET: the same notice with
- * a badge, or as a progress notice (notice_render_ex) */
+ * a badge, or as a progress notice */
 const char *shot_notice_badge;
 int shot_notice_value, shot_notice_target;
 /* --notice-kind unlock|progress|set: what the notice is about, which says
- * what it carries (notice_look): an unlock has the plain badge where no
- * --notice-badge is given, and Zyper; progress, the plain badge; set, neither */
+ * what it carries (notice_of): an unlock has the trophy where no
+ * --notice-badge is given, and Zyper; progress, the trophy in gray; set, neither */
 nq_kind shot_notice_kind = NQ_SET;
 /* --notice-heat: the notice with the thermometer where a badge goes, as
  * "Getting hot" is over a game (DESIGN.md 11.23) */
-int shot_notice_mark;
+bool shot_notice_heat;
 /* --popup saved|loaded|save_failed|srm_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
@@ -172,6 +180,45 @@ int shot_notice_mark;
 const char *shot_popup;
 static const char *shot_popup_pic;   /* --popup shot: the picture in it */
 int shot_popup_half = 2;
+
+/* The drawing and the tone of each, as its caller gives them over a game: the
+ * first whose name `popup` starts with */
+static void popup_art(const char *popup, int *art, int *tone)
+{
+	static const struct { const char *name; toastart_id art; toast_tone tone; } P[] = {
+		{ "savechanged", TOASTART_FLOPPY, TOAST_WARNING },
+		{ "saved", TOASTART_FLOPPY, TOAST_DONE },
+		{ "loaded", TOASTART_FLOPPY, TOAST_DONE },
+		{ "save_failed", TOASTART_FLOPPY, TOAST_FAILED },
+		{ "load_failed", TOASTART_FLOPPY, TOAST_FAILED },
+		{ "srm_failed", TOASTART_CARD, TOAST_FAILED },
+		{ "slot_empty", TOASTART_FLOPPY, TOAST_WARNING },
+		{ "no_states", TOASTART_FLOPPY, TOAST_WARNING },
+		{ "dslang", TOASTART_CASSETTE, TOAST_PLAIN },
+		{ "corestate", TOASTART_CASSETTE, TOAST_PLAIN },
+		{ "bios", TOASTART_CASSETTE, TOAST_PLAIN },
+		{ "battsave", TOASTART_BATTERY_LOW, TOAST_WARNING },
+		{ "player2_joined", TOASTART_PAD, TOAST_DONE },
+		{ "player2", TOASTART_PAD, TOAST_PLAIN },
+		{ "link_lost", TOASTART_LINK_LOST, TOAST_FAILED },
+		{ "link", TOASTART_LINK, TOAST_PLAIN },
+		{ "disk", TOASTART_DISK, TOAST_PLAIN },
+		{ "cheats", TOASTART_CHECK, TOAST_PLAIN },
+		{ "shot", TOASTART_CAMERA, TOAST_PLAIN },
+		{ "shader", TOASTART_TV, TOAST_PLAIN },
+		{ "display", TOASTART_TV, TOAST_PLAIN },
+		{ "stick", TOASTART_STICK, TOAST_PLAIN },
+		{ "speed", TOASTART_SPEED, TOAST_PLAIN },
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof P / sizeof *P; i++)
+		if (!strncmp(popup, P[i].name, strlen(P[i].name))) {
+			*art = P[i].art;
+			*tone = P[i].tone;
+			return;
+		}
+}
 /* --lowbatt MS [charging|off]: the low-battery start screen MS ms in
  * (DESIGN.md 11.24); with charging, a charger plugged in at 2.4 s; with off,
  * MS ms into its send-off */
@@ -260,7 +307,6 @@ int shot_syn;       /* --synopsis: the card a scraped game opens */
 int shot_info;
 int shot_delete_ask, shot_delete_now;
 int shot_collect_page = -1, shot_collect_delete, shot_collect_said = -1;
-int shot_shots_delete, shot_shots_said, shot_shots_delete_now;
 int shot_zip_said;
 /* --gm-said K: one of Delete Game's and Rename's messages (GM_SAID) */
 int shot_gm_said = -1;
@@ -335,6 +381,7 @@ bool shot_glyph_warm;
  * unlock's hold that far (0 to 1); the screenshot's notice over the shelf */
 float shot_menu_lock = -1;
 bool shot_menu_notice;
+int shot_cable_toast;
 bool shot_hk_game;
 int shot_hk_ask;
 /* --sgdb [0|1|2]: MENU > SteamGridDB with no key, a key that works, or one
@@ -347,6 +394,7 @@ int shot_about = -1;
 const char *shot_devtools;
 const char *shot_report;
 const char *shot_testbuild;
+const char *shot_whatsnew;
 /* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
@@ -395,11 +443,10 @@ int shot_usbdrive = -1;   /* --usb-drive N */
 int shot_xfer_ask = -1;
 bool shot_xfer_game;
 int shot_hot, shot_hot_in;
-const char *shot_hot_ssid   = "ZyperOS-7A2B";
-const char *shot_hot_pass   = "q7mx-3kpa";
+const char *shot_hot_ssid, *shot_hot_pass;
 const char *shot_hot_phones = "1 joined";
 const char *shot_hot_now    = "receiving Contra (USA).zip";
-const char *shot_hare_addr = "192.168.1.42";   /* "cable": the unit's own (plat_cable_id) */
+const char *shot_hare_addr;   /* "cable": the unit's own (plat_cable_id) */
 const char *shot_hare_who  = "1 connected";
 const char *shot_hare_head = "Contra (USA).zip";   /* the file the Now row names */
 const char *shot_hare_move;                         /* --hare-move: the tiles' state */
@@ -481,32 +528,31 @@ void shot_card2_set(app *a)
 	}
 }
 
-/* --card2 pop-*: the pop-up pill, all the way in */
+/* --card2 pop-*: the second card's toasts, at rest */
 static void shot_card2_pop(app *a)
 {
 	/* `unread`: that many of a damaged card's folders it cannot read, on
 	 * a line of their own (card2_unread_text); `put_in`: put in while the
 	 * handheld ran, "Next time, put it in with the handheld off." last
 	 * (card2.pop_put_in alone: that line alone) */
-	static const struct { const char *name; str_id s; int n, mark, unread; bool put_in; } POPS[] = {
-		{ "pop-joined", S_CARD2_POP_JOINED, 9, UI_GLYPH_CARD, 0, false },
-		{ "pop-joined-1", S_CARD2_POP_JOINED, 1, UI_GLYPH_CARD, 0, false },
-		{ "pop-not-now", S_CARD2_POP_NOT_NOW, 0, UI_GLYPH_CARD, 0, false },
-		{ "pop-out", S_CARD2_POP_OUT, 0, UI_GLYPH_CARD_OUT, 0, false },
-		{ "pop-put-back", S_CARD2_POP_PUT_BACK, -1, UI_GLYPH_CARD_OUT, 0, false },
-		{ "pop-back", S_CARD2_POP_BACK, 0, UI_GLYPH_CARD, 0, false },
-		{ "pop-ready", S_CARD2_POP_READY, 9, UI_GLYPH_CARD, 0, false },
-		{ "pop-ready-1", S_CARD2_POP_READY, 1, UI_GLYPH_CARD, 0, false },
-		{ "pop-joined-unread", S_CARD2_POP_JOINED, 9, UI_GLYPH_CARD, 2, false },
-		{ "pop-back-unread-1", S_CARD2_POP_BACK, 0, UI_GLYPH_CARD, 1, false },
-		{ "pop-ready-unread-some", S_CARD2_POP_READY, 9, UI_GLYPH_CARD, 5, false },
-		{ "pop-joined-put-in", S_CARD2_POP_JOINED, 9, UI_GLYPH_CARD, 0, true },
-		{ "pop-not-now-put-in", S_CARD2_POP_NOT_NOW, 0, UI_GLYPH_CARD, 0, true },
-		{ "pop-back-unread-put-in", S_CARD2_POP_BACK, 0, UI_GLYPH_CARD, 2, true },
-		{ "pop-put-in", S_CARD2_POP_PUT_IN, 0, UI_GLYPH_CARD, 0, true },
+	static const struct { const char *name; str_id s; int n, unread; bool put_in; } POPS[] = {
+		{ "pop-joined", S_CARD2_POP_JOINED, 9, 0, false },
+		{ "pop-joined-1", S_CARD2_POP_JOINED, 1, 0, false },
+		{ "pop-not-now", S_CARD2_POP_NOT_NOW, 0, 0, false },
+		{ "pop-out", S_CARD2_POP_OUT, 0, 0, false },
+		{ "pop-put-back", S_CARD2_POP_PUT_BACK, -1, 0, false },
+		{ "pop-back", S_CARD2_POP_BACK, 0, 0, false },
+		{ "pop-ready", S_CARD2_POP_READY, 9, 0, false },
+		{ "pop-ready-1", S_CARD2_POP_READY, 1, 0, false },
+		{ "pop-joined-unread", S_CARD2_POP_JOINED, 9, 2, false },
+		{ "pop-back-unread-1", S_CARD2_POP_BACK, 0, 1, false },
+		{ "pop-ready-unread-some", S_CARD2_POP_READY, 9, 5, false },
+		{ "pop-joined-put-in", S_CARD2_POP_JOINED, 9, 0, true },
+		{ "pop-not-now-put-in", S_CARD2_POP_NOT_NOW, 0, 0, true },
+		{ "pop-back-unread-put-in", S_CARD2_POP_BACK, 0, 2, true },
+		{ "pop-put-in", S_CARD2_POP_PUT_IN, 0, 0, true },
 	};
 	static char UNREAD[][LIB_NAME] = { "gba", "megadrive", "gbc", "snes", "psx" };
-	const unsigned T0 = 100000;
 	char line[256], text[768];
 
 	if (!card2_offered()) return;
@@ -521,8 +567,12 @@ static void shot_card2_pop(app *a)
 			card2_facts_text(POPS[i].s == S_CARD2_POP_PUT_IN ? NULL : line, &l, POPS[i].put_in,
 			                 text, sizeof text);
 		}
-		ds_pop_say(POPS[i].mark, text, T0);
-		ds_pop_draw(a->r, T0 + DS_MS_QUICK + DS_MS_HOLD_SHORT / 2);
+		if (POPS[i].s == S_CARD2_POP_OUT || POPS[i].s == S_CARD2_POP_PUT_BACK)
+			hometoast_show(&(notice){ .head = text, .art = TOASTART_SD, .gray = true, .whole = true }, NULL, NULL, 0);
+		else
+			hometoast_say(TOASTART_SD, POPS[i].unread ? TOAST_WARNING : TOAST_PLAIN, text, false);
+		draw_shelf(a);          /* its clock and battery as the toast has them */
+		hometoast_shot(a->r);
 		return;
 	}
 	fprintf(stderr, "--card2: no pop-up called %s\n", shot_card2);
@@ -659,7 +709,7 @@ const char *shot_portload;
 /* --poweroff: the power-off animation's frame --shot-at's time in (0
  * without it), in place of a shelf */
 int shot_poweroff;
-const char *shot_kb_text = "correct horse";
+const char *shot_kb_text;
 /* The title was hardcoded to "Wi-Fi password", so the one other thing that
  * uses this keyboard - signing in to RetroAchievements - could not be
  * rendered at all. A harness narrower than the thing it checks. */
@@ -667,6 +717,9 @@ const char *shot_kb_title = "Wi-Fi password";
 /* --kb-ss-user: the title is the ScreenScraper sign-in's, in the shot's
  * language, so check-i18n-shots measures it in every one */
 int shot_kb_ss_user;
+/* --kb-secret dots|typed|shown: the field is a password's, all dots, its last
+ * letter just typed, or shown by SELECT */
+kb_shot_secret shot_kb_secret;
 /* --kb-link: the Link Cable's, the code a host shows, asked of the joiner */
 int shot_kb_link;
 /* --kb-rename-shown [empty]: Rename's keyboard on a game whose file keeps
@@ -686,10 +739,16 @@ const char *shot_kp_text = "";
 int shot_kp_row, shot_kp_col;
 int shot_kp_from_row = -1, shot_kp_from_col;
 
+static const char *kb_text_shown(void)
+{
+	return pose_name(shot_kb_text ? shot_kb_text : "correct horse");
+}
+
 static const char *kb_title_shown(void)
 {
 	static char link[128];
 
+	kb_secret_shot_next(shot_kb_secret);
 	if (shot_kb_link) {
 		snprintf(link, sizeof link, T(S_LINK_CODE_ASK), "Pixel\xc2\xa0" "2 0C11");
 		return link;
@@ -1284,9 +1343,9 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	sys_menu_bytes(525000000ull, mb525, sizeof mb525);
 	sys_menu_bytes(38000000ull, mb38, sizeof mb38);
 	switch (q) {
-	case CQ_WIFI_FORGET: case CQ_WIFI_FORGET_JOINED: cq_text(q, out, n, item ? item : "Casa 5G"); break;
+	case CQ_WIFI_FORGET: case CQ_WIFI_FORGET_JOINED: cq_text(q, out, n, private_name(item ? item : pose_name("Casa 5G"))); break;
 	case CQ_P8_RESTART_DISPLAY: cq_text(q, out, n, dmode_label(0)); break;
-	case CQ_HOTKEYS_SWAP:
+	case CQ_HOTKEYS_SWAP: case CQ_ALBUM_SWAP:
 		cq_text(q, out, n, "SELECT+R2", T(S_HOTKEYS_QUICK_SAVE), T(S_CONTROLS_FASTER), "SELECT+L1");
 		break;
 	case CQ_HOTKEYS_RESET_GAME: case CQ_BUTTONS_RESET_GAME:
@@ -1302,8 +1361,12 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
-	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
-	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
+	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: cq_text(q, out, n, game); break;
+	case CQ_SYNC_STOP: cq_text(q, out, n, private_name(pose_name("Brick 0C11"))); break;
+	case CQ_IMMICH_GONE: cq_text(q, out, n, 3); break;
+	case CQ_IMMICH_CARD:
+	case CQ_IMMICH_NEW_CARD: cq_text(q, out, n, private_name(item ? item : pose_name("Samantha"))); break;
+	case CQ_IMMICH_NET: cq_text(q, out, n, private_name(item ? item : pose_name("100.101.102.103"))); break;
 	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
@@ -1316,7 +1379,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_DL_SYS_VIDEOS: cq_text(q, out, n, item ? item : "Game Boy", mb525); break;
 	case CQ_DL_SYS_SETS: cq_text(q, out, n, item ? item : "Game Boy", mb38); break;
 	case CQ_DL_SYS_CHEATS: cq_text(q, out, n, item ? item : "Game Boy"); break;
-	case CQ_BT_FORGET: cq_text(q, out, n, item ? item : "WH-1000XM4 Wireless Headphones"); break;
+	case CQ_BT_FORGET: cq_text(q, out, n, private_name(item ? item : pose_name("WH-1000XM4 Wireless Headphones"))); break;
 	/* the second card lab's card: 256 GB, exFAT, ROCKNIX's roms/ */
 	/* ...its item "1" for one game, "top" for games at the card's top */
 	case CQ_CARD2_ASK:
@@ -1873,6 +1936,32 @@ static void shot_compose(app *a)
 	}
 }
 
+/* --popup's pills of a recording or a share, over what is drawn: as Diatom
+ * has one over a game, and as the launcher has it over its own screens (bar) */
+static bool pill_popup(app *a)
+{
+	const char *p = shot_popup;
+
+	if (!strcmp(p, "rec_half")) {
+		/* Its second words, over a game that has the GPU full */
+		record_pill_shot(a->r, 1200, false, 1);
+	} else if (!strcmp(p, "rec_bar_hidden")) {
+		/* A private screen's first time, on the launcher's own */
+		record_pill_shot(a->r, 1200, true, 2);
+	} else if (!strcmp(p, "rec_pill") || !strcmp(p, "rec_pill_closed")) {
+		record_pill_shot(a->r, p[8] ? 83400 : 1200, false, 0);
+	} else if (!strcmp(p, "rec_bar") || !strcmp(p, "rec_bar_closed")) {
+		record_pill_shot(a->r, p[7] ? 83400 : 1200, true, 0);
+	} else if (!strncmp(p, "share_pill_", 11) || !strncmp(p, "share_bar_", 10)) {
+		const bool bar = p[6] == 'b';
+
+		record_share_shot(a->r, share_shot_parse(p + (bar ? 10 : 11)), bar);
+	} else {
+		return false;
+	}
+	return true;
+}
+
 static void shot_compose_once(app *a)
 {
 	drawn_forget();
@@ -1888,7 +1977,7 @@ static void shot_compose_once(app *a)
 			draw_shelf(a);
 			zyperos_menu_draw(a, shot_menu_sel);
 		} else {
-			kb_preview_panel(a->r, kb_title_shown(), shot_kb_text,
+			kb_preview_panel(a->r, kb_title_shown(), kb_text_shown(),
 			                 shot_kb_layer, shot_kb_row, shot_kb_col, pose);
 		}
 		return;
@@ -1993,10 +2082,10 @@ static void shot_compose_once(app *a)
 		const char *heading;
 		int n;
 
-		snprintf(w.nets[0].ssid, sizeof w.nets[0].ssid, "Tortoise");
+		snprintf(w.nets[0].ssid, sizeof w.nets[0].ssid, "%s", pose_name("Tortoise"));
 		w.nets[0].known = true;
 		snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
-		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "Hare");
+		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "%s", pose_name("Hare"));
 		w.nets[1].secured = true;
 		snprintf(w.vals[1], sizeof w.vals[1], "%s", wifi_strength(-70));
 		n = wifi_build(&w, rows, 8, &heading);
@@ -2058,6 +2147,11 @@ static void shot_compose_once(app *a)
 		storage_shot(a);
 		return;
 	}
+	if (shot_album) {
+		album_shot(a);
+		if (shot_popup) pill_popup(a);
+		return;
+	}
 	if (shot_update >= 0) {
 		su_page p;
 		char notes[UP_NOTES][UP_NOTE_W];
@@ -2109,6 +2203,11 @@ static void shot_compose_once(app *a)
 	if (shot_report) {
 		ui_scrim(a->r, 0);
 		if (!report_shot(a, shot_report)) fprintf(stderr, "--report: no such state: %s\n", shot_report);
+		return;
+	}
+	if (shot_whatsnew) {
+		ui_scrim(a->r, 0);
+		if (!whatsnew_shot(a, shot_whatsnew)) fprintf(stderr, "--whatsnew: no such thing: %s\n", shot_whatsnew);
 		return;
 	}
 	if (shot_testbuild) {
@@ -2189,6 +2288,7 @@ static void shot_compose_once(app *a)
 	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
+	if (shot_immich) immich_shot(a, shot_immich);
 	if (shot_mesh) mesh_shot(a, shot_mesh);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
@@ -2203,6 +2303,8 @@ static void shot_compose_once(app *a)
 		}
 	}
 	if (shot_coreopts >= 0) coreopts_shot_draw(a, shot_coreopts);
+	/* Share Screen's own screen, unless the shot is of a menu with its row */
+	if (g_shot_screenshare && !shot_gamemenu && !shot_menu) screenshare_shot_draw(a);
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);
 	if (shot_gamemenu && a->sys.count > 0 && !shot_look_over_game(a)) shot_draw_gamemenu(a);
@@ -2263,12 +2365,12 @@ static void shot_compose_once(app *a)
 			               e->file, e->name, plain, sizeof plain);
 			kb_placeholder_next(plain);
 			if (shot_kb_rename_empty) shot_kb_text = "";
-			else if (!shot_kb_text[0]) shot_kb_text = e->title;
+			else if (shot_kb_text && !shot_kb_text[0]) shot_kb_text = e->title;
 		}
 		if (shot_at >= 0)
-			kb_preview_press(a->r, kb_title_shown(), shot_kb_text,
+			kb_preview_press(a->r, kb_title_shown(), kb_text_shown(),
 			                 shot_kb_layer, shot_kb_row, shot_kb_col, (unsigned)shot_at);
-		else kb_preview(a->r, kb_title_shown(), shot_kb_text,
+		else kb_preview(a->r, kb_title_shown(), kb_text_shown(),
 		                shot_kb_layer, shot_kb_row, shot_kb_col);
 	}
 	if (shot_kp >= 0) {
@@ -2303,12 +2405,11 @@ static void shot_compose_once(app *a)
 	                                     : shot_info == 3 ? T(S_GAMEMENU_RENAME)
 	                                     : shot_info == 5 ? T(S_COLLECT_ADD)
 	                                     : shot_info == 6 ? T(S_GAMEMENU_BUTTONS)
-	                                     : shot_info == 7 ? T(S_PORTMASTER_PORTS_ON) : NULL);
+	                                     : shot_info == 7 ? T(S_PORTMASTER_PORTS_ON)
+	                                     : shot_info == 8 ? T(S_MEDIA_SHOTS_ROW) : NULL);
 	if (shot_delete_ask) delete_ask_preview(a);
 	if (shot_collect_page >= 0) collect_page_preview(a, shot_collect_page);
 	if (shot_collect_delete) collect_delete_preview(a);
-	if (shot_shots_delete) shots_delete_preview(a);
-	if (shot_shots_said) result_preview(a, T(S_SHOTS_DELETE), T(S_SHOTS_FAILED));
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
 	if (shot_collect_said >= 0) collect_said_preview(a, shot_collect_said);
 	/* --zip-said: a zip whose game Diatom cannot unpack, or (--zip-damaged)
@@ -2349,6 +2450,13 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_menu_lock >= 0) mk_lock_shot(a, shot_menu_lock);
 	if (shot_menu_notice) mk_notice_shot(a);
+	if (shot_cable_toast) {
+		hometoast_show(&(notice){ .head = T(S_XFER_COMPUTER_CONNECTED), .body = T(S_XFER_TOAST_CHARGE_ONLY),
+		                          .art = TOASTART_CABLE },
+		               shot_cable_toast == 1 ? "SELECT" : NULL, T(S_XFER_TOAST_FILES), DS_MS_HOLD_LONG);
+		draw_shelf(a);          /* its clock and battery as the toast has them */
+		hometoast_shot(a->r);
+	}
 	if (shot_hotkeys >= 0) {
 		const system_cfg *hs = NULL;
 		const char *hf = NULL;
@@ -2374,7 +2482,7 @@ static void shot_compose_once(app *a)
 		static const char *const st[] = { NULL, "works", "refused" };
 		menu_row rows[SG_ROWS];
 		sg_row ids[SG_ROWS];
-		int n = sys_menu_sgdb_rows(shot_sgdb ? "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b"
+		int n = sys_menu_sgdb_rows(shot_sgdb ? private_name(pose_name("\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b"))
 		                                     : NULL, st[shot_sgdb], rows, ids);
 
 		ui_scrim(a->r, 0);
@@ -2397,7 +2505,7 @@ static void shot_compose_once(app *a)
 	} else if (shot_scraper == 4) {
 		menu_row rows[SSP_ROWS];
 		ssp_row ids[SSP_ROWS];
-		int n = sys_menu_ss_rows(true, "tarik", "19796 left today", rows, ids);
+		int n = sys_menu_ss_rows(true, private_name(pose_name("tarik")), "19796 left today", rows, ids);
 
 		ui_scrim(a->r, 0);
 		menu_draw(a, "ScreenScraper", rows, n, 0, menu_std_width(a), MENU_ZYPEROS);
@@ -2532,14 +2640,16 @@ static void shot_compose_once(app *a)
 		ui_scrim(a->r, 0);
 		snprintf(said, sizeof said, TN(S_SSH_SIGNED_IN, 1), 1);
 		if (shot_dev < 3) {
-			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), NULL, "x7k4mq2d",
+			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), NULL, pose_name("x7k4mq2d"),
 			             shot_dev == 0 ? 1 : shot_dev == 1 ? 12 : 0, T(S_SSH_WAITING));
-			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
+			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
+			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI);
 		} else if (shot_dev == 4) {
 			/* over Wi-Fi, one key, somebody signed in */
-			n = dev_rows(rows, lines, true, shot_dev_usb, true, true, "192.168.110.68", "zyperos.local", "",
+			n = dev_rows(rows, lines, true, shot_dev_usb, true, true, pose_name("192.168.110.68"), "zyperos.local", "",
 			             1, said);
-			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
+			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
+			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI);
 		} else if (shot_dev == 5) {
 			char said_lines[4][LB_LINE];
 
@@ -2548,21 +2658,25 @@ static void shot_compose_once(app *a)
 		} else if (shot_dev == 6) {
 			/* Wi-Fi up, SSH over Wi-Fi on, and no key on the card */
 			n = dev_rows(rows, lines, true, shot_dev_usb, true, false, "", NULL, "", 0, T(S_SSH_NEEDS_KEY));
-			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
+			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
+			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI);
 		} else if (shot_dev == 7) {
 			/* Wi-Fi up, SSH over Wi-Fi off: SSH stops, as it always has */
 			n = dev_rows(rows, lines, false, shot_dev_usb, false, false, "", NULL, "", 1, T(S_SSH_NOT_WITH_WIFI));
-			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
+			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
+			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI);
 		} else if (shot_dev == 8) {
 			/* the cursor on Developer Mode */
-			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), NULL, "x7k4mq2d", 1,
+			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), NULL, pose_name("x7k4mq2d"), 1,
 			             T(S_SSH_WAITING));
-			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, shot_dev_usb >= 0 ? DEV_ROW_USB : DEV_ROW_WIFI, menu_std_width(a), MENU_ZYPEROS);
+			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
+			                 T(S_XFER_DEV_HEADING), rows, n, shot_dev_usb >= 0 ? DEV_ROW_USB : DEV_ROW_WIFI);
 		} else if (shot_dev == 9) {
 			/* SSH over USB on, the computer's SSH up on the cable */
-			n = dev_rows(rows, lines, false, 1, false, true, plat_cable_addr(), NULL, "x7k4mq2d", 1,
+			n = dev_rows(rows, lines, false, 1, false, true, plat_cable_addr(), NULL, pose_name("x7k4mq2d"), 1,
 			             T(S_SSH_WAITING));
-			menu_draw(a, T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_USB, menu_std_width(a), MENU_ZYPEROS);
+			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
+			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_USB);
 		} else if (shot_dev == 10) {
 			char said_lines[4][LB_LINE];
 
@@ -2618,7 +2732,7 @@ static void shot_compose_once(app *a)
 		};
 		const bool phone = !strcmp(shot_steps_way, "phone");
 		const bool cable = strcmp(shot_steps_way, "wifi") != 0 && !phone;
-		const char *addr = cable ? plat_cable_addr() : phone ? "192.168.42.37" : "192.168.1.42";
+		const char *addr = cable ? plat_cable_addr() : pose_name(phone ? "192.168.42.37" : "192.168.1.42");
 		link_steps st = { 0 };
 		menu_row rows[STEP_ROWS];
 		char head[192], hint[320], lines[3][LB_LINE], own[48];
@@ -2637,8 +2751,8 @@ static void shot_compose_once(app *a)
 		const char *name = shot_steps_noname || phone ? "" : cable ? own : "zyperos.local";
 
 		/* the steps' heading, in a menu's panel */
-		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, NULL, T(S_XFER_WIFI_GONE), "4071");
-		else hare_head(head, sizeof head, menu_std_width(a), name, addr, "4071");
+		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, NULL, T(S_XFER_WIFI_GONE), pose_code("4071"));
+		else hare_head(head, sizeof head, menu_std_width(a), name, addr, pose_code("4071"));
 		draw_shelf(a);
 		ui_scrim(a->r, 0);
 		/* As the screen chooses (xfer_screen_way): the way in, or the steps
@@ -2648,7 +2762,7 @@ static void shot_compose_once(app *a)
 			                 xs_way_legend());
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
-			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, shot_steps_away, "4071");
+			xs_way_set(cable, phone, name, shot_steps_addr ? pose_name(shot_steps_addr) : addr, pose_name(shot_steps_away), pose_code("4071"));
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
 			                xs_way_legend());
@@ -2704,7 +2818,8 @@ static void shot_compose_once(app *a)
 			char head[192];
 			int n = xs_page_rows(rows, shot_hot_phones, NULL, shot_hot_now, S_KEYHINT_CLOSE);
 
-			hot_head(head, sizeof head, menu_std_width(a), shot_hot_ssid, shot_hot_pass, "4071");
+			hot_head(head, sizeof head, menu_std_width(a), pose_name(shot_hot_ssid ? shot_hot_ssid : "ZyperOS-7A2B"),
+			         pose_name(shot_hot_pass ? shot_hot_pass : "q7mx-3kpa"), pose_code("4071"));
 			draw_shelf(a);
 			ui_scrim(a->r, 0);
 			xs_page_show(a, head, rows, n);
@@ -2719,19 +2834,20 @@ static void shot_compose_once(app *a)
 			const bool gone = m == 6 || m == 7;
 			/* "cable": the unit's own cable address and name, USB File
 			 * Transfer's, with SSH beside the browsers */
-			const bool cable = !strcmp(shot_hare_addr, "cable");
+			const bool cable = shot_hare_addr && !strcmp(shot_hare_addr, "cable");
 			char own[48];
 
 			snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
 			hare_preview(a, gone ? "" : cable ? own : "zyperos.local",
-			             gone ? T(S_XFER_WIFI_GONE) : cable ? plat_cable_addr() : shot_hare_addr,
-			             "4071", shot_hare_who, cable ? "1 signed in" : NULL, now,
+			             gone ? T(S_XFER_WIFI_GONE) : cable ? plat_cable_addr() : pose_name(shot_hare_addr ? shot_hare_addr : "192.168.1.42"),
+			             pose_code("4071"), shot_hare_who, cable ? "1 signed in" : NULL, now,
 			             m == 4 ? S_KEYHINT_HIDE
 			             : MV[m].on[0] || MV[m].on[1] || m == 7 ? S_KEYHINT_KEEP_GOING_OR_STOP
 			             : S_KEYHINT_CLOSE);
 		}
 	} else if (shot_hot)
-		hot_preview(a, shot_hot_ssid, shot_hot_pass, shot_hot_phones, shot_hot_now);
+		hot_preview(a, pose_name(shot_hot_ssid ? shot_hot_ssid : "ZyperOS-7A2B"),
+		            pose_name(shot_hot_pass ? shot_hot_pass : "q7mx-3kpa"), shot_hot_phones, shot_hot_now);
 	/* The synopsis card, from the card's own games table - so a shot of it is a
 	 * picture of real scraped text rather than a fixture. */
 	if (shot_syn) {
@@ -2870,7 +2986,7 @@ static void shot_compose_once(app *a)
 			 * when Sync knows it */
 			static char head[160];
 
-			if (!strcmp(shot_popup, "bios_from")) snprintf(head, sizeof head, T(S_POPUP_BIOS_HEAD_FROM), "R36S 1A2B");
+			if (!strcmp(shot_popup, "bios_from")) snprintf(head, sizeof head, T(S_POPUP_BIOS_HEAD_FROM), private_name(pose_name("R36S 1A2B")));
 			else snprintf(head, sizeof head, "%s", T(S_POPUP_BIOS_HEAD));
 			shot_notice_head = head;
 			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_BIOS_BODY));
@@ -2880,7 +2996,6 @@ static void shot_compose_once(app *a)
 			 * (launch_port), the battery mark where a badge goes */
 			shot_notice_head = BATTSAVE_HEAD;
 			snprintf(pbody, sizeof pbody, "%s", BATTSAVE_BODY);
-			shot_notice_mark = NOTICE_MARK_BATTERY;
 		} else if (!strcmp(shot_popup, "player2_joined") || !strcmp(shot_popup, "player2_left")) {
 			/* A friend's browser joining NES Player 2 or leaving it
 			 * (p2op_notice): the player's name over what happened */
@@ -2943,6 +3058,50 @@ static void shot_compose_once(app *a)
 			shot_notice_head = T(S_HOTKEYS_SHOT_SAVED);
 			snprintf(pbody, sizeof pbody, "%s", "Screenshots/Nintendo 64");
 			shot_popup_pic = "tools/fixtures/screenshot.png";
+		} else if (!strcmp(shot_popup, "rec_saved") || !strcmp(shot_popup, "rec_not_on") || !strcmp(shot_popup, "rec_failed") ||
+		           !strcmp(shot_popup, "rec_full") || !strcmp(shot_popup, "rec_kept")) {
+			/* A recording saved, with its still; a hold where the system
+			 * has none, whose screenshot it took; and one not kept
+			 * (src/record.c, main.c's on_hotkey) */
+			const bool full = !strcmp(shot_popup, "rec_full"), saved = shot_popup[4] == 's', failed = shot_popup[4] == 'f';
+
+			const bool whole = !strcmp(shot_popup, "rec_kept");
+
+			shot_notice_head = T(whole ? S_HOTKEYS_REC_KEPT : saved ? S_HOTKEYS_REC_SAVED : failed ? S_HOTKEYS_REC_FAILED : S_HOTKEYS_REC_NOT_ON);
+			snprintf(pbody, sizeof pbody, "%s", full ? T(S_HOTKEYS_REC_FULL) : failed || whole ? "Super Metroid (USA)" : saved ? "Screenshots/SNES" : "Screenshots/PlayStation");
+			shot_popup_pic = failed ? NULL : "tools/fixtures/screenshot.png";
+		} else if (!strcmp(shot_popup, "rec_cut")) {
+			/* One that stopped by itself, not made whole yet (src/sysrec_screen.c) */
+			shot_notice_head = T(S_HOTKEYS_REC_CUT);
+			snprintf(pbody, sizeof pbody, "%s", T(S_HOTKEYS_REC_CUT_LINE));
+		} else if (!strcmp(shot_popup, "mend_full")) {
+			shot_notice_head = T(S_ALBUM_MEND_FULL);
+			snprintf(pbody, sizeof pbody, "%s", T(S_ALBUM_MEND_WAIT));
+		} else if (!strcmp(shot_popup, "rec_big")) {
+			shot_notice_head = T(S_HOTKEYS_REC_SAVED);
+			snprintf(pbody, sizeof pbody, "%s", T(S_HOTKEYS_REC_BIG));
+			shot_popup_pic = "tools/fixtures/screenshot.png";
+		} else if (!strcmp(shot_popup, "rec_shared")) {
+			/* A hold while the screen is shared (record_shared) */
+			shot_notice_head = T(S_HOTKEYS_REC_SHARED);
+			snprintf(pbody, sizeof pbody, "%s", T(S_HOTKEYS_REC_SHARED_LINE));
+		} else if (!strcmp(shot_popup, "rec_card") || !strcmp(shot_popup, "share_port_card")) {
+			/* What a video has in place of a private screen, as the
+			 * capture lays it there (src/zycap/card.c), over the page's
+			 * words (the host's fit check) */
+			ui_fit_frame();
+			SDL_Surface *s = shot_popup[0] == 's' ? reccard_port_draw(a->r) : reccard_draw(a->r);
+			SDL_Texture *t = s ? SDL_CreateTextureFromSurface(a->r, s) : NULL;
+			const ds_rgb k = DS_THEME[DS_DARK].ink;
+
+			shot_notice = NULL;
+			SDL_SetRenderDrawColor(a->r, k.r, k.g, k.b, 255);
+			SDL_RenderFillRect(a->r, NULL);
+			if (t) SDL_RenderCopy(a->r, t, NULL, &(SDL_Rect){ (canvas_w - s->w) / 2, (canvas_h - s->h) / 2, s->w, s->h });
+			if (t) SDL_DestroyTexture(t);
+			if (s) SDL_FreeSurface(s);
+		} else if (pill_popup(a)) {
+			shot_notice = NULL;
 		} else if (!strcmp(shot_popup, "shader") || !strcmp(shot_popup, "display")) {
 			/* Next Shader's and Next Display's hotkeys (on_hotkey) */
 			const bool sh = shot_popup[1] == 'h';
@@ -2961,41 +3120,24 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_notice) {
 		char dt[512];
-		FILE *nf;
+		nq_item it = { .kind = shot_notice_kind, .value = shot_notice_value, .target = shot_notice_target };
+		notice n;
+		SDL_FRect at;
+		SDL_Texture *nt;
 
+		snprintf(it.head, sizeof it.head, "%s", shot_notice_head);
+		snprintf(it.body, sizeof it.body, "%s", shot_notice);
+		if (shot_notice_badge) snprintf(it.badge, sizeof it.badge, "%s", shot_notice_badge);
+		if (shot_notice_heat) { it.art = TOASTART_HOT; it.tone = TOAST_WARNING; }
+		if (shot_popup) popup_art(shot_popup, &it.art, &it.tone);
+		n = notice_of(&it);
+		if (shot_popup_pic) { n.picture = shot_popup_pic; n.square = false; }
 		snprintf(dt, sizeof dt, "%s.dtov", shot_path);
-		if ((shot_popup_pic ? notice_render_ex(shot_notice_head, shot_notice, shot_popup_pic, NOTICE_PICTURE,
-		                                        0, 0, dt, theme_index())
-		     : shot_notice_mark
-		     ? notice_render_mark(shot_notice_head, shot_notice, (notice_mark)shot_notice_mark,
-		                          dt, theme_index())
-		     : shot_popup ? notice_render(shot_notice_head, shot_notice, dt, theme_index())
-		     : notice_render_ex(shot_notice_head, shot_notice, shot_notice_badge,
-		                        notice_look(shot_notice_kind), shot_notice_value,
-		                        shot_notice_target, dt, theme_index())) &&
-		    (nf = fopen(dt, "rb"))) {
-			unsigned char hd[8];
-			if (fread(hd, 1, 8, nf) == 8 && !memcmp(hd, "DTOV", 4)) {
-				int nw = hd[4] | (hd[5] << 8), nh = hd[6] | (hd[7] << 8);
-				SDL_Surface *ns = SDL_CreateRGBSurfaceWithFormat(
-					0, nw, nh, 32, SDL_PIXELFORMAT_ARGB8888);
-				if (ns && fread(ns->pixels, 4, (size_t)nw * nh, nf)
-				          == (size_t)nw * nh) {
-					SDL_Rect at = { (ZYPEROS_SCREEN_W - nw) / 2,
-					                ZYPEROS_SCREEN_H - nh - ZYPEROS_SCREEN_H / 24,
-					                nw, nh };
-					SDL_Texture *nt = SDL_CreateTextureFromSurface(a->r, ns);
-					if (nt) {
-						SDL_SetTextureBlendMode(nt, SDL_BLENDMODE_BLEND);
-						SDL_RenderCopy(a->r, nt, NULL, &at);
-						SDL_DestroyTexture(nt);
-					}
-				}
-				if (ns) SDL_FreeSurface(ns);
-			}
-			fclose(nf);
-			remove(dt);
+		if (notice_render(&n, dt, theme_index()) && (nt = notice_texture(a->r, dt, &at))) {
+			SDL_RenderCopyF(a->r, nt, NULL, &at);
+			SDL_DestroyTexture(nt);
 		}
+		remove(dt);
 	}
 	/* The song pop-up, on a clock of its own so the frame is the same each
 	 * time: shown at T0, drawn --songpop's MS into it */
@@ -3543,7 +3685,7 @@ static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float
 static void shot_tour_draw(app *a)
 {
 	const uint32_t now = 1000000u;
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw };
 	tour t;
 	int at[TOUR_CHOICES];
 
@@ -3580,6 +3722,15 @@ static void shot_tour_draw(app *a)
 		tour_set_sticks(&t, plat_stick_tuning_here() || t.step == TOUR_STICKS);
 		tour_other_from(&t);
 		if (shot_tour_other >= 0) tour_pose_other(&t, shot_tour_other);
+		/* The screensaver's step on a handheld whose clock was never set:
+		 * --status with a day before 2026 */
+		{
+			static char first[160];
+			time_t at = time(NULL);
+
+			if (shot_time(&at) && !clock_is_set(at))
+				tour_set_clock_first(&t, sys_menu_saver_clock_note(false, first, sizeof first));
+		}
 		if (t.step == TOUR_STICKS) {
 			const int stage = shot_stickcal >= SCS_REST && shot_stickcal <= SCS_RIGHT_HOLD ? shot_stickcal : SCS_LEFT;
 
