@@ -162,6 +162,11 @@ exit 0
           f'the launcher closes its play time after it ends, before it comes back ({lines})')
     check(lines.count('port-played') == 1, 'once')
 
+    if not Path('/proc/self').exists():
+        # port_ours looks at a program in /proc before it sends it a signal
+        print('skipped: launch.sh, POWER over your PICO-8, no /proc on this computer')
+        return
+
     print('launch.sh, POWER over your PICO-8:')
     lines = run(request, True)
     check('program TERM' in lines, 'POWER ends the program')

@@ -106,6 +106,7 @@ ROWS = {
     "allgames": (None, ["Search page and All Games"], None),
     "saver": (None, ["Clock screensaver"], None),
     "search": (None, ["Search page and All Games"], None),
+    "share": (None, ["Share Games"], None),
     "mp4": (None, ["Music player"], None),
     "album": (None, ["Album"], None),
     "psp": ("psp_has", ["PSP on Vulkan"], coreopt("coreopt.PSP.ppsspp_backend", "vulkan")),
@@ -144,6 +145,7 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "share": [("Send games", "src/sys_menu.c", r"full\[PM_SHARE\]")],
     "immich": [("Immich server", "src/immich*.c", r"\bimmich_row_open\(")],
     "player2": [("on a phone", "src/p2.c", r'\{ "fceumm",'),
                 ("SNES", "src/p2.c", r'\{ "snes9x2010",')],

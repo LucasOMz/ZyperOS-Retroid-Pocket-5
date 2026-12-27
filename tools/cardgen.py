@@ -89,7 +89,8 @@ def bios():
 
     def named(names, tag):
         for name in names.split(","):
-            if not name:
+            # A folder (a slash at its end, blueMSX's Machines/) is no file an app can put
+            if not name or name.endswith("/"):
                 continue
             if name not in of:
                 order.append(name)

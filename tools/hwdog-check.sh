@@ -376,7 +376,7 @@ defs=$(sed -n 's/^[[:space:]]*\(-DHOLD[A-Z_]*=\)$(or $(\(BR2_[A-Z_]*\)),0) \\$/\
 [ "$(printf '%s\n' "$defs" | sort | tr '\n' ' ')" = "-DHOLD_LATE_MS=2500 -DHOLD_MS=1000 " ] &&
 	ok "hwdog.mk gives the program both" || bad "hwdog.mk gives the program \"$defs\", not the board's two times"
 # shellcheck disable=SC2086 # one define a word
-${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -DHWDOG_CHECK $defs -o "$T/hwdog-board" \
+${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -iquote src -DHWDOG_CHECK $defs -o "$T/hwdog-board" \
 	plastron/buildroot/package/hwdog/src/hwdog.c || bad "it does not build with them"
 new_key
 held_dog "$T/hwdog-board" dev20

@@ -65,6 +65,8 @@ SECRETS = {
 # What gives a name
 NAMES = {
     r"wifi_status\((?!NULL)": "wifi.c",
+    # What Wi-Fi's look holds (src/wifinow.h)
+    r"(?<!sizeof )\bw->(?:ssid|ip)\b(?!, sizeof)|\bnow->ssid\b|wifi_look\(\)->(?:ssid|ip)": "wifinow.c",
     r"menu_wifi\((?!NULL)": None,
     r"wifi_known\(": "wifi.c",
     r"wifi_scan_take\(": "wifi.c",
@@ -138,9 +140,15 @@ KNOWN = {
     "main.c:panel_show": "if (g_menu_secret) private_mark();",
     "main.c:snap_draw": "if (s->secret) private_mark();",
     "main.c:snap_record": "s->secret = g_menu_secret;",
+    "main.c:menu_wifi": "no: it hands the name on, and its callers are looked at themselves",
     "main.c:menu_draw_styled": "g_menu_secret = st->secret;",
     "devtools_screen.c:dt_page_draw": "g_menu_secret = ops()->secret;",
-    "link_screen.c:link_panel": "p.secret = rows[5].live;",
+    "link_screen.c:link_panel": "p.secret = rows[2 + LINKPANEL_LINES].live;",
+    # Share Games
+    "share_screen.c:recv_draw": ("private_name(rv->ssid)", "private_mark();"),
+    "share_screen.c:on_network": "see share_screen.c:recv_draw",
+    "share_screen.c:recv_page": "see share_screen.c:recv_draw",
+    "share_screen.c:own_join": "see keyboard.c:kb_draw",
     "reportpanel.c:reportpanel_draw": "else hotpanel_code_in(r,",
     "report_screen.c:report_rows": "!g_rl.f.ticket[0] }",
     "report_screen.c:report_panel": "p.open = rows[RR_QR].live;",
@@ -181,7 +189,7 @@ KNOWN = {
     "sync_screen.c:value_words": "? private_name(g_value) :",
     "sync_screen.c:device_value": "private_name(d->via)",
     "sync_screen.c:conflict_build": "private_name(pg->c[i].where)",
-    "sync_screen.c:sync_before_game": ("private_name(from)", 3),
+    "syncstart.c:sync_start_wait": ("private_name(from)", 3),
     "sync_screen.c:sync_state_from": "no: it hands the name on, to a pop-up with none in a recording",
     # what was typed to search, on the page of what it found
     "search_page.c:head_draw": "private_name(p->query)",
@@ -212,7 +220,7 @@ KNOWN = {
     "menu_runner.c:wifi_key": ("private_name(w->nets[k].ssid)", 4, "private_name(ssid)"),
     "bt_menu.c:bt_menu_build": "private_name(u->dev[i].name)",
     "sysmenu_screen.c:menu_build": ("private_name(ss)", "private_name(ss_user())",
-                                    "private_name(ra_user())", "private_name(btname)"),
+                                    "private_name(ra_user())", "private_name(l->dev[i].name)"),
     "signin_screen.c:ra_build": "private_name(ra_user())",
     "signin_screen.c:sgdb_build": "private_name(masked)",
     "signin_screen.c:ra_signin_screen": "see keyboard.c:kb_draw",
@@ -221,7 +229,7 @@ KNOWN = {
     "scraper_screen.c:scp_settings": ("private_name(ss_user())", "private_name(tail)"),
     "scraper_screen.c:ss_page_build": "private_name(ss_user())",
     "scraper_screen.c:ss_page_key": "private_name(ss_user())",
-    "about_screen.c:about_refresh": "private_name(ip)",
+    "about_screen.c:about_refresh": "private_name(w->ip)",
     # a pop-up over a game: Diatom draws it, so a name cannot be in one
     "launch_screen.c:launch_on_run": "memcpy(it.bare, it.head, sizeof it.bare);",
     "main.c:notice_pump": "if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);",
@@ -297,10 +305,12 @@ KNOWN = {
     "shareview_screen.c:op_notice": "no: that a PIN is off, with no PIN in it",
     "zystream/main.c:offer": "no: the page's own answer, in the browser",
     # nothing on the screen
+    "share_screen.c:to_list": "no: a handheld's own name, a model and four hex digits, which is no secret",
     "diatompid.c:is_by_name": "no: the name of a program that runs, compared and never drawn",
     "player2_screen.c:p2op_net_addr": "see p2panel.c:p2panel_draw",
     "clients.c:clients_count": "no: how many browsers",
     "syncd.c:syncd_hub_pick": "no: it goes to Syncthing",
+    "syncpsp.c:back": "no: a save's own file name, put back on the card",
     "devmode_screen.c:dev_ssh_forget": "no: it wipes it",
     "devmode_screen.c:dev_cable_has_addr": "no: it compares it, and nothing shows it",
     "devmode_screen.c:dev_ssh_tick": "no: it starts SSH with it",
@@ -308,9 +318,13 @@ KNOWN = {
     "hotspot.c:start": "no: it makes the network",
     "hotspot.c:ap_begin": "no: it makes the network",
     "link_screen.c:lop_scan_take": "no: handhelds' names, which are no secret",
-    "main.c:menu_wifi": "no: it hands the name on, and its callers are here",
+    "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
+    "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
+    "sync_screen.c:sync_before_game": "no: a line of the log",
+    "wifi.c:wifi_join_temp_poll": "no: the address, handed on to who asked",
+    "sync_screen.c:sync_before_game": "no: a line of the log",
     "main.c:main": "no: --wifi-check's lines on a terminal, and a shot's own words",
-    "report_screen.c:logs_wifi": "no: whether there is a network",
+    "menu_runner.c:wifi_join_any": "no: whether there is a network",
     "report_screen.c:logs_step": "see report_screen.c:report_rows",
     "testbuild_screen.c:tb_step_logs": "see testbuild_screen.c:tb_rows",
     "syncgroups.c:syncgroups_merge": "no: the saved networks, merged on the card",
@@ -336,18 +350,23 @@ KNOWN = {
 # one draws before its number goes up
 FETCHES = {
     "diatompid.c:is_by_name": 2,
+    "share_screen.c:to_list": 3,               # only a name with Share Games' prefix
     "player2_screen.c:p2_view_now": 6,
     "sync_screen.c:devices_build": 2,
     "sync_screen.c:page_build": 2,
     "sync_screen.c:device_value": 2,
     "sync_screen.c:conflict_build": 2,
-    "sync_screen.c:sync_before_game": 3,        # one of them, and two in the log
+    "sync_screen.c:sync_before_game": 2,        # the same name twice, in the log
+    "btlook.c:btlook_now": 2,
+    "about_screen.c:about_refresh": 2,          # whether there is one, and the row
+    "shelf_draw.c:eh_poll": 2,
+    "wifi.c:wifi_join_temp_poll": 3,
     "search_page.c:search_page_show": 2,
     "cheats_screen.c:heading_now": 2,
     "cheats_screen.c:matches": 2,
     "wifi_menu.c:wifi_build": 1,
     "menu_runner.c:wifi_key": 9,
-    "sysmenu_screen.c:menu_build": 4,
+    "sysmenu_screen.c:menu_build": 3,
     "scraper_screen.c:scp_settings": 2,
     "usbdrive_screen.c:usb_ask": 2,
     "mesh_screen.c:own_name": 2,
@@ -379,7 +398,7 @@ FETCHES = {
     "xfer_screen.c:xfer_logs_gather": 11,
     "xfer_screen.c:xs_cable_services": 2,
     "xfer_screen.c:xs_open": 3,
-    "xfer_screen.c:xs_tick": 2,
+    "xfer_screen.c:xs_tick": 3,
 }
 
 # A code anybody may scan: a page of the website, no way in
@@ -399,6 +418,7 @@ PRESENTS = {
     "device/pixel2.c:plat_save_screen": "a port's loading picture",
     "device/rg35xxsp.c:plat_save_screen": "a port's loading picture",
     "device/pixel2.c:show_black": "black",
+    "device/pixel2.c:soft_present": "the first home, drawn before the graphics are there: no name and no code is on it",
     "device/rg35xxsp.c:show_black": "black",
 }
 GATED = ("device/pixel2.c", "device/rg35xxsp.c", "device/brick.c")
@@ -545,14 +565,15 @@ I Am Not Left Handed Either, But I Can Still Beat You | Not So Disaster | Stormi
 Clear the second stage without losing a life. | Reach the fortress above the clouds. | Unlocked · 5 points | 74/100
 Beat the Koma Faction's general in the arena on Hard, with no  | continues, no items and no help from a second player, and do it
 before the timer reaches thirty seconds.\\n\\nYour score must be  | higher than the arena's own for the stage, or it does not count.
-Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
+firmware.bin | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
 Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | Hagane: The Final Conflict
 Contra (USA).zip | receiving Contra (USA).zip | PICO-8 | pico-8_0.2.7_windows.zip | pico-8_0.2.7_raspi.zip | DTOV
 Mega Man 3 | Mega Man 2 | Tetris | Metal Gear | Castlevania | Tekken | Crash | Tony Hawk | Spyro
 Neon Harbor | The Lowlights | Paper Satellites | Mira Vale | Slow Static | Coastline Radio | Juno Park | Afterglow Sessions
 Quiet Machines | Oslo Drive | Small Hours | Singles | Live at the Pier | Sintel | Nature Walks | Tears of Steel | Big Buck Bunny
 Elephants Dream | Pride and Prejudice | Jane Austen | The Time Machine | H. G. Wells
-Castlevania - Symphony of the Night: Definitive Edition""",
+Castlevania - Symphony of the Night: Definitive Edition
+Paper Boats | The Lighthouse Keeper's Daughter and the Paper Boats of the Northern Harbor""",
     "a library a port asks for": "libSDL2_mixer-2.0.so.0",
     "a playlist or a collection, by a name the player gave it, which is shown": "Road Trip | Lo-fi Beats | Couch Co-op",
     "a system": """
@@ -563,6 +584,10 @@ supervision | vectrex | virtualboy | wonderswan | SFC | GB | Game Boy Color | GB
 Neo Geo Pocket Color | NGPC | Arcade | ARCADE | PSP | Nintendo DS | Super Nintendo | Sega CD | TurboGrafx-16 | Dreamcast""",
     "a service or a catalog everybody has": "Open Road - Demo Library | ScreenScraper | SteamGridDB | Meshnet",
     "the two handhelds of a Link Cable, by the names it gives them, which are shown": "7F2A | 0C11 | B3E4 | Pixel\\xc2\\xa0 | 2 0C11",
+    "what Share Games sends, by its name on the card, which is shown": """
+Lumen Drift | Moss Knight | Moss Knight.gba | Ember Vale | Sky Tide | Harbor Lights | Cave Runner | Pocket Comet | Tin Rocket
+Trip | notes.txt | Manuals | Albums | old.sh | scph5501.bin | pico8_64 | received | roms/Game Boy Advance""",
+    "an app of the store": "Files",
     "every handheld's own address": "zyperos.local | zyperos.local/play | /play | %s.local",
     "an address the launcher reads, found by its form, or the front of one": """
 http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
@@ -574,10 +599,22 @@ http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
     "a button, a page or a state, by the word the code has for it": """
 MP4 | SELECT | SELECT+%s | SELECT+R2 | SELECT+L1 | PIN | Wi-Fi password | Storage | Controls | Ports | (none) | selected | eject-first | works | refused | port
 idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
+sending | sending-items | receiving | offer-more | offer-port-long | no %.32s | full
 screenshot | launcher_shader | dpad | select | start | menu | volup | voldn | power | l1 | r1 | l2 | r2 | f1 | f2 | l3 | r3
 home | rest | menu-dot-low | menu-dot-middle | menu-dot-high | us | jp | eu | kr | au | wor | br | av1 | prores
 windows | android | linux | macos | ios | America/New_York | America/Sao_Paulo | America/Bahia_Banderas | Pacific/Honolulu
 Africa/Johannesburg""",
+    "an app that nobody made, and what it says it asks for": """
+Dice Tray | Page Turner | Books | Block Drop | Lap Timer | Moss Quest
+So the falling blocks shake the handheld when a line clears.
+To copy, move and rename the files in every folder you have.
+They show how far a long copy has come, from red up to green | When a line clears | They count your lines
+To post your best score | To copy your files | To fetch a cover for a book you name""",
+    "why a picture of the store is not read, in the log": """
+no plain file | over a picture's size | no PNG | no memory | it does not read | IHDR | a size no picture of an app has
+not the size its header says""",
+    "a tab of the store and what it stands at, by the word the code has for it": """
+games | apps | tools | installed | loading | offline | nostore | needs-system | failed | none-yet | closed""",
     "a file, a folder or a card of the launcher's own": """
 %s/coreopts-show.cfg | design-%s | shots\\t%s\\n | c0.png | now.png | c%d.png | snap.png | %s.part | %s.jpg | %s.png | %s.dtov | shader.%s
 tools/fixtures/screenshot.png | SCREENSHOTS.png | Screenshots/Nintendo 64 | Screenshots/SNES | Screenshots/PlayStation
@@ -587,6 +624,8 @@ roms/snes | roms/gba
 zyperos-states | folder path missing | insufficient space in folder | current 12.3 MB < required 64 MB
 insufficient space on disk for database (/mnt/SDCARD/.userdata/pixel2/sync/index-v2): """,
 }
+# Shown on purpose in one file alone: everywhere else the same words are a person's handheld
+SHOWN_IN = {"share_screen.c": {"Brick 0C11", "Pixel 2 7F2A", "R36S 1A2B"}}    # the handhelds of Share Games, whose names it shows
 NOBODYS = {w.strip(): why for why, lines in NOBODYS.items() for line in lines.strip("\n").split("\n") for w in line.split(" | ")}
 
 
@@ -636,7 +675,8 @@ def own_names(poses):
     ids = set(re.findall(r'#define SHOT_\w+\s+"([A-Z0-9-]+)"', (ROOT / "src/syncd.c").read_text()))    # looked for by their first seven
     return [f"src/{f}:{line + body[:at].count(chr(10))}: {fn} writes \"{s}\" itself: a name or a code of a person's "
             f"comes from src/posename.h, and anything else is in NOBODYS"
-            for f, fns in poses.items() for fn, (line, body) in fns.items() for at, s in said(body) if s.strip() not in NOBODYS and s not in ids]
+            for f, fns in poses.items() for fn, (line, body) in fns.items() for at, s in said(body)
+            if s.strip() not in NOBODYS and s not in ids and s not in SHOWN_IN.get(f, ())]
 
 
 def main():

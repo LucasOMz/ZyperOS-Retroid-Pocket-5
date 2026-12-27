@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-recents-played
 #| a program of its own reaches Recents and Played (src/stats.h, "a program of its own"):
 #| launch.sh's run_port with stand-ins runs `zyperos.elf --port-played` as the program ends, before

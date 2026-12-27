@@ -226,7 +226,7 @@ typedef struct {
 	double  flash_v[16], flash_a[16];
 	int     nfv, nfa;            /* the starts of the flashes seen, and heard */
 	double  dark_v;              /* the first picture that is none, -1 for none */
-	double  hz;                  /* the tone's, from its crossings of zero in the flashes */
+	double  hz;                  /* the tone's, from the length of its loud half waves in the flashes */
 	double  long_v;              /* the longest a picture stays */
 	int     cw, ch;              /* the cover's, 0 for none */
 	unsigned crgb;               /* and its middle pixel */
@@ -280,8 +280,9 @@ static void read_back(const char *path, got *g)
 	int vi = -1, ai = -1, ci = -1;
 	bool white = false, loud = false;
 	double last_v = -1, last_key = 0, prev = 0, lit_from = 0;
-	long cross = 0, turns = 0;
-	int lit = 0;
+	long waves = 0, whole = 0;
+	int lit = 0, wave = 0;
+	float top = 0;
 	double lit_s = 0;
 
 	memset(g, 0, sizeof *g);
@@ -377,20 +378,30 @@ static void read_back(const char *path, got *g)
 						const double at = t + (double)i / fr->sample_rate;
 
 						if (fabsf(s[i]) > 0.1f) {
-							if (!loud && g->nfa < 16) { g->flash_a[g->nfa++] = at; lit_from = at; turns = lit = 0; }
+							if (!loud && g->nfa < 16) { g->flash_a[g->nfa++] = at; lit_from = at; whole = lit = 0; }
 							loud = true;
 						} else if (loud && at - lit_from > 0.12) {
 							loud = false;
 						}
 						/* A whole flash's: what follows one that the end
-						 * cut off is silence, and no tone */
-						if (loud && at - lit_from < 0.09) {
-							turns += (prev < 0) != (s[i] < 0);
-							lit++;
-						} else if (loud && lit) {
-							cross += turns;
+						 * cut off is silence, and no tone. And its loud half
+						 * waves alone: a capture that a full computer let
+						 * wait has silence there for what it missed, whose
+						 * noise crosses zero too */
+						if ((prev < 0) != (s[i] < 0)) {
+							if (loud && at - lit_from < 0.09 && top > 0.1f) {
+								whole++;
+								lit += wave;
+							}
+							wave = 0;
+							top = 0;
+						}
+						wave++;
+						if (fabsf(s[i]) > top) top = fabsf(s[i]);
+						if (loud && lit && at - lit_from >= 0.09) {
+							waves += whole;
 							lit_s += (double)lit / fr->sample_rate;
-							turns = lit = 0;
+							whole = lit = 0;
 						}
 						prev = s[i];
 					}
@@ -399,7 +410,7 @@ static void read_back(const char *path, got *g)
 		}
 		av_packet_unref(p);
 	}
-	g->hz = lit_s > 0 ? (double)cross / 2 / lit_s : 0;
+	g->hz = lit_s > 0 ? (double)waves / 2 / lit_s : 0;
 	/* Its pictures are counted with no sound too, and it is not `ok` */
 	g->ok = ai >= 0;
 out:

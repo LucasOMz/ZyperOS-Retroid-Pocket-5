@@ -54,6 +54,8 @@ static void merge(void)
 	static char line[8192];
 	static const char *const mine[] = { "coreopt..mgba_frameskip", "disabled",
 	                                    "coreopt.PSP.ppsspp_frameskip", "1", NULL };
+	static const char *const cart[] = { "coreopt.SEGACD.genesis_plus_gx_cart_size", "4meg", NULL };
+	const char *own, *given;
 
 	printf("the defaults under the player's own:\n");
 	sent(NULL, dev_coreopts_pixel2, "GB", line, sizeof line);
@@ -92,6 +94,13 @@ static void merge(void)
 	sent(mine, dev_coreopts_pixel2, "GBA", line, sizeof line);
 	ck(has(line, "mgba_frameskip=disabled") && !has(line, "mgba_frameskip=auto"),
 	   "a player's mGBA frameskip over every device's");
+	sent(NULL, NULL, "SEGACD", line, sizeof line);
+	ck(has(line, "genesis_plus_gx_cart_size=disabled"),
+	   "no backup RAM cartridge in the Sega CD on Genesis Plus GX Beehive");
+	sent(cart, NULL, "SEGACD", line, sizeof line);
+	ck((own = strstr(line, "genesis_plus_gx_cart_size=4meg;")) &&
+	   (given = strstr(line, "genesis_plus_gx_cart_size=disabled;")) && own > given,
+	   "and the one a player asks for on that shelf, sent last");
 	sent(NULL, NULL, "PSP", line, sizeof line);
 	ck(!strstr(line, "ppsspp_frameskip") && has(line, "mgba_frameskip=auto"),
 	   "no device's own: every device's alone (the Brick's today)");

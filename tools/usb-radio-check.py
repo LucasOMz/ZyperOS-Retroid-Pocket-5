@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Exercise the USB card's storage and the Linux supplicant client without hardware."""
 import ctypes
+import fcntl
 import json
 from pathlib import Path
 import runpy
@@ -10,6 +11,48 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
+
+
+def check_word(root):
+    """What the service leaves for the launcher (src/btjob.h) of a start and a stop"""
+    if not sys.platform.startswith("linux"):
+        print("skipped: the service's word for the launcher, not on Linux")
+        return
+    service = runpy.run_path("plastron/buildroot/package/usbrole/src/bluetooth")
+    g, said = service["main"].__globals__, []
+    g.update(RUN=root / "word", WORD=root / "word.lock")
+
+    def look(fail):
+        def body(*_):
+            text = g["WORD"].read_text()
+            with g["WORD"].open() as other:
+                try:
+                    fcntl.flock(other, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    said.append(text)
+            if fail:
+                raise RuntimeError("no adapter")
+        return body
+
+    g.update(start=look(False), stop=look(False), store=look(False), BONDS=root)
+    g["os"].environ["USERDATA_PATH"] = str(root)
+    for action in ("boot", "start", "stop"):
+        service["main"](action)
+        word, at = said.pop().split()
+        assert word == ("stop" if action == "stop" else "start") and int(at) >= 0 and not said
+    # Keeping a pairing is no turn
+    before = g["WORD"].read_text()
+    service["main"]("store")
+    assert not said and g["WORD"].read_text() == before
+    g["start"] = look(True)
+    try:
+        service["main"]("start")
+    except RuntimeError:
+        assert g["WORD"].read_text() == "failed\n"
+    else:
+        raise AssertionError("a start that failed said nothing")
+    print("ok: a start, a stop and a start that failed, as the launcher reads them")
 
 
 def check_bonds(root):
@@ -98,7 +141,7 @@ int join_lab(int band, int heard) {
 }
 int read_lab(void) {
     wifi_net net;
-    return wifi_scan_take(&net, 1) == 1 && net.known && net.mhz == 5240 &&
+    return wifi_scan_take(&net, 1) == 1 && net.known && net.mhz == 5240 && net.only == WIFI_5 &&
            net.bands == (WIFI_24 | WIFI_5);
 }
 ''')
@@ -106,11 +149,21 @@ int read_lab(void) {
     subprocess.run(["cc", "-shared", "-fPIC", "-std=gnu11", "-D_GNU_SOURCE", "-Isrc",
                     f'-DWPA_CLI="{cli}"', f'-DWPA_SOCK="{root}"',
                     "-Wl,--wrap=clock_gettime", "-Wl,--wrap=sleep",
-                    "src/wifi.c", "src/spawn.c", driver, "-o", lib], check=True)
+                    "src/wifi.c", "src/wifinow.c", "src/spawnread.c", "src/spawn.c", driver, "-o", lib], check=True)
     client = ctypes.CDLL(str(lib))
+    (root / "freq").write_text("5180 5240\n")
     client.wifi_scan_start.restype = ctypes.c_bool
     client.wifi_dual_band.restype = ctypes.c_bool
     calls = root / "calls"
+
+    def polled():
+        """The scan's end: its questions are programs, looked at and never waited for"""
+        for _ in range(2000):
+            if state := client.wifi_scan_poll():
+                return state
+            time.sleep(0.005)
+        raise AssertionError("the scan's questions have no end")
+
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as server:
         server.bind(str(root / "wlan0"))
         server.settimeout(2)
@@ -141,25 +194,32 @@ int read_lab(void) {
                 server.sendto(b"<3>CTRL-EVENT-" + event, addr)
             else:
                 client.radio_advance_ms(30000)
-            assert client.wifi_scan_poll() == expect
+            assert polled() == expect
             assert server.recvfrom(256) == (b"DETACH", addr)
             assert client.read_lab() == (expect == 1)
-        # The joined network's own events, with no fork and no wait
-        client.wifi_watch_changed.restype = ctypes.c_bool
-        assert not client.wifi_watch_changed()
-        client.wifi_watch_start()
+            asked = calls.read_text().split("\n")
+            assert ("get_network 7 freq_list" in asked) == (expect == 1)
+        # A page left in the middle of the questions: the next scan has its own
+        assert client.wifi_scan_start()
+        msg, addr = server.recvfrom(256)
+        server.sendto(b"OK\n", addr)
+        client.wifi_scan_poll()
+        server.recvfrom(256)
+        server.sendto(b"OK\n", addr)
+        server.sendto(b"<3>CTRL-EVENT-SCAN-RESULTS ", addr)
+        while client.wifi_scan_poll() == 0 and "scan_results" not in calls.read_text():
+            time.sleep(0.005)
+        client.wifi_scan_cancel()
+        assert server.recvfrom(256) == (b"DETACH", addr) and client.wifi_scan_poll() == -1
+        assert client.wifi_scan_start()
         msg, addr = server.recvfrom(256)
         assert msg == b"ATTACH"
         server.sendto(b"OK\n", addr)
+        client.wifi_scan_poll()
+        assert server.recvfrom(256) == (b"SCAN", addr)
+        server.sendto(b"OK\n", addr)
         server.sendto(b"<3>CTRL-EVENT-SCAN-RESULTS ", addr)
-        assert not client.wifi_watch_changed()
-        for event in (b"DISCONNECTED bssid=00:01:02:03:04:05 reason=3", b"CONNECTED - Connection to 00:01:02:03:04:06"):
-            server.sendto(b"<3>CTRL-EVENT-" + event, addr)
-            assert client.wifi_watch_changed() and not client.wifi_watch_changed()
-        assert not calls.read_text().count("status")
-        client.wifi_watch_stop()
-        assert server.recvfrom(256) == (b"DETACH", addr)
-        assert not client.wifi_watch_changed()
+        assert polled() == 1 and client.read_lab()
     auto, low, high = 0, 1, 2
     both = low | high
     assert client.wifi_dual_band()
@@ -276,7 +336,7 @@ int main(int argc, char **argv) {
     assert(bt_forget(peer) && access(path, F_OK) != 0);
     /* BlueZ says so a moment after bluetoothctl's connect came back */
     late = 3;
-    assert(bt_connect(peer, NULL, 0) && !late);
+    assert(bt_connect(peer) == BT_OK && !late);
     write_text(path, "40:41:42:43:44:45x");
     assert(!unlink(USB_CONTROLLER));
     bt_usb_follow("");
@@ -332,9 +392,8 @@ int spawn_capture(char *const argv[], char *out, size_t cap, int timeout) {
     return -1;
 }
 int main(void) {
-    char err[64];
     assert(!unsetenv("ZYPEROS_USB_BT"));
-    assert(bt_pair("40:41:42:43:44:45", err, sizeof err) && !removed);
+    assert(bt_pair("40:41:42:43:44:45") == BT_OK && !removed);
     assert(bt_forget("40:41:42:43:44:45") && removed == 1);
     unlink("/tmp/zyperos_btpass"); /* launch.sh's request, no one's here */
     return 0;
@@ -434,6 +493,7 @@ def check_stack(root):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check_bonds(Path(scratch))
+        check_word(Path(scratch))
         if sys.platform.startswith("linux"):
             check_stack(Path(scratch))
             check_trust(Path(scratch))
@@ -441,4 +501,4 @@ if __name__ == "__main__":
             check_built_in(Path(scratch))
             check_wifi(Path(scratch))
         else:
-            print("Linux supplicant socket tests run on Linux")
+            print("skipped: the stack, the trust, the sound, the built-in radio and the Wi-Fi, not on Linux")

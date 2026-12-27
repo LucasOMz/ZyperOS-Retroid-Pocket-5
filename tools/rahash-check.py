@@ -525,8 +525,8 @@ def support(rac):
              ("DC", "chd,cdi,gdi,cue", "Shenmue.mds", "file"),
              ("DC", "chd,cdi,gdi,cue,m3u", "Shenmue.m3u", "ok"),
              ("SEGACD", "", "Sonic CD.chd", "file"),
-             ("SFC", "hive,sfc,smc,zip", "Chrono Trigger MSU-1.hive", "file"),
-             ("SFC", "hive,sfc,smc,zip", "Chrono Trigger.sfc", "ok"),
+             ("SFC", "sfc,smc,zip,hive", "Chrono Trigger MSU-1.hive", "file"),
+             ("SFC", "sfc,smc,zip,hive", "Chrono Trigger.sfc", "ok"),
              ("SEGACD", "chd,cue,hive,iso,m3u", "Sonic CD.hive", "system"))
     for tag, exts, name, want in cases:
         out = subprocess.run([BIN, "--support", tag, exts, name],

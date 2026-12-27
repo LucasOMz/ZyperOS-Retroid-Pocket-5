@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-pico8-display
 #@ slots: 1
 #| your PICO-8's Display default: a shelf never set plays it at Original Shape (its row says so, a

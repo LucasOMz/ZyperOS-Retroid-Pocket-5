@@ -242,7 +242,7 @@ done
 
 # Both functions on a USB combo adapter bind independently. The 8723DU
 # needs the 88xx set too, for the target of its configuration symlink.
-for option in BT=m BT_HCIBTUSB=m BT_HCIBTUSB_RTL=y BT_RTL=m BT_BREDR=y BT_LE=y BT_RFCOMM=m UHID=y HID_GENERIC=y; do
+for option in BT=m BT_HCIBTUSB=m BT_HCIBTUSB_RTL=y BT_RTL=m BT_BREDR=y BT_LE=y BT_RFCOMM=m UHID=m HID_GENERIC=m; do
 	grep -qx "CONFIG_$option" "$C" || bad "USB Bluetooth needs CONFIG_$option"
 done
 for flavor in px2/zyperos g350/g350 r36s/r36s; do

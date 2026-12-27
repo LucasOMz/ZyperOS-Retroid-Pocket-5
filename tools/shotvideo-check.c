@@ -42,6 +42,7 @@
 #include "wdog.h"
 
 #include <fcntl.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -124,6 +125,17 @@ static Uint32       display_lost_at;
 static bool         video_shown = true;
 bool                g_port_menu;
 static void take_from_splash(void) { }
+/* The first picture's own way to the screen, before the display is taken
+ * (plat_soft_begin): never on here, soft_ren stays NULL */
+static SDL_Renderer *soft_ren __attribute__((unused));
+static struct { uint32_t pitch, w, h; uint64_t size; } pic_buf __attribute__((unused));
+static pthread_t     video_thread __attribute__((unused));
+static bool          video_thread_known __attribute__((unused));
+static void pic_whole(void) { }
+static void soft_present(void) { }
+static void soft_let_go(void) { }
+static void soft_forget(void) { }
+static void start_early_mark(const char *name) { (void)name; }
 static bool take_back(unsigned max_ms, int *err) { (void)max_ms; (void)err; return true; }
 
 #if defined SV_PIXEL2

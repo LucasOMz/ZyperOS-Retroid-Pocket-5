@@ -5,4 +5,5 @@ CHECKS += check-bios
 #| the core's order (with the one delete that fixes it when a good later name is there), while a
 #| right-size one starts; a folder a core needs (blueMSX's Machines) is asked for; a DS's dumps, which its games start without, are refused only when there
 #| and no dump, or one half of the BIOS alone; and a shelf whose games may bring their own BIOS set
-#| (Atomiswave's awbios.zip) is asked for it only after its core refused a game
+#| (Atomiswave's awbios.zip, the Neo Geo's neogeo.zip, which may be beside the game too) is asked for
+#| it only after its core refused a game, as a Beehive pack's shelf is for its disc BIOS

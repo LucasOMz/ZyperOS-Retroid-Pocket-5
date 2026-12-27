@@ -18,7 +18,11 @@ started by ZYPEROS_AUTOLAUNCH:
 - a refused game is tried twice and no more;
 - a refused Atomiswave game names Bios/dc/awbios.zip when that is not there,
   and is only said not to have started when it is;
-- a refused DS game, whose shelf has no set to ask for, the same;
+- a refused Neo Geo game names Bios/neogeo.zip, and not when it is beside the
+  game, where FinalBurn Neo takes it from as well; refused once, it plays on
+  the second try and nothing is said;
+- a refused DS game, whose shelf has no set to ask for, is only said not to
+  have started;
 - one of the two, never both: with a pick of the player's in the core's
   settings, the question about them (Board #315's) and no word beside it; a
   missing awbios.zip is named and nothing asked;
@@ -41,6 +45,7 @@ OUT = ROOT / 'build-native/refused-launch'
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 GAMES = {'NDS': ('Nintendo DS', 'Mario Kart DS (USA).nds'),
          'AW': ('Atomiswave', 'mslug6.zip'),
+         'NEOGEO': ('Neo Geo', 'mslug.zip'),
          'MSX2': ('MSX2', 'Aleste (Japan).rom')}
 ASKED = 'before its first frame with'        # the question about the core's settings
 SAID = 'launch: said of '                    # a word with no reason in it
@@ -95,15 +100,19 @@ def ended():
             pass
 
 
-def start(env, tag, refuses=False):
+def start(env, tag, refuses=False, once=False):
     """ZYPEROS_AUTOLAUNCH on `tag`'s game: how many times a Diatom was sent
-    it, and the launcher's log. A question waits for an answer nobody gives
+    it, and the launcher's log. Its core refuses it every time, or the first
+    time alone (`once`). A question waits for an answer nobody gives
     here, so the launcher is told to stop then, which is one: what comes after
     the question is in the log too"""
     root, sock, log = OUT / 'root', Path(env['ZYPEROS_DIATOM_SOCKET']), OUT / 'launcher.log'
     ended()
-    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-core-refuses', sock):
+    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-core-refuses',
+              root / 'diatom-refuses', sock):
         f.unlink(missing_ok=True)
+    if once:
+        (root / 'diatom-refuses').write_text('ERROR\tcode=rom_unreadable\tmsg=core refused the rom')
     if refuses:
         (root / 'diatom-core-refuses').touch()
     with open(log, 'w') as f:
@@ -122,12 +131,19 @@ def start(env, tag, refuses=False):
     ended()
     f = root / 'diatom-lines.txt'
     n = sum(ln.startswith('RUN\t') for ln in f.read_text().splitlines()) if f.exists() else 0
-    return n, log.read_text(errors='replace')
+    # This run's own folder has "refused" in its name
+    return n, log.read_text(errors='replace').replace(str(OUT), 'CARD')
 
 
 def quiet(log):
-    """Nothing said and nothing asked: the game ran"""
-    return 'refused' not in log and SAID not in log and ASKED not in log
+    """Nothing said and nothing asked: the game ran. The launch's own lines
+    alone: a library may say "refused" of a connection"""
+    return not re.search(r'launch: .*refused', log) and SAID not in log and ASKED not in log
+
+
+def seen(n, log):
+    """What a row that failed shows: each line with the word, and the end"""
+    return n, [ln for ln in log.splitlines() if 'refused' in ln], log[-600:]
 
 
 def pick(tag, on):
@@ -152,16 +168,16 @@ try:
     check('and the file is named', 'refused: Bios/firmware.bin is 0 bytes' in log, log[-600:])
     (bios / 'firmware.bin').write_bytes(b'\0' * 262144)
     n, log = start(env, 'NDS')
-    check('with a 256 KB one it starts', n == 1 and quiet(log), (n, log[-600:]))
+    check('with a 256 KB one it starts', n == 1 and quiet(log), seen(n, log))
     (bios / 'firmware.bin').unlink()
     n, log = start(env, 'NDS')
-    check('and with none', n == 1 and quiet(log), (n, log[-600:]))
+    check('and with none', n == 1 and quiet(log), seen(n, log))
     n, log = start(env, 'MSX2')
     check('an MSX2 game with no Bios/Machines goes to no Diatom, the folder named',
           n == 0 and 'refused: Bios/Machines/ is not on the card\n' in log, (n, log[-600:]))
     (bios / 'Machines').mkdir()
     n, log = start(env, 'MSX2')
-    check('and with it, it starts', n == 1 and quiet(log), (n, log[-600:]))
+    check('and with it, it starts', n == 1 and quiet(log), seen(n, log))
 
     n, log = start(env, 'NDS', refuses=True)
     check('a DS game the core refuses: tried twice, then said not to have started, once, and nothing asked',
@@ -181,8 +197,19 @@ try:
     n, log = start(env, 'AW', refuses=True)
     check('with the file there, it is not asked for: only said not to have started',
           n == 2 and 'there is no Bios/' not in log and log.count(SAID) == 1, (n, log[-900:]))
+    n, log = start(env, 'NEOGEO', refuses=True)
+    check('a refused Neo Geo game: tried twice, then asks for Bios/neogeo.zip, and nothing else is said',
+          n == 2 and 'fbneo refused the game, and there is no Bios/neogeo.zip\n' in log and SAID not in log,
+          (n, log[-900:]))
+    n, log = start(env, 'NEOGEO', once=True)
+    check('refused once: it plays on the second try, and no file is asked for',
+          n == 2 and 'there is no Bios/' not in log and SAID not in log, (n, log[-900:]))
+    (OUT / 'Roms/Neo Geo/neogeo.zip').write_bytes(b'PK')
+    n, log = start(env, 'NEOGEO', refuses=True)
+    check('with neogeo.zip beside the game, it is not asked for: only said not to have started',
+          n == 2 and 'there is no Bios/' not in log and log.count(SAID) == 1, (n, log[-900:]))
     n, log = start(env, 'AW')
-    check('a game that ran says nothing', n == 1 and quiet(log), (n, log[-600:]))
+    check('a game that ran says nothing', n == 1 and quiet(log), seen(n, log))
     pick('NDS', True)
     n, log = start(env, 'NDS', refuses=True)
     check('refused with a pick in its core settings: the question, and no word beside it',

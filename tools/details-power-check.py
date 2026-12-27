@@ -11,12 +11,12 @@ import importlib.machinery
 import importlib.util
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import scratch  # noqa: E402
 
 BINARY = ROOT / 'build-native/zyperos'
 GAME = 'Castlevania - Symphony of the Night'
@@ -89,7 +89,7 @@ def main():
         print(f'check-details-power: {BINARY} missing (make native)')
         return 1
     desk, rs = module('desk', ROOT / 'tools/desk'), module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zydp-'))
+    tmp = Path(scratch.folder('zydp-'))
     rs.demo_card(tmp / 'card', None, {'artwork': {}})
     (tmp / f'card/Roms/PlayStation/.cheevos/{GAME} (USA).set').write_text(SET)
     for page in ('Game Details', 'Achievements', 'one achievement'):

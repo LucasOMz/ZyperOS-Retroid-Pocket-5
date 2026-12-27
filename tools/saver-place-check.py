@@ -148,8 +148,10 @@ def filled(tmp, base, dev, shots):
     if not ok:
         return False, 'no shot'
     im = Image.open(out).convert('RGB')
-    red, _, blue = im.split()
-    box = ImageChops.multiply(red, blue).point(lambda v: 255 if v > 200 else 0).getbbox()
+    # ART alone, by its green: the card and the time stand on a light surface,
+    # as red and as blue as ART is, and past the picture's own sides
+    red, green, blue = im.split()
+    box = ImageChops.multiply(ImageChops.multiply(red, blue), ImageChops.invert(green)).point(lambda v: 255 if v > 200 else 0).getbbox()
     k = min(im.width / 160, im.height / 144)
     # Its last column is black, and so not in the box
     if not box or abs(box[3] - box[1] - 144 * k) > 2 or abs(box[2] - box[0] - 159 * k) > k / 2 + 2:

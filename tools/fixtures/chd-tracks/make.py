@@ -11,12 +11,14 @@ which a CHD pads each track to.
 import struct
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import scratch  # noqa: E402
 
 LENGTHS = (29, 30, 27)
 here = Path(__file__).resolve().parent
-work = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())
+work = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(scratch.folder('zyperos-chd-tracks-'))
 bcd = lambda v: v // 10 << 4 | v % 10
 out = bytearray()
 for n in range(sum(LENGTHS)):

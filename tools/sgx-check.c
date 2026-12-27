@@ -8,6 +8,8 @@
  * itself (no game needed), whose code maps the console's RAM and counts in
  * its first byte for ever, and holds:
  *
+ *   - the Beehive fork refuses a pack it cannot read and goes on: the card
+ *     is then run by the same core;
  *   - the core names itself by the name given, the one src/corestate.c
  *     keeps for it (a resume point is one core's own), and wants the game's
  *     path;
@@ -181,6 +183,18 @@ int main(int argc, char **argv)
 
 	memset(&game, 0, sizeof game);
 	game.path = card;
+	if (strstr(argv[4], "Beehive")) {
+		char pack[512];
+		FILE *f;
+
+		snprintf(pack, sizeof pack, "%s/broken.hive", argv[2]);
+		f = fopen(pack, "wb");
+		if (!f || fputs("not a pack", f) < 0 || fclose(f)) { perror(pack); return 2; }
+		game.path = pack;
+		fflush(stdout);
+		check(!retro_load_game(&game), "a pack it cannot read is refused");
+		game.path = card;
+	}
 	if (!retro_load_game(&game)) { printf("  FAIL the core did not load the card\n"); return 1; }
 
 	n = retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);

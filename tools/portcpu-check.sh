@@ -83,9 +83,13 @@ done
 rm -rf "$CPUFREQ"; : > "$LOG"; cpu_keep; cpu_back
 is "a computer without cpufreq: nothing" "$(cat "$LOG")" ""
 
-is "run_port keeps them before MP4's follower, and puts them back once, after the port and the follower" \
-	"$(sed -n '/^run_port() {/,/^}/p' $S | grep -v '^[[:space:]]*#' | grep -oE '^	+cpu_keep$|--mp4-follow|kill -KILL -"\$PORT_PID"|wait "\$follow"|^	+cpu_back$' | tr -d '\t"$' | tr '\n' ',')" \
-	"cpu_keep,--mp4-follow,kill -KILL -PORT_PID,wait follow,cpu_back,"
+# port_strays ends what the port left running, by its group
+is "run_port keeps them before MP4's follower, and puts them back once, after the port, what it left and the follower" \
+	"$(sed -n '/^run_port() {/,/^}/p' $S | grep -v '^[[:space:]]*#' | grep -oE '^	+cpu_keep$|--mp4-follow|port_strays port$|wait "\$follow"|^	+cpu_back$' | tr -d '\t"$' | tr '\n' ',')" \
+	"cpu_keep,--mp4-follow,port_strays port,wait follow,cpu_back,"
+is "port_strays ends its whole group" \
+	"$(sed -n '/^port_strays() {/,/^}/p' $S | grep -v '^[[:space:]]*#' | grep -oE 'kill -(TERM|KILL) -"\$PORT_PID"' | tr -d '"$' | tr '\n' ',')" \
+	"kill -TERM -PORT_PID,kill -KILL -PORT_PID,"
 
 [ "$fails" -eq 0 ] && { echo "check-portcpu: ok"; exit 0; }
 echo "check-portcpu: $fails failed"; exit 1

@@ -87,7 +87,7 @@ arm64 | aarch64)
 	else
 		bad "the traffic's code:"; sed 's/^/       /' "$T/out" 2> /dev/null
 	fi ;;
-*) echo "  skip the traffic's code is arm64's, this computer is not" ;;
+*) echo "  skipped: the traffic's code, arm64's, and this computer is not" ;;
 esac
 
 # 4. Timing only: the new code writes no register of its own, names no power

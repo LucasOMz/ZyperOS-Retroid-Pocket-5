@@ -16,6 +16,7 @@ and OpenSSL 3 for release.sh's rows (left out where there is none).
 """
 import hashlib
 import importlib.util
+import lzma
 import os
 import re
 import shutil
@@ -298,7 +299,7 @@ def release_sh(top, device, other):
                     (".gitignore", "out/\n"),
                     # What release.sh asks of the cores, and the page's words: not what this looks at
                     ("mk/build-small-cores.sh", "exit 0\n"), ("mk/core-stamp.sh", "exit 0\n"),
-                    ("mk/libco-aarch64.sh", "exit 0\n"), ("tools/release-labels.py", "import sys\nprint('words for', *sys.argv[3:])\n")):
+                    ("mk/libco-aarch64.sh", "exit 0\n"), ("tools/screenshare-tv-check.py", ""), ("tools/release-labels.py", "import sys\nprint('words for', *sys.argv[3:])\n")):
         (repo / f).parent.mkdir(parents=True, exist_ok=True)
         (repo / f).write_text(text, encoding="utf-8")
     (top / "vendor/cores").mkdir(parents=True)
@@ -334,16 +335,18 @@ def release_sh(top, device, other):
             unsigned.unlink()
             names += [img.name, "ZyperOS-v%s-%s-sources.tar" % (version, d), pack.name, lst.name,
                       "ZyperOS-v%s-%s-update.zpk" % (version, d), "ZyperOS-%s-update.txt" % d]
+        if "--rc" not in args:   # the compiler for apps, which a release carries and a candidate does not
+            names.append("zyperos-sdk-toolchain-%s-linux-arm64.tar.xz" % version)
         for n in names:
             if not (out / n).exists():
-                (out / n).write_bytes(b"x")
+                (out / n).write_bytes(lzma.compress(b"x") if n.endswith(".xz") else b"x")
         (out / "SHA256SUMS").write_text("".join(
             "%s  %s\n" % (hashlib.sha256((out / n).read_bytes()).hexdigest(), n) for n in names))
         (out / "BUILT-FROM").write_text("ZyperOS %s (%s), plastron/ included\n" % (version, head))
         r = run("bash", "tools/release.sh", *args, "--no-qemu", "--publish-built", stdin=subprocess.DEVNULL)
         said, asked = r.stdout + r.stderr, (top / "gh.log").read_text()
         create = [l for l in asked.splitlines() if l.startswith("release create")]
-        gets = sorted(w for l in create for w in l.split() if w.startswith("ZyperOS-"))
+        gets = sorted(w for l in create for w in l.split() if w.startswith(("ZyperOS-", "zyperos-sdk-toolchain-")))
         row(r.returncode != 0 and wants in said and gets == (sorted(names) if draft else []) and bool(create) == draft, what,
             "rc %d, gh was asked:\n%s\nit said:\n%s" % (r.returncode, asked, said[-1500:]))
         shutil.rmtree(out)

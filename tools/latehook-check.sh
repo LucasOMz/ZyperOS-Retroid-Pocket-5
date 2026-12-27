@@ -23,7 +23,7 @@ n_word=$(grep -n '^	\[ "\$DREW" = 1 \] || late_no_home$' sd/zyperos/launch.sh | 
 n_end=$(grep -n '^	now_s; END=\$NOW$' sd/zyperos/launch.sh | cut -d: -f1)
 n_first=$(grep -n '^		early_wait$' sd/zyperos/launch.sh | cut -d: -f1)
 # The launcher that was there first is waited for in the other half of the same if
-ck "$((n_home - n_run)) $((n_run - n_first))" "2 3" "the loop asks for the home's mark right after the launcher ended"
+ck "$((n_home - n_run)) $((n_run - n_first))" "2 5" "the loop asks for the home's mark right after the launcher ended"
 [ "${n_port:-0}" -lt "${n_word:-0}" ] && [ "${n_word:-0}" -lt "${n_end:-0}" ]; ck $? 0 "the script's word is only on the way of a launcher that ended on its own"
 ck "$(grep -c 'late_no_home$' sd/zyperos/launch.sh)" 1 "and nowhere else"
 

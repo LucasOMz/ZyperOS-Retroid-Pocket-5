@@ -104,11 +104,11 @@ static int g_pad_fd, g_keys_fd, g_jack_fd, g_axis_max;
 	CHECK(g_keys_fd == FD(W_KEYS), "the volume keys");
 	CHECK(g_jack_fd == FD(W_JACK), "the jack");
 ''' + OWN),
-    'portkeys': ('''
+    'portkeys': (between('tools/portkeys.c', '#define PK_DEVICES ', '\n') + '''
 #define NLONGS(n)       (((n) + 8 * sizeof(long) - 1) / (8 * sizeof(long)))
 #define HAS(b, c)       (((b)[(c) / (8 * sizeof(long))] >> ((c) % (8 * sizeof(long)))) & 1)
-static struct pollfd fds[10];
-static bool has_menu[8], has_vol[8];
+static struct pollfd fds[PK_DEVICES];
+static bool has_menu[PK_DEVICES], has_vol[PK_DEVICES];
 static int n, jack, powfd;
 static char buzz_node[300], pad_path[300];
 static void scan(int menu_code, int bright_code)
@@ -117,7 +117,7 @@ static void scan(int menu_code, int bright_code)
 	struct dirent *e;
 	int clk_err = 0;
 
-''' + between('tools/portkeys.c', '\twhile (d && (e = readdir(d)) && n < 7) {', '\tif (d) closedir(d);\n') + '''
+''' + between('tools/portkeys.c', '\twhile (d && (e = readdir(d)) && n < PK_DEVICES) {', '\tif (d) closedir(d);\n') + '''
 	(void)clk_err;
 }
 ''', '''
@@ -284,7 +284,8 @@ static pkkeys K;
 static void vpad_axis(uint16_t code, int32_t v) { (void)code; (void)v; }
 static bool relevant(int code) { return code == BTN_TRIGGER_HAPPY1 || code == KEY_VOLUMEUP; }
 #define pkkeys_relevant(k, code, v) ((void)(k), (void)(v), relevant(code))
-''' + between('tools/portkeys.c', '/* ---- a USB pad over the port', '/* Devices: the poll set') + '''
+''' + between('tools/portkeys.c', '/* ---- a USB pad over the port',
+               '/* Beside an app this process is') + '''
 static void pad_key(const struct input_event *e) { hot += e->value; }
 /* A pass: what the port's pad was told, and what pkkeys got, by code */
 static pk_key keys[16];
@@ -528,6 +529,7 @@ static void scan(void)
 	CHECK(open_power_key() == FD(W_POWER), "POWER");
 ''' + OWN),
     'plastron, usbdrive': (function(f'{PKG}/usbdrive/src/usbdrive.c', 'static int power_open(void)\n{') +
+                           function(f'{PKG}/usbdrive/src/usbdrive.c', 'static bool input_has(int fd, int code)\n{') +
                            function(f'{PKG}/usbdrive/src/usbdrive.c', 'static int input_with(int code)\n{'), '''
 	CHECK(power_open() == FD(W_POWER) && w_grab[W_POWER], "POWER");
 	CHECK(!w_grab[W_KBD] && !w_grab[W_XBOX] && !w_grab[W_BT], "a device from outside held");

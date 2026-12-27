@@ -43,7 +43,14 @@ fake08|scroll.p8|'
 command -v docker >/dev/null || { echo "skipped: no docker"; exit 0; }
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "skipped: no image $IMAGE (make -C plastron builder)"; exit 0; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/state-picture.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 python3 "$ROOT/tools/state-picture-roms.py" "$W/p"
 echo "$TABLE" | while IFS='|' read -r core prog words; do
 	[ -z "$ONLY" ] || [ "$ONLY" = "$core" ] || continue
@@ -52,8 +59,9 @@ echo "$TABLE" | while IFS='|' read -r core prog words; do
 	[ -f "$W/${core}_libretro.so" ] || cp "$so" "$W/${core}_libretro.so"
 	echo "/w/check /w/${core}_libretro.so /w/p/$prog $words || bad=1" >> "$W/run.sh"
 done
-[ -f "$W/run.sh" ] || { echo "skipped: none of the cores is in $VENDOR/cores"; exit 0; }
+[ -f "$W/run.sh" ] || { echo "skipped: none of the cores is in $VENDOR/cores"; DONE=1; exit 0; }
 docker run --rm --init --platform linux/arm64 --network none --user 0 --cpus=2 --entrypoint sh \
 	-v "$ROOT:/src:ro" -v "$W:/w" "$IMAGE" -c '
 gcc -std=gnu11 -O1 -Wall -Wextra -Werror -I/src/diatom/src -o /w/check /src/tools/state-picture.c -ldl || exit 1
 bad=0; . /w/run.sh; exit $bad'
+DONE=1

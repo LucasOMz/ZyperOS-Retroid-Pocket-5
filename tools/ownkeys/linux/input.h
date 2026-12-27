@@ -37,6 +37,7 @@
 #define ABS_RX 0x03
 #define ABS_RY 0x04
 #define ABS_MAX 0x3f
+#define BUS_BLUETOOTH 0x05
 
 struct input_event { struct timeval time; uint16_t type, code; int32_t value; };
 struct input_id { uint16_t bustype, vendor, product, version; };

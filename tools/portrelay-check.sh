@@ -20,9 +20,9 @@ set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 CC=${CC:-cc}
 ALSA_CONF=${ALSA_CONF:-/usr/share/alsa/alsa.conf}
-[ "$(uname -s)" = Linux ] || { echo "portrelay: skip, no ALSA on this computer"; exit 0; }
-pkg-config --exists alsa 2> /dev/null || { echo "portrelay: skip, no alsa-lib headers (pkg-config alsa)"; exit 0; }
-[ -f "$ALSA_CONF" ] || { echo "portrelay: skip, no $ALSA_CONF"; exit 0; }
+[ "$(uname -s)" = Linux ] || { echo "portrelay: skipped, no ALSA on this computer"; exit 0; }
+pkg-config --exists alsa 2> /dev/null || { echo "portrelay: skipped, no alsa-lib headers (pkg-config alsa)"; exit 0; }
+[ -f "$ALSA_CONF" ] || { echo "portrelay: skipped, no $ALSA_CONF"; exit 0; }
 W=$(mktemp -d)
 # Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
 on_exit() {
