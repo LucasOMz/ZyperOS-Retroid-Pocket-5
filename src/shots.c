@@ -63,6 +63,7 @@
 #include "testbuild_screen.h"
 #include "link_screen.h"
 #include "pminstall.h"
+#include "port_saves.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -1305,7 +1306,15 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
-	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
+	case CQ_PORT_DELETE: case CQ_PORT_DELETE_STATES: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
+	/* Its question is the reason: the longest of them, or `item`'s ("video") */
+	case CQ_PORT_QUIT_UNSAVED: case CQ_PORT_OFF_UNSAVED: {
+		char no[40];
+
+		snprintf(no, sizeof no, "no %.32s", item ? item : "full");
+		port_saves_why_ends(ps_code_of(no), out, n);
+		break;
+	}
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	/* a test build's first start: its version */
 	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;

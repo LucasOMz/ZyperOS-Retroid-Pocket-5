@@ -121,6 +121,19 @@ it = Eliminare %s? Le sue cartelle se ne vanno con lui, salvataggi compresi. Non
 vi = Xóa %s? Các thư mục của nó cũng bị xóa, kèm theo bản lưu. Không thể hoàn tác.
 ko = %s 게임을 삭제할까요? 폴더와 저장 데이터도 삭제됩니다. 되돌릴 수 없습니다.
 
+[gamemenu.delete_ask_port_states]
+note = The same question for a port that has save states on the card, which go with it; %s is the port's name. tight: four lines of about 34 characters with a name of 20
+en = Delete %s? Its folders, saves and save states go too. This cannot be undone.
+zh-Hans = 要删除 %s 吗？它的文件夹、游戏存档和即时存档也会一并删除。此操作无法撤销。
+es = ¿Borrar %s? Sus carpetas, partidas y estados guardados se borran con él. No se puede deshacer.
+pt-BR = Apagar %s? As pastas, saves e save states dele vão junto. Não é possível desfazer.
+fr = Supprimer %s\u00a0? Ses dossiers, sauvegardes et sauvegardes d'état partent avec lui. Impossible d'annuler.
+de = %s löschen? Ordner, Spielstände und Speicherstände werden mitgelöscht. Das lässt sich nicht rückgängig machen.
+ja = %s を削除しますか？フォルダー、セーブデータ、ステートセーブも削除されます。元に戻せません。
+it = Eliminare %s? Cartelle, salvataggi e stati salvati se ne vanno con lui. Non si può annullare.
+vi = Xóa %s? Các thư mục, bản lưu và điểm lưu cũng bị xóa. Không thể hoàn tác.
+ko = %s 게임을 삭제할까요? 폴더·저장 데이터·상태 저장도 삭제됩니다. 되돌릴 수 없습니다.
+
 [gamemenu.delete_yes]
 note = The yes answer to it, above Cancel.
 en = Delete

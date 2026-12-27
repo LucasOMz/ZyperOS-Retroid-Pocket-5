@@ -1327,6 +1327,24 @@ build-native/ingame-colors-facts: tools/ingame-colors-facts.c src/profile.c FORC
 check-port-menu: native
 	@python3 tools/port-menu-check.py
 
+# A port's save states, what the launcher, its menu and portkeys share
+# (src/portstates.h), against a stand-in for the helper
+check-portstates: build-native/portstates-check
+	@./build-native/portstates-check
+
+# What becomes of a port's states (src/portkeep.h): every row of starts, loads
+# and ends, with the power cut after each step
+check-portkeep: build-native/portkeep-check
+	@./build-native/portkeep-check
+
+build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/leftover.h src/safemove.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portkeep-check.c
+
+build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/leftover.h src/safemove.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c
+
 # The display taken back after a game, a crashed one too (src/displayback.h):
 # master asked for until a dying Diatom lets go, and a CRTC left with nothing
 # on it given a black picture, against a stand-in display and clock; and the

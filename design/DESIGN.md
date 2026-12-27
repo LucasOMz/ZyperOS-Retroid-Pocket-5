@@ -5433,7 +5433,9 @@ which its folder's `port.json` names (PortMaster writes it: its "items",
 `["stardewvalley/", "StardewValley.sh"]`), or, with none, the folder its
 script's `GAMEDIR` names (src/portinfo.h). Its question says so, "Delete
 StardewValley? Its folders go too, its saves with them.", since a port
-keeps its saves in them. A folder another port on the shelf names stays.
+keeps its saves in them. With a save state on the card it is "Its folders,
+saves and save states go too.", with Sync on as well: Sync never sends a
+port's states, and without its folder none of them can go on. A folder another port on the shelf names stays.
 PortMaster itself, which every port runs on, never goes: "PortMaster runs
 every port. It stays."; nor does a port nothing names a folder for:
 "Nothing says which folders are Mystery's. It stays." Both are said before
@@ -13047,6 +13049,9 @@ Folder with games copied on while it runs, the menu closing at once, no
 meanwhile and the end's words. The i18n shots of each state in every
 language.
 
+A port with save states (11.100) is saved as it ends, at the empty battery
+too, so it shows no notice.
+
 ### 11.80 Developer Tools
 
 *(My design, 2026-12-11.)* Pages for debugging and growing
@@ -14512,3 +14517,40 @@ model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
 (a playlist's file), `check-mp4plays` (the record of what was played),
 `check-lyrics` (a song's words, timed and plain), and
 `check-music-pages`, the pages walked on the real launcher.
+
+### 11.100 Save states of a port
+
+The in-game menu over a port has a game's **Save**, **Load** and **Undo
+Load**, in a game's places on the Game tab and with its slot strip. They are
+there only for a port on the list of those that were tried
+(`sd/zyperos/portstates.txt`), on a handheld that can: a port without them
+has no rows and no words about it.
+
+- **While it works,** the strip stays, "Saving…" or "Loading…" in the place of
+  the slot's time. Nothing stops it halfway; POWER is taken after it. Then the
+  menu closes and the game goes on.
+- **Not now:** Save asks the port first. One that starts, loads or plays a
+  video says so in a one-line message under the row's name (11.8), the deny
+  sound with it, and the menu stays. One sentence, never a code.
+- **The end:** Quit and POWER in the menu show "Saving…" over the paused
+  frame; the shelf then offers Resume as for a game, and Y From the Start.
+- **A load that the port cannot go on from:** the game before it plays on, and
+  the reason is said over its frame.
+- **An end that cannot be saved:** Quit asks first, a question with two answers
+  (11.3) named **Quit Without Saving**, which says what is lost, the reason its
+  sentence: **Keep Playing**, where the cursor starts, and **Quit**. POWER asks
+  the same as **Turn Off Without Saving**, with **Turn Off**; after 30 s
+  with no press, or with POWER again, the handheld goes off. An empty battery
+  asks nothing.
+- **A resume that failed** says why over the port's first frame, as a lost load
+  does.
+- **Undo Load** is there after a load, and after a start that did not go on from
+  the game before it (From the Start, a resume that failed, a start after a
+  crash): that game is the one it brings back, until a load is made. Chosen
+  twice, it goes there and back, as a port's own save files go with each state.
+- **What is kept** is `src/portkeep.h`'s. A slot is the player's: it never goes
+  by itself. Of ZyperOS's own states, what one was made from goes only once it
+  has been read back and the game has drawn from it; and with one too many, or
+  a full card, the oldest goes, but never the newest nor the two with the most
+  play. When none may go, nothing is saved, and the reason is said.
+- **No Quick Slot row** while no hotkey saves a port.

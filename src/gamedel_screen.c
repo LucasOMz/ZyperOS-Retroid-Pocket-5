@@ -138,7 +138,8 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	for (i = 0; i < plan->n; i++)
 		if (done.went[i] != GD_NOT_THERE)
 			fprintf(stderr, "delete: %s %s %s\n", done.went[i] == GD_WENT ? "deleted" : "KEPT, would not go:",
-			        plan->kind[i] == GD_FILE || plan->kind[i] == GD_BESIDE ? "file" : "folder", plan->path[i]);
+			        plan->kind[i] == GD_FILE || plan->kind[i] == GD_BESIDE ||
+			        plan->kind[i] == GD_STATE ? "file" : "folder", plan->path[i]);
 	fprintf(stderr, "delete: %s %s: %d files and %d folders, %llu bytes, %d still there, "
 	        "%d shared and kept\n", tag, file, done.files, done.folders, done.bytes,
 	        done.failed, plan->kept);
@@ -217,8 +218,15 @@ bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
 	 * 11.31): a port keeps nothing in Saves/. The name stays in the
 	 * question, however long: it wraps (my pick, 2026-11-22) */
 	{
-		/* Sync on: the question says the saves and states stay */
-		cq_id cq = port ? CQ_PORT_DELETE : syncd_on() ? CQ_GAME_DELETE_SYNC : CQ_GAME_DELETE;
+		/* Sync on: the question says the saves and states stay, but for a
+		 * port, whose states go too */
+		cq_id cq;
+		char states[LIB_PATH * 2];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		if (!port) cq = syncd_on() ? CQ_GAME_DELETE_SYNC : CQ_GAME_DELETE;
+		else if (gd_port_states(states, game_folder(s, g), g->file)) cq = CQ_PORT_DELETE_STATES;
+		else cq = CQ_PORT_DELETE;
 
 		cq_text(cq, q, sizeof q, g->title);
 		yes = confirm_ask(a, cq, q);

@@ -11,6 +11,7 @@
 #include "macfiles.h"
 #include "pathat.h"
 #include "portinfo.h"
+#include "portkeep.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -727,7 +728,10 @@ static unsigned long long unused_art(const char *roms, const char *folder,
 }
 
 /* "<base>.<slot>.state", ".bmp" or ".lang" (the language a DS game's Auto was
- * left in, src/dsresume.h): its base's length, 0 when it is not one */
+ * left in, src/dsresume.h): its base's length, 0 when it is not one. What a
+ * port's states have beside them (src/portkeep.h) is none here: counted in
+ * the port's size (gd_plan_make) and its system's, but never an old state,
+ * since only the port's next start knows which of them it goes on from */
 static size_t state_base_len(const char *name)
 {
 	static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
@@ -2697,6 +2701,23 @@ unsigned long long st_delete_unused_art(const st_paths *p, const st_systems *s,
 	return sum;
 }
 
+/* `path`, a state of the game `base`: on one data with one that the port
+ * keeps beside its slots, after a power cut (src/portkeep.h). It is aside
+ * then, or stays */
+static bool state_twin(const char *dir, const char *base, const char *path)
+{
+	static const char *const ENDS[] = KEEP_ENDS;
+	char   p[PATH_MAX_ST];
+	size_t i;
+
+	for (i = 0; i < sizeof ENDS / sizeof ENDS[0]; i++)
+		if (snprintf(p, sizeof p, "%s/%s.%s", dir, base, ENDS[i]) < (int)sizeof p && keep_there(p) &&
+		    keep_twin(path, p))
+			return true;
+	/* and with what it was written in */
+	return snprintf(p, sizeof p, "%s.tmp", path) < (int)sizeof p && keep_there(p) && keep_twin(path, p);
+}
+
 unsigned long long st_delete_old_states(const st_paths *p, const st_systems *s,
                                         const st_game_in *games, int n, long now, int *games_out)
 {
@@ -2732,7 +2753,9 @@ unsigned long long st_delete_old_states(const st_paths *p, const st_systems *s,
 				if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
 				if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) continue;
 				if ((long)st.st_mtime >= now - ST_OLD_S) continue;
-				if (unlink(path) == 0) sum += alloc_of(&st);
+				/* A port's may be on the data of one that stays */
+				if (state_twin(dir, base, path)) continue;
+				if (keep_gone(path) == 0) sum += alloc_of(&st);
 			}
 			closedir(d);
 		}

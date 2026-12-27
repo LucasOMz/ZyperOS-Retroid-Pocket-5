@@ -362,6 +362,8 @@ bool plat_run_power_pressed(void);   /* shared: platform.c */
  * reading the power key. Auto Off expiring in the in-game menu is exactly
  * that. Cleared with the flag, at the start of the next game. */
 void plat_note_power_pressed(void);   /* shared: platform.c */
+/* The same said, or taken back: a press that was answered is no longer one */
+void plat_set_power_pressed(bool on);   /* shared: platform.c */
 
 /* Start a child and forget it: it outlives this process and leaves no zombie
  * behind. This is how a resident emulator that has died gets started again.

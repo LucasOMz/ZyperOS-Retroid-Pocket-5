@@ -407,6 +407,8 @@ PORT_ROOT=/usr/lib/zyperos/portroot
 # its own (setsid), so its group is the port, its script and what they
 # started, and nothing of launch.sh's; its script leads it, PORT_PID.
 PORT_PID=
+# Set while the port that runs has save states (run_port)
+PORT_STATES=
 # Every process of the port's group but its script, by the group in each
 # one's stat line (after the name, which can hold spaces and parentheses)
 port_procs() {
@@ -439,7 +441,10 @@ port_procs() {
 port_end() {
 	local procs comm=
 	[ -n "$PORT_PID" ] || return
-	procs=$(port_procs)
+	# A port with save states: its helper ends the script, the game and
+	# itself in turn on a TERM, and what else is in its group is the
+	# helper's own (tools/portstate.c)
+	if [ -n "$PORT_STATES" ]; then procs=$PORT_PID; else procs=$(port_procs); fi
 	if [ -z "$procs" ]; then
 		read -r comm < "/proc/$PORT_PID/comm" 2> /dev/null
 		case $comm in ''|bash|sh|ash|dash|busybox) ;; *) procs=$PORT_PID ;; esac
@@ -528,6 +533,7 @@ port_power() {
 # is killed, and run_port starts the script again with that Display. A word
 # that is no mode's is no start again.
 PORT_RESTART_FILE=/tmp/zyperos_port_restart
+PORT_STATES_FILE=/tmp/zyperos-port-states
 PORT_AGAIN=
 # Set by both traps: run_port's wait for the port woken by one
 PORT_WOKE=
@@ -801,6 +807,21 @@ run_port() {
 	# with the one the in-game menu picked, for as long as it asks
 	# (port_quit), unless POWER came meanwhile; portkeys, the follower and
 	# MP4 go on through it
+	#
+	# A port with save states: the launcher left a hand-over
+	# (src/portstates.h), and the image's helper starts the script in the
+	# place of this shell, with the state to go on from when there is one.
+	# The port runs in a session under the helper's, so PORT_PID is the
+	# helper; it ends with the script's own status
+	local stem= resume=
+	PORT_STATES=
+	if [ -z "$2" ] && [ -x /usr/lib/zyperos/portstate ] && [ -f "$PORT_STATES_FILE" ]; then
+		{ IFS= read -r stem; IFS= read -r resume; } < "$PORT_STATES_FILE"
+		[ -n "$stem" ] && mkdir -p /run/zyperos && PORT_STATES=1
+		# Who played last: portkeys reads who plays now
+		rm -f /run/zyperos/portstate.sock.pid
+	fi
+	[ -n "$PORT_STATES" ] || rm -f "$PORT_STATES_FILE"
 	while :; do
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
@@ -810,8 +831,16 @@ run_port() {
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
-		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
+		  export ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 &&
+		  if [ -n "$PORT_STATES" ]; then
+			export PORTSTATE_LIST=$ZYPEROS_DIR/portstates.txt
+			exec setsid $root /usr/lib/zyperos/portstate run ${resume:+--resume "$resume"} \
+				--states "${stem%/*}" --sock /run/zyperos/portstate.sock \
+				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"
+		  fi &&
+		  exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
+		resume=
 		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
 		# the signal, and its trap ends the port: waited for again, as the
 		# port may have ended meanwhile, its status then the shell's, which
@@ -849,6 +878,7 @@ run_port() {
 	# ended, and how it ended
 	[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran
 	PORT_PID=
+	PORT_STATES=
 	# Waited for: while the bar is up it holds a copy of the port's display,
 	# and the launcher cannot take the display until that copy is gone
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
@@ -876,7 +906,7 @@ run_port() {
 	# session's first such port on.
 	trap - USR1 USR2
 	[ -n "$still" ] && kill "$still" 2> /dev/null
-	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
+	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE" "$PORT_STATES_FILE"
 	# A helper left behind would keep the buttons typing keys under the
 	# shelf: gptokeyb
 	killall -9 gptokeyb gptokeyb2 2> /dev/null

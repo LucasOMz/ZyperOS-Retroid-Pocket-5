@@ -55,7 +55,8 @@ typedef struct {
 	 * cheat files where they are */
 	const char *cheats;
 	/* Sync on (DESIGN.md 11.83, my pick: Only the Game): its saves and
-	 * states stay, here and on the other devices, for when it comes back.
+	 * states stay, here and on the other devices, for when it comes back. Not
+	 * a port's states: Sync never has them (src/syncfolders.c).
 	 * Delete Game asks whether it is 0; Rename which of them Sync shares
 	 * (GD_SYNC_*, gr_synced in src/gamern.h): those stay under the old name
 	 * too, and the new one gets copies */
@@ -95,7 +96,10 @@ typedef enum {
 	GD_FILE,        /* one file */
 	GD_BESIDE,      /* one beside a battery save, which may be the save's own data */
 	GD_TREE,        /* a folder and everything in it: the game's own */
-	GD_EMPTY_DIR    /* a folder, only when nothing is left in it */
+	GD_EMPTY_DIR,   /* a folder, only when nothing is left in it */
+	GD_STATE        /* a file of a port's states: a power cut can leave two of
+	                 * them on one data (src/portkeep.h), so each is asked
+	                 * against the plan's others before it is deleted */
 } gd_kind;
 
 typedef enum {
@@ -141,6 +145,10 @@ const char *gd_state_base(const char *file, const char *name, bool hooked);
  * can't be read (0 when it isn't there). */
 int gd_backups(const char *dir, const char *const *names, int n,
                void (*got)(void *ctx, int which, const char *entry), void *ctx);
+
+/* Whether a port has a save state in the folder `states` (gd_card.states):
+ * the question before its delete says that they go */
+bool gd_port_states(const char *states, const char *folder, const char *file);
 
 /* Whether a shelf's games can be deleted here at all: every shelf's. A port
  * is a script, the folders it runs from and PortMaster's shared libraries;

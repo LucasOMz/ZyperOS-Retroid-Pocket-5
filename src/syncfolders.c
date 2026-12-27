@@ -170,10 +170,12 @@ static const char *const *ignore_lines(sync_group group)
 	 * game's states load only on the card that made them
 	 * (diatom/src/statekey.h), known by the game's own ending,
 	 * whatever its Roms folder is called, and one cut off as it was
-	 * written (.tmp) too */
+	 * written (.tmp) too. A port's, by its script's ending, are the
+	 * same kind (src/portstates.h), with the mark of a used one */
 	static const char *const STATES[] = { "/library.db", "/library.db-*", "*.undo.state", "*.undo.bmp",
 	                                      "(?i)*.jar.*.state*", "(?i)*.jar.*.bmp*",
 	                                      "(?i)*.kjx.*.state*", "(?i)*.kjx.*.bmp*",
+	                                      "(?i)*.sh.*.state*", "(?i)*.sh.*.bmp*",
 	                                      "*.state.tmp", "*.bmp.tmp",
 	                                      SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
 	                                      NULL };
@@ -181,7 +183,7 @@ static const char *const *ignore_lines(sync_group group)
 	 * (diatom/src/save.c, set_aside) is this card's own, and so is one it is
 	 * still writing, or that has no name yet, a Java game's record too */
 	static const char *const SAVES[] = { SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp",
-	                                     SYNCFOLDERS_IGNORE_RECORD,
+	                                     SYNCFOLDERS_IGNORE_RECORD, SYNCFOLDERS_IGNORE_PORT,
 	                                     SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, NULL };
 	static const char *const REST[] = { SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
 	                                      NULL };

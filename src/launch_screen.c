@@ -48,6 +48,7 @@
 #include "portdoc.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "port_saves.h"
 #include "mp4hand.h"
 #include "rabadge.h"
 #include "rafetch.h"
@@ -367,6 +368,10 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		if (card2_offered() && card2_read(card2_state_path(), &c2))
 			card2_pm_dir(db_dev(), &c2, card2_mount_path(), pm_ports, sizeof pm_ports);
 	}
+	/* Before the request: once that is there launch.sh starts the port, even
+	 * after a crash here, and an Auto state not marked as used would then go
+	 * back over what is played now, at the start after it */
+	port_saves_hand(s, folder, file, g_ctl_fresh);
 	/* Written whole, then renamed into place: launch.sh reads it the moment
 	 * this process is gone, and half a path would run nothing. (In
 	 * ZYPEROS_FLAG_DIR on a computer, plat_flag, where a check reads it.) */
@@ -399,6 +404,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
+		port_saves_unhand();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
@@ -447,7 +453,9 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
 	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
 	/* And "Battery almost empty", for portkeys to show at the critical
-	 * battery: a port has no save state, so the player saves in it */
+	 * battery: a port is saved by the player, in it. One with save states
+	 * too (src/portstates.h): whether it can be saved as it ends is known
+	 * only then */
 	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
 	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
 	/* Your PICO-8's hotkeys and buttons (src/portmenu.h, src/p8pad.h): what

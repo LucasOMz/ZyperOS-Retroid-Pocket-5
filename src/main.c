@@ -169,6 +169,7 @@
 #include "game_menu.h"
 #include "pico8.h"
 #include "portmenu.h"
+#include "port_saves.h"
 #include "gamedel.h"
 #include "gamerows.h"
 #include "portinfo.h"
@@ -7545,6 +7546,7 @@ static int port_menu_main(int argc, char **argv)
 	const char *dot = strrchr(game, '.');
 	const system_cfg *s = NULL;
 	char path[CFG_STR * 2];
+	bool unsaved = false;
 	int how, i;
 
 	signal(SIGTERM, on_sigterm);
@@ -7583,6 +7585,7 @@ static int port_menu_main(int argc, char **argv)
 		return PORT_MENU_CONTINUE;
 	}
 	g_port_menu = true;
+	port_saves_open();
 	g_port_waiting = argc > 4 && !strcmp(argv[4], PORT_MENU_WAITING);
 	/* MP4 kept over this program (src/mp4hand.h): SELECT opens it */
 	g_port_mp4 = access(plat_flag(MP4HAND_PATH), F_OK) == 0;
@@ -7687,10 +7690,16 @@ static int port_menu_main(int argc, char **argv)
 	}
 	else if (argc > 4 && !strcmp(argv[4], PORT_MENU_DISPLAY_ARG) && port_menu_display(s->tag))
 		how = port_display_next(&a);
+	else if (argc > 4 && !strncmp(argv[4], PORT_MENU_WHY_ARG, strlen(PORT_MENU_WHY_ARG)))
+		how = port_why(&a, argv[4] + strlen(PORT_MENU_WHY_ARG));
 	else if (argc > 4 && !strcmp(argv[4], PORT_MENU_RESET_ARG) && port_resets(s->tag))
 		how = port_reset_ask(&a);
-	else
+	else if (argc > 4 && !strncmp(argv[4], PORT_MENU_ENDS_ARG, strlen(PORT_MENU_ENDS_ARG))) {
+		how = port_ends_unsaved(&a, argv[4] + strlen(PORT_MENU_ENDS_ARG), PORT_MENU_POWER);
+		unsaved = true;
+	} else
 		how = port_menu(&a);
+	if (!unsaved && (how == PORT_MENU_QUIT || how == PORT_MENU_POWER)) how = port_end_save(&a, how);
 	levels_game_paused(false);
 	fprintf(stderr, "port menu: %s\n", how == PORT_MENU_QUIT ? "Quit" :
 	        how == PORT_MENU_POWER ? "POWER" : how == PORT_MENU_RESTART ? "start again" :

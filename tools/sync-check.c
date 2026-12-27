@@ -623,6 +623,7 @@ static void check_folders(void)
 		      strstr(json, "{\"deviceID\":\"P56IOI7"), "Staggered for 30 days, exFAT's rules, shared: %s", json);
 		CHECK(syncfolders_ignores_json(&f[0], json, sizeof json) && strstr(json, "\"/library.db\"") &&
 		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"(?i)*.jar.*.state*\"") && strstr(json, "\"(?i)*.kjx.*.state*\"") &&
+		      strstr(json, "\"(?i)*.sh.*.state*\"") &&
 		      strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
 		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\""), "the states' ignores: %s", json);
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, json, sizeof json) &&
@@ -630,19 +631,19 @@ static void check_folders(void)
 		/* A kept name (src/leftover.h) stays on its own card: a delete sent
 		 * back for it would be the delete of one of two names on one data */
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, json, sizeof json) &&
-		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\"*.zynew\""), "the saves' ignores: %s", json);
+		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\"*.zynew\"") && strstr(json, "\"*.zytmp\""), "the saves' ignores: %s", json);
 	}
 	{
 		sync_folder q = { "zyperos-saves-x", "Saves \"A\"\\B", "/x", SG_SAVES };
 
 		CHECK(syncfolders_ignores_json(&q, json, sizeof json) &&
-		      !strcmp(json, "{\"ignore\":[\"" SYNCFOLDERS_IGNORE_TMP "\",\"*.srm.unread*\",\"*.srm.tmp\",\"*.rtc.tmp\",\"*.zynew\",\".*.zyperos-kept*\",\".files-part-*\"]}"),
+		      !strcmp(json, "{\"ignore\":[\"" SYNCFOLDERS_IGNORE_TMP "\",\"*.srm.unread*\",\"*.srm.tmp\",\"*.rtc.tmp\",\"*.zynew\",\"*.zytmp\",\".*.zyperos-kept*\",\".files-part-*\"]}"),
 		      "a system's saves leave out what Diatom keeps beside one: %s", json);
-		CHECK(syncfolders_ignored(SG_SAVES, "*.srm.unread*\n// mine\n*.srm.tmp\n*.rtc.tmp\n*.zynew\n.*.zyperos-kept*\n.files-part-*\n" SYNCFOLDERS_IGNORE_TMP "\n") &&
-		      syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\r\n.*.zyperos-kept*\r\n.files-part-*\r\n*.rtc.tmp\r\n*.zynew\r\n*.srm.tmp\r\n*.srm.unread*"),
+		CHECK(syncfolders_ignored(SG_SAVES, "*.srm.unread*\n// mine\n*.srm.tmp\n*.rtc.tmp\n*.zynew\n*.zytmp\n.*.zyperos-kept*\n.files-part-*\n" SYNCFOLDERS_IGNORE_TMP "\n") &&
+		      syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\r\n.*.zyperos-kept*\r\n.files-part-*\r\n*.rtc.tmp\r\n*.zynew\r\n*.zytmp\r\n*.srm.tmp\r\n*.srm.unread*"),
 		      "all its lines there, in any order, others beside them");
 		CHECK(!syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n") &&
-		      !syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n*.srm.tmp\n*.rtc.tmp\n*.zynew\n.*.zyperos-kept*\n.files-part-*\n// *.srm.unread*\n*.srm.unread*x\n") &&
+		      !syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n*.srm.tmp\n*.rtc.tmp\n*.zynew\n*.zytmp\n.*.zyperos-kept*\n.files-part-*\n// *.srm.unread*\n*.srm.unread*x\n") &&
 		      !syncfolders_ignored(SG_SAVES, "") && !syncfolders_ignored(SG_SAVES, NULL),
 		      "one missing, or only in a remark or a longer line");
 		CHECK(syncfolders_json(&q, "S", NULL, 0, json, sizeof json) && strstr(json, "Saves \\\"A\\\"\\\\B"),

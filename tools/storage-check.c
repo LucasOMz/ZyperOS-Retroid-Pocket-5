@@ -159,7 +159,7 @@ static void age(const char *rel, long ago)
 static const char *const DIRS[] = {
 	"", "Roms", "Roms/Game Boy", "Roms/Game Boy/.media", "Roms/Game Boy/.media/.before", "Roms/Game Boy/.cheevos",
 	"Roms/PlayStation", "Saves", ".userdata", ".userdata/shared", ".userdata/shared/.zyperos",
-	".userdata/shared/.zyperos/Game Boy", "Music", "Music/Artist", "Music/Artist/Album",
+	".userdata/shared/.zyperos/Game Boy", ".userdata/shared/.zyperos/Ports", "Music", "Music/Artist", "Music/Artist/Album",
 	"Videos", "Audiobooks", "Audiobooks/Book", "Bios", "ZyperOS", "Emulators",
 	"Emulators/Flycast", "Roms/Ports", "Roms/Ports/stardewvalley",
 	"Roms/Ports/stardewvalley/gamedata", "Roms/Ports/.media", "Roms/Ports/celeste",
@@ -219,6 +219,14 @@ static void card(void)
 	put("Roms/Ports/.media/StardewValley.png", 40000);
 	put_text("Roms/Ports/Celeste.sh", "#!/bin/bash\nGAMEDIR=\"/$directory/ports/celeste/\"\n");
 	put("Roms/Ports/celeste/Celeste.exe", 1200000);
+	/* A port's states: a slot, and what src/portkeep.h has beside them. And
+	 * one of a port long gone, which is in no old states */
+	put(".userdata/shared/.zyperos/Ports/Celeste.sh.1.state", 50000);
+	put(".userdata/shared/.zyperos/Ports/Celeste.sh.base.state", 90000);
+	put(".userdata/shared/.zyperos/Ports/Celeste.sh.kept2.state", 80000);
+	put(".userdata/shared/.zyperos/Ports/Celeste.sh.played.states", 60);
+	put(".userdata/shared/.zyperos/Ports/Gone.sh.kept.state", 40000);
+	age(".userdata/shared/.zyperos/Ports/Gone.sh.kept.state", 2L * 365 * 24 * 3600);
 	put("Roms/Ports/PortMaster.sh", 0);
 	put("Roms/Ports/PortMaster/libs/mono.squashfs", 1500000);
 	put_text("Roms/Ports/gtavc/port.json",
@@ -370,7 +378,11 @@ static void numbers(const char *when)
 		                   on("Roms/Ports/stardewvalley/gamedata/Stardew Valley.dll") +
 		                   on("Roms/Ports/.media/StardewValley.png"));
 		CHECK(st_game(SYS_PRT, "Celeste.sh", &ce));
-		CHECK_EQ(ce.bytes, on("Roms/Ports/Celeste.sh") + on("Roms/Ports/celeste/Celeste.exe"));
+		CHECK_EQ(ce.states, on(".userdata/shared/.zyperos/Ports/Celeste.sh.1.state") +
+		                    on(".userdata/shared/.zyperos/Ports/Celeste.sh.base.state") +
+		                    on(".userdata/shared/.zyperos/Ports/Celeste.sh.kept2.state") +
+		                    on(".userdata/shared/.zyperos/Ports/Celeste.sh.played.states"));
+		CHECK_EQ(ce.bytes, on("Roms/Ports/Celeste.sh") + on("Roms/Ports/celeste/Celeste.exe") + ce.states);
 		CHECK(st_game(SYS_PRT, "PortMaster.sh", &pm));
 		CHECK_EQ(pm.bytes, on("Roms/Ports/PortMaster.sh") + on("Roms/Ports/PortMaster/libs/mono.squashfs"));
 		CHECK_EQ(no, 2);
@@ -385,7 +397,8 @@ static void numbers(const char *when)
 			}
 			rows += o[i].bytes;
 		}
-		rows += sv.bytes + ce.bytes + pm.bytes + on("Roms/Ports/gamelist.xml");
+		rows += sv.bytes + ce.bytes + pm.bytes + on("Roms/Ports/gamelist.xml") +
+		        on(".userdata/shared/.zyperos/Ports/Gone.sh.kept.state");
 		if (pr) CHECK_EQ(rows, pr->games + pr->covers + pr->snaps + pr->states + pr->saves);
 	}
 
@@ -1187,6 +1200,7 @@ int main(void)
 		CHECK(!there(".userdata/shared/.zyperos/Game Boy/Gone.gb.auto.state"));
 		CHECK(!there(".userdata/shared/.zyperos/Game Boy/Gone.gb.auto.bmp"));
 		CHECK(there(".userdata/shared/.zyperos/Game Boy/Tetris.gb.1.state"));
+		CHECK(there(".userdata/shared/.zyperos/Ports/Gone.sh.kept.state"));
 		CHECK(there("Saves/Tetris.srm"));
 
 		/* A game played this year keeps its old states */

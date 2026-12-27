@@ -311,6 +311,9 @@ typedef struct {
 	 * is nothing to save or load, and no achievements; what more it answers
 	 * to, the flags below say. */
 	bool        port;
+	/* ...a port that can be saved: Save, Load and, with one there, Undo
+	 * Load (src/port_saves.h) */
+	bool        port_states;
 	/* ...that has not drawn yet: Continue reads Keep Waiting (1.0.6) */
 	bool        waiting;
 	/* ...whose picture follows the Display row (your PICO-8,
