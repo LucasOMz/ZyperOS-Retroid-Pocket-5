@@ -7023,16 +7023,17 @@ most three rows:
 
 - **The pictures** say what the screen does there, in order: 160 x 120
   each in Hover's small screen, up to 72 apart with a row of 8-unit squares
-  in the gap, the time under each in **meta**. The one the cursor's row is
-  about has the **accent-ink** ring and its words in **text**.
+  in the gap, the time under each in **meta**, as wide as the words beside it
+  leave. The one the cursor's row is about has the **accent-ink** ring and its
+  words in **text**.
 - **Home:** **Screensaver** (Off, or after 30 s to 10 min), **Shows** (11.37)
   and **Plays For** (1, 2, 5, 10 or 30 min, 1 hour, Until a press; 5 min on a
   new card). With the screensaver off, **Turns Off After** in place of the
-  last two. Until a press ends at 20% of battery, and the picture and a note
-  under the rows say so.
+  last two. Until a press ends at 20% of battery, and the words under the
+  picture say so.
 - **Charger:** **Plays For**, Same time (as Home's) or Until a press; dead
-  with no screensaver. A note under it says how it ends, on the handhelds that
-  turn off to end a charge too (11.25).
+  with no screensaver. A note under it, two lines at most, says how it ends,
+  on the handhelds that turn off to end a charge too (11.25).
 - **Game:** **Turns Off After** (30 s to 10 min, or Never), a note under it.
   It says nothing of saving: a core with no states, a full card and PICO-8 keep
   no place to go back to.

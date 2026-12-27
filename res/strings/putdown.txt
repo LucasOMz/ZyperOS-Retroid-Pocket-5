@@ -161,12 +161,12 @@ ko = %d%% 남음
 note = Under a picture: the screen is dimmed for this many seconds before it goes off. The number is 20. tight
 en = Dim %d s
 zh-Hans = 变暗 %d 秒
-es = Atenuada %d s
+es = Tenue %d s
 pt-BR = Atenuada %d s
 fr = Atténué %d s
 de = Gedimmt %d s
 ja = 減光 %d 秒
-it = Attenuato %d s
+it = Tenue %d s
 vi = Mờ %d giây
 ko = 흐리게 %d초
 
@@ -187,12 +187,12 @@ ko = 전원 꺼짐
 note = Under the last picture: the screen is dark and the handheld stays on. tight
 en = Dark
 zh-Hans = 黑屏
-es = Pantalla negra
+es = Negra
 pt-BR = Tela preta
 fr = Écran noir
 de = Dunkel
 ja = 画面消灯
-it = Schermo nero
+it = Nero
 vi = Màn hình tối
 ko = 검은 화면
 
@@ -289,26 +289,13 @@ ko = 배터리가 다 닳을 때까지 켜져 있어요.
 
 [putdown.charger_dark_note]
 note = Under the Charger tab's row, when the screensaver plays for its time, on a handheld that must turn off to finish a charge. The other handhelds have putdown.charger_note.
-en = The screen goes dark at the end. The handheld turns off when the battery is full.
-zh-Hans = 最后屏幕变黑。电池充满后掌机关机。
-es = Al final la pantalla queda negra. Con la batería llena, se apaga.
-pt-BR = No fim, a tela fica preta. Com a bateria cheia, o console desliga.
-fr = L'écran devient noir à la fin. Batterie pleine, la console s'éteint.
-de = Am Ende wird der Bildschirm dunkel. Ist der Akku voll, geht sie aus.
-ja = 最後は画面が消灯します。満充電になると電源が切れます。
-it = Alla fine lo schermo è nero. A batteria carica la console si spegne.
-vi = Cuối cùng màn hình tối đi. Pin đầy thì máy tắt.
-ko = 마지막엔 화면이 꺼지고, 배터리가 다 차면 전원이 꺼져요.
-
-[putdown.home_press_note]
-note = Under the Home tab's rows, when the screensaver plays until a press, on battery. The number is 20.
-en = It ends when %d%% of the battery is left.
-zh-Hans = 电池电量剩 %d%% 时结束。
-es = Termina cuando queda un %d\u00a0%% de batería.
-pt-BR = Termina quando restar %d%% da bateria.
-fr = Il s'arrête quand il reste %d\u00a0%% de batterie.
-de = Er endet, wenn noch %d\u00a0%% Akku übrig sind.
-ja = バッテリー残量が %d%% になると終了します。
-it = Finisce quando resta il %d%% di batteria.
-vi = Kết thúc khi pin còn %d%%.
-ko = 배터리가 %d%% 남으면 끝나요.
+en = The handheld turns off when the battery is full.
+zh-Hans = 电池充满后掌机关机。
+es = Con la batería llena, la consola se apaga.
+pt-BR = Com a bateria cheia, o console desliga.
+fr = Batterie pleine, la console s'éteint.
+de = Ist der Akku voll, geht die Konsole aus.
+ja = 満充電になると電源が切れます。
+it = A batteria carica la console si spegne.
+vi = Pin đầy thì máy tắt.
+ko = 배터리가 다 차면 전원이 꺼져요.

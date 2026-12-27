@@ -1881,8 +1881,10 @@ static void shot_draw_look(app *a)
 		const menu_choice *ch = putdown_page_shot(a, !strcmp(t, "game") ? PUTDOWN_TAB_GAME : !strncmp(t, "charger", 7) ? PUTDOWN_TAB_CHARGER : PUTDOWN_TAB_HOME, shot_look_row,
 		                                          !strcmp(t, "charger-full"));
 
-		if (ch && shot_pick_at >= 0)
+		if (ch && shot_pick_at >= 0) {
+			ui_fit_frame();   /* the list covers the page's words (the host's fit check) */
 			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : S_PUTDOWN_PLAYS), ch, menu_std_width(a), MENU_ZYPEROS);
+		}
 		return;
 	}
 	/* --look-page power ROW: MENU > System > Power Button's page */

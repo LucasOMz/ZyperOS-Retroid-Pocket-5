@@ -31,7 +31,7 @@ typedef enum { PP_SAVER, PP_SHOWS, PP_PLAY, PP_CABLE, PP_OFF, PP_NONE } pp_row;
 
 #define PP_MAX    8
 #define PP_LIST   10     /* the longest ladder, and a time an older card kept */
-#define PP_NOTES  3
+#define PP_NOTES  2      /* a note's lines: what the panel has room for on a 4:3 screen */
 
 /* A game's and a menu's end: Never last, as Until a Press is */
 static const int OFF_LADDER[] = { 30, 60, 120, 300, 600, 0 };
@@ -169,7 +169,7 @@ menu_choice putdown_menu_off(const app *a)
 static void add_note(menu_row *rows, int max, const char *text)
 {
 	static char line[PP_NOTES][LB_LINE];
-	const int k = ui_balance_lines(ui_font(UI_F_META), text, menu_std_width(g_pp.a) - menu_pad() * 2, PP_NOTES, line);
+	const int k = ui_balance_lines(ui_font(UI_F_MENU), text, menu_std_width(g_pp.a), PP_NOTES, line);   /* as the panel draws a body row */
 
 	if (g_pp.n + 1 + k > max || g_pp.n + 1 + k > PP_MAX) return;
 	g_pp.id[g_pp.n] = PP_NONE;
@@ -212,12 +212,6 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 			c.title = T(S_SYSMENU_SAVER_SHOWS);
 			add(rows, PP_SHOWS, S_PUTDOWN_SHOWS, c);
 			add_play(rows);
-			if (g_saver_play_s == PUTDOWN_UNTIL_PRESS) {
-				static char note[LB_LINE];
-
-				snprintf(note, sizeof note, T(S_PUTDOWN_HOME_PRESS_NOTE), SAVER_MIN_BATTERY);
-				add_note(rows, max, note);
-			}
 		} else {
 			add_off(rows, a);
 		}
@@ -431,21 +425,32 @@ static int lit_of(pp_row id)
 	return id == PP_SHOWS || id == PP_PLAY || id == PP_CABLE ? 1 : id == PP_NONE ? -1 : 0;
 }
 
+/* How wide the caption at `cx` may be, in the middle under its picture: up to
+ * the words beside it, `step` away, and half the panel's padding at the ends */
+static int cap_room(const SDL_Rect *q, int cx, int step, const int *w, int i, int n)
+{
+	const int l = i > 0 ? step - w[i - 1] / 2 - DS_GRID : cx - q->x + menu_pad() / 2;
+	const int r = i + 1 < n ? step - w[i + 1] / 2 - DS_GRID : q->x + q->w + menu_pad() / 2 - cx;
+
+	return 2 * (l < r ? l : r);
+}
+
 static void strip(app *a, const SDL_Rect *q)
 {
 	SDL_Renderer *r = a->r;
 	TTF_Font *f = ui_font(UI_F_META);
 	pp_step s[PIC_STEPS];
 	const int n = steps_of(a, g_pp.tabs.at, s), lit = g_pp.sel >= 0 && g_pp.sel < g_pp.n ? lit_of(g_pp.id[g_pp.sel]) : -1;
-	int gap = n > 1 ? (q->w - 4 - n * PIC_W) / (n - 1) : 0, x;
+	int gap = n > 1 ? (q->w - 4 - n * PIC_W) / (n - 1) : 0, x, said[PIC_STEPS];
 
 	if (gap > PIC_GAP) gap = PIC_GAP;
 	x = q->x + (q->w - n * PIC_W - (n - 1) * gap) / 2;
+	for (int i = 0; i < n; i++) said[i] = ui_text_width(f, s[i].cap);
 	for (int i = 0; i < n; i++, x += PIC_W + gap) {
 		char cap[64];
 
 		picture(a, &s[i], &(SDL_Rect){ x, q->y, PIC_W, PIC_H }, i == lit);
-		ui_fit_text(f, s[i].cap, cap, sizeof cap, PIC_W + gap - DS_GRID);
+		ui_fit_text(f, s[i].cap, cap, sizeof cap, cap_room(q, x + PIC_W / 2, PIC_W + gap, said, i, n));
 		ui_text(r, f, cap, x + PIC_W / 2, ui_line_y(UI_F_META, q->y + PIC_H + PIC_CAP), 0, i == lit ? UI_TEXT : UI_TEXT_SOFT);
 		if (i + 1 < n) {
 			const int dots = (gap - 12) / (2 * DOT) < 5 ? (gap - 12) / (2 * DOT) : 5, w = dots * 2 * DOT - DOT;
