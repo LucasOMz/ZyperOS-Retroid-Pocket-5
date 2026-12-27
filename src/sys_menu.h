@@ -632,8 +632,8 @@ typedef struct {
 	bool        no_sticks;
 	/* Sync (src/sync_screen.h): no row where the image has no Syncthing
 	 * (no_sync); its value the state (Off, Synced 2 min ago, Syncing 40%,
-	 * Not finished, Needs Wi-Fi), and dead, saying why on A, only with no
-	 * radio and no other network (sync_dead) */
+	 * Not finished, Needs Wi-Fi), and dead only while it is off with
+	 * no radio and no other network (sync_dead) */
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;

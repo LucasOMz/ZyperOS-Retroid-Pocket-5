@@ -14743,8 +14743,10 @@ Starting... while Syncthing comes up, Could not start when it ended or
 refused before it answered, Up to date, Synced 2 min ago, Syncing 40%, Not
 finished, Den PC: not seen, Not synced yet, Battery low, Cooling
 down, Needs Wi-Fi. With no radio and no other network (an R36S with
-no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
-needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
+no adapter) the row stays and says Needs Wi-Fi. While Sync is on, A opens
+the page all the same, as Sync is turned off there. While it is off, the
+row is dead, and the cursor passes over it, until there is a Wi-Fi adapter
+or a phone's USB tethering (any network will do).
 A percentage is said only while Syncthing runs and files move: a stop (no
 network, the battery, the heat, a game) says its own words and forgets
 what moved, and a device whose list of a folder is not in, or that does
