@@ -39,6 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 static char root[] = "/tmp/zyperos-gamedel-check-XXXXXX";
@@ -154,7 +155,9 @@ static void went_exactly(const char *what, const listing *before, const listing 
 		}
 	}
 	for (i = 0; i < after->n; i++)
-		if (!listed(before, after->p[i])) {
+		/* A kept file leaves a folder for the card's own before it goes
+		 * (src/leftover.h) */
+		if (!listed(before, after->p[i]) && strncmp(after->p[i], ".zyperos-twins/", 15)) {
 			printf("  FAIL %s: %s appeared\n", what, after->p[i]);
 			failures++;
 		}
@@ -725,6 +728,26 @@ int main(void)
 		CHECK(there("Roms/Game Boy/Rom Hacks/Other Hack.gb"));
 	}
 	{
+		/* A cover that may share its data with a kept file (src/leftover.h) */
+		static gd_plan p = { .why = GD_OK, .n = 1, .kind = { GD_FILE } };
+		struct timeval t[2] = { { 1000, 0 }, { 1000, 0 } };
+		char kept[600];
+		gd_done done;
+
+		printf("a deleted cover that shares its data with a kept file is moved aside:\n");
+		put("Roms/Game Boy/.media/Pair.png", "png");
+		put("Roms/Game Boy/.media/.Pair.png.zyperos-kept", "png");
+		path_of(p.path[0], sizeof p.path[0], "Roms/Game Boy/.media/Pair.png");
+		path_of(kept, sizeof kept, "Roms/Game Boy/.media/.Pair.png.zyperos-kept");
+		CHECK(!utimes(p.path[0], t) && !utimes(kept, t));
+		gd_plan_run(&p, &done);
+		CHECK(done.game_gone && !there("Roms/Game Boy/.media/Pair.png") && there("Roms/Game Boy/.media/.Pair.png.zyperos-kept"));
+		CHECK(there("Roms/Game Boy/.media/.Pair.png.zyperos-kept2"));
+		CHECK(!unlink(kept));
+		path_of(kept, sizeof kept, "Roms/Game Boy/.media/.Pair.png.zyperos-kept2");
+		unlink(kept);
+	}
+	{
 		static const char *const gone[] = {
 			"Roms/PlayStation/RPGs/Xenogears (USA)/",
 			"Roms/PlayStation/RPGs/Xenogears (USA)/Xenogears (USA) (Disc 1).cue",
@@ -791,6 +814,7 @@ int main(void)
 	{
 		static const char *const gone[] = {
 			"Roms/PlayStation/Final Fantasy VII (USA)/",
+			"Roms/PlayStation/Final Fantasy VII (USA)/.Disc 1.chd.zyperos-kept",
 			"Roms/PlayStation/Final Fantasy VII (USA)/Final Fantasy VII (USA).m3u",
 			"Roms/PlayStation/Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 1).chd",
 			"Roms/PlayStation/Final Fantasy VII (USA)/Final Fantasy VII (USA) (Disc 2).chd",
@@ -804,9 +828,13 @@ int main(void)
 			"shared/.zyperos/PlayStation/Final Fantasy VII (USA).m3u.auto.bmp",
 			NULL
 		};
+		/* A leftover kept aside (src/leftover.h) in the set's folder is moved
+		 * out of it before the folder goes */
+		put("Roms/PlayStation/Final Fantasy VII (USA)/.Disc 1.chd.zyperos-kept", "kept");
 		deleted("a multi-disc set: its folder, .m3u and three discs:",
 		        PS1, "Final Fantasy VII (USA)/Final Fantasy VII (USA).m3u",
 		        "Final Fantasy VII (USA)", gone, 10);
+		CHECK(there(".zyperos-twins/.1.zyperos-kept"));
 	}
 	{
 		static const char *const gone[] = {
