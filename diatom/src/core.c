@@ -911,8 +911,6 @@ static bool one_game_per_load(const diatom_core *c)
 	                           !strcmp(si.library_name, "Flycast"));
 }
 
-/* The core put down and its library closed. Its option table goes first: it
- * borrows the library's strings. */
 /* retro_deinit, where the core was initialized */
 static void put_down(diatom_core *c)
 {
@@ -922,6 +920,8 @@ static void put_down(diatom_core *c)
 	c->initialized = false;
 }
 
+/* The core put down and its library closed. Its option table goes first: it
+ * borrows the library's strings. */
 static void close_library(diatom_core *c)
 {
 	put_down(c);

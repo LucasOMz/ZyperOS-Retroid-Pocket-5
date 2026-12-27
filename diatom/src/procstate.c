@@ -10,6 +10,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "procclock.h"
@@ -22,6 +23,10 @@
 /* The app answers in 5 to 180 ms (it plays its sound out); one that takes
  * this long is not going to */
 #define LET_GO_MS 4000
+
+/* A save or a load takes CRIU one to a few seconds, on a slow card some more.
+ * One that takes this long hangs, and it is ended, so the game goes on. */
+#define CRIU_MS 60000
 
 /* The cgroup a game runs in is the system's that runs it now, never the
  * one it was saved in: a load leaves it where Diatom is */
@@ -92,14 +97,32 @@ static bool write_records_of(const char *work, const char *records)
 	return fclose(f) == 0 && ok;
 }
 
-/* CRIU, run to its end: its exit code, or -1. Its own words go to `log` in
- * the work folder, and its errors on to Diatom's log when it fails. */
+static int64_t now_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+/* CRIU_MS, or a test's own */
+static int criu_ms(void)
+{
+	const char *p = getenv("DIATOM_CRIU_MS");
+
+	return p && atoi(p) > 0 ? atoi(p) : CRIU_MS;
+}
+
+/* CRIU, run to its end or to CRIU_MS: its exit code, or -1. Its own words go
+ * to `log` in the work folder, and its errors on to Diatom's log when it fails. */
 static int run_criu(char *const av[], const char *work, const char *log)
 {
 	posix_spawn_file_actions_t fa;
 	char  path[2048], line[512];
-	pid_t pid;
+	pid_t pid, got;
 	int   st = -1, rc;
+	bool  late = false;
+	int64_t end;
 	FILE *f;
 
 	posix_spawn_file_actions_init(&fa);
@@ -111,9 +134,19 @@ static int run_criu(char *const av[], const char *work, const char *log)
 		say(DIATOM_LOG_ERROR, "state: %s: %s", av[0], strerror(rc));
 		return -1;
 	}
-	while (waitpid(pid, &st, 0) < 0)
-		if (errno != EINTR) return -1;
-	rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+	end = now_ms() + criu_ms();
+	while ((got = waitpid(pid, &st, late ? 0 : WNOHANG)) != pid) {
+		if (got < 0 && errno != EINTR) return -1;
+		if (late || got < 0) continue;
+		if (now_ms() < end) {
+			nanosleep(&(struct timespec){ .tv_nsec = 5000000 }, NULL);
+			continue;
+		}
+		say(DIATOM_LOG_ERROR, "state: criu did not end, so it was stopped");
+		kill(pid, SIGKILL);
+		late = true;
+	}
+	rc = !late && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 	if (rc) {
 		snprintf(path, sizeof path, "%s/%s", work, log);
 		if ((f = fopen(path, "re"))) {
@@ -213,6 +246,7 @@ static int restore(const char *work, int *to_app, int *from_app)
 	char  link[3][1024], arg[3][1100], path[2048];
 	int   in[2] = { -1, -1 }, out[2] = { -1, -1 }, fds[3], err = -1, pid = 0, i;
 	FILE *f;
+	bool ok;
 
 	snprintf(path, sizeof path, "%s/%s", work, LINKS);
 	if (!(f = fopen(path, "re"))) return 0;
@@ -235,14 +269,21 @@ static int restore(const char *work, int *to_app, int *from_app)
 	snprintf(path, sizeof path, "%s/pid", work);
 	unlink(path);
 	/* A sibling of CRIU's, so this process's child: the core waits on it */
-	if (run_criu((char *[]){ (char *)procstates_criu(), "restore", "-D", (char *)work, "-o", "restore.log",
+	ok = run_criu((char *[]){ (char *)procstates_criu(), "restore", "-D", (char *)work, "-o", "restore.log",
 	                         "--restore-detached", "--restore-sibling", "--pidfile", path,
 	                         "--inherit-fd", arg[0], "--inherit-fd", arg[1],
-	                         "--inherit-fd", arg[2], NO_GROUPS, NULL }, work, "restore.log") == 0 &&
-	    (f = fopen(path, "re"))) {
+	                         "--inherit-fd", arg[2], NO_GROUPS, NULL }, work, "restore.log") == 0;
+	if ((f = fopen(path, "re"))) {
 		if (fscanf(f, "%d", &pid) != 1) pid = 0;
 		fclose(f);
 	}
+	/* What a CRIU that failed or was stopped had made of it: only a child
+	 * of this process's is ended, whatever number the file has */
+	if (!ok && pid > 0 && waitpid(pid, NULL, WNOHANG) == 0) {
+		kill(pid, SIGKILL);
+		waitpid(pid, NULL, 0);
+	}
+	if (!ok || pid < 0) pid = 0;
 done:
 	if (in[0] >= 0) close(in[0]);
 	if (out[1] >= 0) close(out[1]);
