@@ -40,6 +40,13 @@ PLAT_DEFAULT void plat_text(bool on) { (void)on; }
 PLAT_DEFAULT int plat_text_take(char *out, int cap) { if (out && cap > 0) out[0] = '\0'; return 0; }
 /* Nothing keeps the frame on the panel */
 PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
+/* No layer over the frame */
+PLAT_DEFAULT bool plat_sign_room(int *panel_w, float *scale) { (void)panel_w; (void)scale; return false; }
+PLAT_DEFAULT bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y)
+{
+	(void)px; (void)w; (void)h; (void)x; (void)y;
+	return false;
+}
 /* No pictures of the panel to load */
 PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; return NULL; }
 
@@ -182,5 +189,7 @@ PLAT_DEFAULT void device_levels_forget(void) { }
 /* Diatom and the launcher draw on one framebuffer by turns: nothing to pass */
 PLAT_DEFAULT void device_display_release(void) { }
 PLAT_DEFAULT void device_display_take(void) { }
+/* A present that waits for the panel */
+PLAT_DEFAULT bool device_frame_landed(int ms) { (void)ms; return true; }
 /* Diatom draws on the panel: the wait is as asked */
 PLAT_DEFAULT unsigned device_game_wait(unsigned ms) { return ms; }

@@ -104,6 +104,13 @@ static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
 /* The state a game was to go on from that its core refused (Diatom's
  * REFUSED, plat_resident_refused): taken by dline from wherever it comes */
 static char d_refused[1024];
+/* A frame of the game's has reached the panel since the launcher let it go
+ * (Diatom's SHOWN, plat_resident_shown): taken by dline the same way */
+static bool d_shown;
+/* Whether this Diatom says it at all (READY's shown=1). One from before it,
+ * beside this launcher in a folder whose copy was cut short, never does: its
+ * RUNNING is taken instead, or a recording would keep the game black. */
+static bool d_says_shown;
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
@@ -155,6 +162,17 @@ static bool d_refused_take(void)
 	return true;
 }
 
+/* Diatom's SHOWN, first in the buffer, the same way: it comes whenever the
+ * frame lands, between any two lines */
+static bool d_shown_take(void)
+{
+	if (dused < 6 || strncmp(dbuf, "SHOWN\n", 6)) return false;
+	d_shown = true;
+	memmove(dbuf, dbuf + 6, dused - 6);
+	dused -= 6;
+	return true;
+}
+
 /* One line, or NULL after timeout_ms with nothing complete. -1 blocks. */
 static char *dline(int timeout_ms)
 {
@@ -165,7 +183,7 @@ static char *dline(int timeout_ms)
 		ssize_t n;
 		char *nl;
 
-		while (d_refused_take()) { }
+		while (d_refused_take() || d_shown_take()) { }
 		nl = memchr(dbuf, '\n', dused);
 		if (nl) {
 			size_t len = (size_t)(nl - dbuf);
@@ -192,7 +210,7 @@ static const char *dpeek(int timeout_ms)
 		struct pollfd p = { dsock, POLLIN, 0 };
 		ssize_t n;
 
-		while (d_refused_take()) { }
+		while (d_refused_take() || d_shown_take()) { }
 		if (memchr(dbuf, '\n', dused)) return dbuf;
 		if (dsock < 0) return NULL;
 		if (poll(&p, 1, timeout_ms) <= 0) return NULL;
@@ -295,6 +313,7 @@ static bool dconnect(void)
 
 	while ((l = dline(400))) {
 		if (strncmp(l, "READY", 5) == 0) {
+			d_says_shown = strstr(l, "\tshown=1") != NULL;
 			if (strstr(l, "state=running")) {
 				unsigned t0 = plat_now_ms();
 				fprintf(stderr, "diatom: had a game running; stopping it\n");
@@ -792,6 +811,7 @@ bool plat_resident_send(const plat_game_run *run)
 
 		/* card=, the frame the game's card shows (src/cardart.h): ignored
 		 * by an older Diatom, as its protocol promises unknown keys are */
+		d_shown = false;                /* the last game's */
 		if (!dsend("RUN\tcore=%s\trom=%s\ttag=%s"
 		           "\tresume=%s\texit_state=%s\tpreview=%s\tcard=%s"
 		           "\tconsole=%d\tcheevos=%s\ttz=%s\tpanel_h_um=%d%s%s",
@@ -1146,6 +1166,14 @@ bool plat_resident_refused(char *out, size_t n)
 	return true;
 }
 
+bool plat_resident_shown(void)
+{
+	const bool was = d_shown;
+
+	d_shown = false;
+	return was;
+}
+
 bool plat_resident_rumble_asked(void) { return d_rumble_asked; }
 bool plat_resident_stylus(void) { return d_stylus; }
 void plat_resident_note_stylus(bool on) { d_stylus = on; }
@@ -1424,7 +1452,10 @@ static int diatom_wait(void)
 		wdog_feed();
 		while ((l = dline((int)device_game_wait(100)))) {
 			wdog_feed();
-			if      (strncmp(l, "RUNNING", 7) == 0) d_got_running = 1;
+			if      (strncmp(l, "RUNNING", 7) == 0) {
+				d_got_running = 1;
+				if (!d_says_shown) d_shown = true;
+			}
 			/* The menu is the launcher's, and so are the levels while it is
 			 * up: taken at PAUSED as at EXIT. Taken only at EXIT, a press in
 			 * the menu stepped from the level before the game - seen on the
@@ -1449,6 +1480,7 @@ static int diatom_wait(void)
 					d_lock_asked = false;
 				}
 				d_rumble_asked = strstr(l, "\trumble=1") != NULL;
+				d_shown = false;        /* the launcher draws from here */
 				d_apply_levels();
 				return RES_PAUSED;
 			}
@@ -1461,6 +1493,30 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "SHOT\tpath=", 10) == 0) {
 				if (d_on_hotkey) d_on_hotkey("shot", l + 10);
+			}
+			/* A recording of the game (src/record.h): begun, or held for in
+			 * a system that has none, or for the whole screen's, or that
+			 * one's end pressed for; and its file, saved */
+			else if (strcmp(l, "HOTKEY\tkey=rec") == 0 || strcmp(l, "HOTKEY\tkey=norec") == 0 ||
+			         strcmp(l, "HOTKEY\tkey=recwhole") == 0 || strcmp(l, "HOTKEY\tkey=recstop") == 0 ||
+			         strcmp(l, "HOTKEY\tkey=recshared") == 0) {
+				if (d_on_hotkey) d_on_hotkey(l + 11, NULL);
+			}
+			else if (strncmp(l, "REC\tpath=", 9) == 0) {
+				if (d_on_hotkey) d_on_hotkey("rec-saved", l + 9);
+			}
+			/* ...and one the card had no more room for */
+			else if (strncmp(l, "REC\tend=room\tpath=", 18) == 0) {
+				if (d_on_hotkey) d_on_hotkey("rec-saved-full", l + 18);
+			}
+			/* ...and one whose file came to the largest there is */
+			else if (strncmp(l, "REC\tend=size\tpath=", 18) == 0) {
+				if (d_on_hotkey) d_on_hotkey("rec-saved-big", l + 18);
+			}
+			/* ...and one that the game's end ended: nothing is over
+			 * the game any more */
+			else if (strncmp(l, "REC\tend=game\tpath=", 18) == 0) {
+				if (d_on_hotkey) d_on_hotkey("rec-saved-end", l + 18);
 			}
 			else if (strncmp(l, "HOTKEY\tkey=shader", 18) == 0 || strncmp(l, "HOTKEY\tkey=display", 19) == 0) {
 				if (d_on_hotkey) d_on_hotkey(l + 11, NULL);
@@ -1547,6 +1603,12 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "ERROR", 5) == 0) {
 				fprintf(stderr, "diatom: %s\n", l);
+				if (d_on_hotkey && d_got_running && strstr(l, "code=rec_failed")) {
+					const char *m = strstr(l, "\tmsg=");
+
+					d_on_hotkey(strstr(l, "\troom=0\t") ? "rec-failed-full" : strstr(l, "\tend=game\t") ? "rec-failed-end" : "rec-failed",
+					            m ? m + 5 : NULL);
+				}
 				if (d_on_quick && d_got_running) {
 					const char *m = strstr(l, "\tmsg=");
 

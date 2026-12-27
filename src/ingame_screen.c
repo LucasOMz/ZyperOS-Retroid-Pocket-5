@@ -34,6 +34,7 @@
 #include "link_screen.h"
 #include "panel.h"
 #include "portmenu.h"
+#include "private.h"
 #include "rabadge.h"
 #include "rafetch.h"
 #include "remapstore.h"
@@ -3002,9 +3003,14 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		 *
 		 * Twice because this process alternates two pages and one present only
 		 * clears the one it lands on. Before RESUME and never after:
-		 * afterwards Diatom is drawing, and this would be a second presenter. */
+		 * afterwards Diatom is drawing, and this would be a second presenter.
+		 * And while a capture of the system still waits to hear that this
+		 * menu's last secret has left the panel, so that the video has the
+		 * paused frame too: with one of these not seen to land it is the
+		 * game's first frame that says it (src/private.h's
+		 * private_covered). */
 		if (!bg && pv && *pv) bg = own = IMG_LoadTexture(a->r, pv);
-		for (k = 0; k < 2; k++) {
+		for (k = 0; k < 2 || (k < 6 && private_wants_frame()); k++) {
 			g_frame_no++;
 			SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_NONE);
 			SDL_SetRenderDrawColor(a->r, DIATOM_PAGE.r, DIATOM_PAGE.g, DIATOM_PAGE.b, 255);

@@ -224,13 +224,13 @@ static void check_up_to_date(void)
 	syncstat_check(&st, two, 2, true, t);
 	CHECK(!st.up && st.last_done == t && !strcmp(st.away, "Den PC") && st.away_seen == t - 3 * 3600,
 	      "one not reached: not up to date, synced with the Brick now, Den PC kept by name");
-	syncstat_value(&st, SR_RUN, t, 60, v, sizeof v);
+	CHECK(!syncstat_value(&st, SR_RUN, t, 60, v, sizeof v), "no name in the words yet, and it says so");
 	CHECK(!strcmp(v, "Synced just now"), "the engine on a minute: Den PC not named yet (it may come), got %s", v);
-	syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v), "Den PC is in the words, and it says so");
 	snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Den PC");
 	CHECK(!strcmp(v, want) && !strcmp(v, "Den PC: not seen"),
 	      "the engine on SYNCSTAT_AWAY_S: \"%s\", got \"%s\"", want, v);
-	syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(!syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v), "a wait names nobody");
 	CHECK(!strcmp(v, "Battery low"), "a wait says the wait, got %s", v);
 	/* Away just under the line: not named; just over: named */
 	two[0].seen = t - SYNCSTAT_AWAY_S + 1;

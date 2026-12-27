@@ -351,7 +351,9 @@ static db *open_once(const char *path, db_scope scope, int *code)
 		free(d);
 		return NULL;
 	}
-	if (!run(d, SCHEMA) || (scope == DB_LIBRARY && !games_schema(d))) {
+	/* The device's: a key or a token that is taken out is not left in the
+	 * file, where SQLite would only call its place free */
+	if (!run(d, SCHEMA) || (scope == DB_DEVICE && !run(d, "PRAGMA secure_delete=ON;")) || (scope == DB_LIBRARY && !games_schema(d))) {
 		*code = sqlite3_errcode(d->h);
 		db_close(d);
 		return NULL;
@@ -948,6 +950,11 @@ bool db_commit_kept(db *d, bool ok)
 	if (d && !ok) run(d, "ROLLBACK;");
 	if (d) run(d, "PRAGMA synchronous=NORMAL;");
 	return ok;
+}
+
+void db_wipe_old(db *d)
+{
+	if (d) run(d, "PRAGMA wal_checkpoint(TRUNCATE);");
 }
 
 void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx)

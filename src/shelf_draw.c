@@ -3,6 +3,7 @@
 #include "link_screen.h"
 #include "mesh_screen.h"
 #include "shelf_draw.h"
+#include "immich_screen.h"
 #include "sync_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
@@ -20,6 +21,7 @@
 #include "cheevos.h"
 #include "clock.h"
 #include "clock_screen.h"
+#include "corner.h"
 #include "ctl_channel.h"
 #include "dlq.h"
 #include "devmode_screen.h"
@@ -47,6 +49,7 @@
 #include "snapview.h"
 #include "sort.h"
 #include "stats.h"
+#include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
 #include "usbport.h"
@@ -349,6 +352,8 @@ bool tick_theme(app *a)
 	 * the top bar; another handheld's ask opens on the shelf's own pass */
 	sync_tick(a, g_ctl_shelf_pass);
 	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
+	/* Immich's (src/immichd.h): nothing until the player connects one */
+	immich_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	/* A device's own work that can wait, started once (src/latework.h) */
 	late_work_tick();
@@ -425,9 +430,12 @@ static void draw_systems(app *a)
 
 		/* A shelf of one read "1 games". Favorites hits it first because it
 		 * starts empty and grows one at a time, but any system with a single
-		 * ROM has always said it. Screenshots counts its pictures. */
-		if (shots_shelf(a, a->sys_cursor))
-			snprintf(line, sizeof line, TN(S_SHELF_SCREENSHOTS, gc), gc);
+		 * ROM has always said it. Album counts its pictures, its group
+		 * holding none of them (shelf_album_count). */
+		if (shots_shelf(a, a->sys_cursor) && shelf_album_count() < 0)
+			snprintf(line, sizeof line, "%s", T(S_ALBUM_READING));   /* not counted yet (src/album_read.h) */
+		else if (shots_shelf(a, a->sys_cursor))
+			snprintf(line, sizeof line, TN(S_ALBUM_COUNT, shelf_album_count()), shelf_album_count());
 		else if (gc > 0)
 			snprintf(line, sizeof line, TN(S_SHELF_GAMES, gc), gc);
 		else snprintf(line, sizeof line, "%s", T(S_SHELF_NO_GAMES));
@@ -636,15 +644,6 @@ static void game_page_facts(app *a, bool settled)
 	g_game_page.cursor = v->cursor;
 	snprintf(g_game_page.file, sizeof g_game_page.file, "%s", g->file);
 	g_game_page.played[0] = '\0';
-	/* A shot (DESIGN.md 11.68): its line is its system and when it was
-	 * taken (shots_facts), none of its game's; nothing read */
-	if (shots_shelf(a, a->sys_cursor)) {
-		g_game_page.achievements = g_game_page.resume = g_game_page.crashed = false;
-		g_game_page.earned = g_game_page.total = 0;
-		g_game_page.needs[0] = g_game_page.cheats[0] = g_game_page.cheats_on[0] = '\0';
-		g_game_page.valid = true;
-		return;
-	}
 	game_facts_read(a, owner, g, &g_game_page);
 }
 /* ---- the focused game's video snap (src/snapshelf.h) --------------------
@@ -1100,10 +1099,10 @@ static bool list_grey(void *ctx, int i)
 	return i >= 0 && i < v->list.count && card2_shelf_grey(sv_game(v, i));
 }
 
-/* A's word on a grey game, else the shelf's own word (`saw`, a shot's) */
-static const char *grey_a_word(const game_entry *g, const char *saw)
+/* A's word on a grey game, else the shelf's own word */
+static const char *grey_a_word(const game_entry *g)
 {
-	return saw ? saw : g && card2_shelf_grey(g) ? T(S_CARD2_PLAY_OUT) : NULL;
+	return g && card2_shelf_grey(g) ? T(S_CARD2_PLAY_OUT) : NULL;
 }
 
 static bool list_fav(void *ctx, int i)
@@ -1309,8 +1308,7 @@ static void draw_album_views(app *a, sysview *v, const system_cfg *s)
 }
 
 /* On Recents, its system and when it was last played, "PICO-8 · today
- * 14:02", in the words the Screenshots shelf says when a shot was taken
- * (DESIGN.md 11.48; 1.1.0-rc.8: Recents shows when each game was last
+ * 14:02" (DESIGN.md 11.48; 1.1.0-rc.8: Recents shows when each game was last
  * played). When is the session's start, Recents' own order (Last
  * Played), so the line never says a game further along was played later.
  * A game whose last start it has not (none folded for a sort) has its
@@ -1328,13 +1326,11 @@ static const char *recents_facts(app *a, int owner, const game_entry *g)
 
 /* The line under the focused entry's name, first: its own system on a
  * shelf of many systems' games (Favorites, Recents, Collections), on
- * Recents with when it was last played, and on the Screenshots shelf its
- * system and when it was taken (DESIGN.md 11.68); NULL on a console's own
- * shelf, whose heading says it */
+ * Recents with when it was last played; NULL on a console's own shelf,
+ * whose heading says it */
 static const char *shelf_origin(app *a, int owner, const game_entry *g)
 {
 	if (!g || g->folder) return NULL;
-	if (shots_shelf(a, a->sys_cursor)) return shots_facts(a, owner, g);
 	if (owner != a->sys_cursor && !strcmp(a->sys.systems[a->sys_cursor].tag, HOMESYS_RECENT))
 		return recents_facts(a, owner, g);
 	return owner != a->sys_cursor ? a->sys.systems[owner].name : NULL;
@@ -1368,24 +1364,12 @@ static void draw_games(app *a)
 		games_info si = { 0 };
 		vv_info vi;
 		unsigned wait;
-		bool shots = shots_shelf(a, a->sys_cursor);
-		key_hint sfoot[4];
-		int snf = 0;
-		const char *saw = NULL;
 
 		games_select(&v->row, v->cursor, v->list.count, 0, now);
 		game_page_facts(a, !games_moving(&v->row, now));
 		g_snap_shelf.at_once = true;
-		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, !held, &si);
+		shelf_snap(a, v, g && !g->folder ? g : NULL, owner, !held, &si);
 		g_snap_shelf.at_once = false;
-		/* A shot (DESIGN.md 11.68): its picture where the snap goes, whole
-		 * on the screen, its card above the band until it is in */
-		if (shots && g) {
-			si.snap = shots_view_tex(a, v, &si.snap_w, &si.snap_h);
-			si.snap_src = (SDL_Rect){ 0, 0, 0, 0 };
-			si.snap_k = si.snap ? 1 : 0;
-			shots_hints(a, v, true, sfoot, &snf, &saw);
-		}
 		/* A page or a menu over the view keeps its band up, as a press
 		 * does: the snap holds under it (snapshelf's `covered`) and would
 		 * otherwise rest the band down behind the page */
@@ -1393,7 +1377,7 @@ static void draw_games(app *a)
 		vi = (vv_info){
 			.heading = head, .title = g ? g->title : NULL,
 			/* The heart as the cover row's: not on Favorites, nor a shot */
-			.favorite = g && !g->folder && !shots && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
+			.favorite = g && !g->folder && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
 			            fav_is(a->sys.systems[owner].tag, g->file),
 			.count = v->list.count, .cursor = v->cursor,
 			.accent = g ? a->sys.systems[owner].accent : s->accent,
@@ -1414,11 +1398,10 @@ static void draw_games(app *a)
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
 			.playing = si.snap && si.snap_k >= 1,
 			.band = g_shot_band,
-			.foot = shots ? sfoot : NULL, .nfoot = snf,
 		};
 		/* Somebody watching a snap holds the screensaver; a still shot
 		 * does not */
-		g_video_playing = vi.playing && !shots;
+		g_video_playing = vi.playing;
 		wait = vv_draw(&v->vm, &v->row, a->r, &vi, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 		jump_pop(a, ZYPEROS_SCREEN_W / 2, 330);
@@ -1439,16 +1422,11 @@ static void draw_games(app *a)
 		games_info si = { 0 };
 		gl_info li;
 		unsigned wait;
-		bool shots = shots_shelf(a, a->sys_cursor);
-		key_hint sfoot[4];
-		int snf = 0;
-		const char *saw = NULL;
 
 		game_page_facts(a, settled);
 		g_snap_shelf.at_once = !v->grid;
-		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
+		shelf_snap(a, v, g && !g->folder ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
 		g_snap_shelf.at_once = false;
-		if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
 		if (v->grid) {
 			/* MENU > View > Grid (DESIGN.md 11.47): the shape kept for
 			 * this shelf read as it opens, what its covers measured kept
@@ -1460,7 +1438,7 @@ static void draw_games(app *a)
 				.heading = head, .count = v->list.count, .cursor = v->cursor,
 				.accent = s->accent, .accent_of = v->owner ? list_accent : NULL,
 				.title_of = list_title, .folder_of = list_folder,
-				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) || shots ? NULL : list_fav,
+				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 				.label_of = v->ref ? allgames_label : NULL,
 				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
 				.played = g_game_page.valid ? g_game_page.played : "",
@@ -1476,9 +1454,9 @@ static void draw_games(app *a)
 				.earned = g_game_page.earned, .total = g_game_page.total,
 				.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
 				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
-				.has_snap = g && !shots && game_has_snap(a, v->cursor),
+				.has_snap = g && game_has_snap(a, v->cursor),
 				.start_word = T(S_GAMES_TO_LIST),
-				.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+				.a_word = grey_a_word(g),
 				.every = in_held_every(&a->in),
 			};
 			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
@@ -1502,7 +1480,7 @@ static void draw_games(app *a)
 			.title_of = list_title, .folder_of = list_folder,
 			/* Not on Favorites, where every game is one; on Recents, yes;
 			 * not on a shot */
-			.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) || shots ? NULL : list_fav,
+			.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 			.label_of = v->ref ? allgames_label : NULL,
 			.folder_icon = v->nfold ? folder_icon(a, look_folder_rgb(s->accent)) : NULL,
 			.played = g_game_page.valid ? g_game_page.played : "",
@@ -1521,10 +1499,10 @@ static void draw_games(app *a)
 			.earned = g_game_page.earned, .total = g_game_page.total,
 			.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
-			.has_snap = g && !shots && game_has_snap(a, v->cursor),
+			.has_snap = g && game_has_snap(a, v->cursor),
 			.details = g_shot_band,
 			.grey_of = list_grey,
-			.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+			.a_word = grey_a_word(g),
 			.every = in_held_every(&a->in), .peek = grid_peek,
 		};
 		/* A page or a menu over the list keeps its details up, as a press
@@ -1541,12 +1519,8 @@ static void draw_games(app *a)
 	game_page_facts(a, !games_moving(&v->row, now));
 	const game_entry *g = v->list.count ? sv_game(v, v->cursor) : NULL;
 	int owner = g ? shelf_owner(a, a->sys_cursor, v->cursor) : a->sys_cursor;
-	bool folder = g && g->folder, shots = shots_shelf(a, a->sys_cursor);
-	key_hint sfoot[4];
-	int snf = 0;
-	const char *saw = NULL;
+	bool folder = g && g->folder;
 
-	if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
 	games_info info = {
 		.system = head, .title = g ? g->title : T(S_SHELF_NO_GAMES),
 		.count = v->list.count, .cursor = v->cursor,
@@ -1562,19 +1536,19 @@ static void draw_games(app *a)
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
 		.origin = shelf_origin(a, owner, g),
 		/* No video snap's mark on a shot, and no snap */
-		.snap_of = shots ? NULL : game_has_snap,
+		.snap_of = game_has_snap,
 		/* The heart before the name, not on Favorites (2026-11-09), and on
 		 * Recents by the game's own system; not on a shot */
-		.favorite = g && !folder && !shots && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
+		.favorite = g && !folder && strcmp(s->tag, HOMESYS_FAV) && !is_mp4(s) &&
 		            fav_is(a->sys.systems[owner].tag, g->file),
 		/* A folder of games (src/shelfdir.h): A opens it */
 		.folder = folder ? g->folder : 0,
 		.inside = v->dir[0] != '\0',
-		.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+		.a_word = grey_a_word(g),
 		.grey = g && card2_shelf_grey(g),
 		.label_of = v->ref ? allgames_label : NULL,
 	};
-	shelf_snap(a, v, folder || shots ? NULL : g, owner, !games_moving(&v->row, now), &info);
+	shelf_snap(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), &info);
 	shelf_focusfx(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), now, &info);
 	unsigned wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
@@ -2501,6 +2475,7 @@ bool focus_draw(app *a)
 	SDL_SetRenderDrawColor(a->r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
 	SDL_RenderFillRects(a->r, ground, n);
 	SDL_SetRenderDrawBlendMode(a->r, was);
+	corner_kept();                     /* the top bar is the last frame's */
 	wait = home_draw_focus(&a->home, a->r, items, a->sys.count, a->sys_cursor, now, true);
 	if (wait != UINT32_MAX) g_focus_at = plat_now_ms() + wait;
 	return true;
@@ -2743,6 +2718,7 @@ void anim_poweroff(app *a)
  * low-battery screen's from where Zyper already stands */
 void power_off_with(app *a, void (*anim)(app *a))
 {
+	sysrec_off();
 	/* The downloads going on behind the screens stop: the next run starts
 	 * from what is missing */
 	dlq_stop_all();
@@ -2773,6 +2749,7 @@ void power_off_with(app *a, void (*anim)(app *a))
 void power_off(app *a)
 {
 	/* Off is off, the charging screen in its place too */
+	sysrec_off();
 	dlq_stop_all();
 	if (charge_instead(a)) return;
 	power_off_with(a, anim_poweroff);

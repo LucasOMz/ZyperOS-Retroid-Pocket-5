@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "album_read.h"
 #include "meshd.h"
+#include "border_page.h"
 #include "syncd.h"
 #include "xfer_screen.h"
 #include "reportsend.h"
@@ -31,11 +33,13 @@
 #include "pace.h"
 #include "panel.h"
 #include "place.h"
+#include "posename.h"
 #include "rafetch.h"
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
+#include "shots_screen.h"
 #include "signin_screen.h"
 #include "ss.h"
 #include "spawn.h"
@@ -256,11 +260,13 @@ bool xs_way_hint(int h)
 /* One frame of the way in, over what the caller drew under it */
 void xs_way_draw(app *a, const menu_row *rows, int n)
 {
+	g_menu_secret = true;   /* the PIN's four keys */
 	g_menu_header = xs_way_header;
 	g_menu_header_h = XS_WAY_H;
 	menu_draw(a, NULL, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
 	g_menu_header = NULL;
 	g_menu_header_h = 0;
+	g_menu_secret = false;
 }
 
 /* THE CABLE'S LOADING BAR (DESIGN.md 11.35, 2026-11-12: USB File Transfer
@@ -529,7 +535,7 @@ void hot_preview(app *a, const char *ssid, const char *pass,
 	rows[0] = (menu_row){ qr,         NULL,   false };
 	rows[1] = (menu_row){ T(S_HOTPANEL_NETWORK), ssid,   false };
 	rows[2] = (menu_row){ T(S_PANEL_PASSWORD),   pass,   false };
-	rows[3] = (menu_row){ "PIN",                 "4071", false };
+	rows[3] = (menu_row){ "PIN",                 pose_code("4071"), false };
 	rows[4] = (menu_row){ T(S_HOTPANEL_PHONES),  phones, false };
 	rows[5] = (menu_row){ T(S_XFER_NOW),         now,    false };
 	rows[6] = MENU_NOTE(b_legend(S_KEYHINT_CLOSE));
@@ -1014,6 +1020,8 @@ static void xfer_stop(bool cable)
 	if (cable) sshlink_stop();
 	hare_set_ssh(NULL);
 	hare_stop();
+	album_share_card(NULL, false);
+	border_page_card(NULL, false);
 	hotspot_stop();     /* nothing when the screen was not the hotspot */
 	if (cable) usblink_after_transfer(db_dev());
 }
@@ -1123,7 +1131,9 @@ void move_page(app *a, const char *heading, const menu_row *rows, int n, mm_pose
 /* The page, through panel_show */
 void xs_page_show(app *a, const char *heading, const menu_row *rows, int n)
 {
+	g_menu_secret = true;   /* the address and the PIN in its heading */
 	panel_show(a, PANEL_MOVE, heading, rows, n, -1, 0, 0u, NULL, false, 0, NULL);
+	g_menu_secret = false;
 }
 
 /* The steps are a menu of their own, as before the news became Flash
@@ -1142,7 +1152,11 @@ void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int 
 		g_load_say = view == XS_VIEW_HOT_LOAD ? T(S_XFER_STARTING_HOTSPOT) : NULL;
 		xs_load_draw(a, rows, n, load_k);
 	}
-	else if (view == XS_VIEW_STEPS) menu_draw(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
+	else if (view == XS_VIEW_STEPS) {
+		g_menu_secret = true;   /* the PIN in the heading */
+		menu_draw(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
+		g_menu_secret = false;
+	}
 	else xs_page_show(a, head, rows, n);
 }
 
@@ -1965,6 +1979,8 @@ static bool xs_open(app *a, int way)
 		hare_set_art(NULL, NULL, NULL, NULL);
 		hare_set_albums(NULL, NULL);
 	}
+	album_share_card(a, true);
+	border_page_card(a, true);
 	hare_set_after_write(xfer_after_write);
 	/* The SteamGridDB key, pasted on the page: over Wi-Fi it is checked at
 	 * once; over the cable, which has no internet, it is kept unchecked */
@@ -2313,6 +2329,8 @@ static void xs_stop(app *a, bool panels)
 	}
 	media_tidy();
 	up_cable_tidy();
+	/* SFTP and SSH write where they like, Pictures/ too */
+	shots_changed();
 	/* Menu music read again, for what came into Menu Music: on its own
 	 * thread, and quick, so whatever the session changed */
 	bgm_rescan();

@@ -42,6 +42,7 @@ if [ "$DEVICE" = brick ]; then OUT=${OUT:-$ROOT/out/sd}; else OUT=${OUT:-$ROOT/o
 P=$OUT/ZyperOS
 ZYPEROS_ELF=${ZYPEROS_ELF:-$ROOT/build/zyperos.elf}
 MP4D_ELF=${MP4D_ELF:-$ROOT/build/mp4d}
+ZYREC_ELF=${ZYREC_ELF:-$ROOT/build/zyrec}
 VENDOR_DIR=${VENDOR_DIR:-$ROOT/vendor}
 
 [ -f "$ZYPEROS_ELF" ] || { echo "run make first"; exit 1; }
@@ -50,6 +51,10 @@ DIATOM_ELF=${DIATOM_ELF:-$ROOT/diatom/build/$DIATOM_PORT/diatom}
 [ -f "$VENDOR_DIR/cores/fceumm_libretro.so" ] || { echo "run mk/fetch-vendor.sh first"; exit 1; }
 if has_helper p2d && [ ! -f "${P2D_ELF:-}" ]; then
 	echo "payload: no p2d for $DEVICE's Player 2 (set P2D_ELF)" >&2
+	exit 1
+fi
+if has_helper zycap && [ ! -f "${ZYCAP_ELF:-}" ]; then
+	echo "payload: no zycap for $DEVICE's recordings of the whole system (set ZYCAP_ELF)" >&2
 	exit 1
 fi
 if has_helper p8fx && [ ! -f "${P8FX_SO:-}" ]; then
@@ -64,6 +69,8 @@ mkdir -p "$P/system-icons" "$P/cores" "$P/res/web" \
 
 cp "$ZYPEROS_ELF" "$P/zyperos.elf"
 cp "$MP4D_ELF" "$P/mp4d"                  # the audio player's engine; MP4 cannot play without it
+cp "$ZYREC_ELF" "$P/zyrec"                # a screen recording's encoder (src/zyrec/), which Diatom starts
+[ -n "${ZYCAP_ELF:-}" ] && cp "$ZYCAP_ELF" "$P/zycap"       # the picture and sound of a recording of the whole system (src/zycap/)
 [ -n "$BTPLAYER_ELF" ] && cp "$BTPLAYER_ELF" "$P/btplayer"   # a headset's keys and volume
 [ -n "${PORTKEYS_ELF:-}" ] && cp "$PORTKEYS_ELF" "$P/portkeys" # the volume keys during a port
 [ -n "${ZYHOME_ELF:-}" ] && cp "$ZYHOME_ELF" "$P/zyhome"     # MENU+START, back to the home (src/device/<id>_build.c)
@@ -292,7 +299,7 @@ if [ -z "$room" ] || [ "$ncores" -gt "$room" ]; then
 	exit 1
 fi
 
-chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d"
+chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d" "$P/zyrec"
 [ -f "$P/btplayer" ] && chmod +x "$P/btplayer"
 [ -f "$P/portkeys" ] && chmod +x "$P/portkeys"
 [ -f "$P/zyhome" ] && chmod +x "$P/zyhome"

@@ -103,4 +103,26 @@ bool meshrule_carries(const mesh_status *s, bool up, const char *host);
  * device is 1. With that device gone, the one now in its place. */
 int meshrule_stay(const mesh_status *was, const mesh_status *now, int sel);
 
+/* The device of the player's that `name` is, as typed: "nas", or with the
+ * end its service's names have (`end`, ".nord" or ".ts.net": meshsvc.h's),
+ * "nas.nord" and "nas.tail1234.ts.net". Capitals do not count. Its address
+ * goes into addr, and whether it is connected now into online (NULL to leave
+ * it). Looked up here alone and never by a name server, which knows none of
+ * these names and would hear them. A name with its network is only the device
+ * of that network, and one without is the player's own: a friend's, shared, can
+ * have the same first part. Two devices of one name are none. */
+typedef enum {
+	MD_FOUND,
+	MD_NO_NETWORK,   /* the network is not up */
+	MD_UNKNOWN,      /* no device there has the name */
+	MD_NO_ADDRESS,   /* it has, and no address yet */
+	MD_TWO
+} mesh_found;
+mesh_found meshrule_device(const mesh_status *s, bool up, const char *end, const char *name,
+                           char *addr, size_t n, bool *online);
+
+/* What the names of the player's own devices end in, whole where the network
+ * says it (".tail1234.ts.net"), else its service's end. */
+void meshrule_end(const mesh_status *s, const char *end, char *out, size_t n);
+
 #endif

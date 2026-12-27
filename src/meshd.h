@@ -94,6 +94,10 @@ void meshd_quit(void);
 /* What is sent to host, an address, goes over the private network now
  * (meshrule_carries) */
 bool mesh_carries(const char *host);
+/* The device that a typed name is (meshrule_device) */
+mesh_found mesh_device_named(const char *name, char *addr, size_t n, bool *online);
+/* What the devices' names end in on the network signed in to; "" for none */
+void mesh_name_end(char *out, size_t n);
 /* Which network carries it: every one of them gives out the same addresses, so
  * an address alone can be another device after a sign-in elsewhere. A random
  * word of 32 letters and digits, made when a sign-in is up and new for each,

@@ -8,6 +8,7 @@
 #include "charging.h"
 #include "artscrape.h"
 #include "radl.h"
+#include "record.h"
 #include "cheatsdl.h"
 #include "dlq.h"
 #include "battery_poll.h"
@@ -617,6 +618,7 @@ bool long_task_busy(void)
 		.cheats       = cheats_running(),
 		.portmaster   = pm_installing(),
 		.library      = lib_read_busy(),
+		.recording    = record_runs(),
 		.in_game      = dlq_in_game(),
 	};
 	const char *what = task_holding(&asked, plat_now_ms());

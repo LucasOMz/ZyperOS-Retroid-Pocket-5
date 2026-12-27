@@ -199,7 +199,7 @@ func TestLinkRestartEndAndSignOut(t *testing.T) {
 	w := begin(t, c, dir, "pixel-2")
 	w.phone()
 	s := w.until("up, with the other device", func(s status) bool { return s.State == up && len(s.Devices) == 1 })
-	if s.Me.Name != "pixel-2" || !strings.HasPrefix(s.Me.Addr, "100.") || s.Devices[0].Name != "den-pc" {
+	if s.Me.Name != "pixel-2" || !strings.HasPrefix(s.Me.Addr, "100.") || s.Devices[0].Name != "den-pc" || s.Net != "t.net" || s.Devices[0].Net != "" {
 		t.Fatalf("%+v", s)
 	}
 	w.conn.Close()
@@ -301,6 +301,17 @@ func TestTheServersOfMullvadAreNoDevices(t *testing.T) {
 	} {
 		if rented(&ipnstate.PeerStatus{DNSName: c.name, ExitNodeOption: c.exit}) != c.want {
 			t.Error(c)
+		}
+	}
+}
+
+// Two devices can have the same first part, one of them of another network
+func TestTheNetworkOfAName(t *testing.T) {
+	for in, want := range map[string]string{
+		"nas.tail1a2b.ts.net.": "tail1a2b.ts.net", "nas.tail9.ts.net": "tail9.ts.net", "nas.": "", "nas": "", "": "",
+	} {
+		if got := network(&ipnstate.PeerStatus{DNSName: in}); got != want {
+			t.Errorf("%q: %q", in, got)
 		}
 	}
 }

@@ -16,6 +16,7 @@
  * (rgb20s_model.c), and tools/devices-check.c holds the rest to the
  * R36S's. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "rgb20s_buttons.h"
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
@@ -102,4 +103,5 @@ const device_profile device_profile_rgb20s = {
 	/* The port's 5 V: the fixed one its board's overlay gives the OTG
 	 * controller as vbus-supply, with no switch (board-rgb20s.dts) */
 	.usb_5v = "vbus_otg",
+	.rec_systems = try_rec,
 };

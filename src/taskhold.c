@@ -15,6 +15,7 @@ static const char *const NAME[TASK_COUNT] = {
 	[TASK_SSH]      = "SSH session",
 	[TASK_CARD2]    = "Second card",
 	[TASK_SYNC]     = "Sync",
+	[TASK_IMMICH]   = "Immich backup",
 };
 
 void task_note(task_id t, unsigned now_ms)
@@ -76,6 +77,7 @@ const char *task_holding(const task_asked *asked, unsigned now_ms)
 		if (lanes && asked->cheats)       return "Cheats download";
 		if (asked->portmaster)            return "PortMaster install";
 		if (asked->library)               return "Library update";
+		if (asked->recording)             return "a recording";
 	}
 	return task_noted(now_ms, &which) ? task_name(which) : NULL;
 }

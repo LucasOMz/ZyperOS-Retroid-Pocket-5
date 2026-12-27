@@ -26,6 +26,7 @@
 #include "device/profile.h"
 #include "i18n.h"
 #include "platform.h"
+#include "posename.h"
 #include "rajson.h"
 #include "atomic.h"
 #include "stapi.h"
@@ -2964,7 +2965,7 @@ static bool busy_locked(void)
 /* The row's words: Starting while Syncthing comes up, Could Not Start when
  * it ended or refused before it answered, else the run's (src/syncrule.h).
  * Under `mu`. */
-static void value_locked(char *out, size_t n)
+static bool value_locked(char *out, size_t n)
 {
 	const char *why = g.on && g.engine && g.ready ? any_error() : NULL;
 
@@ -2980,8 +2981,9 @@ static void value_locked(char *out, size_t n)
 		              : g.run == SR_RUN && g.pid > 0 && !g.stopped ? (long long)(unsigned)(plat_now_ms() - g.run_ms) / 1000
 		              : 0;
 
-		syncstat_value(&g.st, g.run, now_s(), ran, out, n);
+		return syncstat_value(&g.st, g.run, now_s(), ran, out, n);
 	}
+	return false;
 }
 
 bool syncd_tick(const syncd_facts *f, unsigned now_ms)
@@ -3147,11 +3149,14 @@ void syncd_set_group(sync_group grp, bool on)
 	UNLOCK();
 }
 
-void syncd_value(char *out, size_t n)
+bool syncd_value(char *out, size_t n)
 {
+	bool named;
+
 	LOCK();
-	value_locked(out, n);
+	named = value_locked(out, n);
 	UNLOCK();
+	return named;
 }
 
 sync_mark syncd_mark(int *pct)
@@ -4069,7 +4074,7 @@ static const char *shot_peer(void)
 {
 	const char *p = getenv("ZYPEROS_SHOT_SYNC_PEER");
 
-	return p && *p ? p : "Brick 0C11";
+	return pose_name(p && *p ? p : "Brick 0C11");
 }
 
 void syncd_shot(const char *kind)
@@ -4114,10 +4119,10 @@ void syncd_shot(const char *kind)
 	g.dev[0].known = true;
 	g.dev[0].to_send = !strcmp(kind, "devices-up-to-date") ? 0 : !strcmp(kind, "devices-one") ? 1 : 3;
 	snprintf(g.dev[1].id, sizeof g.dev[1].id, "%s", SHOT_PC);
-	snprintf(g.dev[1].name, sizeof g.dev[1].name, "Den PC");
+	snprintf(g.dev[1].name, sizeof g.dev[1].name, "%s", pose_name("Den PC"));
 	snprintf(g.dev[2].id, sizeof g.dev[2].id, "%s", SHOT_OTHER);
-	snprintf(g.dev[2].name, sizeof g.dev[2].name, "Pixel 2 3B90");
-	snprintf(g.dev[2].via, sizeof g.dev[2].via, "Den PC");
+	snprintf(g.dev[2].name, sizeof g.dev[2].name, "%s", pose_name("Pixel 2 3B90"));
+	snprintf(g.dev[2].via, sizeof g.dev[2].via, "%s", pose_name("Den PC"));
 	g.dev[0].paired = g.dev[1].paired = g.dev[2].paired = true;
 	g.dev[1].seen = now - 9 * 60;
 	/* Den PC away three hours, the Pixel 2 met two days ago, the Brick up
@@ -4138,7 +4143,7 @@ void syncd_shot(const char *kind)
 	snprintf(g.near[0].id, sizeof g.near[0].id, "%s", SHOT_BRICK);
 	snprintf(g.near[0].name, sizeof g.near[0].name, "%s", shot_peer());
 	snprintf(g.near[1].id, sizeof g.near[1].id, "%s", SHOT_OTHER);
-	snprintf(g.near[1].name, sizeof g.near[1].name, "Pixel 2 3B90");
+	snprintf(g.near[1].name, sizeof g.near[1].name, "%s", pose_name("Pixel 2 3B90"));
 	if (!strcmp(kind, "handheld-looking") || !strcmp(kind, "computer-looking")) {
 		g.nnear = 0;
 	}
@@ -4147,9 +4152,9 @@ void syncd_shot(const char *kind)
 	 * by their address */
 	g.nfound = 0;
 	if (strcmp(kind, "computer-looking") && strcmp(kind, "computer-wifi-off") && strcmp(kind, "computer-starting")) {
-		shot_found(0, SHOT_PC, "Den PC", "192.168.1.23", true);
-		shot_found(1, SHOT_NAS, "", "192.168.1.40", false);
-		shot_found(2, SHOT_PHONE, "Living Room Media Server and Backups", "192.168.1.61", true);
+		shot_found(0, SHOT_PC, pose_name("Den PC"), pose_name("192.168.1.23"), true);
+		shot_found(1, SHOT_NAS, "", pose_name("192.168.1.40"), false);
+		shot_found(2, SHOT_PHONE, pose_name("Living Room Media Server and Backups"), pose_name("192.168.1.61"), true);
 		g.nfound = 3;
 	}
 	snprintf(g.hub_id, sizeof g.hub_id, "%s", SHOT_PC);
@@ -4175,7 +4180,7 @@ void syncd_shot(const char *kind)
 		}
 	}
 	g.shot_ask[0] = '\0';
-	if (!strcmp(kind, "away-asks")) snprintf(g.shot_ask, sizeof g.shot_ask, "Den PC");
+	if (!strcmp(kind, "away-asks")) snprintf(g.shot_ask, sizeof g.shot_ask, "%s", pose_name("Den PC"));
 	/* The row's words in each state */
 	syncstat_init(&g.st, now - 125);
 	if (!strcmp(kind, "value-syncing")) {
@@ -4199,7 +4204,7 @@ void syncd_shot(const char *kind)
 		g.st.up_at = now - 20;
 	} else if (!strcmp(kind, "value-away") || !strcmp(kind, "page-away")) {
 		/* Den PC not reached for 3 h, the engine running long */
-		snprintf(g.st.away, sizeof g.st.away, "Den PC");
+		snprintf(g.st.away, sizeof g.st.away, "%s", pose_name("Den PC"));
 		g.st.away_seen = now - 3 * 3600 - 300;
 	}
 	/* Sync Now pressed, its job not done yet: its row says so */

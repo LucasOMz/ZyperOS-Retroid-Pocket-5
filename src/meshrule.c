@@ -2,6 +2,7 @@
 /* When Private Network's program runs, and what its row says (src/meshrule.h) */
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "i18n.h"
 #include "meshrule.h"
@@ -198,4 +199,52 @@ mesh_turn meshrule_turn(bool signed_in, mesh_run run, const mesh_status *s)
 bool meshrule_server_said(const mesh_status *was, const mesh_status *now)
 {
 	return now->server[0] && strcmp(was->server, now->server);
+}
+
+/* a, and b's first l letters, but for capitals */
+static bool same_name(const char *a, const char *b, size_t l)
+{
+	return strlen(a) == l && !strncasecmp(a, b, l);
+}
+
+mesh_found meshrule_device(const mesh_status *s, bool up, const char *end, const char *name,
+                           char *addr, size_t n, bool *online)
+{
+	const size_t all = strlen(name), e = end ? strlen(end) : 0;
+	const mesh_device *is = NULL;
+	const char *net = NULL;  /* the network it is said to be of; NULL the player's */
+	size_t l = all;
+
+	if (n) *addr = '\0';
+	if (!up || (s->state != MS_UP && s->state != MS_KNOWN_ONLY)) return MD_NO_NETWORK;
+	if (e && all > e && !strcasecmp(name + all - e, end)) {
+		l = all - e;
+		if (memchr(name, '.', l)) {
+			net = (const char *)memchr(name, '.', l) + 1;
+			l = (size_t)(net - 1 - name);
+		}
+	} else if (strchr(name, '.')) {
+		/* Another service's name */
+		return MD_UNKNOWN;
+	}
+	for (int i = 0; l && i < s->ndev; i++) {
+		const char *of = s->dev[i].net;
+
+		if (!same_name(s->dev[i].name, name, l)) continue;
+		if (net ? strcasecmp(net, of[0] ? of : s->net) != 0 : of[0] != '\0') continue;
+		if (is) return MD_TWO;
+		is = &s->dev[i];
+	}
+	if (!is) return MD_UNKNOWN;
+	if (online) *online = is->online;
+	if (!is->addr[0]) return MD_NO_ADDRESS;
+	return snprintf(addr, n, "%s", is->addr) < (int)n ? MD_FOUND : MD_UNKNOWN;
+}
+
+void meshrule_end(const mesh_status *s, const char *end, char *out, size_t n)
+{
+	const size_t l = strlen(s->net), e = strlen(end);
+	const bool whole = e && l > e && !strcasecmp(s->net + l - e, end) && l + 1 < n;
+
+	snprintf(out, n, "%s%s", whole ? "." : "", whole ? s->net : end);
 }

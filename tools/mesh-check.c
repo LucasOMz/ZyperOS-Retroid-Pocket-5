@@ -339,6 +339,81 @@ static void carries(void)
 	OK(!meshrule_carries(&s, true, "100.88.14.3"), "carried while joining");
 }
 
+/* A device by its name (meshrule_device): typed, and looked up at each use */
+static void named(void)
+{
+	static const char *const N = ".nord", *const T = ".ts.net";
+	static const struct { const char *end, *name; mesh_found is; const char *addr; } ROW[] = {
+		{ ".nord", "den-pc", MD_FOUND, "100.88.14.3" }, { ".nord", "den-pc.nord", MD_FOUND, "100.88.14.3" }, { ".nord", "DEN-PC.Nord", MD_FOUND, "100.88.14.3" },
+		{ ".ts.net", "den-pc.ts.net", MD_FOUND, "100.88.14.3" },
+		/* A part of a name, more than one, none */
+		{ ".nord", "den", MD_UNKNOWN, "" }, { ".nord", "den-pc2", MD_UNKNOWN, "" }, { ".nord", "nobody.nord", MD_UNKNOWN, "" }, { ".nord", ".nord", MD_UNKNOWN, "" }, { ".nord", "", MD_UNKNOWN, "" },
+		/* The other service's names, and a home's */
+		{ ".nord", "den-pc.tail1234.ts.net", MD_UNKNOWN, "" }, { ".ts.net", "den-pc.nord", MD_UNKNOWN, "" }, { ".nord", "den-pc.lan", MD_UNKNOWN, "" },
+	};
+	mesh_status s;
+	char addr[16];
+	bool online = false;
+
+	OK(meshline_read(UP PC "]}", &s), "a status");
+	for (size_t i = 0; i < sizeof ROW / sizeof *ROW; i++) {
+		const mesh_found f = meshrule_device(&s, true, ROW[i].end, ROW[i].name, addr, sizeof addr, &online);
+
+		OK(f == ROW[i].is && !strcmp(addr, ROW[i].addr), "[%s] at %s: %d, [%s]", ROW[i].name, ROW[i].end, f, addr);
+	}
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, &online) == MD_FOUND && online, "connected now");
+	{
+		/* A device of the player's and one of the same first name that is
+		 * shared from another network: each only by its own whole name */
+		static const char *const PC2 = "{\"name\":\"den-pc\",\"addr\":\"100.77.1.2\",\"os\":\"linux\",\"online\":true,\"seen\":0,\"net\":\"tail9.ts.net\"}";
+		static const struct { const char *name; bool own; mesh_found is; const char *addr; } NET[] = {
+			{ "den-pc.tail1234.ts.net", true, MD_FOUND, "100.88.14.3" }, { "Den-PC.Tail9.ts.net", true, MD_FOUND, "100.77.1.2" }, { "den-pc", true, MD_FOUND, "100.88.14.3" },
+			{ "den-pc.ts.net", true, MD_FOUND, "100.88.14.3" }, { "den-pc.tail5.ts.net", true, MD_UNKNOWN, "" }, { "den-pc.x.tail9.ts.net", true, MD_UNKNOWN, "" },
+			/* The player's own is gone: the other one never takes its place */
+			{ "den-pc.tail1234.ts.net", false, MD_UNKNOWN, "" }, { "den-pc", false, MD_UNKNOWN, "" }, { "den-pc.ts.net", false, MD_UNKNOWN, "" }, { "den-pc.tail9.ts.net", false, MD_FOUND, "100.77.1.2" },
+		};
+		mesh_status two;
+		char line[900], end[100];
+
+		for (size_t i = 0; i < sizeof NET / sizeof *NET; i++) {
+			snprintf(line, sizeof line, "%s%s%s%s],\"net\":\"tail1234.ts.net\"}", UP, NET[i].own ? PC : "", NET[i].own ? "," : "", PC2);
+			OK(meshline_read(line, &two), "two networks");
+			OK(meshrule_device(&two, true, T, NET[i].name, addr, sizeof addr, NULL) == NET[i].is && !strcmp(addr, NET[i].addr), "[%s], own %d: [%s]", NET[i].name, NET[i].own, addr);
+		}
+		meshrule_end(&two, T, end, sizeof end);
+		OK(!strcmp(end, ".tail1234.ts.net"), "a bare word is kept with its whole network: [%s]", end);
+		meshrule_end(&s, N, end, sizeof end);
+		OK(!strcmp(end, ".nord"), "no network said: the service's end: [%s]", end);
+		snprintf(two.net, sizeof two.net, "home.example.org");
+		meshrule_end(&two, T, end, sizeof end);
+		OK(!strcmp(end, T), "a server of the player's own with another end: [%s]", end);
+		/* A network not said is no network to be of */
+		OK(meshrule_device(&s, true, T, "den-pc.tail1234.ts.net", addr, sizeof addr, NULL) == MD_UNKNOWN, "a whole name with no network said");
+	}
+	s.dev[0].online = false;
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, &online) == MD_FOUND && !online, "one that is off is found, and said to be off");
+	/* Its number changes: the next look has the new one */
+	snprintf(s.dev[0].addr, sizeof s.dev[0].addr, "100.88.14.9");
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, NULL) == MD_FOUND && !strcmp(addr, "100.88.14.9"), "its new number: [%s]", addr);
+	OK(meshrule_device(&s, true, N, "den-pc", addr, 5, NULL) != MD_FOUND, "a number longer than its room is not cut");
+	s.dev[0].addr[0] = '\0';
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, NULL) == MD_NO_ADDRESS && !addr[0], "no number yet");
+	snprintf(s.dev[0].addr, sizeof s.dev[0].addr, "100.88.14.3");
+	s.dev[1] = s.dev[0];
+	s.ndev = 2;
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, NULL) == MD_TWO && !addr[0], "two of one name");
+	s.ndev = 1;
+	/* What a device calls itself: capitals and spaces */
+	snprintf(s.dev[0].name, sizeof s.dev[0].name, "Den PC");
+	OK(meshrule_device(&s, true, T, "den pc", addr, sizeof addr, NULL) == MD_FOUND, "a name with a space");
+	snprintf(s.dev[0].name, sizeof s.dev[0].name, "den-pc");
+	s.state = MS_KNOWN_ONLY;
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, NULL) == MD_FOUND, "nobody new let in: up all the same");
+	OK(meshrule_device(&s, false, N, "den-pc", addr, sizeof addr, NULL) == MD_NO_NETWORK && !addr[0], "off");
+	s.state = MS_JOINING;
+	OK(meshrule_device(&s, true, N, "den-pc", addr, sizeof addr, NULL) == MD_NO_NETWORK, "on its way up");
+}
+
 /* The page's focus when the list changes under it: 0 is this handheld, and the
  * rest are the devices in the list's order */
 static void stays(void)
@@ -516,6 +591,7 @@ int main(void)
 	keys();
 	server_said();
 	carries();
+	named();
 	stays();
 	speed();
 	speed_read();

@@ -32,6 +32,7 @@
 #include "pace.h"
 #include "flipwatch.h"
 #include "player2.h"
+#include "rec.h"
 #include "screens.h"
 #include "sgb.h"
 #include "border.h"
@@ -40,6 +41,8 @@
 #include "heap.h"
 #include "homehold.h"
 #include "thname.h"
+#include "../port/recpill.h"     /* RECPILL_TV */
+#include "../port/sharesign.h"
 
 /* --- the frame the core last handed us ----------------------------------- */
 static void       *g_frame;
@@ -107,6 +110,14 @@ typedef struct diatom_session {
 	const char   *ffspeed;
 	/* RUN shots=: a screenshot's folder and name, "" for none */
 	const char   *shots;
+	/* RUN rec=, recgpu=: a screen recording's encoder, "off", or "" for no
+	 * hold of the screenshot's chord; and whether a GPU core's is made */
+	const char   *rec;
+	bool          rec_gpu;
+	/* RUN recwhole=: the launcher records the whole screen, and does (2) */
+	int           rec_whole;
+	/* ...recms=, how long it has run */
+	unsigned      rec_whole_ms;
 	/* RUN menukeys=: MENU's chords (chord.h, mchord), "" for none */
 	const char   *menukeys;
 	/* RUN menumark=: MENU's key on the settings pill over SELECT's hold */
@@ -132,6 +143,9 @@ static void load_refused(void);
 
 static diatom_core     *g_core;   /* resident, never unloaded */
 static bool             g_paused; /* the in-game menu is open (menu_pause) */
+/* RUNNING was said, and not yet SHOWN: the display is this program's, and
+ * what the launcher showed last may still be on it */
+static bool             g_shown_owed;
 static diatom_policy    g_policy;
 
 /* An overlay image, from the launcher, to be composited over the game.
@@ -160,45 +174,54 @@ static diatom_policy    g_policy;
 
 static uint8_t *g_overlay;
 
-static bool show_overlay(const char *path, unsigned ms)
+/* Its pixels, malloc'd, or NULL for a file that is none */
+static uint8_t *overlay_read(const char *path, int *pw, int *ph)
 {
 	unsigned char hdr[8];
+	uint8_t *px;
 	FILE *f;
 	size_t need;
+	int w, h;
+
+	f = fopen(path, "rb");
+	if (!f) return NULL;
+	if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "DTOV", 4) != 0) {
+		fclose(f);
+		return NULL;
+	}
+	w = hdr[4] | (hdr[5] << 8);
+	h = hdr[6] | (hdr[7] << 8);
+	if (w <= 0 || h <= 0 || w > OVERLAY_MAX_W || h > OVERLAY_MAX_H) {
+		fclose(f);
+		return NULL;
+	}
+	need = (size_t)w * (size_t)h * 4;
+	px = malloc(need);
+	if (px && fread(px, 1, need, f) != need) {
+		free(px);
+		px = NULL;
+	}
+	fclose(f);
+	*pw = w;
+	*ph = h;
+	return px;
+}
+
+static bool show_overlay(const char *path, unsigned ms)
+{
+	uint8_t *px;
 	int w, h;
 
 	if (!path || !*path || ms == 0) {
 		diatom_port_overlay(NULL, 0, 0, 0);
 		return true;
 	}
-	f = fopen(path, "rb");
-	if (!f) return false;
-	if (fread(hdr, 1, sizeof hdr, f) != sizeof hdr || memcmp(hdr, "DTOV", 4) != 0) {
-		fclose(f);
-		return false;
-	}
-	w = hdr[4] | (hdr[5] << 8);
-	h = hdr[6] | (hdr[7] << 8);
-	if (w <= 0 || h <= 0 || w > OVERLAY_MAX_W || h > OVERLAY_MAX_H) {
-		fclose(f);
-		return false;
-	}
-	need = (size_t)w * (size_t)h * 4;
-
+	if (!(px = overlay_read(path, &w, &h))) return false;
 	/* Replacing frees the previous one, so at most one is ever held. The port
 	 * is cleared first: it is holding the pointer about to be freed. */
 	diatom_port_overlay(NULL, 0, 0, 0);
 	free(g_overlay);
-	g_overlay = malloc(need);
-	if (!g_overlay) { fclose(f); return false; }
-	if (fread(g_overlay, 1, need, f) != need) {
-		fclose(f);
-		free(g_overlay);
-		g_overlay = NULL;
-		return false;
-	}
-	fclose(f);
-
+	g_overlay = px;
 	diatom_port_overlay(g_overlay, w, h, ms);
 	return true;
 }
@@ -514,11 +537,11 @@ static void *shot_write(void *arg)
 	return NULL;
 }
 
-/* SELECT and the screenshot's button: this frame, to the card */
-static void shot_take(void)
+/* This frame, copied, for shot_give; NULL with one still being written, with
+ * nowhere to put it or with no frame */
+static shot_job *shot_copy(void)
 {
 	shot_job *j;
-	pthread_t th;
 	const void *src = g_frame;
 	void *pic = NULL;
 	size_t pitch = g_frame_pitch;
@@ -530,17 +553,17 @@ static void shot_take(void)
 	if (!g_shots[0] || g_shot_state == 1) {
 		printf("diatom: screenshot: %s\n", g_shots[0] ? "one is being written" : "no folder (RUN shots=)");
 		fflush(stdout);
-		return;
+		return NULL;
 	}
 	/* A GPU game's frame is on the GPU: read back once, here, between
 	 * frames, as a pause's preview is */
-	if (diatom_hw_active() && !gpu_snapshot()) return;
+	if (diatom_hw_active() && !gpu_snapshot()) return NULL;
 	src = g_frame;
 	pitch = g_frame_pitch;
 	w = g_frame_w;
 	h = g_frame_h;
 	bpp = g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4;
-	if (!src || w <= 0 || h <= 0) return;
+	if (!src || w <= 0 || h <= 0) return NULL;
 	/* Two screens laid out: the picture the player sees, as the preview */
 	if (g_dual && g_nplanes > 0 && (pic = scr_compose(g_frame, g_frame_pitch, bpp, g_planes, g_nplanes, &w, &h))) {
 		src = pic;
@@ -549,7 +572,7 @@ static void shot_take(void)
 	if (!(j = calloc(1, sizeof *j)) || !(j->px = malloc((size_t)w * (size_t)h * (size_t)bpp))) {
 		free(j);
 		free(pic);
-		return;
+		return NULL;
 	}
 	for (y = 0; y < h; y++)
 		memcpy(j->px + (size_t)y * (size_t)w * (size_t)bpp, (const uint8_t *)src + (size_t)y * pitch,
@@ -561,6 +584,21 @@ static void shot_take(void)
 	localtime_r(&t, &tm);
 	strftime(when, sizeof when, "%Y-%m-%d %H.%M.%S", &tm);
 	snprintf(j->path, sizeof j->path, "%s %s.png", g_shots, when);
+	return j;
+}
+
+/* A copy to the card. Another written meanwhile (SELECT's screenshot under a
+ * press of MENU's not let go yet), and this one is dropped, as a press is. */
+static void shot_give(shot_job *j)
+{
+	pthread_t th;
+
+	if (!j) return;
+	if (g_shot_state == 1) {
+		free(j->px);
+		free(j);
+		return;
+	}
 	g_shot_state = 1;
 	/* Felt and heard as it is taken, never after the file (DESIGN.md
 	 * 11.61): the buzz here, at the game's rumble level, and the shutter
@@ -573,6 +611,36 @@ static void shot_take(void)
 		return;
 	}
 	pthread_detach(th);
+}
+
+/* SELECT and the screenshot's button: this frame, to the card */
+static void shot_take(void)
+{
+	shot_give(shot_copy());
+}
+
+/* MENU's chord where a hold of it is a recording (chord.h, mchord_hold): the
+ * frame of the press, kept until it is known what the press was */
+static shot_job *g_shot_kept;
+
+static void shot_keep(void)
+{
+	if (g_shot_kept) return;
+	g_shot_kept = shot_copy();
+}
+
+/* What was kept: to the card, or dropped */
+static void shot_kept(bool take)
+{
+	shot_job *j = g_shot_kept;
+
+	g_shot_kept = NULL;
+	if (take) {
+		shot_give(j);
+	} else if (j) {
+		free(j->px);
+		free(j);
+	}
 }
 
 /* Once a turn: a screenshot written is said, SHOT path=, for the
@@ -1210,6 +1278,7 @@ void diatom_on_audio_batch_store(const int16_t *data, size_t frames)
 	if (g_audio_fast) return;    /* the frame loop pushes silence instead */
 	diatom_audio_note_input(data, frames);
 	if (g_audio_warmup) return;
+	rec_sound(data, frames);     /* the core's own, before the levels and the equalizer */
 	diatom_audio_push(data, frames);
 }
 
@@ -1624,6 +1693,229 @@ static char g_pause_for[16];
 /* The Link Cable's hold (link_hold): the session it holds a frame of, how
  * long it held this turn's frame (0 none), and whether the launcher ended
  * the game meanwhile. The frame loop takes a hold as a menu's pause. */
+/* ---- a screen recording (src/rec.h, DESIGN.md 11.61) ----
+ *
+ * MENU's screenshot chord held for hold-record starts one, and pressed while
+ * one runs ends it. What is here is when: the frames and the sound go to rec.c from
+ * the frame loop and the core's sound callback, and the pill is the port's. */
+static char   g_rec_bin[1024];   /* RUN rec=, "" for none or off */
+static bool   g_rec_gpu;
+static int    g_rec_whole;         /* RUN and SETREC recwhole= */
+static uint64_t g_rec_whole_t0;    /* ...since when, where it is 2 */
+static bool   g_rec_beside;        /* the pill that is up is that one's */
+static double g_rec_rate, g_rec_fps;
+static int    g_rec_max_w, g_rec_max_h;
+static bool   g_rec_pill;
+static bool   g_rec_fast;          /* fast forward was on while it recorded */
+static uint8_t *g_rec_words;
+
+static void rec_pill_off(void)
+{
+	if (!g_rec_pill) return;
+	diatom_port_rec(false, NULL, 0, 0);
+	g_rec_pill = g_rec_beside = false;
+	free(g_rec_words);
+	g_rec_words = NULL;
+}
+
+/* The pill of a screen that is shared, while somebody watches it and nothing is
+ * recorded (port/sharesign.h): there is one pill, and a recording's comes first */
+static int  g_rec_share;
+static bool g_rec_share_moved;     /* rec_moves has not shown it yet */
+
+static void rec_share_set(int share)
+{
+	if (share == g_rec_share) return;
+	g_rec_share = share;
+	g_rec_share_moved = true;
+	diatom_port_rec_share(share);
+}
+
+static void rec_share_pill(void)
+{
+	static sharesign s;
+	bool tv;
+	const int n = sharesign_look(&s, (int64_t)(diatom_port_now_us() / 1000), &tv);
+
+	rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : 0);
+}
+
+/* How the launcher's own recording stands: RUN's word, and SETREC's */
+static void rec_whole_set(int whole, unsigned ms)
+{
+	g_rec_whole = whole;
+	g_rec_whole_t0 = diatom_port_now_us() - (uint64_t)ms * 1000;
+	if (g_rec_beside && whole == 2) diatom_port_rec_beside(ms);
+}
+
+/* Its pill, up for as long as it runs: again after the game's menu too */
+static void rec_whole_pill(void)
+{
+	if (g_rec_whole == 2 && !g_rec_pill && !rec_on()) {
+		diatom_port_rec_beside((uint32_t)((diatom_port_now_us() - g_rec_whole_t0) / 1000));
+		g_rec_pill = g_rec_beside = true;
+	} else if (g_rec_whole != 2 && g_rec_beside) {
+		rec_pill_off();
+	}
+}
+
+/* The words came, for the pill that is up */
+static void rec_words(const char *path, bool again)
+{
+	uint8_t *px;
+	int w, h;
+
+	if (!g_rec_pill || !(px = overlay_read(path, &w, &h))) return;
+	diatom_port_rec(true, px, w, h);
+	if (again) diatom_port_rec_again();
+	free(g_rec_words);           /* after the port has let go of it */
+	g_rec_words = px;
+}
+
+/* The frame as rec_turn takes it; NULL when there is none to be had */
+static const void *rec_picture(void)
+{
+	if (g_frame_gpu && !(diatom_hw_active() && gpu_snapshot())) return NULL;
+	return g_frame;
+}
+
+static bool rec_begin(void)
+{
+	rec_spec s = { .bin = g_rec_bin, .base = g_shots, .rate = g_rec_rate, .fps = g_rec_fps,
+	               .aspect = g_base_aspect, .max_w = g_rec_max_w, .max_h = g_rec_max_h };
+	const void *px;
+
+	if (!g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu) || !(px = rec_picture())) return false;
+	s.w = g_frame_w;
+	s.h = g_frame_h;
+	s.fmt = g_policy.pixfmt;
+	if (!rec_start(&s)) return false;
+	g_rec_fast = false;
+	/* What is on the screen now is its first picture: a game that stands
+	 * still draws no other */
+	rec_turn(px, g_frame_w, g_frame_h, g_frame_pitch, g_policy.pixfmt, 0);
+	printf("diatom: recording: %dx%d, %.4f fps, %.1f Hz\n", s.w, s.h, s.fps, s.rate);
+	fflush(stdout);
+	diatom_port_rec(true, NULL, 0, 0);
+	g_rec_pill = true;
+	/* The hold is done: the motor's tap, as every hold's (osdbar_hold_tap) */
+	diatom_levels_buzz();
+	if (diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=rec");
+	return true;
+}
+
+/* The screenshot's button, SELECT's or MENU's, while a recording runs: it ends
+ * at the press, and there is no screenshot. Nor is there one while its file is
+ * still being closed. False with no recording, for the screenshot. */
+static bool rec_pressed(void)
+{
+	if (rec_on()) {
+		rec_stop(REC_BY_HAND);
+		diatom_levels_buzz();
+		return true;
+	}
+	if (rec_closing()) return true;
+	if (g_rec_whole != 2 || !diatom_proto_connected()) return false;
+	/* The whole screen's, the launcher's to end; it says when it is over
+	 * (SETREC recwhole=1), and until then a press asks for the same again */
+	diatom_levels_buzz();
+	diatom_proto_send("HOTKEY\tkey=recstop");
+	return true;
+}
+
+/* The chord held as long as a hold is, with no recording at its press */
+static void rec_held(void)
+{
+	/* No recording of this game is made here, whatever else goes wrong */
+	const bool not_ours = !g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu);
+	static int64_t said;
+
+	if (diatom_proto_connected() && (g_rec_whole == 2 || (g_rec_whole && not_ours))) {
+		/* The whole screen's, the launcher's to begin */
+		shot_kept(false);
+		diatom_levels_buzz();
+		diatom_proto_send("HOTKEY\tkey=recwhole");
+	} else if (!not_ours && diatom_proto_connected() && sharesign_first(&said, (int64_t)(diatom_port_now_us() / 1000))) {
+		/* One at a time: the launcher says that the screen is shared */
+		shot_kept(false);
+		diatom_proto_send("HOTKEY\tkey=recshared");
+	} else if (rec_begin()) {
+		shot_kept(false);
+	} else {
+		/* Not this system's: the screenshot, and the launcher says why */
+		if (not_ours && g_shot_kept && diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=norec");
+		shot_kept(true);
+	}
+}
+
+/* One line says all that a handheld is judged by (DESIGN.md 11.61, "Where it
+ * is on"): a log somebody sends is a measurement */
+static void rec_said(const rec_result *r, bool last)
+{
+	static const char *const END[] = { "the chord", "its file at 4 GB", "the card nearly full", "an error",
+	                                   "the game's end" };
+
+	if (r->saved)
+		printf("diatom: recording saved %s: %dx%d, %.1f s, %ld frame(s), %ld dropped, %ld piece(s) of sound dropped, "
+		       "the game at %.1f%% of its speed%s, %.1f MB, the encoder %.1f s of CPU; ended by %s\n", r->path, r->w, r->h,
+		       (double)r->ms / 1000, r->frames, r->dropped, r->sound_dropped, r->speed,
+		       g_rec_fast ? " (and fast forward)" : "", (double)r->bytes / 1e6, (double)r->cpu_ms / 1000, END[r->end]);
+	else
+		printf("diatom: recording failed %s: %s\n", r->path, r->why);
+	fflush(stdout);
+	if (!diatom_proto_connected()) return;
+	if (r->saved) diatom_proto_send("REC\t%spath=%s", r->full ? "end=room\t" : r->big ? "end=size\t" : last ? "end=game\t" : "", r->path);
+	else diatom_proto_send("ERROR\tcode=rec_failed%s%s\tmsg=%s", r->full ? "\troom=0" : "", last ? "\tend=game" : "", r->path);
+}
+
+/* Once a turn: one that ended by itself, and one that is closed */
+static void rec_tick(void)
+{
+	rec_result r;
+
+	if (rec_poll(&r)) rec_said(&r, false);
+	if (!rec_on() && !g_rec_beside) rec_pill_off();
+	rec_whole_pill();
+	rec_share_pill();
+}
+
+/* The game stops here, for its menu or for good. A recording rests with it,
+ * its file open: a pause in it would be a picture that stands still with no
+ * sound. A press not judged yet is a press. */
+static void rec_pause(void)
+{
+	rec_rest(true);
+	rec_pill_off();
+	rec_share_set(0);
+	shot_kept(true);
+}
+
+/* ...and goes on as the game does, its pill with the time it has */
+static void rec_goes_on(void)
+{
+	if (!rec_on()) return;
+	rec_rest(false);
+	diatom_port_rec(true, NULL, 0, 0);
+	diatom_port_rec_at(rec_ms());
+	g_rec_pill = true;
+}
+
+/* SETREC end=1: the launcher ends it. From its menu over the game it waits for
+ * the answer, REC or ERROR once the file is whole; in the game rec_tick says it. */
+static void rec_ended_by_launcher(void)
+{
+	rec_result r;
+
+	rec_stop(REC_BY_HAND);
+	if (!g_paused) return;
+	if (!rec_finish(&r)) {
+		diatom_proto_send("REC\tend=none");
+		return;
+	}
+	rec_said(&r, false);
+	if (!r.saved) diatom_proto_send("REC\tend=none");
+}
+
 static const diatom_session *g_hold_sn;
 static uint64_t g_link_held_us;
 static bool     g_link_hold_stop;
@@ -1644,6 +1936,7 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 {
 	bool link_back = false;
 
+	rec_pause();
 	diatom_save_pause();
 	/* The pause preview goes out BEFORE PAUSED, so by the time the launcher
 	 * hears it owns the display, the frame it will dim and draw its menu over
@@ -1735,7 +2028,9 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 			 * what happened. */
 			idle_restart();
 			diatom_rumble_hold(false);
+			rec_goes_on();
 			diatom_proto_send("RUNNING");
+			g_shown_owed = true;
 			return true;
 		case DIATOM_MSG_STOP:
 			load_refused();
@@ -1751,6 +2046,7 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 			 * game with nothing left to talk to. */
 			diatom_port_log(DIATOM_LOG_WARN,
 			                "launcher vanished during menu; resuming the game");
+			rec_goes_on();
 			return true;
 		/* The game's verbs and the whole state plane, by falling through
 		 * rather than by a list. This enumerated five of the seven, so
@@ -2640,6 +2936,14 @@ static bool state_plane_msg(const diatom_msg *m)
 		if (!diatom_audio_pop_file(m->path))
 			diatom_proto_send("ERROR\tcode=bad_pop\tmsg=%s", m->path);
 		return true;
+	case DIATOM_MSG_SETREC:
+		if (m->recend) rec_ended_by_launcher();
+		if (m->recwhole >= 0) {
+			rec_whole_set(m->recwhole, m->recms);
+			rec_whole_pill();
+		}
+		if (m->path[0]) rec_words(m->path, m->recagain);
+		return true;
 	case DIATOM_MSG_OVERLAY:
 		/* Not on the state plane's query/write shape, because there is no
 		 * state to query: it is a thing that happens and then stops. The
@@ -2805,6 +3109,23 @@ static bool game_msg(const diatom_msg *m)
 	}
 }
 
+/* A recording's pill moves over a picture that does not: whether the same
+ * frame goes out again for its time and its dot, four times a second */
+static bool rec_moves(bool fresh)
+{
+	static uint64_t shown;
+	uint64_t now;
+	const bool moved = g_rec_share_moved;
+
+	/* A share's comes, goes and counts, and is still in between */
+	g_rec_share_moved = false;
+	if (!g_rec_pill && !moved) return false;
+	now = diatom_port_now_us();
+	if (!fresh && !moved && now - shown < 250000) return false;
+	shown = now;
+	return true;
+}
+
 /* One present, with the stylus cursor in it while it is on. Stamped into the
  * kept frame and taken out again straight after, because every port copies
  * the frame inside present (diatom_port.h): the cursor reaches the panel and
@@ -2821,7 +3142,7 @@ static void present_frame(bool fresh)
 		return;
 	}
 	if (cur) sty_stamp(g_frame, g_frame_pitch, bpp, g_frame_w, g_frame_h);
-	diatom_port_present((fresh || cur) ? g_frame : NULL,
+	diatom_port_present((rec_moves(fresh) || fresh || cur) ? g_frame : NULL,
 	                    g_frame_w, g_frame_h, g_frame_pitch,
 	                    g_policy.pixfmt, g_dst, g_filter);
 	if (cur) sty_unstamp(g_frame, g_frame_pitch, bpp);
@@ -2941,6 +3262,7 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	uint32_t view;
 	chord_out o;
 	unsigned mc_before;
+	const uint64_t now_ms = diatom_port_now_us() / 1000;
 
 	/* dsperate-lr opens it inside a retro_run, after that frame's polls,
 	 * the first time the game reads the DS's microphone: the key is the
@@ -2950,7 +3272,7 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 		sel_live_update();
 	}
 	view = chord_view(&g_sel, pad, g_sel_pad, pressed, g_sel_live);
-	o = chord_turn(&g_sel, view, g_sel_was, diatom_port_now_us() / 1000, g_sel_live);
+	o = chord_turn(&g_sel, view, g_sel_was, now_ms, g_sel_live);
 	mc_before = g_mc_acts;
 	/* Held from its chord until its key is let go: the microphone hears a
 	 * blow for that long, and the core reads it later in this frame */
@@ -2958,7 +3280,7 @@ static uint32_t sel_poll(uint32_t pad, uint32_t pressed, uint32_t *give)
 	/* The hold is MENU: its chords see the key as where the handheld has
 	 * one, and so does the port's brightness (MENU+VOL) */
 	const uint32_t menu_pad = pad | (o.menu_held ? DIATOM_BIT(DIATOM_BTN_MENU) : 0);
-	const uint32_t mine = mchord_poll(&g_mc, menu_pad, pressed, &g_mc_acts);
+	const uint32_t mine = mchord_poll(&g_mc, menu_pad, pressed, now_ms, &g_mc_acts);
 
 	g_sel_was = view;
 	g_sel_pad = pad;
@@ -3277,6 +3599,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * lock's phase. */
 	double   lock = 0;
 	uint64_t t_shown = 0;
+	double   rec_lasts = 0;     /* this turn on a recording's clock (src/rec.h) */
 
 	/* Every game starts from identity and from an unknown level, so a launcher
 	 * that sends no map gets no map, and the first poll reports where the
@@ -3317,6 +3640,12 @@ static int run_session_inner(const diatom_session *sn)
 	g_sel_states = true;
 	hotkeys_set(sn->hotkeys, false);
 	menukeys_set(sn->menukeys);
+	/* The screenshot's chord has a hold where the launcher says this
+	 * handheld records (RUN rec=) */
+	mchord_hold(&g_mc, (sn->rec && sn->rec[0]) || sn->rec_whole ? DS_MS_HOLD_RECORD : 0);
+	snprintf(g_rec_bin, sizeof g_rec_bin, "%s", sn->rec && strcmp(sn->rec, "off") ? sn->rec : "");
+	g_rec_gpu = sn->rec_gpu;
+	rec_whole_set(sn->rec_whole, sn->rec_whole_ms);
 	menu_button_set(sn->menu, sn->menumark);
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
@@ -3493,6 +3822,10 @@ static int run_session_inner(const diatom_session *sn)
 	 * so its sound comes that much faster too, and is resampled as such -
 	 * 0.59% for a GBA, past rate control's 0.5% */
 	core_sound_rate = audio_rate;   /* as the core announces it, for the meter */
+	g_rec_rate = core_sound_rate;
+	g_rec_fps = av.timing.fps;
+	g_rec_max_w = (int)av.geometry.max_width;
+	g_rec_max_h = (int)av.geometry.max_height;
 	sound_paced = paced_by_sound(&si) && audio_rate > 0.0;
 	lock = sound_paced || !sn->pace_smooth ? 0 : pace_lock_ratio(g_caps.refresh_hz, av.timing.fps);
 	if (lock > 0) {
@@ -3588,6 +3921,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * frames are the game's */
 	diatom_loading_end();
 	diatom_proto_send("RUNNING");
+	g_shown_owed = true;
 	g_phase = PHASE_RUNNING;   /* a crash from here on is EXIT, not ERROR */
 
 	/* A set sent with RUN is watched from the first frame. A launcher that is
@@ -3986,9 +4320,14 @@ static int run_session_inner(const diatom_session *sn)
 			if (n > 4096) n = 4096;
 			fast_sound_t = t;
 			diatom_audio_push(quiet, n);
+			rec_sound(NULL, n);
+			g_rec_fast = true;
+			rec_lasts = (double)n;
 			fast_frames += ran;
 		} else {
 			fast_sound_t = 0;
+			/* A core paced by its sound turns for as long as that lasts */
+			rec_lasts = sound_paced ? (double)g_turn_sound : core_sound_rate / av.timing.fps;
 		}
 
 		/* The rect was locked at load and never moved. That is right when the
@@ -4046,16 +4385,30 @@ static int run_session_inner(const diatom_session *sn)
 		 * hold (link_hold) */
 		if (!g_link_hold_stop) {
 			uint64_t p0 = diatom_port_now_us();
+			const bool drawn = g_frame_fresh && (last_shown || pace_present_undrawn(g_frame_gpu, fast, sn->late_skip));
+
+			/* A recording has what the panel gets, when it gets it */
+			if (rec_on()) {
+				const void *px = drawn ? rec_picture() : NULL;
+
+				rec_turn(px, g_frame_w, g_frame_h, g_frame_pitch, g_policy.pixfmt, rec_lasts);
+			}
 			/* A frame run undrawn is not presented: its pixels are the last
 			 * drawn frame's, already on the panel, and presenting them again
 			 * would spend on the upload what skipping saved. Unless it is a
 			 * GPU frame at 1x under frameskip=late, drawn ahead by a core on
 			 * a thread of its own (pace.h, pace_present_undrawn). */
-			present_frame(g_frame_fresh &&
-			              (last_shown || pace_present_undrawn(g_frame_gpu, fast, sn->late_skip)));
+			present_frame(drawn);
 			t_shown = diatom_port_now_us();
 			g_present_us += t_shown - p0;
 			g_present_frames++;
+		}
+		/* The first frame since the launcher let the display go is on the
+		 * panel: said once, as nothing of the launcher's is there now (its
+		 * src/private.h) */
+		if (g_shown_owed && diatom_port_on_glass()) {
+			g_shown_owed = false;
+			diatom_proto_send("SHOWN");
 		}
 
 		diatom_save_tick();
@@ -4129,13 +4482,14 @@ static int run_session_inner(const diatom_session *sn)
 			sel_took = g_sel_took;
 			g_sel_took = 0;
 			shot_poll();
+			rec_tick();
 			if (acts & (1u << CHORD_SAVE)) quick_ask("save");
 			if (acts & (1u << CHORD_LOAD)) quick_ask("load");
 			/* The five a player gives keys (chord.h): the screenshot here;
 			 * the next shader and display mode are the launcher's to
 			 * step, keep and send back; Reset Game and Quit pause as MENU
 			 * does, for the launcher to ask or to stop */
-			if (acts & (1u << CHORD_SHOT)) shot_take();
+			if ((acts & (1u << CHORD_SHOT)) && !rec_pressed()) shot_take();
 			if ((acts & (1u << CHORD_SHADER)) && diatom_proto_connected())
 				diatom_proto_send("HOTKEY\tkey=shader");
 			if ((acts & (1u << CHORD_DISPLAY)) && diatom_proto_connected())
@@ -4295,12 +4649,24 @@ static int run_session_inner(const diatom_session *sn)
 		 * a pause as MENU's, for the launcher to lock the handheld over
 		 * the game and resume it (PAUSED for=lock) */
 		{
-			const unsigned mc = g_mc_acts;
+			unsigned mc = g_mc_acts;
 
 			g_mc_acts = 0;
 			if (mc) {
 				menu_chorded = true;
-				if (mc & (1u << MCHORD_SHOT)) shot_take();
+				if ((mc & (1u << MCHORD_SHOT)) && rec_pressed()) {
+					/* Kept down, it is no hold that starts another */
+					mchord_done(&g_mc);
+					mc &= ~((1u << MCHORD_SHOT) | MCHORD_LET | MCHORD_HELD);
+				}
+				if (mc & (1u << MCHORD_SHOT)) {
+					/* A press or a hold, not known yet: its frame is
+					 * this one either way */
+					if (g_mc.hold_ms) shot_keep();
+					else shot_take();
+				}
+				if (mc & MCHORD_LET) shot_kept(true);
+				if (mc & MCHORD_HELD) rec_held();
 				if ((mc & (1u << MCHORD_LOCK)) && diatom_proto_active()) {
 					snprintf(g_pause_for, sizeof g_pause_for, "%s", "lock");
 					g_pause_requested = true;
@@ -4592,6 +4958,16 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_save_shutdown();
 	save_report(true);
 	if (sn->state_exit) diatom_state_save(g_core, sn->state_exit);
+	/* A recording's file is whole, and said, before EXIT: the launcher
+	 * counts the card's pictures at that */
+	shot_kept(false);
+	rec_pill_off();
+	rec_share_set(0);
+	{
+		rec_result r;
+
+		if (rec_finish(&r)) rec_said(&r, true);
+	}
 	if (card_later) card_frame(sn->card, true);
 
 	/* The frame the player was looking at, for the launcher's card - written
@@ -5062,6 +5438,10 @@ int main(int argc, char **argv)
 			sn.hotkeys = m.hotkeys;
 			sn.ffspeed = m.ffspeed;
 			sn.shots   = m.shots;
+			sn.rec     = m.rec;
+			sn.rec_gpu = m.recgpu != 0;
+			sn.rec_whole = m.recwhole;
+			sn.rec_whole_ms = m.recms;
 			sn.menukeys = m.menukeys;
 			sn.menu = m.menu;
 			sn.menumark = m.menumark;

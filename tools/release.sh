@@ -497,6 +497,23 @@ case $VERSION in *-*) PRERELEASE=--prerelease ;; *) PRERELEASE= ;; esac
 # And a version like that is only ever a release candidate's
 [ $RC = 1 ] || [ -n "$KIT" ] || ! echo "$VERSION" | grep -Eq -- '-rc\.[0-9]+$' ||
 	stop "$VERSION is a release candidate's version: tools/release.sh --rc makes one"
+# A recording that nobody measured on a handheld is for test versions alone
+# (src/recsys.h): a release has it off there by itself, and it is said here. The
+# one mistake left is a profile that says measured of the list to be measured
+# (src/device/try_rec.h)
+if [ -z "$PRERELEASE" ]; then
+	for f in src/device/*_profile.c; do
+		d=$(basename "$f" _profile.c)
+		[ "$d" != desktop ] || continue
+		OFF=
+		grep -Eq 'rec_measured = [^,]*REC_GAMES' "$f" || OFF="its games"
+		grep -Eq 'rec_measured = [^,]*REC_SCREEN' "$f" || OFF="${OFF:+$OFF and }the whole screen"
+		[ -z "$OFF" ] || echo "release.sh: $d records no video of $OFF in this release: not measured there"
+		if grep -Eq 'rec_systems = try_rec' "$f" && grep -Eq 'rec_measured = [^,]*REC_GAMES' "$f"; then
+			stop "$d says its recording is measured, with the list of what is not (src/device/try_rec.h): give it a list of its own"
+		fi
+	done
+fi
 [ -z "$(git status --porcelain)" ] || stop "the working tree has changes: commit them first"
 HEAD=$(git rev-parse HEAD)
 # A kit: main as GitHub has it at some commit, with only its version and its

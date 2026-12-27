@@ -23,6 +23,7 @@
  * board's screen it wears (plat_profile_panel). Both are 4:3, so the
  * canvas is the same on both. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "r46h_buttons.h"
 #include "r46h_input.h"
@@ -38,6 +39,7 @@ extern const dev_default dev_coreopts_r36s[];
  * boards */
 #define R46H_PROFILE \
 	.id = "r46h", \
+	.rec_systems = try_rec, \
 	.name = "R46H", \
 	.short_name = "R46H", \
 	.kernel = "ROCKNIX", \

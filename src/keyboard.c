@@ -43,6 +43,7 @@
 #include "kbtype.h"   /* kbtype_wipe: a keyboard's text, wiped once typed */
 #include "keyboard.h"
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
+#include "private.h"    /* all typed text is private */
 #include "tween.h"
 #include "ui.h"
 #include "uisound.h"
@@ -694,6 +695,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	int i, c;
 	char shown[sizeof k->buf], cut[128];
 
+	private_mark();         /* whatever the field: a name is typed on the same keys as a password */
 	/* DESIGN.md 11.3's panel, as every menu over the shelf is: **surface** in
 	 * an **edge** frame, lifted by a shadow on Beard and a neutral light in
 	 * Salt & Pepper, since the keyboard is ZyperOS's and no system's. */
@@ -741,10 +743,13 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 		 * Data, not a password, so the shared text cache may have it. */
 		if (!k->len && k->hint[0]) {
 			char fit[sizeof k->hint];
+			/* A sentence wider than the field at its size: smaller */
+			bool small = ui_text_width(fk, k->hint) > room;
+			TTF_Font *fh = small ? ui_face_at(28, false) : fk;
 
-			ui_fit_text(fk, k->hint, fit, sizeof fit, room);
+			ui_fit_text(fh, k->hint, fit, sizeof fit, room);
 			SDL_RenderSetClipRect(r, &clip);
-			ui_text(r, fk, fit, f.x + FIELD_PAD, ty, -1, ui_col(t->text_dim, 255));
+			ui_text(r, fh, fit, f.x + FIELD_PAD, small ? ui_cap_y(fh, f.y + f.h / 2) : ty, -1, ui_col(t->text_dim, 255));
 			SDL_RenderSetClipRect(r, NULL);
 		}
 
@@ -1140,7 +1145,7 @@ kb_result kb_prompt(SDL_Renderer *r, in_state *in, const char *title,
                     char *buf, int cap, kb_panel panel, kb_idle idle,
                     void *ctx)
 {
-	kb_field f = { title, buf, cap };
+	kb_field f = { title, buf, cap, NULL };
 
 	return kb_prompt_fields(r, in, &f, 1, panel, idle, ctx);
 }
@@ -1167,6 +1172,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 	g_capital_next = false;
 	g_search_next = false;
 	note_take(&k);
+	if (fields[0].hint) snprintf(k.hint, sizeof k.hint, "%s", fields[0].hint);
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
 	plat_text(true);
@@ -1307,7 +1313,8 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			buf = fields[at].buf;
 			cap = fields[at].cap;
 			field_load(&k, buf);
-			k.note[0] = k.hint[0] = '\0';   /* the first field's words */
+			k.note[0] = '\0';   /* the first field's words */
+			snprintf(k.hint, sizeof k.hint, "%s", fields[at].hint ? fields[at].hint : "");
 			first = false;
 			done = false;
 		}
@@ -1327,7 +1334,7 @@ draw:
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the keyboard's title, the key under the focus
 		 * (ten a row) as its row, and what is typed so far */
-		desk_note_focus(title, k.row * KB_COLS + k.col, k.buf);
+		if (!closing) desk_note_focus(title, k.row * KB_COLS + k.col, k.buf);
 #endif
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
 		if (closing && !pose.moving) goto out;

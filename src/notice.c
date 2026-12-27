@@ -10,8 +10,10 @@
 #include <string.h>
 
 #include "notice.h"
+#include "vidstill_img.h"
 #include "noticeart.h"
 #include "platform.h"
+#include "private.h"
 #include "status.h"
 #include "ui.h"
 
@@ -107,7 +109,8 @@ static SDL_Surface *picture_load(const char *path, int size)
 	int w;
 
 	if (!path || !*path || size <= 0) return NULL;
-	if (!(img = IMG_Load(path))) return NULL;
+	/* A recording's is the still it carries */
+	if (!(img = vidstill_named(path) ? vidstill_load(path) : IMG_Load(path))) return NULL;
 	argb = SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ARGB8888, 0);
 	SDL_FreeSurface(img);
 	if (!argb) return NULL;
@@ -345,6 +348,12 @@ static bool render(const char *heading, const char *body, const char *badge,
 
 	if (!fb) return false;
 	if (!fh) fh = fb;
+	/* A private name would be in a recording: the file is drawn over the game
+	 * by Diatom, where no mark hides it (src/private.h) */
+	if (private_plain(heading) != heading || private_plain(body) != body) {
+		fprintf(stderr, "notice: not drawn, a private name is in it\n");
+		return false;
+	}
 
 	/* Tighter than square. A notice sits over someone's game for four
 	 * seconds, so it should be the words and little else - the first version

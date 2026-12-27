@@ -84,6 +84,7 @@ type device struct {
 	OS     string `json:"os"`
 	Online bool   `json:"online"`
 	Seen   int64  `json:"seen"`
+	Net    string `json:"net,omitempty"` // the network its name is of, where that is another
 }
 
 type status struct {
@@ -92,6 +93,7 @@ type status struct {
 	Link    string   `json:"link,omitempty"`
 	Server  string   `json:"server,omitempty"` // the player's own
 	Account string   `json:"account,omitempty"`
+	Net     string   `json:"net,omitempty"` // what its devices' names end in
 	Me      me       `json:"self"`
 	Devices []device `json:"devices"`
 }

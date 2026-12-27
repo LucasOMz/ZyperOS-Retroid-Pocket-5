@@ -196,6 +196,16 @@ bool plat_still_size(SDL_Point *size);   /* optional: false */
  * the frame. For a picture that starts from what the panel shows
  * (src/loadstate.h): read, never drawn into. */
 SDL_Texture *plat_shown(void);   /* optional: NULL */
+/* A sign on the panel beside the frame, in no picture of the frame: the pill
+ * of a recording of the whole screen (src/recsign.h), which would else be in
+ * the video. plat_sign_room says whether one can go up now, how wide the
+ * panel is as it is seen, and its pixels to a unit; false while a game has
+ * the display and on a display with no layer over the frame.
+ * plat_sign_show puts `px` (w x h of 0xAARRGGBB, straight alpha) there with its top
+ * left at (x, y), in the panel's pixels as it is seen, in place of the one
+ * before; NULL takes it off. */
+bool plat_sign_room(int *panel_w, float *scale);   /* optional: false */
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y);   /* optional: false */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
 /* plat_save_screen's opposite: a picture of the panel as the panel shows it,
@@ -214,6 +224,10 @@ void plat_set_menu_keys(bool (*take)(in_button b), void (*run)(in_state *st, in_
  * for a chord carried out over more than one poll (the lock, which waits for
  * the frame it is over to be presented and read back, plat_grab_next) */
 void plat_menu_again(void);   /* shared: platform.c */
+/* MENU and `b`, a chord's, are both still held */
+bool plat_menu_holds(in_button b);   /* shared: platform.c */
+/* Called at every poll of the buttons, whatever screen polls */
+void plat_each_poll(void (*fn)(void));   /* shared: platform.c */
 /* MENU's stand-in, the player's MENU Button (src/menubutton.h): IN_NONE for
  * the handheld's own key alone, IN_R3 or IN_L3, or IN_SELECT for SELECT
  * held. Kept across a profile change on the host (--device) */
@@ -629,6 +643,10 @@ void plat_resident_opt(const char *key, const char *value);   /* shared: residen
 /* The state the running game was to go on from, which its core refused
  * (Diatom's REFUSED): its path once, then false until the next */
 bool plat_resident_refused(char *out, size_t n);              /* shared: resident.c */
+/* A frame of the running game's has reached the panel since this process let
+ * the display go (Diatom's SHOWN; its RUNNING from one that says no SHOWN):
+ * true once, and never after a pause */
+bool plat_resident_shown(void);                               /* shared: resident.c */
 /* The stylus of a game with two screens, as Diatom last said (STYLUS on=):
  * R2 turns it in the game, where this process cannot see. Off at every RUN.
  * _note records what the menu just asked for, so the row says it at once. */
@@ -863,9 +881,15 @@ void plat_draw_osd(SDL_Renderer *r);   /* shared: platform.c */
  * its bar (plat_draw_osd), under the bar: the replug message (main.c,
  * DESIGN.md 11.36). NULL for none. */
 void plat_set_overlay(void (*fn)(SDL_Renderer *r));   /* shared: platform.c */
+/* At each frame's end, with all of it drawn, and once it is presented */
+void plat_set_frame(void (*end)(void), void (*up)(void));   /* shared: platform.c */
 /* The overlay for a frame that skipped plat_draw_osd: each device's
  * plat_present calls it before it shows the frame */
 void plat_overlay_present(SDL_Renderer *r);   /* shared: platform.c */
+/* Each frame a plat_present puts on the panel, right after it is presented:
+ * a capture of the system may look again once the last frame with a secret
+ * has left the panel (src/private.h) */
+void plat_frame_shown(void);   /* shared: platform.c */
 /* The renderer the bar is drawn with is about to be destroyed: its texture
  * goes now, and the next plat_draw_osd makes one on whatever renderer it is
  * given. Each device's plat_video_quit calls this before SDL_DestroyRenderer;
@@ -875,7 +899,8 @@ void plat_osd_forget(void);   /* shared: platform.c */
  * UINT32_MAX while none is showing: the coming frame while it slides in or
  * fades out (src/osdbar.h has its timing), the start of the fade while it
  * holds. A launcher that only redraws when something changes asks this, or
- * the bar would freeze half faded until the next unrelated redraw. */
+ * the bar would freeze half faded until the next unrelated redraw. The coming
+ * frame too while a capture of the system waits for one (src/private.h). */
 Uint32 plat_osd_until(void);   /* shared: platform.c */
 
 /* POWER, a press or a hold (src/powerhold.h), for every loop that reads the

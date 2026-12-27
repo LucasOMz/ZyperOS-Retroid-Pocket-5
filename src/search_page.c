@@ -23,6 +23,7 @@
 #include "look.h"
 #include "menumotion.h"
 #include "panel.h"
+#include "private.h"
 #include "searchlist.h"
 #include "shelf_draw.h"
 #include "stats.h"
@@ -496,7 +497,7 @@ static void head_draw(search_page *p, unsigned phase)
 	const int mid = s.y + s.h / 2;
 	char head[160], count[64];
 
-	snprintf(head, sizeof head, T(S_SEARCH_HEADING), p->query);
+	snprintf(head, sizeof head, T(S_SEARCH_HEADING), private_name(p->query));
 	if (p->n > boxes()->rows) snprintf(count, sizeof count, "%d / %d", p->cursor + 1, p->n);
 	else snprintf(count, sizeof count, TN(S_SEARCH_FOUND, p->n), p->n);
 	ui_text_tabular(p->a->r, chrome, count, s.x + s.w, ui_cap_y(chrome, mid), 1, UI_TEXT_DIM);
@@ -568,10 +569,10 @@ static void none_draw(search_page *p)
 	ds_flex F;
 	int root, zyper = -1, words, tip, n, m;
 
-	snprintf(said, sizeof said, T(S_SEARCH_NONE), p->query);
+	snprintf(said, sizeof said, T(S_SEARCH_NONE), private_name(p->query));
 	n = ui_balance_lines(menu, said, l.w, 2, line);
 	m = ui_balance_lines(small, T(S_SEARCH_NONE_TIP), l.w, 2, hint);
-	ui_fit_drawn(said);
+	ui_fit_drawn(private_plain(said));
 	ui_fit_drawn(T(S_SEARCH_NONE_TIP));
 	root = ds_flex_begin(&F, l.w, l.h, &(ds_box){ .dir = DS_COL, .gap = DS_SECTION, .justify = DS_J_CENTER });
 	if (!look_zyper_off()) zyper = ds_flex_add(&F, root, &(ds_box){ .h = DS_PAGE_ZYPER_H });

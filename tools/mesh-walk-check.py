@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """check-mesh-walk: Private Network's pages under the buttons (src/mesh_screen.c),
 in the real launcher in desk mode's dummy window, with a stand-in for the
-network's program (tools/mesh-fake.py). Two walks.
+network's program (tools/mesh-fake.py). Three walks.
 
 The first has a sign-in to Meshnet already on the card. This computer has no
 Wi-Fi of the launcher's, so no program starts and the devices page says what it
@@ -35,14 +35,18 @@ Tailscale's:
   - taken off the network on another device: signed out, with those words;
   - a sign-in that ran out: its page, a new sign-in stopped is that page
     again, and Sign Out from its details leaves nothing on the card.
+The third is Immich's, whose search finds no server: the player's devices are
+on its page, no phone among them, and A on one is the keyboard with its name.
 Every wait is for an event (tools/deskwalk.py).
 
     python3 tools/mesh-walk-check.py          (make check-mesh-walk, after make native)
 """
 import importlib.machinery
 import importlib.util
+import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -288,13 +292,48 @@ def sign_ins(tmp):
         p.wait()
 
 
+def immich(tmp):
+    """No Immich server answers: the page has the player's devices, and the
+    keyboard the one chosen, with the port to change"""
+    (tmp / 'net').touch()
+    # A port of this computer's own loopback that nothing listens at
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    more = [{'name': n, 'addr': f'100.88.14.{i}', 'os': o, 'online': on, 'seen': 0}
+            for i, (n, o, on) in enumerate((('attic', 'linux', False), ('phone', 'android', True), ('nas', 'linux', True), ('My Box', 'linux', True)), 4)]
+    w, p, card = launch(tmp, ('userdata/mesh/meshnet/state.json', 'a' * 64), ZYPEROS_DESK_NET=str(tmp / 'net'), ZYPEROS_DESK_IMMICH_NET=str(tmp / 'net'),
+                        ZYPEROS_DESK_IMMICH_PORT=str(port), MESH_FAKE_DEVICES=json.dumps(more))
+    try:
+        check(w.up(), 'Immich: the launcher is up')
+        w.step('menu', 'Games')
+        for tab in ('Display', 'Sound', 'Connections'):
+            w.step('r1', tab)
+        check(w.to('down', 'Immich', 'Connections') and w.step('a', 'Immich'), 'its page')
+        w.press('a')
+        check(dw.until(lambda: w.at('Immich Find', 'den-pc'), 20), f'none found: the devices, on the first: {w.state()}')
+        for name in ('nas', 'My Box', 'attic', 'another'):
+            check(w.step('right', 'Immich Find', name), f'Right: {name}, the phone not among them')
+        check(all(w.step('left', 'Immich Find', n) for n in ('attic', 'My Box', 'nas', 'den-pc')), 'and back to the first')
+        check(w.step('a', 'Server Address'), 'A: the keyboard')
+        check(w.step('start', 'Email'), 'whose address is taken as it stands: the device is known by its name')
+        check(w.step('menu', 'Immich Find', 'den-pc'), 'MENU: the devices again')
+        check(w.step('right', 'Immich Find', 'nas') and w.step('right', 'Immich Find', 'My Box') and w.step('a', 'Server Address') and w.step('start', 'Email'),
+              'one whose name is no name in an address: by its number')
+    finally:
+        if p.poll() is None:
+            p.kill()
+        p.wait()
+
+
 def main():
     if not BINARY.is_file():
         print(f'check-mesh-walk: {BINARY} missing (make native)')
         return 1
     tmp = Path(tempfile.mkdtemp(prefix='zymw-'))
     try:
-        for name, walk in (('m', devices), ('t', sign_ins)):
+        for name, walk in (('m', devices), ('t', sign_ins), ('i', immich)):
             (tmp / name).mkdir()
             try:
                 walk(tmp / name)

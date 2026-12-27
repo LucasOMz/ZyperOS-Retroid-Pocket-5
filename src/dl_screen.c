@@ -23,6 +23,8 @@
 #include "musicdl.h"
 #include "net.h"
 #include "panel.h"         /* step_sound */
+#include "posename.h"
+#include "private.h"
 #include "cardgen.h"
 #include "card2io.h"
 #include "card2lib.h"
@@ -2739,11 +2741,16 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	*heading = T(S_HOME_SETTINGS);
 	if (g_fx_user) {
 		/* a shot's key, linked */
-		snprintf(s->sg, sizeof s->sg, "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b");
+		snprintf(s->sg, sizeof s->sg, "%s", private_name(pose_name("\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b")));
 	} else {
 		if (!sgdb_have_key()) snprintf(s->sg, sizeof s->sg, "%s", T(S_SYSMENU_SC_LINK));
 		else if (sgdb_key_state() == SGDB_REFUSED) snprintf(s->sg, sizeof s->sg, "%s", T(S_SCRAPER_KEY_REFUSED));
-		else sgdb_key_masked(s->sg, sizeof s->sg);
+		else {
+			char tail[sizeof s->sg];
+
+			sgdb_key_masked(tail, sizeof tail);
+			snprintf(s->sg, sizeof s->sg, "%s", private_name(tail));   /* the key's end */
+		}
 	}
 	for (k = 0; c && k < DLK_KINDS; k++) {
 		dl_sum sm;
@@ -4176,7 +4183,7 @@ void downloads_shot(app *a)
 	g_fx_mus_todo = st == 2 || st == 26 ? 0 : 12;
 	if (st == 43) g_fx_art = g_fx_ra = g_fx_cht = 0;
 	g_fx_pct = st == 1 || st == 42 ? 41 : -1;
-	g_fx_user = st == 27 ? NULL : "tarik";
+	g_fx_user = st == 27 ? NULL : pose_name("tarik");
 	memset(&v, 0, sizeof v);
 	v.a = a;
 	v.fixture = true;

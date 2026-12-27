@@ -13,6 +13,7 @@
 #include <stddef.h>
 
 #include "app.h"
+#include "ds/page.h"
 
 /* Once at the start, after the library and the profile */
 void mesh_start(void);
@@ -25,6 +26,14 @@ void mesh_row_open(app *a);
  * false for a kind there is none of */
 void mesh_shot_set(const char *kind);
 bool mesh_shot(app *a, const char *kind);
+
+/* The page "What You Need" (DESIGN.md 11.98), for whatever needs something of
+ * the player's own first: a code at the left and three steps beside it, and
+ * where the line under the code goes; and that line, `warn` in the warning's
+ * color. `open` for a code that is anybody's; any other is hidden from a
+ * recording. src/immich_screen.c has one too. */
+int  need_steps_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open, char text[3][160]);
+void need_line_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *line, int cy, bool warn);
 
 /* Every pass out of a game (tick_theme); `home` on the shelf's own pass */
 void mesh_tick(app *a, bool home);

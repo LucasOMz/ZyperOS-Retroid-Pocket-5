@@ -6,4 +6,5 @@ CHECKS += check-mesh-walk
 #| sign-in at B and takes it off the card once it is chosen. Then signed out, with Tailscale in the image
 #| too: the choice of a service and back, no network, a link, a server of the player's own that says no
 #| and is asked no more once they went back, a key it does not accept, taken off the network elsewhere,
-#| a sign-in that ran out, and the sign-out from there
+#| a sign-in that ran out, and the sign-out from there. Last Immich, whose search finds no server: the
+#| network's devices are on its page, no phone among them, and A on one is the keyboard with its name

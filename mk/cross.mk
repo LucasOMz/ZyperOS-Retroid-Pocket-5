@@ -166,12 +166,36 @@ $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \
 	      -lavformat -lavcodec -lavfilter -lswscale -lswresample -lavutil -lasound -lpthread -lm
 
+# zyrec, a screen recording's encoder (src/zyrec/zyrec.c): a program of its
+# own beside mp4d, which Diatom starts for the length of one (the path is the
+# launcher's word, RUN rec=). The same FFmpeg for the file and its sound, and
+# x264 for the picture, linked in: the system has no library of it.
+# src/recproto.h is what it and Diatom say to each other. -O3 for the frame's
+# conversion (src/zyrec/picture.c), which the compiler makes vectors of.
+ZYREC_SRC := $(wildcard src/zyrec/*.c)
+X264_A ?= $(SYSROOT)/usr/lib/libx264.a
+$(BUILD)/zyrec: $(ZYREC_SRC) $(wildcard src/zyrec/*.h) src/recproto.h src/capshare.h
+	mkdir -p $(BUILD)
+	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 \
+	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(ZYREC_SRC) \
+	      $(X264_A) -lavcodec -lswresample -lavutil -lpthread -lm
+
+# zycap, the whole system's picture and sound for a recording or a stream
+# (src/zycap/zycap.c, src/capshare.h): the panel by the GPU, the sound from
+# the codec's ring. -O3 for the CPU's way with a picture (cpuread.c).
+ZYCAP_SRC := $(wildcard src/zycap/*.c)
+$(BUILD)/zycap: $(ZYCAP_SRC) $(wildcard src/zycap/*.h) src/capshare.h
+	mkdir -p $(BUILD)
+	$(CC) -O3 $(MCPU) -Wall -Wextra -std=gnu11 -D_GNU_SOURCE \
+	      -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/libdrm $(LDFLAGS) -o $@ $(ZYCAP_SRC) \
+	      -lEGL -lGLESv2 -lgbm -lasound -lpthread -lm
+
 # p2d, NES player 2's server (src/p2d/main.c): a program of its own beside
 # the launcher, started by it for a game with a guest, so the network is on
 # neither the game's thread nor the launcher's loop. SRC above does not
 # descend into src/p2d/; the launcher's httpd and captive.c are linked in
 # again, and zlib for the frames.
-P2D_SRC := $(wildcard src/p2d/*.c) src/httpd.c src/captive.c
+P2D_SRC := $(wildcard src/p2d/*.c) src/httpd.c src/captive.c src/sha1.c
 $(BUILD)/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p2share.h \
               src/monoclock.h src/xfer.h
 	mkdir -p $(BUILD)
@@ -212,7 +236,8 @@ $(BUILD)/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p
 # display has a layer of its own for the overlay (the A133's display engine,
 # tools/pkdev.h's pkdev_layer), the picture on it (tools/pklayer.c) and the
 # engine's layer and ION buffers (tools/pklayer_sunxi.c, src/sunxi_layer.h),
-# built for every handheld as tools/pkfb.c is.
+# built for every handheld as tools/pkfb.c is. The screenshot's hold, which
+# records the screen, through the launcher's own end of it (src/sysrec.c).
 PORTKEYS_SRC := tools/portkeys.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
                 src/themefile.c src/look.c src/clock.c src/sidelights.c src/i18n.c src/i18n_tables.c src/heat.c src/throttle.c \
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
@@ -220,7 +245,7 @@ PORTKEYS_SRC := tools/portkeys.c tools/pkkeys.c tools/pkset.c src/audioout.c src
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
                 tools/pkvpad.c tools/pkfeel.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
-                tools/pklayer_sunxi.c src/profile.c $(PROFILE_SRC)
+                tools/pklayer_sunxi.c src/profile.c src/sysrec.c src/capsay.c src/spawn.c src/recpill.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
 # zones, its battery's empty voltage) and how its hardware is driven,
 # tools/pkdev_<backend>.c with its levels header (tools/pkdev.h); the R36S's
@@ -236,7 +261,8 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h 
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
-                   src/fileio.h src/device/handhelds.h
+                   src/fileio.h src/device/handhelds.h src/sysrec.h src/capshare.h src/capsay.h src/spawn.h \
+                   src/recpill.h src/hudglyphs.h src/sharesign.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -Isrc -Idiatom/src -Idiatom/include -I$(SYSROOT)/usr/include \
 	      -DZYPEROS_PROFILE=device_profile_$(DEVICE) -DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$(DEVICE) $(LDFLAGS) \
@@ -321,7 +347,7 @@ $(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h
 	      -DZYPEROS_VERSION='"$(VERSION)"' -I$(SYSROOT)/usr/include \
 	      $(LDFLAGS) -o $@ $(UPDATE_SRC) -lcurl -lcrypto -lz
 
-# The device's programs: the launcher, MP4, cableid, and its helpers'
+# The device's programs: the launcher, MP4, zyrec, cableid, and its helpers'
 # (ZYDEV_HELPERS; Bluetooth sound is files, no program; p8fx is a library;
 # ports' program, portroot, goes into the image, the rest of ports are files)
 HELPER_ELF_portkeys := $(BUILD)/portkeys
@@ -332,5 +358,6 @@ HELPER_ELF_btplayer := $(BUILD)/btplayer
 HELPER_ELF_p8fx := $(BUILD)/p8fx.so
 HELPER_ELF_sppad := $(BUILD)/sppad
 HELPER_ELF_ports := $(BUILD)/portroot
+HELPER_ELF_zycap := $(BUILD)/zycap
 .PHONY: device-programs
-device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h)))
+device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/zyrec $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h)))
