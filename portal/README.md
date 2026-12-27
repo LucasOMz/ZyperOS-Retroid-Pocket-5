@@ -178,8 +178,8 @@ the Board's own, with its own account, and works for every maintainer alike.
 
 A maintainer's own post is Accepted at once and never waits for a review. ZyperBot
 reads it once in its first day, only for the same thing already on the Board:
-it merges the post when it is sure (Undo puts it back on the board), and asks
-in the staff channel when it is not. A post for a new handheld game console
+it merges the post when it is sure (Undo puts it back on the board), and says so
+on that maintainer's bell when it is not. A post for a new handheld game console
 is accepted, one item a model, so people can vote.
 
 From a new post to its row in the Control Room (For you, below):
@@ -457,6 +457,11 @@ newest versions back:
 This moves no item back: one that is Released already stays so, and a season that ended
 stays ended. The same version published again after that begins anew; with its row still
 there, it changes nothing. Then let the parts go on.
+
+**A maintainer's own item** gets no post on Discord: not when it ships, and not for the
+rank or the toy it brings. Its bones count, and who follows it hears of it as before. An
+item that a maintainer posted for somebody else is that person's, with their posts
+(`deliverShouts` in `src/discord.js`).
 
 **A post to #general** that was cut short, or that Discord gave no answer for, may be
 there or not, and Discord does not say it later. It is never posted again by itself: after
