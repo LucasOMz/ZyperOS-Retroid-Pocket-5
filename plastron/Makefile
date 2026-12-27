@@ -346,6 +346,14 @@ bootloader: builder volume
 	docker run --rm --platform linux/amd64 -v $(CURDIR):/src -v $(VOLUME):/work \
 		$(BASE_IMAGE) sh /src/scripts/pack-bootloader.sh
 
+# The R36S's quick loader (buildroot/board/r36s/u-boot/quick): the same U-Boot
+# with zyquick in it, into buildroot/board/r36s/bootloader/quick.bin. Committed
+# too, and checked against the sums beside it
+quickloader: bootloader
+	$(DOCKER_RUN) sh /src/scripts/build-quickloader.sh
+	docker run --rm --platform linux/amd64 -v $(CURDIR):/src -v $(VOLUME):/work \
+		$(BASE_IMAGE) sh /src/scripts/pack-quickloader.sh
+
 # Rebuild just the kernel after changing its config, patches or device tree
 linux-rebuild: builder volume
 	$(DOCKER_RUN) sh /src/scripts/build.sh linux-dirclean all

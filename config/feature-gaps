@@ -248,6 +248,19 @@ smartpro | The last home first at a start | unbuilt | its first program is made 
 smartpros | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
 rg35xxsp | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
 g350 | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+r36s | A loader that starts sooner | part | it is made for the RK3326 with DDR3, and a board of the family with another chip or memory (the R36 Ultra X) keeps the first loader
+pixel2 | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and each chip and memory needs its own
+g350 | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and each chip and memory needs its own
+brick | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+brickpro | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+smartpro | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+smartpros | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+rg35xxsp | A loader that starts sooner | unbuilt | its second loader is made for the R36S so far, and this chip has another first loader
+r36splus | A loader that starts sooner | part | it is for its boards with DDR3 memory, as in the R36S's image, which it runs
+r36h | A loader that starts sooner | part | it is for its boards with DDR3 memory, as in the R36S's image, which it runs
+rgb20s | A loader that starts sooner | part | it is for its boards with DDR3 memory, as in the R36S's image, which it runs
+r36hpromax | A loader that starts sooner | part | it is for its boards with DDR3 memory, as in the R36S's image, which it runs
+r46h | A loader that starts sooner | part | it is for its boards with DDR3 memory, as in the R36S's image, which it runs
 r36splus | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 r36h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 rgb20s | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet

@@ -155,6 +155,16 @@
 # so the card comes back from it. For a clone where that starts nothing:
 #zy_pmicrst=0
 #
+# THE QUICK LOADER: after three starts the R36S starts with a second loader
+# that is a little sooner, first for one start on trial. Take the # off the
+# line below and it stays with the first one; a handheld that already has the
+# quick one goes back at the start after next.
+# A screen that stays dark: hold POWER for ten seconds and start again. Still
+# dark? ZyperOS Installer's Update card brings the first loader back and keeps
+# your games. Then, before the first start, take the # off this line on the
+# card: without it the quick one is tried again after three starts.
+#zy_quick=0
+#
 # The board ZyperOS Installer made this card for, by its id there (v21,
 # v12-panel4, a clone's): MENU > Help > Report a Bug names it, as a panel
 # fits several boards. The Installer sets it. On an R36S-V30 it also powers

@@ -107,6 +107,7 @@ the boot loader and the closed parts.
 | pixman | 0.46.4 | MIT | https://xorg.freedesktop.org/releases/individual/lib |
 | powerkey | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | python3 | 3.14.5 | Python-2.0, others | https://python.org/ftp/python/3.14.5 |
+| quickload | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | readline | 8.3 | GPL-3.0+ | https://ftpmirror.gnu.org/readline |
 | rk915 | bf237144d8fde7dffaef1777350b23d5d40d0920 | GPL-2.0-only (driver), PROPRIETARY (rk915_fw.bin, rk915_patch.bin) | https://github.com/ImanolBarba/rk915/archive/bf237144d8fde7dffaef1777350b23d5d40d0920 |
 | rtl8188eu | 2ef2819d2d3ef7701a739c66525bca4731c6abbf | GPL-2.0, proprietary (rtl8188eufw.bin firmware blob) | https://github.com/benetti-engineering/rtl8188eu/archive/2ef2819d2d3ef7701a739c66525bca4731c6abbf |

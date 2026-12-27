@@ -1110,6 +1110,18 @@ def fast_start(h):
     return no(h.img.why_off("BR2_PACKAGE_ZYSTART", "zystart"))
 
 
+def quick_loader(h):
+    """The switch asks the chip and its memory, never the board's name"""
+    if not h.img.on("BR2_PACKAGE_QUICKLOAD"):
+        return no(h.img.why_off("BR2_PACKAGE_QUICKLOAD", "quickload"))
+    text = (ROOT / "plastron/buildroot/package/quickload/src/quickload.sh").read_text()
+    boards = re.search(r'BOARDS="([^"]*)"', text).group(1)
+    asks = "quickload asks the chip for an RK3326 with DDR3 (`chip`), and its line `BOARDS` "
+    if boards != "all":
+        return partly("On the boards seen with it", asks + "names " + ", ".join(boards.split()))
+    return partly("With DDR3 memory", asks + "has all")
+
+
 def turn_on(h):
     if not h.v("pwron"):
         return no("its profile names no power chip that keeps the time (`pwron`)")
@@ -1828,6 +1840,12 @@ ROWS = [
         add="`zystart` in its board's own config, with a header of its power chip's and panel's facts "
             "(`package/zystart/src/r36s.h`)",
         check="`make check-zystart`", since="1.1.3"),
+    row("Power and lights", "A loader that starts sooner",
+        "Yes where a second loader beside today's starts the kernel, on the chip and memory it was built for",
+        quick_loader, ["pkg:QUICKLOAD"],
+        add="`package/quickload` and a loader built for its chip and memory (`board/r36s/u-boot/quick`), its place "
+            "in the image free, and a start on a real one",
+        check="`make check-quickload`", since="1.1.3"),
     row("Power and lights", "How long POWER is held to turn it on",
         "The times of the power chip the profile's `pwron` names: MENU > Power Button > Turn On",
         turn_on, ["pwron"],
@@ -2654,6 +2672,7 @@ SITE = {
     "A full battery turns it off": ("Turns off when the battery is full", False),
     "A kernel that starts sooner": None,
     "The last home first at a start": None,
+    "A loader that starts sooner": None,
     "Saves before the battery cuts out": ("Saves before the battery cuts out", False),
     "LED Lights": ("LED Lights", False),
     "LED Lights' Color": ("LED Lights' Color", False),

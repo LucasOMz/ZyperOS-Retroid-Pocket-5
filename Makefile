@@ -2824,6 +2824,10 @@ check-datapart:
 check-zystart:
 	@sh tools/zystart-check.sh
 
+# The R36S's quick loader: its place in the image, and who may be switched on
+check-quickload:
+	@sh tools/quickload-check.sh
+
 # The card's check as the boot screen is told of it (the splash's
 # cardcheck.sh, which each datapart sources): the measure, the splash's
 # line, the total kept on the boot partition for the same card only

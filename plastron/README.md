@@ -112,6 +112,7 @@ make kernel-config  # buildroot/board/px2/linux.config made again, after a chang
 make bootloader     # U-Boot -> buildroot/board/px2/bootloader/u-boot-px2.bin
 make brick-kernel   # the Brick's kernel and modules, from all its patches
 make brick          # out/brick-sdcard.img: ZyperOS on the Brick's system
+make quickloader    # the R36S's quick loader -> buildroot/board/r36s/bootloader/
 make brick-bootloader  # U-Boot -> buildroot/board/brick/bootloader/
 make release        # both devices' release images and sources -> out/release
 make release-qemu   # QEMU's image for a release, and its own sources -> out/release-qemu
