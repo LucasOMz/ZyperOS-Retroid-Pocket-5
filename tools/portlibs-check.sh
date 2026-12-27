@@ -4,7 +4,9 @@
 # load from the system (plastron's buildroot/board/zyperos/ports-libs.txt),
 # the commands their scripts run from it (ports-cmds.txt beside it), and the
 # Python modules they import from its Python (ports-python.txt), are asked
-# for in the image of every device whose ZyperOS runs ports.
+# for in the image of every device whose ZyperOS runs ports. And every library
+# PortMaster's ports ask of the system at all (ports-asked.txt) has been
+# decided about: in every image, or left out for a reason.
 #
 # A library a port loads from the system and the image lacks stops the port
 # at its start: every Westonpack port (PortMaster's Weston and Xwayland
@@ -61,6 +63,7 @@ P=plastron/buildroot
 LIST=$P/board/zyperos/ports-libs.txt
 CMDS=$P/board/zyperos/ports-cmds.txt
 PY=$P/board/zyperos/ports-python.txt
+ASKED=$P/board/zyperos/ports-asked.txt
 LIBS=plastron/scripts/ports-libs.sh
 D=build-native/portlibs-check
 fails=0
@@ -70,6 +73,7 @@ ok() { echo "  ok   $*"; }
 [ -f "$LIST" ] || { echo "FAIL no $LIST"; exit 1; }
 [ -f "$CMDS" ] || { echo "FAIL no $CMDS"; exit 1; }
 [ -f "$PY" ] || { echo "FAIL no $PY"; exit 1; }
+[ -f "$ASKED" ] || { echo "FAIL no $ASKED"; exit 1; }
 
 # The list itself: four fields or more, a soname, an option or "-", once each
 lines=$(grep -v '^[[:space:]]*#' "$LIST" | grep -c '[^[:space:]]')
@@ -124,6 +128,67 @@ if [ -s "$D.py" ]; then
 fi
 twice=$(grep -v '^[[:space:]]*#' "$PY" | awk 'NF { print $1 }' | sort | uniq -d)
 [ -z "$twice" ] || fail "listed twice in $PY: $twice"
+
+# What PortMaster's ports ask of the system (ports-asked.txt, which
+# tools/portlibs-census.py --write makes from PortMaster's own files): each
+# library has a word of what is done about it, and the word is true. "listed"
+# and ports-libs.txt say the same both ways, and "gpu" is a library some
+# board's own list names, or one only a closed driver has. So a port that
+# starts to ask for a new library ("?") is decided here, before a release,
+# and not found by the person who starts it.
+# asked_words ASKED LIST
+asked_words() {
+	grep -v '^[[:space:]]*#' "$1" | while read -r so state count who; do
+		[ -n "$so" ] || continue
+		case $count in '' | *[!0-9]*) echo "  FAIL $so in $1: '$count' is no number of ports"; continue ;; esac
+		[ -n "$who" ] || echo "  FAIL $so in $1: no port that asks for it"
+		in=no
+		grep -q "^$so " "$2" && in=yes
+		case $state in
+		listed)
+			[ $in = yes ] || echo "  FAIL $so: $1 says $2 lists it, and it does not ($count ports: $who)"
+			;;
+		system | gpu | no-x11 | no-old | no-own | no-few)
+			[ $in = no ] || echo "  FAIL $so: $2 lists it, and $1 says $state"
+			;;
+		'?') echo "  FAIL $so: $count ports ask the system for it, and nobody has decided about it ($who): add it to $2, or say in $1 why not" ;;
+		*) echo "  FAIL $so in $1: no such word as '$state'" ;;
+		esac
+		[ "$state" = gpu ] || continue
+		case $so in libmali.so) continue ;; esac
+		grep -q "^${so%.so*}.so" $P/board/*/ports-libs.txt || echo "  FAIL $so: $1 says gpu, and no board's own list names it"
+	done
+	sort "$1" | awk '!/^[[:space:]]*#/ && NF { if ($1 == last) print "  FAIL " $1 " twice in the list of what ports ask for"; last = $1 }'
+}
+asked=$(grep -v '^[[:space:]]*#' "$ASKED" | grep -c '[^[:space:]]')
+[ "$asked" -gt 100 ] || fail "$ASKED names $asked libraries: not PortMaster's whole list"
+out=$(asked_words "$ASKED" "$LIST")
+if [ -z "$out" ]; then
+	ok "each of the $asked libraries PortMaster's ports ask of the system has been decided about, as ports-libs.txt has it"
+else
+	printf '%s\n' "$out"
+	fails=$((fails + $(printf '%s\n' "$out" | grep -c .)))
+fi
+# A port that starts to ask for a new library, as the census writes it
+{ cat "$ASKED"; printf 'libnew.so.4 ? 1 newport\n'; } > "$D.asked"
+out=$(asked_words "$D.asked" "$LIST")
+if [ "$(printf '%s\n' "$out" | grep -c FAIL)" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q 'libnew.so.4: 1 ports ask the system for it, and nobody has decided about it (newport)'; then
+	ok "a port that asks for a library nobody has decided about: fails on it and names the port"
+else
+	fail "a new library in what ports ask for: $out"
+fi
+# ports-libs.txt as 1.1.2 had it for Doom Engines, no FluidSynth and no
+# libgomp: fails on those two
+grep -v -e '^libfluidsynth\.so\.3 ' -e '^libgomp\.so\.1 ' "$LIST" > "$D.asked"
+out=$(asked_words "$ASKED" "$D.asked")
+if [ "$(printf '%s\n' "$out" | grep -c FAIL)" -eq 2 ] &&
+	printf '%s\n' "$out" | grep -q 'libfluidsynth.so.3: .* does not .*doomengines' &&
+	printf '%s\n' "$out" | grep -q 'libgomp.so.1: .* does not .*doomengines'; then
+	ok "the list without what Doom Engines loads (1.1.2's): fails on libfluidsynth.so.3 and libgomp.so.1"
+else
+	fail "the list without what Doom Engines loads: $out"
+fi
 
 # The BusyBox fragments CONFIGS list (the last word on
 # BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES), as paths here, one a line
@@ -200,7 +265,7 @@ for b in $P/board/*/ports-libs.txt; do
 	[ "$b" = "$LIST" ] && continue
 	grep -v '^[[:space:]]*#' "$b" | while read -r so pkg opt who; do
 		[ -n "$so" ] || continue
-		case $so in lib*.so | lib*.so.*) ;; *) echo "  FAIL '$so' in $b is no soname" ;; esac
+		case $so in lib*.so | lib*.so.* | zyperos/lib*.so) ;; *) echo "  FAIL '$so' in $b is no soname" ;; esac
 		case $opt in - | BR2_PACKAGE_*) ;; *) echo "  FAIL $so: '$opt' is neither an option nor -" ;; esac
 		[ -n "$who" ] || echo "  FAIL $so: no word of what loads it"
 		grep -q "^$so " "$LIST" && echo "  FAIL $so is in both $LIST and $b"
@@ -409,6 +474,15 @@ while read -r so pkg; do
 		: > "$dir/$so"
 	fi
 done < "$D/names"
+# And what the system has for itself and ports ask of it: in /lib, where
+# glibc's are, and /usr/lib
+grep -v '^[[:space:]]*#' "$ASKED" | awk '$2 == "system" { print $1 }' > "$D/sysnames"
+while read -r so; do
+	case $so in
+	ld-linux* | libc.so* | libm.so*) : > "$D/full/lib/$so" ;;
+	*) : > "$D/full/usr/lib/$so" ;;
+	esac
+done < "$D/sysnames"
 # The commands, the same way: in each of the four folders in turn, and every
 # BusyBox applet a relative link to busybox, as Buildroot installs them
 mkdir -p "$D/full/usr/bin" "$D/full/bin" "$D/full/usr/sbin" "$D/full/sbin"
@@ -728,20 +802,132 @@ fi
 # load and no image had (tools/portlibs-census.py): Armagetron Advanced,
 # FreeCiv and Pokemon Reborn each stopped at one of them on the Pixel 2
 cp -R "$D/full" "$D/v112"
-census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1"
+census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1 libFLAC.so.8 libopusfile.so.0"
 for so in $census; do
 	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: PortMaster's ports load it (tools/portlibs-census.py)"
 	rm -f "$D/v112/usr/lib/$so" "$D/v112/usr/lib/$so.real"
 done
 out=$(sh "$LIBS" "$D/v112" 2>&1)
 s=$?
-if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 6 ] &&
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 8 ] &&
+	printf '%s\n' "$out" | grep -q 'libFLAC.so.8 is not in the image (flac-compat, BR2_PACKAGE_FLAC_COMPAT): 9 ports' &&
+	printf '%s\n' "$out" | grep -q 'libopusfile.so.0 is not in the image (opusfile-compat, BR2_PACKAGE_OPUSFILE_COMPAT): 6 ports' &&
 	printf '%s\n' "$out" | grep -q 'libxml2.so.2 is not in the image (libxml2-compat, BR2_PACKAGE_LIBXML2_COMPAT): Armagetron Advanced' &&
 	printf '%s\n' "$out" | grep -q 'libSDL2_gfx-1.0.so.0 is not in the image (sdl2_gfx, BR2_PACKAGE_SDL2_GFX): 13 ports, FreeCiv' &&
 	printf '%s\n' "$out" | grep -q 'libpixman-1.so.0 is not in the image (pixman, BR2_PACKAGE_PIXMAN): RPG Maker'; then
-	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those six, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
+	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those eight, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
 else
 	fail "an image without what PortMaster's own programs load: exit $s, $out"
+fi
+
+# Doom Engines on 1.1.2, every handheld: Crispy Doom, the engine it starts
+# with, stopped at libfluidsynth.so.3, and its GZDoom at libgomp.so.1. The
+# port carries only the older libfluidsynth.so.1 and .so.2
+cp -R "$D/full" "$D/doom"
+for so in libfluidsynth.so.3 libgomp.so.1; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: Doom Engines loads it"
+	rm -f "$D/doom/usr/lib/$so" "$D/doom/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/doom" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 2 ] &&
+	printf '%s\n' "$out" | grep -q "libfluidsynth.so.3 is not in the image (fluidsynth, BR2_PACKAGE_FLUIDSYNTH): Doom Engines' Crispy Doom" &&
+	printf '%s\n' "$out" | grep -q "libgomp.so.1 is not in the image (libgomp, BR2_PACKAGE_LIBGOMP): Doom Engines' GZDoom"; then
+	ok "an image without libfluidsynth.so.3 and libgomp.so.1 (1.1.2's): fails on those two, and names Doom Engines"
+else
+	fail "an image without what Doom Engines loads: exit $s, $out"
+fi
+# A FluidSynth that loads libsndfile would get the port's own libsndfile.so.1
+# in Crispy Doom, an old one: the port's folder comes first for the loader
+cp -R "$D/full" "$D/sndfile"
+rm -f "$D/sndfile/usr/lib/libfluidsynth.so.3" "$D/sndfile/usr/lib/libfluidsynth.so.3.real"
+printf 'libglib-2.0.so.0\0libsndfile.so.1\0libm.so.6\0' > "$D/sndfile/usr/lib/libfluidsynth.so.3"
+out=$(sh "$LIBS" "$D/sndfile" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q 'libfluidsynth.so.3 loads libsndfile.so'; then
+	ok "a FluidSynth built with libsndfile: fails on it alone"
+else
+	fail "a FluidSynth built with libsndfile: exit $s, $out"
+fi
+# SDL2_mixer stays without FluidSynth (plastron/buildroot/external.mk): linked
+# to it, every port that plays a sound with SDL2_mixer would load it and its
+# GLib, past the older GLib some ports carry
+cp -R "$D/full" "$D/mixer"
+f=$D/mixer/usr/lib/libSDL2_mixer-2.0.so.0
+rm -f "$f"
+printf 'libSDL2-2.0.so.0\0libfluidsynth.so.3\0' > "$f"
+out=$(sh "$LIBS" "$D/mixer" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q 'libSDL2_mixer-2.0.so.0 loads libfluidsynth.so'; then
+	ok "an SDL2_mixer built with FluidSynth: fails on it alone"
+else
+	fail "an SDL2_mixer built with FluidSynth: exit $s, $out"
+fi
+# FFmpeg 4's five libraries, which ten ports load, gone: fails on those five
+cp -R "$D/full" "$D/ff4"
+ff4="libavcodec.so.58 libavformat.so.58 libavutil.so.56 libswresample.so.3 libswscale.so.5"
+for so in $ff4; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: Aleph One's Marathons and Nuclear Throne load it"
+	rm -f "$D/ff4/usr/lib/$so" "$D/ff4/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/ff4" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image (ffmpeg4-compat, BR2_PACKAGE_FFMPEG4_COMPAT)')" -eq 5 ] &&
+	[ "$(printf '%s\n' "$out" | grep -c .)" -eq 5 ]; then
+	ok "an image without FFmpeg 4's libraries (1.1.2's): fails on those five"
+else
+	fail "an image without FFmpeg 4's libraries: exit $s, $out"
+fi
+# They name each other, which is right; MP4's daemon in the card's seed, Diatom
+# and SDL2_mixer are the image's own and keep the FFmpeg Buildroot builds
+cp -R "$D/full" "$D/ff4-own"
+rm -f "$D/ff4-own/usr/lib/libavformat.so.58" "$D/ff4-own/usr/lib/libavformat.so.58.real"
+printf 'libavcodec.so.58\0libavutil.so.56\0' > "$D/ff4-own/usr/lib/libavformat.so.58"
+mkdir -p "$D/ff4-own/usr/share/zyperos/card/ZyperOS"
+printf 'libavcodec.so.60\0libavutil.so.58\0libswscale.so.7\0' > "$D/ff4-own/usr/share/zyperos/card/ZyperOS/mp4d"
+out=$(sh "$LIBS" "$D/ff4-own" 2>&1)
+s=$?
+if [ "$s" -eq 0 ]; then
+	ok "FFmpeg 4's libraries that load each other, and an MP4 with the newer FFmpeg's: passes"
+else
+	fail "FFmpeg 4's libraries beside the newer ones: exit $s, $out"
+fi
+rm -f "$D/ff4-own/usr/lib/libSDL2_mixer-2.0.so.0"
+printf 'libSDL2-2.0.so.0\0libavcodec.so.58\0' > "$D/ff4-own/usr/lib/libSDL2_mixer-2.0.so.0"
+for f in mp4d diatom; do
+	printf 'libavutil.so.56\0libasound.so.2\0' > "$D/ff4-own/usr/share/zyperos/card/ZyperOS/$f"
+done
+out=$(sh "$LIBS" "$D/ff4-own" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 3 ] &&
+	printf '%s\n' "$out" | grep -q 'ZyperOS/mp4d loads FFmpeg 4' &&
+	printf '%s\n' "$out" | grep -q 'ZyperOS/diatom loads FFmpeg 4' &&
+	printf '%s\n' "$out" | grep -q 'libSDL2_mixer-2.0.so.0 loads FFmpeg 4'; then
+	ok "an MP4, a Diatom and an SDL2_mixer built with FFmpeg 4's libraries: fails on each of the three"
+else
+	fail "the image's own programs with FFmpeg 4's libraries: exit $s, $out"
+fi
+# And nothing here is built with a library that is for ports alone: a package
+# that has one leaves nothing in staging
+for f in $P/package/*-compat/*-compat.mk; do
+	if grep -v '^#' "$f" | grep -q 'INSTALL_STAGING'; then
+		fail "$f installs into staging: other packages would be built with a library that is for ports alone"
+	fi
+done
+ok "no package/*-compat leaves anything in staging"
+# What ports ask for and no line lists, as the system has it for itself:
+# SDL2_mixer gone with whatever brought it
+cp -R "$D/full" "$D/sys-gone"
+rm -f "$D/sys-gone/usr/lib/libSDL2_mixer-2.0.so.0"
+out=$(sh "$LIBS" "$D/sys-gone" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q 'libSDL2_mixer-2.0.so.0 is not in the image, and [0-9]* ports ask the system for it'; then
+	ok "an image that lost a library the system had for itself (SDL2_mixer): fails on it alone"
+else
+	fail "an image without SDL2_mixer: exit $s, $out"
 fi
 
 # And what 1.1.2-rc.1 lacked on every handheld: ICU, which PortMaster's .NET
@@ -814,7 +1000,7 @@ fi
 BL=$P/board/px2/ports-libs.txt
 cp -R "$D/full" "$D/board"
 grep -v '^[[:space:]]*#' "$BL" | awk 'NF { print $1 }' > "$D/boardnames"
-while read -r so; do : > "$D/board/usr/lib/$so"; done < "$D/boardnames"
+while read -r so; do mkdir -p "$(dirname "$D/board/usr/lib/$so")"; : > "$D/board/usr/lib/$so"; done < "$D/boardnames"
 nb=$(($(wc -l < "$D/names") + $(wc -l < "$D/boardnames")))
 if out=$(sh "$LIBS" "$D/board" "$BL" 2>&1) && printf '%s\n' "$out" | grep -q "all $nb libraries"; then
 	ok "with the Pixel 2's own list: all $nb there passes"
@@ -943,6 +1129,25 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 else
 	fail "the 32-bit SDL2 gone: exit $s, $out"
 fi
+# And every other name of the list, one at a time: the release's check must
+# miss none of them, also not one that no other library on the list loads
+# (1.1.2's list had 29 names; an image could lose libcurl.so.4 or
+# libglib-2.0.so.0 from /usr/lib32 with nothing said)
+: > "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
+unseen=
+while read -r so; do
+	rm -f "$D/armhf/usr/lib32/$so"
+	out=$(sh "$LIBS" "$D/armhf" 2>&1)
+	s=$?
+	[ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "the 32-bit $so is not in the image" || unseen="$unseen $so"
+	mkdir -p "$(dirname "$D/armhf/usr/lib32/$so")"
+	: > "$D/armhf/usr/lib32/$so"
+done < "$D/names32"
+[ -z "$unseen" ] && ok "each of the $n32 gone alone: fails and names it" || fail "gone from /usr/lib32 and not seen:$unseen"
+for so in libcurl.so.4 libglib-2.0.so.0 libmpg123.so.0 libudev.so.1 libnss_dns.so.2; do
+	grep -q "^$so[[:space:]]" "$L32" || fail "$L32 does not name $so, which the 32-bit build makes for the ports"
+done
+rm -f "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
 if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'; then
 	ok "a root without the armhf loader (the A133 and A523 handhelds'): not asked for them"
 else
