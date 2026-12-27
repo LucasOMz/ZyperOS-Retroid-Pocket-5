@@ -12,10 +12,10 @@ v21-2537 zy_panel=4 zy_board_id=v21-2537
 v21-2537+motor zy_panel=4 zy_board=motor zy_board_id=v21-2537
 v22 zy_panel=4v22 zy_board_id=v22
 v22+motor zy_panel=4v22 zy_board=motor zy_board_id=v22
-v22-2534 zy_panel=4v22 zy_light=blue zy_board_id=v22-2534
-v22-2534+motor zy_panel=4v22 zy_board=motor zy_light=blue zy_board_id=v22-2534
-v30 zy_panel=4v22 zy_light=blue zy_board_id=v30
-v30+motor zy_panel=4v22 zy_board=motor zy_light=blue zy_board_id=v30
+v22-2534 zy_panel=4v22 zy_board_id=v22-2534
+v22-2534+motor zy_panel=4v22 zy_board=motor zy_board_id=v22-2534
+v30 zy_panel=4v22 zy_board_id=v30
+v30+motor zy_panel=4v22 zy_board=motor zy_board_id=v30
 plus-v20 zy_panel=plus zy_board_id=plus-v20
 plus-v20+motor zy_panel=plus zy_board=motor zy_board_id=plus-v20
 rgb20s zy_panel=rgb20s zy_board=rgb20s zy_board_id=rgb20s
@@ -41,6 +41,8 @@ eep1 zy_clone=eep1 zy_board_id=eep1
 k36p1 zy_clone=k36p1 zy_board_id=k36p1
 eep4 zy_clone=eep4 zy_board_id=eep4
 k36p4 zy_clone=k36p4 zy_board_id=k36p4
+r36prop4 zy_clone=r36prop4 zy_board_id=r36prop4
+rx6h zy_clone=rx6h zy_board_id=rx6h
 ultrav1 zy_clone=ultrav1 zy_board_id=ultrav1
 ultrav2 zy_clone=ultrav2 zy_board_id=ultrav2
 ultrax zy_clone=ultrax zy_board_id=ultrax
