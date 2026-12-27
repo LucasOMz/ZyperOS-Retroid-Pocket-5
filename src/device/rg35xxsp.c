@@ -81,6 +81,7 @@ static bool link_on;
 #include "phonelink.h"
 #include "platform.h"
 #include "portmenu.h"
+#include "recplane.h"
 #include "screenfx_draw.h"
 #include "spawn.h"
 #include "thermal.h"
@@ -358,6 +359,8 @@ static bool take_back(unsigned max_ms, int *err)
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	display_held = true;
+	/* One a program that crashed left over the frame */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
@@ -545,6 +548,44 @@ void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_tex); }
 
 /* Every frame is drawn in screen_tex and then shown from it */
 SDL_Texture *plat_shown(void) { return screen_tex; }
+
+static bool sign_on;                /* a sign went up, and none was taken down since */
+
+/* A sign beside the frame, on the display's cursor window (src/recplane.h),
+ * which plastron's kernel patch 0165 gives the H700: a master's to put there,
+ * so taken down before the display is let go of. On a TV it is the TV's own */
+static recplane_panel sign_panel(void)
+{
+	return (recplane_panel){ display_held ? drm_fd : -1, px_panel.crtc, panel_w, panel_h };
+}
+
+bool plat_sign_room(int *w, float *scale)
+{
+	if (!display_held || display_lost || !video_shown || drm_fd < 0 || !px_panel.crtc) return false;
+	*w = panel_turn ? panel_h : panel_w;
+	*scale = (float)(panel_turn ? pic.h : pic.w) / ZYPEROS_SCREEN_W;
+	return true;
+}
+
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	const recplane_panel p = sign_panel();
+
+	sign_on = px && recplane_show(&p, px, w, h, x, y, share);
+	/* One refused leaves none of the one before it either */
+	if (!sign_on) recplane_hide(&p);
+	return !px || sign_on;
+}
+
+/* The display given to a game, taken back and closed each take the sign down
+ * through plat_sign_show, so this is never a word from before */
+bool plat_sign_shown(void)
+{
+	int w;
+	float scale;
+
+	return sign_on && plat_sign_room(&w, &scale);
+}
 
 /* The picture as plat_save_screen writes it, drawn in a texture of the
  * panel's size and read back from there: the panel itself is not touched,
@@ -891,6 +932,9 @@ void plat_video_quit(void)
 	plat_osd_forget();
 	sfx_forget();
 	if (ren) { SDL_DestroyRenderer(ren); ren = NULL; }
+	/* While the display and its file are still this process's */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	recplane_forget();
 	if (win) { SDL_DestroyWindow(win); win = NULL; }
 	drm_fd = -1;
 	display_held = false;
@@ -908,6 +952,7 @@ unsigned device_game_wait(unsigned ms) { return ms; }
 
 void device_display_release(void)
 {
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	if (drm_fd >= 0) ioctl(drm_fd, PX_DRM_IOCTL_DROP_MASTER, 0);
 	display_held = false;
 }

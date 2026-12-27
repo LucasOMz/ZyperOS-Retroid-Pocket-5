@@ -81,6 +81,10 @@ Two of our own, not from that stack
       its enable bit are as Allwinner's own driver for this chip has them
       (lowlevel_v33x, tcon_gamma). Goes on after 0002 and 0161. Applies with
       patch -F0; not run on a unit yet.
+  0165-drm-sun4i-the-h616s-third-channel-is-the-cursor-plane.patch  written
+      here: the display engine's UI channel over the primary one is the CRTC's
+      cursor plane, where portkeys' bar, a recording's pill and a share's sign
+      go. Goes on after 0002. Applies with patch -F0; not run on a unit yet.
 
 The firmware
   linux-rg35xxsp.config's CONFIG_EXTRA_FIRMWARE names five files, and none is

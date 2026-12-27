@@ -33,7 +33,8 @@ typedef enum {
 	/* Share Screen's sender to a browser: what it shows is the
 	 * system's capture (src/capshare.h), so a handheld has it once it has
 	 * the capture's program, zycap above. Not yet on
-	 * the Smart Pro S and the RG35XX SP.
+	 * the TrimUI Brick (and the Brick Pro on its image), the Smart Pro and
+	 * the Smart Pro S: no capture reads their displays yet.
 	 * Without the program the launcher shows no Share Screen row. A
 	 * handheld that gets it also takes its libraries, plastron's
 	 * board/zyperos/sharescreen.config, in its flavor */

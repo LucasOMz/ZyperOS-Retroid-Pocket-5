@@ -5,7 +5,7 @@ DEVICE=rg35xxsp
 NAME=Anbernic RG35XX SP
 SOC=h616
 DEFCONFIG=rg35xxsp_defconfig
-FRAGMENTS=zyperos/zyperos.config zyperos/ports.config zyperos/ports-lib32.config rg35xxsp/rg35xxsp.config
+FRAGMENTS=zyperos/zyperos.config zyperos/sharescreen.config zyperos/ports.config zyperos/ports-lib32.config rg35xxsp/rg35xxsp.config
 OUTPUT=/work/output-rg35xxsp
 # Released from 1.1.2 (make release-rg35xxsp), in testing: its kernel is
 # built in Buildroot, its boot loader committed (board/rg35xxsp/
