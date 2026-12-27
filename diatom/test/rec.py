@@ -24,8 +24,11 @@ stuck or as broken as an encoder can.
   - Fast forward is its silence in the file, as long as it took.
 
 On the wall clock, since that is what the encoder's slowness is on: what is
-held to a number here is a count, a place on the sound's clock, or the rate of
-a loop whose frames cost nothing.
+held to a number here is a count, a place on the sound's clock, or a rate
+beside the core's own of the same frames. A computer can stand still anywhere
+in a run and it says nothing of the recording: where a press itself would be
+another in that time, the run is on the test clock (PRESSED), and so is the one
+whose fast part is held to how long it took.
 
 Needs build/desktop (diatom, stubcore.so and fakerec) and SKIPS without it. SDL's dummy
 drivers: no window, no sound.
@@ -34,7 +37,7 @@ drivers: no window, no sound.
     python3 test/rec.py --rate       the game's rate with those two encoders,
                                      on a machine that does nothing else
 """
-import glob, os, re, socket, struct, subprocess, sys, time, zlib
+import glob, os, re, signal, socket, struct, subprocess, sys, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/../tools")
@@ -85,7 +88,8 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
     sock, base = f"{TMP}/s{len(os.listdir(TMP))}", f"{TMP}/{tag}/Screenshots/Stub/Game"
     inp = f"{TMP}/{tag}.input"
     e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
-             DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, DIATOM_HOLD_LOG="1", FAKE_REC=fake)
+             DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, STUBCORE_SHOWN_LOG=f"{inp}.at",
+             DIATOM_HOLD_LOG="1", FAKE_REC=fake)
     # Room for the whole of a recording, but where it is the encoder that is
     # slow: a busy machine can keep a quick one from its turn for longer than
     # the 0.8 s a handheld's has room for, and what is dropped then is right
@@ -136,12 +140,14 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
         s.sendall(f"{say}\n".encode())
     pump(90, lambda: polls() >= frames and (until is None or until(r.got)))
     r.polls = polls()
+    r.told = until is None or until(r.got)        # before the game is asked to end
     if stop: s.sendall(b"STOP\n")
     pump(30, lambda: any(l.startswith("EXIT") for l in r.got))
     s.sendall(b"QUIT\n")
     try: p.wait(30)
     except subprocess.TimeoutExpired: p.kill()
     r.log = open(f"{TMP}/{tag}.log").read()
+    r.at = [int(l.split()[1]) for l in open(f"{inp}.at") if l.endswith("\n")]
     r.shots = sorted(glob.glob(f"{glob.escape(os.path.dirname(base))}/*.png"))
     r.files = sorted(glob.glob(f"{glob.escape(os.path.dirname(base))}/*.mp4"))
     r.recs = [came(f) if rec == FAKE else f for f in sorted(glob.glob(f"{glob.escape(os.path.dirname(base))}/*.mp4"))]
@@ -168,6 +174,27 @@ def png(path):
         at += 12 + n
     return zlib.decompress(idat)
 
+def turns(on, off):
+    """The least and the most turns of the game in a recording that a hold from
+    frame `on` starts and the press at `off` ends. It begins with the hold's
+    two buttons down, at which of its frames is the clock's to say (a hold is
+    600 ms, however many frames a busy computer gets into it), and ends at the
+    press, not a hold later"""
+    return off - (on + HELD), off + 3 - on
+
+def speed(r, g, off, menu=0, rest=0.0):
+    """Between what the game ran at, per cent of its speed, while recording `g`
+    was made, which the press at frame `off` ended: from when the core started
+    each of its frames, a frame or two more or less at each end. The whole
+    run's rate is another: a computer can stand still before the recording or
+    after it. The launcher's menu, opened at frame `menu`, is not the game's
+    time: `rest` seconds of it at least, and at most all of that frame's"""
+    n = round(g["end"] / RATE * FPS)
+    most = max(r.at[i + 1] - r.at[i] for i in range(menu - 2, menu + 2)) if menu else 0
+    ran = [100 * (b - a) / FPS / ((r.at[b] - r.at[a] - out) / 1e6) for out in (rest * 1e6, most)
+           for a in range(off - n - 2, off - n + 3) for b in range(off - 2, off + 3)]
+    return min(ran), max(ran)
+
 def whole(r, i=0, dropped=False):
     """A recording as it came: its sound with nothing missing, its frames in
     their order and evenly on the clock"""
@@ -188,14 +215,19 @@ def whole(r, i=0, dropped=False):
     return g
 
 M, ML = "menu", "menu+l1"
+# A press is let go by its frames and judged by the clock: a computer that
+# stands still in it for longer than hold-record would make a hold of it. With
+# nothing recorded a run can be on Diatom's test clock (port/desktop.c), which
+# goes on by the frames alone
+PRESSED = {"DIATOM_TEST_CLOCK": "1"}
 
-r = run("a press", f"40:{M};43:{ML};60:{M};63:;", 90, until=said("SHOT\t"))
+r = run("a press", f"40:{M};43:{ML};60:{M};63:;", 90, env=PRESSED, until=said("SHOT\t"))
 if r:
     check("a screenshot, taken once it is let go, and no recording",
           lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1 and not r.recs and "recording" not in r.log, r.got)
     check("MENU let go after it opens nothing", not lines(r, "PAUSED"), r.got)
     first = r.shots[0] if r.shots else None
-    q = run("a press as long", f"40:{M};43:{ML};46:{M};49:;", 90, until=said("SHOT\t")) if not ONLY else None
+    q = run("a press as long", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t")) if not ONLY else None
     if q and first:
         check("of the frame at the press, however long the press is", png(first) == png(q.shots[0]), "another frame")
 
@@ -207,11 +239,7 @@ if r:
     check("the file is named as a screenshot is, .mp4",
           len(r.names) == 1 and re.fullmatch(r"Game \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4", r.names[0]), r.names)
     g = whole(r)
-    # It begins with the hold's two buttons down, at which of its frames is the
-    # clock's to say (a hold is 600 ms, however many frames a busy computer
-    # gets into it), and ends at the press, not a hold later. That none between
-    # is lost is whole()'s
-    least, most = 203 - (T0 + 3 + HELD), 203 + 3 - (T0 + 3)
+    least, most = turns(T0 + 3, 203)          # that none between is lost is whole()'s
     check("from the hold to the press", least <= len(g["frames"]) <= most, (least, len(g["frames"]), most))
     check("the core's own frames, 256x224 RGB565, each another", all(f[1:4] == [256, 224, 0] and f[5] == 256 * 224 * 2 for f in g["frames"])
           and len({f[4] for f in g["frames"]}) >= 32, (g["frames"][:2], len({f[4] for f in g["frames"]})))
@@ -220,8 +248,9 @@ if r:
           abs(float(a[3]) - RATE) < 1 and abs(float(a[5]) - FPS) < 0.01 and abs(float(a[7]) - 4 / 3) < 0.01, a)
     check("and to leave 200 MB on the card", a[8:10] == ["--min-free", "200000000"], a)
     check("none dropped", r.saved and r.saved[2] == 0 and r.saved[3] == 0, r.saved)
+    ran = speed(r, g, 203)
     check("the log says its size, and the speed of the game while it recorded",
-          r.said and r.said[0] == "256x224" and abs(r.said[1] - 100 * r.fps / FPS) < 5 and not r.said[2], (r.said, r.fps))
+          r.said and r.said[0] == "256x224" and ran[0] - 1 < r.said[1] < ran[1] + 1 and not r.said[2], (r.said, ran))
     pill = re.findall(r"rec pill (on|off)", r.log)
     check("the pill is up from the one to the other", pill == ["on", "off"], pill)
 
@@ -254,37 +283,45 @@ if r:
 if sys.platform == "linux":
     STATE = "/tmp/zyperos-share.state"
     if not os.path.exists(f"{TMP}/zystream"): os.symlink(sys.executable, f"{TMP}/zystream")
-    share = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(120)"])
-    with open(STATE, "w") as f: f.write(f"pid {share.pid}\nviewers 1\n")
-    r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, until=said("SHOT\t"))
+    def sender():
+        """One that lives longer than any run here, and its file"""
+        p = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(3600)"])
+        with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
+        return p
+    def asked(p, within):
+        """It is asked to end, in that many seconds: not that it ended by itself"""
+        try: return p.wait(within) == -signal.SIGTERM
+        except subprocess.TimeoutExpired: return False
+    share = sender()
+    r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
     if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
-    r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, keys="\trecwhole=2")
+    r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
     if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
-    r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60)
+    # The second hold has 8 s from the first, so the test clock here too
+    r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
     if r:
         check("the first hold says so and records nothing, the second ends the share and records",
               lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
-        try: ended = share.wait(5) is not None
-        except subprocess.TimeoutExpired: ended = False
-        check("the sender was asked to end", ended)
+        check("the sender was asked to end", asked(share, 5), share.poll())
     if share.poll() is None: share.kill(); share.wait()
-    # The pill of a share: one the display refuses ends it, after five seconds, and one it takes does not
+    # The pill of a share: one the display refuses ends it, after five seconds with no two looks more than one apart,
+    # and one it takes does not. 480 frames are eight on the test clock
     for refused in (False, True):
-        share = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(120)"])
-        with open(STATE, "w") as f: f.write(f"pid {share.pid}\nviewers 1\n")
+        share = sender()
         r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
-                env={"DIATOM_PILL_REFUSED": "1"} if refused else {})
+                env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
         if r:
             check("the share ends, and the log says why" if refused else "the share goes on",
-                  (share.poll() is not None) == refused and ("takes no sign" in r.log) == refused, r.log[-400:])
+                  (asked(share, 5) if refused else not asked(share, 1) and share.poll() is None) and
+                  ("takes no sign" in r.log) == refused, (share.poll(), r.log[-400:]))
         if share.poll() is None: share.kill()
         share.wait()
     os.unlink(STATE)
 else:
     print("the screen shared: SKIPPED, its file is this computer's own")
 
-r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, rec="",
-        keys="\trecwhole=1")
+r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, env=PRESSED,
+        rec="", keys="\trecwhole=1", until=said("SHOT\t"))
 if r:
     check("a press is a screenshot, and a hold the launcher's", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot", "HOTKEY\tkey=recwhole"] and
           len(r.shots) == 1, r.got)
@@ -320,10 +357,11 @@ for again in (False, True):
         got = re.findall(r"rec pill (on words=\d+x\d+|again)", r.log)
         check("SETREC: the words, and open again only for the second", got == ["on words=40x8"] + ["again"] * again, r.log[-400:])
 
-r = run("no recording here", f"40:{M};43:{ML};140:;", 80, rec="", until=said("SHOT\t"))
+# Never let go: a picture while the game runs is one of the press alone
+r = run("no recording here", f"40:{M};43:{ML}", 80, rec="", until=said("SHOT\t"))
 if r:
-    check("no rec=: the screenshot at the press, still held", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and r.polls < 140 and
-          len(r.shots) == 1, (r.polls, r.got))
+    check("no rec=: the screenshot at the press, still held", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and r.told and
+          len(r.shots) == 1, (r.told, r.got))
 
 r = run("sound in bursts", f"40:{M};43:{ML};{43+HELD}:;260:{M};263:{ML};{263+HELD}:;", 263 + HELD + 10,
         env={"STUBCORE_SOUND_BURST": "6"}, until=said("REC\t"))
@@ -340,7 +378,8 @@ r = run("frames drawn every third turn", f"40:{M};43:{ML};{43+HELD}:;200:{M};203
         env={"STUBCORE_DUPE": "3"}, until=said("REC\t"))
 if r:
     g = whole(r, dropped=True)
-    check("only new pictures are handed over", 48 <= len(g["frames"]) <= 60, len(g["frames"]))
+    least, most = turns(43, 203)
+    check("only new pictures are handed over", least // 3 <= len(g["frames"]) <= most // 3 + 1, (least // 3, len(g["frames"]), most // 3 + 1))
 
 r = run("a size that changes", f"250:{M};253:{ML};{253+HELD}:;350:{M};353:{ML};{353+HELD}:;", 353 + HELD + 10, until=said("REC\t"))
 if r:
@@ -353,7 +392,11 @@ r = run("a slow encoder", f"40:{M};43:{ML};{43+HELD}:;400:{M};403:{ML};{403+HELD
 if r:
     g = whole(r, dropped=True)
     if RATE_ROWS: check("the game runs at its rate", r.fps > FPS * 0.97, r.fps)
-    check("frames are dropped, and said", r.saved and r.saved[2] > 200 and len(g["frames"]) + r.saved[2] in range(340, 380), r.saved)
+    least, most = turns(43, 403)
+    # It takes four a second, and has a ring of 48 behind it
+    room = 48 + 4 * (r.at[403] - r.at[43]) / 1e6 + 2
+    check("frames are dropped, and said", r.saved and r.saved[2] > 0 and len(g["frames"]) <= room and
+          least <= len(g["frames"]) + r.saved[2] <= most, (least, len(g["frames"]), room, r.saved, most))
     check("no sound is", r.saved and r.saved[3] == 0, r.saved)
 
 # A hold is 600 ms by the clock, and frames that catch up are short: held for
@@ -391,7 +434,8 @@ if r:
     check("it ends when the encoder says so, and is saved", len(r.recs) == 1 and "ended by its file at 4 GB" in r.log, r.log[-300:])
     check("and the launcher hears why", len(lines(r, "REC\tend=size\tpath=")) == 1, r.got)
 
-r = run("its name another file's", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="when", until=said("REC\t"))
+# Its line comes with the game's end: nothing ends the recording before it
+r = run("its name another file's", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="when")
 if r:
     check("the launcher hears the name it has", len(r.recs) == 1 and [l.endswith(" 2001-02-03 04.05.06.mp4") for l in lines(r, "REC\t")] == [True],
           lines(r, "REC\t"))
@@ -412,7 +456,8 @@ if r:
     if r.recs:
         g = whole(r)
         check("the menu's two seconds are not in it", g["end"] < 5.5 * RATE, g["end"] / RATE)
-        check("nor held against the game's speed", r.said and r.said[1] > 90, r.said)
+        ran = speed(r, g, 253, menu=153, rest=2.0)
+        check("nor held against the game's speed", r.said and ran[0] - 1 < r.said[1] < ran[1] + 1, (r.said, ran))
     at = [int(x) for x in re.findall(r"rec pill at=(\d+)", r.log)]
     check("its pill is up again with the time it has", len(at) == 1 and 500 < at[0] < 3000, at)
 
@@ -435,17 +480,24 @@ if r:
 r = run("a slow game", f"40:{M};43:{ML};{43+HELD}:;130:{M};133:{ML};{133+HELD}:;", 133 + HELD + 10, env={"STUBCORE_FRAME_US": "25000"}, until=said("REC\t"))
 if r:
     g = whole(r)
-    check("nothing is dropped, and the log says how slow the game was", r.said and r.said[1] < 75 and abs(r.said[1] - 100 * r.fps / FPS) < 6, (r.said, r.fps))
+    ran = speed(r, g, 133)
+    check("nothing is dropped, and the log says how slow the game was", r.said and r.said[1] < 75 and ran[0] - 1 < r.said[1] < ran[1] + 1, (r.said, ran))
 
+# On Diatom's test clock, so a busy machine makes no part of it longer. The game's
+# frames take 30 ms for a while and 4 ms after, so the fast turns are not all
+# as long: 1.5x for 6 polls, then 2x, about 270 frames
 r = run("fast forward", f"40:{M};43:{ML};{43+HELD}:;130:select;133:select+r2;136:select;139:select+r2;142:;"
-        f"400:select;403:select+l2;406:select;409:select+l2;412:;460:{M};463:{ML};{463+HELD}:;", 463 + HELD + 10, until=said("REC\t"))
+        f"400:select;403:select+l2;406:select;409:select+l2;412:;460:{M};463:{ML};{463+HELD}:;", 463 + HELD + 10, until=said("REC\t"),
+        env={"DIATOM_TEST_CLOCK": "1", "STUBCORE_FRAME_US": "4000", "STUBCORE_FRAME_US_AT": "133:30000,240:4000"})
 if r:
     g = whole(r, dropped=True)
-    quiet = sum(n for _, n, loud in g["sound"] if not loud)
-    # 1.5x for 6 polls, then 2x: about 270 frames in half their time
-    check("the fast part is silence, as long as it took", 1.5 < quiet / RATE < 3.2, quiet / RATE)
+    quiet = sum(n for _, n, loud in g["sound"] if not loud) / RATE
+    fast = (r.at[409] - r.at[133]) / 1e6                  # from the first R2 to the last L2
+    ran = (r.at[463] - r.at[43]) / 1e6 - HOLD / 1000      # from the hold's end to the press
+    near = 4 / FPS                                        # two turns: where in its turn a key fell
+    check("the fast part is silence, as long as it took", abs(quiet - fast) < near, (quiet, fast))
     check("the log says there was fast forward in it", r.said and r.said[2], r.said)
-    check("and as fast in the file as on the screen", g["end"] / RATE < 1.3 + quiet / RATE + 1.6, g["end"] / RATE)
+    check("and as fast in the file as on the screen", abs(g["end"] / RATE - ran) < near, (g["end"] / RATE, ran))
 
 # The real one, where ZyperOS's check-zyrec built it: its file read back
 if os.environ.get("ZYREC"):
