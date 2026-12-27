@@ -1240,12 +1240,13 @@ the list.
   whose date and time were never set, Game Videos play until they are; the
   list says so, and where to set them (**MENU > Date & Time**).
 - **Game Videos**: the video snaps of random games over the whole screen, 15
-  seconds each, with the time, and the game's name and system. Zyper looks over the game's box
-  from behind it, and goes down for a moment when the video changes. **START** boots the game on
-  screen, as A on its card would. A handheld whose clock was never set shows
+  seconds each. Each one starts with the time, and the game's name and system in a box that
+  Zyper looks over. After a moment they slide away and the video has the whole screen.
+  **START** boots the game on screen, as A on its card would, at any time. A handheld whose clock was never set shows
   these in place of the clock.
 - **Album**: your favorites, or every picture when you have none, one fading
-  into the next.
+  into the next. Each starts with its game, its day and the time, and then has
+  the whole screen.
 
 - It never starts in a game or over a menu, MP4 or File Transfer, while music
   plays, File Transfer is on or a long job (a fetch, an update, PortMaster's

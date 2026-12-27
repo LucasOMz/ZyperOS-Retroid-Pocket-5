@@ -9,9 +9,10 @@ The shelf is drawn behind a menu each frame and stops whatever clip plays
 while nothing of its own does. The choice's clip has to go on over it, and to
 stop once the player is back in the list. And Album on a new card, whose one
 picture is the screenshot the tutorial asked for, shows the pictures that come
-with ZyperOS. build-native/zyperos must be built
+with ZyperOS, its card going as each has been read (needs Pillow). build-native/zyperos must be built
 (make native)."""
 import importlib.util
+import re
 import shutil
 import socket
 import subprocess
@@ -20,6 +21,8 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('chords', ROOT / 'tools/tour-chords-check.py')
@@ -82,6 +85,22 @@ class Mp4d:
                 if line.startswith(b'SNAP'):
                     kv = dict(x.split('=', 1) for x in line.decode().split('\t')[1:])
                     self.asked.append(kv.get('path', ''))
+
+
+def surface():
+    """The boxes' color, in both themes"""
+    row = re.search(r'\("surface",\s*"(\w{6})",\s*"(\w{6})"', (ROOT / 'design/tools/designdef.py').read_text())
+    return [tuple(bytes.fromhex(c)) for c in row.groups()]
+
+
+def card_seen(sock, png, colors):
+    """Whether the card is at the demo's foot: its color, left of the middle"""
+    ask(sock, 'shot %s' % png)
+    im = Image.open(png).convert('RGB')
+    w, h = im.size
+    foot = im.crop((int(w * .08), int(h * .72), int(w * .5), int(h * .86)))
+    n = sum(k for k, c in foot.getcolors(1 << 24) if c in colors)
+    return n > foot.width * foot.height * .08
 
 
 def main():
@@ -164,6 +183,18 @@ def main():
         got = until(said, bool, 6)
         check(got and got[0].endswith("3 of ZyperOS's own"),
               "Album, on a card with the tutorial's screenshot alone, shows the games' three (%s)" % got)
+        # Its card: there as the picture grows, then the picture alone for a
+        # while, then there for the next picture
+        seen, end = [], time.monotonic() + 14
+        while time.monotonic() < end:
+            seen.append((time.monotonic(), card_seen(sock, base / 'shot.png', surface())))
+            time.sleep(0.1)
+        turns = [x for i, x in enumerate(seen) if not i or x[1] != seen[i - 1][1]] + [seen[-1]]
+        spans = [(on_, b[0] - a) for (a, on_), b in zip(turns, turns[1:])]
+        alone = [i for i, (on_, s) in enumerate(spans) if not on_ and s > 1.5]
+        check(alone and any(on_ and s > 1.5 for on_, s in spans[alone[0] + 1:]),
+              "its card goes, the picture has the screen, and the next one's comes (%s)"
+              % ', '.join('%s %.1f s' % ('card' if on_ else 'none', s) for on_, s in spans))
     finally:
         if p.poll() is None:
             p.kill()

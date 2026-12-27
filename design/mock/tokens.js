@@ -739,6 +739,14 @@ window.ZYPER_TOKENS = {
       "ms": 200,
       "curve": "fade"
     },
+    "hold-tell": {
+      "ms": 2500,
+      "curve": "-"
+    },
+    "tell": {
+      "ms": 400,
+      "curve": "out"
+    },
     "hold-show": {
       "ms": 6000,
       "curve": "-"

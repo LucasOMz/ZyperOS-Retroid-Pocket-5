@@ -9845,7 +9845,8 @@ int main(int argc, char *argv[])
 			if (g_shot_snap_k > 1) g_shot_snap_k = 1;
 		}
 		/* --saver [cover]: the screensaver, over a test picture; --saver-alpha F
-		 * how far the clip has faded up, 0 to 1 */
+		 * how far the clip has faded up, 0 to 1, and --saver-tell F how far in what
+		 * is said over it is */
 		else if (!strcmp(argv[i], "--saver")) {
 			g_shot_saver = i + 1 < argc && !strcmp(argv[i + 1], "cover") ? (i++, 1) : 0;
 			/* --saver clock HH:MM */
@@ -9862,6 +9863,8 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--saver-alpha") && i + 1 < argc) {
 			g_shot_saver_alpha = (float)atof(argv[++i]);
+		} else if (!strcmp(argv[i], "--saver-tell") && i + 1 < argc) {
+			g_shot_saver_tell = (float)atof(argv[++i]);
 		}
 		/* --sheen T: the games shelf with the light T of the way across its
 		 * focused card with no art; --sharp K its frame of play K of the

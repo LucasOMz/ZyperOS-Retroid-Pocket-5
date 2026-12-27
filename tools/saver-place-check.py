@@ -16,7 +16,7 @@ within a pixel. Tall, wide and square covers (as the screensaver picks one,
 from gamelist.xml's image) and 4:3, 16:9 and tall snaps (--saver-pic), on
 the Pixel 2, the Brick and the Smart Pro, in English; the tall cover and the
 4:3 snap in every language and both themes on each, with a long name in the
-game's box. And Album's
+game's box. With the boxes away nothing is over the snap. And Album's
 card keeps a long name on one line, and its picture has the screen as a snap
 has, its pixels sharp, on every handheld. build-native/zyperos must be built
 (make native)."""
@@ -161,6 +161,14 @@ def filled(tmp, base, dev, shots):
     return clean > .5, f'{clean:.0%} of its pixels keep their color'
 
 
+def bare(tmp, base, dev, pic):
+    """With what is said over it away, nothing but the video is drawn"""
+    out = tmp / f'{dev}-bare.png'
+    if not shoot(base, out, ['--device', dev, '--saver', '--saver-pic', str(pic), '--saver-tell', '0']):
+        return False, 'no shot'
+    return clear(out)
+
+
 def main():
     if not BINARY.is_file():
         print('check-saver-place: build-native/zyperos is missing (make native)')
@@ -210,6 +218,11 @@ def main():
                 print(f'  FAIL {what}: {why}')
         shots = snapcard / 'Screenshots' / next((snapcard / 'Roms').iterdir()).name
         for dev in DEVICES:
+            ok, why = bare(tmp, snapcard, dev, pics['snap43'])
+            n += 1
+            if not ok:
+                fails.append(f'{dev} bare: {why}')
+                print(f'  FAIL {dev} alone: {why}')
             ok, why = filled(tmp, snapcard, dev, shots)
             n += 1
             if not ok:

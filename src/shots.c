@@ -2179,6 +2179,7 @@ static void shot_draw_look(app *a)
 /* Everything a shot draws, in the theme that is on. */
 int   g_shot_saver = -1;          /* --saver [cover]: 0 video, 1 cover */
 float g_shot_saver_alpha = 1;     /* --saver-alpha F: how far it has faded up */
+float g_shot_saver_tell = 1;      /* --saver-tell F: how far in its card and the time are */
 const char *g_shot_saver_pic;     /* --saver-pic FILE: its picture, a screenshot */
 
 static void shot_compose_once(app *a);

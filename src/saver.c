@@ -2,6 +2,8 @@
 /* See saver.h. */
 #include "saver.h"
 
+#include "design.h"
+
 static const int LADDER[] = { 0, 30, 60, 120, 300, 600 };
 #define LADDER_N ((int)(sizeof LADDER / sizeof LADDER[0]))
 
@@ -29,6 +31,35 @@ void saver_show_begin(saver_show *s, unsigned now_ms, bool still)
 	s->phase = SHOW_LOAD;
 	s->t = now_ms;
 	s->on_ms = still ? SAVER_STILL_MS : SAVER_VIDEO_MS;
+	s->tell.set = false;
+}
+
+void saver_tell_next(saver_tell *t, unsigned whole)
+{
+	t->set = true;
+	t->whole = whole;
+}
+
+bool saver_tell_step(saver_tell *t, unsigned now_ms)
+{
+	const int on = (int)(now_ms - t->whole), gone = on - DS_MS_HOLD_TELL;
+	float at = 0;
+
+	if (t->set && on > -DS_MS_TELL && gone < DS_MS_TELL)
+		at = on < 0 ? ds_out(1.0f + (float)on / DS_MS_TELL) : gone <= 0 ? 1.0f : ds_out(1.0f - (float)gone / DS_MS_TELL);
+	/* Long gone: not in again as the clock wraps */
+	if (gone >= DS_MS_TELL) t->set = false;
+	t->moved = at != t->at;
+	t->at = at;
+	return t->moved;
+}
+
+void saver_show_seen(saver_show *s, unsigned now_ms, unsigned whole)
+{
+	if (s->phase == SHOW_LOAD) return;
+	s->phase = SHOW_ON;
+	s->t = now_ms;
+	saver_tell_next(&s->tell, whole);
 }
 
 bool saver_show_step(saver_show *s, unsigned now_ms, bool ready, float *alpha)
@@ -36,12 +67,14 @@ bool saver_show_step(saver_show *s, unsigned now_ms, bool ready, float *alpha)
 	unsigned el = now_ms - s->t;
 	float k;
 
+	saver_tell_step(&s->tell, now_ms);
 	switch (s->phase) {
 	case SHOW_LOAD:
 		*alpha = 0;
 		if (ready) {
 			s->phase = SHOW_IN;
 			s->t = now_ms;
+			saver_tell_next(&s->tell, now_ms + SAVER_IN_MS);
 			return false;
 		}
 		/* A clip that never opens is skipped, not waited for */
@@ -78,7 +111,7 @@ bool saver_show_step(saver_show *s, unsigned now_ms, bool ready, float *alpha)
 
 bool saver_show_moving(const saver_show *s)
 {
-	return s->phase == SHOW_IN || s->phase == SHOW_OUT;
+	return s->phase == SHOW_IN || s->phase == SHOW_OUT || s->tell.moved;
 }
 
 /* ---- which one ------------------------------------------------------------- */

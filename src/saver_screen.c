@@ -86,14 +86,13 @@ static struct {
 	int          cw, ch;
 	char         tag[CFG_STR];       /* its system's */
 	saver_card   card;
-	pixelbox     keys_box, time_box;
+	pixelbox     keys_box;
 } g_sv;
 
 static void saver_art_free(void)
 {
 	saver_card_free(&g_sv.card);
 	pixelbox_free(&g_sv.keys_box);
-	pixelbox_free(&g_sv.time_box);
 }
 
 static void saver_pool_free(void)
@@ -389,6 +388,7 @@ static void saver_frame(app *a, float alpha, bool keys)
 	/* In cells: from the screen's edge, and round a box's words */
 	const int edge = pixelbox_cells(48), pad = pixelbox_cells(26), padv = pixelbox_cells(18);
 	const int gap = 12;
+	const float in = g_sv.show.tell.at;
 	TTF_Font *fc = page_font(PAGE_CHROME);
 	SDL_Texture *t = NULL;
 	SDL_Rect src = { 0, 0, 0, 0 };
@@ -399,16 +399,12 @@ static void saver_frame(app *a, float alpha, bool keys)
 	const char *back = T(S_SAVER_BACK), *play = T(S_GAMES_PLAY);
 	const int hint_w = page_hint_width("START", play, false), back_w = ui_text_width(fc, back);
 	const int kw = pixelbox_cells((float)(hint_w > back_w ? hint_w : back_w)) + 2 * pad;
-	const int keys_h = 2 * padv + pixelbox_cells(DS_HINT_GLYPH + DS_LINE_META), kh = keys_h < pixelbox_time_h() ? pixelbox_time_h() : keys_h;
+	const int kh = saver_top_cells();
 	const saver_card_words game = { .name = g_sv.title, .sys = g_sv.sysname, .tag = g_sv.tag, .accent = g_sv.accent };
 	const SDL_Rect game_q = saver_card_place(r, &g_sv.card, &game);
-	const float gx = (float)edge * u;
 	const float kx = floorf((float)ZYPEROS_SCREEN_W / u - (float)(edge + kw)) * u, ky = (float)edge * u;
 	const SDL_Rect keys_q = { (int)kx, (int)ky, (int)((float)(kw + 1) * u) + 1, (int)((float)(kh + 1) * u) + 1 };
-	struct tm tm;
-	/* The time, at the top's left, as tall as the keys across from it */
-	const bool told = clock_saver_time(&tm);
-	const int tc = told ? pixelbox_time_w(&tm, g_clock24, pad) : 0;
+	const SDL_Rect time_q = saver_time_place();
 
 	SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
 	SDL_RenderClear(r);
@@ -444,7 +440,7 @@ static void saver_frame(app *a, float alpha, bool keys)
 		saver_rect at = saver_art_place(ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H,
 		                                (saver_rect){ game_q.x, game_q.y, game_q.w, game_q.h },
 		                                (saver_rect){ keys_q.x, keys_q.y, keys_q.w, keys_q.h },
-		                                (saver_rect){ gx, ky, tc ? (float)(tc + 1) * u : 0, (float)(kh + 1) * u },
+		                                (saver_rect){ time_q.x, time_q.y, time_q.w, time_q.h },
 		                                gap, g_sv.cw, g_sv.ch, 1.34f);
 
 		SDL_RenderCopyF(r, g_sv.cover, NULL, &(SDL_FRect){ at.x, at.y, at.w, at.h });
@@ -454,24 +450,21 @@ static void saver_frame(app *a, float alpha, bool keys)
 		SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, (Uint8)(255 - al));
 		SDL_RenderFillRect(r, NULL);
 	}
-	if (al > 0) {
-		const SDL_Color dim = ui_fade(UI_TEXT_DIM, alpha);
+	/* The game at the foot and the time at the top's left. A shot's is never
+	 * the one frame in thirty with Zyper's eyes shut, nor is a frame that
+	 * will hold, as a cover's does for a second */
+	saver_card_draw(r, &g_sv.card, &game, in, g_shot_saver >= 0 || g_clock_held || SDL_GetTicks() - g_sv.last_draw > 400 ? 1000 : plat_now_ms());
+	/* The keys, at the top's right: START plays it, anything else goes back.
+	 * They do so while they are away too */
+	if (keys && in > 0) {
 		const float cx = kx + (float)pad * u, cy = ky + (float)padv * u;
+		const SDL_Rect was = saver_top_slide(r, in);
 
-		/* The game, at the foot. A shot's is never the one frame in thirty
-		 * with Zyper's eyes shut; nor a frame that will hold, as a cover's
-		 * does for a second, where a blink would last that second */
-		saver_card_draw(r, &g_sv.card, &game, alpha, g_shot_saver >= 0 || g_clock_held || SDL_GetTicks() - g_sv.last_draw > 400 ? 1000 : plat_now_ms());
-		/* The keys, at the top's right: START plays it, anything else goes
-		 * back */
-		if (keys) {
-			pixelbox_draw(r, &g_sv.keys_box, kx, ky, kw, kh, 0, 0, al);
-			page_hint_fade(r, "START", play, (int)cx, (int)(cy + DS_HINT_GLYPH / 2.0f), false, false, al);
-			ui_text(r, fc, back, (int)cx, ui_cap_y(fc, (int)lroundf(ky + (float)(kh - padv) * u - DS_LINE_META / 3.0f)), -1, dim);
-		}
+		pixelbox_draw(r, &g_sv.keys_box, kx, ky, kw, kh, 0, 0, 255);
+		page_hint_fade(r, "START", play, (int)cx, (int)(cy + DS_HINT_GLYPH / 2.0f), false, false, 255);
+		ui_text(r, fc, back, (int)cx, ui_cap_y(fc, (int)lroundf(ky + (float)(kh - padv) * u - DS_LINE_META / 3.0f)), -1, UI_TEXT_DIM);
+		saver_slide_end(r, &was);
 	}
-	/* It stays while one clip fades out and the next one in */
-	if (told) pixelbox_time(r, &g_sv.time_box, gx, ky, kh, pad, &tm, g_clock24);
 }
 
 static void saver_draw(app *a, float alpha)
@@ -535,6 +528,7 @@ void saver_shot(app *a)
 		return;
 	}
 	saver_shot_load(a);
+	g_sv.show.tell.at = g_shot_saver_tell;
 	saver_draw(a, g_shot_saver_alpha);
 	g_sv.cover = NULL;
 }
@@ -550,6 +544,7 @@ static struct {
 	SDL_Texture *t;
 	bool         drawn;        /* `t` is a picture of `of` */
 	bool         fresh;        /* ...drawn in the last step */
+	bool         up;           /* it has begun to grow */
 	float        alpha;        /* the games' clip's */
 } g_demo = { .of = -1 };
 
@@ -595,7 +590,7 @@ static void demo_turn(app *a, int which, unsigned now)
 		g_sv.cover = NULL;
 	}
 	g_demo.of = which;
-	g_demo.drawn = false;
+	g_demo.drawn = g_demo.up = false;
 	g_demo.alpha = 0;
 	if (which == SAVER_SHOWS_GAMES && !saver_next(a, now)) {
 		g_demo.can &= ~(1u << SAVER_SHOWS_GAMES);
@@ -664,6 +659,12 @@ unsigned saver_demo_step(app *a, int want, bool up, unsigned now)
 	/* The clock begins as it is shown, so what Zyper gets up to is seen from
 	 * its start; the others get their first picture ready before */
 	if (g_demo.of == SAVER_SHOWS_CLOCK && !up) return g_demo.can;
+	/* ...and what those say over it is said once it can be read */
+	if (up && !g_demo.up) {
+		if (g_demo.of == SAVER_SHOWS_ALBUM) album_saver_seen(now, now + DS_MS_DEMO_OPEN);
+		else if (g_demo.of == SAVER_SHOWS_GAMES) saver_show_seen(&g_sv.show, now, now + DS_MS_DEMO_OPEN);
+	}
+	g_demo.up = up;
 	due = demo_moves(a, now);
 	if (up && (due || !g_demo.drawn)) {
 		demo_draw(a, now);
@@ -714,6 +715,8 @@ void saver_demo_shot(app *a, int which)
 		album_saver_step(a, anim_now());
 	}
 	g_demo.alpha = g_shot_saver_alpha;
+	g_sv.show.tell.at = g_shot_saver_tell;
+	album_saver_pose(g_shot_saver_tell);
 	demo_draw(a, plat_now_ms());
 	g_sv.cover = NULL;
 }

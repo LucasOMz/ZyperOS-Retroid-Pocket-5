@@ -743,6 +743,8 @@ MOTION = [
     ("sheen",       480,  "turn",  "one light crossing a game's card with no art, once, as the cover row stops on it"),
     ("sweep",       1200, "turn",  "a bar whose end is not known (the card's check at the start with no estimate, a second card read or checked before the home has a game, 11.19): a quarter of it in accent-ink crossing the track, then back"),
     ("sharpen",     200,  "fade",  "a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it"),
+    ("hold-tell",   2500, "-",     "a screensaver's video or picture is whole, its card and the clock over it, before they go"),
+    ("tell",        400,  "out",   "...and going, the card down and the clock up, or coming in with the next one"),
     ("hold-show",   6000, "-",     "Album's slideshow: a picture stays this long before the next"),
     ("show-fade",   800,  "-",     "...and fades into it, linear"),
     ("hold-load",   500,  "-",     "a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19)"),

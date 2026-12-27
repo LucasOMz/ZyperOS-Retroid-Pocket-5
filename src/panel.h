@@ -760,6 +760,7 @@ extern heat_state g_heat;
 extern xfer_sess g_xs;
 extern int g_shot_saver;
 extern float g_shot_saver_alpha;
+extern float g_shot_saver_tell;
 extern const char *g_shot_saver_pic;
 int snap_name_cmp(const void *x, const void *y);
 const snap_names *snap_names_for(const char *roms, const char *folder, const char *sys_folder);

@@ -53,12 +53,29 @@ bool saver_low_battery(int pct, bool charging);
 #define SAVER_STILL_MS  8000u
 #define SAVER_LOAD_MS   4000u
 
+/* What is said over it (the card, the time, the keys) comes in with it, whole
+ * as it is, stays DS_MS_HOLD_TELL and goes the way it came, both ways in
+ * DS_MS_TELL; then it has the whole screen until the next one. Game Videos'
+ * and Album's are this one. */
+typedef struct {
+	bool     set;
+	unsigned whole;        /* when the video or the picture is whole */
+	float    at;           /* how far in it is as of the last step: 0 away, 1 in */
+	bool     moved;        /* ...and that step moved it: a frame is due */
+} saver_tell;
+
+/* Another one, whole at `whole` */
+void saver_tell_next(saver_tell *t, unsigned whole);
+/* On the clock */
+bool saver_tell_step(saver_tell *t, unsigned now_ms);
+
 typedef enum { SHOW_LOAD, SHOW_IN, SHOW_ON, SHOW_OUT } show_phase;
 
 typedef struct {
 	show_phase phase;
 	unsigned   t;          /* when the phase began */
 	unsigned   on_ms;      /* how long this clip is shown */
+	saver_tell tell;
 } saver_show;
 
 /* A clip is asked for: nothing is on screen until it is ready. */
@@ -69,7 +86,12 @@ void saver_show_begin(saver_show *s, unsigned now_ms, bool still);
  * ask for the next clip, once. */
 bool saver_show_step(saver_show *s, unsigned now_ms, bool ready, float *alpha);
 
-/* Whether a frame is wanted though no new picture came: a fade is moving. */
+/* It is looked at from now, with its first picture there: its time and what
+ * is said over it start again, whole at `whole` */
+void saver_show_seen(saver_show *s, unsigned now_ms, unsigned whole);
+
+/* Whether a frame is wanted though no new picture came: a fade is moving, or
+ * what is said over it. */
 bool saver_show_moving(const saver_show *s);
 
 /* ---- another had the screen ------------------------------------------------ */

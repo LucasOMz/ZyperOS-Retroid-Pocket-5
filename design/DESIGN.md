@@ -1030,6 +1030,8 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
 | **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate, a second card read or checked before the home has a game, 11.19): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
+| **hold-tell** | 2500 | - | a screensaver's video or picture is whole, its card and the clock over it, before they go |
+| **tell** | 400 | out | ...and going, the card down and the clock up, or coming in with the next one |
 | **hold-show** | 6000 | - | Album's slideshow: a picture stays this long before the next |
 | **show-fade** | 800 | - | ...and fades into it, linear |
 | **hold-load** | 500 | - | a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19) |
@@ -7445,8 +7447,22 @@ whose first picture does not come in 4 s is skipped. It is muted always,
 whatever Video Snaps' Sound says for the shelf: the snap is asked of the
 daemon the shelf's own snap uses (11.19), and a muted one opens no sound.
 
-Two boxes of pixel art on the clock's own cells (src/pixelbox.h), fading with
-the clip *(2026-12-22; slabs in the notice's shape until then)*: **surface**
+**What is said over it goes, and it has the whole screen** *(2026-12-23)*:
+the game's box with Zyper on it, the time and the keys come in as a clip
+fades up, whole as it is, the box up from under the screen's foot and the two
+at the top down from over it. They stay **hold-tell** (2.5 s), then go the way
+they came. Both ways take **tell** (400 ms, **out**, going it in reverse), and
+each goes as one picture, in whole pixels of the panel. The next clip has them
+again; one that loops does not. Album's pictures are the same, theirs in as
+the fade to them ends, and an Album of one picture says it once. They are one
+timing and one drawing for both (src/saver.h's `saver_tell`,
+src/saver_card.c), in MENU's and the tutorial's show of either too, where they
+come in as the picture has grown. START and every other button do the same
+while they are away. When there is a Reduce Motion setting they come and go in
+place. Host shot: `--saver-tell F`, how far in they are.
+
+Three boxes of pixel art on the clock's own cells (src/pixelbox.h)
+*(2026-12-22; slabs in the notice's shape until then)*: **surface**
 in a one-cell outline of the dark theme's **ink**, corners stepped in by two,
 a light row along the top, a shaded one along the foot, and a hard shadow a
 cell down and right. At the foot, eight cells from the left and the bottom,
@@ -7458,8 +7474,7 @@ most, in the game's own title (37, SemiBold). A system with no still has its
 words alone. **Zyper looks over the box** from behind it, at its right end:
 he stands there on the box's own cells with his head up, and the eleven
 cells of it that are over the box's top show, his ears, his eyes and his
-nose, his eyes shutting now and then. A new clip and he is
-down behind the box until it has faded in. A cover keeps clear of him as it
+nose, his eyes shutting now and then. He comes and goes with the box. A cover keeps clear of him as it
 does of the box, and a box too narrow to keep him clear of the console has
 no Zyper. *(My pick in the screensaver scenes lab, 2026-12-23.)* **Album's
 picture has the same box** (src/saver_card.c), in its slideshow too
@@ -7477,8 +7492,8 @@ handheld's own (11.9), and **Play** (the games shelf's word), over
 Lexend, as everywhere. At the top left, as tall as the keys' box, **the
 time** in pixel digits 11 cells high (`design/pixel/glyphs/time-*`, the
 clock's own shapes at two cells a stroke), 12-hour or 24-hour as **MENU >
-Clock** says, its colon beating once a second. It stays while one clip fades
-into the next, and is not there on a handheld whose clock was never set.
+Clock** says, its colon beating once a second. Album has it too. It is not there on a
+handheld whose clock was never set.
 
 **With no snap on the card** it shows the games' covers instead, one at a
 time, each for 8 s, the cover in its own shape at most a third larger than it
@@ -7486,7 +7501,8 @@ is, on the same ink, as large as it goes in the middle of the screen's
 width **without going under a box**, 12 clear of each (src/saver.h's
 `saver_art_place`: the band between the boxes, or the column between them
 when that is larger). A snap still plays over the whole screen, the boxes
-over it; only a cover keeps clear of them. *(2026-11-23: a tall cover ran
+over it; only a cover keeps clear of them, and it stays where it is and as
+large as it is as they go. *(2026-11-23: a tall cover ran
 under the keys' box; `check-saver-place` reads every frame's cover whole and
 every snap over the whole screen, three handhelds, eight languages, both
 themes.)* A game with no cover is not picked. With neither, **nothing**: it
@@ -12932,12 +12948,13 @@ that)*. A screenshot that does not come out at a whole number is made larger
 by the next one, pixel by pixel, and that is fitted, so its pixels keep their
 edges as Sharp keeps a game's. One stays **hold-show** (6 s) and fades into the next in
 **show-fade** (800 ms), round the list (src/albumshow.h). Its name and its
-system and day are in the screensaver's box at the lower left (11.37), going
-with the one and coming with the other. The next is read while one stays,
+system and day are in the screensaver's box at the lower left and the time at
+the top left, coming in with each picture and going after **hold-tell** (11.37). The next is read while one stays,
 and one that cannot be read is passed over. No slow zoom: pixel art flickers
 as it scales. Any button ends it, the volume and brightness keys aside, on
 the picture that was on. It holds Auto Off for its first 30 minutes, as a
-video that plays does; a still picture is one drawn frame.
+video that plays does; a still picture is one drawn frame, and one a second
+while the time is over it.
 
 **Its menu** (MENU on the page) has four rows under its name: **Play
 Slideshow**, dead with no picture in sight; **Sort By**,

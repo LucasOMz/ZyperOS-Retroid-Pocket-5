@@ -33,6 +33,11 @@ void album_saver_draw(app *a, unsigned now);
 /* The same picture with nothing presented, into the target that is set: the
  * tutorial's demo of it (src/saver_demo.h) */
 void album_saver_frame(unsigned now);
+/* The demo's picture has grown to be looked at, whole at `whole`: its time
+ * and its words start again */
+void album_saver_seen(unsigned now, unsigned whole);
+/* A shot of it: its words and the time `told` of the way in */
+void album_saver_pose(float told);
 /* Whether all it has are the launcher's own screens, none of them a
  * favorite: Take a Screenshot in the tutorial leaves one on every new card */
 bool album_saver_own_screens(void);

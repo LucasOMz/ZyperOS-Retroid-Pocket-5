@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../src/design.h"
 #include "../src/saver.h"
 
 static int failures;
@@ -75,6 +76,7 @@ int main(void)
 		t += SAVER_IN_MS;
 		saver_show_step(&s, t, true, &a);
 		CHECK(a == 1.0f && s.phase == SHOW_ON, "full, and shown");
+		saver_show_step(&s, t, true, &a);
 		CHECK(!saver_show_moving(&s), "no frame wanted for a still picture");
 		t += SAVER_VIDEO_MS - 1;
 		saver_show_step(&s, t, true, &a);
@@ -242,6 +244,45 @@ int main(void)
 		saver_beat_clear(&b);
 		CHECK(!saver_beat_lost(&b, 0xffffff00u + 900000), "lost at a fresh start's first pass");
 	}
+
+	/* What is said over it: in as it is whole, there for its time, away until
+	 * the next, nothing of it half out in between, and each step a frame */
+	for (int start = 0; start < 2; start++) {
+		const unsigned t0 = start ? 0xffffff00u : 5000;
+		const int whole = SAVER_IN_MS, away = whole + DS_MS_HOLD_TELL + DS_MS_TELL;
+		saver_show s = { 0 };
+		float a, was = 0;
+		int back = 0;
+
+		saver_show_begin(&s, t0, false);
+		saver_show_step(&s, t0, false, &a);
+		CHECK(s.tell.at == 0, "said over the black before it");
+		saver_show_step(&s, t0, true, &a);
+		for (int el = 0; el < (int)(SAVER_IN_MS + SAVER_VIDEO_MS); el += 8) {
+			saver_show_step(&s, t0 + (unsigned)el, true, &a);
+			CHECK(s.tell.moved == (s.tell.at != was), "at %d it moved with no frame", el);
+			CHECK(!s.tell.moved || saver_show_moving(&s), "at %d a step of it is not a frame", el);
+			if (el <= whole) CHECK(s.tell.at >= was, "at %d it goes back", el);
+			if (el > whole && el <= whole + DS_MS_HOLD_TELL) CHECK(s.tell.at == 1, "at %d it is not in: %f", el, (double)s.tell.at);
+			if (el > whole + DS_MS_HOLD_TELL) CHECK(s.tell.at <= was, "at %d it is on its way back", el);
+			if (el >= away) CHECK(s.tell.at == 0, "at %d it is still there: %f", el, (double)s.tell.at);
+			was = s.tell.at;
+			back += el >= away + 8 && s.tell.moved;
+		}
+		CHECK(!back, "it came %d times more on one clip", back);
+		CHECK(!saver_tell_step(&s.tell, t0 + 0x90000000u + (unsigned)whole) && s.tell.at == 0, "it comes again as the clock wraps");
+		saver_show_begin(&s, t0 + 90000, true);
+		saver_show_step(&s, t0 + 90000, true, &a);
+		saver_show_step(&s, t0 + 90000 + SAVER_IN_MS, true, &a);
+		CHECK(s.tell.at == 1, "the next one says nothing");
+		/* Looked at only now: said from its start */
+		saver_show_seen(&s, t0 + 96000, t0 + 96000 + DS_MS_DEMO_OPEN);
+		saver_show_step(&s, t0 + 96000 + DS_MS_DEMO_OPEN, true, &a);
+		CHECK(s.tell.at == 1 && s.t == t0 + 96000, "a demo says nothing as it is seen");
+	}
+	/* Album has time for all of it before its next picture */
+	CHECK(DS_MS_HOLD_SHOW >= DS_MS_HOLD_TELL + DS_MS_TELL + 2000, "a picture of Album's has the screen under two seconds");
+	CHECK(DS_MS_SHOW_FADE >= DS_MS_TELL, "a picture's words are in before it");
 
 	if (failures) {
 		printf("saver: %d failure(s)\n", failures);
