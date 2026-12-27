@@ -53,7 +53,14 @@ test_version "$VERSION" || die "$CARD is ZyperOS \"$VERSION\", no test card (-te
 # The pack is a whole one by the SDK's own check, and one of the three apps':
 # its manifest and icon are the ones here, byte for byte
 T=$(mktemp -d "${TMPDIR:-/tmp}/limit-test-card.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+DONE=
+on_exit() {
+	exit_rc=$?
+	rm -rf "$T"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "limit-test-card: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 sh "$ROOT/sdk/bin/zyper" check "$PACK" > "$T/said" 2>&1 || { cat "$T/said" >&2; die "$PACK does not pass zyper check. Nothing was written"; }
 UNSQ=${ZYPER_UNSQUASHFS:-$(command -v unsquashfs || true)}
 for d in /opt/homebrew/opt/squashfs/bin /usr/local/opt/squashfs/bin /usr/sbin /sbin /usr/local/sbin; do
@@ -89,3 +96,4 @@ put "$T/pack/icon.png" icon.png
 put "$T/allowed" allowed
 sync
 echo "limit-test-card: $NAME is in $D (ZyperOS $VERSION)"
+DONE=1
