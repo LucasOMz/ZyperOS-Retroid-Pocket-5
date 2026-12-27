@@ -58,6 +58,17 @@
 #                pce_fast with the SuperGrafx, which Beetle PCE Fast lacks.
 #                The commit ROCKNIX pins, the same source sha256. C++, its
 #                CHD reader libretro-common's own. Not patched, so no stamp.
+#   genesis_plus_gx  Genesis, Master System, Game Gear and SG-1000 (Genesis
+#                Plus GX), the commit the buildbot's build of 2026-11-16 was
+#                pinned at (b9c2316), for two fixes since the build before it:
+#                29ba0a8, the 68k's VRAM reads in Mode 4, and f726723, 68k
+#                delays on Z80 accesses to its bus reverted (Soldiers of
+#                Fortune's title screen, Animaniacs' intro).
+#                Patched: genesis_plus_gx-load-tiles.patch, the picture after
+#                a state is loaded in Game Gear and Mark III mode, one flat
+#                color without it, and genesis_plus_gx-version.patch, the
+#                version the buildbot's says, so the states it wrote load.
+#                mk/genesis_plus_gx-check.sh holds the build to its picture.
 #
 # A core's patches are mk/patches/<core>-*.patch, applied in name order to the
 # unpacked source; a core built with any gets its stamp (mk/core-stamp.sh), so
@@ -91,6 +102,7 @@ ONLY=" $* "
 # name | repository | commit | source sha256 | core sha256 | folder the
 # Makefile is in (. for the top) | make arguments
 CORES='
+genesis_plus_gx|libretro/Genesis-Plus-GX|b9c2316441978d4015ba30e9a95d9b0e6f8ee981|3b0bc557a33239fd8c1fad9faf4a509858e3ea6afe7711a35c3c3f4b24425d8e|ea6023c4f9050f92ba5c7f007449a9bf8e4d470d6b8631a6ce5034cca7ba89c7|.|-f Makefile.libretro
 mednafen_vb|libretro/beetle-vb-libretro|d5ae54c8e23b573a3b34e888b2d48a588027e92c|ccbed557d3f316c9123f81d1ca5357c5f12100bad6aea3326caefca2a1c08189|2c9234c534126af7d35a276773339079c335a8cf8f67df176e0d46442d4f550a|.|HAVE_OPENGL=0 HAVE_GLES=0 GIT_VERSION=d5ae54c
 vecx|libretro/libretro-vecx|dccff5402a16d1ea7c112095a8e42632bf149506|684808db7e9d3a81647e25e8a7e34df3e0f62ed317df578143055c6536d23a32|cc8dfcab7c79929414f46a2f067729f42d7fbe88ed079c4bf95dfedbedf3b0fa|.|HAS_GPU=0 GIT_VERSION=dccff54 -f Makefile.libretro
 gearcoleco|drhelius/Gearcoleco|063fa52151581b356f466905c74a79f9df8d19d7|00c6e98f504141961aec63bb26c3e8f21533b65f5c91eb489e8565d5856a8baa|4028827a2c9160fbbc5589badc3e4a1acd95dbe60b61a9802a410072b23b5699|platforms/libretro|GIT_VERSION=063fa52

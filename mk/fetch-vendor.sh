@@ -78,25 +78,23 @@ fetch_core() { # name sha256
 #   mednafen_pce_fast  Beetle PCE Fast v1.31.0.0 (no commit in the binary)
 #   mednafen_ngp       Beetle NeoPop v1.29.0.0 a50d5ac
 #
-# Snes9x 2010 and Genesis Plus GX were two more of them (7db129b and b7e79b3)
-# until 2026-11-16, when both moved to the buildbot's build of that day, each
-# file as its zip holds it, for fixes upstream had made since:
+# Snes9x 2010 was one more of them (7db129b) until 2026-11-16, when it moved to
+# the buildbot's build of that day, the file as its zip holds it, for a fix
+# upstream had made since:
 #
 #   snes9x2010       Snes9x 2010 1.52.4 fe690dd    a9a50ce: the NEON additive
 #                    colour math was not capped at the master brightness, so
 #                    fades went too bright (Axelay's sky band). This tree also
 #                    has a PPU render thread (snes9x_2010_threaded_ppu), off by
 #                    default; ZyperOS sets nothing, so it stays off.
-#   genesis_plus_gx  Genesis Plus GX v1.7.4 b9c2316   29ba0a8: the 68k's VRAM
-#                    reads in Mode 4 (Master System, Game Gear, SG-1000)
-#                    regressed; f726723: 68k delays on Z80 accesses to its
-#                    bus, reverted (Soldiers of Fortune's title screen,
-#                    Animaniacs' intro).
 #
-# Both write the same states the builds before them wrote: neither changed the
-# save side (Snes9x 2010's snapshot.c fields, Genesis Plus GX's state.c and
-# every *_context_save), so Diatom takes an old build's states for them
-# (STATE_TWINS in diatom/src/save.c).
+# It writes the same states the build before it wrote (its snapshot.c fields),
+# so Diatom takes an old build's states for it (STATE_READS in
+# diatom/src/save.c).
+#
+# genesis_plus_gx IS NOT FETCHED any more: mk/build-small-cores.sh builds the
+# commit the buildbot's was pinned at, with the repair of its state loading
+# (mk/patches/genesis_plus_gx-load-tiles.patch).
 fetch_core fceumm            94203b0be9c3a28acb32f2086415a01f20ab0e3b035a8fce5f079e64048d7123
 fetch_core snes9x2010        bdd5af86a9f7cc6191a929e2eb70625fc710aa918239f57dfd3dcd52857c1c55
 # mgba IS NOT FETCHED: it is built, like the other cores the comments below
@@ -117,7 +115,6 @@ fetch_core snes9x2010        bdd5af86a9f7cc6191a929e2eb70625fc710aa918239f57dfd3
 # the buildbot's file in a new cores release (mk/release-cores.sh). The
 # official binary will contain exactly the change we are carrying.
 # mk/build-mgba-bridge.sh says what to re-verify when swapping back.
-fetch_core genesis_plus_gx   88e03c9f590bbfbf70808c136922a3d4518f7d1df78dca8fe9b640fc2c48c70c
 # Unlike the other binaries, Beetle PCE Fast's carries no commit. Its source is
 # beetle-pce-fast-libretro bebe2b13a840fbfd45cb501f5cd0efe01bdb1735: built from
 # that commit with the buildbot's setup (Ubuntu 20.04, GCC
