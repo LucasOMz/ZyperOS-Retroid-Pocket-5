@@ -1221,6 +1221,39 @@ static void settings_stay(void)
 		db_each_prefix(db_lib(), "stayed.fav.GB\tYak", a_noted, &left);
 		CHECK(!left);
 	}
+
+	/* What a rename left under the old name is another device's to take off,
+	 * and what that one chooses there later is its own: a game that takes the
+	 * name does not take it away */
+	printf("...and what another device chose for the old name since then stays:\n");
+	put("Roms/Game Boy/Ibex.gb", "rom");
+	put("Roms/Game Boy/Plain.gb", "rom");
+	shared_rows("Ibex.gb");
+	CHECK(rename_game(&GB, "Ibex.gb", "Ibex Two", &why, &done) && !done.failed);
+	CHECK(shared_at("Ibex Two.gb", "Ibex.gb", true) && sync_lists(1797002000));
+	for (int on = 0; on < 2; on++) {
+		char word[200];
+
+		/* Its favorite by its own file, as Sync brings it; the other two as
+		 * syncgroups_merge writes and deletes them */
+		snprintf(word, sizeof word, "zyperos-lists\t1\nname\tThe other\nfav\tGB\tIbex.gb\t%d\t%d\n", on, 1797002001 + 2 * on);
+		put("lists/BBBBBBB.txt", word);
+		CHECK(sync_lists(1797002002 + 2 * on));
+		if (on) {
+			db_set_str(db_lib(), "cheats.GB.Ibex.gb", "0badf00d");
+			db_set_str(db_dev(), "core.GB.Ibex.gb", "gambatte");
+		} else {
+			db_del(db_lib(), "cheats.GB.Ibex.gb");
+			db_del(db_dev(), "core.GB.Ibex.gb");
+		}
+		fav_load();
+		CHECK(on ? fav_is("GB", "Ibex.gb") : none_on("Ibex.gb"));
+	}
+	CHECK(rename_game(&GB, "Plain.gb", "Ibex", &why, &done) && !done.failed);
+	fav_load();
+	CHECK(fav_is("GB", "Ibex.gb"));
+	CHECK(db_has(db_lib(), "cheats.GB.Ibex.gb"));
+	CHECK(db_has(db_dev(), "core.GB.Ibex.gb"));
 	g_sync = 0;
 }
 

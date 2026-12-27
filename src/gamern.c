@@ -1404,14 +1404,14 @@ static bool row_shared(const char *key, unsigned shared)
 	return (!strncmp(key, "cheats.", 7) || !strncmp(key, "core.", 5)) && (shared & GD_SYNC_CHEATS);
 }
 
-/* The mark beside a row that a rename leaves under the name before (GD_LEFT_ROW).
+/* The mark beside a row that a rename leaves under the name before (DB_LEFT_ROW).
  * It tells that row from one that another device's game of the name has, which
  * no rename here may take away */
 static bool stayed(db *d, const char *key)
 {
 	char k[LIB_PATH * 2 + 96];
 
-	snprintf(k, sizeof k, GD_LEFT_ROW "%s", key);
+	snprintf(k, sizeof k, DB_LEFT_ROW "%s", key);
 	return db_has(d, k);
 }
 
@@ -1419,7 +1419,7 @@ static void stayed_set(db *d, const char *key, bool on)
 {
 	char k[LIB_PATH * 2 + 96];
 
-	snprintf(k, sizeof k, GD_LEFT_ROW "%s", key);
+	snprintf(k, sizeof k, DB_LEFT_ROW "%s", key);
 	if (on) db_set_str(d, k, "1");
 	else if (db_has(d, k)) db_del(d, k);
 }
@@ -1653,11 +1653,11 @@ void gr_stayed_files(const char *tag, void (*fn)(const char *file, void *ctx), v
 	kept_ctx c = { tag, 0, fn, ctx };
 	char p[128];
 
-	c.skip = (size_t)snprintf(p, sizeof p, GD_LEFT_ROW "cheats.%s.", tag);
+	c.skip = (size_t)snprintf(p, sizeof p, DB_LEFT_ROW "cheats.%s.", tag);
 	db_each_prefix(db_lib(), p, kept_key, &c);
-	c.skip = (size_t)snprintf(p, sizeof p, GD_LEFT_ROW "fav.%s\t", tag);
+	c.skip = (size_t)snprintf(p, sizeof p, DB_LEFT_ROW "fav.%s\t", tag);
 	db_each_prefix(db_lib(), p, kept_key, &c);
-	c.skip = (size_t)snprintf(p, sizeof p, GD_LEFT_ROW "core.%s.", tag);
+	c.skip = (size_t)snprintf(p, sizeof p, DB_LEFT_ROW "core.%s.", tag);
 	db_each_prefix(db_dev(), p, kept_key, &c);
 }
 

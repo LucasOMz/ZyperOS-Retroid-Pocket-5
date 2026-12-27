@@ -62,7 +62,13 @@ bool db_has(db *d, const char *key);
 
 bool db_set_str(db *d, const char *key, const char *val);
 bool db_set_int(db *d, const char *key, int val);
+/* A row's mark (DB_LEFT_ROW) goes with it, in one step: a row of that name that
+ * comes later is another's */
 bool db_del(db *d, const char *key);
+/* Before a row's key: a rename on this device left that row there, for the
+ * others' game of that name (src/gamern.c). Of no group, so it is told to
+ * no other device */
+#define DB_LEFT_ROW "stayed."
 /* Every row this connection has written, deleted or changed since it
  * opened (sqlite3_total_changes): check-hover-sweep's proof that a list's
  * cursor wrote nothing. 0 for none. */

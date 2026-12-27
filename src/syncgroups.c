@@ -486,6 +486,11 @@ bool syncgroups_merge(db *dev, db *lib, unsigned mask, const char *dir, const ch
 
 		if (r->local) continue;
 		if (r->present && (!here || strcmp(cur.v[at].value, r->value))) {
+			char left[1024];
+
+			/* Another's choice now, and no more what a rename left there */
+			snprintf(left, sizeof left, DB_LEFT_ROW "%s", r->key);
+			if (here) db_del(to, left);
 			if (db_set_str(to, r->key, r->value)) res.changed[r->g]++;
 		} else if (!r->present && here) {
 			if (db_del(to, r->key)) res.changed[r->g]++;

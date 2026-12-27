@@ -195,7 +195,7 @@ void gr_bring_back(struct db *d, const char *why, const char *tag, const char *f
  * `tag`, the library's rows of `folder`. One may be told more than once */
 void gr_kept_files(const char *tag, const char *folder, void (*fn)(const char *file, void *ctx),
                    void *ctx);
-/* Every launch path of `tag` under which a rename left a row (GD_LEFT_ROW) */
+/* Every launch path of `tag` under which a rename left a row (DB_LEFT_ROW) */
 void gr_stayed_files(const char *tag, void (*fn)(const char *file, void *ctx), void *ctx);
 int gr_follow(const char *folder, const char *tag, const char *file, const char *name,
               const char *new_file, const char *new_name, unsigned shared);

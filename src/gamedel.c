@@ -937,9 +937,9 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 
 	if (db_game_del(db_lib(), folder, file)) n++;
 	/* What a rename left under this name is no rename's any more */
-	snprintf(key, sizeof key, GD_LEFT_ROW "cheats.%s.%s", tag, file);
+	snprintf(key, sizeof key, DB_LEFT_ROW "cheats.%s.%s", tag, file);
 	db_del(db_lib(), key);
-	snprintf(key, sizeof key, GD_LEFT_ROW "fav.%s\t%s", tag, file);
+	snprintf(key, sizeof key, DB_LEFT_ROW "fav.%s\t%s", tag, file);
 	db_del(db_lib(), key);
 	/* The game's own buttons and its D-pad as Stick go with it */
 	snprintf(key, sizeof key, "map.%s.%s", tag, file);

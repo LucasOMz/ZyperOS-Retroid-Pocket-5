@@ -573,6 +573,17 @@ static void check_groups(void)
 	CHECK(db_aside_back(la, "a move", "cheats.NDS.Moss Knight.nds", "cheats.NDS.Moss.nds"), "the game is found");
 	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
 	CHECK(!strcmp(v, "1"), "and the newer word stays, got %s", v);
+	/* A row that a rename left under the old name (DB_LEFT_ROW) is that
+	 * rename's until another handheld chooses something else there */
+	db_set_str(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds", "1");
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4600, NULL, 0, NULL, NULL, &r);
+	CHECK(db_has(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds"), "nothing new from the others, and the mark stays");
+	db_set_str(lb, "cheats.NDS.Moss Knight.nds", "2");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4700, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4800, NULL, 0, NULL, NULL, &r);
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "2"), "the Brick's newer cheats are taken, got %s", v);
+	CHECK(!db_has(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds"), "and they are the Brick's: the rename's mark is gone");
 
 	/* Accounts and networks, their own folder, with their group on on both */
 	{
