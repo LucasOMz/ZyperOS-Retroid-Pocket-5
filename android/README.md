@@ -45,6 +45,9 @@ page.
      partition table and boot partition's name say it is this handheld's
      ZyperOS card (the desktop's `plan_update`). The games partition and the
      table are never written.
+   - **Fix a dark screen**, an R36S's card that Update card can take: Update
+     card, with `zy_start=plain` written in `r36s-boot.txt` once whatever
+     the card had, as the desktop does.
    - **Erase and install:** the whole card. Never chosen by itself.
 4. **Board** (the R36S): the name printed on its board (the R36S Plus's and
    the R36H's among them), a clone board, or a panel by its name; its lines

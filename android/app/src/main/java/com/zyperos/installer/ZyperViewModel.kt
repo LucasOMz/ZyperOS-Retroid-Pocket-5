@@ -58,7 +58,10 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseDevice(id: String) = set { pages.setDevice(it, id) }
 
-    fun chooseAction(a: Action) = set { it.copy(action = a) }
+    fun chooseAction(a: Action) = set { it.copy(action = a, dark = false) }
+
+    /** Fix a dark screen: Update card, written with zy_start=plain */
+    fun chooseDark() = set { it.copy(action = Action.UPDATE, dark = true) }
 
     fun chooseBoard(id: String) = set { it.copy(board = id) }
 

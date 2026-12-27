@@ -250,7 +250,8 @@ class Pages(val data: InstallerData) {
         if (r?.card != null && s.device != null && updateBlocked(s, r) == null) Action.UPDATE else null
 
     /** Whether What to do offers Fix a dark screen: an R36S's card that Update card can take */
-    fun darkOffered(s: UiState, r: Reader?): Boolean = false
+    fun darkOffered(s: UiState, r: Reader?): Boolean =
+        handheld(s.device)?.boards == true && r?.card != null && updateBlocked(s, r) == null
 
     /** The boards to pick, for a handheld whose board is picked: the R36S's */
     fun boards(s: UiState): List<InstallerData.Board> =
@@ -410,14 +411,14 @@ class Pages(val data: InstallerData) {
 
     /** The handheld, chosen by hand: what to do is chosen again for it */
     fun setDevice(s: UiState, id: String): UiState =
-        s.copy(device = id, deviceByHand = true).let { it.copy(action = defaultAction(it, selected(it))) }
+        s.copy(device = id, deviceByHand = true).let { it.copy(action = defaultAction(it, selected(it)), dark = false) }
 
     /** A card chosen, or read: its handheld, unless one was chosen by hand; and what to do, again */
     fun cardChanged(s: UiState): UiState {
         val r = selected(s)
         val d = r?.card?.device
         val t = if (d != null && !s.deviceByHand) s.copy(device = d) else s
-        return t.copy(action = defaultAction(t, r), eraseFor = null, lost = null)
+        return t.copy(action = defaultAction(t, r), dark = false, eraseFor = null, lost = null)
     }
 
     /**
@@ -471,12 +472,16 @@ class Pages(val data: InstallerData) {
         return if (i > 0) go(s, f[i - 1]) else s
     }
 
+    /** The start line Fix a dark screen writes: the plain start */
+    private val DARK = R36sBoot.OwnLines("plain")
+
     /** What the write does, from the choices */
     fun plan(s: UiState): Plan? {
         val r = selected(s) ?: return null
         val c = r.card ?: return null
         val h = handheld(s.device) ?: return null
         val action = s.action ?: return null
+        val dark = s.dark && action == Action.UPDATE && darkOffered(s, r)
         val keeps = keepsBoard(s)
         val board = if (keeps) null else boardFor(s)
         val motor = motorFor(s)
@@ -487,7 +492,8 @@ class Pages(val data: InstallerData) {
             board = board?.takeIf { it.value() != null },
             keeps = keeps,
             keepLines = if (keeps) c.boardLines else null,
-            ownLines = if (action == Action.UPDATE) c.ownLines else null,
+            ownLines = if (dark) DARK else if (action == Action.UPDATE) c.ownLines else null,
+            dark = dark,
             keepBoard = keptRow(s),
             motor = motor,
             writes = if (motor) board?.withMotor(data.r36s.motor) else board?.takeIf { it.value() != null },
