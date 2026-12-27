@@ -1335,9 +1335,21 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			                  sel_w >= 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN, 0.0f, 1.0f,
 			                  lc.a / 255.0f);
 			if (rows[i].value) {
+				const int room = content_w - kw - fit_gap;
+
 				ui_fit_value(rows[i].value);
-				ui_fit_text(fm, rows[i].value, val, sizeof val, content_w - kw - fit_gap);
-				ui_text(a->r, fm, val, content_x + content_w, ty, 1, vc);
+				/* Too long for what the buttons leave, it slides, as a
+				 * value beside a label in words does: a port's four d-pad
+				 * keys are read whole (DESIGN.md 1) */
+				if (room > 0 && ui_text_width(fm, rows[i].value) > room &&
+				    menu_row_moves(rows[i], i == sel, visits_all)) {
+					menu_marquee(a->r, fm, rows[i].value,
+					             content_x + content_w - room, ty, room,
+					             mq_row_phase(i == sel, heading, n, sel), vc);
+				} else {
+					ui_fit_text(fm, rows[i].value, val, sizeof val, room);
+					ui_text(a->r, fm, val, content_x + content_w, ty, 1, vc);
+				}
 			}
 		} else if (two_col) {
 			char lbl[192], val[192];
