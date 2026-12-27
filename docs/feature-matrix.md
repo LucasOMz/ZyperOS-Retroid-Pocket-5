@@ -998,9 +998,10 @@ Yes where its image carries CRIU, which writes a running Java game to files and 
 ### Save states in ports
 
 - **GKD Pixel 2** (Not tried yet): it is built in, and each port waits until somebody has saved and loaded it on one. ([Board #80](https://zyperos.com/board/80))
-- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image has no part that saves a running port yet. ([Board #80](https://zyperos.com/board/80))
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): its image has no part that saves a running port yet. ([Board #80](https://zyperos.com/board/80))
 - **R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max** (Not tried yet): it is off until somebody has saved and loaded a port on one. ([Board #80](https://zyperos.com/board/80))
 - **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **TrimUI Smart Pro S** (Not built yet): the closed driver of its graphics chip does not let go of a port, so nothing can be saved. ([Board #80](https://zyperos.com/board/80))
 
 <details><summary>How the table knows</summary>
 
@@ -1012,7 +1013,7 @@ The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handhe
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
 - BatleXP G350: BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
-- TrimUI Smart Pro S: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
+- TrimUI Smart Pro S: the open driver (Panfrost with Mesa), and CRIU in its image; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 
 </details>
 
