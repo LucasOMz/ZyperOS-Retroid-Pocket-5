@@ -397,8 +397,9 @@ class Liar:
     method, the path and the body of each request"""
 
     def __init__(self, port, answer, kept='{"have":0,"done":false}', door=lambda p: p, breaks=False,
-                 refuses=0, name='Liar', lists=200):
+                 refuses=0, called='Liar', lists=200):
         liar = self
+        self.called = called
         self.answer, self.asked, self.asks, self.door = answer, [], 0, door
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -449,7 +450,7 @@ class Liar:
                 continue
             f = word.decode().split('\t')
             if f[1] == 'WHO':
-                self.udp.sendto(f'ZSHARE1\tHERE\t{name}'.encode(), who)
+                self.udp.sendto(f'ZSHARE1\tHERE\t{self.called}'.encode(), who)
             elif f[1] == 'OFFER':
                 self.udp.sendto(f'ZSHARE1\tOPEN\t{f[2]}\t{self.door(self.web.server_port)}'.encode(), who)
 
@@ -614,12 +615,6 @@ def plain_cases(base):
         put(a / name / 'x.txt', 10)
         got = refused(env, a, *paths(name))
         check(got == 'place', f"{name} at the card's top is the system's by its name, and is not sent: {got}")
-    # The player's, whose names only begin as the system's
-    own = ('zyperos notes.txt', 'ZyperOS saves/x.txt', 'TortOS 2/x.txt', 'Emulators 2/x.txt')
-    for name in own[1:]:
-        put(a / name, 10, seed=name)
-    got = refused(env, a, *paths(own[0], *(n.split('/')[0] for n in own[1:])))
-    check(got.startswith('not refused'), f"a file and folders of the player's whose names only begin as the system's are sent: {got}")
     # The good one first, with a name in it that only reading it shows: a
     # walk of it before the bad one is judged says that name
     got = refused(env, a, *paths('Odd', 'ZyperOS'))
@@ -636,6 +631,20 @@ def plain_cases(base):
     check(got == 'many', f'more than 48 items are refused before the offer: {got}')
     check(not any(l.startswith('stage\topening') for l in serve.all) and tree(b) == before,
           'and the other one never heard of any of them')
+
+    # The player's, whose names only begin as the system's: on a receiver of
+    # their own, which has the offer in hand from then on
+    own = ('zyperos notes.txt', 'ZyperOS saves/x.txt', 'TortOS 2/x.txt', 'Emulators 2/x.txt')
+
+    def named(a, b):
+        for name in own:
+            put(a / name, 10, seed=name)
+    _, _, serve_own, send_own = pair(base, 'own', [], paths(own[0], *(n.split('/')[0] for n in own[1:])), fill=named)
+    rows = items_of(asked(serve_own) or [])
+    check(sorted(rows) == sorted(n.split('/')[0] for n in own) and all(v[0] == 'new' for v in rows.values()),
+          f"a file and folders of the player's whose names only begin as the system's are sent: {rows}")
+    serve_own.stop()
+    send_own.stop()
 
     print('exactly as many files as an offer holds:')
     (crowd / '0000 of a great many files, each with a name long enough.txt').unlink()
@@ -1487,6 +1496,8 @@ def half_cases(base):
     def sent(serve, send):
         serve.say('take')
         end = send.until(lambda l, b: l and l.startswith('end\t'), 30)
+        # The receiver says what landed in a moment of its own
+        serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 10)
         return end and end[-1]
 
     print('a game of two files whose send stopped after the first:')
@@ -1832,7 +1843,7 @@ def liar_cases(base):
     liar.stop()
 
     print('a receiver of a name longer than its room, whose answer is no word of it:')
-    a, liar, send, end = lied_to(base, 'liarname', ['lumen'], lambda liar: 'maybe\n', name='あ' * 9)
+    a, liar, send, end = lied_to(base, 'liarname', ['lumen'], lambda liar: 'maybe\n', called='あ' * 9)
     check('near\t' + 'あ' * 7 + '\t127.0.0.1' in send.all, f"its name is cut at a whole character: {[l for l in send.all if l.startswith('near')]}")
     why = [l for l in send.all if l.startswith('why\t')]
     check(end == 'end\tfailed' and why == ['why\trefused'] and not liar.files(),
