@@ -79,6 +79,17 @@ def swap(path, a, b):
         f.write(s.replace(a, b))
 
 
+def relicense(path, name, more):
+    """One more license in the row of `name` alone: another FFmpeg's row may
+    have the same words"""
+    with open(path, encoding="utf-8") as f:
+        s = f.read()
+    s, n = re.subn(r"^(\| %s \| [^|]* \| [^|]*?) \|" % re.escape(name), lambda m: "%s, %s |" % (m[1], more), s, flags=re.M)
+    assert n == 1, (path, name, n)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(s)
+
+
 def proof(boards):
     """What this says of a copy with one thing changed"""
     br = os.path.join("plastron", "buildroot")
@@ -87,8 +98,7 @@ def proof(boards):
         "the option in a defconfig": lambda r: add(os.path.join(r, br, "configs/brick_defconfig"), "\nBR2_PACKAGE_FFMPEG_NONFREE=y\n"),
         "a package that selects it": lambda r: add(os.path.join(r, br, "package/zyperos/Config.in"), "\tselect BR2_PACKAGE_FFMPEG_GPL\n"),
         "configure's own word": lambda r: add(os.path.join(r, br, "external.mk"), "\nFFMPEG_CONF_OPTS += --enable-gpl --enable-libx264\n"),
-        "a list that says GPL": lambda r: swap(os.path.join(r, br, "board/px2/third-party-packages.md"), "| LGPL-2.1+, libjpeg license |",
-                                               "| LGPL-2.1+, libjpeg license, GPL-2.0+ |"),
+        "a list that says GPL": lambda r: relicense(os.path.join(r, br, "board/px2/third-party-packages.md"), "ffmpeg", "GPL-2.0+"),
         "a list with a second FFmpeg under the GPL": lambda r: add(os.path.join(r, br, "board/px2/third-party-packages.md"),
                                                                    "| ffmpeg-more | 1 | GPL-2.0+ | https://example.com |\n"),
         "a list with no FFmpeg": lambda r: swap(os.path.join(r, br, "board/px2/third-party-packages.md"), "| ffmpeg | ", "| other | "),
