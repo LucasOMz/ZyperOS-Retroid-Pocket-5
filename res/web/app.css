@@ -101,6 +101,7 @@
 	--t-launch: 190ms;
 	--t-fade-out: 200ms;
 	--t-hold-bar: 1500ms;
+	--t-secret-peek: 1000ms;
 	--t-hold-short: 1600ms;
 	--t-hold-long: 2200ms;
 	--t-hold-line: 600ms;

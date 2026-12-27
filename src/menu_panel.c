@@ -71,8 +71,6 @@ static void menu_pass_end(void *ctx, const SDL_Rect *panel, mm_pose pose) { pane
 /* X's glyph at a row's right (MENU_KEY_X): the keyboard's action keys' 40,
  * DESIGN.md 11.9, which sits in a menu row as a hint's sits in its legend */
 #define MENU_KEY_SIZE 40
-/* Between On/Off and Y's glyph after it (MENU_KEY_Y_ON, MENU_KEY_Y_OFF) */
-#define MENU_KEY_GAP 16
 /* A quiet row's keys (a MENU_KEYS_MARK value on a row that is not live) at
  * this much of their opacity: the glyphs as dimmed as its words, so the row
  * reads as one that cannot be chosen (the Hotkeys list's Home) */
@@ -119,9 +117,6 @@ int menu_value_w(TTF_Font *fm, const char *v)
 	if (menu_glyph_is(v)) return MENU_GLYPH_SIZE + MENU_GLYPH_GAP + ui_text_width(fm, menu_glyph_words(v));
 	if (v == MENU_KEY_X) return ui_button_width("X", MENU_KEY_SIZE);
 	if (ds_scale_is(v)) return DS_SCALE_MIN_W + ds_scale_num_w();
-	if (v == MENU_KEY_Y_ON || v == MENU_KEY_Y_OFF)
-		return ui_text_width(fm, T(v == MENU_KEY_Y_ON ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE)) + MENU_KEY_GAP
-		       + ui_button_width("Y", MENU_KEY_SIZE);
 	return v ? ui_text_width(fm, v) : 0;
 }
 
@@ -206,6 +201,7 @@ int    g_menu_header_h;
  * the panel being drawn is a copy (snap_draw), which the picture is told */
 void (*g_menu_side)(app *a, const menu_side *at);
 int    g_menu_side_w;
+int    g_menu_side_foot;  /* menu_style's side_foot, set around its draw */
 bool   g_menu_pin_foot;   /* menu_style's pin_foot, set around its draw */
 /* A page that takes the whole screen's width on a wide one (Developer
  * Tools' pages, src/devtools_page.h), set around its draw: the panel's
@@ -366,7 +362,7 @@ void tabs_turn(menu_tabs *t, int dir)
 /* menu_style's picture at the rows' left (g_menu_side), told where it is
  * and in which pass (menu_side) */
 static void menu_side_call(app *a, const SDL_Rect *panel, int content_x, int content_y,
-                           const menu_row *rows, int n, int sel, menu_side_stage stage)
+                           const menu_row *rows, int n, int sel, int rows_h, menu_side_stage stage)
 {
 	menu_side at;
 
@@ -378,6 +374,7 @@ static void menu_side_call(app *a, const SDL_Rect *panel, int content_x, int con
 	at.rows = rows;
 	at.n = n;
 	at.sel = sel;
+	at.rows_h = rows_h;
 	at.live = !g_snap_drawing;
 	at.tab_at = g_menu_tabs ? g_menu_tabs->at : -1;
 	at.tab_from = g_menu_tabs ? g_menu_tabs->from : -1;
@@ -502,6 +499,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	 * start `side_w` in from the content's left edge, the heading and its
 	 * rule do not */
 	const int side_w = g_menu_side ? g_menu_side_w : 0;
+	/* and the rows kept free under the list for it (side_foot) */
+	const int side_foot = g_menu_side ? g_menu_side_foot * row_h : 0;
 	int row_cx;
 
 	/* A rule's sentinel is no value: a list with a rule in it and no values,
@@ -566,8 +565,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		for (i = 0; i < n; i++) sum += ROW_H(rows[i]);
 		rows_h = sum;
 	}
-	if (content_off + rows_h + pad > MENU_AVAIL_H) {
-		int avail = MENU_AVAIL_H - content_off - pad;
+	if (content_off + rows_h + pad + side_foot > MENU_AVAIL_H) {
+		int avail = MENU_AVAIL_H - content_off - pad - side_foot;
 
 		if (sel >= 0) {
 			/* A FOOTER STAYS, where the menu asks (pin_foot). What an
@@ -884,7 +883,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		                              content_w, g_menu_header_h - pad / 2 });
 	/* the picture at the rows' left, before the rows and with nothing
 	 * clipped: in the pass that moves the panel, or at rest */
-	menu_side_call(a, &panel, content_x, content_y, rows, n, sel,
+	menu_side_call(a, &panel, content_x, content_y, rows, n, sel, list_h,
 	               posed ? MENU_SIDE_PASS : MENU_SIDE_REST);
 
 	/* THE HIGHLIGHT SLIDES. It used to be drawn inside the row loop at
@@ -1046,7 +1045,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	if (vis < n) {
 		SDL_Rect rc = { panel.x + UI_PANEL_BORDER, content_y,
 		                panel.w - UI_PANEL_BORDER * 2,
-		                foot_h ? list_h : panel.y + panel.h - pad - content_y };
+		                foot_h || side_foot ? list_h : panel.y + panel.h - pad - content_y };
 		float cover;
 
 		SDL_RenderSetClipRect(a->r, &rc);
@@ -1336,7 +1335,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			/* A value in words, for the host's check that it begins with a
 			 * capital (ui_fit_value): not a tick, a key or a scale */
 			if (rows[i].value && rows[i].value != MENU_TICK && rows[i].value != MENU_KEY_X &&
-			    rows[i].value != MENU_KEY_Y_ON && rows[i].value != MENU_KEY_Y_OFF && !row_is_scale(rows[i]))
+			    !row_is_scale(rows[i]))
 				ui_fit_value(rows[i].value);
 
 			/* WHICHEVER IS LONGER IS THE CONTENT, and the content is what
@@ -1382,17 +1381,6 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 				if (ds_scale_parse(rows[i].value, &sk, &sv, &sr))
 					ds_scale_draw(a->r, &(SDL_Rect){ scale_x, y, content_x + content_w - scale_x, ROW_H(rows[i]) },
 					              sk, sv, sr, sel_w >= 0.5f);
-			} else if (rows[i].value == MENU_KEY_Y_ON || rows[i].value == MENU_KEY_Y_OFF) {
-				/* Y's glyph at the right, as X's is, and the state before it */
-				int bw = ui_button_width("Y", MENU_KEY_SIZE);
-
-				ui_button(a->r, "Y", content_x + content_w - bw / 2,
-				          y + ROW_H(rows[i]) / 2, MENU_KEY_SIZE,
-				          sel_w >= 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
-				ui_text(a->r, fm, T(rows[i].value == MENU_KEY_Y_ON ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE),
-				        content_x + content_w - bw - MENU_KEY_GAP, ty, 1, vc);
-				ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, content_w - vw - gap);
-				ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 			} else if (rows[i].value == MENU_KEY_X) {
 				ui_button(a->r, "X", content_x + content_w - vw / 2,
 				          y + ROW_H(rows[i]) / 2, MENU_KEY_SIZE,
@@ -1555,7 +1543,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	if (posed) {
 		panel_pass_end(a, &panel, pose);
 		/* and a picture that holds still, over it at its place at rest */
-		menu_side_call(a, &panel, content_x, content_y, rows, n, sel, MENU_SIDE_OVER);
+		menu_side_call(a, &panel, content_x, content_y, rows, n, sel, list_h, MENU_SIDE_OVER);
 	}
 }
 

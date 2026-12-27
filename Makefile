@@ -7,7 +7,7 @@
 
 .PHONY: all clean native desk desk-brick desk-r36s desk-g350 handhelds px2-payload vendor boot system-art check yuvtarget \
         landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices check-devices-table building-doc \
-        installer-data preflight check-handhelds diatom-copies
+        installer-data preflight check-handhelds diatom-copies feature-matrix
 
 all: check
 
@@ -451,7 +451,7 @@ HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src
 build-native/hare-check: tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
-	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
+	      -DHARE_PORTS=0 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
 	      -o $@ tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
@@ -636,6 +636,26 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
 	      -o $@ tools/levels-check.c src/levels.c -lm
 
+# The toast's painter and its place (src/toast.c, src/toastplace.h): whole
+# cells at every panel's scale, every part inside the slab, the tones told
+# apart, clear of the level bar. Its drawings are design/pixel/color's.
+TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
+             tv camera card cable check sd s-ok s-no s-warn
+.PHONY: check-toast toast-art
+check-toast: build-native/toast-check
+	@./build-native/toast-check
+	@python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ | cmp - src/toastart_pixels.h || \
+	  { echo "check-toast: src/toastart_pixels.h is not design/pixel/color's: make toast-art"; exit 1; }
+
+toast-art:
+	python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ > src/toastart_pixels.h
+
+build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastplace.h src/osdbar.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/toast-check.c src/toast.c -lm
+
 build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
@@ -801,12 +821,12 @@ build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h sr
                             src/gamern.c src/gamern.h src/esmedia.c src/snaps.c \
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
                             src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
-                            src/atomic.c src/syncconfl.c src/resumesave.c $(I18N_SRC) FORCE
+                            src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
-	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/syncconfl.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
 # passes, and a core built before a patch changed, a core changed after its
@@ -815,6 +835,17 @@ build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h sr
 # payload's to hold, and release.sh's.
 check-core-stamp:
 	@sh tools/core-stamp-check.sh
+
+# The cores a handheld's payload gets (mk/vendor-cores.sh): vendor/cores/,
+# then the builds for its CPU, vendor/cores-<ZYDEV_CPU>/, over them. On a
+# scratch vendor/ of made-up cores.
+check-vendor-cores:
+	@sh tools/vendor-cores-check.sh
+
+# The PSP core's copy of Diatom's Vulkan calls, in its patch, is Diatom's
+# (tools/vk-calls-check.sh)
+check-vk-calls:
+	@sh tools/vk-calls-check.sh
 
 # Diatom's resident registry against the cores systems.cfg ships
 # (tools/core-room-check.sh: 1.0.5 had 34 for 32 slots)
@@ -986,14 +1017,14 @@ build-native/pkkeys-check: tools/pkkeys-check.c tools/pkkeys.c tools/pkkeys.h sr
                            src/boost.h src/osdbar.h src/design.h src/eqdsp.h \
                            tools/pkhot.c tools/pkhot.h diatom/src/chord.c diatom/src/chord.h \
                            tools/pkkbd.c tools/pkkbd.h tools/pkshot.c tools/pkshot.h src/p8draw.c src/p8draw.h \
-                           tools/pkvpad.c tools/pkvpad.h \
+                           tools/pkvpad.c tools/pkvpad.h tools/pkcopy.c tools/pkcopy.h src/portpad.h \
                            src/dmodefit.c src/dmodefit.h src/rumble.c src/rumble.h \
                            tools/pkfeel.c tools/pkfeel.h src/uisound.c src/uisound.h \
                            src/db.c src/db.h src/atomic.c src/menubutton.c src/menubutton.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Idiatom/src -Idiatom/include \
 	      -o $@ tools/pkkeys-check.c tools/pkkeys.c tools/pkhot.c diatom/src/chord.c tools/pkkbd.c \
-	      tools/pkshot.c tools/pkvpad.c src/p8draw.c src/dmodefit.c src/audioout.c src/rumble.c src/db.c \
+	      tools/pkshot.c tools/pkvpad.c tools/pkcopy.c src/p8draw.c src/dmodefit.c src/audioout.c src/rumble.c src/db.c \
 	      tools/pkfeel.c src/uisound.c src/atomic.c src/menukeys.c src/menubutton.c src/hotkeys.c $(I18N_SRC) -lsqlite3 -lz -lm
 
 # Which theme is on: MENU > Appearance's three settings, Auto's seven to seven
@@ -1060,8 +1091,9 @@ check-pico8-wget:
 # launcher) and the real launcher in desk mode's dummy window against a
 # stand-in daemon: the queue taken on back from PICO-8, the request and the
 # file written as a cart opens, the follower's next track and the boost's
-# gain it passes on from the equalizer's file (portkeys's), and SELECT in the
-# in-game menu over it opening Now Playing; PICO-8 quiet while MP4 plays
+# gain it passes on from the equalizer's file (portkeys's), SELECT in the
+# in-game menu over it opening Now Playing, and the Sleep Timer handed on
+# with the queue (due at the same moment, paused once); PICO-8 quiet while MP4 plays
 # (the equalizer's file's cut, as the launcher, the follower and the menu
 # write it, and the chain every port has, unchanged) and PICO-8 into a
 # USB-C DAC's chain only where it opens as PICO-8 opens it (--alsa-try,
@@ -1143,7 +1175,7 @@ check-p8fx-gl:
 	@python3 tools/p8fx-gl-check.py $(if $(P8FX_DOCKER),--docker)
 
 build-native/mp4hand-check: tools/mp4hand-check.c src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h \
-                            src/portmenu.h src/pico8.h FORCE
+                            src/mp4sleep.h src/portmenu.h src/pico8.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
 	      -o $@ tools/mp4hand-check.c src/mp4hand.c src/mp4queue.c -lm
@@ -1163,6 +1195,17 @@ check-pminstall: build-native/pminstall-check
 build-native/pminstall-check: tools/pminstall-check.c src/pminstall.c src/pminstall.h src/sysupdate.c src/sysupdate.h src/library.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/pminstall-check.c src/pminstall.c src/sysupdate.c $(I18N_SRC)
+
+# Why a port closed, by its part of the log (src/portwhy.c), on lines of real
+# runs; with file names, what it says of each
+check-portwhy: build-native/portwhy-check
+	@./build-native/portwhy-check
+
+build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h \
+                            src/portclosed.c src/portclosed.h src/confirmq.c src/confirmq.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c \
+	      src/portclosed.c src/confirmq.c $(I18N_SRC)
 
 # The PortMaster installer itself (res/portmaster/pm-install.py), on this
 # computer against a made-up release served from a folder: an install, a
@@ -1533,6 +1576,15 @@ build-native/startfail-check: tools/startfail-check.c src/startfail.c src/startf
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/startfail-check.c src/startfail.c $(I18N_SRC)
+
+# A game whose Vulkan start crashed draws with OpenGL ES until the next
+# version (src/vkstart.h). No SDL, no database.
+check-vkstart: build-native/vkstart-check
+	@./build-native/vkstart-check
+
+build-native/vkstart-check: tools/vkstart-check.c src/vkstart.c src/vkstart.h src/db.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/vkstart-check.c src/vkstart.c
 
 # The on-screen keyboard's d-pad: down from the grid onto the action row under
 # a column, up from an action key onto the column under its center, the wraps
@@ -2072,6 +2124,11 @@ check-accounts-redirect: native
 # compiler only, no device.
 check-start-soc:
 	@$(MAKE) --no-print-directory -C plastron start-soc-check
+
+# A stick held while the handheld starts gets its center when it is let go
+# (plastron's 9-px2-joypad-stick-center.patch). Host compiler only, no device.
+check-stick-center:
+	@CC="$(CC)" sh tools/stick-center-check.sh
 
 # When the Pixel 2's USB port may be a host (plastron's usbrole, its
 # src/rule.c): the nine plugs of a Mac traced on 2026-11-10 never host, and a
@@ -3111,7 +3168,7 @@ check-device-compile:
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
 			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
 			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
-			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
+			tools/pkshutter.c src/pcm_out.c tools/pkcopy.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
 			tools/pklayer.c tools/pklayer_sunxi.c src/profile.c; \
 	done; \
 	echo "  launcher: every src/*.c and src/ds/*.c as a device builds them (mk/cross.mk, no ZYPEROS_DESK),"; \
@@ -3180,7 +3237,7 @@ build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.
 
 # Developer Tools' list and pages drawn as each handheld draws them, in both
 # themes (tools/devtools-shot-check.py): nothing cut, the test's frame its
-# own, and MENU > About's row there with Developer Mode on and gone with it
+# own, and MENU > System's Developer Tools row there with Developer Mode on and gone with it
 # off. --keep DIR keeps the frames.
 check-devtools-shots:
 	@if pkg-config --exists sdl2 SDL2_ttf SDL2_image; then \
@@ -3786,6 +3843,19 @@ build-native/coreopts-page-check: tools/coreopts-page-check.c src/coreopt_defs.c
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/coreopts-page-check.c src/coreopt_defs.c src/atomic.c
 
+# Core Settings over a game whose Vulkan start crashed (src/vkstart.h): the
+# real page and a real settings store. SDL's headers only, nothing of it linked.
+check-coreopts-vulkan: build-native/coreopts-vulkan-check
+	@./build-native/coreopts-vulkan-check
+
+build-native/coreopts-vulkan-check: tools/coreopts-vulkan-check.c src/coreopts_page.c src/coreopts_page.h \
+                                    src/vkstart.c src/vkstart.h src/coreopts.c src/coreopt_defs.c src/db.c \
+                                    src/atomic.c src/i18n_ids.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' -O1 -g -Isrc \
+	      $(shell sdl2-config --cflags) -o $@ tools/coreopts-vulkan-check.c src/vkstart.c src/coreopts.c \
+	      src/coreopt_defs.c src/db.c src/atomic.c src/strength.c src/device/pixel2_coreopts.c -lsqlite3 -lpthread
+
 # The sticks' calibration (src/stickcal.h) on the R36S's stick reader
 # (src/device/rocknix_sticks.c): the gains from the reaches, the device
 # tree's from the joypad's of_node, and the measure's rules; and the shared
@@ -3938,11 +4008,11 @@ check-gamern: build-native/gamern-check
 
 build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/gamedel.c src/sheet.c src/gamedel.h \
                            src/esmedia.c src/esmedia.h src/library.c src/db.c src/favorites.c src/stats.c \
-                           src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/resumesave.c $(I18N_SRC) FORCE
+                           src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Dfsync=check_fsync \
 	      -o $@ tools/gamern-check.c src/gamern.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
-	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # A second card's games in the library as one with the system card's
 # (src/card2lib.h, DESIGN.md "A second card"): its tree read as it is, each
@@ -4264,7 +4334,7 @@ check-p2share: build-native/p2share-check
 
 build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -pthread \
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with
@@ -4755,6 +4825,12 @@ check-game-start: native
 .PHONY: check-core-takes
 check-core-takes: native
 	@python3 tools/core-takes-check.py
+
+# A game with a core of its own changes no shelf's core, a shelf coming or
+# going while it ran too (src/launch_screen.c core_lend, core_return)
+.PHONY: check-shelfcore
+check-shelfcore: native
+	@python3 tools/shelfcore-check.py
 
 # The song's name in the top bar slides when too long, and Now Playing's foot
 # is a row of hints (src/home.c, src/main.c)

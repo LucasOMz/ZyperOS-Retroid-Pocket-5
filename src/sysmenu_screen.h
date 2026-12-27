@@ -47,6 +47,8 @@ int sc_build(void *ctx, menu_row *rows, int max, const char **heading);
 /* MENU > System > Power Button's page as it opens: Turn On (where the power
  * chip has a time to set) and Turn Off */
 int power_page_rows(menu_row *rows, int max, const char **heading);
+/* The page itself: from MENU, and from What's New (src/whatsnew.c) */
+void power_page(app *a);
 void sc_side(app *a, const menu_side *at);
 void sc_look_choice(menu_choice *out);
 /* The page itself: from MENU > Display over the shelf (all NULL), and from
@@ -76,6 +78,10 @@ void zyperos_menu(app *a);
  * row (no radio and no phone's way out); the pages close while it is
  * pending, and the menu lands on the row. */
 bool sys_menu_to_account(bool ra);
+/* The same for any row of the tabbed MENU (sys_menu.h's pm_row), in its own
+ * tab: What's New sends the player to a thing that is a row and no page
+ * (DESIGN.md 11.94). */
+bool sys_menu_to_row(int row);
 bool sys_menu_account_pending(void);
 void sys_menu_account_clear(void);
 
