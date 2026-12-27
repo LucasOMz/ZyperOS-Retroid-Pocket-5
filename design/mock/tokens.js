@@ -348,6 +348,8 @@ window.ZYPER_TOKENS = {
     "album-slab-gap": 12,
     "album-strip": 56,
     "album-strip-on": 78,
+    "putdown-pic-w": 160,
+    "putdown-pic-gap": 72,
     "rec-key-gap": 10,
     "album-cloud": 30,
     "immich-lines-y": 290,

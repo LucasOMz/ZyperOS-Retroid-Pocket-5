@@ -326,10 +326,10 @@ typedef struct {
 	char   cap[48];
 } pp_step;
 
-#define PIC_W      160      /* a small screen, and its caption under it */
-#define PIC_H      120
+#define PIC_W      DS_PUTDOWN_PIC_W    /* a small screen, 4:3, and its caption under it */
+#define PIC_H      (PIC_W * 3 / 4)
 #define PIC_CAP    14
-#define PIC_GAP    72       /* the most between two, the dots in it */
+#define PIC_GAP    DS_PUTDOWN_PIC_GAP  /* the most between two, the dots in it */
 #define PIC_FOOT   12       /* over the rows */
 #define PIC_STEPS  4
 #define DOT        8

@@ -521,6 +521,9 @@ LAYOUT = [
     ("album-slab-gap",  12,  "...between its two lines"),
     ("album-strip",     56,  "...a picture in the strip, a square"),
     ("album-strip-on",  78,  "...the one on the screen"),
+    # When You Put It Down's line of pictures (DESIGN.md 11.37; src/putdown_page.c)
+    ("putdown-pic-w",   160, "When You Put It Down: a small screen in its line of pictures, 4:3, its caption under it"),
+    ("putdown-pic-gap", 72,  "...the most between two, the dots in it"),
     # The words of a recording's pill (DESIGN.md 11.61; src/record.c)
     ("rec-key-gap",     10,  "a recording's pill: its words to the keys in them"),
     ("album-cloud",     30,  "Album: the cloud on a picture that waits for its backup, at its upper right, and before the words about the backup"),
