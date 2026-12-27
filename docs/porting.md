@@ -225,7 +225,10 @@ RK3326 images do: `zyperos/ports-lib32.config` among the flavor's
 `board/zyperos/ports-libs-armhf.txt` lists them. A port may bring an old C++
 library, which then holds for everything in its process, so the image's
 graphics driver must not need the system's: plastron's Mesa has its own
-inside, and `scripts/ports-own-cxx.py` holds each built image to it.
+inside, and `scripts/ports-own-cxx.py` holds each built image to it. Where
+the GPU driver exists as 64-bit only, as on the TrimUI handhelds, the
+fragment is `zyperos/ports-lib32gl.config`: the same libraries, with `gl32/`
+in the place of Mesa.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
@@ -1079,7 +1082,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.
 - **PortMaster ports.** Add `DEV_HELPER_PORTS` and `DEV_HELPER_PORTKEYS` in its build; `tools/pkdev_<backend>.c`; `HAS_PORTS` and the rest in `sd/<id>/device.sh`. Check: `make check-portkernel`, `make check-portlibs`, `make check-pkkeys`. Say it in [the guide](guide.md#portmaster).
 - **Rumble in ports.** Add the motor on its pad's driver (`has_rumble`), or a pad for ports that has it. Check: `make check-rumble`. Say it in [the guide](guide.md#rumble).
-- **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
+- **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor where its GPU's driver has a 32-bit build, `zyperos/ports-lib32gl.config` where it has none. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **PICO-8 Shader and Border.** Add `DEV_HELPER_P8FX` in its build. Check: `make check-p8fx`, `make check-gpu-upright`. Say it in [the guide](guide.md#pico-8).
 - **Screen recording.** Add `rec_systems`, each system in it measured on one.

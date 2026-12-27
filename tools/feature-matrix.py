@@ -1813,7 +1813,8 @@ ROWS = [
     row("Games and ports", "32-bit ports",
         "Yes where its image carries the 32-bit libraries (`lib32`)",
         ports32, ["pkg:LIB32"],
-        add="`zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build",
+        add="`zyperos/ports-lib32.config` in its flavor where its GPU's driver has a 32-bit build, "
+            "`zyperos/ports-lib32gl.config` where it has none",
         check="`make check-portlibs`", guide="portmaster"),
     row("Games and ports", "Desktop OpenGL for ports",
         "Yes where it runs ports and its image carries libglvnd, which gives a port Mesa's desktop OpenGL",
@@ -1984,6 +1985,7 @@ FACTS = {
     "DEV_HELPER_SPPAD": "the Smart Pro's pad reader, in its system: its controls, not a feature",
 }
 PLUMBING = {
+    "gl32": "OpenGL ES for the 32-bit libraries where the GPU driver is 64-bit only (`lib32`'s row)",
     "7zip": "7-Zip, which the port stores unpack with",
     "brick-kmods": "the A133 images' kernel modules (the pad, the GPU, the Wi-Fi driver)",
     "brick-rootswitch": "the A133 images' first program, which finds the root",

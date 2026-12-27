@@ -256,7 +256,10 @@ g350 | Rumble in ports | untried | it rumbles in games, and nobody has said yet 
 rgb20s | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-rgb20s.dts`
 r46h | Rumble in ports | untried | nobody has felt it yet, and some units may have no motor
 r36ultrax | Rumble in ports | unbuilt | its board has a line for a motor, and ZyperOS does not drive it yet | board/272
-* | 32-bit ports | unbuilt | the driver of its graphics chip is its maker's, for 64-bit programs alone | board/81
+brick | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
+brickpro | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
+smartpro | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
+smartpros | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
 rg35xxsp | 32-bit ports | unbuilt | it runs no ports yet | board/117
 * | Desktop OpenGL for ports | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
 rg35xxsp | Desktop OpenGL for ports | unbuilt | it runs no ports yet | board/117

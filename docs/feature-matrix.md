@@ -108,7 +108,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Search page and All Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | PortMaster ports | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Rumble in ports | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | No (hardware) | Not tried yet | Not built yet | Not built yet | Not built yet |
-| 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
+| 32-bit ports | Yes | Not tried yet | Not tried yet | Yes | Not built yet | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Screen recording | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
@@ -391,7 +391,7 @@ Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns
 Yes where its image carries usbdrive (the "has" line's `usbdrive`) and its start script runs it (`HAS_USBDRIVE` in `sd/<image>/device.sh`).
 
 - Anbernic RG35XX SP: the board's own USB facts (`usbdrive.h`) are missing; its image carries usbdrive and its start script leaves it off (`sd/rg35xxsp/device.sh`, `HAS_USBDRIVE=0`: Flash Drive: its OTG port as a USB device is untried)
-- TrimUI Smart Pro S: the board's own USB facts (`usbdrive.h`) are missing; its image does not carry usbdrive: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_USBDRIVE`
+- TrimUI Smart Pro S: the board's own USB facts (`usbdrive.h`) are missing; its image does not carry usbdrive: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_USBDRIVE`
 - R36S Plus: `usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)
 
 </details>
@@ -630,10 +630,10 @@ Yes where the profile's `gpu_frames` is true.
 
 Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws with OpenGL ES everywhere else, and there too when Vulkan does not start.
 
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
-- TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 - Anbernic RG35XX SP: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
-- TrimUI Smart Pro S: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro S: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 
 </details>
 
@@ -1007,17 +1007,15 @@ Yes where it runs ports, the profile's `rumble` is true and its pad's driver has
 
 ### 32-bit ports
 
-- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): the driver of its graphics chip is its maker's, for 64-bit programs alone. ([Board #81](https://zyperos.com/board/81))
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): nobody has said yet how a 32-bit port runs on it. ([Board #81](https://zyperos.com/board/81))
 - **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
 
 <details><summary>How the table knows</summary>
 
 Yes where its image carries the 32-bit libraries (`lib32`).
 
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIB32`
-- TrimUI Smart Pro: its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIB32`
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro: its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/`
 - Anbernic RG35XX SP: its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_LIB32`
-- TrimUI Smart Pro S: its image does not carry the 32-bit libraries: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIB32`
 
 </details>
 
@@ -1030,10 +1028,10 @@ Yes where its image carries the 32-bit libraries (`lib32`).
 
 Yes where it runs ports and its image carries libglvnd, which gives a port Mesa's desktop OpenGL.
 
-- TrimUI Brick, TrimUI Brick Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`
-- TrimUI Smart Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_LIBGLVND`
+- TrimUI Smart Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_LIBGLVND`
 - Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
-- TrimUI Smart Pro S: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`
+- TrimUI Smart Pro S: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`) sets `BR2_PACKAGE_LIBGLVND`
 
 </details>
 
