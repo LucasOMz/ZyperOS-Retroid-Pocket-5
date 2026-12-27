@@ -1436,6 +1436,16 @@ static void shields_and_parts(void)
 	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[3]);
 	CHECK(pm_moved(go, 2) == 2 && !strcmp(g_kept[0], b[5]) && !strcmp(g_kept[1], b[4]),
 	      "a shield AFTER its folder's pair shields nothing, as the order is the caller's: %s", g_kept[0]);
+	/* A shield for a thing that is nowhere (it left its folder to a place
+	 * nobody knows): nothing is at its place, and it holds all the same */
+	snprintf(b[6], 1200, "%s/Music/Home/lost.mp3", card);
+	snprintf(b[7], 1200, "%s/Music/Away/lost.mp3", card);
+	go[0] = (pm_pair){ b[6], b[6] };
+	go[1] = (pm_pair){ b[1], b[2] };
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[6]);
+	snprintf(g_kept[1], sizeof g_kept[1], "%s", b[3]);
+	CHECK(access(b[6], F_OK) != 0 && pm_moved(go, 2) == 2 && !strcmp(g_kept[0], b[6]) && !strcmp(g_kept[1], b[4]),
+	      "a shield whose own place is empty was left out, and its folder's pair carried it: %s", g_kept[0]);
 	/* A go of shields alone: nobody is told, nothing is written down */
 	go[0] = (pm_pair){ b[0], b[0] };
 	asked = g_asked;
@@ -1475,6 +1485,25 @@ static void shields_and_parts(void)
 	CHECK(pm_say_one() == 1 && !strcmp(g_kept[0], b[1]) && !strcmp(g_kept[1], b[2]), "the first call did not say the first part alone");
 	CHECK(pm_say_one() == 0 && !strcmp(g_kept[1], b[3]) && access(g_hook_note, F_OK) != 0, "the second call did not say the second part and end the note");
 	CHECK(pm_say_one() == 0, "a call with nothing written down did something");
+	/* A listener that cannot write: the go stays, and a call that could
+	 * tell nobody says so, so no caller asks for ever */
+	snprintf(g_kept[0], sizeof g_kept[0], "%s", b[0]);
+	g_refuse_all = true;
+	CHECK(pm_moved_parts(part, 1, ids, 1, hook, (void *)ids[0]) == 1 && pm_say_one() == 1 && pm_owed() == 1,
+	      "a go that one listener cannot take is not kept for it after the first call");
+	asked = g_asked;
+	CHECK(pm_say_one() == 1 && g_asked == asked + 1, "the go was not asked of the listener that is owed it once more");
+	g_lost = false;
+	{
+		/* Held in the pass that asks it; with the listener not asked at all
+		 * (its turn does not come: an earlier go is owed to it) nobody is told */
+		pm_part two[2] = { part[0], part[1] };
+
+		snprintf(g_kept[1], sizeof g_kept[1], "%s", b[2]);
+		CHECK(pm_moved_parts(two + 1, 1, ids, 1, hook, (void *)ids[0]) == 1 && pm_owed() == 2, "a second go behind the kept one was not written down");
+	}
+	g_refuse_all = false;
+	CHECK(pm_say_one() == 1 && pm_say_one() == 0 && !strcmp(g_kept[0], b[1]) && !strcmp(g_kept[1], b[3]), "the listener that can write again did not take the two goes, a call each");
 
 	/* The caller's list could not be taken away: the id stays in the note
 	 * with no go of its own, the goes are said all the same, and nothing

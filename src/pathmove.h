@@ -30,7 +30,9 @@
  * pair does not carry what is kept for it to a place it never had. pm_path
  * answers the path itself for it. A shield moves nothing by itself: a go
  * of shields alone is said to nobody and not written down, and a shield is
- * no "end where another pair begins" for a go's being plain. The order is
+ * no "end where another pair begins" for a go's being plain. It says
+ * nothing of the card either: the thing may be at no place that anybody
+ * knows, so a shield is never left out for a place that is empty. The order is
  * the caller's and is kept: a shield that stands AFTER its folder's pair
  * shields nothing, as a file's own pair after its folder's moves nothing.
  * Only a go the card already has (pm_moved, pm_moved_parts) can hold one;
@@ -185,9 +187,16 @@ int pm_owed(void);
 typedef struct { const pm_pair *p; int n; } pm_part;
 int pm_moved_parts(const pm_part *part, int nparts, const char *const *id, int nid, bool (*noted)(void *ctx), void *ctx);
 /* The first go that is written down and has a listener to tell, said; how
- * many goes are written down after it. No start is counted by it. */
+ * many goes are written down after it. No start is counted by it. -1 where
+ * goes are written down and this call could tell NOBODY of them: each is
+ * owed to a listener that cannot write its store now. The caller stops
+ * there, since a call more changes nothing, and leaves the rest to the
+ * next start (pm_recover), which is what the note is for. */
 int pm_say_one(void);
-/* Whether the note keeps `id`; and `id` taken out of it, NULL for every one */
+/* Whether the note keeps `id`; and `id` taken out of it, NULL for every
+ * one. A caller that finds one of its ids in the note and has no list for
+ * it any more takes the id out: nothing else does, and the note has room
+ * for PM_IDS of them. */
 bool pm_note_has(const char *id);
 void pm_note_forget(const char *id);
 

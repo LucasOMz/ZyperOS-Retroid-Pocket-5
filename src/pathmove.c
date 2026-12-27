@@ -553,9 +553,6 @@ static bool go_plain(const pm_pair *p, int n)
 	return plain;
 }
 
-/* pm_say_one's word to note_say: one go, then back */
-static bool g_one;
-
 /* The goes of `m` said, each to the listeners it is owed to, in order. A
  * listener that cannot write a go is told no later go (`held`): it takes
  * them in their order at a later time. What a go's listeners took is
@@ -563,8 +560,11 @@ static bool g_one;
  * or a chain in it, after each listener, since that go said twice is not
  * said once. A pass ends where the note cannot be written: what is not
  * written down as taken must not be followed by a later go. `start` is the
- * launcher's start, which counts for a listener whose store is lost. */
-static void note_say(pm_note *m, bool start)
+ * launcher's start, which counts for a listener whose store is lost. `one`
+ * is pm_say_one's: the pass ends after the first go that had a listener to
+ * tell. *told (NULL for nobody's question): whether any listener was asked
+ * at all. */
+static void note_say(pm_note *m, bool start, bool one, bool *told)
 {
 	bool held[PM_LISTENERS] = { false };
 	int g, i;
@@ -602,6 +602,7 @@ static void note_say(pm_note *m, bool start)
 
 			if (held[i] || !go_owed(go, g_l[i]->name)) continue;
 			asked = true;
+			if (told) *told = true;
 			took = go->kind == GO_GONE ? !g_l[i]->removed || g_l[i]->removed(gone, n) : g_l[i]->moved(p, n);
 			if (!took) {
 				fprintf(stderr, "paths: %s could not be written for %s and %d more\n", g_l[i]->name, p[0].from, n - 1);
@@ -642,12 +643,11 @@ static void note_say(pm_note *m, bool start)
 		}
 		if (changed && !note_write(m)) return;
 		if (cut()) return;
-		/* pm_say_one: the first go that had a listener to tell, and no more */
-		if (g_one && asked) return;
+		if (one && asked) return;
 	}
 }
 
-static bool recover_(bool start)
+static bool recover_how(bool start, bool one, bool *told)
 {
 	pm_note m;
 	bool none;
@@ -668,10 +668,15 @@ static bool recover_(bool start)
 	 * of it is said: a part of it written back would lose the rest */
 	if (m.bad) { note_free(&m); return false; }
 	if (start) fprintf(stderr, "paths: %d go%s not finished, %s first\n", m.ngo, m.ngo == 1 ? "" : "es", m.from[m.go[0].first]);
-	note_say(&m, start);
+	note_say(&m, start, one, told);
 	none = !m.ngo;
 	note_free(&m);
 	return none;
+}
+
+static bool recover_(bool start)
+{
+	return recover_how(start, false, NULL);
 }
 
 int pm_owed(void)
@@ -703,7 +708,7 @@ static bool go_noted(go_kind kind, const char *const *from, const char *const *t
 		if (kind != GO_GONE || g_l[i]->removed) noted = go_owes(&m.go[m.ngo - 1], g_l[i]->name);
 	for (i = 0; i < k && noted; i++) noted = note_pair(&m, from[i], to[i]);
 	if (noted) noted = note_write(&m);
-	if (noted && !cut()) note_say(&m, false);
+	if (noted && !cut()) note_say(&m, false, false, NULL);
 	note_free(&m);
 	return noted;
 }
@@ -745,8 +750,11 @@ static int moved_(const pm_pair *p, int n)
 		if (!pair_ok(&p[i])) return -1;
 	if (!(q = calloc((size_t)n, sizeof *q)) || !(from = calloc((size_t)n * 2, sizeof *from))) { free(q); return -1; }
 	to = from + n;
+	/* A shield says nothing of the card (the thing may be at no place that
+	 * anybody knows), so it is never left out: left out, its folder's pair
+	 * would carry what is kept for it */
 	for (i = 0; i < n; i++)
-		if (there(p[i].to)) { q[k] = p[i]; from[k] = p[i].from; to[k++] = p[i].to; moves += !shield(&p[i]); }
+		if (shield(&p[i]) || there(p[i].to)) { q[k] = p[i]; from[k] = p[i].from; to[k++] = p[i].to; moves += !shield(&p[i]); }
 	/* A go of shields alone moves nothing: said to nobody, and not written down */
 	if (k && moves && !go_noted(GO_TOLD, from, to, k) && !cut_now()) say_unnoted(GO_TOLD, q, from, k);
 	free(from);
@@ -808,12 +816,12 @@ static int parts_(const pm_part *part, int nparts, const char *const *id, int ni
 		int moves = 0, here = 0;
 
 		for (i = 0; i < part[g].n; i++)
-			if (there(part[g].p[i].to)) { here++; moves += !shield(&part[g].p[i]); }
+			if (shield(&part[g].p[i]) || there(part[g].p[i].to)) { here++; moves += !shield(&part[g].p[i]); }
 		if (!moves) continue;
 		ok = m.n + here <= PM_NOTE_MAX && note_go(&m, GO_TOLD, 0);
 		for (i = 0; i < g_nl && ok; i++) ok = go_owes(&m.go[m.ngo - 1], g_l[i]->name);
 		for (i = 0; i < part[g].n && ok; i++)
-			if (there(part[g].p[i].to)) ok = note_pair(&m, part[g].p[i].from, part[g].p[i].to);
+			if (shield(&part[g].p[i]) || there(part[g].p[i].to)) ok = note_pair(&m, part[g].p[i].from, part[g].p[i].to);
 		k += here;
 		goes++;
 	}
@@ -831,7 +839,11 @@ static int parts_(const pm_part *part, int nparts, const char *const *id, int ni
 			int n = 0, moves = 0;
 
 			for (i = 0; from && i < part[g].n; i++)
-				if (there(part[g].p[i].to)) { q[n] = part[g].p[i]; from[n++] = part[g].p[i].from; moves += !shield(&part[g].p[i]); }
+				if (shield(&part[g].p[i]) || there(part[g].p[i].to)) {
+					q[n] = part[g].p[i];
+					from[n++] = part[g].p[i].from;
+					moves += !shield(&part[g].p[i]);
+				}
 			if (moves) say_unnoted(GO_TOLD, q, from, n);
 			free(from);
 			free(q);
@@ -911,7 +923,11 @@ static int move_(const pm_pair *p, int n)
 			 * stays where a caller keeps ids in it */
 			note_read(&m);
 			while (m.ngo) note_drop(&m, m.ngo - 1);
-			if (m.bad || !note_write(&m)) unlink(g_note);
+			/* Where it cannot be written the note stays as it is, with the
+			 * go in it: the next call or start settles that by where the
+			 * folder is (it is there, and a folder's own move said twice
+			 * changes nothing), and a caller's ids are not lost */
+			if (!m.bad) note_write(&m);
 			note_free(&m);
 			free(q);
 			return k;
@@ -998,14 +1014,19 @@ int pm_moved_parts(const pm_part *part, int nparts, const char *const *id, int n
 
 int pm_say_one(void)
 {
+	bool told = false;
+	int left;
+
 #ifdef PATHMOVE_CHECK
 	g_step = 0;
 #endif
-	g_one = true;
-	recover_(false);
-	g_one = false;
+	recover_how(false, true, &told);
 	roots_close();
-	return pm_owed();
+	left = pm_owed();
+	/* Goes are written down and this call could tell nobody of them: each
+	 * is owed to a listener that cannot write now. Calling again changes
+	 * nothing; the next start asks again. */
+	return left && !told ? -1 : left;
 }
 
 bool pm_note_has(const char *id)
