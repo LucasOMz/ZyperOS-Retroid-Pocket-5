@@ -266,9 +266,13 @@ system, or one custom color for all.)*
   a look of its own: `look_id` counts it, so a card drawn in another folder
   color is drawn again.
 - **Square** takes every radius under a pill's to 0: panels, the focus fill,
-  keys, chips, Highlight's ring. A pill stays a pill (the bar, a button
-  glyph, the bar under a tab, Highlight's bar), a circle a circle, and covers
-  keep their own corners.
+  keys, chips, Highlight's ring. The volume and brightness bar is square with
+  it wherever it is drawn: the keys' pill (11.6) on the shelf, over a game
+  and over a port, with the holds that fill the same pill, and the two levels
+  of Quick Settings (11.99); the game's reader has it from the theme file's
+  last line (themefile.h). Any other pill stays a pill (a button glyph, the
+  bar under a tab, Highlight's bar), a circle a circle, and covers keep their
+  own corners.
 - **Highlight** (src/ds/focus.h; my picks in the focus lab, 2026-11-19: the
   player picks the mark in the theme settings, none, a bar, a border or
   more; and the grid's focus made more polished, down to the details) marks the item in focus on the home (Spotlight,
@@ -2434,7 +2438,7 @@ file changes the bar over a port only then.
 
 **Pixel art.** The pill is a grid of cells, a cell a whole number of the
 panel's pixels (3 units, so 3 pixels at 1024 x 768 and 2 at 640 x 480): its
-ends are stepped, its segments square, and its marks are sprites of
+ends are stepped (square with Corners: Square, 3.5), its segments square, and its marks are sprites of
 `design/pixel/marks` (`sun-0` to `sun-2`, `speaker-0` to `speaker-3`,
 `speaker-off`, and the holds' own), one flat color a cell, nothing
 antialiased. Quick Settings' two levels (11.99) are this pill's own drawing

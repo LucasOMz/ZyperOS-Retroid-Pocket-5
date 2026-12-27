@@ -1436,6 +1436,7 @@ void look_bar_colors(void)
 
 	for (t = 0; t < DS_THEMES; t++)
 		osdbar_colors(t, look_is_default(look_now()) ? NULL : theme_at(t));
+	osdbar_square(look_square());
 }
 
 /* The look and Auto's hours as the database keeps them (src/look.h,

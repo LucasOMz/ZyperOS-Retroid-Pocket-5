@@ -70,6 +70,7 @@
 #include "port_cpufreq.h"
 #include "speakerquiet.h"
 #include "sunxisign.h"
+#include "bar_theme.h"
 #include "themefile.h"
 #include "usbpad.h"
 
@@ -718,7 +719,7 @@ static void osd_show(int kind, int level, int max)
 	 * theme is the launcher's, in a file, read again on every press, so a
 	 * change while the bar is up shows on the next one. */
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 	uint64_t now = diatom_port_now_us();
 	float a, rise;
 
@@ -1048,7 +1049,7 @@ static void bar_frame(void)
 	static bool drawn_any;
 	static int drawn_theme;
 	static float drawn_alpha;
-	static unsigned colors_seen;
+	static unsigned colors_seen, drawn_gen;
 	const float s = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	const uint64_t now = diatom_port_now_us();
 	osdbar_look look;
@@ -1069,13 +1070,12 @@ static void bar_frame(void)
 	if (colors_seen != g_osd_colors_gen) {
 		osdbar_colors(g_osd_theme, &g_osd_colors);
 		colors_seen = g_osd_colors_gen;
-		drawn_any = false;
 	}
 	/* The look (the level, its mark moving, the boost past the top) painted
 	 * again when it moves; the fade alone is osdbar_render_look's
 	 * conversion of what it painted last */
 	osd_look_now(&look);
-	if (!drawn_any || memcmp(&look, &drawn, sizeof look) ||
+	if (!drawn_any || memcmp(&look, &drawn, sizeof look) || drawn_gen != osdbar_gen() ||
 	    g_osd_theme != drawn_theme || alpha != drawn_alpha) {
 		osdbar_size(s, &g_bar_w, &g_bar_h);
 		osdbar_render_look(g_bar_px, g_bar_w, g_bar_h, g_bar_w, s, g_osd_theme, &look,
@@ -1084,6 +1084,7 @@ static void bar_frame(void)
 		drawn_any = true;
 		drawn_theme = g_osd_theme;
 		drawn_alpha = alpha;
+		drawn_gen = osdbar_gen();
 	}
 	/* In the panel's middle, as the launcher puts it in its canvas's
 	 * (OSDBAR_X_ON) */
@@ -3583,7 +3584,7 @@ void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
 	uint64_t now = diatom_port_now_us();
 
 	if (on) {
-		const int theme = themefile_read_bar(THEME_FILE, &colors);
+		const int theme = bar_theme(&colors);
 
 		hold_start(3, ms, at, theme, &colors);
 		return;
@@ -3600,7 +3601,7 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 	uint64_t now = diatom_port_now_us();
 
 	if (on) {
-		hold_start(4, ms, at, themefile_read_bar(THEME_FILE, &colors), &colors);
+		hold_start(4, ms, at, bar_theme(&colors), &colors);
 		return;
 	}
 	if (g_hold_kind == 4) g_hold_on = false;
@@ -3612,7 +3613,7 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	ds_theme colors;
-	int theme = themefile_read_bar(THEME_FILE, &colors);
+	int theme = bar_theme(&colors);
 	uint64_t now = diatom_port_now_us();
 
 	if (on) {

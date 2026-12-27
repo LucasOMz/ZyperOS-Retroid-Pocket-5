@@ -265,6 +265,16 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
  * osdbar_render is. */
 void osdbar_colors(int theme, const ds_theme *t);
 
+/* Corners: Square (DESIGN.md 3.5): the pill with square ends, everywhere it
+ * is drawn. Set where osdbar_colors is, from the same settings; any thread
+ * may set it, and a bar on the screen is painted again. */
+void osdbar_square(bool square);
+
+/* Moves when the colors or the corners do: for a host that keeps the bar it
+ * painted, on the thread that draws */
+unsigned osdbar_gen(void);
+
+
 /* Draws the bar into px, w x h from osdbar_size, `stride` pixels a row,
  * clearing what is there. `theme` is DS_LIGHT or DS_DARK (src/design.h);
  * anything else draws DS_LIGHT, Beard, the default, as a theme read from a

@@ -11,6 +11,7 @@
  * frame; a fade step, which only converts the bar painted before it, the
  * same pixels as the bar painted fresh, and any other change painted again;
  * and its life, in and held and out, at the moments the hosts ask about.
+ * And with Corners: Square the pill's own ends (square_ends).
  * And the holds that fill the same pill (holds): SELECT's as MENU, with
  * MENU's key on its left as a mark or a word, and Hold to Unlock's, with an
  * open padlock, their segments over the hold's twentieths; and the motor's
@@ -961,6 +962,57 @@ static void repaints(void)
 	}
 }
 
+/* Corners: Square (DESIGN.md 3.5): the pill reaches its box in every row, its
+ * first and last too, and what is in it stays where it was; back on Rounded,
+ * the ends are stepped again. The setting alone paints it again. */
+static void square_ends(int theme, float scale)
+{
+	static uint32_t px[OSDBAR_W * OSDBAR_H], was[OSDBAR_W * OSDBAR_H];
+	char what[160];
+	osdbar_look l;
+	int w, h, x, y, x0, x1, y0, y1, left, first = 1, whole = 1, same = 1, k;
+
+	osdbar_size(scale, &w, &h);
+	osdbar_look_plain(&l, OSDBAR_VOLUME, 7, 20);
+	for (k = 0; k < 3; k++) {
+		osdbar_square(k == 1);
+		osdbar_render_look(px, w, h, w, scale, theme, &l, 1, false);
+		if (!k) memcpy(was, px, sizeof was);
+		/* the pill's rows: from the first with anything in it to the last */
+		x0 = w, x1 = 0, y0 = h, y1 = 0;
+		for (y = 0; y < h; y++)
+			for (x = 0; x < w; x++)
+				if (px[y * w + x] >> 24 > 200) {
+					if (x < x0) x0 = x;
+					if (x > x1) x1 = x;
+					if (y < y0) y0 = y;
+					if (y > y1) y1 = y;
+				}
+		left = px[y0 * w + x0] >> 24 > 200;
+		if (k != 1) {
+			first = first && !left;
+			continue;
+		}
+		for (y = y0; y <= y1; y++)
+			for (x = x0; x <= x1; x++)
+				if (px[y * w + x] >> 24 <= 200) whole = 0;
+		/* past the ends, nothing moved */
+		for (y = y0; y <= y1; y++)
+			for (x = x0 + (y1 - y0) / 2; x <= x1 - (y1 - y0) / 2; x++)
+				if (px[y * w + x] != was[y * w + x]) same = 0;
+	}
+	k = (int)osdbar_gen();
+	osdbar_square(true);
+	ck((int)osdbar_gen() != k, "a host that keeps the bar it painted hears of the corners");
+	osdbar_square(false);
+	snprintf(what, sizeof what, "%s at %.3f: Square, the pill is its whole box", tag(theme), scale);
+	ck(whole, what);
+	snprintf(what, sizeof what, "%s at %.3f: Square, what is between its ends did not move", tag(theme), scale);
+	ck(same, what);
+	snprintf(what, sizeof what, "%s at %.3f: Rounded, stepped ends, after Square too", tag(theme), scale);
+	ck(first && !memcmp(px, was, (size_t)w * h * sizeof *px), what);
+}
+
 int main(int argc, char **argv)
 {
 	static uint32_t px[OSDBAR_W * OSDBAR_H];
@@ -1047,6 +1099,12 @@ int main(int argc, char **argv)
 		}
 		ck(ok, "premultiplied: no channel brighter than its alpha");
 		ck(abs((int)(p >> 24) - 128) <= 2, "half the fade, half the alpha");
+	}
+
+	for (t = 0; t < DS_THEMES; t++) {
+		square_ends(t, 1.0f);
+		square_ends(t, 0.625f);
+		square_ends(t, 0.9375f);
 	}
 
 	/* Its life */

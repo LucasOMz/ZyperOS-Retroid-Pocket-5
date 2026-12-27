@@ -8,6 +8,7 @@
 #include "osdbar_marks.h"
 
 #include <math.h>
+#include <stdatomic.h>
 #include <string.h>
 
 
@@ -93,12 +94,14 @@ static void fill(canvas *cv, int x, int y, int w, int h, const float rgb[3], flo
 
 /* The pill on its own cells, `wc` by `hc`: how far the middle of cell
  * (i, j) is inside it, in cells, negative inside. Its ends are half circles
- * of half its height, so they come out as steps, the same both sides. */
-static float body_d(int i, int j, int wc, int hc)
+ * of half its height, so they come out as steps, the same both sides; with
+ * square corners it has none. */
+static float body_d(int i, int j, int wc, int hc, bool square)
 {
 	const float r = hc / 2.0f, x = i + 0.5f, y = j + 0.5f - r;
 	const float dx = x < r ? r - x : x > wc - r ? x - (wc - r) : 0;
 
+	if (square) return fmaxf(fabsf(y) - r, fmaxf(-x, x - wc));
 	return dx > 0 ? sqrtf(dx * dx + y * y) - r : fabsf(y) - r;
 }
 
@@ -218,6 +221,20 @@ void osdbar_colors(int theme, const ds_theme *t)
 	if (t) colors[theme] = *t;
 	colors_on[theme] = t != NULL;
 	colors_gen++;
+}
+
+/* Square corners, a setting beside the colors: one flag, read as a bar is
+ * painted, so a host's other thread can set it */
+static atomic_bool square_on;
+
+void osdbar_square(bool square)
+{
+	atomic_store(&square_on, square);
+}
+
+unsigned osdbar_gen(void)
+{
+	return colors_gen * 2 + (atomic_load(&square_on) ? 1 : 0);
 }
 
 /* The kinds the volume's and brightness's boost is for: the levels */
@@ -425,8 +442,10 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 		int theme, w, h;
 		float scale;
 		unsigned gen;
+		bool square;
 		osdbar_look look;
 	} painted;
+	const bool square = atomic_load(&square_on);
 	osdbar_look L;
 	int x, y;
 
@@ -434,7 +453,8 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 	if (theme < 0 || theme >= DS_THEMES) theme = DS_LIGHT;
 	L = norm(look);
 	if (!painted.valid || painted.theme != theme || painted.w != w || painted.h != h ||
-	    painted.scale != scale || painted.gen != colors_gen || memcmp(&painted.look, &L, sizeof L)) {
+	    painted.scale != scale || painted.gen != colors_gen || painted.square != square ||
+	    memcmp(&painted.look, &L, sizeof L)) {
 		const ds_theme *th = colors_on[theme] ? &colors[theme] : &DS_THEME[theme];
 		float col[3], track[3], surface[3], edge[3], ink[3], warn[3], dim[3], btrack[3], soft[3], accent[3];
 		lay o;
@@ -468,11 +488,11 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 		 * the pill, its outermost cell the edge */
 		for (j = 0; j < o.hc; j++)
 			for (i = 0; i < o.wc; i++)
-				if (body_d(i, j, o.wc, o.hc) < 0)
+				if (body_d(i, j, o.wc, o.hc, square) < 0)
 					fill(&cv, o.x + i * o.p, o.y + (j + dyc) * o.p, o.p, o.p, ink, th->bar_shadow / 255.0f);
 		for (j = 0; j < o.hc; j++)
 			for (i = 0; i < o.wc; i++) {
-				const float d = body_d(i, j, o.wc, o.hc);
+				const float d = body_d(i, j, o.wc, o.hc, square);
 
 				if (d >= 0) continue;
 				fill(&cv, o.x + i * o.p, o.y + j * o.p, o.p, o.p, d > -1 ? edge : surface, BODY_A);
@@ -549,6 +569,7 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 		painted.h = h;
 		painted.scale = scale;
 		painted.gen = colors_gen;
+		painted.square = square;
 		painted.look = L;
 	}
 

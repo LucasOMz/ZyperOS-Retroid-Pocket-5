@@ -328,7 +328,8 @@ static void mark_at(SDL_Renderer *r, int i, float cx, float cy, SDL_Color c)
 	SDL_RenderCopyF(r, t, NULL, &q);
 }
 
-/* A level's pill: its two ends in steps of whole cells */
+/* A level's pill: its two ends in steps of whole cells, or square with
+ * Corners: Square, as the keys' pill (osdbar_square) */
 static void pill_box(SDL_Renderer *r, float x, float y, float w, float h, SDL_Color c)
 {
 	static const int IN[] = { 7, 5, 3, 2, 2, 1, 1 };
@@ -336,6 +337,10 @@ static void pill_box(SDL_Renderer *r, float x, float y, float w, float h, SDL_Co
 	const float cell = (float)D.cell / D.k;
 	int i;
 
+	if (look_square()) {
+		fill(r, x, y, w, h, c);
+		return;
+	}
 	for (i = 0; i < ROWS; i++) {
 		const float in = (float)IN[i] * cell;
 

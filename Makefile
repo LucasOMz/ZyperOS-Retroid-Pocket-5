@@ -1575,6 +1575,14 @@ check-quick-fit:
 	fi
 	@python3 tools/quick-fit-check.py
 
+# Corners: Square on Quick Settings' two levels and the keys' bar, in the host
+# launcher's pictures
+check-quick-square:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/quick-square-check.py
+
 # Night Mode (src/nightmode.h): its warmth in the table, the file's nights
 # and the clock against them, the nights in two zones across summer time's
 # ends, and the migration from Appearance's Auto on a scratch database
