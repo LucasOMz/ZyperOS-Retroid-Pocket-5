@@ -44,7 +44,8 @@ typedef struct {
 	bool cable;      /* on the charger */
 	bool hold;       /* somebody is there with no button: a watched share, a recording */
 	bool work;       /* a download, music: the power stays, the light need not */
-	bool low;        /* a low battery or a hot chip: no screensaver */
+	bool low;        /* a low battery, a hot chip or nothing to show: no
+	                  * screensaver, and one that plays ends */
 	bool video;      /* a snap plays in the Video view, which it would cover */
 	bool full;       /* the charge is over, on a charger that cannot end it
 	                  * with the handheld on */
@@ -65,6 +66,7 @@ typedef struct {
 	unsigned dim_ms;      /* when the dim began */
 	unsigned worked_ms;   /* the last moment something worked... */
 	bool     worked;      /* ...since the last press */
+	bool     ended;       /* `low` ended the screensaver since the last press */
 	bool     watched;     /* a video played at the last call */
 	bool     cable;       /* as it was at the last call */
 	bool     started;

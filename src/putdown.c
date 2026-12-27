@@ -14,14 +14,14 @@ static bool past(unsigned now_ms, unsigned from_ms, int seconds)
 
 /* The home stays lit for this long where the screensaver has no part: Auto
  * Off's time, as it always was. 0 for good. */
-static bool lit_over(const putdown *p, const putdown_set *set, const putdown_in *in, unsigned now_ms)
+static bool lit_over(const putdown *p, const putdown_set *set, const putdown_in *in, bool low, unsigned now_ms)
 {
 	int s = set->off_s;
 
 	/* A low battery or a hot chip in the screensaver's place: never sooner
 	 * than it would have come, and at Never the light goes there too. Work and
 	 * a video keep the light at Never, as ever. */
-	if (in->low && !in->work && !in->video && s < set->saver_s) s = set->saver_s;
+	if (low && !in->work && !in->video && s < set->saver_s) s = set->saver_s;
 	return s > 0 && past(now_ms, p->since_ms, s);
 }
 
@@ -31,9 +31,8 @@ static bool play_over(putdown *p, const putdown_set *set, const putdown_in *in, 
 		/* No end: the clock stays where the screensaver came, or weeks of
 		 * it on a desk would wrap round to a home just touched */
 		p->since_ms = now_ms - (unsigned)set->saver_s * 1000u;
-		return in->low || (in->cable && in->full);
+		return in->cable && in->full;
 	}
-	if (in->low) return lit_over(p, set, in, now_ms);
 	return past(now_ms, p->since_ms, set->saver_s + set->play_s);
 }
 
@@ -44,6 +43,7 @@ putdown_stage putdown_step(putdown *p, const putdown_set *set, const putdown_in 
 	const bool gap = !p->started || (p->stage != PUTDOWN_DARK && now_ms - p->last_ms > IDLE_GAP_MS);
 	const bool plug = p->started && in->cable != p->cable;
 	const bool dimmed = p->started && (p->stage == PUTDOWN_DIM || p->stage == PUTDOWN_DARK);
+	bool low;
 
 	*woke = false;
 	p->last_ms = now_ms;
@@ -53,12 +53,22 @@ putdown_stage putdown_step(putdown *p, const putdown_set *set, const putdown_in 
 		p->started = true;
 		p->stage = PUTDOWN_LIT;
 		p->since_ms = now_ms;
-		p->worked = p->watched = false;
+		p->worked = p->watched = p->ended = false;
 		return p->stage;
 	}
 	/* The cable came or went under the screensaver: it goes on, and the
 	 * whole countdown starts from here, as Auto Off's did */
 	if (plug) p->since_ms = now_ms;
+	/* A low battery, a hot chip or nothing to show ends the screensaver, and
+	 * it stays away until somebody is back, whatever the gauge says next. The
+	 * home has this pass, lit: that is where a hot chip is said. The clock's
+	 * times stay. */
+	if (p->stage == PUTDOWN_SAVER && in->low) {
+		p->ended = true;
+		p->stage = PUTDOWN_LIT;
+		return p->stage;
+	}
+	low = in->low || p->ended;
 
 	if (in->work) {
 		p->worked = true;
@@ -75,8 +85,8 @@ putdown_stage putdown_step(putdown *p, const putdown_set *set, const putdown_in 
 	if (p->stage == PUTDOWN_SAVER && in->work) p->stage = PUTDOWN_LIT;
 
 	if (p->stage == PUTDOWN_LIT) {
-		if (set->saver_s <= 0 || in->work || in->video || in->low) {
-			if (lit_over(p, set, in, now_ms)) { p->stage = PUTDOWN_DIM; p->dim_ms = now_ms; }
+		if (set->saver_s <= 0 || in->work || in->video || low) {
+			if (lit_over(p, set, in, low, now_ms)) { p->stage = PUTDOWN_DIM; p->dim_ms = now_ms; }
 		} else if (past(now_ms, p->since_ms, set->saver_s)) {
 			p->stage = PUTDOWN_SAVER;
 			/* From the moment it comes, which is later than its time when

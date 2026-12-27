@@ -57,6 +57,7 @@ static film play(putdown_set set, scene s, unsigned base, unsigned ms)
 		bool woke;
 		const putdown_stage at = putdown_step(&p, &set, &in, base + t, &woke);
 
+		if (in.low && at == PUTDOWN_SAVER) f.order = false;     /* no screensaver over a low battery */
 		if (at != was) {
 			/* Forward by the order, or back to the lit home */
 			if (at == PUTDOWN_DARK && was != PUTDOWN_DIM) f.order = false;
@@ -152,7 +153,8 @@ static void until_press(void)
 	CHECK(f.saver == 60000 && f.dim == NEVER, "it ended at %u", f.dim);
 	s.low = (span){ 3600000, UINT_MAX };
 	f = play(on, s, 0, day);
-	CHECK(f.dim == 3600000 && f.off == f.dim + PUTDOWN_DIM_MS, "a low battery: dim %u off %u", f.dim, f.off);
+	/* The home comes back, and has what is left of Auto Off's time */
+	CHECK(f.order && f.dim >= 3660000 - PASS_MS && f.dim <= 3660000 + PASS_MS && f.off == f.dim + PUTDOWN_DIM_MS, "a low battery: dim %u off %u", f.dim, f.off);
 	s = QUIET;
 	s.cable = ALWAYS;
 	f = play(cable, s, 0, day);
@@ -174,6 +176,78 @@ static void until_press(void)
 		const putdown_stage at = putdown_step(&p, &cable, &in, (unsigned)(UINT_MAX - 5000u + t), &woke);
 
 		if (t > 61000 && at != PUTDOWN_SAVER) { CHECK(false, "left the screen after %llu ms", t); break; }
+	}
+}
+
+/* A low battery, a hot chip and a card with nothing to show end it at once.
+ * The home has the next pass, lit, as that is where a hot chip is said, and
+ * the screensaver stays away until somebody is back. */
+static void ended(void)
+{
+	static const int plays[] = { 60, 600, PUTDOWN_UNTIL_PRESS };
+
+	printf("putdown: a low battery or a hot chip ends the screensaver\n");
+	for (int o = 0; o < RUNGS; o++)
+		for (unsigned k = 0; k < sizeof plays / sizeof plays[0]; k++)
+			for (int cable = 0; cable < 2; cable++)
+				for (unsigned hot = 60000; hot <= 110000; hot += 25000) {
+					const putdown_set set = { 60, plays[k], AUTO_OFF[o], true };
+					const unsigned end = AUTO_OFF[o] > 60 ? (unsigned)AUTO_OFF[o] * 1000u : 60000u;
+					putdown p = { 0 };
+					bool spent = false, said = false, again = false, woke;
+					unsigned t = 0, dim = NEVER;
+
+					/* The shelf's loop: the screensaver has the pass, or
+					 * the shelf has it and says what is due */
+					for (; t < 900000u; t += PASS_MS) {
+						const putdown_in in = { .input = t == 0, .cable = cable, .low = spent };
+						const putdown_stage at = putdown_step(&p, &set, &in, t, &woke);
+
+						if (at == PUTDOWN_SAVER) {
+							if (spent) again = true;
+							if (t >= hot) spent = true;
+							continue;
+						}
+						if (!spent) continue;
+						if (!said) CHECK(at == PUTDOWN_LIT && t <= hot + 2 * PASS_MS, "play %d off %d cable %d: said at %u, stage %d, hot at %u",
+						                 plays[k], AUTO_OFF[o], cable, t, at, hot);
+						said = true;
+						if (at == PUTDOWN_DIM && dim == NEVER) dim = t;
+					}
+					CHECK(said && !again, "play %d off %d cable %d, hot at %u: said %d, came again %d", plays[k], AUTO_OFF[o], cable, hot, said, again);
+					/* Auto Off's time, no sooner; at Never the light goes too */
+					CHECK(dim != NEVER && dim >= end, "play %d off %d cable %d: dim at %u", plays[k], AUTO_OFF[o], cable, dim);
+				}
+	/* The cable comes out of a handheld with a low battery: the end and the
+	 * cable are one pass, and Auto Off's whole time starts there */
+	for (int o = 1; o < RUNGS; o++) {
+		const putdown_set set = { 60, 600, AUTO_OFF[o], true };
+		const unsigned from = 7200000u, s = AUTO_OFF[o] > 60 ? (unsigned)AUTO_OFF[o] : 60u;
+		scene sc = QUIET;
+		film f;
+
+		sc.cable = (span){ 0, from };
+		sc.low = (span){ from, UINT_MAX };
+		f = play(set, sc, 0, from + 900000u);
+		CHECK(f.order && f.dim == from + s * 1000u, "off %d, unplugged at a low battery: dim at %u", AUTO_OFF[o], f.dim);
+	}
+	/* A gauge that goes 19, 20, 19: it does not come and go with it */
+	{
+		const putdown_set set = { 60, 600, 600, false };
+		putdown p = { 0 };
+		bool woke, came = false;
+
+		for (unsigned t = 0; t < 500000u; t += PASS_MS) {
+			const putdown_in in = { .input = t == 0, .low = t >= 90000u && (t / 5000u) % 2 == 0 };
+			const putdown_stage at = putdown_step(&p, &set, &in, t, &woke);
+
+			if (t >= 90000u && at == PUTDOWN_SAVER) came = true;
+		}
+		CHECK(!came, "it came again with the gauge");
+		/* The cable, or a button, is somebody back: the whole of it again */
+		putdown_step(&p, &set, &(putdown_in){ .input = true }, 500000u, &woke);
+		for (unsigned t = 500000u; t <= 560000u; t += PASS_MS) putdown_step(&p, &set, &(putdown_in){ 0 }, t, &woke);
+		CHECK(p.stage == PUTDOWN_SAVER, "not after a press either: stage %d", p.stage);
 	}
 }
 
@@ -328,6 +402,7 @@ int main(void)
 	order();
 	saver_off();
 	until_press();
+	ended();
 	presses();
 	nobody_sooner();
 	work();
