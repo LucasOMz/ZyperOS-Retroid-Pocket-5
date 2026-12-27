@@ -502,7 +502,7 @@ static home_texture take_atlas(home_texture *pool, int n, int asset)
  * in the other place, its head last. */
 #define PACK_MAGIC ICONS_MAGIC
 #define PACK_AT(k) ((off_t)ROOM_AT(ROOM_ICONS(k)))
-#define PACK_ROOM  ((off_t)5120 * 4096)
+#define PACK_ROOM  ((off_t)ROOM_AT(ROOM_ICONS_BLOCKS))
 #define PACK_MOST ICONS_MOST
 typedef struct room_icon pack_item;
 typedef struct room_icons pack_head;
