@@ -41,5 +41,5 @@ check-files: build-native/files-fops-check
 # SDK
 build-native/files-fops-check: apps/files/check/fops-check.c apps/files/src/fops.c apps/files/src/fops.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
-	@$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -pthread \
+	@$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -pthread \
 	      -o $@ apps/files/check/fops-check.c apps/files/src/fops.c

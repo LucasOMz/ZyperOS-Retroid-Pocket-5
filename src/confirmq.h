@@ -94,6 +94,9 @@ typedef enum {
 	CQ_TEST_START,           /* a test build's first start (src/testbuild_screen.h) */
 	CQ_TEST_DONE,            /* Test This Build's I'm Done, the logs to go */
 	CQ_TEST_DONE_OFF,        /* ...with no internet: the report without logs */
+	CQ_BT_STOP,              /* B or MENU while a Board Test runs (src/boardtest_screen.h) */
+	CQ_BT_EARLY,             /* a Board Test that was cut short: its answers, kept or not */
+	CQ_BT_DONE,              /* ...or that was done, and nobody said */
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_SHARE_LEAVE,          /* B on the home in Share Games' pick mode, with games picked */

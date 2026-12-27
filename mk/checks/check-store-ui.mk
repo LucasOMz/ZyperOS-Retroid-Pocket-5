@@ -66,5 +66,5 @@ check-store-ui: build-native/store-model-check native
 build-native/store-model-check: tools/store-model-check.c src/store_model.c src/store_model.h src/appcat.c \
                                 src/appcat.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/store-model-check.c src/store_model.c src/appcat.c src/zypack.c

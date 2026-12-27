@@ -64,6 +64,8 @@ READS = {
     "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
     "src/lidrun.c:lid_covered_key": {"X": "nothing", "Y": "nothing"},         # any press under a shut lid
     "src/immich_screen.c:page_keys": {"X": "nothing", "Y": "second"},         # What You Need
+    "src/boardtest_screen.c:read_page": {"X": "nothing", "Y": "nothing"},     # both deny
+    "src/boardtest_screen.c:run_keys": {"Y": "second"},                       # Again
     "src/bt_screen.c:bt_screen": {"X": "details", "Y": "second"},             # Search
     "src/cheats_screen.c:on_key": {"X": "quit", "Y": "second"},               # Search
     "src/coreopts_page.c:cop_key": {"X": "quit"},
@@ -141,6 +143,8 @@ STAYS = {
     },
     # The keyboard: the pad types
     "types": {"src/keyboard.c:kb_prompt_digits", "src/keyboard.c:kb_prompt_fields"},
+    # A Board Test is on: it has the lights and the sound the sheet changes
+    "test": {"src/boardtest_screen.c:run_screen"},
     # A message or a short wait, which goes by itself or by B
     "wait": {
         "src/immich_screen.c:disconnect", "src/main.c:panel_leave_run", "src/menu_runner.c:timed_message", "src/menu_runner.c:wifi_join_saved",

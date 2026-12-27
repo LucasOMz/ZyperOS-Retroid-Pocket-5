@@ -50,6 +50,7 @@ typedef enum {
 	 * Where the image starts apps; its "has" line says store when the
 	 * image also has a key of the store's (docs/apps.md, "The key") */
 	DEV_HELPER_STORE    = 1u << 13,
+	DEV_HELPER_TESTS    = 1u << 14,   /* boardtest/: Board Tests' program */
 } dev_helper;
 
 /* THE SWITCH for Share Screen to a TV, on every handheld that has zystream:

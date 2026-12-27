@@ -26,6 +26,7 @@ static const struct { unsigned bit; const char *word; } HELPERS[] = {
 	{ DEV_HELPER_SPPAD, "sppad" },       { DEV_HELPER_ZYCAP, "zycap" },
 	{ DEV_HELPER_ZYSTREAM, "zystream" }, { DEV_HELPER_ZYCAST, "zycast" },
 	{ DEV_HELPER_APPS, "apps" },         { DEV_HELPER_STORE, "store" },
+	{ DEV_HELPER_TESTS, "tests" },
 };
 
 static int write_mk(const char *dir, const dev_build *b)

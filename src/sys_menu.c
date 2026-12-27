@@ -68,6 +68,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
 		if (u->no_test_build && r == PM_TEST) continue;
 		if (u->no_news && r == PM_NEWS) continue;
+		if (u->no_board_tests && r == PM_BOARDTEST) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
@@ -114,6 +115,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
 	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_NEWS: case PM_REPORT: case PM_IDEA:
+	case PM_BOARDTEST:
 		return PT_HELP;
 	case PM_ROWS:
 		break;
@@ -965,6 +967,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
 	/* The Board's form on an idea, every build (src/report_screen.h) */
 	full[PM_IDEA]         = (menu_row){ T(S_REPORT_IDEA_ROW), NULL, true  };
+	/* The card's signed tests (src/boardtest_screen.h) */
+	full[PM_BOARDTEST]    = (menu_row){ T(S_BOARDTEST_ROW), NULL, true  };
 	/* Any game by its name, typed (src/search.h) */
 	full[PM_SEARCH]       = (menu_row){ T(S_SYSMENU_SEARCH), NULL, true  };
 	/* Warmer colors for the night (src/panelgamma.h): its value the mode;

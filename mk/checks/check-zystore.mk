@@ -66,7 +66,7 @@ build-native/zystore: $(STORE_SRC) $(STORE_HDR) FORCE
 build-native/zystore.check: $(STORE_SRC) $(STORE_HDR) FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl 2>/dev/null; then \
-		$(STORE_CC) -O1 -g $(MEDIA_SAN) -DZYSTORE_CHECK $$(pkg-config --cflags libcrypto libcurl) -o $@ \
+		$(STORE_CC) -O1 -g $(CHECK_SAN) -DZYSTORE_CHECK $$(pkg-config --cflags libcrypto libcurl) -o $@ \
 		      $(STORE_SRC) $$(pkg-config --libs libcrypto libcurl); \
 	else printf '#!/bin/sh\nexit 0\n' > $@; chmod +x $@; fi
 
@@ -74,5 +74,5 @@ build-native/zystore.check: $(STORE_SRC) $(STORE_HDR) FORCE
 build-native/zystore-check: tools/zystore-check.c store/rules.c store/status.c $(STORE_HDR) src/appcat.c src/zypack.c \
                             src/zyapp.c FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc -Istore \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc -Istore \
 	      -o $@ tools/zystore-check.c store/rules.c store/status.c src/appcat.c src/zypack.c src/zyapp.c

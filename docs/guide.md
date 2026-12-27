@@ -948,6 +948,7 @@ than any one console:
 | **What's New** | in Help, under Show Tutorial: the new things in this version that your handheld has, each with a picture, what it does and where it is. **A** opens it |
 | **Report a Bug** | in Help, under What's New: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **Y** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **Y** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **X** shows what goes with the report |
 | **Suggest an Idea** | under Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
+| **Tests and Fixes** | Help's last row, there while the card's `Tests` folder has a test: small tests that find why something does not work on your handheld. Put a test you were given in that folder and it is a row here, with the number of its Board item; one that is not for your handheld or your version says so. **A** opens it: what it does, its whole script to read, and what it sends. Nothing runs until you choose **Start Test**. It shows each step and asks what you see, with **Not Sure** always an answer and **Y** to see the step again. **B** stops it, and everything goes back as it was, as it does when the test ends. Then you see your answers: **A** keeps them on the card, and **Report a Bug** sends them with your logs. After a restart or **POWER** in the middle of a test, or before you chose, ZyperOS asks at the next start whether to keep the answers you gave. On a test build (a release candidate or a test card) the first row is **Test This Build**, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. A test build's first start asks once, with **Start Testing** to open it |
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
@@ -960,6 +961,12 @@ there while an adapter that has it too is in. With an adapter in, any Wi-Fi netw
 phone's, an Android handheld's or a laptop's. USB tethering from an Android
 phone or handheld is internet too, with no adapter (see **File transfer**):
 while it is on, Album Art is back, and Downloads' download works.
+
+A test in **Tests and Fixes** is a file with the `.zytest` ending that was
+signed for ZyperOS; no other file runs. While one runs, your games, saves and
+settings on the cards are read-only to it, and ZyperOS puts back the lights
+it turned on. If it asks you to restart the handheld, do: something was not
+put back. To write a test, see [Writing a test](board-tests.md).
 
 ### Quick Settings
 

@@ -27,7 +27,7 @@ const dev_build device_build_brick = {
 	.part_root_a = 2,
 	.part_root_b = 4,
 	.part_games = 5,
-	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
+	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_TESTS | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
 	           DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX |
 	           DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV | DEV_HELPER_APPS | DEV_HELPER_STORE,
 	/* The Brick Pro's sticks, which its image carries: brick-pad's gain for

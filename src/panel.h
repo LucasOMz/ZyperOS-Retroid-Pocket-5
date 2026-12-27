@@ -178,6 +178,10 @@ typedef struct {
 	/* A password, a PIN or a code in the rows or the header: every frame
 	 * of the panel is private, as it leaves too (src/private.h) */
 	bool     secret;
+	/* Where the rows do not all fit, the panel gives its air first: its
+	 * footer's, then its rows' (DESIGN.md 11.3); only a list longer than
+	 * that scrolls. A question whose answers must all be in sight sets it. */
+	bool     close;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still
@@ -321,6 +325,8 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
  * around a screen's fixed rows, rules and notes */
 int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
+/* ...and in a panel with menu_style's close, under a header that high */
+int  menu_close_fit(int header_h);
 /* One line on a panel over the shelf, before something that blocks */
 void wait_panel(app *a, const char *heading, const char *msg);
 /* The menu whose backdrop and power rule a panel opened from it borrows,
@@ -579,7 +585,8 @@ void language_apply(app *a, lang l, bool keep);
  * question, the left answer and the right, its marks theirs (confirm_show). */
 /* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
+ * (src/testbuild_screen.h) */
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,

@@ -29,7 +29,7 @@ SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
 # src/main.c and the files split from it, which call into one another: the
 # checks that link the rest of src/ leave them all out.
 MAIN_SRC := src/saver_choice.c src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/clockmore.c src/clockfriend.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/border_page.c src/album_screen.c src/album_view.c src/aout_route.c src/apps_screen.c src/bgm_screen.c src/card2_shelf.c src/album_immich.c src/immich_screen.c \
-            src/capjoin.c src/bt_screen.c src/bt_run.c src/quick_radio.c src/quick.c src/quick_draw.c src/quickart.c src/quickart_tex.c src/quick_tiles.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
+            src/capjoin.c src/boardtest_screen.c src/boardtest_script.c src/bt_screen.c src/bt_run.c src/quick_radio.c src/quick.c src/quick_draw.c src/quickart.c src/quickart_tex.c src/quick_tiles.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
             src/devmode_screen.c src/devtools_buttons.c src/devtools_clocks.c src/devtools_design.c src/devtools_display.c \
             src/devtools_glyphs.c src/devtools_gpio.c src/devtools_hwcheck.c src/devtools_logs.c src/devtools_memory.c \
             src/devtools_model.c src/devtools_network.c src/devtools_power.c src/devtools_screen.c src/devtools_sound.c \
@@ -126,6 +126,11 @@ MAIN_SRC += src/syncstart.c
 
 # A shut lid and a port's zip, both of which main.c runs
 MAIN_SRC += src/lidrun.c src/portzip_run.c
+
+# check-board-test-walk's launcher: POWER waits 2 s for a test that cannot
+# end, not the helper's whole bound (src/boardtest_screen.c)
+$(BUILD)/zyperos-shortoff: src/boardtest_screen.c $(OBJS) $(HDRS) tools/hostsync.c
+	$(CC) $(CFLAGS) -DOFF_WAIT_S=2 -o $@ src/boardtest_screen.c $(filter-out $(OBJ)/boardtest_screen.o,$(OBJS)) tools/hostsync.c $(LDLIBS)
 
 # Focused home behavior and renderer checks use the real production modules:
 # the launcher's own objects, all but main.c's and the files split out of it

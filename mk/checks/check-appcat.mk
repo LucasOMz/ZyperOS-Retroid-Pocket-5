@@ -41,7 +41,7 @@ build-native/appcat-check: tools/appcat-check.c $(APPCAT_SRC) src/appcat.h src/s
                            src/zypack.h src/atomic.h FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto 2>/dev/null; then \
-		$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
+		$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 		      $$(pkg-config --cflags libcrypto) -o $@ tools/appcat-check.c $(APPCAT_SRC) \
 		      $$(pkg-config --libs libcrypto); \
 	else printf '#!/bin/sh\necho "skipped: no libcrypto here"\nexit 0\n' > $@; chmod +x $@; fi

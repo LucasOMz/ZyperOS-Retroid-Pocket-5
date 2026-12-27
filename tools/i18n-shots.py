@@ -391,6 +391,46 @@ EXTRA = {
     "whatsnew-immich": ("demo", "PS1", ["--whatsnew", "immich"]),
     "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
     "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
+    # MENU > Help > Tests and Fixes: the card's tests, each way one does not
+    # run here, none, being read and not read
+    "boardtest-list": ("demo", "PS1", ["--boardtest", "list"]),
+    "boardtest-empty": ("demo", "PS1", ["--boardtest", "empty"]),
+    "boardtest-reading": ("demo", "PS1", ["--boardtest", "reading"]),
+    "boardtest-unread": ("demo", "PS1", ["--boardtest", "unread"]),
+    # A test's page, its script, what it sends, and why it cannot start
+    "boardtest-page": ("demo", "PS1", ["--boardtest", "page"]),
+    "boardtest-script": ("demo", "PS1", ["--boardtest", "script"]),
+    "boardtest-sends": ("demo", "PS1", ["--boardtest", "sends"]),
+    "boardtest-battery": ("demo", "PS1", ["--boardtest", "battery"]),
+    "boardtest-game": ("demo", "PS1", ["--boardtest", "game"]),
+    "boardtest-update": ("demo", "PS1", ["--boardtest", "update"]),
+    "boardtest-busy": ("demo", "PS1", ["--boardtest", "busy"]),
+    "boardtest-no-start": ("demo", "PS1", ["--boardtest", "no-start"]),
+    "boardtest-changed": ("demo", "PS1", ["--boardtest", "changed"]),
+    # The test: before its first step, a step, a question, one longer than a
+    # heading, putting it back
+    "boardtest-starting": ("demo", "PS1", ["--boardtest", "starting"]),
+    "boardtest-step": ("demo", "PS1", ["--boardtest", "step"]),
+    "boardtest-ask": ("demo", "PS1", ["--boardtest", "ask"]),
+    "boardtest-ask-seven": ("demo", "PS1", ["--boardtest", "ask-seven"]),
+    "boardtest-ask-long": ("demo", "PS1", ["--boardtest", "ask-long"]),
+    "boardtest-undo": ("demo", "PS1", ["--boardtest", "undo"]),
+    # Its answers, none, more than the panel holds, after too long a time and
+    # after its script failed; kept or not; and one cut short before a step
+    "boardtest-answers": ("demo", "PS1", ["--boardtest", "answers"]),
+    "boardtest-answers-none": ("demo", "PS1", ["--boardtest", "answers-none"]),
+    "boardtest-answers-many": ("demo", "PS1", ["--boardtest", "answers-many"]),
+    "boardtest-answers-timeout": ("demo", "PS1", ["--boardtest", "answers-timeout"]),
+    "boardtest-answers-failed": ("demo", "PS1", ["--boardtest", "answers-failed"]),
+    "boardtest-keeping": ("demo", "PS1", ["--boardtest", "keeping"]),
+    "boardtest-kept": ("demo", "PS1", ["--boardtest", "kept"]),
+    "boardtest-not-kept": ("demo", "PS1", ["--boardtest", "not-kept"]),
+    "boardtest-early-first": ("demo", "PS1", ["--boardtest", "early-first"]),
+    "boardtest-early-restart": ("demo", "PS1", ["--boardtest", "early-restart"]),
+    "boardtest-early-first-restart": ("demo", "PS1", ["--boardtest", "early-first-restart"]),
+    "boardtest-done-restart": ("demo", "PS1", ["--boardtest", "done-restart"]),
+    "boardtest-clearing": ("demo", "PS1", ["--boardtest", "clearing"]),
+    "boardtest-answers-restart": ("demo", "PS1", ["--boardtest", "answers-restart"]),
     # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
@@ -980,6 +1020,7 @@ CONFIRM_QUESTIONS = (
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "iphone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "boardtest-stop", "boardtest-early", "boardtest-done",
     "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))

@@ -45,6 +45,7 @@
 #include "devtools_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
+#include "boardtest_screen.h"
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
@@ -2646,6 +2647,7 @@ static sys_ui menu_dev(void)
 	                 .no_devtools = !devtools_offered(),
 	                 .no_test_build = !testbuild_on(),
 	                 .no_news = !whatsnew_here(),
+	                 .no_board_tests = !boardtest_here(),
 	                 .no_lights = !plat_side_light_parts(),
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
@@ -3462,6 +3464,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		break;
 	case PM_REPORT:       report_screen(a); break;
 	case PM_IDEA:         idea_screen(a); break;
+	case PM_BOARDTEST:    boardtest_screen(a); break;
 	case PM_TEST:         testbuild_screen(a); break;
 	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */

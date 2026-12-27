@@ -121,7 +121,7 @@ FILES_APP_SDK := build-native/files-sdk
 # which loads the SDL3 beside it as it starts) then stops in a dialog before
 # main runs. The undefined-behavior one loads nothing, and stays.
 FILES_APP_COMMA := ,
-FILES_APP_SAN = $(if $(filter Darwin,$(shell uname -s)),$(subst address$(FILES_APP_COMMA),,$(MEDIA_SAN)),$(MEDIA_SAN))
+FILES_APP_SAN = $(if $(filter Darwin,$(shell uname -s)),$(subst address$(FILES_APP_COMMA),,$(CHECK_SAN)),$(CHECK_SAN))
 
 # GCC's word for text that could be cut (mk/cross.mk builds the store so too).
 # A path that is written to is looked at in the code, and one too long is

@@ -74,6 +74,7 @@
 #include "record.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
+#include "boardtest_screen.h"
 #include "link_screen.h"
 #include "pminstall.h"
 #include "port_saves.h"
@@ -416,6 +417,7 @@ const char *shot_devtools;
 const char *shot_report;
 const char *shot_testbuild;
 const char *shot_whatsnew;
+const char *shot_boardtest;
 /* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
@@ -1524,6 +1526,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_APP_STOPPED_NONE: cq_text(q, out, n, item ? item : "Moss Quest"); break;
 	/* a test build's first start: its version */
 	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
+	case CQ_BT_EARLY: cq_text(q, out, n, 4); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
 	case CQ_PLAYLIST_DELETE: cq_text(q, out, n, item ? item : "Road Trip"); break;
 	case CQ_DL_DELETE_VIDEOS: cq_text(q, out, n, mb525); break;
@@ -2533,6 +2536,11 @@ static void shot_compose_once(app *a)
 	if (shot_whatsnew) {
 		ui_scrim(a->r, 0);
 		if (!whatsnew_shot(a, shot_whatsnew)) fprintf(stderr, "--whatsnew: no such thing: %s\n", shot_whatsnew);
+		return;
+	}
+	if (shot_boardtest) {
+		ui_scrim(a->r, 0);
+		if (!boardtest_shot(a, shot_boardtest)) fprintf(stderr, "--boardtest: no such state: %s\n", shot_boardtest);
 		return;
 	}
 	if (shot_testbuild) {

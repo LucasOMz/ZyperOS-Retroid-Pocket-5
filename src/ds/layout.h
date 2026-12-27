@@ -64,6 +64,7 @@
 #define DS_PAGE_ROW_DEAD        45
 #define DS_PAGE_ANSWERS_W       912
 #define DS_MENU_ROW             72
+#define DS_MENU_ROW_CLOSE       64
 #define DS_MENU_PAD             56
 #define DS_TAB_MOVE_NAME        96
 #define DS_TAB_MOVE_IN          64

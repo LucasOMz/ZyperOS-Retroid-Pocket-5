@@ -117,10 +117,14 @@ extern float shot_about_scroll;
 extern const char *shot_devtools;
 /* --report STATE: MENU > Help > Report a Bug (src/report_screen.h) */
 extern const char *shot_report;
-/* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
+/* --testbuild STATE: MENU > Help > Tests and Fixes > Test This Build
+ * (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
 /* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
 extern const char *shot_whatsnew;
+/* --boardtest STATE: MENU > Help > Tests and Fixes, a signed test's screens
+ * (src/boardtest_screen.h) */
+extern const char *shot_boardtest;
 extern int shot_language;
 extern int shot_music_page;
 extern bool shot_wifi_page;

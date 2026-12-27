@@ -207,6 +207,7 @@ window.ZYPER_TOKENS = {
     "page-row-dead": 45,
     "page-answers-w": 912,
     "menu-row": 72,
+    "menu-row-close": 64,
     "menu-pad": 56,
     "tab-move-name": 96,
     "tab-move-in": 64,

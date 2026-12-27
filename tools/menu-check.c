@@ -1322,9 +1322,30 @@ static void zyperos_menu_online(void)
 	printf("the Suggest an Idea row:\n");
 	ck(!strcmp(rows[PM_IDEA].label, "Suggest an Idea"), "it is there");
 	ck(rows[PM_IDEA].live && !rows[PM_IDEA].value, "live, and nothing in its value column");
-	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_HELP && PM_IDEA == PM_ROWS - 1,
-	   "and sits right after Report a Bug, closing Help, the last tab");
+	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_HELP,
+	   "and sits right after Report a Bug, in Help");
 	ck(b.sound[PM_IDEA] == 0, "a row that opens a screen is plain");
+
+	/* Tests and Fixes (src/boardtest_screen.h, DESIGN.md 11.107): Help's
+	 * last row, live, nothing in its value column, a screen, so plain */
+	printf("the Tests and Fixes row:\n");
+	ck(!strcmp(rows[PM_BOARDTEST].label, "Tests and Fixes"), "it is there");
+	ck(rows[PM_BOARDTEST].live && !rows[PM_BOARDTEST].value, "live, and nothing in its value column");
+	ck(PM_BOARDTEST == PM_IDEA + 1 && sys_menu_tab_of(PM_BOARDTEST) == PT_HELP && PM_BOARDTEST == PM_ROWS - 1,
+	   "and sits right after Suggest an Idea, closing Help, the last tab");
+	ck(b.sound[PM_BOARDTEST] == 0, "a row that opens a screen is plain");
+	{
+		menu_row tr[MENU_MAX_ROWS];
+		menu_bufs tb;
+		const char *th;
+		int tn;
+
+		u.no_board_tests = true;
+		tn = sys_menu_build(&u, tr, &tb, &th);
+		ck(tn == n - 1 && !has_label(tr, tn, "Tests and Fixes") && has_label(tr, tn, "Test This Build"),
+		   "no test on the card: no row, and Test This Build stays");
+		u.no_board_tests = false;
+	}
 
 	/* Test This Build (src/testbuild_screen.h, DESIGN.md 11.85): Help's
 	 * first row on a test build alone, live, its value the build's name in
@@ -1411,7 +1432,7 @@ static void zyperos_menu_online(void)
 	{
 		/* Help and System's end, with and without a test build, and on a
 		 * release image with Developer Mode locked and unlocked */
-		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA };
+		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA, PM_BOARDTEST };
 		menu_row dr[MENU_MAX_ROWS];
 		menu_bufs db2;
 		const char *dh;
@@ -1426,10 +1447,10 @@ static void zyperos_menu_online(void)
 				u.no_devtools = !dev;
 				u.no_developer = !dev;
 				tn = sys_menu_tab_rows(&u, PT_HELP, tab);
-				ok = tn == 5 + test;
+				ok = tn == 6 + test;
 				for (k = 0; ok && k < tn; k++) ok = tab[k] == help[k + !test];
 				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, What's New, "
-				   "Report a Bug, Suggest an Idea");
+				   "Report a Bug, Suggest an Idea, Tests and Fixes");
 				tn = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 				ck(tn > 3 && (dev ? tab[tn - 1] == PM_DEVTOOLS && tab[tn - 2] == PM_DEVELOPER &&
 				                    tab[tn - 3] == PM_ABOUT && tab[tn - 4] == PM_CHANNEL
@@ -2267,7 +2288,7 @@ static void radio_less(void)
 	   "the rest is all there, Date & Time with it");
 	ck(!has_label(rows, n, "Card Style") && has_label(rows, n, "Appearance"),
 	   "Appearance stays; Card Style is absent");
-	ck(pm[n - 1] == PM_IDEA && !strcmp(rows[n - 1].label, "Suggest an Idea") &&
+	ck(pm[n - 1] == PM_BOARDTEST && !strcmp(rows[n - 1].label, "Tests and Fixes") &&
 	   pm[0] == PM_SEARCH && !strcmp(rows[0].label, "Search Games") &&
 	   pm[1] == PM_STATS && !strcmp(rows[1].label, "Play Time"),
 	   "and the list names the rows the build drew, first to last");

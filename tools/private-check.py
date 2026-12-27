@@ -630,6 +630,17 @@ Trip | notes.txt | Manuals | Albums | old.sh | scph5501.bin | pico8_64 | receive
 http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
     "what a server gives its things for the launcher alone": """
 00000000-0000-4000-8000-00000000000%d | 10000000-0000-4000-8000-00000000000%d | /nonexistent | new here""",
+    "a Board Test's: its name, what it says and asks, the answers it gives, its keys and its script": """
+Which Light Is Which | K36 Sticks | Rumble Motor | Panel Timing | Headphone Switch | speaker.test
+fits | other | old | new | ended | damaged | light-1 | light-2 | light-3 | light-4 | light-5 | light-%d
+Red | Blue | Green | Another Color | Nothing | Blinking | Not Sure
+It turns 5 lights on, one at a time, and asks what you see. | Look at the light under the screen. | Which color is lit?
+Look at the front of the handheld, under the screen and beside the buttons. Which color is lit now?
+test() {\\n | \\tfor n in 1 2 3 4 5; do\\n | \\t\\tstep $n 5 \\"Look at the light under the screen.\\"\\n
+\\t\\tline_on LED$n || continue\\n
+\\t\\tuntil ask light-$n \\"Which color is lit?\\" Red Blue Green \\"Another Color\\" Nothing; do\\n
+\\t\\t\\tline_off LED$n; sleep 1; line_on LED$n\\n | \\t\\tdone\\n | \\t\\tline_off LED$n\\n | \\tdone\\n
+undo() { lines_release; }\\n""",
     "a count or a size": """
 883 MB | 19796 left today | 1 joined | 1 connected | 1 signed in | found:%d | result:%d,%d,%d | 1.1.2-rc.3 | 1.144.1
 85 -5 4100 wall 1 1 | 100 -5 4290 wall 1 1 | 92 1480 4150 wall 1 | 62 1480 4120 wall 1""",

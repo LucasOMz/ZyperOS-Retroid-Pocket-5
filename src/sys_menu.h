@@ -213,7 +213,7 @@ typedef enum {
 	 * on a release image, where it only opens its page) and its tools */
 	PM_DEVELOPER, PM_DEVTOOLS,
 	/* Help */
-	PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA,
+	PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA, PM_BOARDTEST,
 	PM_ROWS
 } pm_row;
 
@@ -470,6 +470,10 @@ typedef struct {
 	bool        no_test_build;
 	/* Nothing for What's New to show here (src/whatsnew.h): no row */
 	bool        no_news;
+	/* No signed test on the card, or an image that can check none: no Tests
+	 * and Fixes, Help's last row (boardtest_here, src/boardtest_screen.h).
+	 * False means present, as for the radios. */
+	bool        no_board_tests;
 	const char *test_build;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
