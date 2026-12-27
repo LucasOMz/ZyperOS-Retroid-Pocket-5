@@ -20,17 +20,7 @@
 
 static void on_option_line(const char *line, void *ctx)
 {
-	codefs *out = ctx;
-	codef o;
-
-	/* An OPTMORE line carries on the option before it */
-	if (out->n > 0 && codef_parse_more(line, &out->opt[out->n - 1])) return;
-	if (!codef_parse_line(line, &o)) return;
-	if (out->n >= CODEFS_MAX) {
-		codef_clear(&o);
-		return;
-	}
-	out->opt[out->n++] = o;
+	codefs_line(ctx, line);
 }
 
 static void load_current(coreopts_ui *ui)
@@ -377,7 +367,7 @@ static menu_result cop_power(app *a, void *ctx)
 bool coreopts_page(app *a, const system_cfg *s, const char *file, SDL_Texture *bg)
 {
 	/* On the heap: with libretro's 128 values an option (CODEFS_VALUES_MAX)
-	 * the page's state is some 370 KB */
+	 * the page's state is about 1 MB */
 	cop_page *pg = calloc(1, sizeof *pg);
 	menu_style st;
 	bool quit;
@@ -492,7 +482,7 @@ static void gather_shot(coreopts_ui *ui)
 
 void coreopts_shot_draw(app *a, int row)
 {
-	static coreopts_ui ui;   /* some 370 KB, so not on the stack */
+	static coreopts_ui ui;   /* about 1 MB, so not on the stack */
 	menu_row rows[CODEFS_MAX + 4];
 	const system_cfg *s;
 	int n, sel;

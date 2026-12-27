@@ -30,6 +30,7 @@ typedef struct {
 	/* Which row each is, for the cursor to stay on it (menu_style's ids):
 	 * the option's place in the list, CODEFS_MAX for Reset Core Settings */
 	unsigned char   row_id[CODEFS_MAX + 4];
+	_Static_assert(CODEFS_MAX <= 255, "a row's number is a byte, and so is the Reset row's, CODEFS_MAX");
 	/* A value was sent since the core was last asked what it hides */
 	bool            sent;
 	unsigned char   sound[CODEFS_MAX + 4];
