@@ -677,6 +677,19 @@ it = File delle sue cartelle che non sono di nessuna riga: copertine, playlist
 vi = Tệp trong các thư mục không thuộc mục nào ở trên: ảnh bìa, danh sách phát
 ko = 위 항목에 포함되지 않은 표지·재생 목록 등의 파일
 
+[storage.apps_rest_caption]
+note = The line under the list for the last row (Other Files) on Apps' page in Storage: what the Apps folder holds that is no app's own, so the rows add up: the store's list and the files apps share. As storage.media_rest_caption.
+en = Files no app above holds: the store's list, what apps share
+zh-Hans = 不属于以上任何应用的文件：商店列表、应用共用的文件
+es = Archivos que no son de ninguna app: la lista de la tienda, lo que comparten
+pt-BR = Arquivos que não são de nenhum app: a lista da loja, o que os apps compartilham
+fr = Fichiers hors des applis ci-dessus\u00a0: la liste de la boutique, ce qu'elles partagent
+de = Dateien, die zu keiner App gehören: die Liste des Stores, was Apps teilen
+ja = 上のどのアプリにも入らないファイル：ストアの一覧、アプリが共有するもの
+it = File che non sono di nessuna app: l'elenco dello store, ciò che le app condividono
+vi = Tệp không thuộc ứng dụng nào ở trên: danh sách của cửa hàng, phần ứng dụng dùng chung
+ko = 위 앱에 포함되지 않은 파일: 스토어 목록, 앱이 함께 쓰는 파일
+
 # A second card (MENU > System > Storage on a handheld with two card slots,
 # DESIGN.md 11.32): a tab for each card, the second card's own rows, Eject,
 # and what its tab says when it has no card to show. The cards' names are

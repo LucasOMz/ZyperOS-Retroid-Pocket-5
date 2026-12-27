@@ -4,4 +4,6 @@ CHECKS += check-xfer
 #| is in only the card itself: no "..", no link anywhere on the way, its console folders and games folder kept;
 #| `Received`, the card's folder for what a share sends that has no root, a place to a share's server alone
 #| (`xfer_set_share`): no place to the File Transfer page by any spelling, never among the roots it lists,
-#| its part-files the server's own at any open
+#| its part-files the server's own at any open; an
+#| installed app's card folder (Books) a place of its own, and never one of the
+#| system's folders by that way: not by "..", a slash, another case of its letters, or a link

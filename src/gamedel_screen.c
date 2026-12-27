@@ -3,6 +3,7 @@
 #include "syncd.h"
 
 #include "app.h"
+#include "apps_screen.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
 #include "artsrc.h"
@@ -38,6 +39,11 @@ void delete_ask_preview(app *a)
 	char q[LIB_NAME + 512];
 
 	if (v->list.count == 0) return;
+	/* On an app: Remove App's question (src/apps_screen.h) */
+	if (is_apps(&a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)])) {
+		apps_remove_preview(a);
+		return;
+	}
 	cq_text(CQ_GAME_DELETE, q, sizeof q, sv_game(v, v->cursor)->title);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);

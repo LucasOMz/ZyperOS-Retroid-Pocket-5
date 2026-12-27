@@ -12,7 +12,12 @@
  *      home and continues no game (src/main.c);
  *   2. a port running (its record, src/ctl.h): USR2 to launch.sh, the
  *      in-game menu's own Quit; if the port is still there after
- *      PORT_GRACE_MS, its process group is killed;
+ *      PORT_GRACE_MS, its process group is killed. An app from the Apps
+ *      shelf is run the same way, and what is still there then is what is
+ *      in its box: each of its process groups is killed, found by the box
+ *      itself (a root with the pack at /app) and never by a command line,
+ *      which for an app names portkeys. No process is started for it, so
+ *      it works when an app has filled the table of processes;
  *   3. otherwise the launcher: TERM, which ends a game the way POWER's save
  *      does (the resident is told to stop, the state is written); if it is
  *      still up after LAUNCHER_GRACE_MS, KILL to it and to Diatom.
@@ -36,7 +41,9 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <poll.h>
+#include <sched.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,6 +140,51 @@ static int pid_with_arg(const char *arg)
 	return found;
 }
 
+/* The processes in an app's box, up to `cap` of them: each has the pack at
+ * /app in a root of its own (launch.sh's app_procs asks the same). Read
+ * from /proc here, with no process started. */
+static int boxed(int *pids, int cap)
+{
+	DIR *d = opendir("/proc");
+	struct dirent *e;
+	int n = 0;
+
+	if (!d) return 0;
+	while (n < cap && (e = readdir(d))) {
+		char p[64];
+
+		if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
+		snprintf(p, sizeof p, "/proc/%s/root/app/zyper.manifest", e->d_name);
+		if (access(p, F_OK) == 0) pids[n++] = atoi(e->d_name);
+	}
+	closedir(d);
+	return n;
+}
+
+/* An app that did not end: KILL to each process group in its box, the
+ * whole group at once, which a process that keeps making processes does
+ * not outrun, then to what is left by itself; never to this program's own
+ * group or the group of `keep` (launch.sh). True where a box was there. */
+static bool box_kill(int keep)
+{
+	int box[64], n, i, round, was = 0;
+	const pid_t mine = getpgid(0), kept = keep > 0 ? getpgid(keep) : -1;
+
+	for (round = 0; round < 20 && (n = boxed(box, 64)) > 0; round++) {
+		if (!was) fprintf(stderr, "zyhome: the app did not end, killing what is in its box\n");
+		was = 1;
+		for (i = 0; i < n; i++) {
+			const pid_t g = getpgid(box[i]);
+
+			if (g > 1 && g != mine && g != kept) kill(-g, SIGKILL);
+			kill(box[i], SIGKILL);
+		}
+		nap(100);
+	}
+	if (was && boxed(box, 64) > 0) fprintf(stderr, "zyhome: processes are still in the app's box\n");
+	return was != 0;
+}
+
 static void go_home(void)
 {
 	int pid, script;
@@ -144,11 +196,18 @@ static void go_home(void)
 	fprintf(stderr, "zyhome: back to the home\n");
 
 	if (ctl_port_read(ctl_dir(), &pid, &since, path, sizeof path) && kill(pid, 0) == 0) {
+		int one[1];
+
 		script = pid_with_arg(path);
 		fprintf(stderr, "zyhome: ending the port %s\n", path);
-		if (script > 0) kill(pid, SIGUSR2);
+		/* An app's path is an argument of portkeys, not of the app: the app
+		 * is what is in the box, whether portkeys still runs or not */
+		if (script > 0 || boxed(one, 1) > 0) kill(pid, SIGUSR2);
 		until = now_ms() + PORT_GRACE_MS;
-		while (now_ms() < until && pid_with_arg(path) > 0) nap(200);
+		while (now_ms() < until && (pid_with_arg(path) > 0 || boxed(one, 1) > 0)) nap(200);
+		/* With the box emptied launch.sh ends portkeys and brings the
+		 * launcher back as after any app. No box: a port, as before */
+		if (box_kill(pid)) return;
 		if ((script = pid_with_arg(path)) > 0) {
 			fprintf(stderr, "zyhome: the port did not end, killing its group\n");
 			kill(-script, SIGKILL);
@@ -185,6 +244,26 @@ static in_button menu_as(void)
 	if (!strcmp(w, "l3")) return IN_L3;
 	if (!strcmp(w, "select")) return IN_SELECT;
 	return IN_NONE;
+}
+
+/* The way out of a dead end has to work in one: a program that takes
+ * every processor (an app that makes processes without end, a port in a
+ * loop) must not keep this one from reading the pad. So it takes the first
+ * real-time class at its lowest priority, which runs before every ordinary
+ * process whenever it has something to do; an app in its box cannot take
+ * that place (tools/portkeys.c, above_the_app, says why). It is safe here
+ * for the same reason as there: this process waits in poll for a key and
+ * works for a moment at a press, and what it does then (a signal to
+ * launch.sh, a kill of the group after PORT_GRACE_MS) starts no process. */
+#ifndef SCHED_RESET_ON_FORK
+#define SCHED_RESET_ON_FORK 0x40000000  /* linux/sched.h, Linux 2.6.32 */
+#endif
+static void above_every_program(void)
+{
+	struct sched_param first = { .sched_priority = 1 };
+
+	if (sched_setscheduler(0, SCHED_FIFO | SCHED_RESET_ON_FORK, &first) != 0)
+		fprintf(stderr, "zyhome: no real-time place (%s); MENU+START waits as any process\n", strerror(errno));
 }
 
 /* SELECT held is the MENU Button from here on: said to the launcher, which
@@ -228,6 +307,7 @@ int main(void)
 	int i;
 
 	signal(SIGPIPE, SIG_IGN);
+	above_every_program();
 	while (d && (e = readdir(d)) && n < MAX_PADS) {
 		char path[300];
 		unsigned long keys[NLONGS(KEY_MAX)] = { 0 };

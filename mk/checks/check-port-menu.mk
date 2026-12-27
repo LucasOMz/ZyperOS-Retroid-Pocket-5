@@ -1,6 +1,8 @@
 CHECKS += check-port-menu
 #| the in-game menu over a program of its own, OpenBOR, a PortMaster port (tools/fixtures/ports'
-#| Star Farm) and PortMaster itself, a game's tabs since 1.1.0-rc.8 (src/game_menu.h's
+#| Star Farm), PortMaster itself and an app from the Apps shelf (the tag `APPS`, its system made
+#| for the menu alone, its All Controls pages its manifest's name and `control` lines, read from
+#| the copy launch.sh's run_app takes out of the pack), a game's tabs since 1.1.0-rc.8 (src/game_menu.h's
 #| `gm_tab_rows`, `gm_ctltab`): the real launcher in desk mode's dummy window as portkeys starts it
 #| (`--port-menu TAG GAME`), as the host's own profile and as the Pixel 2 (`--device` after the
 #| game): the Game tab first, Continue and Quit; R1 the Display tab, Screen Colors alone where the
@@ -8,7 +10,9 @@ CHECKS += check-port-menu
 #| Controls tab, All Controls alone, A opening the program's read-only pages (their heading and
 #| page count drawn), B back on the row; X from the Controls tab Quit (11); the next menu opening
 #| where the last was left (`/tmp/zyperos-port-menu-mem`), B Continue (10); OpenBOR still starting
-#| (`--waiting`) Keep Waiting and Quit; MENU's lock over a port (`--lock`), the launcher's own lock
+#| (`--waiting`) Keep Waiting and Quit; an app that wants the network (`--net-wanted`): Turn On Wi-Fi
+#| under Continue with Wi-Fi off and the internet allowed, A Wi-Fi's own list with no network saved, B
+#| back on the row, and no such row with the internet not allowed or a network there; MENU's lock over a port (`--lock`), the launcher's own lock
 #| in its order: locked, the pop-up with the screen lit, dark by itself, a press lighting the pop-up
 #| again at the lowest rung, dark again, SELECT+START held for Hold to Unlock opening it, Continue
 #| (10), and Auto Off while locked POWER (12); the lock over the frame the port stopped on

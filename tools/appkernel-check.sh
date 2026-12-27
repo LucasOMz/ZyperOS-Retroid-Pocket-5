@@ -83,6 +83,31 @@ else
 	bad "the RK3326's kernel with cgroups off lacks '$miss', not ' CGROUPS CGROUP_PIDS'"
 fi
 
+# And each of those images mounts its /proc at boot with the system's other
+# processes hidden, by the very words zyrun reads back from its own mount
+# (src/zyrun.h, "/proc in the box"): the inittab of the last of the image's
+# root overlays that has one. Without it zyrun holds no box there.
+HIDE=$(sed -n 's/^#define ZYRUN_PROC_HIDE  *"\(.*\)"$/\1/p' src/zyrun.h)
+echo "each A133 image mounts /proc at boot with $HIDE"
+[ -n "$HIDE" ] || bad "src/zyrun.h names no ZYRUN_PROC_HIDE"
+for name in $(kernel_handhelds); do
+	fl=$(flavor_of_device "$(handheld_image "$name")")
+	[ -f "$fl" ] && [ "$(flavor_get "$fl" SOC)" = a133 ] || continue
+	def=plastron/buildroot/configs/$(flavor_get "$fl" DEFCONFIG)
+	tab=
+	for o in $(sed -n 's/^BR2_ROOTFS_OVERLAY="\(.*\)"$/\1/p' "$def" | sed 's|\$(BR2_EXTERNAL_PX2_PATH)|plastron/buildroot|g'); do
+		[ -f "$o/etc/inittab" ] && tab=$o/etc/inittab
+	done
+	if [ -z "$tab" ]; then
+		bad "$name: no inittab in its image's root overlays ($def)"
+	elif [ "$(grep -c '^::sysinit:.*mount -t proc ' "$tab")" = 1 ] &&
+	     grep -qx "::sysinit:/bin/mount -t proc -o $HIDE proc /proc" "$tab"; then
+		ok "$name's image mounts /proc once at boot, with $HIDE ($tab)"
+	else
+		bad "$name's image does not mount /proc at boot with $HIDE: $(grep 'mount -t proc' "$tab" | tr '\n' ';') ($tab)"
+	fi
+done
+
 # before BOARD PATCH LACKS: that board's A133 kernel as it was before PATCH
 before() {
 	if f=$(kernel_a133 "$1" "$T/before-$1-$2" "$2"); then

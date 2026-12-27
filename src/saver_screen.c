@@ -547,11 +547,14 @@ void saver_shot(app *a)
 
 	/* The game the shelf is on, else the first game on the first shelf */
 	i = a->sys_cursor;
-	if (i >= 0 && i < a->sys.count && !is_mp4(&a->sys.systems[i]) && a->view[i].list.count > 0)
+	if (i >= 0 && i < a->sys.count && !is_mp4(&a->sys.systems[i]) && !is_apps(&a->sys.systems[i]) &&
+	    a->view[i].list.count > 0)
 		j = a->view[i].cursor;
 	else
 		for (i = 0; i < a->sys.count; i++)
-			if (!is_mp4(&a->sys.systems[i]) && !a->view[i].owner && a->view[i].list.count > 0) break;
+			if (!is_mp4(&a->sys.systems[i]) && !is_apps(&a->sys.systems[i]) && !a->view[i].owner &&
+			    a->view[i].list.count > 0)
+				break;
 	if (i < a->sys.count) {
 		const game_entry *g = sv_game(&a->view[i], j < a->view[i].list.count ? j : 0);
 

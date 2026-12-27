@@ -466,7 +466,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
     if(games_line[0]) x=meta_part(r,chrome,games_line,x,my);
     if(info->install||info->howto) x=meta_part(r,chrome,T(S_PORTMASTER_NOT_INSTALLED),x,my);
     /* Firmware it cannot start without, in **warning**: what A would say */
-    if(info->needs && *info->needs) x=meta_part_in(r,chrome,info->needs,x,my,ui_col(theme()->warning,255));
+    if(info->needs && *info->needs) x=meta_part_in(r,chrome,info->needs,x,my,ui_col(info->needs_ink?theme()->accent_ink:theme()->warning,255));
     if(info->played && *info->played) {
         char text[64]; snprintf(text,sizeof text,T(S_GAMES_PLAYED),info->played);
         x=meta_part(r,chrome,text,x,my);

@@ -27,7 +27,8 @@ Pixel 2's are shown; docs/releases/README.md):
 | `ZyperOS-v<ver>-pixel2-update.zpk` | Every file of the image's own ZyperOS folder, one after the other: a gzip member where that is at least 5% smaller, else the bytes as they are. |
 | `ZyperOS-pixel2-update.txt` | The list: for each file its path, size, SHA-256, and place and length in the pack. Signed. Its `note` lines are What's New: the points under the release notes' "## What's new" heading, each whole, as plain text (tools/update-pack.py; until 2026-11-11 cut at 110 characters). The name has no version, so `releases/latest/download/` always finds the newest. |
 
-The list (format 1, read by `update/manifest.c`):
+The list (format 1, read by `update/manifest.c`; its signature is checked by
+`src/signed/listsign.c`, which the app store's list shares):
 
 ```
 zyperos-update 1

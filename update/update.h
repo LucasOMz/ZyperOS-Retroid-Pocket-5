@@ -5,7 +5,9 @@
  * The program runs beside the launcher, never inside it: a download can take
  * minutes and must go on while the player leaves the screen, and everything
  * that touches the network and the signature lives here, where it can be run
- * and tested on its own (tools/update-check.sh, over SSH on the device).
+ * and tested on its own (tools/update-check.sh, over SSH on the device). The
+ * signature's check itself is src/signed/listsign.c, which this program
+ * links and the app store's list shares.
  *
  * What it trusts: the public keys in the system image (/etc/zyperos/
  * update-keys) and nothing else. The release list (the manifest) is signed

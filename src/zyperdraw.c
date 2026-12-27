@@ -203,6 +203,22 @@ void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
 	draw_zyper_pose(r, cx, cy, h, &p, dim, alpha);
 }
 
+bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, float tongue,
+                     SDL_Rect *box, int *cell)
+{
+	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	const zy_look o = zy_look_at(&p);
+	const float sc = render_scale(r);
+	int n, cpx, gx, gy, i;
+
+	zy_grid(h, sc, &n, &cpx);
+	if ((i = frame_for(r, n, &o)) < 0 || !g_zf[i].tex) return false;
+	zy_origin(n, cpx, sc, cx, cy, &gx, &gy);
+	*box = (SDL_Rect){ gx + g_zf[i].i0 * cpx, gy + g_zf[i].j0 * cpx, g_zf[i].w * cpx, g_zf[i].h * cpx };
+	*cell = cpx;
+	return true;
+}
+
 /* His shadow on Beard, DESIGN.md 10: there his beard is the ground's own
  * white, and he casts the **focus-small** shadow, 8 down, blurred 20, ink at
  * 18%, the way everything in Beard is lifted. Salt & Pepper casts none.

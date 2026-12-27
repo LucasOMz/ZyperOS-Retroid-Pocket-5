@@ -53,6 +53,26 @@ void menu_meta_value(const char *words, char *out, size_t n)
 	menu_glyph_meta_value(-1, words, out, n);
 }
 
+bool menu_art_is(const char *label)
+{
+	return label && label[0] == MENU_ART_MARK[0] && label[1] == MENU_ART_MARK[1] && label[2] >= 'A';
+}
+
+int menu_art_of(const char *label)
+{
+	return menu_art_is(label) ? label[2] - 'A' : -1;
+}
+
+const char *menu_art_words(const char *label)
+{
+	return menu_art_is(label) ? label + 3 : label;
+}
+
+void menu_art_label(int art, const char *words, char *out, size_t n)
+{
+	snprintf(out, n, "%s%c%s", MENU_ART_MARK, 'A' + art, words ? words : "");
+}
+
 int menu_step_sel(const menu_row *rows, int n, int sel, int dir)
 {
 	int k;

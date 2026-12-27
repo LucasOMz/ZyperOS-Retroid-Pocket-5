@@ -417,6 +417,80 @@ int main(void)
 		deny("card2", "a handheld with one slot reached a second card");
 	}
 
+	/* The installed apps' card folders: a place each beside Music and
+	 * Audiobooks, and never one of the system's folders by another way */
+	printf("  the apps' card folders, and no folder of the system's among them:\n");
+	{
+		static const char *const names[] = { "Books", "books", "Roms", "saves", "ZyperOS", "zyperos.next", "Developer",
+			"Apps", "Emulators", "..", ".hidden", "a/b", "", " x", "x ", "two  spaces", "Sheet Music", NULL,
+			"a name that is longer than thirty two",
+			/* a way up or down in the name, wherever it stands */
+			".", "../Developer", "Music/..", "/Books", "Books/", "Books/../Bios", "Books\\..", "%2e%2e", "Books%2f",
+			/* each name of the system's in another case: one folder to the card */
+			"ROMS", "sAVES", "mUSIC", "AUDIOBOOKS", "videos", "menu music", "BIOS", "save states", "DEVELOPER",
+			"apps", "EMULATORS", "ports", "ZYPEROS", "TORTOS", "card", "CARD 2", "system volume information" };
+		const char *why = NULL;
+
+		xfer_set_folders(names, (int)(sizeof names / sizeof names[0]));
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		CHECK(xfer_root_count() == 10, "expected Books and Sheet Music beside the eight, got %d roots", xfer_root_count());
+		CHECK(xfer_root_at(4) && !strcmp(xfer_root_at(4)->name, "app.Books") &&
+		      !strcmp(xfer_root_at(4)->label, "Books") && !strcmp(xfer_root_at(4)->path, "/mnt/SDCARD/Books"),
+		      "Books is not the place after Videos: %s", xfer_root_at(4) ? xfer_root_at(4)->name : "(none)");
+		CHECK(xfer_root_at(6) && !strcmp(xfer_root_at(6)->name, "bgm") && !strcmp(xfer_root_at(6)->label, "Menu Music"),
+		      "Menu Music is not after them");
+		allow("app.Books/Alice.epub", "/mnt/SDCARD/Books/Alice.epub");
+		allow("app.Sheet%20Music/a.pdf", "/mnt/SDCARD/Sheet Music/a.pdf");
+		allow("books/A/1.mp3", "/mnt/SDCARD/Audiobooks/A/1.mp3");
+		deny("Books/Alice.epub", "a card folder reached by its bare name");
+		deny("app.Books/../Developer/id.pub", "\"..\" out of an app's folder");
+		deny("app.Developer/id.pub", "the system's own folder as an app's");
+		/* A part in a folder that was an app's place and is none now */
+		{
+			static const char *const no[] = { "/mnt/SDCARD/Music/x.part", "/mnt/SDCARD/Audiobooks/A/x.part",
+				"/mnt/SDCARD/Developer/x.part", "/mnt/SDCARD/dEVELOPER/x.part", "/mnt/SDCARD/ZyperOS/x.part",
+				"/mnt/SDCARD/Save States/x.part", "/mnt/SDCARD/.hidden/x.part", "/mnt/SDCARD/x.part",
+				"/mnt/SDCARD/Comics", "/mnt/SDCARD/Comics/", "/mnt/SDCARD/Comics//x.part",
+				"/mnt/SDCARD/Comics/./x.part", "/mnt/SDCARD/Comics/../Developer/x.part", "/mnt/SDCARD/Comics/..",
+				"/mnt/SDCARD/../Comics/x.part", "/mnt/SDCARDS/Comics/x.part", "Comics/x.part", "", NULL };
+			const char *rel = NULL;
+
+			CHECK(xfer_left("/mnt/SDCARD/Comics/Tintin/x.part", &rel) && rel && !strcmp(rel, "Comics/Tintin/x.part"),
+			      "a part in a folder that was an app's place is nobody's: %s", rel ? rel : "(none)");
+			CHECK(xfer_left("/mnt/SDCARD/Books/x.part", &rel) && !strcmp(rel, "Books/x.part"),
+			      "a part in an app's place now is nobody's");
+			for (size_t i = 0; i < sizeof no / sizeof no[0]; i++)
+				CHECK(!xfer_left(no[i], &rel), "%s is taken for a part in an app's old place", no[i] ? no[i] : "NULL");
+		}
+		CHECK(xfer_delete_rule("/mnt/SDCARD/Books", &why) == XFER_DEL_NO, "an app's folder itself may be deleted");
+		CHECK(xfer_delete_rule("/mnt/SDCARD/Books/Dumas", &why) == XFER_DEL_ALL, "a folder of books goes only empty");
+		CHECK(!xfer_console("/mnt/SDCARD/Books/Dumas"), "a folder of books is a console's");
+		deny("app.books/Alice.epub", "an app's folder in another case than its own");
+		deny("app.", "a place with no name");
+		deny("app..", "\".\" as a place");
+		deny("app.../Developer/id.pub", "\"..\" as a place");
+		deny("app.Books%2F..%2FDeveloper%2Fid.pub", "an encoded way out of an app's folder");
+		/* An app removed, and another put on, while the page is open: the
+		 * places are the ones it opened with, each still its own folder */
+		{
+			static const char *const later[] = { "Comics" };
+
+			xfer_set_folders(NULL, 0);
+			allow("app.Books/Alice.epub", "/mnt/SDCARD/Books/Alice.epub");
+			CHECK(xfer_root_count() == 10 && !strcmp(xfer_root_at(4)->label, "Books"),
+			      "an app removed while the page is open changed its places");
+			xfer_set_folders(later, 1);
+			CHECK(!strcmp(xfer_root_at(4)->label, "Books") && !strcmp(xfer_root_at(5)->label, "Sheet Music"),
+			      "a place took another app's name: %s, %s", xfer_root_at(4)->label, xfer_root_at(5)->label);
+			deny("app.Comics/1.cbz", "a folder that was no place when the page opened");
+			CHECK(xfer_delete_rule("/mnt/SDCARD/Books", &why) == XFER_DEL_NO, "a removed app's folder itself may be deleted");
+		}
+		xfer_set_folders(NULL, 0);
+		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		CHECK(xfer_root_count() == 8, "the apps' folders stayed with none set: %d roots", xfer_root_count());
+		deny("app.Books/Alice.epub", "an app's folder reached with no app");
+	}
+
 	/* An ext4 card has links, the system card none: a path into the card
 	 * through a link anywhere on the way is refused, whether it points out
 	 * of the card or back into it, a file or a folder; a name that is not
@@ -455,6 +529,43 @@ int main(void)
 			xfer_card2_set(XFER_CARD2_OUT, NULL);
 			CHECK(!xfer_inside(want), "a part on the card out is inside a root");
 			xfer_set_card2(NULL, NULL);
+			/* An app's card folder the same way, and its own name too: the
+			 * app's program writes there. "Books" is a link in its place,
+			 * "Notes" a folder with links in it. */
+			{
+				static const char *const names[] = { "Books", "Notes", "Comics" };
+				char top[200];
+
+				snprintf(top, sizeof top, "%s/card1", dir);
+				mkdir(top, 0777);
+				snprintf(p, sizeof p, "%s/Developer", top);       mkdir(p, 0777);
+				snprintf(p, sizeof p, "%s/Books", top);           symlink("Developer", p);
+				snprintf(p, sizeof p, "%s/Notes", top);           mkdir(p, 0777);
+				snprintf(p, sizeof p, "%s/Notes/up", top);        symlink("..", p);
+				snprintf(p, sizeof p, "%s/Notes/hosts", top);     symlink("/etc/hosts", p);
+				xfer_set_folders(names, 3);
+				xfer_init("/mnt/SDCARD/Roms", top, "/mnt/SDCARD/.userdata/shared");
+				deny("app.Books", "an app's folder that is a link was taken");
+				deny("app.Books/id.pub", "a path through a link in an app's folder's place was taken");
+				deny("app.Notes/up", "a link in an app's folder was taken");
+				deny("app.Notes/up/Developer/id.pub", "a path through a link in an app's folder was taken");
+				deny("app.Notes/hosts", "a file that is a link in an app's folder was taken");
+				snprintf(want, sizeof want, "%s/Notes/a.txt", top);
+				allow("app.Notes/a.txt", want);
+				snprintf(want, sizeof want, "%s/Comics/1.cbz", top);
+				allow("app.Comics/1.cbz", want);          /* not made yet */
+				snprintf(want, sizeof want, "%s/Books/id.pub.part", top);
+				CHECK(!xfer_inside(want), "a part behind a link in an app's folder's place is inside a root");
+				snprintf(want, sizeof want, "%s/Notes/a.txt.part", top);
+				CHECK(xfer_inside(want), "a part in an app's folder is not inside a root");
+				xfer_set_folders(NULL, 0);
+				snprintf(p, sizeof p, "%s/Notes/hosts", top);     remove(p);
+				snprintf(p, sizeof p, "%s/Notes/up", top);        remove(p);
+				snprintf(p, sizeof p, "%s/Notes", top);           rmdir(p);
+				snprintf(p, sizeof p, "%s/Books", top);           remove(p);
+				snprintf(p, sizeof p, "%s/Developer", top);       rmdir(p);
+				rmdir(top);
+			}
 			snprintf(p, sizeof p, "%s/roms/psx/game.chd", c2);  remove(p);
 			snprintf(p, sizeof p, "%s/roms/back", c2);          remove(p);
 			snprintf(p, sizeof p, "%s/out", c2);                remove(p);

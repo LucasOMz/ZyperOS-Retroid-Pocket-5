@@ -21,6 +21,7 @@
 
 #include "audioout.h"            /* aout_level_to_raw, the launcher's */
 #include "device/brick_levels.h"
+#include "device/brick_motorpin.h"   /* the motor's pin, the launcher's own code */
 #include "device/profile.h"
 #include "speakerquiet.h"
 
@@ -44,82 +45,51 @@ const char *const pkdev_menu_fb = "/dev/fb0";
  * starts, so the Brick, the Brick Pro and the Smart Pro are one code. */
 const struct pklayer_ops *const pkdev_layer = &pklayer_sunxi;
 
-/* The motor: PH3 (GPIO 227) on the AXP2202's BLDO3 rail, as Diatom's Brick
- * port and the launcher run it (diatom/port/brick.c's motor_open,
- * src/device/brick.c's motor_ready): only with the rail on, which is read and
- * never written, and the pin made an output that starts low in one step. The
- * launcher sets it low again when it takes the display back (motor_safe). */
-#define MOTOR_PIN  "/sys/class/gpio/gpio227"
-#define MOTOR_RAIL "axp2202-bldo3"
-
-static bool put(const char *path, const char *text)
-{
-	const int fd = open(path, O_WRONLY | O_CLOEXEC);
-	const bool ok = fd >= 0 && write(fd, text, strlen(text)) == (ssize_t)strlen(text);
-
-	if (fd >= 0) close(fd);
-	return ok;
-}
-
-static void line_of(const char *dir, const char *name, char *out, size_t n)
-{
-	char path[320];
-	ssize_t r;
-	int fd;
-
-	snprintf(path, sizeof path, "/sys/class/regulator/%.200s/%s", dir, name);
-	fd = open(path, O_RDONLY | O_CLOEXEC);
-	r = fd >= 0 ? read(fd, out, n - 1) : -1;
-	if (fd >= 0) close(fd);
-	out[r > 0 ? r : 0] = '\0';
-	out[strcspn(out, "\n")] = '\0';
-}
-
-/* BLDO3's microvolts when it is on, 0 when off, -1 when there is none */
-static long motor_rail(void)
-{
-	DIR *d = opendir("/sys/class/regulator");
-	struct dirent *e;
-	long uv = -1;
-
-	while (d && uv < 0 && (e = readdir(d))) {
-		char v[48];
-
-		if (e->d_name[0] == '.') continue;
-		line_of(e->d_name, "name", v, sizeof v);
-		if (strcmp(v, MOTOR_RAIL)) continue;
-		line_of(e->d_name, "state", v, sizeof v);
-		uv = 0;
-		if (!strcmp(v, "enabled")) {
-			line_of(e->d_name, "microvolts", v, sizeof v);
-			uv = atol(v);
-		}
-	}
-	if (d) closedir(d);
-	return uv;
-}
-
+/* The motor: PH3 (GPIO 227) on the AXP2202's BLDO3 rail, by the launcher's
+ * own code for it (src/device/brick_motorpin.h). For a port it is a line that
+ * tools/pkmotor.h's process drives: opened here only with the rail on, which
+ * is read and never written, and the pin made an output that starts low in
+ * one step. The launcher sets it low again when it takes the display back
+ * (motor_safe). */
 static int motor_open(void)
 {
 	const long uv = motor_rail();
 	int fd;
 
 	if (uv <= 0) {
-		fprintf(stderr, "portkeys: no rumble for the port: %s %s\n", MOTOR_RAIL, uv < 0 ? "not found" : "off");
+		fprintf(stderr, "portkeys: no rumble for the port: axp2202-bldo3 %s\n", uv < 0 ? "not found" : "off");
 		return -1;
 	}
-	if (access(MOTOR_PIN "/value", F_OK) != 0) put("/sys/class/gpio/export", "227");
-	if (!put(MOTOR_PIN "/direction", "low") ||
-	    (fd = open(MOTOR_PIN "/value", O_WRONLY | O_CLOEXEC)) < 0) {
+	if (access(MOTOR_VALUE, F_OK) != 0) motor_put("/sys/class/gpio/export", "227");
+	if (motor_put("/sys/class/gpio/gpio227/direction", "low") != 0 ||
+	    (fd = open(MOTOR_VALUE, O_WRONLY | O_CLOEXEC)) < 0) {
 		fprintf(stderr, "portkeys: no rumble for the port: gpio227 would not be an output (%s)\n", strerror(errno));
 		return -1;
 	}
-	fprintf(stderr, "portkeys: the port's rumble on PH3 (gpio227), %s at %ld uV\n", MOTOR_RAIL, uv);
+	fprintf(stderr, "portkeys: the port's rumble on PH3 (gpio227), axp2202-bldo3 at %ld uV\n", uv);
 	return fd;
 }
 
 static const pkmotor_line motor_line = { motor_open };
 const struct pkmotor_line *const pkdev_motor = &motor_line;
+
+/* For an app portkeys runs it itself, on a thread of this file's. A run a
+ * buzz can hold ends by itself there; a longer one is held until portkeys
+ * says stop, which it does at the run's end, and the pin's own rule turns it
+ * off after BM_QUIET_MS whatever happens. Only where the profile has a
+ * motor. */
+extern const device_profile ZYPEROS_PROFILE;
+
+static bool motor_run_pct(int pct, int ms)
+{
+	const int duty = bm_duty(0xFFFF, 0xFFFF, (float)pct / 100.0f);
+
+	if (!ZYPEROS_PROFILE.rumble || pct <= 0 || ms <= 0) return false;
+	return (unsigned)ms <= BM_BUZZ_MAX_MS ? motor_buzz(duty, (unsigned)ms) : motor_hold(duty);
+}
+
+static const struct pkdev_motor_ops brick_motor = { motor_run_pct, motor_off };
+const struct pkdev_motor_ops *const pkdev_app_motor = &brick_motor;
 
 /* The FN switch, DOWN (1) on, as the launcher reads it (brick.c's
  * plat_fn_switch): read at every step, so a level set under it stays cut.

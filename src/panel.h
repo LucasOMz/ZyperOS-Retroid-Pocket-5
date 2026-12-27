@@ -255,6 +255,24 @@ void confirm_name(app *a, const char *name);
 /* True for the right answer, the action: a question whose left is Cancel */
 bool confirm_ask(app *a, cq_id q, const char *text);
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx);
+/* A question about an app, with rows of what the app asks for between its
+ * words and its answers (DESIGN.md 11.105; src/ds/askrow.h): each a mark, a
+ * name and the maker's reason, `n` of them (DS_CONFIRM_ROWS at most), over
+ * the shelf or `over`'s backdrop. `note`: one sentence under the rows, what
+ * a yes to The whole card means; NULL for none. The answer as
+ * confirm_ask_ex's. */
+int  confirm_ask_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                      const menu_style *over, void *ctx);
+void confirm_preview_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note);
+void confirm_lay_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                      ds_confirm_lay *l);
+/* The same with the rows' window at `first` (past its last place: at its
+ * end) and, for the frame, the cursor on the right answer: what that answer
+ * reads there, Next or its own word (src/ds/confirm.h) */
+void confirm_preview_rows_at(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                             int first);
+void confirm_lay_rows_at(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                         int first, ds_confirm_lay *l);
 /* One frame of it, the cursor where it starts, for a shot: over whatever
  * the caller drew */
 void confirm_preview(app *a, cq_id q, const char *text);
@@ -296,6 +314,17 @@ int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
 /* One line on a panel over the shelf, before something that blocks */
 void wait_panel(app *a, const char *heading, const char *msg);
+/* The menu whose backdrop and power rule a panel opened from it borrows,
+ * its context in *ctx: over a program of its own (the in-game menu's
+ * process, which has no shelf to draw behind anything), or NULL. The menu
+ * runner, wait_panel, the keyboard and a question with no `over` of its own
+ * ask it, so that a screen of MENU's, Wi-Fi's list with its keyboard and
+ * its questions, opens over the stopped program as it does over the shelf. */
+const menu_style *panel_over(void **ctx);
+/* Wi-Fi on and a network joined, for whoever needs one now: the saved one
+ * where Wi-Fi is off and one is saved, else MENU > Wi-Fi's list to pick one.
+ * Whether there is one then is the caller's to ask. */
+void wifi_join_any(app *a);
 /* What a screen with its own page draws first: the theme's ground */
 void draw_background(app *a);
 /* A move on a page heard: `b`'s step sound */
@@ -917,6 +946,9 @@ typedef struct {
 } slot_view;
 extern bool g_port_menu;
 extern bool g_port_waiting;
+/* The app under the menu wants the network and may have the internet
+ * (src/portmenu.h's PORT_MENU_NET_ARG) */
+extern bool g_port_net_wanted;
 extern const ds_rgb DIATOM_PAGE;
 extern bool g_game_dual;
 extern char g_pending_set[LIB_PATH * 2];

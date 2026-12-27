@@ -47,11 +47,18 @@
  * long names there, and the file was made under what was left. One that is
  * over this too decodes to more than XFER_PATH_MAX, so it is refused. */
 #define XFER_URL_MAX   (3 * XFER_PATH_MAX + 1)
+/* A card folder's name, as an app's manifest has it (ZYPACK_FOLDER_MAX), the
+ * most of them that get a place, and a place's name in a URL: "app." and the
+ * folder's name */
+#define XFER_FOLDER_MAX   32
+#define XFER_FOLDERS_MAX  16
+#define XFER_ROOT_NAME    (4 + XFER_FOLDER_MAX + 1)
 
 typedef struct {
-	char name[16];              /* what a URL calls it: "roms" */
+	char name[XFER_ROOT_NAME];  /* what a URL calls it: "roms" */
 	const char *label;          /* what a person calls it: "ROMs", in the
-	                             * language that is on (src/i18n.h) */
+	                             * language that is on (src/i18n.h); an
+	                             * app's folder by its own name */
 	char path[XFER_PATH_MAX];   /* absolute, no trailing slash */
 	/* Save states share a directory with two config files the launcher
 	 * writes. Nothing under this root may be a .cfg - not listed, not
@@ -60,6 +67,9 @@ typedef struct {
 	/* The second card's (xfer_set_card2): a root to every path only while
 	 * it is in (xfer_card2_set) */
 	bool card2;
+	/* An installed app's card folder (xfer_set_folders): the app's own
+	 * program writes in it, so no link is followed to it or in it */
+	bool app;
 } xfer_root;
 
 /* Paths in, rather than platform.h out, so this links into a check without
@@ -86,6 +96,25 @@ const xfer_root *xfer_root_at(int i);
  * names, any case. NULL takes every folder there, as xfer_set_systems's
  * NULL does for ROMs. */
 void xfer_set_card2(const char *mount, bool (*known)(const char *folder));
+
+/* THE APPS' CARD FOLDERS (docs/apps.md, Card folders): a folder at the top
+ * of the system card that an installed app keeps the player's own files in,
+ * a book reader's Books. Each is a place of its own beside Music and
+ * Audiobooks, "app.Books" in a URL and Books to a person, in every language.
+ * `names` are the manifests' own words, set before xfer_init and copied;
+ * NULL or 0, as it starts, for none.
+ *
+ * A manifest is somebody else's file, and a root is all the page may touch.
+ * So a name is held here once more, whatever read it: letters, digits and
+ * single spaces, XFER_FOLDER_MAX at most, and nobody's at the card's top
+ * (src/cardown.h), in any case of its letters. Another is no place, and
+ * neither is the second of two that are one folder.
+ *
+ * The places are xfer_init's: names set after it change none of them, and
+ * are the next one's. So an app removed while the page is open keeps its
+ * place until File Transfer closes. Its folder is the player's and stays on
+ * the card all the same (docs/apps.md), so a file on its way there lands. */
+void xfer_set_folders(const char *const *names, int count);
 
 /* Where the second card stands:
  *
@@ -148,6 +177,15 @@ bool xfer_resolve(const char *url_path, char *out, size_t outn);
  * A path that passes may still be anything there; what it is, is the caller's
  * question. */
 bool xfer_inside(const char *abs);
+
+/* The same question for a path in a place of an app's (xfer_set_folders),
+ * whether it is a place now or was one: its app was removed, or names
+ * another folder. True for a path in a folder at the system card's top that
+ * could be such a place, each name after it a plain one, and in none of the
+ * system's own places; *rel is then its path from the card's top. By its names alone: the caller
+ * opens it from there with no link followed (src/pathat.h). For the server's
+ * own part-files, which nobody would ever take away again. */
+bool xfer_left(const char *abs, const char **rel);
 
 /* WHAT A DELETE MAY TAKE, for a folder `abs` that resolved into a root.
  *

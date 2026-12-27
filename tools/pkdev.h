@@ -55,6 +55,17 @@ extern const struct pklayer_ops *const pkdev_layer;
 struct pkmotor_line;
 extern const struct pkmotor_line *const pkdev_motor;
 
+/* The same motor for an app that asked for it (portkeys.c's motor_run,
+ * tools/pkrumble.h), whose wishes portkeys reads and runs itself: `run` on at
+ * `pct` of its full strength for `ms`, false when it cannot be run; `stop`
+ * off, now. NULL as pkdev_motor is. A port and an app never run together, so
+ * only one of the two has the pin. */
+struct pkdev_motor_ops {
+	bool (*run)(int pct, int ms);
+	void (*stop)(void);
+};
+extern const struct pkdev_motor_ops *const pkdev_app_motor;
+
 /* Position `vol` (0 to PK_VOL_MAX) on the codec, by its controls on the
  * mixer `mixer` (/dev/snd/controlC0, -1 for none), for the output in use:
  * `jack` a plug in the headphone jack, `quiet` the speaker cut because a TV

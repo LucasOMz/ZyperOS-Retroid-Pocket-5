@@ -58,6 +58,10 @@ typedef struct {
 } core_loan;
 void core_lend(app *a, int sys, const char *core, core_loan *l);
 void core_return(app *a, const core_loan *l);
+
+/* An app from the Apps shelf, by its id, handed to launch.sh as a port is
+ * (APP_REQUEST): true when it was, and the launcher is on its way out */
+bool launch_app(app *a, const char *id, const char *display);
 /* A resume that will not be gone on from, kept from the auto state the game
  * writes as it ends: one the start does not hand Diatom, or one its core
  * refused (Diatom's REFUSED, on_game_tick) */

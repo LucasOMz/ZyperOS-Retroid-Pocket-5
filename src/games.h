@@ -37,6 +37,9 @@ typedef struct {
      * **warning** first on the line under its name ("Needs disksys.rom in
      * Bios"); NULL or "" for none */
     const char *needs;
+    /* That line is no warning but news of the focused entry, in
+     * **accent-ink**: an app with an update waiting (DESIGN.md 11.102) */
+    bool needs_ink;
     /* Splore's entry on the PICO-8 shelf (src/pico8.h): while your PICO-8 is
      * not on the card, A says How to Add and the line Not installed
      * (`howto`); once it is, A says Open (`opens`). Neither resumes. */

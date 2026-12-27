@@ -982,7 +982,7 @@ static void band(SDL_Renderer *r, const gg_info *in, void *ctx, int games, int s
 	x = fact(r, in->origin, x, fy, right);
 	if (in->install || in->howto) x = fact(r, T(S_PORTMASTER_NOT_INSTALLED), x, fy, right);
 	/* Firmware it cannot start without, in **warning** */
-	x = fact_in(r, in->needs, x, fy, right, ui_col(theme()->warning, 255));
+	x = fact_in(r, in->needs, x, fy, right, ui_col(in->needs_ink ? theme()->accent_ink : theme()->warning, 255));
 	if (in->played && *in->played) {
 		snprintf(line, sizeof line, T(S_GAMES_PLAYED), in->played);
 		x = fact(r, line, x, fy, right);

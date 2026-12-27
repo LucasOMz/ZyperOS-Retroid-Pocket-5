@@ -2,6 +2,7 @@
 #include "gameinfo_screen.h"
 
 #include "app.h"
+#include "apps_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
 #include "card2lib.h"
@@ -579,6 +580,11 @@ void game_info_screen(app *a)
 	if (c.v->list.count == 0) return;
 	c.owner = shelf_owner(a, a->sys_cursor, c.v->cursor);
 	c.g = sv_game(c.v, c.v->cursor);
+	/* An app's details are its own rows (src/apps_screen.h) */
+	if (is_apps(&a->sys.systems[c.owner])) {
+		apps_more(a, c.owner, c.g);
+		return;
+	}
 	info_run(&c);
 }
 
@@ -607,6 +613,11 @@ void info_preview(app *a, bool net, const char *on_row)
 
 	if (v->list.count == 0) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
+	/* An app's details, the cursor on Remove App with --info-delete */
+	if (is_apps(&a->sys.systems[owner])) {
+		apps_more_preview(a, on_row != NULL);
+		return;
+	}
 	gi_gather(a, owner, sv_game(v, v->cursor), &gi);
 	/* --info-art: as a game with a cover and no video, Cover and Video's
 	 * other value */

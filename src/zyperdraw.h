@@ -27,6 +27,12 @@ void draw_zyper_scaled(SDL_Renderer *r, float cx, float cy, float h, const zr_po
 /* ...in a tilt and a tongue alone */
 void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
                 float tilt, float tongue, float dim, Uint8 alpha);
+/* Where draw_zyper draws him in that tilt and tongue: his cells' box in the
+ * panel's own pixels, the cell round him with it, and a cell's pixels, for
+ * a thing that stands beside him on his grid (src/ds/pixel.h's
+ * ds_pixel_stand). False when he has no frame at that size. */
+bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, float tongue,
+                     SDL_Rect *box, int *cell);
 /* His shadow, on Beard only, drawn before him */
 void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k);

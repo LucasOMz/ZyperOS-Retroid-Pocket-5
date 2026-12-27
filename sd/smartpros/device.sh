@@ -33,6 +33,14 @@ HAS_PORTKEYS=1     # portkeys in this payload: its keys, POWER and MENU over a p
 HAS_PORT_STILL=1   # plastron's DRM splash holds the loading screen (--still), as on the Pixel 2
 HAS_PORT_TURN=1    # its 720x1280 panel is mounted turned: plastron's SDL2 turns a port's frames onto it
 HAS_USBDRIVE=1     # Flash Drive: the image's usbdrive, with its facts (plastron's board/smartpros/usbdrive.h)
+HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the system call filter in its kernel
+# The level its apps need its kernel to state (src/zyrun.h, "What a kernel
+# states about apps"). Raised with plastron's board/smartpros/linux/apps-level,
+# in one change.
+APPS_KERNEL=1
+# The Board item of the first app that was started on a Smart Pro S, by hand.
+# Empty: none yet, and a release has no apps here (launch.sh's apps_open).
+APPS_TRIED=
 # Your PICO-8 (ZyperOS/pico8/PICO-8.sh): its panel off the DRM display, as on
 # the Pixel 2, and sppad's pad as SDL knows it (BUS_VIRTUAL, "Smart Pro S
 # Gamepad", its CRC-16 9969), the d-pad's four from SDL's button 11

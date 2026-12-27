@@ -50,6 +50,7 @@
 4 status.h
 2 stickcal_screen.c
 21 storage_page.c
+2 store_pic.c
 1 strength.h
 1 sys_menu.h
 1 theme.h
