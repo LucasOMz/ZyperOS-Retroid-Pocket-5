@@ -128,7 +128,7 @@ On the handheld, **MENU > About > Report a Bug** opens the Board on your phone w
 </table>
 
 <a href="https://zyperos.com/zyperos-tour.mp4"><img src="res/readme/tour-poster.jpg" width="480" alt="Watch the ZyperOS 1.1.2 tour: its nine handhelds in pixel art on two shelves, each showing the ZyperOS home"></a><br>
-<sub>The 1.1.2 tour, and the <a href="https://zyperos.com/#tour">current screens</a> on zyperos.com. The shots show real box art to show what the Scraper does: the games and their art belong to their owners, and ZyperOS comes with no games and no art.</sub>
+<sub>The 1.1.2 tour, and the <a href="https://zyperos.com/#tour">current screens</a> on zyperos.com. The shots show real box art to show what the Scraper does: the games and their art belong to their owners. From 1.1.3, a new card comes with a few free games by their authors (<a href="THIRD-PARTY-LICENSES.md#starter-games-resstarter-on-a-new-card-as-roms">credits</a>), and with no other game and no art.</sub>
 
 </div>
 
@@ -137,7 +137,7 @@ On the handheld, **MENU > About > Report a Bug** opens the Board on your phone w
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="res/readme/numbers-dark.png">
-    <img src="res/readme/numbers-light.png" width="100%" alt="2 seconds back in your game, 45 systems, 13 handhelds, 10 languages">
+    <img src="res/readme/numbers-light.png" width="100%" alt="2 seconds back in your game, 45 systems, 13 handhelds, 11 languages">
   </picture>
 </p>
 <p align="center"><sub>Back in your game: turned off mid-game, my GKD Pixel 2 is back in it about 2 seconds after the power button, where its stock firmware takes 30 to 40 to start.</sub></p>
@@ -157,6 +157,7 @@ Each line has its details in [the guide](docs/guide.md), and [the Devices page](
 ### Playing
 
 - **Forty-five systems,** PortMaster's ports with one press, your own PICO-8 and OpenBOR ([systems](#supported-systems), [PortMaster](docs/guide.md#portmaster)).
+- **Beehive packs** (`.hive`): MSU-1, MSU-MD, Sega CD, PC Engine CD and Saturn games in one file each, their music compressed ([Beehive packs](docs/guide.md#beehive-packs)).
 - **Autosave and resume,** six save slots, quick save and load, **Undo Load** ([in a game](docs/guide.md#in-a-game)).
 - **Faster and slower** up to Max, turbo, **hotkeys you choose**, **Core Settings** and cheats ([hotkeys](docs/guide.md#controls-and-menus)).
 - **Shaders, borders, Screen Colors and Night Mode,** and Full Screen, Original Shape, Square Pixels or Sharp Pixels for a game or a system ([shaders](docs/guide.md#shaders)).
@@ -168,6 +169,7 @@ Each line has its details in [the guide](docs/guide.md), and [the Devices page](
 - **Sync:** saves, states and settings the same on your handhelds, your phone and your computer, with no server and no account ([Sync](docs/guide.md#sync)).
 - **Same Buttons** for a game played in turns, and **Player 2 on a friend's phone** in NES games ([Same Buttons](docs/guide.md#same-buttons), [Player 2](docs/guide.md#player-2)).
 - **Link Cable:** Game Boy games linked over Wi-Fi or one USB-C cable ([how](docs/guide.md#link-cable)).
+- **Share Games:** copy games, with their covers and videos, to a friend's handheld over Wi-Fi or one USB-C cable, from 1.1.3 ([how](docs/guide.md#share-games)).
 
 ### Files and updates
 
@@ -182,7 +184,7 @@ Each line has its details in [the guide](docs/guide.md), and [the Devices page](
 - **Light and dark,** ten accents, backgrounds, corners and focus styles, and **see a choice before you take it** ([light and dark](docs/guide.md#light-and-dark)).
 - **An equalizer, a boost past the top,** mono audio, and the menu's sounds in Wood, Glass or Bubble ([audio](docs/guide.md#audio)).
 - **MP4** for your music, audiobooks and videos, with a click on POWER to lock the screen while it plays, and ten free 8-bit tracks behind the menus ([MP4](docs/guide.md#mp4)).
-- **Ten languages,** down to the charging screen ([languages](docs/guide.md#languages)).
+- **Eleven languages,** down to the charging screen ([languages](docs/guide.md#languages)).
 
 ### Made to be picked up
 

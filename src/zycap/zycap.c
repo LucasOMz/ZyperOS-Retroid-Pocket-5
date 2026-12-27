@@ -5,7 +5,8 @@
  *     zycap [--sock PATH] [--card FILE] [--show] [--stay] [--cpu]
  *
  * One runs while something is recorded and no longer: it leaves three seconds
- * after its last reader did, and with no reader it reads and wakes nothing.
+ * after its last reader did, or after another capture found it here, and
+ * with no reader it reads and wakes nothing.
  * The picture is the panel's own (panel.c), made by the GPU (gpu.c), so
  * nothing another program draws on a plane of its own is in it: the volume
  * bar, the recording's pill. The sound is the codec's ring (ear.h).
@@ -280,6 +281,8 @@ static void run(bool stay)
 				leave_a_card();
 				alone = now_ns();
 			}
+			now = now_ns();
+			if (serve_called(&Z.door) && alone < now) alone = now;
 			if (!stay && now_ns() - alone > LINGER) return;
 			continue;
 		}

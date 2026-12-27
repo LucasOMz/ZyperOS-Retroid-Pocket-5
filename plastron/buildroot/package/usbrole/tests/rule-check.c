@@ -1118,6 +1118,8 @@ static void otg_board(void)
 static void module_aliases(void)
 {
 	CHECK(ur_module_alias("usb:v0BDAp8179d0000dc00dsc00dp00icFFiscFFipFFin00"), "a USB adapter's alias");
+	CHECK(ur_module_alias("hid:b0003g0001v0000054Cp00000CE6"), "a pad's behind usbhid");
+	CHECK(!ur_module_alias("hidraw:0"), "a word that only starts as one");
 	CHECK(ur_module_alias("sdio:c07v0296d5347"), "the RK915's function 1");
 	CHECK(ur_module_alias("sdio:c00v0296d5347"), "an SDIO function of class 0");
 	CHECK(!ur_module_alias("platform:rk915"), "a platform device's alias");

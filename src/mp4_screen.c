@@ -23,6 +23,9 @@
 #include "ui.h"
 #include "uisound.h"
 #include "zyperdraw.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
+#endif
 #include "levels.h"
 #ifdef ZYPEROS_DESK
 #include "device/desk.h"   /* desk_note_cover_looks: tools/desk's `state` */
@@ -1085,12 +1088,14 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 
 		tick_tint(a);
 		tick_theme(a);
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: this shelf. Before the frame, so a page
+		 * drawn in its place says so (draw_add_page) */
+		desk_note_focus("mp4", v->cursor, v->cursor < v->list.count ? sv_game(v, v->cursor)->title : "");
+#endif
 		/* As the main loop draws a shelf: the cover row's no-art sweep
 		 * plays here as on any shelf (draw_shelf_live) */
 		draw_shelf_live(a);
-#ifdef ZYPEROS_DESK
-		desk_note_focus("MP4", v->cursor, v->list.count > 0 ? v->list.items[v->cursor].title : "");
-#endif
 		panel_leave_draw(a, 0);
 		plat_draw_osd(a->r);
 		plat_present();

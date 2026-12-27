@@ -31,7 +31,11 @@ empty Roms/Arcade:
    library is the file it always was;
 10. a game moved on the File Transfer page, its rows not followed yet: the
     start ends the move and reads the card, not the saved library, which has
-    the game at its old path.
+    the game at its old path;
+11. the first game in a system's own folder, Roms/Game Boy Advance, with 30 in
+    Roms/GBA: 31 on the shelf, and the 30 keep their favorites, their place in
+    Recents and their covers. The shelf changes its own folder there, and the
+    30 were gone from it with one folder a shelf.
 
 Every wait is for a line of the launcher's log or a file. --binary runs
 another launcher, to show this check fails there."""
@@ -43,9 +47,11 @@ import re
 import shutil
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import time
+import zlib
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -59,6 +65,8 @@ CPS = {'cps1': ['ffight', 'sf2', 'pang'],
        'cps3': ['jojo', 'redearth', 'sfiii3', 'warzard', 'sfiii2']}
 # an empty zip archive: the launcher starts no file shorter than one
 GAME = b'PK\x05\x06' + bytes(18) + b'game'
+GBA = [f'Game {i:02}.gba' for i in range(1, 31)]
+COVER = (230, 20, 200)      # a color of no theme and no system
 fails = []
 
 
@@ -78,6 +86,7 @@ def module(name, path):
 
 
 desk = module('desk', ROOT / 'tools/desk')
+png_pixels = module('charging_zees_check', ROOT / 'tools/charging-zees-check.py').png_pixels
 
 
 def env_of(card):
@@ -399,6 +408,78 @@ def moved(binary, card, tmp):
     walk(binary, card, tmp, '12-after', again)
 
 
+def cover(path):
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 64, 64, 8, 2, 0, 0, 0)) +
+                     chunk(b'IDAT', zlib.compress((b'\0' + bytes(COVER) * 64) * 64)) + chunk(b'IEND', b''))
+
+
+def cover_seen(binary, card, tmp, name, file):
+    """The share of the shelf, on `file`, in the cover's color"""
+    (card / 'ZyperOS/.last').write_text(f'GBA\n{file}\n')
+    out = tmp / f'{name}.png'
+    r = subprocess.run([str(binary), '--shot', str(out), '--screen', 'games'], env=env_of(card), cwd=ROOT,
+                       capture_output=True, text=True)
+    (tmp / f'{name}.log').write_text(r.stderr)
+    if not out.is_file():
+        return -1
+    w, h, bpp, rows = png_pixels(out)
+    n = sum(all(abs(row[x + k] - COVER[k]) < 24 for k in range(3)) for row in rows for x in range(0, w * bpp, bpp))
+    return n / (w * h)
+
+
+def first_game(binary, card, tmp):
+    print("the first game in Roms/Game Boy Advance, with 30 in Roms/GBA")
+    card_of(binary, card, {'Game Boy Advance': [], 'GBA': GBA, 'NES': ['Contra.nes']})
+    cover(card / 'Roms/GBA/.media/Game 07.png')
+    now = int(time.time())
+    (card / 'shared/.zyperos').mkdir(parents=True, exist_ok=True)
+    lib = sqlite3.connect(card / 'shared/.zyperos/library.db')
+    with lib:
+        lib.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)')
+        for f in ('Game 07.gba', 'Game 21.gba'):
+            lib.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', (f'fav.GBA\t{f}', '1'))
+        for k, f in enumerate(('Game 07.gba', 'Game 12.gba', 'Game 30.gba')):
+            start = now - 86400 * (k + 1)
+            lib.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)',
+                        (f'sess.{start}.{start % 100000}.GBA\t{f}', '600\tquit'))
+    lib.close()
+
+    def before(s):
+        check(s.games('GBA') == [30] and s.has('reads Roms/GBA (30 games): Roms/Game Boy Advance has none'),
+              f'30 on the shelf of Roms/GBA ({s.games("GBA")})')
+        check(s.games('Favorites') == [2] and s.games('Recents') == [3], 'two favorites, three played')
+    walk(binary, card, tmp, '11-before', before)
+    was = cover_seen(binary, card, tmp, '12-cover', 'Game 07.gba')
+    check(was > 0.02, f"a game's cover is on its shelf ({was:.3f} of the picture)")
+
+    (card / 'Roms/Game Boy Advance/New Game.gba').write_bytes(GAME)
+    (card / 'ZyperOS/.last').write_text('GBA\nGame 07.gba\n')
+
+    def after(s):
+        own = s.games('Game Boy Advance')
+        check(own[-1:] == [31], f'31 on the shelf once the folder has its first ({own})')
+        check(s.has('saved library: 1 new game, 0 gone, '), 'the read counts one new game and none gone')
+        check(s.has('saved library: still on GBA, Game 07.gba'), 'the cursor stays on its game')
+        check(s.games('Favorites')[-1:] == [2] and not s.has('fav: unresolved'),
+              f'both favorites stay ({s.games("Favorites")})')
+        check(s.games('Recents')[-1:] == [3], f'and the three in Recents ({s.games("Recents")})')
+    walk(binary, card, tmp, '13-after', after)
+
+    def again(s):
+        check(s.games('Game Boy Advance') == [31] and s.has('saved library: the card is as the shelves show it'),
+              f'the same from the saved library ({s.games("Game Boy Advance")})')
+        check(s.games('Favorites') == [2] and s.games('Recents') == [3], 'with the favorites and Recents')
+    walk(binary, card, tmp, '14-again', again)
+    now_seen = cover_seen(binary, card, tmp, '15-cover', 'Game 07.gba')
+    other = cover_seen(binary, card, tmp, '16-none', 'Game 21.gba')
+    check(now_seen > 0.02 and other < 0.002,
+          f'its cover is still on its shelf ({now_seen:.3f}), and not on a game with none ({other:.3f})')
+    check(all((card / 'Roms/GBA' / f).read_bytes() == GAME for f in GBA), 'and the 30 files are where they were')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
@@ -422,6 +503,7 @@ def main():
         shots(binary, card, tmp)
         one_folder(binary, card, tmp)
         moved(binary, card, tmp)
+        first_game(binary, card, tmp)
     finally:
         if not args.keep and not fails:
             shutil.rmtree(tmp, ignore_errors=True)

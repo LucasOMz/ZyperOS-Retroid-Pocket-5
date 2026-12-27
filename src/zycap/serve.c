@@ -153,6 +153,14 @@ bool serve_shared(const serve *s)
 	return false;
 }
 
+bool serve_called(serve *s)
+{
+	const bool was = s->called;
+
+	s->called = false;
+	return was;
+}
+
 static uint32_t rate(uint32_t fps) { return fps < 1 ? 1 : fps > 60 ? 60 : fps; }
 
 /* One message of a peer's; false for one that is gone or talks nonsense. *said
@@ -204,6 +212,9 @@ static void hear_all(serve *s, int i, bool *said, bool *clear)
 	while (more)
 		if (!hear(&s->p[i], said, &more)) {
 			fprintf(stderr, "zycap: %s is gone\n", s->p[i].name[0] ? s->p[i].name : "a caller");
+			/* A reader and a screen say who they are as they come: one
+			 * that went without a word is serve_open's of another */
+			if (!s->p[i].role) s->called = true;
 			if (s->p[i].role == CAP_SCREEN && (!s->p[i].clear || s->p[i].live)) {
 				s->held = true;
 				now = false;      /* what it said before that lets nothing go */

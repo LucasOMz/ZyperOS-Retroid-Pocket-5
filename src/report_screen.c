@@ -115,14 +115,9 @@ static void logs_save(int why)
  * True online, and the logs started. */
 static bool logs_wifi(app *a)
 {
-	static wifi_net nets[WIFI_MAX_NETS];
-
-	if (wifi_status(NULL, 0, NULL, 0) != WIFI_OFF || wifi_known(nets, WIFI_MAX_NETS) <= 0 || !wifi_join_saved(a)) {
-		if (!a->running) return false;
-		wifi_screen(a);
-	}
+	wifi_join_any(a);
 	if (!a->running) return false;
-	g_rl.wifi_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
+	g_rl.wifi_off = !wifi_to_be_on();
 	if (reportsend_way() != RS_WAY_FREE) return false;
 	fprintf(stderr, "report: online now, the logs go to the Board\n");
 	g_rl.tried = true;
@@ -437,7 +432,7 @@ static void code_screen(app *a, bool idea)
 			char text[512];
 
 			g_rl.tried = true;
-			g_rl.wifi_off = has_radio() && wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
+			g_rl.wifi_off = has_radio() && !wifi_to_be_on();
 			if (way == RS_WAY_METERED) {
 				cq_text(CQ_REPORT_METERED, text, sizeof text);
 				if (confirm_ask(a, CQ_REPORT_METERED, text)) {

@@ -129,10 +129,15 @@ static int move_one(const char *point, void *ctx)
 }
 
 /* The port's pad (src/portroot.h, portroot_pad): the copy's node where the
- * joypad's is, /dev/null over the copy's own */
+ * joypad's is, /dev/null over the copy's own; and over a USB pad's node, which
+ * may be pulled out by now: the port starts all the same */
 static int bind_pad(const char *real, const char *copy, void *ctx)
 {
 	(void)ctx;
+	if (!copy) {
+		if (mount("/dev/null", real, NULL, MS_BIND, NULL) != 0) fail("/dev/null over", real);
+		return 0;
+	}
 	if (mount(copy, real, NULL, MS_BIND, NULL) != 0) {
 		fail("the port's pad at", real);
 		return 1;
@@ -151,7 +156,7 @@ static int bind_pad(const char *real, const char *copy, void *ctx)
 static int pad_hide(void)
 {
 	const char *spec = getenv(PORTPAD_ENV);
-	char was[256];
+	char was[1024];
 	int r;
 
 	if (!spec) return 0;

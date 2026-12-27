@@ -200,16 +200,16 @@ static void choices(void)
 
 		tour_pose(&t, TOUR_SAVER, T0, 2000, -1, DEV(false));
 		tour_choices_from(&t, saver);
-		ck(!strcmp(tour_choice_note(&t), "Change it later in MENU > Screensaver Shows."), "the screensaver's note, the clock set");
+		ck(!strcmp(tour_choice_note(&t), "Change it later in MENU > Screensaver."), "the screensaver's note, the clock set");
 		tour_set_clock_first(&t, first);
 		ck(t.pick[2] == 0 && tour_choice_note(&t) == first, "with the clock never set and Clock looked at, it says to set it");
 		tour_press(&t, TK_RIGHT, T0);
-		ck(t.pick[2] == 1 && !strcmp(tour_choice_note(&t), "Change it later in MENU > Screensaver Shows."),
+		ck(t.pick[2] == 1 && !strcmp(tour_choice_note(&t), "Change it later in MENU > Screensaver."),
 		   "on Game Videos the step's own note is back");
 		tour_press(&t, TK_LEFT, T0 + 50);
 		ck(tour_choice_note(&t) == first, "and on Clock again it says so again");
 		tour_set_clock_first(&t, NULL);
-		ck(!strcmp(tour_choice_note(&t), "Change it later in MENU > Screensaver Shows."), "the time known, the step's own note");
+		ck(!strcmp(tour_choice_note(&t), "Change it later in MENU > Screensaver."), "the time known, the step's own note");
 		tour_pose(&t, TOUR_THEME, T0, 2000, -1, DEV(false));
 		tour_set_clock_first(&t, first);
 		ck(tour_choice_note(&t) != first, "no other choice step says it");

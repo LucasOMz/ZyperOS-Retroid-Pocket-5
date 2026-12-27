@@ -16,6 +16,7 @@ ja = 専用ネットワーク
 it = Rete privata
 vi = Mạng riêng
 ko = 사설 네트워크
+ru = Частная сеть
 
 [mesh.intro_heading]
 note = The page's heading before a sign-in. From anywhere: from any Wi-Fi, not only the one at home. Two lines at most.
@@ -29,6 +30,7 @@ ja = どこからでもこの本体に接続
 it = Raggiungi questa console da ovunque
 vi = Kết nối tới máy này từ mọi nơi
 ko = 어디서나 이 기기에 연결
+ru = Доступ к консоли откуда угодно
 
 [mesh.intro_account]
 note = Under the picture on that page: the account has to be the one the player's other devices use. %s is Nord or Tailscale. Two lines at most.
@@ -42,6 +44,7 @@ ja = ほかの機器で使っている %s アカウントでサインインし�
 it = Accedi con l'account %s usato dai tuoi altri dispositivi.
 vi = Đăng nhập tài khoản %s mà các thiết bị khác của bạn dùng.
 ko = 다른 기기에서 쓰는 %s 계정으로 로그인하세요.
+ru = Войдите в тот же аккаунт %s, что и на других устройствах.
 
 [mesh.removed]
 note = Under the heading, after the player took this handheld off the account's list on another device: why it is signed out, and what brings it back. %s is Tailscale or Nord. Two lines at most.
@@ -55,6 +58,7 @@ ja = この本体は %s アカウントから削除されました。追加し�
 it = Questa console è stata rimossa dal tuo account %s. Accedi per aggiungerla di nuovo.
 vi = Máy này đã bị gỡ khỏi tài khoản %s của bạn. Hãy đăng nhập để thêm lại.
 ko = 이 기기가 내 %s 계정에서 제거됐어요. 다시 추가하려면 로그인하세요.
+ru = Эту консоль убрали из аккаунта %s. Войдите, чтобы добавить её снова.
 
 [mesh.nonet_heading]
 note = The heading when A is pressed with no network.
@@ -68,6 +72,7 @@ ja = 先に Wi-Fi に接続してください
 it = Connettiti prima al Wi-Fi
 vi = Hãy kết nối Wi-Fi trước
 ko = 먼저 Wi-Fi에 연결하세요
+ru = Сначала подключитесь к Wi-Fi
 
 [mesh.nonet_line]
 note = Under the picture on that page.
@@ -81,6 +86,7 @@ ja = そのあと、ここでサインインします。
 it = Poi accedi qui.
 vi = Sau đó đăng nhập tại đây.
 ko = 그런 다음 여기서 로그인하세요.
+ru = Потом войдите здесь.
 
 [mesh.open_wifi]
 note = A button hint's word: A opens MENU > Wi-Fi. Short.
@@ -94,6 +100,7 @@ ja = Wi-Fi を開く
 it = Apri Wi-Fi
 vi = Mở Wi-Fi
 ko = Wi-Fi 열기
+ru = Открыть Wi-Fi
 
 [mesh.sign_in_to]
 note = The heading of the page with the QR code. %s is Meshnet or Tailscale.
@@ -107,6 +114,7 @@ ja = %s にサインイン
 it = Accedi a %s
 vi = Đăng nhập %s
 ko = %s 로그인
+ru = Вход в %s
 
 [mesh.waiting]
 note = Under that heading, while nothing came from the phone yet.
@@ -120,6 +128,7 @@ ja = スマホを待っています
 it = In attesa del telefono
 vi = Đang chờ điện thoại của bạn
 ko = 휴대폰을 기다리는 중
+ru = Ожидание телефона
 
 [mesh.step_scan]
 note = The first of three steps beside the QR code. The phone has to be on the handheld's Wi-Fi. Two lines at most.
@@ -133,6 +142,7 @@ ja = 同じ Wi-Fi でコードを読み取ります。
 it = Scansiona il codice sullo stesso Wi-Fi.
 vi = Quét mã trên cùng Wi-Fi.
 ko = 같은 Wi-Fi에서 코드를 스캔하세요.
+ru = Сканируйте код в той же сети Wi-Fi.
 
 [mesh.step_paste]
 note = The second step: the page the code opens says how to get a token, and takes it. A token is a long line of letters and numbers. Two lines at most.
@@ -146,6 +156,7 @@ ja = ページでトークンを取り、そこに貼ります。
 it = La pagina ti aiuta col token. Incollalo lì.
 vi = Trang giúp bạn lấy token. Dán vào đó.
 ko = 페이지에서 토큰을 받아 거기에 붙여넣으세요.
+ru = Страница поможет получить токен. Вставьте его там.
 
 [mesh.step_on]
 note = The third step: the next page comes with no press. Two lines at most.
@@ -159,6 +170,7 @@ ja = この画面は自動で進みます。
 it = Questa schermata avanza da sola.
 vi = Màn hình này sẽ tự chuyển tiếp.
 ko = 이 화면은 자동으로 넘어가요.
+ru = Экран перейдёт дальше сам.
 
 [mesh.computer]
 note = Under the code: the same page typed on a computer. The first %s is an address (192.168.1.42/mesh), the second a four-digit PIN. One line.
@@ -172,6 +184,7 @@ ja = パソコン：%s、PIN %s
 it = Dal computer: %s, PIN %s
 vi = Trên máy tính: %s, PIN %s
 ko = 컴퓨터에서: %s, PIN %s
+ru = На компьютере: %s, PIN %s
 
 [mesh.type_it]
 note = A button hint's word: Y opens the keyboard, to type the token here. Short.
@@ -185,6 +198,7 @@ ja = 入力する
 it = Digitalo
 vi = Tự nhập
 ko = 직접 입력
+ru = Ввести
 
 [mesh.token]
 note = The keyboard's heading: the token is typed here.
@@ -198,6 +212,7 @@ ja = トークン
 it = Token
 vi = Token
 ko = 토큰
+ru = Токен
 
 [mesh.token_bad]
 note = A message after a token that cannot be one, on the handheld and on the phone's page.
@@ -211,6 +226,7 @@ ja = これはトークンではありません。トークンは 64 文字の�
 it = Questo non è un token. Un token ha 64 lettere e numeri.
 vi = Đây không phải là token. Token có 64 chữ cái và chữ số.
 ko = 토큰이 아닙니다. 토큰은 영문자와 숫자 64자입니다.
+ru = Это не токен. В токене 64 буквы и цифры.
 
 [mesh.token_old]
 note = The phone's page sends a token that belongs to another code: the page was left open from an earlier time, or this code was already scanned by another phone. Two short sentences at most.
@@ -224,6 +240,7 @@ ja = このページは無効になりました。本体のコードをもう一
 it = Questa pagina non è più valida. Scansiona di nuovo il codice della console.
 vi = Trang này đã hết hạn. Hãy quét lại mã trên máy.
 ko = 이 페이지는 더 이상 쓸 수 없습니다. 기기의 코드를 다시 스캔하세요.
+ru = Эта страница устарела. Снова отсканируйте код на консоли.
 
 [mesh.token_refused]
 note = After the service said no to the token. %s is Nord.
@@ -237,6 +254,7 @@ ja = %s がトークンを拒否しました。
 it = %s non ha accettato questo token.
 vi = %s không chấp nhận token này.
 ko = %s에서 이 토큰을 받지 않았습니다.
+ru = %s не принял этот токен.
 
 [mesh.joining]
 note = The heading while the handheld connects.
@@ -250,6 +268,7 @@ ja = 接続中
 it = Connessione in corso
 vi = Đang kết nối
 ko = 연결 중
+ru = Подключение
 
 [mesh.trying]
 note = Under that heading while the service does not answer. %s is Nord.
@@ -263,6 +282,7 @@ ja = %s が応答しません。再試行しています。
 it = %s non risponde. Nuovo tentativo.
 vi = %s không trả lời. Đang thử lại.
 ko = %s에서 응답이 없습니다. 다시 시도 중입니다.
+ru = %s не отвечает. Повторная попытка.
 
 [mesh.joined_heading]
 note = The heading once it is connected. Not "network", which is the Wi-Fi to most people. Two lines at most.
@@ -276,6 +296,7 @@ ja = 本体が接続されました
 it = Questa console è connessa
 vi = Máy này đã kết nối
 ko = 이 기기가 연결됐어요
+ru = Консоль подключена
 
 [mesh.joined_name]
 note = Under the picture on that page: what the other devices call this handheld. %s is a name such as pixel-2.
@@ -289,6 +310,7 @@ ja = ほかの機器には %s と表示されます。
 it = Gli altri dispositivi la vedono come %s.
 vi = Thiết bị khác thấy máy này là %s.
 ko = 다른 기기에 보이는 이름: %s
+ru = Другие ваши устройства видят её как %s.
 
 [mesh.joined_next]
 note = Under it: they are the other devices of the line above, and it is this handheld. %s is Tailscale or Meshnet, the app that has to be on there. No one use as the next step: a private network has many. Two lines at most.
@@ -302,6 +324,7 @@ ja = その機器で %s をオンにすれば、どこからでもこの本体�
 it = Con %s attivo, possono raggiungerla da ovunque.
 vi = Khi bật %s, chúng có thể kết nối tới máy này từ mọi nơi.
 ko = 거기서 %s 앱을 켜면 어디서나 연결할 수 있어요.
+ru = Они видят её отовсюду, пока включён %s.
 
 [mesh.clash]
 note = Under the heading while this Wi-Fi's own network addresses are the ones the private network uses, which the guide explains. Private Network is the feature's name (mesh.row). Two lines at most.
@@ -315,6 +338,7 @@ ja = この Wi-Fi では専用ネットワークを使えません。別の Wi-F
 it = La Rete privata non funziona con questo Wi-Fi. Usane un altro.
 vi = Mạng riêng không dùng được trên Wi-Fi này. Hãy dùng Wi-Fi khác.
 ko = 이 Wi-Fi에서는 사설 네트워크를 쓸 수 없어요. 다른 Wi-Fi를 쓰세요.
+ru = «Частная сеть» не работает в этой сети Wi-Fi. Выберите другую.
 
 [mesh.again]
 note = Under the heading after the token ended: the devices it knows still connect.
@@ -328,6 +352,7 @@ ja = 新しい機器を見るには、もう一度サインインしてくださ
 it = Accedi di nuovo per vedere i nuovi dispositivi.
 vi = Đăng nhập lại để thấy thiết bị mới.
 ko = 새 기기를 보려면 다시 로그인하세요.
+ru = Войдите снова, чтобы видеть новые устройства.
 
 [mesh.failed_heading]
 note = The heading when it could not join; the line under it says why.
@@ -341,6 +366,7 @@ ja = 接続できませんでした
 it = Connessione non riuscita
 vi = Không kết nối được
 ko = 연결하지 못했습니다
+ru = Не удалось подключиться
 
 [mesh.full]
 note = Why it could not join: the account has all the devices it may have. %s is Nord; one is removed in that account. Two lines at most.
@@ -354,6 +380,7 @@ ja = %s アカウントに機器を追加できません。1 台削除して、�
 it = Il tuo account %s non accetta altri dispositivi. Rimuovine uno da lì, poi riprova.
 vi = Tài khoản %s của bạn không thêm được thiết bị nữa. Hãy gỡ một thiết bị ở đó, rồi thử lại.
 ko = %s 계정에 기기를 더 추가할 수 없습니다. 계정에서 기기 하나를 제거한 뒤 다시 시도하세요.
+ru = В аккаунте %s нет места для ещё одного устройства. Удалите там одно и попробуйте снова.
 
 [mesh.tunnel]
 note = Why it could not join: the handheld's system could not open the private network. A restart helps where the one before did not end well, or the memory was full.
@@ -367,6 +394,7 @@ ja = 専用ネットワークを開始できませんでした。本体を再起
 it = La Rete privata non si è avviata. Riavvia la console e riprova.
 vi = Mạng riêng không khởi động được. Hãy khởi động lại máy, rồi thử lại.
 ko = 사설 네트워크를 시작하지 못했습니다. 기기를 다시 시작한 뒤 다시 시도하세요.
+ru = Частная сеть не запустилась. Перезагрузите консоль и попробуйте снова.
 
 [mesh.card_full]
 note = Why a sign-in did not begin: the card has no room to keep it. A then says Try Again.
@@ -380,6 +408,7 @@ ja = カードがいっぱいです。空きを作ってから、もう一度お
 it = La scheda è piena. Libera spazio, poi riprova.
 vi = Thẻ nhớ đã đầy. Hãy dọn chỗ, rồi thử lại.
 ko = 카드가 가득 찼습니다. 공간을 확보한 뒤 다시 시도하세요.
+ru = Карта заполнена. Освободите место и попробуйте снова.
 
 [mesh.service]
 note = Why it could not join: the service answered with an error. %s is Nord.
@@ -393,6 +422,7 @@ ja = %s で問題が発生しました。あとでもう一度お試しくださ
 it = %s ha avuto un problema. Riprova più tardi.
 vi = %s gặp sự cố. Hãy thử lại sau.
 ko = %s에 문제가 생겼습니다. 나중에 다시 시도하세요.
+ru = Сбой на стороне %s. Попробуйте позже.
 
 [mesh.ended]
 note = Why it could not join: the program that keeps the private network stopped.
@@ -406,6 +436,7 @@ ja = 専用ネットワークが停止しました。もう一度お試しくだ
 it = La Rete privata si è fermata. Riprova.
 vi = Mạng riêng đã dừng. Hãy thử lại.
 ko = 사설 네트워크가 중지됐습니다. 다시 시도하세요.
+ru = Частная сеть остановилась. Попробуйте снова.
 
 [mesh.this_one]
 note = Under this handheld's own picture among the network's devices. tight: 208 units
@@ -419,6 +450,7 @@ ja = この本体
 it = Questa
 vi = Máy này
 ko = 이 기기
+ru = Эта
 
 [mesh.online]
 note = Under a device's picture: it is connected to the handheld now. tight: 208 units
@@ -432,6 +464,7 @@ ja = オンライン
 it = Online
 vi = Trực tuyến
 ko = 온라인
+ru = В сети
 
 [mesh.unknown]
 note = Under a device's picture while the network is off, joining or has no Wi-Fi: whether it is there cannot be told. tight: 208 units
@@ -445,6 +478,7 @@ ja = 不明
 it = Non noto
 vi = Không rõ
 ko = 알 수 없음
+ru = Неизвестно
 
 [mesh.not_seen]
 note = Under a device's picture, and its Last Seen value: this handheld has not met it yet. tight: 208 units
@@ -458,6 +492,7 @@ ja = まだ未接続
 it = Mai visto
 vi = Chưa thấy
 ko = 아직 못 봄
+ru = Не видели
 
 [mesh.last_seen]
 note = A row of a device's details: when the handheld was last connected to it; its value is Now or 2 h ago.
@@ -471,6 +506,7 @@ ja = 最後の接続
 it = Ultima volta
 vi = Thấy lần cuối
 ko = 마지막 연결
+ru = Последняя связь
 
 [mesh.sign_out_ask]
 note = The question before a sign-out. %s is Meshnet.
@@ -484,6 +520,7 @@ ja = %s からサインアウトしますか？
 it = Uscire da %s?
 vi = Đăng xuất khỏi %s?
 ko = %s에서 로그아웃할까요?
+ru = Выйти из %s?
 
 [mesh.sign_out_body]
 note = Under that question: what it does and what stays.
@@ -497,6 +534,7 @@ ja = この本体はネットワークから外れます。ゲームとセーブ
 it = Questa console lascia la tua rete. Giochi e salvataggi restano.
 vi = Máy này rời khỏi mạng của bạn. Trò chơi và bản lưu vẫn còn.
 ko = 이 기기가 네트워크에서 나갑니다. 게임과 저장 데이터는 남습니다.
+ru = Консоль выйдет из вашей сети. Игры и сохранения останутся.
 
 [mesh.signed_out]
 note = A message after a sign-out.
@@ -510,6 +548,7 @@ ja = サインアウトしました。
 it = Sei uscito.
 vi = Đã đăng xuất.
 ko = 로그아웃했습니다.
+ru = Выход выполнен.
 
 [mesh.value_again]
 note = Private Network's row value after its sign-in ended: the devices it knows still connect, a new sign-in brings the new ones. Starts with a capital. Short.
@@ -523,6 +562,7 @@ ja = 再サインイン
 it = Accedi di nuovo
 vi = Đăng nhập lại
 ko = 다시 로그인
+ru = Войдите снова
 
 [mesh.value_clash]
 note = Private Network's row value, while this Wi-Fi's own addresses are the ones the private network uses, so it cannot connect here. Starts with a capital. Short: the row's name is beside it.
@@ -536,6 +576,7 @@ ja = 別の Wi-Fi が必要
 it = Richiede altro Wi-Fi
 vi = Cần Wi-Fi khác
 ko = 다른 Wi-Fi 필요
+ru = Нужен другой Wi-Fi
 
 [mesh.value_failed]
 note = Private Network's row value after it could not connect; its page says why. Starts with a capital. Short.
@@ -549,6 +590,7 @@ ja = 接続できません
 it = Non connesso
 vi = Không kết nối được
 ko = 연결 안 됨
+ru = Не подключено
 
 [mesh.which]
 note = Under the heading Private Network; two pictures follow, Tailscale and Meshnet, each an app on the player's other devices. One line.
@@ -562,6 +604,7 @@ ja = どのアプリを使っていますか？
 it = Quale app usi?
 vi = Bạn dùng ứng dụng nào?
 ko = 어떤 앱을 쓰나요?
+ru = Каким приложением вы пользуетесь?
 
 [mesh.for]
 note = Under those pictures: what a private network is for here, whatever it is used for, in both directions; the devices can be on different Wi-Fi. Two lines at most.
@@ -575,6 +618,7 @@ ja = 自分の機器とこの本体は、どの Wi-Fi からでもつながり�
 it = I tuoi dispositivi e questa console si raggiungono da qualsiasi Wi-Fi.
 vi = Máy này và thiết bị của bạn kết nối được với nhau trên mọi Wi-Fi.
 ko = 어떤 Wi-Fi에서든 다른 기기와 이 기기가 서로 연결돼요.
+ru = Ваши устройства и эта консоль видят друг друга в любой сети Wi-Fi.
 
 [mesh.neither]
 note = A button hint's word on that page: Y, for a player who uses neither Tailscale nor Meshnet. Short.
@@ -588,6 +632,7 @@ ja = どちらも使わない
 it = Non uso nessuna
 vi = Không dùng cái nào
 ko = 둘 다 안 써요
+ru = Никаким
 
 [mesh.need_heading]
 note = The heading of the page it opens: what it takes before a sign-in here.
@@ -601,6 +646,7 @@ ja = 必要なもの
 it = Cosa ti serve
 vi = Bạn cần có
 ko = 필요한 것
+ru = Что понадобится
 
 [mesh.need_prices]
 note = Under that heading. One line.
@@ -614,6 +660,7 @@ ja = 料金はサービスごとに異なります。
 it = Ogni servizio ha i suoi prezzi.
 vi = Mỗi dịch vụ có giá riêng.
 ko = 서비스마다 요금이 달라요.
+ru = У каждого сервиса свои цены.
 
 [mesh.need_account]
 note = The first of three steps there, beside a QR code of the guide's page. Both services named, neither recommended. Two lines at most.
@@ -627,6 +674,7 @@ ja = 自分の Tailscale か NordVPN のアカウント。
 it = Il tuo account Tailscale o NordVPN.
 vi = Tài khoản Tailscale hoặc NordVPN của bạn.
 ko = 내 Tailscale 또는 NordVPN 계정.
+ru = Ваш аккаунт в Tailscale или NordVPN.
 
 [mesh.need_app]
 note = The second step: the app of the one chosen, on the phone; with NordVPN, Meshnet has to be turned on in it. Two lines at most.
@@ -640,6 +688,7 @@ ja = スマホのアプリ（NordVPN は Meshnet オン）。
 it = La sua app sul telefono. NordVPN: attiva Meshnet.
 vi = App đó trên điện thoại (NordVPN: bật Meshnet).
 ko = 휴대폰에 설치한 해당 앱 (NordVPN은 Meshnet 켜기).
+ru = Его приложение на телефоне (в NordVPN включите Meshnet).
 
 [mesh.need_then]
 note = The third step, back on this handheld. Two lines at most.
@@ -653,6 +702,7 @@ ja = 次に、ここで同じアカウントにサインイン。
 it = Poi accedi qui con lo stesso account.
 vi = Sau đó đăng nhập tại đây bằng cùng tài khoản.
 ko = 그런 다음 여기서 같은 계정으로 로그인.
+ru = Затем войдите здесь в тот же аккаунт.
 
 [mesh.by]
 note = Under a service's name: who makes it. %s is NordVPN or Tailscale. tight: 280 units
@@ -666,6 +716,7 @@ ja = %s 提供
 it = Di %s
 vi = Của %s
 ko = %s 제공
+ru = От %s
 
 [mesh.getting_code]
 note = Under Sign In to Tailscale's heading, for the seconds before the QR code comes; three dots move after it.
@@ -679,6 +730,7 @@ ja = コードを取得しています
 it = Recupero del codice
 vi = Đang lấy mã
 ko = 코드를 가져오는 중
+ru = Получение кода
 
 [mesh.step_phone]
 note = The first of three steps beside a QR code that any phone can scan, on any network. Two lines at most.
@@ -692,6 +744,7 @@ ja = スマホでコードを読み取ります。
 it = Scansiona il codice con il telefono.
 vi = Quét mã bằng điện thoại.
 ko = 휴대폰으로 코드를 스캔하세요.
+ru = Отсканируйте код телефоном.
 
 [mesh.step_connect]
 note = The second step, on Tailscale's own page: its button says Connect, which stays in English. Two lines at most.
@@ -705,6 +758,7 @@ ja = サインインして、Connect を選びます。
 it = Accedi al tuo account e scegli Connect.
 vi = Đăng nhập tài khoản, rồi chọn Connect.
 ko = 내 계정에 로그인하고 Connect를 누르세요.
+ru = Войдите в свой аккаунт и выберите Connect.
 
 [mesh.step_there]
 note = The second step with a server of the player's own, whose page says what to do. Two lines at most.
@@ -718,6 +772,7 @@ ja = そのページの手順に従います。
 it = Segui i passaggi di quella pagina.
 vi = Làm theo các bước trên trang đó.
 ko = 그 페이지의 안내를 따르세요.
+ru = Следуйте шагам на той странице.
 
 [mesh.computer_link]
 note = Under the code: the same page typed on a computer. %s is an address (login.tailscale.com/a/1a2b3c4d5e6f). One line.
@@ -731,6 +786,7 @@ ja = パソコン：%s
 it = Dal computer: %s
 vi = Trên máy tính: %s
 ko = 컴퓨터에서: %s
+ru = На компьютере: %s
 
 [mesh.other_ways]
 note = A button hint's word: Y opens the two other ways to sign in. Short.
@@ -744,6 +800,7 @@ ja = ほかの方法
 it = Altri modi
 vi = Cách khác
 ko = 다른 방법
+ru = Другие способы
 
 [mesh.other_heading]
 note = The heading of that page.
@@ -757,6 +814,7 @@ ja = ほかのサインイン方法
 it = Altri modi per accedere
 vi = Cách đăng nhập khác
 ko = 다른 로그인 방법
+ru = Другие способы входа
 
 [mesh.auth_key]
 note = One of the two ways, and the keyboard's heading: a key the player made in Tailscale's settings, where it is called an auth key: a language whose own word would not lead there keeps it. tight: 280 units
@@ -770,6 +828,7 @@ ja = 認証キー
 it = Auth key
 vi = Khóa xác thực
 ko = 인증 키
+ru = Auth Key
 
 [mesh.auth_key_how]
 note = Under it: where the key comes from. tight: 280 units
@@ -783,6 +842,7 @@ ja = アカウントで取得
 it = Dal tuo account
 vi = Lấy từ tài khoản
 ko = 내 계정에서 발급
+ru = Из вашего аккаунта
 
 [mesh.own_server]
 note = The other way: a server the player runs instead of Tailscale's; under it stands Headscale, a name. tight: 280 units
@@ -796,6 +856,7 @@ ja = 自分のサーバー
 it = Il tuo server
 vi = Máy chủ riêng
 ko = 내 서버
+ru = Свой сервер
 
 [mesh.server_address]
 note = The keyboard's heading for it.
@@ -809,6 +870,7 @@ ja = サーバーのアドレス
 it = Indirizzo del server
 vi = Địa chỉ máy chủ
 ko = 서버 주소
+ru = Адрес сервера
 
 [mesh.server_bad]
 note = A message after an address that cannot be one.
@@ -822,6 +884,7 @@ ja = これはサーバーのアドレスではありません。例：vpn.examp
 it = Questo non è l'indirizzo di un server. Esempio: vpn.example.com.
 vi = Đây không phải là địa chỉ máy chủ. Ví dụ: vpn.example.com.
 ko = 서버 주소가 아닙니다. 예: vpn.example.com
+ru = Это не адрес сервера. Пример: vpn.example.com.
 
 [mesh.key_bad]
 note = A message after an auth key that cannot be one.
@@ -835,6 +898,7 @@ ja = これは認証キーではありません。確認してもう一度お試
 it = Questa non è una auth key. Controllala e riprova.
 vi = Đây không phải là khóa xác thực. Hãy kiểm tra và thử lại.
 ko = 인증 키가 아닙니다. 확인하고 다시 시도하세요.
+ru = Это не auth key. Проверьте и попробуйте снова.
 
 [mesh.key_refused]
 note = After the service said no to the auth key. %s is Tailscale, or the address of the player's own server. "A new one" is a new key. Two lines at most.
@@ -848,6 +912,7 @@ ja = %s がキーを拒否しました。新しいキーを作成して、もう
 it = %s non ha accettato questa chiave. Creane una nuova e riprova.
 vi = %s không chấp nhận khóa này. Hãy tạo khóa mới, rồi thử lại.
 ko = %s에서 이 키를 받지 않았습니다. 새 키를 만든 뒤 다시 시도하세요.
+ru = %s не принял этот ключ. Создайте новый и попробуйте снова.
 
 [mesh.approve]
 note = While the handheld joins: somebody has to let new devices in, on the service's own page: the network's owner, most often the player. %s is Tailscale, or an address. Two lines at most.
@@ -861,6 +926,7 @@ ja = %s で、あなたかネットワーク所有者が承認するのを待っ
 it = Questa console aspetta un sì in %s, da te o dal proprietario della rete.
 vi = Máy đang chờ bạn hoặc chủ mạng đồng ý trong %s.
 ko = %s에서 본인이나 네트워크 주인의 승인을 기다리고 있어요.
+ru = Консоль ждёт разрешения в %s: от вас или от владельца сети.
 
 [mesh.ended_heading]
 note = The heading once the sign-in ran out: nothing connects until a new one.
@@ -874,6 +940,7 @@ ja = もう一度サインイン
 it = Accedi di nuovo
 vi = Đăng nhập lại
 ko = 다시 로그인하세요
+ru = Войдите снова
 
 [mesh.ended_by]
 note = Under that heading. %s is Tailscale, or the address of the player's own server.
@@ -887,6 +954,7 @@ ja = %s がサインインを終了しました
 it = %s ha chiuso questo accesso
 vi = %s đã kết thúc phiên đăng nhập này
 ko = %s에서 로그인을 종료했습니다
+ru = %s завершил этот вход
 
 [mesh.ended_why]
 note = Under the picture on that page, for Tailscale's own service: why a sign-in ends.
@@ -900,3 +968,4 @@ ja = 安全のため、サインインは最長 180 日で切れます。
 it = Per sicurezza, un accesso dura al massimo 180 giorni.
 vi = Để an toàn, mỗi lần đăng nhập kéo dài tối đa 180 ngày.
 ko = 안전을 위해 로그인은 최대 180일 동안 유지됩니다.
+ru = Вход действует не дольше 180 дней ради безопасности.

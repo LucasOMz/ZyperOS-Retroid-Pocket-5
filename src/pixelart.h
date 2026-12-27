@@ -18,6 +18,8 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'B', 0x9C8455},
 	{'y', 0xD4A017},
 	{'Y', 0xA87C0E},
+	{'@', 0x5B8FD6},
+	{'&', 0x3C66A8},
 	{'X', -1},
 	{'x', -2},
 	{'o', 0xE8772E},
@@ -373,6 +375,19 @@ static const char *const PIXEL_THINGS_KEY[] = {
 	"...YYYY....YY.YY",
 };
 
+/* things/arrow: 9 x 7 cells */
+#define PIXEL_THINGS_ARROW_W 9
+#define PIXEL_THINGS_ARROW_H 7
+static const char *const PIXEL_THINGS_ARROW[] = {
+	".....W...",
+	".....WW..",
+	"WWWWWWWW.",
+	"WWWWWWWWW",
+	"wwwwwwww.",
+	".....ww..",
+	".....w...",
+};
+
 /* things/tv: 26 x 16 cells */
 #define PIXEL_THINGS_TV_W 26
 #define PIXEL_THINGS_TV_H 16
@@ -394,5 +409,396 @@ static const char *const PIXEL_THINGS_TV[] = {
 	"...........gggg...........",
 	".......gggggggggggg.......",
 };
+
+/* asks/card: 14 x 14 cells, its outline with it */
+#define PIXEL_ASKS_CARD_W 14
+#define PIXEL_ASKS_CARD_H 14
+static const char *const PIXEL_ASKS_CARD[] = {
+	"......kkkkkk..",
+	".....kggggggk.",
+	"....kgddddddgk",
+	"....kgykykykgk",
+	"....kgykykykgk",
+	"..kkkgkkkkkkgk",
+	".kYYYkkkkkkggk",
+	"kYYYYYYYYYkgk.",
+	"kYWWWWWWWYkggk",
+	"kyyyyyyyyykkgk",
+	"kyWyyyyyyykkgk",
+	"kyyyyyyyyykkgk",
+	"kYYYYYYYYYggk.",
+	".kkkkkkkkkkk..",
+};
+
+/* asks/folder: 14 x 11 cells, its outline with it */
+#define PIXEL_ASKS_FOLDER_W 14
+#define PIXEL_ASKS_FOLDER_H 11
+static const char *const PIXEL_ASKS_FOLDER[] = {
+	"..kkkk........",
+	".kYYYYkkkkkkk.",
+	"kYYYYYYYYYYYYk",
+	"kYWWWWWWWWWWYk",
+	"kyyyyyyyyyyyyk",
+	"kyWyyyyyyyyyyk",
+	"kyyyyyyyyyyyyk",
+	"kyyyyyyyyyyyyk",
+	"kyyyyyyyyyyyyk",
+	"kYYYYYYYYYYYYk",
+	".kkkkkkkkkkkk.",
+};
+
+/* asks/internet: 14 x 14 cells, its outline with it */
+#define PIXEL_ASKS_INTERNET_W 14
+#define PIXEL_ASKS_INTERNET_H 14
+static const char *const PIXEL_ASKS_INTERNET[] = {
+	".....kkkk.....",
+	"...kk@@@@kk...",
+	"..k@Wll@@@@k..",
+	".k@Wlll@@@llk.",
+	".k@llll@@Lllk.",
+	"k@@lllL@@@Lllk",
+	"k@@@lLL@@@@LLk",
+	"k@@@@lL@@@@L&k",
+	"k@@@@llL@@@&&k",
+	".k@@@lLL@@&&k.",
+	".k@@@@LL@&&&k.",
+	"..k@@@L@&&&k..",
+	"...kk&&&&kk...",
+	".....kkkk.....",
+};
+
+/* asks/lights: 14 x 13 cells, its outline with it */
+#define PIXEL_ASKS_LIGHTS_W 14
+#define PIXEL_ASKS_LIGHTS_H 13
+static const char *const PIXEL_ASKS_LIGHTS[] = {
+	"....kkkkkk....",
+	"...kwwwwwwk...",
+	"..kkgssssgkk..",
+	".kykgssssgkyk.",
+	".kykgssssgkyk.",
+	"kyWygssssgyWyk",
+	".kykggggggkyk.",
+	".kykgdggWgkyk.",
+	"..kkdddWgWkk..",
+	"...kgdggWgk...",
+	"...kggggggk...",
+	"...kddddddk...",
+	"....kkkkkk....",
+};
+
+/* asks/rumble: 14 x 13 cells, its outline with it */
+#define PIXEL_ASKS_RUMBLE_W 14
+#define PIXEL_ASKS_RUMBLE_H 13
+static const char *const PIXEL_ASKS_RUMBLE[] = {
+	"..k.kkkkkk.k..",
+	".klkwwwwwwklk.",
+	"klkkgssssgkklk",
+	"klkkgslssgkklk",
+	"klkkgsslsgkklk",
+	"klkkgssssgkklk",
+	".klkggggggklk.",
+	"..kkgdggWgkk..",
+	"...kdddWgWk...",
+	"...kgdggWgk...",
+	"...kggggggk...",
+	"...kddddddk...",
+	"....kkkkkk....",
+};
+
+/* store/empty: 22 x 18 cells, its outline with it */
+#define PIXEL_STORE_EMPTY_W 22
+#define PIXEL_STORE_EMPTY_H 18
+static const char *const PIXEL_STORE_EMPTY[] = {
+	".....kkkkkkkkkkkk.....",
+	"....kbbbbbbbbbbbbk....",
+	"....kbbbbbbbbbbbbk....",
+	".kkkkbbbbbbbbbbbbkkkk.",
+	"kbbbkBBBBBBBBBBBBkbbbk",
+	".kbbbssssssssssssbbbk.",
+	"..kbbbssssssssssbbbk..",
+	"...kbssssssssssssbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kbbbbbbbbbbbbbbk...",
+	"...kBBBBBBBBBBBBBBk...",
+	"....kkkkkkkkkkkkkk....",
+};
+
+/* store/offline: 22 x 22 cells, its outline with it */
+#define PIXEL_STORE_OFFLINE_W 22
+#define PIXEL_STORE_OFFLINE_H 22
+static const char *const PIXEL_STORE_OFFLINE[] = {
+	"........kkkkkk........",
+	"......kkggggggkk......",
+	".....kggwwgdddggk.....",
+	"....kgWwwwwgdddwwk....",
+	"...kgWwwwwwgddwwwgk...",
+	"..kgdwwwwwwgddwwwwgk..",
+	"..kgdwwwwwgddddwwwgk..",
+	".kgdddwwwwgddddwwwwgk.",
+	"kgdddddwwgddddddwwwggk",
+	"kgddddddwwgddddddwwggk",
+	"kgdddddwwwwwgdddddgkgk",
+	"kgdddddwwwwwwgdddkkkgk",
+	"kgddddddwwwwwgdddkkkgk",
+	"kgddddddwwwwgdddkkkkgk",
+	".kgddddddwwwgddkkkkgk.",
+	"..kgdddddwwgddkkkkgk..",
+	"..kgdddddwgddkkkkkgk..",
+	"...kgddddgddkkkkkgk...",
+	"....kgddddkkkkkkgk....",
+	".....kggkkkkkkggk.....",
+	"......kkggggggkk......",
+	"........kkkkkk........",
+};
+
+/* store/open: 22 x 20 cells, its outline with it */
+#define PIXEL_STORE_OPEN_W 22
+#define PIXEL_STORE_OPEN_H 20
+static const char *const PIXEL_STORE_OPEN[] = {
+	"...kkkkkkkkkkkkkkkk...",
+	"..kddddddddddddddddk..",
+	".klllWWWlllWWWlllWWWk.",
+	"kllllWWWlllWWWlllWWWWk",
+	"kllllWWWlllWWWlllWWWWk",
+	"kLLLLwwwLLLwwwLLLwwwwk",
+	".kkbbbbbbbbbbbbbbbbkk.",
+	"..kbssssssssssssssbk..",
+	"..kbssssssssssssssbk..",
+	"..kbssssssssssssssbk..",
+	"..kblllss@@@ssyyysbk..",
+	"..kblllss@@@ssyyysbk..",
+	"..kbLLLss&&&ssYYYsbk..",
+	"..kbggggggggggggggbk..",
+	"..kbsgggggsslllllsbk..",
+	"..kbsgwwwgsslssslsbk..",
+	"..kbsgggggsslllllsbk..",
+	"..kbsdddddssLLLLLsbk..",
+	"..kBBBBBBBBBBBBBBBBk..",
+	"...kkkkkkkkkkkkkkkk...",
+};
+
+/* store/shut: 22 x 20 cells, its outline with it */
+#define PIXEL_STORE_SHUT_W 22
+#define PIXEL_STORE_SHUT_H 20
+static const char *const PIXEL_STORE_SHUT[] = {
+	"...kkkkkkkkkkkkkkkk...",
+	"..kddddddddddddddddk..",
+	".klllWWWlllWWWlllWWWk.",
+	"kllllWWWlllWWWlllWWWWk",
+	"kllllWWWlllWWWlllWWWWk",
+	"kLLLLwwwLLLwwwLLLwwwwk",
+	".kkbbbbbbbbbbbbbbbbkk.",
+	"..kbggggggggggggggbk..",
+	"..kbddddddddddddddbk..",
+	"..kbggggggggggggggbk..",
+	"..kbddddddddddddddbk..",
+	"..kbggggggggggggggbk..",
+	"..kbddddddddddddddbk..",
+	"..kbgggggWWWWgggggbk..",
+	"..kbdddddWddWdddddbk..",
+	"..kbggggyyyyyyggggbk..",
+	"..kbddddyysyyyddddbk..",
+	"..kbggggYYYYYYggggbk..",
+	"..kBBBBBBBBBBBBBBBBk..",
+	"...kkkkkkkkkkkkkkkk...",
+};
+
+/* store/stopped: 22 x 20 cells, its outline with it */
+#define PIXEL_STORE_STOPPED_W 22
+#define PIXEL_STORE_STOPPED_H 20
+static const char *const PIXEL_STORE_STOPPED[] = {
+	"...kkkkkkkkkkk........",
+	"..kgggggggggggk.......",
+	".kgwwwwwwwwwwwgk......",
+	"kgggggggggggggggk.....",
+	"kgggggggggggggggk.....",
+	"kgggggggggggggggk.....",
+	"kggggggggggggkkkkk....",
+	"kgggggggggggkkWWWWk...",
+	"kgggggggggggkWWkkWWk..",
+	"kgggggggggggkWWkkWWk..",
+	"kgggggggggggkWWkkWWk..",
+	"kgggggggggkkkWWkkWWkk.",
+	"kgggggggggkyyyyyyyyyyk",
+	"kgggggggggkyyyyyyyyyyk",
+	"kgggggggggkyyyyssyyyyk",
+	".kddddddddkyyyyssyyyyk",
+	"..kkkkkkkkkyyyyyyyyyyk",
+	"..........kyyyyyyyyyyk",
+	"..........kYYYYYYYYYYk",
+	"...........kkkkkkkkkk.",
+};
+
+/* store/torn: 17 x 21 cells, its outline with it */
+#define PIXEL_STORE_TORN_W 17
+#define PIXEL_STORE_TORN_H 21
+static const char *const PIXEL_STORE_TORN[] = {
+	".kkkkkkkkkkk.....",
+	"kWWWWWWWWWWgk....",
+	"kWWWWWWWWWWWgk...",
+	"kWWggggggWWWWgk..",
+	"kWWWWWWWWWWWWWWk.",
+	"kWWgggggggggWWWk.",
+	"kWWWWWWWWWWWWWWk.",
+	"kWWggggggWWWWWWk.",
+	"kWWWWWWWWWWWWWWk.",
+	"kWWkkWWWWkkWWWWk.",
+	"kWk..kWWk..kWWk..",
+	".k.kk.kk.kk.kk.k.",
+	"..kWWk..kWWk..kWk",
+	".kWWWWkkWWWWkkWWk",
+	".kWWWWWWWWWWWWWWk",
+	".kWWggggggggWWWWk",
+	".kWWWWWWWWWWWWWWk",
+	".kWWggggggWWWWWWk",
+	".kWWWWWWWWWWWWWWk",
+	".kwwwwwwwwwwwwwwk",
+	"..kkkkkkkkkkkkkk.",
+};
+
+/* store/update: 16 x 21 cells, its outline with it */
+#define PIXEL_STORE_UPDATE_W 16
+#define PIXEL_STORE_UPDATE_H 21
+static const char *const PIXEL_STORE_UPDATE[] = {
+	"..kkkkkkkkkkkk..",
+	".kwwwwwwwwwwwwk.",
+	"kggggggggggggggk",
+	"kgssssssssssssgk",
+	"kgsssssllsssssgk",
+	"kgssssllllssssgk",
+	"kgsssllllllsssgk",
+	"kgssllllllllssgk",
+	"kgssssllllssssgk",
+	"kgssssLLLLssssgk",
+	"kgssssssssssssgk",
+	"kggggggggggggggk",
+	"kggggggggggggggk",
+	"kgggdgggggggWWgk",
+	"kggdddggggggWWgk",
+	"kgggdggggWWggggk",
+	"kggggggggWWggggk",
+	"kggggggggggggggk",
+	"kggggggggggggggk",
+	"kddddddddddddddk",
+	".kkkkkkkkkkkkkk.",
+};
+
+/* store/world: 22 x 22 cells, its outline with it */
+#define PIXEL_STORE_WORLD_W 22
+#define PIXEL_STORE_WORLD_H 22
+static const char *const PIXEL_STORE_WORLD[] = {
+	"........kkkkkk........",
+	"......kk@@@@@@kk......",
+	".....k@@llL@@@@@k.....",
+	"....k@WllllL@@@llk....",
+	"...k@WlllllL@@lllLk...",
+	"..k@@llllllL@@llllLk..",
+	"..k@@lllllL@@@@lllLk..",
+	".k@@@@llllL@@@@llllLk.",
+	"k@@@@@@llL@@@@@@lllL&k",
+	"k@@@@@@@llL@@@@@@llL&k",
+	"k@@@@@@lllllL@@@@@L&&k",
+	"k@@@@@@llllllL@@@&&&&k",
+	"k@@@@@@@lllllL@@@&&&&k",
+	"k@@@@@@@llllL@@@&&&&&k",
+	".k@@@@@@@lllL@@&&&&&k.",
+	"..k@@@@@@llL@@&&&&&k..",
+	"..k@@@@@@lL@@&&&&&&k..",
+	"...k@@@@@L@@&&&&&&k...",
+	"....k@@@@@&&&&&&&k....",
+	".....k@@&&&&&&&&k.....",
+	"......kk&&&&&&kk......",
+	"........kkkkkk........",
+};
+
+/* parts/key-down: 10 x 9 cells */
+#define PIXEL_PARTS_KEY_DOWN_W 10
+#define PIXEL_PARTS_KEY_DOWN_H 9
+static const char *const PIXEL_PARTS_KEY_DOWN[] = {
+	".kkkkkkkk.",
+	"klWWlllllk",
+	"klllsslllk",
+	"klllsslllk",
+	"kllssssllk",
+	"klllsslllk",
+	"kLLLLLLLLk",
+	"kLLLLLLLLk",
+	".kkkkkkkk.",
+};
+
+/* parts/key: 10 x 10 cells */
+#define PIXEL_PARTS_KEY_W 10
+#define PIXEL_PARTS_KEY_H 10
+static const char *const PIXEL_PARTS_KEY[] = {
+	".kkkkkkkk.",
+	"klWWlllllk",
+	"klllsslllk",
+	"klllsslllk",
+	"kllssssllk",
+	"klllsslllk",
+	"kllllllllk",
+	"kLLLLLLLLk",
+	"kLLLLLLLLk",
+	".kkkkkkkk.",
+};
+
+/* parts/lock: 6 x 5 cells */
+#define PIXEL_PARTS_LOCK_W 6
+#define PIXEL_PARTS_LOCK_H 5
+static const char *const PIXEL_PARTS_LOCK[] = {
+	".WWWW.",
+	".W..W.",
+	"yyyyyy",
+	"yysyyy",
+	"YYYYYY",
+};
+
+/* parts/seat: 10 x 10 cells */
+#define PIXEL_PARTS_SEAT_W 10
+#define PIXEL_PARTS_SEAT_H 10
+static const char *const PIXEL_PARTS_SEAT[] = {
+	".gg.gg.gg.",
+	"g........g",
+	"g........g",
+	"..........",
+	"g........g",
+	"g........g",
+	"..........",
+	"g........g",
+	"g........g",
+	".gg.gg.gg.",
+};
+
+/* parts/shutter: 14 x 11 cells */
+#define PIXEL_PARTS_SHUTTER_W 14
+#define PIXEL_PARTS_SHUTTER_H 11
+static const char *const PIXEL_PARTS_SHUTTER[] = {
+	"gggggggggggggg",
+	"dddddddddddddd",
+	"gggggggggggggg",
+	"dddddddddddddd",
+	"gggggggggggggg",
+	"dddddddddddddd",
+	"gggggggggggggg",
+	"dddddddddddddd",
+	"gggggggggggggg",
+	"dddddddddddddd",
+	"wwwwwwwwwwwwww",
+};
+
+/* asks/: the grid the set is drawn on, its widest or tallest sprite */
+#define PIXEL_ASKS_CELLS 14
+
+/* store/: the grid the set is drawn on, its widest or tallest sprite */
+#define PIXEL_STORE_CELLS 22
+
+/* parts/: the grid the set is drawn on, its widest or tallest sprite */
+#define PIXEL_PARTS_CELLS 14
 
 #endif /* ZYPEROS_PIXELART_H */

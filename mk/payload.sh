@@ -136,6 +136,8 @@ cp "$ROOT/design/fonts/ja-menu.otf" "$P/"    # when Chinese or Japanese is drawn
 cp "$ROOT/design/fonts/ja-title.otf" "$P/"
 cp "$ROOT/design/fonts/ko-menu.ttf" "$P/"
 cp "$ROOT/design/fonts/ko-title.ttf" "$P/"
+cp "$ROOT/design/fonts/ru-menu.ttf" "$P/"    # Русский's faces: Inter (tools/russian-font.py)
+cp "$ROOT/design/fonts/ru-title.ttf" "$P/"
 cp "$ROOT/design/fonts/hand.ttf" "$P/"       # MP4's tape labels' handwriting, Caveat
 cp "$ROOT/design/illustrations/singles.png" "$P/"          # MP4's cover for Singles, the loose songs
 cp "$ROOT/design/brand/zyper-photo.png" "$P/zyper.png"  # Zyper's photo, on About's The name page
@@ -150,8 +152,11 @@ done
 # Zyper's loading loop over a paused game while a resume loads (src/loadstate.h,
 # DESIGN.md 11.73): Salt & Pepper's frames, which everything over a paused
 # game is drawn in, whatever the theme. plastron's splash has its own.
-mkdir -p "$P/res/loading"
+# Beard's frames too, his shadow in them, for the store while its list is
+# fetched (DESIGN.md 11.103), which is drawn on the theme's ground.
+mkdir -p "$P/res/loading/light"
 cp "$ROOT/design/illustrations/loading/"zyper-*.png "$P/res/loading/"
+cp "$ROOT/design/illustrations/loading/light/"zyper-*.png "$P/res/loading/light/"
 # Menu music for a card with none of its own in Menu Music (src/bgm.h): ZyperOS's few
 # free tracks, credited in THIRD-PARTY-LICENSES.md, which goes to Licenses/
 # below. The OGGs only, so a .DS_Store left in the folder does not ship;
@@ -205,9 +210,12 @@ cp "$ROOT/LICENSE" "$OUT/Licenses/ZyperOS-LICENSE.md"
 cp "$ROOT/NOTICE" "$OUT/Licenses/ZyperOS-NOTICE.txt"
 cp "$ROOT/TRADEMARK.md" "$OUT/Licenses/ZyperOS-TRADEMARK.md"
 cp "$ROOT/LICENSES/MIT-TortOS.txt" "$OUT/Licenses/"
+# ...ZyperOS/beehive's own, and those of everything linked into it
+cp "$ROOT/LICENSES/MIT-Beehive.txt" "$ROOT/LICENSES/beehive-notices.txt" "$OUT/Licenses/"
 # ...and the Open Font License of the font that is on the card for itself,
 # Caveat, which its license says goes with it
 cp "$ROOT/design/fonts/OFL-NotoSansKR.txt" "$OUT/Licenses/"
+cp "$ROOT/design/fonts/OFL-Inter.txt" "$OUT/Licenses/"
 cp "$ROOT/LICENSES/OFL-Caveat.txt" "$OUT/Licenses/"
 # ...and PortMaster's, for its info.py (res/portmaster/harbourmaster-info.py)
 cp "$ROOT/LICENSES/MIT-PortMaster.txt" "$OUT/Licenses/"
@@ -229,6 +237,11 @@ sh "$ROOT/mk/libco-aarch64.sh" scan $(ls "$VENDOR_DIR"/cores/*.so "$VENDOR_DIR"/
 # Every core in vendor/cores, then the ones built for this handheld's CPU
 # over them (vendor/cores-<ZYDEV_CPU>/: the PSP's, mk/build-ppsspp.sh)
 sh "$ROOT/mk/vendor-cores.sh" "$DEVICE" "$VENDOR_DIR" "$P/cores"
+# beehive, the packer for the .hive packs the Beehive cores play, run over
+# SSH (mk/build-beehive.sh, which mk/build-small-cores.sh --missing runs)
+[ -f "$VENDOR_DIR/beehive" ] ||
+	{ echo "payload: no beehive in $VENDOR_DIR: run mk/build-beehive.sh --missing" >&2; exit 1; }
+cp "$VENDOR_DIR/beehive" "$P/beehive"
 # ScummVM's engine data and GUI theme, from mk/build-scummvm.sh with its core.
 # The core reads them from Bios/scummvm, which launch.sh fills from here: a
 # payload cannot write Bios/ over a player's card, and a ZyperOS update brings
@@ -268,6 +281,24 @@ if [ -f "$P/cores/freej2me_plus_libretro.so" ]; then
 	   "$VENDOR_DIR/freej2me/.pin" "$P/freej2me/"
 fi
 
+# blueMSX's databases and its three C-BIOS machines, the free BIOS an MSX2
+# cartridge starts on when the player brought none, from its core's own tree
+# (system/bluemsx at the commit the core is built from, mk/fetch-vendor.sh).
+# The core reads them from Bios/Machines and Bios/Databases, which launch.sh
+# fills from here, never over a player's own.
+if [ -f "$P/cores/bluemsx_libretro.so" ]; then
+	[ -f "$VENDOR_DIR/bluemsx/.pin" ] ||
+		{ echo "payload: blueMSX's C-BIOS machines are missing; run mk/fetch-vendor.sh" >&2; exit 1; }
+	# The BIOS of a real MSX is its maker's: C-BIOS's machines alone
+	for m in "$VENDOR_DIR/bluemsx/Machines/"*; do
+		case $m in
+		*" - C-BIOS") ;;
+		*) echo "payload: $m is not a C-BIOS machine, and must not ship" >&2; exit 1 ;;
+		esac
+	done
+	cp -R "$VENDOR_DIR/bluemsx" "$P/bluemsx"
+fi
+
 # Every system on the shelf must have its core on the card.
 #
 # The copy above is a glob: it ships whatever vendor/cores happens to hold and
@@ -292,12 +323,14 @@ if [ -n "$missing" ]; then
 	echo "payload: mk/build-flycast2021.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
 	echo "payload: mk/build-small-cores.sh, mk/build-ppsspp.sh, mk/build-tic80.sh," >&2
 	echo "payload: mk/build-pcsx-rearmed.sh, mk/build-mupen64plus-next.sh, mk/build-parallel-n64.sh," >&2
-	echo "payload: mk/build-yabasanshiro.sh (and mk/build-openbor.sh for the Pixel 2)" >&2
+	echo "payload: mk/build-yabasanshiro.sh, mk/build-yabasanshiro-beehive.sh" >&2
+	echo "payload: (and mk/build-openbor.sh for the Pixel 2)" >&2
 	# The small cores have one command for all of them; tools/release.sh,
 	# tools/px2-payload.sh and plastron's card builds run it before this
 	small=
 	for core in $missing; do
 		grep -q "^$core|" "$ROOT/mk/build-small-cores.sh" && small="$small $core"
+		[ "$core" = yabasanshiro_beehive ] && small="$small $core"
 	done
 	if [ -n "$small" ]; then
 		echo "payload:$small: in the main checkout (or with ZYPEROS_VENDOR set to the vendor/ this build reads), run" >&2
@@ -344,6 +377,11 @@ if has_helper ports; then
 	   "$ROOT/res/portmaster/pm-fix.py" "$ROOT/res/portmaster/harbourmaster-info.py" \
 	   "$ROOT/res/portmaster/port-runtimes.sh" "$ROOT/res/portmaster/port-runtimes.py" \
 	   "$ROOT/res/portmaster/port-env.sh" "$ROOT/res/portmaster/port-patch.sh" "$P/portmaster/"
+	# sudo, for ports that call it: at the end of a port's PATH alone
+	# (launch.sh's run_port)
+	mkdir -p "$P/portmaster/bin"
+	cp "$ROOT/res/portmaster/sudo" "$P/portmaster/bin/sudo"
+	chmod +x "$P/portmaster/bin/sudo"
 	# Its art under the names the launcher asks for (src/pminstall.h)
 	for f in cover-light cover-dark icon; do
 		cp "$ROOT/design/systems/original/utility/portmaster-$f.png" "$P/portmaster/$f.png"

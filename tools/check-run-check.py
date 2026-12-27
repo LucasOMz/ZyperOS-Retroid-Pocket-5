@@ -1829,6 +1829,9 @@ EITHER = re.compile(r'sha256sum')
 ON_ONE = re.compile(r'^[ \t]*#[ \t]*if(?:def)?\b[^\n]*__(?:linux|APPLE)__[^\n]*\n((?:(?![ \t]*#[ \t]*(?:else|elif|endif)).*\n)*)'
                     r'[ \t]*#[ \t]*endif', re.M)
 LEAVES_NOTHING = {
+    'tools/album-walk-check.py': 'the library put before the others, by its name on each system',
+    'tools/refused-start-check.sh': "a pretend U-Boot's own ends",
+    'tools/sdl-states-check.py': 'the flags to link with, on each system',
     'tools/linkcut-check.sh': 'its program says it (tools/linkcut-check.c)',
     'tools/pmdevice-check.py': 'no bash or sh fails it',
     'tools/videoview-check.py': 'no Pillow fails it',

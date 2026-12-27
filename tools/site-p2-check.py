@@ -12,6 +12,11 @@ takes one built already (--site), serves it from this process and plays it:
 - nothing of the demo loads before the section comes near
 - the phone's page is the play page: it says Player 2, and its picture is
   the handheld's, pixel for pixel
+- every script, style sheet and picture of the demo has its content's version
+  in its address and a year in the built site's _headers, so a browser never puts a file
+  kept from before in the page of now
+- a browser that did all the same, with files of before the keyboard's
+  guide: no guide, and the section as wide and as tall as without one
 - the pad plays: the keyboard on a laptop, touches on a phone, each through
   the play page's own code; a touch on the picture scrolls the site's page
 - the keyboard's guide: X starts the game with no click, each key that is shown
@@ -36,6 +41,7 @@ takes one built already (--site), serves it from this process and plays it:
 import argparse
 import base64
 import functools
+import hashlib
 import http.server
 import importlib.util
 import json
@@ -65,6 +71,7 @@ GROUND = 188
 
 failures = 0
 shots = None
+site_dir = None      # the built site, for a case that serves it another way
 
 
 def check(ok, what):
@@ -90,8 +97,25 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def serve(folder):
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(folder)))
+class Before(Quiet):
+    """The site to a browser that kept the play page's files of before the
+    keyboard's guide: the phone plays, and the landing page finds no table of
+    the keys in it"""
+    def do_GET(self):
+        if self.path.split('?')[0] != '/play-demo/play.js':
+            super().do_GET()
+            return
+        body = (b'{ const P2PAD = self.P2PAD;\n' + (Path(self.directory) / 'play-demo/play.js').read_bytes()
+                + b'\n}\nself.P2PAD = { ...self.P2PAD, KEYS: undefined };\n')
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/javascript')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def serve(folder, handler=Quiet):
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(handler, directory=str(folder)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -341,6 +365,60 @@ def page_is_real(tab, base):
         return c.width * devicePixelRatio / 288; }})()""")
     check(abs(shown - round(shown)) < 0.01, f'a game pixel is a whole number of the screen\'s ({shown:.3f})')
     tab.shot('ready', clip_of(tab, '.p2-stage', 10))
+
+
+def addresses(tab, base):
+    print('addresses: each file of the demo by its content', flush=True)
+    tab.open(base + '/index.html')
+    to_section(tab)
+    asked = tab.js(f"""[...performance.getEntriesByType('resource'), ...{INSIDE}.performance.getEntriesByType('resource')]
+        .map(r => r.name).filter(n => /play-demo|player-two-art/.test(n))""")
+    files = sorted({u[len(base):] for u in asked if not u.split('?')[0].endswith('.html')})
+    check(len(files) >= 10, f'the demo asks for its files ({len(files)})')
+    headers, rule = {}, None
+    for line in (site_dir / '_headers').read_text().splitlines():
+        if line.startswith('/'):
+            rule = line.strip()
+        elif rule and 'Cache-Control' in line:
+            headers[rule] = line
+    for u in files:
+        path, _, v = u.partition('?v=')
+        now = hashlib.sha256(urllib.request.urlopen(base + path, timeout=10).read()).hexdigest()[:12]
+        check(v == now, f'{path} has its content\'s version in its address' + ('' if v == now else f' ({v or "none"}, not {now})'))
+        kept = headers.get(path) or headers.get(path.rsplit('/', 1)[0] + '/*', '')
+        check('max-age=31536000, immutable' in kept, f'{path} has a year in _headers')
+    check(tab.js(f"/\\.html\\?v=[0-9a-f]{{12}}$/.test({PAGE}.src)"), 'and the phone\'s page a version of its own')
+
+
+def before(tab, base):
+    """The page of now with files of before: no guide, and nothing out of place"""
+    print('before: a browser that kept the play page\'s files of before the guide', flush=True)
+    server = serve(site_dir, Before)
+    old = f'http://127.0.0.1:{server.server_address[1]}'
+    room = f"""(() => {{ const s = {SECTION}, g = s.querySelector('[data-p2-keys]');
+        return {{ tall: Math.round(s.getBoundingClientRect().height), guide: getComputedStyle(g).display !== 'none',
+            wide: document.documentElement.scrollWidth - innerWidth }}; }})()"""
+    w, h, scale = tab.size
+    try:
+        for width, height in ((1280, 900), (1920, 1080)):
+            tab.dt.call('Emulation.setDeviceMetricsOverride', width=width, height=height, deviceScaleFactor=1, mobile=False)
+            tab.open(base + '/index.html')
+            to_section(tab)
+            now = tab.js(room)
+            tab.shot(f'now-{width}', clip_of(tab, '.p2-stage', 8))
+            tab.open(old + '/index.html')
+            check(to_section(tab) and tab.js(f"!{INSIDE}.P2PAD.KEYS"), f'{width} wide: the demo plays with the old files')
+            was = tab.js(room)
+            tab.shot(f'before-{width}', clip_of(tab, '.p2-stage', 8))
+            check(now['guide'] and not was['guide'], f'{width} wide: the guide with its keys, and none without')
+            check(was['wide'] <= 0, f'{width} wide: no sideways scroll')
+            check(was['tall'] <= now['tall'], f'{width} wide: the section is not taller ({was["tall"]} px, {now["tall"]} with the guide)')
+            big = tab.js(f"""(() => {{ const g = {SECTION}.querySelector('[data-p2-keys]'); g.hidden = false;
+                return Math.max(...[...g.querySelectorAll('canvas')].map(c => c.getBoundingClientRect().width)); }})()""")
+            check(big <= 40, f'{width} wide: a key not drawn has a key\'s size all the same ({big:.0f} px)')
+    finally:
+        server.shutdown()
+        tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=scale, mobile=False)
 
 
 def keyboard(tab, base):
@@ -673,7 +751,7 @@ def languages(tab, base):
 def sizes(tab, base):
     print('sizes: phones, a tablet and computers', flush=True)
     for name, w, h, scale, phone in (('a small phone', 320, 568, 2, True), ('a phone', 360, 740, 3, True), ('a large phone', 430, 932, 3, True),
-                                     ('a tablet', 768, 1024, 2, True), ('a small laptop', 1024, 700, 1, False), ('a wide screen', 1680, 1000, 1, False)):
+                                     ('a tablet', 768, 1024, 2, True), ('a small laptop', 1024, 700, 1, False), ('a wide screen', 1680, 1000, 1, False), ('a full HD screen', 1920, 1080, 1, False)):
         tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=scale, mobile=phone)
         tab.open(base + '/index.html')
         ok = to_section(tab)
@@ -696,12 +774,12 @@ def sizes(tab, base):
         tab.shot('size-' + name.replace(' ', '-'), clip_of(tab, '.p2-stage', 8))
 
 
-CASES = [('lazy', lazy, 'laptop'), ('page', page_is_real, 'laptop'), ('keyboard', keyboard, 'laptop'), ('guide', guide, 'laptop'), ('noguide', no_guide, 'phone'), ('clicks', clicks, 'laptop'), ('pause', pause, 'laptop'),
+CASES = [('lazy', lazy, 'laptop'), ('page', page_is_real, 'laptop'), ('addresses', addresses, 'laptop'), ('before', before, 'laptop'), ('keyboard', keyboard, 'laptop'), ('guide', guide, 'laptop'), ('noguide', no_guide, 'phone'), ('clicks', clicks, 'laptop'), ('pause', pause, 'laptop'),
          ('touch', touches, 'phone'), ('still', still, 'laptop'), ('dark', dark, 'laptop'), ('languages', languages, 'laptop'), ('sizes', sizes, 'phone')]
 
 
 def main():
-    global shots
+    global shots, site_dir
     ap = argparse.ArgumentParser()
     ap.add_argument('--site', help='a site built already (sh mk/site.sh DIR)')
     ap.add_argument('--shots', help='keep pictures of the section here')
@@ -716,6 +794,7 @@ def main():
         site = Path(a.site) if a.site else tmp / 'site'
         if not a.site:
             subprocess.run(['sh', str(ROOT / 'mk/site.sh'), str(site)], check=True, stdout=subprocess.DEVNULL)
+        site_dir = site
         server = serve(site)
         base = f'http://127.0.0.1:{server.server_address[1]}'
         browser = Browser(a.chrome, tmp / 'chrome')

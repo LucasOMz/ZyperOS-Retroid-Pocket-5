@@ -542,6 +542,10 @@ void core_game_step(const system_cfg *s, const char *file, int d, char *out, int
 void premap_home_changed(void);
 void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
+/* Whether a system is Apps (src/apps_screen.h) */
+bool is_apps(const system_cfg *s);
+/* The home's last card, Add your games (src/starter.h): no system, no games */
+bool is_add(const system_cfg *s);
 void gm_quit(void);
 /* Whether the game that just ended left a save the card did not take, once */
 bool srm_lost_take(void);
@@ -572,6 +576,9 @@ void pick_launch(app *a);
  * the last time), and its page up, which keeps the corner's mark off */
 void up_path(char *buf, size_t n, const char *name);
 void up_spawn(const char *cmd);
+/* The quick loader's word that this start came this far (shelf_draw.c); from the
+ * screens' loops and a game's, once a start */
+void quickload_tick(void);
 /* Cancel on System Update's page: the update program stops and removes what it staged */
 void up_cancel(void);
 /* The page said a folder from the computer (Flash Drive) was refused: once */
@@ -588,6 +595,7 @@ void theme_changed(app *a);
 void boot_theme_changed(void);
 bool net_internet(bool *metered);
 bool net_via_phone(void);
+bool net_beside_wifi(void);
 extern bool g_clock24;
 extern bool g_song_popup;
 /* --status, for a shot: what the corner shows in place of the device's

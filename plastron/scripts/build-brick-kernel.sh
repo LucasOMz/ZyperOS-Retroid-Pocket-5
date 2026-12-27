@@ -93,6 +93,9 @@ plastron_lock "$KDIR"
 INPUTS=$(kernel_inputs_sum "$(flavor_of_device "$DEV")")
 rm -f "$IMAGES/inputs.sum"
 mkdir -p /work/dl "$IMAGES"
+# An earlier build's kernel goes before anything can stop this one: an image
+# would take it for this one's
+rm -f "$IMAGES/Image" "$IMAGES/config"
 
 f=/work/dl/$LINUX_BASE.tar.xz
 [ -f "$f" ] || wget -q -O "$f" "$LINUX_URL"
@@ -120,6 +123,13 @@ CROSS_COMPILE=aarch64-linux-gnu-
 export KCFLAGS=-fdebug-prefix-map=/usr/lib/gcc-cross/=/usr/lib/gcc/
 k() { make -s -C "$SRC" O="$OUT" ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE LOCALVERSION="$LOCALVERSION" -j"$(nproc)" "$@"; }
 k ${DEV}_defconfig
+# The level it states about apps, where it states one, is kept by the config it
+# was made with (board/zyperos/apps-level.needs), or nothing is built. That
+# config stays beside the kernel, for the image's own look (board/brick/
+# post-image.sh)
+f=/src/buildroot/board/$DEV/linux/apps-level
+[ ! -f "$f" ] || sh /src/scripts/apps-level.sh "$f" "$OUT/.config" > /dev/null || exit 1
+cp "$OUT/.config" "$IMAGES/config"
 # All the modules, not each by name: the Wi-Fi driver's three need cfg80211's
 # symbols, and only a full modules pass resolves them between modules
 k Image modules

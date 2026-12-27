@@ -92,5 +92,9 @@
  "With no handheld": "게임기 없이",
  "ZyperOS Simulator": "ZyperOS Simulator",
  "ZyperOS in QEMU": "QEMU에서 ZyperOS 실행하기",
- "Build for ZyperOS": "ZyperOS용 개발"
+ "Build for ZyperOS": "ZyperOS용 개발",
+ "ZyperOS": "ZyperOS",
+ "On a handheld": "게임기에서",
+ "The screen": "화면",
+ "The buttons": "버튼"
 }

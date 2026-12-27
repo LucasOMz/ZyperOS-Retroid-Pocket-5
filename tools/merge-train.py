@@ -201,7 +201,8 @@ GENERATED = {
         "diatom/port/osdbar.c", "diatom/port/osdbar.h", "diatom/port/themefile.c", "diatom/port/themefile.h",
         "diatom/port/panelgamma.c", "diatom/port/panelgamma.h", "diatom/port/panelgamma_sunxi.h",
         "diatom/src/p2share.h", "diatom/src/eqdsp.h", "diatom/port/boost.h", "diatom/port/xrunburst.h",
-        "diatom/port/canvasfit.h", "diatom/src/homehold.h"),
+        "diatom/port/canvasfit.h", "diatom/src/homehold.h", "diatom/src/procstates.h",
+        "diatom/src/recsum.h"),
 }
 
 # The lists every PR that adds a check adds a line to, side by side: joined
@@ -221,7 +222,7 @@ AFTER = [(("python3", "tools/building-doc.py", "--write"), ("docs/building.md",)
 # Linux half proves it (reads_script), check-mergetrain holds its names
 RECHECKED = {
     "portal/": ("check-design", "check-design-files", "check-writer-names", "check-db-close",
-                "check-scratch"),
+                "check-scratch", "check-log-room"),
     "tools/board-report.py": ("check-writer-names", "check-db-close", "check-scratch"),
     ".github/workflows/pr-board.yml": ("check-writer-names",),
 }

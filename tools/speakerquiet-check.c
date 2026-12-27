@@ -83,6 +83,8 @@ static void lives(void)
 #ifdef __linux__
 	ck(!sharetv_watching_in(file), "a live program that is no zycast: a pid given again");
 	prctl(PR_SET_NAME, "zycast");
+#else
+	puts("  skipped: a pid given again, no /proc here");
 #endif
 	ck(sharetv_watching_in(file), "a live zycast that watches");
 	put(file, (long)getpid(), "ended");

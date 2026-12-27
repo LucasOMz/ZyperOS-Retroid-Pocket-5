@@ -279,6 +279,24 @@ KIT = {"sd": [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.",
 for _k, (_rows, _pal) in KIT.items():
     ICONS[_k] = (_rows, _pal)
 
+# The second card, beside the first where a handheld has two: the same card
+# with a gold 2 where the first has its circuit, in the contacts' two golds,
+# its foot shaded. The circuit's cells go back to the card's own shade first
+_sd2 = [['B' if c in 'TP' else c for c in r] for r in KIT["sd"][0]]
+for _y, _r in enumerate([".CCCCCC.",
+                         "CC....CC",
+                         "......CC",
+                         ".....CC.",
+                         "...CCC..",
+                         "..CC....",
+                         ".CC.....",
+                         "CCCCCCCC",
+                         "DDDDDDDD"]):
+    for _x, _c in enumerate(_r):
+        if _c != '.':
+            _sd2[11 + _y][5 + _x] = _c
+ICONS['sd-2'] = (["".join(r) for r in _sd2], {k: v for k, v in KIT["sd"][1].items() if k not in 'TP'})
+
 # people, for the Discord count beside GitHub's star: two figures, the one
 # behind darker and set apart by a line, in Discord's blurple, on the star's
 # 19 cells (the page shows it at 1x beside the star)
@@ -395,7 +413,7 @@ def draw(rows, pal, q):
 
 
 # The icons the launcher draws as well: MENU > Help > What's New
-LAUNCHER = ("magnifier", "power")
+LAUNCHER = ("magnifier", "power", "clock")
 
 
 def c_header(names):
@@ -410,6 +428,8 @@ def c_header(names):
     for name in names:
         grid, pal = ICONS[name]
         rows = rows_of(grid)
+        # a smaller one stands at the top left of the launcher's cells
+        rows = [r.ljust(N, ".") for r in rows] + ["." * N] * (N - len(rows))
         used = sorted(set("".join(rows)) - {"."})
         assert len(rows) == N and all(len(r) == N for r in rows) and len(used) < 16
         out += ["", "static const siteicon SITEICON_%s = {" % name.upper(), "\t.rows = {"]

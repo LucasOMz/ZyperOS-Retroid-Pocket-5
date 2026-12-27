@@ -67,8 +67,8 @@
 /* PM_SAVER is Screensaver, on Display after Battery Icon (1.0.5's tabs): the
  * video snaps of random games over the whole screen
  * after this long with nothing pressed on the shelf (src/saver.h, DESIGN.md
- * 11.37). Its value is the delay, in Auto Off's words, stepped round with
- * left and right the way Auto Off is, or off. On every device. */
+ * 11.37). Its value is the delay, in Auto Off's words, or off; A opens the
+ * page it shares with Auto Off (src/putdown_page.h). On every device. */
 /* PM_THROTTLE is Slow Down At, under LED Lights and over Storage, the last of
  * the rows about the handheld's own hardware: the temperature at which the
  * kernel starts to slow the chip down to cool it, the device tree's (85 C)
@@ -135,7 +135,13 @@
  * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
  * A opens its page, which says what it needs. Only where the image has the
  * program of a service (no_mesh). */
-/* PM_SCREENSHARE is Share Screen, under Private Network: what the handheld shows and plays,
+/* PM_SHARE is Share Games, under Private Network: games copied to another ZyperOS
+ * handheld (src/share_screen.h; my picks in the Share Games lab,
+ * 2026-12-16). No value while nothing moves, then Sending 41%, Receiving
+ * 41% or Waiting; A opens its page, or the page of the games moving. On
+ * every handheld; with no radio it stays and says Needs Wi-Fi, and A says
+ * what it needs. */
+/* PM_SCREENSHARE is Share Screen, under Share Games: what the handheld shows and plays,
  * live, in a browser on the same network (src/screenshare.h). Its value is the
  * state: Off, On, or how many watch; A starts a share if none runs and
  * opens its screen, where the code is. Only where the image has its
@@ -190,7 +196,7 @@ typedef enum {
 	/* Games */
 	PM_SEARCH, PM_STATS, PM_RANDOM, PM_SCRAPER,
 	/* Display */
-	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER, PM_SAVER_SHOWS,
+	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER,
 	PM_SHADER,
 	PM_STRENGTH,
 	PM_SCREEN,
@@ -198,7 +204,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SHARE, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
@@ -365,7 +371,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 57
+#define MENU_MAX_ROWS 58
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -594,7 +600,6 @@ typedef struct {
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
-	int         saver_shows; /* Screensaver Shows: 0 the clock, 1 the games' videos, 2 Album */
 	int         charge_limit;   /* percent, 0 for Off */
 	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
 	 * for no value, which the launcher never leaves where the row is */
@@ -632,18 +637,23 @@ typedef struct {
 	bool        no_sticks;
 	/* Sync (src/sync_screen.h): no row where the image has no Syncthing
 	 * (no_sync); its value the state (Off, Synced 2 min ago, Syncing 40%,
-	 * Not finished, Needs Wi-Fi), and dead, saying why on A, only with no
-	 * radio and no other network (sync_dead) */
+	 * Not finished, Needs Wi-Fi), and dead only while it is off with
+	 * no radio and no other network (sync_dead) */
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
 	/* Immich (src/immich_screen.h): its value, NULL for Off, and dead
-	 * only with no way to a network */
+	 * only with no account and no way to a network */
 	const char *immich;
 	bool        immich_dead;
 	/* Private Network: whether the image has a service for it, and the state */
 	bool        no_mesh;
 	const char *mesh;
+	/* Share Games (src/share_screen.h): its value while games move
+	 * (Sending 41%, Receiving 41%, Waiting), NULL for none; dead, saying
+	 * Needs Wi-Fi and why on A, with no radio and no network (share_dead) */
+	const char *share;
+	bool        share_dead;
 	/* Share Screen (src/shareview_screen.h): no row where the image has no
 	 * zystream (no_screenshare); its value the state (Off, On, 2 watching, Needs
 	 * Wi-Fi), and dead, saying why on A, on no network (screenshare_dead) */

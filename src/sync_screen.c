@@ -11,6 +11,7 @@
 #include "aout_route.h"
 #include "card2_shelf.h"
 #include "confirmq.h"
+#include "device.h"
 #include "device/profile.h"
 #include "dsbios.h"
 #include "favorites.h"
@@ -29,10 +30,12 @@
 #include "sync_screen.h"
 #include "syncd.h"
 #include "syncpair.h"
+#include "syncstart.h"
 #include "sysmenu_screen.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
+#include "wdog.h"
 #include "wifi.h"
 #include "zyperdraw.h"
 
@@ -142,11 +145,18 @@ bool sync_row_here(void)
 	return syncd_engine();
 }
 
-/* No radio and no other network: the row stays and says it needs Wi-Fi,
- * on or off, and A says how (sync_row_open; my pick: Needs Wi-Fi) */
-bool sync_row_live(void)
+/* A radio to find a network with, or a network already */
+static bool net_here(void)
 {
 	return g_radio || g_network;
+}
+
+/* No radio and no other network: the row stays and says it needs Wi-Fi, on
+ * or off (my pick: Needs Wi-Fi). On, A opens the page all the same, as Sync
+ * is turned off there; off, the cursor passes over the row */
+bool sync_row_live(void)
+{
+	return net_here() || syncd_on();
 }
 
 /* Sync's words, tagged where they name a device that is away */
@@ -157,7 +167,7 @@ static const char *value_words(void)
 
 const char *sync_row_value(void)
 {
-	if (!sync_row_live()) return T(S_MENU_NEEDS_WIFI);
+	if (!net_here()) return T(S_MENU_NEEDS_WIFI);
 	return value_words();
 }
 
@@ -185,7 +195,7 @@ static bool engine_up(app *a, const char *heading)
 /* ---- the pairing pages (the Link Cable's panel) ------------------------- */
 
 typedef struct {
-	const char *big, *lines[3], *code, *legend;
+	const char *big, *lines[LINKPANEL_LINES], *code, *legend;
 	bool dots;
 	bool secret;            /* a device's ID in the lines (src/private.h) */
 	const char *rows[LINKPANEL_HOSTS];
@@ -194,11 +204,11 @@ typedef struct {
 
 static void page_draw_at(app *a, const char *heading, const page_view *pv, float k, bool present)
 {
-	menu_row rows[6 + LINKPANEL_HOSTS + 1];
+	menu_row rows[LINKPANEL_ROWS + LINKPANEL_HOSTS];
 	int n = 0, i;
 
 	rows[n++] = (menu_row){ pv->big, NULL, false };
-	for (i = 0; i < 3; i++) rows[n++] = (menu_row){ pv->lines[i], NULL, false };
+	for (i = 0; i < LINKPANEL_LINES; i++) rows[n++] = (menu_row){ pv->lines[i], NULL, false };
 	rows[n++] = (menu_row){ pv->dots ? "..." : NULL, NULL, false };
 	rows[n++] = (menu_row){ pv->code, NULL, pv->secret };
 	for (i = 0; i < pv->nrows && i < LINKPANEL_HOSTS; i++) rows[n++] = (menu_row){ pv->rows[i], NULL, true };
@@ -795,7 +805,8 @@ typedef struct {
 
 /* A device's row value: Removing while it is taken out; connected, what
  * Syncthing says is left (Scanning, files to send or to get, Up to Date);
- * else when this one last saw it (Syncthing's lastSeen: Seen 3 h ago), or
+ * else that a save waits for it, when this one last saw it (Syncthing's
+ * lastSeen: Seen 3 h ago), or
  * the computer it came through */
 static const char *device_value(devices_page *pg, int i)
 {
@@ -810,6 +821,7 @@ static const char *device_value(devices_page *pg, int i)
 		else return T(S_SYNC_UP_TO_DATE);
 		return pg->via[i];
 	}
+	if (d->save_waits) return T(S_SYNC_SAVE_WAITS);
 	if (d->seen > 0) {
 		syncstat_seen(d->seen, (long long)time(NULL), pg->via[i], sizeof pg->via[i]);
 		return pg->via[i];
@@ -996,8 +1008,8 @@ void sync_row_open(app *a)
 {
 	static sync_page pg;
 
-	/* No radio and no other network: what it needs, and that any network
-	 * will do (my pick: Needs Wi-Fi) */
+	/* Off, with no radio and no other network: what it needs, and that any
+	 * network will do (my pick: Needs Wi-Fi) */
 	if (!sync_row_live()) {
 		uisound_play(DS_SOUND_DENY);
 		result_message(a, T(S_SYNC_ROW), T(S_SYNC_NEEDS_NET_WHY));
@@ -1047,6 +1059,21 @@ void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n)
 		return;
 	}
 	syncd_save_dir(game_folder(s, ge), stem, out, n);
+}
+
+void sync_game_note(app *a, int sys, int cursor)
+{
+	static const char END[] = ".auto.state";
+	const system_cfg *s;
+	const game_entry *ge;
+	char stem[512], rel[1024];
+	size_t l;
+
+	if (!game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return;
+	l = strlen(rel);
+	if (l > sizeof END - 1 && !strcmp(rel + l - (sizeof END - 1), END)) rel[l - (sizeof END - 1)] = '\0';
+	else rel[0] = '\0';
+	syncd_game_note(game_folder(s, ge), stem, rel);
 }
 
 /* Two Saves (DESIGN.md 11.83): each version by the handheld that played
@@ -1231,79 +1258,102 @@ bool sync_state_from(app *a, int sys, int cursor, char *name, size_t n)
 	return r == 1;
 }
 
-/* The supplicant on its way back to a network after a drop (wifi_rejoining),
- * asked at most twice a second: each answer is three wpa_cli forks out of
- * the launcher */
-static bool rejoin_now(void)
+static void begin_draw(app *a, unsigned ms)
 {
-	static unsigned at;
-	static bool was;
-	unsigned now = plat_now_ms();
+	loadstate_draw_waiting(a, T(S_SYNC_NOW_RUNNING), -1.0f, "", ms);
+}
 
-	if (!at || now - at >= 500) {
-		was = wifi_rejoining();
-		at = now;
+void sync_game_begin(app *a)
+{
+	unsigned t0 = plat_now_ms();
+	bool said = false;
+
+	/* Nearly always at once. After a second the loading picture says that
+	 * Sync is at it; it moves on ten times a second, no key gives up on it */
+	while (!syncd_game_begin_in(said ? 100 : 1000)) {
+		said = true;
+		begin_draw(a, plat_now_ms() - t0);
+		plat_present();
 	}
-	return was;
+	if (said) fprintf(stderr, "sync: the start waited %u ms for what had to be held first\n", plat_now_ms() - t0);
+}
+
+void sync_copy_sign(app *a, long long bytes)
+{
+	if (bytes >= SYNC_SIGN_BYTES) {
+		loadstate_draw_waiting(a, T(S_USBDRIVE_FINISHING), 0.0f, NULL, 0);
+		plat_present();
+	}
+	wdog_hold("Sync");
+}
+
+void sync_copy_over(void) { wdog_release(); }
+
+/* The keys that queued up behind the sign: POWER's turn-off is done now, the
+ * copies ended (a press or a hold as MENU > Power Button says); the others
+ * were for nothing on the screen and go. False when the game does not start */
+static bool copy_keys(app *a)
+{
+	bool power = device_power_pressed();
+
+	/* A click with music playing: too late to be a lock, as after a program */
+	(void)plat_power_clicked();
+	page_flush(a);
+	if (want_quit) return false;
+	if (power) power_off(a);
+	return !power;
+}
+
+/* The question the last start asked and its answer, for sync_starts */
+typedef struct {
+	int found;                 /* syncd_conflict_find's */
+	bool made;                 /* `pick` was made the game's */
+	syncd_conflict pick;
+	char folder[600], stem[512], base[1024];
+} two_saves;
+static two_saves g_two;
+
+/* The game does not start, and why, over its shelf */
+static void say_unstarted(app *a, const char *heading, const char *body)
+{
+	uisound_play(DS_SOUND_DENY);
+	tick_theme(a);
+	render(a);
+	result_message(a, heading, body);
+}
+
+bool sync_stands(bool state)
+{
+	if (syncd_conflict_starts(g_two.folder, g_two.stem, state ? g_two.base : NULL, g_two.found, g_two.made ? &g_two.pick : NULL))
+		return true;
+	fprintf(stderr, "sync: %s not started: %s\n", g_two.stem,
+	        g_two.found < 0 ? "its two saves could not be asked about" : "the save picked is not in place");
+	return false;
+}
+
+bool sync_starts(app *a, const char *title)
+{
+	if (sync_stands(true)) return true;
+	say_unstarted(a, title, T(S_LAUNCH_COULDNT_START));
+	return false;
 }
 
 bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
 	const game_entry *ge;
-	char stem[512], rel[1024], base[1024], from[SYNCD_NAME], line[256], tag[16], bios[512];
+	char stem[512], rel[1024], base[1024], tag[16], bios[512];
 	const char *folder, *slash;
-	unsigned t0 = plat_now_ms(), join_at = 0;
-	int pct;
+	const unsigned t0 = plat_now_ms();
 
+	g_two = (two_saves){ .found = 0 };
 	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
 	folder = game_folder(s, ge);
 	game_bios(s, bios, sizeof bios);
 	slash = strrchr(rel, '/');
 	snprintf(base, sizeof base, "%s", slash ? slash + 1 : rel);
 	if (strlen(base) > 11 && !strcmp(base + strlen(base) - 11, ".auto.state")) base[strlen(base) - 11] = '\0';
-	/* A newer save on its way: the loading picture says from where, and B
-	 * plays with the one this handheld has. The Wi-Fi joining after a wake
-	 * is waited for the same way, and so is the supplicant on its way back
-	 * after a drop, while its own state says it is (wifi_rejoining): a drop
-	 * of a few seconds stops Syncthing, and a start in it would read
-	 * nothing on its way and start the older save (an R36S, 2026-12-18:
-	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
-	 * already announced). A join that does not come is given up after 20 s
-	 * (wifi_join_waits), or every start would wait there until B. */
-	for (;;) {
-		bool joining;
-		int coming = 0;
-
-		sync_tick(a, false);
-		joining = plat_has_wifi() && (menu_wifi(NULL, 0) == WIFI_CONNECTING || (!g_network && rejoin_now()));
-		if (joining && !wifi_join_waits(&join_at, joining, plat_now_ms())) {
-			fprintf(stderr, "sync: Wi-Fi did not join: the start goes on without it\n");
-			joining = false;
-		}
-		if (!joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
-		if (!joining && !coming) break;
-		plat_input_poll(&a->in);
-		if (a->in.pressed[IN_BACK] || want_quit) {
-			uisound_play(DS_SOUND_ACCEPT);
-			page_flush(a);
-			break;
-		}
-		/* Asked of Sync's thread and not answered yet: a few ms, the
-		 * shelf as it is, the keys read */
-		if (!joining && coming < 0) {
-			ui_frame_rest(16);
-			continue;
-		}
-		if (joining) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
-		else if (coming == 2) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), private_name(from));
-		else if (coming == 3) snprintf(line, sizeof line, T(S_SYNC_LOADING_BIOS), private_name(from));
-		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), private_name(from));
-		loadstate_draw_waiting(a, line, pct >= 0 ? (float)pct / 100.0f : -1.0f,
-		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), plat_now_ms() - t0);
-		plat_present();
-		ui_frame_rest(16);
-	}
+	sync_start_wait(a, folder, stem, base, bios, t0);
 	/* What the start waited for Sync, for a log read after the fact: 0 ms
 	 * when the events already said nothing is on its way. Every start says
 	 * it, with Sync's state, so a start that did not wait says why */
@@ -1313,49 +1363,81 @@ bool sync_before_game(app *a, int sys, int cursor)
 	snprintf(tag, sizeof tag, "%s", s->tag);
 	{
 		static conflict_page pg;
-		int i;
+		/* A pick the power cut off is ended first: a file written whole */
+		const bool ends = syncd_conflict_to_end(folder, stem, base);
+		const syncd_conflict *pick = NULL;
+		long lacks;
+		char line[256];
+		int found, i;
 
 		memset(&pg, 0, sizeof pg);
 		pg.pick = -1;
-		if (!syncd_conflict_find(folder, stem, base, tag, ge->file, pg.c)) {
-			syncd_fetch_done();
-			return true;
-		}
+		if (ends) sync_copy_sign(a, syncd_conflict_bytes(folder, stem, base));
+		found = syncd_conflict_find(folder, stem, base, tag, ge->file, pg.c);
+		if (ends) sync_copy_over();
 		syncd_fetch_done();
-		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
-		pg.now = time(NULL);
-		/* Each version's picture, as Continue's card shows it */
-		for (i = 0; i < 2; i++) {
-			char pic[1600];
+		if (ends && !copy_keys(a)) return false;
+		if (found > 0) {
+			snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
+			pg.now = time(NULL);
+			/* Each version's picture, as Continue's card shows it */
+			for (i = 0; i < 2; i++) {
+				char pic[1600];
 
-			syncd_conflict_picture(folder, &pg.c[i], pic, sizeof pic);
-			if (pg.c[i].state[0] && pic[0]) pg.pic[i] = IMG_LoadTexture(a->r, pic);
-		}
-		for (i = 0; i < 2; i++)
-			fprintf(stderr, "sync: two saves of %s: %s by %s (%s), %ld s old, %s\n", stem,
-			        pg.c[i].state[0] ? pg.c[i].state : pg.c[i].save, pg.c[i].by[0] ? pg.c[i].by : "not known",
-			        pg.c[i].where[0] ? pg.c[i].where : "-", (long)(pg.now - pg.c[i].f.mtime),
-			        pg.c[i].resumes ? "goes on from its state" : "starts from its save");
-		uisound_play(DS_SOUND_ACCEPT);
-		{
-			menu_style st = conflict_style(a, &pg);
+				syncd_conflict_picture(folder, &pg.c[i], pic, sizeof pic);
+				if (pg.c[i].state[0] && pic[0]) pg.pic[i] = IMG_LoadTexture(a->r, pic);
+			}
+			for (i = 0; i < 2; i++)
+				fprintf(stderr, "sync: two saves of %s: %s by %s (%s), %ld s old, %s\n", stem,
+				        pg.c[i].state[0] ? pg.c[i].state : pg.c[i].save, pg.c[i].by[0] ? pg.c[i].by : "not known",
+				        pg.c[i].where[0] ? pg.c[i].where : "-", (long)(pg.now - pg.c[i].f.mtime),
+				        pg.c[i].resumes ? "goes on from its state" : "starts from its save");
+			uisound_play(DS_SOUND_ACCEPT);
+			{
+				menu_style st = conflict_style(a, &pg);
 
-			menu_run(a, &st, conflict_build, conflict_key, &pg);
+				menu_run(a, &st, conflict_build, conflict_key, &pg);
+			}
+			conflict_free(&pg);
+			if (pg.pick < 0) {
+				fprintf(stderr, "sync: two saves of %s: none picked\n", stem);
+				return false;
+			}
+			fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
+			        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
+			/* No room for the copies: said, both saves as they are, and the
+			 * question comes again at the next start */
+			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0) {
+				fprintf(stderr, "sync: two saves of %s: %ld MB more are needed for the pick\n", stem, lacks);
+				snprintf(line, sizeof line, T(S_SYNC_CARD_FULL_FREE_NOTE), lacks);
+				say_unstarted(a, T(S_SCRAPER_NO_ROOM), line);
+				return false;
+			}
+			/* Its save and its auto state together: Continue goes on from
+			 * where that device left it. Copies, so up to twice the state's
+			 * size written: the sign before the first of them */
+			{
+				const long long bytes = syncd_conflict_bytes(folder, stem, base);
+				const unsigned from_ms = plat_now_ms();
+
+				sync_copy_sign(a, bytes);
+				if (syncd_conflict_pick(folder, stem, base, &pg.c[pg.pick])) pick = &pg.c[pg.pick];
+				sync_copy_over();
+				fprintf(stderr, "sync: the pick took %u ms, about %lld KB\n", plat_now_ms() - from_ms, bytes / 1024);
+			}
+			if (!copy_keys(a)) return false;
 		}
-		conflict_free(&pg);
-		if (pg.pick < 0) {
-			fprintf(stderr, "sync: two saves of %s: none picked\n", stem);
-			return false;
+		g_two = (two_saves){ .found = found };
+		snprintf(g_two.folder, sizeof g_two.folder, "%s", folder);
+		snprintf(g_two.stem, sizeof g_two.stem, "%s", stem);
+		snprintf(g_two.base, sizeof g_two.base, "%s", base);
+		if (pick) {
+			g_two.pick = *pick;
+			g_two.made = true;
 		}
-		fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
-		        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
-		/* Its save and its auto state together: Continue goes on from
-		 * where that device left it */
-		if (!syncd_conflict_pick(folder, stem, base, &pg.c[pg.pick]))
-			fprintf(stderr, "sync: could not put %s's pick in place\n", stem);
-		/* The pick goes on to the others as this game ends */
 	}
-	return true;
+	/* The pick goes on to the others as this game ends */
+	return sync_starts(a, ge->title);
 }
 
 /* ---- shots --------------------------------------------------------------- */
@@ -1429,7 +1511,8 @@ bool sync_shot(app *a, const char *k)
 		return true;
 	}
 	if (!strcmp(k, "devices") || !strcmp(k, "devices-up-to-date") || !strcmp(k, "devices-one") ||
-	    !strcmp(k, "devices-busy") || !strcmp(k, "devices-away") || !strcmp(k, "devices-seen-now")) {
+	    !strcmp(k, "devices-busy") || !strcmp(k, "devices-away") || !strcmp(k, "devices-seen-now") ||
+	    !strcmp(k, "devices-save-waits")) {
 		static devices_page pg;
 
 		memset(&pg, 0, sizeof pg);
@@ -1516,6 +1599,10 @@ bool sync_shot(app *a, const char *k)
 		conflict_free(&pg);
 		return true;
 	}
+	if (!strcmp(k, "loading-begin")) {
+		begin_draw(a, 0);
+		return true;
+	}
 	if (!strcmp(k, "loading-getting") || !strcmp(k, "loading-wifi") || !strcmp(k, "loading-getting-zima") ||
 	    !strcmp(k, "loading-getting-long") || !strcmp(k, "loading-checking") || !strcmp(k, "loading-bios")) {
 		/* A handheld's name, a server's, and one of 30 characters */
@@ -1526,6 +1613,11 @@ bool sync_shot(app *a, const char *k)
 		              : !strcmp(k, "loading-getting-long") ? "Living Room Media Server Lab 2" : "Brick 0C11")));
 		loadstate_draw_waiting(a, line, !strcmp(k, "loading-wifi") ? -1.0f : 0.4f,
 		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), 0);
+		return true;
+	}
+	/* The sign while a pick's copies are written (sync_copy_sign) */
+	if (!strcmp(k, "loading-copying")) {
+		loadstate_draw_waiting(a, T(S_USBDRIVE_FINISHING), 0.0f, NULL, 0);
 		return true;
 	}
 	if (!strcmp(k, "needs-net") || !strcmp(k, "turn-on")) {

@@ -28,7 +28,7 @@ LIB32_BIN_ARCH_EXCLUDE = /usr/lib32
 # /usr/lib32 is a link to it, Buildroot's for a 32-bit system), the
 # compiler's from its /lib, with the folders of libraries they load from
 # beside them (gbm/, Mesa's GBM backend; ladspa/, ZyperOS's equalizer;
-# pulseaudio/, PulseAudio's common library). No headers, static
+# alsa-lib/, ZyperOS's sound relay; pulseaudio/, PulseAudio's common library). No headers, static
 # libraries, pkg-config or CMake files: that build's target has none to
 # begin with, as Buildroot keeps them in staging; and not libstdc++'s
 # Python file for gdb. A link that pointed into another of that build's
@@ -46,7 +46,7 @@ define LIB32_INSTALL_TARGET_CMDS
 			! -name ld-linux-armhf.so.3 ! -name '*-gdb.py' \
 			-exec cp -a {} $(TARGET_DIR)/usr/lib32/ \; || exit 1; \
 	done
-	for sub in gbm ladspa pulseaudio; do \
+	for sub in gbm ladspa alsa-lib pulseaudio; do \
 		if [ -d $(LIB32_WORLD)/usr/lib/$$sub ]; then \
 			cp -a $(LIB32_WORLD)/usr/lib/$$sub $(TARGET_DIR)/usr/lib32/ || exit 1; \
 		fi; \

@@ -23,6 +23,7 @@
 #include "mic.h"
 #include "player2.h"
 #include "stick.h"
+#include "autorate.h"
 #include "textadd.h"
 /* A build made with REPLAY=1 (replay.h): the pad that this file reads is the
  * one written down, where a test start names one. No other build has it. */
@@ -91,6 +92,11 @@ void diatom_env_suppress(uint32_t mask)
 {
 	g_suppress = mask;
 }
+
+/* No pad at all for the core, every port's and the sticks */
+static bool g_deaf;
+
+void diatom_env_deaf(bool on) { g_deaf = on; }
 
 void diatom_env_link_hold(diatom_link_hold_fn fn) { g_link_hold = fn; }
 
@@ -576,6 +582,12 @@ static bool env_cb(unsigned cmd, void *data)
 		return true;
 	}
 
+	/* A core that can hold a game at 30 (diatom_rate.h) */
+	case DIATOM_ENVIRONMENT_GET_RATE:
+		if (!data) return false;
+		*(diatom_rate **)data = autorate_shared();
+		return true;
+
 	/* ---- paths - supplied by the host, never by the port ----------------- */
 	/* Handed out of buffers of Diatom's own, PATH_MAX long and zero past the
 	 * string, never as the caller's pointer. FinalBurn Neo copies the answer
@@ -855,6 +867,43 @@ bool diatom_input_same(void)
 	return g_same;
 }
 
+/* What is plugged in (diatom_port_usb), read with player 1's pad: player 1's
+ * too, beside the handheld's own buttons, or port 1's alone under
+ * diatom_input_set_usb2. Its left stick is the d-pad as the handheld's own is
+ * (g_lstick_on), whoever plays with it. */
+static bool       g_usb2;
+static diatom_usb g_usb;
+static uint32_t   g_usb_lstick, g_usb_lstick_down;
+/* What of it is not player 2's until it is let go: held as the pad became
+ * player 2's (the A that started the game), or under MENU, a chord's */
+static uint32_t   g_usb2_hide;
+static bool       g_usb2_new;
+
+void diatom_input_set_usb2(bool on)
+{
+	g_usb2_new = on && !g_usb2;
+	g_usb2 = on;
+}
+
+bool diatom_input_usb2(void)
+{
+	return g_usb2;
+}
+
+/* The buttons of `pad` that Diatom reads with player 1's: all, or while the
+ * pad is player 2's its MENU, which is Diatom's and no player's, and under it
+ * the rest, for MENU's chords */
+static uint32_t usb_p1(uint32_t pad)
+{
+	return !g_usb2 || (g_usb.held & DIATOM_BIT(DIATOM_BTN_MENU)) ? pad : 0;
+}
+
+/* And player 2's */
+static uint32_t usb_p2(void)
+{
+	return g_usb2 ? ((g_usb.held & ~DIATOM_BIT(DIATOM_BTN_MENU)) | g_usb_lstick) & ~g_usb2_hide : 0;
+}
+
 void diatom_env_frame_begin(void)
 {
 	g_polled = false;
@@ -874,6 +923,7 @@ void diatom_input_set_lstick(bool on)
 {
 	g_lstick_on = on;
 	g_lstick = g_lstick_down = g_pad_was = 0;
+	g_usb_lstick = g_usb_lstick_down = 0;
 }
 
 /* RUN menu=r3 or l3: the stick's press that is MENU (DIATOM_BIT), 0 none.
@@ -907,17 +957,40 @@ void diatom_env_input_poll(void)
 	g_lstick = g_lstick_on && diatom_port_input_lstick(&x, &y)
 	         ? stick_dpad_of(g_lstick, x, y, STICK_FULL) : 0;
 	g_lstick_down = g_lstick & ~g_pad_was;
+	{
+		const uint32_t was = g_usb.held | g_usb_lstick;
+
+		if (!diatom_port_usb(&g_usb)) memset(&g_usb, 0, sizeof g_usb);
+		g_usb_lstick = g_lstick_on ? stick_dpad_of(g_usb_lstick, g_usb.axes[0], g_usb.axes[1], STICK_FULL) : 0;
+		g_usb_lstick_down = g_usb_lstick & ~was;
+		if (g_usb2_new || (g_usb.held & DIATOM_BIT(DIATOM_BTN_MENU))) g_usb2_hide = ~0u;
+		g_usb2_hide &= g_usb.held | g_usb_lstick;
+		g_usb2_new = false;
+	}
 }
 
 uint32_t diatom_env_input_state(void)
 {
-	return as_menu(diatom_port_input_state()) | g_lstick;
+	return as_menu(diatom_port_input_state() | usb_p1(g_usb.held | g_usb_lstick)) | g_lstick;
+}
+
+/* The same for the game, player 1's alone: a button of player 2's pad under
+ * MENU is a chord's or nobody's */
+static uint32_t game_input_state(void)
+{
+	return g_usb2 ? as_menu(diatom_port_input_state()) | g_lstick : diatom_env_input_state();
 }
 
 /* What went down at the last poll, the stick's d-pad's too */
 static uint32_t env_input_pressed(void)
 {
-	return as_menu(diatom_port_input_pressed()) | g_lstick_down;
+	return as_menu(diatom_port_input_pressed() | usb_p1(g_usb.pressed | g_usb_lstick_down)) | g_lstick_down;
+}
+
+bool diatom_env_sticks_pushed(void)
+{
+	return diatom_port_input_sticks_pushed() ||
+	       g_usb.axes[0] || g_usb.axes[1] || g_usb.axes[2] || g_usb.axes[3];
 }
 
 static void cb_input_poll(void)
@@ -943,9 +1016,9 @@ uint32_t diatom_env_pressed(void)
 
 uint32_t diatom_env_p2_pad(void)
 {
-	uint32_t any = 0;
+	uint32_t any = usb_p2();
 
-	if (!p2_on()) return 0;
+	if (!p2_on()) return any;
 	for (unsigned k = 0; k < P2S_GUESTS; k++) any |= g_p2_pad[k];
 	return any;
 }
@@ -1113,11 +1186,11 @@ static void turbo_tick(void)
 	int b;
 
 	g_input_frame++;
-	held = (diatom_env_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
+	held = (game_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
 	if (g_stick_on && !g_stick_toggle) {
 		/* The pad as pressed, less only what was held as the game began:
 		 * SELECT goes by the stick's own rule here, not by the chords' */
-		uint32_t pad = diatom_env_input_state() & ~g_suppress;
+		uint32_t pad = game_input_state() & ~g_suppress;
 
 		g_stick_sel = stick_turn(&g_stick, pad, g_stick_was);
 		g_stick_was = pad;
@@ -1403,6 +1476,7 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 	}
 	/* A core that asks before it polls, this frame: see cb_input_poll */
 	if (!g_polled) cb_input_poll();
+	if (g_deaf) return 0;
 
 	/* Same Buttons: player 2's joypad and sticks are player 1's, the very
 	 * answer port 0 gets below (the map, turbo, the chords' hidden buttons
@@ -1425,12 +1499,17 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 		bool own = index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT && diatom_port_input_axes(axes);
 
 		if (g_stick_on && !stick_dpad_now() && index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
-			state = (diatom_env_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
+			state = (game_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
 			stick_axes(state, &x, &y);
 		}
 		if (!x && !y && own) {
 			x = axes[index * 2];
 			y = axes[index * 2 + 1];
+		}
+		/* And a USB pad's, where the handheld's is at rest or is none */
+		if (!x && !y && !g_usb2 && index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT) {
+			x = g_usb.axes[index * 2];
+			y = g_usb.axes[index * 2 + 1];
 		}
 		return id == RETRO_DEVICE_ID_ANALOG_X ? x : id == RETRO_DEVICE_ID_ANALOG_Y ? y : 0;
 	}
@@ -1446,11 +1525,26 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 		if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)pad;
 		return id <= 15 && ((pad >> id) & 1u);
 	}
+	/* A USB pad as player 2 (diatom_input_set_usb2): its buttons and sticks
+	 * as they are, no map and no chord, as a guest's */
+	if (port == 1 && g_usb2 && device == RETRO_DEVICE_ANALOG && index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT)
+		return id == RETRO_DEVICE_ID_ANALOG_X ? g_usb.axes[index * 2]
+		     : id == RETRO_DEVICE_ID_ANALOG_Y ? g_usb.axes[index * 2 + 1] : 0;
+	if (port == 1 && g_usb2 && device == RETRO_DEVICE_JOYPAD) {
+		const uint32_t held = usb_p2();
+		uint32_t pad = 0;
+
+		ensure_identity();
+		for (b = 0; b < DIATOM_BTN_COUNT; b++)
+			if ((held & DIATOM_BIT(b)) && identity_map[b] >= 0) pad |= 1u << identity_map[b];
+		if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)pad;
+		return id <= 15 && ((pad >> id) & 1u);
+	}
 	if (port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
 
 	/* The pad, the left stick's d-pad in it under RUN lstick=dpad: the
 	 * stick moves the game as the d-pad does, through the same map */
-	state = (diatom_env_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
+	state = (game_input_state() & ~(g_suppress | g_hook_hide)) | g_hook_give;
 	/* The d-pad is the stick, and only the stick, unless SELECT says; or
 	 * both, under stick=plain */
 	if (g_stick_on && !stick_dpad_now() && !g_stick_both) state &= ~STICK_DPAD;

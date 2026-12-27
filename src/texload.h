@@ -6,6 +6,7 @@
 #include <SDL.h>
 
 #include "covertile.h" /* cover_tile_look: a cover made a list's small tile */
+#include "appicon.h"   /* appicon_order: an app's icon, made on a worker */
 #include "ui.h"   /* ui_card_order: the card a worker draws where there is no file */
 
 /* Decoding card art off the render thread.
@@ -124,6 +125,14 @@ bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
 
 bool texload_want_or_draw(int sys, int idx, const char *first,
                           const char *second, const ui_card_order *card);
+
+/* An app's icon for slot (sys, idx) of the Apps shelf (src/appicon.h): the
+ * picture at `path` (NULL for none) made the shelf's cover on a worker, as
+ * `icon` orders it, asked in theme `theme_ix`. A maker's picture comes back
+ * as art of no theme; a plate of the order's own colors (no picture, the
+ * store's entry) as that theme's, so a change of theme asks for it again.
+ * False with no workers: the caller makes it (appicon_make). */
+bool texload_want_icon(int sys, int idx, const char *path, const appicon_order *icon, int theme_ix);
 
 /* One finished picture. `surf` is the caller's to free; NULL when no file
  * could be read and no card was drawn, which means the caller should draw its

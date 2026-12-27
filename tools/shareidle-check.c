@@ -147,6 +147,8 @@ static void programs(void)
 	CHECK(!screenshare_pid_in(file, "zystream"));       /* it lives, and is not ours */
 	prctl(PR_SET_NAME, "zystream");
 	CHECK(!screenshare_pid_in(file, "zycast"));
+#else
+	puts("  skipped: a pid given again, no /proc here");
 #endif
 	CHECK(screenshare_pid_in(file, "zystream") == (long)getpid());
 	put(file, "pid 1\n");

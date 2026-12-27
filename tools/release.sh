@@ -46,9 +46,10 @@
 #                               Discord's #releases: a kit's testers get it
 #                               in its own thread.
 #
-#   tools/release.sh --rc [--publish | --publish-built]
+#   tools/release.sh --rc [IDS] [--publish | --publish-built]
 #                               a release candidate: every device in
-#                               config/devices, at a version like
+#                               config/devices, or of those only IDS
+#                               ("brick smartpro"), at a version like
 #                               1.1.1-rc.8, from a commit whose only change
 #                               from main is the version and its notes, as a
 #                               kit's. A GitHub pre-release, so the latest
@@ -56,7 +57,9 @@
 #                               Update's packs and signed lists as a release
 #                               has them: System Update's Test channel offers
 #                               it (docs/updates.md, "Channels"), and a
-#                               candidate without them is passed by. No
+#                               candidate without them is passed by: a
+#                               device that IDS leaves out stays with the
+#                               newest one that has its files. No
 #                               Tested on lines (the candidate is what is
 #                               tested), no QEMU image (fetch reads the
 #                               latest), nothing to #releases (its testers
@@ -73,6 +76,17 @@
 # it out, and fetch then finds none in that release. Before publishing,
 # ZYPEROS_QEMU_RELEASE_URL=file://$PWD/out/release/v<VERSION>
 # tools/qemu-run.sh fetch takes it as it would the release's.
+#
+# A release also carries the handhelds' C compiler for apps as one file,
+# zyperos-sdk-toolchain-<VERSION>-linux-<cpu>.tar.xz (plastron's make
+# sdk-toolchain, cut from the Pixel 2's release build after the devices'
+# images, <cpu> this computer's under Docker), its sha256 in SHA256SUMS:
+# the app catalog builds every app with it, and a maker builds for the
+# handhelds with it (sdk/docs/commands.md). A release with no such file
+# stops: no app could be built for it. A candidate has none unless
+# --sdk-toolchain asks for it (one the catalog is tried against), and what
+# a candidate was built with is what --publish-built publishes. A kit never
+# has one.
 #
 # Both --publish forms end by waiting for GitHub to publish the release, then
 # post its notes in the Discord's #releases channel (tools/discord-release.py,
@@ -140,28 +154,45 @@ PUBLISH=0
 BUILT=0
 KIT=
 RC=0
+# A release candidate's devices, when it is not for all of config/devices
+RC_IDS=
 QEMU=1
-usage() { echo "usage: tools/release.sh [--kit IDS | --rc] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
+SDKTC=
+usage() { echo "usage: tools/release.sh [--kit IDS | --rc [IDS] [--sdk-toolchain]] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
 	case $1 in
 	--publish) PUBLISH=1 ;;
 	--publish-built) PUBLISH=1; BUILT=1 ;;
 	--no-qemu) QEMU=0 ;;
 	--kit) [ $# -ge 2 ] && [ -n "$2" ] || usage; KIT=$2; shift ;;
-	--rc) RC=1 ;;
+	--rc)
+		RC=1
+		case ${2---} in
+		--*) ;;
+		*[a-z0-9]*) RC_IDS=$2; shift ;;
+		*) usage ;;
+		esac
+		;;
+	--sdk-toolchain) SDKTC=1 ;;
 	*) usage ;;
 	esac
 	shift
 done
 [ -z "$KIT" ] || [ $RC = 0 ] || usage
-if [ -n "$KIT" ]; then
-	# The kit's devices, checked as config/devices is: each one id, once
-	KIT_LIST=$(mktemp)
-	echo "$KIT" | tr ' ' '\n' > "$KIT_LIST"
-	DEVICES=$(sh tools/release-devices.sh list "$KIT_LIST") || { rm -f "$KIT_LIST"; exit 1; }
-	rm -f "$KIT_LIST"
+if [ -n "$KIT$RC_IDS" ]; then
+	# The devices asked for, checked as config/devices is: each one id, once
+	RELEASED=$DEVICES
+	IDS_LIST=$(mktemp)
+	echo "$KIT$RC_IDS" | tr ' ' '\n' > "$IDS_LIST"
+	DEVICES=$(sh tools/release-devices.sh list "$IDS_LIST") || { rm -f "$IDS_LIST"; exit 1; }
+	rm -f "$IDS_LIST"
 	DEVICES=$(echo $DEVICES)
 	for d in $DEVICES; do
+		# A kit goes before a device joins config/devices, a candidate never
+		[ -n "$KIT" ] || case " $RELEASED " in
+		*" $d "*) ;;
+		*) echo "release.sh: a release candidate is for devices in config/devices, which has no $d" >&2; exit 1 ;;
+		esac
 		[ -f "src/device/${d}_profile.c" ] || { echo "release.sh: no device $d (src/device/${d}_profile.c)" >&2; exit 1; }
 	done
 	RELEASE_FILES=
@@ -175,6 +206,21 @@ QEMU_FILES="Image sdcard.img u-boot.bin "
 [ -z "$KIT" ] || QEMU=0
 [ $RC = 0 ] || QEMU=0
 [ $QEMU = 0 ] || RELEASE_FILES="$RELEASE_FILES $(qemu_image) $(qemu_sources)"
+# The handhelds' compiler for apps (see the top): in every release, in a
+# candidate only when asked for, never in a kit. Its name has this
+# computer's CPU under Docker in it, so the file itself says its name
+if [ -n "$KIT" ]; then
+	[ -z "$SDKTC" ] || usage
+	SDKTC=0
+elif [ $RC = 0 ]; then
+	SDKTC=1
+fi
+sdk_toolchain_file() { # the one such file of this version in this folder, in SDKTC_FILE
+	set -- zyperos-sdk-toolchain-"$VERSION"-linux-*.tar.xz
+	[ $# = 1 ] && [ -s "$1" ] ||
+		stop "no zyperos-sdk-toolchain-$VERSION-linux-<cpu>.tar.xz in $PWD (or more than one): a release carries the handhelds' compiler for apps, and a candidate does with --sdk-toolchain"
+	SDKTC_FILE=$1
+}
 # Its sources and the Pixel 2's together hold every package's (in $OUT)
 qemu_sources_check() {
 	[ -s "$(qemu_sources)" ] || stop "no $(qemu_sources)"
@@ -429,12 +475,25 @@ release_assets() {
 		stop "upload/SHA256SUMS does not name exactly the files the release gets"
 }
 
+# A device's system pack is its image's own system: its kernel and boot files
+# are the image's, its root is too, and fits a card's slot (tools/
+# system-pack.py). System Update gives it to every card in use, and only the
+# image is what was tried
+system_pack() { # system_pack DEVICE LIST: in $OUT
+	python3 "$ROOT/tools/system-pack.py" "$1" "$VERSION" "$(image $1)" "ZyperOS-$TAG-$1-system.zpk" "$2" ||
+		stop "$1's system pack is not its image's system (tools/system-pack.py): nothing is published"
+}
+
 # The draft and the tag, from the files in $OUT
 publish() {
 	say "Publishing $TAG"
 	# A draft first, with the image on it: the tag's workflow adds the installer
 	# to this release and publishes it, and refuses a tag with no draft waiting
 	[ $UPDATES = 0 ] || [ -n "$UPDATE_FILES" ] || stop "the update list is not signed"
+	# The last look at the packs, whichever form built them
+	if [ $UPDATES = 1 ]; then
+		for d in $DEVICES; do system_pack $d "ZyperOS-$d-system.txt"; done
+	fi
 	release_assets
 	# A kit's commit, or a branch of the built commit with its Tested on lines,
 	# is on no branch GitHub has: the draft names main, and the tag, pushed
@@ -444,7 +503,7 @@ publish() {
 	# The page's notes: which file to download first (tools/release-labels.py,
 	# from ZyperOS Installer's table), then the release's own
 	PAGE_NOTES=$(mktemp)
-	{ python3 "$ROOT/tools/release-labels.py" "$VERSION" --which-file && echo && cat "$ROOT/$NOTES"; } > "$PAGE_NOTES" ||
+	{ python3 "$ROOT/tools/release-labels.py" "$VERSION" --which-file $DEVICES && echo && cat "$ROOT/$NOTES"; } > "$PAGE_NOTES" ||
 		stop "the release page's notes could not be written"
 	gh release create "$TAG" --repo $REPO --draft $PRERELEASE --target "$TARGET" --title "ZyperOS $VERSION" \
 		--notes-file "$PAGE_NOTES" $ASSETS
@@ -569,6 +628,9 @@ if [ $PUBLISH = 1 ]; then
 	! gh release view "$TAG" --repo $REPO >/dev/null 2>&1 || stop "$REPO already has a $TAG release (a draft counts)"
 fi
 [ -d "$VENDOR/cores" ] || stop "no cores in $VENDOR/cores (ZYPEROS_VENDOR)"
+# A new card's free games, which an image lays out at its very end
+# (post-image-slots.sh): asked for now, not hours in
+[ $BUILT = 1 ] || VENDOR_DIR="$VENDOR" sh mk/starter.sh --have || stop "a new card's free games are not all in $VENDOR/starter"
 # The small cores ZyperOS builds rather than fetches (mk/build-small-cores.sh):
 # one that systems.cfg names and $VENDOR lacks is built into it now, not left
 # for mk/payload.sh to refuse an hour in; with none missing this only looks.
@@ -676,9 +738,23 @@ if [ $BUILT = 1 ]; then
 		xz -t "$(qemu_image)"
 		qemu_sources_check
 	fi
+	# A candidate is published with what it was built with
+	[ -n "$SDKTC" ] || { SDKTC=0; ! grep -q ' zyperos-sdk-toolchain-' SHA256SUMS || SDKTC=1; }
+	if [ $SDKTC = 1 ]; then
+		sdk_toolchain_file
+		awk -v f="$SDKTC_FILE" '$2 == f { found = 1 } END { exit !found }' SHA256SUMS ||
+			stop "$OUT's SHA256SUMS has no $SDKTC_FILE"
+		xz -t "$SDKTC_FILE"
+		RELEASE_FILES="$RELEASE_FILES $SDKTC_FILE"
+	fi
 	publish
 	exit 0
 fi
+
+# A candidate without the handhelds' compiler for apps says so now, not
+# after hours of building: the app catalog cannot build an app against it
+[ $RC = 0 ] || [ "${SDKTC:-0}" = 1 ] ||
+	echo "release.sh: this candidate carries no compiler for apps (--sdk-toolchain adds it): the app catalog cannot be tried against it"
 
 # The source as committed, never the working tree: a clean worktree of HEAD
 SRC=$(mktemp -d)/zyperos
@@ -814,10 +890,25 @@ if [ $QEMU = 1 ]; then
 		{ tail -30 "$QEMU_LOG"; stop "QEMU's image did not build (its log: $QEMU_LOG); --no-qemu releases without it"; }
 	GET="$GET $(qemu_image) $(qemu_sources)"
 fi
+# The handhelds' compiler for apps, cut from the Pixel 2's release build,
+# which is whole by now: a read of the volume, and one xz. Its log beside $OUT
+SDKTC=${SDKTC:-0}
+SDKTC_LOG=$ROOT/out/release/$TAG-sdk-toolchain.log
+if [ $SDKTC = 1 ]; then
+	mkdir -p "$ROOT/out/release"
+	say "The handhelds' compiler for apps: plastron's sdk-toolchain (its log: $SDKTC_LOG)"
+	date
+	rm -rf "$PLASTRON/out/sdk-toolchain"
+	make -C "$PLASTRON" sdk-toolchain VERSION="$VERSION" ZYPEROS_SRC="$SRC" > "$SDKTC_LOG" 2>&1 ||
+		{ tail -30 "$SDKTC_LOG"; stop "the handhelds' compiler for apps was not made (its log: $SDKTC_LOG)"; }
+	date
+fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
 docker run --rm -v plastron-work:/work -v "$OUT":/out --user root plastron-builder \
 	sh -c "cd /work/release/v$VERSION && cp $GET /out/ && chown -R $(id -u):$(id -g) /out"
+[ $SDKTC = 0 ] || cp "$PLASTRON"/out/sdk-toolchain/zyperos-sdk-toolchain-"$VERSION"-linux-*.tar.xz "$OUT/" ||
+	stop "plastron's sdk-toolchain left no zyperos-sdk-toolchain-$VERSION-linux-<cpu>.tar.xz"
 rm -rf $LOCK
 HAVE_LOCK=0
 echo "release.sh: $LOCK released"
@@ -846,6 +937,8 @@ for d in $DEVICES; do
 	if [ $UPDATES = 1 ]; then
 		set -- $(update_files $d)
 		sign_list "$1" "$2"
+		# Before its list is signed: an unsigned one no handheld takes
+		system_pack $d "$4.unsigned"
 		sign_list "$3" "$4"
 	fi
 done
@@ -863,6 +956,15 @@ if [ $QEMU = 1 ]; then
 	sh "$ROOT/tools/qemu-screen-check.sh" "$QEMU_TRY" || { rm -rf "$QEMU_TRY"; stop "QEMU's image shows no home on its screen"; }
 	rm -rf "$QEMU_TRY"
 fi
+# The handhelds' compiler for apps: one file, whole, with the sum its own
+# build wrote beside it
+if [ $SDKTC = 1 ]; then
+	sdk_toolchain_file
+	xz -t "$SDKTC_FILE"
+	[ "$(shasum -a 256 "$SDKTC_FILE" | cut -c1-64)" = "$(cut -c1-64 "$PLASTRON/out/sdk-toolchain/$SDKTC_FILE.sha256")" ] ||
+		stop "$SDKTC_FILE is not the file plastron's sdk-toolchain summed"
+	RELEASE_FILES="$RELEASE_FILES $SDKTC_FILE"
+fi
 shasum -a 256 $RELEASE_FILES $UPDATE_FILES > SHA256SUMS
 printf 'ZyperOS %s (%s), plastron/ included\n' "$VERSION" "$HEAD" > BUILT-FROM
 cat SHA256SUMS
@@ -870,7 +972,10 @@ ls -l
 
 if [ $PUBLISH = 0 ]; then
 	echo
-	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')--publish does that."
+	# A final release says which handhelds it gives no apps, for its notes
+	# shellcheck disable=SC2086
+	[ $RC != 0 ] || [ -n "$KIT" ] || sh "$ROOT/tools/appslevel-check.sh" --closed $DEVICES
+	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')${RC_IDS:+\"$RC_IDS\" }--publish does that."
 	[ $QEMU = 0 ] || echo "QEMU's image as fetch takes it: ZYPEROS_QEMU_RELEASE_URL=file://$OUT tools/qemu-run.sh fetch"
 	DONE=1
 	exit 0

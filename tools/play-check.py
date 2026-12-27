@@ -1280,7 +1280,7 @@ def left_and_back(tab, rig, fixture, say):
     # guests in the share (src/p2d/main.c leave()), so the line is waited
     # for as guests was, not read the moment guests showed it.
     why = wait_for(lambda: re.findall(left, rig.log.read_text(errors='replace'))[before:], 30)
-    check(why and why[-1] != '5 s silent with a frame not acked',
+    check(why and not why[-1].startswith('5 s silent with a frame not acked'),
           f'its socket went with the page, not by the 5 s rule: {why[-1:]}, in {took:.1f} s')
     tab.dt.back()
     check(tab.until(f"document.getElementById('state') && "

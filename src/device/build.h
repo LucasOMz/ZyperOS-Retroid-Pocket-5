@@ -40,6 +40,18 @@ typedef enum {
 	 * board/zyperos/sharescreen.config, in its flavor */
 	DEV_HELPER_ZYSTREAM = 1u << 10,  /* src/zystream/: to a browser on the network */
 	DEV_HELPER_ZYCAST   = 1u << 11,  /* src/zycast/: Share Screen to a TV with Google Cast */
+	/* tools/zyapp.c: an installed app's start, in the image beside zyrun.
+	 * Where the handheld has portkeys, an app's MENU, POWER and way home:
+	 * the image's "has" line then says apps, and device.sh HAS_APPS=1.
+	 * That is what the image carries. Whether its kernel can hold an app's
+	 * box is asked of the kernel at each start (zyrun --probe, the card's
+	 * launch.sh), so a handheld whose kernel gains the system call filter
+	 * starts apps with no change here */
+	DEV_HELPER_APPS     = 1u << 12,
+	/* store/: the app store's engine, zystore, in the image beside zyapp.
+	 * Where the image starts apps; its "has" line says store when the
+	 * image also has a key of the store's (docs/apps.md, "The key") */
+	DEV_HELPER_STORE    = 1u << 13,
 } dev_helper;
 
 /* THE SWITCH for Share Screen to a TV, on every handheld that has zystream:

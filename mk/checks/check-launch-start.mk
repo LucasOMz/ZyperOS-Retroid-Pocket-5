@@ -13,4 +13,6 @@ CHECKS += check-launch-start
 #| the Brick and the Smart Pro, Wi-Fi left on whose radio does not come up at boot is said in the
 #| log, then what the Wi-Fi script said on its standard error (its why), none of its standard output;
 #| and launch.sh starts no second Diatom beside one that is there, one just forked included, whose
-#| file is not read yet (`tools/launch-diatom-check.sh`)
+#| file is not read yet (`tools/launch-diatom-check.sh`);
+#| and the MSX2's free BIOS is copied into Bios/ beside a player's own files, which stay, a failed
+#| copy made again at the next start

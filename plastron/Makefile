@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check battery-temp-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check charge-limit-check battery-temp-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -60,8 +60,11 @@ builder:
 # The small cores ZyperOS builds rather than fetches (its
 # mk/build-small-cores.sh): one that its systems.cfg names and ZYPEROS_VENDOR
 # lacks is built there before a card is made, since mk/payload.sh refuses a
-# card without it; with none missing this only looks, Docker never started
+# card without it; with none missing this only looks, Docker never started.
+# Before them a new card's free games (mk/starter.sh): an image lays them out
+# at its very end (board/zyperos/post-image-slots.sh)
 cores:
+	VENDOR_DIR="$(ZYPEROS_VENDOR)" sh $(ZYPEROS_SRC)/mk/starter.sh --have
 	ZYPEROS_VENDOR=$(ZYPEROS_VENDOR) sh $(ZYPEROS_SRC)/mk/build-small-cores.sh --missing
 
 # The volume is created owned by root; the build runs as uid 1000
@@ -346,6 +349,14 @@ bootloader: builder volume
 	docker run --rm --platform linux/amd64 -v $(CURDIR):/src -v $(VOLUME):/work \
 		$(BASE_IMAGE) sh /src/scripts/pack-bootloader.sh
 
+# The R36S's quick loader (buildroot/board/r36s/u-boot/quick): the same U-Boot
+# with zyquick in it, into buildroot/board/r36s/bootloader/quick.bin. Committed
+# too, and checked against the sums beside it
+quickloader: bootloader
+	$(DOCKER_RUN) sh /src/scripts/build-quickloader.sh
+	docker run --rm --platform linux/amd64 -v $(CURDIR):/src -v $(VOLUME):/work \
+		$(BASE_IMAGE) sh /src/scripts/pack-quickloader.sh
+
 # Rebuild just the kernel after changing its config, patches or device tree
 linux-rebuild: builder volume
 	$(DOCKER_RUN) sh /src/scripts/build.sh linux-dirclean all
@@ -519,6 +530,24 @@ SDK_OUTPUT ?= output
 SDK_NAME ?= px2
 sdk: builder
 	sh scripts/sdk.sh $(VOLUME) $(IMAGE) $(SDK_OUTPUT) $(SDK_NAME)
+
+# The handhelds' C toolchain as one file of a release, for building an app
+# without building ZyperOS (scripts/sdk-toolchain.sh): the compiler,
+# binutils, the sysroot's glibc, SDL2 and SDL2_ttf, mksquashfs and
+# unsquashfs, cut from the release build of SDK_TOOLCHAIN_OUTPUT and left
+# relocatable as Buildroot's own `make sdk` leaves its tarball (run its
+# relocate-sdk.sh where it is unpacked), with every package's license texts.
+# Into out/sdk-toolchain: zyperos-sdk-toolchain-<VERSION>-linux-<cpu>.tar.xz
+# and its .sha256, <cpu> being this computer's under Docker. The volume is
+# only read, under the output's shared lock; it stops when the output is
+# not VERSION's build. The catalog of apps builds every app with it.
+SDK_TOOLCHAIN_OUTPUT ?= release-output-pixel2
+sdk-toolchain: builder
+	@[ -n "$(VERSION)" ] || { echo "no VERSION in $(ZYPEROS_SRC)/Makefile" >&2; exit 1; }
+	mkdir -p out/sdk-toolchain
+	docker run --rm --user root -v $(VOLUME):/work:ro -v $(CURDIR):/src:ro -v $(CURDIR)/out/sdk-toolchain:/out $(IMAGE) \
+		sh -c 'sh /src/scripts/sdk-toolchain.sh /work/$(SDK_TOOLCHAIN_OUTPUT) $(VERSION) /out && chown -R $(shell id -u):$(shell id -g) /out'
+	@ls -l out/sdk-toolchain
 
 shell: builder volume
 	docker run --rm -it -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE) bash

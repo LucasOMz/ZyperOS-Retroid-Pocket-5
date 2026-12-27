@@ -2,6 +2,7 @@
 #include "gameinfo_screen.h"
 
 #include "app.h"
+#include "apps_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
 #include "card2lib.h"
@@ -17,7 +18,9 @@
 #include "ingame_screen.h"
 #include "launch_screen.h"
 #include "media_screen.h"
+#include "share_screen.h"
 #include "panel.h"
+#include "portgfx.h"
 #include "rabadge.h"
 #include "rafetch.h"
 #include "remap.h"
@@ -49,6 +52,14 @@
 
 /* game_info and gi_rows: src/game_menu.h */
 
+static bool free_notice(const starter_game *g, char *out, size_t n)
+{
+	char dir[LIB_PATH];
+
+	snprintf(dir, sizeof dir, "%s/Licenses", P_CARD);
+	return starter_notice(dir, g, out, n);
+}
+
 static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 {
 	const system_cfg *s = &a->sys.systems[owner];
@@ -59,9 +70,21 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 
 	memset(gi, 0, sizeof *gi);
 	gi->can_delete = gd_shelf_deletes(s->core);
+	gi->can_share = share_can_send(a, owner, g);
 	gi->can_rename = !is_mp4(s) && gr_renames(s->core, g->file, g->dir);
 	gi->can_favorite = !is_mp4(s);
 	gi->favorite = gi->can_favorite && fav_is(s->tag, g->file);
+	{
+		const starter_game *f = shelf_starter(a, owner, g);
+
+		if (f) {
+			char notice[STARTER_NOTICE_MAX];
+
+			snprintf(gi->free_by, sizeof gi->free_by, "%s", f->author);
+			snprintf(gi->free_license, sizeof gi->free_license, "%s", f->license);
+			gi->free_notice = free_notice(f, notice, sizeof notice);
+		}
+	}
 	/* The core it starts on, where the shelf has more than one: its own
 	 * (core_game_get), or the shelf's, said as the shelf's */
 	if (cfg_core_count(s) > 1) {
@@ -78,6 +101,12 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 			 * shelf's cores opens says that core, as a fact */
 			gi->core_live = core_game_choices(s, g->file, ch, GAME_CORES, NULL) > 1;
 		}
+	}
+	/* A port's Graphics, where it has the choice (src/portgfx.h) */
+	{
+		const char *gfx = port_graphics(s, root, folder, g->file);
+
+		if (gfx[0]) snprintf(gi->graphics, sizeof gi->graphics, "%s", portgfx_name(gfx));
 	}
 	/* Its file, brackets and all (DESIGN.md 11.69), and a set's discs.
 	 * Only a file that is on the card: Install PortMaster's entry and
@@ -248,6 +277,16 @@ static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 	int i, k, on = 0, k_n;
 
 	memset(c->choice, 0, sizeof c->choice);
+	/* A port's Graphics, in the Core row's place: its two names */
+	if (c->gi.graphics[0]) {
+		static const char *const GFX[] = { "OpenGL", "Vulkan" };
+
+		for (i = 0; i < n; i++)
+			if (rows[i].label && !strcmp(rows[i].label, T(S_GAMEMENU_GRAPHICS)))
+				c->choice[i] = (menu_choice){ .n = 2, .cur = !strcmp(c->gi.graphics, GFX[1]),
+				                              .labels = GFX };
+		return;
+	}
 	if (!c->gi.core_live) return;
 	k_n = core_game_choices(s, c->g->file, ch, GAME_CORES, &on);
 	if (k_n < 2) return;
@@ -370,6 +409,17 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		gi_gather(a, c->owner, c->g, &c->gi);
 		return MENU_STAY;
 	}
+	/* A port's Graphics: two values, so Left and Right (and A, through
+	 * them: its table, the runner's menu_choose) turn it to the other one,
+	 * kept at once; its next start draws with it */
+	if ((key == IN_LEFT || key == IN_RIGHT) && sel < n && rows[sel].live &&
+	    !strcmp(rows[sel].label, T(S_GAMEMENU_GRAPHICS))) {
+		const system_cfg *s = &a->sys.systems[c->owner];
+
+		port_graphics_step(s, game_roms_root(s, c->g), game_folder(s, c->g), c->g->file);
+		gi_gather(a, c->owner, c->g, &c->gi);
+		return MENU_STAY;
+	}
 	/* Install Ports On: the one card or the other, by A, Left or Right */
 	if ((key == IN_ACCEPT || key == IN_LEFT || key == IN_RIGHT) && sel < n && rows[sel].live &&
 	    !strcmp(rows[sel].label, T(S_PORTMASTER_PORTS_ON))) {
@@ -397,6 +447,14 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		     es_details(game_roms_root(&a->sys.systems[c->owner], c->g), folder, c->g->file, c->g->name,
 		                &m, NULL)) && m.synopsis[0])
 			synopsis_screen(a, own.title, m.synopsis, c->st.accent);
+		return MENU_STAY;
+	}
+
+	if (!strcmp(rows[sel].label, T(S_STARTER_LICENSE))) {
+		char notice[STARTER_NOTICE_MAX];
+
+		if (free_notice(shelf_starter(a, c->owner, c->g), notice, sizeof notice))
+			synopsis_screen(a, c->g->title, notice, c->st.accent);
 		return MENU_STAY;
 	}
 
@@ -435,12 +493,16 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_RENAME))) {
 		/* Renamed: the page stays, on the game under its new name, which
 		 * its shelf may have put somewhere else */
+		char was[LIB_PATH];
+		const int owner = c->owner, card = c->g->card, sib = c->g->sib;
 		bool here = true;
 
+		snprintf(was, sizeof was, "%s", c->g->file);
 		c->said[0] = '\0';
 		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said, c->file, sizeof c->file)) {
 			here = info_find(c);
 			c->st.accent = a->sys.systems[c->owner].accent;
+			share_pick_follow(a, owner, was, card, sib, here ? c->g : NULL);
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
 		if (!here) return MENU_DONE;
@@ -450,13 +512,28 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_STAY;
 	}
 
+	if (!strcmp(rows[sel].label, T(S_SHARE_SEND_TO_HANDHELD))) {
+		/* Send To, with this one game (src/share_screen.h); the page stays
+		 * under it, and under the page while it moves */
+		share_send_one(a, c->owner, c->g);
+		if (!a->running) return MENU_DONE;
+		plat_input_flush();
+		memset(&a->in, 0, sizeof a->in);
+		return MENU_STAY;
+	}
+
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_DELETE))) {
 		/* Gone: this page describes a game that is not there, so it closes
 		 * onto the shelf as it is now, and the message follows it. Still
 		 * here (Cancel, a BIOS, a refusal): the page stays, as it was. */
+		char was[LIB_PATH];
+		const int owner = c->owner, card = c->g->card, sib = c->g->sib;
+
+		snprintf(was, sizeof was, "%s", c->g->file);
 		c->said[0] = '\0';
 		if (game_delete(a, c->owner, c->g, c->said, sizeof c->said)) {
 			c->deleted = true;
+			share_pick_follow(a, owner, was, card, sib, NULL);
 			return MENU_DONE;
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_DELETE), c->said);
@@ -486,6 +563,8 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		else media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
 		if (!info_find(c)) return MENU_DONE;
+		/* Its cover and its video go with it, and may be others now */
+		share_pick_follow(a, c->owner, c->g->file, c->g->card, c->g->sib, c->g);
 	}
 	gi_gather(a, c->owner, c->g, &c->gi);
 	plat_input_flush();
@@ -528,6 +607,11 @@ void game_info_screen(app *a)
 	if (c.v->list.count == 0) return;
 	c.owner = shelf_owner(a, a->sys_cursor, c.v->cursor);
 	c.g = sv_game(c.v, c.v->cursor);
+	/* An app's details are its own rows (src/apps_screen.h) */
+	if (is_apps(&a->sys.systems[c.owner])) {
+		apps_more(a, c.owner, c.g);
+		return;
+	}
 	info_run(&c);
 }
 
@@ -556,6 +640,11 @@ void info_preview(app *a, bool net, const char *on_row)
 
 	if (v->list.count == 0) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
+	/* An app's details, the cursor on Remove App with --info-delete */
+	if (is_apps(&a->sys.systems[owner])) {
+		apps_more_preview(a, on_row != NULL);
+		return;
+	}
 	gi_gather(a, owner, sv_game(v, v->cursor), &gi);
 	/* --info-art: as a game with a cover and no video, Cover and Video's
 	 * other value */

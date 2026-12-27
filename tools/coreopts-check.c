@@ -54,6 +54,8 @@ static void merge(void)
 	static char line[8192];
 	static const char *const mine[] = { "coreopt..mgba_frameskip", "disabled",
 	                                    "coreopt.PSP.ppsspp_frameskip", "1", NULL };
+	static const char *const cart[] = { "coreopt.SEGACD.genesis_plus_gx_cart_size", "4meg", NULL };
+	const char *own, *given;
 
 	printf("the defaults under the player's own:\n");
 	sent(NULL, dev_coreopts_pixel2, "GB", line, sizeof line);
@@ -75,14 +77,32 @@ static void merge(void)
 	sent(NULL, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=disabled") && has(line, "ppsspp_auto_frameskip=disabled") &&
 	   has(line, "ppsspp_frame_duplication=disabled"), "the PSP draws every frame (the Pixel 2's)");
+	ck(!strstr(line, "ppsspp_gow_half_rate") && has(line, "ppsspp_frame_rate=60"),
+	   "Frame Rate at up to 60, and no God of War row");
+	{
+		static const char *const picked[] = { "coreopt.PSP.ppsspp_frame_rate", "auto", NULL };
+
+		sent(picked, dev_coreopts_pixel2, "PSP", line, sizeof line);
+		ck(has(line, "ppsspp_frame_rate=auto") && !has(line, "ppsspp_frame_rate=60"),
+		   "a player's Auto over it");
+	}
+	sent(NULL, NULL, "PSP", line, sizeof line);
+	ck(has(line, "ppsspp_frame_rate=60"), "up to 60 on every device, the Brick's too");
 	sent(mine, dev_coreopts_pixel2, "PSP", line, sizeof line);
 	ck(has(line, "ppsspp_frameskip=1") && !has(line, "ppsspp_frameskip=disabled"),
 	   "a player's PSP frameskip over the device's");
 	sent(mine, dev_coreopts_pixel2, "GBA", line, sizeof line);
 	ck(has(line, "mgba_frameskip=disabled") && !has(line, "mgba_frameskip=auto"),
 	   "a player's mGBA frameskip over every device's");
+	sent(NULL, NULL, "SEGACD", line, sizeof line);
+	ck(has(line, "genesis_plus_gx_cart_size=disabled"),
+	   "no backup RAM cartridge in the Sega CD on Genesis Plus GX Beehive");
+	sent(cart, NULL, "SEGACD", line, sizeof line);
+	ck((own = strstr(line, "genesis_plus_gx_cart_size=4meg;")) &&
+	   (given = strstr(line, "genesis_plus_gx_cart_size=disabled;")) && own > given,
+	   "and the one a player asks for on that shelf, sent last");
 	sent(NULL, NULL, "PSP", line, sizeof line);
-	ck(!strstr(line, "ppsspp_") && has(line, "mgba_frameskip=auto"),
+	ck(!strstr(line, "ppsspp_frameskip") && has(line, "mgba_frameskip=auto"),
 	   "no device's own: every device's alone (the Brick's today)");
 	sent(NULL, NULL, "SATURN", line, sizeof line);
 	ck(has(line, "yabasanshiro_rbg_use_compute_shader=disabled"),
@@ -258,30 +278,19 @@ static void migrate(void)
 	}
 }
 
-/* The library's rows into `set`, as src/platform.c reads them */
-typedef struct { coreopt *set; int n; } rows_ctx;
-
-static bool row_in(const char *key, const char *value, void *ctx)
-{
-	rows_ctx *c = ctx;
-
-	coreopt_add(c->set, &c->n, MAX, key, value);
-	return true;
-}
-
 /* What `tag`'s games are sent from `lib`, the Pixel 2's defaults under its
  * rows, as sent() says it */
 static void sent_lib(db *lib, const char *tag, char *out, size_t n)
 {
 	static coreopt set[MAX];
-	rows_ctx c = { set, 0 };
+	int k = 0;
 	const char *kv;
 	int i;
 
-	db_each_prefix(lib, "coreopt.", row_in, &c);
-	coreopt_defaults(set, &c.n, MAX, dev_coreopts_pixel2);
+	coreopts_read(lib, set, &k, MAX);
+	coreopt_defaults(set, &k, MAX, dev_coreopts_pixel2);
 	out[0] = '\0';
-	for (i = 0; coreopt_nth(set, c.n, tag, i, &kv); i++) {
+	for (i = 0; coreopt_nth(set, k, tag, i, &kv); i++) {
 		strncat(out, kv, n - strlen(out) - 1);
 		strncat(out, ";", n - strlen(out) - 1);
 	}
@@ -315,6 +324,12 @@ static void reset(void)
 	   db_has(lib, "coreopt..mgba_sgb_borders"), "no tag: never every system's rows");
 	ck(coreopts_own(NULL, "GB", mgba, 4) == 0 && coreopts_reset(NULL, "GB", mgba, 4) == 0,
 	   "no library: nothing");
+	{
+		static coreopt few[2];
+		int k = 0;
+
+		ck(coreopts_read(lib, few, &k, 2) == 3 && k == 2, "five picks and room for two: three have none, and it is said");
+	}
 	sent_lib(lib, "GB", line, sizeof line);
 	ck(has(line, "mgba_gb_colors=Grayscale") && has(line, "mgba_frameskip=disabled"),
 	   "before: the Game Boy's games are sent the player's picks");

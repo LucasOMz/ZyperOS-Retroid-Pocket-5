@@ -16,6 +16,16 @@
 #                             page has the file's start, and a heading that no
 #                             page names stays on the page of the one before it
 #   title "TEXT"              such a page's title
+#   sdk HEADER                a page for each part of the app SDK's header, made by mk/docs_sdk.py
+#   switch NAME hidden        a part of the docs that is not on the site yet: the
+#                             books and groups with `if NAME` at their end are not
+#                             built, and what a page says between <!-- if NAME -->
+#                             and <!-- end --> is left out, or is the text of its
+#                             <!-- else ... --> comment. With `shown` all of it is
+#                             there. NAME is its book's id. make check-docs holds
+#                             the docs both ways, and that nothing leads to a
+#                             hidden part
+#   closed ADDRESS ...        an address nothing on the site links to yet
 #   outside PATH ...          files of another repository that a page names
 #
 # KIND is tutorial, guide, reference or system. A page's title is its
@@ -24,6 +34,40 @@
 # its lead is the paragraph under that heading.
 
 home docs/index.md
+
+# The app store's docs. This one line puts them on the site
+switch apps hidden
+
+# The catalog's own tools (the repository ZyperOS-Apps), which the rules name
+outside tools/entry-check tools/build-app tools/lint-app tools/start-test tools/shots
+# It is not public yet
+closed https://github.com/tarikbc/ZyperOS-Apps
+
+book apps "Apps" "Make an app" if apps
+group "Start"
+page what-an-app-is guide sdk/docs/what-an-app-is.md
+page first-app tutorial sdk/docs/start.md
+fact You need = A Mac or a Linux computer
+fact A handheld = Only for step 8
+fact You write = C, about 20 lines
+page on-a-handheld guide sdk/docs/handheld.md
+page examples guide sdk/docs/examples.md
+group "Build"
+page buttons guide sdk/docs/buttons.md
+page saves guide sdk/docs/saves.md
+page art-and-sound guide sdk/docs/art-and-sound.md
+page internet guide sdk/docs/internet.md
+page video guide sdk/docs/video.md
+page libraries guide sdk/docs/libraries.md
+page slow-frames guide sdk/docs/slow-frames.md
+group "Test"
+page script guide sdk/docs/script.md
+group "Limits"
+page box guide sdk/docs/box.md
+group "Publish"
+page pack guide sdk/docs/pack.md
+page store guide sdk/docs/store.md
+page rules guide sdk/docs/rules.md
 
 book system "The system" "How ZyperOS works"
 group "The whole"
@@ -115,5 +159,12 @@ group "Help"
 page ask guide docs/contributing/ask.md
 
 book reference "Reference" "Reference"
+group "The app SDK" if apps
+sdk sdk/include/zyper/zyper.h
+group "The app's files and tools" if apps
+page events reference sdk/docs/events.md
+page zyper reference sdk/docs/commands.md
+page tokens reference sdk/docs/tokens.md
+page handhelds reference sdk/docs/handhelds.md
 group "The system"
 page checks reference docs/reference/checks.md

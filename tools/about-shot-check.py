@@ -77,6 +77,7 @@ for theme in ("light", "dark"):
     t.ck(thalf[0] == thalf[1] == thalf[2], "%s thanks: scrolled halfway it stays where it is" % theme)
     t.ck(thalf[0] != ttop[0] and tend != thalf[0] and tend != ttop[0],
          "%s thanks: the top, the middle and the end are three pictures" % theme)
+    print("%s: the pages, the story and the thanks looked at" % theme, flush=True)
 # The first two pages hold still too, taller than the panel, and Up and Down
 # walk them as they walk the name's and the thanks: the details with a
 # seventh row, Panel, where the start marked the panel the kernel found (the
@@ -153,6 +154,7 @@ for device in ids():   # every handheld in config/handhelds
             got = subprocess.run([zbar, "-q", "--raw", os.path.join(t.D, name + ".png")],
                                  stdout=subprocess.PIPE, text=True).stdout.split()
             t.ck(got == want, "%s: the page's codes read %s, not %s alone" % (name, got, want[0]))
+    print("%s: the last two pages looked at" % device, flush=True)
 # My voice on those pages has no colon, in any language
 inside = False
 for line in open(os.path.join(ROOT, "res", "strings", "about.txt"), encoding="utf-8"):

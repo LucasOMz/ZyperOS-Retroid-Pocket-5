@@ -3,15 +3,18 @@
 #include "jumppop.h"
 
 #include "app.h"
+#include "apps_screen.h"
 #include "ctl_channel.h"
 #include "favorites.h"
 #include "launch_screen.h"
 #include "panel.h"
 #include "shelf_draw.h"
+#include "share_screen.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
 #include "album_screen.h"
 #include "sort.h"
+#include "store_screen.h"
 #include "keyrepeat.h"
 #include "sys_menu.h"
 #include "uisound.h"
@@ -50,6 +53,8 @@ void enter_system(app *a)
 	/* MP4 too: its cards are albums, and opening one is the games shelf's
 	 * own A - see update_games. */
 	if (v->list.count == 0) return;
+	/* Apps on a handheld that starts none yet: its one page, no shelf */
+	if (is_apps(&a->sys.systems[a->sys_cursor]) && apps_closed()) { store_open(a); return; }
 	a->screen = SCREEN_GAMES;
 	cf_reset(&v->cf, v->cursor);
 	games_reset(&v->row, v->cursor, v->list.count, plat_now_ms());
@@ -140,6 +145,9 @@ void update_systems(app *a)
 		load_ahead(a);
 	}
 
+	/* Send's pick mode (src/share_screen.h): START sends, B leaves it */
+	if (share_pick_home_keys(a)) return;
+
 	/* START turns the home's layout on, Spotlight to Gallery to Grid and
 	 * round, as MENU > Home Screen's row does and as START turns a shelf's
 	 * View (2026-11-17). Not with MENU or SELECT held, as on the shelf:
@@ -216,6 +224,7 @@ void update_systems(app *a)
 		if (a->in.pressed[IN_ACCEPT]) {
 			if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
 			else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
+			else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 			else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
 		}
 		home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
@@ -245,6 +254,7 @@ void update_systems(app *a)
 	if (a->in.pressed[IN_ACCEPT]) {
 		if (is_mp4(&a->sys.systems[a->sys_cursor])) mp4_open(a, NULL, NULL);
 		else if (shots_shelf(a, a->sys_cursor)) album_from_home(a);
+		else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 		else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
 	}
 	home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
@@ -542,6 +552,12 @@ void update_games(app *a)
 	 * move the cursor without a direction, and cf_set_cursor_dir works out the
 	 * rest itself. It returns immediately when the cursor has not moved. */
 	games_select(&v->row, v->cursor, n, dir, plat_now_ms());
+	/* Send's pick mode (src/share_screen.h): Y and A tick the game under the
+	 * cursor, START sends; B, a folder and the directions stay the shelf's */
+	if (share_pick_keys(a)) return;
+	/* An app's A, X and Y (src/apps_screen.h), on Apps and on Recents: A
+	 * starts it or says why not, X is its details with Remove App */
+	if (apps_keys(a, v)) return;
 	/* START turns the shelf's View on, Covers to Grid to List and round, as
 	 * MENU's View row does (2026-11-13: START on a system's shelf switches
 	 * it to List and back; the grid between them,

@@ -6,7 +6,9 @@ for in what was drawn and not in what the launcher says of itself
 
 1. Every pose there is (tools/i18n-shots.py's), drawn with a capture
    listening: a frame with a secret goes up only once the capture has said it
-   is hidden.
+   is hidden. Share Screen's own page is the one exception: whoever watches has
+   its code already, so it says CAP_LIVE, which every recording is hidden from
+   (make check-zycap-sign), and no other page may.
    Each name from outside (a network, a headset, an account, a computer,
    another handheld, an address) comes from src/posename.h, which starts it
    with one odd word here, so the one word finds them all, and a new one too.
@@ -21,7 +23,9 @@ for in what was drawn and not in what the launcher says of itself
    encoder over the launcher's own frames (tools/private-panel.c): each private
    page opened and left, a jump from it, the lock over it, blurred, and the
    launcher killed with the page up. What was typed to search is on the page of
-   what it found too, and in no file's name, a screenshot's neither. Every picture of the file is read back. The same walk with a capture
+   what it found too, and in no file's name, a screenshot's neither. The
+   screenshot's button ends a recording and takes no picture of the page.
+   Every picture of the file is read back. The same walk with a capture
    that hides nothing (zycap --show) has to show the secret, or the test is
    blind.
 
@@ -81,7 +85,7 @@ ADDRESS = 30
 _CAP = (ROOT / 'src/capshare.h').read_text()
 MAGIC, VERSION = 0x5041435A, int(re.search(r'#define CAP_VERSION\s+(\d+)', _CAP)[1])
 HELLO = struct.Struct(f'{5 + _CAP.split("} cap_hello;")[0].rsplit("typedef struct", 1)[1].count("share;")}I16s')
-CLEAR, HIDE = 1, 2
+CLEAR, HIDE, LIVE = 1, 2, 3
 fails = []
 
 
@@ -169,7 +173,10 @@ def some(args):
 def poses(only):
     shots = load('i18n_shots', 'tools/i18n-shots.py')
     SECRETS, must = secrets(shots.shot_list())
-    names = sorted(n for n in shots.shot_list() if not only or n in only)
+    listed = shots.shot_list()
+    names = sorted(n for n in listed if not only or n in only)
+    shared = {n for n in names if '--screen-share' in listed[n][2]}
+    live = 0
     seen = [0] * 32
     hidden = clean = 0
     with tempfile.TemporaryDirectory(prefix='zypp.', dir='/tmp') as tmp:
@@ -207,16 +214,17 @@ def poses(only):
                 for i in range(32):
                     if bits >> i & 1:
                         seen[i] += 1
-                        if int(said) != HIDE:
+                        if int(said) != HIDE and not (int(said) == LIVE and name in shared):
                             bad.add({QR: 'a QR code', ADDRESS: 'an address'}.get(i) or SECRETS[i])
                 hidden += int(said) == HIDE
+                live += int(said) == LIVE
                 clean += not bits
             if bad:
                 check(False, f'{name}: on the panel with the capture looking: {", ".join(sorted(bad))}')
     if not only:
         for i, s in [*enumerate(SECRETS[:must]), (QR, 'a QR code'), (ADDRESS, 'an address')]:
             check(seen[i] > 0, f'{s}: seen in {seen[i]} frames')
-    check(len(names) > 0, f'{len(names)} poses: {hidden} frames hidden, {clean} with no secret')
+    check(len(names) > 0, f'{len(names)} poses: {hidden} frames hidden, {live} for who watches alone, {clean} with no secret')
 
 
 # ---- recordings --------------------------------------------------------------
@@ -367,7 +375,7 @@ def pictures(video):
     return n
 
 
-def walk(kind, steps, show=False, crash=False, first=None):
+def walk(kind, steps, show=False, crash=False, first=None, ended=False):
     w = Walk(show)
     what = f'{kind}{", with a capture that hides nothing" if show else ""}'
     ok = False
@@ -387,7 +395,7 @@ def walk(kind, steps, show=False, crash=False, first=None):
             # The recording goes on without it, for the next launcher to end
             time.sleep(0.8)
             w.stop()
-        else:
+        elif not ended:         # a press more would begin a second one
             time.sleep(0.8)
             w.record()
         got = mk.until(w.videos, bool, 15.0)
@@ -445,10 +453,21 @@ def cancelled(w):
 
 
 def pictured(w):
-    """A screenshot of the page of what the search found"""
+    """A screenshot of the page of what the search found: before a recording,
+    since a press while one runs is its end (src/record.h, record_pressed)"""
+    results(w)
     w.hold('l1', 0.1)
     check(mk.until(lambda: [p for p in w.files() if p.suffix == '.png'], bool, 10.0), 'a screenshot of that page')
-    time.sleep(0.5)
+
+
+def pressed(w):
+    """The screenshot's button with that page up and a recording running: the
+    recording's end, and no picture of the page"""
+    w.hold('l1', 0.1)
+    check(mk.until(lambda: w.said(': saved, '), bool, 15.0) and w.said("the screenshot's button: it ends") == 1,
+          "the screenshot's button ends the recording")
+    time.sleep(1.0)
+    check([p.suffix for p in w.files()] == ['.mp4'], f'and takes no picture: {[p.name for p in w.files()]}')
     leave(w)
 
 
@@ -477,7 +496,8 @@ NAMED = re.compile(r'ZyperOS \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d+)?\.(mp4|png)'
 
 WALKS = [('the keyboard, typed on, its search seen and left', typed, {}),
          ('the keyboard, typed on and cancelled', cancelled, {}),
-         ('begun on what a search found, pictured and left', pictured, {'first': results}),
+         ('begun on what a search found and a screenshot of it, and left', leave, {'first': pictured}),
+         ("begun on what a search found, ended with the screenshot's button", pressed, {'first': results, 'ended': True}),
          ('the keyboard, locked over and left', locked, {}),
          ('the launcher killed with the keyboard up', keyboard, {'crash': True}),
          ('the keyboard, typed on, its search seen and left', typed, {'show': True})]

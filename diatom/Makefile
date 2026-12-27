@@ -46,7 +46,7 @@ ifeq ($(REPLAY),1)
 BUILD := build/$(PORT)-replay
 CFLAGS += -DDIATOM_REPLAY
 endif
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c port/$(PORT).c src/rec.c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c port/$(PORT).c src/rec.c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -127,7 +127,7 @@ STUB := $(BUILD)/stubcore.so
 
 stub: $(STUB)
 
-$(STUB): test/stubcore.c
+$(STUB): test/stubcore.c src/diatom_rate.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -Isrc \
 	      -shared -fPIC -o $@ $< -lm $(STUB_LIBS)
@@ -148,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay check-rec
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay check-rec
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -300,7 +300,7 @@ OPTIONS_TEST := $(BUILD)/options-test
 check-options: $(OPTIONS_TEST)
 	@./$(OPTIONS_TEST)
 
-$(OPTIONS_TEST): test/options_test.c src/options.c src/diatom.h
+$(OPTIONS_TEST): test/options_test.c src/options.c src/coreoptmax.h src/diatom.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g $(BOUNDS_SAN) \
 	      -Iinclude -Isrc -o $@ test/options_test.c src/options.c
@@ -571,6 +571,30 @@ $(STATEFILE_TEST): test/statefile_test.c src/statefile.c src/statefile.h $(LZ4_D
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g $(BOUNDS_SAN) \
 	      -Isrc -I$(LZ4_DIR) -o $@ test/statefile_test.c src/statefile.c $(LZ4_DIR)/lz4.c
 
+# A process state's file (src/procfile.h), J2ME's: written from a folder and
+# read back, and broken ones refused
+PROCFILE_TEST := $(BUILD)/procfile-test
+.PHONY: check-procfile
+check-procfile: $(PROCFILE_TEST)
+	@ASAN_OPTIONS=detect_leaks=0 ./$(PROCFILE_TEST)
+
+$(PROCFILE_TEST): test/procfile_test.c src/procfile.c src/procfile.h src/leftover.h src/safemove.h src/recsum.h src/statekey.c src/statekey.h src/statefile.c src/statefile.h $(LZ4_DIR)/lz4.c $(LZ4_DIR)/lz4.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g $(BOUNDS_SAN) \
+	      -Isrc -I$(LZ4_DIR) -o $@ test/procfile_test.c src/procfile.c src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c
+
+# A Java game's records put back by a load, cut off at every step
+# (src/procrecords.h)
+PROCRECORDS_TEST := $(BUILD)/procrecords-test
+.PHONY: check-procrecords
+check-procrecords: $(PROCRECORDS_TEST)
+	@ASAN_OPTIONS=detect_leaks=0 ./$(PROCRECORDS_TEST)
+
+$(PROCRECORDS_TEST): test/procrecords_test.c src/procrecords.c src/procrecords.h src/recsum.h src/leftover.h src/safemove.h src/procfile.c src/procfile.h src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g $(BOUNDS_SAN) \
+	      -Isrc -I$(LZ4_DIR) -o $@ test/procrecords_test.c src/procfile.c src/statekey.c src/statefile.c $(LZ4_DIR)/lz4.c
+
 # Deliberately NOT part of `check`. It needs a build and it runs in real time -
 # Diatom paces to the core's frame rate, so 300 frames costs five seconds of
 # wall clock and the suite costs about twenty. `check` is what runs before every
@@ -720,8 +744,9 @@ check-states:
 # STATE_READS), end to end: the stub core as DSperate v3.4.1 resumes a
 # v3.0.5 state and refuses another version's, v3.0.5 refuses a v3.4.1 state,
 # and another core with the same versions refuses it; Snes9x 2010 and Genesis
-# Plus GX the same for their builds before 2026-11-16. On check-stateplane's
-# terms: a few seconds, skipped unbuilt.
+# Plus GX the same for their builds before 2026-11-16, and YabaSanshiro for
+# those that did not name their commit. On check-stateplane's terms: a few
+# seconds, skipped unbuilt.
 check-statereads:
 	$(FRESH_IF_BUILT)
 	@python3 test/statereads.py
@@ -771,6 +796,14 @@ check-idlesticks:
 	$(FRESH_IF_BUILT)
 	@python3 test/idlesticks.py
 .PHONY: check-idlesticks
+
+# The line before Auto Off (test/idleline.py): ALONE so long before IDLE, the
+# press that answers it never the game's or Diatom's own keys', and IDLE no
+# sooner than without it. Skipped unbuilt.
+check-idleline:
+	$(FRESH_IF_BUILT)
+	@python3 test/idleline.py
+.PHONY: check-idleline
 
 # A screenshot felt and heard as it is taken (test/shotfeel.py): one buzz a
 # shot at RUN rumble='s level and none at 0, HOTKEY key=shot as it is taken
@@ -983,6 +1016,36 @@ check-fastforward:
 	$(FRESH_IF_BUILT)
 	@python3 test/fastforward.py
 .PHONY: check-fastforward
+
+# The PSP's Frame Rate on Auto (src/framerate.h): the rule against seconds
+# of made-up games, then again with each of its numbers taken out, which must
+# fail; and the GPU's time from a made-up /proc and /sys (src/gpubusy.h).
+# Offline: src/framerate.c and src/gpubusy.c alone.
+FRAMERATE_TEST := $(BUILD)/framerate-test
+GPUBUSY_TEST   := $(BUILD)/gpubusy-test
+
+check-framerate: $(FRAMERATE_TEST) $(GPUBUSY_TEST)
+	@./$(FRAMERATE_TEST)
+	@python3 test/framerate_mutate.py $(CC)
+	@./$(GPUBUSY_TEST) $(BUILD)/gpubusy-root
+
+$(FRAMERATE_TEST): test/framerate_test.c src/framerate.c src/framerate.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
+	      -Isrc -o $@ test/framerate_test.c src/framerate.c -lm
+
+$(GPUBUSY_TEST): test/gpubusy_test.c src/gpubusy.c src/gpubusy.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
+	      -Isrc -o $@ test/gpubusy_test.c src/gpubusy.c
+
+# The same end to end (test/framerate.py): the stub as PPSSPP on the desktop
+# port's test clock, held at 30 and let go again, with its sound and its
+# speed whole. On check-stateplane's terms: skipped unbuilt.
+check-framerate-e2e:
+	$(FRESH_IF_BUILT)
+	@python3 test/framerate.py
+.PHONY: check-framerate check-framerate-e2e
 
 # frameskip=late and frameskip=steady at 1x, end to end: the stub core slow
 # for a stretch (STUBCORE_FRAME_US_AT) writes which frames Diatom had drawn

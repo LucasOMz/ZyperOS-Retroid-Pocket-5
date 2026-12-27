@@ -28,6 +28,7 @@ extern int shot_ra;             /* --ra-page ROW: MENU > RetroAchievements' page
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
 extern const char *shot_mesh;   /* --mesh KIND: a page of Private Network's (src/mesh_screen.h), or NULL */
 extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
+extern const char *shot_share;  /* --share KIND: a screen of Share Games' (src/share_screen.h), or NULL */
 extern int shot_lights_pick;    /* --lights-pick ROW: that row's list over it, or -1 */
 extern int shot_coreopts;       /* --coreopts-page ROW: in-game Core Settings host shot, or -1 */
 extern int shot_look_row;
@@ -82,6 +83,7 @@ extern bool shot_unread;
  * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
  * --card-damaged, 4: for ZyperOS's own files damaged (src/ownfile.h) */
 extern int shot_zip_said;
+extern int shot_bios_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
 extern int shot_controls;
@@ -122,6 +124,7 @@ extern const char *shot_whatsnew;
 extern int shot_language;
 extern int shot_music_page;
 extern bool shot_wifi_page;
+extern int shot_wifi_band;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
@@ -237,6 +240,8 @@ extern const char *shot_controls_fit;
  * question in every language laid out, a line each on stderr */
 extern const char *shot_ask;
 extern const char *shot_ask_item;
+extern const char *shot_ask_window;
+extern const char *shot_ask_rows_spec;
 extern bool shot_confirm_fit;
 extern int shot_key;
 extern int shot_gm_choose;     /* --gm-choose */

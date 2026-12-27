@@ -48,6 +48,28 @@ static inline bool port_menu_for(const char *core)
 	return core && (!strncmp(core, "run:", 4) || !strcmp(core, "port"));
 }
 
+/* And over an app from the Apps shelf (docs/apps.md), which launch.sh's
+ * run_app starts in its box as it starts a port, with portkeys beside it:
+ * the same menu, under this tag, its game the app's folder on the card
+ * (<card>/Apps/<id>, which px2-open's status finds as it finds a port's
+ * script: in portkeys's command line). No line of
+ * systems.cfg has the tag, so the menu's process makes the system it is
+ * over (src/main.c, port_menu_main), named as the app is, and its Controls
+ * pages are the manifest's `control` lines (src/appdoc.h), read from the
+ * copy of the manifest run_app has zyapp take out of the pack before each
+ * start, the menu being outside the box: APP_MENU_DIR/zyper.manifest. */
+#define APP_MENU_TAG "APPS"
+#define APP_MENU_DIR "/tmp/zyperos_app.d"
+
+/* After the tag and the game, in place of PORT_MENU_WAITING, over an app
+ * alone: the app says it wants the network (the SDK's zy_net_wanted, whose
+ * file portkeys looks for in the app's box as it opens the menu,
+ * src/zyrun.h's ZYRUN_NET_WANTED). The menu then has Turn On Wi-Fi under
+ * Continue while there is no network, for an app the player allowed the
+ * internet: the launcher reads that from the app's folder itself, never
+ * from the app. The app turns nothing on; the player does. */
+#define PORT_MENU_NET_ARG "--net-wanted"
+
 /* Of those, the programs MP4 keeps playing over, as over a Diatom game:
  * your PICO-8, by its script (src/pico8.h's P8_CORE; written out here,
  * which portkeys includes too). Mine, 2026-11-20: MP4 keeps playing while
@@ -179,6 +201,13 @@ static inline bool port_menu_pads(const char *tag)
 /* A Display mode over your PICO-8 (port_menu_display): the program starts
  * again with it */
 #define PORT_MENU_RESTART  14
+/* The pages of an app's send to another handheld (PORT_MENU_SEND_ARG): how
+ * it came out, for the app. The app goes on after each, as after
+ * PORT_MENU_CONTINUE. */
+#define PORT_MENU_SEND_SENT    20
+#define PORT_MENU_SEND_PART    21
+#define PORT_MENU_SEND_NONE    22
+#define PORT_MENU_SEND_REFUSED 23
 
 /* ---- your PICO-8's hotkeys, Reset and Auto Off ------------------------------
  *
@@ -253,6 +282,26 @@ static inline bool port_seen(const char *tag)
  * and turns the handheld off as POWER over its menu does. Over a program
  * still starting too: the lock needs no cart. */
 #define PORT_MENU_LOCK_ARG "--lock"
+
+/* After the tag and the game, in place of PORT_MENU_WAITING, and then a
+ * file: an app asked the system to send files to another handheld (the
+ * SDK's zy_send). Its keeper judged the list and wrote the real paths into
+ * the file, a zero byte between them (src/sendkeep.h); portkeys stopped
+ * the app as for the menu (PAUSED) and started this process for the
+ * system's own pages over the app's frame: what would go, to whom, and how
+ * it went. No menu. One of the four PORT_MENU_SEND_ statuses at the end,
+ * or PORT_MENU_QUIT and PORT_MENU_POWER as from the menu. */
+#define PORT_MENU_SEND_ARG "--send"
+
+/* After the tag and the game, the code after it ("--why=failed"): a loaded
+ * state the port could not go on from (src/portstates.h's "lost"). The game
+ * before the load plays on, and the launcher says why over its frame, then
+ * PORT_MENU_CONTINUE. No menu. */
+#define PORT_MENU_WHY_ARG "--why="
+/* The same, a code after it ("--ends=video"): POWER over a port that cannot
+ * be saved now. The reason and the way back over its frame:
+ * PORT_MENU_CONTINUE, or PORT_MENU_POWER to end it all the same. No menu. */
+#define PORT_MENU_ENDS_ARG "--ends="
 
 /* "Screenshot saved" over a port, in both themes, for portkeys to show
  * with the shot itself in it (DESIGN.md 11.61's pop-up): the launcher cannot

@@ -55,6 +55,13 @@ bool testbuild_on(void)
 {
 	char name[48];
 
+#ifdef ZYPEROS_DESK
+	/* A host's build is one only where it is asked to be: a check walks the
+	 * same shelf and the same menu whatever version the tree has */
+	const char *e = getenv("ZYPEROS_DESK_VERSION");
+
+	if (!e || !*e) return false;
+#endif
 	return report_test_build(tb_version(), name, sizeof name);
 }
 

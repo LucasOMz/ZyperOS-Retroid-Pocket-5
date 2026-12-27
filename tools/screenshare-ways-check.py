@@ -64,11 +64,12 @@ MARKS = {
 WAYS = {
     ("shelf_draw.c", "power_off_with", "a power-off", ""): ("OFF", "before"),
     ("shelf_draw.c", "power_off_with", "dark", "power off"): ("OFF", "before"),
+    ("main.c", "pick_folder_main", "a power-off", ""): ("OFF", "before"),
     ("update_screen.c", "update_screen_body", "a restart", ""): ("RESTART", "just before"),
     ("update_screen.c", "update_screen_body", "dark", "update restart"): ("RESTART", "just before"),
     ("xfer_screen.c", "xs_tick", "a restart", ""): ("RESTART", "just before"),
     ("xfer_screen.c", "xs_tick", "dark", "file transfer restart"): ("RESTART", "just before"),
-    ("main.c", "main", "dark", "charger dark"): ("DARK", "after"),
+    ("putdown_home.c", "putdown_home", "dark", "home dark"): ("DARK", "after"),
     ("menukeys_screen.c", "lock_run", "dark", "lock dark"): ("DARK", "after"),
     ("xfer_screen.c", "xfer_screen_way", "dark", "file transfer dark"): ("DARK", "after"),
     ("usbdrive_screen.c", "usb_drive", "the card to a computer", ""): ("DRIVE", "after"),
@@ -82,13 +83,15 @@ ELSEWHERE = {
     ("update_screen.c", "update_screen_body", "a program that has the display", ""): "Go Back's program draws nothing: the page stays up, and the launcher waits for it a moment",
 }
 # Files that become or start a program: each forks first, and the launcher stays
-FORKS = {"bt.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "sshlink.c",
+FORKS = {"bt.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "spawnread.c", "sshlink.c",
          "device/rg35xxsp.c", "device/usbhost.c", "mp4d/mp4d.c",
          "phoneclient.c"}             # the DHCP client of a phone on the cable, with no screen
 # Files that start a program through spawn.c's helpers, and why none of those
 # programs is a way out: the launcher stays on the screen beside each
 STARTS = {
     "albummend.c": "the encoder that makes a cut recording whole, with no screen",
+    "bt.c": "bluetoothctl's connect to the last USB audio device, with no screen",
+    "btjob.c": "bluetoothctl, asked and told, with no screen",
     "device/brick.c": "the Wi-Fi radio's script",
     "device/pixel2.c": "the Wi-Fi radio's script",
     "launch_screen.c": "PortMaster's installer, which writes a status file for the launcher's own page",
@@ -96,9 +99,11 @@ STARTS = {
     "mp4c.c": "MP4's player, which has sound and no screen",
     "platform.c": "plat_spawn_detached itself, for the others here",
     "player2_screen.c": "Player 2's page server",
+    "shelf_draw.c": "the quick loader's first use of its file (the R36S), with no screen",
     "shareview_screen.c": "the share's own senders",
     "sysrec.c": "the capture and a recording's encoder, both with no screen",
     "wifi.c": "the Wi-Fi's service",
+    "wifinow.c": "the Wi-Fi's own programs, turned on and off beside the launcher, with no screen",
     "xfer_screen.c": "the updater, with the files from the cable",
 }
 # What draws the sign, by file and function: each has to be there
@@ -114,7 +119,7 @@ SIGN = [
     ("src/sysrec_screen.c", "sysrec_poll", "\n\trecsign_tick(&g_now);", "whether a recording is offered or not"),
     ("src/shareview_screen.c", "code_show", "if (tv_now() != TV_OFF) p.look |= SHAREPANEL_HIDE;", "the code's page is hidden while a TV has the picture"),
     ("src/sharepanel.c", "code_draw", "if (look & SHAREPANEL_HIDE) private_mark();", "in every frame of it, those of a page that closes too"),
-    ("src/main.c", "main", "on_charger(), mp4c_playing() || screenshare_watched())) {", "the home on the cable stays lit while somebody watches"),
+    ("src/putdown_home.c", "putdown_home", "in.hold = screenshare_watched() ||", "the home stays lit while somebody watches"),
     ("src/main.c", "port_menu_main", "\n\tscreenshare_beside();", "the menu over a port ends no share that portkeys holds"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "if (screenshare_hand()) left_keep(\"into\");", "a share goes into a port only in portkeys's hands"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "else screenshare_stop_now();", "or ends"),

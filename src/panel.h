@@ -30,6 +30,7 @@
 #include "tour.h"
 #include "uisound.h"
 #include "wifi.h"
+#include "wifinow.h"
 
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -254,12 +255,29 @@ void confirm_name(app *a, const char *name);
 /* True for the right answer, the action: a question whose left is Cancel */
 bool confirm_ask(app *a, cq_id q, const char *text);
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx);
+/* A question about an app, with rows of what the app asks for between its
+ * words and its answers (DESIGN.md 11.105; src/ds/askrow.h): each a mark, a
+ * name and the maker's reason, `n` of them (DS_CONFIRM_ROWS at most), over
+ * the shelf or `over`'s backdrop. `note`: one sentence under the rows, what
+ * a yes to The whole card means; NULL for none. The answer as
+ * confirm_ask_ex's. */
+int  confirm_ask_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                      const menu_style *over, void *ctx);
+void confirm_preview_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note);
+void confirm_lay_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                      ds_confirm_lay *l);
+/* The same with the rows' window at `first` (past its last place: at its
+ * end) and, for the frame, the cursor on the right answer: what that answer
+ * reads there, Next or its own word (src/ds/confirm.h) */
+void confirm_preview_rows_at(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                             int first);
+void confirm_lay_rows_at(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                         int first, ds_confirm_lay *l);
 /* One frame of it, the cursor where it starts, for a shot: over whatever
  * the caller drew */
 void confirm_preview(app *a, cq_id q, const char *text);
 /* Where it would be laid out now (check-confirm's --confirm-fit) */
 void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l);
-
 /* The in-game menu's read-only Controls pages over `over`'s backdrop with
  * its power rule, at their own width: the Controls tab's Hotkeys row, which
  * opens them less the system's buttons (the tab shows those;
@@ -296,6 +314,17 @@ int  menu_std_width(app *a);
 int  menu_list_fit(int fixed, int rules, int notes);
 /* One line on a panel over the shelf, before something that blocks */
 void wait_panel(app *a, const char *heading, const char *msg);
+/* The menu whose backdrop and power rule a panel opened from it borrows,
+ * its context in *ctx: over a program of its own (the in-game menu's
+ * process, which has no shelf to draw behind anything), or NULL. The menu
+ * runner, wait_panel, the keyboard and a question with no `over` of its own
+ * ask it, so that a screen of MENU's, Wi-Fi's list with its keyboard and
+ * its questions, opens over the stopped program as it does over the shelf. */
+const menu_style *panel_over(void **ctx);
+/* Wi-Fi on and a network joined, for whoever needs one now: the saved one
+ * where Wi-Fi is off and one is saved, else MENU > Wi-Fi's list to pick one.
+ * Whether there is one then is the caller's to ask. */
+void wifi_join_any(app *a);
 /* What a screen with its own page draws first: the theme's ground */
 void draw_background(app *a);
 /* A move on a page heard: `b`'s step sound */
@@ -305,6 +334,8 @@ void moved_sound(app *a, in_button b);
 bool timed_message(app *a, const char *heading, const menu_row *rows,
                    int n, int fixed_w, unsigned accent);
 bool result_message(app *a, const char *heading, const char *text);
+/* The same with no menu under it: over `over`'s backdrop, with its power rule */
+bool result_message_over(app *a, const char *heading, const char *text, const menu_style *over, void *ctx);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
 /* The same for the words of a search, every one of them: B with nothing left
@@ -611,6 +642,7 @@ void mp4_album_card_order(app *a, int s, int i, unsigned rgb, ui_card_order *car
 void texload_drain(app *a);
 void prime_toward(app *a, int s, int center);
 void heat_said(const char *where);
+const char *usb_kept_path(void);
 void usb_kept_save(void);
 bool mp4_shelf_shown(const app *a);
 void draw_status(app *a);
@@ -677,6 +709,7 @@ typedef struct {
 	hare_stats  st;
 	hotspot_state hs;
 	unsigned    addr_at, moved_at, link_lost_at, restart_at;
+	unsigned    wifi_seen;      /* the answer the address is from (wifi_look's count) */
 	int         busy;
 	link_steps  steps;          /* the link, step by step (linksteps.h) */
 	link_sense  sense;          /* the cable's facts, read five times a second */
@@ -745,6 +778,7 @@ void ds_resume_record(const char *st, const char *lang, const struct stat *befor
                       bool had);
 bool two_screens(const system_cfg *s);
 void prime_home(app *a);
+void draw_home_ahead(app *a);
 void pause_preview_path(char *out, size_t n);
 void quick_bind(app *a, int s, const game_entry *g);
 void persist_dir_ensure(app *a, int s, const game_entry *g);
@@ -859,6 +893,10 @@ bool up_have(void);
 bool random_pick(app *a, bool all, int *shelf, int *game);
 void wifi_screen(app *a);
 bool wifi_join_saved(app *a);
+/* Wi-Fi by an answer to a question asked now, for a page that decides by it
+ * what it will be: the frame that is up stays, the buttons are read, and B
+ * takes what is known already. Bounded by wpa_cli's own bound. */
+wifi_held wifi_fresh(app *a);
 menu_result ra_signin_screen(app *a);
 void usb_power_ask(app *a, unsigned plug);
 void dev_screen(app *a);
@@ -909,6 +947,9 @@ typedef struct {
 } slot_view;
 extern bool g_port_menu;
 extern bool g_port_waiting;
+/* The app under the menu wants the network and may have the internet
+ * (src/portmenu.h's PORT_MENU_NET_ARG) */
+extern bool g_port_net_wanted;
 extern const ds_rgb DIATOM_PAGE;
 extern bool g_game_dual;
 extern char g_pending_set[LIB_PATH * 2];

@@ -11,6 +11,7 @@ ZYPEROS_SITE_METHOD = local
 ZYPEROS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg x264 sqlite alsa-lib zlib xz diatom
 # System Update's program (zyperos-update): its download, its signature check
 ZYPEROS_DEPENDENCIES += libcurl openssl
+# (the app store's engine, zystore, links the same two)
 # libdbus for btplayer, where the device's payload carries it (below)
 ZYPEROS_DEPENDENCIES += $(if $(filter btplayer,$(ZYDEV_HELPERS)),dbus)
 # Share Screen's senders: Opus beside x264, which they link in too (external.mk), and
@@ -68,8 +69,8 @@ define ZYPEROS_BUILD_CMDS
 		device-programs
 endef
 #
-# device-programs is the launcher, MP4, zyrec (its recordings), cableid (every device's, below) and
-# the device's helpers
+# device-programs is the launcher, MP4, zyrec (its recordings), cableid, zyrun,
+# libzyper and libzyvideo (every device's, below) and the device's helpers
 # (mk/cross.mk, config/device/<id>.mk's ZYDEV_HELPERS): on the Brick btplayer
 # (tools/btplayer.c, a headset's keys and volume for MP4), zyhome
 # (MENU+START home), p2d, portkeys and p8fx.so; on the Pixel 2
@@ -113,9 +114,15 @@ define ZYPEROS_INSTALL_TARGET_CMDS
 		sh $(@D)/mk/payload.sh
 	$(ZYPEROS_INSTALL_SYSTEM)
 	$(ZYPEROS_INSTALL_CABLEID)
+	$(ZYPEROS_INSTALL_ZYRUN)
+	$(ZYPEROS_INSTALL_SDK)
+	$(ZYPEROS_INSTALL_CATALOG_KEYS)
 	$(if $(filter update,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_UPDATE))
 	$(if $(filter sppad,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_SPPAD))
 	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTROOT))
+	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTSTATE))
+	$(if $(filter apps,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_ZYAPP))
+	$(if $(filter store,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_ZYSTORE))
 endef
 
 # This handheld's own place on its USB cable's network (ZyperOS's
@@ -125,6 +132,70 @@ endef
 # ZyperOS could bind anything, so it is part of the system on every device
 define ZYPEROS_INSTALL_CABLEID
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/cableid $(TARGET_DIR)/usr/lib/zyperos/cableid
+endef
+
+# An app's box (ZyperOS's tools/zyrun.c): the program every app starts
+# through, which gives it a root of its own, takes its capabilities away and
+# puts a system call filter on it. In the image on every device, read only
+# with the rest of the system: a copy on the card could be changed by
+# whatever writes the card, an app among them
+define ZYPEROS_INSTALL_ZYRUN
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/zyrun $(TARGET_DIR)/usr/lib/zyperos/zyrun
+endef
+
+# What an app is written against (ZyperOS's sdk/): libzyper.so.1 beside the
+# system's SDL2, where an app in its box finds it with the rest of /usr,
+# libzyvideo.so.1, its video on the system's FFmpeg, beside it, and
+# each handheld as an app is told it (sdk/facts/<id>.txt, written from the
+# profiles, a few hundred bytes each): every handheld's, so the launcher
+# names the one it wears to an app as it starts it (ZY_FACTS), a handheld
+# this image carries among them, and default.txt, the image's own, for an
+# app started with none named. In the image, read only, as zyrun is
+define ZYPEROS_INSTALL_SDK
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyper.so.1 $(TARGET_DIR)/usr/lib/libzyper.so.1
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyvideo.so.1 $(TARGET_DIR)/usr/lib/libzyvideo.so.1
+	rm -rf $(TARGET_DIR)/usr/share/zyperos/sdk/facts
+	mkdir -p $(TARGET_DIR)/usr/share/zyperos/sdk/facts
+	$(INSTALL) -m 0644 $(@D)/sdk/facts/*.txt $(TARGET_DIR)/usr/share/zyperos/sdk/facts/
+	$(INSTALL) -m 0644 $(@D)/sdk/facts/$(ZYPEROS_DEVICE).txt $(TARGET_DIR)/usr/share/zyperos/sdk/facts/default.txt
+endef
+
+# The app store's keys (ZyperOS's res/apps/keys, docs/apps.md "The key"): the
+# public keys the store's list must be signed with, in the image on every
+# device, where no card and no app can change them. A folder of their own,
+# never System Update's (update-keys, below): the store's reader refuses that
+# one (ZyperOS's src/appcat.h). An image built from a ZyperOS with no such
+# key has no store.
+define ZYPEROS_INSTALL_CATALOG_KEYS
+	rm -rf $(TARGET_DIR)/etc/zyperos/catalog-keys
+	mkdir -p $(TARGET_DIR)/etc/zyperos/catalog-keys
+	for k in $(@D)/res/apps/keys/*.pem; do \
+		[ -f "$$k" ] || continue; \
+		$(INSTALL) -m 0644 "$$k" $(TARGET_DIR)/etc/zyperos/catalog-keys/ || exit 1; \
+	done
+endef
+
+# An installed app's start (ZyperOS's tools/zyapp.c): the program the card's
+# launch.sh starts an app through, which mounts its pack, reads its manifest
+# and becomes zyrun. Beside zyrun, in the image, for the same reason; where
+# the device starts apps (its helper "apps": its kernel has the system call
+# filter the box needs), and the "has" line below then says apps
+define ZYPEROS_INSTALL_ZYAPP
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/zyapp $(TARGET_DIR)/usr/lib/zyperos/zyapp
+endef
+
+# The app store's engine (ZyperOS's store/): the program that fetches and
+# verifies the store's signed list, installs, updates and removes apps, and
+# says which builds must not start. Beside zyrun and zyapp, in the image, for
+# the same reason, where the device starts apps (its helper "store"). The
+# "has" line then says store, but only when this image also has a key of the
+# store's (catalog-keys, above): an image built from a ZyperOS with no key
+# has the program and no store, and its launcher offers none. has-store.sh
+# looks at what is in the image, so it runs last, after the system file and
+# the keys are there
+define ZYPEROS_INSTALL_ZYSTORE
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/zystore $(TARGET_DIR)/usr/lib/zyperos/zystore
+	sh $(ZYPEROS_PKGDIR)/has-store.sh $(TARGET_DIR)
 endef
 
 # The TrimUI Smart Pro's gamepad reader (ZyperOS's tools/sppad.c): every
@@ -144,6 +215,14 @@ define ZYPEROS_INSTALL_PORTROOT
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portroot $(TARGET_DIR)/usr/lib/zyperos/portroot
 endef
 
+# A port's save states (ZyperOS's tools/portstate.c): it runs CRIU, which is
+# the image's, on the port's whole tree, so it is part of the system beside
+# portroot. The card's launch.sh starts a port through it only when the
+# image has it
+define ZYPEROS_INSTALL_PORTSTATE
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR)/usr/lib/zyperos/portstate
+endef
+
 # Which system this is (/etc/zyperos/system), for System Update, the crash
 # log and the launcher: its version, whether System Update is on it, its
 # device, then its card as ZyperOS states it (config/device/<id>.system: the
@@ -158,13 +237,18 @@ endef
 # syncthing: Sync's engine (package/syncthing), which MENU > Connections >
 # Sync offers only where it is. meshnet, tailscale: Private Network's
 # programs (package/zyper-meshnet, zyper-tailscale), each offered where it is.
+# apps: zyrun and zyapp both, the programs an
+# app from the Apps shelf starts through (docs/apps.md), which the shelf is
+# offered only with. store: zystore and at least one key of the store's
+# (ZYPEROS_INSTALL_ZYSTORE, below, adds the word once both are in the image),
+# which Get Apps is offered only with.
 define ZYPEROS_INSTALL_SYSTEM
 	mkdir -p $(TARGET_DIR)/etc/zyperos
 	printf 'version %s\nupdate %s\ndevice %s\n' "$(ZYPEROS_VERSION_NUMBER)" \
 		"$(if $(filter update,$(ZYDEV_HELPERS)),1,0)" "$(ZYPEROS_DEVICE)" \
 		> $(TARGET_DIR)/etc/zyperos/system
 	cat $(@D)/config/device/$(ZYPEROS_DEVICE).system >> $(TARGET_DIR)/etc/zyperos/system
-	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)$(if $(BR2_PACKAGE_SYNCTHING), syncthing)$(if $(BR2_PACKAGE_ZYPER_MESHNET), meshnet)$(if $(BR2_PACKAGE_ZYPER_TAILSCALE), tailscale)" \
+	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)$(if $(BR2_PACKAGE_SYNCTHING), syncthing)$(if $(BR2_PACKAGE_ZYPER_MESHNET), meshnet)$(if $(BR2_PACKAGE_ZYPER_TAILSCALE), tailscale)$(if $(filter apps,$(ZYDEV_HELPERS)), apps)" \
 		>> $(TARGET_DIR)/etc/zyperos/system
 endef
 

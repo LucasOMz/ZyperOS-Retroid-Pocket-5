@@ -187,6 +187,9 @@ static bool f_pin_wrong_clear(void)
 	return true;
 }
 
+static bool g_turning;      /* the Wi-Fi on its way on */
+static bool f_net_turning(void) { return g_turning; }
+
 static const p2_ops FAKE = {
 	f_resident, f_answer, f_theme,
 	f_hotspot_start, f_hotspot_poll, f_hotspot_stop,
@@ -195,6 +198,7 @@ static const p2_ops FAKE = {
 	f_spawn, f_signal, f_ended,
 	f_now, f_sleep, f_guests, f_unshare, f_notice, f_lang,
 	f_net_addr, f_net_mdns_start, f_pin, f_pin_wrong, f_pin_wrong_clear,
+	f_net_turning,
 	"/card/ZyperOS/p2d", "/card/ZyperOS/res/web", "10.42.0.1",
 };
 
@@ -222,6 +226,7 @@ static void fresh(void)
 	g_wrong = g_wrong_clears = 0;
 	g_wrong_clear_at = -1;
 	g_wrong_clear_ok = true;
+	g_turning = false;
 }
 
 /* The log from line `from` is exactly `want`, NULL ended */
@@ -1372,7 +1377,8 @@ static void pin_count_lasts(void)
 /* Back from the handheld's own Wi-Fi the network has no address yet: p2d
  * once it has, the address looked at four times a second, not every tick,
  * and "Starting" meanwhile (p2_joining); the failure after 30 s, said once
- * over the game; a stop or the game's end first, and no p2d after them */
+ * over the game, and none of the 30 while the hotspot's end still gives the
+ * Wi-Fi back; a stop or the game's end first, and no p2d after them */
 static void network_joins(void)
 {
 	static const char *const begun[] = { SET_ON, "answer PLAYER2\t", "theme", NULL };
@@ -1408,6 +1414,20 @@ static void network_joins(void)
 	CHECK(g_nlog == 5);
 	p2_stop();
 	CHECK(g_nlog == 5 && p2_state_now() == P2_OFF);
+
+	/* The hotspot's end first, longer than a join has */
+	fresh();
+	g_net[0] = '\0';
+	g_turning = true;
+	CHECK(p2_start("fceumm", P2_NETWORK));
+	ticks(40000);
+	CHECK(g_nlog == 3 && p2_joining());
+	g_turning = false;
+	ticks(29000);
+	CHECK(g_nlog == 3 && p2_joining());
+	ticks(1300);
+	CHECK(log_is(3, gone) && p2_state_now() == P2_FAILED);
+	p2_stop();
 
 	/* Stopped while it joins, then the address: nothing after the stop */
 	fresh();
