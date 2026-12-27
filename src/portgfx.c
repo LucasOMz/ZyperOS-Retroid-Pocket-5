@@ -19,7 +19,8 @@
 /* A port goes here with a measure, same scene and picture checked:
  * - Celeste.sh: title screen 38.7 fps, 28.2 with OpenGL ES (GKD Pixel 2,
  *   2026-12-22)
- * TMNT: Shredder's Revenge stays out: 56.7 fps against 59.4. */
+ * TMNT: Shredder's Revenge stays out: 56.7 and 59.4 fps in two runs, 59.4
+ * with OpenGL ES, and about 170 MB less memory free. */
 static const char *const MEASURED[] = { "Celeste.sh" };
 
 static void system_lib(char *path, size_t n)

@@ -95,6 +95,3 @@ rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
 + MSX2 cartridges start with no BIOS brought | Games and ports | pull/1174 board/316 | mk/msx-bios-check.sh
 
 + Beehive packs | Games and ports | pull/860 | mk/build-beehive.sh
-
-+ Vulkan for ports | Games and ports | branch/ports-vulkan | src/portgfx.c
-brick brickpro smartpro smartpros rg35xxsp g350 | unbuilt | its image does not build the part that these ports draw with // FNA3D is in px2_defconfig and r36s_defconfig alone

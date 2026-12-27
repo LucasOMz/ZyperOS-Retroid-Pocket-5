@@ -112,6 +112,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Rumble in ports | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | No (hardware) | Not tried yet | Not built yet | Not built yet | Not built yet |
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
+| Vulkan for ports | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Save states for Java games | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Save states in ports | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -163,7 +164,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Starter games | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MSX2 cartridges start with no BIOS brought | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Beehive packs | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| Vulkan for ports | In work | Not built yet | Not built yet | In work | Not built yet | Not built yet | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 
 - **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
   - TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): its image does not have the part that pairs with an iPhone.
@@ -200,8 +200,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 - **Starter games** joins Games and ports. (branch `free-games-113`) ([Board #292](https://zyperos.com/board/292))
 - **MSX2 cartridges start with no BIOS brought** joins Games and ports. ([pull request #1174](https://github.com/tarikbc/ZyperOS/pull/1174)) ([Board #316](https://zyperos.com/board/316))
 - **Beehive packs** joins Games and ports. ([pull request #860](https://github.com/tarikbc/ZyperOS/pull/860))
-- **Vulkan for ports** joins Games and ports. (branch `ports-vulkan`)
-  - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): its image does not build the part that these ports draw with.
 
 ## Material
 
@@ -1070,6 +1068,33 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 - TrimUI Smart Pro: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`
 - Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
 - TrimUI Smart Pro S: its image does not carry libglvnd, desktop OpenGL's library: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_LIBGLVND`
+
+</details>
+
+### Vulkan for ports
+
+- **GKD Pixel 2** (Not tried yet): it drew two games with the part put in by hand, and nobody has picked it from the menu yet.
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image does not have the part that these ports draw with.
+- **R36S** (Not tried yet): nobody has started a port with it on an R36S yet.
+- **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
+- **BatleXP G350** (Not tried yet): nobody has started a port with it on a G350 yet.
+- **R36S Plus** (Not tried yet): nobody has started a port with it on an R36S Plus yet.
+- **R36H** (Not tried yet): nobody has started a port with it on an R36H yet.
+- **Powkiddy RGB20S** (Not tried yet): nobody has started a port with it on an RGB20S yet.
+- **R36H Pro Max** (Not tried yet): nobody has started a port with it on an R36H Pro Max yet.
+- **R36 Ultra X** (Not tried yet): nobody has started a port with it on an R36 Ultra X yet.
+
+<details><summary>How the table knows</summary>
+
+Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan when the player picks it on the port's details.
+
+- GKD Pixel 2: FNA3D (`BR2_PACKAGE_FNA3D=y`) and Mesa's PanVK are in its image, and a start with no picture goes back to OpenGL
+- TrimUI Brick, TrimUI Brick Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_FNA3D`
+- TrimUI Smart Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_FNA3D`
+- R36S, BatleXP G350: `BR2_PACKAGE_FNA3D=y` in its image's defconfig
+- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
+- TrimUI Smart Pro S: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_FNA3D`
+- R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: FNA3D is in the R36S's image, which it runs
 
 </details>
 
