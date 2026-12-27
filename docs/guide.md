@@ -2250,7 +2250,7 @@ Then **Install** on PortMaster's page works with no network, and says it install
 
 ## Apps
 
-Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3.
+Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3, and they open one handheld at a time: a handheld starts apps once an app was tried on it. **No handheld starts apps yet**, so for now its Apps page says "Apps are not ready on this handheld yet."
 
 **The Apps shelf** is on the home just before MP4, on a handheld whose system starts apps, once the card has an app. A card with no app has no Apps shelf. On a handheld that does not start apps yet, Apps is on the home too, and **A** on it opens a page that says so: "Apps are not ready on this handheld yet."
 
@@ -2273,7 +2273,7 @@ Apps are programs and games made for ZyperOS itself, each one file, each in a bo
 
 ## Files and Books
 
-Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on the handhelds that start apps, which that section lists. Neither asks for the internet.
+Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps, and none does yet (see that section). Neither asks for the internet.
 
 ### Files
 
