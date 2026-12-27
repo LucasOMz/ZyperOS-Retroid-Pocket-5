@@ -97,7 +97,7 @@ A game goes back to its resume point unless something says that the point is sta
 
 ### Systems with no save states
 
-Three systems have none: ScummVM, TIC-80 and J2ME. J2ME gets them on a handheld whose image carries CRIU, and no image does yet. A port and a standalone emulator have none either, since they do not run in Diatom.
+Two systems have none: ScummVM and TIC-80. J2ME has them on a handheld whose image carries CRIU, today the GKD Pixel 2's alone. A standalone emulator has none, since it does not run in Diatom. A port runs outside Diatom too, and has them where the image carries CRIU and the port is on `sd/zyperos/portstates.txt`.
 
 ## Going back into a game after a power off
 

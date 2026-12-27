@@ -446,11 +446,10 @@ rg35xxsp | Files, with its text editor | unbuilt | it is an app, and its image c
 rg35xxsp | Book reader | unbuilt | it is an app, and its image cannot start apps yet | board/253 pull/1635
 * | Video in apps | unbuilt | what it plays for an app is to be measured on one first | pull/1635
 pixel2 | Video in apps | waiting | it is measured, and is off until somebody has started a first app on one | pull/1635
-pixel2 | Save states for Java games | waiting | it is off until a Java game is saved and loaded on a finished system // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 r36s | Save states for Java games | waiting | it is off until somebody has saved and loaded a Java game on one // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 g350 | Save states for Java games | waiting | it is off until somebody has saved and loaded a Java game on one // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 * | Save states for Java games | unbuilt | its image has no part that saves a running program yet // CRIU, and a kernel with checkpoints | board/80
-pixel2 | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
+pixel2 | Save states in ports | part | a port comes on the list once somebody has saved and loaded it on one | board/80
 r36s | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 g350 | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 smartpros | Save states in ports | unbuilt | the closed driver of its graphics chip does not let go of a port, so nothing can be saved // the open driver (Panfrost with Mesa), and CRIU in its image | board/80

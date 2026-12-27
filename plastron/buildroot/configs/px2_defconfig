@@ -174,10 +174,9 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 BR2_PACKAGE_SYNCTHING=y
 # A Java phone game's save states (diatom/src/procstate.h): its game is a
 # process of its own, which CRIU writes to files and makes again from them,
-# on the kernel options board/px2/linux-px2.config has for it. Off until one
-# is saved and loaded on the image that has it: without it J2ME has no row
-# and no hotkey for states (src/procstates.h)
-# BR2_PACKAGE_ZYPEROS_CRIU is not set
+# on the kernel options board/px2/linux-px2.config has for it. Without it
+# J2ME has no row and no hotkey for states (src/procstates.h)
+BR2_PACKAGE_ZYPEROS_CRIU=y
 # And a port's (tools/portstate.c): an SDL2 of its own that lets go of the
 # display while the port is saved, for the ports on sd/zyperos/portstates.txt
 BR2_PACKAGE_SDL2_STATES=y
