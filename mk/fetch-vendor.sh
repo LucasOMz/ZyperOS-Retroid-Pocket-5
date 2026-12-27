@@ -101,7 +101,8 @@ fetch_core snes9x2010        bdd5af86a9f7cc6191a929e2eb70625fc710aa918239f57dfd3
 # name. Run
 # mk/build-mgba-bridge.sh instead; it builds this exact commit plus upstream's
 # own fix for a crash the buildbot core still has, and two more of upstream's
-# fixes (the GBA's FIFO DMA sound, a save state's RTC data).
+# fixes (the GBA's FIFO DMA sound, a save state's RTC data), and
+# mk/patches/mgba-same-save.patch.
 #
 #   fetch_core mgba            abde7a0764f08fa0cc2c7d3d9a29b9d1245a9f3b7df0e7a594b74df642ee53c6
 #
@@ -113,7 +114,8 @@ fetch_core snes9x2010        bdd5af86a9f7cc6191a929e2eb70625fc710aa918239f57dfd3
 #
 # RESTORE THE LINE ABOVE AND DELETE THE BRIDGE the day that fork syncs, with
 # the buildbot's file in a new cores release (mk/release-cores.sh). The
-# official binary will contain exactly the change we are carrying.
+# official binary will contain upstream's changes we are carrying, not our
+# patch: run mk/mgba-save-check.sh on it first.
 # mk/build-mgba-bridge.sh says what to re-verify when swapping back.
 # Unlike the other binaries, Beetle PCE Fast's carries no commit. Its source is
 # beetle-pce-fast-libretro bebe2b13a840fbfd45cb501f5cd0efe01bdb1735: built from

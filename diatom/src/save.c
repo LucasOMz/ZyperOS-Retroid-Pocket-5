@@ -1450,11 +1450,11 @@ bool diatom_state_failed(void) { return g_state_failed; }
  * upstream the same day in 543a1975. That fix is in no downloadable core:
  * libretro builds from its own fork, unsynced since 2026-08-06. ZyperOS
  * therefore ships a bridge build - libretro's tree at the pinned commit plus
- * upstream's own fixes - and it reports `0.11.0` rather than
+ * upstream's own fixes and one patch of ours - and it reports `0.11.0` rather than
  * `0.11-219-e31759b` only because there is no git in the build container.
  *
  * WHY IT IS SAFE, which is a claim about these two binaries and not a general
- * one. They are the same commit, and no fix changes what a state holds.
+ * one. They are the same commit, and no fix or patch changes what a state holds.
  * 543a1975 touches GBMBCSwitchSramBank, which is mapper code; mGBA's state
  * stores sramCurrentBank as an integer and re-derives the pointer on load, so
  * the fix makes loading MORE correct rather than incompatible. 685023e

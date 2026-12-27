@@ -41,11 +41,14 @@ Game Boy cartridge segfaults on the buildbot core - Kirby's Pinball Land, Wave
 Race, Golf, X, both Final Fantasy Legends - a regression reported as
 mgba-emu/mgba#3859 and fixed upstream the same day, but in no downloadable core
 because libretro builds mGBA from a fork that has not synced.
-`mk/build-mgba-bridge.sh` builds that same pinned tree with only upstream's own
-fix applied, hardened to match the official build. Without it the payload
+`mk/build-mgba-bridge.sh` builds that same pinned tree with upstream's own
+fixes and `mk/patches/mgba-same-save.patch`, hardened to match the official
+build. The patch has a resumed game go on in its battery save when that is the
+one the state was made with; `mk/mgba-save-check.sh` holds the core to it, with
+small games it writes itself, before it is installed. Without it the payload
 refuses the card rather than shipping one whose Game Boy, Game Boy Color and
 Game Boy Advance shelves open onto nothing. Restore the fetch and delete the
-script the day that fork syncs.
+script the day that fork syncs and has the patch's change.
 
 `make check` runs before every commit, and GitHub runs it on `main`, on every
 pull request from a fork and by hand (`.github/workflows/check.yml`, on Linux,
