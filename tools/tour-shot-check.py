@@ -52,6 +52,8 @@ first start forgets the tutorial. So this shoots the host build headless
     the left and Dark at the right in Theme, whatever the screen's theme),
     and are the same on the Pixel 2 as on the host (the Brick's chords): no
     handheld, nothing moved;
+  - a screensaver shown in its step is the whole one, smaller, on a 640x480
+    panel, the Brick's, a 16:9 one and a square one;
 
 and it starts the launcher itself, headless, on a fresh database, where the
 tutorial must be drawn before the shelf (tour_run says "tour: the first
@@ -729,6 +731,8 @@ def choice_box(n, i):
     return (104 + i * 436, 96, 380, 285)
 
 
+# The screensaver demo's: a small 4:3 panel, 1:1, 16:9 and the square one
+DEMO_ON = ("pixel2", "brick", "smartpro", "r36splus")
 CHOICE_N = {"theme": 2, "home": 3, "saver": 3, "sounds": 4, "music": 2}
 
 
@@ -799,6 +803,41 @@ def choices():
                "%s sounds: the reward's check is on the kept one" % th)
             ck(count(done, EAR, CORNER) > 40 and count(done, TEXT[th], BUBBLE) > 1000,
                "%s sounds: and Zyper is up with his bubble" % th)
+
+
+def size(img):
+    bpp, rows = img
+    return len(rows[0]) // bpp, len(rows)
+
+
+def mean(img, u, v, box):
+    """The mean color round (u, v), parts of `box`."""
+    x0, y0, w, h = box
+    x1, x2 = (int(x0 + w * (u + d)) for d in (-0.02, 0.02))
+    y1, y2 = (int(y0 + h * (v + d)) for d in (-0.02, 0.02))
+    at = [zc.px(img, x, y) for y in range(y1, y2) for x in range(x1, x2)]
+    return [sum(p[i] for p in at) / len(at) for i in range(3)]
+
+
+def saver_demos():
+    """A screensaver shown in its step is the screensaver whole, smaller: the
+    clock's picture in the demo's place against the clock's on the whole
+    screen, part by part, on every shape of canvas and panel scale."""
+    print("a screensaver shown: Clock whole in its nine tenths of the screen")
+    for dev in DEMO_ON:
+        at = ("--device", dev, "--theme", "dark", "--saver", "clock", "10:20")
+        img = shot("c-demo-" + dev, "--tour", "saver", "2000", "--tour-pick", "0",
+                   "--tour-demo", "3080", *at)
+        real = shot("c-demo-" + dev + "-whole", *at)
+        if None in (img, real):
+            continue
+        cw, ch = size(img)
+        w, h = cw * 0.9, ch * 0.9
+        box = ((cw - w) / 2, (ch - h) / 5, w, h)   # tourdraw.c's demo()
+        off = [(u, v) for v in (0.1, 0.3, 0.5, 0.7, 0.9) for u in (0.05, 0.25, 0.5, 0.75, 0.95)
+               if max(abs(a - b) for a, b in zip(mean(img, u, v, box),
+                                                 mean(real, u, v, (0, 0) + size(real)))) > 24]
+        ck(not off, "%s: %d of 25 parts are not the clock's: %s" % (dev, len(off), off))
 
 
 # Each handheld's own drawing in the lessons, by its id: a row for every
@@ -1035,6 +1074,7 @@ def main():
     each_handheld()
     quit_checks()
     choices()
+    saver_demos()
 
     if fails:
         print("\n%d tutorial shot check(s) FAILED; the shots are in %s" % (fails, D))

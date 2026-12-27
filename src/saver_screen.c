@@ -634,6 +634,9 @@ static void demo_draw(app *a, unsigned now)
 	SDL_RenderGetScale(r, &sx, &sy);
 	if (SDL_SetRenderTarget(r, g_demo.t) != 0) return;
 	SDL_RenderSetScale(r, k, k);
+	/* All of it: the viewport is in the scale's units, and the one the switch
+	 * set, in the scale of before, would end at `k` of the picture */
+	SDL_RenderSetViewport(r, NULL);
 	if (g_demo.of == SAVER_SHOWS_CLOCK) clock_saver_draw(a, now);
 	else if (g_demo.of == SAVER_SHOWS_ALBUM) album_saver_frame(anim_now());
 	else saver_frame(a, g_demo.alpha, false);

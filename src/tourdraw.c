@@ -2088,32 +2088,43 @@ static void ring_part(SDL_Renderer *r, float x, float y, float w, float h, float
 	geometry(r, v, 2 * n, idx, (n - 1) * 6);
 }
 
-/* The whole of `t` in a rect with round corners, at `a` */
+/* The whole of `t` in a rect with round corners, at `a`. Each side has a
+ * point at its middle: SDL's software renderer, a shot's, loses a triangle
+ * with more than 2^18 of the texture's pixels in it, and a side's own is a
+ * quarter of a 1624x912 canvas. */
 static void picture_rr(SDL_Renderer *r, SDL_Texture *t, float x, float y, float w, float h, float rad, float a)
 {
-	SDL_Vertex v[1 + 4 * RR_STEPS];
-	int idx[4 * RR_STEPS * 3], n = 4 * RR_STEPS, i, q;
+	enum { SIDE = RR_STEPS + 1, N = 4 * SIDE };   /* a corner, and the middle of the side after it */
+	SDL_Vertex v[1 + N];
+	int idx[N * 3], i, q;
 	const SDL_Color c = { 255, 255, 255, (Uint8)(255.0f * clampf(a, 0.0f, 1.0f) + 0.5f) };
 
-	v[0] = (SDL_Vertex){ { x + w / 2.0f, y + h / 2.0f }, c, { 0.5f, 0.5f } };
+	v[0].position = (SDL_FPoint){ x + w / 2.0f, y + h / 2.0f };
 	for (q = 0; q < 4; q++)
 		for (i = 0; i < RR_STEPS; i++) {
-			SDL_Vertex *p = &v[1 + q * RR_STEPS + i];
+			SDL_FPoint *p = &v[1 + q * SIDE + i].position;
 
-			corner(x, y, w, h, rad, rad, q, i, &p->position.x, &p->position.y);
-			p->color = c;
-			/* In the texture whatever the floats say: SDL draws nothing
-			 * of a shape with one point outside it */
-			p->tex_coord = (SDL_FPoint){ clampf((p->position.x - x) / w, 0.0f, 1.0f),
-			                             clampf((p->position.y - y) / h, 0.0f, 1.0f) };
+			corner(x, y, w, h, rad, rad, q, i, &p->x, &p->y);
 		}
-	for (i = 0; i < n; i++) {
+	for (q = 0; q < 4; q++) {
+		const SDL_FPoint from = v[q * SIDE + RR_STEPS].position, to = v[1 + (q + 1) % 4 * SIDE].position;
+
+		v[1 + q * SIDE + RR_STEPS].position = (SDL_FPoint){ (from.x + to.x) / 2.0f, (from.y + to.y) / 2.0f };
+	}
+	for (i = 0; i <= N; i++) {
+		v[i].color = c;
+		/* In the texture whatever the floats say: SDL draws nothing of a
+		 * shape with one point outside it */
+		v[i].tex_coord = (SDL_FPoint){ clampf((v[i].position.x - x) / w, 0.0f, 1.0f),
+		                               clampf((v[i].position.y - y) / h, 0.0f, 1.0f) };
+	}
+	for (i = 0; i < N; i++) {
 		idx[i * 3] = 0;
 		idx[i * 3 + 1] = 1 + i;
-		idx[i * 3 + 2] = 1 + (i + 1) % n;
+		idx[i * 3 + 2] = 1 + (i + 1) % N;
 	}
 	SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-	SDL_RenderGeometry(r, t, v, 1 + n, idx, n * 3);
+	SDL_RenderGeometry(r, t, v, 1 + N, idx, N * 3);
 }
 
 /* The screensaver step's demo (src/tour.h): out of its square onto nine
