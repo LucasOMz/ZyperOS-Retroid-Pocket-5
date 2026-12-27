@@ -11,7 +11,14 @@ set -eu
 cd "$(dirname "$0")/.."
 P=$(pwd)/plastron/buildroot/board/px2/patches/linux
 T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$T"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 F=drivers/input/joystick/rocknix-singleadc-joypad.c
 mkdir -p "$T/$(dirname $F)"
 # The driver's file alone out of each patch: the first makes it, the others change it
@@ -41,3 +48,4 @@ sed -n '/^static int joypad_adc_read(/,/^}/p' "$T/$F" > "$T/read.h"
 } > "$T/driver.h"
 ${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -O1 -I"$T" -o "$T/check" tools/stick-center-check.c -lm
 "$T/check"
+DONE=1
