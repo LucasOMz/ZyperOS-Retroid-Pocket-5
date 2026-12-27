@@ -219,16 +219,16 @@
    "group": "Connections",
    "name": "File Transfer over the cable",
    "rule": "Yes where its board's `usbgadget` script gives the cable a network of its own",
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its page opens over Wi-Fi and not over the cable, and the repair is not in ZyperOS yet","links": ["board/257","pull/1314"]},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"},{"on": ["r36ultrax"],"state": "untried","why": "it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet","links": ["board/272"]}],
-   "how": [{"on": ["rg35xxsp"],"text": "`src/device/rg35xxsp.c` starts `udhcpd` on `/etc/udhcpd.conf`, which no image has"},{"on": ["r36splus"],"text": "the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)"}]
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36h","rgb20s","brickpro","r36hpromax"],"state": "works"},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"},{"on": ["r36ultrax"],"state": "untried","why": "it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet","links": ["board/272"]}],
+   "how": [{"on": ["r36splus"],"text": "the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)"}]
   },
   {
    "id": "ssh-over-the-cable",
    "group": "Connections",
    "name": "SSH over the cable",
    "rule": "Yes where its image carries dropbear (its flavor's `IMAGE_NEEDS`) and the cable has its network",
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "the computer gets no address over its cable, and the repair is not in ZyperOS yet","links": ["board/257","pull/1314"]},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"},{"on": ["r36hpromax"],"state": "untried","why": "its USB ports have not been tried; SSH over Wi-Fi worked on one"},{"on": ["r36ultrax"],"state": "untried","why": "it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet","links": ["board/272"]}],
-   "how": [{"on": ["rg35xxsp"],"text": "`src/device/rg35xxsp.c` starts `udhcpd` on `/etc/udhcpd.conf`, which no image has"}]
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36h","rgb20s","brickpro"],"state": "works"},{"on": ["r36splus"],"state": "untried","why": "its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet"},{"on": ["r36hpromax"],"state": "untried","why": "its USB ports have not been tried; SSH over Wi-Fi worked on one"},{"on": ["r36ultrax"],"state": "untried","why": "it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet","links": ["board/272"]}],
+   "how": []
   },
   {
    "id": "home",

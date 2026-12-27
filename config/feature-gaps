@@ -146,8 +146,6 @@ r36h | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has 
 rgb20s | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an RGB20S yet // `CONFIG_SND_USB_AUDIO=y` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, `board/r36s`)
 r46h | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an R46H yet
 r36ultrax | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an R36 Ultra X yet | board/272
-rg35xxsp | File Transfer over the cable | unbuilt | its page opens over Wi-Fi and not over the cable, and the repair is not in ZyperOS yet | board/257 pull/1314
-rg35xxsp | SSH over the cable | unbuilt | the computer gets no address over its cable, and the repair is not in ZyperOS yet | board/257 pull/1314
 r36splus | File Transfer over the cable | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet // the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)
 r36ultrax | File Transfer over the cable | untried | it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet | board/272
 r36splus | SSH over the cable | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet

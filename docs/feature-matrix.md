@@ -42,8 +42,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | A phone's internet over USB | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Not tried yet | Not tried yet |
 | USB pads and keyboards | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Sound on a USB-C DAC | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Yes | Not tried yet |
-| File Transfer over the cable | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet |
-| SSH over the cable | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| File Transfer over the cable | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet |
+| SSH over the cable | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 
 ## Controls
 
@@ -501,7 +501,6 @@ Yes where its port can be a USB host and its kernel has `CONFIG_SND_USB_AUDIO`.
 
 ### File Transfer over the cable
 
-- **Anbernic RG35XX SP** (Not built yet): its page opens over Wi-Fi and not over the cable, and the repair is not in ZyperOS yet. ([Board #257](https://zyperos.com/board/257)) ([pull request #1314](https://github.com/tarikbc/ZyperOS/pull/1314))
 - **R36S Plus** (Not tried yet): its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet.
 - **R36 Ultra X** (Not tried yet): it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet. ([Board #272](https://zyperos.com/board/272))
 
@@ -509,14 +508,12 @@ Yes where its port can be a USB host and its kernel has `CONFIG_SND_USB_AUDIO`.
 
 Yes where its board's `usbgadget` script gives the cable a network of its own.
 
-- Anbernic RG35XX SP: `src/device/rg35xxsp.c` starts `udhcpd` on `/etc/udhcpd.conf`, which no image has
 - R36S Plus: the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)
 
 </details>
 
 ### SSH over the cable
 
-- **Anbernic RG35XX SP** (Not built yet): the computer gets no address over its cable, and the repair is not in ZyperOS yet. ([Board #257](https://zyperos.com/board/257)) ([pull request #1314](https://github.com/tarikbc/ZyperOS/pull/1314))
 - **R36S Plus** (Not tried yet): its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet.
 - **R36H Pro Max** (Not tried yet): its USB ports have not been tried; SSH over Wi-Fi worked on one.
 - **R36 Ultra X** (Not tried yet): it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet. ([Board #272](https://zyperos.com/board/272))
@@ -524,8 +521,6 @@ Yes where its board's `usbgadget` script gives the cable a network of its own.
 <details><summary>How the table knows</summary>
 
 Yes where its image carries dropbear (its flavor's `IMAGE_NEEDS`) and the cable has its network.
-
-- Anbernic RG35XX SP: `src/device/rg35xxsp.c` starts `udhcpd` on `/etc/udhcpd.conf`, which no image has
 
 </details>
 
