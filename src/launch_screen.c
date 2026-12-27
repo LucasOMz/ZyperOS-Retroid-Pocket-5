@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "launch_screen.h"
+#include "shelf_draw.h"
 #include "meshd.h"
 #include "sync_screen.h"
 #include "syncd.h"
@@ -44,6 +45,8 @@
 #include "p8fx_send.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portclosed.h"
+#include "report_screen.h"
 #include "portdoc.h"
 #include "portload.h"
 #include "portmenu.h"
@@ -987,6 +990,59 @@ void pm_after_run(app *a)
 	pm_install_screen(a, s, true, why, true);
 }
 
+/* Back from a port (launch.sh's PORT_RAN): one that closed as it started,
+ * for a cause its run left in the log, says so over the shelf it came back
+ * to, the port's name on the panel (DESIGN.md 11.33). Close, or Report a Bug
+ * where a report can lead to a repair. Before this the shelf came back with
+ * nothing said. */
+void port_after_run(app *a)
+{
+	sysview *v = &a->view[a->sys_cursor];
+	char log[600], libs[LIB_PATH * 2], name[64], title[LIB_NAME], text[512], *dot;
+	const char *file;
+	usbpower_guard guard;
+	port_ran ran;
+	cq_id q;
+	int r, i;
+
+	if (!port_ran_read(plat_flag(PORT_RAN), &ran)) return;
+	unlink(plat_flag(PORT_RAN));
+	/* MENU+START went to the home: he left it, whatever it said */
+	if (a->screen != SCREEN_GAMES) return;
+	file = strrchr(ran.path, '/') + 1;
+	if (!strcasecmp(file, PM_SCRIPT)) return;
+	snprintf(log, sizeof log, "%s/logs/zyperos.log", P_USERDATA);
+	libs[0] = 0;
+	for (i = 0; i < sys_kept(a) && !libs[0]; i++)
+		if (!strcmp(a->sys.systems[i].core, PORT_CORE) && pm_on_card(a->sys.systems[i].folder))
+			snprintf(libs, sizeof libs, "%s/%s/%s/libs", P_ROMS, a->sys.systems[i].folder, PM_FOLDER);
+	q = port_closed_why(&ran, log, libs, name, sizeof name);
+	if (q == CQ_COUNT) {
+		if (name[0]) fprintf(stderr, "launch: %s closed after %ld s: no runtime %s\n", file, ran.seconds, name);
+		return;
+	}
+	fprintf(stderr, "launch: %s closed after %ld s (status %d): %s %s\n",
+	        file, ran.seconds, ran.status, cq_of(q)->name, name);
+	/* Its name as the shelf it is on has it, else its script's */
+	snprintf(title, sizeof title, "%s", file);
+	if ((dot = strrchr(title, '.')) && !strcasecmp(dot, ".sh")) *dot = 0;
+	if (v->cursor >= 0 && v->cursor < v->list.count) {
+		const game_entry *g = sv_game(v, v->cursor);
+		const char *base = strrchr(g->file, '/');
+
+		if (!strcmp(base ? base + 1 : g->file, file) && g->title[0]) snprintf(title, sizeof title, "%s", g->title);
+	}
+	confirm_name(a, title);
+	cq_text(q, text, sizeof text, name);
+	/* It comes by itself: a button still held from the port answers nothing */
+	ask_guard_start(a, &guard);
+	r = confirm_ask_ex(a, q, text, NULL, NULL, &guard);
+	g_tiles_hints = true;
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	if (a->running && r == CQ_RIGHT && !(cq_of(q)->flags & CQ_ONE)) report_screen(a);
+}
+
 static void launch_on(app *a);
 
 /* A game of its own core (core_game_get) starts on it: the shelf's core
@@ -994,12 +1050,32 @@ static void launch_on(app *a);
  * is back after. Not over a core px2-open named (g_launch_core_named). */
 bool g_launch_core_named;
 
+void core_lend(app *a, int sys, const char *core, core_loan *l)
+{
+	system_cfg *s = &a->sys.systems[sys];
+
+	snprintf(l->tag, sizeof l->tag, "%s", s->tag);
+	snprintf(l->was, sizeof l->was, "%s", s->core);
+	snprintf(l->lent, sizeof l->lent, "%s", core);
+	snprintf(s->core, sizeof s->core, "%s", core);
+}
+
+void core_return(app *a, const core_loan *l)
+{
+	int i = sys_at_tag(a, l->tag);
+
+	if (i >= 0 && !strcmp(a->sys.systems[i].core, l->lent))
+		snprintf(a->sys.systems[i].core, sizeof a->sys.systems[i].core, "%s", l->was);
+}
+
 void launch(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
-	system_cfg *s;
-	char was[CFG_STR], own[CFG_STR];
+	const system_cfg *s;
+	char own[CFG_STR];
+	core_loan loan;
 	bool swap;
+	int o;
 
 	if (v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) {
 		launch_on(a);
@@ -1008,17 +1084,17 @@ void launch(app *a)
 	/* A second card's game while its card is out: nothing starts, and the
 	 * pop-up says where the card goes (DESIGN.md "A second card") */
 	if (card2_shelf_deny(sv_game(v, v->cursor))) return;
-	s = &a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)];
+	o = shelf_owner(a, a->sys_cursor, v->cursor);
+	s = &a->sys.systems[o];
 	swap = !g_launch_core_named && core_game_get(s, sv_game(v, v->cursor)->file, own, sizeof own) &&
 	       strcmp(own, s->core);
 	if (swap) {
-		snprintf(was, sizeof was, "%s", s->core);
-		snprintf(s->core, sizeof s->core, "%s", own);
+		core_lend(a, o, own, &loan);
 		fprintf(stderr, "core: %s starts on its own %s (the shelf's %s)\n",
-		        sv_game(v, v->cursor)->file, own, was);
+		        sv_game(v, v->cursor)->file, own, loan.was);
 	}
 	launch_on(a);
-	if (swap) snprintf(s->core, sizeof s->core, "%s", was);
+	if (swap) core_return(a, &loan);
 }
 /* A resume the start does not hand Diatom (another language, another
  * core, another BIOS, another battery save) is kept, its picture with it:
@@ -1049,6 +1125,23 @@ void keep_refused_resume(const char *st)
 	}
 }
 
+
+/* The game `file` of the system `tag` again, after a wait or a question that
+ * may have moved the shelves (a file that arrived, Recents coming with
+ * another handheld's plays): its view, its system's place and the system.
+ * False when it isn't the one under the cursor anymore. */
+static bool launch_again(app *a, const char *tag, const char *file, sysview **v, int *o, const system_cfg **s)
+{
+	*v = &a->view[a->sys_cursor];
+	*o = sys_at_tag(a, tag);
+	if (*o < 0 || (*v)->cursor < 0 || (*v)->cursor >= (*v)->list.count ||
+	    shelf_owner(a, a->sys_cursor, (*v)->cursor) != *o || strcmp(sv_game(*v, (*v)->cursor)->file, file)) {
+		fprintf(stderr, "launch: %s left its shelf as Sync read it again\n", file);
+		return false;
+	}
+	*s = &a->sys.systems[*o];
+	return true;
+}
 
 /* The program that runs the games and the game's core, against the system's
  * own copies of them (src/ownfile.h): asked once for a start, when no Diatom
@@ -1304,6 +1397,8 @@ static void launch_on_run(app *a)
 	bool looked = false;
 	files_state files = FILES_FINE;
 	char core_msg[320] = "";
+	/* The game and its system by name, for when the shelves have moved */
+	char picked[LIB_PATH], tag[CFG_STR], title[LIB_NAME];
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
 	 * run in, whether it starts fresh, and its auto state as it was */
 	char ds_lang[16] = "";
@@ -1323,6 +1418,9 @@ static void launch_on_run(app *a)
 	int tries;
 
 	if (v->list.count == 0) return;
+	snprintf(picked, sizeof picked, "%s", sv_game(v, v->cursor)->file);
+	snprintf(tag, sizeof tag, "%s", s->tag);
+	snprintf(title, sizeof title, "%s", sv_game(v, v->cursor)->title);
 	/* Not beside File Transfer: the game takes the loop that moves the files
 	 * (2026-11-06). Closed for it, or the player says when. */
 	if (!xs_before_game(a)) return;
@@ -1330,6 +1428,8 @@ static void launch_on_run(app *a)
 	 * first, while the loading picture says so, and two saves of it met
 	 * asked about; B on that question leaves the game unstarted */
 	if (!sync_before_game(a, a->sys_cursor, v->cursor)) return;
+	/* Either may have moved the shelves */
+	if (!launch_again(a, tag, picked, &v, &o, &s)) return;
 	/* The grid's rows ahead let go: the game gets their memory
 	 * (DESIGN.md 11.47) */
 	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
@@ -1338,7 +1438,7 @@ static void launch_on_run(app *a)
 	/* Captured once, beside the path it goes into: play time is keyed on the
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
-	const char *romfile = sv_game(v, v->cursor)->file;
+	const char *romfile = picked;   /* never the list's own: a rebuild frees it */
 	fprintf(stderr, "launch: %s/%s on %s\n", game_system_folder(s, sv_game(v, v->cursor)), romfile,
 	        s->core);
 
@@ -1443,6 +1543,8 @@ static void launch_on_run(app *a)
 		r = confirm_ask_ex(a, CQ_CHEATS_CRASH, q, NULL, NULL, NULL);
 		if (r == 0 || !a->running) return;
 		cheats_without = r == 1;
+		/* Sync goes on under the question */
+		if (!launch_again(a, tag, picked, &v, &o, &s)) return;
 	}
 	/* Paused at once: a game the start goes straight back into, its menu
 	 * up, and one started again on Gambatte for the Link Cable (its question
@@ -2086,7 +2188,7 @@ static void launch_on_run(app *a)
 		/* It never ran: not first on Recents, and the reason on the screen */
 		tick_theme(a);
 		render(a);
-		result_message(a, sv_game(v, v->cursor)->title, core_msg);
+		result_message(a, title, core_msg);
 	} else {
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
@@ -2102,17 +2204,17 @@ static void launch_on_run(app *a)
 	if (start_failed) {
 		tick_theme(a);
 		render(a);
-		if (!coreopts_start_failed(a, s))
-			game_said(a, sv_game(v, v->cursor)->title,
-			          T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
+		/* Its system where it is now: Recents or Screenshots may have come */
+		o = sys_at_tag(a, tag);
+		if (o < 0 || !coreopts_start_failed(a, &a->sys.systems[o]))
+			game_said(a, title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
 	} else if (by_itself || no_diatom) {
 		/* Back at the shelf with no press of the player's: said, so it does
 		 * not look as if the game closed for no reason. Its auto state is
 		 * untouched, and the next start goes on from it. */
 		tick_theme(a);
 		render(a);
-		game_said(a, sv_game(v, v->cursor)->title,
-		          T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
+		game_said(a, title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
 	 * wait for the shelf's own turn (ctl_shelf_turn) a moment later, as on
