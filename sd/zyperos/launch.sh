@@ -589,6 +589,55 @@ pm_fix() {
 		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
 	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
 }
+# The CPU's governor, its lowest clock and ondemand's own settings, as they are
+# when a port starts (cpu_keep), put back when it has ended (cpu_back). Many
+# ports write "performance" as they start and "ondemand" as they end, and
+# Linux frees ondemand's settings with the first and makes them anew with the
+# second: what the image set at boot (sampling_rate, up_threshold) was then
+# the kernel's own again until the next start, and a port killed halfway left
+# the CPU at its top clock.
+#
+# The highest clock goes back to the most the CPU has, not to what was read:
+# scaling_max_freq shows the limit after the kernel's own cut on a hot chip,
+# and that, written back once it has cooled, would hold the CPU down until the
+# next start. Nothing of ZyperOS lowers it outside a game.
+#
+# The governor first, as its settings are there only under it, and the highest
+# clock before the lowest, which a kernel may refuse over the highest. Only
+# what differs is written, and only what the kernel took is said
+CPUFREQ=/sys/devices/system/cpu/cpufreq
+cpu_kept=
+cpu_put() { echo "$2" > "$1"; } 2> /dev/null
+cpu_keep() {
+	local f v from
+	cpu_kept=
+	for f in "$CPUFREQ"/policy*/scaling_governor "$CPUFREQ"/policy*/scaling_max_freq \
+		"$CPUFREQ"/policy*/scaling_min_freq "$CPUFREQ"/ondemand/* "$CPUFREQ"/policy*/ondemand/*; do
+		from=$f
+		case $f in */scaling_max_freq) from=${f%/*}/cpuinfo_max_freq ;; esac
+		v=
+		[ -f "$from" ] && { read -r v < "$from"; } 2> /dev/null
+		[ -n "$v" ] && cpu_kept="$cpu_kept$f $v
+"
+	done
+}
+cpu_back() {
+	local f v now was back=
+	while read -r f v; do
+		[ -n "$f" ] || continue
+		was=
+		{ read -r was < "$f"; } 2> /dev/null
+		[ "$was" = "$v" ] && continue
+		cpu_put "$f" "$v"
+		now=
+		{ read -r now < "$f"; } 2> /dev/null
+		[ "$now" = "$v" ] && back="$back ${f#"$CPUFREQ"/} $was to $v,"
+	done <<- EOF
+	$cpu_kept
+	EOF
+	[ -n "$back" ] && echo "port: the CPU's settings put back:${back%,}" >> "$LOG"
+}
+
 run_port() {
 	local pid i rc
 	# Only a pid that is still a Diatom's: the file names the one that
@@ -609,6 +658,10 @@ run_port() {
 	# the same mix as the program's (the default is dmix), and the follower
 	# below sends the next track as each one ends
 	local follow=
+	# Before the follower: with a USB DAC it holds the CPU's lowest clock up
+	# while MP4 plays (src/device/pixel2.c), and that is not the clock to go
+	# back to
+	cpu_keep
 	[ "$5" = mp4 ] || killall -TERM mp4d 2> /dev/null
 	# PortMaster's install and its updates write a control.txt for whichever
 	# system they take this for; ours goes back before every port, with the
@@ -913,6 +966,8 @@ run_port() {
 	# A helper left behind would keep the buttons typing keys under the
 	# shelf: gptokeyb
 	killall -9 gptokeyb gptokeyb2 2> /dev/null
+	# Nothing of the port, the follower or the menu is left to set a clock
+	cpu_back
 	# and a runtime or a folder it left mounted would keep the card in use
 	port_unmount
 }
