@@ -2,11 +2,12 @@
 
 <!-- tools/feature-matrix.py writes this file (make feature-matrix): edit the sources it names, never here -->
 
-Every handheld in `config/handhelds`, one column each, and what it has, made by `tools/feature-matrix.py` from the files that say it: the handheld's profile (`src/device/<id>_profile.c`), its image's build (`src/device/<image>_build.c`) and Buildroot config (its flavor's defconfig and fragments), `config/devices`, the installers' data, its page and the site. `config/feature-gaps` says by hand what none of them does: why a cell is no Yes, in plain words, whether that is the hardware or work not done yet, and what waits for a try on a real one. `make check-feature-matrix` fails while this file is not what those files say, while a cell that is no Yes has no reason, while a profile field, a build helper or a plastron package has no row, and while a handheld's profile says it has what its image lacks the part for. A new handheld gets its column by itself; a new feature adds its row in `tools/feature-matrix.py` ([what a new handheld needs](porting.md#what-a-new-handheld-needs)).
+Every handheld in `config/handhelds`, one column each, and what it has, made by `tools/feature-matrix.py` from the files that say it: the handheld's profile (`src/device/<id>_profile.c`), its image's build (`src/device/<image>_build.c`) and Buildroot config (its flavor's defconfig and fragments), `config/devices`, the installers' data, its page and the site. `config/handheld-facts` holds what a real unit said of itself in a log pack, each with where that log is. `config/feature-gaps` says by hand what none of them does: why a cell is no Yes, in plain words, whether that is the hardware or work not done yet, and what waits for a try on a real one. `make check-feature-matrix` fails while this file is not what those files say, while a cell that is no Yes has no reason, while a profile field, a build helper or a plastron package has no row, and while a handheld's profile says it has what its image lacks the part for. A new handheld gets its column by itself; a new feature adds its row in `tools/feature-matrix.py` ([what a new handheld needs](porting.md#what-a-new-handheld-needs)).
 
 - **Yes**, or how it has it: it is there.
 - **Partly**, or how much: it has some of it.
 - **Not tried yet**: it is built, and waits for somebody to try or measure it on a real one.
+- **Not known yet**: a fact of the hardware that only a real unit can say, and no log pack of one was read for it yet. The handheld runs ZyperOS all the same.
 - **Not built yet**: the handheld could have it, and ZyperOS does not do it there yet.
 - **No (hardware)**: the handheld lacks the part it needs.
 - **No (by choice)**: it is left out on purpose, on every handheld.
@@ -35,6 +36,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Link Cable over one USB-C cable | Yes | Not tried yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not tried yet | Not tried yet | Not tried yet |
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
+| Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Not tried yet | Not tried yet |
@@ -63,6 +65,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Screen Colors and Night Mode | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU shaders | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| PSP on Vulkan | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
 
 ## Sound
@@ -120,13 +123,25 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | GPIO page | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | The USB port's 5 V | `otg_switch` | `axp2202-drivevbus` | `axp2202-drivevbus` | `vcc_host` | `usb0-vbus` | `otg_switch` | Not built yet | `vcc_host` | `vcc_host` | `vbus_otg` | `axp2202-drivevbus` | `vcc_host` | `vcc_host` |
 
+## Hardware and drivers
+
+| Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Chip | Rockchip RK3326 | Allwinner A133 | Allwinner A133 | Rockchip RK3326 | Allwinner H700 | Rockchip RK3326 | Allwinner A523 | Rockchip RK3326 | Rockchip RK3326 | Rockchip RK3326 | Allwinner A133 | Rockchip RK3326 | Rockchip RK3326 |
+| Memory | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | 1 GB | Not known yet | Not known yet |
+| Kernel | Linux 7.1.2 | Linux 4.9, the maker's | Linux 4.9, the maker's | Linux 7.1.2 | Linux 7.2 | Linux 7.1.2 | Linux 5.15, the maker's | Linux 7.1.2 | Linux 7.1.2 | Linux 7.1.2 | Linux 4.9, the maker's | Linux 7.1.2 | Linux 7.1.2 |
+| GPU | Mali-G31 MC1 | PowerVR Rogue GE8300 | PowerVR Rogue GE8300 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G57 | Mali-G31 MC1 | Mali-G31 MC1 | Mali-G31 MC1 | PowerVR Rogue GE8300 | Mali-G31 MC1 | Mali-G31 MC1 |
+| GPU driver | Mesa Panfrost 26.2.6, open | PowerVR 1.19, the maker's | PowerVR 1.19, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mali r32p0, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open | PowerVR 1.19, the maker's | Mesa Panfrost 26.2.6, open | Mesa Panfrost 26.2.6, open |
+| OpenGL ES | 3.1 | 3.2 | 3.2 | 3.1 | Not known yet | 3.1 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 | 3.1 |
+| Desktop OpenGL in the driver | Yes | Not built yet | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
+| Vulkan | PanVK, Mesa's | Not built yet | Not built yet | PanVK, Mesa's | Not built yet | PanVK, Mesa's | Not built yet | PanVK, Mesa's | PanVK, Mesa's | PanVK, Mesa's | Not built yet | PanVK, Mesa's | PanVK, Mesa's |
+
 ## Coming in 1.1.3
 
 In work, and not in main yet. A feature here gets its own row and its rule above when it is in main; until then every cell says In work, but for a handheld with a line of its own in `config/feature-coming`.
 
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Private Network with Tailscale | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | An iPhone's internet over USB | In work | In work | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | In work | In work | In work |
 | Share Screen | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Share Screen on a TV | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | In work | In work |
@@ -136,7 +151,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Album | Tried | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Recording the whole screen: the home, menus, heavier games and ports | Tried | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Clock screensaver | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| PSP on Vulkan, with OpenGL ES to fall back on | Tried | Not built yet | Not built yet | Tried | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Russian language | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MP4 shows | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | A kernel that starts sooner | Yes | Not built yet | Not built yet | Tried | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
@@ -151,7 +165,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Save states for Java games | Tried | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
 | Save states in ports | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 
-- **Private Network with Tailscale** joins Connections. (branch `mesh-tailscale`) ([Board #246](https://zyperos.com/board/246))
 - **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
   - TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): its image does not have the part that pairs with an iPhone.
 - **Share Screen** joins Connections. (branch `cast`) ([Board #96](https://zyperos.com/board/96))
@@ -171,9 +184,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
   - TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro (Not built yet): the recorder reads the picture a way that its display does not have, and its own way is not built yet.
   - Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): the recorder is not in its image yet, and nobody has tried it there.
 - **Clock screensaver** joins Display. (branch `clock-scenes`) ([Board #57](https://zyperos.com/board/57)) ([Board #403](https://zyperos.com/board/403))
-- **PSP on Vulkan, with OpenGL ES to fall back on** joins Display. ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091)) ([Board #140](https://zyperos.com/board/140)) ([Board #95](https://zyperos.com/board/95))
-  - GKD Pixel 2, R36S (Tried): PSP's menu opened 12 times on one. ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
-  - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): it draws PSP with OpenGL ES, as before.
 - **Russian language** joins Display. ([pull request #1209](https://github.com/tarikbc/ZyperOS/pull/1209)) ([pull request #1066](https://github.com/tarikbc/ZyperOS/pull/1066)) ([Board #235](https://zyperos.com/board/235))
 - **MP4 shows** joins Sound. (branch `mp4-shows`)
 - **A kernel that starts sooner** joins Power and lights. (branch `r36s-lz4-kernel`) ([Board #353](https://zyperos.com/board/353))
@@ -372,6 +382,27 @@ Yes where its image carries Syncthing (the "has" line's `syncthing`).
 <details><summary>How the table knows</summary>
 
 Yes where its image carries the Meshnet program (the "has" line's `meshnet`) and its kernel has the tunnel it needs (`CONFIG_TUN`).
+
+</details>
+
+### Private Network with Tailscale
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has signed in on a Brick yet. ([Board #246](https://zyperos.com/board/246))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has signed in on a Smart Pro yet. ([Board #246](https://zyperos.com/board/246))
+- **R36S** (Not tried yet): it is built in, and nobody has signed in on an R36S yet. ([Board #246](https://zyperos.com/board/246))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has signed in on an RG35XX SP yet. ([Board #246](https://zyperos.com/board/246))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has signed in on a G350 yet. ([Board #246](https://zyperos.com/board/246))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has signed in on a Smart Pro S yet. ([Board #246](https://zyperos.com/board/246))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has signed in on an R36S Plus yet. ([Board #246](https://zyperos.com/board/246))
+- **R36H** (Not tried yet): it is built in, and nobody has signed in on an R36H yet. ([Board #246](https://zyperos.com/board/246))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has signed in on an RGB20S yet. ([Board #246](https://zyperos.com/board/246))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has signed in on a Brick Pro yet. ([Board #246](https://zyperos.com/board/246))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has signed in on an R36H Pro Max yet. ([Board #246](https://zyperos.com/board/246))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has signed in on an R36 Ultra X yet. ([Board #246](https://zyperos.com/board/246))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image carries the Tailscale program (the "has" line's `tailscale`) and its kernel has the tunnel it needs (`CONFIG_TUN`).
 
 </details>
 
@@ -624,6 +655,27 @@ Every handheld has it.
 <details><summary>How the table knows</summary>
 
 Yes where the profile's `gpu_frames` is true.
+
+</details>
+
+### PSP on Vulkan
+
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): it draws PSP with OpenGL ES, as before. ([Board #95](https://zyperos.com/board/95)) ([Board #140](https://zyperos.com/board/140))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has played a PSP game with it on a G350 yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36S Plus yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36H** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36H yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has played a PSP game with it on an RGB20S yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws with OpenGL ES everywhere else, and there too when Vulkan does not start.
+
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- Anbernic RG35XX SP: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro S: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 
 </details>
 
@@ -1084,6 +1136,139 @@ Yes where the profile has its `gpio` table.
 The regulator the profile's `usb_5v` names.
 
 - TrimUI Smart Pro S: The port's 5 V: none in this image. Its tree keeps the USB-C port the gadget's alone (plastron's board/smartpros dts: usbc0's usb_port_type 0, the HUSB311 Type-C chip and the OTG port's host off), so nothing gives 5 V out. (`src/device/smartpros_profile.c`, `.usb_5v`)
+
+</details>
+
+### Chip
+
+Every handheld has it.
+
+<details><summary>How the table knows</summary>
+
+The chip its image is built for: the `SOC` of its flavor (`plastron/buildroot/board/<board>/*.flavor`).
+
+</details>
+
+### Memory
+
+- **R36H Pro Max, R36 Ultra X** (Not known yet): nobody has read it from one yet.
+
+<details><summary>How the table knows</summary>
+
+What a unit's kernel saw, to the gigabyte: its `memory` line in `config/handheld-facts`, from a log pack. No file of the tree says it, and boards that wear one profile can differ.
+
+- GKD Pixel 2: its kernel saw 988 MB: a unit said it (read from one on 2026-12-26, Linux 7.1.2)
+- TrimUI Brick: its kernel saw 976 MB: a unit said it (Board item 310)
+- TrimUI Smart Pro: its kernel saw 976 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S: its kernel saw 988 MB: a unit said it (Board item 243); clone boards that wear its profile can have another amount: 1992 MB (a log pack of 2026-12-17, ZyperOS 1.1.2-rc.3) and 737 MB (a log pack of 2026-12-28, ZyperOS 1.1.2-rc.3) were seen
+- Anbernic RG35XX SP: its kernel saw 979 MB: a unit said it (Board item 257)
+- BatleXP G350: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
+- TrimUI Smart Pro S: its kernel saw 990 MB: a unit said it (Board item 325)
+- R36S Plus: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36H: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- Powkiddy RGB20S: its kernel saw 988 MB: a unit said it (a log pack of 2026-12-14, Linux 7.1.2)
+- TrimUI Brick Pro: it has 1024 MB: from our own page of it, not read from a unit (`docs/devices/brickpro.md`)
+- R36H Pro Max, R36 Ultra X: no line of `config/handheld-facts` says how much memory its kernel sees: no log pack of one was read for it
+
+</details>
+
+### Kernel
+
+Every handheld has it.
+
+<details><summary>How the table knows</summary>
+
+The Linux its image runs: `BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE` where plastron builds it from that version's source; else its chip maker's kernel, by the first two numbers of its headers' version, `BR2_DEFAULT_KERNEL_VERSION`.
+
+- GKD Pixel 2, R36S, Anbernic RG35XX SP, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: plastron builds it from that version's source (`BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE`)
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its chip maker's kernel, as the comment over `BR2_DEFAULT_KERNEL_VERSION` says; its headers are 4.9.337's
+- TrimUI Smart Pro S: its chip maker's kernel, as the comment over `BR2_DEFAULT_KERNEL_VERSION` says; its headers are 5.15.147's
+
+</details>
+
+### GPU
+
+Every handheld has it.
+
+<details><summary>How the table knows</summary>
+
+The GPU as its driver names it on a unit: its `gpu` line in `config/handheld-facts`, from a log pack; without one, the GPU that its image's driver is for alone.
+
+- GKD Pixel 2: a unit said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)
+- TrimUI Brick: a unit said it (Board item 310)
+- TrimUI Smart Pro, R36S Plus: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S: a unit said it (Board item 243)
+- Anbernic RG35XX SP: a unit said it (Board item 257)
+- BatleXP G350: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
+- TrimUI Smart Pro S: a unit said it (Board item 325)
+- R36H: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: its image is the R36S's, and a unit of that one said it (Board item 243); no log of its own yet
+- TrimUI Brick Pro: its image is the Brick's, and a unit of that one said it (Board item 310); no log of its own yet
+
+</details>
+
+### GPU driver
+
+Every handheld has it.
+
+<details><summary>How the table knows</summary>
+
+The driver its image carries, its version and whose it is: Mesa (`package/mesa3d-px2`, open source) or the chip maker's own (`package/pvr-ge8300`, `package/mali-g57`), each with the version in its `.mk`.
+
+- GKD Pixel 2, R36S, Anbernic RG35XX SP, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: `BR2_PACKAGE_MESA3D_PX2` in its image, version 26.2.6 in `package/mesa3d-px2/mesa3d-px2.mk`
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: `BR2_PACKAGE_PVR_GE8300` in its image, version 1.19.6345021 in `package/pvr-ge8300/pvr-ge8300.mk`
+- TrimUI Smart Pro S: `BR2_PACKAGE_MALI_G57` in its image, version r32p0-01eac1 in `package/mali-g57/mali-g57.mk`
+
+</details>
+
+### OpenGL ES
+
+- **Anbernic RG35XX SP** (Not known yet): nobody has read it from one yet.
+
+<details><summary>How the table knows</summary>
+
+The OpenGL ES version its driver gives on a unit: its `gles` line in `config/handheld-facts`, from a log pack.
+
+- GKD Pixel 2: a unit said it (a log pack of 2026-12-03, ZyperOS 1.1.1-link.1)
+- TrimUI Brick: a unit said it (Board item 310)
+- TrimUI Smart Pro, R36S Plus: a unit said it (a log pack of 2026-12-14, ZyperOS 1.1.2-rc.2)
+- R36S: a unit said it (Board item 243)
+- Anbernic RG35XX SP: no line of `config/handheld-facts` says which OpenGL ES its driver gives: no log pack of one was read for it
+- BatleXP G350: a unit said it (a log pack of 2026-12-23, ZyperOS 1.1.2)
+- TrimUI Smart Pro S: a unit said it (Board item 325)
+- R36H: a unit said it (a log pack of 2026-12-18, ZyperOS 1.1.2-rc.3)
+- Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: its image is the R36S's, and a unit of that one said it (Board item 243); no log of its own yet
+- TrimUI Brick Pro: its image is the Brick's, and a unit of that one said it (Board item 310); no log of its own yet
+
+</details>
+
+### Desktop OpenGL in the driver
+
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): the driver of its graphics chip is its maker's, which has no desktop OpenGL.
+
+<details><summary>How the table knows</summary>
+
+Yes where its driver is Mesa built with desktop OpenGL (`-Dopengl=true` in `package/mesa3d-px2/mesa3d-px2.mk`). What a port gets of it is the row Desktop OpenGL for ports.
+
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver); its driver is `package/pvr-ge8300`, which brings OpenGL ES alone
+- TrimUI Smart Pro S: the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver); its driver is `package/mali-g57`, which brings OpenGL ES alone
+
+</details>
+
+### Vulkan
+
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): the maker's driver as ZyperOS carries it has no Vulkan part.
+- **Anbernic RG35XX SP** (Not built yet): its graphics driver is built with no Vulkan part yet. ([Board #95](https://zyperos.com/board/95))
+- **TrimUI Smart Pro S** (Not built yet): ZyperOS sets up no Vulkan for its maker's driver yet.
+
+<details><summary>How the table knows</summary>
+
+The Vulkan driver its image carries: one of Mesa's (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`), or a maker's driver that installs its library and its loader file.
+
+- GKD Pixel 2, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: `-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`, as its image's options give it
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: its driver's package (`package/pvr-ge8300`) installs no Vulkan library and no loader file
+- Anbernic RG35XX SP: plastron's Mesa is built with no Vulkan driver for its image (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`)
+- TrimUI Smart Pro S: its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed; its driver's package (`package/mali-g57`) installs no Vulkan library and no loader file
 
 </details>
 

@@ -24,6 +24,9 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-image.sh"
+# The board whose package list board/px2/post-build.sh puts in the card's
+# Licenses folder
+BR2_ROOTFS_POST_SCRIPT_ARGS="px2"
 
 # Kernel: kernel.org 7.1.2 with ROCKNIX's patches, config and device tree
 # from their 20260901 release (the one that passed phase 0)
@@ -61,6 +64,9 @@ BR2_PACKAGE_LIBDRM=y
 # libglvnd's libraries in front of Mesa, with libOpenGL.so.0 for the ports
 # that ask SDL for desktop OpenGL (package/mesa3d-px2/mesa3d-px2.mk)
 BR2_PACKAGE_MESA3D_PX2=y
+# PanVK, Mesa's Vulkan, with the Vulkan loader: the PSP's core draws with
+# Vulkan in Diatom, which sets PanVK's opt-in for that core's device alone
+BR2_PACKAGE_MESA3D_PX2_PANVK=y
 BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
@@ -81,6 +87,14 @@ BR2_PACKAGE_USBDRIVE=y
 # The battery on the four lights on the side
 BR2_PACKAGE_GAUGE=y
 BR2_PACKAGE_HWDOG=y
+# POWER held 4 s through a freeze: the card written, then off, ahead of the
+# RK817's own cut at 6 s (PWRON_LP_OFF_TIME, 0xF7 bits 5:4, 00 as the chip
+# resets and as this board reads, 0x06; the others are 8, 10 and 12 s, RK817
+# datasheet 1.7). Not under 4 s: a normal power-off the same press began stops
+# hwdog about 2 s after it
+BR2_PACKAGE_HWDOG_POWER_MS=4000
+# With a power-off under way (a game still saving), just ahead of that cut
+BR2_PACKAGE_HWDOG_POWER_LATE_MS=5500
 
 # Sound: ZyperOS, diatom (through SDL2) and jackswitch talk to ALSA directly
 BR2_PACKAGE_ALSA_LIB=y
@@ -157,6 +171,7 @@ BR2_PACKAGE_SYNCTHING=y
 # Private Network's Meshnet program (MENU > Connections > Private Network,
 # meshnet/), which the launcher runs only once a player signed in
 BR2_PACKAGE_ZYPER_MESHNET=y
+BR2_PACKAGE_ZYPER_TAILSCALE=y
 # And the wireless regulatory database, so the adapter follows the country's
 # rules rather than the kernel's conservative world ones (the kernel takes it
 # unsigned: linux-px2.config)

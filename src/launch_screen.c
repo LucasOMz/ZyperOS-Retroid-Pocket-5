@@ -23,7 +23,7 @@
 #include "device.h"
 #include "dl_screen.h"
 #include "dlq.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "dscache.h"
 #include "dsv.h"
 #include "ingame_screen.h"
@@ -66,6 +66,7 @@
 #include "shotname.h"
 #include "startfail.h"
 #include "coreopts_page.h"
+#include "vkstart.h"
 #include "stats.h"
 #include "strength.h"
 #include "ui.h"
@@ -260,7 +261,8 @@ void p8_keys_save(const system_cfg *s, const char *file, const char *shots)
 
 				snprintf(path, sizeof path, PORT_SHADER_POPUP, names[i], t == DS_DARK ? "dark" : "light");
 				if (shots == kept && access(plat_flag(path), F_OK) == 0) continue;
-				notice_render(T(S_HOTKEYS_POPUP_SHADER), T(p8fx_shader_text(names[i])), plat_flag(path), t);
+				notice_render(&(notice){ .head = T(S_HOTKEYS_POPUP_SHADER), .body = T(p8fx_shader_text(names[i])),
+				                         .art = TOASTART_TV }, plat_flag(path), t);
 			}
 	}
 }
@@ -446,12 +448,21 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* "Getting hot" for portkeys to show over the port, which this process
 	 * is not there to render then (src/portmenu.h), in either theme, as Auto
 	 * can turn it while the port runs */
-	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
-	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
+	{
+		const notice hot = { .head = HEAT_HEAD, .body = HEAT_BODY, .art = TOASTART_HOT, .tone = TOAST_WARNING };
+
+		notice_render(&hot, PORT_HEAT_LIGHT, DS_LIGHT);
+		notice_render(&hot, PORT_HEAT_DARK, DS_DARK);
+	}
 	/* And "Battery almost empty", for portkeys to show at the critical
 	 * battery: a port has no save state, so the player saves in it */
-	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
-	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
+	{
+		const notice low = { .head = BATTSAVE_HEAD, .body = BATTSAVE_BODY, .art = TOASTART_BATTERY_LOW,
+		                     .tone = TOAST_WARNING };
+
+		notice_render(&low, PORT_BATT_LIGHT, DS_LIGHT);
+		notice_render(&low, PORT_BATT_DARK, DS_DARK);
+	}
 	/* Your PICO-8's hotkeys and buttons (src/portmenu.h, src/p8pad.h): what
 	 * portkeys and PICO-8.sh are handed, and "Screenshot saved" with room
 	 * for the shot, in both themes, as Diatom's pop-up has it (on_hotkey) */
@@ -483,10 +494,12 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		} else {
 			port_shots_save(shots);
 		}
-		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_LIGHT),
-		                 DS_LIGHT);
-		notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), folder, NULL, NOTICE_SLOT, 0, 0, plat_flag(PORT_SHOT_DARK),
-		                 DS_DARK);
+		{
+			const notice shot = { .head = T(S_HOTKEYS_SHOT_SAVED), .body = folder, .slot = true };
+
+			notice_render(&shot, plat_flag(PORT_SHOT_LIGHT), DS_LIGHT);
+			notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
+		}
 		/* MENU's lock over it needs nothing rendered now: portkeys starts
 		 * the launcher for it, and the lock is this one's (port_lock) */
 	}
@@ -1309,6 +1322,10 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	if (strcmp(saves_dir, save) && strlen(keys) + strlen(saves_dir) + 8 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
 		         keys[0] ? "\t" : "", saves_dir);
+	/* Its Vulkan start crashed on this version: OpenGL ES (vkstart.h) */
+	if (vkstart_failed(s->tag, romfile, ZYPEROS_VERSION) && strlen(keys) + 12 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%snovulkan=1",
+		         keys[0] ? "\t" : "");
 	if (keys[0]) plat_resident_run_keys(keys);
 	rm_format(&sent, map, sizeof map);
 	plat_resident_map(strcmp(map, "identity") ? map : "");
@@ -1396,6 +1413,8 @@ static void launch_on_run(app *a)
 	/* own_files was asked, and what it said */
 	bool looked = false;
 	files_state files = FILES_FINE;
+	/* Its Vulkan start crashed with a damaged file, written again since */
+	bool vk_by_file = false;
 	char core_msg[320] = "";
 	/* The game and its system by name, for when the shelves have moved */
 	char picked[LIB_PATH], tag[CFG_STR], title[LIB_NAME];
@@ -1742,6 +1761,8 @@ static void launch_on_run(app *a)
 		snprintf(it.body, sizeof it.body, "%s",
 		         ds_fresh ? T(S_POPUP_DSLANG_BODY) : core_fresh ? T(S_POPUP_CORESTATE_BODY) :
 		         bios_fresh ? T(S_POPUP_BIOS_BODY) : T(S_POPUP_SAVECHANGED_BODY));
+		it.art = ds_fresh || core_fresh || bios_fresh ? TOASTART_CASSETTE : TOASTART_FLOPPY;
+		it.tone = ds_fresh || core_fresh || bios_fresh ? TOAST_PLAIN : TOAST_WARNING;
 		nq_push(&g_nq, &it);
 	}
 	if (active[0] || (chv_count() > 0 && !first_play)) {
@@ -1817,6 +1838,11 @@ static void launch_on_run(app *a)
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
 			int r;
+
+			/* This try is on OpenGL ES, to be sure of it; the next start
+			 * is on Vulkan again, as the file was at fault */
+			if (vk_by_file) vkstart_forget(s->tag, romfile);
+			vk_by_file = false;
 
 			/* What px2-open's status says from here to the wait's end */
 			memset(&g_ctl_game, 0, sizeof g_ctl_game);
@@ -1975,9 +2001,19 @@ static void launch_on_run(app *a)
 			resident = (r == RES_EXIT);
 			died = plat_resident_crashed() || (r == RES_DEAD && (plat_resident_started() ||
 			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
-			start_failed = (died || r == RES_DEAD) && !plat_resident_started() &&
+			/* Its core crashed as it started on Vulkan, which can be after
+			 * RUNNING, in its first frame: no more a game played than one
+			 * that never ran, so it is tried again, on OpenGL ES now */
+			bool vk_crashed = plat_resident_vulkan_crashed();
+			if (vk_crashed) {
+				vkstart_note(s->tag, romfile, ZYPEROS_VERSION);
+				fprintf(stderr, "launch: %s crashed as it started on Vulkan; OpenGL ES from now on\n",
+				        romfile);
+			}
+			start_failed = (died || r == RES_DEAD) && (vk_crashed || !plat_resident_started()) &&
 			               !plat_resident_stop_asked() && !plat_run_power_pressed() && !plat_terminating();
-			by_itself = died && plat_resident_started() && !plat_resident_stop_asked();
+			by_itself = died && !start_failed && plat_resident_started() && !plat_resident_stop_asked();
+			if (vk_crashed) resident = false;
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(died);
@@ -2064,6 +2100,7 @@ static void launch_on_run(app *a)
 				}
 				if (files == FILES_REPAIRED) {
 					tries = 0;
+					vk_by_file = vk_crashed;
 				} else if (files == FILES_DAMAGED) {
 					start_failed = false;
 				} else if (load_error && startfail_message(&se, core_msg, sizeof core_msg)) {
@@ -2088,6 +2125,7 @@ static void launch_on_run(app *a)
 			}
 		} else {
 			fprintf(stderr, "resident emulator did not take the game\n");
+			no_diatom = tries > 0;   /* nor the new one: said at the shelf */
 		}
 	}
 	if (files == FILES_DAMAGED) {
@@ -2192,7 +2230,9 @@ static void launch_on_run(app *a)
 	} else {
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
-		if (srm_lost_take()) ds_pop_say(UI_GLYPH_CARD, T(S_POPUP_SRM_FAILED_HEAD), plat_now_ms());
+		if (srm_lost_take())
+			hometoast_show(&(notice){ .head = T(S_POPUP_SRM_FAILED_HEAD), .body = T(S_POPUP_SRM_FAILED_BODY),
+			                          .art = TOASTART_CARD, .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
 	}
 	/* Its shots on the Screenshots shelf, the first one making it
 	 * (DESIGN.md 11.68): read again only after a game that took one */

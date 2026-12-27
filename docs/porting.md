@@ -222,7 +222,10 @@ can carry the armhf libraries PortMaster's 32-bit ports need, as the
 RK3326 images do: `zyperos/ports-lib32.config` among the flavor's
 `FRAGMENTS` and `lib/ld-linux-armhf.so.3` in its `IMAGE_NEEDS`.
 `configs/lib32_defconfig` builds them (`make -C plastron lib32` alone), and
-`board/zyperos/ports-libs-armhf.txt` lists them.
+`board/zyperos/ports-libs-armhf.txt` lists them. A port may bring an old C++
+library, which then holds for everything in its process, so the image's
+graphics driver must not need the system's: plastron's Mesa has its own
+inside, and `scripts/ports-own-cxx.py` holds each built image to it.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
@@ -695,6 +698,19 @@ say how each was found):
     respawn line, with the same `-n FILE:OFFSET` if it keeps a note. A note
     under `/sys` needs the line after `mount -a`. Nothing else in the
     image's `etc/` writes `/dev/watchdog`;
+  - `BR2_PACKAGE_HWDOG_POWER_MS` in its Buildroot config, or the same
+    `-p MS` on both lines of an inittab of its own: POWER held that long
+    writes the card, makes it read-only and turns the handheld off, for a
+    game that froze while the system runs. It must come at least 2 s before
+    the power chip cuts the power itself, a time its datasheet has and a
+    register sets, so read the register on a unit first: the RK817 6 s
+    (0xF7, bits 5:4), so 4000; the TrimUI handhelds' chip 10 s (the device
+    tree's `pmu_powkey_off_time`), so 6000. Without it POWER held is the
+    chip's cut alone;
+  - with it, `BR2_PACKAGE_HWDOG_POWER_LATE_MS`, or `-p MS:LATE`: the same
+    hold while a power-off is under way (`/run/zyperos-ending`), so a game
+    that saves slowly is not cut short. From 1 s to 0.5 s before the chip's
+    cut: 5500 for the RK817, 9500 for the TrimUI handhelds;
   - a kernel with `CONFIG_WATCHDOG` and the SoC's driver built in
     (`SUNXI_WATCHDOG` for the A133 and the H700, `AW_WATCHDOG` for the A523,
     `DW_WATCHDOG` for the RK3326), and no `CONFIG_WATCHDOG_NOWAYOUT`, so a
@@ -1035,6 +1051,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Link Cable over one USB-C cable.** Add the profile's `link_cable`; `usbrole` in its image, and its board's `etc/default/usbrole`. Check: `make check-link`, `make check-usbrole`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
 - **Sync.** Add `BR2_PACKAGE_SYNCTHING=y` in its image's defconfig. Check: `make check-sync`. Say it in [the guide](guide.md#sync).
 - **Private Network with Meshnet.** Add `BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel. Check: `make check-mesh`, `make check-mesh-page`.
+- **Private Network with Tailscale.** Add `BR2_PACKAGE_ZYPER_TAILSCALE=y` in its image's defconfig, and `CONFIG_TUN` in its kernel. Check: `make check-mesh`, `make check-mesh-walk`.
 - **USB Wi-Fi adapter turned off with the handheld.** Add the kernel's patch, where its Wi-Fi is a USB adapter.
 - **Flash Drive.** Add `usbdrive` in its image, with its board's facts where its port is a host by default (`USBDRIVE_FACTS`), and `HAS_USBDRIVE=1` in `sd/<id>/device.sh`. Check: `make check-usbdrive`, `make check-usbhold`. Say it in [the guide](guide.md#plugging-into-a-computer).
 - **A phone's internet over USB.** Add `CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its platform layer (`src/device/usbhost.c`). Check: `make check-usbrole`. Say it in [the guide](guide.md#plugging-something-in).
@@ -1053,6 +1070,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Screen Colors and Night Mode.** Add the profile's `screen_colors`; `plat_screen_colors` in its platform layer. Check: `make check-panelgamma` (or `check-panelgamma-sunxi`), `make check-ingame-colors`. Say it in [the guide](guide.md#screen-colors-and-night-mode).
 - **GPU shaders.** Add the profile's `gpu_shaders`; its row in `tools/gpu-upright-check.py`'s `PORTS`. Check: `make check-gpu-upright`. Say it in [the guide](guide.md#shaders).
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
+- **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
@@ -1083,6 +1101,14 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **System Update.** Add `DEV_HELPER_UPDATE` in its build; at its first release, `res/update/min-system-<id>`. Check: `make check-sysupdate`, `make check-update`. Say it in [the guide](guide.md#system-update).
 - **GPIO page.** Add `src/device/<id>_gpio.h`, read from its device tree line by line; the profile's `gpio` and `n_gpio`. Check: `make check-devtools`, `make check-devtools-shots`.
 - **The USB port's 5 V.** Add the profile's `usb_5v`, its tree's `regulator-name`. Check: `make check-devtools`.
+- **Chip.** Add `SOC` in its image's flavor.
+- **Memory.** Add a log pack from a unit (Download logs), and its line in `config/handheld-facts`.
+- **Kernel.** Add its kernel's version in its defconfig.
+- **GPU.** Add a log pack from a unit, and its line in `config/handheld-facts`.
+- **GPU driver.** Add a GPU driver's package in its defconfig, and its line in `GPU_DRIVERS` (tools/feature-matrix.py).
+- **OpenGL ES.** Add a log pack from a unit, and its line in `config/handheld-facts`.
+- **Desktop OpenGL in the driver.** Add a Mesa driver for its GPU.
+- **Vulkan.** Add a Vulkan driver for its GPU in its image, with the loader and its file.
 - **Its 3D model.** Add `design/handhelds/models/<id>.glb` and `tools/build-<id>-model.py` (step 5). Check: `make check-port-complete`.
 - **Its 3D drawing (menu and tutorial).** Add `src/device/<id>_model.c`, its art in `src/tourdevice.c`, its rows in `tools/model-check.c` and `tools/tour-shot-check.py` (step 5). Check: `make check-model`, `make check-tour-shots`, `make check-controls-shots`.
 - **Its poster and thumb.** Add `design/handhelds/models/<id>-poster.webp` and `<id>-thumb.png`, from its model's script. Check: `make check-port-complete`.

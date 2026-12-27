@@ -48,6 +48,20 @@ static const char *const PIXEL_THINGS_HANDHELD[] = {
 	"WwwwwwwwwwwwwwwW",
 };
 
+/* things/key: 16 x 8 cells */
+#define PIXEL_THINGS_KEY_W 16
+#define PIXEL_THINGS_KEY_H 8
+static const char *const PIXEL_THINGS_KEY[] = {
+	"...yyyy.........",
+	"..yyyyyy........",
+	".yyy..yyy.......",
+	".yy....yyyyyyyyy",
+	".yy....yyyyyyyyy",
+	".yyy..yyy..yy.yy",
+	"..yyyyyy...yy.yy",
+	"...YYYY....YY.YY",
+};
+
 /* things/laptop: 30 x 19 cells */
 #define PIXEL_THINGS_LAPTOP_W 30
 #define PIXEL_THINGS_LAPTOP_H 19

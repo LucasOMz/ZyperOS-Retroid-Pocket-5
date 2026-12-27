@@ -134,7 +134,7 @@ export async function postRequest(env, p, f) {
   const board = pickBoard(f, hh);
   const vs = await versions(env);
   const ver = String(f.get("found_on") || "");
-  if (kind === "bug" && !vs.includes(ver) && !TEST_VERSION.test(ver) && ver !== "I don't know") return { error: tr("Pick the version (MENU > About ZyperOS shows it), or I don't know."), status: 400 };
+  if (kind === "bug" && !vs.includes(ver) && !TEST_VERSION.test(ver) && ver !== "I don't know") return { error: tr("Pick the version (MENU > System > About ZyperOS shows it; 1.1.2: MENU > About ZyperOS), or I don't know."), status: 400 };
   const found = kind === "bug" && (vs.includes(ver) || TEST_VERSION.test(ver)) ? ver : null;
   const restart = kind === "bug" ? cleanRestart(f.get("restart")) : null;
   const installed = kind === "bug" && INSTALLS.includes(String(f.get("installed"))) ? String(f.get("installed")) : null;
