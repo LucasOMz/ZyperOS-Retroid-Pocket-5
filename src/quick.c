@@ -81,7 +81,7 @@ static void made_state(const quick_tile *t, quick_state *st)
 
 	if (t->id == QUICK_WIFI && g_made->wifi >= 0) {
 		st->phase = QUICK_ON;
-		st->mark_step = g_made->wifi > 0 ? g_made->wifi : 3;
+		st->mark_step = g_made->wifi > 0 ? g_made->wifi : 0;
 		st->line = g_made->wifi > 0 ? NULL : T(S_QUICKRADIO_NOT_CONNECTED);
 		if (g_made->wifi > 0) name = g_made->net;
 	} else if (t->id == QUICK_BLUETOOTH && g_made->bt) {

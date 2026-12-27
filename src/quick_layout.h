@@ -78,7 +78,7 @@ quick_id quick_id_parse(const char *word);
 #define QUICK_SMALL_PAD  (2 * DS_QUICK_SMALL_PAD)                   /* a small tile's two sides around its name */
 #define QUICK_WIDE_PAD   (DS_QUICK_WIDE_TEXT + DS_QUICK_WIDE_PAD)   /* a wide tile's mark and its sides, beside the name */
 #define QUICK_GAUGE_W    (DS_QUICK_SWITCH_W + DS_QUICK_SMALL_PAD)   /* a switch or a meter beside a wide tile's name */
-#define QUICK_SMALL_SAY  (3 * DS_QUICK_SMALL_PAD + DS_QUICK_BARE)   /* a small tile's mark and sides, beside its value's word */
+#define QUICK_SMALL_SAY  (3 * DS_QUICK_SMALL_PAD + DS_QUICK_ART_MID + DS_QUICK_ART / 2)   /* a small tile's drawing and sides, beside its value's word */
 #define QUICK_PAGES_MAX    4
 
 typedef enum {

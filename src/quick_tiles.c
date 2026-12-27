@@ -304,7 +304,7 @@ static void lock_after(app *a, quick_where where)
 }
 
 const quick_tile quick_tile_lock = {
-	.id = QUICK_LOCK, .kind = QUICK_KIND_ACTION, .name = S_SYSMENU_MP4_LOCK, .mark = "lock",
+	.id = QUICK_LOCK, .kind = QUICK_KIND_ACTION, .name = S_SYSMENU_MP4_LOCK, .mark = "padlock",
 	.has = not_over_port, .state = no_state, .press = lock_press, .after = lock_after,
 };
 
@@ -391,7 +391,7 @@ static quick_result auto_off_press(app *a, quick_where where)
 }
 
 const quick_tile quick_tile_auto_off = {
-	.id = QUICK_AUTO_OFF, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_AUTO_OFF, .mark = "auto-off",
+	.id = QUICK_AUTO_OFF, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_AUTO_OFF, .mark = "clock",
 	.filler = true,
 	.says_w = auto_off_says,
 	.has = always, .state = auto_off_state, .press = auto_off_press,

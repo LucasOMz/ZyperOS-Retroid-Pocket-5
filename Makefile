@@ -2619,6 +2619,14 @@ build-native/pathat-check: tools/pathat-check.c src/pathat.c src/pathat.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $(MEDIA_SAN) \
 	      -o $@ tools/pathat-check.c src/pathat.c
 
+check-quickart: build-native/quickart-check
+	@./build-native/quickart-check
+
+build-native/quickart-check: tools/quickart-check.c src/quickart.c src/quickart.h src/quickart_rows.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g $(MEDIA_SAN) -Isrc \
+	      -o $@ tools/quickart-check.c src/quickart.c -lm
+
 check-usbpower: build-native/usbpower-check
 	@./build-native/usbpower-check
 
@@ -2908,6 +2916,8 @@ check-design:
 		{ echo "check-design: src/clockrules.h is not what design/pixel/clock-scenes.txt makes now; run make design" >&2; exit 1; }
 	@python3 design/tools/genclockfriend.py | cmp -s - src/clockfriend.h || \
 		{ echo "check-design: src/clockfriend.h is not what design/tools/shurasteydef.py makes now; run make design" >&2; exit 1; }
+	@$(QUICKART_MAKE) | cmp -s - src/quickart_rows.h || \
+		{ echo "check-design: src/quickart_rows.h is not what design/pixel/ makes now; run make design" >&2; exit 1; }
 
 # The ZyperOS Board (portal/), its Worker's tests in workerd. It needs Node 22
 # or newer and portal/node_modules (cd portal && npm install); without them it
@@ -3150,6 +3160,15 @@ PIXELART_C := things/album-favorites things/album-pictures things/album-deleted 
               things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
               things/handheld things/laptop things/phone things/server things/key things/arrow things/tv
 
+# Quick Settings' color drawings (src/quickart.c)
+QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
+              transfer ssh appearance clock cable charge globe stick \
+              record network share-screen share-games colors saver pad \
+              switch-on switch-on-cursor switch-off switch-off-dark \
+              sun-0 sun-1 sun-2 sun-3 sun-4 sun-5 sun-boost \
+              speaker-0 speaker-1 speaker-2 speaker-3 speaker-4 speaker-5 speaker-6 speaker-7 speaker-off speaker-boost)
+QUICKART_MAKE = python3 design/tools/pixelart.py c --guard ZYPEROS_QUICKART_ROWS_H $(QUICKART_C)
+
 design:
 	python3 design/tools/designdef.py
 	python3 -B design/tools/pixelart.py launcher $(PIXELART_C)
@@ -3157,6 +3176,7 @@ design:
 	python3 -B design/tools/pixelart.py clock > src/clockart.h
 	python3 -B design/tools/pixelart.py clock-rules > src/clockrules.h
 	python3 -B design/tools/genclockfriend.py > src/clockfriend.h
+	$(QUICKART_MAKE) > src/quickart_rows.h
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py
 

@@ -839,15 +839,15 @@ its own says why beside it.
 | **quick-small-pad** | 20 | a small tile's sides |
 | **quick-small-top** | 16 | a small tile's mark from its top, and its name from its foot |
 | **quick-wide-pad** | 24 | a wide tile's sides |
-| **quick-wide-text** | 120 | a wide tile's name from its left: past the square and a gap |
-| **quick-square** | 72 | the square a switch's mark stands in |
-| **quick-square-r** | 16 | that square's corners |
-| **quick-switch-w** | 56 | a switch's small switch at its tile's top right |
-| **quick-switch-h** | 32 | its height; the knob is 18 and stands 7 in from its edge |
+| **quick-wide-text** | 120 | a wide tile's name from its left: past the drawing and a gap |
+| **quick-art** | 88 | a color drawing's box: 20 cells of 4 units, or the most whole pixels that fit |
+| **quick-art-mid** | 36 | that drawing's middle from its tile's side, and from a small tile's top, past the padding |
+| **quick-switch-w** | 66 | the room of a switch at its tile's top right: 15 cells of the drawings' size, 60 units, and 66 on a 720 x 720 panel |
+| **quick-switch-h** | 36 | its height, 9 cells |
+| **quick-switch-top** | 20 | a wide tile's switch from its top |
 | **quick-meter-w** | 14 | a step of Rumble's meter, 4 apart |
 | **quick-meter-h** | 16 | that step's height |
 | **quick-mark-gap** | 20 | a level's mark to its first step, as the keys' pill has it |
-| **quick-bare** | 48 | a bare mark's box: 16 cells of 3 units |
 | **quick-line** | 40 | a line of a tile's name (meta) |
 | **quick-tape-w** | 128 | the song's tape stands in the middle of this box |
 | **quick-tape-h** | 96 | that box's height |
@@ -17237,27 +17237,43 @@ the sheet's sides **quick-margin**:
 | Form | Size | What is in it |
 |---|---|---|
 | The song | a wide tile | MP4's small tape in the style of Now Playing's Cassette, its reels turning at the song's time; the title (game-title) and the artist (meta, **text-soft**); a rail of the played share; at its right **Y**, then the mark of what Y does (play or pause). **A** opens MP4, **Y** plays and pauses from every tile. With no song: "MP4" alone. Over a paused game too; not over a port, and not on a card with nothing to play. |
-| A wide tile | **quick-wide-w** at least | the mark in its square, the name (on two lines where one is too short), the state's line under it (meta, **text-soft**; a failure in **warning**; a switch with no line of its own says On or Off in MENU's words), and a switch's small switch at the top right |
+| A wide tile | **quick-wide-w** at least | the drawing, the name (on two lines where one is too short), the state's line under it (meta, **text-soft**; a failure in **warning**; a switch with no line of its own says On or Off in MENU's words), and a switch's small switch at the top right |
 | A level | the page's width x **quick-pill-h** | Brightness and Volume as the keys' pill (11.6): the mark, one segment a step, no word and no number. Left and Right change the level at once; a held direction repeats and plays *edge* once at the end. Right is the level's own key past the top too: held a second there, or pressed three times, it opens the boost (11.6), where the key would. In its tile the steps draw in to make the room the pill grows for: the charging cell comes out of the tile's end first, then the boost's cells at the same heights and times, with the mark in **text-dim** before them; a press under the top gives the steps their room back in **exit**. The cells keep **warning**; under the cursor each stands in a frame of **on-accent**, thin (28%) while it is empty, so it reads on every accent. There is no flash of the rim and no push of the end: a press on a full boost plays *edge*. With the boost closed, and on a handheld or a screen with none, the tile is the level alone. |
 | A small tile | **quick-tile-w** at least x **quick-tile-h** | the mark at the top left; at the top right a switch's small switch, Rumble's meter (a step a level, **quick-meter-w** x **quick-meter-h**), or a value's word (meta, **text-soft**); the name at the foot |
 
-**The mark's square says what a tile is.** A mark in a square
-(**quick-square**, corners of 16) is on or off: the square solid in the
-**accent** with the mark in **on-accent** is on, a hollow square with a dim
-mark is off. A switch says it a second time with its small switch (56 x 32;
-on, a solid ground with the knob a disc at the right; off, an outline of 2
-with the knob a ring at the left; the knob 18 across and 7 from the edge),
-and Rumble with its meter. A value with no off (Appearance, Auto
-Off), a level and an action (Lock Screen, Power Off) have a bare mark. Every mark is a sprite of `design/pixel/marks`, 16
-cells of 3 units, one color. The launcher draws on its canvas and the panel
-shows that at its own size, so a cell is 3 pixels on a 1024 x 768 panel and
-1.875 on a 640 x 480 one, as every pixel drawing of the launcher is there
-today. A switch at work (Wi-Fi turning on) steps its mark every 400 ms; a
+**The drawing says what a tile is, and its color that it is on.** Every tile
+has a full-color drawing of `design/pixel/color` (src/quickart.h) with no
+square round it: 20 cells of 4 units in a box of **quick-art**, its middle
+**quick-art-mid** past the tile's padding. A cell is whole pixels of the
+panel: 4 on a 1024 x 768 one, 3 on 720 pixels, and 2 on a 640 x 480 one, where
+3 would leave the box. **Gray is off**: the same drawing in grays, computed
+(light = 0.3 r + 0.59 g + 0.11 b, then 86 + 0.58 of it, the blue at 0.97), for a
+switch that is not on and for Rumble with no level. A switch says it a second
+time with its small switch, a slide switch of 15 x 9 cells of the drawings'
+size: the key at the right of its slot for on and at the left for off, so it
+reads without its color. The key stands a cell above and below the slot, and the
+tile shows there. It has its final colors in four drawings (`switch-*`), and a
+press changes it at once. Rumble says it with its meter. What has no off
+(Appearance, Auto Off, File Transfer, Lock Screen, Power Off) keeps
+its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
+turn cream and its outline stays.
+
+**A drawing has the steps of its level.** Wi-Fi has four: the dot alone while it
+is on and on no network, then one, two and three arcs, the arcs out of reach in
+gray. A level's mark is 16 cells of 3 units: the sun has six steps and the
+speaker eight, the first only at 0 and the last only at the top, the others in
+equal parts between them; the speaker is crossed out while the side switch
+mutes, and both have a drawing of their own past the top. The speaker's waves are
+in **accent-ink**, under the cursor in cream as every lime part. The keys' pill over
+a game (11.6) keeps its one-color marks, and so do the song's play and pause.
+*(My picks, 2026-12-26: the large drawings with no tile round them, gray for
+off, and the finer steps.)*
+
+A switch at work (Wi-Fi turning on) steps its mark every 400 ms; a
 press on it plays *deny* and the cursor stays free.
 
-**The cursor** is the tile filled with the **accent**, its words and mark in
-**on-accent**; a switch under it keeps solid for on and hollow for off, in
-the two colors swapped. It glides in **quick**; a press dips the tile in
+**The cursor** is the tile filled with the **accent**, its words in
+**on-accent**; a switch under it has its own drawing. It glides in **quick**; a press dips the tile in
 **press**. The d-pad moves by place (a row's neighbor, the nearest tile above
 and below); at a page's side it goes on to the next page's nearest tile.
 

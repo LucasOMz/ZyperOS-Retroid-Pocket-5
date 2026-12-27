@@ -33,7 +33,7 @@ SRC = os.path.join(ROOT, "src")
 BASE = os.path.join(ROOT, "tools", "layout-ratchet.txt")
 
 # Generated, or the engine itself: never typed by a screen
-SKIP = {"design.h", "clockart.h", "ds/layout.h", "ds/flex.c", "ds/flex.h", "hudglyphs.h", "pixelart.h", "siteicons.h", "toastart_pixels.h", "i18n_tables.c", "i18n_ids.h"}
+SKIP = {"design.h", "clockart.h", "ds/layout.h", "ds/flex.c", "ds/flex.h", "hudglyphs.h", "pixelart.h", "quickart_rows.h", "siteicons.h", "toastart_pixels.h", "i18n_tables.c", "i18n_ids.h"}
 # (a *_marks.h is design/pixel's sprites as design/tools/pixelart.py writes them)
 SKIP_RE = re.compile(r"(_data\.h|_glyphs?\.h|_marks\.h|^i18n_)")
 # Drawings: their numbers are the shape of a picture (a handheld in

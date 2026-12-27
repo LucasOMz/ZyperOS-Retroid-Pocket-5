@@ -117,7 +117,10 @@ static void wifi_tile_state(app *a, quick_where where, quick_state *out)
 		out->phase = QUICK_OFF;
 		out->line = T(S_MENU_OFF_TITLE);
 		break;
-	case WIFI_IDLE:       out->line = T(S_QUICKRADIO_NOT_CONNECTED); break;
+	case WIFI_IDLE:
+		out->mark_step = 0;
+		out->line = T(S_QUICKRADIO_NOT_CONNECTED);
+		break;
 	case WIFI_CONNECTING: out->line = T(S_SYSMENU_WIFI_CONNECTING); break;
 	case WIFI_CONNECTED:
 		quick_line_who(out, w->ssid);

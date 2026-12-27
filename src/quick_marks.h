@@ -22,294 +22,55 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'Y', 0xA87C0E},
 	{'X', -1},
 	{'x', -2},
+	{'o', 0xE8772E},
+	{'O', 0xB4541C},
+	{'r', 0xE2423A},
+	{'R', 0xA82C2A},
+	{'u', 0x4C8EE0},
+	{'U', 0x2F5FA8},
+	{'n', 0x8A5A3A},
+	{'N', 0x5E3B26},
+	{'0', 0x8F8D84},
+	{'1', 0xC9C7BC},
+	{'2', 0x3A3D40},
+	{'3', 0xDCFF7A},
+	{'4', 0x8FB82A},
+	{'5', 0xF2D27A},
+	{'6', 0xD9A63E},
+	{'7', 0x3F5212},
+	{'8', 0x5F8A12},
+	{'9', 0x7A5208},
+	{'A', 0xC9891C},
+	{'C', 0xFFF1A8},
+	{'D', 0xF2C43C},
+	{'E', 0x3A2E08},
+	{'F', 0xE2FF8A},
+	{'G', 0x4A1D14},
+	{'H', 0xE0523C},
+	{'I', 0xFF9A82},
+	{'J', 0xA83222},
+	{'K', 0xA0643C},
+	{'M', 0x7A4A2C},
+	{'P', 0x26330A},
+	{'Q', 0xD8432C},
+	{'S', 0xFFFFFF},
+	{'T', 0x5A3D05},
+	{'V', 0x142A52},
+	{'Z', 0x8CC0FF},
+	{'a', 0x3F86EA},
+	{'c', 0x2458A8},
+	{'e', 0xF08A2C},
+	{'f', 0x4A3205},
+	{'h', 0x26220F},
+	{'i', 0x2B3560},
+	{'j', 0x46549A},
+	{'m', 0x8A5A06},
+	{'q', 0xD9A878},
+	{'v', 0xF0CDA4},
+	{'z', 0x4A6D0E},
+	{'+', 0x6F6D66},
 };
 #endif
-
-/* marks/wifi-1: 16 x 16 cells */
-#define PIXEL_MARKS_WIFI_1_W 16
-#define PIXEL_MARKS_WIFI_1_H 16
-static const char *const PIXEL_MARKS_WIFI_1[] = {
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	"......XXXX......",
-	".....XXXXXX.....",
-	"....XX....XX....",
-	"................",
-	".......XX.......",
-	".......XX.......",
-	"................",
-};
-
-/* marks/wifi-2: 16 x 16 cells */
-#define PIXEL_MARKS_WIFI_2_W 16
-#define PIXEL_MARKS_WIFI_2_H 16
-static const char *const PIXEL_MARKS_WIFI_2[] = {
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	".....XXXXXX.....",
-	"...XXXXXXXXXX...",
-	"..XXX......XXX..",
-	"................",
-	"......XXXX......",
-	".....XXXXXX.....",
-	"....XX....XX....",
-	"................",
-	".......XX.......",
-	".......XX.......",
-	"................",
-};
-
-/* marks/wifi-3: 16 x 16 cells */
-#define PIXEL_MARKS_WIFI_3_W 16
-#define PIXEL_MARKS_WIFI_3_H 16
-static const char *const PIXEL_MARKS_WIFI_3[] = {
-	"................",
-	"....XXXXXXXX....",
-	"..XXXXXXXXXXXX..",
-	".XXX........XXX.",
-	"XX............XX",
-	".....XXXXXX.....",
-	"...XXXXXXXXXX...",
-	"..XXX......XXX..",
-	"................",
-	"......XXXX......",
-	".....XXXXXX.....",
-	"....XX....XX....",
-	"................",
-	".......XX.......",
-	".......XX.......",
-	"................",
-};
-
-/* marks/bluetooth: 16 x 16 cells */
-#define PIXEL_MARKS_BLUETOOTH_W 16
-#define PIXEL_MARKS_BLUETOOTH_H 16
-static const char *const PIXEL_MARKS_BLUETOOTH[] = {
-	".......XX.......",
-	".......XXX......",
-	".......XXXX.....",
-	"..XX...XX.XX....",
-	"..XXX..XX..XX...",
-	"...XXX.XX.XX....",
-	"....XXXXXXX.....",
-	".....XXXXX......",
-	".....XXXXX......",
-	"....XXXXXXX.....",
-	"...XXX.XX.XX....",
-	"..XXX..XX..XX...",
-	"..XX...XX.XX....",
-	".......XXXX.....",
-	".......XXX......",
-	".......XX.......",
-};
-
-/* marks/night: 16 x 16 cells */
-#define PIXEL_MARKS_NIGHT_W 16
-#define PIXEL_MARKS_NIGHT_H 16
-static const char *const PIXEL_MARKS_NIGHT[] = {
-	"................",
-	"......XXXXX.....",
-	"....XXXXXX...X..",
-	"...XXXXXX...XXX.",
-	"..XXXXXX.....X..",
-	"..XXXXX.........",
-	".XXXXXX.........",
-	".XXXXXX.........",
-	".XXXXXX.........",
-	".XXXXXXX......X.",
-	"..XXXXXXX....XX.",
-	"..XXXXXXXXXXXXX.",
-	"...XXXXXXXXXXX..",
-	"....XXXXXXXXX...",
-	"......XXXXX.....",
-	"................",
-};
-
-/* marks/rumble: 16 x 16 cells */
-#define PIXEL_MARKS_RUMBLE_W 16
-#define PIXEL_MARKS_RUMBLE_H 16
-static const char *const PIXEL_MARKS_RUMBLE[] = {
-	"................",
-	"................",
-	"................",
-	".x.XXXX..XXXX.x.",
-	"x.XXXXXXXXXXXX.x",
-	"x.XX.XXXXXX.XX.x",
-	"x.X...XXXX.X.X.x",
-	"x.XX.XXXXXX.XX.x",
-	"x.XXXXXXXXXXXX.x",
-	"x.XXXXX..XXXXX.x",
-	"x.XXXX....XXXX.x",
-	".x.XX......XX.x.",
-	"................",
-	"................",
-	"................",
-	"................",
-};
-
-/* marks/lights: 16 x 16 cells */
-#define PIXEL_MARKS_LIGHTS_W 16
-#define PIXEL_MARKS_LIGHTS_H 16
-static const char *const PIXEL_MARKS_LIGHTS[] = {
-	"................",
-	".....XXXXXX.....",
-	"....XXXXXXXX....",
-	"...XXX.XXXXXX...",
-	"...XX.XXXXXXX...",
-	"...XX.XXXXXXX...",
-	"...XXXXXXXXXX...",
-	"...XXXXXXXXXX...",
-	"....XXXXXXXX....",
-	"....XXXXXXXX....",
-	".....XXXXXX.....",
-	".....XXXXXX.....",
-	".....xxxxxx.....",
-	".....XXXXXX.....",
-	"......XXXX......",
-	"................",
-};
-
-/* marks/lock: 16 x 16 cells */
-#define PIXEL_MARKS_LOCK_W 16
-#define PIXEL_MARKS_LOCK_H 16
-static const char *const PIXEL_MARKS_LOCK[] = {
-	"................",
-	".....XXXXXX.....",
-	"....XXXXXXXX....",
-	"....XX....XX....",
-	"....XX....XX....",
-	"....XX....XX....",
-	"..XXXXXXXXXXXX..",
-	"..XXXXXXXXXXXX..",
-	"..XXXXX..XXXXX..",
-	"..XXXXX..XXXXX..",
-	"..XXXXX..XXXXX..",
-	"..XXXXXXXXXXXX..",
-	"..XXXXXXXXXXXX..",
-	"..xxxxxxxxxxxx..",
-	"................",
-	"................",
-};
-
-/* marks/power: 16 x 16 cells */
-#define PIXEL_MARKS_POWER_W 16
-#define PIXEL_MARKS_POWER_H 16
-static const char *const PIXEL_MARKS_POWER[] = {
-	"................",
-	".......XX.......",
-	".......XX.......",
-	"...XX..XX..XX...",
-	"..XXX..XX..XXX..",
-	".XXX...XX...XXX.",
-	".XX....XX....XX.",
-	".XX....XX....XX.",
-	".XX..........XX.",
-	".XX..........XX.",
-	".XXX........XXX.",
-	"..XXX......XXX..",
-	"...XXXXXXXXXX...",
-	"....XXXXXXXX....",
-	"................",
-	"................",
-};
-
-/* marks/transfer: 16 x 16 cells */
-#define PIXEL_MARKS_TRANSFER_W 16
-#define PIXEL_MARKS_TRANSFER_H 16
-static const char *const PIXEL_MARKS_TRANSFER[] = {
-	"................",
-	".XXXXXX.........",
-	".XXXXXXXX.......",
-	".XXXXXXXXXXXXXX.",
-	".XX..........XX.",
-	".XX....XX....XX.",
-	".XX...XXXX...XX.",
-	".XX..XXXXXX..XX.",
-	".XX....XX....XX.",
-	".XX....XX....XX.",
-	".XX....XX....XX.",
-	".XX..........XX.",
-	".XXXXXXXXXXXXXX.",
-	".xxxxxxxxxxxxxx.",
-	"................",
-	"................",
-};
-
-/* marks/ssh: 16 x 16 cells */
-#define PIXEL_MARKS_SSH_W 16
-#define PIXEL_MARKS_SSH_H 16
-static const char *const PIXEL_MARKS_SSH[] = {
-	"................",
-	"................",
-	"XXXXXXXXXXXXXXXX",
-	"XXXXXXXXXXXXXXXX",
-	"XX............XX",
-	"XX.XX.........XX",
-	"XX..XX........XX",
-	"XX...XX.......XX",
-	"XX..XX........XX",
-	"XX.XX...XXXX..XX",
-	"XX............XX",
-	"XX............XX",
-	"XXXXXXXXXXXXXXXX",
-	"xxxxxxxxxxxxxxxx",
-	"................",
-	"................",
-};
-
-/* marks/appearance: 16 x 16 cells */
-#define PIXEL_MARKS_APPEARANCE_W 16
-#define PIXEL_MARKS_APPEARANCE_H 16
-static const char *const PIXEL_MARKS_APPEARANCE[] = {
-	"................",
-	".....XXXXXX.....",
-	"...XXXXXXXXXX...",
-	"..XX....XXXXXX..",
-	"..XX....XXXXXX..",
-	".XX.....XXXXXXX.",
-	".XX.....XXXXXXX.",
-	".XX.....XXXXXXX.",
-	".XX.....XXXXXXX.",
-	".XX.....XXXXXXX.",
-	".XX.....XXXXXXX.",
-	"..XX....XXXXXX..",
-	"..XX....XXXXXX..",
-	"...XXXXXXXXXX...",
-	".....XXXXXX.....",
-	"................",
-};
-
-/* marks/auto-off: 16 x 16 cells */
-#define PIXEL_MARKS_AUTO_OFF_W 16
-#define PIXEL_MARKS_AUTO_OFF_H 16
-static const char *const PIXEL_MARKS_AUTO_OFF[] = {
-	"................",
-	".....XXXXXX.....",
-	"...XXXXXXXXXX...",
-	"..XXX......XXX..",
-	"..XX...XX...XX..",
-	".XX....XX....XX.",
-	".XX....XX....XX.",
-	".XX....XX....XX.",
-	".XX....XXXX..XX.",
-	".XX....XXXX..XX.",
-	".XX..........XX.",
-	"..XX........XX..",
-	"..XXX......XXX..",
-	"...XXXXXXXXXX...",
-	".....XXXXXX.....",
-	"................",
-};
 
 /* marks/play: 16 x 16 cells */
 #define PIXEL_MARKS_PLAY_W 16

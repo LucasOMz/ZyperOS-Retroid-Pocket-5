@@ -12,9 +12,9 @@
  * copied again would be blended twice and stand thin; drawn onto its own
  * ground it is blended once, and the copy is a plain one.
  *
- * The marks are sprites of design/pixel/marks, a cell a texel, copied with
- * nearest sampling at osdbar_cell's pixels a cell onto a whole pixel, as the
- * level pill draws its own. */
+ * The marks are the color drawings of design/pixel/color (src/quickart.h),
+ * on whole pixels; the song's play and pause are sprites of
+ * design/pixel/marks in the text's color, at osdbar_cell's pixels a cell. */
 #include "quick_draw.h"
 
 #include <math.h>
@@ -42,6 +42,7 @@
 #include "pixtape_small_tex.h"
 #include "platform.h"
 #include "quick_marks.h"
+#include "quickart_tex.h"
 #include "status.h"
 #include "theme.h"
 #include "topbar.h"
@@ -52,17 +53,12 @@
 #define SMALL_PAD     DS_QUICK_SMALL_PAD   /* a small tile's sides */
 #define SMALL_TOP     DS_QUICK_SMALL_TOP   /* its mark's top, and its name's foot */
 #define WIDE_PAD      DS_QUICK_WIDE_PAD    /* a wide tile's sides */
-#define WIDE_TEXT_X   DS_QUICK_WIDE_TEXT   /* a wide tile's name: past the square and a gap */
-#define SQUARE        DS_QUICK_SQUARE      /* the square a switch's mark stands in */
-#define BARE          DS_QUICK_BARE        /* a bare mark's box */
+#define WIDE_TEXT_X   DS_QUICK_WIDE_TEXT   /* a wide tile's name: past the drawing and a gap */
+#define ART           DS_QUICK_ART         /* a color drawing's box */
+#define ART_MID       DS_QUICK_ART_MID     /* its middle, past the padding */
 #define LINE_H        DS_QUICK_LINE        /* a line of the name's size */
-#define SQUARE_RING     3   /* the hollow square's line */
-#define SQUARE_R      DS_QUICK_SQUARE_R    /* its corners */
-#define SWITCH_W      DS_QUICK_SWITCH_W    /* a switch's small switch at its tile's top right */
-#define SWITCH_H      DS_QUICK_SWITCH_H
-#define SWITCH_LINE     2   /* its outline when off */
-#define SWITCH_IN       7   /* its knob from its edge: a ring when off, a disc when on */
-#define KNOB_LINE       3
+#define SWITCH_H      DS_QUICK_SWITCH_H    /* a switch's small switch */
+#define SWITCH_TOP    DS_QUICK_SWITCH_TOP  /* a wide tile's, from its top */
 #define METER_W       DS_QUICK_METER_W     /* a meter's step */
 #define METER_H       DS_QUICK_METER_H
 #define METER_GAP       4
@@ -93,19 +89,6 @@ typedef struct {
 } sprite;
 
 static const sprite SPRITES[] = {
-	{ "wifi-1", PIXEL_MARKS_WIFI_1, PIXEL_MARKS_WIFI_1_W },
-	{ "wifi-2", PIXEL_MARKS_WIFI_2, PIXEL_MARKS_WIFI_2_W },
-	{ "wifi-3", PIXEL_MARKS_WIFI_3, PIXEL_MARKS_WIFI_3_W },
-	{ "bluetooth", PIXEL_MARKS_BLUETOOTH, PIXEL_MARKS_BLUETOOTH_W },
-	{ "night", PIXEL_MARKS_NIGHT, PIXEL_MARKS_NIGHT_W },
-	{ "rumble", PIXEL_MARKS_RUMBLE, PIXEL_MARKS_RUMBLE_W },
-	{ "lights", PIXEL_MARKS_LIGHTS, PIXEL_MARKS_LIGHTS_W },
-	{ "lock", PIXEL_MARKS_LOCK, PIXEL_MARKS_LOCK_W },
-	{ "power", PIXEL_MARKS_POWER, PIXEL_MARKS_POWER_W },
-	{ "transfer", PIXEL_MARKS_TRANSFER, PIXEL_MARKS_TRANSFER_W },
-	{ "ssh", PIXEL_MARKS_SSH, PIXEL_MARKS_SSH_W },
-	{ "appearance", PIXEL_MARKS_APPEARANCE, PIXEL_MARKS_APPEARANCE_W },
-	{ "auto-off", PIXEL_MARKS_AUTO_OFF, PIXEL_MARKS_AUTO_OFF_W },
 	{ "play", PIXEL_MARKS_PLAY, PIXEL_MARKS_PLAY_W },
 	{ "pause", PIXEL_MARKS_PAUSE, PIXEL_MARKS_PAUSE_W },
 };
@@ -274,8 +257,6 @@ static int sprite_at(const char *name)
 	return -1;
 }
 
-/* The sprite of a tile's mark now: its step's where the mark has steps (a
- * busy one steps by itself), the song's by what Y would do */
 /* A busy mark that has steps: the frame draws it, over the tile's picture,
  * so a step makes no picture again */
 static bool steps_alone(const quick_tile *t, const quick_state *st)
@@ -284,20 +265,23 @@ static bool steps_alone(const quick_tile *t, const quick_state *st)
 
 	if (st->phase != QUICK_BUSY || t->kind == QUICK_KIND_SONG) return false;
 	snprintf(name, sizeof name, "%s-1", t->mark);
-	return sprite_at(name) >= 0;
+	return quickart_at(name) >= 0;
 }
 
-static int tile_sprite(const quick_tile *t, const quick_state *st)
+/* A tile's color drawing now: its step's where it has steps (a busy one
+ * steps by itself) */
+static int tile_art(const quick_tile *t, const quick_state *st)
 {
 	char name[48];
 	int step = st->mark_step, i;
 
-	if (t->kind == QUICK_KIND_SONG) return sprite_at(st->phase == QUICK_ON ? "pause" : "play");
-	if (st->phase == QUICK_BUSY) step = 1 + (int)(D.now / BUSY_STEP_MS % 3);
-	if (step < 1) step = 3;
+	if (st->phase == QUICK_BUSY) step = (int)(D.now / BUSY_STEP_MS % 4);
+	/* off, the whole drawing in gray: no strength to say */
+	if (st->phase == QUICK_OFF) step = 3;
+	step = step < 0 ? 0 : step > 3 ? 3 : step;
 	snprintf(name, sizeof name, "%s-%d", t->mark, step);
-	if ((i = sprite_at(name)) >= 0) return i;
-	return sprite_at(t->mark);
+	if ((i = quickart_at(name)) >= 0) return i;
+	return quickart_at(t->mark);
 }
 
 static SDL_Texture *sprite_tex(SDL_Renderer *r, int i)
@@ -365,8 +349,6 @@ static void pill_box(SDL_Renderer *r, float x, float y, float w, float h, SDL_Co
 
 typedef struct {
 	SDL_Color ground, name, line, mark, fail;
-	SDL_Color ring, ring_mark;      /* a switch that is off */
-	SDL_Color solid, solid_mark;    /* a switch that is on */
 	SDL_Color rail, rail_on;
 } tones;
 
@@ -380,10 +362,6 @@ static tones tones_of(bool lit)
 		t.name = t.mark = ui_col(th->on_accent, 255);
 		t.line = mix(th->accent, th->on_accent, 0.76f);
 		t.fail = t.name;
-		t.ring = mix(th->accent, th->on_accent, 0.42f);
-		t.ring_mark = mix(th->accent, th->on_accent, 0.62f);
-		t.solid = ui_col(th->on_accent, 255);
-		t.solid_mark = ui_col(th->accent, 255);
 		t.rail = mix(th->accent, th->on_accent, 0.28f);
 		t.rail_on = ui_col(th->on_accent, 255);
 	} else {
@@ -391,62 +369,35 @@ static tones tones_of(bool lit)
 		t.name = t.mark = ui_col(th->text, 255);
 		t.line = ui_col(th->text_soft, 255);
 		t.fail = ui_col(th->warning, 255);
-		t.ring = mix(th->raised, th->text_dim, 0.5f);
-		t.ring_mark = ui_col(th->text_dim, 255);
-		t.solid = ui_col(th->accent, 255);
-		t.solid_mark = ui_col(th->on_accent, 255);
 		t.rail = ui_col(th->track, 255);
 		t.rail_on = ui_col(th->accent_ink, 255);
 	}
 	return t;
 }
 
-/* Whether the tile's mark stands in a square: a switch that is set up */
 /* A value with steps of its own (Rumble's levels) shows them as a meter */
 static bool has_meter(const quick_tile *t, const quick_state *st)
 {
 	return t->kind == QUICK_KIND_VALUE && st->max > 0;
 }
 
-/* What is on or off has its mark in a square: a switch, and a value with a
- * meter, whose first step is off */
-static bool in_square(const quick_tile *t, const quick_state *st)
+/* Gray is off: a switch that is not on, nor on its way, and a value whose
+ * meter is empty. What has no off (an action, a value of words) keeps its
+ * colors. */
+static bool in_gray(const quick_tile *t, const quick_state *st)
 {
-	return (t->kind == QUICK_KIND_SWITCH || has_meter(t, st)) && st->phase != QUICK_UNSET;
-}
-
-/* A box with round corners, on whole pixels */
-static void round_box(SDL_Renderer *r, float x, float y, float w, float h, int radius, SDL_Color c)
-{
-	const SDL_Rect q = { (int)lroundf(x), (int)lroundf(y), (int)lroundf(w), (int)lroundf(h) };
-
-	if (q.w > 0 && q.h > 0) ui_round_rect(r, &q, radius, c);
+	return (t->kind == QUICK_KIND_SWITCH || has_meter(t, st)) && st->phase != QUICK_ON && st->phase != QUICK_BUSY;
 }
 
 /* What stands at a tile's top right in place of a word: a switch's small
- * switch, the knob at its right and the ground solid when on, or a meter's
- * steps. (x, y) is its right end and its middle. Its width, 0 for none. */
-static int gauge_paint(SDL_Renderer *r, const quick_tile *t, const quick_state *st, const tones *c, int x, int y)
+ * switch (src/quickart.h), or a meter's steps. (x, y) is its right end and its middle. Its width, 0 for none. */
+static int gauge_paint(SDL_Renderer *r, const quick_tile *t, const quick_state *st, const tones *c, bool lit, int x,
+                       int y)
 {
 	if (t->kind == QUICK_KIND_SWITCH && st->phase != QUICK_UNSET) {
-		const bool on = st->phase == QUICK_ON;
-		const float x0 = (float)(x - SWITCH_W), y0 = (float)(y - SWITCH_H / 2);
-		const float knob = (float)(SWITCH_H - 2 * SWITCH_IN);
+		const int art = quickart_switch(st->phase == QUICK_ON, lit, theme_index() == DS_DARK);
 
-		if (!r) return SWITCH_W;
-		if (on) {
-			round_box(r, x0, y0, SWITCH_W, SWITCH_H, SWITCH_H / 2, c->solid);
-		} else {
-			round_box(r, x0, y0, SWITCH_W, SWITCH_H, SWITCH_H / 2, c->ring_mark);
-			round_box(r, x0 + SWITCH_LINE, y0 + SWITCH_LINE, SWITCH_W - 2 * SWITCH_LINE, SWITCH_H - 2 * SWITCH_LINE,
-			          SWITCH_H / 2 - SWITCH_LINE, c->ground);
-		}
-		round_box(r, on ? (float)(x - SWITCH_IN) - knob : x0 + SWITCH_IN, y0 + SWITCH_IN, knob, knob, (int)knob / 2,
-		          on ? c->solid_mark : c->ring_mark);
-		if (!on)
-			round_box(r, x0 + SWITCH_IN + KNOB_LINE, y0 + SWITCH_IN + KNOB_LINE, knob - 2 * KNOB_LINE,
-			          knob - 2 * KNOB_LINE, (int)knob / 2 - KNOB_LINE, c->ground);
-		return SWITCH_W;
+		return (int)ceilf(quickart_switch_draw(r, art, (float)x, (float)y, D.k));
 	}
 	if (has_meter(t, st)) {
 		const int w = st->max * METER_W + (st->max - 1) * METER_GAP;
@@ -461,37 +412,13 @@ static int gauge_paint(SDL_Renderer *r, const quick_tile *t, const quick_state *
 	return 0;
 }
 
-/* The mark, bare or in its square of SQUARE units with its corner at (x, y) */
-enum { MARK_BOX = 1, MARK_SPRITE = 2 };
-
-static void mark_paint(SDL_Renderer *r, const quick_tile *t, const quick_state *st, const tones *c,
-                       float x, float y, float box, int parts)
+/* The drawing, with its middle at (x, y) */
+static void art_paint(SDL_Renderer *r, const quick_tile *t, const quick_state *st, bool lit, float x, float y)
 {
-	const int sp = tile_sprite(t, st);
-	SDL_Color m = c->mark;
+	const quickart_tone tone = in_gray(t, st) ? QUICKART_GRAY : lit ? QUICKART_LIT : QUICKART_COLOR;
 
-	x = snap(x);
-	y = snap(y);
-	box = snap(box);
-	if (in_square(t, st)) {
-		const bool on = st->phase == QUICK_ON;
-		const float ring = snap((float)SQUARE_RING) > 0 ? snap((float)SQUARE_RING) : 1.0f / D.k;
-
-		if (on) {
-			if (parts & MARK_BOX) round_box(r, x, y, box, box, SQUARE_R, c->solid);
-			m = c->solid_mark;
-		} else {
-			if (parts & MARK_BOX) {
-				round_box(r, x, y, box, box, SQUARE_R, c->ring);
-				round_box(r, x + ring, y + ring, box - 2 * ring, box - 2 * ring, SQUARE_R - SQUARE_RING, c->ground);
-			}
-			m = c->ring_mark;
-		}
-	}
-	if (!(parts & MARK_SPRITE)) return;
 	/* a mark with no steps of its own waits at part of its weight */
-	if (st->phase == QUICK_BUSY && sp >= 0 && sprite_at(t->mark) == sp) m.a = 115;
-	mark_at(r, sp, x + box / 2, y + box / 2, m);
+	quickart_draw(r, tile_art(t, st), tone, x, y, ART, st->phase == QUICK_BUSY && !steps_alone(t, st) ? 115 : 255);
 }
 
 /* A state's line as the sheet draws, measures and compares it: every reader
@@ -567,7 +494,7 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 	const tones c = tones_of(lit);
 	TTF_Font *f = ui_font(UI_F_META);
 	const SDL_Color line = st->phase == QUICK_FAILED ? c.fail : c.line;
-	const int parts = steps_alone(t, st) ? MARK_BOX : MARK_BOX | MARK_SPRITE;
+	const bool art = !steps_alone(t, st);
 	SDL_Rect box = { ox, oy, p->w, p->h };
 
 	if (p->form == QUICK_FORM_PILL) {
@@ -589,12 +516,13 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 		if (st->line_private && line_of(st)) D.painted_private = true;
 		/* Y on the thing it moves: beside the mark of what it would do */
 		ui_button(r, "Y", ox + p->w - SONG_KEY_X, mid + 42, SONG_KEY, lit ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
-		mark_at(r, tile_sprite(t, st), (float)(ox + p->w - SONG_MARK_X), (float)(mid + 42), c.mark);
+		mark_at(r, sprite_at(st->phase == QUICK_ON ? "pause" : "play"), (float)(ox + p->w - SONG_MARK_X),
+		        (float)(mid + 42), c.mark);
 		return;
 	}
 	if (p->form == QUICK_FORM_WIDE) {
 		const int mid = oy + p->h / 2, tx = ox + WIDE_TEXT_X;
-		const int gauge = gauge_paint(r, t, st, &c, ox + p->w - WIDE_PAD, oy + WIDE_PAD + SWITCH_H / 2);
+		const int gauge = gauge_paint(r, t, st, &c, lit, ox + p->w - WIDE_PAD, oy + SWITCH_TOP + SWITCH_H / 2);
 		const int room = p->w - WIDE_TEXT_X - WIDE_PAD;
 		const char *word = state_word(t, st);
 		/* the name beside the switch, on two lines where one is too short
@@ -608,7 +536,7 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 		if (at > 0) snprintf(first, sizeof first, "%.*s", at, v->name[i]);
 		lines = 1 + (at > 0) + (word ? 1 : 0);
 		y = mid - (lines - 1) * LINE_H / 2;
-		mark_paint(r, t, st, &c, (float)(ox + WIDE_PAD), (float)(mid - SQUARE / 2), (float)SQUARE, parts);
+		if (art) art_paint(r, t, st, lit, (float)(ox + WIDE_PAD + ART_MID), (float)mid);
 		text_in(r, f, at > 0 ? first : v->name[i], tx, y, name_room, -1, c.name);
 		y += LINE_H;
 		if (at > 0) {
@@ -621,13 +549,12 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 	}
 	/* small: the mark above, its line at the right of it, the name under */
 	{
-		const int mk = in_square(t, st) ? SQUARE : BARE;
+		const int my = oy + SMALL_TOP + ART_MID;
 
-		mark_paint(r, t, st, &c, (float)(ox + SMALL_PAD), (float)(oy + SMALL_TOP), (float)mk, parts);
+		if (art) art_paint(r, t, st, lit, (float)(ox + SMALL_PAD + ART_MID), (float)my);
 		/* at the mark's right: the switch, the meter, or a value's word */
-		if (!gauge_paint(r, t, st, &c, ox + p->w - SMALL_PAD, oy + SMALL_TOP + mk / 2)) {
-			text_in(r, f, line_of(st), ox + p->w - SMALL_PAD, oy + SMALL_TOP + mk / 2, p->w - 3 * SMALL_PAD - mk,
-			        1, line);
+		if (!gauge_paint(r, t, st, &c, lit, ox + p->w - SMALL_PAD, my)) {
+			text_in(r, f, line_of(st), ox + p->w - SMALL_PAD, my, p->w - QUICK_SMALL_SAY, 1, line);
 			if (st->line_private && line_of(st)) D.painted_private = true;
 		}
 		text_in(r, f, v->name[i], ox + SMALL_PAD, oy + p->h - SMALL_TOP - LINE_H / 2, p->w - 2 * SMALL_PAD, -1,
@@ -652,7 +579,7 @@ static unsigned tile_key(const quick_view *v, int i, bool lit)
 	h = h_int(h, (unsigned)st->phase);
 	h = h_str(h, line_of(st));
 	if (t->kind == QUICK_KIND_SONG) h = h_str(h, st->buf);
-	if (!steps_alone(t, st)) h = h_int(h, (unsigned)tile_sprite(t, st));
+	else if (!steps_alone(t, st)) h = h_int(h, (unsigned)tile_art(t, st));
 	return h;
 }
 
@@ -732,6 +659,8 @@ static unsigned pill_key_of(const quick_view *v, int i, bool lit)
 
 	h = h_int(h, (unsigned)st->level);
 	h = h_int(h, (unsigned)st->max);
+	/* the side switch crosses the speaker out */
+	h = h_int(h, v->plan.at[i].id == QUICK_VOLUME && plat_muted());
 	/* the boost as it moves, and nothing of it while there is none to see */
 	if (l->ncells > 0 && (l->grow > 0 || l->charge > 0 || l->fill[0] > 0)) {
 		for (k = 0; k < l->ncells; k++) h = h_share(h, l->fill[k]);
@@ -741,6 +670,26 @@ static unsigned pill_key_of(const quick_view *v, int i, bool lit)
 		h = h_share(h, l->tick);
 	}
 	return h;
+}
+
+/* A level's drawing over the place of the keys' pill's mark, in the pixels
+ * osdbar_render_tile made: 16 cells a side at the left, in the middle of the
+ * height, its waves in the color of the steps, cream under the cursor */
+static void level_art(uint32_t *px, int w, int h, int art, bool lit)
+{
+	const quickart *q = quickart_get(art);
+	const ds_rgb wave = theme()->accent_ink;
+	const int side = 16 * D.cell, top = (h - side) / 2;
+	int x, y;
+
+	if (!q) return;
+	for (y = 0; y < h; y++)
+		for (x = 0; x < side && x < w; x++) {
+			const int cy = y < top ? -1 : (y - top) / D.cell, cx = x / D.cell;
+
+			px[y * w + x] = cy < 0 || cy >= q->h || cx >= q->w ? 0
+			                : quickart_cell(q->rows[cy][cx], lit ? QUICKART_LIT : QUICKART_COLOR, wave);
+		}
 }
 
 /* A level's mark and steps as the keys' pill draws them (osdbar_render_tile),
@@ -756,7 +705,8 @@ static bool pill_make(SDL_Renderer *r, const quick_view *v, int i, bool lit)
 	SDL_Texture **t = &D.pill[which][lit];
 	osdbar_look look = st->bar;
 	uint32_t *px;
-	int tw = 0, th = 0;
+	bool boost = false;
+	int tw = 0, th = 0, k;
 
 	if (w < 1 || h < 1 || st->max < 1) return true;
 	if (!(px = malloc((size_t)w * h * sizeof *px))) return false;
@@ -764,6 +714,9 @@ static bool pill_make(SDL_Renderer *r, const quick_view *v, int i, bool lit)
 	look.level = st->level;
 	look.max = st->max;
 	osdbar_render_tile(px, w, h, w, D.k, theme_index(), &look, lit ? &theme()->on_accent : NULL, true, false);
+	for (k = 0; k < look.ncells; k++) boost |= look.fill[k] > 0.002f;
+	level_art(px, w, h, quickart_level(which == PILL_BRIGHT ? "sun" : "speaker", st->level, st->max,
+	                                 which == PILL_VOLUME && plat_muted(), boost), lit);
 	if (*t && (SDL_QueryTexture(*t, NULL, NULL, &tw, &th) != 0 || tw != w || th != h)) {
 		SDL_DestroyTexture(*t);
 		*t = NULL;
@@ -952,6 +905,7 @@ void quick_draw_forget(void)
 		if (D.mark[i]) SDL_DestroyTexture(D.mark[i]);
 		D.mark[i] = NULL;
 	}
+	quickart_forget();
 	pts_free(&D.tape);
 	D.r = NULL;
 }
@@ -1100,14 +1054,12 @@ static void busy_paint(SDL_Renderer *r, const quick_view *v, int i, float x, flo
 	const quick_place *p = &v->plan.at[i];
 	const quick_tile *t = v->tile[i];
 	const quick_state *st = &v->st[i];
-	const tones c = tones_of(lit);
 
 	if (!steps_alone(t, st)) return;
 	if (p->form == QUICK_FORM_WIDE)
-		mark_paint(r, t, st, &c, x + (float)WIDE_PAD, y + (float)(p->h / 2 - SQUARE / 2), (float)SQUARE, MARK_SPRITE);
+		art_paint(r, t, st, lit, x + (float)(WIDE_PAD + ART_MID), y + (float)(p->h / 2));
 	else
-		mark_paint(r, t, st, &c, x + (float)SMALL_PAD, y + (float)SMALL_TOP, (float)(in_square(t, st) ? SQUARE : BARE),
-		           MARK_SPRITE);
+		art_paint(r, t, st, lit, x + (float)(SMALL_PAD + ART_MID), y + (float)(SMALL_TOP + ART_MID));
 }
 
 void quick_draw_frame(quick_view *v, unsigned now)
