@@ -1605,7 +1605,9 @@ somebody watches your Share Screen, or under 10% of battery with no charger.
 pictures you have seen stay on the handheld (200 MB at most, and less when
 the card is almost full: 200 MB stay free for your own files), so they show
 with no Wi-Fi too. **X** on a photo has **Save to Handheld**, which puts a
-copy in `Pictures`. Videos play in Immich, not here. The handheld cannot
+copy in `Pictures`. **A** on a video plays it with its sound, straight from
+your server: nothing of it is put on the card, so it needs the network. A
+server that keeps smaller copies of large videos sends those. The handheld cannot
 delete or change anything in Immich. It does look: **Status** and a picture's
 Details say what Immich has, and when that was last checked if there is no
 connection now. A screenshot that you deleted in Immich is not sent again by

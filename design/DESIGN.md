@@ -12975,6 +12975,21 @@ file's own boxes on the art worker and as the card is read
 there is no cache of them; and a still is decoded only when it is a PNG or a
 JPEG no larger than a video's frame. The slideshow passes recordings by.
 
+**A video of Immich's in the viewer** *(2026-12-27)* has the same mark, keys,
+bar and end as a recording. Its bytes come from the server in parts as it
+plays, 32 MB of them in memory at most and none on the card: the launcher asks
+(src/farvid.h, src/immichvid.h: the address, the key and the network's rules
+are its own), MP4's player reads what is there (src/farwin.h,
+src/mp4d/far.h), and one request goes on from where it plays, waiting while the
+window is full. The player is held as what is here runs out, and goes on by
+itself with three seconds of it. While it waits, after **400 ms**, eight dots
+turn once in **1200 ms** on the mark's disc; with no answer from the server
+"Waiting for Immich" stands under it. A while it waits holds it, or before it
+opened puts it off; B, Left and Right leave at once. A video the handheld is
+too slow for, or has no picture of, says what MP4 says of one (11.14). The key
+goes to the server alone, never with a redirect, and a request ends as the
+network changes.
+
 A still picture does not hold the screensaver.
 
 **A recording still to be repaired** (11.61) *(2026-12-24)* is in Album from the
