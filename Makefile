@@ -2630,7 +2630,7 @@ cjk-font:
 	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-Regular.otf and -Bold.otf" >&2; exit 1; }
 	python3 design/tools/cjkfont.py $(CJK_SRC)
 
-# The sprites of design/pixel the launcher draws (src/ds/pixel.c), written
+# The sprites of design/pixel the launcher draws (src/ds/pixelmark.c), written
 # into src/pixelart.h by `make design`
 PIXELART_SPRITES = things/handheld things/laptop things/phone things/server things/arrow
 

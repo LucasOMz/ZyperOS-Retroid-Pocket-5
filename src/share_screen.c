@@ -22,7 +22,7 @@
 #include "ds/confirm.h"
 #include "ds/mark.h"
 #include "ds/page.h"
-#include "ds/pixel.h"
+#include "ds/pixelmark.h"
 #include "ds/pop.h"
 #include "gamedel.h"
 #include "hare.h"
@@ -3357,7 +3357,7 @@ static void send_file_flow(app *a, const char *file, const char *app_name)
 
 /* ---- the Share Games page -------------------------------------------------- */
 
-static const int PAGE_MARKS[2] = { DS_PIXEL_SEND, DS_PIXEL_RECEIVE };
+static const int PAGE_MARKS[2] = { DS_PIXELMARK_SEND, DS_PIXELMARK_RECEIVE };
 
 /* A mark and one word a tile, and under them one line for the tile in focus */
 static void page_draw(app *a, int sel, float k)

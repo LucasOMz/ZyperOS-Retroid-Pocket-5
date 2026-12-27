@@ -31,7 +31,7 @@ typedef struct {
 	const menu_row *rows;
 	int n;
 	/* A mark a tile, a ui_glyph (src/ds/glyph.h) in the tiles' order, or
-	 * pixel art (src/ds/pixel.h, DS_PIXEL_*), larger, over a name on one
+	 * pixel art (src/ds/pixelmark.h, DS_PIXELMARK_*), larger, over a name on one
 	 * line; UI_GLYPH_COUNT, or `marks` NULL, for none */
 	const int *marks;
 	int sel;

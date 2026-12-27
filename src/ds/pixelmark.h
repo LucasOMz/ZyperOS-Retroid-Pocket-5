@@ -9,9 +9,9 @@
  *
  * A mark here is numbered after the stroke marks (src/ds/glyph.h), so a
  * tile's mark is either (ds_tiles.marks): ui_glyph_draw draws none of
- * these, and ds_pixel_draw none of those. */
-#ifndef ZYPEROS_DS_PIXEL_H
-#define ZYPEROS_DS_PIXEL_H
+ * these, and ds_pixelmark_draw none of those. */
+#ifndef ZYPEROS_DS_PIXELMARK_H
+#define ZYPEROS_DS_PIXELMARK_H
 
 #include <SDL.h>
 #include <stdbool.h>
@@ -22,14 +22,14 @@ enum {
 	/* A handheld with an arrow out of it at its right, and one into it at
 	 * its left, the arrow's middle on the handheld's middle row: Share
 	 * Games' Send and Receive (DESIGN.md 11.101) */
-	DS_PIXEL_SEND = UI_GLYPH_COUNT + 1, DS_PIXEL_RECEIVE,
-	DS_PIXEL_END
+	DS_PIXELMARK_SEND = UI_GLYPH_COUNT + 1, DS_PIXELMARK_RECEIVE,
+	DS_PIXELMARK_END
 };
 
-bool ds_pixel_is(int mark);
+bool ds_pixelmark_is(int mark);
 
 /* `mark` centered on (cx, cy), no taller than `size` units without its
  * outline: the largest whole number of the panel's pixels a cell */
-void ds_pixel_draw(SDL_Renderer *r, int mark, int cx, int cy, int size);
+void ds_pixelmark_draw(SDL_Renderer *r, int mark, int cx, int cy, int size);
 
 #endif

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Pixel art as a mark (src/ds/pixel.h) */
-#include "ds/pixel.h"
+/* Pixel art as a mark (src/ds/pixelmark.h) */
+#include "ds/pixelmark.h"
 
 #include "pixelart.h"
 #include "ui.h"
@@ -18,9 +18,9 @@ typedef struct {
 	int w, h, tall;       /* its size, and its height without the outline */
 } px_grid;
 
-bool ds_pixel_is(int mark)
+bool ds_pixelmark_is(int mark)
 {
-	return mark > UI_GLYPH_COUNT && mark < DS_PIXEL_END;
+	return mark > UI_GLYPH_COUNT && mark < DS_PIXELMARK_END;
 }
 
 static void px_put(px_grid *g, const char *const *rows, int w, int h, int x, int y)
@@ -83,7 +83,7 @@ static SDL_Color px_color(char letter)
 	return (SDL_Color){ 0, 0, 0, 0 };
 }
 
-void ds_pixel_draw(SDL_Renderer *r, int mark, int cx, int cy, int size)
+void ds_pixelmark_draw(SDL_Renderer *r, int mark, int cx, int cy, int size)
 {
 	px_grid g;
 	SDL_BlendMode blend;
@@ -91,8 +91,8 @@ void ds_pixel_draw(SDL_Renderer *r, int mark, int cx, int cy, int size)
 	float sx = 1.0f, sy = 1.0f, sc;
 	int cell, x0, y0, x, y;
 
-	if (!ds_pixel_is(mark)) return;
-	px_handheld(&g, mark == DS_PIXEL_SEND);
+	if (!ds_pixelmark_is(mark)) return;
+	px_handheld(&g, mark == DS_PIXELMARK_SEND);
 	SDL_RenderGetScale(r, &sx, &sy);
 	sc = sx > 0.0f ? sx : 1.0f;
 	/* In the panel's pixels, then back in units as it is drawn */
