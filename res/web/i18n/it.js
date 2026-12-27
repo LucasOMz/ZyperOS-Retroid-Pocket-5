@@ -15,6 +15,8 @@ window.ZYPEROS_STRINGS = {
   "play.old_browser": "Questo browser è troppo vecchio per mostrare il gioco. Aggiornalo o apri questa pagina in un altro browser.",
   "play.picture_off": "Senza immagine",
   "play.dpad": "Croce",
+  "play.keys.show": "Tasti",
+  "play.keys.off": "Fai clic qui per giocare con la tastiera",
   "play.key.arrows": "Frecce",
   "play.key.shift": "Maiusc",
   "play.key.enter": "Invio",

@@ -15,6 +15,8 @@ window.ZYPEROS_STRINGS = {
   "play.old_browser": "이 브라우저는 오래되어 게임 화면을 표시할 수 없습니다. 업데이트하거나 다른 브라우저로 여세요.",
   "play.picture_off": "화면 꺼짐",
   "play.dpad": "방향 패드",
+  "play.keys.show": "키",
+  "play.keys.off": "여기를 클릭하면 키보드로 플레이해요",
   "play.key.arrows": "방향키",
   "play.key.shift": "Shift",
   "play.key.enter": "Enter",
