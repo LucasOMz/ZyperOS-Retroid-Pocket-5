@@ -214,7 +214,7 @@ SRC=${SRC:-/tmp/zyperos-dsperate-lr}
 REPO=${DSPERATE_LR:-https://github.com/thwonp/dsperate-lr.git}
 LR=27b9d76fb4c900d29f9629806f316527b5da90c2   # the wrapper's newest, which pins DSperate v3.3.0
 DS=ecb27c96a80dd2c4bf31a0316f9eef9354d73e04   # DSperate v3.4.1, in place of that pin
-SHA=a04aeb3a0e4f325d1029a652fb7c5a46836f607e7c36b690ae4b495259c24dce
+SHA=9c6634d88236e10dd07cd868c8ca39c82bee8dd95f633ef976e6dc916ab344d2
 IMAGE=dsperate-lr-cross
 PLAT=linux/amd64
 
