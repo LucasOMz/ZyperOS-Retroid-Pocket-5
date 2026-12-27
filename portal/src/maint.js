@@ -25,6 +25,7 @@ import { zone, dayStart } from "./zone.js";
 import { mergeInterest } from "./imports.js";
 import { botPart, didList, dropDrafts, stoppedLine } from "./zyperbot.js";
 import { reviewStates } from "./zyperbot-queue.js";
+import { appQueue } from "./pages/apps.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: tk("Email link") };
 async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
@@ -67,8 +68,8 @@ ${onReporter.length ? html`<section class="mesec"><h2>${tr("Waiting on the repor
   const sessLink = html`${sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">${tr("From your sessions · {n}", { n: sess })}</a></p>`
     : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">${tr("From your sessions")}</a></p>` : ""}${await stoppedLine(env, p)}`;
   // What ZyperBot did itself, each with an Undo (src/zyperbot.js)
-  const did = await didList(env, p);
-  if (!ready.length) return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>${sessLink}${draftLink}${botList}${did}${askList}${asks.length || claims.length || reps.length || sess > 0 || prList || withBot.length || onReporter.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">${tr("Nothing to review. Every request is sorted.")}</p></div>`}` });
+  const did = html`${await didList(env, p)}${await appQueue(env, p)}`;
+  if (!ready.length) return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>${sessLink}${draftLink}${botList}${did}${askList}${asks.length || claims.length || reps.length || sess > 0 || prList || withBot.length || onReporter.length || String(did).trim() ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">${tr("Nothing to review. Every request is sorted.")}</p></div>`}` });
   // Every waiting post at once, oldest first, each with its own buttons
   const cards = await Promise.all(ready.slice(0, REVIEW_MAX).map(x => reviewCard(env, p, x.id)));
   return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>

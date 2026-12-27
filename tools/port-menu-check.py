@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-port-menu: the in-game menu over a program of its own, OpenBOR, a
-PortMaster port and PortMaster itself (src/portmenu.h), is a game's in-game
+PortMaster port, PortMaster itself and an app from the Apps shelf, whose
+pages are its manifest's control lines (src/portmenu.h), is a game's in-game
 menu, its tabs and places, with the rows the stopped program answers to
 (1.1.0-rc.8: OpenBOR's lacked the menu other systems have, and the
 ports get the same menu too; your PICO-8's own
@@ -153,6 +154,36 @@ def lock_walk(dw, start, card, tmp, flags):
     settings(card, {'autooff': '120'})
 
 
+def net_walk(dw, start, env, card, device):
+    """An app that wants the network (--net-wanted, portkeys's word for the
+    file the SDK's zy_net_wanted makes). A computer has no radio to ask:
+    ZYPEROS_DESK_NET says what is missing"""
+    app = card / 'Apps/block-drop'
+    app.mkdir(parents=True, exist_ok=True)
+    args = ['APPS', str(app), '--net-wanted', '--device', device]
+    print(f'an app that wants the network, as the {device}:')
+    try:
+        for net, allowed, want in (('off', 'rumble\ninternet\n', ['Continue', 'Turn On Wi-Fi', 'Quit']),
+                                   ('off', 'rumble\n', ['Continue', 'Quit']),
+                                   ('up', 'internet\n', ['Continue', 'Quit'])):
+            env['ZYPEROS_DESK_NET'] = net
+            (app / 'allowed').write_text(allowed)
+            w = start('net', args)
+            rows = w.rows() if w.up('Game', 'Continue') else []
+            check(rows == want, f'Wi-Fi {net}, the player allowed it {allowed.split()}: {rows}')
+            if len(want) == 3:
+                # No network is saved here, so A opens Wi-Fi's own list, over
+                # the app's frame; B is back on the row, the app still stopped
+                check(w.step('down', 'Game', 'Turn On Wi-Fi') and w.step('a', 'Wi-Fi'),
+                      'A with no network saved: the list of Wi-Fi\'s own screen')
+                check(w.step('b', 'Game', 'Turn On Wi-Fi'), 'B, no network joined: back on the row')
+            rc = w.ends('b')
+            check(rc == CONTINUE, f'B is Continue ({rc})')
+    finally:
+        del env['ZYPEROS_DESK_NET']
+        (app / 'allowed').unlink(missing_ok=True)
+
+
 def main():
     if not BINARY.is_file():
         print('check-port-menu: build-native/zyperos missing (make native)')
@@ -186,9 +217,19 @@ def main():
         procs.append(p)
         return dw.Walk(sock, p, tmp / f'{name}.log')
 
+    # An app from the Apps shelf (src/portmenu.h's APP_MENU_TAG): no line of
+    # systems.cfg is its system, and its pages are its manifest's, which
+    # launch.sh's run_app takes out of its pack into APP_MENU_DIR
+    (flags / 'zyperos_app.d').mkdir()
+    (flags / 'zyperos_app.d/zyper.manifest').write_text(
+        'zyper-pack 1\nid block-drop\nname Block Drop\nby kaori\nkind games\nwhat Puzzle game\n'
+        'line Falling blocks, forty lines, one more try.\nversion 3.2.0\nbuild 32\napi 1\n'
+        'runtime native\nexec bin/aarch64/block-drop\nlicense GPL-3.0-or-later\n'
+        'source https://git.example.org/kaori/block-drop\ncontrol a Rotate the piece\ncontrol b Drop it\n')
     programs = (('OpenBOR', ['OPENBOR', f'{card}/Roms/OpenBOR/Beats of Rage.pak']),
                 ('a PortMaster port', ['PRT', f'{card}/Roms/Ports/Star Farm.sh']),
-                ('PortMaster', ['PRT', f'{card}/Roms/Ports/PortMaster.sh']))
+                ('PortMaster', ['PRT', f'{card}/Roms/Ports/PortMaster.sh']),
+                ('an app', ['APPS', f'{card}/Apps/block-drop']))
     try:
         for device in ('desktop', 'pixel2'):
             for what, args in programs:
@@ -199,6 +240,11 @@ def main():
                 ok = w.up('Game', 'Continue')
                 rows = w.rows() if ok else []
                 check(rows == ['Continue', 'Quit'], f'it opens on the Game tab: Continue and Quit ({rows})')
+                if what == 'an app':
+                    # An app is never frozen and brought back by the system: its
+                    # progress is its own, in its data folder (sdk/README.md)
+                    check(not any('State' in r for r in rows),
+                          f'over an app the menu offers no Save State and no Load State ({rows})')
                 if not w.step('r1', 'Display'):
                     check(False, 'R1: the Display tab')
                     continue
@@ -221,6 +267,11 @@ def main():
                 ok = dw.until(lambda: len(w.drawn()) > before + 2 or w.proc.poll() is not None)
                 said = w.drawn()[before:before + 3]
                 check(ok and w.proc.poll() is None, f'A opens its read-only pages ({said})')
+                if what == 'an app':
+                    seen = w.drawn()[before:]
+                    check(any('Block Drop' in x for x in seen) and 'Rotate the piece' in seen and
+                          'Drop it' in seen,
+                          f'its pages are its manifest\'s: its name and what each button does ({seen[:6]})')
                 check(w.step('b', 'Controls', 'All Controls'), 'B is back on the row')
                 rc = w.ends('x')
                 check(rc == QUIT, f'X from the Controls tab is Quit ({rc})')
@@ -228,6 +279,7 @@ def main():
                 check(w.up('Controls', 'All Controls'), 'the next menu over it opens where the last was left')
                 rc = w.ends('b')
                 check(rc == CONTINUE, f'B is Continue ({rc})')
+            net_walk(dw, start, env, card, device)
             print(f'OpenBOR still starting, as the {device}:')
             w = start('waiting', programs[0][1] + ['--waiting', '--device', device])
             ok = w.up('Game', 'Keep Waiting')
@@ -248,8 +300,8 @@ def main():
     if fails:
         print(f'check-port-menu: {len(fails)} failed (logs in {tmp})')
         return 1
-    print('ok: the in-game menu over OpenBOR, a port and PortMaster has a game\'s tabs, and MENU\'s lock '
-          'over a port is the launcher\'s')
+    print('ok: the in-game menu over OpenBOR, a port, PortMaster and an app has a game\'s tabs, and MENU\'s '
+          'lock over a port is the launcher\'s')
     return 0
 
 

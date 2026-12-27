@@ -1012,9 +1012,12 @@ static const char *btn_name(int b) { return in_info_of((in_button)b) ? in_info_o
 static Uint32 chord(const char *s)
 {
 	char buf[128], *tok, *save = NULL;
+	const size_t n = strlen(s);
 	Uint32 m = 0;
 
-	snprintf(buf, sizeof buf, "%s", s);
+	/* Longer than every button joined: cut short it could be another chord */
+	if (n >= sizeof buf) return 0;
+	memcpy(buf, s, n + 1);
 	for (tok = strtok_r(buf, "+", &save); tok; tok = strtok_r(NULL, "+", &save)) {
 		int b;
 		for (b = 0; b < IN_COUNT; b++)
@@ -1067,6 +1070,15 @@ void desk_note_ram(bool slow) { g_ram_slow = slow; }
 static bool g_songpop_up;
 
 void desk_note_songpop(bool up) { g_songpop_up = up; }
+
+static bool g_message_up;
+static unsigned g_messages;
+
+void desk_note_message(bool up)
+{
+	if (up && !g_message_up) g_messages++;
+	g_message_up = up;
+}
 
 static void json_copy(char *out, size_t cap, const char *in);
 
@@ -1232,14 +1244,16 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		 * songpop first: until then the screen still changes by itself;
 		 * every: the time to Up's and to Down's next repeat at their last
 		 * one (src/keyrepeat.h: a list's sooner the longer it is held,
-		 * the one pace's REPEAT_RATE_MS), 0 from a press to its first */
+		 * the one pace's REPEAT_RATE_MS), 0 from a press to its first;
+		 * message, messages: a message that goes by itself is up, and how
+		 * many came since the start (desk_note_message) */
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
 		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
-		          "\"every\":[%u,%u]}",
+		          "\"every\":[%u,%u],\"message\":%s,\"messages\":%u}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
@@ -1247,7 +1261,8 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
-		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN]);
+		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN],
+		      g_message_up ? "true" : "false", g_messages);
 	} else if (!strcmp(verb, "type")) {
 		/* The rest of the line as typed on a keyboard, spaces and all */
 		const char *text = line + strlen(verb);

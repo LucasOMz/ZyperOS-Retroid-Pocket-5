@@ -55,6 +55,9 @@ IMAGES=$KDIR/images
 . /src/scripts/lock.sh
 plastron_lock "$KDIR"
 mkdir -p /work/dl "$IMAGES"
+# An earlier build's kernel goes before anything can stop this one: an image
+# would take it for this one's
+rm -f "$IMAGES/Image" "$IMAGES/config"
 
 fetch() {
 	[ -f "/work/dl/$1" ] || wget -q -O "/work/dl/$1" "$2"
@@ -93,6 +96,13 @@ k() {
 		LICHEE_KERN_DIR=./ LOCALVERSION= -j"$(nproc)" "$@"
 }
 k ${DEV}_defconfig
+# The level it states about apps, where it states one, is kept by the config it
+# was made with (board/zyperos/apps-level.needs), or nothing is built. That
+# config stays beside the kernel, for the image's own look (board/brick/
+# post-image.sh)
+f=/src/buildroot/board/$DEV/linux/apps-level
+[ ! -f "$f" ] || sh /src/scripts/apps-level.sh "$f" "$OUT/.config" > /dev/null || exit 1
+cp "$OUT/.config" "$IMAGES/config"
 k Image modules
 
 cp "$OUT/arch/arm64/boot/Image" "$IMAGES/"

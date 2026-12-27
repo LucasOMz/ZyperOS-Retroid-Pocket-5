@@ -73,6 +73,21 @@ under 10% on the battery. The backlight dims the screen a little (enough to
 see a level change, not so much that a low setting hides the picture) and
 blacks it out when ZyperOS turns the panel off. Rumble shakes the device.
 
+## An app from the SDK
+
+An app made with the app SDK (`sdk/`, [docs/apps.md](apps.md)) goes into
+the running Simulator with one command, from the app's folder:
+
+```sh
+zyper push --simulator
+```
+
+It packs the app, installs it on the Simulator's card as on a handheld,
+starts it in its box, and shows the app's log in the terminal until the
+app ends. It works the same with the window and with a VM started by
+`tools/qemu-run.sh start`, on a Mac and on Linux. The Simulator's image
+must be one whose system runs apps.
+
 ## Driving it from a shell
 
 `simulator/simctl` talks to the open window over its control socket

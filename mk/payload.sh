@@ -125,8 +125,11 @@ done
 # Zyper's loading loop over a paused game while a resume loads (src/loadstate.h,
 # DESIGN.md 11.73): Salt & Pepper's frames, which everything over a paused
 # game is drawn in, whatever the theme. plastron's splash has its own.
-mkdir -p "$P/res/loading"
+# Beard's frames too, his shadow in them, for the store while its list is
+# fetched (DESIGN.md 11.103), which is drawn on the theme's ground.
+mkdir -p "$P/res/loading/light"
 cp "$ROOT/design/illustrations/loading/"zyper-*.png "$P/res/loading/"
+cp "$ROOT/design/illustrations/loading/light/"zyper-*.png "$P/res/loading/light/"
 # Menu music for a card with none of its own in Menu Music (src/bgm.h): ZyperOS's few
 # free tracks, credited in THIRD-PARTY-LICENSES.md, which goes to Licenses/
 # below. The OGGs only, so a .DS_Store left in the folder does not ship;

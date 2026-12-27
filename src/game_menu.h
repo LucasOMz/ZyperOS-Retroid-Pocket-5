@@ -250,8 +250,17 @@ typedef enum {
 	 * Off, Waiting, Linked or Lost, and A opens its page; quiet, Needs
 	 * Wi-Fi, with no adapter in */
 	GM_LINK,
+	/* Over an app that wants the network and has none (u->app_net): Turn
+	 * On Wi-Fi, or Wi-Fi where it is on and joined to no network, on the
+	 * Game tab right under Continue */
+	GM_WIFI,
 	GM_MAX_ROWS
 } gm_row;
+
+/* The network over an app that wants it: nothing to offer (it did not say
+ * so, was not allowed the internet, or has it), Wi-Fi off, or on with no
+ * network joined */
+typedef enum { GM_NET_NONE, GM_NET_OFF, GM_NET_DOWN } gm_app_net;
 
 /* The Player 2 row's value: who plays player 2 (`c`, p2.h's p2_choice) and,
  * for a friend's, the state of the phone's Player 2 (`st`) on its link (`l`):
@@ -330,6 +339,10 @@ typedef struct {
 	 * src/p8pad.h): the Controls tab is a game's, src/ctltab.c's rows. Over
 	 * any other program it is All Controls alone, the read-only pages */
 	bool        port_buttons;
+	/* ...an app that said it wants the network (the SDK's zy_net_wanted,
+	 * src/portmenu.h's PORT_MENU_NET_ARG), and what it lacks: the GM_WIFI
+	 * row, and its words */
+	gm_app_net  app_net;
 	/* The quick slot, 1 to GM_SLOTS; 0 where the system keeps no states */
 	int         quick;
 	/* The game has a state from before its last load (SLOT_UNDO): the Undo
@@ -401,7 +414,8 @@ int gm_disc_step(int disc, int discs, int d);
  * (gm_tab_count), as none earns any (1.1.0-rc.8, mine: PICO-8's menu had
  * no tabs, OpenBOR's lacked the menu other systems have, and the ports get
  * the same menu too):
- *   Game      Continue (Keep Waiting while it starts), Reset (your PICO-8
+ *   Game      Continue (Keep Waiting while it starts), Turn On Wi-Fi (an app
+ *             that wants the network and has none: u->app_net), Reset (your PICO-8
  *             once it has drawn: u->port_reset), Quit
  *   Display   your PICO-8's picture rows (u->port_display): Display, Border
  *             and Strength where they would show in a game, Shader; Screen

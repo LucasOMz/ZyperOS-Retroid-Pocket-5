@@ -2660,6 +2660,26 @@ static void info_rows(void)
 		rn = gi_rows(rr, &rg, true);
 		for (j = 0; j < rn && strcmp(rr[j].label, "Card"); j++) {}
 		ck(rn == GI_MAX - 1 && j == rn, "no Card row where it has no card to say");
+		/* A label with a picture before its words (MENU_ART_MARK, an
+		 * app's details): the picture and the words come back, a plain
+		 * label has none and is its own words, and neither it nor a
+		 * label of buttons is taken for the other */
+		{
+			char lab[64];
+
+			menu_art_label(2, "The internet", lab, sizeof lab);
+			printf("a label with a picture:\n");
+			ck(menu_art_is(lab) && menu_art_of(lab) == 2 && !strcmp(menu_art_words(lab), "The internet"),
+			   "its picture and its words, as they were written");
+			ck(!menu_art_is("Version") && menu_art_of("Version") == -1 && !strcmp(menu_art_words("Version"), "Version") &&
+			   !menu_art_is(NULL) && !menu_art_words(NULL),
+			   "a plain label has no picture and is its own words; no label is none");
+			ck(!menu_keys_is(lab) && !menu_glyph_is(lab) && !menu_art_is(MENU_KEYS_MARK "A") &&
+			   !menu_art_is(MENU_GLYPH_MARK "A"),
+			   "it is no label of buttons and no value's mark, and they are no picture");
+			menu_art_label(0, NULL, lab, sizeof lab);
+			ck(menu_art_is(lab) && menu_art_of(lab) == 0 && !*menu_art_words(lab), "the first picture with no words is still its picture");
+		}
 		for (j = 0; j < rn && strcmp(rr[j].label, "Favorite"); j++) {}
 		ck(j + 1 < rn && !strcmp(rr[j + 1].label, "Add to Collection") && rr[j + 1].live &&
 		   !strcmp(val(&rr[j + 1]), "In 2"), "Add to Collection right after Favorite, live, its count");
@@ -2982,6 +3002,19 @@ static void ingame_rows(void)
 		if (z < sizeof none / sizeof none[0]) break;
 	}
 	ck(t == GT_TABS, "nothing it cannot do on any tab: hidden, not greyed");
+	/* Over an app that wants the network and has none (gm_app_net) */
+	u.app_net = GM_NET_OFF;
+	n = gm_rows(&u, GT_GAME, rows, &b);
+	ck(n == 3 && gm_tab_rows(&u, GT_GAME, ids) == 3 && ids[0] == GM_CONTINUE && ids[1] == GM_WIFI && ids[2] == GM_QUIT &&
+	   !strcmp(rows[1].label, "Turn On Wi-Fi") && rows[1].live && !rows[1].value && !b.sound[1],
+	   "over an app that wants the network, Wi-Fi off: Turn On Wi-Fi under Continue, a plain stop");
+	u.app_net = GM_NET_DOWN;
+	n = gm_rows(&u, GT_GAME, rows, &b);
+	ck(n == 3 && !strcmp(rows[1].label, "Wi-Fi") && rows[1].live, "...on and joined to no network: Wi-Fi, its list's own name");
+	u.port = false;
+	ck(gm_row_at(&u, GT_GAME, GM_WIFI) < 0, "never over a game");
+	u.port = true;
+	u.app_net = GM_NET_NONE;
 	/* Over your PICO-8 (src/portmenu.h's port_menu_display): a game's tabs
 	 * and places, with what a stopped PICO-8 can answer to (1.1.0-rc.8:
 	 * the same component as every other system). Display,

@@ -10,6 +10,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "appshelf.h"
 #include "bgm.h"
 #include "biosfile.h"
 #include "bt.h"
@@ -977,6 +978,27 @@ static const char *xfer_folder_icon(const char *folder)
 	const system_cfg *s = xfer_sys_of(folder);
 
 	return s ? home_art_key(s->tag) : NULL;
+}
+
+/* The card folders of the apps on the card, each a place of the page's
+ * (hare_set_folders): Books' own, for one */
+static void xfer_app_folders(void)
+{
+	const char *names[XFER_FOLDERS_MAX];
+	app_item *v = NULL;
+	int n = apps_list(P_CARD, &v, NULL), got = 0, over = 0;
+
+	for (int i = 0; i < n; i++) {
+		bool twice = !v[i].known || !v[i].folder[0];
+
+		for (int k = 0; k < got && !twice; k++) twice = !strcasecmp(names[k], v[i].folder);
+		if (twice) continue;
+		if (got < XFER_FOLDERS_MAX) names[got++] = v[i].folder;
+		else over++;
+	}
+	if (over) fprintf(stderr, "xfer: %d more apps' folders than the %d places\n", over, XFER_FOLDERS_MAX);
+	hare_set_folders(names, got);
+	free(v);
 }
 
 /* A folder directly in the second card's games folder, as hare_set_card2
@@ -1990,6 +2012,7 @@ static bool xs_open(app *a, int way)
 	 * by EmulationStation's names too (hare_set_card2) */
 	hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL,
 	               g_xfer_sys_ok ? xfer_card2_system : NULL);
+	xfer_app_folders();
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
@@ -2002,6 +2025,7 @@ static bool xs_open(app *a, int way)
 		if (!hotspot_start()) {
 			menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
 
+			hare_set_folders(NULL, 0);
 			hotspot_stop();
 			timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 			return false;
@@ -2011,6 +2035,7 @@ static bool xs_open(app *a, int way)
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
 
+		hare_set_folders(NULL, 0);
 		if (hot) hotspot_stop();
 		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
 		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);

@@ -8,6 +8,7 @@
 #include "ds/panel.h"     /* the slab, its lift and the pass */
 #include "ds/layout.h"
 #include "ds/mark.h"      /* the more marks */
+#include "ds/pixel.h"     /* a picture before a label */
 #include "ds/preview.h"   /* an option list's picture column */
 #include "ds/hover.h"     /* what its cursor shows */
 #include "look.h"
@@ -524,6 +525,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		/* A legend of button hints (keyhints.h) on its one row */
 		w = keyhints_is(rows[i].label) ? keyhints_line_width(rows[i].label)
 		  : menu_keys_is(rows[i].label) ? ui_button_width(menu_keys_names(rows[i].label), MENU_KEYS_SIZE)
+		  : menu_art_is(rows[i].label) ? DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP +
+		                                 ui_text_width(fm, menu_art_words(rows[i].label))
 		                               : ui_text_width(fm, rows[i].label);
 		if (two_col && rows[i].value && !ROW_IS_NOTE(rows[i]))
 			w += gap + menu_value_w(fm, rows[i].value);
@@ -1329,7 +1332,19 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 				content_x += isz + pad / 2;
 				content_w -= isz + pad / 2;
 			}
-			int lw = ui_text_width(fm, rows[i].label);
+			/* A picture before the label (MENU_ART_MARK): from the row's
+			 * left, in the box an asked thing's row gives it, and this
+			 * row's words after it; put back below, so the rows beside
+			 * it keep their place */
+			const char *label = menu_art_words(rows[i].label);
+
+			if (menu_art_is(rows[i].label)) {
+				ds_pixel_draw(a->r, (ds_pixel)menu_art_of(rows[i].label), content_x,
+				              y + ROW_H(rows[i]) / 2, DS_CONFIRM_ASK_ART, lc.a);
+				content_x += DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP;
+				content_w -= DS_CONFIRM_ASK_ART + DS_CONFIRM_ASK_GAP;
+			}
+			int lw = ui_text_width(fm, label);
 			int vw = menu_value_w(fm, rows[i].value);
 			int room;
 
@@ -1377,7 +1392,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 				ds_scale_kind sk;
 				int sv, sr;
 
-				ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, scale_x - content_x - DS_GRID * 4);
+				ui_fit_text(fm, label, lbl, sizeof lbl, scale_x - content_x - DS_GRID * 4);
 				ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 				if (ds_scale_parse(rows[i].value, &sk, &sv, &sr))
 					ds_scale_draw(a->r, &(SDL_Rect){ scale_x, y, content_x + content_w - scale_x, ROW_H(rows[i]) },
@@ -1391,16 +1406,16 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 				          sel_w >= 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
 				ui_text(a->r, fm, T(rows[i].value == MENU_KEY_Y_ON ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE),
 				        content_x + content_w - bw - MENU_KEY_GAP, ty, 1, vc);
-				ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, content_w - vw - gap);
+				ui_fit_text(fm, label, lbl, sizeof lbl, content_w - vw - gap);
 				ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 			} else if (rows[i].value == MENU_KEY_X) {
 				ui_button(a->r, "X", content_x + content_w - vw / 2,
 				          y + ROW_H(rows[i]) / 2, MENU_KEY_SIZE,
 				          sel_w >= 0.5f ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
-				ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, content_w - vw - gap);
+				ui_fit_text(fm, label, lbl, sizeof lbl, content_w - vw - gap);
 				ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 			} else if (lw + (vw ? fit_gap + vw : 0) <= content_w) {
-				ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, content_w);
+				ui_fit_text(fm, label, lbl, sizeof lbl, content_w);
 				ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 				if (rows[i].value)
 					ui_text(a->r, fm, rows[i].value,
@@ -1425,7 +1440,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			} else if (vw > lw) {
 				/* The VALUE is the long one. The label keeps its width and
 				 * the value takes everything left of the right edge. */
-				ui_text(a->r, fm, rows[i].label, content_x, ty, -1, lc);
+				ui_text(a->r, fm, label, content_x, ty, -1, lc);
 				room = content_w - lw - fit_gap;
 				if (room <= 0) {
 					/* No room for it at all; the label alone is the row. */
@@ -1455,14 +1470,14 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 				}
 				if (room <= 0) {
 					/* Nothing left for a name. Better a cut label than none. */
-					ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, content_w);
+					ui_fit_text(fm, label, lbl, sizeof lbl, content_w);
 					ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 				} else if (moves) {
-					menu_marquee(a->r, fm, rows[i].label, content_x, ty,
+					menu_marquee(a->r, fm, label, content_x, ty,
 					                room,
 					                mq_row_phase(i == sel, heading, n, sel), lc);
 				} else {
-					ui_fit_text(fm, rows[i].label, lbl, sizeof lbl, room);
+					ui_fit_text(fm, label, lbl, sizeof lbl, room);
 					ui_text(a->r, fm, lbl, content_x, ty, -1, lc);
 				}
 			}

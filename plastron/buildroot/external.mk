@@ -158,6 +158,9 @@ LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/linux-ksyms.txt
 endif
 LINUX_PLASTRON_HOOKS = $(foreach h,$(LINUX_PRE_BUILD_HOOKS),$(value $(h)))
 
+# What the kernel states about apps (each board's linux/apps-level)
+include $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/apps-level.mk
+
 # The Brick's SDL2 draws through Imagination's EGL on the framebuffer, with
 # the video driver board/brick/patches/sdl2 adds (it is off unless asked for)
 ifeq ($(BR2_PACKAGE_PVR_GE8300),y)

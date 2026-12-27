@@ -9,14 +9,16 @@ import { postRequest, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS,
 import { HANDHELD_IDS } from "../gen/devices.js";
 import { TICKET } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
+import { appsOn, appById, reportApp, APP_ID } from "../apps.js";
 
 // What a handheld's "Report a bug" QR code carries: which it is (hh), its
 // version (v), its board as the Installer wrote it on the card (b: the board's
 // id; c: a clone's; p: a panel's, which several boards share) and its Last
 // Restart code (rs). Each is checked; anything else is left out.
-const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs", "t"];
+const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs", "t", "app"];
 // /board/r?h=r36s&v=1.1.2-rc.3&b=v21&r=K1W: the form's link with one-letter keys
-const SHORT = { h: "hh", v: "v", b: "b", c: "c", p: "p", r: "rs", t: "t" };
+// a: the app a report is about, by its id (src/apps.js)
+const SHORT = { h: "hh", v: "v", b: "b", c: "c", p: "p", r: "rs", t: "t", a: "app" };
 export function shortReport(url) {
   // k=i: Suggest an Idea (the handheld and its version only; no logs, no restart code)
   const idea = url.searchParams.get("k") === "i";
@@ -67,6 +69,9 @@ export async function newPage(req, env, url, draft = {}, error = "") {
   const hhd = (kind === "bug" || kind === "idea") && !draft.kind ? fromHandheld(url) : null;
   if (hhd) draft = { ...hhd, ...Object.fromEntries(Object.entries(draft).filter(([, v]) => v)) };
   const p = await currentPerson(req, env);
+  // "Report this app" (src/apps.js): a bug named for an app, which a maintainer then looks at
+  const named = kind === "bug" && appsOn(env) ? String(draft.app || url.searchParams.get("app") || "") : "";
+  const about = APP_ID.test(named) ? await appById(env.DB, named) : null;
   if (kind !== "bug" && kind !== "idea") {
     return page({ title: tr("Post a bug or idea"), person: p || null, body: html`<h1>${tr("Post a bug or idea")}</h1>
 <p class="sub">${tr("What is it?")}</p>
@@ -84,8 +89,9 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
-${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
+${about ? html`<input type="hidden" name="app" value="${about.id}">` : ""}${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
 ${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} once you have sent this.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${tr("Check it, then say what happened.")}</span></p></div>` : ""}
+${about ? html`<div class="fromhh">${zyper("", "small")}<p><b>${tr("A report about the app {name}.", { name: about.name || about.id })}</b> <span>${tr("A maintainer looks at it. A version on its way to the store waits until then.")}</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${tr(c.title)}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? tr("The screen stays black after sleep") : tr("Hide games I finished")}">
 <div class="similar" data-similar aria-live="polite"></div></div>
@@ -122,8 +128,12 @@ export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
   // Back to the same form after signing in, with the handheld's link if it came from one
   const hhq = kind === "bug" ? new URLSearchParams(String(f.get("hhq") || "")) : null;
   const back = hhq && hhq.get("from") === "hh" ? `&${new URLSearchParams([...hhq].filter(([k]) => HH_KEYS.includes(k))).toString()}` : "";
-  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/new?kind=${kind}${back}`));
+  const named = kind === "bug" && appsOn(env) && APP_ID.test(String(f.get("app") || "")) ? String(f.get("app")) : "";
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/new?kind=${kind}${back}${named && !back.includes("app=") ? `&app=${named}` : ""}`));
   const out = await postRequest(env, p, f);
+  // A report named for an app flags its record, which stops its 48 hours
+  const about = out.id && named ? await appById(env.DB, named) : null;
+  if (about) await reportApp(env, ctx, about, out.id, p);
   // In English for everyone, after the answer (src/translate.js)
   if (out.id) ctx.waitUntil(translateRequest(env, out.id).catch(() => {}));
   // "This is mine too": the post joins an open item at once (its details and
@@ -156,6 +166,6 @@ export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
 <input type="hidden" name="confirm" value="new"><button class="btn full" type="submit">${tr("No, mine is new")}</button></form>
 <p><a class="back" href="${`/board/new?kind=${d.kind}`}">‹ ${tr("Back to edit")}</a></p>` });
   }
-  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed", "restart", "hhq", "t"].map(k => [k, String(f.get(k) || "")])) }, out.error);
+  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed", "restart", "hhq", "t", "app"].map(k => [k, String(f.get(k) || "")])) }, out.error);
   return page({ title: tr("Not now"), status: out.status, body: html`<h1>${tr("Not now")}</h1><p class="sub">${out.error}</p><p><a href="/board">${tr("Back to the board")}</a></p>` });
 }

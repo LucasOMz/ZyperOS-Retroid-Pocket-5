@@ -5,6 +5,7 @@
 #include "config.h"      /* CFG_NO_COLOR: a lift in no system's color */
 #include "design.h"
 #include "ds/layout.h"
+#include "ds/mark.h"     /* ds_more */
 #include "ui.h"
 
 #include <math.h>
@@ -76,13 +77,64 @@ static int answer_need(TTF_Font *f, const char *word, unsigned mark)
 	       (mark & DS_CONFIRM_B ? DS_CONFIRM_GLYPH + DS_CONFIRM_GLYPH_GAP : 0);
 }
 
+/* What the word the right answer reads while rows are hidden takes: the
+ * word, the list's more mark after it, its slab's ends and all */
+static int more_need(TTF_Font *f, const char *word)
+{
+	return ui_text_width(f, word) + DS_CONFIRM_GLYPH_GAP + DS_MORE_W + 2 * DS_CONFIRM_WORD_PAD;
+}
+
+/* The most an answer takes in `f`: the right one of a question with rows is
+ * sized for the wider of its two words, so its slab holds still when the
+ * word changes */
+static int answer_most(TTF_Font *f, const ds_confirm *c, int i)
+{
+	int need = answer_need(f, c->answer[i], c->mark[i]);
+
+	if (i == 1 && c->more && *c->more && c->rows && c->nrows > 0) {
+		int more = more_need(f, c->more);
+
+		if (more > need) need = more;
+	}
+	return need;
+}
+
+/* One thing of the rows' window: a row, or after the last of them the
+ * sentence */
+static int item_h(const ds_confirm_lay *l, int i, int nrows)
+{
+	if (nrows > DS_CONFIRM_ROWS) nrows = DS_CONFIRM_ROWS;
+	return i < nrows ? l->row_h[i] : l->note_h;
+}
+
+/* The rows' window `win` tall: its last place (the fewest things from the
+ * end on that fill it); what each place shows, in `shown` (a place a
+ * thing at the most); and the least a place before the last shows, `win`
+ * itself where the window has one place */
+static int window_at(const ds_confirm_lay *l, int nitems, int nrows, int win, int shown[DS_CONFIRM_ROWS + 1],
+                     int *least)
+{
+	int from, h, k, last;
+
+	for (k = nitems, h = 0; k > 1 && h + item_h(l, k - 1, nrows) <= win; k--) h += item_h(l, k - 1, nrows);
+	last = k < nitems ? k : nitems - 1;
+	*least = win;
+	for (from = 0; from <= last; from++) {
+		for (k = from, h = 0; k < nitems && (k == from || h + item_h(l, k, nrows) <= win); k++)
+			h += item_h(l, k, nrows);
+		if (shown) shown[from] = h;
+		if (from < last && h < *least) *least = h;
+	}
+	return last;
+}
+
 void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top, int avail,
                        ds_confirm_lay *l)
 {
 	TTF_Font *fh = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	const int pad = DS_MENU_PAD, row = DS_MENU_ROW, rule_h = pad / 2 + DS_RULE;
 	const int step_m = ui_font_line(UI_F_MENU) + pad / 3, step_s = ui_font_line(UI_F_META) + pad / 3;
-	int content_off, room, ans_h, half, full, qh, n, fit, i, ay;
+	int content_off, room, ans_h, half, full, qh, n, fit, i, ay, nitems = 0;
 	const char *heading = c->heading ? c->heading : "";
 
 	memset(l, 0, sizeof *l);
@@ -111,16 +163,16 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	full = l->panel.w - 2 * DS_CONFIRM_INSET;
 	l->side = true;
 	for (i = 0; i < 2; i++)
-		if (answer_need(fm, c->answer[i], c->mark[i]) > half) l->small = true;
+		if (answer_most(fm, c, i) > half) l->small = true;
 	if (l->small)
 		for (i = 0; i < 2; i++)
-			if (answer_need(fs, c->answer[i], c->mark[i]) > half) l->side = false;
+			if (answer_most(fs, c, i) > half) l->side = false;
 	if (!l->side) {
 		l->small = false;
 		for (i = 0; i < 2; i++)
-			if (answer_need(fm, c->answer[i], c->mark[i]) > full) l->small = true;
+			if (answer_most(fm, c, i) > full) l->small = true;
 		for (i = 0; i < 2; i++)
-			if (answer_need(fs, c->answer[i], c->mark[i]) > full) l->whole = false;
+			if (answer_most(fs, c, i) > full) l->whole = false;
 	}
 	ans_h = l->side ? row : 2 * row;
 
@@ -129,7 +181,79 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	 * Switch to Test, 2026-12-01: the content's width, then balanced, left
 	 * it a narrow column over a full-width row); in **meta** when that does
 	 * not fit over the answers; scrolling in its room only past that */
-	room = avail - content_off - pad - ans_h;
+	/* What it asks for, each row as tall as its reason needs (src/ds/askrow.h),
+	 * a gap over the first: their room comes off the question's */
+	for (i = 0; c->rows && i < c->nrows && i < DS_CONFIRM_ROWS; i++) {
+		l->row_h[i] = ds_ask_row_height(&c->rows[i], c->width, DS_CONFIRM_ASK_ROW, DS_CONFIRM_ASK_ART);
+		l->rows_h += l->row_h[i];
+		nitems++;
+	}
+	if (l->rows_h) {
+		l->note_h = ds_ask_note_height(c->note, c->width);
+		l->rows_h += l->note_h;
+		if (l->note_h) nitems++;
+	}
+	l->rows_win = l->rows_h;
+	l->rows_to = nitems;
+	if (l->rows_h && c->text && *c->text) l->rows_h += DS_CONFIRM_ASK_GAP;
+	/* The rows and the sentence that do not all fit under the question
+	 * set whole in **meta**: a window of as many whole ones as fit, and
+	 * the more mark's band under it */
+	if (nitems) {
+		const int gap = l->rows_h - l->rows_win;
+		/* ...and the rule over the answers has its room first: rows
+		 * that fit only by pushing it out do not fit, their last
+		 * reason on the answers */
+		const int most = avail - content_off - pad - ans_h - gap - rule_h -
+		                 lines_of(fs, c->text, full, l->lines) * step_s;
+
+		if (l->rows_win > most) {
+			int from, h, k;
+			const int room_win = most - DS_CONFIRM_ASK_GAP > DS_CONFIRM_ASK_ROW ? most - DS_CONFIRM_ASK_GAP
+			                                                                  : DS_CONFIRM_ASK_ROW;
+			int shown[DS_CONFIRM_ROWS + 1], tallest = 0, before = 0, places, band = -1, least;
+
+			for (k = 0; k < nitems; k++)
+				if (item_h(l, k, c->nrows) > tallest) tallest = item_h(l, k, c->nrows);
+			/* The window is as tall as what it shows, not as tall as
+			 * the room: a panel is as tall as what is in it (DESIGN.md
+			 * 11.3), and whole rows in all of the room left a band of
+			 * nothing under them, most of a row tall. It is as tall as
+			 * the most the room lets a place before the last show, so
+			 * no place shows less than the room has for it; or as tall
+			 * as the last place, which is what is left, where that is
+			 * taller and leaves less empty before it (a row and a long
+			 * sentence, which a lower window would part). A last place
+			 * that holds much more than the others never makes the
+			 * window taller: that would leave its band at every place
+			 * before it. Never lower than the tallest thing in it, and
+			 * one height, with the panel, at every place. */
+			places = window_at(l, nitems, c->nrows, room_win, shown, &least) + 1;
+			for (k = 0; k < places - 1; k++)
+				if (shown[k] > before) before = shown[k];
+			l->rows_win = room_win;
+			for (k = 0; k < places; k++) {
+				const int win = shown[k];
+
+				if (win < before || win < tallest || win > room_win) continue;
+				window_at(l, nitems, c->nrows, win, NULL, &least);
+				if (band < 0 || win - least < band || (win - least == band && win > l->rows_win)) {
+					band = win - least;
+					l->rows_win = win;
+				}
+			}
+			l->rows_most = window_at(l, nitems, c->nrows, l->rows_win, NULL, &least);
+			from = c->rows_first < 0 ? 0 : c->rows_first > l->rows_most ? l->rows_most : c->rows_first;
+			for (k = from, h = 0; k < nitems && (k == from || h + item_h(l, k, c->nrows) <= l->rows_win); k++)
+				h += item_h(l, k, c->nrows);
+			l->rows_from = from;
+			l->rows_to = k;
+			l->rows_h = gap + l->rows_win + DS_CONFIRM_ASK_GAP;
+		}
+	}
+	/* A question with rows keeps its rule over the answers, at every place
+	 * of their window: its room is no room of the question's */
+	room = avail - content_off - pad - ans_h - l->rows_h - (nitems ? rule_h : 0);
 	if (room < step_s) room = step_s;
 	l->window = room;
 	l->step = step_m;
@@ -150,17 +274,18 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	qh = l->scroll ? fit * l->step : n * l->step;
 	/* A rule between the question and its answers where there is room, so
 	 * a long question does not read on into Delete */
-	l->rule = n > 0 && (l->scroll ? room - qh >= rule_h : (n < fit || room - n * l->step >= rule_h));
+	l->rule = n > 0 && (nitems || (l->scroll ? room - qh >= rule_h : (n < fit || room - n * l->step >= rule_h)));
 	if (l->scroll) l->window = qh;
 
-	l->panel.h = content_off + qh + (l->rule ? rule_h : 0) + ans_h + pad;
+	l->rows_y = content_off + qh;
+	l->panel.h = content_off + qh + l->rows_h + (l->rule ? rule_h : 0) + ans_h + pad;
 	l->panel.x = (screen_w - l->panel.w) / 2;
 	l->panel.y = (screen_h - l->panel.h) / 2;
 	if (l->panel.y < top) l->panel.y = top;
 	l->content_x = l->panel.x + pad;
 	l->q_y = content_off;
 
-	ay = l->panel.y + content_off + qh + (l->rule ? rule_h : 0);
+	ay = l->panel.y + content_off + qh + l->rows_h + (l->rule ? rule_h : 0);
 	for (i = 0; i < 2; i++)
 		l->ans[i] = l->side
 		    ? (SDL_Rect){ l->panel.x + DS_CONFIRM_INSET + i * (half + DS_CONFIRM_GAP), ay, half, row }
@@ -231,6 +356,26 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		/* drawn in lines, so said whole to the host's check */
 		if (!l.scroll && l.nlines > 1) ui_fit_drawn(c->text);
 		y = qy + qh;
+		/* What it asks for: its rows from the content's left, under the
+		 * question and a gap */
+		if (l.rows_h) {
+			const int nrows = c->nrows < DS_CONFIRM_ROWS ? c->nrows : DS_CONFIRM_ROWS;
+			const int wy = l.panel.y + l.rows_y + (l.nlines > 0 ? DS_CONFIRM_ASK_GAP : 0);
+			int ry = wy;
+
+			/* The window's whole rows, and the sentence when it is one
+			 * of them; the more marks while there is more either way */
+			for (i = l.rows_from; i < l.rows_to; i++) {
+				if (i < nrows)
+					ds_ask_row_draw(r, &c->rows[i], l.content_x, ry, l.content_w, DS_CONFIRM_ASK_ROW, DS_CONFIRM_ASK_ART);
+				else
+					ds_ask_note_draw(r, c->note, l.content_x, ry, l.content_w);
+				ry += item_h(&l, i, c->nrows);
+			}
+			if (l.rows_from > 0) ds_more(r, (float)cx, (float)(wy - DS_MORE_H - 4), true, UI_TEXT_DIM);
+			if (l.rows_from < l.rows_most) ds_more(r, (float)cx, (float)(wy + l.rows_win + 4), false, UI_TEXT_DIM);
+			y += l.rows_h;
+		}
 		if (l.rule) ds_panel_rule(r, l.content_x, y + (pad / 2 - DS_RULE) / 2, l.content_w,
 		                          ui_col(thm->edge, 255));
 	}
@@ -253,14 +398,18 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		ui_round_rect(r, &f, DS_RADIUS_ROW, ui_col(thm->accent, 255));
 
 		for (i = 0; i < 2; i++) {
-			const char *word = c->answer[i] ? c->answer[i] : "";
+			/* The right answer while rows are hidden under the window:
+			 * the word that says what A does there, and the list's more
+			 * mark after it, in the word's own ink */
+			const bool reads_on = i == 1 && c->more && *c->more && ds_confirm_reads_on(&l, l.rows_from);
+			const char *word = reads_on ? c->more : c->answer[i] ? c->answer[i] : "";
 			float w = 1.0f - fabsf(fill - (float)i);
 			SDL_Color rest = c->mark[i] & DS_CONFIRM_WARN ? ui_col(thm->warning, 255) : UI_TEXT_SOFT;
 			SDL_Color ink = mix(rest, on, w);
 			bool glyph = (c->mark[i] & DS_CONFIRM_B) != 0;
 			int ww = ui_text_width(fa, word);
 			int gs = DS_CONFIRM_GLYPH;
-			int total = ww + (glyph ? gs + DS_CONFIRM_GLYPH_GAP : 0);
+			int total = ww + (glyph ? gs + DS_CONFIRM_GLYPH_GAP : 0) + (reads_on ? DS_CONFIRM_GLYPH_GAP + DS_MORE_W : 0);
 			SDL_Rect s = l.ans[i];
 			int mid = s.y + s.h / 2, x = s.x + (s.w - total) / 2;
 
@@ -271,6 +420,9 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 				x += DS_CONFIRM_GLYPH + DS_CONFIRM_GLYPH_GAP;
 			}
 			ui_text(r, fa, word, x, ui_cap_y(fa, mid), -1, ink);
+			if (reads_on)
+				ds_more(r, (float)(x + ww + DS_CONFIRM_GLYPH_GAP) + DS_MORE_W / 2.0f, (float)mid - DS_MORE_H / 2.0f,
+				        false, ink);
 		}
 	}
 	ds_panel_close(&l.panel, pose, posed, pass);

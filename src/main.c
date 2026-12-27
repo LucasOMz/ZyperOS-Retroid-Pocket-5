@@ -123,6 +123,7 @@
 #include "audioout.h"
 #include "uisound.h"
 #include "menu_pick.h"
+#include "pickfolder.h"
 #include "menu.h"
 #include "menumotion.h"
 #include "message.h"
@@ -169,6 +170,8 @@
 #include "game_menu.h"
 #include "pico8.h"
 #include "portmenu.h"
+#include "zyapp.h"
+#include "appdoc.h"
 #include "gamedel.h"
 #include "gamerows.h"
 #include "portinfo.h"
@@ -191,6 +194,9 @@
 #include "lowbatt.h"
 #include "charging.h"
 #include "app.h"
+#include "apps_screen.h"
+#include "store_run.h"
+#include "store_screen.h"
 #include "card2.h"
 #include "card2_shelf.h"
 #include "card2io.h"
@@ -281,6 +287,7 @@ static void on_sigterm(int sig) { (void)sig; want_quit = 1; plat_terminate(); }
 bool g_port_menu;
 /* ...over a program still starting, under its loading screen (PORT_MENU_WAITING) */
 bool g_port_waiting;
+bool g_port_net_wanted;
 
 /* Boot time is the one number a launcher cannot be careless about, so the
  * phases are timed and logged rather than guessed at. On the project this
@@ -1576,7 +1583,7 @@ void view_load(app *a)
 		a->view[i].grid = !a->view[i].listed && view_grid(a->sys.systems[i].tag);
 		/* Never MP4's (view_turn) */
 		a->view[i].video = !a->view[i].listed && !a->view[i].grid && view_video(a->sys.systems[i].tag) &&
-		                   !is_mp4(&a->sys.systems[i]);
+		                   !is_mp4(&a->sys.systems[i]) && !is_apps(&a->sys.systems[i]);
 		a->view[i].lm.set = false;
 		a->view[i].gm.set = false;
 		a->view[i].vm.set = false;
@@ -1602,9 +1609,9 @@ void view_turn(app *a, int sys, int dir)
 	int k = view_index(v);
 
 	/* MP4's shelf has no Video view: an album has no snap to play
-	 * (DESIGN.md 11.67) */
+	 * (DESIGN.md 11.67); nor Apps', whose icons have none (11.102) */
 	do k = (k + (dir < 0 ? VIEW_COUNT - 1 : 1)) % VIEW_COUNT;
-	while (k == VIEW_VIDEO && is_mp4(&a->sys.systems[sys]));
+	while (k == VIEW_VIDEO && (is_mp4(&a->sys.systems[sys]) || is_apps(&a->sys.systems[sys])));
 	view_set(a, sys, k, true);
 }
 
@@ -1615,6 +1622,8 @@ void view_set(app *a, int sys, int k, bool keep)
 {
 	sysview *v = &a->view[sys];
 
+	/* Apps has no Video view (DESIGN.md 11.102): asked for, it is Covers */
+	if (k == VIEW_VIDEO && is_apps(&a->sys.systems[sys])) k = VIEW_COVERS;
 	v->listed = k == VIEW_LIST;
 	v->grid = k == VIEW_GRID;
 	v->video = k == VIEW_VIDEO;
@@ -1758,6 +1767,9 @@ void sort_shelf(app *a, int sys)
 		    !fav_is(a->sys.systems[sys].tag, sv_game(v, at)->file))
 			v->fav_from++;
 	}
+	/* And the store's entry first among Apps', the same way (DESIGN.md
+	 * 11.102) */
+	if (is_apps(&a->sys.systems[sys])) apps_pin(v->list.items, v->list.count);
 	/* Its games moved: All Games' places in them follow (src/shelfbuild.h).
 	 * Not a folder of a shelf with folders, which is a copy of its games
 	 * (sys_games is `all`, unsorted) */
@@ -1770,7 +1782,7 @@ void sort_shelf(app *a, int sys)
 bool fav_first_offered(app *a, int sys)
 {
 	return sys >= 0 && sys < a->sys.count && !is_mp4(&a->sys.systems[sys]) &&
-	       (!a->view[sys].owner || a->view[sys].ref) && !shots_shelf(a, sys);
+	       !is_apps(&a->sys.systems[sys]) && (!a->view[sys].owner || a->view[sys].ref) && !shots_shelf(a, sys);
 }
 
 /* Shelf `sys` sorted again with the cursor on the game it was on, not on
@@ -2955,6 +2967,9 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 			                                sv_game(v, i)->folder, &v->tw[i], &v->th[i]);
 			v->cb[i] = 1.0f;
 		}
+	} else if (game_card_wanted(v, i) && apps_cover_want(a, s, i, o, sv_game(v, i))) {
+		/* An app's icon (src/apps_screen.h), on the Apps shelf and on
+		 * Recents: made on a worker, its plate's corners its own */
 	} else if (game_card_wanted(v, i) &&
 	           own_cover_path(a, o, sv_game(v, i), theme_index(), pm, sizeof pm)) {
 		/* An entry's own cover (PortMaster's, Splore's), in the theme that
@@ -3379,6 +3394,7 @@ void free_shelf_textures(app *a)
 	texload_bump();
 	if (g_panel_tex) { SDL_DestroyTexture(g_panel_tex); g_panel_tex = NULL; }
 	zyper_textures_free();
+	ds_pixels_free();
 	/* Now Playing's cover is a texture of this renderer too, and the fallback
 	 * that runs a game (launch) destroys the renderer after this: left,
 	 * g_np.tex would dangle, and np_cover, which sees it made, would draw it.
@@ -4982,7 +4998,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	}
 }
 
-static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks,
+static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks, int n,
                                int sel, int width, bool live, mm_pose pose);
 
 /* The panel on screen again, at `pose`, Zyper going on from where he was:
@@ -5024,7 +5040,7 @@ void snap_draw(app *a, mm_pose pose)
 		return;
 	}
 	if (s->kind == PANEL_CONFIRM) {
-		confirm_panel_draw(a, s->heading, s->rows, s->marks, s->sel, s->fixed_w, false, pose);
+		confirm_panel_draw(a, s->heading, s->rows, s->marks, s->n, s->sel, s->fixed_w, false, pose);
 		return;
 	}
 	static menu_tabs rest;
@@ -5118,7 +5134,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_TEST) testbuild_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
-	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, sel, fixed_w, true, f.panel);
+	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, n, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
 	                visits_all, loop_at, heading_note, f.panel);
 }
@@ -5591,7 +5607,10 @@ const su_view *up_view(bool now)
 	up_first_line(p, g_up.prev, sizeof g_up.prev);
 	up_read("/etc/zyperos/system", text, sizeof text);
 	sscanf(text, "version %63s", sysv);
-	snprintf(g_up.system, sizeof g_up.system, "%s", sysv);
+	/* A version longer than the page's field is no version this page
+	 * knows: cut short it would be compared, and shown, as another */
+	if (strlen(sysv) >= sizeof g_up.system) sysv[0] = '\0';
+	memcpy(g_up.system, sysv, strlen(sysv) + 1);
 	if (g_up.prev[0] && sysv[0] && su_version_cmp(g_up.prev, sysv) < 0) g_up.prev[0] = 0;
 	/* On a card with two system slots, Roll Back goes to the system in the
 	 * other slot (zyperos-update rollback decides; it says which) */
@@ -5854,6 +5873,8 @@ void tick_update_daily(bool in_game)
 
 	if (last && t - last < 2000) return;
 	last = t ? t : 1;
+	/* The store's own: an update of an app by itself, never over a game */
+	if (!in_game) stq_auto_tick();
 	if (t - t_boot0 < 30000 || !up_have()) return;
 	v = up_view(true);
 	/* The system's newer ZyperOS found no room on the card at this start */
@@ -5905,7 +5926,7 @@ bool random_pick(app *a, bool all, int *shelf, int *game)
 		count[i] = sys_games(&a->view[i])->count;
 		/* Not MP4, whose cards are albums, nor - from every system -
 		 * Favorites, whose games are on their own shelves too */
-		use[i] = all ? !is_mp4(s) && !a->view[i].owner && !pm_only_offer(a, i)
+		use[i] = all ? !is_mp4(s) && !is_apps(s) && !a->view[i].owner && !pm_only_offer(a, i)
 		             : i == a->sys_cursor && !is_mp4(s);
 	}
 	/* Never an entry of a shelf's own that is no game (Splore's, PortMaster's
@@ -5924,7 +5945,8 @@ bool random_pick(app *a, bool all, int *shelf, int *game)
 		if (*game < 0 || *game >= gl->count) break;
 		own = a->view[*shelf].all ? *shelf : shelf_owner(a, *shelf, *game);
 		if (!splore_is_entry(a, own, sys_game(&a->view[*shelf], *game)) &&
-		    !pm_is_offer(a, own, sys_game(&a->view[*shelf], *game)))
+		    !pm_is_offer(a, own, sys_game(&a->view[*shelf], *game)) &&
+		    !apps_is_store(sys_game(&a->view[*shelf], *game)))
 			break;
 	}
 	last_shelf = *shelf;
@@ -5952,9 +5974,16 @@ void wait_panel(app *a, const char *heading, const char *msg)
 {
 	menu_row row = { msg, NULL, false };
 
+	void *ctx = NULL;
+	const menu_style *over = panel_over(&ctx);
+
 	tick_theme(a);
-	draw_shelf(a);
-	ui_scrim(a->r, 0);
+	if (over) {
+		over->backdrop(a, ctx, 1.0f);
+	} else {
+		draw_shelf(a);
+		ui_scrim(a->r, 0);
+	}
 	menu_message(a, heading, row, MENU_ZYPEROS);
 	plat_draw_osd(a->r);
 	plat_present();
@@ -6242,12 +6271,42 @@ static unsigned g_cq_t0;
 static bool confirm_pass_begin(void *ctx) { return panel_pass_begin(ctx); }
 static void confirm_pass_end(void *ctx, const SDL_Rect *panel, mm_pose pose) { panel_pass_end(ctx, panel, pose); }
 
-static ds_confirm confirm_of(const char *heading, const menu_row *rows, const int *marks, int sel,
+/* What an app asks for, under the words of the question being asked (DESIGN.md
+ * 11.105, confirm_ask_rows): kept here for its run, and carried in the
+ * panel's rows after the two answers, a mark each, so the copy that leaves
+ * has them too */
+static ds_ask_row g_cq_rows[DS_CONFIRM_ROWS];
+static int g_cq_nrows;
+/* ...and the sentence under them (The whole card's), carried as one more
+ * row, whose mark says it is no thing */
+static const char *g_cq_note;
+/* ...and where their window is, when they do not all fit (src/ds/confirm.h):
+ * one more row with no word, its mark the window's first row */
+static int g_cq_first;
+/* ...and the word the right answer reads while rows are hidden under that
+ * window ("Next"): one more row, its mark saying which */
+#define CQ_ROWS (3 + DS_CONFIRM_ROWS + 3)
+#define CQ_MARK_NOTE ((int)DS_PIXEL_COUNT + 1)
+#define CQ_MARK_MORE ((int)DS_PIXEL_COUNT + 2)
+#define CQ_MARK_FIRST ((int)DS_PIXEL_COUNT + 3)
+
+static ds_confirm confirm_of(const char *heading, const menu_row *rows, const int *marks, int n, int sel,
                              int width)
 {
+	static ds_ask_row asks[DS_CONFIRM_ROWS];
 	ds_confirm c = { heading, rows[0].label, { rows[1].label, rows[2].label },
 	                 { (unsigned)marks[1], (unsigned)marks[2] }, width, sel, (float)sel, -1, 0.0f,
-	                 anim_now() - g_cq_t0 };
+	                 anim_now() - g_cq_t0, NULL, 0, NULL, 0, NULL };
+	int i;
+
+	for (i = 3; i < n && i < CQ_ROWS; i++) {
+		if (marks[i] == CQ_MARK_NOTE) c.note = rows[i].label;
+		else if (marks[i] == CQ_MARK_MORE) c.more = rows[i].label;
+		else if (marks[i] >= CQ_MARK_FIRST) c.rows_first = marks[i] - CQ_MARK_FIRST;
+		else if (c.nrows < DS_CONFIRM_ROWS)
+			asks[c.nrows++] = (ds_ask_row){ (ds_pixel)marks[i], rows[i].label, rows[i].value, NULL, false };
+	}
+	if (c.nrows) c.rows = asks;
 
 	if (marks[0] & 15) {
 		c.pressed = (marks[0] & 15) - 1;
@@ -6256,11 +6315,11 @@ static ds_confirm confirm_of(const char *heading, const menu_row *rows, const in
 	return c;
 }
 
-static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks,
+static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks, int n,
                                int sel, int width, bool live, mm_pose pose)
 {
 	const ds_pass pass = { panel_scaled, confirm_pass_begin, confirm_pass_end, a };
-	ds_confirm c = confirm_of(heading, rows, marks, sel, width);
+	ds_confirm c = confirm_of(heading, rows, marks, n, sel, width);
 
 	if (live) {
 		c.fill = g_cq_fill;
@@ -6273,9 +6332,10 @@ static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows
 /* The question's rows and marks, as panel_show keeps them: the question, the
  * left answer, the right; B's glyph on the answer B gives, warning on the one
  * that loses something */
-static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int marks[3])
+static int confirm_rows_of(cq_id q, const char *text, menu_row rows[CQ_ROWS], int marks[CQ_ROWS])
 {
 	const cq_def *d = cq_of(q);
+	int i;
 
 	rows[0] = (menu_row){ text ? text : "", NULL, false };
 	rows[1] = (menu_row){ T(d->left), NULL, true };
@@ -6283,6 +6343,25 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
+	/* ...and what the app asks for, a row and its mark each */
+	for (i = 0; i < g_cq_nrows; i++) {
+		rows[3 + i] = (menu_row){ g_cq_rows[i].name, g_cq_rows[i].reason, false };
+		marks[3 + i] = (int)g_cq_rows[i].art;
+	}
+	i = 3 + g_cq_nrows;
+	if (g_cq_nrows && g_cq_note && *g_cq_note) {
+		rows[i] = (menu_row){ g_cq_note, NULL, false };
+		marks[i++] = CQ_MARK_NOTE;
+	}
+	if (g_cq_nrows) {
+		rows[i] = (menu_row){ T(S_STORE_ASK_NEXT), NULL, false };
+		marks[i++] = CQ_MARK_MORE;
+	}
+	if (g_cq_nrows && g_cq_first > 0) {
+		rows[i] = (menu_row){ "", NULL, false };
+		marks[i++] = CQ_MARK_FIRST + g_cq_first;
+	}
+	return i;
 }
 
 /* A question's heading with the second slot's name in it (CQ_HEAD_SLOT2),
@@ -6291,10 +6370,10 @@ static char g_cq_head[256];
 
 void confirm_show(app *a, cq_id q, const char *text, int sel)
 {
-	menu_row rows[3];
-	int marks[3];
+	menu_row rows[CQ_ROWS];
+	int marks[CQ_ROWS];
+	int n = confirm_rows_of(q, text, rows, marks);
 
-	confirm_rows_of(q, text, rows, marks);
 	marks[0] = CQ_MARK_PRESS(g_cq_pressed, g_cq_press);
 	{
 		/* A question of two sentences is drawn as one; each said drawn to
@@ -6307,8 +6386,8 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 		}
 	}
 	g_tile_marks = marks;
-	g_tile_marks_n = 3;
-	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, 3, sel,
+	g_tile_marks_n = n;
+	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, n, sel,
 	           menu_std_width(a), MENU_ZYPEROS,
 	           NULL, false, 0, NULL);
 	g_tile_marks = NULL;
@@ -6317,25 +6396,29 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 
 void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 {
-	menu_row rows[3];
-	int marks[3];
+	menu_row rows[CQ_ROWS];
+	int marks[CQ_ROWS];
 	ds_confirm c;
+	int n = confirm_rows_of(q, text, rows, marks);
 
-	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, n, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
+}
+
+/* One frame of a question, the cursor on answer `sel` */
+static void confirm_preview_on(app *a, cq_id q, const char *text, int sel)
+{
+	g_cq_fill = (float)sel;
+	g_cq_pressed = -1;
+	g_cq_t0 = anim_now();
+	confirm_show(a, q, text, sel);
 }
 
 void confirm_preview(app *a, cq_id q, const char *text)
 {
 	/* the cursor where the question starts it (cq_start: the left, or the
 	 * right where CQ_START_RIGHT says) */
-	int sel = cq_start(cq_of(q), true).sel;
-
-	g_cq_fill = (float)sel;
-	g_cq_pressed = -1;
-	g_cq_t0 = anim_now();
-	confirm_show(a, q, text, sel);
+	confirm_preview_on(a, q, text, cq_start(cq_of(q), true).sel);
 }
 
 /* The keys this pass, as src/confirmq.h's rule reads them: the strongest */
@@ -6376,6 +6459,8 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 	bool pressing = false, cut = false;
 	float k;
 
+	if (!over) over = panel_over(&ctx);
+	g_cq_first = 0;
 	confirm_lay(a, q, text, &lay);
 	st = cq_start(d, lay.side);
 	tween_snap(&fill, (float)st.sel);
@@ -6425,6 +6510,25 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 				menu_leaving(a);   /* every screen closes, heard as a back */
 				break;
 			}
+			/* Rows of what an app asks for that do not all fit stand in
+			 * a window (src/ds/confirm.h): Up and Down move it, a row
+			 * at a time. And a yes is for what was on the screen: A on
+			 * the yes reads on while there is more below, and answers
+			 * once the window's end was shown. */
+			if (lay.rows_most > 0 && lay.side &&
+			    (key == CQK_UP || key == CQK_DOWN ||
+			     (key == CQK_A && st.sel == 1 && ds_confirm_reads_on(&lay, g_cq_first)))) {
+				int to = g_cq_first + (key == CQK_UP ? -1 : 1);
+
+				if (to < 0 || to > lay.rows_most) {
+					if (fresh) uisound_play(DS_SOUND_EDGE);
+				} else {
+					g_cq_first = to;
+					uisound_play(DS_SOUND_MOVE);
+					redraw_now();
+				}
+				key = CQK_NONE;
+			}
 			s = cq_press(d, st, key, fresh);
 			if (key >= CQK_LEFT && key <= CQK_DOWN && (s.moved || s.edge))
 				step_sound(a, confirm_button(key), st.sel, s.sel);
@@ -6455,9 +6559,11 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 		confirm_show(a, q, text, st.sel);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the question and the answer under the cursor,
-		 * as the menu runner says its panels (src/menu_runner.c) */
+		 * as the menu runner says its panels (src/menu_runner.c), by the
+		 * word on its slab: the right one's while it reads on is Next */
 		desk_note_focus(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), st.sel,
-		                T(st.sel ? d->right : d->left));
+		                !st.sel ? T(d->left)
+		                : g_cq_nrows && ds_confirm_reads_on(&lay, g_cq_first) ? T(S_STORE_ASK_NEXT) : T(d->right));
 #endif
 		plat_draw_osd(a->r);
 		plat_present();
@@ -6468,12 +6574,64 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 		g_snap->marks[0] = CQ_MARK_PRESS(g_cq_pressed, g_cq_press);
 	g_cq_pressed = -1;
 	panel_close(a, lv, cut || !a->running || (over && plat_run_power_pressed()));
+	g_cq_first = 0;
 	return a->running ? answer : CQ_NONE;
 }
 
 bool confirm_ask(app *a, cq_id q, const char *text)
 {
 	return confirm_ask_ex(a, q, text, NULL, NULL, NULL) == CQ_RIGHT;
+}
+
+static void confirm_rows_set(const ds_ask_row *rows, int n, const char *note)
+{
+	g_cq_nrows = 0;
+	for (int i = 0; rows && i < n && i < DS_CONFIRM_ROWS; i++) g_cq_rows[g_cq_nrows++] = rows[i];
+	g_cq_note = note;
+}
+
+int confirm_ask_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                     const menu_style *over, void *ctx)
+{
+	int answer;
+
+	confirm_rows_set(rows, n, note);
+	answer = confirm_ask_ex(a, q, text, over, ctx, NULL);
+	confirm_rows_set(NULL, 0, NULL);
+	return answer;
+}
+
+void confirm_preview_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note)
+{
+	confirm_rows_set(rows, n, note);
+	confirm_preview(a, q, text);
+	confirm_rows_set(NULL, 0, NULL);
+}
+
+void confirm_preview_rows_at(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                             int first)
+{
+	confirm_rows_set(rows, n, note);
+	g_cq_first = first;
+	confirm_preview_on(a, q, text, 1);
+	g_cq_first = 0;
+	confirm_rows_set(NULL, 0, NULL);
+}
+
+void confirm_lay_rows(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                      ds_confirm_lay *l)
+{
+	confirm_lay_rows_at(a, q, text, rows, n, note, 0, l);
+}
+
+void confirm_lay_rows_at(app *a, cq_id q, const char *text, const ds_ask_row *rows, int n, const char *note,
+                         int first, ds_confirm_lay *l)
+{
+	confirm_rows_set(rows, n, note);
+	g_cq_first = first;
+	confirm_lay(a, q, text, l);
+	g_cq_first = 0;
+	confirm_rows_set(NULL, 0, NULL);
 }
 
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx)
@@ -6594,7 +6752,10 @@ void refresh_game_titles(app *a)
 		if (v->ref) continue;
 		/* Not Screenshots: an entry's file is its picture's, and its title
 		 * is its game's as the shelf was read (DESIGN.md 11.68) */
-		if (is_mp4(&a->sys.systems[si]) || shots_shelf(a, si) || v->list.count <= 0) continue;
+		/* Nor Apps: an app's name is its manifest's (src/apps_screen.h) */
+		if (is_mp4(&a->sys.systems[si]) || is_apps(&a->sys.systems[si]) || shots_shelf(a, si) ||
+		    v->list.count <= 0)
+			continue;
 		owner = shelf_owner(a, si, v->cursor);
 		snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
 		if (!v->owner) {
@@ -6788,7 +6949,8 @@ static int menu_rows_widest(app *a)
 	 * order, a row no menu has. */
 	for (i = 0; i < a->sys.count; i++) {
 		bool mp4 = is_mp4(&a->sys.systems[i]);
-		bool own  = mp4 || a->view[i].owner;
+		/* Apps' menu is Favorites' rows too (sys_menu's fav) */
+		bool own  = mp4 || a->view[i].owner || is_apps(&a->sys.systems[i]);
 		/* Screenshots' Sort By and View are its first two (SM_SHOT_ROWS) */
 		bool shots = i == shelf_shots_at(a);
 		int  srow = shots ? 0 : own ? 1 : sm_pos(a, i, SM_SORT), show = -1, lookrow = -1;
@@ -7520,6 +7682,7 @@ static int port_menu_main(int argc, char **argv)
 	const bool lock = argc > 4 && !strcmp(argv[4], PORT_MENU_LOCK_ARG);
 	const char *dot = strrchr(game, '.');
 	const system_cfg *s = NULL;
+	const port_doc *app = NULL;
 	char path[CFG_STR * 2];
 	int how, i;
 
@@ -7554,12 +7717,50 @@ static int port_menu_main(int argc, char **argv)
 			s = &a.sys.systems[i];
 			break;
 		}
+	/* Over an app (src/portmenu.h, APP_MENU_TAG): the Apps shelf is no line
+	 * of systems.cfg, so the system this menu is over is made here, for
+	 * this menu alone: a program of its own, as a port is, under the app's
+	 * own name from its manifest, with the manifest's controls for pages */
+	if (!s && !strcmp(tag, APP_MENU_TAG) && a.sys.count < CFG_MAX_SYSTEMS) {
+		static port_doc doc;
+		system_cfg *q = &a.sys.systems[a.sys.count];
+		/* The game is its folder, <card>/Apps/<id>: the id is its name */
+		const char *id = strrchr(game, '/') ? strrchr(game, '/') + 1 : game;
+		bool read = app_doc_read(plat_flag(APP_MENU_DIR), id, &doc);
+
+		memset(q, 0, sizeof *q);
+		snprintf(q->tag, sizeof q->tag, "%s", APP_MENU_TAG);
+		snprintf(q->name, sizeof q->name, "%s", doc.title);
+		snprintf(q->core, sizeof q->core, "%s", PORT_CORE);
+		q->accent = CFG_NO_COLOR;
+		a.sys_cursor = a.sys.count++;
+		s = q;
+		app = &doc;
+		fprintf(stderr, "port menu: the app %s%s: %d of its manifest's controls\n", id,
+		        read ? "" : " (no manifest to read; its id for its name)", doc.nsaid);
+	}
 	if (!s) {
 		fprintf(stderr, "port menu: no system tagged %s\n", tag);
 		return PORT_MENU_CONTINUE;
 	}
 	g_port_menu = true;
 	g_port_waiting = argc > 4 && !strcmp(argv[4], PORT_MENU_WAITING);
+	/* An app that wants the network: only one the player allowed the
+	 * internet, as its folder says (src/zyapp.h) */
+	if (app && argc > 4 && !strcmp(argv[4], PORT_MENU_NET_ARG)) {
+		char words[ZYAPP_ALLOWED_MAX];
+		FILE *f;
+		size_t n = 0;
+
+		snprintf(path, sizeof path, "%s/" ZYAPP_ALLOWED, game);
+		if ((f = fopen(path, "rb"))) {
+			n = fread(words, 1, sizeof words, f);
+			fclose(f);
+		}
+		g_port_net_wanted = (zyapp_allowed(words, n) & ZYAPP_INTERNET) != 0;
+		fprintf(stderr, "port menu: the app wants the network%s\n",
+		        g_port_net_wanted ? "" : ", which the player did not allow it");
+	}
 	/* MP4 kept over this program (src/mp4hand.h): SELECT opens it */
 	g_port_mp4 = access(plat_flag(MP4HAND_PATH), F_OK) == 0;
 	/* Its buttons when ZyperOS knows them (OpenBOR's); over the standalone
@@ -7568,9 +7769,12 @@ static int port_menu_main(int argc, char **argv)
 	                         home_label(s->tag, s->name), s->map, plat_turbo_map(s->tag),
 	                         dot ? dot + 1 : "", ctl_head_fits, &a, true, NULL, NULL, false,
 	                         CTL_STICK_TABLE, NULL };
-	/* A port's pages: what its README, its keymap and its port.json say,
-	 * or PortMaster's own buttons over PortMaster (src/portdoc.h) */
-	if (!strcmp(s->core, "port")) {
+	/* An app's pages: its manifest's (above). A port's: what its README,
+	 * its keymap and its port.json say, or PortMaster's own buttons over
+	 * PortMaster (src/portdoc.h) */
+	if (app) {
+		g_port_ctl.doc = app;
+	} else if (!strcmp(s->core, "port")) {
 		static port_doc doc;
 
 		port_doc_read(game, &doc);
@@ -7593,7 +7797,16 @@ static int port_menu_main(int argc, char **argv)
 		db_get_str(db_dev(), "uisounds", v, sizeof v, uisound_setting_id(DS_VOICE_DEFAULT));
 		uisound_set(uisound_setting_parse(v));
 		snprintf(dir, sizeof dir, "%s/res/sounds", P_ROOT);
-		uisound_init(dir);
+		/* Over an app the menu is silent: its sounds are never started, so
+		 * the sound's device is never opened. The mix is memory that every
+		 * program playing into it shares (alsa-lib's dmix), the stopped app
+		 * too, and a program that joins takes the sound's format and its
+		 * channels from that memory as the app left them. This process has
+		 * every right; it does not read them. The tag is portkeys's word
+		 * (launch.sh's run_app gives it APPS), never the app's. A port is
+		 * the player's own program, and the menu over it sounds as ever. */
+		if (strcmp(tag, APP_MENU_TAG) != 0) uisound_init(dir);
+		else fprintf(stderr, "port menu: over an app, no UI sounds\n");
 	}
 	if (!plat_video_init()) {
 		fprintf(stderr, "port menu: video init failed\n");
@@ -7694,6 +7907,181 @@ static int port_menu_main(int argc, char **argv)
 	return how;
 }
 
+/* --pick-folder CARD APP_DIR (src/pickfolder.h): the folder picker an app
+ * asked for (the SDK's zy_pick_folder), and only that. launch.sh's run_app
+ * starts it once the app has ended with the picker's status, and starts the
+ * app again after it. What it needs of the launcher's start is what the
+ * in-game menu over a program needs (port_menu_main), less the program: the
+ * settings, the language and the theme, the interface sounds, the display,
+ * the buttons and the faces. No scan of the card, no Diatom, no MP4.
+ *
+ * The list is a menu's list (src/menu_pick.h): the heading, a row a folder
+ * of the card's top that may be picked, by name, on the theme's ground. A
+ * chooses the folder under the cursor, which is written to the app's
+ * folders file as its newest; B leaves the file as it was. Auto Off is
+ * MENU > Auto Off's and POWER is POWER, as on every screen of the
+ * launcher's own: launch.sh then powers off in place of starting the app
+ * again. A card with no folder to pick has no list to show: the picker's
+ * own page then, its heading with one line that says so and B's hint under
+ * it (pick_none_build), so the app's run never ends with no word on the
+ * screen; B there is the player's no, as B in the list is.
+ * Its status says which (src/pickfolder.h's PICKFOLDER_*): launch.sh starts
+ * the app again only after an answer of the player's. */
+static bool pick_folder_powered;
+
+/* The page of a card with no folder to pick: the line, balanced over as
+ * many rows as it needs, and B closes it */
+typedef struct {
+	char lines[4][LB_LINE];
+	int  n;
+} pick_none;
+
+static int pick_none_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	const pick_none *p = ctx;
+	int i, n = 0;
+
+	*heading = T(S_APPS_PICK_HEADING);
+	for (i = 0; i < p->n && n + 1 < max; i++) rows[n++] = (menu_row){ p->lines[i], NULL, false };
+	rows[n++] = MENU_NOTE(b_legend(S_KEYHINT_CLOSE));
+	return n;
+}
+
+static menu_result pick_none_key(app *a, void *ctx, in_button key, int sel)
+{
+	(void)a;
+	(void)ctx;
+	(void)key;
+	(void)sel;
+	return MENU_STAY;
+}
+
+static menu_result pick_folder_power(app *a, void *ctx)
+{
+	(void)a;
+	(void)ctx;
+	pick_folder_powered = true;
+	return MENU_DONE;
+}
+
+static void pick_folder_ground(app *a, void *ctx, float k)
+{
+	const ds_rgb g = theme()->ground;
+
+	(void)ctx;
+	(void)k;
+	g_frame_no++;
+	SDL_SetRenderDrawColor(a->r, g.r, g.g, g.b, 255);
+	SDL_RenderClear(a->r);
+	drawn_forget();
+}
+
+static int pick_folder_main(int argc, char **argv)
+{
+	static app a;
+	static char names[PICKFOLDER_MAX][ZYAPP_PICK_MAX + 1];
+	static const char *labels[PICKFOLDER_MAX];
+	const char *card = argc > 2 ? argv[2] : "", *app_dir = argc > 3 ? argv[3] : "";
+	const menu_style over = { .accent = MENU_ZYPEROS, .backdrop = pick_folder_ground,
+	                          .on_power = pick_folder_power };
+	int n, i, k = -1, how = PICKFOLDER_NONE;
+
+	signal(SIGTERM, on_sigterm);
+	signal(SIGINT, on_sigterm);
+	t_boot0 = plat_now_ms();
+	/* --device ID after the two: a handheld's profile on a computer, for a
+	 * check, as the in-game menu's own */
+	for (i = 4; i + 1 < argc; i++)
+		if (!strcmp(argv[i], "--device") && !plat_profile_select(argv[i + 1]))
+			fprintf(stderr, "pick folder: no profile \"%s\"\n", argv[i + 1]);
+	n = pickfolder_list(card, names, PICKFOLDER_MAX);
+	fprintf(stderr, "pick folder: %d of %s's folders to choose from, for %s\n", n, card, app_dir);
+	if (!app_dir[0]) return PICKFOLDER_FAILED;
+	for (i = 0; i < n; i++) labels[i] = names[i];
+	paths_init();
+	{
+		char dev[CFG_STR * 2], lib[CFG_STR * 2], env[CFG_STR * 2], tz[64];
+		char ap[16], lc[16], v[16], dir[CFG_STR * 2];
+
+		db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
+		if (!db_init(dev, lib, env))
+			fprintf(stderr, "pick folder: no settings database; the shipped defaults\n");
+		db_get_str(db_lib(), "timezone", tz, sizeof tz, "America/New_York");
+		plat_clock_zone(tz);
+		db_get_str(db_dev(), "language", lc, sizeof lc, "en");
+		i18n_set(lang_parse(lc));
+		night_migrate_db();
+		db_get_str(db_dev(), "appearance", ap, sizeof ap, appearance_id(APPEAR_LIGHT));
+		look_load();
+		theme_init(appearance_parse(ap));
+		IMG_Init(IMG_INIT_PNG);
+		db_get_str(db_dev(), "uisounds", v, sizeof v, uisound_setting_id(DS_VOICE_DEFAULT));
+		uisound_set(uisound_setting_parse(v));
+		snprintf(dir, sizeof dir, "%s/res/sounds", P_ROOT);
+		uisound_init(dir);
+	}
+	if (!plat_video_init()) {
+		fprintf(stderr, "pick folder: video init failed\n");
+		db_shutdown();
+		return PICKFOLDER_FAILED;
+	}
+	a.r = plat_renderer();
+	tour_hint_draw_set(keyhints_width, tour_hint);
+	plat_input_init();
+	plat_settings_init();
+	levels_init();
+	stickcal_apply(db_dev());
+	if (!ui_init(a.r, P_FONT)) fprintf(stderr, "pick folder: font init failed\n");
+	ui_fonts_for(i18n_lang());
+	page_fonts_init(P_FONT);
+	clock24_load();
+	batt_icon_load();
+	a.tint = CFG_NO_COLOR;
+	a.auto_off = auto_off_load();
+	a.running = true;
+	fprintf(stderr, "pick folder: ready in %u ms\n", plat_now_ms() - t_boot0);
+
+	if (n < 1) {
+		/* Nothing to list: the page that says so, until B (or POWER) */
+		static pick_none none;
+
+		none.n = ui_balance_lines(ui_font(UI_F_MENU), T(S_APPS_PICK_NONE), menu_std_width(&a), 4, none.lines);
+		ui_fit_drawn(T(S_APPS_PICK_NONE));
+		fprintf(stderr, "pick folder: no folder to choose; its page says so\n");
+		menu_run(&a, &over, pick_none_build, pick_none_key, &none);
+	} else {
+		k = menu_pick(&a, &over, NULL, T(S_APPS_PICK_HEADING), labels, NULL, n, -1, 0);
+	}
+	if (pick_folder_powered || k == MENU_PICK_POWER) {
+		/* POWER, or Auto Off's time with the list up: off, as launch.sh
+		 * turns the handheld off after a port (its /tmp/zyperos_poweroff) */
+		fprintf(stderr, "pick folder: POWER\n");
+		plat_request_poweroff();
+		how = PICKFOLDER_POWER;
+	} else if (want_quit) {
+		/* Ended from outside (TERM): nobody answered */
+		fprintf(stderr, "pick folder: told to end, none chosen\n");
+		how = PICKFOLDER_FAILED;
+	} else if (k >= 0 && k < n) {
+		if (pickfolder_keep(app_dir, names[k])) {
+			fprintf(stderr, "pick folder: \"%s\" chosen\n", names[k]);
+			how = PICKFOLDER_CHOSEN;
+		} else {
+			fprintf(stderr, "pick folder: \"%s\" chosen, and %s/" ZYAPP_FOLDERS " was not written\n", names[k],
+			        app_dir);
+			how = PICKFOLDER_FAILED;
+		}
+	} else {
+		fprintf(stderr, "pick folder: none chosen\n");
+	}
+	uisound_release();
+	plat_input_quit();
+	ui_quit();
+	plat_video_quit();
+	db_shutdown();
+	return how;
+}
+
 /* --dmode NAME: every system shows that display mode (a shot of the row
  * and its caption) */
 static const char *shot_dmode;
@@ -7732,6 +8120,7 @@ int main(int argc, char *argv[])
 	 * makes it another's on the host */
 	canvas_init(plat_profile());
 	if (argc > 1 && !strcmp(argv[1], PORT_MENU_ARG)) return port_menu_main(argc, argv);
+	if (argc > 1 && !strcmp(argv[1], PICKFOLDER_ARG)) return pick_folder_main(argc, argv);
 	if (argc > 1 && !strcmp(argv[1], MP4_FOLLOW_ARG)) return mp4_follow_main();
 	/* The kernel's log into the start's log, from launch.sh (src/kfollow.h) */
 	if (argc > 1 && !strcmp(argv[1], KFOLLOW_ARG)) return kfollow_main(NULL);
@@ -7969,6 +8358,28 @@ int main(int argc, char *argv[])
 		 * Ports On, the second card chosen */
 		else if (!strcmp(argv[i], "--info-pm-cards")) shot_info = 7;
 		else if (!strcmp(argv[i], "--delete-ask")) shot_delete_ask = 1;
+		/* --apps-said WORD: what the Apps shelf says over itself (DESIGN.md
+		 * 11.102, 11.105): "broken" or "stopped" for A on such an app,
+		 * "removing" for Remove App's one frame, "removed" or "failed" for
+		 * its message */
+		else if (!strcmp(argv[i], "--apps-said") && i + 1 < argc) shot_apps_said = argv[++i];
+		/* --store WORD [N]: the store's front (DESIGN.md 11.103), a tab
+		 * (games, apps, tools, installed) with its cursor on row N, or a
+		 * state with no list (loading, offline, nostore, needs-system,
+		 * refused, failed, none-yet, closed), N milliseconds into what
+		 * moves on its picture. --app-page ID [WHAT]: an app's page (11.104),
+		 * WHAT a stop down it, x for More over it, or ask or more for its
+		 * question. --store-net
+		 * 0|1: the network they stand on. */
+		else if (!strcmp(argv[i], "--store") && i + 1 < argc) {
+			shot_store = argv[++i];
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') shot_store_at = atoi(argv[++i]);
+		}
+		else if (!strcmp(argv[i], "--app-page") && i + 1 < argc) {
+			shot_app_page = argv[++i];
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_app_page_what = argv[++i];
+		}
+		else if (!strcmp(argv[i], "--store-net") && i + 1 < argc) shot_store_net = atoi(argv[++i]);
 		/* --gm-said K: Delete Game's and Rename's messages (shots.c's
 		 * GM_SAID: 0 the delete's wait, 1-6 Delete Game's, 7-10 Rename's) */
 		else if (!strcmp(argv[i], "--gm-said") && i + 1 < argc) shot_gm_said = atoi(argv[++i]);
@@ -8096,6 +8507,16 @@ int main(int argc, char *argv[])
 			shot_ask = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_ask_item = argv[++i];
 		}
+		/* --ask-window on|end: a question whose rows stand in a window
+		 * (11.105), the cursor on its right answer, the window where it
+		 * opens (the answer reads Next) or at its end */
+		else if (!strcmp(argv[i], "--ask-window") && i + 1 < argc) shot_ask_window = argv[++i];
+		/* --ask-rows LETTERS: Install App's rows for a shot and for the
+		 * fit, a letter a thing in the order given (r rumble, l the LEDs,
+		 * i the internet, c the whole card, f a card folder; a capital:
+		 * with a reason of 60 characters), where it has its four at
+		 * their most without it */
+		else if (!strcmp(argv[i], "--ask-rows") && i + 1 < argc) shot_ask_rows_spec = argv[++i];
 		else if (!strcmp(argv[i], "--confirm-fit")) shot_confirm_fit = true;
 		else if (!strcmp(argv[i], "--controls-fit")) {
 			shot_controls_fit = "all";
@@ -8259,6 +8680,12 @@ int main(int argc, char *argv[])
 		/* --port-waiting: with --gamemenu N port, the menu over a program
 		 * still starting (Keep Waiting) */
 		else if (!strcmp(argv[i], "--port-waiting")) g_port_waiting = true;
+		/* --port-net off|down: the same over an app that wants the network,
+		 * and what it lacks (app_net_lacks) */
+		else if (!strcmp(argv[i], "--port-net") && i + 1 < argc) {
+			g_port_net_wanted = true;
+			setenv("ZYPEROS_DESK_NET", argv[++i], 1);
+		}
 		/* --portload-later: the still with the line after a minute */
 		else if (!strcmp(argv[i], "--portload-later")) g_port_loading_later = true;
 		else if (!strcmp(argv[i], "--portload") && i + 1 < argc)
@@ -9701,10 +10128,14 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
-	/* Back from a port: on its game list, as a Diatom game comes back. */
+	/* Back from a port: on its game list, as a Diatom game comes back. Not
+	 * onto Apps where the start before this one found that the handheld
+	 * starts none: that is the home, with the cursor on Apps, as it has no
+	 * shelf there (enter_system) */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));
-		if (!a.resume_menu && a.view[a.sys_cursor].list.count > 0) {
+		if (!a.resume_menu && a.view[a.sys_cursor].list.count > 0 &&
+		    !(is_apps(&a.sys.systems[a.sys_cursor]) && apps_closed())) {
 			a.screen = SCREEN_GAMES;
 			cf_reset(&a.view[a.sys_cursor].cf, a.view[a.sys_cursor].cursor);
 		games_reset(&a.view[a.sys_cursor].row, a.view[a.sys_cursor].cursor, a.view[a.sys_cursor].list.count, plat_now_ms());
@@ -10204,6 +10635,9 @@ int main(int argc, char *argv[])
 		/* A screenshot MENU+L1 took (src/menukeys_screen.c) on its group,
 		 * read again here on the shelf's own pass, as after a game */
 		if (shots_take_new()) refresh_shots_shelf(&a);
+		/* An app's files from zyapp, and its icons after a change of
+		 * look (src/apps_screen.h) */
+		apps_tick(&a);
 
 		/* Back on the shelf, so any menu MENU closed is closed: put the flag
 		 * down before anything here can open another. See menu_leaving. And

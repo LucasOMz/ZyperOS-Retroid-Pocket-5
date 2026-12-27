@@ -3,6 +3,7 @@
 #include "jumppop.h"
 
 #include "app.h"
+#include "apps_screen.h"
 #include "ctl_channel.h"
 #include "favorites.h"
 #include "launch_screen.h"
@@ -11,6 +12,7 @@
 #include "shelfbuild.h"
 #include "shots_screen.h"
 #include "sort.h"
+#include "store_screen.h"
 #include "keyrepeat.h"
 #include "sys_menu.h"
 #include "uisound.h"
@@ -49,6 +51,8 @@ void enter_system(app *a)
 	/* MP4 too: its cards are albums, and opening one is the games shelf's
 	 * own A - see update_games. */
 	if (v->list.count == 0) return;
+	/* Apps on a handheld that starts none yet: its one page, no shelf */
+	if (is_apps(&a->sys.systems[a->sys_cursor]) && apps_closed()) { store_open(a); return; }
 	a->screen = SCREEN_GAMES;
 	cf_reset(&v->cf, v->cursor);
 	games_reset(&v->row, v->cursor, v->list.count, plat_now_ms());
@@ -534,6 +538,9 @@ void update_games(app *a)
 	/* ...and its A, B, X, Y and START where they are its own: A opens a
 	 * shot on the whole screen, B closes it, X deletes it */
 	if (shots && shots_keys(a, v)) return;
+	/* An app's A, X and Y (src/apps_screen.h), on Apps and on Recents: A
+	 * starts it or says why not, X is its details with Remove App */
+	if (apps_keys(a, v)) return;
 	/* START turns the shelf's View on, Covers to Grid to List and round, as
 	 * MENU's View row does (2026-11-13: START on a system's shelf switches
 	 * it to List and back; the grid between them,

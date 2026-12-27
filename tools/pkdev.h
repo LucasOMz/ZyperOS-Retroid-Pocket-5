@@ -47,6 +47,19 @@ extern const char *const pkdev_menu_fb;
 struct pklayer_ops;
 extern const struct pklayer_ops *const pkdev_layer;
 
+/* A motor that is no input device's force feedback, for an app that asked
+ * for the motor (portkeys.c's motor_run, tools/pkrumble.h): where the
+ * handheld's is a pin its device file drives (the Brick's PH3), how it is
+ * run; NULL where the motor is the pad's or a vibrator's own input device,
+ * which portkeys finds by what it reports, or there is none. `run`: on at
+ * `pct` of its full strength for `ms`, false when it cannot be run; `stop`:
+ * off, now. */
+struct pkdev_motor_ops {
+	bool (*run)(int pct, int ms);
+	void (*stop)(void);
+};
+extern const struct pkdev_motor_ops *const pkdev_motor;
+
 /* Position `vol` (0 to PK_VOL_MAX) on the codec, by its controls on the
  * mixer `mixer` (/dev/snd/controlC0, -1 for none), for the output in use:
  * `jack` a plug in the headphone jack */

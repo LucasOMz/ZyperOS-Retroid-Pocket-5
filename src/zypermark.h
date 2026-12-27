@@ -12,6 +12,9 @@
  * ear, a pink and a brow, each other one their mirror, and the tongue as
  * offsets from where it hangs. */
 #define ZYPER_TILT_DEG 10.0f
+/* The other way, with his tongue in: at a wrong PIN on the File Transfer
+ * page, and beside a thing he does not take */
+#define ZYPER_WRONG_TILT_DEG (-8.0f)
 #define ZYPER_H 250.6f
 #define ZYPER_W 236.9f
 #define ZYPER_CX 9.900f

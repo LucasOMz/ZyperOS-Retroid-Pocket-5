@@ -16,6 +16,11 @@ Writes, from the tables in this file alone:
                                src/design.h past its SPDX line, as
                                diatom/tools/check-copies.py holds it
   design/mock/tokens.js   the same for the mock kit's HTML screens
+  sdk/include/zyper/tokens.h   the tokens an app is given (the app SDK,
+                               sdk/, docs/apps.md): the colors, DESIGN.md
+                               4's first six type roles, the space, the
+                               shapes and the motion an app lays out with,
+                               as constants, under the SDK's MIT license
   res/web/app.css              Wi-Fi File Transfer's colors and panel lift, between
                                its generated:tokens marks, Beard and Salt &
                                Pepper by the browser's prefers-color-scheme;
@@ -430,6 +435,46 @@ LAYOUT = [
     ("look-cover",      192, "Spectrum: the cover beside the names"),
     ("look-record",     448, "Vinyl: the platter, a 12-inch record and its rim, 424 and 12 each side"),
     ("look-tape-h",     608, "Cassette: the full-screen tape at its highest, 960 x 608 (a C-cassette's 100.4 x 63.8 mm on the 16-unit grid); 544 over two rows of keys"),
+    # the store (src/store_screen.c, DESIGN.md 11.103): the List view's boxes
+    # (src/listbox.h), an icon where a game has its small card
+    ("store-icon",      40,  "an app's icon on a row of the store's list"),
+    ("store-pic-h",     248, "the picture of the app under the cursor, across its box: at most this tall, and the first to give up height"),
+    ("store-pic-min",   120, "...and never under this"),
+    ("store-plate-icon", 96, "the app's icon in the middle of that box until its picture is there"),
+    ("store-say-art",   140, "a state's picture over its words (src/store_pic.h): its room, Zyper a page's size in its middle"),
+    ("store-say-gap",   16,  "...between Zyper and the thing beside him, to his nearest cell"),
+    # the action button (src/ds/action.h, DESIGN.md 11.104): a menu row tall
+    ("action-w",        256, "the action button on an app's page, a menu row tall; wider for a longer word"),
+    ("action-small-w",  208, "...in the short head a scrolled page keeps"),
+    ("action-small-h",  56,  "...and its height there"),
+    ("action-pad",      24,  "its word from its ends"),
+    ("action-ring",     52,  "the ring a download fills, across"),
+    ("action-ring-small", 40, "...in the short head"),
+    ("action-ring-stroke", 6, "the ring's stroke"),
+    ("action-under",    36,  "the line under the button: its middle this far under the button's foot"),
+    # an app's page (src/store_page.c, DESIGN.md 11.104)
+    ("app-top-y",       96,  "an app's page: its top's first line, under the status corner"),
+    ("app-icon",        144, "the icon at the page's top, and the top's height"),
+    ("app-name-gap",    24,  "the icon to the name"),
+    ("app-facts-h",     84,  "the four facts' strip, its two rules and all"),
+    ("app-fact-pad",    24,  "a fact from the rule at its left"),
+    ("app-shot-w",      368, "a picture in the strip: 4:3..."),
+    ("app-shot-h",      276, "...and this tall"),
+    ("app-shot-gap",    24,  "between two pictures"),
+    ("app-part-gap",    32,  "between the page's parts under the pictures"),
+    ("app-text-line",   48,  "the page's text: its lines this far apart"),
+    ("app-cap-h",       40,  "a caption over a part of the page (New in, It asks for, Information)"),
+    ("app-ask-row",     64,  "a row of what the app asks for"),
+    ("app-ask-art",     68,  "...its picture's box (design/pixel/asks)"),
+    ("app-info-row",    56,  "a row of Information"),
+    ("app-step",        440, "Down's step through the page once past its top"),
+    ("app-head-h",      92,  "the short head a scrolled page keeps, its rule under it"),
+    ("app-head-icon",   56,  "the icon in that head"),
+    ("app-fade",        24,  "the page fading to the ground under the short head and over the keys"),
+    # the rows of what an app asks for in a question (src/ds/confirm.h, DESIGN.md 11.105)
+    ("confirm-ask-row", 64,  "a row of what an app asks for, between a question and its answers: the page's"),
+    ("confirm-ask-art", 68,  "...its picture's box, the page's"),
+    ("confirm-ask-gap", 20,  "the question to its first row, a picture to its name"),
     ("rows-thumb",      56,  "A page's rows (src/ds/rows.h): the picture before a row's name, in a list-row of 72 (MP4's artists, albums and playlists)"),
     ("rows-lead-gap",   20,  "...and from it, or from a row's number, to the name"),
     ("rows-plate-out",  24,  "A page's rows: the focus plate past the words at each side, as the List view's"),
@@ -649,6 +694,40 @@ VOICE_DEFAULT = "wood"
 # shelf is heard running, and eleven steps a second do not fill the room.
 SOUND_HELD = 0.5
 
+
+# ---- the app SDK ---------------------------------------------------------------
+#
+# What sdk/include/zyper/tokens.h carries of the tables above: what an app
+# draws its own screens with, and what libzyper draws the key legend and the
+# question with. Storage's three colors are Storage's alone and stay here.
+
+SDK_COLORS = ("ground", "surface", "raised", "edge", "track", "text", "text-soft",
+              "text-dim", "accent", "on-accent", "accent-ink", "light", "favorite",
+              "warning", "ink")
+# The type roles an app writes in, largest first
+SDK_TYPE = ("title", "label", "menu", "meta", "support", "chrome", "game-title")
+SDK_WEIGHT = {"Regular": 400, "SemiBold": 600}
+# A role with no line of its own in the layout table stands on another's:
+# game-title is meta's size, and its lines are meta's 40 apart
+SDK_TYPE_LINE = {"game-title": "meta"}
+# DESIGN.md 5's scale: every distance between two parts is one of these
+SDK_SCALE = (8, 16, 24, 32, 40, 48, 64)
+SDK_SPACE = ("grid", "inset", "panel-w", "bar")
+SDK_LAYOUT = ("margin", "header", "section", "related", "foot-inset", "foot-gap", "foot-y",
+              "list-row", "menu-row", "menu-pad",
+              "hint-glyph", "hint-gap", "hints-gap", "hints-gap-spread", "hints-row",
+              "confirm-inset", "confirm-gap", "confirm-word-pad", "confirm-glyph",
+              "confirm-glyph-gap", "confirm-press",
+              "more-w", "more-h")
+SDK_SHAPE = ("radius-card", "radius-panel", "radius-row", "radius-key", "radius-chip",
+             "frame", "rule", "ring")
+SDK_MOTION = ("press", "quick", "move", "exit", "turn", "fade-out", "hold-short", "hold-long",
+              "slide-hold", "slide-end")
+SDK_CURVES = ("out", "in", "turn", "fade")
+# DESIGN.md 7's lifts an app draws under a part of its own (zy_lift): a
+# glow's alpha and its spread in hundredths of the part, a shadow's drop,
+# its blur and its ink of 255
+SDK_LIFT = ("focus", "focus-small", "panel")
 
 # ---- contrast -----------------------------------------------------------------
 
@@ -920,6 +999,120 @@ def tokens_js():
     return ("/* ZyperOS's design tokens for the mock kit. GENERATED by\n"
             " * design/tools/designdef.py: edit there, run `make design`. */\n"
             "window.ZYPER_TOKENS = " + json.dumps(out, indent=2) + ";\n")
+
+
+def sdk_tokens_h():
+    """sdk/include/zyper/tokens.h: constants alone, in the SDK's own names."""
+    col = {r: dict(zip(THEMES, v)) for r, *v in COLORS}
+    typ = {r: (px, w) for r, px, w, _ in TYPE}
+    space = {n: v for n, v, _ in SPACE}
+    layout = {n: v for n, v, _ in LAYOUT}
+    shape = {n: v for n, v, _ in SHAPE}
+    motion = {n: (ms, c) for n, ms, c, _ in MOTION}
+    L = []
+
+    def define(name, value, note=None):
+        line = "#define %s %s" % (name.ljust(26), value)
+        L.append("%s /* %s */" % (line.ljust(40), note) if note else line)
+
+    L.append("/* SPDX-License-Identifier: MIT */")
+    L.append("/* zyper/tokens.h: ZyperOS's design tokens, for an app that lays its screens")
+    L.append(" * out as the system does. GENERATED by design/tools/designdef.py from its")
+    L.append(" * tables: edit those and run `make design`.")
+    L.append(" *")
+    L.append(" * Constants alone, with no function and no type: the numbers the system's")
+    L.append(" * own screens are made of. Sizes are in the canvas's units (768 high on")
+    L.append(" * every handheld, zy_screen_of). libzyper draws its text, its key legend and")
+    L.append(" * its question from the same numbers. */")
+    L.append("#ifndef ZYPER_TOKENS_H")
+    L.append("#define ZYPER_TOKENS_H")
+    L.append("")
+    L.append("/* ---- Color ----")
+    L.append(" *")
+    L.append(" * Each role in both themes as they ship, 0xRRGGBB: ZY_LIGHT_* is Beard, the")
+    L.append(" * light theme, and ZY_DARK_* is Salt & Pepper. An app draws from")
+    L.append(" * zy_theme_of, which has the theme that is on with the player's own accent")
+    L.append(" * and background; these are for a picture made ahead (an icon, a card).")
+    L.append(" *")
+    L.append(" * ground clears the screen; surface is a panel; raised is a key or a")
+    L.append(" * chip; edge is the line around a surface; track is the empty part of a")
+    L.append(" * bar. text, text-soft and text-dim are the three steps of text. accent is")
+    L.append(" * the focus, as a fill, and on-accent the words on it; accent-ink is the")
+    L.append(" * accent as a mark on the ground. light is brightness, favorite the heart,")
+    L.append(" * warning an error or what cannot be undone. ink is the scrim's black. */")
+    for ti, t in enumerate(THEMES):
+        for role in SDK_COLORS:
+            define("ZY_%s_%s" % (t.upper(), cname(role)), "0x%s" % col[role][t])
+        L.append("")
+    L.append("/* The scrim under a panel drawn over a screen: ink at this much of 255 */")
+    for ti, t in enumerate(THEMES):
+        define("ZY_%s_SCRIM" % t.upper(), int(round(dict((n, v) for n, *v in SCRIMS)["menu"][ti] * 255)))
+    L.append("")
+    L.append("/* The accents a player chooses from, each a fill; the first as it ships */")
+    for aid, _, hx in ACCENTS:
+        define("ZY_ACCENT_%s" % cname(aid), "0x%s" % hx)
+    L.append("")
+    L.append("/* ---- Type ----")
+    L.append(" *")
+    L.append(" * %s, each role's size in units and its weight (400 Regular, 600 SemiBold)," % FONT)
+    L.append(" * and its line as a box. zy_text draws them. Nothing is set smaller than")
+    L.append(" * ZY_TYPE_CHROME. */")
+    for role in SDK_TYPE:
+        define("ZY_TYPE_%s" % cname(role), typ[role][0])
+        define("ZY_TYPE_%s_WEIGHT" % cname(role), SDK_WEIGHT[typ[role][1]])
+        define("ZY_LINE_%s" % cname(role), layout["line-" + SDK_TYPE_LINE.get(role, role)])
+    L.append("")
+    L.append("/* ---- Space ----")
+    L.append(" *")
+    L.append(" * The scale: every distance between two parts is one of these. */")
+    for i, v in enumerate(SDK_SCALE):
+        define("ZY_SPACE_%d" % (i + 1), v)
+    L.append("")
+    L.append("/* What a screen keeps everywhere */")
+    doc = {n: d for n, _, d in SPACE + LAYOUT}
+    for name in SDK_SPACE:
+        define("ZY_%s" % cname(name), space[name], doc[name].split(":")[0].split(";")[0])
+    for name in SDK_LAYOUT:
+        define("ZY_%s" % cname(name), layout[name], doc[name].split(":")[0].split(";")[0])
+    L.append("")
+    L.append("/* ---- Shape ---- */")
+    doc = {n: d for n, _, d in SHAPE}
+    for name in SDK_SHAPE:
+        define("ZY_%s" % cname(name), shape[name], doc[name])
+    L.append("")
+    L.append("/* ---- Lift ----")
+    L.append(" *")
+    L.append(" * What lifts a part off the ground, for zy_lift. The dark theme lifts with")
+    L.append(" * light: a glow as solid as ZY_GLOW_*_A of 255 at its middle, reaching")
+    L.append(" * ZY_GLOW_*_SPREAD hundredths of the part's own width and height. The light")
+    L.append(" * theme lifts with a shadow of ink: ZY_SHADOW_*_Y lower than the part, soft")
+    L.append(" * over ZY_SHADOW_*_BLUR, ZY_SHADOW_*_A of 255 solid. */")
+    glow = {n: (a, sp) for n, a, sp, _ in GLOWS}
+    shadow = {n: (y, blur, op) for n, y, blur, op in SHADOWS}
+    doc = {n: d for n, _, _, d in GLOWS}
+    for name in SDK_LIFT:
+        define("ZY_GLOW_%s_A" % cname(name), glow[name][0], doc[name])
+        define("ZY_GLOW_%s_SPREAD" % cname(name), int(round(glow[name][1] * 100)))
+        define("ZY_SHADOW_%s_Y" % cname(name), shadow[name][0])
+        define("ZY_SHADOW_%s_BLUR" % cname(name), shadow[name][1])
+        define("ZY_SHADOW_%s_A" % cname(name), int(round(shadow[name][2] * 255)))
+    L.append("")
+    L.append("/* ---- Motion ----")
+    L.append(" *")
+    L.append(" * How long each lasts in milliseconds, and the curve it moves on, for")
+    L.append(" * zy_ease: out arrives (1 - (1 - t)^5), in leaves (t^3), turn is a large")
+    L.append(" * change (t^2 (3 - 2t)), fade is linear. A hold is a wait, with no curve. */")
+    for i, c in enumerate(SDK_CURVES):
+        define("ZY_CURVE_%s" % cname(c), i + 1)
+    doc = {n: d for n, _, _, d in MOTION}
+    for name in SDK_MOTION:
+        ms, curve = motion[name]
+        define("ZY_MS_%s" % cname(name), ms, doc[name])
+        if curve != "-":
+            define("ZY_MS_%s_CURVE" % cname(name), "ZY_CURVE_%s" % cname(curve))
+    L.append("")
+    L.append("#endif")
+    return "\n".join(L) + "\n"
 
 
 ANDROID_RES = "android/app/src/main/res"
@@ -1211,6 +1404,7 @@ def outputs():
         os.path.join(ROOT, "diatom", "port", "design.h"): diatom_copy(header),
         os.path.join(ROOT, "src", "ds", "layout.h"): layout_h(),
         os.path.join(ROOT, "design", "mock", "tokens.js"): tokens_js(),
+        os.path.join(ROOT, "sdk", "include", "zyper", "tokens.h"): sdk_tokens_h(),
     }
     for name, text in css.items():
         out[os.path.join(ROOT, name)] = fill_css(text, css[PAGE_CSS[0]], name)
@@ -1258,7 +1452,7 @@ def main():
         print("  FAIL %s is not what design/tools/designdef.py writes: run `make design`" % s)
     if bad or unlisted or same or stale:
         sys.exit(1)
-    print("design: tokens, DESIGN.md, src/design.h and Diatom's copy, src/ds/layout.h, the mock kit, Wi-Fi File Transfer's page, the play page and both installers agree;"
+    print("design: tokens, DESIGN.md, src/design.h and Diatom's copy, src/ds/layout.h, the mock kit, the app SDK's tokens.h, Wi-Fi File Transfer's page, the play page and both installers agree;"
           " every color meets its contrast, the page's text pairs too; the accent is one value in both themes")
 
 

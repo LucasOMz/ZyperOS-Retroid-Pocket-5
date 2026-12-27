@@ -34,7 +34,9 @@
  *     question, every answer and the question's words there; the question
  *     formatted whole with its words in it; Reset Hotkeys' yes the reset
  *     word Reset Buttons' is (not the game's restart); Storage's question
- *     for a system's video snaps naming the system. */
+ *     for a system's video snaps naming the system; Install App's and
+ *     Update App's word for the answer that reads on (Next), neither
+ *     answer's own. */
 #include "../src/confirmq.h"
 #include "../src/i18n.h"
 
@@ -66,6 +68,10 @@ static const char *const LOSES[] = {
 	"coreopts-reset-shelf", "coreopts-start",
 	/* Sync on, Delete Game still deletes the game (its saves stay) */
 	"game-delete-sync",
+	/* Remove App: the app and its saves, with or without a card folder */
+	"app-remove", "app-remove-folder",
+	/* Stopped App with no safe version: its yes is Remove */
+	"app-stopped-none",
 };
 static const char *const B_NONE[] = {
 #ifdef CONFIRM_PLANT_B_NONE
@@ -250,6 +256,13 @@ int main(void)
 				check(strstr(text, T(S_GAMEMENU_RESET)) != NULL,
 				      "Reset Core Settings says Reset in the in-game menu's own word", what);
 			}
+			/* Install App and Update App: the word their right answer
+			 * reads while rows are hidden under the rows' window
+			 * (DESIGN.md 11.105) is there, and is neither answer's */
+			if (q == CQ_APP_INSTALL || q == CQ_APP_UPDATE)
+				check(*T(S_STORE_ASK_NEXT) && strcmp(T(S_STORE_ASK_NEXT), T(d->left)) &&
+				      strcmp(T(S_STORE_ASK_NEXT), T(d->right)),
+				      "the answer that reads on has a word of its own", what);
 			/* The same with no game running, from a system's menu: nothing
 			 * waits for a Reset there, so the question alone */
 			if (q == CQ_COREOPTS_RESET_SHELF) {

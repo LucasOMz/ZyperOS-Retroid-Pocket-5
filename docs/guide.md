@@ -11,7 +11,7 @@ the reasons behind them.
 - [Supported systems](#supported-systems), [BIOS files](#bios-files) and a note for [each system](#nintendo-ds)
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
-- [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update) and [PortMaster](#portmaster)
+- [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update), [PortMaster](#portmaster), [Apps](#apps) and [Files and Books](#files-and-books)
 - [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
@@ -1746,7 +1746,8 @@ In a game, **MENU > Core Settings** (on the Game tab, over Cheats) lists the opt
 **Wi-Fi File Transfer** (MENU, with Wi-Fi) and **USB File Transfer** (the same
 row while a computer is on the USB cable) put the card's folders in a web
 browser: ROMs, Music, Audiobooks, Videos, Menu Music, BIOS, Saves and Save
-States, and on a handheld with a second card in, the **Second Card** too. The screen
+States, the folder of an [app](#apps) that has one, such as `Books`, and on a
+handheld with a second card in, the **Second Card** too. The screen
 shows the handheld's address, its name and a four-digit PIN, new each time
 it opens. The page is at `zyperos.local`, or the address on the File
 Transfer page. Over the USB cable the name shown is the handheld's own
@@ -1888,6 +1889,7 @@ The page that opens in the browser is the same for Wi-Fi File Transfer, the hand
 - **The PIN** goes in four boxes, and the page opens when the fourth digit lands; a paste fills all four. Zyper shuts his eyes while you type. Five wrong PINs and the page waits 30 seconds.
 - **The card's eight folders:** ROMs, Music, Audiobooks, Videos, Menu Music, BIOS, Saves and Save States. Every folder wears ZyperOS's pixel art: each console's folder its own picture from the home screen, on a tile in its color, and the others a cartridge, a vinyl album for Music, a book with headphones, a video tape, a cassette for Menu Music, a chip, a memory card and a floppy disk. Hidden folders such as `.media` stay out of the lists.
 - **The Second Card**, on a handheld with a second card in ([Storage](#storage)), is a place of its own beside the system card's folders: the card as it is, with its own folder names, as the handheld reads them. Its games folder stays where it is, so ZyperOS can find its games, and under the folders each card's free space shows, one line a card.
+- **An app's own folder**, such as `Books`, is a place of its own after Videos while that [app](#apps) is on the card. An app you install with the page open has its place the next time you open File Transfer.
 - **Each game wears the cover the shelf shows for it:** its own from `.media`, or the one EmulationStation left beside it ([coming from EmulationStation](#coming-from-emulationstation)).
 - **Upload** by dropping files anywhere on the page, into the folder that is open, or onto a folder's row. A dropped folder keeps the folders inside it, and a console's `.media` folder of covers too. **Upload** and **Upload folder** use the file picker instead. The uploads under the folders say how much is left and about how long it takes, and each file shows its progress.
 - **The card's free space** is under the folders. Files that don't fit are caught before anything is sent, and the page offers to send the ones that fit.
@@ -2245,6 +2247,61 @@ A handheld with no Wi-Fi (or no adapter for it) installs PortMaster from a file 
 - **By hand:** download `Install.Full.PortMaster.sh` (not the `x86_64` one, which is for PCs) on a computer, and copy it, under that name, into a folder `PortMaster-offline` in `Roms/Ports`: with [File Transfer](#the-file-transfer-page) (**ROMs > Ports**, make the folder, upload the file) over the USB cable, or with the card in the computer. `Install.PortMaster.sh` (PortMaster alone, 24 MB) and `PortMaster.zip` (with its `PortMaster.zip.md5` beside it) work too.
 
 Then **Install** on PortMaster's page works with no network, and says it installs from the PortMaster file on the card. ZyperOS reads the file as data and never runs it: it checks the file is whole (its size and the MD5 its own header gives), takes PortMaster and the runtimes out of it, checks PortMaster again, unpacks it into `Roms/Ports` with ZyperOS's own settings for the handheld, and puts the runtimes in `PortMaster/libs`. A file that is cut short or damaged is refused with nothing installed: copy it again. While the file is in that folder, **Install** and **Reinstall** use it even with Wi-Fi on. It stays on the card after the install, so a **Reinstall** works with no network too; delete the `PortMaster-offline` folder (File Transfer can) to get the room back, about 660 MB, and **Install** downloads again. PortMaster itself needs a network for its catalog of ports and its own updates; ports you copy to the card yourself run without one.
+
+## Apps
+
+Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3.
+
+**The Apps shelf** is on the home just before MP4, on a handheld whose system starts apps, once the card has an app. A card with no app has no Apps shelf. On a handheld that does not start apps yet, Apps is on the home too, and **A** on it opens a page that says so: "Apps are not ready on this handheld yet."
+
+- Each app shows its icon, its name, and under the name what it is ("Puzzle game"), and how long you have played it. **START** steps the shelf between Covers, Grid and List, as on any shelf.
+- **A** opens it. It starts as a port does: ZyperOS steps aside, **MENU** pauses it under the in-game menu with **Continue**, **Quit** and its **All Controls**, and when you quit you are back on the shelf, on the same app. It is on Recents, and its time counts in Play Time.
+- **X** opens its **Details**: its version, its size on the card, who made it, what it asks for beyond its own folder with the maker's reason for each (rumble, the LEDs, the internet, a folder of the card), its license, **Favorite** and **Remove App**. Where the system has the store, an app from it has **Store Page** there in place of those facts, which its page lists (below).
+- **Remove App** asks first. It takes the app and its saves off the card. A folder of your own files that the app used, such as `Books`, stays. **MENU > System > Storage** has Apps as a row, with each app's size, and **A** on an app there removes it the same way.
+- Under a name, **Broken** means the app's files on the card cannot be read: remove it and put it on again. **Stopped** means ZyperOS's catalog stopped that version, and it does not start; your saves stay. Where the system has the store, **A** on a stopped app says why and offers **Update** when the store has a safe version.
+
+**Putting on an app of your own** is for people who make one: with [Developer Mode](#plugging-something-in) on, `zyper push` from the app SDK (`sdk/` in the repository, [docs/apps.md](apps.md)) sends a pack over the cable, and the shelf says **From the card** under it. Such an app has not been checked by anyone but you.
+
+**The store** is the shelf's first entry, **Get Apps**, on a system that has it: one catalog of open-source apps, each built from its source and checked before it is listed.
+
+- **L1/R1** turn its four tabs: **Games**, **Apps**, **Tools**, and **Installed**, which lists what is on the card. Up and Down move through the list, and the app under the cursor is beside it: a picture of it, its name, what it is and who made it, one line about it, and its size. An app your handheld cannot run (one that needs a stick, on a handheld with none) is not listed.
+- **A** opens an app's page. Its one button is **A**: **Install** puts it on the card, a ring shows the download, and then it says **Open**. Left/Right step through its pictures, and Down reads on: what it is, what is new, what it asks for with the maker's reason for each, who made it, its license and its source. **X** on an app that is on the card, here and in the list, opens its **Details**: **Favorite**, **Open** while an update waits, and **Remove App**.
+- **An app that asks for something** (rumble, the LEDs, the internet, a folder of the card) lists it before it installs, and waits for your **Install**. An app that asks for nothing installs at once.
+- **Updates install by themselves** while the handheld is on Wi-Fi, never during a game and never over a phone's mobile data. An update that asks for more than the version you have waits: its page says **Update**, and it asks first. **Not Now** keeps the version you have.
+- **With no internet** the store shows the list it last had, and a download that was cut short says **Paused** and goes on by itself when the internet is back. With no list yet it says how to connect. When the catalog itself has no list yet, the store says **Nothing here yet**, and **A** asks again.
+- **A stopped app** has its reason on its page, and **Update** gets the version that is safe.
+
+## Files and Books
+
+Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on the handhelds that start apps, which that section lists. Neither asks for the internet.
+
+### Files
+
+Files is a file manager: copy, move, rename and delete what is on your cards, on the handheld, with no computer. With a second card in, it shows both.
+
+- **A** opens a folder, shows a picture, reads a text file and looks inside a zip. **B** goes back.
+- **X** opens **Details**: **Copy**, **Move**, **Rename**, **Information** and **Delete**, and **Extract Here** on a zip. Where the handheld can send, **Send to a Handheld** is there too.
+- **To copy or move,** choose it in Details, go to the folder it goes to and press **START**. While something is on its way, START says **Copy Here** or **Move Here**, and **Y** lets it go with nothing changed. START does not open its list until your hands are free. At the top of a card a file goes in a folder, so make one with **New Folder** first.
+- **Y** selects several files at once.
+- **START** has **New Folder**, **Search**, **Sort By**, **Hidden Files** and **Select All**.
+
+Delete asks first, and it cannot be undone. When a name is there already, Files asks whether to keep both or replace it. A move to the other card takes the original off only after the whole copy is there.
+
+**A** on an open text file edits it, a line at a time. **Save** is in START's list. The first save keeps the file as it was, and **Restore the Old File** brings it back.
+
+ZyperOS's own folders, such as `Roms`, `Saves` and `Bios`, cannot be renamed, moved or deleted. Ports, and the games of a system whose games are programs, can only be changed with [File Transfer](#file-transfer) or a card reader.
+
+### Books
+
+Books is a book reader. Put your books in the `Books` folder at the top of the card, and they are on its shelf with their covers. It reads EPUB and FB2 books, and plain text and HTML files. [File Transfer](#file-transfer) has `Books` as a place of its own, so books can go there over Wi-Fi or the USB cable. Four classics come with it: Alice's Adventures in Wonderland, The Adventures of Sherlock Holmes, Dom Casmurro and Don Quijote.
+
+- **R1** and **L1** turn the page, and **A** goes to the next one. **R2** and **L2** go to the next chapter and the one before.
+- **X** opens **Details**: **Text**, with the size of the text, the typeface, the line space, the margins and a light or dark page; **Bookmark** for this page; **Contents**; and **Search**.
+- **START** opens the contents, with your bookmarks and Search on tabs beside them (**L1** and **R1**).
+
+On the shelf, **START** changes the view, **Y** sorts, and **X** opens a book's Details: **About This Book**, **Finished** and **Delete**, which asks first and takes the file off the card.
+
+It keeps your page in every book, also when you play a game or turn the handheld off. It does not open PDF files, comics or books locked with DRM, and it cannot show books in Arabic, Hebrew or Hindi yet. Audiobooks play in [MP4](#mp4).
 
 ## Changing discs
 

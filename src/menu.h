@@ -55,6 +55,20 @@ bool menu_glyph_is(const char *value);
 int menu_glyph_of(const char *value);          /* its ui_glyph, -1 for none */
 const char *menu_glyph_words(const char *value);
 void menu_glyph_value(int glyph, const char *words, char *out, size_t n);
+/* A label with a picture before its words: MENU_ART_MARK, one byte that is
+ * 'A' plus the picture's ds_pixel (src/ds/pixel.h), then the words. The
+ * picture is drawn from the row's left in the box a row of what an app asks
+ * for gives it (DS_CONFIRM_ASK_ART, DESIGN.md 11.105), the same pixel art at
+ * the same cell, DS_CONFIRM_ASK_GAP before the words; the value at the
+ * right as ever. Only that row moves: a row beside it with no picture
+ * keeps its place. An app's details, the things it asks for (DESIGN.md
+ * 11.102). Text, so a panel's snapshot keeps it as it keeps any label.
+ * menu_art_label writes one. */
+#define MENU_ART_MARK "\x1bI"
+bool menu_art_is(const char *label);
+int menu_art_of(const char *label);            /* its ds_pixel, -1 for none */
+const char *menu_art_words(const char *label);  /* the label itself where it has none */
+void menu_art_label(int art, const char *words, char *out, size_t n);
 #define MENU_PARTNER_SIZE 32
 #define MENU_KEYS_SIZE 44
 bool menu_keys_is(const char *label);

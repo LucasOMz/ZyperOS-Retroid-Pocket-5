@@ -39,6 +39,15 @@ static const dev_button pixel2_buttons[] = {
  * GPU's. Both slow their part at 70 and 85 C (src/heat.h). */
 static const char *const pixel2_zones[] = { "soc-thermal", "gpu-thermal", NULL };
 
+/* tools/zyvideo-bench.c on 1.1.3-quick.8, 5 Mbit/s in four slices beside sound
+ * and 6 Mbit/s of packets, ten minutes: 95 units in 100 inside 11.1 ms, none
+ * refused, 49.6 degrees at most. In one slice it is 13.9 ms, and 1280x720 at 30
+ * is 26.3 ms, so neither has a line, nor has HEVC (27.5 ms at this size) */
+static const dev_video pixel2_video[] = {
+	{ "h264", 640, 480, 60, .low_delay = true },
+	{ 0 },
+};
+
 const device_profile device_profile_pixel2 = {
 	.id = "pixel2",
 	.name = "GKD Pixel 2",
@@ -80,6 +89,7 @@ const device_profile device_profile_pixel2 = {
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
 	.wifi = DEV_WIFI_ADAPTER,
+	.video = pixel2_video,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = pixel2_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

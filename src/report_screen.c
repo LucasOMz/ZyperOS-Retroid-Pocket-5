@@ -114,12 +114,7 @@ static void logs_save(int why)
  * True online, and the logs started. */
 static bool logs_wifi(app *a)
 {
-	static wifi_net nets[WIFI_MAX_NETS];
-
-	if (wifi_status(NULL, 0, NULL, 0) != WIFI_OFF || wifi_known(nets, WIFI_MAX_NETS) <= 0 || !wifi_join_saved(a)) {
-		if (!a->running) return false;
-		wifi_screen(a);
-	}
+	wifi_join_any(a);
 	if (!a->running) return false;
 	g_rl.wifi_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
 	if (reportsend_way() != RS_WAY_FREE) return false;

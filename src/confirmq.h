@@ -84,6 +84,12 @@ typedef enum {
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
+	CQ_APP_REMOVE,           /* Remove App (DESIGN.md 11.105) */
+	CQ_APP_REMOVE_FOLDER,    /* ...on an app with a card folder: the player's files in it stay */
+	CQ_APP_INSTALL,          /* Install App: an app that asks for something, before it is installed */
+	CQ_APP_UPDATE,           /* Update App: an update that asks for more than the version on the card */
+	CQ_APP_STOPPED,          /* Stopped App: A on an app the catalog stopped, a safe version in the store */
+	CQ_APP_STOPPED_NONE,     /* ...and no safe version yet */
 	CQ_COUNT
 } cq_id;
 

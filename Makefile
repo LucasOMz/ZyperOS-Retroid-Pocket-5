@@ -804,11 +804,13 @@ build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h sr
                             src/gamern.c src/gamern.h src/esmedia.c src/snaps.c \
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
                             src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
+                            src/appshelf.c src/appstate.c src/zypack.c \
                             src/atomic.c src/syncconfl.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
+	      src/appshelf.c src/appstate.c src/zypack.c \
 	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/syncconfl.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
@@ -1402,8 +1404,8 @@ check-seed-version:
 # System Update's program on the host. check-update and check-checksync both
 # read it, so it is built by its sources rather than FORCE, and in check-prep,
 # as p2d is: two makes writing it at once broke one of them.
-UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h src/reportcard.h tools/hostsync.c
+UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c src/signed/listsign.c
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/signed/listsign.h src/bootlock.h src/bootmount.h src/reportcard.h tools/hostsync.c
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \
@@ -1665,6 +1667,119 @@ build-native/cardart-check: tools/cardart-check.c src/cardart.c src/cardart.h co
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/cardart-check.c src/cardart.c -lm
+
+# The paths an app names for a send to another handheld, as the system takes
+# them (src/sendask.h): the rule alone, on folders made in a scratch place
+check-sendask: build-native/sendask-check
+	@rm -rf build-native/sendask-scratch
+	@./build-native/sendask-check build-native/sendask-scratch
+
+build-native/sendask-check: tools/sendask-check.c src/sendask.c src/sendask.h src/cardask.c src/cardask.h src/cardown.h src/cardruns.h src/zyrun.h src/leftover.h src/safemove.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc \
+	      -o $@ tools/sendask-check.c src/sendask.c src/cardask.c
+
+# An app's send at its keeper (src/sendkeep.h): on real pipes and files in a
+# scratch folder, the check as the app and as portkeys, a clock moved by hand
+check-sendkeep: build-native/sendkeep-check
+	@rm -rf build-native/sendkeep-scratch
+	@./build-native/sendkeep-check build-native/sendkeep-scratch
+
+build-native/sendkeep-check: tools/sendkeep-check.c src/sendkeep.c src/sendkeep.h src/sendask.c src/sendask.h src/sendlink.c src/sendlink.h src/cardask.c src/cardask.h src/cardown.h src/cardruns.h src/zyrun.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc \
+	      -o $@ tools/sendkeep-check.c src/sendkeep.c src/sendask.c src/sendlink.c src/cardask.c
+
+# An app's moves folded into the one go the system says (src/movedfold.h)
+check-movedfold: build-native/movedfold-check
+	@./build-native/movedfold-check
+
+build-native/movedfold-check: tools/movedfold-check.c src/movedfold.c src/movedfold.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc \
+	      -o $@ tools/movedfold-check.c src/movedfold.c
+
+# The list between an app's "these files moved" and the system's go
+# (src/movedlist.h): on files and folders in a scratch place
+check-movedlist: build-native/movedlist-check
+	@rm -rf build-native/movedlist-scratch
+	@./build-native/movedlist-check build-native/movedlist-scratch
+
+build-native/movedlist-check: tools/movedlist-check.c src/movedlist.c src/movedlist.h src/movedfold.c src/movedfold.h src/sendask.c src/sendask.h src/cardask.c src/cardask.h src/cardown.h src/cardruns.h src/zyrun.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc \
+	      -o $@ tools/movedlist-check.c src/movedlist.c src/movedfold.c src/sendask.c src/cardask.c
+
+# "These files moved" at an app's keeper (src/movedkeep.h): its records in,
+# the list's lines out, on a scratch folder
+check-movedkeep: build-native/movedkeep-check
+	@rm -rf build-native/movedkeep-scratch
+	@./build-native/movedkeep-check build-native/movedkeep-scratch
+
+build-native/movedkeep-check: tools/movedkeep-check.c src/movedkeep.c src/movedkeep.h src/movedlist.c src/movedlist.h src/movedfold.c src/movedfold.h src/sendask.c src/sendask.h src/cardask.c src/cardask.h src/cardown.h src/cardruns.h src/zyrun.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc \
+	      -o $@ tools/movedkeep-check.c src/movedkeep.c src/movedlist.c src/movedfold.c src/sendask.c src/cardask.c
+
+# "These files moved" against real renames (tools/moves-fuzz.py): histories
+# of moves in a scratch folder, said as an app says them, folded and proven,
+# and each thing's mark asked against where the thing is; and lists cut at
+# every byte, which must say nothing
+check-moves-fuzz: build-native/moves-fuzz.so
+	@rm -rf build-native/moves-fuzz-scratch
+	@mkdir -p build-native/moves-fuzz-scratch
+	@for run in "said 31 1200" "said 32 1200" "said 33 1200" "cut 31 20"; do \
+		MOVES_FUZZ_LIB=build-native/moves-fuzz.so python3 -I tools/moves-fuzz.py $$run 8-40 build-native/moves-fuzz-scratch \
+			> build-native/moves-fuzz-scratch/out.txt; status=$$?; \
+		tail -n 1 build-native/moves-fuzz-scratch/out.txt; \
+		[ $$status = 0 ] || { echo "moves-fuzz: $$run: a mark at a wrong place, a thing not followed, or a cut list that said something"; exit 1; }; \
+	done
+	@rm -rf build-native/moves-fuzz-scratch
+
+build-native/moves-fuzz.so: tools/moves-fuzz-shim.c src/movedlist.c src/movedlist.h src/movedfold.c src/movedfold.h src/sendask.c src/sendask.h src/cardask.c src/cardask.h src/cardown.h src/cardruns.h src/zyrun.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O2 -Isrc -shared -fPIC \
+	      -o $@ tools/moves-fuzz-shim.c src/movedlist.c src/movedfold.c src/sendask.c src/cardask.c
+
+# portkeys's side of an app's send, less the pipes and the pages
+# (tools/pksend.h): the keeper's line in the pieces a pipe gives, held to a
+# file of this run, and the word for the keeper from the launcher's status
+check-pksend: build-native/pksend-check
+	@./build-native/pksend-check
+
+build-native/pksend-check: tools/pksend-check.c tools/pksend.c tools/pksend.h src/sendlink.c src/sendlink.h src/portmenu.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc -Itools \
+	      -o $@ tools/pksend-check.c tools/pksend.c src/sendlink.c
+
+# The words between an app's keeper and portkeys for a send, and what the
+# keeper does when portkeys does not answer or goes away (src/sendlink.h)
+check-sendlink: build-native/sendlink-check
+	@./build-native/sendlink-check
+
+build-native/sendlink-check: tools/sendlink-check.c src/sendlink.c src/sendlink.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc \
+	      -o $@ tools/sendlink-check.c src/sendlink.c
+
+# What an app says to portkeys on its one pipe: the motor's wish and "the
+# pause is taken" (tools/pkline.h), the rules alone
+check-pkline: build-native/pkline-check
+	@./build-native/pkline-check
+
+build-native/pkline-check: tools/pkline-check.c tools/pkline.c tools/pkline.h tools/pkrumble.c tools/pkrumble.h src/zyrun.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -fsanitize=undefined -fno-sanitize-recover=all -Isrc -Itools \
+	      -o $@ tools/pkline-check.c tools/pkline.c tools/pkrumble.c
+
+# A size in bytes as Storage writes one: the rule alone, a header
+# (src/sizetext.h), which src/sys_menu.c's sys_menu_bytes puts the words round
+check-sizetext: build-native/sizetext-check
+	@./build-native/sizetext-check
+
+build-native/sizetext-check: tools/sizetext-check.c src/sizetext.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/sizetext-check.c
 
 check-cardgen: build-native/cardgen-check
 	@./build-native/cardgen-check
@@ -2015,7 +2130,8 @@ check-pmcard: native
 # MENU > System > Storage with a tab for each card, in the real launcher
 # (tools/storage-walk-check.py): desk mode's dummy window as the R36S,
 # cardslot a state file and a FIFO of the walk's own; the tabs, Use for Games
-# both ways, Eject waiting for cardslot's answer, and the Pixel 2 with none.
+# both ways, Eject waiting for cardslot's answer, and the Pixel 2 with none;
+# and on an image that starts apps, Apps' row, its page and Remove App from it.
 check-storage-walk: native
 	@python3 tools/storage-walk-check.py
 
@@ -2405,6 +2521,21 @@ check-corner:
 	fi
 	@sh tools/corner-check.sh
 
+# An app's box as root (tools/zyrun.c, tools/zyapp.c): the halves of
+# check-zyrun and check-zyapp that build a box and run a program in it, which
+# need the right to mount and say they skipped everywhere else, CI's Linux
+# job among them. In the Ubuntu image CI has, as root in a privileged
+# container (tools/linux-run.py --root says what that is and why): zyrun
+# around a program that says what it meets, the whole card in its layers,
+# the second card on its stage as it goes and comes back, the pad's nodes
+# read only with a press read in the box, and zyapp on packs made there.
+# Not in `make check`: it needs Docker, and rights no check is given by
+# itself. What only a handheld shows stays a handheld's: its kernel, its
+# graphics driver, its pad and its card slots.
+.PHONY: check-box-root
+check-box-root:
+	@python3 tools/linux-run.py --root make -k check-zyrun check-zyapp
+
 # Compile the current reader/loop statements with fake input syscalls and
 # hardware output. No copied loop and no device access; its files go in a
 # temp folder of its own.
@@ -2630,8 +2761,15 @@ cjk-font:
 	@[ -n "$(CJK_SRC)" ] || { echo "cjk-font: CJK_SRC=DIR, the folder of NotoSansSC-Regular.otf and -Bold.otf" >&2; exit 1; }
 	python3 design/tools/cjkfont.py $(CJK_SRC)
 
+# The sprites of design/pixel/ that the launcher draws as they are, in
+# src/pixelart.h: Private Network's devices (src/meshart.c); then the folders
+# pixelart.py names itself (its LAUNCHER)
+PIXELART_C := things/handheld things/laptop things/phone things/server
+
 design:
 	python3 design/tools/designdef.py
+	python3 -B design/tools/pixelart.py launcher $(PIXELART_C)
+	python3 -B design/tools/pixelart.py files
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py
 
@@ -2748,6 +2886,22 @@ system-art:
 check-design-export:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "check-design-export: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py --check
+
+# The launcher's pixel art (src/ds/pixel.c): src/pixelart.h, and the app
+# Files' small pictures (apps/files/src/art_made.h), against what
+# design/tools/pixelart.py writes from design/pixel now, then every sprite
+# drawn at each handheld's scale and read back, a cell whole pixels of its
+# own color (tools/pixel-check.c)
+.PHONY: check-pixelart
+check-pixelart:
+	@python3 -B design/tools/pixelart.py launcher --check $(PIXELART_C)
+	@python3 -B design/tools/pixelart.py files --check
+	@if pkg-config --exists sdl2; then \
+		mkdir -p build-native; \
+		$(CC) -std=gnu11 -D_GNU_SOURCE -O1 -g -Wall -Wextra $$(pkg-config --cflags sdl2) -Isrc \
+		  -o build-native/pixel-check tools/pixel-check.c src/ds/pixel.c $$(pkg-config --libs sdl2) -lm && \
+		SDL_VIDEODRIVER=dummy ./build-native/pixel-check; \
+	else echo "skipped: no SDL2 for the drawn half of the pixel art check"; fi
 
 check-systemart:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
@@ -3015,6 +3169,44 @@ device-files:
 	@mkdir -p config/device
 	./build-native/devicegen config/device
 
+# Each handheld as the app SDK reads it (tools/sdkfacts.c): sdk/facts/<id>.txt,
+# written from its profile and kept in git, as config/device is, so the SDK
+# (sdk/, under the MIT license) links nothing of the launcher and an image
+# carries them with no host step. sdk-facts writes them; check-sdk writes
+# them again beside and fails on any that is stale, or on a file there that
+# no handheld writes.
+build-native/sdkfacts: tools/sdkfacts.c src/device/profile.h src/device/handhelds.h src/sidelights.h \
+                       $(wildcard src/device/*_input.h) $(wildcard src/device/*_buttons.h) $(DEVICE_PROFILES) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -Isrc -o $@ tools/sdkfacts.c $(DEVICE_PROFILES)
+
+# The player's look as the SDK reads it (tools/sdklook.c): sdk/src/looks.h,
+# every theme, background tone and accent worked out by src/look.c and kept
+# in git as numbers, for the same reason. sdk-facts writes it too, and the
+# words of the SDK's keyboard in every language (tools/sdkwords.py:
+# sdk/src/words.h, from res/strings/keyboard.txt), and the names at a card's
+# top that are the system's with the BIOS names the systems list
+# (tools/cardgen.py: sdk/src/cardnames.h for the library, src/cardbios.h for
+# the system's own doer, from src/cardown.h and config/systems.cfg).
+build-native/sdklook: tools/sdklook.c src/look.c src/look.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -Isrc -o $@ tools/sdklook.c src/look.c -lm
+
+.PHONY: sdk-facts sdk
+sdk-facts: build-native/sdkfacts build-native/sdklook
+	@mkdir -p sdk/facts
+	./build-native/sdkfacts sdk/facts
+	./build-native/sdklook sdk/src/looks.h
+	python3 tools/sdkwords.py sdk/src/words.h
+	python3 tools/sdkwords.py --sizes sdk/src/sizes.h
+	python3 tools/cardgen.py sdk sdk/src/cardnames.h
+	python3 tools/cardgen.py bios src/cardbios.h
+	python3 tools/cardgen.py runs src/cardruns.h
+
+# libzyper and its example for this computer (sdk/Makefile, sdk/README.md)
+sdk:
+	@$(MAKE) --no-print-directory -C sdk
+
 # The RG35XX SP's own numbers and files (tools/rg35xxsp-features-check.c): its
 # 8% default on its 0..2499 ladder, the H616 codec's DAC control and window,
 # its route switches, its own asound.conf, the deleted headphone switch, the
@@ -3113,7 +3305,7 @@ check-device-compile:
 		echo "    for $$d (tools/pkdev_$$b.c)"; \
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
 			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
-			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
+			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
 			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
 			tools/pklayer.c tools/pklayer_sunxi.c src/profile.c; \
 	done; \
@@ -3999,8 +4191,10 @@ build-native/media-check: tools/media-check.c tools/media-cut.c src/mediafile.c 
 # again, a game added listing its own folder alone, a cache it cannot read
 # measured again; the two recommendations deleting exactly their files; the
 # media pages' albums, films and books coming to their folders and deleting
-# only themselves; and X's orders; the second card measured from its own
-# tree into its own cache, and Games on Both Cards taking only its copies.
+# only themselves; the card's apps, each what Remove App gives back, cached,
+# no link followed and no name that is no app a row; and X's orders; the
+# second card measured from its own tree into its own cache, and Games on
+# Both Cards taking only its copies.
 # Then the real launcher, headless: Delete Game's question opening on the
 # page from nothing, as the page is a base, and the cards' tabs turning on
 # L1 and R1 with edge at their ends (tools/storage-motion-check.py), and
@@ -4019,11 +4213,13 @@ build-native/storage-check: tools/storage-check.c src/storage.c src/storage.h sr
                             src/gamedel.h src/library.c src/db.c src/favorites.c src/stats.c \
                             src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/savedlib.c src/config.c \
                             $(CARD2IO_SRC) src/pathat.h tools/card2io-eio.c \
+                            src/appshelf.c src/appshelf.h src/appstate.c src/zypack.c \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/storage-check.c src/storage.c src/gamedel.c tools/card2io-eio.c src/pathat.c src/sheet.c src/portinfo.c src/library.c src/db.c \
 	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/atomic.c \
+	      src/appshelf.c src/appstate.c src/zypack.c \
 	      $(I18N_SRC) -lsqlite3 -lpthread
 
 # Play time. The assertion that earns this its place is that a LAUNCH writes

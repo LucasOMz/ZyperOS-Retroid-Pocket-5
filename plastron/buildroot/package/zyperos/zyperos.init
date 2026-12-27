@@ -439,6 +439,21 @@ no_start_note() {
 		echo "zyperos: why it did not start is on the card, zyperos-no-start.txt" 2> /dev/null > /dev/kmsg
 }
 
+# The one cgroup2 mount of the system, made here, once, before anything of
+# ZyperOS starts, and never made or taken away while a game, a port or an
+# app runs. It is for an app's process limit (ZyperOS's src/zyrun.h, "How
+# many processes"): zyapp makes a group an app's run under zyperos-apps
+# there and moves that one process in. Everything else stays in the root
+# group, where this leaves it, and no controller is turned on here. A
+# kernel with no control groups has no /sys/fs/cgroup, and nothing is
+# mounted.
+groups_mount() {
+	[ -d /sys/fs/cgroup ] || return 0
+	grep -q '^[^ ]* /sys/fs/cgroup cgroup2 ' /proc/mounts && return 0
+	mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 /sys/fs/cgroup 2> /dev/null ||
+		echo "zyperos: no cgroup2 at /sys/fs/cgroup: apps do not start" > /dev/kmsg
+}
+
 start() {
 	# A device's own start said ZyperOS can't run on this card (the Brick's
 	# init.d/brick, when its closed files are missing, the player's own copy
@@ -526,6 +541,7 @@ start() {
 		fi
 	fi
 	hung_panic_off
+	groups_mount
 	if card_whole; then
 		stage L1
 		sh "$LAUNCH" < /dev/null > /dev/null 2>&1 &

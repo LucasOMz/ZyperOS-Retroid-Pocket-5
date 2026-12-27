@@ -255,6 +255,7 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 	 * (CTRL-R, src/portmenu.h) */
 	if (t == GT_GAME) {
 		ids[n++] = GM_CONTINUE;
+		if (u->port && u->app_net) ids[n++] = GM_WIFI;
 		if (!u->port) {
 			ids[n++] = GM_SAVE;
 			ids[n++] = GM_LOAD;
@@ -367,7 +368,7 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 		S_GAMEMENU_PAK, S_PLAYER2_ROW, S_GAMEMENU_DISC, S_GAMEMENU_STRENGTH,
 		S_GAMEMENU_UNDO, S_GAMEMENU_HUD, S_SYSMENU_CORE_SETTINGS,
 		S_GAMEMENU_BORDER, S_GAMEMENU_BORDER_COLOR, S_CHEATS_ROW,
-		S_SCREEN_TITLE, S_LINK_ROW,
+		S_SCREEN_TITLE, S_LINK_ROW, S_REPORT_WIFI_ON,
 	};
 
 	menu_row full[GM_MAX_ROWS];
@@ -388,6 +389,8 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 	/* The slot's number alone: the row says what it is */
 	snprintf(b->quick, sizeof b->quick, "%d", u->quick);
 	full[GM_QUICK].value = b->quick;
+	/* On already, and joined to nothing: MENU's own row's name, and A its list */
+	if (u->app_net == GM_NET_DOWN) full[GM_WIFI].label = T(S_MENU_WIFI);
 	/* Over a program still starting, Continue goes on waiting for it */
 	if (u->port && u->waiting) full[GM_CONTINUE].label = T(S_PORTLOAD_KEEP_WAITING);
 

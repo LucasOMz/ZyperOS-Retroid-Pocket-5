@@ -443,18 +443,43 @@ static const xfer_root *move_root(const char *abs)
  * the same way, so the two are never written by different rules. */
 
 /* The root `abs` is in, opened, and its path under it in *rel ("" for the
- * root itself); -1 outside every root */
+ * root itself); -1 outside every root. An app's card folder is itself opened
+ * from the card's top with no link followed: the app's program could put a
+ * link in its place, and at_root follows one. A part in a folder that was an
+ * app's place and is none now (xfer_left) goes from the card's top whole. */
 static int card_at(const char *abs, const char **rel)
 {
 	const xfer_root *rt = move_root(abs);
 	size_t n;
 
 	if (!rt) {
+		if (xfer_left(abs, rel)) {
+			char top[XFER_PATH_MAX];
+
+			n = (size_t)(*rel - 1 - abs);
+			memcpy(top, abs, n);
+			top[n] = '\0';
+			return at_root(top);
+		}
 		errno = EPERM;
 		return -1;
 	}
 	n = strlen(rt->path);
 	*rel = abs[n] == '/' ? abs + n + 1 : abs + n;
+	if (rt->app) {
+		char top[XFER_PATH_MAX];
+		const char *name = strrchr(rt->path, '/');
+		int card, dir, err;
+
+		memcpy(top, rt->path, (size_t)(name - rt->path));
+		top[name - rt->path] = '\0';
+		if ((card = at_root(top)) < 0) return -1;
+		dir = at_dir(card, name + 1, false);
+		err = errno;
+		close(card);
+		errno = err;
+		return dir;
+	}
 	return at_root(rt->path);
 }
 
@@ -569,9 +594,9 @@ static int card_read(httpd_req *r, const char *abs)
 static int parent_of(const char *path, const char **leaf)
 {
 	char dir[XFER_PATH_MAX];
-	const char *slash = strrchr(path, '/');
+	const char *slash = strrchr(path, '/'), *rel;
 
-	if (move_root(path)) return card_parent(path, leaf);
+	if (move_root(path) || xfer_left(path, &rel)) return card_parent(path, leaf);
 	if (!slash || slash == path || !slash[1] || (size_t)(slash - path) >= sizeof dir) {
 		errno = EINVAL;
 		return -1;
@@ -783,6 +808,8 @@ void hare_set_card2(const char *slot,
 	snprintf(g_card2_slot, sizeof g_card2_slot, "%s", slot ? slot : "");
 	g_card2_system = slot ? system : NULL;
 }
+
+void hare_set_folders(const char *const *names, int count) { xfer_set_folders(names, count); }
 
 void hare_close_after(void) { g_closing = true; note("%s", T(S_HARE_CLOSING)); }
 bool hare_closing(void) { return g_closing; }
@@ -1141,8 +1168,9 @@ static void route_list(httpd_req *r)
 	bool  games;
 	/* In the second card's place, where a name may be a link (xfer.h): a
 	 * link is not listed. Its games folder holds its consoles' folders,
-	 * by the card's own names (hare_set_card2's system). */
-	bool  card2, card2_games;
+	 * by the card's own names (hare_set_card2's system). An app's card
+	 * folder lists no link either. */
+	bool  card2, card2_games, nolink;
 
 	httpd_query(r, "p", raw, sizeof raw);
 	if (raw[0] && !xfer_decode(raw, req, sizeof req)) {
@@ -1225,6 +1253,7 @@ static void route_list(httpd_req *r)
 	}
 	systems = !strcmp(req, "roms") || !strcmp(req, "states");
 	card2 = !strncmp(req, "card2", 5) && (!req[5] || req[5] == '/');
+	nolink = card2 || !strncmp(req, "app.", 4);
 	card2_games = card2 && !strcmp(abs, xfer_card2_games());
 	games = roms && games_at(req, console, sizeof console, &sub);
 
@@ -1245,18 +1274,18 @@ static void route_list(httpd_req *r)
 		if (n > 5 && !strcmp(e->d_name + n - 5, ".part")) continue;
 		if (snprintf(full, sizeof full, "%s/%s", abs, e->d_name) >= (int)sizeof full)
 			continue;
-		/* On the second card a link is not listed; elsewhere a name is
-		 * described as it always was */
-		if (card2 && e->d_type == DT_LNK) continue;
-		if (fstatat(dirfd(d), e->d_name, &st, card2 ? AT_SYMLINK_NOFOLLOW : 0) == 0) {
-			if (card2 && S_ISLNK(st.st_mode)) continue;
+		/* On the second card and in an app's folder a link is not listed;
+		 * elsewhere a name is described as it always was */
+		if (nolink && e->d_type == DT_LNK) continue;
+		if (fstatat(dirfd(d), e->d_name, &st, nolink ? AT_SYMLINK_NOFOLLOW : 0) == 0) {
+			if (nolink && S_ISLNK(st.st_mode)) continue;
 		} else {
 			/* Gone since the folder was read: not listed. One the card
 			 * will not describe (a damaged exFAT folder gives EIO) is
 			 * listed as the folder names it, a folder unless it says a
 			 * file, so the rest of the listing comes and opening it says
 			 * why; never the whole listing refused for it. */
-			if (errno == ENOENT || (card2 && e->d_type == DT_LNK)) continue;
+			if (errno == ENOENT || (nolink && e->d_type == DT_LNK)) continue;
 			memset(&st, 0, sizeof st);
 			st.st_mode = e->d_type == DT_REG ? S_IFREG : S_IFDIR;
 		}
@@ -3035,10 +3064,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		long trail = trailer_of(r);
 		long long size = 0, mod = 0, from = 0;
 		int key = upload_key(r, true, &size, &mod, &from);
+		const xfer_root *rt;
 		kept_up *k;
 
+		/* Into a place, never as one: a place's own path would put the part
+		 * beside it, at the card's top */
 		httpd_query(r, "p", req, sizeof req);
-		if (!xfer_resolve(req, abs, sizeof abs)) {
+		if (!xfer_resolve(req, abs, sizeof abs) || !(rt = move_root(abs)) || !strcmp(abs, rt->path)) {
 			if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 			refuse_write(r, req);
 			return;
@@ -3567,7 +3599,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 /* Part-files from a transfer that died: gone at open rather than at close,
  * because the death that leaves one is usually the death that stops close
  * from running. Not a part the page may still go on with (kept_part): those
- * go by their own clock (kept_tick), which runs first. */
+ * go by their own clock (kept_tick), which runs first. One in a folder that
+ * was an app's place and is none now goes too (xfer_left): its app may never
+ * come back, and no listing shows a part. */
 
 /* Every part the page may go on with on the list, whatever the file said:
  * true when one was not on it */
@@ -3673,7 +3707,13 @@ static void walk_step(void)
 
 			if (g_walk.root >= xfer_root_count()) { walk_done(); return; }
 			rt = xfer_root_at(g_walk.root++);
-			/* Not the second card's mount while the card is not in it */
+			/* Not the second card's mount while the card is not in it, and
+			 * not a link where an app's folder was */
+			if (rt->app) {
+				struct stat st;
+
+				if (lstat(rt->path, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+			}
 			if (!rt->card2 || xfer_card2_state() == XFER_CARD2_IN) walk_enter(rt->path);
 			continue;
 		}
@@ -3724,6 +3764,7 @@ static bool parts_open(const char *shared_dir)
 	f = fopen(g_plist, "r");
 	walk = !f;
 	while (f && (len = getline(&line, &cap, f)) > 0) {
+		const char *rel;
 		struct stat st;
 
 		lines++;
@@ -3738,7 +3779,8 @@ static bool parts_open(const char *shared_dir)
 			if (!parts_keep(line)) g_parts_whole = false;
 			continue;
 		}
-		if (len <= 5 || strcmp(line + len - 5, ".part") || !xfer_inside(line)) {
+		if (len <= 5 || strcmp(line + len - 5, ".part") ||
+		    (!xfer_inside(line) && !xfer_left(line, &rel))) {
 			changed = true;
 			continue;
 		}
@@ -3777,6 +3819,30 @@ static bool parts_open(const char *shared_dir)
 		g_plines = INT_MAX;          /* not what g_parts has: written again at a settle */
 	}
 	return true;
+}
+
+/* No list and no walk for this open: the card's list is left as it is */
+static void parts_none(void)
+{
+	walk_stop();
+	parts_clear();
+	g_parts_whole = true;
+	g_parts_unsure = false;
+	g_plines = 0;
+	g_plist[0] = '\0';
+}
+
+/* A root made where it is not there yet. An app's folder that is none after
+ * it is said, once an open: the place is listed and does not open, and a
+ * plain file of its name or a card that takes no writing looks the same. */
+static void root_make(const xfer_root *rt)
+{
+	struct stat st;
+	int err = mkdir(rt->path, 0777) != 0 ? errno : 0;
+
+	if (rt->app && (lstat(rt->path, &st) != 0 || !S_ISDIR(st.st_mode)))
+		fprintf(stderr, "hare: the place %s has no folder on the card: %s\n", rt->name,
+		        err == EEXIST ? "something else has its name" : strerror(err));
 }
 
 bool hare_start(const char *roms_dir, const char *card_dir,
@@ -3830,11 +3896,15 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	kept_tick();
 	mkdir(shared_dir, 0777);
 	for (i = 0; i < xfer_root_count(); i++)
-		if (!xfer_root_at(i)->card2) mkdir(xfer_root_at(i)->path, 0777);
+		if (!xfer_root_at(i)->card2) root_make(xfer_root_at(i));
 	/* The parts a transfer that died left, by the list of them: not a walk
 	 * of the card, which held the first frame for seconds (PARTS_LIST). A
-	 * card with no list is walked by the polls after (walk_step). */
-	if (!parts_open(shared_dir)) return false;
+	 * card with no list is walked by the polls after (walk_step). Not for a
+	 * sign-in's page (hare_only_mesh): it takes no file, and it is told
+	 * neither the apps' folders nor the second card, so it would drop the
+	 * lines of the parts there, or end the one walk without them. */
+	if (g_mesh_only) parts_none();
+	else if (!parts_open(shared_dir)) return false;
 
 	if (!httpd_start(ports, (int)(sizeof ports / sizeof ports[0]))) return false;
 	note("%s", T(S_HARE_WAITING));
@@ -3871,6 +3941,7 @@ void hare_stop(void)
 	g_captive[0] = '\0';   /* the next screen says again whether it is one */
 	g_cable = false;       /* and which link it is */
 	g_card2_slot[0] = '\0'; /* and whether the handheld has a second card */
+	xfer_set_folders(NULL, 0);
 	g_card2_system = NULL;
 }
 

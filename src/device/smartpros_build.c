@@ -32,6 +32,10 @@ const dev_build device_build_smartpros = {
 	.part_root_a = 2,
 	.part_root_b = 4,
 	.part_games = 5,
+	/* No apps and no store in this image yet (DEV_HELPER_APPS, DEV_HELPER_STORE):
+	 * they come with its kernel's repairs for an app's box, in that pull
+	 * request, after an app was started on this handheld. Its card folder
+	 * says HAS_APPS=0 with it (check-zyapp holds the two together). */
 	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D | DEV_HELPER_PORTS |
 	           DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA | DEV_HELPER_SPPAD | DEV_HELPER_P8FX,
 	/* sppad's gain for each direction, on its socket (tools/sppad.h) */

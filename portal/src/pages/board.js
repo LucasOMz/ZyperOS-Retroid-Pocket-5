@@ -12,6 +12,7 @@ import { plannedVersions, nextVersion } from "../plans.js";
 import { latestRun } from "../runs.js";
 import { packCard } from "../pack.js";
 import { tr, tk } from "../i18n.js";
+import { appsOn } from "../apps.js";
 
 const TABS = [["open", tk("Open")], ["ready", tk("Ready to test")], ["released", tk("Released")]];
 
@@ -32,7 +33,7 @@ export async function boardPage(req, env, url) {
   // Reads that do not wait for each other run at once
   const [[plans, next], run, pc] = await Promise.all([plannedVersions(env.DB).then(async vs => [vs, await nextVersion(env, vs)]), latestRun(env.DB), packCard(env, p)]);
   const v = plans.includes(sp.get("v")) ? sp.get("v") : "";
-  const rows = await listRequests(env.DB, { tab, sort, q, hh, kind, planned: v, viewerId: p ? p.id : 0 });
+  const rows = await listRequests(env.DB, { tab, sort, q, hh, kind, planned: v, viewerId: p ? p.id : 0, apps: appsOn(env) });
   const tabs = [...TABS, ...(p ? [["new", tk("New")]] : []), ...(dev ? [["picked", tk("Picked")]] : [])];
   // A tab keeps the words, handheld, kind and sort
   const keep = k => { const u = new URLSearchParams(); if (k !== "open") u.set("f", k); if (q) u.set("q", q); if (hh) u.set("hh", hh); if (kind) u.set("kind", kind); if (v) u.set("v", v); if (sort !== "top") u.set("sort", sort); const s = u.toString(); return "/board" + (s ? "?" + s : ""); };
@@ -41,7 +42,8 @@ export async function boardPage(req, env, url) {
   const opt = (v, t, cur) => html`<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   return page({ title: tr("Bugs and ideas"), person: p || null, body: html`<div class="boardhead"><div><h1>${tr("Bugs and ideas")}</h1>
 <p class="sub">${tr("Tell us what broke or what you want. Vote for what should come next, and follow it to the release.")}</p>
-${next || run ? html`<p class="boardlinks">${next ? html`<a href="${`/board/v/${next}`}">${tr("Coming in {v}", { v: next })}</a>` : ""}${run ? html`<a href="${`/board/t/${run.version}`}">${tr("Testing {v}? Your tests", { v: run.version })}</a>` : ""}</p>` : ""}</div>
+${next || run ? html`<p class="boardlinks">${next ? html`<a href="${`/board/v/${next}`}">${tr("Coming in {v}", { v: next })}</a>` : ""}${run ? html`<a href="${`/board/t/${run.version}`}">${tr("Testing {v}? Your tests", { v: run.version })}</a>` : ""}</p>` : ""}
+${appsOn(env) ? html`<p class="boardlinks"><a href="/board/apps">${tr("Apps: what is in the store, and what is on its way")}</a></p>` : ""}</div>
 <a class="btn pri" href="/board/new">${tr("Post a bug or idea")}</a></div>
 ${pc}
 <form class="${plans.length ? "finder plans" : "finder"}" method="get" action="/board" role="search">${tab !== "open" ? html`<input type="hidden" name="f" value="${tab}">` : ""}

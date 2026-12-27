@@ -16,6 +16,7 @@
 
 #include "audioout.h"            /* aout_level_to_raw, the launcher's */
 #include "device/brick_levels.h"
+#include "device/brick_motorpin.h"   /* the motor's pin, the launcher's own code */
 #include "device/profile.h"
 
 _Static_assert(VOL_MAX == PK_VOL_MAX && BRIGHT_MAX == PK_BRIGHT_MAX,
@@ -37,6 +38,25 @@ const char *const pkdev_menu_fb = "/dev/fb0";
  * (tools/pklayer_sunxi.c). The panel and its turn are read as portkeys
  * starts, so the Brick, the Brick Pro and the Smart Pro are one code. */
 const struct pklayer_ops *const pkdev_layer = &pklayer_sunxi;
+
+/* The motor: PH3, a pin and no input device, driven by the launcher's own
+ * code for it (src/device/brick_motorpin.h), on a thread of this file's. A
+ * run a buzz can hold ends by itself there; a longer one is held until
+ * portkeys says stop, which it does at the run's end, and the pin's own
+ * rule turns it off after BM_QUIET_MS whatever happens. Only where the
+ * profile has a motor. */
+extern const device_profile ZYPEROS_PROFILE;
+
+static bool motor_run_pct(int pct, int ms)
+{
+	const int duty = bm_duty(0xFFFF, 0xFFFF, (float)pct / 100.0f);
+
+	if (!ZYPEROS_PROFILE.rumble || pct <= 0 || ms <= 0) return false;
+	return (unsigned)ms <= BM_BUZZ_MAX_MS ? motor_buzz(duty, (unsigned)ms) : motor_hold(duty);
+}
+
+static const struct pkdev_motor_ops brick_motor = { motor_run_pct, motor_off };
+const struct pkdev_motor_ops *const pkdev_motor = &brick_motor;
 
 /* The FN switch, DOWN (1) on, as the launcher reads it (brick.c's
  * plat_fn_switch): read at every step, so a level set under it stays cut.

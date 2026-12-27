@@ -1592,11 +1592,12 @@ static void builds(void)
 	ck(!strcmp(br->table, "gpt") && br->part_boot == 1 && br->part_root_a == 2 && br->part_root_b == 4 &&
 	   br->part_games == 5, "brick: GPT, boot 1, roots 2 and 4 (the Pixel 2's numbers), state 3, games 5");
 	ck(px->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
-	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library");
+	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_APPS | DEV_HELPER_STORE),
+	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library, apps, the store");
 	ck(br->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
-	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader library");
+	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_APPS | DEV_HELPER_STORE),
+	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader "
+	   "library, and the tools for apps and the store, which its kernel is asked about at each start");
 	/* Home is MENU+START where zyhome runs, and only there: the profile's
 	 * chord and the build's helper say the same on every handheld */
 	{
@@ -1608,6 +1609,12 @@ static void builds(void)
 			         HANDHELDS[i].p->id);
 			ck(HANDHELDS[i].b &&
 			   HANDHELDS[i].p->chords.home_chord == ((HANDHELDS[i].b->helpers & DEV_HELPER_ZYHOME) != 0), what);
+			/* The store's engine installs apps, so it is in the images
+			 * that start them and in no other */
+			snprintf(what, sizeof what, "%s: the store's engine where its image starts apps, and only there",
+			         HANDHELDS[i].p->id);
+			ck(HANDHELDS[i].b && ((HANDHELDS[i].b->helpers & DEV_HELPER_STORE) != 0) ==
+			                     ((HANDHELDS[i].b->helpers & DEV_HELPER_APPS) != 0), what);
 		}
 	}
 	ck(!strcmp(px->backend, "pixel2") && !strcmp(br->backend, "brick"), "pixel2 and brick: each its own platform layer");
@@ -1623,8 +1630,10 @@ static void builds(void)
 	ck(!strcmp(sp->table, "gpt") && sp->part_boot == 1 && sp->part_root_a == 2 && sp->part_root_b == 4 &&
 	   sp->part_games == 5, "smartpro: the Brick's card layout");
 	ck(sp->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER |
-	                   DEV_HELPER_BTALSA | DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "smartpro: the Brick's helpers (ports, PICO-8's library, Home, portkeys, Player 2's p2d), and sppad");
+	                   DEV_HELPER_BTALSA | DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX |
+	                   DEV_HELPER_APPS | DEV_HELPER_STORE),
+	   "smartpro: the Brick's helpers (ports, PICO-8's library, Home, portkeys, Player 2's p2d, the tools for "
+	   "apps and the store), and sppad");
 
 	/* A device's build is its profile's, and its card folder is its id:
 	 * mk/cross.mk names the build's .userdata folder by it

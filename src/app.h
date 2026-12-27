@@ -526,6 +526,8 @@ void core_game_step(const system_cfg *s, const char *file, int d, char *out, int
 void premap_home_changed(void);
 void premap_home_say(app *a);
 bool is_mp4(const system_cfg *s);
+/* Whether a system is Apps (src/apps_screen.h) */
+bool is_apps(const system_cfg *s);
 void gm_quit(void);
 /* Whether the game that just ended left a save the card did not take, once */
 bool srm_lost_take(void);

@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "apps_screen.h"
+#include "store_screen.h"
 #include "jumppop.h"
 #include "lastboot.h"
 #include "ds/hover.h"
@@ -259,6 +261,9 @@ static SDL_Texture *shot_row_badge(int row)
 int shot_syn;       /* --synopsis: the card a scraped game opens */
 int shot_info;
 int shot_delete_ask, shot_delete_now;
+const char *shot_apps_said;
+const char *shot_store, *shot_app_page, *shot_app_page_what;
+int shot_store_at;
 int shot_collect_page = -1, shot_collect_delete, shot_collect_said = -1;
 int shot_shots_delete, shot_shots_said, shot_shots_delete_now;
 int shot_zip_said;
@@ -1267,6 +1272,8 @@ static void handheld_box_report(void)
 const char *shot_controls_fit;
 const char *shot_ask;
 const char *shot_ask_item;
+const char *shot_ask_window;
+const char *shot_ask_rows_spec;
 bool shot_confirm_fit;
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -1307,6 +1314,13 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
+	case CQ_APP_REMOVE: cq_text(q, out, n, item ? item : "Dice Tray"); break;
+	case CQ_APP_REMOVE_FOLDER: cq_text(q, out, n, item ? item : "Page Turner", "Books"); break;
+	/* the store's (DESIGN.md 11.105): the app, its new version and the one on the card */
+	case CQ_APP_INSTALL: cq_text(q, out, n, item ? item : "Block Drop"); break;
+	case CQ_APP_UPDATE: cq_text(q, out, n, item ? item : "Lap Timer", "1.2.0", "1.1.0"); break;
+	case CQ_APP_STOPPED: cq_text(q, out, n, item ? item : "Moss Quest", "0.9.4"); break;
+	case CQ_APP_STOPPED_NONE: cq_text(q, out, n, item ? item : "Moss Quest"); break;
 	/* a test build's first start: its version */
 	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
@@ -1327,6 +1341,55 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	}
 }
 
+/* The rows under the words of a question about an app (DESIGN.md 11.105), for
+ * a shot and for the fit, at their most: Install App with the four rows a
+ * question can have, the whole card among them with a reason of the 60
+ * characters a maker has, and the sentence that says what it means under
+ * them (`*note`); Update App with what a version adds, a card folder and
+ * one thing more. 0 for any other question. */
+static int shot_ask_rows(cq_id q, ds_ask_row rows[DS_CONFIRM_ROWS], char folder[96], const char **note)
+{
+	static const char LONG[] = "So the falling blocks shake the handheld when a line clears.";
+	static const char CARD[] = "To copy, move and rename the files in every folder you have.";
+
+	*note = NULL;
+	if (q != CQ_APP_INSTALL && q != CQ_APP_UPDATE) return 0;
+	snprintf(folder, 96, T(S_APPS_ASK_FOLDER), "Books");
+	/* --ask-rows: Install App with the things named, a capital's with a
+	 * reason of the 60 characters a maker has */
+	if (q == CQ_APP_INSTALL && shot_ask_rows_spec) {
+		static const char LONG60[] = "They show how far a long copy has come, from red up to green";
+		int n = 0;
+
+		for (const char *s = shot_ask_rows_spec; *s && n < DS_CONFIRM_ROWS; s++) {
+			const bool big = *s >= 'A' && *s <= 'Z';
+
+			switch (*s | 0x20) {
+			case 'r': rows[n++] = (ds_ask_row){ DS_PIXEL_RUMBLE, T(S_SYSMENU_RUMBLE), big ? LONG : "When a line clears", NULL, false }; break;
+			case 'l': rows[n++] = (ds_ask_row){ DS_PIXEL_LIGHTS, T(S_APPS_ASK_LIGHTS), big ? LONG60 : "They count your lines", NULL, false }; break;
+			case 'i': rows[n++] = (ds_ask_row){ DS_PIXEL_INTERNET, T(S_APPS_ASK_INTERNET), big ? CARD : "To post your best score", NULL, false }; break;
+			case 'c':
+				rows[n++] = (ds_ask_row){ DS_PIXEL_CARD, T(S_APPS_ASK_CARD), big ? CARD : "To copy your files", NULL, false };
+				*note = T(S_APPS_ASK_CARD_MEANS);
+				break;
+			case 'f': rows[n++] = (ds_ask_row){ DS_PIXEL_FOLDER, folder, NULL, NULL, false }; break;
+			default: break;
+			}
+		}
+		return n;
+	}
+	rows[0] = (ds_ask_row){ DS_PIXEL_LIGHTS, T(S_APPS_ASK_LIGHTS), "They count your lines", NULL, false };
+	if (q == CQ_APP_UPDATE) {
+		rows[1] = (ds_ask_row){ DS_PIXEL_FOLDER, folder, NULL, NULL, false };
+		return 2;
+	}
+	rows[1] = (ds_ask_row){ DS_PIXEL_RUMBLE, T(S_SYSMENU_RUMBLE), LONG, NULL, false };
+	rows[2] = (ds_ask_row){ DS_PIXEL_INTERNET, T(S_APPS_ASK_INTERNET), "To fetch a cover for a book you name", NULL, false };
+	rows[3] = (ds_ask_row){ DS_PIXEL_CARD, T(S_APPS_ASK_CARD), CARD, NULL, false };
+	*note = T(S_APPS_ASK_CARD_MEANS);
+	return 4;
+}
+
 /* --ask NAME: the question over the shelf, the cursor where it starts */
 static void shot_ask_draw(app *a)
 {
@@ -1343,7 +1406,17 @@ static void shot_ask_draw(app *a)
 	if ((cq_of(q)->flags & CQ_HEAD_SLOT2) && !card2_offered()) return;
 	shot_ask_text(q, shot_ask_item, text, sizeof text);
 	ui_scrim(a->r, 0);
-	confirm_preview(a, q, text);
+	{
+		ds_ask_row rows[DS_CONFIRM_ROWS];
+		const char *note;
+		char folder[96];
+		int n = shot_ask_rows(q, rows, folder, &note);
+
+		if (n && shot_ask_window)
+			confirm_preview_rows_at(a, q, text, rows, n, note, !strcmp(shot_ask_window, "end") ? DS_CONFIRM_ROWS + 1 : 0);
+		else if (n) confirm_preview_rows(a, q, text, rows, n, note);
+		else confirm_preview(a, q, text);
+	}
 }
 
 /* --confirm-fit: every question in every language, as the panel lays it
@@ -1360,16 +1433,69 @@ static void confirm_fit_report(app *a)
 			char text[1024];
 			ds_confirm_lay lay;
 
+			ds_ask_row rows[DS_CONFIRM_ROWS];
+			const char *note;
+			char folder[96];
+			int nrows;
+
 			shot_ask_text((cq_id)q, shot_ask_item, text, sizeof text);
-			confirm_lay(a, (cq_id)q, text, &lay);
-			fprintf(stderr, "confirm-fit: %s %s side=%d small=%d meta=%d lines=%d scroll=%d whole=%d "
-			        "heading=%d rule=%d w=%d h=%d\n", lang_code((lang)l), cq_of((cq_id)q)->name,
-			        lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole, lay.head_lines,
-			        lay.rule, lay.panel.w, lay.panel.h);
+			/* a question about an app with its rows, at their most */
+			if ((nrows = shot_ask_rows((cq_id)q, rows, folder, &note)))
+				confirm_lay_rows(a, (cq_id)q, text, rows, nrows, note, &lay);
+			else confirm_lay(a, (cq_id)q, text, &lay);
+			/* ...and its rows' window: how far it moves (0: they all fit),
+			 * and whether each row and the sentence fits it alone. Then
+			 * the right answer's slab with the window where it opens,
+			 * where it reads Next, and at its end, where it reads its
+			 * own word: its place, its size and its type, which are to
+			 * be the same in both (`slab`), and whether it reads on at
+			 * the first and not at the second (`reads`) */
+			{
+				bool rowfit = lay.note_h <= lay.rows_win, slab = true, reads = true;
+				int band = 0;
+				bool ruled = lay.rule;
+
+				for (int k = 0; k < nrows && k < DS_CONFIRM_ROWS; k++) rowfit = rowfit && lay.row_h[k] <= lay.rows_win;
+				if (nrows) {
+					ds_confirm_lay end;
+
+					confirm_lay_rows_at(a, (cq_id)q, text, rows, nrows, note, DS_CONFIRM_ROWS + 1, &end);
+					slab = SDL_RectEquals(&lay.ans[1], &end.ans[1]) && SDL_RectEquals(&lay.ans[0], &end.ans[0]) &&
+					       lay.small == end.small && lay.side == end.side && lay.panel.h == end.panel.h;
+					ruled = ruled && end.rule;
+					reads = ds_confirm_reads_on(&lay, lay.rows_from) == (lay.rows_most > 0) &&
+					        !ds_confirm_reads_on(&end, end.rows_from);
+					/* The most of the window that stands empty under
+					 * its rows at a place before its last, which is
+					 * what is left */
+					for (int first = 0; first < lay.rows_most; first++) {
+						ds_confirm_lay at;
+						int shown = 0;
+
+						confirm_lay_rows_at(a, (cq_id)q, text, rows, nrows, note, first, &at);
+						for (int k = at.rows_from; k < at.rows_to; k++)
+							shown += k < nrows && k < DS_CONFIRM_ROWS ? at.row_h[k] : at.note_h;
+						if (at.rows_win - shown > band) band = at.rows_win - shown;
+						ruled = ruled && at.rule;
+					}
+				}
+				fprintf(stderr, "confirm-fit: %s %s side=%d small=%d meta=%d lines=%d scroll=%d whole=%d "
+				        "heading=%d rule=%d w=%d h=%d more=%d rowfit=%d slab=%d reads=%d band=%d "
+				        "foot=%d inset=%d\n", lang_code((lang)l),
+				        cq_of((cq_id)q)->name, lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole,
+				        lay.head_lines, ruled, lay.panel.w, lay.panel.h, lay.rows_most, rowfit, slab, reads, band,
+				        /* the answers from the panel's foot and from its side */
+				        lay.panel.y + lay.panel.h - (lay.ans[1].y + lay.ans[1].h), lay.ans[0].x - lay.panel.x);
+			}
 		}
 	}
 	i18n_set(was);
 }
+
+/* A page's count beside its heading, "3 / 12", for as many pages as an int
+ * counts: a port's document says how many pages it has, and no number of
+ * them is cut */
+#define CTL_COUNT_MAX sizeof "-2147483648 / -2147483648"
 
 static int controls_fit_one(app *a, const char *where, const char *head,
                             const char *count, const menu_row *rows, int n)
@@ -1411,7 +1537,7 @@ static int controls_fit_one(app *a, const char *where, const char *head,
 static int controls_fit_ports(app *a, const char *dev, int *pages)
 {
 	static port_doc doc;
-	char dir[CFG_STR * 2], path[CFG_STR * 3], where[160], count[16];
+	char dir[CFG_STR * 2], path[CFG_STR * 3], where[160], count[CTL_COUNT_MAX];
 	DIR *d;
 	struct dirent *e = NULL;
 	int bad = 0, p;
@@ -1455,7 +1581,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 static void controls_fit_report(app *a)
 {
 	static systems_cfg all;
-	char path[CFG_STR * 2], where[96], head[80], count[16];
+	char path[CFG_STR * 2], where[96], head[80], count[CTL_COUNT_MAX];
 	menu_row rows[CTL_MAX_ROWS];
 	bool home = strcmp(shot_controls_fit, "game") != 0;
 	bool game = strcmp(shot_controls_fit, "home") != 0;
@@ -2276,6 +2402,9 @@ static void shot_compose_once(app *a)
 	                                     : shot_info == 6 ? T(S_GAMEMENU_BUTTONS)
 	                                     : shot_info == 7 ? T(S_PORTMASTER_PORTS_ON) : NULL);
 	if (shot_delete_ask) delete_ask_preview(a);
+	if (shot_apps_said) apps_said_preview(a, shot_apps_said);
+	if (shot_store) store_front_preview(a, shot_store, shot_store_at);
+	if (shot_app_page) store_page_preview(a, shot_app_page, shot_app_page_what);
 	if (shot_collect_page >= 0) collect_page_preview(a, shot_collect_page);
 	if (shot_collect_delete) collect_delete_preview(a);
 	if (shot_shots_delete) shots_delete_preview(a);

@@ -530,7 +530,11 @@ static void size_text(unsigned long long bytes, char *out, size_t n)
 	char num[32];
 
 	if (sold != bytes || bytes % 1000000000ull == 0) {
-		snprintf(num, sizeof num, "%llu", sold / 1000000000ull);
+		sys_menu_sold(sold, out, n);
+		return;
+	} else if (bytes >= 1000000000000ull) {
+		sys_menu_bytes(bytes, out, n);
+		return;
 	} else {
 		unsigned long long tenths = bytes / 100000000ull + (bytes % 100000000ull >= 50000000ull);
 

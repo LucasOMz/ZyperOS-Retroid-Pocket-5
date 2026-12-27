@@ -163,6 +163,30 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * my pick in the USB SSH lab, 2026-12-19: a question first) */
 	[CQ_DRIVE_SSH] = { "drive-ssh", S_DEVMODE_DRIVE_HEADING, S_DEVMODE_DRIVE_ASK, NONE,
 	                   CANCEL, S_XFER_TILE_USB_DRIVE, 0 },
+	/* Remove App (DESIGN.md 11.105), built on Delete Game's: Cancel with the
+	 * cursor, Remove in warning. An app's own folder goes, its saves in
+	 * it; a card folder it named is the player's and stays, and the
+	 * question says so */
+	[CQ_APP_REMOVE] = { "app-remove", S_APPS_REMOVE, S_APPS_REMOVE_ASK, NONE, CANCEL, S_APPS_REMOVE_YES,
+	                    CQ_LOSES },
+	[CQ_APP_REMOVE_FOLDER] = { "app-remove-folder", S_APPS_REMOVE, S_APPS_REMOVE_ASK,
+	                           S_APPS_REMOVE_FOLDER_STAYS, CANCEL, S_APPS_REMOVE_YES, CQ_LOSES },
+	/* The store's three (DESIGN.md 11.105). Install App and Update App list
+	 * what the app asks for in rows under their words (confirm_ask_rows):
+	 * the yes is exactly those. Nothing is lost by either: Cancel installs
+	 * nothing, Not Now keeps the version on the card. Stopped App is what A
+	 * opens on a stopped app: the catalog's own reason is put between its
+	 * two sentences by whoever asks (src/store_page.c); Update gets the
+	 * safe version, and with none yet the right answer is Remove, which
+	 * asks Remove App's own question before anything goes */
+	[CQ_APP_INSTALL] = { "app-install", S_STORE_INSTALL_HEADING, S_STORE_INSTALL_ASK, NONE,
+	                     CANCEL, S_UPDATE_INSTALL, 0 },
+	[CQ_APP_UPDATE] = { "app-update", S_STORE_UPDATE_HEADING, S_STORE_UPDATE_ASK, NONE,
+	                    S_KEYHINT_NOT_NOW, S_STORE_UPDATE, 0 },
+	[CQ_APP_STOPPED] = { "app-stopped", S_STORE_STOPPED_HEADING, S_STORE_STOPPED_ASK, S_STORE_STOPPED_SAFE,
+	                     S_GAMES_BACK, S_STORE_UPDATE, 0 },
+	[CQ_APP_STOPPED_NONE] = { "app-stopped-none", S_STORE_STOPPED_HEADING, S_STORE_STOPPED_ASK,
+	                          S_STORE_NO_SAFE_VERSION, S_GAMES_BACK, S_APPS_REMOVE_YES, CQ_LOSES },
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },

@@ -85,7 +85,15 @@ import scratch  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("readme_shots", ROOT / "tools" / "readme-shots.py")
 R = importlib.util.module_from_spec(_spec)
+# The check's own apps for a scratch card (tools/apps-shelf-check.py)
+_apps_spec = importlib.util.spec_from_file_location("apps_shelf_check", ROOT / "tools" / "apps-shelf-check.py")
+APPS_CHECK = importlib.util.module_from_spec(_apps_spec)
+_apps_spec.loader.exec_module(APPS_CHECK)
 _spec.loader.exec_module(R)
+# The store's card and its states (tools/store-ui-check.py)
+_store_spec = importlib.util.spec_from_file_location("store_ui_check", ROOT / "tools" / "store-ui-check.py")
+STORE_CHECK = importlib.util.module_from_spec(_store_spec)
+_store_spec.loader.exec_module(STORE_CHECK)
 
 # The handhelds every screen is shot as, config/handhelds' (tools/handhelds.py):
 # the README's first, whose every row a shot finds (a missing one is a renamed
@@ -875,6 +883,13 @@ CONFIRM_QUESTIONS = (
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
+# Install App with its rows at their most, which stand in a window (DESIGN.md
+# 11.105): as it opens, the cursor on Cancel and the right answer reading
+# Next; the cursor on Next; and the window's end shown, where the same slab
+# reads Install
+EXTRA.setdefault("ask-app-install", ("demo", "PS1", ["--ask", "app-install"]))
+EXTRA.setdefault("ask-app-install-more", ("demo", "PS1", ["--ask", "app-install", "--ask-window", "on"]))
+EXTRA.setdefault("ask-app-install-end", ("demo", "PS1", ["--ask", "app-install", "--ask-window", "end"]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
 # (Syncthing starting, looking, the list, the code, waiting, paired, not),
@@ -2436,6 +2451,87 @@ for _name, _flags in {
 }.items():
     EXTRA.setdefault(_name, ("demo", "PS1", ["--storage", *_flags]))
 
+# MENU > System > Storage's Apps (DESIGN.md 11.32), on the launcher's
+# stand-in card: Apps as a row of the card, its page, its last row (Other
+# Files) and Remove App's question over it, for an app with a card folder
+# too. The image's "has" line names apps for them (ZYPEROS_SYSTEM_FILE), as
+# an image that starts apps has it: nothing of Apps shows without it
+# (apps_has, src/apps_screen.h)
+APPS_SHOTS = ("storage-apps", "apps-", "store-")
+# ...and `store` too for the shots of the store's entry, which no image
+# says yet
+APPS_STORE_SHOTS = ("apps-store", "store-")
+
+# The Apps shelf (DESIGN.md 11.102, 11.105; src/apps_screen.c) on the card
+# with apps: the home's count, the line under a name in each of its states,
+# an app's details (one that asks for the internet and a card folder, one
+# for rumble and the LEDs, one for nothing), Remove App's question
+# with and without a card folder, what A says on a broken and on a stopped
+# app, the frame and the two messages of a removal, and the store's entry
+# with what waits in it. Each shot's app is its focus (APPS_FOCUS).
+APPS_FOCUS = {}
+for _name, (_app, _flags) in {
+    "apps-home": ("dice-tray", []),
+    "apps-shelf": ("block-drop", ["--screen", "games"]),
+    "apps-shelf-grid": ("block-drop", ["--screen", "games", "--view", "grid"]),
+    "apps-shelf-list": ("block-drop", ["--screen", "games", "--view", "list"]),
+    "apps-from-card": ("lap-timer", ["--screen", "games"]),
+    "apps-stopped": ("moss-quest", ["--screen", "games"]),
+    "apps-stopped-list": ("moss-quest", ["--screen", "games", "--view", "list"]),
+    "apps-stopped-grid": ("moss-quest", ["--screen", "games", "--view", "grid"]),
+    "apps-broken": ("bent-pack", ["--screen", "games"]),
+    "apps-update": ("page-turner", ["--screen", "games"]),
+    "apps-update-list": ("page-turner", ["--screen", "games", "--view", "list"]),
+    "apps-update-grid": ("page-turner", ["--screen", "games", "--view", "grid"]),
+    "apps-left": ("old-game", ["--screen", "games"]),
+    "apps-details": ("page-turner", ["--screen", "games", "--info"]),
+    "apps-details-asks": ("block-drop", ["--screen", "games", "--info"]),
+    "apps-details-nothing": ("dice-tray", ["--screen", "games", "--info"]),
+    "apps-details-remove": ("dice-tray", ["--screen", "games", "--info-delete"]),
+    "apps-remove": ("dice-tray", ["--screen", "games", "--delete-ask"]),
+    "apps-remove-folder": ("page-turner", ["--screen", "games", "--delete-ask"]),
+    "apps-said-broken": ("bent-pack", ["--screen", "games", "--apps-said", "broken"]),
+    "apps-said-stopped": ("lap-timer", ["--screen", "games", "--apps-said", "stopped"]),
+    "apps-said-removing": ("dice-tray", ["--screen", "games", "--apps-said", "removing"]),
+    "apps-said-removed": ("dice-tray", ["--screen", "games", "--apps-said", "removed"]),
+    "apps-said-failed": ("dice-tray", ["--screen", "games", "--apps-said", "failed"]),
+    "apps-store": (".store", ["--screen", "games"]),
+    "apps-store-list": (".store", ["--screen", "games", "--view", "list"]),
+    "apps-store-grid": (".store", ["--screen", "games", "--view", "grid"]),
+}.items():
+    EXTRA.setdefault(_name, ("apps", "APPS", _flags))
+    APPS_FOCUS[_name] = _app
+# One app, and one update in the store: the counts' one forms
+EXTRA.setdefault("apps-home-one", ("apps1", "APPS", []))
+APPS_FOCUS["apps-home-one"] = "dice-tray"
+EXTRA.setdefault("apps-store-one", ("apps1", "APPS", ["--screen", "games"]))
+APPS_FOCUS["apps-store-one"] = ".store"
+# The store (DESIGN.md 11.103 to 11.105; src/store_screen.c, src/store_page.c)
+# on a card with its kept list, its pictures and apps in every state: the
+# front on each tab and with no list, an app's page before, during and after
+# an install and in each state it says in full, the questions, and Stopped
+# App's question over the shelf. tools/store-ui-check.py has the card and
+# what the status file says for each (STORE_STATUS).
+STORE_STATUS = {}
+for _name, (_st, _flags) in STORE_CHECK.SHOTS.items():
+    EXTRA.setdefault("store-" + _name, ("store", "APPS", ["--screen", "games"] + _flags))
+    APPS_FOCUS["store-" + _name] = ".store"
+    STORE_STATUS["store-" + _name] = _st
+for _name, (_app, _flags) in STORE_CHECK.SHELF_SHOTS.items():
+    EXTRA.setdefault("store-" + _name, ("store", "APPS", ["--screen", "games"] + _flags))
+    APPS_FOCUS["store-" + _name] = _app
+for _name, _flags in STORE_CHECK.BARE.items():
+    EXTRA.setdefault("store-" + _name, ("apps0", "APPS", ["--screen", "games"] + _flags))
+    APPS_FOCUS["store-" + _name] = ".store"
+for _name, _flags in {
+    "storage-apps-row": ["main", "apps"],
+    "storage-apps": ["apps"],
+    "storage-apps-rest": ["apps", "rest"],
+    "storage-apps-remove": ["apps-remove"],
+    "storage-apps-remove-folder": ["apps-remove", "1"],
+}.items():
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--storage", *_flags]))
+
 # cardslot's state file for a shot (src/card2.h's stand-ins): the text of
 # ZYPEROS_CARDSLOT_STATE, and a folder made for ZYPEROS_CARD2, the mount.
 # MENU > System's Storage row with a second card in: "36.2 + 76.8 GB free".
@@ -2675,6 +2771,12 @@ for _name, _shot in (("openbor-menu-display", ("openbor", "OPENBOR", ["--screen"
                      ("ports-menu-controls", ("portdocs", "PRT", ["--screen", "games", "--gamemenu", "0", "port",
                                                                   "--gm-tab", "2"]))):
     EXTRA[_name] = _shot
+# ...and over an app that wants the network and has none (GM_WIFI): Turn On
+# Wi-Fi, and Wi-Fi where it is on with no network joined
+EXTRA["app-menu-wifi"] = ("openbor", "OPENBOR", ["--screen", "games", "--gamemenu", "1", "port",
+                                                 "--port-net", "off"])
+EXTRA["app-menu-wifi-down"] = ("openbor", "OPENBOR", ["--screen", "games", "--gamemenu", "1", "port",
+                                                      "--port-net", "down"])
 for _name in ("openbor-menu-display", "openbor-colors-page", "ports-menu-display"):
     SHOT_SETTINGS[_name] = dict(SHOT_SETTINGS["screen-colors-custom"])
 for _name in ("ports-menu-display", "ports-menu-controls"):
@@ -2722,7 +2824,7 @@ KNOWN_SLIDES = {"datetime.wifi_sets"}
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
-         "es", "systems", "pico8", "gbcores"]
+         "es", "systems", "pico8", "gbcores", "apps", "apps1", "store", "apps0"]
 
 
 def make_cards(top):
@@ -2753,6 +2855,28 @@ def make_cards(top):
     for _c in ("mgba", "gambatte"):
         (cards["gbcores"] / f"ZyperOS/cores/{_c}_libretro.so").write_bytes(b"")
     R.card_dirs(cards["empty"])
+    # The demonstration card with apps on it, each state the shelf's line
+    # has (tools/apps-shelf-check.py makes them: a manifest and a pixel icon
+    # beside an empty pack)
+    R.demo_card(cards["apps"], None, {"artwork": {}})
+    for _a in ("block-drop", "dice-tray", "moss-quest", "page-turner", "old-game"):
+        APPS_CHECK.app(cards["apps"], _a)
+    APPS_CHECK.app(cards["apps"], "lap-timer", from_card=True)
+    (APPS_CHECK.app(cards["apps"], APPS_CHECK.BROKEN, words=False) / "zyper.manifest").write_text(
+        "zyper-pack 1\nid bent-pack\nname\n")
+    (cards["apps"] / "Apps/.store").mkdir()
+    (cards["apps"] / "Apps/.store/state.txt").write_text(APPS_CHECK.STATES + "dice-tray update 1.1.0\n")
+    # ...and with one app, an update waiting for it: a count's one form
+    R.demo_card(cards["apps1"], None, {"artwork": {}})
+    APPS_CHECK.app(cards["apps1"], "dice-tray")
+    (cards["apps1"] / "Apps/.store").mkdir()
+    (cards["apps1"] / "Apps/.store/state.txt").write_text("dice-tray update 1.1.0\n")
+    # The store's card: its kept list, its pictures, apps in every state;
+    # and a card with the list and no app
+    R.demo_card(cards["store"], None, {"artwork": {}})
+    STORE_CHECK.shot_files(cards["store"])
+    R.demo_card(cards["apps0"], None, {"artwork": {}})
+    STORE_CHECK.bare_files(cards["apps0"])
 
 
 def clone(src, dst):
@@ -2974,7 +3098,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             going.at(len(taken))
             card = cards[card_name]
             reset_state(template if template is not None else Path(tmp) / "template", card)
-            focus = PORT_FOCUS.get(name) or CTL_FOCUS.get(name) or R.SHOT_FOCUS.get(name) or \
+            focus = APPS_FOCUS.get(name) or PORT_FOCUS.get(name) or CTL_FOCUS.get(name) or R.SHOT_FOCUS.get(name) or \
                 {"PS1": R.FOCUS + ".chd", "SCUMMVM": R.SCUMMVM_FOCUS, "OPENBOR": R.OPENBOR[0],
                  "PRT": "PortMaster.sh", "PICO8": "Splore.splore"}.get(tag, "")
             (card / "ZyperOS/.last").write_text(tag + "\n" + focus + "\n")
@@ -3033,6 +3157,17 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 system = Path(tmp) / "system-cardslot"
                 system.write_text("has cardslot\n")
                 env["ZYPEROS_SYSTEM_FILE"] = str(system)
+            if name.startswith(APPS_SHOTS):
+                system = Path(tmp) / "system-apps"
+                system.write_text("has apps store\n" if name.startswith(APPS_STORE_SHOTS) else "has apps\n")
+                env["ZYPEROS_SYSTEM_FILE"] = str(system)
+            if name.startswith("store-"):
+                # What zystore's status file says for this shot, or none
+                _status = card / "Apps/.store/status"
+                if STORE_STATUS.get(name):
+                    _status.write_text(STORE_STATUS[name])
+                elif _status.exists():
+                    _status.unlink()
             if name in PWRON_REGS:
                 env["ZYPEROS_PWRON_REG"] = PWRON_REGS[name]
             if name in BATTERY_DIRS:

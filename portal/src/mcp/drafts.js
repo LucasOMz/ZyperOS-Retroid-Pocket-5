@@ -33,6 +33,9 @@ function changeFields(tool, raw) {
     if (typeof a[k] === "string" && a[k] !== "") f.push([label, a[k], long]);
   if (a.add) f.push([tk("Done means line"), a.add, 1]);
   if (Number.isInteger(a.tick)) f.push([tk("Ticks line"), String(a.tick)]);
+  if (Number.isInteger(a.build)) f.push([tk("Build number"), a.older ? `${a.build} · ${tr("Only older builds: the build in the store keeps running")}` : String(a.build)]);
+  if (typeof a.commit === "string" && a.commit) f.push([tk("Commit"), a.commit]);
+  if (Number.isInteger(a.decision)) f.push([tk("Decisions"), `#${a.decision}`]);
   if (Array.isArray(a.needs) && a.needs.length) f.push([tk("Asks for"), a.needs.join(", ")]);
   return { a, f };
 }

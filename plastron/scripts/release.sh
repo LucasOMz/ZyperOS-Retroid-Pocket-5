@@ -83,6 +83,12 @@ if [ -e "$OUTPUT/target/etc/init.d/S50dropbear" ]; then
 	echo "release: dropbear's start script is in the image" >&2
 	exit 1
 fi
+# Limit Test, the app a tester starts first, is on a test card alone
+# (ZyperOS's tools/limit-test-card.sh)
+if [ -e "$OUTPUT/target/usr/share/zyperos/card/Apps/limit-test" ] && ! sh /zyperos/tools/limit-test-card.sh --version "$VERSION"; then
+	echo "release: Limit Test is in the image of $VERSION" >&2
+	exit 1
+fi
 # And the programs the device's ZyperOS runs from the image are (its
 # flavor's IMAGE_NEEDS, which says why): on the Pixel 2, dropbear itself,
 # which USB File Transfer starts for SSH over the cable

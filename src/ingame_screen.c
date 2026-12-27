@@ -652,6 +652,39 @@ static void gm_step_border(app *a, int d)
  * Same split as everywhere else. */
 /* What the in-game menu shows, gathered: for its rows, and for where each
  * row is (gm_row_at), which the quick slot's row moves */
+/* What an app that wants the network lacks (g_port_net_wanted), looked at as
+ * the menu's rows are: Wi-Fi's state from menu_wifi's memory, never a fork a
+ * frame. A computer has no radio to ask, and says it with ZYPEROS_DESK_NET
+ * (off, down), for a picture of the row and for tools/port-menu-check.py. */
+static gm_app_net app_net_lacks(void)
+{
+	const char *e = getenv("ZYPEROS_DESK_NET");
+
+	if (!g_port_net_wanted) return GM_NET_NONE;
+	if (e && *e) return !strcmp(e, "off") ? GM_NET_OFF : !strcmp(e, "down") ? GM_NET_DOWN : GM_NET_NONE;
+	if (!plat_has_wifi() || net_internet(NULL)) return GM_NET_NONE;
+	return menu_wifi(NULL, 0) == WIFI_OFF ? GM_NET_OFF : GM_NET_DOWN;
+}
+
+/* What this process starts while Wi-Fi comes on (the supplicant and its
+ * driver's helpers) lives on after the menu, and a process hands its place
+ * in the kernel's queue for memory to what it starts. The menu's is the
+ * first (PORT_MENU_OOM), which Wi-Fi must not be for as long as it is on:
+ * the ordinary place while it starts them, then the menu's own again. */
+static void menu_oom(const char *score)
+{
+#ifdef __linux__
+	FILE *f = fopen("/proc/self/oom_score_adj", "w");
+
+	if (f) {
+		fputs(score, f);
+		fclose(f);
+	}
+#else
+	(void)score;
+#endif
+}
+
 void gm_gather(app *a, gm_ui *out)
 {
 	gm_ui u;
@@ -679,6 +712,7 @@ void gm_gather(app *a, gm_ui *out)
 	u.screens = g_game_dual;
 	u.port   = g_port_menu;
 	u.waiting = g_port_waiting;
+	u.app_net = app_net_lacks();
 	/* Over your PICO-8, whose picture follows the Display row, and over
 	 * which portkeys draws On-Screen Stats */
 	u.port_display = g_port_menu && a->sys_cursor >= 0 && a->sys_cursor < a->sys.count &&
@@ -1268,7 +1302,7 @@ void cheevos_screen(app *a, SDL_Texture *bg, bool over_shelf)
 		g_row_icon = NULL;
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the row under the cursor, as a menu says it */
-		desk_note_focus(heading, sel, rows[sel].label ? rows[sel].label : "");
+		desk_note_focus(heading, sel, rows[sel].label ? menu_art_words(rows[sel].label) : "");
 #endif
 		plat_present();
 		ui_frame_rest(8);
@@ -2779,6 +2813,18 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 		c->resume = true;
 		return MENU_DONE;
 	}
+	case GM_WIFI:
+		/* The player's press, as MENU > Wi-Fi's own: the saved network, or
+		 * the list. With a network joined the app goes on, which is what
+		 * it was wanted for; with none, back on the row */
+		menu_oom("0");
+		wifi_join_any(a);
+		menu_oom(PORT_MENU_OOM);
+		if (plat_run_power_pressed() || !a->running) return MENU_DONE;
+		if (wifi_status(NULL, 0, NULL, 0) != WIFI_CONNECTED) return MENU_STAY;
+		fprintf(stderr, "port menu: Wi-Fi is on and joined; the app goes on\n");
+		c->resume = true;
+		return MENU_DONE;
 	case GM_RESET:
 		/* Over your PICO-8: asked first, as Reset Game's hotkey asks over
 		 * a game, and done by portkeys once PICO-8 goes on (CTRL-R) */

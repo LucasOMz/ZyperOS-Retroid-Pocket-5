@@ -3,6 +3,7 @@
  *
  * No SDL, no device reads, no forks. Everything this needs arrives in sys_ui. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "design.h"
@@ -10,6 +11,7 @@
 #include "controls.h"
 #include "homesys.h"
 #include "i18n.h"
+#include "sizetext.h"
 #include "uisound.h"
 
 void sys_menu_auto_off_label(int seconds, char *out, size_t n)
@@ -204,16 +206,28 @@ static const str_id SNAP_SOUND_TEXT[3] = { S_SYSMENU_SN_MUTED, S_SYSMENU_SN_QUIE
 
 void sys_menu_bytes(unsigned long long v, char *out, size_t n)
 {
+	/* The rule is src/sizetext.h's, which a check holds with no words: the
+	 * unit steps up at 1000 of the one under it, to terabytes */
 	char num[32], *dot;
+	const enum sizetext_unit unit = sizetext(v, num, sizeof num);
 
-	if (v < 1000ull * 1000)            snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
-	else if (v < 1000ull * 1000 * 1000) snprintf(out, n, T(S_SYSMENU_SIZE_MB), (v + 500000) / 1000000);
-	else {
-		/* %.1f writes a point; the language may write a comma */
-		snprintf(num, sizeof num, "%.1f", (double)v / 1e9);
-		if ((dot = strchr(num, '.')) && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
-		snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
+	if (unit == SIZETEXT_KB || unit == SIZETEXT_MB) {
+		snprintf(out, n, T(unit == SIZETEXT_KB ? S_SYSMENU_SIZE_KB : S_SYSMENU_SIZE_MB), strtoull(num, NULL, 10));
+		return;
 	}
+	/* The rule writes a point; the language may write a comma */
+	if ((dot = strchr(num, '.')) && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
+	snprintf(out, n, T(unit == SIZETEXT_GB ? S_SYSMENU_SIZE_GB : S_SYSMENU_SIZE_TB), num);
+}
+
+void sys_menu_sold(unsigned long long sold, char *out, size_t n)
+{
+	/* A card's size as it is sold: src/sizetext.h's rule, a card of 2 TB is "2 TB" */
+	char num[32], *dot;
+	const enum sizetext_unit unit = sizetext_sold(sold, num, sizeof num);
+
+	if ((dot = strchr(num, '.')) && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
+	snprintf(out, n, T(unit == SIZETEXT_GB ? S_SYSMENU_SIZE_GB : S_SYSMENU_SIZE_TB), num);
 }
 
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,

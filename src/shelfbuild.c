@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "shelfbuild.h"
 
+#include "apps_screen.h"
 #include "bgm.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
@@ -1299,7 +1300,9 @@ void refresh_recents_shelf(app *a)
 /* Whether game `g` of system `si` is one of All Games' */
 static bool allgames_takes(const app *a, int si, const game_entry *g)
 {
-	return !g->folder && !pm_is_entry(a, si, g) &&
+	/* Nor an app, nor the store's entry on the Apps shelf: All Games lists
+	 * games (src/apps_screen.h) */
+	return !g->folder && !pm_is_entry(a, si, g) && !is_apps(&a->sys.systems[si]) &&
 	       !(!strcmp(a->sys.systems[si].tag, P8_TAG) && splore_file(g->file));
 }
 
@@ -1557,6 +1560,14 @@ void shelf_groups_rename(app *a)
 		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_SCREENSHOTS));
 	if ((i = group_at(a, HOMESYS_ALL)) >= 0)
 		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_ALL_GAMES));
+	/* and Apps, a word too, with its store's entry */
+	if ((i = shelf_apps_at(a)) >= 0) {
+		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_APPS_TITLE));
+		for (int k = 0; k < a->view[i].list.count; k++)
+			if (apps_is_store(&a->view[i].list.items[k]))
+				snprintf(a->view[i].list.items[k].title, sizeof a->view[i].list.items[k].title, "%s",
+				         T(S_APPS_GET));
+	}
 }
 
 /* MP4's shelf: a card per album, and which album each card is. Built in the
@@ -1853,6 +1864,139 @@ void mp4_file_albums(void)
  *
  * Hidden when the folder is empty or missing, the same rule an empty system
  * and an empty Favorites shelf follow: a card should lead somewhere. */
+/* ---------- Apps (src/apps_screen.h, DESIGN.md 11.102) ---------------------
+ *
+ * A shelf of the card's apps, where the image starts apps: after the
+ * consoles and Ports, before MP4, which is built after it and stands last.
+ * It is no group: its entries are its own (no owner map), each an app by
+ * its id, and Recents holds copies of them as it holds a port's. A card
+ * with no app has no Apps on the home, but for the store's entry where
+ * there is a store. Built before Favorites and Recents, so an app played
+ * resolves on Recents. */
+
+int shelf_apps_at(const app *a)
+{
+	for (int i = 0; i < a->sys.count; i++)
+		if (!a->view[i].owner && is_apps(&a->sys.systems[i])) return i;
+	return -1;
+}
+
+static void build_apps_shelf(app *a)
+{
+	game_entry *items = NULL;
+	system_cfg *s;
+	sysview *v;
+	int n, at;
+
+	if ((!apps_has() && !apps_closed()) || sys_kept(a) >= CFG_MAX_SYSTEMS) return;
+	if ((n = apps_shelf_entries(&items)) <= 0) return;
+	/* The home's last shelf but MP4 */
+	at = a->sys.count;
+	if (at > 0 && is_mp4(&a->sys.systems[at - 1])) at--;
+	shelf_insert(a, at);
+	s = &a->sys.systems[at];
+	v = &a->view[at];
+	snprintf(s->name, CFG_STR, "%s", T(S_APPS_TITLE));
+	snprintf(s->tag, sizeof s->tag, "%s", APPS_TAG);
+	snprintf(s->card, CFG_STR, "%s", APPS_TAG ".png");
+	/* ZyperOS's own, as MP4 is */
+	s->accent = ZYPEROS_ACCENT;
+	v->list.items = items;
+	v->list.count = n;
+	v->list.scanned = true;
+	v->listed = view_listed(APPS_TAG);
+	v->grid = !v->listed && view_grid(APPS_TAG);
+	v->tex = calloc((size_t)n, sizeof *v->tex);
+	v->tw  = calloc((size_t)n, sizeof *v->tw);
+	v->th  = calloc((size_t)n, sizeof *v->th);
+	v->cb  = calloc((size_t)n, sizeof *v->cb);
+	if (!v->tex || !v->tw || !v->th || !v->cb) {
+		view_free(v);
+		shelf_remove(a, at);
+		return;
+	}
+	fprintf(stderr, "scan: %-16s %d app%s%s\n", "Apps", n - apps_shelf_offers(a, at),
+	        n - apps_shelf_offers(a, at) == 1 ? "" : "s", apps_shelf_offers(a, at) ? ", the store's entry" : "");
+}
+
+/* An app among the favorites: on Favorites as it stands, or in the set (an
+ * app marked while Favorites was off the home). Favorites' apps are the
+ * Apps shelf's entries, as Recents' are, so it is built again with it. */
+static bool favorites_hold_app(const app *a, int apps_at)
+{
+	const int f = group_at(a, HOMESYS_FAV);
+	const char *tag, *file;
+
+	for (int k = 0; f >= 0 && apps_at >= 0 && k < a->view[f].list.count; k++)
+		if (a->view[f].owner[k] == apps_at) return true;
+	for (int i = 0; i < fav_count(); i++)
+		if (fav_at(i, &tag, &file) && !strcmp(tag, APPS_TAG)) return true;
+	return false;
+}
+
+void refresh_apps_shelf(app *a)
+{
+	char tag[sizeof a->sys.systems[0].tag], file[LIB_PATH] = "";
+	int at = shelf_apps_at(a), was = a->sys_cursor, cursor = 0, sort = 0, i;
+	bool had = at >= 0, listed = false, grid = false;
+	const bool favs = favorites_hold_app(a, at);
+	sysview *v;
+
+	if (a->sys.count <= 0 && !apps_has()) return;
+	texload_bump();
+	tag[0] = '\0';
+	if (a->sys.count > 0) snprintf(tag, sizeof tag, "%s", a->sys.systems[a->sys_cursor].tag);
+	if (had) {
+		v = &a->view[at];
+		cursor = v->cursor;
+		sort = v->sort;
+		listed = v->listed;
+		grid = v->grid;
+		if (v->cursor >= 0 && v->cursor < v->list.count)
+			snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
+		for (i = 0; i < v->list.count; i++)
+			if (v->tex && v->tex[i]) SDL_DestroyTexture(v->tex[i]);
+		view_free(v);
+		shelf_remove(a, at);
+	}
+	build_apps_shelf(a);
+	if ((at = shelf_apps_at(a)) >= 0) {
+		int c = -1;
+
+		v = &a->view[at];
+		if (had) {
+			v->sort = sort;
+			v->listed = listed;
+			v->grid = grid;
+		}
+		sort_shelf(a, at);
+		for (i = 0; file[0] && i < v->list.count; i++)
+			if (!strcmp(v->list.items[i].file, file)) c = i;
+		/* The app it was on gone (Remove App): the one that took its place */
+		if (c < 0 && had) c = cursor < v->list.count ? cursor : v->list.count - 1;
+		v->cursor = c > 0 ? c : 0;
+		cf_reset(&v->cf, v->cursor);
+		games_reset(&v->row, v->cursor, v->list.count, plat_now_ms());
+	}
+	for (i = 0; i < a->sys.count; i++)
+		if (tag[0] && !strcmp(a->sys.systems[i].tag, tag)) break;
+	if (i < a->sys.count) {
+		a->sys_cursor = i;
+	} else {
+		/* Stood on Apps, and it went with its last app: the home, on what
+		 * took its place */
+		a->sys_cursor = was < a->sys.count ? was : a->sys.count - 1;
+		if (a->sys_cursor < 0) a->sys_cursor = 0;
+		a->screen = SCREEN_SYSTEMS;
+	}
+	if (a->sys.count > 0) a->tint = a->sys.systems[a->sys_cursor].accent;
+	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+	/* Favorites' and Recents' apps are this shelf's entries, by its place
+	 * on the home */
+	if (favs) refresh_favorites_shelf(a);
+	refresh_recents_shelf(a);
+}
+
 static void build_mp4_shelf(app *a, bool tidy)
 {
 	system_cfg *s;
@@ -2104,6 +2248,8 @@ int pm_shelf_offers(const app *a, int sys)
 	}
 	/* Splore's entry is the PICO-8 shelf's own, never a game */
 	if (!strcmp(a->sys.systems[sys].tag, P8_TAG)) return splore_listing_has(gl) ? 1 : 0;
+	/* nor the store's on Apps (src/apps_screen.h) */
+	if (is_apps(&a->sys.systems[sys])) return apps_shelf_offers(a, sys);
 	if (!g_pm_offer || !is_ports(&a->sys.systems[sys])) return 0;
 	for (int i = 0; i < gl->count; i++)
 		if (!strcasecmp(gl->items[i].file, PM_SCRIPT)) return 1;
@@ -2434,6 +2580,8 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		}
 	}
 	hide_empty_systems(a);
+	/* Before the groups: Recents resolves an app played on this shelf */
+	build_apps_shelf(a);
 	build_favorites_shelf(a);
 	build_recents_shelf(a);
 	/* The lists read again at each scan: a list copied onto the card, or

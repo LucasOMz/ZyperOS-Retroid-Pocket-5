@@ -277,9 +277,14 @@ profile's `panel_twin` names the other profile, worn when the panel comes up
 (`launch.sh` lists each at its top), and what differs on this handheld: the
 functions `device_card`, `device_log`, `device_boot_mount`,
 `device_boot_unmount`, `device_resident` and `device_radios`, and
-`BACKLIGHT`, `WIFI_DOWN`, `OLD_USERDATA`, `EQ_SLAVE`, SDL's drivers and
-`ZYPEROS_SDL_PAD` where they are needed. Copy the closest one and turn off
-what is not tried.
+`BACKLIGHT`, `WIFI_DOWN`, `OLD_USERDATA`, `EQ_SLAVE`, `APP_FB`, SDL's drivers
+and `ZYPEROS_SDL_PAD` where they are needed. Copy the closest one and turn
+off what is not tried. `HAS_APPS=1` says the image carries the tools for
+apps and the handheld has portkeys; whether its kernel can hold an app's
+box is asked of the kernel when the first app is started. Leave
+`APPS_KERNEL` and `APPS_TRIED` out of a new port: with no line there are no
+apps and Apps on the home says that they are not ready there, and both come with the handheld's first app (docs/apps.md, "Which
+handhelds start apps").
 
 **Flash Drive** (the image's `usbdrive`, `HAS_USBDRIVE=1`) has the Pixel 2's
 facts built in. Another board states its own in

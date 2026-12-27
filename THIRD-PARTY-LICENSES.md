@@ -267,6 +267,22 @@ any brand's art, under ZyperOS's own license.
   Menu music plays what the card's `Menu Music` folder holds, and ZyperOS's
   own tracks below with it (MENU > Menu Music > ZyperOS Tracks), or alone
   while it holds none.
+- `sdk/src/third_party/stb_image.h` - **stb_image** 2.30, an image decoder
+  by Sean Barrett and its contributors (https://github.com/nothings/stb at
+  d14d46f, unchanged), public domain or MIT, at the end of the file and in
+  `sdk/src/third_party/stb_image-LICENSE.txt`. It is compiled into
+  `libzyper.so.1`, the library apps are written against (`sdk/`, itself under
+  the MIT license), with its PNG, JPEG and BMP readers alone
+  (`sdk/src/decode.c`), for the pictures an app opens.
+- `apps/files/src/third_party/miniz.c` and `miniz.h` - **miniz** 3.1.2, a
+  zip reader and an inflater by Rich Geldreich and its contributors, in its
+  one-file form from the project's own release
+  (https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip,
+  unchanged), under the MIT license, in
+  `apps/files/licenses/miniz-LICENSE.txt`. It is compiled into Files, the
+  file manager from the store (`apps/files/`, itself under the MIT license),
+  with its zip reader alone (`apps/files/src/zip.c`), for the zip files
+  Files looks into and unpacks.
 - `res/ssl/cacert.pem`, shipped as `ZyperOS/cacert.pem` - **Mozilla's root
   certificates**, in the form the curl project publishes
   (https://curl.se/ca/cacert.pem), under the Mozilla Public License 2.0.

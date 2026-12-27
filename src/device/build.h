@@ -29,6 +29,18 @@ typedef enum {
 	 * gamepad. In the system, not the card: the image's start script runs
 	 * it before ZyperOS (plastron's package/zyperos) */
 	DEV_HELPER_SPPAD    = 1u << 8,
+	/* tools/zyapp.c: an installed app's start, in the image beside zyrun.
+	 * Where the handheld has portkeys, an app's MENU, POWER and way home:
+	 * the image's "has" line then says apps, and device.sh HAS_APPS=1.
+	 * That is what the image carries. Whether its kernel can hold an app's
+	 * box is asked of the kernel at each start (zyrun --probe, the card's
+	 * launch.sh), so a handheld whose kernel gains the system call filter
+	 * starts apps with no change here */
+	DEV_HELPER_APPS     = 1u << 9,
+	/* store/: the app store's engine, zystore, in the image beside zyapp.
+	 * Where the image starts apps; its "has" line says store when the
+	 * image also has a key of the store's (docs/apps.md, "The key") */
+	DEV_HELPER_STORE    = 1u << 10,
 } dev_helper;
 
 typedef struct {

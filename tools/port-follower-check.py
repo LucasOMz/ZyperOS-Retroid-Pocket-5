@@ -171,6 +171,7 @@ MENU_TEST = r'''
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -178,7 +179,9 @@ MENU_TEST = r'''
 #include <sys/types.h>
 #include <unistd.h>
 #include "portmenu.h"
-static const char *menu_elf, *menu_tag = "PORTS", *menu_game = "game";
+static const char *menu_elf, *menu_tag = "PORTS", *menu_game = "game", *menu_arg2;
+/* An app's word that it wants the network: a port has none */
+static bool net_wanted(pid_t pg) { (void)pg; return false; }
 @MENU_SPAWN@
 /* portkeys: the menu started, its pid said, and once the menu is up (argv[2]
  * names a file it writes then), gone without waiting for it */
@@ -189,7 +192,7 @@ int main(int argc, char **argv)
 
 	if (argc < 3) return 2;
 	menu_elf = argv[1];
-	m = menu_spawn(NULL);
+	m = menu_spawn(0, NULL);
 	printf("%d\n", (int)m);
 	fflush(stdout);
 	for (i = 0; i < 500 && access(argv[2], F_OK) != 0; i++) usleep(10000);
@@ -202,7 +205,7 @@ def menu_ends(tmp):
     """tools/portkeys.c's menu_spawn, compiled; its process (a stand-in
     menu) once the portkeys that started it is gone. True when it got a TERM"""
     src = (ROOT / 'tools/portkeys.c').read_text()
-    start = src.index('static pid_t menu_spawn(const char *arg)\n{')
+    start = src.index('static pid_t menu_spawn(pid_t pg, const char *arg)\n{')
     end = src.index('\n}\n', start) + 3
     c = tmp / 'menu.c'
     c.write_text(MENU_TEST.replace('@MENU_SPAWN@', src[start:end]))

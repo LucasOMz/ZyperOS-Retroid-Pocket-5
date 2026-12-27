@@ -779,6 +779,8 @@ int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,
                         sn_row *ids, int *console);
 /* Bytes as the rows write them: "212 MB", "1.4 GB". */
 void sys_menu_bytes(unsigned long long n, char *out, size_t outn);
+/* A card's size as it is sold (st_nominal's answer): "128 GB", "2 TB", "1.5 TB" */
+void sys_menu_sold(unsigned long long sold, char *out, size_t outn);
 
 /* MENU > Side Lights' page (src/sidelights.h): a row for each part the
  * device's lights show (`parts`, plat_side_light_parts), On or Off, stepped

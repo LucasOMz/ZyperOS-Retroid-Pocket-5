@@ -241,6 +241,8 @@ extern const char *shot_controls_fit;
  * question in every language laid out, a line each on stderr */
 extern const char *shot_ask;
 extern const char *shot_ask_item;
+extern const char *shot_ask_window;
+extern const char *shot_ask_rows_spec;
 extern bool shot_confirm_fit;
 extern int shot_key;
 extern int shot_gm_choose;     /* --gm-choose */

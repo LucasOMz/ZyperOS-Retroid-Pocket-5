@@ -32,7 +32,8 @@ import { webhook } from "./github.js";
 import { updatesPage, mailUpdates } from "./notify.js";
 import { releasePart } from "./release.js";
 import * as media from "./media.js";
-import { importDrafts, draftsPage, saveDraft } from "./imports.js";
+import { importDrafts, draftsPage, saveDraft, tokenOk } from "./imports.js";
+import { appCheck } from "./apps-github.js";
 import { setPlan, versionPage } from "./plans.js";
 import { setUrgent } from "./urgent.js";
 import * as runs from "./runs.js";
@@ -63,6 +64,10 @@ import { recordAlarms } from "./control-room.js";
 import { checkKept } from "./kept.js";
 import { dropOldAlarms } from "./alarms.js";
 import { controlRoomPage, stampPage } from "./pages/control-room.js";
+import * as apps from "./apps.js";
+import * as appPages from "./pages/apps.js";
+import { appsHook } from "./apps-hook.js";
+import { reviewApps } from "./apps-bot.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
 import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
 
@@ -70,6 +75,15 @@ import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
 const STAMP = /^\/board\/control-room\/stamp$/;
 export const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
+  // Apps (src/apps.js): the catalog's webhook, the Apps area, and a maintainer's buttons on an app's item. With the setting APPS off, none answers
+  ["POST", /^\/board\/hooks\/apps$/, (req, env, ctx) => appsHook(req, env, ctx)],
+  ["GET", /^\/board\/apps$/, (req, env) => appPages.appsPage(req, env)],
+  ["POST", /^\/board\/(\d+)\/app\/approve$/, (req, env, ctx, m) => appPages.approveRoute(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/app\/aside$/, (req, env, ctx, m) => appPages.asideRoute(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/app\/refuse$/, (req, env, ctx, m) => appPages.refuseRoute(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/app\/stop$/, (req, env, ctx, m) => appPages.stopRoute(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/app\/leave$/, (req, env, ctx, m) => appPages.leaveRoute(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/app\/undo$/, (req, env, ctx, m) => appPages.undoRoute(req, env, ctx, Number(m[0]))],
   // Tips: Stripe's webhook, the thank-you page, the site's list, the owner's page (src/tips.js)
   ["POST", /^\/board\/hooks\/stripe$/, (req, env) => tips.hook(req, env)],
   ["POST", /^\/board\/tips\/start$/, req => tips.start(req)],
@@ -94,7 +108,7 @@ export const ROUTES = [
   ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await saving(env) === "careful" ? json([]) : await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000) && !unlimited(await currentPerson(req, env))
     ? json({ error: tr("Too many searches. Try again in a minute.") }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
-  ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
+  ["GET", /^\/board\/(\d+)$/, async (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), apps.appsOn(env) ? await appPages.appPanel(env, { id: Number(m[0]) }, await currentPerson(req, env)) : {}, url)],
   ["GET", /^\/board\/(\d+)\/card\.png$/, (req, env, ctx, m) => cardImage(req, env, ctx, Number(m[0]))],
   // The README's live pictures, light and dark (src/readme.js)
   ["GET", /^\/board\/readme(-dark)?\.png$/, (req, env, ctx, m) => readme.boardNowImage(env, ctx, m[0] ? "dark" : "light")],
@@ -107,6 +121,8 @@ export const ROUTES = [
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]), ctx)],
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
+  // The catalog's App and its key, read back from GitHub for a maintainer; it answers with the setting off too
+  ["POST", /^\/board\/admin\/apps-key$/, async (req, env) => tokenOk(req, env) ? json(await appCheck(env)) : json({ error: "no" }, 401)],
   // The Control Room (src/control-room.js): the page, a machine's token, and a machine's report
   ["GET", /^\/board\/control-room$/, (req, env, ctx, m, url) => controlRoomPage(req, env, url)],
   ["GET", STAMP, (req, env) => stampPage(req, env)],
@@ -293,8 +309,8 @@ const board = {
     if (STAMP.test(url.pathname) && await saving(env) === "careful") return new Response("paused", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1", [PAUSED]: String(midnight(began)) } });
     // The page's language: the switch's cookie, else the browser's
     let lang = pickLang(req);
-    // GitHub's and Stripe's webhooks, the import and a machine's report carry their own proof (a signature, a token)
-    if (!/^\/board\/(hooks\/(?:github|stripe)|admin\/import|admin\/founding|admin\/past|tickets|machine)$/.test(url.pathname) && !sameOrigin(req, env)) return withContext({ lang }, () => page({ title: tr("Not from the Board"), status: 403, person: null, body: html`<h1>${tr("That did not come from the Board")}</h1><p class="sub">${tr("Go back to the Board's page and try again from there.")}</p><p><a href="/board">${tr("Back to the Board")}</a></p>` }));
+    // GitHub's, Stripe's and the catalog's webhooks, the import and a machine's report carry their own proof (a signature, a token)
+    if (!/^\/board\/(hooks\/(?:github|stripe|apps)|admin\/import|admin\/apps-key|admin\/founding|admin\/past|tickets|machine)$/.test(url.pathname) && !sameOrigin(req, env)) return withContext({ lang }, () => page({ title: tr("Not from the Board"), status: 403, person: null, body: html`<h1>${tr("That did not come from the Board")}</h1><p class="sub">${tr("Go back to the Board's page and try again from there.")}</p><p><a href="/board">${tr("Back to the Board")}</a></p>` }));
     // A signed-out visitor's page, kept for a moment (PAGE_CACHE_SECONDS)
     const key = await cacheKey(req, env, ctx, url, lang);
     if (key) {
@@ -316,6 +332,8 @@ const board = {
       if (person && person.roles.has("maint") && !STAMP.test(url.pathname)) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // The owner's tips to check, which have a place and a count of their own
       if (tips.isOwner(person, env)) tipsToCheck = await tips.tipsWaiting(env);
+      // and the apps a maintainer decides (src/apps.js)
+      if (person && person.roles.has("maint") && apps.appsOn(env)) waiting += await apps.flaggedCount(env.DB);
       // A signed-in person reads the Board in their own language on every
       // browser: the switch's pick here changes it, and one with none yet
       // keeps the language this browser asked for
@@ -350,7 +368,7 @@ const board = {
     // the Control Room only (its checks come by the hundred).
     if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !/^\/board\/control-room\/(decisions|pulls)\//.test(url.pathname)
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
-      && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
+      && (person || /^\/board\/(hooks\/(github|apps)|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
     if (key) keepLast(req, env, ctx, url, lang, res, began);
     if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);
@@ -391,6 +409,15 @@ const board = {
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
+    // Apps (src/apps.js), when the setting is on: what a delivery that never
+    // came would have told, the checks GitHub did not answer about, ZyperBot's
+    // read of a version, and the 48 hours that ended
+    if (apps.appsOn(env)) {
+      await apps.sweep(env, ctx).catch(e => console.error("apps, pull requests", e.message));
+      await apps.readWaiting(env, ctx).catch(e => console.error("apps, reports", e.message));
+      await reviewApps(env, ctx).catch(e => console.error("apps, zyperbot", e.message));
+      await apps.runClock(env, ctx).catch(e => console.error("apps, clock", e.message));
+    }
     // What it could not decide, in the staff channel
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));

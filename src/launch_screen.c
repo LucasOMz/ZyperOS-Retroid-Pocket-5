@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "apps_screen.h"
 #include "launch_screen.h"
 #include "meshd.h"
 #include "sync_screen.h"
@@ -64,6 +65,11 @@
 #include "startfail.h"
 #include "coreopts_page.h"
 #include "stats.h"
+#include "zypack.h"
+#include "store_run.h"
+#include "appenv.h"
+#include "card2.h"
+#include "look.h"
 #include "strength.h"
 #include "ui.h"
 #include "uisound.h"
@@ -220,19 +226,28 @@ void port_shots_save(const char *shots)
 
 void p8_keys_save(const system_cfg *s, const char *file, const char *shots)
 {
-	char text[CFG_STR * 6], run[200], kept[CFG_STR * 4] = "";
+	char text[CFG_STR * 6], run[200], line[CFG_STR * 4 + 16], kept[sizeof line] = "";
 	hk_table hk;
 
 	/* The folder the hand-over named, kept by the menu, which comes back to
-	 * a card with no shelf of its own */
+	 * a card with no shelf of its own. Its line whole, to its end: one that
+	 * did not fit `line` was cut by the read, and a path cut short is
+	 * another folder, so none is kept from it */
 	if (!shots) {
 		FILE *f = fopen(plat_flag(PORT_KEYS_FILE), "r");
-		char line[CFG_STR * 4 + 16];
 
 		while (f && fgets(line, sizeof line, f))
 			if (!strncmp(line, "shots\t", 6)) {
-				line[strcspn(line, "\n")] = '\0';
-				snprintf(kept, sizeof kept, "%s", line + 6);
+				size_t n = strcspn(line, "\n");
+
+				if (line[n] != '\n') {
+					fprintf(stderr, "port: the screenshots' folder in %s is too long a line; none kept\n",
+					        PORT_KEYS_FILE);
+					kept[0] = '\0';
+					continue;
+				}
+				line[n] = '\0';
+				memcpy(kept, line + 6, n - 6 + 1);
 			}
 		if (f) fclose(f);
 		shots = kept;
@@ -299,6 +314,21 @@ void p8_pad_save(const system_cfg *s, const char *file)
 	if (!p8_pad_text(s, file, text, sizeof text)) return;
 	if (!write_whole(plat_flag(P8_PAD_FILE), text))
 		fprintf(stderr, "port: couldn't write %s\n", P8_PAD_FILE);
+}
+
+/* What portkeys shows over a program of its own, rendered as the launcher
+ * hands over to it, a port or an app, this process not being there to
+ * render then (src/portmenu.h) */
+static void handover_notices(void)
+{
+	/* "Getting hot", in either theme, as Auto can turn it while the
+	 * program runs */
+	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
+	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
+	/* And "Battery almost empty", for portkeys to show at the critical
+	 * battery: a port has no save state, so the player saves in it */
+	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
+	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
 }
 
 /* `core` in place of the shelf's own: Splore runs on your PICO-8 whichever
@@ -395,6 +425,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 			ok = f && fprintf(f, "%s\t\t%s\t%s%s\n", path, port_menu_for(core) ? s->tag : "", dmode, more) > 0;
 	}
 	if (f && fclose(f) != 0) ok = false;
+	stq_stand_back();
 	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
@@ -440,15 +471,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	port_quiet_hand(port_keeps_mp4(core));
 	anim_launch(a);
 	port_loading_screen(a, s);
-	/* "Getting hot" for portkeys to show over the port, which this process
-	 * is not there to render then (src/portmenu.h), in either theme, as Auto
-	 * can turn it while the port runs */
-	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_LIGHT, DS_LIGHT);
-	notice_render_mark(HEAT_HEAD, HEAT_BODY, NOTICE_MARK_HEAT, PORT_HEAT_DARK, DS_DARK);
-	/* And "Battery almost empty", for portkeys to show at the critical
-	 * battery: a port has no save state, so the player saves in it */
-	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
-	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
+	handover_notices();
 	/* Your PICO-8's hotkeys and buttons (src/portmenu.h, src/p8pad.h): what
 	 * portkeys and PICO-8.sh are handed, and "Screenshot saved" with room
 	 * for the shot, in both themes, as Diatom's pop-up has it (on_hotkey) */
@@ -492,6 +515,151 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
 	a->running = false;
+}
+
+/* An app from the Apps shelf (docs/apps.md), handed to launch.sh as a port
+ * is: the launcher names it in APP_REQUEST and exits, and launch.sh's
+ * run_app starts it in its box (tools/zyapp.c, tools/zyrun.c) with portkeys
+ * beside it, then starts the launcher again. The request is one line, a tab
+ * between its two fields: the app's id, which is its folder under Apps, and
+ * the Display word a port's request has fourth (NULL for the first mode's).
+ * The id is held to its rule here (src/zypack.h), before it is written, and
+ * again by launch.sh and by zyapp before either makes a path of it.
+ *
+ * What a port's hand-over leaves for portkeys, this one leaves too: its two
+ * notices, where MENU's screenshot goes (Screenshots/Apps/<id>), and no
+ * hotkeys, no pad and no menu place of a program before it. And its play
+ * time, which launch.sh closes as it ends (src/stats.h, "a program of its
+ * own"): the app on Recents, its time on Played, under the Apps shelf's tag
+ * and its id.
+ *
+ * Started from a shelf with the cursor on it (A on the Apps shelf, or on
+ * Recents), it has a port's loading screen (DESIGN.md 11.11), its icon
+ * where a port has its cover, and the shelf comes back on it (PORT_RETURN).
+ * Started any other way (the control channel, before any screen lists it)
+ * it has no still, and none of an earlier program's either. False, said,
+ * when nothing was handed over.
+ *
+ * And what the player set, for the app's own drawing (src/appenv.h): the
+ * theme as it is now, the language, the clock's form, UI Sounds' voice, the
+ * motor's level, the battery icon and the handheld's facts, in one small
+ * file zyapp turns into the app's environment. The second card too, when
+ * one is in and its games are used: only that card is ever put in an app's
+ * box, and only for an app with the card permission (src/zyrun.h, "A card
+ * in the box"). */
+#define APP_REQUEST "/tmp/zyperos_app"
+
+static bool app_env_there(const char *path)
+{
+	return access(path, R_OK) == 0;
+}
+
+/* The file written whole, before the request that names the app: no start
+ * finds half of it, or an app before's. False, said, where it is not
+ * written; the app then starts with the library's own defaults, and the
+ * file of an app before is gone all the same. */
+static bool app_env_write(void)
+{
+	const look *l = look_now();
+	const int th = theme_index() == DS_DARK ? DS_DARK : DS_LIGHT, voice = uisound_setting();
+	char text[1024];
+	card2_state c2;
+	appenv e = {
+		.device = plat_profile()->id,
+		.dark = th == DS_DARK,
+		.tone = DS_TONE_ID[th][l->tone[th] >= 0 && l->tone[th] < DS_TONES ? l->tone[th] : 0],
+		.accent = DS_ACCENT_ID[l->accent >= 0 && l->accent < DS_ACCENTS ? l->accent : 0],
+		.lang = lang_code(i18n_lang()),
+		.voice = voice >= 0 && voice < UIS_OFF ? uisound_setting_id(voice) : NULL,
+		.sound_level = 100,
+		.clock24 = g_clock24,
+		.rumble_pct = rumble_level_pct(rumble_menu()),
+		.battery_icon = BATT_IDS[g_batt_mode >= 0 && g_batt_mode < BATT_MODES ? g_batt_mode : BATT_PCT],
+		.there = app_env_there,
+	};
+
+	if (card2_read(card2_state_path(), &c2) && c2.state == CARD2_MOUNTED && c2.serial[0] &&
+	    card2_use(db_dev(), c2.serial) == CARD2_USE_ON)
+		e.card2 = c2.serial;
+	if (appenv_text(&e, text, sizeof text) && write_whole(plat_flag(APPENV_FILE), text)) return true;
+	unlink(plat_flag(APPENV_FILE));
+	fprintf(stderr, "app: couldn't write %s; it starts with the library's own look\n", APPENV_FILE);
+	return false;
+}
+
+bool launch_app(app *a, const char *id, const char *display)
+{
+	char path[LIB_PATH], shots[CFG_STR * 4];
+	const char *d = display && *display ? display : DMODES[0].name;
+	const sysview *v = a->sys.count > 0 ? &a->view[a->sys_cursor] : NULL;
+	const system_cfg *shelf = NULL;
+	const char *c;
+	bool ok;
+	FILE *f;
+
+	/* The cursor is on this app, on a shelf */
+	if (v && a->screen == SCREEN_GAMES && v->cursor >= 0 && v->cursor < v->list.count && id &&
+	    !strcmp(sv_game(v, v->cursor)->file, id) &&
+	    is_apps(&a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)]))
+		shelf = &a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)];
+
+	for (c = d; (*c >= 'a' && *c <= 'z') || *c == '-'; c++) ;
+	if (!zypack_id_ok(id) || *c) {
+		fprintf(stderr, "app: \"%s\" is no app's id, or \"%s\" no Display word; nothing started\n",
+		        id ? id : "", d);
+		return false;
+	}
+	app_env_write();
+	/* Written whole, then renamed into place, as a port's request is */
+	f = fopen(plat_flag(APP_REQUEST ".tmp"), "w");
+	ok = f && fprintf(f, "%s\t%s\n", id, d) > 0;
+	if (f && fclose(f) != 0) ok = false;
+	stq_stand_back();
+	if (!ok || rename(plat_flag(APP_REQUEST ".tmp"), plat_flag(APP_REQUEST)) != 0) {
+		fprintf(stderr, "app: couldn't write %s\n", APP_REQUEST);
+		unlink(plat_flag(APP_REQUEST ".tmp"));
+		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
+		result_message(a, id, T(S_LAUNCH_COULDNT_START));
+		return false;
+	}
+	if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_ACCEPT);
+	bgm_hold(BGM_HOLD_GAME, true);
+	snprintf(path, sizeof path, "%s/Apps/%s", P_CARD, id);
+	fprintf(stderr, "app: %s\n", path);
+	/* What px2-open's status says while no launcher runs to say it, with
+	 * launch.sh's process for its quit (src/ctl.h) */
+	ctl_port_write(ctl_dir(), (int)getppid(), (long)time(NULL), path);
+	if (!stats_hand_over(APPS_TAG, id, plat_flag(STATS_PORT_NOTE), (long)time(NULL), stats_mono_ms()))
+		fprintf(stderr, "app: couldn't write %s; this play is not timed\n", STATS_PORT_NOTE);
+	remember_place(a);
+	if (shelf) {
+		FILE *r = fopen(plat_flag(PORT_RETURN), "w");
+
+		if (r) fclose(r);
+	}
+	book_keep(true);
+	/* launch.sh stops MP4 for it, as for a port that does not keep it */
+	unlink(plat_flag(MP4HAND_PATH));
+	resume_clear();
+	port_quiet_hand(false);
+	if (shelf) {
+		anim_launch(a);
+		port_loading_screen(a, shelf);
+	} else {
+		port_loading_none();
+	}
+	handover_notices();
+	unlink(plat_flag(PORT_KEYS_FILE));
+	unlink(plat_flag(P8_PAD_FILE));
+	unlink(plat_flag(PORT_MENU_MEM));
+	snprintf(shots, sizeof shots, "%s/Screenshots/Apps/%s", P_CARD, id);
+	port_shots_save(shots);
+	notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), "Screenshots/Apps", NULL, NOTICE_SLOT, 0, 0,
+	                 plat_flag(PORT_SHOT_LIGHT), DS_LIGHT);
+	notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), "Screenshots/Apps", NULL, NOTICE_SLOT, 0, 0,
+	                 plat_flag(PORT_SHOT_DARK), DS_DARK);
+	a->running = false;
+	return true;
 }
 
 /* ---------- Your PICO-8 and Splore (src/pico8.h, DESIGN.md 11.55) -------- */
@@ -1009,6 +1177,13 @@ void launch(app *a)
 	 * pop-up says where the card goes (DESIGN.md "A second card") */
 	if (card2_shelf_deny(sv_game(v, v->cursor))) return;
 	s = &a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)];
+	/* An app, from wherever the launcher starts the entry under the cursor
+	 * (Recents, Random Game, the control channel): started as A on the Apps
+	 * shelf starts it, or said why not (src/apps_screen.h) */
+	if (is_apps(s)) {
+		apps_open(a, (int)(s - a->sys.systems), sv_game(v, v->cursor));
+		return;
+	}
 	swap = !g_launch_core_named && core_game_get(s, sv_game(v, v->cursor)->file, own, sizeof own) &&
 	       strcmp(own, s->core);
 	if (swap) {
@@ -1263,6 +1438,7 @@ static void launch_on_run(app *a);
  * its loading and the in-game menu too (src/latework.h) */
 static void launch_on(app *a)
 {
+	stq_stand_back();
 	late_work_game_open();
 	launch_on_run(a);
 	late_work_game_close();

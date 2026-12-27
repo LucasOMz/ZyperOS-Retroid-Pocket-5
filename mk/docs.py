@@ -43,7 +43,9 @@ has them), and HTML as it is. A button's name in bold (**A**, **MENU**) is
 drawn as the launcher draws a key. Three comments mean something here and
 nothing on GitHub: <!-- time: About 2 minutes --> under a numbered heading,
 <!-- wide --> where a numbered part's long code begins, and
-<!-- checks-table --> where the table of checks goes.
+<!-- checks-table -->, <!-- tokens-table -->, <!-- facts-table --> and the three of
+mk/docs_events.py (<!-- events-table -->, <!-- text-roles-table -->, <!-- environment-table -->) where a
+table that is made from the code goes.
 
 The look is site/docs.css. Its colors are the site's, value for value:
 --check fails when a token there is not site/blog.css's, or, for the three
@@ -79,6 +81,8 @@ ROUND = {'A', 'B', 'X', 'Y'}
 PILL = {'L1', 'R1', 'L2', 'R2', 'L3', 'R3', 'MENU', 'START', 'SELECT', 'POWER', 'FN', 'HOME'}
 
 
+REF = None          # the app SDK's reference (mk/docs_sdk.py), where docs/nav.txt has an `sdk` line
+MADE = {}           # the reference's pages: the page's file in this program, and what it is made of
 OUTSIDE = set()     # docs/nav.txt's `outside` names: files of another repository that a page names
 
 
@@ -122,6 +126,8 @@ def read_nav():
             page[word] = rest[0]
         elif word == 'from' and len(rest) == 1 and page is not None and page is not home:
             page['from'].append(rest[0])
+        elif word == 'sdk' and len(rest) == 1 and group:
+            group[1].append({'sdk': rest[0], 'book': book['id']})
         elif word == 'outside' and rest:
             OUTSIDE.update(rest)
         elif word == 'fact' and page is not None and '=' in line:
@@ -131,11 +137,39 @@ def read_nav():
             raise Fault(f'docs/nav.txt:{n}: not a line of this file: {line}')
     if not home:
         raise Fault('docs/nav.txt: no "home FILE" line')
+    reference(books)
     entries = [home] + pages_of(books)
     files = [e['file'] for e in entries]
     for e in entries:
         e['key'] = e['file'] if files.count(e['file']) == 1 else f'{e["file"]} ({e["slug"]})'
     return home, books
+
+
+def reference(books):
+    """Each `sdk` line of docs/nav.txt as the pages the header gives
+    (mk/docs_sdk.py), in the line's place"""
+    global REF
+    REF = None
+    MADE.clear()
+    for b in books:
+        for _, pages in b['groups']:
+            for k, e in enumerate(list(pages)):
+                if 'sdk' not in e:
+                    continue
+                sys.path.insert(0, str(ROOT / 'mk'))
+                import docs_sdk
+                header = ROOT / e['sdk']
+                if not header.is_file():
+                    raise Fault(f'docs/nav.txt names {e["sdk"]}, and there is no such file')
+                try:
+                    REF = docs_sdk.Reference(header, ROOT / 'sdk/abi', ROOT / 'sdk/examples', f'/docs/{b["id"]}/', SOURCE + e['sdk'])
+                    ref_pages = list(REF.pages())
+                except ValueError as err:
+                    raise Fault(str(err))
+                at = pages.index(e)
+                pages[at:at + 1] = [{'slug': p['slug'], 'kind': 'reference', 'file': f'{e["sdk"]}#{p["slug"]}', 'facts': p['facts'], 'book': b['id']}
+                                    for p in ref_pages]
+                MADE.update({f'{e["sdk"]}#{p["slug"]}': (p, e['sdk']) for p in ref_pages})
 
 
 def pages_of(books):
@@ -210,7 +244,7 @@ def hl_keys(src):
 
 def code_block(lang, title, src):
     src = src.rstrip('\n')
-    body = {'c': hl_c, 'sh': hl_sh, 'keys': hl_keys}.get(lang, esc)(src)
+    body = {'c': REF.hl if REF else hl_c, 'sh': hl_sh, 'keys': hl_keys}.get(lang, esc)(src)
     if lang == 'out':
         return (f'<div class="code out"><div class="code-head"><span>{esc(title or "It prints")}</span></div>'
                 f'<pre><code>{body}</code></pre></div>')
@@ -380,7 +414,9 @@ class Page:
         def code(m):
             self.named.append(m.group(1))
             keep = ' class="nb"' if len(m.group(0)) <= 30 else ''
-            held.append(f'<code{keep}>{esc(m.group(1))}</code>')
+            word = m.group(1)
+            code = f'<code{keep}>{esc(word)}</code>'
+            held.append(f'<a class="codelink" href="{REF.api[word]}">{code}</a>' if REF and word in REF.api else code)
             return f'\x00{len(held) - 1}\x00'
         text = re.sub(r'`([^`]+)`', code, text)
         s = esc(text, quote=False)
@@ -418,13 +454,19 @@ class Page:
 
         while i < len(lines):
             line = lines[i]
-            m = re.match(r'^<!-- (time|wide|checks-table)(?:: (.+?))? -->$', line.strip())
+            m = re.match(r'^<!-- (time|wide|checks-table|tokens-table|facts-table|events-table|text-roles-table|environment-table)(?:: (.+?))? -->$', line.strip())
             if m:
                 flush()
                 if m.group(1) == 'time':
                     out.append(f'<p class="step-time">{esc(m.group(2) or "")}</p>')
                 elif m.group(1) == 'wide':
                     out.append('<!--wide-->')
+                elif m.group(1) == 'tokens-table':
+                    out.append(tokens_table(self))
+                elif m.group(1) == 'facts-table':
+                    out.append(facts_table(self))
+                elif m.group(1) in EVENTS_TABLES:
+                    out.append(events_table(self, m.group(1)))
                 else:
                     out.append(checks_table(self))
                 i += 1
@@ -513,7 +555,7 @@ class Page:
                 alt, src_, cap = m.groups()
                 rel = ((ROOT / self.file).parent / src_).resolve().relative_to(ROOT).as_posix()
                 self.links.append((rel, ''))
-                fig = f'<figure class="screen"><img src="/docs/img/{esc(Path(rel).name)}" alt="{esc(alt)}" loading="lazy">'
+                fig = f'<figure class="screen"><img src="/docs/img/{esc(picture_name(rel))}" alt="{esc(alt)}" loading="lazy">'
                 self.pictures = getattr(self, 'pictures', []) + [rel]
                 out.append(fig + (f'<figcaption>{self.inline(cap)}</figcaption>' if cap else '') + '</figure>')
                 i += 1
@@ -540,6 +582,123 @@ class Page:
         flush()
         body = '\n'.join(out)
         return wrap_steps(body) if self.entry['kind'] == 'tutorial' else body
+
+
+class Made:
+    """A page that no file is: a part of the app SDK's reference, as
+    mk/docs_sdk.py made it from the header."""
+
+    def __init__(self, entry, part, header):
+        self.entry, self.file, self.made_from = entry, entry['file'], header
+        self.title, self.lead, self.body, self.toc = part['title'], part['lead'], part['body'], part['toc']
+        self.source, self.checks = part['md'], part['rows']
+        self.links, self.named, self.top = [], [], None
+
+    def text(self):
+        return self.source
+
+    def inline(self, text):
+        return re.sub(r'`([^`]+)`', r'<code>\1</code>', esc(text, quote=False))
+
+
+def picture_name(rel):
+    """A picture's name under /docs/img/: its path in the repository with
+    its folders in the name, so two files named 1.png stay two."""
+    return re.sub(r'[^A-Za-z0-9.]+', '-', rel)
+
+
+EVENTS_TABLES = {'events-table': ('Event', 'What happened'),
+                 'text-roles-table': ('Role', 'Its size in units, and what it is for'),
+                 'environment-table': ('Name', 'What it says, and what not set means')}
+
+
+def events_table(page, which):
+    """One of the three tables of "Events and settings", made from the app
+    SDK's header and the SDK's README (mk/docs_events.py): the events zy_poll
+    gives, the roles text is written in, the names the library reads from the
+    environment. The words are the header's own, so they read the same in
+    every language, as the table of checks does."""
+    import docs_events
+    header = (ROOT / 'sdk/include/zyper/zyper.h').read_text(encoding='utf-8')
+    try:
+        if which == 'events-table':
+            rows = [r for r in docs_events.enum_rows(header, 'zy_event_type') if r[0] != 'ZY_EV_NONE']
+        elif which == 'text-roles-table':
+            rows = docs_events.enum_rows(header, 'zy_text_role')
+        else:
+            rows = docs_events.environment_rows(header, (ROOT / 'sdk/README.md').read_text(encoding='utf-8'))
+    except docs_events.Fault as e:
+        raise Fault(f'{page.file}: its {which}: {e}')
+    for name, words in rows:
+        if not words:
+            raise Fault(f'{page.file}: its {which}: {name} has no words in zyper.h')
+    a, b = EVENTS_TABLES[which]
+    return (f'<div class="table-wrap"><table><thead><tr><th>{a}</th><th>{b}</th></tr></thead><tbody translate="no">'
+            + ''.join(f'<tr><th scope="row"><code>{esc(name)}</code></th><td>{page.inline(words)}</td></tr>' for name, words in rows)
+            + '</tbody></table></div>')
+
+
+def tokens_table(page):
+    """sdk/include/zyper/tokens.h (design/tools/designdef.py writes it) as
+    tables: a part for each `---- Name ----` comment, a row for each
+    constant, with the comment over a group of constants as the group's
+    note."""
+    text = (ROOT / 'sdk/include/zyper/tokens.h').read_text(encoding='utf-8')
+    out, rows, note = [], [], ''
+
+    def flush():
+        if rows:
+            out.append('<div class="table-wrap tokens"><table><thead><tr><th>Name</th><th>Value</th><th></th></tr></thead><tbody>'
+                       + ''.join(rows) + '</tbody></table></div>')
+            rows.clear()
+
+    for m in re.finditer(r'/\*(.*?)\*/|^#define (ZY_\w+)\s+(\S+)', text, re.S | re.M):
+        if m.group(2):
+            value = m.group(3)
+            swatch = (f'<span class="swatch" style="background:#{value[2:]}"></span>' if re.fullmatch(r'0x[0-9a-fA-F]{6}', value) else '')
+            rows.append(f'<tr id="{m.group(2)}"><th scope="row"><code>{m.group(2)}</code></th><td>{swatch}<code>{esc(value)}</code></td><td>{esc(note)}</td></tr>')
+            note = ''
+            continue
+        words = re.sub(r'\n \* ?', '\n', m.group(1)).strip()
+        head = re.match(r'---- (.+?) ----\s*(.*)', words, re.S)
+        if head:
+            flush()
+            ident = slug(head.group(1))
+            page.toc.append((ident, head.group(1)))
+            out.append(f'<h2 id="{ident}">{esc(head.group(1))}</h2>')
+            for para in re.split(r'\n\s*\n', head.group(2)):
+                if para.strip():
+                    out.append('<p>' + page.inline(' '.join(para.split())) + '</p>')
+            note = ''
+        elif 'SPDX' not in words and 'zyper/tokens.h' not in words:
+            note = ' '.join(words.split())
+    flush()
+    return '\n'.join(out)
+
+
+def facts_table(page):
+    """sdk/facts/*.txt (tools/sdkfacts.c writes them from each handheld's
+    profile) as one table: what an app is told of each handheld."""
+    rows = []
+    for f in sorted((ROOT / 'sdk/facts').glob('*.txt')):
+        d, sticks = {}, []
+        for line in f.read_text(encoding='utf-8').split('\n'):
+            word, _, rest = line.partition(' ')
+            if word == 'stick':
+                sticks.append(rest.split()[0])
+            elif word in ('id', 'name', 'screen', 'units', 'aspect', 'screen-mm', 'rumble', 'lights'):
+                d[word] = rest
+        if 'id' not in d:
+            raise Fault(f'sdk/facts/{f.name}: no id line')
+        w, h = d.get('screen', '? ?').split()
+        mm = ' x '.join(d['screen-mm'].split()) + ' mm' if 'screen-mm' in d else ''
+        rows.append(f'<tr id="{d["id"]}"><th scope="row">{esc(d.get("name", d["id"]))}</th><td><code>{d["id"]}</code></td>'
+                    f'<td>{w} x {h}</td><td>{":".join(d.get("aspect", "").split())}</td><td>{mm}</td>'
+                    f'<td>{", ".join(sticks) or "none"}</td><td>{esc(d.get("rumble", ""))}</td><td>{"yes" if d.get("lights", "none") != "none" else "no"}</td></tr>')
+    if not rows:
+        raise Fault('sdk/facts has no handheld')
+    return ('<div class="table-wrap wide"><table><thead><tr><th>Handheld</th><th><code>--as</code></th><th>Screen</th><th>Shape</th><th>Lit area</th>'
+            '<th>Sticks</th><th>Motor</th><th>LEDs</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>')
 
 
 def wrap_steps(body):
@@ -607,6 +766,18 @@ def describe(lead):
     return kept
 
 
+TITLE_MAX = 60  # as mk/blog.py holds every page of the site to
+
+
+def tab_title(title):
+    """A page's title for a tab and a search engine: with the docs' name after
+    it where both fit in TITLE_MAX characters, a shorter name where they do not"""
+    for after in (' | ZyperOS Docs', ' | ZyperOS', ''):
+        if len(title + after) <= TITLE_MAX:
+            return title + after
+    raise Fault(f'the title "{title}" is over {TITLE_MAX} characters')
+
+
 def head(page, title, lead, live, assets):
     """live: the page may be listed by search engines"""
     url = SITE + address(page.entry)
@@ -621,7 +792,7 @@ def head(page, title, lead, live, assets):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{esc(title)} | ZyperOS Docs</title>
+<title>{esc(tab_title(title))}</title>
 <meta name="description" content="{esc(desc)}">
 {robots}<link rel="canonical" href="{url}">
 {i18n.alternates(i18n.table_name(page.entry), address(page.entry))}
@@ -732,7 +903,7 @@ def render(page, books, built, order, live, assets):
 <article>
 <nav class="crumbs" aria-label="Where you are"><ol>{crumbs}</ol></nav>
 <header class="page-head">
-<p class="kinds"><span class="chip kind">{KINDS[e["kind"]]}</span></p>
+<p class="kinds"><span class="chip kind">{KINDS[e["kind"]]}</span>{'<span class="chip gen">Made from the code</span>' if hasattr(page, 'made_from') else ''}</p>
 <h1{f' id="{page.top}"' if page.top else ''}>{esc(page.title).replace('-', NBHY)}</h1>
 {lead}
 {facts}
@@ -741,7 +912,7 @@ def render(page, books, built, order, live, assets):
 <div class="prose">
 {page.body}
 </div>
-<p class="page-source"><span><span>This page is</span> <code>{esc(page.file)}</code></span><a href="{SOURCE}{esc(page.file)}{f'#{page.top}' if page.top else ''}">Change this page</a><a href="{twin}">Read it as text</a></p>
+{source_line(page, twin)}
 <nav class="legend" aria-label="Pages">{a}{b}</nav>
 </article>
 </main>
@@ -749,6 +920,16 @@ def render(page, books, built, order, live, assets):
 </div>
 </div>
 ''' + FOOT + SEARCH + '</body>\n</html>\n'
+
+
+def source_line(page, twin):
+    made = getattr(page, 'made_from', None)
+    if made:
+        return (f'<p class="page-source"><span><span>This page is made from</span> <code>{esc(made)}</code>: change the comment there</span>'
+                f'<a href="{SOURCE}{esc(made)}">Open the header</a><a href="{twin}">Read it as text</a></p>')
+    top = f'#{page.top}' if page.top else ''
+    return (f'<p class="page-source"><span><span>This page is</span> <code>{esc(page.file)}</code></span>'
+            f'<a href="{SOURCE}{esc(page.file)}{top}">Change this page</a><a href="{twin}">Read it as text</a></p>')
 
 
 def text_of(htm):
@@ -784,7 +965,9 @@ def load():
         if 'title' in e and e['file'] not in parts:
             raise Fault(f'docs/nav.txt: {e["file"]} is one page, so its title is its first heading, not a "title" line')
     first = {file: own[0] for file, own in by_file.items()}
-    built = {e['key']: Page(e, first, parts) for e in entries}
+    for key, (_, header) in MADE.items():
+        first.setdefault(header, first[key])     # a link to the header leads to the reference's first page
+    built = {e['key']: (Made(e, *MADE[e['file']]) if e['file'] in MADE else Page(e, first, parts)) for e in entries}
     return home, books, built
 
 
@@ -865,7 +1048,7 @@ def build(out):
         (where / 'index.html').write_text(pages[i18n.table_name(e)][1], encoding='utf-8')
         (out / text_copy(e).lstrip('/')).write_text(page.text(), encoding='utf-8')
         for rel in getattr(page, 'pictures', []):
-            shutil.copyfile(ROOT / rel, docs / 'img' / Path(rel).name)
+            shutil.copyfile(ROOT / rel, docs / 'img' / picture_name(rel))
         if e['kind'] != 'home':
             index += search_entries(page, titles[e['book']])
     (docs / 'search.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
@@ -901,35 +1084,18 @@ def tokens(css, dark):
     return dict(re.findall(r'--([\w-]+):\s*(#[0-9a-fA-F]{6})', m.group(1))) if m else {}
 
 
-def repository():
-    """Every file of the repository and every folder with one, as git has them:
-    the committed ones, and a new one git does not ignore. Not what lies in the
-    checkout: what a build left there is gone in the next checkout, and a page
-    that names it would pass in the one and fail in the other."""
-    got = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z'],
-                         stdout=subprocess.PIPE, check=True).stdout.decode()
-    have = {'.'}
-    for name in filter(None, got.split('\0')):
-        if (ROOT / name).exists():
-            have.add(name)
-            have.update(str(folder) for folder in Path(name).parents)
-    return have
-
-
 def check():
     problems = []
-    have = repository()
     try:
         home, books, built = load()
     except Fault as e:
         return [str(e)]
-    # the targets make knows: the Makefile's, and the ones its mk/ files define,
-    # and the files a rule of theirs makes (src/i18n_tables.c), which no checkout has before its build
-    targets, makes = set(), set()
+    if REF:
+        problems += REF.problems()
+    # the targets make knows: the Makefile's, and the ones its mk/ files define
+    targets = set()
     for mk in [ROOT / 'Makefile', *sorted((ROOT / 'mk').glob('*.mk')), *sorted((ROOT / 'mk/checks').glob('*.mk'))]:
-        rules = mk.read_text(encoding='utf-8')
-        targets.update(re.findall(r'^([A-Za-z0-9_.-]+):', rules, re.M))
-        makes.update(re.findall(r'^((?:[\w.-]+/)+[\w.-]+):(?!=)', rules, re.M))
+        targets.update(re.findall(r'^([A-Za-z0-9_.-]+):', mk.read_text(encoding='utf-8'), re.M))
     # plastron's own Makefile: a target of it is right only where the text says plastron
     plastron = set(re.findall(r'^([A-Za-z0-9_.-]+):', (ROOT / 'plastron/Makefile').read_text(encoding='utf-8'), re.M))
     anchors = {}    # each file's anchors, over all its pages
@@ -943,10 +1109,12 @@ def check():
             problems.append(f'{file}: no title')
         if page.entry['kind'] != 'home' and not page.lead:
             problems.append(f'{file}: no first paragraph under its title: that paragraph is the page\'s lead')
+        if hasattr(page, 'made_from'):
+            continue
         if not text.endswith('\n'):
             problems.append(f'{file}: no line end at its end')
         for rel, frag in page.links:
-            if str(Path(rel)) not in have:
+            if not (ROOT / rel).exists():
                 problems.append(f'{file}: it links to {rel}, and there is no such file')
             elif frag and rel in anchors and frag not in anchors[rel]:
                 problems.append(f'{file}: it links to {rel}#{frag}, and that page has no such part')
@@ -960,8 +1128,8 @@ def check():
                         problems.append(f'{file}: it names `make {t}`, and the Makefile has no such target')
             elif re.fullmatch(r'(?:[\w.-]+/)+[\w.-]+', name) and not re.search(r'[<>*$]', name):
                 top = name.split('/')[0]
-                made = name in makes or name.startswith('plastron/out/') or any(part.startswith('build') for part in name.split('/'))    # what a build writes
-                if top in have and str(Path(name)) not in have and not made and name not in OUTSIDE:
+                made = name.startswith('plastron/out/') or any(part.startswith('build') for part in name.split('/'))    # what a build writes
+                if (ROOT / top).is_dir() and not (ROOT / name).exists() and not made and name not in OUTSIDE:
                     problems.append(f'{file}: it names `{name}`, and the repository has no such file')
     # the look's colors are the site's and the design's, value for value
     css = (ROOT / 'site/docs.css').read_text(encoding='utf-8')

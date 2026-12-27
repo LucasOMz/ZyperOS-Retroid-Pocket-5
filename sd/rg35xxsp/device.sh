@@ -17,6 +17,8 @@ HAS_PORTMASTER=0   # its files are in the Pixel 2's payload only
 HAS_PORTKEYS=0     # not in its payload (src/device/rg35xxsp_build.c)
 HAS_PORT_STILL=0   # a port's loading screen has nothing to hold here
 HAS_PORT_TURN=0    # its panel is not turned
+HAS_APPS=0         # no apps yet. Its image has zyrun, its kernel the system call filter, and an app needs no
+                   # bash; but with no portkeys here an app would have no MENU, no POWER and no way home
 HAS_ZYHOME=1       # MENU+START held: zyhome knows its keys (tools/zyhome.c)
 HAS_USBDRIVE=0     # Flash Drive: its OTG port as a USB device is untried
 HAS_OFF_PENDING=1  # its power-off has the Pixel 2's last step (plastron's lastoff)

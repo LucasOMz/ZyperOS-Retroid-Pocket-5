@@ -82,6 +82,11 @@ void desk_note_ram(bool slow);
  * for `state`'s "songpop": a script that compares two shots of the home
  * waits for it to go (tools/lockground-check.py) */
 void desk_note_songpop(bool up);
+/* A message that goes by itself is up, or has gone (src/menu_runner.c,
+ * timed_message): `state`'s "message", and "messages", how many came since
+ * the start. A walk waits for one to come and go by these: a press closes
+ * a message, and the same press after it has gone is the screen's under it */
+void desk_note_message(bool up);
 
 /* Zyper's library pop-up (src/libpop.h) as the shelf last drew it: up or
  * not, how many ms into the start's read of the card that frame was, and

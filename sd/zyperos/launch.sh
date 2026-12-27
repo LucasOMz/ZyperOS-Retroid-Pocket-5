@@ -28,11 +28,27 @@ SDCARD=/mnt/SDCARD
 #                    splash --still)
 #   HAS_PORT_TURN    a port's picture turned onto a panel mounted turned
 #                    (plastron's SDL2, its kmsdrm rotation patch)
+#   HAS_APPS         apps from the Apps shelf, which the launcher hands over
+#                    too (run_app): zyrun and zyapp in the system image, and
+#                    portkeys, an app's MENU, POWER and way home. No bash
+#                    needed. Whether its kernel can hold an app's box is not
+#                    said here: the kernel is asked (apps_probe)
+#   APPS_KERNEL      not 1 or 0: the level this handheld's apps need its
+#                    kernel to state (src/zyrun.h, "What a kernel states about
+#                    apps"), 1 to 9999. Unset, or anything else, no apps
+#   APPS_TRIED       the Board item of the first app that was started on this
+#                    handheld. Empty: none was yet, and a release has no apps
+#                    there (apps_open)
 #   HAS_ZYHOME       MENU+START held, back to the home (ZyperOS/zyhome in the
 #                    payload)
 #   HAS_USBDRIVE     Computer Connected > USB Drive (the image's usbdrive)
 #   HAS_OFF_PENDING  the marker a charger that comes during a power-off is
 #                    started for (plastron's lastoff, the power-off's last step)
+#
+# APP_FB=1, where the handheld's SDL asks the frame buffer for the screen's
+# size (its video driver draws through a vendor's EGL, not through KMS): an
+# app's box then has that node, read (run_app's --fb; src/zyrun.h, "The
+# device nodes"). Unset, a box has none.
 #
 # EQ_SLAVE, the dmix a port mixes into, for the equalizer over a port's
 # sound (eq-port.sh): unset, a port plays as it always did. EQ_SLAVE_USB,
@@ -53,6 +69,8 @@ device_resident() { :; }   # just before Diatom starts
 device_radios() { :; }     # in the background, once Diatom has started
 BACKLIGHT=
 WIFI_DOWN="it did not come up"
+APPS_KERNEL=
+APPS_TRIED=
 
 # The handheld's part. Tested first: `.` on a missing file ends a
 # non-interactive shell, and this one ending would leave no ZyperOS, the boot
@@ -120,9 +138,16 @@ fi
 # in Bios/dc as ROGUE OS did, and the standalone Flycast in Saves/flycast. A
 # card set up for Flycast first (a ROGUE VMU copied there) gets that VMU for
 # flycast2021 too, once; the two go their own ways after that
-[ -f "$SAVES_PATH/flycast/vmu_save_A1.bin" ] && [ -d "$BIOS_PATH/dc" ] &&
-	[ ! -e "$BIOS_PATH/dc/vmu_save_A1.bin" ] &&
-	cp -p "$SAVES_PATH/flycast/vmu_save_A1.bin" "$BIOS_PATH/dc/vmu_save_A1.bin"
+# Saves is a folder an app with the card permission writes, and Bios one it
+# does not: only a file of a VMU's own size (128 KB of flash) is taken, and
+# put in whole or not at all.
+if [ -f "$SAVES_PATH/flycast/vmu_save_A1.bin" ] && [ ! -L "$SAVES_PATH/flycast/vmu_save_A1.bin" ] &&
+   [ -d "$BIOS_PATH/dc" ] && [ ! -e "$BIOS_PATH/dc/vmu_save_A1.bin" ] &&
+   [ "$(wc -c < "$SAVES_PATH/flycast/vmu_save_A1.bin" 2> /dev/null | tr -d ' ')" = 131072 ]; then
+	cp -p "$SAVES_PATH/flycast/vmu_save_A1.bin" "$BIOS_PATH/dc/vmu_save_A1.bin.part" &&
+		mv "$BIOS_PATH/dc/vmu_save_A1.bin.part" "$BIOS_PATH/dc/vmu_save_A1.bin" ||
+		rm -f "$BIOS_PATH/dc/vmu_save_A1.bin.part"
+fi
 
 # ScummVM's engine data and GUI theme (mk/build-scummvm.sh) where its core
 # looks, Bios/scummvm, copied from ZyperOS/scummvm again whenever a new
@@ -403,15 +428,87 @@ PORT_ROOT=/usr/lib/zyperos/portroot
 # its own (setsid), so its group is the port, its script and what they
 # started, and nothing of launch.sh's; its script leads it, PORT_PID.
 PORT_PID=
-# Every process of the port's group but its script, by the group in each
-# one's stat line (after the name, which can hold spaces and parentheses)
+# A process's state, its parent and its group, as the kernel says them in
+# /proc/PID/stat, into st_state, st_parent and st_group; false where the
+# file is not there or has no such words. The second word of that file is
+# the process's name in brackets, and the name is the process's own to set,
+# any byte of it: a new line, a ") ", numbers after it. What the kernel says
+# of the process is what follows the LAST ") " of the file, so every line is
+# read and the last one cut there; a name can put nothing after that.
+port_stat() {
+	local line last=
+	while IFS= read -r line || [ -n "$line" ]; do
+		last=$line
+	done 2> /dev/null < "/proc/$1/stat"
+	case $last in *") "*) ;; *) return 1 ;; esac
+	set -- ${last##*) }
+	st_state=$1 st_parent=$2 st_group=$3
+	case $st_parent$st_group in '' | *[!0-9]*) return 1 ;; esac
+}
+# Whether the program is still this shell's own child, one it has not yet
+# taken in (wait): the kernel names this shell as its parent. For as long
+# as that holds, the kernel gives the program's number, which is its
+# group's number too, to nobody else, so a signal to the group by that
+# number reaches the program's own group. Once the shell has taken the
+# program in, the number is free, and the next process started anywhere
+# may get it: a program that knows it will be killed 2 s after it ends can
+# leave the kernel's count one short of its own number as it goes. This
+# shell cannot tell the two by itself: a trap runs between its wait for the
+# program and the line after it, and the process that sends the later
+# signals (PORT_ENDER) is another process, which only knows the number. So
+# every signal of an end looks here first, and the later ones are not sent
+# at all once the program has been taken in (port_ender_off).
+#
+# The answer is always said where it is no, and why ($1 names the program
+# in the log, a port or an app): never a signal left out with nothing
+# written. And where the kernel's line cannot be read though the process
+# is there, the end goes on: this shell started that number and has not
+# taken it in, which is the one case where a number cannot be another's.
+port_ours() {
+	[ -n "$PORT_PID" ] || return 1
+	if port_stat "$PORT_PID"; then
+		[ "$st_parent" = "$$" ] && return 0
+		echo "$1: no signal sent: process $PORT_PID is not this shell's child any more (its parent is $st_parent); the number is another program's now" >> "$LOG"
+		return 1
+	fi
+	if [ ! -e "/proc/$PORT_PID" ]; then
+		echo "$1: no signal sent: it has ended and been taken in already" >> "$LOG"
+		return 1
+	fi
+	echo "$1: /proc/$PORT_PID/stat cannot be read, so the kernel was not asked whether process $PORT_PID is this shell's child still; it was started here and not taken in, and its end goes on" >> "$LOG"
+	return 0
+}
+# The process that sends the later signals of an end (port_end, port_quit,
+# app_end), while there is one
+PORT_ENDER=
+port_ender_off() {
+	[ -n "$PORT_ENDER" ] || return
+	kill "$PORT_ENDER" 2> /dev/null
+	wait "$PORT_ENDER" 2> /dev/null
+	PORT_ENDER=
+}
+# Every process of the port's group but its script, by the group the kernel
+# says each one is in (port_stat)
 port_procs() {
-	local p s
+	local p
 	for p in /proc/[0-9]*; do
-		read -r s < "$p/stat" 2> /dev/null || continue
-		set -- ${s##*) }
-		[ "$3" = "$PORT_PID" ] && [ "${p#/proc/}" != "$PORT_PID" ] && echo "${p#/proc/}"
+		port_stat "${p#/proc/}" || continue
+		[ "$st_group" = "$PORT_PID" ] && [ "${p#/proc/}" != "$PORT_PID" ] && echo "${p#/proc/}"
 	done
+}
+# What a kill did not end, said in the log with where each process waits (a
+# process stuck in the kernel, a GPU hang, a read from the card); $1 names
+# the program there, a port or an app
+port_left() {
+	local p who=$1
+	if kill -0 -"$PORT_PID" 2> /dev/null; then
+		echo "$who: a kill did not end it; what is left and where it waits:" >> "$LOG"
+		for p in /proc/[0-9]*; do
+			port_stat "${p#/proc/}" || continue
+			[ "$st_group" = "$PORT_PID" ] || continue
+			echo "  ${p#/proc/} $(grep -m1 '^State' "$p/status" 2> /dev/null) $(cat "$p/wchan" 2> /dev/null) $(tr '\0' ' ' < "$p/cmdline" 2> /dev/null | cut -c1-80)" >> "$LOG"
+		done
+	fi
 }
 # Ended. The game and the helpers beside it first (gptokeyb, a runtime's
 # program), so that the script goes on to what it does after its game: a
@@ -432,9 +529,14 @@ port_procs() {
 # going on meanwhile, so MENU then X seemed not to take, and a second MENU in
 # those 2 s opened the menu again (1.1.0-rc.8, where MENU then X over PICO-8
 # took two tries; tools/pico8-quit-check.py).
+#
+# Each signal goes to the port only while it is this shell's own child
+# still (port_ours): what it left running once it has been taken in is
+# run_port's to end (port_strays), and the process of the later signals is
+# ended there (port_ender_off). One end at a time has one such process.
 port_end() {
 	local procs comm=
-	[ -n "$PORT_PID" ] || return
+	port_ours port || return
 	procs=$(port_procs)
 	if [ -z "$procs" ]; then
 		read -r comm < "/proc/$PORT_PID/comm" 2> /dev/null
@@ -442,23 +544,18 @@ port_end() {
 	fi
 	[ -n "$procs" ] && kill -TERM $procs 2> /dev/null
 	kill -CONT -"$PORT_PID" 2> /dev/null
-	( sleep 2; kill -TERM -"$PORT_PID" 2> /dev/null; kill -CONT -"$PORT_PID" 2> /dev/null
+	[ -z "$PORT_ENDER" ] || return
+	( sleep 2
+	  port_ours port || exit 0
+	  kill -TERM -"$PORT_PID" 2> /dev/null; kill -CONT -"$PORT_PID" 2> /dev/null
 	  sleep 2
-	  if kill -0 -"$PORT_PID" 2> /dev/null; then
-		echo "port: still there 4 s after TERM, killing it; the kernel's last lines:" >> "$LOG"
-		dmesg | tail -n 20 >> "$LOG" 2> /dev/null
-	  fi
-	  kill -KILL -"$PORT_PID" 2> /dev/null
+	  port_ours port || exit 0
+	  echo "port: still there 4 s after TERM, killing it; the kernel's last lines:" >> "$LOG"
+	  dmesg | tail -n 20 >> "$LOG" 2> /dev/null
+	  port_ours port && kill -KILL -"$PORT_PID" 2> /dev/null
 	  sleep 1
-	  if kill -0 -"$PORT_PID" 2> /dev/null; then
-		echo "port: a kill did not end it; what is left and where it waits:" >> "$LOG"
-		for p in /proc/[0-9]*; do
-			read -r s < "$p/stat" 2> /dev/null || continue
-			set -- ${s##*) }
-			[ "$3" = "$PORT_PID" ] || continue
-			echo "  ${p#/proc/} $(grep -m1 '^State' "$p/status" 2> /dev/null) $(cat "$p/wchan" 2> /dev/null) $(tr '\0' ' ' < "$p/cmdline" 2> /dev/null | cut -c1-80)" >> "$LOG"
-		done
-	  fi ) &
+	  port_ours port && port_left port ) &
+	PORT_ENDER=$!
 }
 # What a port left mounted once it has ended, killed before its script could
 # unmount it, or never unmounted: a runtime mounted from a file on the card
@@ -536,9 +633,12 @@ port_quit() {
 	if [ -n "$w" ] && [ -n "$PORT_PID" ]; then
 		echo "port: Display $w in the in-game menu, starting it again" >> "$LOG"
 		PORT_AGAIN=$w
+		port_ours port || return
 		kill -TERM -"$PORT_PID" 2> /dev/null
 		kill -CONT -"$PORT_PID" 2> /dev/null
-		( p=$PORT_PID; sleep 4; kill -KILL -"$p" 2> /dev/null ) &
+		port_ender_off
+		( sleep 4; port_ours port && kill -KILL -"$PORT_PID" 2> /dev/null ) &
+		PORT_ENDER=$!
 		return
 	fi
 	echo "port: Quit in the in-game menu, ending it" >> "$LOG"
@@ -586,11 +686,15 @@ pm_fix() {
 		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
 	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
 }
-run_port() {
-	local pid i rc
-	# Only a pid that is still a Diatom's: the file names the one that
-	# crashed until something starts another, and its number may be
-	# another process's by then
+# The parts of a hand-over that a port and an app share (run_port, run_app).
+# Each works on its caller's own variables (still, turn, keys, rc), which a
+# function it calls sees, as port_still does.
+#
+# Diatom stopped, for the memory and the display. Only a pid that is still a
+# Diatom's: the file names the one that crashed until something starts
+# another, and its number may be another process's by then
+resident_stop() {
+	local pid i
 	if diatom_running && read pid < /tmp/diatom.pid; then
 		kill "$pid" 2> /dev/null
 		i=0
@@ -600,6 +704,79 @@ run_port() {
 		done
 		diatom_running && kill -9 "$pid"
 	fi
+}
+# Whether the panel is one mounted turned, into `turn`. The Pixel 2's panel
+# is a 480x640 portrait one mounted turned (run_port), and the Smart Pro S's
+# a 720x1280 one, turned the same way. A landscape display is QEMU's
+# (plastron's qemu_defconfig), where nothing turns: the first mode of the
+# first connector with one says which, portrait taller than it is wide
+port_turn() {
+	local m mw mh
+	if [ "$HAS_PORT_TURN" = 1 ]; then
+		for m in /sys/class/drm/card*-*/modes; do
+			read -r m < "$m" 2> /dev/null && [ -n "$m" ] && break
+		done
+		mw=${m%%x*} mh=${m#*x}
+		mh=${mh%%[!0-9]*}
+		case $mw$mh in
+		'' | *[!0-9]*) ;;
+		*) [ "$mh" -gt "$mw" ] && turn=270 ;;
+		esac
+	fi
+}
+# The program waited for, its status into `rc`. A USR1 (POWER) or USR2 (Quit)
+# ends the wait early, with 128 and the signal, and its trap ends the
+# program: waited for again, as it may have ended meanwhile, its status then
+# the shell's, which took it in and keeps it for this wait. Asked of /proc, a
+# port gone by the trap's end left the trap's 140 or 138 for its status (a
+# loaded runner's "port: ended, 140" for one TERMed in 0.05 s).
+port_wait() {
+	while :; do
+		PORT_WOKE=
+		wait "$PORT_PID"
+		rc=$?
+		[ -n "$PORT_WOKE" ] && [ "$rc" -gt 128 ] || break
+	done
+}
+# What the program left running in its group when it ended, a helper started
+# in the background and never stopped, goes with it; $1 names it in the log
+port_strays() {
+	local i
+	if kill -0 -"$PORT_PID" 2> /dev/null; then
+		echo "$1: ending what it left running" >> "$LOG"
+		kill -TERM -"$PORT_PID" 2> /dev/null
+		kill -CONT -"$PORT_PID" 2> /dev/null
+		i=0
+		while [ $i -lt 10 ] && kill -0 -"$PORT_PID" 2> /dev/null; do
+			sleep 0.1
+			i=$((i + 1))
+		done
+		kill -KILL -"$PORT_PID" 2> /dev/null
+	fi
+}
+# portkeys ended. Waited for: while the bar is up it holds a copy of the
+# program's display, and the launcher cannot take the display until that copy
+# is gone
+port_keys_end() {
+	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
+}
+# The display left for the launcher: the traps, the loading screen and its
+# files. No in-game menu is left up here: it is portkeys's child, and
+# portkeys, waited for before this, waits for it to end, TERM or not
+# (menu_spawn's callers in tools/portkeys.c); one whose portkeys went first,
+# killed, gets the kernel's TERM as it goes (PR_SET_PDEATHSIG, menu_spawn).
+# Nothing is ended here by the name zyperos.elf: the kernel's follower above
+# has that name too, and a killall by it after each port with the menu ended
+# the follower, so the log had no kernel lines from the session's first such
+# port on.
+port_screen_end() {
+	trap - USR1 USR2
+	[ -n "$still" ] && kill "$still" 2> /dev/null
+	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
+}
+run_port() {
+	local i rc
+	resident_stop
 	# MP4 too, for every program but one that keeps it playing (the
 	# request's fifth field, "mp4": your PICO-8, src/portmenu.h's
 	# port_keeps_mp4), as a Diatom game keeps it: it plays on, its sound in
@@ -661,7 +838,7 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= m sout= slater= disp=$4 root=
+	local keys= still= turn= sout= slater= disp=$4 root=
 	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
@@ -669,22 +846,8 @@ run_port() {
 	PORT_AGAIN=
 	trap port_power USR1
 	trap port_quit USR2
-	# The Pixel 2's panel is a 480x640 portrait one mounted turned (below),
-	# and the Smart Pro S's a 720x1280 one, turned the same way. A landscape
-	# display is QEMU's (plastron's qemu_defconfig), where nothing turns: the
-	# first mode of the first connector with one says which, portrait taller
-	# than it is wide
-	if [ "$HAS_PORT_TURN" = 1 ]; then
-		for m in /sys/class/drm/card*-*/modes; do
-			read -r m < "$m" 2> /dev/null && [ -n "$m" ] && break
-		done
-		mw=${m%%x*} mh=${m#*x}
-		mh=${mh%%[!0-9]*}
-		case $mw$mh in
-		'' | *[!0-9]*) ;;
-		*) [ "$mh" -gt "$mw" ] && turn=270 ;;
-		esac
-	fi
+	# A panel mounted turned (below): which way, into turn
+	port_turn
 	# The loading screen the launcher left (launch_port), held on the panel
 	# until the port draws, so a minute of loading is not a black panel; the
 	# same screen after a minute, saying how to leave (SPLASH_LATER, which a
@@ -808,32 +971,14 @@ run_port() {
 		  fi &&
 		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
-		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
-		# the signal, and its trap ends the port: waited for again, as the
-		# port may have ended meanwhile, its status then the shell's, which
-		# took it in and keeps it for this wait. Asked of /proc, a port gone
-		# by the trap's end left the trap's 140 or 138 for its status (a
-		# loaded runner's "port: ended, 140" for one TERMed in 0.05 s).
-		while :; do
-			PORT_WOKE=
-			wait "$PORT_PID"
-			rc=$?
-			[ -n "$PORT_WOKE" ] && [ "$rc" -gt 128 ] || break
-		done
+		# Until it ends, or a trap ends it (port_wait); and with it taken
+		# in, no later signal of an end is left to come (port_ours)
+		port_wait
+		port_ender_off
 		echo "port: ended, $rc" >> "$LOG"
 		# What the script left running in its group when it ended, a helper
 		# started in the background and never stopped, goes with it
-		if kill -0 -"$PORT_PID" 2> /dev/null; then
-			echo "port: ending what it left running" >> "$LOG"
-			kill -TERM -"$PORT_PID" 2> /dev/null
-			kill -CONT -"$PORT_PID" 2> /dev/null
-			i=0
-			while [ $i -lt 10 ] && kill -0 -"$PORT_PID" 2> /dev/null; do
-				sleep 0.1
-				i=$((i + 1))
-			done
-			kill -KILL -"$PORT_PID" 2> /dev/null
-		fi
+		port_strays port
 		[ -n "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ] || break
 		disp=$PORT_AGAIN
 		PORT_AGAIN=
@@ -847,7 +992,7 @@ run_port() {
 	PORT_PID=
 	# Waited for: while the bar is up it holds a copy of the port's display,
 	# and the launcher cannot take the display until that copy is gone
-	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
+	port_keys_end
 	# The follower ends, its queue written for the launcher that comes next
 	# (a stopped one goes on to take the TERM), and is waited for, 2 s at
 	# most
@@ -862,21 +1007,680 @@ run_port() {
 		kill -KILL "$follow" 2> /dev/null
 		wait "$follow" 2> /dev/null
 	fi
-	# No in-game menu is left up here: it is portkeys's child, and portkeys,
-	# waited for above, waits for it to end, TERM or not (menu_spawn's
-	# callers in tools/portkeys.c); one whose portkeys went first, killed,
-	# gets the kernel's TERM as it goes (PR_SET_PDEATHSIG, menu_spawn).
-	# Nothing is ended here by the name zyperos.elf: the kernel's follower
-	# above has that name too, and a killall by it after each port with the
-	# menu ended the follower, so the log had no kernel lines from the
-	# session's first such port on.
-	trap - USR1 USR2
-	[ -n "$still" ] && kill "$still" 2> /dev/null
-	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
+	port_screen_end
 	# A helper left behind would keep the buttons typing keys under the
 	# shelf: gptokeyb
 	killall -9 gptokeyb gptokeyb2 2> /dev/null
 	# and a runtime or a folder it left mounted would keep the card in use
+	port_unmount
+}
+
+# An app from the Apps shelf (docs/apps.md). The launcher names its id in
+# APP_REQUEST and exits (launch_app in src/launch_screen.c), as it names a
+# port's script, and the app runs here the way a port does, with the display,
+# the sound and the memory to itself. What differs is who it is: a port is
+# the player's own program and runs as root on the whole card; an app is a
+# stranger's, and starts through the system's zyapp and zyrun (tools/zyapp.c,
+# tools/zyrun.c), which mount its pack and build the box it runs in. Both are
+# in the system image, where no card can change them; an image from before
+# them starts no app, and the log says so. No bash anywhere in it: an app is
+# a program, not a script.
+#
+# The request is one line, a tab between its fields: the id, then the Display
+# word, as a port's request has it.
+APP_REQUEST=/tmp/zyperos_app
+ZYRUN=/usr/lib/zyperos/zyrun
+ZYAPP=/usr/lib/zyperos/zyapp
+APPS_PATH=$SDCARD/Apps
+# The app store's engine (store/store.h), in the system image where it has
+# one. It is asked before every start whether the store stopped this build
+# (docs/apps.md, "Leaving"), and it is told which app runs: the id in
+# APP_RUNNING from before the question until the app has ended, so that an
+# update never takes the pack from under a running app.
+ZYSTORE=/usr/lib/zyperos/zystore
+APP_RUNNING=/tmp/zyperos_app_running
+# What the in-game menu over an app reads: its manifest, for its name and
+# its All Controls (zyapp extract, before each start; src/appdoc.h)
+APP_MENU_DIR=/tmp/zyperos_app.d
+# What the player set, as the launcher wrote it when it handed the app over
+# (src/appenv.h): zyapp makes the app's environment of it (--env), holding
+# each line to a rule of its own. It stays until the app has ended for good,
+# so a start again in between has the same words.
+APP_ENV=/tmp/zyperos_app_env
+# The equalizer over an app's sound, as over a port's (run_port, eq-port.sh):
+# the app's ALSA PCMs and the hook that loads them. Kept in /run and not in
+# /tmp as a port's are, since zyapp covers /tmp in its own namespace before
+# it starts the box; zyrun puts both in the box where the hook names the
+# PCMs, the path a port's have (--eq).
+APP_EQ_CONF=/run/zyperos/app_eq.conf
+APP_EQ_HOOK=/run/zyperos/app_eq.hook
+APP_EQ_IN_BOX=/tmp/zyperos_port_eq.hook
+# An app's pipe to portkeys, in a folder made new for each run: portkeys
+# reads it (--rumble), and zyapp hands the folder on to every app's box
+# (src/zyrun.h, "The motor"). Two words go over it. The motor: an app's box
+# gives it the pad to read and never to write, and a motor is run by a write
+# to the pad, so portkeys runs it, outside the box (tools/pkrumble.h), for
+# an app that asked for it and was allowed it; zyapp, which knows that, says
+# so in a file beside the pipe at each start. And "the pause is taken", so
+# that MENU over an app does not wait longer than the app needs.
+APP_RUMBLE=/run/zyperos/app_rumble
+# The same for the LEDs: an app with the lights permission writes its signs
+# into a pipe, portkeys reads them and gives the system's LED program one a
+# second at the most (--lights; tools/pkrumble.h, "An app's LEDs")
+APP_LIGHTS=/run/zyperos/app_lights
+# cardslot's state file, on a handheld with a second card slot: zyapp keeps
+# the second card in the box of an app with the card permission by it
+# (--card2; tools/zyapp.c)
+APP_CARD2=/run/cardslot/state
+# Whether this system holds an app's box (src/zyrun.h, "Whether a box can be
+# made here"). HAS_APPS, device.sh's, says what was known when the image was
+# built: it carries zyrun and zyapp, and the handheld has portkeys. Whether
+# the kernel that runs can hold a box, only that kernel says (zyrun --probe:
+# nothing mounted, nothing left behind), and this is the one place that
+# decides whether the handheld runs apps: APPS_CAN, which a request to start
+# one goes by, with APPS_WHY for the log where it is no.
+#
+# A start pays nothing for it: no program runs before the launcher. The
+# kernel is asked when the first app is started, and its answer is kept for
+# this system, in the system's own folder on the card, which no app can
+# write: the kernel's own line and the image's version line beside it, both
+# read with the shell's own words. A start reads that file and asks nobody.
+# Two lines of device.sh come before that answer, read at each start: the
+# level this handheld's apps need of its kernel, handed to zyrun as it is
+# written, and the first app that was started on it (apps_open).
+# With no answer for this system yet (a first start, or a system that
+# changed), the launcher shows what the image says, and the first request to
+# start an app asks; a no then hides Apps from the launcher that comes back.
+# The kept answer decides what the launcher shows and whether a start is
+# tried, and nothing more: zyapp asks the kernel's level at every start and
+# zyrun makes the box or ends, so a yes that somebody wrote into the file
+# starts nothing on a kernel that holds no box or states too little.
+#
+# The launcher asks the system's file what the system has (the "has" line
+# of /etc/zyperos/system, src/profile.c's plat_system_has): the image's own
+# words for what it carries. Where the answer here is no and that line
+# names apps or the store, the launcher is given the file as this start
+# writes it, the same but for those two words (ZYPEROS_SYSTEM_FILE), so it
+# has no store and no Apps in MENU > Storage, on a card full of apps too.
+# In their place that line gets one word, apps-closed: the launcher still
+# has Apps on the home, and behind it one page that says apps are not ready
+# on this handheld yet (src/apps_screen.h's apps_closed). The word opens
+# nothing. A system older than its ZyperOS folder does not get it: there the
+# answer is System Update, not a wait. Written with the shell's own words:
+# no program is started for it. A zyrun from before the probe does not know the option
+# and says so with its usage (125): no apps, as before it.
+SYSTEM_FILE=/etc/zyperos/system
+SYSTEM_NOW=/tmp/zyperos_system
+APPS_KERNEL_LINE=/proc/version
+APPS_KEPT=$USERDATA_PATH/apps-box
+APPS_KEY=
+APPS_VERSION=
+# 1 yes, 0 no, "ask": not known for this system yet
+APPS_CAN=0
+APPS_WHY="this handheld's system starts no apps"
+# A Remove App that the power cut short: the app's folder was moved out of
+# every list first, to Apps/.gone-<id> (src/appshelf.h's APPS_GONE), and
+# what is left of it there goes when the next app is started. A folder
+# alone, never a link; and nothing else in Apps is looked at.
+apps_gone() {
+	local d
+	for d in /mnt/SDCARD/Apps/.gone-*; do
+		[ -d "$d" ] && [ ! -L "$d" ] || continue
+		rm -rf "$d" && echo "apps: finished a removal that was cut short: ${d##*/.gone-}" >> "$LOG"
+	done
+}
+# Whether this handheld may start apps at all, by its device.sh and the
+# system's version: APPS_WHY where not. No program.
+#
+# A level its apps need of a kernel must be named: with none, or with
+# something that is no level, nobody could say what its kernel lacks. And an
+# app must have been started on it once, by hand (APPS_TRIED). Until then a
+# release has no Apps there, and a test build can, which is how the first one
+# gets started. A test build is what the launcher calls one, by the version
+# alone (src/reportlink.c's report_test_build): a release candidate, rc.N, or
+# a test card's build, test.N at its end. The kernel's level holds in a test
+# build as in any other.
+#
+# A test card's build has Apps and the store: it goes to the people who test
+# that. A release candidate goes to everybody on the Test channel, so there
+# Apps opens only with Limit Test on the card (tools/limit-test/), which a
+# tester puts there by hand. The store does not open, and the apps named here
+# are the only ones that start (APPS_FIRST_ONLY, run_app): a folder's name and
+# a pack's own words are anybody's to write, so each is known by the SHA-256
+# of the one pack the testers are given. With no sum here nothing opens.
+# No more than APPS_FIRST_MOST bytes are read (all three are smaller): this
+# is asked before the launcher's first frame, and a huge file in a pack's
+# place would hold it back.
+APPS_FIRST_PACKS="limit-test=91efd615155665d22cd8f27f1dcd4e8ad994c1a50fef2929843eda7839d65d2b books=4bf15a18448914c8f851a48865483c5f25ce49101e866ee7265d2765f0072838 files=7ccbe6057884e7cc9fc98cae215b6d418f926179a710c28dfe33e7e863f98627"
+APPS_FIRST_MOST=16777216
+APPS_FIRST_ONLY=
+# apps_first ID   whether the card's pack of that app is the one named above
+apps_first() {
+	local pack=$APPS_PATH/$1/app.zyper p want= sum
+	for p in $APPS_FIRST_PACKS; do
+		[ "${p%%=*}" != "$1" ] || want=${p#*=}
+	done
+	[ "${#want}" = 64 ] && [ ! -L "$APPS_PATH/$1" ] && [ ! -L "$pack" ] && [ -f "$pack" ] || return 1
+	sum=$(head -c "$APPS_FIRST_MOST" "$pack" 2>> "$LOG" | sha256sum) || return 1
+	[ "${sum%% *}" = "$want" ]
+}
+apps_open() {
+	local pre=
+	APPS_FIRST_ONLY=
+	case $APPS_KERNEL in
+	[1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9]) ;;
+	*)
+		APPS_WHY="its device.sh names no level its apps need of a kernel (APPS_KERNEL)"
+		return 1 ;;
+	esac
+	case $APPS_TRIED in
+	'' | 0* | *[!0-9]*) ;;
+	*) return 0 ;;
+	esac
+	APPS_WHY="no app was started on this handheld yet (device.sh's APPS_TRIED)"
+	case $APPS_VERSION in *-*) pre=${APPS_VERSION#*-} ;; esac
+	case $pre in rc.*) ;; *) case ${pre##*-} in test.*) ;; *) return 1 ;; esac ;; esac
+	case $pre in *[0-9]) ;; *) return 1 ;; esac
+	case $pre in
+	rc.*)
+		apps_first limit-test || return 1
+		APPS_FIRST_ONLY=1
+		echo "apps: open here for Limit Test, which is on the card; no app was started on this handheld yet" >> "$LOG"
+		return 0 ;;
+	esac
+	echo "apps: open here because this is a test build; no app was started on this handheld yet" >> "$LOG"
+	return 0
+}
+# The system an answer is for, into APPS_KEY: the running kernel's own line,
+# the image's version line and the level asked of the kernel. The version
+# alone into APPS_VERSION. No program.
+apps_key() {
+	local k= v= line
+	IFS= read -r k < "$APPS_KERNEL_LINE" 2> /dev/null
+	if [ -f "$SYSTEM_FILE" ]; then
+		while IFS= read -r line || [ -n "$line" ]; do
+			case $line in "version "*) v=$line; break ;; esac
+		done < "$SYSTEM_FILE"
+	fi
+	APPS_VERSION=${v#version }
+	APPS_KEY=
+	[ -n "$k" ] && [ -n "$v" ] && APPS_KEY="$k|$v|$APPS_KERNEL"
+}
+# The kept answer, where it is this system's: APPS_KEPT_SAYS is "yes" or
+# "no <why>". False with none, another system's, or a file that is neither.
+apps_kept() {
+	local key= says=
+	APPS_KEPT_SAYS=
+	[ -n "$APPS_KEY" ] && [ -f "$APPS_KEPT" ] || return 1
+	{ IFS= read -r key; IFS= read -r says; } < "$APPS_KEPT" 2> /dev/null
+	[ "$key" = "$APPS_KEY" ] || return 1
+	case $says in yes | "no "?*) APPS_KEPT_SAYS=$says; return 0 ;; esac
+	return 1
+}
+apps_keep() {
+	[ -n "$APPS_KEY" ] || return 0
+	printf '%s\n%s\n' "$APPS_KEY" "$1" > "$APPS_KEPT.new" 2>> "$LOG" && mv -f "$APPS_KEPT.new" "$APPS_KEPT" 2>> "$LOG"
+}
+# The kernel asked, and its answer kept. Run when the first app is started
+# on a system with no answer yet, never at a start of the handheld.
+apps_probe() {
+	local said rc
+	said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)
+	rc=$?
+	if [ "$rc" = 0 ]; then
+		APPS_CAN=1
+		echo "apps: this system holds an app's box" >> "$LOG"
+		apps_keep yes
+		return 0
+	fi
+	# Its one line; an older zyrun's usage is several
+	said=${said%%"
+"*}
+	APPS_CAN=0
+	APPS_WHY="this system holds no box (zyrun --probe: $rc): ${said:-it said nothing}"
+	echo "apps: none: $APPS_WHY" >> "$LOG"
+	# A no of this start alone is not kept (src/zyrun.h, zyrun_lack_passes:
+	# 16 and 20), nor one from a zyrun that was killed: the next start asks
+	# again
+	case $rc in
+	16 | 20 | 12[89] | 1[3-9][0-9] | 2[0-9][0-9]) ;;
+	*) apps_keep "no $APPS_WHY" ;;
+	esac
+	# The launcher that comes back has no apps, and says so
+	apps_hide closed
+	return 1
+}
+apps_ask() {
+	local closed=closed
+	# A start after USB Drive has the last start's word in its environment
+	unset ZYPEROS_SYSTEM_FILE
+	if [ "$HAS_APPS" = 1 ]; then
+		if [ -x "$ZYRUN" ] && [ -x "$ZYAPP" ]; then
+			apps_key
+			if apps_open; then
+				[ -z "$APPS_FIRST_ONLY" ] || apps_hide first
+				if ! apps_kept; then
+					APPS_CAN=ask
+					return 0
+				fi
+				if [ "$APPS_KEPT_SAYS" = yes ]; then
+					APPS_CAN=1
+					return 0
+				fi
+				APPS_WHY=${APPS_KEPT_SAYS#no }
+			fi
+		else
+			closed=
+			APPS_WHY="this system has no $ZYRUN or no $ZYAPP (a system older than its ZyperOS folder; System Update brings them)"
+		fi
+		echo "apps: none on this start: $APPS_WHY" >> "$LOG"
+	fi
+	apps_hide "$closed"
+}
+# The system file with no apps and no store in its "has" line, for the
+# launcher (ZYPEROS_SYSTEM_FILE), where the image's own names either; given
+# "closed", with the word apps-closed first in that line: a launcher that
+# reads a long line in part never has the word cut down to "apps". Given
+# "first", without the store and with the word apps-first in its place: Apps
+# is open for the packs of its first test alone, and the launcher asks no
+# pack for its name and picture, which mounts it (src/apps_screen.c)
+apps_hide() {
+	local line text= changed= hidden=
+	[ -f "$SYSTEM_FILE" ] || return 0
+	while IFS= read -r line || [ -n "$line" ]; do
+		case $line in
+		has | "has "*)
+			line="$line "
+			[ "$1" = first ] || case $line in *" apps "*) line="${line%%" apps "*} ${line#*" apps "}"; changed=1 hidden=1 ;; esac
+			case $line in *" store "*) line="${line%%" store "*} ${line#*" store "}"; changed=1 hidden=1 ;; esac
+			[ "$1" != closed ] || { line="has apps-closed ${line#has }"; changed=1; }
+			[ "$1" != first ] || { line="has apps-first ${line#has }"; changed=1 hidden=1; }
+			line=${line% }
+			;;
+		esac
+		text="$text$line
+"
+	done < "$SYSTEM_FILE"
+	[ -n "$changed" ] || return 0
+	if printf '%s' "$text" > "$SYSTEM_NOW" 2>> "$LOG"; then
+		export ZYPEROS_SYSTEM_FILE=$SYSTEM_NOW
+	elif [ -n "$hidden" ]; then
+		# No file of this start's, and the image's own says apps: the
+		# launcher is given none, and offers nothing a "has" line names
+		echo "apps: couldn't write $SYSTEM_NOW; the launcher reads no system file on this start" >> "$LOG"
+		export ZYPEROS_SYSTEM_FILE=/dev/null
+	fi
+}
+
+# The folder picker (the SDK's zy_pick_folder, sdk/src/internal.h's
+# ZY__PICK_STATUS and ZY__PICK_FILE): an app that wants the player to choose
+# a folder leaves this file in its own folder and ends with this status. The
+# launcher is then started for the list alone (--pick-folder,
+# src/pickfolder.h), and the app again after it.
+APP_PICK=86
+APP_PICK_FILE=.zy-pick
+# The picker is the player's, and never an app's way to stay. An app the
+# player ended (Quit in the in-game menu, MENU+START held, POWER, a quit
+# from outside: app_end, whoever asked) is never shown it, whatever status
+# it ends with, so no app answers Quit with a request and comes back. The
+# app is started again only after an answer of the player's in the list (A
+# or B: the launcher's status 0 or 1, src/pickfolder.h); a list that was
+# not shown, POWER in it, or its end by a signal ends the run. The player's
+# B is a no: an app that asks again in the same run after it is ended, and
+# the shelf comes back. And one run shows the list APP_PICKS_MOST times at
+# the most, which is as many folders as an app's folders file holds. None
+# of this is asked of the pad: what an app does in its box proves nothing
+# of the player, and the list is the system's own screen, shown once the
+# app has ended.
+APP_PICKS_MOST=4
+# Set by app_end: the app's end was asked for
+APP_ENDED=
+# The launcher's process while it shows the list, for app_end to end too
+APP_PICKER=
+# Ended: TERM to its whole group, and CONT for one portkeys has stopped under
+# its in-game menu. An app is one program that is told how to quit
+# (docs/apps.md: it gets a moment to save, and quits within 2 s), so there
+# is no script to let run on as port_end lets a port's: whatever is left 2 s
+# after the TERM is killed, and said in the log as a port's is.
+#
+# The kill is one signal to the app's group, and it ends every process of
+# an app, however many it made and whatever each does with TERM: none can
+# leave the group (its box refuses setsid and setpgid), the kernel ends a
+# fork that the kill meets, and no process can answer a kill. As a port's,
+# each signal goes only while the app is this shell's own child still
+# (port_ours), and the process that sends the kill is ended once the app
+# has been taken in (port_ender_off, in run_app).
+app_end() {
+	APP_ENDED=1
+	[ -n "$APP_PICKER" ] && kill -TERM "$APP_PICKER" 2> /dev/null
+	port_ours app || return
+	kill -TERM -"$PORT_PID" 2> /dev/null
+	kill -CONT -"$PORT_PID" 2> /dev/null
+	[ -z "$PORT_ENDER" ] || return
+	( sleep 2
+	  port_ours app || exit 0
+	  echo "app: still there 2 s after TERM, killing it; the kernel's last lines:" >> "$LOG"
+	  dmesg | tail -n 20 >> "$LOG" 2> /dev/null
+	  app_group_kill "$PORT_PID"
+	  port_ours app && kill -KILL -"$PORT_PID" 2> /dev/null
+	  sleep 1
+	  port_ours app && port_left app ) &
+	PORT_ENDER=$!
+}
+# POWER or the battery run flat over an app, and Quit in its in-game menu:
+# portkeys's USR1 and USR2, as over a port (port_power, port_quit)
+app_power() {
+	PORT_WOKE=1
+	echo "app: powering off (POWER or the battery), ending it" >> "$LOG"
+	: > /tmp/zyperos_poweroff
+	app_end
+}
+app_quit() {
+	PORT_WOKE=1
+	echo "app: Quit in the in-game menu, ending it" >> "$LOG"
+	app_end
+}
+# Every process in a box, by what only a box has: the pack's manifest at
+# /app of its own root. One app runs at a time, so each is that app's. A
+# process the app made the leader of another group is one of them, and the
+# group's signals above never reach it.
+app_procs() {
+	local p
+	for p in /proc/[0-9]*; do
+		[ -e "$p/root/app/zyper.manifest" ] && echo "${p#/proc/}"
+	done
+}
+# A program of the launcher's own ended by its name and waited for, 3 s at
+# the most, then killed: $1 is the name. Nothing where none runs.
+gone() {
+	local i=0
+	pidof "$1" > /dev/null 2>&1 || return 0
+	killall -TERM "$1" 2> /dev/null
+	while [ $i -lt 30 ] && pidof "$1" > /dev/null 2>&1; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	pidof "$1" > /dev/null 2>&1 && killall -KILL "$1" 2> /dev/null
+	return 0
+}
+# An app's own group of processes (the kernel's pids controller: src/zyrun.h,
+# "How many processes"), which zyapp makes at each start under this folder
+# where the kernel has the controller: the group of the app whose process
+# is $1. The system's start mounts cgroup2; nothing here mounts it, and
+# nothing of a game or a port is ever written there.
+APP_TASKS=/sys/fs/cgroup/zyperos-apps
+# Every process of that group killed by the kernel's own file for it, where
+# the kernel has one (cgroup.kill, Linux 5.14). It reaches the group's
+# processes whoever has the app's number by then, so it is written beside
+# the signals an app is ended by on every kernel, never in their place: an
+# older kernel has no such file, and the signals are the end there.
+app_group_kill() {
+	[ -f "$APP_TASKS/app.$1/cgroup.kill" ] || return 0
+	echo 1 > "$APP_TASKS/app.$1/cgroup.kill" 2>> "$LOG"
+}
+# Every System V shared memory segment, semaphore set and message queue in
+# the system removed (zyapp sweep, tools/zyapp.c); $1 says when, for the
+# log. The system's own programs make them only for the sound's mix, and
+# none of them plays where this is called: before an app's start, and after
+# its end.
+app_sweep() {
+	"$ZYAPP" sweep "$1" >> "$LOG" 2>&1 ||
+		echo "app: zyapp sweep ended $? $1; what there is of System V memory and semaphores stays" >> "$LOG"
+}
+run_app() {
+	local id=$1 disp=$2 dir=$APPS_PATH/$1 rc keys= still= turn= sout= slater= logger= out= left why picks=0 prc said_no=
+	local rumble=
+	local lights=
+	APP_ENDED=
+	APP_PICKER=
+	# A folder's name from here on: an id's letters alone. zyapp holds it to
+	# the whole rule before it opens anything (src/zypack.h)
+	case $id in '' | *[!a-z0-9-]*)
+		echo "app: \"$id\" is no app's id; nothing started" >> "$LOG"
+		return ;;
+	esac
+	if [ ! -f "$dir/app.zyper" ]; then
+		echo "app: $id not started: no $dir/app.zyper" >> "$LOG"
+		return
+	fi
+	# A release candidate before the first app here (apps_open)
+	if [ -n "$APPS_FIRST_ONLY" ] && ! apps_first "$id"; then
+		echo "app: $id not started: on this handheld a release candidate starts only the packs of its first test (APPS_FIRST_PACKS)" >> "$LOG"
+		return
+	fi
+	echo "$id" > "$APP_RUNNING"
+	# An app starts on the store's yes and on nothing else (zystore gate:
+	# status 0, which it also gives where it has no list to stop anything
+	# by). It answers from the signed list and the pack, not from anything
+	# the shelf was shown. A build the store stopped does not start (status
+	# 5, and why on its output). Nor does one whose question got no answer:
+	# a zystore that crashed, was killed for memory or took its words for
+	# wrong has not said yes, and a stopped build must not start because the
+	# question could not be asked. A system image from before the store has
+	# no zystore and starts apps as it did. Nothing of the app has run by
+	# then, so there is nothing of it to clear away.
+	if [ -x "$ZYSTORE" ]; then
+		why=$("$ZYSTORE" gate "$id" --card "$SDCARD" 2>> "$LOG")
+		rc=$?
+		if [ "$rc" != 0 ]; then
+			if [ "$rc" = 5 ]; then
+				echo "app: $id not started: the store stopped this version: $why" >> "$LOG"
+			else
+				echo "app: $id not started: zystore gate ended $rc, which is no yes (its own line above says why, where it had one)" >> "$LOG"
+			fi
+			rm -f "$APP_RUNNING"
+			return
+		fi
+	fi
+	resident_stop
+	# MP4 too, as for a port: the app has the sound. And Sync, which the
+	# launcher stops as it ends and one that crashed leaves: its page is on
+	# the handheld's own address with no login, where an app with the
+	# internet permission would reach it. Both waited for, as Diatom is:
+	# no program of the system's is in the sound's mix, and none listens
+	# for the launcher alone, by the time the app starts.
+	gone mp4d
+	gone syncthing
+	# No System V shared memory or semaphore from before the app: the
+	# sound's mix is made of them (alsa-lib's dmix), they are the whole
+	# system's, and an app that joined one a program of the system's made
+	# would share with that program whatever either writes there. Nothing
+	# of the system's is in the mix now. And none after it (below): what an
+	# app made, held or changed is gone before the folder picker, the
+	# launcher or a game opens the sound again.
+	app_sweep "before $id"
+	echo "app: $id" >> "$LOG"
+	trap app_power USR1
+	trap app_quit USR2
+	port_turn
+	# The loading screen, where the launcher left one (launch_app), held
+	# until the app draws
+	port_still
+	# Its manifest out of the pack for the in-game menu, which runs outside
+	# the box and has no pack mounted. One that cannot be read is no menu's
+	# words; whether the app starts is zyapp start's to say, below
+	rm -rf "$APP_MENU_DIR"
+	mkdir -p "$APP_MENU_DIR" && "$ZYAPP" extract "$dir/app.zyper" "$APP_MENU_DIR" >> "$LOG" 2>&1
+	# The equalizer over its sound, where a port has it: the launcher's
+	# bands are there and the system has the plugin (run_port says why it is
+	# on for every program). Into the mix (EQ_SLAVE): no app is given the USB
+	# DAC's chain, which run_port opens for your PICO-8 alone
+	local eq=
+	if [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
+	   sh "$ZYPEROS_DIR/eq-port.sh" --on; then
+		if sh "$ZYPEROS_DIR/eq-port.sh" "$EQ_SLAVE" > "$APP_EQ_CONF" &&
+		   sh "$ZYPEROS_DIR/eq-port.sh" --after "${APP_EQ_IN_BOX%.hook}.conf" > "$APP_EQ_HOOK"; then
+			eq=1
+			echo "app: the equalizer over its sound (into $EQ_SLAVE)" >> "$LOG"
+		fi
+	fi
+	# The motor's pipe, where portkeys is there to read it: made before
+	# either is started, so neither waits for the other. With none (a
+	# handheld with no portkeys, a /run that takes no pipe) the app has no
+	# motor, and starts all the same
+	rm -rf "$APP_RUMBLE"
+	if [ "$HAS_PORTKEYS" = 1 ] && [ -x "$ZYPEROS_DIR/portkeys" ]; then
+		if mkdir -p "$APP_RUMBLE" 2>> "$LOG" && mkfifo "$APP_RUMBLE/ask" 2>> "$LOG"; then
+			rumble=$APP_RUMBLE/ask
+		else
+			echo "app: no pipe for the motor in $APP_RUMBLE; $id has no motor" >> "$LOG"
+			rm -rf "$APP_RUMBLE"
+		fi
+	fi
+	# The LEDs' pipe, the same way: with none the app gives no sign
+	rm -rf "$APP_LIGHTS"
+	if [ "$HAS_PORTKEYS" = 1 ] && [ -x "$ZYPEROS_DIR/portkeys" ]; then
+		if mkdir -p "$APP_LIGHTS" 2>> "$LOG" && mkfifo "$APP_LIGHTS/ask" 2>> "$LOG"; then
+			lights=$APP_LIGHTS/ask
+		else
+			echo "app: no pipe for the LEDs in $APP_LIGHTS; $id gives them no sign" >> "$LOG"
+			rm -rf "$APP_LIGHTS"
+		fi
+	fi
+	# zyapp's words: the app, the level it asks of the kernel once more,
+	# then what this start has for it
+	set -- start "$APPS_PATH" "$id" "$SDCARD" --kernel "$APPS_KERNEL" --picker
+	[ -n "$rumble" ] && set -- "$@" --rumble "$APP_RUMBLE"
+	[ -n "$lights" ] && set -- "$@" --lights "$APP_LIGHTS"
+	# The certificates the system trusts: zyapp hands the file on to the box
+	# only for an app that has the internet
+	[ -s "$ZYPEROS_DIR/cacert.pem" ] && set -- "$@" --ca "$ZYPEROS_DIR/cacert.pem"
+	[ -f "$APP_ENV" ] && set -- "$@" --env "$APP_ENV"
+	[ -n "$eq" ] && set -- "$@" --eq "${ZYPEROS_EQ_FILE:-/run/zyperos/eq}" "$APP_EQ_CONF" "$APP_EQ_HOOK"
+	[ -f "$APP_CARD2" ] && set -- "$@" --card2 "$APP_CARD2"
+	# The frame buffer's node, where this handheld's SDL asks it for the
+	# screen's size (APP_FB, device.sh's)
+	[ "$APP_FB" = 1 ] && set -- "$@" --fb
+	# Started, and started again for as long as it asks for the folder picker
+	while :; do
+		# The volume and brightness keys, POWER and the in-game menu, as over
+		# a port (tools/portkeys.c), and --app: the app is told of a pause
+		# before it is stopped for the menu or the lock, Auto Off counts
+		# over it unless it asks to be kept awake, and the motor is run for
+		# it from the pipe (--rumble). The menu's tag is the Apps shelf's,
+		# and its game the app's folder
+		keys=
+		if [ "$HAS_PORTKEYS" = 1 ] && [ -x "$ZYPEROS_DIR/portkeys" ]; then
+			"$ZYPEROS_DIR/portkeys" --app ${rumble:+--rumble "$rumble"} ${lights:+--lights "$lights"} \
+				--menu "$ZYPEROS_DIR/zyperos.elf" APPS "$dir" \
+				"$USERDATA_PATH/zyperos.db" \
+				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" &
+			keys=$!
+		fi
+		# Its output into its own log.txt, which Download logs carries, and
+		# the start of it into this log (zyapp log, which holds both to a
+		# size: an app can write without end). Through a pipe with a name, so
+		# the app's process stays this shell's own child, with its pid
+		echo "app: $id, $(date '+%Y-%m-%d %H:%M:%S')" >> "$dir/log.txt"
+		# Each line it passes on is marked with the app's id, so no line of
+		# an app's reads as the system's own. With no pipe the app has no
+		# log: its output is never written into this one by the app's own
+		# hand, which could fill it and read it back.
+		out=/tmp/zyperos_app_out
+		logger=
+		rm -f "$out"
+		if mkfifo "$out" 2>> "$LOG"; then
+			"$ZYAPP" log "$dir/log.txt" "$id" < "$out" >> "$LOG" 2>&1 &
+			logger=$!
+		else
+			echo "app: no pipe for its output at $out; $id runs with no log" >> "$LOG"
+			out=/dev/null
+		fi
+		# As a port: a session of its own, the panel's turn and SDL's 2D
+		# renderer on GLES2 (run_port says why), the Display word, and the
+		# equalizer's hook after alsa.conf where it has one. zyapp becomes
+		# zyrun and zyrun the app, the same process: PORT_PID is the app, and
+		# its group the app and what it started.
+		( if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
+		  if [ -n "$eq" ]; then
+			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$APP_EQ_IN_BOX
+		  fi &&
+		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 \
+			exec setsid "$ZYAPP" "$@" ) >> "$out" 2>&1 &
+		PORT_PID=$!
+		port_wait
+		port_ender_off
+		echo "app: ended, $rc" >> "$LOG"
+		[ "$rc" = 125 ] && echo "app: $id did not start; zyapp's or zyrun's line says why" >> "$LOG"
+		# What it left running: its process group asked to end and then
+		# killed, and then the kernel's own kill of its group of processes
+		# where there is one, for whatever is in it still
+		port_strays app
+		app_group_kill "$PORT_PID"
+		# And what left its group (app_procs): nothing of an app outlives it
+		left=$(app_procs)
+		if [ -n "$left" ]; then
+			echo "app: ending what it left outside its group:" $left >> "$LOG"
+			kill -KILL $left 2> /dev/null
+		fi
+		PORT_PID=
+		# Nor what it made of the system's shared memory and semaphores:
+		# gone after every end of it, however it ended, before the folder
+		# picker, the launcher or a game opens the sound; and its group of
+		# processes, empty by now
+		app_sweep "after $id"
+		# Its log's writer: the pipe has no writer left, so it has ended or
+		# ends now with what was still in the pipe (TERM)
+		if [ -n "$logger" ]; then
+			kill "$logger" 2> /dev/null
+			wait "$logger" 2> /dev/null
+		fi
+		port_keys_end
+		# The folder picker: its status, and the file that says the status is
+		# a request and not the app's own end. Never for an app whose end
+		# was asked for, never over a power-off, and by the rules above
+		# APP_PICKS_MOST. The launcher for the list alone, with the keys and the
+		# display to itself, portkeys having ended; waited for as the app
+		# is, so that a quit or POWER from outside ends it too (app_end)
+		[ "$rc" = "$APP_PICK" ] && [ -f "$dir/data/$APP_PICK_FILE" ] || break
+		rm -f "$dir/data/$APP_PICK_FILE"
+		if [ -n "$APP_ENDED" ] || [ -e /tmp/zyperos_poweroff ]; then
+			echo "app: $id asks for the folder picker as it is ended; it is ended" >> "$LOG"
+			break
+		fi
+		if [ "$picks" -ge "$APP_PICKS_MOST" ]; then
+			echo "app: $id asks for the folder picker a time more than the $APP_PICKS_MOST of one run; ended" >> "$LOG"
+			break
+		fi
+		if [ -n "$said_no" ]; then
+			echo "app: $id asks for the folder picker again after the player's B in it; ended" >> "$LOG"
+			break
+		fi
+		picks=$((picks + 1))
+		echo "app: $id asks for the folder picker" >> "$LOG"
+		[ -n "$still" ] && kill "$still" 2> /dev/null
+		still=
+		"$ZYPEROS_DIR/zyperos.elf" --pick-folder "$SDCARD" "$dir" >> "$LOG" 2>&1 &
+		APP_PICKER=$!
+		while :; do
+			PORT_WOKE=
+			wait "$APP_PICKER"
+			prc=$?
+			[ -n "$PORT_WOKE" ] && [ "$prc" -gt 128 ] || break
+		done
+		APP_PICKER=
+		[ -e /tmp/zyperos_poweroff ] && break
+		if [ -n "$APP_ENDED" ]; then
+			echo "app: $id was ended while the folder picker was up; not started again" >> "$LOG"
+			break
+		fi
+		case $prc in
+		0) ;;
+		1) said_no=1 ;;
+		*)
+			echo "app: the folder picker ended with $prc and no answer; $id is not started again" >> "$LOG"
+			break ;;
+		esac
+		echo "app: $id again, after the folder picker" >> "$LOG"
+		port_still
+	done
+	rm -f "$dir/data/$APP_PICK_FILE"
+	port_screen_end
+	rm -rf "$APP_MENU_DIR" /tmp/zyperos_app_out "$APP_RUMBLE" "$APP_LIGHTS"
+	rm -f "$APP_RUNNING" "$APP_ENV" "$APP_EQ_CONF" "$APP_EQ_HOOK"
+	# The pack's mount went with the app's last process (zyapp mounts it in
+	# a namespace of its own); a loop device still holding a file of the
+	# card's is looked for all the same, as after a port
 	port_unmount
 }
 
@@ -1002,6 +1806,11 @@ start_failed() {
 	mv -f "$ZYPEROS_DIR/launch.sh" "$ZYPEROS_DIR/launch.sh.failed"
 }
 
+# Whether this start runs apps, from the answer kept for this system: no
+# program, and nothing of the Apps folder is read, but for the one pack a
+# release candidate looks for (apps_first)
+apps_ask
+
 # The launcher, restarted if it exits on its own; five fast failures in a row
 # and the device powers off rather than looping on a broken build.
 cd "$ZYPEROS_DIR"
@@ -1042,6 +1851,42 @@ while : ; do
 	# afresh, at once, as a start from off is
 	if [ -f /tmp/zyperos_restart ]; then
 		rm -f /tmp/zyperos_restart
+		FAILS=0
+		start_resident
+		continue
+	fi
+	if [ -f "$APP_REQUEST" ]; then
+		# The id and the Display word, a tab between them (launch_app). A
+		# request on a system that starts no app (apps_ask: the handheld
+		# has no apps, or its kernel holds no box) is said and dropped,
+		# never left for the next pass
+		TAB=$(printf '\t')
+		IFS= read -r REQ < "$APP_REQUEST"
+		rm -f "$APP_REQUEST"
+		APP=${REQ%%"$TAB"*}; DISP=
+		case $REQ in *"$TAB"*)
+			DISP=${REQ#*"$TAB"}
+			DISP=${DISP%%"$TAB"*}
+			;;
+		esac
+		# What a Remove App that was cut short left, and the kernel's
+		# answer where this system has none yet: at an app's start,
+		# never at the handheld's
+		apps_gone
+		[ "$APPS_CAN" != ask ] || apps_probe
+		if [ "$APPS_CAN" = 1 ]; then
+			run_app "$APP" "$DISP"
+			# Its play time, closed as a port's is (src/stats.h, "a
+			# program of its own"): the launcher handed the session over
+			# with the app, and this ends it, before a power-off below
+			# too, so the app is on Recents with its time however it ended
+			"$ZYPEROS_DIR/zyperos.elf" --port-played >> "$LOG" 2>&1
+		else
+			echo "app: $APP not started: $APPS_WHY" >> "$LOG"
+		fi
+		# POWER, or the battery run flat, over the app (app_power)
+		[ -f /tmp/zyperos_poweroff ] && break
+		cd "$ZYPEROS_DIR"
 		FAILS=0
 		start_resident
 		continue

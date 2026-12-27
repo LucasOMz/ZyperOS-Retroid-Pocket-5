@@ -12,6 +12,8 @@ aout_load
 aout_on_shelf
 appearance_id
 appearance_parse
+apps_closed back from a port, whether Apps has a shelf to come back to: two looks into the has line, which is in memory
+apps_tick before the start is over it only compares the look's number in memory: the store, the card and the packs' files wait for late_work_start_over() inside it
 art_begin
 art_es_media
 art_status
@@ -113,6 +115,7 @@ hw_note_gl
 i18n_lang
 i18n_set
 idle_due
+is_apps back from a port, whether it was one of Apps: a tag compared
 jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main
 klog_open
@@ -171,6 +174,7 @@ p8_take_now
 page_fonts_init
 paths_init
 phone_link_follow
+pick_folder_main the launcher started for the folder picker alone (--pick-folder): a program of its own that draws no home, and main() returns with it
 plat_backlight
 plat_cable_id
 plat_card_slots

@@ -85,6 +85,15 @@ typedef struct { const char *word; int name; } dev_light_zone;
 
 typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
 
+/* A video the board's CPU decodes for an app (sdk/include/zyper/video.h):
+ * the codec by the facts' word ("h264", "hevc"), the size, the pictures a
+ * second, and whether that is with ZY_VIDEO_LOW_DELAY, a picture out as soon
+ * as its unit is in. Measured on the handheld by tools/zyvideo-bench.c with
+ * a game's bitrate, never guessed: a line stands where 95 units in 100 are
+ * decoded, copied to a texture and drawn in three quarters of a picture's
+ * time, so the app has the rest. */
+typedef struct { const char *codec; int w, h, fps; bool low_delay; } dev_video;
+
 /* The RK3326's slow-down trip (a profile's throttle): px30.dtsi's
  * trip-point-1 and gpu-target, 85 C, the second of each zone's three trips
  * and the one its cooling map names. Every RK3326 handheld's tree includes
@@ -245,6 +254,9 @@ typedef struct device_profile {
 	 * boards of the family whose light can go dark. */
 	bool one_light;
 	dev_wifi wifi;
+	/* What it plays for an app, ended by a codec of NULL; NULL until the
+	 * handheld was measured, and zy_video_can then says no to everything */
+	const dev_video *video;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */

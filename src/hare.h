@@ -158,9 +158,10 @@ void hare_set_sgdb(hare_sgdb_fn fn);
  *
  * hare_only_mesh(true) from before hare_start until after hare_stop: the
  * server then answers these, the page's own files and the PIN, and nothing of
- * the card. Out of it none of them is there. The token is a credential, as
- * the key above is: wiped once the hook has it, never logged, never said
- * back. The hooks run on the thread that polls. */
+ * the card, whose list of part-files it leaves alone. Out of it none of them
+ * is there. The token is a credential, as the key above is: wiped once the
+ * hook has it, never logged, never said back. The hooks run on the thread
+ * that polls. */
 void hare_set_mesh(bool (*token)(const char *text, char *why, size_t n), const char *(*state)(void));
 void hare_only_mesh(bool only);
 
@@ -231,6 +232,11 @@ void hare_set_space(bool (*fn)(const char *root, long long *free, long long *tot
 void hare_set_card2(const char *slot,
                     bool (*system)(const char *folder, const char **name, const char **icon,
                                    unsigned *color));
+
+/* The installed apps' card folders (xfer.h's xfer_set_folders), each a place
+ * of the page's. Copied; hare_start makes the places, so an app that comes
+ * or goes meanwhile changes them at the next one. hare_stop forgets them. */
+void hare_set_folders(const char *const *names, int count);
 
 /* Called with a file's absolute path once an upload of it is in place, so the
  * launcher can shrink a cover. Unset, nothing is told. */

@@ -153,6 +153,36 @@ buttons (below); `--sound` plays the VM's sound on the Mac. Headless, the
 display is still there for `shot`, `dump` (what QEMU shows, even with the
 screen off) and the simulator.
 
+### On Linux
+
+`start`, `ssh`, `shot` and `stop` are written for Linux too, for a machine
+that tries an app in the VM with nobody at it (the app catalog's start
+test). It has not been run on one yet: `make check-qemu-image` holds the
+command line it gives QEMU there, and no more.
+
+```sh
+sudo apt install qemu-system-arm qemu-utils netcat-openbsd openssh-client python3
+tools/qemu-run.sh fetch
+tools/qemu-run.sh start -n try
+tools/qemu-run.sh shot -n try shot.png
+tools/qemu-run.sh stop -n try
+```
+
+- The VMs are in `$XDG_CACHE_HOME/zyperos-qemu`, `~/.cache/zyperos-qemu`
+  with none, or where `$ZYPEROS_QEMU_HOME` says.
+- The CPU is the computer's own, through KVM, on an aarch64 Linux whose
+  `/dev/kvm` you may open. Everywhere else it is QEMU's own (TCG): on
+  x86_64 always, since no hypervisor there runs an aarch64 guest, and on a
+  hosted aarch64 runner that gives no `/dev/kvm`. `start` says which, and
+  on TCG waits 900 s for ZyperOS as `--uboot` does. Expect `--uboot`'s
+  column above or slower, so a test that measures time in the VM gives TCG
+  its own limits.
+- `shot` writes its PNG with `tools/qemu/ppm-png.py`, where there is no
+  `sips`.
+- `--window`, `--sound` and `--charger` with `--uboot` are the Mac's. The
+  rest (`input`, `open`, `deploy`, `roms`, `dump`, `list`, `prune`) uses
+  nothing of the Mac's, and has not been tried on Linux either.
+
 ## The Pixel 2's parts
 
 plastron's `px2sim` (its package/px2sim) makes them in the VM under the names

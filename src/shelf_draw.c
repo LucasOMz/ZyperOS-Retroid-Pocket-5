@@ -3,6 +3,7 @@
 #include "link_screen.h"
 #include "mesh_screen.h"
 #include "shelf_draw.h"
+#include "apps_screen.h"
 #include "sync_screen.h"
 #include "card2_shelf.h"
 #include "card2io.h"
@@ -428,6 +429,13 @@ static void draw_systems(app *a)
 		 * ROM has always said it. Screenshots counts its pictures. */
 		if (shots_shelf(a, a->sys_cursor))
 			snprintf(line, sizeof line, TN(S_SHELF_SCREENSHOTS, gc), gc);
+		/* Apps counts its apps, the store's entry not one (DESIGN.md
+		 * 11.102); with that entry alone it says nothing */
+		else if (is_apps(s) && gc - apps_shelf_offers(a, a->sys_cursor) > 0)
+			snprintf(line, sizeof line, TN(S_APPS_COUNT, gc - apps_shelf_offers(a, a->sys_cursor)),
+			         gc - apps_shelf_offers(a, a->sys_cursor));
+		else if (is_apps(s))
+			line[0] = '\0';
 		else if (gc > 0)
 			snprintf(line, sizeof line, TN(S_SHELF_GAMES, gc), gc);
 		else snprintf(line, sizeof line, "%s", T(S_SHELF_NO_GAMES));
@@ -444,7 +452,8 @@ static void draw_systems(app *a)
 	uint32_t wait = home_draw(&a->home, a->r, a->home_layout, items,
 	                          a->sys.count, a->sys_cursor, line,
 	                          is_mp4(s) ? T(S_SHELF_OPEN_MP4)
-	                          : shots_shelf(a, a->sys_cursor) ? T(S_GAMES_OPEN) : T(S_SHELF_OPEN_GAMES), now,
+	                          : shots_shelf(a, a->sys_cursor) || is_apps(s) ? T(S_GAMES_OPEN)
+	                          : T(S_SHELF_OPEN_GAMES), now,
 	                          g_home_live || g_home_phase >= 0);
 	/* The sprite's next frame alone is a focus frame's, not a whole one */
 	if (g_home_live && wait != UINT32_MAX) {
@@ -585,6 +594,19 @@ void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
 	const system_cfg *system = &a->sys.systems[owner];
 
 	stats_summarize(STATS_ALL, false, (long)time(NULL));
+	/* An app (DESIGN.md 11.102): its play time, counted as a port's, and
+	 * nothing of a game's: no state, no achievements, no firmware, no
+	 * cheats. Its own line is apps_words_of's. */
+	if (is_apps(system)) {
+		long seconds;
+
+		if (stats_lookup(system->tag, g->file, &seconds, NULL)) stats_format(seconds, p->played, sizeof p->played);
+		p->achievements = p->resume = p->crashed = false;
+		p->earned = p->total = 0;
+		p->needs[0] = p->cheats[0] = p->cheats_on[0] = '\0';
+		p->valid = true;
+		return;
+	}
 	game_facts_mine(a, owner, g, p);
 	/* Firmware it cannot start without, said before A is pressed: a few
 	 * stats here, as the row stops, and none in a frame. Only a file that
@@ -1373,10 +1395,13 @@ static void draw_games(app *a)
 		int snf = 0;
 		const char *saw = NULL;
 
+		apps_words aw;
+
 		games_select(&v->row, v->cursor, v->list.count, 0, now);
 		game_page_facts(a, !games_moving(&v->row, now));
+		apps_words_of(a, owner, g, &aw);
 		g_snap_shelf.at_once = true;
-		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, !held, &si);
+		shelf_snap(a, v, g && !g->folder && !shots && !aw.is ? g : NULL, owner, !held, &si);
 		g_snap_shelf.at_once = false;
 		/* A shot (DESIGN.md 11.68): its picture where the snap goes, whole
 		 * on the screen, its card above the band until it is in */
@@ -1398,7 +1423,7 @@ static void draw_games(app *a)
 			.count = v->list.count, .cursor = v->cursor,
 			.accent = g ? a->sys.systems[owner].accent : s->accent,
 			.played = g_game_page.valid ? g_game_page.played : "",
-			.origin = shelf_origin(a, owner, g),
+			.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
 			.has_achievements = g_game_page.valid && g_game_page.achievements,
 			.cheats = g_game_page.valid ? g_game_page.cheats : "",
 			.resumable = g_game_page.valid && g_game_page.resume,
@@ -1414,7 +1439,7 @@ static void draw_games(app *a)
 			.snap_src = si.snap_src, .snap_k = si.snap_k,
 			.playing = si.snap && si.snap_k >= 1,
 			.band = g_shot_band,
-			.foot = shots ? sfoot : NULL, .nfoot = snf,
+			.foot = aw.nfoot ? aw.foot : shots ? sfoot : NULL, .nfoot = aw.nfoot ? aw.nfoot : snf,
 		};
 		/* Somebody watching a snap holds the screensaver; a still shot
 		 * does not */
@@ -1444,11 +1469,16 @@ static void draw_games(app *a)
 		int snf = 0;
 		const char *saw = NULL;
 
+		apps_words aw;
+
 		game_page_facts(a, settled);
+		apps_words_of(a, owner, g, &aw);
 		g_snap_shelf.at_once = !v->grid;
-		shelf_snap(a, v, g && !g->folder && !shots ? g : NULL, owner, v->grid ? settled : !dir_held(a), &si);
+		shelf_snap(a, v, g && !g->folder && !shots && !aw.is ? g : NULL, owner,
+		           v->grid ? settled : !dir_held(a), &si);
 		g_snap_shelf.at_once = false;
 		if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
+		if (aw.is) saw = aw.a_word;
 		if (v->grid) {
 			/* MENU > View > Grid (DESIGN.md 11.47): the shape kept for
 			 * this shelf read as it opens, what its covers measured kept
@@ -1464,12 +1494,12 @@ static void draw_games(app *a)
 				.label_of = v->ref ? allgames_label : NULL,
 				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
 				.played = g_game_page.valid ? g_game_page.played : "",
-				.origin = shelf_origin(a, owner, g),
+				.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
 				.has_achievements = g_game_page.valid && g_game_page.achievements,
 				.cheats = g_game_page.valid ? g_game_page.cheats : "",
 				.resumable = g_game_page.valid && g_game_page.resume,
 				.install = pm_is_offer(a, owner, g),
-				.needs = g_game_page.valid ? g_game_page.needs : "",
+				.needs = aw.needs ? aw.needs : g_game_page.valid ? g_game_page.needs : "", .needs_ink = aw.needs_ink,
 				.howto = splore_is_offer(a, owner, g),
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
 				.inside = v->dir[0] != '\0',
@@ -1478,7 +1508,7 @@ static void draw_games(app *a)
 				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
 				.has_snap = g && !shots && game_has_snap(a, v->cursor),
 				.start_word = T(S_GAMES_TO_LIST),
-				.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+				.a_word = grey_a_word(g, saw), .foot = aw.nfoot ? aw.foot : shots ? sfoot : NULL, .nfoot = aw.nfoot ? aw.nfoot : snf,
 				.every = in_held_every(&a->in),
 			};
 			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
@@ -1506,7 +1536,7 @@ static void draw_games(app *a)
 			.label_of = v->ref ? allgames_label : NULL,
 			.folder_icon = v->nfold ? folder_icon(a, look_folder_rgb(s->accent)) : NULL,
 			.played = g_game_page.valid ? g_game_page.played : "",
-			.origin = shelf_origin(a, owner, g),
+			.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
 			.has_achievements = g_game_page.valid && g_game_page.achievements,
 			/* the list's panel is narrow: the count, and the crash on a line
 			 * of its own in its short words */
@@ -1514,7 +1544,7 @@ static void draw_games(app *a)
 			.cheats_crashed = g_game_page.valid && g_game_page.crashed,
 			.resumable = g_game_page.valid && g_game_page.resume,
 			.install = pm_is_offer(a, owner, g),
-			.needs = g_game_page.valid ? g_game_page.needs : "",
+			.needs = aw.needs ? aw.needs : g_game_page.valid ? g_game_page.needs : "", .needs_ink = aw.needs_ink,
 				.howto = splore_is_offer(a, owner, g),
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
 			.inside = v->dir[0] != '\0',
@@ -1524,7 +1554,8 @@ static void draw_games(app *a)
 			.has_snap = g && !shots && game_has_snap(a, v->cursor),
 			.details = g_shot_band,
 			.grey_of = list_grey,
-			.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+			.a_word = grey_a_word(g, saw), .foot = aw.nfoot ? aw.foot : shots ? sfoot : NULL, .nfoot = aw.nfoot ? aw.nfoot : snf,
+			.plate = aw.is,
 			.every = in_held_every(&a->in), .peek = grid_peek,
 		};
 		/* A page or a menu over the list keeps its details up, as a press
@@ -1546,7 +1577,11 @@ static void draw_games(app *a)
 	int snf = 0;
 	const char *saw = NULL;
 
+	apps_words aw;
+
 	if (shots) shots_hints(a, v, false, sfoot, &snf, &saw);
+	apps_words_of(a, owner, g, &aw);
+	if (aw.is) saw = aw.a_word;
 	games_info info = {
 		.system = head, .title = g ? g->title : T(S_SHELF_NO_GAMES),
 		.count = v->list.count, .cursor = v->cursor,
@@ -1557,10 +1592,10 @@ static void draw_games(app *a)
 		.resumable = g_game_page.valid && g_game_page.resume,
 		/* PortMaster's entry while it is not on the card: A installs it */
 		.install = pm_is_offer(a, owner, g),
-		.needs = g_game_page.valid ? g_game_page.needs : "",
+		.needs = aw.needs ? aw.needs : g_game_page.valid ? g_game_page.needs : "", .needs_ink = aw.needs_ink,
 				.howto = splore_is_offer(a, owner, g),
 				.opens = splore_is_entry(a, owner, g) && !splore_is_offer(a, owner, g),
-		.origin = shelf_origin(a, owner, g),
+		.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
 		/* No video snap's mark on a shot, and no snap */
 		.snap_of = shots ? NULL : game_has_snap,
 		/* The heart before the name, not on Favorites (2026-11-09), and on
@@ -1570,11 +1605,11 @@ static void draw_games(app *a)
 		/* A folder of games (src/shelfdir.h): A opens it */
 		.folder = folder ? g->folder : 0,
 		.inside = v->dir[0] != '\0',
-		.a_word = grey_a_word(g, saw), .foot = shots ? sfoot : NULL, .nfoot = snf,
+		.a_word = grey_a_word(g, saw), .foot = aw.nfoot ? aw.foot : shots ? sfoot : NULL, .nfoot = aw.nfoot ? aw.nfoot : snf,
 		.grey = g && card2_shelf_grey(g),
 		.label_of = v->ref ? allgames_label : NULL,
 	};
-	shelf_snap(a, v, folder || shots ? NULL : g, owner, !games_moving(&v->row, now), &info);
+	shelf_snap(a, v, folder || shots || aw.is ? NULL : g, owner, !games_moving(&v->row, now), &info);
 	shelf_focusfx(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), now, &info);
 	unsigned wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);

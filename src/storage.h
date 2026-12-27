@@ -34,6 +34,7 @@
  * runs (st_stop first). */
 
 #include "config.h"
+#include "zypack.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -86,6 +87,11 @@ typedef struct {
 	unsigned long long music, videos, books, bgm, bios, zyperos, emulators;
 	unsigned long long saves, states;/* Saves/ and the states folder, whole */
 	int nmusic, nvideos, nbooks, nbgm;
+	/* Apps/, whole, and how many apps it holds: measured where the image
+	 * starts apps (st_paths.apps), 0 elsewhere. Other's in the bar, as
+	 * Bios/ is. */
+	unsigned long long apps;
+	int napps;
 	st_sys sys[ST_MAX_SYS];
 	int nsys;
 	unsigned long long cat[STC_COUNT];
@@ -133,6 +139,11 @@ typedef struct {
 	 * card's and a jump in it means something changed unseen; a host's
 	 * scratch folder shares a disk with everything else */
 	bool own_fs;
+	/* The image starts apps (its "has" line, never a handheld's name): the
+	 * card's Apps folder is measured as a row of its own. Where it does
+	 * not, nothing reads Apps/, and what a card holds there is in Other
+	 * unnamed, as any folder no system reads. */
+	bool apps;
 } st_paths;
 
 /* The systems the walk measures, by folder (systems.cfg's, MP4's none), and
@@ -186,6 +197,32 @@ unsigned long long st_delete_media(const st_paths *p, st_media_kind k, const cha
 
 /* The root folder of a kind under the card: "Music", "Videos", "Audiobooks" */
 const char *st_media_root(st_media_kind k);
+
+/* The card's apps (src/appshelf.h, docs/apps.md "On the card"), for Apps'
+ * row and its page. An app is a folder of Apps/ by appshelf.h's rule alone -
+ * an id, a folder of its own and no link, a plain pack in it - so a name
+ * someone else chose ("..", a link named as an app, 200 letters) is no app
+ * here, as it is none on the shelf. AN APP'S BYTES ARE WHAT REMOVE APP GIVES
+ * BACK: apps_size's own sum of its folder, its saves with it, the clusters
+ * its folders hold too, a link in its data as itself and never followed.
+ * Read again each walk, as a port's are: an app writes its saves into its
+ * own folder, where no folder's time says so. What else Apps/ holds - the
+ * store's list, the shared runtimes, a download not checked yet, a folder
+ * that is no app - is walked as any folder is, and the card's `apps` is the
+ * two together, so the page's rows come to it. */
+typedef struct {
+	char id[ZYPACK_ID_MAX + 1];       /* its folder's name under Apps/ */
+	unsigned long long bytes;
+} st_app;
+
+/* A copy of the apps as the last walk found them, malloc'd (free it): how
+ * many. From the cache too, so a page opened at once has them. */
+int st_apps(st_app **out);
+/* One app's bytes, when the walk has them */
+bool st_app_bytes(const char *id, unsigned long long *bytes);
+/* Remove App took `id` (apps_remove, with the walk stopped): it and its
+ * bytes leave the numbers at once, before the next walk says so */
+void st_app_removed(const char *id);
 
 /* A Storage list's order, which X steps through (2026-11-08: X changes
  * the order: by size, A to Z or last played). Size is the largest first; A to Z by name, case not counting;

@@ -18,6 +18,8 @@ import { NEEDS } from "../asks.js";
 import { unlimited } from "../limits.js";
 import { STATUS } from "../pages/parts.js";
 import { saveDraft } from "../imports.js";
+import { appsOn, STOP_CHARS } from "../apps.js";
+import * as appPages from "../pages/apps.js";
 import { markUrgent, WHY_MAX } from "../urgent.js";
 import { recount } from "../kept.js";
 
@@ -90,11 +92,23 @@ export const DEFS = {
   ask_reporter: { public: true, maint: true, input: obj({ ...ID, needs: { type: "array", items: { type: "string", enum: Object.keys(NEEDS) } }, note: { type: "string", maxLength: 300 } }, ["id", "needs"]),
     title: "Ask the reporter", description: "Ask the reporter for logs, the board, the version or more.",
     web: a => [(r, e, c) => asks.ask(r, e, c, a.id), `/board/${a.id}/ask`, { need: (Array.isArray(a.needs) ? a.needs : []).filter(k => NEEDS[k]).join(","), ...(a.note ? { note: s(a.note, 300) } : {}) }], text: ["note"] },
+  // Apps (src/apps.js), by the number of the app's item. A maintainer's own: each waits as a draft for their OK
+  app_approve: { public: true, maint: true, on: appsOn, input: obj({ ...ID, commit: { type: "string", description: "The commit app_decisions showed for it; empty when it showed none" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" } }, ["id", "commit", "decision"]), title: "Approve an app",
+    description: "Approve the version of an app that waits for a maintainer (the id is its item's number and commit its commit, both from app_decisions): the catalog's status goes green, the Board merges the pull request, and the catalog publishes it. It is for that commit and for what app_decisions showed only: when the app has another commit by then, or a report came since, it answers that it changed. On an app with nothing to publish, it sets the flag aside. The Board asks GitHub again first: the same commit, one entry changed, its checks green.",
+    web: a => [(r, e, c) => appPages.approveRoute(r, e, c, a.id), `/board/${a.id}/app/approve`, { sha: s(a.commit, 40), upto: String(n(a.decision)) }] },
+  app_refuse: { public: true, maint: true, on: appsOn, input: obj({ ...ID, commit: { type: "string", description: "The commit app_decisions showed for it" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" }, reason: { type: "string", maxLength: STOP_CHARS } }, ["id", "commit", "decision", "reason"]), title: "Refuse an app",
+    description: "Refuse the version of an app that is being decided (its commit, from app_decisions), with a reason in one line: the catalog's status goes red with it, and its maker reads it on the item. It is for that commit only.",
+    web: a => [(r, e, c) => appPages.refuseRoute(r, e, c, a.id), `/board/${a.id}/app/refuse`, { reason: s(a.reason, STOP_CHARS), sha: s(a.commit, 40), upto: String(n(a.decision)) }] },
+  app_stop: { public: true, maint: true, on: appsOn, input: obj({ ...ID, reason: { type: "string", maxLength: STOP_CHARS }, build: { type: "integer", minimum: 1, description: "The build to stop: the one app_decisions showed in the store, or an older or newer one" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" },
+      older: { type: "boolean", description: "True only to stop a build below the one in the store: the store's build then keeps running" } }, ["id", "reason", "build"]), title: "Stop an app",
+    description: "Stop an app that is in the store, with a reason in one line that the handheld shows: a line in the catalog's stops.txt, published at once. That build and every older one do not start. Name the build: the Board picks none. A build below the one in the store, or below one that is merged and on its way there (in_store.build, on_its_way.build), leaves that build running, and is refused unless older is true. A stop never lowers a stop that is there: only Undo does.",
+    web: a => [(r, e, c) => appPages.stopRoute(r, e, c, a.id), `/board/${a.id}/app/stop`, { reason: s(a.reason, STOP_CHARS), build: String(n(a.build) || ""), upto: String(n(a.decision)), ...(a.older ? { older: "1" } : {}) }] },
 };
 
 function summary(name, a) {
   const t = { comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
-    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}` };
+    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}`,
+    app_approve: `Approve the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}`, app_refuse: `Refuse the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}: ${s(a.reason, 120)}`, app_stop: `Stop the app of #${a.id}${a.build ? `, build ${n(a.build)} and older` : ""}${a.older ? " (older builds only: the store's build keeps running)" : ""}: ${s(a.reason, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 
@@ -109,7 +123,7 @@ export async function runCall(env, ctx, person, client, name, a) {
     return id ? { done: true, url: `${env.ORIGIN}/board/${id}` } : { error: r.error || "It could not be posted." };
   }
   const d = DEFS[name];
-  if (!d || !n(a.id)) return { error: "Not a valid call." };
+  if (!d || !n(a.id) || (d.on && !d.on(env))) return { error: "Not a valid call." };
   // The item must still be where the change makes sense (a draft may be old)
   if (STEP[name]) {
     const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
@@ -141,6 +155,12 @@ export function clean(name, a) {
   for (const k of ["title", "body", "reason", "note", "version", "add"]) if (a[k] !== undefined) o[k] = s(a[k], maxOf(name, k));
   if (a.other !== undefined) o.other = oneLine(a.other);
   if (a.tick !== undefined) o.tick = n(a.tick);
+  if (a.build !== undefined && n(a.build)) o.build = n(a.build);
+  // The commit a yes or a no is for: a full hash, or none
+  if (a.commit !== undefined) o.commit = /^[0-9a-f]{40}$/.test(String(a.commit)) ? String(a.commit) : "";
+  // The newest decision the tool was shown: what came after it was not seen
+  if (a.decision !== undefined) o.decision = n(a.decision);
+  if (a.older !== undefined) o.older = a.older === true;
   if (Array.isArray(a.needs)) o.needs = a.needs.filter(k => NEEDS[k]);
   if (a.kind !== undefined) o.kind = a.kind === "bug" ? "bug" : "idea";
   if (a.handheld !== undefined) o.handheld = handhelds().includes(a.handheld) ? a.handheld : "Every handheld";
@@ -194,7 +214,7 @@ export async function draftIt(env, person, client, name, raw, why = null) {
 }
 
 const tool = (name, d) => ({ name, title: d.title, description: d.description + (d.public === true ? " A maintainer's change waits for their OK as a draft." : ""), input: d.input,
-  scope: "write", maint: d.maint, dev: d.dev,
+  scope: "write", maint: d.maint, dev: d.dev, on: d.on,
   async run({ env, ctx, person, client, args }) {
     if (!n(args.id)) return { error: "Give the item's number (id)." };
     const long = tooLong(name, args);
