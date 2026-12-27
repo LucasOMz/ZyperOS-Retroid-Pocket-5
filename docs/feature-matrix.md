@@ -20,7 +20,7 @@ The goal is every feature on every handheld, so only the hardware closes a cell:
 
 A handheld another's image carries (the R36S Plus on the R36S's, the R36H on the R36S's, the Powkiddy RGB20S on the R36S's, the TrimUI Brick Pro on the Brick's, the R36H Pro Max on the R36S's) has a column of its own: its profile is its own, its image's build and config the other's.
 
-The R36S's column holds for its clone boards too, which wear its profile: R36S-V12 Variant 1 · Panel 3 A, R36S-V12 Variant 1 · Panel 8 A, R36S-V12 Variant 2 · Panel 1, R36S-V12 Variant 2 · Panel 1 A, R36S-V12 Variant 3 · Panel 3, R36S-V12 Variant 3 · Panel A, G80C-MB or G80CA-MB · Panel 8, G80C-MB or G80CA-MB · Panel 9, R36S-V12 EE clone · Panel 1, K36 · Panel 1, R36S EE clone · Panel 4, K36 · Panel 4, XiFan R36 Pro (K36 · Panel 4 screen), R36 Ultra · V1, R36 Ultra · V2, R36 Ultra X, Y3506_V05_20251215 · 2551 (Panel 3), Y3506_V05_20251215 · 2601 (Panel 5), Y3506 · Panel 1, Y3506 · Panel 2, Y3506 · Panel 4, Y3506_V04_20250529 · 2548 (Panel 2), Y3506_V06_20260120 (Panel 2).
+The R36S's column holds for its clone boards too, which wear its profile: R36S-V12 Variant 1 · Panel 3 A, R36S-V12 Variant 1 · Panel 8 A, R36S-V12 Variant 2 · Panel 1, R36S-V12 Variant 2 · Panel 1 A, R36S-V12 Variant 3 · Panel 3, R36S-V12 Variant 3 · Panel A, G80C-MB or G80CA-MB · Panel 8, G80C-MB or G80CA-MB · Panel 9, R36S-V12 EE clone · Panel 1, K36 · Panel 1, R36S EE clone · Panel 4, K36 · Panel 4, XiFan R36 Pro (K36 · Panel 4 screen), RX6H, R36 Ultra · V1, R36 Ultra · V2, R36 Ultra X, Y3506_V05_20251215 · 2551 (Panel 3), Y3506_V05_20251215 · 2601 (Panel 5), Y3506 · Panel 1, Y3506 · Panel 2, Y3506 · Panel 4, Y3506_V04_20250529 · 2548 (Panel 2), Y3506_V06_20260120 (Panel 2).
 
 ## Connections
 
