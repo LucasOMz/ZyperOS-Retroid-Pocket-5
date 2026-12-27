@@ -5,9 +5,10 @@
 # then the ones built for its CPU (vendor/cores-<ZYDEV_CPU>/) over them: the
 # Pixel 2 (cortex-a35) gets the A35 build of a core that has one and the
 # common build of the rest, the Brick (cortex-a53) the common build where its
-# CPU has none, and a device with no config/device file is refused. A core that
-# config/device-cores gives to some handhelds is on no other's card, and its
-# own handhelds' cards need it.
+# CPU has none, a handheld's own build (vendor/cores-<id>/) goes over both and
+# to that handheld alone, and a device with no config/device file is refused.
+# A core that config/device-cores gives to some handhelds is on no other's
+# card, and its own handhelds' cards need it.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -46,6 +47,17 @@ if copy brick brick; then
 else
 	bad "the Brick's copy failed: $(cat "$D/out-brick")"
 fi
+
+# One handheld's own build: over its CPU's, and not on another of that CPU
+mkdir -p "$D/vendor/cores-r36s"
+echo r36s > "$D/vendor/cores-r36s/b_libretro.so"
+copy r36s r36s && [ "$(cat "$D/r36s/b_libretro.so" 2>/dev/null)" = r36s ] &&
+	[ "$(cat "$D/r36s/a_libretro.so" 2>/dev/null)" = generic ] &&
+	ok "the R36S gets its own build over its CPU's, and the common one of the rest" ||
+	bad "the R36S's cores: $(cat "$D"/r36s/*.so "$D/out-r36s" 2>/dev/null)"
+copy pixel2 px2own && [ "$(cat "$D/px2own/b_libretro.so" 2>/dev/null)" = a35 ] &&
+	ok "the Pixel 2, of the same CPU, does not" ||
+	bad "the Pixel 2 got '$(cat "$D/px2own/b_libretro.so" 2>/dev/null)'"
 
 # The cores of some handhelds alone (config/device-cores): in vendor/, and on
 # their own cards only

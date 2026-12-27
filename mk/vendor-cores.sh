@@ -5,7 +5,9 @@
 # over them. A core is built for each CPU where that pays: the PSP's PPSSPP,
 # tuned for the Cortex-A35, A53 or A55 it runs on, with Vulkan in the builds
 # whose handhelds have it (mk/build-ppsspp.sh). Every other core is one build
-# for all of them. Then the cores config/device-cores gives to other handhelds
+# for all of them. Then the ones for this handheld alone, VENDOR/cores-DEVICE/:
+# a core whose common build does not suit it (mk/build-yabasanshiro.sh,
+# ONE_THREAD). Last, the cores config/device-cores gives to other handhelds
 # are taken out.
 #
 #   sh mk/vendor-cores.sh DEVICE VENDOR DEST
@@ -45,7 +47,7 @@ if [ -n "$NEEDS" ]; then
 	exit 0
 fi
 cp "$VENDOR/cores/"*.so "$DEST/"
-for so in "$VENDOR/cores-$CPU/"*.so; do
+for so in "$VENDOR/cores-$CPU/"*.so "$VENDOR/cores-$DEVICE/"*.so; do
 	if [ -f "$so" ]; then cp "$so" "$DEST/"; fi
 done
 for core in $others; do rm -f "$DEST/${core}_libretro.so"; done

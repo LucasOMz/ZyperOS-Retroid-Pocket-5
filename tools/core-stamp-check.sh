@@ -34,13 +34,14 @@ names=$($S list | sed -n 's/^\([a-z0-9_]*\) (mk\/.*$/\1/p')
 sum() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 # pin NAME CORE [SHA256]: NAME's build script in the scratch tree pins that
 # sum, or CORE's own: in the table of build-small-cores.sh, or its SHA= line
-# (SHA_A35= and so on for a CPU's core)
+# (SHA_A35= and so on for a CPU's core, SHA_ONE= for a handheld's own)
 pin() {
 	script=$D/root/$($S list | sed -n "s/^$1 (\(mk\/.*\)):$/\1/p")
 	new=${3:-$(sum "$2")}
 	case $2 in
 	*/cores/*) var=SHA ;;
-	*) var=${2%/*}; var=SHA_$(echo "${var##*/cores-cortex-}" | tr a-z A-Z) ;;
+	*/cores-cortex-*/*) var=${2%/*}; var=SHA_$(echo "${var##*/cores-cortex-}" | tr a-z A-Z) ;;
+	*) var=SHA_ONE ;;
 	esac
 	awk -F'|' -v OFS='|' -v n="$1" -v v="$var=" -v h="$new" '
 		$1 == n && NF > 5 { $5 = h }
@@ -219,6 +220,19 @@ for c in a35 a53; do
 done
 $S adopt ppsspp -v "$V" > "$D/out" 2>&1 && $S check "$V" > /dev/null 2>&1 &&
 	ok "adopt stamps each CPU's build its script pins" || bad "adopt of CPU builds: $(cat "$D/out")"
+
+# A handheld's own build (vendor/cores-<id>/) is stamped and checked as well,
+# and adopt holds it to its script's SHA_ONE
+mkdir -p "$V/cores-r36s"
+echo "made-up yabasanshiro, one thread" > "$V/cores-r36s/yabasanshiro_libretro.so"
+$S check "$V" > "$D/out" 2>&1 && bad "a handheld's own core with no stamp passes" ||
+	{ grep -q 'cores-r36s/yabasanshiro_libretro.so has no stamp' "$D/out" && ok "a handheld's own core with no stamp fails" ||
+	  bad "the handheld's core's message: $(cat "$D/out")"; }
+rm -f "$V/cores/yabasanshiro_libretro.so" "$V/cores/yabasanshiro_libretro.stamp"
+$S adopt yabasanshiro -v "$V" > /dev/null 2>&1 && bad "adopt takes a handheld's core its script does not pin"
+pin yabasanshiro "$V/cores-r36s/yabasanshiro_libretro.so"
+$S adopt yabasanshiro -v "$V" > "$D/out" 2>&1 && $S check "$V" > /dev/null 2>&1 &&
+	ok "adopt holds it to SHA_ONE" || bad "adopt of a handheld's own core: $(cat "$D/out")"
 
 # A patch that no core claims
 : > "$D/root/mk/patches/newcore-fix.patch"

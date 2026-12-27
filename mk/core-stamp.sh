@@ -144,7 +144,8 @@ shown() {
 # The sha256 that NAME's build script pins for the core at SO: the core's
 # sha256 in its row of mk/build-small-cores.sh's table; elsewhere SHA= for the
 # build for every handheld, SHA_A35= for the one in cores-cortex-a35/, and so
-# on. Nothing where the script pins none.
+# on, and SHA_ONE= for the one a handheld has for itself, in cores-<its id>/
+# (mk/build-yabasanshiro.sh). Nothing where the script pins none.
 pinned() {
 	script=$ROOT/mk/$(field "$1" 3)
 	case $script in
@@ -159,7 +160,8 @@ pinned() {
 pin_name() {
 	case $1 in
 	*/cores/*) echo SHA ;;
-	*) d=${1%/*}; echo "SHA_$(echo "${d##*/cores-cortex-}" | tr a-z A-Z)" ;;
+	*/cores-cortex-*/*) d=${1%/*}; echo "SHA_$(echo "${d##*/cores-cortex-}" | tr a-z A-Z)" ;;
+	*) echo SHA_ONE ;;
 	esac
 }
 
