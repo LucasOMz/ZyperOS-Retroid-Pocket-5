@@ -16,6 +16,10 @@
                                                 job, one part a runner; a merge
                                                 train, half in Ubuntu and half
                                                 on the Mac)
+    python3 tools/i18n-shots.py --english       every screen in English alone, a
+                                                tenth of the shots: what does
+                                                not fit in it, and the strings
+                                                no shot draws
     python3 tools/i18n-shots.py --parts 2       what each of two parts shoots,
                                                 a line each, and that together
                                                 they are every screen; shoots
@@ -47,8 +51,10 @@ and English's frames are held by the other shot checks. Each language has its
 own scratch cards, cloned from one set made once a run, so they run at once:
 a pool of processes, one a core (--jobs says otherwise), each shooting one
 language on one handheld at a time, the longest first; what each says is read
-in the handhelds' and languages' order, whichever ended first. A frame nothing
+in the handhelds' and languages' order, whichever ended first. English is
+judged first, in the first minutes, and a run it fails stops there. A frame nothing
 reads (no --keep, and not one room_check measures) is drawn and not written.
+Each run says on stderr that it goes on, a minute apart at most (Going).
 Stopped (Ctrl-C, SIGTERM, a closed terminal), each language ends after
 its shot and every scratch card goes. A pass is kept by the launcher's bytes and the
 inputs its verdict is made of, and the same again prints it and passes at
@@ -308,7 +314,7 @@ EXTRA = {
     "storage-snaps": ("demo", "PS1", ["--storage", "system", "0"]),
     "storage-rest": ("demo", "PS1", ["--storage", "system", "rest"]),
     "storage-never": ("demo", "PS1", ["--storage", "system", "5"]),
-    # The media pages, an album's question, and X's orders with their hint
+    # The media pages, an album's question, and Y's orders with their hint
     "storage-page-music": ("demo", "PS1", ["--storage", "music"]),
     "storage-page-videos": ("demo", "PS1", ["--storage", "videos"]),
     "storage-page-books": ("demo", "PS1", ["--storage", "books"]),
@@ -319,13 +325,15 @@ EXTRA = {
     "storage-main-az": ("demo", "PS1", ["--storage", "main", "--storage-sort", "az"]),
     "storage-main-last": ("demo", "PS1", ["--storage", "main", "--storage-sort", "last"]),
     "storage-system-last": ("demo", "PS1", ["--storage", "system", "--storage-sort", "last"]),
+    # A game under the cursor: X Details at the left, the longest order at the right
+    "storage-game-last": ("demo", "PS1", ["--storage", "system", "3", "--storage-sort", "last"]),
     "about-0": ("demo", "PS1", ["--about", "0"]),
     "about-1": ("demo", "PS1", ["--about", "1"]),
     "about-2": ("demo", "PS1", ["--about", "2"]),
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
-    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # MENU > Help > Report a Bug: the code alone (no Wi-Fi), its logs
     # going, sent and not sent, and Y's What It Sends
     "report-off": ("demo", "PS1", ["--report", "off"]),
     "report-sending": ("demo", "PS1", ["--report", "sending"]),
@@ -338,12 +346,22 @@ EXTRA = {
     "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
     "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
-    # MENU > About > Suggest an Idea: the code alone, B alone
+    # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
-    # MENU > About > Test This Build, as a release candidate: About's tab
+    # MENU > Help > What's New (src/whatsnew.c): its row, and the page on
+    # each thing, whose words stand on three lines beside its picture
+    "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
+    "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
+    "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
+    "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
+    "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
+    "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
+    "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
+    # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
-    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
+    "menu-help-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
     "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
     "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
     "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
@@ -426,6 +444,9 @@ EXTRA = {
     "keyboard": ("demo", "PS1", ["--keyboard"]),
     # The ScreenScraper sign-in's title, the longest the keyboard has
     "keyboard-ss-user": ("demo", "PS1", ["--keyboard", "--kb-ss-user"]),
+    # A password: the line under the keys with SELECT's word in it, both of them
+    "keyboard-secret": ("demo", "PS1", ["--keyboard", "--kb-secret", "typed"]),
+    "keyboard-secret-shown": ("demo", "PS1", ["--keyboard", "--kb-secret", "shown"]),
     # Rename on an arcade set or a port: the name shown only, its title and
     # its note before the hints; emptied, the original name dimmed in the
     # field (src/gamern_screen.c)
@@ -550,12 +571,13 @@ EXTRA = {
     # VOL-) and on the lock's dark stage (MENU+L2): each way's answer drawn
     "tour-vol-wrong-stick": ("demo", "PS1", ["--tour", "vol", "3000", "--tour-wrong", "Right on the right stick", "420"]),
     "tour-lock-wrong-stick": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "Up on the right stick", "420"]),
-    "tour-y-wrong": ("demo", "PS1", ["--tour", "y", "3000", "--tour-wrong", "a", "420"]),
+    "tour-fav-wrong": ("demo", "PS1", ["--tour", "fav", "3000", "--tour-wrong", "x", "420"]),
     "tour-menu-wrong": ("demo", "PS1", ["--tour", "menu", "3000", "--tour-wrong", "a", "420"]),
     "tour-select-wrong": ("demo", "PS1", ["--tour", "select", "3000", "--tour-wrong", "l2", "420"]),
     "tour-bright-wrong": ("demo", "PS1", ["--tour", "bright", "3000", "--tour-wrong", "volume", "420"]),
     "tour-power-wrong": ("demo", "PS1", ["--tour", "power", "3000", "--tour-wrong", "a", "420"]),
     "tour-theme-wrong": ("demo", "PS1", ["--tour", "theme", "3000", "--tour-wrong", "b", "420"]),
+    "tour-saver-wrong": ("demo", "PS1", ["--tour", "saver", "3000", "--tour-wrong", "b", "420"]),
     "tour-home-wrong": ("demo", "PS1", ["--tour", "home", "3000", "--tour-wrong", "b", "420"]),
     "tour-sounds-wrong": ("demo", "PS1", ["--tour", "sounds", "3000", "--tour-wrong", "b", "420"]),
     "tour-music-wrong": ("demo", "PS1", ["--tour", "music", "3000", "--tour-wrong", "b", "420", "--tour-music"]),
@@ -683,8 +705,9 @@ EXTRA = {
     "downloads-videos": ("demo", "PS1", ["--downloads", "9"]),
     "downloads-names": ("demo", "PS1", ["--downloads", "10"]),
     "downloads-systems": ("demo", "PS1", ["--downloads", "11"]),
-    # X on a cell whose files can go: its More, Delete with what it frees
+    # X on a cell whose files can go: its details, one row that names what is deleted
     "downloads-systems-more": ("demo", "PS1", ["--downloads", "44"]),
+    "downloads-systems-more-sets": ("demo", "PS1", ["--downloads", "45"]),
     "downloads-games": ("demo", "PS1", ["--downloads", "12"]),
     "downloads-game": ("demo", "PS1", ["--downloads", "13"]),
     "downloads-run": ("demo", "PS1", ["--downloads", "14"]),
@@ -713,6 +736,9 @@ EXTRA = {
     "media-delete": ("demo", "PS1", ["--screen", "games", "--media", "delete", "--media-art", "{card}/media-art"]),
     "media-failed": ("demo", "PS1", ["--screen", "games", "--media", "failed", "--media-art", "{card}/media-art"]),
     "media-unchanged": ("demo", "PS1", ["--screen", "games", "--media", "unchanged", "--media-art", "{card}/media-art"]),
+    "media-kept": ("demo", "PS1", ["--screen", "games", "--media", "kept", "--media-art", "{card}/media-art"]),
+    "media-long-name": ("demo", "PS1", ["--screen", "games", "--media", "long-name", "--media-art", "{card}/media-art"]),
+    "media-not-picture": ("demo", "PS1", ["--screen", "games", "--media", "not-picture", "--media-art", "{card}/media-art"]),
     "media-novideo": ("demo", "PS1", ["--screen", "games", "--media", "novideo", "--media-art", "{card}/media-art"]),
     "media-tile-1": ("demo", "PS1", ["--screen", "games", "--media", "page", "1", "--media-art", "{card}/media-art"]),
     "media-tile-2": ("demo", "PS1", ["--screen", "games", "--media", "page", "2", "--media-art", "{card}/media-art"]),
@@ -861,14 +887,18 @@ CONFIRM_QUESTIONS = (
     "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every", "storage-unused-art",
     "storage-old-states", "storage-ds-copies", "storage-system-snaps", "storage-media-folder", "storage-media-file",
     "storage-orphan-port", "game-delete", "port-delete", "update-rollback", "collection-delete", "playlist-delete",
-    "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
+    "album-swap", "album-forever", "album-forever-stays", "album-full", "album-full-stays", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "mesh-sign-out", "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
-    "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
+    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
+# Why a port closed (src/portclosed.h), over the Ports shelf it came back to
+for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
+           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+    EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
 # (Syncthing starting, looking, the list, the code, waiting, paired, not),
@@ -898,11 +928,17 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # (and signed out from elsewhere, and refused), with no network, the code, a
 # token that is none, the wait (and the service not answering), joined, what
 # went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
-# same addresses, the sign-in ended, one device's details and this one's, what X has where it failed, signed out; and
+# same addresses, the sign-in ended, one device's details and this one's,
+# what X has where it failed, signed out; which
+# service, and what it takes for a player with neither; Tailscale's own pages (ts-): the code, before it comes, and an own
+# server's, the other ways, what is none, the network's owner has to let it
+# in, and its sign-in ended; and
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
-           "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
-           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out"):
+           "failed", "failed-full", "failed-tunnel", "failed-card", "failed-service", "home", "home-off", "home-joining",
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out", "pick", "need", "ts-intro", "ts-intro-refused", "ts-qr", "ts-qr-getting",
+           "ts-qr-silent", "ts-qr-own", "ts-other", "ts-bad", "ts-server-bad", "ts-wait-approve", "ts-done", "ts-home", "ts-ended",
+           "ts-ended-own", "ts-home-approve", "ts-home-trying"):
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
 for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
     EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))
@@ -924,6 +960,11 @@ EXTRA.setdefault("card2-grey-video", ("demo", "PS1", ["--screen", "games", "--vi
 EXTRA.setdefault("card2-info-second", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "second"]))
 EXTRA.setdefault("card2-info-system", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "system"]))
 EXTRA.setdefault("card2-info-out", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "grey"]))
+# The empty home while a second card may still bring the games (DESIGN.md
+# 11.19): read with its end not known and known, and checked
+EXTRA.setdefault("card2-empty-read", ("empty", "", ["--ways", "card2-read:15007/0@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-read-of", ("empty", "", ["--ways", "card2-read:4310/15007@2600", "--card2", "busy"]))
+EXTRA.setdefault("card2-empty-check", ("empty", "", ["--ways", "card2-check:0/0@2600", "--card2", "busy"]))
 EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82", "--card2", "busy"]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
 # end, the corner's mark of a download behind the shelf, and Zyper's news
@@ -955,6 +996,10 @@ EXTRA.setdefault("libpop-same", ("demo", "PS1", ["--libpop", "same"]))
 # ...and over a games shelf, where MENU > Rescan Folder reads the card again
 EXTRA.setdefault("libpop-shelf", ("demo", "PS1", ["--screen", "games", "--libpop", "found:600"]))
 EXTRA.setdefault("libpop-shelf-result", ("demo", "PS1", ["--screen", "games", "--libpop", "result:600,0,1"]))
+# The toast a computer on the cable brings up (DESIGN.md 11.36): with the key that
+# opens File Transfer, and without it while File Transfer runs over Wi-Fi
+EXTRA.setdefault("cable-toast", ("demo", "PS1", ["--cable-toast"]))
+EXTRA.setdefault("cable-toast-no-key", ("demo", "PS1", ["--cable-toast-no-key"]))
 EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
 EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row
@@ -1007,7 +1052,7 @@ EXTRA.setdefault("music-page-none", ("demo", "PS1", ["--music-page", "foot"]))
 # Library with its cursor on each row that says a fact of its own, and with a
 # song playing; the artists, an artist, an album, every song; the playlists
 # with one of the card's own and Menu Music's row; a list ZyperOS keeps, empty
-# and with songs; Up Next and Lyrics on the song that plays; a song's More on
+# and with songs; Up Next and Lyrics on the song that plays; a song's details on
 # a page, on Now Playing in each mode and with each kind of Sleep Timer, and
 # on a playlist's page with the song a favorite; what each key says in its
 # pill; and what Search found
@@ -1054,7 +1099,7 @@ for _name, _args, _files in (
     EXTRA.setdefault(_name, ("media", "MP4", _args))
     if _files:
         SHOT_FILES[_name] = _files
-# ...Now Playing's More: the mode and the Sleep Timer's kind turned together (TURN = mode + 4 x kind)
+# ...Now Playing's details: the mode and the Sleep Timer's kind turned together (TURN = mode + 4 x kind)
 for _turn in (0, 5, 10, 15, 16):
     EXTRA.setdefault("music-more-now-%d" % _turn, ("media", "MP4", ["--music", "more", "1", str(_turn)] + _NOW))
 for _k in range(8):
@@ -1274,7 +1319,7 @@ for _name, _tag, _flags in (
 # handheld whose sticks can be calibrated (the R36S; the others draw the
 # screen too, never reached there): the Controls tab's Sticks row, its last,
 # Calibrated; MENU > System's under Hotkeys; the measure at each stage over
-# MENU (X Reset with a calibration kept), Try It calibrated and before,
+# MENU (START Reset with a calibration kept), Try It calibrated and before,
 # Reset's question; and the measure over a paused game, nothing kept
 EXTRA.setdefault("gamemenu-sticks", ("demo", "N64", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "40",
                                                      "--sticks-kept", "1"]))
@@ -1346,7 +1391,7 @@ SOME_HANDHELDS.add("menu-throttle")
 EXTRA.setdefault("menu-throttle-list", ("demo", "PS1", ["--menu", "Slow Down At", "--press", "a"]))
 SHOT_SETTINGS["menu-throttle-list"] = {"throttle": "90"}
 SOME_HANDHELDS.add("menu-throttle-list")
-# MENU > About on its last row while Developer Mode is on: Developer Tools
+# MENU > System on its last row while Developer Mode is on: Developer Tools
 # (src/devtools.h), the row in the language on, its pages in English
 EXTRA.setdefault("menu-devtools", ("demo", "PS1", ["--menu", "Developer Tools"]))
 SHOT_SETTINGS["menu-devtools"] = {"devmode": "1"}
@@ -1398,7 +1443,7 @@ SHOT_LIB["system-menu-coreopts-reset"] = {"coreopt.PS1.pcsx_rearmed_frameskip_ty
 # Each game's line says when it was last played (1.1.0-rc.8: Recents
 # shows when each game was last played), so the sessions are this
 # morning, last night at 21:40 and three days ago, on the card's clock (its
-# zone as it ships), as the Screenshots shelf's shots are of days near now
+# zone as it ships), as Album's shots are of days near now
 
 
 def _recent_times():
@@ -1651,12 +1696,11 @@ for _name, _flags in (("shelf-list-snap", ["--screen", "games", "--view", "list"
     EXTRA.setdefault(_name, ("demo", "PS1", _flags))
 
 
-# Screenshots (src/shotname.h, DESIGN.md 11.68): the Screenshot hotkey's
-# pictures on the card, each a PNG made up here as Diatom names them, at its
-# game's own size, and one of a game no longer on the card. The home on the
-# group, its shelf in Covers, Grid and List, a shot opened with A (the Video
-# view) and at rest, its band and card away, Delete Screenshot's question and its
-# message, MENU's Sort By list, and Home Systems with the group's row Off
+# The Screenshot hotkey's pictures (src/shotname.h, DESIGN.md 11.68), on
+# the card as Diatom names them, each a PNG made up here at its game's own
+# size, and one of a game no longer on the card. The home on Album's group
+# with several and with one (its count in the singular), and Home Systems
+# with the group's row Off. Album's own page and viewer are further down.
 _SHOTS = {}
 for (_folder, _game, _when, _wh, _sky, _ground, _hue) in (
         ("SNES", "Super Metroid (USA)", "2026-11-20 09.12.40", (256, 224), (40, 30, 90), (110, 70, 50), (220, 80, 60)),
@@ -1667,32 +1711,183 @@ for (_folder, _game, _when, _wh, _sky, _ground, _hue) in (
         ("SNES", "Super Metroid (USA)", "2026-11-18 21.40.05", (256, 224), (90, 40, 30), (60, 50, 110), (80, 220, 90)),
         ("SNES", "A Game Since Deleted (USA)", "2026-11-16 17.20.48", (256, 224), (30, 90, 60), (90, 90, 40), (60, 120, 220))):
     _SHOTS["Screenshots/%s/%s %s.png" % (_folder, _game, _when)] = scene_png(*_wh, _sky, _ground, _hue)
-for _name, _flags in (("home-screenshots", []),
-                      ("shelf-screenshots", ["--screen", "games"]),
-                      ("shelf-screenshots-grid", ["--screen", "games", "--view", "grid"]),
-                      ("shelf-screenshots-list", ["--screen", "games", "--view", "list"]),
-                      ("screenshots-viewer", ["--screen", "games", "--shelf-press", "a"]),
-                      ("screenshots-viewer-rest", ["--screen", "games", "--shelf-press", "a", "--band", "1"]),
-                      ("screenshots-delete", ["--screen", "games", "--shots-delete"]),
-                      ("screenshots-said", ["--screen", "games", "--shots-said"]),
-                      ("screenshots-menu", ["--screen", "games", "--menu", "Sort By"]),
-                      ("screenshots-menu-sort", ["--screen", "games", "--menu", "Sort By", "--press", "a"])):
-    EXTRA.setdefault(_name, ("demo", "SHOT", _flags))
-    SHOT_TEXT[_name] = _SHOTS
-    CTL_FOCUS[_name] = "Super Metroid (USA).sfc"       # the newest shot, first
-# OpenBOR's own (my pick: under OpenBOR, by their file names and times), on
-# the card with an OpenBOR module: one of its game and one of its menu
+EXTRA.setdefault("home-album", ("demo", "SHOT", []))
+SHOT_TEXT["home-album"] = _SHOTS
+# OpenBOR's own (my pick: OpenBOR's, by their file names and times), on the
+# card with an OpenBOR module: Album's Library with one of its game and one
+# of its menu
 _OBOR_PNG = scene_png(320, 240, (200, 90, 40), (60, 50, 70), (240, 220, 80))
-EXTRA.setdefault("shelf-screenshots-openbor", ("openbor", "SHOT", ["--screen", "games"]))
-SHOT_TEXT["shelf-screenshots-openbor"] = {"Saves/openbor/ScreenShots/Beats of Rage - 0000.png": _OBOR_PNG,
-                                          "Saves/openbor/ScreenShots/Menu - 0000.png": _OBOR_PNG}
-# and one shot alone, its count said in the singular
-EXTRA.setdefault("home-screenshots-one", ("demo", "SHOT", []))
-SHOT_TEXT["home-screenshots-one"] = {"Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png":
-                                     _SHOTS["Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png"]}
+EXTRA.setdefault("album-openbor", ("openbor", "SHOT", ["--album", "library"]))
+SHOT_TEXT["album-openbor"] = {"Saves/openbor/ScreenShots/Beats of Rage - 0000.png": _OBOR_PNG,
+                              "Saves/openbor/ScreenShots/Menu - 0000.png": _OBOR_PNG}
+# and one picture alone, its count said in the singular
+EXTRA.setdefault("home-album-one", ("demo", "SHOT", []))
+SHOT_TEXT["home-album-one"] = {"Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png":
+                               _SHOTS["Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png"]}
 EXTRA.setdefault("homesys-page-shots", ("demo", "PS1", ["--homesys-page", "2"]))
 SHOT_TEXT["homesys-page-shots"] = _SHOTS
 SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
+
+
+# Album (src/album_screen.h, DESIGN.md 11.68): the card's pictures on a page
+# of their own. The screenshots above, and more of them taken today, the day
+# before and in the days before that, so the Library has its headings (their
+# days are counted back from the day the shots are made), and two files of
+# the player's own in Pictures/. The Library at its top and scrolled to its
+# end, the Albums, a game's album, Recently Deleted with a picture and with
+# none, and an album with none.
+import datetime as _dt
+_ALBUM = dict(_SHOTS)
+for (_folder, _game, _ago, _clock, _wh, _sky, _ground, _hue) in (
+        ("SNES", "Super Metroid (USA)", 0, "21.40.05", (256, 224), (40, 30, 90), (110, 70, 50), (220, 80, 60)),
+        ("SNES", "Super Metroid (USA)", 0, "21.38.11", (256, 224), (30, 30, 80), (100, 60, 50), (80, 220, 90)),
+        ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 0, "20.05.48", (240, 160),
+         (64, 140, 220), (72, 150, 60), (230, 200, 60)),
+        ("PlayStation", "Metal Gear Solid (USA)", 0, "19.51.02", (320, 240), (60, 80, 90), (70, 80, 70), (200, 200, 210)),
+        ("SNES", "Super Metroid (USA)", 1, "22.10.40", (256, 224), (90, 40, 30), (60, 50, 110), (80, 220, 90)),
+        ("PlayStation", "Metal Gear Solid (USA)", 1, "18.02.19", (320, 240), (40, 60, 80), (60, 70, 60), (220, 120, 60)),
+        ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 1, "17.44.30", (240, 160),
+         (220, 140, 64), (150, 72, 60), (60, 200, 230)),
+        ("SNES", "Super Metroid (USA)", 3, "12.00.00", (256, 224), (20, 60, 90), (50, 70, 110), (220, 220, 90)),
+        ("PlayStation", "Metal Gear Solid (USA)", 3, "11.30.00", (320, 240), (80, 60, 90), (70, 60, 70), (120, 200, 210)),
+        ("Game Boy Advance", "The Legend of Zelda - The Minish Cap (USA)", 12, "09.15.00", (240, 160),
+         (100, 180, 120), (60, 110, 60), (240, 120, 60))):
+    _day = (_dt.date.today() - _dt.timedelta(days=_ago)).isoformat()
+    _ALBUM["Screenshots/%s/%s %s %s.png" % (_folder, _game, _day, _clock)] = scene_png(*_wh, _sky, _ground, _hue)
+# Super Metroid's own cover, small in its album's corner
+_ALBUM["Roms/SNES/.media/Super Metroid (USA).png"] = scene_png(300, 420, (120, 30, 40), (30, 20, 40), (250, 200, 60))
+_ALBUM["Pictures/World Map.png"] = scene_png(480, 360, (70, 120, 200), (200, 180, 120), (60, 160, 90))
+_ALBUM["Pictures/trip/Lighthouse.png"] = scene_png(360, 480, (240, 170, 90), (40, 60, 110), (250, 240, 200))
+for _name, _arg in (("album-library", "library"), ("album-library-scrolled", "library-scrolled"),
+                    ("album-albums", "albums"), ("album-open", "open"), ("album-deleted", "deleted"),
+                    ("album-deleted-empty", "deleted-empty"), ("album-empty", "empty"),
+                    ("album-menu", "menu"), ("album-forever-ask", "forever-ask"), ("album-full-ask", "full-ask"),
+                    ("album-zoom-in", "zoom-0"), ("album-zoom-months", "zoom-2"), ("album-zoom-years", "zoom-3"),
+                    ("album-reading", "reading"), ("album-shortcuts", "shortcuts"),
+                    ("album-shortcut-wait", "shortcut-wait"), ("album-slideshow", "slideshow"),
+                    ("album-slideshow-fade", "slideshow-fade")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM
+# A game's details with Change Cover, and its page on the game's own
+# screenshots: as it opens, with one made the cover, and on Before then
+for _name, _args in (("info-cover", ["--info-cover"]), ("cover-own", ["--media", "own"]), ("cover-own-used", ["--media", "own-used"]),
+                     ("cover-own-before", ["--media", "own-before"])):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--screen", "games", *_args]))
+    SHOT_TEXT[_name] = {**_ALBUM, "Roms/PlayStation/.media/Metal Gear Solid (USA).png":
+                        scene_png(300, 300, (40, 70, 80), (20, 30, 40), (220, 70, 50))}
+# Immich (src/immich_screen.h, src/album_immich.h, DESIGN.md 11.68): the pages
+# that connect it, each way they can fail, its settings in each state of the
+# backup, and MENU's row; then Album with it: the backup's words and marks on
+# the Library, the third tab, All Photos, an album, with no network, and a
+# photo in the viewer and its menu.
+for _k in ("intro", "need", "looking", "found", "none-here", "none-here-many", "keyboard", "signing", "show", "show-one", "pick", "pick-none", "backup", "backup-none", "connected", "fail-no-answer", "fail-wrong",
+           "fail-old", "fail-lock", "fail-not-immich", "fail-refused", "settings"):
+    EXTRA.setdefault("immich-" + _k, ("demo", "PS1", ["--immich", _k]))
+for _k in ("seen", "unseen", "gone", "one-gone", "one-wifi", "one-away", "away", "one-mesh-away", "mesh-away", "mesh-other", "one-server", "one-battery", "one-not-taken", "busy", "no-wifi", "sign-in", "other-card", "new-card", "not-taken", "no-server", "battery", "screen", "one-screen", "card", "backup-off", "none"):
+    EXTRA.setdefault("immich-settings-" + _k, ("demo", "PS1", ["--immich", "settings-" + _k]))
+for _k in ("address", "open-net", "mesh", "mesh-unknown", "mesh-no-net", "mesh-waits", "mesh-two", "not-taken", "no-server", "home", "key-left", "not-saved", "disconnecting", "disconnected", "saved", "video"):
+    EXTRA.setdefault("immich-said-" + _k, ("demo", "PS1", ["--immich", "said-" + _k]))
+for _k in ("on", "off", "sign-in", "backup-off", "needs-wifi"):
+    EXTRA.setdefault("immich-row-" + _k, ("demo", "PS1", ["--immich", "row-" + _k, "--menu", "Immich"]))
+# The pictures that were seen before, as src/immichcache.h keeps them: the
+# made-up ids of album_imm_shot's photos and immichd_shot's album covers
+_IMM = dict(_ALBUM)
+for _i in range(24):
+    _hue3 = [(40 + _i * a % 170, 60 + _i * b % 150, 70 + _i * c % 160) for a, b, c in ((37, 53, 71), (61, 23, 97), (83, 101, 29))]
+    _wh = (120, 90) if _i % 3 else (90, 120)
+    _IMM[f"userdata/album/immich/20000000-0000-4000-8000-{_i:012x}.jpg"] = scene_png(*_wh, *_hue3)
+    if _i < 5:
+        _IMM[f"userdata/album/immich/10000000-0000-4000-8000-{_i:012x}.jpg"] = scene_png(120, 90, *_hue3[::-1])
+for _k in ("done", "seen", "gone", "busy", "no-wifi", "no-server", "other-card", "new-card"):
+    EXTRA.setdefault("immich-library-" + _k, ("demo", "PS1", ["--immich", "tab-library-" + _k, "--album", "library"]))
+    SHOT_TEXT["immich-library-" + _k] = _ALBUM
+for _name, _arg, _album in (("tab", "tab-all", "immich"), ("sheet-waits", "tab-library-busy", "sheet"), ("sheet-both", "tab-library-done", "sheet"), ("sheet-seen", "tab-library-seen", "sheet"), ("sheet-gone", "tab-library-gone", "sheet"), ("viewer-waits", "tab-library-busy", "viewer"), ("tab-offline", "tab-offline", "immich"), ("all", "tab-all", "open-all"),
+                            ("album", "tab-album", "open-one"), ("all-offline", "tab-offline-all", "open-all"),
+                            ("nothing", "tab-offline-nothing", "open-all"), ("all-silent", "tab-silent", "open-all"), ("all-away", "tab-away", "open-all"), ("all-mesh", "tab-mesh", "open-all"), ("viewer", "tab-all", "viewer"), ("slideshow", "tab-all", "slideshow"), ("sheet", "tab-all", "sheet")):
+    EXTRA.setdefault("immich-" + _name, ("demo", "PS1", ["--immich", _arg, "--album", _album]))
+    SHOT_TEXT["immich-" + _name] = _IMM
+
+# Its viewer (src/album_view.h): a screenshot on the whole screen with its
+# card and its band, with them away, a file of the player's own fitted, a
+# file that is no picture, and the picture's sheet, on the card and in
+# Recently Deleted
+_ALBUM_BROKEN = dict(_ALBUM)
+_ALBUM_BROKEN["Pictures/Broken.png"] = b"not a picture"
+for _name, _arg in (("album-viewer", "viewer"), ("album-viewer-bars-off", "viewer-bars-off"),
+                    ("album-viewer-photo", "viewer-photo"), ("album-viewer-zoom", "viewer-zoom"), ("album-viewer-broken", "viewer-broken"),
+                    ("album-sheet", "sheet"), ("album-sheet-page", "sheet-page"), ("album-sheet-deleted", "sheet-deleted")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM_BROKEN if _arg == "viewer-broken" else _ALBUM
+
+
+# Recordings in Album (src/vidstill.h): MP4s made up here, their boxes and
+# the still zyrec puts in one, no frame in them. The Library with two of them
+# on its first row, Videos among the albums and open, the viewer on one
+# before it plays and while it does (a test picture for its frames), and its
+# sheet
+def rec_mp4(png, ms, w, h):
+    """An MP4 as the launcher reads one: a length, a shape and a cover"""
+    import struct
+    def box(name, *parts):
+        body = b"".join(parts)
+        return struct.pack(">I", 8 + len(body)) + name + body
+    mvhd = box(b"mvhd", bytes(12), struct.pack(">II", 1000, ms), bytes(80))
+    tkhd = box(b"tkhd", bytes(76), struct.pack(">II", w << 16, h << 16))
+    data = box(b"data", struct.pack(">II", 14, 0), png)
+    udta = box(b"udta", box(b"meta", bytes(4), box(b"ilst", box(b"covr", data))))
+    return box(b"ftyp", b"isom", bytes(4)) + box(b"mdat", bytes(64)) + box(b"moov", mvhd, box(b"trak", tkhd), udta)
+
+
+_today, _before = _dt.date.today().isoformat(), (_dt.date.today() - _dt.timedelta(days=1)).isoformat()
+_ALBUM_VIDEOS = dict(_ALBUM)
+_ALBUM_VIDEOS["Screenshots/SNES/Super Metroid (USA) %s 21.39.02.mp4" % _today] = \
+    rec_mp4(scene_png(256, 224, (30, 60, 40), (100, 60, 50), (240, 160, 60)), 34200, 299, 224)
+_ALBUM_VIDEOS["Screenshots/PlayStation/Metal Gear Solid (USA) %s 18.10.00.mp4" % _before] = \
+    rec_mp4(scene_png(320, 240, (50, 70, 90), (60, 70, 60), (200, 220, 230)), 300000, 320, 240)
+for _name, _arg in (("album-videos-library", "library"), ("album-videos-years", "zoom-3"), ("album-videos-albums", "albums"),
+                    ("album-videos", "videos"), ("album-video", "viewer-video"),
+                    ("album-video-playing", "viewer-video-playing"), ("album-video-broken", "viewer-video-broken"), ("album-video-sheet", "sheet-video")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM_VIDEOS
+# One that a cut left, the newest: being repaired, and given up. Its tile, its
+# page, its Details, and the question before it goes
+_CUT = "Screenshots/SNES/.Super Metroid (USA) %s 21.41.00.mp4" % _today
+_ALBUM_MENDING = {**_ALBUM_VIDEOS, _CUT + ".part": bytes(300000), _CUT + ".list": b"rows"}
+_ALBUM_LOST = {**_ALBUM_MENDING, _CUT + ".left": b"x"}
+for _name, _arg, _card in (("album-mending", "library", _ALBUM_MENDING), ("album-mending-viewer", "viewer-video", _ALBUM_MENDING),
+                           ("album-lost", "library", _ALBUM_LOST), ("album-lost-viewer", "viewer-video", _ALBUM_LOST),
+                           ("album-lost-sheet", "sheet-video", _ALBUM_LOST), ("album-lost-ask", "lost-ask", _ALBUM_LOST)):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _card
+# The pop-ups of a recording, and the pill over the game as it begins and
+# once its words have closed (src/recpill.h)
+for _name, _kind in (("popup-rec-saved", "rec_saved"), ("popup-rec-failed", "rec_failed"), ("popup-rec-not-on", "rec_not_on"),
+                     ("popup-rec-full", "rec_full"), ("popup-rec-kept", "rec_kept"), ("rec-card", "rec_card"), ("share-port-card", "share_port_card"),
+                     ("popup-rec-shared", "rec_shared"), ("popup-rec-cut", "rec_cut"), ("popup-rec-big", "rec_big"), ("popup-mend-full", "mend_full"),
+                     ("rec-pill", "rec_pill"), ("rec-pill-half", "rec_half"), ("rec-pill-closed", "rec_pill_closed")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--popup", _kind]))
+# A private screen's first time in a recording, in the launcher's own top bar
+EXTRA.setdefault("rec-bar-hidden", ("demo", "PS1", ["--recording", "1200", "--popup", "rec_bar_hidden"]))
+# Share Screen (src/shareview_screen.c). Its code: nobody yet, two who watch, the
+# smaller picture, no PIN to type, the longest address, the code still to come, and
+# each page that says why there is no share. The list of places:
+# two TVs, the search, none found, and two of one name. A TV's page: asked, on,
+# with its sound on both, too slow, the sound on a headset, none at all, the
+# TV alone where headphones go silent too, and each way it ends
+for _kind in ("code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
+              "no-start", "no-picture", "stopped",
+              "where", "where-looking", "where-none", "where-twins",
+              "tv-asking", "tv", "tv-both", "tv-slow", "tv-headset", "tv-nosound", "tv-all",
+              "tv-cannot", "tv-taken", "tv-gone", "tv-wifi"):
+    EXTRA.setdefault("share-" + _kind, ("demo", "PS1", ["--screen-share", _kind]))
+# ...and MENU's row, shared with nobody there and with two who watch
+for _name, _kind in (("menu-share-on", "code"), ("menu-share-watching", "watching")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--menu", "Share Screen", "--screen-share", _kind]))
+# The pill while the screen is shared (src/sharesign.h), for one browser,
+# three and a TV: over a game, and in the launcher's own top bar on the home
+for _who in ("1", "3", "tv"):
+    EXTRA.setdefault("share-pill-" + _who, ("demo", "PS1", ["--popup", "share_pill_" + _who]))
+    EXTRA.setdefault("share-bar-" + _who, ("demo", "PS1", ["--sharing", _who, "--popup", "share_bar_" + _who]))
 
 
 # A zip whose game Diatom cannot unpack (DESIGN.md 11.63): its message
@@ -1748,6 +1943,24 @@ def set_lib(card, settings, on):
 for _tab in range(6):
     EXTRA.setdefault("menu-tab-%d" % _tab, ("demo", "PS1", ["--menu-tab", str(_tab), "--menu", "0"]))
 EXTRA.setdefault("menu-display-theme", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Theme"]))
+# Screensaver Shows (DESIGN.md 11.37), what the screensaver plays
+EXTRA.setdefault("menu-display-saver", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows"]))
+# ...its list, the cursor on each choice, its picture beside it
+for _k, _name in enumerate(("clock", "games", "album")):
+    EXTRA.setdefault("menu-saver-shows-" + _name, ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", str(_k)]))
+# ...and Clock's note on a handheld whose clock was never set (a day before
+# 2026): its corner has no clock, and the battery alone
+EXTRA.setdefault("menu-saver-shows-clock-unset", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", "0",
+                                                                    "--status", "10:08 date=2020-01-01 batt=82"]))
+# ...and the tutorial's step on such a handheld, Clock looked at
+EXTRA.setdefault("tour-saver-clock-unset", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-music", "--status", "10:08 date=2020-01-01"]))
+# ...and the clock, at four hours of a day
+for _name, _at in (("saver-clock-dawn", "06:25"), ("saver-clock", "10:08"), ("saver-clock-dusk", "18:20"), ("saver-clock-night", "22:40")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--saver", "clock", _at]))
+EXTRA.setdefault("saver-clock-south", ("demo", "PS1", ["--saver", "clock", "16:20", "--saver-south"]))
+EXTRA.setdefault("saver-clock-egg", ("demo", "PS1", ["--saver", "clock", "10:08", "--saver-south", "--saver-at", "20000"]))
+# ...and the tutorial's step that picks it
+EXTRA.setdefault("tour-saver", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-music"]))
 # Game Names' two (DESIGN.md 11.71), each with its note and its example name
 # under the list, in every language: Short and File Name
 for _k in range(2):
@@ -2444,7 +2657,10 @@ CARD2_STATES = {
                      "label GAMES\nserial 1A2B-3C4D\nsize 255869321216\nmount /mnt/SDCARD2\n",
     "usb-drive-two-unnamed": "seq 3\nstate unreadable\nslot TF2\ndisk mmcblk1\ndev \nlabel \nsize 255869321216\n",
 }
-EXTRA.setdefault("menu-storage-two", ("demo", "PS1", ["--menu-tab", "4", "--menu", "Storage"]))
+# The longest the two rooms get: the first keeps its unit where the second's
+# is another
+EXTRA.setdefault("menu-storage-two", ("demo", "PS1", ["--menu-tab", "4", "--menu", "Storage",
+                                                      "--card-room", "476300000000", "1900000000000"]))
 for _name in ("usb-drive-two", "usb-drive-two-unnamed"):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--usb-drive", "0", "two"]))
 
@@ -2515,6 +2731,11 @@ EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-but
 # Settings left waiting five seconds: another button, for a unit with no MENU
 # key, and the lesson after it on one
 EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+# On a unit whose device tree says it has none (src/menubutton.h's
+# MB_NO_KEY_TREE, in the shot's ZYPEROS_FLAG_DIR), the stick's press is MENU,
+# and SELECT held is said under that line from the start
+TREE_NO_MENU_KEY = {"tour-menu-known"}
+EXTRA["tour-menu-known"] = ("demo", "PS1", ["--tour", "menu", "2000"])
 # ...and its line once that button landed it: the stick's press where the
 # handheld has one, and SELECT held
 EXTRA["tour-menu-now"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "stick"])
@@ -2913,6 +3134,37 @@ def room_check(runs):
     return bad
 
 
+# How often a run says that it goes on, in seconds
+GOING_EVERY = 60.0
+
+
+class Going:
+    """A run's line on stderr, GOING_EVERY s apart at most, that it goes on
+    and how far it is: "shots: going: pixel2/de, 300 of 841". make check's
+    runner takes a check past its limit that wrote nothing for two minutes
+    for one that hangs (tools/check-run.py), and this check wrote nothing
+    from its start to its end: a half of the pictures that took over an hour
+    on a slower computer was stopped at 3600 s with no wrong picture (train
+    7c, 2026-12-26). A shot that hangs still stops its own run's lines; the
+    other runs end, and the silence after them is the hang's. On stderr: a
+    pass kept for the same launcher (main) keeps what stdout said, and these
+    are no part of a verdict"""
+
+    def __init__(self, who, of, every=None, clock=time.monotonic, out=None):
+        self.who, self.of, self.clock, self.out = who, of, clock, out
+        self.every = GOING_EVERY if every is None else every
+        self.said = clock()
+
+    def at(self, n):
+        """Said if it is time: whether it was"""
+        now = self.clock()
+        if now - self.said < self.every:
+            return False
+        self.said = now
+        print("shots: going: %s, %d of %d" % (self.who, n, self.of), file=self.out or sys.stderr, flush=True)
+        return True
+
+
 def run_language(code, shots, binary, keep, theme="light", device="pixel2", first=True, template=None):
     """One language's shots as one handheld: (device, code, notes, failures,
     data, drawn, said, room, taken), said the lines to print (a flaky shot,
@@ -2930,9 +3182,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             cards = clone_cards(template, tmp)
         out = keep if keep else Path(tmp) / "out"
         out.mkdir(parents=True, exist_ok=True)
+        going = Going("%s/%s" % (device, code), len(shots))
         for name, (card_name, tag, flags) in shots.items():
             if STOP.is_set():
                 break
+            going.at(len(taken))
             card = cards[card_name]
             reset_state(template if template is not None else Path(tmp) / "template", card)
             focus = PORT_FOCUS.get(name) or CTL_FOCUS.get(name) or R.SHOT_FOCUS.get(name) or \
@@ -3008,7 +3262,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (tree / _f).parent.mkdir(parents=True, exist_ok=True)
                     (tree / _f).write_text(_text)
                 env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
-            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM:
+            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM or name in TREE_NO_MENU_KEY:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
                 if name in BOOT_MARKS:
@@ -3017,6 +3271,8 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (flags / "cmdline").write_text(CMDLINES[name])
                 if name in NO_ROOM:
                     (flags / "zyperos-no-room").write_text(NO_ROOM[name])
+                if name in TREE_NO_MENU_KEY:
+                    (flags / "zyperos,no-menu-key").touch()
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
@@ -3280,6 +3536,8 @@ def main():
     i18n-shots on a Mac), and the same launcher and inputs again print it
     and pass at once (make check run again after a change to a document,
     a check or the device's system). ZYPEROS_SHOTS_CACHE=0 shoots anyway.
+    A merge train's gate sets that (tools/merge-train.py), and a release's
+    gate (CHECK_RELEASE_GATE) takes and keeps none by itself.
     Kept only for a run that shoots and writes nothing (no --keep,
     --coverage, --write-unshot or --parts)."""
     def stop(signum, frame):
@@ -3295,7 +3553,11 @@ def main():
             binary = Path(argv[i + 1]).resolve()
         elif a.startswith("--binary="):
             binary = Path(a.split("=", 1)[1]).resolve()
-    if not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
+    # A release's gate draws every picture: it takes no kept pass and keeps
+    # none, whoever started it and with whatever else in its environment
+    if os.environ.get("CHECK_RELEASE_GATE"):
+        print("shots: a release's gate: no kept pass is taken or kept, every picture is drawn")
+    elif not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
         key = verdict_key(binary, argv)
         if key:
             kept = cache_dir() / (key + ".txt")
@@ -3333,6 +3595,8 @@ def check():
     ap.add_argument("--keep", type=Path, help="keep the frames in DIR/<code>/, or DIR/<device>/<code>/ "
                     "for more than one handheld")
     ap.add_argument("--lang", action="append", help="this language only (more than once for more)")
+    ap.add_argument("--english", action="store_true", help="every screen in English alone, judged as the whole run "
+                    "judges English: the strings no shot draws too (make check-i18n-shots SHOTS_ENGLISH=1)")
     ap.add_argument("--strict", action="store_true", help="fail on the pseudo-locale's too")
     ap.add_argument("--coverage", action="store_true", help="list the strings no shot draws")
     ap.add_argument("--write-unshot", action="store_true",
@@ -3352,6 +3616,8 @@ def check():
                     "makes them once a gate), and leave it")
     ap.add_argument("only", nargs="*", help="shot names (default: all)")
     args = ap.parse_args()
+    if args.english and (args.lang or args.part or args.only):
+        ap.error("--english is every screen in English: no --lang, --part or shot names with it")
     if args.parts is not None:
         if args.parts < 1:
             ap.error("--parts takes a number of parts, 1 or more")
@@ -3375,7 +3641,7 @@ def check():
         print("FAIL no build-native/zyperos: make native first", file=sys.stderr)
         return 1
     shots = shot_list(args.only)
-    langs = args.lang or (i18n.CODES + [i18n.PSEUDO])
+    langs = ["en"] if args.english else args.lang or (i18n.CODES + [i18n.PSEUDO])
     # English is shot too whatever --lang asks: a language's cuts are read
     # against English's on the same handheld, and with no English run to
     # read them against they went unsaid (--lang vi --lang ko passed where
@@ -3408,36 +3674,86 @@ def check():
         SCRATCH.append(str(template))
         make_cards(template)
 
+    every = not args.only and not args.lang
+    # Every string is looked for when each handheld's English is here whole
+    full = every and sorted(devices) == sorted(DEVICES) and (not args.part or args.part[0] == 1)
+
+    def undrawn():
+        """The strings, and those no English shot draws on any handheld"""
+        st, seen = strings_of("en"), set()
+        for d in devices:
+            for text in results[(d, "en")][3]:
+                seen.update(st.ids(text))
+        return st, [n for n in st.names if n not in seen]
+
+    def known_of(code, notes):
+        """The notes that are said, not failed: a screen whose words met a
+        key or a mark before the check was there, until its own fix
+        (DESIGN.md section 14)"""
+        known = [n for n in notes if " into a key or a more mark " in n and
+                 n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
+        return known + [n for n in notes if ": slides: " in n and n not in known and
+                        KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
+
+    def english_fails():
+        """Whether English alone fails already"""
+        for d in devices:
+            notes, failures = results[(d, "en")][:2]
+            if failures or set(notes) - set(known_of("en", notes)):
+                return True
+        return bool(full and set(undrawn()[1]) - read_unshot()) or bool(room_check([(d, "en") for d in devices]))
+
     def out(d, c):
         return None if not keep else keep / c if len(devices) == 1 else keep / d / c
     global STOP
     ctx = multiprocessing.get_context()
     STOP = Stop(ctx)
     longest = sorted(runs, key=lambda r: r[1] != "en")
-    told = {}
+    told, stopped = {}, False
+
+    def take(r):
+        device, code, notes, failures, data, drawn, told[r], room, taken = got[r].result()
+        results[r] = (notes, failures, data, drawn)
+        ROOM_SEEN.update(room)
+        takes.update((device, code, s) for s in taken)
     with concurrent.futures.ProcessPoolExecutor(max_workers=jobs, mp_context=ctx, initializer=pool_start,
                                                 initargs=(STOP, shots, english, binary, args.theme, template)) as pool:
         try:
             got = {(d, c): pool.submit(pool_run, (d, c, out(d, c), d == devices[0])) for d, c in longest}
-            for r in runs:
-                device, code, notes, failures, data, drawn, told[r], room, taken = got[r].result()
-                results[r] = (notes, failures, data, drawn)
-                ROOM_SEEN.update(room)
-                takes.update((device, code, s) for s in taken)
+            # English first, which is a tenth of the shots and starts before
+            # the rest: a string no shot draws, or a screen English does not
+            # fit, fails in minutes, and the other languages are not shot to
+            # say so at the end. A run asked for its frames, its list or a
+            # language goes on
+            for d in devices:
+                take((d, "en"))
+            rest = [r for r in runs if r[1] != "en"]
+            if rest and every and not (keep or args.coverage or args.write_unshot or STOP.is_set()):
+                stopped = english_fails()
+            if stopped:
+                STOP.set()
+                pool.shutdown(wait=True, cancel_futures=True)
+                runs = [(d, "en") for d in devices]
+            else:
+                for r in rest:
+                    take(r)
         except BaseException:
             # Stopped, or a process that failed: each run ends after its
             # shot, its cards going with it, and the rest are not started
             STOP.set()
             pool.shutdown(wait=True, cancel_futures=True)
             raise
-    if STOP.is_set():
+    if STOP.is_set() and not stopped:
         # A process of the pool was stopped: its runs ended early
         raise KeyboardInterrupt
     # What the runs said as they went, in the runs' order
     for r in runs:
         for line in told[r]:
             print(line)
-    if args.part:
+    if stopped:
+        print("i18n-shots: English fails, so the other languages were not shot: make check-i18n-shots "
+              "SHOTS_ENGLISH=1 shoots it alone")
+    elif args.part:
         print(part_says(*args.part, names, takes))
 
     def texts(said):
@@ -3458,17 +3774,7 @@ def check():
                     code, name, d, len(english.get(name, []))) for d in said)
     # Every string a shot draws on any handheld, or says why it is none of
     # the shots'
-    english_runs = [results[(d, "en")] for d in devices if (d, "en") in results]
-    full = (not args.only and not args.lang and len(english_runs) == len(devices)
-            and sorted(devices) == sorted(DEVICES) and (not args.part or args.part[0] == 1))
-    gone = []
-    if english_runs:
-        st = strings_of("en")
-        seen = set()
-        for run_en in english_runs:
-            for text in run_en[3]:
-                seen.update(st.ids(text))
-        gone = [n for n in st.names if n not in seen]
+    st, gone = undrawn()
     if args.coverage:
         for name in gone:
             print("undrawn " + name)
@@ -3488,7 +3794,7 @@ def check():
                   "python3 tools/i18n-shots.py --write-unshot" % n)
     if any((t, "en") in runs and (o, "en") in runs for t, o in room_pairs()):
         if importlib.util.find_spec("PIL") is None:
-            print("note the room on a taller canvas is not measured: no Pillow (python3 -m pip install Pillow)")
+            print("skipped: the room on a taller canvas, no Pillow (python3 -m pip install Pillow)")
         for device, said_bad in room_check(runs).items():
             results[(device, "en")][1].extend(said_bad)
     bad = 0
@@ -3497,12 +3803,7 @@ def check():
         # Which handheld, where there is more than one
         on = device + ":" if len(devices) > 1 else ""
         notes, failures = [on + n for n in notes], [on + f for f in failures]
-        # A screen whose words met a key or a mark before the check was there:
-        # said, not failed, until its own fix (DESIGN.md section 14)
-        known = [n for n in notes if " into a key or a more mark " in n and
-                 n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
-        known += [n for n in notes if ": slides: " in n and n not in known and
-                  KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
+        known = known_of(code, notes)
         for n in known:
             print("known " + n)
         notes = [n for n in notes if n not in known]

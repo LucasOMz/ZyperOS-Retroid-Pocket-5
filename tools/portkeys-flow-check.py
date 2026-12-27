@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Compile the actual portkeys reader and loop, its menu's and lock's stop and go on a
-framebuffer panel (menu_show_fb), the menu over a port still starting (menu_waiting), and the
-degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles."""
+framebuffer panel (menu_show_fb), the menu over a port still starting (menu_waiting), the
+port's pad told to launch.sh (pc_start), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
+And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
+program of its own (portkeys-rec-check.c)."""
 from pathlib import Path
 import os
 import shlex
@@ -24,10 +26,23 @@ wait = source.index('static int menu_waiting(bool lock)\n{')
 wait_end = source.index("/* A process's state letter", wait)
 # And the degrees "Getting hot" is said at over a port, whole: heat_trip_c
 heat = source.index('static int heat_trip_c(int saved, const char *sysroot)\n{')
-heat_end = source.index("/* A notice from the launcher's file", heat)
+heat_end = source.index('/* 0xAARRGGBB with straight alpha', heat)
 # And the Bluetooth headset's volume, whole: headset_volume
 hs = source.index('static const char *headset;')
 hs_end = source.index('static void apply_volume(void)', hs)
+# And the port's pad made and told to launch.sh, or let go of again, whole:
+# pc_drop and pc_start
+pad = source.index('static void pc_drop(int pad)\n{')
+pad_end = source.index('/* An event of the joypad, read', pad)
+# And the screenshot's button and the recording, whole: its state, and from
+# the hold to the end of rec_tick, without what the capture is told (cap_tick)
+state = source.index('static struct {\n\tchar programs[600];')
+state_end = source.index('} RC;\n', state) + len('} RC;\n')
+last = 'RC.late_till = now_ms() + REC_LATE_MS;\n}\n'
+rec = source.index(last, state_end) + len(last)
+rec_end = source.index('/* What the capture may see here (src/capshare.h)', rec)
+tick = source.index('/* The chord pressed */\nstatic void shot_pressed(void)', rec_end)
+tick_end = source.index("/* ---- MENU's chords over a port", tick)
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -44,9 +59,16 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
         f'#line {source[:heat].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[heat:heat_end])
     (Path(tmp) / 'portkeys-headset.inc').write_text(
         f'#line {source[:hs].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[hs:hs_end])
+    (Path(tmp) / 'portkeys-pad.inc').write_text(
+        f'#line {source[:pad].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[pad:pad_end])
+    looks = source.index('#define REC_LOOK_MS')
+    (Path(tmp) / 'portkeys-rec.inc').write_text(source[looks:source.index('\n\n', looks)] + '\n' + ''.join(
+        f'#line {source[:a].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[a:b]
+        for a, b in ((state, state_end), (rec, rec_end), (tick, tick_end))))
     binary = str(Path(tmp) / 'check')
-    command = shlex.split(os.environ.get('CC', 'cc'))
-    command += shlex.split(os.environ.get('PK_FLOW_CFLAGS', '-O2 -Wall -Wextra -Werror'))
+    cc = shlex.split(os.environ.get('CC', 'cc'))
+    cc += shlex.split(os.environ.get('PK_FLOW_CFLAGS', '-O2 -Wall -Wextra -Werror'))
+    command = list(cc)
     command += ['-std=gnu11', '-I' + tmp, '-I' + str(root / 'src'),
                 '-I' + str(root / 'tools'), '-I' + str(root / 'diatom/src'),
                 '-I' + str(root / 'diatom/include'), str(root / 'tools/portkeys-flow-check.c'),
@@ -58,3 +80,7 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
                 '-lsqlite3', '-lm', '-o', binary]
     subprocess.run(command, check=True)
     subprocess.run([binary], check=True, timeout=15)
+    recs = str(Path(tmp) / 'rec-check')
+    subprocess.run(cc + ['-std=gnu11', '-I' + tmp, '-I' + str(root / 'src'), '-I' + str(root / 'tools'),
+                         str(root / 'tools/portkeys-rec-check.c'), '-o', recs], check=True)
+    subprocess.run([recs], check=True, timeout=15)

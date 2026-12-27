@@ -7,6 +7,7 @@
 #include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "platform.h"
+#include "posename.h"
 #include "fileio.h"
 #include "hotspot.h"
 #include "ingame_screen.h"
@@ -304,7 +305,7 @@ static void view_shot(link_view *v)
 	memset(v, 0, sizeof *v);
 	v->medium = LINK_WIFI;
 	v->self = self;
-	v->code = "4821";
+	v->code = pose_code("4821");
 	v->peer = v->joining = hosts[0];
 	switch (g_shot_link_kind) {
 	case LINK_SHOT_STARTING: v->st = LINK_HOST_STARTING; break;
@@ -494,6 +495,7 @@ void link_panel(app *a, const char *heading, const menu_row *rows, int n, int se
 	for (i = 0; i < LINKPANEL_LINES; i++) p.lines[i] = rows[1 + i].label;
 	p.dots = rows[4].label != NULL;
 	p.code = rows[5].label;
+	p.secret = rows[5].live;
 	if (p.code && !strncmp(p.code, LINKPANEL_QR_MARK, 2)) {
 		p.qr = p.code + 2;
 		p.code = NULL;
@@ -1262,7 +1264,12 @@ static void lop_notice(link_news what, const char *peer)
 	if (what == LINK_NEWS_LINKED) snprintf(body, sizeof body, T(S_LINK_LINKED_WITH), peer);
 	else if (what == LINK_NEWS_LEFT) snprintf(body, sizeof body, T(S_LINK_LEFT), peer);
 	else snprintf(body, sizeof body, "%s", T(S_LINK_LOST));
-	notice_queue(NQ_SET, 0, 3000, T(S_LINK_ROW), body, NULL, 0, 0);
+	{
+		const bool lost = what != LINK_NEWS_LINKED && what != LINK_NEWS_LEFT;
+
+		notice_queue_art(NQ_SET, 3000, lost ? TOASTART_LINK_LOST : TOASTART_LINK,
+		                 lost ? TOAST_FAILED : TOAST_PLAIN, T(S_LINK_ROW), body);
+	}
 }
 
 static const link_ops g_link_ops = {

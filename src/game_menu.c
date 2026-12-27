@@ -69,9 +69,9 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	out[n++] = (menu_row){ T(S_SYSMENU_CHEEVOS), gi->cheevos,
 	                       gi->has_cheevos || gi->cheevos_unchecked };
 	/* Favorite is back here, on 2026-11-08: Y on the shelf now starts a game
-	 * fresh, so marking one moved to this page, Y on it or A on the row */
+	 * fresh, so marking one moved to this page, A on the row */
 	if (gi->can_favorite)
-		out[n++] = (menu_row){ T(S_CONTROLS_FAVORITE), gi->favorite ? MENU_KEY_Y_ON : MENU_KEY_Y_OFF, true };
+		out[n++] = (menu_row){ T(S_CONTROLS_FAVORITE), T(gi->favorite ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
 	/* Add to Collection (DESIGN.md 11.56) beside it, the other list of the
 	 * player's own: A opens the collections, a tick on each it is in, and
 	 * New Collection under them (src/collect_screen.c) */
@@ -98,11 +98,6 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	 * panel, so whether there is one is already answered by looking; Cover
 	 * and Video below says what is missing, and its page shows the rest.
 	 *
-	 * Favorite. Y does it from the shelf, on both screens that have a cursor,
-	 * and a second way to do the same thing is a second thing to keep working.
-	 * The row also had to rebuild the Favorites shelf under its own cursor and
-	 * decide whether the game it was describing had moved out from under it.
-	 *
 	 * Saves. The save carousel shows them when you load, which is the moment
 	 * anyone cares, and it shows the actual frames rather than a count. This
 	 * row was the only one here about your copy rather than the game, and it
@@ -127,6 +122,14 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 		out[n++] = (menu_row){ T(S_MEDIA_ROW),
 		                       !gi->has_art ? T(S_MEDIA_VALUE_NO_COVER)
 		                       : !gi->has_snap ? T(S_MEDIA_VALUE_NO_VIDEO) : NULL, true };
+	/* Change Cover, under it: one of the game's own screenshots, as Album's
+	 * Use as Cover does with the one in sight. Absent with none. */
+	if (!gi->own_art && gi->shots > 0) {
+		static char many[64];
+
+		snprintf(many, sizeof many, TN(S_MEDIA_SHOTS, gi->shots), gi->shots);
+		out[n++] = (menu_row){ T(S_MEDIA_SHOTS_ROW), many, true };
+	}
 	/* Which card PortMaster installs ports on, where there are two */
 	if (gi->pm_cards)
 		out[n++] = (menu_row){ T(S_PORTMASTER_PORTS_ON),
@@ -297,6 +300,8 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 		 * game's speed and not its picture; over your PICO-8 where
 		 * portkeys draws it (u->port_hud) */
 		if (!u->port || u->port_hud) ids[n++] = GM_HUD;
+		/* What leaves the handheld comes after all that is on its own screen */
+		if (u->screenshare) ids[n++] = GM_SCREENSHARE;
 	} else if (t == GT_CONTROLS && !gm_ctltab(u)) {
 		/* Over a program whose buttons are its own: its read-only pages
 		 * (src/controls.c, src/portdoc.h), which a game's All Controls
@@ -367,7 +372,7 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 		S_GAMEMENU_PAK, S_PLAYER2_ROW, S_GAMEMENU_DISC, S_GAMEMENU_STRENGTH,
 		S_GAMEMENU_UNDO, S_GAMEMENU_HUD, S_SYSMENU_CORE_SETTINGS,
 		S_GAMEMENU_BORDER, S_GAMEMENU_BORDER_COLOR, S_CHEATS_ROW,
-		S_SCREEN_TITLE, S_LINK_ROW,
+		S_SCREEN_TITLE, S_LINK_ROW, S_SCREENSHARE_ROW,
 	};
 
 	menu_row full[GM_MAX_ROWS];
@@ -430,6 +435,8 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 	/* Quiet with no adapter in, and saying why (DESIGN.md 12) */
 	full[GM_LINK].value = u->link_quiet ? T(S_MENU_NEEDS_WIFI) : u->link_value;
 	full[GM_LINK].live = !u->link_quiet;
+	full[GM_SCREENSHARE].value = u->screenshare;
+	full[GM_SCREENSHARE].live = !u->screenshare_quiet;
 	if (u->discs > 1)
 		full[GM_DISC].value = gm_disc_value(u, b->disc, sizeof b->disc, u->disc_fits);
 	/* X quits from anywhere on the page (gm_x_row), and Quit says so */

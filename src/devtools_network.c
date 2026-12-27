@@ -17,6 +17,7 @@
 #include "usbpeer.h"        /* plat_usb_peer, plat_usb_power */
 #include "uisound.h"
 #include "wifi.h"
+#include "textadd.h"
 
 #include <dirent.h>
 #include <stdlib.h>
@@ -242,7 +243,7 @@ static void dns_of(char *out, size_t n)
 		char ns[64];
 
 		if (sscanf(line, " nameserver %63s", ns) != 1 || at + strlen(ns) + 3 >= n) continue;
-		at += (size_t)snprintf(out + at, n - at, "%s%s", at ? ", " : "", ns);
+		text_addf(out, n, &at, "%s%s", at ? ", " : "", ns);
 	}
 }
 
@@ -456,4 +457,5 @@ static bool shot(app *a, const char *what)
 const dt_page_ops devtools_network_ops = {
 	.enter = enter, .leave = leave, .keys = keys, .back = back, .body = body, .snap = snap,
 	.line = line, .tick = tick, .wants_run = no_run, .run = NULL, .shot = shot,
+	.secret = true,
 };

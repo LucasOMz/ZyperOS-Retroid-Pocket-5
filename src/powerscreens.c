@@ -141,6 +141,7 @@ void lowbatt_off_frame(app *a, const zr_pose *from, unsigned t, unsigned now)
 	}
 	p.blink = 0.0f;
 	p.tongue = 0.0f;
+	p.worry = 1.0f;
 	lowbatt_draw(a, now, &p, dim, 1.0f - k, 0.0f);
 }
 
@@ -282,7 +283,7 @@ static bool chg_held(void)
  * tilt, rising and falling with a slow breath (**zyper-sleep**) */
 static zr_pose chg_pose(unsigned t)
 {
-	zr_pose p = { ZYPER_TILT_DEG, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f };
+	zr_pose p = { ZYPER_TILT_DEG, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f };
 	float ph = (float)(t % DS_MS_ZYPER_SLEEP) / (float)DS_MS_ZYPER_SLEEP;
 
 	p.dy = -3.0f * (0.5f - 0.5f * cosf(2.0f * (float)M_PI * ph));
@@ -830,6 +831,8 @@ bool charge_instead(app *a)
 	bgm_hold(BGM_HOLD_START, true);
 	playing_mark_clean();
 	anim_poweroff(a);
+	/* On, for as long as the charge takes: no power-off is under way */
+	plat_ending(false);
 	st = charging_until(a);
 	if (st == CS_START) {
 		FILE *f = fopen(plat_flag(CHG_RESTART), "w");

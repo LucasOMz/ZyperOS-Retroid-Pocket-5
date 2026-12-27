@@ -33,8 +33,10 @@
  * first day puts the thing you actually come back to five rows down. */
 /* Random Game under Play Time: the other row about playing rather than about
  * the device - one game from every system, picked for you (src/randgame.h). */
-/* Controls and About are the two rows you only read, so they sit together at
- * the end, after everything that changes something. */
+/* Help is the last tab: what you come to when you need help or something is
+ * wrong (Controls, Show Tutorial, Report a Bug, Suggest an Idea). About
+ * ZyperOS and Developer Tools are about the handheld, so they close System
+ * (2026-12-22). */
 /* Date & Time is setup too, so it ends that group: on the Pixel 2, which has
  * no network to take the time from, it is the first thing to set. */
 /* Search Games above them all: a game from any system by a few letters of its
@@ -51,7 +53,7 @@
 /* Menu Music directly under UI Sounds: the other sound the launcher makes on
  * its own, from the card's Menu Music folder and ZyperOS's tracks
  * (src/bgm.h). */
-/* System Update just above About (the update lab, 2026-11-05): its value is
+/* System Update, over Update Channel (the update lab, 2026-11-05): its value is
  * the installed version, or the news when there is some. Only on a device
  * whose card has the update program (docs/updates.md). */
 /* PM_CHANNEL is Update Channel, under System Update and only with it:
@@ -78,9 +80,8 @@
  * lights show (src/sidelights.h), the other row about the battery, a page of
  * switches since the side lights lab (2026-11-06). Only where the device has
  * such lights (no_lights: plat_side_light_parts is none). */
-/* Show Tutorial between Controls and About: the same buttons as Controls,
- * taught a step at a time rather than listed (DESIGN.md 11.10), and like the
- * two either side of it, a row nobody needs every day. */
+/* Show Tutorial under Controls: the same buttons, taught a step at a time
+ * rather than listed (DESIGN.md 11.10). */
 /* PM_SCRAPER is Downloads (src/dl_screen.h): every download of game data -
  * covers, videos, names, achievements - in one row and its page, in place of
  * the Scraper and Achievements rows (my pick in the downloads lab, 2026-11-19:
@@ -95,14 +96,15 @@
  * storage beside its software update: how the card is used, part by part
  * (src/storage.h, DESIGN.md 11.32). Its value is the room left. My pick in
  * the Storage lab, 2026-11-07. */
-/* Developer Mode above System Update, on a development image only: the USB link and
- * its SSH always on with the cable in, rather than the question a computer
+/* PM_DEVELOPER is Developer Mode, under About ZyperOS. On a release image it is
+ * there once unlocked and opens its page; on a development image it is a
+ * switch: the USB link and its SSH always on with the cable in, rather than the question a computer
  * gets (src/usblink.h). My pick in the USB lab, 2026-11-05. */
-/* PM_DEVTOOLS is Developer Tools, About's last row, under Show Tutorial:
+/* PM_DEVTOOLS is Developer Tools, System's last row, under Developer Mode:
  * the pages for debugging ZyperOS on the handheld (src/devtools.h, DESIGN.md
  * 11.80), there only while Developer Mode is on (`no_devtools`), so a player
- * who never unlocks it sees no new row. About's last row, beside the
- * handheld's facts (2026-12-11); its name in the language on
+ * who never unlocks it sees no new row. Beside the handheld's facts
+ * (2026-12-11, on System since 2026-12-22); its name in the language on
  * (sysmenu.devtools), its pages in English. */
 /* PM_LANGUAGE is Language, under Date & Time and Clock: the regional
  * settings together, as a phone keeps Language and Region (My pick in
@@ -125,10 +127,20 @@
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
-/* PM_MESH is Private Network, under Sync: the network of the player's own
+/* PM_IMMICH is the player's own photo server, under Sync (DESIGN.md 11.68;
+ * my pick in the Album lab, 2026-12-22). Its value is the state: Off, On,
+ * Backup off, Sign in again; with no radio and no other network it stays
+ * and says Needs Wi-Fi, as Sync's does. */
+/* PM_MESH is Private Network, under Immich: the network of the player's own
  * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
  * A opens its page, which says what it needs. Only where the image has the
  * program of a service (no_mesh). */
+/* PM_SCREENSHARE is Share Screen, under Private Network: what the handheld shows and plays,
+ * live, in a browser on the same network (src/screenshare.h). Its value is the
+ * state: Off, On, or how many watch; A starts a share if none runs and
+ * opens its screen, where the code is. Only where the image has its
+ * sender (no_screenshare); on no network it stays and says Needs Wi-Fi, and A
+ * says what it needs. My picks in the Share Screen lab, 2026-12-23. */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -136,7 +148,7 @@
  * is the job; A opens the list, a note under each. Only where the handheld
  * has the switch (no_fnswitch). 2026-12-12, asked for on the Discord. */
 /* MENU IS IN TABS (DESIGN.md 11.3, my picks 2026-11-12): Games, Display,
- * Sound, Connections, System and About, L1 and R1 going round them. The rows
+ * Sound, Connections, System and Help, L1 and R1 going round them. The rows
  * are in the enum by tab, and in a tab in the enum's order; which tab a row
  * is in is sys_menu_tab_of's to say. A row added to MENU goes into this enum
  * where its tab's rows are, and into sys_menu_tab_of's switch, which the
@@ -178,7 +190,7 @@ typedef enum {
 	/* Games */
 	PM_SEARCH, PM_STATS, PM_RANDOM, PM_SCRAPER,
 	/* Display */
-	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER,
+	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER, PM_SAVER_SHOWS,
 	PM_SHADER,
 	PM_STRENGTH,
 	PM_SCREEN,
@@ -186,17 +198,16 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_MESH, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
-	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
-	/* Developer Mode, System's last row (Tarik, 2026-12-19: in System, no
-	 * value on a release image, where it only opens its page) */
-	PM_DEVELOPER,
-	/* About */
-	PM_TEST, PM_ABOUT, PM_REPORT, PM_IDEA, PM_CONTROLS, PM_TOUR,
-	PM_DEVTOOLS,
+	PM_STORAGE, PM_UPDATE, PM_CHANNEL, PM_ABOUT,
+	/* and the developer's two, last: Developer Mode (in System, with no value
+	 * on a release image, where it only opens its page) and its tools */
+	PM_DEVELOPER, PM_DEVTOOLS,
+	/* Help */
+	PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA,
 	PM_ROWS
 } pm_row;
 
@@ -204,7 +215,7 @@ typedef enum {
  * after a start, and on the tab and row it was closed on after that, until
  * the handheld powers off; on Connections' USB Device while a plug waits. */
 typedef enum { PT_GAMES, PT_DISPLAY, PT_SOUND, PT_CONNECTIONS, PT_SYSTEM,
-               PT_ABOUT, PT_TABS } pm_tab;
+               PT_HELP, PT_TABS } pm_tab;
 
 
 /* Random Game is under Games: one of the games that row counts, picked and
@@ -255,12 +266,6 @@ typedef enum {
  * Game, Sort By, Favorites First, View */
 typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VIEW } sm_all_row;
 #define SM_ALL_ROWS 6
-
-/* What the Screenshots shelf's menu is (DESIGN.md 11.68): Sort By, its
- * own three (sort.h's SORT_SHOTS_ORDERS), and View. No count, no Random
- * Game: a shot is no game to count or to pick, and its game is on its own
- * shelf. */
-#define SM_SHOT_ROWS 2
 
 /* What the Collections shelf's menu is (src/collect.h, DESIGN.md 11.56),
  * headed by the collection's name: on its top, the collection under the
@@ -355,12 +360,12 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
- * Report a Bug in About (1.1.2) made 49, and 52 is room again; Test This
+ * Report a Bug (1.1.2) made 49, and 52 is room again; Test This
  * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
  * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 56
+#define MENU_MAX_ROWS 57
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -408,7 +413,7 @@ typedef struct {
 	/* Which row each is and how many: a pm_row on the ZyperOS menu's tabs,
 	 * an sm_mp4_row on MP4's shelf, an sm_row on a system's. What a key acts
 	 * on is what was drawn, not the device asked again. A shelf whose rows
-	 * never move (Favorites, Recents, Screenshots, Collections) has its
+	 * never move (Favorites, Recents, Album, Collections) has its
 	 * places there, and n_ids 0. */
 	unsigned char id[MENU_MAX_ROWS];
 	int n_ids;
@@ -429,7 +434,6 @@ typedef struct {
 	bool games;              /* the system menu, rather than ZyperOS's own */
 	bool fav;                /* and that shelf is Favorites; see SM_FAV_ROWS */
 	bool coll;               /* or Collections; see SM_COLL_ROWS */
-	bool shots;              /* or Screenshots; see SM_SHOT_ROWS */
 	bool recents;            /* or Recents, whose fifth row is Card Picture */
 	bool all;                /* or All Games; see SM_ALL_ROWS */
 	bool recents_screen;     /* and its value Last Screen, not Cover */
@@ -481,10 +485,12 @@ typedef struct {
 	 * Mode on. */
 	bool        no_devtools;
 	/* Not a test build (src/testbuild_screen.h): no Test This Build row
-	 * (PM_TEST), About's first on one, its value the build's name
+	 * (PM_TEST), Help's first on one, its value the build's name
 	 * (`test_build`, "rc.3") in **accent-ink**. False means present, as
 	 * for the radios. */
 	bool        no_test_build;
+	/* Nothing for What's New to show here (src/whatsnew.h): no row */
+	bool        no_news;
 	const char *test_build;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
@@ -588,6 +594,7 @@ typedef struct {
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
+	int         saver_shows; /* Screensaver Shows: 0 the clock, 1 the games' videos, 2 Album */
 	int         charge_limit;   /* percent, 0 for Off */
 	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
 	 * for no value, which the launcher never leaves where the row is */
@@ -630,9 +637,19 @@ typedef struct {
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
+	/* Immich (src/immich_screen.h): its value, NULL for Off, and dead
+	 * only with no way to a network */
+	const char *immich;
+	bool        immich_dead;
 	/* Private Network: whether the image has a service for it, and the state */
 	bool        no_mesh;
 	const char *mesh;
+	/* Share Screen (src/shareview_screen.h): no row where the image has no
+	 * zystream (no_screenshare); its value the state (Off, On, 2 watching, Needs
+	 * Wi-Fi), and dead, saying why on A, on no network (screenshare_dead) */
+	bool        no_screenshare;
+	const char *screenshare;
+	bool        screenshare_dead;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;
@@ -721,6 +738,13 @@ int sys_menu_tab_rows(const sys_ui *u, pm_tab t, pm_row *out);
 void sys_menu_auto_off_label(int seconds, char *out, size_t n);
 /* The screensaver's delay in the same words: "off" for 0, then "30s", "1m" */
 void sys_menu_saver_label(int seconds, char *out, size_t n);
+/* Screensaver Shows' note under its list while the clock is under the cursor:
+ * what it shows, or, on a handheld whose clock was never set, that the clock
+ * is to be set first and where (the row, as MENU names it), written into
+ * `out`. The clock is not shown until then (src/saver_screen.c); the choice
+ * stays the player's. The tutorial's screensaver step says the same sentence
+ * (tour_set_clock_first). */
+const char *sys_menu_saver_clock_note(bool clock_set, char *out, size_t n);
 
 /* System Order's value, "A to Z" or "Release Date", and Battery Icon's,
  * "Bars" (0), "Percentage" (1) or "Time Left" (2), in the language that is
@@ -777,8 +801,11 @@ typedef struct { char size[CFG_MAX_SYSTEMS][32]; char total[32]; } snaps_bufs;
 /* `console` gets, for a SN_CONSOLE row, its index in u->c. */
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,
                         sn_row *ids, int *console);
-/* Bytes as the rows write them: "212 MB", "1.4 GB". */
+/* Bytes as the rows write them: "212 MB", "1.4 GB", "3.9 TB". */
 void sys_menu_bytes(unsigned long long n, char *out, size_t outn);
+/* The size a card is sold as (st_nominal's answer): "128 GB", "1.5 TB", with
+ * a tenth only where there is one. */
+void sys_menu_card_size(unsigned long long n, char *out, size_t outn);
 
 /* MENU > Side Lights' page (src/sidelights.h): a row for each part the
  * device's lights show (`parts`, plat_side_light_parts), On or Off, stepped
@@ -804,8 +831,8 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
  * many rows, at most LIGHTS_REST_ROWS. */
 int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
 
-/* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Screenshots (with one),
- * a rule, then every system the card has games for (`names` and `tags`, `n`
+/* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Album (with
+ * a picture), a rule, then every system the card has games for (`names` and `tags`, `n`
  * of them, in the home's order), each On or Off as homesys_shown says,
  * stepped by Left, Right or A; then the note. While one system alone is on,
  * its row is dead and a second note says why. `ids` gets each row's tag, NULL
@@ -817,10 +844,10 @@ typedef struct {
 	/* The card has a collection (src/collect.h): Collections has its row,
 	 * as a system has one only with games */
 	bool coll;
-	/* The card has a screenshot (shelf_shots_have): Screenshots has its row */
+	/* The card has a picture (shelf_shots_have): Album has its row */
 	bool shots;
 } homesys_ui;
-/* The groups' rows first: Favorites, Recents, Collections, Screenshots and
+/* The groups' rows first: Favorites, Recents, Collections, Album and
  * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
  * counts the first four and the systems: All Games is Off as it ships, so a
  * new card's value is All, as before it came (my pick in its lab). */

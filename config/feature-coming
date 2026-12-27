@@ -1,0 +1,83 @@
+# What is in work and not in main yet, by hand: the features that people ask
+# about before they are merged. tools/feature-matrix.py reads it into the
+# table's "Coming in" group, and the Board's Control Room draws it.
+#
+# A feature is a block:
+#
+#   + its name | the group it joins | where it is made | the file that says it is in main
+#   handheld handheld | none, choice, unbuilt or tried | the reason, or who tried it | its record
+#
+# - where it is made: its pull request (pull/1162) or, with none yet, its
+#   branch (branch/mesh-net); its Board item after it (board/246).
+# - the file: one that the feature adds, or file:words for a file that is
+#   there already and gets those words. Once it is in the tree the feature
+#   is in main, and make check-feature-matrix fails until the feature has its
+#   own row and its rule in tools/feature-matrix.py and its block is out of
+#   here. So a row cannot stay "coming" by mistake. A feature that is only
+#   planned has its Board item alone and "-" here: every cell is Not built
+#   yet until it has a branch.
+# - a handheld with no line is In work, as the feature is: shared code is the
+#   same everywhere. A line says what is so on that handheld alone:
+#     none     its hardware cannot
+#     choice   it is left out there on purpose, or it does not apply to it
+#     unbuilt  it is not built for it yet
+#     has      it has it already
+#     tried    somebody tried it on one. Only from a record, which the last
+#              part names: a test on a Board item or the handheld's line in
+#              the pull request. Never a guess.
+#   The words are one plain sentence for people who test, with no full stop;
+#   a file or an option goes after " // ".
+
+# ---- Connections
+
++ An iPhone's internet over USB | Connections | branch/iphone-internet | src/phonelink.h:phonelink_says_ready
+rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pairs with an iPhone // BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone
+
++ Share Games | Connections | pull/901 board/19 | src/sendplan.c
+
+# ---- Controls
+
+# ---- Display
+
++ Russian language | Display | pull/1209 pull/1066 board/235 | design/fonts/ru-menu.ttf
+
+# ---- Sound
+
++ MP4 shows | Sound | branch/mp4-shows | src/vidwatch.h
+
+# ---- Power and lights
+
++ A kernel that starts sooner | Power and lights | branch/r36s-lz4-kernel board/353 | plastron/buildroot/board/r36s/r36s.flavor:SYSTEM_BOOT_LZ4
+pixel2 | has | Packed this way already
+r36s | tried | its kernel started 0.19 s sooner on one | board/353
+brick brickpro smartpro smartpros rg35xxsp | unbuilt | this work is for the R36S's and the G350's images
+
+# ---- Storage
+
+# ---- Games and ports
+
++ App store | Games and ports | branch/apps-113 board/124 pull/1221 | src/store_screen.c
+rg35xxsp | unbuilt | its image cannot start apps yet // no portkeys there, so no zyapp (docs/apps.md on the branch)
+
++ Files, with its text editor | Games and ports | branch/tarikbc/app-files-551081 board/22 | apps/files/main.c
+rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
+
++ Book reader | Games and ports | branch/tarikbc/app-reader-17a8c8 board/253 | apps/reader/src/main.c
+rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
+
++ Starter games | Games and ports | branch/free-games-113 board/292 | src/starter.c
+
++ MSX2 cartridges start with no BIOS brought | Games and ports | pull/1174 board/316 | mk/msx-bios-check.sh
+
++ Beehive packs | Games and ports | pull/860 | mk/build-beehive.sh
+
++ Vulkan for ports | Games and ports | branch/ports-vulkan | src/portgfx.c
+brick brickpro smartpro smartpros rg35xxsp g350 | unbuilt | its image does not build the part that these ports draw with // FNA3D is in px2_defconfig and r36s_defconfig alone
+
++ Save states for Java games | Games and ports | pull/1263 branch/trimui-java-states board/80 | diatom/src/procstate.c
+pixel2 | tried | a Java test game was saved and loaded on one, after a restart too | pull/1263
+rg35xxsp | unbuilt | its image has no part that saves a running program yet // CRIU is in the six other defconfigs on the branch; the four TrimUI handhelds get it there, with a clock library for the A133's Linux 4.9
+
++ Save states in ports | Games and ports | branch/port-states-launcher branch/portstate board/80 | src/portstates.h
+rg35xxsp | unbuilt | it runs no ports yet | board/117
+brick brickpro smartpro smartpros | unbuilt | its image has no part that saves a running port yet // CRIU is in the px2, r36s and g350 defconfigs there

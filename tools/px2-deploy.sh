@@ -82,8 +82,9 @@
 #    starts again when it needs it. gauge: gauge, which init starts again.
 #    /etc/asound.conf: what plays sound.
 #  - eq-port.sh, portkeys, pico8/, openbor/, portmaster/, zyperos-update,
-#    the ports' equalizer: nothing; they are read at the next port (or
-#    System Update).
+#    zystream, zycast, the ports' equalizer: nothing; they are read at the
+#    next port (or System Update, or the next Share Screen: a share that
+#    runs ends when the player stops it, not in a deploy).
 # After a restart the deploy waits for SSH and says which build each
 # restarted program runs.
 set -eu
@@ -151,7 +152,14 @@ status) [ -z "$SRC" ] && [ -z "$PIECES" ] && [ "$FROMSYS" = 0 ] && [ "$NORESTART
 esac
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/px2-deploy.XXXXXX") || die "no scratch folder"
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 trap 'rm -rf "$W"; exit 130' INT
 trap 'rm -rf "$W"; exit 143' TERM
 
@@ -393,7 +401,7 @@ plan() {
 		diatom | cores/*) diatom=1 launcher=1 ;;
 		mp4d) mp4d=1 ;;
 		p2d) p2d=1 ;;
-		eq-port.sh | portkeys | zyperos-update | bt-alsa.sh | pico8/* | openbor/* | portmaster/* | .files) later="$later $p" ;;
+		eq-port.sh | portkeys | zyperos-update | zyrec | zycap | zystream | zycast | bt-alsa.sh | pico8/* | openbor/* | portmaster/* | .files) later="$later $p" ;;
 		/etc/asound.conf) diatom=1 mp4d=1 launcher=1 ;;
 		/usr/sbin/gauge) gauge=1 ;;
 		/*) later="$later $p" ;;
@@ -540,7 +548,7 @@ say_plan() {
 	else
 		echo "px2-deploy: restarting $(plan_names)"
 	fi
-	[ -z "$LATER" ] || echo "px2-deploy: read at their next use (a port, System Update), nothing to restart for:$LATER"
+	[ -z "$LATER" ] || echo "px2-deploy: read at their next use (a port, System Update, Share Screen), nothing to restart for:$LATER"
 	return 0
 }
 
@@ -593,7 +601,8 @@ true
 EOF
 	} > "$W/status.sh"
 	$SSH 'sh -s' < "$W/status.sh"
-	exit $?
+	DONE=1
+	exit 0
 fi
 
 if [ "$MODE" = restore ]; then
@@ -661,10 +670,11 @@ EOF
 	awk -F"$TAB" '$1 == "restored" || $1 == "unbound" { print $2 }' "$W/done" > "$W/changed"
 	plan
 	say_plan
-	[ "$NORESTART" = 1 ] && exit 0
+	[ "$NORESTART" = 1 ] && { DONE=1; exit 0; }
 	restart
 	verify
-	exit $?
+	DONE=1
+	exit 0
 fi
 
 # --- deploy -------------------------------------------------------------------
@@ -708,6 +718,7 @@ awk -F"$TAB" 'NR == FNR { have[$2] = $1; next } have[$3] != $1' "$W/sysremote" "
 same=$(($(wc -l < "$W/local") - $(wc -l < "$W/card.list")))
 if [ ! -s "$W/card.list" ] && [ ! -s "$W/sys.list" ]; then
 	echo "px2-deploy: the card has every one of these $same files already; nothing sent, nothing restarted"
+	DONE=1
 	exit 0
 fi
 while IFS="$TAB" read -r s f rel; do
@@ -769,7 +780,7 @@ n=$(grep -c "^put$TAB" "$W/done" || true)
 [ "$n" -gt 0 ] && echo "px2-deploy: $n file$([ "$n" = 1 ] || echo s) on the card$([ "$KEEP" = 1 ] && echo "; the card's own are kept: tools/px2 restore puts them back")"
 awk -F"$TAB" '$1 == "bound" { print "px2-deploy: " $2 " stands in for the system'"'"'s own until the next restart (or tools/px2 restore)" }' "$W/done"
 say_plan
-[ "$NORESTART" = 1 ] && exit 0
+[ "$NORESTART" = 1 ] && { DONE=1; exit 0; }
 restart
 rc=0
 verify || rc=$?
@@ -798,4 +809,5 @@ if [ -n "$REBOOT_SYS" ] && [ "$rc" = 0 ]; then
 	restart
 	verify || rc=$?
 fi
-exit $rc
+[ "$rc" = 0 ] || exit "$rc"
+DONE=1

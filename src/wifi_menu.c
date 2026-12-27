@@ -10,6 +10,7 @@
  */
 #include "wifi_menu.h"
 #include "keyhints.h"
+#include "private.h"
 #include "i18n.h"
 
 #include <stdio.h>
@@ -137,7 +138,7 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	memset(w->row_id, 0, sizeof w->row_id);
 	for (i = 0; i < w->n && nrows < max - 3; i++) {
 		w->row_id[nrows] = w->id[i];
-		rows[nrows++] = (menu_row){ w->nets[i].ssid, w->vals[i], true };
+		rows[nrows++] = (menu_row){ private_name(w->nets[i].ssid), w->vals[i], true };
 	}
 
 	/* These are footers, not list items - they say something about the list
@@ -162,7 +163,7 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	              ? MENU_NOTE(T(S_WIFIMENU_SCANNING))
 	              : MENU_NOTE(any_saved
 	                          ? keyhints_legend((key_hint[]){ { "Y", T(S_KEYHINT_RESCAN) },
-	                                                          { "X", T(S_KEYHINT_FORGET) } }, 2)
+	                                                          { "X", T(S_GAMES_DETAILS) } }, 2)
 	                          : keyhints_legend((key_hint[]){ { "Y", T(S_KEYHINT_RESCAN) } }, 1));
 	return nrows;
 }

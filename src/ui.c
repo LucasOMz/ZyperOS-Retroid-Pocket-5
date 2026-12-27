@@ -13,8 +13,10 @@
 #include "look.h"      /* Corners: Square */
 #include "padglyph.h"
 #include "platform.h"  /* PLAT_TARGET_FORMAT, a render target's format */
+#include "private.h"   /* a private name's tag: never drawn, it marks the frame */
 #include "ds/button.h"  /* which glyph a button name draws on this handheld */
 #include "folderart.h" /* a folder's card and row, in pixel art */  /* the PlayStation's shapes, drawn in running text */
+#include "textadd.h"
 
 #include <SDL_image.h>
 #include <math.h>
@@ -1340,6 +1342,7 @@ static int text_width(TTF_Font *f, const char *s)
 	int h;
 
 	if (!f || !s) return 0;
+	s = private_plain(s);
 	if ((h = hand_of(f)) >= 0) return hand_width(h, s);
 	return width_in(face_for(f, s), s);
 }
@@ -1472,6 +1475,7 @@ SDL_Surface *ui_text_surface(TTF_Font *f, const char *s, SDL_Color col)
 	int h;
 
 	if (!f || !s || !*s) return NULL;
+	s = private_drawn(s);
 	if ((h = hand_of(f)) >= 0) return hand_render(h, s, col);
 	return render_in(face_for(f, s), s, col);
 }
@@ -1481,6 +1485,7 @@ int ui_text_overhang(TTF_Font *f, const char *s)
 	int h;
 
 	if (!f || !s || !*s) return 0;
+	s = private_plain(s);
 	if ((h = hand_of(f)) >= 0) return hand_top(h, s);
 	return text_overhang(face_for(f, s), s);
 }
@@ -1620,12 +1625,15 @@ static void fit_box(SDL_Renderer *r, const SDL_Rect *q)
 	if (fit_n < FIT_RECTS) fit_rect[fit_n++] = seen;
 }
 
+/* What has been said, each once a run, until ui_fit_afresh */
+static unsigned fit_said[4096];
+
 /* The text with its line ends as \n, on one line of the log */
 static void fit_say(const char *what, const char *head, const char *s)
 {
 	if (fit_away) return;
-	static unsigned said[4096];
-	char line[1100], *o = line;
+	char line[1100], *o;
+	size_t at = 0;
 	unsigned h = 5381;
 	int i;
 
@@ -1633,16 +1641,22 @@ static void fit_say(const char *what, const char *head, const char *s)
 	for (const char *p = head; *p; p++) h = h * 33 + (unsigned char)*p;
 	for (const char *p = s; *p; p++) h = h * 33 + (unsigned char)*p;
 	if (!h) h = 1;
-	for (i = (int)(h % 4096); said[i] && said[i] != h; i = (i + 1) % 4096) {}
-	if (said[i]) return;
-	said[i] = h;
-	o += snprintf(line, sizeof line, "%s", head);
-	for (; *s && o < line + sizeof line - 3; s++) {
+	for (i = (int)(h % 4096); fit_said[i] && fit_said[i] != h; i = (i + 1) % 4096) {}
+	if (fit_said[i]) return;
+	fit_said[i] = h;
+	text_addf(line, sizeof line, &at, "%s", head);
+	for (o = line + at; *s && o < line + sizeof line - 3; s++) {
 		if (*s == '\n') { *o++ = '\\'; *o++ = 'n'; }
 		else *o++ = *s;
 	}
 	*o = '\0';
 	fprintf(stderr, "fit: %s: %s\n", what, line);
+}
+
+void ui_fit_afresh(void)
+{
+	memset(fit_said, 0, sizeof fit_said);
+	fprintf(stderr, "fit: afresh\n");
 }
 
 void ui_fit_drawn(const char *s)
@@ -1812,6 +1826,7 @@ static void i18n_fit_seen(const char *src, const char *dst)
 void ui_fit_frame(void) {}
 void ui_fit_tight(const char *s, int w, int room, int row_w) { (void)s; (void)w; (void)room; (void)row_w; }
 void ui_fit_cut(const char *s, char lines[][LB_LINE], int n) { (void)s; (void)lines; (void)n; }
+void ui_fit_afresh(void) {}
 void ui_fit_drawn(const char *s) { (void)s; }
 void ui_fit_value(const char *s) { (void)s; }
 void ui_fit_mark(const SDL_Rect *q) { (void)q; }
@@ -1824,6 +1839,7 @@ static struct text_entry *text_get(SDL_Renderer *r, TTF_Font *f, const char *s,
 	int i, oldest = 0;
 
 	if (!f || !s || !*s) return NULL;
+	s = private_drawn(s);
 	for (i = 0; i < TEXT_CACHE; i++) {
 		if (cache[i].tex && cache[i].font == f && cache[i].rgb == rgb &&
 		    strcmp(cache[i].str, s) == 0) {
@@ -1867,6 +1883,9 @@ int ui_text(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int y,
 	struct text_entry *e = text_get(r, f, s, col);
 	SDL_Rect dst;
 	if (!e) return 0;
+#ifdef I18N_PSEUDO
+	s = private_plain(s);
+#endif
 	dst.w = e->w;
 	dst.h = e->h;
 	dst.x = anchor == 0 ? x - e->w / 2 : (anchor > 0 ? x - e->w : x);
@@ -2080,6 +2099,7 @@ int ui_text_tabular_width(TTF_Font *f, const char *s)
 	int w = 0, cell;
 
 	if (!f || !s) return 0;
+	s = private_plain(s);
 	cell = digit_cell(f);
 	while (*s) {
 		s += tab_run(s, run, sizeof run);
@@ -2095,6 +2115,7 @@ int ui_text_tabular(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int y,
 	int w, cell, at, k;
 
 	if (!f || !s || !*s) return 0;
+	s = private_drawn(s);
 	/* Whole, for a shot's log: its digits are textures of their own and its
 	 * words go to ui_text a run at a time, so "2h 15m" would be told only as
 	 * "h" and "m" (tools/i18n-shots.py could not see the corner's time) */

@@ -13,6 +13,7 @@
 #include "gamedel_screen.h"
 #include "gamern.h"
 #include "gamern_screen.h"
+#include "gameshots.h"
 #include "ingame_screen.h"
 #include "launch_screen.h"
 #include "media_screen.h"
@@ -121,6 +122,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 	 * autosave each time this screen opened. */
 	gi->has_art = game_media(root, folder, g->file, g->name, ES_COVER, true, p, sizeof p);
 	gi->has_snap = game_media(root, folder, g->file, g->name, ES_VIDEO, true, p, sizeof p);
+	gi->shots = is_mp4(s) ? 0 : gameshots(P_CARD, game_system_folder(s, g), g->name, NULL);
 	gi->own_art = own_cover_path(a, owner, g, theme_index(), p, sizeof p);
 	/* PortMaster's entry with PortMaster on the card: Reinstall PortMaster */
 	gi->can_reinstall = pm_is_entry(a, owner, g) && pm_on_card(s->folder);
@@ -197,9 +199,9 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 
 /* One game, and the two things you can do to it from here.
  *
- * X on the shelf, because Y is already favorite and the pair reads as a
- * unit - look at this one, or mark it. Nothing here is reachable during a
- * game: the in-game menu is about the session, this is about the file.
+ * X on the shelf, as X is Details on every list (DESIGN.md 11.4): Favorite and
+ * Delete Game are rows here. Nothing here is reachable during a game: the
+ * in-game menu is about the session, this is about the file.
  *
  * A still, not a live view. Everything is read when the screen opens and
  * again after an action changes something, rather than every frame - these
@@ -221,7 +223,7 @@ typedef struct {
 	menu_style  st;   /* the accent follows the OWNING system, which can move */
 	/* Delete Game took the game: the page closes, and this is said after */
 	bool        deleted;
-	/* Y on the page (or A on Favorite) changed the favorite: the Favorites
+	/* A on Favorite changed the favorite: the Favorites
 	 * shelf is rebuilt once the page has closed */
 	bool        fav_changed;
 	/* Add to Collection changed a collection: Collections the same */
@@ -346,9 +348,9 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 
 	/* X closes it, the same button that opened it. */
 	if (key == IN_X) { uisound_play(DS_SOUND_BACK); return MENU_DONE; }
-	/* Y, or A on the Favorite row: the favorite, written through at once */
-	if (c->gi.can_favorite && (key == IN_Y || (key == IN_ACCEPT && sel < n
-	    && !strcmp(rows[sel].label, T(S_CONTROLS_FAVORITE))))) {
+	/* A on the Favorite row: the favorite, written through at once */
+	if (c->gi.can_favorite && key == IN_ACCEPT && sel < n &&
+	    !strcmp(rows[sel].label, T(S_CONTROLS_FAVORITE))) {
 		const char *tag = a->sys.systems[c->owner].tag;
 
 		fav_toggle_heard(tag, c->g->file);
@@ -475,12 +477,13 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_STAY;
 	}
 
-	if (!strcmp(rows[sel].label, T(S_MEDIA_ROW))) {
+	if (!strcmp(rows[sel].label, T(S_MEDIA_ROW)) || !strcmp(rows[sel].label, T(S_MEDIA_SHOTS_ROW))) {
 		/* Cover and Video, a page of its own (DESIGN.md 11.34): what the
 		 * sources offer beside the cover there is, picked by A, the one
 		 * replaced kept as Before; and the video snap. It replaced Get and
 		 * Replace Box Art, which fetched one cover nobody saw first. */
-		media_screen(a, c->owner, c->g);
+		if (!strcmp(rows[sel].label, T(S_MEDIA_SHOTS_ROW))) media_shots_screen(a, c->owner, c->g);
+		else media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
 		if (!info_find(c)) return MENU_DONE;
 	}

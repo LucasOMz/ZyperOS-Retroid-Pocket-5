@@ -58,11 +58,14 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		/* Sync where the image has its engine; with no network it stays
 		 * and says so (sync_dead) */
 		if (u->no_sync && r == PM_SYNC) continue;
+		/* Share Screen where the image has its sender */
+		if (u->no_screenshare && r == PM_SCREENSHARE) continue;
 		if (u->no_mesh && r == PM_MESH) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
 		if (u->no_test_build && r == PM_TEST) continue;
+		if (u->no_news && r == PM_NEWS) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
@@ -95,21 +98,21 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_SEARCH: case PM_STATS: case PM_RANDOM: case PM_SCRAPER:
 		return PT_GAMES;
 	case PM_APPEARANCE: case PM_THEME: case PM_HOME:
-	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
+	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SAVER_SHOWS: case PM_SHADER:
 	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_MESH: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_THROTTLE: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
-	case PM_DEVELOPER:
+	case PM_ABOUT: case PM_DEVELOPER: case PM_DEVTOOLS:
 		return PT_SYSTEM;
-	case PM_TEST: case PM_ABOUT: case PM_REPORT: case PM_IDEA: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
-		return PT_ABOUT;
+	case PM_TEST: case PM_CONTROLS: case PM_TOUR: case PM_NEWS: case PM_REPORT: case PM_IDEA:
+		return PT_HELP;
 	case PM_ROWS:
 		break;
 	}
@@ -124,10 +127,17 @@ const char *sys_menu_tab_name(pm_tab t)
 	case PT_SOUND:       return T(S_SYSMENU_TAB_SOUND);
 	case PT_CONNECTIONS: return T(S_SYSMENU_TAB_CONNECTIONS);
 	case PT_SYSTEM:      return T(S_SYSMENU_TAB_SYSTEM);
-	case PT_ABOUT:       return T(S_SYSMENU_TAB_ABOUT);
+	case PT_HELP:        return T(S_SYSMENU_TAB_HELP);
 	case PT_TABS:        break;
 	}
 	return "ZyperOS";
+}
+
+const char *sys_menu_saver_clock_note(bool clock_set, char *out, size_t n)
+{
+	if (clock_set) return T(S_SYSMENU_SAVER_CLOCK_NOTE);
+	snprintf(out, n, T(S_SYSMENU_SAVER_CLOCK_UNSET), T(S_SYSMENU_DATE_TIME));
+	return out;
 }
 
 int sys_menu_tab_rows(const sys_ui *u, pm_tab t, pm_row *out)
@@ -202,18 +212,33 @@ const char *const SNAP_SOUND_NAME[3] = { "muted", "quiet", "full" };
 /* What the Sound row says for each: the words above are the database's */
 static const str_id SNAP_SOUND_TEXT[3] = { S_SYSMENU_SN_MUTED, S_SYSMENU_SN_QUIET, S_SYSMENU_SN_FULL };
 
-void sys_menu_bytes(unsigned long long v, char *out, size_t n)
+/* Bytes from a gigabyte up, in the unit that keeps three digits at most
+ * before the point: from where a tenth rounds up to 1000.0 GB it is 1.0 TB.
+ * `whole` leaves out a tenth of zero */
+static void size_large(unsigned long long v, bool whole, char *out, size_t n)
 {
+	bool tb = v >= 999950ull * 1000 * 1000;
 	char num[32], *dot;
 
-	if (v < 1000ull * 1000)            snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
+	/* %.1f writes a point; the language may write a comma */
+	snprintf(num, sizeof num, "%.1f", (double)v / (tb ? 1e12 : 1e9));
+	dot = strchr(num, '.');
+	if (dot && whole && !strcmp(dot, ".0")) *dot = '\0';
+	else if (dot && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
+	snprintf(out, n, T(tb ? S_SYSMENU_SIZE_TB : S_SYSMENU_SIZE_GB), num);
+}
+
+void sys_menu_bytes(unsigned long long v, char *out, size_t n)
+{
+	if (v < 1000ull * 1000)             snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
 	else if (v < 1000ull * 1000 * 1000) snprintf(out, n, T(S_SYSMENU_SIZE_MB), (v + 500000) / 1000000);
-	else {
-		/* %.1f writes a point; the language may write a comma */
-		snprintf(num, sizeof num, "%.1f", (double)v / 1e9);
-		if ((dot = strchr(num, '.')) && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
-		snprintf(out, n, T(S_SYSMENU_SIZE_GB), num);
-	}
+	else                                size_large(v, false, out, n);
+}
+
+void sys_menu_card_size(unsigned long long v, char *out, size_t n)
+{
+	if (v < 1000ull * 1000 * 1000) sys_menu_bytes(v, out, n);
+	else                           size_large(v, true, out, n);
 }
 
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,
@@ -298,7 +323,7 @@ int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids)
 	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT,
 	                                               HOMESYS_ALL };
 	static const str_id names[HS_GROUPS] = { S_LIBRARY_FAVORITES, S_LIBRARY_RECENTS, S_LIBRARY_COLLECTIONS,
-	                                         S_LIBRARY_SCREENSHOTS, S_LIBRARY_ALL_GAMES };
+	                                         S_ALBUM_NAME, S_LIBRARY_ALL_GAMES };
 	int n = 0, i, on = 0;
 
 	for (i = 0; i < HS_GROUPS; i++) {
@@ -400,6 +425,8 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	/* Its three degrees round, as Charge Limit's; A opens their list */
 	[PM_THROTTLE]   = MENU_SND_RING,
 	[PM_SAVER]      = MENU_SND_NO_A,
+	/* Clock, Game Videos, Album, round; A opens the list */
+	[PM_SAVER_SHOWS] = MENU_SND_RING,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
@@ -476,19 +503,6 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		snprintf(b->a, sizeof b->a, "%d", u->game_count);
 		snprintf(b->b, sizeof b->b, "%s", u->sys_core ? u->sys_core : "");
 		*heading = u->sys_name;
-		/* Screenshots' two (SM_SHOT_ROWS): its Sort By, Recently Added as
-		 * it ships, and View */
-		if (u->shots) {
-			out[0] = (menu_row){ T(S_SYSMENU_SORT_BY), u->sort ? u->sort : T(S_SORT_RECENTLY_ADDED), true };
-			out[1] = (menu_row){ T(S_SYSMENU_VIEW),
-			                     T(u->listed ? S_SYSMENU_VIEW_LIST : u->grid ? S_SYSMENU_VIEW_GRID
-			                       : u->video ? S_SYSMENU_VIEW_VIDEO : S_SYSMENU_VIEW_COVERS), true };
-			b->sound[0] = SM_SOUND[SM_SORT];
-			b->sound[1] = SM_SOUND[SM_VIEW];
-			if (u->sm_choice) b->choice[0] = u->sm_choice[SM_SORT];
-			if (u->sm_choice) b->choice[1] = u->sm_choice[SM_VIEW];
-			return SM_SHOT_ROWS;
-		}
 		/* All Games' own six (SM_ALL_ROWS) */
 		if (u->all) {
 			out[SMA_GAMES]    = (menu_row){ T(S_SYSMENU_GAMES), b->a, false };
@@ -703,7 +717,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		 * nothing could ever change it. Games and Core are dead rows too and
 		 * they stay, because what they report is true - the shelf's count and
 		 * the core that will run it. The filter Show promised is on the shelf
-		 * already: Y marks a favorite and Favorites is its own shelf. */
+		 * already: a game's details mark a favorite and Favorites is its own shelf. */
 		/* full[SM_BUTTONS] = (menu_row){ "Button Mapping", NULL,    false }; */
 		/* Just this system: Downloads, the same page for this console (my
 		 * pick in the downloads lab: Box Art becomes Downloads). Live with no
@@ -816,8 +830,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* Saves, states and the chosen settings on the player's other devices
 	 * (src/sync_screen.h): the state as its value, Off until it is on */
 	full[PM_SYNC]         = (menu_row){ T(S_SYNC_ROW), u->sync ? u->sync : T(S_MENU_OFF_TITLE), !u->sync_dead };
+	/* The player's own photo server (src/immich_screen.h) */
+	full[PM_IMMICH]       = (menu_row){ "Immich", u->immich ? u->immich : T(S_MENU_OFF_TITLE), !u->immich_dead };
 	/* The player's own network (src/mesh_screen.h): Sign in until they did */
 	full[PM_MESH]         = (menu_row){ T(S_MESH_ROW), u->mesh ? u->mesh : T(S_SYSMENU_SIGN_IN), true };
+	full[PM_SCREENSHARE]        = (menu_row){ T(S_SCREENSHARE_ROW), u->screenshare ? u->screenshare : T(S_MENU_OFF_TITLE), !u->screenshare_dead };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };
@@ -860,6 +877,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The screensaver's delay, or off (src/saver.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };
+	/* What it shows; nothing to choose while it is off */
+	full[PM_SAVER_SHOWS]  = (menu_row){ T(S_SYSMENU_SAVER_SHOWS), T(u->saver_shows == 2 ? S_ALBUM_NAME : u->saver_shows == 1 ? S_SYSMENU_SAVER_VIDEOS : S_SYSMENU_SAVER_CLOCK), u->saver > 0 };
 	full[PM_HOME] = (menu_row){ T(S_SYSMENU_HOME_SCREEN), u->home ? u->home : T(S_HOME_SPOTLIGHT), true };
 	/* The systems' order on the home, A to Z or by release date, stepped
 	 * round like Home Screen (the controls lab, 2026-11-06) */
@@ -898,7 +917,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
-	/* Its name in the language on, as About's other rows; its pages stay
+	/* What this version adds, where this handheld has any of it
+	 * (src/whatsnew.h) */
+	full[PM_NEWS]         = (menu_row){ T(S_WHATSNEW_ROW), NULL, true  };
+	/* Its name in the language on, as System's other rows; its pages stay
 	 * English (src/devtools.h): a tool for people who use SSH */
 	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	/* A development image's is a switch (the link always up, usblink.h);
@@ -940,7 +962,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * while Wi-Fi is on (src/report_screen.h). Needs nothing to open: no
 	 * Wi-Fi is the code alone. */
 	full[PM_REPORT]       = (menu_row){ T(S_REPORT_ROW), NULL, true  };
-	/* On a test build, About's first: its tests on the Board and the logs
+	/* On a test build, Help's first: its tests on the Board and the logs
 	 * at the end (src/testbuild_screen.h), its value the build's name */
 	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
 	/* The Board's form on an idea, every build (src/report_screen.h) */

@@ -11,7 +11,8 @@
  * Its helpers for a first test card: Home (MENU+START, tools/zyhome.c, which
  * knows its FN) and System Update, as the R36S's. Not yet PortMaster's ports
  * and their keys (tools/portkeys.c reads the Pixel 2's MENU code alone), NES
- * Player 2 or your PICO-8's Shader and Border: each when it is tried on one. */
+ * Player 2 or your PICO-8's Shader and Border: each when it is tried on one.
+ * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
 const dev_build device_build_rg35xxsp = {

@@ -20,6 +20,7 @@
 #include "menu.h"
 #include "menumotion.h"
 #include "menusnap.h"
+#include "notice.h"
 #include "noticeq.h"
 #include "p2.h"
 #include "platform.h"
@@ -72,6 +73,7 @@ typedef struct {
 	int      content_y;     /* the rows' top */
 	const menu_row *rows;   /* the rows drawn beside it, and the cursor's (-1 none) */
 	int      n, sel;
+	int      rows_h;        /* the height the list has on the panel, its window's where it scrolls */
 	/* The panel is the screen's own, drawn by its loop now, and not a copy
 	 * of one drawn leaving (src/menusnap.h) */
 	bool     live;
@@ -166,6 +168,14 @@ typedef struct {
 	 * list sets it, so what the choice under the cursor does stays in view
 	 * (menu_pick); elsewhere a long list's footer goes round with it. */
 	bool     pin_foot;
+	/* So many rows' height kept free under the list for `side`'s picture,
+	 * where the picture is under the rows and not beside them (What's New,
+	 * DESIGN.md 11.94): a list that would need them scrolls in what is
+	 * left. Only with `side`. */
+	int      side_foot;
+	/* A password, a PIN or a code in the rows or the header: every frame
+	 * of the panel is private, as it leaves too (src/private.h) */
+	bool     secret;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still
@@ -238,6 +248,9 @@ unsigned anim_now(void);
  * (B where no answer is B's, MENU, POWER). */
 int  confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, void *ctx,
                     usbpower_guard *guard);
+/* The name the next question's heading is (CQ_HEAD_NAME: a port's), before
+ * confirm_ask_ex or confirm_preview */
+void confirm_name(app *a, const char *name);
 /* True for the right answer, the action: a question whose left is Cancel */
 bool confirm_ask(app *a, cq_id q, const char *text);
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx);
@@ -294,6 +307,12 @@ bool timed_message(app *a, const char *heading, const menu_row *rows,
 bool result_message(app *a, const char *heading, const char *text);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
+/* The same for the words of a search, every one of them: B with nothing left
+ * to delete closes it (kb_search_next) */
+kb_result keyboard_search(app *a, const char *title, char *buf, int cap);
+/* The same for a password, a key or a token: dots, and SELECT to show it
+ * (src/kbsecret.h) */
+kb_result keyboard_prompt_secret(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
@@ -427,7 +446,7 @@ extern int shot_press;
 extern bool shot_pressed;
 extern unsigned shot_t0;
 extern const char *const TOUR_STEP_NAMES[TOUR_STEPS];
-unsigned notice_look(nq_kind kind);
+notice notice_of(const nq_item *it);
 void menu_message(app *a, const char *heading, menu_row row,
                   unsigned accent);
 void zyperos_menu_draw(app *a, int sel);
@@ -508,11 +527,13 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > About > Report a Bug's screen (src/reportpanel.h),
+/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
-/* PANEL_TEST: MENU > About > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_SHARE: Share Screen's list of places and a TV's page
+ * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST, PANEL_SHARE };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */
@@ -527,6 +548,9 @@ typedef struct {
 extern dv_state g_dv;
 void notice_queue(nq_kind kind, int id, int ms, const char *head,
                   const char *body, const char *badge, int value, int target);
+/* The same queue, for one with a drawing of its own */
+void notice_queue_art(nq_kind kind, int ms, toastart_id art, toast_tone tone, const char *head,
+                      const char *body);
 void panel_show(app *a, int kind, const char *heading,
                 const menu_row *rows, int n, int sel, int fixed_w,
                 unsigned accent, const unsigned *vcolors,
@@ -551,10 +575,14 @@ void game_info_screen(app *a);
 extern unsigned t_boot0;
 
 /* Work that can wait (src/latework.h): may it run now? Not before the home's
- * first frame, not in the ten seconds after it, not from a game's first pass
- * until ten seconds after its last. Asked where such work begins, and again
- * between the steps of work that goes on; from any thread. */
+ * first frame, not in the ten seconds after it, not from a game's start
+ * until ten seconds after its end, nor while the whole screen is recorded or
+ * in the ten seconds after. Asked where such work begins, and again between
+ * the steps of work that goes on; from any thread. */
 bool late_work_may(void);
+/* The whole screen is being recorded, or not any more, by sysrec_runs: asked
+ * by src/sysrec_screen.c as that changes. The launcher's thread. */
+void late_work_recorded(void);
 /* For a check on the host: ZYPEROS_LATE_WORK_MS in the environment names a
  * shorter wait than the ten seconds (a whole number of ms, 0 for none), for
  * both questions. It can only shorten, and the first frame and a game hold
@@ -699,7 +727,7 @@ extern bool g_pending_hashing;
 extern unsigned g_watch_ms;
 extern char g_watch_active[LIB_PATH * 2];
 extern int g_idle_secs;
-extern bool g_idle_charging;
+void game_idle_tell(bool started);
 extern noticeq g_nq;
 void present_ground(app *a);
 bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,
@@ -767,6 +795,10 @@ extern int g_shader_all;
  * counts; a step more there is a type conflict until this says so */
 extern const int AUTO_OFF[6];
 extern int g_saver_s;
+/* Screensaver Shows (DESIGN.md 11.37), in its list's order */
+typedef enum { SAVER_SHOWS_CLOCK, SAVER_SHOWS_GAMES, SAVER_SHOWS_ALBUM, SAVER_SHOWS } saver_shows;
+extern saver_shows g_saver_shows;
+void saver_shows_set(saver_shows s);   /* and saved */
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern int g_throttle_c;
@@ -814,6 +846,7 @@ void mp4_show(sysview *v, ml_kind kind);
 void mp4_show_only(sysview *v, ml_kind kind);
 void auto_off_save(int seconds);
 void saver_save(int seconds);
+void saver_load(void);                 /* both, from the settings */
 void charge_limit_apply(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);

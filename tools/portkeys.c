@@ -15,9 +15,11 @@
  * over a game (heat_check), "Battery almost empty" before the battery runs
  * out, as a port keeps no save state (batt_save_note), and POWER and a
  * battery run flat (end_port); over your PICO-8 the low-battery disc and
- * On-Screen Stats too (over_tick), all of it in one frame on the cursor
+ * On-Screen Stats too (over_tick), and while the screen is recorded its pill
+ * (pill_alone), all of it in one frame on the cursor
  * window (scene_put), and the player's hotkeys, SELECT and a button
- * (hot_do), and Auto Off (idle_tick).
+ * (hot_do), and Auto Off (idle_tick). And a share of the screen that nobody
+ * touches for an hour ends (screenshare_alone_tick).
  *
  * WHAT A KEY MEANS is tools/pkkeys.c's, which tools/pkkeys-check.c holds:
  * the events of every device are handled in the order of their times, so
@@ -129,6 +131,7 @@
 #include <linux/types.h>
 struct dma_buf_sync { __u64 flags; };
 #define DMA_BUF_SYNC_READ      (1 << 0)
+#define DMA_BUF_SYNC_RW        (3 << 0)
 #define DMA_BUF_SYNC_START     (0 << 2)
 #define DMA_BUF_SYNC_END       (1 << 2)
 #define DMA_BUF_IOCTL_SYNC     _IOW('b', 0, struct dma_buf_sync)
@@ -163,6 +166,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "look.h"
 #include "theme.h"
 #include "osdbar.h"
+#include "toastplace.h"
 #include "panelgamma.h"
 #include "p8draw.h"
 #include "p8fx.h"
@@ -181,15 +185,26 @@ struct dma_buf_sync { __u64 flags; };
 #include "pkset.h"
 #include "pkfeel.h"
 #include "fileio.h"
+#include "speakerquiet.h"   /* the speaker silent while a TV plays */
+#include "shareidle.h"      /* a share that nobody touches ends */
 #include "uisound.h"   /* the volume's pop: UI Sounds' move (level_pop) */
 #include "pkshot.h"
 #include "pkshutter.h"
 #include "pkssh.h"
 #include "pkvpad.h"
+#include "pkcopy.h"
 #include "powerhold.h"
 #include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
+#include "capsay.h"
 #include "ctl.h"
+#include "recpill.h"
+#include "recproto.h"
+#include "recplane.h"
+#define SHARESIGN_TV_HERE sharesign_tv_beside()
+#include "sharesign.h"
+#include "sharetie.h"
+#include "sysrec.h"
 #include "zychord.h"
 #include "sidelights.h"
 #include "status.h"
@@ -312,13 +327,20 @@ static long now_ms(void)
 
 /* ---- the levels ------------------------------------------------------------ */
 
-static int jack_in(void)
+/* 1 a plug in, 0 none, -1 not known: no node with the switch, one that went
+ * away (drop_device), or a read that failed */
+static int jack_state(void)
 {
 	unsigned long sw[NLONGS(SW_MAX + 1)] = { 0 };
 
-	if (jack < 0 || ioctl(jack, EVIOCGSW(sizeof sw), sw) < 0) return 0;
+	if (jack < 0 || ioctl(jack, EVIOCGSW(sizeof sw), sw) < 0) return -1;
 	return HAS(sw, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
+
+/* For the volume's window: a jack not known is the speaker's */
+static int jack_in(void) { return jack_state() == 1; }
+
+static bool tv_quiet_look(void);
 
 /* The Bluetooth headset the port plays on, by its PCM's name (launch.sh's
  * ZYPEROS_PORT_HEADSET), NULL for the codec. Its volume is its own, over
@@ -335,7 +357,7 @@ static void headset_volume(void)
 static void apply_volume(void)
 {
 	if (L.vol < 0) return;
-	pkdev_volume(mixer, L.vol, jack_in() != 0);
+	pkdev_volume(mixer, L.vol, jack_in() != 0, tv_quiet_look());
 	headset_volume();
 }
 
@@ -355,6 +377,51 @@ static void plug_changed(void)
 		fprintf(stderr, "portkeys: the output changed, so the volume boost is closed\n");
 	jack_was = in;
 	apply_volume();
+}
+
+/* The speaker silent while a TV plays the sound (src/speakerquiet.h). The
+ * launcher is gone while a port runs, so its word is a file, read again at
+ * every write of the level, and it says whether headphones go silent too (a
+ * jack this handheld cannot read, whose line jack_in may find high); and whether the TV still watches is looked at
+ * once a second, for the speaker to play again when it does not. The launcher
+ * ends a share before a port, and its word with it, so none is asked for
+ * here; this is what gives the speaker back if a share is found all the same. */
+static spkquiet tv_quiet;
+static bool tv_quiet_was;
+
+static bool tv_quiet_now(void)
+{
+	return spkquiet_holds(&tv_quiet, (unsigned)now_ms()) &&
+	       spkquiet_cuts(true, tv_quiet.all, jack_state(), access("/proc/asound/card1/usbid", F_OK) == 0, headset != NULL);
+}
+
+/* For a write of the level: what it is to be, and what it then was */
+static bool tv_quiet_look(void)
+{
+	bool all = false, on = sharesign_tv_beside() && spkquiet_kept(&all);
+
+	spkquiet_ask(&tv_quiet, on, all);
+	return tv_quiet_was = tv_quiet_now();
+}
+
+/* The loop's next look at the TV, -1 for none, and the look itself */
+/* portkeys' last act: the level without the quiet. While a port plays only
+ * this program gives a quiet speaker back, so it does not leave one cut
+ * behind when it ends in a way it knows of. (One it does not know of, a kill
+ * it cannot catch, leaves the speaker as it was until the port ends and the
+ * launcher writes the level: src/speakerquiet.h.) */
+static void level_back(void)
+{
+	if (L.vol < 0 || !tv_quiet_was) return;
+	pkdev_volume(mixer, L.vol, jack_in() != 0, false);
+	tv_quiet_was = false;
+}
+
+static int tv_quiet_wait(void) { return tv_quiet.asked ? (int)SPKQUIET_LOOK_MS : -1; }
+
+static void tv_quiet_tick(void)
+{
+	if (tv_quiet.asked && tv_quiet_now() != tv_quiet_was) apply_volume();
 }
 
 static void apply_brightness(void)
@@ -434,6 +501,8 @@ static struct {
 	const uint32_t *note;
 	bool disc;
 	unsigned hud;                /* O.gen drawn, 0 for none */
+	unsigned rec;                /* P.gen, the recording's pill, the same */
+	bool own;                    /* the pill alone, in its own buffer (pill_up) */
 } S;
 
 /* The overlay on a layer of its own, where the display has one (pkdev_layer,
@@ -453,6 +522,22 @@ static bool is_master(int fd)
 
 	memset(&p, 0, sizeof p);
 	return ioctl(fd, DRM_IOCTL_MODE_SETPLANE, &p) == 0 || errno != EACCES;
+}
+
+/* The buffers' memory given back, the port still running */
+static void buffers_gone(void)
+{
+	for (int i = 0; i < 2; i++) {
+		if (G.map[i]) munmap(G.map[i], G.size);
+		G.map[i] = NULL;
+		if (G.fb[i]) ioctl(G.fd, DRM_IOCTL_MODE_RMFB, &G.fb[i]);
+		if (G.handle[i]) {
+			struct drm_mode_destroy_dumb d = { .handle = G.handle[i] };
+
+			ioctl(G.fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
+		}
+		G.fb[i] = G.handle[i] = 0;
+	}
 }
 
 static void release(bool port_gone)
@@ -482,8 +567,10 @@ static void release(bool port_gone)
 	 * gives the master up while the bar shows (SDL's KMSDRM does when its last
 	 * window goes, and keeps the file) leaves a frame: held() lets the copy go
 	 * and this ioctl is refused. The launcher clears such a frame as it starts,
-	 * hiding SDL's pointer (SDL_ShowCursor(SDL_DISABLE), src/device/pixel2.c). */
-	if (G.cursor) {
+	 * hiding SDL's pointer (SDL_ShowCursor(SDL_DISABLE), src/device/pixel2.c).
+	 * And a copy taken for something else while a recording's pill is on the
+	 * window (pill_let_go) has it off too. */
+	if (G.cursor || S.on) {
 		struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
 		ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
 	}
@@ -496,13 +583,7 @@ static void release(bool port_gone)
 			struct drm_mode_set_plane p = { .plane_id = G.plane, .crtc_id = G.crtc };
 			ioctl(G.fd, DRM_IOCTL_MODE_SETPLANE, &p);
 		}
-		for (i = 0; i < 2; i++) {
-			if (G.fb[i]) ioctl(G.fd, DRM_IOCTL_MODE_RMFB, &G.fb[i]);
-			if (G.handle[i]) {
-				struct drm_mode_destroy_dumb d = { .handle = G.handle[i] };
-				ioctl(G.fd, DRM_IOCTL_MODE_DESTROY_DUMB, &d);
-			}
-		}
+		buffers_gone();
 	}
 	close(G.fd);
 	if (G.pidfd >= 0) close(G.pidfd);
@@ -539,8 +620,6 @@ static bool held(void)
 /* The launcher's units on the panel, seen landscape lw x lh (pk_s), and
  * everything made at them, made again when the panel is not the one they
  * were made for */
-static void notices_fit(void);
-
 static void panel_fit(int lw, int lh)
 {
 	if (lw == pk_lw && lh == pk_lh) return;
@@ -549,7 +628,6 @@ static void panel_fit(int lw, int lh)
 	pk_canvas = canvasfit_for(lw, lh, pk_lit_h_mm);
 	pk_s = canvasfit_scale(pk_canvas, lw, lh);
 	osdbar_size(pk_s, &bw, &bh);
-	notices_fit();
 	O.hw = O.hh = 0;             /* the line painted again at it (hud_update) */
 	fprintf(stderr, "portkeys: the %dx%d panel, %.1f mm high, the launcher's %dx%d units at %.4f\n", lw, lh,
 	        pk_lit_h_mm, pk_canvas.w, pk_canvas.h, pk_s);
@@ -601,31 +679,39 @@ static bool find_crtc(int fd)
  * panel's edge, below it as the player sees it, so it is where it was. */
 static size_t notice_bytes(void);
 
+static bool buffers_make(size_t size, int n);
+static bool pill_wanted(void);
+
 static bool buffers(void)
+{
+	const size_t bar = (size_t)((bh + 15) / 16 * 16) * 4 * (size_t)bw;
+	size_t most;
+
+	/* Rows enough for the heat notice as well, which goes up on the same
+	 * buffers in rows of its own width (scene_put), and over your PICO-8, or
+	 * with a recording's pill up, for the whole panel's picture, the disc and the line far apart with the
+	 * bar (and its slide) between: the cursor window reads its rows as the
+	 * frame's width says, whatever the buffer was made as */
+	most = notice_bytes();
+	if (O.allowed || pill_wanted()) {
+		const bool turned = G.ph > G.pw;
+		const int lw = turned ? G.ph : G.pw, lh = turned ? G.pw : G.ph;
+		size_t all = turned ? (size_t)((lh + 16 + 15) / 16 * 16) * 4 * lw
+		                    : (size_t)((lw + 15) / 16 * 16) * 4 * (lh + 16);
+
+		if (all > most) most = all;
+	}
+	return buffers_make((most > bar ? most : bar) + sizeof(recplane_mark), 2);
+}
+
+/* The first `n` of G's two, `size` bytes each, clear */
+static bool buffers_make(size_t size, int n)
 {
 	int i, rows;
 
 	G.cw = (bh + 15) / 16 * 16;
-	/* Rows enough for the heat notice as well, which goes up on the same
-	 * buffers in rows of its own width (scene_put), and over your PICO-8 for
-	 * the whole panel's picture, the disc and the line far apart with the
-	 * bar (and its slide) between: the cursor window reads its rows as the
-	 * frame's width says, whatever the buffer was made as */
-	{
-		size_t most = notice_bytes();
-
-		if (O.allowed) {
-			const bool turned = G.ph > G.pw;
-			const int lw = turned ? G.ph : G.pw, lh = turned ? G.pw : G.ph;
-			size_t all = turned ? (size_t)((lh + 16 + 15) / 16 * 16) * 4 * lw
-			                    : (size_t)((lw + 15) / 16 * 16) * 4 * (lh + 16);
-
-			if (all > most) most = all;
-		}
-		rows = (int)((most + (size_t)G.cw * 4 - 1) / ((size_t)G.cw * 4));
-	}
-	if (rows < bw) rows = bw;
-	for (i = 0; i < 2; i++) {
+	rows = (int)((size + (size_t)G.cw * 4 - 1) / ((size_t)G.cw * 4));
+	for (i = 0; i < n; i++) {
 		struct drm_mode_create_dumb c = { .width = (uint32_t)G.cw, .height = (uint32_t)rows, .bpp = 32 };
 		struct drm_mode_map_dumb m;
 		void *p;
@@ -982,7 +1068,7 @@ static void bar_fade_kind(int kind)
  * panel is known (panel_fit). When src/heat.h's rules say so -
  * two readings at 85 C or more, 5 s apart, then quiet until the chip has
  * cooled under 80 C and five minutes have passed - it goes up for
- * DS_MS_HOLD_HEAT where Diatom puts it, at the bottom, centered, on the
+ * DS_MS_HOLD_HEAT where Diatom puts it (src/toastplace.h), on the
  * cursor window the bar uses, in the same frame as the bar when a volume key
  * is pressed under it (scene_put). The chip is read with the battery, every
  * 5 s, so it costs the port nothing it was not already paying. */
@@ -992,9 +1078,7 @@ static bool batt_level(int *pct, bool *charging);   /* the same */
 
 static heat_state H;
 static struct {
-	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
-	int uw[DS_THEMES], uh[DS_THEMES];
-	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, the panel's pixels */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool live;                   /* up */
 	long until;
@@ -1020,12 +1104,32 @@ static struct {
  * notice with nowhere to go is let go (bar_tick_now). It takes no key: a
  * press in play would take it down before it was read. */
 static struct {
-	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
-	int uw[DS_THEMES], uh[DS_THEMES];
-	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, the panel's pixels */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool due;                    /* said by a reading, not up yet */
 } BN;
+
+/* ---- "Sharing stopped." over a port ----------------------------------------
+ *
+ * Before a share that nobody touched for an hour ends (screenshare_alone_tick), in
+ * the launcher's words and its picture (src/portmenu.h's PORT_SHARE_LIGHT and
+ * PORT_SHARE_DARK), and due until it is up, both as the battery's */
+static struct {
+	uint32_t *px[DS_THEMES];     /* as BN's */
+	int w[DS_THEMES], h[DS_THEMES];
+	bool due;
+} EN;
+
+/* A share that this program holds (screenshare_hold_tick) */
+static struct {
+	int  fd;                     /* its end of the pipe, -1 for none */
+	bool blind, watched;         /* what the sender was told; somebody watches */
+	long began, bare;            /* since when it is looked for, and is without its sign */
+} SH = { .fd = -1 };
+static void screenshare_sees(void);
+
+/* A notice that waits for the program's display */
+static bool notice_due(void) { return BN.due || EN.due; }
 
 /* The keys' judge, defined with the devices below */
 static pkkeys K;
@@ -1067,10 +1171,21 @@ static int heat_trip_c(int saved, const char *sysroot)
 	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
-/* A notice from the launcher's file, in its units, premultiplied; malloc'd,
- * NULL when there is none. With `slot`, the empty square a "SLOT" trailer
- * names (notice.h's NOTICE_SLOT: x, y, side, corner), or all 0 for none. */
-static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
+/* 0xAARRGGBB with straight alpha, multiplied by it: what a layer is */
+static void premultiply(uint32_t *px, size_t n)
+{
+	for (size_t i = 0; i < n; i++) {
+		uint32_t c = px[i], a = c >> 24;
+
+		px[i] = a << 24 | (((c >> 16) & 255) * a / 255) << 16 | (((c >> 8) & 255) * a / 255) << 8 |
+		        ((c & 255) * a / 255);
+	}
+}
+
+/* A picture from the launcher's file, its alpha straight; malloc'd, NULL when
+ * there is none. With `slot`, the empty square a "SLOT" trailer names (x, y,
+ * side, 0), or all 0 for none. */
+static uint32_t *dtov_raw(const char *path, int *pw, int *ph, int slot[4])
 {
 	FILE *f = fopen(path, "rb");
 	uint8_t hdr[8], tr[12];
@@ -1090,12 +1205,6 @@ static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
 	}
 	if (slot && fread(tr, 1, sizeof tr, f) == sizeof tr && !memcmp(tr, "SLOT", 4))
 		for (x = 0; x < 4; x++) slot[x] = tr[4 + x * 2] | tr[5 + x * 2] << 8;
-	for (x = 0; x < sw * sh; x++) {              /* BGRA bytes are ARGB words: premultiplied */
-		uint32_t c = src[x], a = c >> 24;
-
-		src[x] = a << 24 | (((c >> 16) & 255) * a / 255) << 16 | (((c >> 8) & 255) * a / 255) << 8 |
-		         ((c & 255) * a / 255);
-	}
 	*pw = sw;
 	*ph = sh;
 done:
@@ -1103,63 +1212,25 @@ done:
 	return src;
 }
 
-/* A notice read by dtov_read, `sw` x `sh` units, scaled by `k` with a
- * bilinear sample of the premultiplied pixels, which keeps the text's edges
- * as Diatom's GPU does; malloc'd, NULL for none. With `slot`, its square in
- * units scaled the same way into `out`. */
-static uint32_t *dtov_scale(const uint32_t *src, int sw, int sh, float k, int *pw, int *ph,
-                            const int slot[4], int out[4])
+/* A notice from it, in the panel's pixels (src/notice.h), premultiplied (BGRA
+ * bytes are ARGB words) */
+static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
 {
-	uint32_t *dst;
-	int w, h, x, y;
+	uint32_t *src = dtov_raw(path, pw, ph, slot);
 
-	if (out) memset(out, 0, 4 * sizeof *out);
-	if (!src || k <= 0) return NULL;
-	w = (int)(sw * k + 0.5f);
-	h = (int)(sh * k + 0.5f);
-	if (w < 2 || h < 2 || !(dst = malloc((size_t)w * h * 4))) return NULL;
-	if (slot && out)
-		for (x = 0; x < 4; x++) out[x] = (int)(slot[x] * k + 0.5f);
-	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
-			float fx = (x + 0.5f) / k - 0.5f, fy = (y + 0.5f) / k - 0.5f;
-			int x0 = fx < 0 ? 0 : (int)fx, y0 = fy < 0 ? 0 : (int)fy;
-			int x1 = x0 + 1 < sw ? x0 + 1 : x0, y1 = y0 + 1 < sh ? y0 + 1 : y0;
-			float tx = fx - x0, ty = fy - y0;
-			uint32_t c00 = src[y0 * sw + x0], c10 = src[y0 * sw + x1];
-			uint32_t c01 = src[y1 * sw + x0], c11 = src[y1 * sw + x1], o = 0;
-			int b;
-
-			if (tx < 0) tx = 0;
-			if (ty < 0) ty = 0;
-			for (b = 0; b < 32; b += 8) {
-				float v = (((c00 >> b) & 255) * (1 - tx) + ((c10 >> b) & 255) * tx) * (1 - ty) +
-				          (((c01 >> b) & 255) * (1 - tx) + ((c11 >> b) & 255) * tx) * ty;
-
-				o |= (uint32_t)(v + 0.5f) << b;
-			}
-			dst[(size_t)y * w + x] = o;
-		}
-	*pw = w;
-	*ph = h;
-	return dst;
+	if (src) premultiply(src, (size_t)*pw * (size_t)*ph);
+	return src;
 }
 
-/* One theme's heat notice, in its units (notices_fit scales it) */
+/* One theme's heat notice */
 static void notice_load(int theme, const char *path)
 {
-	int w = 0, h = 0;
-	uint32_t *u = dtov_read(path, &w, &h, NULL);
-
-	if (!u) return;
-	N.u[theme] = u;
-	N.uw[theme] = w;
-	N.uh[theme] = h;
+	N.px[theme] = dtov_read(path, &N.w[theme], &N.h[theme], NULL);
 }
 
 /* The most either theme's notice needs of a buffer, turned, in rows of its own
  * width padded to 16 pixels, as the bar's are (buffers): the heat notice's,
- * the battery's, and the screenshot's pop-up, which go up in its place
+ * the battery's, the share's, and the screenshot's pop-up, which go up in its place
  * (batt_save_up, shot_popup) */
 static void shot_notice_size(int theme, int *w, int *h);
 
@@ -1174,6 +1245,8 @@ static size_t notice_bytes(void)
 		if (N.px[t] && n > most) most = n;
 		n = (size_t)((BN.h[t] + 15) / 16 * 16) * 4 * (size_t)BN.w[t];
 		if (BN.px[t] && n > most) most = n;
+		n = (size_t)((EN.h[t] + 15) / 16 * 16) * 4 * (size_t)EN.w[t];
+		if (EN.px[t] && n > most) most = n;
 		shot_notice_size(t, &w, &h);
 		n = (size_t)((h + 15) / 16 * 16) * 4 * (size_t)w;
 		if (n > most) most = n;
@@ -1188,7 +1261,7 @@ static void heat_check(long now)
 	heat_poll(&H, (unsigned)now, chip_temp);
 	if (!heat_take(&H, (unsigned)now)) return;
 	N.theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
-	if (!N.u[N.theme]) {
+	if (!N.px[N.theme]) {
 		fprintf(stderr, "portkeys: getting hot (%d mC), but no notice to show\n", H.mc);
 		return;
 	}
@@ -1245,6 +1318,17 @@ static void batt_save_up(void)
 		return;
 	}
 	notice_show(BN.px[t], BN.w[t], BN.h[t], DS_MS_HOLD_SAVE_NOW);
+}
+
+/* The share's, the same way. The battery's goes before it: a game to save is
+ * more to know. */
+static void screenshare_stopped_up(void)
+{
+	const int t = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
+
+	EN.due = false;
+	if ((pkdev_layer || G.cursor) && EN.px[t]) notice_show(EN.px[t], EN.w[t], EN.h[t], SCREENSHARE_ALONE_SAY_MS);
+	else fprintf(stderr, "portkeys: the share stops, but no notice to show\n");
 }
 
 /* What the bar shows now: the level's as its boost has it (pkkeys.h), which
@@ -1524,8 +1608,406 @@ static int over_tick(long now, int lw, int lh)
 	return wait;
 }
 
+/* ---- the pill of a recording of the screen (src/recpill.h) ------------------
+ *
+ * While the screen is recorded, how long it has been, at the top right as over
+ * a Diatom game, with how to stop it for its first moments. On the window it
+ * is not in the video: the capture reads what the planes under it show.
+ *
+ * A recording can be hours long, and the program's display is not held for
+ * hours: one that closes it, or whose script starts another, needs the master
+ * (the top of this file). So with nothing else up it is borrowed to put the
+ * pill on the window and let go of at once, the window left on: its frame is
+ * the kernel's own and stays without the file (release). Every change after
+ * that is painted into the buffer that shows, through a dma-buf of it, which
+ * is no file of the display's and holds no master: nothing of the program's is
+ * touched again until the pill goes, or something else came up and went.
+ *
+ * The window is as wide as the pill gets, clear where that is not, and its
+ * right edge stays. A program that starts takes the window's frame off (SDL
+ * hides its pointer): the plane is looked at with each change, on a file of
+ * this process's own, and the pill put up again, later each time. */
+static struct {
+	bool on;                     /* one runs (rec_tick) */
+	bool hidden;                 /* and its pictures are the card */
+	uint8_t share;               /* none runs, and this many watch the screen live */
+	long began, ms;              /* since when, and the length that was taken from */
+	recpill_look look;
+	ds_theme colors;
+	int under;                   /* the stats line's bottom, where they share the corner */
+	bool disc;
+	/* How to stop it, that it is made smaller, and that an app is not in it:
+	 * BGRA, straight alpha, units */
+	struct { uint32_t *px; int w, h; } words[3];
+	uint32_t again;              /* when the later ones began, ms into it, 0 for not */
+	int which;                   /* ...and which those are: 1 smaller, 2 not in it */
+	bool told;                   /* 2 was said, once */
+	bool asked;
+	uint32_t *px;                /* premultiplied */
+	size_t room;
+	int x, y, w, h;
+	unsigned gen;                /* a new one at each new drawing of it */
+	/* Its buffer on the window: a dma-buf, mapped; what is in it; where */
+	int buf;
+	uint32_t *map, *in, *next;
+	size_t size;
+	pk_rect win;
+	pk_window at;
+	bool turned;
+	/* That it is still there: a display file of our own, the window's plane
+	 * and the frame it had */
+	int fd;
+	uint32_t plane, fb;
+	int lost;                    /* how often it was not */
+	long retry;
+} P = { .buf = -1, .fd = -1 };
+#define PILL_LOST_MOST 8         /* a program with a pointer of its own: the window is its */
+
+static bool pill_wanted(void) { return P.on && !cursor_refused && P.lost < PILL_LOST_MOST; }
+
+static void pill_words_gone(void)
+{
+	for (int i = 0; i < 3; i++) {
+		free(P.words[i].px);
+		P.words[i].px = NULL;
+		P.words[i].w = 0;
+	}
+}
+
+/* Its later words, from now on */
+static void pill_again(long now, int which)
+{
+	P.which = which;
+	P.again = now > P.began ? (uint32_t)(now - P.began) : 1;
+}
+
+/* As the recording stands: rec_tick's, at each look */
+static void pill_set(bool on, bool hidden, long ms, long now)
+{
+	if (!on) {
+		P.on = P.asked = P.told = false;
+		P.share = 0;
+		P.lost = 0;
+		P.again = 0;
+		pill_words_gone();
+		return;
+	}
+	if (!P.on || P.share || ms != P.ms) {
+		P.ms = ms;
+		P.began = now - ms;
+	}
+	P.on = true;
+	P.share = 0;
+	P.hidden = hidden;
+	if (hidden && !P.told) {
+		P.told = true;
+		pill_again(now, 2);
+	}
+}
+
+/* With no recording: the pill of a screen that is shared, while somebody
+ * watches it (src/sharesign.h) */
+static void pill_share(long now)
+{
+	static sharesign s;
+	bool tv;
+	const int n = sharesign_look(&s, now, &tv), share = n ? n : tv ? RECPILL_TV : 0;
+
+	if (share == P.share) return;
+	pill_set(share != 0, false, 0, now);
+	P.share = (uint8_t)share;
+}
+
+/* How it looks at `now`, painted again where that is another; how long until
+ * it changes. On a surface `lw` wide, whose units are pk_s. */
+static int pill_paint(long now, int lw)
+{
+	const uint32_t ms = now > P.began ? (uint32_t)(now - P.began) : 0;
+	const int theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
+	const bool line = O.allowed && O.hud_on && O.hw && O.st.corner == HUD_TOP_RIGHT;
+	const int under = line ? O.hy + O.hh : 0;
+	const bool disc = O.allowed && O.lowbat > 0;
+	int wait = DS_MS_REC_BLINK / 2 - (int)(ms % (DS_MS_REC_BLINK / 2)), w, h, i;
+	const int words = recpill_words_wait(ms, P.again);
+	recpill_look l;
+	ds_theme c;
+	size_t n;
+
+	memset(&l, 0, sizeof l);
+	if (P.share) {
+		l.share = P.share;
+	} else {
+		recpill_at(ms, &l);
+		recpill_again(ms, P.again, &l);
+		l.hidden = P.hidden;
+	}
+	if (P.share) wait = SHARESIGN_LOOK_MS;
+	else if (!words) wait = 16;
+	else if (words > 0 && words < wait) wait = words;
+	if (l.open > 0 && !P.asked) {
+		P.asked = true;
+		for (i = 0; i < 3; i++) P.words[i].px = dtov_raw(i == 2 ? PORT_REC_HIDDEN : i ? PORT_REC_HALF : PORT_REC_WORDS, &P.words[i].w, &P.words[i].h, NULL);
+	}
+	i = P.again && ms >= P.again ? P.which : 0;
+	if (appearance_read || themefile_read_bar(THEME_FILE, &c) != theme) c = *theme_at(theme);
+	if (P.w && P.under == under && P.disc == disc && !memcmp(&l, &P.look, sizeof l) && !memcmp(&c, &P.colors, sizeof c))
+		return wait;
+	recpill_size(pk_s, &l, P.words[i].px ? P.words[i].w : 0, &w, &h);
+	n = (size_t)w * (size_t)h;
+	if (n > P.room) {
+		uint32_t *more = realloc(P.px, n * sizeof *more);
+
+		if (!more) return wait;
+		P.px = more;
+		P.room = n;
+	}
+	recpill_render(P.px, w, h, w, pk_s, &l, (const uint8_t *)P.words[i].px, P.words[i].px ? P.words[i].w : 0,
+	               P.words[i].px ? P.words[i].h : 0, &c);
+	premultiply(P.px, n);
+	recpill_place(pk_s, w, lw, under, disc, &P.x, &P.y);
+	P.w = w;
+	P.h = h;
+	P.look = l;
+	P.colors = c;
+	P.under = under;
+	P.disc = disc;
+	P.gen++;
+	return wait;
+}
+
+/* G's buffer `handle` on the cursor window as `w` has it: below zero, and
+ * errno, for refused */
+static int cursor_put(const pk_window *w, uint32_t handle)
+{
+	struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO | DRM_MODE_CURSOR_MOVE, .crtc_id = G.crtc,
+	                             .x = w->x, .y = w->y, .width = (uint32_t)w->bw, .height = (uint32_t)w->bh,
+	                             .handle = handle };
+
+	return ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
+}
+
+/* The buffer on the window let go of here; the window keeps it while it shows */
+static void pill_unmap(void)
+{
+	if (P.map) munmap(P.map, P.size);
+	if (P.buf >= 0) close(P.buf);
+	free(P.in);
+	free(P.next);
+	P.map = P.in = P.next = NULL;
+	P.buf = -1;
+}
+
+/* The pill as it is now into the buffer that shows: only what is another in
+ * it, a digit or the dot. False for one that has no room there. */
+static bool pill_touch(void)
+{
+	static uint32_t scratch[(DS_REC_WORDS + 256) * 2 * DS_REC_PILL * 2];
+	struct dma_buf_sync sy = { DMA_BUF_SYNC_START | DMA_BUF_SYNC_RW };
+	pk_scene sc;
+	size_t n, i;
+
+	if (!P.map || P.x < P.win.x || P.x + P.w != P.win.x + P.win.w || P.y != P.win.y || P.h != P.win.h) return false;
+	memset(&sc, 0, sizeof sc);
+	sc.layer[PK_LAYER_REC] = (pk_layer){ P.px, P.x, P.y, P.w, P.h };
+	if ((size_t)P.win.w * (size_t)P.win.h > sizeof scratch / sizeof scratch[0]) return false;
+	pkover_render(&sc, P.win, P.at, P.turned, P.next, scratch);
+	n = (size_t)P.at.bw * (size_t)P.at.bh;
+	ioctl(P.buf, DMA_BUF_IOCTL_SYNC, &sy);
+	for (i = 0; i < n; i++)
+		if (P.next[i] != P.in[i]) P.map[i] = P.in[i] = P.next[i];
+	/* The capture gives a share no picture without it (src/recplane.h) */
+	recplane_mark_put(P.map, P.size, n * 4, P.share != 0, P.at.bw, P.at.bh);
+	sy.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_RW;
+	ioctl(P.buf, DMA_BUF_IOCTL_SYNC, &sy);
+	return true;
+}
+
+/* The window's plane on the CRTC, as the kernel names it: the one whose type
+ * is a cursor's. 0 for not found. */
+static uint32_t pill_plane(uint32_t crtc_bit)
+{
+	struct drm_mode_get_plane_res res = { 0 };
+	uint32_t ids[32];
+
+	res.plane_id_ptr = (uintptr_t)ids;
+	res.count_planes = 32;
+	if (ioctl(P.fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &res) < 0) return 0;
+	for (uint32_t i = 0; i < res.count_planes && i < 32; i++) {
+		uint32_t prop[32];
+		uint64_t val[32];
+		struct drm_mode_get_plane p = { .plane_id = ids[i] };
+		struct drm_mode_obj_get_properties o = { .props_ptr = (uintptr_t)prop, .prop_values_ptr = (uintptr_t)val,
+		                                         .count_props = 32, .obj_id = ids[i], .obj_type = DRM_MODE_OBJECT_PLANE };
+
+		if (ioctl(P.fd, DRM_IOCTL_MODE_GETPLANE, &p) < 0 || !(p.possible_crtcs & crtc_bit) ||
+		    ioctl(P.fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &o) < 0)
+			continue;
+		for (uint32_t k = 0; k < o.count_props && k < 32; k++) {
+			struct drm_mode_get_property q = { .prop_id = prop[k] };
+
+			/* DRM_PLANE_TYPE_CURSOR */
+			if (val[k] == 2 && ioctl(P.fd, DRM_IOCTL_MODE_GETPROPERTY, &q) == 0 && !strcmp(q.name, "type"))
+				return ids[i];
+		}
+	}
+	return 0;
+}
+
+static uint32_t pill_frame(void)
+{
+	struct drm_mode_get_plane p = { .plane_id = P.plane };
+
+	return P.plane && ioctl(P.fd, DRM_IOCTL_MODE_GETPLANE, &p) == 0 ? p.fb_id : 0;
+}
+
+/* Which frame it is on the window's plane, just put up. The program is the
+ * master now, so this file is not and never keeps it from being. */
+static void pill_remember(uint32_t crtc_bit)
+{
+	if (P.fd < 0 && (P.fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0) {
+		struct drm_set_client_cap all = { DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1 };
+
+		ioctl(P.fd, DRM_IOCTL_DROP_MASTER, 0);
+		ioctl(P.fd, DRM_IOCTL_SET_CLIENT_CAP, &all);
+	}
+	if (P.fd >= 0 && !P.plane) P.plane = pill_plane(crtc_bit);
+	P.fb = pill_frame();
+}
+
+/* Let go of the program's display, whatever is on the window left there */
+static void pill_let_go(void)
+{
+	buffers_gone();
+	close(G.fd);
+	if (G.pidfd >= 0) close(G.pidfd);
+	memset(&G, 0, sizeof G);
+	G.fd = G.pidfd = -1;
+}
+
+/* Onto the window, in a buffer of its own: the program's display borrowed for
+ * that and let go of. False for not now. */
+static bool pill_up(long now)
+{
+	struct drm_prime_handle ph = { .flags = DRM_CLOEXEC | DRM_RDWR };
+	recpill_look longest = { .secs = 9 * 3600 + 59 * 60 + 59 };
+	int w, h;
+	size_t n;
+
+	pill_unmap();
+	if (G.fd >= 0 ? !held() : !master_copy()) return false;
+	buffers_gone();
+	pill_paint(now, pk_lw);
+	recpill_size(pk_s, &longest, 0, &w, &h);
+	if (w < P.w) w = P.w;
+	/* Room for the second words while they can still come, so that they need
+	 * no other window */
+	if (P.look.open > 0 && P.words[1].px) {
+		recpill_look second = P.look;
+		int w2;
+
+		second.open = 1;
+		recpill_size(pk_s, &second, P.words[1].w, &w2, &h);
+		if (w < w2) w = w2;
+	}
+	P.win = (pk_rect){ P.x + P.w - w, P.y, w, P.h };
+	P.turned = G.ph > G.pw;
+	P.at = pkover_window(P.win, P.turned, G.ph);
+	n = (size_t)P.at.bw * (size_t)P.at.bh;
+	if (!buffers_make(n * 4 + sizeof(recplane_mark), 1)) goto no;
+	P.size = G.size;
+	ph.handle = G.handle[0];
+	if (ioctl(G.fd, DRM_IOCTL_PRIME_HANDLE_TO_FD, &ph) < 0) goto no;
+	P.buf = ph.fd;
+	P.map = mmap(NULL, P.size, PROT_READ | PROT_WRITE, MAP_SHARED, P.buf, 0);
+	if (P.map == MAP_FAILED) P.map = NULL;
+	P.in = calloc(n, 4);
+	P.next = calloc(n, 4);
+	if (!P.map || !P.in || !P.next || !pill_touch()) goto no;
+	if (cursor_put(&P.at, G.handle[0]) < 0) goto no;
+	memset(&S, 0, sizeof S);
+	S.on = S.own = true;
+	S.rec = P.gen;
+	pill_remember(1u << G.crtc_index);
+	fprintf(stderr, "portkeys: the recording's pill over pid %d\n", G.pid);
+	pill_let_go();
+	return true;
+no:
+	fprintf(stderr, "portkeys: the recording's pill did not go up (%s)\n", strerror(errno));
+	/* No cursor window, or a buffer it cannot take or share: not asked again
+	 * for this recording. Any other time is tried again */
+	if (errno == ENXIO || errno == EINVAL || errno == ENOSYS) P.lost = PILL_LOST_MOST;
+	pill_unmap();
+	release(false);
+	return false;
+}
+
+/* A copy taken for one thing alone (a frame read, the gamma table) let go of,
+ * and what is on the window left where it is */
+static void let_go_after(void)
+{
+	if (!pkdev_layer && S.on && pill_wanted()) pill_let_go();
+	else release(false);
+}
+
+static bool layer_put(const osdbar_look *look, float a, float rise, bool disc);
+
+/* The pill with nothing else up, or its window taken down as the recording
+ * has ended: how long until there is more to do, -1 for nothing */
+static int pill_alone(long now)
+{
+	int wait = -1;
+
+	if (S.own && P.plane && pill_frame() != P.fb) {
+		/* Not there any more: a program that started, or one's pointer */
+		memset(&S, 0, sizeof S);
+		P.retry = now + (P.lost < 5 ? 1000L << P.lost : 30000);
+		if (++P.lost == PILL_LOST_MOST)
+			fprintf(stderr, "portkeys: the program shows a pointer of its own; no pill over it\n");
+	}
+	if (!pill_wanted()) {
+		/* What is left of it: on the window until a master takes it down,
+		 * and asked again until there is one to do it with */
+		if (S.on && !pkdev_layer && G.fd < 0) {
+			if (now < P.retry) return (int)(P.retry - now);
+			if (!master_copy()) {
+				P.retry = now + 1000;
+				return 1000;
+			}
+		}
+		if (S.on || G.fd >= 0) release(false);
+		pill_unmap();
+		if (P.fd >= 0) close(P.fd);
+		P.fd = -1;
+		P.plane = 0;
+		return -1;
+	}
+	if (pk_s > 0) wait = pill_paint(now, pk_lw);
+	if (pkdev_layer) {
+		if (!lay_ok) return -1;
+		if (S.on && S.rec == P.gen && !S.bar && !S.note && !S.disc && !S.hud) return wait;
+		if (!layer_put(NULL, 0, 0, false)) return 1000;
+		memset(&S, 0, sizeof S);
+		S.on = true;
+		S.rec = P.gen;
+		return wait;
+	}
+	if (S.own && (S.rec == P.gen || pill_touch())) {
+		S.rec = P.gen;
+		if (G.fd >= 0) pill_let_go();
+		return wait;
+	}
+	if (G.fd < 0 && now < P.retry) return (int)(P.retry - now);
+	if (!pill_up(now)) {
+		const long w = last_find < 0 ? pk_looks_wait(&LOOKS, now) : -1;
+
+		P.retry = now + (w >= 0 ? (w < 10 ? 10 : w) : 1000);
+		return (int)(P.retry - now);
+	}
+	return pill_paint(now, pk_lw);
+}
+
 /* Everything up, as one scene on the landscape surface lw x lh
- * (tools/pkover.h): the line, the notice, the bar at `a` and `rise` when
+ * (tools/pkover.h): the line, a recording's pill, the notice, the bar at `a` and `rise` when
  * `look` is given, the disc. The same scene for the cursor window and for a
  * layer of its own. */
 static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, float a, float rise,
@@ -1538,11 +2020,13 @@ static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, fl
 	sc->lh = lh;
 	if (O.allowed && O.hud_on && O.hw)
 		sc->layer[PK_LAYER_HUD] = (pk_layer){ hud_px, O.hx, O.hy, O.hw, O.hh };
+	if (pill_wanted() && P.w) sc->layer[PK_LAYER_REC] = (pk_layer){ P.px, P.x, P.y, P.w, P.h };
 	if (N.live) {
 		const uint32_t *px = N.own ? N.own : N.px[N.theme];
 		int nw = N.own ? N.own_w : N.w[N.theme], nh = N.own ? N.own_h : N.h[N.theme];
 
-		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, (lw - nw) / 2, lh - nh - lh / 24, nw, nh };
+		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, toast_place_x(lw, nw),
+		                                                 toast_place_y(pk_s, look && a > 0), nw, nh };
 	}
 	if (look && a > 0) {
 		/* In the theme bar_show resolved at the last press, the one the
@@ -1596,7 +2080,6 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 	pk_scene sc;
 	pk_rect u;
 	pk_window w;
-	struct drm_mode_cursor c;
 
 	if (pkdev_layer) return layer_put(look, a, rise, disc);
 	if (!scratch && !(scratch = malloc((size_t)(lw + 64) * (lh + 64) * 4))) return false;
@@ -1605,20 +2088,21 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 	if (!u.w) return false;
 	if (u.w > lw + 64 || u.h > lh + 64) return false;
 	w = pkover_window(u, turned, G.ph);
+	if ((size_t)w.bw * 4 * w.bh > G.size && sc.layer[PK_LAYER_REC].px) {
+		/* A recording begun with the bar up, whose buffers were made
+		 * without its pill: that waits for the bar to go */
+		sc.layer[PK_LAYER_REC].px = NULL;
+		u = pkover_union(&sc);
+		if (!u.w) return false;
+		w = pkover_window(u, turned, G.ph);
+	}
 	if ((size_t)w.bw * 4 * w.bh > G.size) {
 		fprintf(stderr, "portkeys: a frame of %dx%d is more than the buffers hold\n", w.bw, w.bh);
 		return false;
 	}
 	pkover_render(&sc, u, w, turned, G.map[next], scratch);
-	memset(&c, 0, sizeof c);
-	c.flags = DRM_MODE_CURSOR_BO | DRM_MODE_CURSOR_MOVE;
-	c.crtc_id = G.crtc;
-	c.x = w.x;
-	c.y = w.y;
-	c.width = (uint32_t)w.bw;
-	c.height = (uint32_t)w.bh;
-	c.handle = G.handle[next];
-	if (ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c) < 0) {
+	recplane_mark_put(G.map[next], G.size, (size_t)w.bw * 4 * w.bh, sc.layer[PK_LAYER_REC].px && P.share, w.bw, w.bh);
+	if (cursor_put(&w, G.handle[next]) < 0) {
 		/* Not master now (EACCES): the copy goes. No cursor window
 		 * (ENXIO), or one that will not take this buffer (EINVAL): the
 		 * bar alone on an overlay plane for the rest of this show (put).
@@ -1652,7 +2136,7 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
  * show, where a window kept on with nothing in it would have cost none after
  * the first; but a copy kept between shows keeps the port's master with it
  * (see the top of this file), which only the disc and the line over your
- * PICO-8 do. On a layer of its own (pkdev_layer) the same frames go on the
+ * PICO-8 do (a recording's pill borrows it to go up and lets go of it: pill_up). On a layer of its own (pkdev_layer) the same frames go on the
  * layer, which is turned off as the last thing up goes, and nothing is
  * borrowed or let go of. */
 static int bar_tick_now(void);
@@ -1697,7 +2181,7 @@ static int bar_tick_now(void)
 	float a = 0, rise = 0;
 	bool alive = false, disc, changed;
 	osdbar_look look;
-	int wait = -1, ow, lw = pk_lw, lh = pk_lh;
+	int wait = -1, ow, pill = -1, lw = pk_lw, lh = pk_lh;
 
 	memset(&look, 0, sizeof look);
 	heat_check(now);
@@ -1708,17 +2192,14 @@ static int bar_tick_now(void)
 	}
 	ow = over_tick(now, lw, lh);
 	disc = O.allowed && pkover_disc_on(O.lowbat, (uint64_t)now);
-	if (!B.live && !N.live && !BN.due && !over_wanted()) {
-		if (G.fd >= 0 || S.on) release(false);
-		return -1;
-	}
+	if (!B.live && !N.live && !notice_due() && !over_wanted()) return pill_alone(now);
 	if (pkdev_layer) {
 		/* A layer of its own, opened as portkeys started (layer_start):
 		 * nothing to borrow, and nothing to show on without it */
 		if (!lay_ok) {
 			/* Notices with no display to go on, ever: let go */
 			N.live = false;
-			BN.due = false;
+			BN.due = EN.due = false;
 			return -1;
 		}
 	} else if (G.fd < 0) {
@@ -1734,14 +2215,16 @@ static int bar_tick_now(void)
 
 			N.live = false;
 			O.retry = now + (w >= 0 ? (w < 10 ? 10 : w) : 1000);
-			return over_wanted() || BN.due ? (int)(O.retry - now) : -1;
+			return over_wanted() || notice_due() ? (int)(O.retry - now) : -1;
 		}
 	} else if (!held()) {
 		O.retry = now + 1000;
-		return over_wanted() || N.live || BN.due ? 200 : -1;
+		return over_wanted() || N.live || notice_due() ? 200 : -1;
 	}
 	/* The display is the program's and ours: the battery's notice up */
 	if (BN.due) batt_save_up();
+	else if (EN.due) screenshare_stopped_up();
+	if (pill_wanted()) pill = pill_paint(now, pk_lw);
 	if (B.live) {
 		alive = osdbar_envelope((uint32_t)(now - B.shown), (uint32_t)(now - B.changed), &a, &rise);
 		if (!alive) a = 0, rise = 0;
@@ -1764,17 +2247,18 @@ static int bar_tick_now(void)
 		bool bar = B.live && a > 0;
 
 		changed = !S.on || bar != S.bar || note != S.note || disc != S.disc ||
-		          (O.hud_on && O.hw ? O.gen : 0) != S.hud;
+		          (O.hud_on && O.hw ? O.gen : 0) != S.hud || (pill_wanted() ? P.gen : 0) != S.rec;
 		if (bar && !changed)
 			changed = a != S.a || rise != S.rise || memcmp(&look, &S.look, sizeof look) || B.theme != S.theme;
 		if (changed) {
-			if (!bar && !note && !disc && !(O.hud_on && O.hw)) {
+			if (!bar && !note && !disc && !(O.hud_on && O.hw) && !pill_wanted()) {
 				/* Nothing to show this frame (the line has nothing to
 				 * say yet, the disc blinks off): the window empty */
 				if (S.on) window_off();
 				S.on = false;
 			} else if (scene_put(B.live ? &look : NULL, a, rise, disc)) {
 				S.on = true;
+				S.own = false;
 			} else if (!pkdev_layer && G.fd < 0) {
 				return -1;
 			} else if (alive) {
@@ -1788,13 +2272,14 @@ static int bar_tick_now(void)
 			S.note = note;
 			S.disc = disc;
 			S.hud = O.hud_on && O.hw ? O.gen : 0;
+			S.rec = pill_wanted() ? P.gen : 0;
 		}
 	}
 	if (B.live && !alive) {
 		bar_gone();
 		B.live = false;
 		/* The others go on; nothing else up, and the window goes off now */
-		if (!N.live && !over_wanted()) {
+		if (!N.live && !over_wanted() && !pill_wanted()) {
 			release(false);
 			return -1;
 		}
@@ -1816,6 +2301,7 @@ static int bar_tick_now(void)
 	}
 	if (N.live && (wait < 0 || N.until - now < wait)) wait = (int)(N.until - now);
 	if (ow >= 0 && (wait < 0 || ow < wait)) wait = ow;
+	if (pill >= 0 && (wait < 0 || pill < wait)) wait = pill;
 	return wait;
 }
 
@@ -1918,7 +2404,7 @@ static void night_tick(void)
 	n = panelgamma_apply_color(G.fd, pkdev_ladder[L.bright], &c);
 	fprintf(stderr, "portkeys: Night Mode %s%s\n", w ? "on" : "off",
 	        n < 0 ? ": could not set the display's gamma table" : "");
-	if (!borrowed) release(false);
+	if (!borrowed) let_go_after();
 }
 
 /* Milliseconds to Night Mode's next change, or -1 when none is due */
@@ -2232,6 +2718,7 @@ static void keys_load(void);
 /* The joypad let go of, and the pad PICO-8 reads all up (tools/pkvpad.h),
  * before anything else may read it: the launcher's menu */
 static void vpad_let_go(void);
+static void pc_let_go(void);
 
 static void nap_ms(int ms)
 {
@@ -2681,7 +3168,7 @@ static int menu_waiting(bool lock)
 		kill(-pg, SIGCONT);
 	}
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
-	headset_volume();
+	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
 	fprintf(stderr, "portkeys: %s %ld ms while the port started: %s\n",
 	        lock ? "locked" : "the menu was up", now_ms() - t0,
@@ -2867,7 +3354,7 @@ static int menu_show_fb(const char *extra)
 	port_input_flush(pg);
 	kill(-pg, SIGCONT);
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
-	headset_volume();
+	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
 	over_load();
 	keys_load();
@@ -2892,6 +3379,7 @@ static int menu_show_fb(const char *extra)
  * Reset Game's hotkey, which asks its question alone (hot_do) */
 static int menu_show_as(const char *extra)
 {
+	screenshare_sees();
 	struct drm_mode_crtc c;
 	uint32_t conn;
 	pid_t pg, child;
@@ -2908,6 +3396,7 @@ static int menu_show_as(const char *extra)
 	release(false);
 	vbl_close();
 	vpad_let_go();
+	pc_let_go();
 	/* A framebuffer panel: no master to borrow (pkfb.h) */
 	if (pkdev_menu_fb) return menu_show_fb(extra);
 	if (!master_copy_settled()) {
@@ -2979,6 +3468,8 @@ static int menu_show_as(const char *extra)
 				fprintf(stderr, "portkeys: cannot put the port's frame back (%s)\n", strerror(errno));
 		}
 	}
+	/* The menu's last picture is off the panel */
+	if (i < 150) capsay_again();
 	/* Nothing held as the game goes on: the A that chose Continue, the B or
 	 * MENU that closed the menu. SDL asks the pad what is down once its
 	 * queue is emptied, so a button still held would reach the game as a
@@ -2987,11 +3478,12 @@ static int menu_show_as(const char *extra)
 	port_input_flush(pg);
 	release(false);
 	kill(-pg, SIGCONT);
-	/* The launcher's volume and brightness keys, saved where these are, and
-	 * the boosts it kept beside them, its gain written again (pkkeys.h);
+	/* The launcher's volume and brightness keys, saved where these are, the
+	 * level written again by this side's own look at the TV and the jack,
+	 * and the boosts it kept beside them, its gain written again (pkkeys.h);
 	 * and On-Screen Stats, as the menu left it */
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
-	headset_volume();
+	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
 	over_load();
 	/* And the hotkeys, which the menu's Controls may have changed, with
@@ -3052,7 +3544,8 @@ static unsigned hot_pending;     /* the acts this pass's events made */
 static char shots[1024];         /* PORT_KEYS_FILE's shots: the folder and the cart's name */
 
 /* Auto Off over your PICO-8 (src/idle.h, the launcher's own clock): MENU >
- * Auto Off's time with no key pressed on any device, the charger holding it,
+ * Auto Off's time with no key pressed on any device, the charger and a
+ * recording of the screen (P.on) holding it,
  * and the program ends and the handheld powers off as for POWER (end_port).
  * A game resumes where it was after Diatom's Auto Off; PICO-8 has no state
  * to come back to, so play since the cart's last save is lost, as with
@@ -3060,6 +3553,123 @@ static char shots[1024];         /* PORT_KEYS_FILE's shots: the folder and the c
 static idle_clock idle_c;
 static bool idle_input, idle_charging, idle_fired;
 static void vpad_update(void);
+
+/* A share that nobody touches, over any port (src/shareidle.h). A share to a
+ * TV does not go into a port; the quiet speaker above (tv_quiet) is what holds
+ * if one is found all the same: the speaker is still given back. The launcher
+ * is gone, and only this program sees the keys. The same clock says since
+ * when none came, over every port though Auto Off runs over your PICO-8
+ * alone; MP4 playing behind the port is use, as in the launcher. The hour,
+ * then the pop-up, then the share's programs are told to end; the launcher
+ * that comes back takes away what they leave.
+ *
+ * Whether one runs is looked at every SCREENSHARE_LOOK_MS, and only while one does is the loop woken inside the
+ * clock's gap. The buttons of the handheld's own joypad count, and not its
+ * sticks, which this program reads for PICO-8 alone. */
+#define SCREENSHARE_LOOK_MS 5000
+static screenshare_alone screenshare_left;
+static bool screenshare_runs;
+static long screenshare_look_at;
+
+static int screenshare_alone_wait(void) { return screenshare_runs ? (int)IDLE_GAP_MS - 100 : -1; }
+
+/* Once a pass, after idle_tick read the clock */
+static void screenshare_alone_tick(long now)
+{
+	bool plays;
+
+	if (now - screenshare_look_at >= 0) {
+		screenshare_runs = screenshare_runs_now(sharesign_tv_beside());
+		screenshare_look_at = now + SCREENSHARE_LOOK_MS;
+	}
+	plays = screenshare_runs && pk_mp4_heard(&BO);
+	if (plays) idle_use(&idle_c, (unsigned)now);
+	switch (screenshare_alone_step(&screenshare_left, screenshare_runs, plays, idle_unused_ms(&idle_c, (unsigned)now), (unsigned)now)) {
+	case SCREENSHARE_ALONE_SAY:
+		fprintf(stderr, "portkeys: no key for an hour, the share ends\n");
+		EN.due = true;
+		break;
+	case SCREENSHARE_ALONE_END:
+		screenshare_programs_end(sharesign_tv_beside());
+		break;
+	case SCREENSHARE_ALONE_NOTHING:
+		break;
+	}
+}
+
+/* ---- a share that goes on over the port (src/sharetie.h) ---------------------
+ *
+ * The launcher handed it over as it left, and this program holds it for as long
+ * as the port is there: its sign is the pill above, the capture is started here
+ * for who comes to watch, and as this program ends the launcher that starts
+ * takes the share back. The hold is asked for through the first seconds: the
+ * sender makes the pipe as the launcher lets go.
+ *
+ * Where the sign is not on the panel nobody is shown the port. A port with a
+ * pointer of its own, and one whose display takes no window, never have it: the
+ * sender is told, and has a page that says so. So is one whose sign is not up
+ * for a time that no program needs to open its display. */
+#define SHARE_HOLD_MS   10000       /* that the pipe is looked for */
+#define SHARE_BARE_MS   15000       /* with no sign up, wanted */
+#define SHARE_TICK_MS   100
+
+/* True where it was said, or need not be */
+static void screenshare_told(bool blind)
+{
+	if (SH.fd < 0 || SH.blind == blind) return;
+	if (!sharetie_say(SH.fd, blind ? TIE_BLIND : TIE_SEES)) return;
+	fprintf(stderr, "portkeys: the share %s\n", blind ? "cannot show this port: a page says so" : "shows the port");
+	SH.blind = blind;
+}
+
+/* The launcher's menu goes up, with a display and a sign of its own */
+static void screenshare_sees(void)
+{
+	screenshare_told(false);
+	SH.bare = 0;
+}
+
+/* The capture for who comes to watch: it is in this program's own folder */
+static void capture_beside(void)
+{
+	char at[600];
+	const ssize_t n = readlink("/proc/self/exe", at, sizeof at - 1);
+	char *slash;
+
+	at[n > 0 ? n : 0] = '\0';
+	if (!(slash = strrchr(at, '/'))) return;
+	*slash = '\0';
+	if (!sysrec_capture(at)) fprintf(stderr, "portkeys: the capture did not start: %s\n", strerror(errno));
+}
+
+/* Each pass; how long until the next is due, -1 for no share */
+static int screenshare_hold_tick(long now)
+{
+	const bool wanted = P.on && P.share, up = wanted && pill_wanted() && S.on && S.rec;
+
+	if (!SH.began) SH.began = now ? now : 1;
+	if (SH.fd >= 0 && !sharetie_held(SH.fd)) {
+		/* It ended; or the pipe was opened as the sender made the next */
+		close(SH.fd);
+		SH.fd = -1;
+		SH.blind = false;
+		SH.began = now;
+	}
+	if (SH.fd < 0) {
+		if (now - SH.began >= SHARE_HOLD_MS) return -1;
+		SH.fd = sharetie_hold(SHARETIE_PATH, TIE_PORT);
+		if (SH.fd < 0) return SH.fd = -1, SHARE_TICK_MS;
+		fprintf(stderr, "portkeys: holds the share\n");
+		SH.watched = false;
+	}
+	/* With nobody to read it the capture has ended (src/sysrec.h) */
+	if (wanted && !SH.watched) capture_beside();
+	SH.watched = wanted;
+	if (!wanted || up) SH.bare = 0;
+	else if (!SH.bare) SH.bare = now ? now : 1;
+	screenshare_told(wanted && !up && (!pill_wanted() || now - SH.bare >= SHARE_BARE_MS));
+	return SHARESIGN_SOON_MS;
+}
 
 /* The shutter of every voice, read now so a shot reads no card
  * (shot_feel): res/sounds beside this program, as the launcher's; once */
@@ -3150,48 +3760,17 @@ static void shot_pick(const frame_map *m)
 }
 
 /* The pop-up, "Screenshot saved" and the folder, with the shot laid in the
- * square the launcher left for it (PORT_SHOT_LIGHT, NOTICE_SLOT): nearest
- * pixels, and the badge's own rounded corners (src/notice.c's draw_badge)
- * cut over the slab, at the theme the bar would be in now */
+ * square the launcher left for it (PORT_SHOT_LIGHT, src/notice.h's `slot`):
+ * nearest pixels, at the theme the bar would be in now */
 static struct {
-	uint32_t *u[DS_THEMES];      /* in the launcher's units, its square in them */
-	int uw[DS_THEMES], uh[DS_THEMES], uslot[DS_THEMES][4];
-	uint32_t *px[DS_THEMES], *show;   /* in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES], *show;   /* as the launcher left it, and with the shot */
 	int w[DS_THEMES], h[DS_THEMES], slot[DS_THEMES][4];
 } SN;
 
 static void shot_notice_load(void)
 {
-	SN.u[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.uw[DS_LIGHT], &SN.uh[DS_LIGHT], SN.uslot[DS_LIGHT]);
-	SN.u[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.uw[DS_DARK], &SN.uh[DS_DARK], SN.uslot[DS_DARK]);
-}
-
-/* The heat notice, the battery's and the screenshot's pop-up in the panel's
- * pixels, at pk_s (panel_fit): made again only when the panel is a new one.
- * Nothing holds the old pixels past this: a frame up is put again from N's
- * (its pointer changed, scene_put), the battery's notice up goes on with its
- * new pixels, and the pop-up shows a copy (SN.show). */
-static void notices_fit(void)
-{
-	int t;
-
-	for (t = 0; t < DS_THEMES; t++) {
-		const bool batt_up = N.own && N.own == BN.px[t];
-
-		free(N.px[t]);
-		N.px[t] = dtov_scale(N.u[t], N.uw[t], N.uh[t], pk_s, &N.w[t], &N.h[t], NULL, NULL);
-		free(BN.px[t]);
-		BN.px[t] = dtov_scale(BN.u[t], BN.uw[t], BN.uh[t], pk_s, &BN.w[t], &BN.h[t], NULL, NULL);
-		if (batt_up) {
-			N.own = BN.px[t];
-			N.own_w = BN.w[t];
-			N.own_h = BN.h[t];
-			if (!N.own) N.live = false;
-		}
-		free(SN.px[t]);
-		SN.px[t] = dtov_scale(SN.u[t], SN.uw[t], SN.uh[t], pk_s, &SN.w[t], &SN.h[t], SN.uslot[t],
-		                      SN.slot[t]);
-	}
+	SN.px[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.w[DS_LIGHT], &SN.h[DS_LIGHT], SN.slot[DS_LIGHT]);
+	SN.px[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.w[DS_DARK], &SN.h[DS_DARK], SN.slot[DS_DARK]);
 }
 
 /* Its size in a theme, 0 x 0 for none, for the buffers (notice_bytes) */
@@ -3281,54 +3860,77 @@ static bool shot_fb(bool p8, uint8_t **whole, int *w, int *h)
 	return ok;
 }
 
-static void shot_take(void)
+/* A shot read and not written yet: the whole frame in RGB, or NULL for your
+ * PICO-8's own picture, which is in g_shot as every shot's small one is */
+typedef struct {
+	bool     p8;
+	uint8_t *whole;
+	int      w, h;
+} shot;
+
+/* The frame on the panel, into `s`; false when it could not be read */
+static bool shot_frame(shot *s)
 {
-	char when[32], path[1200], tmp[1210];
 	struct drm_mode_crtc c;
-	time_t now = time(NULL);
-	struct tm tm;
 	frame_map m;
-	uint8_t *png, *whole = NULL;
-	size_t len = 0;
 	bool mine, ok;
-	int fd, w = 0, h = 0;
+
+	memset(s, 0, sizeof *s);
 	/* Your PICO-8's own 128 x 128 picture, as Diatom writes fake08's; over
 	 * any other port the whole frame, turned back to landscape, as a game's
 	 * shot is the game's own frame */
-	const bool p8 = menu_tag && port_hotkeys(menu_tag);
+	s->p8 = menu_tag && port_hotkeys(menu_tag);
+	/* A framebuffer panel: no master to borrow (pkfb.h) */
+	if (pkdev_menu_fb) return shot_fb(s->p8, &s->whole, &s->w, &s->h);
+	/* The display borrowed for the bar, or a master's copy for the read */
+	mine = !held();
+	if (mine && !master_copy_settled()) {
+		fprintf(stderr, "portkeys: screenshot: no program holds the display\n");
+		return false;
+	}
+	memset(&c, 0, sizeof c);
+	c.crtc_id = G.crtc;
+	ok = ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) == 0 && c.fb_id && frame_open(c.fb_id, &m);
+	if (ok) {
+		ok = shot_read(&m, s->p8, &s->whole, &s->w, &s->h);
+		frame_close(&m);
+	}
+	if (mine) let_go_after();
+	return ok;
+}
 
-	if (!shots[0]) {
-		fprintf(stderr, "portkeys: screenshot: no folder handed over\n");
-		return;
-	}
-	if (pkdev_menu_fb) {
-		/* A framebuffer panel: no master to borrow (pkfb.h) */
-		ok = shot_fb(p8, &whole, &w, &h);
-	} else {
-		/* The display borrowed for the bar, or a master's copy for the read */
-		mine = !held();
-		if (mine && !master_copy_settled()) {
-			fprintf(stderr, "portkeys: screenshot: no program holds the display\n");
-			return;
-		}
-		memset(&c, 0, sizeof c);
-		c.crtc_id = G.crtc;
-		ok = ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) == 0 && c.fb_id && frame_open(c.fb_id, &m);
-		if (ok) {
-			ok = shot_read(&m, p8, &whole, &w, &h);
-			frame_close(&m);
-		}
-		if (mine) release(false);
-	}
-	if (!ok) return;
-	shot_feel();
-	localtime_r(&now, &tm);
-	strftime(when, sizeof when, "%Y-%m-%d %H.%M.%S", &tm);
-	snprintf(path, sizeof path, "%s %s.png", shots, when);
-	snprintf(tmp, sizeof tmp, "%s.tmp", path);
+/* The file a shot or a recording of now goes in, its folder made */
+static void shot_name(char *path, size_t n, const char *end)
+{
+	time_t t = time(NULL);
+	char when[32];
+	struct tm tm;
+
+	/* A recording's is the first second from now that no other has */
+	do {
+		localtime_r(&t, &tm);
+		strftime(when, sizeof when, "%Y-%m-%d %H.%M.%S", &tm);
+		snprintf(path, n, "%s %s.%s", shots, when, end);
+		t++;
+	} while (!strcmp(end, "mp4") && recp_taken(path));
 	make_dirs(path);
-	png = p8 ? pkshot_png(g_shot, P8_SCREEN, P8_SCREEN, &len) : pkshot_png(whole, w, h, &len);
-	free(whole);
+}
+
+/* Felt, heard, written and said */
+static void shot_put(shot *s)
+{
+	char path[1200], tmp[1210];
+	uint8_t *png;
+	size_t len = 0;
+	bool ok;
+	int fd;
+
+	shot_feel();
+	shot_name(path, sizeof path, "png");
+	snprintf(tmp, sizeof tmp, "%s.tmp", path);
+	png = s->p8 ? pkshot_png(g_shot, P8_SCREEN, P8_SCREEN, &len) : pkshot_png(s->whole, s->w, s->h, &len);
+	free(s->whole);
+	s->whole = NULL;
 	fd = png ? open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644) : -1;
 	ok = fd >= 0 && write_all(fd, png, len);
 	if (fd >= 0 && close(fd)) ok = false;
@@ -3337,6 +3939,279 @@ static void shot_take(void)
 	free(png);
 	fprintf(stderr, "portkeys: screenshot %s %s\n", ok ? "written" : "failed", path);
 	if (ok) shot_popup();
+}
+
+static int rec_wait = -1;       /* rec_tick's last answer, for the loop's poll */
+
+static bool shot_folder(void)
+{
+	if (!shots[0]) fprintf(stderr, "portkeys: screenshot: no folder handed over\n");
+	return shots[0] != '\0';
+}
+
+static void shot_take(void)
+{
+	shot s;
+
+	if (shot_folder() && shot_frame(&s)) shot_put(&s);
+}
+
+/* ---- the screen recorded (src/sysrec.h, DESIGN.md 11.61) --------------------
+ *
+ * MENU's screenshot held DS_MS_HOLD_RECORD, as on every screen: the screen is
+ * recorded, and pressed again the recording ends. The press's frame waits for
+ * what the press was, and is the screenshot as it is let go. The two programs
+ * that record are nobody's children, so one begun on the home goes on here
+ * and one begun here goes on after: this side asks after it four times a
+ * second while there is one, and says how it ended. */
+#define REC_LOOK_MS 250
+#define REC_LATE_MS 4000
+
+static struct {
+	char programs[600];          /* the launcher's folder, "" where nothing records */
+	bool runs;
+	bool known;                  /* rec_tick has looked: `runs` is so, and no guess */
+	bool ending;                 /* asked to end, and not over yet */
+	long due;
+	bool waits, read;            /* the chord is down, and its frame was read */
+	shot s;
+	uint8_t small[PKSHOT_BYTES]; /* a frame of the recording, for its pop-up */
+	bool has_small;
+	uint32_t *show;
+	const char *late;            /* a pop-up whose picture is still being made */
+	long late_till;
+	int64_t said;                /* sharesign_first's */
+} RC;
+
+/* Its pop-ups made now, beside the program (src/portmenu.h's PORT_REC_ARG),
+ * for whenever it ends */
+static void rec_popups_make(void)
+{
+	static bool made;
+	char folder[1024], *cut, *head;
+	pid_t p;
+
+	if (made || !menu_elf || !shots[0]) return;
+	made = true;
+	/* "Screenshots/Ports" of the folder and the game's name */
+	snprintf(folder, sizeof folder, "%s", shots);
+	if ((cut = strrchr(folder, '/'))) *cut = '\0';
+	head = strstr(folder, "/Screenshots/");
+	if ((p = fork()) == 0) {
+		/* Twice, so init has it and nobody waits for it */
+		if (fork() == 0) {
+			(void)!nice(10);
+			execl(menu_elf, menu_elf, PORT_REC_ARG, head ? head + 1 : folder, (char *)NULL);
+		}
+		_exit(0);
+	}
+	while (p > 0 && waitpid(p, NULL, 0) < 0 && errno == EINTR) {}
+}
+
+static void rec_start_look(void)
+{
+	char *slash;
+	char p[620];
+
+	if (!menu_elf) return;
+	snprintf(RC.programs, sizeof RC.programs, "%.599s", menu_elf);
+	if ((slash = strrchr(RC.programs, '/'))) *slash = '\0';
+	snprintf(p, sizeof p, "%s/zycap", RC.programs);
+	/* The pill's words are there where the launcher offers a recording
+	 * (src/record.c, record_words_port) */
+	if (!slash || access(p, X_OK) || access(PORT_REC_WORDS, F_OK)) {
+		RC.programs[0] = '\0';
+		return;
+	}
+	/* One older than this port */
+	RC.runs = true;
+}
+
+static bool rec_popup_show(const char *what)
+{
+	const int t = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
+	int w = 0, h = 0, slot[4];
+	char path[128];
+
+	snprintf(path, sizeof path, PORT_REC_POPUP, what, t == DS_LIGHT ? "light" : "dark");
+	if (N.own && N.own == RC.show) notice_show(NULL, 0, 0, 0);
+	free(RC.show);
+	RC.show = dtov_read(path, &w, &h, slot);
+	if (!RC.show) return false;
+	if (slot[2] > 0 && slot[0] + slot[2] <= w && slot[1] + slot[2] <= h && RC.has_small)
+		pkshot_lay(RC.show, w, h, slot, RC.small);
+	/* Buffers made for smaller ones are made again */
+	if (!pkdev_layer && G.fd >= 0 && (size_t)((h + 15) / 16 * 16) * 4 * (size_t)w > G.size) release(false);
+	notice_show(RC.show, w, h, 1500);
+	return true;
+}
+
+/* The first one of a port may be asked for as the pictures are being made
+ * (rec_popups_make): it is shown once it is there (rec_tick) */
+static void rec_popup(const char *what)
+{
+	RC.late = rec_popup_show(what) ? NULL : what;
+	RC.late_till = now_ms() + REC_LATE_MS;
+}
+
+/* The press's frame, small, for the recording's pop-up */
+static void rec_small(void)
+{
+	memcpy(RC.small, g_shot, sizeof RC.small);
+	RC.has_small = true;
+}
+
+static int rec_tick(long now, int64_t keys_ms);
+
+/* The screenshot's button, MENU's or your PICO-8's, while a recording runs: it
+ * ends at the press, and there is no screenshot, nor one while it is saved.
+ * False with none, for the screenshot. */
+static bool rec_pressed(void)
+{
+	shot s;
+
+	if (!RC.programs[0]) return false;
+	if (!RC.known) (void)rec_tick(now_ms(), 0);
+	if (!RC.runs) return false;
+	if (RC.ending) return true;
+	RC.ending = true;
+	fprintf(stderr, "portkeys: the recording: the screenshot's button, it ends\n");
+	sysrec_stop();
+	if (shot_frame(&s)) {
+		rec_small();
+		free(s.whole);
+	}
+	return true;
+}
+
+/* The hold: one begins */
+static void rec_held(void)
+{
+	char path[1200];
+
+	if (RC.runs) return;                 /* begun elsewhere under the hold */
+	if (RC.read) rec_small();
+	if (!shot_folder()) return;
+	rec_popups_make();
+	if (sharesign_first(&RC.said, now_ms())) {
+		rec_popup("shared");
+		return;
+	}
+	shot_name(path, sizeof path, "mp4");
+	if (!sysrec_start(RC.programs, path, 30)) {
+		rec_popup("failed");
+		return;
+	}
+	fprintf(stderr, "portkeys: recording %s\n", path);
+	RC.runs = true;
+	RC.ending = false;
+	RC.due = 0;
+}
+
+/* What the capture may see here (src/capshare.h): the launcher is gone, and
+ * with no program saying the screen may be seen it is hidden. This one is
+ * there as long as the port is, and draws no secret of its own. Over a program
+ * that is not to be seen it is there and never says so, which hides whatever
+ * another says: the menu and the lock over it are the launcher's, which joins
+ * by itself, and have the program's picture behind them. */
+#define CAP_ASK_MS 2000             /* one begun from a phone; one from here is known (RC.runs) */
+
+static int cap_tick(long now)
+{
+	static long due;
+	const int every = RC.runs || SH.fd >= 0 ? REC_LOOK_MS : CAP_ASK_MS;
+
+	if (capsay_on()) capsay_look();
+	if (!capsay_on() && (now - due >= 0 || due - now > every)) {
+		due = now + every;
+		if (capsay_open("portkeys") && port_seen(menu_tag) && !capsay_clear()) capsay_close();
+	}
+	return capsay_on() ? -1 : due > now ? (int)(due - now) : 0;
+}
+
+/* The chord pressed */
+static void shot_pressed(void)
+{
+	if (rec_pressed()) return;
+	if (!RC.programs[0]) {
+		shot_take();
+		return;
+	}
+	if (RC.waits || !shot_folder()) return;
+	RC.waits = true;
+	RC.read = shot_frame(&RC.s);
+}
+
+/* The handheld turns off, or runs flat: it ends now, to be on the card before
+ * the card goes, as from the launcher (sysrec_off) */
+static void rec_off(void)
+{
+	if (RC.runs) sysrec_stop();
+}
+
+/* Each pass: what the chord came to (`keys_ms` on the buttons' clock), and the
+ * recording there is. How long until there is more to do, -1 for nothing */
+static int rec_tick(long now, int64_t keys_ms)
+{
+	int wait = -1;
+
+	if (RC.waits) {
+		const int held = pkkeys_shot_hold(&K, keys_ms);
+
+		if (held < 0) {
+			RC.waits = false;
+			if (RC.read) shot_put(&RC.s);
+		} else if (held >= DS_MS_HOLD_RECORD) {
+			RC.waits = false;
+			free(RC.s.whole);
+			RC.s.whole = NULL;
+			rec_held();
+		} else {
+			wait = DS_MS_HOLD_RECORD - held;
+		}
+	}
+	if (RC.runs) {
+		if (now - RC.due >= 0) {
+			sysrec r;
+
+			RC.due = now + REC_LOOK_MS;
+			RC.known = true;
+			sysrec_look(&r);
+			if (r.state == SYSREC_ON) rec_popups_make();
+			else RC.runs = RC.ending = false;
+			pill_set(RC.runs, r.hidden, r.ms, now);
+			if (sysrec_fewer(&r, r.ms)) pill_again(now, 1);
+			if (r.state == SYSREC_ENDED) {
+				fprintf(stderr, "portkeys: the recording: %s, %ld ms%s%s%s\n",
+				        r.saved ? "saved" : r.cut ? "cut short" : "not saved", r.ms,
+				        r.big ? ", its file at 4 GB" : r.full ? ", the card is full" : "", r.why[0] ? ": " : "", r.why);
+				/* One cut short is made whole by the launcher, which says how it went */
+				rec_popup(r.cut ? "cut" : r.saved ? r.big ? "big" : r.full ? "full" : "saved" : r.full ? "none" : "failed");
+				RC.has_small = false;
+			}
+		}
+		if (RC.runs && (wait < 0 || wait > RC.due - now)) wait = RC.due > now ? (int)(RC.due - now) : 0;
+	}
+	if (RC.late) {
+		if (rec_popup_show(RC.late)) {
+			RC.late = NULL;
+		} else if (now >= RC.late_till) {
+			fprintf(stderr, "portkeys: no pop-up for the recording (%s)\n", RC.late);
+			RC.late = NULL;
+		} else if (wait < 0 || wait > REC_LOOK_MS) {
+			wait = REC_LOOK_MS;
+		}
+	}
+	if (!RC.runs) {
+		pill_share(now);
+		if (wait < 0 || wait > SHARESIGN_LOOK_MS) wait = SHARESIGN_LOOK_MS;
+	}
+	{
+		const int cap = cap_tick(now);
+
+		if (cap >= 0 && (wait < 0 || cap < wait)) wait = cap;
+	}
+	return wait;
 }
 
 /* ---- MENU's chords over a port (src/menukeys.h, DESIGN.md 11.61) ----------
@@ -3439,7 +4314,7 @@ static int hot_do(unsigned acts)
 
 	if (acts & (1u << CHORD_SHOT)) {
 		fprintf(stderr, "portkeys: hotkey, Screenshot\n");
-		shot_take();
+		if (!rec_pressed()) shot_take();
 	}
 	if (acts & (1u << CHORD_SHADER)) shader_next();
 	if (acts & (1u << CHORD_DISPLAY)) menu |= display_next();
@@ -3736,11 +4611,196 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 	return wait;
 }
 
+/* ---- the port's pad, a copy of the joypad (tools/pkcopy.h) ----------------
+ *
+ * A port may take the joypad for itself (EVIOCGRAB: GTA San Andreas's gtasa
+ * does), and then the joypad's events are the port's alone: MENU, on the
+ * R36S's joypad as FN, opened nothing, and MENU+START did not end it. So
+ * before the port starts (launch.sh's --pad), portkeys makes a copy of the
+ * joypad, holds the joypad itself, and writes every event of the joypad to
+ * the copy as it reads it; the port, in its own mount namespace, finds the
+ * copy at the joypad's node (tools/portroot.c). The joypad's own readers
+ * that are not the port get it back while the launcher is up over the port
+ * (its in-game menu, MENU's lock: pc_let_go), and it is held again after.
+ * While it is held, zyhome, which reads the joypad, cannot: MENU+START is
+ * done here (pad_home), as over your PICO-8's pad. Your PICO-8 has that pad
+ * of its own and no copy. The copy goes when portkeys ends, after the port. */
+static pkcopy PC = { .fd = -1, .ff = -1 };
+static bool pc_held;
+static int pc_pad = -1, pc_wait = -1;
+/* The keys the copy shows down: let go of when the joypad is let go of or
+ * resynced, so the port is never left with a key held */
+static unsigned long pc_down[NLONGS(KEY_MAX + 1)];
+
+static void pc_key_note(uint16_t code, int32_t value)
+{
+	const size_t w = code / (8 * sizeof(long)), b = code % (8 * sizeof(long));
+
+	if (code > KEY_MAX) return;
+	if (value) pc_down[w] |= 1UL << b;
+	else pc_down[w] &= ~(1UL << b);
+}
+
+/* Every key the copy shows down let go of, and a report */
+static void pc_release(void)
+{
+	bool any = false;
+
+	for (int k = 0; k <= KEY_MAX; k++)
+		if (HAS(pc_down, k)) {
+			pkcopy_put(&PC, EV_KEY, (uint16_t)k, 0);
+			any = true;
+		}
+	memset(pc_down, 0, sizeof pc_down);
+	if (any) pkcopy_put(&PC, EV_SYN, SYN_REPORT, 0);
+}
+
+/* No copy after all: the joypad let go of, for the port to read */
+static void pc_drop(int pad)
+{
+	ioctl(pad, EVIOCGRAB, 0);
+	pc_held = false;
+	pc_pad = -1;
+	pkcopy_close(&PC);
+}
+
+/* Made, the joypad held and the line for launch.sh, before the port starts:
+ * `pad` the joypad's file and `path` its node, `out` launch.sh's FIFO */
+static void pc_start(const char *out, int pad, const char *path)
+{
+	char line[256] = "", js[64], *nl;
+	int fd;
+
+	if (!out) return;
+	if (pad < 0) {
+		fprintf(stderr, "portkeys: no joypad, so no copy of it for the port\n");
+	} else if (menu_tag && port_hotkeys(menu_tag)) {
+		/* Your PICO-8: its own pad while it has hotkeys (vpad_*) */
+	} else if (pkcopy_open(&PC, pad, path, "/dev/uinput")) {
+		if (ioctl(pad, EVIOCGRAB, 1) != 0) {
+			fprintf(stderr, "portkeys: the joypad cannot be held (%s); the port reads it, no copy\n",
+			        strerror(errno));
+			pkcopy_close(&PC);
+		} else {
+			pc_held = true;
+			pc_pad = pad;
+			/* MENU+START from nothing held (a zychord never set is due) */
+			zychord_init(&ZC);
+			pkcopy_js_of(path, js, sizeof js);
+			if (!pkcopy_line(line, sizeof line - 1, path, PC.node, js, PC.js) || !line[0]) {
+				fprintf(stderr, "portkeys: the copy's node not found; the port reads the joypad\n");
+				pc_drop(pad);
+				line[0] = '\0';
+			}
+		}
+	}
+	/* One line, empty for none: launch.sh waits for it before the port */
+	nl = line + strlen(line);
+	nl[0] = '\n';
+	nl[1] = '\0';
+	if ((fd = open(out, O_WRONLY | O_NONBLOCK | O_CLOEXEC)) < 0 || write(fd, line, strlen(line)) < 0) {
+		fprintf(stderr, "portkeys: launch.sh not told of the port's pad (%s: %s)\n", out, strerror(errno));
+		/* It waited its 3 s and started the port on the joypad itself: held
+		 * here, the port would have no buttons */
+		if (pc_held) pc_drop(pad);
+	}
+	if (fd >= 0) close(fd);
+}
+
+/* An event of the joypad, read: on to the copy while the joypad is held,
+ * and MENU and START for MENU+START, which zyhome cannot see then */
+static void pc_event(uint16_t type, uint16_t code, int32_t value)
+{
+	if (!pc_held || !pkcopy_passes(type, code)) return;
+	if (type == EV_KEY) {
+		if (value == 2 && !HAS(pc_down, code)) return;
+		pc_key_note(code, value);
+		if (value != 2 && (code == menu_code || code == PKHOT_BTN_START))
+			zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+	}
+	pkcopy_put(&PC, type, code, value);
+}
+
+/* After a resync of the joypad (resync_devices): what the copy shows down
+ * and the joypad no longer has let go of; nothing pressed for the port that
+ * it did not see pressed. And the axes as they are */
+static void pc_resync(int pad, const unsigned long *down)
+{
+	bool any = false;
+
+	if (!pc_held) return;
+	for (int k = 0; k <= KEY_MAX; k++)
+		if (HAS(pc_down, k) && !HAS(down, k)) {
+			pkcopy_put(&PC, EV_KEY, (uint16_t)k, 0);
+			pc_key_note((uint16_t)k, 0);
+			any = true;
+		}
+	for (int k = 0; k <= ABS_MAX; k++) {
+		struct input_absinfo ai;
+
+		if (ioctl(pad, EVIOCGABS(k), &ai) == 0) {
+			pkcopy_put(&PC, EV_ABS, (uint16_t)k, ai.value);
+			any = true;
+		}
+	}
+	if (any) pkcopy_put(&PC, EV_SYN, SYN_REPORT, 0);
+	zychord_init(&ZC);
+}
+
+/* The joypad the launcher's while it is up over the port (menu_show_as):
+ * the copy's keys let go of first, so the port holds none when it goes on */
+static void pc_let_go(void)
+{
+	if (!pc_held) return;
+	pc_release();
+	if (pc_pad >= 0) ioctl(pc_pad, EVIOCGRAB, 0);
+	pc_held = false;
+	fprintf(stderr, "portkeys: the joypad let go of for the launcher\n");
+}
+
+/* The joypad gone (drop_device): its grab went with its file */
+static void pc_pad_gone(void)
+{
+	if (PC.fd < 0) return;
+	pc_release();
+	pc_held = false;
+	pc_pad = -1;
+}
+
+/* Once a pass: the joypad held again after the launcher was up, and MENU+
+ * START's hold while it is held. `pad` the joypad's file, -1 for none. How
+ * long until it has more to do, -1 for nothing */
+static int pc_poll(long now, int pad)
+{
+	if (PC.fd < 0) return -1;
+	if (!pc_held && pad >= 0 && pad == pc_pad) {
+		if (ioctl(pad, EVIOCGRAB, 1) == 0) {
+			pc_held = true;
+			zychord_init(&ZC);
+			fprintf(stderr, "portkeys: the joypad held again; the port reads its copy\n");
+		}
+	}
+	if (!pc_held) return -1;
+	if (zychord_due(&ZC, now)) pad_home();
+	return zychord_wait(&ZC, now);
+}
+
+/* The copy's file, for the port's rumble (pkcopy_ff), -1 for none */
+static int pc_poll_fd(void)
+{
+	return PC.fd;
+}
+
+static void pc_ff(void)
+{
+	pkcopy_ff(&PC);
+}
+
 /* Devices: the poll set's first n entries, and for each whether it has MENU
  * or the volume keys, whether the kernel's queue for it overflowed
  * (SYN_DROPPED) and what it sent since is still to be skipped, and whether
  * what is down on it must be queried after discarding this pass. */
-static struct pollfd fds[10];
+static struct pollfd fds[12];
 static bool has_menu[8], has_vol[8], dropped[8], resync[8];
 static int n;
 static pkkeys K;
@@ -3799,6 +4859,8 @@ static void end_port(void)
 {
 	pid_t parent = getppid();
 
+	rec_off();
+	sharesign_stop();
 	if (parent > 1) kill(parent, SIGUSR1);
 }
 
@@ -3859,7 +4921,7 @@ static bool batt_save_note(bool ok, int pct, bool charging)
  * then launch.sh ends this process. */
 static void idle_tick(long now)
 {
-	if (idle_check(&idle_c, (unsigned)now, idle_input, idle_charging) && !idle_fired) {
+	if (idle_check(&idle_c, (unsigned)now, idle_input, idle_charging || P.on) && !idle_fired) {
 		idle_fired = true;
 		fprintf(stderr, "portkeys: no key for %d s (Auto Off); the port ends\n", idle_c.seconds);
 		end_port();
@@ -4077,6 +5139,7 @@ static void drop_device(int i)
 	if (has_menu[i]) {
 		pkhot_resync(&HOT, 0);
 		vpad_pad_gone();
+		pc_pad_gone();
 	}
 	close(fds[i].fd);
 	n--;
@@ -4180,6 +5243,8 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 				}
 				continue;
 			}
+			/* The joypad's every event on to the port's pad, as it came */
+			if (has_menu[i]) pc_event(ev[k].type, ev[k].code, ev[k].value);
 			/* A plug in or out: the other output's window, as the
 			 * launcher does (plat_audio_jack_poll) */
 			if (ev[k].type == EV_SW && ev[k].code == SW_HEADPHONE_INSERT) {
@@ -4224,6 +5289,7 @@ static void resync_devices(bool *plugged)
 				/* and SELECT's rule from what is down now (pkhot_resync) */
 				pkhot_resync(&HOT, pad_held(down));
 				vpad_resync();
+				pc_resync(fds[i].fd, down);
 			}
 		}
 		if (fds[i].fd == jack) *plugged = true;
@@ -4234,6 +5300,8 @@ static void resync_devices(bool *plugged)
 int main(int argc, char **argv)
 {
 	int i, clk_err = 0;
+	const char *pad_out = NULL;
+	char pad_path[300] = "";
 	DIR *d = opendir("/dev/input");
 	struct dirent *e;
 	/* The handheld's MENU and brightness key, by its table, and its
@@ -4247,7 +5315,15 @@ int main(int argc, char **argv)
 	plat_profile_boot();
 	pk_lit_h_mm = plat_profile()->screen.active_h_mm;
 
-	/* --follow PID first, from launch.sh for a program MP4 plays on over
+	/* --pad FIFO first, from launch.sh for a port it starts in a namespace
+	 * of its own (tools/portroot.c): a copy of the joypad for the port, and
+	 * its nodes written to the FIFO (pc_start) */
+	if (argc > 2 && !strcmp(argv[1], "--pad")) {
+		pad_out = argv[2];
+		argv += 2;
+		argc -= 2;
+	}
+	/* --follow PID next, from launch.sh for a program MP4 plays on over
 	 * (follow_hold) */
 	if (argc > 2 && !strcmp(argv[1], "--follow")) {
 		follow_pid = (pid_t)atoi(argv[2]);
@@ -4362,8 +5438,11 @@ int main(int argc, char **argv)
 	notice_load(DS_LIGHT, PORT_HEAT_LIGHT);
 	notice_load(DS_DARK, PORT_HEAT_DARK);
 	/* ...and the battery's, the same way (batt_save_up) */
-	BN.u[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.uw[DS_LIGHT], &BN.uh[DS_LIGHT], NULL);
-	BN.u[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.uw[DS_DARK], &BN.uh[DS_DARK], NULL);
+	BN.px[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.w[DS_LIGHT], &BN.h[DS_LIGHT], NULL);
+	BN.px[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.w[DS_DARK], &BN.h[DS_DARK], NULL);
+	/* ...and that a share stopped (screenshare_stopped_up) */
+	EN.px[DS_LIGHT] = dtov_read(PORT_SHARE_LIGHT, &EN.w[DS_LIGHT], &EN.h[DS_LIGHT], NULL);
+	EN.px[DS_DARK] = dtov_read(PORT_SHARE_DARK, &EN.w[DS_DARK], &EN.h[DS_DARK], NULL);
 	/* The low-battery disc and On-Screen Stats over your PICO-8 (over_tick) */
 	O.allowed = menu_tag && port_menu_overlays(menu_tag);
 	pkover_fps_init(&O.fps);
@@ -4372,6 +5451,7 @@ int main(int argc, char **argv)
 	 * screenshot's pop-up the launcher left (keys_load, shot_take) */
 	keys_load();
 	shot_notice_load();
+	rec_start_look();
 	/* The overlay's layer, where the display has one of its own: its panel
 	 * and the launcher's units on it, the notices at them (layer_start) */
 	layer_start();
@@ -4413,6 +5493,7 @@ int main(int argc, char **argv)
 		    (jack < 0 && HAS(sw, SW_HEADPHONE_INSERT))) {
 			if (jack < 0 && HAS(sw, SW_HEADPHONE_INSERT)) jack = fd;
 			has_menu[n] = menu_code >= 0 && HAS(keys, menu_code);
+			if (has_menu[n] && !pad_path[0]) snprintf(pad_path, sizeof pad_path, "%s", path);
 			has_vol[n] = HAS(keys, KEY_VOLUMEUP) || HAS(keys, KEY_VOLUMEDOWN);
 			fds[n].fd = fd;
 			fds[n++].events = POLLIN;
@@ -4421,27 +5502,38 @@ int main(int argc, char **argv)
 		}
 	}
 	if (d) closedir(d);
+	/* The port's pad, before anything else can read the joypad's first
+	 * presses: launch.sh starts the port once it has the line */
+	pc_start(pad_out, joypad_fd(), pad_path);
 	if (!n) return 1;
 	if (!event_clock_fallback(clk_err)) return 1;
 	/* The plug as the port starts: a plug in or out from here on is a
 	 * change of output (plug_changed) */
 	jack_was = jack_in();
+	/* And the level written once, whatever the codec was left at: the word
+	 * on the quiet speaker may have changed as the launcher left, and
+	 * Diatom writes the Brick's speaker by its own last word as it ends.
+	 * Both have ended by now. With no quiet asked for, nothing here would
+	 * look at the speaker again, and one left cut stayed so to the port's end */
+	apply_volume();
 
 	for (;;) {
 		static pk_key keys[PK_PASS_MAX];
 		pk_step s[2];
 		int wait = bar_tick(), rep = pkkeys_wait(&K, now_ms()), m, nk = 0;
-		int pi = -1, pw = -1, vi = -1;
+		int pi = -1, pw = -1, vi = -1, ci = -1;
 		bool plugged = false, unreliable = false;
 		int64_t cutoff;
 
 		if (g_term) {
+			level_back();
 			overlay_end();
 			pkssh_stop();
 			return 0;
 		}
 		if (!n && G.fd < 0) {
 			fprintf(stderr, "portkeys: no keys left to read\n");
+			level_back();
 			overlay_end();
 			pkssh_stop();
 			return 0;
@@ -4484,6 +5576,18 @@ int main(int argc, char **argv)
 
 			if (nw >= 0 && (wait < 0 || nw < wait)) wait = nw;
 		}
+		/* Whether the TV that plays the sound still does */
+		{
+			int qw = tv_quiet_wait();
+
+			if (qw >= 0 && (wait < 0 || qw < wait)) wait = qw;
+		}
+		/* A share's hour counting: a look well inside the clock's gap */
+		{
+			int aw = screenshare_alone_wait();
+
+			if (aw >= 0 && (wait < 0 || aw < wait)) wait = aw;
+		}
 		/* The battery, every BATT_EVERY_MS (batt_flat) */
 		{
 			long now = now_ms();
@@ -4515,6 +5619,10 @@ int main(int argc, char **argv)
 		if (idle_c.seconds > 0 && (wait < 0 || wait > (int)IDLE_GAP_MS - 100)) wait = (int)IDLE_GAP_MS - 100;
 		/* The pad PICO-8 reads: chord.h's next turn, or the next look at it */
 		if (vpad_wait >= 0 && (wait < 0 || vpad_wait < wait)) wait = vpad_wait;
+		/* The port's pad: MENU+START's hold while the joypad is held */
+		if (pc_wait >= 0 && (wait < 0 || pc_wait < wait)) wait = pc_wait;
+		/* The screenshot's hold, a recording's end (rec_tick) */
+		if (rec_wait >= 0 && (wait < 0 || rec_wait < wait)) wait = rec_wait;
 		m = n;
 		/* The port's end, while its display is borrowed */
 		if (G.pidfd >= 0) {
@@ -4535,10 +5643,17 @@ int main(int argc, char **argv)
 			fds[m].fd = over_poll_fd();
 			fds[m++].events = POLLIN;
 		}
+		/* And the port's rumble on its pad (pc_ff) */
+		if (pc_poll_fd() >= 0) {
+			ci = m;
+			fds[m].fd = pc_poll_fd();
+			fds[m++].events = POLLIN;
+		}
 		if (poll(fds, (nfds_t)m, wait) < 0) continue;
 		if (pi >= 0 && (fds[pi].revents & (POLLIN | POLLHUP | POLLERR))) release(true);
 		if (pw >= 0 && fds[pw].revents) power_read();
 		if (vi >= 0 && fds[vi].revents) over_vblank();
+		if (ci >= 0 && fds[ci].revents) pc_ff();
 		power_due();
 		night_tick();
 
@@ -4575,7 +5690,7 @@ int main(int argc, char **argv)
 
 			if (mk & (1u << MK_SHOT)) {
 				fprintf(stderr, "portkeys: MENU's chord, Screenshot\n");
-				shot_take();
+				shot_pressed();
 			}
 			/* The lock: the launcher's, over the program stopped; what
 			 * was pressed while it was locked was the launcher's, as
@@ -4605,13 +5720,25 @@ int main(int argc, char **argv)
 				resync_devices(&plugged);
 			}
 		}
+		/* The screenshot's hold, and a recording that runs */
+		rec_wait = rec_tick(now_ms(), cutoff / 1000);
 		idle_tick(now_ms());
+		screenshare_alone_tick(now_ms());
+		{
+			const int hold = screenshare_hold_tick(now_ms());
+
+			if (hold >= 0 && (rec_wait < 0 || hold < rec_wait)) rec_wait = hold;
+		}
 		/* The pad PICO-8 reads: chord.h between events, MENU+START's hold,
 		 * the joypad held or let go of (vpad_poll); its next look bounds
 		 * the next poll's wait */
 		vpad_wait = vpad_poll(now_ms(), cutoff / 1000, joypad_fd(), ev_clock);
+		/* The port's pad: the joypad held again after the launcher was up
+		 * over the port, and MENU+START's hold while it is (pc_poll) */
+		pc_wait = pc_poll(now_ms(), joypad_fd());
 
 		if (plugged) plug_changed();
+		tv_quiet_tick();
 
 		/* A held key's repeats, on the launcher's clock */
 		m = pkkeys_tick(&K, now_ms(), s, 2);

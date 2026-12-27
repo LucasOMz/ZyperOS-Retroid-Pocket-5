@@ -96,7 +96,7 @@ const char *gm_pak_other(const char *value);           /* the one it steps to */
 const char *gm_pak_name(const char *value);            /* "Rumble Pak" ... */
 void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 
-#define GI_MAX 14         /* eight facts at most, Favorite, Add to Collection, Buttons and three actions;
+#define GI_MAX 15         /* eight facts at most, Favorite, Add to Collection, Buttons and four actions;
                            * PortMaster's page, with no scraped fact, has its own two in their room */
 
 /* The genre line, from the scrape. Sized from the card rather than guessed:
@@ -127,6 +127,7 @@ typedef struct {
 	ra_hash_kind cheevos_no_hash;
 	bool  has_art;         /* Cover and Video's value: "no cover" */
 	bool  has_snap;        /* ...and "no video" */
+	int   shots;           /* its own screenshots on the card (src/gameshots.h): Use as Cover, with how many */
 	/* Art of its own that no fetch replaces: PortMaster's entry on the
 	 * Ports shelf (src/pminstall.h, PM_COVER_LIGHT), so no Box Art row */
 	bool  own_art;
@@ -152,7 +153,7 @@ typedef struct {
 	/* Rename is offered (src/gamern.h): not for an arcade set, a BIOS set
 	 * or a port, whose names are what runs them */
 	bool  can_rename;
-	/* The Favorite row: Y on this page (and A on the row) marks it, since
+	/* The Favorite row: A on it marks it, since
 	 * Y on the shelf starts a game fresh (2026-11-08) */
 	bool  can_favorite;
 	bool  favorite;
@@ -250,6 +251,12 @@ typedef enum {
 	 * Off, Waiting, Linked or Lost, and A opens its page; quiet, Needs
 	 * Wi-Fi, with no adapter in */
 	GM_LINK,
+	/* Share Screen (src/screenshare.h), the Display tab's last row: MENU >
+	 * Connections' own, so a share can start in the middle of a game. Its
+	 * value the state (Off, On, 2 watching), and A opens its screen; quiet,
+	 * Needs Wi-Fi, on no network. My pick in the Share Screen lab,
+	 * 2026-12-23: in both menus. */
+	GM_SCREENSHARE,
 	GM_MAX_ROWS
 } gm_row;
 
@@ -348,6 +355,10 @@ typedef struct {
 	bool        link;
 	const char *link_value;
 	bool        link_quiet;
+	/* Share Screen's row: its value, NULL for no row (an image without its
+	 * sender), and quiet on no network */
+	const char *screenshare;
+	bool        screenshare_quiet;
 	/* The discs of a game on more than one (Diatom's DISC answer): how many
 	 * (under 2: no Disc row), the one in the tray, 0 based, and the core's
 	 * name for it, NULL or empty for none. disc_fits says whether a label

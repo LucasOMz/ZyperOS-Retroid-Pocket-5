@@ -16,6 +16,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -25,6 +26,7 @@
 #include "eqdsp.h"
 #include "idle.h"
 #include "osdbar.h"
+#include "pkcopy.h"
 #include "pkhot.h"
 #include "pkkeys.h"
 #include "portmenu.h"
@@ -145,6 +147,16 @@ static void overlay_end(void) { overlay_ends++; }
  * steps (boost_clock): how often each was asked for */
 static int plugs, boost_clocks;
 static void plug_changed(void) { plugs++; }
+/* No TV plays the sound here (tools/speakerquiet-check.c has the rule) */
+static int tv_quiet_wait(void) { return -1; }
+static void tv_quiet_tick(void) {}
+static void level_back(void) {}
+/* And no share runs (tools/shareidle-check.c has the rule) */
+static int screenshare_alone_wait(void) { return -1; }
+static void screenshare_alone_tick(long now) { (void)now; }
+static int screenshare_hold_tick(long now) { (void)now; return -1; }
+static int share_stops;
+static void sharesign_stop(void) { share_stops++; }
 static void boost_clock(const pkkeys *k) { (void)k; boost_clocks++; }
 static int mock_close(int fd) { (void)fd; closes++; return 0; }
 static void press(const pk_step *s)
@@ -200,13 +212,21 @@ static int hot_dos;
 static int hot_do(unsigned acts) { hot_dos++; hot_done |= acts; return 0; }
 static idle_clock idle_c;
 static bool idle_input, idle_charging, idle_fired;
+/* The pill of a recording of the screen (outside the extracted code): up as long as one is made */
+static struct { bool on; } P;
 /* MENU's chords over a port (outside the extracted code): the screenshot,
  * here only counted, and the lock, the launcher's over the port stopped
  * (lock_show: menu_show_as with PORT_MENU_LOCK_ARG, whose stop and go is
  * menu_show_fb's, below): how often, and what it answers, 1 when the
  * launcher locked over the port */
 static int shots_taken, lock_shows, lock_answer;
-static void shot_take(void) { shots_taken++; }
+static void shot_pressed(void) { shots_taken++; }
+/* The recording (rec_tick, outside the extracted code): asked at every pass,
+ * with the clock the buttons are on, and told as the handheld turns off */
+static int rec_wait = -1, rec_ticks, rec_offs;
+static int64_t rec_keys_ms;
+static int rec_tick(long now, int64_t keys_ms) { (void)now; rec_ticks++; rec_keys_ms = keys_ms; return -1; }
+static void rec_off(void) { rec_offs++; }
 static int lock_show(void) { lock_shows++; return lock_answer; }
 /* The pad PICO-8 reads while portkeys holds the joypad (vpad_*, outside the
  * extracted code): the joypad's events handed to it, in order, and the
@@ -236,6 +256,22 @@ static void vpad_axis(uint16_t code, int32_t value)
 	vpad_axis_code = code;
 	vpad_axis_value = value;
 }
+/* The port's pad, portkeys's copy of the joypad (pc_*, outside the
+ * extracted code): every event of the joypad handed to it, in order, its
+ * types and codes; the loop's asks, resyncs and the joypad gone */
+static int pc_wait = -1, pc_polls, pc_resyncs, pc_gone, pc_events, pc_ffs;
+static uint16_t pc_types[16], pc_codes[16];
+static void pc_event(uint16_t type, uint16_t code, int32_t value)
+{
+	(void)value;
+	if (pc_events < 16) { pc_types[pc_events] = type; pc_codes[pc_events] = code; }
+	pc_events++;
+}
+static void pc_resync(int pad, const unsigned long *down) { (void)pad; (void)down; pc_resyncs++; }
+static void pc_pad_gone(void) { pc_gone++; }
+static int pc_poll(long now, int pad) { (void)now; (void)pad; pc_polls++; return -1; }
+static int pc_poll_fd(void) { return -1; }
+static void pc_ff(void) { pc_ffs++; }
 /* Developer SSH over the port (tools/pkssh.c, outside the extracted code):
  * nothing to look at. The TERM flag is set by the menu over a port still
  * starting's TERM case alone (menu_waiting_checks), and cleared after it. */
@@ -397,6 +433,10 @@ static bool btvol_set(const char *sink, int level)
 #define L levels
 #include "portkeys-headset.inc"
 #undef L
+/* The level written on the codec (apply_volume, outside the extracted code),
+ * the headset's with it: how often */
+static int applies;
+static void apply_volume(void) { applies++; headset_volume(); }
 static void headset_checks(void)
 {
 	pk_levels was = levels;
@@ -420,6 +460,72 @@ static void headset_checks(void)
 	ck(bt_sets == 0, "a volume never saved is left as it is");
 	headset = NULL;
 	levels = was;
+}
+/* The port's pad: made and told to launch.sh's FIFO, or the joypad let go of */
+#ifndef EVIOCGRAB               /* Linux's alone; the double only tells it from others */
+#define EVIOCGRAB 0x40044590ul
+#endif
+static pkcopy PC = { .fd = -1, .ff = -1 };
+static bool pc_held;
+static int pc_pad = -1, pad_grabs, pad_closed;
+static int pad_ioctl(int fd, unsigned long request, long on)
+{
+	(void)fd;
+	if (request == EVIOCGRAB) pad_grabs = on ? 1 : 0;
+	return 0;
+}
+static bool pad_open(pkcopy *c, int real, const char *path, const char *uinput)
+{
+	(void)c; (void)real; (void)path; (void)uinput;
+	return true;
+}
+static bool pad_line(char *out, size_t n, const char *re, const char *ce, const char *rj, const char *cj)
+{
+	(void)rj; (void)cj;
+	snprintf(out, n, "%s=%s", re, ce);
+	return true;
+}
+static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
+#define ioctl(fd, request, on) pad_ioctl(fd, request, on)
+#define pkcopy_open pad_open
+#define pkcopy_close(c) ((void)(c), pad_closed++)
+#define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
+#define pkcopy_line pad_line
+#define zychord_init(z) ((void)0)
+#define port_hotkeys pad_hotkeys
+#define menu_tag ((const char *)NULL)
+#include "portkeys-pad.inc"
+#undef menu_tag
+#undef port_hotkeys
+#undef zychord_init
+#undef pkcopy_line
+#undef pkcopy_js_of
+#undef pkcopy_close
+#undef pkcopy_open
+#undef ioctl
+static void pad_checks(void)
+{
+	char dir[] = "/tmp/portkeys-pad.XXXXXX", fifo[64], got[128] = "";
+	int fd = -1;
+
+	ck(mkdtemp(dir) != NULL, "a folder for launch.sh's FIFO");
+	snprintf(fifo, sizeof fifo, "%s/pad", dir);
+	snprintf(PC.node, sizeof PC.node, "/dev/input/event9");
+	ck(mkfifo(fifo, 0600) == 0 && (fd = open(fifo, O_RDWR | O_NONBLOCK)) >= 0, "launch.sh waits at it");
+	pc_start(fifo, 5, "/dev/input/event3");
+	ck(read(fd, got, sizeof got - 1) > 0 && !strcmp(got, "/dev/input/event3=/dev/input/event9\n"),
+	   "launch.sh is told of the copy");
+	ck(pc_held && pc_pad == 5 && pad_grabs == 1 && !pad_closed, "and the joypad is held");
+	/* It waits 3 s, closes it and starts the port on the joypad */
+	pc_held = false; pc_pad = -1; pad_grabs = 0;
+	close(fd);
+	pc_start(fifo, 5, "/dev/input/event3");
+	ck(!pc_held && pc_pad == -1 && pad_grabs == 0 && pad_closed == 1,
+	   "launch.sh waits no more: the joypad is let go of, for the port to read");
+	unlink(fifo);
+	pc_start(fifo, 5, "/dev/input/event3");
+	ck(!pc_held && pad_grabs == 0 && pad_closed == 2, "nor is it held with the FIFO gone");
+	rmdir(dir);
 }
 static void menu_fb_checks(void);
 static void menu_waiting_checks(void);
@@ -540,7 +646,8 @@ static void reset(void)
 	pkkeys_menu_keys(&K, IN_L1, IN_L2); shots_taken = lock_shows = 0; lock_answer = 1; trail[0] = '\0';
 	vpad_held = vpad_home = false; vpad_wait = -1; vpad_polls = vpad_resyncs = vpad_gone = vpad_events = 0;
 	vpad_axes = vpad_axis_code = vpad_axis_value = 0;
-	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false;
+	pc_wait = -1; pc_polls = pc_resyncs = pc_gone = pc_events = pc_ffs = 0;
+	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false; P.on = false;
 	memset(has_menu, 0, sizeof has_menu); memset(has_vol, 0, sizeof has_vol);
 	memset(dropped, 0, sizeof dropped); memset(resync, 0, sizeof resync);
 	lost_menu = lost_vol = false; ev_clock = CLOCK_MONOTONIC;
@@ -581,10 +688,12 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
+	applies = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
+	ck(applies == 1, "the level written once by this side after a launcher had the codec");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
@@ -633,7 +742,9 @@ static void menu_waiting_checks(void)
 
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
+	applies = 0;
 	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(applies == 1, "the level written once after the menu over a port still starting too");
 	snprintf(want, sizeof want, "kill -900 STOP|still 51|follower held|launcher %s|launcher ended|follower on|"
 	         "loading screen back|queues emptied 900|kill -900 CONT|", PORT_MENU_WAITING);
 	ck(r == 1 && menu_reaped == 1 && !strcmp(trail, want),
@@ -1171,13 +1282,14 @@ int main(void)
 	ck(hot_done == (1u << CHORD_QUIT), "X a moment before SELECT is the same chord: Quit");
 	/* Auto Off over your PICO-8 (src/idle.h): its time with no key, the
 	 * looks under IDLE_GAP_MS apart, is one USR1 to launch.sh, as POWER;
-	 * the charger holds it, a longer gap (the in-game menu was up) starts it
+	 * the charger and a recording of the screen hold it, a longer gap (the in-game menu was up) starts it
 	 * again, and with Auto Off at Never the loop is not woken for it */
-	for (int c = 0; c < 4; c++) {
+	for (int c = 0; c < 5; c++) {
 		reset(); n = 1; has_vol[0] = true; limit = 6; ready = 0;
 		idle_c.seconds = c == 3 ? 0 : 2;
 		for (int i = 0; i < 6; i++) times[i] = 1000 + 800 * i;
 		if (c == 1) { batt_len = 1; batt_seq[0] = 50; batt_charging = true; }
+		P.on = c == 4;
 		/* 2.4 s after its first look without the gap, 1.6 s after the gap */
 		if (c == 2) { limit = 4; for (int i = 1; i < 6; i++) times[i] += 1500; }
 		run_loop();
@@ -1185,6 +1297,7 @@ int main(void)
 		   c == 0 ? "Auto Off: no key for its time is one USR1 to launch.sh" :
 		   c == 1 ? "Auto Off: the charger holds the clock" :
 		   c == 2 ? "Auto Off: a gap past IDLE_GAP_MS starts the clock again" :
+		   c == 4 ? "Auto Off: a recording of the screen holds the clock" :
 		            "Auto Off at Never ends nothing");
 		if (c == 0) ck(waits[0] > 0 && waits[0] <= (int)IDLE_GAP_MS - 100,
 		               "Auto Off: the loop looks well inside its gap while it counts");
@@ -1218,7 +1331,30 @@ int main(void)
 	put(0, 1000000, EV_KEY, PK_BTN_MENU, 1); put(0, 1000050, EV_KEY, PK_BTN_MENU, 0);
 	run_loop();
 	ck(menu_shows == 0, "after MENU+START sent the port home, MENU let go opens no menu");
+	/* The port's pad: every event of the joypad on to it as read, keys,
+	 * axes and reports alike, none of another device's; a fragment the
+	 * kernel dropped never (its SYN_DROPPED, then up to its report), a
+	 * resync of the joypad after it instead; the joypad gone tells it; a
+	 * pass asks it each time */
+	reset(); has_menu[0] = has_vol[1] = true; ready = 3;
+	put(0, 1000000, EV_KEY, PKHOT_BTN_SOUTH, 1); put(0, 1000001, EV_SYN, SYN_REPORT, 0);
+	put(0, 1000010, EV_ABS, 1, -1500); put(1, 1000005, EV_KEY, PK_KEY_VOLUMEUP, 1);
+	run_loop();
+	ck(pc_events == 3 && pc_types[0] == EV_KEY && pc_codes[0] == PKHOT_BTN_SOUTH && pc_types[1] == EV_SYN &&
+	   pc_codes[1] == SYN_REPORT && pc_types[2] == EV_ABS && pc_codes[2] == 1,
+	   "the joypad's every event reaches the port's pad as read, reports too, and only the joypad's");
+	ck(pc_polls == 1, "each pass asks the port's pad for its turn");
+	reset(); n = 1; has_menu[0] = true; limit = 2;
+	put(0, 900000, EV_SYN, SYN_DROPPED, 0); put(0, 900001, EV_KEY, PKHOT_BTN_SOUTH, 1);
+	put(0, 900002, EV_SYN, SYN_REPORT, 0);
+	run_loop();
+	ck(pc_events == 0 && pc_resyncs >= 1,
+	   "what follows SYN_DROPPED never reaches the port's pad; it is resynced instead");
+	reset(); has_menu[0] = has_vol[1] = true; eof_device = 0;
+	run_loop();
+	ck(pc_gone == 1, "the joypad gone, the port's pad is told");
 	headset_checks();
+	pad_checks();
 	menu_fb_checks();
 	menu_waiting_checks();
 	printf("portkeys-flow: %d checks, %d failed\n", checks, failures);

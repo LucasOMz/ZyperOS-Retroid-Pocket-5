@@ -11,6 +11,7 @@
 #include "ui.h"
 #include "zyperdraw.h"
 #include "ds/layout.h"
+#include "textadd.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -87,29 +88,29 @@ static uint32_t name_card(SDL_Renderer *r, const vv_info *in, uint32_t phase, fl
 	} else {
 		size_t at = 0;
 
-		if (in->origin && *in->origin) at += (size_t)snprintf(facts + at, sizeof facts - at, "%s", in->origin);
-		lead = at < sizeof facts ? at : 0;
-		if ((in->install || in->howto) && at < sizeof facts)
-			at += (size_t)snprintf(facts + at, sizeof facts - at, "%s%s", at ? "  \xc2\xb7  " : "",
-			                       T(S_PORTMASTER_NOT_INSTALLED));
-		if (in->played && *in->played && at < sizeof facts) {
+		if (in->origin && *in->origin) text_addf(facts, sizeof facts, &at, "%s", in->origin);
+		lead = at;
+		if (in->install || in->howto)
+			text_addf(facts, sizeof facts, &at, "%s%s", at ? "  \xc2\xb7  " : "",
+			          T(S_PORTMASTER_NOT_INSTALLED));
+		if (in->played && *in->played) {
 			char p[96];
 
 			snprintf(p, sizeof p, T(S_GAMES_PLAYED), in->played);
-			at += (size_t)snprintf(facts + at, sizeof facts - at, "%s%s", at ? "  \xc2\xb7  " : "", p);
+			text_addf(facts, sizeof facts, &at, "%s%s", at ? "  \xc2\xb7  " : "", p);
 		}
-		if (in->has_achievements && at < sizeof facts) {
+		if (in->has_achievements) {
 			char p[96];
 
 			snprintf(p, sizeof p, T(S_GAMES_ACHIEVEMENTS), in->earned, in->total);
-			at += (size_t)snprintf(facts + at, sizeof facts - at, "%s%s", at ? "  \xc2\xb7  " : "", p);
+			text_addf(facts, sizeof facts, &at, "%s%s", at ? "  \xc2\xb7  " : "", p);
 		}
 		/* and how many of its cheats are on (DESIGN.md 11.66) */
-		if (in->cheats && *in->cheats && at < sizeof facts)
-			snprintf(facts + at, sizeof facts - at, "%s%s", at ? "  \xc2\xb7  " : "", in->cheats);
+		if (in->cheats && *in->cheats)
+			text_addf(facts, sizeof facts, &at, "%s%s", at ? "  \xc2\xb7  " : "", in->cheats);
 	}
 	/* The line under the name wider than the card holds: the first part (its
-	 * system, and on Recents when it was played, on Screenshots when taken)
+	 * system, and on Recents when it was played)
 	 * alone, the rest on a line of its own, so the time is read whole rather
 	 * than sliding past (French's "aujourd'hui" and "Temps de jeu") */
 	if (lead > 0 && facts[lead] && ui_text_width(chrome, facts) > VV_CARD_TEXT) {
@@ -218,13 +219,8 @@ static void band(SDL_Renderer *r, const games_row *row, const vv_info *in, cf_te
 		SDL_RenderCopyF(r, t, NULL, &dst);
 		SDL_SetTextureAlphaMod(t, was);
 	}
-	/* The keys, as every shelf's foot (DESIGN.md 11.4), with A's among them */
-	if (fade > 0 && in->foot) {
-		shelf_frame sf = games_frame();
-
-		keyhints_draw(r, in->foot, in->nfoot, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2 + dy,
-		              KEYHINTS_SPREAD, true, (Uint8)lroundf(255 * fade));
-	} else if (fade > 0) {
+	/* The keys, as every shelf's foot (DESIGN.md 11.4) */
+	if (fade > 0) {
 		key_hint foot[5];
 		int nf = 0;
 		shelf_frame sf = games_frame();

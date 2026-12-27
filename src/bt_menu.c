@@ -3,6 +3,7 @@
 #include "bt_menu.h"
 #include "i18n.h"
 #include "keyhints.h"
+#include "private.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -37,9 +38,9 @@ const char *bt_menu_footer(const bt_ui *u)
 	if (u->cursor < 0) return legend(T(S_KEYHINT_TURN_OFF), T(S_KEYHINT_SEARCH), NULL);
 	if (u->cursor >= u->n) return legend(NULL, T(S_KEYHINT_SEARCH), NULL);
 	if (u->dev[u->cursor].connected)
-		return legend(T(S_KEYHINT_DISCONNECT), T(S_KEYHINT_SEARCH), T(S_KEYHINT_UNPAIR));
+		return legend(T(S_KEYHINT_DISCONNECT), T(S_KEYHINT_SEARCH), T(S_GAMES_DETAILS));
 	if (u->dev[u->cursor].bonded)
-		return legend(T(S_KEYHINT_CONNECT), T(S_KEYHINT_SEARCH), T(S_KEYHINT_UNPAIR));
+		return legend(T(S_KEYHINT_CONNECT), T(S_KEYHINT_SEARCH), T(S_GAMES_DETAILS));
 	return legend(T(S_KEYHINT_PAIR), T(S_KEYHINT_SEARCH), NULL);
 }
 
@@ -62,7 +63,7 @@ int bt_menu_build(const bt_ui *u, menu_row *out, int max, int visible)
 	                           true };
 
 	for (i = u->top; i < u->n && nrows < max - 2 && i < u->top + visible; i++)
-		out[nrows++] = (menu_row){ u->dev[i].name, u->vals[i], true };
+		out[nrows++] = (menu_row){ private_name(u->dev[i].name), u->vals[i], true };
 
 	/* A footer says something about the list rather than offering anything,
 	 * so it sits under a rule - the same reason and the same shape as the key

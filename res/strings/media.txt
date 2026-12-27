@@ -41,6 +41,38 @@ it = Nessun video
 vi = Chưa có video
 ko = 영상 없음
 
+[media.shots_row]
+note = The details page's row (X on a game) under Cover and Video: opens the game's own screenshots, one of which can be its cover. The button that picks one there is media.use. tight: a row's label, its value is media.shots
+en = Change Cover
+zh-Hans = 更换封面
+es = Cambiar carátula
+pt-BR = Trocar capa
+fr = Changer la jaquette
+de = Cover ändern
+ja = 画像を変更
+it = Cambia copertina
+vi = Đổi ảnh bìa
+ko = 표지 바꾸기
+
+[media.shots]
+note = The value of Change Cover in a game's details: how many screenshots of the game the card has, one of which can be its cover. As media.kind_shot has the word.
+en.one = %d screenshot
+en.other = %d screenshots
+zh-Hans = %d 张截图
+es.one = %d captura
+es.other = %d capturas
+pt-BR.one = %d captura
+pt-BR.other = %d capturas
+fr.one = %d capture
+fr.other = %d captures
+de.one = %d Screenshot
+de.other = %d Screenshots
+ja = %d 枚のスクショ
+it.one = %d screenshot
+it.other = %d screenshot
+vi = %d ảnh chụp
+ko = 스크린샷 %d장
+
 [media.now]
 note = The heading over the cover the shelf shows now. tight: 264 units
 en = Now
@@ -561,6 +593,19 @@ it = Download non riuscito. Riprova.
 vi = Tải về thất bại. Hãy thử lại.
 ko = 받지 못했습니다. 다시 시도하세요.
 
+[media.kept]
+note = The pop-up when a cover of the player's own had no place left beside its game and went to Album: they find it there, in the album named Pictures (the card's folder, never translated). "Album" as album.name has it. One line of a pop-up.
+en = Your other cover is in Album, under Pictures
+zh-Hans = 你的另一张封面在相册的 Pictures 里
+es = Tu otra portada está en Álbum, en Pictures
+pt-BR = Sua outra capa está no Álbum, em Pictures
+fr = Ton autre jaquette : Album, dans Pictures
+de = Dein anderes Cover: Album, unter Pictures
+ja = もう1枚のカバーはアルバムの Pictures に
+it = L'altra copertina è in Album, in Pictures
+vi = Bìa kia của bạn ở Album, mục Pictures
+ko = 다른 표지는 앨범의 Pictures에 있어요
+
 [media.unchanged]
 note = The message when Use as Cover or Put Back could not write the game's cover (the card is full, read-only, or failing). Wrapped to the panel.
 en = The cover was not changed. Check the card and try again.
@@ -573,6 +618,32 @@ ja = カバーは変わりませんでした。カードを確認してもう一
 it = La copertina non è cambiata. Controlla la scheda e riprova.
 vi = Bìa chưa được đổi. Hãy kiểm tra thẻ rồi thử lại.
 ko = 표지가 바뀌지 않았어요. 카드를 확인하고 다시 시도하세요.
+
+[media.name_long]
+note = The message when Use as Cover or Put Back cannot work because the game's file name is too long for the card (over 245 bytes). The cover stays as it is. Rename is the row "Rename" in the game's details. Wrapped to the panel.
+en = This game's name is too long to change its cover. Rename the game first.
+zh-Hans = 此游戏的名称太长，无法更换封面。请先重命名游戏。
+es = El nombre del juego es muy largo para cambiar la portada. Primero renómbralo.
+pt-BR = O nome deste jogo é longo demais para trocar a capa. Renomeie o jogo primeiro.
+fr = Le nom de ce jeu est trop long pour changer sa jaquette. Renomme d'abord le jeu.
+de = Der Name dieses Spiels ist zu lang, um sein Cover zu ändern. Benenne zuerst das Spiel um.
+ja = このゲームは名前が長すぎるため、カバーを変えられません。先にゲームの名前を変更してください。
+it = Il nome di questo gioco è troppo lungo per cambiare la copertina. Prima rinomina il gioco.
+vi = Tên trò chơi này quá dài nên không đổi bìa được. Hãy đổi tên trò chơi trước.
+ko = 이 게임은 이름이 너무 길어서 표지를 바꿀 수 없어요. 먼저 게임 이름을 변경하세요.
+
+[media.not_picture]
+note = The message in Album when Use as Cover is asked for a file in Pictures that is not a picture (a damaged file). The game's cover stays as it is. Wrapped to the panel.
+en = This file is not a picture, so it cannot be a cover.
+zh-Hans = 此文件不是图片，无法用作封面。
+es = Este archivo no es una imagen, así que no puede ser una portada.
+pt-BR = Este arquivo não é uma imagem, então não pode ser uma capa.
+fr = Ce fichier n'est pas une image, il ne peut donc pas servir de jaquette.
+de = Diese Datei ist kein Bild und kann deshalb kein Cover sein.
+ja = このファイルは画像ではないため、カバーにできません。
+it = Questo file non è un'immagine, quindi non può essere una copertina.
+vi = Tệp này không phải là ảnh nên không làm bìa được.
+ko = 이 파일은 이미지가 아니라서 표지로 쓸 수 없어요.
 
 [media.vnote_offline]
 note = Where the video's rows would be, when there is no video and no Wi-Fi: why nothing can be downloaded. Wrapped to three lines of about 600 units.

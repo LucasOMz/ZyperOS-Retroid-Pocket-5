@@ -15,7 +15,7 @@
 /vendor/
 
 # ScreenScraper credentials: the developer pair the build compiles in, and the
-# account check-ss logs in with. Read by the Makefile and tools/ss-check.c.
+# account ss-live logs in with. Read by the Makefile and tools/ss-live.c.
 /.screenscraper.env
 
 # Python

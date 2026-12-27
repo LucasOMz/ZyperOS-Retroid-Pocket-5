@@ -19,6 +19,7 @@
 #include <string.h>
 #include "systemart_data.h"
 #include "homerest.h"
+#include "textadd.h"
 
 /* Stills asked for a pass: eight, as the loader's queue is shared with the
  * covers; a shot, which has no loader, takes every one at once, for the
@@ -108,7 +109,7 @@ const char *home_label(const char *key, const char *canonical)
     if (key && !strcmp(key, "FAV")) return T(S_HOME_FAVORITES);
     if (key && !strcmp(key, "RECENT")) return T(S_HOME_RECENTS);
     if (key && !strcmp(key, "COLL")) return T(S_HOME_COLLECTIONS);
-    if (key && !strcmp(key, "SHOT")) return T(S_HOME_SCREENSHOTS);
+    if (key && !strcmp(key, "SHOT")) return T(S_ALBUM_NAME);
     if (key && !strcmp(key, "ALL")) return T(S_HOME_ALL_GAMES);
     for (unsigned i = 0; key && i < sizeof labels / sizeof *labels; i++)
         if (!strcmp(key, labels[i].key)) return labels[i].name;
@@ -781,7 +782,7 @@ static float row_arrive(home *h, const home_item *items, row_draw *row, int nr, 
             const char *key = items[row[i].item].key ? items[row[i].item].key : "";
 
             if (spot_of(h->row_from, h->row_from_n, key) || at + strlen(key) + 2 > sizeof h->came) continue;
-            at += (size_t)snprintf(h->came + at, sizeof h->came - at, "%s%s", at ? "," : "", key);
+            text_addf(h->came, sizeof h->came, &at, "%s%s", at ? "," : "", key);
         }
     }
     if (!h->arriving) return 1;

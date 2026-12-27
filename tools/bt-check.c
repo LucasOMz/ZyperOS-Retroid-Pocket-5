@@ -16,6 +16,7 @@
 #include "../src/bt.h"
 #include "../src/bt_menu.h"
 #include "legend.h"   /* legend_form: DESIGN.md 11.4's one form */
+#include "../src/private.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -191,7 +192,7 @@ static void rows_are_shaped_like_the_others(void)
 	ck(n == 5, "toggle, two devices, a rule and a note");
 	ck(!strcmp(r[0].label, "Bluetooth") && !strcmp(r[0].value, "On"),
 	   "the toggle leads, the way Wi-Fi's does");
-	ck(!strcmp(r[1].label, "Shokz"), "then the devices");
+	ck(!strcmp(private_plain(r[1].label), "Shokz") && r[1].label != private_plain(r[1].label), "then the devices");
 
 	/* A footer says something about the list rather than offering anything,
 	 * so it sits under a rule - the same reason the key legend does. */
@@ -210,7 +211,7 @@ static void rows_are_shaped_like_the_others(void)
 	ck(!strcmp(legend_text(bt_menu_footer(&u)), "A: Turn Off   Y: Search"),
 	   "on the toggle it offers the toggle, without repeating the word");
 	u.cursor = 0;
-	ck(!strcmp(legend_text(bt_menu_footer(&u)), "A: Connect   Y: Search   X: Forget"),
+	ck(!strcmp(legend_text(bt_menu_footer(&u)), "A: Connect   Y: Search   X: Details"),
 	   "on a bonded device, connect and forget");
 	u.cursor = 1;
 	ck(!strcmp(legend_text(bt_menu_footer(&u)), "A: Pair   Y: Search"),
@@ -273,12 +274,12 @@ static void the_cursor_stays_on_its_device(void)
 	for (sel = 0; sel <= 12; sel++) {
 		at = bt_menu_place(&u, sel, 7);
 		bt_menu_build(&u, r, 16, 7);
-		if (u.cursor != sel - 1 || at > 7 || strcmp(r[at].label, sel ? a[sel - 1].name : "Bluetooth")) same = false;
+		if (u.cursor != sel - 1 || at > 7 || strcmp(private_plain(r[at].label), sel ? a[sel - 1].name : "Bluetooth")) same = false;
 	}
 	for (sel = 12; sel >= 0; sel--) {
 		at = bt_menu_place(&u, sel, 7);
 		bt_menu_build(&u, r, 16, 7);
-		if (u.cursor != sel - 1 || at > 7 || strcmp(r[at].label, sel ? a[sel - 1].name : "Bluetooth")) same = false;
+		if (u.cursor != sel - 1 || at > 7 || strcmp(private_plain(r[at].label), sel ? a[sel - 1].name : "Bluetooth")) same = false;
 	}
 	ck(same, "twelve devices, down and up: the row marked is the one acted on");
 }

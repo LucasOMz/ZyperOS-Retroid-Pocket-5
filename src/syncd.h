@@ -114,8 +114,9 @@ sync_run syncd_run(void);
 unsigned syncd_groups(void);
 void syncd_set_group(sync_group g, bool on);
 
-/* The row's words and the top bar's mark */
-void syncd_value(char *out, size_t n);
+/* The row's words and the top bar's mark. True when a device's name is in the
+ * words: who draws them tags them (private_name). */
+bool syncd_value(char *out, size_t n);
 sync_mark syncd_mark(int *pct);
 
 /* ---- the devices --------------------------------------------------------- */
