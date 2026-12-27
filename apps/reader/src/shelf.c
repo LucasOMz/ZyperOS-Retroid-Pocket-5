@@ -1246,7 +1246,7 @@ static void facts_of(reader *a, const shelf_book *b, int x, int w, book_facts *f
 	snprintf(number, sizeof(number), "%ld", minutes >= 60 ? (minutes + 30) / 60 : minutes < 1 ? 1 : minutes);
 	ui_words(a, minutes >= 60 ? "{1} h" : "{1} min", number, NULL, f->value[1], sizeof(f->value[1]));
 	snprintf(f->value[2], sizeof(f->value[2]), "%s", bk_book_kind(b->path));
-	snprintf(f->value[3], sizeof(f->value[3]), "%.1f MB", (double)a->about_bytes / (1024.0 * 1024.0));
+	zy_size_text(a->app, a->about_bytes, f->value[3], sizeof(f->value[3]));
 	for (int i = 0; i < FACTS; i++) {
 		need[i] = 0;
 		if (zy_text_size(a->app, ZY_TEXT_CHROME, f->name[i], &tw, NULL))
