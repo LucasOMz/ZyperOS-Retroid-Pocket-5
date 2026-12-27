@@ -304,12 +304,37 @@ typedef struct {
 	char by[8];                     /* the handheld that played it ("" not known) */
 	char where[SYNCD_NAME];         /* its name ("" not known) */
 	bool mine;                      /* that handheld is this one */
+	syncconfl_mark save_is, state_is; /* its save and its state as the question shows them */
 } syncd_conflict;
-bool syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
-                         const char *file, syncd_conflict out[2]);
+/* The game's save is in its system's folder first (syncd_save_dir).
+ * 2: a question, both in `out`. 0: none, or none known where a folder can't be
+ * read: the game starts as always. -1: there is one, and it can't be asked */
+int syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
+                        const char *file, syncd_conflict out[2]);
+/* Whether syncd_conflict_find may first end a pick the power cut off, which
+ * writes a file whole (syncconfl_to_end): the launcher's sign goes up then */
+bool syncd_conflict_to_end(const char *folder, const char *stem, const char *state_base);
+/* About how much a pick writes: the save, the auto state and its picture
+ * (syncconfl_bytes) */
+long long syncd_conflict_bytes(const char *folder, const char *stem, const char *state_base);
+/* The MB to make free before a pick's copies fit on the card; 0 when they do,
+ * or the card does not say */
+long syncd_conflict_short(const char *folder, const char *stem, const char *state_base);
 /* Its picture's path, for the question ("" none) */
 void syncd_conflict_picture(const char *folder, const syncd_conflict *c, char *out, size_t n);
+/* False: the version picked is not the game's, or not all of it, and nothing is
+ * lost (the card refused, or a file of it changed since the question) */
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick);
+/* Whether the game may start: THE one answer, which each way out of the
+ * question passes. `found` is syncd_conflict_find's, `pick` the version that
+ * was picked and that syncd_conflict_pick made the game's (NULL: none). With no
+ * question, yes. With one, only when the save and the auto state under the
+ * game's own names are the picked version's at this moment, by length and time;
+ * they were written whole or not at all (src/syncolder.h). Else no: the
+ * question comes at the next start. `state_base` NULL: this start hands the
+ * game no state, so the save alone is asked. */
+bool syncd_conflict_starts(const char *folder, const char *stem, const char *state_base, int found,
+                           const syncd_conflict *pick);
 
 /* Who last changed a game's auto state (`rel`, its path in the states'
  * folder), as Syncthing's database says (src/dsbios.h says why a start

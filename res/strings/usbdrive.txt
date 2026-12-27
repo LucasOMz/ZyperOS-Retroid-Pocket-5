@@ -54,7 +54,7 @@ vi = thẻ thứ hai
 ko = 두 번째 카드
 
 [usbdrive.finishing]
-note = The heading while the card is being freed for the computer, and again while it comes back after. Sentence case.
+note = The heading while the card is being freed for the computer, and again while it comes back after. Also on the loading picture, under the game's cover, while a save is copied before the game starts. Sentence case.
 en = One moment
 zh-Hans = 请稍候
 es = Un momento

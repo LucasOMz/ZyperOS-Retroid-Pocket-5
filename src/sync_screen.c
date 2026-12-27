@@ -11,6 +11,7 @@
 #include "aout_route.h"
 #include "card2_shelf.h"
 #include "confirmq.h"
+#include "device.h"
 #include "device/profile.h"
 #include "dsbios.h"
 #include "favorites.h"
@@ -33,6 +34,7 @@
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
+#include "wdog.h"
 #include "wifi.h"
 #include "zyperdraw.h"
 
@@ -1284,6 +1286,66 @@ void sync_game_begin(app *a)
 	if (said) fprintf(stderr, "sync: the start waited %u ms for what had to be held first\n", plat_now_ms() - t0);
 }
 
+void sync_copy_sign(app *a, long long bytes)
+{
+	if (bytes >= SYNC_SIGN_BYTES) {
+		loadstate_draw_waiting(a, T(S_USBDRIVE_FINISHING), 0.0f, NULL, 0);
+		plat_present();
+	}
+	wdog_hold("Sync");
+}
+
+void sync_copy_over(void) { wdog_release(); }
+
+/* The keys that queued up behind the sign: POWER's turn-off is done now, the
+ * copies ended (a press or a hold as MENU > Power Button says); the others
+ * were for nothing on the screen and go. False when the game does not start */
+static bool copy_keys(app *a)
+{
+	bool power = device_power_pressed();
+
+	/* A click with music playing: too late to be a lock, as after a program */
+	(void)plat_power_clicked();
+	page_flush(a);
+	if (want_quit) return false;
+	if (power) power_off(a);
+	return !power;
+}
+
+/* The question the last start asked and its answer, for sync_starts */
+typedef struct {
+	int found;                 /* syncd_conflict_find's */
+	bool made;                 /* `pick` was made the game's */
+	syncd_conflict pick;
+	char folder[600], stem[512], base[1024];
+} two_saves;
+static two_saves g_two;
+
+/* The game does not start, and why, over its shelf */
+static void say_unstarted(app *a, const char *heading, const char *body)
+{
+	uisound_play(DS_SOUND_DENY);
+	tick_theme(a);
+	render(a);
+	result_message(a, heading, body);
+}
+
+bool sync_stands(bool state)
+{
+	if (syncd_conflict_starts(g_two.folder, g_two.stem, state ? g_two.base : NULL, g_two.found, g_two.made ? &g_two.pick : NULL))
+		return true;
+	fprintf(stderr, "sync: %s not started: %s\n", g_two.stem,
+	        g_two.found < 0 ? "its two saves could not be asked about" : "the save picked is not in place");
+	return false;
+}
+
+bool sync_starts(app *a, const char *title)
+{
+	if (sync_stands(true)) return true;
+	say_unstarted(a, title, T(S_LAUNCH_COULDNT_START));
+	return false;
+}
+
 bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
@@ -1293,6 +1355,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 	unsigned t0 = plat_now_ms(), join_at = 0;
 	int pct;
 
+	g_two = (two_saves){ .found = 0 };
 	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
 	folder = game_folder(s, ge);
 	game_bios(s, bios, sizeof bios);
@@ -1350,49 +1413,80 @@ bool sync_before_game(app *a, int sys, int cursor)
 	snprintf(tag, sizeof tag, "%s", s->tag);
 	{
 		static conflict_page pg;
-		int i;
+		/* A pick the power cut off is ended first: a file written whole */
+		const bool ends = syncd_conflict_to_end(folder, stem, base);
+		const syncd_conflict *pick = NULL;
+		long lacks;
+		int found, i;
 
 		memset(&pg, 0, sizeof pg);
 		pg.pick = -1;
-		if (!syncd_conflict_find(folder, stem, base, tag, ge->file, pg.c)) {
-			syncd_fetch_done();
-			return true;
-		}
+		if (ends) sync_copy_sign(a, syncd_conflict_bytes(folder, stem, base));
+		found = syncd_conflict_find(folder, stem, base, tag, ge->file, pg.c);
+		if (ends) sync_copy_over();
 		syncd_fetch_done();
-		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
-		pg.now = time(NULL);
-		/* Each version's picture, as Continue's card shows it */
-		for (i = 0; i < 2; i++) {
-			char pic[1600];
+		if (ends && !copy_keys(a)) return false;
+		if (found > 0) {
+			snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
+			pg.now = time(NULL);
+			/* Each version's picture, as Continue's card shows it */
+			for (i = 0; i < 2; i++) {
+				char pic[1600];
 
-			syncd_conflict_picture(folder, &pg.c[i], pic, sizeof pic);
-			if (pg.c[i].state[0] && pic[0]) pg.pic[i] = IMG_LoadTexture(a->r, pic);
-		}
-		for (i = 0; i < 2; i++)
-			fprintf(stderr, "sync: two saves of %s: %s by %s (%s), %ld s old, %s\n", stem,
-			        pg.c[i].state[0] ? pg.c[i].state : pg.c[i].save, pg.c[i].by[0] ? pg.c[i].by : "not known",
-			        pg.c[i].where[0] ? pg.c[i].where : "-", (long)(pg.now - pg.c[i].f.mtime),
-			        pg.c[i].resumes ? "goes on from its state" : "starts from its save");
-		uisound_play(DS_SOUND_ACCEPT);
-		{
-			menu_style st = conflict_style(a, &pg);
+				syncd_conflict_picture(folder, &pg.c[i], pic, sizeof pic);
+				if (pg.c[i].state[0] && pic[0]) pg.pic[i] = IMG_LoadTexture(a->r, pic);
+			}
+			for (i = 0; i < 2; i++)
+				fprintf(stderr, "sync: two saves of %s: %s by %s (%s), %ld s old, %s\n", stem,
+				        pg.c[i].state[0] ? pg.c[i].state : pg.c[i].save, pg.c[i].by[0] ? pg.c[i].by : "not known",
+				        pg.c[i].where[0] ? pg.c[i].where : "-", (long)(pg.now - pg.c[i].f.mtime),
+				        pg.c[i].resumes ? "goes on from its state" : "starts from its save");
+			uisound_play(DS_SOUND_ACCEPT);
+			{
+				menu_style st = conflict_style(a, &pg);
 
-			menu_run(a, &st, conflict_build, conflict_key, &pg);
+				menu_run(a, &st, conflict_build, conflict_key, &pg);
+			}
+			conflict_free(&pg);
+			if (pg.pick < 0) {
+				fprintf(stderr, "sync: two saves of %s: none picked\n", stem);
+				return false;
+			}
+			fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
+			        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
+			/* No room for the copies: said, both saves as they are, and the
+			 * question comes again at the next start */
+			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0) {
+				fprintf(stderr, "sync: two saves of %s: %ld MB more are needed for the pick\n", stem, lacks);
+				snprintf(line, sizeof line, T(S_SYNC_CARD_FULL_FREE_NOTE), lacks);
+				say_unstarted(a, T(S_SCRAPER_NO_ROOM), line);
+				return false;
+			}
+			/* Its save and its auto state together: Continue goes on from
+			 * where that device left it. Copies, so up to twice the state's
+			 * size written: the sign before the first of them */
+			{
+				const long long bytes = syncd_conflict_bytes(folder, stem, base);
+				const unsigned from_ms = plat_now_ms();
+
+				sync_copy_sign(a, bytes);
+				if (syncd_conflict_pick(folder, stem, base, &pg.c[pg.pick])) pick = &pg.c[pg.pick];
+				sync_copy_over();
+				fprintf(stderr, "sync: the pick took %u ms, about %lld KB\n", plat_now_ms() - from_ms, bytes / 1024);
+			}
+			if (!copy_keys(a)) return false;
 		}
-		conflict_free(&pg);
-		if (pg.pick < 0) {
-			fprintf(stderr, "sync: two saves of %s: none picked\n", stem);
-			return false;
+		g_two = (two_saves){ .found = found };
+		snprintf(g_two.folder, sizeof g_two.folder, "%s", folder);
+		snprintf(g_two.stem, sizeof g_two.stem, "%s", stem);
+		snprintf(g_two.base, sizeof g_two.base, "%s", base);
+		if (pick) {
+			g_two.pick = *pick;
+			g_two.made = true;
 		}
-		fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
-		        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
-		/* Its save and its auto state together: Continue goes on from
-		 * where that device left it */
-		if (!syncd_conflict_pick(folder, stem, base, &pg.c[pg.pick]))
-			fprintf(stderr, "sync: could not put %s's pick in place\n", stem);
-		/* The pick goes on to the others as this game ends */
 	}
-	return true;
+	/* The pick goes on to the others as this game ends */
+	return sync_starts(a, ge->title);
 }
 
 /* ---- shots --------------------------------------------------------------- */
@@ -1568,6 +1662,11 @@ bool sync_shot(app *a, const char *k)
 		              : !strcmp(k, "loading-getting-long") ? "Living Room Media Server Lab 2" : "Brick 0C11")));
 		loadstate_draw_waiting(a, line, !strcmp(k, "loading-wifi") ? -1.0f : 0.4f,
 		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), 0);
+		return true;
+	}
+	/* The sign while a pick's copies are written (sync_copy_sign) */
+	if (!strcmp(k, "loading-copying")) {
+		loadstate_draw_waiting(a, T(S_USBDRIVE_FINISHING), 0.0f, NULL, 0);
 		return true;
 	}
 	if (!strcmp(k, "needs-net") || !strcmp(k, "turn-on")) {
