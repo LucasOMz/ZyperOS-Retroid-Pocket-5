@@ -192,13 +192,13 @@ rgb20s | A kernel that starts sooner | untried | it is in its image, and nobody 
 r36hpromax | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
 r36ultrax | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
 r46h | A kernel that starts sooner | untried | it is in its image, and nobody has started one with it yet // the R36S's kernel and the same U-Boot | board/353
-pixel2 | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
-brick | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
-brickpro | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
-smartpro | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
-smartpros | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
-rg35xxsp | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
-g350 | The last home first at a start | unbuilt | its first program is made for the R36S so far, and each handheld needs its own picture and power chip in it
+pixel2 | The last home first at a start | untried | it is in its image, and nobody has started a Pixel 2 with it yet
+brick | The last home first at a start | unbuilt | its first program is made for the R36S and the GKD Pixel 2 so far, and each handheld needs its own picture and power chip in it
+brickpro | The last home first at a start | unbuilt | its first program is made for the R36S and the GKD Pixel 2 so far, and each handheld needs its own picture and power chip in it
+smartpro | The last home first at a start | unbuilt | its first program is made for the R36S and the GKD Pixel 2 so far, and each handheld needs its own picture and power chip in it
+smartpros | The last home first at a start | unbuilt | its first program is made for the R36S and the GKD Pixel 2 so far, and each handheld needs its own picture and power chip in it
+rg35xxsp | The last home first at a start | unbuilt | its first program is made for the R36S and the GKD Pixel 2 so far, and each handheld needs its own picture and power chip in it
+g350 | The last home first at a start | unbuilt | its first program is made for the R36S and the GKD Pixel 2 so far, and each handheld needs its own picture and power chip in it
 r36splus | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 r36h | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet
 rgb20s | The last home first at a start | untried | it is in the R36S's image, which it runs, and nobody has tried it on one yet

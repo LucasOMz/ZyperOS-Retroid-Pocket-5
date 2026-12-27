@@ -213,7 +213,7 @@ endif
 ifeq ($(BR2_PACKAGE_ZYSTART),y)
 define ZYSTART_IMAGE_MAKE
 	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/start-first.sh $(TARGET_DIR) $(PX2_BOOT_SORT) \
-		$(BR2_EXTERNAL_PX2_PATH)/board/$(ZYSTART_DEVICE)/start-hot.txt $(TARGET_DIR)/usr/share/splash
+		$(BR2_EXTERNAL_PX2_PATH)/board/$(patsubst pixel2,px2,$(ZYSTART_DEVICE))/start-hot.txt $(TARGET_DIR)/usr/share/splash
 endef
 define ZYSTART_IMAGE_SIZE
 	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/start-size.sh $@ /zyperos/src/startword.h
