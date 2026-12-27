@@ -35,7 +35,9 @@
 #include "linkpanel.h"
 #include "ownnet.h"
 #include "panel.h"
+#include "macfiles.h"
 #include "platform.h"
+#include "portinfo.h"
 #include "sendplan.h"
 #include "share.h"
 #include "share_screen.h"
@@ -67,6 +69,7 @@
  * room */
 #define PROG_ROWS  4
 #define OFFER_ROWS 4
+#define OFFER_PORT_ROWS 2   /* of them, the room of the lines that say what a port is */
 #define ALL_ROWS   (SHARE_GAMES + 8)
 
 /* ---- what is kept between passes ----------------------------------------- */
@@ -219,16 +222,25 @@ static const system_cfg *sys_of_folder(const char *folder)
 	return NULL;
 }
 
+/* The Ports shelf's own system, PortMaster's: never one a program of its own
+ * runs (is_port has both) */
+static bool ports_system(const system_cfg *s)
+{
+	return s && !strcmp(s->core, "port");
+}
+
 /* WHERE ANOTHER HANDHELD MAY PUT A GAME is this one's to say, never the
- * sender's. A system of games alone: none for a name that is no system's
- * here, and none for Ports, PortMaster's, a system a program of its own
- * runs (is_port: their folders hold scripts and programs the launcher
- * starts) or MP4's. The same rule the sending end keeps (share_can_send). */
+ * sender's. A system of games: none for a name that is no system's here,
+ * none for a system a program of its own runs (its folder holds what the
+ * launcher starts) or MP4's; and Ports on a handheld that runs them, by the
+ * rule of its own below (port_file_ok). The same rule the sending end keeps
+ * (share_can_send). */
 static const system_cfg *games_system(const char *folder)
 {
 	const system_cfg *s = sys_of_folder(folder);
 
-	if (!s || !s->folder[0] || is_mp4(s) || is_port(s)) return NULL;
+	if (!s || !s->folder[0] || is_mp4(s)) return NULL;
+	if (is_port(s) && !(ports_system(s) && pm_can_install())) return NULL;
 	return s;
 }
 
@@ -292,6 +304,28 @@ static bool system_file_ok(const system_cfg *s, const char *rest, bool game)
 	return false;
 }
 
+/* A port's file under Ports, `rest` below it: its script at the top, a file
+ * in a folder of its own, or its finished cover or video. Never PortMaster's
+ * script or folder, which every port runs on, no hidden name at the top, and
+ * nothing of a Mac's. In the port's folder a dot name is the port's. */
+static bool port_file_ok(const char *rest)
+{
+	const char *slash = strchr(rest, '/'), *ext = ext_of(rest), *base = strrchr(rest, '/');
+	char top[LIB_PATH];
+
+	if (!strncmp(rest, ".media/", 7)) {
+		const char *name = rest + 7;
+
+		return *name && name[0] != '.' && !strchr(name, '/') && ext && (!strcmp(ext, "png") || !strcmp(ext, "mp4"));
+	}
+	if (snprintf(top, sizeof top, "%.*s", slash ? (int)(slash - rest) : (int)strlen(rest), rest) >= (int)sizeof top) return false;
+	/* A card drops a name's last dots and spaces, and a FAT32 one has a
+	 * short name for each long one: "PortMaster." and "PORTMA~1" are it too */
+	if (!top[0] || top[0] == '.' || strchr(". ", top[strlen(top) - 1]) || strchr(top, '~') || pi_runtime(top)) return false;
+	if (macfile_name(base ? base + 1 : rest)) return false;
+	return slash ? slash[1] != '\0' : ext && !strcasecmp(ext, "sh");
+}
+
 /* share_recv_cfg's place_ok: whether a share may write the file at
  * `page_path` (File Transfer's page path), a game's file or a plain one's or
  * a BIOS row's. A system's folder by the rule above, on either card; a BIOS
@@ -342,6 +376,9 @@ static bool recv_place_ok(const char *page_path, bool game)
 	{
 		const system_cfg *s = games_system(folder);
 
+		/* A port as a port alone, never as a plain file of the player's:
+		 * the offer says it is a program */
+		if (ports_system(s)) return game && port_file_ok(slash + 1);
 		return s && system_file_ok(s, slash + 1, game);
 	}
 }
@@ -1790,8 +1827,42 @@ typedef struct {
 	row_words words[OFFER_ROWS];
 	int n;
 	char head[96], sub[160], quiet[200], free[64], card[96], place[SHARE_PLACE_MAX * 2 + 16];
+	char port[SHARE_TITLE_MAX];   /* the first port that comes, "" for none */
+	int ports, comes;             /* how many come, and how many games and ports do */
 	bool checking;
 } offer_rows;
+
+/* A port that comes, or would once its copy here is compared */
+static bool row_port(const share_row *r)
+{
+	return !row_is_item(r) && (r->kind == SG_NEW || r->kind == SG_CHECKING) && ports_system(sys_of_folder(r->folder));
+}
+
+/* What the offer says of a port, two lines under the rows: it is a program,
+ * and whom to take one from. Alone it is "This"; among games it has its
+ * name, which is cut where the line is full and never the words after it. */
+static void program_line(const offer_rows *b, int line, int w, char *out, size_t n)
+{
+	TTF_Font *f = ui_font(UI_F_META);
+	const char *form = b->ports > 1 ? TN(S_SHARE_PROGRAMS, b->ports - 1) : T(S_SHARE_PROGRAM_NAMED);
+	char name[LB_LINE];
+
+	out[0] = '\0';
+	if (!b->ports) return;
+	if (line == 1) {
+		snprintf(out, n, "%s", T(b->ports > 1 ? S_SHARE_PROGRAMS_FROM : S_SHARE_PROGRAM_FROM));
+		return;
+	}
+	if (b->comes == 1) {
+		snprintf(out, n, "%s", T(S_SHARE_PROGRAM));
+		return;
+	}
+	if (b->ports > 1) snprintf(out, n, form, "", b->ports - 1);
+	else snprintf(out, n, form, "");
+	ui_fit_text(f, b->port, name, sizeof name, w - ui_text_width(f, out));
+	if (b->ports > 1) snprintf(out, n, form, name, b->ports - 1);
+	else snprintf(out, n, form, name);
+}
 
 /* The offer as its page says it: a row for each game that comes and each
  * that stays with a reason, the ones here already counted, and the room.
@@ -1805,15 +1876,26 @@ static void offer_build(const offer_view *o, offer_rows *b)
 	int most = OFFER_ROWS - (o->two ? 1 : 0) - (items ? 1 : 0), total = 0, here = 0, i;
 
 	memset(b, 0, sizeof *b);
+	for (i = 0; i < o->nrows; i++) {
+		const share_row *r = &o->rows[i];
+
+		if (r->kind == SG_NEW || r->kind == SG_CHECKING) b->comes++;
+		if (!row_port(r)) continue;
+		if (!b->ports++) snprintf(b->port, sizeof b->port, "%s", r->title);
+	}
+	/* The two lines that say what a port is take the room of two rows */
+	if (b->ports) most -= OFFER_PORT_ROWS;
 	/* "Files from": an offer of plain files and folders has no game */
 	snprintf(b->head, sizeof b->head, T(items ? S_SHARE_OFFER_FILES : S_SHARE_OFFER_HEADING), o->from);
 	way_text(o->way, o->from, way, sizeof way);
 	bytes_text(o->take, take, sizeof take);
 	bytes_text(o->free, room, sizeof room);
 	snprintf(b->sub, sizeof b->sub, T(S_SHARE_WAY_SIZE), way, take);
-	for (i = 0; i < o->nrows; i++) {
-		const share_row *r = &o->rows[i];
+	/* The ports first: what is said of them is under the rows */
+	for (int k = 0; k < 2 * o->nrows; k++) {
+		const share_row *r = &o->rows[k % o->nrows];
 
+		if (row_port(r) != (k < o->nrows)) continue;
 		if (r->kind == SG_CHECKING) b->checking = true;
 		if (row_here(r)) here++;
 		if (row_shown(r)) {
@@ -1845,6 +1927,7 @@ static void offer_build(const offer_view *o, offer_rows *b)
  * the line that says where items land, the Card row; and from the foot up
  * the keys, the answers where a page's line over the keys is, and a rule */
 typedef struct {
+	int program[2];           /* what is said of a port, its lines' middles */
 	int quiet, place, card;   /* the lines' middles, the Card row's top */
 	int rows, rule, keys;     /* the foot of the last of them; the rule; the keys' top */
 	ds_answers_lay ans;
@@ -1861,6 +1944,12 @@ static void offer_place(const ds_page_frame *pf, const offer_rows *b, const ds_a
 	int y = pf->body.y + b->n * DS_PAGE_ROW;
 
 	memset(l, 0, sizeof *l);
+	if (b->ports) {
+		const int step = DS_LINE_META + DS_RELATED;
+
+		y += DS_RELATED;
+		for (int k = 0; k < 2; k++, y += step) l->program[k] = y + step / 2;
+	}
 	l->quiet = y + DS_LINE_META / 2;
 	y += DS_LINE_META;
 	l->place = y + DS_LINE_META / 2;
@@ -1888,6 +1977,15 @@ static void offer_draw(app *a, const offer_view *o, int sel, float fill, bool hi
 	offer_place(&pf, &b, &ans, &l);
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, b.head, b.sub, way_mark(o->way), anim_now());
 	for (i = 0; i < b.n; i++) ds_page_row_draw(a->r, &pf, &b.row[i], pf.body.y + i * DS_PAGE_ROW);
+	for (i = 0; b.ports && i < 2; i++) {
+		TTF_Font *f = ui_font(UI_F_META);
+		const int x = pf.x0 + DS_GRID_GAP, w = pf.x1 - DS_GRID_GAP - x;
+		char said[LB_LINE * 2], fit[LB_LINE];
+
+		program_line(&b, i, w, said, sizeof said);
+		ui_fit_text(f, said, fit, sizeof fit, w);
+		ui_text(a->r, f, fit, x, ui_cap_y(f, l.program[i]), -1, UI_TEXT);
+	}
 	ds_page_quiet(a->r, &pf, b.quiet, UI_GLYPH_CARD, b.free, l.quiet);
 	if (b.place[0]) ds_page_quiet(a->r, &pf, b.place, UI_GLYPH_COUNT, NULL, l.place);
 	if (b.card[0]) {
@@ -2747,7 +2845,7 @@ static bool send_begin(app *a, const target *t, const send_what *w, char *said, 
 	static sp_list lists[SHARE_GAMES];
 	share_game games[SHARE_GAMES];
 	share_bios bios[BIOS_MAX];
-	int n = 0, nb, i;
+	int n = 0, nb, files = 0, i;
 	bool ok;
 
 	snprintf(said, sn, "%s", T(S_SHARE_PICK_NOT_THIS));
@@ -2761,11 +2859,13 @@ static bool send_begin(app *a, const target *t, const send_what *w, char *said, 
 		for (i = 0; i < P.n; i++) {
 			if (!pick_files(&P.p[i], &lists[n])) continue;
 			games[n] = (share_game){ P.p[i].title, P.p[i].folder, P.p[i].tag, P.p[i].file, &lists[n] };
-			n++;
+			files += lists[n++].n;
 		}
 		nb = bios_of(a, bios);
 		ok = n > 0 && share_send(self_name(), t->name, t->addr, games, n, bios, nb);
 		for (i = 0; i < n; i++) sp_free(&lists[i]);
+		/* Ports of some thousand files each: fewer in one send */
+		if (!ok && files > SHARE_FILES) refusal_text(SHN_MANY, said, sn);
 	}
 	if (ok) {
 		G.send_stop_here = false;
@@ -2987,10 +3087,13 @@ bool share_can_send(app *a, int owner, const game_entry *g)
 {
 	const system_cfg *s = &a->sys.systems[owner];
 
-	if (!g || g->folder || is_mp4(s) || is_port(s) || !s->folder[0]) return false;
-	if (pm_is_offer(a, owner, g) || splore_is_entry(a, owner, g)) return false;
+	if (!g || g->folder || is_mp4(s) || !s->folder[0] || (is_port(s) && !ports_system(s))) return false;
+	if (pm_is_entry(a, owner, g) || pm_is_offer(a, owner, g) || splore_is_entry(a, owner, g)) return false;
 	return true;
 }
+
+/* Why the last game asked about is none that can go (pick_of) */
+static enum { PICK_READS, PICK_PORT_UNKNOWN, PICK_MANY } pick_why;
 
 /* The game as a pick: its key copied, its files and its art counted. False
  * for one whose files its plan refuses. */
@@ -3012,23 +3115,33 @@ static bool pick_of(app *a, int owner, const game_entry *g, pick *p)
 	p->dir = g->dir;
 	p->card = g->card;
 	p->sib = g->sib;
-	if (!pick_files(p, &l)) return false;
+	pick_why = PICK_READS;
+	if (!pick_files(p, &l)) {
+		if (l.why == GD_PORT_UNKNOWN) pick_why = PICK_PORT_UNKNOWN;
+		fprintf(stderr, "share: %s cannot go: %s\n", p->file, l.bad);
+		return false;
+	}
 	p->bytes = l.bytes;
 	n = l.n;
 	sp_free(&l);
-	return n > 0;
+	/* More files than an offer holds: a port of some thousand */
+	if (n > SHARE_FILES) pick_why = PICK_MANY;
+	return n > 0 && n <= SHARE_FILES;
 }
 
-/* Why this one cannot be picked or sent, in the player's words: a port
- * stays on its handheld; a game that can be sent and whose files could not
- * be listed says that; anything else (a folder, what MP4 plays, Splore's
- * entry) has the plain line */
+/* Why this one cannot be picked or sent, in the player's words: PortMaster
+ * stays on its handheld; a game or a port that can be sent and whose files
+ * could not be listed says why; anything else (a folder, what MP4 plays,
+ * Splore's entry) has the plain line */
 static const char *not_this_text(app *a, int owner, const game_entry *g)
 {
-	const system_cfg *s = &a->sys.systems[owner];
+	if (g && !g->folder && (pm_is_entry(a, owner, g) || pm_is_offer(a, owner, g))) return T(S_SHARE_PICK_PORTMASTER);
+	if (share_can_send(a, owner, g)) {
+		static char many[160];
 
-	if (g && !g->folder && (is_port(s) || pm_is_offer(a, owner, g))) return T(S_SHARE_PICK_PORT);
-	if (share_can_send(a, owner, g)) return T(S_SHARE_PICK_NO_FILES);
+		if (pick_why == PICK_MANY) return refusal_text(SHN_MANY, many, sizeof many);
+		return T(pick_why == PICK_PORT_UNKNOWN ? S_SHARE_PICK_PORT_UNKNOWN : S_SHARE_PICK_NO_FILES);
+	}
 	return T(S_SHARE_PICK_NOT_THIS);
 }
 
@@ -3611,7 +3724,27 @@ static void shot_offer(offer_view *o, const char *k)
 			for (int i = 0; i < 3; i++) snprintf(o->rows[i].place, sizeof o->rows[i].place, "roms/Game Boy Advance");
 		o->take = 15700000ull;
 	}
-	/* A port, and a file under Bios that is no system's BIOS: no place here */
+	/* A port alone, one among games, two of them, and one whose name is
+	 * longer than a line, with a Card row */
+	if (!strncmp(k, "offer-port", 10)) {
+		o->rows[0] = shot_row("Moss Knight", "Game Boy Advance", SG_NEW, SF_WAIT, 12600000ull, 0);
+		o->rows[1] = shot_row("Paper Boats", "Ports", SG_NEW, SF_WAIT, 84000000ull, 0);
+		o->rows[2] = shot_row("Cave Runner", "Ports", SG_NEW, SF_WAIT, 48000000ull, 0);
+		o->nrows = !strcmp(k, "offer-ports") ? 3 : 2;
+		if (!strcmp(k, "offer-port")) {
+			o->rows[0] = o->rows[1];
+			o->nrows = 1;
+		}
+		if (!strcmp(k, "offer-port-long")) {
+			o->two = true;
+			o->rows[1] = shot_row("The Lighthouse Keeper's Daughter and the Paper Boats of the Northern Harbor",
+			                      "Ports", SG_NEW, SF_WAIT, 84000000ull, 0);
+		}
+		o->take = 0;
+		for (int i = 0; i < o->nrows; i++) o->take += o->rows[i].bytes;
+	}
+	/* A port on a handheld that runs none, and a file under Bios that is no
+	 * system's BIOS: no place here */
 	if (!strcmp(k, "offer-refused")) {
 		o->rows[2] = shot_row("Cave Runner", "Ports", SG_REFUSED, SF_WAIT, 48000000ull, 0);
 		o->rows[5] = shot_row("pico8_64", "PICO-8", SG_REFUSED, SF_WAIT, 1900000ull, 0);
@@ -3633,8 +3766,8 @@ static void shot_offer(offer_view *o, const char *k)
 }
 
 /* A made-up offer's layout, for check-confirm (--confirm-fit): the offer
- * with the most it lists, on a handheld with two cards */
-void share_shot_offer_lay(ds_answers_lay *ans, int *rows, int *rule, int *keys)
+ * `kind`, on a handheld with two cards */
+void share_shot_offer_lay(const char *kind, ds_answers_lay *ans, int *rows, int *rule, int *keys)
 {
 	static offer_view o;
 	static offer_rows b;
@@ -3642,7 +3775,7 @@ void share_shot_offer_lay(ds_answers_lay *ans, int *rows, int *rule, int *keys)
 	const ds_answers words = offer_answers(0, 0.0f);
 	offer_lay l;
 
-	shot_offer(&o, "offer-more");
+	shot_offer(&o, kind);
 	o.two = true;
 	offer_build(&o, &b);
 	offer_place(&pf, &b, &words, &l);
@@ -3668,7 +3801,7 @@ bool share_shot(app *a, const char *k)
 	if (!strcmp(k, "pick-full") || !strcmp(k, "pick-not-this") || !strcmp(k, "pick-port") || !strcmp(k, "pick-no-files")) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
 		share_pick_draw(a);
-		ds_pop_say(-1, !strcmp(k, "pick-full") ? line : !strcmp(k, "pick-port") ? T(S_SHARE_PICK_PORT) :
+		ds_pop_say(-1, !strcmp(k, "pick-full") ? line : !strcmp(k, "pick-port") ? T(S_SHARE_PICK_PORTMASTER) :
 		           !strcmp(k, "pick-no-files") ? T(S_SHARE_PICK_NO_FILES) : T(S_SHARE_PICK_NOT_THIS), anim_now() - 600u);
 		ds_pop_draw(a->r, anim_now());
 		return true;

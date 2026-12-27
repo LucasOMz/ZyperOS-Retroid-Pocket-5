@@ -259,6 +259,20 @@ def stuff_b(card):
     put(card / 'Received/Shelf', 77)
 
 
+def put_port(card):
+    """A port: its script, and a folder with a dot name, a save and more
+    files than SHARE_FILES once was"""
+    ports = card / 'Roms/Ports'
+    ports.mkdir(parents=True, exist_ok=True)
+    (ports / 'Paper Boats.sh').write_text('#!/bin/bash\nGAMEDIR="/$directory/ports/paperboats"\n')
+    put(ports / 'paperboats/boats', 40_000)
+    put(ports / 'paperboats/.config/options.ini', 200)
+    put(ports / 'paperboats/saves/one.sav', 500)
+    put(ports / 'paperboats/.DS_Store', 20)
+    for i in range(1_500):
+        put(ports / f'paperboats/data/{i // 100}/piece {i}.dat', 40 + i % 7)
+
+
 GAMES = {
     'moss': f'{GBA}:GBA:Moss Knight.gba:Moss Knight',
     'lumen': f'{GBA}:GBA:Lumen Drift.gba:Lumen Drift',
@@ -269,6 +283,7 @@ GAMES = {
     'percent': f'{GBA}:GBA:100%.gba:100%',
     'escape': f'{GBA}:GBA:a%20b.gba:a%20b',
     'twice': f'{GBA}:GBA:50%25.gba:50%25',
+    'port': 'Ports:PRT:Paper Boats.sh:Paper Boats',
 }
 
 
@@ -1101,6 +1116,47 @@ def rules_cases(base):
           f"nothing is made there, and the sender's row says so: {end and end[-1]}, {last.get('Quest')}")
     check('place\tplain\troms/Ports/Quest/run.sh' in serve.err and 'place\tplain\tbios/scph5501.bin' in serve.err,
           "each plain file's place is asked, as no game's")
+    serve.stop()
+    send.stop()
+
+    def port(a, b):
+        put_port(a)
+
+    def ports_of(card):
+        root = card / 'Roms/Ports'
+        return {str(p.relative_to(root)): sha(p) for p in sorted(root.rglob('*')) if p.is_file()}
+
+    print('a port, of more files than any game has:')
+    a, b, serve, send = pair(base, 'port', ['port'], fill=port)
+    rows = rows_of(asked(serve) or [])
+    check(rows.get('Paper Boats', ('',))[0] == 'new', f'it is offered: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 180)
+    want = {k: v for k, v in ports_of(a).items() if not k.endswith('.DS_Store')}
+    got = ports_of(b)
+    check(end and end[-1] == 'end\tdone' and got == want and len(got) > 1500,
+          f'all {len(want)} files of it are there byte for byte, and no other: {end and end[-1]}, {len(got)}')
+    serve.stop()
+    send.stop()
+
+    def port_here(a, b):
+        put_port(a)
+        put_port(b)
+        put(b / 'Roms/Ports/paperboats/saves/one.sav', 500, seed='a save of its own')
+
+    print('a port that is there with a save of its own:')
+    a, b, serve, send = pair(base, 'porthere', ['port', 'moss'], fill=port_here)
+    before = ports_of(b)
+    rows = {}
+    for _ in range(3):
+        rows = rows_of(asked(serve) or [])
+        if rows.get('Paper Boats', ('',))[0] != 'checking':
+            break
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    last = last_rows(send)
+    check(end and end[-1] == 'end\tdone' and last.get('Paper Boats', [''] * 6)[4] == 'other' and ports_of(b) == before,
+          f"it stays as it is, its save too: {end and end[-1]}, {last.get('Paper Boats')}")
     serve.stop()
     send.stop()
 

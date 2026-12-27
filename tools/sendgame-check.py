@@ -193,6 +193,45 @@ class Sender:
         return 'sent' if out.stdout == '200' else out.stdout + out.stderr
 
 
+def port_plans(card):
+    """A port goes whole or not at all: its script last, its folder with its
+    dot names, a computer's own files left out"""
+    ports = card / 'Roms/Ports'
+    script = b'#!/bin/bash\nGAMEDIR="/$directory/ports/paperboats"\n./boats\n'
+    put(ports / 'Paper Boats.sh', data=script)
+    for f in ('port.json', 'boats', '.config/options.ini', 'data/.index', 'data/a/b/deep.pak', 'saves/one.sav'):
+        put(ports / 'paperboats' / f, data=b'{}' if f == 'port.json' else f.encode())
+    for f in ('.DS_Store', 'data/._deep.pak'):
+        put(ports / 'paperboats' / f, 10)
+    put(ports / '.media/Paper Boats.png', 3_000)
+    put(ports / 'Lost.sh', data=b'#!/bin/bash\necho none\n')
+    put(ports / 'PortMaster.sh', data=b'#!/bin/bash\n')
+    put(ports / 'PortMaster/control.txt', data=b'x')
+
+    def port(file):
+        return plan(card, 'Ports', 'PRT', f'{file}.sh', file, core='port', exts='sh')
+
+    print('a port:')
+    rc, files, out = port('Paper Boats')
+    got = sorted(f['rel'][len('Ports/'):] for f in files)
+    check(rc == 0 and got == ['.media/Paper Boats.png', 'Paper Boats.sh', 'paperboats/.config/options.ini', 'paperboats/boats',
+                              'paperboats/data/.index', 'paperboats/data/a/b/deep.pak', 'paperboats/port.json', 'paperboats/saves/one.sav'],
+          f"its script, its cover and its folder whole, dot names and its saves too, no Mac's file: {got}")
+    game = [f['rel'] for f in files if f['kind'] == 'game']
+    check(game[-1:] == ['Ports/Paper Boats.sh'], f'its script is the last of its files: {game[-1:]}')
+    for name, why in (('Lost', 'port-unknown'), ('PortMaster', 'runtime')):
+        rc, _, out = port(name)
+        check(rc == 2 and out.startswith(f'refused\t{why}'), f'{name} is refused, {why}: {out.strip()}')
+    os.symlink('boats', ports / 'paperboats/current')
+    rc, _, out = port('Paper Boats')
+    check(rc == 2 and out.strip().endswith('paperboats/current'), f'with a link in it, which no card can take, it is refused and the link is named: {out.strip()}')
+    (ports / 'paperboats/current').unlink()
+    deep = ports / 'paperboats' / '/'.join(['d'] * 20)
+    put(deep / 'x', 1)
+    rc, _, out = port('Paper Boats')
+    check(rc == 2, f'and with folders deeper than a send goes: {out.strip()}')
+
+
 def main():
     for tool in (PLAN, SERVE):
         if not tool.is_file():
@@ -246,6 +285,8 @@ def main():
               f'of two discs, the tracks go first, then the sheet of each, then the playlist: {ends}')
         rc, _, out = plan(a, PS1, 'PS1', '../Glass Garden.cue', 'Glass Garden')
         check(rc == 2 and out.startswith('refused\toutside'), f'a game out of its folders is refused: {out.strip()}')
+
+        port_plans(base / 'd')
 
         print('sent to the other handheld, File Transfer\'s server over its card:')
         before = tree(b)

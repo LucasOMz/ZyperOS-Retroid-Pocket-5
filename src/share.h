@@ -143,7 +143,7 @@
 #define SHARE_NAME_MAX    24      /* LINK_NAME_MAX */
 #define SHARE_NEAR        6
 #define SHARE_GAMES       48      /* games in one offer, or plain items */
-#define SHARE_FILES       1024    /* files in one offer, BIOS files with them */
+#define SHARE_FILES       4096    /* files in one offer, BIOS files with them: a port can have some thousand */
 #define SHARE_TITLE_MAX   96
 #define SHARE_PLACE_MAX   160     /* where a row lands, for the screens */
 #define SHARE_SEEN_MS     3000u   /* a handheld not heard this long is gone */

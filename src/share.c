@@ -30,7 +30,7 @@
 #include <zlib.h>
 
 #define REL_MAX       512
-#define LIST_MAX      (256 * 1024)   /* an offer's list, or its sums, at most */
+#define LIST_MAX      (1024 * 1024)  /* an offer's list, or its sums, at most */
 #define OPEN_MS       10000u         /* an offer named whose list never came */
 #define QUERY_MAX     512            /* src/httpd.c keeps a request's query in this many
                                       * bytes, and cuts a longer one without a word */

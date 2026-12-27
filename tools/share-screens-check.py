@@ -23,6 +23,10 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     its system ("PlayStation BIOS") and never by its file's name, the ones
     already here counted in one line, the card's free room; how much is in of
     how much over the rows while they move, and how many came at the end;
+  - a port with a game: the offer says "Paper Boats is a program." and, alone,
+    "This is a program.", it lands with every file of it; PortMaster, by any
+    name a card takes for it, and a file that is no port's are never taken;
+    and a handheld that runs no ports says the port is not taken there;
   - the Share Games page: one line under its tiles, for the one in focus, and
     Send's pill over the shelf; picking, X is the game's details and a game
     deleted there is no pick any more, a screenshot's tile says no Pick, and
@@ -328,6 +332,100 @@ def receives_many(binary, tmp, rs, desk, sc, shots):
         shot(w, shots, 'received-many')
         check(not any('scph5501' in d for d in w.drawn()), "the BIOS file's own name is on no screen")
         check(w.step('b', 'systems'), 'B: the home again')
+    finally:
+        stop(w, sock)
+        if send:
+            send.stop()
+
+
+def ports_card(card):
+    """What a handheld that runs ports has: PortMaster's installer"""
+    installer = card / 'ZyperOS/portmaster/pm-install.py'
+    installer.parent.mkdir(parents=True, exist_ok=True)
+    installer.write_text('')
+
+
+def receives_port(binary, tmp, rs, desk, sc, shots):
+    """A port among games: the offer names it as a program, it lands whole;
+    PortMaster itself and what is no port's file never do, whoever sends
+    them; and a handheld that runs no ports takes none"""
+    print('the launcher is offered a port with a game:')
+    a, b, c = tmp / 'port-there', tmp / 'port-here', tmp / 'port-none'
+    sc.card_a(a)
+    sc.put_port(a)
+    for card in (b, c):
+        launcher_card(card, rs, desk)
+        sc.put(card / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    ports_card(b)
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    args = [str(sc.SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1']
+    head = 'Games from Pixel 2 7F2A'
+    w, sock = start(binary, dict(desk.card_env(b, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'receives-port')
+    send = None
+
+    def offered(title=head):
+        return dw.until(lambda: w.at(title, 'Not Now') or w.proc.poll() is not None) and w.proc.poll() is None
+
+    try:
+        check(w.up('systems'), 'its home')
+        send = sc.Proc(args + [sc.GAMES['moss'], sc.GAMES['port']], dict(os.environ, **net))
+        check(offered(), 'the offer opens, the cursor on Not Now')
+        said(w, lambda d: d == 'Paper Boats is a program.', 'it says which of them is a program')
+        said(w, lambda d: d == 'Take it only from somebody you know.', 'and whom to take one from')
+        shot(w, shots, 'offer-port-game')
+        check(w.step('b', 'systems'), 'B: not now')
+        send.until(lambda l, blk: bool(l) and l.startswith('end\t'), 20)
+        send.stop()
+        check(not (b / 'Roms/Ports/Paper Boats.sh').exists() and not (b / 'Roms/Ports/paperboats').exists(), 'and nothing of it is there')
+        send = sc.Proc(args + [sc.GAMES['port']], dict(os.environ, **net))
+        check(offered(), 'the port alone is offered')
+        said(w, lambda d: d == 'This is a program.', 'and is "This"')
+        shot(w, shots, 'offer-port')
+        check(w.step('right', head, 'Take Them'), 'Right: Take Them')
+        w.press('a')
+        check(dw.until(lambda: w.at('1 game is in') or w.proc.poll() is not None, 120) and w.proc.poll() is None,
+              f"A: the page ends on 1 game is in ({w.state().get('screen')})")
+        there, here = a / 'Roms/Ports', b / 'Roms/Ports'
+        want = [p.relative_to(there) for p in there.rglob('*') if p.is_file() and p.name != '.DS_Store']
+        check(len(want) > 1_500 and all((here / p).is_file() and sc.sha(there / p) == sc.sha(here / p) for p in want),
+              f'all {len(want)} files of it are there byte for byte')
+        check(w.step('b', 'systems'), 'B: the home again')
+        send.stop()
+
+        # A list no sender makes: what would replace or feed PortMaster, or
+        # is no port's file, by any name a card takes for it
+        before = {p for p in here.rglob('*')}
+        forger = sc.Forger(dict(os.environ, **net), 'Pixel 2 7F2A')
+        bad = {'Its script': 'PortMaster.sh', 'Its folder': 'PortMaster/control.txt', 'By case': 'portmaster/control.txt',
+               'By a dot': 'PortMaster./control.txt', 'Short name': 'PORTMA~1/control.txt', 'No script': 'notes.txt',
+               'Hidden': '.hidden/x.sh', 'Art': '.media/x.sh'}
+        lines = ['game\tMoss Knight\tGame Boy Advance\tGBA\tMoss Two.gba', 'file\troms\tGame Boy Advance/Moss Two.gba\t10\t1']
+        for title, rel in bad.items():
+            lines += [f'game\t{title}\tPorts\tPRT\t{rel}', f'file\troms\tPorts/{rel}\t10\t1']
+        check(forger.post(lines) == 200 and offered(), 'an offer with files that are no port of its own')
+        check(w.step('right', head, 'Take Them'), 'Right: Take Them')
+        w.press('a')
+        ans = forger.taken()
+        puts = [l.split('\t')[2] for l in ans.splitlines() if l.startswith('put\t')]
+        kinds = [l.split('\t')[2] for l in ans.splitlines() if l.startswith('row\t')]
+        check(puts == ['roms/Game Boy Advance/Moss Two.gba'] and kinds == ['new'] + ['refused'] * len(bad),
+              f'takes the game and none of them: {puts}, {dict(zip(["game", *bad], kinds))}')
+        check({p for p in here.rglob('*')} == before, 'and nothing is made on the Ports shelf')
+    finally:
+        stop(w, sock)
+        if send:
+            send.stop()
+
+    print('a handheld that runs no ports is offered one:')
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(c, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'no-ports')
+    send = None
+    try:
+        check(w.up('systems'), 'its home')
+        send = sc.Proc(args + [sc.GAMES['moss'], sc.GAMES['port']], dict(os.environ, **net))
+        check(offered(), 'the offer opens')
+        said(w, lambda d: d == 'Not taken here', "the port's row says it is not taken here")
+        check('Paper Boats is a program.' not in w.drawn(), 'and no line says what it is, since it does not come')
     finally:
         stop(w, sock)
         if send:
@@ -683,6 +781,7 @@ def main():
     sends(binary, tmp, rs, desk, sc, shots)
     receives(binary, tmp, rs, desk, sc, shots)
     receives_many(binary, tmp, rs, desk, sc, shots)
+    receives_port(binary, tmp, rs, desk, sc, shots)
     stops_receiving(binary, tmp, rs, desk, sc, shots)
     page(binary, tmp, rs, desk, sc, shots)
     sends_files(binary, tmp, rs, desk, sc, shots)

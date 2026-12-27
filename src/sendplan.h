@@ -25,6 +25,16 @@
  * undo), Undo Load's state, the achievement set's cache and an unpacked DS
  * copy (both made again on the other handheld), and the player's cheats.
  *
+ * A PORT IS A PROGRAM AND GOES WHOLE. Its plan is its script, the folders its
+ * port.json or its script's GAMEDIR names, its cover and its snap. Of a
+ * port's folder a name with a dot in front goes too, since a program may need
+ * it; a Mac's own files alone stay. What cannot go - a link, a pipe, a file
+ * the card would not say - refuses the port, where of a game it is left out:
+ * a port with a part missing starts and then fails. Its saves are in its own
+ * folder, so they go with it. A folder with nothing in it does not go. The
+ * script goes last, so a send that is cut leaves no port on the shelf. A port
+ * nothing names a folder for, and PortMaster, are refused by the plan.
+ *
  * Built with no "others": a track two sheets share, or a save two games of
  * one stem write, goes too, since the other card needs it as much as this
  * one does. The plan's own checks stand: a path that would leave the game's

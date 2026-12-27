@@ -2,6 +2,7 @@
 /* A game's files for Share Games. See sendplan.h for the rules. */
 #include "sendplan.h"
 #include "card2io.h"
+#include "macfiles.h"
 #include "sheet.h"
 
 #include <dirent.h>
@@ -102,8 +103,9 @@ static bool add_file(sp_list *l, const gd_card *card, sp_kind k, const char *abs
 
 /* The game's own folder, whole: its plain files, by name in the order the
  * folder lists them, no link followed and no dot name (a computer's
- * .DS_Store) */
-static bool add_tree(sp_list *l, const gd_card *card, sp_kind k, const char *dir, int depth)
+ * .DS_Store). A port's (`whole`): dot names too, but for a Mac's own, and
+ * false for anything of it that could not go, with it in `bad` */
+static bool add_tree(sp_list *l, const gd_card *card, sp_kind k, const char *dir, int depth, bool whole)
 {
 	char path[GD_PATH];
 	struct dirent *e;
@@ -115,11 +117,15 @@ static bool add_tree(sp_list *l, const gd_card *card, sp_kind k, const char *dir
 	if (card2io_lstat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) return true;
 	if (!(dh = card2io_opendir(dir))) return false;
 	while (ok && (e = readdir(dh))) {
-		if (e->d_name[0] == '.') continue;
+		if (whole ? !strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || macfile_name(e->d_name) : e->d_name[0] == '.') continue;
 		if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) { ok = false; break; }
-		if (card2io_lstat(path, &st) != 0) continue;
-		if (S_ISDIR(st.st_mode)) ok = add_tree(l, card, k, path, depth + 1);
+		if (card2io_lstat(path, &st) != 0) {
+			if (whole) { snprintf(l->bad, sizeof l->bad, "%s", path); ok = false; }
+			continue;
+		}
+		if (S_ISDIR(st.st_mode)) ok = add_tree(l, card, k, path, depth + 1, whole);
 		else if (S_ISREG(st.st_mode)) ok = add_file(l, card, k, path);
+		else if (whole) { snprintf(l->bad, sizeof l->bad, "%s", path); ok = false; }
 	}
 	closedir(dh);
 	return ok;
@@ -161,6 +167,7 @@ static bool in_turn(const gd_game *g, sp_list *l)
 bool sp_list_make(const gd_card *card, const gd_game *g, unsigned kinds, sp_list *out)
 {
 	static gd_plan plan;
+	const bool port = g && g->core && !strcmp(g->core, "port");
 	gd_card all;
 
 	memset(out, 0, sizeof *out);
@@ -179,10 +186,10 @@ bool sp_list_make(const gd_card *card, const gd_game *g, unsigned kinds, sp_list
 
 		if (plan.kind[i] == GD_EMPTY_DIR) continue;
 		if ((k = sp_kind_of(card, g, plan.path[i])) < 0 || !(kinds & SP_WITH(k))) continue;
-		ok = plan.kind[i] == GD_TREE ? add_tree(out, card, (sp_kind)k, plan.path[i], 0)
+		ok = plan.kind[i] == GD_TREE ? add_tree(out, card, (sp_kind)k, plan.path[i], 0, port)
 		                             : add_file(out, card, (sp_kind)k, plan.path[i]);
 		if (!ok) {
-			snprintf(out->bad, sizeof out->bad, "%s", plan.path[i]);
+			if (!out->bad[0]) snprintf(out->bad, sizeof out->bad, "%s", plan.path[i]);
 			sp_free(out);
 			out->why = GD_TOO_MANY;
 			return false;

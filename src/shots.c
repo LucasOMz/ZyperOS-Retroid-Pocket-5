@@ -1370,14 +1370,15 @@ static void confirm_fit_report(app *a)
 			        lay.rule, lay.panel.w, lay.panel.h);
 		}
 		/* The page that ends in the same two answers: Share Games' offer
-		 * with the most it lists, one thing under the other */
-		{
+		 * with the most it lists, and with a port, one thing under the
+		 * other */
+		for (int port = 0; port < 2; port++) {
 			ds_answers_lay lay;
 			int rows = 0, rule = 0, keys = 0;
 
-			share_shot_offer_lay(&lay, &rows, &rule, &keys);
-			fprintf(stderr, "answers-page: %s share-offer side=%d whole=%d rows=%d rule=%d top=%d foot=%d keys=%d\n",
-			        lang_code((lang)l), lay.side, lay.whole, rows, rule, lay.slab[0].y, lay.slab[0].y + lay.h, keys);
+			share_shot_offer_lay(port ? "offer-port-long" : "offer-more", &lay, &rows, &rule, &keys);
+			fprintf(stderr, "answers-page: %s share-offer%s side=%d whole=%d rows=%d rule=%d top=%d foot=%d keys=%d\n",
+			        lang_code((lang)l), port ? "-port" : "", lay.side, lay.whole, rows, rule, lay.slab[0].y, lay.slab[0].y + lay.h, keys);
 		}
 	}
 	i18n_set(was);

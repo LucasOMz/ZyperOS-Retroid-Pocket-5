@@ -272,18 +272,31 @@ it = Questo non si può inviare.
 vi = Mục này không gửi được.
 ko = 이건 보낼 수 없어요.
 
-[share.pick_port]
-note = Said when the player picks a port to send, or PortMaster's entry: ports are not sent. Two short sentences.
-en = This one cannot be sent. Ports stay on their handheld.
-zh-Hans = 这个无法发送。移植游戏会留在原来的掌机上。
-es = Esto no se puede enviar. Los ports se quedan en su consola.
-pt-BR = Este não pode ser enviado. Os ports ficam no portátil deles.
-fr = Celui-ci ne peut pas être envoyé. Les portages restent sur leur console.
-de = Das lässt sich nicht senden. Ports bleiben auf ihrem Handheld.
-ja = これは送れません。移植ゲームはその本体に残ります。
-it = Questo non si può inviare. I port restano sulla loro console.
-vi = Mục này không gửi được. Bản port ở lại trên máy của nó.
-ko = 이건 보낼 수 없어요. 포트 게임은 원래 기기에 남아요.
+[share.pick_portmaster]
+note = Said when the player picks PortMaster's own entry on the Ports shelf to send: it is what every port runs on, and never goes to another handheld. One short sentence. PortMaster is a name.
+en = PortMaster stays on its handheld.
+zh-Hans = PortMaster 只留在它自己的掌机上。
+es = PortMaster se queda en su consola.
+pt-BR = O PortMaster fica no próprio portátil.
+fr = PortMaster reste sur sa console.
+de = PortMaster bleibt auf seinem Handheld.
+ja = PortMaster はその本体に残ります。
+it = PortMaster resta sulla sua console.
+vi = PortMaster ở lại trên máy của nó.
+ko = PortMaster는 원래 기기에 남아요.
+
+[share.pick_port_unknown]
+note = Said when the player picks a port to send and nothing on the card names its folders, so it could not go whole. Two short sentences; the first says what gamemenu.delete_port_unknown says, without the port's name.
+en = Nothing says which folders this port has. It cannot be sent.
+zh-Hans = 无法确定哪些文件夹属于这个移植游戏。无法发送。
+es = Nada indica qué carpetas son de este port. No se puede enviar.
+pt-BR = Nada diz quais pastas são deste port. Ele não pode ser enviado.
+fr = Rien n'indique quels dossiers sont à ce portage. Impossible de l'envoyer.
+de = Nichts sagt, welche Ordner zu diesem Port gehören. Er kann nicht gesendet werden.
+ja = どのフォルダーがこの移植ゲームのものか分かりません。送れません。
+it = Niente dice quali cartelle sono di questo port. Non si può inviare.
+vi = Không rõ thư mục nào thuộc về bản port này. Không gửi được.
+ko = 이 포트의 폴더를 확인할 수 없어요. 보낼 수 없어요.
 
 [share.pick_no_files]
 note = Said when the player picks a game to send and its files could not be read from the card. Two short sentences; the second is the one ZyperOS uses everywhere for a card that did not read.
@@ -758,6 +771,77 @@ ja = %s からのゲーム
 it = Giochi da %s
 vi = Trò chơi từ %s
 ko = %s에서 보낸 게임
+
+[share.program]
+note = The first of two lines under the offer's one row, which is a port (a game for computers that PortMaster starts): a port is a program, not a game file, so the player decides whom to take one from. One sentence.
+en = This is a program.
+zh-Hans = 这是一个程序。
+es = Esto es un programa.
+pt-BR = Isto é um programa.
+fr = C'est un programme.
+de = Das ist ein Programm.
+ja = これはプログラムです。
+it = Questo è un programma.
+vi = Đây là một chương trình.
+ko = 이건 프로그램이에요.
+
+[share.program_named]
+note = As share.program, where the offer has games as well: %s is the port's name, cut where the line is full. One sentence.
+en = %s is a program.
+zh-Hans = %s 是程序。
+es = %s es un programa.
+pt-BR = %s é um programa.
+fr = %s est un programme.
+de = %s ist ein Programm.
+ja = %s はプログラムです。
+it = %s è un programma.
+vi = %s là một chương trình.
+ko = %s 게임은 프로그램이에요.
+
+[share.programs]
+note = As share.program_named, where two ports or more are offered: %s is the first one's name, %d how many other ports come. One sentence.
+en.one = %s and %d more are programs.
+en.other = %s and %d more are programs.
+zh-Hans = %s 和另外 %d 个是程序。
+es.one = %s y %d más son programas.
+es.other = %s y %d más son programas.
+pt-BR.one = %s e mais %d são programas.
+pt-BR.other = %s e mais %d são programas.
+fr.one = %s et %d autre sont des programmes.
+fr.other = %s et %d autres sont des programmes.
+de.one = %s und %d weiteres sind Programme.
+de.other = %s und %d weitere sind Programme.
+ja = %s ほか %d 本はプログラムです。
+it.one = %s e %d altro sono programmi.
+it.other = %s e altri %d sono programmi.
+vi = %s và %d mục khác là chương trình.
+ko = %s 외 %d개는 프로그램이에요.
+
+[share.program_from]
+note = The second line, under share.program or share.program_named: take the port only from a person the player knows. "It" is the program. One sentence.
+en = Take it only from somebody you know.
+zh-Hans = 只接收认识的人发来的程序。
+es = Acéptalo solo de alguien que conozcas.
+pt-BR = Receba só de quem você conhece.
+fr = Ne l'acceptez que d'une connaissance.
+de = Nimm es nur von jemandem, den du kennst.
+ja = 知っている人からだけ受け取ってください。
+it = Accettalo solo da chi conosci.
+vi = Chỉ nhận từ người bạn quen.
+ko = 아는 사람이 보낸 것만 받으세요.
+
+[share.programs_from]
+note = As share.program_from, under share.programs: more than one program. One sentence.
+en = Take them only from somebody you know.
+zh-Hans = 只接收认识的人发来的程序。
+es = Acéptalos solo de alguien que conozcas.
+pt-BR = Receba só de quem você conhece.
+fr = Ne les acceptez que d'une connaissance.
+de = Nimm sie nur von jemandem, den du kennst.
+ja = 知っている人からだけ受け取ってください。
+it = Accettali solo da chi conosci.
+vi = Chỉ nhận từ người bạn quen.
+ko = 아는 사람이 보낸 것만 받으세요.
 
 [share.already_here_n]
 note = One quiet line under the rows of the offer and of the receiver's page while games move: how many of the games offered (%d) are not sent, since this handheld has them already, the same or another copy. "Others" are games, or files and folders. No period.

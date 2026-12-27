@@ -179,6 +179,6 @@ bool share_shot(app *a, const char *kind);
 /* The offer with the most it lists, laid out: its answers, the foot of what
  * is over them, the rule between and the top of the keys (check-confirm's
  * --confirm-fit) */
-void share_shot_offer_lay(ds_answers_lay *l, int *rows, int *rule, int *keys);
+void share_shot_offer_lay(const char *kind, ds_answers_lay *l, int *rows, int *rule, int *keys);
 
 #endif

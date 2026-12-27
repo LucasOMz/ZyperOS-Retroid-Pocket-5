@@ -177,10 +177,10 @@ int main(int argc, char **argv)
 			g.tag = keys[ng][1];
 			g.file = keys[ng][2];
 			g.name = stem;
-			g.core = "";
+			g.core = strcmp(keys[ng][0], "Ports") ? "" : "port";   /* its plan is a port's */
 			g.exts = "";
 			if (!sp_list_make(&card, &g, SP_GAME_AND_ART, &lists[ng])) {
-				printf("refused\t%s\n", keys[ng][2]);
+				printf("refused\t%s\t%s\n", keys[ng][2], lists[ng].bad);
 				return 3;
 			}
 			games[ng] = (share_game){ keys[ng][3], keys[ng][0], keys[ng][1], keys[ng][2], &lists[ng] };

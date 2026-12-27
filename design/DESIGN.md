@@ -14609,7 +14609,7 @@ the Screenshots shelf, whose X is Delete, it plays **deny**.
   are.
 - **The foot** is two hints: **START** Send and **B** Back. A's word beside
   the game's name is Pick, or Unpick on a picked game, so the foot does not
-  say it again for Y. What cannot be sent (a screenshot, a port) has no A
+  say it again for Y. What cannot be sent (a screenshot, PortMaster) has no A
   hint: A says no there. The Video view has no word beside the name, and its
   foot has **A** Pick first, as it has A out of pick mode.
 - START opens Send To; with nothing picked it plays **deny**. B on the home
@@ -14715,6 +14715,15 @@ where it will move.
   here", nothing when there are none. At its right, after a card's mark
   (`UI_GLYPH_CARD`), the card's room alone, "9.8 GB free here". For plain
   files a second line says where they land, "To Received".
+- **A port is a program** *(2026-12-26)*, and the offer says so
+  right under the rows, in two lines of **meta** **text**, **line-meta** and
+  a **related** (8) apart, from the rows' own inset: "This is a program." and
+  "Take it only from somebody you know." Among games the first line has the
+  port's name, "Paper Boats is a program.", cut where the line is full and
+  never the words after it; with more ports, "Paper Boats and 1 more are
+  programs." and "Take them only from somebody you know." The ports' rows come
+  first, over what is said of them, and two rows give their place to it.
+  Nothing is said of a port that does not come.
 - **The Card row** *(my pick: A Card row in the offer)*, on a handheld with
   a second card in, under the quiet line: **Card** in **menu** and at the
   right in **meta** the card and its room, "System Card · 9.8 GB free"
@@ -14896,10 +14905,14 @@ is done on the sender's word:
 - **An offer is a list, and this handheld judges it.** Where each file
   would land is made of this handheld's own names, never of a path the
   list gives.
+- **A port lands on the Ports shelf** of a handheld that runs them, after
+  its own two lines in the offer: its script at the top, the files of its
+  folder, its cover and its video. Never PortMaster's script or folder, by
+  any name a card takes for them, and never as a plain file. Nothing starts
+  by itself.
 - **A game lands in a game system's folder, and nowhere else**: a folder
-  that is a system's here, and never Ports', PortMaster's, a system that a
-  program of its own runs, or MP4's, whose folders hold what the launcher
-  starts. In it, no name that begins with a dot and no list the launcher
+  that is a system's here, and never a system that a program of its own runs,
+  or MP4's, whose folders hold what the launcher starts. In it, no name that begins with a dot and no list the launcher
   reads itself; of art, only a finished cover or video.
 - **A BIOS file's name must be one a system lists**, exactly. Bios holds a
   player's own programs too (PICO-8's), and no share writes one.
@@ -15009,7 +15022,8 @@ Host shots (`--share KIND`): the page `page`, `page-receive`; the pick mode
 offer `offer`, `offer-cable`, `offer-card` (the cursor on Card),
 `offer-card-more`, `offer-more` (more rows than fit), `offer-one`,
 `offer-refused`, `offer-files`, `offer-files-roms`, `offer-files-several`,
-`offer-files-card`; plain files not counted yet `to-list-items-count`,
+`offer-files-card`, `offer-port`, `offer-port-game`, `offer-ports`,
+`offer-port-long`; plain files not counted yet `to-list-items-count`,
 `to-list-item-one-count`; X on Send To `to-details-app`,
 `to-details-games`, `to-details-many`; nobody found for ten seconds
 `to-looking-version`, `to-looking-app-version` (the most lines it has), one of
@@ -15052,8 +15066,10 @@ network (docs/qemu.md, "Two VMs on one network").
 receiver's own network (the Simulator has no Wi-Fi adapter) and the USB-C
 cable (it has no USB), and with them the speed of each way and a second
 card that receives. A cable put back with the other end giving the power,
-which two Pixel 2s can do, gives the two other addresses, and games held
-halfway then wait: the screen does not tell the engine the new address yet.
+which two Pixel 2s can do, gives the two other addresses, and the games held
+halfway are to go on at the new one. A port's offer does not say whether this
+handheld can run it (32-bit, desktop OpenGL, sticks), and a runtime it needs
+does not come with it.
 An app's send is built and checked from the launcher's side alone: `zy_send`
 in the app SDK and the keeper's part, which hand it the paths and tell the
 app the end, are not in yet, and the Files app has nothing to ask with until

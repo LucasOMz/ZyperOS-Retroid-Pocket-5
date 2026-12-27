@@ -156,13 +156,13 @@ def main():
             # The page that ends in the two answers (Share Games' offer with
             # the most it lists): what it lists, the rule, the answers side by
             # side and the keys, one under the other and none over another
-            for code in LANGS:
-                v = r.pages.get((code, "share-offer"))
+            for code, page in ((c, p) for c in LANGS for p in ("share-offer", "share-offer-port")):
+                v = r.pages.get((code, page))
                 if not v:
-                    fails.append("%s %s: the offer's page was not laid out" % (device, code))
+                    fails.append("%s %s: %s was not laid out" % (device, code, page))
                 elif not v["side"] or not v["whole"] or not v["rows"] <= v["rule"] < v["top"] < v["foot"] < v["keys"]:
-                    fails.append("%s %s share-offer: its rows, its answers and its keys do not fit the page: %s"
-                                 % (device, code, v))
+                    fails.append("%s %s %s: its rows, its answers and its keys do not fit the page: %s"
+                                 % (device, code, page, v))
             gd = rows.get(("de", "game-delete"))
             if gd:
                 print("    Delete Game, Castlevania - Symphony of the Night, de: %d lines in %s" % (

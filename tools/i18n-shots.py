@@ -932,7 +932,7 @@ for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-c
            "busy-there", "join-failed", "receive", "receive-net", "receive-own", "receive-starting",
            "receive-cable", "receive-cable-wait", "own-failed", "offer", "offer-cable", "offer-card",
            "offer-card-more", "offer-more", "offer-one", "offer-refused", "offer-files", "offer-files-roms",
-           "offer-files-several", "offer-files-card",
+           "offer-files-several", "offer-files-card", "offer-port", "offer-port-game", "offer-ports", "offer-port-long",
            "sending", "sending-held", "sending-back", "sending-cable", "sending-items", "sent", "sent-items",
            "stopped", "stopped-there", "receiving", "receiving-held", "receiving-cable", "received",
            "received-one", "received-items", "received-item-one", "nothing", "still-sending",
