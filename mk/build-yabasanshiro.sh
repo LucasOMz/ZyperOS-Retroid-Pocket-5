@@ -27,7 +27,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-yabasanshiro}
 PIN=39535a6abcad5abf9f71c8b2a7975f005ee12ed6   # libretro/yabause, ROCKNIX's yabasanshiro-lr pin
 TAR_SHA=56aa4dc17f1c9e61e60274a66c71b33371786688df001ac0ca56569d94cc8b3b
-SHA=dfd7cc7ea3f4d877e8d1de972353c4f068cf980d1c64045d1037957290475953
+SHA=9655a7538fd462395d104fc219ab184efb2dd710ee026a121c7f0f618c445fe0
 # The handhelds whose core keeps the emulation and the drawing on one thread,
 # as every one's did before 1.1.3: ids of config/device/, "brick smartpros".
 # Theirs is built from the same tree without -DYAB_ASYNC_RENDERING, into
