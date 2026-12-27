@@ -110,7 +110,7 @@ def walk(s, name, spoil, mend, why, said):
     if not check(s.walk.up('systems') and s.waited(lambda: s.count(STARTS) == 1), f'{name}: the screensaver comes'):
         return
     spoil()
-    if not check(s.waited(lambda: s.count(ENDED) >= 1) and why in s.walk.text(), f'{name}: it ends by itself ("{why}")'):
+    if not check(s.waited(lambda: s.count(ENDED) >= 1) and why in s.walk.text(), f'{name}: it ends by itself ("{why}"; it said {[l for l in s.walk.text().splitlines() if l.startswith(("saver:", "heat:"))][-4:]})'):
         return
     if said:
         # The next pass of the shelf says it. A locked home never does: the
