@@ -51,6 +51,7 @@ for a value is not the English text's, a tag that does not close, a name
 that must stay and is gone (NAMES).
 """
 import argparse
+import functools
 import html
 import importlib.util
 import json
@@ -158,18 +159,15 @@ def ranges(page):
     return out
 
 
-_SEGS = {}
-
-
+# A page is read once: each language asks for its texts, and so does each pass
+# of mk/docs.py --check, for which most pages are the same
+@functools.lru_cache(maxsize=4096)
 def segs(page):
     """Every text of a built page: (kind, start, end, English, own). own:
     the text is the page's own and not the frame's. In the frame a link, a
     label and a small word are each a text alone, so that a title has one
     row whatever is around it; the page's <title> is left out (localize
     writes it from the title's own row)."""
-    got = _SEGS.get(id(page))
-    if got is not None and got[0] is page:
-        return got[1]
     S = site()
     rs = ranges(page)
     title = re.search(r'<title>.*?</title>', page, re.S)
@@ -193,9 +191,7 @@ def segs(page):
             if kind == 'attr' and re.search(r'(name="description"|property="og:description") content="$', page[max(0, start - 60):start]):
                 own = True
             out.append((kind, start, end, english, own))
-    _SEGS.clear()
-    _SEGS[id(page)] = (page, out)
-    return out
+    return tuple(out)
 
 
 def texts(page, own=None):
@@ -409,6 +405,7 @@ def closes(text):
     return not stack
 
 
+@functools.lru_cache(maxsize=None)     # a table is read again for each page and each search row
 def unsound(english, said):
     """What makes a translation unfit for a page, or None: its tags are not
     exactly its English text's, one does not close, or a < or > stands
