@@ -61,6 +61,18 @@ not_update_key() {
 		die "key $1 is one of System Update's ($UPDATE_PUBDIR): the store has a key of its own"
 }
 
+# The folder of a list's parts, once there is one. A TMP of the computer's own
+# is none of this script's
+TMP=
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+finish() {
+	exit_rc=$?
+	[ -z "$TMP" ] || rm -rf "$TMP"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap finish EXIT
+
 case ${1:-} in
 new)
 	need_openssl
@@ -95,7 +107,6 @@ sign)
 	PUB=$PUBDIR/$ID.pem
 	[ -f "$PUB" ] || die "the key's public half is not in $PUB, so no system image trusts it"
 	TMP=$(mktemp -d)
-	trap 'rm -rf "$TMP"' EXIT
 	"$OPENSSL" pkeyutl -sign -inkey "$KEY" -rawin -in "$LIST" -out "$TMP/sig"
 	[ "$(wc -c < "$TMP/sig" | tr -d ' ')" = 64 ] || die "the signature is not 64 bytes"
 	# Checked against the public file the image carries, not the private key
@@ -123,7 +134,6 @@ verify)
 	[ -f "$PUB" ] || die "$LIST is signed with key $ID, which $DIR does not have"
 	[ "$(id_of "$PUB")" = "$ID" ] || die "$PUB holds another key"
 	TMP=$(mktemp -d)
-	trap 'rm -rf "$TMP"' EXIT
 	# What was signed is every byte before the sign line: the list up to and
 	# including its end line
 	BODY=$(($(wc -c < "$LIST") - ${#LAST} - 1))
@@ -139,3 +149,4 @@ verify)
 	exit 2
 	;;
 esac
+DONE=1

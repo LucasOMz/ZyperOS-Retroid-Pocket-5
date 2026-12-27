@@ -216,7 +216,7 @@ mod tests {
     fn the_line_is_the_boots() {
         let prelude = include_str!("../../../plastron/buildroot/board/brick/boot-prelude.cmd");
         assert!(prelude.contains(&format!("load ${{devtype}} ${{devnum}}:${{distro_bootpart}} ${{kernel_addr_r}} /{BRICK_BOOT_TXT}")));
-        assert!(prelude.contains("env import -t ${kernel_addr_r} ${filesize} zy_handheld"));
+        assert!(prelude.contains("env import -t -r ${kernel_addr_r} ${zy_end} zy_handheld"));
         assert_eq!(text("brickpro"), "zy_handheld=brickpro\n");
         assert_eq!(named_in("zy_handheld=brickpro\n"), Some("brickpro"));
         assert_eq!(named_in("zy_handheld=brick\nzy_handheld=brickpro\n"), Some("brickpro"), "the last, as env import");
