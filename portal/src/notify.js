@@ -155,8 +155,9 @@ export async function deliver(env, personIds) {
 
 // Who a message may go to: none for one who left, is blocked or turned them
 // off. A maintainer has the bell only: Zyper tells the maintainers one thing,
-// what ZyperBot cannot decide, in the staff channel (discord.js tellPending)
-const MAINT = `EXISTS (SELECT 1 FROM identities m JOIN role_cache rc ON rc.github_id = m.provider_id WHERE m.person_id = p.id AND m.provider = 'github' AND rc.role = 'maint')`;
+// what ZyperBot cannot decide, in the staff channel (discord.js tellPending).
+// SQL on people p
+export const MAINT = `EXISTS (SELECT 1 FROM identities m JOIN role_cache rc ON rc.github_id = m.provider_id WHERE m.person_id = p.id AND m.provider = 'github' AND rc.role = 'maint')`;
 const personToTell = (db, pid) => db.prepare(`SELECT p.email, p.lang,
     (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
   FROM people p WHERE p.id = ? AND p.deleted_at IS NULL AND p.notify = 1 AND p.blocked = 0 AND NOT ${MAINT}`).bind(pid).first();

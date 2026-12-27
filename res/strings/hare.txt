@@ -175,6 +175,97 @@ it = Rinominato: %s
 vi = Đã đổi tên %s
 ko = 이름 변경됨: %s
 
+[hare.rename_waits]
+note = The page's message when a game is renamed while another rename it asked for is still waiting
+en = another rename is still waiting
+zh-Hans = 另一个重命名仍在等待中
+es = hay otro cambio de nombre en espera
+pt-BR = outra mudança de nome ainda está esperando
+fr = un autre changement de nom est encore en attente
+de = ein anderes Umbenennen wartet noch
+ja = 別の名前の変更がまだ待機中です
+it = un'altra ridenominazione è ancora in attesa
+vi = một lần đổi tên khác vẫn đang chờ
+ko = 다른 이름 바꾸기가 아직 대기 중입니다
+
+[hare.rename_open]
+note = The page's message when the game to rename is the one the handheld is in, or goes back into
+en = that game is still open on the handheld: close it first
+zh-Hans = 该游戏仍在掌机上打开：请先关闭
+es = ese juego sigue abierto en la consola: ciérralo primero
+pt-BR = esse jogo ainda está aberto no console: feche-o primeiro
+fr = ce jeu est encore ouvert sur la console : fermez-le d'abord
+de = das Spiel ist auf dem Handheld noch offen: erst beenden
+ja = そのゲームは本体でまだ開いています。先に終了してください
+it = quel gioco è ancora aperto sulla console: chiudilo prima
+vi = trò chơi đó vẫn đang mở trên máy: hãy đóng nó trước
+ko = 그 게임이 기기에서 아직 열려 있습니다. 먼저 종료하세요
+
+[hare.folder_open]
+note = The page's message when a folder of games to rename or move holds the game the handheld is in, or goes back into
+en = a game in that folder is still open on the handheld: close it first
+zh-Hans = 该文件夹中的某个游戏仍在掌机上打开：请先关闭
+es = un juego de esa carpeta sigue abierto en la consola: ciérralo primero
+pt-BR = um jogo dessa pasta ainda está aberto no console: feche-o primeiro
+fr = un jeu de ce dossier est encore ouvert sur la console : fermez-le d'abord
+de = ein Spiel in diesem Ordner ist auf dem Handheld noch offen: erst beenden
+ja = そのフォルダ内のゲームが本体でまだ開いています。先に終了してください
+it = un gioco di quella cartella è ancora aperto sulla console: chiudilo prima
+vi = một trò chơi trong thư mục đó vẫn đang mở trên máy: hãy đóng nó trước
+ko = 그 폴더의 게임이 기기에서 아직 열려 있습니다. 먼저 종료하세요
+
+[hare.rename_ending]
+note = The page's message when a game's new name has another extension. %s is the extension the file has, with its dot (.gba)
+en = keep %s at the end of the name
+zh-Hans = 名称末尾请保留 %s
+es = conserva %s al final del nombre
+pt-BR = mantenha %s no final do nome
+fr = gardez %s à la fin du nom
+de = der Name muss weiter auf %s enden
+ja = 名前の末尾の %s は残してください
+it = lascia %s alla fine del nome
+vi = giữ nguyên %s ở cuối tên
+ko = 이름 끝의 %s 확장자는 그대로 두세요
+
+[hare.rename_folder]
+note = The page's message when the file to rename is the launch file of a game that is a folder. %s is the folder's name
+en = rename the folder %s instead
+zh-Hans = 请改为重命名文件夹 %s
+es = cambia el nombre de la carpeta %s
+pt-BR = renomeie a pasta %s
+fr = renommez plutôt le dossier %s
+de = benenne stattdessen den Ordner %s um
+ja = 代わりにフォルダ %s の名前を変更してください
+it = rinomina invece la cartella %s
+vi = hãy đổi tên thư mục %s
+ko = 대신 %s 폴더의 이름을 바꾸세요
+
+[hare.rename_instead]
+note = The page's message when the file to rename is one that a disc's sheet or playlist names (a .bin in a .cue, a disc in an .m3u). %s is the file to rename, with its ending
+en = rename %s instead
+zh-Hans = 请改为重命名 %s
+es = cambia el nombre de %s
+pt-BR = renomeie %s
+fr = renommez plutôt %s
+de = benenne stattdessen %s um
+ja = 代わりに %s の名前を変更してください
+it = rinomina invece %s
+vi = hãy đổi tên %s
+ko = 대신 %s 파일의 이름을 바꾸세요
+
+[hare.rename_keeps]
+note = The page's message when the game's file must keep its name: an arcade set, a BIOS, a port
+en = this file keeps its name: the game is found by it
+zh-Hans = 此文件须保留原名：游戏靠文件名识别
+es = este archivo conserva su nombre: el juego se reconoce por él
+pt-BR = este arquivo mantém o nome: o jogo é reconhecido por ele
+fr = ce fichier garde son nom : le jeu est reconnu par lui
+de = diese Datei behält ihren Namen: daran wird das Spiel erkannt
+ja = このファイル名は変更できません。ゲームはこの名前で認識されます
+it = questo file mantiene il suo nome: il gioco viene riconosciuto da quello
+vi = tệp này giữ nguyên tên: trò chơi được nhận ra bằng tên đó
+ko = 이 파일은 이름을 바꿀 수 없습니다. 게임이 이 이름으로 인식됩니다
+
 [hare.tidied]
 note = The page's Tidy names: how many names, in which folder
 en.one = Tidied %d name in %s

@@ -133,8 +133,7 @@ check-checkrun:
 	@python3 tools/check-run-check.py
 
 # What more than one check builds, built once before any of them starts: the
-# host launcher, which nine checks draw with, and the ScreenScraper header it
-# shares with check-ss (without SDL2, the header alone); and player 2's p2d,
+# host launcher, which nine checks draw with; and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
 # check-p2codec, check-webtheme and check-play run; and System Update's
 # program, which check-update and check-checksync read; and Diatom's desktop
@@ -145,8 +144,6 @@ check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native && \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub >/dev/null; \
-	else \
-		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
 	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check \
 		build-native/zyperos-update
@@ -451,12 +448,12 @@ HARE_GAME_MEDIA = src/esmedia.c src/library.c src/snaps.c src/db.c
 HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src/gamedel.c \
                  src/portinfo.c src/favorites.c src/stats.c src/mediafile.c src/artsrc.c
 
-build-native/hare-check: tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
-	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
+	      -DHARE_PORTS=0 -DHARE_RENAME_WAIT_MS=500 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
-	      -o $@ tools/hare-check.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c \
+	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
 
 # The File Transfer page on the host, over a scratch card: the same routes and
@@ -638,6 +635,26 @@ build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/bo
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
 	      -o $@ tools/levels-check.c src/levels.c -lm
+
+# The toast's painter and its place (src/toast.c, src/toastplace.h): whole
+# cells at every panel's scale, every part inside the slab, the tones told
+# apart, clear of the level bar. Its drawings are design/pixel/color's.
+TOAST_ART := hot battery-low trophy floppy speed disk link link-lost stick wifi-3 handheld pad cassette \
+             tv camera card cable check sd s-ok s-no s-warn
+.PHONY: check-toast toast-art
+check-toast: build-native/toast-check
+	@./build-native/toast-check
+	@python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ | cmp - src/toastart_pixels.h || \
+	  { echo "check-toast: src/toastart_pixels.h is not design/pixel/color's: make toast-art"; exit 1; }
+
+toast-art:
+	python3 design/tools/pixelart.py c $(addprefix color/,$(TOAST_ART)) | \
+	  sed s/ZYPEROS_PIXELART_H/ZYPEROS_TOASTART_PIXELS_H/ > src/toastart_pixels.h
+
+build-native/toast-check: tools/toast-check.c src/toast.c src/toast.h src/toastplace.h src/osdbar.h src/design.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/toast-check.c src/toast.c -lm
 
 build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h FORCE
 	@mkdir -p build-native
@@ -1074,8 +1091,9 @@ check-pico8-wget:
 # launcher) and the real launcher in desk mode's dummy window against a
 # stand-in daemon: the queue taken on back from PICO-8, the request and the
 # file written as a cart opens, the follower's next track and the boost's
-# gain it passes on from the equalizer's file (portkeys's), and SELECT in the
-# in-game menu over it opening Now Playing; PICO-8 quiet while MP4 plays
+# gain it passes on from the equalizer's file (portkeys's), SELECT in the
+# in-game menu over it opening Now Playing, and the Sleep Timer handed on
+# with the queue (due at the same moment, paused once); PICO-8 quiet while MP4 plays
 # (the equalizer's file's cut, as the launcher, the follower and the menu
 # write it, and the chain every port has, unchanged) and PICO-8 into a
 # USB-C DAC's chain only where it opens as PICO-8 opens it (--alsa-try,
@@ -1157,7 +1175,7 @@ check-p8fx-gl:
 	@python3 tools/p8fx-gl-check.py $(if $(P8FX_DOCKER),--docker)
 
 build-native/mp4hand-check: tools/mp4hand-check.c src/mp4hand.c src/mp4hand.h src/mp4queue.c src/mp4queue.h \
-                            src/portmenu.h src/pico8.h FORCE
+                            src/mp4sleep.h src/portmenu.h src/pico8.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Isrc \
 	      -o $@ tools/mp4hand-check.c src/mp4hand.c src/mp4queue.c -lm
@@ -1812,7 +1830,8 @@ check-rg35xxsp-cable: build-native/rg35xxsp-cable-check
 	@./build-native/rg35xxsp-cable-check
 
 build-native/rg35xxsp-cable-check: tools/rg35xxsp-cable-check.c src/emptyhome.c src/emptyhome.h \
-                                   src/device/rg35xxsp_usb.c src/device/rg35xxsp_usb.h src/linkowner.c src/sys_menu.c \
+                                   src/device/rg35xxsp_usb.c src/device/rg35xxsp_usb.h src/linkowner.c src/cableid.c \
+                                   src/cableid.h src/sys_menu.c \
                                    src/wifi_menu.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c \
                                    src/controls.c src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c \
                                    src/audioout.c src/sidelights.c src/keyhints.c src/spawn.c \
@@ -1820,7 +1839,8 @@ build-native/rg35xxsp-cable-check: tools/rg35xxsp-cable-check.c src/emptyhome.c 
                                    src/device/brick_model.c src/canvas.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
-	      -o $@ tools/rg35xxsp-cable-check.c src/device/rg35xxsp_usb.c src/linkowner.c src/emptyhome.c src/sys_menu.c \
+	      -o $@ tools/rg35xxsp-cable-check.c src/device/rg35xxsp_usb.c src/linkowner.c src/cableid.c src/emptyhome.c \
+	      src/sys_menu.c \
 	      src/wifi_menu.c src/wifi.c src/homesys.c src/menu.c src/game_menu.c src/controls.c \
 	      src/hotkeys.c src/powerhold.c src/remap.c src/ctltab.c src/audioout.c src/sidelights.c \
 	      src/keyhints.c src/spawn.c src/device/td_model.c src/device/pixel2_model.c \
@@ -2107,6 +2127,11 @@ check-accounts-redirect: native
 # compiler only, no device.
 check-start-soc:
 	@$(MAKE) --no-print-directory -C plastron start-soc-check
+
+# A stick held while the handheld starts gets its center when it is let go
+# (plastron's 9-px2-joypad-stick-center.patch). Host compiler only, no device.
+check-stick-center:
+	@CC="$(CC)" sh tools/stick-center-check.sh
 
 # When the Pixel 2's USB port may be a host (plastron's usbrole, its
 # src/rule.c): the nine plugs of a Mac traced on 2026-11-10 never host, and a
@@ -3638,18 +3663,36 @@ build-native/raset-check: tools/raset-check.c src/rafetch.c src/rajson.c $(RAHAS
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"' \
 	      $(LZMA_CFLAGS) -o $@ tools/raset-check.c src/rafetch.c $(CARD2IO_SRC) src/rajson.c $(RAHASH_SRC) src/net.c src/atomic.c src/db.c $(I18N_SRC) -lsqlite3 -lz $(LZMA_LIBS)
 
-# Whether this build can reach ScreenScraper, and whether an account survives
-# a restart. The live half needs a network and .screenscraper.env, and skips
-# cleanly without them - the same bargain check-raset makes.
-check-ss: build-native/ss-check
+# What a build does with ScreenScraper, and whether an account survives a
+# restart: once with no developer pair and once with one, made up
+# (tools/ss-check/pair) and held to this check (tools/ss-pair-check.sh). The
+# server is played by the check itself: no network, no .screenscraper.env.
+check-ss: build-native/ss-check build-native/ss-check-none
+	@./build-native/ss-check-none
 	@./build-native/ss-check
+	@sh tools/ss-pair-check.sh build-native/ss-check
 
-build-native/ss-check: tools/ss-check.c src/ss.c src/ss.h src/ssfetch.c src/ssfetch.h src/db.c src/net.c src/urlenc.c src/rajson.c src/library.c src/sheet.c $(I18N_SRC) FORCE
+SS_CHECK_SRC := src/ss.c src/ssfetch.c src/db.c src/urlenc.c src/rajson.c src/library.c src/sheet.c $(CARD2IO_SRC) $(I18N_SRC)
+SS_CHECK_CC = $(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"'
+
+build-native/ss-check: tools/ss-check.c tools/ss-check/pair/ss_creds.h $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
+	@mkdir -p build-native
+	$(SS_CHECK_CC) -DSS_CHECK_PAIR=1 -Itools/ss-check/pair -o $@ tools/ss-check.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
+
+build-native/ss-check-none: tools/ss-check.c tools/ss-check/none/ss_creds.h $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
+	@mkdir -p build-native
+	$(SS_CHECK_CC) -DSS_CHECK_PAIR=0 -Itools/ss-check/none -o $@ tools/ss-check.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
+
+# The real service, by hand and never a check: a sign-in and two lookups with
+# the pair and the account of .screenscraper.env, over the network
+ss-live: build-native/ss-live
+	@./build-native/ss-live
+
+.PHONY: ss-live
+build-native/ss-live: tools/ss-live.c $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
 	@mkdir -p build-native
 	@$(MAKE) -f mk/native.mk VERSION=$(VERSION) creds
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Ibuild-native \
-	      -DZYPEROS_VERSION='"check"' \
-	      -o $@ tools/ss-check.c src/ss.c src/ssfetch.c src/db.c src/net.c src/urlenc.c src/rajson.c src/library.c $(CARD2IO_SRC) src/sheet.c $(I18N_SRC) -lsqlite3 -lpthread
+	$(SS_CHECK_CC) -Ibuild-native -o $@ tools/ss-live.c src/net.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
 
 # Scraped display names: SQLite upgrade, real parser/runner, library fallback,
 # and the actual main.c refresh hooks with headless view stubs.
@@ -3966,12 +4009,14 @@ check-gamedel: build-native/gamedel-check
 check-gamern: build-native/gamern-check
 	@./build-native/gamern-check
 
-build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/gamedel.c src/sheet.c src/gamedel.h \
+build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/gamern_ask.c src/gamern_ask.h src/collect.c \
+                           src/synclists.c src/syncfile.c \
+                           src/gamedel.c src/sheet.c src/gamedel.h \
                            src/esmedia.c src/esmedia.h src/library.c src/db.c src/favorites.c src/stats.c \
                            src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/gamern-check.c src/gamern.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Dfsync=check_fsync \
+	      -o $@ tools/gamern-check.c src/gamern.c src/gamern_ask.c src/collect.c src/synclists.c src/syncfile.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
 	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # A second card's games in the library as one with the system card's
@@ -4294,7 +4339,7 @@ check-p2share: build-native/p2share-check
 
 build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -pthread \
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with

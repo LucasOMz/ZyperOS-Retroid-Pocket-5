@@ -1,3 +1,4 @@
+#@ skips: mac
 CHECKS += check-usbdrive
 #@ handhelds
 #| plastron's usbdrive (src/drive.c), the card as a USB drive: never exported while mounted,

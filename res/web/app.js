@@ -162,8 +162,8 @@ const onCard2 = (path) => !!path && !!(rootOf(path) || {}).card2;
 
 /* Every non-200 is an error with the server's own words in it. The routes
  * answer in plain text precisely so this can show them without a schema. */
-async function api(method, path, body) {
-	const r = await fetch(path, { method, body, credentials: 'same-origin' });
+async function api(method, path, body, signal) {
+	const r = await fetch(path, { method, body, signal, credentials: 'same-origin' });
 	if (r.status === 401) { showGate(endedWords()); throw new Error('unauthorized'); }
 	if (!r.ok) throw Object.assign(new Error((await r.text()).split('\n')[1] || r.statusText),
 	                               { status: r.status });
@@ -193,7 +193,7 @@ function trailed(url, blob) {
 
 /* A file onto the card at `path`, by fetch: a cover the page fetched */
 function putFile(path, blob) {
-	const put = trailed('/api/file?p=' + enc(path), blob);
+	const put = trailed('/api/file?replace=1&p=' + enc(path), blob);
 	return api('PUT', put.url, put.body);
 }
 
@@ -1435,8 +1435,9 @@ $('more').addEventListener('click', () => {
  * true, with no field) on the yes, null on Cancel or Escape. */
 let dlgDone = null;
 
-function ask({ title, text = '', field = null, yes, danger = false, alone = false }) {
+function ask({ title, text = '', field = null, yes, no = t('cancel'), danger = false, alone = false }) {
 	closeDialog(null);
+	$('dlgno').textContent = no;
 	/* `alone`: a note with one button, nothing to cancel */
 	$('dlgno').hidden = alone;
 	$('dlghead').textContent = title;
@@ -1485,10 +1486,47 @@ async function rename(e) {
 	const to = await ask({ title: e.dir ? t('rename.folder') : t('rename.file'), field: e.name, yes: t('act.rename') });
 	if (!to || to === e.name) return;
 	try {
-		await api('POST', '/api/rename?p=' + enc(e.path) + '&to=' + enc(to));
-		toast(t('ops.renamed'));
-		await go(cwd, 'none');
-	} catch (err) { toast(err.message, true); }
+		const r = await within(4000, s => api('POST', '/api/rename?p=' + enc(e.path) + '&to=' + enc(to), undefined, s));
+		if (r.status === 202) await renameAsked(await r.text());
+		else toast(t('ops.renamed'));
+	} catch (err) {
+		/* no status: no answer, and the list says what is there */
+		toast(err.status ? err.message : t('ops.rename_unknown'), true);
+		if (err.status) return;
+	}
+	await go(cwd, 'none');
+}
+
+/* `ask` given up on after `ms`: a handheld on another screen answers nothing
+ * until it comes back to the page */
+async function within(ms, ask) {
+	const stop = new AbortController();
+	const timer = setTimeout(() => stop.abort(), ms);
+	try { return await ask(stop.signal); }
+	finally { clearTimeout(timer); }
+}
+
+/* A game's rename is the handheld's to do (202 and a number): asked for by
+ * that number until it is over. "Nothing was renamed" only when the handheld
+ * says so; with no word from it the page does not know, and the list it reads
+ * again shows the name there is */
+async function renameAsked(n) {
+	const until = Date.now() + 20000;
+	while (Date.now() < until) {
+		await new Promise(done => setTimeout(done, 500));
+		let state, said;
+		try {
+			const r = await within(4000, s => api('GET', '/api/renamed?n=' + n, undefined, s));
+			[state, said] = (await r.text()).split('\n');
+		} catch (err) {
+			if (err.status) break;
+			continue;
+		}
+		if (state === 'asked' || state === 'working') continue;
+		if (state === 'done') return toast(said || t('ops.renamed'), !!said);
+		return toast(state === 'refused' ? said : t('ops.rename_dropped'), true);
+	}
+	toast(t('ops.rename_unknown'), true);
 }
 
 /* A file, or an empty folder, is asked about by name. A folder with anything
@@ -1773,6 +1811,46 @@ async function fitting(files, dir = cwd) {
 	return ok ? fit : null;
 }
 
+/* One question for every file of a batch whose name has a file in its folder
+ * already: Replace, or Skip (Escape and a click outside skip too) */
+function askReplace(jobs) {
+	const names = jobs.slice(0, 5).map((j) => j.file.name).join(', ');
+	/* Replace writes over the ones past the fifth too: said, with how many */
+	const more = jobs.length > 5 ? ', ' + t('replace.more', jobs.length - 5) : '';
+	return ask({ title: tn('replace.head', jobs.length), text: names + more,
+		yes: t('act.replace'), no: t('act.skip') });
+}
+
+/* The jobs to send: asked before the first of them goes. A name that becomes
+ * taken later is refused by the handheld, and asked about when the queue ends */
+async function unlessTaken(jobs) {
+	const there = new Map();
+	for (const dir of new Set(jobs.map((j) => j.dir))) {
+		try {
+			const list = await (await api('GET', '/api/list?p=' + enc(dir))).json();
+			there.set(dir, new Set(list.entries.filter((e) => !e.dir).map((e) => e.name.toLowerCase())));
+		} catch (e) {
+			if (e.message === 'unauthorized') return [];
+			/* no folder yet, or no answer: the handheld decides each */
+		}
+	}
+	const taken = jobs.filter((j) => there.has(j.dir) && there.get(j.dir).has(j.file.name.toLowerCase()));
+	if (!taken.length) return jobs;
+	if (!await askReplace(taken)) return jobs.filter((j) => !taken.includes(j));
+	for (const j of taken) j.replace = true;
+	return jobs;
+}
+
+/* The files the handheld refused for a taken name, once the rest are through */
+async function replaceRefused(refused) {
+	const yes = await askReplace(refused);
+	const jobs = refused.filter((j) => queue.includes(j));
+	if (!yes || !jobs.length) return;
+	for (const j of jobs) Object.assign(j, { replace: true, state: 'waiting', why: '' });
+	drawQueue();
+	if (!sending) next();
+}
+
 /* A new batch: what the last one left on the panel goes */
 function fresh() {
 	if (sending) return;
@@ -1803,8 +1881,10 @@ async function enqueue(list, dest) {
 	if (held && sending) { toast(held, true); return; }
 	files = await fitting(files, dir);
 	if (!files || !files.length) return;
+	const jobs = await unlessTaken(files.map((file) => ({ file, dir, pct: 0, state: 'waiting' })));
+	if (!jobs.length) return;
 	fresh();
-	for (const f of files) queue.push({ file: f, dir, pct: 0, state: 'waiting' });
+	queue.push(...jobs);
 	drawQueue();
 	if (!sending) next();
 }
@@ -1908,9 +1988,11 @@ async function enqueueTree(tree, dest) {
 		for (const d of tree.dirs) await makeDir(dir + '/' + d);
 	} catch (err) { toast(err.message, true); return; }
 	if (!files.length) { toast(t('ops.folder_made')); go(cwd, 'none').catch(() => {}); return; }
+	const jobs = await unlessTaken(files.map(({ file, rel }) =>
+		({ file, dir: rel ? dir + '/' + rel : dir, pct: 0, state: 'waiting' })));
+	if (!jobs.length) { go(cwd, 'none').catch(() => {}); return; }
 	fresh();
-	for (const { file, rel } of files)
-		queue.push({ file, dir: rel ? dir + '/' + rel : dir, pct: 0, state: 'waiting' });
+	queue.push(...jobs);
 	drawQueue();
 	if (!sending) next();
 }
@@ -1978,6 +2060,9 @@ function next() {
 		if (!inSettings) go(cwd, 'none').catch(() => {});
 		drawArt();
 		drawRoom();
+		const refused = held ? [] : queue.filter((j) => j.taken);
+		for (const j of refused) j.taken = false;
+		if (refused.length) replaceRefused(refused);
 		return;
 	}
 	if (!sending) watch(true);
@@ -2020,7 +2105,11 @@ const RESUME = {
 let canResume = true;      /* false once the handheld says it cannot: an older one */
 
 const keyOf = (job) => 'p=' + enc(job.dir + '/' + job.file.name) + '&size=' + job.file.size +
-	'&mod=' + (Math.trunc(job.file.lastModified) || 0);
+	'&mod=' + (Math.trunc(job.file.lastModified) || 0) + (job.replace ? '&replace=1' : '');
+/* The number of this sending of the file, the same for each of its tries: Stop
+ * sending names it, and a try that the browser itself sent again and that comes
+ * after that is not taken for the file sent anew */
+const runOf = (job) => '&run=' + (job.run = job.run || 1 + Math.floor(Math.random() * 9e14));
 /* How much of a waiting file the handheld keeps, as far as the page can say
  * while it cannot ask: what went, which the next answer corrects */
 const kept = (job) => job.loaded || 0;
@@ -2029,7 +2118,8 @@ const pausedJob = () => queue.find((j) => j.state === 'paused');
 const backJob = () => queue.find((j) => j.state === 'sending' && j.back &&
 	performance.now() - j.back < RESUME.back);
 
-/* What the handheld has of the file: { have, done }; or an Error -
+/* What the handheld has of the file: { have, done, taken? }, `taken` the words
+ * it would refuse the file with, when the name has one; or an Error -
  * 'unauthorized' (it forgot this browser), 'old' (a handheld that cannot go
  * on with a file), one with a status for a refusal in its words, and any
  * other for no answer at all */
@@ -2081,6 +2171,7 @@ async function begin(job) {
 		return;
 	}
 	if (st.done) return finish(job);
+	if (st.taken) { job.taken = true; return fail(job, st.taken); }
 	send(job, st.have);
 }
 
@@ -2101,7 +2192,7 @@ function send(job, from) {
 	job.moved = performance.now();
 	job.tries = (job.tries || 0) + 1;
 	const xhr = new XMLHttpRequest();
-	const put = trailed('/api/file?' + keyOf(job) + '&from=' + from, body);
+	const put = trailed('/api/file?' + keyOf(job) + runOf(job) + '&from=' + from, body);
 	job.xhr = xhr;
 	xhr.open('PUT', put.url);
 	xhr.upload.onprogress = (ev) => {
@@ -2137,6 +2228,8 @@ function send(job, from) {
 		}
 		/* Not from where the handheld is: asked again, and from there */
 		if (xhr.status === 409) return again(job, why);
+		/* The name got a file since the batch was asked about */
+		if (xhr.status === 412) { job.taken = true; return fail(job, why); }
 		if (xhr.status === 401) { pause(job); showGate(endedWords()); return; }
 		if (xhr.status === 503) {
 			/* Refused before a byte went: the handheld is closing */
@@ -2213,6 +2306,8 @@ async function askAgain(job) {
 		job.xhr = null;
 		x.abort();
 	}
+	/* The answer that did not arrive may have been this one */
+	if (st.taken) { job.taken = true; return fail(job, st.taken); }
 	job.back = performance.now();
 	send(job, st.have);
 }
@@ -2271,7 +2366,7 @@ function stopSending() {
 function letGo(job, tries) {
 	const stop = new AbortController();
 	const timer = setTimeout(() => stop.abort(), RESUME.wait);
-	fetch('/api/upload?' + keyOf(job), { method: 'DELETE', credentials: 'same-origin', signal: stop.signal })
+	fetch('/api/upload?' + keyOf(job) + runOf(job), { method: 'DELETE', credentials: 'same-origin', signal: stop.signal })
 		.then((r) => { if (!r.ok && r.status !== 401) throw new Error(r.statusText); })
 		.catch(() => {
 			if (tries > 1) setTimeout(() => {
@@ -2285,6 +2380,7 @@ function letGo(job, tries) {
 function retryAll() {
 	for (const j of queue) {
 		if (!j.gaveUp && j.state !== 'held') continue;
+		if (j.state === 'held') j.run = 0;      /* stopped: a new sending */
 		j.state = 'waiting';
 		j.gaveUp = false;
 		j.tries = 0;
