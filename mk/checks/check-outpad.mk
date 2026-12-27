@@ -1,4 +1,5 @@
 CHECKS += check-outpad
+#@ handhelds
 #| a pad or a keyboard plugged in, as the launcher's buttons (`src/outpad.h`): A by its letter on
 #| an Xbox pad and on Nintendo's, the left stick, the hat and the triggers, one button on two pads,
 #| an unplug, a queue that ran over, a keyboard's text for the on-screen keyboard; POWER from outside is nothing, and a guide button is MENU but

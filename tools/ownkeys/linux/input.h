@@ -40,6 +40,8 @@
 
 struct input_event { struct timeval time; uint16_t type, code; int32_t value; };
 struct input_id { uint16_t bustype, vendor, product, version; };
+/* Held by tools/pkcopy.h's pkcopy, on Linux alone; no search reads one */
+struct ff_effect { uint16_t type; int16_t id; };
 struct input_absinfo { int32_t value, minimum, maximum, fuzz, flat, resolution; };
 
 #define OK_REQ(what, len) (0x40000000ul | (unsigned long)(what) << 16 | (unsigned long)(len))

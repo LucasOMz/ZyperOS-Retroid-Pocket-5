@@ -230,15 +230,24 @@ static void helper(void)
 	for (int how = 0; how < 3; how++) {
 		static const char *const WHAT[] = { "portkeys exits: low", "portkeys is killed (KILL): low",
 			                            "a TERM for everyone, portkeys and the helper: low" };
+		int seen[2];
+		char c;
+
+		/* It exits when the line was seen high, however slow the computer:
+		 * after a fixed time the line could be low again before the look */
+		if (pipe(seen)) { ck(0, "a pipe"); return; }
 		if ((kid = fork()) == 0) {
+			close(seen[1]);
 			pkmotor_init(&m, &LINE);
 			setpgid(0, 0);
 			start(&m);
-			if (how == 0) { nap(150); _exit(0); }
+			if (how == 0) { while (read(seen[0], &c, 1) < 0 && errno == EINTR) ; _exit(0); }
 			for (;;) nap(1000);
 		}
+		close(seen[0]);
 		setpgid(kid, kid);
 		ck(comes('1'), "high while it lives");
+		close(seen[1]);
 		if (how == 1) kill(kid, SIGKILL);
 		if (how == 2) kill(-kid, SIGTERM);
 		while (waitpid(kid, &st, 0) < 0 && errno == EINTR) ;
