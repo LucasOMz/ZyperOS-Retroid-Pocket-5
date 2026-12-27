@@ -219,14 +219,28 @@ fi
 a=0
 if [ -e "$TARGET/lib/ld-linux-armhf.so.3" ]; then
 	[ -f "$LIST32" ] || { echo "ports-libs: no list $LIST32" >&2; exit 2; }
+	# A system whose GPU driver exists as 64-bit only has no Mesa in its
+	# 32-bit libraries: its libEGL.so.1 and libGLESv2.so.2 are gl32's
+	# (libgl32.so, configs/lib32gl_defconfig), and Mesa's other files are not
+	# asked of it. What it must have in their place is the 64-bit server that
+	# library starts: without it every 32-bit port has no graphics.
+	gl32=
+	[ ! -e "$TARGET/usr/lib32/libgl32.so" ] || gl32=1
 	while read -r so pkg opt who; do
 		case $so in '' | '#'*) continue ;; esac
+		if [ -n "$gl32" ] && [ "$pkg" = mesa3d-px2 ]; then
+			case $so in libEGL.so.1 | libGLESv2.so.2) ;; *) continue ;; esac
+		fi
 		a=$((a + 1))
 		if [ ! -e "$TARGET/usr/lib32/$so" ]; then
 			echo "ports-libs: the 32-bit $so is not in the image's /usr/lib32 ($pkg, $opt in lib32_defconfig): $who" >&2
 			missing=$((missing + 1))
 		fi
 	done < "$LIST32"
+	if [ -n "$gl32" ] && [ ! -x "$TARGET/usr/libexec/gl32-server" ]; then
+		echo "ports-libs: the image has the 32-bit gl32 library and no /usr/libexec/gl32-server (gl32, BR2_PACKAGE_GL32_SERVER): its 32-bit ports have no graphics" >&2
+		missing=$((missing + 1))
+	fi
 	if [ "$a" -eq 0 ]; then
 		echo "ports-libs: $LIST32 lists no library" >&2
 		exit 2

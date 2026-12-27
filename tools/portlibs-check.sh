@@ -1054,6 +1054,10 @@ echo "the 32-bit ARM libraries:"
 L32=$P/board/zyperos/ports-libs-armhf.txt
 C32=$P/configs/lib32_defconfig
 F32=zyperos/ports-lib32.config
+# The same libraries where the GPU driver exists as 64-bit only (the TrimUI
+# handhelds): built without Mesa, with ZyperOS's gl32 for OpenGL ES
+C32G=$P/configs/lib32gl_defconfig
+F32G=zyperos/ports-lib32gl.config
 [ -f "$L32" ] || fail "no $L32"
 [ -f "$C32" ] || fail "no $C32"
 n32=0
@@ -1062,26 +1066,107 @@ while read -r so pkg opt who; do
 	n32=$((n32 + 1))
 	[ -n "$who" ] || fail "$L32: $so says no one who loads it"
 	[ "$opt" = - ] || grep -q "^$opt=y" "$C32" || fail "$so: $opt is not set in $C32 ($pkg): $who"
+	[ "$opt" = - ] || [ "$pkg" = mesa3d-px2 ] || grep -q "^$opt=y" "$C32G" || fail "$so: $opt is not set in $C32G ($pkg): $who"
 done < "$L32"
+[ -f "$C32G" ] || fail "no $C32G"
+grep -qx 'BR2_PACKAGE_GL32_CLIENT=y' "$C32G" && ! grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$C32G" &&
+	ok "configs/lib32gl_defconfig: the same libraries, gl32 in the place of Mesa" ||
+	fail "$C32G must set BR2_PACKAGE_GL32_CLIENT and not BR2_PACKAGE_MESA3D_PX2"
+# Buildroot builds gl32 by the option of its own name alone: each side selects it
+[ "$(grep -c '^	select BR2_PACKAGE_GL32$' "$P/package/gl32/Config.in")" = 2 ] ||
+	fail "package/gl32/Config.in: a side does not select BR2_PACKAGE_GL32, so gl32 is not built"
+grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32G" && grep -qx 'BR2_PACKAGE_LIB32_GL32=y' "$P/board/$F32G" ||
+	fail "$F32G does not set BR2_PACKAGE_LIB32 and BR2_PACKAGE_LIB32_GL32"
+# The root of an image with them stops before its slot is full: the limit is
+# a decision (460 MiB of the 512 MiB, genimage's unit), and a change of it
+# shows here. The script's own lines are run: a root of 460 MiB passes, one of 461 stops
+SLOTS=$P/board/zyperos/post-image-slots.sh
+mkdir -p "$D"
+sed -n '/^GL32_ROOT_MIB=/,/^fi$/p' "$SLOTS" > "$D/root-stop.sh"
+echo 'BR2_PACKAGE_LIB32_GL32=y' > "$D/root-stop.config"
+root_stop() { # MIB: the lines' exit status and words for a root that big
+	BR2_CONFIG="$D/root-stop.config" TARGET_DIR="$D/no-target" SLOT=512M ROOT_BYTES=$(($1 * 1048576)) \
+		sh -eu "$D/root-stop.sh" 2>&1
+}
+if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$D/root-stop.out" &&
+	grep -q '461 MiB .*over the 460 MiB' "$D/root-stop.out"; then
+	ok "an image with gl32's 32-bit libraries: a root of 460 MiB passes, one of 461 stops before the image is made"
+else
+	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
+fi
+grep -q "lib32_flavor=lib32gl" plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
+	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32" || fail "$F32 does not set BR2_PACKAGE_LIB32"
+# The kernel a build's glibc is made for: its headers' version, as 4009 or
+# 6019. On an older kernel its 32-bit clock and file calls fail, with no
+# fallback (glibc's --enable-kernel)
+glibc_kernel() {
+	v=$(sed -n 's/^BR2_KERNEL_HEADERS_\([0-9]*\)_\([0-9]*\)=y$/\1.\2/p; s/^BR2_DEFAULT_KERNEL_VERSION="\([0-9.]*\)"$/\1/p' "$1" | head -n 1)
+	[ -n "$v" ] || { echo 0; return; }
+	echo "$v" | awk -F. '{ print $1 * 1000 + $2 }'
+}
+# headers_row LIST DEFCONFIG: the 32-bit kernel headers in a board's package list
+# are the ones its 32-bit build has. release.sh holds the list to the build,
+# but only at the end of it
+headers_row() {
+	row=$(sed -n 's/^| linux-headers (32-bit) | \([0-9]*\.[0-9]*\)[0-9.]* |.*\/v\([0-9]*\)\.x |$/\1 \2/p' "$1")
+	v=$(glibc_kernel "$2")
+	[ "$row" = "$((v / 1000)).$((v % 1000)) $((v / 1000))" ] && return 0
+	echo "$1 has the 32-bit kernel headers as '${row:-none}' (version, folder), and $2 builds $((v / 1000)).$((v % 1000))"
+	return 1
+}
 for flavor in "$P"/board/*/*.flavor; do
 	frags=$(sed -n 's/^FRAGMENTS=//p' "$flavor")
 	dev=$(sed -n 's/^DEVICE=//p' "$flavor")
 	defc=$(sed -n 's/^DEFCONFIG=//p' "$flavor")
 	[ -n "$dev" ] || continue
 	case " $frags " in *" $F32 "*) has=1 ;; *) has= ;; esac
+	case " $frags " in *" $F32G "*) hasg=1 ;; *) hasg= ;; esac
+	# The release looks for the 32-bit loader by this name, and PortMaster
+	# offers no 32-bit port where it is missing
+	if [ -n "$has$hasg" ]; then
+		sed -n 's/^IMAGE_NEEDS=//p' "$flavor" | tr ' ' '\n' | grep -qx 'lib/ld-linux-armhf.so.3' ||
+			fail "$dev's flavor ($flavor) takes the 32-bit libraries, and its IMAGE_NEEDS lacks lib/ld-linux-armhf.so.3"
+	fi
+	# ...and there, gl32's two sides: without the server a port starts and
+	# draws nothing
+	if [ -n "$hasg" ]; then
+		for f in usr/lib32/libgl32.so usr/libexec/gl32-server; do
+			sed -n 's/^IMAGE_NEEDS=//p' "$flavor" | tr ' ' '\n' | grep -qx "$f" ||
+				fail "$dev's flavor ($flavor) takes gl32, and its IMAGE_NEEDS lacks $f"
+		done
+	fi
+	if [ -n "$has$hasg" ]; then
+		[ -n "$hasg" ] && world=$C32G || world=$C32
+		w=$(glibc_kernel "$world")
+		k=$(glibc_kernel "$P/configs/$defc")
+		[ "$w" -gt 0 ] && [ "$k" -gt 0 ] && [ "$w" -le "$k" ] ||
+			fail "$dev: $world's kernel headers ($w) are newer than its own system's ($k, $defc): its 32-bit programs could not read the clock"
+		out=$(headers_row "${flavor%/*}/third-party-packages.md" "$world") || fail "$dev: $out"
+	fi
 	if ! grep -Eq '^HAS_PORTS=1([[:space:]]|$)' "sd/$dev/device.sh" 2>/dev/null; then
-		[ -z "$has" ] && ok "$dev runs no ports (sd/$dev/device.sh): none" ||
-			fail "$dev's flavor ($flavor) takes $F32, but it runs no ports (sd/$dev/device.sh)"
+		[ -z "$has$hasg" ] && ok "$dev runs no ports (sd/$dev/device.sh): none" ||
+			fail "$dev's flavor ($flavor) takes the 32-bit libraries, but it runs no ports (sd/$dev/device.sh)"
 	elif grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$P/configs/$defc"; then
-		[ -n "$has" ] && ok "$dev (Mesa's Panfrost, an RK3326): the 32-bit libraries" ||
-			fail "$dev's flavor ($flavor) has no $F32: its 32-bit ports find no loader"
+		[ -n "$has" ] && [ -z "$hasg" ] && ok "$dev (Mesa's Panfrost, an RK3326): the 32-bit libraries" ||
+			fail "$dev's flavor ($flavor) must take $F32 and not $F32G: its 32-bit ports draw with Mesa"
 	else
-		[ -z "$has" ] && ok "$dev (no 32-bit build of its GPU driver): none" ||
-			fail "$dev's flavor ($flavor) takes $F32, but no 32-bit build of its GPU driver exists"
+		[ -n "$hasg" ] && [ -z "$has" ] && ok "$dev (no 32-bit build of its GPU driver): the 32-bit libraries with gl32" ||
+			fail "$dev's flavor ($flavor) must take $F32G and not $F32: no 32-bit build of its GPU driver exists, so its 32-bit ports find no loader and no OpenGL ES"
 	fi
 done
+# The Brick's list with the RK3326 handhelds' 32-bit headers: named
+sed 's#^| linux-headers (32-bit) | .*#| linux-headers (32-bit) | 6.19.14 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v6.x |#' \
+	"$P/board/brick/third-party-packages.md" > "$D.headers"
+if out=$(headers_row "$D.headers" "$C32G"); then
+	fail "a package list with other 32-bit kernel headers than the build's passes"
+else
+	case $out in
+	*"'6.19 6'"*"builds 4.9") ok "a package list with other 32-bit kernel headers than the build's: fails and names both" ;;
+	*) fail "a package list with other 32-bit kernel headers: $out" ;;
+	esac
+fi
 # And plastron's release check: a root with the armhf loader and every one
 # of them in /usr/lib32 passes and counts them; one gone fails and names
 # it; a root without the loader is not asked for them
@@ -1133,6 +1218,40 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 else
 	fail "the 32-bit SDL2 gone: exit $s, $out"
 fi
+# The same for a system with gl32: Mesa's other files are not asked of it,
+# its two names and the 64-bit server are
+rm -rf "$D/gl32"
+cp -R "$D/armhf" "$D/gl32"
+: > "$D/gl32/usr/lib32/libSDL2-2.0.so.0"
+: > "$D/gl32/usr/lib32/libgl32.so"
+rm -rf "$D/gl32/usr/lib32/gbm" "$D/gl32/usr/lib32/libgbm.so.1" "$D/gl32/usr/lib32/libGLESv1_CM.so.1"
+mkdir -p "$D/gl32/usr/libexec"
+printf '#!/bin/sh\n' > "$D/gl32/usr/libexec/gl32-server"
+chmod 755 "$D/gl32/usr/libexec/gl32-server"
+if out=$(sh "$LIBS" "$D/gl32" 2>&1) && printf '%s\n' "$out" | grep -q "32-bit libraries"; then
+	ok "a root with gl32 in the place of Mesa, and its server: passes"
+else
+	fail "a root with gl32 in the place of Mesa: $out"
+fi
+rm -f "$D/gl32/usr/libexec/gl32-server"
+out=$(sh "$LIBS" "$D/gl32" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "no /usr/libexec/gl32-server"; then
+	ok "gl32's library without its 64-bit server: fails and says so"
+else
+	fail "gl32's library without its 64-bit server: exit $s, $out"
+fi
+# A TrimUI image whose 32-bit world came without gl32: the loader and the
+# libraries, and no OpenGL ES at all
+rm -f "$D/gl32/usr/lib32/libgl32.so" "$D/gl32/usr/lib32/libEGL.so.1" "$D/gl32/usr/lib32/libGLESv2.so.2"
+out=$(sh "$LIBS" "$D/gl32" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "the 32-bit libEGL.so.1 is not in the image"; then
+	ok "the 32-bit libraries with neither Mesa nor gl32: fails on libEGL.so.1"
+else
+	fail "the 32-bit libraries with neither Mesa nor gl32: exit $s, $out"
+fi
+rm -rf "$D/gl32"
 # And every other name of the list, one at a time: the release's check must
 # miss none of them, also not one that no other library on the list loads
 # (1.1.2's list had 29 names; an image could lose libcurl.so.4 or
@@ -1153,7 +1272,7 @@ for so in libcurl.so.4 libglib-2.0.so.0 libmpg123.so.0 libudev.so.1 libnss_dns.s
 done
 rm -f "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
 if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'; then
-	ok "a root without the armhf loader (the A133 and A523 handhelds'): not asked for them"
+	ok "a root without the armhf loader (a handheld that runs no ports): not asked for them"
 else
 	fail "a root without the armhf loader: $out"
 fi
