@@ -140,10 +140,11 @@ static void ins(kb_state *k, char c, int cap)
 
 static void del_left(kb_state *k)
 {
-	if (k->cur <= 0) return;
-	memmove(k->buf + k->cur - 1, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
-	k->cur--;
-	k->len--;
+	const int to = kb_left(k->buf, k->cur);
+
+	memmove(k->buf + to, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
+	k->len -= k->cur - to;
+	k->cur = to;
 }
 
 /* What an action does, from its key or from its button: one path for both,
@@ -1238,11 +1239,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 		 * press at a time is the thing this exists to avoid. */
 		if (in_repeat(in, IN_L1)) {
 			kb_heard(in, IN_L1, k.cur > 0);
-			if (k.cur > 0) k.cur--;
+			k.cur = kb_left(k.buf, k.cur);
 		}
 		if (in_repeat(in, IN_R1)) {
 			kb_heard(in, IN_R1, k.cur < k.len);
-			if (k.cur < k.len) k.cur++;
+			k.cur = kb_right(k.buf, k.cur);
 		}
 
 		/* A types the key it is on, and on an action key does what that

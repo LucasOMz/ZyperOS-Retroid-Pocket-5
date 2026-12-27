@@ -942,9 +942,11 @@ def recording(h):
 def added_motor(h):
     """Whether the installer asks on its Board step for a motor its owner
     added (`motor` in the installers' data): on its image's boards that name
-    no handheld of their own (installer/src-tauri/src/r36s.rs, motor_fits)"""
+    no handheld of their own and are no clone's (installer/src-tauri/src/r36s.rs,
+    motor_fits)"""
     boards = json.loads(INSTALLER_DATA.read_text()).get(h.image_id, {})
-    return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ())
+    clone = any(b.get("clone") and b["name"] == h.v("name") for b in boards.get("boards", ()))
+    return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ()) and not clone
 
 
 def rumble(h):
@@ -1728,7 +1730,10 @@ PLUMBING = {
     "brick-kmods": "the A133 images' kernel modules (the pad, the GPU, the Wi-Fi driver)",
     "brick-rootswitch": "the A133 images' first program, which finds the root",
     "brick-tools": "the A133 images' backlight and boot-time tools",
+    "crusty-mesa": "what PortMaster's Westonpack runtime draws with Mesa through",
     "diatom": "Diatom, on every image",
+    "ffmpeg4-compat": "libraries PortMaster's ports load",
+    "flac-compat": "a library PortMaster's ports load",
     "jackswitch": "the headphones' switch on the RK817 boards' sound",
     "libgomp": "a library PortMaster's ports load",
     "libpulse": "libraries PortMaster's ports load",
@@ -1736,6 +1741,7 @@ PLUMBING = {
     "libxml2-compat": "a library PortMaster's ports load",
     "mali-g57": "the Smart Pro S's GPU libraries",
     "mesa3d-px2": "the Rockchip images' GPU driver",
+    "opusfile-compat": "a library PortMaster's ports load",
     "powerkey": "the power key",
     "pvr-ge8300": "the A133 images' GPU libraries",
     "px2sim": "the QEMU image's stand-in hardware",
