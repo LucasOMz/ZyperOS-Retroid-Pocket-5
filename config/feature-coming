@@ -30,8 +30,6 @@
 
 # ---- Connections
 
-+ Private Network with Tailscale | Connections | branch/mesh-tailscale board/246 | src/meshsvc_tailscale.c
-
 + An iPhone's internet over USB | Connections | branch/iphone-internet | src/phonelink.h:phonelink_says_ready
 rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pairs with an iPhone // BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone
 
@@ -66,10 +64,6 @@ smartpros rg35xxsp | unbuilt | the recorder is not in its image yet, and nobody 
 pixel2 | tried | the whole screen was recorded on one, and a heavy game still lost about 1 picture in 10 | board/343
 
 + Clock screensaver | Display | branch/clock-scenes board/57 board/403 | src/clock_saver.c
-
-+ PSP on Vulkan, with OpenGL ES to fall back on | Display | pull/1091 board/140 board/95 | diatom/src/vkhw.c
-brick brickpro smartpro smartpros rg35xxsp | unbuilt | it draws PSP with OpenGL ES, as before
-pixel2 r36s | tried | PSP's menu opened 12 times on one | pull/1091
 
 + Russian language | Display | pull/1209 pull/1066 board/235 | design/fonts/ru-menu.ttf
 

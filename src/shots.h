@@ -125,6 +125,8 @@ extern const char *shot_devtools;
 extern const char *shot_report;
 /* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
+/* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
+extern const char *shot_whatsnew;
 extern int shot_language;
 extern int shot_music_page;
 extern bool shot_wifi_page;

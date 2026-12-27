@@ -292,6 +292,14 @@ LAYOUT = [
     ("page-line-gap",   48,  "between the line's marks and words"),
     ("page-line-gap-tight", 24, "...where they are wider than the page"),
     ("foot-y",          720, "every screen's keys: the last row's middle, 32 from the screen's foot to the glyph's (one foot since 1.0.6; pages had 704, Cover and Video 724)"),
+    # the empty home waiting for a second card (src/emptyhome.h, DESIGN.md
+    # 11.19); its bar is the loading picture's (load-bar-w). All lower by half
+    # of what a taller canvas has more
+    ("empty-wait-zyper-y", 300, "Zyper's middle"),
+    ("empty-wait-zyper-h", 168, "...his height"),
+    ("empty-wait-mid",     450, "the line under him, where Storage's page of a card with nothing to measure has its"),
+    ("empty-wait-bar-y",   506, "the bar's top: under the line, over the ones after it"),
+    ("empty-wait-sub-mid", 552, "the first line after the bar"),
     # a game's loading picture (src/loadstate.c, DESIGN.md 11.73), on the 4:3
     # column centered on the canvas: the lab's zoom option at its end
     ("load-box-w",      384, "a start's cover: the shelf's focused box it is fitted into"),
@@ -417,6 +425,14 @@ LAYOUT = [
     ("preview-col-min", 200, "...narrower where the list's choices run long, to this"),
     ("preview-gap",     32,  "the column to the list's rows"),
     ("preview-note-gap", 16, "the small screen's foot to its note's first line"),
+    # What's New's picture and words under its rows (src/whatsnew.c, DESIGN.md 11.94)
+    ("news-rule-gap",   24,  "the list's foot to the rule under it, clear of its more mark"),
+    ("news-rule-h",     2,   "that rule"),
+    ("news-art-w",      176, "the picture's column, at the rows' left"),
+    ("news-art-gap",    32,  "the picture's column to the words"),
+    ("news-mark",       112, "Zyper's head as a picture"),
+    ("news-cell",       6,   "a cell of an icon as a picture, 20 by 20 of them"),
+    ("news-text-min",   600, "the least the words have, so the longest language keeps to three lines"),
     # MP4's Player Looks (src/nowplaying_looks.c, DESIGN.md 11.64): every
     # edge on the grid, so whole pixels on the Pixel 2 as on the Brick
     ("look-bar-w",      16,  "a bar: 10 whole pixels on the Pixel 2"),
@@ -520,9 +536,9 @@ MOTION = [
     ("slide-end",   900,  "-",     "...and still at its far end before it slides back"),
     ("letter-hold", 700,  "-",     "a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out"),
     ("sheen",       480,  "turn",  "one light crossing a game's card with no art, once, as the cover row stops on it"),
-    ("sweep",       1200, "turn",  "a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back"),
+    ("sweep",       1200, "turn",  "a bar whose end is not known (the card's check at the start with no estimate, a second card read or checked before the home has a game, 11.19): a quarter of it in accent-ink crossing the track, then back"),
     ("sharpen",     200,  "fade",  "a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it"),
-    ("hold-load",   500,  "-",     "a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it"),
+    ("hold-load",   500,  "-",     "a game's start or resume still loading this long after it was asked for, before its loading picture comes (DESIGN.md 11.73): a start or a resume that is done by then never shows it; and the empty home's bar while a second card is read (11.19)"),
     ("load-in",     200,  "fade",  "...and the loading picture coming in over what the panel showed"),
     ("hold-scan",   1000, "-",     "how long a card read again after a start was to go on before Zyper's pop-up said the library is updating; unused since DESIGN.md 11.79 shows nothing while a start's read goes on (a read the player asked for shows at once)"),
     ("rest-read",   600,  "-",     "both sticks let go and still this long before the stick calibration reads their middle (DESIGN.md 11.74), a ring filling round its circle"),
