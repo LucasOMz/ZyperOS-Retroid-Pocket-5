@@ -12,6 +12,6 @@ check-silentfilm:
 	mkdir -p build-native && \
 	ffmpeg -v error -y -f lavfi -i testsrc=d=20:s=64x48:r=10 -c:v mpeg4 -g 20 build-native/silentfilm.mp4 && \
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -Isrc \
-	      `pkg-config --cflags $(SILENT_LIBS)` -o build-native/silentfilm-check tools/silentfilm-check.c \
+	      `pkg-config --cflags $(SILENT_LIBS)` -o build-native/silentfilm-check tools/silentfilm-check.c src/mp4d/far.c \
 	      `pkg-config --libs $(SILENT_LIBS)` -lm && \
 	./build-native/silentfilm-check build-native/silentfilm.mp4

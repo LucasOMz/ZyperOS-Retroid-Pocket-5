@@ -778,7 +778,7 @@ build-native/zyrec-check: tools/zyrec-check.c src/recproto.h src/capshare.h buil
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags $(ZYREC_PKGS)) -o $@ \
 	      tools/zyrec-check.c src/zyrec/core.c src/vidstill.c \
-	      $$(pkg-config --exists libavfilter && echo -DZYREC_PLAYER src/mp4d/dec.c $$(pkg-config --cflags --libs libavfilter)) \
+	      $$(pkg-config --exists libavfilter && echo -DZYREC_PLAYER src/mp4d/dec.c src/mp4d/far.c $$(pkg-config --cflags --libs libavfilter)) \
 	      $$(pkg-config --libs $(ZYREC_PKGS)) -lm
 
 # A recording of the whole system as the launcher starts, finds and ends it

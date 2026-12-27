@@ -255,10 +255,11 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
               and all(w.step('right', 'Album Lisbon 2026', photo(k)) for k in (1, 2, 3)) and w.step('a', 'Album Viewer', photo(3)), "the server's video in the viewer")
         # The strip shows more of the server's than are kept at once (album_imm_item)
         def foot(word):
-            # Again, for the page still drawn under it as it opens, with a foot of its own
+            # Again, for the page still drawn under it as it opens, with a foot of its own;
+            # and not for long: the screen dims, and the next press only wakes it
             for _ in range(5):
                 w.afresh()
-                if waits(lambda: word in w.drawn_afresh()) and not {'Zoom', 'Hide Bars'} & set(w.drawn_afresh()):
+                if dw.until(lambda: word in w.drawn_afresh(), 3) and not {'Zoom', 'Hide Bars'} & set(w.drawn_afresh()):
                     return True
             return False
         check(foot('Play'), f"its foot has Play, and none of a photo's words: {w.drawn_afresh()}")
