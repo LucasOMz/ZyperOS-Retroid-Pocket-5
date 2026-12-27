@@ -1,0 +1,266 @@
+YabaSanshiro: the emulation and the drawing of one frame on two threads.
+
+The core did both on the frontend's thread: the two SH-2s with all that hangs
+on their clock, then the drawing of what they wrote. That one thread was full
+on an RK3326 while two of its four cores had little to do. The source has a
+switch for this, YAB_ASYNC_RENDERING, but its drawing thread makes its own
+OpenGL context, which a libretro core does not have. So here the frontend's
+thread, which has the context, serves the drawing, and one frame's emulation
+runs beside it on a thread of its own. At a frame's end both rest: a state is
+saved or loaded, and a game closed, with nothing half done. A game that reads
+the VDP1's frame buffer back asks the drawing thread for it.
+
+diff -ruN a/yabause/src/libretro/libretro.c b/yabause/src/libretro/libretro.c
+--- a/yabause/src/libretro/libretro.c	2026-12-26 23:55:57
++++ b/yabause/src/libretro/libretro.c	2026-12-27 00:08:55
+@@ -208,6 +208,50 @@
+       return input_state_cb(port, device, index, id);
+ }
+ 
++#if defined(YAB_ASYNC_RENDERING)
++/* ZyperOS (yabasanshiro-two-threads.patch): the emulation, the two SH-2s and
++ * what hangs on their clock, on a thread of its own, one frame for each
++ * retro_run. The drawing stays on the frontend's thread, whose GL context it
++ * needs, and runs beside it (vdp2.cpp, VdpServeFrame). It was one thread for
++ * both, full at 95% on an RK3326 while two of the four cores had little to do. */
++static YabEventQueue *emu_go = NULL;
++static int emu_running = 0;
++
++static void * EmuProc(void *arg)
++{
++   (void)arg;
++   while (YabWaitEventQueue(emu_go) == 1)
++   {
++      YabauseExec();
++      VdpFrameEnd();
++   }
++   return NULL;
++}
++
++static void emu_frame(void)
++{
++   if (!emu_running)
++   {
++      if (emu_go == NULL)
++         emu_go = YabThreadCreateQueue(2);
++      if (YabThreadStart(YAB_THREAD_VDP, EmuProc, NULL) < 0)
++         return;
++      emu_running = 1;
++   }
++   YabAddEventQueue(emu_go, 1);
++   VdpServeFrame();
++}
++
++static void emu_stop(void)
++{
++   if (!emu_running)
++      return;
++   YabAddEventQueue(emu_go, 0);
++   YabThreadWait(YAB_THREAD_VDP);
++   emu_running = 0;
++}
++#endif
++
+ static int PERLIBRETROHandleEvents(void)
+ {
+    unsigned i = 0;
+@@ -319,8 +363,12 @@
+          }
+    }
+ 
++#if defined(YAB_ASYNC_RENDERING)
++   emu_frame();
++#else
+    if ( YabauseExec() != 0 )
+       return -1;
++#endif
+    return 0;
+ }
+ 
+@@ -1311,6 +1359,9 @@
+ 
+ void retro_unload_game(void)
+ {
++#if defined(YAB_ASYNC_RENDERING)
++   emu_stop();
++#endif
+    if (!renderer_running)
+       VIDCore->Init();
+    YabauseDeInit();
+diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
+--- a/yabause/src/vdp2.cpp
++++ b/yabause/src/vdp2.cpp
+@@ -90,6 +90,10 @@
+ YabEventQueue * vout_rcv_evqueue = NULL;
+ static u64 syncticks = 0;       // CPU time sync for real time.
+ static int vdp_proc_running = 0;
++#if defined(YAB_ASYNC_RENDERING) && defined(__LIBRETRO__)
++static YabEventQueue * read_rcv_evqueue = NULL;
++extern "C" { int vdp_serves_read = 0; }
++#endif
+ YabMutex * vrammutex = NULL;
+ int g_frame_count = 0;
+ 
+@@ -338,7 +342,14 @@
+    if (vdp1_rcv_evqueue==NULL) vdp1_rcv_evqueue = YabThreadCreateQueue(8);
+    if (vout_rcv_evqueue==NULL) vout_rcv_evqueue = YabThreadCreateQueue(2);
+    yabsys.wait_line_count = -1;
++#if defined(__LIBRETRO__)
++   /* ZyperOS (yabasanshiro-two-threads.patch): no thread of its own draws,
++    * the frontend's does (VdpServeFrame) */
++   if (evqueue==NULL) evqueue = YabThreadCreateQueue(32);
++   if (read_rcv_evqueue==NULL) read_rcv_evqueue = YabThreadCreateQueue(2);
++   vdp_proc_running = 1;
+ #endif
++#endif
+ 
+    vrammutex = YabThreadCreateMutex();
+ 
+@@ -357,6 +368,9 @@
+ 
+ void Vdp2DeInit(void) {
+ #if defined(YAB_ASYNC_RENDERING)
++#if defined(__LIBRETRO__)
++   vdp_proc_running = 0; /* the frontend's thread drew: nothing to join */
++#endif
+    if (vdp_proc_running == 1) {
+    	YabAddEventQueue(evqueue,VDPEV_FINSH);
+    	//vdp_proc_running = 0;
+@@ -486,6 +500,60 @@
+ 
+ 
+ ///////////////////////////////////////////////////////////////////////////////
++#if defined(YAB_ASYNC_RENDERING) && defined(__LIBRETRO__)
++/* ZyperOS (yabasanshiro-two-threads.patch): one frame's drawing, on the
++ * frontend's thread, which has the GL context, while the emulation runs the
++ * same frame on its own (libretro.c, EmuProc). VBlank IN waits for the
++ * drawing (Vdp2VBlankIN), so nothing is left in the queue at a frame's end,
++ * and a state is saved or loaded between two frames with both at rest. */
++static struct { u32 type; u32 addr; void * out; } read_call;
++
++extern "C" void VdpServeFrame( void ){
++  for (;;) {
++    switch (YabWaitEventQueue(evqueue)) {
++    case VDPEV_VBLANK_IN:
++      vdp2VBlankIN();
++      break;
++    case VDPEV_VBLANK_OUT:
++      vdp2VBlankOUT();
++      break;
++    case VDPEV_DIRECT_DRAW:
++      Vdp1Draw();
++      VIDCore->Vdp1DrawEnd();
++      Vdp1External.frame_change_plot = 0;
++      if (YaGetQueueSize(vdp1_rcv_evqueue) < 4) YabAddEventQueue(vdp1_rcv_evqueue, 0);
++      break;
++    case VDPEV_READ_FRAMEBUFFER:
++      vdp_serves_read = 1;
++      VIDCore->Vdp1ReadFrameBuffer(read_call.type, read_call.addr, read_call.out);
++      vdp_serves_read = 0;
++      YabAddEventQueue(read_rcv_evqueue, 0);
++      break;
++    case VDPEV_FRAME_END:
++      return;
++    }
++  }
++}
++
++extern "C" void VdpFrameEnd( void ){
++  YabAddEventQueue(evqueue, VDPEV_FRAME_END);
++}
++
++/* The emulated program reads the VDP1's frame buffer and it is not in the
++ * CPU's memory yet: the frontend's thread fetches it, after what is queued.
++ * Called with the VRAM lock held, which the drawing takes. */
++extern "C" void VdpReadFrameBufferServed( u32 type, u32 addr, void * out ){
++  read_call.type = type;
++  read_call.addr = addr;
++  read_call.out = out;
++  VdpUnLockVram();
++  YabAddEventQueue(evqueue, VDPEV_READ_FRAMEBUFFER);
++  YabWaitEventQueue(read_rcv_evqueue);
++  VdpLockVram();
++}
++#endif
++
++///////////////////////////////////////////////////////////////////////////////
+ extern "C" void * VdpProc( void *arg ){
+ 
+   int evcode;
+@@ -1196,7 +1264,9 @@
+   }
+ 
+ #if defined(YAB_ASYNC_RENDERING)
+-  if (isrender){
++  /* never a full queue: a frame whose end of drawing nobody waits for leaves
++   * its event there, and the frontend's thread would wait for room for good */
++  if (isrender && YaGetQueueSize(vdp1_rcv_evqueue) < 4){
+     YabAddEventQueue(vdp1_rcv_evqueue, 0);
+   }
+ #else
+@@ -2434,14 +2504,14 @@
+ 
+ 
+ void VdpResume( void ){
+-#if defined(YAB_ASYNC_RENDERING)
++#if defined(YAB_ASYNC_RENDERING) && !defined(__LIBRETRO__)
+ 	YabAddEventQueue(evqueue,VDPEV_MAKECURRENT);
+   YabWaitEventQueue(command_);
+ #endif
+ }
+ 
+ void VdpRevoke( void ){
+-#if defined(YAB_ASYNC_RENDERING)
++#if defined(YAB_ASYNC_RENDERING) && !defined(__LIBRETRO__)
+ 	YabAddEventQueue(evqueue,VDPEV_REVOKE);
+   YabWaitEventQueue(command_);
+ #endif
+diff -ruN a/yabause/src/vdp2.h b/yabause/src/vdp2.h
+--- a/yabause/src/vdp2.h
++++ b/yabause/src/vdp2.h
+@@ -458,6 +458,13 @@
+ #define VDPEV_MAKECURRENT 0x300
+ #define VDPEV_REVOKE 0x400
+ #define VDPEV_FINSH 0xFF00
++/* ZyperOS (yabasanshiro-two-threads.patch) */
++#define VDPEV_READ_FRAMEBUFFER 0x500
++#define VDPEV_FRAME_END 0x600
++void VdpServeFrame( void );
++void VdpFrameEnd( void );
++void VdpReadFrameBufferServed( u32 type, u32 addr, void * out );
++extern int vdp_serves_read;
+ 
+ extern YabEventQueue * evqueue;
+ 
+diff -ruN a/yabause/src/ygles.c b/yabause/src/ygles.c
+--- a/yabause/src/ygles.c
++++ b/yabause/src/ygles.c
+@@ -981,6 +981,14 @@
+   }
+ 
+ 
++#if defined(YAB_ASYNC_RENDERING) && defined(__LIBRETRO__)
++  /* ZyperOS (yabasanshiro-two-threads.patch): no GL on the emulation's thread */
++  if (_Ygl->smallfbo == 0 && !vdp_serves_read) {
++      VdpReadFrameBufferServed(type, addr, out);
++      return;
++  }
++#endif
++
+   if (_Ygl->smallfbo == 0) {
+       GLuint error;
+       YabThreadLock(_Ygl->mutex);
+@@ -1034,6 +1042,13 @@
+   while (_Ygl->vpd1_running){ YabThreadYield(); }
+ 
+   YabThreadLock(_Ygl->mutex);
++#if defined(YAB_ASYNC_RENDERING) && defined(__LIBRETRO__)
++  if (_Ygl->pFrameBuffer == NULL && !vdp_serves_read) {
++    YabThreadUnLock(_Ygl->mutex);
++    VdpReadFrameBufferServed(type, addr, out);
++    return;
++  }
++#endif
+   if (_Ygl->pFrameBuffer == NULL){
+     FrameProfileAdd("ReadFrameBuffer start");
+     FRAMELOG("READ FRAME");

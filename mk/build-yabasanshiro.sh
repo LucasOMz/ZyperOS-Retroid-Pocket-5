@@ -85,6 +85,12 @@ grep -q "CloseCHD();" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
 patch -d "$SRC/yabause-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-chd-tracks.patch"
 grep -q "(num_tracks + 1) \* sizeof(track_info_struct)" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
   || { echo "!! yabasanshiro-chd-tracks.patch did not apply" >&2; exit 1; }
+# And mk/patches/yabasanshiro-two-threads.patch (1.1.3): the emulation and the
+# drawing of a frame on two threads, with -DYAB_ASYNC_RENDERING below (the
+# patch's preamble says how). After the other five: it changes what they left.
+patch -d "$SRC/yabause-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-two-threads.patch"
+grep -q "VdpServeFrame();" "$SRC/yabause-$PIN/yabause/src/libretro/libretro.c" \
+  || { echo "!! yabasanshiro-two-threads.patch did not apply" >&2; exit 1; }
 
 # The source goes in read-only and is built in a copy inside the container,
 # and only the core comes out, to $SRC/out. Built where it was mounted, the
@@ -117,7 +123,7 @@ set -e
 cp -a /src /build
 cd /build/yabause/src/libretro
 sed -i "s/-O[23]/-Ofast -ffast-math/" Makefile
-export CFLAGS="-flto -fipa-pta -mno-outline-atomics"
+export CFLAGS="-flto -fipa-pta -mno-outline-atomics -DYAB_ASYNC_RENDERING"
 export CXXFLAGS="$CFLAGS" LDFLAGS="-flto -fipa-pta"
 make -j6 platform=arm64_cortex_a53_gles3 "GIT_VERSION=\" $VER\"" > build.log 2>&1 || { tail -30 build.log >&2; exit 1; }
 so=yabasanshiro_libretro.so
