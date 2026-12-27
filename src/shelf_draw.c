@@ -152,6 +152,22 @@ static bool start_before_died(void)
 	return lastboot_read(LASTBOOT_RUN, &lb) && strchr("WPTX", lb.reason) && lb.kernel_time >= 0.0 && lb.kernel_time < 10.0;
 }
 
+/* Ten seconds in, the system hears that this start has its launcher, with or
+ * without a game: an image with the quick loader (plastron's package/quickload)
+ * then lets the next start take the short way. A start that goes straight into
+ * a game and ends in it counts too, so a game's tick asks as well
+ * (on_game_tick). Any other image has no such program */
+void quickload_tick(void)
+{
+	static bool done;
+	static char prog[] = "/usr/lib/zyperos/quickload", word[] = "begin";
+	char *argv[] = { prog, word, NULL };
+
+	if (done || plat_now_ms() - t_boot0 < 10000 || !start_scripts_have()) return;
+	done = true;
+	if (access(prog, X_OK) == 0) plat_spawn_detached(argv, NULL, "/");
+}
+
 static void tick_update_trial(void)
 {
 	static bool done, word;
@@ -375,6 +391,7 @@ bool tick_theme(app *a)
 	/* A device's own work that can wait, started once (src/latework.h) */
 	late_work_tick();
 	tick_update_trial();
+	quickload_tick();
 	tick_report_logs();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
 	 * is not kept (src/ds/hover.h): what keeps the boot screen's words, the

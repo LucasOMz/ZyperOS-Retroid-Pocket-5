@@ -3709,6 +3709,7 @@ static void on_game_tick(void)
 
 	/* Nothing that can wait runs behind a game (src/latework.h) */
 	late_work_game();
+	quickload_tick();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
