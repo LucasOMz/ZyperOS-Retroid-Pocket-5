@@ -27,11 +27,11 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Wi-Fi | USB adapter | Built in | Built in | USB adapter | Built in | USB adapter | Built in | Built in | USB adapter | USB adapter | Built in | Built in | Built in |
-| Hotspot (Wi-Fi File Transfer with no network) | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| Hotspot (Wi-Fi File Transfer with no network) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | Bluetooth | No (hardware) | Yes | Yes | No (hardware) | Not built yet | No (hardware) | Yes | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | No (hardware) |
-| NES Player 2 | Yes | Yes | Yes | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
-| Super Nintendo Player 2 | Yes | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
-| Link Cable over Wi-Fi | Yes | Yes | Yes | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| NES Player 2 | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| Super Nintendo Player 2 | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Link Cable over Wi-Fi | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | Link Cable over one USB-C cable | Yes | Not tried yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not tried yet | Not tried yet | Not tried yet |
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
@@ -60,7 +60,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Screen | 640x480 | 1024x768 | 1280x720 | 640x480, 720x720 or 1024x768 | 640x480 | 640x480 | 1280x720 | 720x720 | 640x480 | 640x480 | 1024x768 | 1024x768 | 1024x768 |
-| Screen Colors and Night Mode | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Screen Colors and Night Mode | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU shaders | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
@@ -239,15 +239,12 @@ Yes where the profile's `wifi` is `DEV_WIFI_BUILTIN`, Partly (a USB adapter) whe
 
 ### Hotspot (Wi-Fi File Transfer with no network)
 
-- **Anbernic RG35XX SP** (Not tried yet): nobody has used its own network yet.
 - **R36H Pro Max** (Not tried yet): its own chip joined a network on the one unit tried; its hotspot has not been seen there.
 - **R36 Ultra X** (Not tried yet): its Wi-Fi joins a network, and nobody has used its own network yet. ([Board #272](https://zyperos.com/board/272))
 
 <details><summary>How the table knows</summary>
 
 Yes where it has Wi-Fi and its image carries hostapd (the "has" line's `hostapd`, `plat_system_has`).
-
-- Anbernic RG35XX SP: `hostapd` with nl80211 is in its image (`board/rg35xxsp/rg35xxsp.config`)
 
 </details>
 
@@ -267,7 +264,7 @@ Yes where the profile's `bluetooth` is true.
 
 ### NES Player 2
 
-- **Anbernic RG35XX SP** (Not built yet): nobody has turned it on and played it there yet.
+- **Anbernic RG35XX SP** (Not tried yet): nobody has played it on an RG35XX SP yet. ([Board #449](https://zyperos.com/board/449)) ([pull request #1593](https://github.com/tarikbc/ZyperOS/pull/1593))
 - **BatleXP G350** (Not tried yet): nobody has played it on a G350 yet.
 - **R36H Pro Max** (Not tried yet): on, and nobody has played it on one.
 - **R36 Ultra X** (Not tried yet): nobody has played it on an R36 Ultra X yet. ([Board #272](https://zyperos.com/board/272))
@@ -276,7 +273,7 @@ Yes where the profile's `bluetooth` is true.
 
 Yes where the profile's `player2` is true (built and tried on it).
 
-- Anbernic RG35XX SP: not built or tried on it (`src/device/rg35xxsp_profile.c`, `.player2`)
+- Anbernic RG35XX SP: `player2` is on in `rg35xxsp_profile.c`, and `hostapd` is in its image
 - BatleXP G350: `player2` is on in `g350_profile.c`, and `hostapd` is in its image
 
 </details>
@@ -286,7 +283,7 @@ Yes where the profile's `player2` is true (built and tried on it).
 - **TrimUI Brick** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
 - **TrimUI Smart Pro** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
 - **R36S** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
-- **Anbernic RG35XX SP** (Not built yet): nobody has turned Player 2 on and played it there yet.
+- **Anbernic RG35XX SP** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RG35XX SP yet. ([Board #394](https://zyperos.com/board/394)) ([Board #449](https://zyperos.com/board/449)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425)) ([pull request #1593](https://github.com/tarikbc/ZyperOS/pull/1593))
 - **BatleXP G350** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a G350 yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
 - **TrimUI Smart Pro S** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro S yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
 - **R36S Plus** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S Plus yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
@@ -300,14 +297,13 @@ Yes where the profile's `player2` is true (built and tried on it).
 
 Yes where NES Player 2 is (the profile's `player2`) and a Super Nintendo game was played with a phone on it.
 
-- TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: `player2` is on in its profile, and `src/p2.c` has both of the console's cores
-- Anbernic RG35XX SP: not built or tried on it (`src/device/rg35xxsp_profile.c`, `.player2`)
+- TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: `player2` is on in its profile, and `src/p2.c` has both of the console's cores
 
 </details>
 
 ### Link Cable over Wi-Fi
 
-- **Anbernic RG35XX SP** (Not built yet): nobody has turned it on and played it there yet.
+- **Anbernic RG35XX SP** (Not tried yet): nobody has played it on an RG35XX SP yet. ([pull request #1593](https://github.com/tarikbc/ZyperOS/pull/1593))
 - **BatleXP G350** (Not tried yet): nobody has played it on a G350 yet.
 - **R36H Pro Max** (Not tried yet): on, and nobody has played it on one.
 - **R36 Ultra X** (Not tried yet): nobody has played it on an R36 Ultra X yet. ([Board #272](https://zyperos.com/board/272))
@@ -316,7 +312,7 @@ Yes where NES Player 2 is (the profile's `player2`) and a Super Nintendo game wa
 
 Yes where the profile's `link_wifi` is true.
 
-- Anbernic RG35XX SP: its profile leaves `link_wifi` off (not tried on it)
+- Anbernic RG35XX SP: `link_wifi` is on in `rg35xxsp_profile.c`
 - BatleXP G350: `link_wifi` is on in `g350_profile.c`
 
 </details>
@@ -337,7 +333,7 @@ Yes where the profile's `link_cable` is true: a port that can be the host for th
 
 - TrimUI Brick: `link_cable` is on in `brick_profile.c`, and `usbrole` makes its port a host
 - TrimUI Smart Pro: Not on the USB cable: its kernel is the Brick's, with the USB host (src/device/brick_profile.c), but its AXP2202's Type-C logic is off (TrimUI's own tree: pmu_usb_typec_used 0), so usbrole never sees a sink on its port and never makes it the host; and whether another handheld's port takes it for a sink to feed is not known (`src/device/smartpro_profile.c`, `.link_cable`)
-- Anbernic RG35XX SP: its board's `etc/default/usbrole` says `ROLE=device`; its profile leaves `link_cable` off (its port is not a host for another)
+- Anbernic RG35XX SP: its board's `etc/default/usbrole` says `ROLE=device`; Not on the USB cable: usbrole never makes its port the host (board/rg35xxsp's /etc/default/usbrole, ROLE=device) (`src/device/rg35xxsp_profile.c`, `.link_cable`)
 - BatleXP G350: `link_cable` is on in `g350_profile.c`, and `usbrole` makes its port a host (`ROLE=demand`)
 - TrimUI Smart Pro S: Not on the USB cable: its port's role is its Type-C chip's (HUSB311), which no driver of this system runs yet, so usbrole could never make it the host (`src/device/smartpros_profile.c`, `.link_cable`)
 - R36S Plus: `link_cable` is on in `r36splus_profile.c`, and its port is a host (`ROLE=host`, the R36S's image)
@@ -545,7 +541,7 @@ Yes where the profile's `stick_gains` is true.
 ### Rumble
 
 - **R36S, R36S Plus** (With a motor you add): it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer.
-- **Anbernic RG35XX SP** (Not tried yet): it has a motor, and ZyperOS keeps it off until somebody has felt it.
+- **Anbernic RG35XX SP** (Not tried yet): nobody has felt it on an RG35XX SP yet. ([pull request #1593](https://github.com/tarikbc/ZyperOS/pull/1593))
 - **R36H** (No (hardware)): it has no motor.
 - **R36H Pro Max** (Not tried yet): its board has a motor's line, and nothing shook on the one unit tried: whether it has a motor is not known.
 - **R36 Ultra X** (Not built yet): its board has a line for a motor, and ZyperOS does not drive it yet. ([Board #272](https://zyperos.com/board/272))
@@ -555,7 +551,7 @@ Yes where the profile's `stick_gains` is true.
 Yes where the profile's `rumble` is true, With a motor you add where the installer has a switch for one.
 
 - R36S, R36S Plus: the Board step's "A rumble motor added to this R36S"; its profile's `rumble` is off, and the installer's Board step has a switch for a motor its owner added (`motor` in the installers' data)
-- Anbernic RG35XX SP: The joypad's motor is on PWM channel 2 and the pad is its FF_RUMBLE device (plastron's dts: pwms "enable"; the kernel builds the single-ADC joypad driver): false until a unit has felt the buzz. (`src/device/rg35xxsp_profile.c`, `.rumble`)
+- Anbernic RG35XX SP: the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
 - R36H: None: ROCKNIX's R36S joypad sets no rumble and its tree has no pwm-vibrator (`src/device/r36s_profile.c`, `.rumble`)
 - R36H Pro Max: Its overlay names a motor's line, but the unit tried gave no vibration at any strength: on once one is felt (`src/device/r36hpromax_profile.c`, `.rumble`)
 - R36 Ultra X: A motor's line in its stock tree (gpio0 PB7) that our tree does not drive: that tree and arkos4clone's give it opposite levels, and no unit has said which is right (docs/devices/r36s.md) (`src/device/r36ultrax_profile.c`, `.rumble`)
@@ -597,13 +593,13 @@ The panel's pixels as the launcher draws them (the profile's `screen`, turned), 
 
 ### Screen Colors and Night Mode
 
-- **Anbernic RG35XX SP** (Not built yet): its display driver cannot change the colors yet.
+- **Anbernic RG35XX SP** (Not tried yet): nobody has seen its colors change on an RG35XX SP yet. ([pull request #1375](https://github.com/tarikbc/ZyperOS/pull/1375)) ([pull request #1593](https://github.com/tarikbc/ZyperOS/pull/1593))
 
 <details><summary>How the table knows</summary>
 
 Yes where the profile's `screen_colors` is true (a gamma table between the frame and the panel): both rows follow it (`plat_night_here`).
 
-- Anbernic RG35XX SP: it has no gamma table; This kernel has no gamma table: mainline sun4i-drm has no DRM GAMMA_LUT and does not build the sunxi node (/dev/disp), so the Screen Colors and Night Mode rows would offer controls that do nothing. (`src/device/rg35xxsp_profile.c`, `.screen_colors`)
+- Anbernic RG35XX SP: its kernel gives the timing controller's gamma table (`patches/linux/0164-drm-sun4i-the-lcd-tcon-gamma-table.patch`)
 
 </details>
 
