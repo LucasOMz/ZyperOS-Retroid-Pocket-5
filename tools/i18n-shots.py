@@ -3290,6 +3290,12 @@ KNOWN_KEYS = set()
 # it does on 4:3 when it is seen.
 KNOWN_SLIDES = {"datetime.wifi_sets"}
 
+# Text of somebody else that may be cut beside a longer label, said and not
+# failed: what an app's author wrote beside a permission is no word of ours,
+# in no language of ours, and as long as its author made it. By the screen and
+# the very text, so all else on that screen still fails.
+KNOWN_DATA = {("apps-details-asks", "They count your lines")}
+
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
@@ -4111,8 +4117,35 @@ def check():
         (DESIGN.md section 14)"""
         known = [n for n in notes if " into a key or a more mark " in n and
                  n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
+        known += [n for n in notes if any("%s/%s: cut data: %s (English: " % (code, name, said) in n
+                                          for name, said in KNOWN_DATA)]
         return known + [n for n in notes if ": slides: " in n and n not in known and
                         KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
+
+    def texts(said):
+        # the data each line names, whether it was cut or slides: a name
+        # cut on a row and sliding in a panel's heading is one name
+        return {line.split(": ", 1)[-1] for line in said}
+
+    def more_cut(device, code):
+        """Data (a game's name, a formatted line) may be cut or slide in
+        English too; a screen where a language cuts more of it than English
+        does on the same handheld has a translation that made the cut
+        ("vinculado como t..." beside ScreenScraper)"""
+        english = results[(device, "en")][2] if (device, "en") in results else None
+        if english is None or code == "en":
+            return []
+        return ["%s/%s: %s (English: %d)" % (code, name, d, len(english.get(name, [])))
+                for name, said in sorted(results[(device, code)][2].items())
+                if len(texts(said)) > len(texts(english.get(name, []))) for d in said]
+
+    def say_found(device, code):
+        """A fault as soon as its run is in: the FAIL lines come once all are"""
+        if code == i18n.PSEUDO and not args.strict:
+            return
+        notes = results[(device, code)][0] + more_cut(device, code)
+        for n in results[(device, code)][1] + [n for n in notes if n not in known_of(code, notes)]:
+            print("shots: found: %s:%s" % (device, n), flush=True)
 
     def english_fails():
         """Whether English alone fails already"""
@@ -4146,6 +4179,7 @@ def check():
             # language goes on
             for d in devices:
                 take((d, "en"))
+                say_found(d, "en")
             rest = [r for r in runs if r[1] != "en"]
             if rest and every and not (keep or args.coverage or args.write_unshot or STOP.is_set()):
                 stopped = english_fails()
@@ -4156,6 +4190,7 @@ def check():
             else:
                 for r in rest:
                     take(r)
+                    say_found(*r)
         except BaseException:
             # Stopped, or a process that failed: each run ends after its
             # shot, its cards going with it, and the rest are not started
@@ -4175,22 +4210,8 @@ def check():
     elif args.part:
         print(part_says(*args.part, names, takes))
 
-    def texts(said):
-        # the data each line names, whether it was cut or slides: a name
-        # cut on a row and sliding in a panel's heading is one name
-        return {line.split(": ", 1)[-1] for line in said}
-
-    # Data (a game's name, a formatted line) may be cut or slide in English
-    # too; a screen where a language cuts more of it than English does on the
-    # same handheld has a translation that made the cut ("vinculado como
-    # t..." beside ScreenScraper)
     for device, code in runs:
-        english = results[(device, "en")][2] if (device, "en") in results else None
-        if english is None or code == "en": continue
-        for name, said in sorted(results[(device, code)][2].items()):
-            if len(texts(said)) > len(texts(english.get(name, []))):
-                results[(device, code)][0].extend("%s/%s: %s (English: %d)" % (
-                    code, name, d, len(english.get(name, []))) for d in said)
+        results[(device, code)][0].extend(more_cut(device, code))
     # Every string a shot draws on any handheld, or says why it is none of
     # the shots'
     st, gone = undrawn()
