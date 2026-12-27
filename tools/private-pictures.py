@@ -6,7 +6,9 @@ for in what was drawn and not in what the launcher says of itself
 
 1. Every pose there is (tools/i18n-shots.py's), drawn with a capture
    listening: a frame with a secret goes up only once the capture has said it
-   is hidden.
+   is hidden. Share Screen's own page is the one exception: whoever watches has
+   its code already, so it says CAP_LIVE, which every recording is hidden from
+   (make check-zycap-sign), and no other page may.
    Each name from outside (a network, a headset, an account, a computer,
    another handheld, an address) comes from src/posename.h, which starts it
    with one odd word here, so the one word finds them all, and a new one too.
@@ -90,7 +92,7 @@ ADDRESS = 30
 _CAP = (ROOT / 'src/capshare.h').read_text()
 MAGIC, VERSION = 0x5041435A, int(re.search(r'#define CAP_VERSION\s+(\d+)', _CAP)[1])
 HELLO = struct.Struct(f'{5 + _CAP.split("} cap_hello;")[0].rsplit("typedef struct", 1)[1].count("share;")}I16s')
-CLEAR, HIDE = 1, 2
+CLEAR, HIDE, LIVE = 1, 2, 3
 fails = []
 
 
@@ -183,7 +185,10 @@ def some(args):
 def poses(only):
     shots = load('i18n_shots', 'tools/i18n-shots.py')
     SECRETS, must = secrets(shots.shot_list())
-    names = sorted(n for n in shots.shot_list() if not only or n in only)
+    listed = shots.shot_list()
+    names = sorted(n for n in listed if not only or n in only)
+    shared = {n for n in names if '--screen-share' in listed[n][2]}
+    live = 0
     seen = [0] * 32
     hidden = clean = 0
     with tempfile.TemporaryDirectory(prefix='zypp.', dir='/tmp') as tmp:
@@ -223,16 +228,17 @@ def poses(only):
                 for i in range(32):
                     if bits >> i & 1:
                         seen[i] += 1
-                        if int(said) != HIDE:
+                        if int(said) != HIDE and not (int(said) == LIVE and name in shared):
                             bad.add({QR: 'a QR code', ADDRESS: 'an address'}.get(i) or SECRETS[i])
                 hidden += int(said) == HIDE
+                live += int(said) == LIVE
                 clean += not bits
             if bad:
                 check(False, f'{name}: on the panel with the capture looking: {", ".join(sorted(bad))}')
     if not only:
         for i, s in [*enumerate(SECRETS[:must]), (QR, 'a QR code'), (ADDRESS, 'an address')]:
             check(seen[i] > 0, f'{s}: seen in {seen[i]} frames')
-    check(len(names) > 0, f'{len(names)} poses: {hidden} frames hidden, {clean} with no secret')
+    check(len(names) > 0, f'{len(names)} poses: {hidden} frames hidden, {live} for who watches alone, {clean} with no secret')
 
 
 # ---- recordings --------------------------------------------------------------

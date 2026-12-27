@@ -569,7 +569,7 @@ static void with_a_pair(void)
 
 int main(int argc, char **argv)
 {
-	if (argc > 1 && !strcmp(argv[1], "-K")) return standin(argc, argv);
+	if (argc > 1) return standin(argc, argv);
 	if (!realpath(argv[0], g_self)) {
 		printf("  FAIL where is this check? %s\n", strerror(errno));
 		return 1;
