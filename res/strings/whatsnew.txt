@@ -158,6 +158,19 @@ it = I giochi PSP sono più veloci e più fluidi.
 vi = Trò chơi PSP chạy nhanh hơn và mượt hơn.
 ko = PSP 게임이 더 빠르고 부드럽게 실행돼요.
 
+[whatsnew.saver_line]
+note = Under Screensaver Shows (sysmenu.saver_shows), what the screensaver can show: the first %s is the page of pictures, Album (album.name), the second MENU's tab, Display (sysmenu.tab_display). At most three lines of 600 units, beside its picture.
+en = A pixel-art clock, game videos or your %s. In MENU > %s.
+zh-Hans = 可显示像素风时钟、游戏视频或你的%s。在 MENU > %s 中设置。
+es = Un reloj pixel art, videos de juegos o tu %s. En MENU > %s.
+pt-BR = Um relógio em pixel art, vídeos de jogos ou seu %s. Em MENU > %s.
+fr = Une horloge en pixel art, des vidéos de jeux ou votre %s. Dans MENU > %s.
+de = Eine Pixel-Art-Uhr, Spielvideos oder dein %s. In MENU > %s.
+ja = ドット絵の時計、ゲーム動画、%sから選べます。MENU > %s で設定します。
+it = Un orologio in pixel art, video dei giochi o il tuo %s. In MENU > %s.
+vi = Đồng hồ pixel art, video trò chơi hoặc %s của bạn. Trong MENU > %s.
+ko = 픽셀 아트 시계, 게임 영상, 내 %s 중에서 골라요. MENU > %s에 있어요.
+
 [whatsnew.help_line]
 note = Under Help (sysmenu.tab_help), a new tab of MENU: what is in it. %s is one of its rows, Report a Bug (report.row). At most three lines, beside its picture.
 en = The controls, the tutorial and %s are in one tab of MENU.

@@ -207,6 +207,16 @@ static void search_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_MAGNIF
 
 static void search_go(app *a) { (void)a; sys_menu_to_row(PM_SEARCH); }
 
+/* saver: what the screensaver shows; where it is off, the row that turns it on */
+static void saver_say(char *out, size_t n)
+{
+	snprintf(out, n, T(S_WHATSNEW_SAVER_LINE), T(S_ALBUM_NAME), T(S_SYSMENU_TAB_DISPLAY));
+}
+
+static void saver_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_CLOCK, r); }
+
+static void saver_go(app *a) { (void)a; sys_menu_to_row(g_saver_s > 0 ? PM_SAVER_SHOWS : PM_SAVER); }
+
 /* network: Private Network, this handheld, a way, and the computer at home */
 static void network_say(char *out, size_t n)
 {
@@ -256,6 +266,8 @@ static const news NEWS[] = {
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
 	/* allgames */
 	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
+	/* saver */
+	{ "saver", S_SYSMENU_SCREENSAVER, NULL, saver_say, saver_art, NULL, saver_go, 0 },
 	/* network */
 	{ "network", S_MESH_ROW, NULL, network_say, network_art, mesh_row_here, mesh_row_open, 0 },
 	/* help */

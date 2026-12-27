@@ -104,6 +104,7 @@ APPS = script("HAS_APPS")
 ROWS = {
     "record": ("sysrec_can", ["Recording the whole screen"], helper("zycap")),
     "allgames": (None, ["Search page and All Games"], None),
+    "saver": (None, ["Clock screensaver"], None),
     "search": (None, ["Search page and All Games"], None),
     "mp4": (None, ["Music player"], None),
     "album": (None, ["Album"], None),
@@ -141,6 +142,9 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "saver": [("clock", "src/panel.h", r"\bSAVER_SHOWS_CLOCK\b"),
+              ("game videos", "src/panel.h", r"\bSAVER_SHOWS_GAMES\b"),
+              ("or your %s", "src/panel.h", r"\bSAVER_SHOWS_ALBUM\b")],
     "psp": [("PSP games run faster", "src/device/*_coreopts.c", r'"coreopt\.PSP\.ppsspp_backend",\s*"vulkan"')],
     "album": [("screenshots by day", "src/album_screen.c", r"\bvoid album_screen\(")],
     "record": [("in a game too", "src/sysrec*.c", r"\bbool sysrec_can\(")],

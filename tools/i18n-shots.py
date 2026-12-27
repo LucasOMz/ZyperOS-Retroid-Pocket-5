@@ -358,6 +358,7 @@ EXTRA = {
     "whatsnew-record": ("demo", "PS1", ["--whatsnew", "record"]),
     "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
     "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
+    "whatsnew-saver": ("demo", "PS1", ["--whatsnew", "saver"]),
     "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
     "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
     "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),

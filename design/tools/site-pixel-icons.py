@@ -395,7 +395,7 @@ def draw(rows, pal, q):
 
 
 # The icons the launcher draws as well: MENU > Help > What's New
-LAUNCHER = ("magnifier", "power")
+LAUNCHER = ("magnifier", "power", "clock")
 
 
 def c_header(names):
@@ -410,6 +410,8 @@ def c_header(names):
     for name in names:
         grid, pal = ICONS[name]
         rows = rows_of(grid)
+        # a smaller one stands at the top left of the launcher's cells
+        rows = [r.ljust(N, ".") for r in rows] + ["." * N] * (N - len(rows))
         used = sorted(set("".join(rows)) - {"."})
         assert len(rows) == N and all(len(r) == N for r in rows) and len(used) < 16
         out += ["", "static const siteicon SITEICON_%s = {" % name.upper(), "\t.rows = {"]

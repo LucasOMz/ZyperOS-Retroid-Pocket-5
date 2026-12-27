@@ -77,4 +77,38 @@ static const siteicon SITEICON_POWER = {
 	},
 };
 
+static const siteicon SITEICON_CLOCK = {
+	.rows = {
+		"...###.......###....",
+		"..#AAC#.###.#AAC#...",
+		".#ABBBC#.#.#ABBBC#..",
+		".#ABBBC#####ABBBC#..",
+		".#CBBB##AAC##BBBC#..",
+		"..#CC#AABBBAC#CC#...",
+		"...##ABBEEEBBC##....",
+		"...#ABEEEIDDEBC#....",
+		"...#ABEDDIDDDBC#....",
+		"..#ABEEDDIDDDDBC#...",
+		"..#ABEDDDIIIDDBC#...",
+		"..#CBEDDDDDDDDBC#...",
+		"...#ABDDDDDDDBC#....",
+		"...#CBEDDDDDDBC#....",
+		"....#CBBDDDBBC#.....",
+		".....#CCBBBCC#......",
+		".....###CCC###......",
+		"....#...###...#.....",
+		"....................",
+		"....................",
+	},
+	.color = {
+		{ '#', 0x3F5212 },
+		{ 'A', 0xDCFF7A },
+		{ 'B', 0xBEF23C },
+		{ 'C', 0x8FB82A },
+		{ 'D', 0xF1F0EA },
+		{ 'E', 0xC9C7BC },
+		{ 'I', 0x3A3D40 },
+	},
+};
+
 #endif
