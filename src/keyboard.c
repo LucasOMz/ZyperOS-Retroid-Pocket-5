@@ -40,6 +40,7 @@
 #include "config.h"   /* CFG_NO_COLOR: the keyboard is no system's */
 #include "ds/layout.h"   /* DS_MENU_PAD */
 #include "kbnav.h"
+#include "kbtype.h"   /* kbtype_wipe: a keyboard's text, wiped once typed */
 #include "keyboard.h"
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
 #include "tween.h"
@@ -1111,6 +1112,13 @@ void kb_capital_next(void)
 	g_capital_next = true;
 }
 
+static bool g_search_next;
+
+void kb_search_next(void)
+{
+	g_search_next = true;
+}
+
 
 /* A field's text into the prompt, the cursor at its end and the keys back on
  * the letters' lower layer: what the keyboard opens on */
@@ -1141,6 +1149,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
                            int n, kb_panel panel, kb_idle idle, void *ctx)
 {
 	bool first;         /* the name's one-letter Shift, still waiting */
+	const bool search = g_search_next;
 	kb_state k;
 	kb_result result = KB_CANCEL;
 	bool done = false;
@@ -1156,9 +1165,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 	/* A name's first letter a capital (kb_capital_next) */
 	first = g_capital_next && k.len == 0;
 	g_capital_next = false;
+	g_search_next = false;
 	note_take(&k);
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
+	plat_text(true);
 
 	for (;;) {
 		unsigned now;
@@ -1185,6 +1196,21 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			if (in->pressed[b]) { pressed = true; break; }
 		levels_keys(in, BOOST_HIDE);
 		if (closing) goto draw;
+
+		/* A keyboard's text (plat_text), each character where its key on
+		 * the keyboard here would put it: at the cursor, as far as the field
+		 * has room. A letter typed ends a name's first Shift, as a key does. */
+		{
+			char typed[64];
+			int i, nt = plat_text_take(typed, (int)sizeof typed);
+
+			for (i = 0; i < nt && kb_room(&k, cap); i++) {
+				ins(&k, typed[i], cap);
+				k.layer = kb_layer_typed(k.layer, &first, typed[i]);
+			}
+			if (nt) pressed = true;
+			kbtype_wipe(typed, sizeof typed);
+		}
 
 		/* Wrapping in both axes, and through the action row: the grid is a
 		 * torus, which is what keeps the worst case from being a trip
@@ -1248,8 +1274,12 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			}
 		}
 		/* Repeating, so holding it clears a field instead of asking for
-		 * thirty presses. */
-		if (in_repeat(in, IN_BACK)) {
+		 * thirty presses. On a search, a press with nothing left to delete
+		 * closes it as START would. */
+		if (kb_back_closes(search, k.len, in->pressed[IN_BACK])) {
+			uisound_play(DS_SOUND_BACK);
+			done = true;
+		} else if (in_repeat(in, IN_BACK)) {
 			kb_delete_sound(in, IN_BACK, &k);
 			act(&k, KB_ACT_DELETE, cap, now);
 		}
@@ -1310,6 +1340,7 @@ draw:
 		ui_frame_rest(8);
 	}
 out:
+	plat_text(false);
 	if (result == KB_ACCEPT) snprintf(buf, (size_t)cap, "%s", k.buf);
 	kb_clear(&k);
 	if (panel) panel(ctx, KB_PANEL_FINISH, false);
@@ -1368,6 +1399,7 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 	k.col = KP_OPEN_COL;
 	note_take(&k);
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
+	plat_text(true);
 
 	for (;;) {
 		unsigned now;
@@ -1393,6 +1425,23 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 			if (in->pressed[b]) { pressed = true; break; }
 		levels_keys(in, BOOST_HIDE);
 		if (closing) goto draw;
+
+		/* A keyboard's digits (plat_text), each typed as its key on the pad
+		 * types it; the rest of its text is no digit, and nothing here */
+		{
+			char typed[64];
+			int i, nt = plat_text_take(typed, (int)sizeof typed);
+
+			for (i = 0; i < nt; i++) {
+				if (typed[i] < '0' || typed[i] > '9') continue;
+				if (!kp_room(k.len, cap, k.places)) break;
+				k.buf[k.len++] = typed[i];
+				k.buf[k.len] = '\0';
+				k.cur = k.len;
+			}
+			if (nt) pressed = true;
+			kbtype_wipe(typed, sizeof typed);
+		}
 
 		/* Round at every edge, as a list goes (src/kbnav.c), at the one pace
 		 * of a grid (in_repeat_even) */
@@ -1467,6 +1516,7 @@ draw:
 		ui_frame_rest(8);
 	}
 out:
+	plat_text(false);
 	if (result == KB_ACCEPT) snprintf(buf, (size_t)cap, "%s", k.buf);
 	kb_clear(&k);
 	if (panel) panel(ctx, KB_PANEL_FINISH, false);
