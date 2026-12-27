@@ -1270,7 +1270,7 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 	 * and never sees it (diatom_cheevos_progress_restore) */
 	prog = diatom_cheevos_progress_size();
 
-	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + SF_SAVEMARK);
+	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + DIATOM_STATESUM + SF_SAVEMARK);
 	if (!buf) return NULL;
 
 	if (!c->serialize(buf + SF_HEADER, n)) {
@@ -1291,6 +1291,10 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 		if (!diatom_cheevos_progress_save(t + SF_PROGRESS_HDR, prog)) prog = 0;
 	}
 	*len = SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0);
+	/* The place of the file's own sum, which state_pack fills in */
+	memset(buf + *len, 0, DIATOM_STATESUM);
+	memcpy(buf + *len, DIATOM_STATESUM_MAGIC, 4);
+	*len += DIATOM_STATESUM;
 	/* Last, after the trailer: the save this state goes with */
 	save_mark(buf + *len);
 	*len += SF_SAVEMARK;
@@ -1315,12 +1319,13 @@ static void log_saved(const char *path, size_t len, size_t core_n, const state_c
 	      ms(t->card));
 }
 
-/* The file to write and its length: `buf` packed, timed into `t` */
+/* The file to write and its length: `buf` packed and its sum in it, timed into `t` */
 static uint8_t *state_pack(uint8_t *buf, size_t *len, state_cost *t)
 {
 	uint64_t t0 = now_us();
 
 	buf = sf_pack(buf, len);
+	sf_seal(buf, *len);
 	t->pack = now_us() - t0;
 	return buf;
 }

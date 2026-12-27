@@ -4981,6 +4981,11 @@ static int run_session_inner(const diatom_session *sn)
 	/* Same Buttons is this play's alone */
 	diatom_input_set_same(false);
 
+	/* The game is over and what is left is the card's: the save, the state,
+	 * the picture. Said, so the launcher, which ends a Diatom that does not
+	 * answer its STOP, knows this one is at work: 18 MB take a slow card
+	 * seconds (WRITING on=0 once it is done). */
+	diatom_proto_send("WRITING\ton=1");
 	/* A quick save still on its thread is finished and said before EXIT; a
 	 * quick load is not handed to a game that is over. */
 	bg_report(true, false);
@@ -5011,6 +5016,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * launcher redraws. */
 	if (sn->preview && !left_in_boot && write_preview(sn->preview))
 		diatom_proto_send("PREVIEW\tpath=%s", sn->preview);
+	diatom_proto_send("WRITING\ton=0");
 
 	if (fast_frames)
 		step_report(speed_half(), step_frames, step_us,

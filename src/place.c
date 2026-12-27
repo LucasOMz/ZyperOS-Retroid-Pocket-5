@@ -6,9 +6,11 @@
 #include "homesys.h"
 #include "platform.h"
 #include "shelfbuild.h"
+#include "statetake.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /* ---------- where you were ------------------------------------------------ */
@@ -64,11 +66,17 @@ void playing_set(app *a)
 	atomic_commit(f, p);
 }
 
-/* The third line, "off": the power-off was asked for (playing_mark_clean).
- * Only then does the next start go back into the game (2026-11-09: after a
- * crash that turns it off, the next start goes to the home, not back into
- * the last game). */
-void playing_mark_clean(void)
+/* The third line, "off": the power-off was asked for. Only then does the next
+ * start go back into the game (2026-11-09: after a crash that turns it off,
+ * the next start goes to the home, not back into the last game).
+ *
+ * It is written as POWER is pressed, with "asked" under it, before the game
+ * writes its state, and "off" once more at the end of the way out. A handheld
+ * whose POWER is held goes dark when its chip says so, maybe before that end:
+ * "asked" with no "off" under it is such a one, and the state decides
+ * (restore_record). One written since the press goes on; a game that stood
+ * still wrote none, and is not gone back into. */
+static void playing_add(const char *lines)
 {
 	char p[CFG_STR * 2];
 	FILE *f;
@@ -76,11 +84,59 @@ void playing_mark_clean(void)
 	playing_path(p, sizeof p);
 	if (access(p, F_OK) != 0) return;
 	if (!(f = fopen(p, "a"))) return;
-	fputs("off\n", f);
+	fputs(lines, f);
 	fflush(f);
 	fsync(fileno(f));
 	fclose(f);
 }
+
+/* The record's lines after the tag and the file: how its power-off went */
+typedef struct { bool off, asked, done; } playing_mark;
+
+/* Whether a state is the one that the power-off wrote whose record is from
+ * `asked`: two seconds before it, FAT's step of a file's time, to a minute
+ * after, twice what the launcher waits for a state (src/resident.c). A clock
+ * that starts anew with each start (no battery, no network yet) gives a
+ * record older than states from long before, and none of those is it. */
+static bool of_this_off(time_t state, time_t asked)
+{
+	return state + 2 >= asked && state <= asked + 60;
+}
+
+static playing_mark mark_read(FILE *f)
+{
+	char l[3][8] = { { 0 } };
+	playing_mark m;
+
+	for (int i = 0; i < 3 && fgets(l[i], sizeof l[i], f); i++) l[i][strcspn(l[i], "\r\n")] = 0;
+	m.off = !strcmp(l[0], "off");
+	m.asked = m.off && !strcmp(l[1], "asked");
+	m.done = m.off && (!m.asked || !strcmp(l[2], "off"));
+	return m;
+}
+
+void playing_mark_asked(void)
+{
+	char p[CFG_STR * 2], tag[64], file[LIB_PATH];
+	unsigned t0 = plat_now_ms();
+	playing_mark m;
+	FILE *f;
+
+	playing_path(p, sizeof p);
+	if (!(f = fopen(p, "r"))) return;
+	if (!fgets(tag, sizeof tag, f) || !fgets(file, sizeof file, f)) {
+		fclose(f);
+		return;
+	}
+	tag[strcspn(tag, "\r\n")] = file[strcspn(file, "\r\n")] = 0;
+	m = mark_read(f);
+	fclose(f);
+	if (m.off) return;                               /* POWER twice is one power-off */
+	playing_add("off\nasked\n");
+	fprintf(stderr, "playing: %s %s marked as turned off, in %u ms\n", tag, file, plat_now_ms() - t0);
+}
+
+void playing_mark_clean(void) { playing_add("off\n"); }
 
 void playing_clear(void)
 {
@@ -152,7 +208,8 @@ static bool moved_since(const app *a, const char *stood)
 static bool restore_record(app *a, bool may_wait)
 {
 	char p[CFG_STR * 2], tag[64] = { 0 }, file[LIB_PATH] = { 0 }, st[LIB_PATH * 2];
-	char off[8] = { 0 };
+	playing_mark mark;
+	struct stat rec, ss;
 	FILE *f;
 	int i, k;
 
@@ -161,11 +218,12 @@ static bool restore_record(app *a, bool may_wait)
 	if (!f) return false;
 	if (fgets(tag, sizeof tag, f)) tag[strcspn(tag, "\r\n")] = 0;
 	if (fgets(file, sizeof file, f)) file[strcspn(file, "\r\n")] = 0;
-	if (fgets(off, sizeof off, f)) off[strcspn(off, "\r\n")] = 0;
+	mark = mark_read(f);
+	if (fstat(fileno(f), &rec) != 0) mark.off = false;
 	fclose(f);
 	if (!tag[0] || !file[0]) { playing_clear(); return false; }
 	/* Not powered off on purpose: a crash or a power cut. The home, then */
-	if (strcmp(off, "off") != 0) { playing_clear(); return false; }
+	if (!mark.off) { playing_clear(); return false; }
 
 	/* The systems off the home too, whose games resume on a group */
 	for (i = 0; i < sys_kept(a); i++) {
@@ -177,6 +235,15 @@ static bool restore_record(app *a, bool may_wait)
 			if (strcmp(gl->items[k].file, file) != 0) continue;
 
 			state_path(a, i, &gl->items[k], st, sizeof st);
+			/* One written whole that did not get its name in time */
+			state_take(st);
+			/* Dark before the way out was done: the game's state is from
+			 * this power-off, or the game wrote none and may not run on */
+			if (!mark.done && (stat(st, &ss) != 0 || !of_this_off(ss.st_mtime, rec.st_mtime))) {
+				fprintf(stderr, "playing: %s %s was turned off, and wrote no state: the home\n", tag, file);
+				playing_clear();
+				return false;
+			}
 			if (access(st, R_OK) != 0) {
 				/* The game is gone from under the state, or the autosave
 				 * never landed. Clear the marker rather than trying every

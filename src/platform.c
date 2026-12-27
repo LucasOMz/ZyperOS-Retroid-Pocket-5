@@ -779,11 +779,15 @@ unsigned in_glide_ms(const in_state *st, unsigned ms)
 static bool run_power_pressed;
 
 bool plat_run_power_pressed(void) { return run_power_pressed; }
+static void (*g_on_power_asked)(void);
+
+void plat_on_power_asked(void (*fn)(void)) { g_on_power_asked = fn; }
 void plat_note_power_pressed(void) { plat_set_power_pressed(true); }
 void plat_set_power_pressed(bool on)
 {
 	run_power_pressed = on;
 	plat_ending(on);
+	if (on && g_on_power_asked) g_on_power_asked();
 }
 
 void plat_ending(bool on)

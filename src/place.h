@@ -22,7 +22,11 @@ void playing_set(app *a);
 void playing_clear(void);
 /* A deliberate power-off (POWER, Auto Off, the battery, the charging
  * screen) marks the record, so the next start continues that game; a crash
- * or a power cut leaves it unmarked, and the next start is the home */
+ * or a power cut leaves it unmarked, and the next start is the home.
+ * _asked as it is asked for, before the game writes its state; _clean once
+ * the way out is done. A handheld that goes dark between the two (POWER held)
+ * continues the game too, when its state was written. */
+void playing_mark_asked(void);
 void playing_mark_clean(void);
 /* Back into the game a power-off left, when it has a state to resume. On a
  * handheld with a second card slot, a game on no shelf at the start keeps
