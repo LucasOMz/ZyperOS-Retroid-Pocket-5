@@ -5,7 +5,8 @@
  * in the video. The sign goes on the display's cursor window instead, which
  * lies over the frame, as portkeys puts the level bar over a port
  * (tools/portkeys.c); a display with no such window has it on a free overlay
- * plane over the frame, in the same buffers and rows: nothing of the frame is drawn again for it, and it
+ * plane, in the same buffers and rows, and only while the display says that the
+ * plane is over the frame: nothing of the frame is drawn again for it, and it
  * changes with no flip of the frame's.
  *
  * For whoever is the display's master at the time: the launcher

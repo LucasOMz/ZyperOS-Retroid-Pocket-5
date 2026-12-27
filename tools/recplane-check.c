@@ -18,6 +18,8 @@ typedef struct { uint64_t fbs, crtcs, conns, encs; uint32_t n[4], size[4]; } car
 typedef struct { uint64_t ids; uint32_t n, pad; } planes;
 typedef struct { uint32_t id, crtc, fb, possible, gamma, n; uint64_t formats; } plane;
 typedef struct { uint32_t id, crtc, fb, flags; int32_t x, y; uint32_t w, h, sx, sy, sh, sw; } set;
+typedef struct { uint64_t ids, values; uint32_t n, id, type, pad; } props;
+typedef struct { uint64_t values, enums; uint32_t id, flags; char name[32]; uint32_t n[2]; } prop;
 typedef struct { uint32_t id, w, h, format, flags, handle[4], pitch[4], offset[4], pad; uint64_t mod[4]; } frame;
 
 enum { BO = 1, MOVE = 2, MOST = 16 };
@@ -40,6 +42,9 @@ static const plane PLANES[] = {
 	{ 31, 40, 900, 1u << 1, 0, 1, 0 }, { 32, 40, 901, 1u << 1, 0, 1, 0 }, { 33, 0, 0, 1u << 1, 0, 1, 0 },
 	{ 34, 0, 0, 1u << 1, 0, 1, 0 }, { 35, 0, 0, 1u << 0, 0, 1, 0 }, { 36, 0, 0, 1u << 1, 0, 1, 0 },
 };
+static int zpos[6] = { 0, 1, 2, 3, 0, 5 };
+static bool later;                     /* a program has the last plane, at the same height as ours */
+static bool unsaid;                    /* a display that says nothing of which is over which */
 static set on;                         /* the last asked of a plane */
 static frame fbs[64];
 static int nfb, sets, dropped;
@@ -98,7 +103,26 @@ static int fake_ioctl(int fd, unsigned long req, void *arg)
 
 		*p = PLANES[p->id - 31];
 		p->formats = to;
-		*(uint32_t *)(uintptr_t)to = p->id == 36 ? 0x34325258u : 0x34325241u;
+		if (later && p->id == 36) { p->crtc = 40; p->fb = 902; }
+		if (to) *(uint32_t *)(uintptr_t)to = p->id == 36 ? 0x34325258u : 0x34325241u;
+		return 0;
+	}
+	case 0xB9: {
+		props *p = arg;
+		uint32_t *ids = (uint32_t *)(uintptr_t)p->ids;
+		uint64_t *is = (uint64_t *)(uintptr_t)p->values;
+
+		ck(p->type == 0xeeeeeeeeu && p->n >= 3, "a plane's properties, with room for them");
+		ids[0] = 7; is[0] = 9999;
+		ids[1] = 8; is[1] = (uint64_t)zpos[p->id - 31];
+		ids[2] = 9; is[2] = 0;
+		p->n = 3;
+		return 0;
+	}
+	case 0xAA: {
+		prop *p = arg;
+
+		snprintf(p->name, sizeof p->name, "%s", p->id == 8 && !unsaid ? "zpos" : p->id == 7 ? "alpha" : "zpos2");
 		return 0;
 	}
 	case 0xB7:
@@ -147,6 +171,7 @@ static void on_a_plane(void)
 	const frame *f;
 	recplane_mark m;
 	uint32_t was;
+	int n;
 
 	recplane_os = &FAKE;
 	layers = true;
@@ -173,6 +198,28 @@ static void on_a_plane(void)
 	ck(on.id == 34 && !on.fb && !on.crtc, "and down: the plane shows nothing");
 	recplane_forget();
 	ck(dropped == nfb && gone == 2, "all let go of");
+	/* Under the frame nobody sees it, and the capture would count it as shown */
+	zpos[0] = 4;
+	n = nfb;
+	for (int i = 0; i < 20; i++) ck(!recplane_show(&up, px, W, H, X, Y, true), "a plane under the frame gets no sign");
+	ck(nfb == n && !on.fb, "...and nothing is put on it");
+	zpos[0] = 0;
+	zpos[1] = 3;
+	ck(recplane_show(&up, px, W, H, X, Y, true), "of two at one height the later is over the other");
+	zpos[1] = 4;
+	ck(!recplane_show(&up, px, W, H, X, Y, true), "one that comes over it later is seen at the next sign");
+	zpos[1] = 1;
+	zpos[5] = 3;
+	later = true;
+	ck(!recplane_show(&up, px, W, H, X, Y, true), "and a later one at our height lies over ours");
+	later = false;
+	zpos[5] = 5;
+	recplane_hide(&up);
+	recplane_forget();
+	unsaid = true;
+	ck(!recplane_show(&up, px, W, H, X, Y, true), "a display that does not say which is over which gets none");
+	unsaid = false;
+	recplane_forget();
 	/* The display opened again, as after a TV: found again */
 	ck(recplane_show(&up, px, W, H, X, Y, false) && on.id == 34, "and up on the display's next file");
 	recplane_hide(&up);
