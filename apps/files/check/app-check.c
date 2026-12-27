@@ -4302,6 +4302,8 @@ static int the_moves(void)
 	done();
 	play();
 	CK(ntold == 1 && told_of(C("Rom Hacks"), C("Roms/GBA/Rom Hacks"), true), "and back from there: said once");
+	/* The run before is over: with it the card's top takes a file again */
+	end();
 	put(C("Loose.epub"), 95, 5000);
 	say_from_here();
 	carry_to("", "Loose.epub", "Books");
