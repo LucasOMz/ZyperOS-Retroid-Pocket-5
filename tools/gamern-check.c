@@ -839,6 +839,8 @@ static void with_sync_on(void)
 		/* and once it does, the way back is as if nothing had been */
 		CHECK(rename_game(&GB, "Oak Two.gb", "Oak", &why, &done) && reads(GBS "Oak.srm", "played as Two"));
 		sweep("Oak");
+	} else {
+		printf("  skipped: a game that will not move, a file's mode does not stop root\n");
 	}
 	/* A rename back, cut off at each of its writes, and the card failing at
 	 * each: under both names there is a whole save at any moment */
@@ -1163,6 +1165,8 @@ int main(int argc, char **argv)
 			snprintf(at, sizeof at, "%s/%s", root, HAS[k]);
 			unlink(at);
 		}
+	} else {
+		printf("  skipped: a card that refuses the console's folder, a file's mode does not stop root\n");
 	}
 	/* A save in the console's folder under the new name is another game's, or
 	 * one a deleted game left there: refused, both as they were */

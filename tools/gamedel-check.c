@@ -990,6 +990,8 @@ int main(void)
 			unlink(at);
 			snprintf(at, sizeof at, "%s/Saves/Wario Land (USA).srm", root);
 			unlink(at);
+		} else {
+			printf("  skipped: a copy that cannot be renamed, a file's mode does not stop root\n");
 		}
 	}
 

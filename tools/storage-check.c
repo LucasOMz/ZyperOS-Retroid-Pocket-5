@@ -1136,6 +1136,8 @@ static void one_game_two_folders(void)
 			CHECK(arc && arc->unused_covers == (reads ? 2 : 0));
 			CHECK(chmod(path, 0755) == 0);
 		}
+	} else {
+		printf("skipped: a folder that cannot be listed, root reads any\n");
 	}
 	CHECK(st_delete_unused_art(&p, &s, g, n, &files) > 0 && files == 2);
 	CHECK(!there("Roms/cps2/.media/gone.png") && !there("Roms/cps2/.media/ffight.png"));

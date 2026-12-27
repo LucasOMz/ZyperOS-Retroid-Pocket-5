@@ -34,6 +34,7 @@
 #include <sys/time.h>
 #include <sys/un.h>
 #ifdef __linux__
+#include <sys/mount.h>
 #include <sys/sysmacros.h>   /* makedev */
 #endif
 
@@ -820,6 +821,42 @@ static void text_of(const char *path, char *out, size_t n)
 	long got = file_bytes(path, out, n - 1);
 
 	out[got > 0 ? got : 0] = '\0';
+}
+
+/* A device node at path: made there, or /dev/null's own bound over an empty
+ * file where only the making is refused (root in a container). 0 where the
+ * computer allows neither, 1 made, 2 bound */
+static int make_node(const char *path)
+{
+	if (mknod(path, S_IFCHR | 0666, makedev(1, 3)) == 0) return 1;
+#ifdef __linux__
+	if (errno == EPERM) {
+		mkfile(path, "");
+		if (mount("/dev/null", path, NULL, MS_BIND, NULL) == 0) return 2;
+		remove(path);
+	}
+#endif
+	return 0;
+}
+
+static void remove_node(const char *path, int how)
+{
+#ifdef __linux__
+	if (how == 2) CHECK(umount(path) == 0, "the bound device node stayed: %s", strerror(errno));
+#else
+	(void)how;
+#endif
+	CHECK(remove(path) == 0, "the device node stayed: %s", strerror(errno));
+}
+
+/* Whether a folder with no rights at all opens all the same: a mode does not
+ * stop root, unless it lacks the right to pass over one */
+static bool mode_passed_over(const char *path)
+{
+	DIR *d = opendir(path);
+
+	if (d) closedir(d);
+	return d != NULL;
 }
 
 /* A UNIX socket bound at `path`: a file name a card from another system can
@@ -2716,6 +2753,8 @@ int main(void)
 		char c2[200], st[200], p[400], b[8192];
 		const char *roms_at, *card2_at, *music_at;
 		struct stat sb;
+		char locked[400];
+		int node;
 		int fd;
 
 		snprintf(c2, sizeof c2, "%s/card2", g_root);
@@ -3074,8 +3113,9 @@ int main(void)
 			text_of(p, got, sizeof got);
 			CHECK(!strcmp(got, "KEEP"), "deleting a folder followed a link in it: \"%s\"", got);
 
-			/* A socket under a file's name (a device node where the check
-			 * is root): no download, no resume through it */
+			/* A socket under a file's name, and a device node where the
+			 * computer lets the check have one: no download, no resume
+			 * through it */
 			snprintf(p, sizeof p, "%s/roms/psx/Sock.bin", c2);
 			CHECK(make_socket(p), "no socket for the check: %s", strerror(errno));
 			CHECK(get("/api/file?p=card2/roms/psx/Sock.bin", g_cookie) != 200, "a socket was downloaded");
@@ -3086,27 +3126,30 @@ int main(void)
 			remove(p);
 			remove(part);
 			hare_drop_paused();
-			if (geteuid() == 0) {
-				snprintf(p, sizeof p, "%s/roms/psx/Node.bin", c2);
-				CHECK(mknod(p, S_IFCHR | 0666, makedev(1, 3)) == 0, "no device node: %s", strerror(errno));
+			snprintf(p, sizeof p, "%s/roms/psx/Node.bin", c2);
+			node = make_node(p);
+			if (node) {
+				CHECK(lstat(p, &sb) == 0 && S_ISCHR(sb.st_mode), "the device node is not one");
 				CHECK(get("/api/file?p=card2/roms/psx/Node.bin", g_cookie) != 200, "a device node was downloaded");
-				remove(p);
+				remove_node(p, node);
+			} else {
+				printf("  skipped: a device node as a download, only root can have one there\n");
 			}
 
 			/* A folder the card will not open or describe (a damaged exFAT
 			 * folder gives EIO; here, a folder with no read or no search
-			 * permission stands in, where the check is not root): listed in
+			 * permission stands in, where a mode stops the check): listed in
 			 * its parent, which lists the rest; opening it says why */
-			if (geteuid() != 0) {
-				char locked[400], blind[400];
+			snprintf(locked, sizeof locked, "%s/roms/psx/Locked", c2);
+			mkdir(locked, 0777);
+			chmod(locked, 0);
+			if (!mode_passed_over(locked)) {
+				char blind[400];
 
-				snprintf(locked, sizeof locked, "%s/roms/psx/Locked", c2);
 				snprintf(blind, sizeof blind, "%s/roms/psx/Blind", c2);
-				mkdir(locked, 0777);
 				mkdir(blind, 0777);
 				snprintf(p, sizeof p, "%s/Inner", blind);    mkdir(p, 0777);
 				snprintf(p, sizeof p, "%s/g.bin", blind);    mkfile(p, "G");
-				chmod(locked, 0);
 				chmod(blind, 0444);
 				CHECK(req("GET", "/api/list?p=card2/roms/psx", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
 				      strstr(b, "\"name\":\"Locked\",\"path\":\"card2/roms/psx/Locked\"") &&
@@ -3116,13 +3159,15 @@ int main(void)
 				CHECK(req("GET", "/api/list?p=card2/roms/psx/Blind", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
 				      strstr(b, "\"name\":\"Inner\",\"path\":\"card2/roms/psx/Blind/Inner\",\"dir\":true") &&
 				      strstr(b, "\"name\":\"g.bin\""), "names the card will not describe were left out: %s", b);
-				chmod(locked, 0755);
 				chmod(blind, 0755);
 				snprintf(p, sizeof p, "%s/Inner", blind);    rmdir(p);
 				snprintf(p, sizeof p, "%s/g.bin", blind);    remove(p);
 				rmdir(blind);
-				rmdir(locked);
+			} else {
+				printf("  skipped: the folders that will not open, a folder's mode does not stop root\n");
 			}
+			chmod(locked, 0755);
+			rmdir(locked);
 
 			/* FIFOs, last: a FIFO opened as a file holds its opener until
 			 * the other end comes, which would be the server, for good.
