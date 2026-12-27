@@ -5,9 +5,9 @@
 # hold it. The saves and loads themselves run in the Simulator VM, where a
 # real port is saved, loaded and resumed.
 #
-# 1. The image carries it where the handheld runs ports: mk/cross.mk builds
+# 1. The image carries it where it saves ports: mk/cross.mk builds
 #    it for the helper "ports", plastron's package/zyperos puts it in
-#    /usr/lib/zyperos.
+#    /usr/lib/zyperos of an image with the SDL2 it needs.
 # 2. On Linux, it and the check's two sides (tools/portstate-check.c) build
 #    with every warning an error, as the device's build does.
 # 3. On Linux: it ends with its script's exit status, with and without a
@@ -33,9 +33,9 @@ grep -q '^\$(BUILD)/portstate: \$(PORTSTATE_SRC) src/procstates.h src/leftover.h
 	bad "mk/cross.mk does not build portstate for the helper \"ports\""
 Z=plastron/buildroot/package/zyperos/zyperos.mk
 grep -q '$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR)/usr/lib/zyperos/portstate' $Z &&
-	grep -q '$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTSTATE))' $Z &&
-	ok "plastron's package/zyperos puts portstate in /usr/lib/zyperos for a device with ports" ||
-	bad "plastron's package/zyperos does not put portstate in /usr/lib/zyperos for a device with ports"
+	grep -q '$(if $(BR2_PACKAGE_SDL2_STATES),$(ZYPEROS_INSTALL_PORTSTATE))' $Z &&
+	ok "plastron's package/zyperos puts portstate in /usr/lib/zyperos beside sdl2-states" ||
+	bad "plastron's package/zyperos does not put portstate in /usr/lib/zyperos beside sdl2-states"
 
 if [ "$(uname -s)" != Linux ]; then
 	echo "  skipped: the build and the runs, portstate is a Linux program (this is $(uname -s))"

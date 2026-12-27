@@ -1268,6 +1268,8 @@ def port_states(h):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
     if not h.img.on("BR2_PACKAGE_ZYPEROS_CRIU"):
         return no(h.img.why_off("BR2_PACKAGE_ZYPEROS_CRIU", "CRIU"))
+    if not h.img.on("BR2_PACKAGE_SDL2_STATES"):
+        return no(h.img.why_off("BR2_PACKAGE_SDL2_STATES", "the SDL2 that lets go of the display"))
     names = [s for s in (ROOT / "sd/zyperos/portstates.txt").read_text().splitlines() if s and s[0] != "#"]
     if not names:
         return no("no port is on `sd/zyperos/portstates.txt` yet")
@@ -2118,7 +2120,7 @@ ROWS = [
     row("Games and ports", "Save states in ports",
         "The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image "
         "carries CRIU",
-        port_states, ["DEV_HELPER_PORTS", "pkg:ZYPEROS_CRIU"],
+        port_states, ["DEV_HELPER_PORTS", "pkg:ZYPEROS_CRIU", "pkg:SDL2_STATES"],
         add="as for Java games, and a port on the list, saved and loaded on a real one",
         check="`make check-portstate`, `make check-port-nostates`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "PICO-8 Shader and Border",
@@ -2312,11 +2314,11 @@ PLUMBING = {
     "powerkey": "the power key",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
-    "sdl2-states": "the SDL2 that a port with save states loads, beside the system's",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
     "splash": "the boot animation, on every image",
     "zoneinfo": "the time zones, on every image",
     "zyperos": "the launcher, on every image",
+    "zyperos-oneclock": "a saved Java game's clocks after a restart, on a kernel with no time namespaces",
 }
 # Contradictions a handheld has today, each with why it stays: (handheld,
 # the contradiction's words as the row says them, why). Empty is the goal.

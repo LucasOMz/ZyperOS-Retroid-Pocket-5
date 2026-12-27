@@ -121,7 +121,7 @@ define ZYPEROS_INSTALL_TARGET_CMDS
 	$(if $(filter update,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_UPDATE))
 	$(if $(filter sppad,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_SPPAD))
 	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTROOT))
-	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTSTATE))
+	$(if $(BR2_PACKAGE_SDL2_STATES),$(ZYPEROS_INSTALL_PORTSTATE))
 	$(if $(filter apps,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_ZYAPP))
 	$(if $(filter store,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_ZYSTORE))
 endef
@@ -218,7 +218,9 @@ endef
 
 # A port's save states (ZyperOS's tools/portstate.c): it runs CRIU, which is
 # the image's, on the port's whole tree, so it is part of the system beside
-# portroot. The card's launch.sh starts a port through it only when the
+# portroot. Only beside the SDL2 that lets go of the display for it
+# (package/sdl2-states): an image without it saves no port, a Java game's
+# states or not. The card's launch.sh starts a port through it only when the
 # image has it
 define ZYPEROS_INSTALL_PORTSTATE
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR)/usr/lib/zyperos/portstate

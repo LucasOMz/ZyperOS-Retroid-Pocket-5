@@ -196,6 +196,12 @@ BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
 # Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
 # the launcher runs only while Sync is on and never during a game
 BR2_PACKAGE_SYNCTHING=y
+# A Java phone game's save states (diatom/src/procstate.h): its game is a
+# process of its own, which CRIU writes to files and makes again from them
+BR2_PACKAGE_ZYPEROS_CRIU=y
+# And a port's (tools/portstate.c): an SDL2 of its own that lets go of the
+# display while the port is saved, for the ports on sd/zyperos/portstates.txt
+BR2_PACKAGE_SDL2_STATES=y
 # Private Network's Meshnet program (MENU > Connections > Private Network,
 # meshnet/), which the launcher runs only once a player signed in
 BR2_PACKAGE_ZYPER_MESHNET=y
