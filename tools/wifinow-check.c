@@ -480,7 +480,10 @@ int main(int argc, char *argv[])
 		snprintf(dir, sizeof dir, "%s", argv[2]);
 		return !strcmp(argv[1], "--script") ? script(argv[3]) : cli(argv[argc - 1]);
 	}
-	alarm(120);
+	/* A last stop alone: a busy computer takes its time to start the stand-ins,
+	 * and tools/check-run.py knows a hang from that. What went before it is said. */
+	alarm(600);
+	setvbuf(stdout, NULL, _IOLBF, 0);
 	i18n_set(LANG_EN);
 	/* A buffer of its own: a path can be PATH_MAX long */
 	if (!(full = realpath(argv[0], NULL)) || strlen(full) >= sizeof self) return 1;
