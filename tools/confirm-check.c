@@ -91,7 +91,8 @@ static const char *const B_NONE[] = {
 };
 #define COUNT_OF(list) (sizeof (list) / sizeof *(list))
 /* Why a port closed: Close alone, and Close with Report a Bug */
-static const char *const WHY_CLOSE[] = { "why-retroarch", "why-memory", "why-portmaster", "why-files" };
+static const char *const WHY_CLOSE[] = { "why-retroarch", "why-memory", "why-portmaster", "why-files",
+                                         "why-room" };
 static const char *const WHY_REPORT[] = { "why-library", "why-old-system", "why-old-port", "why-bad-library",
                                           "why-bad-runtime", "why-program", "why-crash" };
 static const char *const WHY_NAMES[] = { "why-library", "why-old-system", "why-bad-library" };

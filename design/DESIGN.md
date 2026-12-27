@@ -6666,12 +6666,14 @@ Update's page (11.17) with its own words, and its own art.
   `src/portclosed.c` picks the question). 11.3's panel with the port's name
   for its heading and one sentence that says what happened. **Close** alone,
   the panel's width, where no report can change it: a port around RetroArch,
-  no memory left, no PortMaster, files the card could not read. **Close** and
+  no memory left, no PortMaster, files the card could not read, a full card
+  (a write that found no room with 64 MB or less free, or a crash with
+  nothing free; the words are a port's save's). **Close** and
   **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
   repair: a library ZyperOS does not have, or one too old, on either side, or
   one the port cannot use; a runtime the system cannot open; a program it
   cannot run; a crash. Nothing after a port that ran longer than 20 s (the
-  memory's end apart, at any time), that was quit, or whose log has no sure
+  memory's end and a full card apart, at any time), that was quit, or whose log has no sure
   cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of

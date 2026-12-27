@@ -69,6 +69,8 @@ static const char *put(const char *name, const char *text)
 
 /* The question after a run (src/portclosed.h): launch.sh's record `ran` and
  * the log `text`, read from their files */
+static long long room = 1ll << 30;   /* the card's free bytes, for asks */
+
 static void asks(const char *what, const char *ran, const char *text, cq_id q, const char *name)
 {
 	char log[256], got[64] = "";
@@ -77,7 +79,7 @@ static void asks(const char *what, const char *ran, const char *text, cq_id q, c
 
 	count++;
 	snprintf(log, sizeof log, "%s", put("zyperos.log", text));
-	if (port_ran_read(put("ran", ran), &r)) a = port_closed_why(&r, log, dir, got, sizeof got);
+	if (port_ran_read(put("ran", ran), &r)) a = port_closed_why(&r, log, dir, room, got, sizeof got);
 	if (a == q && !strcmp(got, name)) return;
 	printf("  FAIL %s: %s \"%s\", not %s \"%s\"\n", what, a < CQ_COUNT ? cq_of(a)->name : "nothing", got,
 	       q < CQ_COUNT ? cq_of(q)->name : "nothing", name);
@@ -125,6 +127,25 @@ static void questions(void)
 	asks("a long line's end is no line", RAN, text, CQ_COUNT, "");
 	snprintf(text, sizeof text, "%s%s\n" P "X.sh: line 9: 77 Segmentation fault      ./x", START, big);
 	asks("a cause after a long line, and no line end", RAN, text, CQ_WHY_CRASH, "");
+	/* No room: Minetest's own unpacking on a full card (an R36S), and the same
+	 * words with room on the card, which are of another filesystem (/tmp) */
+#define SEVENZIP "Characteristics = GNU LongName ASCII\n\n\nSystem ERROR:\nerrno=28 : No space left on device"
+	asks("no room, on a card that has it", RAN, SAID(SEVENZIP), CQ_COUNT, "");
+	room = 0;
+	asks("no room", RAN, SAID(SEVENZIP), CQ_WHY_ROOM, "");
+	asks("no room after minutes of unpacking", "400 1\n" P "X.sh\n", SAID(SEVENZIP), CQ_WHY_ROOM, "");
+	asks("a full card, and a port that says nothing of it", RAN, SAID("hello"), CQ_COUNT, "");
+	asks("a crash on a full card", RAN, SAID(P "X.sh: line 9: 77 Bus error      ./x"), CQ_WHY_ROOM, "");
+	asks("a library on a full card", RAN, SAID("./x" LOADING "libFLAC.so.8" CANNOT), CQ_WHY_LIBRARY, "libFLAC.so.8");
+	room = PORT_ROOM;
+	asks("the last 64 MB", RAN, SAID(SEVENZIP), CQ_WHY_ROOM, "");
+	asks("a crash with 64 MB free", RAN, SAID(P "X.sh: line 9: 77 Bus error      ./x"), CQ_WHY_CRASH, "");
+	room = PORT_ROOM + 1;
+	asks("more than that", RAN, SAID(SEVENZIP), CQ_COUNT, "");
+	room = -1;
+	asks("room not known", RAN, SAID(SEVENZIP), CQ_COUNT, "");
+	asks("a crash, room not known", RAN, SAID(P "X.sh: line 9: 77 Bus error      ./x"), CQ_WHY_CRASH, "");
+	room = 1ll << 30;
 	/* The record not there, cut off, or none */
 	asks("an empty record", "", SAID("./x" LOADING "libx.so.1" CANNOT), CQ_COUNT, "");
 	asks("a record cut off", "3 0\n" P "X", SAID("./x" LOADING "libx.so.1" CANNOT), CQ_COUNT, "");
@@ -265,6 +286,13 @@ int main(int argc, char **argv)
 	is(OOM("911", "syncthing") "port: ended, 137\n", PORTWHY_NONE, "");
 	is(OOM("4120", "game") "port: ended, 0\n", PORTWHY_NONE, "");
 	is("port: Quit in the in-game menu, ending it\n" OOM("4120", "game") "port: ended, 137\n", PORTWHY_NONE, "");
+	/* No room for a write, by the shell, 7-Zip, Python and Rust; the game shown
+	 * after it went on without */
+	is(P "X.sh: line 9: echo: write error: No space left on device", PORTWHY_ROOM, "");
+	is("errno=28 : No space left on device", PORTWHY_ROOM, "");
+	is("OSError: [Errno 28] No space left on device: '/roms/ports/x/data'", PORTWHY_ROOM, "");
+	is("Error: No space left on device (os error 28)", PORTWHY_ROOM, "");
+	is("errno=28 : No space left on device\nportkeys: showing the bar over pid 77\n", PORTWHY_NONE, "");
 	/* What comes after the port is not its own */
 	is("port: ended, 0\n[   91.5] exFAT-fs (mmcblk0p5): error, invalid access to FAT\n" LACKS, PORTWHY_NONE, "");
 	is(LACKS "port: ended, 0\n", PORTWHY_LIBRARY, "libFLAC.so.8");

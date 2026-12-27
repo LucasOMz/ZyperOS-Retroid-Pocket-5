@@ -321,6 +321,9 @@ void portwhy_line(portwhy *w, const char *line, size_t n)
 		if (!w->over && unreadable(p)) found(w, PORTWHY_FILES, "", 0);
 	} else if (w->over) {
 		return;
+	} else if (strstr(l, "No space left on device")) {
+		/* ENOSPC's words, whoever says them: the shell, 7-Zip, Python, Rust */
+		found(w, PORTWHY_ROOM, "", 0);
 	} else if (starts(l, "mount: ")) {
 		mount_line(w, l);
 	} else if ((p = shell(l))) {
@@ -346,6 +349,6 @@ void portwhy_text(portwhy *w, const char *text)
 portwhy_cause portwhy_say(const portwhy *w, long seconds)
 {
 	if (w->ended) return PORTWHY_NONE;
-	if (w->cause == PORTWHY_MEMORY) return w->cause;
+	if (w->cause == PORTWHY_MEMORY || w->cause == PORTWHY_ROOM) return w->cause;
 	return seconds >= 0 && seconds <= PORTWHY_EARLY_S ? w->cause : PORTWHY_NONE;
 }

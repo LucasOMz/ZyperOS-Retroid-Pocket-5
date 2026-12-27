@@ -35,6 +35,8 @@ typedef enum {
 	PORTWHY_PORTMASTER,       /* PortMaster's control.txt is not there */
 	PORTWHY_MEMORY,           /* the kernel ended it: no memory left */
 	PORTWHY_FILES,            /* the kernel could not read the card or a runtime */
+	PORTWHY_ROOM,             /* a write of the port's found no room. On which
+	                           * filesystem is not known */
 	PORTWHY_CRASH,            /* a program of the port's ended by a signal */
 } portwhy_cause;
 
@@ -66,9 +68,11 @@ typedef struct {
  *     game was played. The kernel ending it for memory is, at any time;
  *   - and portwhy_line forgets a cause that a sign of the game running came
  *     after.
+ *     A PORTWHY_ROOM is at any time too: unpacking a port's files, the write
+ *     that fails first, may take minutes.
  * The caller alone can see the card: for a PORTWHY_RUNTIME it looks for the
  * runtime's file, and with the file there it says what it says for
- * PORTWHY_BAD_RUNTIME. */
+ * PORTWHY_BAD_RUNTIME; and a PORTWHY_ROOM it says of a full card alone. */
 portwhy_cause portwhy_say(const portwhy *w, long seconds);
 
 /* One line of the port's part of the log, `n` bytes, with no line end. The

@@ -1316,6 +1316,8 @@ void port_after_run(app *a)
 	const char *file;
 	usbpower_guard guard;
 	port_ran ran;
+	struct statvfs card;
+	long long room = -1;
 	cq_id q;
 	int r, i;
 
@@ -1330,7 +1332,8 @@ void port_after_run(app *a)
 	for (i = 0; i < sys_kept(a) && !libs[0]; i++)
 		if (!strcmp(a->sys.systems[i].core, PORT_CORE) && pm_on_card(a->sys.systems[i].folder))
 			snprintf(libs, sizeof libs, "%s/%s/%s/libs", P_ROMS, a->sys.systems[i].folder, PM_FOLDER);
-	q = port_closed_why(&ran, log, libs, name, sizeof name);
+	if (statvfs(P_CARD, &card) == 0) room = (long long)card.f_bavail * (long long)card.f_frsize;
+	q = port_closed_why(&ran, log, libs, room, name, sizeof name);
 	if (q == CQ_COUNT) {
 		if (name[0]) fprintf(stderr, "launch: %s closed after %ld s: no runtime %s\n", file, ran.seconds, name);
 		return;
