@@ -14,7 +14,8 @@
  * 96 until 1.1.3, a number of its own on each side. No core ZyperOS had then
  * declares more than 77, but FBNeo adds an option for each cheat and IPS
  * patch a game has files for. make check-coreopt-max counts the options of
- * every core in vendor/cores against it. */
-#define CORE_OPTIONS_MAX 256
+ * every core in vendor/cores against it. Not 256: Core Settings keeps a row's
+ * number in a byte, and the number after the last option is its Reset row. */
+#define CORE_OPTIONS_MAX 255
 
 #endif
