@@ -159,6 +159,7 @@ mp4keys_migrate
 mp4keys_tag_migrate
 mp4l_from_key
 mp4t_from_key
+musicdl_running one flag read: a download of covers and lyrics holds the filing of albums up
 net_set_ca_path
 night_migrate_db
 no_games
@@ -230,7 +231,6 @@ redraw_now
 refresh_shots_shelf
 remove
 render
-rescan_all
 restart_said_keys a key of the home, no work
 restore_place
 result_message
@@ -249,6 +249,7 @@ shelf_letter_jump
 shelf_open_dir
 shelf_owner
 shelf_reveal
+shelves_card2_rebuild only once an album moved under its artist, which takes the player's answer to a question asked in this loop: never on its first pass
 shot_card2_set
 shot_loadstate_take
 shot_motion
