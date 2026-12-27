@@ -697,23 +697,23 @@ pub fn keep_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
     Ok(boot)
 }
 
-/// The card's own lines an update keeps whatever the board, each with the
-/// values the system reads: zy_start=plain (the plain start, no quick one) and
-/// zy_quick=0 or 1 (the quicker loader off, or on for a board not on its
-/// list). Someone whose screen stayed dark puts one in; an update that took it
-/// out would make the screen dark again. Every other own line goes, as the
-/// image's file has it.
-const OWN: [(&str, &[&str]); 2] = [("zy_start", &["plain"]), ("zy_quick", &["0", "1"])];
-
-/// The lines of OWN the card's own r36s-boot.txt (`card`) sets: each its last
-/// line not commented out, as U-Boot reads it, and only with a value OWN has
-pub fn own_lines(card: &str) -> Vec<(&'static str, &str)> {
-    OWN.iter()
-        .filter_map(|&(key, values)| value_in(card, key).filter(|v| values.contains(v)).map(|v| (key, v)))
-        .collect()
+/// The card's own lines an update keeps whatever the board, as the system
+/// reads them: zy_start=plain (the plain start, no quick one), its last line
+/// not commented out as U-Boot's env import takes it, and zy_quick=0 (the
+/// quick loader off), any line of it, with blanks before it or after its "="
+/// too, as the system holds the quick loader off by any. Someone whose screen
+/// stayed dark puts one in; an update that took it out would make the screen
+/// dark again. Every other own line goes, as the image's file has it.
+pub fn own_lines(card: &str) -> Vec<(&'static str, &'static str)> {
+    let start = (value_in(card, "zy_start") == Some("plain")).then_some(("zy_start", "plain"));
+    let quick = card
+        .lines()
+        .any(|l| l.trim_start().strip_prefix("zy_quick=").is_some_and(|v| v.trim_start().starts_with('0')))
+        .then_some(("zy_quick", "0"));
+    start.into_iter().chain(quick).collect()
 }
 
-/// A boot partition's FAT (its whole bytes) with the lines of OWN the card's
+/// A boot partition's FAT (its whole bytes) with the own lines the card's
 /// own r36s-boot.txt (`card`, read on the card: cardfile.rs) sets put in the
 /// image's, for an update with a board picked or kept: each once, under its
 /// commented-out example or at the end, with the file's own line ends,

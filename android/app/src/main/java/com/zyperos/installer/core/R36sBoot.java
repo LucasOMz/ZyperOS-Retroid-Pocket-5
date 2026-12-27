@@ -234,16 +234,12 @@ public final class R36sBoot {
         return v == null || v.isEmpty() ? null : v;
     }
 
-    /** zy_start's value the system reads: the plain start, no quick one */
-    static final String[] START = {"plain"};
-    /** zy_quick's values the system reads: the quicker loader off, or on for a board not on its list */
-    static final String[] QUICK = {"0", "1"};
-
     /**
-     * The card's own start lines an update keeps whatever the board: zy_start and zy_quick, each its
-     * last line not commented out and only with a value the system reads (null for none). Someone
-     * whose screen stayed dark puts one in; an update that took it out would make the screen dark
-     * again. Every other own line goes, as the image's file has it. Immutable.
+     * The card's own start lines an update keeps whatever the board, as the system reads them (null for
+     * none): zy_start=plain (the plain start, no quick one), its last line not commented out, and
+     * zy_quick=0 (the quick loader off), any line of it, with blanks before it or after its "=" too.
+     * Someone whose screen stayed dark puts one in; an update that took it out would make the screen
+     * dark again. Every other own line goes, as the image's file has it. Immutable.
      */
     public static final class OwnLines {
         public final String start;
@@ -272,14 +268,15 @@ public final class R36sBoot {
         }
     }
 
-    /** The start lines {@code text} gives with a value the system reads, or null when it gives neither */
-    public static OwnLines ownLines(String text) {
-        String start = known(valueIn(text, "zy_start"), START), quick = known(valueIn(text, "zy_quick"), QUICK);
-        return start == null && quick == null ? null : new OwnLines(start, quick);
-    }
+    /** A zy_quick=0 line as the system finds one: blanks allowed before it and after its "=" */
+    private static final java.util.regex.Pattern QUICK_OFF = java.util.regex.Pattern.compile("^\\s*zy_quick=\\s*0");
 
-    private static String known(String value, String[] values) {
-        return value != null && java.util.Arrays.asList(values).contains(value) ? value : null;
+    /** The start lines {@code text} gives as the system reads them, or null when it gives neither */
+    public static OwnLines ownLines(String text) {
+        String start = "plain".equals(valueIn(text, "zy_start")) ? "plain" : null;
+        String quick = null;
+        for (String line : text.split("\n", -1)) if (QUICK_OFF.matcher(line).find()) quick = "0";
+        return start == null && quick == null ? null : new OwnLines(start, quick);
     }
 
     /**

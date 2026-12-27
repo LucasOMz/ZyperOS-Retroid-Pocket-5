@@ -117,7 +117,7 @@ object Preparer {
         // or a motor its owner added; nothing for the card's own default with no motor
         val picked = board?.takeIf { handheld.boards && (it.value() != null || it.parts != null) }
         val kept = keep?.takeIf { handheld.boards && picked == null }
-        val ownLines = own?.takeIf { handheld.boards }
+        val ownLines = BootLines.ownFor(data, handheld, own)
         val panels = data.panels(handheld.id)
         val panelRow = panel?.takeIf { panels != null && it.writes() }
         val dir = workDir(context).apply { mkdirs() }

@@ -191,11 +191,15 @@ pub fn write_here(
             }
         }
     } else {
-        // An update of an R36S with its board picked keeps the card's own
-        // start lines too (r36s.rs, own_into_boot): the card is opened first
-        // and its r36s-boot.txt read on it, as when its board is kept
-        let r36s = action == Action::Update && board.is_some_and(|b| crate::panels::find(b).is_none());
-        let (over, mut card) = if r36s {
+        // An update of an R36S's card keeps the card's own start lines
+        // whatever the page picked (r36s.rs, own_into_boot): the card is
+        // opened first and its r36s-boot.txt read on it, as when its board is
+        // kept
+        let image = match action {
+            Action::Update => crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?,
+            Action::Fresh => None,
+        };
+        let (over, mut card) = if keeps_own_lines(action, image) {
             let mut card = crate::device::open(card_id)?;
             match crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT).and_then(|text| build(board, None, text.as_deref())) {
                 Ok(over) => (over, card),
@@ -215,9 +219,9 @@ pub fn write_here(
         // card, as the update would write the image's boot partition without
         // the line and the handheld would start as the other
         if action == Action::Update && handheld.is_none() {
-            let named = match crate::image::device_of(source) {
-                Ok(Some(system)) => crate::carried::on_device(&mut card, system),
-                _ => Ok(None),
+            let named = match image {
+                Some(system) => crate::carried::on_device(&mut card, system),
+                None => Ok(None),
             };
             match named {
                 Ok(None) => {}
@@ -476,10 +480,10 @@ fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<cr
 
 /// Whether an update reads the card's own start lines to keep them (r36s.rs,
 /// own_lines): for the image of a handheld with boards (the R36S's, which
-/// the RGB20S's card is too), whatever the page picked
+/// the RGB20S's card is too), whatever the page picked. Asked of the image,
+/// as the lines are in its boot file, Not sure and a carried handheld too
 fn keeps_own_lines(action: Action, image: Option<crate::cards::Device>) -> bool {
-    let _ = (action, image);
-    false
+    action == Action::Update && image.is_some_and(|d| !d.spec().boards.is_empty())
 }
 
 #[cfg(test)]

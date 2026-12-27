@@ -101,21 +101,29 @@ pub fn on_device<T: Read + Seek>(card: &mut T, name: &str) -> Result<Option<Stri
     if entry.len() > MAX_TXT {
         return Ok(None);
     }
-    let mut text = String::new();
-    if entry.to_file().take(MAX_TXT).read_to_string(&mut text).is_err() {
+    let mut bytes = Vec::new();
+    if entry.to_file().take(MAX_TXT).read_to_end(&mut bytes).is_err() {
         return Ok(None);
     }
-    Ok(Some(text))
+    Ok(Some(text_of(bytes)))
 }
 
-/// The file `name` at the top of a boot partition mounted at `root`, None
-/// when it isn't there, can't be read, or is over MAX_TXT
+/// The file `name` at the top of a boot partition mounted at `root` (text_of),
+/// None when it isn't there, can't be read, or is over MAX_TXT
 pub fn on_volume(root: &Path, name: &str) -> Option<String> {
     let file = std::fs::File::open(root.join(name)).ok()?;
     if file.metadata().ok()?.len() > MAX_TXT {
         return None;
     }
-    let mut text = String::new();
-    file.take(MAX_TXT).read_to_string(&mut text).ok()?;
-    Some(text)
+    let mut bytes = Vec::new();
+    file.take(MAX_TXT).read_to_end(&mut bytes).ok()?;
+    Some(text_of(bytes))
+}
+
+/// A boot file's text: a byte that isn't UTF-8 (an accented letter in a
+/// comment, saved by an older editor) is read as the replacement character,
+/// so the file's own lines, all plain ASCII, still count, as on the
+/// handheld, which reads them as bytes
+fn text_of(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }

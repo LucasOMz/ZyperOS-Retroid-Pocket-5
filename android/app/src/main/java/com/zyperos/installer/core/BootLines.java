@@ -106,9 +106,12 @@ public final class BootLines {
         fat.put("", r.bootTxt, R36sBoot.withOwn(text, lines).getBytes(StandardCharsets.UTF_8));
     }
 
-    /** The card's own start lines {@code own} that go on {@code handheld}'s card, or null */
+    /**
+     * The card's own start lines {@code own} that go on {@code handheld}'s card, or null: for a card written with
+     * the image of a handheld with boards (the R36S's, which the RGB20S's card is too), whatever the board picked
+     */
     public static R36sBoot.OwnLines ownFor(InstallerData data, InstallerData.Handheld handheld, R36sBoot.OwnLines own) {
-        return own != null && handheld.boards ? own : null;
+        return own != null && data.imageOf(handheld).boards ? own : null;
     }
 
     /** Whether r36s-boot.txt reads back with the card's own start lines {@code lines} as {@link #own} put them */
