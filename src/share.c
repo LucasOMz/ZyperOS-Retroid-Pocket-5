@@ -846,7 +846,7 @@ static bool game_goes(int i)
  * as that game's own row. */
 static bool place_free(const char *dest, const srow_key *row)
 {
-	if (R.cfg.place_ok) return R.cfg.place_ok(dest, !row->item && !row->bios);
+	if (R.cfg.place_ok) return R.cfg.place_ok(dest, row->item || row->bios ? NULL : row->file);
 	return !(row->item && !strncmp(dest, "bios/", 5));
 }
 

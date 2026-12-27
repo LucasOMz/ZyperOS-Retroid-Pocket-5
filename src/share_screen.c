@@ -304,37 +304,60 @@ static bool system_file_ok(const system_cfg *s, const char *rest, bool game)
 	return false;
 }
 
-/* A port's file under Ports, `rest` below it: its script at the top, a file
- * in a folder of its own, or its finished cover or video. Never PortMaster's
- * script or folder, which every port runs on, no hidden name at the top, and
- * nothing of a Mac's. In the port's folder a dot name is the port's. */
-static bool port_file_ok(const char *rest)
+/* pi_folder_free, asked once for the files of a folder that come one after
+ * the other: some ports have a thousand */
+static bool port_folder_free(const char *dir, const char *top, const char *script)
+{
+	static char last[LIB_PATH * 3];
+	static unsigned at;
+	static bool ok;
+	char key[LIB_PATH * 3];
+
+	if (snprintf(key, sizeof key, "%s\n%s\n%s", dir, top, script) >= (int)sizeof key) return false;
+	if (strcmp(key, last) || plat_now_ms() - at > 500u) {
+		ok = pi_folder_free(dir, top, script);
+		snprintf(last, sizeof last, "%s", key);
+		at = plat_now_ms();
+	}
+	return ok;
+}
+
+/* The file at `rest` of the Ports folder `dir`, of a port that starts by
+ * `script`: that script at the top, its finished cover or video, or a file in
+ * a folder no other port here runs from. Never a name that is PortMaster's,
+ * which every port runs on, no hidden name at the top, and nothing of a
+ * Mac's. In the port's folder a dot name is the port's. */
+static bool port_file_ok(const char *dir, const char *rest, const char *script)
 {
 	const char *slash = strchr(rest, '/'), *ext = ext_of(rest), *base = strrchr(rest, '/');
+	const size_t stem = strlen(script) > 3 ? strlen(script) - 3 : 0;
 	char top[LIB_PATH];
 
+	if (!stem || strcasecmp(script + stem, ".sh") || strchr(script, '/') || script[0] == '.' || strchr(script, '~') ||
+	    pi_reserved(script)) return false;
 	if (!strncmp(rest, ".media/", 7)) {
 		const char *name = rest + 7;
 
-		return *name && name[0] != '.' && !strchr(name, '/') && ext && (!strcmp(ext, "png") || !strcmp(ext, "mp4"));
+		return !strncmp(name, script, stem) && (!strcmp(name + stem, ".png") || !strcmp(name + stem, ".mp4"));
 	}
-	if (snprintf(top, sizeof top, "%.*s", slash ? (int)(slash - rest) : (int)strlen(rest), rest) >= (int)sizeof top) return false;
+	if (!slash) return ext && !strcmp(rest, script);
+	if (snprintf(top, sizeof top, "%.*s", (int)(slash - rest), rest) >= (int)sizeof top) return false;
 	/* A card drops a name's last dots and spaces, and a FAT32 one has a
 	 * short name for each long one: "PortMaster." and "PORTMA~1" are it too */
-	if (!top[0] || top[0] == '.' || strchr(". ", top[strlen(top) - 1]) || strchr(top, '~') || pi_runtime(top)) return false;
-	if (macfile_name(base ? base + 1 : rest)) return false;
-	return slash ? slash[1] != '\0' : ext && !strcasecmp(ext, "sh");
+	if (!top[0] || top[0] == '.' || top[0] == ' ' || strchr(". ", top[strlen(top) - 1]) || strchr(top, '~') ||
+	    pi_reserved(top) || macfile_name(base + 1) || !slash[1]) return false;
+	return port_folder_free(dir, top, script);
 }
 
 /* share_recv_cfg's place_ok: whether a share may write the file at
- * `page_path` (File Transfer's page path), a game's file or a plain one's or
- * a BIOS row's. A system's folder by the rule above, on either card; a BIOS
+ * `page_path` (File Transfer's page path), of a game that starts by `game`,
+ * or (NULL) a plain file or a BIOS row's. A system's folder by the rule above, on either card; a BIOS
  * file by its name; a plain item in the player's music, books, films, menu
  * music or saves; anything under Received; and nothing else. */
-static bool recv_place_ok(const char *page_path, bool game)
+static bool recv_place_ok(const char *page_path, const char *game)
 {
 	char folder[CFG_STR];
-	const char *p = page_path, *slash;
+	const char *p = page_path, *slash, *root = P_ROMS, *under;
 
 	if (!p) return false;
 	if (!strncmp(p, "received/", 9)) return p[9] != '\0';
@@ -359,6 +382,8 @@ static bool recv_place_ok(const char *page_path, bool game)
 		size_t n;
 
 		p += 6;
+		root = card2_mount_path();
+		under = p;
 		card2_root_shown(card2_game_root(P_ROMS, 1), card2_mount_path(), shown, sizeof shown);
 		n = strlen(shown);
 		if (n) {
@@ -367,6 +392,7 @@ static bool recv_place_ok(const char *page_path, bool game)
 		}
 	} else if (!strncmp(p, "roms/", 5)) {
 		p += 5;
+		under = p;
 	} else {
 		return false;
 	}
@@ -378,8 +404,13 @@ static bool recv_place_ok(const char *page_path, bool game)
 
 		/* A port as a port alone, never as a plain file of the player's:
 		 * the offer says it is a program */
-		if (ports_system(s)) return game && port_file_ok(slash + 1);
-		return s && system_file_ok(s, slash + 1, game);
+		if (ports_system(s)) {
+			char dir[LIB_PATH];
+
+			return game && snprintf(dir, sizeof dir, "%s/%.*s", root, (int)(slash - under), under) < (int)sizeof dir &&
+			       port_file_ok(dir, slash + 1, game);
+		}
+		return s && system_file_ok(s, slash + 1, game != NULL);
 	}
 }
 

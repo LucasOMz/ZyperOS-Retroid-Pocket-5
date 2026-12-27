@@ -44,7 +44,7 @@ static unsigned long long g_space;
 static const char *g_refuse[8], *g_nodest;
 static int g_nrefuse;
 
-static bool place_ok(const char *page, bool game)
+static bool place_ok(const char *page, const char *game)
 {
 	fprintf(stderr, "place\t%s\t%s\n", game ? "game" : "plain", page);
 	for (int i = 0; i < g_nrefuse; i++)

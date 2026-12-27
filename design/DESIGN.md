@@ -14906,10 +14906,11 @@ is done on the sender's word:
   would land is made of this handheld's own names, never of a path the
   list gives.
 - **A port lands on the Ports shelf** of a handheld that runs them, after
-  its own two lines in the offer: its script at the top, the files of its
-  folder, its cover and its video. Never PortMaster's script or folder, by
-  any name a card takes for them, and never as a plain file. Nothing starts
-  by itself.
+  its own two lines in the offer: the script it starts by, its cover, its
+  video, and files in a folder that no other port here runs from. So what is
+  taken as one port cannot change another. Never a name that is PortMaster's,
+  or that a card takes for one, and never as a plain file. Nothing starts by
+  itself.
 - **A game lands in a game system's folder, and nowhere else**: a folder
   that is a system's here, and never a system that a program of its own runs,
   or MP4's, whose folders hold what the launcher starts. In it, no name that begins with a dot and no list the launcher

@@ -392,24 +392,31 @@ def receives_port(binary, tmp, rs, desk, sc, shots):
         check(w.step('b', 'systems'), 'B: the home again')
         send.stop()
 
-        # A list no sender makes: what would replace or feed PortMaster, or
-        # is no port's file, by any name a card takes for it
+        # A list no sender makes: what would replace or feed PortMaster, by
+        # any name a card takes for it, or belongs to another port, or is no
+        # port's file; and one new port as it should be
+        (here / 'Coral.sh').write_text('#!/bin/bash\nGAMEDIR="/$directory/ports/coral"\n')
+        sc.put(here / 'coral/run.bin', 100)
         before = {p for p in here.rglob('*')}
         forger = sc.Forger(dict(os.environ, **net), 'Pixel 2 7F2A')
-        bad = {'Its script': 'PortMaster.sh', 'Its folder': 'PortMaster/control.txt', 'By case': 'portmaster/control.txt',
-               'By a dot': 'PortMaster./control.txt', 'Short name': 'PORTMA~1/control.txt', 'No script': 'notes.txt',
-               'Hidden': '.hidden/x.sh', 'Art': '.media/x.sh'}
+        bad = {'Its folder': 'PortMaster/control.txt', 'By case': 'portmaster/control.txt', 'By a dot': 'PortMaster./control.txt',
+               'Short name': 'PORTMA~1/control.txt', 'Offline': 'PortMaster-offline/PortMaster.zip', 'No script': 'notes.txt',
+               'Hidden': '.hidden/x', 'Art': '.media/x.sh', 'Art of another': '.media/Coral.png', 'Script of another': 'Coral Two.sh',
+               'Folder of another': 'coral/new.so', 'By its case': 'CORAL/new.so'}
         lines = ['game\tMoss Knight\tGame Boy Advance\tGBA\tMoss Two.gba', 'file\troms\tGame Boy Advance/Moss Two.gba\t10\t1']
         for title, rel in bad.items():
-            lines += [f'game\t{title}\tPorts\tPRT\t{rel}', f'file\troms\tPorts/{rel}\t10\t1']
+            lines += [f'game\t{title}\tPorts\tPRT\tEvil.sh', f'file\troms\tPorts/{rel}\t10\t1']
+        lines += ['game\tIts script\tPorts\tPRT\tPortMaster.sh', 'file\troms\tPorts/PortMaster.sh\t10\t1',
+                  'game\tFine\tPorts\tPRT\tFine.sh', 'file\troms\tPorts/fine/data\t10\t1', 'file\troms\tPorts/Fine.sh\t10\t1']
         check(forger.post(lines) == 200 and offered(), 'an offer with files that are no port of its own')
         check(w.step('right', head, 'Take Them'), 'Right: Take Them')
         w.press('a')
         ans = forger.taken()
         puts = [l.split('\t')[2] for l in ans.splitlines() if l.startswith('put\t')]
         kinds = [l.split('\t')[2] for l in ans.splitlines() if l.startswith('row\t')]
-        check(puts == ['roms/Game Boy Advance/Moss Two.gba'] and kinds == ['new'] + ['refused'] * len(bad),
-              f'takes the game and none of them: {puts}, {dict(zip(["game", *bad], kinds))}')
+        check(puts == ['roms/Game Boy Advance/Moss Two.gba', 'roms/Ports/fine/data', 'roms/Ports/Fine.sh'] and
+              kinds == ['new'] + ['refused'] * (len(bad) + 1) + ['new'],
+              f'takes the game, the new port and none of them: {puts}, {dict(zip(["game", *bad, "Its script", "Fine"], kinds))}')
         check({p for p in here.rglob('*')} == before, 'and nothing is made on the Ports shelf')
     finally:
         stop(w, sock)

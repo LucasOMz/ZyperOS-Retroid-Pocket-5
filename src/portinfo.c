@@ -21,6 +21,11 @@ bool pi_runtime(const char *name)
 	                !strcasecmp(name, "PortMaster/"));
 }
 
+bool pi_reserved(const char *name)
+{
+	return name && !strncasecmp(name, "PortMaster", 10);
+}
+
 static char *slurp(const char *path, size_t max, size_t *len)
 {
 	/* on the second card, never through a link and never a FIFO waited
@@ -279,4 +284,43 @@ int pi_folders(const char *dir, const pi_port *all, int n, const char *script,
 			snprintf(out[m++], PI_NAME, "%s", real);
 	}
 	return m;
+}
+
+bool pi_folder_free(const char *dir, const char *folder, const char *script)
+{
+	char real[PI_NAME], (*theirs)[PI_NAME];
+	struct dirent *e;
+	pi_port *all;
+	DIR *d;
+	int n, i, k, nt;
+	bool ok = true, ours = false;
+
+	if (!pi_real_folder(dir, folder, real, sizeof real)) return true;
+	all = malloc(PI_MAX * sizeof *all);
+	theirs = malloc(PI_ITEMS * sizeof *theirs);
+	d = card2io_opendir(dir);
+	if (!all || !theirs || !d) {
+		if (d) closedir(d);
+		free(all); free(theirs);
+		return false;
+	}
+	n = pi_scan(dir, all, PI_MAX);
+	for (i = 0; i < n && !ours; i++) {
+		bool has = false;
+
+		for (k = 0; k < all[i].nfolders; k++) if (!strcasecmp(all[i].folders[k], real)) has = true;
+		for (k = 0; has && k < all[i].nscripts; k++) if (!strcasecmp(all[i].scripts[k], script)) ours = true;
+	}
+	while (!ours && ok && (e = readdir(d))) {
+		size_t len = strlen(e->d_name);
+
+		if (card_hidden_name(e->d_name) || len < 4 || strcasecmp(e->d_name + len - 3, ".sh") ||
+		    !strcasecmp(e->d_name, script)) continue;
+		nt = pi_folders(dir, all, n, e->d_name, theirs, PI_ITEMS);
+		for (k = 0; k < nt; k++) if (!strcasecmp(theirs[k], real)) ok = false;
+	}
+	closedir(d);
+	free(all);
+	free(theirs);
+	return ok;
 }

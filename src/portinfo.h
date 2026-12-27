@@ -55,6 +55,18 @@ bool pi_real_folder(const char *dir, const char *name, char *out, size_t n);
 /* PortMaster's own: its script or its folder, by name */
 bool pi_runtime(const char *name);
 
+/* A name at the top of Roms/Ports that is PortMaster's to have: its script and
+ * folder, the folder its own release files are installed from
+ * (PM_OFFLINE_DIR), and any other that begins with its name. Nobody else's
+ * port goes there. */
+bool pi_reserved(const char *name);
+
+/* Whether the port that starts by `script` may have files in `folder` of
+ * `dir`: the folder is not there, or no other port there runs from it, or its
+ * port.json names the script. Reads the ports of `dir` where the folder is
+ * there; false when it could not. */
+bool pi_folder_free(const char *dir, const char *folder, const char *script);
+
 /* The port.json of `folder`, or NULL */
 const pi_port *pi_of_folder(const pi_port *all, int n, const char *folder);
 

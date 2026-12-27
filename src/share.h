@@ -237,8 +237,10 @@ typedef struct {
 	 * sender's: asked for every file of an offer, with the page path it
 	 * would be written to ("roms/Game Boy Advance/x.gba",
 	 * "bios/scph5501.bin", "received/Trip/a.png"; the names as they would
-	 * be on the card, byte for byte, never an escape) and whether it is a
-	 * game's file (true) or a plain item's or a BIOS row's (false). Asked
+	 * be on the card, byte for byte, never an escape) and, of a game's row,
+	 * the file the game starts by, under its system's folder ("x.gba"): NULL
+	 * for a plain item's or a BIOS row's. So a port's row can be held to
+	 * that port's own files. Asked
 	 * when the offer is judged, at each change of the Card row, and again
 	 * at Take Them for what is about to be taken: if the answer changed,
 	 * share_recv_take takes nothing and the rows are the offer as it is
@@ -249,7 +251,7 @@ typedef struct {
 	 * place File Transfer's rules allow, but that a plain item never goes
 	 * under bios/ - a BIOS file travels as a game's BIOS row, or as a plain
 	 * item only where this says so. */
-	bool (*place_ok)(const char *page_path, bool game);
+	bool (*place_ok)(const char *page_path, const char *game);
 } share_recv_cfg;
 
 void share_recv_init(const share_recv_cfg *cfg);
