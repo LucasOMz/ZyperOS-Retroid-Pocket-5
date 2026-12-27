@@ -279,7 +279,8 @@ static long ms_now(void)
 
 static sunxisign_panel P;
 static void gone_in_middle(int n) { if (n == 2) sunxisign_hide(&P); }
-static void flips(int n) { if (n % 2 == 0) yoffset = 768 - yoffset; }
+static void flips(int n) { (void)n; yoffset = 768 - yoffset; }
+static void flip_once(int n) { if (n == 2) yoffset = 768 - yoffset; }
 
 int main(void)
 {
@@ -377,12 +378,12 @@ int main(void)
 		ngeom = 0;
 		at_geom = flips;
 		for (int i = 0; i < 10; i++) got += source_look(false, &is, &waited) != NULL;
-		CHECK(got == 9, "a flip into every copy: the first let go of, and pictures all the same");
+		CHECK(got == 10 && ngeom == 21, "a flip into every copy: each look gives a picture, and only the first copies twice");
 		at_geom = NULL;
 		source_look(false, &is, &waited);
 		ngeom = 0;
-		at_geom = flips;
-		CHECK(!source_look(false, &is, &waited), "after a copy with none, a flip gives none again");
+		at_geom = flip_once;
+		CHECK(source_look(false, &is, &waited) && ngeom == 3, "one flip after a copy with none: copied once more");
 		at_geom = NULL;
 	}
 	source_close();

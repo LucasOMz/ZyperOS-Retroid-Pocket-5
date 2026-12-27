@@ -18,12 +18,11 @@
  *   show a private screen by then;
  * - source_is reads no pixel: it is what runs while a private screen is up;
  * - even sizes, upright, the shape in 16.16, and nothing for a dark panel;
- * - a page that flipped while it was copied gives no picture for that look:
- *   yoffset is asked again after the copy, and the next look takes the new
- *   one. Where the next one flips too, the copy takes longer than the game's
- *   frame and each one after it would as well, so those are taken as they
- *   are, with a seam where the game drew on: a share of a fast game has
- *   fewer pictures, never none. The first copy with no flip ends that.
+ * - a page that flipped while it was copied is copied once more, the new one:
+ *   yoffset is asked again after the copy. Where that one flips too, the copy
+ *   takes longer than the game's frame and each one after it would as well, so
+ *   those are taken as they are, with a seam where the game drew on, and none
+ *   is copied twice until one had no flip. NULL is a dark panel alone.
  *
  * The picture is NV12 (fbread.h's fbread_nv12, BT.601 limited, Share
  * Screen's to_i420 numbers), as the GPU gives a DRM panel's: a third of
@@ -61,7 +60,7 @@ static uint32_t      *g_panel, *g_up;
 static uint8_t       *g_nv12;
 static size_t         g_n;
 static uint32_t       g_a[FBREAD_SIDE], g_b[FBREAD_SIDE];
-static int            g_flips;                   /* copies in a row that a flip came into */
+static bool           g_slow;                    /* a copy takes longer than the game's frame */
 static bool           g_ask, g_signed;           /* source_sign, source_signed */
 static int            g_disp = -1, g_pw, g_ph;   /* the engine and its panel */
 
@@ -201,12 +200,19 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 		g_n = g_panel && g_up && g_nv12 ? n : 0;
 		if (!g_n) return NULL;
 	}
-	if (!(px = fbread_copy(g_map, &g, half, g_panel, g_up, g_a, g_b))) return NULL;
-	if (!geom(&after)) return NULL;
-	/* The page flipped while it was copied: what was copied may be half the
-	 * next picture. The first in a row is let go of */
-	if (after.yoffset == g.yoffset && after.xoffset == g.xoffset) g_flips = 0;
-	else if (g_flips == 0) return g_flips = 1, NULL;
+	for (int again = 0;; again++) {
+		if (!(px = fbread_copy(g_map, &g, half, g_panel, g_up, g_a, g_b)) || !geom(&after)) return NULL;
+		if (after.yoffset == g.yoffset && after.xoffset == g.xoffset) {
+			g_slow = false;
+			break;
+		}
+		/* The page flipped while it was copied: what was copied may be
+		 * half the next picture */
+		if (again) g_slow = true;
+		if (g_slow) break;
+		g.yoffset = after.yoffset;
+		g.xoffset = after.xoffset;
+	}
 	/* The sign gone since: this picture has none */
 	if (g_signed) g_signed = sign_now();
 	fbread_nv12(px, is->w, is->h, g_nv12);
@@ -223,8 +229,8 @@ void source_close(void)
 	if (g_fd >= 0) close(g_fd);
 	if (g_disp >= 0) close(g_disp);
 	g_disp = -1;
+	g_slow = false;
 	g_signed = false;
-	g_flips = 0;
 	g_map = NULL;
 	g_len = 0;
 	g_fd = -1;
