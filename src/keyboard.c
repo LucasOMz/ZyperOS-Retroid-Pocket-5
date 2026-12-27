@@ -140,10 +140,11 @@ static void ins(kb_state *k, char c, int cap)
 
 static void del_left(kb_state *k)
 {
-	if (k->cur <= 0) return;
-	memmove(k->buf + k->cur - 1, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
-	k->cur--;
-	k->len--;
+	const int to = kb_left(k->buf, k->cur);
+
+	memmove(k->buf + to, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
+	k->len -= k->cur - to;
+	k->cur = to;
 }
 
 /* What an action does, from its key or from its button: one path for both,
@@ -1238,11 +1239,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 		 * press at a time is the thing this exists to avoid. */
 		if (in_repeat(in, IN_L1)) {
 			kb_heard(in, IN_L1, k.cur > 0);
-			if (k.cur > 0) k.cur--;
+			k.cur = kb_left(k.buf, k.cur);
 		}
 		if (in_repeat(in, IN_R1)) {
 			kb_heard(in, IN_R1, k.cur < k.len);
-			if (k.cur < k.len) k.cur++;
+			k.cur = kb_right(k.buf, k.cur);
 		}
 
 		/* A types the key it is on, and on an action key does what that
@@ -1329,10 +1330,8 @@ draw:
 		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the keyboard's title, the key under the focus
-		 * (ten a row) as its row, and what is typed so far. Said after the
-		 * frame is drawn, as a menu's is: the page under it, drawn by
-		 * `panel`, says itself (src/music_screen.c), and what is said last
-		 * is what is in front */
+		 * (ten a row) as its row, and what is typed so far; after the page under
+		 * it is drawn, which says its own (src/music_screen.c) */
 		desk_note_focus(title, k.row * KB_COLS + k.col, k.buf);
 #endif
 		plat_draw_osd(r);
@@ -1502,8 +1501,8 @@ draw:
 		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the pad's title, and the key under the
-		 * focus as its row, a digit or delete's and done's word, after
-		 * the frame as the keyboard's */
+		 * focus as its row, a digit or delete's and done's word; after the
+		 * page under it, as the keyboard's */
 		{
 			char key[2] = { kp_key(k.row, k.col, &act), '\0' };
 

@@ -11,6 +11,8 @@ CHECKS += check-music-pages
 #| A favorite moved up keeps its place when the favorites change next, and the record of what was
 #| played keeps what another process counted meanwhile. A song's Details on a playlist's page has
 #| Move Down on the first song and Move Up on the last, its rows read off the cursor
+#| All Songs, three albums' songs, has the cover of the album of the song under the cursor, held Down
+#| to the end too
 
 check-music-pages: native
 	@python3 tools/music-pages-check.py
