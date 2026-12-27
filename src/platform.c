@@ -890,6 +890,18 @@ long plat_spawn_detached_pid(char *const argv[], const char *const envkv[],
 	return pid;
 }
 
+long plat_spawn_own(char *const argv[], const char *const envkv[],
+                    const char *workdir)
+{
+	char **env = child_environ(envkv);
+	long pid;
+
+	if (!env) return -1;
+	pid = spawn_own(argv, env, workdir);
+	free(env);
+	return pid;
+}
+
 bool plat_spawn_detached(char *const argv[], const char *const envkv[],
                          const char *workdir)
 {

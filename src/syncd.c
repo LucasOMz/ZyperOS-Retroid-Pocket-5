@@ -27,6 +27,7 @@
 #include "i18n.h"
 #include "platform.h"
 #include "rajson.h"
+#include "spawn.h"
 #include "atomic.h"
 #include "stapi.h"
 #include "syncbios.h"
@@ -124,7 +125,8 @@ static struct {
 	int nsys;
 	stapi api;
 	char bin[512], home[600], log[600];
-	long pid;
+	long pid;                     /* this process's own child: alive(), engine_signal() */
+	bool ended;                   /* and it has ended: its number may be another's by now */
 	bool stopped, ready, configured, failed;
 	/* when the engine last went on (started, or continued after a stop),
 	 * by plat_now_ms: a device away is named only once it had
@@ -359,9 +361,23 @@ static void private_dir(char *out, size_t n)  { path_of(out, n, P_SHARED, "sync/
 
 /* ---- the process --------------------------------------------------------- */
 
+/* Syncthing is this process's own child (plat_spawn_own), so the kernel
+ * gives its number to nobody until alive() has seen it end. After that the
+ * number is no longer Syncthing's and nothing is sent to it: the kernel can
+ * end Syncthing in a game, to free memory, and any process can have its
+ * number by the time the next game starts. alive() and engine_signal() are
+ * the only two that use the number for that, both under `mu`, so one never
+ * sends between the other's look and its answer. */
 static bool alive(void)
 {
-	return g.pid > 0 && kill((pid_t)g.pid, 0) == 0;
+	if (g.pid <= 0 || g.ended) return false;
+	g.ended = spawn_ended(g.pid, NULL);
+	return !g.ended;
+}
+
+static bool engine_signal(int sig)
+{
+	return alive() && kill((pid_t)g.pid, sig) == 0;
 }
 
 /* A key for the REST API: 32 letters and digits from the kernel's random,
@@ -424,7 +440,8 @@ static void start(void)
 	argv[4] = g.home;
 	argv[5] = g.log;
 	argv[6] = NULL;
-	g.pid = plat_spawn_detached_pid(argv, env, g.home);
+	g.pid = plat_spawn_own(argv, env, g.home);
+	g.ended = false;
 	g.stopped = false;
 	g.run_ms = plat_now_ms();
 	g.ready = g.configured = g.failed = false;
@@ -457,16 +474,14 @@ static void start(void)
 
 static void stop_process(void)
 {
-	if (!alive() || g.stopped || g.quitting) return;
-	kill((pid_t)g.pid, SIGSTOP);
+	if (g.stopped || g.quitting || !engine_signal(SIGSTOP)) return;
 	g.stopped = true;
 	syncstat_halt(&g.st, now_s());
 }
 
 static void cont_process(void)
 {
-	if (!alive() || !g.stopped) return;
-	kill((pid_t)g.pid, SIGCONT);
+	if (!g.stopped || !engine_signal(SIGCONT)) return;
 	g.stopped = false;
 	g.run_ms = plat_now_ms();
 	/* What was up to date is not known after a stop (syncstat_halt): the
@@ -481,35 +496,37 @@ static void cont_process(void)
  * of while it waits. */
 static void quit_locked(void)
 {
-	long pid = g.pid;
 	stapi api = g.api;
+	bool told;
 	int i;
 
-	if (pid <= 0 || kill((pid_t)pid, 0)) {
+	if (!alive()) {
 		g.pid = 0;
 		g.ready = g.configured = false;
 		return;
 	}
 	g.quitting = true;
 	if (g.stopped) {
-		kill((pid_t)pid, SIGCONT);
+		engine_signal(SIGCONT);
 		g.stopped = false;
 	}
 	UNLOCK();
-	if (!stapi_do(&api, "POST", "/rest/system/shutdown", NULL)) kill((pid_t)pid, SIGTERM);
-	for (i = 0; i < 100 && !kill((pid_t)pid, 0); i++) {
+	told = stapi_do(&api, "POST", "/rest/system/shutdown", NULL);
+	LOCK();
+	if (!told) engine_signal(SIGTERM);
+	/* 5 s for its end, then a second more once it is killed */
+	for (i = 0; i < 120 && alive(); i++) {
 		struct timespec ts = { 0, 50 * 1000000L };
 
+		if (i == 100) engine_signal(SIGKILL);
+		UNLOCK();
 		nanosleep(&ts, NULL);
+		LOCK();
 	}
-	if (!kill((pid_t)pid, 0)) kill((pid_t)pid, SIGKILL);
-	LOCK();
-	if (g.pid == pid) g.pid = 0;
+	g.pid = 0;
 	g.ready = g.configured = g.quitting = false;
 	fprintf(stderr, "sync: Syncthing stopped\n");
 }
-
-static bool alive(void);
 
 /* ---- Sync's thread: its requests ------------------------------------------ */
 
@@ -4106,6 +4123,16 @@ long syncd_engine_pid(void)
 	p = alive() ? g.pid : 0;
 	UNLOCK();
 	return p;
+}
+
+bool syncd_engine_signal(int sig)
+{
+	bool sent;
+
+	LOCK();
+	sent = engine_signal(sig);
+	UNLOCK();
+	return sent;
 }
 
 bool syncd_ready(void)

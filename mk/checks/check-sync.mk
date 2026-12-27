@@ -26,7 +26,9 @@ CHECKS += check-sync
 #| a refused resume set aside, and one put back; a game's save folder decided by its save, never by a cartridge's
 #| clock (`.rtc`) alone, the clock copied in with its save; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no
 #| CPU at all, going on and scanning the game's folders as it ends, waiting under 5% off the charger,
-#| while hot and with no network, and stopped when Sync goes off; the row with no page open Up to Date
+#| while hot and with no network, and stopped when Sync goes off; its process number stays its own
+#| until its end is seen, and another process that has the number after that is never stopped by a
+#| game nor ended by Sync off; the row with no page open Up to Date
 #| with its one paired device (its time renewed by a later check), a server introduced through it and
 #| away 3 h (Syncthing's lastSeen) named only once the engine ran 6 min, Sync Now (one job for two
 #| presses, the device away paused then resumed, the connected one left alone, every folder of the
@@ -81,7 +83,7 @@ SYNCD_CHECK_SRC := src/syncd.c $(SYNC_CHECK_SRC) src/spawn.c src/rajson.c src/ta
 build-native/syncd-check: tools/syncd-check.c tools/sync-fake.py $(SYNCD_CHECK_SRC) src/syncd.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(shell sdl2-config --cflags 2>/dev/null) \
-	      -o $@ tools/syncd-check.c $(SYNCD_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread
+	      -o $@ tools/syncd-check.c $(SYNCD_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread -ldl
 
 # A game's start with Sync on, against the stand-in answering each request
 # 20 ms late: nothing on its way, answered at once with no request of its

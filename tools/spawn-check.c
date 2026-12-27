@@ -8,7 +8,8 @@
  * program that cannot be exec'd is -1 with the exec's errno, not a pid that
  * names nothing (the resident's pid file would name it); the environment and
  * the working folder it is given; and nothing of this process's past stderr
- * is open in it. */
+ * is open in it. And spawn_own, the same as this process's child (Sync's
+ * Syncthing): its pid is still its own after its end, until spawn_ended. */
 #include "../src/spawn.h"
 
 #include <errno.h>
@@ -119,6 +120,31 @@ int main(void)
 		pid = spawn_detached(argv, NULL, NULL);
 		CHECK(pid == -1 && errno == ENOENT,
 		      "a program that cannot be exec'd: -1 and the exec's ENOENT, not a pid naming nothing");
+	}
+
+	/* The same as this process's own child */
+	{
+		char *argv[] = { (char *)"/bin/sleep", (char *)"30", NULL };
+		char *none[] = { (char *)"/nonexistent/syncthing", NULL };
+		long until;
+
+		pid = spawn_own(argv, NULL, NULL);
+		CHECK(pid > 0 && parent_of(pid) == (long)getpid() && getsid((pid_t)pid) == (pid_t)pid,
+		      "one's own: this process's child, in a session of its own");
+		CHECK(!spawn_ended(pid, NULL), "  ...running: not ended");
+		if (pid > 0) {
+			kill((pid_t)pid, SIGSTOP);
+			CHECK(!spawn_ended(pid, NULL), "  ...stopped: not ended");
+			kill((pid_t)pid, SIGKILL);
+			nap_ms(200);
+			CHECK(kill((pid_t)pid, 0) == 0, "  ...killed: its pid is given to nobody yet");
+			for (until = mono_ms() + 30000; !spawn_ended(pid, NULL) && mono_ms() < until; ) nap_ms(10);
+			CHECK(kill((pid_t)pid, 0) != 0 && errno == ESRCH, "  ...and free once spawn_ended said so");
+		}
+		errno = 0;
+		pid = spawn_own(none, NULL, NULL);
+		CHECK(pid == -1 && errno == ENOENT, "  ...one that cannot be exec'd: -1 and ENOENT");
+		CHECK(waitpid(-1, &st, WNOHANG) < 0 && errno == ECHILD, "  ...and no child of it left");
 	}
 
 	/* The environment and the folder it is given, and none of this

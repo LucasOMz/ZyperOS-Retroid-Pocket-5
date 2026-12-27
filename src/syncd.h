@@ -249,6 +249,9 @@ void syncd_away_dismiss(const char *id);
 bool syncd_ready(void);
 /* Its process, 0 for none (tools/syncd-check.c reads its state) */
 long syncd_engine_pid(void);
+/* A signal to it, and to nothing else: false when it has ended (the checks
+ * end it so) */
+bool syncd_engine_signal(int sig);
 
 /* ---- a game's edges ------------------------------------------------------- */
 

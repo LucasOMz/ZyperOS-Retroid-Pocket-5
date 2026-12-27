@@ -78,7 +78,7 @@ unsigned plat_now_ms(void)
 	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
 }
 
-long plat_spawn_detached_pid(char *const argv[], const char *const envkv[], const char *workdir)
+long plat_spawn_own(char *const argv[], const char *const envkv[], const char *workdir)
 {
 	char *env[256];
 	int n = 0, k;
@@ -86,7 +86,7 @@ long plat_spawn_detached_pid(char *const argv[], const char *const envkv[], cons
 	for (k = 0; envkv && envkv[k] && n < 200; k++) env[n++] = (char *)envkv[k];
 	for (k = 0; environ[k] && n < 255; k++) env[n++] = environ[k];
 	env[n] = NULL;
-	return spawn_detached(argv, env, workdir);
+	return spawn_own(argv, env, workdir);
 }
 
 bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
@@ -691,7 +691,7 @@ int main(int argc, char **argv)
 		/* Asked every frame, as a start does: its requests fail a moment
 		 * before the launcher's pass can see that the process ended, and
 		 * until then the start is Checking the Brick */
-		if (syncd_engine_pid() > 0) kill((pid_t)syncd_engine_pid(), SIGKILL);
+		syncd_engine_signal(SIGKILL);
 		t0 = plat_now_ms();
 		do {
 			answer = syncd_fetching("Genesis", GAME, GAME ".zip", "", from, sizeof from, &pct);
