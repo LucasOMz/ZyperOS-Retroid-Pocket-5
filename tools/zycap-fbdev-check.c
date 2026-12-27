@@ -15,6 +15,9 @@
  *
  *   zycap-fbdev-check FBDEV.C
  *
+ * And the picture's NV12: BT.601 limited, Share Screen's to_i420 numbers,
+ * U and V by turns.
+ *
  * Built with the address sanitizer: a read past the mapping fails here. */
 #include "../src/zycap/fb/fbread.h"
 
@@ -182,6 +185,41 @@ int main(int argc, char **argv)
 		free(m);
 		free(panel);
 		free(up);
+	}
+
+	/* NV12, by Share Screen's to_i420 numbers: white, black, and a picture of
+	 * colours checked against a sum of its own */
+	{
+		uint32_t px[4 * 2];
+		uint8_t out[4 * 2 * 3 / 2];
+		int ok = 1;
+
+		for (int i = 0; i < 8; i++) px[i] = 0xffffffu;
+		fbread_nv12(px, 4, 2, out);
+		for (int i = 0; i < 8; i++) ok &= out[i] == 235;
+		for (int i = 8; i < 12; i++) ok &= out[i] == 128;
+		check(ok, "NV12: white is Y 235, U and V 128");
+		for (int i = 0; i < 8; i++) px[i] = 0;
+		fbread_nv12(px, 4, 2, out);
+		ok = 1;
+		for (int i = 0; i < 8; i++) ok &= out[i] == 16;
+		for (int i = 8; i < 12; i++) ok &= out[i] == 128;
+		check(ok, "NV12: black is Y 16, U and V 128");
+		for (int i = 0; i < 8; i++) px[i] = (uint32_t)(i * 31 % 256) << 16 | (uint32_t)(i * 67 % 256) << 8 | (uint32_t)(i * 113 % 256);
+		fbread_nv12(px, 4, 2, out);
+		ok = 1;
+		for (int i = 0; i < 8; i++) {
+			const int R = (int)(px[i] >> 16 & 255), G = (int)(px[i] >> 8 & 255), B = (int)(px[i] & 255);
+
+			ok &= out[i] == (uint8_t)((66 * R + 129 * G + 25 * B + 128 + 16 * 256) >> 8);
+		}
+		for (int c = 0; c < 4; c += 2) {
+			const int R = (int)(px[c] >> 16 & 255), G = (int)(px[c] >> 8 & 255), B = (int)(px[c] & 255);
+
+			ok &= out[8 + c] == (uint8_t)((-38 * R - 74 * G + 112 * B + 128 + 128 * 256) >> 8);
+			ok &= out[8 + c + 1] == (uint8_t)((112 * R - 94 * G - 18 * B + 128 + 128 * 256) >> 8);
+		}
+		check(ok, "NV12: each Y its pixel's, each U and V by turns its block's top-left pixel's");
 	}
 
 	/* What is not read */

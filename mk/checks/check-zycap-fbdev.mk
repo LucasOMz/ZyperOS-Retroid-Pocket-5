@@ -3,7 +3,8 @@ CHECKS += check-zycap-fbdev
 #| `src/zycap/fb/fbread.h` on a framebuffer made here), under the address sanitizer: the page yoffset
 #| names after a flip, padded rows and a picture further right, the other colour order as XRGB8888, a
 #| half picture as `cpuread.c`'s rounded mean, a framebuffer on its side upright by a rule of the
-#| check's own, even sizes, and nothing for a page it does not read; and `src/zycap/fb/fbdev.c` read
+#| check's own, even sizes, nothing for a page it does not read, and NV12 by Share Screen's to_i420
+#| numbers (U and V by turns); and `src/zycap/fb/fbdev.c` read
 #| for what it may do: fb0 opened and mapped to read alone, the two GET ioctls, no word to the display
 #| engine, its own copy given
 

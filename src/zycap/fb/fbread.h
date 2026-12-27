@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* src/zycap/fb/fbread.h: the shown page of a panel that is a framebuffer of
- * its own (fbdev.c's fb0), copied as zycap's picture: XRGB8888, upright, and
- * halved where asked, the same picture src/zycap/cpuread.c makes of a DRM
- * panel. Pure: no Linux header and no file, so tools/zycap-fbdev-check.c
+ * its own (fbdev.c's fb0), copied as zycap's picture: upright and halved
+ * where asked, the same picture src/zycap/cpuread.c makes of a DRM panel,
+ * then NV12 (fbread_nv12), as the GPU gives a DRM panel's. Pure: no Linux
+ * header and no file, so tools/zycap-fbdev-check.c
  * drives it on any computer.
  *
  * A framebuffer that programs flip by panning (Allwinner's disp2: every flip
@@ -119,6 +120,31 @@ static inline const uint32_t *fbread_copy(const uint8_t *mem, const fbread_geom 
 	if (!turn) return panel;
 	fbread_upright(panel, pw, ph, up);
 	return up;
+}
+
+/* The picture as NV12, what x264 and Share Screen take as it is (h rows of
+ * w Y, then h / 2 rows of w, U and V by turns): BT.601, limited range, the
+ * numbers of src/zystream/source.c's to_i420, so a picture is the same
+ * whichever side turns it. Each 2 x 2 block's U and V are its top-left
+ * pixel's, as to_i420's. w and h even. From the copy, in memory the CPU
+ * caches: fb0 is read once. */
+static inline void fbread_nv12(const uint32_t *px, uint32_t w, uint32_t h, uint8_t *out)
+{
+	uint8_t *y = out, *uv = out + (size_t)w * h;
+
+	for (uint32_t r = 0; r < h; r++)
+		for (uint32_t c = 0; c < w; c++) {
+			const uint32_t p = px[(size_t)r * w + c];
+			const int R = (int)(p >> 16 & 0xff), G = (int)(p >> 8 & 0xff), B = (int)(p & 0xff);
+
+			y[(size_t)r * w + c] = (uint8_t)((66 * R + 129 * G + 25 * B + 128 + 16 * 256) >> 8);
+			if (!(r & 1) && !(c & 1)) {
+				uint8_t *o = uv + (size_t)(r / 2) * w + c;
+
+				o[0] = (uint8_t)((-38 * R - 74 * G + 112 * B + 128 + 128 * 256) >> 8);
+				o[1] = (uint8_t)((112 * R - 94 * G - 18 * B + 128 + 128 * 256) >> 8);
+			}
+		}
 }
 
 #endif

@@ -20,7 +20,23 @@
  * - even sizes, upright, the shape in 16.16, and nothing for a dark panel;
  * - a page that flipped while it was copied is no picture: yoffset is asked
  *   again after the copy, and a page that moved gives NULL for this look (the
- *   next look takes the new one; nothing waits and nothing tries again). */
+ *   next look takes the new one; nothing waits and nothing tries again).
+ *
+ * The picture is NV12 (fbread.h's fbread_nv12, BT.601 limited, Share
+ * Screen's to_i420 numbers), as the GPU gives a DRM panel's: a third of
+ * XRGB's bytes in every copy after this one, and what x264 takes as it is.
+ *
+ * Share Screen's sign (src/zycap/sign.h, from its branch): on a DRM panel the
+ * capture sees the sign's plane. fb0 has no planes, so when source.h has
+ * source_sign and source_signed, source_signed answers false here until a
+ * proof exists, and no share goes out; a recording needs no sign. What is
+ * known for that proof, read in src/sunxi_layer.h, not tried: disp2 has a
+ * layer read-back beside the SET_CONFIG2 that portkeys uses (0x49; the read
+ * back is likely GET_CONFIG2, 0x4A, on the engine's own device node), and a
+ * layer's config names its buffer by an fd of the program that set it,
+ * which another process cannot map; whether the config's `id` comes back as
+ * it was set is not known. The pinned kernel's dev_disp.c and
+ * disp_manager.c say it; they are in plastron's work volume. */
 #include "../source.h"
 #include "fbread.h"
 
@@ -41,6 +57,7 @@ static int            g_fd = -1;
 static const uint8_t *g_map;
 static size_t         g_len;
 static uint32_t      *g_panel, *g_up;
+static uint8_t       *g_nv12;
 static size_t         g_n;
 static uint32_t       g_a[FBREAD_SIDE], g_b[FBREAD_SIDE];
 
@@ -121,7 +138,7 @@ static bool slot_of(const fbread_geom *g, bool half, cap_slot *is)
 	if (!fbread_size(g, half, &w, &h, &turn)) return false;
 	is->w = w;
 	is->h = h;
-	is->fmt = CAP_XRGB8888;
+	is->fmt = CAP_NV12;
 	is->aspect = fbread_aspect(w, h);
 	return cap_bytes(is) != 0;
 }
@@ -145,16 +162,19 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	if (n > g_n) {
 		free(g_panel);
 		free(g_up);
+		free(g_nv12);
 		g_panel = malloc(n * 4);
 		g_up = malloc(n * 4);
-		g_n = g_panel && g_up ? n : 0;
+		g_nv12 = malloc(n * 3 / 2);
+		g_n = g_panel && g_up && g_nv12 ? n : 0;
 		if (!g_n) return NULL;
 	}
 	if (!(px = fbread_copy(g_map, &g, half, g_panel, g_up, g_a, g_b))) return NULL;
 	/* The page flipped while it was copied: what was copied may be half the
 	 * next picture */
 	if (!geom(&after) || after.yoffset != g.yoffset || after.xoffset != g.xoffset) return NULL;
-	return (const uint8_t *)px;
+	fbread_nv12(px, is->w, is->h, g_nv12);
+	return g_nv12;
 }
 
 void source_done(void)
@@ -170,7 +190,9 @@ void source_close(void)
 	g_fd = -1;
 	free(g_panel);
 	free(g_up);
+	free(g_nv12);
 	g_panel = g_up = NULL;
+	g_nv12 = NULL;
 	g_n = 0;
 }
 
