@@ -92,13 +92,31 @@ start() {
 			exit 0
 		}
 		run() { eval "eval \"\$$1\""; }
-		poweroff() { echo "turned off"; exit 0; }
+		off() { echo "turned off"; exit 0; }
+		# U-Boot's poweroff on the AXP717 boards sets a bit of an older chip, and comes back
+		poweroff() { case $BOARD in qemu) off ;; *) echo "poweroff did not turn it off"; return 1 ;; esac; }
+		# The AXP717 is on bus 0 at 0x34. Bit 0 of register 0x27 is its power-off. The others are
+		# settings, which it can keep while the battery is in: they stay as they were read.
+		bus=none pmic=0c
+		i2c() {
+			case "$1 $2 ${3:-} ${4:-}" in
+			"dev 0 "*) bus=0 ;;
+			"read 34 27 1") [ "$bus:${NOPMIC:-}" = 0: ] || return 1; echo "$pmic" > "$MEM/$5" ;;
+			"mw 34 27 "*)
+				[ "$bus:${NOPMIC:-}" = 0: ] || return 1
+				[ $((0x$4 | 1)) = $((0x$pmic | 1)) ] || { echo "A SETTING OF THE PMIC WRITTEN: $pmic -> $4"; exit 0; }
+				pmic=$4
+				[ $((0x$pmic & 1)) = 0 ] || off ;;
+			*) echo "i2c $*: NOT THE POWER-OFF"; exit 0 ;;
+			esac
+		}
+		setexpr_b() { eval "$1=$(printf '%x' $((0x$(cat "$MEM/${2#\*}") $3 0x$4)))"; }
 		md_l() { :; }
 		mw_l() { # the RK3326's I2C0: a start, then 0x20, 0xf4 and 0x21 sent is the RK817's power-off
 			case "$1 $2" in
 			"ff180000 9") I2C=start ;;
 			"ff180100 21f440" | "ff180000 1") I2C="$I2C $2" ;;
-			"ff180010 3") [ "$I2C" != "start 21f440 1" ] || poweroff ;;
+			"ff180010 3") [ "$I2C" != "start 21f440 1" ] || off ;;
 			esac
 		}
 		. "$T/boot.cmd"
@@ -148,7 +166,7 @@ for BOARD; do
 	[ -f "$TAIL" ] || TAIL=$B/zyperos/boot-slots.cmd
 	grep -q '^setenv zy_off ' "$P" || { echo "  FAIL $BOARD: its prelude does not say how it turns off"; fails=$((fails + 1)); continue; }
 	cat "$P" "$B/zyperos/bootstate.cmd" "$B/zyperos/start-tries.cmd" "$TAIL" "$B/zyperos/start-refused.cmd" |
-		sed -e 's/setexpr\.l/setexpr_l/g' -e 's/mw\.l/mw_l/g' -e 's/md\.l/md_l/g' > "$T/boot.cmd" # a dot is no letter of a name in sh
+		sed -e 's/setexpr\.\([bl]\)/setexpr_\1/g' -e 's/mw\.l/mw_l/g' -e 's/md\.l/md_l/g' > "$T/boot.cmd" # a dot is no letter of a name in sh
 	DTB=$(sed -n "s/^\t*setenv zy_dtb \([a-z0-9-]*\.dtb\)$/\1/p" "$P" "$TAIL" | tail -1)
 	case $BOARD in smartpros) DTB=smartpros.dtb ;; r36s) DTB=rk3326-gameconsole-r36s-zyperos.dtb ;; esac
 	ROOT=$(sed -n 's/^setenv zy_root //p' "$P")
@@ -251,6 +269,9 @@ for BOARD; do
 	is "a trial's third start, the old system gone: off" "$(start "$C"; cat "$C/bootstate.txt")" "slot a did not start (again)" "turned off" "!started" "fell=b"
 	card "$C" "$KEPT"
 	rm "$C/a/Image"* "$C/b/Image"*
+	case $BOARD in brick | smartpro | smartpros | rg35xxsp)
+		is "the PMIC does not answer: nothing written to it, no loop, it ends" "$(NOPMIC=1 start "$C")" "slot a did not start (other)" "PROMPT" "!turned off" "!PMIC"
+	esac
 	is "a U-Boot with no poweroff: no loop, it ends" "$(sed -i.bak 's/^setenv zy_off .*/setenv zy_off none-of-it/' "$T/boot.cmd"; start "$C")" "slot a did not start (other)" "PROMPT"
 done
 if [ $fails -gt 0 ]; then
