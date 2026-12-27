@@ -67,9 +67,9 @@ rgb20s | Wi-Fi | part | it has no Wi-Fi inside, so it takes a USB adapter
 r46h | Wi-Fi | part | some have Wi-Fi inside, and the others take a USB adapter
 * | Bluetooth | none | it has no Bluetooth radio
 rg35xxsp | Bluetooth | unbuilt | its Wi-Fi chip has Bluetooth too, and ZyperOS does not run that half yet // the chip is an RTL8821CS; its image has no driver or tools for the radio | board/126
-rg35xxsp | NES Player 2 | untried | nobody has played it on an RG35XX SP yet // `player2` is on in `rg35xxsp_profile.c`, and `hostapd` is in its image | board/449
+rg35xxsp | NES Player 2 | untried | nobody has played it on an RG35XX SP yet // `player2` is on in `rg35xxsp_profile.c`, and `hostapd` is in its image | board/449 pull/1593
 g350 | NES Player 2 | untried | nobody has played it on a G350 yet // `player2` is on in `g350_profile.c`, and `hostapd` is in its image
-rg35xxsp | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RG35XX SP yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 board/449 pull/1425
+rg35xxsp | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RG35XX SP yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 board/449 pull/1425 pull/1593
 brick | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 brickpro | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick Pro yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 smartpro | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
@@ -80,7 +80,7 @@ r36splus | Super Nintendo Player 2 | untried | it is the same as in NES games, a
 r36h | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 rgb20s | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RGB20S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 r46h | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R46H yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
-rg35xxsp | Link Cable over Wi-Fi | untried | nobody has played it on an RG35XX SP yet // `link_wifi` is on in `rg35xxsp_profile.c`
+rg35xxsp | Link Cable over Wi-Fi | untried | nobody has played it on an RG35XX SP yet // `link_wifi` is on in `rg35xxsp_profile.c` | pull/1593
 g350 | Link Cable over Wi-Fi | untried | nobody has played it on a G350 yet // `link_wifi` is on in `g350_profile.c`
 rg35xxsp | Link Cable over one USB-C cable | unbuilt | its USB port only connects to a computer for now // its board's `etc/default/usbrole` says `ROLE=device`
 smartpro | Link Cable over one USB-C cable | unbuilt | its USB port only connects to a computer for now
@@ -139,12 +139,12 @@ r36splus | SSH over the cable | untried | its Wi-Fi shares the USB port's lines,
 * | Stick calibration | none | it has no sticks
 r36s | Rumble | part | it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer // the Board step's "A rumble motor added to this R36S"
 r36h | Rumble | none | it has no motor
-rg35xxsp | Rumble | untried | nobody has felt it on an RG35XX SP yet // the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
+rg35xxsp | Rumble | untried | nobody has felt it on an RG35XX SP yet // the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names | pull/1593
 r46h | Rumble | untried | nobody has felt it yet, and some units may have no motor
 * | FN Switch | none | it has no such switch
 
 # Display
-rg35xxsp | Screen Colors and Night Mode | untried | nobody has seen its colors change on an RG35XX SP yet // its kernel gives the timing controller's gamma table (`patches/linux/0164-drm-sun4i-the-lcd-tcon-gamma-table.patch`) | pull/1375
+rg35xxsp | Screen Colors and Night Mode | untried | nobody has seen its colors change on an RG35XX SP yet // its kernel gives the timing controller's gamma table (`patches/linux/0164-drm-sun4i-the-lcd-tcon-gamma-table.patch`) | pull/1375 pull/1593
 * | Picture on a TV | none | it has no video output
 rg35xxsp | Picture on a TV | unbuilt | it has a mini HDMI port, and ZyperOS shows nothing on it yet | board/101 pull/955
 brickpro | Picture on a TV | unbuilt | its back USB-C port can carry a picture, and ZyperOS does not use it yet | board/88
