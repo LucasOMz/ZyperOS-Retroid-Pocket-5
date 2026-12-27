@@ -16,7 +16,7 @@
 # (dsperate_frameskip, auto by default) is the change our first patch made,
 # folded in upstream; it leaves out exactly the frames ours did for Diatom's
 # frameskip=late and frameskip=steady (a frame-for-frame check, 2026-11-16).
-# Plus nine patches of ours (below).
+# Plus ten patches of ours (below).
 #
 # PGO: DSperate commits a GCC profile with each release, made with GCC 13.3 on
 # Ubuntu 24.04 (its CI), and the wrapper's build.sh applies it. A profile only
@@ -164,6 +164,21 @@
 # times on the loaded core and holds every game after the first to leave no
 # JIT block on the heap and no arena page behind.
 #
+# The tenth, mk/patches/dsperate-lr-hot-cold.patch: the JIT wrote each block
+# as its hot section with its cold one straight after it, the slow paths a
+# game almost never takes, so the code a game runs was spread over about
+# twice the cache lines it needs. The patch adds
+# patches/0005-hot-cold-apart.patch to the wrapper's folder of DSperate
+# fixes: the arena is handed out in stretches of 32 KB, hot sections fill a
+# stretch upward from its start, end to end, and cold ones downward from its
+# end, near enough for every branch between the two (A64's tbz reaches 32
+# KB); a block that does not fit in what a stretch has left is translated
+# again in a new one. On a Pixel 2, one scene from the same saved state,
+# four pairs of runs: 9.5 to 18.5 more pictures a second at the panel, the
+# pictures the same to the pixel. It changes the JIT's translate.cpp and
+# runtime.cpp, so their functions lose their profile (the build log counts
+# them). The state, clock and unload checks below run on the built core.
+#
 # The result is checked before it is installed: no unversioned undefined
 # symbol (it would not dlopen), and nothing newer than plastron's glibc 2.42
 # and libstdc++ 6.0.34 (GLIBCXX_3.4.34). It needs GLIBC_2.38 and GLIBCXX_3.4.30
@@ -223,6 +238,7 @@ git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-frame-direct.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-bands.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-zip-cache.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-unload-jit.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-hot-cold.patch"
 docker image inspect $IMAGE >/dev/null 2>&1 ||
 	docker build --platform $PLAT -q -t $IMAGE "$SRC" >/dev/null
 
@@ -262,7 +278,7 @@ if [ "$GOT" != "$SHA" ]; then
 fi
 mkdir -p "$ROOT/vendor/cores"
 cp "$SO" "$ROOT/vendor/cores/"
-echo "  built  dsperate (dsperate-lr ${LR%${LR#???????}}, DSperate v3.4.1) + PGO + thread layout + language + clock + extended BG runs + direct frames + two 3D bands + zip cache cap + JIT dropped at unload, untuned ARMv8.0"
+echo "  built  dsperate (dsperate-lr ${LR%${LR#???????}}, DSperate v3.4.1) + PGO + thread layout + language + clock + extended BG runs + direct frames + two 3D bands + zip cache cap + JIT dropped at unload + hot and cold code apart, untuned ARMv8.0"
 echo "  sha256 $GOT"
 # Which patches are in it, for mk/payload.sh to hold it to: the 1.0.1 images
 # shipped a core built before the language patch (mk/core-stamp.sh)
