@@ -110,19 +110,25 @@ const device_profile device_profile_rg35xxsp = {
 	.usb_5v = "usb0-vbus",
 	/* The joypad's motor is on PWM channel 2 and the pad is its
 	 * FF_RUMBLE device (plastron's dts: pwms "enable"; the kernel builds
-	 * the single-ADC joypad driver): false until a unit has felt the
-	 * buzz. */
-	.rumble = false,
-	.player2 = false,       /* not built or tried on it */
+	 * the single-ADC joypad driver). Nobody has felt it on a unit yet */
+	.rumble = true,
+	/* NES Player 2 on its own radio's hotspot (hostapd on its RTL8821CS, the
+	 * network Wi-Fi File Transfer makes) and on the USB cable to a computer,
+	 * with p2d in its payload. No unit has played it yet
+	 * (docs/devices/rg35xxsp.md, "Player 2 and the Link Cable") */
+	.player2 = true,
+	/* The Link Cable over its own Wi-Fi, the same hotspot as Player 2's.
+	 * Not on the USB cable: usbrole never makes its port the host
+	 * (board/rg35xxsp's /etc/default/usbrole, ROLE=device) */
+	.link_wifi = true,
+	.link_cable = false,
 	/* Its USB-C is the port to a computer and its charger; the Wi-Fi radio
 	 * is built in, so no adapter shares the port and nothing is unplugged
 	 * for the cable (the Pixel 2's and R36S's shared port is not this) */
 	.usb_shared_port = false,
-	/* This kernel has no gamma table: mainline sun4i-drm has no DRM
-	 * GAMMA_LUT and does not build the sunxi node (/dev/disp), so the
-	 * Screen Colors and Night Mode rows would offer controls that do
-	 * nothing. */
-	.screen_colors = false,
+	/* The LCD timing controller's gamma table (kernel patch 0164), not
+	 * seen on a unit yet */
+	.screen_colors = true,
 	.wifi = DEV_WIFI_BUILTIN,
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = rg35xxsp_zones,
