@@ -46,6 +46,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| An iPhone's internet over USB | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | USB pads and keyboards | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Sound on a USB-C DAC | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Yes | Not tried yet |
 | File Transfer over the cable | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet |
@@ -161,17 +162,6 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | OpenGL ES | 3.1 | 3.2 | 3.2 | 3.1 | Not known yet | 3.1 | 3.2 | 3.1 | 3.1 | 3.1 | 3.2 | 3.1 | 3.1 |
 | Desktop OpenGL in the driver | Yes | Not built yet | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Vulkan | PanVK, Mesa's | Not built yet | Not built yet | PanVK, Mesa's | Not built yet | PanVK, Mesa's | Not built yet | PanVK, Mesa's | PanVK, Mesa's | PanVK, Mesa's | Not built yet | PanVK, Mesa's | PanVK, Mesa's |
-
-## Coming in 1.1.3
-
-In work, and not in main yet. A feature here gets its own row and its rule above when it is in main; until then every cell says In work, but for a handheld with a line of its own in `config/feature-coming`.
-
-| Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max | R36 Ultra X |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| An iPhone's internet over USB | In work | In work | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | In work | In work | In work |
-
-- **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
-  - TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): its image does not have the part that pairs with an iPhone.
 
 ## Material
 
@@ -539,6 +529,25 @@ Yes where its port can be a USB host (usbrole's `ROLE` in its board's `etc/defau
 - Anbernic RG35XX SP, TrimUI Smart Pro S: its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)
 - BatleXP G350: `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and `usbrole` makes its port a host (`ROLE=demand`)
 - R36S Plus: `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, the R36S's image)
+
+</details>
+
+### An iPhone's internet over USB
+
+- **GKD Pixel 2, TrimUI Brick, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): nobody has tried an iPhone on it yet.
+- **TrimUI Smart Pro** (Not built yet): its USB port gives no power, and its image does not have the part that pairs with an iPhone.
+- **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): its USB port only connects to a computer for now.
+
+<details><summary>How the table knows</summary>
+
+Yes where an Android phone's is, the image has the part that pairs with an iPhone (`usbmuxd`) and its kernel has the driver of an iPhone's network (`CONFIG_USB_IPHETH`).
+
+- GKD Pixel 2: `BR2_PACKAGE_USBMUXD` in `px2_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+- TrimUI Brick, TrimUI Brick Pro: `BR2_PACKAGE_USBMUXD` in `brick_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+- TrimUI Smart Pro: its kernel leaves out the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)
+- R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+- Anbernic RG35XX SP, TrimUI Smart Pro S: its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)
+- BatleXP G350: `BR2_PACKAGE_USBMUXD` in `g350_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
 
 </details>
 

@@ -882,6 +882,16 @@ def phone_net(h):
     return yes()
 
 
+def iphone_net(h):
+    if phone_net(h).state != YES:
+        return phone_net(h)
+    if not h.img.on("BR2_PACKAGE_USBMUXD"):
+        return no(h.img.why_off("BR2_PACKAGE_USBMUXD", "usbmuxd"))
+    if not h.img.kernel_on("USB_IPHETH"):
+        return no("its kernel leaves out the driver of an iPhone's network (`CONFIG_USB_IPHETH`)")
+    return yes()
+
+
 def usb_pads(h):
     if h.img.usb_host() and h.img.kernel_on("USB_HID"):
         return yes() if h.v("usb_port.pads") else no("its profile's `usb_port.pads` is off")
@@ -1750,6 +1760,13 @@ ROWS = [
         add="`CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its "
             "platform layer (`src/device/usbhost.c`)",
         check="`make check-usbrole`", guide="plugging-something-in"),
+    row("Connections", "An iPhone's internet over USB",
+        "Yes where an Android phone's is, the image has the part that pairs with an iPhone (`usbmuxd`) and its "
+        "kernel has the driver of an iPhone's network (`CONFIG_USB_IPHETH`)",
+        iphone_net, ["pkg:USBMUXD", "pkg:LIBIMOBILEDEVICE", "pkg:LIBIMOBILEDEVICE_GLUE", "pkg:LIBTATSU",
+                     "pkg:LIBUSBMUXD"],
+        add="what an Android phone's needs, `BR2_PACKAGE_USBMUXD` in its defconfig and `CONFIG_USB_IPHETH` in its "
+            "kernel", check="`make check-phonelink`", guide="plugging-something-in"),
     row("Connections", "USB pads and keyboards",
         "Yes where its port can be a USB host, its kernel has `CONFIG_USB_HID` and the profile's `usb_port.pads` is on",
         usb_pads, ["pkg:USBROLE", "usb_port.pads"],
@@ -2824,6 +2841,7 @@ SITE = {
     "Sync": ("Sync with your other handhelds, phone and computer", False),
     "Flash Drive": ("Flash Drive: its card as a USB drive on a computer", False),
     "A phone's internet over USB": ("A phone's internet over USB", False),
+    "An iPhone's internet over USB": ("An iPhone's internet over USB", False),
     "USB pads and keyboards": ("USB controllers and keyboards", False),
     "Sound on a USB-C DAC": ("Sound on a USB-C headphone adapter", False),
     "File Transfer over the cable": ("File Transfer over a USB cable", False),

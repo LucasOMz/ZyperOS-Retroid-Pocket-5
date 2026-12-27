@@ -178,6 +178,20 @@ rg35xxsp | A phone's internet over USB | unbuilt | its USB port only connects to
 g350 | A phone's internet over USB | untried | nobody has tried a phone on a G350 yet // `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and `usbrole` makes its port a host (`ROLE=demand`)
 r36splus | A phone's internet over USB | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a phone on that port yet // `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, the R36S's image)
 r46h | A phone's internet over USB | untried | it works on the R36S, the R36H and the RGB20S, and nobody has tried it on an R46H yet
+smartpro | An iPhone's internet over USB | unbuilt | its USB port gives no power, and its image does not have the part that pairs with an iPhone
+smartpros | An iPhone's internet over USB | unbuilt | its USB port only connects to a computer for now
+rg35xxsp | An iPhone's internet over USB | unbuilt | its USB port only connects to a computer for now
+pixel2 | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `px2_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+brick | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `brick_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+brickpro | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `brick_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+g350 | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `g350_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+r36s | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+r36splus | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+r36h | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+rgb20s | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+r46h | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+r36hpromax | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
+r36ultrax | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
 pixel2 | USB pads and keyboards | untried | nobody has plugged one into a GKD Pixel 2 yet | board/402
 r36s | USB pads and keyboards | untried | nobody has plugged one into an R36S yet | board/402
 g350 | USB pads and keyboards | untried | nobody has plugged one into a G350 yet | board/402
