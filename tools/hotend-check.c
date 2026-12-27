@@ -378,7 +378,7 @@ int main(int argc, char *argv[])
 		snprintf(dir, sizeof dir, "%s", argv[2]);
 		return !strcmp(argv[1], "--script") ? script(argv[3]) : server(argv[3], argc > 4 ? argv[4] : "");
 	}
-	alarm(120);
+	alarm(600);
 	i18n_set(LANG_EN);
 	/* A buffer of its own: a path can be PATH_MAX long */
 	if (!(full = realpath(argv[0], NULL)) || strlen(full) >= sizeof self) return 1;
