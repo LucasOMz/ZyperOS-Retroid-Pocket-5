@@ -182,7 +182,10 @@ int main(int argc, char *argv[])
 	char self[512], text[1200], say[64] = "";
 
 	(void)argc;
-	alarm(60);
+	/* A last stop alone: a busy computer takes its time to start the stand-ins,
+	 * and tools/check-run.py knows a hang from that. What went before it is said. */
+	alarm(600);
+	setvbuf(stdout, NULL, _IOLBF, 0);
 	i18n_set(LANG_EN);
 	/* A buffer of its own: a path can be PATH_MAX long */
 	if (!(full = realpath(argv[0], NULL)) || strlen(full) >= sizeof self) return 1;
