@@ -74,6 +74,13 @@ device_log() {
 		dmesg 2> /dev/null | grep -iE 'panel|drm|axp|mmc[0-9]|dcdc|rtw|gpio-keys|frame buffer device' |
 			sed 's/^/kernel: /'
 		grep -E '^(N|H|B):' /proc/bus/input/devices 2> /dev/null | sed 's/^/rg35xxsp: input /'
+		# The AXP717's 0x22 and 0x26, read only: bit 1 of 0x22 is whether POWER
+		# held cuts the power there, bits 3:2 of 0x26 are when (01, 6 s, as it
+		# resets), which says if a hold can write the card first (hwdog)
+		for f in /sys/bus/i2c/devices/*-0034; do
+			f=${f##*/}
+			echo "rg35xxsp: power chip 0x22 $(i2cget -f -y "${f%-0034}" 0x34 0x22) 0x26 $(i2cget -f -y "${f%-0034}" 0x34 0x26)"
+		done
 		for f in /sys/class/power_supply/*/uevent; do
 			sed "s|^|rg35xxsp: $(basename "$(dirname "$f")") |" "$f"
 		done 2> /dev/null

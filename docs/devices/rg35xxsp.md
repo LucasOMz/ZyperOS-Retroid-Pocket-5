@@ -607,6 +607,16 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
 - The brightness rungs (0..2499: the default 0, the top, and whether the panel
   is visible at the low end) and the volume window (where it is loud and where
   it distorts).
+- When the AXP717 cuts the power itself, POWER held. The log of each start says
+  it (`rg35xxsp: power chip 0x22 0x.. 0x26 0x14`). The last digit of 0x26
+  counts: 4 to 7 is 6 s, as the datasheet has it at reset; 0 to 3 is 4 s; 8 and
+  above is later still. It cuts there only with bit 1 of 0x22 set (its last
+  digit 2, 3, 6, 7, a, b, e or f), which the factory decides. What another
+  system wrote to 0x26 stays until the battery is taken off, so each unit's own
+  log counts. hwdog only looks at a hold here
+  (`BR2_PACKAGE_HWDOG_POWER_LOOK`): past 4 s it says so in the log, and at the
+  end how long the hold was. Writing the card and turning off, as on the
+  Pixel 2, comes once units have said 6 s or more.
 - The AXP717's readings: `usb_type`, charge state, the gauge's percentages and
   the real cutoff.
 - Whether the lid suspends and wakes the unit, and whether a computer on

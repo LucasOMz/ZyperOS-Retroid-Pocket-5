@@ -164,6 +164,11 @@ static unsigned g_pet_s, g_beat_s = BEAT_S;   /* g_pet_s 0: from the timeout */
 #define HOLD_LATE_MS 0       /* the board's, BR2_PACKAGE_HWDOG_POWER_LATE_MS */
 #endif
 static unsigned g_hold_ms = HOLD_MS;
+/* POWER held only said in the log, and nothing done, for a board whose power
+ * chip's own time is not read on a unit yet (BR2_PACKAGE_HWDOG_POWER_LOOK) */
+#ifndef HOLD_LOOK
+#define HOLD_LOOK 0
+#endif
 /* The same while a power-off is under way (ENDING), 0 the same time */
 static unsigned g_late_ms = HOLD_LATE_MS;
 static int g_dog = -1;       /* the watchdog's device, open while it is petted */
@@ -468,6 +473,29 @@ static void power_held(unsigned ms)
 	forever();
 }
 
+/* A look at a hold (HOLD_LOOK): what the rule would do, once a hold as its
+ * time passes, and how long the hold was, at its end. Only the kernel's log is
+ * written: no note, no sync, no mount and no power-off. `now` at each look,
+ * `held` since when, 0 once the key is up. */
+static void hold_look(unsigned held, unsigned now)
+{
+	static unsigned since, past;         /* the hold looked at, and the time said */
+	unsigned ms = hold_ms();
+
+	if (since && held != since) {
+		if (past) say("POWER let go after %u ms (only looked at)", now - since);
+		past = 0;
+	}
+	since = held;
+	/* Signed, as `held` has its lowest bit set and can be 1 ms ahead */
+	if (held && !past && (int)(now - held) >= (int)ms) {
+		say("POWER held %u ms%s: the time the card would be made safe and the handheld turned off; "
+		    "only looked at, nothing done", now - held,
+		    access(g_ending, F_OK) == 0 ? ", a power-off under way" : "");
+		past = ms;
+	}
+}
+
 /* The wait between two pets, with the power key's events read as they
  * come: POWER held for hold_ms() ends in power_held. *held: since when it
  * is held, 0 not. The key's descriptor back, -1 once its device is gone. */
@@ -488,7 +516,10 @@ static int pet_wait(int key, unsigned *held)
 		left = end - now;
 		if (*held && !power_key_down(key)) *held = 0;
 		if (!*held) said = false;
-		if (*held) {
+		if (HOLD_LOOK) {
+			hold_look(*held, now);
+			if (*held && left > HOLD_LOOK_MS) left = HOLD_LOOK_MS;
+		} else if (*held) {
 			unsigned ms = hold_ms();
 
 			if ((int)(*held + ms - now) <= 0) power_held(ms);
@@ -535,7 +566,8 @@ static void until_next(void)
 	if (g_hold_ms && key < 0) {
 		key = power_key_open();
 		if (key >= 0)
-			say("POWER held %u s: the card made safe and the handheld off, ahead of the power chip's cut",
+			say(HOLD_LOOK ? "POWER held %u s: only looked at and said here, nothing done"
+				      : "POWER held %u s: the card made safe and the handheld off, ahead of the power chip's cut",
 			    g_hold_ms / 1000u);
 		else if (!missed)
 			say("no power key yet: looked for again at each pet");

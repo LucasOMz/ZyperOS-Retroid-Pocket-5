@@ -106,6 +106,14 @@ BR2_PACKAGE_USBDRIVE=y
 # from init's first step (package/hwdog): a kernel that stops, or a start that
 # hangs, is reset rather than left to a flat battery
 BR2_PACKAGE_HWDOG=y
+# POWER held 4 s through a freeze would write the card and turn off, ahead of
+# the AXP717's own cut, 6 s as the chip resets (OFFLEVEL, 0x26 bits 3:2, 01),
+# with 0x22's bit 1 set (datasheet V1.0, 6.15.2.21 and .25). Neither is read on
+# a unit yet, and another system's value stays in 0x26, so here a hold is only
+# said in the log, beside both registers (device.sh): nothing is turned off
+BR2_PACKAGE_HWDOG_POWER_MS=4000
+BR2_PACKAGE_HWDOG_POWER_LATE_MS=5500
+BR2_PACKAGE_HWDOG_POWER_LOOK=y
 
 # Sound: ZyperOS, diatom (through SDL2) and jackswitch talk to ALSA directly
 BR2_PACKAGE_ALSA_LIB=y

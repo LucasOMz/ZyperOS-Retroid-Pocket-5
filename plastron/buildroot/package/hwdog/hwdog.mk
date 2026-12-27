@@ -17,6 +17,7 @@ define HWDOG_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra -iquote /zyperos/src \
 		-DHOLD_MS=$(or $(BR2_PACKAGE_HWDOG_POWER_MS),0) \
 		-DHOLD_LATE_MS=$(or $(BR2_PACKAGE_HWDOG_POWER_LATE_MS),0) \
+		-DHOLD_LOOK=$(if $(BR2_PACKAGE_HWDOG_POWER_LOOK),1,0) \
 		-o $(@D)/hwdog $(@D)/hwdog.c
 endef
 
