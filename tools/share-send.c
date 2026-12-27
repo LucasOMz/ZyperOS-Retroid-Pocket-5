@@ -61,7 +61,7 @@ int main(int argc, char **argv)
 	static char keys[SHARE_GAMES][4][512], babs[16][1024], brel[16][256], bfolder[16][64];
 	share_game games[SHARE_GAMES];
 	share_bios bios[16];
-	share_near near[SHARE_NEAR];
+	share_near near[SHARE_NEAR], *to = NULL;
 	struct pollfd in = { .fd = 0, .events = POLLIN };
 	static char said[32768], now_said[32768], pabs[SHARE_GAMES + 2][1024];
 	const char *paths[SHARE_GAMES + 2];
@@ -188,13 +188,19 @@ int main(int argc, char **argv)
 		}
 	}
 	share_look(true, argv[2], argv[3]);
-	for (int t = 0; t < 100 && !nn; t++) {
+	/* The one at TO_ADDR. On this machine the receiver may answer the
+	 * broadcast at its network's address too, and first: that one only
+	 * where TO_ADDR says nothing for a second more */
+	for (int t = 0, more = 20; t < 100 && !to && more; t++) {
 		nn = share_near_list(near, SHARE_NEAR);
-		usleep(50 * 1000);
+		for (int i = 0; i < nn && !to; i++) if (!strcmp(near[i].addr, argv[3])) to = &near[i];
+		if (nn && !to) more--;
+		if (!to) usleep(50 * 1000);
 	}
 	share_look(false, NULL, NULL);
 	if (!nn) { printf("end\tnobody\n"); return 1; }
-	printf("near\t%s\t%s\n", near[0].name, near[0].addr);
+	if (!to) to = &near[0];
+	printf("near\t%s\t%s\n", to->name, to->addr);
 	fflush(stdout);
 	if (np) {
 		share_refusal why = SHN_NONE;
@@ -209,11 +215,11 @@ int main(int argc, char **argv)
 			fflush(stdout);
 			if (read(0, go, sizeof go) <= 0) return 1;
 		}
-		if (!share_send_paths(argv[2], near[0].name, near[0].addr, paths, np, judge ? &card : NULL, &why)) {
+		if (!share_send_paths(argv[2], to->name, to->addr, paths, np, judge ? &card : NULL, &why)) {
 			printf("refused\t%s\nend\tnot-sent\n", WHY[why]);
 			return 1;
 		}
-	} else if (!share_send(argv[2], near[0].name, near[0].addr, games, ng, bios, nb)) {
+	} else if (!share_send(argv[2], to->name, to->addr, games, ng, bios, nb)) {
 		printf("end\tnot-sent\n");
 		return 1;
 	}

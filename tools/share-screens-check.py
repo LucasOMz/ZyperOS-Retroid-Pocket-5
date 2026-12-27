@@ -614,7 +614,7 @@ def finds_nobody(binary, tmp, rs, desk, sc, shots):
         check(VERSION not in w.drawn(), 'with no word of versions as it begins')
         said(w, lambda d: d == VERSION, f'after ten seconds with nobody: {VERSION}')
         shot(w, shots, 'looking-version')
-        liar = sc.Liar(port, lambda liar: 'no\n', name='Brick 0C11', lists=400)
+        liar = sc.Liar(port, lambda liar: 'no\n', called='Brick 0C11', lists=400)
         check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
               'one comes: it is on the list')
         w.press('a')
