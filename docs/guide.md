@@ -185,7 +185,7 @@ From 1.1.2, the Brick's card runs the TrimUI Brick Pro (TG4040): the Brick's chi
 - **Its keys and sticks.** The Brick's keys, F1 and F2 for the brightness among them, and three more: **HOME** goes home at a press, as **MENU+START** held does ([Force Quit](#controls-and-menus)), and **L3** and **R3** are the sticks' clicks. Both sticks reach the games that read them, and the left one moves through the menus. [Sticks](#controls-and-menus) measures each stick, Left Stick as D-pad is on, as on the Smart Pro, and **MENU Button** can make R3 or L3 open MENU. The tutorial and the Controls tab draw the Brick Pro itself.
 - **Its side switch** is the [FN switch](#controls-and-menus), **Mute** as it ships, as on the Brick: **MENU > System > FN Switch** gives it another job.
 - **Its LED Lights.** The low battery's red and the start of the charging bar show on the two lights at the top of its face, and the rest of the bar on both stick rings. **MENU > LED Lights** has the Brick's rows, with **Color**, **Effect** and **Brightness**, and a switch for each place: **Top Lights**, **Left Stick Ring**, **Right Stick Ring** and **Back Lights**.
-- **The rest is the Brick's:** Wi-Fi and Bluetooth on the Brick's chip; the Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP and Saturn on its graphics chip, with TrimUI's newer GPU driver; PortMaster's ports; rumble; [Screen Colors and Night Mode](#screen-colors-and-night-mode); NES Player 2; and the Link Cable over Wi-Fi, or over one USB-C cable from its bottom port. Its folder on the card is the Brick's, `.userdata/brick`.
+- **The rest is the Brick's:** Wi-Fi and Bluetooth on the Brick's chip; the Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP and Saturn on its graphics chip, with TrimUI's newer GPU driver; PortMaster's ports; rumble; [Screen Colors and Night Mode](#screen-colors-and-night-mode); Player 2; and the Link Cable over Wi-Fi, or over one USB-C cable from its bottom port. Its folder on the card is the Brick's, `.userdata/brick`.
 - **Not used yet:** its back USB-C port and its video out. As on the Brick, a phone's USB tethering is not on it.
 
 If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/brick/logs`). [Its notes for developers](devices/brickpro.md) have what is known about its hardware.
@@ -203,7 +203,7 @@ From 1.1.1, ZyperOS runs on the TrimUI Smart Pro (TG5040), TrimUI's wide handhel
 - **Its screen and sticks.** The launcher fills the 1280x720 screen in 16:9, and both sticks reach the games that read them. **Left Stick as D-pad** (**MENU > System**, under Hotkeys, `On` to start with) also moves the d-pad with the left stick in games of systems whose controllers had no stick, such as the NES, the Game Boy, the Genesis and the arcade, and in your PICO-8. The Nintendo 64, PlayStation, PSP, Dreamcast and Saturn keep the stick as a stick. `Off` leaves the left stick to the games that read it.
 - **As on the Brick:** Wi-Fi built in; the Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP and Saturn, drawn by its graphics chip, with some stutter in heavy Nintendo 64 games; the old-screen [shaders](#shaders); [Screen Colors and Night Mode](#screen-colors-and-night-mode); Bluetooth headphones for game sound; and wired headphones in its jack.
 - **Ports:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore. Over a port, VOL+ and VOL- change the sound, **MENU+VOL** the brightness, and POWER works as on the Brick; **MENU** opens the [in-game menu over it](#portmaster), over your PICO-8 too, with its Shader and Border. In 1.1.1 the volume bar and a screenshot do not show over a port, as on the Brick. From 1.1.2 they do, on a layer of the display engine's own above the port's picture, turned as the Smart Pro's screen is. Ports that need Weston (PortMaster's Westonpack) may not start. With no Wi-Fi, ZyperOS Installer can put PortMaster on the card ([PortMaster without Wi-Fi](#portmaster-without-wi-fi)).
-- **Also:** [rumble](#rumble); the battery and the [side lights](#controls-and-menus) on its LEDs, with **L2+R2** for the battery level; [NES Player 2](#player-2) over Wi-Fi or the USB cable; the [Link Cable](#link-cable) over Wi-Fi with another Smart Pro, a Brick or a Pixel 2; and **MENU + START** held to go home (**Force Quit**). A computer lists it as TrimUI Smart Pro.
+- **Also:** [rumble](#rumble); the battery and the [side lights](#controls-and-menus) on its LEDs, with **L2+R2** for the battery level; [Player 2](#player-2) over Wi-Fi or the USB cable; the [Link Cable](#link-cable) over Wi-Fi with another Smart Pro, a Brick or a Pixel 2; and **MENU + START** held to go home (**Force Quit**). A computer lists it as TrimUI Smart Pro.
 - **Also on it:** its own network for File Transfer and Player 2 when there is no Wi-Fi around, the [Charge Limit](#battery-care), the charging screen when a charger goes in while it is off, and the question a computer's cable asks. Its port is never a USB host: its chip's Type-C logic is off in TrimUI's own system too, so nothing tells it what is plugged in. So there is no phone's USB tethering and no Link Cable over one cable on it: the Link Cable is over Wi-Fi.
 - **New in 1.1.2:** TrimUI's newer GPU driver, with ports such as the Super Mario Galaxy port; **MENU > System** shows 8 rows, not 6; **Timing**'s **Smooth** locks Game Boy, Game Boy Color, GBA, DS and Mega Drive games to its 59.40 Hz panel; [LED Lights](#controls-and-menus) turns each stick ring and the center light on or off, the center light in the **Color** you pick; and its switch on the bottom edge is the [FN switch](#controls-and-menus).
 - **The rest is the Brick's,** with three differences: its folder on the card is `.userdata/smartpro` (`.userdata/brick` on the Brick), brightness is **MENU+VOL** (it has no F1 and F2), and its FN switch does **Nothing** until **MENU > System > FN Switch** gives it a job, where the Brick's mutes. USB File Transfer is at `10.55.0.2`, as on the Brick.
@@ -224,7 +224,7 @@ From 1.1.2, ZyperOS runs on the TrimUI Smart Pro S (TG5050): the Smart Pro's bod
 - **Its FN switch** mutes everything as it ships, as the Brick's switch does: **MENU > System > FN Switch** gives it another job ([the FN switch](#controls-and-menus)).
 - **Its 17 lights,** the center light and a ring round each stick, show the battery and the rest as the Smart Pro's do, with **L2+R2** for the battery level. **MENU > LED Lights** has **Color**, **Effect** and **Brightness**, and a switch for the **Center Light**, the **Left Stick Ring** and the **Right Stick Ring**.
 - **Inside:** both CPU clusters, the big cores up to 2.16 GHz, under each system's [clocks](#clocks-per-system); the fan, which follows TrimUI's own curve; and [rumble](#rumble).
-- **Wi-Fi and Bluetooth** on its own chip: Wi-Fi File Transfer, box art and System Update, NES Player 2 and the [Link Cable](#link-cable) over Wi-Fi, and Bluetooth headsets and pads.
+- **Wi-Fi and Bluetooth** on its own chip: Wi-Fi File Transfer, box art and System Update, Player 2 and the [Link Cable](#link-cable) over Wi-Fi, and Bluetooth headsets and pads.
 - **Also:** [PortMaster's ports](#portmaster), and [Screen Colors and Night Mode](#screen-colors-and-night-mode).
 - **The USB cable.** A computer's cable opens USB File Transfer, also when the cable goes in after the page is open, and a charger only charges, whether its cable goes in before or after. Developer Mode's SSH works on the cable.
 - **Not on it yet:** the Link Cable over a USB cable, Flash Drive, the [Charge Limit](#battery-care), and its USB-C port as a USB host: the port is always the computer's, so there is no phone's USB tethering, and nothing plugged into it gets power.
@@ -244,7 +244,7 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **Its keys and sticks.** FN is ZyperOS's **MENU**, and FN with VOL+ or VOL- sets the brightness. Both sticks reach your games, with L3 and R3, and the left one moves through the menus. [Sticks](#controls-and-menus) measures each stick so a full push reaches the end both ways, and Left Stick as D-pad is on, as on the Smart Pro.
 - **Sound and charging.** Headphones play, but the R36S cannot tell when they are in, so no headphone mark shows. The speaker's volume stops before it distorts, with a boost above the top. It charges from its DC port, not its OTG port: the top bar shows it, and POWER or Auto Off with a charger in shows the charging screen. Once the battery has been full for about ten minutes, that screen, dark by then, turns the R36S off, so it does not stay warm on the charger; POWER starts it. Left on its home with a charger in, it does the same once Auto Off has turned the screen off and nothing runs in the background.
 - **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the line `zy_board=r36xx` in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it: ZyperOS Installer's **R36XX-V21** row writes it. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2), with Wi-Fi File Transfer while it is on a network.
-- **As on the Pixel 2:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore, with **MENU** (FN) over them; the old-screen [shaders](#shaders); [NES Player 2](#player-2) on a friend's phone, over the adapter's network; and the [Link Cable](#link-cable) with a Pixel 2 over one USB-C cable, where the R36S gives the power and joins.
+- **As on the Pixel 2:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore, with **MENU** (FN) over them; the old-screen [shaders](#shaders); [Player 2](#player-2) on a friend's phone, over the adapter's network; and the [Link Cable](#link-cable) with a Pixel 2 over one USB-C cable, where the R36S gives the power and joins.
 - **Its light.** One light, red or green, in **MENU > LED Lights**: Charging Bar, Low Battery, Files and Covers and Achievements. One light cannot show the battery's level or the volume's steps. **Color**, under them, picks the light's color when nothing else shows, its own other color or `Red`, as the stock firmware's "Change LED to Red" does; each part then shows in the other color (with Red, the other color while it charges and red when full), and the color stays from one start to the next. That other color is green on some boards and blue on others: ZyperOS Installer names it for the board you pick where it is known (`Green` on an R36S-V21), and otherwise the row says `Green or Blue`. To name yours, take the `#` off `#zy_light=green` or `#zy_light=blue` in `r36s-boot.txt` on the card's `R36SBOOT` partition; a card for an R36S-V30 or V22 2534 made with 1.1.2 says `Blue`, and if your light is green, change its `zy_light=blue` line to `zy_light=green`. On a clone board whose light can go dark, **Color** has `Off` too: dark until the light has something to show. The genuine R36S's light is always one of its two colors, so it has no `Off`. Most clone boards have no Color row: their light is dark at rest. Some boards also have a red light that their charger lights by itself while it charges, handheld on or off: ZyperOS cannot turn it off, so it can show beside the green or blue.
 - **File Transfer over the USB cable.** Its port cannot tell a computer is there ([why](devices/r36s.md#what-the-port-can-tell)), so open **USB File Transfer** first, with nothing in the port, then plug the computer in with a USB-A to USB-C cable ([how](#plugging-into-a-computer)). Flash Drive starts from that screen, and Player 2 and Developer Mode's SSH over the cable go the same way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
   - On a board with a Wi-Fi chip of its own (the R36S-V22 and the R36S Plus), plug the computer's cable in before power-on for USB File Transfer, or use File Transfer over Wi-Fi with no cable in. The chip shares the port's lines, so with the cable in it is off, and Wi-Fi with it.
@@ -281,7 +281,7 @@ From 1.1.2, ZyperOS runs on the BatleXP G350, a landscape handheld with a 3.5 in
 - **Install it with ZyperOS Installer.** Pick **BatleXP G350**, then, on the **Panel** step, its screen panel: **Panel 0 · ST7703**, the card's own default, or **Panel 1 · NV3051D**, the panel of rev-1 boards. If the screen stays black, install again and pick the other one. For Panel 1 the installer writes `zy_panel=1` in `g350-boot.txt` on the card's G350BOOT drive, and **Update card** keeps the panel the card has. It needs no closed files. Put the card in **TF1/INT**.
 - **Its keys and sticks.** **M**, the round key, is ZyperOS's **MENU**, and M with VOL+ or VOL- sets the brightness. Both sticks reach your games, with L3 and R3, and the left one moves through the menus. [Sticks](#controls-and-menus) measures each stick, and Left Stick as D-pad is on, as on the Smart Pro.
 - **Sound and rumble.** Its speaker and its headphone jack, switching between them as the plug goes in and out, and its motor for the games that rumble ([Rumble](#rumble)).
-- **Wi-Fi from a USB adapter.** Set **MENU > Connections > USB Accessories** to **On**, and its one USB-C port powers a USB Wi-Fi adapter, for Wi-Fi, [Wi-Fi File Transfer](#file-transfer), box art, achievements, System Update, [Sync](#sync), [NES Player 2](#player-2) and the [Link Cable](#link-cable). It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). **Off**, as it ships, the port gives no power, so a charger and a computer's cable work as before; taking the adapter out sets it back to **Off**. An adapter that is in when you turn the G350 off gets its power again at the next start, and Wi-Fi comes back on by itself if you left it on.
+- **Wi-Fi from a USB adapter.** Set **MENU > Connections > USB Accessories** to **On**, and its one USB-C port powers a USB Wi-Fi adapter, for Wi-Fi, [Wi-Fi File Transfer](#file-transfer), box art, achievements, System Update, [Sync](#sync), [Player 2](#player-2) and the [Link Cable](#link-cable). It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). **Off**, as it ships, the port gives no power, so a charger and a computer's cable work as before; taking the adapter out sets it back to **Off**. An adapter that is in when you turn the G350 off gets its power again at the next start, and Wi-Fi comes back on by itself if you left it on.
 - **The USB cable.** USB File Transfer and [Flash Drive](#plugging-into-a-computer) over a USB-A to USB-C cable from a computer, at its own address. It charges from the same port, and shows the charging screen while it is off. Once the battery has been full for about ten minutes with the screen dark, it turns off, as the R36S does; POWER starts it.
 - **A second card for games** goes in **TF2/EXT**, with the handheld off: its games join the library ([Storage](#storage)).
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), 32-bit ports and ports that ask for desktop OpenGL among them, the old-screen [shaders](#shaders), and [Screen Colors and Night Mode](#screen-colors-and-night-mode).
@@ -302,7 +302,7 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 - **Its screen, keys and speaker.** Its 640x480 screen on either panel, its keys as printed (the d-pad, A, B, X, Y, L1, L2, R1, R2, SELECT, START and **MENU**), and its speaker. It has no sticks and no brightness keys: **MENU** with **VOL+** or **VOL-** sets the brightness, as on the Pixel 2. The tutorial and the Controls tab draw it open flat.
 - **Wi-Fi is built in,** for Wi-Fi File Transfer, box art and System Update, with no adapter.
 - **The USB-C port** charges it. File Transfer over the cable does not work in 1.1.2 ([Board 257](https://zyperos.com/board/257)): use Wi-Fi File Transfer.
-- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, NES Player 2 on a phone, the Link Cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
+- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, Player 2 on a phone, the Link Cable, Bluetooth, rumble, Screen Colors and Night Mode, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
 
@@ -491,7 +491,7 @@ A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an
 | **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | MP4, the music, audiobook and video player, from anywhere but a running game - the in-game menu included. Again to close it |
-| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved. Save in the port first. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **On the TrimUI handhelds,** POWER held for 6 seconds turns the handheld off at once, with everything written to the card first: the way out when a game stops answering, without the card losing anything, before the handheld's own forced power-off at 10 seconds. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
+| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved. Save in the port first. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
 
 **On the Pixel 2:**
 
@@ -859,7 +859,8 @@ than any one console:
 | **Test This Build** | on a test build (a release candidate or a test card) alone, Help's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
 | **Controls** | in Help: every button and what it does, a page per place |
 | **Show Tutorial** | the tutorial a new handheld starts with, again - see [The first start](#the-first-start) |
-| **Report a Bug** | in Help, under Show Tutorial: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **Y** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **Y** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **X** shows what goes with the report |
+| **What's New** | in Help, under Show Tutorial: the new things in this version that your handheld has, each with a picture, what it does and where it is. **A** opens it |
+| **Report a Bug** | in Help, under What's New: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **Y** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **Y** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **X** shows what goes with the report |
 | **Suggest an Idea** | under Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
@@ -1200,6 +1201,12 @@ network then stayed off for 10 seconds, and longer each time it happened
 again. A network that already joined with its password now tries again at
 once instead, one time for each join, so a password that really changed
 still waits as before.
+
+A password hides as you type it, as on a phone: each letter shows for a
+second or until the next one, then it is a dot. **SELECT** shows all of it,
+to check it before **START**, and hides it again. The same goes for the
+RetroAchievements, ScreenScraper and SteamGridDB sign-ins and Private
+Network's token.
 
 On the Play Time screen, **left and right** change the window - all time, this
 year, this month, this week, today - and **Y** switches between one row per
@@ -2050,7 +2057,7 @@ for (Up and Down move, **A** chooses):
 
 | | |
 |---|---|
-| **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works as before (the adapter brings Wi-Fi, the headphones the sound). On the Brick and Brick Pro a keyboard's keys are the buttons, and while the on-screen keyboard is open its letters, digits and symbols type there: Enter is done, Backspace deletes, Escape cancels, Left and Right move the cursor |
+| **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works as before (the adapter brings Wi-Fi, the headphones the sound). On the Brick and Brick Pro a keyboard's keys are the buttons, and while the on-screen keyboard is open its letters, digits and symbols type there: Enter is done, Backspace deletes, Escape cancels, Tab shows a password or hides it, Left and Right move the cursor |
 | **Computer** | where it starts, and what B and MENU mean: no power, and a message says your computer didn't connect: unplug the cable and plug it back in. It can take a few tries: at each plug, the computer's USB-C port and the handheld's settle which side gives power, and only one way round makes the link. Some computers' USB-C ports take the waiting side every time, as a phone's does, and then plugging in again never helps. Under the message, a smaller line names the way that always works: a USB-A to USB-C cable, with USB-A at the computer, whose port always gives power. A computer with only USB-C ports can use a USB-C to USB-A adapter, or a USB-C hub, with that cable |
 | **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > Connections > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
 
@@ -2290,8 +2297,8 @@ Cable](#link-cable).
 ### A friend's phone
 
 On every handheld but the Anbernic RG35XX SP, a friend can play an
-NES game with you as player 2, on their phone or on a computer, with nothing
-to install. The handheld's own buttons stay player 1, and the sound stays on
+NES or a Super Nintendo game with you as player 2, on their phone or on a
+computer, with nothing to install. The handheld's own buttons stay player 1, and the sound stays on
 the handheld.
 
 <div align="center">
@@ -2306,7 +2313,7 @@ the handheld.
 
 </div>
 
-In an NES game, MENU, then **Player 2**, on the Game tab just under Quick
+In an NES or SNES game, MENU, then **Player 2**, on the Game tab just under Quick
 Slot. Its value says who plays player 2 and, for a friend, the state:
 `Off`, `Same Buttons`, `Phone · Waiting` (on, with nobody playing yet),
 `Phone · Connected`, or `Cable · Waiting` and `Cable · Connected` while the
@@ -2354,9 +2361,13 @@ was on or the page's server went away), a notice says **Player 2** over
 again.
 
 **What the friend sees** is the game's picture, as large as the screen
-takes it, and an NES pad under it: the d-pad at the left, **B** and **A**
-at the right, SELECT and START under them. Several fingers at once work,
-and a thumb can roll from B to A. In Chrome on an Android phone a press
+takes it, and the system's pad under it. An NES game has the d-pad at the
+left, **B** and **A** at the right, and SELECT and START over them. A Super
+Nintendo game has **Y**, **X**, **B** and **A** as a diamond, where its own
+pad has them, and **L** and **R** as two bars over the pad, each as wide as
+the half under it. Several fingers at once work, a thumb can roll from one
+key to the next, and the place between two keys holds both: B and A, or Y
+and B for a run and a jump. In Chrome on an Android phone a press
 gives a short vibration (not with the phone on silent, and not in the
 phone's sign-in sheet, which cannot vibrate: open `10.42.1.1/play` in
 Chrome for it). An iPhone has no way to do that for a web page. Nothing
@@ -2610,30 +2621,59 @@ its saves and states stay, here and on your other devices.
 
 ## Private Network
 
-Private Network puts the handheld on the network your own devices already
-share, so your computer, phone and home server reach it from any Wi-Fi. It
-works with NordVPN's **Meshnet**, which runs on your own Nord account; ZyperOS
-adds no server and no account of its own. It is off until you sign in, in
-**MENU > Connections > Private Network**.
+With Private Network, your handheld and your other devices can reach each other
+from any Wi-Fi, not only the one at home. For example, a computer at work can
+open File Transfer and send a game to it. On the same Wi-Fi you do not need it.
 
-**Signing in.** Have the handheld and your phone on the same Wi-Fi.
+It works with **Tailscale** and with NordVPN's **Meshnet**, one at a time. Both
+are apps that join your own phone, computer and handheld in a private group
+over the internet. Nobody else is in it unless you invite them. You use your
+own account; ZyperOS adds no server and no account of its own, is not part of
+either app, and gets nothing from them.
+
+It is off until you sign in, in **MENU > Connections > Private Network**, where
+you first choose the app you use. To change from one to the other, sign out
+first.
+
+If you use neither, first make an account with one of them and sign in to its
+app on your computer or phone. In NordVPN, turn Meshnet on too. **Y** on that
+first page shows these steps, with a code for this page.
+
+**Signing in to Tailscale.** Your phone can be on any network.
+
+1. Press **A**, and scan the code with your phone.
+2. Sign in on Tailscale's page, and choose **Connect**.
+3. The handheld says **This Handheld Is Connected**, and the name your other
+   devices see.
+
+On a computer, open the address under the code instead. **Y** has two more
+ways, which most people never need. **Auth Key** is a key from Tailscale's
+settings, typed on the handheld: good for a handheld you set up for somebody
+else. **Own Server** is for people who run Headscale: type its address, and the
+code opens that server's page. With `http://` in front, the handheld cannot
+tell your server from another one that answers in its place, so use that only
+on a Wi-Fi you trust.
+
+A sign-in to Tailscale ends after 180 days at most. Then nothing connects, and
+the row says `Sign in again`. To keep it, open the handheld's menu on
+Tailscale's **Machines** page and choose **Disable key expiry**.
+
+**Signing in to Meshnet.** Have the handheld and your phone on the same Wi-Fi.
 
 1. Press **A**, and scan the code with your phone.
 2. On the page that opens, follow its steps to make an access token in your
    Nord account, paste it and press **Join**.
-3. The handheld says **Your Handheld Is on Your Network**, and the name it
-   has there. If another device does not list it yet, open Meshnet on that
+3. The handheld says **This Handheld Is Connected**, and the name your other
+   devices see. If another device does not list it yet, open Meshnet on that
    device.
 
-**The list of devices** comes from Nord when you open the page or turn the
-network on, and at no other time. So open the page once after you add a device
-to your Meshnet, or take one off it: until then the handheld goes by the list
-it has.
+**Added a device to Meshnet,** or took one off it? Open the Private Network
+page once, so the handheld sees it. With Tailscale it sees it by itself.
 
-On a computer, open the address under the code and type the PIN; that page is
-not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
-the handheld instead. A token can last 30 days or have no end. When one ends,
-the devices it already knows still connect, and the row says
+For Meshnet on a computer, open the address under the code and type the PIN;
+that page is not encrypted, so use it only on a Wi-Fi you trust. **Y** types
+the token on the handheld instead. A token can last 30 days or have no end.
+When one ends, the devices it already knows still connect, and the row says
 `Sign in again`.
 
 **The mark in the top bar,** three joined dots left of the Wi-Fi's, shows it
@@ -2641,30 +2681,33 @@ is connected. It is faint while it connects or waits, and red when it could
 not connect or needs you to sign in again; the row in MENU says which.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
-SSH while it is on, and the devices you paired in Sync. File
-Transfer then shows two addresses: the one for this Wi-Fi, and **With Private
-Network**, which your other devices open from anywhere.
-Downloads and everything else use your Wi-Fi as before. It is no VPN for the
-handheld's other traffic.
+and SSH, for developers, while it is on. File Transfer then shows two
+addresses: the one for this Wi-Fi, and **From another Wi-Fi**. Open that one on
+your computer or phone, with Tailscale or Meshnet on there. Sync does not need
+Private Network: paired devices find each other from any Wi-Fi without it. It
+does not hide or change the handheld's other internet use.
 
 **In a game it stops**, and goes on when you leave the game, so it costs no
 speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
 
-**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **This Wi-Fi and your private network use the same addresses. Use another Wi-Fi.**
+**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **Private Network cannot work on this Wi-Fi. Use another one.**
 
-**Turning it off.** Press **A** on this handheld, the first in the row. **Turn
-Off** keeps the sign-in. **Sign Out** takes the token off the card and the
-handheld off your Nord account. Signed
-out with no network, or after the token ended, the handheld stays listed
-there: remove it in the Meshnet page of any of your other devices.
+**Turning it off.** Press **X** on this handheld, the first in the row: its
+details name the account, where the service says it. **Turn Off** keeps the
+sign-in. **Sign Out** takes the token or the key off the card
+and the handheld off your network. Signed out with no network, after the
+sign-in ended, or just before the power goes, the handheld can stay listed
+there: remove it in the Meshnet page of any of your other devices, or on
+Tailscale's **Machines** page.
 
 **Who can read it.** The card has no lock, so anybody who holds it can read the
 token and the handheld's key, as they can your Wi-Fi's password. If you lose
 the card, sign in to your Nord account on the web, open **NordVPN** and revoke
-the token there, and remove the handheld from Meshnet.
+the token there, and remove the handheld from Meshnet. With Tailscale, remove
+the handheld on its **Machines** page.
 
-ZyperOS is not made, checked or supported by Nord Security.
+ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
 
 ## Audio
 

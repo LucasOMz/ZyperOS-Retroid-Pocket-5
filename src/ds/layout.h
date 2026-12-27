@@ -8,6 +8,8 @@
 #ifndef ZYPEROS_DS_LAYOUT_H
 #define ZYPEROS_DS_LAYOUT_H
 
+#define DS_SECRET_DOT           16
+#define DS_SECRET_GAP           8
 #define DS_PAGE_ZYPER_X         123
 #define DS_PAGE_ZYPER_Y         168
 #define DS_PAGE_ZYPER_H         124
@@ -134,6 +136,13 @@
 #define DS_PREVIEW_COL_MIN      200
 #define DS_PREVIEW_GAP          32
 #define DS_PREVIEW_NOTE_GAP     16
+#define DS_NEWS_RULE_GAP        24
+#define DS_NEWS_RULE_H          2
+#define DS_NEWS_ART_W           176
+#define DS_NEWS_ART_GAP         32
+#define DS_NEWS_MARK            112
+#define DS_NEWS_CELL            6
+#define DS_NEWS_TEXT_MIN        600
 #define DS_LOOK_BAR_W           16
 #define DS_LOOK_BAR_GAP         8
 #define DS_LOOK_CAP             4

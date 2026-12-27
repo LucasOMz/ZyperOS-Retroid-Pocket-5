@@ -790,7 +790,14 @@ static bool keyboard_idle(void *ctx)
 
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap)
 {
-	kb_field f = { title, buf, cap };
+	kb_field f = { .title = title, .buf = buf, .cap = cap };
+
+	return keyboard_prompt_fields(a, &f, 1);
+}
+
+kb_result keyboard_prompt_secret(app *a, const char *title, char *buf, int cap)
+{
+	kb_field f = { .title = title, .buf = buf, .cap = cap, .secret = true };
 
 	return keyboard_prompt_fields(a, &f, 1);
 }
@@ -906,7 +913,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		 * so asking again would be asking the user to retype something the
 		 * device is holding. An open network has none to ask for. */
 		if (w->nets[k].secured && !w->nets[k].known) {
-			kb_result kr = keyboard_prompt(a, w->nets[k].ssid, psk, (int)sizeof psk);
+			kb_result kr = keyboard_prompt_secret(a, w->nets[k].ssid, psk, (int)sizeof psk);
 			if (kr == KB_POWER) { power_off(a); return MENU_DONE; }
 			if (kr != KB_ACCEPT) return MENU_STAY;
 		}

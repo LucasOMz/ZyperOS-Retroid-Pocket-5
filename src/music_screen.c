@@ -33,7 +33,7 @@
 #include "design.h"
 #include "ds/glyph.h"
 #include "ds/layout.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "ds/rows.h"
 #include "games.h"          /* games_frame: the shelf's line and keys */
 #include "home.h"
@@ -88,12 +88,18 @@
 static ms_lib   g_ms;
 static bool     g_ms_ok;
 static unsigned g_ms_lib, g_ms_idx;
+static bool     g_ms_moved;     /* files of it have other paths (music_paths_moved) */
 
 /* MP4's music as the pages browse it, built again when the library or the
  * index was read again; NULL with no memory */
 static const ms_lib *music(void)
 {
-	if (g_ms_ok && g_ms_lib == g_mp4_gen && g_ms_idx == mp4idx_gen()) return &g_ms;
+	if (g_ms_ok && g_ms_lib == g_mp4_gen && g_ms_idx == mp4idx_gen() &&
+	    (!g_ms_moved || ms_paths_again(&g_mp4, &g_ms))) {
+		g_ms_moved = false;
+		return &g_ms;
+	}
+	g_ms_moved = false;
 	if (g_ms_ok) ms_free(&g_ms);
 	g_ms_ok = ms_build(&g_mp4, mp4idx_get(), &g_ms);
 	g_ms_lib = g_mp4_gen;
@@ -227,9 +233,8 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	              true, 255);
 	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
 	if (corner < *wait) *wait = corner;
-	/* What a press said ("Plays next"), over everything, while it is up */
-	ds_pop_draw(r, now);
-	if (ds_pop_up(now)) *wait = 0;
+	/* What a press said ("Plays next") comes and goes over everything */
+	if (hometoast_on()) *wait = 0;
 }
 
 /* A page as what is under a panel (a song's details) */
@@ -257,9 +262,10 @@ static void page_under(app *a, void *ctx)
 	page_behind(a, ctx);
 }
 
-static void say(int mark, const char *text)
+/* What a press did: heard already as the press's own sound */
+static void say(const char *text)
 {
-	ds_pop_say(mark, text, plat_now_ms());
+	hometoast_say(TOASTART_CASSETTE, TOAST_PLAIN, text, true);
 }
 
 /* L1 or R1 in a list by name: to the first row of the letter before, or of
@@ -523,6 +529,11 @@ static int song_mark(const ms_lib *m, int song)
 static pl_list  g_fav;
 static bool     g_fav_ok;
 static unsigned g_fav_lib;
+/* The favorites by their paths (src/playlist.h's pl_index), true of g_fav
+ * while g_fav_ix_ok: a page asks of each row it draws, at each frame,
+ * whether its song is one, and the list was walked for each */
+static pl_index g_fav_ix;
+static bool     g_fav_ix_ok;
 
 /* The favorites, a playlist of the card's (src/playlist.h), read again when
  * the library is */
@@ -533,6 +544,7 @@ static pl_list *favs(void)
 		pl_read(g_mp4_root, PL_FAVORITES, &g_fav);
 		g_fav_ok = true;
 		g_fav_lib = g_mp4_gen;
+		g_fav_ix_ok = false;
 	}
 	return &g_fav;
 }
@@ -547,7 +559,12 @@ static void list_written(const char *name)
 
 static bool song_fav(const char *path)
 {
-	return path && pl_find(favs(), path) >= 0;
+	const pl_list *f = favs();
+
+	if (!path) return false;
+	/* With no memory for the table, the walk */
+	if (!g_fav_ix_ok && !(g_fav_ix_ok = pl_index_make(&g_fav_ix, f))) return pl_find(f, path) >= 0;
+	return pl_index_find(&g_fav_ix, f, path) >= 0;
 }
 
 /* Y on a song: a favorite made is a reward, one taken away goes back, as a
@@ -559,13 +576,15 @@ static void song_fav_flip(const char *path)
 
 	if (!path || !path[0]) { uisound_play(DS_SOUND_DENY); return; }
 	at = pl_find(f, path);
+	/* The list changes from here: its table is made again when next asked */
+	g_fav_ix_ok = false;
 	if (at >= 0) pl_remove(f, at);
 	else if (!pl_add(f, path)) { uisound_play(DS_SOUND_DENY); return; }
 	/* The card did not take the file (full, or read only): the favorites are
 	 * what the file says, read again, and nothing says otherwise */
 	if (!pl_write(g_mp4_root, PL_FAVORITES, f)) { g_fav_ok = false; uisound_play(DS_SOUND_DENY); return; }
 	uisound_play(at >= 0 ? DS_SOUND_BACK : DS_SOUND_REWARD);
-	say(UI_GLYPH_HEART, T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
+	say(T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
 }
 
 static int song_at(const ms_lib *m, const char *path);
@@ -609,6 +628,9 @@ void music_paths_moved(void)
 {
 	g_fav_ok = false;
 	g_plays_ok = false;
+	/* The library has the new paths, and the table of them the old: File
+	 * Transfer goes on behind an open page of MP4 */
+	g_ms_moved = true;
 }
 
 void music_heard(void)
@@ -699,12 +721,10 @@ const char *music_sleep_text(void)
  * library's own order) */
 static int song_at(const ms_lib *m, const char *path)
 {
-	int al = path ? ml_album_of(&g_mp4, path) : -1, j;
-
-	if (!m || al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return -1;
-	for (j = 0; j < g_mp4.albums[al].n; j++)
-		if (!strcmp(g_mp4.tracks[g_mp4.albums[al].first + j].path, path)) return m->albums[al].first + j;
-	return -1;
+	/* By the songs' table of paths (src/mp4songs.h). It was a walk of the
+	 * albums and then of the album's files, for each song of a playlist
+	 * and three times for each row of Up Next at each frame. */
+	return ms_song_at(&g_mp4, m, path);
 }
 
 /* ---- a song's details (DESIGN.md 11.92): what can be done with it, on X ------------ */
@@ -904,7 +924,7 @@ static mp4_exit add_to_playlist(app *a, more_ctx *c)
 		uisound_play(DS_SOUND_DENY);
 	}
 	pl_free(&l);
-	if (said[0]) say(UI_GLYPH_LIST, said);
+	if (said[0]) say(said);
 	return MP4_BACK;
 }
 
@@ -934,7 +954,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 
 		if (at && !strcmp(at, c.path) && c.queue_at > mp4c_now()->index && mp4c_queue_remove(c.queue_at)) {
 			mp4_queue_edited();
-			say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
+			say(T(S_MP4_SAID_REMOVED));
 		}
 		return MP4_BACK;
 	}
@@ -950,7 +970,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		one = c.path;
 		if (!mp4c_queue_put(c.path, next)) mp4_play(&one, 1, 0, 0, false, 1.0, NULL, NULL);
 		else mp4_queue_edited();
-		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
+		say(T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
 	case MORE_ADDTO: return add_to_playlist(a, &c);
@@ -964,7 +984,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		if (pl_read(g_mp4_root, in_list, &l) && pl_remove(&l, pl_find(&l, c.path)) && pl_write(g_mp4_root, in_list, &l)) {
 			list_written(in_list);
 			snprintf(said, sizeof said, T(S_MP4_SAID_UNLISTED), in_list);
-			say(UI_GLYPH_LIST, said);
+			say(said);
 		}
 		pl_free(&l);
 		return MP4_BACK;
@@ -1750,7 +1770,7 @@ static bool lists_accept(app *a, mpage *p, mp4_exit *how)
 			if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
 			return false;
 		}
-		say(UI_GLYPH_PLUS, made);
+		say(made);
 		return false;
 	}
 	if (!m || !(s.songs = calloc((size_t)m->nsongs + 1, sizeof *s.songs))) return false;
@@ -1865,12 +1885,36 @@ static mp4_exit playlists_page(app *a)
 
 static char g_q_name[160], g_q_end[200];
 
+/* The rows are the queue from the song playing on, so the list moves up a row
+ * each time a song ends. The cursor is on a song, not on a row: it moves with
+ * its song, and it is not left on the song that came up under it, which A
+ * would play and X would open. The first row is the song playing, whichever
+ * song that is, so a cursor there stays there; so does one whose song has
+ * played. Another queue in this one's place (Shuffle All in the menu, an
+ * album played from a song's Details) moves nothing: the cursor keeps its
+ * row, as in any list read again. `ctx` is the page's own: the first row when
+ * the rows were last counted. */
+typedef struct {
+	int  at;                   /* its place in the queue, -1 before the first count */
+	char song[LIB_PATH];       /* and its song, which says whether the queue is the same one */
+} queue_first;
+
 static int queue_count(mpage *p)
 {
 	const mu_now *mn = mp4c_now();
+	const int n = loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	queue_first *first = p->ctx;
+	const char *song = first->at >= 0 ? mp4c_track(first->at) : NULL;
 
-	(void)p;
-	return loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
+	if (n && mn->index != first->at && p->cursor > 0 && song && !strcmp(song, first->song)) {
+		const int to = first->at + p->cursor - mn->index;
+
+		p->cursor = to > 0 ? to : 0;
+	}
+	song = n ? mp4c_track(mn->index) : NULL;
+	first->at = song ? mn->index : -1;
+	snprintf(first->song, sizeof first->song, "%s", song ? song : "");
+	return n;
 }
 
 static const char *queue_path(int i) { return mp4c_track(mp4c_now()->index + i); }
@@ -1903,7 +1947,10 @@ static const char *queue_end_of(void *ctx, int i)
 static void queue_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
 {
 	const char *path = queue_path(i);
-	int al = path ? ml_album_of(&g_mp4, path) : -1;
+	const ms_lib *m = music();
+	const int song = song_at(m, path);
+	/* A song's album by the song; a book's or a video's by the albums */
+	int al = song >= 0 ? m->songs[song].album : path ? ml_album_of(&g_mp4, path) : -1;
 
 	(void)ctx; (void)ink;
 	if (al >= 0) cover_in(g_lead_app, al, THUMB_PX, thumb_box(box));
@@ -1943,6 +1990,7 @@ static bool queue_x(app *a, mpage *p, mp4_exit *how)
 
 mp4_exit music_up_next(app *a)
 {
+	queue_first first = { .at = -1 };
 	mpage p = {
 		.count = queue_count, .name_of = queue_name_of, .end_of = queue_end_of, .lead = queue_lead,
 		.mark_of = queue_mark_of, .layout = layout_wide, .hints = queue_hints, .accept = queue_accept,
@@ -1951,6 +1999,7 @@ mp4_exit music_up_next(app *a)
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_NOW), T(S_MP4_UP_NEXT));
+	p.ctx = &first;
 	return page_run(a, &p);
 }
 
@@ -2884,14 +2933,14 @@ void music_shot(app *a, const char *page, int arg, int row)
 		g_shot_row = 0;
 		if (arg < KL_KEPT + c.n) lists_accept(a, &p, &how);
 	} else if (!strcmp(page, "said") && arg >= 0 && arg < (int)(sizeof SAID / sizeof SAID[0])) {
-		/* What a key said, in its pill over an album's page */
+		/* What a key said, in its toast over an album's page */
 		char text[PL_NAME + 64];
 
 		snprintf(text, sizeof text, T(SAID[arg]), "Road Trip");
-		/* ...risen, and held (src/ds/pop.h takes the clock it is given) */
-		ds_pop_say(arg >= 3 && arg <= 4 ? UI_GLYPH_HEART : UI_GLYPH_LIST, text, plat_now_ms() - DS_MS_FADE_OUT);
 		g_shot_row = 0;
 		music_album_page(a, 0);
+		say(text);
+		hometoast_shot(a->r);
 	} else if (!strcmp(page, "search") && m && m->nsongs > 0) {
 		/* What Search found for words typed: the first album's songs */
 		album_ctx s = { .album = -1, .artist = -1 };

@@ -21,6 +21,7 @@
 #include "status.h"
 #include "sysupdate.h"
 #include "texload.h"
+#include "toastart.h"
 
 #include <SDL.h>
 #include <signal.h>
@@ -542,7 +543,7 @@ void gm_quit(void);
 bool srm_lost_take(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */
-void popup_say(const char *head, const char *body);
+void popup_say(toastart_id art, const char *head, const char *body);
 /* A Ports shelf's core, and a standalone emulator's: "run:<script>"
  * (main.c's launch_port hands both to launch.sh) */
 #define PORT_CORE    "port"

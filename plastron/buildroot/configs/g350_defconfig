@@ -158,6 +158,7 @@ BR2_PACKAGE_SYNCTHING=y
 # Private Network's Meshnet program (MENU > Connections > Private Network,
 # meshnet/), which the launcher runs only once a player signed in
 BR2_PACKAGE_ZYPER_MESHNET=y
+BR2_PACKAGE_ZYPER_TAILSCALE=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 BR2_PACKAGE_USB_MODESWITCH_DATA=y
 BR2_PACKAGE_AIC8800=y

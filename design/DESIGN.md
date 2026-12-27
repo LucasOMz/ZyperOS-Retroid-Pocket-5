@@ -534,6 +534,8 @@ its own says why beside it.
 
 | Token | Units | For |
 |---|---|---|
+| **secret-dot** | 16 | a password's hidden letter: a dot this wide |
+| **secret-gap** | 8 | ...and from one to the next |
 | **page-zyper-x** | 123 | Zyper's middle beside a page's heading |
 | **page-zyper-y** | 168 | his middle's height |
 | **page-zyper-h** | 124 | his height there |
@@ -660,6 +662,13 @@ its own says why beside it.
 | **preview-col-min** | 200 | ...narrower where the list's choices run long, to this |
 | **preview-gap** | 32 | the column to the list's rows |
 | **preview-note-gap** | 16 | the small screen's foot to its note's first line |
+| **news-rule-gap** | 24 | the list's foot to the rule under it, clear of its more mark |
+| **news-rule-h** | 2 | that rule |
+| **news-art-w** | 176 | the picture's column, at the rows' left |
+| **news-art-gap** | 32 | the picture's column to the words |
+| **news-mark** | 112 | Zyper's head as a picture |
+| **news-cell** | 6 | a cell of an icon as a picture, 20 by 20 of them |
+| **news-text-min** | 600 | the least the words have, so the longest language keeps to three lines |
 | **look-bar-w** | 16 | a bar: 10 whole pixels on the Pixel 2 |
 | **look-bar-gap** | 8 | between two bars: 5 |
 | **look-cap** | 4 | a bar's cap: its height, and its gap over the bar |
@@ -784,6 +793,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **launch** | 190 | in | a card zooming into its game |
 | **fade-out** | 200 | fade | the bar, a notice going away |
 | **hold-bar** | 1500 | - | the bar after the last press |
+| **secret-peek** | 1000 | - | the letter just typed in a secret field, before it is a dot too (DESIGN.md 11.5) |
 | **hold-short** | 1600 | - | a one-line message |
 | **hold-long** | 2200 | - | a two-line message |
 | **hold-line** | 600 | - | each further line of a message after its second, on top of hold-long |
@@ -909,12 +919,13 @@ goes on to the end of its beat, so a held key that changes a setting every
 ## 9. Sound
 
 **Soft UI.** Short synthesized sounds, quiet, from the launcher only: never
-over a game or a port. Three exceptions. The sound of the press that starts or
+over a game or a port. Four exceptions. The sound of the press that starts or
 resumes a game, A's accept or Continue's back, is let finish, at most about
 100 ms over the game's first frames; cut, every launch's tick would be
 clipped. The Screenshot hotkey's **shutter** (11.61), heard over the game
 or your PICO-8 as the shot is taken. And a volume step's **pop** (11.6), in
-a game and over a port, mixed into the game's own sound. They play through
+a game and over a port, mixed into the game's own sound. And a toast's
+**toast-failed** and **achievement** (11.7), over the game. They play through
 the system volume, so the volume keys and the mute switch set them too.
 
 They play on the speaker, the headphone jack and a USB-C DAC, through the
@@ -974,6 +985,10 @@ audio rows.)*
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
+| **toast** | a toast that comes by itself, on the launcher's screens | sine 823.2-784 Hz 110 ms 0.04 at 0; sine 3136 Hz 6 ms 0.007 at 0; sine 1098.83-1046.5 Hz 190 ms 0.04 at 75; sine 4186 Hz 6 ms 0.007 at 75 | triangle 1318.5 Hz 90 ms 0.04 at 0; triangle 1760 Hz 190 ms 0.04 at 75 | sine 600-880 Hz 90 ms 0.04 at 0; sine 880-1318.5 Hz 170 ms 0.04 at 80 |
+| **toast-failed** | a toast that says something failed, over a game too | triangle 466.2 Hz 90 ms 0.052 at 0; triangle 349.2 Hz 170 ms 0.052 at 110 | square 392 Hz 80 ms 0.026 at 0; square 294 Hz 160 ms 0.026 at 110 | triangle 520-400 Hz 90 ms 0.052 at 0; triangle 400-290 Hz 160 ms 0.052 at 115 |
+| **toast-warning** | a toast that warns, on the launcher's screens | triangle 698.5 Hz 70 ms 0.044 at 0; triangle 698.5 Hz 150 ms 0.044 at 130 | triangle 988 Hz 60 ms 0.044 at 0; triangle 988 Hz 140 ms 0.044 at 130 | sine 640-880 Hz 70 ms 0.044 at 0; sine 640-880 Hz 130 ms 0.044 at 130 |
+| **achievement** | an achievement earned, over the game | sine 1098.83-1046.5 Hz 180 ms 0.05 at 0; sine 4186 Hz 8 ms 0.01 at 0; sine 1384-1318.5 Hz 180 ms 0.05 at 95; sine 5274 Hz 8 ms 0.009 at 95; sine 1646.4-1568 Hz 200 ms 0.05 at 190; sine 6272 Hz 8 ms 0.009 at 190; sine 2197.6-2093 Hz 470 ms 0.05 at 300; sine 1098.83-1046.5 Hz 470 ms 0.022 at 300 | triangle 1046.5 Hz 160 ms 0.05 at 0; triangle 1318.5 Hz 160 ms 0.05 at 95; triangle 1568 Hz 180 ms 0.05 at 190; triangle 2093 Hz 470 ms 0.05 at 300 | sine 760-1046.5 Hz 150 ms 0.05 at 0; sine 960-1318.5 Hz 150 ms 0.05 at 95; sine 1140-1568 Hz 170 ms 0.05 at 190; sine 1500-2093 Hz 440 ms 0.05 at 300 |
 | **snore** | Zyper asleep in the stick calibration's Try It, once a breath | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms | square 64-56 Hz 900 ms 0.012 at 0, swelling 360 ms; noise 700-320 Hz 900 ms 0.03 at 0, swelling 360 ms |
 | **whoosh** | Zyper flying off in his cape in Try It (and softer as he comes back) | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms | noise 700-2600 Hz 420 ms 0.06 at 0, swelling 170 ms |
 <!-- /generated:sound -->
@@ -1009,8 +1024,15 @@ audio rows.)*
 - On the keyboard A types and plays **accept**, B deletes and plays
   **back**; the grid wraps at every edge, and its wrap plays **move**.
 - The Screenshot hotkey plays **shutter** as the shot is taken, in a game and
-  over your PICO-8 (11.61), and nothing under UI Sounds Off. It is the one
-  sound that plays beside a running game.
+  over your PICO-8 (11.61), and nothing under UI Sounds Off. It and a
+  toast's two are the sounds that play beside a running game.
+- A toast that comes by itself (11.7) plays **toast** as it comes up, or
+  **toast-failed** or **toast-warning** by what it says; an achievement earned
+  plays **achievement**. Over a game only a failure and an achievement are
+  heard, and over a port none. One that answers a press that had a sound (the
+  shutter, the MENU Button's) has none; nor has any while MP4 is heard, or
+  under UI Sounds Off. The same sound does not come again within 6 s, so
+  toasts one after another are heard once.
 - A step of the volume plays **move**, its **pop** (11.6), at the level it
   reached, at full level on every step, a held key's repeats too (the pop
   says how loud it is, so it is never softer), with the boost's gain where
@@ -1063,9 +1085,9 @@ menus:
   return he had booked and starts him back from where he is. He never
   covers a row. *(My pick in the Zyper lab, 2026-11-04.)*
 - **The menu music's new song** (11.22): on the home and the games shelf,
-  in a slab under the header with the song's name; he hops and pants as it
+  on a toast's tile with the song's name beside him; he hops and pants as it
   comes, and breathes and blinks while it stays. *(2026-11-06.)* The
-  same slab says MP4's track when L2/R2 move MP4 from the shelf.
+  same toast says MP4's track when L2/R2 move MP4 from the shelf.
 - **Getting hot** (11.23): on the home and the shelves when the chip passes
   85 C, up from under the bottom edge at the left with his own bubble, as in
   the tutorial; he hops and pants as he comes.
@@ -1108,6 +1130,19 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   eighths (the mouth shuts as the tongue goes in), a pant is the tongue a
   cell lower, a blink is one shut frame, a landing one frame squashed 6%,
   and a hop or a breath moves him by whole cells.
+- **Shut**: a shut eye is an arch, four cells of ink with its two ends a
+  cell down (three cells under 30 across), so a blink and a sleeping eye
+  look content and never frown under his brows. A mouth all the way shut,
+  asleep or with the tongue in, is a small smile where his open mouth is: a
+  row of cells with its two ends a cell up, seven wide on a head 33 across
+  and as wide as his size on others. His head keeps its tilt asleep.
+  **Worried**, the same row has its two ends a cell down: after a failure,
+  at a wrong PIN and at low battery, where a smile would say that all is
+  well. The rig turns it down when something fails and up again when he
+  goes back to rest.
+  *(My picks in the sleep face lab, 2026-12-24. It was a straight line
+  across the beard, which read as a stern mouth, and a dash with its outer
+  end up.)*
 - **Try It's hero**: the side view on cells of 3.2 units with the cell round
   him. Each leg steps in its own time: a walk is a dog's, a hind paw, the
   fore paw of its side, then the other side's two, a quarter of a step
@@ -1117,10 +1152,12 @@ draws the cells. *(My picks in the pixel Zyper lab, 2026-12-05.)*
   so the site's row of tips goes by under his paws. Lying down, his back legs go back, behind his tail. Crawling, each
   leg reaches on past where lying puts it and back, so he stays on his
   belly. His secret's poses (11.74) are new shapes on the same cells, never
-  a picture turned or stretched: asleep, his head on his paws with his eyes
-  a dash (three cells of ink stamped on the row through the eye, as the
-  head's shut eye is), then curled up in a round loaf with his tail tucked
-  and his haunch drawn in the cap's grey; the play bow, his fore legs bent
+  a picture turned or stretched: asleep, his head on his paws with his eye
+  a bowl (four cells of ink stamped at the eye, two on its row and the two
+  ends a cell up) and no mouth, which his beard hides from the side, then
+  curled up in a round loaf with his tail tucked, his haunch drawn in the
+  cap's grey and his chest behind his beard, so no ground shows between its
+  tufts and his body; the play bow, his fore legs bent
   at the elbow (a leg's lower part turns about its knee), standing on his
   lowest paw, with a yawn (his jaw dropped open over the beard, the tongue
   in it); his hind legs stretched back; his cape, a cloth from his
@@ -1778,7 +1815,7 @@ where it was.)*
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17), About ZyperOS (11.13), Developer Mode (once unlocked, 11.18), Developer Tools (while it is on, 11.80) |
-| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, Report a Bug (11.84), Suggest an Idea (11.86) |
+| **Help** | Test This Build (a test build only, 11.85), Controls, Show Tutorial, What's New (11.94, where the handheld has any of it), Report a Bug (11.84), Suggest an Idea (11.86) |
 
 *(2026-12-22: the last tab was **About**, and mixed facts about the handheld,
 how the buttons work, telling us things and developer pages. It is **Help**
@@ -1930,6 +1967,21 @@ and plays **back**, as B goes back everywhere else. The search is left empty,
 not back at the words that were deleted. A hold that clears the field stops
 there: closing is a press of its own. A name's or a password's keyboard keeps
 MENU as its one way out. *(2026-12-25)*
+
+**A password's field.** *(2026-12-26; it was in clear, as a password typed on
+a d-pad goes wrong easily.)* A field for a password, a key or a token
+(`secret` in src/keyboard.h) hides what is typed as a phone does: each
+character is a dot (**secret-dot**, **secret-gap** to the next, in **text**),
+but the one just typed, which shows for **secret-peek** or until the next.
+Shift and the way to the next key leave it; a delete or the cursor hides it,
+and neither shows another. An old text is dots alone, its last character
+too. **SELECT** shows it all, and hides it again: the line under the keys
+has **SELECT Show**, or **Hide**, between the other two (where the three are
+wider than the keys, they run into the panel's padding), and Tab does the
+same on a keyboard plugged in. It acts as SELECT is let go alone, so a
+screenshot's buttons open nothing. Every field opens hidden. X stays Shift
+here, as on every keyboard. User names, addresses, searches and names stay
+in clear, and so does the Link Cable's code, which the other handheld shows.
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
@@ -2304,14 +2356,44 @@ over the lock, K of the hold (`--osd unlock LEVEL` alone; at 20 it is done,
 open, as `--osd menu 20` has its check).
 
 ### 11.7 Notice (over a game)
-A slab of **surface** at 85%, **radius.panel**, at the bottom center; heading
-in **meta** **text-dim**, body in **label** **text**.
+**The toast.** One component says every short message that comes by itself
+(src/toast.h draws it, src/notice.h fills it for a game and a port). A slab of
+**surface** on cells of 3 units: stepped corners, one cell of **edge**, a flat
+shadow of **ink** two cells down. On a tile at its left, a full-color drawing
+(design/pixel/color) or the picture it is about: a screenshot, a badge. Beside
+it the news in the title's face and **text**, and under it the detail in
+**text-soft**, both at **meta**'s size.
 
-An achievement's notice carries its badge when the card has it: the badge as
-tall as the two lines, corners **radius.row**, at the left, and the lines
-left-aligned beside it. A progress notice is the achievement's name in
-**meta** **text-dim**, a strip **bar** high in **accent-ink** on **track**,
-and the count ("74 / 100") in **meta** **text** under it. Notices take turns:
+It says how it went three ways, so none is told by color alone: a sign on the
+drawing's corner (a check, a cross, a triangle), the edge, and the tile. Failed
+has the edge in **warning** and a red tile, a warning the edge in **light** and
+a yellow one; done has the check alone. A picture carries no sign.
+
+**One place**, for the launcher, Diatom and portkeys (src/toastplace.h): the
+top, in the middle, 15 units down. The level bar never moves; while it is up
+the toast stands under it and keeps its own time. The clock, and the marks
+with the battery, each fade out as a toast that reaches them comes, or one
+that would stand closer than 8 units, and back as it goes, so none is ever
+seen cut; one the toast does not reach stays. A cell is a whole number of
+the panel's own pixels, so the launcher draws the toast in those and the others
+lay it one to one.
+
+**On the launcher's own screens** (src/hometoast.h) it comes and goes as the
+level bar does: in over **quick** on **out**, sliding down 14 units, held, out
+over **fade-out**. Two do not share the place: the second waits for the first
+to go and 300 ms more, and the song and library pop-ups give way to one. One
+that answers a press ("Plays next") takes the place of another that did, where
+it is, with no second slide. Its own words are never cut: a line too long is
+two, balanced, and a further fact is a line of its own, the slab a line of 13
+cells taller for each past the second, six at most. Held **hold-short** for one
+line, **hold-long** for two and **hold-line** more for each after. Where
+a button leads on from what it says, the button and one word for it are at the
+right, past a line of cells: a hint, the screen under it reads the press. The
+button is left out, and the slab shorter, where it would lead nowhere.
+
+An achievement's notice carries its badge on the tile when the card has it. A
+progress notice is the achievement's name over the count ("74 / 100"), with a
+strip in **accent-ink** on **track** along the slab's foot. Notices take turns:
 each has its time and a 300 ms gap before the next; unlocks go ahead of
 progress. A count a set keeps at levels (Rayman 2's lums at 10, 30, 60...:
 achievements measuring the same value with only the target different, or
@@ -2331,9 +2413,10 @@ or never (a handheld with no network has none until a computer puts them
 there, `tools/ra-sets.py`), the place is not left empty: a trophy on a tile,
 the badge's size and corners, in the theme's own colors (src/noticeart.h).
 Earned, the trophy is **accent-ink** on **raised**; locked, as every row of
-the list not yet won and a progress notice, **text-dim** on **track**, faded
-as a badge is. So a list and a notice are the one shape whether the art is on
-the card or not, and nothing moves when a fetch lands it. Badges are fetched
+the list not yet won, **text-dim** on **track**, faded as a badge is. A notice
+has the toast's own trophy there, gray while it is a count moving. So a list
+and a notice are the one shape whether the art is on the card or not, and
+nothing moves when a fetch lands it. Badges are fetched
 on the shelf, never in a game, on a thread of their own in one curl for what
 is missing (src/rabadge.h); no frame waits on the network.
 
@@ -2352,14 +2435,11 @@ card shows the achievement's picture, and a long description scrolls.)* Host sho
 
 **Zyper on an unlock.** The notice an unlock makes, and the one for mastering
 a set, has Zyper at its right end, as tall as the badge, cocked and panting as
-he rests in the menus (10), in his own colors; on Beard with the
-**focus-small** shadow under him, since his beard is the slab's own white
-there, on Salt & Pepper with none. A count moving, the set's arrival and
+he rests in the menus (10), in his own colors. A count moving, the set's arrival and
 fast forward's word do not have him: he is for the achievement won. He is
 filled into the notice's pixels from the cells the menus draw him from
-(src/zyperhead.c, src/noticeart.c), so he is the same dog; the slab may run
-a little wider with him (7/8 of the screen, not 5/6) so a long name keeps its
-room.
+(src/zyperhead.c, src/noticeart.c), so he is the same dog. A toast is at most
+7/8 of the screen wide, and a longer name is cut.
 
 ### 11.8 One-line message
 A menu panel over **scrim.menu**. One row holds for **hold.short**;
@@ -3447,12 +3527,11 @@ keyed by the file, not the tag, and keep their names.
   decodes, or a decoder that gives not one picture, it says there is no
   picture. MP4 says so in words rather than
   show a slide show or a black box (2026-11-19: a size that cannot keep up
-  is said plainly): the notice's slab (11.7) centered over the
-  picture's foot, **inset** over the band, what the video is ("AV1 ·
-  1920x1080 · 60 fps", **meta** **text-dim**) over what that means in
-  **label** **text** ("Too big to play smoothly here.", "This video's
-  picture cannot play here."), on one line or two balanced (Chinese and
-  Japanese set their own break), no wider than a menu panel. Too big, the
+  is said plainly): a toast (11.7) with the television, centered over the
+  picture's foot, **inset** over the band, what it means ("Too big to play
+  smoothly here." as a warning, "This video's picture cannot play here." as
+  failed), on one line or two balanced (Chinese and Japanese set their own
+  break), over what the video is ("AV1 · 1920x1080 · 60 fps"). Too big, the
   controls come up as on a key when it is first said, and the notice comes
   and goes with them; no picture, it stands in the black whatever the
   controls do. With dav1d on the Pixel 2 (2026-11-19), AV1 plays whole up to
@@ -4694,18 +4773,12 @@ start's restart, Getting hot, news) is not said over it: it waits, and is
 said as he goes, if it still plays and the home kept the display meanwhile;
 after a menu or Report a Bug it is not said late.
 
-The notice's slab (11.7) with Zyper where an achievement's badge is:
-**surface** at 85%, **radius.panel**, its padding the notice's (a third of
-the **menu** line at the sides, a sixth above and below), lifted with
-**elevation.panel** since it lies over the shelf and not over a game.
-Centered, its top at y 96, where a panel's may be, clear of the header and
-the volume bar above it, which comes first where the two meet. Zyper at its
-left, 64 tall as in the menus, with his **focus-small** shadow on Beard;
-beside him where the song is from in **meta** **text-dim** (the album, which
-for a soundtrack rip is the game, else the artist, else "Now playing") over
-the song in **label** **text** (its title, else the file's name tidied:
-src/bgm_tags.h). As wide as its longer line and at most the standard panel's
-800; a line wider than that scrolls as a marquee does.
+A toast (11.7), in its place, with Zyper alive on its tile, 56 tall so that the
+top of his hop stays on the screen, with his **focus-small** shadow on Beard: the song (its title, else the
+file's name tidied: src/bgm_tags.h) over where it is from (the album, which
+for a soundtrack rip is the game, else the artist, else "Now playing"). As
+wide as its longer line and at most a toast's widest; a name wider than that
+scrolls as a marquee does. With Zyper off there is no tile.
 
 In over **quick** on **out**, sliding down 14 as it fades up (the bar's
 motion, 11.6); he hops and pants as each song comes, and breathes and blinks
@@ -4757,9 +4830,8 @@ the two lines, its outline in **ground** and its mercury in **warning**.
 Held **hold-heat**, then the bubble out over **fade-out** and Zyper down in
 **exit**. It takes no press, and it goes with the shelf when another screen
 takes the display. Due over a menu, MP4 or the tutorial, it waits for the
-home, and goes unsaid if the chip cools under 85 C first. Over a game it is the notice (11.7) with a thermometer in
-**warning** where an achievement's badge goes, the lines left-aligned
-beside it, held **hold-heat**, ahead of every pop-up waiting (an alert,
+home, and goes unsaid if the chip cools under 85 C first. Over a game it is the
+toast (11.7) as a warning, with the thermometer, held **hold-heat**, ahead of every pop-up waiting (an alert,
 src/noticeq.h). Over a port it is the same notice, put up by portkeys where
 11.6 says the bar goes, on every handheld with ports. Host shots: `--heatpop MS` (MS ms after he starts up) and
 `--notice "Slowing down to cool off." "Getting hot" --notice-heat`.
@@ -7281,7 +7353,11 @@ the Brick, the Smart Pro and the R36S (`plat_player2`: the hotspot and the
 cable link it is built on; on the cable p2d binds the device's own address
 there, `plat_cable_addr`, the handheld's own on its cable, src/cableid.h),
 and only for a game on a core in the system table below: the NES's FCEUmm
-today. The Link Cable (11.72) has its own fact, `plat_link_wifi`. Same
+and the Super Nintendo's two, Snes9x 2010 and Snes9x. A Super Nintendo
+game's pad on the page has Y, X, B and A as a diamond of smaller round keys
+and L and R as bars over the two halves, in the art of the NES's pad
+(design/pixel/pad), and its picture goes to the page whole, color math and
+gradients included (src/p2d/codec.h's frames with moves). The Link Cable (11.72) has its own fact, `plat_link_wifi`. Same
 Buttons needs no radio and no cable, so every handheld has it, on a game of
 a system in its list (src/p2.c's `SAME_SYSTEMS`, by the system's tag, not
 the core: Genesis Plus GX runs the Game Gear too, which had one
@@ -8202,9 +8278,10 @@ ahead are asked for again when the grid is back. The row keeps eight.
 
 *(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
 handheld joins the private network the player already has, so their computer,
-phone and server reach it from any Wi-Fi, and it reaches them. NordVPN's
-Meshnet is the first service; each is one line of `src/meshsvc.c`, and an
-image without a service's program shows nothing of it. The engine is
+phone and server reach it from any Wi-Fi. It is
+Tailscale or NordVPN's Meshnet, one at a time; each is one line of
+`src/meshsvc.c`, and an image without a service's program shows nothing of
+it. The engine is
 `src/meshd.c`, the pages `src/mesh_screen.c`, the pictures
 `src/meshart.c`.
 
@@ -8219,9 +8296,18 @@ of a page stands between two edges, the left one Zyper's own and the right one
 as far in: the code, the picture and the tiles begin where he does. Only a
 sentence under a picture, and the keys, are in the middle.
 
+- **Private Network**, signed out, "Which app do you use?": a tile for
+  each service, as the devices' own, its picture, its name and who makes it,
+  and over the keys a sentence on what it is for. B on the next page comes
+  back here. An image with one service has no such page.
+- **What You Need**, on Y there, for a player with neither service: the
+  sign-in page's form, with a code that opens the guide's section and the
+  three steps before a sign-in. It names both services in the tiles' order,
+  recommends none, and says that each has its own prices.
 - **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
   this handheld, a phone and a server in pixels with the two ways between
-  them moving, and whose account it uses. A signs in. After the service
+  them moving, and that the account is the one the other devices use: a second
+  account is an empty network, with no error. A signs in. After the service
   refused a token, or the player took this handheld off the network on
   another device, the line under the picture says so, in **warning**.
 - **Connect to Wi-Fi First**, the same picture with the ways still and
@@ -8236,24 +8322,50 @@ sentence under a picture, and the keys, are in the middle.
   without the key is taken. A token the service refused brings this page back, that in
   **warning** in the place of "Waiting for your phone", and the phone's page
   takes another. Zyper does not smile while a page says what went wrong.
-- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
-  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
-  Network**, with its name there, and that another device may list it only
-  after its own app is opened.
+- **Sign In to Tailscale** is the same page with the code of Tailscale's own
+  sign-in, so the phone can be on any network and nothing secret passes
+  through ZyperOS: scan, sign in there and choose Connect, and the screen goes
+  on. Its tile stands empty for the seconds before the code comes, the line
+  under the heading then "Getting the code". Under it the link as typed on a
+  computer, in **support** where it is wider than the page, and left out where
+  nobody would type it. Y opens **Other Ways to Sign In**, two tiles: an Auth
+  Key typed here (a key in pixels), and an Own Server (Headscale), whose
+  address is typed and whose own page the code then opens; with nothing typed
+  it is Tailscale's again. A sentence that names who answered names that
+  server by its address.
+- **Connecting**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **This Handheld Is
+  Connected**, with the name the other devices see, and that they reach it from
+  anywhere with the service's app on. It names no use as the next step: a
+  private network has many, and File Transfer's own page says its second
+  address. "Network" is the Wi-Fi to most people, so no text here says the
+  handheld is on one.
 - **Meshnet**, the network's devices as tiles, this one first: its picture by
   the system it runs (a phone, a laptop, a server), its name, and Online,
   when it was last connected here, or Not seen. One away is drawn at 40%.
   The **accent** glides from tile to tile in quick; the address of the one in
   focus is under them, with its place among them when they are more than the
-  page shows. A and X open its details (11.4), and this handheld's have
-  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
-- The service is asked only for what the player does: a sign-in, a sign-out,
+  page shows. X, which the foot names, and A open its details (11.4), and
+  this handheld's have its Account, where the service says whose network it
+  is, Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+  With no answer from the service, a Wi-Fi without internet, the line over
+  the keys says so in **warning**: "Connecting" alone is only the first
+  seconds.
+- Nord is asked only for what the player does: a sign-in, a sign-out,
   this page opened, the network turned on. Nothing asks on a clock, at a start
   or at another Wi-Fi; the last list and the key are all the network needs. A
-  sign-in with no answer is tried four times more, over 15 minutes.
+  sign-in with no answer is tried four times more, over 15 minutes. Tailscale's
+  library keeps one connection to its server open while the network is on, and
+  cannot do without it.
 - Once the token has ended, the devices known by then still connect: the page
   says to sign in again to see new ones, and Sign In is a row of this
   handheld's details, in Turn Off's place.
+- Tailscale ends a sign-in after 180 days at most, and then nothing connects:
+  **Sign In Again**, the picture with the ways still, who ended it and why. A
+  signs in; X is Details, with Sign Out. A new sign-in that is stopped leaves this
+  page as it was.
+- Where the network's owner has to let a new device in, the wait says so in
+  **warning**, and so does the devices' page: the sign-in is done, and B leaves.
 - **Could Not Connect** says why, with Try Again; X is Details, with Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
@@ -8262,7 +8374,7 @@ on the line under the tiles. The words under a name are **support**. Fewer
 devices than the page has room for stand in its middle, over their line. A
 sentence wider than the page takes two lines.
 
-**The phone's page** (`res/web/mesh.html`, served by src/hare.c only while the
+**The phone's page** for Meshnet (`res/web/mesh.html`, served by src/hare.c only while the
 code is on the screen, and then nothing of the card with it) is File
 Transfer's (11.15) to the part: its tokens, its PIN screen with Zyper's
 manners, and a **panel** with the update's three numbered steps (Nord's own
@@ -8272,7 +8384,8 @@ Join. What is no token, or one Nord refuses, is said under it in **warning**
 while Zyper cocks his head; once the handheld has joined the page says so and
 he hops. A page whose address was typed has no key, and says over the field
 that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
-ten minutes for the player to make one (11.38).
+ten minutes for the player to make one (11.38). It waits as long from the moment
+Tailscale's code comes.
 
 **Never in a game.** The program is stopped before a game starts and goes on
 after it, as it waits on a low battery, a hot handheld and no network. A
@@ -8280,12 +8393,13 @@ Wi-Fi whose own addresses are the private network's own ends it: it would
 take the way to the router.
 
 **What it opens.** Only what the player opened is reached through it: File
-Transfer while its page is up (its way in, 11.35, then has "From away" and
-this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
-Nothing is sent through it that was not going to one of its devices, so a
+Transfer while its page is up (its way in, 11.35, then has "From another
+Wi-Fi" and this handheld's address there in the place of zyperos.local), and
+SSH when it is on. Sync needs none of it: its paired devices find each other
+from any Wi-Fi. Nothing is sent through it that was not going to one of its devices, so a
 download, an achievement and the clock go out as before.
 
-**Never said.** No token, name or address of the network goes into a log, and
+**Never said.** No token, link, account, name or address of the network goes into a log, and
 a log pack masks them (`src/logpack.h`).
 
 **Checks.** `make check-mesh-page` (the phone's page in Chrome, in every
@@ -9489,7 +9603,7 @@ as fake08's is, read out of the panel where the Display mode in force draws
 it (src/p8draw.h), to `Screenshots/PICO-8/<the cart> 2026-11-20 14.05.31.png`
 (`PICO-8` for Splore), and the same pop-up as over a game, "Screenshot saved"
 and the folder with the shot small beside them: the launcher renders the slab
-as it hands over with an empty square (`NOTICE_SLOT`), and portkeys lays the
+as it hands over with an empty square (the notice's `slot`), and portkeys lays the
 shot in it on the cursor window. **Reset Game** asks first, as over a game
 (below). **Quit** ends PICO-8 as the menu's Quit. **Next Shader** steps the
 Shader row and shows it at once (PICO-8's shader library reads its file), with
@@ -10333,7 +10447,7 @@ is dropped. A DS game's is the two screens as laid out. The launcher says
 where (RUN `shots=`, with every game, so a key set in the game works at
 once); Diatom adds the time. **The pop-up** *(my pick: the picture, small)*
 carries the shot itself beside "Screenshot saved", the folder under it,
-kept in its shape at the two lines' height (`NOTICE_PICTURE`), for
+kept in its shape at the two lines' height (the notice's `picture`), for
 **hold-short**, as every pop-up over a game. The shots are on the home's
 Screenshots group (11.68), the first one making it as the game ends.
 
@@ -13044,20 +13158,11 @@ for Games turned off in Storage: its games leave; on, they join (Storage says
 so itself). What stops the listing's use of the card is registered with
 `card2_on_let_go` for Eject and Flash Drive.
 
-**The pop-up pill** (src/ds/pop.h): a mark and one line in **meta**
-**text**, in a pill of **surface** at 93% in its **edge**, lifted as
-**elevation.focus-small**, eight grid steps high at the inset under the top
-edge, centered, the mark 40 across in **text-soft**. A further fact (the
-folders a damaged card cannot read, to put the card in with the handheld off
-next time) is a line of its own under the first, three facts at most, the
-pill a line taller for each. As wide as its longest line and at most the
-standard panel (800), clear of the clock and the status corner; a fact
-longer than that is two lines, balanced: never cut nor sliding. In over
-**quick** on **out** sliding down 24, held **hold-short** for one line,
-**hold-long** for two and **hold-line** more for each line after, out over
-**fade-out**; a new line while it is up changes the words where it is. It
-takes no press; the volume bar comes first where the two meet. Storage's
-notices use it too.
+**What the card says** is a toast (11.7) with the card on its tile, gray for a
+card that is out: a further fact (the folders a damaged card cannot read, to
+put the card in with the handheld off next time) is a line of its own under the
+first. With folders it cannot read, it is a warning. Storage's notices are
+toasts too.
 
 Host shots: `ask-card2-ask` (and `-one`, `-top`, `-top-one`), `card2-pop-*`
 (each pop-up; a long line wraps to two in the standard panel's width;
@@ -13078,13 +13183,8 @@ launcher saves the game and its state as it powers off.)*
 
 **What.** Over any port (PortMaster's, OpenBOR, a standalone emulator) and
 your PICO-8, the notice over a game (11.7), as "Getting hot" is over a port
-(11.23): a slab of **surface** at 85%, **radius.panel**, at the bottom
-center, "Battery almost empty" in **meta** **text-dim** over "Save your game
-now." in **label** **text**, left-aligned beside a mark as tall as the two
-lines, where an achievement's badge goes. The mark is the status corner's
-battery (11.12), as wide as a badge, at the critical level off the charger:
-its outline and the sliver of its fill in **warning**, as the start with a
-battery too low draws it (11.24). Held **hold-save-now**, half again a
+(11.23): the toast as a warning, "Battery almost empty" over "Save your game
+now.", with the empty battery's drawing. Held **hold-save-now**, half again a
 notice's four seconds, since it comes in the middle of play and asks for
 something to be done. It takes no press, as no notice over a game does: in
 play there is a key down at almost every moment, and a press that took it
@@ -13115,8 +13215,8 @@ framebuffer has no master to borrow), as they draw neither the bar nor
 
 **Made where.** The launcher renders it in both themes as it hands over to
 the port, beside the heat notice (`launch_port`; `src/portmenu.h`'s
-`PORT_BATT_LIGHT` and `PORT_BATT_DARK`; `NOTICE_MARK_BATTERY`), and portkeys
-scales it to the panel and shows it in the theme the bar would be in at
+`PORT_BATT_LIGHT` and `PORT_BATT_DARK`; `TOASTART_BATTERY_LOW`), at the
+panel's size, and portkeys shows it in the theme the bar would be in at
 that minute (`batt_save_note`, `batt_save_up`). Host shot: `--popup
 battsave`.
 
@@ -14043,7 +14143,7 @@ pictures, with a save alone, and with a maker not known).
 
 ### 11.84 Report a Bug
 
-MENU > Help > Report a Bug, under Show Tutorial (*2026-12-22*; About's second
+MENU > Help > Report a Bug, under What's New (*2026-12-22*; About's second
 row until then): a screen with one
 job, a QR code a phone scans to open the Board's bug form at
 zyperos.com/board filled in with what About already shows. Sized for the
@@ -14253,6 +14353,38 @@ It Sends: **B** Back alone in the hints. *(My pick in the Tests and Pack lab,
 2026-12-18: its own row.)* Checks: `check-reportlink` (k=i),
 `check-menus` (the row), the i18n shot `report-idea`; host shot `--report
 idea`.
+
+### 11.94 What's New
+
+MENU > Help's row between Show Tutorial and Report a Bug (*2026-12-23*):
+what this version adds that no other screen says is new. Its page is a menu's
+panel (11.3), as tall as the screen allows, its heading "New in ZyperOS" and
+the version. A row for each new thing a player can open, turn on or feel in a
+game, the strongest first, each by the name its own screen has; repairs, new
+handhelds and small settings are in the release's notes. Two rows of the
+panel stay free under the list (`menu_style.side_foot`), so a longer list scrolls: four rows show on a canvas 768 high, more on a
+taller one. Under the rows an **edge** rule, `news-rule-gap` under the last; under
+that the picture of the thing under the cursor in a column `news-art-w` wide
+at the rows' left, and beside it, `news-art-gap` on, what it is and where it
+is in **meta** **text-soft**, at most three lines, both in the middle of the
+height that is left. The panel is MENU's width, or wider where the words
+would have less than `news-text-min`. A row is a name alone, with no arrow at
+its end (*2026-12-26*). **A** opens the thing's page, or says what is missing,
+never nothing. For one that is a row of MENU and no page (Search Games) it
+closes the page, and MENU goes to that row in its own tab, as it does for an
+account Downloads asks for (11.53). For one that lives in a game or in a list
+A is refused, and the words say where it is.
+Nothing marks a row as new, and nothing opens the page by itself.
+
+A thing is there only where this handheld and this image have it, by its own
+feature's answer; with none the row is not in MENU. The version and the
+things are one table at the top of `src/whatsnew.c`, its pictures ones
+ZyperOS has already: a shelf's still, or an icon of zyperos.com's
+(`src/siteicons.h`, written by `design/tools/site-pixel-icons.py --launcher`)
+with cells of `news-cell`, or the nearest whole pixels, in both themes. The words are
+`res/strings/whatsnew.txt`: a release changes those two. Buttons in the words
+are the hotkeys' own, as the player set them. Checks: `check-menus` (the row
+and its place), the i18n shots `whatsnew-*`; host shot `--whatsnew KEY`.
 
 ### 11.87 The Board's emails
 
@@ -14557,7 +14689,9 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   the file away, never a song; the lists ZyperOS keeps, the favorites and
   Menu Music have no X.
 - **Up Next** (`Now Playing / Up Next`): the song that plays, then the songs
-  that will, each with its cover and who it is by.
+  that will, each with its cover and who it is by. When a song ends the list
+  moves up a row, and the cursor moves with the song it is on; a cursor on the
+  first row stays on the song that plays.
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
@@ -14581,7 +14715,7 @@ All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
 list of choices (11.3), New Playlist first; New Playlist asks its name with
 the keyboard (11.5), a capital first, and a name a file cannot have or a
 playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
-the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
+a toast (11.7) with the cassette: "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
 **Now Playing** keeps its looks (11.64). On a song, X is Details, with
