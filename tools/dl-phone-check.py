@@ -21,8 +21,11 @@ It fails unless:
   - A on a game's Get What's Missing, and on its Cheats row alone, asks once:
     Not Now starts nothing, Download starts it, and with no phone nothing is
     asked;
-  - pressed on the last run's end while the count goes on, Not Now leaves that
-    page as it was.
+  - pressed on the last run's end while the count goes on, with a song still
+    to get (its request failed), it asks, and Not Now leaves that page as it
+    was;
+  - pressed there with nothing left, the one song without words remembered as
+    one LRCLIB does not have, it asks nothing.
 
 Passed over, and said so, on a machine with no network to ask on."""
 import http.server
@@ -53,6 +56,20 @@ STEP = re.compile(r"downloads-test: (\S+) view=(\d+) .* live=(\d)$", re.M)
 GET = re.compile(r"downloads-test: get PlayStation\|.* taken=(\d) started=(\d) left=(\d+)$", re.M)
 
 END = re.compile(r"downloads-test: end shown=(\d)$", re.M)
+LEFT = re.compile(r"downloads-test: music .* known=1 covers=(\d+) lyrics=(\d+) ", re.M)
+
+
+class Lyrics(M.Lyrics):
+    """dl-music-check's LRCLIB, and out of order for one song while `down` is set: that song is
+    still to get after the run, where one LRCLIB does not have is not asked about for a month
+    (src/music_screen.c's LYR_ASK_AGAIN_S)."""
+    down = False
+
+    def do_GET(self):
+        if Lyrics.down and "track_name=Open" in self.path:
+            self.send_error(503)
+            return
+        super().do_GET()
 
 
 def devices():
@@ -103,7 +120,7 @@ def main():
             fails.append(what)
         return cond
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), M.Lyrics)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Lyrics)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = "http://127.0.0.1:%d/api/get" % server.server_address[1]
     asked = M.Lyrics.asked
@@ -164,15 +181,23 @@ def main():
                         need(len(got) == 1 and got[0][:2] == ("1", "0" if answer == "no" else "1") and
                              (answer != "no" or got[0][2] == "0"), "%s: taken, started, left: %s" % (who, got))
 
-            # The last run's end, Download pressed again while it counts
-            with tempfile.TemporaryDirectory(prefix="zyperos-dl-phone-") as tmp:
-                card = Path(tmp) / "card"
-                M.make_card(card)
-                code, log = walk(binary, card, d, head + "A,yes,run,end,again,no,counted,end", url)
-                logs.append(log)
-                q, ends = [a for a, _ in ASKED.findall(log)], END.findall(log)
-                need(code == 0 and q == ["yes", "no"], "%s: again on the last run's end: asked %s (ended with %d)" % (d, q, code))
-                need(ends == ["1", "1"], "%s: the last run's end is shown %s, before and after Not Now" % (d, ends))
+            # The last run's end, Download pressed again while it counts. The music's count is whole
+            # first, so what it asks for is the song left, never a count nobody has yet
+            for down, left, answers, shown in ((True, ("0", "1"), ["yes", "no"], ["1", "1"]),
+                                               (False, ("0", "0"), ["yes"], ["1", "0"])):
+                what = "%s: again on the last run's end, %s" % (d, "a song left" if down else "nothing left")
+                with tempfile.TemporaryDirectory(prefix="zyperos-dl-phone-") as tmp:
+                    card = Path(tmp) / "card"
+                    M.make_card(card)
+                    Lyrics.down = down
+                    code, log = walk(binary, card, d, head + "A,yes,run,music-counted,music,end,again,%scounted,end"
+                                     % ("no," if down else ""), url)
+                    Lyrics.down = False
+                    logs.append(log)
+                    q, ends = [a for a, _ in ASKED.findall(log)], END.findall(log)
+                    need(LEFT.findall(log) == [left], "%s: covers and lyrics left to get: %s" % (what, LEFT.findall(log)))
+                    need(code == 0 and q == answers, "%s: asked %s (ended with %d)" % (what, q, code))
+                    need(ends == shown, "%s: the last run's end is shown %s, before and after" % (what, ends))
     finally:
         server.shutdown()
         server.server_close()
