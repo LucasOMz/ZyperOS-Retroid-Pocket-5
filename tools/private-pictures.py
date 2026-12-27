@@ -77,8 +77,9 @@ def secrets(shots):
 # says nothing. A name of Quick Settings stands alone in its own, since one
 # mark hides the frame for two
 NAMED_POSES = ('quick-network', 'quick-headset')
-# Drawn as the Pixel 2, but what it has not: Bluetooth's tile
-DRAWN_AS = {'quick-headset': 'brick'}
+# Drawn as the Pixel 2, but what it has not: Bluetooth's tile, which says the
+# headset's name where it is a wide one, as on the Smart Pro
+DRAWN_AS = {'quick-headset': 'smartpro'}
 # What the walk types: whatever letter the keyboard opens on, three times
 TYPED = [chr(c) * 3 for c in range(ord('a'), ord('z') + 1)] + ['AAA', 'GGG', 'QQQ']
 # A QR code, read (tools/qrread.h): a page on the web with none of the words in
