@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "shelfbuild.h"
 
+#include "appmoves.h"
 #include "apps_screen.h"
 #include "bgm.h"
 #include "card2.h"
@@ -1767,8 +1768,57 @@ static const pm_listener MOVE_ROWS[] = {
 	{ .name = "MP4's pages", .moved = pages_moved },
 };
 
+/* A long go of an app's moves is written down and still being said, a part a
+ * pass (app_moves_step): until it is over the system moves nothing itself,
+ * since pm_move refuses while a go is written down */
+static bool g_app_moves;
+
+/* What an app said it moved (zy_moved), said to the listeners: src/appmoves.h.
+ * From moves_ready, so once at the launcher's start, which an app's end is.
+ * The launcher started over a running app, for its menu or for the folder
+ * picker, never comes here: it reads the card with no `tidy`, or not at all.
+ * With no list this is a look for its file.
+ *
+ * All of the proof is here, before anything of the system's own moves a
+ * song: a song that went on to Singles first is not where its app said. A
+ * go of one part is said here too, so the shelves are built once, with
+ * every mark in its place. The parts of a longer one are said while the
+ * home is up, and the note finishes them at the next start if this run ends
+ * before that. */
+static void app_moves_begin(const char *card)
+{
+	static struct appmoves m;
+	const unsigned began = plat_now_ms();
+	enum appmoves_next next;
+	card2_state c2;
+	int n = 0;
+
+	card2_read(card2_state_path(), &c2);
+	next = appmoves_begin(&m, card, c2.state == CARD2_MOUNTED ? card2_mount_path() : NULL);
+	if (next == APPMOVES_PROVE) {
+		n = appmoves_count(&m);
+		next = appmoves_prove(&m);
+	}
+	if (n > APPMOVES_WAIT_ABOVE) g_app_moves = next == APPMOVES_SAY;
+	else while (next == APPMOVES_SAY) next = appmoves_say();
+	/* How many wait besides: none, a long go's parts, or a go for a listener
+	 * that cannot write now */
+	if (n) fprintf(stderr, "moves: an app's %d moves read in %u ms, %d goes still to say\n", n, plat_now_ms() - began, pm_owed());
+}
+
+/* The next part of a long go. Over: the shelves are read again, with every
+ * mark in its place and what had to wait for the go done (Singles). */
+static void app_moves_step(void)
+{
+	if (appmoves_say() == APPMOVES_SAY) return;
+	g_app_moves = false;
+	g_mp4_moved = true;
+	fprintf(stderr, "moves: the app's moves are said\n");
+}
+
 /* Once a run, before the first read of the card's music: the listeners
- * named, and a go that a power cut stopped finished or taken back */
+ * named, a go that a power cut stopped finished or taken back, and then
+ * what an app moved */
 static void moves_ready(void)
 {
 	static char note[LIB_PATH * 2], card[LIB_PATH];
@@ -1787,6 +1837,7 @@ static void moves_ready(void)
 	for (i = 0; i < MP4MOVED_N; i++) pm_listen(&MP4MOVED[i]);
 	for (i = 0; i < (int)(sizeof MOVE_ROWS / sizeof MOVE_ROWS[0]); i++) pm_listen(&MOVE_ROWS[i]);
 	if (!pm_recover()) fprintf(stderr, "mp4: a move is still written down in %s\n", note);
+	app_moves_begin(card);
 }
 
 /* Move Music/<album> under its artist, with its cover and everything that
@@ -1860,7 +1911,8 @@ static void flat_answer(int i, const char *name)
  * held and may have let go of, and ask about the next with no answer yet.
  * From the main loop and the transfer screen's. Not while the downloads get
  * covers and lyrics: they go by the paths and the places in the library that
- * they began with. */
+ * they began with. An app's long go comes first, a part a step: no album is
+ * filed while it is written down. */
 void mp4_file_albums(void)
 {
 	char dir[LIB_PATH * 2], name[256];
@@ -1868,6 +1920,7 @@ void mp4_file_albums(void)
 	int i;
 
 	if (musicdl_running()) return;
+	if (g_app_moves) { app_moves_step(); return; }
 	while (mp4c_artist_take(dir, sizeof dir, name, sizeof name))
 		for (i = 0; i < g_nflat; i++) {
 			if (g_flat[i].done || g_flat[i].held || strcmp(g_flat[i].dir, dir)) continue;
@@ -2104,7 +2157,7 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 	snprintf(g_mp4_root, sizeof g_mp4_root, "%s", P_CARD);
 	/* Loose songs into Singles at a start or a rescan, never from a process
 	 * beside a program (mp4_shelf_alone), which only reads the card */
-	if (tidy) mp4_tidy_singles();
+	if (tidy && !g_app_moves) mp4_tidy_singles();
 	videos_for_shelf(known, tidy);
 	if (!ml_scan_card_with(g_mp4_root, &g_videos, &g_mp4) || g_mp4.ntracks == 0) {
 		fprintf(stderr, "scan: %-16s no music, books or videos in %s\n", "MP4", g_mp4_root);

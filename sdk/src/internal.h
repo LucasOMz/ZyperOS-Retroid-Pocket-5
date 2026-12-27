@@ -402,8 +402,6 @@ const char *zy__art_key(const char *key);
  * true, and zy__card_tick gives ZY_EV_SEND_DONE when the system answers,
  * with the end in app->send. */
 bool zy__card_send(zy_app *app, const char *const *paths, int n);
-/* Not a call of the SDK: the library's own checks alone make it (moved.c) */
-bool zy_moved(zy_app *app, const char *from, const char *to);
 /* A move said to the system (moved.c): its two records, with nothing to
  * wait for. True on a computer too, where there is no system to tell. */
 bool zy__card_moved(zy_app *app, const char *from, const char *to, bool dir);
