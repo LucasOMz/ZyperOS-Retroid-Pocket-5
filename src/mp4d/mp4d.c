@@ -759,8 +759,14 @@ static void announce(int fd, int all)
 
 	pthread_mutex_lock(&S.mu);
 	/* The path is the new file's and the rest is the last one's: whatever
-	 * was said now would be taken for the answer to the PLAY */
-	if (S.opening) { pthread_mutex_unlock(&S.mu); return; }
+	 * was said now would be taken for the answer to the PLAY. Where the sound
+	 * goes is neither's, and a launcher that connects waits to hear it. */
+	if (S.opening) {
+		if (S.ev_sink || all) send_line(fd, "SINK\tdevice=%s", clean(S.sink, a, sizeof a));
+		S.ev_sink = 0;
+		pthread_mutex_unlock(&S.mu);
+		return;
+	}
 	if (S.ev_meta || (all && S.state != ST_STOPPED)) {
 		int i;
 

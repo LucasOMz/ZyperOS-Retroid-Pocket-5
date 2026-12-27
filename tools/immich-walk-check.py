@@ -290,9 +290,23 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
             w.state()
             w.state()
             check(len(verbs()) == n + 1 and w.at('Album Viewer', photo(3)), f'A before it answered: not off, nor from its start: {verbs()[n:]}')
-            d.mute = ()
+            # ...with nothing here as it answers, and a PAUSE that takes its time
+            W.video_to = 0
+            f.seek(TAG)
+            f.write(bytes(SLOTS * 8))
+            f.flush()
+            d.mute = ('PAUSE',)
             d.state('playing')
             check(waits(lambda: verbs()[n:] == ['RESUME', 'PAUSE']), f'and held as it answers: {verbs()[n:]}')
+            for _ in range(5):
+                w.state()
+            d.mute = ()
+            d.state('paused')
+            W.video_to = None
+            check(waits(lambda: len(here(f)) > 40), 'its parts come')
+            for _ in range(5):
+                w.state()
+            check(verbs()[n:] == ['RESUME', 'PAUSE'], f'told once, and it does not go on by itself: {verbs()[n:]}')
             # Another network: the server is asked who it is, for long
             beat = lambda: (f.seek(16), struct.unpack('<I', f.read(4))[0])[1]
             W.hold = True

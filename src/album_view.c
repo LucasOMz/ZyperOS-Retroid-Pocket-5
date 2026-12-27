@@ -84,9 +84,10 @@ typedef struct {
 	 * which the card and the band stay a moment after */
 	bool video, begun, ended, cannot;
 	/* One of the server's (src/immichvid.h): held for want of more of it, or
-	 * let go again and not heard yet; A held it before it was heard to go on;
-	 * since when it is not here to play */
-	bool far, held, go, still, away_shot;
+	 * let go again and not heard yet; held by the player's own press until it
+	 * is heard to stand still, and whether it was told to; since when it is
+	 * not here to play */
+	bool far, held, go, still, told, away_shot;
 	unsigned wait_at;
 	unsigned press_at;
 	float posed;                  /* a shot's: playing, this far through; 0 for none */
@@ -176,7 +177,7 @@ static void video_play(viewer *v)
 	char path[320];
 
 	v->far = v->st->list_imm;
-	v->held = v->go = v->still = false;
+	v->held = v->go = v->still = v->told = false;
 	v->wait_at = 0;
 	if (v->far) {
 		if (!immvid_open(it->path + strlen(ALB_IMMICH_PATH), path, sizeof path)) {
@@ -203,20 +204,25 @@ static void video_stop(viewer *v)
 	mp4c_aside_end();
 	/* After the player has its next word: its reads of this one end by that */
 	if (v->far) farvid_close();
-	v->far = v->held = v->go = v->still = false;
+	v->far = v->held = v->go = v->still = v->told = false;
 	v->wait_at = 0;
 	fprintf(stderr, "album: video off\n");
 }
 
 /* It moves, and is to stand still. One of the server's that is not open yet
- * has nothing to hold: it is off again. One that was asked to go on and has
- * not answered is held as it does. */
+ * has nothing to hold: it is off again. Any other
+ * is told once, as soon as it has answered what it was asked before, and
+ * nothing else is asked of it until it stands still. */
 static void video_hold(viewer *v)
 {
-	if (v->far && (v->held || v->go)) v->held = v->go = false;
-	else if (v->far && mp4c_waiting() && !v->begun) video_stop(v);
-	else if (v->far && mp4c_waiting()) v->still = true;
-	else mp4c_toggle();
+	if (!v->far) mp4c_toggle();
+	else if (mp4c_waiting() && !v->begun) video_stop(v);
+	else {
+		/* Held for want of more, it was told already */
+		v->still = true;
+		v->told = v->held || v->go;
+		v->held = v->go = false;
+	}
 }
 
 /* A, on a recording: plays it, holds it, goes on; from the start once it
@@ -224,7 +230,11 @@ static void video_hold(viewer *v)
 static void video_press(viewer *v)
 {
 	if (!v->video || v->ended || v->cannot) video_play(v);
-	else if (v->still) v->still = false;
+	else if (v->still) {
+		/* On again: after the PAUSE, if that is on its way */
+		v->go = v->told;
+		v->still = v->told = false;
+	}
 	else if (video_moves(v)) video_hold(v);
 	else mp4c_toggle();
 }
@@ -239,8 +249,11 @@ static void far_tick(viewer *v)
 	if (v->still) {
 		v->wait_at = 0;
 		if (mp4c_waiting()) return;
-		if (n->state == MU_PLAYING) mp4c_toggle();
-		v->still = false;
+		if (n->state != MU_PLAYING) v->still = v->told = false;
+		else if (!v->told) {
+			mp4c_toggle();
+			v->told = true;
+		}
 		return;
 	}
 	lack = farvid_short(n->len > 0 ? n->len : (double)album_at(v->st, v->i)->ms / 1000, v->held);
