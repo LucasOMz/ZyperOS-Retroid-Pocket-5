@@ -878,6 +878,10 @@ CONFIRM_QUESTIONS = (
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
+# Why a port closed (src/portclosed.h), over the Ports shelf it came back to
+for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
+           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+    EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
 # (Syncthing starting, looking, the list, the code, waiting, paired, not),
@@ -2527,6 +2531,11 @@ EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-but
 # Settings left waiting five seconds: another button, for a unit with no MENU
 # key, and the lesson after it on one
 EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+# On a unit whose device tree says it has none (src/menubutton.h's
+# MB_NO_KEY_TREE, in the shot's ZYPEROS_FLAG_DIR), the stick's press is MENU,
+# and SELECT held is said under that line from the start
+TREE_NO_MENU_KEY = {"tour-menu-known"}
+EXTRA["tour-menu-known"] = ("demo", "PS1", ["--tour", "menu", "2000"])
 # ...and its line once that button landed it: the stick's press where the
 # handheld has one, and SELECT held
 EXTRA["tour-menu-now"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "stick"])
@@ -3053,7 +3062,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (tree / _f).parent.mkdir(parents=True, exist_ok=True)
                     (tree / _f).write_text(_text)
                 env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
-            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM:
+            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM or name in TREE_NO_MENU_KEY:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
                 if name in BOOT_MARKS:
@@ -3062,6 +3071,8 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (flags / "cmdline").write_text(CMDLINES[name])
                 if name in NO_ROOM:
                     (flags / "zyperos-no-room").write_text(NO_ROOM[name])
+                if name in TREE_NO_MENU_KEY:
+                    (flags / "zyperos,no-menu-key").touch()
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():

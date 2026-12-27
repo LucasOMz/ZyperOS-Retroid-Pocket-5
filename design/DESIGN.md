@@ -1671,6 +1671,10 @@ question with three answers or more stays as it is (11.18, 11.36).
   states, cover and video go too. This cannot be undone."), however long:
   it is never moved to the heading. A heading too wide for the panel is
   broken onto two lines, never slid.
+- **One answer alone** where there is nothing to choose (why a port closed,
+  11.33): one slab the panel's width with B's glyph, A and B both give it,
+  a direction only plays **edge**. There the heading is a name and the text a
+  sentence, not a question.
 - **The question wraps** to the answers' row: the panel's width
   (`menu_std_width`, at most `menu_most_w`'s 864, the 4:3 room on the Smart
   Pro's wide canvas too) and its pads, less confirm-inset (26) on each side,
@@ -2611,7 +2615,12 @@ FN."):
   as it is the one place that does: "R3 opens settings now." or "Holding
   SELECT opens settings now.", and "MENU > System > Hotkeys changes it."
   under it;
-- MENU's own key pressed takes the offer down and lands the lesson as ever.
+- MENU's own key pressed takes the offer down and lands the lesson as ever;
+- a unit known to have no such key (a clone board whose overlay says so,
+  11.61) asks for its stick's press from the start, "Press R3 for settings,
+  anywhere.", with "Or hold SELECT." as its note and both lit: no wait, no
+  question. R3 has the usual reward, as nothing changed; SELECT held says it
+  is the button now.
 
 `check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
 R3 and with SELECT held.
@@ -4838,6 +4847,9 @@ showing the charge; any button lights it again. POWER held for
 **hold-power**, one second, the same as Power Button's Hold (11.47; since
 1.0.6), starts ZyperOS: a start the charger made goes on, and a
 power-off on a charger starts afresh, back into a game as any start goes. The
+hold counts only once POWER has been up on this screen: a POWER still down
+from the power-off that brought it is that power-off's, however long it
+lasts, and fills no bar. The
 cable out: "Unplugged" for **hold-short**, the screen dims to the ground and
 the handheld turns off; the cable back while it dims, or in the 5 s after
 it, brings the screen back, and back later in the power-off, the handheld
@@ -4987,9 +4999,11 @@ The line-low colour is green on some R36S boards and blue on others
 tells which. So ZyperOS's R36S tree names both ("green", "blue"), and a
 board whose colour is known names its own (`zy_light=green` or `blue` in
 r36s-boot.txt, an overlay over the tree, which ZyperOS Installer writes for
-the board picked: blue for the R36S-V30 and V22 2534, whose makers' trees
-say so, green for the R36S-V21, mine). The choices' names are the tree's
-words by Theme's accent names (3.5): Green or Blue where the card says, and
+the board picked, where a unit has shown it: green for the R36S-V21, mine.
+A maker's tree is not enough: the R36S-V30's says blue, and a V30 of the
+same print is green, so its card and the V22 2534's name none). The
+choices' names are the tree's words by Theme's accent names (3.5): Green or
+Blue where the card says, and
 **Green or Blue** where it does not, a card from before it included, never
 a colour the light may not show; the dot before the value only where the
 colour is one. A clone board whose lights are not known names nothing:
@@ -5002,7 +5016,8 @@ dark, so their light can show nothing at rest, as the genuine R36S's cannot.
 Such a board's tree says so beside the colours (`led-goes-dark`), and Color
 has Off as its last choice. It ships with its low colour at rest: Blue on a
 board with both, then Red, then Off; Blue and Off where only the blue is
-sure; and Off, as its light always was, then Red, where there is red alone.
+sure; Green or Blue in Blue's place where a stock tree alone says blue and no
+unit has shown it (the K36, the EE clone Panel 4, the Y3506); and Off, as its light always was, then Red, where there is red alone.
 Left and Right go round them; A turns two over and opens the list of three
 (9). Off has no dot before it. With Off every part shows as it always does,
 in the colours it has with the low colour at rest, and the light is dark
@@ -5980,6 +5995,19 @@ Update's page (11.17) with its own words, and its own art.
   with no more than a few lines after it in the log (a traceback it logged
   and went on from is none), or no display; and a start that left no log
   and ended within 20 s.
+- **A port that closed as it started** says why over the Ports shelf, when
+  its run left a sure cause in the log (`src/portwhy.c`; launch.sh's
+  `/tmp/zyperos_port_ran` says how long it ran and which it was,
+  `src/portclosed.c` picks the question). 11.3's panel with the port's name
+  for its heading and one sentence that says what happened. **Close** alone,
+  the panel's width, where no report can change it: a port around RetroArch,
+  no memory left, no PortMaster, files the card could not read. **Close** and
+  **Report a Bug**, which opens Report a Bug (11.84), where one can lead to a
+  repair: a library ZyperOS does not have, or one too old, on either side, or
+  one the port cannot use; a runtime the system cannot open; a program it
+  cannot run; a crash. Nothing after a port that ran longer than 20 s (the
+  memory's end apart, at any time), that was quit, or whose log has no sure
+  cause: the shelf alone, as before. *(My picks, 2026-12-25.)*
 - **Before each start**, the launcher removes a file of PortMaster's
   `config/` that a cut-off write left (empty, cut short, zeros: the whole of
   the ones up to 256 KB checked, the ends of the bigger), and its settings
@@ -5988,6 +6016,19 @@ Update's page (11.17) with its own words, and its own art.
   `runtimes.json`. And launch.sh puts PortMaster's own `PortMaster.sh` back
   over the shelf's each start, as PortMaster's update replaces only the
   folder's copy on a system it has no layout for.
+- **A port's missing runtimes** come at its start, in PortMaster's windows and
+  its English, nothing of ours drawn over a port
+  (`res/portmaster/port-runtimes.py` has the words). In the patch window,
+  before the port's setup: "Downloading DotNet 8.0.12, 30 MB (1 of 2)", then
+  "DotNet 8.0.12: 12 of 30 MB" at each tenth. As a start script mounts one,
+  PortMaster's message: the same first words, with "The port starts when it is
+  done.", then how far at each quarter. What stops it is one text that names
+  every runtime still missing and what to do: no network ("This port needs
+  DotNet 8.0.12 and GMToolkit (151 MB). Connect to Wi-Fi and start it
+  again."), no room, or a download that did not finish. A setup that failed
+  says "The setup did not finish. Check that all of the game's files are
+  there, then start the port again.", unless the port has a text of its own
+  for it.
 
 Host shots: `--portmaster [running,nonet,nopython,installed,repair,failed,card]`,
 the page as the file ZYPEROS_PM_STATUS names says (`failed` with the log
@@ -10413,7 +10454,9 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   use, and no choice leaves a player with no MENU.
 - **A unit without the key its profile prints** (an R36S clone with no FN)
   is told by the tutorial, where its player answers Settings with another
-  button (11.10). Kept as `menubutton.nokey` in the device's database, it
+  button (11.10), or by the board's device tree (`zyperos,no-menu-key` at its
+  root, which a clone's overlay carries: the RX6H's), so MENU is R3 from the
+  first start. Kept as `menubutton.nokey` in the device's database, it
   makes every answer here that of a handheld that prints no MENU key: its own
   key is no choice, and MENU is drawn and named as the button chosen, which
   is always kept as its word, so portkeys and Diatom need not know. The key
@@ -10871,6 +10914,15 @@ starts changes at Reset or the next start, as one changed by hand does,
 which the question's second sentence says in the in-game menu's own word
 for Reset. *(`coreopts_own`, `coreopts_reset`, src/coreopts.h;
 check-coreopts, check-confirm, check-coreopts-x.)*
+
+**A PSP game whose Vulkan start crashed** *(1.1.3)* draws with OpenGL ES
+from then on, whatever the option says (src/vkstart.h). The option's row
+says so: OpenGL, for that game alone. Choosing Vulkan there is the way
+back: the note goes, and the game's next start is on Vulkan. If it crashes
+again, the same press starts it on OpenGL ES and the note is back. Reset
+Core Settings lets the note go too, and is live while there is one. OpenGL
+chosen by hand is a pick as any other, for every PSP game. *(`vkstart_shown`,
+`vkstart_picked`; check-vkstart, check-coreopts-vulkan, check-game-start.)*
 
 **With no game running** *(1.1.3, a player on the Board: a Dreamcast core
 setting made every game stop at its start, and the reset was only inside a
