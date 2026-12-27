@@ -9573,7 +9573,7 @@ int main(int argc, char *argv[])
 		card2io_recase_list(p);
 		card2io_recase_run();
 	}
-	/* Games the File Transfer page moved, cut before their rows followed
+	/* Games the File Transfer page moved, ended before their rows followed
 	 * (gamern_ask.h): after the names are whole again, before Favorites and
 	 * Recents are built */
 	if (!shot_path) g_moved_at_start = games_moved_finish(P_CARD) > 0;
