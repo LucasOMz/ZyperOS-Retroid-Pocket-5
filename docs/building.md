@@ -1900,7 +1900,7 @@ The test checks both device orders above the pending and batch limits.
 
 A new card comes with the free games in `res/starter/games.txt`.
 `mk/starter.sh OUT` lays them out as the card has them (`Roms/<system>/`, each with its cover and its clip in `.media/`, and `starter.txt`), from `vendor/starter/`, and holds each file to the size and SHA-256 in the list.
-`mk/starter.sh --fetch`, part of `make vendor`, gets the files first. An image build reads the main checkout's `vendor/`, so from a worktree run it as `VENDOR_DIR=<main checkout>/vendor mk/starter.sh --fetch`.
+`mk/starter.sh --fetch`, part of `make vendor`, gets the files first. An image build reads the main checkout's `vendor/`, so from a worktree run it as `VENDOR_DIR=<main checkout>/vendor mk/starter.sh --fetch`. The build asks for them before anything else (`mk/starter.sh --have`) and stops with that command when one is missing, as it lays them out at its very end.
 A clip is 13 to 26 seconds of the game itself, with no sound, as H.264, at most 640x480 and 30 frames a second, the most the shelf shows without a resize. The shelf plays it as any other game's video.
 
 A card image has them as a squashfs in the second system slot, which a new card does not use yet.

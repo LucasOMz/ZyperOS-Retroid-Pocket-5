@@ -548,6 +548,9 @@ if [ $PUBLISH = 1 ]; then
 	! gh release view "$TAG" --repo $REPO >/dev/null 2>&1 || stop "$REPO already has a $TAG release (a draft counts)"
 fi
 [ -d "$VENDOR/cores" ] || stop "no cores in $VENDOR/cores (ZYPEROS_VENDOR)"
+# A new card's free games, which an image lays out at its very end
+# (post-image-slots.sh): asked for now, not hours in
+[ $BUILT = 1 ] || VENDOR_DIR="$VENDOR" sh mk/starter.sh --have || stop "a new card's free games are not all in $VENDOR/starter"
 # The small cores ZyperOS builds rather than fetches (mk/build-small-cores.sh):
 # one that systems.cfg names and $VENDOR lacks is built into it now, not left
 # for mk/payload.sh to refuse an hour in; with none missing this only looks.

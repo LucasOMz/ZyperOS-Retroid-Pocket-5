@@ -93,6 +93,18 @@ for g in One "Two (U)"; do
 done > "$O/res/starter/games.txt"
 sh "$O/mk/starter.sh" "$O/both" && [ "$(find "$O/both" -type f | wc -l | tr -d ' ')" = 9 ] && ok "two games laid out, each with its notice" ||
 	bad "two games: $(find "$O/both" -type f | tr '\n' ' ')"
+# An image build asks for them first: all there, one missing, one that is another
+sh "$O/mk/starter.sh" --have 2> /dev/null && ok "every file there: the build goes on" || bad "--have says no with every file there"
+mv "$O/vendor/starter/NES/One.mp4" "$O/One.mp4"
+sh "$O/mk/starter.sh" --have 2> "$O/said" && bad "--have says yes with a clip missing" ||
+	{ grep -q 'One.mp4 is missing' "$O/said" && grep -q 'starter.sh --fetch' "$O/said" && ok "a missing file stops the build, with how to get it" || bad "--have: $(cat "$O/said")"; }
+echo "clip Onf" > "$O/vendor/starter/NES/One.mp4"
+sh "$O/mk/starter.sh" --have 2> /dev/null && bad "--have says yes to a file that is not the one pinned" || ok "nor does another file pass"
+mv "$O/One.mp4" "$O/vendor/starter/NES/One.mp4"
+at() { awk -v w="$2" 'index($0, w) { print NR; exit }' "$1"; }
+[ "$(at plastron/Makefile 'mk/starter.sh --have')" -gt "$(at plastron/Makefile 'cores:')" ] && [ -n "$(at tools/release.sh 'mk/starter.sh --have')" ] &&
+	[ "$(at tools/release.sh 'mk/starter.sh --have')" -lt "$(at tools/release.sh 'make -C "$PLASTRON" "release-$d"')" ] ||
+	bad "an image build does not ask for the free games first"
 echo 'off|NES|Two (U).nes|asked for' >> "$O/res/starter/games.txt"
 rm "$O/vendor/starter/NES/Two (U).nes"
 sh "$O/mk/starter.sh" "$O/one" && [ -z "$(find "$O/one" -name 'Two*')" ] && ! grep -q 'Two' "$O/one/starter.txt" &&

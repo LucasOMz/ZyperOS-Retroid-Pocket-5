@@ -60,8 +60,11 @@ builder:
 # The small cores ZyperOS builds rather than fetches (its
 # mk/build-small-cores.sh): one that its systems.cfg names and ZYPEROS_VENDOR
 # lacks is built there before a card is made, since mk/payload.sh refuses a
-# card without it; with none missing this only looks, Docker never started
+# card without it; with none missing this only looks, Docker never started.
+# Before them a new card's free games (mk/starter.sh): an image lays them out
+# at its very end (board/zyperos/post-image-slots.sh)
 cores:
+	VENDOR_DIR="$(ZYPEROS_VENDOR)" sh $(ZYPEROS_SRC)/mk/starter.sh --have
 	ZYPEROS_VENDOR=$(ZYPEROS_VENDOR) sh $(ZYPEROS_SRC)/mk/build-small-cores.sh --missing
 
 # The volume is created owned by root; the build runs as uid 1000

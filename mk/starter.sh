@@ -8,6 +8,8 @@
 #   mk/starter.sh --licenses OUT    the notices alone
 #   mk/starter.sh --fetch    the games and clips into vendor/starter, from ZyperOS's own
 #                            release of them, STARTER_TAG
+#   mk/starter.sh --have     whether they are all there, each the one pinned: what an
+#                            image build asks first, as it lays them out last
 #
 # Every game and clip is held to the size and sha256 in res/starter/games.txt, or
 # nothing is made. They are not in git (vendor/ is ignored); the covers
@@ -57,6 +59,12 @@ case ${1:-} in
 		mv "$to.new" "$to"
 		echo "  fetched $file"
 	done
+	exit ;;
+--have)
+	listed | grep -E '^(game|video)\|' | { bad=0; while IFS='|' read -r kind folder file bytes sha _; do
+		held "$VENDOR_DIR/starter/$folder/$file" "$bytes" "$sha" && continue
+		echo "starter: $VENDOR_DIR/starter/$folder/$file is missing or not the one pinned" >&2; bad=1
+	done; [ $bad = 0 ]; } || { echo "starter: get them first: VENDOR_DIR='$VENDOR_DIR' sh mk/starter.sh --fetch" >&2; exit 1; }
 	exit ;;
 --licenses) notices "$2"; exit ;;
 ''|-*) sed -n '5,10p' "$0" | sed 's/^# //' >&2; exit 2 ;;
