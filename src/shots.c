@@ -12,6 +12,7 @@
 
 #include "about_screen.h"
 #include "app.h"
+#include "wifi_menu.h"
 #include "card2_shelf.h"
 #include "card2lib.h"
 #include "ds/pop.h"
@@ -161,7 +162,7 @@ nq_kind shot_notice_kind = NQ_SET;
 /* --notice-heat: the notice with the thermometer where a badge goes, as
  * "Getting hot" is over a game (DESIGN.md 11.23) */
 int shot_notice_mark;
-/* --popup saved|loaded|save_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
+/* --popup saved|loaded|save_failed|srm_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
  * player2_waiting|player2_cable:
@@ -359,6 +360,8 @@ int shot_language = -2;
  * cursor, the note pinned under the rows as a card's footer is, so a check
  * can measure it whatever the window shows */
 int shot_music_page = -2, shot_music_steps;
+/* --wifi-page: the Wi-Fi page, on, two networks of its own */
+bool shot_wifi_page;
 /* --update: MENU > System Update's page as the status file in
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
@@ -1320,6 +1323,10 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		card2_ask_text(256000000000ull - 130000000ull, "exFAT", item && strchr(item, '1') ? 1 : 1019,
 		               item && strstr(item, "top") ? "" : "roms", out, n);
 		break;
+	/* why a port closed: a library's name of the longest kind */
+	case CQ_WHY_LIBRARY: case CQ_WHY_OLD_SYSTEM: case CQ_WHY_BAD_LIBRARY:
+		cq_text(q, out, n, "libSDL2_mixer-2.0.so.0");
+		break;
 	default: cq_text(q, out, n); break;
 	}
 }
@@ -1338,6 +1345,7 @@ static void shot_ask_draw(app *a)
 	 * with one, a system with no cardslot): never asked there, the screen
 	 * as it is */
 	if ((cq_of(q)->flags & CQ_HEAD_SLOT2) && !card2_offered()) return;
+	if (cq_of(q)->flags & CQ_HEAD_NAME) confirm_name(a, shot_ask_item ? shot_ask_item : "Stardew Valley");
 	shot_ask_text(q, shot_ask_item, text, sizeof text);
 	ui_scrim(a->r, 0);
 	confirm_preview(a, q, text);
@@ -1350,6 +1358,9 @@ static void confirm_fit_report(app *a)
 {
 	lang was = i18n_lang();
 	int l, q;
+
+	/* a port with a long name, on the heading's two lines */
+	confirm_name(a, "Castlevania - Symphony of the Night: Definitive Edition");
 
 	for (l = 0; l < LANG_COUNT; l++) {
 		i18n_set((lang)l);
@@ -1955,6 +1966,23 @@ static void shot_compose_once(app *a)
 		}
 	}
 	draw_shelf(a);
+	if (shot_wifi_page) {
+		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
+		menu_row rows[8];
+		const char *heading;
+		int n;
+
+		snprintf(w.nets[0].ssid, sizeof w.nets[0].ssid, "Tortoise");
+		w.nets[0].known = true;
+		snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
+		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "Hare");
+		w.nets[1].secured = true;
+		snprintf(w.vals[1], sizeof w.vals[1], "%s", wifi_strength(-70));
+		n = wifi_build(&w, rows, 8, &heading);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, n, 1, menu_std_width(a), MENU_ZYPEROS);
+		return;
+	}
 	if (shot_music_page > -2) {
 		bgm_view v;
 		menu_row rows[BGM_ROWS + 3];
@@ -2791,6 +2819,11 @@ static void shot_compose_once(app *a)
 		else if (!strcmp(shot_popup, "loaded"))       shot_notice_head = T(S_POPUP_LOADED);
 		else if (!strcmp(shot_popup, "save_failed"))  shot_notice_head = T(S_POPUP_SAVE_FAILED);
 		else if (!strcmp(shot_popup, "load_failed"))  shot_notice_head = T(S_POPUP_LOAD_FAILED);
+		else if (!strcmp(shot_popup, "srm_failed")) {
+			/* The game's own save, which the card did not take */
+			shot_notice_head = T(S_POPUP_SRM_FAILED_HEAD);
+			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_SRM_FAILED_BODY));
+		}
 		else if (!strcmp(shot_popup, "slot_empty"))   shot_notice_head = T(S_POPUP_SLOT_EMPTY);
 		else if (!strcmp(shot_popup, "no_states")) {
 			shot_notice_head = T(S_POPUP_NO_STATES);
@@ -3588,6 +3621,7 @@ static void shot_charging_draw(app *a)
 	ch_words(&g_chg.r, ch_eta_minutes(&g_chg.eta, T0, &g_chg.r), false, g_chg.speed,
 	         sizeof g_chg.speed, g_chg.when, sizeof g_chg.when);
 	if (shot_charging_kind == 1) {
+		ch_screen_tick(&g_chg.s, T0, false, false, true);
 		ch_screen_tick(&g_chg.s, now - DS_MS_HOLD_POWER / 2, true, true, true);
 		ch_screen_tick(&g_chg.s, now, false, true, true);
 	} else if (shot_charging_kind == 2)
