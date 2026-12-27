@@ -29,7 +29,7 @@
 1 listbox.h
 5 mediapage.c
 2 mediapage.h
-2 menu_panel.c
+1 menu_panel.c
 2 mp4d/snap.c
 2 mp4frame.h
 2 notice.c
@@ -43,7 +43,7 @@
 5 powerscreens.c
 2 radl_screen.c
 7 scraper_screen.c
-13 shelf_draw.c
+12 shelf_draw.c
 2 shots.c
 4 status.h
 2 stickcal_screen.c
@@ -51,9 +51,11 @@
 1 strength.h
 1 sys_menu.h
 1 theme.h
+2 toast.c
+1 toastplace.h
 2 topbar.h
-2 tourdevice.h
-41 tourdraw.c
+5 tourdevice.h
+39 tourdraw.c
 6 ui.c
 7 update_screen.c
 1 update_screen.h

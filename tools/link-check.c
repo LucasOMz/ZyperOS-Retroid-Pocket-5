@@ -298,6 +298,21 @@ static void rejoining(void)
 	}
 	CHECK(!wifi_list_bands("0\n") && !wifi_list_bands("FAIL\n") && !wifi_list_bands(""));
 	CHECK(wifi_list_bands("2412 2437") == WIFI_24 && wifi_list_bands("2412 5180\n") == (WIFI_24 | WIFI_5));
+	/* An access point whose security changed is heard and never joined, and
+	 * one that gives no address stays there: on its way back by its state,
+	 * for ever, so the wait for it ends */
+	{
+		unsigned since = 0;
+
+		CHECK(rejoin("wpa_state=SCANNING\n", "bssid / frequency / signal level / flags / ssid\n"
+		             "78:3e:a1:c2:44:d9\t2412\t-45\t[WPA3-SAE-CCMP][ESS]\tHome\n", nets));
+		CHECK(wifi_join_waits(&since, true, 0) && wifi_join_waits(&since, true, 4000));
+		CHECK(wifi_join_waits(&since, true, WIFI_JOIN_WAIT_MS));
+		CHECK(!wifi_join_waits(&since, true, WIFI_JOIN_WAIT_MS + 1));
+		CHECK(!wifi_join_waits(&since, true, 3 * WIFI_JOIN_WAIT_MS));
+		/* joined: a drop later is waited for afresh */
+		CHECK(!wifi_join_waits(&since, false, 90000) && wifi_join_waits(&since, true, 91000));
+	}
 }
 
 static void offered(void)

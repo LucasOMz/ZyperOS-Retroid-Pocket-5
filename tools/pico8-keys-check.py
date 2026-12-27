@@ -18,7 +18,7 @@ CTRL-R, Auto Off) is check-pkkeys's and check-portkeys-flow's.
      in Diatom's RUN form and the screenshot's folder and name
      (Screenshots/PICO-8/<the cart>), PICO-8.sh the pad's line from
      map.PICO8, "Screenshot saved" in both themes with an empty square
-     and its place after the pixels (NOTICE_SLOT), and with Next Shader on
+     and its place after the pixels (src/notice.h's slot), and with Next Shader on
      a key, "Shader / <name>" for each of PICO-8's shaders;
    - the in-game menu over it (--port-menu PICO8 CART) has a game's tabs,
      and its Game tab is Continue, Reset and Quit, Reset before Quit as in a
@@ -528,10 +528,13 @@ def launcher(tmp):
         w.step('l1', 'Display', 'Display')
         # The Display list open on the mode on (its focus a mode's, no more
         # the row's), and the mode before it
-        w.step('a', 'Display', then=lambda: w.state().get('focus') not in (None, 'Display'))
-        w.press('up')
-        w.step('a', RESTART_Q, 'Cancel')
-        w.step('right', RESTART_Q, 'Start Again')
+        opened = w.step('a', 'Display', then=lambda: w.state().get('focus') not in (None, 'Display'))
+        on = w.state().get('focus')
+        asked = (opened and w.step('up', 'Display', then=lambda: w.state().get('focus') != on) and
+                 w.step('a', RESTART_Q, 'Cancel') and w.step('right', RESTART_Q, 'Start Again'))
+        check(asked, f'the Display list, Up to the mode before, A: "{RESTART_Q}", its Start Again ({w.state().get("focus")})')
+        if not asked:
+            w.proc.kill()
         rc = w.ends('a')
         pad = pad_file.read_text().split('\n')[0] if pad_file.exists() else ''
         check(rc == RESTART and restart.exists() and pad.startswith(GUID) and pad != SWAPPED,

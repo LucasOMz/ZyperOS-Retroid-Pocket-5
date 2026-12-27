@@ -8,7 +8,7 @@
 #include <SDL.h>
 #include <stdbool.h>
 
-typedef enum { MA_HANDHELD, MA_LAPTOP, MA_PHONE, MA_SERVER } meshart_thing;
+typedef enum { MA_HANDHELD, MA_LAPTOP, MA_PHONE, MA_SERVER, MA_KEY } meshart_thing;
 
 /* What stands for a device, by the system its service says it runs */
 meshart_thing meshart_of(const char *os);
