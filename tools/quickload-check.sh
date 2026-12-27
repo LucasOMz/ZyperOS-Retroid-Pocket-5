@@ -79,7 +79,13 @@ is "the third start: copy 2 empty, the trial's word at copy 1, nothing else" "$t
 is "and the word is trial" '[ "$(now)" = trial ]'
 : > "$T/said"; go; is "no record before the trial" '[ ! -s "$T/said" ]'
 tried; go; is "nor from the trial's own end, when the launcher was not up long enough" '[ "$(cat "$T/said")" = "write clear" ]'
-: > "$T/said"; begin
+is "an early end of the trial: counted again, the card as it was" "$same && [ \"\$(now)\" = 'starts 0' ]"
+rm "$T/proc/device-tree/chosen/zyperos,quick"; begin; begin; is "two starts of today's loader after it: nothing written" "$same"
+begin; is "the third one: the trial again" "$trial"
+: > "$T/proc/device-tree/chosen/zyperos,quick"; go; is "an end with the trial's word still there (the charging screen): the trial waits" "$trial && [ \"\$(now)\" = trial ]"
+rm "$T/proc/device-tree/chosen/zyperos,quick"; whole "$T/card" 18432; whole "$T/card" 16384; go; is "an end of today's loader's start says nothing about the trial" "$same && [ \"\$(now)\" = trial ]"
+begin; is "a trial that hung is never tried again" 'now | grep -q "^never: "'
+fresh; begin; begin; begin; tried; : > "$T/said"; begin
 is "the trial came home: both empty, nothing else" 'cmp -s "$T/card" "$T/on"'
 is "the word is on" '[ "$(now)" = on ]'
 is "and its start is told" '[ "$(cat "$T/said")" = "zyquick begin" ]'

@@ -148,7 +148,10 @@ running() {
 	case "$w" in "never again"*) ;; "never"*) back "$w" ;; *) back "starts 0" ;; esac
 	return 1
 }
-record() { board && is_on && unit; }
+# A trial that ended before begin's ten seconds, by a power-off that ran to its end: the loader and Linux did their part, so it is no "never". The
+# count begins again, so a start that never stands for ten seconds gets a trial at most every fourth time. A hang does not come here
+early() { [ "$(word)" = trial ] && [ "$(sum 16384 1)" != "$(want trial)" ] && note "starts 0" && say "the trial ended early: counted again"; }
+record() { early; board && is_on && unit; }
 
 if [ "$1" = begin ]; then
 	# Once a start: a launcher that starts again may do it after an update has changed what the record is about
