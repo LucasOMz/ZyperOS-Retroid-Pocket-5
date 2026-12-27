@@ -254,9 +254,7 @@ static void backups_add(gd_plan *p, const char *dir, const char *const *names, i
  * EBOOT.PBP (persist_base in main.c) */
 static const char *state_base(const char *file, const char *name, bool hooked)
 {
-	const char *base = base_of(file);
-
-	return base != file && (hooked || !strcasecmp(base, "EBOOT.PBP")) ? name : base;
+	return lib_state_base(file, name, hooked);
 }
 
 const char *gd_state_base(const char *file, const char *name, bool hooked)
