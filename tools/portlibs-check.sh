@@ -1075,11 +1075,22 @@ grep -qx 'BR2_PACKAGE_GL32_CLIENT=y' "$C32G" && ! grep -q '^BR2_PACKAGE_MESA3D_P
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32G" && grep -qx 'BR2_PACKAGE_LIB32_GL32=y' "$P/board/$F32G" ||
 	fail "$F32G does not set BR2_PACKAGE_LIB32 and BR2_PACKAGE_LIB32_GL32"
 # The root of an image with them stops before its slot is full: the limit is
-# a decision (440 MiB of the 512 MiB, genimage's unit), and a change of it shows here
-grep -qx 'GL32_ROOT_MIB=440' "$P/board/zyperos/post-image-slots.sh" &&
-	grep -q 'BR2_PACKAGE_LIB32_GL32=y' "$P/board/zyperos/post-image-slots.sh" &&
-	ok "an image with gl32's 32-bit libraries stops at 440 MiB of its 512 MiB slot, before the image is made" ||
-	fail "$P/board/zyperos/post-image-slots.sh does not stop an image with BR2_PACKAGE_LIB32_GL32 at 440 MiB"
+# a decision (460 MiB of the 512 MiB, genimage's unit), and a change of it
+# shows here. The script's own lines are run: a root of 460 MiB passes, one of 461 stops
+SLOTS=$P/board/zyperos/post-image-slots.sh
+mkdir -p "$D"
+sed -n '/^GL32_ROOT_MIB=/,/^fi$/p' "$SLOTS" > "$D/root-stop.sh"
+echo 'BR2_PACKAGE_LIB32_GL32=y' > "$D/root-stop.config"
+root_stop() { # MIB: the lines' exit status and words for a root that big
+	BR2_CONFIG="$D/root-stop.config" TARGET_DIR="$D/no-target" SLOT=512M ROOT_BYTES=$(($1 * 1048576)) \
+		sh -eu "$D/root-stop.sh" 2>&1
+}
+if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$D/root-stop.out" &&
+	grep -q '461 MiB .*over the 460 MiB' "$D/root-stop.out"; then
+	ok "an image with gl32's 32-bit libraries: a root of 460 MiB passes, one of 461 stops before the image is made"
+else
+	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
+fi
 grep -q "lib32_flavor=lib32gl" plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
 	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"

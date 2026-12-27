@@ -45,7 +45,7 @@ CHECKS += check-portlibs
 #| handhelds' flavors (`board/zyperos/ports-lib32.config`), and by the A133 and A523 ones, whose GPU drivers exist
 #| as 64-bit only, built without Mesa and with ZyperOS's gl32 for OpenGL ES (`configs/lib32gl_defconfig`,
 #| `board/zyperos/ports-lib32gl.config`; one of them without that fragment fails, and so does a package list
-#| whose 32-bit kernel headers are not that build's; such an image stops at 440 MiB
+#| whose 32-bit kernel headers are not that build's; such an image stops at 460 MiB
 #| of its 512 MiB slot, `board/zyperos/post-image-slots.sh`), and a root with the armhf
 #| loader without the 32-bit SDL2 in /usr/lib32 fails on it, as does one without any other name of the list, each
 #| alone (libcurl, GLib, mpg123, libudev and the C library's name lookup among them, which 1.1.2's list of 29 did
