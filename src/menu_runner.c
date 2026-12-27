@@ -963,6 +963,19 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_STAY;
 }
 
+wifi_held wifi_fresh(app *a)
+{
+	const unsigned asked = wifi_now_ms();
+	const wifi_held *w;
+
+	while (!(w = wifi_look_since(asked)) && a->running && !want_quit) {
+		plat_input_poll(&a->in);
+		if (a->in.pressed[IN_BACK]) break;
+		ui_frame_rest(8);
+	}
+	return w ? *w : *wifi_look();
+}
+
 /* Wi-Fi on and its saved network joined: false when no network was joined in
  * 15 s, or the player pressed B. Splore's question and Report a Bug's. */
 bool wifi_join_saved(app *a)

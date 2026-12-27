@@ -577,7 +577,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	               "every name handed to the pack is masked (logpack.h)");
 	syncd_device *sd;
 	int         nsd;
-	char       *now_ssid, ip[64], *logs, *update, *ports, *folder, *about;
+	char       *now_ssid, *logs, *update, *ports, *folder, *about;
 	char       stamp[32], sysver[64] = "-", hw[3072 + HWREPORT_KIT_ROOM];
 	hw_facts   facts;
 	int        n = 0, saved, nb, i;
@@ -601,8 +601,10 @@ xfer_logs_kit *xfer_logs_gather(void)
 	about = k->about;
 	saved = wifi_known(nets, WIFI_MAX_NETS);
 	for (i = 0; i < saved; i++) secrets[n++] = nets[i].ssid;
-	if (wifi_status(now_ssid, sizeof k->now_ssid, ip, sizeof ip) != WIFI_OFF && now_ssid[0])
-		secrets[n++] = now_ssid;
+	/* The one joined is in the list above from its join on; the look's too,
+	 * for a list that did not come */
+	snprintf(now_ssid, sizeof k->now_ssid, "%s", wifi_look()->ssid);
+	if (now_ssid[0]) secrets[n++] = now_ssid;
 	nb = bt_bonded(bt, BT_MAX);
 	for (i = 0; i < nb; i++) secrets[n++] = bt[i].name;
 	if (ra_signed_in() && ra_user()) secrets[n++] = ra_user();
@@ -940,13 +942,15 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 
 /* No network to be on, and an adapter that can be one: the screen makes the
  * handheld its own network (src/hotspot.h). On a network means an address,
- * as the screen needs it; a join still waiting for one is not. */
-static bool xfer_wants_hotspot(void)
+ * as the screen needs it; a join still waiting for one is not. By an answer
+ * of this moment's, as it decides what the screen is. */
+static bool xfer_wants_hotspot(app *a)
 {
-	char ip[64];
+	wifi_held w;
 
 	if (!hotspot_available()) return false;
-	return wifi_status(NULL, 0, ip, sizeof ip) != WIFI_CONNECTED || !ip[0];
+	w = wifi_fresh(a);
+	return w.state != WIFI_CONNECTED || !w.ip[0];
 }
 
 /* The system whose shelf shows this folder of Roms/, its own or another of
@@ -1942,7 +1946,7 @@ static bool xs_open(app *a, int way)
 	                                 plat_phone_link(false, NULL, 0, ip, sizeof ip) && ip[0]);
 	const bool  cable = !phone && (way < 0 ? xfer_cable_first() : way == 1);
 	const char *name  = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
-	const bool  hot   = !cable && !phone && xfer_wants_hotspot();
+	const bool  hot   = !cable && !phone && xfer_wants_hotspot(a);
 	bool        due   = g_xs.rescan_due;
 
 	memset(&g_xs, 0, sizeof g_xs);
@@ -2065,7 +2069,7 @@ static bool xs_open(app *a, int way)
 void xs_tick(app *a)
 {
 	unsigned now = plat_now_ms();
-	char ssid[WIFI_SSID_MAX], ip[64];
+	char ip[64];
 
 	if (!g_xs.on) return;
 	g_xs.busy = hare_poll();
@@ -2155,18 +2159,19 @@ void xs_tick(app *a)
 		}
 	}
 
-	/* Two seconds, because wifi_status forks wpa_cli and this runs every
-	 * frame. Same cache the About screen uses. Over a cable the address
+	/* Two seconds, and at each answer of Wi-Fi's look. Over a cable the address
 	 * never changes, so it is always shown, and the browser row says
 	 * whether anyone is on the other end. */
 	if (g_xs.hot) {
 		/* Its own address, which never changes; port 80 needs no colon */
 		if (hare_port() == 80) snprintf(g_xs.addr, sizeof g_xs.addr, "%s", hotspot_addr());
 		else snprintf(g_xs.addr, sizeof g_xs.addr, "%s:%d", hotspot_addr(), hare_port());
-	} else if (!g_xs.addr[0] || now - g_xs.addr_at > 2000u) {
+	} else if (!g_xs.addr[0] || now - g_xs.addr_at > 2000u ||
+	           (!g_xs.cable && !g_xs.phone && wifi_look()->count != g_xs.wifi_seen)) {
+		const wifi_held *w = g_xs.cable || g_xs.phone ? NULL : wifi_look();
 		bool up = g_xs.cable ? plat_cable_link(ip, sizeof ip)
 		        : g_xs.phone ? plat_phone_link(false, NULL, 0, ip, sizeof ip) && ip[0]
-		        : wifi_status(ssid, sizeof ssid, ip, sizeof ip) == WIFI_CONNECTED && ip[0];
+		        : w->state == WIFI_CONNECTED && w->ip[0];
 		/* Over the cable with its link on its way: the cable still the way
 		 * (plat_cable_way, a computer on it) and its network not up yet.
 		 * The address the browser will open, as the Pixel 2 shows it then,
@@ -2175,6 +2180,10 @@ void xs_tick(app *a)
 		bool coming = g_xs.cable && !up && plat_cable_way(ip, sizeof ip) && ip[0];
 
 		g_xs.addr_at = now;
+		if (w) {
+			g_xs.wifi_seen = w->count;
+			snprintf(ip, sizeof ip, "%s", w->ip);
+		}
 		/* On a phone's tethering, joined while the phone gives an address;
 		 * no name there (a phone's browser does not look names up by mDNS),
 		 * the address shown alone (xs_way_set) */
@@ -2320,9 +2329,6 @@ static void xs_stop(app *a, bool panels)
 
 			timed_message(a, g_xs.name, &row, 1, 0, MENU_ZYPEROS);
 		}
-		/* The hotspot down and the Wi-Fi the player had back up, which
-		 * takes the supplicant a second or two to answer (xfer_stop) */
-		wait_panel(a, g_xs.name, T(S_XFER_CLOSING_HOTSPOT));
 	}
 	xfer_stop(g_xs.cable);
 	g_xs.on = false;

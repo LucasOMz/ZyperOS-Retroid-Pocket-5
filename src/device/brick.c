@@ -2535,22 +2535,18 @@ int plat_wifi_radio_on(void)
 #endif
 }
 
-void plat_wifi_radio_off(void)
+bool plat_wifi_radio_leave(long *coming)
 {
 #ifdef BRICK_HW
-	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"stop", NULL };
-
-	/* An on still going (the hotspot closed as it started) ends first,
-	 * within its bound, as the wait for it did: modules half loaded are not
-	 * taken out under it. The close blocks anyway (hotspot_stop) */
-	while (g_radio_pid > 0 && g_radio_on == 0) {
-		struct timespec nap = { 0, 20 * 1000000L };
-
-		if (plat_wifi_radio_on() != 0) break;
-		nanosleep(&nap, NULL);
-	}
+	/* An on still going (the hotspot closed as it started) ends before the
+	 * off: modules half loaded are not taken out under it */
+	*coming = g_radio_pid;
+	g_radio_pid = 0;
 	g_radio_on = 0;
-	spawn_capture(argv, NULL, 0, RADIO_S);
+	return true;
+#else
+	(void)coming;
+	return false;
 #endif
 }
 /* Bluetooth, the GPU's shaders, two speakers, F1 and F2 for brightness, the

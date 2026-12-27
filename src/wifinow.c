@@ -30,8 +30,10 @@ static struct {
 	long pid;            /* its script; 0 from the moment it was seen ended, as
 	                      * the number is another program's one day */
 	bool on, wish;
+	bool job;            /* not the script alone (wifi_turn_job) */
 	bool had;            /* it ended, and what came of it was not looked at yet */
 } g_own;
+static bool g_found;     /* job_find has looked */
 
 static bool answering(void)
 {
@@ -64,19 +66,133 @@ static void begin(bool on)
 	char *argv[] = { (char *)g_script, (char *)(on ? "start" : "stop"), NULL };
 
 	g_own.on = g_own.wish = on;
-	g_own.had = false;
+	g_own.had = g_own.job = false;
 	g_own.pid = spawn_detached(argv, NULL, NULL);
 	if (g_own.pid > 0) return;
 	g_own.pid = 0;
 	fprintf(stderr, "wifi: could not %s the service\n", on ? "start" : "stop");
 }
 
+/* A job (wifi_turn_job) outlives the launcher that started it: after a port,
+ * a restart or a crash the next one finds it here, beside the script's lock,
+ * and has it as its own. Its number alone could be another program's by then,
+ * so the moment it started is with it, and what is to come after it (a press
+ * on the switch meanwhile) too. The file goes as its end is seen: one that is
+ * still here has not been followed by what it was to be. */
+static const char *job_file(void)
+{
+	static char at[256];
+
+	snprintf(at, sizeof at, "%s.job", g_lock);
+	return at;
+}
+
+/* When process `pid` started, in the kernel's ticks since boot; 0 with no
+ * /proc to say */
+static unsigned long long started(long pid)
+{
+	char path[64], stat[512], *p;
+	unsigned long long t = 0;
+	size_t n;
+	FILE *f;
+	int i;
+
+	snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+	if (!(f = fopen(path, "r"))) return 0;
+	n = fread(stat, 1, sizeof stat - 1, f);
+	fclose(f);
+	stat[n] = '\0';
+	/* The 22nd word, counted from after the name, the second, which can hold
+	 * spaces and brackets of its own */
+	p = strrchr(stat, ')');
+	for (i = 2; p && i < 22; i++) p = strchr(p + 1, ' ');
+	return p && sscanf(p, " %llu", &t) == 1 ? t : 0;
+}
+
+static void job_write(void)
+{
+	FILE *f = fopen(job_file(), "we");
+	bool ok = f && fprintf(f, "%ld %llu %d %d\n", g_own.pid, started(g_own.pid), g_own.on, g_own.wish) > 0;
+
+	if (f && fclose(f) != 0) ok = false;
+	if (!ok) fprintf(stderr, "wifi: %s: %s\n", job_file(), strerror(errno));
+}
+
+/* Once, before anything else is asked: one the launcher before this left at
+ * work */
+static void job_find(void)
+{
+	unsigned long long at;
+	long pid;
+	int on, wish, n;
+	FILE *f;
+
+	if (g_found) return;
+	g_found = true;
+	if (!(f = fopen(job_file(), "re"))) return;
+	n = fscanf(f, "%ld %llu %d %d", &pid, &at, &on, &wish);
+	fclose(f);
+	if (n != 4 || !spawn_alive(pid) || started(pid) != at) {
+		unlink(job_file());
+		/* It ended with no launcher there to begin what was to come after it */
+		if (n == 4 && !wish != !on) begin(wish != 0);
+		return;
+	}
+	g_own.pid = pid;
+	g_own.on = on != 0;
+	g_own.wish = wish != 0;
+	g_own.job = true;
+	fprintf(stderr, "wifi: a hotspot's end from before this start still at work\n");
+}
+
 static void own_tend(void)
 {
+	job_find();
 	if (!g_own.pid || spawn_alive(g_own.pid)) return;
 	g_own.pid = 0;
 	g_own.had = true;
+	if (g_own.job) unlink(job_file());
 	if (g_own.wish != g_own.on) begin(g_own.wish);
+}
+
+long wifi_turn_pid(void)
+{
+	own_tend();
+	return g_own.pid;
+}
+
+bool wifi_turn_job(char *const argv[], bool on)
+{
+	const long pid = spawn_detached(argv, NULL, NULL);
+
+	if (pid <= 0) return false;
+	g_own.pid = pid;
+	g_own.on = g_own.wish = on;
+	g_own.job = true;
+	g_own.had = false;
+	g_found = true;
+	job_write();
+	return true;
+}
+
+void wifi_turn_wait(void)
+{
+	const struct timespec t = { 0, 20 * 1000000L };
+
+	while (wifi_turn_pid()) nanosleep(&t, NULL);
+}
+
+const char *wifi_script(void) { return g_script; }
+const char *wifi_cli(void) { return g_cli; }
+const char *wifi_sock(void) { return g_sock; }
+
+bool wifi_running(void) { return answering(); }
+
+bool wifi_to_be_on(void)
+{
+	const wifi_turn_state s = wifi_turn_now(NULL);
+
+	return s == WIFI_TURN_UP || s == WIFI_TURN_ON || (s == WIFI_TURN_FAILED && answering());
 }
 
 wifi_turn_state wifi_turn_now(str_id *why)
@@ -85,7 +201,8 @@ wifi_turn_state wifi_turn_now(str_id *why)
 	bool held, on;
 
 	own_tend();
-	if (g_own.pid) return g_own.wish ? WIFI_TURN_UP : WIFI_TURN_DOWN;
+	/* A hotspot's end with no Wi-Fi to give back: off, as it was */
+	if (g_own.pid) return g_own.wish ? WIFI_TURN_UP : g_own.job && !g_own.on ? WIFI_TURN_OFF : WIFI_TURN_DOWN;
 	held = script_word(word, sizeof word);
 	/* Its end written and the lock still held: a moment, and a stop's */
 	if (held && (!strcmp(word, "stop") || !strcmp(word, "down") || !strcmp(word, "kept"))) return WIFI_TURN_DOWN;
@@ -128,7 +245,9 @@ void wifi_turn(bool on)
 	const wifi_turn_state now = wifi_turn_now(NULL);
 
 	if (g_own.pid) {
+		if (g_own.wish == on) return;
 		g_own.wish = on;
+		if (g_own.job) job_write();
 		return;
 	}
 	/* A radio that is on keeps its network; one that another turns off is
@@ -179,6 +298,7 @@ void wifi_now_paths(const char *script, const char *lock, const char *sock, cons
 	if (sock)    g_sock = sock;
 	if (wpa_cli) g_cli = wpa_cli;
 	memset(&g_own, 0, sizeof g_own);
+	g_found = false;
 	memset(&g_last, 0, sizeof g_last);
 	g_due = g_away = true;
 	if (g_step != REST) { spawn_read_stop(&g_ask); g_step = GIVEN_UP; }
@@ -285,17 +405,23 @@ const wifi_held *wifi_look_since(unsigned asked)
 	return g_last.count && (int)(g_last_at - asked) >= 0 ? &g_last : NULL;
 }
 
-bool wifi_coming(unsigned asked, bool other, bool (*rejoining)(void), bool *known)
+bool wifi_coming(unsigned asked, bool other, int (*rejoining)(void), bool *known)
 {
 	const wifi_held *w = wifi_look_since(asked);
+	int back;
 
 	*known = w != NULL;
 	if (!w || w->state == WIFI_CONNECTED) return false;
 	if (w->state == WIFI_CONNECTING) return true;
 	if (other) return false;
+	/* No supplicant yet, and on its way */
+	if (w->state == WIFI_OFF && wifi_turn_now(NULL) == WIFI_TURN_UP) return true;
 	/* wifi_rejoining hears how it is as it asks (wifi_heard): back since the
 	 * look, with no address yet, is a join on its way */
-	return rejoining() || w->state == WIFI_CONNECTING;
+	back = rejoining();
+	if (w->state == WIFI_CONNECTING) return true;
+	*known = back >= 0;
+	return back > 0;
 }
 
 bool wifi_join_waits(unsigned *since, bool joining, unsigned now_ms)

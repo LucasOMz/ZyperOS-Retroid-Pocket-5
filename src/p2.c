@@ -510,6 +510,9 @@ static bool net_tick(unsigned now_ms)
 		if (now_ms - g.net_at < JOIN_LOOK_MS) return false;
 		g.net_at = now_ms;
 		if (g_ops->net_addr(ip, sizeof ip)) return net_on(ip, true);
+		/* The join's time is the join's: from the supplicant's start, not
+		 * from the hotspot's end before it */
+		if (g_ops->net_turning()) g.join_at = now_ms;
 		if (now_ms - g.join_at >= JOIN_MS) fail_now("the network did not come back", true);
 		return false;
 	}

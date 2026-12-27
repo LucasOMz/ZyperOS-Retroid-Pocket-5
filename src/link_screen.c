@@ -17,6 +17,7 @@
 #include "linkpanel.h"
 #include "panel.h"
 #include "uisound.h"
+#include "wdog.h"
 #include "wifi.h"
 #include "db.h"
 #include "usbpeer.h"
@@ -1042,16 +1043,39 @@ static void lop_hs_stop(void) { hotspot_stop(); }
  * supplicant up, and the end of the link puts it back down if it was */
 static bool g_radio_known, g_radio_was_off;
 
-static bool lop_scan_start(void)
+/* A scan asked for while a hotspot's end or a press on the switch is at work:
+ * it needs the radio as that leaves it, and the picture goes on meanwhile */
+static bool g_scan_owed;
+static bool g_radio_raised;      /* a scan has brought Wi-Fi up: with none yet, nothing to put down */
+
+static bool scan_begin(void)
 {
-	if (desk_wifi()) return true;
-	if (!g_radio_known) {
-		g_radio_was_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
-		g_radio_known = true;
-	}
+	g_radio_raised = true;
 	return wifi_up() && wifi_scan_start();
 }
-static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
+
+static bool lop_scan_start(void)
+{
+	g_scan_owed = false;
+	if (desk_wifi()) return true;
+	if (!g_radio_known) {
+		g_radio_was_off = !wifi_to_be_on();
+		g_radio_known = true;
+	}
+	g_scan_owed = wifi_turn_pid() != 0;
+	return g_scan_owed || scan_begin();
+}
+
+static int lop_scan_poll(void)
+{
+	if (desk_wifi()) return 1;
+	if (g_scan_owed) {
+		if (wifi_turn_pid()) return 0;
+		g_scan_owed = false;
+		return scan_begin() ? 0 : LINK_SCAN_REFUSED;
+	}
+	return wifi_scan_poll();
+}
 
 static int lop_scan_take(link_heard *out, int max)
 {
@@ -1092,24 +1116,22 @@ static bool lop_join_start(const char *ssid, const char *bssid, const char *pass
 	return wifi_join_temp(ssid, bssid, pass);
 }
 
-/* The supplicant asked at most twice a second: each ask is a fork of
- * wpa_cli out of the launcher */
 static int lop_join_poll(char *addr, unsigned n)
 {
-	static unsigned at;
-	unsigned now = plat_now_ms();
-
 	if (desk_wifi()) return 0;
-	if (at && now - at < 500u) return 0;
-	at = now ? now : 1;
 	return wifi_join_temp_poll(addr, (int)n);
 }
 
 static void lop_join_end(void)
 {
 	if (!desk_wifi()) wifi_join_temp_end();
-	if (g_radio_known && g_radio_was_off) wifi_down();
-	g_radio_known = g_radio_was_off = false;
+	if (g_radio_raised && g_radio_was_off) {
+		/* It waits for a turn under way too, with no end of its own (wdog.h) */
+		wdog_hold("Wi-Fi");
+		wifi_down();
+		wdog_release();
+	}
+	g_radio_known = g_radio_was_off = g_radio_raised = g_scan_owed = false;
 }
 static unsigned lop_now(void) { return plat_now_ms(); }
 
