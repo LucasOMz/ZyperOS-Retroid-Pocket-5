@@ -8209,9 +8209,10 @@ ahead are asked for again when the grid is back. The row keeps eight.
 
 *(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
 handheld joins the private network the player already has, so their computer,
-phone and server reach it from any Wi-Fi, and it reaches them. NordVPN's
-Meshnet is the first service; each is one line of `src/meshsvc.c`, and an
-image without a service's program shows nothing of it. The engine is
+phone and server reach it from any Wi-Fi. It is
+Tailscale or NordVPN's Meshnet, one at a time; each is one line of
+`src/meshsvc.c`, and an image without a service's program shows nothing of
+it. The engine is
 `src/meshd.c`, the pages `src/mesh_screen.c`, the pictures
 `src/meshart.c`.
 
@@ -8226,9 +8227,18 @@ of a page stands between two edges, the left one Zyper's own and the right one
 as far in: the code, the picture and the tiles begin where he does. Only a
 sentence under a picture, and the keys, are in the middle.
 
+- **Private Network**, signed out, "Which app do you use?": a tile for
+  each service, as the devices' own, its picture, its name and who makes it,
+  and over the keys a sentence on what it is for. B on the next page comes
+  back here. An image with one service has no such page.
+- **What You Need**, on Y there, for a player with neither service: the
+  sign-in page's form, with a code that opens the guide's section and the
+  three steps before a sign-in. It names both services in the tiles' order,
+  recommends none, and says that each has its own prices.
 - **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
   this handheld, a phone and a server in pixels with the two ways between
-  them moving, and whose account it uses. A signs in. After the service
+  them moving, and that the account is the one the other devices use: a second
+  account is an empty network, with no error. A signs in. After the service
   refused a token, or the player took this handheld off the network on
   another device, the line under the picture says so, in **warning**.
 - **Connect to Wi-Fi First**, the same picture with the ways still and
@@ -8243,24 +8253,50 @@ sentence under a picture, and the keys, are in the middle.
   without the key is taken. A token the service refused brings this page back, that in
   **warning** in the place of "Waiting for your phone", and the phone's page
   takes another. Zyper does not smile while a page says what went wrong.
-- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
-  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
-  Network**, with its name there, and that another device may list it only
-  after its own app is opened.
+- **Sign In to Tailscale** is the same page with the code of Tailscale's own
+  sign-in, so the phone can be on any network and nothing secret passes
+  through ZyperOS: scan, sign in there and choose Connect, and the screen goes
+  on. Its tile stands empty for the seconds before the code comes, the line
+  under the heading then "Getting the code". Under it the link as typed on a
+  computer, in **support** where it is wider than the page, and left out where
+  nobody would type it. Y opens **Other Ways to Sign In**, two tiles: an Auth
+  Key typed here (a key in pixels), and an Own Server (Headscale), whose
+  address is typed and whose own page the code then opens; with nothing typed
+  it is Tailscale's again. A sentence that names who answered names that
+  server by its address.
+- **Connecting**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **This Handheld Is
+  Connected**, with the name the other devices see, and that they reach it from
+  anywhere with the service's app on. It names no use as the next step: a
+  private network has many, and File Transfer's own page says its second
+  address. "Network" is the Wi-Fi to most people, so no text here says the
+  handheld is on one.
 - **Meshnet**, the network's devices as tiles, this one first: its picture by
   the system it runs (a phone, a laptop, a server), its name, and Online,
   when it was last connected here, or Not seen. One away is drawn at 40%.
   The **accent** glides from tile to tile in quick; the address of the one in
   focus is under them, with its place among them when they are more than the
-  page shows. A and X open its details (11.4), and this handheld's have
-  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
-- The service is asked only for what the player does: a sign-in, a sign-out,
+  page shows. X, which the foot names, and A open its details (11.4), and
+  this handheld's have its Account, where the service says whose network it
+  is, Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+  With no answer from the service, a Wi-Fi without internet, the line over
+  the keys says so in **warning**: "Connecting" alone is only the first
+  seconds.
+- Nord is asked only for what the player does: a sign-in, a sign-out,
   this page opened, the network turned on. Nothing asks on a clock, at a start
   or at another Wi-Fi; the last list and the key are all the network needs. A
-  sign-in with no answer is tried four times more, over 15 minutes.
+  sign-in with no answer is tried four times more, over 15 minutes. Tailscale's
+  library keeps one connection to its server open while the network is on, and
+  cannot do without it.
 - Once the token has ended, the devices known by then still connect: the page
   says to sign in again to see new ones, and Sign In is a row of this
   handheld's details, in Turn Off's place.
+- Tailscale ends a sign-in after 180 days at most, and then nothing connects:
+  **Sign In Again**, the picture with the ways still, who ended it and why. A
+  signs in; X is Details, with Sign Out. A new sign-in that is stopped leaves this
+  page as it was.
+- Where the network's owner has to let a new device in, the wait says so in
+  **warning**, and so does the devices' page: the sign-in is done, and B leaves.
 - **Could Not Connect** says why, with Try Again; X is Details, with Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
@@ -8269,7 +8305,7 @@ on the line under the tiles. The words under a name are **support**. Fewer
 devices than the page has room for stand in its middle, over their line. A
 sentence wider than the page takes two lines.
 
-**The phone's page** (`res/web/mesh.html`, served by src/hare.c only while the
+**The phone's page** for Meshnet (`res/web/mesh.html`, served by src/hare.c only while the
 code is on the screen, and then nothing of the card with it) is File
 Transfer's (11.15) to the part: its tokens, its PIN screen with Zyper's
 manners, and a **panel** with the update's three numbered steps (Nord's own
@@ -8279,7 +8315,8 @@ Join. What is no token, or one Nord refuses, is said under it in **warning**
 while Zyper cocks his head; once the handheld has joined the page says so and
 he hops. A page whose address was typed has no key, and says over the field
 that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
-ten minutes for the player to make one (11.38).
+ten minutes for the player to make one (11.38). It waits as long from the moment
+Tailscale's code comes.
 
 **Never in a game.** The program is stopped before a game starts and goes on
 after it, as it waits on a low battery, a hot handheld and no network. A
@@ -8287,12 +8324,13 @@ Wi-Fi whose own addresses are the private network's own ends it: it would
 take the way to the router.
 
 **What it opens.** Only what the player opened is reached through it: File
-Transfer while its page is up (its way in, 11.35, then has "From away" and
-this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
-Nothing is sent through it that was not going to one of its devices, so a
+Transfer while its page is up (its way in, 11.35, then has "From another
+Wi-Fi" and this handheld's address there in the place of zyperos.local), and
+SSH when it is on. Sync needs none of it: its paired devices find each other
+from any Wi-Fi. Nothing is sent through it that was not going to one of its devices, so a
 download, an achievement and the clock go out as before.
 
-**Never said.** No token, name or address of the network goes into a log, and
+**Never said.** No token, link, account, name or address of the network goes into a log, and
 a log pack masks them (`src/logpack.h`).
 
 **Checks.** `make check-mesh-page` (the phone's page in Chrome, in every

@@ -791,9 +791,9 @@ def sync(h):
     return no(h.img.why_off("BR2_PACKAGE_SYNCTHING", "Syncthing"))
 
 
-def private_network(h):
-    if "meshnet" not in h.img.parts:
-        return no(h.img.why_off("BR2_PACKAGE_ZYPER_MESHNET", "the Meshnet program"))
+def private_network(h, part, program):
+    if part not in h.img.parts:
+        return no(h.img.why_off(f"BR2_PACKAGE_ZYPER_{part.upper()}", program))
     if not h.img.kernel_on("TUN"):
         return no("its kernel leaves out the tunnel that the program needs (`CONFIG_TUN`)")
     return yes()
@@ -1548,9 +1548,15 @@ ROWS = [
     row("Connections", "Private Network with Meshnet",
         "Yes where its image carries the Meshnet program (the \"has\" line's `meshnet`) and its kernel has the "
         "tunnel it needs (`CONFIG_TUN`)",
-        private_network, ["part:meshnet", "pkg:ZYPER_MESHNET"],
+        lambda h: private_network(h, "meshnet", "the Meshnet program"), ["part:meshnet", "pkg:ZYPER_MESHNET"],
         add="`BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
         check="`make check-mesh`, `make check-mesh-page`", since="1.1.3"),
+    row("Connections", "Private Network with Tailscale",
+        "Yes where its image carries the Tailscale program (the \"has\" line's `tailscale`) and its kernel has the "
+        "tunnel it needs (`CONFIG_TUN`)",
+        lambda h: private_network(h, "tailscale", "the Tailscale program"), ["part:tailscale", "pkg:ZYPER_TAILSCALE"],
+        add="`BR2_PACKAGE_ZYPER_TAILSCALE=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
+        check="`make check-mesh`, `make check-mesh-walk`", since="1.1.3"),
     row("Connections", "USB Wi-Fi adapter turned off with the handheld",
         "Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns the adapter off at "
         "power-off (the rtw88 patch among its kernel's patches)",
@@ -2573,6 +2579,7 @@ SITE = {
     "PICO-8 Shader and Border": ("Shader and Border for your own PICO-8", False),
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,
+    "Private Network with Tailscale": None,
     "System Update": ("System Update", False),
     "GPIO page": None,
     "The USB port's 5 V": None,

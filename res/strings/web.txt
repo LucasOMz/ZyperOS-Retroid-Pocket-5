@@ -3180,17 +3180,17 @@ vi = Đăng nhập Meshnet
 ko = Meshnet 로그인
 
 [web.mesh.lead]
-note = Under it: where the token pasted here goes, and no other place. Nord is a name.
-en = Your token goes to your handheld and to Nord, and nowhere else.
-zh-Hans = 你的令牌只会发送到你的掌机和 Nord，不会发送到其他地方。
-es = Tu token va a tu consola y a Nord, y a ningún otro lugar.
-pt-BR = O seu token vai para o seu console e para a Nord, e para mais nenhum lugar.
-fr = Votre jeton va à votre console et à Nord, et nulle part ailleurs.
-de = Dein Token geht an deine Konsole und an Nord, sonst nirgendwohin.
-ja = トークンは本体と Nord にだけ送られます。
-it = Il tuo token va alla tua console e a Nord, e da nessun'altra parte.
-vi = Token của bạn chỉ được gửi tới máy chơi game của bạn và Nord.
-ko = 토큰은 내 기기와 Nord에만 전송됩니다.
+note = Under it: what the token pasted here is and does, where it goes, and no other place. Nord is a name.
+en = A token is a long code that lets this handheld use your Nord account. It goes to your handheld and to Nord, and nowhere else.
+zh-Hans = 令牌是一串长代码，让这台掌机可以使用你的 Nord 账户。它只会发送到你的掌机和 Nord，不会发送到其他地方。
+es = Un token es un código largo que permite a esta consola usar tu cuenta de Nord. Va a tu consola y a Nord, y a ningún otro lugar.
+pt-BR = Um token é um código longo que permite a este console usar a sua conta Nord. Ele vai para o console e para a Nord, e para mais nenhum lugar.
+fr = Un jeton est un long code qui permet à cette console d'utiliser votre compte Nord. Il va à votre console et à Nord, et nulle part ailleurs.
+de = Ein Token ist ein langer Code, mit dem diese Konsole dein Nord-Konto nutzen darf. Er geht an deine Konsole und an Nord, sonst nirgendwohin.
+ja = トークンは、この本体があなたの Nord アカウントを使えるようにする長いコードです。本体と Nord にだけ送られ、ほかには送られません。
+it = Un token è un lungo codice che permette a questa console di usare il tuo account Nord. Va alla tua console e a Nord, e da nessun'altra parte.
+vi = Token là một mã dài cho phép máy này dùng tài khoản Nord của bạn. Nó chỉ được gửi tới máy của bạn và Nord, không tới nơi nào khác.
+ko = 토큰은 이 기기가 내 Nord 계정을 쓸 수 있게 해 주는 긴 코드예요. 내 기기와 Nord에만 전송되고, 다른 곳에는 보내지 않아요.
 
 [web.mesh.step_open]
 note = The first of three steps: Nord's own website, in a new tab. A link to it follows.
@@ -3232,17 +3232,17 @@ vi = Chọn NordVPN, rồi "Get access token".
 ko = NordVPN을 선택한 다음 "Get access token"을 선택하세요.
 
 [web.mesh.step_copy]
-note = The third step: Nord's website asks how long the token is good for.
-en = Make a token, for 30 days or with no end, and copy it.
-zh-Hans = 生成令牌（30 天有效或永不过期），然后复制。
-es = Crea un token, de 30 días o sin vencimiento, y cópialo.
-pt-BR = Crie um token, de 30 dias ou sem fim, e copie.
-fr = Créez un jeton, de 30 jours ou sans fin, et copiez-le.
-de = Erstelle einen Token, für 30 Tage oder ohne Ende, und kopiere ihn.
-ja = 30 日間または無期限のトークンを作り、コピーします。
-it = Crea un token, di 30 giorni o senza scadenza, e copialo.
-vi = Tạo token, 30 ngày hoặc không hết hạn, rồi sao chép.
-ko = 30일 또는 무기한 토큰을 만들고 복사하세요.
+note = The third step: Nord's website asks how long the token is good for, 30 days or no end; what each choice means.
+en = Make a token and copy it. With no end, you do this only once. For 30 days, a lost one stops by itself.
+zh-Hans = 生成令牌并复制。选永不过期，只需做这一次。选 30 天，即使令牌丢失，到期也会自动失效。
+es = Crea un token y cópialo. Sin vencimiento, haces esto una sola vez. De 30 días, si se pierde, deja de funcionar solo.
+pt-BR = Crie um token e copie. Sem fim, você só faz isso uma vez. Com 30 dias, um token perdido para de funcionar sozinho.
+fr = Créez un jeton et copiez-le. Sans fin, vous ne le faites qu'une fois. De 30 jours, un jeton perdu cesse de fonctionner tout seul.
+de = Erstelle einen Token und kopiere ihn. Ohne Ende machst du das nur einmal. Bei 30 Tagen wird ein verlorener Token von selbst ungültig.
+ja = トークンを作ってコピーします。無期限なら、この操作は一度だけで済みます。30 日間なら、なくしても期限が来れば自動で無効になります。
+it = Crea un token e copialo. Senza scadenza, lo fai una volta sola. Di 30 giorni, un token perso smette di funzionare da solo.
+vi = Tạo token rồi sao chép. Chọn không hết hạn thì bạn chỉ phải làm một lần. Chọn 30 ngày thì token lỡ bị mất sẽ tự hết hiệu lực.
+ko = 토큰을 만들고 복사하세요. 무기한으로 하면 한 번만 하면 돼요. 30일로 하면 토큰을 잃어버려도 기간이 지나면 저절로 만료돼요.
 
 [web.mesh.paste]
 note = In the empty field: the token goes here.

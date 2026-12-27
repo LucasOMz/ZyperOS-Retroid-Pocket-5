@@ -1050,6 +1050,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Link Cable over one USB-C cable.** Add the profile's `link_cable`; `usbrole` in its image, and its board's `etc/default/usbrole`. Check: `make check-link`, `make check-usbrole`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
 - **Sync.** Add `BR2_PACKAGE_SYNCTHING=y` in its image's defconfig. Check: `make check-sync`. Say it in [the guide](guide.md#sync).
 - **Private Network with Meshnet.** Add `BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel. Check: `make check-mesh`, `make check-mesh-page`.
+- **Private Network with Tailscale.** Add `BR2_PACKAGE_ZYPER_TAILSCALE=y` in its image's defconfig, and `CONFIG_TUN` in its kernel. Check: `make check-mesh`, `make check-mesh-walk`.
 - **USB Wi-Fi adapter turned off with the handheld.** Add the kernel's patch, where its Wi-Fi is a USB adapter.
 - **Flash Drive.** Add `usbdrive` in its image, with its board's facts where its port is a host by default (`USBDRIVE_FACTS`), and `HAS_USBDRIVE=1` in `sd/<id>/device.sh`. Check: `make check-usbdrive`, `make check-usbhold`. Say it in [the guide](guide.md#plugging-into-a-computer).
 - **A phone's internet over USB.** Add `CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its platform layer (`src/device/usbhost.c`). Check: `make check-usbrole`. Say it in [the guide](guide.md#plugging-something-in).

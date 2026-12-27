@@ -2609,30 +2609,59 @@ its saves and states stay, here and on your other devices.
 
 ## Private Network
 
-Private Network puts the handheld on the network your own devices already
-share, so your computer, phone and home server reach it from any Wi-Fi. It
-works with NordVPN's **Meshnet**, which runs on your own Nord account; ZyperOS
-adds no server and no account of its own. It is off until you sign in, in
-**MENU > Connections > Private Network**.
+With Private Network, your handheld and your other devices can reach each other
+from any Wi-Fi, not only the one at home. For example, a computer at work can
+open File Transfer and send a game to it. On the same Wi-Fi you do not need it.
 
-**Signing in.** Have the handheld and your phone on the same Wi-Fi.
+It works with **Tailscale** and with NordVPN's **Meshnet**, one at a time. Both
+are apps that join your own phone, computer and handheld in a private group
+over the internet. Nobody else is in it unless you invite them. You use your
+own account; ZyperOS adds no server and no account of its own, is not part of
+either app, and gets nothing from them.
+
+It is off until you sign in, in **MENU > Connections > Private Network**, where
+you first choose the app you use. To change from one to the other, sign out
+first.
+
+If you use neither, first make an account with one of them and sign in to its
+app on your computer or phone. In NordVPN, turn Meshnet on too. **Y** on that
+first page shows these steps, with a code for this page.
+
+**Signing in to Tailscale.** Your phone can be on any network.
+
+1. Press **A**, and scan the code with your phone.
+2. Sign in on Tailscale's page, and choose **Connect**.
+3. The handheld says **This Handheld Is Connected**, and the name your other
+   devices see.
+
+On a computer, open the address under the code instead. **Y** has two more
+ways, which most people never need. **Auth Key** is a key from Tailscale's
+settings, typed on the handheld: good for a handheld you set up for somebody
+else. **Own Server** is for people who run Headscale: type its address, and the
+code opens that server's page. With `http://` in front, the handheld cannot
+tell your server from another one that answers in its place, so use that only
+on a Wi-Fi you trust.
+
+A sign-in to Tailscale ends after 180 days at most. Then nothing connects, and
+the row says `Sign in again`. To keep it, open the handheld's menu on
+Tailscale's **Machines** page and choose **Disable key expiry**.
+
+**Signing in to Meshnet.** Have the handheld and your phone on the same Wi-Fi.
 
 1. Press **A**, and scan the code with your phone.
 2. On the page that opens, follow its steps to make an access token in your
    Nord account, paste it and press **Join**.
-3. The handheld says **Your Handheld Is on Your Network**, and the name it
-   has there. If another device does not list it yet, open Meshnet on that
+3. The handheld says **This Handheld Is Connected**, and the name your other
+   devices see. If another device does not list it yet, open Meshnet on that
    device.
 
-**The list of devices** comes from Nord when you open the page or turn the
-network on, and at no other time. So open the page once after you add a device
-to your Meshnet, or take one off it: until then the handheld goes by the list
-it has.
+**Added a device to Meshnet,** or took one off it? Open the Private Network
+page once, so the handheld sees it. With Tailscale it sees it by itself.
 
-On a computer, open the address under the code and type the PIN; that page is
-not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
-the handheld instead. A token can last 30 days or have no end. When one ends,
-the devices it already knows still connect, and the row says
+For Meshnet on a computer, open the address under the code and type the PIN;
+that page is not encrypted, so use it only on a Wi-Fi you trust. **Y** types
+the token on the handheld instead. A token can last 30 days or have no end.
+When one ends, the devices it already knows still connect, and the row says
 `Sign in again`.
 
 **The mark in the top bar,** three joined dots left of the Wi-Fi's, shows it
@@ -2640,30 +2669,33 @@ is connected. It is faint while it connects or waits, and red when it could
 not connect or needs you to sign in again; the row in MENU says which.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
-SSH while it is on, and the devices you paired in Sync. File
-Transfer then shows two addresses: the one for this Wi-Fi, and **With Private
-Network**, which your other devices open from anywhere.
-Downloads and everything else use your Wi-Fi as before. It is no VPN for the
-handheld's other traffic.
+and SSH, for developers, while it is on. File Transfer then shows two
+addresses: the one for this Wi-Fi, and **From another Wi-Fi**. Open that one on
+your computer or phone, with Tailscale or Meshnet on there. Sync does not need
+Private Network: paired devices find each other from any Wi-Fi without it. It
+does not hide or change the handheld's other internet use.
 
 **In a game it stops**, and goes on when you leave the game, so it costs no
 speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
 
-**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **This Wi-Fi and your private network use the same addresses. Use another Wi-Fi.**
+**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **Private Network cannot work on this Wi-Fi. Use another one.**
 
-**Turning it off.** Press **A** on this handheld, the first in the row. **Turn
-Off** keeps the sign-in. **Sign Out** takes the token off the card and the
-handheld off your Nord account. Signed
-out with no network, or after the token ended, the handheld stays listed
-there: remove it in the Meshnet page of any of your other devices.
+**Turning it off.** Press **X** on this handheld, the first in the row: its
+details name the account, where the service says it. **Turn Off** keeps the
+sign-in. **Sign Out** takes the token or the key off the card
+and the handheld off your network. Signed out with no network, after the
+sign-in ended, or just before the power goes, the handheld can stay listed
+there: remove it in the Meshnet page of any of your other devices, or on
+Tailscale's **Machines** page.
 
 **Who can read it.** The card has no lock, so anybody who holds it can read the
 token and the handheld's key, as they can your Wi-Fi's password. If you lose
 the card, sign in to your Nord account on the web, open **NordVPN** and revoke
-the token there, and remove the handheld from Meshnet.
+the token there, and remove the handheld from Meshnet. With Tailscale, remove
+the handheld on its **Machines** page.
 
-ZyperOS is not made, checked or supported by Nord Security.
+ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
 
 ## Audio
 

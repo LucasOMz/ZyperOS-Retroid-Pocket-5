@@ -156,6 +156,15 @@
    "how": []
   },
   {
+   "id": "private-network-with-tailscale",
+   "group": "Connections",
+   "name": "Private Network with Tailscale",
+   "rule": "Yes where its image carries the Tailscale program (the \"has\" line's `tailscale`) and its kernel has the tunnel it needs (`CONFIG_TUN`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has signed in on a Brick yet","links": ["board/246"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has signed in on a Smart Pro yet","links": ["board/246"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has signed in on an R36S yet","links": ["board/246"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has signed in on an RG35XX SP yet","links": ["board/246"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has signed in on a G350 yet","links": ["board/246"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has signed in on a Smart Pro S yet","links": ["board/246"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has signed in on an R36S Plus yet","links": ["board/246"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has signed in on an R36H yet","links": ["board/246"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has signed in on an RGB20S yet","links": ["board/246"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has signed in on a Brick Pro yet","links": ["board/246"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has signed in on an R36H Pro Max yet","links": ["board/246"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has signed in on an R36 Ultra X yet","links": ["board/246"]}],
+   "how": []
+  },
+  {
    "id": "usb-wi-fi-adapter-turned-off-with-the-handheld",
    "group": "Connections",
    "name": "USB Wi-Fi adapter turned off with the handheld",
@@ -628,15 +637,6 @@
    "rule": "The Vulkan driver its image carries: one of Mesa's (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`), or a maker's driver that installs its library and its loader file",
    "cells": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "works","text": "PanVK, Mesa's"},{"on": ["brick","smartpro","brickpro"],"state": "unbuilt","why": "the maker's driver as ZyperOS carries it has no Vulkan part"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "its graphics driver is built with no Vulkan part yet","links": ["board/95"]},{"on": ["smartpros"],"state": "unbuilt","why": "ZyperOS sets up no Vulkan for its maker's driver yet"}],
    "how": [{"on": ["pixel2","r36s","g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"text": "`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`, as its image's options give it"},{"on": ["brick","smartpro","brickpro"],"text": "its driver's package (`package/pvr-ge8300`) installs no Vulkan library and no loader file"},{"on": ["rg35xxsp"],"text": "plastron's Mesa is built with no Vulkan driver for its image (`-Dvulkan-drivers=` in `package/mesa3d-px2/mesa3d-px2.mk`)"},{"on": ["smartpros"],"text": "its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed; its driver's package (`package/mali-g57`) installs no Vulkan library and no loader file"}]
-  },
-  {
-   "id": "private-network-with-tailscale",
-   "group": "Coming in 1.1.3",
-   "name": "Private Network with Tailscale",
-   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/mesh-tailscale","board/246"]}],
-   "how": []
   },
   {
    "id": "an-iphones-internet-over-usb",
