@@ -210,9 +210,9 @@ static void video_stop(viewer *v)
 }
 
 /* It moves, and is to stand still. One of the server's that is not open yet
- * has nothing to hold: it is off again. Any other
- * is told once, as soon as it has answered what it was asked before, and
- * nothing else is asked of it until it stands still. */
+ * has nothing to hold: it is off again. Any other is told once, as soon as
+ * it has answered what it was asked before, and nothing else is asked of it
+ * until it stands still. */
 static void video_hold(viewer *v)
 {
 	if (!v->far) mp4c_toggle();
@@ -461,7 +461,9 @@ static void draw_bars(viewer *v)
 	album_state *st = v->st;
 	SDL_Renderer *r = st->a->r;
 	TTF_Font *title = ui_face_at(32, true), *meta = page_font(PAGE_META);
-	const alb_item *it = album_at(st, v->i);
+	/* Its own: the strip asks for more of the server's than are kept at once
+	 * (album_imm_item) */
+	const alb_item one = *album_at(st, v->i), *it = &one;
 	int W = ZYPEROS_SCREEN_W, H = ZYPEROS_SCREEN_H, band = H - DS_ALBUM_BAND_H, nf = 0, nw, fw, cw, x;
 	const int in = DS_ALBUM_BAR_IN;
 	SDL_Color plate = ui_col(theme()->surface, 237);
@@ -1123,6 +1125,7 @@ void album_view_shot(album_state *st, const char *name)
 		/* The server's, which is slow, or gives no answer */
 		if (!strncmp(name, "viewer-video-wait", 17)) {
 			v.wait_at = anim_now() - WAIT_SHOW_MS;
+			v.video = v.held = true;
 			v.away_shot = !strcmp(name, "viewer-video-waits-away");
 		}
 		/* Twice in, moved toward its corner */
