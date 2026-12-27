@@ -62,6 +62,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "Renomear pasta",
   "rename.file": "Renomear arquivo",
   "ops.renamed": "Renomeado",
+  "ops.rename_dropped": "O console estava ocupado. Nada foi renomeado.",
+  "ops.rename_unknown": "Ainda sem resposta. Confira o nome na lista.",
   "del.head": "Excluir %s?",
   "del.undone": "Isso não pode ser desfeito.",
   "del.files": ["%d arquivo", "%d arquivos"],

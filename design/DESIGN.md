@@ -7158,6 +7158,16 @@ renames. The details page stays open on the game, under its new name.
   from. The title is emptied, so the shelf shows the new name, and a scrape
   can name it again. A file another game builds too (a `.gb` and a `.gbc`
   of one name share a save) is copied, and that game keeps its own.
+- **With Sync on**, what it shares stays under the old name too, for the
+  other devices' game of that name: saves, states and cheats, which cheats
+  are on, the Core choice and the favorite. A row that only moved would be
+  sent as taken away. A row left
+  so is marked (`stayed.<its key>`, on this device alone): one taken off
+  under the new name stays off after a rename back, and one that came from
+  another device is not taken away. A row's mark goes with the row, whoever
+  takes it off (`db_del`), and goes when another device changes the row: what
+  is under that name then is another's.
+  A group that is off moves as without Sync.
 - **In a folder of games** (11.39) the folder stays where it is: only the
   game's own part takes the name, its file or its disc folder, and what its
   format keeps beside it is looked for in that folder. Its saves, states and

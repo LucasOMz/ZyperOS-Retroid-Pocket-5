@@ -162,8 +162,8 @@ const onCard2 = (path) => !!path && !!(rootOf(path) || {}).card2;
 
 /* Every non-200 is an error with the server's own words in it. The routes
  * answer in plain text precisely so this can show them without a schema. */
-async function api(method, path, body) {
-	const r = await fetch(path, { method, body, credentials: 'same-origin' });
+async function api(method, path, body, signal) {
+	const r = await fetch(path, { method, body, signal, credentials: 'same-origin' });
 	if (r.status === 401) { showGate(endedWords()); throw new Error('unauthorized'); }
 	if (!r.ok) throw Object.assign(new Error((await r.text()).split('\n')[1] || r.statusText),
 	                               { status: r.status });
@@ -1486,10 +1486,47 @@ async function rename(e) {
 	const to = await ask({ title: e.dir ? t('rename.folder') : t('rename.file'), field: e.name, yes: t('act.rename') });
 	if (!to || to === e.name) return;
 	try {
-		await api('POST', '/api/rename?p=' + enc(e.path) + '&to=' + enc(to));
-		toast(t('ops.renamed'));
-		await go(cwd, 'none');
-	} catch (err) { toast(err.message, true); }
+		const r = await within(4000, s => api('POST', '/api/rename?p=' + enc(e.path) + '&to=' + enc(to), undefined, s));
+		if (r.status === 202) await renameAsked(await r.text());
+		else toast(t('ops.renamed'));
+	} catch (err) {
+		/* no status: no answer, and the list says what is there */
+		toast(err.status ? err.message : t('ops.rename_unknown'), true);
+		if (err.status) return;
+	}
+	await go(cwd, 'none');
+}
+
+/* `ask` given up on after `ms`: a handheld on another screen answers nothing
+ * until it comes back to the page */
+async function within(ms, ask) {
+	const stop = new AbortController();
+	const timer = setTimeout(() => stop.abort(), ms);
+	try { return await ask(stop.signal); }
+	finally { clearTimeout(timer); }
+}
+
+/* A game's rename is the handheld's to do (202 and a number): asked for by
+ * that number until it is over. "Nothing was renamed" only when the handheld
+ * says so; with no word from it the page does not know, and the list it reads
+ * again shows the name there is */
+async function renameAsked(n) {
+	const until = Date.now() + 20000;
+	while (Date.now() < until) {
+		await new Promise(done => setTimeout(done, 500));
+		let state, said;
+		try {
+			const r = await within(4000, s => api('GET', '/api/renamed?n=' + n, undefined, s));
+			[state, said] = (await r.text()).split('\n');
+		} catch (err) {
+			if (err.status) break;
+			continue;
+		}
+		if (state === 'asked' || state === 'working') continue;
+		if (state === 'done') return toast(said || t('ops.renamed'), !!said);
+		return toast(state === 'refused' ? said : t('ops.rename_dropped'), true);
+	}
+	toast(t('ops.rename_unknown'), true);
 }
 
 /* A file, or an empty folder, is asked about by name. A folder with anything
@@ -2081,7 +2118,8 @@ const pausedJob = () => queue.find((j) => j.state === 'paused');
 const backJob = () => queue.find((j) => j.state === 'sending' && j.back &&
 	performance.now() - j.back < RESUME.back);
 
-/* What the handheld has of the file: { have, done }; or an Error -
+/* What the handheld has of the file: { have, done, taken? }, `taken` the words
+ * it would refuse the file with, when the name has one; or an Error -
  * 'unauthorized' (it forgot this browser), 'old' (a handheld that cannot go
  * on with a file), one with a status for a refusal in its words, and any
  * other for no answer at all */
@@ -2133,6 +2171,7 @@ async function begin(job) {
 		return;
 	}
 	if (st.done) return finish(job);
+	if (st.taken) { job.taken = true; return fail(job, st.taken); }
 	send(job, st.have);
 }
 
@@ -2267,6 +2306,8 @@ async function askAgain(job) {
 		job.xhr = null;
 		x.abort();
 	}
+	/* The answer that did not arrive may have been this one */
+	if (st.taken) { job.taken = true; return fail(job, st.taken); }
 	job.back = performance.now();
 	send(job, st.have);
 }

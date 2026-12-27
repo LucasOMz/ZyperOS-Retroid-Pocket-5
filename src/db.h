@@ -62,7 +62,13 @@ bool db_has(db *d, const char *key);
 
 bool db_set_str(db *d, const char *key, const char *val);
 bool db_set_int(db *d, const char *key, int val);
+/* A row's mark (DB_LEFT_ROW) goes with it, in one step: a row of that name that
+ * comes later is another's */
 bool db_del(db *d, const char *key);
+/* Before a row's key: a rename on this device left that row there, for the
+ * others' game of that name (src/gamern.c). Of no group, so it is told to
+ * no other device */
+#define DB_LEFT_ROW "stayed."
 /* Every row this connection has written, deleted or changed since it
  * opened (sqlite3_total_changes): check-hover-sweep's proof that a list's
  * cursor wrote nothing. 0 for none. */
@@ -200,6 +206,8 @@ bool db_game_title_fill(db *d, const char *folder, const char *file, const char 
 /* A setting's key changed, its value kept, over any setting `to` was. True
  * when there was one. */
 bool db_key_move(db *d, const char *from, const char *to);
+/* The same with `from` left as it is: `to` has its value too */
+bool db_key_copy(db *d, const char *from, const char *to);
 /* Many writes as one transaction, for an import of a few thousand rows: one
  * commit where there would be one each. False when it could not begin, and
  * then each write commits on its own, as without it. */
@@ -212,6 +220,33 @@ bool db_commit(db *d);
  * be called, which would end that one. */
 bool db_begin_kept(db *d);
 bool db_commit_kept(db *d, bool ok);
+
+/* The launch paths `folder`'s rows name: details, the player's names and
+ * ScreenScraper's misses */
+void db_game_files(db *d, const char *folder, void (*fn)(const char *file, void *ctx), void *ctx);
+/* A game's row, the player's name for it and ScreenScraper's miss following
+ * its launch path to `to` in `to_folder` when it moved: the file keeps its
+ * name, so what is shown stays */
+void db_game_relocate(db *d, const char *folder, const char *from, const char *to_folder,
+                      const char *to);
+/* The same three back to `to_folder` under the name they have, where a row
+ * written since stays: none is left in `folder` */
+void db_game_return(db *d, const char *folder, const char *file, const char *to_folder);
+
+/* Settings rows set aside for `why` (a moved game that cannot be found,
+ * gamern_ask.h): kept, under "aside.<its key>", which no reader's prefix
+ * reaches. No list, shelf, sync file or export is told of them */
+bool db_aside(db *d, const char *why, const char *key);
+/* ...a row that is set aside from the start */
+bool db_aside_put(db *d, const char *why, const char *key);
+/* Whether `key` is set aside, for anything */
+bool db_aside_has(db *d, const char *key);
+/* Every key set aside for `why`, with its value; `fn` may write */
+void db_aside_each(db *d, const char *why, void (*fn)(const char *key, const char *value, void *ctx),
+                   void *ctx);
+/* One of them back, as `to`; a row already there stays and this one goes.
+ * NULL: dropped */
+bool db_aside_back(db *d, const char *why, const char *key, const char *to);
 
 /* Inspectable without being editable. Nothing on the device can read a
  * database - there is no sqlite3 binary - and losing the ability to SEE what a

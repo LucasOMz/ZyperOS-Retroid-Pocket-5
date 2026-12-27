@@ -11,6 +11,7 @@
 #include "ds/glyph.h"
 #include "hometoast.h"
 #include "esmedia.h"
+#include "gamern_screen.h"
 #include "i18n.h"
 #include "macfiles.h"
 #include "panel.h"
@@ -533,7 +534,12 @@ static void state_moved(app *a)
 	const card2_state *st = card2_now();
 
 	/* A change of capitals cut on this card, now it is in (src/card2io.h) */
-	if (mounted(st)) card2io_recase_run();
+	/* ...and its games whose rows wait for it (gamern_ask.h), before it is
+	 * listed */
+	if (mounted(st)) {
+		card2io_recase_run();
+		games_moved_finish(NULL);
+	}
 	for (;;) {
 		card2_do d = card2_decide(&g_st, st, mounted(st) ? card2_use(db_dev(), st->serial) : CARD2_USE_UNASKED);
 

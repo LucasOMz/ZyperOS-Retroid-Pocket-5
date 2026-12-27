@@ -62,6 +62,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "Renommer le dossier",
   "rename.file": "Renommer le fichier",
   "ops.renamed": "Renommé",
+  "ops.rename_dropped": "La console était occupée. Rien n'a été renommé.",
+  "ops.rename_unknown": "Pas encore de réponse. Vérifiez le nom dans la liste.",
   "del.head": "Supprimer %s ?",
   "del.undone": "Cette action est irréversible.",
   "del.files": ["%d fichier", "%d fichiers"],

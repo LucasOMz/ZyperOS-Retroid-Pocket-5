@@ -85,6 +85,29 @@ void hare_set_report(bool (*info)(hare_report *out), void (*sent)(void));
  * there. Unset, nothing is told. */
 void hare_set_before_delete(void (*fn)(const char *abs));
 
+/* A rename in a console's folder is the launcher's to do, since a game's
+ * saves, cover and the rest go with it (src/gamern_ask.h). With this on, such
+ * a POST /api/rename answers 202 with a number and touches nothing: the
+ * launcher takes the ask where no screen holds a game, and the page asks for
+ * the result by its number (GET /api/renamed?n=, "state\nsentence"; states
+ * asked, working, done, refused, dropped). One ask at a time; one not taken
+ * in HARE_RENAME_WAIT_MS is dropped, as is one that waits when the server
+ * stops, which every game's start does (xs_before_game) */
+#ifndef HARE_RENAME_WAIT_MS
+#define HARE_RENAME_WAIT_MS 10000
+#endif
+void hare_set_game_rename(bool on);
+bool hare_rename_waits(void);
+/* The ask, once: `from` the path, `to` the new name in the same folder. False
+ * without one, and when the name has been taken since (refused then) */
+bool hare_rename_take(char *from, size_t nfrom, char *to, size_t nto);
+typedef enum {
+	HARE_RENAME_DONE,    /* the launcher renamed it; `said` empty, or what kept its name */
+	HARE_RENAME_PLAIN,   /* no game: the server renames it, as any file */
+	HARE_RENAME_NO       /* refused: `said` why */
+} hare_renamed;
+void hare_rename_done(hare_renamed how, const char *said);
+
 /* Called with the old and new absolute paths of a music or audiobook folder or
  * file after the page renamed it, so the launcher can move what it keeps under
  * the old name: the cover in .media, Album Art's memory of it, an audiobook's
@@ -93,6 +116,11 @@ void hare_set_before_delete(void (*fn)(const char *abs));
  * which says the files in it may have been renamed too (by ml_tidy_file).
  * Unset, nothing is told. */
 void hare_set_after_rename(void (*fn)(const char *from, const char *to, bool tidied));
+/* A file or folder in a console's folder about to be moved, or a folder
+ * about to be renamed: `before` says NULL to go on, or the sentence that
+ * refuses it; `after` once it has, or has not (the games keep their rows,
+ * gamern_ask.h) */
+void hare_set_move(const char *(*before)(const char *from, const char *to), void (*after)(void));
 
 /* Box art for the web page, which the launcher answers because it knows the
  * shelves and the matching rule (hareart.c, artscrape.h). The browser fetches

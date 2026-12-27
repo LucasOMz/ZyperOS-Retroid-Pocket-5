@@ -62,6 +62,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "Đổi tên thư mục",
   "rename.file": "Đổi tên tệp",
   "ops.renamed": "Đã đổi tên",
+  "ops.rename_dropped": "Máy đang bận. Chưa đổi tên gì.",
+  "ops.rename_unknown": "Chưa có phản hồi. Hãy xem tên trong danh sách.",
   "del.head": "Xóa %s?",
   "del.undone": "Không thể hoàn tác.",
   "del.files": ["%d tệp", "%d tệp"],

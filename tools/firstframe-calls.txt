@@ -98,8 +98,10 @@ fprintf
 fread
 game_delete_now
 game_names_load
+game_rename_asked only with File Transfer on, which a screen opens: never called before the frame
 gamerows_dump
 gamerows_put
+games_moved_finish a move from the File Transfer page that did not end, ended before Favorites and Recents are built by the games' paths; with no note, as nearly always, one read by the library's index: 0.2 ms on an R36S, 0.75 ms (at most 1.1) with 8000 more settings rows and the file not in memory
 games_reset
 games_select
 getenv

@@ -3488,6 +3488,7 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 {
 	char folder[CFG_STR], was[LIB_PATH] = "";
 	int si, k, at;
+	bool ours = false;            /* the system card's copy */
 	sysview *v;
 	game_entry *e;
 
@@ -3511,6 +3512,7 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 
 		if (!gl || (k = lib_find_entry(gl, NULL, 0, file)) < 0) continue;
 		e = &gl->items[k];
+		if (!e->card) ours = true;
 		/* A second card's: its listing in the library follows, once */
 		if (e->card && c == 0) card2_shelf_renamed(tag, file, new_file, new_name);
 		else if (e->card && !v->all) card2_shelf_renamed(tag, file, new_file, new_name);
@@ -3542,6 +3544,9 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 	refresh_shots_shelf(a);
 	/* All Games' places, its system's games sorted again */
 	allgames_follow(a);
+	/* A second card's copy of it is a copy no longer: onto the shelves under
+	 * the name it kept, as after Delete Game (src/card2lib.h) */
+	if (ours && card2_shelf_unhide(tag, file)) shelves_card2_rebuild(a);
 	return true;
 }
 

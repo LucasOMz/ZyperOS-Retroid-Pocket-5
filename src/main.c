@@ -7358,9 +7358,15 @@ const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 /* The start's scan off the main thread (main says why): from the saved
  * library when there is one (src/savedlib.h), except for a shot, which shows
  * the card it is given */
+/* Games whose rows followed at this start (games_moved_finish): the saved
+ * library still has them at their old paths, so the card is read. Set before
+ * the scan's thread starts. */
+static bool g_moved_at_start;
+
 static int scan_thread(void *ctx)
 {
-	scan_all_start(ctx, !shot_path);
+	if (g_moved_at_start) fprintf(stderr, "saved library: not used, a game moved since\n");
+	scan_all_start(ctx, !shot_path && !g_moved_at_start);
 	t_mark("library scan");
 	return 0;
 }
@@ -9680,6 +9686,10 @@ int main(int argc, char *argv[])
 		card2io_recase_list(p);
 		card2io_recase_run();
 	}
+	/* Games the File Transfer page moved, ended before their rows followed
+	 * (gamern_ask.h): after the names are whole again, before Favorites and
+	 * Recents are built */
+	if (!shot_path) g_moved_at_start = games_moved_finish(P_CARD) > 0;
 	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);
@@ -10253,6 +10263,9 @@ int main(int argc, char *argv[])
 		 * they have been still a moment, and the shelf after one ended:
 		 * read again behind it (lib_read_again) */
 		if (xs_shelf_due()) lib_read_again(&a, false);
+		/* A game's rename the File Transfer page asked for, its server
+		 * running behind the shelf */
+		if (g_xs.on) game_rename_asked(&a);
 
 		/* Auto Off is the same line as the power button, on every screen
 		 * that draws. Diatom watches it during a game, because it owns the
@@ -10303,7 +10316,7 @@ int main(int argc, char *argv[])
 				 * comes, and a run behind the shelf stood still until a
 				 * button (dlq_wait: a step, and a wait cut short while a
 				 * lane runs) */
-				if (g_xs.on) { xs_tick(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
+				if (g_xs.on) { xs_tick(&a); game_rename_asked(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
 				else SDL_Delay(dlq_wait(100));
 				continue;
 			case CHARGE_WAKE:

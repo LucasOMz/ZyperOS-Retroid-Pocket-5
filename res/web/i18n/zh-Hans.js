@@ -62,6 +62,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "重命名文件夹",
   "rename.file": "重命名文件",
   "ops.renamed": "已重命名",
+  "ops.rename_dropped": "掌机正忙。没有重命名任何内容。",
+  "ops.rename_unknown": "尚无回应。请在列表中查看名称。",
   "del.head": "删除 %s？",
   "del.undone": "此操作无法撤销。",
   "del.files": ["%d 个文件", "%d 个文件"],

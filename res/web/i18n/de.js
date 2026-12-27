@@ -62,6 +62,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "Ordner umbenennen",
   "rename.file": "Datei umbenennen",
   "ops.renamed": "Umbenannt",
+  "ops.rename_dropped": "Das Handheld war beschäftigt. Nichts wurde umbenannt.",
+  "ops.rename_unknown": "Noch keine Antwort. Prüfe den Namen in der Liste.",
   "del.head": "%s löschen?",
   "del.undone": "Das lässt sich nicht rückgängig machen.",
   "del.files": ["%d Datei", "%d Dateien"],

@@ -62,6 +62,8 @@ window.ZYPEROS_STRINGS = {
   "rename.folder": "フォルダ名を変更",
   "rename.file": "ファイル名を変更",
   "ops.renamed": "名前を変更しました",
+  "ops.rename_dropped": "本体がビジーでした。何も名前を変更していません。",
+  "ops.rename_unknown": "まだ応答がありません。一覧で名前を確認してください。",
   "del.head": "%s を削除しますか？",
   "del.undone": "この操作は取り消せません。",
   "del.files": ["%d 個のファイル", "%d 個のファイル"],
