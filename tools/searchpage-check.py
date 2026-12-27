@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 import fakediatom  # noqa: E402
+from PIL import Image  # noqa: E402
 
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
 GAMES = {'SFC': ('SNES', ['Zebra Racer.sfc', 'Alpha Zone.sfc']),
@@ -89,8 +90,11 @@ def walk(name, settings, steps, more=()):
         base = Path(tmp) / 'card'
         env = card(base, settings, more)
         sock = Path(tmp) / 'desk.sock'
-        env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(sock), 'ZYPEROS_FLAG_DIR': str(base / 'flags'),
-                'ZYPEROS_CTL_DIR': str(base / 'ctl'), 'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
+        # The screen alone: with no GPU, the handheld drawn around it is most
+        # of every frame (5 a second with it, 15 to 20 without)
+        env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_FRAME': '0', 'ZYPEROS_DESK_SOCK': str(sock),
+                'ZYPEROS_FLAG_DIR': str(base / 'flags'), 'ZYPEROS_CTL_DIR': str(base / 'ctl'),
+                'ZYPEROS_DIATOM_SOCKET': str(Path(tmp) / 'd.sock'),
                 'ZYPEROS_DIATOM_PIDFILE': str(Path(tmp) / 'd.pid')}
         env.pop('ZYPEROS_HEADLESS')
         log = Path(tmp) / 'log'
@@ -159,6 +163,32 @@ def details(w, base, ck):
        f'no game found said on the page ({brief(w)})')
     ck('Try fewer letters, or one word of the name.' in w.drawn(), 'with what to try')
     ck(w.step('b', 'Search Games'), 'B, the keyboard again')
+
+
+def closes(w, base, ck):
+    """B with nothing left to delete closes a search's keyboard, the words
+    deleted there not back in it; a name's keyboard stays"""
+    w.step('menu', None, 'Search Games')
+    search(w, ck)
+    ck(w.step('b', 'Search Games', 'z'), 'B on the page: the keyboard, z in it')
+    ck(w.step('b', 'Search Games', ''), 'B deletes the z')
+    shut = w.step('b', None, 'Search Games')
+    ck(shut, f'B with nothing left closes the search ({brief(w)})')
+    if not shut:
+        return          # each step after it would wait out its ceiling, and the check its limit, with nothing said
+    ck(w.step('a', 'Search Games', ''), f'A opens it again, empty ({brief(w)})')
+    ck(w.step('b', None, 'Search Games'), f'and B closes it at once ({brief(w)})')
+    search(w, ck)
+    ck(w.at('search', 'Zap'), f'on Zap ({brief(w)})')
+    w.step('x', 'Zap')
+    ck(w.to('up', 'Rename', 'Zap'), 'Up to Rename')
+    ck(w.step('a', None, 'Zap', lambda: key(w) == 10), 'A opens the keyboard on its name')
+    for left in ('Za', 'Z', ''):
+        w.step('b', None, left)
+    # One more, then a letter: typed only if the keyboard is still there
+    w.press('b')
+    ck(w.step('a', None, 'q'), f'B on an empty name leaves its keyboard up ({brief(w)})')
+    ck(w.step('menu', 'Zap', 'Rename'), f'MENU gives the name up ({brief(w)})')
 
 
 def starts(key):
@@ -297,12 +327,43 @@ def under_shelf(w, base, ck):
     ck(dw.until(lambda: w.at('games', 'Zulu')), f'gone from the card, its details close ({brief(w)})')
 
 
+MANY = [f'NES/Zed {i:03}.nes' for i in range(240)]
+
+
+def held(w, base, ck):
+    """Down held on a long page of games with covers: every cover is made a
+    row's tile by the art workers, none on the frame's thread, which would
+    miss a refresh for each (14 ms of the Pixel 2's 16.7)"""
+    def tiles():
+        return w.state().get('tiles') or [None, None]
+
+    art = base / 'Roms/NES/.media'
+    art.mkdir()
+    cover = Image.effect_noise((420, 580), 90).convert('RGB')
+    cover.save(art / 'Zed 000.png')
+    for g in MANY[1:]:
+        shutil.copy(art / 'Zed 000.png', art / f'{Path(g).stem}.png')
+    w.step('menu', None, 'Search Games')
+    search(w, ck)
+    ck(dw.until(lambda: (tiles()[1] or 0) >= 4), f'the covers in sight are in ({tiles()})')
+    was = tiles()
+    dw.ask(w.sock, 'press down')
+    ck(dw.until(lambda: (w.state().get('cursor') or 0) > 150),
+       f"Down held goes far down ({brief(w)}, {w.state().get('fps')} frames a second)")
+    now = tiles()
+    dw.ask(w.sock, 'release down')
+    ck(now[1] > was[1] + 20, f'covers land while it is held ({was}, then {now})')
+    ck(dw.until(lambda: w.state().get('art')), 'and the rest once it is let go')
+    ck(tiles()[0] == 0, f"none of them scaled on the frame's thread ({tiles()})")
+
+
 A, Y = starts('a'), starts('y')
-runs = [('details', {}, details), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
+runs = [('details', {}, details), ('B on an empty search', {}, closes), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
         ('A hidden system', {'home.all': 'on', 'home.hidden': 'SFC'}, hidden, ['SNES/Zebra Racerb.sfc']),
         ('A rescan under it', {}, under, SONG), ('A rescan under no games', {}, under_none, SONG),
         ('A rescan under details', {}, under_details, SONG),
-        ("A rescan under a shelf's details", {}, under_shelf, SONG + ['SNES/Zulu.sfc'])]
+        ("A rescan under a shelf's details", {}, under_shelf, SONG + ['SNES/Zulu.sfc']),
+        ('Down held', {}, held, MANY)]
 with ThreadPoolExecutor(len(runs)) as pool:
     res = [r for rs in pool.map(lambda r: walk(*r), runs) for r in rs]
 

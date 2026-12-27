@@ -2,7 +2,7 @@
 // handheld, logs last, problems that become bugs, the grid and the quests.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, call, signedIn, person } from "./helpers.js";
+import { wipe, call, signedIn, person, releaseTicks } from "./helpers.js";
 import { parseTests, createRun } from "../src/runs.js";
 
 const NOTES = `## What's new
@@ -118,7 +118,7 @@ describe("a tester's report", () => {
     await call(`/board/t?h=r36s&v=${V}&b=plus-v20&t=abcdefghjk`, { cookie: c });
     await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
     expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "held" }]);
-    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain("/report/");
+    expect(await (await call("/board/control-room", { cookie: m })).text()).toContain("/report/");
   });
   it("one person attaches logs to 10 reports a day at most", async () => {
     const [c, p] = await signedIn("joshua");
@@ -145,7 +145,7 @@ describe("a tester's report", () => {
     await answer(c, 1, "ok");
     await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
     const rep = await one("SELECT id FROM reports WHERE person_id = ?", p);
-    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain(`/board/t/${V}/report/${rep.id}`);
+    expect(await (await call("/board/control-room", { cookie: m })).text()).toContain(`/board/t/${V}/report/${rep.id}`);
     await call(`/board/t/${V}/report/${rep.id}/count`, { method: "POST", cookie: m });
     expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "ok" }]);
   });
@@ -195,6 +195,8 @@ describe("for maintainers", () => {
     const worker = (await import("../src/index.js")).default;
     await worker.fetch(new Request("https://zyperos.com/board/hooks/github", { method: "POST", body, headers: { "X-GitHub-Event": "release", "X-GitHub-Delivery": "r1", "X-Hub-Signature-256": sig } }),
       { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t" }, ctx);
+    await releaseTicks({ ...env, GITHUB_TOKEN: "t" });
     expect((await one("SELECT COUNT(*) AS n FROM tests WHERE version = '1.1.4-rc.1'")).n).toBe(4);
+    expect(await one("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'release_notes:%'")).toEqual({ n: 0 });
   });
 });
