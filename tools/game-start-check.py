@@ -120,14 +120,24 @@ def card(tag, sock):
     return env
 
 
-def ended(root):
+def ended(root, sock):
     """No stand-in left over from the start before. By its number, and only
     while that is still a program of this card: one that ended has given its
-    number back, and the system hands it out again"""
-    f = root / 'diatom-lines.txt'
-    for pid in re.findall(r'^START (\d+)$', f.read_text(), re.M) if f.exists() else []:
+    number back, and the system hands it out again.
+    A Diatom that died with its game has the launcher start a new one as it
+    leaves (respawn_resident, src/launch_screen.c). That one says START only
+    once it runs, so on a busy computer it was missed here and took the next
+    case's game. The launcher's own pid file names it from its start on"""
+    f, new = root / 'diatom-lines.txt', Path(f'{sock}.pid')
+    pids = [(pid, [root]) for pid in (re.findall(r'^START (\d+)$', f.read_text(), re.M) if f.exists() else [])]
+    if new.exists():
+        # Just forked, it still has the launcher's own words. Read once: later
+        # its number may be another game's launcher
+        pids.append((new.read_text().strip(), [root, BIN]))
+        new.unlink()
+    for pid, whose in pids:
         words = subprocess.run(['ps', '-ww', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
-        if str(root) in words:
+        if any(str(w) in words for w in whose):
             with suppress(ProcessLookupError):
                 os.kill(int(pid), signal.SIGKILL)
 
@@ -136,7 +146,7 @@ def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):
     """ZYPEROS_AUTOLAUNCH on `tag`'s game: the lines the last Diatom was given
     for it, how many Diatoms were sent one, and the launcher's log"""
     root, sock = Path(env['ZYPEROS_ROOT']), Path(env['ZYPEROS_DIATOM_SOCKET'])
-    ended(root)
+    ended(root, sock)
     for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends',
               root / 'diatom-refuses', sock):
         f.unlink(missing_ok=True)
@@ -153,7 +163,7 @@ def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):
             time.sleep(0.02)
     r = subprocess.run([str(BIN)], env=env | {'ZYPEROS_AUTOLAUNCH': f'{tag}\t{GAMES[tag][1]}'} | (more or {}),
                        cwd=ROOT, capture_output=True, text=True, timeout=60)
-    ended(root)
+    ended(root, sock)
     if p:
         p.wait()
     f = root / 'diatom-lines.txt'
@@ -296,7 +306,7 @@ def stopped(sig, _):
     once, rather than after every game still to start"""
     subprocess.run(['pkill', '-KILL', '-P', str(os.getpid())])
     for tag in GAMES:
-        ended(ALL / tag / 'root')
+        ended(ALL / tag / 'root', Path(tmp) / f'{tag}.sock')
     shutil.rmtree(tmp, ignore_errors=True)
     os._exit(128 + sig)
 
@@ -316,7 +326,7 @@ try:
     check('and its shelf\'s kinds of file', gb.get('kinds') == 'gb,dmg,zip', gb)
 finally:
     for tag in GAMES:
-        ended(ALL / tag / 'root')
+        ended(ALL / tag / 'root', Path(tmp) / f'{tag}.sock')
     shutil.rmtree(tmp)
 if fails:
     print(f'check-game-start: {len(fails)} FAILED')
