@@ -393,6 +393,8 @@ static void parse_line(char *line, diatom_msg *out)
 		/* SETPOWERHOLD's other number, how far the hold has got, into the
 		 * other integer slot, as ms is into count */
 		else if (!strcmp(field, "at"))    out->index = (int)strtol(v, NULL, 10);
+		/* SETIDLE's other number, how long before to say ALONE, the same */
+		else if (!strcmp(field, "warn"))  out->index = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "done"))  out->done = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "mode"))  snprintf(out->dmode,  sizeof out->dmode,  "%s", v);
 		else if (!strcmp(field, "filter"))snprintf(out->dfilter,sizeof out->dfilter,"%s", v);

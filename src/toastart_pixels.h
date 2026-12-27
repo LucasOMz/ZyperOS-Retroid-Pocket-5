@@ -557,6 +557,32 @@ static const char *const PIXEL_COLOR_SD[] = {
 	"..gggggggggggggg..",
 };
 
+/* color/power: 20 x 20 cells */
+#define PIXEL_COLOR_POWER_W 20
+#define PIXEL_COLOR_POWER_H 20
+static const char *const PIXEL_COLOR_POWER[] = {
+	"....................",
+	"......GGGGGGGG......",
+	".....GIIIIHHIIG.....",
+	"....GIIHHHHHHHHG....",
+	"...GIHHHHWWHHHHHG...",
+	"..GIHHHHHWWHHHHHHG..",
+	".GIIHHWHHWWHHWHHHJG.",
+	".GIHHWWHHWWHHWWHHJG.",
+	".GIHHWHHHWWHHHWHHHG.",
+	".GIHHWHHHWWHHHWHHHG.",
+	".GHHHWHHHHHHHHWHHJG.",
+	".GHHHWWHHHHHHWWHHJG.",
+	".GIHHHWWHHHHWWHHHJG.",
+	".GIHHHHWHHHHWHHHJJG.",
+	"..GHHHHHWWWWHHHHJG..",
+	"...GHHHHHHHHHHHJG...",
+	"....GHHHHHHHHJJG....",
+	".....GJJHHJJJJG.....",
+	"......GGGGGGGG......",
+	"....................",
+};
+
 /* color/s-ok: 9 x 9 cells */
 #define PIXEL_COLOR_S_OK_W 9
 #define PIXEL_COLOR_S_OK_H 9

@@ -3642,7 +3642,21 @@ ra_hash_kind g_game_no_hash;
  * telling it the number and keeping that number true as the charger comes and
  * goes. See on_charger, which lives beside battery_level. */
 int  g_idle_secs;         /* the Auto Off setting, 0 off */
-bool g_idle_charging;     /* what was true when SETIDLE was last sent */
+static int  g_idle_ms;    /* the time last sent with SETIDLE, 0 for none */
+static unsigned g_alone_end; /* when Auto Off is due, its line up; 0 for none */
+
+/* Diatom told how long to wait for a button, and only when that changed: each
+ * SETIDLE starts its count again. 0 while something holds Auto Off or it is at
+ * Never. `started`: a game started, and Diatom has forgotten. */
+void game_idle_tell(bool started)
+{
+	const int ms = g_idle_secs > 0 && !idle_held() ? g_idle_secs * 1000 : 0;
+
+	if (!started && ms == g_idle_ms) return;
+	if (started) g_alone_end = 0;
+	g_idle_ms = ms;
+	plat_resident_line("SETIDLE\tms=%d\twarn=%d", ms, (int)IDLE_LINE_MS);
+}
 
 /* "Getting hot" (src/heat.h, DESIGN.md 11.23): the chip's temperature, read
  * every HEAT_POLL_MS by every screen through idle_due and by a game's tick,
@@ -3698,6 +3712,7 @@ void throttle_apply(void)
 /* The pop-ups over a game, further down */
 static void notice_pump(void);
 static void heat_notice(void);
+static void alone_tick(void);
 
 static void on_game_tick(void)
 {
@@ -3734,6 +3749,7 @@ static void on_game_tick(void)
 	 * change is sent. */
 	mp4_poll();
 	plat_resident_quiet(mp4c_playing());
+	alone_tick();
 	/* The next pop-up, once the one on screen has had its time */
 	notice_pump();
 	/* A computer on the cable that has not connected: said over the game
@@ -3790,15 +3806,7 @@ static void on_game_tick(void)
 	/* Held on the charger, and while a long task runs behind the game: the
 	 * same answer every screen gets (idle_held; 2026-11-11: Auto Off
 	 * powered the Pixel down in the middle of an update) */
-	if (g_idle_secs > 0) {
-		bool ch = idle_held();
-
-		if (ch != g_idle_charging) {
-			g_idle_charging = ch;
-			plat_resident_line("SETIDLE\tms=%d",
-			                   ch ? 0 : g_idle_secs * 1000);
-		}
-	}
+	game_idle_tell(false);
 
 	/* The account's answer, as soon as it lands - see sync_poll.
 	 *
@@ -4106,6 +4114,37 @@ static void popup_now(toastart_id art, toast_tone tone, const char *head, const 
 void popup_say(toastart_id art, const char *head, const char *body)
 {
 	popup_now(art, TOAST_PLAIN, head, body);
+}
+
+/* The line before Auto Off (src/idle.h, IDLE_LINE_MS): the seconds left, a new
+ * picture each second in the same place. A pop-up's time holds each a little
+ * past its second, so nothing blinks between two, and the last goes by itself
+ * should this stop. No sound. */
+static int      g_alone_said;     /* the seconds on it */
+
+static void alone_tick(void)
+{
+	const int left = (int)(g_alone_end - plat_now_ms()), s = left > 0 ? (left + 999) / 1000 : 0;
+	char head[96];
+
+	if (!g_alone_end || s == g_alone_said || s <= 0) return;
+	g_alone_said = s;
+	snprintf(head, sizeof head, T(S_POPUP_ALONE), s);
+	popup_show(&(notice){ .head = head, .body = T(S_POPUP_ALONE_BODY), .art = TOASTART_POWER,
+	                      .tone = TOAST_WARNING, .quiet = true });
+}
+
+/* Diatom's ALONE: nobody there and Auto Off in `ms`, or 0 as a button says
+ * somebody is */
+static void on_game_alone(int ms)
+{
+	const bool was = g_alone_end != 0;
+
+	g_alone_said = 0;
+	g_alone_end = ms > 0 ? plat_now_ms() + (unsigned)ms : 0;
+	if (ms > 0 && !g_alone_end) g_alone_end = 1;
+	if (was && !g_alone_end) plat_resident_line("OVERLAY\tms=0");
+	alone_tick();
 }
 
 /* Called from inside plat_resident_wait when Diatom says the speed step
@@ -9454,6 +9493,7 @@ int main(int argc, char *argv[])
 		plat_resident_on_disk(on_disk);
 		plat_resident_on_quick(on_quick);
 		plat_resident_on_hotkey(on_hotkey);
+		plat_resident_on_alone(on_game_alone);
 		g_hotkey_app = &a;
 		plat_resident_on_tick(on_game_tick);
 		/* A start or resume still loading at hold-load: its picture */

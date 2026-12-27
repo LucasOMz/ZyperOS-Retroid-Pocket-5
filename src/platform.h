@@ -478,6 +478,8 @@ enum {
 	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
+/* Diatom's ALONE: nobody there, and IDLE in `ms`; 0 as somebody is back */
+void plat_resident_on_alone(void (*fn)(int ms));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the
  * launcher carries out (src/hotkeys.h): `key` "shot" with path NULL as the
  * shot is taken (its shutter) and again with the PNG's path once Diatom
