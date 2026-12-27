@@ -12,7 +12,7 @@
 #include "panel.h"
 #include "usbdrive_pics.h"   /* the pictures' size, and a unit's place on them */
 
-enum { UD_CONNECTED, UD_FINISHING, UD_FAILED, UD_CONFIRM, UD_FRAMES };
+enum { UD_CONNECTED, UD_FINISHING, UD_FAILED, UD_CONFIRM, UD_HELD, UD_FRAMES };
 
 #define UD_TILE_W    DS_PAGE_TILE_W                             /* 472 */
 

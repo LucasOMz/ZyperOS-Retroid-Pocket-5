@@ -105,6 +105,32 @@ it = Resta sulla console. Riprova tra un momento.
 vi = Thẻ vẫn ở trên máy. Hãy thử lại sau giây lát.
 ko = 카드가 기기에 연결된 상태입니다. 잠시 후 다시 시도하세요.
 
+[usbdrive.held]
+note = The heading when the drive would not let the card go after the computer: it is not used here, so the two never write it at once, and the handheld must be turned off. Sentence case, one line best.
+en = The card is still shared
+zh-Hans = 存储卡仍被电脑占用
+es = La tarjeta sigue compartida
+pt-BR = O cartão continua compartilhado
+fr = La carte est encore partagée
+de = Der Computer hat die Karte noch
+ja = カードはまだ共有中です
+it = La scheda è ancora condivisa
+vi = Thẻ nhớ vẫn đang được chia sẻ
+ko = 카드가 아직 공유 중
+
+[usbdrive.held_body]
+note = Under "The card is still shared": what to do. A short press of POWER turns it off there. Up to three balanced lines.
+en = Take the cable out. Press POWER to turn off, then turn the handheld on again.
+zh-Hans = 请拔下数据线。按 POWER 关机，然后重新开机。
+es = Desconecta el cable. Presiona POWER para apagar y vuelve a encender la consola.
+pt-BR = Tire o cabo. Aperte POWER para desligar e depois ligue o aparelho de novo.
+fr = Débranchez le câble. Appuyez sur POWER pour éteindre, puis rallumez la console.
+de = Zieh das Kabel ab. Schalte das Gerät mit POWER aus und dann wieder ein.
+ja = ケーブルを抜いてください。POWER で電源を切ってから、もう一度電源を入れてください。
+it = Scollega il cavo. Premi POWER per spegnere, poi riaccendi la console.
+vi = Hãy rút cáp. Nhấn POWER để tắt máy, rồi bật máy lại.
+ko = 케이블을 뽑으세요. POWER를 눌러 끈 다음 기기를 다시 켜세요.
+
 [usbdrive.stop]
 note = POWER's button hint at the foot while the card is the computer's: the card is let go safely, then the handheld turns off. Two or three words.
 en = Stop and power off

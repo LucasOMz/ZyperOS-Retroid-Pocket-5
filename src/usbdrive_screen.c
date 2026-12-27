@@ -397,19 +397,20 @@ static int ud_eject_line(SDL_Renderer *r, TTF_Font *f, int y)
  * the look has him off.
  * Connected: two **raised** tiles (**radius-card**) side by side, to the
  * card and from it, the eject line under them in **meta** **text-soft**, and
- * POWER's hint at the foot as the shelves' are. One moment and The card is
- * busy: their words in one tile the width of both. */
+ * POWER's hint at the foot as the shelves' are. One moment, The card is
+ * busy and The card is still shared: their words in one tile the width of
+ * both. */
 void usb_drive_draw(app *a, int which)
 {
 	static const str_id HEAD[UD_FRAMES] = { S_USBDRIVE_CONNECTED, S_USBDRIVE_FINISHING, S_USBDRIVE_FAILED,
-	                                        S_USBDRIVE_CONFIRM_HEAD };
+	                                        S_USBDRIVE_CONFIRM_HEAD, S_USBDRIVE_HELD };
 	static const str_id BODY[UD_FRAMES] = { S_USBDRIVE_EJECT, S_USBDRIVE_FINISHING_BODY, S_USBDRIVE_FAILED_BODY,
-	                                        S_USBDRIVE_CONFIRM_BODY };
+	                                        S_USBDRIVE_CONFIRM_BODY, S_USBDRIVE_HELD_BODY };
 	const ds_theme *t = theme();
 	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
 	char lines[3][LB_LINE];
 	/* With Zyper off (Theme), the heading starts where the tiles do */
-	ds_page_frame pf = page_top(a, which == UD_FAILED ? 0.0f : 1.0f);
+	ds_page_frame pf = page_top(a, which == UD_FAILED || which == UD_HELD ? 0.0f : 1.0f);
 	int n, k;
 
 	/* The heading on one line, or two balanced beside him */
@@ -622,7 +623,8 @@ static bool usb_drive_bright(const char *txt, const char *raw)
 
 void usb_drive(app *a)
 {
-	static const char *const NAME[UD_FRAMES] = { "connected.raw", "finishing.raw", "failed.raw", "confirm.raw" };
+	static const char *const NAME[UD_FRAMES] = { "connected.raw", "finishing.raw", "failed.raw", "confirm.raw",
+	                                            "held.raw" };
 	char path[256], txt[256];
 	int i;
 	FILE *f;

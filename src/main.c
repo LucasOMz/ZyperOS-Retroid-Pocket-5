@@ -8904,7 +8904,8 @@ int main(int argc, char *argv[])
 			/* "ssh": Developer Mode's SSH up on the cable, its line under the tiles */
 			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
 		}
-		/* --usb-drive N: USB Drive's picture N (connected, finishing, failed) */
+		/* --usb-drive N: USB Drive's picture N (connected, finishing, failed,
+		 * confirm, held), then the atlas */
 		else if (!strcmp(argv[i], "--usb-drive") && i + 1 < argc) {
 			shot_usbdrive = atoi(argv[++i]);
 			/* The tiles' numbers: a copy to the card, one from it, both

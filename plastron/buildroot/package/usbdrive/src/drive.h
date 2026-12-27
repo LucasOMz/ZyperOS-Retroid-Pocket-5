@@ -21,7 +21,10 @@
  *            out (no power in for DRV_UNPLUG_MS; on a port that reads no
  *            power coming in, the gadget's bus suspended after the computer
  *            had it awake: drv_wait_bus), or POWER is pressed.
- *   return   Un-exported; checked if the computer left it dirty (datapart's
+ *   return   Un-exported, and only once no drive has a card open any more
+ *            (luns.h's luns_free): else nothing is mounted, the page says to
+ *            take the cable out and turn the handheld off, and the next
+ *            start mounts the card. Then checked if the computer left it dirty (datapart's
  *            repair) and mounted again; ZyperOS starts again (launch.sh), or
  *            for POWER the handheld turns off, the card un-exported first.
  *

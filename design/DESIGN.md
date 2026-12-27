@@ -4259,7 +4259,7 @@ Developer (SSH); a last row of one as wide as the grid (a release image's Flash 
 54 and its name on one line at 110 (its two lines joined, with no space
 after a hyphen), in **meta** where **menu** does not fit. Up and down move
 between the rows. It starts on Charge Only, the safe answer. Chosen, ZyperOS
-draws three full pages for plastron's usbdrive, which has no words or theme
+draws its full pages for plastron's usbdrive, which has no words or theme
 of its own, saves them in /tmp and leaves. Each page is the empty home's
 top (11.19): Zyper (124) at (123, 168) beside the heading in **title**
 **text** at x 208 (two balanced lines when one is too long). "Connected as
@@ -4299,7 +4299,11 @@ keeps its own. "One moment / The
 card is getting ready." (both ways) and "The card is busy / It stays on the
 handheld. Try again in a moment." (fail closed: never exported while
 mounted or held) have their words in one tile the width of both, in
-**menu** **text-soft**. The tiles are live: ZyperOS also leaves an atlas,
+**menu** **text-soft**. So does "The card is still shared / Take the cable
+out. Press POWER to turn off, then turn the handheld on again.", with the
+same Zyper as the busy card's, no smile: a drive kept a card open after the
+export ended, so no card is mounted (never mounted while exported), and
+only the power-off leaves that page. The tiles are live: ZyperOS also leaves an atlas,
 each token of a number in the speeds' face and in the totals' (a digit in a
 cell as wide as the widest digit, so a number does not shift as it counts),
 the language's decimal mark and units ("1,24 Go"), "/s", and each way's
@@ -4317,8 +4321,9 @@ tiles drawn by the same code, with what File Transfer knows that Flash Drive
 does not: the file's name and the upload's bar. Without the atlas the page shows as drawn,
 both ways idle. Host shots: `--usb-ask N [plain] drive`, `--usb-drive N
 [in|out|both|wide]` (a copy each way, both, the widest numbers), and
-`--usb-drive 3` for the question, `--usb-drive 0 bright` with the bar,
-and `--usb-drive 4` for the atlas, which prints where everything is.
+`--usb-drive 3` for the question, `--usb-drive 4` for the card still
+shared, `--usb-drive 0 bright` with the bar,
+and `--usb-drive 5` for the atlas, which prints where everything is.
 
 **Two drives** (a handheld with a second card slot; the second card lab,
 2026-12-10, my pick "Both, as two drives"). With a second card in that
