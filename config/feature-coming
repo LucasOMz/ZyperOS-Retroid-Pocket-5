@@ -42,9 +42,6 @@ rg35xxsp | unbuilt | what reads its display to share it is not in its image yet,
 pixel2 r36s g350 r36splus r36h rgb20s r46h | unbuilt | it is left out of the image until a share to a real TV was tried on it // DEV_HELPER_ZYCAST is in no handheld's build (src/device/build.h), and screenshare_tv_here() says no without its program; `speaker_quiet` is not proven on any, so the sound would play on both
 brick brickpro smartpro smartpros rg35xxsp | unbuilt | it has no Share Screen yet, which this is a part of
 
-+ Player 2 on a phone in Super Nintendo games | Connections | branch/p2-snes board/394 | src/p2.c:snes9x2010
-rg35xxsp | unbuilt | it has no Player 2 yet // `player2` is false in its profile
-
 + Share Games | Connections | pull/901 board/19 | src/sendplan.c
 
 + Album backup to Immich | Connections | branch/album-pr4 board/57 | src/album_immich.c

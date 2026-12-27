@@ -31,6 +31,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Hotspot (Wi-Fi File Transfer with no network) | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | Bluetooth | No (hardware) | Yes | Yes | No (hardware) | Not built yet | No (hardware) | Yes | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | No (hardware) |
 | NES Player 2 | Yes | Yes | Yes | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| Super Nintendo Player 2 | Yes | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Link Cable over Wi-Fi | Yes | Yes | Yes | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | Link Cable over one USB-C cable | Yes | Not tried yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not tried yet | Not tried yet | Not tried yet |
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -144,7 +145,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | An iPhone's internet over USB | In work | In work | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | In work | In work | In work |
 | Share Screen | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Share Screen on a TV | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | In work | In work |
-| Player 2 on a phone in Super Nintendo games | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
 | Share Games | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Album backup to Immich | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Album on Wi-Fi File Transfer's page | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
@@ -174,8 +174,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 - **Share Screen on a TV** joins Connections. (branch `cast`) ([Board #96](https://zyperos.com/board/96))
   - GKD Pixel 2, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S (Not built yet): it is left out of the image until a share to a real TV was tried on it.
   - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): it has no Share Screen yet, which this is a part of.
-- **Player 2 on a phone in Super Nintendo games** joins Connections. (branch `p2-snes`) ([Board #394](https://zyperos.com/board/394))
-  - Anbernic RG35XX SP (Not built yet): it has no Player 2 yet.
 - **Share Games** joins Connections. ([pull request #901](https://github.com/tarikbc/ZyperOS/pull/901)) ([Board #19](https://zyperos.com/board/19))
 - **Album backup to Immich** joins Connections. (branch `album-pr4`) ([Board #57](https://zyperos.com/board/57))
 - **Album on Wi-Fi File Transfer's page** joins Connections. ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162)) ([Board #281](https://zyperos.com/board/281))
@@ -290,6 +288,30 @@ Yes where the profile's `player2` is true (built and tried on it).
 
 - Anbernic RG35XX SP: not built or tried on it (`src/device/rg35xxsp_profile.c`, `.player2`)
 - BatleXP G350: `player2` is on in `g350_profile.c`, and `hostapd` is in its image
+
+</details>
+
+### Super Nintendo Player 2
+
+- **TrimUI Brick** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **TrimUI Smart Pro** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **R36S** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **Anbernic RG35XX SP** (Not built yet): nobody has turned Player 2 on and played it there yet.
+- **BatleXP G350** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a G350 yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **TrimUI Smart Pro S** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro S yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **R36S Plus** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S Plus yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **R36H** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **Powkiddy RGB20S** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RGB20S yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **TrimUI Brick Pro** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick Pro yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **R36H Pro Max** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H Pro Max yet. ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+- **R36 Ultra X** (Not tried yet): it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36 Ultra X yet. ([Board #272](https://zyperos.com/board/272)) ([Board #394](https://zyperos.com/board/394)) ([pull request #1425](https://github.com/tarikbc/ZyperOS/pull/1425))
+
+<details><summary>How the table knows</summary>
+
+Yes where NES Player 2 is (the profile's `player2`) and a Super Nintendo game was played with a phone on it.
+
+- TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: `player2` is on in its profile, and `src/p2.c` has both of the console's cores
+- Anbernic RG35XX SP: not built or tried on it (`src/device/rg35xxsp_profile.c`, `.player2`)
 
 </details>
 
