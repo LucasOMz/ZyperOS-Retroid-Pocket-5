@@ -25,10 +25,10 @@ setenv distro_bootpart 1
 # slot's system has it, and names the handheld on the kernel's line. Only
 # that one line is taken from the file, and the variable is emptied first,
 # so only the card names a handheld. Loaded where the kernel goes later, as
-# nothing is there yet. -r: with the line ends of
-# Windows too, whose mark would else stay at the end of each word; the line's
-# end written behind the file first is for a last line without one
-# (board/r36s/boot-prelude.cmd says why)
+# nothing is there yet.
+# -r: with the line ends of Windows too, whose mark would else stay at the end
+# of each word; the line's end written behind the file first is for a last line
+# without one (board/r36s/boot-prelude.cmd says why)
 setenv zy_handheld
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /brick-boot.txt; then
 	setexpr zy_end ${kernel_addr_r} + ${filesize}
