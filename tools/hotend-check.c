@@ -370,7 +370,7 @@ int main(int argc, char *argv[])
 {
 	static char s[256], l[256], k[256];
 	static const char *const names[] = { "hostapd", "udhcpd", "other" };
-	char text[1200];
+	char text[1200], *full;
 	size_t i;
 
 	if (argc > 1 && !strcmp(argv[1], HOTEND_ARG)) return hotend_main(argc, argv);
@@ -380,7 +380,10 @@ int main(int argc, char *argv[])
 	}
 	alarm(120);
 	i18n_set(LANG_EN);
-	if (!realpath(argv[0], self)) return 1;
+	/* A buffer of its own: a path can be PATH_MAX long */
+	if (!(full = realpath(argv[0], NULL)) || strlen(full) >= sizeof self) return 1;
+	strcpy(self, full);
+	free(full);
 	hotend_program(self);
 	snprintf(dir, sizeof dir, "/tmp/zyperos-hotend-XXXXXX");
 	if (!mkdtemp(dir)) return 1;

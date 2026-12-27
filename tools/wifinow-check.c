@@ -531,6 +531,7 @@ static void drops(void)
 
 int main(int argc, char *argv[])
 {
+	char *full;
 	char self[512], text[1200];
 
 	if (argc > 3) {
@@ -539,7 +540,10 @@ int main(int argc, char *argv[])
 	}
 	alarm(120);
 	i18n_set(LANG_EN);
-	if (!realpath(argv[0], self)) return 1;
+	/* A buffer of its own: a path can be PATH_MAX long */
+	if (!(full = realpath(argv[0], NULL)) || strlen(full) >= sizeof self) return 1;
+	strcpy(self, full);
+	free(full);
 	snprintf(dir, sizeof dir, "/tmp/zyperos-wifinow-XXXXXX");
 	if (!mkdtemp(dir)) return 1;
 	mkdir(in("sock"), 0755);
