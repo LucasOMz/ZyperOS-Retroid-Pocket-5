@@ -32,8 +32,7 @@ HAS_PORTMASTER=1   # its files in this payload (ZyperOS/portmaster, src/device/s
 HAS_PORTKEYS=1     # portkeys in this payload: its keys, POWER and MENU over a port (tools/pkdev_smartpros.c)
 HAS_PORT_STILL=1   # plastron's DRM splash holds the loading screen (--still), as on the Pixel 2
 HAS_PORT_TURN=1    # its 720x1280 panel is mounted turned: plastron's SDL2 turns a port's frames onto it
-HAS_APPS=0         # no apps yet: its image carries no zyapp and no zystore (src/device/smartpros_build.c)
-                   # until its kernel's repairs for an app's box are in and an app was started on it
+HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the system call filter in its kernel
 # The level its apps need its kernel to state (src/zyrun.h, "What a kernel
 # states about apps"). Raised with plastron's board/smartpros/linux/apps-level,
 # in one change.

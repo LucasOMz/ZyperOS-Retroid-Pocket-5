@@ -48,10 +48,7 @@ HAS_PORTKEYS=1     # portkeys in this payload: its keys, POWER and MENU over a p
 HAS_PORT_STILL=0   # the Brick's splash (splash-fb.c) has no --still
 HAS_PORT_TURN=0    # no panel to turn a port onto: the Brick's is not turned, and the Smart Pro's kernel
                    # turns fb0's 1280x720 pages onto its panel itself (sd/smartpro/portmaster.txt)
-HAS_APPS=0         # no apps yet: its image carries no zyapp and no zystore (src/device/brick_build.c,
-                   # smartpro_build.c) until its 4.9 kernel's repairs for an app's box are in and an
-                   # app was started on it. With them, whether an app starts is still its kernel's to
-                   # say at each start (launch.sh's apps_ask, zyrun --probe)
+HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the system call filter in its kernel
 # The level its apps need its kernel to state (src/zyrun.h, "What a kernel
 # states about apps"). Raised with plastron's board/<id>/linux/apps-level, in
 # one change; the Brick Pro runs the Brick's kernel.

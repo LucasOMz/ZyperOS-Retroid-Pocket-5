@@ -895,8 +895,7 @@ Which handhelds start apps, as built today:
 
 | Handheld | Apps | Why |
 |---|---|---|
-| Pixel 2, the R36S family (R36S, R36S Plus, R36H, RGB20S, R46H), G350 | for its test | Their images carry the tools (`HAS_APPS=1`). A release has no apps there until its kernel has the limit on processes and states its level, and a first app was started on it (`APPS_TRIED`). |
-| Brick, Brick Pro, Smart Pro, Smart Pro S | not yet | Their images carry no `zyapp` and no `zystore` (`HAS_APPS=0`) until their kernels' repairs for an app's box are in and an app was started on each. |
+| Pixel 2, the R36S family (R36S, R36S Plus, R36H, RGB20S, R46H), G350, Brick, Brick Pro, Smart Pro, Smart Pro S | for its test | Their images carry the tools (`HAS_APPS=1`). A release has no apps there until its kernel has the limit on processes and states its level, and a first app was started on it (`APPS_TRIED`). |
 | RG35XX SP | not yet | Its image has no portkeys, so an app there would have no MENU, no POWER and no way home (`HAS_APPS=0`). |
 
 `make check-zyapp` has a row for each handheld: that it has the tools or
