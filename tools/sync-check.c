@@ -64,11 +64,13 @@
 #include "../src/syncrule.h"
 #include "../src/i18n.h"
 
+#include <arpa/inet.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -1151,6 +1153,26 @@ static void check_who_played(void)
 
 /* ---- who is trusted, the datagrams, the REST paths ----------------------- */
 
+static bool stop_now(void) { return true; }
+
+/* A wait given up (stapi_do_until): the request that Syncthing has is done,
+ * the one that never reached it is not */
+static void until_check(void)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET };
+	socklen_t n = sizeof a;
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	stapi s = { 0 };
+
+	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	CHECK(fd >= 0 && !bind(fd, (struct sockaddr *)&a, sizeof a) && !listen(fd, 1) &&
+	      !getsockname(fd, (struct sockaddr *)&a, &n), "a port that takes a request and does not answer");
+	s.port = ntohs(a.sin_port);
+	CHECK(stapi_do_until(&s, "POST", "/rest/db/scan?folder=x", stop_now), "sent, its answer given up: done");
+	close(fd);
+	CHECK(!stapi_do_until(&s, "POST", "/rest/db/scan?folder=x", stop_now), "nobody there to take it: not done");
+}
+
 static void check_security(void)
 {
 	const char *a = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD";
@@ -1196,6 +1218,7 @@ static void check_security(void)
 		int st;
 
 		CHECK(!stapi_req(&s, "GET", "/rest/x y", NULL, &st) && st == -1, "stapi_req refuses it before any connection");
+		until_check();
 	}
 }
 

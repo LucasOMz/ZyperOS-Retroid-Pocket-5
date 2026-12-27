@@ -13,6 +13,10 @@ package another board's list credits and this board's defconfig enables is
 one this board's list must credit too. A package no list names yet is the
 release build's to find.
 
+The rows stand in the order of their names, each name once, as third-party.py
+writes them: release.sh compares the list whole, so a row in another place
+stops the release too (the Pixel 2's crusty-mesa, before cairo).
+
 And no defconfig turns on a package of plastron's own whose "depends on"
 names another of them that this defconfig has not: the ports' part and
 ZyperOS's part come over a defconfig after it was read, so the line was
@@ -35,9 +39,19 @@ def norm(name):
     return name.strip().lower().replace("_", "-")
 
 
-def rows(board):
+def written(board):
+    """The names of a board's list as they stand in it, its heading left out"""
     with open(os.path.join(BR, "board", board, "third-party-packages.md"), encoding="utf-8") as f:
-        return {norm(m.group(1)) for m in re.finditer(r"^\| ([^|]+?) \|", f.read(), re.M)} - {"package", "---"}
+        return [n for n in re.findall(r"^\| ([^|]+?) \|", f.read(), re.M) if n != "Package"]
+
+
+def rows(board):
+    return {norm(n) for n in written(board)}
+
+
+def misplaced(names):
+    """The first two neighbours third-party.py's sorted() would not write so"""
+    return next(((a, b) for a, b in zip(names, names[1:]) if a >= b), None)
 
 
 def enabled(board):
@@ -111,9 +125,17 @@ def main():
                       f"defconfig has not that one, so the package is in no image (select it in Config.in)")
     if bad:
         print("run plastron's make third-party after a release build, or add the row as the other boards have it")
-    if bad or lost:
+    moved = 0
+    for b in BOARDS:
+        pair = misplaced(written(b))
+        if pair:
+            moved += 1
+            print(f"  FAIL: board/{b}/third-party-packages.md has {pair[1]} after {pair[0]}: the rows stand in "
+                  f"the order of their names, each once, or release.sh refuses the list")
+    if bad or lost or moved:
         return 1
-    print(f"ok: each board's package list credits every listed package its defconfig turns on ({len(known)} names)")
+    print(f"ok: each board's package list credits every listed package its defconfig turns on ({len(known)} names), "
+          f"in the order a release writes them")
     return 0
 
 

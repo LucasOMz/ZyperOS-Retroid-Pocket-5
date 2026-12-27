@@ -302,6 +302,15 @@
    "how": []
   },
   {
+   "id": "psp-on-vulkan",
+   "group": "Display",
+   "name": "PSP on Vulkan",
+   "rule": "Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws with OpenGL ES everywhere else, and there too when Vulkan does not start",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","r36s"],"state": "works"},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "it draws PSP with OpenGL ES, as before","links": ["board/95","board/140"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on a G350 yet","links": ["board/140","pull/1091"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36S Plus yet","links": ["board/140","pull/1091"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36H yet","links": ["board/140","pull/1091"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an RGB20S yet","links": ["board/140","pull/1091"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet","links": ["board/140","pull/1091"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet","links": ["board/140","pull/1091"]}],
+   "how": [{"on": ["brick","brickpro"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"},{"on": ["smartpro"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"},{"on": ["rg35xxsp"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"},{"on": ["smartpros"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"}]
+  },
+  {
    "id": "picture-on-a-tv",
    "group": "Display",
    "name": "Picture on a TV",
@@ -653,15 +662,6 @@
    "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
    "coming": true,
    "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/clock-scenes","board/57","board/403"]}],
-   "how": []
-  },
-  {
-   "id": "psp-on-vulkan-with-opengl-es-to-fall-back-on",
-   "group": "Coming in 1.1.3",
-   "name": "PSP on Vulkan, with OpenGL ES to fall back on",
-   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","r36s"],"state": "tried","why": "PSP's menu opened 12 times on one","links": ["pull/1091","board/140","board/95"]},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "it draws PSP with OpenGL ES, as before"},{"on": ["g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "coming","links": ["pull/1091","board/140","board/95"]}],
    "how": []
   },
   {

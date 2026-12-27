@@ -549,7 +549,8 @@ void popup_say(const char *head, const char *body);
 typedef struct {
 	int shelf, game;
 	unsigned hold_ms;
-	bool fresh;    /* from its beginning, without its resume point (the Search page's Y) */
+	bool fresh;    /* from its beginning, without its resume point (the Search
+	                * page's Y, px2-open's --fresh) */
 } game_pick;
 extern game_pick g_pick;
 void pick_launch(app *a);
