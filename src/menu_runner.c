@@ -9,6 +9,7 @@
 #include "ctl_channel.h"
 #include "ctltab.h"
 #include "menu_panel.h"
+#include "morelist.h"
 #include "net.h"
 #include "message.h"
 #include "pace.h"
@@ -262,6 +263,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 {
 	const char *heading = NULL;
 	int sel = st->start_sel, n = 0, b;
+	int held = -1;       /* the row under the cursor, by id (st->ids) */
 	float k;
 	/* A menu over the shelf draws when its picture changes (src/pace.h).
 	 * One over a game's paused frame or Now Playing (st->backdrop) draws
@@ -285,6 +287,10 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (n > cap) n = cap;
 		if (n <= 0) return MENU_LEFT_GONE;
 
+		/* A row that came or went above the cursor's: the cursor goes with
+		 * its row. Wi-Fi's comes to the top of Connections as an adapter
+		 * starts, and A opened the row above the one chosen */
+		sel = menu_sel_held(st->ids, n, sel, held);
 		/* The list is rebuilt every frame and can shrink under the cursor -
 		 * a rescan finding fewer networks, a row going away. Clamp first,
 		 * then land on something live. */
@@ -295,6 +301,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (!rows[sel].live) sel = menu_step_sel(rows, n, sel, -1);
 		}
 		if (st->sel_out) *st->sel_out = sel;
+		held = st->ids ? st->ids[sel] : -1;
 
 		plat_input_poll(&a->in);
 		/* The memory back at full before a press is acted on, whatever it
@@ -370,6 +377,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			                      : menu_step_heard(a, rows, n, sel, +1, IN_DOWN);
 			if (z) zr_press(z, plat_now_ms());
 		}
+		if (st->ids) held = st->ids[sel];
 
 		/* Volume and brightness keep working here, as they do everywhere.
 		 *
@@ -399,6 +407,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (g_menu_sel_to >= 0) {
 			sel = g_menu_sel_to < n ? g_menu_sel_to : n - 1;
 			g_menu_sel_to = -1;
+			held = -1;
 		}
 
 		/* Everything the runner did not consume goes to the screen, so a
@@ -437,6 +446,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (g_menu_sel_to >= 0) {
 				sel = g_menu_sel_to;
 				g_menu_sel_to = -1;
+				held = -1;
 			}
 			if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
 			/* The screen it opened was left with MENU: out of this one too,
@@ -780,6 +790,12 @@ kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap)
 	return keyboard_prompt_fields(a, &f, 1);
 }
 
+kb_result keyboard_search(app *a, const char *title, char *buf, int cap)
+{
+	kb_search_next();
+	return keyboard_prompt(a, title, buf, cap);
+}
+
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n)
 {
 	keyboard_transition tr = { .a = a };
@@ -807,7 +823,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 	int k = sel - 1;                    /* row 0 is the switch */
 	bool net_row = sel >= 1 && sel <= w->n;
 
-	/* Y scans, with the radio on; X forgets, on a network that was joined.
+	/* Y scans, with the radio on; X is Details, on a network that was joined.
 	 * Anywhere else they can do nothing, and say so. */
 	if (key == IN_Y) uisound_play(w->on ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 	if (key == IN_X)
@@ -815,10 +831,10 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		                                                  : DS_SOUND_DENY);
 	if (key == IN_Y && w->on) { wifi_begin_scan(w); return MENU_STAY; }
 
-	/* Forget a saved network. Only saved rows offer it - there is nothing to
-	 * forget about one the device has never joined, and a button that silently
-	 * does nothing on some rows is the same defect as a menu entry wired to
-	 * nothing.
+	/* Details, on a saved network: Connect, as A does (not on the one the
+	 * handheld is on), and Forget. Only saved
+	 * rows have it - there is nothing to forget about one the device has never
+	 * joined.
 	 *
 	 * Forgetting the CONNECTED network is allowed, deliberately. Refusing would
 	 * be safer - it drops the device off the LAN, taking Wi-Fi File Transfer and ssh
@@ -827,8 +843,15 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 	 * place to say what it costs is the confirm. */
 	if (key == IN_X && w->on && net_row && w->nets[k].known) {
 		char cur[WIFI_SSID_MAX], msg[160];
-		bool joined = wifi_status(cur, sizeof cur, NULL, 0) == WIFI_CONNECTED
-		              && !strcmp(cur, w->nets[k].ssid);
+		const bool joined = wifi_status(cur, sizeof cur, NULL, 0) == WIFI_CONNECTED
+		                    && !strcmp(cur, w->nets[k].ssid);
+		const menu_row more[2] = { { T(S_KEYHINT_CONNECT), NULL, true }, { T(S_WIFI_FORGET), NULL, true } };
+		/* The one it is on has nothing to connect to: Forget alone */
+		const int from = joined ? 1 : 0;
+		const int did = more_list(a, w->nets[k].ssid, more + from, 2 - from);
+
+		if (did < 0) return MENU_STAY;
+		if (did + from == 0) return wifi_key(a, ctx, IN_ACCEPT, sel);
 
 		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, w->nets[k].ssid);
 		if (confirm_ask(a, joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg)) {
@@ -940,7 +963,7 @@ bool wifi_join_saved(app *a)
 
 void wifi_screen(app *a)
 {
-	wifi_ui w = { 0 };
+	wifi_ui w = { .via_phone = net_via_phone };
 
 	/* Entering does not switch the radio on. It used to, which made the screen
 	 * impossible to leave in the off state: you opened it to turn wifi OFF and
@@ -948,7 +971,9 @@ void wifi_screen(app *a)
 	w.on = wifi_status(NULL, 0, NULL, 0) != WIFI_OFF;
 	if (w.on) wifi_begin_scan(&w);
 
+	/* A scan's results sort by signal: the cursor stays on its network, so
+	 * A joins, and X forgets, the one the player chose */
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS,
-	                           .fixed_w = menu_std_width(a) },
+	                           .fixed_w = menu_std_width(a), .ids = w.row_id },
 	         wifi_build, wifi_key, &w);
 }
