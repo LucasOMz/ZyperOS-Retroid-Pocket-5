@@ -966,6 +966,11 @@ pub(crate) mod tests {
         // lines with CR LF, one line put in twice
         let card = boot_txt(&into_boot(lit(), "v21").unwrap()).unwrap() + "zy_quick=1\r\nzy_start=plain\r\nzy_quick=0\r\n";
         assert_eq!(own_lines(&card), [("zy_start", "plain"), ("zy_quick", "0")]);
+        // Any zy_quick=0 holds the quick loader off, as the system reads it:
+        // one above a zy_quick=1, and one with blanks before it or after its
+        // "=". zy_quick=1 means nothing, so it is not kept
+        assert_eq!(own_lines("zy_quick=0\nzy_quick=1\n"), [("zy_quick", "0")]);
+        assert_eq!(own_lines("  zy_quick= 0\r\n"), [("zy_quick", "0")]);
         for (how, out) in [
             ("picked", into_boot(lit(), "hl-r46h-v20").and_then(|b| own_into_boot(b, &card))),
             ("kept", keep_into_boot(lit(), &card).and_then(|b| own_into_boot(b, &card))),
@@ -995,7 +1000,7 @@ pub(crate) mod tests {
         let out = boot_txt(&own_into_boot(lit(), "zy_quick=0\n").unwrap()).unwrap();
         assert_eq!((value_in(&out, "zy_start"), value_in(&out, "zy_quick")), (None, Some("0")));
         // Commented out, a value the system doesn't read, none: the image's file
-        for card in [CARDS, "#zy_start=plain\n# zy_quick=0\n", "zy_start=fast\nzy_quick=2\nzy_quick=\n"] {
+        for card in [CARDS, "#zy_start=plain\n# zy_quick=0\n", "zy_start=fast\nzy_quick=2\nzy_quick=\n", "zy_quick=1\n"] {
             assert!(own_lines(card).is_empty(), "{card}");
             assert_eq!(own_into_boot(lit(), card).unwrap(), lit(), "{card}");
         }

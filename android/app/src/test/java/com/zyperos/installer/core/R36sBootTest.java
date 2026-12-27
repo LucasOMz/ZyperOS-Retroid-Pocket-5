@@ -226,11 +226,16 @@ public class R36sBootTest {
         assertEquals("zy_clone=v3pa\nzy_panel=0\n", R36sBoot.keep("zy_clone=v3pa\n", new R36sBoot.CardLines("0", null, null, null, null, null)));
     }
 
-    /** The card's own start lines an update keeps: the last line of each, with a value the system reads, CR LF taken off */
+    /**
+     * The card's own start lines an update keeps, as the system reads them: zy_start=plain its last line, zy_quick=0 any
+     * line (one above a zy_quick=1, one with blanks before it or after its "="); zy_quick=1 means nothing. CR LF taken off
+     */
     @Test
-    public void theCardsStartLinesAreTheLastOnesWithAValueTheSystemReads() throws Exception {
+    public void theCardsStartLinesAreTheOnesTheSystemReads() throws Exception {
         assertEquals(new R36sBoot.OwnLines("plain", "0"), R36sBoot.ownLines("a=1\r\nzy_quick=1\r\nzy_start=plain\r\nzy_quick=0\r\n"));
-        assertEquals(new R36sBoot.OwnLines(null, "1"), R36sBoot.ownLines("zy_quick=1\n"));
+        assertEquals(new R36sBoot.OwnLines(null, "0"), R36sBoot.ownLines("zy_quick=0\nzy_quick=1\n"));
+        assertEquals(new R36sBoot.OwnLines(null, "0"), R36sBoot.ownLines("  zy_quick= 0\r\n"));
+        assertNull(R36sBoot.ownLines("zy_quick=1\n"));
         assertNull(R36sBoot.ownLines("#zy_start=plain\n# zy_quick=0\n"));
         assertNull(R36sBoot.ownLines("zy_start=fast\nzy_quick=2\nzy_quick=\n"));
         assertNull(R36sBoot.ownLines(Repo.text("plastron/buildroot/board/r36s/r36s-boot.txt")));
@@ -254,6 +259,6 @@ public class R36sBootTest {
         assertFalse(out.contains("\r"));
         assertEquals(Arrays.asList(image.split("\n", -1)), rest);
         // One alone: only that one
-        assertEquals(new R36sBoot.OwnLines(null, "1"), R36sBoot.ownLines(R36sBoot.withOwn(image, new R36sBoot.OwnLines(null, "1"))));
+        assertEquals(new R36sBoot.OwnLines("plain", null), R36sBoot.ownLines(R36sBoot.withOwn(image, new R36sBoot.OwnLines("plain", null))));
     }
 }

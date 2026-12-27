@@ -352,6 +352,28 @@ mod tests {
         assert_eq!(on_device(&mut Cursor::new(plain), dev("brick")).unwrap(), None, "a Brick card");
     }
 
+    /// A file with a byte that isn't UTF-8 (an accented letter in a comment,
+    /// saved by an older editor) is still read, mounted and in place: the
+    /// lines that matter are plain ASCII, so the one it has still counts
+    #[test]
+    fn a_file_that_isnt_utf8_is_still_read() {
+        use crate::cards::dev;
+        let file: &[u8] = b"# caf\xe9, in Latin-1\nzy_handheld=brickpro\n";
+        let dir = std::env::temp_dir().join(format!("zyperos-carried-latin1-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(BRICK_BOOT_TXT), file).unwrap();
+        assert_eq!(on_volume(&dir, dev("brick")), Some(dev("brickpro")), "mounted");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        let mut boot = Cursor::new(brick_boot(true));
+        {
+            let fs = fatfs::FileSystem::new(&mut boot, fatfs::FsOptions::new()).unwrap();
+            fs.root_dir().create_file(BRICK_BOOT_TXT).unwrap().write_all(file).unwrap();
+        }
+        let card = image_with(&boot.into_inner());
+        assert_eq!(on_device(&mut Cursor::new(card), dev("brick")).unwrap(), Some(dev("brickpro")), "in place");
+    }
+
     /// The RGB20S on the R36S's image is its board there: the card gets that
     /// row's lines in r36s-boot.txt, its panel and its parts, and no
     /// brick-boot.txt; an image from before it is refused

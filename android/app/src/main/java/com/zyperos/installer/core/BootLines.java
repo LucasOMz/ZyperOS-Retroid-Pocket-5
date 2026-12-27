@@ -106,6 +106,11 @@ public final class BootLines {
         fat.put("", r.bootTxt, R36sBoot.withOwn(text, lines).getBytes(StandardCharsets.UTF_8));
     }
 
+    /** The card's own start lines {@code own} that go on {@code handheld}'s card, or null */
+    public static R36sBoot.OwnLines ownFor(InstallerData data, InstallerData.Handheld handheld, R36sBoot.OwnLines own) {
+        return own != null && handheld.boards ? own : null;
+    }
+
     /** Whether r36s-boot.txt reads back with the card's own start lines {@code lines} as {@link #own} put them */
     public static void checkOwn(BootFat fat, InstallerData.R36s r, R36sBoot.OwnLines lines) throws IOException {
         if (lines == null) return;

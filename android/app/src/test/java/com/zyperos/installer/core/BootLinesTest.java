@@ -396,6 +396,19 @@ public class BootLinesTest {
         }
     }
 
+    /** The start lines go by the image the card is written with: the R36S's, for the R36S and the RGB20S it carries; no other */
+    @Test
+    public void theStartLinesGoByTheImageTheCardIsWrittenWith() throws Exception {
+        InstallerData d = Repo.data();
+        R36sBoot.OwnLines own = new R36sBoot.OwnLines("plain", "0");
+        assertEquals(own, BootLines.ownFor(d, d.handheld("r36s"), own));
+        assertEquals("the RGB20S, on the R36S's image", own, BootLines.ownFor(d, d.handheld("rgb20s"), own));
+        for (String id : new String[]{"pixel2", "brick", "brickpro", "smartpro", "smartpros", "g350", "rg35xxsp"}) {
+            assertNull(id, BootLines.ownFor(d, d.handheld(id), own));
+        }
+        assertNull(BootLines.ownFor(d, d.handheld("r36s"), null));
+    }
+
     /** The start lines a card's own r36s-boot.txt has, read from the card's own bytes */
     @Test
     public void aCardsOwnBootFileSaysWhichStartLinesItHas() throws Exception {

@@ -474,9 +474,34 @@ fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<cr
     crate::closed::of_image(&|| crate::image::open(source), progress, &|| false)
 }
 
+/// Whether an update reads the card's own start lines to keep them (r36s.rs,
+/// own_lines): for the image of a handheld with boards (the R36S's, which
+/// the RGB20S's card is too), whatever the page picked
+fn keeps_own_lines(action: Action, image: Option<crate::cards::Device>) -> bool {
+    let _ = (action, image);
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An update keeps the card's own start lines for an image of a handheld
+    /// with boards, whatever the page picked: a board, Not sure, Not sure with
+    /// the motor, or the RGB20S that image carries all write the R36S's image,
+    /// which is what is asked. An erase, and the images of handhelds without
+    /// boards, never read them
+    #[test]
+    fn an_update_reads_the_cards_start_lines_by_its_image() {
+        use crate::cards::dev;
+        assert!(keeps_own_lines(Action::Update, Some(dev("r36s"))));
+        assert!(keeps_own_lines(Action::Update, Some(dev("rgb20s").image())), "the RGB20S, on the R36S's image");
+        assert!(!keeps_own_lines(Action::Fresh, Some(dev("r36s"))), "an erase");
+        for id in ["pixel2", "brick", "brickpro", "smartpro", "smartpros", "g350", "rg35xxsp"] {
+            assert!(!keeps_own_lines(Action::Update, Some(dev(id).image())), "{id}");
+        }
+        assert!(!keeps_own_lines(Action::Update, None), "an image whose handheld this installer doesn't know");
+    }
 
     #[test]
     fn reads_the_helpers_lines() {
