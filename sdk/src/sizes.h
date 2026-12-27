@@ -9,7 +9,7 @@
 
 /* The languages, as zy_lang names them; the first is English */
 static const char *const ZY_SIZE_LANG[] = {
-	"en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko",
+	"en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko", "ru",
 };
 
 static const struct {
@@ -25,6 +25,7 @@ static const struct {
 	/* it */ { { "", " KB" }, { "", " MB" }, { "", " GB" }, { "", " TB" }, "," },
 	/* vi */ { { "", " KB" }, { "", " MB" }, { "", " GB" }, { "", " TB" }, "," },
 	/* ko */ { { "", " KB" }, { "", " MB" }, { "", " GB" }, { "", " TB" }, "." },
+	/* ru */ { { "", " \320\232\320\221" }, { "", " \320\234\320\221" }, { "", " \320\223\320\221" }, { "", " \320\242\320\221" }, "," },
 };
 
 #endif
