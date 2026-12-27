@@ -26,7 +26,14 @@ docker image inspect $IMAGE >/dev/null 2>&1 ||
 	docker build --platform linux/arm64 -q -f "$ROOT/mk/pcsx-rearmed.Dockerfile" -t $IMAGE "$ROOT/mk" >/dev/null
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/pcsx-discs.XXXXXX")
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 cp "$SO" "$W/core.so"
 [ -z "$OTHER" ] || cp "$OTHER" "$W/other.so"
 docker run --rm --platform linux/arm64 -v "$ROOT:/src:ro" -v "$W:/w" $IMAGE sh -c '
@@ -34,3 +41,4 @@ gcc-12 -std=gnu11 -O1 -Wall -Wextra -Werror -I/src/diatom/src \
 	-o /w/check /src/tools/pcsx-discs-check.c -ldl &&
 mkdir /w/discs && if [ -f /w/other.so ]; then set -- /w/other.so; fi &&
 /w/check /w/core.so /w/discs "$@"'
+DONE=1
