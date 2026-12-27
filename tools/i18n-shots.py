@@ -3483,6 +3483,14 @@ ROOM_ROW = 8         # units a row of the measure
 ROOM_SLACK = 16      # units an edge may move past half the added height
 ROOM_NEAR = 192      # a band this tall on the 4:3 canvas: nothing near that edge
 ROOM_STEP = 6        # levels of gray a plain band's next row may differ by
+# Album's viewer draws a screenshot at a whole number of the panel's pixels
+# (alb_fit), so on a taller canvas it can be the smaller one: 256 x 224 is
+# twice its size on the R36S's 640 x 480 and on the R36S Plus's 720 x 720 (768
+# wide would be 3 times). Its plain bands say the picture's size there and not
+# a part left behind, so it is held to the middle: its top band as tall as the
+# viewer's foot band
+ROOM_WHOLE = {"album-viewer-bars-off", "album-sheet-page"}
+ROOM_WHOLE_FOOT = "album-viewer-bars-off"
 ROOM_SEEN = {}       # (handheld, shot): (top band, bottom band, the canvas's height), every run's
 
 
@@ -3533,6 +3541,13 @@ def room_check(runs):
             t0, b0, h0 = ROOM_SEEN[(short, name)]
             most = (h - h0) // 2 + ROOM_SLACK
             if h <= h0:
+                continue
+            if name in ROOM_WHOLE and (d, ROOM_WHOLE_FOOT) in ROOM_SEEN:
+                foot = ROOM_SEEN[(d, ROOM_WHOLE_FOOT)][1]
+                if abs(t - foot) > ROOM_SLACK:
+                    bad.setdefault(tall, []).append(
+                        "en/%s: the picture is not in the middle of the %d-unit canvas: %d units plain over it, %d under it"
+                        % (name, h, t, foot))
                 continue
             for edge, here, there in (("top", t, t0), ("foot", b, b0)):
                 if there < ROOM_NEAR and here - there > most:
