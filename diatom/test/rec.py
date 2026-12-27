@@ -27,7 +27,8 @@ On the wall clock, since that is what the encoder's slowness is on: what is
 held to a number here is a count, a place on the sound's clock, or a rate
 beside the core's own of the same frames. A computer can stand still anywhere
 in a run and it says nothing of the recording: where a press itself would be
-another in that time, the run is on the test clock (PRESSED).
+another in that time, the run is on the test clock (PRESSED), and so is the one
+whose fast part is held to how long it took.
 
 Needs build/desktop (diatom, stubcore.so and fakerec) and SKIPS without it. SDL's dummy
 drivers: no window, no sound.
@@ -471,15 +472,21 @@ if r:
     ran = speed(r, g, 133)
     check("nothing is dropped, and the log says how slow the game was", r.said and r.said[1] < 75 and ran[0] - 1 < r.said[1] < ran[1] + 1, (r.said, ran))
 
+# On Diatom's test clock, so a busy machine makes no part of it longer. The game's
+# frames take 30 ms for a while and 4 ms after, so the fast turns are not all
+# as long: 1.5x for 6 polls, then 2x, about 270 frames
 r = run("fast forward", f"40:{M};43:{ML};{43+HELD}:;130:select;133:select+r2;136:select;139:select+r2;142:;"
-        f"400:select;403:select+l2;406:select;409:select+l2;412:;460:{M};463:{ML};{463+HELD}:;", 463 + HELD + 10, until=said("REC\t"))
+        f"400:select;403:select+l2;406:select;409:select+l2;412:;460:{M};463:{ML};{463+HELD}:;", 463 + HELD + 10, until=said("REC\t"),
+        env={"DIATOM_TEST_CLOCK": "1", "STUBCORE_FRAME_US": "4000", "STUBCORE_FRAME_US_AT": "133:30000,240:4000"})
 if r:
     g = whole(r, dropped=True)
-    quiet = sum(n for _, n, loud in g["sound"] if not loud)
-    # 1.5x for 6 polls, then 2x: about 270 frames in half their time
-    check("the fast part is silence, as long as it took", 1.5 < quiet / RATE < 3.2, quiet / RATE)
+    quiet = sum(n for _, n, loud in g["sound"] if not loud) / RATE
+    fast = (r.at[409] - r.at[133]) / 1e6                  # from the first R2 to the last L2
+    ran = (r.at[463] - r.at[43]) / 1e6 - HOLD / 1000      # from the hold's end to the press
+    near = 4 / FPS                                        # two turns: where in its turn a key fell
+    check("the fast part is silence, as long as it took", abs(quiet - fast) < near, (quiet, fast))
     check("the log says there was fast forward in it", r.said and r.said[2], r.said)
-    check("and as fast in the file as on the screen", g["end"] / RATE < 1.3 + quiet / RATE + 1.6, g["end"] / RATE)
+    check("and as fast in the file as on the screen", abs(g["end"] / RATE - ran) < near, (g["end"] / RATE, ran))
 
 # The real one, where ZyperOS's check-zyrec built it: its file read back
 if os.environ.get("ZYREC"):
