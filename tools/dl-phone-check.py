@@ -18,7 +18,11 @@ It fails unless:
   - Download after it asks again, and the run goes to its end with that one
     question, each song asked about once;
   - with no phone the same press asks nothing and the run goes;
-  - A on a game's Get What's Missing asks once, and Not Now starts nothing.
+  - A on a game's Get What's Missing, and on its Cheats row alone, asks once:
+    Not Now starts nothing, Download starts it, and with no phone nothing is
+    asked;
+  - pressed on the last run's end while the count goes on, Not Now leaves that
+    page as it was.
 
 Passed over, and said so, on a machine with no network to ask on."""
 import http.server
@@ -47,6 +51,8 @@ GAME = "Spyro the Dragon (USA)"
 ASKED = re.compile(r"downloads-test: asked (\w+)\|(.*)$", re.M)
 STEP = re.compile(r"downloads-test: (\S+) view=(\d+) .* live=(\d)$", re.M)
 GET = re.compile(r"downloads-test: get PlayStation\|.* taken=(\d) started=(\d) left=(\d+)$", re.M)
+
+END = re.compile(r"downloads-test: end shown=(\d)$", re.M)
 
 
 def devices():
@@ -147,11 +153,26 @@ def main():
                 card = Path(tmp) / "card"
                 R.demo_card(card, None, {"artwork": {}})
                 R.set_settings(card, {"tour.done": "1"}, True)
-                code, log = walk(binary, card, d, "counted,get=PlayStation|%s,no" % GAME, url)
+                for row, name in (("get", "Get What's Missing"), ("cheats", "the Cheats row")):
+                    for answer, phone in (("no", True), ("yes", True), (None, False)):
+                        script = "counted,%s=PlayStation|%s%s" % (row, GAME, "," + answer if answer else "")
+                        code, log = walk(binary, card, d, script, url, phone)
+                        logs.append(log)
+                        q, got = [a for a, _ in ASKED.findall(log)], GET.findall(log)
+                        who = "%s: %s, %s" % (d, name, "asked, %s" % answer if phone else "no phone")
+                        need(code == 0 and q == ([answer] if phone else []), "%s: asked %s (ended with %d)" % (who, q, code))
+                        need(len(got) == 1 and got[0][:2] == ("1", "0" if answer == "no" else "1") and
+                             (answer != "no" or got[0][2] == "0"), "%s: taken, started, left: %s" % (who, got))
+
+            # The last run's end, Download pressed again while it counts
+            with tempfile.TemporaryDirectory(prefix="zyperos-dl-phone-") as tmp:
+                card = Path(tmp) / "card"
+                M.make_card(card)
+                code, log = walk(binary, card, d, head + "A,yes,run,end,again,no,counted,end", url)
                 logs.append(log)
-                q, got = [a for a, _ in ASKED.findall(log)], GET.findall(log)
-                need(code == 0 and q == ["no"], "%s: Get What's Missing asked %s, not once (ended with %d)" % (d, q, code))
-                need(got == [("1", "0", "0")], "%s: Get What's Missing with Not Now: %s, not taken and nothing started" % (d, got))
+                q, ends = [a for a, _ in ASKED.findall(log)], END.findall(log)
+                need(code == 0 and q == ["yes", "no"], "%s: again on the last run's end: asked %s (ended with %d)" % (d, q, code))
+                need(ends == ["1", "1"], "%s: the last run's end is shown %s, before and after Not Now" % (d, ends))
     finally:
         server.shutdown()
         server.server_close()
@@ -161,7 +182,7 @@ def main():
             print("FAIL", f)
         print("(the launcher's output: build-native/dl-phone-check.log)")
         return 1
-    print("ok: over a phone's data Download and Get What's Missing ask once and Not Now gets nothing, on %s"
+    print("ok: over a phone's data Download, Get What's Missing and a game's one row ask once, and Not Now gets nothing and keeps the page, on %s"
           % ", ".join(handhelds))
     return 0
 

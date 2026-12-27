@@ -1792,8 +1792,8 @@ it closes 10 seconds later). While USB tethering is on, the handheld
 has the phone's internet: its clock sets itself from it, and **MENU >
 Downloads**, Cover and Video, System Update
 and PortMaster's install work over it as over Wi-Fi. Since the phone may be
-on mobile data, **Download** in MENU > Downloads and a game's **Get What's
-Missing** ask first: **Download** goes on, and **Not Now** gets nothing and
+on mobile data, **Download** in MENU > Downloads and what you get from a game's
+page there ask first: **Download** goes on, and **Not Now** gets nothing and
 leaves the page as it was. A System Update download that was cut short waits
 for **A** rather than starting again by itself. **Sync**, once you turned it
 on, also runs over the phone's internet, by itself: to stop it, turn **Sync**

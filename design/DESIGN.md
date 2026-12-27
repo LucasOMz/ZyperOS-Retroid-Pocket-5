@@ -6406,10 +6406,13 @@ Art and Album Art come back while it holds (sys_ui.online). The phone may be
 on mobile data: when the route out with the lowest metric is phone0's
 (metered), nothing large starts by itself. System Update still looks, as
 that is small, but a download cut short waits for A (su_auto_step). MENU >
-Downloads' run and a game's Get What's Missing (11.53) ask first, one
+Downloads' run, its Achievements page's Download, and a game's Get What's
+Missing and the row of one kind (11.53) ask first, one
 question for all of what the press gets (CQ_DL_METERED, 11.3): **Downloads**,
 "Download over your phone's mobile data?", the cursor on Download, B Not Now,
-which leaves the page as it was. Sync (11.83) is the exception: the player
+which leaves the page as it was. It is asked at the press: a run that began on
+Wi-Fi goes on when the phone becomes the way out. One picture or video picked
+by hand on a game's Cover and Video page is not asked about. Sync (11.83) is the exception: the player
 turned it on, and over a phone it runs as on any network, states and BIOS
 files too, since a save that came without its state would leave the resume
 behind. Closing USB File Transfer (B) leaves the link, its lease and its route

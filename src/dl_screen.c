@@ -2385,7 +2385,7 @@ static bool names_rule(const char *folder)
 static const char *g_dl_test;
 static bool test_answer(const char *q);
 
-static bool phone_data_ok(app *a)
+bool downloads_phone_ok(app *a)
 {
 	char q[256];
 	bool yes;
@@ -2424,7 +2424,7 @@ static bool run_start(dl_view *v, int only)
 		result_message(v->a, T(S_DOWNLOADS_HEADING), T(S_SCRAPER_NO_ROOM));
 		return false;
 	}
-	if (!phone_data_ok(v->a)) {
+	if (!downloads_phone_ok(v->a)) {
 		v->not_now = true;
 		return false;
 	}
@@ -3086,6 +3086,8 @@ static menu_result game_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (sel == DLK_NAMES || sel == DLK_ACH || sel == DLK_CHEATS) {
 		if (x->g->st[sel] != GS_MISS || !one_can(a, x, sel)) return MENU_FAILED;
+		/* A row can bring more than it says: names come with the video */
+		if (!downloads_phone_ok(a)) return MENU_CHANGED;
 		x->queue[0] = sel;
 		x->nq = 1;
 		x->at = 0;
@@ -3098,7 +3100,7 @@ static menu_result game_key(app *a, void *ctx, in_button key, int sel)
 			if (x->g->st[k] == GS_MISS && one_can(a, x, k) && !(k == DLK_VIDEOS && x->g->st[DLK_COVERS] == GS_MISS))
 				x->queue[x->nq++] = k;
 		if (!x->nq) return MENU_FAILED;
-		if (!phone_data_ok(a)) {
+		if (!downloads_phone_ok(a)) {
 			x->nq = 0;
 			return MENU_CHANGED;
 		}
@@ -3610,8 +3612,9 @@ static bool test_answer(const char *q)
 }
 
 /* get=FOLDER|NAME: A on Get What's Missing in that game's panel, and
- * whether something of it started, which it lets go */
-static void test_get(dl_view *v, const char *what)
+ * whether something of it started, which it lets go; cheats=FOLDER|NAME: the
+ * same on its Cheats row (`row` says which) */
+static void test_get(dl_view *v, const char *what, int row)
 {
 	const char *bar = strchr(what, '|');
 	const system_cfg *sc = NULL;
@@ -3629,7 +3632,7 @@ static void test_get(dl_view *v, const char *what)
 		if (strcmp(v->games[i].name, bar + 1)) continue;
 		one_look(&x);
 		g_one = &x;
-		r = game_key(v->a, &x, IN_ACCEPT, GP_GET);
+		r = game_key(v->a, &x, IN_ACCEPT, row);
 		fprintf(stderr, "downloads-test: get %s taken=%d started=%d left=%d\n", what, r != MENU_FAILED,
 		        x.phase != ONE_IDLE, x.nq);
 		if (x.phase == ONE_SS) ss_run_cancel();
@@ -3784,7 +3787,15 @@ static void dl_test(dl_view *v, app *a)
 	if (!strncmp(tok, "fake=", 5)) fake_start(v, atoi(tok + 5));
 	if (!strncmp(tok, "list=", 5)) test_list(v, tok + 5);
 	if (!strncmp(tok, "look=", 5)) test_look(v, tok + 5);
-	if (!strncmp(tok, "get=", 4)) test_get(v, tok + 4);
+	if (!strncmp(tok, "get=", 4)) test_get(v, tok + 4, GP_GET);
+	if (!strcmp(tok, "end")) fprintf(stderr, "downloads-test: end shown=%d\n", top_of(v)->v == V_DONE);
+	/* Download on the last run's end, before the new count is whole */
+	if (!strcmp(tok, "again")) {
+		dl_count_again(a, v->only);
+		v->c = NULL;
+		download(v, -1);
+	}
+	if (!strncmp(tok, "cheats=", 7)) test_get(v, tok + 7, DLK_CHEATS);
 	if (!strcmp(tok, "hub")) test_hub(v);
 	if (!strncmp(tok, "shot=", 5)) {
 		SDL_Surface *out = SDL_CreateRGBSurfaceWithFormat(0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, 32,
@@ -3900,10 +3911,14 @@ static void dl_page(app *a, const char *only)
 			if (f->v == V_SYSTEMS && v->c && f->row >= v->c->n) f->row = v->c->n ? v->c->n - 1 : 0;
 			if (v->pending != -2 && v->c) {
 				int p = v->pending;
+				bool go;
 
+				/* the last run's end is taken off, but by Not Now,
+				 * which leaves the page as it was */
 				v->pending = -2;
-				if (f->v == V_DONE) v->depth--;
-				if (run_start(v, p)) open_run(v);
+				go = run_start(v, p);
+				if (f->v == V_DONE && !v->not_now) v->depth--;
+				if (go) open_run(v);
 				else if (v->not_now) dirty = true;
 				else if (p >= 0 && dl_kind_blocked(v->c, (dl_kind)p)) to_account(p == DLK_ACH);
 				else uisound_play(DS_SOUND_DENY);
