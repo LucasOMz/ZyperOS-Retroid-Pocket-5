@@ -1142,7 +1142,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.
 - **PortMaster ports.** Add `DEV_HELPER_PORTS` and `DEV_HELPER_PORTKEYS` in its build; `tools/pkdev_<backend>.c`; `HAS_PORTS` and the rest in `sd/<id>/device.sh`. Check: `make check-portkernel`, `make check-portlibs`, `make check-pkkeys`. Say it in [the guide](guide.md#portmaster).
-- **Rumble in ports.** Add the motor on its pad's driver (`has_rumble`), or a pad for ports that has it. Check: `make check-rumble`. Say it in [the guide](guide.md#rumble).
+- **Rumble in ports.** Add its motor's force feedback, or its line as `pkdev_motor` in its `tools/pkdev_<backend>.c`. Check: `make check-rumble`, `make check-pkmotor`. Say it in [the guide](guide.md#rumble).
 - **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **PICO-8 Shader and Border.** Add `DEV_HELPER_P8FX` in its build. Check: `make check-p8fx`, `make check-gpu-upright`. Say it in [the guide](guide.md#pico-8).

@@ -939,12 +939,13 @@ def cable_files(h):
 
 
 def port_rumble(h):
-    """A port asks the pad it reads, so the motor has to be the pad's"""
+    """A port asks the pad it reads: portkeys' copy of the joypad, which has
+    any motor ZyperOS itself runs (tools/pkcopy.c)"""
     if not h.helper("DEV_HELPER_PORTS"):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
     if not h.v("rumble") and not added_motor(h):
         return no("its profile's `rumble` is off")
-    return yes() if h.img.kernel_adds("has_rumble") else no("its pad's driver has no force feedback")
+    return yes()
 
 
 # The systems whose games it records, a field that comes with the recorder
@@ -1915,11 +1916,11 @@ ROWS = [
                 "ports in only some of its build (`DEV_HELPER_PORTS`) and its start script (`HAS_PORTS`, "
                 "`HAS_PORTMASTER`)")]),
     row("Games and ports", "Rumble in ports",
-        "Yes where it runs ports, the profile's `rumble` is true and its pad's driver has force feedback, which is "
-        "what a port asks",
+        "Yes where it runs ports and the profile's `rumble` is true, or its owner can add a motor: a port plays on "
+        "portkeys' copy of the pad, which has the motor (`tools/pkcopy.c`)",
         port_rumble, ["rumble", "DEV_HELPER_PORTS"],
-        add="the motor on its pad's driver (`has_rumble`), or a pad for ports that has it",
-        check="`make check-rumble`", guide="rumble"),
+        add="its motor's force feedback, or its line as `pkdev_motor` in its `tools/pkdev_<backend>.c`",
+        check="`make check-rumble`, `make check-pkmotor`", guide="rumble"),
     row("Games and ports", "32-bit ports",
         "Yes where its image carries the 32-bit libraries (`lib32`)",
         ports32, ["pkg:LIB32"],
