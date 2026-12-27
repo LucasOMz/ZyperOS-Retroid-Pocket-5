@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Share Games' screens (src/share_screen.h) */
 #include <limits.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,7 @@
 #include "hare.h"
 #include "home.h"           /* home_art_key */
 #include "hotspot.h"
+#include "httpd.h"
 #include "i18n.h"
 #include "keyhints.h"
 #include "link.h"
@@ -679,6 +681,26 @@ static unsigned long long rows_done(const share_row *rows, int n)
 	return done;
 }
 
+/* What the sender has sent by now, taken in. A game's files come one after
+ * the other, each a connection of its own, and one step a drawn frame made
+ * three frames of every small file: a port of 1,500 files took minutes. So
+ * while files come, the page goes on with the next one for a part of the
+ * frame, and waits for it no longer than that. Over any other screen it only
+ * goes on with what is there. */
+#define TAKE_IN_MS 6
+static void take_in(bool moving)
+{
+	unsigned from = engine_ms();
+
+	for (;;) {
+		struct pollfd next = { .fd = httpd_fd(), .events = POLLIN };
+		bool did = hare_poll() != 0;
+
+		if (!moving || (!did && !G.recv_page) || engine_ms() - from >= TAKE_IN_MS) return;
+		if (!did && (next.fd < 0 || poll(&next, 1, 1) < 0)) return;
+	}
+}
+
 void share_tick(app *a, bool home)
 {
 	unsigned now = plat_now_ms();
@@ -715,7 +737,7 @@ void share_tick(app *a, bool home)
 	                  G.sv.stage == SS_IDLE, self_name());
 	/* The engine's own clock, which it reads itself between passes */
 	share_recv_tick(engine_ms());
-	if (share_recv_serving()) hare_poll();
+	if (share_recv_serving()) take_in(recv_moving(share_recv_stage_now()));
 	rs = share_recv_stage_now();
 	/* An offer that comes in with the cable up holds the cable until its
 	 * session ends, the page open or not */
