@@ -49,18 +49,22 @@ static bool on_card(const char *path)
 }
 
 /* `from` to `to`, which no file is, by `part` beside it where the two are on
- * two cards */
+ * two cards. Renamed and not written out (card2io_rename's 1) is moved on one
+ * card; over two it is not yet, and `from` stays until the next look finds the
+ * same picture at `to` */
 static bool move(const char *from, const char *part, const char *to)
 {
-	if (card2io_rename(from, to) == 0) return true;
+	int r;
+
+	if (card2io_rename(from, to) >= 0) return true;
 	if (errno != EXDEV) return false;
 	card2io_unlink(part);
 	if (!card2io_copy(from, part)) return false;
-	if (!on_card(part) || card2io_rename(part, to) != 0) {
+	if (!on_card(part) || (r = card2io_rename(part, to)) < 0) {
 		card2io_unlink(part);
 		return false;
 	}
-	return true;
+	return !r;
 }
 
 /* Which of a kept cover's names "<stem>.png" (1) and "<stem> (N).png" are

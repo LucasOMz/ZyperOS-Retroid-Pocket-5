@@ -872,7 +872,7 @@ static bool phone_token(const char *text, char *why, size_t n)
 static bool type_it(mesh_view *v)
 {
 	char buf[256] = "", token[160];
-	kb_result k = keyboard_prompt(v->a, T(v->svc->s_token), buf, sizeof buf);
+	kb_result k = keyboard_prompt_secret(v->a, T(v->svc->s_token), buf, sizeof buf);
 
 	if (k == KB_ACCEPT && buf[0]) {
 		if (v->svc->token(buf, token, sizeof token)) token_given(v, token);

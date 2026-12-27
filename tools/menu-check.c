@@ -1074,8 +1074,8 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_REPORT].label, "Report a Bug"), "it is there");
 	ck(rows[PM_REPORT].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_REPORT].value, "and says nothing in the value column");
-	ck(PM_REPORT == PM_TOUR + 1 && sys_menu_tab_of(PM_REPORT) == PT_HELP,
-	   "and sits right after Show Tutorial, in Help");
+	ck(PM_REPORT == PM_NEWS + 1 && sys_menu_tab_of(PM_REPORT) == PT_HELP,
+	   "and sits right after What's New, in Help");
 	ck(b.sound[PM_REPORT] == 0, "a row that opens a screen is plain");
 
 	/* Suggest an Idea (src/report_screen.h, DESIGN.md 11.86): right after
@@ -1138,8 +1138,27 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_TOUR].label, "Show Tutorial"), "it is there");
 	ck(rows[PM_TOUR].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_TOUR].value, "and says nothing in the value column");
-	ck(PM_TOUR == PM_REPORT - 1 && sys_menu_tab_of(PM_TOUR) == PT_HELP,
-	   "and sits in Help, over Report a Bug");
+	ck(PM_TOUR == PM_NEWS - 1 && sys_menu_tab_of(PM_TOUR) == PT_HELP,
+	   "and sits in Help, over What's New");
+
+	/* What's New (src/whatsnew.h, DESIGN.md 11.94): a screen of what this
+	 * version adds, over Report a Bug, where the handheld has any of it */
+	printf("the What's New row:\n");
+	ck(!strcmp(rows[PM_NEWS].label, "What's New"), "it is there");
+	ck(rows[PM_NEWS].live && !rows[PM_NEWS].value, "live, and nothing in its value column");
+	ck(PM_NEWS == PM_REPORT - 1 && sys_menu_tab_of(PM_NEWS) == PT_HELP, "and sits over Report a Bug, in Help");
+	ck(b.sound[PM_NEWS] == 0, "a row that opens a screen is plain");
+	{
+		menu_row nr[MENU_MAX_ROWS];
+		menu_bufs nb;
+		const char *nh;
+		int nn;
+
+		u.no_news = true;
+		nn = sys_menu_build(&u, nr, &nb, &nh);
+		ck(nn == n - 1 && !has_label(nr, nn, "What's New"), "nothing new on this handheld: no row");
+		u.no_news = false;
+	}
 
 	/* Developer Tools (src/devtools.h, DESIGN.md 11.80): System's last row,
 	 * there only while Developer Mode is on, its name in English as its
@@ -1154,7 +1173,7 @@ static void zyperos_menu_online(void)
 	{
 		/* Help and System's end, with and without a test build, and on a
 		 * release image with Developer Mode locked and unlocked */
-		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_REPORT, PM_IDEA };
+		static const pm_row help[] = { PM_TEST, PM_CONTROLS, PM_TOUR, PM_NEWS, PM_REPORT, PM_IDEA };
 		menu_row dr[MENU_MAX_ROWS];
 		menu_bufs db2;
 		const char *dh;
@@ -1169,10 +1188,10 @@ static void zyperos_menu_online(void)
 				u.no_devtools = !dev;
 				u.no_developer = !dev;
 				tn = sys_menu_tab_rows(&u, PT_HELP, tab);
-				ok = tn == 4 + test;
+				ok = tn == 5 + test;
 				for (k = 0; ok && k < tn; k++) ok = tab[k] == help[k + !test];
-				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, Report a Bug, "
-				   "Suggest an Idea");
+				ck(ok, "Help: Test This Build on a test build alone, Controls, Show Tutorial, What's New, "
+				   "Report a Bug, Suggest an Idea");
 				tn = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 				ck(tn > 3 && (dev ? tab[tn - 1] == PM_DEVTOOLS && tab[tn - 2] == PM_DEVELOPER &&
 				                    tab[tn - 3] == PM_ABOUT && tab[tn - 4] == PM_CHANNEL

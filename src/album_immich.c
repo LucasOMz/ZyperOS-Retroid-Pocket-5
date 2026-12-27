@@ -5,7 +5,7 @@
 #include "album_screen.h"
 
 #include "ds/layout.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "immich_screen.h"
 #include "immichcache.h"
@@ -584,7 +584,7 @@ bool album_imm_save(album_state *st, int i)
 	if (it.when < 0) it.when = 0;
 	alb_put_in(&st->it, &st->n, &it);
 	uisound_play(DS_SOUND_ACCEPT);
-	ds_pop_say(-1, T(S_IMMICH_SAVED), plat_now_ms());
+	hometoast_say(TOASTART_CAMERA, TOAST_DONE, T(S_IMMICH_SAVED), true);
 	fprintf(stderr, "album: a photo saved to the card\n");   /* never its name: a log is sent to others */
 	return true;
 }

@@ -217,11 +217,13 @@ KNOWN = {
     # a pop-up over a game: Diatom draws it, so a name cannot be in one
     "launch_screen.c:launch_on_run": "memcpy(it.bare, it.head, sizeof it.bare);",
     "main.c:notice_pump": "if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);",
-    "notice.c:render": "if (private_plain(heading) != heading || private_plain(body) != body) {",
+    "notice.c:notice_render": "if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {",
     # a screenshot of a private frame: its picture is in the notice
     "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "g_lock_secret = private_marked();"),
-    "menukeys_screen.c:mk_overlay": "g_say.secret = g_shot_secret;",
-    "menukeys_screen.c:note_draw": "if (g_say.secret) private_mark();",
+    "menukeys_screen.c:note_saved": "g_saved_path, MK_NOTICE_MS, true, g_shot_secret);",
+    # a toast's words are drawn once and shown for seconds: marked each frame
+    "hometoast.c:px_make": "g_first.secret = it->secret || names(it->head) || names(it->body);",
+    "hometoast.c:put": "if (m->secret) private_mark();",
     # the lock over a private page, which it shows blurred
     "menukeys_screen.c:lock_draw": "if (over == LOCK_SCREEN && g_lock_secret) private_mark();",
     # the game has the panel again, whatever the last frames here did
@@ -282,6 +284,7 @@ KNOWN = {
     "clients.c:clients_count": "no: how many browsers",
     "syncd.c:syncd_hub_pick": "no: it goes to Syncthing",
     "devmode_screen.c:dev_ssh_forget": "no: it wipes it",
+    "devmode_screen.c:dev_cable_has_addr": "no: it compares it, and nothing shows it",
     "devmode_screen.c:dev_ssh_tick": "no: it starts SSH with it",
     "hare.c:on_request": "no: the page's own answer, in the browser",
     "hotspot.c:start": "no: it makes the network",
@@ -345,6 +348,7 @@ FETCHES = {
     "player2_screen.c:p2op_cable_ready": 2,
     "clients.c:clients_count": 2,
     "devmode_screen.c:dev_ssh_forget": 2,
+    "devmode_screen.c:dev_cable_has_addr": 2,
     "devmode_screen.c:dev_ssh_tick": 10,
     "hare.c:on_request": 0,
     "main.c:main": 10,
@@ -539,7 +543,7 @@ http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
 883 MB | 19796 left today | 1 joined | 1 connected | 1 signed in | found:%d | result:%d,%d,%d | 1.1.2-rc.3 | 1.144.1
 85 -5 4100 wall 1 1 | 100 -5 4290 wall 1 1 | 92 1480 4150 wall 1 | 62 1480 4120 wall 1""",
     "a button, a page or a state, by the word the code has for it": """
-SELECT+%s | SELECT+R2 | SELECT+L1 | PIN | Wi-Fi password | Storage | Controls | Ports | (none) | selected | eject-first | works | refused | port
+MP4 | SELECT | SELECT+%s | SELECT+R2 | SELECT+L1 | PIN | Wi-Fi password | Storage | Controls | Ports | (none) | selected | eject-first | works | refused | port
 idle | in | out | both | closing | finish | gone | paused | shot | design | light | all | page | library | main | card2 | hotkeys
 screenshot | launcher_shader | dpad | select | start | menu | volup | voldn | power | l1 | r1 | l2 | r2 | f1 | f2 | l3 | r3
 home | rest | menu-dot-low | menu-dot-middle | menu-dot-high | us | jp | eu | kr | au | wor | br | av1 | prores

@@ -36,6 +36,9 @@ void mk_no_menu_key(mb_choice c);
  * (`game`): SELECT held is the MENU Button, on a unit with no MENU key, the
  * game told and a notice up; already so, only the notice */
 void mk_rescue(bool game);
+/* Whether this unit has none: said by the tutorial's player, or by the
+ * board's device tree (MB_NO_KEY_TREE), and its key never pressed since */
+bool mk_no_key(void);
 /* How many times the handheld's own MENU key has gone down, its stand-in's
  * not counted: a change says the key is there */
 unsigned mk_own_menus(void);
@@ -48,11 +51,12 @@ bool mk_menu_held(void);
  * message): "Screenshot saved" once the picture is on the card */
 void mk_overlay(SDL_Renderer *r);
 
-/* A notice over the screen that is up, as "Screenshot saved" is: `picture` a
+/* A toast over the screen that is up, as "Screenshot saved" is, and how it
+ * went (src/toast.h): `picture` a
  * shot or a recording, its folder said where `body` is NULL; NULL for none */
-void mk_note(const char *head, const char *body, const char *picture);
+void mk_note(toast_tone tone, const char *head, const char *body, const char *picture);
 /* The same for four seconds: one that nobody waits for */
-void mk_note_long(const char *head, const char *body, const char *picture);
+void mk_note_long(toast_tone tone, const char *head, const char *body, const char *picture);
 /* The folder of the launcher's own shots and recordings on the card, made
  * where there is none */
 bool mk_shot_dir(char *to, size_t n);

@@ -76,6 +76,12 @@
 
 /* launch.sh polls for this and powers the device down when it appears. */
 #define ZYPEROS_POWEROFF_FLAG "/tmp/zyperos_poweroff"
+/* There from the moment a power-off begins (POWER over a game, which then
+ * saves) and not only once it is asked of launch.sh: plastron's hwdog, which
+ * turns the handheld off when POWER is held, gives it more time then
+ * (hwdog.c's ENDING). Written by plat_ending and launch.sh's port_power,
+ * nothing else; taken away as the launcher starts. */
+#define ZYPEROS_ENDING_FLAG "/run/zyperos-ending"
 /* And restarts it with this one: System Update's Restart Now, which the next
  * start's switch (docs/updates.md) is waiting for. */
 #define ZYPEROS_REBOOT_FLAG "/tmp/zyperos_reboot"
@@ -208,6 +214,10 @@ bool plat_sign_room(int *panel_w, float *scale);   /* optional: false */
 bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y);   /* optional: false */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
+/* The size of plat_save_screen_hidden's picture as it is seen, landscape,
+ * where it is the panel's own; false where the device saves the canvas at
+ * usbdrive's 480 rows (src/usbdrive_pics.h) */
+bool plat_save_size(int *w, int *h);   /* optional: false */
 /* plat_save_screen's opposite: a picture of the panel as the panel shows it,
  * src/portmenu.h's still (a port's frame, saved by portkeys under the in-game
  * menu), turned back into the landscape this process draws in, as a texture
@@ -619,6 +629,9 @@ bool plat_resident_crashed(void);   /* shared: resident.c */
 /* Whether the launcher asked the last game to stop (Quit, POWER, px2-open...):
  * one that then died on its way out did not stop by itself */
 bool plat_resident_stop_asked(void);   /* shared: resident.c */
+/* The last game's crash came as its core started on Vulkan, before its first
+ * frame: its next start is on OpenGL ES (src/vkstart.h) */
+bool plat_resident_vulkan_crashed(void);   /* shared: resident.c */
 /* Waits up to `max_ms` for no Diatom to be running (a crashed one still on
  * its way out); false when one still is */
 bool plat_resident_wait_gone(unsigned max_ms);   /* shared: resident.c */
@@ -681,6 +694,8 @@ bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
                            int timeout_ms);   /* shared: resident.c */
 
 void plat_request_poweroff(void);   /* shared: platform.c */
+/* A power-off has begun, or is over without one (ZYPEROS_ENDING_FLAG) */
+void plat_ending(bool on);          /* shared: platform.c */
 void plat_request_reboot(void);   /* shared: platform.c */
 
 /* The two level scales, stated once. ZyperOS shares them verbatim with
@@ -834,8 +849,9 @@ bool plat_cable_link(char *addr, size_t n);   /* optional: false, files over Wi-
  * while files are to go over the cable; the screen then waits for the link
  * and says how far it is (plat_cable_sense), and its address follows
  * plat_cable_link. The Pixel 2's link is the way already (its port's
- * role); the Brick's link is usb0's carrier, which comes some time after
- * the computer, so its way is the computer on the cable. */
+ * role); the Brick's and the RG35XX SP's link is usb0's carrier, which comes
+ * some time after the computer, and only once the link is asked for, so
+ * their way is the computer on the cable. */
 bool plat_cable_way(char *addr, size_t n);   /* optional: plat_cable_link(addr, n) */
 /* The handheld's own address on that cable's network, a computer on it or
  * not: what a server for the computer binds (NES Player 2's p2d). Its own,

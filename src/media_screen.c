@@ -31,7 +31,7 @@
 #include "topbar.h"
 #include "ui.h"
 #include "ds/layout.h"   /* DS_FOOT_Y */
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "uisound.h"
 #include "zyperdraw.h"
 #include "levels.h"
@@ -194,7 +194,7 @@ static void media_read_card(media_view *v)
 		mf_file_settle(v->roms, v->folder, v->stem);
 		/* One of the player's own that has no place here is in Album from now */
 		if (coverkeep_out(P_CARD, v->roms, v->folder, v->stem)) {
-			ds_pop_say(-1, T(S_MEDIA_KEPT), plat_now_ms());
+			hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_MEDIA_KEPT), true);
 			shots_changed();
 		}
 	}
@@ -680,7 +680,8 @@ static void media_unchanged(media_view *v)
 {
 	uisound_play(DS_SOUND_DENY);
 	media_read_card(v);
-	result_message(v->a, T(S_MEDIA_ROW), T(mf_file_name_fits(v->stem) ? S_MEDIA_UNCHANGED : S_MEDIA_NAME_LONG));
+	result_message(v->a, T(S_MEDIA_ROW), T(mf_card_full() ? S_GAMEMENU_SYSTEM_FULL :
+	                                       mf_file_name_fits(v->stem) ? S_MEDIA_UNCHANGED : S_MEDIA_NAME_LONG));
 }
 
 /* A on Change Cover's page: the screenshot the cover, or Before put back.
@@ -695,13 +696,21 @@ static void media_pick_own(media_view *v, int c)
 	const bool on_used = c >= 0 && c == v->used;
 
 	if (on_used) c = -1;
-	if (c < 0 ? !(v->was_none ? mf_file_own_off : mf_file_put_back)(v->roms, v->folder, v->stem)
-	          : !gameshot_path(P_CARD, v->shelf_folder, v->stem, &v->shots[c], from, sizeof from) ||
-	            !mf_file_use_own(v->roms, v->folder, v->stem, from, v->shots[c].when, dest, sizeof dest)) {
+	bool done;
+
+	if (c < 0) {
+		done = (v->was_none ? mf_file_own_off : mf_file_put_back)(v->roms, v->folder, v->stem);
+	} else {
+		mf_notes_clear();
+		done = gameshot_path(P_CARD, v->shelf_folder, v->stem, &v->shots[c], from, sizeof from) &&
+		       mf_file_use_own(v->roms, v->folder, v->stem, from, v->shots[c].when, dest, sizeof dest);
+	}
+	if (!done && !mf_in_place()) {
 		media_unchanged(v);
 		return;
 	}
-	uisound_play(DS_SOUND_ACCEPT);
+	/* Changed and not written out: as media_pick says it */
+	uisound_play(done ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 	v->changed = true;
 	if (c >= 0) art_shrink(dest);
 	media_read_card(v);
@@ -722,8 +731,12 @@ static void media_pick(media_view *v)
 	if (v->own) { media_pick_own(v, c); return; }
 	if (c < 0) {
 		/* Put Back: the cover there was, and the one there is to Before */
-		if (!mf_put_back()) { media_unchanged(v); return; }
-		uisound_play(DS_SOUND_ACCEPT);
+		bool done = mf_put_back();
+
+		if (!done && !mf_in_place()) { media_unchanged(v); return; }
+		/* Changed and not written out: the page shows it, and says neither
+		 * that it did not change nor that it is done */
+		uisound_play(done ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 		v->changed = true;
 		v->big = false;
 		media_read_card(v);
@@ -740,8 +753,10 @@ static void media_pick(media_view *v)
 		return;
 	}
 	if (st->c[c].full_st != MFT_HAVE) { uisound_play(DS_SOUND_DENY); return; }
-	if (!mf_use(c, dest, sizeof dest)) { media_unchanged(v); return; }
-	uisound_play(DS_SOUND_ACCEPT);
+	bool done = mf_use(c, dest, sizeof dest);
+
+	if (!done && !mf_in_place()) { media_unchanged(v); return; }
+	uisound_play(done ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 	art_shrink(dest);
 	v->changed = true;
 	v->big = false;
@@ -889,7 +904,6 @@ static void media_run(app *a, int owner, const game_entry *g, bool own)
 		 * what A does there (tools/album-walk-check.py) */
 		if (own) desk_note_focus("Change Cover", v->focus, v->pg.use ? v->pg.use : "");
 #endif
-		ds_pop_draw(a->r, plat_now_ms());
 		panel_leave_draw(a, 0);
 		plat_draw_osd(a->r);
 		plat_present();
@@ -1136,8 +1150,9 @@ void media_shot(app *a)
 		confirm_preview(a, CQ_MEDIA_VIDEO_DELETE, T(S_MEDIA_DELETE_ASK));
 	} else if (!strcmp(name, "kept")) {
 		/* A cover of the player's own that went to Album */
-		ds_pop_say(-1, T(S_MEDIA_KEPT), 0);
-		ds_pop_draw(a->r, DS_MS_QUICK + DS_MS_HOLD_SHORT / 2);
+		hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_MEDIA_KEPT), true);
+		media_draw(a, &v);      /* its clock and battery as the toast has them */
+		hometoast_shot(a->r);
 	} else if (!strcmp(name, "failed") || !strcmp(name, "unchanged") || !strcmp(name, "long-name") || !strcmp(name, "not-picture")) {
 		/* A picture or a video that did not come, or a cover that the card
 		 * did not take, as result_message says it */

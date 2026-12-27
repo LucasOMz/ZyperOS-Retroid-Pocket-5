@@ -15,6 +15,7 @@
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
  * launcher has the screen back. */
+#include "portpad.h"
 #include "atomic.h"
 #include "bootlock.h"
 #include "bootmount.h"
@@ -133,6 +134,7 @@
 #include <poll.h>
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "../safemove.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -289,7 +291,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -691,6 +693,14 @@ bool plat_save_screen_hidden(const char *path)
 	return ok;
 }
 
+/* The panel as it is seen: plat_save_screen_hidden's picture, turned back */
+bool plat_save_size(int *w, int *h)
+{
+	*w = panel_turn ? panel_h : panel_w;
+	*h = panel_turn ? panel_w : panel_h;
+	return true;
+}
+
 /* show_screen's picture, read back from the panel's own buffer before it is
  * presented, so the file is what the panel shows: 480x640, turned (640x480
  * on a landscape display). */
@@ -1023,6 +1033,13 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		 * there while the in-game menu over a port runs: the joypad is
+		 * the menu's then */
+		if (portpad_is_copy(fd)) {
+			close(fd);
+			continue;
+		}
 		memset(keys, 0, sizeof keys);
 		memset(sw, 0, sizeof sw);
 		memset(ff, 0, sizeof ff);
@@ -2401,7 +2418,14 @@ bool plat_usb_link(int op)
 #else
 	on = gadget_link(op);
 #endif
-	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	/* The first time with the address there too: a launcher that ended
+	 * between the two leaves the address and no udhcpd */
+	if (op == 1 && on && gadget_idle()) {
+		static bool looked;
+
+		if (netdev_missing() || !looked) net_ask(NET_UP);
+		looked = true;
+	}
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's
 	 * power finds no network of a past answer; Developer Mode's boot bind,
@@ -3094,8 +3118,11 @@ bool plat_charge_read(ch_reading *r)
 		r->full = !strncmp(st, "Full", 4);
 		/* plastron's rk817 says so while the charge limit holds it, and
 		 * only with its own input in: a board's own charger input alone
-		 * (RK_DC_ONLINE) is no limit's hold */
-		r->held = read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
+		 * (RK_DC_ONLINE) is no limit's hold. Nor is it one with no limit
+		 * set: the driver says the same until the charge starts, seconds
+		 * after a charger goes in */
+		v = read_int(RK_BATTERY "/charge_control_end_threshold");
+		r->held = v > 0 && v < 100 && read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
 	}
 	r->kind = r->online ? charge_kind() : CH_UNKNOWN;
 	return true;

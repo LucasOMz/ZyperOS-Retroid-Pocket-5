@@ -56,6 +56,7 @@ typedef struct {
 	 * far the rows are set in for it */
 	void       *side;
 	int         side_w;
+	int         side_foot;  /* menu_style's: the rows kept free under the list for it */
 	bool        pin_foot;   /* menu_style's: the footer kept under the window */
 	bool        secret;     /* menu_style's: private whole (src/private.h) */
 	/* A panel of tiles' marks, a tile each in the rows' order: ui_glyph values

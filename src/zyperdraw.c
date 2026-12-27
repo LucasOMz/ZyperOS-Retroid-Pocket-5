@@ -59,7 +59,7 @@ static unsigned g_zf_clock;
 static bool same_look(const zy_look *a, const zy_look *b)
 {
 	return a->tilt == b->tilt && a->tongue == b->tongue && a->tdx == b->tdx &&
-	       a->ears == b->ears && a->asleep == b->asleep && a->squash == b->squash &&
+	       a->ears == b->ears && a->asleep == b->asleep && a->worried == b->worried && a->squash == b->squash &&
 	       a->shut == b->shut && a->pant == b->pant && a->outline == b->outline;
 }
 
@@ -197,7 +197,7 @@ void draw_zyper_scaled(SDL_Renderer *r, float cx, float cy, float h, const zr_po
 void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
                 float tilt, float tongue, float dim, Uint8 alpha)
 {
-	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
 
 	draw_zyper_pose(r, cx, cy, h, &p, dim, alpha);
 }

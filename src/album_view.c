@@ -13,7 +13,7 @@
 #include "ds/bottom_menu.h"
 #include "ds/focus.h"
 #include "ds/layout.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "home.h"
 #include "i18n.h"
 #include "immichd.h"
@@ -593,7 +593,6 @@ static void view_draw(viewer *v)
 		rows_for(v);
 		draw_sheet(v, now);
 	}
-	ds_pop_draw(r, plat_now_ms());
 }
 
 static void view_base(app *a, void *ctx)
@@ -780,7 +779,7 @@ static int view_keys(viewer *v)
 	if (in->pressed[IN_ACCEPT] && st->list_imm && album_imm_ms(st, v->i)) {
 		uisound_play(DS_SOUND_DENY);
 		v->bars_off = false;
-		ds_pop_say(-1, T(S_IMMICH_VIDEO), plat_now_ms());
+		hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_IMMICH_VIDEO), true);
 		return 1;
 	}
 	if (in->pressed[IN_ACCEPT]) {

@@ -252,7 +252,7 @@ static inline bool port_seen(const char *tag)
  * with the shot itself in it (DESIGN.md 11.61's pop-up): the launcher cannot
  * draw while the port runs, so it renders the slab with the folder under the
  * heading and an empty square where the picture goes (notice.h's
- * NOTICE_SLOT, its place after the pixels), and portkeys lays the shot
+ * `slot`, its place after the pixels), and portkeys lays the shot
  * there. DTOV as the heat notice's, with that trailer. */
 #define PORT_SHOT_LIGHT "/tmp/zyperos-port-shot-light.dtov"
 #define PORT_SHOT_DARK  "/tmp/zyperos-port-shot-dark.dtov"
@@ -262,7 +262,7 @@ static inline bool port_seen(const char *tag)
  * any), "failed" and "cut" (it ended early, and the launcher makes it whole),
  * each "light" and "dark". The launcher makes them as one is asked for, PORT_REC_ARG
  * and the folder its video goes in, and ends: it opens no display. The first three
- * have a NOTICE_SLOT, for a frame of the recording */
+ * have an empty square (src/notice.h's `slot`), for a frame of the recording */
 #define PORT_REC_ARG   "--port-recording"
 #define PORT_REC_POPUP "/tmp/zyperos-port-rec-%s-%s.dtov"
 /* The words of the pill portkeys shows while one runs, "Hold MENU + L1 to

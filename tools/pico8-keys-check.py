@@ -18,7 +18,7 @@ CTRL-R, Auto Off) is check-pkkeys's and check-portkeys-flow's.
      in Diatom's RUN form and the screenshot's folder and name
      (Screenshots/PICO-8/<the cart>), PICO-8.sh the pad's line from
      map.PICO8, "Screenshot saved" in both themes with an empty square
-     and its place after the pixels (NOTICE_SLOT), and with Next Shader on
+     and its place after the pixels (src/notice.h's slot), and with Next Shader on
      a key, "Shader / <name>" for each of PICO-8's shaders;
    - the in-game menu over it (--port-menu PICO8 CART) has a game's tabs,
      and its Game tab is Continue, Reset and Quit, Reset before Quit as in a

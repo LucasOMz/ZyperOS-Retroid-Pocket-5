@@ -20,6 +20,7 @@
 #include "menu.h"
 #include "menumotion.h"
 #include "menusnap.h"
+#include "notice.h"
 #include "noticeq.h"
 #include "p2.h"
 #include "platform.h"
@@ -72,6 +73,7 @@ typedef struct {
 	int      content_y;     /* the rows' top */
 	const menu_row *rows;   /* the rows drawn beside it, and the cursor's (-1 none) */
 	int      n, sel;
+	int      rows_h;        /* the height the list has on the panel, its window's where it scrolls */
 	/* The panel is the screen's own, drawn by its loop now, and not a copy
 	 * of one drawn leaving (src/menusnap.h) */
 	bool     live;
@@ -166,6 +168,11 @@ typedef struct {
 	 * list sets it, so what the choice under the cursor does stays in view
 	 * (menu_pick); elsewhere a long list's footer goes round with it. */
 	bool     pin_foot;
+	/* So many rows' height kept free under the list for `side`'s picture,
+	 * where the picture is under the rows and not beside them (What's New,
+	 * DESIGN.md 11.94): a list that would need them scrolls in what is
+	 * left. Only with `side`. */
+	int      side_foot;
 	/* A password, a PIN or a code in the rows or the header: every frame
 	 * of the panel is private, as it leaves too (src/private.h) */
 	bool     secret;
@@ -241,6 +248,9 @@ unsigned anim_now(void);
  * (B where no answer is B's, MENU, POWER). */
 int  confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, void *ctx,
                     usbpower_guard *guard);
+/* The name the next question's heading is (CQ_HEAD_NAME: a port's), before
+ * confirm_ask_ex or confirm_preview */
+void confirm_name(app *a, const char *name);
 /* True for the right answer, the action: a question whose left is Cancel */
 bool confirm_ask(app *a, cq_id q, const char *text);
 bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over, void *ctx);
@@ -300,6 +310,9 @@ kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
 /* The same for the words of a search, every one of them: B with nothing left
  * to delete closes it (kb_search_next) */
 kb_result keyboard_search(app *a, const char *title, char *buf, int cap);
+/* The same for a password, a key or a token: dots, and SELECT to show it
+ * (src/kbsecret.h) */
+kb_result keyboard_prompt_secret(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
@@ -433,7 +446,7 @@ extern int shot_press;
 extern bool shot_pressed;
 extern unsigned shot_t0;
 extern const char *const TOUR_STEP_NAMES[TOUR_STEPS];
-unsigned notice_look(nq_kind kind);
+notice notice_of(const nq_item *it);
 void menu_message(app *a, const char *heading, menu_row row,
                   unsigned accent);
 void zyperos_menu_draw(app *a, int sel);
@@ -533,6 +546,9 @@ typedef struct {
 extern dv_state g_dv;
 void notice_queue(nq_kind kind, int id, int ms, const char *head,
                   const char *body, const char *badge, int value, int target);
+/* The same queue, for one with a drawing of its own */
+void notice_queue_art(nq_kind kind, int ms, toastart_id art, toast_tone tone, const char *head,
+                      const char *body);
 void panel_show(app *a, int kind, const char *heading,
                 const menu_row *rows, int n, int sel, int fixed_w,
                 unsigned accent, const unsigned *vcolors,
