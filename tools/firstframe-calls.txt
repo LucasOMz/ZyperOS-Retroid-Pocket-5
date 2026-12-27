@@ -31,6 +31,7 @@ bgm_set_on
 bgm_set_track
 bgm_set_volume
 bgm_volume_parse
+btjob_main Bluetooth's slow work, a process of its own
 canvas_init
 captive_wifi_qr
 card2_mount_path
