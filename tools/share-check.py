@@ -996,6 +996,53 @@ def plain_cases(base):
     page.wait(timeout=10)
 
 
+def place_cases(base):
+    """The place of a file on the receiving card is another one by the time
+    its bytes come"""
+    state = base / 'cardslot-state-receiver'
+    first = 'seq 2\nstate mounted\nslot TF2\nfs vfat\nserial 1A2B-3C4D\n'
+    os.environ['ZYPEROS_CARDSLOT_STATE'] = str(state)
+    print('the place on the receiving card changed while files move:')
+    state.write_text(first)
+    # The sender's own second card stays in: a state file of its own
+    stays = base / 'cardslot-state-sender'
+    stays.write_text(first)
+    a2, b2 = base / 'landed-a2', base / 'landed-b2'
+    b2.mkdir()
+    a, b, serve, env = pair(base, 'landed', [], fill=lambda a, b: put(a2 / 'photos/big.bin', BIG), opts=[f'card2={b2}'], send=False)
+    send = Proc([str(SEND), str(a), 'Pixel 2 7F2A', '127.0.0.1', f'card2={a2}', f'path={a2}/photos/big.bin'],
+                {**env, 'ZYPEROS_CARDSLOT_STATE': str(stays), 'ZYPEROS_SHARE_CHUNK_MS': '20'})
+    asked(serve)
+    serve.say('take')
+    check(moving(serve, send) is not None, 'a file on its way to the second card of the other one')
+    state.write_text(first.replace('seq 2', 'seq 6').replace('1A2B', '9F00'))
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    check(end and end[-1] != 'end\tdone' and not (b2 / 'photos/big.bin').exists(),
+          f'another card in that slot: the file is not put on it: {end and end[-1]}')
+    check(any('another second card is in' in l for l in serve.err), 'and the log of the one that gets it says why')
+    serve.stop()
+    send.stop()
+    state.write_text(first)
+    for what, at, way, fill in (('a plain file', 'Received/Vault/big.bin', dict(extra=paths('Vault')), lambda a, b: stuff_a(a)),
+                                ('a game', f'Roms/{GBA}/Big Harbor.gba', dict(games=['big']), None)):
+        name = 'came-' + what.split()[1]
+        a, b, serve, send = pair(base, name, way.get('games', []), way.get('extra', ()), fill=fill, slow=20)
+        asked(serve)
+        serve.say('take')
+        moving(serve, send)
+        put(b / at, 500, seed='theirs')
+        was = sha(b / at)
+        end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+        title = 'Vault' if fill else 'Big Harbor'
+        rows = rows_of(serve.until(lambda l, b: l is None and any('stage\tdone' in x for x in b), 20) or [])
+        check(end and end[-1] != 'end\tdone' and sha(b / at) == was,
+              f'{what} that came to its place some other way is not written over: {end and end[-1]}')
+        check(rows.get(title, ('', ''))[1] == 'left', f'and its row says that it stayed: {rows}')
+        serve.stop()
+        send.stop()
+    del os.environ['ZYPEROS_CARDSLOT_STATE']
+
+
 def rules_cases(base):
     """Where a share may write is the receiving handheld's to say, and a
     share that is over closes by itself"""
@@ -1880,6 +1927,7 @@ def main():
         serve.stop()
         send.stop()
         plain_cases(base)
+        place_cases(base)
         rules_cases(base)
         half_cases(base)
         long_cases(base)
