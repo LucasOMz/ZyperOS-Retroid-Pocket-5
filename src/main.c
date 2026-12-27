@@ -8060,7 +8060,6 @@ static void after_picture(app *a, bool bar)
 {
 	start_early_threads_end();
 	logcap_start();
-	sounds_start();
 	if (bar) {
 		p8_take_now();
 		core_load(a);
@@ -8074,6 +8073,9 @@ static void after_picture(app *a, bool bar)
 	plat_resident_ready();
 	plat_settings_init();
 	levels_init();
+	/* Behind the volume: the shelf has let the menu music go by now, so it is
+	 * heard as soon as its player is open, at the level the codec has */
+	sounds_start();
 	stickcal_apply(db_dev());
 	if (bar) {
 		home_saved_write(a);
