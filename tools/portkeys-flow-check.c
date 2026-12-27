@@ -650,13 +650,13 @@ static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
 #define pkcopy_close(c) ((void)(c), pad_closed++)
 #define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
 #define pkcopy_line pad_line
-#define zychord_init(z) ((void)0)
+#define pad_holds_init() ((void)0)
 #define port_hotkeys pad_hotkeys
 #define menu_tag ((const char *)NULL)
 #include "portkeys-pad.inc"
 #undef menu_tag
 #undef port_hotkeys
-#undef zychord_init
+#undef pad_holds_init
 #undef pkcopy_line
 #undef pkcopy_js_of
 #undef pkcopy_close

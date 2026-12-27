@@ -11819,7 +11819,9 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   back to MENU where the key is not there or does nothing and the tutorial
   is past. The two alone: another button with them, a game's soft reset,
   starts the wait again. zyhome judges it, as it reads the pad through all
-  three (`tools/zychord.h`'s `zyrescue`), and tells the launcher over its
+  three (`tools/zychord.h`'s `zyrescue`), and portkeys where it holds the
+  joypad over a program, which SELECT held then opens the menu of at once;
+  zyhome tells the launcher over its
   command socket (`menu-select`), which keeps it as a unit with no MENU key
   (above), says "MENU Button", "Hold SELECT", as the row in Hotkeys does
   (for **hold-long** on a screen, as the other pop-ups in a game) with the

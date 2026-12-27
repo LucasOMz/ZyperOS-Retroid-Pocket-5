@@ -62,6 +62,9 @@
 static const dev_input g_input = ZYHOME_INPUT;
 
 #define MAX_PADS          8
+/* While a hold is counted, the pads' own state is looked at this often, for
+ * a let-go no event told of (lost_ups) */
+#define HOLD_LOOK_MS      250
 #define PORT_GRACE_MS     8000
 #define LAUNCHER_GRACE_MS 6000
 #define NLONGS(n)         (((n) + 8 * sizeof(long) - 1) / (8 * sizeof(long)))
@@ -269,14 +272,14 @@ static void above_every_program(void)
 /* SELECT held is the MENU Button from here on: said to the launcher, which
  * keeps it, says so on screen and tells the game (CTL_MENU_SELECT). With no
  * launcher to hear it (a port runs, or it is stuck) it is left for the next
- * one, CTL_MENU_FLAG, and MENU+START has it at once. */
+ * one, CTL_MENU_FLAG, and MENU+START has it at once. While portkeys holds
+ * the joypad over a port, the hold is portkeys's (pad_rescue there). */
 static void menu_select(void)
 {
 	struct sockaddr_un sa = { .sun_family = AF_UNIX };
 	const struct timeval tv = { 2, 0 };
 	char ans[64] = "";
 	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-	FILE *f;
 
 	snprintf(sa.sun_path, sizeof sa.sun_path, "%s/%s", ctl_dir(), CTL_SOCK_NAME);
 	if (fd >= 0) {
@@ -290,10 +293,87 @@ static void menu_select(void)
 		fprintf(stderr, "zyhome: START+SELECT held: SELECT held is MENU\n");
 		return;
 	}
-	if (menu_as() == IN_SELECT) return;   /* and the next launcher has it already */
-	fprintf(stderr, "zyhome: START+SELECT held: SELECT held is MENU, for the next launcher\n");
-	if ((f = fopen(CTL_MENU_FLAG, "w"))) fclose(f);
-	ctl_menu_write(ctl_dir(), "select");
+	if (ctl_menu_select(ctl_dir(), CTL_MENU_FLAG))
+		fprintf(stderr, "zyhome: START+SELECT held: SELECT held is MENU, for the next launcher\n");
+}
+
+static char g_pads[MAX_PADS][300];         /* the pads' nodes */
+static int g_n;
+static zychord g_chord;
+static zyrescue g_rescue;
+static in_button g_as;                     /* the MENU Button, as at the last press */
+
+/* A key of a pad's went down or up, to the chord and to START+SELECT's hold */
+static void pad_key(int code, bool down)
+{
+	zyrescue_key(&g_rescue, dev_button_of_code(&g_input, code), down, now_ms());
+	switch (zychord_btn_of_as(&g_input, code, g_as)) {
+	case ZC_MENU:   zychord_key(&g_chord, true, down, now_ms()); break;
+	case ZC_START:  zychord_key(&g_chord, false, down, now_ms()); break;
+	case ZC_SELECT: zychord_select(&g_chord, down, now_ms()); break;
+	case ZC_OTHER:  if (down) zychord_other(&g_chord); break;
+	case ZC_HOME:   zychord_home(&g_chord, down); break;
+	case ZC_NONE:   break;
+	}
+}
+
+/* The keys down on the pads now, as the kernel has them whoever holds the
+ * pad; false when one cannot be read, and none on one that is gone. Each on a file of its own: EVIOCGKEY
+ * takes the asking file's queued keys away with its answer. */
+static bool pads_down(unsigned long *down)
+{
+	for (int i = 0; i < g_n; i++) {
+		unsigned long keys[NLONGS(KEY_MAX + 1)] = { 0 };
+		const int fd = open(g_pads[i], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+		const bool ok = fd >= 0 && ioctl(fd, EVIOCGKEY(sizeof keys), keys) >= 0;
+
+		const bool gone = !ok && (errno == ENOENT || errno == ENODEV);
+
+		if (fd >= 0) close(fd);
+		if (gone) continue;
+		if (!ok) return false;
+		for (size_t k = 0; k < NLONGS(KEY_MAX + 1); k++) down[k] |= keys[k];
+	}
+	return true;
+}
+
+/* A program that takes the pad for itself (EVIOCGRAB: portkeys over a port,
+ * as the lock over it opens) has its events alone, so a button held here as
+ * it did is never let go of, and a hold would go on being counted that the
+ * player ended. Each button held here and up on the pads is let go of. */
+static void lost_ups(void)
+{
+	unsigned long down[NLONGS(KEY_MAX + 1)] = { 0 };
+
+	if (!pads_down(down)) return;
+	for (int i = 0; i < g_input.n_keys; i++) {
+		const in_button b = dev_button_of_code(&g_input, g_input.keys[i].code);
+		bool held = false;
+
+		if (b == IN_NONE || !(g_rescue.held >> b & 1)) continue;
+		for (int k = 0; k < g_input.n_keys && !held; k++)
+			held = dev_button_of_code(&g_input, g_input.keys[k].code) == b &&
+			       g_input.keys[k].code <= KEY_MAX && HAS(down, g_input.keys[k].code);
+		if (!held) pad_key(g_input.keys[i].code, false);
+	}
+}
+
+/* How long until the chord or START+SELECT's hold can be due, -1 for none */
+static int hold_wait(void)
+{
+	const int chord = zychord_wait(&g_chord, now_ms()), rescue = zyrescue_wait(&g_rescue, now_ms());
+
+	return chord < 0 || (rescue >= 0 && rescue < chord) ? rescue : chord;
+}
+
+/* Whether what is held is to be looked at: a hold is counted, or both of a
+ * chord's buttons are held as far as known, where a let-go not told of may
+ * be what keeps the hold from being counted */
+static bool looks_due(void)
+{
+	const unsigned long long two = 1ull << IN_SELECT | 1ull << IN_START;
+
+	return hold_wait() >= 0 || (g_rescue.held & two) == two || (g_chord.menu && g_chord.start);
 }
 
 int main(void)
@@ -302,8 +382,6 @@ int main(void)
 	int n = 0;
 	DIR *d = opendir("/dev/input");
 	struct dirent *e;
-	zychord c;
-	zyrescue r;
 	int i;
 
 	signal(SIGPIPE, SIG_IGN);
@@ -329,6 +407,7 @@ int main(void)
 			ours = zychord_btn_of(&g_input, g_input.keys[i].code) != ZC_NONE &&
 			       g_input.keys[i].code <= KEY_MAX && HAS(keys, g_input.keys[i].code);
 		if (ours) {
+			memcpy(g_pads[n], path, sizeof path);
 			fds[n].fd = fd;
 			fds[n++].events = POLLIN;
 		} else {
@@ -341,16 +420,16 @@ int main(void)
 		return 1;
 	}
 
-	zychord_init(&c);
-	zyrescue_init(&r);
-	in_button as = menu_as();
+	g_n = n;
+	zychord_init(&g_chord);
+	zyrescue_init(&g_rescue);
+	g_as = menu_as();
 
 	for (;;) {
 		struct input_event ev[32];
-		int wait = zychord_wait(&c, now_ms());
-		const int rescue = zyrescue_wait(&r, now_ms());
+		int wait = hold_wait();
 
-		if (rescue >= 0 && (wait < 0 || rescue < wait)) wait = rescue;
+		if (wait > HOLD_LOOK_MS) wait = HOLD_LOOK_MS;
 		if (poll(fds, n, wait) < 0 && errno != EINTR) return 1;
 		for (i = 0; i < n; i++) {
 			ssize_t got;
@@ -358,34 +437,25 @@ int main(void)
 			if (!(fds[i].revents & POLLIN)) continue;
 			while ((got = read(fds[i].fd, ev, sizeof ev)) > 0)
 				for (size_t k = 0; k < (size_t)got / sizeof ev[0]; k++) {
-					zychord_btn b;
-
 					if (ev[k].type != EV_KEY || ev[k].value == 2) continue;
-					zyrescue_key(&r, dev_button_of_code(&g_input, ev[k].code), ev[k].value != 0, now_ms());
 					/* A press: the MENU Button as it is now; a change
 					 * drops a SELECT hold under way */
 					if (ev[k].value == 1) {
 						const in_button now_as = menu_as();
 
-						if (now_as != as) {
-							as = now_as;
-							c.sel_wait = c.sel_chorded = false;
-							if (c.sel_menu) zychord_select(&c, false, now_ms());
+						if (now_as != g_as) {
+							g_as = now_as;
+							g_chord.sel_wait = g_chord.sel_chorded = false;
+							if (g_chord.sel_menu) zychord_select(&g_chord, false, now_ms());
 						}
 					}
-					switch ((b = zychord_btn_of_as(&g_input, ev[k].code, as))) {
-					case ZC_MENU:   zychord_key(&c, true, ev[k].value != 0, now_ms()); break;
-					case ZC_START:  zychord_key(&c, false, ev[k].value != 0, now_ms()); break;
-					case ZC_SELECT: zychord_select(&c, ev[k].value != 0, now_ms()); break;
-					case ZC_OTHER:  if (ev[k].value) zychord_other(&c); break;
-					case ZC_HOME:   zychord_home(&c, ev[k].value != 0); break;
-					case ZC_NONE:   break;
-					}
+					pad_key(ev[k].code, ev[k].value != 0);
 				}
 		}
-		if (zychord_due(&c, now_ms())) go_home();
+		if (looks_due()) lost_ups();
+		if (zychord_due(&g_chord, now_ms())) go_home();
 		/* SELECT held already MENU too: the launcher says so, or a player
 		 * who holds the two learns nothing */
-		if (zyrescue_due(&r, now_ms())) menu_select();
+		if (zyrescue_due(&g_rescue, now_ms())) menu_select();
 	}
 }

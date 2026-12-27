@@ -1742,6 +1742,16 @@ build-native/zyhome-check: tools/zyhome-check.c tools/zychord.h src/device/devin
 	@mkdir -p build-native
 	@$(CC) -Wall -Wextra -Werror -std=gnu11 -Isrc -o $@ tools/zyhome-check.c $(DEVICE_PROFILES) $(DEVICE_BUILDS)
 
+# And the program itself on a stand-in pad and clock, the pad taken by
+# another program (EVIOCGRAB) and let go of again
+check-zyhome-grab: build-native/zyhome-grab-check
+	@./build-native/zyhome-grab-check
+
+build-native/zyhome-grab-check: tools/zyhome-grab-check.c tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h \
+                                src/homehold.h src/device/devinput.h src/device/evcode.h src/device/pixel2_input.h
+	@mkdir -p build-native
+	@$(CC) -Wall -Wextra -Werror -Wno-format-truncation -std=gnu11 -D_GNU_SOURCE -Isrc -o $@ tools/zyhome-grab-check.c src/ctl.c
+
 # The launcher's canvas on a panel (src/canvasfit.h) as the launcher, its
 # copy onto the panel, Diatom and portkeys take it: each profile's canvas the
 # one its panel and its glass make and a unit no larger on the glass than the
