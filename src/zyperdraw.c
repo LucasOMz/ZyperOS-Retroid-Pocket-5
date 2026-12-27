@@ -684,7 +684,7 @@ bool idle_held(void)
  * the answer means. A device left alone does what the power button does -
  * already the rule for Diatom's IDLE during a game. `grep -n idle_due` is the
  * list of screens that honor it, and it should have no gaps. */
-bool idle_due(app *a)
+static bool idle_ask(app *a, int seconds)
 {
 	bool input = false;
 	int b;
@@ -693,7 +693,7 @@ bool idle_due(app *a)
 	 * them, and a warning that comes due over a menu waits for the home */
 	heat_tick();
 	if (battery_empty()) return true;
-	a->idle.seconds = a->auto_off;
+	a->idle.seconds = seconds;
 	for (b = 0; b < IN_COUNT && !input; b++)
 		input = a->in.pressed[b] || a->in.down[b];
 	/* A stick off its dead middle is a hand on the device too, a button or
@@ -718,3 +718,7 @@ bool idle_due(app *a)
 		return due;
 	}
 }
+
+bool idle_due(app *a) { return idle_ask(a, a->auto_off); }
+
+bool idle_due_home(app *a) { return idle_ask(a, 0); }

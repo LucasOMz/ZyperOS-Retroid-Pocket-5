@@ -80,6 +80,9 @@ void battery_eta_keep(void);
 void battery_eta_restore(void);
 /* Has the player been away long enough to power the device off? */
 bool idle_due(app *a);
+/* The same look on the home, whose own time is src/putdown.h's: the heat, an
+ * empty battery (true), and the clock a share left alone goes by */
+bool idle_due_home(app *a);
 /* The update program at work on an update (downloading, checking its files,
  * installing): Auto Off waits for it, as it waits for the charger (main.c) */
 bool up_working(void);

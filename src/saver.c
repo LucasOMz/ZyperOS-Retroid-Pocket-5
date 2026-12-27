@@ -22,32 +22,6 @@ bool saver_low_battery(int pct, bool charging)
 	return !charging && pct >= 0 && pct < SAVER_MIN_BATTERY;
 }
 
-bool saver_due(saver_start *s, unsigned now_ms, int delay_s, bool input, bool held)
-{
-	bool due;
-
-	s->clock.seconds = delay_s;
-	/* A button ends "spent": the screensaver ran, ended on its own, and a
-	 * press is somebody back */
-	if (input) s->spent = false;
-	due = idle_check(&s->clock, now_ms, input, held);
-	return due && !s->spent;
-}
-
-void saver_spend(saver_start *s)
-{
-	s->spent = true;
-}
-
-saver_end saver_must_end(unsigned now_ms, unsigned started_ms, bool held, int pct,
-                         bool charging)
-{
-	if (held) return SAVER_END_HELD;
-	if (saver_low_battery(pct, charging)) return SAVER_END_BATTERY;
-	if (!charging && now_ms - started_ms >= SAVER_BATTERY_MAX_MS) return SAVER_END_CAP;
-	return SAVER_GO_ON;
-}
-
 /* ---- what is shown --------------------------------------------------------- */
 
 void saver_show_begin(saver_show *s, unsigned now_ms, bool still)

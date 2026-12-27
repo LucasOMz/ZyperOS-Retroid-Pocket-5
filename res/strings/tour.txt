@@ -717,17 +717,17 @@ vi = Bảo vệ màn hình của bạn
 ko = 나만의 화면 보호기
 
 [tour.saver.note]
-note = sysmenu.saver_shows is MENU's row name.
-en = Change it later in MENU > Screensaver Shows.
-zh-Hans = 之后可在 MENU > 屏幕保护显示 中更改。
-es = Cámbialo en MENU > Mostrar.
-pt-BR = Mude em MENU > Protetor mostra.
-fr = Plus tard\u00a0: MENU > La veille affiche.
-de = Änderbar in MENU > Schoner zeigt.
-ja = あとで MENU > 表示する内容 で変更できます。
-it = Puoi cambiarlo in MENU > Mostra.
-vi = Có thể đổi sau trong MENU > Màn hình chờ hiện.
-ko = 나중에 MENU > 화면 보호기 내용에서 바꿀 수 있어요.
+note = sysmenu.screensaver is MENU's row name.
+en = Change it later in MENU > Screensaver.
+zh-Hans = 之后可在 MENU > 屏幕保护 中更改。
+es = Cámbialo en MENU > Protector de pantalla.
+pt-BR = Mude em MENU > Protetor de tela.
+fr = Plus tard\u00a0: MENU > Écran de veille.
+de = Änderbar in MENU > Bildschirmschoner.
+ja = あとで MENU > スクリーンセーバー で変更できます。
+it = Puoi cambiarlo in MENU > Salvaschermo.
+vi = Có thể đổi sau trong MENU > Bảo vệ màn hình.
+ko = 나중에 MENU > 화면 보호기에서 바꿀 수 있어요.
 
 [tour.sounds.title]
 en = Button sounds
