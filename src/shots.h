@@ -41,7 +41,7 @@ extern const char *shot_notice_badge;
 extern int shot_notice_target;
 extern int shot_notice_value;
 extern nq_kind shot_notice_kind;
-extern int shot_notice_mark;
+extern bool shot_notice_heat;
 extern const char *shot_popup;
 extern int shot_popup_half;
 extern int shot_lowbatt;
@@ -111,6 +111,7 @@ extern int shot_stickcal;
 extern bool shot_glyph_warm;
 extern float shot_menu_lock;
 extern bool shot_menu_notice;
+extern int shot_cable_toast;   /* 1 with its button, 2 without */
 extern bool shot_hk_game;
 extern int shot_hk_ask;
 extern int shot_sgdb;
@@ -124,6 +125,8 @@ extern const char *shot_devtools;
 extern const char *shot_report;
 /* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
+/* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
+extern const char *shot_whatsnew;
 extern int shot_language;
 extern int shot_music_page;
 extern bool shot_wifi_page;

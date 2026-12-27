@@ -343,6 +343,17 @@ int main(void)
 	                    KB_GRID_W - FIELD_PAD * 2 - DS_CARET }, { 0 } }, &one, 1);
 	is(ndots > 20 && ndots < 63, "only the dots in the field are drawn");
 
+	/* A letter of two bytes is one dot, and one step of the cursor */
+	strcpy(buf, "caf\xc3\xa9s");
+	play(r, (step[]){
+		{ "a dot for each letter", NO, "*****", DOT(5) },
+		{ "one step over the last", PRESS(IN_L1), "*****", DOT(4) },
+		{ "and one over the accented one", PRESS(IN_L1), "*****", DOT(3) },
+		{ "and back", PRESS(IN_R1), "*****", DOT(4) },
+		{ "a letter typed after it, as itself", TYPE("x"), "****x*", -1 },
+		{ "and gone", PRESS(IN_BACK), "*****", DOT(4) },
+		{ "the accented one deleted whole", PRESS(IN_BACK), "****", DOT(3) }, { 0 } }, &one, 1);
+
 	printf("kbsecret-check: %d checks, %d failed\n", ran, fails);
 	return fails != 0;
 }

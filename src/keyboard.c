@@ -146,11 +146,13 @@ static void ins(kb_state *k, char c, int cap, unsigned now)
 
 static void del_left(kb_state *k)
 {
+	const int to = kb_left(k->buf, k->cur);
+
 	if (k->cur <= 0) return;
 	kbsecret_moved(&k->secret);
-	memmove(k->buf + k->cur - 1, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
-	k->cur--;
-	k->len--;
+	memmove(k->buf + to, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
+	k->len -= k->cur - to;
+	k->cur = to;
 }
 
 /* What an action does, from its key or from its button: one path for both,
@@ -779,7 +781,12 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 		int room = f.w - FIELD_PAD * 2 - DS_CARET;
 		int caret, pre, shift = 0;
 		const bool hidden = kbsecret_hidden(&k->secret);
-		const int peek = kbsecret_peek(&k->secret, now);
+		/* A dot for each letter, not for each byte of one: the letter
+		 * that shows, by its place in the text and by its count */
+		const int typed = kbsecret_peek(&k->secret, now);
+		const int from = typed >= 0 && typed < k->len ? kb_left(k->buf, typed + 1) : -1;
+		const int peek = from >= 0 ? kb_letters(k->buf, from) : -1;
+		const int letters = hidden ? kb_letters(k->buf, k->len) : 0;
 		int peek_w = 0, text_x = 0;
 
 		ui_round_rect(r, &f, DS_RADIUS_KEY, ui_col(t->edge, 255));
@@ -803,10 +810,12 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 		if (hidden) {
 			/* Dots, and the letter just typed, if it still shows: the
 			 * one part of the text that is drawn */
-			shown[0] = peek >= 0 && peek < k->len ? k->buf[peek] : '\0';
-			shown[1] = '\0';
+			const int n = from >= 0 ? kb_right(k->buf, from) - from : 0;
+
+			if (n) memcpy(shown, k->buf + from, (size_t)n);
+			shown[n] = '\0';
 			peek_w = shown[0] ? ui_text_width(fk, shown) : 0;
-			pre = kbsecret_x(k->cur, peek, peek_w);
+			pre = kbsecret_x(kb_letters(k->buf, k->cur), peek, peek_w);
 			text_x = kbsecret_x(peek, peek, peek_w) + DS_SECRET_GAP / 2;
 		} else {
 			memcpy(shown, k->buf, (size_t)k->cur);
@@ -838,7 +847,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 				                k->field_w, k->field_h};
 				SDL_RenderCopy(r, k->field, NULL, &dst);
 			}
-			for (i = 0; hidden && i < k->len; i++) {
+			for (i = 0; i < letters; i++) {
 				int x = f.x + FIELD_PAD - shift + kbsecret_x(i, peek, peek_w) + DS_SECRET_GAP / 2;
 
 				if (i == peek || x + DS_SECRET_DOT <= clip.x || x >= clip.x + clip.w) continue;
@@ -1325,12 +1334,12 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 		 * press at a time is the thing this exists to avoid. */
 		if (in_repeat(in, IN_L1)) {
 			kb_heard(in, IN_L1, k.cur > 0);
-			if (k.cur > 0) k.cur--;
+			k.cur = kb_left(k.buf, k.cur);
 			kbsecret_moved(&k.secret);
 		}
 		if (in_repeat(in, IN_R1)) {
 			kb_heard(in, IN_R1, k.cur < k.len);
-			if (k.cur < k.len) k.cur++;
+			k.cur = kb_right(k.buf, k.cur);
 			kbsecret_moved(&k.secret);
 		}
 
@@ -1424,24 +1433,27 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
+		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
+		if (closing && !pose.moving) goto out;
+		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the keyboard's title, the key under the focus
 		 * (ten a row) as its row, and what is typed so far, a secret's as
-		 * stars: `state` is printed and kept */
+		 * stars: `state` is printed and kept; after the page under it is
+		 * drawn, which says its own (src/music_screen.c) */
 		{
 			char said[sizeof k.buf];
 
 			snprintf(said, sizeof said, "%s", k.secret.on ? "" : k.buf);
 			if (k.secret.on) {
-				memset(said, '*', (size_t)k.len);
-				said[k.len] = '\0';
+				const int n = kb_letters(k.buf, k.len);
+
+				memset(said, '*', (size_t)n);
+				said[n] = '\0';
 			}
 			desk_note_focus(title, k.row * KB_COLS + k.col, said);
 		}
 #endif
-		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
-		if (closing && !pose.moving) goto out;
-		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);
@@ -1604,9 +1616,13 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
+		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
+		if (closing && !pose.moving) goto out;
+		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the pad's title, and the key under the
-		 * focus as its row, a digit or delete's and done's word */
+		 * focus as its row, a digit or delete's and done's word; after the
+		 * page under it, as the keyboard's */
 		{
 			char key[2] = { kp_key(k.row, k.col, &act), '\0' };
 
@@ -1614,9 +1630,6 @@ draw:
 			                key[0] ? key : act == KB_ACT_DELETE ? "Delete" : kb_action_label(act, 0));
 		}
 #endif
-		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
-		if (closing && !pose.moving) goto out;
-		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);
