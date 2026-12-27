@@ -15,8 +15,8 @@ stick can stand. Anywhere else the middle of the range stands in, the stick
 reads as pushed, as it is, and its own middle is taken once it has stood
 still near there for a quarter of a second. A stick whose rest really is
 further out has its middle there after ten seconds without a move, until it
-stands still nearer. A pad opened again with a stick held, or resting that
-far out, keeps the middle of the last time.
+stands still nearer. A pad opened again with a stick held keeps the middle
+of the last time.
 
 A stick held less than halfway at that moment is still taken as resting.
 ---
@@ -30,12 +30,12 @@ index 9a5e2dd..9180b51 100644
  	int tuning_p, tuning_n;
 +	/* where the stick last stood still, and for how many polls (joypad_rest) */
 +	int rest, rest_n;
-+	/* cal is a stick's at rest; found, but it may be a held one's or far out */
-+	bool rested, found;
++	/* cal is a resting stick's, not a held one's */
++	bool rested;
  };
  
  struct analog_mux {
-@@ -525,6 +529,75 @@ static void joypad_gpio_check(struct input_dev *input)
+@@ -525,6 +529,72 @@ static void joypad_gpio_check(struct input_dev *input)
  	input_sync(input);
  }
  
@@ -50,8 +50,7 @@ index 9a5e2dd..9180b51 100644
 + * its own middle is taken as soon as it stands still near there.
 + *
 + * A stick whose rest really is further out (REST_LONG polls without a move)
-+ * has its middle there, as before, until it stands still nearer; found once,
-+ * it is the middle at the next open too.
++ * has its middle there, as before, until it stands still nearer.
 + */
 +#define JOYPAD_ADC_MID	512	/* the SARADC's 10 bits */
 +#define JOYPAD_REST_FAR	150	/* each axis, of the converter's 1024 */
@@ -73,13 +72,12 @@ index 9a5e2dd..9180b51 100644
 +	if (near) {
 +		adcx->cal = adcx->value;
 +		adcy->cal = adcy->value;
-+	} else if (!adcx->found) {
++	} else if (!adcx->rested) {
 +		adcx->cal = JOYPAD_ADC_MID * adcx->scale;
 +		adcy->cal = JOYPAD_ADC_MID * adcy->scale;
 +	}
 +	/* Held now, with the middle of the last time: that one stays */
 +	adcx->rested |= near;
-+	adcx->found |= near;
 +	adcx->rest_n = 0;
 +}
 +
@@ -104,14 +102,13 @@ index 9a5e2dd..9180b51 100644
 +		return;
 +	adcx->cal = x;
 +	adcy->cal = y;
-+	adcx->found = true;
 +	adcx->rested = near;
 +}
 +
  /*----------------------------------------------------------------------------*/
  static void joypad_adc_check(struct input_dev *input)
  {
-@@ -544,7 +617,6 @@ static void joypad_adc_check(struct input_dev *input)
+@@ -544,7 +614,6 @@ static void joypad_adc_check(struct input_dev *input)
  			//dev_err(joypad->dev, "saradc channels[%d]! adc->value : %d\n", nbtn, adc->value);
  			continue;
  		}
@@ -119,7 +116,7 @@ index 9a5e2dd..9180b51 100644
  
  		/* Read second joystick axis */
  		adcy->value = joypad_adc_read(joypad->amux, adcy);
-@@ -552,6 +624,8 @@ static void joypad_adc_check(struct input_dev *input)
+@@ -552,6 +621,8 @@ static void joypad_adc_check(struct input_dev *input)
  			//dev_err(joypad->dev, "saradc channels[%d]! adc->value : %d\n", nbtn, adc->value);
  			continue;
  		}
@@ -128,7 +125,7 @@ index 9a5e2dd..9180b51 100644
  		adcy->value = adcy->value - adcy->cal;
  
  		/* Scaled Radial Deadzone */
-@@ -655,8 +729,9 @@ static int joypad_open(struct input_dev *input)
+@@ -655,8 +726,9 @@ static int joypad_open(struct input_dev *input)
  			dev_err(joypad->dev, "saradc channels[%d]!\n", nbtn);
  			continue;
  		}
