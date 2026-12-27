@@ -120,17 +120,13 @@ def main():
     def drawn(text):
         return text in walk.drawn_lines(logp.read_text(errors='replace'))
 
-    def key(k):
-        walk.ask(dsock, f'press {k}')
-        walk.ask(dsock, f'release {k}')
-
     def at():
         st = walk.ask(dsock, 'state')
         return st.get('screen') or '', st.get('cursor'), st.get('focus') or ''
 
     def to(k, there, what):
         """`k`, and the screen or the row it goes to"""
-        key(k)
+        walk.tap(dsock, k)
         return check(walk.until(there), f'{k.upper()}: {what} ({at()})')
 
     def play(album):
