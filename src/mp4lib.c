@@ -317,6 +317,7 @@ static void list_dir(const char *dir, names *dirs, names *files)
 		bool is_dir;
 
 		if (card_hidden_name(e->d_name)) continue;
+		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full) continue;
 		/* What the folder's own listing says an entry is, where it says: a
 		 * card's file system does. Every entry was asked after one by one
 		 * before (stat), which is one more read of the card for each song,
@@ -328,7 +329,6 @@ static void list_dir(const char *dir, names *dirs, names *files)
 		} else if (e->d_type == DT_REG) {
 			is_dir = false;
 		} else if (e->d_type == DT_LNK || e->d_type == DT_UNKNOWN) {
-			if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full) continue;
 			if (stat(full, &st) != 0) continue;
 			is_dir = S_ISDIR(st.st_mode);
 		} else {

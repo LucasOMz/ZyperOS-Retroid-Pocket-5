@@ -75,6 +75,11 @@ void ms_free(ms_lib *m);
  * each frame. */
 int ms_song_at(const ml_lib *l, const ms_lib *m, const char *path);
 
+/* The library's files have other paths, written into `l` in place (a rename
+ * by File Transfer): the table made again from them. The songs stay at their
+ * places, with their titles. False with no memory: no song is found then. */
+bool ms_paths_again(const ml_lib *l, ms_lib *m);
+
 /* The songs by `artist`, into `out` (at most `max`): its albums' in order,
  * then Singles' by it, by title. Returns how many. */
 int ms_songs_by(const ml_lib *l, const ms_lib *m, int artist, int *out, int max);

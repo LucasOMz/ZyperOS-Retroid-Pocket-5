@@ -123,6 +123,8 @@ static bool paths_index(const ml_lib *l, ms_lib *m)
 {
 	int i, slots = 16;
 
+	free(m->slot);
+	m->slots = 0;
 	while (slots < m->nsongs * 2) slots *= 2;
 	if (!(m->slot = malloc((size_t)slots * sizeof *m->slot))) return false;
 	m->slots = slots;
@@ -135,6 +137,8 @@ static bool paths_index(const ml_lib *l, ms_lib *m)
 	}
 	return true;
 }
+
+bool ms_paths_again(const ml_lib *l, ms_lib *m) { return paths_index(l, m); }
 
 int ms_song_at(const ml_lib *l, const ms_lib *m, const char *path)
 {

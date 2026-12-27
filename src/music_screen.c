@@ -88,12 +88,18 @@
 static ms_lib   g_ms;
 static bool     g_ms_ok;
 static unsigned g_ms_lib, g_ms_idx;
+static bool     g_ms_moved;     /* files of it have other paths (music_paths_moved) */
 
 /* MP4's music as the pages browse it, built again when the library or the
  * index was read again; NULL with no memory */
 static const ms_lib *music(void)
 {
-	if (g_ms_ok && g_ms_lib == g_mp4_gen && g_ms_idx == mp4idx_gen()) return &g_ms;
+	if (g_ms_ok && g_ms_lib == g_mp4_gen && g_ms_idx == mp4idx_gen() &&
+	    (!g_ms_moved || ms_paths_again(&g_mp4, &g_ms))) {
+		g_ms_moved = false;
+		return &g_ms;
+	}
+	g_ms_moved = false;
 	if (g_ms_ok) ms_free(&g_ms);
 	g_ms_ok = ms_build(&g_mp4, mp4idx_get(), &g_ms);
 	g_ms_lib = g_mp4_gen;
@@ -622,6 +628,9 @@ void music_paths_moved(void)
 {
 	g_fav_ok = false;
 	g_plays_ok = false;
+	/* The library has the new paths, and the table of them the old: File
+	 * Transfer goes on behind an open page of MP4 */
+	g_ms_moved = true;
 }
 
 void music_heard(void)

@@ -101,6 +101,21 @@ static void folders_only(void)
 		CHECK(ms_song_at(&L, &m, L.tracks[i].path) == at, "the library's file %d (%s): %d for %d", i, L.tracks[i].path,
 		      ms_song_at(&L, &m, L.tracks[i].path), at);
 	}
+	{       /* a file renamed under the table: found by its new path once the table is made again, at its place, with its title */
+		ml_track *t = &L.tracks[m.songs[0].track];
+		char was[sizeof t->path], title[256];
+		const int first = m.songs[0].track;
+
+		snprintf(was, sizeof was, "%s", t->path);
+		snprintf(title, sizeof title, "%s", m.songs[0].title);
+		snprintf(t->path, sizeof t->path, "%s", "Music/Low Tides/another name.mp3");
+		CHECK(ms_paths_again(&L, &m), "no table made again");
+		CHECK(ms_song_at(&L, &m, t->path) == 0, "a renamed song is not found by its new path");
+		CHECK(ms_song_at(&L, &m, was) == -1, "a renamed song is found by its old path");
+		CHECK(m.songs[0].track == first && !strcmp(m.songs[0].title, title), "a rename changed a song's place or title");
+		snprintf(t->path, sizeof t->path, "%s", was);
+		CHECK(ms_paths_again(&L, &m) && ms_song_at(&L, &m, was) == 0, "the name back again is not found");
+	}
 	CHECK(ms_song_at(&L, &m, "Music/Low Tide/Nowhere/01 None.mp3") == -1 && ms_song_at(&L, &m, "") == -1 &&
 	      ms_song_at(&L, &m, NULL) == -1, "a file that is no song was found");
 	ms_free(&m);
