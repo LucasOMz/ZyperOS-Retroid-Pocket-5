@@ -16,7 +16,18 @@
  * 1.3 GB of the card). The disc is tools/fixtures/rahash/ps1-cd.chd, a
  * one-track CD made by chdman: the reader reads any CD, not only a Saturn's.
  *
- *   yabasanshiro-chd-check DISC.chd
+ * And every sector of each disc named is read
+ * (mk/patches/yabasanshiro-chd-tracks.patch): from FAD 150 to the lead-out
+ * each is found, with the same bytes whatever the memory after the reader's
+ * blocks holds, and the lead-out is not. So the reader's malloc is this
+ * file's (-Wl,--wrap=malloc): each block gets 1 KB more, and the block and
+ * that 1 KB are filled, once with zeros and once with ones. A data
+ * sector must also carry its own address in its header, so sectors that are
+ * all wrong in the same way do not pass. The discs are ps1-cd.chd, one
+ * track, and tools/fixtures/chd-tracks/three-tracks.chd, one of data and two
+ * of sound.
+ *
+ *   yabasanshiro-chd-check DISC.chd [MORE.chd ...]
  *
  * Linux only: the files are counted in /proc/self/fd. */
 #include <dirent.h>
@@ -62,13 +73,75 @@ static int open_files(void)
 	return n - 1;   /* not the directory's own */
 }
 
+/* Every block of the program, with the 1 KB after it, filled */
+static int fill;
+void *__real_malloc(size_t n);
+void *__wrap_malloc(size_t n)
+{
+	void *p = __real_malloc(n + 1024);
+
+	return p ? memset(p, fill, n + 1024) : p;
+}
+
+static unsigned bcd(unsigned v) { return v / 10 << 4 | v % 10; }
+
+/* Every sector of one disc under the two fills; the faults found */
+static int sectors(char *disc)
+{
+	static const unsigned char sync[12] = { 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0 };
+	static u32 toc[0xCC / 2];
+	static unsigned char got[2][2448];
+	unsigned char *first = NULL;
+	unsigned fad, end = 0, tracks = 0, data = 0, missing[2] = { 0, 0 }, other = 0, wrong = 0, past = 0;
+	int pass;
+
+	for (pass = 0; pass < 2; pass++) {
+		fill = pass ? 0xFF : 0;
+		if (ISOCD.Init(disc) != 0) {
+			printf("  FAIL %s did not load\n", disc);
+			return 1;
+		}
+		ISOCD.ReadTOC(toc);
+		end = toc[101] & 0xFFFFFF;
+		tracks = toc[100] >> 16 & 0xFF;
+		if (!first && !(first = calloc(end, 2352))) return 1;
+		for (fad = 150; fad < end; fad++) {
+			unsigned char *b = got[pass];
+
+			memset(b, 0xA5, 2448);
+			if (!ISOCD.ReadSectorFAD(fad, b)) {
+				missing[pass]++;
+				continue;
+			}
+			if (!pass) memcpy(first + (size_t)fad * 2352, b, 2352);
+			else if (memcmp(first + (size_t)fad * 2352, b, 2352)) other++;
+			if (memcmp(b, sync, sizeof sync)) continue;
+			data++;
+			if (b[12] != bcd(fad / 4500) || b[13] != bcd(fad / 75 % 60) || b[14] != bcd(fad % 75)) wrong++;
+		}
+		past += ISOCD.ReadSectorFAD(end, got[pass]) != 0;
+		ISOCD.DeInit();
+	}
+	fill = 0;
+	free(first);
+	if (missing[0] || missing[1] || other || wrong || past || !data) {
+		printf("  FAIL %s: of %u sectors %u were not found with zeros after the table and %u with ones; "
+		       "%u read otherwise, %u of %u data sectors with another address, the lead-out read %u times\n",
+		       disc, end - 150, missing[0], missing[1], other, wrong, data, past);
+		return 1;
+	}
+	printf("  ok   %s: %u track%s, all %u sectors read, whatever is in the memory after the table\n",
+	       disc, tracks, tracks == 1 ? "" : "s", end - 150);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	static u32 toc[0xCC / 2];
 	int before, i, fails = 0;
 
-	if (argc != 2) {
-		fprintf(stderr, "usage: %s DISC.chd\n", argv[0]);
+	if (argc < 2) {
+		fprintf(stderr, "usage: %s DISC.chd [MORE.chd ...]\n", argv[0]);
 		return 2;
 	}
 	before = open_files();
@@ -91,10 +164,7 @@ int main(int argc, char **argv)
 			fails++;
 		}
 		/* The track at FAD 150, the lead-out past it (isoTOC's 0 and
-		 * 101, BuildTOC). Not a sector read: this reader looks the last
-		 * track's end up one entry past its table, which a one-track
-		 * fixture does not survive, a fault of its own and not this
-		 * check's. */
+		 * 101, BuildTOC). The sectors are read below. */
 		if (ISOCD.GetStatus() != 0 || (toc[0] & 0xFFFFFF) != 150 ||
 		    (toc[101] & 0xFFFFFF) <= 150) {
 			printf("  FAIL game %d: no disc there (status %d, track 1 at %u, lead-out %u)\n", i,
@@ -108,7 +178,7 @@ int main(int argc, char **argv)
 			fails++;
 		}
 	}
-	if (fails) return 1;
-	printf("  ok   three CHD games: one file open while each runs, none left after it\n");
-	return 0;
+	if (!fails) printf("  ok   three CHD games: one file open while each runs, none left after it\n");
+	for (i = 1; i < argc; i++) fails += sectors(argv[i]);
+	return fails != 0;
 }
