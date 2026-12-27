@@ -1,6 +1,5 @@
 {
  "The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.": "Документация разработчика ZyperOS: как устроена система, как помочь проекту, портирование и справочник.",
- "Build for ZyperOS": "Сборка ZyperOS",
  "Change the system itself, bring ZyperOS to a new handheld, or find out how it works. Each page here answers one question, and a check holds every file, every command and every link that a page names.": "Измените саму систему, перенесите ZyperOS на новую консоль или узнайте, как она устроена. Каждая страница отвечает на один вопрос, а проверка следит за каждым файлом, каждой командой и каждой ссылкой, указанной на странице.",
  "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Run it on your computer</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/contributing/start-here/\">Запустите у себя на компьютере</a> <a class=\"btn alt\" href=\"/docs/system/start/\">Посмотрите, как это работает</a>",
  "On a Mac or Linux. You need no handheld.": "На Mac или Linux. Консоль не нужна.",

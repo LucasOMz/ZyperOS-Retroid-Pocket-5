@@ -218,5 +218,17 @@
  "ZyperOS {latest} does not run right on these yet. Each page says what is known.": "ZyperOS {latest} пока работает на них неправильно. На каждой странице сказано, что известно.",
  "Its post on the Board": "Пост об этом на Board",
  "<strong>ZyperOS {version} is not out yet.</strong> {runs}": "<strong>Версия ZyperOS {version} ещё не вышла.</strong> {runs}",
- "For ZyperOS {version}": "Для ZyperOS {version}"
+ "For ZyperOS {version}": "Для ZyperOS {version}",
+ "Under the hood": "Как это устроено внутри",
+ "Chip": "Чип",
+ "Memory": "Память",
+ "Linux kernel": "Ядро Linux",
+ "Graphics chip": "Графический чип",
+ "Graphics driver": "Графический драйвер",
+ "OpenGL ES": "OpenGL ES",
+ "Desktop OpenGL": "Настольный OpenGL",
+ "Some ports need it": "Нужен некоторым портам",
+ "Not known yet": "Пока неизвестно",
+ "driver|open": "открытый",
+ "driver|the maker's": "от производителя"
 }

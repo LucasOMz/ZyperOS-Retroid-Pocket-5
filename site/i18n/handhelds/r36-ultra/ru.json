@@ -31,7 +31,7 @@
  "[yes] 2832 mAh, as its stock tree says": "[yes] 2832 мАч, как указано в стандартном дереве",
  "As on every clone, the top bar shows no headphone mark, and the memory runs at 333 MHz, slower than the stock system runs it.": "Как и на всех клонах, верхняя панель не отображает метку наушников, а память работает на частоте 333 МГц, что медленнее, чем в стандартной системе.",
  "Install ZyperOS on the R36 Ultra": "Установка ZyperOS на R36 Ultra",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте ZyperOS Installer на компьютере с картой microSD, выберите R36S, затем карту и выберите «Erase and install».",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте ZyperOS Installer на компьютере или на телефоне Android с кардридером USB, в который вставлена карта microSD, выберите R36S, затем карту и выберите «Erase and install».",
  "At the Board step, open Clone boards and pick R36 Ultra · V1.": "На шаге Board откройте Clone boards и выберите R36 Ultra · V1.",
  "Put the card in the TF1-OS slot and turn the R36 Ultra on.": "Вставьте карту в слот TF1-OS и включите R36 Ultra.",
  "If the screen flickers or tears, write the card again with R36 Ultra · V2.": "Если экран мерцает или изображение искажается, перезапишите карту с помощью R36 Ultra · V2.",

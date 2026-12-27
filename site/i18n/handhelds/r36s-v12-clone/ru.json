@@ -49,7 +49,7 @@
  "the memory at 333 MHz, slower than the stock system runs it.": "память на частоте 333 МГц, медленнее, чем работает в стандартной системе.",
  "Install ZyperOS on a V12 clone": "Установка ZyperOS на клон V12",
  "Look at the board under the back cover, and at the device tree on the card it came with.": "Посмотрите на плату под задней крышкой и на дерево устройств на карте, с которой она поставлялась.",
- "Open ZyperOS Installer on your computer with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте ZyperOS Installer на компьютере с картой microSD, выберите R36S, затем карту и выберите «Erase and install».",
+ "Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, pick R36S, then the card, and choose Erase and install.": "Откройте ZyperOS Installer на компьютере или на телефоне Android с кардридером USB, в который вставлена карта microSD, выберите R36S, затем карту и выберите «Erase and install».",
  "At the Board step, open Clone boards and pick the R36S-V12 row for your board.": "На шаге Board откройте Clone boards и выберите строку R36S-V12 для вашей платы.",
  "Put the card in the TF1-OS slot and turn it on.": "Вставьте карту в слот TF1-OS и включите ее.",
  "If the screen stays black, try the next row that r36s-boot.txt on the R36SBOOT drive names.": "Если экран остается черным, попробуйте следующую строку, указанную в r36s-boot.txt на диске R36SBOOT.",
