@@ -34,6 +34,13 @@ Zyper's own, from `design/tools/zyperdef.py`, so the things beside him match him
 | `things/` | colored things: a laptop, the five steps of a Board item, Album's own albums (`album-*`) | `design/tools/board-art.py` scenes; the launcher's `src/pixelart.h` (`make design`) |
 | `pad/` | the Player 2 page's controller: the d-pad, its held arms and their light, B and A, SELECT and START, the wells, the bar's switch and dot, in two sets (beard, ink). Written by `design/tools/genpad.py`, never by hand | the play page's canvas, from `res/web/play/art.js` |
 
+Beside the folders, three files are the clock screensaver's (DESIGN.md
+11.37): `clock-sky.txt`, its colors through a day; `clock-colors.txt`, the
+colors of what it draws by rule and not from a sprite (weather, fire,
+flowers, lights); and `clock-scenes.txt`, what Zyper gets up to there, how
+long each scene is, when it may play, and the pace of it all. Its sprites
+are `things/clock-*`.
+
 Zyper himself is not here. His head is a shape that the launcher poses (the
 tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, and
 `design/tools/genzyper.py` draws him for every place (`res/web/zyper*.svg`,
@@ -49,6 +56,10 @@ tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, 
 - **The site, the blog and the README**: `design/tools/export.py` draws every
   sprite at 1x, 2x and 3x into `design/export/web/` (the five steps of an
   item are `things/step-*.png` there).
+- **The clock screensaver**: `design/tools/pixelart.py clock` writes
+  `src/clockart.h` (every `things/clock-*` sprite, the digits, the sky, the
+  colors and the scenes) and `clock-rules` writes `src/clockrules.h` (the
+  pace); `make design` runs both.
 - **zyperos.com's Player 2 demo**: `design/tools/genfetch.py` writes the art of its
   game, Fetch, as palette indices (`site/player-two-art.js`): `toys/` in this
   palette's colors, Zyper from `src/zyperbody.c`, his friend Shurastey from
