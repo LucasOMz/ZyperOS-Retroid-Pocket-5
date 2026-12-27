@@ -32,6 +32,10 @@
  * all of them with player 2 held and the same friend's reload told it is
  * taken. A page that is there acks every frame it is sent.
  *
+ * Its silence starts at its last byte or at the frame that waits, the later
+ * of the two (guest_silent_since): while the game stands still, its menu open
+ * or the handheld paused, there is no frame to ack and nothing to say.
+ *
  * One quiet for GUEST_NAP_MS is asleep (guest_asleep): a phone stops the page
  * it no longer shows, and says nothing. It keeps its place for the time above,
  * unless the same phone opens the page again (main.c's seat).
@@ -69,6 +73,8 @@ typedef struct {
 	bool     shut;                  /* our close is out, since shut_ms */
 	long     shut_ms;
 	long     in_ms;                 /* when it last sent a byte, or came */
+	long     wait_ms;               /* when a frame went out with none unacked */
+	long     quiet_ms;              /* went for its silence: since when; else 0 */
 	bool     dead;                  /* drop it: the socket failed or it flooded */
 	const char *why;                /* why it went, for p2d's log; NULL while here */
 } guest;
@@ -90,6 +96,10 @@ void guest_open(guest *g, int fd, long now_ms);
 
 /* The socket closed, the slot free */
 void guest_drop(guest *g);
+
+/* Since when it owes a word: the later of its last byte and the frame that
+ * went out with none unacked; only with a frame unacked (nflight) */
+long guest_silent_since(const guest *g);
 
 /* A frame unacked for GUEST_NAP_MS and not a byte from it since, read or
  * still in its socket (a p2d that ran late has not read it yet) */
@@ -117,7 +127,7 @@ bool guest_ready(guest *g);
 /* Where the next frame's message goes and its room; then guest_frame_put
  * with its length sends it on its way */
 uint8_t *guest_frame_room(guest *g, size_t *cap);
-void guest_frame_put(guest *g, size_t len, uint32_t frame);
+void guest_frame_put(guest *g, size_t len, uint32_t frame, long now_ms);
 
 /* Moves the guest along: writes what is queued, reads what came, answers
  * pings and closes, counts acks. The newest pad in `news`. False when the

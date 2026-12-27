@@ -38,6 +38,8 @@ test starts its own feed and p2d and kills them when it ends. What it holds:
     address at once (a phone that opened the page twice: the camera's own
     browser, then Safari), behind the PIN too; before that second, and one
     that acks, it plays on and the newcomer is told the game is full
+  - a game that stands still (its menu open) for 2 s or 6 s drops nobody as
+    it goes on, and gives nobody's place away: there was no frame to ack
   - a ping is answered, and a message the page never sends closes the guest
   - 'K', one byte: the next frame is a KEY with its palette, at once and
     even while the game's frames stand still (the handheld paused)
@@ -493,17 +495,19 @@ def play(ws, picture, frames):
 
 
 @contextlib.contextmanager
-def awake(*guests):
+def awake(*guests, takes=0.0):
     """each guest acks its frames meanwhile, as a page on a screen does: one
     quiet for a second is asleep, and gives its place to the next from here.
     A guest with its Picture, (ws, picture), unpacks them into it too, for a
-    test that goes on with the frames after them"""
+    test that goes on with the frames after them. `takes`: the seconds from a
+    frame to its ack, a phone's way there and back"""
     stop = threading.Event()
 
     def page(ws, picture=None):
         while not stop.is_set():
             f = ws.frame(0.1, picture)
             if f is not None:
+                time.sleep(takes)
                 ws.ack(f[3])
     threads = [threading.Thread(target=page, args=g if isinstance(g, tuple) else (g,)) for g in guests]
     for t in threads:
@@ -1341,20 +1345,20 @@ def quiet_guest_is_dropped(tmp):
         took = time.monotonic() - t0
         check(gone, f'a guest that said nothing for {WAIT} s is still player 2')
         # Never early, by this side's clock: load only makes it later. Both
-        # sides by p2d's own, as its log says them: the join is the time its
-        # silence counts from, the drop 5000 ms or more after it and the
-        # pass before under 5000. This side's look comes as late as a loaded
-        # machine runs it (7.3 s, 2026-11-24), and so can p2d's pass (6.3 s,
-        # 2026-12-10), but the pass before is under 5000 all the same. A 6 s
-        # rule fails whenever p2d passed between the two.
+        # sides by p2d's own, as its log says them: since when it was silent
+        # (the first frame it did not answer), the drop 5000 ms or more after
+        # that and the pass before under 5000. This side's look comes as late
+        # as a loaded machine runs it (7.3 s, 2026-11-24), and so can p2d's
+        # pass (6.3 s, 2026-12-10), but the pass before is under 5000 all the
+        # same. A 6 s rule fails whenever p2d passed between the two.
         check(took >= 4.9, f'the quiet guest was dropped after {took:.1f} s, wanted 5')
-        went = r.stamped(r'p2d: player 2 left at (\d+) ms \(the pass before at (-?\d+) ms\): (.*)')
-        came = r.stamps(r'p2d: player 2 joined at (\d+) ms')
-        silent, before = ((int(went[0][0]) - int(came[0]), int(went[0][1]) - int(came[0]))
-                          if came and went else (None, None))
-        check(silent is not None and before < 5000 <= silent and went[0][2] == '5 s silent with a frame not acked',
-              f'p2d dropped the quiet guest {silent} ms after it joined, {before} at the pass before, '
-              f'by its own clock ({went}), wanted the first pass 5000 after it')
+        went = r.stamped(r'p2d: player 2 left at (\d+) ms \(the pass before at (-?\d+) ms\): '
+                         r'5 s silent with a frame not acked, since (\d+) ms')
+        silent, before = ((int(went[0][0]) - int(went[0][2]), int(went[0][1]) - int(went[0][2]))
+                          if went else (None, None))
+        check(silent is not None and before < 5000 <= silent,
+              f'p2d dropped the quiet guest after {silent} ms of silence, {before} at the pass before, '
+              f'by its own clock ({went}), wanted the first pass 5000 after it began')
         check(ws.hung_up(), 'the quiet guest\'s socket was not closed')
         b = WS(r.port)
         check(b.status() == PLAYER2, 'the next guest was not player 2')
@@ -1412,6 +1416,43 @@ def page_opened_twice_with_the_pin(tmp):
         ws.pin('73519486')
         return ws
     asleep_gives_its_place(tmp, ['--pin', '73519486'], come)
+
+
+def still_then_on(tmp, seconds, second_page):
+    """the game stands still for `seconds`, its menu open: no frame to ack, so
+    the page says nothing, and it is not silent for that when the game goes on"""
+    with Rig(tmp) as r:
+        a, pic = WS(r.port), Picture()
+        check(a.status() == PLAYER2, 'not player 2')
+        play(a, pic, 5)
+        # 0.3 s to an ack, so the second page comes while the first frame
+        # after the pause still waits for its own
+        with awake((a, pic), takes=0.3):
+            time.sleep(0.5)
+            r.feed.send_signal(signal.SIGSTOP)
+            time.sleep(seconds)
+            r.feed.send_signal(signal.SIGCONT)
+            if second_page:
+                time.sleep(0.05)
+                b = WS(r.port)
+                st = b.status()
+                check(st == TAKEN, f'a second page as the game goes on was told {st!r}')
+                check(b.closed_by_server(), 'the second page was not closed')
+            time.sleep(1)
+        play(a, pic, 10)
+        left = r.stamps(r'p2d: player 2 left .*')
+        check(not left, f'the game stood still for {seconds} s, and its player went: {left}')
+        a.close()
+
+
+@slow
+def still_game_and_a_second_page(tmp):
+    still_then_on(tmp, 2, True)
+
+
+@slow
+def still_game_keeps_its_player(tmp):
+    still_then_on(tmp, 6, False)
 
 
 @slow

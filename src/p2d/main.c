@@ -259,19 +259,24 @@ static void leave(int k)
 	pad_set(k, 0);
 	guests_set();
 	/* With why, and when (ms since p2d started), so a log of a guest that
-	 * came and went says what took it */
-	fprintf(stderr, "p2d: player %d left at %ld ms (the pass before at %ld ms): %s\n", k + 2,
+	 * came and went says what took it; one that went for its silence with
+	 * when that began, so the rule's own two times are in the line */
+	fprintf(stderr, "p2d: player %d left at %ld ms (the pass before at %ld ms): %s", k + 2,
 	        now_ms() - g_start_ms, g_pass_before - g_start_ms,
 	        g_guest[i].why ? g_guest[i].why : "p2d is going");
+	if (g_guest[i].quiet_ms) fprintf(stderr, ", since %ld ms", g_guest[i].quiet_ms - g_start_ms);
+	fputc('\n', stderr);
 }
 
 /* The port a page asleep on the newcomer's own phone holds, free now; g_places
  * for none. A friend who reads the code with the camera and then goes on in
  * the browser has the page open twice: the first one joined, the phone
  * stopped it as the second took the screen, and the second would be told the
- * game is full until the first one's 5 s were over. By the address, so nobody
- * else's page takes a player's place. The one that wakes tries again by
- * itself (play.js), so the page on the screen is the one that plays. */
+ * game is full until the first one's 5 s were over. By the address, so on
+ * the hotspot and the cable only that phone's own page takes the place; two
+ * friends behind one router share an address, and there it takes a page that
+ * let a frame wait a whole second. The one that wakes tries again by itself
+ * (play.js), so the page on the screen is the one that plays. */
 static int place_asleep(const guest *g)
 {
 	const door_peer *who = &g_peer[g - g_guest];
@@ -281,6 +286,7 @@ static int place_asleep(const guest *g)
 
 		if (i < 0 || !who->n || memcmp(who, &g_peer[i], sizeof *who) != 0) continue;
 		if (!guest_asleep(&g_guest[i], now_ms())) continue;
+		g_guest[i].quiet_ms = guest_silent_since(&g_guest[i]);
 		g_guest[i].why = "asleep, and its phone opened the page again";
 		leave(k);
 		guest_drop(&g_guest[i]);
@@ -309,10 +315,8 @@ static void seat(guest *g)
 		         k + 2, (unsigned)g_buttons);
 		guest_text(g, st);
 		guests_set();
-		/* At the time its silence is counted from (in_ms: its open, or the
-		 * poll that read its PIN), not a later read of the clock: the join
-		 * and the "5 s silent" leave in the log are then that rule's own
-		 * two times */
+		/* When it came (in_ms: its open, or the poll that read its PIN),
+		 * not a later read of the clock */
 		fprintf(stderr, "p2d: player %d joined at %ld ms\n", k + 2, g->in_ms - g_start_ms);
 	} else {
 		guest_text(g, TAKEN);
@@ -431,7 +435,7 @@ static bool send_frames(void)
 			g->last_frame = g_raw_frame;
 			continue;
 		}
-		guest_frame_put(g, (size_t)n, g_raw_frame);
+		guest_frame_put(g, (size_t)n, g_raw_frame, now_ms());
 		moved = true;
 		{
 			place *pl = &g_place[k];
