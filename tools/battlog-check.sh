@@ -19,7 +19,6 @@
 set -u
 BATTLOG=${BATTLOG:-plastron/buildroot/package/zyperos/zyperos-battlog}
 CONF=plastron/buildroot/board/brick/rootfs-overlay/etc/default/battlog
-INITTAB=plastron/buildroot/board/brick/rootfs-overlay/etc/inittab
 INIT=plastron/buildroot/package/zyperos/zyperos.init
 T=$(mktemp -d "${TMPDIR:-/tmp}/battlog-check.XXXXXX")
 WATCH=
@@ -288,15 +287,19 @@ WATCH=
 n=$(wc -l < "$T/logs/battery.log" | tr -d ' ')
 [ "$n" = 4 ] && ok "  ...the start trims it to its last lines, then writes its own (4)" || bad "  ...after the start: $n lines"
 
-# The order on the Brick
+# The order, on the Brick and on the Smart Pro S, which has an inittab of its
+# own over the Brick's settings
+for board in brick smartpros; do
+INITTAB=plastron/buildroot/board/$board/rootfs-overlay/etc/inittab
 c=$(grep -n '^::sysinit:/usr/sbin/crashlog$' "$INITTAB" | cut -d: -f1)
 b=$(grep -n '^::sysinit:/usr/lib/zyperos/battlog start$' "$INITTAB" | cut -d: -f1)
-[ -n "$c" ] && [ -n "$b" ] && [ "$b" -gt "$c" ] && ok "the inittab starts it after crashlog (line $b after $c)" \
-	|| bad "the inittab's battlog start line ($b) is not after crashlog's ($c)"
+[ -n "$c" ] && [ -n "$b" ] && [ "$b" -gt "$c" ] && ok "$board: the inittab starts it after crashlog (line $b after $c)" \
+	|| bad "$board: the inittab's battlog start line ($b) is not after crashlog's ($c)"
 z=$(grep -n '^::shutdown:/etc/init.d/zyperos stop$' "$INITTAB" | cut -d: -f1)
 d=$(grep -n '^::shutdown:/etc/init.d/datapart stop$' "$INITTAB" | cut -d: -f1)
-[ -n "$z" ] && [ -n "$d" ] && [ "$z" -lt "$d" ] && ok "zyperos stop comes before the card's unmount (line $z, $d)" \
-	|| bad "zyperos stop ($z) is not before datapart stop ($d)"
+[ -n "$z" ] && [ -n "$d" ] && [ "$z" -lt "$d" ] && ok "$board: zyperos stop comes before the card's unmount (line $z, $d)" \
+	|| bad "$board: zyperos stop ($z) is not before datapart stop ($d)"
+done
 o=$(grep -n '/usr/lib/zyperos/battlog off$' "$INIT" | head -n 1 | cut -d: -f1)
 s=$(grep -n '/shutdown.txt"$' "$INIT" | head -n 1 | cut -d: -f1)
 k=$(grep -n 'killall -TERM zyperos.elf mp4d diatom' "$INIT" | head -n 1 | cut -d: -f1)
