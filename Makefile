@@ -2987,6 +2987,7 @@ LZMA_LIBS := $(shell pkg-config --libs liblzma 2>/dev/null || echo -llzma)
 check-strings:
 	@python3 tools/i18n.py --check
 	@sh tools/i18n-rule-check.sh
+	@python3 tools/i18n-fit.py
 
 # The launcher's main screens in each language and the pseudo-locale, from the
 # host build, as the Pixel 2, the Brick and the Smart Pro (tools/i18n-shots.py,

@@ -3198,7 +3198,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		       : !strcmp(path, "/api/update/install") && !strcmp(m, "POST") ? HARE_UPDATE_INSTALL
 		       : !strcmp(path, "/api/update/restart") && !strcmp(m, "POST") ? HARE_UPDATE_RESTART
 		       : -1;
-		char name[128], dest[XFER_PATH_MAX], part[XFER_PATH_MAX + 8], why[160] = "";
+		char name[128], dest[XFER_PATH_MAX], part[XFER_PATH_MAX + 8], why[256] = "";
 		size_t len = 0;
 		long trail;
 		char *json;

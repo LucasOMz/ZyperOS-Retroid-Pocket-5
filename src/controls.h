@@ -132,8 +132,8 @@ enum { CTL_STICK_TABLE, CTL_STICK_OFF, CTL_STICK_ON };
  * menu_row holds pointers. */
 typedef struct {
 	char head[48];
-	char key[CTL_MAX_ROWS][16];
-	char val[CTL_MAX_ROWS][64];
+	char key[CTL_MAX_ROWS][48];
+	char val[CTL_MAX_ROWS][160];
 	char note[96];
 } ctl_buf;
 

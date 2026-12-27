@@ -4503,7 +4503,7 @@ bool srm_lost_take(void)
  * said at once, with no LOAD: the strip says "Empty" for the same file. */
 static void on_quick(int what, const char *path)
 {
-	char slot[32];
+	char slot[48];
 
 	/* The game's own save, which the card did not take: over the game, or on
 	 * the shelf the game has ended to */

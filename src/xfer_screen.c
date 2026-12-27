@@ -1542,7 +1542,7 @@ static const char *const SU_NAME[] = {
 static char *up_state_json(size_t *len, char *why, size_t wn)
 {
 	const su_view *v = up_view(true);
-	char sysv[64] = "", text[256] = "", dir[512], no[200] = "";
+	char sysv[64] = "", text[256] = "", dir[512], no[256] = "";
 	char msg[400], res[200], files[900] = "[", cmd[1024] = "", nwhy[400];
 	bool on = up_supported(no, sizeof no), slots;
 	struct dirent *e;

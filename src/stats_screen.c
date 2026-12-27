@@ -183,7 +183,7 @@ bool stats_screen(app *a)
 			 * is being looked at anyway. */
 			long longest = 0, last = 0, secs = 0;
 			int lost = 0, n = 0;
-			char lg[16], ag[16];
+			char lg[32], ag[32];
 			size_t at;
 
 			stats_at(cursor, NULL, NULL, &secs, &n);

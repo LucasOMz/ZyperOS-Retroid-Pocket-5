@@ -855,9 +855,10 @@ bool ctl_pair_value(const char *a, const char *b, char *out, int cap)
 	return n >= 0 && n < cap;
 }
 
-/* A value has room for the longest a language says: VAL_MAX is English's,
- * and what pairs two rows, in bytes */
-typedef struct { char key[16]; char val[64]; int pair; } crow;
+/* A button's name and a value have room for the longest a language says, a
+ * port's four d-pad words among them (make check-strings, tools/i18n-fit.py):
+ * VAL_MAX is English's, and what pairs two rows, in bytes */
+typedef struct { char key[48]; char val[160]; int pair; } crow;
 
 /* How two rows may become one */
 enum { MERGE_ANY, MERGE_CLEAR, MERGE_PLAIN };
@@ -1004,7 +1005,7 @@ static int pad_rows(const ctl_game *g, crow *r)
 	 * none */
 	static const int PAIR[P_COUNT] = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5 };
 	ctl_pad keymap;
-	char dpad[48];
+	char dpad[128];
 	const ctl_pad *pd = pad_for(g->tag, g->ext, g->core);
 	int to[P_COUNT], k, n = 0;
 	bool turbo[P_COUNT] = { false };

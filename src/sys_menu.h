@@ -384,7 +384,7 @@ _Static_assert(PM_ROWS <= 255, "a pm_row does not fit menu_bufs's id");
  * handler. Beside the rows rather than in them: a field on menu_row would
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
-	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16], th[8];
+	char a[24], b[CFG_STR], c[24], d[40], e[8], ch[40], sv[24], th[8];
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
