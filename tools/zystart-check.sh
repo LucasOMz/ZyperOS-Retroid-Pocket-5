@@ -12,7 +12,14 @@ cd "$(dirname "$0")/.."
 P=plastron/buildroot
 Z=$P/package/zystart/src
 T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+cleanup() {
+	exit_rc=$?
+	rm -rf "$T"
+	# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap cleanup EXIT
 fail() { echo "zystart-check: $1" >&2; exit 1; }
 FLAGS="-std=gnu11 -Wall -Wextra -g -fsanitize=address,undefined"
 
@@ -182,3 +189,4 @@ sh $P/board/zyperos/start-size.sh "$T/small" src/startword.h > /dev/null || fail
 sed 's/^#define ROOM_WORD .*/#define ROOM_WORD 1/' src/startword.h > "$T/word.h"
 if sh $P/board/zyperos/start-size.sh "$T/small" "$T/word.h" > /dev/null 2>&1; then fail "an image over the room passes"; fi
 echo "zystart: its place in an image is right"
+DONE=1
