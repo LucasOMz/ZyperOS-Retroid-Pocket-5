@@ -29,6 +29,7 @@ import importlib.util
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,9 +85,20 @@ def off_on_a_charger(binary, desk, tmp, button):
     L = pl.Launcher(binary, desk, tmp, name, button)
 
     def frames(n):
-        """n frames drawn; each one rests 16 ms, so it is never sooner"""
+        """n frames drawn; each one rests 16 ms, so it is never sooner. Asked
+        for one at a time, each within the ceiling: a hundred in one wait took
+        longer than that on a busy computer, and the check said that the key
+        had started something. A slow one says how far it is, or the runner
+        takes its silence for a hang"""
+        said = time.monotonic()
         try:
-            return pl.ask(L.sock, f'wait-frames {n}', timeout=pl.CEILING).get('ok', False)
+            for k in range(n):
+                if not pl.ask(L.sock, 'wait-frames 1', timeout=pl.CEILING).get('ok', False):
+                    return False
+                if time.monotonic() - said > 20:
+                    said = time.monotonic()
+                    print(f'  {k + 1} of {n} frames', flush=True)
+            return True
         except (OSError, ValueError):
             return False
     try:
@@ -95,9 +107,14 @@ def off_on_a_charger(binary, desk, tmp, button):
         L.ask('press power')
         if not L.waited(lambda: L.at(screen) >= 0, 'POWER held: off, to the charging screen'):
             return
-        check(frames(100) and L.held('power') and start not in L.log(),
+        drawn = frames(100)
+        check(start not in L.log(),
               'the hold that turned it off starts nothing, a second and a half into the screen')
         if L.gone() or start in L.log():
+            return
+        ran = drawn and L.waited(lambda: L.held('power'), 'POWER still down')
+        check(ran, 'the screen drew for that long, POWER down')
+        if not ran:
             return
         L.ask('release power')
         check(L.waited(lambda: not L.held('power'), 'POWER let go') and frames(5) and start not in L.log(),
