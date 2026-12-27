@@ -14,4 +14,4 @@ config BR2_PACKAGE_ZYSTART_DEVICE
 	string "handheld"
 	depends on BR2_PACKAGE_ZYSTART
 	help
-	  Which header of src/ says the handheld's facts: r36s.
+	  Which header of src/ says the handheld's facts: r36s, pixel2.

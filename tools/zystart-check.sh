@@ -143,7 +143,9 @@ EOF
 			-DDEVICE_H="\"$(basename "$d")\"" -o "$T/zystart" $Z/zystart.c -lpthread || fail "$id: zystart does not compile"
 		echo "zystart: the program compiles for the $id"
 	fi
-	[ -f "$P/board/$id/start-hot.txt" ] || fail "no list of what the $id's start reads"
+	board=$id
+	[ "$id" != pixel2 ] || board=px2
+	[ -f "$P/board/$board/start-hot.txt" ] || fail "no list of what the $id's start reads"
 	echo "zystart: the $id's launcher has launch.sh's $(wc -l < "$T/ours" | tr -d ' ') words"
 done
 
