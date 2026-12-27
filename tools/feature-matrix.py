@@ -959,9 +959,11 @@ def recording(h):
 def added_motor(h):
     """Whether the installer asks on its Board step for a motor its owner
     added (`motor` in the installers' data): on its image's boards that name
-    no handheld of their own (installer/src-tauri/src/r36s.rs, motor_fits)"""
+    no handheld of their own and are no clone's (installer/src-tauri/src/r36s.rs,
+    motor_fits)"""
     boards = json.loads(INSTALLER_DATA.read_text()).get(h.image_id, {})
-    return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ())
+    clone = any(b.get("clone") and b["name"] == h.v("name") for b in boards.get("boards", ()))
+    return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ()) and not clone
 
 
 def rumble(h):
@@ -1005,6 +1007,12 @@ def gpu_shaders(h):
 
 def gpu_frames(h):
     return yes() if h.v("gpu_frames") else lacks(h, "gpu_frames", "no GPU frames for a core")
+
+
+def psp_vulkan(h):
+    if h.img.on("BR2_PACKAGE_MESA3D_PX2_PANVK"):
+        return yes()
+    return no(h.img.why_off("BR2_PACKAGE_MESA3D_PX2_PANVK", "PanVK, Mesa's Vulkan for the Mali-G31"))
 
 
 def speakers(h):
@@ -1648,6 +1656,13 @@ ROWS = [
         "Yes where the profile's `gpu_frames` is true",
         gpu_frames, ["gpu_frames"],
         add="the profile's `gpu_frames`", check="`make check-gpuframes`"),
+    row("Display", "PSP on Vulkan",
+        "Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws "
+        "with OpenGL ES everywhere else, and there too when Vulkan does not start",
+        psp_vulkan, ["pkg:MESA3D_PX2_PANVK"],
+        add="`BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in "
+            "its core options (`src/device/pixel2_coreopts.c`)",
+        check="`make check-diatom`", since="1.1.3"),
     row("Display", "Picture on a TV",
         "Yes where its device file moves the picture to a display that is plugged in (`plat_display_changed`)",
         video_out, [],
@@ -1973,12 +1988,16 @@ PLUMBING = {
     "brick-kmods": "the A133 images' kernel modules (the pad, the GPU, the Wi-Fi driver)",
     "brick-rootswitch": "the A133 images' first program, which finds the root",
     "brick-tools": "the A133 images' backlight and boot-time tools",
+    "crusty-mesa": "what PortMaster's Westonpack runtime draws with Mesa through",
     "diatom": "Diatom, on every image",
+    "ffmpeg4-compat": "libraries PortMaster's ports load",
+    "flac-compat": "a library PortMaster's ports load",
     "jackswitch": "the headphones' switch on the RK817 boards' sound",
     "libgomp": "a library PortMaster's ports load",
     "libpulse": "libraries PortMaster's ports load",
     "libudev-zero": "a library PortMaster's ports load",
     "libxml2-compat": "a library PortMaster's ports load",
+    "opusfile-compat": "a library PortMaster's ports load",
     "powerkey": "the power key",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
@@ -2528,6 +2547,7 @@ SITE = {
     "Screen Colors and Night Mode": ("Screen Colors and Night Mode", False),
     "GPU shaders": ("Old-screen shaders", False),
     "GPU consoles (N64, Dreamcast, PSP, Saturn)": ("Nintendo 64, Dreamcast, PSP and Saturn", False),
+    "PSP on Vulkan": None,
     "Picture on a TV": ("Picture on a TV", False),
     "Speakers": ("Speakers", True),
     "Headphones noticed when they go in": ("Headphones noticed when they go in", False),

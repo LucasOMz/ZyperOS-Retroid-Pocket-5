@@ -539,7 +539,7 @@ never guesses, each with where it came from.
   it is read from.
 - **Model:** `.model = &td_model_<id>`, or `NULL` until step 5.
 
-**Developer Tools** (MENU > About, with Developer Mode on; DESIGN.md 11.80)
+**Developer Tools** (MENU > System, with Developer Mode on; DESIGN.md 11.80)
 reads all of it, and adds nothing of its own: Buttons and Input's test
 takes the buttons as printed, their codes from `.input` and the sticks'
 calibration; GPIO takes the table above and the kernel's own list
@@ -782,9 +782,12 @@ has its own. A handheld of one of those shapes adds its `td_art` name and
 its measures; another shape needs an art of its own there. Then
 `make handhelds` writes the Simulator's copy.
 
-The kept boxes are how big each kept texture must be: the tutorial's, from
-the screen's corner, and the Controls tab's, from the pose's middle
-(`keep_tour` and `keep_tab`). The one camera is a mild perspective, so the
+The kept boxes are how big each kept texture must be: the tutorial's
+(`keep_tour`), in the model's own sizes about the point (138, 262), and the
+Controls tab's (`keep_tab`), from the pose's middle. The tutorial draws every
+handheld as large as its column holds, from `keep_tour` alone (`tourdev_fit`
+in `src/tourdevice.c`), so a new handheld needs no size of its own there, and
+a box larger than it needs makes it smaller on the screen. The one camera is a mild perspective, so the
 nearer side of a turning handheld grows past its flat drawing. Measure the
 boxes on the built launcher, not by eye (the two checks below run it
 headless, as `tools/tour-shot-check.py` shows):
@@ -794,8 +797,9 @@ headless, as `tools/tour-shot-check.py` shows):
 
 `--handheld-box` (no word measures both) draws the handheld in every pose
 and every frame of every turn, prints a `HANDHELD-BOX:` line for each pose
-that leaves its box, and a count at the end. Make each box fit the reach
-with a little to spare, until none is out. A box that is too small cuts the
+that leaves its box, and a count at the end. For the tutorial it also prints
+the smallest `keep_tour` that holds every pose, as the model writes it. Make
+each box fit the reach with a little to spare, until none is out. A box that is too small cuts the
 figure off, on the handheld and on the host alike.
 
 Checks: `make check-model` (every key once, the views, the kept boxes; add
@@ -1048,6 +1052,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Screen Colors and Night Mode.** Add the profile's `screen_colors`; `plat_screen_colors` in its platform layer. Check: `make check-panelgamma` (or `check-panelgamma-sunxi`), `make check-ingame-colors`. Say it in [the guide](guide.md#screen-colors-and-night-mode).
 - **GPU shaders.** Add the profile's `gpu_shaders`; its row in `tools/gpu-upright-check.py`'s `PORTS`. Check: `make check-gpu-upright`. Say it in [the guide](guide.md#shaders).
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
+- **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.

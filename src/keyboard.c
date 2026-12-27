@@ -140,10 +140,11 @@ static void ins(kb_state *k, char c, int cap)
 
 static void del_left(kb_state *k)
 {
-	if (k->cur <= 0) return;
-	memmove(k->buf + k->cur - 1, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
-	k->cur--;
-	k->len--;
+	const int to = kb_left(k->buf, k->cur);
+
+	memmove(k->buf + to, k->buf + k->cur, (size_t)(k->len - k->cur) + 1);
+	k->len -= k->cur - to;
+	k->cur = to;
 }
 
 /* What an action does, from its key or from its button: one path for both,
@@ -1112,6 +1113,13 @@ void kb_capital_next(void)
 	g_capital_next = true;
 }
 
+static bool g_search_next;
+
+void kb_search_next(void)
+{
+	g_search_next = true;
+}
+
 
 /* A field's text into the prompt, the cursor at its end and the keys back on
  * the letters' lower layer: what the keyboard opens on */
@@ -1142,6 +1150,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
                            int n, kb_panel panel, kb_idle idle, void *ctx)
 {
 	bool first;         /* the name's one-letter Shift, still waiting */
+	const bool search = g_search_next;
 	kb_state k;
 	kb_result result = KB_CANCEL;
 	bool done = false;
@@ -1157,6 +1166,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 	/* A name's first letter a capital (kb_capital_next) */
 	first = g_capital_next && k.len == 0;
 	g_capital_next = false;
+	g_search_next = false;
 	note_take(&k);
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
@@ -1229,11 +1239,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 		 * press at a time is the thing this exists to avoid. */
 		if (in_repeat(in, IN_L1)) {
 			kb_heard(in, IN_L1, k.cur > 0);
-			if (k.cur > 0) k.cur--;
+			k.cur = kb_left(k.buf, k.cur);
 		}
 		if (in_repeat(in, IN_R1)) {
 			kb_heard(in, IN_R1, k.cur < k.len);
-			if (k.cur < k.len) k.cur++;
+			k.cur = kb_right(k.buf, k.cur);
 		}
 
 		/* A types the key it is on, and on an action key does what that
@@ -1265,8 +1275,12 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			}
 		}
 		/* Repeating, so holding it clears a field instead of asking for
-		 * thirty presses. */
-		if (in_repeat(in, IN_BACK)) {
+		 * thirty presses. On a search, a press with nothing left to delete
+		 * closes it as START would. */
+		if (kb_back_closes(search, k.len, in->pressed[IN_BACK])) {
+			uisound_play(DS_SOUND_BACK);
+			done = true;
+		} else if (in_repeat(in, IN_BACK)) {
 			kb_delete_sound(in, IN_BACK, &k);
 			act(&k, KB_ACT_DELETE, cap, now);
 		}
@@ -1311,14 +1325,15 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
-#ifdef ZYPEROS_DESK
-		/* tools/desk's `state`: the keyboard's title, the key under the focus
-		 * (ten a row) as its row, and what is typed so far */
-		desk_note_focus(title, k.row * KB_COLS + k.col, k.buf);
-#endif
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
 		if (closing && !pose.moving) goto out;
 		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: the keyboard's title, the key under the focus
+		 * (ten a row) as its row, and what is typed so far; after the page under
+		 * it is drawn, which says its own (src/music_screen.c) */
+		desk_note_focus(title, k.row * KB_COLS + k.col, k.buf);
+#endif
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);
@@ -1481,9 +1496,13 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
+		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
+		if (closing && !pose.moving) goto out;
+		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the pad's title, and the key under the
-		 * focus as its row, a digit or delete's and done's word */
+		 * focus as its row, a digit or delete's and done's word; after the
+		 * page under it, as the keyboard's */
 		{
 			char key[2] = { kp_key(k.row, k.col, &act), '\0' };
 
@@ -1491,9 +1510,6 @@ draw:
 			                key[0] ? key : act == KB_ACT_DELETE ? "Delete" : kb_action_label(act, 0));
 		}
 #endif
-		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
-		if (closing && !pose.moving) goto out;
-		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);
