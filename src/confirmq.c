@@ -188,6 +188,10 @@ static const cq_def CQ[CQ_COUNT] = {
 	                          S_PORTSAVE_KEEP_PLAYING, S_PORTSAVE_TURN_OFF, CQ_LOSES },
 	[CQ_DRIVE_SSH] = { "drive-ssh", S_DEVMODE_DRIVE_HEADING, S_DEVMODE_DRIVE_ASK, NONE,
 	                   CANCEL, S_XFER_TILE_USB_DRIVE, 0 },
+	/* Only the ticks go, every game is still on its shelf: nothing to warn
+	 * of, and one sentence whatever was picked */
+	[CQ_SHARE_LEAVE] = { "share-leave", S_SHARE_PICK_STOP, S_SHARE_PICK_STOP_ASK, NONE,
+	                     S_SHARE_PICK_KEEP, S_SHARE_PICK_LEAVE, 0 },
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },

@@ -8,4 +8,6 @@ CHECKS += check-confirm
 #| why a port closed (a name for its heading; Close alone, or with Report a Bug, a cause each),
 #| and every language's words; then the host launcher as each handheld lays out each in each
 #| language (`--confirm-fit`): side by side, nothing cut, nothing sliding, and a long name taking
-#| the question to meta, then to its scroll (builds the host launcher; that part skips without SDL2)
+#| the question to meta, then to its scroll; and the page that ends in the same two answers (Share
+#| Games' offer with the most it lists): its rows, the answers side by side and the keys one under
+#| the other (builds the host launcher; that part skips without SDL2)

@@ -33,13 +33,9 @@
 + An iPhone's internet over USB | Connections | branch/iphone-internet | src/phonelink.h:phonelink_says_ready
 rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pairs with an iPhone // BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone
 
-+ Share Games | Connections | pull/901 board/19 | src/sendplan.c
-
 # ---- Controls
 
 # ---- Display
-
-+ Russian language | Display | pull/1209 pull/1066 board/235 | design/fonts/ru-menu.ttf
 
 # ---- Sound
 
@@ -51,17 +47,3 @@ rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pa
 
 # ---- Games and ports
 
-+ App store | Games and ports | branch/apps-113 board/124 pull/1221 | src/store_screen.c
-rg35xxsp | unbuilt | its image cannot start apps yet // no portkeys there, so no zyapp (docs/apps.md on the branch)
-
-+ Files, with its text editor | Games and ports | branch/tarikbc/app-files-551081 board/22 | apps/files/main.c
-rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
-
-+ Book reader | Games and ports | branch/tarikbc/app-reader-17a8c8 board/253 | apps/reader/src/main.c
-rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
-
-+ Starter games | Games and ports | branch/free-games-113 board/292 | src/starter.c
-
-+ MSX2 cartridges start with no BIOS brought | Games and ports | pull/1174 board/316 | mk/msx-bios-check.sh
-
-+ Beehive packs | Games and ports | pull/860 | mk/build-beehive.sh

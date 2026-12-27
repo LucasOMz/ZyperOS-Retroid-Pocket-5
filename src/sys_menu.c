@@ -3,6 +3,7 @@
  *
  * No SDL, no device reads, no forks. Everything this needs arrives in sys_ui. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "design.h"
@@ -10,6 +11,7 @@
 #include "controls.h"
 #include "homesys.h"
 #include "i18n.h"
+#include "sizetext.h"
 #include "uisound.h"
 
 void sys_menu_auto_off_label(int seconds, char *out, size_t n)
@@ -98,12 +100,12 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_SEARCH: case PM_STATS: case PM_RANDOM: case PM_SCRAPER:
 		return PT_GAMES;
 	case PM_APPEARANCE: case PM_THEME: case PM_HOME:
-	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SAVER_SHOWS: case PM_SHADER:
+	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
 	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SCREENSHARE: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SHARE: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -212,33 +214,36 @@ const char *const SNAP_SOUND_NAME[3] = { "muted", "quiet", "full" };
 /* What the Sound row says for each: the words above are the database's */
 static const str_id SNAP_SOUND_TEXT[3] = { S_SYSMENU_SN_MUTED, S_SYSMENU_SN_QUIET, S_SYSMENU_SN_FULL };
 
-/* Bytes from a gigabyte up, in the unit that keeps three digits at most
- * before the point: from where a tenth rounds up to 1000.0 GB it is 1.0 TB.
- * `whole` leaves out a tenth of zero */
-static void size_large(unsigned long long v, bool whole, char *out, size_t n)
+/* `num`, as src/sizetext.h's rule wrote it, in the language's own words. The
+ * rule is there, with no words in it, for a check of its own and the app
+ * SDK's writer */
+static void size_words(enum sizetext_unit unit, char *num, char *out, size_t n)
 {
-	bool tb = v >= 999950ull * 1000 * 1000;
-	char num[32], *dot;
+	char *dot = strchr(num, '.');
 
-	/* %.1f writes a point; the language may write a comma */
-	snprintf(num, sizeof num, "%.1f", (double)v / (tb ? 1e12 : 1e9));
-	dot = strchr(num, '.');
-	if (dot && whole && !strcmp(dot, ".0")) *dot = '\0';
-	else if (dot && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
-	snprintf(out, n, T(tb ? S_SYSMENU_SIZE_TB : S_SYSMENU_SIZE_GB), num);
+	if (unit == SIZETEXT_KB || unit == SIZETEXT_MB) {
+		snprintf(out, n, T(unit == SIZETEXT_KB ? S_SYSMENU_SIZE_KB : S_SYSMENU_SIZE_MB), strtoull(num, NULL, 10));
+		return;
+	}
+	/* The rule writes a point; the language may write a comma */
+	if (dot && T(S_MENU_DECIMAL_POINT)[0] == ',') *dot = ',';
+	snprintf(out, n, T(unit == SIZETEXT_GB ? S_SYSMENU_SIZE_GB : S_SYSMENU_SIZE_TB), num);
 }
 
 void sys_menu_bytes(unsigned long long v, char *out, size_t n)
 {
-	if (v < 1000ull * 1000)             snprintf(out, n, T(S_SYSMENU_SIZE_KB), (v + 999) / 1000);
-	else if (v < 1000ull * 1000 * 1000) snprintf(out, n, T(S_SYSMENU_SIZE_MB), (v + 500000) / 1000000);
-	else                                size_large(v, false, out, n);
+	char num[32];
+	const enum sizetext_unit unit = sizetext(v, num, sizeof num);
+
+	size_words(unit, num, out, n);
 }
 
 void sys_menu_card_size(unsigned long long v, char *out, size_t n)
 {
-	if (v < 1000ull * 1000 * 1000) sys_menu_bytes(v, out, n);
-	else                           size_large(v, true, out, n);
+	char num[32];
+	const enum sizetext_unit unit = sizetext_card(v, num, sizeof num);
+
+	size_words(unit, num, out, n);
 }
 
 int sys_menu_snaps_rows(const snaps_ui *u, snaps_bufs *b, menu_row *out,
@@ -418,15 +423,14 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	/* Off, Low, Medium, Full, stopping at Off and Full: heard after, by
 	 * whether it moved, as Auto Off; A opens its list */
 	[PM_RUMBLE]     = MENU_SND_NO_A,
-	[PM_SLEEP]      = MENU_SND_NO_A,
+	/* Their page on A; Left and Right step the time they say, to its ends */
+	[PM_SLEEP]      = MENU_SND_ENDS,
+	[PM_SAVER]      = MENU_SND_ENDS,
 	/* Its jobs round; A opens the list */
 	[PM_FNSWITCH]   = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
 	/* Its three degrees round, as Charge Limit's; A opens their list */
 	[PM_THROTTLE]   = MENU_SND_RING,
-	[PM_SAVER]      = MENU_SND_NO_A,
-	/* Clock, Game Videos, Album, round; A opens the list */
-	[PM_SAVER_SHOWS] = MENU_SND_RING,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
@@ -834,6 +838,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_IMMICH]       = (menu_row){ "Immich", u->immich ? u->immich : T(S_MENU_OFF_TITLE), !u->immich_dead };
 	/* The player's own network (src/mesh_screen.h): Sign in until they did */
 	full[PM_MESH]         = (menu_row){ T(S_MESH_ROW), u->mesh ? u->mesh : T(S_SYSMENU_SIGN_IN), true };
+	/* Games to another ZyperOS handheld (src/share_screen.h): no value
+	 * until games move */
+	full[PM_SHARE]        = (menu_row){ T(S_SHARE_ROW), u->share_dead ? T(S_MENU_NEEDS_WIFI) : u->share,
+	                                    !u->share_dead };
 	full[PM_SCREENSHARE]        = (menu_row){ T(S_SCREENSHARE_ROW), u->screenshare ? u->screenshare : T(S_MENU_OFF_TITLE), !u->screenshare_dead };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
@@ -874,11 +882,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	 * writes its temperature ("85°C"), stepped round like Charge Limit */
 	if (u->throttle > 0) snprintf(b->th, sizeof b->th, "%d\xc2\xb0" "C", u->throttle);
 	full[PM_THROTTLE]     = (menu_row){ T(S_SYSMENU_SLOW_DOWN_AT), u->throttle > 0 ? b->th : NULL, true };
-	/* The screensaver's delay, or off (src/saver.h) */
+	/* The screensaver's delay, or off (src/saver.h); A opens its page, as
+	 * Auto Off's does (src/putdown_page.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };
-	/* What it shows; nothing to choose while it is off */
-	full[PM_SAVER_SHOWS]  = (menu_row){ T(S_SYSMENU_SAVER_SHOWS), T(u->saver_shows == 2 ? S_ALBUM_NAME : u->saver_shows == 1 ? S_SYSMENU_SAVER_VIDEOS : S_SYSMENU_SAVER_CLOCK), u->saver > 0 };
 	full[PM_HOME] = (menu_row){ T(S_SYSMENU_HOME_SCREEN), u->home ? u->home : T(S_HOME_SPOTLIGHT), true };
 	/* The systems' order on the home, A to Z or by release date, stepped
 	 * round like Home Screen (the controls lab, 2026-11-06) */

@@ -28,6 +28,7 @@ extern int shot_ra;             /* --ra-page ROW: MENU > RetroAchievements' page
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
 extern const char *shot_mesh;   /* --mesh KIND: a page of Private Network's (src/mesh_screen.h), or NULL */
 extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
+extern const char *shot_share;  /* --share KIND: a screen of Share Games' (src/share_screen.h), or NULL */
 extern int shot_lights_pick;    /* --lights-pick ROW: that row's list over it, or -1 */
 extern int shot_coreopts;       /* --coreopts-page ROW: in-game Core Settings host shot, or -1 */
 extern int shot_look_row;

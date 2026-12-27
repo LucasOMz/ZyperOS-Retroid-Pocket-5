@@ -7,6 +7,7 @@
 
 #include "hotspot.h"
 #include "link.h"
+#include "ownnet.h"    /* the limits of a scan and a join, which Share Games keeps too */
 #include "wipe.h"
 
 /* A hello again while the host has not answered, and how long it has */
@@ -14,10 +15,10 @@
 #define ANSWER_MS  10000
 /* Joining the host's network and taking an address: the supplicant's own
  * wait is twenty seconds (wifi_connect), and the address comes after */
-#define JOIN_MS    30000
+#define JOIN_MS    OWNNET_JOIN_MS
 /* The list is scanned again this often while it is looked at: a host
  * started after the Join page opened shows without a key */
-#define RESCAN_MS  3000
+#define RESCAN_MS  OWNNET_RESCAN_MS
 /* The cable's host: its address comes on the gadget's usb0 a moment after
  * the bind (the bind and the address are the platform's, in the
  * background), and on a handheld whose gadget was never bound since its

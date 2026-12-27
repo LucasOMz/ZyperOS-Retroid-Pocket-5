@@ -59,6 +59,10 @@
 #define DS_PAGE_TILE_W          472
 #define DS_PAGE_TILE_H          280
 #define DS_PAGE_TILE_PAD        32
+#define DS_PAGE_ROW             64
+#define DS_PAGE_ROW_GAP         18
+#define DS_PAGE_ROW_DEAD        45
+#define DS_PAGE_ANSWERS_W       912
 #define DS_MENU_ROW             72
 #define DS_MENU_PAD             56
 #define DS_TAB_MOVE_NAME        96
@@ -85,6 +89,9 @@
 #define DS_TILE_SUB_TOP         92
 #define DS_TILE_MARK            72
 #define DS_TILE_MARK_SUB        64
+#define DS_TILE_PIXEL           100
+#define DS_TILE_PIXEL_MID       82
+#define DS_TILE_PIXEL_NAME      144
 #define DS_LIST_MARK            64
 #define DS_LIST_ROW_GAP         12
 #define DS_LIST_PAD_Y           14
@@ -121,6 +128,11 @@
 #define DS_MARK_LINE            36
 #define DS_MARK_LINE_PAD        14
 #define DS_MARK_STAT            44
+#define DS_WAIT_DOT             22
+#define DS_WAIT_DOT_GAP         16
+#define DS_WAIT_DOT_SMALL       12
+#define DS_WAIT_DOT_SMALL_GAP   10
+#define DS_TOPBAR_PILL          52
 #define DS_HINT_GLYPH           32
 #define DS_HINT_GLYPH_FOCUS     40
 #define DS_HINT_GAP             12

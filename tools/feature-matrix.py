@@ -791,6 +791,12 @@ def sync(h):
     return no(h.img.why_off("BR2_PACKAGE_SYNCTHING", "Syncthing"))
 
 
+def share_games(h):
+    if has_wifi(h) or h.v("link_cable"):
+        return yes()
+    return no("no Wi-Fi, and its port is not a host for another")
+
+
 def private_network(h, part, program):
     if part not in h.img.parts:
         return no(h.img.why_off(f"BR2_PACKAGE_ZYPER_{part.upper()}", program))
@@ -820,6 +826,12 @@ def adapter_off(h):
     return no("its kernel has no patch that turns the adapter off at power-off")
 
 
+def bluetooth_adapter(h):
+    if h.v("usb_bluetooth"):
+        return yes()
+    return no("its Wi-Fi is built in, so nothing has been made for an adapter (`usb_bluetooth` in its profile)")
+
+
 def closed_missing(h):
     rows, _ = h.installer
     mine = rows.get(h.id) or rows.get(h.image_id) or {}
@@ -829,6 +841,13 @@ def closed_missing(h):
     if (folder / "closed-missing.bin").exists():
         return yes()
     return no(f"its image's boot screen has no picture for it (`{rel(folder)}/closed-missing.bin`)")
+
+
+def free_games(h):
+    card = BR / "board" / h.img.board / "genimage.cfg"
+    if re.search(r'image\s*=\s*"starter\.squashfs"', card.read_text()):
+        return yes()
+    return no(f"its card's image has no free games in the second system slot (`{rel(card)}`)")
 
 
 def flash_drive(h):
@@ -1184,6 +1203,34 @@ def ports32(h):
     if h.img.on("BR2_PACKAGE_LIB32"):
         return yes()
     return no(h.img.why_off("BR2_PACKAGE_LIB32", "the 32-bit libraries"))
+
+
+def first_app(h):
+    """The Board item of the first app that was started on this handheld, by
+    hand: APPS_TRIED of its card's start script, where a script two handhelds
+    share has a line for each (`smartpro) APPS_TRIED=...`). Empty: none yet"""
+    text = (ROOT / "sd" / h.image_id / "device.sh").read_text()
+    tried = dict(re.findall(r"^(?:(\S+)\) *)?APPS_TRIED=(\d*)", text, re.M))
+    return tried.get(h.id, tried.get("*", tried.get("", "")))
+
+
+def apps(h, helper="DEV_HELPER_APPS"):
+    """What launch.sh's apps_open asks of a release"""
+    on, words = h.img.sh("HAS_APPS")
+    if not on:
+        return no(f"`HAS_APPS=0` in `sd/{h.image_id}/device.sh`" + (f": {words}" if words else ""))
+    if not h.helper(helper):
+        return unhelped(h, helper, "app store" if helper == "DEV_HELPER_STORE" else "tools for apps")
+    if not first_app(h):
+        return no(f"a release has it once a first app was started on one, by hand (`APPS_TRIED` in "
+                  f"`sd/{h.image_id}/device.sh`)")
+    return yes()
+
+
+def app_video(h):
+    if not h.v("video"):
+        return no("its profile's `video` is empty until it is measured with `tools/zyvideo-bench.c`")
+    return apps(h)
 
 
 def java_states(h):
@@ -1587,6 +1634,13 @@ ROWS = [
         needs=[("bluetooth", needs_pkg("BLUEZ5_UTILS"), "Bluetooth, and no `bluez5_utils` in its image"),
                ("bluetooth", lambda h: h.helper("DEV_HELPER_BTALSA"),
                 "Bluetooth, and no `DEV_HELPER_BTALSA` in its image's build")]),
+    row("Connections", "Bluetooth from a USB adapter",
+        "Yes where the profile's `usb_bluetooth` is true, on a handheld whose Wi-Fi is a USB adapter",
+        bluetooth_adapter, ["usb_bluetooth"],
+        add="the profile's `usb_bluetooth`; `bluez5_utils` and `bluez-alsa` in its image, and `btusb` in its kernel",
+        check="`make check-devices`, `make check-bt`", since="1.1.3",
+        guide="bluetooth",
+        needs=[("usb_bluetooth", needs_pkg("BLUEZ5_UTILS"), "Bluetooth from an adapter, and no `bluez5_utils` in its image")]),
     row("Connections", "NES Player 2",
         "Yes where the profile's `player2` is true (built and tried on it)",
         player2, ["player2", "DEV_HELPER_P2D"],
@@ -1629,6 +1683,12 @@ ROWS = [
         lambda h: private_network(h, "meshnet", "the Meshnet program"), ["part:meshnet", "pkg:ZYPER_MESHNET"],
         add="`BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
         check="`make check-mesh`, `make check-mesh-page`", since="1.1.3"),
+    row("Connections", "Share Games",
+        "Yes where it has Wi-Fi (the profile's `wifi`) or a USB-C port that can be the host for the other "
+        "handheld (`link_cable`)",
+        share_games, ["wifi", "link_cable"],
+        add="nothing of its own: the profile's `wifi`, and `link_cable` for one USB-C cable between two",
+        check="`make check-share`, `make check-sharecable`, `make check-sendgame`", since="1.1.3"),
     row("Connections", "Private Network with Tailscale",
         "Yes where its image carries the Tailscale program (the \"has\" line's `tailscale`) and its kernel has the "
         "tunnel it needs (`CONFIG_TUN`)",
@@ -1785,6 +1845,11 @@ ROWS = [
         video_out, [],
         add="the kernel's driver of its video output, and `plat_display_changed` in its platform layer",
         check=""),
+    row("Display", "Russian language",
+        "Yes on every handheld: the launcher's own. MENU, the tutorial and Zyper speak it, drawn in Inter, as Lexend "
+        "has no Cyrillic (`design/fonts/ru-menu.ttf`)",
+        everywhere, add="nothing: it comes with the launcher", check="`make check-strings`, `make check-i18n-shots`",
+        since="1.1.3"),
 
     row("Sound", "Music player",
         "Yes on every handheld: the launcher's own. MP4's Library with its artists, albums and playlists, lyrics and "
@@ -1928,6 +1993,21 @@ ROWS = [
         "with covers (`src/search_page.c`)",
         everywhere, add="nothing: it comes with the launcher", check="`make check-allgames`, `make check-searchpage`",
         since="1.1.3"),
+    row("Games and ports", "Free games on a new card",
+        "Yes where its card's image has them in the second system slot (`starter.squashfs` in its board's "
+        "`genimage.cfg`): a new card's first start copies them to the games partition (`res/starter/games.txt`)",
+        free_games, add="`image = \"starter.squashfs\"` in the second system slot of its board's `genimage.cfg`",
+        check="`make check-starter`, `make check-starter-home`", since="1.1.3"),
+    row("Games and ports", "Beehive packs",
+        "Yes on every handheld: the four Beehive cores and the `beehive` packer go on every card (`mk/payload.sh`), and "
+        "five shelves start a `.hive` on them (`config/systems.cfg`)",
+        everywhere, add="nothing: it comes with the card", check="`make check-core-takes`, `make check-vendor-missing`",
+        guide="beehive-packs", since="1.1.3"),
+    row("Games and ports", "MSX2 cartridges start with no BIOS brought",
+        "Yes on every handheld: the payload has blueMSX's three C-BIOS machines beside its core (`mk/payload.sh`), and "
+        "`launch.sh` copies them into Bios",
+        everywhere, add="nothing: its payload takes the files with the core",
+        check="`make check-bios`, `make check-launch-start`, `sh mk/msx-bios-check.sh`", since="1.1.3"),
     row("Games and ports", "PortMaster ports",
         "Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys over a port "
         "(`DEV_HELPER_PORTKEYS`)",
@@ -1964,6 +2044,27 @@ ROWS = [
         port_vulkan, ["DEV_HELPER_PORTS", "pkg:FNA3D"],
         add="`BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one",
         check="`make check-portgfx`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
+    row("Games and ports", "App store",
+        "Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_APPS=1` in its device.sh, "
+        "and a first app started on one, by hand (`APPS_TRIED`)",
+        lambda h: apps(h, "DEV_HELPER_STORE"), ["DEV_HELPER_STORE", "DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="`DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's "
+            "level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one",
+        check="`make check-zyapp`, `make check-appslevel`, `make check-app-run`", guide="apps", since="1.1.3",
+        needs=[(None, lambda h: h.helper("DEV_HELPER_APPS") == h.img.sh("HAS_APPS")[0],
+                "one of `DEV_HELPER_APPS` (its image's build) and `HAS_APPS=1` (its device.sh) without the other")]),
+    row("Games and ports", "Files, with its text editor",
+        "Yes where it starts apps, as for the App store: Files is one",
+        apps, ["DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="nothing of its own, where it starts apps", check="`make check-zyapp`", guide="files", since="1.1.3"),
+    row("Games and ports", "Book reader",
+        "Yes where it starts apps, as for the App store: Books is one",
+        apps, ["DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="nothing of its own, where it starts apps", check="`make check-zyapp`", guide="books", since="1.1.3"),
+    row("Games and ports", "Video in apps",
+        "Yes where it starts apps and the profile's `video` lists what it plays for one, measured on that handheld",
+        app_video, ["video", "DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="the profile's `video`, from `tools/zyvideo-bench.c` run on one", check="`make check-zyvideo`", since="1.1.3"),
     row("Games and ports", "Save states for Java games",
         "Yes where its image carries CRIU, which writes a running Java game to files and starts it again from them",
         java_states, ["pkg:ZYPEROS_CRIU"],
@@ -2684,6 +2785,7 @@ SITE = {
     "Wi-Fi": ("Wi-Fi", True),
     "Hotspot (Wi-Fi File Transfer with no network)": ("Wi-Fi File Transfer with no network around", False),
     "Bluetooth": ("Bluetooth", False),
+    "Bluetooth from a USB adapter": None,
     "NES Player 2": ("NES Player 2 on a phone", False),
     "Super Nintendo Player 2": ("Super Nintendo Player 2 on a phone", False),
     "Link Cable over Wi-Fi": ("Link Cable over Wi-Fi", False),
@@ -2704,6 +2806,9 @@ SITE = {
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
     "Search page and All Games": None,
+    "Free games on a new card": None,
+    "Beehive packs": None,
+    "MSX2 cartridges start with no BIOS brought": None,
     "USB Wi-Fi adapter turned off with the handheld": None,
     "Zyper's bubble after a restart opens Report a Bug": None,
     "A card without its closed files says what to do": None,
@@ -2713,6 +2818,7 @@ SITE = {
     "GPU consoles (N64, Dreamcast, PSP, Saturn)": ("Nintendo 64, Dreamcast, PSP and Saturn", False),
     "PSP on Vulkan": None,
     "Picture on a TV": ("Picture on a TV", False),
+    "Russian language": None,
     "Speakers": ("Speakers", True),
     "Headphones noticed when they go in": ("Headphones noticed when they go in", False),
     "Volume boost": ("Volume boost", False),
@@ -2743,6 +2849,11 @@ SITE = {
     "PICO-8 Shader and Border": ("Shader and Border for your own PICO-8", False),
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,
+    "Share Games": None,
+    "App store": None,
+    "Files, with its text editor": None,
+    "Book reader": None,
+    "Video in apps": None,
     "Private Network with Tailscale": None,
     "Album backup to Immich": None,
     "Album on Wi-Fi File Transfer's page": None,

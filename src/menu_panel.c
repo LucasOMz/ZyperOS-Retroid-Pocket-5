@@ -114,6 +114,8 @@ int menu_value_w(TTF_Font *fm, const char *v)
 		snprintf(words, sizeof words, "%.*s", (int)wn, v);
 		return ui_text_width(fm, words) + pw;
 	}
+	if (menu_glyph_is_meta(v))
+		return (menu_glyph_of(v) < 0 ? 0 : DS_PAGE_SUB_MARK + DS_HINT_GAP) + ui_text_width(ui_font(UI_F_META), menu_glyph_words(v));
 	if (menu_glyph_is(v)) return MENU_GLYPH_SIZE + MENU_GLYPH_GAP + ui_text_width(fm, menu_glyph_words(v));
 	if (v == MENU_KEY_X) return ui_button_width("X", MENU_KEY_SIZE);
 	if (ds_scale_is(v)) return DS_SCALE_MIN_W + ds_scale_num_w();
@@ -309,10 +311,11 @@ int g_menu_scroll_span, g_menu_scroll_line;
  * everywhere else */
 float g_menu_scroll_frac = -1;
 
-/* A row's height in a panel: a rule's, a note's, or a row's (ROW_H) */
+/* A row's height in a panel: a rule's, a note's or a quiet one's, or a
+ * row's (ROW_H) */
 static int panel_row_h(menu_row r, int rule_h, int note_h, int row_h)
 {
-	return !r.label ? rule_h : (ROW_IS_NOTE(r) ? note_h : row_h);
+	return !r.label ? rule_h : ROW_IS_QUIET(r) ? DS_LINE_META + DS_GRID / 2 : ROW_IS_NOTE(r) ? note_h : row_h;
 }
 
 /* A slot's (SLOT_H): in a list that goes round (menu_loop_*), slot `v`'s row
@@ -1201,6 +1204,21 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			/* Button hints: a glyph and a word each, centered */
 			keyhints_draw_packed(a->r, rows[i].label, content_x, content_x + content_w,
 			                     y + ROW_H(rows[i]) / 2, lc.a);
+		} else if (ROW_IS_QUIET(rows[i])) {
+			/* A caption in **meta**, and the small dots after one that
+			 * waits, the two centered together */
+			const bool waits = rows[i].value == MENU_WAIT_MARK;
+			const int dots = waits ? DS_GRID * 2 + ds_wait_dots_w(true) : 0, mid = y + ROW_H(rows[i]) / 2;
+			TTF_Font *fs = ui_font(UI_F_META);
+			SDL_Color c = waits ? UI_TEXT_SOFT : UI_TEXT_DIM;
+			char note[192];
+			int w;
+
+			c.a = lc.a;
+			ui_fit_text(fs, rows[i].label, note, sizeof note, content_w - dots);
+			w = ui_text_width(fs, note);
+			ui_text(a->r, fs, note, row_cx - (w + dots) / 2, ui_cap_y(fs, mid), -1, c);
+			if (waits) ds_wait_dots(a->r, row_cx + (w + dots) / 2 - ds_wait_dots_w(true), mid, true, anim_now(), lc.a);
 		} else if (ROW_IS_NOTE(rows[i])) {
 			char note[192];
 
@@ -1259,27 +1277,31 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			 * a caption and keeps its width; words too long for what is
 			 * left slide after the mark, as a long value does */
 			const char *words = menu_glyph_words(rows[i].value);
-			const int ww = ui_text_width(fm, words), lw = ui_text_width(fm, rows[i].label);
-			const int room = content_w - lw - fit_gap - MENU_GLYPH_SIZE - MENU_GLYPH_GAP;
-			const int cy = y + ROW_H(rows[i]) / 2;
-			const ui_glyph g = (ui_glyph)menu_glyph_of(rows[i].value);
+			/* ...or both a size smaller (MENU_GLYPH_META_MARK) */
+			const bool meta = menu_glyph_is_meta(rows[i].value);
+			TTF_Font *fv = meta ? ui_font(UI_F_META) : fm;
+			const int g = menu_glyph_of(rows[i].value);   /* -1: words alone (menu_meta_value) */
+			const int size = g < 0 ? 0 : meta ? DS_PAGE_SUB_MARK : MENU_GLYPH_SIZE;
+			const int air = g < 0 ? 0 : meta ? DS_HINT_GAP : MENU_GLYPH_GAP;
+			const int ww = ui_text_width(fv, words), lw = ui_text_width(fm, rows[i].label);
+			const int room = content_w - lw - fit_gap - size - air;
+			const int cy = y + ROW_H(rows[i]) / 2, vy = meta ? ui_cap_y(fv, cy) : ty;
 			char val[192];
 
 			ui_fit_value(words);
 			ui_text(a->r, fm, rows[i].label, content_x, ty, -1, lc);
 			if (ww <= room) {
-				ui_text(a->r, fm, words, content_x + content_w, ty, 1, vc);
-				ui_glyph_draw(a->r, g, content_x + content_w - ww - MENU_GLYPH_GAP - MENU_GLYPH_SIZE / 2, cy,
-				              MENU_GLYPH_SIZE, vc);
+				ui_text(a->r, fv, words, content_x + content_w, vy, 1, vc);
+				if (g >= 0) ui_glyph_draw(a->r, (ui_glyph)g, content_x + content_w - ww - air - size / 2, cy, size, vc);
 			} else if (room > 0) {
 				const int wx = content_x + content_w - room;
 
-				ui_glyph_draw(a->r, g, wx - MENU_GLYPH_GAP - MENU_GLYPH_SIZE / 2, cy, MENU_GLYPH_SIZE, vc);
+				if (g >= 0) ui_glyph_draw(a->r, (ui_glyph)g, wx - air - size / 2, cy, size, vc);
 				if (menu_row_moves(rows[i], i == sel, visits_all)) {
-					menu_marquee(a->r, fm, words, wx, ty, room, mq_row_phase(i == sel, heading, n, sel), vc);
+					menu_marquee(a->r, fv, words, wx, vy, room, mq_row_phase(i == sel, heading, n, sel), vc);
 				} else {
-					ui_fit_text(fm, words, val, sizeof val, room);
-					ui_text(a->r, fm, val, content_x + content_w, ty, 1, vc);
+					ui_fit_text(fv, words, val, sizeof val, room);
+					ui_text(a->r, fv, val, content_x + content_w, vy, 1, vc);
 				}
 			}
 		} else if (two_col && menu_keys_is(rows[i].value)) {

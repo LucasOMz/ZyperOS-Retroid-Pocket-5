@@ -15,6 +15,7 @@
 #include "platform.h"  /* PLAT_TARGET_FORMAT, a render target's format */
 #include "private.h"   /* a private name's tag: never drawn, it marks the frame */
 #include "ds/button.h"  /* which glyph a button name draws on this handheld */
+#include "ds/sysart.h"
 #include "folderart.h" /* a folder's card and row, in pixel art */  /* the PlayStation's shapes, drawn in running text */
 #include "textadd.h"
 
@@ -511,6 +512,7 @@ void ui_quit(void)
 	card_faces_close(&frame_faces);
 	memo_clear();
 	ds_glyphs_free();
+	ds_sysart_free();
 	digits_free();
 	bakes_free();
 	shadows_free();

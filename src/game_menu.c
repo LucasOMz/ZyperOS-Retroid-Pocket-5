@@ -147,6 +147,11 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	 * Delete Game, which stays last. No value: the heading is the name. */
 	if (gi->can_rename)
 		out[n++] = (menu_row){ T(S_GAMEMENU_RENAME), NULL, true };
+	/* Send to a Handheld (src/share_screen.h): this game, with its cover
+	 * and video, copied to another ZyperOS handheld; A opens Send To. Over
+	 * Delete Game, which stays last. */
+	if (gi->can_share)
+		out[n++] = (menu_row){ T(S_SHARE_SEND_TO_HANDHELD), NULL, true };
 	/* DELETE GAME LAST (DESIGN.md 11.31): the game, its saves and states, its
 	 * cover and video. Never where the screen opens, and never the end of a
 	 * stray press: A on it only asks, and the question opens on Cancel. No

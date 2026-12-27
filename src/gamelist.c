@@ -453,7 +453,8 @@ static void gl_details(SDL_Renderer *r, const gl_info *in, int games, float down
 	g_alpha = (Uint8)lroundf(255 * (1 - down));
 	gl_ground(r, pic, top - GL_FADE, top, (Uint8)(ground * g_alpha / 255));
 	if (lines > 0) gl_facts(r, in, games, y + dy);
-	page_hint_fade(r, "A", in->a_word ? in->a_word
+	if (!in->a_word || *in->a_word)
+		page_hint_fade(r, "A", in->a_word ? in->a_word
 	                       : T(games > 0 || in->opens ? S_GAMES_OPEN : in->howto ? S_PICO8_HOW_TO_ADD
 	                           : in->install ? S_PORTMASTER_INSTALL
 	                           : in->resumable ? S_GAMES_RESUME : S_GAMES_PLAY),

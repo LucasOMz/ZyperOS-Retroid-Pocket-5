@@ -79,7 +79,7 @@ typedef struct {
     /* A shelf of another kind's own words (MP4's albums, DESIGN.md 11.67):
      * A's word for the focused entry, and the foot's hints whole; NULL and
      * 0 for a games shelf's */
-    const char *a_word;
+    const char *a_word;           /* "" where A does nothing: no hint (Send's pick mode) */
     const key_hint *foot;
     int nfoot;
     /* The focused game is a second card's while its card is out (DESIGN.md

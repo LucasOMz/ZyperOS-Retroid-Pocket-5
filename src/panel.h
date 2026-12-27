@@ -260,7 +260,6 @@ bool confirm_ask_over(app *a, cq_id q, const char *text, const menu_style *over,
 void confirm_preview(app *a, cq_id q, const char *text);
 /* Where it would be laid out now (check-confirm's --confirm-fit) */
 void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l);
-
 /* The in-game menu's read-only Controls pages over `over`'s backdrop with
  * its power rule, at their own width: the Controls tab's Hotkeys row, which
  * opens them less the system's buttons (the tab shows those;

@@ -339,6 +339,25 @@ unsigned st2_walks(void);
  * given back, and how many games' copies went. */
 unsigned long long st2_delete_both(const st2_paths *p, const systems_cfg *cfg, int *games);
 
+/* ---- the size of some paths --------------------------------------------------
+ *
+ * What Send To says of the files and folders to go (src/share_screen.c): their
+ * lengths, which is what goes, not the clusters they hold. Counted as the
+ * cards are, on a thread behind everything, only while the page that shows it
+ * is up, and with no cache: the folders are the player's own. Links are not
+ * followed and dot names are left out, as the send leaves them. One count at
+ * a time, on the launcher's thread; `paths` and its strings are the caller's
+ * and stay until st_sum_stop. */
+#define ST_SUM_MAX 64            /* what is past it is not counted */
+void st_sum_start(const char *const *paths, int n);
+/* The bytes, once the count has ended; false until then, and with none begun */
+bool st_sum_now(unsigned long long *bytes);
+/* The bytes of the i-th path, once it has been counted; they are counted in
+ * their order */
+bool st_sum_item(int i, unsigned long long *bytes);
+/* Ask the count to end and wait for it. Nothing when none was begun. */
+void st_sum_stop(void);
+
 /* A media suffix of a cover or a video snap, or of what a fetch stopped
  * halfway left (src/gamedel.c's list): its length in `name`, 0 for none.
  * `video` says which kind. */

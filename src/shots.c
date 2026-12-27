@@ -6,6 +6,7 @@
 #include "ds/hover.h"
 #include "shots.h"
 #include "mesh_screen.h"
+#include "share_screen.h"
 #include "sync_screen.h"
 #include "immich_screen.h"
 #include "usb_mode_screen.h"
@@ -149,6 +150,7 @@ int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
 const char *shot_mesh;     /* --mesh KIND: a page of Private Network's (src/mesh_screen.h) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
+const char *shot_share;    /* --share KIND: a screen of Share Games' (src/share_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
 int shot_kb, shot_kb_layer;
@@ -1469,6 +1471,17 @@ static void confirm_fit_report(app *a)
 			        lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole, lay.head_lines,
 			        lay.rule, lay.panel.w, lay.panel.h, lines_say(text, &lay));
 		}
+		/* The page that ends in the same two answers: Share Games' offer
+		 * with the most it lists, and with a port, one thing under the
+		 * other */
+		for (int port = 0; port < 2; port++) {
+			ds_answers_lay lay;
+			int rows = 0, rule = 0, keys = 0;
+
+			share_shot_offer_lay(port ? "offer-port-long" : "offer-more", &lay, &rows, &rule, &keys);
+			fprintf(stderr, "answers-page: %s share-offer%s side=%d whole=%d rows=%d rule=%d top=%d foot=%d keys=%d\n",
+			        lang_code((lang)l), port ? "-port" : "", lay.side, lay.whole, rows, rule, lay.slab[0].y, lay.slab[0].y + lay.h, keys);
+		}
 	}
 	i18n_set(was);
 }
@@ -2300,6 +2313,7 @@ static void shot_compose_once(app *a)
 	if (shot_sync) sync_shot(a, shot_sync);
 	if (shot_immich) immich_shot(a, shot_immich);
 	if (shot_mesh) mesh_shot(a, shot_mesh);
+	if (shot_share) share_shot(a, shot_share);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);

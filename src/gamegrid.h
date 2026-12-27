@@ -142,7 +142,7 @@ typedef struct {
 	/* A shelf of another kind's own words (MP4's albums, DESIGN.md 11.67):
 	 * A's word for the focused entry, and the foot's hints whole; NULL and
 	 * 0 for a games shelf's */
-	const char *a_word;
+	const char *a_word;             /* "" where A does nothing: no hint */
 	const key_hint *foot;
 	int nfoot;
 	/* Entry i's art badge (src/artbadge.h): what it is, on a shelf of

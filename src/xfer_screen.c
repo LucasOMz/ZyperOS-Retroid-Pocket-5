@@ -12,6 +12,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "appshelf.h"
 #include "bgm.h"
 #include "biosfile.h"
 #include "bt.h"
@@ -40,6 +41,7 @@
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
 #include "pathmove.h"
+#include "share_screen.h"
 #include "shareview_screen.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
@@ -659,6 +661,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	for (i = 0; g_logs_app && i < g_logs_app->sys.count; i++) {
 		const system_cfg *sc = &g_logs_app->sys.systems[i];
 
+		if (is_add(sc)) continue;
 		if (is_mp4(sc))
 			ABOUT("  %-22s %d albums, %d books, %d tracks\n", sc->name,
 			      ml_count(&g_mp4, false), ml_count(&g_mp4, true), g_mp4.ntracks);
@@ -922,7 +925,10 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 	 * first pair that holds a path is the one that moves it. */
 	if (strcmp(frel, trel)) tidy_pair(&go, from, to);
 	tidy_say(&go);
-	if (strcmp(frel, trel)) {
+	/* A book's cover beside its folder. Music's pictures went with the go
+	 * (covers_moved in src/mp4moved.c), and one that stayed there had its
+	 * place taken: it is not written over that one here */
+	if (strcmp(frel, trel) && (strncmp(frel, "Music/", 6) || strncmp(trel, "Music/", 6))) {
 		for (k = 0; k < 2; k++) {
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
 			         fbase + 1, EXT[k]);
@@ -990,6 +996,27 @@ static const char *xfer_folder_icon(const char *folder)
 	const system_cfg *s = xfer_sys_of(folder);
 
 	return s ? home_art_key(s->tag) : NULL;
+}
+
+/* The card folders of the apps on the card, each a place of the page's
+ * (hare_set_folders): Books' own, for one */
+static void xfer_app_folders(void)
+{
+	const char *names[XFER_FOLDERS_MAX];
+	app_item *v = NULL;
+	int n = apps_list(P_CARD, &v, NULL), got = 0, over = 0;
+
+	for (int i = 0; i < n; i++) {
+		bool twice = !v[i].known || !v[i].folder[0];
+
+		for (int k = 0; k < got && !twice; k++) twice = !strcasecmp(names[k], v[i].folder);
+		if (twice) continue;
+		if (got < XFER_FOLDERS_MAX) names[got++] = v[i].folder;
+		else over++;
+	}
+	if (over) fprintf(stderr, "xfer: %d more apps' folders than the %d places\n", over, XFER_FOLDERS_MAX);
+	hare_set_folders(names, got);
+	free(v);
 }
 
 /* A folder directly in the second card's games folder, as hare_set_card2
@@ -2015,6 +2042,7 @@ static bool xs_open(app *a, int way)
 	 * by EmulationStation's names too (hare_set_card2) */
 	hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL,
 	               g_xfer_sys_ok ? xfer_card2_system : NULL);
+	xfer_app_folders();
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
@@ -2027,6 +2055,7 @@ static bool xs_open(app *a, int way)
 		if (!hotspot_start()) {
 			menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
 
+			hare_set_folders(NULL, 0);
 			hotspot_stop();
 			timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 			return false;
@@ -2036,6 +2065,7 @@ static bool xs_open(app *a, int way)
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
 
+		hare_set_folders(NULL, 0);
 		if (hot) hotspot_stop();
 		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
 		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
@@ -2500,6 +2530,11 @@ static int xs_stop_ask(app *a)
  * says, as at B. True when the server is free. */
 bool xs_make_way(app *a)
 {
+	if (!g_xs.on && share_busy()) {
+		uisound_play(DS_SOUND_DENY);
+		result_message(a, T(S_SHARE_ROW), share_busy_text());
+		return false;
+	}
 	if (!g_xs.on) return true;
 	if (xs_moving()) {
 		int c = xs_stop_ask(a);
@@ -2626,6 +2661,14 @@ void xfer_screen_way(app *a, int way)
 	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at;
 	bool       first = true;
 
+	/* Not beside Share Games' games: the server is one, and its hotspot.
+	 * Here, for every way in: the empty home's buttons come straight to
+	 * this (src/shelf_draw.c), past xfer_screen, where this was asked. */
+	if (!g_xs.on && share_busy()) {
+		uisound_play(DS_SOUND_DENY);
+		result_message(a, T(S_SHARE_ROW), share_busy_text());
+		return;
+	}
 	if (!g_xs.on && !xs_open(a, way)) return;
 	opened_at = plat_now_ms();
 	g_xs.shown = true;
@@ -2776,7 +2819,7 @@ void xfer_screen_way(app *a, int way)
 
 		/* The screen's light, ahead of every press: a press that lights a
 		 * dark or dim screen is the light's alone, POWER's too, as on the
-		 * shelf (src/chargedark.h) */
+		 * shelf (src/putdown.h) */
 		{
 			pace_light was = scr.light, light;
 			bool press = false, spent;

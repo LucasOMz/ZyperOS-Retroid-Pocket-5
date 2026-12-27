@@ -17,6 +17,7 @@
 #include "ingame_screen.h"
 #include "launch_screen.h"
 #include "media_screen.h"
+#include "share_screen.h"
 #include "panel.h"
 #include "portgfx.h"
 #include "rabadge.h"
@@ -60,6 +61,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 
 	memset(gi, 0, sizeof *gi);
 	gi->can_delete = gd_shelf_deletes(s->core);
+	gi->can_share = share_can_send(a, owner, g);
 	gi->can_rename = !is_mp4(s) && gr_renames(s->core, g->file, g->dir);
 	gi->can_favorite = !is_mp4(s);
 	gi->favorite = gi->can_favorite && fav_is(s->tag, g->file);
@@ -463,12 +465,16 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_RENAME))) {
 		/* Renamed: the page stays, on the game under its new name, which
 		 * its shelf may have put somewhere else */
+		char was[LIB_PATH];
+		const int owner = c->owner, card = c->g->card, sib = c->g->sib;
 		bool here = true;
 
+		snprintf(was, sizeof was, "%s", c->g->file);
 		c->said[0] = '\0';
 		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said, c->file, sizeof c->file)) {
 			here = info_find(c);
 			c->st.accent = a->sys.systems[c->owner].accent;
+			share_pick_follow(a, owner, was, card, sib, here ? c->g : NULL);
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
 		if (!here) return MENU_DONE;
@@ -478,13 +484,28 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_STAY;
 	}
 
+	if (!strcmp(rows[sel].label, T(S_SHARE_SEND_TO_HANDHELD))) {
+		/* Send To, with this one game (src/share_screen.h); the page stays
+		 * under it, and under the page while it moves */
+		share_send_one(a, c->owner, c->g);
+		if (!a->running) return MENU_DONE;
+		plat_input_flush();
+		memset(&a->in, 0, sizeof a->in);
+		return MENU_STAY;
+	}
+
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_DELETE))) {
 		/* Gone: this page describes a game that is not there, so it closes
 		 * onto the shelf as it is now, and the message follows it. Still
 		 * here (Cancel, a BIOS, a refusal): the page stays, as it was. */
+		char was[LIB_PATH];
+		const int owner = c->owner, card = c->g->card, sib = c->g->sib;
+
+		snprintf(was, sizeof was, "%s", c->g->file);
 		c->said[0] = '\0';
 		if (game_delete(a, c->owner, c->g, c->said, sizeof c->said)) {
 			c->deleted = true;
+			share_pick_follow(a, owner, was, card, sib, NULL);
 			return MENU_DONE;
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_DELETE), c->said);
@@ -514,6 +535,8 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		else media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
 		if (!info_find(c)) return MENU_DONE;
+		/* Its cover and its video go with it, and may be others now */
+		share_pick_follow(a, c->owner, c->g->file, c->g->card, c->g->sib, c->g);
 	}
 	gi_gather(a, c->owner, c->g, &c->gi);
 	plat_input_flush();
