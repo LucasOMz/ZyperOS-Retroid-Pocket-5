@@ -25,6 +25,9 @@ typedef struct dec dec;
  * pitch). `sound` is the stream to hear, -1 for the file's own first choice,
  * which one the file has not is too. NULL on failure, with the reason in
  * `err`. */
+/* A read that waits for bytes from far away (far.h) asks this, and ends where
+ * it says so. NULL, as it starts, for never. */
+extern bool (*dec_stop)(void *ctx);
 dec *dec_open(const char *path, double at, double speed, int sound, char *err, size_t errn);
 
 /* Up to `max` frames into `buf` (a frame is one sample per channel). Returns

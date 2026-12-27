@@ -91,6 +91,7 @@
 #include "bands.h"
 #include "cover.h"
 #include "dec.h"
+#include "far.h"
 #include "index.h"
 #include "../eqdsp.h"
 #include "pcm.h"
@@ -307,14 +308,48 @@ static void fail(const char *why)
 	wake();
 }
 
+/* A file from far away (far.h) waits for the network, and a command that came
+ * meanwhile does not wait behind it: the read ends (g_cut), the command has
+ * its turn, and what still plays then is opened again at its place. A PLAY
+ * that is not open yet is ended by another or a STOP alone, since a PAUSE of
+ * what does not play yet says nothing. Read with no lock: a word late is the
+ * next look, five milliseconds on. */
+static bool g_cut, g_first;              /* player thread only */
+static bool cut_now(void *ctx)
+{
+	const int n = __atomic_load_n(&q_len, __ATOMIC_RELAXED);
+
+	(void)ctx;
+	if (g_quit) return g_cut = true;
+	for (int i = 0; i < n; i++) {
+		const cmd c = Q[(q_head + i) % QCAP].c;
+
+		if (!g_first || c == C_PLAY || c == C_STOP) return g_cut = true;
+	}
+	return false;
+}
+
 /* Open S.path at `at`, replacing whatever is open. Called with the lock held;
- * opening is a few milliseconds and nothing else is waiting on it. */
+ * opening is a few milliseconds and nothing else is waiting on it. One that
+ * is far away takes as long as its network does, so the lock is let go. */
 static int reopen(double at)
 {
-	char err[160];
+	const bool away = far_is(S.path);
+	char err[160], path[PATH_MAX_];
 
 	dec_close(g_dec);
-	g_dec = dec_open(S.path, at, S.speed, S.sound, err, sizeof err);
+	g_dec = NULL;
+	g_cut = false;
+	snprintf(path, sizeof path, "%s", S.path);
+	if (away) pthread_mutex_unlock(&S.mu);
+	g_dec = dec_open(path, at, S.speed, S.sound, err, sizeof err);
+	if (away) pthread_mutex_lock(&S.mu);
+	if (g_cut) {
+		dec_close(g_dec);
+		g_dec = NULL;
+		S.heard = at;
+		return 0;
+	}
 	if (!g_dec) { vid_close(); fail(err); return 0; }
 	S.len = dec_len(g_dec);
 	S.heard = at;
@@ -371,7 +406,9 @@ static void handle(const qcmd *q)
 		S.sound = q->sound;
 		vid_subs(q->subs);
 		drop();
+		g_first = true;
 		if (reopen(q->at)) {
+			g_first = false;
 			snapshot();
 			S.at_place = q->at > 0;
 			/* Held where it opened, nothing written to the device: a
@@ -496,6 +533,7 @@ static void *player(void *arg)
 	(void)arg;
 	eq_init(&eq, DEC_RATE);
 	if (!pcm_open(g_dev)) say("%s", pcm_error());
+	dec_stop = cut_now;
 	pthread_mutex_lock(&S.mu);
 	while (!g_quit) {
 		int n;
@@ -512,6 +550,8 @@ static void *player(void *arg)
 			vid_clock(S.heard, S.state == ST_PLAYING, S.speed);
 			continue;
 		}
+		/* A command ended a read, and it still plays */
+		if (g_cut && S.state == ST_PLAYING) { drop(); reopen(S.heard); continue; }
 		if (S.state != ST_PLAYING || !g_dec) continue;
 
 		/* Decode and write WITHOUT the lock: the write blocks for as long as
@@ -528,6 +568,7 @@ static void *player(void *arg)
 		 * copy of 1024 frames, measured or not (bands.h) */
 		if (n > 0) bands_feed(buf, n, pcm_queued());
 		pthread_mutex_lock(&S.mu);
+		if (g_cut) continue;
 
 		/* A headset that went away mid-song: the default, and on from what was
 		 * heard, the way Diatom's port falls back when its sink dies. Reported
@@ -1044,7 +1085,7 @@ static bool watch(void)
 	double heard;
 
 	if (pthread_mutex_trylock(&S.mu) != 0) {
-		if (++misses == 5) stalled("the player has held its lock for 5 s");
+		if (++misses == 5 && !far_waits()) stalled("the player has held its lock for 5 s");
 		return false;
 	}
 	misses = 0;
@@ -1053,7 +1094,7 @@ static bool watch(void)
 	snprintf(why, sizeof why, "playing on %s, stuck at %.1f s for 5 s", S.sink, heard);
 	pthread_mutex_unlock(&S.mu);
 
-	if (!playing || heard != last_heard) {
+	if (!playing || heard != last_heard || far_waits()) {
 		last_heard = heard;
 		since = now;
 		reported = 0;

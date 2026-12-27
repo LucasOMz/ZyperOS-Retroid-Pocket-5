@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See dec.h. */
 #include "dec.h"
+#include "far.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,6 +125,8 @@ done:
 	return ok;
 }
 
+bool (*dec_stop)(void *ctx);
+
 dec *dec_open(const char *path, double at, double speed, int sound, char *err, size_t errn)
 {
 	dec *d = calloc(1, sizeof *d);
@@ -133,7 +136,7 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 	d->speed = speed > 0.1 ? speed : 1.0;
 	d->at = at > 0 ? at : 0;
 
-	if (avformat_open_input(&d->fmt, path, NULL, NULL) < 0) {
+	if (far_open(&d->fmt, path, dec_stop, NULL) < 0) {
 		snprintf(err, errn, "cannot open the file");
 		goto fail;
 	}
@@ -141,6 +144,7 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 		snprintf(err, errn, "cannot read the file's streams");
 		goto fail;
 	}
+	far_ready(d->fmt);
 	d->len = d->fmt->duration != AV_NOPTS_VALUE ? d->fmt->duration / (double)AV_TIME_BASE : 0;
 	find_video(d->fmt, &d->vw, &d->vh);
 	/* The one asked for, where it is this file's and can be decoded */
@@ -404,6 +408,6 @@ void dec_close(dec *d)
 	av_packet_free(&d->pkt);
 	avfilter_graph_free(&d->g);
 	avcodec_free_context(&d->cc);
-	avformat_close_input(&d->fmt);
+	far_close(&d->fmt);
 	free(d);
 }

@@ -22,6 +22,7 @@
  * 0 to 4 of every 30 dropped; 1920x1080 at 60 fps not: 4 a second shown, and
  * the picture falling behind the sound, which MP4 says (vidtry.h). */
 #include "vid.h"
+#include "far.h"
 #include "vidtry.h"
 #include "../mp4frame.h"
 
@@ -150,6 +151,10 @@ typedef struct {
 	bool             flushed, eof;
 	bool             decoded;     /* the decoder has given a picture */
 	int              refused;     /* packets it refused before that */
+	/* Of a file that is far away (far.h): the requests it answers to, and a
+	 * read of it that a newer one ended */
+	unsigned         req, sub_req;
+	bool             known, cut;
 } vdec;
 
 static void say(const char *what, const char *path)
@@ -183,7 +188,7 @@ static void vdec_close(vdec *d)
 	av_frame_free(&d->fr);
 	av_packet_free(&d->pkt);
 	avcodec_free_context(&d->cc);
-	avformat_close_input(&d->fmt);
+	far_close(&d->fmt);
 	free(d);
 }
 
@@ -228,7 +233,19 @@ static void sub_packet(vdec *d)
 	if (g_wake_main) g_wake_main();
 }
 
-static vdec *vdec_open(const char *path)
+/* A read waits for its bytes, and another request has come. Subtitles can
+ * wait for a file that is not open yet. */
+static bool vdec_stop(void *ctx)
+{
+	vdec *d = ctx;
+
+	if (__atomic_load_n(&V.req, __ATOMIC_RELAXED) != d->req || V.quit ||
+	    (d->known && __atomic_load_n(&V.sub_req, __ATOMIC_RELAXED) != d->sub_req))
+		d->cut = true;
+	return d->cut;
+}
+
+static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 {
 	vdec *d = calloc(1, sizeof *d);
 	const AVCodec *codec;
@@ -237,11 +254,15 @@ static vdec *vdec_open(const char *path)
 
 	if (!d) return NULL;
 	d->ssi = d->sub_asked = -1;
+	d->req = req;
+	d->sub_req = sub_req;
 	snprintf(d->path, sizeof d->path, "%s", path);
-	if (avformat_open_input(&d->fmt, path, NULL, NULL) < 0 ||
+	if (far_open(&d->fmt, path, vdec_stop, d) < 0 ||
 	    avformat_find_stream_info(d->fmt, NULL) < 0 ||
 	    (d->si = video_stream(d->fmt)) < 0)
 		goto fail;
+	far_ready(d->fmt);
+	d->known = true;
 	st = d->fmt->streams[d->si];
 	/* What it is, for MP4's words should it not play (mpf_head.trouble) */
 	snprintf(g_shm->format, sizeof g_shm->format, "%s", avcodec_get_name(st->codecpar->codec_id));
@@ -324,6 +345,8 @@ static void vdec_seek(vdec *d, double at)
 {
 	const int64_t ts = (int64_t)(at / d->tb);
 
+	d->cut = false;
+	far_again(d->fmt);
 	av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	if (words_before(d, at)) av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	avcodec_flush_buffers(d->cc);
@@ -554,6 +577,7 @@ static void *vthread(void *arg)
 			snprintf(path, sizeof path, "%s", V.path);
 			V.resync = false;
 			pthread_mutex_unlock(&V.mu);
+			if (d) { d->req = seen; d->sub_req = sub_seen; }
 			if (d && (!open || strcmp(d->path, path))) {
 				if (dropped) fprintf(stderr, "mp4d: video: %ld shown, %ld dropped\n", shown, dropped);
 				vdec_close(d);
@@ -567,7 +591,7 @@ static void *vthread(void *arg)
 				try_reset();
 				g_shm->format[0] = 0;
 				g_shm->rate_milli = 0;
-				d = vdec_open(path);
+				d = vdec_open(path, seen, sub_seen);
 				g_shm->file++;
 				g_shm->sar_num = g_shm->sar_den = 1;
 				__atomic_store_n(&g_shm->active, d ? 1u : 0u, __ATOMIC_RELEASE);
@@ -575,7 +599,7 @@ static void *vthread(void *arg)
 				have = false;
 				preroll = true;
 				shown = dropped = 0;
-			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub) {
+			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut) {
 				if (d->sub_asked != sub) vdec_subs(d, sub);
 				vdec_seek(d, at);
 				have = false;
@@ -588,11 +612,11 @@ static void *vthread(void *arg)
 		if (V.sub_req != sub_seen && d) {
 			const int sub = V.sub;
 
-			sub_seen = V.sub_req;
+			sub_seen = d->sub_req = V.sub_req;
 			now = clock_now();
 			pthread_mutex_unlock(&V.mu);
 			vdec_subs(d, sub);
-			if (d->ssi >= 0) {
+			if (d->ssi >= 0 || d->cut) {
 				vdec_seek(d, now);
 				have = false;
 				preroll = true;
@@ -618,11 +642,15 @@ static void *vthread(void *arg)
 			continue;
 		}
 		if (!have) {
+			const unsigned waited = far_waited();
 			int r;
 
 			pthread_mutex_unlock(&V.mu);
 			r = vdec_next(d, &pts);
 			pthread_mutex_lock(&V.mu);
+			/* Late for the network and not for this file */
+			if (far_waited() != waited) try_restart();
+			if (r <= 0 && d->cut) continue;
 			if (r <= 0) {
 				if (r < 0) say("decoding stopped in", d->path);
 				/* Not one picture from its decoder, to its end or an

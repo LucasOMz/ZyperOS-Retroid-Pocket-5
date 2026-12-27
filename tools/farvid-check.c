@@ -1,0 +1,163 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* check-farvid's own half: the launcher's fetcher (src/farvid.c) with its real
+ * curl, and the daemon's reader (src/mp4d/far.c) with FFmpeg, on a file that
+ * tools/farvid-check.py serves.
+ *
+ *     farvid-check MODE URL FILE
+ *
+ * prints one line, which that script reads. */
+#include "../src/farvid.h"
+#include "../src/farwin.h"
+#include "../src/mp4d/far.h"
+
+#include <libavformat/avformat.h>
+#include <libavutil/adler32.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+static const char *url;
+static atomic_bool cut, off;
+
+static bool where(void *ctx, net_req *q)
+{
+	(void)ctx;
+	if (atomic_load(&off)) return false;
+	q->url = url;
+	q->header[0] = "x-api-key: a-key";
+	return true;
+}
+static bool stop(void *ctx) { (void)ctx; return atomic_load(&cut); }
+
+static double now(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+typedef struct { const char *path; int kind; double from, until; unsigned sum; long n; int err; double opened; } job;
+
+/* Every packet of one kind, summed */
+static void *reads(void *arg)
+{
+	job *j = arg;
+	AVFormatContext *f = NULL;
+	AVPacket *p = av_packet_alloc();
+	const double t = now();
+	int si, r;
+
+	j->sum = 1;
+	if ((j->err = far_open(&f, j->path, stop, NULL)) < 0) return NULL;
+	if ((j->err = avformat_find_stream_info(f, NULL)) < 0) { far_close(&f); return NULL; }
+	far_ready(f);
+	j->opened = now() - t;
+	si = av_find_best_stream(f, (enum AVMediaType)j->kind, -1, -1, NULL, 0);
+	if (j->from > 0) av_seek_frame(f, -1, (int64_t)(j->from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+	while ((r = av_read_frame(f, p)) >= 0) {
+		const double at = (double)p->pts * av_q2d(f->streams[p->stream_index]->time_base);
+		const bool mine = p->stream_index == si;
+
+		if (mine) { j->sum = (unsigned)av_adler32_update(j->sum, p->data, (unsigned)p->size); j->n++; }
+		av_packet_unref(p);
+		if (mine && j->until > 0 && at > j->until) { r = AVERROR_EOF; break; }
+	}
+	j->err = r == AVERROR_EOF ? 0 : r;
+	av_packet_free(&p);
+	far_close(&f);
+	return NULL;
+}
+
+/* The sound and the picture, each by a reader of its own, as the daemon does */
+static bool both(const char *path, const char *file, double from, double until, double *opened)
+{
+	job j[4] = { { path, AVMEDIA_TYPE_VIDEO, from, until, 0, 0, 0, 0 }, { path, AVMEDIA_TYPE_AUDIO, from, until, 0, 0, 0, 0 },
+	             { file, AVMEDIA_TYPE_VIDEO, from, until, 0, 0, 0, 0 }, { file, AVMEDIA_TYPE_AUDIO, from, until, 0, 0, 0, 0 } };
+	pthread_t t[4];
+
+	for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, reads, &j[i]);
+	for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+	if (opened) *opened = j[0].opened;
+	for (int i = 0; i < 2; i++)
+		if (j[i].err || !j[i].n || j[i].n != j[i + 2].n || j[i].sum != j[i + 2].sum) {
+			printf("differs: %s error %d, %ld of %ld packets\n", i ? "sound" : "picture", j[i].err, j[i].n, j[i + 2].n);
+			return false;
+		}
+	return true;
+}
+
+static void *cuts(void *arg)
+{
+	usleep(700000);
+	if (arg) farvid_close();
+	else atomic_store(&cut, true);
+	return NULL;
+}
+
+int main(int argc, char **argv)
+{
+	const char *mode = argc > 3 ? argv[1] : "", *file = argc > 3 ? argv[3] : "";
+	char rel[64], path[96];
+	double opened = 0, t;
+
+	if (argc < 4) return 2;
+	url = argv[2];
+	av_log_set_level(AV_LOG_QUIET);
+	if (!farvid_open(&(farvid_from){ .where = where }, rel, sizeof rel)) { printf("no window\n"); return 1; }
+	snprintf(path, sizeof path, "/mnt/SDCARD/%s", rel);
+
+	if (!strcmp(mode, "whole")) {
+		if (!both(path, file, 0, 0, &opened)) return 1;
+		printf("same, opened in %.2f s, %lld KB came\n", opened, farvid_came() / 1024);
+	} else if (!strcmp(mode, "seek")) {
+		/* As the daemon does it: the window stays, the file opens again */
+		if (!both(path, file, 0, 2, NULL) || !both(path, file, 20, 22, &opened) || !both(path, file, 5, 7, NULL) || !both(path, file, 24, 0, NULL)) return 1;
+		printf("same, opened in %.2f s, %lld KB came\n", opened, farvid_came() / 1024);
+	} else if (!strcmp(mode, "stop") || !strcmp(mode, "close")) {
+		pthread_t th;
+		job j = { path, AVMEDIA_TYPE_VIDEO, 0, 0, 0, 0, 0, 0 };
+
+		pthread_create(&th, NULL, cuts, !strcmp(mode, "close") ? &th : NULL);
+		t = now();
+		reads(&j);
+		pthread_join(th, NULL);
+		printf("%s after %.2f s\n", j.err ? "ended" : "read", now() - t);
+	} else if (!strcmp(mode, "refused")) {
+		job j = { path, AVMEDIA_TYPE_VIDEO, 0, 0, 0, 0, 0, 0 };
+
+		t = now();
+		reads(&j);
+		printf("%s, state %d, after %.2f s\n", j.err ? "ended" : "read", farvid_now(), now() - t);
+	} else if (!strcmp(mode, "late")) {
+		/* A PLAY of a video that is gone opens nothing of the next */
+		job j = { path, AVMEDIA_TYPE_VIDEO, 0, 0, 0, 0, 0, 0 };
+
+		if (!farvid_open(&(farvid_from){ .where = where }, rel, sizeof rel)) return 1;
+		reads(&j);
+		printf("%s\n", j.err ? "ended" : "read");
+	} else if (!strcmp(mode, "short")) {
+		/* A reader that plays: held while little is here, and let go */
+		job j = { path, AVMEDIA_TYPE_VIDEO, 0, 0, 0, 0, 0, 0 };
+		AVFormatContext *f = NULL;
+		bool first, later;
+
+		if (far_open(&f, path, NULL, NULL) < 0 || avformat_find_stream_info(f, NULL) < 0) { printf("no file\n"); return 1; }
+		far_ready(f);
+		first = farvid_short(30, true);
+		for (t = now(); farvid_short(30, true) && now() - t < 20;) usleep(20000);
+		later = farvid_short(30, true);
+		printf("short %d, then %d after %.1f s\n", first, later, now() - t);
+		far_close(&f);
+		(void)j;
+	}
+	farvid_close();
+	/* The window's name is gone at once, and the thread soon after */
+	if (access(FAR_PATH, F_OK) == 0) { printf("the window is still there\n"); return 1; }
+	usleep(200000);
+	return 0;
+}
