@@ -371,6 +371,38 @@ class PagesTest {
     }
 
     @Test
+    fun fixADarkScreenIsAnUpdateOfAnR36sCardThatWritesThePlainStart() {
+        val plain = R36sBoot.OwnLines("plain")
+        val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
+        assertTrue(pages.darkOffered(s, pages.selected(s)))
+        val dark = s.copy(dark = true)
+        val p = pages.plan(dark)!!
+        assertTrue(p.dark)
+        assertEquals(Action.UPDATE, p.action)
+        assertEquals(plain, p.ownLines)
+        // Whatever the card's own file has: no plain start, or the plain start
+        for (own in listOf(null, R36sBoot.OwnLines("plain"))) {
+            val d = at(Step.BOARD, "r36s", reader(card = r36sCard.copy(ownLines = own))).copy(dark = true)
+            assertEquals(plain, pages.plan(d)!!.ownLines)
+        }
+        // The Board step as Update card has it: the card's board kept, or one picked
+        assertTrue(pages.keepsBoard(dark))
+        assertEquals("v21", pages.plan(dark.copy(board = "v21"))!!.board?.id)
+        assertEquals(plain, pages.plan(dark.copy(board = NOT_SURE))!!.ownLines)
+        // Update card and an erase are not
+        assertFalse(pages.plan(s)!!.dark)
+        assertNull(pages.plan(s)!!.ownLines)
+        assertFalse(pages.plan(dark.copy(action = Action.FRESH))!!.dark)
+        assertNull(pages.plan(dark.copy(action = Action.FRESH))!!.ownLines)
+        // Only an R36S's card that Update card can take: not the Pixel 2's, not a card without ZyperOS
+        val px = at(Step.ACTION, "pixel2", reader(card = pixel2Card))
+        assertFalse(pages.darkOffered(px, pages.selected(px)))
+        assertFalse(pages.plan(px.copy(dark = true))!!.dark)
+        val none = at(Step.ACTION, "r36s", reader(card = blank))
+        assertFalse(pages.darkOffered(none, pages.selected(none)))
+    }
+
+    @Test
     fun anUpdateTakesTheCardsStartLinesWithTheBoardKeptOrPickedAndAnEraseNone() {
         val own = R36sBoot.OwnLines("plain")
         val s = at(Step.BOARD, "r36s", reader(card = r36sCard.copy(ownLines = own)))

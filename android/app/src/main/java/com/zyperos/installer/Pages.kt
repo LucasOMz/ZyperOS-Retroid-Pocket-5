@@ -102,6 +102,8 @@ data class UiState(
     val lost: Reader? = null,
     /** None until chosen, or Update when the card can take it. Never Erase by itself */
     val action: Action? = null,
+    /** Fix a dark screen chosen: an Update card of an R36S's card that also writes zy_start=plain */
+    val dark: Boolean = false,
     /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
     val board: String? = null,
     /** A rumble motor the owner added (r36s.rs's MOTOR): ticked beside a board that can take one, off until it is */
@@ -161,6 +163,8 @@ data class Plan(
     val keepLines: R36sBoot.CardLines? = null,
     /** The card's own start line an update keeps, whatever the board; null for none, and for an erase */
     val ownLines: R36sBoot.OwnLines? = null,
+    /** Fix a dark screen: the update writes zy_start=plain whatever the card has */
+    val dark: Boolean = false,
     /** The board row the card's own zy_board_id names, when [keeps] and it is one */
     val keepBoard: InstallerData.Board? = null,
     /** A rumble motor the owner added, written with the board: its zy_board= line */
@@ -244,6 +248,9 @@ class Pages(val data: InstallerData) {
     /** What the card can take: Update, where it can be done; else nothing until the player chooses */
     fun defaultAction(s: UiState, r: Reader?): Action? =
         if (r?.card != null && s.device != null && updateBlocked(s, r) == null) Action.UPDATE else null
+
+    /** Whether What to do offers Fix a dark screen: an R36S's card that Update card can take */
+    fun darkOffered(s: UiState, r: Reader?): Boolean = false
 
     /** The boards to pick, for a handheld whose board is picked: the R36S's */
     fun boards(s: UiState): List<InstallerData.Board> =
