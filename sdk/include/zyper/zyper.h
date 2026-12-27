@@ -1031,7 +1031,7 @@ typedef struct {
 ZY_PUBLIC const zy_theme *zy_theme_of(zy_app *app);
 
 /* The player's language as the system names it: "en", "es", "pt-BR", "fr",
- * "de", "it", "vi", "zh-Hans", "ja", "ko". "en" where nothing says. */
+ * "de", "it", "vi", "zh-Hans", "ja", "ko", "ru". "en" where nothing says. */
 ZY_PUBLIC const char *zy_lang(zy_app *app);
 
 /* The app's own words in the player's language. The pack carries a file a
@@ -1052,7 +1052,7 @@ ZY_PUBLIC const char *zy_tr(zy_app *app, const char *key);
  * The system's typeface, Lexend, in the sizes the system writes in
  * (<zyper/tokens.h>'s ZY_TYPE_*): the title's and the game title's are
  * SemiBold and the rest Regular. Nothing on a handheld's screen is written smaller than chrome. A
- * line in Chinese, Japanese or Korean is drawn in the system's faces for
+ * line in Chinese, Japanese, Korean or Cyrillic is drawn in the system's faces for
  * them; a character no face has is left out, never drawn as a box. */
 typedef enum {
 	ZY_TEXT_TITLE,     /* 60 units: a screen's title, the name under the cursor */
@@ -1506,7 +1506,7 @@ enum {
  * or slanted, and an app that has the cut opens that file with no style.
  *
  * A character the face lacks is drawn in the system's faces where they have
- * it (Lexend, and its cuts for Chinese, Japanese and Korean), on the same
+ * it (Lexend, and its faces for Chinese, Japanese, Korean and Cyrillic), on the same
  * baseline; one no face has is left out. A size over 400 pixels an em is
  * opened at 400. NULL where it cannot (zy_error): no such file, not a font,
  * an app with ZY_OWN_GL. */

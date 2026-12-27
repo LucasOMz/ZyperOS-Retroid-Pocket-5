@@ -519,8 +519,11 @@ int zy__role_px(zy_app *app, zy_text_role role, bool *semibold);
 void zy__text_close(zy_app *app);
 
 /* The system's faces, for a typeface an app opens (font.c): Lexend first,
- * then the cuts for Chinese, Japanese and Korean */
-enum { ZY_FACE_LEXEND, ZY_FACE_ZH, ZY_FACE_JA, ZY_FACE_KO, ZY_FACE_SETS };
+ * then the cuts for Chinese, Japanese and Korean, and Cyrillic's (Inter) */
+enum { ZY_FACE_LEXEND, ZY_FACE_ZH, ZY_FACE_JA, ZY_FACE_KO, ZY_FACE_RU, ZY_FACE_SETS };
+/* A Cyrillic letter: Lexend has none, and only these are looked for in
+ * Cyrillic's face, so no other line changes its own */
+static inline bool zy__cyrillic(unsigned c) { return c >= 0x0400 && c <= 0x04FF; }
 /* SDL2_ttf, started the first time anything needs it and for as long as the
  * app is open; false where it does not start */
 bool zy__ttf(zy_app *app);

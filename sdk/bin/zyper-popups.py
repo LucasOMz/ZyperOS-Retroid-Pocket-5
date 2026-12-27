@@ -36,7 +36,8 @@ FONTS = os.path.join(os.path.dirname(SDK), "design", "fonts")
 # LINES of popup.c
 LINES = 2
 # FILES of text.c, the Regular ones: the pop-up's role is no SemiBold
-FILES = {"lexend": "menu.ttf", "zh": "zh-menu.otf", "ja": "ja-menu.otf", "ko": "ko-menu.ttf"}
+FILES = {"lexend": "menu.ttf", "zh": "zh-menu.otf", "ja": "ja-menu.otf", "ko": "ko-menu.ttf",
+         "ru": "ru-menu.ttf"}
 # REST of face_for in text.c
 REST = ["ja", "zh", "ko"]
 TRANSLATE = {"T", "zy_tr", "ui_words"}
@@ -212,7 +213,8 @@ def face_for(faces, lang, text):
         return best
     least = best.lacks(text)
     first = [lang[:2]] if lang[:2] in REST else []
-    for name in first + [r for r in REST if r not in first]:
+    cyrillic = ["ru"] if any("\u0400" <= c <= "\u04ff" for c in text) else []
+    for name in cyrillic + first + [r for r in REST if r not in first]:
         if not least:
             break
         lacks = faces[name].lacks(text)
