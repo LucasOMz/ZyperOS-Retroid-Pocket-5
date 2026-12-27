@@ -29,6 +29,7 @@
 #include "displayback.h"
 #include "fileio.h"
 #include "fnswitch.h"   /* the FN switch's job: plat_mute_poll mutes while it holds Mute */
+#include "heldframe.h"
 #include "hwput.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
 #include "nightkeep.h"
@@ -132,6 +133,7 @@
 #include <poll.h>
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "../safemove.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -288,7 +290,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -323,6 +325,9 @@ static int           drm_fd = -1;      /* SDL's, for passing the display to Diat
 static displayback_panel px_panel;
 static bool          display_lost;
 static Uint32        display_lost_at;
+/* How long a frame that is held back asks for the display: a frame's time,
+ * which the flip it does not have would have taken */
+#define HELD_FRAME_MS 16
 
 SDL_Renderer *plat_renderer(void) { return ren; }
 
@@ -437,7 +442,7 @@ static bool take_back(unsigned max_ms, int *err)
 	int waited = displayback_master(drm_fd, max_ms, err), lit;
 
 	if (waited < 0) return false;
-	if (waited > 0)
+	if (waited > 0 && max_ms > HELD_FRAME_MS)       /* a held frame says its own */
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	/* Diatom set the table for its own steps; this is the backlight's value
@@ -585,9 +590,10 @@ static void show_screen(void)
  * had put the logo back up at power-off.
  *
  * With the display not ours after a game (device_display_take gave up on its
- * bound), master is asked for once a frame, and the frame is held back until
- * it comes: SDL's flip would only be refused (EACCES), once a frame, in the
- * log. The frame stays in screen_tex and goes up the moment master does. */
+ * bound), master is asked for at each frame, for a frame's time, and the
+ * frame is held back until it comes: SDL's flip would only be refused
+ * (EACCES), once a frame, in the log. The frame is drawn in screen_tex all the
+ * same (heldframe.h), and goes up the moment master comes. */
 void plat_present(void)
 {
 	Uint8 r, g, b, a;
@@ -607,7 +613,8 @@ void plat_present(void)
 	} else if (display_lost) {
 		int err = 0;
 
-		if (take_back(0, &err)) {
+		heldframe_send(ren);    /* no present sends this frame's drawing on */
+		if (take_back(HELD_FRAME_MS, &err)) {
 			display_lost = false;
 			fprintf(stderr, "video: took the display back at a frame, %u ms after the game\n",
 			        (unsigned)(SDL_GetTicks() - display_lost_at));
@@ -2367,7 +2374,14 @@ bool plat_usb_link(int op)
 #else
 	on = gadget_link(op);
 #endif
-	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	/* The first time with the address there too: a launcher that ended
+	 * between the two leaves the address and no udhcpd */
+	if (op == 1 && on && gadget_idle()) {
+		static bool looked;
+
+		if (netdev_missing() || !looked) net_ask(NET_UP);
+		looked = true;
+	}
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's
 	 * power finds no network of a past answer; Developer Mode's boot bind,
@@ -3060,8 +3074,11 @@ bool plat_charge_read(ch_reading *r)
 		r->full = !strncmp(st, "Full", 4);
 		/* plastron's rk817 says so while the charge limit holds it, and
 		 * only with its own input in: a board's own charger input alone
-		 * (RK_DC_ONLINE) is no limit's hold */
-		r->held = read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
+		 * (RK_DC_ONLINE) is no limit's hold. Nor is it one with no limit
+		 * set: the driver says the same until the charge starts, seconds
+		 * after a charger goes in */
+		v = read_int(RK_BATTERY "/charge_control_end_threshold");
+		r->held = v > 0 && v < 100 && read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
 	}
 	r->kind = r->online ? charge_kind() : CH_UNKNOWN;
 	return true;

@@ -174,21 +174,10 @@ class Page:
         self.dt.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'reduce'}])
 
     def js(self, expr):
-        r = self.dt.call('Runtime.evaluate', expression=expr, returnByValue=True, awaitPromise=True)
-        if 'exceptionDetails' in r:
-            raise RuntimeError(f'{expr[:60]}...: {r["exceptionDetails"]}')
-        return r.get('result', {}).get('value')
+        return self.dt.js(expr)
 
     def until(self, expr, seconds=30):
-        """expr again until it holds, at most `seconds`, and once more at the
-        end: it returns as soon as it holds, so the ceiling is only how long
-        a loaded machine may take, never a guess at how long a step takes"""
-        end = time.time() + seconds
-        while time.time() < end:
-            if self.js(expr):
-                return True
-            time.sleep(0.1)
-        return bool(self.js(expr))
+        return self.dt.until(expr, seconds)
 
     def close(self):
         rs.end_chrome(self.browser, self.profile)
@@ -322,6 +311,28 @@ WATCH_ASKS = """(() => {
     return true;
 })()"""
 ASKED = "!!window.__asks && __asks.made > 0 && __asks.done === __asks.made"
+
+
+def waits(page):
+    """The wait itself, on the empty page (DevTools.until in
+    tools/readme-shots.py, which check-mesh-page and check-play use too): an
+    element that comes 300 ms after the first question for it is waited for,
+    one that never comes is raised with the page's words, and what is only
+    not so is no error"""
+    def ask(expr, seconds):
+        try:
+            return page.until(expr, seconds), ''
+        except rs.PageError as e:
+            return None, str(e)
+
+    came, said = ask("""(window.__late = window.__late || setTimeout(() => document.body.append(
+        Object.assign(document.createElement('p'), { id: 'late' })), 300),
+        !document.getElementById('late').hidden)""", 30)
+    check(came is True, f'an element that is not there yet is waited for: {said or came}')
+    came, said = ask("!document.getElementById('never').hidden", 0.3)
+    check(came is None and 'TypeError' in said, f'one that never comes is raised, with the reason: {said or came}')
+    came, said = ask('1 > 2', 0.3)
+    check(came is False, f'and what does not hold is no error: {said or came}')
 
 
 def fresh(page, url):
@@ -571,13 +582,14 @@ def report_logs(page, card, web):
     computer, the form opened with their ticket, the card's copy gone"""
     print("Report a Bug's logs on the card, sent through the computer:")
     board = Board()
-    pack, link = card / 'zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
+    pack, link = card / 'ZyperOS/logs/zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
     data = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
     try:
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
               'with none on the card, nothing of it shows')
         server.stop()
+        pack.parent.mkdir(parents=True, exist_ok=True)
         pack.write_bytes(data)
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text(board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W\n')
@@ -691,6 +703,21 @@ SIDE = """(() => { const id = (x) => document.getElementById(x), shown = (x) => 
         .filter((w) => /^[a-z_]+(\\.[a-z0-9_]+)+$/.test(w)) }; })()"""
 
 
+def room_until(page, expr, seconds=30):
+    """expr holds once the page has drawn the room again, asked as until()
+    asks. The drawing is a step of its own, waited for: it is the page's
+    code, and what it throws, once or always, ends the check"""
+    end = time.time() + seconds
+    while True:
+        late = time.time() >= end
+        page.js('drawRoom()')
+        if page.js(expr):
+            return True
+        if late:
+            return False
+        time.sleep(0.1)
+
+
 def second_card(page, card, web, base):
     """The second card's place, in and out, and in every language (see the
     top); the names the handheld's, by res/strings"""
@@ -742,7 +769,7 @@ def second_card(page, card, web, base):
     card2_state(state, 'absent')
     # The page hears it at its next question: the room, asked again until
     # the handheld's poll has read the state file
-    check(page.until("drawRoom(), roots[1] && roots[1].out === true && document.getElementById('room2').hidden"),
+    check(room_until(page, "roots[1] && roots[1].out === true && document.getElementById('room2').hidden"),
           'the room says it went')
     got = page.js(SIDE)
     check(got['places'][1][1:] == ['i-card-out', True] and got['lines'] == ['System Card: 26.1 GB free of 64.0 GB', None],
@@ -769,8 +796,8 @@ def second_card(page, card, web, base):
 
     print('put back:')
     card2_state(state, 'mounted')
-    check(page.until("drawRoom(), roots[1] && roots[1].out === false && !document.getElementById('room2').hidden && "
-                     "document.getElementById('cardout').hidden && cwd === 'card2' && entries.length === 2"),
+    check(room_until(page, "roots[1] && roots[1].out === false && !document.getElementById('room2').hidden && "
+                           "document.getElementById('cardout').hidden && cwd === 'card2' && entries.length === 2"),
           'the place is in again, its tree and its line with it')
     server.stop()
 
@@ -794,7 +821,7 @@ def second_card(page, card, web, base):
         crumbs = page.js(CRUMBS)
         check(crumbs == crumb, f"{lang}: ROMs's heading: {crumbs}")
         card2_state(state, 'absent')
-        page.until("drawRoom(), roots[1] && roots[1].out === true")
+        room_until(page, "roots[1] && roots[1].out === true")
         page.js("open('card2')")
         page.until("!(document.getElementById('cardout') || { hidden: true }).hidden")
         got = page.js(SIDE)
@@ -852,6 +879,28 @@ def time_left_and_stop(page, server, card):
           'and the batch went: ' + page.js(JOBS))
     page.js("fresh()")
 
+    # A name the folder has: the page asks before anything goes, and enqueue
+    # waits for the answer, so these do not wait for enqueue
+    asked = "!document.getElementById('dialog').hidden"
+    words = "[document.getElementById('dlghead').textContent, document.getElementById('dlgtext').textContent]"
+    (nes / 'Taken.nes').write_bytes(b'old')
+    page.js(BATCH + "; void enqueue([new File(['new'], 'Taken.nes'), new File(['beside'], 'Beside.nes')], 'roms/NES')")
+    check(page.until(asked) and page.js(words) == ['1 file is already on the card', 'Taken.nes'],
+          f'a name the card has is asked about: {page.js(words)}')
+    check(not (nes / 'Beside.nes').exists(), 'and nothing goes before the answer')
+    page.js("document.getElementById('dlgno').click()")
+    check(page.until(batch_went('Beside.nes')) and (nes / 'Taken.nes').read_bytes() == b'old' and
+          (nes / 'Beside.nes').read_bytes() == b'beside', 'Skip keeps the file, and the rest goes: ' + page.js(JOBS))
+    page.js("fresh()")
+    page.js(BATCH + "; void enqueue([new File(['new'], 'Taken.nes')], 'roms/NES')")
+    check(page.until(asked), 'asked again for the same name')
+    page.js("document.getElementById('dlgyes').click()")
+    check(page.until(batch_went('Taken.nes')) and (nes / 'Taken.nes').read_bytes() == b'new',
+          'Replace writes over it: ' + page.js(JOBS))
+    page.js("fresh()")
+    (nes / 'Taken.nes').unlink()
+    (nes / 'Beside.nes').unlink()
+
     # The stop, with Lizard on its way: a crawl (a minute and a half for
     # Lizard) keeps it going until the handheld has taken the stop (its own
     # word), then the rest of it goes at once. So the file ends right after the stop, sooner than the page
@@ -864,8 +913,7 @@ def time_left_and_stop(page, server, card):
     throttle(page, 16384)
     page.js(BATCH + "; enqueue([new File([new Uint8Array(1500000)], 'Lizard.nes'), "
             "new File([new Uint8Array(400000)], 'Micro Mages.nes'), "
-            "new File([new Uint8Array(400000)], 'Alter Ego.nes')], 'roms/NES')")
-    ego = (nes / 'Alter Ego.nes').read_bytes()
+            "new File([new Uint8Array(400000)], 'Dushlan.nes')], 'roms/NES')")
     on_way = page.until(STATE + ".then((s) => s.uploads === 1)") and page.js("__jobs[0].state") == 'sending'
     server.say('after')
     check(on_way and page.until(STATE + ".then((s) => s.closing && s.uploads === 1)"),
@@ -881,7 +929,7 @@ def time_left_and_stop(page, server, card):
         gone = False
     check(gone, 'and File Transfer closed once it was in')
     check((nes / 'Lizard.nes').read_bytes() == bytes(1500000) and not (nes / 'Micro Mages.nes').exists() and
-          (nes / 'Alter Ego.nes').read_bytes() == ego and not list(nes.glob('*.part')),
+          not (nes / 'Dushlan.nes').exists() and not list(nes.glob('*.part')),
           'on the card: the first file, whole, and nothing of the rest')
     server.stop()
 
@@ -906,6 +954,8 @@ def main():
         (card / 'Roms/NES/.media').mkdir()
         page = Page(args.chrome, base)
         try:
+            print('the waits on the page:')
+            waits(page)
             print('the folders, their art, and what is hidden:')
             server = Server(card, web, 'usb', 'update=off')
             check(signed_in(page, server), 'the page came up past the PIN')
@@ -1210,13 +1260,20 @@ def main():
             page.dt.call('Page.setDownloadBehavior', behavior='allow', downloadPath=str(got))
 
             def landed():
-                return sorted(f.name for f in got.iterdir() if not f.name.endswith('.crdownload'))
+                """All that is in the folder, but for the browser's part files,
+                and which of the four are there whole, the name as the bytes"""
+                there = sorted(f.name for f in got.iterdir() if not f.name.endswith('.crdownload'))
+                return there, [n for n in there if n in BRICK_FILES and (got / n).read_bytes() == n.encode()]
 
-            def until_landed(n, seconds=30):
+            def until_landed(ok, seconds=30):
+                """The folder once ok(there, whole) says so, or as it is at the
+                end: a check judges and prints the same look at it"""
                 end = time.time() + seconds
-                while time.time() < end and len(landed()) < n:
+                while True:
+                    now = landed()
+                    if ok(*now) or time.time() >= end:
+                        return now
                     time.sleep(0.1)
-                return len(landed()) >= n
 
             try:
                 fresh(page, f'{server.origin}/#settings')
@@ -1240,14 +1297,14 @@ def main():
                     page.dt.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
                     page.dt.call('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', clickCount=1)
                     page.dt.call('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button='left', clickCount=1)
-                    until_landed(i + 1)
-                until_landed(len(BRICK_FILES), 5)
-                check(landed() == sorted(BRICK_FILES) and
-                      all((got / n).read_bytes() == n.encode() for n in landed()),
-                      f'each link clicked brought its own file to the computer, all four: {landed()}')
+                    until_landed(lambda there, whole: len(whole) > i)
+                there, whole = until_landed(lambda there, whole: there == whole == sorted(BRICK_FILES), 5)
+                came = there == whole == sorted(BRICK_FILES)
+                check(came, f'each link clicked brought its own file to the computer, all four: {there}' +
+                      ('' if came else f', whole: {whole}'))
                 check(page.js("location.href") == here and page.js("!!document.querySelector('#updbody .steps')"),
                       'and the page stayed where it was')
-                if landed() == sorted(BRICK_FILES):
+                if came:
                     picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('updpicker')")
                     page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'],
                                  files=[str(got / n) for n in BRICK_FILES[:3]])
@@ -1334,9 +1391,15 @@ def main():
             page.until("!document.querySelector('#list li.sel')")
             # A finger held still on a row picks it, and the list is picking
             (x0, y0) = at(row('A Twice.nes'))
+            page.js("window.__clicks = 0; addEventListener('click', () => { __clicks++; }, true)")
             page.dt.call('Input.dispatchTouchEvent', type='touchStart', touchPoints=[{'x': x0, 'y': y0}])
             lifted = held(page)
             page.dt.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
+            # A finger's click comes after it is let go, in the browser's own
+            # time, and one here would put the pick down again. The move is
+            # answered once the page has had all that was sent before it
+            page.dt.call('Input.dispatchMouseEvent', type='mouseMoved', x=1, y=1)
+            check(page.js('__clicks') == 0, f"a held finger let go is no press on the row ({page.js('__clicks')} clicks)")
             check(lifted and page.until(f"{row('A Twice.nes')}.classList.contains('sel') && "
                                         "!document.getElementById('selbar').hidden"),
                   f'a finger held still on a row picks it, and the bar comes up (lifted: {lifted})')
@@ -1702,13 +1765,24 @@ def main():
                 window.__drop = (name) => new File([d], name, { lastModified: 1731500000000 });
             })()""")
 
-            def cut(name):
+            def cut(name, taken=False):
                 """The file going up slowly, and a third of the way in the
                 handheld off the network, its connections gone with it
                 (portal-serve's away and cut: Chrome's offline lets an upload
-                on its way finish)"""
+                on its way finish). `taken`: the card has the name, and the
+                page's question is answered with Replace first"""
                 offline(False, 262144)
-                page.js(BATCH + f"; enqueue([__drop({json.dumps(name)})], 'roms/NES')")
+                send = f"enqueue([__drop({json.dumps(name)})], 'roms/NES')"
+                if not taken:
+                    page.js(BATCH + '; ' + send)
+                else:
+                    # enqueue waits for the answer: not waited for here
+                    page.js(BATCH + '; void ' + send)
+                    if not page.until("!document.getElementById('dialog').hidden"):
+                        return False
+                    page.js("document.getElementById('dlgyes').click()")
+                    if not page.until("__jobs.length === 1"):
+                        return False
                 ok = page.until(f"{job} && {job}.loaded > 900000")
                 server.say('away')
                 server.say('cut')
@@ -1772,6 +1846,24 @@ def main():
             check(not (nes / 'Stopped.bin.part').exists() and not (nes / 'Stopped.bin').exists(),
                   'the handheld let go of its part')
             page.js("fresh()")
+
+            print('  Replace, then Stop sending half way:')
+            own = b'the file the card has' * 1000
+            (nes / 'Kept.bin').write_bytes(own)
+            check(cut('Kept.bin', taken=True), 'a file going up over one of its name waits for the handheld')
+            check((nes / 'Kept.bin.part').is_file() and (nes / 'Kept.bin').read_bytes() == own,
+                  'the new bytes are in a part, the old file as it was')
+            page.js("document.getElementById('queuestop').click()")
+            server.say('back')
+            check(page.until(f"{head} === '0 sent, 1 not sent'"), 'it stopped: ' + str(page.js(head)))
+            for _ in range(250):
+                if not (nes / 'Kept.bin.part').exists():
+                    break
+                time.sleep(0.1)
+            check(not (nes / 'Kept.bin.part').exists() and (nes / 'Kept.bin').read_bytes() == own,
+                  'the old file is there, whole, and no part is left')
+            page.js("fresh()")
+            (nes / 'Kept.bin').unlink()
 
             print('  ten minutes with no answer, and Try again:')
             page.js("Object.assign(RESUME, { ask: 300, giveUp: 2000 })")

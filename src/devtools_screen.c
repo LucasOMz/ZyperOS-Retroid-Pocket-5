@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > About > Developer Tools: src/devtools_screen.h, its rules
+/* MENU > System > Developer Tools: src/devtools_screen.h, its rules
  * src/devtools.h, DESIGN.md 11.80.
  *
  * Its first screen is a menu with tabs, one a group, as MENU's are: the
@@ -25,6 +25,7 @@
 #include "panel.h"
 #include "uisound.h"
 #include "zyperdraw.h"      /* idle_due */
+#include "safemove.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -450,7 +451,7 @@ static int snap_write(void *arg)
 	char tmp[620];
 
 	snprintf(tmp, sizeof tmp, "%s.part", g_snap_png);
-	if (IMG_SavePNG(s, tmp) == 0 && rename(tmp, g_snap_png) == 0) {
+	if (IMG_SavePNG(s, tmp) == 0 && safe_rename(tmp, g_snap_png) == 0) {
 		fprintf(stderr, "devtools: snapshot %s\n", g_snap_png);
 	} else {
 		fprintf(stderr, "devtools: %s not written: %s\n", g_snap_png, SDL_GetError());
