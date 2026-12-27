@@ -10,6 +10,7 @@
 #include "playlist.h"
 
 #include "pathat.h"
+#include "safemove.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -442,18 +443,6 @@ static void out_add(const char *rel, bool got)
 	if (slash) out_dir_add(rel, (size_t)(slash - rel), got);
 }
 
-#ifdef PATHMOVE_CHECK
-int (*mp4moved_sync)(int fd);
-#endif
-
-static int out_sync(int fd)
-{
-#ifdef PATHMOVE_CHECK
-	if (mp4moved_sync) return mp4moved_sync(fd);
-#endif
-	return fsync(fd);
-}
-
 /* Each once, the new places first. A folder that is gone has nothing to
  * write, and a card whose folders cannot be asked for it (EINVAL) is as
  * written as it gets. */
@@ -470,7 +459,7 @@ static bool covers_out(int card)
 			if (!g_out[i].dir || g_out[i].got != !pass) continue;
 			if ((fd = at_dir(card, g_out[i].dir, false)) < 0) err = errno;
 			else {
-				if (out_sync(fd) != 0) err = errno;
+				if (SAFEMOVE_FSYNC(fd) != 0) err = errno;
 				close(fd);
 			}
 			if (err && cover_again(err)) {
@@ -487,9 +476,11 @@ static bool covers_out(int card)
 	return ok;
 }
 
+/* To a name that is free, 0 when the picture is there: also for a rename
+ * the card did not write out (1), whose folders are then written after it */
 static int cover_rename(int card, const char *from, const char *to)
 {
-	if (at_rename(card, from, to) != 0) return -1;
+	if (at_rename_new(card, from, to) < 0) return -1;
 	out_add(to, true);
 	out_add(from, false);
 	return 0;

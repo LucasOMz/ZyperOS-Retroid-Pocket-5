@@ -1121,24 +1121,27 @@ static void pictures_kept(void)
 	card_drop(card);
 }
 
-/* The folders written out, in their order, and what each write answers */
-static struct { dev_t dev; ino_t ino; } g_synced[16];
-static int g_synced_n, g_sync_err;
+/* What was written out, in its order, while the check listens; from the
+ * write g_sync_bad on, the card says no */
+static struct { dev_t dev; ino_t ino; } g_synced[32];
+static bool g_sync_seen;
+static int g_synced_n, g_sync_bad = -1;
 
-static int sync_seen(int fd)
+int check_fsync(int fd)
 {
 	struct stat st;
 
-	if (fstat(fd, &st) == 0 && g_synced_n < 16) {
+	if (!g_sync_seen) return fsync(fd);
+	if (fstat(fd, &st) == 0 && g_synced_n < 32) {
 		g_synced[g_synced_n].dev = st.st_dev;
 		g_synced[g_synced_n].ino = st.st_ino;
 	}
-	g_synced_n++;
-	errno = g_sync_err;
-	return g_sync_err ? -1 : 0;
+	if (g_sync_bad < 0 || g_synced_n++ < g_sync_bad) return 0;
+	errno = EIO;
+	return -1;
 }
 
-/* The place of a folder among those written out, or -1 */
+/* The place of a folder among what was written out, or -1 */
 static int synced_at(const char *card, const char *rel)
 {
 	char path[1200];
@@ -1147,9 +1150,24 @@ static int synced_at(const char *card, const char *rel)
 
 	snprintf(path, sizeof path, "%s/%s", card, rel);
 	if (stat(path, &st) != 0) return -1;
-	for (i = 0; i < g_synced_n && i < 16; i++)
+	for (i = 0; i < g_synced_n && i < 32; i++)
 		if (g_synced[i].dev == st.st_dev && g_synced[i].ino == st.st_ino) return i;
 	return -1;
+}
+
+/* The pictures' store alone, with the writes seen, the first `good` of them
+ * answered well (-1: all) */
+static bool told_writes(const char *card, const char *from, const char *to, int good)
+{
+	bool told;
+
+	g_synced_n = 0;
+	g_sync_bad = good < 0 ? 1 << 20 : good;
+	g_sync_seen = true;
+	told = pictures_told(card, from, to);
+	g_sync_seen = false;
+	g_sync_bad = -1;
+	return told;
 }
 
 /* "Done" is said when the pictures' folders are on the card: after it the
@@ -1160,50 +1178,30 @@ static void pictures_written(void)
 	struct rlimit was, none;
 
 	card_make(card, sizeof card);
-	mp4moved_sync = sync_seen;
-	{
-		const char *const go[][2] = { { "Music/Wa", "Music/Wb" } };
-
-		file(card, "Music/Wa/1.mp3", "1");
-		file(card, "Music/.media/Wa.jpg", "w");
-		g_synced_n = 0;
-		CHECK(card_rename(card, "Music/Wa", "Music/Wb") && say(card, go, 1) == 1 && is_text(card, "Music/.media/Wb.jpg", "w"),
-		      "the album's picture did not follow");
-		CHECK(g_synced_n == 1 && synced_at(card, "Music/.media") == 0, "a picture renamed in its folder: %d folders written out, not that one alone",
-		      g_synced_n);
-		g_synced_n = 0;
-		CHECK(say(card, go, 1) == 1 && g_synced_n == 0, "a go that moved no picture wrote %d folders out", g_synced_n);
-	}
+	file(card, "Music/Wb/1.mp3", "1");
+	file(card, "Music/.media/Wa.jpg", "w");
+	CHECK(told_writes(card, "Music/Wa", "Music/Wb", -1) && is_text(card, "Music/.media/Wb.jpg", "w") && synced_at(card, "Music/.media") >= 0,
+	      "an album's picture did not follow, or its folder was not written out");
+	CHECK(told_writes(card, "Music/Wa", "Music/Wb", -1) && g_synced_n == 0, "a go that moved no picture wrote %d times", g_synced_n);
 	/* To another folder: the new place first, and the folders above a new .media */
-	{
-		const char *const go[][2] = { { "Music/Wb", "Music/Wide/Wb" } };
-
-		file(card, "Music/Wide/.here", "");
-		g_synced_n = 0;
-		CHECK(card_rename(card, "Music/Wb", "Music/Wide/Wb") && say(card, go, 1) == 1 && is_text(card, "Music/Wide/.media/Wb.jpg", "w"),
-		      "the album's picture did not follow");
-		CHECK(synced_at(card, "Music/Wide/.media") >= 0 && synced_at(card, "Music/Wide") >= 0 &&
-		      synced_at(card, "Music/.media") > synced_at(card, "Music/Wide/.media"),
-		      "a picture moved to a new folder: the new place was not written out, or not before the old one");
-	}
-	/* A card that will not write them: the go is owed, and the next time
-	 * writes them, though every picture is at its new place by then */
-	{
-		const char *const go[][2] = { { "Music/Wc", "Music/Wd" } };
-
-		file(card, "Music/Wc/1.mp3", "1");
-		file(card, "Music/.media/Wc.jpg", "c");
-		g_sync_err = EIO;
-		CHECK(card_rename(card, "Music/Wc", "Music/Wd") && say(card, go, 1) == 1 && pm_owed() == 1,
-		      "a go was done with its pictures' folder not written out");
-		g_synced_n = 0;
-		CHECK(pm_recover() && pm_owed() == 1 && g_synced_n > 0, "told again, the folder that was not written out was forgotten");
-		g_sync_err = 0;
-		g_synced_n = 0;
-		CHECK(pm_recover() && pm_owed() == 0 && synced_at(card, "Music/.media") >= 0 && is_text(card, "Music/.media/Wd.jpg", "c"),
-		      "the go was not done when the folder could be written out");
-	}
-	mp4moved_sync = NULL;
+	file(card, "Music/Wide/Wb/1.mp3", "1");
+	CHECK(told_writes(card, "Music/Wb", "Music/Wide/Wb", -1) && is_text(card, "Music/Wide/.media/Wb.jpg", "w"),
+	      "an album's picture did not follow into another folder");
+	CHECK(synced_at(card, "Music/Wide/.media") >= 0 && synced_at(card, "Music/Wide") >= 0 &&
+	      synced_at(card, "Music/.media") > synced_at(card, "Music/Wide/.media"),
+	      "a picture moved to a new folder: the new place was not written out, or not before the old one");
+	/* A card that writes nothing: the picture stays, and the go is owed */
+	file(card, "Music/Wd/1.mp3", "1");
+	file(card, "Music/.media/Wc.jpg", "c");
+	CHECK(!told_writes(card, "Music/Wc", "Music/Wd", 0) && is_text(card, "Music/.media/Wc.jpg", "c"),
+	      "a card that would write nothing: the go was done, or the picture is gone");
+	/* One that stops writing once the picture has its new name: owed, and
+	 * again while it does not write, though nothing is left to rename */
+	CHECK(!told_writes(card, "Music/Wc", "Music/Wd", 1) && is_text(card, "Music/.media/Wd.jpg", "c"),
+	      "a picture renamed and not written out: the go was done, or the picture is not at its new name");
+	CHECK(!told_writes(card, "Music/Wc", "Music/Wd", 0), "told again, the folder that was not written out was forgotten");
+	CHECK(told_writes(card, "Music/Wc", "Music/Wd", -1) && synced_at(card, "Music/.media") >= 0 && is_text(card, "Music/.media/Wd.jpg", "c"),
+	      "the go was not done when the folder could be written out");
 	/* No descriptor left: the card was not asked, so nothing is done */
 	file(card, "Music/We/1.mp3", "1");
 	file(card, "Music/We/.media/a.jpg", "e");

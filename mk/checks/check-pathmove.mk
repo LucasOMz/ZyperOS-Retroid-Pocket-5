@@ -24,10 +24,12 @@ CHECKS += check-pathmove
 check-pathmove: build-native/pathmove-check
 	@./build-native/pathmove-check
 
-build-native/pathmove-check: tools/pathmove-check.c src/pathmove.c src/pathmove.h src/mp4moved.c src/mp4moved.h \
+build-native/pathmove-check: tools/pathmove-check.c tools/pathmove-check.h src/pathmove.c src/pathmove.h src/mp4moved.c src/mp4moved.h \
                              src/playlist.c src/playlist.h src/mp4plays.c src/mp4plays.h src/mp4hand.c \
-                             src/mp4hand.h src/mp4queue.c src/mp4resume.h src/atomic.c src/pathat.c src/pathat.h src/mp4ext.h src/macfiles.h FORCE
+                             src/mp4hand.h src/mp4queue.c src/mp4resume.h src/atomic.c src/pathat.c src/pathat.h src/mp4ext.h \
+                             src/macfiles.h src/safemove.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -DPATHMOVE_CHECK -O1 -g -Isrc \
+	      -include tools/pathmove-check.h \
 	      -o $@ tools/pathmove-check.c src/pathmove.c src/mp4moved.c src/playlist.c src/mp4plays.c \
 	      src/mp4hand.c src/mp4queue.c src/atomic.c src/pathat.c -lm
