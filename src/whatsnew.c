@@ -2,19 +2,27 @@
 /* MENU > Help > What's New. See whatsnew.h. */
 #include "whatsnew.h"
 
+#include "album_screen.h"
 #include "design.h"
 #include "ds/layout.h"
 #include "homesys_screen.h"
 #include "i18n.h"
+#include "immich_screen.h"
 #include "linebreak.h"
 #include "menu.h"
+#include "menukeys.h"
+#include "menukeys_screen.h"
 #include "mesh_screen.h"
 #include "meshart.h"
 #include "panel.h"
+#include "pixelart.h"
 #include "platform.h"
+#include "recpill.h"
 #include "siteicons.h"
+#include "spritetex.h"
 #include "sys_menu.h"
 #include "sysmenu_screen.h"
+#include "sysrec_screen.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
@@ -105,6 +113,43 @@ static void icon_art(app *a, const siteicon *s, const SDL_Rect *r)
 		}
 }
 
+/* record: a video of any screen. The two buttons are the hotkeys' own */
+static void record_say(char *out, size_t n)
+{
+	char chord[32];
+
+	mk_chord(mk_now(), MK_SHOT, chord, sizeof chord);
+	snprintf(out, n, T(S_WHATSNEW_RECORD_LINE), chord);
+}
+
+/* This handheld, with the recording's own pill at its corner, twelve seconds in */
+static void record_art(app *a, const SDL_Rect *r)
+{
+	const float less = 0.75f;    /* the pill beside a handheld this small */
+	const recpill_look look = { .secs = 12, .lit = true };
+	const int cell = 6, side = 18 * cell, high = 22 * cell;    /* 16 x 20 cells and the outline */
+	const SDL_Rect it = { r->x + (r->w - side) / 2 - 8, r->y + (r->h - high) / 2 + 6, side, high };
+	float sx = 1.0f, sy = 1.0f;
+	SDL_Surface *s;
+	SDL_Texture *t;
+	int w, h;
+
+	meshart_draw(a->r, MA_HANDHELD, &it, cell, 255);
+	SDL_RenderGetScale(a->r, &sx, &sy);
+	if (sx <= 0.0f) sx = 1.0f;
+	recpill_size(sx * less, &look, 0, &w, &h);
+	if (!(s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888))) return;
+	recpill_render(s->pixels, w, h, s->pitch / 4, sx * less, &look, NULL, 0, 0, theme());
+	if ((t = SDL_CreateTextureFromSurface(a->r, s))) {
+		const float pw = (float)w / sx, ph = (float)h / sx;
+
+		SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+		SDL_RenderCopyF(a->r, t, NULL, &(SDL_FRect){ (float)(it.x + it.w + 24) - pw, (float)it.y - 12, pw, ph });
+		SDL_DestroyTexture(t);
+	}
+	SDL_FreeSurface(s);
+}
+
 /* mp4: the music player */
 static void mp4_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_MP4_LINE)); }
 
@@ -113,6 +158,34 @@ static void mp4_art(app *a, const SDL_Rect *r)
 	static SDL_Texture *t;
 
 	still_art(a, &t, "MP4", r);
+}
+
+/* album: Album, with the home's own picture of it */
+static void album_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_ALBUM_LINE)); }
+
+static void album_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	still_art(a, &t, "SCREENSHOTS", r);
+}
+
+/* psp: PSP games on Vulkan. Each game has it by itself, so there is nothing
+ * to open from here */
+static void psp_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PSP_LINE)); }
+
+static void psp_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	still_art(a, &t, "PSP", r);
+}
+
+static bool psp_has(void)
+{
+	const char *v = plat_coreopt_default("PSP", "ppsspp_backend");
+
+	return v && !strcmp(v, "vulkan");
 }
 
 /* allgames: the shelf is off until the player turns it on, so A opens the
@@ -137,6 +210,16 @@ static void search_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_MAGNIF
 
 static void search_go(app *a) { (void)a; sys_menu_to_row(PM_SEARCH); }
 
+/* saver: what the screensaver shows; where it is off, the row that turns it on */
+static void saver_say(char *out, size_t n)
+{
+	snprintf(out, n, T(S_WHATSNEW_SAVER_LINE), T(S_ALBUM_NAME), T(S_SYSMENU_TAB_DISPLAY));
+}
+
+static void saver_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_CLOCK, r); }
+
+static void saver_go(app *a) { (void)a; sys_menu_to_row(g_saver_s > 0 ? PM_SAVER_SHOWS : PM_SAVER); }
+
 /* network: Private Network, this handheld, a way, and the computer at home */
 static void network_say(char *out, size_t n)
 {
@@ -153,6 +236,23 @@ static void network_art(app *a, const SDL_Rect *r)
 	meshart_draw(a->r, MA_HANDHELD, &here, 4, 255);
 	ui_round_rect(a->r, &way, way.h / 2, ui_col(theme()->accent_ink, 255));
 	meshart_draw(a->r, MA_SERVER, &home, 3, 255);
+}
+
+/* player2: Player 2 on a friend's phone. A row of a game's own menu, so
+ * there is nothing to open from here */
+static void player2_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PLAYER2_LINE)); }
+
+static void player2_art(app *a, const SDL_Rect *r) { meshart_draw(a->r, MA_PHONE, r, 8, 255); }
+
+/* immich: the player's own photo server, with the picture its own page has */
+static void immich_say(char *out, size_t n) { snprintf(out, n, T(S_WHATSNEW_IMMICH_LINE), T(S_SYSMENU_TAB_CONNECTIONS)); }
+
+static void immich_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	if (!t) t = sprite_texture(a->r, PIXEL_THINGS_IMMICH_SEND, PIXEL_THINGS_IMMICH_SEND_W, PIXEL_THINGS_IMMICH_SEND_H);
+	sprite_draw_in(a->r, t, PIXEL_THINGS_IMMICH_SEND_W, PIXEL_THINGS_IMMICH_SEND_H, 5, r);
 }
 
 /* help: MENU's Help tab, at its first row */
@@ -174,14 +274,26 @@ static bool power_has(void) { return plat_pwron_count() > 1; }
 
 /* In the order they are shown, the strongest first, the last with no `say` */
 static const news NEWS[] = {
+	/* record */
+	{ "record", S_WHATSNEW_RECORD, NULL, record_say, record_art, sysrec_can, album_screen, 0 },
 	/* mp4 */
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
-	/* allgames */
-	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
+	/* album */
+	{ "album", S_ALBUM_NAME, NULL, album_say, album_art, NULL, album_screen, 0 },
+	/* psp */
+	{ "psp", S_WHATSNEW_PSP, NULL, psp_say, psp_art, psp_has, NULL, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
+	/* allgames */
+	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
+	/* saver */
+	{ "saver", S_SYSMENU_SCREENSAVER, NULL, saver_say, saver_art, NULL, saver_go, 0 },
 	/* network */
 	{ "network", S_MESH_ROW, NULL, network_say, network_art, mesh_row_here, mesh_row_open, 0 },
+	/* player2 */
+	{ "player2", S_PLAYER2_ROW, NULL, player2_say, player2_art, plat_player2, NULL, 0 },
+	/* immich */
+	{ "immich", 0, "Immich", immich_say, immich_art, NULL, immich_row_open, 0 },
 	/* help */
 	{ "help", S_SYSMENU_TAB_HELP, NULL, help_say, help_art, NULL, help_go, 0 },
 	/* power */

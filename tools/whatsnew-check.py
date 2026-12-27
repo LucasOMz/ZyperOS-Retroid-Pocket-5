@@ -102,10 +102,16 @@ APPS = script("HAS_APPS")
 # A row: its `has`, the table's names for its feature (the first one there
 # counts for each handheld; None: shared code, on all of them), and its fact
 ROWS = {
+    "record": ("sysrec_can", ["Recording the whole screen"], helper("zycap")),
     "allgames": (None, ["Search page and All Games"], None),
+    "saver": (None, ["Clock screensaver"], None),
     "search": (None, ["Search page and All Games"], None),
     "mp4": (None, ["Music player"], None),
+    "album": (None, ["Album"], None),
+    "psp": ("psp_has", ["PSP on Vulkan"], coreopt("coreopt.PSP.ppsspp_backend", "vulkan")),
     "network": ("mesh_row_here", ["Private Network with Meshnet", "Private Network with Tailscale"], None),
+    "player2": ("plat_player2", ["NES Player 2"], field("player2", "true")),
+    "immich": (None, ["Album backup to Immich"], None),
     "help": (None, None, None),
     "power": ("power_has", ["How long POWER is held to turn it on"], field("pwron", "PWRON_")),
 }
@@ -129,7 +135,7 @@ def table(root, more):
 
 # What lives in a game or in a list, so that A has nowhere to go; and what has
 # no row of MENU by its own name: the rows that A goes to
-INSIDE = ()
+INSIDE = ("psp", "player2")
 UNDER = {}
 
 
@@ -138,6 +144,15 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "immich": [("Immich server", "src/immich*.c", r"\bimmich_row_open\(")],
+    "player2": [("on a phone", "src/p2.c", r'\{ "fceumm",'),
+                ("SNES", "src/p2.c", r'\{ "snes9x2010",')],
+    "saver": [("clock", "src/panel.h", r"\bSAVER_SHOWS_CLOCK\b"),
+              ("game videos", "src/panel.h", r"\bSAVER_SHOWS_GAMES\b"),
+              ("or your %s", "src/panel.h", r"\bSAVER_SHOWS_ALBUM\b")],
+    "psp": [("PSP games run faster", "src/device/*_coreopts.c", r'"coreopt\.PSP\.ppsspp_backend",\s*"vulkan"')],
+    "album": [("screenshots by day", "src/album_screen.c", r"\bvoid album_screen\(")],
+    "record": [("in a game too", "src/sysrec*.c", r"\bbool sysrec_can\(")],
     "allgames": [("Every game on one shelf", "src/*.c", r"\bS_HOME_ALL_GAMES\b")],
     "search": [("covers", "src/search_page.c", r"\btile_take\("),
                ("details", "src/search_page.c", r"\bdetails_open\(")],
