@@ -24,7 +24,8 @@ rm -rf "$D"
 mkdir -p "$D/bin" "$D/tmp" "$D/lib" || exit 1
 cp "$ROOT/update/apply.sh" "$D/lib/update-apply.sh"
 printf 'device pixel2\nversion 1.1.3\n' > "$D/system"
-export ZYPEROS_UPDATE_SYSTEM="$D/system" ZYPEROS_UPDATE_CMDLINE=/dev/null
+echo "/dev/data $CARD exfat rw 0 0" > "$D/mounts"
+export ZYPEROS_UPDATE_SYSTEM="$D/system" ZYPEROS_UPDATE_CMDLINE=/dev/null ZYPEROS_MOUNTS="$D/mounts"
 export FULL_CARD="$CARD" FULL_SIZE="$D/size" FULL_SAYS="$D/says" REAL_PATH="$PATH"
 
 # The card's end: $D/size in KB; $D/says, when there, is what df says is free
