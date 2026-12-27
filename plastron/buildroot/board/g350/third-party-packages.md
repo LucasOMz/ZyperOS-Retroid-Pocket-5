@@ -18,6 +18,7 @@ the boot loader and the closed parts.
 | ca-certificates | 20260223 | GPL-2.0+ (script), MPL-2.0 (data) | https://snapshot.debian.org/archive/debian/20260223T202245Z/pool/main/c/ca-certificates |
 | cairo | 1.18.4 | LGPL-2.1 or MPL-1.1 (library) | http://cairographics.org/releases |
 | cardslot | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
+| crusty-mesa | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | dav1d | 1.5.3 | BSD-2-Clause | https://download.videolan.org/pub/videolan/dav1d/1.5.3 |
 | dbus | 1.14.10 | AFL-2.1 or GPL-2.0+ (library, tools), GPL-2.0+ (tools) | https://dbus.freedesktop.org/releases/dbus |
 | dbus (32-bit) | 1.14.10 | AFL-2.1 or GPL-2.0+ (library, tools), GPL-2.0+ (tools) | https://dbus.freedesktop.org/releases/dbus |

@@ -1728,6 +1728,7 @@ PLUMBING = {
     "brick-kmods": "the A133 images' kernel modules (the pad, the GPU, the Wi-Fi driver)",
     "brick-rootswitch": "the A133 images' first program, which finds the root",
     "brick-tools": "the A133 images' backlight and boot-time tools",
+    "crusty-mesa": "what PortMaster's Westonpack runtime draws with Mesa through",
     "diatom": "Diatom, on every image",
     "ffmpeg4-compat": "libraries PortMaster's ports load",
     "flac-compat": "a library PortMaster's ports load",
