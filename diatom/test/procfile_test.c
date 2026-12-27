@@ -236,7 +236,7 @@ int main(void)
 			CHECK(!sk_key(p, k2), "one that cannot be read now: no key, and no new one in its place");
 			chmod(p, 0600);
 			CHECK(sk_key(p, k2) && !memcmp(k1, k2, SK_KEY), "and it is the same key after");
-		}
+		} else puts("  skipped: a key that cannot be read, root reads and writes all of them");
 		put(p, k1, 5);
 		CHECK(sk_key(p, k2) && memcmp(k1, k2, SK_KEY), "one that is not whole is made again");
 		unlink(p);

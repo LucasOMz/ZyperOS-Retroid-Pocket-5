@@ -313,7 +313,7 @@ int main(void)
 		CHECK(!pr_finish(note) && access(note, F_OK) == 0 && is("a.1", "new one"), "a record that cannot be read: the note stays");
 		chmod(p1, 0644);
 		CHECK(pr_finish(note) && states(), "and the next start finishes the load");
-	}
+	} else puts("  skipped: a file or a folder that is closed, root reads and writes all of them");
 
 	/* A state of a game that had no record yet */
 	{
@@ -356,7 +356,7 @@ int main(void)
 		snprintf(t, sizeof t, "%s.tmp", note2);
 		unlink(t);
 		pf_folder_drop(dir2);
-	}
+	} else puts("  skipped: a file or a folder that is closed, root reads and writes all of them");
 
 	/* A card that takes no new file */
 	old_ones();
@@ -365,7 +365,7 @@ int main(void)
 		CHECK(!pr_put(work, dir, note) && access(note, F_OK) != 0, "a folder that takes nothing: refused");
 		chmod(dir, 0755);
 		CHECK(olds(), "and the card's as they were");
-	}
+	} else puts("  skipped: a file or a folder that is closed, root reads and writes all of them");
 	pf_folder_drop(work);
 	pf_folder_drop(dir);
 	unlink(note);

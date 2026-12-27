@@ -737,6 +737,12 @@ bool retro_load_game(const struct retro_game_info *game)
 	enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_RGB565;
 	core_renames_thread();
 	report_load(game);                           /* content is optional here */
+	{
+		/* STUBCORE_REFUSE: a game with this in its path is refused */
+		const char *e = getenv("STUBCORE_REFUSE");
+
+		if (e && *e && game && game->path && strstr(game->path, e)) return false;
+	}
 	crash_configure();
 	heap_take();
 	{

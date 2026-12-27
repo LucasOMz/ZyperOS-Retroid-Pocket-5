@@ -16,17 +16,19 @@ check-hotkeys does. SDL's dummy drivers: no window, no sound.
 
     python3 test/framerate.py
 """
-import os, re, shutil, socket, subprocess, sys, tempfile, time
+import os, re, socket, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, f"{ROOT}/../tools")
+import scratch  # noqa: E402
 BIN = f"{ROOT}/build/desktop/diatom"
 STUB = f"{ROOT}/build/desktop/stubcore.so"
 if not (os.path.exists(BIN) and os.path.exists(STUB)):
     print("skipped: no build/desktop/diatom and stubcore.so (make; make stub)")
     sys.exit(0)
 
-TMP = tempfile.mkdtemp(prefix="diatom-framerate-")
+TMP = scratch.folder("diatom-framerate-")
 fails = []
 def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
@@ -202,7 +204,6 @@ for name, what in (("climb", "up to 60"), ("own", "down to 30, by the game's own
     check(f"{what}: no sound dropped, none missing", dropped == 0 and least > 0, (dropped, least))
     check(f"{what}: the game's speed is whole", speed > (0.995 if name == "climb" else 0.97), round(speed, 4))
 
-shutil.rmtree(TMP, ignore_errors=True)
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

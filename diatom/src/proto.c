@@ -20,7 +20,8 @@
  * name=<it> version=<it>` (corefail.h): why is machine, library, version,
  * symbol or other, name the library's file or the function's, so the launcher
  * can say it on the screen. An older launcher reads the ERROR and no more.
- * A game whose zip is damaged is `ERROR code=rom_unreadable why=damaged`.
+ * A game whose zip or Beehive pack is damaged is `ERROR code=rom_unreadable
+ * why=damaged`.
  *
  * As a game ends Diatom writes its save, its state and its picture to the
  * card before EXIT: `WRITING on=1` as it begins and `WRITING on=0` once they are

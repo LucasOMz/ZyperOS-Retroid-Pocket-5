@@ -132,6 +132,9 @@ bool diatom_zip_load(const char *path, void **out, size_t *out_len,
  * cut short or changed since it was made (its CRC-32), rather than one of a
  * method this cannot read, or gone */
 bool diatom_zip_damaged(void);
+/* A Beehive pack (.hive) its core refused: whether the file is damaged, cut
+ * short or with lost blocks in its directory. False for any other file. */
+bool diatom_pack_damaged(const char *path);
 
 /* core.c */
 bool diatom_core_open(diatom_core *c, const char *path);

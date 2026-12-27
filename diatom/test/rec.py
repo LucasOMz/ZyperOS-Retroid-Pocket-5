@@ -502,10 +502,11 @@ if r:
 # The real one, where ZyperOS's check-zyrec built it: its file read back
 if os.environ.get("ZYREC"):
     # The keys go by the game's frames and a hold by the clock, so on a busy
-    # machine the first hold is over some frames sooner than the second, and
-    # the recording longer by them (250 for 240). On Diatom's test clock
-    # (port/desktop.c) a frame takes its own time, whatever the machine does.
-    r = run("zyrec", f"40:{M};43:{ML};{43+HELD}:;280:{M};283:{ML};{283+HELD}:;", 283 + HELD + 10, rec=os.environ["ZYREC"],
+    # machine the hold is over some frames sooner, and the recording longer by
+    # them. On Diatom's test clock (port/desktop.c) a frame takes its own time,
+    # whatever the machine does. From the hold's end to the press: 240 frames.
+    LAST = 43 + 240 + F(HOLD)
+    r = run("zyrec", f"40:{M};43:{ML};{43+HELD}:;{LAST-3}:{M};{LAST}:{ML};{LAST+HELD}:;", LAST + HELD + 10, rec=os.environ["ZYREC"],
             env={"DIATOM_TEST_CLOCK": "0"}, until=said("REC\t"))
     got = subprocess.run([os.environ["ZYREC_READ"], "--read", r.files[0]], capture_output=True, text=True).stdout if r.files else ""
     g = dict(x.split("=") for x in got.split())
