@@ -46,6 +46,20 @@ case $pm_script in
 esac
 unset pm_script
 
+# GTA III and Vice City (PortMaster-MV's gta3 and gtavc) ask for an OpenGL ES
+# 3.2 context, and where the driver has 3.1, as Mesa has for the Mali-G31,
+# they stop at "gladLoadGLLoader failed": their graphics library, librw,
+# looks only whether the window opened, and never tries the lower versions it
+# lists. They use nothing of 3.2 (the functions they load stop at 3.1, and
+# their shaders are 310 es), so for these two alone Mesa is told to take the
+# request. Known by the source their scripts name, on either card and under
+# any file name. The repair belongs in librw's startSDL2 (ask for 3.1, and
+# make the context before a version counts as found): once the ports have it,
+# this goes. A driver that is not Mesa does not read the variable.
+if [ -f "$0" ] && grep -qs "^# Built from https://github.com/nosro1/re3 " "$0"; then
+  export MESA_GLES_VERSION_OVERRIDE="${MESA_GLES_VERSION_OVERRIDE:-3.2}"
+fi
+
 # Everything runs as root here, so no sudo, and gptokeyb is told to kill its
 # program by number (-1) rather than through sudo.
 ESUDO=""
