@@ -392,17 +392,20 @@ static void carry_over(db *d, const char *path)
  *
  * WAY_ALONE: SQLite's exclusive locking mode, which keeps that index in
  * memory. It reads the -wal too, and writes again as soon as there is room.
- * No other program can open the file meanwhile.
- * WAY_READ: for a card that gives no -wal either (read only, or no room for
- * its name): the file as it is, never written. It does not see a -wal, so it
+ * Another program is refused the file meanwhile (the menu over a port, with
+ * portkeys beside it), and takes WAY_READ.
+ * WAY_READ: for a file another one has alone, and a card that gives no -wal
+ * either (read only, or no room for its name): the file as it is, never written. It does not see a -wal, so it
  * comes last. */
 typedef enum { WAY_SHARED, WAY_ALONE, WAY_READ } open_way;
 static db *open_once(const char *path, db_scope scope, open_way way, int *code);
 
-/* The card gives no room, or takes no write: what is on it can still be read */
+/* The card gives no room, or takes no write, or another program has the file
+ * alone for that reason: what is on it can still be read */
 static bool no_room(int code)
 {
-	return code == SQLITE_FULL || code == SQLITE_IOERR || code == SQLITE_CANTOPEN || code == SQLITE_READONLY;
+	return code == SQLITE_FULL || code == SQLITE_IOERR || code == SQLITE_CANTOPEN || code == SQLITE_READONLY ||
+	       code == SQLITE_BUSY;
 }
 
 db *db_open(const char *path, db_scope scope)

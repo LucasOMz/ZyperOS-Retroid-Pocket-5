@@ -968,6 +968,10 @@ static void a_full_card_keeps_its_settings(void)
 	ck(db_init(DEV, LIB, BOOT), "a card with no room opens");
 	is(db_dev(), "night.mode", "auto", "no room: the player's mode");
 	is(db_lib(), "timezone", "America/Sao_Paulo", "no room: the player's zone");
+	d = db_open(DEV, DB_DEVICE);
+	ck(d != NULL, "no room: a second program beside it opens");
+	is(d, "night.mode", "auto", "no room: and it has the player's mode too");
+	db_close(d);
 	ck(!db_set_str(db_dev(), "night.mode", "dark"), "no room: a setting that is not kept says so");
 	is(db_dev(), "night.mode", "auto", "no room: and the old one stays");
 	card_is = ROOM;
