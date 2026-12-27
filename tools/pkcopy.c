@@ -374,7 +374,9 @@ void pkcopy_hush(pkcopy *c)
 {
 #ifdef __linux__
 	for (int k = 0; k < PKCOPY_EFFECTS; k++)
-		if (c->have[k] && playing(c, k)) play(c, k, 0);
+		/* Whatever `until` says: an upload over a playing effect may have
+		 * made it longer than it knows */
+		if (c->have[k] && c->count[k] > 0) play(c, k, 0);
 #else
 	(void)c;
 #endif

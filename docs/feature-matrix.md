@@ -107,7 +107,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Search page and All Games | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | PortMaster ports | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Rumble in ports | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | No (hardware) | Not tried yet | Not built yet | Not built yet | Not built yet |
+| Rumble in ports | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | No (hardware) | Not tried yet | Not tried yet | Not tried yet | Not built yet |
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -985,21 +985,24 @@ Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys
 
 ### Rumble in ports
 
-- **TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro, R36H Pro Max** (Not built yet): a port asks the pad for rumble, and this one's pad offers none yet. ([Board #128](https://zyperos.com/board/128)) ([pull request #1168](https://github.com/tarikbc/ZyperOS/pull/1168))
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port. ([Board #128](https://zyperos.com/board/128)) ([pull request #1168](https://github.com/tarikbc/ZyperOS/pull/1168))
 - **R36S, R36S Plus** (Not tried yet): a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port.
 - **Anbernic RG35XX SP** (Not built yet): it runs no ports yet. ([Board #117](https://zyperos.com/board/117))
 - **BatleXP G350, Powkiddy RGB20S** (Not tried yet): it rumbles in games, and nobody has said yet that it does in a port.
 - **R36H** (No (hardware)): it has no motor.
+- **R36H Pro Max** (Not tried yet): its board has a motor's line, and nothing shook on the one unit tried: whether it has a motor is not known.
 - **R36 Ultra X** (Not built yet): its board has a line for a motor, and ZyperOS does not drive it yet. ([Board #272](https://zyperos.com/board/272))
 
 <details><summary>How the table knows</summary>
 
-Yes where it runs ports, the profile's `rumble` is true and its pad's driver has force feedback, which is what a port asks.
+Yes where it runs ports and the profile's `rumble` is true, or its owner can add a motor: a port plays on portkeys' copy of the pad, which has the motor (`tools/pkcopy.c`).
 
-- TrimUI Brick, TrimUI Smart Pro, TrimUI Smart Pro S, TrimUI Brick Pro: its pad's driver has no force feedback
+- GKD Pixel 2: on portkeys' copy of the pad (`tools/pkcopy.c`), by the joypad's force feedback
+- TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro: on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line
 - R36S, R36S Plus: the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`
 - Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no PortMaster (`DEV_HELPER_PORTS`)
 - BatleXP G350: the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
+- TrimUI Smart Pro S: on portkeys' copy of the pad (`tools/pkcopy.c`), by its `pwm-vibrator`
 - R36H, R36H Pro Max, R36 Ultra X: its profile's `rumble` is off
 - Powkiddy RGB20S: the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-rgb20s.dts`
 
