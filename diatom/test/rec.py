@@ -37,7 +37,7 @@ drivers: no window, no sound.
     python3 test/rec.py --rate       the game's rate with those two encoders,
                                      on a machine that does nothing else
 """
-import glob, os, re, socket, struct, subprocess, sys, time, zlib
+import glob, os, re, signal, socket, struct, subprocess, sys, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/../tools")
@@ -283,29 +283,37 @@ if r:
 if sys.platform == "linux":
     STATE = "/tmp/zyperos-share.state"
     if not os.path.exists(f"{TMP}/zystream"): os.symlink(sys.executable, f"{TMP}/zystream")
-    share = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(120)"])
-    with open(STATE, "w") as f: f.write(f"pid {share.pid}\nviewers 1\n")
+    def sender():
+        """One that lives longer than any run here, and its file"""
+        p = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(3600)"])
+        with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
+        return p
+    def asked(p, within):
+        """It is asked to end, in that many seconds: not that it ended by itself"""
+        try: return p.wait(within) == -signal.SIGTERM
+        except subprocess.TimeoutExpired: return False
+    share = sender()
     r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
     if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
     r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
     if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
-    r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60)
+    # The second hold has 8 s from the first, so the test clock here too
+    r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
     if r:
         check("the first hold says so and records nothing, the second ends the share and records",
               lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
-        try: ended = share.wait(5) is not None
-        except subprocess.TimeoutExpired: ended = False
-        check("the sender was asked to end", ended)
+        check("the sender was asked to end", asked(share, 5), share.poll())
     if share.poll() is None: share.kill(); share.wait()
-    # The pill of a share: one the display refuses ends it, after five seconds, and one it takes does not
+    # The pill of a share: one the display refuses ends it, after five seconds with no two looks more than one apart,
+    # and one it takes does not. 480 frames are eight on the test clock
     for refused in (False, True):
-        share = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(120)"])
-        with open(STATE, "w") as f: f.write(f"pid {share.pid}\nviewers 1\n")
+        share = sender()
         r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
-                env={"DIATOM_PILL_REFUSED": "1"} if refused else {})
+                env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
         if r:
             check("the share ends, and the log says why" if refused else "the share goes on",
-                  (share.poll() is not None) == refused and ("takes no sign" in r.log) == refused, r.log[-400:])
+                  (asked(share, 5) if refused else not asked(share, 1) and share.poll() is None) and
+                  ("takes no sign" in r.log) == refused, (share.poll(), r.log[-400:]))
         if share.poll() is None: share.kill()
         share.wait()
     os.unlink(STATE)
@@ -385,7 +393,10 @@ if r:
     g = whole(r, dropped=True)
     if RATE_ROWS: check("the game runs at its rate", r.fps > FPS * 0.97, r.fps)
     least, most = turns(43, 403)
-    check("frames are dropped, and said", r.saved and r.saved[2] > 200 and least <= len(g["frames"]) + r.saved[2] <= most, (least, r.saved, most))
+    # It takes four a second, and has a ring of 48 behind it
+    room = 48 + 4 * (r.at[403] - r.at[43]) / 1e6 + 2
+    check("frames are dropped, and said", r.saved and r.saved[2] > 0 and len(g["frames"]) <= room and
+          least <= len(g["frames"]) + r.saved[2] <= most, (least, len(g["frames"]), room, r.saved, most))
     check("no sound is", r.saved and r.saved[3] == 0, r.saved)
 
 # A hold is 600 ms by the clock, and frames that catch up are short: held for
