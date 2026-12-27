@@ -114,6 +114,11 @@ static const dev_default SHARED[] = {
 	 * default is Disabled; a monochrome game's player can pick a color in
 	 * Core Settings. */
 	{ "coreopt.J2ME.freej2me_backlightcolor", "Disabled" },
+	/* The PSP draws up to 60 pictures a second, as before Frame Rate had a
+	 * row. Auto and 30 are the player's to pick in Core Settings: Auto, the
+	 * core's own default (mk/patches/ppsspp-frame-rate.patch), changes a
+	 * game's rate while it is played. */
+	{ "coreopt.PSP.ppsspp_frame_rate", "60" },
 	{ NULL, NULL },
 };
 
