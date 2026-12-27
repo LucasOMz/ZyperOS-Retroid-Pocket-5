@@ -157,6 +157,16 @@ static void mp4_art(app *a, const SDL_Rect *r)
 	still_art(a, &t, "MP4", r);
 }
 
+/* album: Album, with the home's own picture of it */
+static void album_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_ALBUM_LINE)); }
+
+static void album_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	still_art(a, &t, "SCREENSHOTS", r);
+}
+
 /* allgames: the shelf is off until the player turns it on, so A opens the
  * page that does */
 static void allgames_say(char *out, size_t n)
@@ -220,6 +230,8 @@ static const news NEWS[] = {
 	{ "record", S_WHATSNEW_RECORD, NULL, record_say, record_art, sysrec_can, album_screen, 0 },
 	/* mp4 */
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
+	/* album */
+	{ "album", S_ALBUM_NAME, NULL, album_say, album_art, NULL, album_screen, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
 	/* allgames */

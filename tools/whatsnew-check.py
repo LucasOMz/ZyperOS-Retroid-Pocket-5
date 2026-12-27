@@ -106,6 +106,7 @@ ROWS = {
     "allgames": (None, ["Search page and All Games"], None),
     "search": (None, ["Search page and All Games"], None),
     "mp4": (None, ["Music player"], None),
+    "album": (None, ["Album"], None),
     "network": ("mesh_row_here", ["Private Network with Meshnet", "Private Network with Tailscale"], None),
     "help": (None, None, None),
     "power": ("power_has", ["How long POWER is held to turn it on"], field("pwron", "PWRON_")),
@@ -139,6 +140,7 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "album": [("screenshots by day", "src/album_screen.c", r"\bvoid album_screen\(")],
     "record": [("in a game too", "src/sysrec*.c", r"\bbool sysrec_can\(")],
     "allgames": [("Every game on one shelf", "src/*.c", r"\bS_HOME_ALL_GAMES\b")],
     "search": [("covers", "src/search_page.c", r"\btile_take\("),

@@ -80,6 +80,19 @@ it = Ora con artisti, playlist e testi. Premi SELECT nella Home.
 vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát. Nhấn SELECT ở màn hình chính.
 ko = 이제 아티스트, 재생목록, 가사를 지원해요. 홈 화면에서 SELECT를 누르세요.
 
+[whatsnew.album_line]
+note = Under Album (album.name), the page of the player's screenshots. At most three lines of 600 units, beside its picture.
+en = Your screenshots by day and by game, on the home.
+zh-Hans = 在主屏幕按日期和游戏查看你的截图。
+es = Tus capturas por día y por juego, en el inicio.
+pt-BR = Suas capturas por dia e por jogo, no início.
+fr = Vos captures par jour et par jeu, sur l'accueil.
+de = Deine Screenshots nach Tag und Spiel, auf dem Startbildschirm.
+ja = スクショを日付別、ゲーム別に。ホームから見られます。
+it = I tuoi screenshot per giorno e per gioco, nella Home.
+vi = Ảnh chụp của bạn theo ngày và theo trò chơi, ở màn hình chính.
+ko = 스크린샷을 날짜별, 게임별로 홈 화면에서 볼 수 있어요.
+
 [whatsnew.allgames_line]
 note = Under All Games (home.all_games), a shelf that is off until the player turns it on: the first %s is MENU's tab, Display (sysmenu.tab_display), the second its row, Home Systems. At most three lines of 600 units, beside its picture.
 en = Every game on one shelf. Turn it on in MENU > %s > %s.
