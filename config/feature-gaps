@@ -193,7 +193,6 @@ r46h | PSP on Vulkan | untried | it is built in, and nobody has played a PSP gam
 r36ultrax | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet | board/140 pull/1091
 r36hpromax | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet | board/140 pull/1091
 * | Picture on a TV | none | it has no video output
-rg35xxsp | Picture on a TV | unbuilt | it has a mini HDMI port, and ZyperOS shows nothing on it yet | board/101 pull/955
 brickpro | Picture on a TV | unbuilt | its back USB-C port can carry a picture, and ZyperOS does not use it yet | board/88
 smartpros | Picture on a TV | unbuilt | its USB-C port can carry a picture, and ZyperOS does not use it yet // DisplayPort through its HUSB311 Type-C chip
 

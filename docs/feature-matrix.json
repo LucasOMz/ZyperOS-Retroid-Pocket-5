@@ -396,8 +396,8 @@
    "group": "Display",
    "name": "Picture on a TV",
    "rule": "Yes where its device file moves the picture to a display that is plugged in (`plat_display_changed`)",
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "none","why": "it has no video output"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it has a mini HDMI port, and ZyperOS shows nothing on it yet","links": ["board/101","pull/955"]},{"on": ["smartpros"],"state": "unbuilt","why": "its USB-C port can carry a picture, and ZyperOS does not use it yet"},{"on": ["brickpro"],"state": "unbuilt","why": "its back USB-C port can carry a picture, and ZyperOS does not use it yet","links": ["board/88"]}],
-   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "its device file moves the picture to no other display (`plat_display_changed`)"},{"on": ["smartpros"],"text": "DisplayPort through its HUSB311 Type-C chip; its device file moves the picture to no other display (`plat_display_changed`)"}]
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "none","why": "it has no video output"},{"on": ["rg35xxsp"],"state": "works"},{"on": ["smartpros"],"state": "unbuilt","why": "its USB-C port can carry a picture, and ZyperOS does not use it yet"},{"on": ["brickpro"],"state": "unbuilt","why": "its back USB-C port can carry a picture, and ZyperOS does not use it yet","links": ["board/88"]}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","g350","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "its device file moves the picture to no other display (`plat_display_changed`)"},{"on": ["smartpros"],"text": "DisplayPort through its HUSB311 Type-C chip; its device file moves the picture to no other display (`plat_display_changed`)"}]
   },
   {
    "id": "music-player",
