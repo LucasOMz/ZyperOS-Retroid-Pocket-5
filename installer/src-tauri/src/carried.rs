@@ -114,13 +114,13 @@ pub fn named_on(text: &str, system: Device) -> Option<Device> {
 /// The handheld the brick-boot.txt on a card's boot partition mounted at
 /// `root` names (named_on), None where it names none or can't be read
 pub fn on_volume(root: &Path, system: Device) -> Option<Device> {
-    named_on(&crate::cardfile::on_volume(root, BRICK_BOOT_TXT)?, system)
+    named_on(&crate::cardfile::lines_on_volume(root, BRICK_BOOT_TXT)?, system)
 }
 
 /// The same on an opened card, read in place (cardfile.rs); an error only
 /// when the card itself can't be read
 pub fn on_device<T: Read + Seek>(card: &mut T, system: Device) -> Result<Option<Device>, String> {
-    Ok(crate::cardfile::on_device(card, BRICK_BOOT_TXT)?.and_then(|text| named_on(&text, system)))
+    Ok(crate::cardfile::lines_on_device(card, BRICK_BOOT_TXT)?.and_then(|text| named_on(&text, system)))
 }
 
 fn fat(e: impl std::fmt::Display) -> String {

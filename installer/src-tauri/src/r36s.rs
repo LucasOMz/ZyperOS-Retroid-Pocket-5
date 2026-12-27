@@ -636,7 +636,7 @@ const KEPT: [&str; 6] = ["zy_panel", "zy_clone", "zy_handheld", "zy_board", "zy_
 /// an update's Board step starts on. None for a card from before that line,
 /// whose lines an update keeps all the same (keep_into_boot)
 pub fn on_card(root: &std::path::Path) -> Option<String> {
-    let text = crate::cardfile::on_volume(root, BOOT_TXT)?;
+    let text = crate::cardfile::lines_on_volume(root, BOOT_TXT)?;
     find(value_in(&text, "zy_board_id")?).map(|b| b.id.to_string())
 }
 
@@ -934,7 +934,7 @@ pub(crate) mod tests {
         for board in ["v21", "v2p1", "hl-r46h-v20", "rgb20s", "v22+motor", "hl-r36h-v21"] {
             // The card as an install for that board made it
             let card = card_with(&into_boot(lit(), board).unwrap());
-            let text = crate::cardfile::on_device(&mut Raw(Cursor::new(card)), BOOT_TXT).unwrap().unwrap();
+            let text = crate::cardfile::lines_on_device(&mut Raw(Cursor::new(card)), BOOT_TXT).unwrap().unwrap();
             let out = keep_into_boot(lit(), &text).unwrap();
             assert_eq!(boot_txt(&out).unwrap(), boot_txt(&into_boot(lit(), board).unwrap()).unwrap(), "{board}");
         }

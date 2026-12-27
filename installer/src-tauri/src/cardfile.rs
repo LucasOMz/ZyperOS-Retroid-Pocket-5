@@ -84,9 +84,32 @@ impl<T: Read + Seek> Write for Window<'_, T> {
 /// The file `name` at the top of the boot partition (the card's own
 /// partition table's first) of an opened card, read in place in whole
 /// blocks, nothing mounted and nothing written. None for no file, a file
-/// over MAX_TXT, and a boot partition that doesn't read as a FAT; an error
-/// only when the card itself can't be read
+/// over MAX_TXT, a file that isn't text, and a boot partition that doesn't
+/// read as a FAT; an error only when the card itself can't be read
 pub fn on_device<T: Read + Seek>(card: &mut T, name: &str) -> Result<Option<String>, String> {
+    Ok(bytes_on_device(card, name)?.and_then(|b| String::from_utf8(b).ok()))
+}
+
+/// The file `name` at the top of a boot partition mounted at `root`, None
+/// when it isn't there, can't be read, isn't text, or is over MAX_TXT
+pub fn on_volume(root: &Path, name: &str) -> Option<String> {
+    String::from_utf8(bytes_on_volume(root, name)?).ok()
+}
+
+/// A boot file the system reads by its lines (r36s-boot.txt and the like),
+/// as on_device has it, but one with a byte that isn't UTF-8 is read too
+/// (text_of)
+pub fn lines_on_device<T: Read + Seek>(card: &mut T, name: &str) -> Result<Option<String>, String> {
+    Ok(bytes_on_device(card, name)?.map(text_of))
+}
+
+/// A boot file the system reads by its lines, as on_volume has it, but one
+/// with a byte that isn't UTF-8 is read too (text_of)
+pub fn lines_on_volume(root: &Path, name: &str) -> Option<String> {
+    bytes_on_volume(root, name).map(text_of)
+}
+
+fn bytes_on_device<T: Read + Seek>(card: &mut T, name: &str) -> Result<Option<Vec<u8>>, String> {
     let read = |e: std::io::Error| format!("Reading the card's {name}: {e}");
     card.seek(SeekFrom::Start(0)).map_err(read)?;
     let (start, len) = crate::closed::span(card, 0, "boot")
@@ -105,19 +128,17 @@ pub fn on_device<T: Read + Seek>(card: &mut T, name: &str) -> Result<Option<Stri
     if entry.to_file().take(MAX_TXT).read_to_end(&mut bytes).is_err() {
         return Ok(None);
     }
-    Ok(Some(text_of(bytes)))
+    Ok(Some(bytes))
 }
 
-/// The file `name` at the top of a boot partition mounted at `root` (text_of),
-/// None when it isn't there, can't be read, or is over MAX_TXT
-pub fn on_volume(root: &Path, name: &str) -> Option<String> {
+fn bytes_on_volume(root: &Path, name: &str) -> Option<Vec<u8>> {
     let file = std::fs::File::open(root.join(name)).ok()?;
     if file.metadata().ok()?.len() > MAX_TXT {
         return None;
     }
     let mut bytes = Vec::new();
     file.take(MAX_TXT).read_to_end(&mut bytes).ok()?;
-    Some(text_of(bytes))
+    Some(bytes)
 }
 
 /// A boot file's text: a byte that isn't UTF-8 (an accented letter in a

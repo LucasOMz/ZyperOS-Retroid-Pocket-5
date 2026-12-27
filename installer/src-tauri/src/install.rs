@@ -192,7 +192,7 @@ pub fn write_here(
         let over = match device.spec().panels {
             Some(panels) => crate::panels::on_device(&mut card, panels)
                 .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None, None)),
-            None => crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT)
+            None => crate::cardfile::lines_on_device(&mut card, crate::r36s::BOOT_TXT)
                 .and_then(|text| build(None, text.as_deref(), own_text(action, text.clone()).as_deref())),
         };
         match over {
@@ -213,7 +213,7 @@ pub fn write_here(
         };
         let (over, mut card) = if keeps_own_lines(action, image) {
             let mut card = crate::device::open(card_id)?;
-            match crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT).and_then(|text| build(board, None, own_text(action, text).as_deref())) {
+            match crate::cardfile::lines_on_device(&mut card, crate::r36s::BOOT_TXT).and_then(|text| build(board, None, own_text(action, text).as_deref())) {
                 Ok(over) => (over, card),
                 Err(e) => {
                     crate::device::close(card, card_id);
