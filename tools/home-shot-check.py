@@ -75,6 +75,7 @@ for layout in ('spotlight','gallery'):
         flipped=shot(env,f'{layout}-{theme}-flip','--home',layout,'--theme',
                      'dark' if theme=='light' else 'light','--flip')
         assert same(flipped,plain), f'{layout} {theme} flip'
+    print(f'{layout}: its header and foot looked at',flush=True)
 # Actual motion and animated atlas frames from the same native path.
 for layout in ('spotlight','gallery'):
     moved=shot(env,f'{layout}-moving','--home',layout,'--theme','light','--sysmove','0.25')
@@ -98,6 +99,7 @@ for theme,extra in (('light',()),('dark',('--song','Posters'))):
             assert box[0]>=536 and box[1]>=112 and box[2]<=984 and box[3]<=560, \
                 f'{theme}: the frame at {ph} changed {box}, outside the focus square'
     assert moved, f'{theme}: no atlas frame changed between 0 and 1200 ms'
+    print(f'{theme}: the focus frames looked at',flush=True)
 # The replug message up (src/usbdrive_screen.c, replug_draw_at; DESIGN.md 11.36): over the
 # focused machine, which a focus frame would draw over it (2026-11-10, on the
 # device). A frame with the message is a whole frame, so the part asked for
@@ -146,6 +148,7 @@ def sweep(f):
         assert out.returncode == 0, (tag, args, out.stderr[-1500:])
         return Image.open(file).convert('RGBA'), out.stderr
     phases, fell = tile_phases(tag), 0
+    print(f'{tag}: {len(phases)} poses',flush=True)
     for ph in phases:
         whole, _ = one(f'whole-{ph}','--phase',str(ph))
         part, said = one(f'part-{ph}','--phase',str(ph),'--focus-from','0')
@@ -172,6 +175,7 @@ def highlight(f):
     base, envs = fixture(f'focus-hl-{tag}', {g[4] for g in ALL})
     (base/'root/.last').write_text(tag+'\n')
     out = []
+    print(f'{tag}: under each Highlight',flush=True)
     def one(name, *args):
         file = base/(name+'.png')
         r = subprocess.run([str(BIN),'--shot',str(file),'--screen','systems','--status',STATUS,
@@ -227,6 +231,7 @@ run(env,'--shot',str(OUT/'games-songpop.png'),'--screen','games','--status',STAT
     '--songpop',SONG)
 box=footprint(Image.open(OUT/'games-songpop.png'),Image.open(OUT/'games-plain.png'))
 assert toast_box(box), f'the games shelf\'s pop-up at {box}'
+print('the song pop-up looked at',flush=True)
 # The real settings handler changes the database; a new process restores it.
 shot(env,'setting-gallery','--menu','Home Screen','--press','right','--theme','light')
 saved=shot(env,'restored-gallery','--theme','light')
@@ -295,6 +300,7 @@ assert not same(held,full), 'On hold and Charged are different words'
 assert same(held,corner('time-held-eta',STATUS+' icon=time held eta=45')), 'held says On hold, not a time'
 assert same(full,corner('time-full-eta',STATUS+' icon=time full eta=45')), 'full says Charged, not a time'
 assert not same(corner('time-on-cable',STATUS+' icon=time chg eta=45'),corner('time-on-cable-bars',STATUS+' icon=bars chg')), 'the time to full on the cable'
+print('the settings and the battery mark looked at',flush=True)
 # One, two, empty and an unknown system remain valid native screens.
 for name,tags in [('one',{'GB'}),('two',{'GB','GBA'}),('empty',set())]:
     _,small=fixture(name,tags)
