@@ -1,6 +1,6 @@
 # What docs/feature-matrix.md cannot read from a source, one line a cell:
 #
-#     handheld | row | none, unbuilt, waiting, untried, part or choice | words // details | links
+#     handheld | row | none, unbuilt, waiting, untried, unread, part or choice | words // details | links
 #
 # none      the handheld lacks the part it needs: the cell says No (hardware)
 # unbuilt   the handheld could have it and ZyperOS does not do it there yet:
@@ -9,6 +9,10 @@
 #           on a real one: Not tried yet
 # untried   it is on in its image, and nobody has said it works on a real
 #           one: Not tried yet
+# unread    for the rows of Hardware and drivers alone: a fact that only a
+#           real unit can say, and no source says it yet (its
+#           line in config/handheld-facts is missing): Not known yet. The
+#           handheld runs ZyperOS all the same
 # part      it has some of it: Partly, or how much
 # choice    it is left out on purpose: No (by choice)
 #
@@ -70,6 +74,17 @@ rg35xxsp | Bluetooth | unbuilt | its Wi-Fi chip has Bluetooth too, and ZyperOS d
 rg35xxsp | Hotspot (Wi-Fi File Transfer with no network) | untried | nobody has used its own network yet // `hostapd` with nl80211 is in its image (`board/rg35xxsp/rg35xxsp.config`)
 rg35xxsp | NES Player 2 | unbuilt | nobody has turned it on and played it there yet
 g350 | NES Player 2 | untried | nobody has played it on a G350 yet // `player2` is on in `g350_profile.c`, and `hostapd` is in its image
+rg35xxsp | Super Nintendo Player 2 | unbuilt | nobody has turned Player 2 on and played it there yet
+brick | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+brickpro | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick Pro yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+smartpro | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+smartpros | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r36s | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+g350 | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a G350 yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r36splus | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S Plus yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r36h | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+rgb20s | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RGB20S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r46h | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R46H yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 rg35xxsp | Link Cable over Wi-Fi | unbuilt | nobody has turned it on and played it there yet
 g350 | Link Cable over Wi-Fi | untried | nobody has played it on a G350 yet // `link_wifi` is on in `g350_profile.c`
 rg35xxsp | Link Cable over one USB-C cable | unbuilt | its USB port only connects to a computer for now // its board's `etc/default/usbrole` says `ROLE=device`
@@ -91,6 +106,19 @@ rgb20s | Private Network with Meshnet | untried | it is built in, and nobody has
 brickpro | Private Network with Meshnet | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246 pull/1265
 r46h | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R46H yet | board/246 pull/1265
 r36ultrax | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246 pull/1265
+brick | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick yet | board/246
+smartpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro yet | board/246
+r36s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S yet | board/246
+rg35xxsp | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RG35XX SP yet | board/246
+g350 | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a G350 yet | board/246
+smartpros | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro S yet | board/246
+r36splus | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S Plus yet | board/246
+r36h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H yet | board/246
+rgb20s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RGB20S yet | board/246
+brickpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246
+r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
+r36ultrax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246
+r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
@@ -118,8 +146,6 @@ r36h | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has 
 rgb20s | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an RGB20S yet // `CONFIG_SND_USB_AUDIO=y` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, `board/r36s`)
 r46h | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an R46H yet
 r36ultrax | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an R36 Ultra X yet | board/272
-rg35xxsp | File Transfer over the cable | unbuilt | its page opens over Wi-Fi and not over the cable, and the repair is not in ZyperOS yet | board/257 pull/1314
-rg35xxsp | SSH over the cable | unbuilt | the computer gets no address over its cable, and the repair is not in ZyperOS yet | board/257 pull/1314
 r36splus | File Transfer over the cable | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet // the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)
 r36ultrax | File Transfer over the cable | untried | it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet | board/272
 r36splus | SSH over the cable | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet
@@ -272,7 +298,9 @@ r36hpromax | * | seen | an owner runs the R36S's card on one, with its screen, s
 r36hpromax | Hotspot (Wi-Fi File Transfer with no network) | untried | its own chip joined a network on the one unit tried; its hotspot has not been seen there
 r36ultrax | Hotspot (Wi-Fi File Transfer with no network) | untried | its Wi-Fi joins a network, and nobody has used its own network yet | board/272
 r36hpromax | NES Player 2 | untried | on, and nobody has played it on one
+r36hpromax | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H Pro Max yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 r36ultrax | NES Player 2 | untried | nobody has played it on an R36 Ultra X yet | board/272
+r36ultrax | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36 Ultra X yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/272 board/394 pull/1425
 r36hpromax | Link Cable over Wi-Fi | untried | on, and nobody has played it on one
 r36ultrax | Link Cable over Wi-Fi | untried | nobody has played it on an R36 Ultra X yet | board/272
 r36hpromax | Link Cable over one USB-C cable | untried | its USB ports have not been tried
@@ -290,3 +318,12 @@ r36ultrax | LED Lights | untried | nobody has said what its light shows yet | bo
 r36hpromax | LED Lights' Color | untried | not seen lit on one
 r36ultrax | LED Lights' Color | untried | nobody has said what its light shows yet | board/272
 r36hpromax | Second card slot | untried | no card has been tried in it
+
+# ---- Hardware and drivers
+* | Memory | unread | nobody has read it from one yet
+rg35xxsp | OpenGL ES | unread | nobody has read it from one yet
+* | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL // the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver)
+* | Vulkan | unbuilt | its graphics driver is built with no Vulkan part yet | board/95
+brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpros | Vulkan | unbuilt | ZyperOS sets up no Vulkan for its maker's driver yet // its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed

@@ -111,6 +111,7 @@
 #include "saver.h"
 #include "osdbar.h"
 #include "rafetch.h"
+#include "hometoast.h"
 #include "noticeq.h"
 #include "rabadge.h"
 #include "rahash.h"
@@ -130,6 +131,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -2057,6 +2059,15 @@ static void video_write(const char *track, const char *value)
 	db_set_str(db_dev(), key, value);
 }
 
+/* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
+ * video's and a book's place let go of what they remember, where the next
+ * film started wrote the deleted film's place back */
+void mp4_places_forget(void)
+{
+	g_vk = (vidplace){ 0 };
+	g_bk.al = -1;
+}
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
@@ -2119,6 +2130,9 @@ static void resume_keep(bool now, bool ran_out)
 	char v[MP4RESUME_PATH + 64];
 
 	if (ran_out) { resume_clear(); return; }
+	/* A track asked for and not opened yet, or one of a row of files that
+	 * will not open, is not what plays: the row stays the last file that did */
+	if (!mp4c_named()) return;
 	if (!mp4resume_due(&g_rs, heard, playing, track, at, now)) return;
 	if (g_rs_queue == MR_LIST && g_rs_list_new) resume_list_keep();
 	snprintf(r.track, sizeof r.track, "%s", track);
@@ -2141,6 +2155,10 @@ void book_keep(bool now)
 	if (al < 0 || !g_mp4.albums[al].book) { g_bk.al = -1; return; }
 	if (ran_out) { book_finish(al); g_bk.al = -1; return; }
 	if (mn->state != MU_PLAYING && mn->state != MU_PAUSED) return;
+	/* The place is of a file the daemon plays. The queue moves on from a
+	 * file that will not open before any answer comes, and the book's place
+	 * was written at the start of each file it passed, up to seven files on. */
+	if (!mp4c_named()) return;
 	if (now || al != g_bk.al || mn->index != g_bk.index || mn->state != g_bk.st ||
 	    fabs(mn->at - g_bk.at) >= 30) {
 		book_write(al, track, mn->at);
@@ -2411,9 +2429,21 @@ static void mp4_setup(bool shot, bool route, const char *mode)
  * ends for the program (launch_port), as the in-game menu over it closes
  * with MP4 opened, and as the follower beside it ends; with no queue, a
  * file of no tracks, which still says MP4 is kept over this program. */
+/* The clock the file's Sleep Timer is on: one every process of this start
+ * of the handheld reads alike, and the one plat_now_ms counts on, so a
+ * timer is due at the same moment whichever process has it */
+static long long hand_clock_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 bool mp4_hand_save(void)
 {
 	mp4hand h;
+	long long left;
 	bool ok;
 
 	if (!mp4c_hand_out(&h)) {
@@ -2422,10 +2452,13 @@ bool mp4_hand_save(void)
 		snprintf(h.root, sizeof h.root, "%s", P_CARD);
 	}
 	h.all = g_rs_queue == MR_ALL;
+	/* The Sleep Timer with it: the music it is to pause plays on */
+	music_sleep_out(&h.sleep, &left);
+	h.sleep_due = slp_minutes((slp_kind)h.sleep) ? hand_clock_ms() + left : 0;
 	ok = mp4hand_write(plat_flag(MP4HAND_PATH), &h);
-	fprintf(stderr, "mp4: %s %d track%s, %s, at %d\n", ok ? "handed over" : "could not hand over",
+	fprintf(stderr, "mp4: %s %d track%s, %s, at %d%s\n", ok ? "handed over" : "could not hand over",
 	        h.n, h.n == 1 ? "" : "s", h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return ok;
 }
@@ -2504,10 +2537,13 @@ bool mp4_hand_take(void)
 	 * a list (mp4_play), kept by its songs again from here */
 	g_rs_queue = h.all ? MR_ALL : h.names_each && !h.book && !h.videos ? MR_LIST : MR_ALBUM;
 	g_rs_list_new = g_rs_queue == MR_LIST;
+	/* The Sleep Timer as the file's writer had it: what a timed one has
+	 * left, on this process's clock from here */
+	music_sleep_in(h.sleep, h.sleep_due - hand_clock_ms());
 	any = h.n > 0;
-	fprintf(stderr, "mp4: took over %d track%s, %s, at %d\n", h.n, h.n == 1 ? "" : "s",
+	fprintf(stderr, "mp4: took over %d track%s, %s, at %d%s\n", h.n, h.n == 1 ? "" : "s",
 	        h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return any;
 }
@@ -2587,11 +2623,7 @@ static const char *slot_name(int slot)
  * PSP game's, a PlayStation classic's), whose states would all be one. */
 static const char *persist_base(app *a, int s, const game_entry *g)
 {
-	const char *base = strrchr(g->file, '/');
-
-	if (base && (lib_shelf_hooked(a->sys.systems[s].exts) || !strcasecmp(base + 1, "EBOOT.PBP")))
-		return g->name;
-	return base ? base + 1 : g->file;
+	return lib_state_base(g->file, g->name, lib_shelf_hooked(a->sys.systems[s].exts));
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
@@ -3914,7 +3946,7 @@ static void on_game_tick(void)
 
 	/* Rendering is safe here; presenting would not be. Same rule as an
 	 * unlock notice, and the same queue. */
-	notice_queue(NQ_SET, 0, 3500, msg, chv_game_title(), NULL, 0, 0);
+	notice_queue_art(NQ_SET, 3500, TOASTART_TROPHY, TOAST_PLAIN, msg, chv_game_title());
 	g_pending_set[0] = '\0';
 }
 
@@ -3928,18 +3960,24 @@ static void on_game_tick(void)
 
 noticeq g_nq;
 
-/* What a notice carries besides its words (src/notice.h), by what it is
- * about: an unlock, and mastery, which is one, has its badge and Zyper; a
- * count moving, its badge; the set's arrival has neither. Where the card has
- * no art for a badge the plain one takes its place (src/noticeart.h). */
-unsigned notice_look(nq_kind kind)
+/* A queued one as its toast (src/notice.h), by what it is about: an unlock,
+ * and mastery, which is one, has its badge, and Zyper at its end unless the
+ * look has him off (DESIGN.md 3.5); a count moving, its badge. Where the card
+ * has no art for a badge the trophy takes its place, gray while the
+ * achievement is not won. */
+notice notice_of(const nq_item *it)
 {
-	switch (kind) {
-	/* Zyper at its end unless the look has him off (DESIGN.md 3.5) */
-	case NQ_UNLOCK:   return NOTICE_ICON | (look_zyper_off() ? 0 : NOTICE_ZYPER);
-	case NQ_PROGRESS: return NOTICE_ICON;
-	default:          return 0;
-	}
+	notice n = { .head = it->head, .body = it->body, .art = (toastart_id)it->art,
+	             .tone = (toast_tone)it->tone, .picture = it->badge[0] ? it->badge : NULL,
+	             .square = true, .value = it->value, .target = it->target };
+
+	if (it->kind == NQ_UNLOCK || it->kind == NQ_PROGRESS) n.art = TOASTART_TROPHY;
+	/* The achievement's name is the news, over what it was worth */
+	if (it->kind == NQ_UNLOCK && it->body[0]) { n.head = it->body; n.body = it->head; }
+	n.zyper = it->kind == NQ_UNLOCK && !look_zyper_off();
+	n.won = it->kind == NQ_UNLOCK;
+	n.gray = it->kind == NQ_PROGRESS;
+	return n;
 }
 
 /* The next one, if the one on screen has had its time. From the game tick,
@@ -3947,14 +3985,13 @@ unsigned notice_look(nq_kind kind)
 static void notice_pump(void)
 {
 	nq_item it;
+	notice n;
 
 	if (!nq_next(&g_nq, plat_now_ms(), &it)) return;
-	if (it.mark ? notice_render_mark(it.head, it.body, (notice_mark)it.mark,
-	                                 NOTICE_FILE, theme_index())
-	            : notice_render_ex(it.head, it.body, it.badge[0] ? it.badge : NULL,
-	                               notice_look(it.kind), it.value, it.target,
-	                               NOTICE_FILE, theme_index()))
+	n = notice_of(&it);
+	if (notice_render(&n, NOTICE_FILE, theme_index()))
 		plat_resident_line("OVERLAY\tpath=%s\tms=%d", NOTICE_FILE, it.ms);
+	toast_sound(&n, true);
 }
 
 /* "Getting hot" over a game (DESIGN.md 11.23): the notice with a thermometer
@@ -3968,7 +4005,8 @@ static void heat_notice(void)
 	memset(&it, 0, sizeof it);
 	it.kind = NQ_ALERT;
 	it.ms = DS_MS_HOLD_HEAT;
-	it.mark = NOTICE_MARK_HEAT;
+	it.art = TOASTART_HOT;
+	it.tone = TOAST_WARNING;
 	snprintf(it.head, sizeof it.head, "%s", HEAT_HEAD);
 	snprintf(it.body, sizeof it.body, "%s", HEAT_BODY);
 	nq_push(&g_nq, &it);
@@ -3989,6 +4027,17 @@ void notice_queue(nq_kind kind, int id, int ms, const char *head,
 	snprintf(it.head, sizeof it.head, "%s", head ? head : "");
 	snprintf(it.body, sizeof it.body, "%s", body ? body : "");
 	if (badge && access(badge, R_OK) == 0) snprintf(it.badge, sizeof it.badge, "%s", badge);
+	nq_push(&g_nq, &it);
+	notice_pump();
+}
+
+void notice_queue_art(nq_kind kind, int ms, toastart_id art, toast_tone tone, const char *head,
+                      const char *body)
+{
+	nq_item it = { .kind = kind, .ms = ms, .art = art, .tone = tone };
+
+	snprintf(it.head, sizeof it.head, "%s", head ? head : "");
+	snprintf(it.body, sizeof it.body, "%s", body ? body : "");
 	nq_push(&g_nq, &it);
 	notice_pump();
 }
@@ -4075,19 +4124,22 @@ static void on_cheevo_progress(int id, const char *text, int value, int target)
 /* A pop-up that answers a press over the game: rendered here, composited by
  * Diatom, as an unlock notice is, and shorter, since it says a word or two.
  * Past the queue, at once, and the queue waits for it to go. */
-static void popup_now(const char *head, const char *body)
+static void popup_show(const notice *n)
 {
-	char p[CFG_STR * 2];
-
-	snprintf(p, sizeof p, "%s", NOTICE_FILE);
-	if (notice_render(head, body, p, theme_index()))
-		plat_resident_line("OVERLAY\tpath=%s\tms=1500", p);
+	if (notice_render(n, NOTICE_FILE, theme_index()))
+		plat_resident_line("OVERLAY\tpath=%s\tms=1500", NOTICE_FILE);
+	toast_sound(n, true);
 	nq_hold(&g_nq, plat_now_ms(), 1500);
 }
 
-void popup_say(const char *head, const char *body)
+static void popup_now(toastart_id art, toast_tone tone, const char *head, const char *body)
 {
-	popup_now(head, body ? body : "");
+	popup_show(&(notice){ .head = head, .body = body, .art = art, .tone = tone });
+}
+
+void popup_say(toastart_id art, const char *head, const char *body)
+{
+	popup_now(art, TOAST_PLAIN, head, body);
 }
 
 /* Called from inside plat_resident_wait when Diatom says the speed step
@@ -4100,7 +4152,7 @@ static void on_speed(int half)
 	char body[24];
 
 	speed_said(half, body, sizeof body);
-	popup_now(T(S_POPUP_SPEED), body);
+	popup_now(TOASTART_SPEED, TOAST_PLAIN, T(S_POPUP_SPEED), body);
 }
 
 /* Called from inside plat_resident_wait for the player's hotkeys the
@@ -4122,7 +4174,7 @@ static void every_overlay(SDL_Renderer *r)
 
 static void on_hotkey(const char *key, const char *path)
 {
-	char p[CFG_STR * 2], body[CFG_STR * 2];
+	char body[CFG_STR * 2];
 
 	if (!strcmp(key, "shot") && !path) {
 		const uis_cue c = uisound_shot(uisound_setting());
@@ -4146,10 +4198,8 @@ static void on_hotkey(const char *key, const char *path)
 		/* "Screenshots/Nintendo 64", where the file is */
 		if (folder && end > folder) snprintf(body, sizeof body, "%.*s", (int)(end - folder - 1), folder + 1);
 		else snprintf(body, sizeof body, "%s", path);
-		snprintf(p, sizeof p, "%s", NOTICE_FILE);
-		if (notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), body, path, NOTICE_PICTURE, 0, 0, p, theme_index()))
-			plat_resident_line("OVERLAY\tpath=%s\tms=1500", p);
-		nq_hold(&g_nq, plat_now_ms(), 1500);
+		popup_show(&(notice){ .head = T(S_HOTKEYS_SHOT_SAVED), .body = body, .art = TOASTART_CAMERA,
+		                      .picture = path });
 		/* and the Screenshots shelf read again once the game ends */
 		shots_taken();
 		return;
@@ -4159,7 +4209,7 @@ static void on_hotkey(const char *key, const char *path)
 
 		if (!g_hotkey_app) return;
 		gm_hotkey_step(g_hotkey_app, shader, body, sizeof body);
-		popup_now(T(shader ? S_HOTKEYS_POPUP_SHADER : S_HOTKEYS_POPUP_DISPLAY), body);
+		popup_now(TOASTART_TV, TOAST_PLAIN, T(shader ? S_HOTKEYS_POPUP_SHADER : S_HOTKEYS_POPUP_DISPLAY), body);
 	}
 }
 
@@ -4170,7 +4220,7 @@ static void on_hotkey(const char *key, const char *path)
  * never come here (plat_resident_set_stick): its row said it already. */
 static void on_stick(bool on)
 {
-	popup_now(T(S_POPUP_STICK), T(on ? S_POPUP_STICK_ON : S_POPUP_STICK_OFF));
+	popup_now(TOASTART_STICK, TOAST_PLAIN, T(S_POPUP_STICK), T(on ? S_POPUP_STICK_ON : S_POPUP_STICK_OFF));
 	if (g_quick.tag[0] && g_quick.file[0]) rms_stick_put(&g_quick.sys, g_quick.file, on);
 }
 
@@ -4182,7 +4232,7 @@ static void on_disk(const char *state, int disk, char side)
 	const char *head;
 	char body[64];
 
-	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(head, body);
+	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(TOASTART_DISK, TOAST_PLAIN, head, body);
 }
 
 /* The game that ended left a save the card did not take: said on the shelf
@@ -4210,7 +4260,8 @@ static void on_quick(int what, const char *path)
 	/* The game's own save, which the card did not take: over the game, or on
 	 * the shelf the game has ended to */
 	if (what == PLAT_QUICK_SRM_FAILED) {
-		notice_queue(NQ_ALERT, 0, 4000, T(S_POPUP_SRM_FAILED_HEAD), T(S_POPUP_SRM_FAILED_BODY), NULL, 0, 0);
+		notice_queue_art(NQ_ALERT, 4000, TOASTART_CARD, TOAST_FAILED, T(S_POPUP_SRM_FAILED_HEAD),
+		                 T(S_POPUP_SRM_FAILED_BODY));
 		return;
 	}
 	if (what == PLAT_QUICK_SRM_LOST) {
@@ -4223,14 +4274,14 @@ static void on_quick(int what, const char *path)
 
 		if (!g_quick.stem[0]) return;
 		if (!g_quick.states) {
-			popup_now(T(S_POPUP_NO_STATES), g_quick.name);
+			popup_now(TOASTART_FLOPPY, TOAST_WARNING, T(S_POPUP_NO_STATES), g_quick.name);
 			return;
 		}
 		n = quick_slot_get(g_quick.tag);
 		snprintf(slot, sizeof slot, T(S_SLOTS_SLOT), n);
 		snprintf(g_quick.path, sizeof g_quick.path, "%s.%d.state", g_quick.stem, n);
 		if (load && access(g_quick.path, R_OK) != 0) {
-			popup_now(T(S_POPUP_SLOT_EMPTY), slot);
+			popup_now(TOASTART_FLOPPY, TOAST_WARNING, T(S_POPUP_SLOT_EMPTY), slot);
 			return;
 		}
 		g_quick.asked = n;
@@ -4252,10 +4303,10 @@ static void on_quick(int what, const char *path)
 	snprintf(slot, sizeof slot, T(S_SLOTS_SLOT), g_quick.asked);
 	g_quick.asked = 0;
 	switch (what) {
-	case PLAT_QUICK_SAVED:       popup_now(T(S_POPUP_SAVED), slot); break;
-	case PLAT_QUICK_LOADED:      popup_now(T(S_POPUP_LOADED), slot); break;
-	case PLAT_QUICK_SAVE_FAILED: popup_now(T(S_POPUP_SAVE_FAILED), slot); break;
-	default:                     popup_now(T(S_POPUP_LOAD_FAILED), slot); break;
+	case PLAT_QUICK_SAVED:       popup_now(TOASTART_FLOPPY, TOAST_DONE, T(S_POPUP_SAVED), slot); break;
+	case PLAT_QUICK_LOADED:      popup_now(TOASTART_FLOPPY, TOAST_DONE, T(S_POPUP_LOADED), slot); break;
+	case PLAT_QUICK_SAVE_FAILED: popup_now(TOASTART_FLOPPY, TOAST_FAILED, T(S_POPUP_SAVE_FAILED), slot); break;
+	default:                     popup_now(TOASTART_FLOPPY, TOAST_FAILED, T(S_POPUP_LOAD_FAILED), slot); break;
 	}
 }
 
@@ -4776,6 +4827,7 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	} else {
 		t.start = t.now = plat_now_ms();
 	}
+	t.toast_k = hometoast_over_bar(&t.toast_x0, &t.toast_x1);
 	topbar_draw(r, &t, &g_topbar);
 	/* Every frame while it glides, as any motion asks */
 	if (!shot_st.shot && g_topbar.glide_wait == 0) {
@@ -4976,6 +5028,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	s->header_h = g_menu_header_h;
 	s->side = (void *)g_menu_side;
 	s->side_w = g_menu_side_w;
+	s->side_foot = g_menu_side_foot;
 	s->pin_foot = g_menu_pin_foot;
 	if (panel_is_tiles(kind) || kind == PANEL_CONFIRM) {
 		int i;
@@ -5042,7 +5095,7 @@ void snap_draw(app *a, mm_pose pose)
 		void (*mark)(app *, const menu_row *, int, int, float) = g_row_mark;
 		void (*head)(app *, const SDL_Rect *) = g_menu_header;
 		void (*side)(app *, const menu_side *) = g_menu_side;
-		int head_h = g_menu_header_h, side_w = g_menu_side_w;
+		int head_h = g_menu_header_h, side_w = g_menu_side_w, side_foot = g_menu_side_foot;
 		bool pin = g_menu_pin_foot;
 
 		g_row_mark = (void (*)(app *, const menu_row *, int, int, float))s->row_mark;
@@ -5050,6 +5103,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_header_h = s->header_h;
 		g_menu_side = (void (*)(app *, const menu_side *))s->side;
 		g_menu_side_w = s->side_w;
+		g_menu_side_foot = s->side_foot;
 		g_menu_pin_foot = s->pin_foot;
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
@@ -5061,6 +5115,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_header_h = head_h;
 		g_menu_side = side;
 		g_menu_side_w = side_w;
+		g_menu_side_foot = side_foot;
 		g_menu_pin_foot = pin;
 	}
 	g_menu_tabs = tabs;
@@ -5176,6 +5231,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_header_h = st->header_h;
 	g_menu_side = st->side;
 	g_menu_side_w = st->side_w;
+	g_menu_side_foot = st->side_foot;
 	g_menu_pin_foot = st->pin_foot;
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
@@ -5183,6 +5239,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	if (st->row_icon) g_row_icon = NULL;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
+	g_menu_side_foot = 0;
 	g_menu_pin_foot = false;
 	g_menu_header = NULL;
 	g_row_mark = NULL;
@@ -7461,7 +7518,7 @@ static int mp4_follow_main(void)
 	port_quiet_follow(true);
 	while (!want_quit) {
 		struct timespec nap = { 0, 100 * 1000000L };
-		bool look = g_follow_cont;
+		bool look = g_follow_cont, sleeps;
 
 		/* The in-game menu's MP4 wrote the file as it closed: taken before
 		 * the daemon is read, as the menu's connection replaced this one
@@ -7486,7 +7543,18 @@ static int mp4_follow_main(void)
 				free(now);
 			}
 		}
+		sleeps = music_sleep_on();
 		mp4_poll();
+		/* The Sleep Timer came due here: the file says so from now. The
+		 * in-game menu takes the file as it is, and a timer still set in
+		 * it would pause the music a second time, after it was played on.
+		 * This process's own write is not one to take back. */
+		if (sleeps && !music_sleep_on()) {
+			mp4_hand_save();
+			if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
+			free(taken);
+			taken = hand_bytes(hand, &taken_n);
+		}
 		/* PICO-8 quiet while MP4 plays, heard again at a pause or the end */
 		port_quiet_follow(false);
 		/* And the boost's steps over PICO-8, portkeys's, on MP4 */
@@ -8074,7 +8142,11 @@ int main(int argc, char *argv[])
 		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
 		 * built in) with ",brick", a host_demand port with ",demand", and USB
 		 * Accessories (host mode) on with ",host"; the shot draws them as the
-		 * device would */
+		 * device would.
+		 * card2-read or card2-check: a second card being read or checked,
+		 * which may still bring the games; then ":FOUND/OF@MS", the games
+		 * found, how many an earlier read found (0 for not known), and how
+		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -8093,7 +8165,11 @@ int main(int argc, char *argv[])
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
-			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
+			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI)
+			          : !strncmp(w, "card2-read", 10) ? 64 : !strncmp(w, "card2-check", 11) ? 128 : 0;
+			if (g_eh_shot & (64 | 128) && strchr(w, ':'))
+				sscanf(strchr(w, ':'), ":%d/%d@%u", &g_eh_wait_shot.found, &g_eh_wait_shot.of,
+				       &g_eh_wait_shot.ms);
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
@@ -8460,6 +8536,7 @@ int main(int argc, char *argv[])
 		/* MENU > Help > Test This Build: start, sending, failed, limit,
 		 * last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
+		else if (!strcmp(argv[i], "--whatsnew") && i + 1 < argc) shot_whatsnew = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
@@ -8554,6 +8631,11 @@ int main(int argc, char *argv[])
 		 * the way (0 to 1); the screenshot's notice */
 		else if (!strcmp(argv[i], "--menu-lock") && i + 1 < argc) shot_menu_lock = (float)atof(argv[++i]);
 		else if (!strcmp(argv[i], "--menu-shot-notice")) shot_menu_notice = true;
+		/* The toast a computer on the cable brings up, with the button or, as
+		 * while File Transfer runs over Wi-Fi, without it */
+		else if (!strcmp(argv[i], "--cable-toast")) shot_cable_toast = 1;
+		else if (!strcmp(argv[i], "--cable-toast-no-key")) shot_cable_toast = 2;
+		else if (!strcmp(argv[i], "--toast-ms") && i + 1 < argc) hometoast_shot_ms = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--hk-game")) shot_hk_game = true;
 		else if (!strcmp(argv[i], "--hk-ask") && i + 1 < argc) shot_hk_ask = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--hk-scope") && i + 1 < argc) shot_hk_scope = atoi(argv[++i]);
@@ -8843,7 +8925,7 @@ int main(int argc, char *argv[])
 			shot_notice_kind = !strcmp(k, "unlock") ? NQ_UNLOCK
 			                 : !strcmp(k, "progress") ? NQ_PROGRESS : NQ_SET;
 		}
-		else if (!strcmp(argv[i], "--notice-heat")) shot_notice_mark = NOTICE_MARK_HEAT;
+		else if (!strcmp(argv[i], "--notice-heat")) shot_notice_heat = true;
 		else if (!strcmp(argv[i], "--popup") && i + 1 < argc) {
 			shot_popup = argv[++i];
 			if (!strcmp(shot_popup, "speed") && i + 1 < argc && argv[i + 1][0] != '-')
@@ -8897,6 +8979,11 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--kb-ss-user")) shot_kb_ss_user = 1;
 		else if (!strcmp(argv[i], "--kb-link")) shot_kb_link = 1;
+		else if (!strcmp(argv[i], "--kb-secret") && i + 1 < argc) {
+			i++;
+			shot_kb_secret = !strcmp(argv[i], "typed") ? KB_SHOT_TYPED
+			               : !strcmp(argv[i], "shown") ? KB_SHOT_SHOWN : KB_SHOT_DOTS;
+		}
 		else if (!strcmp(argv[i], "--kb-rename-shown")) {
 			shot_kb = 1;
 			shot_kb_rename_shown = 1;
@@ -9421,6 +9508,14 @@ int main(int argc, char *argv[])
 	system_order_apply(&a.sys);
 	/* Before the scan, which titles each game by it */
 	game_names_load();
+	/* ...and lists the copy of a game that has its save (src/library.h) */
+	{
+		char states[512], saves[512];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
+		lib_saves_at(states, saves);
+	}
 	power_button_load();
 	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
@@ -9775,6 +9870,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A second card alone with games, read by an earlier start: its games on
+	 * the first frame (src/card2_shelf.h). After both records, which can name
+	 * a game or a shelf of that card and are looked for again among them */
+	if (!shot_path) card2_shelf_first(&a);
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));

@@ -918,7 +918,7 @@ describe("a maintainer's own post", () => {
     await call(`/board/inbox/${id}/zyperbot/undo`, { method: "POST", cookie: t.cookie, form: {} });
     expect(await status(id)).toEqual({ status: "accepted", merged_into: null });
   });
-  it("not sure: it stays, and the staff channel hears once, with its link", async () => {
+  it("not sure: it stays, and its maintainer's bell says so once; nothing goes to Discord", async () => {
     const t = await tarik(), into = await request({ status: "accepted", title: "Maybe the same" });
     const id = await post({ person_id: t.id, status: "accepted" });
     await read(t, id, { action: "merge", into, confidence: "medium" });
@@ -927,9 +927,12 @@ describe("a maintainer's own post", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => { if (String(url).startsWith("https://discord.com/")) msgs.push(JSON.parse(init.body)); return Response.json({ id: "m" }); });
     const { tellPending } = await import("../src/discord.js"), E = { ...t.env, DISCORD_TOKEN: "b", DISCORD_REVIEW_ID: "MOD" };
     await tellPending(E); await tellPending(E);
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0].content).toContain(`merge it into \\#${into}`);
-    expect(msgs[0].content).toContain(`/board/${id}`);
+    expect(msgs).toHaveLength(0);
+    const bell = (await env.DB.prepare("SELECT person_id, request_id, text FROM updates").all()).results;
+    expect(bell).toHaveLength(1);
+    expect(bell[0]).toMatchObject({ person_id: t.id, request_id: id });
+    expect(bell[0].text).toContain(`merge it into #${into}`);
+    expect(await (await call("/board/updates", { cookie: t.cookie })).text()).toContain(`merge it into #${into}`);
   });
   it("not once it is a day old, nor a person's accepted post", async () => {
     const t = await tarik();

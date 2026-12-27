@@ -2106,6 +2106,10 @@ let canResume = true;      /* false once the handheld says it cannot: an older o
 
 const keyOf = (job) => 'p=' + enc(job.dir + '/' + job.file.name) + '&size=' + job.file.size +
 	'&mod=' + (Math.trunc(job.file.lastModified) || 0) + (job.replace ? '&replace=1' : '');
+/* The number of this sending of the file, the same for each of its tries: Stop
+ * sending names it, and a try that the browser itself sent again and that comes
+ * after that is not taken for the file sent anew */
+const runOf = (job) => '&run=' + (job.run = job.run || 1 + Math.floor(Math.random() * 9e14));
 /* How much of a waiting file the handheld keeps, as far as the page can say
  * while it cannot ask: what went, which the next answer corrects */
 const kept = (job) => job.loaded || 0;
@@ -2188,7 +2192,7 @@ function send(job, from) {
 	job.moved = performance.now();
 	job.tries = (job.tries || 0) + 1;
 	const xhr = new XMLHttpRequest();
-	const put = trailed('/api/file?' + keyOf(job) + '&from=' + from, body);
+	const put = trailed('/api/file?' + keyOf(job) + runOf(job) + '&from=' + from, body);
 	job.xhr = xhr;
 	xhr.open('PUT', put.url);
 	xhr.upload.onprogress = (ev) => {
@@ -2362,7 +2366,7 @@ function stopSending() {
 function letGo(job, tries) {
 	const stop = new AbortController();
 	const timer = setTimeout(() => stop.abort(), RESUME.wait);
-	fetch('/api/upload?' + keyOf(job), { method: 'DELETE', credentials: 'same-origin', signal: stop.signal })
+	fetch('/api/upload?' + keyOf(job) + runOf(job), { method: 'DELETE', credentials: 'same-origin', signal: stop.signal })
 		.then((r) => { if (!r.ok && r.status !== 401) throw new Error(r.statusText); })
 		.catch(() => {
 			if (tries > 1) setTimeout(() => {
@@ -2376,6 +2380,7 @@ function letGo(job, tries) {
 function retryAll() {
 	for (const j of queue) {
 		if (!j.gaveUp && j.state !== 'held') continue;
+		if (j.state === 'held') j.run = 0;      /* stopped: a new sending */
 		j.state = 'waiting';
 		j.gaveUp = false;
 		j.tries = 0;
