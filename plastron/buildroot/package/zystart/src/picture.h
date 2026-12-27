@@ -61,24 +61,29 @@ static uint32_t *pic_read(const char *from, int *w, int *h)
 	return k == n ? o : NULL;
 }
 
-/* The player's light (zybright on the kernel's line), which the splash sets
- * in a plain start */
-static void light(void)
+static void light_at(const char *v)
 {
-	const char *v = getenv("zybright");
 	int fd = -1;
 
-	if (!v || *v < '0' || *v > '9') v = FIRST_LIGHT;
 	for (int i = 0; i < 100 && fd < 0; i++)
 		if ((fd = open("/sys/class/backlight/backlight/brightness", O_WRONLY | O_CLOEXEC)) < 0) usleep(1000);
 	if (fd < 0 || write(fd, v, strlen(v)) < 0) say("the light was not set");
 	if (fd >= 0) close(fd);
 }
 
+/* The player's light (zybright on the kernel's line), which the splash sets
+ * in a plain start */
+static void light(void)
+{
+	const char *v = getenv("zybright");
+
+	light_at(v && *v >= '0' && *v <= '9' ? v : FIRST_LIGHT);
+}
+
 /* The player's colors on the display before it lights: Screen Colors,
  * Saturation and Night Mode, as the launcher keeps them finished in the room
  * (src/device/pixel2.c, screen_first_keep, whose form this is). On a thread
- * beside the logo's reading; the light waits for it, 40 ms at most. */
+ * beside the logo's reading; the light waits for it, half a second at most. */
 static int color_done;
 
 static int night_now(const struct room_colors *c)
@@ -231,13 +236,17 @@ static int pic_show(const uint32_t *pic, int w, int h)
 		return -1;
 	}
 	for (int y = 0; y < h; y++) memcpy(px + (size_t)y * x.line_length, pic + (size_t)y * (size_t)w, (size_t)w * 4);
-	for (int n = 0; n < 80 && !__atomic_load_n(&color_done, __ATOMIC_ACQUIRE); n++) usleep(500);
-	light();
+	/* The kernel sets the colors only once the panel's own power-on is over,
+	 * and the panel shows the picture from then on: dark until both are there,
+	 * or the first frames would be in the panel's colors, not the player's */
+	light_at("0");
 	if ((o = fopen("/dev/early.pic.new", "w"))) {
 		fprintf(o, "%u %d %d\n", x.line_length, w, h);
 		if (!fclose(o)) rename("/dev/early.pic.new", "/dev/early.pic");
 	}
 	say("the logo is in the frame buffer, %dx%d", w, h);
+	for (int n = 0; n < 1000 && !__atomic_load_n(&color_done, __ATOMIC_ACQUIRE); n++) usleep(500);
+	light();
 	close(fd);
 	return 0;
 }
