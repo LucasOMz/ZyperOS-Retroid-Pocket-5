@@ -81,17 +81,17 @@ vi = Kết quả giờ có ảnh bìa và chi tiết. Trong MENU > %s.
 ko = 이제 검색 결과에 표지와 상세 정보가 나와요. MENU > %s에 있어요.
 
 [whatsnew.network_line]
-note = Under Private Network (mesh.row): the player's phone or computer reaches this handheld from another Wi-Fi. Meshnet is a product, never translated; %s is MENU's tab, Connections (sysmenu.tab_connections). At most three lines of 600 units, beside its picture.
-en = Reach this handheld from any Wi-Fi, with Meshnet. In MENU > %s.
-zh-Hans = 用 Meshnet，从任何 Wi-Fi 访问掌机。位于 MENU > %s。
-es = Accede a tu consola desde cualquier Wi-Fi con Meshnet. En MENU > %s.
-pt-BR = Acesse o console de qualquer Wi-Fi com Meshnet. Em MENU > %s.
-fr = Votre console depuis tout Wi-Fi, avec Meshnet. Dans MENU > %s.
-de = Deine Konsole aus jedem WLAN, mit Meshnet. In MENU > %s.
-ja = Meshnet で、どの Wi-Fi からでも本体につながります。MENU > %s にあります。
-it = Raggiungi la console da qualsiasi Wi-Fi con Meshnet. In MENU > %s.
-vi = Truy cập máy từ mọi Wi-Fi bằng Meshnet. Trong MENU > %s.
-ko = Meshnet으로 어느 Wi-Fi에서든 기기에 접속해요. MENU > %s에 있어요.
+note = Under Private Network (mesh.row): the player's phone or computer reaches this handheld from another Wi-Fi. Tailscale and Meshnet are products, never translated; %s is MENU's tab, Connections (sysmenu.tab_connections). At most three lines of 600 units, beside its picture.
+en = Reach this handheld from any Wi-Fi, with Tailscale or Meshnet. In MENU > %s.
+zh-Hans = 用 Tailscale 或 Meshnet，从任何 Wi-Fi 访问掌机。位于 MENU > %s。
+es = Accede a tu consola desde cualquier Wi-Fi con Tailscale o Meshnet. En MENU > %s.
+pt-BR = Acesse o console de qualquer Wi-Fi com Tailscale ou Meshnet. Em MENU > %s.
+fr = Votre console depuis tout Wi-Fi, avec Tailscale ou Meshnet. Dans MENU > %s.
+de = Deine Konsole aus jedem WLAN, mit Tailscale oder Meshnet. In MENU > %s.
+ja = Tailscale や Meshnet で、どの Wi-Fi からでも本体につながります。MENU > %s にあります。
+it = Raggiungi la console da qualsiasi Wi-Fi con Tailscale o Meshnet. In MENU > %s.
+vi = Truy cập máy từ mọi Wi-Fi bằng Tailscale hoặc Meshnet. Trong MENU > %s.
+ko = Tailscale이나 Meshnet으로 어느 Wi-Fi에서든 기기에 접속해요. MENU > %s에 있어요.
 
 [whatsnew.help_line]
 note = Under Help (sysmenu.tab_help), a new tab of MENU: what is in it. %s is one of its rows, Report a Bug (report.row). At most three lines, beside its picture.
