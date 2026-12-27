@@ -1586,6 +1586,7 @@ static void pick_gone(bool cut)
 	const char *how = cut ? "off before the note is shut" : "back to the shelf";
 	syncd_conflict two[2];
 	synchold_names n;
+	unsigned t0;
 	int k;
 
 	fresh();
@@ -1607,6 +1608,8 @@ static void pick_gone(bool cut)
 	stop();
 	boot();
 	ticks(500);
+	/* What the game had not made yet is let go of once the list is in */
+	for (t0 = plat_now_ms(); strstr(text_of(in(saves, ".stignore")), "Gold") && plat_now_ms() - t0 < 8000;) ticks(40);
 	CHECK(!looked("LOOK HELD Gold") && !looked(GOLD_DELETE), "%s: the next start holds nothing of it, and nothing is a delete", how);
 	CHECK(!strstr(text_of(in(saves, ".stignore")), "Gold"), "%s: nor is a line of it left", how);
 	CHECK(!strcmp(text_of(in(saves, "Gold [!].srm")), "came meanwhile") && older_with("gold"), "%s: each save as it was", how);
