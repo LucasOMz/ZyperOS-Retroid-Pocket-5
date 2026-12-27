@@ -1582,12 +1582,14 @@ def run_check():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "site"
         subprocess.run(["sh", str(ROOT / "mk" / "site.sh"), str(out)], check=True, stdout=subprocess.DEVNULL)
+        print("the site built", flush=True)
         # The home page's languages: every text of the page in each (mk/site_i18n.py)
         spec = importlib.util.spec_from_file_location("site_i18n", ROOT / "mk" / "site_i18n.py")
         site_i18n = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(site_i18n)
         # The posts' and handheld pages' languages: every text of each in each
         render_all()
+        print("the posts and the handheld pages drawn in each language", flush=True)
         problems = check(out, posts) + tip_problems(out) + site_i18n.check(out) + blog_i18n.problems()
         # What a handheld page says works, held to the release's own table (mk/devices_page.py)
         problems += devices_page.claims(load_handhelds(posts), devices_page.data())

@@ -127,7 +127,11 @@ def main():
                     for shape in ('tall', 'snap43'):
                         if (lang, theme) != ('en', 'light'):
                             runs.append((dev, lang, theme, shape))
+        said = None
         for dev, lang, theme, shape in runs:
+            if dev != said:      # a line for each handheld, so a run that goes on shows it
+                print(f'{dev}: its frames', flush=True)
+                said = dev
             out = tmp / f'{dev}-{lang}-{theme}-{shape}.png'
             if shape in COVERS:
                 args = ['--saver', 'cover']
