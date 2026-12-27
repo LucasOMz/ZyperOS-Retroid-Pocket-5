@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """X is Quit on the in-game menu's own pages, as on its rows (DESIGN.md
 11.28's "X is Quit"): Core Settings (11.65), Player 2 (11.43) and the Link
-Cable (11.72). Cheats keeps X as its On First (11.66) and is not here.
+Cable (11.72). Cheats (11.62) does the same and is not walked here: the stub's
+game has no cheats.
 
     make check-coreopts-x         (after make native; builds Diatom and its stub)
     tools/coreopts-x-check.py --device brick        (one handheld; more than once for more)
@@ -240,14 +241,15 @@ def page_x(h, game, core, row, quit_line):
 
 def pick_walk(h, game, core):
     """A system's own pick shows on the page over an every-system default
-    (seed_pick's row): the page's words for it are said once in the log,
-    whichever opening of the page drew them first"""
+    (seed_pick's row): the page's words for it as this opening of it draws
+    them. page_x opened it before, with the same words"""
     ran = h.said('borders=ON')
     h.runs(game, core, 'the game runs with the NES\'s own pick')
     h.check(h.more('borders=ON', ran), 'the core runs the NES\'s own pick, the borders ON, over every system\'s OFF')
     h.menu()
+    h.afresh()
     h.page(SETTINGS)
-    h.check(h.more('fit: value: enabled', 0),
+    h.check(h.until(lambda: 'fit: value: enabled\n' in dw.fresh(h.text())),
             'the page shows the borders as the core runs them (enabled), not every system\'s default (disabled)')
     # Back to every system's OFF on the page: the NES's row is forgotten
     h.must(h.to('down', BORDERS), f'Down to the borders {h.on()}')

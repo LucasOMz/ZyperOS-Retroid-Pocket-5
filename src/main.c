@@ -101,6 +101,7 @@
 #include "usblink.h"
 #include "usbport.h"   /* usbport_cable_first: File Transfer's way */
 #include "usblog.h"
+#include "phoneclient.h"
 #include "phonelink.h"
 #include "chargedark.h"
 #include "pace.h"
@@ -200,6 +201,7 @@
 #include "panel.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portclosed.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -4181,6 +4183,18 @@ static void on_disk(const char *state, int disk, char side)
 	if (disk_popup_words(state, disk, side, &head, body, sizeof body)) popup_now(head, body);
 }
 
+/* The game that ended left a save the card did not take: said on the shelf
+ * once it is up (launch_screen.c), taken there */
+static bool g_srm_lost;
+
+bool srm_lost_take(void)
+{
+	const bool lost = g_srm_lost;
+
+	g_srm_lost = false;
+	return lost;
+}
+
 /* Called from inside plat_resident_wait for the quick slot (platform.h's
  * PLAT_QUICK_*). SELECT+R1 and SELECT+L1 ask, and the slot is this
  * process's to know (quick_slot_get), so the SAVE or LOAD goes back to
@@ -4191,6 +4205,16 @@ static void on_quick(int what, const char *path)
 {
 	char slot[32];
 
+	/* The game's own save, which the card did not take: over the game, or on
+	 * the shelf the game has ended to */
+	if (what == PLAT_QUICK_SRM_FAILED) {
+		notice_queue(NQ_ALERT, 0, 4000, T(S_POPUP_SRM_FAILED_HEAD), T(S_POPUP_SRM_FAILED_BODY), NULL, 0, 0);
+		return;
+	}
+	if (what == PLAT_QUICK_SRM_LOST) {
+		g_srm_lost = true;
+		return;
+	}
 	if (what == PLAT_QUICK_ASK_SAVE || what == PLAT_QUICK_ASK_LOAD) {
 		bool load = what == PLAT_QUICK_ASK_LOAD;
 		int n;
@@ -5274,6 +5298,11 @@ static void route_table(char *out, size_t cap)
 
 	n = f ? fread(out, 1, cap - 1, f) : 0;
 	if (f) fclose(f);
+#elif defined(ZYPEROS_DESK)
+	/* A check's own table, for one that needs a way out (Sync's engine) */
+	const char *t = getenv("ZYPEROS_DESK_ROUTE");
+
+	if (t) return (void)snprintf(out, cap, "%s", t);
 #endif
 	out[n] = '\0';
 }
@@ -5296,16 +5325,18 @@ bool net_internet(bool *metered)
 		char route[4096];     /* about 30 routes; a line is 128 bytes */
 
 		route_table(route, sizeof route);
-		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, &meter);
+		out = phonelink_way_out(menu_wifi(NULL, 0) == WIFI_CONNECTED, route, phoneclient_linked(), &meter);
 		at = now ? now : 1;
 	}
 	if (metered) *metered = out && meter;
 	return out;
 }
 
+static bool g_shot_phone_online;    /* --phone-online */
+
 /* Online through a phone's USB tethering: the route out to the internet
  * with the lowest metric is the phone's link (phonelink_way_out's metered),
- * Wi-Fi or not. The top bar's link mark (#481). /proc/net/route alone, no
+ * Wi-Fi or not. The top bar's link mark (#481). Two small files alone, no
  * fork, so it may be asked on every draw; read again at most twice a
  * second, as net_internet's is. */
 bool net_via_phone(void)
@@ -5314,11 +5345,12 @@ bool net_via_phone(void)
 	static bool via;
 	unsigned now = plat_now_ms();
 
+	if (g_shot_phone_online) return true;
 	if (!at || now - at >= 500u) {
 		char route[4096];
 
 		route_table(route, sizeof route);
-		phonelink_way_out(false, route, &via);
+		phonelink_way_out(false, route, phoneclient_linked(), &via);
 		at = now ? now : 1;
 	}
 	return via;
@@ -5342,7 +5374,7 @@ bool xfer_link_up(void)
 {
 	char pip[64];
 
-	return xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
+	return g_shot_phone_online || xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
 }
 
 /* Gather what the device currently is, and hand it to sys_menu_build.
@@ -6253,7 +6285,7 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 
 	rows[0] = (menu_row){ text ? text : "", NULL, false };
 	rows[1] = (menu_row){ T(d->left), NULL, true };
-	rows[2] = (menu_row){ T(d->right), NULL, true };
+	rows[2] = (menu_row){ d->flags & CQ_ONE ? NULL : T(d->right), NULL, true };
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
@@ -6262,6 +6294,21 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 /* A question's heading with the second slot's name in it (CQ_HEAD_SLOT2),
  * kept while its panel is up */
 static char g_cq_head[256];
+
+/* The name a heading is (CQ_HEAD_NAME), kept the same way: cut so that it
+ * goes on the heading's two lines at most */
+static char g_cq_name[256];
+
+void confirm_name(app *a, const char *name)
+{
+	ui_fit_text(ui_font(UI_F_LABEL), name ? name : "", g_cq_name, sizeof g_cq_name, menu_std_width(a) * 3 / 2);
+}
+
+static const char *confirm_heading(cq_id q)
+{
+	return cq_heading(q, cq_of(q)->flags & CQ_HEAD_NAME ? g_cq_name : plat_slot2_name(),
+	                  g_cq_head, sizeof g_cq_head);
+}
 
 void confirm_show(app *a, cq_id q, const char *text, int sel)
 {
@@ -6282,7 +6329,7 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 	}
 	g_tile_marks = marks;
 	g_tile_marks_n = 3;
-	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, 3, sel,
+	panel_show(a, PANEL_CONFIRM, confirm_heading(q), rows, 3, sel,
 	           menu_std_width(a), MENU_ZYPEROS,
 	           NULL, false, 0, NULL);
 	g_tile_marks = NULL;
@@ -6296,7 +6343,7 @@ void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 	ds_confirm c;
 
 	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(confirm_heading(q), rows, marks, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
 }
 
@@ -6430,7 +6477,7 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the question and the answer under the cursor,
 		 * as the menu runner says its panels (src/menu_runner.c) */
-		desk_note_focus(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), st.sel,
+		desk_note_focus(confirm_heading(q), st.sel,
 		                T(st.sel ? d->right : d->left));
 #endif
 		plat_draw_osd(a->r);
@@ -7243,7 +7290,7 @@ void copy_file(const char *from, const char *to)
 /* By the step, so a step moved in src/tour.h keeps its name */
 const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_LANG] = "lang", [TOUR_WELCOME] = "welcome", [TOUR_MOVE] = "move", [TOUR_A] = "a",
-	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_Y] = "y", [TOUR_MENU] = "menu",
+	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_FAV] = "fav", [TOUR_MENU] = "menu",
 	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
 	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
@@ -7686,6 +7733,31 @@ static bool cli_asks(const char *arg)
 	return false;
 }
 
+/* While Zyper waits with the restart's key row (11.70): X opens Report a Bug,
+ * whose link has the code, and the loop starts over (true); any other press
+ * puts him away and still does its own job after this, so he never holds the
+ * home up */
+static bool restart_said_keys(app *a)
+{
+	int b;
+
+	if (!g_heatpop.on || !g_heatpop.wait) return false;
+	if (a->in.pressed[IN_X]) {
+		g_heatpop.on = false;
+		fprintf(stderr, "lastboot: X opened Report a Bug\n");
+		uisound_play(DS_SOUND_ACCEPT);
+		report_screen(a);
+		return true;
+	}
+	for (b = 0; b < IN_COUNT; b++)
+		if (a->in.pressed[b]) {
+			fprintf(stderr, "lastboot: put away by a press\n");
+			heatpop_away(plat_now_ms());
+			break;
+		}
+	return false;
+}
+
 int main(int argc, char *argv[])
 {
 	app a = { 0 };
@@ -7760,7 +7832,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--menu-steps") && i + 1 < argc)
 			shot_menu_steps = atoi(argv[++i]);
-		/* --menu-tab N: MENU on tab N (pm_tab, 0 Games to 5 About), and
+		/* --menu-tab N: MENU on tab N (pm_tab, 0 Games to 5 Help), and
 		 * --menu-tab-from M MS on its way there from tab M, MS into the
 		 * move (DESIGN.md 11.3) */
 		else if (!strcmp(argv[i], "--look") && i + 1 < argc)
@@ -7800,6 +7872,11 @@ int main(int argc, char *argv[])
 			shot_look_page = argv[++i];
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_look_row = atoi(argv[++i]);
+		}
+		else if (!strcmp(argv[i], "--card-room") && i + 1 < argc) {
+			g_shot_card_room[0] = (unsigned long long)atof(argv[++i]);
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+				g_shot_card_room[1] = (unsigned long long)atof(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--menu-tab") && i + 1 < argc)
 			g_tabs.at = g_tabs.from = atoi(argv[++i]) % PT_TABS;
@@ -8369,16 +8446,16 @@ int main(int argc, char *argv[])
 		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
-		/* MENU > About > Report a Bug: off, sending, sent, failed, limit,
+		/* MENU > Help > Report a Bug: off, sending, sent, failed, limit,
 		 * what; idea, Suggest an Idea */
 		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
-		/* MENU > About > Test This Build: start, sending, failed, limit,
+		/* MENU > Help > Test This Build: start, sending, failed, limit,
 		 * last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a
-		 * test build's About tab and screen on a build that is not one */
+		 * test build's Help tab and screen on a build that is not one */
 		else if (!strcmp(argv[i], "--test-build") && i + 1 < argc) setenv("ZYPEROS_DESK_VERSION", argv[++i], 1);
 #endif
 		else if (!strcmp(argv[i], "--about")) {
@@ -8559,6 +8636,10 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && !strcmp(argv[i + 1], "phone")) { g_replug.say = USBPOWER_SAY_PHONE; i++; }
 			else if (i + 1 < argc && !strcmp(argv[i + 1], "iphone")) { g_replug.say = USBPOWER_SAY_IPHONE; i++; }
 		}
+		/* --phone-online: the internet through a phone on the USB cable,
+		 * for MENU's row; with --wifi-page, for the Wi-Fi page's line */
+		else if (!strcmp(argv[i], "--phone-online")) g_shot_phone_online = true;
+		else if (!strcmp(argv[i], "--wifi-page")) shot_wifi_page = true;
 		else if (!strcmp(argv[i], "--usb-menu")) {
 			shot_usb_menu = true;
 			if (i + 1 < argc && !strcmp(argv[i + 1], "auto")) { g_usb_auto = true; i++; }
@@ -9321,6 +9402,8 @@ int main(int argc, char *argv[])
 	}
 	t_mark("databases");
 
+	cfg_two_sticks_set(plat_profile()->input.stick[DEV_STICK_L].present &&
+	                   plat_profile()->input.stick[DEV_STICK_R].present);
 	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
 	if (!cfg_load_systems(path, &a.sys)) {
 		fprintf(stderr, "no usable %s\n", path);
@@ -9907,9 +9990,14 @@ int main(int argc, char *argv[])
 	 * what happened and Reinstall PortMaster */
 	else if (a.running && !shot_path) {
 		pm_after_run(&a);
+		/* ...or from a port that closed as it started, why */
+		if (a.running) port_after_run(&a);
 	}
-	/* Its record read or not, it is this start's alone */
-	if (!shot_path) unlink(PM_RAN);
+	/* Their records read or not, they are this start's alone */
+	if (!shot_path) {
+		unlink(PM_RAN);
+		unlink(plat_flag(PORT_RAN));
+	}
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
 
@@ -10196,26 +10284,7 @@ int main(int argc, char *argv[])
 		up_news_watch();
 		ra_news_watch();
 		dl_news_watch();
-		/* While he waits with the restart's key row (11.70): X opens Report
-		 * a Bug, whose link has the code; any other press puts him away and
-		 * still does its own job below, so he never holds the home up */
-		if (g_heatpop.on && g_heatpop.wait) {
-			int b;
-
-			if (a.in.pressed[IN_X]) {
-				g_heatpop.on = false;
-				fprintf(stderr, "lastboot: X opened Report a Bug\n");
-				uisound_play(DS_SOUND_ACCEPT);
-				report_screen(&a);
-				continue;
-			}
-			for (b = 0; b < IN_COUNT; b++)
-				if (a.in.pressed[b]) {
-					fprintf(stderr, "lastboot: put away by a press\n");
-					heatpop_away(plat_now_ms());
-					break;
-				}
-		}
+		if (restart_said_keys(&a)) continue;
 
 		/* SELECT is MP4, on the shelf and on every screen but a running
 		 * game - see mp4_open. Before the shelf's own keys, which do not use

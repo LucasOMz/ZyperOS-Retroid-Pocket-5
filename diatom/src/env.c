@@ -23,6 +23,7 @@
 #include "mic.h"
 #include "player2.h"
 #include "stick.h"
+#include "textadd.h"
 
 /* Experimental commands carry 0x10000, and the same command reads the same
  * with or without it. ONLY that bit: RetroArch's private commands sit at
@@ -435,6 +436,15 @@ static bool env_cb(unsigned cmd, void *data)
 		h->result = r;
 		return true;
 	}
+	/* A Vulkan core's (src/diatom_vk.h, src/vkhw.c): whether this handheld
+	 * shows Vulkan cores, whether this run's check of the chain passed, and
+	 * the images it shares */
+	if (cmd == DIATOM_ENV_VK_OFFERED || cmd == DIATOM_ENV_VK_READY) {
+		if (!data) return false;
+		*(bool *)data = cmd == DIATOM_ENV_VK_OFFERED ? diatom_vk_offered(g_caps) : diatom_vk_ready(g_caps);
+		return true;
+	}
+	if (cmd == DIATOM_ENV_VK_IMAGES) return data && diatom_vk_images(data);
 	switch (MASK(cmd)) {
 
 	/* ---- video ---------------------------------------------------------- */
@@ -452,6 +462,18 @@ static bool env_cb(unsigned cmd, void *data)
 	case MASK(RETRO_ENVIRONMENT_SET_HW_RENDER):
 		/* A core that draws with the GPU. See hw.c. */
 		return data && diatom_hw_request(data, g_caps);
+	case MASK(RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE):
+		/* A Vulkan core's way to make its own device (src/vkhw.c) */
+		return data && diatom_vk_negotiation(data);
+	case MASK(RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE): {
+		/* The Vulkan core's device, queue and sync calls, once its context
+		 * is up (src/vkhw.c) */
+		const void *iface = diatom_vk_interface();
+
+		if (!data || !iface) return false;
+		*(const void **)data = iface;
+		return true;
+	}
 	case MASK(RETRO_ENVIRONMENT_GET_PERF_INTERFACE): {
 		struct retro_perf_callback *p = data;
 
@@ -1313,19 +1335,11 @@ void diatom_input_emit_map(void)
 			}
 		if (g_stick_tog_keys & DIATOM_BIT(b)) to = "stick";
 		if (g_stick_hold_keys & DIATOM_BIT(b)) to = "stickhold";
-		n += (size_t)snprintf(out + n, sizeof out - n, "%s%s:%s",
-		                      n ? "," : "", button_names[b], to);
-		/* Checked between the two writes, not only after: snprintf returns what
-		 * it WOULD have written, so a second call with an already-overflowed n
-		 * would underflow `sizeof out - n` and write past the buffer. */
-		if (n >= sizeof out) break;
-		if (turbo_period[b])
-			n += (size_t)snprintf(out + n, sizeof out - n, "~%d",
-			                      turbo_period[b]);
-		if (n >= sizeof out) break;
+		if (!text_addf(out, sizeof out, &n, "%s%s:%s", n ? "," : "", button_names[b], to)) break;
+		if (turbo_period[b] && !text_addf(out, sizeof out, &n, "~%d", turbo_period[b])) break;
 	}
 	/* And the layer, as it was sent */
-	for (b = 0; shift_src >= 0 && b < DIATOM_BTN_COUNT && n < sizeof out; b++) {
+	for (b = 0; shift_src >= 0 && b < DIATOM_BTN_COUNT; b++) {
 		const char *to = "none";
 		int t;
 
@@ -1335,10 +1349,9 @@ void diatom_input_emit_map(void)
 				to = button_names[t];
 				break;
 			}
-		n += (size_t)snprintf(out + n, sizeof out - n, "%s%s+%s:%s", n ? "," : "",
-		                      button_names[shift_src], button_names[b], to);
+		text_addf(out, sizeof out, &n, "%s%s+%s:%s", n ? "," : "",
+		          button_names[shift_src], button_names[b], to);
 	}
-	if (n >= sizeof out) out[sizeof out - 1] = '\0';
 	diatom_proto_send("MAP\tmap=%s", out[0] ? out : "identity");
 }
 
