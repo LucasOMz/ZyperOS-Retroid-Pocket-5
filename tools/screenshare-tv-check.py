@@ -85,6 +85,8 @@ SCRIPTS = {
                       r"^\[ -f \"\$P/zycast\" \] && chmod "),
     "mk/px2-sdk-build.sh": (r"^ZYCAST=$", r"^case .*ZYDEV_HELPERS.*\*\" zycast \"\*\) ZYCAST=zycast ;; esac$", r"^\s*for f in [^;]*\$ZYCAST[^;]*; do$",
                             r"ZYCAST_ELF=\$\{ZYCAST:\+\$B/zycast\}"),
+    # The switch put on in a copy of the repository, where release.sh has to stop
+    "tools/release-offline-check.sh": (r"^tv DEV_HELPER_ZYCAST$",),
     # What restarts for a file that a deploy sent: it sends what the payload has
     "tools/px2-deploy.sh": (r"^\s*eq-port\.sh \|.*\| zycast \|.*\) later=",),
     "plastron/buildroot/package/zyperos/zyperos.mk": (r"^ZYPEROS_DEPENDENCIES \+= \$\(if \$\(filter zystream zycast,\$\(ZYDEV_HELPERS\)\),opus\)$",
