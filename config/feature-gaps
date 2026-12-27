@@ -1,6 +1,6 @@
 # What docs/feature-matrix.md cannot read from a source, one line a cell:
 #
-#     handheld | row | none, unbuilt, waiting, untried, part or choice | words // details | links
+#     handheld | row | none, unbuilt, waiting, untried, unread, part or choice | words // details | links
 #
 # none      the handheld lacks the part it needs: the cell says No (hardware)
 # unbuilt   the handheld could have it and ZyperOS does not do it there yet:
@@ -9,6 +9,10 @@
 #           on a real one: Not tried yet
 # untried   it is on in its image, and nobody has said it works on a real
 #           one: Not tried yet
+# unread    for the rows of Hardware and drivers alone: a fact that only a
+#           real unit can say, and no source says it yet (its
+#           line in config/handheld-facts is missing): Not known yet. The
+#           handheld runs ZyperOS all the same
 # part      it has some of it: Partly, or how much
 # choice    it is left out on purpose: No (by choice)
 #
@@ -101,14 +105,50 @@ rgb20s | Private Network with Meshnet | untried | it is built in, and nobody has
 brickpro | Private Network with Meshnet | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246 pull/1265
 r46h | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R46H yet | board/246 pull/1265
 r36ultrax | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246 pull/1265
+brick | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick yet | board/246
+smartpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro yet | board/246
+r36s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S yet | board/246
+rg35xxsp | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RG35XX SP yet | board/246
+g350 | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a G350 yet | board/246
+smartpros | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro S yet | board/246
+r36splus | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S Plus yet | board/246
+r36h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H yet | board/246
+rgb20s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RGB20S yet | board/246
+brickpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick Pro yet | board/246
+r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
+r36ultrax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246
+r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
+brick | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+smartpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+r36s | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S yet | board/96
+rg35xxsp | Share Screen | unbuilt | what reads its display to share it is not in its image yet, the launcher has no layer for the sign there, and its ports have no helper that could hold a share // its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c, and its build has no DEV_HELPER_PORTKEYS, so a share would end at a port | board/96
+g350 | Share Screen | untried | it is built in, and nobody has shared the screen of a G350 yet | board/96
+smartpros | Share Screen | unbuilt | what reads its display to share it is not in its image yet, and nobody has tried it there // its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c | board/96
+r36splus | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S Plus yet | board/96
+r36h | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H yet | board/96
+rgb20s | Share Screen | untried | it is built in, and nobody has shared the screen of an RGB20S yet | board/96
+brickpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
+r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
+pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
+brick | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+smartpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+r36s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S yet | board/96
+rg35xxsp | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+g350 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a G350 yet | board/96
+smartpros | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+r36splus | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S Plus yet | board/96
+r36h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H yet | board/96
+rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an RGB20S yet | board/96
+brickpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+r46h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R46H yet | board/96
+r36hpromax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H Pro Max yet | board/96
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
 r46h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R46H off with an adapter in it and looked yet | board/289 pull/1040
 rg35xxsp | Flash Drive | unbuilt | the program is there and kept off, because it does not know this handheld's USB port yet // the board's own USB facts (`usbdrive.h`) are missing | board/92 pull/978
-smartpros | Flash Drive | unbuilt | its system can do it, and the program is not in yet // the board's own USB facts (`usbdrive.h`) are missing | board/366 pull/1222
 r36splus | Flash Drive | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet // `usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)
-* | A phone's internet over USB | unbuilt | its system leaves out the driver of a phone's network
 smartpro | A phone's internet over USB | unbuilt | its USB port gives no power, so a phone does not start on it // the Type-C logic of its AXP2202 is off, as in TrimUI's own tree, and its kernel leaves out the driver of a phone's network
 smartpros | A phone's internet over USB | unbuilt | its USB port only connects to a computer for now
 rg35xxsp | A phone's internet over USB | unbuilt | its USB port only connects to a computer for now
@@ -128,8 +168,6 @@ r36h | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has 
 rgb20s | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an RGB20S yet // `CONFIG_SND_USB_AUDIO=y` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, `board/r36s`)
 r46h | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an R46H yet
 r36ultrax | Sound on a USB-C DAC | untried | it works on the Pixel 2, and nobody has tried a DAC on an R36 Ultra X yet | board/272
-rg35xxsp | File Transfer over the cable | unbuilt | its page opens over Wi-Fi and not over the cable, and the repair is not in ZyperOS yet | board/257 pull/1314
-rg35xxsp | SSH over the cable | unbuilt | the computer gets no address over its cable, and the repair is not in ZyperOS yet | board/257 pull/1314
 r36splus | File Transfer over the cable | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet // the R36S's image, which it runs, gives the cable its network (`S40usbgadget`)
 r36ultrax | File Transfer over the cable | untried | it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet | board/272
 r36splus | SSH over the cable | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet
@@ -145,6 +183,14 @@ r46h | Rumble | untried | nobody has felt it yet, and some units may have no mot
 
 # Display
 rg35xxsp | Screen Colors and Night Mode | untried | nobody has seen its colors change on an RG35XX SP yet // its kernel gives the timing controller's gamma table (`patches/linux/0164-drm-sun4i-the-lcd-tcon-gamma-table.patch`) | pull/1375 pull/1593
+* | PSP on Vulkan | unbuilt | it draws PSP with OpenGL ES, as before | board/95 board/140
+g350 | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on a G350 yet | board/140 pull/1091
+r36splus | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36S Plus yet | board/140 pull/1091
+r36h | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36H yet | board/140 pull/1091
+rgb20s | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an RGB20S yet | board/140 pull/1091
+r46h | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R46H yet | board/140 pull/1091
+r36ultrax | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet | board/140 pull/1091
+r36hpromax | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet | board/140 pull/1091
 * | Picture on a TV | none | it has no video output
 rg35xxsp | Picture on a TV | unbuilt | it has a mini HDMI port, and ZyperOS shows nothing on it yet | board/101 pull/955
 brickpro | Picture on a TV | unbuilt | its back USB-C port can carry a picture, and ZyperOS does not use it yet | board/88
@@ -258,9 +304,85 @@ r36ultrax | Rumble in ports | unbuilt | its board has a line for a motor, and Zy
 rg35xxsp | 32-bit ports | unbuilt | it runs no ports yet | board/117
 * | Desktop OpenGL for ports | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
 rg35xxsp | Desktop OpenGL for ports | unbuilt | it runs no ports yet | board/117
+brick | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Brick yet | board/21
+smartpro | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Smart Pro yet | board/21
+r36s | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36S yet | board/21
+rg35xxsp | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an RG35XX SP yet | board/21
+g350 | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a G350 yet | board/21
+smartpros | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Smart Pro S yet | board/21
+r36splus | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36S Plus yet | board/21
+r36h | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36H yet | board/21
+rgb20s | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an RGB20S yet | board/21
+brickpro | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Brick Pro yet | board/21
+r46h | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R46H yet | board/21
+r36hpromax | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36H Pro Max yet | board/21
+r36ultrax | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36 Ultra X yet | board/21
+brick | Album | untried | it is built in, and nobody has used it on a Brick yet | board/57
+smartpro | Album | untried | it is built in, and nobody has used it on a Smart Pro yet | board/57
+r36s | Album | untried | it is built in, and nobody has used it on an R36S yet | board/57
+rg35xxsp | Album | untried | it is built in, and nobody has used it on an RG35XX SP yet | board/57
+g350 | Album | untried | it is built in, and nobody has used it on a G350 yet | board/57
+smartpros | Album | untried | it is built in, and nobody has used it on a Smart Pro S yet | board/57
+r36splus | Album | untried | it is built in, and nobody has used it on an R36S Plus yet | board/57
+r36h | Album | untried | it is built in, and nobody has used it on an R36H yet | board/57
+rgb20s | Album | untried | it is built in, and nobody has used it on an RGB20S yet | board/57
+brickpro | Album | untried | it is built in, and nobody has used it on a Brick Pro yet | board/57
+r46h | Album | untried | it is built in, and nobody has used it on an R46H yet | board/57
+r36hpromax | Album | untried | it is built in, and nobody has used it on an R36H Pro Max yet | board/57
+r36ultrax | Album | untried | it is built in, and nobody has used it on an R36 Ultra X yet | board/57
+brick | Album backup to Immich | untried | it is built in, and nobody has backed up from a Brick yet | board/57
+smartpro | Album backup to Immich | untried | it is built in, and nobody has backed up from a Smart Pro yet | board/57
+r36s | Album backup to Immich | untried | it is built in, and nobody has backed up from an R36S yet | board/57
+rg35xxsp | Album backup to Immich | untried | it is built in, and nobody has backed up from an RG35XX SP yet | board/57
+g350 | Album backup to Immich | untried | it is built in, and nobody has backed up from a G350 yet | board/57
+smartpros | Album backup to Immich | untried | it is built in, and nobody has backed up from a Smart Pro S yet | board/57
+r36splus | Album backup to Immich | untried | it is built in, and nobody has backed up from an R36S Plus yet | board/57
+r36h | Album backup to Immich | untried | it is built in, and nobody has backed up from an R36H yet | board/57
+rgb20s | Album backup to Immich | untried | it is built in, and nobody has backed up from an RGB20S yet | board/57
+brickpro | Album backup to Immich | untried | it is built in, and nobody has backed up from a Brick Pro yet | board/57
+r46h | Album backup to Immich | untried | it is built in, and nobody has backed up from an R46H yet | board/57
+r36hpromax | Album backup to Immich | untried | it is built in, and nobody has backed up from an R36H Pro Max yet | board/57
+r36ultrax | Album backup to Immich | untried | it is built in, and nobody has backed up from an R36 Ultra X yet | board/57
+brick | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from a Brick yet | board/281
+smartpro | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from a Smart Pro yet | board/281
+r36s | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R36S yet | board/281
+rg35xxsp | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an RG35XX SP yet | board/281
+g350 | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from a G350 yet | board/281
+smartpros | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from a Smart Pro S yet | board/281
+r36splus | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R36S Plus yet | board/281
+r36h | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R36H yet | board/281
+rgb20s | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an RGB20S yet | board/281
+brickpro | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from a Brick Pro yet | board/281
+r46h | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R46H yet | board/281
+r36hpromax | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R36H Pro Max yet | board/281
+r36ultrax | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R36 Ultra X yet | board/281
+brick | Clock screensaver | untried | it is built in, and nobody has seen it on a Brick yet | board/403
+smartpro | Clock screensaver | untried | it is built in, and nobody has seen it on a Smart Pro yet | board/403
+r36s | Clock screensaver | untried | it is built in, and nobody has seen it on an R36S yet | board/403
+rg35xxsp | Clock screensaver | untried | it is built in, and nobody has seen it on an RG35XX SP yet | board/403
+g350 | Clock screensaver | untried | it is built in, and nobody has seen it on a G350 yet | board/403
+smartpros | Clock screensaver | untried | it is built in, and nobody has seen it on a Smart Pro S yet | board/403
+r36splus | Clock screensaver | untried | it is built in, and nobody has seen it on an R36S Plus yet | board/403
+r36h | Clock screensaver | untried | it is built in, and nobody has seen it on an R36H yet | board/403
+rgb20s | Clock screensaver | untried | it is built in, and nobody has seen it on an RGB20S yet | board/403
+brickpro | Clock screensaver | untried | it is built in, and nobody has seen it on a Brick Pro yet | board/403
+r46h | Clock screensaver | untried | it is built in, and nobody has seen it on an R46H yet | board/403
+r36hpromax | Clock screensaver | untried | it is built in, and nobody has seen it on an R36H Pro Max yet | board/403
+r36ultrax | Clock screensaver | untried | it is built in, and nobody has seen it on an R36 Ultra X yet | board/403
+r36s | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36S yet | board/343
+g350 | Recording the whole screen | untried | it is built in, and nobody has measured it on a G350 yet | board/343
+r36splus | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36S Plus yet | board/343
+r36h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H yet | board/343
+rgb20s | Recording the whole screen | untried | it is built in, and nobody has measured it on an RGB20S yet | board/343
+r46h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R46H yet | board/343
+r36hpromax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H Pro Max yet | board/343
+r36ultrax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36 Ultra X yet | board/343
+brick | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
+brickpro | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
+smartpro | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
+smartpros | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
+rg35xxsp | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343
-pixel2 | Screen recording | unbuilt | it is built and measured on the Pixel 2, and comes in with the Album | board/343
-r36s | Screen recording | unbuilt | it is built for the R36S, and comes in with the Album // its 720x720 board, the R36 Ultra's, gets the same list: the same chip, not measured on that board | board/343 pull/1162
 g350 | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
 r36splus | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
 r36h | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
@@ -294,3 +416,12 @@ r36ultrax | LED Lights | untried | nobody has said what its light shows yet | bo
 r36hpromax | LED Lights' Color | untried | not seen lit on one
 r36ultrax | LED Lights' Color | untried | nobody has said what its light shows yet | board/272
 r36hpromax | Second card slot | untried | no card has been tried in it
+
+# ---- Hardware and drivers
+* | Memory | unread | nobody has read it from one yet
+rg35xxsp | OpenGL ES | unread | nobody has read it from one yet
+* | Desktop OpenGL in the driver | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL // the chip itself could: Mesa has open drivers for the Mali-G57 (Panfrost) and, unfinished, for the GE8300 (its PowerVR driver)
+* | Vulkan | unbuilt | its graphics driver is built with no Vulkan part yet | board/95
+brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
+smartpros | Vulkan | unbuilt | ZyperOS sets up no Vulkan for its maker's driver yet // its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed

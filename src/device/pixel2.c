@@ -22,11 +22,13 @@
 #include "gadget.h"
 #include "charging.h"
 #include "charging_rule.h"
+#include "aout_route.h"   /* aout_now: a DAC or a headset has the sound */
 #include "audioout.h"
 #include "clamp.h"
 #include "db.h"
 #include "device.h"
 #include "displayback.h"
+#include "recplane.h"
 #include "fileio.h"
 #include "fnswitch.h"   /* the FN switch's job: plat_mute_poll mutes while it holds Mute */
 #include "heldframe.h"
@@ -40,6 +42,7 @@
 #include "portmenu.h"
 #include "screenfx_draw.h"
 #include "spawn.h"
+#include "speakerquiet.h"
 #include "thermal.h"
 #include "wdog.h"
 
@@ -133,6 +136,7 @@
 #include <poll.h>
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "../safemove.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -289,7 +293,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -447,6 +451,8 @@ static bool take_back(unsigned max_ms, int *err)
 	/* Diatom set the table for its own steps; this is the backlight's value
 	 * now, which a game that crashed mid-step may have left untabled */
 	display_held = true;
+	/* One a program that crashed left over the frame */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
@@ -571,6 +577,7 @@ static void show_screen(void)
 		draw_picture(&dest, true);
 	}
 	SDL_RenderPresent(ren);
+	plat_frame_shown();
 	SDL_SetRenderTarget(ren, screen_tex);
 }
 
@@ -625,10 +632,51 @@ void plat_present(void)
 	SDL_SetRenderDrawColor(ren, r, g, b, a);
 }
 
+/* SDL's turned swap queues a flip and does not wait for it, so its landing is
+ * asked of the display's own file */
+bool device_frame_landed(int ms) { return displayback_landed(drm_fd, ms); }
+
 void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_tex); }
 
 /* Every frame is drawn in screen_tex and then shown from it */
 SDL_Texture *plat_shown(void) { return screen_tex; }
+
+static bool sign_on;                /* a sign went up, and none was taken down since */
+
+/* A sign beside the frame, on the display's cursor window (src/recplane.h):
+ * a master's to put there, so taken down before the display is let go of */
+static recplane_panel sign_panel(void)
+{
+	return (recplane_panel){ display_held ? drm_fd : -1, px_panel.crtc, panel_w, panel_h };
+}
+
+bool plat_sign_room(int *w, float *scale)
+{
+	if (!display_held || display_lost || !video_shown || drm_fd < 0 || !px_panel.crtc) return false;
+	*w = panel_turn ? panel_h : panel_w;
+	*scale = (float)(panel_turn ? pic.h : pic.w) / ZYPEROS_SCREEN_W;
+	return true;
+}
+
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	const recplane_panel p = sign_panel();
+
+	sign_on = px && recplane_show(&p, px, w, h, x, y, share);
+	/* One refused leaves none of the one before it either */
+	if (!sign_on) recplane_hide(&p);
+	return !px || sign_on;
+}
+
+/* The display given to a game, taken back and closed each take the sign down
+ * through plat_sign_show, so this is never a word from before */
+bool plat_sign_shown(void)
+{
+	int w;
+	float scale;
+
+	return sign_on && plat_sign_room(&w, &scale);
+}
 
 /* The picture as plat_save_screen writes it, drawn in a texture of the
  * panel's size and read back from there: the panel itself is not touched,
@@ -658,6 +706,14 @@ bool plat_save_screen_hidden(const char *path)
 	SDL_SetRenderTarget(ren, screen_tex);
 	if (t) SDL_DestroyTexture(t);
 	return ok;
+}
+
+/* The panel as it is seen: plat_save_screen_hidden's picture, turned back */
+bool plat_save_size(int *w, int *h)
+{
+	*w = panel_turn ? panel_h : panel_w;
+	*h = panel_turn ? panel_w : panel_h;
+	return true;
 }
 
 /* show_screen's picture, read back from the panel's own buffer before it is
@@ -862,6 +918,9 @@ void plat_video_quit(void)
 	plat_osd_forget();
 	sfx_forget();
 	if (ren) { SDL_DestroyRenderer(ren); ren = NULL; }
+	/* While the display and its file are still this process's */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	recplane_forget();
 	if (win) { SDL_DestroyWindow(win); win = NULL; }
 	drm_fd = -1;
 	display_held = false;
@@ -887,9 +946,10 @@ unsigned device_game_wait(unsigned ms) { return ms; }
  * same). */
 void device_display_release(void)
 {
-	int err = 0;
-	int took = displayback_give(&px_splash, drm_fd, g_port_menu ? NULL : tell_splash,
-	                            SPLASH_TAKE_MS, &err);
+	int err = 0, took;
+
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	took = displayback_give(&px_splash, drm_fd, g_port_menu ? NULL : tell_splash, SPLASH_TAKE_MS, &err);
 
 	if (took >= 0)
 		fprintf(stderr, "video: took the display from the splash in %d ms, for a game "
@@ -1380,15 +1440,19 @@ static void jack_open(void)
 	if (jack_fd < 0) fprintf(stderr, "settings: no headphone jack input node\n");
 }
 
-static int jack_present(void)
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
 {
 	unsigned long bits[NLONGS(SW_MAX)];
 
-	if (jack_fd < 0) return 0;
+	if (jack_fd < 0) return -1;
 	memset(bits, 0, sizeof bits);
-	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return 0;
+	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
+
+/* For the volume's window: a jack not known is the speaker's */
+static int jack_present(void) { return jack_state() == 1; }
 
 static void ctl_write(const char *name, long raw)
 {
@@ -1409,20 +1473,41 @@ static void ctl_write(const char *name, long raw)
 static int muted = -1;      /* the FN switch's Mute: 1 muted, 0 not, -1 not read yet */
 #endif
 
+static spkquiet tv_quiet;          /* a TV plays the sound: src/speakerquiet.h */
+static bool tv_quiet_was;          /* whether it cut the speaker at the last write */
+
+/* Whether the speaker is quiet for a TV now: asked for, the TV watching, and
+ * the sound not on headphones (where the jack can be read), a DAC or a
+ * Bluetooth headset. Not while the jack should be read and is not known. */
+static bool tv_quiet_now(void)
+{
+	aout_state s;
+	aout_dest d;
+
+	if (!spkquiet_holds(&tv_quiet, plat_now_ms())) return false;
+	s = aout_now();
+	d = aout_resolve(&s);
+	return spkquiet_cuts(true, tv_quiet.all, jack_state(), d == AOUT_USB, d == AOUT_BT);
+}
+
 static void apply_volume(int v)
 {
 	int hp = jack_present();
+	bool quiet = tv_quiet_now();
 #if RK_FN_SW >= 0
 	/* The switch cuts as level 0 does, on every route that applies a
 	 * level, as the Brick's does (src/device/brick.c, apply_volume) */
-	long raw = px2_gain_raw(muted == 1 ? 0 : v, hp);
+	long raw = px2_gain_raw(spkquiet_cut(v, muted == 1, quiet) ? 0 : v, hp);
 #else
-	long raw = px2_gain_raw(v, hp);
+	long raw = px2_gain_raw(spkquiet_cut(v, false, quiet) ? 0 : v, hp);
 #endif
 
 	jack_was = hp;
+	tv_quiet_was = quiet;
 	cur_vol = v;
 	ctl_write(GAIN_CTL, raw);
+	/* Never cut for a TV: the share takes this volume off again, which it
+	 * cannot at 0 (src/speakerquiet.h) */
 	ctl_write(USB_CTL, px2_usb_raw(v));
 }
 
@@ -1859,7 +1944,12 @@ void plat_audio_jack_poll(void)
 		fprintf(stderr, "audio: headphone jack %s (the kernel's switch)\n", hp ? "in" : "out");
 		said = hp;
 	}
-	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) return;
+	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) {
+		/* A TV that began to play the sound, or stopped: the speaker's cut
+		 * comes or goes with no plug moved */
+		if (cur_vol >= 0 && tv_quiet_now() != tv_quiet_was) apply_volume(cur_vol);
+		return;
+	}
 	/* A plug in or out closes the volume boost: the new output starts at
 	 * the top without it (src/levels.c), the first poll aside */
 	if (jack_was >= 0) levels_output_changed();
@@ -2620,6 +2710,25 @@ bool plat_muted(void) { return false; }
 
 void device_levels_forget(void) { jack_was = -1; }
 #endif
+
+/* Where the launcher has the level it is written at once, as plat_mute_poll
+ * does it, and not at the next look at the jack: the launcher may end before
+ * that one, for a port. In a game Diatom has the level, and is told. */
+void plat_speaker_quiet(bool on, bool own_volume)
+{
+	const speaker_quiet_kind kind = plat_speaker_quiet_kind();
+
+	on = on && kind != SPEAKER_QUIET_NOT_PROVEN;
+	if (on == tv_quiet.asked) return;
+	fprintf(stderr, "audio: the speaker %s\n", on ? "is quiet while the TV plays" : "plays again");
+	spkquiet_ask(&tv_quiet, on, kind == SPEAKER_QUIET_ALL);
+	spkquiet_keep(on, kind == SPEAKER_QUIET_ALL);
+	plat_resident_tell("SETSPEAKERQUIET\ton=%d", on ? 1 : 0);
+	if (own_volume && cur_vol >= 0) apply_volume(cur_vol);
+}
+
+bool plat_speaker_quiet_on(void) { return tv_quiet.asked; }
+speaker_quiet_kind plat_speaker_quiet_kind(void) { return plat_profile()->speaker_quiet; }
 
 int plat_volume_get(void)     { return cur_vol; }
 int plat_brightness_get(void) { return cur_bright; }

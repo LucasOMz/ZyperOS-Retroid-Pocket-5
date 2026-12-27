@@ -1522,6 +1522,8 @@ static void throttle_trips(void)
 		ck(thermal_trip_set(px, 1, 90000, root, &w) == -1 && w == 1, "a zone that refuses it: -1, the other written");
 		ck(trip_read(root, 0, 1) == 90000 && trip_read(root, 1, 1) == 85000, "the other zone takes it all the same");
 		chmod(path, 0644);
+	} else {
+		printf("  skipped: a zone that refuses the write, a file's mode does not stop root\n");
 	}
 
 	while (nmade > 0) remove(made[--nmade]);
@@ -1667,8 +1669,9 @@ static void builds(void)
 	ck(!strcmp(br->table, "gpt") && br->part_boot == 1 && br->part_root_a == 2 && br->part_root_b == 4 &&
 	   br->part_games == 5, "brick: GPT, boot 1, roots 2 and 4 (the Pixel 2's numbers), state 3, games 5");
 	ck(px->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
-	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX),
-	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library");
+	                   DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV),
+	   "pixel2: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's shader library, zycap, "
+	   "Share Screen's senders");
 	ck(br->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
 	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX),
 	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader library");
@@ -1760,7 +1763,7 @@ static void builds(void)
 		   r->part_root_b == px->part_root_b && r->part_games == px->part_games, "r36s: the Pixel 2's card");
 		ck(r->helpers == px->helpers,
 		   "r36s: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
-		   "shader library");
+		   "shader library, Share Screen's senders");
 	}
 	{
 		const dev_build *g = &device_build_g350;
@@ -1773,7 +1776,7 @@ static void builds(void)
 		   g->part_root_b == px->part_root_b && g->part_games == px->part_games, "g350: the Pixel 2's card");
 		ck(g->helpers == px->helpers,
 		   "g350: the Pixel 2's helpers: portkeys, zyhome, System Update, Player 2, ports, your PICO-8's "
-		   "shader library");
+		   "shader library, Share Screen's senders");
 	}
 	/* The Shader list's pictures each payload carries: the panel's
 	 * landscape size, which the launcher reads them by (the Pixel 2 and

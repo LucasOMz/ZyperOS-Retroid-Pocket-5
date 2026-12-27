@@ -8,6 +8,7 @@
 #include "charging.h"
 #include "artscrape.h"
 #include "radl.h"
+#include "record.h"
 #include "cheatsdl.h"
 #include "dlq.h"
 #include "battery_poll.h"
@@ -58,7 +59,7 @@ static unsigned g_zf_clock;
 static bool same_look(const zy_look *a, const zy_look *b)
 {
 	return a->tilt == b->tilt && a->tongue == b->tongue && a->tdx == b->tdx &&
-	       a->ears == b->ears && a->asleep == b->asleep && a->squash == b->squash &&
+	       a->ears == b->ears && a->asleep == b->asleep && a->worried == b->worried && a->squash == b->squash &&
 	       a->shut == b->shut && a->pant == b->pant && a->outline == b->outline;
 }
 
@@ -196,7 +197,7 @@ void draw_zyper_scaled(SDL_Renderer *r, float cx, float cy, float h, const zr_po
 void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
                 float tilt, float tongue, float dim, Uint8 alpha)
 {
-	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
 
 	draw_zyper_pose(r, cx, cy, h, &p, dim, alpha);
 }
@@ -617,6 +618,7 @@ bool long_task_busy(void)
 		.cheats       = cheats_running(),
 		.portmaster   = pm_installing(),
 		.library      = lib_read_busy(),
+		.recording    = record_runs(),
 		.in_game      = dlq_in_game(),
 	};
 	const char *what = task_holding(&asked, plat_now_ms());
@@ -679,5 +681,14 @@ bool idle_due(app *a)
 	/* Music playing HOLDS the clock the way the charger does, rather than
 	 * counting as input: an album is somebody using the device with nobody
 	 * touching it, and when it stops the countdown starts fresh. */
-	return idle_check(&a->idle, plat_now_ms(), input, idle_held() || mp4c_playing());
+	{
+		const bool plays = mp4c_playing(), held = idle_held() || plays;
+		const unsigned now = plat_now_ms();
+		const bool due = idle_check(&a->idle, now, input, held);
+
+		/* ...and it is use for a share that nobody touches (src/shareidle.h),
+		 * which the charger and the other holds are not */
+		if (plays) idle_use(&a->idle, now);
+		return due;
+	}
 }

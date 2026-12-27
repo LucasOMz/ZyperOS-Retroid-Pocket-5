@@ -12,7 +12,8 @@
  * knows its FN) and System Update, as the R36S's, and NES Player 2's server
  * (p2d), on its own radio's hotspot and the USB cable. Not yet PortMaster's
  * ports and their keys (tools/portkeys.c reads the Pixel 2's MENU code alone)
- * or your PICO-8's Shader and Border: each when it is tried on one. */
+ * or your PICO-8's Shader and Border: each when it is tried on one.
+ * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
 const dev_build device_build_rg35xxsp = {

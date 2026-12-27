@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <SDL.h>
 
+#include "covertile.h" /* cover_tile_look: a cover made a list's small tile */
 #include "ui.h"   /* ui_card_order: the card a worker draws where there is no file */
 
 /* Decoding card art off the render thread.
@@ -43,6 +44,9 @@ bool texload_running(void);
  * rebuilt and its indices no longer mean what they meant. Results already
  * decoded are dropped rather than installed against the wrong game. */
 void texload_bump(void);
+/* Another number after each bump: who asked under the one before it, and
+ * keeps what it asked for, asks again */
+unsigned texload_gen(void);
 
 /* Drop every request not started yet. Unlike texload_bump nothing is disowned:
  * a decode already under way still lands and is installed, because the shelf
@@ -50,6 +54,8 @@ void texload_bump(void);
  * that has moved on, so the next requests are not served behind a place nobody
  * is looking at any more. */
 void texload_forget(void);
+/* The same for one `sys`: the rest of what waits stays in its order */
+void texload_unwant(int sys);
 
 /* Decode for (sys, idx), trying `first` then `second`. Either may be NULL.
  * Ignored if that card is already queued, in flight, or waiting to be taken,
@@ -81,6 +87,18 @@ void texload_set_late(bool (*late)(const char *key, char *path, size_t n));
 bool texload_want_art(int sys, int idx, const char *first, const char *second,
                       int theme_ix);
 
+/* A cover as a list's small tile (src/covertile.h), made on the worker from
+ * the file it read, so the frame only uploads it: `surf` is the tile, NULL
+ * for a game with no picture. `grey` is a second card's game's while its card
+ * is out. Made for one theme, as texload_want_art's art is; anything else in
+ * its look changed is the caller's to disown (texload_bump). */
+typedef struct {
+	cover_tile_look look;
+	bool grey;
+} texload_tile;
+bool texload_want_tile(int sys, int idx, const char *first, const char *second,
+                       int theme_ix, const texload_tile *tile);
+
 /* texload_want, and where neither file is a picture, the generated card
  * `card` describes, drawn on the worker (ui_card_paint) rather than left for
  * the frame. In the order's theme: asked again in another, it is another ask,
@@ -94,6 +112,13 @@ bool texload_want_art(int sys, int idx, const char *first, const char *second,
  * card `card` describes, made on a worker (src/screencard.h); it comes back
  * as art of no theme, NULL when the picture cannot be read. False with no
  * workers. */
+/* A picture read whole and made no larger than `max_side` on its longer
+ * side (src/albumfit.h), delivered as any other with no theme: Album's
+ * tiles and its viewer's picture (DESIGN.md 11.68). One that cannot be read
+ * is delivered with no surface. */
+/* ...and with `max_side` below 0, made for a tile of that side
+ * (albumfit_tile) */
+bool texload_want_fit(int sys, int idx, const char *path, int max_side);
 bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
                          const ui_card_order *card);
 

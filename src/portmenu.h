@@ -162,6 +162,12 @@ static inline bool port_menu_pads(const char *tag)
 #define PORT_BATT_LIGHT    "/tmp/zyperos-port-batt-light.dtov"
 #define PORT_BATT_DARK     "/tmp/zyperos-port-batt-dark.dtov"
 
+/* "Sharing stopped." over a port, rendered beside those two and the same way:
+ * portkeys shows it before it ends a share that nobody touched for an hour
+ * (src/shareidle.h). */
+#define PORT_SHARE_LIGHT   "/tmp/zyperos-port-share-light.dtov"
+#define PORT_SHARE_DARK    "/tmp/zyperos-port-share-dark.dtov"
+
 /* The launcher's exit status for each answer */
 #define PORT_MENU_CONTINUE 10
 #define PORT_MENU_QUIT     11
@@ -199,6 +205,14 @@ static inline bool port_hotkeys(const char *tag)
 static inline bool port_resets(const char *tag)
 {
 	return port_hotkeys(tag);
+}
+/* Whether a recording or a stream of the screen (src/capshare.h) may see the
+ * program: a port and your PICO-8, but no app from the store, whose keyboard
+ * can be up at any time with something typed in it and cannot say so yet. One
+ * with no tag is not known, and is hidden. */
+static inline bool port_seen(const char *tag)
+{
+	return tag && *tag && strcmp(tag, "APPS") != 0;
 }
 /* After the tag and the game, in place of PORT_MENU_WAITING: Reset Game's
  * hotkey. The launcher asks the Reset question alone over the still (Diatom
@@ -244,10 +258,27 @@ static inline bool port_resets(const char *tag)
  * with the shot itself in it (DESIGN.md 11.61's pop-up): the launcher cannot
  * draw while the port runs, so it renders the slab with the folder under the
  * heading and an empty square where the picture goes (notice.h's
- * NOTICE_SLOT, its place after the pixels), and portkeys lays the shot
+ * `slot`, its place after the pixels), and portkeys lays the shot
  * there. DTOV as the heat notice's, with that trailer. */
 #define PORT_SHOT_LIGHT "/tmp/zyperos-port-shot-light.dtov"
 #define PORT_SHOT_DARK  "/tmp/zyperos-port-shot-dark.dtov"
+/* How a recording of the screen ended, over a port (DESIGN.md 11.61): the
+ * pop-ups portkeys shows, "saved", "full" (saved, as the card was almost
+ * full), "big" (saved, its file at 4 GB), "none" (the card was too full for
+ * any), "failed" and "cut" (it ended early, and the launcher makes it whole),
+ * each "light" and "dark". The launcher makes them as one is asked for, PORT_REC_ARG
+ * and the folder its video goes in, and ends: it opens no display. The first three
+ * have an empty square (src/notice.h's `slot`), for a frame of the recording */
+#define PORT_REC_ARG   "--port-recording"
+#define PORT_REC_POPUP "/tmp/zyperos-port-rec-%s-%s.dtov"
+/* The words of the pill portkeys shows while one runs, "Hold MENU + L1 to
+ * stop" (src/record.h's record_words): written as the port is handed over, and
+ * again as a menu over it ends, which may have given the hold another button */
+#define PORT_REC_WORDS "/tmp/zyperos-port-rec-words.dtov"
+/* And its second ones (record_words_half) */
+#define PORT_REC_HALF  "/tmp/zyperos-port-rec-half.dtov"
+/* ...and that an app is not in the video */
+#define PORT_REC_HIDDEN "/tmp/zyperos-port-rec-hidden.dtov"
 /* And "Shader / CRT", Next Shader's pop-up (DESIGN.md 11.61), one for each
  * shader your PICO-8 is offered (src/p8fx.h's p8fx_shaders) in each theme,
  * rendered when the hotkey has a key: the SHADERS name, then "light" or

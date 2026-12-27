@@ -12,6 +12,7 @@
  * clamshell, measured from published photos until a unit is measured. */
 #include "profile.h"
 #include "pwron_chips.h"
+#include "try_rec.h"
 #include "rg35xxsp_input.h"
 #include "rg35xxsp_gpio.h"
 
@@ -94,6 +95,9 @@ const device_profile device_profile_rg35xxsp = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_rg35xxsp,
 	.speaker_mono = true,   /* one speaker */
+	/* Its device file cuts nothing for a TV yet, and it has no headphone
+	 * jack to read (src/device/rg35xxsp.c) */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.fn_switch = false,     /* no side switch */
 	/* Two card slots on the SP; the second (TF2) is not read yet */
 	.card_slots = 1,
@@ -128,4 +132,5 @@ const device_profile device_profile_rg35xxsp = {
 	.thermal_zones = rg35xxsp_zones,
 	/* None until a real SP's cutoff is measured: the level's rule alone */
 	.batt_empty_mv = 0,
+	.rec_systems = try_rec,
 };

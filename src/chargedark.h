@@ -24,7 +24,8 @@
  *
  * The shelf only, where a device is left to charge; MP4's lock already has
  * its own dark, and every other screen still powers down at Auto Off off the
- * cable as before. Music playing holds this clock as it holds Auto Off's.
+ * cable as before. Music playing holds this clock as it holds Auto Off's, and
+ * so does somebody who watches a share (src/shareidle.h ends one left alone).
  * Auto Off at never is never dark.
  *
  * The countdown is idle_check's arithmetic, so a gap in the calls (a game in

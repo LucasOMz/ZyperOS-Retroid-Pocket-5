@@ -16,6 +16,7 @@
  * (rgb20s_model.c), and tools/devices-check.c holds the rest to the
  * R36S's. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "rgb20s_buttons.h"
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
@@ -62,6 +63,8 @@ const device_profile device_profile_rgb20s = {
 	.coreopts = dev_coreopts_r36s,
 	/* One speaker, its slots between the sticks */
 	.speaker_mono = true,
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	/* A motor on PWM0, the joypad's force feedback once its board's
 	 * overlay gives it the line (rgb20s_gpio.h). Tried in a game on a
@@ -102,4 +105,5 @@ const device_profile device_profile_rgb20s = {
 	/* The port's 5 V: the fixed one its board's overlay gives the OTG
 	 * controller as vbus-supply, with no switch (board-rgb20s.dts) */
 	.usb_5v = "vbus_otg",
+	.rec_systems = try_rec,
 };

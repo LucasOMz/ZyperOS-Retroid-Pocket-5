@@ -64,11 +64,13 @@
 #include "../src/syncrule.h"
 #include "../src/i18n.h"
 
+#include <arpa/inet.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -224,13 +226,13 @@ static void check_up_to_date(void)
 	syncstat_check(&st, two, 2, true, t);
 	CHECK(!st.up && st.last_done == t && !strcmp(st.away, "Den PC") && st.away_seen == t - 3 * 3600,
 	      "one not reached: not up to date, synced with the Brick now, Den PC kept by name");
-	syncstat_value(&st, SR_RUN, t, 60, v, sizeof v);
+	CHECK(!syncstat_value(&st, SR_RUN, t, 60, v, sizeof v), "no name in the words yet, and it says so");
 	CHECK(!strcmp(v, "Synced just now"), "the engine on a minute: Den PC not named yet (it may come), got %s", v);
-	syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v), "Den PC is in the words, and it says so");
 	snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Den PC");
 	CHECK(!strcmp(v, want) && !strcmp(v, "Den PC: not seen"),
 	      "the engine on SYNCSTAT_AWAY_S: \"%s\", got \"%s\"", want, v);
-	syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(!syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v), "a wait names nobody");
 	CHECK(!strcmp(v, "Battery low"), "a wait says the wait, got %s", v);
 	/* Away just under the line: not named; just over: named */
 	two[0].seen = t - SYNCSTAT_AWAY_S + 1;
@@ -557,6 +559,33 @@ static void check_groups(void)
 	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4100, NULL, 0, NULL, NULL, &r);
 	CHECK(!db_has(lb, "coreopt.GB.mgba_gb_model") && r.changed[SG_GAMEOPTS] == 0,
 	      "the Brick, another model, never had it");
+	/* The rows of a moved game that is being looked for (src/gamern_ask.h)
+	 * are not told as taken away, nor written again under its old name */
+	db_aside(la, "a move", "cheats.NDS.Moss Knight.nds");
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4200, NULL, 0, NULL, NULL, &r);
+	CHECK(file_has(p1, "set\tgameopts\tL\tcheats.NDS.Moss Knight.nds\t1000\t1\t0,2"), "a cheat's row set aside is still on");
+	CHECK(!db_has(la, "cheats.NDS.Moss Knight.nds"), "and no new game of that name gets it");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4300, NULL, 0, NULL, NULL, &r);
+	CHECK(db_has(lb, "cheats.NDS.Moss Knight.nds"), "and on the Brick too");
+	db_set_str(lb, "cheats.NDS.Moss Knight.nds", "1");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4400, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4500, NULL, 0, NULL, NULL, &r);
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "1"), "the Brick's newer word is taken, got %s", v);
+	CHECK(db_aside_back(la, "a move", "cheats.NDS.Moss Knight.nds", "cheats.NDS.Moss.nds"), "the game is found");
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "1"), "and the newer word stays, got %s", v);
+	/* A row that a rename left under the old name (DB_LEFT_ROW) is that
+	 * rename's until another handheld chooses something else there */
+	db_set_str(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds", "1");
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4600, NULL, 0, NULL, NULL, &r);
+	CHECK(db_has(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds"), "nothing new from the others, and the mark stays");
+	db_set_str(lb, "cheats.NDS.Moss Knight.nds", "2");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4700, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4800, NULL, 0, NULL, NULL, &r);
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "2"), "the Brick's newer cheats are taken, got %s", v);
+	CHECK(!db_has(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds"), "and they are the Brick's: the rename's mark is gone");
 
 	/* Accounts and networks, their own folder, with their group on on both */
 	{
@@ -621,28 +650,52 @@ static void check_folders(void)
 		CHECK(strstr(json, "\"type\":\"staggered\"") && strstr(json, "\"maxAge\":\"2592000\"") &&
 		      strstr(json, "\"ignorePerms\":true") && strstr(json, "\"modTimeWindowS\":2") &&
 		      strstr(json, "{\"deviceID\":\"P56IOI7"), "Staggered for 30 days, exFAT's rules, shared: %s", json);
-		CHECK(syncfolders_ignores_json(&f[0], json, sizeof json) && strstr(json, "\"/library.db\"") &&
+		CHECK(syncfolders_ignores_json(&f[0], NULL, json, sizeof json) && strstr(json, "\"/library.db\"") &&
 		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
 		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\""), "the states' ignores: %s", json);
-		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, json, sizeof json) &&
+		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, NULL, json, sizeof json) &&
 		      strstr(json, "\".files-part-*\""), "the cheats' ignores: %s", json);
 		/* A kept name (src/leftover.h) stays on its own card: a delete sent
 		 * back for it would be the delete of one of two names on one data */
-		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, json, sizeof json) &&
+		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-saves-x", "S", "/x", SG_SAVES }, NULL, json, sizeof json) &&
 		      strstr(json, "\".*.zyperos-kept*\""), "the saves' ignores: %s", json);
+	}
+	/* The PSP's shader caches: this handheld's own, never sent. A card that
+	 * synced before the line was there gets it, its owner's lines kept */
+	{
+#define SAVES_LINES "\"*.zyperos-new\",\"*.srm.unread*\",\"*.srm.tmp\",\"*.rtc.tmp\",\".*.zyperos-kept*\",\".files-part-*\""
+		static const char SAVES_TEXT[] = "*.zyperos-new\n*.srm.unread*\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n";
+		sync_folder p = { "zyperos-saves-psp", "PSP", "/x", SG_SAVES }, s = { "zyperos-saves-snes", "SNES", "/y", SG_SAVES };
+		char text[400];
+
+		CHECK(syncfolders_ignores_json(&p, NULL, json, sizeof json) &&
+		      !strcmp(json, "{\"ignore\":[\"/SYSTEM/CACHE\"," SAVES_LINES "]}"), "the PSP's ignores: %s", json);
+		CHECK(syncfolders_ignores_json(&s, NULL, json, sizeof json) &&
+		      !strcmp(json, "{\"ignore\":[" SAVES_LINES "]}"), "another system's: %s", json);
+		snprintf(text, sizeof text, "/SYSTEM/CACHE\r\n%s", SAVES_TEXT);
+		CHECK(syncfolders_ignored(&p, text) && syncfolders_ignored(&s, SAVES_TEXT) && !syncfolders_ignored(&p, SAVES_TEXT),
+		      "a card from before lacks the PSP's line alone");
+		snprintf(text, sizeof text, "/SYSTEM/CACHE2\n%s", SAVES_TEXT);
+		CHECK(!syncfolders_ignored(&p, text), "a longer line is another one");
+		CHECK(syncfolders_ignores_json(&p, "*.zyperos-new\n// \"mine\"\n\n*.srm.tmp \r\nSAVEDATA/OLD\n", json, sizeof json) &&
+		      !strcmp(json, "{\"ignore\":[\"/SYSTEM/CACHE\"," SAVES_LINES ",\"// \\\"mine\\\"\",\"SAVEDATA/OLD\"]}"),
+		      "its owner's own lines kept, none twice: %s", json);
+		syncfolders_ignores_json(&p, NULL, json, sizeof json);
+		CHECK(!syncfolders_ignores_json(&p, "a line of its owner's", json, strlen(json) + 5), "no room: none sent, not a part");
+#undef SAVES_LINES
 	}
 	{
 		sync_folder q = { "zyperos-saves-x", "Saves \"A\"\\B", "/x", SG_SAVES };
 
-		CHECK(syncfolders_ignores_json(&q, json, sizeof json) &&
+		CHECK(syncfolders_ignores_json(&q, NULL, json, sizeof json) &&
 		      !strcmp(json, "{\"ignore\":[\"" SYNCFOLDERS_IGNORE_TMP "\",\"*.srm.unread*\",\"*.srm.tmp\",\"*.rtc.tmp\",\".*.zyperos-kept*\",\".files-part-*\"]}"),
 		      "a system's saves leave out what Diatom keeps beside one: %s", json);
-		CHECK(syncfolders_ignored(SG_SAVES, "*.srm.unread*\n// mine\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n" SYNCFOLDERS_IGNORE_TMP "\n") &&
-		      syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\r\n.*.zyperos-kept*\r\n.files-part-*\r\n*.rtc.tmp\r\n*.srm.tmp\r\n*.srm.unread*"),
+		CHECK(syncfolders_ignored(&q, "*.srm.unread*\n// mine\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n" SYNCFOLDERS_IGNORE_TMP "\n") &&
+		      syncfolders_ignored(&q, SYNCFOLDERS_IGNORE_TMP "\r\n.*.zyperos-kept*\r\n.files-part-*\r\n*.rtc.tmp\r\n*.srm.tmp\r\n*.srm.unread*"),
 		      "all its lines there, in any order, others beside them");
-		CHECK(!syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n") &&
-		      !syncfolders_ignored(SG_SAVES, SYNCFOLDERS_IGNORE_TMP "\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n// *.srm.unread*\n*.srm.unread*x\n") &&
-		      !syncfolders_ignored(SG_SAVES, "") && !syncfolders_ignored(SG_SAVES, NULL),
+		CHECK(!syncfolders_ignored(&q, SYNCFOLDERS_IGNORE_TMP "\n") &&
+		      !syncfolders_ignored(&q, SYNCFOLDERS_IGNORE_TMP "\n*.srm.tmp\n*.rtc.tmp\n.*.zyperos-kept*\n.files-part-*\n// *.srm.unread*\n*.srm.unread*x\n") &&
+		      !syncfolders_ignored(&q, "") && !syncfolders_ignored(&q, NULL),
 		      "one missing, or only in a remark or a longer line");
 		CHECK(syncfolders_json(&q, "S", NULL, 0, json, sizeof json) && strstr(json, "Saves \\\"A\\\"\\\\B"),
 		      "a quote and a backslash escaped: %s", json);
@@ -687,7 +740,7 @@ static void check_bios(void)
 	CHECK(syncfolders_json(&f[0], "S", NULL, 0, json, sizeof json) && strstr(json, "\"ignoreDelete\":true") &&
 	      strstr(json, "\"fsWatcherEnabled\":false") && strstr(json, "\"rescanIntervalS\":0") &&
 	      strstr(json, "\"type\":\"staggered\""), "rule 4, and Sync's own scans: %s", json);
-	CHECK(!syncfolders_ignores_json(&f[0], json, sizeof json), "its ignore lines are Sync's own, not the common ones");
+	CHECK(!syncfolders_ignores_json(&f[0], NULL, json, sizeof json), "its ignore lines are Sync's own, not the common ones");
 	n = syncfolders_plan(&c, (1u << SG_SAVES), NULL, 0, NULL, 0, f);
 	CHECK(n == 0, "no Bios folder with the group off");
 	syncfolders_json(&(sync_folder){ "zyperos-states", "S", "/x", SG_STATES }, "S", NULL, 0, json, sizeof json);
@@ -1127,6 +1180,26 @@ static void check_who_played(void)
 
 /* ---- who is trusted, the datagrams, the REST paths ----------------------- */
 
+static bool stop_now(void) { return true; }
+
+/* A wait given up (stapi_do_until): the request that Syncthing has is done,
+ * the one that never reached it is not */
+static void until_check(void)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET };
+	socklen_t n = sizeof a;
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	stapi s = { 0 };
+
+	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	CHECK(fd >= 0 && !bind(fd, (struct sockaddr *)&a, sizeof a) && !listen(fd, 1) &&
+	      !getsockname(fd, (struct sockaddr *)&a, &n), "a port that takes a request and does not answer");
+	s.port = ntohs(a.sin_port);
+	CHECK(stapi_do_until(&s, "POST", "/rest/db/scan?folder=x", stop_now), "sent, its answer given up: done");
+	close(fd);
+	CHECK(!stapi_do_until(&s, "POST", "/rest/db/scan?folder=x", stop_now), "nobody there to take it: not done");
+}
+
 static void check_security(void)
 {
 	const char *a = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD";
@@ -1172,6 +1245,7 @@ static void check_security(void)
 		int st;
 
 		CHECK(!stapi_req(&s, "GET", "/rest/x y", NULL, &st) && st == -1, "stapi_req refuses it before any connection");
+		until_check();
 	}
 }
 

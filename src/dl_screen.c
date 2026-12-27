@@ -23,6 +23,8 @@
 #include "musicdl.h"
 #include "net.h"
 #include "panel.h"         /* step_sound */
+#include "posename.h"
+#include "private.h"
 #include "cardgen.h"
 #include "card2io.h"
 #include "card2lib.h"
@@ -197,6 +199,8 @@ typedef struct {
 	char why[160];
 	int pending;             /* a download to start once counted: -2 none */
 	bool c2_in;              /* the count has the second card's games (card2_shelf_dl_in) */
+	bool c2_follow;          /* opened with no games, that card on its way: its games join from here */
+	unsigned c2_joins;       /* card2_shelf_joins the count is of */
 	/* a system's games */
 	dl_game *games;
 	int ngames;
@@ -889,6 +893,13 @@ static void sub_of(dl_view *v, int only, char *out, size_t n, ui_glyph *mark)
 		snprintf(out, n, "%s", T(S_DOWNLOADS_COUNTING));
 		return;
 	}
+	if (no_games(v) && card2_shelf_coming() != CARD2_COMING_NONE) {
+		/* Nobody knows yet: the second card may bring them */
+		*mark = UI_GLYPH_CARD;
+		snprintf(out, n, "%s", T(card2_shelf_coming() == CARD2_COMING_CHECKING ? S_STORAGE_CARD2_CHECKING
+		                                                                      : S_STORAGE_CARD2_READING));
+		return;
+	}
 	if (no_games(v)) {
 		*mark = UI_GLYPH_SHELF;
 		snprintf(out, n, "%s", T(S_EMPTYHOME_NO_GAMES_YET));
@@ -982,7 +993,7 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 		rows[0] = (dl_row){ UI_GLYPH_COUNT, T(S_RADL_KEY_DOWNLOAD), "", true };
 		for (k = 0; k < DLK_KINDS; k++) rows[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), "", true };
 		rows_draw(v, f, rows, 1 + DLK_KINDS, 0, pf.body_y, -1, now);
-		ds_page_line(a->r, &pf, &it, 1);
+		if (card2_shelf_coming() == CARD2_COMING_NONE) ds_page_line(a->r, &pf, &it, 1);
 		foot(v, &pf, K, W, 2);
 		return;
 	}
@@ -2739,11 +2750,16 @@ static int set_build(void *ctx, menu_row *rows, int max, const char **heading)
 	*heading = T(S_HOME_SETTINGS);
 	if (g_fx_user) {
 		/* a shot's key, linked */
-		snprintf(s->sg, sizeof s->sg, "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b");
+		snprintf(s->sg, sizeof s->sg, "%s", private_name(pose_name("\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b")));
 	} else {
 		if (!sgdb_have_key()) snprintf(s->sg, sizeof s->sg, "%s", T(S_SYSMENU_SC_LINK));
 		else if (sgdb_key_state() == SGDB_REFUSED) snprintf(s->sg, sizeof s->sg, "%s", T(S_SCRAPER_KEY_REFUSED));
-		else sgdb_key_masked(s->sg, sizeof s->sg);
+		else {
+			char tail[sizeof s->sg];
+
+			sgdb_key_masked(tail, sizeof tail);
+			snprintf(s->sg, sizeof s->sg, "%s", private_name(tail));   /* the key's end */
+		}
 	}
 	for (k = 0; c && k < DLK_KINDS; k++) {
 		dl_sum sm;
@@ -3746,6 +3762,7 @@ static void dl_page(app *a, const char *only)
 	v->c = dl_count_shown(v->only);
 	v->gen = dl_count_gen();
 	v->c2_in = card2_shelf_dl_in();
+	v->c2_joins = card2_shelf_joins();
 	dl_count_again(a, v->only);
 	musicdl_count_again();
 	push(v, V_HUB);
@@ -3799,8 +3816,18 @@ static void dl_page(app *a, const char *only)
 		}
 		/* The second card in or out while the page is open (cardslot's
 		 * state, followed here as the shelf follows it): counted again, so
-		 * its games' numbers and rows go with it and come back with it */
-		if (card2_moved(v)) {
+		 * its games' numbers and rows go with it and come back with it.
+		 * With no games yet, what the page says is what the card does: its
+		 * listing is joined from here too, not only from the shelf */
+		if (no_games(v) && card2_shelf_coming() != CARD2_COMING_NONE) v->c2_follow = true;
+		if (v->c2_follow && !dl_live()) {
+			card2_coming was = card2_shelf_coming();
+
+			card2_shelf_step_quiet(a);
+			if (card2_shelf_coming() != was) dirty = true;
+		}
+		if (card2_moved(v) || card2_shelf_joins() != v->c2_joins) {
+			v->c2_joins = card2_shelf_joins();
 			dl_count_again(a, v->only);
 			if (f->v == V_GAMES) sysgames_reload(v, f);
 			dirty = true;
@@ -4176,7 +4203,7 @@ void downloads_shot(app *a)
 	g_fx_mus_todo = st == 2 || st == 26 ? 0 : 12;
 	if (st == 43) g_fx_art = g_fx_ra = g_fx_cht = 0;
 	g_fx_pct = st == 1 || st == 42 ? 41 : -1;
-	g_fx_user = st == 27 ? NULL : "tarik";
+	g_fx_user = st == 27 ? NULL : pose_name("tarik");
 	memset(&v, 0, sizeof v);
 	v.a = a;
 	v.fixture = true;
