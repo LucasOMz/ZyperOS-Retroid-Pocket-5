@@ -11,6 +11,7 @@
 #include "pixel2_gpio.h"
 #include "pixel2_levels.h"   /* PX2_BATT_EMPTY_MV */
 #include "../sidelights.h"   /* LIGHTS_ALL */
+#include "rk3326_rate.h"
 
 static const dev_button pixel2_buttons[] = {
 	{ IN_UP,     "UP",     DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
@@ -54,6 +55,15 @@ static const char *const pixel2_rec[] = {
 	"COLECO", "MSX2", "GW", "PKMINI", "ARCADE", "TIC80", "PICO8", NULL
 };
 
+/* tools/zyvideo-bench.c on 1.1.3-quick.8, 5 Mbit/s in four slices beside sound
+ * and 6 Mbit/s of packets, ten minutes: 95 units in 100 inside 11.1 ms, none
+ * refused, 49.6 degrees at most. In one slice it is 13.9 ms, and 1280x720 at 30
+ * is 26.3 ms, so neither has a line, nor has HEVC (27.5 ms at this size) */
+static const dev_video pixel2_video[] = {
+	{ "h264", 640, 480, 60, .low_delay = true },
+	{ 0 },
+};
+
 const device_profile device_profile_pixel2 = {
 	.id = "pixel2",
 	.name = "GKD Pixel 2",
@@ -84,6 +94,7 @@ const device_profile device_profile_pixel2 = {
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_pixel2,
+	.rate30 = RK3326_RATE30,
 	.speaker_mono = true,
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.rumble = true,   /* PWM0, the joypad's force feedback (diatom/port/rumble_evdev.c) */
@@ -91,11 +102,14 @@ const device_profile device_profile_pixel2 = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = true,
+	/* A pad plugged in gets power and is read (src/outpad.h) */
+	.usb_port = { .pads = true },
 	.card_slots = 1,          /* one card slot */
 	.screen_colors = true,
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
+	.video = pixel2_video,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = pixel2_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

@@ -12,10 +12,12 @@ import { en } from "./i18n.js";
 import { parseLinks } from "./pr-links.js";
 import { RELEASE_IMAGES } from "./gen/devices.js";
 
-async function verify(req, env, body) {
-  if (!env.GITHUB_WEBHOOK_SECRET) return false;
+// A delivery's signature, against the webhook's secret: this repository's
+// here, the catalog's in src/apps-hook.js
+export async function signed(req, secret, body) {
+  if (!secret) return false;
   const sig = req.headers.get("X-Hub-Signature-256") || "";
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.GITHUB_WEBHOOK_SECRET || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const want = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, "0")).join("");
   if (sig.length !== want.length) return false;
   let d = 0;
@@ -419,7 +421,7 @@ export const markChanged = (env, alarms, t = now()) => env.DB.prepare(`INSERT IN
 
 export async function webhook(req, env, ctx) {
   const body = await req.text();
-  if (!(await verify(req, env, body))) return json({ error: "bad signature" }, 401);
+  if (!(await signed(req, env.GITHUB_WEBHOOK_SECRET, body))) return json({ error: "bad signature" }, 401);
   const id = req.headers.get("X-GitHub-Delivery") || "";
   const ev = req.headers.get("X-GitHub-Event"), seen = env.DB.prepare("INSERT OR IGNORE INTO webhook_deliveries (id, received_at) VALUES (?, ?)").bind(id, now());
   // A release's number is kept with its work, in one transaction (src/release.js),

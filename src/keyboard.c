@@ -1441,14 +1441,13 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 		}
 draw:
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
-		if (closing && !pose.moving) goto out;
-		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the keyboard's title, the key under the focus
 		 * (ten a row) as its row, and what is typed so far, a secret's as
 		 * stars: `state` is printed and kept; after the page under it is
-		 * drawn, which says its own (src/music_screen.c), and not as it leaves */
-		if (!closing) {
+		 * drawn, which says its own (src/music_screen.c), and until the
+		 * keyboard is gone: a press before that only cuts its leave */
+		{
 			char said[sizeof k.buf];
 
 			snprintf(said, sizeof said, "%s", k.secret.on ? "" : k.buf);
@@ -1461,6 +1460,8 @@ draw:
 			desk_note_focus(title, k.row * KB_COLS + k.col, said);
 		}
 #endif
+		if (closing && !pose.moving) goto out;
+		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);
@@ -1624,8 +1625,6 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 		}
 draw:
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
-		if (closing && !pose.moving) goto out;
-		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the pad's title, and the key under the
 		 * focus as its row, a digit or delete's and done's word; after the
@@ -1637,6 +1636,8 @@ draw:
 			                key[0] ? key : act == KB_ACT_DELETE ? "Delete" : kb_action_label(act, 0));
 		}
 #endif
+		if (closing && !pose.moving) goto out;
+		kb_draw_pose(r, &k, title, plat_now_ms(), pose);
 		plat_draw_osd(r);
 		plat_present();
 		ui_frame_rest(8);

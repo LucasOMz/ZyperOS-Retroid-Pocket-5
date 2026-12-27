@@ -42,6 +42,8 @@ LIME_INK = (71, 107, 0)       # the Z on a light ground: DESIGN.md's accent-ink
                               # in Beard, 4.9:1 there, where lime is 1.03:1
 
 TILT = 10.0                   # degrees, clockwise, the way he cocked his head
+WRONG_TILT = -8.0             # the other way, less, with his tongue in: at a
+                              # wrong PIN, and beside a thing he does not take
 BROW_LIFT = 8.0               # the brow on the high side rises this much
 TONGUE_Y0 = 54.0              # where the tongue leaves the mouth; it retracts
                               # toward this line in the shutdown animation
@@ -247,6 +249,9 @@ def c_header():
          " * ear, a pink and a brow, each other one their mirror, and the tongue as",
          " * offsets from where it hangs. */",
          "#define ZYPER_TILT_DEG %.1ff" % TILT,
+         "/* The other way, with his tongue in: at a wrong PIN on the File Transfer",
+         " * page, and beside a thing he does not take */",
+         "#define ZYPER_WRONG_TILT_DEG (%.1ff)" % WRONG_TILT,
          "#define ZYPER_H %.1ff" % ZH,
          "#define ZYPER_W %.1ff" % ZW,
          "#define ZYPER_CX %.3ff" % ZCX,

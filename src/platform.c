@@ -55,25 +55,14 @@
  * so a DMG cartridge comes out colorized and framed in a border, on a shelf
  * that says Game Boy. Pinning the model globally would force GBC titles into
  * DMG mode too, and a 0xC0 cartridge would refuse to boot. */
-#define COREOPT_MAX 96
+/* Every system's rows and the defaults, all in one set */
+#define COREOPT_MAX CORE_OPTIONS_MAX
 static coreopt coreopts[COREOPT_MAX];
 static int  ncoreopts = -1;   /* -1 = not read yet */
 
 void plat_coreopts_invalidate(void)
 {
 	ncoreopts = -1;
-}
-
-/* A row of the player's. Refused whole, not stored short: half a key=value
- * pair is still a valid-looking one, and it would be sent to a core as
- * though someone meant it. */
-static bool coreopt_row(const char *key, const char *value, void *ctx)
-{
-	(void)ctx;
-	if (ncoreopts >= COREOPT_MAX) return false;
-	if (!coreopt_add(coreopts, &ncoreopts, COREOPT_MAX, key, value) && strchr(key + strlen("coreopt."), '.'))
-		fprintf(stderr, "coreopts: entry too long, ignoring: %.40s\n", key);
-	return true;
 }
 
 /* Keys are "coreopt.<tag>.<option>", with an empty tag for a global - so
@@ -87,7 +76,7 @@ static void coreopts_load(void)
 	const device_profile *p = plat_profile();
 
 	ncoreopts = 0;
-	db_each_prefix(db_lib(), "coreopt.", coreopt_row, NULL);
+	coreopts_read(db_lib(), coreopts, &ncoreopts, COREOPT_MAX);
 	coreopt_defaults(coreopts, &ncoreopts, COREOPT_MAX, p->coreopts);
 }
 
@@ -511,6 +500,13 @@ void plat_key(in_state *st, in_button b, bool down)
 	ie_button(engine(), &s, b, down);
 }
 
+void plat_in_out(in_state *st, in_button b, bool down)
+{
+	const ie_sink s = sink_of(st);
+
+	ie_outside(engine(), &s, b, down);
+}
+
 bool plat_in_key(in_state *st, int code, int value)
 {
 	const ie_sink s = sink_of(st);
@@ -779,11 +775,15 @@ unsigned in_glide_ms(const in_state *st, unsigned ms)
 static bool run_power_pressed;
 
 bool plat_run_power_pressed(void) { return run_power_pressed; }
+static void (*g_on_power_asked)(void);
+
+void plat_on_power_asked(void (*fn)(void)) { g_on_power_asked = fn; }
 void plat_note_power_pressed(void) { plat_set_power_pressed(true); }
 void plat_set_power_pressed(bool on)
 {
 	run_power_pressed = on;
 	plat_ending(on);
+	if (on && g_on_power_asked) g_on_power_asked();
 }
 
 void plat_ending(bool on)
@@ -910,6 +910,18 @@ long plat_spawn_detached_pid(char *const argv[], const char *const envkv[],
 
 	if (!env) return -1;
 	pid = spawn_detached(argv, env, workdir);
+	free(env);
+	return pid;
+}
+
+long plat_spawn_own(char *const argv[], const char *const envkv[],
+                    const char *workdir)
+{
+	char **env = child_environ(envkv);
+	long pid;
+
+	if (!env) return -1;
+	pid = spawn_own(argv, env, workdir);
 	free(env);
 	return pid;
 }

@@ -13,6 +13,7 @@
  * file a resident the launcher started again is written to
  * (plat_resident_note_pid). No SDL window: SDL_GetTicks only. */
 #include <limits.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,7 +65,14 @@ const device_profile *plat_profile(void) { return &worn; }
 void device_display_take(void) {}
 unsigned device_game_wait(unsigned ms) { return ms; }
 void device_levels_forget(void) {}
-bool device_power_pressed(void) { return false; }
+static bool power_now;        /* POWER, pressed once */
+bool device_power_pressed(void)
+{
+	bool was = power_now;
+
+	power_now = false;
+	return was;
+}
 /* POWER's hold (src/powerhold.h): none under way, and no click with music */
 int plat_power_hold(void) { return -1; }
 bool plat_power_clicked(void) { return false; }
@@ -120,15 +128,31 @@ int  side_lights_level_line(char *out, size_t cap, bool volume, int val, int max
 	return 0;
 }
 
+/* The clock, and one a check turns itself, so no row counts on how fast this
+ * computer is (the way out below) */
+static bool own_clock;
+static unsigned own_ms;
+
 unsigned plat_now_ms(void)
 {
 	struct timespec t;
 
+	if (own_clock) return own_ms;
 	clock_gettime(CLOCK_MONOTONIC, &t);
 	return (unsigned)(t.tv_sec * 1000 + t.tv_nsec / 1000000);
 }
 
 /* What the on_stick callback heard: R2's turns, not the answers */
+static int refused_calls;
+static char refused_said[64];
+
+static void heard_refused(int what, const char *p)
+{
+	if (what != PLAT_QUICK_RESUME_REFUSED) return;
+	refused_calls++;
+	snprintf(refused_said, sizeof refused_said, "%s", p);
+}
+
 static int stick_calls;
 static bool stick_last;
 
@@ -179,7 +203,7 @@ static const char *const ANSWERS[] = {
 	 * the d-pad back in the game, whose first frame came (SHOWN), before
 	 * MENU pauses it again */
 	"STICK\ton=1\n",
-	"SHOWN\nSTICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nPAUSED\n",
+	"SHOWN\nSTICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nRUNNING\nPAUSED\n",
 	/* SETSTICK again, its answer taken by a paused reader on its way to the
 	 * line it waits for, said after it; then RESUME and R2's turn */
 	"STICK\ton=0\nNOPE\tthere\n",
@@ -278,6 +302,117 @@ static void fake_game(int listener)
 			used -= len;
 		}
 	}
+}
+
+/* POWER in a game: STOP, and what Diatom does before its EXIT. `writes`: it
+ * says that it is writing to the card (WRITING on=1), and that it is done once
+ * the check says so; `ends`: then its EXIT, or it hangs. Each line is said to
+ * the check too (way_said), after it is on the socket: the check turns the
+ * clock only from there on. */
+static int way_said[2] = { -1, -1 }, way_go[2] = { -1, -1 };
+
+static void fake_way_out(int listener, bool writes, bool ends)
+{
+	char buf[256], x;
+	int c = accept(listener, NULL, NULL);
+	size_t used = 0;
+
+	if (c < 0) _exit(1);
+	if (write(c, "READY\tproto=14\tstate=idle\n", 26) != 26) _exit(1);
+	for (;;) {
+		ssize_t n = read(c, buf + used, sizeof buf - used - 1);
+
+		if (n <= 0) _exit(0);
+		buf[used += (size_t)n] = '\0';
+		if (strstr(buf, "STOP\n")) break;
+	}
+	if (writes && write(c, "WRITING\ton=1\n", 13) != 13) _exit(1);
+	if (write(way_said[1], "w", 1) != 1) _exit(1);
+	if (writes) {
+		if (read(way_go[0], &x, 1) != 1) _exit(0);
+		if (write(c, "WRITING\ton=0\n", 13) != 13) _exit(1);
+		if (ends && write(c, "EXIT\treason=user\n", 17) != 17) _exit(1);
+		if (write(way_said[1], "d", 1) != 1) _exit(1);
+	}
+	while (read(c, buf, sizeof buf) > 0) {}
+	_exit(0);
+}
+
+/* The wait loop's own pass: a second goes by at each, once the line said
+ * before it has been read. `way_writes_s`: how long the writing takes */
+static int way_writes_s, way_passes;
+static char way_at;           /* 0 STOP is on its way, 'w' writing, 'g' told to end, 'd' done */
+static bool way_press;        /* POWER is not pressed yet */
+static bool way_fresh;        /* said since the last pass: read at the next */
+
+static void way_tick(void)
+{
+	struct pollfd p = { way_said[0], POLLIN, 0 };
+	char x;
+
+	/* Pressed in the game: a press from before the wait is stale to it */
+	if (way_press) {
+		way_press = false;
+		power_now = true;
+	}
+	if (way_fresh) {
+		way_fresh = false;
+		return;
+	}
+	if ((way_at == 0 || way_at == 'g') && poll(&p, 1, 0) > 0 && read(way_said[0], &x, 1) == 1) {
+		way_at = x;
+		way_passes = 0;
+		way_fresh = true;
+		return;
+	}
+	if (way_at == 0 || way_at == 'g') return;
+	own_ms += 1000;
+	way_passes++;
+	if (way_at == 'w' && way_writes_s && way_passes == way_writes_s) {
+		way_at = 'g';
+		if (write(way_go[1], "g", 1) != 1) _exit(1);
+	}
+}
+
+/* A game that POWER ends: what the wait loop says of it */
+static int way_out(bool writes, bool ends, int writes_s)
+{
+	char path[64];
+	struct sockaddr_un a;
+	int listener, r;
+	pid_t pid;
+
+	snprintf(path, sizeof path, "/tmp/zyperos-resident-check-way-%d.sock", (int)getpid());
+	unlink(path);
+	listener = socket(AF_UNIX, SOCK_STREAM, 0);
+	memset(&a, 0, sizeof a);
+	a.sun_family = AF_UNIX;
+	snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
+	if (listener < 0 || bind(listener, (struct sockaddr *)&a, sizeof a) != 0 || listen(listener, 1) != 0 ||
+	    pipe(way_said) != 0 || pipe(way_go) != 0) {
+		printf("FAIL: no socket at %s\n", path);
+		exit(1);
+	}
+	if ((pid = fork()) == 0) fake_way_out(listener, writes, ends);
+	close(listener);
+	setenv("ZYPEROS_DIATOM_SOCKET", path, 1);
+	way_at = 0;
+	way_passes = 0;
+	way_fresh = false;
+	way_writes_s = writes_s;
+	own_ms = plat_now_ms();
+	CHECK(plat_resident_line("RESUME"), "a game runs");
+	own_clock = true;
+	plat_resident_on_tick(way_tick);
+	way_press = true;
+	r = plat_resident_wait();
+	plat_resident_on_tick(NULL);
+	own_clock = false;
+	kill(pid, SIGKILL);
+	waitpid(pid, NULL, 0);
+	unlink(path);
+	close(way_said[0]); close(way_said[1]); close(way_go[0]); close(way_go[1]);
+	return r;
 }
 
 /* A Diatom asked for its options: a list longer than a line goes on in
@@ -770,8 +905,7 @@ int main(int argc, char **argv)
 	CHECK(stick_calls == 1 && !stick_last,
 	      "the answer reached no callback (no pop-up); R2's turn back did");
 	CHECK(!plat_resident_shown(), "a SHOWN from before the pause says nothing of the panel after it");
-	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game Two.auto.state"),
-	      "a REFUSED in the game is kept by the wait loop too, never taken as a line");
+	plat_resident_on_quick(heard_refused);
 	CHECK(plat_resident_set_stick("toggle"), "SETSTICK again");
 	/* Its answer before the line waited for, so the reader has read past it
 	 * when it returns: a wait of 200 ms for a line never sent left it
@@ -782,6 +916,11 @@ int main(int argc, char **argv)
 	CHECK(plat_resident_line("RESUME"), "RESUME");
 	CHECK(plat_resident_wait() == RES_PAUSED, "paused again");
 	CHECK(stick_calls == 2 && stick_last, "and still R2's turn alone is heard");
+	CHECK(refused_calls == 1 && !strcmp(refused_said, "/tmp/Game Two.auto.state"),
+	      "a REFUSED in the game is said over it, once");
+	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game Two.auto.state"),
+	      "and kept by the wait loop too, never taken as a line");
+	plat_resident_on_quick(NULL);
 	plat_resident_on_stick(NULL);
 
 	printf("a game whose emulator crashed on the way out:\n");
@@ -870,6 +1009,26 @@ int main(int argc, char **argv)
 	waitpid(pid, NULL, 0);
 	unlink(path);
 
+	/* POWER in a game, and a card that is slow to take its state: a state
+	 * of 18 MB can take a slow card 10 s, and Diatom is not ended while it
+	 * says that it writes. One that hangs is, 5 s after STOP, or after the
+	 * last it wrote */
+	printf("POWER in a game, on a card that is slow to take its state:\n");
+	{
+		int r = way_out(true, true, 12);
+
+		CHECK(r == RES_EXIT && way_at == 'g',
+		      "Diatom writes for 12 s and is let finish: its EXIT ends the game");
+		r = way_out(false, false, 0);
+		CHECK(r == RES_DEAD && way_passes >= 5 && way_passes <= 6, "one that hangs and says nothing is ended after 5 s, as ever");
+		r = way_out(true, false, 12);
+		CHECK(r == RES_DEAD && way_at == 'd' && way_passes >= 5 && way_passes <= 6,
+		      "one that hangs once it has written is ended 5 s after that");
+		r = way_out(true, true, 0);
+		CHECK(r == RES_DEAD && way_at == 'w' && way_passes >= 30 && way_passes <= 31,
+		      "and one that says it writes and never ends is ended after 30 s");
+	}
+
 	/* A core that would not load: Diatom's ERROR before RUNNING says why, and
 	 * the launcher keeps it for the shelf (src/startfail.h) instead of falling
 	 * back to a second Diatom that fails the same way */
@@ -901,7 +1060,8 @@ int main(int argc, char **argv)
 		r = refused_by("ERROR\tcode=core_missing\tmsg=no core given\n", &e, &got, 0);
 		CHECK(r == RES_DEAD && !got, "another refusal is the log's: nothing to take");
 		r = refused_by("ERROR\tcode=rom_unreadable\tmsg=core refused the rom\n", &e, &got, 0);
-		CHECK(r == RES_DEAD && !got, "a game its core refused: the log's too");
+		CHECK(r == RES_DEAD && got && !strcmp(e.code, "rom_unreadable") && e.why[0] == '\0',
+		      "a game its core refused: there to take, no why (the launcher looks for firmware)");
 		r = refused_by("ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged\n", &e, &got, 0);
 		CHECK(r == RES_DEAD && got && !strcmp(e.code, "rom_unreadable") && !strcmp(e.why, "damaged"),
 		      "a game whose zip is damaged: there to take");

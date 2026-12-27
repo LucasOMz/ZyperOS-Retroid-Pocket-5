@@ -65,6 +65,7 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "evown.h"
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #endif
@@ -101,6 +102,9 @@ static int jack_fd = -1;    /* "audiocodec sunxi Audio Jack": the jack switch, f
 /* ZYPEROS_INPUT_DEBUG=1 logs raw evdev codes, so one press tells you exactly
  * which device a control arrives on. */
 static int dbg_input;
+#ifdef BRICK_HW
+#include "outdev.c"        /* the pads and keyboards plugged in */
+#endif
 
 const char *P_ROOT = "/mnt/SDCARD/ZyperOS";
 const char *P_CARD = "/mnt/SDCARD";
@@ -722,10 +726,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
-		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
 		 * there while the in-game menu over a port runs: the joypad is
 		 * the menu's then */
-		if (portpad_is_copy(fd)) {
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
 			close(fd);
 			continue;
 		}
@@ -765,6 +771,7 @@ bool plat_input_init(void)
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
+	outdev_start();
 #endif
 	return true;
 }
@@ -793,6 +800,7 @@ void plat_input_flush(void)
 			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev)
 				if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
 	}
+	outdev_flush();
 #endif
 	plat_menu_forget();
 }
@@ -828,6 +836,7 @@ void plat_input_alone(void)
 
 	for (i = 0; i < 3; i++)
 		if (fds[i] >= 0 && ioctl(fds[i], EVIOCGRAB, 1) == 0) held++;
+	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS, false);
 	fprintf(stderr, "input: %d of the buttons' devices held for the menu over the port\n", held);
 #endif
 }
@@ -839,150 +848,11 @@ void plat_input_alone(void)
  * each 20 ms), run by a thread of its own so the page never waits, and the
  * buzz ends by itself. The rail is read once and never written. In a game
  * Diatom's port drives the pin; the launcher only buzzes over a paused one,
- * which Diatom holds still. */
+ * which Diatom holds still. The pin's own code is src/device/
+ * brick_motorpin.h, which portkeys runs the motor by too, for an app
+ * (tools/pkdev_brick.c). */
 #ifdef BRICK_HW
-#include <pthread.h>
-#include "../../diatom/port/brick_motor.h"
-
-#define MOTOR_VALUE "/sys/class/gpio/gpio227/value"
-
-static pthread_mutex_t motor_mx = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t  motor_cv = PTHREAD_COND_INITIALIZER;
-static bm_motor        motor;
-static int             motor_fd = -1;
-static int             motor_state;     /* 0 not tried, 1 ready, -1 none */
-
-static unsigned motor_ms(void)
-{
-	struct timespec ts;
-
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (unsigned)((uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u);
-}
-
-static int motor_put(const char *path, const char *text)
-{
-	FILE *f = fopen(path, "w");
-	int ok;
-
-	if (!f) return -1;
-	ok = fputs(text, f) >= 0 ? 0 : -1;
-	if (fclose(f) != 0) ok = -1;
-	return ok;
-}
-
-static void motor_get(const char *path, char *out, size_t n)
-{
-	FILE *f = fopen(path, "r");
-
-	out[0] = 0;
-	if (f) {
-		if (!fgets(out, (int)n, f)) out[0] = 0;
-		fclose(f);
-	}
-	out[strcspn(out, "\n")] = 0;
-}
-
-/* BLDO3's microvolts when it is on, 0 when off, -1 when there is none */
-static long motor_rail(void)
-{
-	DIR *d = opendir("/sys/class/regulator");
-	struct dirent *e;
-	long uv = -1;
-
-	while (d && (e = readdir(d))) {
-		char path[300], v[48];
-
-		if (e->d_name[0] == '.') continue;
-		snprintf(path, sizeof path, "/sys/class/regulator/%s/name", e->d_name);
-		motor_get(path, v, sizeof v);
-		if (strcmp(v, "axp2202-bldo3")) continue;
-		snprintf(path, sizeof path, "/sys/class/regulator/%s/state", e->d_name);
-		motor_get(path, v, sizeof v);
-		uv = 0;
-		if (!strcmp(v, "enabled")) {
-			snprintf(path, sizeof path, "/sys/class/regulator/%s/microvolts", e->d_name);
-			motor_get(path, v, sizeof v);
-			uv = atol(v);
-		}
-		break;
-	}
-	if (d) closedir(d);
-	return uv;
-}
-
-static void *motor_main(void *arg)
-{
-	bool high = false;
-
-	(void)arg;
-	pthread_mutex_lock(&motor_mx);
-	for (;;) {
-		unsigned now = motor_ms(), wake;
-		bool want = bm_pin(&motor, now);
-		struct timespec ts;
-
-		wake = bm_wake(&motor, now);
-		if (want != high) {
-			pthread_mutex_unlock(&motor_mx);
-			if (pwrite(motor_fd, want ? "1" : "0", 1, 0) != 1) { /* said at the open */ }
-			pthread_mutex_lock(&motor_mx);
-			high = want;
-			continue;
-		}
-		if (wake == BM_NEVER) {
-			pthread_cond_wait(&motor_cv, &motor_mx);
-			continue;
-		}
-		clock_gettime(CLOCK_REALTIME, &ts);
-		ts.tv_sec  += wake / 1000u;
-		ts.tv_nsec += (long)(wake % 1000u) * 1000000L;
-		if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
-		pthread_cond_timedwait(&motor_cv, &motor_mx, &ts);
-	}
-	return NULL;
-}
-
-/* Once: the rail on, the pin an output that starts low, the thread */
-static bool motor_ready(void)
-{
-	long uv;
-	pthread_t t;
-
-	if (motor_state) return motor_state > 0;
-	motor_state = -1;
-	if ((uv = motor_rail()) <= 0) {
-		fprintf(stderr, "rumble: no buzz: axp2202-bldo3 %s\n", uv < 0 ? "not found" : "off");
-		return false;
-	}
-	if (access(MOTOR_VALUE, F_OK) != 0) motor_put("/sys/class/gpio/export", "227");
-	if (motor_put("/sys/class/gpio/gpio227/direction", "low") != 0 ||
-	    (motor_fd = open(MOTOR_VALUE, O_WRONLY | O_CLOEXEC)) < 0) {
-		fprintf(stderr, "rumble: no buzz: gpio227 would not be an output\n");
-		return false;
-	}
-	bm_init(&motor);
-	if (pthread_create(&t, NULL, motor_main, NULL) != 0) {
-		close(motor_fd);
-		motor_fd = -1;
-		return false;
-	}
-	pthread_detach(t);
-	fprintf(stderr, "rumble: PH3 (gpio227) at %ld uV for the buzz\n", uv);
-	motor_state = 1;
-	return true;
-}
-
-/* The pin low after a game, whoever drove it last: a Diatom that crashed
- * with its motor on leaves PH3 high, and nothing else would set it low.
- * Only a pin already an output: never exported here, never made one. */
-static void motor_safe(void)
-{
-	char dir[16];
-
-	motor_get("/sys/class/gpio/gpio227/direction", dir, sizeof dir);
-	if (!strcmp(dir, "out")) motor_put(MOTOR_VALUE, "0");
-}
+#include "brick_motorpin.h"
 #endif
 
 bool plat_rumble_buzz(float scale, int ms)
@@ -990,12 +860,7 @@ bool plat_rumble_buzz(float scale, int ms)
 #ifdef BRICK_HW
 	if (!plat_has_rumble()) return false;
 	if (scale <= 0.0f || ms <= 0) return true;      /* Off: nothing to feel */
-	if (!motor_ready()) return false;
-	pthread_mutex_lock(&motor_mx);
-	bm_buzz(&motor, bm_duty(0xFFFF, 0xFFFF, scale), (unsigned)ms, motor_ms());
-	pthread_cond_signal(&motor_cv);
-	pthread_mutex_unlock(&motor_mx);
-	return true;
+	return motor_buzz(bm_duty(0xFFFF, 0xFFFF, scale), (unsigned)ms);
 #else
 	(void)scale;
 	(void)ms;
@@ -1034,11 +899,13 @@ static void poll_fd(int fd, in_state *st)
  * mode's and the Simulator's: every button the launcher reads has a key, so a
  * keyboard can go wherever the handheld can, out of the tutorial too
  * (docs/building.md lists them) */
+#ifndef BRICK_HW
 static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
 
-/* A keyboard's text while the on-screen keyboard is open (plat_text): SDL's
- * text events from a keyboard plugged into the handheld, kept here until
- * src/keyboard.c takes them. In desk mode the computer's keyboard is the
+/* A keyboard's text while the on-screen keyboard is open (plat_text), from
+ * SDL's text events, kept here until src/keyboard.c takes it. On the handheld
+ * outdev.c has both, as on every other one. In desk mode the computer's
+ * keyboard is the
  * handheld's buttons, so text comes from tools/desk's `type` alone
  * (src/device/desk.c), and SDL's text input stays off. */
 static bool g_text_on;
@@ -1067,15 +934,23 @@ int plat_text_take(char *out, int cap)
 #endif
 	return kbtype_take(g_typed, &g_typed_n, out, cap);
 }
+#endif
 
 void plat_input_wait(unsigned ms)
 {
+#ifdef BRICK_HW
+	struct pollfd p[3 + OUTDEV_FDS];
+#else
 	struct pollfd p[3];
+#endif
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+#ifdef BRICK_HW
+	n += outdev_fds(p + n);
+#endif
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1138,6 +1013,10 @@ void plat_input_poll(in_state *st)
 		case SDL_QUIT:
 			st->quit_requested = true;
 			break;
+#ifndef BRICK_HW
+		/* A computer's keyboard. On the handheld one plugged in is read
+		 * by outdev.c, its text too, and SDL's own reading of it, P its
+		 * POWER, is not */
 		case SDL_TEXTINPUT:
 			if (g_text_on) kbtype_add(g_typed, (int)sizeof g_typed, &g_typed_n, e.text.text);
 			break;
@@ -1155,11 +1034,15 @@ void plat_input_poll(in_state *st)
 				                       : map_key(e.key.keysym.scancode), true);
 			}
 			break;
+#endif
 		}
 	}
 	poll_fd(fd_pad, st);
 	poll_fd(fd_keys, st);
 	poll_fd(fd_power, st);
+#ifdef BRICK_HW
+	outdev_poll(st);
+#endif
 	plat_power_poll(st);
 	plat_menu_after(st);
 }
@@ -2535,22 +2418,18 @@ int plat_wifi_radio_on(void)
 #endif
 }
 
-void plat_wifi_radio_off(void)
+bool plat_wifi_radio_leave(long *coming)
 {
 #ifdef BRICK_HW
-	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"stop", NULL };
-
-	/* An on still going (the hotspot closed as it started) ends first,
-	 * within its bound, as the wait for it did: modules half loaded are not
-	 * taken out under it. The close blocks anyway (hotspot_stop) */
-	while (g_radio_pid > 0 && g_radio_on == 0) {
-		struct timespec nap = { 0, 20 * 1000000L };
-
-		if (plat_wifi_radio_on() != 0) break;
-		nanosleep(&nap, NULL);
-	}
+	/* An on still going (the hotspot closed as it started) ends before the
+	 * off: modules half loaded are not taken out under it */
+	*coming = g_radio_pid;
+	g_radio_pid = 0;
 	g_radio_on = 0;
-	spawn_capture(argv, NULL, 0, RADIO_S);
+	return true;
+#else
+	(void)coming;
+	return false;
 #endif
 }
 /* Bluetooth, the GPU's shaders, two speakers, F1 and F2 for brightness, the
@@ -2626,7 +2505,7 @@ void plat_sound_clocks(bool playing) { (void)playing; }
  * warning; the host has no zones. */
 bool plat_chip_temp(int *mc)
 {
-	FILE *f = fopen("/tmp/zyperos_fake_temp", "r");
+	FILE *f = fopen(plat_flag("/tmp/zyperos_fake_temp"), "r");
 	int v = -1;
 
 	if (f) {

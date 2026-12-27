@@ -8,5 +8,5 @@ CHECKS += check-zycap
 #| it hides, and when it crashes; one that hung in the middle of a picture gives nobody what went up
 #| without its answer, also with another screen there that may be seen; the launcher's
 #| card on it at any size and in each format, and a plain one with none; a picture that stands still once a second; readers that want
-#| different things; it leaves with its last reader, and the next one has the place of one that was killed, or is leaving; the sound
+#| different things; it leaves with its last reader, and the next one has the place of one that was killed, or is leaving, and one that the next one found there stays for its reader; the sound
 #| gone to another card in the middle

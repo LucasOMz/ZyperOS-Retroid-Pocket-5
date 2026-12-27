@@ -20,6 +20,7 @@
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "g350_input.h"
 #include "g350_gpio.h"
+#include "rk3326_rate.h"
 
 /* Its core options (src/device/g350_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_g350[];
@@ -86,6 +87,7 @@ const device_profile device_profile_g350 = {
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_g350,
+	.rate30 = RK3326_RATE30,
 	.speaker_mono = true,
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* PWM0 rumble motor on GPIO0_B7, driven through rocknix-singleadc-joypad
@@ -124,7 +126,7 @@ const device_profile device_profile_g350 = {
 	 * requests host mode (4.991 V via otg_switch/usb_midu) for USB Wi-Fi
 	 * adapters and auto-returns to cold 0 V on unplug. File Transfer hints at a
 	 * USB-A to USB-C cable when needed. */
-	.usb_port = { .host_demand = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_demand = true, .cable_hint = S_XFER_CABLE_A_TO_C },
 	/* No Charge Limit: proven on real hardware (2026-12-07) that charging
 	 * goes through an external charger IC (dc-charger/online=1 while
 	 * rk817-charger/online=0 and in=0 V), so RK817's charge-control
@@ -137,7 +139,7 @@ const device_profile device_profile_g350 = {
 	.side_lights = 0,
 	/* No built-in radio; takes a USB Wi-Fi adapter on the top USB-C port
 	 * (as on the Pixel 2 and R36S) */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = g350_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

@@ -17,6 +17,7 @@ ja = 画面を共有
 it = Condividi schermo
 vi = Chia sẻ màn hình
 ko = 화면 공유
+ru = Показ экрана
 
 [watch.state.connecting]
 note = The status at the top while the page reaches the handheld
@@ -30,6 +31,7 @@ ja = 接続中
 it = Connessione in corso
 vi = Đang kết nối
 ko = 연결 중
+ru = Подключение
 
 [watch.state.ended]
 note = The status, and the heading of the whole page, when the handheld's player stopped Share Screen, or the handheld went to sleep or off: the page keeps asking every 2 seconds and shows the picture again by itself
@@ -43,6 +45,7 @@ ja = 共有が終了しました
 it = La condivisione è finita
 vi = Đã ngừng chia sẻ
 ko = 공유가 끝났습니다
+ru = Показ завершён
 
 [watch.ended_line]
 note = Under watch.state.ended, one line: nothing to do, the page comes back alone
@@ -56,6 +59,7 @@ ja = 共有がまた始まると、このページは自動で戻ります。
 it = Questa pagina torna da sola quando la condivisione riprende.
 vi = Trang này sẽ tự trở lại khi chia sẻ bắt đầu lại.
 ko = 공유가 다시 시작되면 이 페이지가 자동으로 돌아옵니다.
+ru = Страница вернётся сама, когда он начнётся снова.
 
 [watch.state.full]
 note = The status when four browsers watch already, the most at once: the page keeps asking and comes in when one leaves
@@ -69,6 +73,7 @@ ja = 視聴者がいっぱいです
 it = Troppi stanno guardando
 vi = Đã đủ người xem
 ko = 시청자가 꽉 찼습니다
+ru = Слишком много зрителей
 
 [watch.sound_off]
 note = Beside the switch at the top while the sound is off, as it is when the page opens: a browser plays no sound before a tap, and the switch is that tap
@@ -82,6 +87,7 @@ ja = サウンド オフ
 it = Senza audio
 vi = Tắt tiếng
 ko = 소리 꺼짐
+ru = Звук выкл
 
 [watch.sound_on]
 note = Beside the switch at the top while the sound plays
@@ -95,6 +101,7 @@ ja = サウンド オン
 it = Con audio
 vi = Bật tiếng
 ko = 소리 켜짐
+ru = Звук вкл
 
 [watch.full_screen]
 note = A button under the picture on a computer or a TV: the picture takes the whole screen
@@ -108,6 +115,7 @@ ja = 全画面
 it = Schermo intero
 vi = Toàn màn hình
 ko = 전체 화면
+ru = Во весь экран
 
 [watch.pin_closed]
 note = On the PIN screen, after 5 wrong PINs in all for this share: the handheld takes no PIN until it shows a new code, which it does by itself
@@ -121,6 +129,7 @@ ja = PIN の誤りが多すぎます。本体に新しいコードが表示さ�
 it = Troppi PIN errati. La console mostra ora un nuovo codice.
 vi = Sai PIN quá nhiều lần. Máy đang hiện mã mới.
 ko = PIN을 너무 많이 틀렸어요. 기기에 새 코드가 표시됩니다.
+ru = Слишком много неверных PIN. Консоль уже показывает новый код.
 
 [watch.old_browser]
 note = In place of the picture, on a browser with no WebRTC
@@ -134,3 +143,4 @@ ja = このブラウザでは本体の画面を表示できません。別のブ
 it = Questo browser non può mostrare lo schermo della console. Apri questa pagina in un altro browser.
 vi = Trình duyệt này không hiển thị được màn hình của máy. Hãy mở trang này bằng trình duyệt khác.
 ko = 이 브라우저로는 기기 화면을 표시할 수 없습니다. 다른 브라우저로 여세요.
+ru = Этот браузер не может показать экран консоли. Откройте страницу в другом браузере.

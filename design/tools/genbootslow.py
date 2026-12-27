@@ -313,6 +313,7 @@ def check():
         path = os.path.join(OUT, dev, "glyphs.bin")
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             bad.append(os.path.join(dev, "glyphs.bin"))
+        print("%s: %d languages looked at" % (dev, len(i18n.CODES)), flush=True)
     if bad:
         print("check-genbootslow: not what design/tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
         return 1

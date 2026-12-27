@@ -259,6 +259,9 @@ static void rows_for(const shelf *s, const char *file, const char *title)
 	/* its own Left Stick as D-pad (src/lstick.h) */
 	snprintf(key, sizeof key, "lstick.%s.%s", s->tag, file);
 	CHECK(db_set_str(db_lib(), key, "off"));
+	/* the rate Frame Rate's Auto left it at (src/gamerate.h) */
+	snprintf(key, sizeof key, "rate.%s.%s", s->tag, file);
+	CHECK(db_set_str(db_lib(), key, "30"));
 	/* and its cheats that are on (src/cheats.h) */
 	snprintf(key, sizeof key, "cheats.%s.%s", s->tag, file);
 	CHECK(db_set_str(db_lib(), key, "0badf00d"));
@@ -320,6 +323,9 @@ static void rows_there(const char *what, const shelf *s, const char *file, bool 
 	sk = db_has(db_lib(), key);
 	snprintf(key, sizeof key, "lstick.%s.%s", s->tag, file);
 	lk = db_has(db_lib(), key);
+	/* the rate goes and stays with it */
+	snprintf(key, sizeof key, "rate.%s.%s", s->tag, file);
+	CHECK(db_has(db_lib(), key) == lk);
 	snprintf(key, sizeof key, "cheats.%s.%s", s->tag, file);
 	ck = db_has(db_lib(), key);
 	if (want) {
@@ -442,6 +448,25 @@ static void make_ports(void)
 	put("Roms/Ports/stardewvalley/gamedata/Stardew Valley.exe", "exe");
 	put("Roms/Ports/stardewvalley/conf/save.dat", "save");
 	put("Roms/Ports/.media/StardewValley.png", "png");
+	/* its states, with all that src/portkeep.h has beside them; and those of
+	 * a port whose name only starts the same. Each has a size of its own: two
+	 * of one size and time could be one data, and are set aside, not deleted */
+	put("shared/.zyperos/Ports/StardewValley.sh.auto.state", "state+");
+	put("shared/.zyperos/Ports/StardewValley.sh.auto.bmp", "bmp++");
+	put("shared/.zyperos/Ports/StardewValley.sh.auto.state.used", "1+++");
+	put("shared/.zyperos/Ports/StardewValley.sh.6.state", "state++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.undo.state", "state+++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.now.state", "state++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.base.state", "state+++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.kept.state", "state++++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.kept2.state", "state+++++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.kept3.state", "state++++++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.played.states", "note+++++++++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.played.states.tmp", "note++++++++++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh.left.states", "how it left its files");
+	put("shared/.zyperos/Ports/StardewValley.sh.6.state.bak", "state older++++++++++++");
+	put("shared/.zyperos/Ports/StardewValley.sh2.kept.state", "state");
+	put("shared/.zyperos/Ports/Celeste.sh.kept.state", "state");
 	put("Roms/Ports/Celeste.sh", "#!/bin/bash\nexport GAMEDIR=/$directory/ports/celeste/\ncd $GAMEDIR\n");
 	put("Roms/Ports/celeste/Celeste.exe", "exe");
 	put("Roms/Ports/PortMaster.sh", "");
@@ -1051,17 +1076,63 @@ int main(void)
 			"Roms/Ports/stardewvalley/gamedata/Stardew Valley.exe",
 			"Roms/Ports/stardewvalley/conf/", "Roms/Ports/stardewvalley/conf/save.dat",
 			"Roms/Ports/.media/StardewValley.png", "Roms/Ports/.media/",
+			"shared/.zyperos/Ports/StardewValley.sh.auto.state",
+			"shared/.zyperos/Ports/StardewValley.sh.auto.bmp",
+			"shared/.zyperos/Ports/StardewValley.sh.auto.state.used",
+			"shared/.zyperos/Ports/StardewValley.sh.6.state",
+			"shared/.zyperos/Ports/StardewValley.sh.undo.state",
+			"shared/.zyperos/Ports/StardewValley.sh.now.state",
+			"shared/.zyperos/Ports/StardewValley.sh.base.state",
+			"shared/.zyperos/Ports/StardewValley.sh.kept.state",
+			"shared/.zyperos/Ports/StardewValley.sh.kept2.state",
+			"shared/.zyperos/Ports/StardewValley.sh.kept3.state",
+			"shared/.zyperos/Ports/StardewValley.sh.played.states",
+			"shared/.zyperos/Ports/StardewValley.sh.played.states.tmp",
+			"shared/.zyperos/Ports/StardewValley.sh.left.states",
+			"shared/.zyperos/Ports/StardewValley.sh.6.state.bak",
 			NULL
 		};
-		deleted("a port: its script and the folder its port.json names, with its cover:",
-		        PRT, "StardewValley.sh", "StardewValley", gone, 5);
+		deleted("a port: its script and the folder its port.json names, with its cover, all its states and the installer's backup of one:",
+		        PRT, "StardewValley.sh", "StardewValley", gone, 19);
 	}
 	{
 		static const char *const gone[] = {
-			"Roms/Ports/Celeste.sh", "Roms/Ports/celeste/", "Roms/Ports/celeste/Celeste.exe", NULL
+			"Roms/Ports/Celeste.sh", "Roms/Ports/celeste/", "Roms/Ports/celeste/Celeste.exe",
+			"shared/.zyperos/Ports/Celeste.sh.kept.state", NULL
 		};
-		deleted("a port with no port.json: the folder its script's GAMEDIR names:",
-		        PRT, "Celeste.sh", "Celeste", gone, 2);
+		/* Sync on: its state goes all the same, unlike a game's */
+		g_keep_saves = true;
+		deleted("a port with no port.json: the folder its script's GAMEDIR names, its state too with Sync on:",
+		        PRT, "Celeste.sh", "Celeste", gone, 3);
+		g_keep_saves = false;
+	}
+	{
+		/* A power cut in a rename left two of its states on one data (a hard
+		 * link here): on the card to delete both would harm it, so one goes
+		 * aside under a hidden name, and the other, which has its data still,
+		 * is too (src/leftover.h) */
+		char from[1200], to[1200];
+		gd_why why;
+		gd_done done;
+
+		printf("a port with two states on one data: both are aside, the rest is deleted:\n");
+		put("Roms/Ports/Cut.sh", "#!/bin/bash\nGAMEDIR=\"/$directory/ports/cut\"\n");
+		put("Roms/Ports/cut/cut.dat", "dat");
+		put("shared/.zyperos/Ports/Cut.sh.kept.state", "a state");
+		put("shared/.zyperos/Ports/Cut.sh.auto.state", "another state");
+		path_of(from, sizeof from, "shared/.zyperos/Ports/Cut.sh.auto.state");
+		path_of(to, sizeof to, "shared/.zyperos/Ports/Cut.sh.now.state");
+		CHECK(link(from, to) == 0);
+		CHECK(delete_game(PRT, "Cut.sh", "Cut", &why, &done));
+		CHECK(why == GD_OK && done.failed == 0 && done.files == 3);
+		CHECK(!there("shared/.zyperos/Ports/Cut.sh.auto.state"));
+		CHECK(!there("shared/.zyperos/Ports/Cut.sh.now.state"));
+		CHECK(!there("shared/.zyperos/Ports/Cut.sh.kept.state"));
+		CHECK(there("shared/.zyperos/Ports/.Cut.sh.now.state.zyperos-kept"));
+		path_of(to, sizeof to, "shared/.zyperos/Ports/.Cut.sh.now.state.zyperos-kept");
+		CHECK(unlink(to) == 0);
+		path_of(to, sizeof to, "shared/.zyperos/Ports/.Cut.sh.now.state.zyperos-kept2");
+		CHECK(unlink(to) == 0);
 	}
 	{
 		static const char *const gone[] = {

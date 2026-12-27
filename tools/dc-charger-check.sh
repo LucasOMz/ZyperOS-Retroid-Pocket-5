@@ -120,11 +120,13 @@ done
 fn 'bool plat_charge_over(' | grep -q 'RK_DC_ENDS_OFF && read_int(RK817_ONLINE) != 1' &&
 	ok "plat_charge_over is that charger's alone, never the RK817's" ||
 	bad "pixel2.c's plat_charge_over does not ask RK_DC_ENDS_OFF and the RK817's own input"
-awk '/case CHARGE_GO_DARK:/ { on = 1 } on { print } /case CHARGE_WAKE:/ { exit }' src/main.c > "${TMPDIR:-/tmp}/dark.$$"
-grep -q 'charge_dark_began();' "${TMPDIR:-/tmp}/dark.$$" &&
-	grep -q 'charge_dark_over(&a, long_task_busy() ||' "${TMPDIR:-/tmp}/dark.$$" &&
+# The ten minutes begin as putdown_home.c turns the screen off, and main.c
+# asks for their end in each pass of the dark
+awk '/case HOME_DARK:/ { on = 1 } on { print } on && /default:/ { exit }' src/main.c > "${TMPDIR:-/tmp}/dark.$$"
+awk '/case PUTDOWN_DARK:/ { on = 1 } on { print } on && /return HOME_GO_DARK;/ { exit }' src/putdown_home.c | grep -q 'charge_dark_began();' &&
+	grep -q 'on_charger() && charge_dark_over(&a, long_task_busy() ||' "${TMPDIR:-/tmp}/dark.$$" &&
 	ok "the home dark on the cable asks it, and not under a job" ||
-	bad "main.c's dark home does not ask charge_dark_over"
+	bad "the dark home does not ask charge_dark_over: main.c's HOME_DARK, or putdown_home.c's charge_dark_began"
 rm -f "${TMPDIR:-/tmp}/dark.$$"
 
 # 5. No Charge Limit: both the R36S's DC port and the BatleXP G350's single

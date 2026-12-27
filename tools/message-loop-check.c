@@ -125,9 +125,9 @@ static void move_page(app *a, const char *heading, const menu_row *rows, int n, 
 static void link_panel(app *a, const char *heading, const menu_row *rows, int n, int sel,
                        unsigned accent, mm_pose pose)
 { (void)a; (void)heading; (void)rows; (void)n; (void)sel; (void)accent; (void)pose; assert(0); }
-static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks,
+static void confirm_panel_draw(app *a, const char *heading, const menu_row *rows, const int *marks, int n,
                                int sel, int width, bool live, mm_pose pose)
-{ (void)a; (void)heading; (void)rows; (void)marks; (void)sel; (void)width; (void)live; (void)pose; assert(0); }
+{ (void)a; (void)heading; (void)rows; (void)marks; (void)n; (void)sel; (void)width; (void)live; (void)pose; assert(0); }
 static void report_panel(app *a, const menu_row *rows, int n, mm_pose pose)
 { (void)a; (void)rows; (void)n; (void)pose; assert(0); }
 static void testbuild_panel(app *a, const menu_row *rows, int n, mm_pose pose)

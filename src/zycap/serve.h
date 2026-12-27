@@ -25,6 +25,7 @@ typedef struct {
 typedef struct {
 	int        door, ro;
 	bool       show;          /* shown whatever the screens say: a tool's */
+	bool       called;        /* another capture asked whether this one is here (serve_called) */
 	bool       held;          /* a screen went that was not to be seen: what it drew may still
 	                           * be up, whoever else said so before. Until one says so now. */
 	serve_peer p[SERVE_PEERS];
@@ -50,6 +51,9 @@ bool     serve_nobody(const serve *s);    /* hidden, since no screen is there at
 bool     serve_kept(const serve *s);      /* somebody reads who is no share */
 bool     serve_live(const serve *s);      /* a screen shows what may only be seen live */
 bool     serve_shared(const serve *s);    /* a share reads: its sign is looked for */
+/* Once for each time another capture asked and left for this one: a reader
+ * comes behind it, which has none if this one goes now */
+bool     serve_called(serve *s);
 
 void serve_note(serve *s, uint32_t what, uint32_t fps, uint32_t size);
 

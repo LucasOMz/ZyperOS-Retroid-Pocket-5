@@ -9,12 +9,12 @@ bool idle_check(idle_clock *c, unsigned now_ms, bool input, bool charging)
 		c->used_ms = now_ms;
 
 	if (c->seconds <= 0) {
-		/* Still stamped. Turning Auto Off back on after an hour switched off
-		 * would otherwise read as an hour-long gap, which restarts the
-		 * countdown - harmless, but only by accident, and a reader should not
-		 * have to work that out. */
+		/* Still stamped, the countdown's start with it: the home asks with
+		 * 0 on every pass (src/putdown.h has its time there), and a menu
+		 * opened from it asks with Auto Off's a moment later. That is a
+		 * whole countdown from here, not one that began hours ago. */
 		c->started = true;
-		c->last_ms = now_ms;
+		c->last_ms = c->since_ms = now_ms;
 		return false;
 	}
 

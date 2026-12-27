@@ -16,7 +16,9 @@ build says so. So this holds:
     and options given to its configure by hand;
   - FFmpeg is not told to use libx264 or libx265, which need them;
   - each released handheld's package list, made from its build's own
-    manifest, says LGPL for each FFmpeg in it.
+    manifest, says LGPL for each FFmpeg in it;
+  - libzyvideo, through which an app uses the image's FFmpeg, links no x264
+    or x265 of its own: an app keeps the license it has only so.
 
 x264 as a package of its own is no fault: a program may link it for itself.
 
@@ -63,6 +65,10 @@ def faults(root, boards):
         for name, license in rows:
             if not license.startswith("LGPL-") or re.search(r"(?<!L)GPL", license):
                 found.append("board/%s/third-party-packages.md: the license of %s is %s" % (board, name, license))
+    with open(os.path.join(root, "mk", "cross.mk"), encoding="utf-8") as f:
+        rule = re.search(r"^\$\(BUILD\)/libzyvideo\.so\.1:.*?(?=^$)", f.read(), re.M | re.S)
+    if not rule or re.search(r"x26[45]", rule.group(0), re.I):
+        found.append("mk/cross.mk: libzyvideo.so.1 has no rule, or links x264 or x265")
     return found, read
 
 
@@ -101,6 +107,8 @@ def proof(boards):
         "a list that says GPL": lambda r: relicense(os.path.join(r, br, "board/px2/third-party-packages.md"), "ffmpeg", "GPL-2.0+"),
         "a list with a second FFmpeg under the GPL": lambda r: add(os.path.join(r, br, "board/px2/third-party-packages.md"),
                                                                    "| ffmpeg-more | 1 | GPL-2.0+ | https://example.com |\n"),
+        "x264 in libzyvideo": lambda r: swap(os.path.join(r, "mk/cross.mk"), "$(SDK_VIDEO_SRC) $(BUILD)/libzyper.so.1 -lavcodec",
+                                             "$(SDK_VIDEO_SRC) $(BUILD)/libzyper.so.1 -lx264 -lavcodec"),
         "a list with no FFmpeg": lambda r: swap(os.path.join(r, br, "board/px2/third-party-packages.md"), "| ffmpeg | ", "| other | "),
     }
 
@@ -113,6 +121,8 @@ def proof(boards):
     wrong = []
     with tempfile.TemporaryDirectory() as tmp:
         base = os.path.join(tmp, "base")
+        os.makedirs(os.path.join(base, "mk"))
+        shutil.copy(os.path.join(HERE, "mk", "cross.mk"), os.path.join(base, "mk"))
         for part in (br, "plastron/scripts"):
             shutil.copytree(os.path.join(HERE, part), os.path.join(base, part), symlinks=True,
                             ignore=lambda d, names: [n for n in names if os.path.isfile(os.path.join(d, n)) and

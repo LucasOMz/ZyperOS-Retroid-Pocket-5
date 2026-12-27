@@ -24,6 +24,7 @@
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
+#include "rk3326_rate.h"
 
 /* The R36S's core options (src/device/r36s_coreopts.c), in its image */
 extern const dev_default dev_coreopts_r36s[];
@@ -60,6 +61,7 @@ const device_profile device_profile_r36h = {
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
+	.rate30 = RK3326_RATE30,
 	/* One speaker path in its trees, as the R36S's; its case has a grille
 	 * at each end of the bottom edge */
 	.speaker_mono = true,
@@ -78,7 +80,7 @@ const device_profile device_profile_r36h = {
 	 * R36S's image holds it a host (its usbrole's ROLE=host), so the
 	 * launcher must know it as one, and make it a computer's USB device
 	 * only while File Transfer over the cable or the Link Cable holds it */
-	.usb_port = { .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
 	/* Two card slots, the R36S's: TF1-OS (sdmmc, the system card) and
 	 * TF2-GAME (sdio), the words printed beside each on its bottom edge.
 	 * Both stock trees for its boards (dArkOSen-R36S at 28f5427f,
@@ -97,7 +99,7 @@ const device_profile device_profile_r36h = {
 	.one_light = true,
 	/* No radio of its own (its trees have none); a USB adapter on the OTG
 	 * port, as the R36S takes one */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = r36h_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

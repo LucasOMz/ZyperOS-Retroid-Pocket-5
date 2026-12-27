@@ -110,6 +110,15 @@ static void a_copy(const card2_both *b, void *ctx)
 	if (c->no < c->cap) c->others[c->no++] = (gd_other){ b->folder, b->file, b->name, b->hooked, b->dir };
 }
 
+/* The free games' list follows a rename: the game is still one (src/starter.h) */
+static void starter_follow(const char *folder, const char *file, const char *new_file)
+{
+	char list[LIB_PATH];
+
+	snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
+	if (starter_rename(list, folder, file, new_file)) starter_read(list, P_ROMS);
+}
+
 bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, char *now, size_t nown)
 {
 	const system_cfg *s = &a->sys.systems[owner];
@@ -232,6 +241,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		return false;
 	}
 	fprintf(stderr, "rename: %d library rows, %d collections followed\n", rows, colls);
+	if (!on_card2) starter_follow(folder, file, plan->new_file);
 	if (now) snprintf(now, nown, "%s", plan->new_file);
 	/* The one another folder of the shelf has at the old name comes onto it,
 	 * as after a delete (src/gamedel_screen.c) */
@@ -456,6 +466,11 @@ void game_rename_asked(app *a)
 		fprintf(stderr, "rename: %s from the page refused (%d, %d)\n", from, (int)got.how, (int)got.why);
 		hare_rename_done(HARE_RENAME_NO, said);
 	} else {
+		const gr_system *in = &sys[got.system];
+		const size_t w = strlen(P_ROMS);
+
+		if (!strncmp(from, P_ROMS, w) && from[w] == '/')   /* not the second card's */
+			starter_follow(in->folder ? in->folder : in->s->folder, got.file, got.new_file);
 		if (got.hidden) {
 			card2_shelf_reread();       /* Storage's list of the copies */
 			lib_read_again(a, false);   /* by its new name a game of the shelf */

@@ -49,6 +49,10 @@ typedef struct {
  */
 #define IDLE_GAP_MS 1000u
 
+/* How long before the end of it a game says so, in a line over the picture:
+ * somebody can be watching a cutscene (zyperos.com/board/341) */
+#define IDLE_LINE_MS 20000u
+
 bool idle_check(idle_clock *c, unsigned now_ms, bool input, bool charging);
 
 /* How long the handheld has not been used, from the same calls: the time since

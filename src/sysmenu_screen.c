@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sysmenu_screen.h"
+#include "putdown_page.h"
 #include "immich_screen.h"
 #include "mesh_screen.h"
+#include "share_screen.h"
 #include "sync_screen.h"
 #include "shareview_screen.h"
 #include "signin_screen.h"
@@ -32,6 +34,7 @@
 #include "bgm_screen.h"
 #include "bt.h"
 #include "bt_screen.h"
+#include "btlook.h"
 #include "clamp.h"
 #include "clock.h"
 #include "clock_screen.h"
@@ -823,6 +826,25 @@ static void saver_preview(void *app_, int k, int x, int y, int w, int h)
 
 static const ds_hover PM_SAVER_HOVER = { .draw = saver_preview };
 
+menu_choice saver_shows_choice(void)
+{
+	static const char *shows[SAVER_SHOWS], *notes[SAVER_SHOWS];
+	static char clock_note[160];
+	time_t at = time(NULL);
+
+	shows[SAVER_SHOWS_GAMES] = T(S_SYSMENU_SAVER_VIDEOS);
+	shows[SAVER_SHOWS_ALBUM] = T(S_ALBUM_NAME);
+	shows[SAVER_SHOWS_CLOCK] = T(S_SYSMENU_SAVER_CLOCK);
+	notes[SAVER_SHOWS_GAMES] = T(S_SYSMENU_SAVER_VIDEOS_NOTE);
+	notes[SAVER_SHOWS_ALBUM] = T(S_SYSMENU_SAVER_ALBUM_NOTE);
+	/* A clock nobody set is not shown (src/saver_screen.c plays the games'
+	 * videos until it is): its note says to set it, and where. A shot's
+	 * time is --status's; one with none has a clock that is set. */
+	notes[SAVER_SHOWS_CLOCK] = sys_menu_saver_clock_note(!shot_time(&at) || clock_is_set(at), clock_note, sizeof clock_note);
+	return (menu_choice){ .n = SAVER_SHOWS, .cur = (unsigned char)g_saver_shows, .labels = shows, .notes = notes,
+	                      .hover = &PM_SAVER_HOVER, .list = true };
+}
+
 /* The pictures beside the shelf's lists, as hovers */
 static const ds_hover SM_PIC_HOVER = { .draw = sm_pic_preview };
 static const ds_hover SM_SGB_HOVER = { .draw = sm_sgb_preview };
@@ -1137,44 +1159,8 @@ static void menu_choices(app *a, int sys, bool games)
 		g_pm_choice[PM_SOUNDS] = ch_make(&P[6], n, cur, false);
 		g_pm_choice[PM_SOUNDS].hover = &PM_VOICE_HOVER;
 	}
-	for (i = 0, cur = 0; i < AUTO_OFF_COUNT; i++) {
-		if (AUTO_OFF[i] == a->auto_off) cur = i;
-		sys_menu_auto_off_label(AUTO_OFF[i], P[7].buf[i], sizeof P[7].buf[i]);
-		P[7].lab[i] = P[7].buf[i];
-	}
-	g_pm_choice[PM_SLEEP] = ch_make(&P[7], AUTO_OFF_COUNT, cur, false);
-	{
-		/* The screensaver's rungs, from its lowest up, as saver_step goes */
-		int s = g_saver_s, t;
-
-		while ((t = saver_step(s, -1)) != s) s = t;
-		for (n = 0, cur = 0; n < CH_MAX; ) {
-			if (s == g_saver_s) cur = n;
-			sys_menu_saver_label(s, P[8].buf[n], sizeof P[8].buf[n]);
-			P[8].lab[n] = P[8].buf[n];
-			n++;
-			if ((t = saver_step(s, 1)) == s) break;
-			s = t;
-		}
-		g_pm_choice[PM_SAVER] = ch_make(&P[8], n, cur, false);
-	}
-	{
-		static const char *shows[SAVER_SHOWS], *notes[SAVER_SHOWS];
-		static char clock_note[160];
-		time_t at = time(NULL);
-
-		shows[SAVER_SHOWS_GAMES] = T(S_SYSMENU_SAVER_VIDEOS);
-		shows[SAVER_SHOWS_ALBUM] = T(S_ALBUM_NAME);
-		shows[SAVER_SHOWS_CLOCK] = T(S_SYSMENU_SAVER_CLOCK);
-		notes[SAVER_SHOWS_GAMES] = T(S_SYSMENU_SAVER_VIDEOS_NOTE);
-		notes[SAVER_SHOWS_ALBUM] = T(S_SYSMENU_SAVER_ALBUM_NOTE);
-		/* A clock nobody set is not shown (src/saver_screen.c plays the games'
-		 * videos until it is): its note says to set it, and where. A shot's
-		 * time is --status's; one with none has a clock that is set. */
-		notes[SAVER_SHOWS_CLOCK] = sys_menu_saver_clock_note(!shot_time(&at) || clock_is_set(at), clock_note, sizeof clock_note);
-		g_pm_choice[PM_SAVER_SHOWS] = (menu_choice){ .n = SAVER_SHOWS, .cur = (unsigned char)g_saver_shows, .labels = shows, .notes = notes,
-		                                             .hover = &PM_SAVER_HOVER, .list = true };
-	}
+	g_pm_choice[PM_SLEEP] = putdown_menu_off(a);
+	g_pm_choice[PM_SAVER] = putdown_menu_saver();
 	{
 		/* Game Names' two, Short first as it ships, each with what it
 		 * does under the list (DESIGN.md 11.71): two, so A would turn it
@@ -1298,6 +1284,8 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.immich_dead = !immich_row_live();
 	u.no_mesh = !mesh_row_here();
 	u.mesh = mesh_row_value();
+	u.share = share_row_value();
+	u.share_dead = !share_row_live();
 	u.no_screenshare = !screenshare_row_here();
 	u.screenshare = screenshare_row_value();
 	u.screenshare_dead = !screenshare_row_live();
@@ -1431,7 +1419,6 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
 		u.auto_off  = a->auto_off;
 		u.saver     = g_saver_s;
-		u.saver_shows = (int)g_saver_shows;
 		{
 			static char lv[16];
 			u.lights = u.no_lights ? NULL : side_lights_value(plat_side_lights(), plat_side_light_parts(), lv, sizeof lv);
@@ -1451,35 +1438,19 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.audio_channels = g_channels;
 		u.audio_mix    = aout_channels_for(g_channels, u.audio_dest, plat_speaker_mono());
 
-		/* The connected headset's name.
-		 *
-		 * Cached for two seconds, the same way the Wi-Fi row is and for the
-		 * same reason: this is rebuilt every menu frame and the answer costs
-		 * a fork. The first version read /tmp/zyperos_btsink to avoid that,
-		 * which is what made this row say "not connected" while the Bluetooth
-		 * screen said the opposite - launch.sh writes that file on a
-		 * twenty-second poll. One source for both now. */
+		/* The connected headset's name, from the looks the Bluetooth page
+		 * has too (btlook.h), every two seconds and never waited on. The
+		 * first version read /tmp/zyperos_btsink, which is what made this
+		 * row say "not connected" while the Bluetooth screen said the
+		 * opposite: launch.sh writes that file on a twenty-second poll. One
+		 * source for both now. */
 		{
-			static char btname[BT_NAME_MAX];
-			static unsigned next_bt;
-			unsigned now = plat_now_ms();
+			const bt_look *l = btlook_now(plat_now_ms(), 2000, false);
+			int i;
 
-			if (next_bt == 0 || now >= next_bt) {
-				bt_device bd[BT_MAX];
-				int nb = bt_bonded(bd, BT_MAX), i;
-
-				next_bt = now + 2000;
-				btname[0] = '\0';
-				if (nb > 0 && bt_status() == BT_READY) {
-					bt_mark_connected_now(bd, nb);
-					for (i = 0; i < nb; i++)
-						if (bd[i].connected) {
-							snprintf(btname, sizeof btname, "%s", bd[i].name);
-							break;
-						}
-				}
-			}
-			u.bt_name = btname[0] ? private_name(btname) : NULL;
+			u.bt_name = NULL;
+			for (i = 0; i < l->n && !u.bt_name; i++)
+				if (l->dev[i].connected) u.bt_name = private_name(l->dev[i].name);
 		}
 	}
 	menu_choices(a, sys, u.games);
@@ -2468,6 +2439,24 @@ static void look_folder_preview(void *app_, int k, int x, int y, int w, int h)
 	ds_preview_screen_end(a->r, &screen);
 }
 
+/* The home small, inside `in`: the system it is on and one either side, the
+ * middle one marked as Highlight's choice `focus` marks it */
+static void home_small_as(app *a, const SDL_Rect *in, int focus)
+{
+	const ds_rgb g = theme()->ground;
+	home_item all[CFG_MAX_SYSTEMS], three[3];
+	const int n = a->sys.count, c = a->sys_cursor;
+
+	home_items(a, all);
+	for (int i = 0; i < 3; i++)
+		three[i] = n > 0 ? all[((c + i - 1) % n + n) % n] : (home_item){ "", "", 0 };
+	SDL_SetRenderDrawColor(a->r, g.r, g.g, g.b, 255);
+	SDL_RenderFillRect(a->r, in);
+	home_focus_preview(&a->home, a->r, three, *in, focus);
+}
+
+void home_small_draw(app *a, const SDL_Rect *in) { home_small_as(a, in, look_focus()); }
+
 /* Highlight's picture (DESIGN.md 11.42): three of the home's systems, the
  * one in focus and one either side, on the theme's ground, the middle one
  * marked as the choice under the cursor marks it and the others a step
@@ -2478,18 +2467,9 @@ static void look_focus_preview(void *app_, int k, int x, int y, int w, int h)
 {
 	app *a = app_;
 	const SDL_Rect screen = { x, y, w, h };
-	const ds_rgb g = theme()->ground;
-	home_item all[CFG_MAX_SYSTEMS], three[3];
-	const int n = a->sys.count, c = a->sys_cursor;
-	SDL_Rect in;
+	const SDL_Rect in = ds_preview_screen_begin(a->r, &screen);
 
-	home_items(a, all);
-	for (int i = 0; i < 3; i++)
-		three[i] = n > 0 ? all[((c + i - 1) % n + n) % n] : (home_item){ "", "", 0 };
-	in = ds_preview_screen_begin(a->r, &screen);
-	SDL_SetRenderDrawColor(a->r, g.r, g.g, g.b, 255);
-	SDL_RenderFillRect(a->r, &in);
-	home_focus_preview(&a->home, a->r, three, in, k);
+	home_small_as(a, &in, k);
 	ds_preview_screen_end(a->r, &screen);
 }
 
@@ -3166,22 +3146,15 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		sel = sel >= 0 && sel < m->n_ids ? (int)m->id[sel] : PM_ROWS;
 	}
 
-	/* Auto Off, on the left/right idiom Display mode uses. A step past either
-	 * end changes nothing, and Zyper is told only of a change. */
-	if (d && sel == PM_SLEEP) {
-		int k, at = 0, was = a->auto_off;
-
-		for (k = 0; k < AUTO_OFF_COUNT; k++)
-			if (AUTO_OFF[k] == a->auto_off) { at = k; break; }
-		at += d;
-		if (at < 0) at = 0;
-		if (at >= AUTO_OFF_COUNT) at = AUTO_OFF_COUNT - 1;
-		a->auto_off = AUTO_OFF[at];
-		auto_off_save(a->auto_off);
-		/* From now, not from whenever the last countdown began: choosing 30s
-		 * should not inherit two minutes of an old one already spent. */
-		a->idle.since_ms = plat_now_ms();
-		return a->auto_off != was ? MENU_CHANGED : MENU_STAY;
+	/* Auto Off and Screensaver open one page, each on its own tab: what the
+	 * handheld does when nobody presses a button (src/putdown_page.h); Left
+	 * and Right step the time each says, stopping at its ends */
+	if (d && sel == PM_SLEEP) return putdown_off_step(a, d) ? MENU_CHANGED : MENU_STAY;
+	if (d && sel == PM_SAVER) return putdown_saver_step(d) ? MENU_CHANGED : MENU_STAY;
+	if ((sel == PM_SLEEP || sel == PM_SAVER) && key == IN_ACCEPT) {
+		putdown_page(a, sel == PM_SLEEP ? PUTDOWN_TAB_GAME : PUTDOWN_TAB_HOME);
+		redraw_now();
+		return MENU_CHANGED;
 	}
 	/* Power Button, Press or Hold (src/powerhold.h): two choices, so A
 	 * switches it as Left and Right do. Saved as its word, which portkeys
@@ -3206,19 +3179,6 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	if (sel == PM_POWER && key == IN_ACCEPT) {
 		power_page(a);
 		redraw_now();
-		return MENU_CHANGED;
-	}
-	/* Screensaver, on Auto Off's idiom: left and right step the delay, off
-	 * at one end; a step past either end changes nothing. */
-	if (d && sel == PM_SAVER) {
-		int was = g_saver_s;
-
-		g_saver_s = saver_step(g_saver_s, d);
-		saver_save(g_saver_s);
-		return g_saver_s != was ? MENU_CHANGED : MENU_STAY;
-	}
-	if (d && sel == PM_SAVER_SHOWS) {
-		saver_shows_set((saver_shows)(((int)g_saver_shows + (d > 0 ? 1 : SAVER_SHOWS - 1)) % SAVER_SHOWS));
 		return MENU_CHANGED;
 	}
 	/* System Order: the shelves read again in the other order, the cursor
@@ -3493,6 +3453,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_SYNC:         sync_row_open(a); return MENU_CHANGED;
 	case PM_IMMICH:       immich_row_open(a); return MENU_CHANGED;
 	case PM_MESH:         mesh_row_open(a); return MENU_CHANGED;
+	/* Send's pick mode is the shelf's own: MENU closes for it */
+	case PM_SHARE:        return share_row_open(a) ? MENU_DONE : MENU_CHANGED;
 	case PM_SCREENSHARE:        screenshare_row_open(a); return MENU_CHANGED;
 	case PM_SS:           return ss_account_row(a);
 	case PM_RA:           return ra_screen(a);
@@ -3686,6 +3648,7 @@ void sysmenu_hover_sweep(app *a)
 	hover_sweep_page(a, "theme", sweep_theme, NULL);
 	if (plat_night_here()) hover_sweep_page(a, "night", sweep_night, NULL);
 	hover_sweep_page(a, "power", sweep_power, NULL);
+	putdown_hover_sweep(a);
 	sc_look_choice(&ch);
 	hover_sweep_list(a, "screen", T(S_SCREEN_LOOK), ch.hover, ch.cur, ch.n, sweep_screen, NULL);
 }
@@ -3712,6 +3675,7 @@ void sysmenu_rows_report(app *a)
 	menu_rows_print("screen", rows, n, SC_SOUND, g_sc_choice);
 	n = power_page_build(NULL, rows, MENU_MAX_ROWS, &h);
 	menu_rows_print("power", rows, n, POWER_SOUND, g_pw_choice);
+	putdown_rows_report(a);
 	lights_rows_report();
 }
 

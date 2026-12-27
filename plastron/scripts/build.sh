@@ -326,6 +326,8 @@ plastron_fresh() {
 			extra=
 			[ "$pkg" = busybox ] && extra="${BR2_PACKAGE_BUSYBOX_CONFIG:-} ${BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES:-}"
 			[ "$pkg" = dropbear ] && extra="${BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE:-}"
+			# It is built with sdl2's patches too
+			[ "$pkg" = sdl2-states ] && extra=$(for d in ${BR2_GLOBAL_PATCH_DIR:-}; do echo "$d/sdl2"; done)
 			# shellcheck disable=SC2086 # paths, each a word
 			now=$(plastron_fp "/src/buildroot/package/$pkg" \
 				$(for d in ${BR2_GLOBAL_PATCH_DIR:-}; do echo "$d/$pkg"; done) $extra) ;;
@@ -385,15 +387,20 @@ if [ -n "$DEV" ]; then
 fi
 
 # The 32-bit ARM libraries an image carries (package/lib32): their own
-# build first (FLAVOR=lib32, configs/lib32_defconfig), into this output's
+# build first (FLAVOR=lib32, configs/lib32_defconfig; or lib32gl), into this output's
 # -lib32 sibling, the way this one builds (a release's, with its
 # legal-info; a development one's; a clean one's). Then the package copies
 # them in again, so the image has what that build has now.
 if grep -q '^BR2_PACKAGE_LIB32=y' "$OUTPUT/.config"; then
 	lib32_targets=all
 	[ -z "${PLASTRON_RELEASE:-}" ] || lib32_targets="all legal-info"
+	# Which 32-bit world: Mesa's (lib32), or, for an image whose GPU driver
+	# exists as 64-bit only, the one with gl32 and no Mesa (lib32gl). The same
+	# sibling folder either way: an image has one of the two
+	lib32_flavor=lib32
+	! grep -q '^BR2_PACKAGE_LIB32_GL32=y' "$OUTPUT/.config" || lib32_flavor=lib32gl
 	# shellcheck disable=SC2086 # make's targets, each a word
-	FLAVOR=lib32 PLASTRON_OUTPUT=$OUTPUT-lib32 sh /src/scripts/build.sh $lib32_targets
+	FLAVOR=$lib32_flavor PLASTRON_OUTPUT=$OUTPUT-lib32 sh /src/scripts/build.sh $lib32_targets
 	make -C "$OUTPUT" -s --no-print-directory lib32-dirclean
 fi
 

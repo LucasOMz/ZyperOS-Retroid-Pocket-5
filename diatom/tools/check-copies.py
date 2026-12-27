@@ -12,7 +12,8 @@ recording's pill), port/recplane.c and recplane.h (that pill beside the
 frame), src/recproto.h (what Diatom and zyrec say), port/sharesign.h
 (whether somebody watches the screen live), src/safemove.h (a rename written
 out to the card), src/leftover.h (a leftover that may be its file's own
-data) and src/textadd.h (text added to what a buffer holds), are
+data) src/textadd.h (text added to what a buffer holds) and
+src/coreoptmax.h (the most options of one core), are
 ZyperOS's src/ files of the same names, which is
 where they are changed: the launcher, the Pixel 2's and the Brick's ports and
 portkeys draw the volume bar and read the theme from the same code, and the
@@ -58,7 +59,8 @@ COPIES = (
     ("port", "canvasfit.h"), ("src", "homehold.h"), ("port", "speakerquiet.h"),
     ("port", "recpill.c"), ("port", "recpill.h"), ("port", "recplane.c"), ("port", "recplane.h"),
     ("src", "recproto.h"), ("port", "sharesign.h"),
-    ("src", "safemove.h"), ("src", "leftover.h"), ("src", "textadd.h"),
+    ("src", "procstates.h"), ("src", "recsum.h"),
+    ("src", "safemove.h"), ("src", "leftover.h"), ("src", "textadd.h"), ("src", "coreoptmax.h"),
 )
 
 if not SRC.is_dir():

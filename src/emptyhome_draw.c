@@ -104,9 +104,31 @@ static void waiting(SDL_Renderer *r, const char *line, const char *sub, const eh
 	}
 }
 
-void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn zyper)
+static void ways_draw(SDL_Renderer *r, const eh_state *s, const char *title, const char *sub, eh_zyper_fn zyper)
 {
 	TTF_Font *ft = ui_font(UI_F_TITLE), *fs = page_font(PAGE_META);
+
+	/* Zyper at the left of the heading, and the heading with its smaller
+	 * line under it, where every page has them (src/ds/page.h's frame,
+	 * DS_HEAD_SUB's places; its smaller line in the home's own face) */
+	if (zyper) zyper(r, DS_PAGE_ZYPER_X, DS_PAGE_ZYPER_Y, DS_PAGE_ZYPER_H);
+	ui_text(r, ft, title, DS_PAGE_HEAD_X, ui_cap_y(ft, DS_PAGE_TITLE_Y), -1, UI_TEXT);
+	ui_text(r, fs, sub, DS_PAGE_HEAD_X, ui_cap_y(fs, DS_PAGE_SUB_Y), -1,
+	        UI_TEXT_SOFT);
+	card(r, s, EH_USB, EH_CARD_X0);
+	card(r, s, EH_WIFI, EH_CARD_X1);
+	ui_text(r, fs, T(S_EMPTYHOME_BIOS), 512, ui_cap_y(fs, EH_BIOS_CY), 0,
+	        UI_TEXT_DIM);
+}
+
+void eh_page_draw(SDL_Renderer *r, const eh_state *s, const eh_head *head, eh_zyper_fn zyper)
+{
+	ways_draw(r, s, head->title, head->sub, zyper);
+	page_hint(r, "B", head->back, 64, canvas_foot_y(), false, false);
+}
+
+void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn zyper)
+{
 	const char *line, *sub;
 
 	if (eh_waits(s, &line, &sub)) {
@@ -114,17 +136,7 @@ void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn z
 		foot(r, s);
 		return;
 	}
-	/* Zyper at the left of the heading, and the heading with its smaller
-	 * line under it, where every page has them (src/ds/page.h's frame,
-	 * DS_HEAD_SUB's places; its smaller line in the home's own face) */
-	if (zyper) zyper(r, DS_PAGE_ZYPER_X, DS_PAGE_ZYPER_Y, DS_PAGE_ZYPER_H);
-	ui_text(r, ft, T(S_EMPTYHOME_NO_GAMES_YET), DS_PAGE_HEAD_X, ui_cap_y(ft, DS_PAGE_TITLE_Y), -1, UI_TEXT);
-	ui_text(r, fs, T(S_EMPTYHOME_ADD_THEM), DS_PAGE_HEAD_X, ui_cap_y(fs, DS_PAGE_SUB_Y), -1,
-	        UI_TEXT_SOFT);
-	card(r, s, EH_USB, EH_CARD_X0);
-	card(r, s, EH_WIFI, EH_CARD_X1);
-	ui_text(r, fs, T(S_EMPTYHOME_BIOS), 512, ui_cap_y(fs, EH_BIOS_CY), 0,
-	        UI_TEXT_DIM);
+	ways_draw(r, s, T(S_EMPTYHOME_NO_GAMES_YET), T(S_EMPTYHOME_ADD_THEM), zyper);
 	foot(r, s);
 }
 

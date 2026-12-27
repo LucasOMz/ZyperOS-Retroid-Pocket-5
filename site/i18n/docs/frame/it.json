@@ -92,5 +92,9 @@
  "With no handheld": "Senza una console",
  "ZyperOS Simulator": "ZyperOS Simulator",
  "ZyperOS in QEMU": "ZyperOS in QEMU",
- "Build for ZyperOS": "Sviluppa per ZyperOS"
+ "Build for ZyperOS": "Sviluppa per ZyperOS",
+ "ZyperOS": "ZyperOS",
+ "On a handheld": "Su una console",
+ "The screen": "Lo schermo",
+ "The buttons": "I tasti"
 }

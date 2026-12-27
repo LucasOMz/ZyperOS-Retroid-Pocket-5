@@ -27,6 +27,7 @@ It fails unless:
 
 Passed over, and said so, on a machine with no network to ask on: the page
 says Needs Wi-Fi there (src/net.c's net_online)."""
+import fcntl
 import http.server
 import importlib.util
 import json
@@ -86,10 +87,20 @@ def make_card(card):
     R.png_rgb(album.parent / ".media" / "First Light.png", 512, 512, [[(52, 96, 148)] * 512] * 512)
 
 
+def launch(args, **kw):
+    """The launcher, one at a time on this machine: its music lane keeps LRCLIB's reply at one
+    place, /tmp/zyperos-lrclib-lane.json (src/musicdl.c), so of two launchers side by side (this
+    check and check-dl-phone in one gate) one took the other's reply away, and a song LRCLIB does
+    not have was a request that failed."""
+    with open("/tmp/zyperos-lrclib-lane.lock", "a") as turn:
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        return subprocess.run(args, **kw)
+
+
 def walk(binary, card, script, url):
     env = dict(R.env_for(card), ZYPEROS_DOWNLOADS_TEST=script, ZYPEROS_LRCLIB_URL=url)
-    p = subprocess.run([str(binary), "--lang", "en"], cwd=ROOT, env=env, text=True, errors="replace",
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+    p = launch([str(binary), "--lang", "en"], cwd=ROOT, env=env, text=True, errors="replace",
+               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
     hubs = [m.groups() for m in map(HUB.match, p.stdout.splitlines()) if m]
     music = [dict(zip(("on", "known", "covers", "lyrics", "live", "done", "of", "got_covers", "got_lyrics", "why"),
                       [int(x) if x.isdigit() else x for x in m.groups()]))

@@ -57,6 +57,7 @@ void diatom_options_forget(const void *owner) { (void)owner; }
 void diatom_rumble_reset(void) {}
 void diatom_sgb_apply(const unsigned char *rom, size_t size) { (void)rom; (void)size; }
 bool diatom_zip_damaged(void) { return false; }
+void ps_before_start(void) {}
 bool diatom_zip_is(const char *path) { (void)path; return false; }
 bool diatom_zip_load(const char *path, void **out, size_t *out_len, char *name, size_t name_len)
 { (void)path; (void)out; (void)out_len; (void)name; (void)name_len; return false; }

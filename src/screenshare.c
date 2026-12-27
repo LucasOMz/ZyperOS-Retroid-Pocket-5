@@ -380,6 +380,9 @@ void screenshare_tick(unsigned now_ms)
 	bool closed, half, has;
 	const bool first = !G.any_look;
 
+	/* Never set up: a launcher started for one page alone has a menu's
+	 * loop, which comes by here, and no share */
+	if (!g_ops) return;
 	if (G.handed || (G.any_look && now_ms - G.looked < LOOK_MS)) return;
 	dying_look(now_ms);
 	G.looked = now_ms;

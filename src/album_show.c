@@ -15,6 +15,8 @@
 #include "panel.h"
 #include "private.h"
 #include "randgame.h"
+#include "saver_card.h"
+#include "shelf_draw.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
@@ -32,15 +34,14 @@
 /* The server's photos one can go through: more than half an hour of them,
  * which is when Auto Off ends it */
 #define SHOW_MOST 600
-/* The words' slab, as the screensaver's (src/saver_screen.c) */
-#define SLAB_IN 48
 
 /* One picture of it: its texture, and its words */
 typedef struct {
 	album_tex x;
 	int i;                /* its place in the list, -1 none */
 	unsigned gen;         /* texload_gen when it was asked for */
-	char name[192], facts[224];
+	char name[192], sys[128], when[224];
+	bool fitted;          /* its texture was looked at for the screen (slide_fit) */
 } slide;
 
 typedef struct {
@@ -50,7 +51,12 @@ typedef struct {
 	int n;
 	ashow s;
 	slide on, next;
-	bool came;            /* a picture came since the last frame */
+	saver_card card;      /* its words, as Game Videos has a game's */
+	pixelbox time;        /* ...and the time, as it has it */
+	bool shut;            /* Zyper's eyes over them */
+	time_t sec;           /* the second the time was drawn in */
+	bool still;           /* a host shot, never the frame in thirty with them shut */
+	bool came;            /* a picture came since the last frame, or he blinked */
 } show;
 
 /* The one that runs, for a picture that comes back */
@@ -68,6 +74,23 @@ static int panel_side(void)
 	return (int)lroundf((float)(ZYPEROS_SCREEN_W > ZYPEROS_SCREEN_H ? ZYPEROS_SCREEN_W : ZYPEROS_SCREEN_H) * ds_focus_k());
 }
 
+/* A picture's words as the page says them, system, dot, day, under its
+ * name: the system apart, which the card has a console for. The
+ * server's photos have none. */
+static void slide_words(show *w, slide *d)
+{
+	static const char DOT[] = " \xc2\xb7 ";
+	const char *at;
+
+	album_words(w->st, w->it[d->i], d->name, sizeof d->name, d->when, sizeof d->when);
+	d->sys[0] = 0;
+	if (w->st->list_imm || !(at = strstr(d->when, DOT)) || (size_t)(at - d->when) >= sizeof d->sys) return;
+	memcpy(d->sys, d->when, (size_t)(at - d->when));
+	d->sys[at - d->when] = 0;
+	at += sizeof DOT - 1;
+	memmove(d->when, at, strlen(at) + 1);
+}
+
 /* Picture `i` of the list in `d`, asked for once */
 static void slide_want(show *w, slide *d, int i)
 {
@@ -76,7 +99,7 @@ static void slide_want(show *w, slide *d, int i)
 	if (d->i != i) {
 		slide_drop(d);
 		d->i = i;
-		album_words(w->st, w->it[i], d->name, sizeof d->name, d->facts, sizeof d->facts);
+		slide_words(w, d);
 	}
 	if (d->x.asked && d->gen != texload_gen()) d->x.asked = false;
 	if (d->x.t || d->x.asked || d->x.failed) return;
@@ -116,6 +139,64 @@ void album_show_got(texload_got *g)
 	}
 }
 
+/* How large it is on the panel: all of it, in its own shape, as a game and a
+ * game's video have the screen. The viewer is where a screenshot is only ever
+ * a whole number of times its size. */
+static void slide_size(const slide *d, int *w, int *h)
+{
+	const float k = ds_focus_k();
+
+	alb_fit(d->x.w, d->x.h, (int)lroundf((float)ZYPEROS_SCREEN_W * k), (int)lroundf((float)ZYPEROS_SCREEN_H * k), false, w, h);
+}
+
+/* A screenshot that does not come out at a whole number of the panel's pixels
+ * is made larger by the next whole number once, pixel by pixel, and that is
+ * fitted: each of its pixels keeps its edges, one of the panel's mixed between
+ * two, which is what Sharp is in a game. Fitted as it is it would be a blur. */
+static void slide_fit(show *w, slide *d)
+{
+	SDL_Renderer *r = w->st->a->r;
+	SDL_Texture *t, *was;
+	SDL_Rect view, clip;
+	SDL_bool clipped;
+	float sx, sy;
+	int ow, oh, k;
+
+	if (!d->x.t || d->fitted) return;
+	d->fitted = true;
+	SDL_SetTextureScaleMode(d->x.t, SDL_ScaleModeLinear);
+	if (w->it[d->i]->kind != ALB_SHOT) return;
+	slide_size(d, &ow, &oh);
+	if (ow <= d->x.w || oh <= d->x.h) return;
+	if (ow % d->x.w == 0 && oh % d->x.h == 0) {
+		SDL_SetTextureScaleMode(d->x.t, SDL_ScaleModeNearest);
+		return;
+	}
+	k = SDL_max(ow / d->x.w, oh / d->x.h) + 1;
+	t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, d->x.w * k, d->x.h * k);
+	if (!t) return;
+	was = SDL_GetRenderTarget(r);
+	SDL_RenderGetViewport(r, &view);
+	SDL_RenderGetScale(r, &sx, &sy);
+	clipped = SDL_RenderIsClipEnabled(r);
+	SDL_RenderGetClipRect(r, &clip);
+	if (SDL_SetRenderTarget(r, t) != 0) {
+		SDL_DestroyTexture(t);
+		return;
+	}
+	SDL_SetTextureScaleMode(d->x.t, SDL_ScaleModeNearest);
+	SDL_SetTextureBlendMode(d->x.t, SDL_BLENDMODE_NONE);
+	SDL_RenderCopy(r, d->x.t, NULL, NULL);
+	SDL_SetRenderTarget(r, was);
+	SDL_RenderSetScale(r, sx, sy);
+	SDL_RenderSetViewport(r, &view);
+	SDL_RenderSetClipRect(r, clipped ? &clip : NULL);
+	SDL_DestroyTexture(d->x.t);
+	SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+	SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+	d->x.t = t;
+}
+
 /* The pictures follow the times: what is on, and what is read for after it */
 static void follow(show *w)
 {
@@ -127,11 +208,21 @@ static void follow(show *w)
 	}
 	slide_want(w, &w->on, w->s.at);
 	if (w->s.next != w->s.at) slide_want(w, &w->next, w->s.next);
+	slide_fit(w, &w->on);
+	slide_fit(w, &w->next);
 }
 
 /* The first one that cannot be read has nothing to fade from */
 static void step(show *w, unsigned now)
 {
+	if (saver_card_blinks(now) != w->shut) {
+		w->shut = !w->shut;
+		w->came = true;
+	}
+	if (time(NULL) != w->sec) {
+		w->sec = time(NULL);
+		w->came = true;
+	}
 	follow(w);
 	if (w->on.x.failed && w->s.next != w->s.at) {
 		int at = w->s.next, passed = w->s.passed + 1;
@@ -149,45 +240,40 @@ static void draw_slide(show *w, const slide *d, float part)
 {
 	SDL_Renderer *r = w->st->a->r;
 	const alb_item *it;
-	float k = ds_focus_k();
-	int pw = (int)lroundf((float)ZYPEROS_SCREEN_W * k), ph = (int)lroundf((float)ZYPEROS_SCREEN_H * k), ow, oh;
-	bool shot;
+	const float k = ds_focus_k();
+	int ow, oh;
 	SDL_FRect q;
 
 	if (!d->x.t || part <= 0) return;
 	it = w->it[d->i];
 	if (alb_from_immich(it)) private_mark();
-	shot = it->kind == ALB_SHOT;
-	alb_fit(d->x.w, d->x.h, pw, ph, shot, &ow, &oh);
+	slide_size(d, &ow, &oh);
 	q.w = (float)ow / k;
 	q.h = (float)oh / k;
-	q.x = ((float)ZYPEROS_SCREEN_W - q.w) / 2;
-	q.y = ((float)ZYPEROS_SCREEN_H - q.h) / 2;
-	SDL_SetTextureScaleMode(d->x.t, shot && ow >= d->x.w ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+	/* From a whole pixel of the panel */
+	q.x = floorf(((float)ZYPEROS_SCREEN_W * k - (float)ow) / 2 + .01f) / k;
+	q.y = floorf(((float)ZYPEROS_SCREEN_H * k - (float)oh) / 2 + .01f) / k;
 	SDL_SetTextureAlphaMod(d->x.t, (Uint8)lroundf(255 * part));
 	SDL_RenderCopyF(r, d->x.t, NULL, &q);
 	SDL_SetTextureAlphaMod(d->x.t, 255);
 }
 
-static void draw_words(show *w, const slide *d, float part)
+static void draw_words(show *w, const slide *d, float part, unsigned now)
 {
-	SDL_Renderer *r = w->st->a->r;
-	TTF_Font *fl = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_META);
-	int line_l = ui_font_line(UI_F_LABEL), line_m = ui_font_line(UI_F_META), h = DS_ALBUM_SLAB_PAD_Y * 2 + line_l + DS_ALBUM_SLAB_GAP + line_m;
-	int most = ZYPEROS_SCREEN_W - 2 * SLAB_IN - 2 * DS_ALBUM_SLAB_PAD_X, wn, wf, y = ZYPEROS_SCREEN_H - SLAB_IN - h;
-	char name[192], facts[224];
-	SDL_Rect q;
+	const app *a = w->st->a;
+	const system_cfg *sys = NULL;
+	saver_card_words words = { .name = d->name, .sys = d->sys, .when = d->when, .one_line = true };
+	int of;
 
-	if (part <= 0) return;
-	if (d->i >= 0 && alb_from_immich(w->it[d->i])) private_mark();
-	ui_fit_text(fl, d->name, name, sizeof name, most);
-	ui_fit_text(fm, d->facts, facts, sizeof facts, most);
-	wn = ui_text_width(fl, name);
-	wf = ui_text_width(fm, facts);
-	q = (SDL_Rect){ SLAB_IN, y, (wn > wf ? wn : wf) + 2 * DS_ALBUM_SLAB_PAD_X, h };
-	ui_round_rect(r, &q, DS_RADIUS_PANEL < h / 2 ? DS_RADIUS_PANEL : h / 2, ui_col(theme()->surface, (Uint8)lroundf(255 * 0.85f * part)));
-	ui_text(r, fl, name, q.x + DS_ALBUM_SLAB_PAD_X, ui_line_y(UI_F_LABEL, y + DS_ALBUM_SLAB_PAD_Y), -1, ui_fade(UI_TEXT, part));
-	ui_text(r, fm, facts, q.x + DS_ALBUM_SLAB_PAD_X, ui_line_y(UI_F_META, y + DS_ALBUM_SLAB_PAD_Y + line_l + DS_ALBUM_SLAB_GAP), -1, ui_fade(UI_TEXT_DIM, part));
+	if (part <= 0 || d->i < 0) return;
+	if (alb_from_immich(w->it[d->i])) private_mark();
+	of = w->it[d->i]->owner;
+	if (d->sys[0] && of >= 0 && of < sys_kept(a)) sys = &a->sys.systems[of];
+	if (sys) {
+		words.tag = sys->tag;
+		words.accent = sys->accent;
+	}
+	saver_card_draw(a->r, &w->card, &words, part, w->still ? 1000 : now);
 }
 
 static void draw(show *w, unsigned now)
@@ -202,8 +288,9 @@ static void draw(show *w, unsigned now)
 	draw_slide(w, &w->on, 1 - part);
 	draw_slide(w, &w->next, part);
 	/* One's words go, then the other's come: never two over each other */
-	if (part < .5f) draw_words(w, &w->on, 1 - 2 * part);
-	else draw_words(w, &w->next, 2 * part - 1);
+	if (part < .5f) draw_words(w, &w->on, 1 - 2 * part, now);
+	else draw_words(w, &w->next, 2 * part - 1, now);
+	saver_time_draw(r, &w->time);
 	w->came = false;
 }
 
@@ -223,6 +310,8 @@ static void end(show *w)
 {
 	slide_drop(&w->on);
 	slide_drop(&w->next);
+	saver_card_free(&w->card);
+	pixelbox_free(&w->time);
 	if (g_show == w) g_show = NULL;
 }
 
@@ -442,6 +531,7 @@ void album_show_shot(album_state *st, bool fade)
 		w.s.fading = true;
 		w.s.fade_at = anim_now() - DS_MS_SHOW_FADE / 2;
 	}
+	w.still = true;
 	ui_fit_frame();
 	draw(&w, anim_now());
 }

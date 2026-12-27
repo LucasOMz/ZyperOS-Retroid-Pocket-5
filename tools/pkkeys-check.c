@@ -1557,7 +1557,7 @@ static void the_screenshot_feel(void)
 					if (channels[c]) db_set_str(d, "channels", channels[c]);
 					db_close(d);
 					sqlite3_open_v2(sc.db, &q, SQLITE_OPEN_READONLY, NULL);
-					pk_shot_feel(q, dac, wired, &f);
+					pk_shot_feel(q, dac, wired, false, &f);
 					uisound_sides(aout_channels_parse(channels[c] ? channels[c] : "auto"), aout_resolve(&st),
 					              &wl, &wr);
 					ck(f.buzz_pct == want_pct,
@@ -1574,6 +1574,16 @@ static void the_screenshot_feel(void)
 					   "feel: Audio Channels %s on %s, sides %d %d; got %d %d",
 					   channels[c] ? channels[c] : "(none)", dac ? "a DAC" : wired ? "headphones" : "the speaker",
 					   wl, wr, f.left, f.right);
+					/* Over an app: the same buzz, and no voice whatever
+					 * UI Sounds says */
+					{
+						pk_feel over;
+
+						pk_shot_feel(q, dac, wired, true, &over);
+						ck(over.voice == -1 && over.buzz_pct == want_pct,
+						   "feel: over an app, UI Sounds %s: no shutter (voice -1), and the buzz as over a "
+						   "port; got voice %d, %d%%", sounds[b] ? sounds[b] : "(none)", over.voice, over.buzz_pct);
+					}
 					sqlite3_close(q);
 					scratch_drop(&sc);
 				}
@@ -1590,10 +1600,13 @@ static void the_screenshot_feel(void)
 	{
 		pk_feel f;
 
-		pk_shot_feel(NULL, false, false, &f);
+		pk_shot_feel(NULL, false, false, false, &f);
 		ck(f.buzz_pct == rumble_level_pct(RUMBLE_DEFAULT) && f.voice == DS_VOICE_DEFAULT &&
 		   !strcmp(f.device, "default") && f.left && f.right,
 		   "feel: with no database, the launcher's defaults: a full buzz and Wood's shutter, both sides");
+		pk_shot_feel(NULL, false, false, true, &f);
+		ck(f.voice == -1 && f.buzz_pct == rumble_level_pct(RUMBLE_DEFAULT),
+		   "feel: over an app the shutter has no voice, with the launcher's defaults too, and the buzz is whole");
 	}
 }
 

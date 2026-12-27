@@ -95,10 +95,13 @@ endif
 # The R36S's device trees (board/r36s/dts: ROCKNIX's and ZyperOS's over it),
 # on the Pixel 2's rk3326.dtsi, as the Pixel 2's are added, and built with
 # their symbols (-@), so the boot script can lay a panel's overlay on them
-# (board/r36s/boot-prelude.cmd)
+# (board/r36s/boot-prelude.cmd). And the overlay the kernel lays itself for a
+# card whose boot files are older than it (9-r36s-board-overlays.patch), from
+# the source of the card's own
 define R36S_LINUX_ADD_DTS
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts/* \
 		$(@D)/arch/arm64/boot/dts/rockchip/
+	cp $(BR2_EXTERNAL_PX2_PATH)/board/r36s/overlays/board-v30.dts $(@D)/drivers/soc/rockchip/board-v30.dtso
 	grep -q rk3326-gameconsole-r36s-y3506-zyperos $(@D)/arch/arm64/boot/dts/rockchip/Makefile || \
 		printf '%s\n' 'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s.dtb rk3326-gameconsole-r36s-zyperos.dtb' \
 		'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s-clone-zyperos.dtb' \
@@ -108,9 +111,16 @@ define R36S_LINUX_ADD_DTS
 		'DTC_FLAGS_rk3326-gameconsole-r36s-y3506-zyperos := -@' \
 		>> $(@D)/arch/arm64/boot/dts/rockchip/Makefile
 endef
+# Its fragment held to the config the kernel is built with, before it is built
+define R36S_LINUX_CHECK_FRAGMENT
+	sh $(BR2_EXTERNAL_PX2_PATH)/../scripts/kernel-fragment-check.sh $(@D)/.config \
+		$(BR2_EXTERNAL_PX2_PATH)/board/r36s/linux-r36s.fragment
+endef
 ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
-LINUX_PRE_BUILD_HOOKS += R36S_LINUX_ADD_DTS
-LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts
+LINUX_PRE_BUILD_HOOKS += R36S_LINUX_CHECK_FRAGMENT R36S_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts \
+	$(BR2_EXTERNAL_PX2_PATH)/board/r36s/overlays/board-v30.dts \
+	$(BR2_EXTERNAL_PX2_PATH)/board/r36s/linux-r36s.fragment $(BR2_EXTERNAL_PX2_PATH)/../scripts/kernel-fragment-check.sh
 endif
 
 # The RG35XX SP's device trees (board/rg35xxsp/dts: ZyperOS's over ROCKNIX's
@@ -181,6 +191,9 @@ LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/linux-ksyms.txt
 endif
 LINUX_PLASTRON_HOOKS = $(foreach h,$(LINUX_PRE_BUILD_HOOKS),$(value $(h)))
 
+# What the kernel states about apps (each board's linux/apps-level)
+include $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/apps-level.mk
+
 # The Brick's SDL2 draws through Imagination's EGL on the framebuffer, with
 # the video driver board/brick/patches/sdl2 adds (it is off unless asked for)
 ifeq ($(BR2_PACKAGE_PVR_GE8300),y)
@@ -218,6 +231,19 @@ define PX2_BOOT_READ_MAKE
 	sh $(BR2_EXTERNAL_PX2_PATH)/board/px2/boot-read.sh $(TARGET_DIR) $(PX2_BOOT_SORT)
 endef
 ROOTFS_SQUASHFS_PRE_GEN_HOOKS += PX2_BOOT_READ_MAKE
+endif
+# The start's first program and the files it reads first (package/zystart),
+# after the order above; then whether the image leaves its records their room
+ifeq ($(BR2_PACKAGE_ZYSTART),y)
+define ZYSTART_IMAGE_MAKE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/start-first.sh $(TARGET_DIR) $(PX2_BOOT_SORT) \
+		$(BR2_EXTERNAL_PX2_PATH)/board/$(patsubst pixel2,px2,$(ZYSTART_DEVICE))/start-hot.txt $(TARGET_DIR)/usr/share/splash
+endef
+define ZYSTART_IMAGE_SIZE
+	sh $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/start-size.sh $@ /zyperos/src/startword.h
+endef
+ROOTFS_SQUASHFS_PRE_GEN_HOOKS += ZYSTART_IMAGE_MAKE
+ROOTFS_SQUASHFS_POST_GEN_HOOKS += ZYSTART_IMAGE_SIZE
 endif
 endif
 
@@ -257,6 +283,13 @@ endif
 # GL/gl.h, which libglvnd installs (Mesa's own, -Dopengl=true, without it).
 ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
+endif
+
+# Vulkan in SDL2, for ports whose engine has a Vulkan renderer. SDL loads the
+# loader only when a program asks for a Vulkan window, so the launcher and the
+# OpenGL ports stay as they are. Buildroot turns it off.
+ifeq ($(BR2_PACKAGE_MESA3D_PX2)$(BR2_PACKAGE_VULKAN_LOADER),yy)
+SDL2_CONF_OPTS += --enable-video-vulkan
 endif
 
 # The Vulkan headers' registry (vk.xml and the scripts that write headers from

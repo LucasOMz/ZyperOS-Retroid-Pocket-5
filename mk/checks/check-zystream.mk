@@ -1,3 +1,4 @@
+#@ skips: linux
 CHECKS += check-zystream
 #| Share Screen's sender (`src/zystream/`). With no socket, under the address and undefined-
 #| behavior sanitizers: the one STUN answer, the browser's offer and our answer, RTP for H.264

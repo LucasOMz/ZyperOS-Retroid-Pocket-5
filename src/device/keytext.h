@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* src/device/keytext.h: a keyboard's keys while the on-screen keyboard takes
- * its text (src/device/brick.c, on SDL's events: a keyboard on the Brick's
- * port, the Simulator's, the computer's in desk mode), beside
+ * its text (src/device/brick.c, on SDL's events: the Simulator's keyboard, the
+ * computer's in desk mode; a handheld's port has the same in src/outpad.c), beside
  * src/device/keymap.h's one map for its buttons. A file of its own, as
  * tools/keymap-check.py holds every key of keymap.h's to the Simulator's and
  * Diatom's window. */

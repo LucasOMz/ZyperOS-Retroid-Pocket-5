@@ -254,8 +254,8 @@ int main(void)
 	char key[64], pin[16], was[16];
 	unsigned now = 0;
 
-	/* Never set up: a stop has nothing to go by, and touches nothing (screenshare_leave ends what is there) */
-	screenshare_stop_now(); screenshare_stop(); screenshare_settle();
+	/* Never set up: a stop has nothing to go by, and touches nothing (screenshare_leave ends what is there); nor has a look */
+	screenshare_stop_now(); screenshare_stop(); screenshare_settle(); tick_at(1); tick_at(5000);
 	CHECK(!screenshare_on() && !g_log[0]);
 
 	/* No address: no start, nothing written or started */

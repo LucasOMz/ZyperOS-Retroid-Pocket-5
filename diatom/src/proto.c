@@ -20,7 +20,13 @@
  * name=<it> version=<it>` (corefail.h): why is machine, library, version,
  * symbol or other, name the library's file or the function's, so the launcher
  * can say it on the screen. An older launcher reads the ERROR and no more.
- * A game whose zip is damaged is `ERROR code=rom_unreadable why=damaged`.
+ * A game whose zip or Beehive pack is damaged is `ERROR code=rom_unreadable
+ * why=damaged`.
+ *
+ * As a game ends Diatom writes its save, its state and its picture to the
+ * card before EXIT: `WRITING on=1` as it begins and `WRITING on=0` once they are
+ * there, so a launcher that ends a Diatom which does not answer STOP gives
+ * this one the time. An older launcher ignores both.
  *
  * A state RUN hands over that the core refuses is `REFUSED path=<it>`: the
  * game starts without it, and the launcher keeps that file from the auto
@@ -255,6 +261,8 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETPLAYER2")) out->kind = DIATOM_MSG_SETPLAYER2;
 	else if (!strcmp(field, "SAME"))       out->kind = DIATOM_MSG_SAME;
 	else if (!strcmp(field, "SETSAME"))    out->kind = DIATOM_MSG_SETSAME;
+	else if (!strcmp(field, "USB2"))       out->kind = DIATOM_MSG_USB2;
+	else if (!strcmp(field, "SETUSB2"))    out->kind = DIATOM_MSG_SETUSB2;
 	else if (!strcmp(field, "SETPOWERHOLD")) out->kind = DIATOM_MSG_SETPOWERHOLD;
 	else if (!strcmp(field, "SETHUD"))       out->kind = DIATOM_MSG_SETHUD;
 	else if (!strcmp(field, "SETRUMBLE"))    out->kind = DIATOM_MSG_SETRUMBLE;
@@ -339,6 +347,7 @@ static void parse_line(char *line, diatom_msg *out)
 		else if (!strcmp(field, "screens")) out->screens = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "frameskip"))
 			snprintf(out->frameskip, sizeof out->frameskip, "%s", v);
+		else if (!strcmp(field, "framerate")) out->framerate = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "power"))
 			snprintf(out->power, sizeof out->power, "%s", v);
 		else if (!strcmp(field, "pace"))
@@ -359,6 +368,8 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->stick, sizeof out->stick, "%s", v);
 		else if (!strcmp(field, "lstick"))
 			snprintf(out->lstick, sizeof out->lstick, "%s", v);
+		else if (!strcmp(field, "usbpad"))
+			out->usbpad = (int)strtol(v, NULL, 10);
 		/* RUN's hotkeys= and SETHOTKEYS' keys=, one slot */
 		else if (!strcmp(field, "hotkeys") || !strcmp(field, "keys"))
 			snprintf(out->hotkeys, sizeof out->hotkeys, "%s", v);
@@ -404,6 +415,8 @@ static void parse_line(char *line, diatom_msg *out)
 		/* SETPOWERHOLD's other number, how far the hold has got, into the
 		 * other integer slot, as ms is into count */
 		else if (!strcmp(field, "at"))    out->index = (int)strtol(v, NULL, 10);
+		/* SETIDLE's other number, how long before to say ALONE, the same */
+		else if (!strcmp(field, "warn"))  out->index = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "done"))  out->done = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "mode"))  snprintf(out->dmode,  sizeof out->dmode,  "%s", v);
 		else if (!strcmp(field, "filter"))snprintf(out->dfilter,sizeof out->dfilter,"%s", v);
@@ -694,6 +707,11 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * so proto stays 14: an old Diatom ignores the verb and never
 		 * answers, so the launcher's ask waits out its half second and
 		 * says it did not turn on. */
+		/* SETUSB2 on=1|0: a pad plugged into the handheld is player 2, or
+		 * plays as player 1 beside the handheld's buttons, answered USB2
+		 * on=1|0; on only while a game runs, no guest has port 1 and the
+		 * core has one. RUN usbpad=2 starts a game with it on. Additive, as
+		 * SETSAME is. */
 		/* SETPOWERHOLD on=1 ms= at= | on=0 [done=1]: POWER held over a game,
 		 * with the launcher's Power Button on Hold; the port draws the
 		 * settings pill filling on its own clock (diatom_port_power_hold).

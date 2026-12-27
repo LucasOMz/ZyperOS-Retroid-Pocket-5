@@ -63,7 +63,7 @@ page's fixture names; the in-game menu and Controls shots stand over a
 Spyro the Dragon screenshot; the video snaps behind the play marks are two
 seconds of each game's libretro screenshot. `captures.json` names every
 picture used, its set and its checksum. The games and their art belong to
-their owners: ZyperOS ships no games and no art, and only these composed
+their owners: ZyperOS ships only free games by their authors (`res/starter`) and no art of others, and only these composed
 screenshots are in the repository.
 
 The home screens show ZyperOS's own system art (design/systems/original,

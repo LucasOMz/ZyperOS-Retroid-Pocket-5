@@ -162,7 +162,8 @@ def insmods(text):
         m = re.match(r"\s*for (\w+) in ([\w -]+);", code)
         if m:
             loop[m[1]] = m[2].split()
-        if not re.search(r"(^|[;&|({]|\|\||&&)\s*insmod\s", code):
+        # by itself, or under the Wi-Fi script's step, which gives it its seconds
+        if not re.search(r"(^|[;&|({]|\|\||&&)\s*(step\s+(-q\s+)?\d+\s+)?insmod\s", code):
             continue
         m = re.search(r"insmod\s+\S*/(\$?)([\w-]+)\.ko\b", code)
         if m and not m[1]:

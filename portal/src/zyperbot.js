@@ -216,7 +216,7 @@ const line = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, ma
 // ask's own words still say how to send each thing). Read as NFKC, so wide
 // and look-alike punctuation counts: an at sign, a scheme, any name.name
 // (a domain), an IP address
-const LINKISH = /@|:\/\/|[\p{L}\p{N}_-]\.[\p{L}][\p{L}\p{N}-]*|\d+\.\d+\.\d+\.\d+|[\u2024\u2027\uFE52\uFF0E\u3002]/u;
+export const LINKISH = /@|:\/\/|[\p{L}\p{N}_-]\.[\p{L}][\p{L}\p{N}-]*|\d+\.\d+\.\d+\.\d+|[\u2024\u2027\uFE52\uFF0E\u3002]/u;
 const safeNote = s => { const t = line(s, 300); return LINKISH.test(t.normalize("NFKC")) ? "" : t; };
 const flag = why => ({ action: "flag", why: line(why, WHY_MAX) });
 // The items it may name (merge, related): the index and "nearest", by id
@@ -304,13 +304,13 @@ async function act(env, ctx, r, d) {
 
 // The API refused the key, or a model it does not know or may not use: a
 // setting to fix. No more this tick; the alarm bot says why until a review goes
-const refused = e => e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError;
-async function stopped(env, e) {
+export const refused = e => e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError;
+export async function stopped(env, e) {
   console.error("zyperbot: the API refused the key or the model", e.status, e.message);
   await putSetting(env.DB, "zyperbot_stopped", JSON.stringify({ at: now(), why: line(e.message, WHY_MAX) }));
   return { stop: true };
 }
-const newClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT, maxRetries: TRIES });
+export const newClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT, maxRetries: TRIES });
 // Not read yet, or read once and answered since
 const toRead = id => `SELECT r.* FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id WHERE r.id = ${Number(id)} AND (r.status = 'new' OR ${ownCheck(now())}) AND r.lang IS NOT NULL AND (b.request_id IS NULL OR b.requeued_at IS NOT NULL)`;
 

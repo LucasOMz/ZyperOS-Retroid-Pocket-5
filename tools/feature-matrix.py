@@ -791,6 +791,12 @@ def sync(h):
     return no(h.img.why_off("BR2_PACKAGE_SYNCTHING", "Syncthing"))
 
 
+def share_games(h):
+    if has_wifi(h) or h.v("link_cable"):
+        return yes()
+    return no("no Wi-Fi, and its port is not a host for another")
+
+
 def private_network(h, part, program):
     if part not in h.img.parts:
         return no(h.img.why_off(f"BR2_PACKAGE_ZYPER_{part.upper()}", program))
@@ -820,6 +826,12 @@ def adapter_off(h):
     return no("its kernel has no patch that turns the adapter off at power-off")
 
 
+def bluetooth_adapter(h):
+    if h.v("usb_bluetooth"):
+        return yes()
+    return no("its Wi-Fi is built in, so nothing has been made for an adapter (`usb_bluetooth` in its profile)")
+
+
 def closed_missing(h):
     rows, _ = h.installer
     mine = rows.get(h.id) or rows.get(h.image_id) or {}
@@ -829,6 +841,13 @@ def closed_missing(h):
     if (folder / "closed-missing.bin").exists():
         return yes()
     return no(f"its image's boot screen has no picture for it (`{rel(folder)}/closed-missing.bin`)")
+
+
+def free_games(h):
+    card = BR / "board" / h.img.board / "genimage.cfg"
+    if re.search(r'image\s*=\s*"starter\.squashfs"', card.read_text()):
+        return yes()
+    return no(f"its card's image has no free games in the second system slot (`{rel(card)}`)")
 
 
 def flash_drive(h):
@@ -851,7 +870,7 @@ def phone_net(h):
 
 def usb_pads(h):
     if h.img.usb_host() and h.img.kernel_on("USB_HID"):
-        return yes()
+        return yes() if h.v("usb_port.pads") else no("its profile's `usb_port.pads` is off")
     if not h.img.usb_host():
         return no("its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)")
     return no("its kernel leaves out USB keyboards and pads (`CONFIG_USB_HID`)")
@@ -939,12 +958,13 @@ def cable_files(h):
 
 
 def port_rumble(h):
-    """A port asks the pad it reads, so the motor has to be the pad's"""
+    """A port asks the pad it reads: portkeys' copy of the joypad, which has
+    any motor ZyperOS itself runs (tools/pkcopy.c)"""
     if not h.helper("DEV_HELPER_PORTS"):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
     if not h.v("rumble") and not added_motor(h):
         return no("its profile's `rumble` is off")
-    return yes() if h.img.kernel_adds("has_rumble") else no("its pad's driver has no force feedback")
+    return yes()
 
 
 # The systems whose games it records, a field that comes with the recorder
@@ -1096,6 +1116,32 @@ def watchdog(h):
     return yes() if h.img.on("BR2_PACKAGE_HWDOG") else no(h.img.why_off("BR2_PACKAGE_HWDOG", "hwdog"))
 
 
+def lz4_kernel(h):
+    """The kernel's file in the image is the compressed one: the form its
+    flavor adds beside the plain one, or the only one it has"""
+    if h.img.facts.get("SYSTEM_BOOT_LZ4") or "Image.lz4" in h.img.facts.get("SYSTEM_BOOT", "").split():
+        return yes()
+    return no("its flavor names no compressed kernel (`SYSTEM_BOOT_LZ4`)")
+
+
+def fast_start(h):
+    if h.img.on("BR2_PACKAGE_ZYSTART"):
+        return yes()
+    return no(h.img.why_off("BR2_PACKAGE_ZYSTART", "zystart"))
+
+
+def quick_loader(h):
+    """The switch asks the chip and its memory, never the board's name"""
+    if not h.img.on("BR2_PACKAGE_QUICKLOAD"):
+        return no(h.img.why_off("BR2_PACKAGE_QUICKLOAD", "quickload"))
+    text = (ROOT / "plastron/buildroot/package/quickload/src/quickload.sh").read_text()
+    boards = re.search(r'BOARDS="([^"]*)"', text).group(1)
+    asks = "quickload asks the chip for an RK3326 with DDR3 (`chip`), and its line `BOARDS` "
+    if boards != "all":
+        return partly("On the boards seen with it", asks + "names " + ", ".join(boards.split()))
+    return partly("With DDR3 memory", asks + "has all")
+
+
 def turn_on(h):
     if not h.v("pwron"):
         return no("its profile names no power chip that keeps the time (`pwron`)")
@@ -1157,6 +1203,59 @@ def ports32(h):
     if h.img.on("BR2_PACKAGE_LIB32"):
         return yes()
     return no(h.img.why_off("BR2_PACKAGE_LIB32", "the 32-bit libraries"))
+
+
+def first_app(h):
+    """The Board item of the first app that was started on this handheld, by
+    hand: APPS_TRIED of its card's start script, where a script two handhelds
+    share has a line for each (`smartpro) APPS_TRIED=...`). Empty: none yet"""
+    text = (ROOT / "sd" / h.image_id / "device.sh").read_text()
+    tried = dict(re.findall(r"^(?:(\S+)\) *)?APPS_TRIED=(\d*)", text, re.M))
+    return tried.get(h.id, tried.get("*", tried.get("", "")))
+
+
+def apps(h, helper="DEV_HELPER_APPS"):
+    """What launch.sh's apps_open asks of a release"""
+    on, words = h.img.sh("HAS_APPS")
+    if not on:
+        return no(f"`HAS_APPS=0` in `sd/{h.image_id}/device.sh`" + (f": {words}" if words else ""))
+    if not h.helper(helper):
+        return unhelped(h, helper, "app store" if helper == "DEV_HELPER_STORE" else "tools for apps")
+    if not first_app(h):
+        return no(f"a release has it once a first app was started on one, by hand (`APPS_TRIED` in "
+                  f"`sd/{h.image_id}/device.sh`)")
+    return yes()
+
+
+def app_video(h):
+    if not h.v("video"):
+        return no("its profile's `video` is empty until it is measured with `tools/zyvideo-bench.c`")
+    return apps(h)
+
+
+def java_states(h):
+    if h.img.on("BR2_PACKAGE_ZYPEROS_CRIU"):
+        return yes()
+    return no(h.img.why_off("BR2_PACKAGE_ZYPEROS_CRIU", "CRIU"))
+
+
+def port_states(h):
+    if not h.helper("DEV_HELPER_PORTS"):
+        return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
+    if not h.img.on("BR2_PACKAGE_ZYPEROS_CRIU"):
+        return no(h.img.why_off("BR2_PACKAGE_ZYPEROS_CRIU", "CRIU"))
+    names = [s for s in (ROOT / "sd/zyperos/portstates.txt").read_text().splitlines() if s and s[0] != "#"]
+    if not names:
+        return no("no port is on `sd/zyperos/portstates.txt` yet")
+    return partly(f"{len(names)} port{'s' if len(names) > 1 else ''}", "the ports on `sd/zyperos/portstates.txt`")
+
+
+def port_vulkan(h):
+    if not h.helper("DEV_HELPER_PORTS"):
+        return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
+    if not h.img.on("BR2_PACKAGE_FNA3D"):
+        return no(h.img.why_off("BR2_PACKAGE_FNA3D", "ZyperOS's FNA3D"))
+    return yes()
 
 
 def desktop_gl(h):
@@ -1535,6 +1634,13 @@ ROWS = [
         needs=[("bluetooth", needs_pkg("BLUEZ5_UTILS"), "Bluetooth, and no `bluez5_utils` in its image"),
                ("bluetooth", lambda h: h.helper("DEV_HELPER_BTALSA"),
                 "Bluetooth, and no `DEV_HELPER_BTALSA` in its image's build")]),
+    row("Connections", "Bluetooth from a USB adapter",
+        "Yes where the profile's `usb_bluetooth` is true, on a handheld whose Wi-Fi is a USB adapter",
+        bluetooth_adapter, ["usb_bluetooth"],
+        add="the profile's `usb_bluetooth`; `bluez5_utils` and `bluez-alsa` in its image, and `btusb` in its kernel",
+        check="`make check-devices`, `make check-bt`", since="1.1.3",
+        guide="bluetooth",
+        needs=[("usb_bluetooth", needs_pkg("BLUEZ5_UTILS"), "Bluetooth from an adapter, and no `bluez5_utils` in its image")]),
     row("Connections", "NES Player 2",
         "Yes where the profile's `player2` is true (built and tried on it)",
         player2, ["player2", "DEV_HELPER_P2D"],
@@ -1577,6 +1683,12 @@ ROWS = [
         lambda h: private_network(h, "meshnet", "the Meshnet program"), ["part:meshnet", "pkg:ZYPER_MESHNET"],
         add="`BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
         check="`make check-mesh`, `make check-mesh-page`", since="1.1.3"),
+    row("Connections", "Share Games",
+        "Yes where it has Wi-Fi (the profile's `wifi`) or a USB-C port that can be the host for the other "
+        "handheld (`link_cable`)",
+        share_games, ["wifi", "link_cable"],
+        add="nothing of its own: the profile's `wifi`, and `link_cable` for one USB-C cable between two",
+        check="`make check-share`, `make check-sharecable`, `make check-sendgame`", since="1.1.3"),
     row("Connections", "Private Network with Tailscale",
         "Yes where its image carries the Tailscale program (the \"has\" line's `tailscale`) and its kernel has the "
         "tunnel it needs (`CONFIG_TUN`)",
@@ -1625,9 +1737,10 @@ ROWS = [
             "platform layer (`src/device/usbhost.c`)",
         check="`make check-usbrole`", guide="plugging-something-in"),
     row("Connections", "USB pads and keyboards",
-        "Yes where its port can be a USB host and its kernel has `CONFIG_USB_HID`",
-        usb_pads, ["pkg:USBROLE"],
-        add="`CONFIG_USB_HID` in its kernel and a port that powers one", check=""),
+        "Yes where its port can be a USB host, its kernel has `CONFIG_USB_HID` and the profile's `usb_port.pads` is on",
+        usb_pads, ["pkg:USBROLE", "usb_port.pads"],
+        add="`CONFIG_USB_HID` in its kernel, a port that powers one, and `usb_port.pads` in its profile",
+        check="`make check-outpad`, `make check-ownkeys`", guide="a-usb-pad-or-keyboard"),
     row("Connections", "Sound on a USB-C DAC",
         "Yes where its port can be a USB host and its kernel has `CONFIG_SND_USB_AUDIO`",
         usb_dac, ["pkg:USBROLE"],
@@ -1732,6 +1845,11 @@ ROWS = [
         video_out, [],
         add="the kernel's driver of its video output, and `plat_display_changed` in its platform layer",
         check=""),
+    row("Display", "Russian language",
+        "Yes on every handheld: the launcher's own. MENU, the tutorial and Zyper speak it, drawn in Inter, as Lexend "
+        "has no Cyrillic (`design/fonts/ru-menu.ttf`)",
+        everywhere, add="nothing: it comes with the launcher", check="`make check-strings`, `make check-i18n-shots`",
+        since="1.1.3"),
 
     row("Sound", "Music player",
         "Yes on every handheld: the launcher's own. MP4's Library with its artists, albums and playlists, lyrics and "
@@ -1800,6 +1918,26 @@ ROWS = [
         add="`hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node "
             "(step 4)",
         check="`make check-hwdog-devices`"),
+    row("Power and lights", "A kernel that starts sooner",
+        "Yes where its image carries the kernel compressed, about half as large: U-Boot reads it from the card in less "
+        "time",
+        lz4_kernel, [],
+        add="the kernel's `Image.lz4` in its image and its flavor, with a U-Boot that unpacks it at speed "
+            "(`docs/updates.md`, The kernel's form)",
+        check="`make check-plastron-flavors`"),
+    row("Power and lights", "The last home first at a start",
+        "Yes where its image carries zystart: after a normal power-off, the home as it was last is on the screen while "
+        "the system still starts",
+        fast_start, ["pkg:ZYSTART", "pkg:ZYSTART_DEVICE"],
+        add="`zystart` in its board's own config, with a header of its power chip's and panel's facts "
+            "(`package/zystart/src/r36s.h`)",
+        check="`make check-zystart`", since="1.1.3"),
+    row("Power and lights", "A loader that starts sooner",
+        "Yes where a second loader beside today's starts the kernel, on the chip and memory it was built for",
+        quick_loader, ["pkg:QUICKLOAD"],
+        add="`package/quickload` and a loader built for its chip and memory (`board/r36s/u-boot/quick`), its place "
+            "in the image free, and a start on a real one",
+        check="`make check-quickload`", since="1.1.3"),
     row("Power and lights", "How long POWER is held to turn it on",
         "The times of the power chip the profile's `pwron` names: MENU > Power Button > Turn On",
         turn_on, ["pwron"],
@@ -1855,6 +1993,21 @@ ROWS = [
         "with covers (`src/search_page.c`)",
         everywhere, add="nothing: it comes with the launcher", check="`make check-allgames`, `make check-searchpage`",
         since="1.1.3"),
+    row("Games and ports", "Free games on a new card",
+        "Yes where its card's image has them in the second system slot (`starter.squashfs` in its board's "
+        "`genimage.cfg`): a new card's first start copies them to the games partition (`res/starter/games.txt`)",
+        free_games, add="`image = \"starter.squashfs\"` in the second system slot of its board's `genimage.cfg`",
+        check="`make check-starter`, `make check-starter-home`", since="1.1.3"),
+    row("Games and ports", "Beehive packs",
+        "Yes on every handheld: the four Beehive cores and the `beehive` packer go on every card (`mk/payload.sh`), and "
+        "five shelves start a `.hive` on them (`config/systems.cfg`)",
+        everywhere, add="nothing: it comes with the card", check="`make check-core-takes`, `make check-vendor-missing`",
+        guide="beehive-packs", since="1.1.3"),
+    row("Games and ports", "MSX2 cartridges start with no BIOS brought",
+        "Yes on every handheld: the payload has blueMSX's three C-BIOS machines beside its core (`mk/payload.sh`), and "
+        "`launch.sh` copies them into Bios",
+        everywhere, add="nothing: its payload takes the files with the core",
+        check="`make check-bios`, `make check-launch-start`, `sh mk/msx-bios-check.sh`", since="1.1.3"),
     row("Games and ports", "PortMaster ports",
         "Yes where its image's build carries PortMaster (`DEV_HELPER_PORTS`) and portkeys over a port "
         "(`DEV_HELPER_PORTKEYS`)",
@@ -1869,21 +2022,61 @@ ROWS = [
                 "ports in only some of its build (`DEV_HELPER_PORTS`) and its start script (`HAS_PORTS`, "
                 "`HAS_PORTMASTER`)")]),
     row("Games and ports", "Rumble in ports",
-        "Yes where it runs ports, the profile's `rumble` is true and its pad's driver has force feedback, which is "
-        "what a port asks",
+        "Yes where it runs ports and the profile's `rumble` is true, or its owner can add a motor: a port plays on "
+        "portkeys' copy of the pad, which has the motor (`tools/pkcopy.c`)",
         port_rumble, ["rumble", "DEV_HELPER_PORTS"],
-        add="the motor on its pad's driver (`has_rumble`), or a pad for ports that has it",
-        check="`make check-rumble`", guide="rumble"),
+        add="its motor's force feedback, or its line as `pkdev_motor` in its `tools/pkdev_<backend>.c`",
+        check="`make check-rumble`, `make check-pkmotor`", guide="rumble"),
     row("Games and ports", "32-bit ports",
         "Yes where its image carries the 32-bit libraries (`lib32`)",
         ports32, ["pkg:LIB32"],
-        add="`zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build",
+        add="`zyperos/ports-lib32.config` in its flavor where its GPU's driver has a 32-bit build, "
+            "`zyperos/ports-lib32gl.config` where it has none",
         check="`make check-portlibs`", guide="portmaster"),
     row("Games and ports", "Desktop OpenGL for ports",
         "Yes where it runs ports and its image carries libglvnd, which gives a port Mesa's desktop OpenGL",
         desktop_gl, ["pkg:LIBGLVND"],
         add="`BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver",
         check="`make check-portlibs`", guide="portmaster"),
+    row("Games and ports", "Vulkan for ports",
+        "Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan "
+        "when the player picks it on the port's details",
+        port_vulkan, ["DEV_HELPER_PORTS", "pkg:FNA3D"],
+        add="`BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one",
+        check="`make check-portgfx`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
+    row("Games and ports", "App store",
+        "Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_APPS=1` in its device.sh, "
+        "and a first app started on one, by hand (`APPS_TRIED`)",
+        lambda h: apps(h, "DEV_HELPER_STORE"), ["DEV_HELPER_STORE", "DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="`DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's "
+            "level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one",
+        check="`make check-zyapp`, `make check-appslevel`, `make check-app-run`", guide="apps", since="1.1.3",
+        needs=[(None, lambda h: h.helper("DEV_HELPER_APPS") == h.img.sh("HAS_APPS")[0],
+                "one of `DEV_HELPER_APPS` (its image's build) and `HAS_APPS=1` (its device.sh) without the other")]),
+    row("Games and ports", "Files, with its text editor",
+        "Yes where it starts apps, as for the App store: Files is one",
+        apps, ["DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="nothing of its own, where it starts apps", check="`make check-zyapp`", guide="files", since="1.1.3"),
+    row("Games and ports", "Book reader",
+        "Yes where it starts apps, as for the App store: Books is one",
+        apps, ["DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="nothing of its own, where it starts apps", check="`make check-zyapp`", guide="books", since="1.1.3"),
+    row("Games and ports", "Video in apps",
+        "Yes where it starts apps and the profile's `video` lists what it plays for one, measured on that handheld",
+        app_video, ["video", "DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="the profile's `video`, from `tools/zyvideo-bench.c` run on one", check="`make check-zyvideo`", since="1.1.3"),
+    row("Games and ports", "Save states for Java games",
+        "Yes where its image carries CRIU, which writes a running Java game to files and starts it again from them",
+        java_states, ["pkg:ZYPEROS_CRIU"],
+        add="`BR2_PACKAGE_ZYPEROS_CRIU=y` in its image's defconfig, the kernel options `linux-px2.config` has for it, "
+            "and a Java game saved and loaded on a real one",
+        check="`make check-savekernel`, `make check-resumesave`", guide="j2me", since="1.1.3"),
+    row("Games and ports", "Save states in ports",
+        "The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image "
+        "carries CRIU",
+        port_states, ["DEV_HELPER_PORTS", "pkg:ZYPEROS_CRIU"],
+        add="as for Java games, and a port on the list, saved and loaded on a real one",
+        check="`make check-portstate`, `make check-port-nostates`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "PICO-8 Shader and Border",
         "Yes where its image's build carries `DEV_HELPER_P8FX`",
         pico8fx, ["DEV_HELPER_P8FX"],
@@ -2038,6 +2231,7 @@ FACTS = {
     "chords.stick_dpad": "what the pages say beside the d-pad",
     "input": "its key codes and sticks (check-inmodel)",
     "sdl_pad": "its pad as SDL knows it, for PICO-8",
+    "rate30": "the PSP games that Frame Rate's Auto starts at 30 there, a list (check-gamerate)",
     "buttons": "its controls as printed (check-inmodel, check-devtools)",
     "n_buttons": "its controls as printed",
     "usb_shared_port": "whether one port is for the computer and accessories: what the screens say",
@@ -2052,6 +2246,7 @@ FACTS = {
     "DEV_HELPER_SPPAD": "the Smart Pro's pad reader, in its system: its controls, not a feature",
 }
 PLUMBING = {
+    "gl32": "OpenGL ES for the 32-bit libraries where the GPU driver is 64-bit only (`lib32`'s row)",
     "7zip": "7-Zip, which the port stores unpack with",
     "brick-kmods": "the A133 images' kernel modules (the pad, the GPU, the Wi-Fi driver)",
     "brick-rootswitch": "the A133 images' first program, which finds the root",
@@ -2069,6 +2264,7 @@ PLUMBING = {
     "powerkey": "the power key",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
+    "sdl2-states": "the SDL2 that a port with save states loads, beside the system's",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
     "splash": "the boot animation, on every image",
     "zoneinfo": "the time zones, on every image",
@@ -2589,6 +2785,7 @@ SITE = {
     "Wi-Fi": ("Wi-Fi", True),
     "Hotspot (Wi-Fi File Transfer with no network)": ("Wi-Fi File Transfer with no network around", False),
     "Bluetooth": ("Bluetooth", False),
+    "Bluetooth from a USB adapter": None,
     "NES Player 2": ("NES Player 2 on a phone", False),
     "Super Nintendo Player 2": ("Super Nintendo Player 2 on a phone", False),
     "Link Cable over Wi-Fi": ("Link Cable over Wi-Fi", False),
@@ -2609,6 +2806,9 @@ SITE = {
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
     "Search page and All Games": None,
+    "Free games on a new card": None,
+    "Beehive packs": None,
+    "MSX2 cartridges start with no BIOS brought": None,
     "USB Wi-Fi adapter turned off with the handheld": None,
     "Zyper's bubble after a restart opens Report a Bug": None,
     "A card without its closed files says what to do": None,
@@ -2618,12 +2818,16 @@ SITE = {
     "GPU consoles (N64, Dreamcast, PSP, Saturn)": ("Nintendo 64, Dreamcast, PSP and Saturn", False),
     "PSP on Vulkan": None,
     "Picture on a TV": ("Picture on a TV", False),
+    "Russian language": None,
     "Speakers": ("Speakers", True),
     "Headphones noticed when they go in": ("Headphones noticed when they go in", False),
     "Volume boost": ("Volume boost", False),
     "Equalizer over ports": ("Equalizer over ports", False),
     "Charge Limit": ("Charge Limit", False),
     "A full battery turns it off": ("Turns off when the battery is full", False),
+    "A kernel that starts sooner": None,
+    "The last home first at a start": None,
+    "A loader that starts sooner": None,
     "Saves before the battery cuts out": ("Saves before the battery cuts out", False),
     "LED Lights": ("LED Lights", False),
     "LED Lights' Color": ("LED Lights' Color", False),
@@ -2639,9 +2843,17 @@ SITE = {
     "Rumble in ports": ("Rumble in ports", False),
     "32-bit ports": ("32-bit ports", False),
     "Desktop OpenGL for ports": ("Desktop OpenGL for ports", False),
+    "Save states for Java games": ("Save states for Java games", False),
+    "Vulkan for ports": None,
+    "Save states in ports": None,
     "PICO-8 Shader and Border": ("Shader and Border for your own PICO-8", False),
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,
+    "Share Games": None,
+    "App store": None,
+    "Files, with its text editor": None,
+    "Book reader": None,
+    "Video in apps": None,
     "Private Network with Tailscale": None,
     "Album backup to Immich": None,
     "Album on Wi-Fi File Transfer's page": None,

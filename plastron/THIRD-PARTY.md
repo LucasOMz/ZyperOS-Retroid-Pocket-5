@@ -4,8 +4,8 @@ plastron's own code (its build scripts, board files, init scripts, packages
 and patches written for it) is licensed under the GNU General Public License,
 version 3 or later; see `LICENSE`. It was MIT until 2026-10-25. Patches to the
 kernel, U-Boot and BusyBox are under their GPL, as the code they change is.
-Patches to SDL2 (`buildroot/board/zyperos/patches/sdl2` and
-`buildroot/board/brick/patches/sdl2`) are under SDL2's zlib license for the
+Patches to SDL2 (`buildroot/board/zyperos/patches/sdl2`,
+`buildroot/board/brick/patches/sdl2` and `buildroot/package/sdl2-states`) are under SDL2's zlib license for the
 same reason, so SDL2 stays under its own terms for every program that loads
 it, PortMaster's closed-source ports among them.
 
@@ -207,6 +207,13 @@ Diatom's.
   Westonpack runtime loads; the library alone goes into the image. And
   **Info-ZIP's zip** 3.0 (Info-ZIP license), https://infozip.sourceforge.net,
   which PortMaster's GameMaker ports pack their assets with.
+- **FNA3D** 22.03 (Zlib), https://github.com/FNA-XNA/FNA3D, with
+  **MojoShader** (Zlib), https://github.com/icculus/mojoshader, and built
+  against **Vulkan-Headers** (Apache-2.0 or MIT),
+  https://github.com/KhronosGroup/Vulkan-Headers: the graphics library of
+  FNA games, with the changes its Vulkan renderer needs on Mali-G31
+  (`package/fna3d/`), for the PortMaster ports that are faster with Vulkan
+  (GKD Pixel 2 and R36S).
 - **7-Zip** 26.06 (LGPL-2.1+, with BSD-3-Clause and BSD-2-Clause files),
   https://www.7-zip.org: its own program for Linux (`package/7zip/`), which
   the port stores on the Ports shelf unpack their `.7z` packages with. Built

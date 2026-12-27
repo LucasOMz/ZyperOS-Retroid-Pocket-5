@@ -257,6 +257,10 @@ void mp4c_tracks_moved(bool (*now)(const char *path, char *out, size_t n, void *
 bool mp4c_queue_put(const char *path, bool next);
 /* The queue's track `i` in PLAY order taken out; false for the one playing */
 bool mp4c_queue_remove(int i);
+/* Another number each time songs may have left the queue: another queue, none,
+ * or one taken out. What waits for the queue to let go of a file looks again
+ * when it changes. */
+unsigned mp4c_queue_left(void);
 /* ...played now, the queue going on from it */
 bool mp4c_queue_jump(int i);
 

@@ -25,6 +25,8 @@ cannot leave it undone without a failed build:
 Every file a page here names has a version of its content in its address
 (?v=), as the landing page's own scripts have, and so has the page's address
 in the landing page's frame (data-p2-v, which site/player-two.js puts there).
+Such a file is kept for a year, the pages themselves never: the rules are
+written here too, at the end of the build's _headers, one for each file named.
 A browser keeps a script for hours: with one name for every version, a
 visitor who came back had the new landing page with the pad.js of before.
 """
@@ -76,12 +78,14 @@ def version(data):
     return hashlib.sha256(data).hexdigest()[:12]
 
 
-def versioned(page, out):
-    """Each file the page names, with its content's version in the address"""
+def versioned(page, out, named):
+    """Each file the page names, with its content's version in the address;
+    named collects them"""
     def one(m):
         f = out / m[2]
         if not f.is_file():
             fail(f"index.html names {m[2]}, which the demo has not")
+        named.add(m[2])
         return f'{m[1]}="{m[2]}?v={version(f.read_bytes())}"'
     return re.sub(r'\b(href|src)="([^"]+)"', one, page)
 
@@ -116,7 +120,7 @@ def main():
     page = swap(page, '<script src="play.js"></script>',
                 '<script src="demo.js"></script>\n<script src="play.js"></script>', "index.html")
     languages = json.loads((ROOT / "site/i18n/languages.json").read_text(encoding="utf-8"))["languages"]
-    pages = []
+    pages, named = [], set()
     for code in (l["code"] for l in languages):
         words = WORDS / f"{code}.js"
         if not words.is_file():
@@ -124,7 +128,7 @@ def main():
         shutil.copyfile(words, out / "i18n" / f"{code}.js")
         text = swap(page, '<script src="/i18n.js"></script>', f'<script src="i18n/{code}.js"></script>', "index.html")
         text = swap(text, '<html lang="en">', f'<html lang="{code}">', "index.html")
-        text = versioned(text, out)
+        text = versioned(text, out, named)
         (out / f"{code}.html").write_text(text, encoding="utf-8")
         pages.append(text)
     # The landing page's frame, in each language: one version for them all
@@ -133,6 +137,12 @@ def main():
         home = site / l["dir"] / "index.html"
         text = swap(home.read_text(encoding="utf-8"), "<iframe data-p2-page ", f'<iframe data-p2-page data-p2-v="{now}" ', str(home))
         home.write_text(text, encoding="utf-8")
+    rules = site / "_headers"
+    text = rules.read_text(encoding="utf-8")
+    if "/play-demo/" in text:
+        fail("_headers has rules for /play-demo/ already: they are written here")
+    rules.write_text(text.rstrip("\n") + "\n# The demo phone's files (mk/site_play.py), never its pages\n" + "".join(
+        f"/play-demo/{n}\n  Cache-Control: public, max-age=31536000, immutable\n" for n in sorted(named)), encoding="utf-8")
 
 
 if __name__ == "__main__":

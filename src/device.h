@@ -54,6 +54,9 @@ void plat_set_btn(in_state *st, in_button b, bool down);   /* shared: platform.c
 /* An EV_KEY (1 down, 0 up, 2 a repeat); false for a code the profile has no
  * button for */
 bool plat_in_key(in_state *st, int code, int value);   /* shared: platform.c */
+/* A button of a pad or a keyboard plugged in, down or up (src/device/outdev.c):
+ * held beside the handheld's own, and never POWER */
+void plat_in_out(in_state *st, in_button b, bool down);   /* shared: platform.c */
 /* A button from a keyboard or desk mode */
 void plat_key(in_state *st, in_button b, bool down);   /* shared: platform.c */
 /* A stick's axis: whether the profile reads `code`, its range and flat as
@@ -89,8 +92,6 @@ typedef struct {
 void plat_grab_frame(SDL_Renderer *r, const plat_under *under);   /* shared: platform.c */
 /* SIGTERM arrived */
 bool plat_terminating(void);   /* shared: platform.c */
-/* The last game ended on power */
-void plat_set_power_pressed(bool on);   /* shared: platform.c */
 /* One line to a running game, on the connection already open; connects for
  * nothing. */
 bool plat_resident_tell(const char *fmt, ...);   /* shared: resident.c */

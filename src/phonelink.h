@@ -80,4 +80,8 @@ bool phonelink_new(char last[64], const char *ifname, const char *ip);
  * one too, and the kernel then goes by the next. */
 bool phonelink_way_out(bool wifi, const char *route, bool phone_linked, bool *metered);
 
+/* A way out on another link than `ifname` (Wi-Fi's), whatever their metrics:
+ * one that is there while Wi-Fi is not */
+bool phonelink_way_beside(const char *route, const char *ifname, bool phone_linked);
+
 #endif

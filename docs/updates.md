@@ -27,7 +27,8 @@ Pixel 2's are shown; docs/releases/README.md):
 | `ZyperOS-v<ver>-pixel2-update.zpk` | Every file of the image's own ZyperOS folder, one after the other: a gzip member where that is at least 5% smaller, else the bytes as they are. |
 | `ZyperOS-pixel2-update.txt` | The list: for each file its path, size, SHA-256, and place and length in the pack. Signed. Its `note` lines are What's New: the points under the release notes' "## What's new" heading, each whole, as plain text (tools/update-pack.py; until 2026-11-11 cut at 110 characters). The name has no version, so `releases/latest/download/` always finds the newest. |
 
-The list (format 1, read by `update/manifest.c`):
+The list (format 1, read by `update/manifest.c`; its signature is checked by
+`src/signed/listsign.c`, which the app store's list shares):
 
 ```
 zyperos-update 1
@@ -494,9 +495,12 @@ which says nothing of the next start: the other slot runs for this start only,
 `bootstate.txt` stays as it was (a slot on trial goes back at its third start,
 as ever), and the kernel's line gets `zyperos.once=1`. With no other system, or
 none that starts, it turns the handheld off (`zy_off`: the RK817's power-off
-bit). Ending at U-Boot's prompt instead left it on and dark, as the prompt
-feeds the watchdog. The TrimUI
-handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`).
+bit on the RK3326; on the TrimUI handhelds and the RG35XX SP the AXP717's, as
+U-Boot's `poweroff` sets another chip's bit there: read in the sources and the
+boot loaders, not seen on a handheld yet). Ending at U-Boot's prompt instead
+left it on and dark, as the prompt feeds the watchdog. The TrimUI
+handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`)
+in the same loop.
 The script boots `/<slot>/Image` with `root=<card>2` or `<card>4` and tells
 the kernel `zyperos.slot=` and `zyperos.trial=`. A card without
 `bootstate.txt` boots slot a.
@@ -522,12 +526,13 @@ U-Boot gave up on, and the page says so.
 
 - A second signed list per release, `ZyperOS-pixel2-system.txt` (`kind
   system`, layer 1's format), with its pack `ZyperOS-v<ver>-pixel2-system.zpk`:
-  `root.squashfs`, `boot/Image`, `boot/<dtb>`, and on the Pixel 2
-  `boot/lz4/Image` (below). plastron's `release.sh` packs them; ZyperOS's
+  `root.squashfs`, `boot/Image`, `boot/<dtb>`, and on the Pixel 2, the R36S
+  and the G350 `boot/lz4/Image` (below). plastron's `release.sh` packs them; ZyperOS's
   `release.sh` signs the list with the same key. A list whose `kind` is not
   the one asked for is refused.
-- **The kernel's form.** The Pixel 2's pack carries the kernel twice: plain
-  as `boot/Image`, and LZ4-compressed as `boot/lz4/Image` (its flavor's
+- **The kernel's form.** The Pixel 2's, the R36S's and the G350's packs carry
+  the kernel twice: plain as `boot/Image`, and LZ4-compressed as
+  `boot/lz4/Image` (their flavors'
   `SYSTEM_BOOT_LZ4`). The slot gets one of them, always under the name
   `Image`, which the boot script loads; U-Boot's `booti` tells the two by
   their first bytes. The LZ4 one goes in only where the running U-Boot says

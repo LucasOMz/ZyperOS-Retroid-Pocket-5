@@ -12,6 +12,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "appshelf.h"
 #include "bgm.h"
 #include "biosfile.h"
 #include "bt.h"
@@ -40,6 +41,7 @@
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
 #include "pathmove.h"
+#include "share_screen.h"
 #include "shareview_screen.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
@@ -577,7 +579,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	               "every name handed to the pack is masked (logpack.h)");
 	syncd_device *sd;
 	int         nsd;
-	char       *now_ssid, ip[64], *logs, *update, *ports, *folder, *about;
+	char       *now_ssid, *logs, *update, *ports, *folder, *about;
 	char       stamp[32], sysver[64] = "-", hw[3072 + HWREPORT_KIT_ROOM];
 	hw_facts   facts;
 	int        n = 0, saved, nb, i;
@@ -601,8 +603,10 @@ xfer_logs_kit *xfer_logs_gather(void)
 	about = k->about;
 	saved = wifi_known(nets, WIFI_MAX_NETS);
 	for (i = 0; i < saved; i++) secrets[n++] = nets[i].ssid;
-	if (wifi_status(now_ssid, sizeof k->now_ssid, ip, sizeof ip) != WIFI_OFF && now_ssid[0])
-		secrets[n++] = now_ssid;
+	/* The one joined is in the list above from its join on; the look's too,
+	 * for a list that did not come */
+	snprintf(now_ssid, sizeof k->now_ssid, "%s", wifi_look()->ssid);
+	if (now_ssid[0]) secrets[n++] = now_ssid;
 	nb = bt_bonded(bt, BT_MAX);
 	for (i = 0; i < nb; i++) secrets[n++] = bt[i].name;
 	if (ra_signed_in() && ra_user()) secrets[n++] = ra_user();
@@ -657,6 +661,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	for (i = 0; g_logs_app && i < g_logs_app->sys.count; i++) {
 		const system_cfg *sc = &g_logs_app->sys.systems[i];
 
+		if (is_add(sc)) continue;
 		if (is_mp4(sc))
 			ABOUT("  %-22s %d albums, %d books, %d tracks\n", sc->name,
 			      ml_count(&g_mp4, false), ml_count(&g_mp4, true), g_mp4.ntracks);
@@ -920,7 +925,10 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 	 * first pair that holds a path is the one that moves it. */
 	if (strcmp(frel, trel)) tidy_pair(&go, from, to);
 	tidy_say(&go);
-	if (strcmp(frel, trel)) {
+	/* A book's cover beside its folder. Music's pictures went with the go
+	 * (covers_moved in src/mp4moved.c), and one that stayed there had its
+	 * place taken: it is not written over that one here */
+	if (strcmp(frel, trel) && (strncmp(frel, "Music/", 6) || strncmp(trel, "Music/", 6))) {
 		for (k = 0; k < 2; k++) {
 			snprintf(cfrom, sizeof cfrom, "%.*s/.media/%s.%s", (int)(fbase - from), from,
 			         fbase + 1, EXT[k]);
@@ -940,13 +948,15 @@ static void mp4_after_rename(const char *from, const char *to, bool tidied)
 
 /* No network to be on, and an adapter that can be one: the screen makes the
  * handheld its own network (src/hotspot.h). On a network means an address,
- * as the screen needs it; a join still waiting for one is not. */
-static bool xfer_wants_hotspot(void)
+ * as the screen needs it; a join still waiting for one is not. By an answer
+ * of this moment's, as it decides what the screen is. */
+static bool xfer_wants_hotspot(app *a)
 {
-	char ip[64];
+	wifi_held w;
 
 	if (!hotspot_available()) return false;
-	return wifi_status(NULL, 0, ip, sizeof ip) != WIFI_CONNECTED || !ip[0];
+	w = wifi_fresh(a);
+	return w.state != WIFI_CONNECTED || !w.ip[0];
 }
 
 /* The system whose shelf shows this folder of Roms/, its own or another of
@@ -986,6 +996,27 @@ static const char *xfer_folder_icon(const char *folder)
 	const system_cfg *s = xfer_sys_of(folder);
 
 	return s ? home_art_key(s->tag) : NULL;
+}
+
+/* The card folders of the apps on the card, each a place of the page's
+ * (hare_set_folders): Books' own, for one */
+static void xfer_app_folders(void)
+{
+	const char *names[XFER_FOLDERS_MAX];
+	app_item *v = NULL;
+	int n = apps_list(P_CARD, &v, NULL), got = 0, over = 0;
+
+	for (int i = 0; i < n; i++) {
+		bool twice = !v[i].known || !v[i].folder[0];
+
+		for (int k = 0; k < got && !twice; k++) twice = !strcasecmp(names[k], v[i].folder);
+		if (twice) continue;
+		if (got < XFER_FOLDERS_MAX) names[got++] = v[i].folder;
+		else over++;
+	}
+	if (over) fprintf(stderr, "xfer: %d more apps' folders than the %d places\n", over, XFER_FOLDERS_MAX);
+	hare_set_folders(names, got);
+	free(v);
 }
 
 /* A folder directly in the second card's games folder, as hare_set_card2
@@ -1942,7 +1973,7 @@ static bool xs_open(app *a, int way)
 	                                 plat_phone_link(false, NULL, 0, ip, sizeof ip) && ip[0]);
 	const bool  cable = !phone && (way < 0 ? xfer_cable_first() : way == 1);
 	const char *name  = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
-	const bool  hot   = !cable && !phone && xfer_wants_hotspot();
+	const bool  hot   = !cable && !phone && xfer_wants_hotspot(a);
 	bool        due   = g_xs.rescan_due;
 
 	memset(&g_xs, 0, sizeof g_xs);
@@ -2011,6 +2042,7 @@ static bool xs_open(app *a, int way)
 	 * by EmulationStation's names too (hare_set_card2) */
 	hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL,
 	               g_xfer_sys_ok ? xfer_card2_system : NULL);
+	xfer_app_folders();
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
@@ -2023,6 +2055,7 @@ static bool xs_open(app *a, int way)
 		if (!hotspot_start()) {
 			menu_row row = { T(S_XFER_HOTSPOT_FAILED), NULL, false };
 
+			hare_set_folders(NULL, 0);
 			hotspot_stop();
 			timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
 			return false;
@@ -2032,6 +2065,7 @@ static bool xs_open(app *a, int way)
 	if (!hare_start(P_ROMS, P_CARD, P_SHARED, P_WEB)) {
 		menu_row row = { T(S_XFER_COULD_NOT_START), NULL, false };
 
+		hare_set_folders(NULL, 0);
 		if (hot) hotspot_stop();
 		/* Over **scrim.menu**, as every message is (DESIGN.md 11.8). */
 		timed_message(a, name, &row, 1, 0, MENU_ZYPEROS);
@@ -2065,7 +2099,7 @@ static bool xs_open(app *a, int way)
 void xs_tick(app *a)
 {
 	unsigned now = plat_now_ms();
-	char ssid[WIFI_SSID_MAX], ip[64];
+	char ip[64];
 
 	if (!g_xs.on) return;
 	g_xs.busy = hare_poll();
@@ -2155,18 +2189,19 @@ void xs_tick(app *a)
 		}
 	}
 
-	/* Two seconds, because wifi_status forks wpa_cli and this runs every
-	 * frame. Same cache the About screen uses. Over a cable the address
+	/* Two seconds, and at each answer of Wi-Fi's look. Over a cable the address
 	 * never changes, so it is always shown, and the browser row says
 	 * whether anyone is on the other end. */
 	if (g_xs.hot) {
 		/* Its own address, which never changes; port 80 needs no colon */
 		if (hare_port() == 80) snprintf(g_xs.addr, sizeof g_xs.addr, "%s", hotspot_addr());
 		else snprintf(g_xs.addr, sizeof g_xs.addr, "%s:%d", hotspot_addr(), hare_port());
-	} else if (!g_xs.addr[0] || now - g_xs.addr_at > 2000u) {
+	} else if (!g_xs.addr[0] || now - g_xs.addr_at > 2000u ||
+	           (!g_xs.cable && !g_xs.phone && wifi_look()->count != g_xs.wifi_seen)) {
+		const wifi_held *w = g_xs.cable || g_xs.phone ? NULL : wifi_look();
 		bool up = g_xs.cable ? plat_cable_link(ip, sizeof ip)
 		        : g_xs.phone ? plat_phone_link(false, NULL, 0, ip, sizeof ip) && ip[0]
-		        : wifi_status(ssid, sizeof ssid, ip, sizeof ip) == WIFI_CONNECTED && ip[0];
+		        : w->state == WIFI_CONNECTED && w->ip[0];
 		/* Over the cable with its link on its way: the cable still the way
 		 * (plat_cable_way, a computer on it) and its network not up yet.
 		 * The address the browser will open, as the Pixel 2 shows it then,
@@ -2175,6 +2210,10 @@ void xs_tick(app *a)
 		bool coming = g_xs.cable && !up && plat_cable_way(ip, sizeof ip) && ip[0];
 
 		g_xs.addr_at = now;
+		if (w) {
+			g_xs.wifi_seen = w->count;
+			snprintf(ip, sizeof ip, "%s", w->ip);
+		}
 		/* On a phone's tethering, joined while the phone gives an address;
 		 * no name there (a phone's browser does not look names up by mDNS),
 		 * the address shown alone (xs_way_set) */
@@ -2320,9 +2359,6 @@ static void xs_stop(app *a, bool panels)
 
 			timed_message(a, g_xs.name, &row, 1, 0, MENU_ZYPEROS);
 		}
-		/* The hotspot down and the Wi-Fi the player had back up, which
-		 * takes the supplicant a second or two to answer (xfer_stop) */
-		wait_panel(a, g_xs.name, T(S_XFER_CLOSING_HOTSPOT));
 	}
 	xfer_stop(g_xs.cable);
 	g_xs.on = false;
@@ -2494,6 +2530,11 @@ static int xs_stop_ask(app *a)
  * says, as at B. True when the server is free. */
 bool xs_make_way(app *a)
 {
+	if (!g_xs.on && share_busy()) {
+		uisound_play(DS_SOUND_DENY);
+		result_message(a, T(S_SHARE_ROW), share_busy_text());
+		return false;
+	}
 	if (!g_xs.on) return true;
 	if (xs_moving()) {
 		int c = xs_stop_ask(a);
@@ -2620,6 +2661,14 @@ void xfer_screen_way(app *a, int way)
 	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at;
 	bool       first = true;
 
+	/* Not beside Share Games' games: the server is one, and its hotspot.
+	 * Here, for every way in: the empty home's buttons come straight to
+	 * this (src/shelf_draw.c), past xfer_screen, where this was asked. */
+	if (!g_xs.on && share_busy()) {
+		uisound_play(DS_SOUND_DENY);
+		result_message(a, T(S_SHARE_ROW), share_busy_text());
+		return;
+	}
 	if (!g_xs.on && !xs_open(a, way)) return;
 	opened_at = plat_now_ms();
 	g_xs.shown = true;
@@ -2770,7 +2819,7 @@ void xfer_screen_way(app *a, int way)
 
 		/* The screen's light, ahead of every press: a press that lights a
 		 * dark or dim screen is the light's alone, POWER's too, as on the
-		 * shelf (src/chargedark.h) */
+		 * shelf (src/putdown.h) */
 		{
 			pace_light was = scr.light, light;
 			bool press = false, spent;

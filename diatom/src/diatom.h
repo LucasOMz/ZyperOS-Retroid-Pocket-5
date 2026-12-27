@@ -110,6 +110,13 @@ typedef struct {
 	/* The last start was refused because the game's zip is damaged, for the
 	 * launcher's ERROR line (main.c) */
 	bool     zip_damaged;
+	/* FreeJ2ME-Plus's own (mk/patches/freej2me-plus-states.patch), whose game
+	 * is another process: it lets go of what a saved process cannot hold,
+	 * goes on, and is given a loaded one (procstate.h). NULL for every other
+	 * core. */
+	bool   (*proc_let_go)(int timeout_ms, int *pid, char *records, size_t n);
+	void   (*proc_go_on)(void);
+	void   (*proc_take_up)(int pid, int to_app, int from_app);
 } diatom_core;
 
 /* zip.c - launcher libraries arrive zipped, one ROM per archive */
@@ -125,6 +132,9 @@ bool diatom_zip_load(const char *path, void **out, size_t *out_len,
  * cut short or changed since it was made (its CRC-32), rather than one of a
  * method this cannot read, or gone */
 bool diatom_zip_damaged(void);
+/* A Beehive pack (.hive) its core refused: whether the file is damaged, cut
+ * short or with lost blocks in its directory. False for any other file. */
+bool diatom_pack_damaged(const char *path);
 
 /* core.c */
 bool diatom_core_open(diatom_core *c, const char *path);
@@ -197,6 +207,9 @@ void diatom_env_rumble_level(int pct);
 bool diatom_rumble_asked(void);
 void diatom_env_core_quit_reset(void);
 void diatom_env_suppress(uint32_t mask);
+/* The core reads every pad and stick as at rest: the press that answers Auto
+ * Off's line (main.c's idle_note_input) */
+void diatom_env_deaf(bool on);
 /* Called at every poll the core makes, with the pad just read and what went
  * down in it (diatom_port_input_pressed: a tap let go again before the poll
  * too), before the core reads a button of it: returns what to hide from the
@@ -355,7 +368,9 @@ typedef enum {
 	 * end of what the launcher sends with the game, and the game pauses on
 	 * its first frame then (main.c, start_paused) */
 	DIATOM_MSG_PAUSE,
-	DIATOM_MSG_SETIDLE,    /* report idleness after `ms` without input; 0 off */
+	DIATOM_MSG_SETIDLE,    /* report idleness after `ms` without input; 0 off.
+	                        * `warn`: ALONE ms= so long before, and ALONE ms=0
+	                        * as somebody is back */
 	DIATOM_MSG_RESUME,     /* leave the menu, Diatom takes the display back */
 	/* The menu is closing toward RESUME: the display is Diatom's from here,
 	 * and what comes before RESUME (a LOAD, a RESET) is part of the resume's
@@ -422,6 +437,10 @@ typedef enum {
 	 * never while a guest has port 1 (env.c's diatom_input_set_same). */
 	DIATOM_MSG_SAME,       /* report whether it is on */
 	DIATOM_MSG_SETSAME,    /* turn it on or off: `on` = 1 | 0 */
+	/* A USB pad as player 2 (env.c's diatom_input_set_usb2), answered USB2
+	 * on=1|0, as SAME is; the last said of the two has port 1 */
+	DIATOM_MSG_USB2,
+	DIATOM_MSG_SETUSB2,
 	/* POWER held, with the launcher's Power Button on Hold: the settings
 	 * pill fills over the game while it is. `on` = 1 with `ms` (the hold's
 	 * length, in `count`) and `at` (how far it has got, in `index`); `on` =
@@ -515,6 +534,9 @@ typedef struct {
 	 * paced by its sound (PPSSPP) is late by its turns' work against the
 	 * sound they brought, not by the schedule (main.c, sound_debt_us). */
 	char frameskip[16];
+	/* RUN: 30 for a PSP game Frame Rate's Auto starts at an even 30, as it
+	 * was the last time; anything else is up to 60 (autorate.h) */
+	int  framerate;
 	/* RUN: "medium" or "light" caps the clocks for a system that keeps its
 	 * speed under them; empty or anything else is full. See diatom_port_power. */
 	char power[16];
@@ -553,6 +575,9 @@ typedef struct {
 	 * stick (config/systems.cfg's lstick| lines) while the player's Left
 	 * Stick as D-pad is on; empty or anything else, the stick as ever. */
 	char lstick[8];
+	/* RUN usbpad=2: a pad plugged in is player 2 from the start, as
+	 * SETUSB2 on=1 has it; absent or 1, player 1 beside the handheld */
+	int usbpad;
 	/* RUN hotkeys= and SETHOTKEYS keys=: which button SELECT is held with for
 	 * each hotkey, "save:r1,load:l1,shot:y" or "none" (chord.h); absent on
 	 * RUN, the shoulders' four as ever */
@@ -702,6 +727,17 @@ uint32_t diatom_env_menu_as(void);
  * and every end of a game (main.c), and until said. */
 void diatom_input_set_same(bool on);
 bool diatom_input_same(void);
+/* A pad plugged into the handheld (diatom_port_usb) is player 2: port 1
+ * answers its buttons and sticks, no map, turbo or chord on them, and player
+ * 1 is the handheld's own alone; its MENU stays Diatom's. Off, the pad plays
+ * as player 1 beside the handheld's buttons. Off at every RUN that does not
+ * say usbpad=2 and at every end of a game (main.c); never with Same Buttons
+ * or a guest of player 2, who have port 1 then. */
+void diatom_input_set_usb2(bool on);
+bool diatom_input_usb2(void);
+/* A hand on a stick, the handheld's (diatom_port_input_sticks_pushed) or a
+ * USB pad's: Auto Off's */
+bool diatom_env_sticks_pushed(void);
 /* The pad read now, and the pad as it is, with the left stick's d-pad in
  * both where RUN lstick=dpad says so: what Diatom reads the pad with, for
  * itself and for the core, in place of the port's own two */
@@ -783,6 +819,11 @@ void diatom_save_shutdown(void);   /* writes what is not written yet, and waits 
  * for the player to hear of: once, and again only after one it took; and
  * after diatom_save_shutdown, for one that was never written. NULL else. */
 const char *diatom_save_failed(void);
+/* Whether this core's game can be saved at all, now that it runs */
+bool diatom_state_has(const diatom_core *c);
+/* Whether its states hold the game's records too, so a load puts older ones
+ * over the newer (procstate.h) */
+bool diatom_state_has_records(const diatom_core *c);
 bool diatom_state_save(diatom_core *c, const char *path);
 bool diatom_state_load(diatom_core *c, const char *path);
 

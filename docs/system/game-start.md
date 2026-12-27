@@ -17,6 +17,8 @@ They talk over one Unix socket, `/tmp/diatom.sock`, with one connection that sta
 | `PAUSE`, `RESUME`, `STOP` | `PAUSED`, `RUNNING`, `EXIT` with the reason |
 | `SAVE` and `LOAD` with a file's path | `SAVED`, `LOADED`, or `ERROR` |
 
+As a game ends, Diatom writes its save, its state and its picture before it says `EXIT`. It says `WRITING on=1` when it starts and `WRITING on=0` when they are on the card. A Diatom that does not answer `STOP` in 5 seconds is ended by the launcher. One that says it writes gets 30 seconds, because a large state can take a slow card more than 5.
+
 `ERROR` means that the game never started. `EXIT` means that it ran and stopped. A word or a name that Diatom does not know is passed over and not refused, so a newer launcher can talk to an older Diatom.
 
 The launcher's side is `src/resident.c`. Diatom's side is `diatom/src/proto.c`, whose first comment is the protocol's own text.

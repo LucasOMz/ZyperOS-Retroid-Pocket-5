@@ -12,6 +12,7 @@
 
 #include <stdbool.h>
 
+#include "coreoptmax.h"
 #include "db.h"
 #include "device/profile.h"   /* dev_default */
 
@@ -24,6 +25,10 @@ typedef struct { char tag[8]; char kv[192]; } coreopt;
  * for a key with no tag, a tag of 8 characters or more, a pair too long for
  * `kv` (half a pair would still look meant), or a full set. */
 bool coreopt_add(coreopt *set, int *n, int max, const char *key, const char *value);
+
+/* The player's rows in `lib`, every system's, into `set` (`*n` of `max`).
+ * How many had no room, which stderr says too. */
+int coreopts_read(db *lib, coreopt *set, int *n, int max);
 
 /* The defaults under what `set` holds: the device's `dev` (ending in
  * { NULL, NULL }; NULL for none), then every device's, each only where
@@ -78,8 +83,8 @@ int coreopts_reset(db *lib, const char *tag, const char *const *opts, int n);
 
 /* The longest option name a pick is kept for */
 #define COREOPTS_KEY 96
-/* The most picks a system's core is taken to have */
-#define COREOPTS_PICKS 128
+/* The most picks a system's core is taken to have: one an option */
+#define COREOPTS_PICKS CORE_OPTIONS_MAX
 #define COREOPTS_KEYS_KEY "coreopts.keys."
 /* The picks the player kept after the question: "coreopts.kept.<tag>.<core>" */
 #define COREOPTS_KEPT_KEY "coreopts.kept."

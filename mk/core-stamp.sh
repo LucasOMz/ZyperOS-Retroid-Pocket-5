@@ -42,12 +42,16 @@ PATCHES=$ROOT/mk/patches
 # The cores ZyperOS patches: the name of the core (NAME_libretro.so), the
 # prefix every one of its patches in mk/patches has, and its build script in
 # mk/. A patch that no prefix here claims fails the check, so a new patched
-# core cannot be left out of it.
+# core cannot be left out of it. Two cores can claim one prefix: YabaSanshiro
+# Beehive is built with the stock YabaSanshiro's patches.
 CORES='dsperate dsperate-lr- build-dsperate.sh
 fake08 fake08- build-fake08.sh
 flycast2021 flycast2021- build-flycast2021.sh
 freej2me_plus freej2me-plus- build-freej2me.sh
 gambatte gambatte- build-small-cores.sh
+genesis_plus_gx genesis_plus_gx- build-small-cores.sh
+genesis_plus_gx_beehive genesis_plus_gx_beehive- build-small-cores.sh
+mednafen_supergrafx_beehive mednafen_supergrafx_beehive- build-small-cores.sh
 mednafen_vb mednafen_vb- build-small-cores.sh
 mupen64plus_next mupen64plus-next- build-mupen64plus-next.sh
 parallel_n64 parallel-n64- build-parallel-n64.sh
@@ -56,7 +60,8 @@ ppsspp ppsspp- build-ppsspp.sh
 prboom prboom- build-small-cores.sh
 scummvm scummvm- build-scummvm.sh
 tic80 tic80- build-tic80.sh
-yabasanshiro yabasanshiro- build-yabasanshiro.sh'
+yabasanshiro yabasanshiro- build-yabasanshiro.sh
+yabasanshiro_beehive yabasanshiro- build-yabasanshiro-beehive.sh'
 
 # Patches more than one core is built with: their prefix in mk/patches, then
 # the cores. Each of those cores' stamps names them after its own, so a
@@ -64,6 +69,13 @@ yabasanshiro yabasanshiro- build-yabasanshiro.sh'
 # aarch64.c that mk/libco-aarch64.sh puts in each core that runs on a libco
 # cothread.
 SHARED='libco- scummvm mupen64plus_next parallel_n64'
+
+# What Diatom counts on: its file, a word in it, and the patch the core must
+# have for it. Diatom starts a PlayStation game whose file is no memory card
+# with the card in the core's memory, so the core must format that card for
+# each game. A core without the patch is stale by its stamp; this is for a
+# tree that has Diatom's part and not the patch.
+NEEDS='diatom/src/save.c no_card( pcsx_rearmed-memcard-fresh.patch'
 
 die() { echo "core-stamp: $*" >&2; exit 1; }
 
@@ -125,6 +137,10 @@ unclaimed() {
 		[ -f "$p" ] || continue
 		b=${p##*/}
 		claimed=
+		# The packer's: no core, so no stamp. mk/build-beehive.sh pins the
+		# patched build's sha256, and its --missing, which every card build
+		# runs, builds it again when the vendor folder has another
+		case $b in beehive-*) claimed=1 ;; esac
 		for pre in $(echo "$CORES" | awk '{ print $2 }') $(echo "$SHARED" | awk '{ print $1 }'); do
 			case $b in "$pre"*) claimed=1 ;; esac
 		done
@@ -163,6 +179,14 @@ check)
 		echo "core-stamp: mk/patches/$b belongs to no core in mk/core-stamp.sh's CORES" >&2
 		bad=1
 	done
+	while read -r file word patch; do
+		[ -f "$ROOT/$file" ] && grep -qF "$word" "$ROOT/$file" || continue
+		[ -f "$PATCHES/$patch" ] && continue
+		echo "core-stamp: $file needs mk/patches/$patch in its core, and it is not here" >&2
+		bad=1
+	done <<-EOF
+	$NEEDS
+	EOF
 	for name in $(echo "$CORES" | awk '{ print $1 }'); do
 		build=mk/$(field "$name" 3)
 		for so in $(copies "$name" "$vendor"); do
