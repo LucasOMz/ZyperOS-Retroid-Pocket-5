@@ -69,6 +69,25 @@
 #                color without it, and genesis_plus_gx-version.patch, the
 #                version the buildbot's says, so the states it wrote load.
 #                mk/genesis_plus_gx-check.sh holds the build to its picture.
+#   genesis_plus_gx_beehive  Genesis Plus GX with Beehive packs (.hive), for
+#                the Genesis and the Sega CD (moroboshi69/
+#                genesis-plus-gx-beehive). Patched:
+#                genesis_plus_gx_beehive-disc-save.patch, a Sega CD disc's
+#                save given to Diatom as PicoDrive gives it, one a game,
+#                where it kept one of its own for a whole region; and
+#                genesis_plus_gx_beehive-no-cart.patch, its backup RAM
+#                cartridge set to Disabled, as src/coreopts.c sets it, no
+#                cartridge, where RAM no file kept was left in its place.
+#   mednafen_supergrafx_beehive  Beetle SuperGrafx with Beehive packs (.hive), for
+#                PC Engine CD games (moroboshi69/beetle-supergrafx-beehive, on
+#                the commit above): the shelf's third core. Patched:
+#                mednafen_supergrafx_beehive-last-track.patch, a sector after
+#                the last track's end a gap of that track, where on a disc of
+#                99 tracks it read past the tracks; and
+#                mednafen_supergrafx_beehive-second-game.patch, the second
+#                game in one run of the core, which crashed at its first
+#                sound; and mednafen_supergrafx_beehive-damaged-pack.patch,
+#                a pack it cannot read refused, which ended the program.
 #
 # A core's patches are mk/patches/<core>-*.patch, applied in name order to the
 # unpacked source; a core built with any gets its stamp (mk/core-stamp.sh), so
@@ -85,7 +104,8 @@
 #        mk/build-small-cores.sh --missing [work dir]
 # With core names after the work dir, only those are built. --missing builds
 # the ones config/systems.cfg names that the vendor folder does not have yet,
-# and when it has them all it is done at once, Docker never started:
+# with the packer (mk/build-beehive.sh) and the Saturn's Beehive core
+# (mk/build-yabasanshiro-beehive.sh) among them, and when it has them all it is done at once, Docker never started:
 # tools/release.sh, tools/px2-payload.sh and plastron's card builds run it
 # first, so a core added here reaches every machine that makes a card with no
 # step to remember (gambatte, in 1.0.7). The cores go into ZYPEROS_VENDOR's
@@ -111,12 +131,24 @@ prboom|libretro/libretro-prboom|4849268e7342494193f2bbf2d0128a751cf58da7|36a069c
 snes9x|libretro/snes9x|204ea1c0b851f960cbf223075eb1c25641cb483c|506b07a775401f9357258fdae0fb0638a6e0f82093657d294aa51c046dcee67c|a7a6434d1de91d01725b320f992dac49a1501169ff7dbe6cae56177bb9efeaa4|libretro|GIT_VERSION=204ea1c
 gpsp|libretro/gpsp|5819380c2ffb0900219d700a382ee68c464ebb99|1dfc919966cd58ce1d8f2580041d9bffe2e313d9442260c713ed0286a048a733|35a4971dd3c9685eae2018b688371dc343674b9a4597a87fc60bd92017d9fbea|.|platform=arm64 GIT_VERSION=5819380
 mednafen_supergrafx|libretro/beetle-supergrafx-libretro|9c11dcd213a79d57d2c86313971631af801f2cdc|7fbe720bd6173bac54e76b1f772b11179a3c5aae0f2d6e14f040df71311e2976|68913c2fbdc8f5ec6120185774a9fb1dc7b7d08002a328d85992c75832ba7c0f|.|GIT_VERSION=9c11dcd
+snes9x_beehive|moroboshi69/snes9x-beehive|7b319758be75fddef27b2c3c07baaa4d6957e01a|89d8041b150e4bb5717c66b96b81e6853e39bd7db1bfb8289baa64cf4127b40e|899c9e0146005e87ad99e395606c065fa939608e4b2d66cf3b3207380713f6a4|libretro|GIT_VERSION=7b31975
+genesis_plus_gx_beehive|moroboshi69/genesis-plus-gx-beehive|8ffea7cdfc3b5c4436860cdd39a4180793b32de8|97c160fce493325c19ff0cc495bd458006ce7f68cc9f77e2f99fe2eb7e8e2e0e|9fae038c59d9848866f8ecda2031cb28b8a8b2dd8028aa1700e1c9c02e4355bf|.|GIT_VERSION=8ffea7c -f Makefile.libretro
+mednafen_supergrafx_beehive|moroboshi69/beetle-supergrafx-beehive|171ecd7c02010f776794b26474b05e052bcd168d|327a19f8ef7d4f3b6574d3e3bbb8a6e00b80cac4f3dfad68f014d1aee9d26dbe|fe5e86f404dc09995ff62cdc3e44dbb7586f601e6ade774ee07d1835016fbb38|.|GIT_VERSION=171ecd7
 '
 
 if [ -n "$MISSING" ]; then
+	# beehive, the packer for the Beehive cores' .hive packs, is not a core
+	# but goes on the card beside them (mk/build-beehive.sh): every card
+	# build's --missing here brings it too
+	ZYPEROS_VENDOR="$VENDOR" sh "$ROOT/mk/build-beehive.sh" --missing
 	# the libretro cores the shelves name, as mk/payload.sh reads them
 	want=" $(awk -F'|' '$1=="sys"{n=split($4, c, ","); for (i = 1; i <= n; i++) {
 	             gsub(/^[ \t]+|[ \t]+$/,"",c[i]); print c[i] } }' "$ROOT/config/systems.cfg" | sort -u | tr '\n' ' ')"
+	# the Saturn's Beehive core has a script of its own (OpenGL ES 3), and
+	# comes with every card build as the other Beehive cores do
+	case $want in *" yabasanshiro_beehive "*)
+		ZYPEROS_VENDOR="$VENDOR" sh "$ROOT/mk/build-yabasanshiro-beehive.sh" --missing ;;
+	esac
 	ONLY=" "
 	for name in $(echo "$CORES" | cut -d'|' -f1); do
 		case $want in *" $name "*) ;; *) continue ;; esac
