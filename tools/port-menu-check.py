@@ -548,6 +548,9 @@ def main():
                 said = w.drawn()[before:before + 3]
                 check(ok and w.proc.poll() is None, f'A opens its read-only pages ({said})')
                 if what == 'an app':
+                    # Its last line: the page is said a line at a time, and a
+                    # slow computer is between two of them here
+                    dw.until(lambda: 'Drop it' in w.drawn()[before:] or w.proc.poll() is not None)
                     seen = w.drawn()[before:]
                     check(any('Block Drop' in x for x in seen) and 'Rotate the piece' in seen and
                           'Drop it' in seen,
