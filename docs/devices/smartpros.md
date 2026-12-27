@@ -31,6 +31,7 @@ run on a tester's unit from 1.1.2's release candidates.
 | Screen Colors, Night Mode (the display's gamma table) | built, never run |
 | NES Player 2 (its hotspot, the USB cable), Link Cable over Wi-Fi | built, never run |
 | Ports (PortMaster), portkeys, your PICO-8's Shader and Border | built, never run |
+| Share Screen, Record Anywhere (the sign on a free overlay plane, as the driver has no cursor window) | built, never run |
 | Flash Drive (the card as a USB drive) | Not tried yet: built, never run |
 | Link Cable on a USB cable, USB host, video out | off, not built for it yet |
 

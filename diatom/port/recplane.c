@@ -30,6 +30,32 @@ struct rp_map_dumb {                   /* DRM_IOCTL_MODE_MAP_DUMB */
 	uint32_t handle, pad;
 	uint64_t offset;
 };
+struct rp_card_res {                   /* DRM_IOCTL_MODE_GETRESOURCES */
+	uint64_t fbs, crtcs, connectors, encoders;
+	uint32_t n_fbs, n_crtcs, n_connectors, n_encoders, min_w, max_w, min_h, max_h;
+};
+struct rp_plane_res {                  /* DRM_IOCTL_MODE_GETPLANERESOURCES */
+	uint64_t planes;
+	uint32_t n, pad;
+};
+struct rp_plane {                      /* DRM_IOCTL_MODE_GETPLANE */
+	uint32_t plane, crtc, fb, possible_crtcs, gamma, n_formats;
+	uint64_t formats;
+};
+struct rp_set_plane {                  /* DRM_IOCTL_MODE_SETPLANE */
+	uint32_t plane, crtc, fb, flags;
+	int32_t  x, y;
+	uint32_t w, h, src_x, src_y, src_h, src_w;
+};
+struct rp_fb {                         /* DRM_IOCTL_MODE_ADDFB2 */
+	uint32_t fb, w, h, format, flags, handles[4], pitches[4], offsets[4], pad;
+	uint64_t modifier[4];
+};
+_Static_assert(sizeof(struct rp_card_res) == 64, "drm_mode_card_res");
+_Static_assert(sizeof(struct rp_plane_res) == 16, "drm_mode_get_plane_res");
+_Static_assert(sizeof(struct rp_plane) == 32, "drm_mode_get_plane");
+_Static_assert(sizeof(struct rp_set_plane) == 48, "drm_mode_set_plane");
+_Static_assert(sizeof(struct rp_fb) == 104, "drm_mode_fb_cmd2");
 _Static_assert(sizeof(struct rp_cursor) == 28, "drm_mode_cursor");
 _Static_assert(sizeof(struct rp_create_dumb) == 32, "drm_mode_create_dumb");
 _Static_assert(sizeof(struct rp_map_dumb) == 16, "drm_mode_map_dumb");
@@ -38,6 +64,13 @@ _Static_assert(sizeof(struct rp_map_dumb) == 16, "drm_mode_map_dumb");
 #define RP_CREATE_DUMB  RP_IOWR(0xB2, sizeof(struct rp_create_dumb))
 #define RP_MAP_DUMB     RP_IOWR(0xB3, sizeof(struct rp_map_dumb))
 #define RP_DESTROY_DUMB RP_IOWR(0xB4, sizeof(uint32_t))
+#define RP_CARD_RES     RP_IOWR(0xA0, sizeof(struct rp_card_res))
+#define RP_RMFB         RP_IOWR(0xAF, sizeof(uint32_t))
+#define RP_PLANE_RES    RP_IOWR(0xB5, sizeof(struct rp_plane_res))
+#define RP_PLANE        RP_IOWR(0xB6, sizeof(struct rp_plane))
+#define RP_SET_PLANE    RP_IOWR(0xB7, sizeof(struct rp_set_plane))
+#define RP_ADDFB2       RP_IOWR(0xB8, sizeof(struct rp_fb))
+#define RP_AR24         0x34325241u
 #define RP_CURSOR_BO    1u
 #define RP_CURSOR_MOVE  2u
 
@@ -63,14 +96,16 @@ static struct {
 	size_t    size[2];
 	int       cur;
 	bool      made;
+	uint32_t  plane, fb[2];        /* the overlay plane in the window's place, 0 for the window */
 } B = { .fd = -1 };
-static bool g_none;                    /* this display has no cursor window */
+static bool g_none;                    /* this display has no cursor window, and no plane for one */
 static int  g_refused;                 /* ...or one that took none of this many in a row */
 #define REFUSED_MOST 8
 
 void recplane_forget(void)
 {
 	for (int i = 0; i < 2; i++) {
+		if (B.fb[i]) recplane_os->ioctl(B.fd, RP_RMFB, &B.fb[i]);
 		if (B.map[i]) recplane_os->unmap(B.map[i], B.size[i]);
 		if (B.handle[i]) recplane_os->ioctl(B.fd, RP_DESTROY_DUMB, &B.handle[i]);
 	}
@@ -97,6 +132,47 @@ static bool buffers(int fd)
 	B.made = B.map[0] && B.map[1];
 	if (!B.made) recplane_forget();
 	return B.made;
+}
+
+/* A display with no cursor window (Allwinner's driver of the TrimUI Smart
+ * Pro S has none): the last plane that shows nothing, can be on the panel's
+ * CRTC and takes these colors. The last, as the planes are listed from the
+ * lowest up, and the sign goes over the frame. */
+static uint32_t free_plane(const recplane_panel *p)
+{
+	uint32_t crtcs[8] = { 0 }, ids[32] = { 0 }, found = 0, at = 32;
+	struct rp_card_res card = { .crtcs = (uintptr_t)crtcs, .n_crtcs = 8 };
+	struct rp_plane_res res = { .planes = (uintptr_t)ids, .n = 32 };
+
+	if (recplane_os->ioctl(p->fd, RP_CARD_RES, &card) < 0 || recplane_os->ioctl(p->fd, RP_PLANE_RES, &res) < 0) return 0;
+	/* possible_crtcs counts CRTCs by their place in the card's list */
+	for (uint32_t i = 0; i < card.n_crtcs && i < 8; i++)
+		if (crtcs[i] == p->crtc) at = i;
+	for (uint32_t i = 0; at < 32 && i < res.n && i < 32; i++) {
+		uint32_t formats[64] = { 0 };
+		struct rp_plane q = { .plane = ids[i], .n_formats = 64, .formats = (uintptr_t)formats };
+
+		if (recplane_os->ioctl(p->fd, RP_PLANE, &q) < 0 || q.fb || !(q.possible_crtcs >> at & 1)) continue;
+		for (uint32_t f = 0; f < q.n_formats && f < 64; f++)
+			if (formats[f] == RP_AR24) found = ids[i];
+	}
+	return found;
+}
+
+/* The buffer `next` on the plane, as the window would have it: a framebuffer
+ * of just its size, whose rows end where the window's do, so a share's mark is
+ * behind the last of them there too. The one that shows stays until this does. */
+static bool plane_show(const recplane_panel *p, const struct rp_cursor *c, int next)
+{
+	struct rp_fb f = { .w = c->width, .h = c->height, .format = RP_AR24, .handles = { c->handle }, .pitches = { c->width * 4 } };
+	struct rp_set_plane s = { .plane = B.plane, .crtc = p->crtc, .x = c->x, .y = c->y, .w = c->width, .h = c->height,
+	                          .src_w = c->width << 16, .src_h = c->height << 16 };
+
+	if (B.fb[next]) recplane_os->ioctl(p->fd, RP_RMFB, &B.fb[next]);
+	B.fb[next] = 0;
+	if (recplane_os->ioctl(p->fd, RP_ADDFB2, &f) < 0) return false;
+	B.fb[next] = s.fb = f.fb;
+	return recplane_os->ioctl(p->fd, RP_SET_PLANE, &s) == 0;
 }
 
 /* The window takes its colors multiplied by their alpha */
@@ -134,13 +210,19 @@ bool recplane_show(const recplane_panel *p, const uint32_t *px, int w, int h, in
 		}
 	recplane_mark_put(to, B.size[next], (size_t)bw * (size_t)bh * 4, share, bw, bh);
 	c.handle = B.handle[next];
-	if (recplane_os->ioctl(p->fd, RP_CURSOR, &c) < 0) {
+	if (!B.plane && recplane_os->ioctl(p->fd, RP_CURSOR, &c) == 0) goto up;
+	if (!B.plane && errno == ENXIO) {
+		if ((B.plane = free_plane(p))) fprintf(stderr, "recplane: no cursor window: the sign on overlay plane %u\n", B.plane);
+		else errno = ENXIO;
+	}
+	if (!B.plane || !plane_show(p, &c, next)) {
 		if (errno == ENXIO || (errno == EINVAL && ++g_refused >= REFUSED_MOST)) {
 			fprintf(stderr, "recplane: no cursor window for the recording's pill (%s)\n", strerror(errno));
 			g_none = true;
 		}
 		return false;
 	}
+up:
 	B.cur = next;
 	g_refused = 0;
 	return true;
@@ -150,5 +232,8 @@ void recplane_hide(const recplane_panel *p)
 {
 	struct rp_cursor c = { .flags = RP_CURSOR_BO, .crtc_id = p->crtc };
 
-	if (p->fd >= 0 && p->crtc) recplane_os->ioctl(p->fd, RP_CURSOR, &c);
+	if (p->fd < 0 || !p->crtc) return;
+	/* A crashed program's plane is off already: its framebuffer went with it */
+	if (B.plane && B.fd == p->fd) recplane_os->ioctl(p->fd, RP_SET_PLANE, &(struct rp_set_plane){ .plane = B.plane });
+	else recplane_os->ioctl(p->fd, RP_CURSOR, &c);
 }

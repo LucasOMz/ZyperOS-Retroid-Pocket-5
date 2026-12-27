@@ -31,7 +31,7 @@ Diatom's.
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, x264 (in ZyperOS's `zyrec`), ALSA, curl, OpenSSL, SQLite, zlib, libpng,
   exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa. On the
-  Pixel 2, the R36S, the BatleXP G350 and the RG35XX SP also Opus, which with x264 is inside
+  Pixel 2, the R36S, the BatleXP G350, the RG35XX SP, the Brick, the Smart Pro and the Smart Pro S also Opus, which with x264 is inside
   ZyperOS's `zystream` and has no file of its own in the image.
 - **Syncthing** 2.2.0 (MPL-2.0), https://syncthing.net: ZyperOS's Sync,
   built from its source release (`buildroot/package/syncthing`), its Go

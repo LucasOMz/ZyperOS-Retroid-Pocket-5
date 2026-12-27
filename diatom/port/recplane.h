@@ -7,7 +7,8 @@
  * the display shows (src/zycap/panel.c), so what is drawn into the frame is
  * in the video. The sign goes on the display's cursor window instead, which
  * lies over the frame, as portkeys puts the level bar over a port
- * (tools/portkeys.c): nothing of the frame is drawn again for it, and it
+ * (tools/portkeys.c); a display with no such window has it on a free overlay
+ * plane over the frame, in the same buffers and rows: nothing of the frame is drawn again for it, and it
  * changes with no flip of the frame's.
  *
  * For whoever is the display's master at the time: the launcher

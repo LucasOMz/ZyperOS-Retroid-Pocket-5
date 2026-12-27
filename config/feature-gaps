@@ -134,7 +134,7 @@ smartpro | Share Screen | untried | it is built in, and nobody has shared the sc
 r36s | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S yet | board/96
 rg35xxsp | Share Screen | untried | it is built in, and nobody has shared the screen of an RG35XX SP yet // its display is DRM, which `zycap` reads, and the sign is on the cursor window its kernel gives it (`patches/linux/0165-drm-sun4i-the-h616s-third-channel-is-the-cursor-plane.patch`) | board/96
 g350 | Share Screen | untried | it is built in, and nobody has shared the screen of a G350 yet | board/96
-smartpros | Share Screen | unbuilt | what reads its display to share it is not in its image yet, and nobody has tried it there // its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c | board/96
+smartpros | Share Screen | untried | it is built in, and nobody has shared the screen of a Smart Pro S yet // its display is DRM, which `zycap` reads, and the sign is on a free layer of it (`src/recplane.c`) | board/96
 r36splus | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S Plus yet | board/96
 r36h | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H yet | board/96
 rgb20s | Share Screen | untried | it is built in, and nobody has shared the screen of an RGB20S yet | board/96
@@ -147,7 +147,7 @@ smartpro | Share Screen on a TV | untried | it is built in, and no real TV has s
 r36s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S yet | board/96
 rg35xxsp | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an RG35XX SP yet | board/96
 g350 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a G350 yet | board/96
-smartpros | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+smartpros | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Smart Pro S yet | board/96
 r36splus | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S Plus yet | board/96
 r36h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H yet | board/96
 rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an RGB20S yet | board/96
@@ -529,7 +529,7 @@ r36ultrax | Recording the whole screen | untried | it is built in, and nobody ha
 brick | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
 brickpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
 smartpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Smart Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-smartpros | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
+smartpros | Recording the whole screen | untried | it is built in, and nobody has recorded the screen of a Smart Pro S yet // `zycap` reads its DRM display | board/343
 rg35xxsp | Recording the whole screen | untried | it is built in, and nobody has recorded the screen of an RG35XX SP yet // `zycap` reads its DRM display | board/343
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343
 g350 | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343

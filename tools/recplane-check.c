@@ -14,9 +14,16 @@ typedef struct { uint32_t flags, crtc; int32_t x, y; uint32_t w, h, handle; } cu
 typedef struct { uint32_t h, w, bpp, flags, handle, pitch; uint64_t size; } dumb;
 typedef struct { uint32_t handle, pad; uint64_t at; } mapped;
 
-enum { BO = 1, MOVE = 2, MOST = 8 };
+typedef struct { uint64_t fbs, crtcs, conns, encs; uint32_t n[4], size[4]; } card;
+typedef struct { uint64_t ids; uint32_t n, pad; } planes;
+typedef struct { uint32_t id, crtc, fb, possible, gamma, n; uint64_t formats; } plane;
+typedef struct { uint32_t id, crtc, fb, flags; int32_t x, y; uint32_t w, h, sx, sy, sh, sw; } set;
+typedef struct { uint32_t id, w, h, format, flags, handle[4], pitch[4], offset[4], pad; uint64_t mod[4]; } frame;
+
+enum { BO = 1, MOVE = 2, MOST = 16 };
 
 static int fails;
+static int refuse_plane;               /* the plane's, the same */
 static int refuse;                     /* the cursor's errno, 0 to take it */
 static int asked, gone;                /* cursor ioctls; buffers let go of */
 static cursor last;
@@ -24,6 +31,18 @@ static uint32_t *mem[MOST];
 static size_t len[MOST];
 static int made;
 static bool room = true;
+
+/* A display with planes and no window (Allwinner's for the Smart Pro S): the
+ * frame's own, one a video has, one of the other CRTC, one with no alpha, and
+ * two free ones, the last over the other */
+static bool layers;
+static const plane PLANES[] = {
+	{ 31, 40, 900, 1u << 1, 0, 1, 0 }, { 32, 40, 901, 1u << 1, 0, 1, 0 }, { 33, 0, 0, 1u << 1, 0, 1, 0 },
+	{ 34, 0, 0, 1u << 1, 0, 1, 0 }, { 35, 0, 0, 1u << 0, 0, 1, 0 }, { 36, 0, 0, 1u << 1, 0, 1, 0 },
+};
+static set on;                         /* the last asked of a plane */
+static frame fbs[64];
+static int nfb, sets, dropped;
 
 static void ck(bool ok, const char *what)
 {
@@ -57,6 +76,45 @@ static int fake_ioctl(int fd, unsigned long req, void *arg)
 		last = *(cursor *)arg;
 		return 0;
 	}
+	if (layers) switch (req & 0xff) {
+	case 0xA0: {
+		card *c = arg;
+
+		((uint32_t *)(uintptr_t)c->crtcs)[0] = 39;
+		((uint32_t *)(uintptr_t)c->crtcs)[1] = 40;
+		c->n[1] = 2;
+		return 0;
+	}
+	case 0xB5: {
+		planes *p = arg;
+
+		for (int i = 0; i < 6; i++) ((uint32_t *)(uintptr_t)p->ids)[i] = PLANES[i].id;
+		p->n = 6;
+		return 0;
+	}
+	case 0xB6: {
+		plane *p = arg;
+		const uint64_t to = p->formats;
+
+		*p = PLANES[p->id - 31];
+		p->formats = to;
+		*(uint32_t *)(uintptr_t)to = p->id == 36 ? 0x34325258u : 0x34325241u;
+		return 0;
+	}
+	case 0xB7:
+		sets++;
+		if (refuse_plane) { errno = refuse_plane; return -1; }
+		on = *(set *)arg;
+		return 0;
+	case 0xB8:
+		fbs[nfb] = *(frame *)arg;
+		((frame *)arg)->id = (uint32_t)(500 + nfb++);
+		return 0;
+	case 0xAF:
+		ck(!on.fb || *(uint32_t *)arg != on.fb, "the framebuffer that shows is not taken away");
+		dropped++;
+		return 0;
+	}
 	errno = EINVAL;
 	return -1;
 }
@@ -80,8 +138,54 @@ static uint32_t window(int x, int y)
 	return mem[last.handle][(size_t)j * last.w + (size_t)i];
 }
 
-int main(void)
+/* No cursor window, and a plane in its place */
+static void on_a_plane(void)
 {
+	enum { W = 101, H = 30, X = 500, Y = 14 };
+	static uint32_t px[W * H];
+	const recplane_panel up = { 3, 40, 480, 640 };
+	const frame *f;
+	recplane_mark m;
+	uint32_t was;
+
+	recplane_os = &FAKE;
+	layers = true;
+	refuse = ENXIO;
+	for (int i = 0; i < W * H; i++) px[i] = 0xff000000u | (uint32_t)i;
+	ck(recplane_show(&up, px, W, H, X, Y, true), "no window: it goes up on a plane");
+	ck(asked == 1 && sets == 1, "the window is asked for once");
+	ck(on.id == 34 && on.crtc == 40, "the last free plane of the panel's CRTC with alpha");
+	f = &fbs[on.fb - 500];
+	ck(on.x == Y && on.y == 640 - X - W && on.w == f->w && on.h == f->h && on.sw == f->w << 16 && on.sh == f->h << 16,
+	   "where the window would be, all of its framebuffer and no larger");
+	ck(f->format == 0x34325241u && f->w == 32 && f->h == W && f->pitch[0] == f->w * 4, "in rows as the window's");
+	ck(mem[f->handle[0]][(size_t)(W - 1 - 7) * f->w + 3] == px[3 * W + 7], "each point where the frame has it");
+	memcpy(&m, (uint8_t *)mem[f->handle[0]] + (size_t)f->pitch[0] * f->h, sizeof m);
+	ck(m.magic == RECPLANE_SHARE && m.pid == (uint32_t)getpid() && m.w == f->w && m.h == f->h, "a share's mark behind its last row");
+	was = on.fb;
+	for (int i = 0; i < 6; i++) ck(recplane_show(&up, px, W - i, H, X, Y, false) && on.fb != was, "the next in a framebuffer of its own");
+	ck(asked == 1 && nfb == 7 && dropped == 5, "the window is not asked again, and no more than two are kept");
+	refuse_plane = EACCES;
+	for (int i = 0; i < 20; i++) ck(!recplane_show(&up, px, W, H, X, Y, false), "another has the display");
+	refuse_plane = 0;
+	ck(recplane_show(&up, px, W, H, X, Y, false), "up as soon as it is ours");
+	recplane_hide(&up);
+	ck(on.id == 34 && !on.fb && !on.crtc, "and down: the plane shows nothing");
+	recplane_forget();
+	ck(dropped == nfb && gone == 2, "all let go of");
+	/* The display opened again, as after a TV: found again */
+	ck(recplane_show(&up, px, W, H, X, Y, false) && on.id == 34, "and up on the display's next file");
+	recplane_hide(&up);
+	recplane_forget();
+}
+
+int main(int argc, char **argv)
+{
+	if (argc > 1 && !strcmp(argv[1], "plane")) {
+		on_a_plane();
+		if (!fails) printf("ok: the sign on an overlay plane, where the display has no window\n");
+		return fails != 0;
+	}
 	enum { W = 101, H = 30, X = 500, Y = 14 };
 	static uint32_t px[W * H];
 	const recplane_panel up = { 3, 40, 480, 640 }, wide = { 3, 40, 640, 480 };

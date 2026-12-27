@@ -3174,10 +3174,9 @@ ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
 
 Share Screen shows your handheld, live, in the browser of a phone or a
 computer on the same Wi-Fi: the home, the menus and whatever you play, with
-its sound. Nothing to install on the other screen. It is on the GKD Pixel 2,
-the G350, the R36S family (R36S, R36S Plus, R36H, R46H, RGB20S), and the TrimUI
-Brick, Brick Pro and Smart Pro; the Smart Pro S and the RG35XX SP do not have
-it yet. It is off until you turn
+its sound. Nothing to install on the other screen. It is on every handheld;
+on the TrimUI Smart Pro S and the Anbernic RG35XX SP it is new, and nobody has
+tried it yet. It is off until you turn
 it on, in **MENU > Connections > Share Screen**, or in the middle of a game
 in **MENU > Display > Share Screen**.
 
