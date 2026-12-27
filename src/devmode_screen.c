@@ -241,7 +241,8 @@ void dev_ssh_tick(void)
 	f.cable_spent = false;                   /* sshlink_step's to say */
 	/* Looked at only while the cable's SSH waits to start */
 	f.cable_no_addr = false;
-	if (f.cable && !g_dv.run && !g_dv.spent && !f.radio) f.cable_no_addr = !dev_cable_has_addr();
+	f.cable_off = !dev_usb_on();
+	if (f.cable && !f.cable_off && !g_dv.run && !g_dv.spent && !f.radio) f.cable_no_addr = !dev_cable_has_addr();
 	/* The Link Cable's network is the game's alone, and Share Games' is
 	 * the games' on their way: SSH over Wi-Fi and its name end while either
 	 * holds the radio, and come back after */
@@ -260,7 +261,8 @@ void dev_ssh_tick(void)
 		            want == SSHLINK_NET ? "a radio, SSH over Wi-Fi next" :
 		            f.radio ? "a radio, so the cable's SSH stopped" :
 		            g_dv.mode == SSHLINK_NET ? (f.over_wifi ? "the radio is gone, SSH over Wi-Fi stopped"
-		                                                    : "SSH over Wi-Fi turned off")
+		                                                    : "SSH over Wi-Fi turned off") :
+		            f.cable && f.cable_off ? "SSH over USB turned off"
 		                                     : "the cable is out, SSH stopped");
 	}
 	if (g_dv.run && g_dv.mode == SSHLINK_NET) {
@@ -335,7 +337,7 @@ int dev_rows(menu_row rows[DEV_ROWS], char lines[DEV_LINES][DEV_LINE], bool over
 
 	rows[n++] = (menu_row){ T(S_DEVMODE_WIFI), over_wifi ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	/* SSH over USB, under SSH over Wi-Fi as its kin (my pick in the USB SSH
-	 * lab, 2026-12-19), only where the port is a host by default */
+	 * lab, 2026-12-19) */
 	if (usb >= 0)
 		rows[n++] = (menu_row){ T(S_DEVMODE_USB), usb ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	rows[n++] = MENU_RULE;
@@ -408,17 +410,56 @@ static void dev_usb_message(app *a)
 	timed_message(a, T(S_DEVMODE_USB), rows, n, menu_std_width(a), MENU_ZYPEROS);
 }
 
-/* The page's SSH over USB value, -1 where the port is not a host by default */
-static int dev_usb_row(void)
+bool dev_usb_on(void)
 {
-	return plat_usb_port()->host_default ? devmode_usb(db_dev()) : -1;
+	return plat_usb_port()->host_default ? devmode_usb(db_dev()) : devmode_cable(db_dev());
+}
+
+void dev_usb_apply(void)
+{
+	const bool on = dev_usb_on();
+
+	/* On, the port first, as the link needs it a device; off, the link
+	 * first, as usbrole gives the port back once no computer has it */
+	if (on) usbport_keep(true);
+	usblink_release_dev(on);
+	if (!on) usbport_keep(false);
+}
+
+void dev_usb_set(bool on)
+{
+	devmode_set_cable(db_dev(), on);
+	if (plat_usb_port()->host_default) devmode_set_usb(db_dev(), on);
+	fprintf(stderr, "devmode: SSH over USB %s\n", on ? "on" : "off");
+	dev_usb_apply();
+	g_dv.at = 0;                             /* followed at once */
+	dev_ssh_tick();
+}
+
+bool dev_ssh_any(void)
+{
+	return devmode_wifi(db_dev()) || dev_usb_on();
+}
+
+void dev_ssh_set_all(bool on)
+{
+	devmode_set_wifi(db_dev(), on);
+	fprintf(stderr, "devmode: SSH over Wi-Fi %s\n", on ? "on" : "off");
+	if (on && plat_usb_port()->host_default && !dev_usb_on() && !usbport_free()) {
+		fprintf(stderr, "devmode: something is in the USB port: SSH over USB stays off\n");
+		g_dv.at = 0;
+		dev_ssh_tick();
+		return;
+	}
+	dev_usb_set(on);
 }
 
 bool g_dev_port_kept_shot;
 
 bool dev_usb_keeps_wifi_off(void)
 {
-	return g_dev_port_kept_shot || (!plat_has_wifi() && dev_usb_row() == 1);
+	return g_dev_port_kept_shot ||
+	       (plat_usb_port()->host_default && !plat_has_wifi() && devmode_usb(db_dev()));
 }
 
 static void dev_wifi_message(app *a)
@@ -443,12 +484,12 @@ static int dev_build(void *ctx, menu_row *rows, int max, const char **heading)
 
 	(void)max;
 	*heading = T(S_XFER_DEV_HEADING);
-	n = dev_rows(rows, pg->lines, devmode_wifi(db_dev()), dev_usb_row(), g_dv.mode == SSHLINK_NET,
+	n = dev_rows(rows, pg->lines, devmode_wifi(db_dev()), dev_usb_on(), g_dv.mode == SSHLINK_NET,
 	             g_dv.up, g_dv.ip, mdns_ready() ? mdns_name() : NULL, g_dv.pw, pg->nkeys,
 	             sshlink_status());
 	memset(pg->sound, 0, sizeof pg->sound);
 	pg->sound[DEV_ROW_WIFI] = MENU_SND_RING;
-	if (dev_usb_row() >= 0) pg->sound[DEV_ROW_USB] = MENU_SND_RING;
+	pg->sound[DEV_ROW_USB] = MENU_SND_RING;
 	return n;
 }
 
@@ -469,15 +510,12 @@ static menu_result dev_key(app *a, void *ctx, in_button key, int sel)
 		if (on) dev_wifi_message(a);
 		return MENU_CHANGED;
 	}
-	if (sel == DEV_ROW_USB && dev_usb_row() >= 0) {
-		bool on = !devmode_usb(db_dev());
+	if (sel == DEV_ROW_USB) {
+		const bool on = !dev_usb_on();
 
-		devmode_set_usb(db_dev(), on);
-		fprintf(stderr, "devmode: SSH over USB %s\n", on ? "on" : "off");
-		usbport_keep(on);
-		g_dv.at = 0;                             /* followed at once */
-		dev_ssh_tick();
-		if (on) dev_usb_message(a);
+		dev_usb_set(on);
+		/* What the port gives up, where it gives something up */
+		if (on && plat_usb_port()->host_default) dev_usb_message(a);
 		return MENU_CHANGED;
 	}
 	return MENU_STAY;

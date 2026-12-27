@@ -119,6 +119,50 @@ def to_mp4(sock):
     return True
 
 
+def sheet_tiles(w, name=None):
+    """Quick Settings' tiles, in the order the cursor met them, `w` (a Walk)
+    with the sheet up: every direction tried from every tile, by the ways it
+    has found; stopped on `name`, when one is given"""
+    keys = ('down', 'right', 'up', 'left')
+
+    def here():
+        s = w.state()
+        return s.get('cursor'), s.get('focus')
+
+    def press(key):
+        was = here()
+        w.press(key)
+        until(lambda: here()[0] != was[0], 0.4)
+        until(lambda: here()[1] != was[1], 0.4) if here()[0] != was[0] else None
+        return here()
+    at, ways, seen = here(), {}, []
+    while at[1] != name:
+        if at[1] not in seen:
+            seen.append(at[1])
+        # the nearest tile with a direction not tried, by the ways known
+        paths, found = [(at, [])], None
+        been = {at}
+        while paths and found is None:
+            t, path = paths.pop(0)
+            new = [k for k in keys if (t, k) not in ways]
+            if new:
+                found = path + new[:1]
+                break
+            for k in keys:
+                to = ways[(t, k)]
+                if to not in been:
+                    been.add(to)
+                    paths.append((to, path + [k]))
+        if found is None:
+            return seen
+        for k in found:
+            was, at = at, press(k)
+            ways[(was, k)] = at
+            if at[1] == name:
+                break
+    return seen + [name]
+
+
 class Walk:
     """One launcher on the desk socket `sock`, its process `proc` and its
     log at `log`"""

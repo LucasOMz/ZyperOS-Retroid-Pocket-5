@@ -8949,7 +8949,7 @@ static void after_picture(app *a, bool bar)
 		core_load(a);
 	}
 	usblink_sync(db_dev(), P_USERDATA);
-	usblink_release_dev(devmode_unlocked(db_dev()));
+	usblink_release_dev(dev_usb_on());
 	usblink_port_start(devmode_usb(db_dev()));
 	power_button_load();
 	if (!on_charger()) remove(CHG_FULL_ONCE);
@@ -10807,7 +10807,7 @@ int main(int argc, char *argv[])
 		/* Developer Mode's file for plastron's S40usbgadget, the same way */
 		if (!early) {
 		if (!shot_path) usblink_sync(db_dev(), P_USERDATA);
-		if (!shot_path) usblink_release_dev(devmode_unlocked(db_dev()));
+		if (!shot_path) usblink_release_dev(dev_usb_on());
 		/* A port that is a host by default a host again, whatever a launcher
 		 * before this one (a crash) left held for a computer (usblink.h) */
 		/* ...or kept for a computer, SSH over USB on (devmode.h) */

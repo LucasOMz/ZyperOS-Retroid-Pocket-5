@@ -15,7 +15,7 @@ ko = 파일 전송
 ru = Передача файлов
 
 [quickradio.ssh]
-note = A tile's name: SSH over Wi-Fi, for developers. The protocol's name, the same everywhere
+note = A tile's name: SSH, over Wi-Fi and over USB alike, for developers. The protocol's name, the same everywhere
 en = SSH
 zh-Hans = SSH
 es = SSH

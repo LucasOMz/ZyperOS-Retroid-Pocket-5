@@ -114,7 +114,7 @@ void usblink_release_dev(bool on)
 		plat_usb_link(1);
 		g_asked = true;                   /* nothing left to ask this plug */
 		g_want = false;
-	} else if (!g_held) {
+	} else if (!g_held && !g_xw_on) {         /* File Transfer's while it runs, let go after it */
 		plat_usb_link(0);
 	}
 }

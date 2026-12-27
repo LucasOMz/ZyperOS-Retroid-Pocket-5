@@ -19,10 +19,12 @@
 #include "btlook.h"
 #include "db.h"
 #include "devmode.h"
+#include "devmode_screen.h"
 #include "panel.h"
 #include "platform.h"
 #include "shareview_screen.h"
 #include "sshlink.h"
+#include "usblink.h"
 #include "status.h"
 #include "usbcable_screen.h"
 #include "wifi.h"
@@ -432,23 +434,25 @@ const quick_tile quick_tile_transfer = {
 
 static struct {
 	unsigned at;
-	bool     unlocked, on;         /* Developer Mode, its SSH over Wi-Fi */
+	bool     unlocked, on, wifi;   /* Developer Mode, its SSH either way, over Wi-Fi */
 } g_ssh;
 
 static void ssh_read(void)
 {
 	if (!due(&g_ssh.at, 1000)) return;
 	g_ssh.unlocked = devmode_unlocked(db_dev());
-	g_ssh.on = devmode_wifi(db_dev());
+	g_ssh.on = dev_ssh_any();
+	g_ssh.wifi = devmode_wifi(db_dev());
 }
 
 /* Not over a port: its SSH is portkeys' (dev_ssh_tick), which this one
- * cannot tell of */
+ * cannot tell of. Not on a development image, whose own dropbear runs from
+ * boot whatever is said here. */
 static bool ssh_has(app *a, quick_where where)
 {
 	(void)a;
 	ssh_read();
-	return g_ssh.unlocked && where != QUICK_OVER_PORT;
+	return g_ssh.unlocked && where != QUICK_OVER_PORT && !usblink_dev_image();
 }
 
 static void ssh_state(app *a, quick_where where, quick_state *out)
@@ -458,12 +462,12 @@ static void ssh_state(app *a, quick_where where, quick_state *out)
 	out->phase = g_ssh.on ? QUICK_ON : QUICK_OFF;
 	if (!g_ssh.on) {
 		out->line = T(S_MENU_OFF_TITLE);
-	} else if (g_dv.up && g_dv.mode == SSHLINK_NET && g_dv.ip[0]) {
+	} else if (g_dv.up && g_dv.ip[0]) {
 		char way[sizeof out->buf];
 
 		snprintf(way, sizeof way, "ssh root@%s", g_dv.ip);
 		quick_line_who(out, way);
-	} else if (!g_dv.radio) {
+	} else if (!g_dv.radio && !dev_usb_on()) {
 		out->line = T(S_MENU_NEEDS_WIFI);
 	} else if (sshlink_failed()) {
 		/* Tried again in a while (dev_ssh_tick) */
@@ -471,20 +475,15 @@ static void ssh_state(app *a, quick_where where, quick_state *out)
 		out->line = T(S_QUICKRADIO_COULD_NOT_START);
 	} else {
 		/* Needs a key, or waits for the network */
-		out->line = sshlink_needs_key() ? T(S_QUICKRADIO_NO_KEY) : T(S_QUICKRADIO_NOT_CONNECTED);
+		out->line = g_ssh.wifi && g_dv.radio && sshlink_needs_key() ? T(S_QUICKRADIO_NO_KEY) : T(S_QUICKRADIO_NOT_CONNECTED);
 	}
 }
 
 static quick_result ssh_press(app *a, quick_where where)
 {
-	const bool on = !devmode_wifi(db_dev());
-
 	(void)a; (void)where;
 	if (!devmode_unlocked(db_dev())) return QUICK_DENIED;
-	devmode_set_wifi(db_dev(), on);
-	fprintf(stderr, "devmode: SSH over Wi-Fi %s\n", on ? "on" : "off");
-	g_dv.at = 0;                             /* followed at once, as its row */
-	dev_ssh_tick();
+	dev_ssh_set_all(!dev_ssh_any());         /* both ways, off is off */
 	g_ssh.at = 0;
 	return QUICK_DONE;
 }

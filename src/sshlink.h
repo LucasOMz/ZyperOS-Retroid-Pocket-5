@@ -158,6 +158,9 @@ typedef struct {
 	bool cable_no_addr; /* usb0 does not have the address yet, which the
 	                     * launcher's network thread puts there: the cable's
 	                     * SSH waits for it */
+	bool cable_off;     /* the player turned SSH over USB off: nothing on
+	                     * the cable alone, and turned on again it is a
+	                     * fresh plug's */
 	bool link;          /* the Game Boy's Link Cable holds the radio for its
 	                     * own network (src/link.h's link_holds_radio): no
 	                     * SSH over Wi-Fi there, as if there were no radio.
@@ -170,7 +173,8 @@ typedef struct {
  *                                 keys only on every address
  *   a radio, SSH over Wi-Fi off   SSHLINK_OFF ("not with Wi-Fi"): the
  *                                 password must never meet a network
- *   no radio, a computer          SSHLINK_CABLE, once per plug
+ *   no radio, a computer          SSHLINK_CABLE, once per plug; nothing
+ *                                 with SSH over USB off
  *   neither                       SSHLINK_OFF
  * The password is never offered while a radio is there, whatever the
  * choice says. */
@@ -215,7 +219,8 @@ sshlink_owner sshlink_owner_of(bool port_running, bool port_menu);
  *   Developer Mode off            SSHLINK_OFF
  *   a radio, SSH over Wi-Fi on    SSHLINK_NET (keys only, every address)
  *   a radio, SSH over Wi-Fi off   SSHLINK_OFF (not with Wi-Fi, as ever)
- *   the cable's link up           SSHLINK_CABLE_KEYS (keys only, its address)
+ *   the cable's link up           SSHLINK_CABLE_KEYS (keys only, its address);
+ *                                 SSHLINK_OFF with SSH over USB off
  *   neither                       SSHLINK_OFF
  * Never the password: it lives only on the Developer page, which no port
  * shows, and with keys alone there is nothing to guess and nothing to lock. */
