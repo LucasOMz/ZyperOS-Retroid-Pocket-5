@@ -1131,9 +1131,12 @@ with a picture of each, and the tutorial asks for it too:
   months) and weather of its own, which is not the weather outside your
   window. Some days and some minutes are not like the others: look at it on
   New Year's night, at Easter, at 12:34 or at 4:04. A few things are rare
-  enough that you may never see them. On a handheld whose date and time were
-  never set, Game Videos play until they are; the list says so, and where to
-  set them (**MENU > Date & Time**).
+  enough that you may never see them. And now and then, about once in four
+  hours, a white Fusca drives in with a golden retriever on its roof: Shurastey,
+  Zyper's friend, who travels. The two play, or lie down together for a while,
+  and the car takes him on. On May 23 he stays the whole day. On a handheld
+  whose date and time were never set, Game Videos play until they are; the
+  list says so, and where to set them (**MENU > Date & Time**).
 - **Game Videos**: the video snaps of random games over the whole screen, 15
   seconds each, with the time, and the game's name and system. Zyper looks over the game's box
   from behind it, and goes down for a moment when the video changes. **START** boots the game on

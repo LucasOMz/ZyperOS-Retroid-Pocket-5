@@ -60,6 +60,10 @@ tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, 
   `src/clockart.h` (every `things/clock-*` sprite, the digits, the sky, the
   colors and the scenes) and `clock-rules` writes `src/clockrules.h` (the
   pace); `make design` runs both.
+  Zyper's friend there, Shurastey, and his Fusca are no sprites of this
+  folder: `design/tools/shurasteydef.py` is the one drawing of them, and
+  `design/tools/genclockfriend.py` writes the poses the clock needs into
+  `src/clockfriend.h` (`make design` runs it too).
 - **zyperos.com's Player 2 demo**: `design/tools/genfetch.py` writes the art of its
   game, Fetch, as palette indices (`site/player-two-art.js`): `toys/` in this
   palette's colors, Zyper from `src/zyperbody.c`, his friend Shurastey from

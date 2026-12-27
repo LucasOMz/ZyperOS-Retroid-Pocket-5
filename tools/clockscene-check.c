@@ -17,6 +17,7 @@
  *   - each half of the world has its own seasons, the weather is the date's
  *     and never snow in Maringa, fog only at dawn, a rainbow only after rain;
  *   - each day of its own is on its date, Easter on Easter;
+ *   - in Maringa his friend's car never comes before the cathedral;
  *   - the moon is red in the minutes of a total eclipse, for the whole world
  *     at once, and what is rare is as rare as it says;
  *   - the south has its own place, moon and stars, by the time zone;
@@ -128,6 +129,43 @@ static bool same(const uint32_t *a, const uint32_t *b, int w, int y0, int y1)
 	return !memcmp(a + y0 * w, b + y0 * w, (size_t)(y1 - y0) * (size_t)w * sizeof *a);
 }
 
+/* A picture at a moment of the wall clock: `sub` ms into its second */
+static uint32_t *draw_sub(int w, int h, struct tm tm, int sub, uint32_t ms)
+{
+	const clockscene_now n = { .tm = tm, .h24 = true, .south = g_south, .ms = ms, .sub = (uint16_t)sub };
+	uint32_t *px = calloc((size_t)w * (size_t)h, sizeof *px);
+
+	if (!px) exit(2);
+	clockscene_draw(px, w, h, &n);
+	return px;
+}
+
+/* How many cells of a box differ between two pictures */
+static int box_moved(const uint32_t *a, const uint32_t *b, int w, int x0, int x1, int y0, int y1)
+{
+	int n = 0;
+
+	for (int y = y0; y < y1; y++)
+		for (int x = x0; x < x1; x++) n += a[y * w + x] != b[y * w + x];
+	return n;
+}
+
+/* How many cells of a box are a gold coat's: his friend's, and nothing else's on that grass */
+static int gold(const uint32_t *px, int w, int x0, int x1, int y0, int y1)
+{
+	int n = 0;
+
+	for (int y = y0; y < y1; y++)
+		for (int x = x0; x < x1; x++) {
+			const int r = (int)(px[y * w + x] >> 16 & 255), g = (int)(px[y * w + x] >> 8 & 255), b = (int)(px[y * w + x] & 255);
+
+			n += r > 150 && r > g + 40 && g > b + 40;
+		}
+	return n;
+}
+
+#define VISITS (1ul << PIXEL_CLOCK_SCENE_FRIENDPLAY | 1ul << PIXEL_CLOCK_SCENE_FRIENDREST | 1ul << PIXEL_CLOCK_SCENE_FRIENDNIGHT)
+
 static double lum(uint32_t c)
 {
 	double v[3] = { (c >> 16 & 255) / 255.0, (c >> 8 & 255) / 255.0, (c & 255) / 255.0 };
@@ -163,6 +201,59 @@ static void whole(struct tm from, int secs, uint32_t ms0, const char *what)
 		}
 		was = e;
 		was_t = t;
+	}
+}
+
+/* A stretch of the wall's clock in Maringa, a picture every 50 ms, on every shape of picture: his friend's car
+ * and the cathedral are never on one column, so nothing of it stands behind the car or over its roof; and by day
+ * Zyper, where he stands while it does, leaves its door free, with the sleeping face on it */
+#define HIM_RIGHT 21     /* the cells of him right of his middle */
+#define DOOR_STICKER 6   /* its first column, right of the car's middle, its nose to the right */
+static void car_clear(struct tm from, int secs, uint32_t ms0, const char *what)
+{
+	static const int SIZE[][2] = { { 120, 120 }, { 160, 120 }, { 171, 128 }, { 180, 120 }, { 214, 120 } };
+	const int base = from.tm_hour * 3600 + from.tm_min * 60 + from.tm_sec;
+
+	for (size_t z = 0; z < sizeof SIZE / sizeof *SIZE; z++) {
+		const int w = SIZE[z][0], h = SIZE[z][1];
+		uint32_t *px = calloc((size_t)w * (size_t)h, sizeof *px);
+		int seen = 0, met = 0, first = 0, most = 0, whole_w = 0, hid = 0, hid_at = 0, was_him = -1, was_car = -1000, him, still = 0;
+
+		if (!px) exit(2);
+		for (int k = 0; k < secs * 20; k++) {
+			const int at = base + k / 20;
+			struct tm tm = from;
+			clockscene_now n;
+			scene s;
+			int x0, in;
+
+			tm.tm_hour = at / 3600;
+			tm.tm_min = at / 60 % 60;
+			tm.tm_sec = at % 60;
+			n = (clockscene_now){ .tm = tm, .h24 = true, .south = true, .ms = ms0 + (uint32_t)k * 50u, .sub = (uint16_t)(k % 20 * 50) };
+			s = (scene){ .px = px, .w = w, .h = h, .ms = n.ms, .now = &n, .hour = (float)tm.tm_hour + (float)tm.tm_min / 60, .glint = -1, .flash = -1 };
+			clockmore_setup(&s);
+			clockzyper_draw(&s);
+			if (!s.car_x0 && !s.car_x1) continue;
+			in = (s.car_x1 < w ? s.car_x1 : w - 1) - (s.car_x0 > 0 ? s.car_x0 : 0) + 1;
+			if (in > most) most = in;
+			whole_w = s.car_x1 - s.car_x0 + 1;
+			seen++;
+			x0 = clockplace_cathedral_x(&s);
+			if (s.car_x1 >= x0 && s.car_x0 < x0 + PIXEL_THINGS_CLOCK_CATHEDRAL_W && !met++) first = k * 50;
+			/* A square picture has no room for that */
+			him = s.him_x;
+			still = him == was_him && s.car_x0 == was_car ? still + 1 : 0;
+			if (w > h && !s.night && still >= 6 && him < w && s.car_x1 >= 0 && him + HIM_RIGHT >= (s.car_x0 + s.car_x1) / 2 + DOOR_STICKER && !hid++) hid_at = k * 50;
+			was_him = him;
+			was_car = s.car_x0;
+		}
+		ok(seen, what, w, 0);
+		ok(!met, "his friend's car is before the cathedral", w, first);
+		ok(!hid, "Zyper stands before the door of his friend's car", w, hid_at);
+		/* ...and it is not kept from it by being off the picture: whole, but on a square one, where most of it is */
+		ok(most >= (w > h ? whole_w : whole_w * 3 / 4), "his friend's car is cut by the picture's edge where it stands", w, most);
+		free(px);
 	}
 }
 
@@ -258,7 +349,7 @@ int main(void)
 	 * of their own */
 	{
 		static const struct { int y, m, d, h, min; } WHEN[] = { { 2026, 6, 14, 12, 30 }, { 2026, 6, 14, 23, 10 }, { 2026, 1, 14, 12, 30 }, { 2026, 10, 14, 15, 30 },
-		                                                        { 2026, 4, 5, 10, 30 }, { 2026, 10, 31, 15, 30 }, { 2026, 12, 10, 9, 30 } };
+		                                                        { 2026, 4, 5, 10, 30 }, { 2026, 10, 31, 15, 30 }, { 2026, 12, 10, 9, 30 }, { 2026, 5, 23, 12, 30 } };
 		/* The ones that move a digit: his flight, his jumps at them, the birds on them. (The football knocks
 		 * the colon, whose foot is not on the row this reads.) */
 		const unsigned long lifts = 1ul << PIXEL_CLOCK_SCENE_FLY | 1ul << PIXEL_CLOCK_SCENE_BUMP | 1ul << PIXEL_CLOCK_SCENE_PERCH | 1ul << PIXEL_CLOCK_SCENE_OWL;
@@ -281,7 +372,8 @@ int main(void)
 				if (which < 0 || round & 1ul << which) break;
 				round |= 1ul << which;
 			}
-			ok(n >= 3 && n < CLOCKSCENE_EGGS, "a round of too few, or of all there are", (int)w, n);
+			/* (His friend's day has the two things they do, and no other) */
+			ok(n >= (WHEN[w / 2].m == 5 && WHEN[w / 2].d == 23 ? 2 : 3) && n < CLOCKSCENE_EGGS, "a round of too few, or of all there are", (int)w, n);
 			for (int k = n; k < 2 * n; k++) {
 				const int which = egg_at(tm, (uint32_t)k * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT, &t);
 
@@ -341,8 +433,8 @@ int main(void)
 				ok(night || (lifted > 0) == !!(lifts & 1ul << which), "the time moved, or not where it is meant to", which, lifted);
 			}
 		}
-		/* All of them but the two that are a minute's own */
-		ok(played == ((1ul << CLOCKSCENE_EGGS) - 1 & ~(1ul << PIXEL_CLOCK_SCENE_WAVE | 1ul << PIXEL_CLOCK_SCENE_WISH)), "a scene that never plays", (int)(played >> 16), (int)(played & 0xFFFF));
+		/* All of them but the two that are a minute's own, and the three of his friend's visit */
+		ok(played == ((1ul << CLOCKSCENE_EGGS) - 1 & ~(1ul << PIXEL_CLOCK_SCENE_WAVE | 1ul << PIXEL_CLOCK_SCENE_WISH | VISITS)), "a scene that never plays", (int)(played >> 16), (int)(played & 0xFFFF));
 		printf("check-clockscene: as a scene begins or ends, the most of his place that moves beyond what it moves by itself: %d cells\n", worst);
 	}
 	/* A minute of its own */
@@ -557,6 +649,250 @@ int main(void)
 			ok(off < .04f, "the moon's age wrong, off by thousandths", MOON[i].y * 100 + MOON[i].m, (int)(off * 1000));
 		}
 	}
+	/* His friend's visit: one minute in each four hours is its own, the same one in both places; by day
+	 * they play or lie down together, by night he lies down by Zyper; never in the rain, never on a day that
+	 * has things of its own */
+	{
+		static const int MDAYS[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+		const int span = CLOCKSCENE_VISIT_MIN, blocks = 1440 / span;
+		int visits = 0, kinds[3] = { 0 }, days = 0;
+		struct tm first[3] = { { 0 } };
+		bool south_of[3] = { false, false, false }, have[3] = { false, false, false };
+
+		ok(span == 240, "his friend's visits are not four hours apart", span, 0);
+		/* Every third day of a year */
+		for (int m = 1; m <= 12; m++)
+			for (int d = 1 + m % 3; d <= MDAYS[m - 1]; d += 3, days++) {
+				int at[2][6];
+
+				for (int half = 0; half < 2; half++) {
+					g_south = half;
+					for (int b = 0; b < blocks; b++) {
+						int n = 0;
+
+						at[half][b] = -1;
+						for (int min = b * span; min < (b + 1) * span; min++) {
+							const struct tm tm = on(2026, m, d, min / 60, min % 60, 20);
+							uint32_t t = 9;
+							const int which = egg_at(tm, 60000, &t);
+							scene s;
+
+							if (which < 0 || !(VISITS & 1ul << which)) continue;
+							n++;
+							at[half][b] = min;
+							s = told(tm, 60000);
+							ok(t == 0, "his friend's visit does not begin 20 seconds into its minute", m * 100 + d, min);
+							ok(s.day == DAY_NONE, "his friend comes on a day of its own", m * 100 + d, s.day);
+							ok(!((s.wx == WX_RAIN || s.wx == WX_STORM) && s.much > .4f), "his friend comes in the rain", m * 100 + d, s.wx);
+							ok((which == PIXEL_CLOCK_SCENE_FRIENDNIGHT) == s.night, "the night's visit by day, or the day's by night", m * 100 + d, min);
+							kinds[which - PIXEL_CLOCK_SCENE_FRIENDPLAY]++;
+							/* The pictures below are looked at under a clear sky, where nothing else moves much, and
+							 * the day's two between 7 and 18, where the digits are bright: in the evening they are
+							 * as dim as by night, and their foot could not be told from the sky */
+							if (!have[which - PIXEL_CLOCK_SCENE_FRIENDPLAY] && s.wx == WX_CLEAR && (s.night || (min >= 7 * 60 && min < 18 * 60)))
+								first[which - PIXEL_CLOCK_SCENE_FRIENDPLAY] = tm, south_of[which - PIXEL_CLOCK_SCENE_FRIENDPLAY] = half, have[which - PIXEL_CLOCK_SCENE_FRIENDPLAY] = true;
+							visits++;
+							/* Not a moment before, and over when it is as long as it says */
+							{
+								struct tm near = tm;
+
+								near.tm_sec = 19;
+								ok(egg_at(near, 60000, &t) != which, "his friend's visit is on before its time", m * 100 + d, min);
+								near.tm_sec = 20 + (int)(clockscene_egg_ms(which) / 1000) + 1;
+								ok(egg_at(near, 60000, &t) != which, "his friend's visit goes on after its end", m * 100 + d, min);
+							}
+						}
+						ok(n <= 1, "his friend comes twice in four hours", m * 100 + d, b);
+					}
+				}
+				/* The date fixes the minute, not the place */
+				for (int b = 0; b < blocks; b++) ok(at[0][b] < 0 || at[1][b] < 0 || at[0][b] == at[1][b], "his friend's minute is not the same in both places", m * 100 + d, b);
+			}
+		ok(kinds[0] > 20 && kinds[1] > 20 && kinds[2] > 20, "one of his friend's three visits is not there", kinds[0] * 1000 + kinds[1], kinds[2]);
+		/* Rare, and not gone: more than half of the minutes that could have one, in the two places */
+		ok(visits > days * 2 * blocks / 2 && visits <= days * 2 * blocks, "his friend comes too seldom, or too often", visits, days);
+		printf("check-clockscene: his friend's visits on %d days in the two places: %d (%d to play, %d to lie down, %d by night)\n", days, visits, kinds[0], kinds[1], kinds[2]);
+		/* Each of the three: its first picture is the quiet one's, its car is there in the middle and stands
+		 * under the time, and its last picture is the quiet one's again */
+		ok(have[0] && have[1] && have[2], "no visit under a clear sky to look at", have[0] * 100 + have[1] * 10 + have[2], 0);
+		for (int k = 0; k < 3; k++) {
+			const int which = PIXEL_CLOCK_SCENE_FRIENDPLAY + k;
+			const uint32_t len = clockscene_egg_ms(which);
+			struct tm tm = first[k], before = first[k];
+			uint32_t foot[160];
+			uint32_t *quiet, *was, *still;
+			int lifted = 0, feet = 0, most = 0;
+
+			if (!have[k]) continue;
+			g_south = south_of[k];
+			before.tm_sec = 19;
+			quiet = draw_sub(W, H, before, 950, 59950);
+			was = draw_sub(W, H, tm, 0, 60000);
+			ok(him_moved(quiet, was, W) - quiet_most(W, H, before, 59000) < 20, "he jumps as his friend's visit begins", which, him_moved(quiet, was, W));
+			ok(box_moved(quiet, was, W, 100, 160, 58, 112) < 200, "his friend's car is there before it has come", which, box_moved(quiet, was, W, 100, 160, 58, 112));
+			free(quiet);
+			still = draw_sub(W, H, tm, 0, 60000);
+			memcpy(foot, was + 45 * W, sizeof foot);
+			for (int x = 0; x < W; x++) feet += lum(foot[x]) > .8;
+			for (uint32_t ms = 50; ms < len; ms += 50) {
+				uint32_t *is;
+				int moved = 0;
+
+				tm.tm_sec = 20 + (int)(ms / 1000);
+				is = draw_sub(W, H, tm, (int)(ms % 1000), 60000 + ms);
+				for (int c = 0; c < W * H; c++) moved += is[c] != was[c];
+				ok(moved < W * H * 45 / 100, "a jump in the middle of his friend's visit", which, (int)ms);
+				/* The time is in front of all of it: he rides in behind the digits, and none moves */
+				for (int x = 0; x < W; x++) lifted += feet > 30 && lum(foot[x]) > .8 && is[45 * W + x] != foot[x];
+				if (ms == 4200) {
+					const int there = box_moved(still, is, W, 90, 160, 58, 112);
+
+					ok(there > 1500, "his friend's car is not there once it has stopped", which, there);
+					if (which != PIXEL_CLOCK_SCENE_FRIENDNIGHT) ok(gold(is, W, 50, 140, 60, 113) > 300, "his friend is not down on the grass by then", which, gold(is, W, 50, 140, 60, 113));
+				}
+				/* By night his coat is not gold: where his head lies, between Zyper and the car, the grass is not as it was */
+				if (ms == 8000 && which == PIXEL_CLOCK_SCENE_FRIENDNIGHT) ok(box_moved(still, is, W, 62, 75, 92, 112) > 40, "his friend does not lie by him at night", which, box_moved(still, is, W, 62, 75, 92, 112));
+				if (moved > most) most = moved;
+				free(was);
+				was = is;
+			}
+			ok(!lifted, "his friend's visit moves the time", which, lifted);
+			/* By night the digits are too dim for this row to tell them from the sky, so only the day's visits are held to it */
+			ok(which == PIXEL_CLOCK_SCENE_FRIENDNIGHT || feet > 30, "no foot of a digit where his friend's visit looks", which, feet);
+			if (first[k].tm_hour < 23) {
+				/* One of the turn's scenes that would begin late in his minute does not show from its middle in the next */
+				struct tm late = first[k];
+
+				late.tm_sec = 30;
+				whole(late, 90, 4 * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT - 25000, "a scene is cut or begins in its middle after his friend's visit");
+			}
+			/* ...and his car is there on the other sizes of picture */
+			for (int z = 0; z < 2; z++) {
+				const int w = z ? 214 : 171, h = z ? 120 : 128;
+				struct tm at = first[k];
+				uint32_t *a, *b;
+
+				at.tm_sec = 20;
+				a = draw_sub(w, h, at, 0, 60000);
+				at.tm_sec = 24;
+				b = draw_sub(w, h, at, 200, 64200);
+				ok(box_moved(a, b, w, w / 2, w, h / 2, h - 8) > 1500, "his friend's car is not there on another size of picture", which, w);
+				free(a);
+				free(b);
+			}
+			tm.tm_sec = 20 + (int)(len / 1000);
+			quiet = draw_sub(W, H, tm, (int)(len % 1000), 60000 + len);
+			ok(him_moved(was, quiet, W) - quiet_most(W, H, tm, 60000 + len + 1000) < 20, "he jumps as his friend's visit ends", which, him_moved(was, quiet, W));
+			/* Were it in the picture at the last, it would be gone from it at the next */
+			ok(box_moved(was, quiet, W, 0, 60, 58, 112) < 200 && box_moved(was, quiet, W, 100, 160, 58, 112) < 200, "his friend's car is still there when the visit is over", box_moved(was, quiet, W, 0, 60, 58, 112), box_moved(was, quiet, W, 100, 160, 58, 112));
+			free(quiet);
+			free(was);
+			free(still);
+		}
+		g_south = false;
+	}
+	/* In Maringa, on each of his three visits and all through his day, his car and the cathedral never meet */
+	{
+		unsigned long seen = 0;
+
+		g_south = true;
+		for (int d = 1; d <= 28 && seen != VISITS; d++)
+			for (int min = 0; min < 1440; min++) {
+				const struct tm tm = on(2026, 2, d, min / 60, min % 60, 20);
+				uint32_t t;
+				const int which = egg_at(tm, 60000, &t);
+
+				if (which < 0 || !(VISITS & 1ul << which) || seen & 1ul << which) continue;
+				seen |= 1ul << which;
+				car_clear(tm, (int)(clockscene_egg_ms(which) / 1000) + 1, 60000, "no car on his friend's visit to Maringa");
+				if (which == PIXEL_CLOCK_SCENE_FRIENDNIGHT) {
+					/* It backs out with its nose, and its lamp, to the picture: the light on the grass is out
+					 * before the visit is over, and is not gone at a stroke */
+					const uint32_t len = clockscene_egg_ms(which);
+					struct tm end = tm;
+					uint32_t *last, *after;
+
+					end.tm_sec = 20 + (int)((len - 50) / 1000);
+					last = draw_sub(W, H, end, (int)((len - 50) % 1000), 60000 + len - 50);
+					end.tm_sec = 20 + (int)(len / 1000);
+					after = draw_sub(W, H, end, (int)(len % 1000), 60000 + len);
+					ok(box_moved(last, after, W, 0, 24, 92, 112) < 12, "his friend's car's lamp goes out at a stroke", which, box_moved(last, after, W, 0, 24, 92, 112));
+					free(last);
+					free(after);
+				}
+			}
+		ok(seen == VISITS, "not all of his friend's visits are seen in Maringa", (int)(seen >> PIXEL_CLOCK_SCENE_FRIENDPLAY), 0);
+		/* It brings him as his day begins and takes him as it ends; between, noon's two scenes and the sunset */
+		car_clear(on(2026, 5, 23, 0, 0, 0), 8, 5000, "no car as his friend's day begins");
+		car_clear(on(2026, 5, 23, 12, 30, 0), 2 * CLOCKSCENE_TURN_MS / 1000, 0, "no car at noon on his friend's day");
+		car_clear(on(2026, 5, 23, 17, 0, 0), 4, 5000, "no car at the sunset of his friend's day");
+		car_clear(on(2026, 5, 23, 23, 59, 52), 8, 5000, "no car as his friend's day ends");
+		car_clear(on(2026, 5, 23, 6, 36, 3), 5, 5000, "no car in the morning of his friend's day");
+		car_clear(on(2026, 5, 23, 21, 29, 55), 2, 5000, "no car in the evening of his friend's day");
+		g_south = false;
+	}
+	/* May 23, his friend's day: a fair one in both places; he is there from the morning and stays the night;
+	 * all day only what the two do plays, but at sunset, which they look at; no visit, for he is there */
+	for (int half = 0; half < 2; half++) {
+		scene s, eve, after;
+		unsigned long seen = 0;
+		uint32_t t = 0;
+		uint32_t *there, *gone, *night, *other;
+		const int sx = W * 27 / 100 + 30, sy = H * 11 / 100 / 2;
+
+		g_south = half;
+		s = told(on(2026, 5, 23, 12, 30, 0), 5000);
+		eve = told(on(2026, 5, 22, 12, 30, 0), 5000);
+		after = told(on(2026, 5, 24, 12, 30, 0), 5000);
+		ok(s.day == DAY_FRIEND && eve.day != DAY_FRIEND && after.day != DAY_FRIEND, "May 23 is not his friend's day, or another day is", half, s.day);
+		for (int h = 0; h < 24; h++) {
+			const scene at = told(on(2026, 5, 23, h, 10, 0), 5000);
+
+			ok(at.wx == WX_CLEAR && at.much == 0, "his friend's day is not a fair one", half, h);
+		}
+		for (int min = 0; min < 1440; min++) {
+			const int which = egg_at(on(2026, 5, 23, min / 60, min % 60, 21), 60000, &t);
+
+			ok(which < 0 || !(VISITS & 1ul << which), "his friend comes on the day he is there", half, min);
+		}
+		for (int k = 0; k < 8; k++) {
+			const int which = egg_at(on(2026, 5, 23, 12, 30, 40), (uint32_t)k * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT, &t);
+
+			ok(which == PIXEL_CLOCK_SCENE_HISDAYPLAY || which == PIXEL_CLOCK_SCENE_HISDAYREST, "another scene on his friend's day", half, which);
+			if (which >= 0) seen |= 1ul << which;
+			ok(egg_at(on(2026, 5, 23, 17, 30, 40), (uint32_t)k * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT + 1000, &t) < 0, "a scene at the sunset the two look at", half, k);
+			ok(egg_at(on(2026, 5, 23, 23, 10, 40), (uint32_t)k * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT + 1000, &t) < 0, "a scene in the night his friend sleeps by him", half, k);
+			ok(egg_at(on(2026, 5, 24, 12, 30, 40), (uint32_t)k * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT, &t) < PIXEL_CLOCK_SCENE_HISDAYPLAY, "his friend's day goes on the day after", half, k);
+		}
+		ok(seen == (1ul << PIXEL_CLOCK_SCENE_HISDAYPLAY | 1ul << PIXEL_CLOCK_SCENE_HISDAYREST), "the two do not both play and lie down that day", half, (int)seen);
+		/* With nothing on he is there, in his gold coat before his car; the day after the grass is empty */
+		there = draw(W, H, on(2026, 5, 23, 10, 30, 0), true, 5000);
+		gone = draw(W, H, on(2026, 5, 24, 10, 30, 0), true, 5000);
+		ok(gold(there, W, 50, 140, 60, 113) > 300 && gold(gone, W, 50, 140, 60, 113) < 120, "his friend is not there on his day, or is the day after", gold(there, W, 50, 140, 60, 113), gold(gone, W, 50, 140, 60, 113));
+		{
+			/* That day has no minute of its own, and no scene is cut by its sunset or shows from its middle after it */
+			uint32_t t = 0;
+
+			ok(egg_at(on(2026, 5, 23, 12, 34, 22), 60000, &t) != PIXEL_CLOCK_SCENE_WAVE && egg_at(on(2026, 5, 23, 11, 11, 22), 60000, &t) != PIXEL_CLOCK_SCENE_WISH, "a wave or a wish on his friend's day", 5, 23);
+			whole(on(2026, 5, 23, 16, 59, 30), 90, 4 * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT - 25000, "a scene is cut or begins in its middle at the sunset of his friend's day");
+			whole(on(2026, 5, 23, 18, 29, 30), 90, 4 * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT - 25000, "a scene is cut or begins in its middle after the sunset of his friend's day");
+			whole(on(2026, 5, 23, 6, 35, 30), 90, 4 * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT - 25000, "a scene is cut or begins in its middle in the morning of his friend's day");
+			whole(on(2026, 5, 23, 21, 29, 0), 90, 4 * CLOCKSCENE_TURN_MS + CLOCKSCENE_EGG_AT - 40000, "a scene is cut or begins in its middle in the evening of his friend's day");
+		}
+		free(there);
+		free(gone);
+		/* That night one star over the two is gold, and no other night's is */
+		night = draw(W, H, on(2026, 5, 23, 23, 30, 0), true, 5000);
+		other = draw(W, H, on(2026, 5, 22, 23, 30, 0), true, 5000);
+		{
+			const uint32_t star = night[sy * W + sx + 1], sky = other[sy * W + sx + 1];
+
+			ok((star >> 16 & 255) > 200 && (star >> 8 & 255) > 160 && (star & 255) < 170 && (sky >> 16 & 255) < 150, "no gold star over the two that night, or one on another", (int)(star & 0xFFFFFF), (int)(sky & 0xFFFFFF));
+		}
+		free(night);
+		free(other);
+		g_south = false;
+	}
 	/* No scene is cut and none begins in its middle where things turn: as he goes to sleep and as he wakes,
 	 * after a minute of its own, about 4:04, as a day of its own begins, and as rain comes or goes. Each
 	 * stretch has one of the turn's scenes begin a few seconds before what turns. */
@@ -612,11 +948,25 @@ int main(void)
 			b = told(on(mon == 12 ? y + 1 : y, mon % 12 + 1, 1, 0, 0, 0), 0);
 			ok(a.wx == b.wx || (a.much < .1f && b.much < .1f), "the weather turns at a stroke over a month's end", y * 100 + mon, a.wx * 10 + b.wx);
 		}
+	/* ...nor over the two midnights of his friend's day, which is a fair one: the weather before it is all
+	 * but gone as the day begins, and the weather after it has all but not begun as it ends */
+	for (int place = 0; place < 2; place++)
+		for (int y = 2026; y <= 2045; y++) {
+			scene a, b;
+
+			g_south = place;
+			a = told(on(y, 5, 22, 23, 59, 59), 0);
+			b = told(on(y, 5, 23, 0, 0, 0), 0);
+			ok(b.wx == WX_CLEAR && a.much < .1f, "the weather is gone at a stroke as his friend's day begins", y, a.wx);
+			a = told(on(y, 5, 23, 23, 59, 59), 0);
+			b = told(on(y, 5, 24, 0, 0, 0), 0);
+			ok(a.wx == WX_CLEAR && b.much < .1f, "the weather is there at a stroke as his friend's day ends", y, b.wx);
+		}
 	g_south = false;
 	if (failed) {
 		fprintf(stderr, "check-clockscene: %d wrong, %d right\n", failed, passed);
 		return 1;
 	}
-	printf("check-clockscene: %d right: every hour at every size, each minute's digits, the day's words on their sky, Zyper and all he gets up to, the minutes and the days of their own, the seasons and the weather, the two halves of the world, the moon\n", passed);
+	printf("check-clockscene: %d right: every hour at every size, each minute's digits, the day's words on their sky, Zyper and all he gets up to, the minutes and the days of their own, his friend's visit and his friend's day, the seasons and the weather, the two halves of the world, the moon\n", passed);
 	return 0;
 }
