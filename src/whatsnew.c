@@ -210,7 +210,7 @@ static void search_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_MAGNIF
 
 static void search_go(app *a) { (void)a; sys_menu_to_row(PM_SEARCH); }
 
-/* saver: what the screensaver shows; where it is off, the row that turns it on */
+/* saver: the page of what the handheld does when it is put down, the screensaver first */
 static void saver_say(char *out, size_t n)
 {
 	snprintf(out, n, T(S_WHATSNEW_SAVER_LINE), T(S_ALBUM_NAME), T(S_SYSMENU_TAB_DISPLAY));
@@ -218,7 +218,24 @@ static void saver_say(char *out, size_t n)
 
 static void saver_art(app *a, const SDL_Rect *r) { icon_art(a, &SITEICON_CLOCK, r); }
 
-static void saver_go(app *a) { (void)a; sys_menu_to_row(g_saver_s > 0 ? PM_SAVER_SHOWS : PM_SAVER); }
+static void saver_go(app *a) { (void)a; sys_menu_to_row(PM_SAVER); }
+
+/* share: Share Games, this handheld, a way, and a friend's */
+static void share_say(char *out, size_t n) { snprintf(out, n, T(S_WHATSNEW_SHARE_LINE), T(S_SYSMENU_TAB_CONNECTIONS)); }
+
+static void share_art(app *a, const SDL_Rect *r)
+{
+	/* 16 cells of 4, with an outline, and the way between */
+	const int w = 18 * 4, cy = r->y + r->h / 2;
+	const SDL_Rect from = { r->x, r->y, w, r->h }, to = { r->x + r->w - w, r->y, w, r->h };
+	const SDL_Rect way = { from.x + w + 6, cy - 3, to.x - from.x - w - 12, 6 };
+
+	meshart_draw(a->r, MA_HANDHELD, &from, 4, 255);
+	ui_round_rect(a->r, &way, way.h / 2, ui_col(theme()->accent_ink, 255));
+	meshart_draw(a->r, MA_HANDHELD, &to, 4, 255);
+}
+
+static void share_go(app *a) { (void)a; sys_menu_to_row(PM_SHARE); }
 
 /* network: Private Network, this handheld, a way, and the computer at home */
 static void network_say(char *out, size_t n)
@@ -284,6 +301,8 @@ static const news NEWS[] = {
 	{ "psp", S_WHATSNEW_PSP, NULL, psp_say, psp_art, psp_has, NULL, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
+	/* share */
+	{ "share", S_SHARE_ROW, NULL, share_say, share_art, NULL, share_go, 0 },
 	/* allgames */
 	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
 	/* saver */

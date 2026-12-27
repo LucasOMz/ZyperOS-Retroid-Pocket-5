@@ -206,7 +206,7 @@ void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
 bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, float tongue,
                      SDL_Rect *box, int *cell)
 {
-	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
 	const zy_look o = zy_look_at(&p);
 	const float sc = render_scale(r);
 	int n, cpx, gx, gy, i;

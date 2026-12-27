@@ -58,13 +58,12 @@ const char *const pkdev_menu_fb = NULL;
 /* And the overlay goes on its cursor window, with a copy of the port's
  * file (tools/portkeys.c): no layer of its own */
 const struct pklayer_ops *const pkdev_layer = NULL;
-/* The motor is force feedback: the joypad's, or a device's of its own */
-const struct pkmotor_line *const pkdev_motor = NULL;
 
 /* The motor is an input device's force feedback (the joypad's, on PWM0, or
  * a vibrator's own where the handheld has one), which portkeys finds by
- * what it reports: none of its own here */
-const struct pkdev_motor_ops *const pkdev_motor = NULL;
+ * what it reports: none of its own here, for a port or for an app */
+const struct pkmotor_line *const pkdev_motor = NULL;
+const struct pkdev_motor_ops *const pkdev_app_motor = NULL;
 
 #if PKDEV_FN_SW >= 0
 #include "device/profile.h"

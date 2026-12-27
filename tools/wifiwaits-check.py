@@ -20,6 +20,7 @@ MAY = {
     "src/wifi.c": (None, "its own turns and joins"),
     "src/menu_runner.c": (4, "the Wi-Fi page's joins, behind their panel"),
     "src/main.c": (1, "--wifi, a diagnostic with no screen"),
+    "src/ingame_screen.c": (1, "an app's Wi-Fi row, once, right after the join it opened"),
 }
 WAITS = r"\b(waitpid|wait_gone|nanosleep|usleep|spawn_capture|wifi_up|wifi_down)\s*\("
 
@@ -46,13 +47,13 @@ def main():
             bad.append(f"src/hotspot.c:{n}: waits on the launcher's loop: src/hotend.c")
     if not any("hotend_start" in line for line in lines):
         bad.append("src/hotspot.c: its end is not handed over (hotend_start)")
-    # The Link Cable's scan starts after a turn that is at work, not behind it
-    scan = code(ROOT / "src/link_screen.c")
-    for name in ("lop_scan_start", "lop_scan_poll"):
+    # The Link Cable's scan, and Send To's, starts after a turn that is at work, not behind it
+    scan = code(ROOT / "src/ownnet.c")
+    for name in ("ownnet_scan_start", "ownnet_scan_poll"):
         body = re.search(rf"\b{name}\(void\)\s*\{{(.*?)\n\}}", scan, re.S)
         turn, up = (body[1].find(w) for w in ("wifi_turn_pid(", "scan_begin(")) if body else (-1, -1)
         if not 0 <= turn < up:
-            bad.append(f"src/link_screen.c: {name}: its scan begins before wifi_turn_pid is asked")
+            bad.append(f"src/ownnet.c: {name}: its scan begins before wifi_turn_pid is asked")
     for b in bad:
         print(f"check-wifi-waits: {b}")
     if not bad:

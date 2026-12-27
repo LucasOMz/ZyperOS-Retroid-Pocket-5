@@ -9,9 +9,9 @@ LLLLwwwLLLwwwLLLwwww
 ..bssssssssssssssb..
 ..bssssssssssssssb..
 ..bssssssssssssssb..
-..blllssaaassyyysb..
-..blllssaaassyyysb..
-..bLLLssAAAssYYYsb..
+..blllss@@@ssyyysb..
+..blllss@@@ssyyysb..
+..bLLLss&&&ssYYYsb..
 ..bggggggggggggggb..
 ..bsgggggsslllllsb..
 ..bsgwwwgsslssslsb..
