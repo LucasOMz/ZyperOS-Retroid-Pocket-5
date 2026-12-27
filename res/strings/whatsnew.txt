@@ -171,6 +171,19 @@ it = Un orologio in pixel art, video dei giochi o il tuo %s. In MENU > %s.
 vi = Đồng hồ pixel art, video trò chơi hoặc %s của bạn. Trong MENU > %s.
 ko = 픽셀 아트 시계, 게임 영상, 내 %s 중에서 골라요. MENU > %s에 있어요.
 
+[whatsnew.player2_line]
+note = Under Player 2 (player2.row): a friend plays the second player in the browser of their phone; NES games had it before, SNES games are new. MENU is the button. At most three lines, beside its picture.
+en = A friend can join on a phone in SNES games too. Press MENU in the game.
+zh-Hans = 现在 SNES 游戏也能让朋友用手机加入。在游戏中按 MENU。
+es = En SNES un amigo también puede unirse con un celular. Presiona MENU en el juego.
+pt-BR = Em jogos de SNES, um amigo também entra pelo celular. Aperte MENU no jogo.
+fr = Sur SNES aussi, un ami peut jouer avec un téléphone. Appuyez sur MENU en jeu.
+de = Auch bei SNES-Spielen kann ein Freund per Handy mitspielen. Drücke MENU im Spiel.
+ja = SNES でも友だちがスマホで参加できます。ゲーム中に MENU を押します。
+it = Anche su SNES un amico può unirsi col telefono. Premi MENU nel gioco.
+vi = Giờ bạn bè cũng vào chơi game SNES được bằng điện thoại. Nhấn MENU trong trò chơi.
+ko = SNES 게임에서도 친구가 휴대폰으로 함께할 수 있어요. 게임 중에 MENU를 누르세요.
+
 [whatsnew.help_line]
 note = Under Help (sysmenu.tab_help), a new tab of MENU: what is in it. %s is one of its rows, Report a Bug (report.row). At most three lines, beside its picture.
 en = The controls, the tutorial and %s are in one tab of MENU.

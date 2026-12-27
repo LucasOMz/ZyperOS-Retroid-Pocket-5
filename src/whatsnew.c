@@ -235,6 +235,12 @@ static void network_art(app *a, const SDL_Rect *r)
 	meshart_draw(a->r, MA_SERVER, &home, 3, 255);
 }
 
+/* player2: Player 2 on a friend's phone. A row of a game's own menu, so
+ * there is nothing to open from here */
+static void player2_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PLAYER2_LINE)); }
+
+static void player2_art(app *a, const SDL_Rect *r) { meshart_draw(a->r, MA_PHONE, r, 8, 255); }
+
 /* help: MENU's Help tab, at its first row */
 static void help_say(char *out, size_t n) { snprintf(out, n, T(S_WHATSNEW_HELP_LINE), T(S_REPORT_ROW)); }
 
@@ -270,6 +276,8 @@ static const news NEWS[] = {
 	{ "saver", S_SYSMENU_SCREENSAVER, NULL, saver_say, saver_art, NULL, saver_go, 0 },
 	/* network */
 	{ "network", S_MESH_ROW, NULL, network_say, network_art, mesh_row_here, mesh_row_open, 0 },
+	/* player2 */
+	{ "player2", S_PLAYER2_ROW, NULL, player2_say, player2_art, plat_player2, NULL, 0 },
 	/* help */
 	{ "help", S_SYSMENU_TAB_HELP, NULL, help_say, help_art, NULL, help_go, 0 },
 	/* power */
