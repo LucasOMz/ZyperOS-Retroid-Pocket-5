@@ -18,6 +18,7 @@
 #include "pixelbox.h"
 #include "randgame.h"
 #include "saver.h"
+#include "saver_card.h"
 #include "shelf_draw.h"
 #include "shelfbuild.h"
 #include "snaps.h"
@@ -25,7 +26,6 @@
 #include "taskhold.h"
 #include "ui.h"
 #include "uisound.h"
-#include "zyper.h"
 #include "zyperdraw.h"
 
 #include <SDL.h>
@@ -84,60 +84,16 @@ static struct {
 	unsigned     accent;
 	SDL_Texture *cover;
 	int          cw, ch;
-	char         tag[CFG_STR], art_tag[CFG_STR];   /* its system's, and the one `art` is of */
-	SDL_Texture *art;
-	int          art_w, art_h;
-	pixelbox     game_box, keys_box, time_box;
-	SDL_Texture *head;               /* Zyper, who looks over the game's box */
+	char         tag[CFG_STR];       /* its system's */
+	saver_card   card;
+	pixelbox     keys_box, time_box;
 } g_sv;
 
 static void saver_art_free(void)
 {
-	if (g_sv.art) SDL_DestroyTexture(g_sv.art);
-	g_sv.art = NULL;
-	g_sv.art_tag[0] = 0;
-	pixelbox_free(&g_sv.game_box);
+	saver_card_free(&g_sv.card);
 	pixelbox_free(&g_sv.keys_box);
 	pixelbox_free(&g_sv.time_box);
-	if (g_sv.head) SDL_DestroyTexture(g_sv.head);
-	g_sv.head = NULL;
-}
-
-/* Zyper looks over the game's box (DESIGN.md 11.37): he stands behind it, on its own cells, his head up,
- * and only the SAVER_HEAD_ROWS of his head that are over its top show: his ears, his eyes and his nose.
- * `up` is how far he is up, 0 to 1: a new clip and he is down behind the box until it has faded in.
- * (x, top) is where his picture's corner is when he is up. */
-#define SAVER_HEAD_ROWS 11
-#define SAVER_HEAD_COLS 27   /* his picture's cells before his head begins: his tail's tip stays behind the box */
-#define SAVER_HEAD_FIRST 14   /* ...and the rows of it over his head's top, his head up */
-
-static void saver_head(SDL_Renderer *r, float x, float box_top, float u, float up, Uint8 al, unsigned now)
-{
-	uint8_t cells[ZY_BODY_ROWS][ZY_BODY_COLS];
-	uint32_t px[ZY_BODY_ROWS * ZY_BODY_COLS];
-	const zy_body_pose pose = { .squash = 1, .pitch = .8f, .shut = now % 4300u < 130 };
-	const float down = (1 - up * up * (3 - 2 * up)) * (float)(SAVER_HEAD_ROWS + 1) * u;
-	/* To the box's top and no row short of it: the box is drawn after him, over what is under its top */
-	const SDL_Rect over = { (int)(x + (float)SAVER_HEAD_COLS * u), 0, ZYPEROS_SCREEN_W, (int)box_top + ((float)(int)box_top < box_top) };
-
-	if (!g_sv.head) {
-		g_sv.head = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ZY_BODY_COLS, ZY_BODY_ROWS);
-		if (!g_sv.head) return;
-		SDL_SetTextureScaleMode(g_sv.head, SDL_ScaleModeNearest);
-		SDL_SetTextureBlendMode(g_sv.head, SDL_BLENDMODE_BLEND);
-	}
-	zy_body(&pose, now, cells);
-	zy_outline(&cells[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS);
-	for (int i = 0; i < ZY_BODY_ROWS * ZY_BODY_COLS; i++) {
-		const uint8_t c = cells[i / ZY_BODY_COLS][i % ZY_BODY_COLS];
-
-		px[i] = c ? 0xFF000000u | zy_rgb[c] : 0;
-	}
-	SDL_UpdateTexture(g_sv.head, NULL, px, ZY_BODY_COLS * (int)sizeof *px);
-	SDL_SetTextureAlphaMod(g_sv.head, al);
-	SDL_RenderSetClipRect(r, &over);
-	SDL_RenderCopyF(r, g_sv.head, NULL, &(SDL_FRect){ x, box_top - (float)(SAVER_HEAD_FIRST + SAVER_HEAD_ROWS) * u + down, (float)ZY_BODY_COLS * u, (float)ZY_BODY_ROWS * u });
-	SDL_RenderSetClipRect(r, NULL);
 }
 
 static void saver_pool_free(void)
@@ -420,41 +376,10 @@ static bool saver_begin(app *a, unsigned now)
 	return true;
 }
 
-/* The console's picture for the game's box, whole pixels of the panel for each
- * of its own, as near `ART_MOST` high as they come; false for a system with
- * none */
-#define ART_MOST 168
-
-static bool saver_art(SDL_Renderer *r, SDL_FPoint *size)
-{
-	const float k = ds_focus_k();
-	int m;
-
-	if (strcmp(g_sv.art_tag, g_sv.tag)) {
-		const char *key = home_art_key(g_sv.tag);
-		char path[LIB_PATH * 2];
-
-		if (g_sv.art) SDL_DestroyTexture(g_sv.art);
-		g_sv.art = NULL;
-		snprintf(g_sv.art_tag, sizeof g_sv.art_tag, "%s", g_sv.tag);
-		if (key && key[0]) {
-			snprintf(path, sizeof path, "%s/system-icons/%s-still.png", P_ROOT, key);
-			g_sv.art = load_image(r, path, &g_sv.art_w, &g_sv.art_h, NULL);
-		}
-		if (g_sv.art) SDL_SetTextureScaleMode(g_sv.art, SDL_ScaleModeNearest);
-	}
-	if (!g_sv.art || g_sv.art_h < 1) return false;
-	m = (int)lroundf(ART_MOST * k / (float)g_sv.art_h);
-	if (m < 1) m = 1;
-	*size = (SDL_FPoint){ (float)(g_sv.art_w * m) / k, (float)(g_sv.art_h * m) / k };
-	return true;
-}
-
 /* One frame, `alpha` of the clip faded up. The picture on the ink both
  * themes keep for content (MP4's full view does too), and the game's name and
  * system and the two keys in boxes of pixel art (src/pixelbox.h), the clock's
- * own cells, so they read on any picture. The game's console stands in its
- * box, on its system's color. */
+ * own cells, so they read on any picture. */
 static void saver_draw(app *a, float alpha)
 {
 	SDL_Renderer *r = a->r;
@@ -463,7 +388,7 @@ static void saver_draw(app *a, float alpha)
 	/* In cells: from the screen's edge, and round a box's words */
 	const int edge = pixelbox_cells(48), pad = pixelbox_cells(26), padv = pixelbox_cells(18);
 	const int gap = 12;
-	TTF_Font *fl = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_META), *fc = page_font(PAGE_CHROME);
+	TTF_Font *fc = page_font(PAGE_CHROME);
 	SDL_Texture *t = NULL;
 	SDL_Rect src = { 0, 0, 0, 0 };
 	int w = 0, h = 0;
@@ -471,53 +396,18 @@ static void saver_draw(app *a, float alpha)
 	/* The two boxes' places first: a cover goes where they are not
 	 * (saver_art_place) */
 	const char *back = T(S_SAVER_BACK), *play = T(S_GAMES_PLAY);
-	const int line_m = ui_font_line(UI_F_META), line_l = ui_font_line(UI_F_LABEL);
 	const int hint_w = page_hint_width("START", play, false), back_w = ui_text_width(fc, back);
 	const int kw = pixelbox_cells((float)(hint_w > back_w ? hint_w : back_w)) + 2 * pad;
 	const int keys_h = 2 * padv + pixelbox_cells(DS_HINT_GLYPH + DS_LINE_META), kh = keys_h < pixelbox_time_h() ? pixelbox_time_h() : keys_h;
-	SDL_FPoint art = { 0, 0 };
-	const bool has_art = saver_art(r, &art);
-	const int tile = has_art ? pixelbox_cells(art.x) + 2 : 0;
-	const int maxw = ZYPEROS_SCREEN_W - (int)((float)(2 * edge + 2 * pad + tile) * u);
-	/* A long name goes on two lines of the game's own title */
-	TTF_Font *ft = ui_face_at(34, true);
-	const bool two = ui_text_width(fl, g_sv.title) > maxw;
-	char name[2][LB_LINE];
-	const int names = two ? ui_balance_lines(ft, g_sv.title, maxw, 2, name) : 1;
-	const int gh = 2 * padv + pixelbox_cells((float)(line_m + gap + (two ? names * DS_LINE_META : line_l)));
-	const float gx = (float)edge * u, gy = floorf((float)ZYPEROS_SCREEN_H / u - (float)(edge + gh)) * u;
+	const saver_card_words game = { .name = g_sv.title, .sys = g_sv.sysname, .tag = g_sv.tag, .accent = g_sv.accent };
+	const SDL_Rect game_q = saver_card_place(r, &g_sv.card, &game);
+	const float gx = (float)edge * u;
 	const float kx = floorf((float)ZYPEROS_SCREEN_W / u - (float)(edge + kw)) * u, ky = (float)edge * u;
-	int tw, sw, gw;
-	char fit_s[CFG_STR];
-	SDL_FRect stand;
+	const SDL_Rect keys_q = { (int)kx, (int)ky, (int)((float)(kw + 1) * u) + 1, (int)((float)(kh + 1) * u) + 1 };
 	struct tm tm;
 	/* The time, at the top's left, as tall as the keys across from it */
 	const bool told = clock_saver_time(&tm);
 	const int tc = told ? pixelbox_time_w(&tm, g_clock24, pad) : 0;
-	SDL_Rect game_q, keys_q;
-	float head_x;
-	bool head;
-
-	ui_fit_text(fm, g_sv.sysname, fit_s, sizeof fit_s, maxw);
-	tw = two ? 0 : ui_text_width(fl, g_sv.title);
-	for (int i = 0; two && i < names; i++)
-		if (ui_text_width(ft, name[i]) > tw) tw = ui_text_width(ft, name[i]);
-	sw = ui_text_width(fm, fit_s);
-	gw = pixelbox_cells((float)(tw > sw ? tw : sw)) + 2 * pad + tile;
-	/* It stands on the box's foot, its head over the top of it where it is
-	 * the taller */
-	stand = (SDL_FRect){ gx + 2 * u, gy + (float)(gh - 3) * u - art.y, art.x, art.y };
-	game_q = (SDL_Rect){ (int)gx, (int)(has_art && stand.y < gy ? stand.y : gy), (int)((float)(gw + 1) * u) + 1, 0 };
-	game_q.h = (int)(gy + (float)(gh + 1) * u) + 1 - game_q.y;
-	/* Zyper's head is over the box's right end, where the box is wide enough to keep him clear of the
-	 * console; a cover keeps clear of him as it does of the box */
-	head_x = gx + (float)(gw - ZY_BODY_COLS - 1) * u;
-	head = head_x + (float)SAVER_HEAD_COLS * u >= stand.x + stand.w + 2 * u;
-	if (head && gy - (float)SAVER_HEAD_ROWS * u < (float)game_q.y) {
-		game_q.h += game_q.y - (int)(gy - (float)SAVER_HEAD_ROWS * u);
-		game_q.y = (int)(gy - (float)SAVER_HEAD_ROWS * u);
-	}
-	keys_q = (SDL_Rect){ (int)kx, (int)ky, (int)((float)(kw + 1) * u) + 1, (int)((float)(kh + 1) * u) + 1 };
 
 	SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
 	SDL_RenderClear(r);
@@ -564,25 +454,13 @@ static void saver_draw(app *a, float alpha)
 		SDL_RenderFillRect(r, NULL);
 	}
 	if (al > 0) {
-		const SDL_Color text = ui_fade(UI_TEXT, alpha), dim = ui_fade(UI_TEXT_DIM, alpha);
-		const float x = gx + (float)(tile + pad) * u, y = gy + (float)padv * u;
+		const SDL_Color dim = ui_fade(UI_TEXT_DIM, alpha);
 		const float cx = kx + (float)pad * u, cy = ky + (float)padv * u;
 
-		/* The game, at the foot: its console, and its system in the quiet
-		 * line over its name, as a notice says its heading over its body */
-		/* A shot's is never the one frame in thirty with his eyes shut; nor a frame that will hold, as
-		 * a cover's does for a second, where a blink would last that second: he blinks only while
-		 * frames follow each other */
-		if (head) saver_head(r, head_x, gy, u, alpha < 0 ? 0 : alpha > 1 ? 1 : alpha, al, g_shot_saver >= 0 || SDL_GetTicks() - g_sv.last_draw > 400 ? 1000 : SDL_GetTicks());
-		pixelbox_draw(r, &g_sv.game_box, gx, gy, gw, gh, tile, ui_sys_mark(g_sv.accent), al);
-		if (has_art) {
-			SDL_SetTextureAlphaMod(g_sv.art, al);
-			SDL_RenderCopyF(r, g_sv.art, NULL, &stand);
-		}
-		ui_text(r, fm, fit_s, (int)x, ui_line_y(UI_F_META, (int)y), -1, dim);
-		if (!two) ui_text(r, fl, g_sv.title, (int)x, ui_line_y(UI_F_LABEL, (int)y + line_m + gap), -1, text);
-		for (int i = 0; two && i < names; i++)
-			ui_text(r, ft, name[i], (int)x, ui_cap_y(ft, (int)y + line_m + gap + i * DS_LINE_META + DS_LINE_META / 2), -1, text);
+		/* The game, at the foot. A shot's is never the one frame in thirty
+		 * with Zyper's eyes shut; nor a frame that will hold, as a cover's
+		 * does for a second, where a blink would last that second */
+		saver_card_draw(r, &g_sv.card, &game, alpha, g_shot_saver >= 0 || g_clock_held || SDL_GetTicks() - g_sv.last_draw > 400 ? 1000 : plat_now_ms());
 		/* The keys, at the top's right: START plays it, anything else goes
 		 * back */
 		pixelbox_draw(r, &g_sv.keys_box, kx, ky, kw, kh, 0, 0, al);
