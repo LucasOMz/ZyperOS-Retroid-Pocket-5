@@ -51,7 +51,9 @@ page.
    go into the image's `r36s-boot.txt` (the R36H's boards also name it), and
    an image with no overlay for it is refused. Beside a genuine board (Not
    sure too), a rumble motor its owner added, off until chosen, adds the
-   motor's line (`zy_board=motor`).
+   motor's line (`zy_board=motor`). An update keeps the card's own
+   `zy_start=plain` and `zy_quick=0` or `1` lines whatever the board, once
+   each.
 5. **ZyperOS:** the latest release's image for the handheld, downloaded and
    used only when the release's `SHA256SUMS` names it and it is exactly its
    size and its sum; or an image file on the phone, `.img` or `.img.xz`, used

@@ -480,6 +480,7 @@ class Pages(val data: InstallerData) {
             board = board?.takeIf { it.value() != null },
             keeps = keeps,
             keepLines = if (keeps) c.boardLines else null,
+            ownLines = if (action == Action.UPDATE) c.ownLines else null,
             keepBoard = keptRow(s),
             motor = motor,
             writes = if (motor) board?.withMotor(data.r36s.motor) else board?.takeIf { it.value() != null },

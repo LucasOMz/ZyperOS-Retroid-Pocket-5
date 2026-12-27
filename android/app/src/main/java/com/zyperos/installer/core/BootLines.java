@@ -100,10 +100,21 @@ public final class BootLines {
      * board picked or kept (null: the card has none, nothing is written).
      */
     public static void own(BootFat fat, InstallerData.R36s r, R36sBoot.OwnLines lines) throws IOException {
+        if (lines == null) return;
+        String text = text(fat.read(r.bootTxt));
+        if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + r.bootTxt);
+        fat.put("", r.bootTxt, R36sBoot.withOwn(text, lines).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Whether r36s-boot.txt reads back with the card's own start lines {@code lines} as {@link #own} put them */
     public static void checkOwn(BootFat fat, InstallerData.R36s r, R36sBoot.OwnLines lines) throws IOException {
+        if (lines == null) return;
+        String text = text(fat.read(r.bootTxt));
+        R36sBoot.OwnLines back = text == null ? null : R36sBoot.ownLines(text);
+        boolean ok = back != null
+                && (lines.start == null || lines.start.equals(back.start))
+                && (lines.quick == null || lines.quick.equals(back.quick));
+        if (!ok) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
     }
 
     /** Whether r36s-boot.txt reads back with the card's own lines {@code lines} as {@link #keepBoard} put them */

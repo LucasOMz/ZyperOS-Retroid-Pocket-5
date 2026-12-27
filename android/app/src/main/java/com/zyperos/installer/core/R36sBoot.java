@@ -274,7 +274,12 @@ public final class R36sBoot {
 
     /** The start lines {@code text} gives with a value the system reads, or null when it gives neither */
     public static OwnLines ownLines(String text) {
-        return null;
+        String start = known(valueIn(text, "zy_start"), START), quick = known(valueIn(text, "zy_quick"), QUICK);
+        return start == null && quick == null ? null : new OwnLines(start, quick);
+    }
+
+    private static String known(String value, String[] values) {
+        return value != null && java.util.Arrays.asList(values).contains(value) ? value : null;
     }
 
     /**
@@ -283,7 +288,10 @@ public final class R36sBoot {
      * left as the image has it.
      */
     public static String withOwn(String text, OwnLines lines) {
-        return text;
+        String out = text;
+        if (lines.start != null) out = withLine(out, new String[]{"zy_start"}, "zy_start", lines.start);
+        if (lines.quick != null) out = withLine(out, new String[]{"zy_quick"}, "zy_quick", lines.quick);
+        return out;
     }
 
     /** The six values {@code text} gives, or null when it sets none of them (a line with no value sets none) */
