@@ -149,6 +149,7 @@ levels_keys
 lib_read_again
 lib_read_step
 lib_saves_at the scan picks the copy of a game that has its save by these two folders' names: two strings copied, nothing read
+lid_init a launcher that starts again with the lid shut is dark from its first picture: the profile, and one small file in /tmp
 link_desk_holds_idle
 link_setup
 link_shot_parse
