@@ -8,7 +8,9 @@
 # is not in vendor/ is passed over (mk/payload.sh has its own check), adopt
 # stamps only a core whose sha256 its build script pins, every patch in
 # mk/patches belongs to a core in the table, and a patch several cores are
-# built with (SHARED) is in each of their stamps and makes all of them stale.
+# built with (SHARED) is in each of their stamps and makes all of them stale,
+# and one that only some cores of its prefix are built with (ONLY) is in their
+# stamps alone.
 # A core that is not the one its build script pins fails with its patches the
 # same: the script's pin moved after the core was built.
 # And where Diatom counts on a patch (NEEDS), a tree without it fails.
@@ -101,6 +103,31 @@ want=$(for n in $shared; do echo "$n"; done | sort | tr '\n' ' ')
 [ "$stale" = "$want" ] && ok "a change to it makes $shared stale, and only them" ||
 	bad "a change to the shared patch made '$stale' stale, not '$want': $(cat "$D/out")"
 cp mk/patches/libco-aarch64-fpregs.patch "$D/root/mk/patches/"
+
+# A patch that not every core of its prefix is built with (ONLY): the two
+# Saturn cores claim one prefix, and the stock one alone has the two threads.
+# The other's stamp names every other patch of the prefix and not that one, so
+# a change to it leaves that core as it is
+T=yabasanshiro-two-threads.patch
+grep -q "^ONLY='yabasanshiro-two-threads yabasanshiro'$" mk/core-stamp.sh ||
+	bad "mk/core-stamp.sh has no ONLY line for yabasanshiro-two-threads"
+grep -q "^patch $T [0-9a-f]\{64\}$" "$V/cores/yabasanshiro_libretro.stamp" &&
+	ok "the stock Saturn core's stamp names the two-threads patch" ||
+	bad "the stock Saturn core's stamp lacks the two-threads patch"
+grep -q "$T" "$V/cores/yabasanshiro_beehive_libretro.stamp" &&
+	bad "the Saturn core that is not built with the two-threads patch names it" ||
+	ok "and the other Saturn core's stamp does not"
+sed "/ $T /d" "$V/cores/yabasanshiro_libretro.stamp" | sed 1d > "$D/stock"
+sed 1d "$V/cores/yabasanshiro_beehive_libretro.stamp" > "$D/other"
+[ -s "$D/other" ] && cmp -s "$D/stock" "$D/other" &&
+	ok "which names every other patch of the prefix" ||
+	bad "the two Saturn cores' other patches differ: $(diff "$D/stock" "$D/other")"
+printf '\n' >> "$D/root/mk/patches/$T"
+$S check "$V" > "$D/out" 2>&1
+stale=$(sed -n 's/^core-stamp: \([a-z0-9_]*\)_libretro.so is not the build of the patches here:$/\1/p' "$D/out" | tr '\n' ' ')
+[ "$stale" = "yabasanshiro " ] && ok "a change to it makes the stock Saturn core stale, and no other" ||
+	bad "a change to the two-threads patch made '$stale' stale, not 'yabasanshiro': $(cat "$D/out")"
+cp "mk/patches/$T" "$D/root/mk/patches/"
 
 # A build script moved on: the same patches, another core pinned. The 1.1.3
 # PlayStation core's script, and a core of the table of small ones

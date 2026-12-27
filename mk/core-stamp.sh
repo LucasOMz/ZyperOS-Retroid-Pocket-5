@@ -50,7 +50,8 @@ PATCHES=$ROOT/mk/patches
 # prefix every one of its patches in mk/patches has, and its build script in
 # mk/. A patch that no prefix here claims fails the check, so a new patched
 # core cannot be left out of it. Two cores can claim one prefix: YabaSanshiro
-# Beehive is built with the stock YabaSanshiro's patches.
+# Beehive is built with the stock YabaSanshiro's patches, but for the ones
+# ONLY, below, names.
 CORES='arq_n64 arq_n64- build-arq-n64.sh
 dsperate dsperate-lr- build-dsperate.sh
 fake08 fake08- build-fake08.sh
@@ -80,6 +81,13 @@ yabasanshiro_beehive yabasanshiro- build-yabasanshiro-beehive.sh'
 # cothread.
 SHARED='libco- scummvm mupen64plus_next parallel_n64'
 
+# Patches that not every core of their prefix is built with: a longer prefix,
+# then the cores that are. No other core's stamp names them, so a change to
+# one leaves the others' cores as they are. yabasanshiro-two-threads: the
+# stock YabaSanshiro's two threads, which mk/build-yabasanshiro-beehive.sh
+# does not apply.
+ONLY='yabasanshiro-two-threads yabasanshiro'
+
 # What Diatom counts on: its file, a word in it, and the patch the core must
 # have for it. Diatom starts a PlayStation game whose file is no memory card
 # with the card in the core's memory, so the core must format that card for
@@ -103,11 +111,23 @@ shared_of() {
 	echo "$SHARED" | awk -v n="$1" '{ for (i = 2; i <= NF; i++) if ($i == n) print $1 }'
 }
 
+# 0 if NAME's core is built with the patch FILE of its prefix: every line of
+# ONLY that has the patch names the core
+built_with() {
+	while read -r pre with; do
+		[ -n "$pre" ] || continue
+		case $2 in "$pre"*) ;; *) continue ;; esac
+		case " $with " in *" $1 "*) ;; *) return 1 ;; esac
+	done <<-EOF
+	$ONLY
+	EOF
+}
+
 # NAME's patches: its own, in name order, then the shared ones it is built
 # with
 patches_of() {
 	for p in "$PATCHES/$(field "$1" 2)"*.patch; do
-		if [ -f "$p" ]; then echo "$p"; fi
+		if [ -f "$p" ] && built_with "$1" "${p##*/}"; then echo "$p"; fi
 	done
 	for pre in $(shared_of "$1"); do
 		for p in "$PATCHES/$pre"*.patch; do
