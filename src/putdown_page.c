@@ -415,7 +415,8 @@ static void picture(app *a, const pp_step *s, const SDL_Rect *q, bool on)
 		if (s->pic == PIC_HOME) home_small_draw(a, &in);
 		if (s->pic == PIC_OFF) power_mark(r, &in);
 	}
-	if (s->line) ui_round_rect(r, &(SDL_Rect){ in.x + in.w / 5, in.y + in.h * 3 / 4 - 4, in.w * 3 / 5, in.h / 7 }, 4, ui_col(theme()->surface, 255));
+	/* The toast's place, at the top (src/toastplace.h) */
+	if (s->line) ui_round_rect(r, &(SDL_Rect){ in.x + in.w / 5, in.y + in.h / 16, in.w * 3 / 5, in.h / 7 }, 4, ui_col(theme()->surface, 255));
 	if (s->dim) {
 		SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 		SDL_SetRenderDrawColor(r, 0, 0, 0, 168);
