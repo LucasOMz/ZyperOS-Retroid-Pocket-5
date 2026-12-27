@@ -26,6 +26,7 @@ type look struct {
 	NoWay   bool   // it runs, and the system took no address or way of it
 	Silent  bool   // it runs, and the server is not heard
 	Account string // whose network it is, as the service names it
+	Net     string // what its devices' names end in
 	Me      me
 	Devices []device
 }
@@ -257,7 +258,7 @@ func (s *session) look(now time.Time) status {
 		return status{State: failed, Why: whyTunnel}
 	}
 	l := s.b.Look()
-	st := status{State: joining, Account: l.Account, Me: l.Me, Devices: few(l.Devices)}
+	st := status{State: joining, Account: l.Account, Net: l.Net, Me: l.Me, Devices: few(l.Devices)}
 	if l.State != "Running" || !l.Silent {
 		s.heard = now
 	}

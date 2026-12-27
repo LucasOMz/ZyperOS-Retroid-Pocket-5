@@ -434,6 +434,7 @@ void plat_present(void)
 	} else {
 		SDL_RenderPresent(ren);
 	}
+	plat_frame_shown();
 	fx_done = false;
 	/* The next frame into bend_tex while the curve is on */
 	if (bending()) SDL_SetRenderTarget(ren, screen_target());

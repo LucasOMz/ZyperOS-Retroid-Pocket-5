@@ -48,7 +48,16 @@ typedef enum {
 	CQ_ROLLBACK,             /* System Update's Roll Back */
 	CQ_COLLECT_DELETE,       /* Delete Collection */
 	CQ_PLAYLIST_DELETE,      /* MP4's Delete Playlist */
-	CQ_SHOT_DELETE,          /* X on a screenshot */
+	CQ_ALBUM_SWAP,           /* a button another of Album's shortcuts has */
+	CQ_ALBUM_FOREVER,        /* Delete Forever, on a picture in Album's Recently Deleted */
+	CQ_ALBUM_FOREVER_STAYS,  /* the same, for one the player's Immich server has, it said so just now */
+	CQ_ALBUM_FULL,           /* Delete on a card with no room for Recently Deleted: off it at once */
+	CQ_ALBUM_FULL_STAYS,
+	CQ_IMMICH_DISCONNECT,    /* Immich's Disconnect */
+	CQ_IMMICH_GONE,          /* files that were backed up and are not in Immich any more, sent again */
+	CQ_IMMICH_CARD,          /* a card whose backup is another Immich account's */
+	CQ_IMMICH_NET,           /* another private network than the one Immich was signed in on */
+	CQ_IMMICH_NEW_CARD,      /* a card with pictures that the backup has not seen */
 	CQ_MEDIA_VIDEO_DELETE,   /* a game's Video page, Delete */
 	CQ_SGDB_UNLINK,          /* SteamGridDB's Unlink */
 	CQ_SS_UNLINK,            /* ScreenScraper's Unlink */

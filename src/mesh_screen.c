@@ -28,6 +28,8 @@
 #include "meshd.h"
 #include "panel.h"
 #include "platform.h"
+#include "posename.h"
+#include "private.h"
 #include "sysmenu_screen.h"
 #include "theme.h"
 #include "ui.h"
@@ -163,7 +165,17 @@ typedef struct {
 static int devices(const mesh_view *v) { return v->st.ndev + 1; }
 
 /* This one's name on the network, or its own until the first join gives it */
-static const char *own_name(const mesh_view *v) { return v->st.name[0] ? v->st.name : link_self_name(); }
+static const char *own_name(const mesh_view *v)
+{
+	/* Private, unlike in Sync: a service can make it from the account's
+	 * name */
+	return private_name(v->st.name[0] ? v->st.name : link_self_name());
+}
+
+static const char *dev_name(const mesh_device *d)
+{
+	return private_name(d->name);
+}
 
 static bool live(const mesh_view *v)
 {
@@ -176,7 +188,7 @@ static const char *whose(const mesh_view *v)
 {
 	const char *host = strstr(v->server, "://");
 
-	return host ? host + 3 : v->svc->account;
+	return host ? private_name(host + 3) : v->svc->account;
 }
 
 /* The token ended, and a new sign-in brings the new devices */
@@ -285,9 +297,8 @@ static void picture(const mesh_view *v, const ds_page_frame *pf, bool moves, con
 
 /* A code at the left and three steps beside it; where the line under the code
  * goes. Before the code is there its tile is, as large as most of them. */
-static int steps_draw(const mesh_view *v, const ds_page_frame *pf, const char *url, char text[3][160])
+int need_steps_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *url, bool open, char text[3][160])
 {
-	SDL_Renderer *r = v->a->r;
 	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(DS_TYPE_SUPPORT, true);
 	const int across = hotpanel_code_side(url[0] ? url : "https://login.tailscale.com/a/1a2b3c4d5e6f", 1);
 	const int cell = CODE_SIDE / across, side = across * cell, top = pf->body.y, line_h = STEP_DISC;
@@ -295,7 +306,8 @@ static int steps_draw(const mesh_view *v, const ds_page_frame *pf, const char *u
 	char lines[3][2][LB_LINE], line[8];
 	int n[3], i, k, y, gap = side;
 
-	if (url[0]) hotpanel_code(r, pf->x0, top, cell, url);
+	if (url[0] && open) hotpanel_code_in_open(r, pf->x0, top, 0, cell, url);
+	else if (url[0]) hotpanel_code(r, pf->x0, top, cell, url);
 	else ui_round_rect(r, &(SDL_Rect){ pf->x0, top, side, side }, DS_RADIUS_CARD, ui_col(theme()->surface, 255));
 	/* The steps from the code's top to its foot, the same air between each
 	 * two; a line is as tall as its number's disc, so the words' first line
@@ -319,13 +331,13 @@ static int steps_draw(const mesh_view *v, const ds_page_frame *pf, const char *u
 
 /* The line under the code, from its left edge: smaller where it is wider than
  * the page, and none where it still is, one nobody would type */
-static void under_code(const mesh_view *v, const ds_page_frame *pf, const char *line, int cy, bool warn)
+void need_line_draw(SDL_Renderer *r, const ds_page_frame *pf, const char *line, int cy, bool warn)
 {
 	TTF_Font *f = ui_font(UI_F_META);
 
 	if (ui_text_width(f, line) > pf->x1 - pf->x0 && ui_face_at(DS_TYPE_SUPPORT, false)) f = ui_face_at(DS_TYPE_SUPPORT, false);
 	if (ui_text_width(f, line) > pf->x1 - pf->x0) return;
-	ui_text(v->a->r, f, line, pf->x0, ui_cap_y(f, cy), -1, warn ? ui_col(theme()->warning, 255) : UI_TEXT_DIM);
+	ui_text(r, f, line, pf->x0, ui_cap_y(f, cy), -1, warn ? ui_col(theme()->warning, 255) : UI_TEXT_DIM);
 }
 
 static void code_draw(const mesh_view *v, const ds_page_frame *pf)
@@ -335,6 +347,7 @@ static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 	char text[3][160], line[192];
 	int cy;
 
+	private_mark();         /* the page whole, before its code is there too */
 	if (v->svc->by_link) {
 		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_PHONE));
 		snprintf(text[1], sizeof text[1], "%s", T(v->server[0] ? S_MESH_STEP_THERE : S_MESH_STEP_CONNECT));
@@ -343,13 +356,13 @@ static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 		snprintf(text[1], sizeof text[1], "%s", T(S_MESH_STEP_PASTE));
 	}
 	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_STEP_ON));
-	cy = steps_draw(v, pf, v->url, text);
+	cy = need_steps_draw(v->a->r, pf, v->url, false, text);
 	/* the other way in, or why there is no code yet */
 	if (!v->svc->by_link) snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
 	else if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
 	else if (at) snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), at + 3);
 	else return;
-	under_code(v, pf, line, cy, silent);
+	need_line_draw(v->a->r, pf, line, cy, silent);
 }
 
 /* What it takes, for a player with neither service, and the guide's page */
@@ -362,7 +375,7 @@ static void need_draw(const mesh_view *v, const ds_page_frame *pf)
 	snprintf(text[1], sizeof text[1], "%s", T(S_MESH_NEED_APP));
 	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_NEED_THEN));
 	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), GUIDE);
-	under_code(v, pf, line, steps_draw(v, pf, "https://" GUIDE, text), false);
+	need_line_draw(v->a->r, pf, line, need_steps_draw(v->a->r, pf, "https://" GUIDE, true, text), false);
 }
 
 /* Two or three things to choose from, as the devices are drawn: a picture, a
@@ -447,7 +460,7 @@ static TTF_Font *names_face(const mesh_view *v, int w)
 		f = next;
 		most = ui_text_width(f, own_name(v));
 		for (i = 0; i < v->st.ndev; i++) {
-			const int one = ui_text_width(f, v->st.dev[i].name);
+			const int one = ui_text_width(f, dev_name(&v->st.dev[i]));
 
 			if (one > most) most = one;
 		}
@@ -499,7 +512,7 @@ static void devices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 		const bool on = d == v->sel, away = d && (!live(v) || !v->st.dev[d - 1].online);
 		const SDL_Color ink = on ? ui_col(theme()->on_accent, 255) : UI_TEXT;
 		const meshart_thing t = d ? meshart_of(v->st.dev[d - 1].os) : MA_HANDHELD;
-		const char *name = d ? v->st.dev[d - 1].name : own_name(v), *words;
+		const char *name = d ? dev_name(&v->st.dev[d - 1]) : own_name(v), *words;
 		TTF_Font *f = fn;
 		SDL_Rect art;
 		int y;
@@ -521,7 +534,7 @@ static void devices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 	}
 	/* the address of the one in focus, and where it is among more than the
 	 * page shows */
-	addr = v->sel ? v->st.dev[v->sel - 1].addr : v->st.addr;
+	addr = private_name(v->sel ? v->st.dev[v->sel - 1].addr : v->st.addr);
 	snprintf(line, sizeof line, "%s%s%s", cut ? cut : "", cut && addr[0] ? DOT_BETWEEN : "", addr);
 	if (n > room) snprintf(line + strlen(line), sizeof line - strlen(line), "%s%d/%d", DOT_BETWEEN, v->sel + 1, n);
 	line_at(v, pf, line, q.y + DS_MESH_TILE_H + ui_font_line(UI_F_META), UI_TEXT_SOFT);
@@ -633,7 +646,7 @@ static void view_draw(mesh_view *v, unsigned now)
 		const char *K[1] = { "A" }, *W[1] = { T(S_SCRAPER_DONE) };
 
 		head(v, &pf, T(S_MESH_JOINED_HEADING), "", false, now);
-		snprintf(s, sizeof s, T(S_MESH_JOINED_NAME), v->st.name);
+		snprintf(s, sizeof s, T(S_MESH_JOINED_NAME), own_name(v));
 		snprintf(s2, sizeof s2, T(S_MESH_JOINED_NEXT), name);
 		picture(v, &pf, true, s, false, s2, now);
 		foot(v, &pf, K, W, 1);
@@ -701,14 +714,14 @@ static int card_build(void *ctx, menu_row *rows, int max, const char **heading)
 	int n = 0;
 
 	(void)max;
-	*heading = v->at != MP_HOME ? v->svc->name : d ? d->name : own_name(v);
-	if (v->at == MP_HOME) rows[n++] = (menu_row){ T(S_ABOUT_ADDRESS), d ? d->addr : v->st.addr, true };
+	*heading = v->at != MP_HOME ? v->svc->name : d ? dev_name(d) : own_name(v);
+	if (v->at == MP_HOME) rows[n++] = (menu_row){ T(S_ABOUT_ADDRESS), private_name(d ? d->addr : v->st.addr), true };
 	if (d) {
 		rows[n++] = (menu_row){ T(S_MESH_LAST_SEEN),
 		                        live(v) && d->online ? T(S_MEDIA_NOW) : seen_words(d, seen, sizeof seen), true };
 		return n;
 	}
-	if (card_told(v) == 2) rows[n++] = (menu_row){ T(S_SYSMENU_SS_ACCOUNT), v->st.account, true };
+	if (card_told(v) == 2) rows[n++] = (menu_row){ T(S_SYSMENU_SS_ACCOUNT), private_name(v->st.account), true };
 	if (v->at == MP_HOME) {
 		rows[n] = again(v) ? (menu_row){ T(S_RADL_KEY_SIGN_IN), NULL, true }
 		                   : (menu_row){ meshd_on() ? T(S_KEYHINT_TURN_OFF) : T(S_KEYHINT_TURN_ON), NULL, true };
@@ -1280,24 +1293,26 @@ static const mesh_service *shot_service(const char **k)
  * the names a player's might be */
 static void shot_network(const char *k)
 {
-	static const struct { const char *name, *os; int ago; } D[] = {
-		{ "den-pc", "windows", 0 }, { "phone", "android", 0 }, { "home-server", "linux", 7200 },
-		{ "old-laptop", "macos", -1 }, { "kitchen-tablet", "ios", 900 }, { "work-computer", "linux", 3 * 86400 },
+	const struct { const char *name, *os; int ago; } D[] = {
+		{ pose_name("den-pc"), "windows", 0 }, { pose_name("phone"), "android", 0 },
+		{ pose_name("home-server"), "linux", 7200 },
+		{ pose_name("old-laptop"), "macos", -1 }, { pose_name("kitchen-tablet"), "ios", 900 },
+		{ pose_name("work-computer"), "linux", 3 * 86400 },
 	};
 	mesh_status st = { .state = MS_UP };
 	mesh_run run = MR_RUN;
 	const mesh_service *svc = shot_service(&k);
 	int i, n = !strcmp(k, "home-many") ? 6 : 3;
 
-	snprintf(st.name, sizeof st.name, "pixel-2");
-	snprintf(st.addr, sizeof st.addr, "100.64.0.7");
-	snprintf(st.account, sizeof st.account, "ana@example.com");
+	snprintf(st.name, sizeof st.name, "%s", pose_name("pixel-2"));
+	snprintf(st.addr, sizeof st.addr, "%s", pose_name("100.64.0.7"));
+	snprintf(st.account, sizeof st.account, "%s", pose_name("ana@example.com"));
 	for (i = 0; i < n; i++) {
 		mesh_device *d = &st.dev[st.ndev++];
 
 		snprintf(d->name, sizeof d->name, "%s", D[i].name);
 		snprintf(d->os, sizeof d->os, "%s", D[i].os);
-		snprintf(d->addr, sizeof d->addr, "100.64.0.%d", 11 + i);
+		snprintf(d->addr, sizeof d->addr, "%s%d", pose_name("100.64.0."), 11 + i);
 		d->online = !D[i].ago;
 		d->seen = D[i].ago < 0 ? 0 : (long long)time(NULL) - D[i].ago - 5;
 	}
@@ -1313,8 +1328,8 @@ static void shot_network(const char *k)
 	else if (!strncmp(k, "ended", 5)) st.state = MS_ENDED;
 	else if (!strncmp(k, "qr", 2) && svc->by_link && strcmp(k, "qr-getting") && strcmp(k, "qr-silent")) {
 		st.state = MS_LINK;
-		snprintf(st.link, sizeof st.link, "%s", !strcmp(k, "qr-own") ? "https://vpn.example.com/register/Ab3xyzAb3xyzAb3xyzAb3xyz"
-		                                                            : "https://login.tailscale.com/a/1a2b3c4d5e6f");
+		snprintf(st.link, sizeof st.link, "%s", pose_name(!strcmp(k, "qr-own") ? "https://vpn.example.com/register/Ab3xyzAb3xyzAb3xyzAb3xyz"
+		                                                                      : "https://login.tailscale.com/a/1a2b3c4d5e6f"));
 	} else if (!strcmp(k, "qr-getting")) st.state = MS_JOINING;
 	else if (!strcmp(k, "qr-silent")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
 	else if (!strcmp(k, "wait-trying") || !strcmp(k, "home-trying")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
@@ -1328,7 +1343,7 @@ static void shot_network(const char *k)
 		run = MR_SIGNED_OUT;
 		st.why = !strcmp(k, "intro-removed") ? MW_REMOVED : !strcmp(k, "intro-refused") || !strcmp(k, "qr-refused") ? MW_TOKEN : MW_NONE;
 	}
-	if (strstr(k, "-own")) snprintf(st.server, sizeof st.server, "https://vpn.example.com");
+	if (strstr(k, "-own")) snprintf(st.server, sizeof st.server, "https://%s", pose_name("vpn.example.com"));
 	meshd_shot(svc, run, &st);
 }
 
@@ -1360,9 +1375,9 @@ bool mesh_shot(app *a, const char *k)
 	v->refused = v->st.why;
 	v->at = MP_HOME;
 	for (i = 0; i < sizeof AT / sizeof *AT; i++) if (!strcmp(AT[i].k, k)) v->at = AT[i].at;
-	snprintf(v->pin, sizeof v->pin, "4821");
-	snprintf(v->typed, sizeof v->typed, "192.168.1.42/mesh");
-	snprintf(v->url, sizeof v->url, "%s", v->svc->by_link ? v->st.link : "http://192.168.1.42/mesh#4821Ab3_-xyzAb3_-xyzAb3_-0");
+	snprintf(v->pin, sizeof v->pin, "%s", pose_code("4821"));
+	snprintf(v->typed, sizeof v->typed, "%s", pose_name("192.168.1.42/mesh"));
+	snprintf(v->url, sizeof v->url, "%s", v->svc->by_link ? v->st.link : pose_name("http://192.168.1.42/mesh#4821Ab3_-xyzAb3_-xyzAb3_-0"));
 	if (!strcmp(k, "home-many")) { v->sel = 5; v->first = 3; }
 	if (!strcmp(k, "card")) v->sel = 3;
 	view_draw(v, 0);

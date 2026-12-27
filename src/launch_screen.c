@@ -4,10 +4,13 @@
 #include "meshd.h"
 #include "sync_screen.h"
 #include "syncd.h"
+#include "immichd.h"
 #include "loadstate.h"
 #include "lstick.h"
 #include "link_screen.h"
 
+#include "album_read.h"
+#include "albummend.h"
 #include "aout_route.h"
 #include "app.h"
 #include "card2_shelf.h"
@@ -50,6 +53,7 @@
 #include "portdoc.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "private.h"
 #include "mp4hand.h"
 #include "rabadge.h"
 #include "rafetch.h"
@@ -63,6 +67,7 @@
 #include "../diatom/include/diatom_save.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
+#include "record.h"
 #include "shotname.h"
 #include "startfail.h"
 #include "coreopts_page.h"
@@ -410,6 +415,8 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* A's answer, now that the port will start, and before remember_place
 	 * waits on the card. */
 	if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_ACCEPT);
+	albmend_stop();                           /* the card is the game's; the home goes on with it */
+	album_count_stop();
 	bgm_hold(BGM_HOLD_GAME, true);              /* faded under the loading screen */
 	fprintf(stderr, "port: %s\n", path);
 	/* What px2-open's status says while no launcher runs to say it, with
@@ -475,6 +482,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		char shots[CFG_STR * 4], name[LIB_NAME], folder[CFG_STR * 2];
 		const sysview *v = &a->view[a->sys_cursor];
 		const bool p8 = !strcmp(core, P8_CORE) && port_hotkeys(s->tag);
+		const char *in = s->folder;
 		size_t i;
 
 		/* Where MENU's screenshot goes over any port (src/menukeys.h, the
@@ -482,11 +490,13 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		 * Diatom game's shot is; Splore and PICO-8's own start are
 		 * PICO-8's */
 		snprintf(name, sizeof name, "%s", p8 ? "PICO-8" : s->folder);
-		if (!splore_file(file) && v->list.count > 0 && !strcmp(sv_game(v, v->cursor)->file, file))
+		if (!splore_file(file) && v->list.count > 0 && !strcmp(sv_game(v, v->cursor)->file, file)) {
 			snprintf(name, sizeof name, "%s", sv_game(v, v->cursor)->name);
+			in = game_system_folder(s, sv_game(v, v->cursor));
+		}
 		for (i = 0; name[i]; i++)
 			if (name[i] == '/' || name[i] == '\t' || name[i] == '\\') name[i] = '-';
-		snprintf(folder, sizeof folder, "Screenshots/%s", s->folder);
+		snprintf(folder, sizeof folder, "Screenshots/%s", in);
 		snprintf(shots, sizeof shots, "%s/%s/%s", P_CARD, folder, name);
 		if (p8) {
 			p8_keys_save(s, file, shots);
@@ -500,6 +510,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 			notice_render(&shot, plat_flag(PORT_SHOT_LIGHT), DS_LIGHT);
 			notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
 		}
+		record_words_port(a->r);
 		/* MENU's lock over it needs nothing rendered now: portkeys starts
 		 * the launcher for it, and the lock is this one's (port_lock) */
 	}
@@ -1213,7 +1224,7 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	 * screens, the system's clock ceiling, controller type and d-pad
 	 * stick, and its button map (config.h: power, controller, stick,
 	 * map) */
-	char keys[1536] = "", stick[24];
+	char keys[1536] = "", stick[24], shots[CFG_STR * 4];
 	rm_table sent;
 	char map[320];
 	bool stick_on = rms_stick_get(s, romfile);
@@ -1260,7 +1271,7 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	 * game, so a key given in its Controls tab works at once */
 	{
 		hk_table hk, def;
-		char run[200], name[LIB_NAME], shots[CFG_STR * 4];
+		char run[200], name[LIB_NAME];
 
 		hks_get(HKS_GAME, s->tag, romfile, &hk);
 		hk_default(&def);
@@ -1276,7 +1287,7 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 			         keys[0] ? "\t" : "", hk_ff_word(hk.ff));
 		{
 			/* The game's part of the name as src/shotname.h has it,
-			 * which the Screenshots shelf reads back */
+			 * which Album reads back */
 			shot_game_part(g->name, name, sizeof name);
 			snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR,
 			         game_system_folder(s, g), name);
@@ -1297,6 +1308,9 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenukeys=%s",
 			         keys[0] ? "\t" : "", mk);
 	}
+	/* A hold of the screenshot's chord is a recording, on a handheld
+	 * that makes them (src/record.h) */
+	record_run_keys(s, shots, keys, sizeof keys);
 	/* The MENU Button where it is not the handheld's own key
 	 * (src/menubutton.h): R3, L3 or SELECT held is MENU in the game too,
 	 * and the game never sees it. None where it is the key's own, as
@@ -1753,11 +1767,15 @@ static void launch_on_run(app *a)
 		memset(&it, 0, sizeof it);
 		it.kind = NQ_ALERT;
 		it.ms = 4000;
-		if (bios_fresh && bios_from[0]) snprintf(it.head, sizeof it.head, T(S_POPUP_BIOS_HEAD_FROM), bios_from);
-		else
-			snprintf(it.head, sizeof it.head, "%s",
-			         ds_fresh ? T(S_POPUP_DSLANG_HEAD) : core_fresh ? T(S_POPUP_CORESTATE_HEAD) :
-			         bios_fresh ? T(S_POPUP_BIOS_HEAD) : T(S_POPUP_SAVECHANGED_HEAD));
+		snprintf(it.head, sizeof it.head, "%s",
+		         ds_fresh ? T(S_POPUP_DSLANG_HEAD) : core_fresh ? T(S_POPUP_CORESTATE_HEAD) :
+		         bios_fresh ? T(S_POPUP_BIOS_HEAD) : T(S_POPUP_SAVECHANGED_HEAD));
+		/* The computer it came from, but not in a recording: the pump
+		 * says which of the two it is to be (notice_pump) */
+		if (bios_fresh && bios_from[0]) {
+			memcpy(it.bare, it.head, sizeof it.bare);
+			snprintf(it.head, sizeof it.head, T(S_POPUP_BIOS_HEAD_FROM), bios_from);
+		}
 		snprintf(it.body, sizeof it.body, "%s",
 		         ds_fresh ? T(S_POPUP_DSLANG_BODY) : core_fresh ? T(S_POPUP_CORESTATE_BODY) :
 		         bios_fresh ? T(S_POPUP_BIOS_BODY) : T(S_POPUP_SAVECHANGED_BODY));
@@ -1785,6 +1803,8 @@ static void launch_on_run(app *a)
 	 * makes a sound of its own. */
 	uisound_release();
 	/* Menu music fades out under the launch; the shelf lets it go again */
+	albmend_stop();                           /* the card is the game's; the home goes on with it */
+	album_count_stop();
 	bgm_hold(BGM_HOLD_GAME, true);
 
 	/* Whether this game should be heard - quiet while MP4 plays, Diatom's
@@ -1828,6 +1848,7 @@ static void launch_on_run(app *a)
 		/* Sync's engine and Private Network's stopped for the game: no CPU at
 		 * all while it runs */
 		syncd_game_begin();
+		immichd_game_begin();
 		meshd_game_begin();
 		/* Beside the RUN they go with, so what is on now is what is sent */
 		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
@@ -1996,6 +2017,7 @@ static void launch_on_run(app *a)
 				break;
 			}
 			dlq_game(false);
+			record_game_over();
 			g_ctl_game.on = false;
 			screen_shader_apply();
 			resident = (r == RES_EXIT);
@@ -2154,6 +2176,8 @@ static void launch_on_run(app *a)
 	/* Sync's engine goes on, and the game's folders are scanned at once: its
 	 * save leaves as it ends (src/syncd.h) */
 	syncd_game_end(game_folder(s, sv_game(v, v->cursor)));
+	/* ...and what it took goes to Immich */
+	immichd_game_end();
 	meshd_game_end();
 	/* The zipped DS games DSperate unpacked beside this one, kept under its
 	 * own frontend's cap, this game's copy kept (src/dscache.h) */
@@ -2234,9 +2258,9 @@ static void launch_on_run(app *a)
 			hometoast_show(&(notice){ .head = T(S_POPUP_SRM_FAILED_HEAD), .body = T(S_POPUP_SRM_FAILED_BODY),
 			                          .art = TOASTART_CARD, .tone = TOAST_FAILED, .whole = true }, NULL, NULL, 0);
 	}
-	/* Its shots on the Screenshots shelf, the first one making it
-	 * (DESIGN.md 11.68): read again only after a game that took one */
-	if (shots_take_new()) refresh_shots_shelf(a);
+	/* Its shots in Album's group on the home, the first one making it
+	 * (DESIGN.md 11.68): added to its number, and no folder is read */
+	shelf_album_pass(a);
 
 	/* Its core's picks of the player's, asked about over the shelf once
 	 * a start ended before its first frame (DESIGN.md 11.65): the question

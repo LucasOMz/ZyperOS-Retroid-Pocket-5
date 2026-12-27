@@ -274,6 +274,13 @@ typedef enum {
 
 void diatom_port_present_stop(diatom_park park);
 
+/* Whether a frame given to the port since the last present_stop has reached
+ * the panel, as the display said and not as it was asked: what the launcher
+ * showed before it is gone from there. A frame the display refused, or did
+ * not finish in time, is not one. The frame loop asks once a turn, until it
+ * is true. */
+bool diatom_port_on_glass(void);
+
 /* Frames drawn by the GPU: a core that renders with OpenGL ES draws into a
  * framebuffer the port owns instead of handing over pixels. Pixels would mean
  * reading every frame back from the GPU and uploading it again, which on the
@@ -647,6 +654,39 @@ void diatom_port_panel(int lit_h_um);
  * from the emulation thread. A port with no screen of its own implements
  * these as no-ops and is correct. */
 void diatom_port_hud(bool on, double fps, double speed);
+
+/* A recording's pill over the game (ZyperOS's src/recpill.h), at the top
+ * right of the screen: a dot that blinks and the time, on the port's own
+ * clock from the first on=true, and `bgra` (w x h, straight alpha, at the
+ * launcher's scale as an overlay's is), the words that say how to stop it,
+ * for as long as that file says. The picture comes a moment after the pill:
+ * a second on=true with it leaves the clock as it is. Borrowed, as an
+ * overlay's: until the next call. on=false takes the pill off. Drawn over
+ * the game and never into the frame the host has: it is not in the
+ * recording. A port with no screen of its own implements this as a no-op and
+ * is correct. */
+void diatom_port_rec(bool on, const uint8_t *bgra, int w, int h);
+
+/* The words it was just given are its second ones: it opens again with them,
+ * now, for as long as with the first. A no-op where diatom_port_rec is. */
+void diatom_port_rec_again(void);
+
+/* Its clock is `ms` now: a recording that rested goes on. A no-op where
+ * diatom_port_rec is. */
+void diatom_port_rec_at(uint32_t ms);
+
+/* The same pill for a recording of the whole screen, which is the
+ * launcher's and `ms` old: beside the frame, on a layer of the display's
+ * own, as in the frame it would be in the video. Again while it is up: the
+ * time is taken anew. Its words and its end are diatom_port_rec's. A port
+ * whose display has no such layer shows none, never one in the frame. */
+void diatom_port_rec_beside(uint32_t ms);
+
+/* The screen is shared, live, and nothing is recorded: the pill's other kind
+ * (recpill_look's `share`), beside the frame as that one is, and none where
+ * there is no such layer. 0 takes it off, and does nothing to a recording's,
+ * which takes its place by the calls above. */
+void diatom_port_rec_share(int share);
 
 /* The screen's colors file (PANELGAMMA_COLOR_FILE, Screen Colors and Night
  * Mode as the launcher keeps them) changed while the game runs (SETSCREEN:

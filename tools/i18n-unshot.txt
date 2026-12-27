@@ -198,6 +198,9 @@ hare.moved
 hare.cannot_move
 hare.move_into_itself
 hare.move_exists
+hare.border_not_png
+hare.border_not_read
+hare.border_not_fit
 
 # heat: no shot draws it yet
 heat.head

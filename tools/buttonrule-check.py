@@ -43,7 +43,7 @@ EXCEPT = {
     "player": {"src/nowplaying_screen.c:keys_lock", "src/nowplaying_screen.c:mp4_now_screen_run"},
     # No key of a screen's: the pad's own table, a walk's or a shot's key by name
     "names": {"src/ctltab_screen.c:a table", "src/dl_screen.c:dl_test", "src/main.c:main",
-              "src/scraper_screen.c:scp_test", "src/shots_screen.c:shots_hints"},
+              "src/scraper_screen.c:scp_test"},
     # Zyper's bubble after a restart waits over the home for one key, the report
     "report": {"src/main.c:restart_said_keys"},
     # The second answer of a question: both buttons give it
@@ -51,6 +51,9 @@ EXCEPT = {
 }
 
 READS = {
+    "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},
+    "src/album_screen.c:picture_keys": {"X": "details"},
+    "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
     "src/bt_screen.c:bt_screen": {"X": "details", "Y": "second"},             # Search
     "src/cheats_screen.c:on_key": {"X": "quit", "Y": "second"},               # Search
     "src/coreopts_page.c:cop_key": {"X": "quit"},
@@ -64,6 +67,7 @@ READS = {
     "src/dl_screen.c:kind_keys": {"Y": "second"},                             # Systems
     "src/dl_screen.c:systems_keys": {"X": "details", "Y": "second"},          # the system's games
     "src/gameinfo_screen.c:info_key": {"X": "close"},
+    "src/immich_screen.c:page_keys": {"X": "nothing", "Y": "second"},         # What You Need
     "src/ingame_screen.c:gm_key": {"X": "quit"},
     "src/ingame_screen.c:synopsis_screen": {"X": "close"},
     "src/keyboard.c:kb_prompt_digits": {"X": "types", "Y": "types"},
@@ -95,8 +99,6 @@ READS = {
     "src/search_page.c:search_page_run": {"X": "details", "Y": "second"},        # From the Start
     "src/shelf_keys.c:shelf_move": {"X": "nothing", "Y": "nothing"},          # the jump's letter goes
     "src/shelf_keys.c:update_games": {"X": "details", "Y": "second"},         # From the Start
-    "src/shots_screen.c:shots_hints": {"X": "names", "Y": "names"},
-    "src/shots_screen.c:shots_keys": {"X": "owed", "Y": "nothing"},
     "src/stats_screen.c:stats_screen": {"Y": "second"},                       # By Game, By System
     "src/stickcal_screen.c:measure": {"Y": "second"},                         # Skip Stick
     "src/stickcal_screen.c:try_it": {"Y": "second"},                          # the gains before
@@ -116,7 +118,6 @@ PRESSED = {k: re.compile(r"\bpressed\[IN_%s\]" % k) for k in "XY"}
 # Not the rule yet, each with why. No new ones.
 OWED = {
     "src/scraper_screen.c:scp_page X": "Videos For on a page nothing opens",
-    "src/shots_screen.c:shots_keys X": "deletes the screenshot, until the Album takes this shelf's place",
 }
 
 # Files that name X and Y as the pad's and not as a screen's keys: the input

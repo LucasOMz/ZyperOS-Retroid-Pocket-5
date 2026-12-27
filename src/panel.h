@@ -173,6 +173,9 @@ typedef struct {
 	 * DESIGN.md 11.94): a list that would need them scrolls in what is
 	 * left. Only with `side`. */
 	int      side_foot;
+	/* A password, a PIN or a code in the rows or the header: every frame
+	 * of the panel is private, as it leaves too (src/private.h) */
+	bool     secret;
 	/* Every row reachable by the cursor, dead ones too, where `live` says
 	 * how a row reads rather than whether it can be chosen: the
 	 * Achievements tab's list, whose unearned rows are quieter and still
@@ -570,10 +573,13 @@ void game_info_screen(app *a);
 extern unsigned t_boot0;
 
 /* Work that can wait (src/latework.h): may it run now? Not before the home's
- * first frame, not in the ten seconds after it, not from a game's first pass
- * until ten seconds after its last. Asked where such work begins, and again
- * between the steps of work that goes on; from any thread. */
+ * first frame, not in the ten seconds after it, not from a game's start
+ * until ten seconds after its end, nor while the whole screen is recorded or
+ * in the ten seconds after. Asked where such work begins, and again between
+ * the steps of work that goes on; from any thread. */
 bool late_work_may(void);
+/* The whole screen is being recorded, or not any more (src/sysrec_screen.c) */
+void late_work_hold(bool on);
 /* For a check on the host: ZYPEROS_LATE_WORK_MS in the environment names a
  * shorter wait than the ten seconds (a whole number of ms, 0 for none), for
  * both questions. It can only shorten, and the first frame and a game hold
@@ -786,6 +792,10 @@ extern int g_shader_all;
  * counts; a step more there is a type conflict until this says so */
 extern const int AUTO_OFF[6];
 extern int g_saver_s;
+/* Screensaver Shows (DESIGN.md 11.37), in its list's order */
+typedef enum { SAVER_SHOWS_CLOCK, SAVER_SHOWS_GAMES, SAVER_SHOWS_ALBUM, SAVER_SHOWS } saver_shows;
+extern saver_shows g_saver_shows;
+void saver_shows_set(saver_shows s);   /* and saved */
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern int g_throttle_c;
@@ -833,6 +843,7 @@ void mp4_show(sysview *v, ml_kind kind);
 void mp4_show_only(sysview *v, ml_kind kind);
 void auto_off_save(int seconds);
 void saver_save(int seconds);
+void saver_load(void);                 /* both, from the settings */
 void charge_limit_apply(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);

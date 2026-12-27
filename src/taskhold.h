@@ -10,8 +10,8 @@
  * lanes, System Update's download and install, PortMaster's installer, the
  * library read again, the second card read, checked, repaired or listed,
  * Storage's walk of a card, File Transfer's copies, MP4's cover fetch, Sync
- * at work (files moving, a scan, a pairing, a start waiting on a save), a
- * Developer Mode SSH session over Wi-Fi) holds Auto Off's clock the way the
+ * at work (files moving, a scan, a pairing, a start waiting on a save), Immich's
+ * backup sending, a recording of the screen or of a game, a Developer Mode SSH session over Wi-Fi) holds Auto Off's clock the way the
  * charger does: the countdown does not run while the job does, and a whole
  * fresh one starts when it ends. Nobody has to be pressing buttons for a
  * download to be work somebody is waiting for, and a handheld that powers
@@ -57,6 +57,7 @@ typedef enum {
 	TASK_CARD2,         /* the second card read, checked or repaired, or its games listed */
 	TASK_SYNC,          /* Sync: files moving, a folder scanned, a pairing open, a newer save or a
 	                     * BIOS file awaited at a game's start (src/syncd.h, syncd_tick) */
+	TASK_IMMICH,        /* Immich's backup: screenshots on their way to the server (src/immich_screen.c) */
 	TASK_COUNT
 } task_id;
 
@@ -86,6 +87,8 @@ typedef struct {
 	bool cheats;        /* the Downloads lane of cheats */
 	bool portmaster;    /* PortMaster's installer: an install or an update */
 	bool library;       /* the card read again, "Updating the library" */
+	bool recording;     /* the screen or a game recorded: a cutscene has no press. It ends by
+	                     * itself at a file of 4 GB or a card with no room (src/zyrec) */
 	bool in_game;       /* a game runs: the Downloads lanes wait (src/dlq.h) */
 } task_asked;
 

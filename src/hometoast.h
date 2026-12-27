@@ -87,4 +87,10 @@ int hometoast_over(const char *news, const char *detail, int stand_w);
 extern int hometoast_shot_ms;    /* -1 at rest */
 void hometoast_shot(SDL_Renderer *r);
 
+/* The newest one, whole, into the frame being made, and all of them gone: for
+ * a page that stays on the panel when the launcher is not there to take it
+ * down (a port's loading page). False for none, for one whose time is over,
+ * and for a picture's, which is no news of what goes on. */
+bool hometoast_into(SDL_Renderer *r);
+
 #endif

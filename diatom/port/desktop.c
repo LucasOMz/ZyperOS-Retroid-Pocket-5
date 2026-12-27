@@ -600,6 +600,7 @@ void diatom_port_strength(int percent) { (void)percent; }
  * the N-th as a refresh missed with the frame ready, as a shader on a capped
  * GPU makes them on the Pixel 2 (src/flipwatch.h). */
 static unsigned g_presents, g_refreshes_missed;
+static bool     g_on_glass;     /* presented since the last present_stop */
 
 unsigned diatom_port_refreshes_missed(void) { return g_refreshes_missed; }
 
@@ -644,6 +645,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 	draw_overlay();
 	deskfb_frame();
 	SDL_RenderPresent(g_renderer);
+	g_on_glass = true;
 }
 
 /* DIATOM_AUDIO_LOG=path, for a test: each write the game's sound makes, a
@@ -1108,12 +1110,54 @@ void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
 	fflush(stdout);
 }
 
+/* ...and a recording's pill */
+void diatom_port_rec(bool on, const uint8_t *bgra, int w, int h)
+{
+	static int log = -1;
+
+	(void)bgra;
+	if (log < 0) log = getenv("DIATOM_HOLD_LOG") != NULL;
+	if (!log) return;
+	if (on) printf("diatom: rec pill on words=%dx%d\n", w, h);
+	else printf("diatom: rec pill off\n");
+	fflush(stdout);
+}
+
+void diatom_port_rec_again(void)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill again\n");
+	fflush(stdout);
+}
+
+void diatom_port_rec_at(uint32_t ms)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill at=%u\n", (unsigned)ms);
+	fflush(stdout);
+}
+
+void diatom_port_rec_beside(uint32_t ms)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill beside the frame at=%u\n", (unsigned)ms);
+	fflush(stdout);
+}
+
+void diatom_port_rec_share(int share)
+{
+	if (!getenv("DIATOM_HOLD_LOG")) return;
+	printf("diatom: rec pill share=%d\n", share);
+	fflush(stdout);
+}
+
 /* Nothing to drain: this port presents synchronously inside
  * diatom_port_present - SDL_RenderPresent has returned by the time it does,
  * so there is never a flip in flight to wait for. The definition exists
  * because the seam is part of the port interface, and a port that silently
  * lacked it would fail at link time on the day someone needed it. */
-void diatom_port_present_stop(diatom_park park) { (void)park; }
+void diatom_port_present_stop(diatom_park park) { (void)park; g_on_glass = false; }
+bool diatom_port_on_glass(void) { return g_on_glass; }
 
 /* No analog stage on a desktop, so there is nothing to hold off. Kept as state
  * so the host half can be exercised without hardware: a port that answers what

@@ -106,6 +106,10 @@ static bool g_mesh_only;
 #ifndef PICK_TMP
 #define PICK_TMP "/tmp/zyperos-albumpick"
 #endif
+/* A border on its way in, held here until it is seen to fit the screen */
+#ifndef BORDER_TMP
+#define BORDER_TMP "/tmp/zyperos-border"
+#endif
 #define PICK_MAX (2L * 1024 * 1024)
 
 /* A collection's names, as the page sends them for /api/art/match. NES's box
@@ -302,6 +306,7 @@ static const char *mime_for(const char *path)
 	if (!strcasecmp(dot, ".js"))   return "text/javascript; charset=utf-8";
 	if (!strcasecmp(dot, ".json")) return "application/json";
 	if (!strcasecmp(dot, ".png"))  return "image/png";
+	if (!strcasecmp(dot, ".mp4"))  return "video/mp4";
 	/* The mark is an SVG, and X-Content-Type-Options: nosniff means a browser
 	 * will NOT guess when this table does not know an extension - it refuses
 	 * to render it at all. Which is the right behavior and exactly why the
@@ -828,6 +833,19 @@ void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
 	g_albums_pick = pick;
 }
 
+static char *(*g_album_list)(size_t *len, char *why, size_t wn);
+static int (*g_album_open)(const char *rel);
+
+void hare_set_album(char *(*list)(size_t *len, char *why, size_t wn), int (*open)(const char *rel))
+{
+	g_album_list = list;
+	g_album_open = open;
+}
+
+static hare_borders g_borders;
+
+void hare_set_borders(const hare_borders *b) { g_borders = b ? *b : (hare_borders){ 0 }; }
+
 void hare_set_after_write(void (*fn)(const char *abs)) { g_after_write = fn; }
 
 void hare_set_captive(const char *addr)
@@ -1268,6 +1286,8 @@ static void route_list(httpd_req *r)
 			hj_str(&j, g_ssh);
 			JLIT(&j, ",");
 		}
+		if (g_album_list) JLIT(&j, "\"album\":true,");
+		if (g_borders.list) JLIT(&j, "\"borders\":true,");
 		JLIT(&j, "\"entries\":[");
 		for (i = 0; i < xfer_root_count(); i++) {
 			const xfer_root *rt = xfer_root_at(i);
@@ -1533,6 +1553,68 @@ static bool trailer_off(const char *part)
 	     ftruncate(fd, st.st_size - (off_t)TRAILER_LEN) == 0;
 	if (close(fd) != 0) ok = false;
 	return ok;
+}
+
+/* The page's Borders (hare_set_borders) */
+#define BORDER_MAX (16L * 1024 * 1024)
+static void route_borders(httpd_req *r, bool done, const char *path, const char *m)
+{
+	const bool put = !strcmp(path, "/api/borders") && !strcmp(m, "PUT");
+	static unsigned nth;
+	char raw[XFER_URL_MAX], folder[XFER_PATH_MAX] = "", why[256] = "", tmp[XFER_PATH_MAX];
+	size_t len = 0;
+
+	if (!done && !put) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+	httpd_query(r, "s", raw, sizeof raw);
+	if (!g_borders.list || (raw[0] && !xfer_decode(raw, folder, sizeof folder))) {
+		if (!done && put) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, g_borders.list ? 400 : 404, T(S_HARE_NOT_PATH));
+		return;
+	}
+	if (put && !done) {
+		const long cl = httpd_content_len(r);
+
+		if (g_closing || cl <= 0 || cl > BORDER_MAX) {
+			httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+			httpd_reply_status(r, g_closing ? 503 : 413, T(g_closing ? S_HARE_CLOSING_REPLY : S_HARE_BORDER_NOT_PNG));
+			return;
+		}
+		/* Its own file: two pictures can be on their way at once */
+		snprintf(tmp, sizeof tmp, BORDER_TMP "-%u", ++nth);
+		httpd_want_body(r, HTTPD_BODY_FILE, tmp);
+		return;
+	}
+	if (put) {
+		const char *got = httpd_body_path(r);
+		const long trail = trailer_of(r);
+		const long cl = httpd_content_len(r);
+		/* The page's trailer comes after the PNG's own end, which place()
+		 * looks for: cut here, the file is RAM's and no root's */
+		const bool ok = trail >= 0 && (trail == 0 || truncate(got, cl - trail) == 0) &&
+		                g_borders.place(folder, got, why, sizeof why);
+
+		remove(got);
+		if (ok) httpd_reply(r, 200, "application/json", "{}", 2, NULL);
+		else httpd_reply_status(r, 400, why[0] ? why : T(S_HARE_NOT_AS_SENT));
+		return;
+	}
+	if (!strcmp(path, "/api/borders") && !strcmp(m, "GET")) {
+		reply_json(r, g_borders.list(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
+		return;
+	}
+	if (!strcmp(path, "/api/borders/file") && !strcmp(m, "GET")) {
+		const int fd = g_borders.open(folder);
+
+		if (fd < 0) httpd_reply_status(r, 404, "no such file");
+		else httpd_reply_fd(r, fd, "image/png", NULL);
+		return;
+	}
+	if (!strcmp(path, "/api/borders/remove") && !strcmp(m, "POST")) {
+		if (g_borders.remove(folder, why, sizeof why)) httpd_reply(r, 200, "application/json", "{}", 2, NULL);
+		else httpd_reply_status(r, 400, why);
+		return;
+	}
+	httpd_reply_status(r, 404, "no such path");
 }
 
 /* A part-file as a request's sink (httpd_want_body_in), opened in its folder
@@ -3165,6 +3247,49 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* Album covers: which albums want one, and which release a search reply
 	 * names. See hare_set_albums. */
+	if (!strcmp(path, "/api/album") && !strcmp(m, "GET")) {
+		char why[128] = "";
+		size_t len = 0;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		if (!g_album_list) { httpd_reply_status(r, 404, "no album here"); return; }
+		reply_json(r, g_album_list(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
+		return;
+	}
+	if (!strcmp(path, "/api/album/file") && !strcmp(m, "GET")) {
+		char raw[XFER_PATH_MAX], rel[XFER_PATH_MAX], extra[XFER_PATH_MAX + 64], thumb[4];
+		int fd;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_query(r, "p", raw, sizeof raw);
+		if (!g_album_open || !raw[0] || !xfer_decode(raw, rel, sizeof rel)) {
+			httpd_reply_status(r, 400, T(S_HARE_NOT_PATH));
+			return;
+		}
+		/* A tile's picture is no download, as a cover beside a game is not */
+		httpd_query(r, "thumb", thumb, sizeof thumb);
+		if (!thumb[0] && g_closing) {
+			httpd_reply_status(r, 503, T(S_HARE_CLOSING_REPLY));
+			return;
+		}
+		if ((fd = g_album_open(rel)) < 0) {
+			httpd_reply_status(r, 404, "no such file");
+			return;
+		}
+		if (thumb[0] || strchr(base_of(rel), '"') ||
+		    snprintf(extra, sizeof extra, "Content-Disposition: attachment; filename=\"%s\"\r\n", base_of(rel)) >= (int)sizeof extra)
+			extra[0] = 0;
+		if (httpd_reply_fd(r, fd, mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
+			note(T(S_HARE_SENDING), base_of(rel));
+			httpd_set_tag(r, TAG_SENDING);
+			g_sends++;
+		}
+		return;
+	}
+	if (!strncmp(path, "/api/borders", 12)) {
+		route_borders(r, done, path, m);
+		return;
+	}
 	if (!strcmp(path, "/api/albums/wanted") && !strcmp(m, "GET")) {
 		char why[128] = "";
 		size_t len = 0;

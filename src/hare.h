@@ -155,6 +155,33 @@ void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
                      char *(*pick)(int id, const char *json, size_t n,
                                    size_t *len, char *why, size_t wn));
 
+/* Album's pictures, for the page's Album (src/album_share.h; NULL for none,
+ * and the page has no Album then):
+ *
+ *   list  GET /api/album, what Album lists as JSON, or {"wait":true} while
+ *         the card is read
+ *   open  GET /api/album/file?p=PATH, a file of that list, opened for
+ *         reading with no link followed; -1 for a path it is not
+ *
+ * Read only: no route changes one. */
+void hare_set_album(char *(*list)(size_t *len, char *why, size_t wn), int (*open)(const char *rel));
+
+/* Border's pictures, for the page's Borders (src/border_share.h; NULL for
+ * none, and the page has no such place). `s` is a system's folder:
+ *
+ *   list    GET /api/borders, every system's as JSON
+ *   open    GET /api/borders/file?s=, its picture
+ *   place   PUT /api/borders?s=, the body the PNG, looked at before the card
+ *           is written; false with why when it does not fit or did not land
+ *   remove  POST /api/borders/remove?s= */
+typedef struct {
+	char *(*list)(size_t *len, char *why, size_t wn);
+	int   (*open)(const char *folder);
+	bool  (*place)(const char *folder, const char *from, char *why, size_t wn);
+	bool  (*remove)(const char *folder, char *why, size_t wn);
+} hare_borders;
+void hare_set_borders(const hare_borders *b);
+
 /* The SteamGridDB key (src/sgdb.h), which the page can give the device and
  * take off it but never read back: what comes back is its last four
  * characters and what is known about it. A 32-character key is easier pasted

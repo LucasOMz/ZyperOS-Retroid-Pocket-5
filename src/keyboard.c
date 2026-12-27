@@ -44,6 +44,7 @@
 #include "kbtype.h"   /* kbtype_wipe: a keyboard's text, wiped once typed */
 #include "keyboard.h"
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
+#include "private.h"    /* all typed text is private */
 #include "tween.h"
 #include "ui.h"
 #include "uisound.h"
@@ -741,6 +742,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	int i, c;
 	char shown[sizeof k->buf], cut[128];
 
+	private_mark();         /* whatever the field: a name is typed on the same keys as a password */
 	/* DESIGN.md 11.3's panel, as every menu over the shelf is: **surface** in
 	 * an **edge** frame, lifted by a shadow on Beard and a neutral light in
 	 * Salt & Pepper, since the keyboard is ZyperOS's and no system's. */
@@ -796,10 +798,13 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 		 * Data, not a password, so the shared text cache may have it. */
 		if (!k->len && k->hint[0]) {
 			char fit[sizeof k->hint];
+			/* A sentence wider than the field at its size: smaller */
+			bool small = ui_text_width(fk, k->hint) > room;
+			TTF_Font *fh = small ? ui_face_at(28, false) : fk;
 
-			ui_fit_text(fk, k->hint, fit, sizeof fit, room);
+			ui_fit_text(fh, k->hint, fit, sizeof fit, room);
 			SDL_RenderSetClipRect(r, &clip);
-			ui_text(r, fk, fit, f.x + FIELD_PAD, ty, -1, ui_col(t->text_dim, 255));
+			ui_text(r, fh, fit, f.x + FIELD_PAD, small ? ui_cap_y(fh, f.y + f.h / 2) : ty, -1, ui_col(t->text_dim, 255));
 			SDL_RenderSetClipRect(r, NULL);
 		}
 
@@ -1263,6 +1268,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 	g_capital_next = false;
 	g_search_next = false;
 	note_take(&k);
+	if (fields[0].hint) snprintf(k.hint, sizeof k.hint, "%s", fields[0].hint);
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
 	plat_text(true);
@@ -1416,7 +1422,8 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			buf = fields[at].buf;
 			cap = fields[at].cap;
 			field_load(&k, buf, fields[at].secret);
-			k.note[0] = k.hint[0] = '\0';   /* the first field's words */
+			k.note[0] = '\0';   /* the first field's words */
+			snprintf(k.hint, sizeof k.hint, "%s", fields[at].hint ? fields[at].hint : "");
 			first = false;
 			done = false;
 		}
@@ -1440,8 +1447,8 @@ draw:
 		/* tools/desk's `state`: the keyboard's title, the key under the focus
 		 * (ten a row) as its row, and what is typed so far, a secret's as
 		 * stars: `state` is printed and kept; after the page under it is
-		 * drawn, which says its own (src/music_screen.c) */
-		{
+		 * drawn, which says its own (src/music_screen.c), and not as it leaves */
+		if (!closing) {
 			char said[sizeof k.buf];
 
 			snprintf(said, sizeof said, "%s", k.secret.on ? "" : k.buf);

@@ -174,6 +174,24 @@
    "how": []
   },
   {
+   "id": "album-backup-to-immich",
+   "group": "Connections",
+   "name": "Album backup to Immich",
+   "rule": "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has backed up from a Brick yet","links": ["board/57"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has backed up from a Smart Pro yet","links": ["board/57"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has backed up from an R36S yet","links": ["board/57"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has backed up from an RG35XX SP yet","links": ["board/57"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has backed up from a G350 yet","links": ["board/57"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has backed up from a Smart Pro S yet","links": ["board/57"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has backed up from an R36S Plus yet","links": ["board/57"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has backed up from an R36H yet","links": ["board/57"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has backed up from an RGB20S yet","links": ["board/57"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has backed up from a Brick Pro yet","links": ["board/57"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has backed up from an R36H Pro Max yet","links": ["board/57"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has backed up from an R36 Ultra X yet","links": ["board/57"]}],
+   "how": []
+  },
+  {
+   "id": "album-on-wi-fi-file-transfers-page",
+   "group": "Connections",
+   "name": "Album on Wi-Fi File Transfer's page",
+   "rule": "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has opened it from a Brick yet","links": ["board/281"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has opened it from a Smart Pro yet","links": ["board/281"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has opened it from an R36S yet","links": ["board/281"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has opened it from an RG35XX SP yet","links": ["board/281"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has opened it from a G350 yet","links": ["board/281"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has opened it from a Smart Pro S yet","links": ["board/281"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has opened it from an R36S Plus yet","links": ["board/281"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has opened it from an R36H yet","links": ["board/281"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has opened it from an RGB20S yet","links": ["board/281"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has opened it from a Brick Pro yet","links": ["board/281"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has opened it from an R36H Pro Max yet","links": ["board/281"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has opened it from an R36 Ultra X yet","links": ["board/281"]}],
+   "how": []
+  },
+  {
    "id": "usb-wi-fi-adapter-turned-off-with-the-handheld",
    "group": "Connections",
    "name": "USB Wi-Fi adapter turned off with the handheld",
@@ -327,6 +345,33 @@
    "since": "1.1.3",
    "cells": [{"on": ["pixel2","r36s"],"state": "works"},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "it draws PSP with OpenGL ES, as before","links": ["board/95","board/140"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on a G350 yet","links": ["board/140","pull/1091"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36S Plus yet","links": ["board/140","pull/1091"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36H yet","links": ["board/140","pull/1091"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an RGB20S yet","links": ["board/140","pull/1091"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet","links": ["board/140","pull/1091"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet","links": ["board/140","pull/1091"]}],
    "how": [{"on": ["brick","brickpro"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"},{"on": ["smartpro"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"},{"on": ["rg35xxsp"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"},{"on": ["smartpros"],"text": "its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`"}]
+  },
+  {
+   "id": "album",
+   "group": "Display",
+   "name": "Album",
+   "rule": "Yes on every handheld: shared code, with nothing of the hardware in it",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has used it on a Brick yet","links": ["board/57"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has used it on a Smart Pro yet","links": ["board/57"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has used it on an R36S yet","links": ["board/57"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has used it on an RG35XX SP yet","links": ["board/57"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has used it on a G350 yet","links": ["board/57"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has used it on a Smart Pro S yet","links": ["board/57"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has used it on an R36S Plus yet","links": ["board/57"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has used it on an R36H yet","links": ["board/57"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has used it on an RGB20S yet","links": ["board/57"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has used it on a Brick Pro yet","links": ["board/57"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has used it on an R36H Pro Max yet","links": ["board/57"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has used it on an R36 Ultra X yet","links": ["board/57"]}],
+   "how": []
+  },
+  {
+   "id": "recording-the-whole-screen",
+   "group": "Display",
+   "name": "Recording the whole screen",
+   "rule": "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick","smartpro","brickpro"],"state": "unbuilt","why": "the recorder reads the picture a way that its display does not have, and its own way is not built yet","links": ["board/343"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has measured it on an R36S yet","links": ["board/343"]},{"on": ["rg35xxsp","smartpros"],"state": "unbuilt","why": "the recorder is not in its image yet, and nobody has tried it there","links": ["board/343"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has measured it on a G350 yet","links": ["board/343"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has measured it on an R36S Plus yet","links": ["board/343"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has measured it on an R36H yet","links": ["board/343"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has measured it on an RGB20S yet","links": ["board/343"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has measured it on an R36H Pro Max yet","links": ["board/343"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has measured it on an R36 Ultra X yet","links": ["board/343"]}],
+   "how": [{"on": ["brick","brickpro"],"text": "zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c); its image's build (`src/device/brick_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)"},{"on": ["smartpro"],"text": "zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c); its image's build (`src/device/smartpro_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)"},{"on": ["rg35xxsp"],"text": "its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone; its image's build (`src/device/rg35xxsp_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)"},{"on": ["smartpros"],"text": "its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone; its image's build (`src/device/smartpros_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)"}]
+  },
+  {
+   "id": "clock-screensaver",
+   "group": "Display",
+   "name": "Clock screensaver",
+   "rule": "Yes on every handheld: shared code, with nothing of the hardware in it",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has seen it on a Brick yet","links": ["board/403"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has seen it on a Smart Pro yet","links": ["board/403"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has seen it on an R36S yet","links": ["board/403"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has seen it on an RG35XX SP yet","links": ["board/403"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has seen it on a G350 yet","links": ["board/403"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has seen it on a Smart Pro S yet","links": ["board/403"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has seen it on an R36S Plus yet","links": ["board/403"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has seen it on an R36H yet","links": ["board/403"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has seen it on an RGB20S yet","links": ["board/403"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has seen it on a Brick Pro yet","links": ["board/403"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has seen it on an R36H Pro Max yet","links": ["board/403"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has seen it on an R36 Ultra X yet","links": ["board/403"]}],
+   "how": []
   },
   {
    "id": "picture-on-a-tv",
@@ -552,12 +597,21 @@
    "how": [{"on": ["rg35xxsp"],"text": "its image's build (`src/device/rg35xxsp_build.c`) carries no `DEV_HELPER_P8FX`"}]
   },
   {
+   "id": "a-screenshot-as-a-games-cover",
+   "group": "Games and ports",
+   "name": "A screenshot as a game's cover",
+   "rule": "Yes on every handheld: shared code, with nothing of the hardware in it",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is built in, and nobody has tried it on a Brick yet","links": ["board/21"]},{"on": ["smartpro"],"state": "untried","why": "it is built in, and nobody has tried it on a Smart Pro yet","links": ["board/21"]},{"on": ["r36s"],"state": "untried","why": "it is built in, and nobody has tried it on an R36S yet","links": ["board/21"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is built in, and nobody has tried it on an RG35XX SP yet","links": ["board/21"]},{"on": ["g350"],"state": "untried","why": "it is built in, and nobody has tried it on a G350 yet","links": ["board/21"]},{"on": ["smartpros"],"state": "untried","why": "it is built in, and nobody has tried it on a Smart Pro S yet","links": ["board/21"]},{"on": ["r36splus"],"state": "untried","why": "it is built in, and nobody has tried it on an R36S Plus yet","links": ["board/21"]},{"on": ["r36h"],"state": "untried","why": "it is built in, and nobody has tried it on an R36H yet","links": ["board/21"]},{"on": ["rgb20s"],"state": "untried","why": "it is built in, and nobody has tried it on an RGB20S yet","links": ["board/21"]},{"on": ["brickpro"],"state": "untried","why": "it is built in, and nobody has tried it on a Brick Pro yet","links": ["board/21"]},{"on": ["r36hpromax"],"state": "untried","why": "it is built in, and nobody has tried it on an R36H Pro Max yet","links": ["board/21"]},{"on": ["r36ultrax"],"state": "untried","why": "it is built in, and nobody has tried it on an R36 Ultra X yet","links": ["board/21"]}],
+   "how": []
+  },
+  {
    "id": "screen-recording",
    "group": "Games and ports",
    "name": "Screen recording",
    "rule": "Yes where the profile's `rec_systems` lists its systems and `rec_measured` says that a recording was measured on that handheld to cost a game nothing; a list alone is the test one, which no release has",
-   "cells": [{"on": ["pixel2"],"state": "unbuilt","why": "it is built and measured on the Pixel 2, and comes in with the Album","links": ["board/343"]},{"on": ["brick","smartpro","rg35xxsp","smartpros","brickpro"],"state": "unbuilt","why": "what a recording costs a game on it is to be measured first","links": ["board/343"]},{"on": ["r36s","r36hpromax","r36ultrax"],"state": "unbuilt","why": "it is built for the R36S, and comes in with the Album","links": ["board/343","pull/1162"]},{"on": ["g350","r36splus","r36h","rgb20s"],"state": "unbuilt","why": "it has the R36S's chip, and follows once a recording is measured on that","links": ["board/343"]}],
-   "how": [{"on": ["pixel2","brick","smartpro","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro"],"text": "no recorder in this tree: the profile has no `rec_systems`"},{"on": ["r36s","r36hpromax","r36ultrax"],"text": "its 720x720 board, the R36 Ultra's, gets the same list: the same chip, not measured on that board; no recorder in this tree: the profile has no `rec_systems`"}]
+   "cells": [{"on": ["pixel2"],"state": "works"},{"on": ["brick","smartpro","r36s","rg35xxsp","smartpros","brickpro","r36hpromax","r36ultrax"],"state": "unbuilt","why": "what a recording costs a game on it is to be measured first","links": ["board/343"]},{"on": ["g350","r36splus","r36h","rgb20s"],"state": "unbuilt","why": "it has the R36S's chip, and follows once a recording is measured on that","links": ["board/343"]}],
+   "how": [{"on": ["brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax"],"text": "its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so nobody measured a recording on it"},{"on": ["r36ultrax"],"text": "its profile has no `rec_systems`"}]
   },
   {
    "id": "system-update",
@@ -684,51 +738,6 @@
    "how": []
   },
   {
-   "id": "album-backup-to-immich",
-   "group": "Coming in 1.1.3",
-   "name": "Album backup to Immich",
-   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/album-pr4","board/57"]}],
-   "how": []
-  },
-  {
-   "id": "album-on-wi-fi-file-transfers-page",
-   "group": "Coming in 1.1.3",
-   "name": "Album on Wi-Fi File Transfer's page",
-   "rule": "In work, and not in main yet. It joins Connections with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["pull/1162","board/281"]}],
-   "how": []
-  },
-  {
-   "id": "album",
-   "group": "Coming in 1.1.3",
-   "name": "Album",
-   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2"],"state": "tried","why": "an earlier build was measured on one, with 10,031 pictures","links": ["pull/1162","board/57"]},{"on": ["brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["pull/1162","board/57"]}],
-   "how": []
-  },
-  {
-   "id": "recording-the-whole-screen-the-home-menus-heavier-games-and-ports",
-   "group": "Coming in 1.1.3",
-   "name": "Recording the whole screen: the home, menus, heavier games and ports",
-   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2"],"state": "tried","why": "the whole screen was recorded on one, and a heavy game still lost about 1 picture in 10","links": ["board/343","pull/1333"]},{"on": ["brick","smartpro","brickpro"],"state": "unbuilt","why": "the recorder reads the picture a way that its display does not have, and its own way is not built yet"},{"on": ["r36s","g350","r36splus","r36h","rgb20s","r36hpromax","r36ultrax"],"state": "coming","links": ["pull/1333","board/343"]},{"on": ["rg35xxsp","smartpros"],"state": "unbuilt","why": "the recorder is not in its image yet, and nobody has tried it there"}],
-   "how": [{"on": ["brick","brickpro","smartpro"],"text": "zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c)"},{"on": ["smartpros","rg35xxsp"],"text": "its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone"}]
-  },
-  {
-   "id": "clock-screensaver",
-   "group": "Coming in 1.1.3",
-   "name": "Clock screensaver",
-   "rule": "In work, and not in main yet. It joins Display with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/clock-scenes","board/57","board/403"]}],
-   "how": []
-  },
-  {
    "id": "russian-language",
    "group": "Coming in 1.1.3",
    "name": "Russian language",
@@ -780,15 +789,6 @@
    "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
    "coming": true,
    "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["branch/tarikbc/app-reader-17a8c8","board/253"]},{"on": ["rg35xxsp"],"state": "unbuilt","why": "it is an app, and its image cannot start apps yet"}],
-   "how": []
-  },
-  {
-   "id": "a-screenshot-as-a-games-cover",
-   "group": "Coming in 1.1.3",
-   "name": "A screenshot as a game's cover",
-   "rule": "In work, and not in main yet. It joins Games and ports with a rule of its own when it is in main (`config/feature-coming`)",
-   "coming": true,
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "coming","links": ["pull/1162","board/21"]}],
    "how": []
   },
   {

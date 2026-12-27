@@ -11,6 +11,8 @@
 #include "look.h"
 #include "mp4c.h"
 #include "platform.h"
+#include "private.h"
+#include "record.h"
 #include "songpop.h"
 #include "topbar.h"
 #include "ui.h"
@@ -22,7 +24,7 @@
 typedef struct {
 	toastart_id art;
 	toast_tone tone;
-	bool gray, square, quiet, whole;
+	bool gray, square, quiet, whole, secret;
 	char head[256], body[512], picture[CFG_STR * 2], key[12], word[48];
 	unsigned hold;
 } item;
@@ -40,8 +42,13 @@ typedef struct {
 	unsigned serial;               /* moves with px: the baked texture's key */
 	int theme;
 	char key[12];                  /* the button on it, "" none */
+	bool secret;                   /* a private name in it, or a picture of one */
 } made;
 static made g_first, g_laid, g_live;   /* the queue's first, hometoast_lay's, hometoast_live's */
+
+/* The words are drawn once, on the slab, and the mark is each frame's
+ * (src/private.h): so whether they have a secret is kept with the pixels */
+static bool names(const char *s) { return private_plain(s) != s; }
 
 static void made_drop(made *m)
 {
@@ -77,6 +84,7 @@ static bool px_make(void)
 	px_drop();
 	g_first.theme = theme_index();
 	snprintf(g_first.key, sizeof g_first.key, "%s", it->key);
+	g_first.secret = it->secret || names(it->head) || names(it->body);
 	g_first.px = notice_pixels(&n, g_first.theme, it->key[0] ? ui_button_width(it->key, KEY_SIZE) : 0,
 	                           it->word, &g_first.box);
 	g_first.serial++;
@@ -96,7 +104,7 @@ static unsigned first_hold(void)
 void hometoast_show(const notice *n, const char *key, const char *word, unsigned hold_ms)
 {
 	item it = { .art = n->art, .tone = n->tone, .gray = n->gray, .square = n->square,
-	            .quiet = n->quiet, .whole = n->whole, .hold = hold_ms };
+	            .quiet = n->quiet, .whole = n->whole, .secret = n->secret, .hold = hold_ms };
 	int i;
 
 	snprintf(it.head, sizeof it.head, "%s", n->head ? n->head : "");
@@ -147,6 +155,7 @@ static bool put(SDL_Renderer *r, const char *what, const made *m, float alpha, c
 
 	g_baking = m;
 	if (!(t = ui_bake(r, what, (int)m->serial, m->box.w, m->box.h, bake))) return false;
+	if (m->secret) private_mark();
 	SDL_SetTextureAlphaMod(t, (Uint8)(255 * alpha + 0.5f));
 	SDL_RenderCopyF(r, t, NULL, at);
 	/* The key as every hint has it, in units on the screen: its rows are a
@@ -192,7 +201,7 @@ void toast_sound(const notice *n, bool in_game)
 	uis_cue c;
 
 	if (n->quiet) return;
-	c = uisound_toast(&last, uisound_setting(), what, in_game, mp4c_heard(), plat_now_ms());
+	c = uisound_toast(&last, uisound_setting(), what, in_game, mp4c_heard() || record_runs(), plat_now_ms());
 	if (c.level <= 0.0f) return;
 	uisound_cue(c);
 	/* The output let go as it ends, not kept the usual quiet spell */
@@ -220,6 +229,7 @@ void hometoast_lay(SDL_Renderer *r, const notice *n, float alpha, int foot)
 	if (!g_laid.px || g_laid.theme != theme_index() || strcmp(said, now)) {
 		made_drop(&g_laid);
 		g_laid.theme = theme_index();
+		g_laid.secret = n->secret || names(n->head) || names(n->body);
 		g_laid.px = notice_pixels(n, g_laid.theme, 0, NULL, &g_laid.box);
 		g_laid.serial++;
 		memcpy(said, now, sizeof said);
@@ -312,6 +322,7 @@ bool hometoast_live(SDL_Renderer *r, const char *news, int stand_w, int detail_w
 	if (!g_live.px || g_live.theme != theme_index() || was_stand != stand_w || was_w != detail_w || strcmp(said, news)) {
 		made_drop(&g_live);
 		g_live.theme = theme_index();
+		g_live.secret = names(news);
 		g_live.px = notice_slab(slides ? NULL : news, stand_w, head_w, detail_w, g_live.theme, &g_live.box);
 		g_live.serial++;
 		was_stand = stand_w;
@@ -376,4 +387,16 @@ void hometoast_shot(SDL_Renderer *r)
 	if (!g_n) return;
 	if (shot_life(&k, &rise)) draw_first(r, k, rise);
 	first_gone();
+}
+
+bool hometoast_into(SDL_Renderer *r)
+{
+	float k, rise;
+
+	if (!g_n || g_q[g_n - 1].picture[0]) return false;
+	if (g_n == 1 && g_said && !songpop_at(&g_life, plat_now_ms(), &k, &rise)) return false;
+	while (g_n > 1) first_gone();
+	draw_first(r, 1.0f, 0.0f);
+	first_gone();
+	return true;
 }

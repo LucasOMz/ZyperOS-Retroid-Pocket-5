@@ -336,16 +336,20 @@ def shots(binary, card, tmp):
             # in the launcher's zone (src/db.c's timezone), not this computer's
             t = datetime(2026, 11, 20, 9, 12, 45 - k, tzinfo=ZoneInfo('America/New_York')).timestamp()
             os.utime(card / f, (t, t))
-    subprocess.run([str(binary), '--set', 'startup_system=Screenshots'], env=env_of(card), cwd=ROOT, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    r = subprocess.run([str(binary), '--shot', str(tmp / 'shots.png'), '--screen', 'games', '--shelf-press',
-                        ','.join(['a'] + ['right'] * (len(newest) - 1))],
-                       env=env_of(card), cwd=ROOT, capture_output=True, text=True)
-    (tmp / '10-shots.log').write_text(r.stderr)
-    seen = re.findall(r'^shelf-press: \w+ -> top \[(.*?)\] \d+/(\d+)', r.stderr, re.M)
-    check(r.returncode == 0, f'the shelf is built ({r.returncode})')
-    check([f for f, _ in seen] == newest and {n for _, n in seen} == {str(len(newest))},
-          f'each by its own folder, the newest first ({seen})')
+    # Album's page has them all (its group's shelf is no shelf of its own): it
+    # names its first two, so the first two are taken off and the next asked for
+    seen = []
+    for k in range(0, len(newest), 2):
+        r = subprocess.run([str(binary), '--shot', str(tmp / 'shots.png'), '--album', 'library'],
+                           env=env_of(card), cwd=ROOT, capture_output=True, text=True)
+        (tmp / f'10-shots-{k // 2}.log').write_text(r.stderr)
+        got = re.search(r'^album: (\d+) pictures, first \[(.*?)\] second \[(.*?)\]', r.stderr, re.M)
+        check(r.returncode == 0 and got and got[1] == str(len(newest) - k),
+              f'Album has the {len(newest) - k} on the card ({r.returncode}, {got and got[1]})')
+        seen += got.groups()[1:] if got else []
+        for f in newest[k:k + 2]:
+            (card / f).unlink()
+    check(seen == newest, f'each by its own folder, the newest first ({seen})')
 
 
 def one_folder(binary, card, tmp):

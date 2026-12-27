@@ -145,11 +145,13 @@ static const shelf ARC = { "Arcade", "ARCADE", "fbneo", "zip,7z" };
 static const shelf SCUMM = { "ScummVM", "SCUMMVM", "scummvm", "scummvm" };
 static const shelf NDS = { "nds", "NDS", "dsperate", "nds,zip" };
 static const shelf PRT = { "Ports", "PRT", "port", "sh" };
+static const shelf MD = { "megadrive", "MD", "genesis_plus_gx", "md,bin" };   /* one shelf, two folders */
+static const shelf MD2 = { "md", "MD", "genesis_plus_gx", "md,bin" };
 static const shelf PSP = { "PSP", "PSP", "ppsspp", "iso,cso,chd,pbp" };
 
 static const shelf BOR = { "OpenBOR", "OPENBOR", "OpenBOR", "pak" };
 
-static const shelf *ALL[] = { &GB, &GBC, &PS1, &ARC, &SCUMM, &NDS, &PRT, &PSP, &BOR };
+static const shelf *ALL[] = { &GB, &GBC, &PS1, &ARC, &SCUMM, &NDS, &PRT, &PSP, &MD, &MD2, &BOR };
 #define NSHELVES ((int)(sizeof ALL / sizeof ALL[0]))
 
 /* Rename game `file` of `s` to `to`, against every other game on the card's
@@ -2329,6 +2331,32 @@ int main(int argc, char **argv)
 	db_set_str(db_lib(), "cheats.GB.Tetris (World).gb", "0badf00d");
 	db_set_str(db_lib(), "cheats-asked.GB.Tetris (World).gb", "1");
 	db_set_str(db_lib(), "map.GB.Tetris (World) (Rev 1).gb", "x:y");
+
+	printf("one name in two folders of a shelf:\n");
+	for (int i = 0; i < 2; i++) {
+		static const char *const F[] = { "megadrive", "md" }, *const E[] = { "bin", "md" };
+		char p[300];
+
+		snprintf(p, sizeof p, "Roms/%s/Two (USA).%s", F[i], E[i]);
+		put(p, "rom");
+		snprintf(p, sizeof p, "Roms/%s/.media/Two (USA).png", F[i]);
+		put(p, "png");
+		snprintf(p, sizeof p, "Roms/%s/.media/.before/Two (USA).png", F[i]);
+		put(p, "png");
+		snprintf(p, sizeof p, "Roms/%s/.media/Two (USA).png.kept", F[i]);
+		put(p, "png");
+		snprintf(p, sizeof p, "artsrc.%s/Two (USA)", F[i]);
+		db_set_str(db_lib(), p, F[i]);
+	}
+	CHECK(rename_game(&MD2, "Two (USA).md", "Three", &why, &done));
+	CHECK(there("Roms/md/Three.md") && there("Roms/md/.media/Three.png") && there("Roms/md/.media/.before/Three.png") &&
+	      there("Roms/md/.media/Three.png.kept") && !there("Roms/md/.media/Two (USA).png") && !there("Roms/md/.media/.before/Two (USA).png"));
+	CHECK(there("Roms/megadrive/Two (USA).bin") && there("Roms/megadrive/.media/Two (USA).png") && there("Roms/megadrive/.media/.before/Two (USA).png") &&
+	      there("Roms/megadrive/.media/Two (USA).png.kept") && !there("Roms/megadrive/.media/Three.png"));
+	db_get_str(db_lib(), "artsrc.md/Three", t, sizeof t, "");
+	CHECK(!strcmp(t, "md") && !db_has(db_lib(), "artsrc.md/Two (USA)"));
+	db_get_str(db_lib(), "artsrc.megadrive/Two (USA)", t, sizeof t, "");
+	CHECK(!strcmp(t, "megadrive") && !db_has(db_lib(), "artsrc.megadrive/Three"));
 
 	printf("names:\n");
 	{

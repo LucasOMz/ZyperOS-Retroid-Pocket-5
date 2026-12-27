@@ -40,6 +40,9 @@ static int g_menu_side_w;
 static int g_menu_side_foot;
 /* ...and whether its footer stays under its rows (menu_style's pin_foot) */
 static bool g_menu_pin_foot;
+static bool g_menu_secret;
+/* No recording here (src/private.h): tools/private-gate-check.c has one */
+static void private_mark(void) { }
 static bool g_snap_drawing;
 static mm_frame g_pframe;
 #define PANEL_REST ((mm_frame){ {1,0}, {1,1}, 1, false })

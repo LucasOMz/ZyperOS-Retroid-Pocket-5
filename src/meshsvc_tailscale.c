@@ -24,6 +24,7 @@ const mesh_service meshsvc_tailscale = {
 	.account = "Tailscale",
 	.maker = "Tailscale",
 	.pic = "macos",
+	.end = ".ts.net",
 	.program = "/usr/bin/zyper-tailscale",
 	.env = "ZYPEROS_TAILSCALE",
 	.args = args,

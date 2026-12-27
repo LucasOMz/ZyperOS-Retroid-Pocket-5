@@ -54,7 +54,6 @@
 1 theme.h
 2 toast.c
 1 toastplace.h
-2 topbar.h
 5 tourdevice.h
 39 tourdraw.c
 6 ui.c

@@ -66,6 +66,50 @@ int main(void)
 		   "a game opened in the first ten seconds: the start is over ten seconds after the game");
 	}
 
+	/* A recording of the whole screen, from the home and over a game */
+	{
+		latework r = { 0 };
+
+		latework_first_frame(&r, 1000);
+		latework_hold(&r, true, 20000);
+		ck(!latework_may(&r, 20000) && !latework_may(&r, 3620000), "nothing runs while the screen is recorded, an hour long");
+		latework_hold(&r, true, 3620000);
+		latework_hold(&r, false, 3630000);
+		ck(!latework_may(&r, 3639999) && latework_may(&r, 3640000), "and it runs again ten seconds after the recording");
+		latework_hold(&r, false, 3639000);
+		ck(latework_may(&r, 3640000), "no recording, said again, does not begin the ten seconds again");
+		latework_hold(&r, true, 3650000);
+		latework_game(&r, 3651000);
+		latework_hold(&r, false, 3652000);
+		latework_game(&r, 3690000);
+		ck(!latework_may(&r, 3699999) && latework_may(&r, 3700000), "one that ends in a game: ten seconds after the game");
+	}
+	{
+		latework e = { 0 };
+
+		latework_hold(&e, true, 500);
+		latework_first_frame(&e, 1000);
+		ck(!latework_may(&e, 60000) && !latework_start_over(&e, 60000), "one from before the first frame holds it back too");
+		latework_hold(&e, false, 61000);
+		ck(!latework_may(&e, 70999) && latework_start_over(&e, 71000), "and the start is over ten seconds after it");
+	}
+
+	/* The two over each other: either alone holds it, whichever ends first */
+	{
+		latework b = { 0 };
+
+		latework_first_frame(&b, 1000);
+		latework_game_open(&b);
+		latework_hold(&b, true, 20000);
+		latework_hold(&b, false, 30000);
+		ck(!latework_may(&b, 90000) && !latework_may_after(&b, 90000, 0), "a recording ends under a game's menu: the game holds it back");
+		latework_hold(&b, true, 91000);
+		latework_game_close(&b, 100000);
+		ck(!latework_may(&b, 190000) && !latework_may_after(&b, 190000, 0), "a game ends in a recording: the recording holds it back");
+		latework_hold(&b, false, 200000);
+		ck(!latework_may(&b, 209999) && latework_may(&b, 210000), "and it runs ten seconds after the last of them");
+	}
+
 	/* The clock wraps after 49 days: the first frame just before the wrap */
 	{
 		latework w = { 0 };

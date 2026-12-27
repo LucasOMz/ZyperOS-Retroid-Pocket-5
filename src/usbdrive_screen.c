@@ -15,6 +15,7 @@
 #include "panel.h"
 #include "phonelink.h"
 #include "place.h"
+#include "sysrec_screen.h"
 #include "uisound.h"
 #include "usblink.h"
 #include "usblog.h"
@@ -701,6 +702,9 @@ void usb_drive(app *a)
 	fprintf(stderr, "usb: USB Drive: ZyperOS leaves the card to the computer\n");
 	usb_drive_draw(a, UD_FINISHING);
 	plat_present();
+	/* A recording of the screen is nobody's child: it would go on, and hold
+	 * the card */
+	sysrec_gone();
 	a->running = false;
 }
 static void ulog_note(const char *what);

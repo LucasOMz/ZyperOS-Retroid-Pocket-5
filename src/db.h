@@ -220,6 +220,10 @@ bool db_commit(db *d);
  * be called, which would end that one. */
 bool db_begin_kept(db *d);
 bool db_commit_kept(db *d, bool ok);
+/* After a secret was taken out or replaced: what the file's journal still has
+ * of it goes from the card too (the settings' own pages are overwritten as a
+ * value leaves them). Costs a write; nothing goes wrong where it cannot. */
+void db_wipe_old(db *d);
 
 /* The launch paths `folder`'s rows name: details, the player's names and
  * ScreenScraper's misses */

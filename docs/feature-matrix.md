@@ -37,6 +37,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Album backup to Immich | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Album on Wi-Fi File Transfer's page | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
@@ -66,6 +68,9 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | GPU shaders | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | PSP on Vulkan | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
+| Album | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Recording the whole screen | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
+| Clock screensaver | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
 
 ## Sound
@@ -113,7 +118,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Screen recording | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
+| A screenshot as a game's cover | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Screen recording | Yes | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | System Update | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 ## Developer Tools
@@ -146,18 +152,12 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Share Screen | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Share Screen on a TV | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | In work | In work |
 | Share Games | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| Album backup to Immich | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| Album on Wi-Fi File Transfer's page | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| Album | Tried | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| Recording the whole screen: the home, menus, heavier games and ports | Tried | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
-| Clock screensaver | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Russian language | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MP4 shows | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | A kernel that starts sooner | Yes | Not built yet | Not built yet | Tried | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | App store | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
 | Files, with its text editor | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
 | Book reader | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work | In work |
-| A screenshot as a game's cover | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Starter games | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MSX2 cartridges start with no BIOS brought | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Beehive packs | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
@@ -175,15 +175,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
   - GKD Pixel 2, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S (Not built yet): it is left out of the image until a share to a real TV was tried on it.
   - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): it has no Share Screen yet, which this is a part of.
 - **Share Games** joins Connections. ([pull request #901](https://github.com/tarikbc/ZyperOS/pull/901)) ([Board #19](https://zyperos.com/board/19))
-- **Album backup to Immich** joins Connections. (branch `album-pr4`) ([Board #57](https://zyperos.com/board/57))
-- **Album on Wi-Fi File Transfer's page** joins Connections. ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162)) ([Board #281](https://zyperos.com/board/281))
-- **Album** joins Display. ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162)) ([Board #57](https://zyperos.com/board/57))
-  - GKD Pixel 2 (Tried): an earlier build was measured on one, with 10,031 pictures. ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162))
-- **Recording the whole screen: the home, menus, heavier games and ports** joins Display. ([pull request #1333](https://github.com/tarikbc/ZyperOS/pull/1333)) ([Board #343](https://zyperos.com/board/343))
-  - GKD Pixel 2 (Tried): the whole screen was recorded on one, and a heavy game still lost about 1 picture in 10. ([Board #343](https://zyperos.com/board/343))
-  - TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro (Not built yet): the recorder reads the picture a way that its display does not have, and its own way is not built yet.
-  - Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): the recorder is not in its image yet, and nobody has tried it there.
-- **Clock screensaver** joins Display. (branch `clock-scenes`) ([Board #57](https://zyperos.com/board/57)) ([Board #403](https://zyperos.com/board/403))
 - **Russian language** joins Display. ([pull request #1209](https://github.com/tarikbc/ZyperOS/pull/1209)) ([pull request #1066](https://github.com/tarikbc/ZyperOS/pull/1066)) ([Board #235](https://zyperos.com/board/235))
 - **MP4 shows** joins Sound. (branch `mp4-shows`)
 - **A kernel that starts sooner** joins Power and lights. (branch `r36s-lz4-kernel`) ([Board #353](https://zyperos.com/board/353))
@@ -196,7 +187,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
   - Anbernic RG35XX SP (Not built yet): it is an app, and its image cannot start apps yet.
 - **Book reader** joins Games and ports. (branch `tarikbc/app-reader-17a8c8`) ([Board #253](https://zyperos.com/board/253))
   - Anbernic RG35XX SP (Not built yet): it is an app, and its image cannot start apps yet.
-- **A screenshot as a game's cover** joins Games and ports. ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162)) ([Board #21](https://zyperos.com/board/21))
 - **Starter games** joins Games and ports. (branch `free-games-113`) ([Board #292](https://zyperos.com/board/292))
 - **MSX2 cartridges start with no BIOS brought** joins Games and ports. ([pull request #1174](https://github.com/tarikbc/ZyperOS/pull/1174)) ([Board #316](https://zyperos.com/board/316))
 - **Beehive packs** joins Games and ports. ([pull request #860](https://github.com/tarikbc/ZyperOS/pull/860))
@@ -403,6 +393,48 @@ Yes where its image carries the Meshnet program (the "has" line's `meshnet`) and
 <details><summary>How the table knows</summary>
 
 Yes where its image carries the Tailscale program (the "has" line's `tailscale`) and its kernel has the tunnel it needs (`CONFIG_TUN`).
+
+</details>
+
+### Album backup to Immich
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has backed up from a Brick yet. ([Board #57](https://zyperos.com/board/57))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has backed up from a Smart Pro yet. ([Board #57](https://zyperos.com/board/57))
+- **R36S** (Not tried yet): it is built in, and nobody has backed up from an R36S yet. ([Board #57](https://zyperos.com/board/57))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has backed up from an RG35XX SP yet. ([Board #57](https://zyperos.com/board/57))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has backed up from a G350 yet. ([Board #57](https://zyperos.com/board/57))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has backed up from a Smart Pro S yet. ([Board #57](https://zyperos.com/board/57))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has backed up from an R36S Plus yet. ([Board #57](https://zyperos.com/board/57))
+- **R36H** (Not tried yet): it is built in, and nobody has backed up from an R36H yet. ([Board #57](https://zyperos.com/board/57))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has backed up from an RGB20S yet. ([Board #57](https://zyperos.com/board/57))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has backed up from a Brick Pro yet. ([Board #57](https://zyperos.com/board/57))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has backed up from an R36H Pro Max yet. ([Board #57](https://zyperos.com/board/57))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has backed up from an R36 Ultra X yet. ([Board #57](https://zyperos.com/board/57))
+
+<details><summary>How the table knows</summary>
+
+Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`).
+
+</details>
+
+### Album on Wi-Fi File Transfer's page
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has opened it from a Brick yet. ([Board #281](https://zyperos.com/board/281))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has opened it from a Smart Pro yet. ([Board #281](https://zyperos.com/board/281))
+- **R36S** (Not tried yet): it is built in, and nobody has opened it from an R36S yet. ([Board #281](https://zyperos.com/board/281))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has opened it from an RG35XX SP yet. ([Board #281](https://zyperos.com/board/281))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has opened it from a G350 yet. ([Board #281](https://zyperos.com/board/281))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has opened it from a Smart Pro S yet. ([Board #281](https://zyperos.com/board/281))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has opened it from an R36S Plus yet. ([Board #281](https://zyperos.com/board/281))
+- **R36H** (Not tried yet): it is built in, and nobody has opened it from an R36H yet. ([Board #281](https://zyperos.com/board/281))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has opened it from an RGB20S yet. ([Board #281](https://zyperos.com/board/281))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has opened it from a Brick Pro yet. ([Board #281](https://zyperos.com/board/281))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has opened it from an R36H Pro Max yet. ([Board #281](https://zyperos.com/board/281))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has opened it from an R36 Ultra X yet. ([Board #281](https://zyperos.com/board/281))
+
+<details><summary>How the table knows</summary>
+
+Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`).
 
 </details>
 
@@ -667,6 +699,71 @@ Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that fin
 - TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 - Anbernic RG35XX SP: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 - TrimUI Smart Pro S: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+
+</details>
+
+### Album
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has used it on a Brick yet. ([Board #57](https://zyperos.com/board/57))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has used it on a Smart Pro yet. ([Board #57](https://zyperos.com/board/57))
+- **R36S** (Not tried yet): it is built in, and nobody has used it on an R36S yet. ([Board #57](https://zyperos.com/board/57))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has used it on an RG35XX SP yet. ([Board #57](https://zyperos.com/board/57))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has used it on a G350 yet. ([Board #57](https://zyperos.com/board/57))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has used it on a Smart Pro S yet. ([Board #57](https://zyperos.com/board/57))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has used it on an R36S Plus yet. ([Board #57](https://zyperos.com/board/57))
+- **R36H** (Not tried yet): it is built in, and nobody has used it on an R36H yet. ([Board #57](https://zyperos.com/board/57))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has used it on an RGB20S yet. ([Board #57](https://zyperos.com/board/57))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has used it on a Brick Pro yet. ([Board #57](https://zyperos.com/board/57))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has used it on an R36H Pro Max yet. ([Board #57](https://zyperos.com/board/57))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has used it on an R36 Ultra X yet. ([Board #57](https://zyperos.com/board/57))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: shared code, with nothing of the hardware in it.
+
+</details>
+
+### Recording the whole screen
+
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): the recorder reads the picture a way that its display does not have, and its own way is not built yet. ([Board #343](https://zyperos.com/board/343))
+- **R36S** (Not tried yet): it is built in, and nobody has measured it on an R36S yet. ([Board #343](https://zyperos.com/board/343))
+- **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): the recorder is not in its image yet, and nobody has tried it there. ([Board #343](https://zyperos.com/board/343))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has measured it on a G350 yet. ([Board #343](https://zyperos.com/board/343))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has measured it on an R36S Plus yet. ([Board #343](https://zyperos.com/board/343))
+- **R36H** (Not tried yet): it is built in, and nobody has measured it on an R36H yet. ([Board #343](https://zyperos.com/board/343))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has measured it on an RGB20S yet. ([Board #343](https://zyperos.com/board/343))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has measured it on an R36H Pro Max yet. ([Board #343](https://zyperos.com/board/343))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has measured it on an R36 Ultra X yet. ([Board #343](https://zyperos.com/board/343))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports.
+
+- TrimUI Brick, TrimUI Brick Pro: zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c); its image's build (`src/device/brick_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
+- TrimUI Smart Pro: zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c); its image's build (`src/device/smartpro_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
+- Anbernic RG35XX SP: its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone; its image's build (`src/device/rg35xxsp_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
+- TrimUI Smart Pro S: its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone; its image's build (`src/device/smartpros_build.c`) carries no whole-screen recorder (`DEV_HELPER_ZYCAP`)
+
+</details>
+
+### Clock screensaver
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has seen it on a Brick yet. ([Board #403](https://zyperos.com/board/403))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has seen it on a Smart Pro yet. ([Board #403](https://zyperos.com/board/403))
+- **R36S** (Not tried yet): it is built in, and nobody has seen it on an R36S yet. ([Board #403](https://zyperos.com/board/403))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has seen it on an RG35XX SP yet. ([Board #403](https://zyperos.com/board/403))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has seen it on a G350 yet. ([Board #403](https://zyperos.com/board/403))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has seen it on a Smart Pro S yet. ([Board #403](https://zyperos.com/board/403))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has seen it on an R36S Plus yet. ([Board #403](https://zyperos.com/board/403))
+- **R36H** (Not tried yet): it is built in, and nobody has seen it on an R36H yet. ([Board #403](https://zyperos.com/board/403))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has seen it on an RGB20S yet. ([Board #403](https://zyperos.com/board/403))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has seen it on a Brick Pro yet. ([Board #403](https://zyperos.com/board/403))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has seen it on an R36H Pro Max yet. ([Board #403](https://zyperos.com/board/403))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has seen it on an R36 Ultra X yet. ([Board #403](https://zyperos.com/board/403))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: shared code, with nothing of the hardware in it.
 
 </details>
 
@@ -1082,19 +1179,38 @@ Yes where its image's build carries `DEV_HELPER_P8FX`.
 
 </details>
 
+### A screenshot as a game's cover
+
+- **TrimUI Brick** (Not tried yet): it is built in, and nobody has tried it on a Brick yet. ([Board #21](https://zyperos.com/board/21))
+- **TrimUI Smart Pro** (Not tried yet): it is built in, and nobody has tried it on a Smart Pro yet. ([Board #21](https://zyperos.com/board/21))
+- **R36S** (Not tried yet): it is built in, and nobody has tried it on an R36S yet. ([Board #21](https://zyperos.com/board/21))
+- **Anbernic RG35XX SP** (Not tried yet): it is built in, and nobody has tried it on an RG35XX SP yet. ([Board #21](https://zyperos.com/board/21))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has tried it on a G350 yet. ([Board #21](https://zyperos.com/board/21))
+- **TrimUI Smart Pro S** (Not tried yet): it is built in, and nobody has tried it on a Smart Pro S yet. ([Board #21](https://zyperos.com/board/21))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has tried it on an R36S Plus yet. ([Board #21](https://zyperos.com/board/21))
+- **R36H** (Not tried yet): it is built in, and nobody has tried it on an R36H yet. ([Board #21](https://zyperos.com/board/21))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has tried it on an RGB20S yet. ([Board #21](https://zyperos.com/board/21))
+- **TrimUI Brick Pro** (Not tried yet): it is built in, and nobody has tried it on a Brick Pro yet. ([Board #21](https://zyperos.com/board/21))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has tried it on an R36H Pro Max yet. ([Board #21](https://zyperos.com/board/21))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has tried it on an R36 Ultra X yet. ([Board #21](https://zyperos.com/board/21))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: shared code, with nothing of the hardware in it.
+
+</details>
+
 ### Screen recording
 
-- **GKD Pixel 2** (Not built yet): it is built and measured on the Pixel 2, and comes in with the Album. ([Board #343](https://zyperos.com/board/343))
-- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): what a recording costs a game on it is to be measured first. ([Board #343](https://zyperos.com/board/343))
-- **R36S, R36H Pro Max, R36 Ultra X** (Not built yet): it is built for the R36S, and comes in with the Album. ([Board #343](https://zyperos.com/board/343)) ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162))
+- **TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not built yet): what a recording costs a game on it is to be measured first. ([Board #343](https://zyperos.com/board/343))
 - **BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S** (Not built yet): it has the R36S's chip, and follows once a recording is measured on that. ([Board #343](https://zyperos.com/board/343))
 
 <details><summary>How the table knows</summary>
 
 Yes where the profile's `rec_systems` lists its systems and `rec_measured` says that a recording was measured on that handheld to cost a game nothing; a list alone is the test one, which no release has.
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro: no recorder in this tree: the profile has no `rec_systems`
-- R36S, R36H Pro Max, R36 Ultra X: its 720x720 board, the R36 Ultra's, gets the same list: the same chip, not measured on that board; no recorder in this tree: the profile has no `rec_systems`
+- TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max: its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so nobody measured a recording on it
+- R36 Ultra X: its profile has no `rec_systems`
 
 </details>
 

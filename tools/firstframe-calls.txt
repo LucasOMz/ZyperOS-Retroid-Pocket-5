@@ -32,6 +32,7 @@ bgm_set_track
 bgm_set_volume
 bgm_volume_parse
 canvas_init
+capjoin_behind
 captive_wifi_qr
 card2_mount_path
 card2_shelf_first a second card's kept list on the first frame (src/card2_shelf.h): read from the system card, no scan of the second card, no wait for it
@@ -118,6 +119,8 @@ hw_note_gl
 i18n_lang
 i18n_set
 idle_due
+immich_start  copies the names of the systems, and asks nothing of a card or a network
+immichd_load  a few settings: Album is on the home for a server's photos alone, too
 jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main
 klog_open
@@ -183,6 +186,7 @@ plat_card_slots
 plat_clock_zone
 plat_coreopt
 plat_coreopt_count
+plat_each_poll sets a pointer
 plat_flag
 plat_input_flush
 plat_input_init
@@ -207,6 +211,7 @@ plat_resident_on_tick
 plat_resident_on_unlock
 plat_resident_ready
 plat_screen_kept
+plat_set_frame sets two pointers
 plat_set_overlay
 plat_settings_init
 plat_spawn_detached
@@ -219,11 +224,15 @@ port_after_run back from a port that closed as it started: why, with the shelf i
 port_menu_main
 port_played_main
 port_quiet_hand
+port_rec_main the recording of a port, a process of its own
+pose_code a pose's flags alone (--player2, --shot): a start on a handheld has none
+pose_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 power_button_load
 power_off
 prime_home
 prime_window
 printf
+private_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 progress_popups_load
 puts
 ra_creds_load
@@ -233,8 +242,9 @@ ra_flush_watch
 ra_news_watch
 ra_sent_news
 ram_idle_set
+recsign_share_shot a flag of --shot
+recsign_shot a flag of --shot
 redraw_now
-refresh_shots_shelf
 remove
 render
 rescan_all
@@ -251,6 +261,8 @@ scraper_page
 setenv
 sgdb_have_key
 sgdb_key_load
+share_shot_parse a flag of --shot
+shelf_album_pass
 shelf_folders_from_card
 shelf_letter_jump
 shelf_open_dir
@@ -261,9 +273,6 @@ shot_loadstate_take
 shot_motion
 shot_portload_take
 shot_status_parse
-shots_delete_now
-shots_shelf
-shots_take_new
 signal
 snap_new_picture
 snap_off
@@ -295,6 +304,7 @@ sv_game the game under the cursor, in the picture and auto-launch branches only
 sync_poll
 sync_shot_set
 sync_start
+sysrec_kept mends only when late_work_may() says so
 system_order_apply
 system_order_load
 t_mark
