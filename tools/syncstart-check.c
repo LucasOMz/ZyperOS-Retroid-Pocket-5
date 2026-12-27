@@ -81,6 +81,8 @@ int held_clock(clockid_t id, struct timespec *t)
 static unsigned frames_ms;   /* the wait's clock */
 static bool     ticks;       /* a frame moves it */
 static bool     stuck;       /* a frame is a second, and the join never comes */
+static int      drops_at;    /* the save's picture at which Wi-Fi drops, a second each up to it; 0 never */
+static int      drop_wifi;   /* the join's pictures since: at the third Wi-Fi and the save are there */
 static unsigned first_drawn; /* where it was at the first picture */
 
 unsigned plat_now_ms(void) { return 1000 + frames_ms; }
@@ -98,13 +100,14 @@ void ui_frame_rest(Uint32 ms)
 	struct timespec t = { 0, (long)ms * 1000000L };
 
 	nanosleep(&t, NULL);
-	if (ticks) frames_ms += stuck && drawn ? 1000 : ms;
+	if (ticks) frames_ms += (stuck && drawn) || (drawn_save && drawn_save < drops_at) ? 1000 : ms;
 }
 
 void plat_input_poll(in_state *st)
 {
 	memset(st, 0, sizeof *st);
-	st->pressed[IN_BACK] = press_b && drawn > 2;
+	/* A drop that is not waited for would show the save without an end */
+	st->pressed[IN_BACK] = (press_b && drawn > 2) || drawn > 4000;
 }
 
 bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *legend, unsigned at_ms)
@@ -112,7 +115,19 @@ bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *le
 	(void)a; (void)fill; (void)legend; (void)at_ms;
 	if (!drawn++) first_drawn = frames_ms;
 	if (ticks && !stuck && drawn == 3) put("gate", "");   /* the answer comes at this frame */
-	if (!strcmp(line, T(S_SYNC_LOADING_WIFI))) drawn_wifi++; else drawn_save++;
+	if (strcmp(line, T(S_SYNC_LOADING_WIFI))) {
+		if (++drawn_save == drops_at) {
+			put("says", "ASSOCIATING");
+			wifi_now_later(2500);
+		}
+	} else {
+		drawn_wifi++;
+		if (drops_at && drawn_save >= drops_at && ++drop_wifi == 3) {
+			put("says", "COMPLETED");
+			wifi_now_later(2500);
+			save_for = 0;
+		}
+	}
 	if (rejoined_at && drawn == rejoined_at) {
 		put("says", "COMPLETED");
 		wifi_now_later(2500);
@@ -163,6 +178,7 @@ static void shelf(const char *now)
 	wifi_now_later(1);
 	frames_ms = first_drawn = 0;
 	ticks = stuck = false;
+	drops_at = drop_wifi = 0;
 	thinks = anews = 0;
 	save_calls = save_for = drawn_wifi = drawn_save = drawn = rejoined_at = 0;
 	beside = coming_back = back_no_address = press_b = saw_wifi_first = false;
@@ -269,6 +285,15 @@ int main(int argc, char *argv[])
 	start();
 	ck(drawn == drawn_wifi && drawn >= 3 && first_drawn >= 300 && first_drawn < 316 && save_calls == 1,
 	   "an answer that does not come: the shelf for 300 ms, then the picture until it does");
+
+	shelf("COMPLETED");
+	unlink(in("gate"));
+	ticks = true;
+	save_for = 100000;
+	drops_at = 25;
+	start();
+	ck(drawn_save >= 25 && drop_wifi >= 3 && !save_for,
+	   "such an answer is no join: a drop 25 s later, with a save on its way, is waited for");
 
 	shelf("COMPLETED");
 	radio = false;
