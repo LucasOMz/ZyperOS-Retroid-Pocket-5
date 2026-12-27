@@ -353,6 +353,17 @@ def taken_back(b):
     check(b.state()['asked'] == [] and len(waiting(h)) == 1, 'left on a network with no name: on another with none the server is sent nothing')
     h.run('signin', b.url, *SAM, 'drop')
     check(b.state()['keys'] == [] and not h.settings(), 'and the next sign-in there removes it')
+    # Called something else in Immich meanwhile: it is that key all the same. And not forgotten before the server says it is gone
+    b.set(reset=True, fail=[dict(f) for f in gone])
+    h = b.handheld()
+    h.run('wifi', '', 'signin', b.url, *SAM, 'drop')
+    for k in b.fake.W.keys.values():
+        k['name'] = 'Renamed'
+    h.run('signin', b.url, *SAM, 'connect', 'all')
+    check(any(k['name'] == 'Renamed' for k in b.state()['keys']) and len(waiting(h)) == 1, 'renamed there, and the server does not say it is gone: it waits on')
+    b.set(fail=[])
+    h.run('signin', b.url, *SAM, 'drop')
+    check([k['secret'] for k in b.state()['keys']] == [h.settings()['immich.key']] and not waiting(h), 'and the next sign-in removes it, by its id')
     # The server is off then too: it waits on, and a later network finds it
     b.set(reset=True, fail=[dict(f) for f in gone])
     h = b.handheld()

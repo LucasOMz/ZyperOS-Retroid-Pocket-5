@@ -2001,24 +2001,43 @@ static bool keys_lost(immichd_account *a, const char *head, const char *name)
 		free(r.body);
 	}
 	if (n < 0) key_left();
-	return n >= 0;
+	/* As many as there is room for: there can be more */
+	return n >= 0 && n < 8;
 }
 
-/* What the sign-ins before this one, to this account, left on its server: this
- * session can see it by its name, a key whose answer never came and one from a
- * network with no name too. True when there is any. */
-static bool back_left(const immichd_account *a, bool gone)
+/* What the sign-ins before this one, to this account, left on its server, this
+ * session takes away: a key that is known by its id, whatever it is called
+ * there now, and one whose answer never came by its name. A place is free
+ * once the server says so, and not before. */
+static void back_left(immichd_account *a, const char *head, const char *name)
 {
-	bool any = false;
+	int asked[BACK_N], n = 0;
 
-	LOCK();
 	for (int i = 0; i < BACK_N; i++) {
-		if (g.back[i].live || !g.back[i].a.url[0] || strcmp(g.back[i].a.url, a->url) || strcmp(g.back[i].a.user, a->user)) continue;
-		any = true;
-		if (gone) back_free(i);
+		char id[IMM_ID_MAX], path[80];
+		bool mine;
+		net_reply r;
+
+		LOCK();
+		mine = !g.back[i].live && g.back[i].a.url[0] && !strcmp(g.back[i].a.url, a->url) && !strcmp(g.back[i].a.user, a->user);
+		snprintf(id, sizeof id, "%s", g.back[i].id);
+		UNLOCK();
+		if (!mine || job_cut(a)) continue;
+		if (!id[0]) {
+			asked[n++] = i;
+			continue;
+		}
+		snprintf(path, sizeof path, "/api-keys/%.36s", id);
+		ask(a, head, NET_DELETE, path, NULL, SMALL_MAX, END_S, end_cut, a, &r);
+		free(r.body);
+		LOCK();
+		if (key_gone(r.http) && !strcmp(g.back[i].id, id)) back_free(i);
+		UNLOCK();
 	}
+	if (!n || job_cut(a) || !keys_lost(a, head, name)) return;
+	LOCK();
+	while (n) back_free(asked[--n]);
 	UNLOCK();
-	return any;
 }
 
 /* How many files of the card `user` does not have, by the list the backup
@@ -2081,7 +2100,7 @@ static immichd_job sign_in(job_arg *a)
 
 	snprintf(at.user, sizeof at.user, "%s", in.user);
 	immichd_key_name(name, sizeof name);
-	if (back_left(&at, false) && !job_cut(&at) && keys_lost(&at, head, name)) back_left(&at, true);
+	back_left(&at, head, name);
 	if (!job_cut(&at) && imm_key_body(name, body, sizeof body)) {
 		/* Never cut short by B: a server asked for a key makes it, and
 		 * its answer is what says which one is to be taken back. Written
