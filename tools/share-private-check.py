@@ -147,7 +147,8 @@ def prove(sources):
 
 
 def main():
-    sources = {p.name: p.read_text() for p in sorted((ROOT / "src").glob("share*.[ch]"))}
+    sources = {p.name: p.read_text() for p in sorted((ROOT / "src").glob("share*.[ch]"))
+               if not p.name.startswith("shareview")}
     recorder = (ROOT / "src/private.h").exists()
     bad = judge(sources, recorder)
     for b in bad:

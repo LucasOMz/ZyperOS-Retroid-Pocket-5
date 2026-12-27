@@ -29,7 +29,7 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     and a handheld that runs no ports says the port is not taken there;
   - the Share Games page: one line under its tiles, for the one in focus, and
     Send's pill over the shelf; picking, X is the game's details and a game
-    deleted there is no pick any more, a screenshot's tile says no Pick, and
+    deleted there is no pick any more, nothing of Album is picked, and
     B on the home asks while something is picked;
   - a game started while games come, Cancel and Play: B goes back to the
     shelf while the one that sends is still to hear of it, and it hears;
@@ -464,8 +464,8 @@ def page(binary, tmp, rs, desk, sc, shots):
     launcher_card(a, rs, desk)
     sc.put(a / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
     sc.put(a / 'Roms' / GBA / 'Moss Knight.gba', 300_000)
-    # A picture of the launcher's own repository under a shot's name: a shelf
-    # with a tile that is no game
+    # A picture of the launcher's own repository under a shot's name: Album is
+    # on the home, whose pictures are no games
     picture = a / 'Screenshots' / GBA / 'Coral Bay 2026-11-18 21.40.05.png'
     picture.parent.mkdir(parents=True)
     shutil.copy(ROOT / 'site/pixel/icons/pad.png', picture)
@@ -489,14 +489,9 @@ def page(binary, tmp, rs, desk, sc, shots):
         said(w, lambda d: d == 'Wait for the other handheld', "the line is Receive's")
         shot(w, shots, 'page-receive')
         check(w.step('left', 'Share Games', 'Send') and w.step('a', 'systems'), 'A on Send: the shelves, to pick on')
-        # First, while nothing else has drawn the word
-        check(w.to('right', 'SHOT', 'systems', most=24) and w.step('a', 'games'), 'the Screenshots shelf')
+        check(w.to('right', 'GBA', 'systems', most=24) and w.step('a', 'games', 'Coral Bay'), "the game's shelf")
         said(w, lambda d: d == 'Send', 'the hints of picking')
-        check('Pick' not in w.drawn(), 'on a screenshot, which cannot be sent, A is not said to pick')
-        shot(w, shots, 'pick-shot')
-        check(w.step('b', 'systems') and w.to('right', 'GBA', 'systems', most=24) and w.step('a', 'games', 'Coral Bay'),
-              "the game's shelf")
-        said(w, lambda d: d == 'Pick', 'on a game it is')
+        said(w, lambda d: d == 'Pick', 'on a game A is said to pick')
         w.press('y')
         said(w, lambda d: d == '1 picked \u00b7 100 KB', 'Y picks it: the pill counts it')
         said(w, lambda d: d == 'Unpick', "A's word beside its name is Unpick")
@@ -516,7 +511,17 @@ def page(binary, tmp, rs, desk, sc, shots):
         check(dw.until(lambda: w.at('games', 'Moss Knight') or w.proc.poll() is not None) and w.at('games', 'Moss Knight'),
               'and the shelf has the other one')
         # B on the home asks while something is picked
+        # Album's card comes to the home once its pictures are counted, with
+        # a shelf up
+        check(dw.until(lambda: 'album: counted' in w.text() or w.proc.poll() is not None), "Album's pictures are counted")
+        for _ in range(3):
+            w.state()
         check(w.step('b', 'systems'), 'B: the home, the pick kept')
+        check(w.to('right', 'SHOT', 'systems', most=24), "Album's card")
+        w.press('a')
+        for _ in range(3):
+            w.state()
+        check(w.at('systems', 'SHOT'), 'A on it opens nothing: nothing of Album is sent')
         check(w.step('b', 'Stop Picking', 'Keep Picking'), 'B there asks, on Keep Picking')
         said(w, lambda d: d == 'Nothing is sent. Only the ticks go, your games stay.', 'and says that only the ticks go')
         shot(w, shots, 'stop-picking')

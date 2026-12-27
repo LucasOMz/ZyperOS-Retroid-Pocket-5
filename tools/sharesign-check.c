@@ -134,6 +134,8 @@ static void looking(void)
 	ck(!terms, "which is not asked to end");
 	called("zycast");
 	ck(sharesign_now(&tv) == 0 && !sharesign_on(), "nor is the other sender this one");
+#else
+	puts("  skipped: a pid given again, no /proc here");
 #endif
 	called("zystream");
 	ck(sharesign_now(&tv) == 2 && !tv && sharesign_on(), "two browsers");

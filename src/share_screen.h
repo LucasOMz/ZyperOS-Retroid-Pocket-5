@@ -65,7 +65,7 @@ void share_pick_follow(app *a, int owner, const char *file, int card, int sib, c
  * tick on a picked game, AB_NONE on the others */
 int  share_pick_badge(void *ctx, int i);
 /* A's word beside the focused game in pick mode (Pick, Unpick); "" on what
- * cannot be sent (a screenshot, a port), where A says no; NULL where A does
+ * cannot be sent (a port), where A says no; NULL where A does
  * what it does on any shelf (a folder), and out of pick mode */
 const char *share_pick_a_word(app *a);
 /* The shelf's foot in pick mode: START and B; and A before them where the

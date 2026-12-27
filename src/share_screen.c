@@ -12,6 +12,7 @@
 
 #include "app.h"
 #include "aout_route.h"
+#include "apps_screen.h"     /* is_apps: an app is no game to send */
 #include "artbadge.h"
 #include "bgm.h"
 #include "captive.h"
@@ -24,10 +25,10 @@
 #include "ds/mark.h"
 #include "ds/page.h"
 #include "ds/pixelmark.h"
-#include "ds/pop.h"
 #include "gamedel.h"
 #include "hare.h"
 #include "home.h"           /* home_art_key */
+#include "hometoast.h"
 #include "hotspot.h"
 #include "httpd.h"
 #include "i18n.h"
@@ -40,6 +41,8 @@
 #include "macfiles.h"
 #include "platform.h"
 #include "portinfo.h"
+#include "posename.h"
+#include "private.h"
 #include "sendplan.h"
 #include "share.h"
 #include "share_screen.h"
@@ -869,7 +872,7 @@ void share_tick(app *a, bool home)
 			snprintf(line, sizeof line, TN(G.recv_end_items ? S_SHARE_ITEMS_FROM : S_SHARE_GAMES_FROM, in), in,
 			         G.recv_end_from);
 			uisound_play(DS_SOUND_REWARD);
-			ds_pop_say(UI_GLYPH_RECEIVE, line, now);
+			hometoast_say(TOASTART_HANDHELD, TOAST_DONE, line, true);
 			redraw_now();
 		}
 	}
@@ -884,7 +887,7 @@ void share_tick(app *a, bool home)
 		send_net_end();
 		if (sent) {
 			uisound_play(DS_SOUND_REWARD);
-			ds_pop_say(UI_GLYPH_SEND, line, now);
+			hometoast_say(TOASTART_HANDHELD, TOAST_DONE, line, true);
 			redraw_now();
 		}
 	}
@@ -2237,9 +2240,11 @@ static void recv_draw(app *a, const recv_view *rv, float k)
 		v.lines[1] = l1;
 		v.lines[2] = T(S_SHARE_OTHER_CODE);
 		v.code = rv->code;
+		private_mark();         /* the code lets anyone near on its network */
 	} else {
-		/* The network's name where it has one: a Wi-Fi network's */
-		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, rv->ssid);
+		/* The network's name where it has one: a Wi-Fi network's, which
+		 * tells where the player is */
+		if (rv->ssid[0]) snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_ON), rv->self, private_name(rv->ssid));
 		else snprintf(l1, sizeof l1, T(S_SHARE_THIS_ONE_NET), rv->self);
 		v.big = T(S_SHARE_WAITING_FOR_GAMES);
 		v.lines[0] = l1;
@@ -2664,7 +2669,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 				G.looked = true;
 				scanning = ownnet_scan_start();
 				scan_at = now ? now : 1;
-			} else if (scanning && wifi_scan_poll() != 0) {
+			} else if (scanning && ownnet_scan_poll() != 0) {
 				nn = wifi_scan_take_named(SHARE_SSID_PREFIX, nets, WIFI_MAX_NETS);
 				if (nn < 0) nn = 0;
 				scanning = false;
@@ -3146,6 +3151,9 @@ bool share_can_send(app *a, int owner, const game_entry *g)
 	const system_cfg *s = &a->sys.systems[owner];
 
 	if (!g || g->folder || is_mp4(s) || !s->folder[0] || (is_port(s) && !ports_system(s))) return false;
+	/* Nor an app, on its own shelf or among the Recents: an app comes from
+	 * the store, and its folder is no game's */
+	if (is_apps(s)) return false;
 	if (pm_is_entry(a, owner, g) || pm_is_offer(a, owner, g) || splore_is_entry(a, owner, g)) return false;
 	return true;
 }
@@ -3217,11 +3225,11 @@ static void pick_toggle(app *a, int owner, const game_entry *g)
 		uisound_play(DS_SOUND_BACK);
 	} else if (!share_can_send(a, owner, g) || (P.n < SHARE_GAMES && !pick_of(a, owner, g, &P.p[P.n]))) {
 		uisound_play(DS_SOUND_DENY);
-		ds_pop_say(-1, not_this_text(a, owner, g), plat_now_ms());
+		hometoast_say(TOASTART_HANDHELD, TOAST_WARNING, not_this_text(a, owner, g), true);
 	} else if (P.n >= SHARE_GAMES) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
 		uisound_play(DS_SOUND_DENY);
-		ds_pop_say(-1, line, plat_now_ms());
+		hometoast_say(TOASTART_HANDHELD, TOAST_WARNING, line, true);
 	} else {
 		P.bytes += P.p[P.n].bytes;
 		P.n++;
@@ -3256,17 +3264,8 @@ bool share_pick_keys(app *a)
 		return true;
 	}
 	/* X is the game's details, as on every shelf, and no folder's (the
-	 * shelf's own keys, after these). On a screenshot X is Delete, which is
-	 * no business of picking. */
-	if (a->in.pressed[IN_X] && shots_shelf(a, a->sys_cursor)) {
-		uisound_play(DS_SOUND_DENY);
-		return true;
-	}
+	 * shelf's own keys, after these) */
 	if ((a->in.pressed[IN_Y] || a->in.pressed[IN_ACCEPT]) && !g->folder) {
-		if (shots_shelf(a, a->sys_cursor)) {
-			uisound_play(DS_SOUND_DENY);
-			return true;
-		}
 		pick_toggle(a, shelf_owner(a, a->sys_cursor, v->cursor), g);
 		return true;
 	}
@@ -3296,8 +3295,10 @@ bool share_pick_home_keys(app *a)
 		pick_leave();
 		return true;
 	}
-	/* MP4's shelves hold no game */
-	if (a->in.pressed[IN_ACCEPT] && is_mp4(&a->sys.systems[a->sys_cursor])) {
+	/* MP4's shelves hold no game, nor does Album, nor Apps, whose keys are
+	 * an app's own (src/apps_screen.h) */
+	if (a->in.pressed[IN_ACCEPT] && (is_mp4(&a->sys.systems[a->sys_cursor]) || shots_shelf(a, a->sys_cursor) ||
+	                                 is_apps(&a->sys.systems[a->sys_cursor]))) {
 		uisound_play(DS_SOUND_DENY);
 		return true;
 	}
@@ -3344,8 +3345,7 @@ const char *share_pick_a_word(app *a)
 
 	if (!P.on || v->list.count <= 0 || v->cursor < 0 || v->cursor >= v->list.count) return NULL;
 	if (sv_game(v, v->cursor)->folder) return NULL;
-	if (shots_shelf(a, a->sys_cursor) ||
-	    !share_can_send(a, shelf_owner(a, a->sys_cursor, v->cursor), sv_game(v, v->cursor))) return "";
+	if (!share_can_send(a, shelf_owner(a, a->sys_cursor, v->cursor), sv_game(v, v->cursor))) return "";
 	return T(share_pick_badge(a, v->cursor) == AB_PICKED ? S_SHARE_HINT_UNPICK : S_SHARE_HINT_PICK);
 }
 
@@ -3373,6 +3373,8 @@ void share_pick_draw(app *a)
 	const int mid = ZYPEROS_SCREEN_W / 2, right = g_corner_box.w ? g_corner_box.x : TOPBAR_RIGHT;
 	char text[96], fit[LB_LINE], sz[24];
 	SDL_Rect q;
+	int at0 = 0, at1 = 0;
+	float over, k;
 
 	if (!P.on) return;
 	if (P.n) {
@@ -3386,11 +3388,16 @@ void share_pick_draw(app *a)
 	q.h = h;
 	q.x = mid - q.w / 2;
 	q.y = TOPBAR_MID - h / 2;
+	/* It goes as a toast comes over it, as the clock does */
+	over = hometoast_over_bar(&at0, &at1);
+	k = toast_aside(q.x - ring, q.x + q.w + ring, at0, at1, over);
+	if (k <= 0.0f) return;
+	const Uint8 alpha = (Uint8)lroundf(255.0f * k);
 	ui_round_rect(a->r, &(SDL_Rect){ q.x - ring, q.y - ring, q.w + 2 * ring, q.h + 2 * ring }, h / 2 + ring,
-	              ui_col(t->edge, 255));
-	ui_round_rect(a->r, &q, h / 2, ui_col(t->surface, 255));
-	ui_glyph_draw(a->r, UI_GLYPH_SEND, q.x + pad + mark / 2, TOPBAR_MID, mark, UI_TEXT_SOFT);
-	ui_text(a->r, f, fit, q.x + pad + mark + gap, ui_cap_y(f, TOPBAR_MID), -1, UI_TEXT);
+	              ui_col(t->edge, alpha));
+	ui_round_rect(a->r, &q, h / 2, ui_col(t->surface, alpha));
+	ui_glyph_draw(a->r, UI_GLYPH_SEND, q.x + pad + mark / 2, TOPBAR_MID, mark, ui_col(t->text_soft, alpha));
+	ui_text(a->r, f, fit, q.x + pad + mark + gap, ui_cap_y(f, TOPBAR_MID), -1, ui_col(t->text, alpha));
 }
 
 /* A game's details: Send To with that one game, the picks of the shelf's
@@ -3858,10 +3865,11 @@ bool share_shot(app *a, const char *k)
 	}
 	if (!strcmp(k, "pick-full") || !strcmp(k, "pick-not-this") || !strcmp(k, "pick-port") || !strcmp(k, "pick-no-files")) {
 		snprintf(line, sizeof line, T(S_SHARE_PICK_FULL), SHARE_GAMES);
-		share_pick_draw(a);
-		ds_pop_say(-1, !strcmp(k, "pick-full") ? line : !strcmp(k, "pick-port") ? T(S_SHARE_PICK_PORTMASTER) :
-		           !strcmp(k, "pick-no-files") ? T(S_SHARE_PICK_NO_FILES) : T(S_SHARE_PICK_NOT_THIS), anim_now() - 600u);
-		ds_pop_draw(a->r, anim_now());
+		hometoast_say(TOASTART_HANDHELD, TOAST_WARNING,
+		              !strcmp(k, "pick-full") ? line : !strcmp(k, "pick-port") ? T(S_SHARE_PICK_PORTMASTER) :
+		              !strcmp(k, "pick-no-files") ? T(S_SHARE_PICK_NO_FILES) : T(S_SHARE_PICK_NOT_THIS), true);
+		share_pick_draw(a);     /* its pill as the toast leaves it */
+		hometoast_shot(a->r);
 		return true;
 	}
 	if (!strncmp(k, "popup-", 6)) {
@@ -3871,8 +3879,8 @@ bool share_shot(app *a, const char *k)
 		if (!strcmp(k, "popup-sent")) snprintf(line, sizeof line, T(S_SHARE_SENT_TO), "Brick 0C11");
 		else if (strstr(k, "item")) snprintf(line, sizeof line, TN(S_SHARE_ITEMS_FROM, n), n, "Pixel 2 7F2A");
 		else snprintf(line, sizeof line, TN(S_SHARE_GAMES_FROM, n), n, "Pixel 2 7F2A");
-		ds_pop_say(!strcmp(k, "popup-sent") ? UI_GLYPH_SEND : UI_GLYPH_RECEIVE, line, anim_now() - 600u);
-		ds_pop_draw(a->r, anim_now());
+		hometoast_say(TOASTART_HANDHELD, TOAST_DONE, line, true);
+		hometoast_shot(a->r);
 		return true;
 	}
 	if (!strcmp(k, "page") || !strcmp(k, "page-receive")) {
@@ -3967,7 +3975,8 @@ bool share_shot(app *a, const char *k)
 			v.lines[0] = T(S_SHARE_OWN_MADE);
 			v.lines[1] = line;
 			v.lines[2] = T(S_SHARE_OTHER_CODE);
-			v.code = "4821";
+			v.code = pose_code("4821");
+			private_mark();
 		} else if (!strcmp(k, "receive-net")) {
 			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_NET), "Brick 0C11");
 			v.lines[0] = line;
@@ -3982,7 +3991,7 @@ bool share_shot(app *a, const char *k)
 			v.lines[1] = T(S_SHARE_CABLE_PLUG);
 			v.lines[2] = T(S_SHARE_OTHER_SEND);
 		} else {
-			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_ON), "Brick 0C11", "Casa 5G");
+			snprintf(line, sizeof line, T(S_SHARE_THIS_ONE_ON), "Brick 0C11", private_name(pose_name("Casa 5G")));
 			v.lines[0] = line;
 			v.lines[1] = T(S_SHARE_OTHER_SEND);
 		}
