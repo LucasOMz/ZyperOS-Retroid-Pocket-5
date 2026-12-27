@@ -589,7 +589,7 @@ fn write(
     // A carried handheld's card is its image's handheld's system, or names
     // it (cards.rs's named_on_boot): a Brick card can be made a Brick Pro's,
     // and a card that names the Brick Pro is never updated as a Brick's
-    if action == install::Action::Update && card.device != Some(device) && card.device != Some(device.image()) {
+    if action.updates() && card.device != Some(device) && card.device != Some(device.image()) {
         if let Some(d) = card.device.filter(|d| d.image() == device.image()) {
             return Err(format!("This card is for {}: go back to Handheld to choose it. Nothing was written.", d.spec().the));
         }
@@ -598,7 +598,7 @@ fn write(
     let p8 = zip.as_deref().map(pico8::load).transpose()?;
     // A started card being updated keeps its games partition: PICO-8 goes
     // there. Everything else is a card whose first start is still to come
-    let into_volume = p8.is_some() && action == install::Action::Update && card.started;
+    let into_volume = p8.is_some() && action.updates() && card.started;
     if into_volume {
         games_volume(&card)?;
     }
@@ -608,7 +608,7 @@ fn write(
         if !device.spec().ports {
             return Err(format!("{} runs no ports, so PortMaster isn't offered for it.", device_name(device)));
         }
-        if action != install::Action::Update || !card.started {
+        if !action.updates() || !card.started {
             return Err(PM_NOT_STARTED.into());
         }
         games_volume(&card)?;
@@ -770,7 +770,8 @@ enum Job {
 }
 
 /// Starts a job; progress and the end arrive as "progress" and "finished"
-/// events. `action` is update, fresh, add (no system: PICO-8, PortMaster's
+/// events. `action` is update, fresh, dark (Fix a dark screen: an update
+/// of an R36S's card that writes both start lines), add (no system: PICO-8, PortMaster's
 /// file, or both) or drive (Update over Flash Drive); `size` is the card's size as the player confirmed it;
 /// `image` a local card image, or none to download the latest release;
 /// `pico8` the player's PICO-8 zip, to go on the card too; `portmaster`
@@ -792,10 +793,10 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
     let job = match (action.as_str(), install::Action::parse(&action)) {
         ("add", _) => Job::Add,
         ("drive", _) => Job::Drive,
-        (_, Some(a @ (install::Action::Update | install::Action::Fresh))) => Job::Write(a),
+        (_, Some(a)) => Job::Write(a),
         _ => return Err("Unknown action".into()),
     };
-    if r36s_board.as_deref() == Some(cards::KEEP) && job != Job::Write(install::Action::Update) {
+    if r36s_board.as_deref() == Some(cards::KEEP) && !matches!(job, Job::Write(a) if a.updates()) {
         return Err("Only an update keeps the card's board".into());
     }
     let local = image.filter(|p| !p.is_empty()).map(PathBuf::from);

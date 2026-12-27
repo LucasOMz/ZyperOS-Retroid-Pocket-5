@@ -66,6 +66,8 @@
     <string name="zy_update_card">Actualizar tarjeta</string>
     <string name="zy_update_what">Escribe el sistema nuevo. Conserva los juegos, la música y las partidas guardadas.</string>
     <string name="zy_update_none">Esta tarjeta no tiene ZyperOS para actualizar.</string>
+    <string name="zy_fix_dark">Arreglar una pantalla en negro</string>
+    <string name="zy_fix_dark_what">Para una R36S que no muestra nada desde la actualización. Tus juegos y partidas guardadas se quedan.</string>
     <string name="zy_erase_install">Borrar e instalar</string>
     <string name="zy_erase_what">Borra todo lo que hay en la tarjeta y luego pone ZyperOS.</string>
     <string name="zy_action_add_note">Agregar PICO-8 o PortMaster a una tarjeta que ya tiene ZyperOS, y Actualizar por Flash Drive, están en ZyperOS Installer en una computadora. Escriben la partición de juegos de la tarjeta, algo que esta app no puede.</string>
@@ -188,6 +190,7 @@
     <string name="zy_finished_fresh">ZyperOS está en la tarjeta</string>
     <string name="zy_finished_update">La tarjeta está actualizada</string>
     <string name="zy_finished_written">La tarjeta está escrita</string>
+    <string name="zy_finished_dark">Pon la tarjeta y pulsa POWER.</string>
     <string name="zy_finished_held">La app conserva el lector de tarjetas, así que el celular deja la tarjeta en paz. Puedes desconectarlo y sacar la tarjeta.</string>
     <string name="zy_finished_fresh_what">Ponla en %1$s y enciéndela. En el primer inicio se crea la partición ZYPEROS para tus juegos, así que tarda un poco más. Después te muestra cómo añadir juegos.</string>
     <string name="zy_finished_update_what">Ponla en %1$s y enciéndela. Los juegos, la música y las partidas guardadas están como estaban.</string>

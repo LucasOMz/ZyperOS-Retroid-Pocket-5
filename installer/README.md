@@ -92,6 +92,12 @@ Add, the extras when nothing can go on that card).
      and PortMaster's file, if chosen, are copied first, while the ZYPEROS
      partition is still mounted (PortMaster's file is downloaded before
      anything is written). Any other card says why it can't be updated.
+   - **Fix a dark screen**, an R36S's card that Update card can take: for
+     an R36S that shows nothing since the update. It is Update card, with
+     `zy_start=plain` and `zy_quick=0` written in `r36s-boot.txt` once each
+     whatever the card had (`install.rs`, `Dark`); the Board step stays as
+     Update card has it, and the end says to put the card in and press
+     POWER. Refused, with nothing written, for any other handheld's image.
    - **Erase and install**, any card, never chosen by itself and in
      warning's color: the card is erased, its games, saves and settings
      too, and ZyperOS goes on. A card has

@@ -94,6 +94,7 @@ interface Actions {
     fun device(id: String) {}
     fun card(key: String) {}
     fun action(a: Action) {}
+    fun dark() {}
     fun board(id: String) {}
     fun panel(id: String) {}
     fun motor() {}
@@ -551,8 +552,13 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     Panel(z) {
         Choice(
             z, stringResource(R.string.zy_update_card), blocked?.let { words(it) } ?: stringResource(R.string.zy_update_what),
-            glyph = Glyphs.UPDATE, on = s.action == Action.UPDATE, enabled = blocked == null,
+            glyph = Glyphs.UPDATE, on = s.action == Action.UPDATE && !s.dark, enabled = blocked == null,
         ) { act.action(Action.UPDATE) }
+        // An R36S's card only: Update card that also writes both start lines
+        if (pages.darkOffered(s, r)) Choice(
+            z, stringResource(R.string.zy_fix_dark), stringResource(R.string.zy_fix_dark_what),
+            glyph = Glyphs.DARK, on = s.action == Action.UPDATE && s.dark,
+        ) { act.dark() }
         Choice(
             z, stringResource(R.string.zy_erase_install), stringResource(R.string.zy_erase_what),
             glyph = Glyphs.ERASE, on = s.action == Action.FRESH, erases = true,
@@ -788,7 +794,8 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             + (plan.keepBoard?.let { " · " + pages.boardLabel(it) } ?: "")
             + (plan.panel?.let { " · " + it.name } ?: "")
             + (if (plan.motor) " · " + stringResource(R.string.zy_review_motor_added) else "")))
-        add(Triple(Step.ACTION, R.string.zy_track_action, stringResource(if (fresh) R.string.zy_erase_install else R.string.zy_update_card)))
+        add(Triple(Step.ACTION, R.string.zy_track_action, stringResource(
+            if (fresh) R.string.zy_erase_install else if (plan.dark) R.string.zy_fix_dark else R.string.zy_update_card)))
         add(Triple(Step.SOURCE, R.string.zy_track_source, zyperos))
         add(Triple(Step.EXTRAS, R.string.zy_track_extras, stringResource(R.string.zy_none_extras)))
         if (pages.applies(s, Step.SYSTEMS)) {
@@ -887,6 +894,7 @@ private fun Bottom(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
                     when {
                         !review -> R.string.zy_next
                         s.action == Action.FRESH -> R.string.zy_erase_install
+                        s.dark && pages.plan(s)?.dark == true -> R.string.zy_fix_dark
                         else -> R.string.zy_update_card
                     }
                 ),
@@ -1052,6 +1060,10 @@ fun finishedOf(f: Finished): FinishedView {
     val plan = f.plan
     val fresh = plan?.action == Action.FRESH
     return when {
+        // Fix a dark screen: one line, the card back in and POWER
+        f.ok && plan?.dark == true -> FinishedView(
+            true, Res(R.string.zy_finished_update), Res(R.string.zy_finished_held), false, Res(R.string.zy_finished_dark),
+        )
         f.ok && plan != null -> {
             val parts = mutableListOf<Words>(
                 Res(if (fresh) R.string.zy_finished_fresh_what else R.string.zy_finished_update_what, plan.deviceName)
