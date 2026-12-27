@@ -30,7 +30,7 @@ extern const int         MP4MOVED_N;
 
 /* A path from the card ("Music/...") as the go moves it, from the card
  * again, into `out`: for a listener whose store names paths so. 1 moved; 0
- * no pair holds it; -1 it is moved to a place this card's stores cannot
+ * no pair holds it, or a shield holds it where it is (nothing to write); -1 it is moved to a place this card's stores cannot
  * name (another card, a path too long). */
 int mp4moved_rel(const char *card, const pm_pair *p, int n, const char *rel, char *out, size_t size);
 

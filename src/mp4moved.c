@@ -43,6 +43,9 @@ int mp4moved_rel(const char *card, const pm_pair *p, int n, const char *rel, cha
 		}
 		return 0;
 	}
+	/* Held where it is by a shield: nothing to change, and no store is
+	 * written for it */
+	if (!strcmp(now, was)) return 0;
 	if (strncmp(now, card, cl) || now[cl] != '/') return -1;
 	w = snprintf(out, size, "%s", now + cl + 1);
 	return w > 0 && (size_t)w < size ? 1 : -1;
