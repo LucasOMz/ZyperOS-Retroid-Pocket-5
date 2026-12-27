@@ -1474,20 +1474,6 @@ vi = Ảnh chưa được lưu. Kiểm tra Wi-Fi và thẻ rồi thử lại.
 ko = 사진을 저장하지 못했어요. Wi-Fi와 카드를 확인하고 다시 시도하세요.
 ru = Картинка не сохранена. Проверьте Wi-Fi и карту и попробуйте снова.
 
-[immich.video]
-note = The pop-up for A on a video of the server's: this handheld does not play those for now. "Here" is this handheld. Short.
-en = Immich videos do not play here yet
-zh-Hans = 这里暂时无法播放 Immich 视频
-es = Aquí aún no se ven los vídeos de Immich
-pt-BR = Vídeos do Immich ainda não tocam aqui
-fr = Les vidéos Immich ne se lisent pas encore ici
-de = Immich-Videos laufen hier noch nicht
-ja = Immich の動画はまだここで再生できません
-it = I video di Immich qui non si vedono ancora
-vi = Chưa phát được video Immich trên máy này
-ko = Immich 동영상은 아직 재생할 수 없어요
-ru = Видео из Immich здесь пока не воспроизводится
-
 [immich.st_net]
 note = A status at a row's right side: the handheld is on another Private Network than the one the player signed in to Immich on. Short.
 en = Another Private Network

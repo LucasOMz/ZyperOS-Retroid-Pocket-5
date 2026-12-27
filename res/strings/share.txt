@@ -1127,7 +1127,7 @@ ru.one = около %d мин · %s
 ru.other = около %d мин · %s
 
 [share.waiting_for]
-note = Under the heading while the other handheld is out of reach: %s is its name.
+note = Under the heading while the other handheld is out of reach: %s is its name. And in Album over a video of the server's that has no answer: %s is "Immich" then.
 en = Waiting for %s
 zh-Hans = 正在等待 %s
 es = Esperando a %s

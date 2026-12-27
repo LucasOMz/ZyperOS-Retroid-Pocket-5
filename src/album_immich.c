@@ -238,6 +238,10 @@ alb_item *album_imm_item(const album_state *st, int i)
 	snprintf(it->path, sizeof it->path, ALB_IMMICH_PATH "%s", id);
 	it->when = (long)st->im->p[i].when;
 	it->fav = (st->im->p[i].flags & IMM_FAV) != 0;
+	if (st->im->p[i].flags & IMM_VIDEO) {
+		it->kind = ALB_VIDEO;
+		it->ms = st->im->p[i].ms > 0 ? st->im->p[i].ms : 0;
+	}
 	return it;
 }
 

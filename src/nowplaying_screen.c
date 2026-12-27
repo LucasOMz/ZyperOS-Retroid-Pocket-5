@@ -1115,7 +1115,7 @@ static void np_format_name(const char *ff, char *out, size_t n)
  * Too big (MPF_TOO_BIG) it comes and goes with the controls at `al`; with no
  * picture at all (MPF_NO_PICTURE) it stands whole in the black, so the screen
  * is never only black. */
-static void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now *mn, Uint8 al)
+void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now *mn, Uint8 al)
 {
 	char ff[16], name[24], head[96];
 	unsigned milli = 0;

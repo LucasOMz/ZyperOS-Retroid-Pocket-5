@@ -1272,7 +1272,7 @@ bool immich_shot(app *a, const char *k)
 		static const struct { const char *kind; str_id id; bool pop; } S[] = {
 			{ "address", S_IMMICH_ADDRESS_BAD, false }, { "open-net", S_IMMICH_OPEN_NET, false }, { "mesh", S_IMMICH_WHY_MESH, false }, { "mesh-unknown", S_IMMICH_MESH_UNKNOWN, false }, { "mesh-no-net", S_IMMICH_MESH_NO_NET, false }, { "mesh-waits", S_IMMICH_MESH_WAITS, false }, { "mesh-two", S_IMMICH_MESH_TWO, false }, { "not-taken", S_IMMICH_WHY_NOT_TAKEN, false }, { "no-server", S_IMMICH_WHY_SERVER, false },
 			{ "home", S_IMMICH_WHY_HOME, false }, { "key-left", S_IMMICH_KEY_LEFT, false }, { "not-saved", S_IMMICH_NOT_SAVED, false }, { "disconnecting", S_IMMICH_DISCONNECTING, false },
-			{ "disconnected", S_IMMICH_DISCONNECTED, true }, { "saved", S_IMMICH_SAVED, true }, { "video", S_IMMICH_VIDEO, true },
+			{ "disconnected", S_IMMICH_DISCONNECTED, true }, { "saved", S_IMMICH_SAVED, true },
 		};
 
 		for (size_t i = 0; i < sizeof S / sizeof *S; i++) {

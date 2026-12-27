@@ -79,6 +79,10 @@ bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_f
  * 1 shown) and the picture `grow` of the way to the whole screen (with the
  * header gone); when it next wants a frame by itself (0 while the title
  * slides). Whether the picture playing grows at all: a 16:9 one does not. */
+/* What MP4 says of a video this handheld cannot play well, or has no picture
+ * of, over `band`'s top; nothing with nothing against it. Album says it of
+ * Immich's. */
+void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now *mn, Uint8 al);
 unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow);
 bool np_video_grows(void);
 /* Now Playing, opened from the shelf or a list */

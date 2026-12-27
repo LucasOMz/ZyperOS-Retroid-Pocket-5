@@ -1314,7 +1314,7 @@ static void draw_cells(album_state *st, int top)
 			const alb_item *it = album_at(st, i);
 			ui_glyph cloud = album_backup_mark(it);
 
-			if (it->kind == ALB_VIDEO && !it->lost) draw_length(r, it, &q, c->w < SMALL_TILE);
+			if (it->kind == ALB_VIDEO && !it->lost && !st->list_imm) draw_length(r, it, &q, c->w < SMALL_TILE);
 			if (cloud != UI_GLYPH_COUNT) album_backup_mark_draw(r, &q, cloud);
 			if (st->list_imm && album_imm_ms(st, i)) album_imm_video_mark(r, &q, album_imm_ms(st, i));
 			/* On the smallest tiles the days are the line's to say, under the grid */
