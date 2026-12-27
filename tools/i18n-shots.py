@@ -889,6 +889,10 @@ CONFIRM_QUESTIONS = (
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
+# Why a port closed (src/portclosed.h), over the Ports shelf it came back to
+for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
+           "old-port", "bad-library", "bad-runtime", "program", "crash"):
+    EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
 # (Syncthing starting, looking, the list, the code, waiting, paired, not),
@@ -2538,6 +2542,11 @@ EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-but
 # Settings left waiting five seconds: another button, for a unit with no MENU
 # key, and the lesson after it on one
 EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+# On a unit whose device tree says it has none (src/menubutton.h's
+# MB_NO_KEY_TREE, in the shot's ZYPEROS_FLAG_DIR), the stick's press is MENU,
+# and SELECT held is said under that line from the start
+TREE_NO_MENU_KEY = {"tour-menu-known"}
+EXTRA["tour-menu-known"] = ("demo", "PS1", ["--tour", "menu", "2000"])
 # ...and its line once that button landed it: the stick's press where the
 # handheld has one, and SELECT held
 EXTRA["tour-menu-now"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "stick"])
@@ -3086,7 +3095,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (tree / _f).parent.mkdir(parents=True, exist_ok=True)
                     (tree / _f).write_text(_text)
                 env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
-            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM:
+            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM or name in TREE_NO_MENU_KEY:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
                 if name in BOOT_MARKS:
@@ -3095,6 +3104,8 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (flags / "cmdline").write_text(CMDLINES[name])
                 if name in NO_ROOM:
                     (flags / "zyperos-no-room").write_text(NO_ROOM[name])
+                if name in TREE_NO_MENU_KEY:
+                    (flags / "zyperos,no-menu-key").touch()
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
@@ -3358,6 +3369,8 @@ def main():
     i18n-shots on a Mac), and the same launcher and inputs again print it
     and pass at once (make check run again after a change to a document,
     a check or the device's system). ZYPEROS_SHOTS_CACHE=0 shoots anyway.
+    A merge train's gate sets that (tools/merge-train.py), and a release's
+    gate (CHECK_RELEASE_GATE) takes and keeps none by itself.
     Kept only for a run that shoots and writes nothing (no --keep,
     --coverage, --write-unshot or --parts)."""
     def stop(signum, frame):
@@ -3373,7 +3386,11 @@ def main():
             binary = Path(argv[i + 1]).resolve()
         elif a.startswith("--binary="):
             binary = Path(a.split("=", 1)[1]).resolve()
-    if not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
+    # A release's gate draws every picture: it takes no kept pass and keeps
+    # none, whoever started it and with whatever else in its environment
+    if os.environ.get("CHECK_RELEASE_GATE"):
+        print("shots: a release's gate: no kept pass is taken or kept, every picture is drawn")
+    elif not writes and os.environ.get("ZYPEROS_SHOTS_CACHE", "1") != "0" and binary.is_file():
         key = verdict_key(binary, argv)
         if key:
             kept = cache_dir() / (key + ".txt")
