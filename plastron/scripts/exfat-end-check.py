@@ -15,7 +15,10 @@ Each image's build runs the cases on the programs it made
 The cases are exFAT card files made here: a new file's entries with the first of
 them missing, in the same 4 KB, over its end, and in the folder's next cluster;
 and a whole file behind the mark, which stays. `fsck.exfat -p` repairs each, its
-second run finds nothing, and a sound card is not written at all."""
+second run finds nothing, and a sound card is not written at all. Two names on one
+place, the second of them behind the mark: the name the check reads first keeps the
+bytes and the other is empty, and folders are read from the top down (the makers'
+own rule, in 1.3.0 and later too)."""
 import os
 import struct
 import subprocess
@@ -166,11 +169,44 @@ def case(what, size, first=None, missing=1, whole=False, **folder):
         ck(r.returncode == 0 and "clean" in r.stdout, "%s: its second run ended with %d" % (what, r.returncode))
 
 
+def two_names(what, below):
+    """A name behind the mark on the place of a file that has one: in the same folder, or (below) the file's own is in a folder under it"""
+    with tempfile.TemporaryDirectory() as tmp:
+        card = Card(os.path.join(tmp, "card.img"), 4096)
+        real = card.file("Real.srm", NEWER)
+        place = struct.unpack_from("<I", real, 32 + 20)[0]
+        under = [card.take()]
+        if below:
+            struct.pack_into("<I", card.b, card.fat + 4 * under[0], 0xffffffff)
+            card.put(card.at, 3, card.entries("Under", under[0], card.size, folder=True))
+            card.put(under, 0, real)
+        else:
+            card.put(card.at, 3, real)
+        card.put(card.at, 8, card.entries("Second.srm", place, len(NEWER)))
+        if not below:                   # a place nothing names is a fault of its own
+            o, bit = card.bit(under[0])
+            card.b[o] &= ~bit & 0xff
+        Path(card.path).write_bytes(card.b)
+        r = run(FSCK, "-p", card.path)
+        left, files = card.look()
+        files.pop("Under", None)
+        if below:
+            card.at = under
+            files.update(card.look()[1])
+        first, other = ("Second.srm", "Real.srm") if below else ("Real.srm", "Second.srm")
+        ck(r.returncode == 1 and left is None, "%s: status %d, used behind the end mark: %s" % (what, r.returncode, left))
+        ck(files == {"Moss Knight.srm": SAVE, first: NEWER, other: b""},
+           "%s: the files are %s" % (what, {n: len(d) for n, d in files.items()}))
+        r = run(FSCK, "-p", card.path)
+        ck(r.returncode == 0 and "clean" in r.stdout, "%s: its second run ended with %d" % (what, r.returncode))
+
+
 def tree():
     """Every image that has fsck.exfat takes the patches, and its build runs this"""
     base = ROOT / "plastron/buildroot"
-    ck(any("check_unused_dentry" in p.read_text() for p in (base / "board/zyperos/patches/exfatprogs").glob("*.patch")),
-       "exfatprogs' patch is gone")
+    patches = "".join(p.read_text() for p in sorted((base / "board/zyperos/patches/exfatprogs").glob("*.patch")))
+    for commit in ("8dc4bafc757f", "9d67b8551766", "dc4e13c212"):
+        ck("exfatprogs/commit/" + commit in patches, "exfatprogs' patch %s is gone" % commit)
     ck("exfat-end-check.py" in (base / "board/zyperos/ports-post-build.sh").read_text(), "the images' build does not run this")
     shared = (base / "board/zyperos/zyperos.config").read_text()
     n = 0
@@ -211,6 +247,8 @@ def main():
         case("in the next cluster, apart", 4096, 127, clusters=2, gap=3)
         case("a whole file", 4096, 6, 0, whole=True)
         case("a whole file, 128 KB clusters", 131072, 6, 0, whole=True)
+        two_names("two names on one place, one folder", False)
+        two_names("two names on one place, one in a folder below", True)
         said = "fsck.exfat finds what lies behind a folder's end mark, and keeps the whole files"
     if fails:
         sys.exit("exfat-end-check: %d failed" % fails)
