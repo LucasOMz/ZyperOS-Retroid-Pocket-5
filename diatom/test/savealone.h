@@ -8,10 +8,12 @@
 
 /* None of it for a battery save but the log */
 static int errors;              /* said in the log */
+static char warned[1400];       /* the last warning in it */
 static int timed;               /* its lines on how long a save took... */
 static char last_timed[512];    /* ...and the last of them */
 void diatom_port_log(diatom_log_level l, const char *m)
 {
+	if (l == DIATOM_LOG_WARN) snprintf(warned, sizeof warned, "%s", m);
 	if (strstr(m, " bytes written in ") || strstr(m, " bytes in ")) {
 		snprintf(last_timed, sizeof last_timed, "%s", m);
 		__atomic_add_fetch(&timed, 1, __ATOMIC_SEQ_CST);
@@ -38,7 +40,7 @@ static void check(bool ok, const char *fmt, ...)
 }
 
 /* The core: `ram_n` bytes of save RAM at load, `ram_then` once it runs */
-#define RAM_MAX 0x12000
+#define RAM_MAX 0x20000    /* a PlayStation card */
 static uint8_t ram[RAM_MAX];
 static size_t ram_n, ram_then;
 static bool running;

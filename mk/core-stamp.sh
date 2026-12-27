@@ -65,6 +65,13 @@ yabasanshiro yabasanshiro- build-yabasanshiro.sh'
 # cothread.
 SHARED='libco- scummvm mupen64plus_next parallel_n64'
 
+# What Diatom counts on: its file, a word in it, and the patch the core must
+# have for it. Diatom starts a PlayStation game whose file is no memory card
+# with the card in the core's memory, so the core must format that card for
+# each game. A core without the patch is stale by its stamp; this is for a
+# tree that has Diatom's part and not the patch.
+NEEDS='diatom/src/save.c no_card( pcsx_rearmed-memcard-fresh.patch'
+
 die() { echo "core-stamp: $*" >&2; exit 1; }
 
 sha() {
@@ -163,6 +170,14 @@ check)
 		echo "core-stamp: mk/patches/$b belongs to no core in mk/core-stamp.sh's CORES" >&2
 		bad=1
 	done
+	while read -r file word patch; do
+		[ -f "$ROOT/$file" ] && grep -qF "$word" "$ROOT/$file" || continue
+		[ -f "$PATCHES/$patch" ] && continue
+		echo "core-stamp: $file needs mk/patches/$patch in its core, and it is not here" >&2
+		bad=1
+	done <<-EOF
+	$NEEDS
+	EOF
 	for name in $(echo "$CORES" | awk '{ print $1 }'); do
 		build=mk/$(field "$name" 3)
 		for so in $(copies "$name" "$vendor"); do

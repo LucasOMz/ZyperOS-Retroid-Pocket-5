@@ -878,12 +878,68 @@ static void writer_start(bool memory)
 	tell();
 }
 
+/* A multiple of 16 with the high half that this kernel's addresses have:
+ * 0xaaaa, 0xaaab or 0xffff with 48 bits of address, 0x55 or 0x7f with 39
+ * (TrimUI's own kernels) */
+static bool is_address(const uint8_t *b)
+{
+	uint32_t low = b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
+	uint32_t high = b[4] | b[5] << 8 | b[6] << 16 | (uint32_t)b[7] << 24;
+
+	return low && !(low & 15) &&
+	       (high == 0xaaaa || high == 0xaaab || high == 0xffff || high == 0x55 || high == 0x7f);
+}
+
+/* A file that is no PlayStation card: as long as one, with two such numbers
+ * (is_address) where a card has its "MC", and no block of it in use. After its
+ * first 128 bytes a card has fifteen entries of 128, one for each block of
+ * 8 KB, and an entry's first byte is 0x5x with a save in the block:
+ * PCSX-ReARMed's own BIOS finds a save by that alone (buopen,
+ * libpcsxcore/psxbios.c). So there is no save in such a file, and a game that
+ * formats no card could never make one.
+ *
+ * All of it together, and only for that core. A card with one block in use is
+ * read in, as a game's save can be on it. A free one is not asked for: a stray
+ * byte can look like it, and there is no save in a free block. Any other
+ * core's file is read in, whatever it begins with: a save can stand behind it.
+ *
+ * One of nothing but zeros is no card either: every byte of it is looked at,
+ * and one that is not zero has it read in.
+ *
+ * Which of the two it is, for the log; NULL for any other file. */
+#define PS_CARD  0x20000
+#define PS_ENTRY 0x80
+static const char *no_card(diatom_core *c, FILE *f)
+{
+	struct retro_system_info si;
+	uint8_t b[16 * PS_ENTRY];
+	bool none, zeros = true;
+	size_t n, all = 0;
+	int i;
+
+	if (g_sram_size != PS_CARD || !c->get_system_info) return NULL;
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	if (!si.library_name || strcmp(si.library_name, "PCSX-ReARMed")) return NULL;
+	none = fread(b, 1, sizeof b, f) == sizeof b && is_address(b) && is_address(b + 8) &&
+	       fseek(f, 0, SEEK_END) == 0 && ftell(f) == PS_CARD;
+	for (i = 1; none && i < 16; i++)
+		none = (b[i * PS_ENTRY] & 0xf0) != 0x50;
+	rewind(f);
+	while (!none && zeros && (n = fread(b, 1, sizeof b, f)) > 0) {
+		all += n;
+		while (n) if (b[--n]) zeros = false;
+	}
+	rewind(f);
+	return none ? "not a card's first bytes" : zeros && all == PS_CARD ? "nothing but zeros" : NULL;
+}
+
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path)
 {
 	FILE *f;
 	char tmp[1088];
 	struct stat st;
-	const char *from;
+	const char *from, *none = NULL;
 	bool whole = true, cut_short = false, memory;
 	int found;
 
@@ -946,6 +1002,17 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 		logf_(DIATOM_LOG_ERROR, "save: open %s: %s", g_sram_path, strerror(errno));
 		g_unread = true;
 	}
+	if (f && (none = no_card(c, f))) {
+		/* The game has the card in its core, as one with no file has. The
+		 * file stays under its name until the game saves, and is moved aside
+		 * whole then (set_aside): nothing changes on the memory card for a
+		 * game that is only looked at, and a resume point still finds the
+		 * file it was made with */
+		logf_(DIATOM_LOG_WARN, "save: %s is no PlayStation card, %s: not read in", from, none);
+		g_unread = true;
+		fclose(f);
+		f = NULL;
+	}
 	if (f) {
 		size_t got = fread(g_sram, 1, g_sram_size, f);
 		long len;
@@ -980,8 +1047,9 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 		logf_(DIATOM_LOG_ERROR, "save: %s is empty", g_sram_path);
 		tell();
 	}
-	/* The player hears why the game is not where it was, too */
-	if (g_unread) tell();
+	/* The player hears why the game is not where it was, too; not of a file
+	 * the memory card gave whole, as what is said is to look at that one */
+	if (g_unread && !none) tell();
 	/* Not to be written over: diatom_save_find. Nor a file whose end there
 	 * is no memory for */
 	if (!whole) tell();

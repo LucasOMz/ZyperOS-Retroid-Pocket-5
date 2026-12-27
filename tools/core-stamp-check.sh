@@ -9,6 +9,7 @@
 # stamps only a core whose sha256 its build script pins, every patch in
 # mk/patches belongs to a core in the table, and a patch several cores are
 # built with (SHARED) is in each of their stamps and makes all of them stale.
+# And where Diatom counts on a patch (NEEDS), a tree without it fails.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -106,6 +107,26 @@ sha=$(shasum -a 256 "$V/cores/flycast2021_libretro.so" 2>/dev/null | cut -d' ' -
 sed -i.bak "s/^SHA=[0-9a-f]\{64\}/SHA=$sha/" "$D/root/mk/build-flycast2021.sh"
 $S adopt flycast2021 -v "$V" > /dev/null 2>&1 && $S check "$V" > /dev/null 2>&1 &&
 	ok "and stamps one it does, which then passes" || bad "adopt of a pinned core"
+
+# What Diatom counts on (NEEDS): its save.c starts a PlayStation game with the
+# card in its core, so the core has to format that card for each game
+F=pcsx_rearmed-memcard-fresh.patch
+mkdir -p "$D/root/diatom/src" && cp diatom/src/save.c "$D/root/diatom/src/"
+grep -q 'no_card(' diatom/src/save.c && ok "Diatom's save.c has what NEEDS looks for" ||
+	bad "diatom/src/save.c has no no_card( any more: mk/core-stamp.sh's NEEDS looks for nothing"
+$S check "$V" > "$D/out" 2>&1 && ok "a tree with Diatom's part and the core's patch passes" ||
+	bad "Diatom's part with the core's patch fails: $(cat "$D/out")"
+sed -i.bak "/$F/d" "$V/cores/pcsx_rearmed_libretro.stamp"
+$S check "$V" > "$D/out" 2>&1 && bad "a PlayStation core built without its card patch passes" ||
+	{ grep -q "now    patch $F" "$D/out" && ok "a PlayStation core built without its card patch fails" ||
+	  bad "the message on the core without its card patch: $(cat "$D/out")"; }
+rm "$D/root/mk/patches/$F"
+$S check "$V" > "$D/out" 2>&1 && bad "a tree with Diatom's part and without the core's patch passes" ||
+	{ grep -q "diatom/src/save.c needs mk/patches/$F" "$D/out" && ok "a tree with Diatom's part and without the core's patch fails" ||
+	  bad "the message on the tree without the patch: $(cat "$D/out")"; }
+grep -v 'no_card(' diatom/src/save.c > "$D/root/diatom/src/save.c"
+$S check "$V" > "$D/out" 2>&1 && ok "and one with neither passes" || bad "a tree with neither fails: $(cat "$D/out")"
+cp "mk/patches/$F" "$D/root/mk/patches/" && $S write pcsx_rearmed "$V" > /dev/null
 
 # A core not in vendor/ is passed over
 rm "$V/cores/freej2me_plus_libretro.so" "$V/cores/freej2me_plus_libretro.stamp"
