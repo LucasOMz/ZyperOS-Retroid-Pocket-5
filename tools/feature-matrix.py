@@ -942,9 +942,11 @@ def recording(h):
 def added_motor(h):
     """Whether the installer asks on its Board step for a motor its owner
     added (`motor` in the installers' data): on its image's boards that name
-    no handheld of their own (installer/src-tauri/src/r36s.rs, motor_fits)"""
+    no handheld of their own and are no clone's (installer/src-tauri/src/r36s.rs,
+    motor_fits)"""
     boards = json.loads(INSTALLER_DATA.read_text()).get(h.image_id, {})
-    return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ())
+    clone = any(b.get("clone") and b["name"] == h.v("name") for b in boards.get("boards", ()))
+    return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ()) and not clone
 
 
 def rumble(h):
