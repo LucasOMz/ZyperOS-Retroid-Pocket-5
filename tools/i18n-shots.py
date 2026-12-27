@@ -152,6 +152,16 @@ class Strings:
                     ids += [n for n in self.whole.get(piece, []) if n.startswith(COMPOSED)]
         return ids
 
+    def own(self, text):
+        """Whether a text is all our words: a string as it is, or a format
+        with nothing in it but our own strings and numbers. One with a game's
+        or a song's name in it is not, and may be as long as its name"""
+        if text in self.whole:
+            return True
+        return any(literal and any(c.isalpha() for c in text) and
+                   all(g is None or g in self.whole or not any(c.isalpha() for c in g) for g in m.groups())
+                   for pattern, _, literal in self.formats for m in [pattern.match(text)] if m)
+
     def small_first(self, text):
         """The IDs whose words begin `text` with a small letter: a row's value
         begins with a capital in every language that has them
@@ -3784,7 +3794,15 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             taken.append(name)
             for line in r.stdout.splitlines():
                 if line.startswith(("i18n: cut data: ", "i18n: slides data: ", "i18n: tight data: ")):
-                    data.setdefault(name, []).append(line[6:])
+                    # A string copied into a buffer before it was drawn is said
+                    # as data, and English has nothing to be read against:
+                    # What's New's words for the Dreamcast were cut in it, and
+                    # every run passed (2026-12-27)
+                    how, text = line[6:].split(" data: ", 1)
+                    if how == "cut" and strings_of(code).own(text):
+                        notes.append("%s/%s: cut: %s" % (code, name, text))
+                    else:
+                        data.setdefault(name, []).append(line[6:])
                 elif line.startswith("fit: drawn: "):
                     drawn.add(unescape(line[12:]))
                 elif line.startswith("fit: value: "):
