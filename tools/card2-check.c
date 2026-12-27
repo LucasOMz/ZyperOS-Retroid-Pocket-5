@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 
 static int fails, checks;
@@ -75,6 +76,32 @@ static int g_stops;
 static void stop_a(void) { g_stops += 1; }
 static void stop_b(void) { g_stops += 10; }
 
+/* A folder of a filesystem mounted read-only on this computer, its own mode
+ * open to this check so that only the mount can refuse it: / on a Mac, one of
+ * the kernel's own mounts on Linux; NULL for none */
+static const char *read_only_here(void)
+{
+	static char at[256];
+	struct statvfs v;
+	char dev[256];
+	FILE *f;
+
+	if (statvfs("/", &v) == 0 && (v.f_flag & ST_RDONLY)) return "/";
+	if (!(f = fopen("/proc/self/mounts", "r"))) return NULL;
+	while (fscanf(f, "%255s %255s %*[^\n]", dev, at) == 2) {
+		struct stat st;
+
+		if (stat(at, &st) == 0 && S_ISDIR(st.st_mode) &&
+		    (st.st_mode & (st.st_uid == geteuid() ? S_IWUSR : S_IWOTH)) &&
+		    statvfs(at, &v) == 0 && (v.f_flag & ST_RDONLY)) {
+			fclose(f);
+			return at;
+		}
+	}
+	fclose(f);
+	return NULL;
+}
+
 int main(void)
 {
 	static const cs_ops ops = { .find = f_find, .check_start = f_start, .repair_start = f_start, .check_stop = f_stop,
@@ -104,6 +131,16 @@ int main(void)
 	setenv("ZYPEROS_CARD2", top, 1);
 	ck(!strcmp(card2_state_path(), p) && !strcmp(card2_ctl_path(), q) && !strcmp(card2_mount_path(), top),
 	   "the stand-ins replace them");
+
+	/* a mount the kernel turned read-only, known by asking: a folder that
+	 * is not the asker's to write in is no such card, nor is none at all */
+	ck(!card2_read_only(top), "a card that takes writes is not read-only");
+	snprintf(got, sizeof got, "%s/closed", top);
+	ck(mkdir(got, 0555) == 0 && !card2_read_only(got), "...nor is a folder closed to writes");
+	snprintf(got, sizeof got, "%s/none", top);
+	ck(!card2_read_only(got), "...nor one that is not there");
+	if (read_only_here()) ck(card2_read_only(read_only_here()), "a filesystem mounted read-only is");
+	else printf("card2: no read-only filesystem on this computer, so that one is not looked at\n");
 
 	/* no file yet: nothing to read, and a watch that sees it come */
 	ck(!card2_read(p, &st) && st.state == CARD2_NONE, "no state file: CARD2_NONE");
