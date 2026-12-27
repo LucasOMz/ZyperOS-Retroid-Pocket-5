@@ -46,9 +46,10 @@
 #                               Discord's #releases: a kit's testers get it
 #                               in its own thread.
 #
-#   tools/release.sh --rc [--publish | --publish-built]
+#   tools/release.sh --rc [IDS] [--publish | --publish-built]
 #                               a release candidate: every device in
-#                               config/devices, at a version like
+#                               config/devices, or of those only IDS
+#                               ("brick smartpro"), at a version like
 #                               1.1.1-rc.8, from a commit whose only change
 #                               from main is the version and its notes, as a
 #                               kit's. A GitHub pre-release, so the latest
@@ -56,7 +57,9 @@
 #                               Update's packs and signed lists as a release
 #                               has them: System Update's Test channel offers
 #                               it (docs/updates.md, "Channels"), and a
-#                               candidate without them is passed by. No
+#                               candidate without them is passed by: a
+#                               device that IDS leaves out stays with the
+#                               newest one that has its files. No
 #                               Tested on lines (the candidate is what is
 #                               tested), no QEMU image (fetch reads the
 #                               latest), nothing to #releases (its testers
@@ -140,28 +143,43 @@ PUBLISH=0
 BUILT=0
 KIT=
 RC=0
+# A release candidate's devices, when it is not for all of config/devices
+RC_IDS=
 QEMU=1
-usage() { echo "usage: tools/release.sh [--kit IDS | --rc] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
+usage() { echo "usage: tools/release.sh [--kit IDS | --rc [IDS]] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
 	case $1 in
 	--publish) PUBLISH=1 ;;
 	--publish-built) PUBLISH=1; BUILT=1 ;;
 	--no-qemu) QEMU=0 ;;
 	--kit) [ $# -ge 2 ] && [ -n "$2" ] || usage; KIT=$2; shift ;;
-	--rc) RC=1 ;;
+	--rc)
+		RC=1
+		case ${2---} in
+		--*) ;;
+		*[a-z0-9]*) RC_IDS=$2; shift ;;
+		*) usage ;;
+		esac
+		;;
 	*) usage ;;
 	esac
 	shift
 done
 [ -z "$KIT" ] || [ $RC = 0 ] || usage
-if [ -n "$KIT" ]; then
-	# The kit's devices, checked as config/devices is: each one id, once
-	KIT_LIST=$(mktemp)
-	echo "$KIT" | tr ' ' '\n' > "$KIT_LIST"
-	DEVICES=$(sh tools/release-devices.sh list "$KIT_LIST") || { rm -f "$KIT_LIST"; exit 1; }
-	rm -f "$KIT_LIST"
+if [ -n "$KIT$RC_IDS" ]; then
+	# The devices asked for, checked as config/devices is: each one id, once
+	RELEASED=$DEVICES
+	IDS_LIST=$(mktemp)
+	echo "$KIT$RC_IDS" | tr ' ' '\n' > "$IDS_LIST"
+	DEVICES=$(sh tools/release-devices.sh list "$IDS_LIST") || { rm -f "$IDS_LIST"; exit 1; }
+	rm -f "$IDS_LIST"
 	DEVICES=$(echo $DEVICES)
 	for d in $DEVICES; do
+		# A kit goes before a device joins config/devices, a candidate never
+		[ -n "$KIT" ] || case " $RELEASED " in
+		*" $d "*) ;;
+		*) echo "release.sh: a release candidate is for devices in config/devices, which has no $d" >&2; exit 1 ;;
+		esac
 		[ -f "src/device/${d}_profile.c" ] || { echo "release.sh: no device $d (src/device/${d}_profile.c)" >&2; exit 1; }
 	done
 	RELEASE_FILES=
@@ -429,12 +447,25 @@ release_assets() {
 		stop "upload/SHA256SUMS does not name exactly the files the release gets"
 }
 
+# A device's system pack is its image's own system: its kernel and boot files
+# are the image's, its root is too, and fits a card's slot (tools/
+# system-pack.py). System Update gives it to every card in use, and only the
+# image is what was tried
+system_pack() { # system_pack DEVICE LIST: in $OUT
+	python3 "$ROOT/tools/system-pack.py" "$1" "$VERSION" "$(image $1)" "ZyperOS-$TAG-$1-system.zpk" "$2" ||
+		stop "$1's system pack is not its image's system (tools/system-pack.py): nothing is published"
+}
+
 # The draft and the tag, from the files in $OUT
 publish() {
 	say "Publishing $TAG"
 	# A draft first, with the image on it: the tag's workflow adds the installer
 	# to this release and publishes it, and refuses a tag with no draft waiting
 	[ $UPDATES = 0 ] || [ -n "$UPDATE_FILES" ] || stop "the update list is not signed"
+	# The last look at the packs, whichever form built them
+	if [ $UPDATES = 1 ]; then
+		for d in $DEVICES; do system_pack $d "ZyperOS-$d-system.txt"; done
+	fi
 	release_assets
 	# A kit's commit, or a branch of the built commit with its Tested on lines,
 	# is on no branch GitHub has: the draft names main, and the tag, pushed
@@ -444,7 +475,7 @@ publish() {
 	# The page's notes: which file to download first (tools/release-labels.py,
 	# from ZyperOS Installer's table), then the release's own
 	PAGE_NOTES=$(mktemp)
-	{ python3 "$ROOT/tools/release-labels.py" "$VERSION" --which-file && echo && cat "$ROOT/$NOTES"; } > "$PAGE_NOTES" ||
+	{ python3 "$ROOT/tools/release-labels.py" "$VERSION" --which-file $DEVICES && echo && cat "$ROOT/$NOTES"; } > "$PAGE_NOTES" ||
 		stop "the release page's notes could not be written"
 	gh release create "$TAG" --repo $REPO --draft $PRERELEASE --target "$TARGET" --title "ZyperOS $VERSION" \
 		--notes-file "$PAGE_NOTES" $ASSETS
@@ -846,6 +877,8 @@ for d in $DEVICES; do
 	if [ $UPDATES = 1 ]; then
 		set -- $(update_files $d)
 		sign_list "$1" "$2"
+		# Before its list is signed: an unsigned one no handheld takes
+		system_pack $d "$4.unsigned"
 		sign_list "$3" "$4"
 	fi
 done
@@ -870,7 +903,7 @@ ls -l
 
 if [ $PUBLISH = 0 ]; then
 	echo
-	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')--publish does that."
+	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')${RC_IDS:+\"$RC_IDS\" }--publish does that."
 	[ $QEMU = 0 ] || echo "QEMU's image as fetch takes it: ZYPEROS_QEMU_RELEASE_URL=file://$OUT tools/qemu-run.sh fetch"
 	DONE=1
 	exit 0
