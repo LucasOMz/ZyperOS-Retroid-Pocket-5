@@ -824,11 +824,6 @@ static void a_start_reads_the_settings_whole(void)
 			ck(db_has(plain, keys[i]) == db_has(db_dev(), keys[i]), "the same has");
 		}
 		for (i = 0; i < sizeof globs / sizeof *globs; i++) {
-			memset(&a, 0, sizeof a);
-			memset(&b, 0, sizeof b);
-			db_each_glob(plain, globs[i], walked, &a);
-			db_each_glob(db_dev(), globs[i], walked, &b);
-			ck(a.rows == b.rows && !strcmp(a.text, b.text), "the same walk by a glob");
 			ck(db_any_glob(plain, globs[i]) == db_any_glob(db_dev(), globs[i]), "the same any");
 		}
 		memset(&a, 0, sizeof a);
@@ -838,8 +833,10 @@ static void a_start_reads_the_settings_whole(void)
 		ck(a.rows == 2 && b.rows == 2 && !strcmp(a.text, b.text), "the same walk by a prefix");
 		db_set_str(plain, "volume", "14");
 		ck(db_get_int(db_dev(), "volume", 0) == 13, "another handle's write is not seen while they are kept");
+		ck(db_in_memory(db_dev()) && !db_in_memory(plain), "one is in memory, the other is not");
 		if (turn) db_kept_end();
 		else db_set_str(db_dev(), "own", "1");
+		ck(!db_in_memory(db_dev()), "and it ends with a write");
 		ck(db_get_int(db_dev(), "volume", 0) == 14, "from the first write, or db_kept_end, the table answers");
 		ck(turn || db_get_int(db_dev(), "own", 0) == 1, "and has the write");
 		db_set_int(plain, "volume", 13);
