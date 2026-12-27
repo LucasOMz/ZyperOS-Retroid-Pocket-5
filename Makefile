@@ -6,8 +6,8 @@
 # docs/building.md says how to work on a device.
 
 .PHONY: all clean native desk desk-brick desk-r36s desk-g350 handhelds px2-payload vendor boot system-art check yuvtarget \
-        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices building-doc \
-        installer-data preflight check-handhelds diatom-copies
+        landbench design sounds strings cjk-font tour-previews check-prep release check-site-devices check-devices-table building-doc \
+        installer-data preflight check-handhelds diatom-copies feature-matrix
 
 all: check
 
@@ -203,6 +203,13 @@ check-blog:
 # every pick followed. Needs Google Chrome; --shots DIR keeps the heroes.
 check-site-devices:
 	@python3 tools/check-site-devices.py
+
+# The Devices page's table under a pointer, the keyboard and a finger, in
+# headless Chrome with real input: a cell marks its own row and its own
+# handheld's name, the label stays in the table and off the cell's row, no row
+# moves, and the handhelds' names stay on screen. Needs Google Chrome.
+check-devices-table:
+	@python3 tools/check-devices-table.py
 
 # The release notes as tools/release.sh posts them in the Discord's #releases:
 # within Discord's limits, with What's new and the release's link
@@ -797,12 +804,12 @@ build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h sr
                             src/gamern.c src/gamern.h src/esmedia.c src/snaps.c \
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
                             src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
-                            src/atomic.c $(I18N_SRC) FORCE
+                            src/atomic.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
-	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
 # passes, and a core built before a patch changed, a core changed after its
@@ -982,14 +989,14 @@ build-native/pkkeys-check: tools/pkkeys-check.c tools/pkkeys.c tools/pkkeys.h sr
                            src/boost.h src/osdbar.h src/design.h src/eqdsp.h \
                            tools/pkhot.c tools/pkhot.h diatom/src/chord.c diatom/src/chord.h \
                            tools/pkkbd.c tools/pkkbd.h tools/pkshot.c tools/pkshot.h src/p8draw.c src/p8draw.h \
-                           tools/pkvpad.c tools/pkvpad.h \
+                           tools/pkvpad.c tools/pkvpad.h tools/pkcopy.c tools/pkcopy.h src/portpad.h \
                            src/dmodefit.c src/dmodefit.h src/rumble.c src/rumble.h \
                            tools/pkfeel.c tools/pkfeel.h src/uisound.c src/uisound.h \
                            src/db.c src/db.h src/atomic.c src/menubutton.c src/menubutton.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -Idiatom/src -Idiatom/include \
 	      -o $@ tools/pkkeys-check.c tools/pkkeys.c tools/pkhot.c diatom/src/chord.c tools/pkkbd.c \
-	      tools/pkshot.c tools/pkvpad.c src/p8draw.c src/dmodefit.c src/audioout.c src/rumble.c src/db.c \
+	      tools/pkshot.c tools/pkvpad.c tools/pkcopy.c src/p8draw.c src/dmodefit.c src/audioout.c src/rumble.c src/db.c \
 	      tools/pkfeel.c src/uisound.c src/atomic.c src/menukeys.c src/menubutton.c src/hotkeys.c $(I18N_SRC) -lsqlite3 -lz -lm
 
 # Which theme is on: MENU > Appearance's three settings, Auto's seven to seven
@@ -1230,6 +1237,7 @@ check-wifi-watch:
 # line about the battery at the start copied into the start's log
 check-launch-start:
 	@sh tools/launch-start-check.sh
+	@sh tools/launch-diatom-check.sh
 
 # launch.sh's sweep of a computer's files (card_sweep): only on a card with no
 # mark, or a computer's folder at its top, and never in .userdata or .cheevos
@@ -2476,9 +2484,14 @@ check-strings:
 # and lists what the pseudo-locale's longer words do not fit. A row the Brick
 # has not (Strength, with no GPU shaders) is said, not failed.
 # CHECK_SHARD=I/N (CI's parts, tools/check-run.py) shoots the I-th of N
-# parts of the screens
+# parts of the screens; so does SHOTS_PART=I/N, which leaves the other
+# checks whole (a merge train's halves, tools/merge-train.py).
+# SHOTS_ENGLISH=1 shoots every screen in English alone, a tenth of it: what
+# does not fit in English, and the strings no shot draws
+SHOTS_PART ?=
+SHOTS_ENGLISH ?=
 check-i18n-shots:
-	@python3 tools/i18n-shots.py $(if $(CHECK_SHARD),--part $(CHECK_SHARD))
+	@python3 tools/i18n-shots.py $(if $(SHOTS_ENGLISH),--english,$(addprefix --part ,$(or $(CHECK_SHARD),$(SHOTS_PART))))
 
 # Border's two lists, a system's menu's and a game's, on every handheld
 # (config/handhelds, i18n-shots' DEVICES) and in both themes: each held by
@@ -2739,7 +2752,7 @@ PYART ?= $(firstword $(PY_PIL91))
 system-art:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -c 'import PIL; assert tuple(map(int, PIL.__version__.split(".")[:2])) >= (9,1), "Pillow 9.1+ is required"' && \
-	"$$py" -B design/tools/systemart.py
+	"$$py" -B design/tools/systemart-pixel.py && "$$py" -B design/tools/systemart.py
 
 # design/export/ (the web's pictures at 1x, 2x and 3x, the Android app's lockup
 # at each density) against what design/tools/export.py draws now
@@ -2750,7 +2763,8 @@ check-design-export:
 check-systemart:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -c 'import PIL; assert tuple(map(int, PIL.__version__.split(".")[:2])) >= (9,1), "Pillow 9.1+ is required"' && \
-	"$$py" -B tools/systemart-check.py && "$$py" -B design/tools/systemart.py --check && \
+	"$$py" -B tools/systemart-check.py && "$$py" -B design/tools/systemart-pixel.py --check && \
+	"$$py" -B design/tools/systemart.py --check && \
 	"$$py" -B tools/systemart-original-check.py && "$$py" -B tools/systemart-symbol-pixels-check.py
 
 # What MENU > Controls says: every button on exactly one page, and rows short
@@ -3111,7 +3125,7 @@ check-device-compile:
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
 			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
 			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
-			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
+			tools/pkshutter.c src/pcm_out.c tools/pkcopy.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
 			tools/pklayer.c tools/pklayer_sunxi.c src/profile.c; \
 	done; \
 	echo "  launcher: every src/*.c and src/ds/*.c as a device builds them (mk/cross.mk, no ZYPEROS_DESK),"; \
@@ -3180,7 +3194,7 @@ build-native/devtools-check: tools/devtools-check.c src/devtools.c src/devtools.
 
 # Developer Tools' list and pages drawn as each handheld draws them, in both
 # themes (tools/devtools-shot-check.py): nothing cut, the test's frame its
-# own, and MENU > About's row there with Developer Mode on and gone with it
+# own, and MENU > System's Developer Tools row there with Developer Mode on and gone with it
 # off. --keep DIR keeps the frames.
 check-devtools-shots:
 	@if pkg-config --exists sdl2 SDL2_ttf SDL2_image; then \
@@ -3191,9 +3205,15 @@ check-devtools-shots:
 # The launcher's command channel (src/ctl.h), the one px2-open talks to: the
 # command lines, a game's path to its system and its shelf, everything not a
 # game under Roms turned away, and the socket in a folder in /tmp, never
-# refused to a client that connects the moment it is there.
-check-ctl: build-native/ctl-check
-	@./build-native/ctl-check
+# refused to a client that connects the moment it is there. And px2-open
+# itself, which gives up on a launcher that takes no connection.
+check-ctl: build-native/ctl-check build-native/px2-open
+	@./build-native/ctl-check build-native/px2-open
+
+build-native/px2-open: tools/px2-open.c src/ctl.c src/ctl.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/px2-open.c src/ctl.c
 
 build-native/ctl-check: tools/ctl-check.c src/ctl.c src/ctl.h FORCE
 	@mkdir -p build-native
@@ -3262,10 +3282,10 @@ check-resident:
 		echo "check-resident: skipped, no SDL2"; \
 	fi
 
-build-native/resident-check: tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
+build-native/resident-check: tools/resident-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/resident-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/resident-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 # The launcher never stops on the USB controller, and says where it would
 # have (tools/usbhang-check.c): the controller's writes in a child with a
@@ -3300,10 +3320,10 @@ build-native/spawn-check: tools/spawn-check.c src/spawn.c src/spawn.h FORCE
 # The launcher's resident.c, the device stubbed, against a real Diatom: the
 # zone chosen in Date & Time reaches a game's clock (tools/gamezone-check.c).
 # Run by check-diatom, after Diatom's own build.
-build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
+build-native/gamezone-check: tools/gamezone-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/gamestall.h src/platform.h src/device.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
-	      -o $@ tools/gamezone-check.c src/resident.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
+	      -o $@ tools/gamezone-check.c src/resident.c src/diatompid.c src/powerhold.c src/wdog.c src/klog.c src/gamestall.c src/canvas.c $$(sdl2-config --libs) -lpthread
 
 build-native/clock-check: tools/clock-check.c src/clock.c src/clock.h src/menu.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -3338,9 +3358,9 @@ build-native/artscrape-check: tools/artscrape-check.c src/artscrape.c src/artscr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -DZYPEROS_VERSION='"check"' \
 	      -DINDEX_TMP='"$(CURDIR)/build-native/artscrape-check-artindex"' -DDAT_TMP='"$(CURDIR)/build-native/artscrape-check-artdat"' \
-	      -o $@ tools/artscrape-check.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/net.c src/urlenc.c src/library.c src/sheet.c src/db.c $(I18N_SRC) -lsqlite3
+	      -o $@ tools/artscrape-check.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/mediafile.c src/net.c src/urlenc.c src/library.c src/sheet.c src/db.c $(I18N_SRC) -lsqlite3
 
-# Replace fetches over a cover rather than deleting it first. The real scraper
+# No run writes over a cover. The real scraper
 # against a stubbed network, so a hit and a miss are both pinned with no device
 # and no download - see tools/artrun-check.c.
 check-artrun: build-native/artrun-check
@@ -3351,7 +3371,7 @@ build-native/artrun-check: tools/artrun-check.c src/artscrape.c src/artscrape.h 
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -DSS_BUSY_WAIT=0 -DSGDB_BUSY_WAIT=0 -DART_QUIET \
 	      -DINDEX_TMP='"$(CURDIR)/build-native/artrun-check-artindex"' -DDAT_TMP='"$(CURDIR)/build-native/artrun-check-artdat"' \
 	      -DART_RAM='"$(CURDIR)/build-native/artrun-check-ram.png"' \
-	      -o $@ tools/artrun-check.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/urlenc.c src/library.c src/sheet.c src/db.c $(I18N_SRC) -lsqlite3
+	      -o $@ tools/artrun-check.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/mediafile.c src/urlenc.c src/library.c src/sheet.c src/db.c $(I18N_SRC) -lsqlite3
 
 # SteamGridDB on the device (src/sgdb.h): the real client and a whole run
 # against a fake API - the key in a header and never a URL, the match, the
@@ -3367,7 +3387,7 @@ build-native/sgdb-check: tools/sgdb-check.c src/sgdb.c src/sgdb.h src/sgdbrun.c 
 	      -DSGDB_GAP_MS=0 -DSGDB_BUSY_WAIT=0 -DART_QUIET -DSGDB_QUIET \
 	      -DSGDB_TMP='"build-native/sgdb-reply.json"' \
 	      -DINDEX_TMP='"$(CURDIR)/build-native/sgdb-check-artindex"' -DDAT_TMP='"$(CURDIR)/build-native/sgdb-check-artdat"' \
-	      -o $@ tools/sgdb-check.c src/sgdb.c src/sgdbrun.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/rajson.c \
+	      -o $@ tools/sgdb-check.c src/sgdb.c src/sgdbrun.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/mediafile.c src/rajson.c \
 	      src/urlenc.c src/library.c src/sheet.c src/db.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # Which systems get videos and for which games (src/snaps.h): off to start,
@@ -3621,14 +3641,14 @@ build-native/title-check: tools/title-check.c src/db.c src/library.c src/sheet.c
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -DSS_TMP='"build-native/title-reply.json"' -DSS_RAM='"build-native/title-ram-"' \
-	      -o $@ tools/title-check.c src/db.c src/library.c $(CARD2IO_SRC) src/sheet.c src/ssfetch.c src/ssrun.c src/artsrc.c src/rajson.c src/urlenc.c $(I18N_SRC) -lsqlite3
+	      -o $@ tools/title-check.c src/db.c src/library.c $(CARD2IO_SRC) src/sheet.c src/ssfetch.c src/ssrun.c src/artsrc.c src/mediafile.c src/rajson.c src/urlenc.c $(I18N_SRC) -lsqlite3
 
 build-native/title-bulk-check: tools/title-bulk-check.c src/artscrape.c src/db.c src/library.c src/sheet.c src/ssfetch.c src/ssrun.c src/rajson.c src/urlenc.c $(I18N_SRC) src/artsrc.c FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc -DSS_BUSY_WAIT=0 -DSGDB_BUSY_WAIT=0 -DART_QUIET \
 	      -DSS_TMP='"build-native/title-bulk-reply.json"' \
 	      -DINDEX_TMP='"$(CURDIR)/build-native/title-bulk-check-artindex"' -DDAT_TMP='"$(CURDIR)/build-native/title-bulk-check-artdat"' \
-	      -o $@ tools/title-bulk-check.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/db.c src/library.c src/sheet.c src/ssfetch.c src/ssrun.c src/rajson.c src/urlenc.c $(I18N_SRC) -lsqlite3
+	      -o $@ tools/title-bulk-check.c src/artscrape.c $(CARD2IO_SRC) src/artsrc.c src/mediafile.c src/db.c src/library.c src/sheet.c src/ssfetch.c src/ssrun.c src/rajson.c src/urlenc.c $(I18N_SRC) -lsqlite3
 
 build-native/title-refresh-check: tools/title-refresh-check.c tools/title-refresh-hooks.py src/main.c src/scraper_screen.c src/library.c src/sheet.c src/db.c src/stats.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -3907,17 +3927,18 @@ check-gamedel: build-native/gamedel-check
 	@./build-native/gamedel-check
 
 # Rename (src/gamern.h): a game and everything named after it, on a card
-# of small files, what others share copied, the library rows following
+# of small files, what others share copied, the library rows following; and
+# with Sync on, its saves and states left for the other devices too
 check-gamern: build-native/gamern-check
 	@./build-native/gamern-check
 
 build-native/gamern-check: tools/gamern-check.c src/gamern.c src/gamern.h src/gamedel.c src/sheet.c src/gamedel.h \
                            src/esmedia.c src/esmedia.h src/library.c src/db.c src/favorites.c src/stats.c \
-                           src/portinfo.c src/atomic.c src/snaps.c $(I18N_SRC) FORCE
+                           src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/gamern-check.c src/gamern.c $(CARD2IO_SRC) src/gamedel.c src/sheet.c src/esmedia.c src/library.c src/db.c \
-	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/favorites.c src/stats.c src/portinfo.c src/atomic.c src/snaps.c src/syncconfl.c src/syncolder.c src/resumesave.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # A second card's games in the library as one with the system card's
 # (src/card2lib.h, DESIGN.md "A second card"): its tree read as it is, each
@@ -4730,6 +4751,12 @@ check-game-start: native
 .PHONY: check-core-takes
 check-core-takes: native
 	@python3 tools/core-takes-check.py
+
+# A game with a core of its own changes no shelf's core, a shelf coming or
+# going while it ran too (src/launch_screen.c core_lend, core_return)
+.PHONY: check-shelfcore
+check-shelfcore: native
+	@python3 tools/shelfcore-check.py
 
 # The song's name in the top bar slides when too long, and Now Playing's foot
 # is a row of hints (src/home.c, src/main.c)
