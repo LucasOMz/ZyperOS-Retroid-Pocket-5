@@ -220,8 +220,10 @@ line as the slot's power sequence and its interrupt the stock tree's
 host-wake line (docs/devices/r36s.md, "Built-in Wi-Fi: the RK915 clones").
 
 The R36 Ultra's two, the K36's two, the R36 Pro and the EE clones' two have a
-blue light as well, blue:status, beside the clone tree's red one, from their stock
-trees' charge_blue_gpio. The V12's Variant 2 names its red light alone, from
+blue light as well, blue:status, beside the clone tree's red one, from their
+stock trees' charge_blue_gpio; the K36's, the R36 Pro's and the EE clone Panel
+4's, which no unit has shown, as green or blue. The V12's Variant 2 names its
+red light alone, from
 its stock trees' bat_low_gpio.
 
 To make one again (NAME only for an overlay that serves several boards, or
@@ -340,5 +342,10 @@ of it (dtc -@ -I dts -O dtb):
   board-r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on
                GPIO0_A0 (its stock joypad's rumble line), and its battery's
                capacity and curve, 3140 mAh, as its stock tree has them
+  board-r45hv22  the R36H Pro Max on board HL-R45H-V22: the RK817's LDO9 as
+               vcc_cam, 3.3 V, always on, for its Wi-Fi chip, FN on GPIO0_B5,
+               its motor's line GPIO2_C5, its backlight's PWM at 40 us and
+               its CPU's 1.416 GHz step off, each found on a unit of it
+               (docs/devices/r36s.md, "The R36H Pro Max")
 
 plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.
