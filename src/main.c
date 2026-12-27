@@ -4302,7 +4302,7 @@ static void on_quick(int what, const char *path)
 	}
 	/* As for a resume the start itself does not hand over (launch_screen.c) */
 	if (what == PLAT_QUICK_RESUME_REFUSED) {
-		popup_now(T(S_POPUP_LOAD_FAILED), T(S_POPUP_CORESTATE_BODY));
+		popup_now(TOASTART_FLOPPY, TOAST_FAILED, T(S_POPUP_LOAD_FAILED), T(S_POPUP_CORESTATE_BODY));
 		return;
 	}
 	/* An answer to what the hotkeys asked; of the menu's own only a load that
@@ -4317,7 +4317,7 @@ static void on_quick(int what, const char *path)
 			snprintf(slot, sizeof slot, "%s", T(S_GAMEMENU_UNDO));
 		else
 			return;
-		popup_now(T(S_POPUP_LOAD_FAILED), slot);
+		popup_now(TOASTART_FLOPPY, TOAST_FAILED, T(S_POPUP_LOAD_FAILED), slot);
 		return;
 	}
 	if (!g_quick.asked || !path || strcmp(path, g_quick.path)) return;
