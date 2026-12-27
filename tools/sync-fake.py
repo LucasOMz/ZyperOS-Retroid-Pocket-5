@@ -69,6 +69,11 @@ seconds ago}) for the others, Syncthing's zero time (1970) for one never
 seen. A change of the world's "devices" or "left_paused" is a change of its
 config: a ConfigSaved event, as Syncthing sends one.
 
+The world's "unanswered" are beginnings of the paths it gives no answer to
+(the connection closed with nothing said), and its "cut" of the ones it
+answers half of and then keeps waiting, as a Syncthing too busy for its card
+does.
+
 The card's free space is the world's "free_mb" of "total_mb" (720 of 118000,
 a full game card, by default): as Syncthing does, every folder is in error
 ("insufficient space on disk for database") while the free space is under
@@ -109,6 +114,8 @@ WORLD = os.environ.get("ZYPEROS_SYNC_FAKE_WORLD", "")
 SAVE_S = int(os.environ.get("ZYPEROS_SYNC_FAKE_SAVE_MS", "0") or 0) / 1000.0
 REST_S = int(os.environ.get("ZYPEROS_SYNC_FAKE_REST_MS", "0") or 0) / 1000.0
 SCAN_S = int(os.environ.get("ZYPEROS_SYNC_FAKE_SCAN_MS", "0") or 0) / 1000.0
+# longer than src/stapi.h's STAPI_WAIT_MS
+CUT_S = 3.0
 SELF = "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD"
 OTHER = "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
 
@@ -406,6 +413,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.events(q)
         if REST_S:
             time.sleep(REST_S)
+        if any(self.path.startswith(x) for x in world("unanswered") or []):
+            self.close_connection = True
+            return None
+        if any(self.path.startswith(x) for x in world("cut") or []):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"global": {"name": "')
+            time.sleep(CUT_S)
+            self.close_connection = True
+            return None
         if p == "/rest/db/scan" and (SCAN_S or world("scan_ms")):
             time.sleep(float(world("scan_ms") or 0) / 1000.0 or SCAN_S)
         with lock:

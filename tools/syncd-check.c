@@ -55,7 +55,11 @@
  *     the MB free and needed, never Not Synced Yet;
  *   - Sync off: Syncthing told to stop, and gone;
  *   - a Syncthing that ends as it starts: Could Not Start, and not started
- *     again pass after pass.
+ *     again pass after pass;
+ *   - a Syncthing that ended, and another process with its number since
+ *     (kill below stands in for the kernel giving it out): the next game's
+ *     start never stops that process, and Sync off never ends it. The number
+ *     is nobody else's until the engine has seen its Syncthing end.
  *
  *   build-native/syncd-check
  *
@@ -71,6 +75,7 @@
 
 #include <arpa/inet.h>
 #include <dirent.h>
+#include <dlfcn.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
@@ -80,6 +85,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -99,8 +105,10 @@ unsigned plat_now_ms(void)
 	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u) + clock_skip;
 }
 
-/* As src/platform.c's: the environment and these, the program detached */
-long plat_spawn_detached_pid(char *const argv[], const char *const envkv[], const char *workdir)
+/* As src/platform.c's: the environment and these, the program detached, or
+ * this process's own */
+static long start_with(long (*how)(char *const[], char *const[], const char *), char *const argv[],
+                       const char *const envkv[], const char *workdir)
 {
 	char *env[256];
 	int n = 0, k;
@@ -108,7 +116,42 @@ long plat_spawn_detached_pid(char *const argv[], const char *const envkv[], cons
 	for (k = 0; envkv && envkv[k] && n < 200; k++) env[n++] = (char *)envkv[k];
 	for (k = 0; environ[k] && n < 255; k++) env[n++] = environ[k];
 	env[n] = NULL;
-	return spawn_detached(argv, env, workdir);
+	return how(argv, env, workdir);
+}
+
+long plat_spawn_detached_pid(char *const argv[], const char *const envkv[], const char *workdir)
+{
+	return start_with(spawn_detached, argv, envkv, workdir);
+}
+
+#ifndef SYNCD_CHECK_OLD
+long plat_spawn_own(char *const argv[], const char *const envkv[], const char *workdir)
+{
+	return start_with(spawn_own, argv, envkv, workdir);
+}
+#endif
+
+/* The kernel giving a number out again, which takes a wrap of all of them to
+ * see: every kill() of this program comes here, and one to `taken`, once no
+ * process has that number any more, is for `foreign`, a process of nobody's */
+static long taken, foreign;
+static int foreign_got;          /* the signals it was sent */
+
+static int real_kill(pid_t pid, int sig)
+{
+	static int (*libc_kill)(pid_t, int);
+
+	if (!libc_kill) *(void **)&libc_kill = dlsym(RTLD_NEXT, "kill");
+	return libc_kill(pid, sig);
+}
+
+int kill(pid_t pid, int sig)
+{
+	if (taken && pid == (pid_t)taken && real_kill(pid, 0) != 0) {
+		if (sig) foreign_got++;
+		return real_kill((pid_t)foreign, sig);
+	}
+	return real_kill(pid, sig);
 }
 
 bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
@@ -152,7 +195,7 @@ static char state_of(long pid)
 	char cmd[64], out[16] = "";
 	FILE *f;
 
-	if (pid <= 0 || kill((pid_t)pid, 0)) return '?';
+	if (pid <= 0 || real_kill((pid_t)pid, 0)) return '?';
 	snprintf(cmd, sizeof cmd, "ps -o stat= -p %ld", pid);
 	if (!(f = popen(cmd, "r"))) return '?';
 	if (!fgets(out, sizeof out, f)) out[0] = '?';
@@ -169,6 +212,18 @@ static char state_comes(long pid, char want)
 
 	while ((is = state_of(pid)) != want && plat_now_ms() - t0 < 1000) usleep(1000);
 	return is;
+}
+
+/* Syncthing ended as the kernel ends it when memory is short, and nothing
+ * else: its number alone could be another process's */
+static void engine_end(void)
+{
+#ifndef SYNCD_CHECK_OLD
+	syncd_engine_signal(SIGKILL);
+#else
+	if (syncd_engine_pid() > 0) kill((pid_t)syncd_engine_pid(), SIGKILL);
+#endif
+	usleep(200000);
 }
 
 /* Linux: its CPU time so far, in clock ticks; -1 elsewhere */
@@ -1244,9 +1299,20 @@ int main(int argc, char **argv)
 
 	/* One that ends by itself while it runs is not started again at every
 	 * pass: at the next edge (here, a game's end) */
-	kill((pid_t)pid, SIGKILL);
-	usleep(200000);
+	engine_end();
+#ifndef SYNCD_CHECK_OLD
+	{
+		/* Sync's thread sees the end too, as the answer it waits for breaks
+		 * off, and may be first */
+		char c = state_of(pid);
+
+		CHECK(c == 'Z' || (c == '?' && !syncd_engine_pid()), "its number stays its own until its end is seen, got %c", c);
+	}
+#endif
 	pass(&f, 300);
+#ifndef SYNCD_CHECK_OLD
+	CHECK(state_of(pid) == '?', "and no zombie after that, got %c", state_of(pid));
+#endif
 	CHECK(!syncd_engine_pid(), "ended by itself: not started again pass after pass");
 	syncd_game_begin();
 	syncd_game_end("Game Boy Advance");
@@ -1254,12 +1320,47 @@ int main(int argc, char **argv)
 	pid = syncd_engine_pid();
 	CHECK(pid > 0 && state_of(pid) != 'T', "started again as the next game ended");
 
-	/* Off: told to stop, waited for by Sync's thread */
+	/* Ended while a game runs, and its number another process's by the time
+	 * the game ends: that one is neither stopped by the next game nor taken
+	 * for Syncthing, which is started again */
+	if ((foreign = fork()) == 0) {
+		execl("/bin/sleep", "sleep", "600", (char *)NULL);
+		_exit(127);
+	}
+	CHECK(foreign > 0 && state_of(foreign) != '?', "a process of nobody's runs");
+	syncd_game_begin();
+	engine_end();
+	taken = pid;
+	syncd_game_end("Game Boy Advance");
+	for (i = 0; i < 200 && !syncd_ready(); i++) pass(&f, 50);
+	syncd_game_begin();
+	CHECK(state_of(foreign) != 'T' && !foreign_got, "a game starts: another process with the ended Syncthing's number "
+	      "is not stopped, got %c after %d signals", state_of(foreign), foreign_got);
+	syncd_game_end("Game Boy Advance");
+	pass(&f, 100);
+	CHECK(syncd_engine_pid() > 0 && syncd_engine_pid() != pid, "and Syncthing was started again");
+	pid = syncd_engine_pid();
+	if (state_of(foreign) == 'T') real_kill((pid_t)foreign, SIGCONT);
+
+	/* Off: told to stop, waited for by Sync's thread; its number another
+	 * process's as soon as it is free */
+	taken = pid;
+	foreign_got = 0;
 	TIMED("Sync turned off", syncd_set_on(false));
 	for (i = 0; i < 100 && syncd_engine_pid(); i++) pass(&f, 50);
 	CHECK(!syncd_engine_pid() && state_of(pid) == '?' && log_has("POST /rest/system/shutdown"),
 	      "Sync off: told to stop, and gone");
-	if (state_of(pid) != '?') kill((pid_t)pid, SIGKILL);
+	{
+		bool runs = !spawn_ended(foreign, NULL);
+
+		CHECK(runs && !foreign_got, "Sync off: another process with that number goes on, %d signals sent to it",
+		      foreign_got);
+		taken = 0;
+		if (runs) {
+			real_kill((pid_t)foreign, SIGKILL);
+			while (!spawn_ended(foreign, NULL)) usleep(10000);
+		}
+	}
 
 #ifndef SYNCD_CHECK_OLD
 	/* A Syncthing that ends as it starts */

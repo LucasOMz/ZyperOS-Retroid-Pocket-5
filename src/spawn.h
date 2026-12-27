@@ -44,6 +44,14 @@ long spawn_detached(char *const argv[], char *const envp[], const char *workdir)
  * (src/screenshare.h). Set close-on-exec here, so no other program has it. */
 long spawn_detached_with(char *const argv[], char *const envp[], const char *workdir, int keep);
 
+/* The same, but this process's own child, not init's: its number stays its
+ * own from its end until spawn_ended has said so here, so a signal sent
+ * before that can reach no other process. For a program this process stops,
+ * continues and ends by its number for as long as it runs (Syncthing,
+ * src/syncd.c). The caller asks spawn_ended until it is true, or a zombie
+ * stays. */
+long spawn_own(char *const argv[], char *const envp[], const char *workdir);
+
 /* Whether the child `pid` has ended, reaped if so, with its exit status in
  * `*status` (-1 for one a signal ended). Never waits. */
 bool spawn_ended(long pid, int *status);

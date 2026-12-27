@@ -163,7 +163,7 @@ static ssize_t read_all(int fd, void *buf, size_t n)
  * arrive out of order. A pid written down for a program that never ran is
  * what made launch.sh start a second resident Diatom (2026-11-14), and a pid
  * file is only worth what it names. */
-long spawn_detached(char *const argv[], char *const envp[], const char *workdir)
+static long spawn_away(char *const argv[], char *const envp[], const char *workdir, bool own)
 {
 	return spawn_detached_with(argv, envp, workdir, -1);
 }
@@ -175,7 +175,7 @@ long spawn_detached_with(char *const argv[], char *const envp[], const char *wor
 {
 	struct rlimit lim;
 	int fd[2], top, err = 0;
-	pid_t mid, pid = -1;
+	pid_t mid, pid = -1;     /* `mid`: the middle child, or for `own` the program itself */
 
 	top = getrlimit(RLIMIT_NOFILE, &lim) == 0 && lim.rlim_cur != RLIM_INFINITY &&
 	      lim.rlim_cur < 65536 ? (int)lim.rlim_cur : 65536;
@@ -190,7 +190,7 @@ long spawn_detached_with(char *const argv[], char *const envp[], const char *wor
 	}
 	if (mid == 0) {
 		close(fd[0]);
-		if (fork() == 0) {
+		if (own || fork() == 0) {
 			int i;
 
 			pid = getpid();
@@ -213,12 +213,24 @@ long spawn_detached_with(char *const argv[], char *const envp[], const char *wor
 	/* Then the end of the pipe (the exec done), or the exec's errno */
 	if (pid > 0 && read_all(fd[0], &err, sizeof err) == (ssize_t)sizeof err) pid = -1;
 	close(fd[0]);
-	while (waitpid(mid, NULL, 0) < 0 && errno == EINTR) { }
+	/* The middle child is done; one's own is waited for only if it never ran */
+	if (!own || pid <= 0)
+		while (waitpid(mid, NULL, 0) < 0 && errno == EINTR) { }
 	if (pid <= 0) {
 		errno = err ? err : ECHILD;
 		return -1;
 	}
 	return (long)pid;
+}
+
+long spawn_detached(char *const argv[], char *const envp[], const char *workdir)
+{
+	return spawn_away(argv, envp, workdir, false);
+}
+
+long spawn_own(char *const argv[], char *const envp[], const char *workdir)
+{
+	return spawn_away(argv, envp, workdir, true);
 }
 
 bool spawn_ended(long pid, int *status)

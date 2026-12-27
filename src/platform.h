@@ -402,6 +402,10 @@ bool plat_spawn_detached(char *const argv[], const char *const envkv[],
                          const char *workdir);   /* shared: platform.c */
 long plat_spawn_detached_pid(char *const argv[], const char *const envkv[],
                              const char *workdir);   /* shared: platform.c */
+/* The same, kept as this process's own child, so that its pid stays its own
+ * until spawn_ended (src/spawn.h, spawn_own) */
+long plat_spawn_own(char *const argv[], const char *const envkv[],
+                    const char *workdir);            /* shared: platform.c */
 
 /* The resident emulator. plat_resident_send() hands over a game and returns
  * at once - the launcher draws nothing over the load, because it and the
