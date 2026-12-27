@@ -285,7 +285,8 @@ static void no_place(const char *lib, const char *dir)
 	rmdir(full);
 	snprintf(got, sizeof got, "%ld us without the page, %ld us with no folder, %ld us with a full one", base, t_gone,
 	         t_full);
-	printf("check-crashcode: a crash takes %s%s\n", got, t_full < 0 ? " (not root: not tried)" : "");
+	printf("check-crashcode: a crash takes %s\n", got);
+	if (t_full < 0) printf("  skipped: a full folder for the page, not root\n");
 	ck(t_gone < base + 50000 && t_full < base + 50000, "no place for the page, and as fast", got);
 }
 
@@ -392,7 +393,8 @@ static void meanwhile(const char *lib, const char *top)
 	ck(strstr(slurp(one, b, sizeof b), "the card did not answer in 2 s") != NULL, "...and says so", b);
 	ck(count("/tmp/crashcode.*", NULL, 0) <= tmp, "...and its folder is gone", "/tmp/crashcode.*");
 	snprintf(pat, sizeof pat, "%s/record*", dir);
-	ck(count(pat, one, sizeof one) == 0, "nothing is left of the three", one);
+	/* crashlog lets the record go after it has made the report */
+	ck(come(pat, 0) || count(pat, one, sizeof one) == 0, "nothing is left of the three", one);
 	unsetenv("CRASHCODE_CHECK_CRASHLOG");
 	unsetenv("CRASHCODE_CHECK_SLOW");
 	crashcode_check_crashlog = "/nonexistent/crashlog";
@@ -446,7 +448,7 @@ static void real(const char *self, const char *lib, const char *dir)
 	whole(self, lib, dir, SOUND, out, sizeof out, &ms);
 	if (strstr(out, "no read past the memory")) {
 		/* A folder of Docker's or a tmpfs: only a real disk has it */
-		printf("check-crashcode: %s has no direct read here: the whole way not shown\n", dir);
+		printf("  skipped: a real crash and its page, no direct read in %s\n", dir);
 		return;
 	}
 	ck(strstr(out, "it stopped at crashcode-lib.so +0x") && strstr(out, "the same in memory as on the card") &&
@@ -464,6 +466,8 @@ static void real(const char *self, const char *lib, const char *dir)
 	whole(self, lib, dir, FAR, out, sizeof out, NULL);
 	ck(strstr(out, "called from crashcode-lib.so +0x") && strstr(out, "(not in memory)"), "a caller's page not in memory",
 	   out);
+#else
+	printf("  skipped: a caller's page not in memory, only on aarch64\n");
 #endif
 	no_place(lib, dir);
 	meanwhile(lib, dir);
@@ -492,6 +496,8 @@ int main(int argc, char *argv[])
 	words();
 #ifdef __linux__
 	if (argc > 2) real(argv[0], argv[1], argv[2]);
+#else
+	printf("  skipped: a real crash and its page, not Linux\n");
 #endif
 	if (fails) {
 		fprintf(stderr, "check-crashcode: %d failed\n", fails);

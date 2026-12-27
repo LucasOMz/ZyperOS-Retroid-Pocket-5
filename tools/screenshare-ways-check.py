@@ -83,7 +83,7 @@ ELSEWHERE = {
     ("update_screen.c", "update_screen_body", "a program that has the display", ""): "Go Back's program draws nothing: the page stays up, and the launcher waits for it a moment",
 }
 # Files that become or start a program: each forks first, and the launcher stays
-FORKS = {"bt.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "spawnread.c", "sshlink.c",
+FORKS = {"bt.c", "crashcode.c", "hotspot.c", "logpack.c", "net.c", "platform.c", "spawn.c", "spawnread.c", "sshlink.c",
          "device/rg35xxsp.c", "device/usbhost.c", "mp4d/mp4d.c",
          "phoneclient.c"}             # the DHCP client of a phone on the cable, with no screen
 # Files that start a program through spawn.c's helpers, and why none of those
@@ -92,6 +92,7 @@ STARTS = {
     "albummend.c": "the encoder that makes a cut recording whole, with no screen",
     "bt.c": "bluetoothctl's connect to the last USB audio device, with no screen",
     "btjob.c": "bluetoothctl, asked and told, with no screen",
+    "crashcode.c": "a crash's code held beside the card's, once the crashed program is gone, with no screen",
     "device/brick.c": "the Wi-Fi radio's script",
     "device/pixel2.c": "the Wi-Fi radio's script",
     "launch_screen.c": "PortMaster's installer, which writes a status file for the launcher's own page",
