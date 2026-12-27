@@ -40,6 +40,7 @@ card_folder
 cf_reset
 cf_stage
 cfg_load_systems
+cfg_two_sticks_set before cfg_load_systems, which takes a map2| line by it
 channels_load
 charge_boot_gate
 charge_dark_began
@@ -101,7 +102,6 @@ games_select
 getenv
 heat_init
 heat_watch
-heatpop_away
 home_parse
 home_reset
 home_select
@@ -141,7 +141,7 @@ mb_parse
 mdns_use_own
 memset
 mesh_shot_set a picture's argument (--mesh): not in a normal start
-mesh_start the network services' set-up: the handheld's name, and one look at the system's file and the card for each service; the program itself starts from mesh_tick, which must wait for late_work_start_over()
+mesh_start a cut sign-out ends before anything of it is shown or run; one look at the card with no sign-in, its program waits for late_work_start_over()
 mk_init
 mk_wear_menu_button
 mkdir
@@ -209,6 +209,7 @@ plat_video_init
 playing_clear
 playing_restore
 pm_after_run
+port_after_run back from a port that closed as it started: why, with the shelf it came back to, as pm_after_run; on any other start one look for its record in the flags
 port_menu_main
 port_played_main
 port_quiet_hand
@@ -230,8 +231,8 @@ redraw_now
 refresh_shots_shelf
 remove
 render
-report_screen
 rescan_all
+restart_said_keys a key of the home, no work
 restore_place
 result_message
 resume_start
@@ -311,7 +312,6 @@ tour_wanted
 ui_fonts_for
 ui_init
 uisound_init
-uisound_play
 uisound_set
 uisound_setting_id
 uisound_setting_parse

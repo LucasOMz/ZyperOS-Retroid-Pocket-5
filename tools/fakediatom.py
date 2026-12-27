@@ -22,6 +22,8 @@ the root it is installed in:
   a kill), or "quit" (played until STOP comes, then as "crash"),
   or "vulkan" (as "crash", in the core's first Vulkan frame: only a game that
   was not sent novulkan=1);
+- diatom-plays: a shell command, run as each game is played, before it ends: a
+  play that takes its time, or something done to the card meanwhile;
 - diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
   as when the menu sound's file is missing or damaged;
 - diatom-leaves: while it is there, a Diatom says READY and is gone;
@@ -33,6 +35,7 @@ import os
 import shutil
 import signal
 import socket
+import subprocess
 import struct
 import sys
 from pathlib import Path
@@ -149,6 +152,9 @@ def main():
                         if how != 'gone':
                             c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
                         os._exit(139)
+                    plays = root / 'diatom-plays'
+                    if verb == 'SETIDLE' and plays.exists():
+                        subprocess.run(['sh', str(plays)])
                     playing = False
                     c.sendall(b'EXIT\treason=user\n')
         c.close()
