@@ -62,6 +62,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Screen Colors and Night Mode | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU shaders | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| PSP on Vulkan | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
 
 ## Sound
@@ -136,7 +137,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Album | Tried | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Recording the whole screen: the home, menus, heavier games and ports | Tried | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Clock screensaver | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
-| PSP on Vulkan, with OpenGL ES to fall back on | Tried | Not built yet | Not built yet | Tried | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
 | Russian language | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | MP4 shows | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | A kernel that starts sooner | Yes | Not built yet | Not built yet | Tried | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work | In work |
@@ -173,9 +173,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
   - TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro (Not built yet): the recorder reads the picture a way that its display does not have, and its own way is not built yet.
   - Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): the recorder is not in its image yet, and nobody has tried it there.
 - **Clock screensaver** joins Display. (branch `clock-scenes`) ([Board #57](https://zyperos.com/board/57)) ([Board #403](https://zyperos.com/board/403))
-- **PSP on Vulkan, with OpenGL ES to fall back on** joins Display. ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091)) ([Board #140](https://zyperos.com/board/140)) ([Board #95](https://zyperos.com/board/95))
-  - GKD Pixel 2, R36S (Tried): PSP's menu opened 12 times on one. ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
-  - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): it draws PSP with OpenGL ES, as before.
 - **Russian language** joins Display. ([pull request #1209](https://github.com/tarikbc/ZyperOS/pull/1209)) ([pull request #1066](https://github.com/tarikbc/ZyperOS/pull/1066)) ([Board #235](https://zyperos.com/board/235))
 - **MP4 shows** joins Sound. (branch `mp4-shows`)
 - **A kernel that starts sooner** joins Power and lights. (branch `r36s-lz4-kernel`) ([Board #353](https://zyperos.com/board/353))
@@ -602,6 +599,27 @@ Every handheld has it.
 <details><summary>How the table knows</summary>
 
 Yes where the profile's `gpu_frames` is true.
+
+</details>
+
+### PSP on Vulkan
+
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): it draws PSP with OpenGL ES, as before. ([Board #95](https://zyperos.com/board/95)) ([Board #140](https://zyperos.com/board/140))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has played a PSP game with it on a G350 yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36S Plus yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36H** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36H yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has played a PSP game with it on an RGB20S yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+- **R36 Ultra X** (Not tried yet): it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet. ([Board #140](https://zyperos.com/board/140)) ([pull request #1091](https://github.com/tarikbc/ZyperOS/pull/1091))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image carries PanVK, Mesa's Vulkan driver, and the loader that finds it. The PSP's core draws with OpenGL ES everywhere else, and there too when Vulkan does not start.
+
+- TrimUI Brick, TrimUI Brick Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- Anbernic RG35XX SP: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
+- TrimUI Smart Pro S: its image does not carry PanVK, Mesa's Vulkan for the Mali-G31: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_MESA3D_PX2_PANVK`
 
 </details>
 
