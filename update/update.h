@@ -139,6 +139,7 @@ typedef struct {
 	                         * once every file came, "test" for a test build
 	                         * the Stable channel refuses, "back" for a Roll
 	                         * Back. The screen's line */
+	bool unlooked;          /* confirm's: no look was made, so no time */
 } up_status;
 void up_status_write(up_status *s);
 
