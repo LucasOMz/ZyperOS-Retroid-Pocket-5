@@ -23,11 +23,13 @@
  * file's (-Wl,--wrap=malloc): each block gets 1 KB more, and the block and
  * that 1 KB are filled, once with zeros and once with ones. A data
  * sector must also carry its own address in its header, so sectors that are
- * all wrong in the same way do not pass. The discs are ps1-cd.chd, one
+ * all wrong in the same way do not pass. How many sectors a disc has, and how
+ * many of them are data, is said beside its name and not asked of the reader,
+ * so a disc read too short does not pass either. The discs are ps1-cd.chd, one
  * track, and tools/fixtures/chd-tracks/three-tracks.chd, one of data and two
  * of sound.
  *
- *   yabasanshiro-chd-check DISC.chd [MORE.chd ...]
+ *   yabasanshiro-chd-check DISC.chd SECTORS DATA [DISC.chd SECTORS DATA ...]
  *
  * Linux only: the files are counted in /proc/self/fd. */
 #include <dirent.h>
@@ -85,8 +87,9 @@ void *__wrap_malloc(size_t n)
 
 static unsigned bcd(unsigned v) { return v / 10 << 4 | v % 10; }
 
-/* Every sector of one disc under the two fills; the faults found */
-static int sectors(char *disc)
+/* Every sector of one disc under the two fills: size of them, data of those
+ * of data. 1 when something is wrong */
+static int sectors(char *disc, unsigned size, unsigned datas)
 {
 	static const unsigned char sync[12] = { 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0 };
 	static u32 toc[0xCC / 2];
@@ -104,6 +107,10 @@ static int sectors(char *disc)
 		ISOCD.ReadTOC(toc);
 		end = toc[101] & 0xFFFFFF;
 		tracks = toc[100] >> 16 & 0xFF;
+		if (end != 150 + size) {
+			printf("  FAIL %s: the lead-out is at %u, it has to be at %u\n", disc, end, 150 + size);
+			return 1;
+		}
 		if (!first && !(first = calloc(end, 2352))) return 1;
 		for (fad = 150; fad < end; fad++) {
 			unsigned char *b = got[pass];
@@ -124,14 +131,15 @@ static int sectors(char *disc)
 	}
 	fill = 0;
 	free(first);
-	if (missing[0] || missing[1] || other || wrong || past || !data) {
+	if (missing[0] || missing[1] || other || wrong || past || data != 2 * datas) {
 		printf("  FAIL %s: of %u sectors %u were not found with zeros after the table and %u with ones; "
-		       "%u read otherwise, %u of %u data sectors with another address, the lead-out read %u times\n",
-		       disc, end - 150, missing[0], missing[1], other, wrong, data, past);
+		       "%u read otherwise, %u data sectors in both readings and not %u, %u with another address, "
+		       "the lead-out read %u times\n",
+		       disc, size, missing[0], missing[1], other, data, 2 * datas, wrong, past);
 		return 1;
 	}
-	printf("  ok   %s: %u track%s, all %u sectors read, whatever is in the memory after the table\n",
-	       disc, tracks, tracks == 1 ? "" : "s", end - 150);
+	printf("  ok   %s: %u track%s, all %u sectors read, %u of data, whatever is in the memory after the table\n",
+	       disc, tracks, tracks == 1 ? "" : "s", size, datas);
 	return 0;
 }
 
@@ -140,8 +148,8 @@ int main(int argc, char **argv)
 	static u32 toc[0xCC / 2];
 	int before, i, fails = 0;
 
-	if (argc < 2) {
-		fprintf(stderr, "usage: %s DISC.chd [MORE.chd ...]\n", argv[0]);
+	if (argc < 4 || argc % 3 != 1) {
+		fprintf(stderr, "usage: %s DISC.chd SECTORS DATA [DISC.chd SECTORS DATA ...]\n", argv[0]);
 		return 2;
 	}
 	before = open_files();
@@ -179,6 +187,6 @@ int main(int argc, char **argv)
 		}
 	}
 	if (!fails) printf("  ok   three CHD games: one file open while each runs, none left after it\n");
-	for (i = 1; i < argc; i++) fails += sectors(argv[i]);
+	for (i = 1; i < argc; i += 3) fails += sectors(argv[i], atoi(argv[i + 1]), atoi(argv[i + 2]));
 	return fails != 0;
 }

@@ -143,7 +143,7 @@ gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL
   $F/src/memory.c $F/src/lpc.c $F/src/cpu.c $F/src/md5.c $F/src/fixed.c \
   $M/src/LzmaEnc.c $M/src/LzFind.c $M/src/LzmaDec.c \
   $Z/adler32.c $Z/crc32.c $Z/inffast.c $Z/inflate.c $Z/inftrees.c $Z/zutil.c -lm
-/tmp/chd-check /disc.chd /tracks.chd || { echo "!! the CD reader does not do what mk/yabasanshiro-chd-check.c says" >&2; exit 1; }
+/tmp/chd-check /disc.chd 96 96 /tracks.chd 86 29 || { echo "!! the CD reader does not do what mk/yabasanshiro-chd-check.c says" >&2; exit 1; }
 '
 SO="$SRC/out/yabasanshiro_libretro.so"
 grep -aqF "v3.4.2 $VER" "$SO" || { echo "!! the core's version does not name its commit $VER" >&2; exit 1; }
