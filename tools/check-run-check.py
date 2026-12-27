@@ -1745,6 +1745,39 @@ def i18n_english_first():
     check(rc == 1 and codes == {'en'} and 'button: drawn in no shot' in out, 'i18n, --english: the strings no shot draws too')
 
 
+def i18n_gate_draws():
+    """A release's gate takes no kept pass of the language pictures: with one
+    planted under the run's own key, it draws all the same and leaves the
+    planted one as it was"""
+    import contextlib
+    import io
+    s = i18n_tool()
+    tmp = Path(scratch.folder('check-run-shots-kept-'))
+    (tmp / 'key.txt').write_text('PLANTED: a pass nobody drew\n')
+    drawn = []
+    s.verdict_key, s.check = (lambda binary, argv: 'key'), (lambda: drawn.append(1) or 0)
+    argv0, env0 = sys.argv, dict(os.environ)
+    try:
+        for what, env, draws in (('a run by hand takes the kept pass', {}, 0),
+                                 ("a release's gate draws", {'CHECK_RELEASE_GATE': '1'}, 1),
+                                 ('ZYPEROS_SHOTS_CACHE=0 draws', {'ZYPEROS_SHOTS_CACHE': '0'}, 1)):
+            for k in ('CHECK_RELEASE_GATE', 'ZYPEROS_SHOTS_CACHE'):
+                os.environ.pop(k, None)
+            os.environ.update(env, ZYPEROS_SHOTS_CACHE_DIR=str(tmp))
+            sys.argv = ['i18n-shots', '--binary', __file__]
+            drawn.clear()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = s.main()
+            check(rc == 0 and len(drawn) == draws and ('PLANTED' in out.getvalue()) == (not draws)
+                  and (tmp / 'key.txt').read_text().startswith('PLANTED'),
+                  f'i18n, kept passes: {what} ({rc}, {len(drawn)} drawn)')
+    finally:
+        sys.argv = argv0
+        os.environ.clear()
+        os.environ.update(env0)
+
+
 def skips(cr):
     tmp = Path(scratch.folder('check-run-skips-'))
     old = cr.LOGS
@@ -1778,6 +1811,7 @@ def main():
     skips_said(cr)
     i18n_parts()
     i18n_english_first()
+    i18n_gate_draws()
     declarations(cr)
     slots(cr)
     limits_and_preflight(cr)
