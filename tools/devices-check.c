@@ -1677,9 +1677,10 @@ static void builds(void)
 	   "pixel2: portkeys, zyhome, System Update, Bluetooth player and sound, Player 2, ports, your PICO-8's shader library, zycap, "
 	   "Share Screen's senders, apps, the store");
 	ck(br->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
-	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_APPS | DEV_HELPER_STORE),
+	                   DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX | DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV |
+	                   DEV_HELPER_APPS | DEV_HELPER_STORE),
 	   "brick: portkeys, zyhome, System Update, btplayer, Bluetooth sound, Player 2, ports, your PICO-8's shader "
-	   "library, and the tools for apps and the store, which its kernel is asked about at each start");
+	   "library, zycap, Share Screen's senders, and the tools for apps and the store, which its kernel is asked about at each start");
 	/* Home is MENU+START where zyhome runs, and only there: the profile's
 	 * chord and the build's helper say the same on every handheld */
 	{
@@ -1713,7 +1714,7 @@ static void builds(void)
 	   sp->part_games == 5, "smartpro: the Brick's card layout");
 	ck(sp->helpers == (DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER |
 	                   DEV_HELPER_BTALSA | DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX |
-	                   DEV_HELPER_APPS | DEV_HELPER_STORE),
+	                   DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV | DEV_HELPER_APPS | DEV_HELPER_STORE),
 	   "smartpro: the Brick's helpers (ports, PICO-8's library, Home, portkeys, Player 2's p2d, the tools for "
 	   "apps and the store), and sppad");
 

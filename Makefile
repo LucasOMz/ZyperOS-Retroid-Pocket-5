@@ -699,7 +699,7 @@ build-native/clockscene-check: tools/clockscene-check.c src/clockscene.c src/clo
 check-recsys: build-native/recsys-check
 	@./build-native/recsys-check config/systems.cfg
 	@for f in $$(grep -lE '^ZYDEV_HELPERS.*[ =]zycap' config/device/*.mk); do \
-		grep -qE '^bool plat_sign_room|^#include "pixel2.c"' src/device/$$(basename $$f .mk).c || \
+		grep -qE '^bool plat_sign_room|^#include "pixel2.c"' src/device/$$(sed -n 's/^ZYDEV_BACKEND *= *//p' $$f).c || \
 			{ echo "check-recsys: $$f has zycap, and its handheld shows no pill (plat_sign_room)"; exit 1; }; \
 	done
 

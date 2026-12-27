@@ -129,8 +129,8 @@ brickpro | Private Network with Tailscale | untried | it is built in, and nobody
 r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
 r36ultrax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246
 r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
-brick | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
-smartpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+brick | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
+smartpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Smart Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
 r36s | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S yet | board/96
 rg35xxsp | Share Screen | unbuilt | what reads its display to share it is not in its image yet, the launcher has no layer for the sign there, and its ports have no helper that could hold a share // its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c, and its build has no DEV_HELPER_PORTKEYS, so a share would end at a port | board/96
 g350 | Share Screen | untried | it is built in, and nobody has shared the screen of a G350 yet | board/96
@@ -138,12 +138,12 @@ smartpros | Share Screen | unbuilt | what reads its display to share it is not i
 r36splus | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S Plus yet | board/96
 r36h | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H yet | board/96
 rgb20s | Share Screen | untried | it is built in, and nobody has shared the screen of an RGB20S yet | board/96
-brickpro | Share Screen | unbuilt | its display is not read for a share yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c | board/96
+brickpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
 r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
 r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
 pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
-brick | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
-smartpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+brick | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick yet | board/96
+smartpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Smart Pro yet | board/96
 r36s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S yet | board/96
 rg35xxsp | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
 g350 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a G350 yet | board/96
@@ -151,7 +151,7 @@ smartpros | Share Screen on a TV | unbuilt | it has no Share Screen yet, which t
 r36splus | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36S Plus yet | board/96
 r36h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H yet | board/96
 rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an RGB20S yet | board/96
-brickpro | Share Screen on a TV | unbuilt | it has no Share Screen yet, which this is a part of | board/96
+brickpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick Pro yet | board/96
 r46h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R46H yet | board/96
 r36hpromax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H Pro Max yet | board/96
 pixel2 | Share Games | untried | it is built in, and nobody has sent a game from a Pixel 2 yet | board/19 pull/901
@@ -531,9 +531,9 @@ rgb20s | Recording the whole screen | untried | it is built in, and nobody has m
 r46h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R46H yet | board/343
 r36hpromax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H Pro Max yet | board/343
 r36ultrax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36 Ultra X yet | board/343
-brick | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
-brickpro | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
-smartpro | Recording the whole screen | unbuilt | the recorder reads the picture a way that its display does not have, and its own way is not built yet // zycap reads a DRM panel (src/zycap/panel.c); on their Linux 4.9 the launcher and a game draw into Allwinner's framebuffer (src/device/brick.c) | board/343
+brick | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+brickpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+smartpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Smart Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
 smartpros | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
 rg35xxsp | Recording the whole screen | unbuilt | the recorder is not in its image yet, and nobody has tried it there // its display is DRM, as the recorder needs; DEV_HELPER_ZYCAP is in the pixel2, r36s and g350 builds alone | board/343
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343

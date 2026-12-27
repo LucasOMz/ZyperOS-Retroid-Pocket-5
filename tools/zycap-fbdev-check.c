@@ -242,7 +242,7 @@ int main(int argc, char **argv)
 		check(!fbread_ok(&g), "a mapping one byte short of the page: not read");
 	}
 
-	/* fbdev.c: it reads fb0 and nothing else */
+	/* fbdev.c: it reads fb0, and of the display engine only what its layer has */
 	{
 		char *s = text_of(argv[1]);
 
@@ -253,7 +253,8 @@ int main(int argc, char **argv)
 			check(strstr(s, "FBIOGET_VSCREENINFO") && strstr(s, "FBIOGET_FSCREENINFO") && !strstr(s, "FBIOPUT") &&
 			      !strstr(s, "FBIOPAN") && !strstr(s, "FBIOBLANK") && !strstr(s, "FBIO_WAITFORVSYNC"),
 			      "the two GET ioctls, and no setting, pan, blank or wait asked of fb0");
-			check(!strstr(s, "/dev/disp") && !strstr(s, "DISP_"), "no word to the display engine");
+			check(strstr(s, "sunxi_layer_get(") && !strstr(s, "sunxi_layer_set(") && !strstr(s, "sunxi_layer_clear(") &&
+			      !strstr(s, "LAYER_SET"), "the display engine asked, and never told");
 			check(!strstr(s, "return g_map") && !strstr(s, "return (const uint8_t *)g_map"),
 			      "the look gives its own copy, never the mapping");
 			free(s);

@@ -5,8 +5,8 @@ CHECKS += check-zycap-fbdev
 #| half picture as `cpuread.c`'s rounded mean, a framebuffer on its side upright by a rule of the
 #| check's own, even sizes, nothing for a page it does not read, and NV12 by Share Screen's to_i420
 #| numbers (U and V by turns); and `src/zycap/fb/fbdev.c` read
-#| for what it may do: fb0 opened and mapped to read alone, the two GET ioctls, no word to the display
-#| engine, its own copy given
+#| for what it may do: fb0 opened and mapped to read alone, the two GET ioctls, the display engine asked
+#| what its layer has and never told, its own copy given
 
 check-zycap-fbdev: build-native/zycap-fbdev-check
 	@./build-native/zycap-fbdev-check src/zycap/fb/fbdev.c

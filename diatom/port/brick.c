@@ -69,6 +69,7 @@
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "speakerquiet.h"
+#include "sunxisign.h"
 #include "themefile.h"
 #include "usbpad.h"
 
@@ -1246,11 +1247,14 @@ static void park(diatom_park park_mode, int front)
 	pthread_mutex_unlock(&g_flip_mx);
 }
 
+static void rec_beside_off(void);
+
 static void cpu_present_stop(diatom_park park_mode)
 {
 	int front;
 	bool was_presenting;
 
+	rec_beside_off();
 	if (!g_fb) return;
 	front = flip_drain();
 
@@ -1643,6 +1647,8 @@ void diatom_port_shutdown(void)
 	/* Brightness is NOT restored: it is a user setting and the launcher
 	 * re-applies its own on resume anyway. Unlike the speaker switch, leaving
 	 * it strands nothing - the launcher's own control can always move it. */
+	rec_beside_off();
+	sunxisign_forget();
 	if (g_disp_fd >= 0) { close(g_disp_fd); g_disp_fd = -1; }
 	if (g_fb)         munmap(g_fb, g_fb_size);
 	if (g_fb_fd >= 0) close(g_fb_fd);
@@ -2077,6 +2083,55 @@ static hud_style g_hud_style;
 #include "hud_host.h"
 #include "rec_host.h"   /* a recording's pill, on both paths */
 
+/* The pill of a recording of the whole screen, and a share's sign (rec_host.h),
+ * on the display engine's own layer over the frame's (sunxisign.h), by the
+ * path that drew the frame. Nobody records or shares: two flags read a frame,
+ * and nothing asked of the display. */
+static pthread_mutex_t g_beside_mx = PTHREAD_MUTEX_INITIALIZER;
+static bool            g_beside_up;
+static sunxisign_panel g_beside_panel = { .disp = -1 };
+
+static void rec_beside_down(void)
+{
+	if (g_beside_up) sunxisign_hide(&g_beside_panel);
+	__atomic_store_n(&g_beside_up, false, __ATOMIC_RELAXED);
+	__atomic_store_n(&g_rec_refused, false, __ATOMIC_RELAXED);
+}
+
+/* At a stop, before another program has the display */
+static void rec_beside_off(void)
+{
+	pthread_mutex_lock(&g_beside_mx);
+	rec_beside_down();
+	pthread_mutex_unlock(&g_beside_mx);
+}
+
+/* `under`: where On-Screen Stats end in the pill's corner, 0 for not there */
+static void rec_beside(int under)
+{
+	static rec_drawn d;
+	const float k = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
+	bool moved;
+	int x, y;
+
+	if (!__atomic_load_n(&g_rec_on, __ATOMIC_RELAXED) && !__atomic_load_n(&g_beside_up, __ATOMIC_RELAXED)) return;
+	pthread_mutex_lock(&g_beside_mx);
+	if (!rec_paint(&d, true, k, &moved)) {
+		rec_beside_down();
+	} else if (moved || !g_beside_up) {
+		bool up;
+
+		if (g_beside_panel.disp < 0) sunxisign_panel_of(g_disp_fd, &g_beside_panel);
+		recpill_place(k, d.w, (int)g_vinfo.xres, under, __atomic_load_n(&g_lowbat, __ATOMIC_RELAXED), &x, &y);
+		up = sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, d.look.share != 0);
+		/* One refused leaves none of the one before it either */
+		if (!up && g_beside_up) sunxisign_hide(&g_beside_panel);
+		__atomic_store_n(&g_beside_up, up, __ATOMIC_RELAXED);
+		__atomic_store_n(&g_rec_refused, d.look.share && !up, __ATOMIC_RELAXED);
+	}
+	pthread_mutex_unlock(&g_beside_mx);
+}
+
 static void port_logf(diatom_log_level lvl, const char *fmt, ...)
 	__attribute__((format(printf, 2, 3)));
 static void port_logf(diatom_log_level lvl, const char *fmt, ...)
@@ -2313,6 +2368,7 @@ static void show_frame(void)
 	pthread_cond_signal(&g_flip_cv);
 	pthread_mutex_unlock(&g_flip_mx);
 	g_gl_page = -1;
+	rec_beside(g_hud_on ? g_rec_under : 0);
 }
 
 static void park(diatom_park park_mode, int front);
@@ -2321,6 +2377,7 @@ static void park(diatom_park park_mode, int front);
  * where the launcher's two pages are not (park) */
 static void give_display(void)
 {
+	rec_beside_off();
 	park(DIATOM_PARK_KEEP, flip_drain());
 }
 
@@ -2840,8 +2897,12 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 		g_gl_last = gpu;
 		g_gpu_seq_seen = g_gpu_seq;
 	}
-	if (gpu) gl_present(src, w, h, pitch, fmt, dst, filter);
-	else     cpu_present(src, w, h, pitch, fmt, dst, filter);
+	if (gpu) {
+		gl_present(src, w, h, pitch, fmt, dst, filter);   /* its sign as its frame goes up: show_frame */
+	} else {
+		cpu_present(src, w, h, pitch, fmt, dst, filter);
+		rec_beside(g_hudc_rect.w > 0 && g_hudc_style.corner == HUD_TOP_RIGHT ? g_hudc_rect.y + g_hudc_rect.h : 0);
+	}
 }
 
 /* What the panel shows (diatom_port.h): the page fb0 is panned to now, the

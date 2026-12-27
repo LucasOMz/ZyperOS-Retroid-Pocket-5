@@ -1856,7 +1856,7 @@ ROWS = [
     row("Display", "Recording the whole screen",
         "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
         whole_screen, ["DEV_HELPER_ZYCAP"],
-        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
+        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
     row("Display", "Clock screensaver",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],

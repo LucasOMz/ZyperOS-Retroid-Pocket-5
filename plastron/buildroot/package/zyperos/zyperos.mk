@@ -19,8 +19,9 @@ ZYPEROS_DEPENDENCIES += $(if $(filter btplayer,$(ZYDEV_HELPERS)),dbus)
 # sharescreen.config in its flavor stops here: Buildroot refuses a dependency
 # its config does not select
 ZYPEROS_DEPENDENCIES += $(if $(filter zystream zycast,$(ZYDEV_HELPERS)),opus)
-# The GPU for zycap, and drm.h's own folder
-ZYPEROS_DEPENDENCIES += $(if $(filter zycap,$(ZYDEV_HELPERS)),libegl libgles libgbm libdrm)
+# The GPU for zycap, and drm.h's own folder; not on the A133 handhelds, whose
+# panel it reads by the CPU (mk/cross.mk)
+ZYPEROS_DEPENDENCIES += $(if $(filter zycap,$(ZYDEV_HELPERS)),$(if $(filter brick,$(ZYDEV_BACKEND)),,libegl libgles libgbm libdrm))
 ZYPEROS_LICENSE = GPL-3.0+
 ZYPEROS_LICENSE_FILES = LICENSE THIRD-PARTY-LICENSES.md
 # Its source is public (github.com/tarikbc/ZyperOS), so legal-info names

@@ -2084,7 +2084,8 @@ static bool layer_put(const osdbar_look *look, float a, float rise, bool disc)
 		}
 	}
 	scene_fill(&sc, lw, lh, look, a, rise, disc);
-	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w);
+	/* The capture gives a share no picture without it (src/sunxi_layer.h) */
+	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w, sc.layer[PK_LAYER_REC].px && P.share);
 }
 
 /* Everything up into one frame on the cursor window (tools/pkover.h), or on

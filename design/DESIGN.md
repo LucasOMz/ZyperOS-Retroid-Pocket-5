@@ -11526,14 +11526,17 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   encoder's colors by the GPU, below everything the game asks of it. What is
   on a plane of its own is not in it: the volume bar over a port, a recording's
   pill. A handheld whose GPU cannot has its CPU read the panel, at three to
-  four times the cost.
+  four times the cost. On the TrimUI Brick, Brick Pro and Smart Pro the panel is
+  a framebuffer and the CPU reads it (src/zycap/fb/fbdev.c).
 - **Its pill is a game's** *(2026-12-24)*, in the top right of every screen,
   for as long as it runs. It is on the display's cursor window (src/recplane.h)
   and never in the frame, so it is not in the video. Whoever draws the screen
   puts it there: the launcher (src/recsign.h), Diatom, told how long it has run
   by `recms=` beside `recwhole=2`, and portkeys over a port, which borrows the
   port's display once to put it up and paints its changes into the picture that
-  shows. A display with no such window shows none. While the video has the
+  shows. On the TrimUI Brick, Brick Pro and Smart Pro it is on a layer of the
+  display engine's own (src/sunxisign.h), which portkeys has the volume bar on.
+  A display with neither shows none. While the video has the
   card in place of a private screen, the lock screen's padlock is where the dot
   was, in **text** and still, and the time does not move. The first time in a
   recording the pill opens again with it, for as long as with its first words:

@@ -3140,8 +3140,9 @@ ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
 Share Screen shows your handheld, live, in the browser of a phone or a
 computer on the same Wi-Fi: the home, the menus and whatever you play, with
 its sound. Nothing to install on the other screen. It is on the GKD Pixel 2,
-the G350 and the R36S family (R36S, R36S Plus, R36H, R46H, RGB20S); the
-TrimUIs and the RG35XX SP do not have it yet. It is off until you turn
+the G350, the R36S family (R36S, R36S Plus, R36H, R46H, RGB20S), and the TrimUI
+Brick, Brick Pro and Smart Pro; the Smart Pro S and the RG35XX SP do not have
+it yet. It is off until you turn
 it on, in **MENU > Connections > Share Screen**, or in the middle of a game
 in **MENU > Display > Share Screen**.
 
@@ -3169,7 +3170,8 @@ goes on. A mark in the top bar shows for as long as somebody watches, and a
 pop-up, over a game too, says when somebody comes or goes.
 Passwords, sign-in codes and what you type in ZyperOS are never shown: the
 other screen sees a card until they are gone. If ZyperOS
-cannot send whole pictures in time, it sends smaller ones and tells you. Share only on a
+cannot send whole pictures in time, it sends smaller ones and tells you. On the
+TrimUIs a heavy game may run slower while you share. Share only on a
 Wi-Fi that you trust: the page and its code are not encrypted on their way, as
 with Wi-Fi File Transfer.
 

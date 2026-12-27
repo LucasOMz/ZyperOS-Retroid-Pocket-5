@@ -18,27 +18,27 @@
  *   show a private screen by then;
  * - source_is reads no pixel: it is what runs while a private screen is up;
  * - even sizes, upright, the shape in 16.16, and nothing for a dark panel;
- * - a page that flipped while it was copied is no picture: yoffset is asked
- *   again after the copy, and a page that moved gives NULL for this look (the
- *   next look takes the new one; nothing waits and nothing tries again).
+ * - a page that flipped while it was copied gives no picture for that look:
+ *   yoffset is asked again after the copy, and the next look takes the new
+ *   one. Where the next one flips too, the copy takes longer than the game's
+ *   frame and each one after it would as well, so those are taken as they
+ *   are, with a seam where the game drew on: a share of a fast game has
+ *   fewer pictures, never none. The first copy with no flip ends that.
  *
  * The picture is NV12 (fbread.h's fbread_nv12, BT.601 limited, Share
  * Screen's to_i420 numbers), as the GPU gives a DRM panel's: a third of
  * XRGB's bytes in every copy after this one, and what x264 takes as it is.
  *
- * Share Screen's sign (src/zycap/sign.h, from its branch): on a DRM panel the
- * capture sees the sign's plane. fb0 has no planes, so when source.h has
- * source_sign and source_signed, source_signed answers false here until a
- * proof exists, and no share goes out; a recording needs no sign. What is
- * known for that proof, read in src/sunxi_layer.h, not tried: disp2 has a
- * layer read-back beside the SET_CONFIG2 that portkeys uses (0x49; the read
- * back is likely GET_CONFIG2, 0x4A, on the engine's own device node), and a
- * layer's config names its buffer by an fd of the program that set it,
- * which another process cannot map; whether the config's `id` comes back as
- * it was set is not known. The pinned kernel's dev_disp.c and
- * disp_manager.c say it; they are in plastron's work volume. */
+ * A share's sign (src/zycap/sign.h) is on the display engine's own layer over
+ * fb0's, so it is in no picture read here. Its proof is what the engine itself
+ * says of that layer (src/sunxi_layer.h, sunxi_sign_up): on, whole on the
+ * panel, a share's, and its program still running. Asked before the pixels
+ * are read and again after them, so a sign taken down in the middle leaves a
+ * picture that is not signed, and zycap.c lets none of those out. Only GET
+ * goes to the engine, and only while a share is asked for (source_sign). */
 #include "../source.h"
 #include "fbread.h"
+#include "../../sunxi_layer.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -52,6 +52,7 @@
 
 #define FB_PATH        "/dev/fb0"
 #define BACKLIGHTS     "/sys/class/backlight"
+#define DISP_PATH      "/dev/disp"
 
 static int            g_fd = -1;
 static const uint8_t *g_map;
@@ -60,6 +61,35 @@ static uint32_t      *g_panel, *g_up;
 static uint8_t       *g_nv12;
 static size_t         g_n;
 static uint32_t       g_a[FBREAD_SIDE], g_b[FBREAD_SIDE];
+static int            g_flips;                   /* copies in a row that a flip came into */
+static bool           g_ask, g_signed;           /* source_sign, source_signed */
+static int            g_disp = -1, g_pw, g_ph;   /* the engine and its panel */
+
+static int disp_io(int fd, unsigned long request, void *arg) { return ioctl(fd, request, arg); }
+
+/* The engine says that a share's sign is on the panel now */
+static bool sign_now(void)
+{
+	sunxi_layer_config2 c;
+
+	if (!g_ask) return false;
+	if (g_disp < 0) {
+		unsigned long a[4] = { 0, 0, 0, 0 };
+
+		if ((g_disp = open(DISP_PATH, O_RDONLY | O_CLOEXEC)) < 0) return false;
+		g_pw = ioctl(g_disp, SUNXI_DISP_GET_SCN_WIDTH, a);
+		g_ph = ioctl(g_disp, SUNXI_DISP_GET_SCN_HEIGHT, a);
+	}
+	return sunxi_layer_get(g_disp, disp_io, &c) && sunxi_sign_up(&c, g_pw, g_ph);
+}
+
+void source_sign(bool ask)
+{
+	g_ask = ask;
+	if (!ask) g_signed = false;
+}
+
+bool source_signed(void) { return g_signed; }
 
 /* fb0 as it says it is now, mapped to read (again, where its memory's size
  * changed) */
@@ -92,7 +122,7 @@ static bool geom(fbread_geom *g)
 /* A number from a sysfs file, -1 for none */
 static long number_of(const char *dir, const char *name)
 {
-	char path[512], buf[32];
+	char path[1024], buf[32];
 	FILE *f;
 	long n = -1;
 
@@ -147,6 +177,7 @@ bool source_is(bool half, cap_slot *is)
 {
 	fbread_geom g;
 
+	g_signed = sign_now();
 	return geom(&g) && !dark() && slot_of(&g, half, is);
 }
 
@@ -157,6 +188,7 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	size_t n;
 
 	*waited = 0;
+	g_signed = sign_now();
 	if (!geom(&g) || dark() || !slot_of(&g, half, is)) return NULL;
 	n = (size_t)is->w * is->h;
 	if (n > g_n) {
@@ -170,9 +202,13 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 		if (!g_n) return NULL;
 	}
 	if (!(px = fbread_copy(g_map, &g, half, g_panel, g_up, g_a, g_b))) return NULL;
+	if (!geom(&after)) return NULL;
 	/* The page flipped while it was copied: what was copied may be half the
-	 * next picture */
-	if (!geom(&after) || after.yoffset != g.yoffset || after.xoffset != g.xoffset) return NULL;
+	 * next picture. The first in a row is let go of */
+	if (after.yoffset == g.yoffset && after.xoffset == g.xoffset) g_flips = 0;
+	else if (g_flips == 0) return g_flips = 1, NULL;
+	/* The sign gone since: this picture has none */
+	if (g_signed) g_signed = sign_now();
 	fbread_nv12(px, is->w, is->h, g_nv12);
 	return g_nv12;
 }
@@ -185,6 +221,10 @@ void source_close(void)
 {
 	if (g_map) munmap((void *)g_map, g_len);
 	if (g_fd >= 0) close(g_fd);
+	if (g_disp >= 0) close(g_disp);
+	g_disp = -1;
+	g_signed = false;
+	g_flips = 0;
 	g_map = NULL;
 	g_len = 0;
 	g_fd = -1;

@@ -141,6 +141,15 @@ SIGN = [
     ("src/device/pixel2.c", "device_display_release", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "taken down as a game gets the display"),
     ("src/device/pixel2.c", "take_back", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it comes back"),
     ("src/device/pixel2.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
+    ("diatom/port/brick.c", "rec_beside", "__atomic_store_n(&g_rec_refused, d.look.share && !up, __ATOMIC_RELAXED);", "the A133's engine: as the display itself said"),
+    ("diatom/port/brick.c", "rec_beside", "sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, d.look.share != 0);", "Diatom's pill says that it is a share's"),
+    ("diatom/port/brick.c", "give_display", "rec_beside_off();", "off as the GPU's path gives the display"),
+    ("diatom/port/brick.c", "cpu_present_stop", "rec_beside_off();", "and as the CPU's does"),
+    ("src/device/brick.c", "plat_sign_show", "sunxisign_show(&sign_panel, px, w, h, x, y, share);", "and so does the launcher's"),
+    ("src/device/brick.c", "device_display_release", "if (sign_on) plat_sign_show(NULL, 0, 0, 0, 0, false);", "taken down as a game gets the display"),
+    ("src/device/brick.c", "device_display_take", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it comes back"),
+    ("src/device/brick.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
+    ("tools/portkeys.c", "layer_put", "sc.layer[PK_LAYER_REC].px && P.share);", "the pill over a port on the A133's layer says that it is a share's"),
 ]
 # Where src/main.c asks whether Immich's backup waits: the function, the look it
 # comes after, and why there. A line of the function's own, in no `if`
@@ -151,12 +160,13 @@ BACKUP = [
 ]
 # What a Diatom port needs for a pill beside the frame, in its own file or one
 # of the ports it includes
-LAYER = ("diatom_port_rec_share", "recplane_show(", "\n\trec_beside();")
+SHOWS = "recplane_show( or sunxisign_show("      # the layer: a DRM display's cursor window, or the A133 engine's own
+LAYER = ("diatom_port_rec_share", SHOWS, "\n\trec_beside(")
 # And what the launcher's own platform layer (dev_build's backend) needs for the
 # pill over its screens: without these it has src/platform_default.c's, which
 # have no room for a sign and so refuse none: a viewer would have the card for
 # good, and the player no word of it
-PANEL = ("bool plat_sign_room(", "bool plat_sign_show(", "bool plat_sign_shown(", "recplane_show(")
+PANEL = ("bool plat_sign_room(", "bool plat_sign_show(", "bool plat_sign_shown(", SHOWS)
 # How near a dark panel's call is after it, and "just before": the same few
 # statements, with nothing drawn between
 NEAR = 4
@@ -221,8 +231,8 @@ def prove(real):
             ("diatom/port/pixel2.c", "\n\trec_beside();", "\n", "a Diatom port that never turns to it"),
             ("diatom/port/rec_host.h", "diatom_port_rec_share", "diatom_port_rec_other", "a Diatom port that does not take a share's word"),
             ("src/device/r36s_build.c", "DEV_HELPER_ZYCAP", "0", "a handheld with the senders and no capture"),
-            ("src/device/brick_build.c", "DEV_HELPER_PORTKEYS", "DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_HELPER_PORTKEYS", "a handheld that gets the senders with a port that has no layer"),
-            ("src/device/r36s_build.c", ".backend = \"r36s\"", ".backend = \"brick\"", "a handheld with the senders whose launcher has no layer for the sign"),
+            ("diatom/port/brick.c", "sunxisign_show(", "sunxisign_none(", "a handheld that has the senders with a port that has no layer"),
+            ("src/device/brick.c", "sunxisign_show(", "sunxisign_none(", "a handheld with the senders whose launcher has no layer for the sign"),
             ("src/device/pixel2.c", "bool plat_sign_room(", "bool plat_sign_other(", "a launcher's layer that never says there is room"),
             ("src/shareview_screen.c", "recording_first()", "false", "a share that does not ask after a recording"),
             ("src/shareview_screen.c", "\t\trecord_stop();", "\t\trecord_drop();", "a recording that makes way for a share and is thrown away"),
@@ -493,13 +503,13 @@ def handhelds():
         port = port.group(1) if port else "?"
         body_ = port_source(port + ".c")
         for need in LAYER:
-            if need not in body_:
+            if not any(x in body_ for x in need.split(" or ")):
                 bad.append("src/device/%s: Share Screen's senders, and diatom/port/%s.c has no layer for the sign (no %s)" % (n, port, need.strip()))
         backend = re.search(r"\.backend\s*=\s*\"(\w+)\"", text)
         backend = backend.group(1) if backend else "?"
         body_ = port_source(backend + ".c", "src/device")
         for need in PANEL:
-            if need not in body_:
+            if not any(x in body_ for x in need.split(" or ")):
                 bad.append("src/device/%s: Share Screen's senders, and src/device/%s.c has no layer for the sign (no %s)" % (n, backend, need.strip()))
     return bad, have
 

@@ -9,7 +9,8 @@ port/xrunburst.h (underruns counted into one line a burst), port/speakerquiet.h 
 silent while a TV plays the sound) and src/homehold.h
 (how long MENU+START is held to go Home), port/recpill.c and recpill.h (a
 recording's pill), port/recplane.c and recplane.h (that pill beside the
-frame), src/recproto.h (what Diatom and zyrec say), port/sharesign.h
+frame), port/sunxisign.c, sunxisign.h and sunxi_layer.h (the same where the
+display is the A133's engine), src/recproto.h (what Diatom and zyrec say), port/sharesign.h
 (whether somebody watches the screen live), src/safemove.h (a rename written
 out to the card), src/leftover.h (a leftover that may be its file's own
 data) src/textadd.h (text added to what a buffer holds) and
@@ -58,6 +59,7 @@ COPIES = (
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),
     ("port", "canvasfit.h"), ("src", "homehold.h"), ("port", "speakerquiet.h"),
     ("port", "recpill.c"), ("port", "recpill.h"), ("port", "recplane.c"), ("port", "recplane.h"),
+    ("port", "sunxisign.c"), ("port", "sunxisign.h"), ("port", "sunxi_layer.h"),
     ("src", "recproto.h"), ("port", "sharesign.h"),
     ("src", "procstates.h"), ("src", "recsum.h"),
     ("src", "safemove.h"), ("src", "leftover.h"), ("src", "textadd.h"), ("src", "coreoptmax.h"),

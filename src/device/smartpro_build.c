@@ -36,7 +36,7 @@ const dev_build device_build_smartpro = {
 	.part_games = 5,
 	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_BTPLAYER | DEV_HELPER_BTALSA |
 	           DEV_HELPER_SPPAD | DEV_HELPER_P2D | DEV_HELPER_PORTS | DEV_HELPER_P8FX |
-	           DEV_HELPER_APPS | DEV_HELPER_STORE,
+	           DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV | DEV_HELPER_APPS | DEV_HELPER_STORE,
 	/* sppad's gain for each direction, on its socket (tools/sppad.h) */
 	.sticks = "sppad",
 	/* Its 720x1280 panel, turned: fb0 and Diatom's surface are 1280x720 */

@@ -24,6 +24,7 @@
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
 #include "sunxi_layer.h"
+#include "sunxisign.h"
 #include "portmenu.h"   /* plat_load_screen: the still's form */
 #include "platform.h"
 #include "screenfx_draw.h"
@@ -697,6 +698,10 @@ bool plat_video_init(void)
 
 void plat_video_quit(void)
 {
+#ifdef BRICK_HW
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	sunxisign_forget();
+#endif
 	plat_osd_forget();
 	sfx_forget();
 	if (bend_tex) { SDL_DestroyTexture(bend_tex); bend_tex = NULL; }
@@ -1060,6 +1065,36 @@ static void screen_colors_init(void);
  * again (SETSCREEN, src/fnswitch.h's Night Mode over a game), and the
  * launcher's newest goes on at the take, as the Pixel 2's display_held */
 static bool display_lent;
+static int disp_fd = -1;           /* the display engine, /dev/disp */
+
+/* A sign beside the frame, on the display engine's own layer over fb0's
+ * (src/sunxisign.h). The game's own while a game has the display. */
+static sunxisign_panel sign_panel = { .disp = -1 };
+static bool sign_on;               /* a sign went up, and none was taken down since */
+
+bool plat_sign_room(int *w, float *scale)
+{
+	static int is = -1;            /* the panel is asked once: it stays what it is */
+
+	if (display_lent || !win || disp_fd < 0) return false;
+	if (is < 0) is = sunxisign_panel_of(disp_fd, &sign_panel);
+	if (is != 1) return false;
+	*w = sign_panel.ph > sign_panel.pw ? sign_panel.ph : sign_panel.pw;
+	*scale = (float)*w / ZYPEROS_SCREEN_W;
+	return true;
+}
+
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	sign_on = px && !display_lent && sunxisign_show(&sign_panel, px, w, h, x, y, share);
+	/* One refused leaves none of the one before it either */
+	if (!sign_on) sunxisign_hide(&(sunxisign_panel){ .disp = disp_fd });
+	return !px || sign_on;
+}
+
+/* The display given to a game, taken back and closed each take the sign down
+ * through plat_sign_show, so this is never a word from before */
+bool plat_sign_shown(void) { return sign_on && !display_lent; }
 #endif
 /* In the host's desk mode the window shows Diatom's frames while a game
  * runs (src/device/desk.h); on the Brick, the display's table left to the
@@ -1070,6 +1105,8 @@ void device_display_release(void)
 	if (desk_on()) desk_game_begin();
 #endif
 #ifdef BRICK_HW
+	/* Before the game has it: its own sign goes on the same layer */
+	if (sign_on) plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_lent = true;
 #endif
 }
@@ -1087,6 +1124,8 @@ void device_display_take(void)
 #endif
 #ifdef BRICK_HW
 	display_lent = false;
+	/* One that a game's program left as it crashed */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_gamma("taking the display back");
 	motor_safe();
 #endif
@@ -1210,7 +1249,7 @@ _Static_assert(VOL_MAX == PLAT_VOL_MAX, "brick_levels.h vs PLAT_VOL_MAX");
  * maximum in a header. */
 _Static_assert(BRIGHT_MAX == PLAT_BRIGHT_MAX, "bright_ladder vs PLAT_BRIGHT_MAX");
 
-static int mixer_fd = -1, disp_fd = -1;
+static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
 
 static int ctl_io(const char *name, long *val, int write)
