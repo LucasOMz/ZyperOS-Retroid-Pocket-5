@@ -8,7 +8,8 @@ email, through Resend (`RESEND_KEY`).
 Updates wait 10 minutes to be joined and a person gets one email in 6 hours at
 most. A comment tells the person who posted the item and the developers on it; a
 developer's comment tells everyone who follows it too, and one person's comments
-within an hour are one update. Signing in by email goes the same way, at most 40
+within an hour are one update. Who comments follows the item from then on, as who votes
+does, and one press on Follow ends it; its reporter and developers are left as they are. Signing in by email goes the same way, at most 40
 links a day; with no `RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
 request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. Until then it is in no list for visitors, but its link works
@@ -1089,10 +1090,11 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
   names the session and takes the place of its own row. 60 are open at most.
   Level 1 and 2 need two to four `answers`, the suggested one first, and `why`, one
   line of 200 characters at most that says why it is suggested.
-- `decision { id }` and `my_decisions { session? }`: the state (`open`, `answered`,
+- `decision { id, session? }` and `my_decisions { session? }`: the state (`open`, `answered`,
   `answered with a note`, `in work`, `done`, `withdrawn`, `expired`), the answer, and
-  `maintainer_note`, what the maintainer wrote beside it.
-- `decision_progress { id, state, note? }`: `in work` takes the answer and returns
+  `maintainer_note`, what the maintainer wrote beside it. With no `session`, `my_decisions`
+  also has `other_sign_in`: what another sign-in of the same tool asked, with no answer.
+- `decision_progress { id, state, note?, session? }`: `in work` takes the answer and returns
   it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
 - `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
 
@@ -1127,10 +1129,13 @@ What an answer may do, each rule in the statement that writes it:
 3. An answer is taken once. Until then the row has Undo. One that no session took in
    a day has expired.
 4. A session takes the answer before it acts, and acts on what that call returned.
-   Its own decisions are those of its sign-in, not of a tool with the same name.
+   Its own decisions are those of its sign-in, not of a tool with the same name. A tool
+   that signs in again is a new one, so a session that gives the `session` it asked with,
+   through a tool of the same name, has its decisions back. One asked with no session
+   cannot be given back: the session asks again and withdraws the old one.
 
 An answered row is quiet in the fold Answered, with how far it is; an hour after it is
-done it is a line under the rows, for a day. Each step is kept in `decision_steps`,
+done it is a line under the rows, for a day. Each step is kept in `decision_steps`, with the tool and its sign-in,
 whose newest one is part of the page's stamp. Rows go 90 days after they closed.
 
 ### Sessions
