@@ -53,6 +53,7 @@
 #    without the right to mount, it says it skipped.
 set -u
 cd "$(dirname "$0")/.."
+. tools/check-as-root.sh
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
