@@ -468,9 +468,9 @@ static void rg35xxsp(void)
 	ck(p->player2 && p->link_wifi && !p->link_cable,
 	   "rg35xxsp: Player 2 and the Link Cable over its own Wi-Fi; not on the USB cable (usbrole never makes "
 	   "its port the host)");
-	ck(!p->fn_switch && !p->screen_colors && p->batt_empty_mv == 0,
-	   "rg35xxsp: no mute switch, no Screen Colors (this kernel has no gamma table), and no empty "
-	   "voltage until its cutoff is measured");
+	ck(!p->fn_switch && p->screen_colors && p->batt_empty_mv == 0,
+	   "rg35xxsp: no mute switch, Screen Colors on its LCD timing controller's gamma table, and no "
+	   "empty voltage until its cutoff is measured");
 	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_NONE,
 	   "rg35xxsp: MENU is the word on a round key");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN) &&
