@@ -47,6 +47,7 @@
 #endif
 
 #define K(name) IMMICHD_KEY_PREFIX name
+#define BACK_N 8
 
 static struct {
 	/* The account, as the settings keep it */
@@ -93,6 +94,17 @@ static struct {
 	/* What a sign-in made, before it is kept */
 	immichd_account got;
 	char got_keyid[IMM_ID_MAX], got_name[IMM_NAME_MAX], got_version[24];
+	int got_back;               /* its place in `back` */
+	/* Keys on a server that no account here keeps, till that server says each
+	 * is gone. In the settings too (back_save): the launcher's end, a network
+	 * that goes and a cut of the power all come before that. */
+	struct {
+		immichd_account a;      /* no address: a free place. No key: one was asked for, and its answer never came */
+		char id[IMM_ID_MAX];
+		bool live;              /* a sign-in's of now, which sees to it itself */
+		bool due;               /* asked about at the next chance */
+	} back[BACK_N];
+	bool backing;
 	long photos;
 	int to_send;                /* the card's files it does not have */
 	imm_album *albums;
@@ -111,6 +123,7 @@ static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 #define UNLOCK() pthread_mutex_unlock(&mu)
 
 static void got_delete(void);
+static bool key_delete(immichd_account *a, const char *id);
 static void facts_locked(const immichd_facts *f);
 
 /* Asked by a request ten times a second, from any thread */
@@ -279,6 +292,91 @@ static void first_put(bool on)
 	g.first = on;
 	if (on) db_set_int(db_dev(), K("first"), 1);
 	else db_del(db_dev(), K("first"));
+}
+
+/* A place of `back` as it is now, on the card before this is back. One row, so
+ * a power-off leaves the whole of it or nothing; its name ends as the
+ * account's key's does, which no dump and no log says (db.c's secret_key).
+ * Under `mu`. */
+static void back_save(int i)
+{
+	const immichd_account *a = &g.back[i].a;
+	char key[32], v[sizeof *a + IMM_ID_MAX];
+	bool ok, once;
+
+	snprintf(key, sizeof key, "%s.%d.key", K("back"), i);
+	once = db_begin_kept(db_dev());
+	if (a->url[0]) {
+		/* The Wi-Fi's name last: it may have any mark in it */
+		snprintf(v, sizeof v, "%s\n%s\n%s\n%s\n%s\n%s", a->url, a->user, g.back[i].id, a->key, a->net, a->wifi);
+		ok = db_set_str(db_dev(), key, v);
+		wipe(v, sizeof v);
+	} else {
+		db_del(db_dev(), key);
+		ok = true;
+	}
+	if (once) ok = db_commit_kept(db_dev(), ok);
+	if (!a->url[0]) db_wipe_old(db_dev());
+	if (!ok) fprintf(stderr, "immich: a key to be taken back could not be written down\n");
+}
+
+static void back_load(void)
+{
+	for (int i = 0; i < BACK_N; i++) {
+		immichd_account *a = &g.back[i].a;
+		char key[32], v[sizeof *a + IMM_ID_MAX], *at = v;
+		struct { char *to; size_t n; } part[] = { { a->url, sizeof a->url }, { a->user, sizeof a->user }, { g.back[i].id, sizeof g.back[i].id },
+		                                          { a->key, sizeof a->key }, { a->net, sizeof a->net } };
+
+		snprintf(key, sizeof key, "%s.%d.key", K("back"), i);
+		if (!db_get_str(db_dev(), key, v, sizeof v, "") || !v[0]) continue;
+		for (size_t k = 0; k < sizeof part / sizeof *part; k++) {
+			const char *w = strsep(&at, "\n");
+
+			snprintf(part[k].to, part[k].n, "%s", w ? w : "");
+		}
+		snprintf(a->wifi, sizeof a->wifi, "%s", at ? at : "");
+		wipe(v, sizeof v);
+		g.back[i].live = false;
+		g.back[i].due = true;
+	}
+}
+
+/* Under `mu` */
+static void back_free(int i)
+{
+	wipe(&g.back[i], sizeof g.back[i]);
+	back_save(i);
+}
+
+/* A place for the key that `a` is about to be asked for */
+static int back_new(const immichd_account *a)
+{
+	int i = 0;
+
+	LOCK();
+	while (i < BACK_N && g.back[i].a.url[0]) i++;
+	/* Eight servers that never answered again: the first is let go of */
+	if (i == BACK_N) {
+		fprintf(stderr, "immich: too many keys wait to be taken back: the first is left on its server\n");
+		i = 0;
+	}
+	wipe(&g.back[i], sizeof g.back[i]);
+	g.back[i].a = *a;
+	g.back[i].live = true;
+	back_save(i);
+	UNLOCK();
+	return i;
+}
+
+/* The sign-in is over with it: gone from its server, or to be asked about at
+ * the next network */
+static void back_end(int i, bool gone)
+{
+	LOCK();
+	g.back[i].live = false;
+	if (gone) back_free(i);
+	UNLOCK();
 }
 
 static void show_save(void)
@@ -479,6 +577,24 @@ bool immichd_account_now(immichd_account *a)
 	if (on) *a = g.acc;
 	UNLOCK();
 	return on;
+}
+
+/* A key to be taken back whose server may be asked where the handheld is: as
+ * its account would be (away_locked). Under `mu`. */
+static bool back_ready_locked(int i)
+{
+	const immichd_account *a = &g.back[i].a;
+
+	return g.back[i].due && !g.back[i].live && a->key[0] && g.f.network && reached(a) &&
+	       (!imm_url_plain(a->url) || imm_iface(a->url) || !strcmp(a->wifi, g.f.wifi));
+}
+
+static bool back_any_locked(void)
+{
+	if (g.in_game || g.ending) return false;
+	for (int i = 0; i < BACK_N; i++)
+		if (back_ready_locked(i)) return true;
+	return false;
 }
 
 static void key_refused(void)
@@ -1167,11 +1283,42 @@ static void run(void)
 	wipe(&a, sizeof a);
 }
 
+static bool back_cut(void *ctx) { return atomic_load(&g_halt) || moved(ctx); }
+
+/* The keys to be taken back, each asked about once on a visit to a network.
+ * Under `mu`, which it lets go of while a server is asked. */
+static void back_take(void)
+{
+	for (int i = 0; i < BACK_N && !g.ending; i++) {
+		immichd_account a;
+		char id[IMM_ID_MAX];
+		bool gone;
+
+		if (g.in_game || !back_ready_locked(i)) continue;
+		a = g.back[i].a;
+		snprintf(id, sizeof id, "%s", g.back[i].id);
+		g.back[i].due = false;
+		UNLOCK();
+		gone = immichd_there(&a, back_cut, &a) && key_delete(&a, id);
+		fprintf(stderr, gone ? "immich: a key left on its server is gone from it\n" : "immich: a key left on its server could not be taken back yet\n");
+		wipe(&a, sizeof a);
+		LOCK();
+		if (gone && !strcmp(g.back[i].id, id)) back_free(i);
+		else if (!gone && atomic_load(&g_halt)) g.back[i].due = true;
+	}
+}
+
 static void *worker(void *arg)
 {
 	(void)arg;
 	LOCK();
 	while (!g.ending) {
+		if (back_any_locked()) {
+			g.backing = true;
+			back_take();
+			g.backing = false;
+			continue;
+		}
 		if (g.due && g.on && g.backup && !g.in_game && !atomic_load(&g_rec)) {
 			g.due = false;
 			g.running = true;
@@ -1445,6 +1592,7 @@ void immichd_load(void)
 {
 	LOCK();
 	account_load();
+	back_load();
 	/* What waits is known once the card is looked at: at the first network,
 	 * or as Album opens: nothing is said of it before */
 	g.st = IMMICHD_UNSEEN;
@@ -1474,11 +1622,15 @@ static void facts_locked(const immichd_facts *f)
 	g.f = *f;
 	/* A game's end forgets the name till the next look, which is no other
 	 * network when it is the same */
-	if ((g.f.network && !net) || (g.f.wifi[0] && strcmp(g.f.wifi, g.last_wifi))) atomic_fetch_add(&g_way_no, 1);
+	if ((g.f.network && !net) || (g.f.wifi[0] && strcmp(g.f.wifi, g.last_wifi))) {
+		atomic_fetch_add(&g_way_no, 1);
+		for (int i = 0; i < BACK_N; i++) g.back[i].due = true;
+	}
 	if (g.f.wifi[0]) snprintf(g.last_wifi, sizeof g.last_wifi, "%s", g.f.wifi);
 	away_set();
 	g.way = way_locked();
 	if (was != g.way) g.changed = true;
+	if (back_any_locked()) worker_locked();
 	if (g.way && (!was || (g.st == IMMICHD_AWAY && !g.running))) look_locked();
 }
 
@@ -1815,10 +1967,16 @@ static void key_left(void)
 	fprintf(stderr, "immich: a key named \"%s\" is still on the server, which did not answer\n", name);
 }
 
+/* The server says that it has no such key, or no more */
+static bool key_gone(int http)
+{
+	return (http >= 200 && http <= 299) || http == 400 || http == 404;
+}
+
 /* A key was asked for and no answer to it came: the server can have made it
  * all the same. The session can see the account's keys, so those with this
- * handheld's name go, but for the one it has. */
-static void keys_lost(immichd_account *a, const char *head, const char *name)
+ * handheld's name go, but for the one it has. True when none is left. */
+static bool keys_lost(immichd_account *a, const char *head, const char *name)
 {
 	char id[8][IMM_ID_MAX], own[IMM_ID_MAX], path[80];
 	net_reply r;
@@ -1834,10 +1992,27 @@ static void keys_lost(immichd_account *a, const char *head, const char *name)
 		if (!strcmp(id[i], own)) continue;
 		snprintf(path, sizeof path, "/api-keys/%.36s", id[i]);
 		ask(a, head, NET_DELETE, path, NULL, SMALL_MAX, END_S, end_cut, a, &r);
-		if (!r.http) n = -1;
+		if (!key_gone(r.http)) n = -1;
 		free(r.body);
 	}
 	if (n < 0) key_left();
+	return n >= 0;
+}
+
+/* What a sign-in before this one, to this account, asked for and never heard
+ * of: this session can see it. True when there is one. */
+static bool back_asked(const immichd_account *a, bool gone)
+{
+	bool any = false;
+
+	LOCK();
+	for (int i = 0; i < BACK_N; i++) {
+		if (g.back[i].live || g.back[i].a.key[0] || !a->url[0] || strcmp(g.back[i].a.url, a->url) || strcmp(g.back[i].a.user, a->user)) continue;
+		any = true;
+		if (gone) back_free(i);
+	}
+	UNLOCK();
+	return any;
 }
 
 /* How many files of the card `user` does not have, by the list the backup
@@ -1866,6 +2041,7 @@ static immichd_job sign_in(job_arg *a)
 	net_reply r;
 	long photos = -1;
 	immichd_account at = { 0 };
+	int back = -1;
 
 	snprintf(at.url, sizeof at.url, "%s", a->url);
 	snprintf(at.wifi, sizeof at.wifi, "%s", a->wifi);
@@ -1897,18 +2073,28 @@ static immichd_job sign_in(job_arg *a)
 	snprintf(head, sizeof head, "Authorization: Bearer %s", in.token);
 	wipe(in.token, sizeof in.token);
 
+	snprintf(at.user, sizeof at.user, "%s", in.user);
 	immichd_key_name(name, sizeof name);
+	if (back_asked(&at, false) && !job_cut(&at) && keys_lost(&at, head, name)) back_asked(&at, true);
 	if (!job_cut(&at) && imm_key_body(name, body, sizeof body)) {
 		/* Never cut short by B: a server asked for a key makes it, and
-		 * its answer is what says which one is to be taken back */
+		 * its answer is what says which one is to be taken back. Written
+		 * down before it is asked for, and by itself once it is known. */
+		back = back_new(&at);
 		ask(&at, head, NET_POST, "/api-keys", body, SMALL_MAX, END_S, end_cut, &at, &r);
-		if (r.body && imm_key_read(r.body, r.len, id, sizeof id, key, sizeof key)) end = IMMICHD_J_DONE;
-		else {
+		if (r.body && imm_key_read(r.body, r.len, id, sizeof id, key, sizeof key)) {
+			end = IMMICHD_J_DONE;
+			LOCK();
+			snprintf(g.back[back].a.key, sizeof g.back[back].a.key, "%s", key);
+			snprintf(g.back[back].id, sizeof g.back[back].id, "%s", id);
+			back_save(back);
+			UNLOCK();
+		} else {
 			if (!r.http) {
 				end = silence(&r);
 				fprintf(stderr, "immich: no answer to the key asked for, \"%s\"\n", name);
 			}
-			keys_lost(&at, head, name);
+			back_end(back, keys_lost(&at, head, name));
 		}
 		net_reply_wipe(&r);
 	}
@@ -1924,10 +2110,12 @@ static immichd_job sign_in(job_arg *a)
 		snprintf(path, sizeof path, "/api-keys/%.36s", id);
 		ask(&at, head, NET_DELETE, path, NULL, SMALL_MAX, END_S, end_cut, &at, &r);
 		if (!r.http) key_left();
+		back_end(back, key_gone(r.http));
 		free(r.body);
 	}
 	ask(&at, head, NET_POST, "/auth/logout", NULL, SMALL_MAX, END_S, end_cut, &at, &r);
 	free(r.body);
+	if (!r.http && end_stopped(NULL)) fprintf(stderr, "immich: the launcher ended before the server said that the session is out\n");
 	wipe(head, sizeof head);
 	if (end == IMMICHD_J_DONE) {
 		int files = card_waits(in.user);
@@ -1941,6 +2129,7 @@ static immichd_job sign_in(job_arg *a)
 		snprintf(g.got.wifi, sizeof g.got.wifi, "%s", a->wifi);
 		snprintf(g.got.net, sizeof g.got.net, "%s", a->net);
 		snprintf(g.got_keyid, sizeof g.got_keyid, "%s", id);
+		g.got_back = back;
 		snprintf(g.got_name, sizeof g.got_name, "%s", in.name);
 		g.photos = photos;
 		UNLOCK();
@@ -1962,7 +2151,7 @@ static bool key_delete(immichd_account *a, const char *id)
 	ask(a, head, NET_DELETE, path, NULL, SMALL_MAX, END_S, end_cut, a, &r);
 	wipe(head, sizeof head);
 	free(r.body);
-	return (r.http >= 200 && r.http <= 299) || r.http == 401 || r.http == 400 || r.http == 404;
+	return key_gone(r.http) || r.http == 401;
 }
 
 /* The key a sign-in made and nobody kept, off the server by its own right */
@@ -1970,14 +2159,20 @@ static void got_delete(void)
 {
 	immichd_account a;
 	char id[IMM_ID_MAX];
+	int back;
+	bool gone;
 
 	LOCK();
 	a = g.got;
+	back = g.got_back;
 	snprintf(id, sizeof id, "%s", g.got_keyid);
 	wipe(&g.got, sizeof g.got);
 	g.got_keyid[0] = '\0';
 	UNLOCK();
-	if (a.key[0] && !key_delete(&a, id)) key_left();
+	if (a.key[0]) {
+		if (!(gone = key_delete(&a, id))) key_left();
+		back_end(back, gone);
+	}
 	wipe(&a, sizeof a);
 }
 
@@ -2103,7 +2298,7 @@ int immichd_to_send(void)
 
 bool immichd_connect(immichd_show s, const char (*album)[IMM_ID_MAX], int n, bool backup)
 {
-	char v[24], dir[1024], was[IMM_ID_MAX] = "";
+	char v[24], dir[1024], back[32], was[IMM_ID_MAX] = "";
 	bool same, ok, once;
 
 	LOCK();
@@ -2143,6 +2338,9 @@ bool immichd_connect(immichd_show s, const char (*album)[IMM_ID_MAX], int n, boo
 	     db_set_str(db_dev(), K("net"), g.acc.net);
 	show_put(s, album, n);
 	ok = ok && db_set_str(db_dev(), K("key"), g.acc.key);
+	/* Kept, so it is not taken back: both at once */
+	snprintf(back, sizeof back, "%s.%d.key", K("back"), g.got_back);
+	if (ok) db_del(db_dev(), back);
 	if (once) ok = db_commit_kept(db_dev(), ok);
 	db_wipe_old(db_dev());
 	g.refused = false;
@@ -2153,6 +2351,7 @@ bool immichd_connect(immichd_show s, const char (*album)[IMM_ID_MAX], int n, boo
 	g.nno = 0;
 	wipe(&g.got, sizeof g.got);
 	g.got_keyid[0] = '\0';
+	wipe(&g.back[g.got_back], sizeof g.back[g.got_back]);
 	look_locked();
 	g.changed = true;
 	UNLOCK();

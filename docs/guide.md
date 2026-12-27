@@ -1489,7 +1489,10 @@ leaves every picture on the card and in Immich.
 The key is on the card, and it can see your photos: choose **Disconnect**, with
 Wi-Fi on, before you give the card or the handheld away or sell it. If one is
 lost, or gone already, remove its key in Immich (Account Settings > API Keys,
-"ZyperOS" and the handheld's name).
+"ZyperOS" and the handheld's name). A sign-in that ends in the middle takes its
+key back: at once, or, with the server out of reach just then, the next time
+the handheld is on that network. A key that is still there can be removed in
+the same place, and signing in again removes it too.
 
 An `http://` server that is not on your private network is asked for nothing on
 any other Wi-Fi, by itself or with Back Up Now: **Status** says how many files wait for home Wi-Fi, and

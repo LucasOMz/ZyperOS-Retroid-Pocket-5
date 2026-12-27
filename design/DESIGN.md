@@ -12118,7 +12118,13 @@ accepted from **2.0.0**, the first whose API its makers call stable.
    count of the photos, the albums, `POST /auth/logout`. The password is
    wiped as it is sent. Left at any moment, by B, MENU, POWER or the
    launcher's end, the key is taken back; where the server does not answer
-   then, the log says that one with that name is still there.
+   then, the log says that one with that name is still there. The key is in
+   the settings from the moment the server names it, as the account's own is
+   (hidden in every dump), till it is kept or gone, so the next start, or the
+   next network, takes it back, after a power cut too *(2026-12-27)*: never on
+   another Wi-Fi for an `http://` server, and never in a game. One whose
+   answer never came is nobody's: the next sign-in to that account removes it
+   by its name.
    The word that is said of `http://` is "not secure", in every text: "lock" is
    for a door.
 5. **What to Show Here**, a tile each with its picture
