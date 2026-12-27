@@ -198,7 +198,20 @@ static int new_thread(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *),
 	return nothread ? EAGAIN : pthread_create(t, a, f, arg);
 }
 
+/* 1 while the writer waits for a save to write. Under the writer's own lock */
+static int resting;
+static int writer_waits(pthread_cond_t *c, pthread_mutex_t *m)
+{
+	int r;
+
+	resting = 1;
+	r = pthread_cond_wait(c, m);
+	resting = 0;
+	return r;
+}
+
 #define pthread_create new_thread
+#define pthread_cond_wait writer_waits
 #define write         card_write
 #define fsync         card_fsync
 #define renameat      card_renameat
@@ -213,6 +226,7 @@ static int new_thread(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *),
 #include "../src/save.c"
 #undef write
 #undef pthread_create
+#undef pthread_cond_wait
 #undef fsync
 #undef renameat
 #undef fopen
@@ -280,6 +294,24 @@ static void game_saves(uint8_t v)
 	memcpy(want, ram, ram_n);
 }
 
+/* Until the writer has done all that it was handed and waits again: a save's
+ * rename is seen before the writer has noted that the card took it, and a look
+ * between the two would hand the save over once more. The limit is for a
+ * writer that hangs alone */
+static bool writer_rests(void)
+{
+	bool rests = !g_running;
+	int i;
+
+	for (i = 0; i < 20000 && !rests; i++) {
+		pthread_mutex_lock(&g_mx);
+		rests = resting && !g_pending;
+		pthread_mutex_unlock(&g_mx);
+		if (!rests) usleep(500);
+	}
+	return rests;
+}
+
 /* Play on until the writer has written, the second between two writes over */
 static bool play_on(void)
 {
@@ -287,8 +319,7 @@ static bool play_on(void)
 
 	later += 5;
 	for (i = 0; i < 16; i++) diatom_save_tick();
-	for (i = 0; i < 2000 && __atomic_load_n(&renames, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
-	return i < 2000;
+	return writer_rests() && __atomic_load_n(&renames, __ATOMIC_SEQ_CST) != was;
 }
 
 /* The file is the RAM, and then the old file from there to its end */
@@ -375,10 +406,7 @@ static bool refused(int secs)
 
 	later += secs;
 	for (i = 0; i < 16; i++) diatom_save_tick();
-	for (i = 0; i < 300 && __atomic_load_n(&fulls, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
-	/* and is waiting again */
-	usleep(20000);
-	return i < 300;
+	return writer_rests() && __atomic_load_n(&fulls, __ATOMIC_SEQ_CST) != was;
 }
 
 static void room_again(size_t n, size_t file_n)
@@ -411,7 +439,7 @@ static void room_again(size_t n, size_t file_n)
 	was = renames;
 	later += 60;
 	{ int k; for (k = 0; k < 64; k++) diatom_save_tick(); }
-	usleep(50000);
+	writer_rests();
 	diatom_save_shutdown();
 	check(renames == was && is_saved(n, file_n), "and once");
 
@@ -440,7 +468,7 @@ static void room_again(size_t n, size_t file_n)
 	was = renames;
 	later += 60;
 	{ int k; for (k = 0; k < 64; k++) diatom_save_tick(); }
-	usleep(50000);
+	writer_rests();
 	diatom_save_shutdown();
 	check(renames == was && is_old(file_n), "full to the end: the next game writes nothing it did not save");
 }
@@ -458,9 +486,7 @@ static void not_written_out(size_t n, size_t file_n)
 	was = nosyncs;
 	later += 5;
 	for (i = 0; i < 16; i++) diatom_save_tick();
-	for (i = 0; i < 2000 && __atomic_load_n(&nosyncs, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
-	usleep(20000);
-	check(i < 2000 && is_old(file_n) && access(tmp, F_OK) != 0,
+	check(writer_rests() && nosyncs != was && is_old(file_n) && access(tmp, F_OK) != 0,
 	      "a save the card fails to write out, a file of %zu on a core's %zu: the old one whole", file_n, n);
 	__atomic_store_n(&nosync, false, __ATOMIC_SEQ_CST);
 	later += 15;
@@ -492,9 +518,7 @@ static void not_renamed_out(size_t n, int good)
 	__atomic_store_n(&nosync, true, __ATOMIC_SEQ_CST);
 	later += 5;
 	for (i = 0; i < 16; i++) diatom_save_tick();
-	for (i = 0; i < 2000 && __atomic_load_n(&nosyncs, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
-	usleep(20000);
-	check(i < 2000 && (is_old(n) || is_saved(n, n)), "the card fails at sync %d of a save: the old one or the new one, whole", good + 1);
+	check(writer_rests() && nosyncs != was && (is_old(n) || is_saved(n, n)), "the card fails at sync %d of a save: the old one or the new one, whole", good + 1);
 	__atomic_store_n(&nosync, false, __ATOMIC_SEQ_CST);
 	syncs = 0;
 	later += 15;
@@ -552,7 +576,7 @@ static void tries(int n)
 	for (; n > 0; n--) {
 		later += 15;
 		for (k = 0; k < 16; k++) diatom_save_tick();
-		usleep(20000);
+		writer_rests();
 	}
 }
 
@@ -1169,7 +1193,7 @@ static void bad_spot(size_t n, size_t file_n, long at)
 	room = -1;
 	later += 15;
 	/* two saves in place: the old file's, and the game's */
-	check(play_on() && (usleep(50000), has_save(n)), "a save in play is written");
+	check(play_on() && (writer_rests(), has_save(n)), "a save in play is written");
 	bad = -1;
 	check(kept(".unread", file_n), "and all of the old file is beside it");
 	game_saves(0xf2);
@@ -1195,11 +1219,11 @@ static void wont_open(size_t n)
 	game_saves(0xf5);
 	later += 5;
 	{ int k; for (k = 0; k < 16; k++) diatom_save_tick(); }
-	usleep(50000);
+	writer_rests();
 	check(is_old(n) && !beside(".unread"), "a file that won't open: nothing is written over it");
 	shut = false;
 	later += 15;
-	check(play_on() && (usleep(50000), has_save(n)) && kept(".unread", n),
+	check(play_on() && (writer_rests(), has_save(n)) && kept(".unread", n),
 	      "it opens again: the save is written, and all of the old file is beside it");
 	diatom_save_shutdown();
 	unkeep();
@@ -1324,7 +1348,7 @@ static void blind_folder(size_t n)
 	ram_n = ram_then = n;
 	game_saves(0xa6);
 	{ int k; for (k = 0; k < LATE_EVERY + 16; k++) diatom_save_tick(); }
-	usleep(20000);
+	writer_rests();
 	blind = false;
 	diatom_save_shutdown();
 	kept_it = kept(".unread", n);
@@ -1343,7 +1367,7 @@ static void blind_folder(size_t n)
 	game_saves(0xa8);
 	{ int k; for (k = 0; k < LATE_EVERY + 16; k++) diatom_save_tick(); }
 	told = diatom_save_failed() != NULL;
-	usleep(20000);
+	writer_rests();
 	diatom_save_shutdown();
 	kept_it = kept(".unread", n);
 	check(told && has_save(n) && kept_it, "a battery that comes late, and a save it never saw, its name still to come: told, and that one beside the save");
@@ -1371,7 +1395,7 @@ static void stray_write(size_t n, size_t file_n)
 	g_pending = true;
 	pthread_cond_signal(&g_cv);
 	pthread_mutex_unlock(&g_mx);
-	{ int was = renames, i; for (i = 0; i < 2000 && __atomic_load_n(&renames, __ATOMIC_SEQ_CST) == was; i++) usleep(1000); }
+	writer_rests();
 	check(is_old(file_n), "a write nobody asked for as the game starts, a file of %zu: the file is as it was", file_n);
 	diatom_save_shutdown();
 	check(is_old(file_n), "and after it");
@@ -1501,9 +1525,9 @@ static void busy_full(size_t n)
 		game_saves((uint8_t)(0x10 + i));
 		later += 1;
 		for (k = 0; k < 16; k++) diatom_save_tick();
-		usleep(2000);
+		writer_rests();
 	}
-	usleep(20000);
+	writer_rests();
 	check(fulls == was, "a full card and a game that writes its RAM all the time: not tried every second");
 	later += 3;
 	check(refused(0), "but after ten");
@@ -1516,29 +1540,27 @@ static void busy_full(size_t n)
  * the card with the menu up. No time goes by here (later). */
 static void menu_opens(size_t n, size_t file_n)
 {
-	int was, i;
+	int was;
 
 	put(file_n);
 	start(n);
 	was = renames;
 	diatom_save_pause();
-	usleep(20000);
+	writer_rests();
 	check(renames == was && is_old(file_n), "MENU in a game that has not saved: nothing is written");
 	game_saves(0xeb);
 	diatom_save_pause();
-	for (i = 0; i < 2000 && __atomic_load_n(&renames, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
+	writer_rests();
 	check(is_saved(n, file_n), "MENU right after the game saved: written, the menu up");
-	usleep(20000);
 	game_saves(0xec);
 	room = 0;
 	was = fulls;
 	diatom_save_pause();
-	for (i = 0; i < 2000 && __atomic_load_n(&fulls, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
-	usleep(20000);
+	writer_rests();
 	room = -1;
 	was = renames;
 	diatom_save_pause();
-	for (i = 0; i < 2000 && __atomic_load_n(&renames, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
+	writer_rests();
 	check(is_saved(n, file_n), "a save a full card refused is tried again at the next MENU, not 10 s later");
 	diatom_save_shutdown();
 }
@@ -1616,9 +1638,8 @@ static bool save_takes(int ms, uint8_t v)
 static bool one_line(int was, int ms)
 {
 	const char *in;
-	int i;
 
-	for (i = 0; i < 2000 && __atomic_load_n(&timed, __ATOMIC_SEQ_CST) == was; i++) usleep(1000);
+	writer_rests();
 	if (__atomic_load_n(&timed, __ATOMIC_SEQ_CST) != was + 1) return false;
 	in = strstr(last_timed, "save: 8192 bytes written in ");
 	return in && atof(strstr(in, " in ") + 4) >= ms;
