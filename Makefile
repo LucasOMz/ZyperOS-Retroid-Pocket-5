@@ -133,8 +133,7 @@ check-checkrun:
 	@python3 tools/check-run-check.py
 
 # What more than one check builds, built once before any of them starts: the
-# host launcher, which nine checks draw with, and the ScreenScraper header it
-# shares with check-ss (without SDL2, the header alone); and player 2's p2d,
+# host launcher, which nine checks draw with; and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
 # check-p2codec, check-webtheme and check-play run; and System Update's
 # program, which check-update and check-checksync read; and Diatom's desktop
@@ -145,8 +144,6 @@ check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native && \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub >/dev/null; \
-	else \
-		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
 	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check \
 		build-native/zyperos-update
@@ -3663,18 +3660,36 @@ build-native/raset-check: tools/raset-check.c src/rafetch.c src/rajson.c $(RAHAS
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"' \
 	      $(LZMA_CFLAGS) -o $@ tools/raset-check.c src/rafetch.c $(CARD2IO_SRC) src/rajson.c $(RAHASH_SRC) src/net.c src/atomic.c src/db.c $(I18N_SRC) -lsqlite3 -lz $(LZMA_LIBS)
 
-# Whether this build can reach ScreenScraper, and whether an account survives
-# a restart. The live half needs a network and .screenscraper.env, and skips
-# cleanly without them - the same bargain check-raset makes.
-check-ss: build-native/ss-check
+# What a build does with ScreenScraper, and whether an account survives a
+# restart: once with no developer pair and once with one, made up
+# (tools/ss-check/pair) and held to this check (tools/ss-pair-check.sh). The
+# server is played by the check itself: no network, no .screenscraper.env.
+check-ss: build-native/ss-check build-native/ss-check-none
+	@./build-native/ss-check-none
 	@./build-native/ss-check
+	@sh tools/ss-pair-check.sh build-native/ss-check
 
-build-native/ss-check: tools/ss-check.c src/ss.c src/ss.h src/ssfetch.c src/ssfetch.h src/db.c src/net.c src/urlenc.c src/rajson.c src/library.c src/sheet.c $(I18N_SRC) FORCE
+SS_CHECK_SRC := src/ss.c src/ssfetch.c src/db.c src/urlenc.c src/rajson.c src/library.c src/sheet.c $(CARD2IO_SRC) $(I18N_SRC)
+SS_CHECK_CC = $(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -DZYPEROS_VERSION='"check"'
+
+build-native/ss-check: tools/ss-check.c tools/ss-check/pair/ss_creds.h $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
+	@mkdir -p build-native
+	$(SS_CHECK_CC) -DSS_CHECK_PAIR=1 -Itools/ss-check/pair -o $@ tools/ss-check.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
+
+build-native/ss-check-none: tools/ss-check.c tools/ss-check/none/ss_creds.h $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
+	@mkdir -p build-native
+	$(SS_CHECK_CC) -DSS_CHECK_PAIR=0 -Itools/ss-check/none -o $@ tools/ss-check.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
+
+# The real service, by hand and never a check: a sign-in and two lookups with
+# the pair and the account of .screenscraper.env, over the network
+ss-live: build-native/ss-live
+	@./build-native/ss-live
+
+.PHONY: ss-live
+build-native/ss-live: tools/ss-live.c $(SS_CHECK_SRC) src/net.c src/ss.h src/ssfetch.h FORCE
 	@mkdir -p build-native
 	@$(MAKE) -f mk/native.mk VERSION=$(VERSION) creds
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Ibuild-native \
-	      -DZYPEROS_VERSION='"check"' \
-	      -o $@ tools/ss-check.c src/ss.c src/ssfetch.c src/db.c src/net.c src/urlenc.c src/rajson.c src/library.c $(CARD2IO_SRC) src/sheet.c $(I18N_SRC) -lsqlite3 -lpthread
+	$(SS_CHECK_CC) -Ibuild-native -o $@ tools/ss-live.c src/net.c $(SS_CHECK_SRC) -lsqlite3 -lpthread
 
 # Scraped display names: SQLite upgrade, real parser/runner, library fallback,
 # and the actual main.c refresh hooks with headless view stubs.
@@ -4320,7 +4335,7 @@ check-p2share: build-native/p2share-check
 
 build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -pthread \
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with

@@ -354,7 +354,9 @@ and the log come back (step 10).
   `linux-px2.config` (or `linux.config.rocknix`) and run `make kernel-config`
   in `plastron/` (`make check-kernel-config` fails a hand edit). An RK3326
   board lays `linux-<id>.fragment` over it, as `r36s` and `g350` do; a board
-  of another chip brings its own config, as `rg35xxsp` does.
+  of another chip brings its own config, as `rg35xxsp` does. A driver may be a
+  module: an image is not made without each one its kernel's build made
+  (`scripts/image-modules-check.py`).
 - **Patches** go in `board/<board>/patches/linux/` for a mainline kernel, and
   in `board/<board>/linux/patches/` for Allwinner's.
 - **Device tree.** A mainline kernel builds a board's `dts/` only once
@@ -1012,6 +1014,7 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-model`, `check-simhandhelds` | the drawing and the Simulator's copy |
 | `check-hwdog-devices` | its image pets the chip's watchdog with `hwdog`, and the kernel and device tree have the watchdog on |
 | `check-kernel-config` | the Pixel 2's kernel config, the RK3326 boards' too, is what its sources make |
+| `check-image-modules` | each driver a program or a start script loads by name is built into its kernel or gets into its root |
 | `check-splash-panel`, `check-splashbright` | the splash's pictures for each panel the image runs, and its first backlight |
 | `check-rgb-lights` | an RGB handheld's frame, levels and zones on its board |
 | `check-third-party-rows` | its package list has a row for each package its defconfig turns on that another board's list names |
@@ -1045,8 +1048,9 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Wi-Fi.** Add the profile's `wifi`; in its image, `wpa_supplicant` with nl80211 and the chip's driver and firmware (or, for adapters, the Pixel 2's `linux-firmware` options, `aic8800` and `usb_modeswitch_data`). Check: `make check-devices`, `make check-modeswitch` (adapters). Say it in [the guide](guide.md#wi-fi-file-transfer-with-no-network).
 - **Hotspot (Wi-Fi File Transfer with no network).** Add `hostapd` with nl80211 in its image (`board/zyperos/zyperos.config` has it for the Rockchip images; an A133 image's defconfig names it). Check: `make check-captive`, `make check-p2page`. Say it in [the guide](guide.md#wi-fi-file-transfer-with-no-network).
 - **Bluetooth.** Add the profile's `bluetooth`; `bluez5_utils` and `bluez-alsa` in its image; `DEV_HELPER_BTPLAYER` and `DEV_HELPER_BTALSA` in its build. Check: `make check-devices`, `make check-pcmmix`. Say it in [the guide](guide.md#bluetooth).
-- **Bluetooth from a USB adapter.** Add the profile's `usb_bluetooth`; `bluez5_utils` and `bluez-alsa` in its image, and `btusb` in its kernel. Check: `make check-devices`, `make check-usbradio`. Say it in [the guide](guide.md#bluetooth).
+- **Bluetooth from a USB adapter.** Add the profile's `usb_bluetooth`; `bluez5_utils` and `bluez-alsa` in its image, and `btusb` in its kernel. Check: `make check-devices`, `make check-bt`. Say it in [the guide](guide.md#bluetooth).
 - **NES Player 2.** Add the profile's `player2` once it is tried; `DEV_HELPER_P2D` in its build. Check: `make check-p2`, `make check-p2d`, `make check-p2page`. Say it in [the guide](guide.md#player-2).
+- **Super Nintendo Player 2.** Add nothing beside NES Player 2: both of its cores are in `src/p2.c`'s list; a game played with a phone on it. Check: `make check-p2`, `make check-p2d`, `make check-play`. Say it in [the guide](guide.md#player-2).
 - **Link Cable over Wi-Fi.** Add the profile's `link_wifi` once it is tried. Check: `make check-link`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
 - **Link Cable over one USB-C cable.** Add the profile's `link_cable`; `usbrole` in its image, and its board's `etc/default/usbrole`. Check: `make check-link`, `make check-usbrole`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
 - **Sync.** Add `BR2_PACKAGE_SYNCTHING=y` in its image's defconfig. Check: `make check-sync`. Say it in [the guide](guide.md#sync).

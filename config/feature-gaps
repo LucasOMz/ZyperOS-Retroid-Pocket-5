@@ -84,6 +84,17 @@ rg35xxsp | Bluetooth | unbuilt | its Wi-Fi chip has Bluetooth too, and ZyperOS d
 rg35xxsp | Hotspot (Wi-Fi File Transfer with no network) | untried | nobody has used its own network yet // `hostapd` with nl80211 is in its image (`board/rg35xxsp/rg35xxsp.config`)
 rg35xxsp | NES Player 2 | unbuilt | nobody has turned it on and played it there yet
 g350 | NES Player 2 | untried | nobody has played it on a G350 yet // `player2` is on in `g350_profile.c`, and `hostapd` is in its image
+rg35xxsp | Super Nintendo Player 2 | unbuilt | nobody has turned Player 2 on and played it there yet
+brick | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+brickpro | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Brick Pro yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+smartpro | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+smartpros | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a Smart Pro S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r36s | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+g350 | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on a G350 yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r36splus | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36S Plus yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r36h | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+rgb20s | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an RGB20S yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
+r46h | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R46H yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 rg35xxsp | Link Cable over Wi-Fi | unbuilt | nobody has turned it on and played it there yet
 g350 | Link Cable over Wi-Fi | untried | nobody has played it on a G350 yet // `link_wifi` is on in `g350_profile.c`
 rg35xxsp | Link Cable over one USB-C cable | unbuilt | its USB port only connects to a computer for now // its board's `etc/default/usbrole` says `ROLE=device`
@@ -299,7 +310,9 @@ r36hpromax | * | seen | an owner runs the R36S's card on one, with its screen, s
 r36hpromax | Hotspot (Wi-Fi File Transfer with no network) | untried | its own chip joined a network on the one unit tried; its hotspot has not been seen there
 r36ultrax | Hotspot (Wi-Fi File Transfer with no network) | untried | its Wi-Fi joins a network, and nobody has used its own network yet | board/272
 r36hpromax | NES Player 2 | untried | on, and nobody has played it on one
+r36hpromax | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36H Pro Max yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/394 pull/1425
 r36ultrax | NES Player 2 | untried | nobody has played it on an R36 Ultra X yet | board/272
+r36ultrax | Super Nintendo Player 2 | untried | it is the same as in NES games, and nobody has played a Super Nintendo game with a phone on an R36 Ultra X yet // `player2` is on in its profile, and `src/p2.c` has both of the console's cores | board/272 board/394 pull/1425
 r36hpromax | Link Cable over Wi-Fi | untried | on, and nobody has played it on one
 r36ultrax | Link Cable over Wi-Fi | untried | nobody has played it on an R36 Ultra X yet | board/272
 r36hpromax | Link Cable over one USB-C cable | untried | its USB ports have not been tried
