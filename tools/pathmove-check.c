@@ -465,6 +465,8 @@ static void refused(void)
 		CHECK(chmod(path, 0644) == 0 && pm_recover() && pm_owed() == 0, "the kept go was not taken when the playlist opened");
 		CHECK(song_is(card, "Road", 0, FROM "/Renamed.mp3"), "a playlist that could not be opened lost the go");
 		card_drop(card);
+	} else {
+		printf("skipped: a playlist that cannot be opened, root opens any\n");
 	}
 
 	/* The same for the other files: a record of plays and a kept queue that
