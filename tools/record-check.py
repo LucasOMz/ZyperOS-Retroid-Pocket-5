@@ -33,6 +33,7 @@ import importlib.util
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -125,7 +126,8 @@ class Handheld:
         env.update(ZYPEROS_DIATOM_SOCKET=str(place / 'diatom'), ZYPEROS_DIATOM_PIDFILE=str(place / 'diatom.pid'),
                    ZYPEROS_DESK_FB=str(fb), DIATOM_DESKFB=str(fb),
                    DIATOM_SURFACE=f'{w}x{h}', SDL_AUDIODRIVER='dummy', SDL_VIDEODRIVER='dummy', DIATOM_HOLD_LOG='1',
-                   ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(self.ctl), DIATOM_REC_MIN_FREE='0')
+                   ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(self.ctl), DIATOM_REC_MIN_FREE='0',
+                   DIATOM_RUMBLE_LOG=str(self.dir / 'motor'))
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=dict(env, ZYPEROS_HEADLESS='1'), check=True,
                        stdout=subprocess.DEVNULL)
         self.dlog, self.llog = self.dir / 'diatom.log', self.dir / 'launcher.log'
@@ -167,6 +169,15 @@ class Handheld:
         time.sleep(seconds)
         ask(self.sock, 'release l1')
         ask(self.sock, 'release menu')
+
+    def taps(self):
+        """How often the motor was turned on: a press that ends a recording gives one tap"""
+        return len(re.findall(r'^(?!0 0)\d+ \d+', (self.dir / 'motor').read_text(errors='replace'), re.M))
+
+    def encoder(self):
+        """The programs that write this card's recording"""
+        out = subprocess.run(['ps', '-Aww', '-o', 'pid=,command='], capture_output=True, text=True).stdout
+        return [int(line.split(None, 1)[0]) for line in out.splitlines() if f'{self.card}/ZyperOS/zyrec --capture' in line]
 
     def end(self):
         for q in (self.p, self.d):
@@ -271,9 +282,23 @@ def whole(desk, tmp):
         check(wait_count(h.dlog, 'rec pill beside the frame', 0), "its pill is over the game, beside the frame")
         check(until(lambda: re.search(r'rec pill on words=([1-9]\d*)x([1-9]\d*)', h.dlog.read_text(errors='replace'))), 'with its words')
         time.sleep(2)
-        h.chord(0.2)
-        h.chord(0.2)
-        check(said(h, 'said over the game: Recording saved / Screenshots/Virtual Boy'), 'pressed twice: "Recording saved" over the game')
+        # The second press comes while the file is still being closed, however
+        # fast this computer is: the encoder stands still for the two. Once
+        # it is saved a press is a screenshot again
+        enc = h.encoder()
+        check(len(enc) == 1, f'one encoder runs ({len(enc)})')
+        for q in enc:
+            os.kill(q, signal.SIGSTOP)
+        try:
+            for k in ('pressed', 'and again before it is saved'):
+                taps = h.taps()
+                h.chord(0.2)
+                check(until(lambda: h.taps() > taps), f'{k}: the motor answers')
+            check(not shots(h.card, '.mp4') and not count(h.llog, 'Recording saved'), 'it is not saved yet')
+        finally:
+            for q in enc:
+                os.kill(q, signal.SIGCONT)
+        check(said(h, 'said over the game: Recording saved / Screenshots/Virtual Boy'), '"Recording saved" over the game')
         rec = shots(h.card, '.mp4')
         check(len(rec) == 1 and rec[0].parent.name == 'Virtual Boy' and
               re.fullmatch(r'Red Test \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4', rec[0].name),
