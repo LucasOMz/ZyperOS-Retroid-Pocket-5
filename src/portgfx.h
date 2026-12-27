@@ -39,11 +39,13 @@
  * Vulkan start to launch.sh. ZyperOS's FNA3D makes the file launch.sh names
  * for it (FNA3D_SYSTEM_DRIVER_SHOWN) when its first frame is on the
  * display, and where its Vulkan cannot start at all it draws that start
- * with the game's own driver. A port that ended with no such file had no
- * frame from Vulkan: launch.sh moves the note to PORTGFX_FAILED, and the
- * launcher's --port-played, which launch.sh runs after every port, keeps
- * "opengl" for that key. The row then says OpenGL, and the player can turn
- * it back. Where the port ended by itself, launch.sh also starts it once
+ * with the game's own driver and writes "own" into the file, as launch.sh
+ * does where it cannot cover the port's library. A port that ended with no
+ * such file, or with a word in it, had no frame from Vulkan: launch.sh
+ * moves the note to PORTGFX_FAILED, and the launcher's --port-played, which
+ * launch.sh runs after every port, keeps "opengl" for that key. The row
+ * then says OpenGL, and the player can turn it back. Where the port ended
+ * by itself and left no file at all, launch.sh also starts it once
  * more at once, with OpenGL, so the press of A that started it still ends
  * in the game. --port-played leaves the key in PORTGFX_SAID for the
  * launcher that comes next, which says it on the shelf, in Zyper's slab,

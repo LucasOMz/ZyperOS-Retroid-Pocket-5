@@ -150,6 +150,12 @@ def launch_sh(tmp):
             put(d / 'draws', '', False)
         if 'crashes' in system:
             put(d / 'crashes', '', False)
+        # ...one that Vulkan could not start for, drawn with its own driver
+        # and left by the game's own Exit
+        if 'own' in system:
+            put(d / 'own', '', False)
+        if 'exits' in system:
+            put(d / 'exits', '', False)
         for p in (zy, bin_, d / 'tmp', card / '.userdata/pixel2', card / 'Roms/PICO-8'):
             p.mkdir(parents=True, exist_ok=True)
         put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
@@ -160,7 +166,7 @@ def launch_sh(tmp):
         for c in ('poweroff', 'reboot', 'sync'):
             put(bin_ / c, f'#!/bin/sh\necho {c} >> "{calls}"\n')
         put(bin_ / 'pidof', '#!/bin/sh\nexit 1\n')
-        put(bin_ / 'mount', f'#!/bin/sh\necho "mount $*" >> "{calls}"\n')
+        put(bin_ / 'mount', f'#!/bin/sh\necho "mount $*" >> "{calls}"\nexit {int("nomount" in system)}\n')
         put(bin_ / 'dmesg', '#!/bin/sh\n:\n')
         put(bin_ / 'killall', f'#!/bin/sh\necho "killall $*" >> "{calls}"\n')
         # setsid, as the device's: the program leads a group of its own,
@@ -206,10 +212,14 @@ n=$(cat "{d}/pruns" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/pruns"
 echo "graphics $n ${{FNA3D_SYSTEM_DRIVER:-none}} ${{PAN_I_WANT_A_BROKEN_VULKAN_DRIVER:-0}}" >> "{calls}"
 # as ZyperOS's FNA3D does at its first frame with Vulkan, where the check says the port draws
 if [ -n "${{FNA3D_SYSTEM_DRIVER_SHOWN:-}}" ] && [ -f "{d}/draws" ]; then : > "$FNA3D_SYSTEM_DRIVER_SHOWN"; fi
+# ...and as it does where Vulkan cannot start and the port's own driver draws
+if [ -n "${{FNA3D_SYSTEM_DRIVER_SHOWN:-}}" ] && [ -f "{d}/own" ]; then echo own > "$FNA3D_SYSTEM_DRIVER_SHOWN"; fi
 trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
 echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 # a port that crashes as it starts with Vulkan, where the check says so: it ends by itself, at once
 if [ -n "${{FNA3D_SYSTEM_DRIVER:-}}" ] && [ -f "{d}/crashes" ]; then exit 139; fi
+# the game's own Exit: no key of the system's was pressed
+if [ -f "{d}/exits" ]; then sleep 0.2; exit 0; fi
 if [ $n = 1 ]; then i=0; while [ $i -lt 600 ]; do sleep 0.05; i=$((i + 1)); done; fi
 sleep 0.2
 exit 0
@@ -331,6 +341,15 @@ exit 0
     check(sum(l.startswith('launcher ') for l in lines) == 2 and lines.index('launcher 2') > lines.index('graphics 2 none 0')
           and sum(l.startswith('portkeys --') for l in lines) == 1,
           'the second start ended, the launcher comes back: no third start, portkeys started once')
+    # Vulkan could not start and the port was played all the same, drawn
+    # with its own driver, by FNA3D's word or as its library could not be
+    # covered: the game's own Exit goes to the shelf and not to the game again
+    for what, how in (('own', "FNA3D drew it with the port's own driver"), ('nomount', 'its FNA3D could not be covered')):
+        lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'note', 'exits', what), keys=':')
+        check(gfx == ['graphics 1 Vulkan 1'] and "drawn with the port's own driver" in log and 'again, with OpenGL' not in log,
+              f'{how}, and it was left by its own Exit: no second start ({gfx})')
+        check(failed.exists() and failed.read_text() == 'graphics.PRT.Celeste.sh\n' and not note.exists() and not shown.exists(),
+              'its key left for the launcher, the mark gone')
     # A port with save states, asked for with Vulkan all the same (the
     # launcher asks for none, port_graphics_lib): a state must come back, so
     # OpenGL each time

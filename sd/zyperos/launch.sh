@@ -925,7 +925,10 @@ run_port() {
 			export FNA3D_SYSTEM_DRIVER=Vulkan PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
 			export FNA3D_SYSTEM_DRIVER_SHOWN=$PORT_VK_SHOWN
 			exec setsid $root /bin/sh -c \
-				'mount --bind "$1" "$2" || echo "port: could not cover its FNA3D; OpenGL, as it sets it"
+				'mount --bind "$1" "$2" || {
+					echo "port: could not cover its FNA3D; OpenGL, as it sets it"
+					echo own > "$FNA3D_SYSTEM_DRIVER_SHOWN"
+				 }
 				 shift 2; exec /bin/bash "$@"' sh "$PORT_FNA3D" "$vk" "$1" ${2:+"$2"}
 		  fi &&
 		  exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
@@ -967,11 +970,16 @@ run_port() {
 		# starts once more here, in the same press of A, with OpenGL as
 		# its script sets it. Once: vk is empty from here on, so a second
 		# start that fails too ends on the shelf. Not when the player
-		# ended it, or POWER did.
-		if [ -n "$vk" ] && [ ! -e "$PORT_VK_SHOWN" ]; then
+		# ended it, or POWER did. And not when the file has a word in it
+		# ("own"): Vulkan could not start and the port was drawn with the
+		# driver of its own, so it was there to be played, and its end is
+		# the game's own Exit as likely as a crash
+		if [ -n "$vk" ] && { [ ! -e "$PORT_VK_SHOWN" ] || [ -s "$PORT_VK_SHOWN" ]; }; then
 			[ -f "$PORT_VK_NOTE" ] && mv -f "$PORT_VK_NOTE" "$PORT_VK_FAILED"
 			vk=
-			if [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
+			if [ -s "$PORT_VK_SHOWN" ]; then
+				echo "port: Vulkan could not start, drawn with the port's own driver" >> "$LOG"
+			elif [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
 				echo "port: no frame with Vulkan; $1 again, with OpenGL" >> "$LOG"
 				port_still
 				continue

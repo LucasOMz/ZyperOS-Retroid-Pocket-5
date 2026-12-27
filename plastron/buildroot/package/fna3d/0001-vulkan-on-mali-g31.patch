@@ -31,8 +31,9 @@ have (TMNT's vkAllocateMemory failed twice). Each change, with its cause:
   last, and the system that starts the port has no line after it.
   Where that driver cannot start, the game's own choice is used as if the
   system had asked for nothing. And FNA3D_SYSTEM_DRIVER_SHOWN names a file
-  that is made when the first frame is on the display with Vulkan, by which
-  the system tells a start that drew from one that did not.
+  that is made, empty, when the first frame is on the display with Vulkan,
+  by which the system tells a start that drew from one that did not. Where
+  the game's own driver draws in its place, the file says "own".
 
 Measured on the GKD Pixel 2 (RK3326, Mesa 26.2.6): Celeste's title screen
 38.7 fps with 274 MB available, 28.2 fps and 370 MB on OpenGL ES.
@@ -70,7 +71,7 @@ index 68614a2..228d41c 100644
  	for (i = 0; drivers[i] != NULL; i += 1)
  	{
  		if (hint != NULL)
-@@ -158,6 +166,35 @@ uint32_t FNA3D_PrepareWindowAttributes(void)
+@@ -158,6 +166,50 @@ uint32_t FNA3D_PrepareWindowAttributes(void)
  			break;
  		}
  	}
@@ -99,6 +100,21 @@ index 68614a2..228d41c 100644
 +			}
 +			if (drivers[i]->PrepareWindowAttributes(&result))
 +			{
++				/* Said to the system as the first frame is, with a
++				 * word: the game's own driver draws this start, so
++				 * no frame of the asked one will ever come, and its
++				 * end is no crash
++				 */
++				const char *shown = SDL_getenv("FNA3D_SYSTEM_DRIVER_SHOWN");
++				if (shown != NULL && shown[0] != '\0')
++				{
++					SDL_RWops *f = SDL_RWFromFile(shown, "w");
++					if (f != NULL)
++					{
++						SDL_RWwrite(f, "own\n", 1, 4);
++						SDL_RWclose(f);
++					}
++				}
 +				break;
 +			}
 +		}
