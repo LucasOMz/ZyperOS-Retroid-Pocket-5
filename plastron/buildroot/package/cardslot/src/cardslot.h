@@ -29,7 +29,8 @@
  * cleanly (exFAT's VolumeDirty, FAT's dirty bit, ext's state or a journal
  * to replay): fsck.exfat -n, fsck.fat -n or e2fsck -n, read only, at the
  * lowest CPU and I/O priority, never holding the start. The second card is
- * never repaired here: its check only reports (card.c says why). Then it is mounted at
+ * never mended here: its check only reports, and on an exFAT card where it finds
+ * nothing, the card's mark is taken off (card.c says why). Then it is mounted at
  * CS_MOUNT with noatime (exFAT and FAT as UTF-8 names), and nodev and
  * nosuid: an ext4 card from another system can hold device nodes (one with
  * the system card's numbers would be the system card, raw) and set-user-ID
