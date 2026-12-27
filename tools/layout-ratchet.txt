@@ -36,6 +36,7 @@
 9 nowplaying_screen.c
 4 osdbar.c
 3 osdbar.h
+3 p2d/codec.c
 1 p2panel.c
 2 p2share.h
 2 panel.h
@@ -43,7 +44,7 @@
 5 powerscreens.c
 2 radl_screen.c
 7 scraper_screen.c
-13 shelf_draw.c
+12 shelf_draw.c
 2 shots.c
 4 status.h
 2 stickcal_screen.c
@@ -51,12 +52,12 @@
 1 strength.h
 1 sys_menu.h
 1 theme.h
-2 topbar.h
+2 toast.c
+1 toastplace.h
 5 tourdevice.h
 39 tourdraw.c
 6 ui.c
 7 update_screen.c
 1 update_screen.h
-1 usbdrive_pics.h
 7 usbdrive_screen.c
-4 xfer_screen.c
+2 xfer_screen.c

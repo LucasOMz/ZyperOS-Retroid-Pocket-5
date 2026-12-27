@@ -15,6 +15,7 @@
 #include "nowplaying_screen.h"
 #include "pace.h"
 #include "panel.h"
+#include "private.h"
 #include "saver.h"
 #include "shelf_draw.h"
 #include "uisound.h"
@@ -776,6 +777,11 @@ kb_pose keyboard_panel(void *ctx, kb_stage stage, bool pressed)
 	}
 
 	ui_sounds_follow();
+	/* MP4 is read under the keyboard as under a menu (menu_run_body, #45): the
+	 * end of a song is when the next one is sent, and an album stopped at
+	 * the end of the song that played while a name was typed. Not for a
+	 * picture of the keyboard, which has no MP4 to ask. */
+	if (!shot_path) mp4_poll();
 	tick_theme(a);
 	draw_shelf(a);
 	ui_scrim_k(a->r, 0, f.scrim);
@@ -793,7 +799,14 @@ static bool keyboard_idle(void *ctx)
 
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap)
 {
-	kb_field f = { title, buf, cap };
+	kb_field f = { .title = title, .buf = buf, .cap = cap };
+
+	return keyboard_prompt_fields(a, &f, 1);
+}
+
+kb_result keyboard_prompt_secret(app *a, const char *title, char *buf, int cap)
+{
+	kb_field f = { .title = title, .buf = buf, .cap = cap, .secret = true };
 
 	return keyboard_prompt_fields(a, &f, 1);
 }
@@ -856,17 +869,17 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		const menu_row more[2] = { { T(S_KEYHINT_CONNECT), NULL, true }, { T(S_WIFI_FORGET), NULL, true } };
 		/* The one it is on has nothing to connect to: Forget alone */
 		const int from = joined ? 1 : 0;
-		const int did = more_list(a, w->nets[k].ssid, more + from, 2 - from);
+		const int did = more_list(a, private_name(w->nets[k].ssid), more + from, 2 - from);
 
 		if (did < 0) return MENU_STAY;
 		if (did + from == 0) return wifi_key(a, ctx, IN_ACCEPT, sel);
 
-		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, w->nets[k].ssid);
+		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, private_name(w->nets[k].ssid));
 		if (confirm_ask(a, joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg)) {
 			snprintf(status, sizeof status,
 			         wifi_forget(w->nets[k].ssid) ? T(S_WIFI_FORGOT)
 			                                      : T(S_WIFI_FORGET_FAILED),
-			         w->nets[k].ssid);
+			         private_name(w->nets[k].ssid));
 			if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
 			if (w->on) wifi_begin_scan(w);
 		}
@@ -909,7 +922,7 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		 * so asking again would be asking the user to retype something the
 		 * device is holding. An open network has none to ask for. */
 		if (w->nets[k].secured && !w->nets[k].known) {
-			kb_result kr = keyboard_prompt(a, w->nets[k].ssid, psk, (int)sizeof psk);
+			kb_result kr = keyboard_prompt_secret(a, w->nets[k].ssid, psk, (int)sizeof psk);
 			if (kr == KB_POWER) { power_off(a); return MENU_DONE; }
 			if (kr != KB_ACCEPT) return MENU_STAY;
 		}
@@ -928,9 +941,9 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 			wifi_pref_save(true);
 			w->on = true;
 			wifi_status(ssid, sizeof ssid, ip, sizeof ip);
-			snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), ssid);
+			snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), private_name(ssid));
 		} else {
-			snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), w->nets[k].ssid);
+			snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(w->nets[k].ssid));
 		}
 		if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
 		/* Out on success, because the job is done and the menu row behind this

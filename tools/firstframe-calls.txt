@@ -32,6 +32,7 @@ bgm_set_track
 bgm_set_volume
 bgm_volume_parse
 canvas_init
+capjoin_behind
 captive_wifi_qr
 card2_mount_path
 card2_shelf_first a second card's kept list on the first frame (src/card2_shelf.h): read from the system card, no scan of the second card, no wait for it
@@ -99,8 +100,10 @@ fprintf
 fread
 game_delete_now
 game_names_load
+game_rename_asked only with File Transfer on, which a screen opens: never called before the frame
 gamerows_dump
 gamerows_put
+games_moved_finish a move from the File Transfer page that did not end, ended before Favorites and Recents are built by the games' paths; with no note, as nearly always, one read by the library's index: 0.2 ms on an R36S, 0.75 ms (at most 1.1) with 8000 more settings rows and the file not in memory
 games_reset
 games_select
 getenv
@@ -117,6 +120,9 @@ hw_note_gl
 i18n_lang
 i18n_set
 idle_due
+idle_use the light back on the charger is somebody at the handheld
+immich_start  copies the names of the systems, and asks nothing of a card or a network
+immichd_load  a few settings: Album is on the home for a server's photos alone, too
 jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main
 klog_open
@@ -183,6 +189,7 @@ plat_clock_zone
 plat_coreopt
 plat_coreopt_count
 plat_display_changed the same: asked in every pass, as POWER is
+plat_each_poll sets a pointer
 plat_flag
 plat_input_flush
 plat_input_init
@@ -198,6 +205,7 @@ plat_renderer
 plat_resident_on_battery_empty
 plat_resident_on_disk
 plat_resident_on_hotkey
+plat_resident_on_idle a hook set: one pointer
 plat_resident_on_loading
 plat_resident_on_progress
 plat_resident_on_quick
@@ -207,6 +215,7 @@ plat_resident_on_tick
 plat_resident_on_unlock
 plat_resident_ready
 plat_screen_kept
+plat_set_frame sets two pointers
 plat_set_overlay
 plat_settings_init
 plat_spawn_detached
@@ -219,11 +228,15 @@ port_after_run back from a port that closed as it started: why, with the shelf i
 port_menu_main
 port_played_main
 port_quiet_hand
+port_rec_main the recording of a port, a process of its own
+pose_code a pose's flags alone (--player2, --shot): a start on a handheld has none
+pose_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 power_button_load
 power_off
 prime_home
 prime_window
 printf
+private_name a pose's flags alone (--player2, --shot): a start on a handheld has none
 progress_popups_load
 puts
 ra_creds_load
@@ -233,8 +246,9 @@ ra_flush_watch
 ra_news_watch
 ra_sent_news
 ram_idle_set
+recsign_share_shot a flag of --shot
+recsign_shot a flag of --shot
 redraw_now
-refresh_shots_shelf
 remove
 render
 rescan_all
@@ -248,9 +262,17 @@ saver_stop
 scan_thread
 scraper_after_run
 scraper_page
+screenshare_leave a share ends with the light, on the charger
+screenshare_poll its look at two small files, as the shelf's loop
+screenshare_setup where the senders are: paths only
+screenshare_sound_start before the first write of the level, or a quiet speaker stays
+screenshare_watched one word that screenshare_poll left, as the screen would go dark on the charger
+
 setenv
 sgdb_have_key
 sgdb_key_load
+share_shot_parse a flag of --shot
+shelf_album_pass
 shelf_folders_from_card
 shelf_letter_jump
 shelf_open_dir
@@ -261,9 +283,6 @@ shot_loadstate_take
 shot_motion
 shot_portload_take
 shot_status_parse
-shots_delete_now
-shots_shelf
-shots_take_new
 signal
 snap_new_picture
 snap_off
@@ -295,6 +314,7 @@ sv_game the game under the cursor, in the picture and auto-launch branches only
 sync_poll
 sync_shot_set
 sync_start
+sysrec_kept mends only when late_work_may() says so
 system_order_apply
 system_order_load
 t_mark

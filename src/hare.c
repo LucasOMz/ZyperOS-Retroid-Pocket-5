@@ -84,6 +84,8 @@ static bool   (*g_report_info)(hare_report *out);   /* hare_set_report */
 static void   (*g_report_sent)(void);
 static void   (*g_before_delete)(const char *abs);
 static void   (*g_after_rename)(const char *from, const char *to, bool tidied);
+static const char *(*g_move_before)(const char *from, const char *to);
+static void   (*g_move_after)(void);
 static char  *(*g_art_wanted)(size_t *len, char *why, size_t wn);
 static hare_art_fn g_art_match, g_art_crc, g_art_nointro;
 static void   (*g_after_write)(const char *abs);
@@ -103,6 +105,10 @@ static bool g_mesh_only;
  * of kilobytes. */
 #ifndef PICK_TMP
 #define PICK_TMP "/tmp/zyperos-albumpick"
+#endif
+/* A border on its way in, held here until it is seen to fit the screen */
+#ifndef BORDER_TMP
+#define BORDER_TMP "/tmp/zyperos-border"
 #endif
 #define PICK_MAX (2L * 1024 * 1024)
 
@@ -300,6 +306,7 @@ static const char *mime_for(const char *path)
 	if (!strcasecmp(dot, ".js"))   return "text/javascript; charset=utf-8";
 	if (!strcasecmp(dot, ".json")) return "application/json";
 	if (!strcasecmp(dot, ".png"))  return "image/png";
+	if (!strcasecmp(dot, ".mp4"))  return "video/mp4";
 	/* The mark is an SVG, and X-Content-Type-Options: nosniff means a browser
 	 * will NOT guess when this table does not know an extension - it refuses
 	 * to render it at all. Which is the right behavior and exactly why the
@@ -403,6 +410,11 @@ void hare_set_report(bool (*info)(hare_report *out), void (*sent)(void))
 }
 
 void hare_set_before_delete(void (*fn)(const char *abs)) { g_before_delete = fn; }
+void hare_set_move(const char *(*before)(const char *from, const char *to), void (*after)(void))
+{
+	g_move_before = before;
+	g_move_after = after;
+}
 void hare_set_after_rename(void (*fn)(const char *from, const char *to, bool tidied))
 {
 	g_after_rename = fn;
@@ -820,6 +832,19 @@ void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
 	g_albums_wanted = wanted;
 	g_albums_pick = pick;
 }
+
+static char *(*g_album_list)(size_t *len, char *why, size_t wn);
+static int (*g_album_open)(const char *rel);
+
+void hare_set_album(char *(*list)(size_t *len, char *why, size_t wn), int (*open)(const char *rel))
+{
+	g_album_list = list;
+	g_album_open = open;
+}
+
+static hare_borders g_borders;
+
+void hare_set_borders(const hare_borders *b) { g_borders = b ? *b : (hare_borders){ 0 }; }
 
 void hare_set_after_write(void (*fn)(const char *abs)) { g_after_write = fn; }
 
@@ -1261,6 +1286,8 @@ static void route_list(httpd_req *r)
 			hj_str(&j, g_ssh);
 			JLIT(&j, ",");
 		}
+		if (g_album_list) JLIT(&j, "\"album\":true,");
+		if (g_borders.list) JLIT(&j, "\"borders\":true,");
 		JLIT(&j, "\"entries\":[");
 		for (i = 0; i < xfer_root_count(); i++) {
 			const xfer_root *rt = xfer_root_at(i);
@@ -1526,6 +1553,68 @@ static bool trailer_off(const char *part)
 	     ftruncate(fd, st.st_size - (off_t)TRAILER_LEN) == 0;
 	if (close(fd) != 0) ok = false;
 	return ok;
+}
+
+/* The page's Borders (hare_set_borders) */
+#define BORDER_MAX (16L * 1024 * 1024)
+static void route_borders(httpd_req *r, bool done, const char *path, const char *m)
+{
+	const bool put = !strcmp(path, "/api/borders") && !strcmp(m, "PUT");
+	static unsigned nth;
+	char raw[XFER_URL_MAX], folder[XFER_PATH_MAX] = "", why[256] = "", tmp[XFER_PATH_MAX];
+	size_t len = 0;
+
+	if (!done && !put) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+	httpd_query(r, "s", raw, sizeof raw);
+	if (!g_borders.list || (raw[0] && !xfer_decode(raw, folder, sizeof folder))) {
+		if (!done && put) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, g_borders.list ? 400 : 404, T(S_HARE_NOT_PATH));
+		return;
+	}
+	if (put && !done) {
+		const long cl = httpd_content_len(r);
+
+		if (g_closing || cl <= 0 || cl > BORDER_MAX) {
+			httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+			httpd_reply_status(r, g_closing ? 503 : 413, T(g_closing ? S_HARE_CLOSING_REPLY : S_HARE_BORDER_NOT_PNG));
+			return;
+		}
+		/* Its own file: two pictures can be on their way at once */
+		snprintf(tmp, sizeof tmp, BORDER_TMP "-%u", ++nth);
+		httpd_want_body(r, HTTPD_BODY_FILE, tmp);
+		return;
+	}
+	if (put) {
+		const char *got = httpd_body_path(r);
+		const long trail = trailer_of(r);
+		const long cl = httpd_content_len(r);
+		/* The page's trailer comes after the PNG's own end, which place()
+		 * looks for: cut here, the file is RAM's and no root's */
+		const bool ok = trail >= 0 && (trail == 0 || truncate(got, cl - trail) == 0) &&
+		                g_borders.place(folder, got, why, sizeof why);
+
+		remove(got);
+		if (ok) httpd_reply(r, 200, "application/json", "{}", 2, NULL);
+		else httpd_reply_status(r, 400, why[0] ? why : T(S_HARE_NOT_AS_SENT));
+		return;
+	}
+	if (!strcmp(path, "/api/borders") && !strcmp(m, "GET")) {
+		reply_json(r, g_borders.list(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
+		return;
+	}
+	if (!strcmp(path, "/api/borders/file") && !strcmp(m, "GET")) {
+		const int fd = g_borders.open(folder);
+
+		if (fd < 0) httpd_reply_status(r, 404, "no such file");
+		else httpd_reply_fd(r, fd, "image/png", NULL);
+		return;
+	}
+	if (!strcmp(path, "/api/borders/remove") && !strcmp(m, "POST")) {
+		if (g_borders.remove(folder, why, sizeof why)) httpd_reply(r, 200, "application/json", "{}", 2, NULL);
+		else httpd_reply_status(r, 400, why);
+		return;
+	}
+	httpd_reply_status(r, 404, "no such path");
 }
 
 /* A part-file as a request's sink (httpd_want_body_in), opened in its folder
@@ -2369,14 +2458,164 @@ static void reply_placed(httpd_req *r)
 }
 
 /* A name that has a file is not uploaded over unless the page says so */
-static void reply_taken(httpd_req *r, const char *abs, int status)
+static void taken_words(const char *abs, char *msg, size_t n)
 {
 	const char *leaf = base_of(abs);
-	char dir[XFER_PATH_MAX], msg[XFER_PATH_MAX * 2];
+	char dir[XFER_PATH_MAX];
 
 	snprintf(dir, sizeof dir, "%.*s", leaf > abs ? (int)(leaf - 1 - abs) : 0, abs);
-	snprintf(msg, sizeof msg, T(S_HARE_MOVE_EXISTS), leaf, base_of(dir));
+	snprintf(msg, n, T(S_HARE_MOVE_EXISTS), leaf, base_of(dir));
+}
+
+static void reply_taken(httpd_req *r, const char *abs, int status)
+{
+	char msg[XFER_PATH_MAX * 2];
+
+	taken_words(abs, msg, sizeof msg);
 	httpd_reply_status(r, status, msg);
+}
+
+static bool in_games(const char *abs);
+
+/* The rename itself, once nothing refuses it. The status to answer with, and
+ * in `why` the sentence for any but 200 */
+static int rename_now(const char *abs, const char *dst, char *why, size_t n)
+{
+	/* In Music or Audiobooks, MP4 stopped first if it plays this or from in
+	 * here, and the launcher told after, as for Tidy names */
+	bool music = tidy_root(abs) != NULL;
+	struct stat st;
+	bool folder = in_games(abs) && !card_lstat(abs, &st) && S_ISDIR(st.st_mode);
+
+	if (folder && g_move_before) {
+		const char *no = g_move_before(abs, dst);
+
+		if (no) { snprintf(why, n, "%s", no); return 409; }
+	}
+	if (music && g_before_delete) g_before_delete(abs);
+	int rc = card_rename(abs, dst), werr = errno;
+
+	if (folder && g_move_after) g_move_after();
+	if (rc < 0) {
+		/* taken since the look above, or a change of capitals with no room
+		 * for its second name */
+		if (werr == EEXIST) { taken_words(dst, why, n); return 409; }
+		if (werr == ENAMETOOLONG) { snprintf(why, n, "%s", T(S_HARE_LONG_NAME)); return 400; }
+		if (card2io_list_full()) { snprintf(why, n, "%s", T(S_GAMEMENU_SYSTEM_FULL)); return 507; }
+		snprintf(why, n, "%s", strerror(werr));
+		return 500;
+	}
+	if (music && g_after_rename) g_after_rename(abs, dst, false);
+	/* Join: the call for paths others keep (a playlist, a video's place) goes here */
+	note_write(dst);
+	note_write(abs);   /* it left one name and arrived at another */
+	note(T(S_HARE_RENAMED), base_of(dst));
+	if (rc) { snprintf(why, n, "%s", strerror(werr)); return 500; }
+	return 200;
+}
+
+/* ---- a rename the launcher does (hare.h) -------------------------------- */
+
+typedef enum { ASK_NONE, ASK_ASKED, ASK_WORKING, ASK_DONE, ASK_REFUSED, ASK_DROPPED } ask_is;
+
+static struct {
+	ask_is   state;
+	int      n;              /* the last number given */
+	unsigned at;             /* when it was asked */
+	char     abs[XFER_PATH_MAX], dst[XFER_PATH_MAX];
+	char     said[XFER_PATH_MAX * 2];
+} g_ask;
+static bool g_game_rename;
+
+static void ask_end(ask_is state, const char *said)
+{
+	g_ask.state = state;
+	snprintf(g_ask.said, sizeof g_ask.said, "%s", said);
+}
+
+/* Dropped here and by the launcher's own look, both on the one thread that
+ * starts the work, so nothing is renamed after "dropped" was said */
+static void ask_age(void)
+{
+	if (g_ask.state == ASK_ASKED && now_ms32() - g_ask.at >= HARE_RENAME_WAIT_MS)
+		ask_end(ASK_DROPPED, "");
+}
+
+/* A path in a console's folder of a games root, none of it hidden */
+static bool in_games(const char *abs)
+{
+	const char *roots[2] = { roms_root(), xfer_card2_games() };
+
+	for (int i = 0; i < 2; i++) {
+		size_t n = roots[i] ? strlen(roots[i]) : 0;
+
+		if (!n || strncmp(abs, roots[i], n) || abs[n] != '/') continue;
+		return strchr(abs + n + 1, '/') && !strstr(abs + n, "/.");
+	}
+	return false;
+}
+
+void hare_set_game_rename(bool on) { g_game_rename = on; }
+
+bool hare_rename_waits(void)
+{
+	ask_age();
+	return g_ask.state == ASK_ASKED;
+}
+
+bool hare_rename_take(char *from, size_t nfrom, char *to, size_t nto)
+{
+	char why[XFER_PATH_MAX * 2];
+	int taken;
+
+	if (!hare_rename_waits()) return false;
+	/* Looked at again: the card may have changed since the ask */
+	if ((taken = name_taken(g_ask.abs, g_ask.dst))) {
+		if (taken < 0) snprintf(why, sizeof why, "%s", T(S_HARE_CANNOT_RENAME));
+		else           taken_words(g_ask.dst, why, sizeof why);
+		ask_end(ASK_REFUSED, why);
+		return false;
+	}
+	/* The parts in it listed where they are going first (parts_follow) */
+	if (!parts_follow(g_ask.abs, g_ask.dst)) {
+		ask_end(ASK_REFUSED, T(S_HARE_NOT_PLACED));
+		return false;
+	}
+	g_ask.state = ASK_WORKING;
+	snprintf(from, nfrom, "%s", g_ask.abs);
+	snprintf(to, nto, "%s", base_of(g_ask.dst));
+	return true;
+}
+
+void hare_rename_done(hare_renamed how, const char *said)
+{
+	char why[XFER_PATH_MAX * 2];
+
+	if (g_ask.state != ASK_WORKING) return;
+	if (how == HARE_RENAME_PLAIN) {
+		int status = rename_now(g_ask.abs, g_ask.dst, why, sizeof why);
+
+		ask_end(status == 200 ? ASK_DONE : ASK_REFUSED, status == 200 ? "" : why);
+		return;
+	}
+	if (how == HARE_RENAME_DONE) {
+		note_write(g_ask.dst);
+		note_write(g_ask.abs);
+		note(T(S_HARE_RENAMED), base_of(g_ask.dst));
+		ask_end(ASK_DONE, said);
+		return;
+	}
+	ask_end(ASK_REFUSED, said);
+}
+
+/* Whether `abs` has a file that an upload replaces only when the page says so:
+ * any but the very one this upload put there (a browser sends a PUT again when
+ * it lost the answer). `k`: what is kept of this upload's file, or NULL */
+static bool put_refused(const char *abs, const kept_up *k)
+{
+	struct stat st;
+
+	return card_lstat(abs, &st) == 0 && !S_ISDIR(st.st_mode) && !(k && kept_in_place(k));
 }
 
 /* Its body is here: the trailer off, the file whole, and in place under its
@@ -2436,13 +2675,18 @@ static void refuse_write(httpd_req *r, const char *raw)
 /* GET: how much of that file is here; DELETE: its part, gone */
 static void route_upload(httpd_req *r, bool del)
 {
-	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160];
+	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160], yes[4];
 	long long size, mod, have = 0, from;
 	struct stat st;
 	kept_up *k;
 	bool busy = false, done = false;
+	char why[128] = "";
+	hj o = {0};
+	size_t len = 0;
+	char *out;
 	int n;
 
+	httpd_query(r, "replace", yes, sizeof yes);
 	httpd_query(r, "p", req, sizeof req);
 	if (!xfer_resolve(req, abs, sizeof abs)) {
 		refuse_write(r, req);
@@ -2478,9 +2722,21 @@ static void route_upload(httpd_req *r, bool del)
 		busy = k->writer != NULL;
 		done = k->done;
 	}
-	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s}",
+	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s",
 	             have, size, busy ? "true" : "false", done ? "true" : "false");
-	httpd_reply(r, 200, "application/json", json, (size_t)n, NULL);
+	hj_put(&o, json, (size_t)n);
+	/* The name got a file, and the PUT would be refused: said here, in the
+	 * same words, for a page that never heard the PUT's own answer */
+	if (strcmp(yes, "1") && put_refused(abs, k)) {
+		char msg[XFER_PATH_MAX * 2];
+
+		taken_words(abs, msg, sizeof msg);
+		JLIT(&o, ",\"taken\":");
+		hj_str(&o, msg);
+	}
+	JLIT(&o, "}");
+	out = hj_done(&o, &len, why, sizeof why);
+	reply_json(r, out, &len, why, T(S_HARE_COULD_NOT));
 }
 
 
@@ -2991,6 +3247,49 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* Album covers: which albums want one, and which release a search reply
 	 * names. See hare_set_albums. */
+	if (!strcmp(path, "/api/album") && !strcmp(m, "GET")) {
+		char why[128] = "";
+		size_t len = 0;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		if (!g_album_list) { httpd_reply_status(r, 404, "no album here"); return; }
+		reply_json(r, g_album_list(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
+		return;
+	}
+	if (!strcmp(path, "/api/album/file") && !strcmp(m, "GET")) {
+		char raw[XFER_PATH_MAX], rel[XFER_PATH_MAX], extra[XFER_PATH_MAX + 64], thumb[4];
+		int fd;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_query(r, "p", raw, sizeof raw);
+		if (!g_album_open || !raw[0] || !xfer_decode(raw, rel, sizeof rel)) {
+			httpd_reply_status(r, 400, T(S_HARE_NOT_PATH));
+			return;
+		}
+		/* A tile's picture is no download, as a cover beside a game is not */
+		httpd_query(r, "thumb", thumb, sizeof thumb);
+		if (!thumb[0] && g_closing) {
+			httpd_reply_status(r, 503, T(S_HARE_CLOSING_REPLY));
+			return;
+		}
+		if ((fd = g_album_open(rel)) < 0) {
+			httpd_reply_status(r, 404, "no such file");
+			return;
+		}
+		if (thumb[0] || strchr(base_of(rel), '"') ||
+		    snprintf(extra, sizeof extra, "Content-Disposition: attachment; filename=\"%s\"\r\n", base_of(rel)) >= (int)sizeof extra)
+			extra[0] = 0;
+		if (httpd_reply_fd(r, fd, mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
+			note(T(S_HARE_SENDING), base_of(rel));
+			httpd_set_tag(r, TAG_SENDING);
+			g_sends++;
+		}
+		return;
+	}
+	if (!strncmp(path, "/api/borders", 12)) {
+		route_borders(r, done, path, m);
+		return;
+	}
 	if (!strcmp(path, "/api/albums/wanted") && !strcmp(m, "GET")) {
 		char why[128] = "";
 		size_t len = 0;
@@ -3234,11 +3533,8 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		/* A taken name, unless it has the very file this upload put there
 		 * (a browser sends a PUT again when it lost the answer) */
 		if (!done && !replace) {
-			struct stat st;
-
 			k = key > 0 ? kept_find(abs) : NULL;
-			if (card_lstat(abs, &st) == 0 && !S_ISDIR(st.st_mode) &&
-			    !(k && k->size == size && k->mod == mod && kept_in_place(k))) {
+			if (put_refused(abs, k && k->size == size && k->mod == mod ? k : NULL)) {
 				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 				reply_taken(r, abs, 412);
 				return;
@@ -3354,7 +3650,6 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		char req[XFER_URL_MAX], to[XFER_URL_MAX];
 		char abs[XFER_PATH_MAX], dst[XFER_PATH_MAX];
 		char *slash;
-		bool music;
 
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); return; }
 		httpd_query(r, "p", req, sizeof req);
@@ -3403,33 +3698,52 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			else           reply_taken(r, dst, 409);
 			return;
 		}
+		if (g_game_rename && in_games(abs)) {
+			char num[16];
+			int len;
+
+			ask_age();
+			if (g_ask.state == ASK_ASKED || g_ask.state == ASK_WORKING) {
+				httpd_reply_status(r, 409, T(S_HARE_RENAME_WAITS));
+				return;
+			}
+			g_ask.state = ASK_ASKED;
+			g_ask.n++;
+			g_ask.at = now_ms32();
+			g_ask.said[0] = '\0';
+			snprintf(g_ask.abs, sizeof g_ask.abs, "%s", abs);
+			snprintf(g_ask.dst, sizeof g_ask.dst, "%s", dst);
+			len = snprintf(num, sizeof num, "%d", g_ask.n);
+			httpd_reply(r, 202, "text/plain", num, (size_t)len, NULL);
+			return;
+		}
 		/* The parts in it listed where they are going first (parts_follow) */
 		if (!parts_follow(abs, dst)) {
 			httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 			return;
 		}
-		/* In Music or Audiobooks, MP4 stopped first if it plays this or from
-		 * in here, and the launcher told after, as for Tidy names */
-		music = tidy_root(abs) != NULL;
-		if (music && g_before_delete) g_before_delete(abs);
-		int rc = card_rename(abs, dst), werr = errno;
+		char why[XFER_PATH_MAX * 2];
+		int status = rename_now(abs, dst, why, sizeof why);
 
-		if (rc < 0) {
-			/* taken since the look above, or a change of capitals
-			 * with no room for its second name */
-			if (werr == EEXIST)            reply_taken(r, dst, 409);
-			else if (werr == ENAMETOOLONG) httpd_reply_status(r, 400, T(S_HARE_LONG_NAME));
-			else if (card2io_list_full())  httpd_reply_status(r, 507, T(S_GAMEMENU_SYSTEM_FULL));
-			else                           httpd_reply_status(r, 500, strerror(werr));
+		if (status == 200) httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		else               httpd_reply_status(r, status, why);
+		return;
+	}
+
+	if (!strcmp(path, "/api/renamed") && !strcmp(m, "GET")) {
+		static const char *const WORD[] = { "", "asked", "working", "done", "refused", "dropped" };
+		char num[16] = "", body[XFER_PATH_MAX * 2 + 16];
+		int len;
+
+		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); return; }
+		httpd_query(r, "n", num, sizeof num);
+		ask_age();
+		if (g_ask.state == ASK_NONE || atoi(num) != g_ask.n) {
+			httpd_reply_status(r, 404, T(S_HARE_CANNOT_RENAME));
 			return;
 		}
-		if (music && g_after_rename) g_after_rename(abs, dst, false);
-		/* Join: the call for paths others keep (a playlist, a video's place) goes here */
-		note_write(dst);
-		note_write(abs);   /* it left one name and arrived at another */
-		note(T(S_HARE_RENAMED), base_of(dst));
-		if (rc) httpd_reply_status(r, 500, strerror(werr));
-		else    httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		len = snprintf(body, sizeof body, "%s\n%s", WORD[g_ask.state], g_ask.said);
+		httpd_reply(r, 200, "text/plain", body, (size_t)len, NULL);
 		return;
 	}
 
@@ -3747,6 +4061,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		if (music && g_before_delete) g_before_delete(abs);
 		int werr = 0;
 		const char *was[MOVE_MAX], *will[MOVE_MAX];
+		bool noted = in_games(abs);
+
+		if (noted && g_move_before) {
+			const char *no = g_move_before(abs, into[0]);
+
+			if (no) { httpd_reply_status(r, 409, no); return; }
+		}
 
 		/* The renames' lines in one write (src/card2io.h) */
 		for (i = 0; i < n; i++) {
@@ -3754,6 +4075,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			will[i] = into[i];
 		}
 		bool full = false;
+		int failed = 0;         /* errno of the rename that stopped the move */
 
 		if (card2io_many(was, will, n)) {
 			if (card2io_list_full()) httpd_reply_status(r, 507, T(S_GAMEMENU_SYSTEM_FULL));
@@ -3765,6 +4087,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 			if (rc < 0) {
 				/* asked now: the way back asks the list again */
+				failed = errno;
 				full = card2io_list_full();
 				break;
 			}
@@ -3772,16 +4095,21 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		card2io_many_done();
 		if (moved < n) {
-			int err = errno, at = moved;
+			int err = failed, at = moved;
 
 			/* Back where they were, what went, so a game is never split */
 			while (moved-- > 0) card_rename(into[moved], from[moved]);
+			/* Told only now: what goes by the game's path looks where the
+			 * game stayed */
+			if (noted && g_move_after) g_move_after();
 			if (err == EEXIST) reply_taken(r, into[at], 409);
 			else if (full) httpd_reply_status(r, 507, T(S_GAMEMENU_SYSTEM_FULL));
 			else httpd_reply_status(r, err == EXDEV ? 400 : 500,
 			                        err == EXDEV ? T(S_HARE_CANNOT_MOVE) : strerror(err));
 			return;
 		}
+		/* Moved and not written out (werr) follows as moved */
+		if (noted && g_move_after) g_move_after();
 		if (music && g_after_rename) g_after_rename(abs, into[0], false);
 		/* Join: the call for paths others keep (a playlist, a video's place) goes here */
 		for (i = 0; i < n; i++) {
@@ -4133,6 +4461,8 @@ void hare_stop(void)
 			g_kept[i].last = kept_now();
 		}
 	httpd_stop();
+	/* What the launcher was asked and has not done dies with the screen */
+	g_ask.state = ASK_NONE;
 	/* The PIN and every session die with the screen. There is nothing left
 	 * listening and nothing left to guess at. */
 	memset(g_pin, 0, sizeof g_pin);

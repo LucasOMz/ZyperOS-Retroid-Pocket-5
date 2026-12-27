@@ -48,6 +48,7 @@
 #ifndef DISPLAYBACK_H
 #define DISPLAYBACK_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "outmode.h"
 
@@ -80,6 +81,11 @@ int displayback_modes(int fd, uint32_t connector, outmode *m, int cap);
  * max_ms 0, one try. Returns the ms it took (0: at once), or -1 with *err the
  * last refusal's errno. */
 int displayback_master(int fd, unsigned max_ms, int *err);
+
+/* Waits up to max_ms for the flip under way to land: the kernel then leaves
+ * its event on `fd`, which SDL reads at its next swap and which is only
+ * looked at here. False when none came, or with no fd. */
+bool displayback_landed(int fd, int max_ms);
 
 /* With master: a picture on the panel's CRTC. 0 when one is up already (a
  * clean end: the game's last frame), 1 when there was none and a black one is

@@ -343,7 +343,9 @@ void        diatom_options_clear_pending(void);
  * it talks back.
  *
  * The governing rule is about the DISPLAY: ERROR means the game never started,
- * EXIT means it ran and stopped. A launcher that hears RUNNING stops drawing. */
+ * EXIT means it ran and stopped. A launcher that hears RUNNING stops drawing,
+ * and SHOWN, once after each RUNNING, says that a frame of the game's has
+ * reached the panel, so what the launcher drew last has left it. */
 typedef enum {
 	DIATOM_MSG_NONE = 0,
 	DIATOM_MSG_RUN,
@@ -382,6 +384,8 @@ typedef enum {
 	DIATOM_MSG_SETAUDIO,   /* send it to `device`; empty means the default */
 	DIATOM_MSG_MUTE,       /* report whether the output is being held off */
 	DIATOM_MSG_SETMUTE,    /* hold it off, or release it: `on` = 1 | 0 */
+	DIATOM_MSG_SPEAKERQUIET,    /* report whether the speaker is to be silent for a TV */
+	DIATOM_MSG_SETSPEAKERQUIET, /* silent while a TV plays the sound, or not: `on` = 1 | 0 */
 	DIATOM_MSG_QUIET,      /* report whether the game's own sound is held silent */
 	DIATOM_MSG_SETQUIET,   /* hold it silent, or let it play: `on` = 1 | 0 */
 	DIATOM_MSG_SPEED,      /* report the speed step: 1, 1.5, 2, 3 or max */
@@ -451,6 +455,13 @@ typedef enum {
 	 * Sounds Off). No answer; ERROR code=bad_pop for a file it cannot read,
 	 * and then none. */
 	DIATOM_MSG_SETPOP,
+	/* The recording pill's words (diatom_port_rec): `path`, a picture as
+	 * OVERLAY's is, sent as HOTKEY key=rec is heard. No answer; one that
+	 * cannot be read leaves the pill its dot and its time. Or `recwhole`,
+	 * how the launcher's own recording stands now. Or `end`: the game's own
+	 * ends, answered REC with its path; in a pause at once, REC end=none
+	 * where there is none (after an ERROR where it failed). */
+	DIATOM_MSG_SETREC,
 	/* The launcher went away - or was displaced by a newer one, which means
 	 * the same thing. The game keeps running. */
 	DIATOM_MSG_HANGUP
@@ -581,6 +592,28 @@ typedef struct {
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */
 	char shots[1024];
+	/* RUN rec=: what makes a screen recording's video of the game (ZyperOS's
+	 * zyrec, src/rec.h), a program's path: MENU's screenshot chord held
+	 * starts one and ends it. "off": this handheld records, and not this
+	 * system's games: the hold takes the screenshot and says so. Absent, no
+	 * hold at all: the chord is its press, as ever */
+	char rec[1024];
+	/* RUN recgpu=1: a core that draws with the GPU is recorded too, each
+	 * frame read back. Absent, its hold is as rec=off's */
+	int  recgpu;
+	/* RUN and SETREC recwhole=: the launcher records the whole screen
+	 * (src/sysrec.h there). 1: a hold for a game that rec= does not make is
+	 * HOTKEY key=recwhole, and the launcher begins one. 2: one runs, and
+	 * every hold is that, to end it. 0, absent in RUN: it does not. -1, a
+	 * SETREC without it */
+	int  recwhole;
+	/* ...and recms=, how long the one that runs has, for its pill */
+	unsigned recms;
+	/* SETREC recagain=1: `path` is the pill's second words, and it opens
+	 * again with them */
+	int  recagain;
+	/* SETREC end=1: the recording of the game ends now */
+	int  recend;
 	char layout[16];       /* SETSCREENS: a name from scr_layout_names */
 	char swap[4];          /* SETSCREENS: "1" | "0"; empty leaves it */
 	int  console;          /* RUN / SETCHEEVOS */
@@ -590,8 +623,8 @@ typedef struct {
 	char value[128];       /* SETOPT */
 	char map[512];         /* SETMAP */
 	char lkind[32];        /* SETLEVEL: volume | brightness */
-	/* SETMUTE and SETQUIET. Both booleans. The mute is a cut measured inaudible
-	 * at both ends, so nothing ramps it; quiet is a step in the samples, so
+	/* SETMUTE, SETSPEAKERQUIET and SETQUIET. All booleans. The first two are
+	 * a cut measured inaudible at both ends, so nothing ramps them; quiet is a step in the samples, so
 	 * audio.c fades it. */
 	int  on;
 	int  blink;            /* SETLOWBATTERY: the disc blinks */

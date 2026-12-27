@@ -43,6 +43,7 @@
 #include "../src/card2io.h"
 #include "../src/card2.h"
 #include "../src/card2lib.h"
+#include "../src/gamern_ask.h"
 #include "../src/hare.h"
 #include "../src/i18n.h"
 #include "../src/monoclock.h"
@@ -615,6 +616,15 @@ static long long upload_have(const char *key, bool *busy, bool *done)
 	return strtoll(h + 7, NULL, 10);
 }
 
+/* Whether GET /api/upload says the name of `key` is taken, its answer in `b` */
+static bool upload_taken(const char *key, char *b, size_t n)
+{
+	char url[512];
+
+	snprintf(url, sizeof url, "/api/upload?%s", key);
+	return req("GET", url, g_cookie, NULL, 0, b, n) == 200 && json_ok(b) && strstr(b, "\"taken\":\"");
+}
+
 /* Until the handheld holds `want` bytes of it, written by a request or not
  * as `busy` says: the server's thread takes a moment to see a hang-up */
 static bool wait_have(const char *key, long long want, bool busy)
@@ -904,6 +914,218 @@ static int answer_on(int fd)
 	char resp[2048];
 
 	return head_on(fd, resp, sizeof resp);
+}
+
+/* ---- a game's rename, the launcher's part (src/gamern_ask.h) ----------- */
+
+/* A file under the check's own root, made with the folders it is in */
+static void put_at(const char *rel, const char *text)
+{
+	char p[1200];
+	int i, n = snprintf(p, sizeof p, "%s/%s", g_root, rel);
+
+	for (i = (int)strlen(g_root) + 1; i < n; i++)
+		if (p[i] == '/') { p[i] = '\0'; mkdir(p, 0777); p[i] = '/'; }
+	mkfile(p, text);
+}
+
+static bool at_root(const char *rel)
+{
+	char p[1200];
+
+	snprintf(p, sizeof p, "%s/%s", g_root, rel);
+	return exists(p);
+}
+
+/* The result of ask `n` as the page reads it: "state\nsentence" */
+static const char *ask_state(const char *n)
+{
+	static char body[1024];
+	char url[200];
+
+	snprintf(url, sizeof url, "/api/renamed?n=%s", n);
+	if (req("GET", url, g_cookie, NULL, 0, body, sizeof body) != 200) return "?";
+	return body;
+}
+
+/* The launcher's turn, on one thread with the polls as it is on the handheld:
+ * they stop while it works */
+static bool take_ask(char *from, size_t nf, char *to, size_t nt)
+{
+	bool got;
+
+	g_stop = 1;
+	pthread_join(g_thread, NULL);
+	g_thread = 0;
+	got = hare_rename_take(from, nf, to, nt);
+	serve_polls();
+	return got;
+}
+
+static void ask_done(hare_renamed how, const char *said)
+{
+	g_stop = 1;
+	pthread_join(g_thread, NULL);
+	g_thread = 0;
+	hare_rename_done(how, said);
+	serve_polls();
+}
+
+static const char *g_folder_no;
+static int g_folder_asked, g_folder_told;
+
+static const char *folder_before(const char *from, const char *to)
+{
+	(void)from;
+	(void)to;
+	g_folder_asked++;
+	return g_folder_no;
+}
+
+static void folder_after(void) { g_folder_told++; }
+
+/* A game of two files whose second one goes before its turn: what the caller
+ * is asked and told */
+static char g_cut_file[1200];
+static bool g_cut_told_home;
+static int  g_cut_told;
+
+static const char *cut_before(const char *from, const char *to)
+{
+	(void)from;
+	(void)to;
+	unlink(g_cut_file);
+	return NULL;
+}
+
+static void cut_after(void)
+{
+	g_cut_told++;
+	g_cut_told_home = at_root("card/Roms/Game Boy/Two.cue");
+}
+
+static void game_rename_rows(void)
+{
+	static system_cfg gb;
+	static char states[1200], saves[1200], cheats[1200];
+	const gr_system sys = { &gb, NULL, NULL };
+	gr_places at = { g_roms, NULL, saves, states, cheats, NULL };
+	char from[XFER_PATH_MAX], to[XFER_NAME_MAX], n[64], p[1200];
+	gr_asked got;
+
+	printf("  a game's rename is asked of the launcher, and answered by its number:\n");
+	snprintf(gb.folder, sizeof gb.folder, "Game Boy");
+	snprintf(gb.tag, sizeof gb.tag, "GB");
+	snprintf(gb.core, sizeof gb.core, "mgba");
+	snprintf(gb.exts, sizeof gb.exts, "gb,zip");
+	snprintf(saves, sizeof saves, "%s/card/Saves", g_root);
+	snprintf(states, sizeof states, "%s/shared/.zyperos", g_root);
+	snprintf(cheats, sizeof cheats, "%s/card/Cheats", g_root);
+	put_at("card/Roms/Game Boy/Asked (USA).gb", "rom");
+	put_at("card/Roms/Game Boy/Other.gb", "rom");
+	put_at("card/Saves/Asked (USA).srm", "save");
+	put_at("shared/.zyperos/Game Boy/Asked (USA).gb.auto.state", "st");
+	put_at("card/Roms/Game Boy/.media/Asked (USA).png", "png");
+	hare_set_game_rename(true);
+	CHECK(open_in(), "File Transfer did not open for the rename rows");
+
+	CHECK(req("POST", "/api/rename?p=roms/Game%20Boy/Asked%20(USA).gb&to=Asked.gb", g_cookie, NULL, 0,
+	          n, sizeof n) == 202, "a game's rename was not held for the launcher");
+	CHECK(at_root("card/Roms/Game Boy/Asked (USA).gb"), "the server renamed the game itself");
+	CHECK(!strncmp(ask_state(n), "asked\n", 6), "a waiting ask reads \"%s\"", ask_state(n));
+	CHECK(post("/api/rename?p=roms/Game%20Boy/Other.gb&to=Second.gb", g_cookie) == 409,
+	      "a second ask was taken while the first waited");
+
+	CHECK(take_ask(from, sizeof from, to, sizeof to) && !strcmp(to, "Asked.gb"), "the launcher got no ask");
+	CHECK(!strncmp(ask_state(n), "working\n", 8), "a taken ask reads \"%s\"", ask_state(n));
+	gr_ask(&at, &sys, 1, from, to, &got);
+	CHECK(got.how == GR_ASK_DONE, "the game was not renamed: %d %d", got.how, got.why);
+	ask_done(HARE_RENAME_DONE, "");
+	CHECK(!strncmp(ask_state(n), "done\n", 5), "a done ask reads \"%s\"", ask_state(n));
+	CHECK(at_root("card/Roms/Game Boy/Asked.gb") && at_root("card/Saves/Asked.srm") &&
+	      at_root("shared/.zyperos/Game Boy/Asked.gb.auto.state") &&
+	      at_root("card/Roms/Game Boy/.media/Asked.png"),
+	      "a save, a state or the cover did not follow the page's rename");
+	CHECK(!take_ask(from, sizeof from, to, sizeof to), "an ask was taken twice");
+
+	/* A taken name is refused at once, with nothing asked */
+	CHECK(post("/api/rename?p=roms/Game%20Boy/Other.gb&to=Asked.gb", g_cookie) == 409,
+	      "a taken name was not refused");
+	CHECK(!hare_rename_waits(), "a refused name was asked of the launcher");
+
+	/* No game: the launcher hands it back, and the server renames it */
+	put_at("card/Roms/Game Boy/gamelist.txt", "x");
+	CHECK(req("POST", "/api/rename?p=roms/Game%20Boy/gamelist.txt&to=list.txt", g_cookie, NULL, 0,
+	          n, sizeof n) == 202, "a file in a console's folder was not asked");
+	CHECK(take_ask(from, sizeof from, to, sizeof to), "no ask");
+	ask_done(HARE_RENAME_PLAIN, "");
+	CHECK(!strncmp(ask_state(n), "done\n", 5) && at_root("card/Roms/Game Boy/list.txt"),
+	      "a file that is no game was not renamed: %s", ask_state(n));
+
+	/* Refused by the launcher: its sentence, and no change */
+	CHECK(req("POST", "/api/rename?p=roms/Game%20Boy/Other.gb&to=Open.gb", g_cookie, NULL, 0,
+	          n, sizeof n) == 202, "no ask");
+	CHECK(take_ask(from, sizeof from, to, sizeof to), "no ask");
+	ask_done(HARE_RENAME_NO, "that game is open");
+	CHECK(!strcmp(ask_state(n), "refused\nthat game is open") && at_root("card/Roms/Game Boy/Other.gb"),
+	      "a refusal reads \"%s\"", ask_state(n));
+
+	/* A launcher that does not come to it: dropped, and nothing happens later */
+	CHECK(req("POST", "/api/rename?p=roms/Game%20Boy/Other.gb&to=Late.gb", g_cookie, NULL, 0,
+	          n, sizeof n) == 202, "no ask");
+	usleep((HARE_RENAME_WAIT_MS + 200) * 1000);
+	CHECK(!strncmp(ask_state(n), "dropped\n", 8), "an ask nobody took reads \"%s\"", ask_state(n));
+	CHECK(!take_ask(from, sizeof from, to, sizeof to), "a dropped ask was still taken");
+	CHECK(at_root("card/Roms/Game Boy/Other.gb"), "a dropped ask renamed the file");
+	CHECK(get("/api/renamed?n=99999", g_cookie) == 404, "a number never given was answered");
+
+	/* Outside the consoles' folders the server renames at once */
+	put_at("card/Roms/Game Boy/.media/note.txt", "x");
+	CHECK(post("/api/rename?p=roms/Game%20Boy/.media/note.txt&to=n2.txt&hidden=1", g_cookie) == 200,
+	      "a file of the shelf's own folder was held");
+
+	/* A folder of games: asked before it moves and told after, for a move
+	 * and for a rename */
+	put_at("card/Roms/Game Boy/Packs/One.gb", "rom");
+	put_at("card/Roms/Game Boy/Into/.keep", "");
+	hare_set_move(folder_before, folder_after);
+	g_folder_no = "not that folder";
+	CHECK(post("/api/move?p=roms/Game%20Boy/Packs&to=roms/Game%20Boy/Into", g_cookie) == 409 &&
+	      at_root("card/Roms/Game Boy/Packs/One.gb"), "a refused folder moved");
+	g_folder_no = NULL;
+	CHECK(post("/api/move?p=roms/Game%20Boy/Packs&to=roms/Game%20Boy/Into", g_cookie) == 200 &&
+	      at_root("card/Roms/Game Boy/Into/Packs/One.gb"), "a folder of games did not move");
+	CHECK(g_folder_asked == 2 && g_folder_told == 1, "a move asked %d times, told %d",
+	      g_folder_asked, g_folder_told);
+	CHECK(req("POST", "/api/rename?p=roms/Game%20Boy/Into&to=Inside", g_cookie, NULL, 0,
+	          n, sizeof n) == 202 && take_ask(from, sizeof from, to, sizeof to), "no ask for a folder");
+	ask_done(HARE_RENAME_PLAIN, "");
+	CHECK(at_root("card/Roms/Game Boy/Inside/Packs/One.gb") && g_folder_asked == 3 && g_folder_told == 2,
+	      "a folder's rename asked %d times, told %d", g_folder_asked, g_folder_told);
+	put_at("card/Roms/Game Boy/Lone.gb", "rom");
+	CHECK(post("/api/move?p=roms/Game%20Boy/Lone.gb&to=roms/Game%20Boy/Inside", g_cookie) == 200 &&
+	      g_folder_asked == 4 && g_folder_told == 3, "a game's move asked %d times, told %d",
+	      g_folder_asked, g_folder_told);
+
+	/* A move of two files that stops at the second: the caller is told once,
+	 * after the first is back where it was */
+	put_at("card/Roms/Game Boy/Two.cue", "FILE \"Two.bin\" BINARY\n");
+	put_at("card/Roms/Game Boy/Two.bin", "x");
+	snprintf(g_cut_file, sizeof g_cut_file, "%s/card/Roms/Game Boy/Two.bin", g_root);
+	hare_set_move(cut_before, cut_after);
+	CHECK(post("/api/move?p=roms/Game%20Boy/Two.cue&to=roms/Game%20Boy/Inside", g_cookie) != 200 &&
+	      at_root("card/Roms/Game Boy/Two.cue"), "a move that stopped left its first file moved");
+	CHECK(g_cut_told == 1 && g_cut_told_home, "told %d times, the first file at home %d",
+	      g_cut_told, g_cut_told_home);
+	hare_set_move(NULL, NULL);
+
+	/* Closing the screen, as a game's start does, drops what waits */
+	CHECK(post("/api/rename?p=roms/Game%20Boy/Other.gb&to=Gone.gb", g_cookie) == 202, "no ask");
+	serve_down();
+	CHECK(!hare_rename_waits(), "an ask outlived the screen");
+	hare_set_game_rename(false);
+	snprintf(p, sizeof p, "%s/card/Roms/Game Boy/Other.gb", g_root);
+	CHECK(exists(p), "closing renamed the file");
 }
 
 int main(void)
@@ -2074,6 +2296,11 @@ int main(void)
 				put_head(url, sizeof data - 250000, resp, sizeof resp);
 				CHECK(strstr(resp, "HTTP/1.1 412"), "a paused upload was to go over a new file: %s", resp);
 			}
+			/* A page that lost that answer asks, and hears the same */
+			CHECK(upload_taken(K, b, sizeof b) && strstr(b, "Disc.bin"),
+			      "the question does not say the name is taken: %s", b);
+			snprintf(url, sizeof url, "%s&replace=1", K);
+			CHECK(!upload_taken(url, b, sizeof b), "Replace is told the name is taken: %s", b);
 			CHECK(file_bytes(dest, back, sizeof back) == 6 && upload_have(K, NULL, &done) == 250000 && !done,
 			      "a refused resume did not leave both files as they were");
 			snprintf(url, sizeof url, "/api/file?%s&from=250000&replace=1", K);
@@ -2107,6 +2334,30 @@ int main(void)
 			CHECK(req("PUT", url, g_cookie, "", 0, b, sizeof b) == 200, "Replace at the end was refused: %s", b);
 			CHECK(file_bytes(dest, back, sizeof back) == (long)sizeof data && !exists(part),
 			      "the kept upload is not the file");
+			CHECK(!upload_taken(K, b, sizeof b), "the file this upload put there is called taken: %s", b);
+			/* A refused client that sends its whole body before it reads, as
+			 * a browser does */
+			{
+				static char big[4 * 1024 * 1024];
+				char head[512];
+				size_t got = 0;
+				ssize_t r = 0;
+				int fd = dial(), n2;
+
+				n2 = snprintf(head, sizeof head, "PUT /api/file?p=roms/NES/Disc.bin HTTP/1.1\r\n"
+				              "Host: x\r\nCookie: hare=%s\r\nContent-Length: %zu\r\n\r\n",
+				              g_cookie, sizeof big);
+				CHECK(put_all(fd, head, (size_t)n2) && put_all(fd, big, sizeof big),
+				      "the connection broke under a refused upload");
+				b[0] = '\0';
+				while (got + 1 < sizeof b && !complete(b, got) && (r = recv(fd, b + got, sizeof b - got - 1, 0)) > 0) {
+					got += (size_t)r;
+					b[got] = '\0';
+				}
+				CHECK(strstr(b, "HTTP/1.1 412") && strstr(b, "Disc.bin"),
+				      "the refusal did not reach a client still sending: %s", b);
+				close(fd);
+			}
 			/* The browser sending a PUT it never heard the answer to */
 			snprintf(url, sizeof url, "/api/file?%s&from=0", K);
 			CHECK(req("PUT", url, g_cookie, data, sizeof data, b, sizeof b) == 200,
@@ -3233,6 +3484,8 @@ int main(void)
 		      "the cable outlived the screen: \"%s\"", b);
 		serve_down();
 	}
+
+	game_rename_rows();
 
 	rmtree(g_root);
 	if (failures) { printf("\n%d check(s) failed\n", failures); return 1; }

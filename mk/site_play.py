@@ -9,7 +9,8 @@ and the handheld never show different pads. Where the handheld would be is
 site/play-demo/demo.js, a stand-in that speaks its messages; the game it
 shows is the landing page's own (site/player-two.js).
 
-Copied as they are: play.css, frame.js, art.js, pad.js, play.js, and Zyper
+Copied as they are: every script and style sheet of the page's own that
+index.html loads (so a file the play page gains comes too), and Zyper
 (res/web/zyper.svg). Changed, each change checked so that a new play page
 cannot leave it undone without a failed build:
 
@@ -32,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLAY = ROOT / "res/web/play"
 WORDS = ROOT / "res/web/i18n"
 DEMO = ROOT / "site/play-demo"
-AS_IS = ("play.css", "frame.js", "art.js", "pad.js", "play.js")
+CHANGED = ("frame.css", "theme.css")
 
 
 def fail(message):
@@ -44,6 +45,15 @@ def swap(text, old, new, what, count=1):
     if text.count(old) != count:
         fail(f"{what}: expected {count} of {old!r}")
     return text.replace(old, new)
+
+
+def own_files(page):
+    """The page's own scripts and style sheets, the ones made here left out:
+    as index.html loads them, so none is left behind"""
+    names = re.findall(r'<(?:script src|link rel="stylesheet" href)="([^"/:]+)"', page)
+    if "play.js" not in names or any(c not in names for c in CHANGED):
+        fail(f"index.html: expected play.js, {' and '.join(CHANGED)} among what it loads, got {names}")
+    return [n for n in names if n not in CHANGED]
 
 
 def faces():
@@ -60,7 +70,8 @@ def main():
     ap.add_argument("--out", required=True)
     out = Path(ap.parse_args().out) / "play-demo"
     (out / "i18n").mkdir(parents=True, exist_ok=True)
-    for name in AS_IS:
+    page = (PLAY / "index.html").read_text(encoding="utf-8")
+    for name in own_files(page):
         shutil.copyfile(PLAY / name, out / name)
     for f in DEMO.iterdir():
         shutil.copyfile(f, out / f.name)
@@ -74,7 +85,6 @@ def main():
     css = css.replace(own[0], faces() + "\n").replace(own[1], "")
     (out / "frame.css").write_text(css, encoding="utf-8")
 
-    page = (PLAY / "index.html").read_text(encoding="utf-8")
     page = swap(page, '<link rel="stylesheet" href="theme.css">',
                 '<link rel="stylesheet" href="theme.css">\n<link rel="stylesheet" href="demo.css">', "index.html")
     # No page of the site's own: out of the search engines, and said so in

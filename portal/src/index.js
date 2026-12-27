@@ -404,7 +404,7 @@ const board = {
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     // What it could not decide, in the staff channel
-    await discord.tellPending(env).catch(e => console.error("review notice", e.message));
+    await discord.tellPending(env, ctx).catch(e => console.error("review notice", e.message));
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));
     // Up to 33 requests, and long answers to read: not in a release's tick
     if (!part) await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));

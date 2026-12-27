@@ -17,6 +17,7 @@
  * sticks, the speaker, the headphones, brightness and Wi-Fi
  * (docs/devices/r36s.md, "The R36H Pro Max"). */
 #include "profile.h"
+#include "try_rec.h"
 #include "r36hpromax_buttons.h"
 #include "r36hpromax_input.h"
 #include "r36hpromax_gpio.h"
@@ -100,4 +101,5 @@ const device_profile device_profile_r36hpromax = {
 	/* The port's 5 V: the R36S tree's vcc_host, its controller's
 	 * vbus-supply */
 	.usb_5v = "vcc_host",
+	.rec_systems = try_rec,
 };

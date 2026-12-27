@@ -9,8 +9,9 @@
 #include "db.h"
 #include "dlq.h"
 #include "ds/glyph.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "esmedia.h"
+#include "gamern_screen.h"
 #include "i18n.h"
 #include "macfiles.h"
 #include "panel.h"
@@ -180,12 +181,6 @@ static void let_go(void)
 	}
 }
 
-static void say(int mark, const char *text)
-{
-	ds_pop_say(mark, text, plat_now_ms());
-	redraw_now();
-}
-
 void card2_unread_text(const card2_listing *l, char *out, size_t n)
 {
 	char names[3 * (LIB_NAME + 2)] = "";
@@ -228,7 +223,7 @@ static void say_joined(const char *fact, const card2_listing *l)
 	char text[768];
 
 	card2_facts_text(fact, l, card2_put_in_take(&g_st), text, sizeof text);
-	say(UI_GLYPH_CARD, text);
+	hometoast_say(TOASTART_SD, l && l->unread_n > 0 ? TOAST_WARNING : TOAST_PLAIN, text, false);
 }
 
 /* The second card's folders known by their systems (lib_folder_home): an
@@ -539,7 +534,12 @@ static void state_moved(app *a)
 	const card2_state *st = card2_now();
 
 	/* A change of capitals cut on this card, now it is in (src/card2io.h) */
-	if (mounted(st)) card2io_recase_run();
+	/* ...and its games whose rows wait for it (gamern_ask.h), before it is
+	 * listed */
+	if (mounted(st)) {
+		card2io_recase_run();
+		games_moved_finish(NULL);
+	}
 	for (;;) {
 		card2_do d = card2_decide(&g_st, st, mounted(st) ? card2_use(db_dev(), st->serial) : CARD2_USE_UNASKED);
 
@@ -567,7 +567,8 @@ static void state_moved(app *a)
 			fprintf(stderr, "card2: the card is out (state %d): its %d games grey\n", (int)st->state,
 			        g_lib.games);
 			pictures_again(a);
-			say(UI_GLYPH_CARD_OUT, T(S_CARD2_POP_OUT));
+			hometoast_show(&(notice){ .head = T(S_CARD2_POP_OUT), .art = TOASTART_SD, .gray = true,
+			                          .whole = true }, NULL, NULL, 0);
 			return;
 		case CARD2_DO_DROP:
 			fprintf(stderr, "card2: another card (%s): the last one's games leave\n", st->serial);
@@ -819,7 +820,8 @@ bool card2_shelf_deny(const game_entry *g)
 	/* In its slot for the asked repair: nothing to put back */
 	if (g_st.repairing) return true;
 	snprintf(line, sizeof line, T(S_CARD2_POP_PUT_BACK), plat_slot2_name());
-	say(UI_GLYPH_CARD_OUT, line);
+	hometoast_show(&(notice){ .head = line, .art = TOASTART_SD, .gray = true, .quiet = true, .whole = true },
+	               NULL, NULL, 0);
 	return true;
 }
 

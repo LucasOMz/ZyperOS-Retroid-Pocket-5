@@ -21,6 +21,7 @@
 #include "status.h"
 #include "sysupdate.h"
 #include "texload.h"
+#include "toastart.h"
 
 #include <SDL.h>
 #include <signal.h>
@@ -405,6 +406,9 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
 void book_keep(bool now);
+/* Files of MP4's are gone from the card: the keepers of a video's and a
+ * book's place forget the one they remember */
+void mp4_places_forget(void);
 /* MP4's resume row gone (src/mp4resume.h): a port about to take the sound,
  * after which nothing should open by itself */
 void resume_clear(void);
@@ -543,7 +547,11 @@ void gm_quit(void);
 bool srm_lost_take(void);
 /* A pop-up over the running game, as the quick slot's (main.c's popup_now):
  * `head` and under it `body`, at the top for about a second and a half */
-void popup_say(const char *head, const char *body);
+void popup_say(toastart_id art, const char *head, const char *body);
+/* ...and how it went (src/toast.h), with the picture at `path` small beside
+ * the words: a screenshot, or a recording's still, and with `body` NULL the
+ * folder it went to. `path` NULL: a camera, and no folder */
+void popup_picture(toast_tone tone, const char *head, const char *body, const char *path);
 /* A Ports shelf's core, and a standalone emulator's: "run:<script>"
  * (main.c's launch_port hands both to launch.sh) */
 #define PORT_CORE    "port"

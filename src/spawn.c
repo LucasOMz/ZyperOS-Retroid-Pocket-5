@@ -165,6 +165,14 @@ static ssize_t read_all(int fd, void *buf, size_t n)
  * file is only worth what it names. */
 long spawn_detached(char *const argv[], char *const envp[], const char *workdir)
 {
+	return spawn_detached_with(argv, envp, workdir, -1);
+}
+
+/* `keep` is the one descriptor that is not closed. The caller has it
+ * close-on-exec, so that no other program gets it; the mark is taken off in
+ * the program alone (fcntl is async-signal-safe too). */
+long spawn_detached_with(char *const argv[], char *const envp[], const char *workdir, int keep)
+{
 	struct rlimit lim;
 	int fd[2], top, err = 0;
 	pid_t mid, pid = -1;
@@ -189,7 +197,8 @@ long spawn_detached(char *const argv[], char *const envp[], const char *workdir)
 			if (write(fd[1], &pid, sizeof pid) < 0) { /* the parent reads none */ }
 			setsid();
 			for (i = 3; i < top; i++)
-				if (i != fd[1]) close(i);
+				if (i != fd[1] && i != keep) close(i);
+			if (keep >= 0) fcntl(keep, F_SETFD, 0);
 			if (workdir && chdir(workdir) != 0) { /* still try */ }
 			if (envp) execve(argv[0], argv, envp);
 			else execv(argv[0], argv);
