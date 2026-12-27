@@ -6,7 +6,7 @@ CHECKS += check-music-pages
 #| the .lrc file beside it, X's Play Next puts a song after the one
 #| playing, Down on Now Playing opens Up Next, SELECT closes one screen alone, Y makes a favorite kept
 #| in Music/Playlists/Favorites.m3u8 that Playlists lists, and B leaves to the home
-#| The Sleep Timer in More turns from Off to End of Song, Playlists' Menu Music plays that folder's songs,
+#| The Sleep Timer in Details turns from Off to End of Song, Playlists' Menu Music plays that folder's songs,
 #| MENU on a page of the Library is MP4's menu, and Search finds songs by the words typed
 #| A favorite moved up keeps its place when the favorites change next, and the record of what was
 #| played keeps what another process counted meanwhile. A song's Details on a playlist's page has
