@@ -13,7 +13,7 @@ takes one built already (--site), serves it from this process and plays it:
 - the phone's page is the play page: it says Player 2, and its picture is
   the handheld's, pixel for pixel
 - every script, style sheet and picture of the demo has its content's version
-  in its address and a year in site/_headers, so a browser never puts a file
+  in its address and a year in the built site's _headers, so a browser never puts a file
   kept from before in the page of now
 - a browser that did all the same, with files of before the keyboard's
   guide: no guide, and the section as wide and as tall as without one
@@ -376,7 +376,7 @@ def addresses(tab, base):
     files = sorted({u[len(base):] for u in asked if not u.split('?')[0].endswith('.html')})
     check(len(files) >= 10, f'the demo asks for its files ({len(files)})')
     headers, rule = {}, None
-    for line in (ROOT / 'site/_headers').read_text().splitlines():
+    for line in (site_dir / '_headers').read_text().splitlines():
         if line.startswith('/'):
             rule = line.strip()
         elif rule and 'Cache-Control' in line:
