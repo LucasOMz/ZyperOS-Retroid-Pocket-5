@@ -34,17 +34,9 @@ folder (`zy_save`, `zy_dir(app, ZY_DIR_DATA)`), which is
 
 An app links the handheld's C library, SDL2 and SDL2_ttf, and does not
 carry them. A library that the handhelds do not have, one that opens a ZIP
-or reads XML, the app carries as source.
-
-- **Its `.c` files** go in the app's folder or in `src/` itself, and its
-  headers beside them. A folder under `src/` is not built.
-- **Its license** goes in `licenses/`, one file for the library.
-- **It is built as your own code is:** C (gnu11) with `-Wall -Wextra`, and
-  no step of its own. A library that needs a build step of its own cannot
-  come this way.
-- **`ZYPER_CFLAGS` and `ZYPER_LIBS` do not travel.** They are read from
-  your shell, and nothing in the app's folder carries them. An app that
-  builds only with them builds on your computer alone.
+or reads XML, the app carries as source: a folder in `parts/`, a file beside
+it that says how it is compiled, and its license in `licenses/`.
+[A library of your own](libraries.md) has each step.
 
 ## Large files
 

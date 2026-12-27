@@ -8,7 +8,8 @@
  *
  * One code for the two programs that run the motor outside a game: the
  * launcher, for a Rumble row's step (src/device/brick.c, plat_rumble_buzz),
- * and portkeys, for an app that asked for the motor (tools/pkdev_brick.c).
+ * and portkeys, for an app that asked for the motor, and to find the rail
+ * and open the pin for a port's (tools/pkdev_brick.c).
  * Each includes this once and has its own thread and its own state; they
  * never run together, the launcher being stopped while an app has the
  * screen. In a game Diatom's port drives the pin (diatom/port/brick.c). */

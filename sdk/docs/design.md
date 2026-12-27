@@ -25,6 +25,8 @@ An app draws in pixels and lays out in units. The canvas is 768 units high on ev
 
 All of them are constants in `zyper/tokens.h`, with the space scale (`ZY_SPACE_1` to `ZY_SPACE_7`) and the corners (`ZY_RADIUS_PANEL`, `ZY_RADIUS_CARD`, `ZY_RADIUS_ROW`, `ZY_RADIUS_KEY`, `ZY_RADIUS_CHIP`). Write the name and never the number. [Design tokens](tokens.md) has each number.
 
+[The design system](../../docs/system/design.md) says where every color, size, font and picture of ZyperOS comes from. Read it before you draw a screen of your own.
+
 Never count on a width. `ZY_PANEL_W`, the menu panel's 800 units, is wider than a square screen's 768. Ask `zy_screen_of`, and try the app as a 4:3, a 16:9 and a square handheld: [Test without a handheld](test.md).
 
 ## Color by role

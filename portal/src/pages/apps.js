@@ -1,5 +1,5 @@
 // Apps on the Board's pages (src/apps.js): the Apps area's list, an app's
-// panel on its item, the maintainers' rows on To review, and the buttons'
+// panel on its item, the maintainers' rows in the Control Room, and the buttons'
 // routes. Every word of a maker's shown here (a name, a line, a reason) is
 // text, escaped; a link is made only from an address held to its form.
 import { html, done } from "../http.js";
@@ -130,7 +130,7 @@ ${maint ? controls(app, pull, decisions, { store: await storeBuild(env.DB, app) 
 <details class="how"><summary>${tr("Decisions")} · ${decisions.length}</summary><ol class="stream">${decisions.map(d => decisionRow(d, maint))}</ol></details></section>` };
 }
 
-// To review's rows for apps (src/maint.js): what is flagged, each with
+// The Control Room's rows for apps, under For you: what is flagged, each with
 // ZyperBot's line, the reasons and the buttons; then the versions on their
 // way out by themselves, each with a way to hold it
 export async function appQueue(env, p) {
@@ -180,7 +180,7 @@ async function who(req, env, id, { maker = false } = {}) {
   const maint = p.roles.has("maint"), mine = maker && !!p.github_id && String(p.github_id) === String(app.maker_github);
   return maint || mine ? { p, app, maint } : {};
 }
-const answer = async (req, id, f, r, ok) => done(f.get("back") === "inbox" ? "/board/inbox" : `/board/${id}`, r.ok ? ok : r.error);
+const answer = async (req, id, f, r, ok) => done(f.get("back") === "inbox" ? "/board/control-room" : `/board/${id}`, r.ok ? ok : r.error);
 
 export async function approveRoute(req, env, ctx, id) {
   const { p, app } = await who(req, env, id);

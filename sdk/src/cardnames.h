@@ -91,12 +91,12 @@ static const struct {
 /* Every design of the system's art, by its key */
 static const char *const ZY__ART_KEYS[] = {
 	"32X", "3DO", "A2600", "A5200", "A7800", "ADD", "ALLGAMES", "APPS", "ARCADE", "AW",
-	"BGM", "BIOS", "BOOKS", "COLECO", "COLLECTIONS", "DC", "DOOM", "FAVORITES", "FOLDER", "GB",
-	"GBA", "GBC", "GENESIS", "GG", "GW", "J2ME", "LYNX", "MAME", "MP4", "MSX2",
-	"MUSIC", "N64", "NAOMI", "NDS", "NEOCD", "NEOGEO", "NES", "NGP", "NGPC", "OPENBOR",
-	"PCE", "PICO8", "PKMINI", "PORTS", "PS1", "PSP", "RECENTS", "ROMS", "SATURN", "SAVES",
-	"SCREENSHOTS", "SCUMMVM", "SEGACD", "SG1000", "SMS", "SNES", "STATES", "TIC80", "VB", "VECTREX",
-	"VIDEOS", "WS", "WSC",
+	"BGM", "BIOS", "BOOKS", "BORDERS", "COLECO", "COLLECTIONS", "DC", "DOOM", "FAVORITES", "FOLDER",
+	"GB", "GBA", "GBC", "GENESIS", "GG", "GW", "J2ME", "LYNX", "MAME", "MP4",
+	"MSX2", "MUSIC", "N64", "NAOMI", "NDS", "NEOCD", "NEOGEO", "NES", "NGP", "NGPC",
+	"OPENBOR", "PCE", "PICO8", "PKMINI", "PORTS", "PS1", "PSP", "RECENTS", "ROMS", "SATURN",
+	"SAVES", "SCREENSHOTS", "SCUMMVM", "SEGACD", "SG1000", "SMS", "SNES", "STATES", "TIC80", "VB",
+	"VECTREX", "VIDEOS", "WS", "WSC",
 };
 
 /* The design a folder at the system card's top wears; `systems`: each

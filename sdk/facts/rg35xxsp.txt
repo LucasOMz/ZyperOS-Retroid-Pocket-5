@@ -37,5 +37,5 @@ cap left dpad none body
 button right key 547 RIGHT
 cap right dpad none body
 screen-mm 70.00 52.50
-rumble no
+rumble yes
 lights none

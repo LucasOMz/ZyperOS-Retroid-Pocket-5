@@ -175,7 +175,7 @@ describe("the setting off", () => {
     for (const step of ["approve", "aside", "refuse", "stop", "leave", "undo"]) expect((await call(`/board/${item}/app/${step}`, { method: "POST", form: { reason: "x" }, cookie: t.cookie, envOver: off })).status).toBe(404);
     expect(await (await call(`/board/${item}`, { envOver: off })).text()).not.toContain("Report this app");
     expect(await (await call("/board", { envOver: off })).text()).not.toContain("/board/apps");
-    expect(await (await call("/board/inbox", { cookie: t.cookie, envOver: off })).text()).not.toContain("Apps to decide");
+    expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: off })).text()).not.toContain("Apps to decide");
     // And on, they do
     expect((await call("/board/apps", { envOver: ON })).status).toBe(200);
     expect(await (await call(`/board/${item}`, { envOver: ON })).text()).toContain("Report this app");
@@ -200,7 +200,7 @@ describe("the setting off", () => {
     const DB = { prepare: q => { seen.push(q); return env.DB.prepare(q); }, batch: l => env.DB.batch(l) };
     const reads = () => seen.filter(q => /\b(apps|app_pulls|app_decisions)\b/.test(q));
     const off = { ...ON, APPS: undefined, DB };
-    for (const [path, o] of [["/board", {}], ["/board", t], ["/board?tab=released", {}], [`/board/${id}`, t], ["/board/new?kind=bug&app=block-drop", t], ["/board/inbox", t]])
+    for (const [path, o] of [["/board", {}], ["/board", t], ["/board?tab=released", {}], [`/board/${id}`, t], ["/board/new?kind=bug&app=block-drop", t], ["/board/control-room", t]])
       expect((await call(path, { cookie: o.cookie, envOver: off })).status, path).toBe(200);
     const tok = await toolToken(t.cookie), s = await session(tok);
     expect(await (await rpc(tok, "tools/call", { name: "search", arguments: {} }, { session: s.id, envOver: off })).text()).toContain("A plain item");
@@ -677,15 +677,16 @@ describe("a maintainer's decision", () => {
     return { ...t, item: (await app("block-drop")).request_id };
   };
   const press = async (t, step, form = {}) => call(`/board/${t.item}/app/${step}`, { method: "POST", form: { ...await seenForm(), ...form }, cookie: t.cookie, envOver: ON });
-  it("is one row on To review, with ZyperBot's reasons, and counts in the header", async () => {
+  it("is one row in the Control Room, with ZyperBot's reasons, and counts in the header", async () => {
     const t = await flagged();
-    const page = await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     for (const words of ["Apps to decide", "Block Drop 3.2.0", "It asks for the internet for the first time", "<b>ZyperBot: Flagged.</b> It asks for internet, new.", `action="/board/${t.item}/app/approve"`, "Approve this version", "Refuse…"]) expect(page).toContain(words);
-    expect(page).toMatch(/To review <b>1<\/b>/);
+    expect(page).toMatch(/Control Room <b>1<\/b>/);
+    expect(page).not.toContain("Nothing waits for you.");
     // A moderator who is not a maintainer does not decide apps
     const [mod, modId] = await signedIn("mod");
     await env.DB.prepare("UPDATE people SET is_mod = 1, mod_checked_at = ? WHERE id = ?").bind(Date.now(), modId).run();
-    expect(await (await call("/board/inbox", { cookie: mod, envOver: ON })).text()).not.toContain("Apps to decide");
+    expect(await (await call("/board/control-room", { cookie: mod, envOver: ON })).text()).not.toContain("Apps to decide");
     expect((await call(`/board/${t.item}/app/approve`, { method: "POST", cookie: mod, envOver: ON })).status).toBe(404);
   });
   it("approve sets the status green at once and the Board merges that commit; after the merge there is nothing to undo", async () => {
@@ -717,7 +718,7 @@ describe("a maintainer's decision", () => {
     expect(gh.merges).toHaveLength(1);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed", status: "success" });
     expect(await one("SELECT by, what, why, reasons FROM app_decisions ORDER BY id DESC")).toEqual({ by: "robot", what: "hold", why: "GitHub did not merge pull request #7: 405, Required status check \"checks\" is expected.", reasons: "merge_failed" });
-    expect(await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text()).toContain("GitHub did not merge its pull request");
+    expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("GitHub did not merge its pull request");
     // No pass of the timer tries it again
     await endClock("block-drop");
     for (let i = 0; i < 3; i++) { await runClock(E(ON), ctx); await sweep(E(ON), ctx); await readWaiting(E(ON), ctx); }
@@ -792,7 +793,7 @@ describe("a maintainer's decision", () => {
     expect(gh.merges).toEqual([]);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "internet_first" });
     // The page shows the commit there is now, and a yes with it goes through
-    expect(await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text()).toContain(`<input type="hidden" name="sha" value="${sha("b")}">`);
+    expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain(`<input type="hidden" name="sha" value="${sha("b")}">`);
     expect((await raw("approve", { sha: sha("b") })).headers.get("set-cookie")).toContain("zb_ok=app-approved");
     expect(gh.merges[0].sha).toBe(sha("b"));
   });
@@ -826,7 +827,7 @@ describe("a maintainer's decision", () => {
     await sent();
     await reviewApps(E(BOT), ctx, { client: clear() });
     t.item = (await app("block-drop")).request_id;
-    const page = await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     expect(page).toContain("Apps on their way to the store");
     expect(page).toContain("Hold it");
     const d = await one("SELECT id FROM app_decisions WHERE what = 'clear'");
@@ -1050,7 +1051,7 @@ describe("stop and leaving", () => {
     const [sami] = await signedIn("sami");
     await call("/board/new", { method: "POST", cookie: sami, envOver: ON, form: { kind: "bug", title: "It crashes at line forty", handheld: "GKD Pixel 2", found_on: "I don't know", confirm: "new", app: "block-drop" } });
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "reported", back_state: "published" });
-    expect(await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text()).toContain("Set the flag aside");
+    expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("Set the flag aside");
     await press(t, "approve");
     expect(await app("block-drop")).toMatchObject({ state: "published", flags: null });
     expect(gh.set).toEqual([]);
@@ -1120,7 +1121,7 @@ describe("what a person left on an app is not shed", () => {
     await checksEvent(sha("d"));
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "refused_before", pr: 8 });
     await stays();
-    expect(await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text()).toContain("A maintainer refused a version of it before");
+    expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("A maintainer refused a version of it before");
     // Set aside by a maintainer: only then does the version go to ZyperBot and its 48 hours
     await env.DB.prepare("UPDATE apps SET clock_until = NULL WHERE id = 'block-drop'").run();
     expect((await press(t.item, "aside", t.cookie)).headers.get("set-cookie")).toContain("zb_ok=saved");
@@ -1265,7 +1266,7 @@ describe("one commit, one record, what was seen", () => {
       expect((await raw("aside", form)).headers.get("set-cookie"), JSON.stringify(form)).toContain("zb_ok=not-app-same");
     expect((await app("block-drop")).state).toBe("flagged");
     // The page's forms carry both
-    const html = await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text();
+    const html = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     expect(html).toContain(`action="/board/${t.item}/app/aside"><input type="hidden" name="back" value="inbox"><input type="hidden" name="sha" value="${sha("a")}"><input type="hidden" name="upto" value="${page.upto}">`);
     expect((await raw("aside", page)).headers.get("set-cookie")).toContain("zb_ok=saved");
     expect(await app("block-drop")).toMatchObject({ state: "review", flags: null });
@@ -1330,7 +1331,7 @@ describe("the sender and the source's owner", () => {
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "not_owner", clock_until: null });
     expect(await decisions("block-drop")).toEqual(["robot:checks", "zyperbot:clear", "robot:flag(not_owner)"]);
     const item = (await app("block-drop")).request_id;
-    expect(await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text()).toContain("Its sender is not the owner of its source");
+    expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("Its sender is not the owner of its source");
     // A new commit, not approved yet: a maintainer's again
     pull(7, sha("b"), studio());
     await prEvent(7, "synchronize");
@@ -1420,7 +1421,7 @@ describe("two pull requests that end at the same commit", () => {
     expect(greens()).toEqual([]);
     await env.DB.prepare("UPDATE apps SET clock_until = NULL, clock_sha = NULL WHERE id = 'block-drop'").run();
     // One row, which names each pull request and who sent it
-    const page = await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     expect(page).toContain("Another pull request ends at the same commit");
     for (const [n, who] of [[7, "kaori"], [9, "mallory"]]) expect(page).toContain(`href="https://github.com/${REPO}/pull/${n}"><span class="ti">pull request #${n}</span><span class="minimeta">by ${who}</span>`);
     // The twin's own checks, a later delivery, the timer: no second mark, and the twin does not take the record
@@ -1459,7 +1460,7 @@ describe("two pull requests that end at the same commit", () => {
     expect(await one("SELECT COUNT(*) AS n FROM app_decisions WHERE reasons = 'same_commit'")).toEqual({ n: 0 });
     expect((await all("SELECT number, hold FROM app_pulls ORDER BY number")).map(x => `${x.number}:${x.hold}`)).toEqual(["7:null", "9:same_commit", "10:same_commit"]);
     // A maintainer sees them all the same
-    const page = await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     for (const [n, who] of [[9, "mallory"], [10, "ravi"]]) expect(page).toContain(`pull request #${n} · <code>block-drop</code></span><span class="minimeta">by ${who}</span>`);
     expect(page).not.toContain("Apps to decide");
     // The clock of the app's own version runs on
@@ -1500,7 +1501,7 @@ describe("two pull requests that end at the same commit", () => {
     await prEvent(9, "opened");
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "same_commit", request_id: null });
     expect((await all("SELECT number, app_id FROM app_pulls ORDER BY number")).map(x => `${x.number}:${x.app_id}`)).toEqual(["7:block-drop", "9:block-drop"]);
-    const page = await (await call("/board/inbox", { cookie: t.cookie, envOver: ON })).text();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     expect(page).toContain("Apps to decide");
     expect(page).toContain("pull request #7");
     expect(page).toContain("by mallory");

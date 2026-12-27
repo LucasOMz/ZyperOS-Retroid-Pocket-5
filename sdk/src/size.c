@@ -13,7 +13,8 @@
  *   from a terabyte      terabytes with one decimal (2.0 TB)
  *
  * A unit is 1000 of the one under it, as a card's size is printed on it,
- * and a size steps up at 1000 of its unit. The units and the mark are the
+ * and a size steps up at 1000 of its unit; the step to terabytes is where
+ * the tenth would read 1000.0 GB. The units and the mark are the
  * launcher's words (sizes.h, written from its strings): French writes
  * octets, Ko, Mo, Go and To. make check-sdk holds this to the launcher's
  * own rule, size for size. */
@@ -27,6 +28,8 @@
 #define MB (1000ull * 1000)
 #define GB (1000ull * 1000 * 1000)
 #define TB (1000ull * 1000 * 1000 * 1000)
+/* From here a tenth of a gigabyte would read 1000.0 */
+#define TB_FROM (999950ull * 1000 * 1000)
 
 bool zy_size_text(zy_app *app, unsigned long long bytes, char *out, size_t n)
 {
@@ -53,7 +56,7 @@ bool zy_size_text(zy_app *app, unsigned long long bytes, char *out, size_t n)
 		snprintf(number, sizeof number, "%llu", (bytes + MB / 2) / MB);
 		around = ZY_SIZE[at].mb;
 	} else {
-		const bool giga = bytes < TB;
+		const bool giga = bytes < TB_FROM;
 
 		snprintf(number, sizeof number, "%.1f", (double)bytes / (double)(giga ? GB : TB));
 		if ((dot = strchr(number, '.'))) *dot = ZY_SIZE[at].point[0];

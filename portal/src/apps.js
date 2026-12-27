@@ -968,7 +968,7 @@ export async function approveApp(env, ctx, app, person, seen, upto) {
     const id = await decided(db, app, "maintainer", "approve", { person: person.id, reasons: list(app.flags) });
     await closeMarks(db, marks.seen, person.id);
     await tell(env, ctx, app, en("Approved by a maintainer. The catalog publishes it"), { by: person.id });
-    // Approved either way; a merge that did not happen is on To review
+    // Approved either way; a merge that did not happen is in the Control Room
     return await mergeReviewed(env, ctx, app, { number: app.pr, sha: app.head_sha, title: mergeTitle(app) }) ? done({ decision: id }) : no("not-merged");
   }
   // Nothing to publish (a report on an app in the store): the flag is set aside
