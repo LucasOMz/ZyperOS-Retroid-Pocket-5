@@ -45,6 +45,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "mk"))
+import site_share  # noqa: E402 (which share picture each page has)
 SITE = "https://zyperos.com"
 DATA = ROOT / "site" / "i18n"
 LANGS = json.loads((DATA / "languages.json").read_text(encoding="utf-8"))["languages"]
@@ -475,6 +477,8 @@ def page_build(out, name):
         fail(f"/{name}/ has no canonical link")
     english = picked_first(english[:canonical.end()] + "\n" + alternates(hrefs) + english[canonical.end():], hrefs)
     gaps = {}
+    alt = re.search(r'<meta property="og:image:alt" content="([^"]*)"', english)
+    own_picture = {key(alt[1])} if alt and site_share.page_row(f"/{name}/") else set()
     for lang in LANGS:
         here = hrefs[lang["code"]]
         url = SITE + here
@@ -484,7 +488,8 @@ def page_build(out, name):
         page = english
         if lang["dir"]:
             page, missing = say_all(page, words, inline=PAGE_INLINE)
-            gaps[lang["code"]] = len(missing)
+            # The home picture's words are not the page's when it has a picture of its own: wear() gives it that one's
+            gaps[lang["code"]] = len(missing - own_picture)
             prefix = "/" + lang["dir"]
             page = re.sub(rf'\b(href|action)="/({LOCAL})/', rf'\1="{prefix}/\2/', page)
             page = re.sub(r'\bhref="/(#[^"]*)?"', lambda m: f'href="{prefix}/{m.group(1) or ""}"', page)
@@ -492,9 +497,12 @@ def page_build(out, name):
             page = re.sub(r'(<link rel="canonical" href=")[^"]*(")', rf"\g<1>{url}\2", page, count=1)
             page = re.sub(r'(<meta property="og:url" content=")[^"]*(")', rf"\g<1>{url}\2", page, count=1)
             page = page.replace(f'{SITE}/og/en/', f'{SITE}/og/{lang["dir"]}/')
+            page = site_share.wear(page, f"/{name}/", lang["dir"], words)
             said = {w: said_table[w] for w in script_words(PAGES[name]) if said_table.get(w)}
             said_json = json.dumps(said, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
             page = page.replace("</head>", f'<script type="application/json" id="page-words">{said_json}</script>\n</head>', 1)
+        else:
+            page = site_share.wear(page, f"/{name}/", "", {})
         if '<meta property="og:locale"' not in page:
             page = re.sub(r'(<meta property="og:url" content="[^"]*">)', rf'\1\n<meta property="og:locale" content="{lang["og"]}">', page, count=1)
         word = table(lang["code"]).get("Language") if lang["dir"] else "Language"

@@ -43,13 +43,16 @@ typedef enum {
 typedef struct {
 	bool engine, signed_in, on, network, in_game, charging, hot;
 	int battery;      /* percent, -1 for not known */
-	uint32_t lan_ip;  /* the Wi-Fi's address here, host order, 0 none */
+	uint32_t lan_ip;  /* the address here on the way out, host order, 0 none */
+	bool range_taken; /* another network here has 100.64.0.0/10's addresses */
 	bool starting;    /* the launcher's start is not over: the program, which
 	                   * reads the card, is not started yet (src/meshd.h) */
 } mesh_facts;
 
 /* What the program may do with these facts, in the order of the states */
 mesh_run meshrule_run(const mesh_facts *f);
+/* An address of 100.64.0.0/10, in host order */
+bool meshrule_shared(uint32_t ip);
 /* As a log line says it: never a name or an address */
 const char *meshrule_run_name(mesh_run r);
 
@@ -67,6 +70,19 @@ mesh_mark meshrule_mark(mesh_run r, const mesh_status *s);
  * Anything else is false, and out is empty. */
 #define MESH_TOKEN_LEN 64
 bool meshrule_token(const char *text, char *out, size_t n);
+
+/* Tailscale's auth key, or one of a server of the player's own, typed: the
+ * letters, digits, - and _ such keys are made of, into out. */
+bool meshrule_key(const char *text, char *out, size_t n);
+
+/* The player's own server as typed, as an address with its https:// (http://
+ * only where it was typed), and no / at its end. False, and empty, for what
+ * is none. */
+bool meshrule_server(const char *text, char *out, size_t n);
+
+/* That the program names a server it did not name before: the page takes it
+ * then, and at no other time, so what the player typed since stays theirs. */
+bool meshrule_server_said(const mesh_status *was, const mesh_status *now);
 
 /* Where a sign-in that waits goes on: the engine's own facts, never the
  * page's. known_only is a wait's end too: the token before had ended, the

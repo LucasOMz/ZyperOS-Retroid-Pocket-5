@@ -41,7 +41,7 @@ extern const char *shot_notice_badge;
 extern int shot_notice_target;
 extern int shot_notice_value;
 extern nq_kind shot_notice_kind;
-extern int shot_notice_mark;
+extern bool shot_notice_heat;
 extern const char *shot_popup;
 extern int shot_popup_half;
 extern int shot_lowbatt;
@@ -111,6 +111,7 @@ extern int shot_stickcal;
 extern bool shot_glyph_warm;
 extern float shot_menu_lock;
 extern bool shot_menu_notice;
+extern int shot_cable_toast;   /* 1 with its button, 2 without */
 extern bool shot_hk_game;
 extern int shot_hk_ask;
 extern int shot_sgdb;
@@ -120,12 +121,15 @@ extern float shot_about_scroll;
 /* --devtools WHAT: Developer Tools' list or one of its pages
  * (src/devtools_screen.h, devtools_shot); NULL for none */
 extern const char *shot_devtools;
-/* --report STATE: MENU > About > Report a Bug (src/report_screen.h) */
+/* --report STATE: MENU > Help > Report a Bug (src/report_screen.h) */
 extern const char *shot_report;
-/* --testbuild STATE: MENU > About > Test This Build (src/testbuild_screen.h) */
+/* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
+/* --whatsnew KEY: MENU > Help > What's New, the cursor on that thing (src/whatsnew.h); NULL for none */
+extern const char *shot_whatsnew;
 extern int shot_language;
 extern int shot_music_page;
+extern bool shot_wifi_page;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
@@ -196,6 +200,7 @@ extern int shot_failed;
 extern const char *shot_portload;
 extern int shot_poweroff;
 extern const char *shot_kb_text;
+extern kb_shot_secret shot_kb_secret;
 extern const char *shot_kb_title;
 extern int shot_kb_ss_user;      /* --kb-ss-user: the ScreenScraper sign-in's title */
 extern int shot_kb_link;         /* --kb-link: the Link Cable's code, asked */

@@ -16,7 +16,13 @@ set -eu
 cd "$(dirname "$0")/.."
 P=plastron/buildroot/board/px2/patches/linux/9-px2-usb2phy-charger-only-said.patch
 T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
+on_exit() {
+	exit_rc=$?
+	rm -rf "$T"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 # GNU patch, which a kernel build uses, takes a change with fewer lines below it
 # than above as the end of the file, looks only there and refuses it. macOS's
 # patch and git apply take it, so nothing here would show that.
@@ -50,3 +56,4 @@ if [ ! -s "$T/new/said" ] || ! cmp "$T/new/said" "$T/old/said"; then
 	exit 1
 fi
 echo "usbphy-check: ok (the driver without the patch fails; $(grep -c . "$T/new/said") words of the extcon, the same in both)"
+DONE=1

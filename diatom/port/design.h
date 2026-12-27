@@ -193,6 +193,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_LAUNCH 190
 #define DS_MS_FADE_OUT 200
 #define DS_MS_HOLD_BAR 1500
+#define DS_MS_SECRET_PEEK 1000
 #define DS_MS_HOLD_SHORT 1600
 #define DS_MS_HOLD_LONG 2200
 #define DS_MS_HOLD_LINE 600
@@ -293,11 +294,15 @@ typedef enum {
 	DS_SOUND_SHUTTER,
 	DS_SOUND_TAPE_KEY,
 	DS_SOUND_TAPE_WIND,
+	DS_SOUND_TOAST,
+	DS_SOUND_TOAST_FAILED,
+	DS_SOUND_TOAST_WARNING,
+	DS_SOUND_ACHIEVEMENT,
 	DS_SOUND_SNORE,
 	DS_SOUND_WHOOSH,
 	DS_SOUNDS
 } ds_sound;
-static const char *const DS_SOUND_ID[DS_SOUNDS] = { "move", "edge", "accept", "back", "deny", "reward", "shutter", "tape-key", "tape-wind", "snore", "whoosh" };
+static const char *const DS_SOUND_ID[DS_SOUNDS] = { "move", "edge", "accept", "back", "deny", "reward", "shutter", "tape-key", "tape-wind", "toast", "toast-failed", "toast-warning", "achievement", "snore", "whoosh" };
 typedef enum {
 	DS_VOICE_WOOD,
 	DS_VOICE_GLASS,

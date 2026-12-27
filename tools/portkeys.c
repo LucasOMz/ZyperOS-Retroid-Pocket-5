@@ -163,6 +163,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "look.h"
 #include "theme.h"
 #include "osdbar.h"
+#include "toastplace.h"
 #include "panelgamma.h"
 #include "p8draw.h"
 #include "p8fx.h"
@@ -186,6 +187,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "pkshutter.h"
 #include "pkssh.h"
 #include "pkvpad.h"
+#include "pkcopy.h"
 #include "powerhold.h"
 #include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
@@ -539,8 +541,6 @@ static bool held(void)
 /* The launcher's units on the panel, seen landscape lw x lh (pk_s), and
  * everything made at them, made again when the panel is not the one they
  * were made for */
-static void notices_fit(void);
-
 static void panel_fit(int lw, int lh)
 {
 	if (lw == pk_lw && lh == pk_lh) return;
@@ -549,7 +549,6 @@ static void panel_fit(int lw, int lh)
 	pk_canvas = canvasfit_for(lw, lh, pk_lit_h_mm);
 	pk_s = canvasfit_scale(pk_canvas, lw, lh);
 	osdbar_size(pk_s, &bw, &bh);
-	notices_fit();
 	O.hw = O.hh = 0;             /* the line painted again at it (hud_update) */
 	fprintf(stderr, "portkeys: the %dx%d panel, %.1f mm high, the launcher's %dx%d units at %.4f\n", lw, lh,
 	        pk_lit_h_mm, pk_canvas.w, pk_canvas.h, pk_s);
@@ -982,7 +981,7 @@ static void bar_fade_kind(int kind)
  * panel is known (panel_fit). When src/heat.h's rules say so -
  * two readings at 85 C or more, 5 s apart, then quiet until the chip has
  * cooled under 80 C and five minutes have passed - it goes up for
- * DS_MS_HOLD_HEAT where Diatom puts it, at the bottom, centered, on the
+ * DS_MS_HOLD_HEAT where Diatom puts it (src/toastplace.h), on the
  * cursor window the bar uses, in the same frame as the bar when a volume key
  * is pressed under it (scene_put). The chip is read with the battery, every
  * 5 s, so it costs the port nothing it was not already paying. */
@@ -992,9 +991,7 @@ static bool batt_level(int *pct, bool *charging);   /* the same */
 
 static heat_state H;
 static struct {
-	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
-	int uw[DS_THEMES], uh[DS_THEMES];
-	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, the panel's pixels */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool live;                   /* up */
 	long until;
@@ -1020,9 +1017,7 @@ static struct {
  * notice with nowhere to go is let go (bar_tick_now). It takes no key: a
  * press in play would take it down before it was read. */
 static struct {
-	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
-	int uw[DS_THEMES], uh[DS_THEMES];
-	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, the panel's pixels */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool due;                    /* said by a reading, not up yet */
 } BN;
@@ -1067,9 +1062,9 @@ static int heat_trip_c(int saved, const char *sysroot)
 	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
-/* A notice from the launcher's file, in its units, premultiplied; malloc'd,
- * NULL when there is none. With `slot`, the empty square a "SLOT" trailer
- * names (notice.h's NOTICE_SLOT: x, y, side, corner), or all 0 for none. */
+/* A notice from the launcher's file, in the panel's pixels (src/notice.h),
+ * premultiplied; malloc'd, NULL when there is none. With `slot`, the empty
+ * square a "SLOT" trailer names (x, y, side, 0), or all 0 for none. */
 static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
 {
 	FILE *f = fopen(path, "rb");
@@ -1103,58 +1098,10 @@ done:
 	return src;
 }
 
-/* A notice read by dtov_read, `sw` x `sh` units, scaled by `k` with a
- * bilinear sample of the premultiplied pixels, which keeps the text's edges
- * as Diatom's GPU does; malloc'd, NULL for none. With `slot`, its square in
- * units scaled the same way into `out`. */
-static uint32_t *dtov_scale(const uint32_t *src, int sw, int sh, float k, int *pw, int *ph,
-                            const int slot[4], int out[4])
-{
-	uint32_t *dst;
-	int w, h, x, y;
-
-	if (out) memset(out, 0, 4 * sizeof *out);
-	if (!src || k <= 0) return NULL;
-	w = (int)(sw * k + 0.5f);
-	h = (int)(sh * k + 0.5f);
-	if (w < 2 || h < 2 || !(dst = malloc((size_t)w * h * 4))) return NULL;
-	if (slot && out)
-		for (x = 0; x < 4; x++) out[x] = (int)(slot[x] * k + 0.5f);
-	for (y = 0; y < h; y++)
-		for (x = 0; x < w; x++) {
-			float fx = (x + 0.5f) / k - 0.5f, fy = (y + 0.5f) / k - 0.5f;
-			int x0 = fx < 0 ? 0 : (int)fx, y0 = fy < 0 ? 0 : (int)fy;
-			int x1 = x0 + 1 < sw ? x0 + 1 : x0, y1 = y0 + 1 < sh ? y0 + 1 : y0;
-			float tx = fx - x0, ty = fy - y0;
-			uint32_t c00 = src[y0 * sw + x0], c10 = src[y0 * sw + x1];
-			uint32_t c01 = src[y1 * sw + x0], c11 = src[y1 * sw + x1], o = 0;
-			int b;
-
-			if (tx < 0) tx = 0;
-			if (ty < 0) ty = 0;
-			for (b = 0; b < 32; b += 8) {
-				float v = (((c00 >> b) & 255) * (1 - tx) + ((c10 >> b) & 255) * tx) * (1 - ty) +
-				          (((c01 >> b) & 255) * (1 - tx) + ((c11 >> b) & 255) * tx) * ty;
-
-				o |= (uint32_t)(v + 0.5f) << b;
-			}
-			dst[(size_t)y * w + x] = o;
-		}
-	*pw = w;
-	*ph = h;
-	return dst;
-}
-
-/* One theme's heat notice, in its units (notices_fit scales it) */
+/* One theme's heat notice */
 static void notice_load(int theme, const char *path)
 {
-	int w = 0, h = 0;
-	uint32_t *u = dtov_read(path, &w, &h, NULL);
-
-	if (!u) return;
-	N.u[theme] = u;
-	N.uw[theme] = w;
-	N.uh[theme] = h;
+	N.px[theme] = dtov_read(path, &N.w[theme], &N.h[theme], NULL);
 }
 
 /* The most either theme's notice needs of a buffer, turned, in rows of its own
@@ -1188,7 +1135,7 @@ static void heat_check(long now)
 	heat_poll(&H, (unsigned)now, chip_temp);
 	if (!heat_take(&H, (unsigned)now)) return;
 	N.theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
-	if (!N.u[N.theme]) {
+	if (!N.px[N.theme]) {
 		fprintf(stderr, "portkeys: getting hot (%d mC), but no notice to show\n", H.mc);
 		return;
 	}
@@ -1542,7 +1489,8 @@ static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, fl
 		const uint32_t *px = N.own ? N.own : N.px[N.theme];
 		int nw = N.own ? N.own_w : N.w[N.theme], nh = N.own ? N.own_h : N.h[N.theme];
 
-		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, (lw - nw) / 2, lh - nh - lh / 24, nw, nh };
+		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, toast_place_x(lw, nw),
+		                                                 toast_place_y(pk_s, look && a > 0), nw, nh };
 	}
 	if (look && a > 0) {
 		/* In the theme bar_show resolved at the last press, the one the
@@ -2232,6 +2180,7 @@ static void keys_load(void);
 /* The joypad let go of, and the pad PICO-8 reads all up (tools/pkvpad.h),
  * before anything else may read it: the launcher's menu */
 static void vpad_let_go(void);
+static void pc_let_go(void);
 
 static void nap_ms(int ms)
 {
@@ -2908,6 +2857,7 @@ static int menu_show_as(const char *extra)
 	release(false);
 	vbl_close();
 	vpad_let_go();
+	pc_let_go();
 	/* A framebuffer panel: no master to borrow (pkfb.h) */
 	if (pkdev_menu_fb) return menu_show_fb(extra);
 	if (!master_copy_settled()) {
@@ -3150,48 +3100,17 @@ static void shot_pick(const frame_map *m)
 }
 
 /* The pop-up, "Screenshot saved" and the folder, with the shot laid in the
- * square the launcher left for it (PORT_SHOT_LIGHT, NOTICE_SLOT): nearest
- * pixels, and the badge's own rounded corners (src/notice.c's draw_badge)
- * cut over the slab, at the theme the bar would be in now */
+ * square the launcher left for it (PORT_SHOT_LIGHT, src/notice.h's `slot`):
+ * nearest pixels, at the theme the bar would be in now */
 static struct {
-	uint32_t *u[DS_THEMES];      /* in the launcher's units, its square in them */
-	int uw[DS_THEMES], uh[DS_THEMES], uslot[DS_THEMES][4];
-	uint32_t *px[DS_THEMES], *show;   /* in the panel's pixels (notices_fit) */
+	uint32_t *px[DS_THEMES], *show;   /* as the launcher left it, and with the shot */
 	int w[DS_THEMES], h[DS_THEMES], slot[DS_THEMES][4];
 } SN;
 
 static void shot_notice_load(void)
 {
-	SN.u[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.uw[DS_LIGHT], &SN.uh[DS_LIGHT], SN.uslot[DS_LIGHT]);
-	SN.u[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.uw[DS_DARK], &SN.uh[DS_DARK], SN.uslot[DS_DARK]);
-}
-
-/* The heat notice, the battery's and the screenshot's pop-up in the panel's
- * pixels, at pk_s (panel_fit): made again only when the panel is a new one.
- * Nothing holds the old pixels past this: a frame up is put again from N's
- * (its pointer changed, scene_put), the battery's notice up goes on with its
- * new pixels, and the pop-up shows a copy (SN.show). */
-static void notices_fit(void)
-{
-	int t;
-
-	for (t = 0; t < DS_THEMES; t++) {
-		const bool batt_up = N.own && N.own == BN.px[t];
-
-		free(N.px[t]);
-		N.px[t] = dtov_scale(N.u[t], N.uw[t], N.uh[t], pk_s, &N.w[t], &N.h[t], NULL, NULL);
-		free(BN.px[t]);
-		BN.px[t] = dtov_scale(BN.u[t], BN.uw[t], BN.uh[t], pk_s, &BN.w[t], &BN.h[t], NULL, NULL);
-		if (batt_up) {
-			N.own = BN.px[t];
-			N.own_w = BN.w[t];
-			N.own_h = BN.h[t];
-			if (!N.own) N.live = false;
-		}
-		free(SN.px[t]);
-		SN.px[t] = dtov_scale(SN.u[t], SN.uw[t], SN.uh[t], pk_s, &SN.w[t], &SN.h[t], SN.uslot[t],
-		                      SN.slot[t]);
-	}
+	SN.px[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.w[DS_LIGHT], &SN.h[DS_LIGHT], SN.slot[DS_LIGHT]);
+	SN.px[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.w[DS_DARK], &SN.h[DS_DARK], SN.slot[DS_DARK]);
 }
 
 /* Its size in a theme, 0 x 0 for none, for the buffers (notice_bytes) */
@@ -3736,11 +3655,196 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 	return wait;
 }
 
+/* ---- the port's pad, a copy of the joypad (tools/pkcopy.h) ----------------
+ *
+ * A port may take the joypad for itself (EVIOCGRAB: GTA San Andreas's gtasa
+ * does), and then the joypad's events are the port's alone: MENU, on the
+ * R36S's joypad as FN, opened nothing, and MENU+START did not end it. So
+ * before the port starts (launch.sh's --pad), portkeys makes a copy of the
+ * joypad, holds the joypad itself, and writes every event of the joypad to
+ * the copy as it reads it; the port, in its own mount namespace, finds the
+ * copy at the joypad's node (tools/portroot.c). The joypad's own readers
+ * that are not the port get it back while the launcher is up over the port
+ * (its in-game menu, MENU's lock: pc_let_go), and it is held again after.
+ * While it is held, zyhome, which reads the joypad, cannot: MENU+START is
+ * done here (pad_home), as over your PICO-8's pad. Your PICO-8 has that pad
+ * of its own and no copy. The copy goes when portkeys ends, after the port. */
+static pkcopy PC = { .fd = -1, .ff = -1 };
+static bool pc_held;
+static int pc_pad = -1, pc_wait = -1;
+/* The keys the copy shows down: let go of when the joypad is let go of or
+ * resynced, so the port is never left with a key held */
+static unsigned long pc_down[NLONGS(KEY_MAX + 1)];
+
+static void pc_key_note(uint16_t code, int32_t value)
+{
+	const size_t w = code / (8 * sizeof(long)), b = code % (8 * sizeof(long));
+
+	if (code > KEY_MAX) return;
+	if (value) pc_down[w] |= 1UL << b;
+	else pc_down[w] &= ~(1UL << b);
+}
+
+/* Every key the copy shows down let go of, and a report */
+static void pc_release(void)
+{
+	bool any = false;
+
+	for (int k = 0; k <= KEY_MAX; k++)
+		if (HAS(pc_down, k)) {
+			pkcopy_put(&PC, EV_KEY, (uint16_t)k, 0);
+			any = true;
+		}
+	memset(pc_down, 0, sizeof pc_down);
+	if (any) pkcopy_put(&PC, EV_SYN, SYN_REPORT, 0);
+}
+
+/* No copy after all: the joypad let go of, for the port to read */
+static void pc_drop(int pad)
+{
+	ioctl(pad, EVIOCGRAB, 0);
+	pc_held = false;
+	pc_pad = -1;
+	pkcopy_close(&PC);
+}
+
+/* Made, the joypad held and the line for launch.sh, before the port starts:
+ * `pad` the joypad's file and `path` its node, `out` launch.sh's FIFO */
+static void pc_start(const char *out, int pad, const char *path)
+{
+	char line[256] = "", js[64], *nl;
+	int fd;
+
+	if (!out) return;
+	if (pad < 0) {
+		fprintf(stderr, "portkeys: no joypad, so no copy of it for the port\n");
+	} else if (menu_tag && port_hotkeys(menu_tag)) {
+		/* Your PICO-8: its own pad while it has hotkeys (vpad_*) */
+	} else if (pkcopy_open(&PC, pad, path, "/dev/uinput")) {
+		if (ioctl(pad, EVIOCGRAB, 1) != 0) {
+			fprintf(stderr, "portkeys: the joypad cannot be held (%s); the port reads it, no copy\n",
+			        strerror(errno));
+			pkcopy_close(&PC);
+		} else {
+			pc_held = true;
+			pc_pad = pad;
+			/* MENU+START from nothing held (a zychord never set is due) */
+			zychord_init(&ZC);
+			pkcopy_js_of(path, js, sizeof js);
+			if (!pkcopy_line(line, sizeof line - 1, path, PC.node, js, PC.js) || !line[0]) {
+				fprintf(stderr, "portkeys: the copy's node not found; the port reads the joypad\n");
+				pc_drop(pad);
+				line[0] = '\0';
+			}
+		}
+	}
+	/* One line, empty for none: launch.sh waits for it before the port */
+	nl = line + strlen(line);
+	nl[0] = '\n';
+	nl[1] = '\0';
+	if ((fd = open(out, O_WRONLY | O_NONBLOCK | O_CLOEXEC)) < 0 || write(fd, line, strlen(line)) < 0) {
+		fprintf(stderr, "portkeys: launch.sh not told of the port's pad (%s: %s)\n", out, strerror(errno));
+		/* It waited its 3 s and started the port on the joypad itself: held
+		 * here, the port would have no buttons */
+		if (pc_held) pc_drop(pad);
+	}
+	if (fd >= 0) close(fd);
+}
+
+/* An event of the joypad, read: on to the copy while the joypad is held,
+ * and MENU and START for MENU+START, which zyhome cannot see then */
+static void pc_event(uint16_t type, uint16_t code, int32_t value)
+{
+	if (!pc_held || !pkcopy_passes(type, code)) return;
+	if (type == EV_KEY) {
+		if (value == 2 && !HAS(pc_down, code)) return;
+		pc_key_note(code, value);
+		if (value != 2 && (code == menu_code || code == PKHOT_BTN_START))
+			zychord_key(&ZC, code == menu_code, value != 0, now_ms());
+	}
+	pkcopy_put(&PC, type, code, value);
+}
+
+/* After a resync of the joypad (resync_devices): what the copy shows down
+ * and the joypad no longer has let go of; nothing pressed for the port that
+ * it did not see pressed. And the axes as they are */
+static void pc_resync(int pad, const unsigned long *down)
+{
+	bool any = false;
+
+	if (!pc_held) return;
+	for (int k = 0; k <= KEY_MAX; k++)
+		if (HAS(pc_down, k) && !HAS(down, k)) {
+			pkcopy_put(&PC, EV_KEY, (uint16_t)k, 0);
+			pc_key_note((uint16_t)k, 0);
+			any = true;
+		}
+	for (int k = 0; k <= ABS_MAX; k++) {
+		struct input_absinfo ai;
+
+		if (ioctl(pad, EVIOCGABS(k), &ai) == 0) {
+			pkcopy_put(&PC, EV_ABS, (uint16_t)k, ai.value);
+			any = true;
+		}
+	}
+	if (any) pkcopy_put(&PC, EV_SYN, SYN_REPORT, 0);
+	zychord_init(&ZC);
+}
+
+/* The joypad the launcher's while it is up over the port (menu_show_as):
+ * the copy's keys let go of first, so the port holds none when it goes on */
+static void pc_let_go(void)
+{
+	if (!pc_held) return;
+	pc_release();
+	if (pc_pad >= 0) ioctl(pc_pad, EVIOCGRAB, 0);
+	pc_held = false;
+	fprintf(stderr, "portkeys: the joypad let go of for the launcher\n");
+}
+
+/* The joypad gone (drop_device): its grab went with its file */
+static void pc_pad_gone(void)
+{
+	if (PC.fd < 0) return;
+	pc_release();
+	pc_held = false;
+	pc_pad = -1;
+}
+
+/* Once a pass: the joypad held again after the launcher was up, and MENU+
+ * START's hold while it is held. `pad` the joypad's file, -1 for none. How
+ * long until it has more to do, -1 for nothing */
+static int pc_poll(long now, int pad)
+{
+	if (PC.fd < 0) return -1;
+	if (!pc_held && pad >= 0 && pad == pc_pad) {
+		if (ioctl(pad, EVIOCGRAB, 1) == 0) {
+			pc_held = true;
+			zychord_init(&ZC);
+			fprintf(stderr, "portkeys: the joypad held again; the port reads its copy\n");
+		}
+	}
+	if (!pc_held) return -1;
+	if (zychord_due(&ZC, now)) pad_home();
+	return zychord_wait(&ZC, now);
+}
+
+/* The copy's file, for the port's rumble (pkcopy_ff), -1 for none */
+static int pc_poll_fd(void)
+{
+	return PC.fd;
+}
+
+static void pc_ff(void)
+{
+	pkcopy_ff(&PC);
+}
+
 /* Devices: the poll set's first n entries, and for each whether it has MENU
  * or the volume keys, whether the kernel's queue for it overflowed
  * (SYN_DROPPED) and what it sent since is still to be skipped, and whether
  * what is down on it must be queried after discarding this pass. */
-static struct pollfd fds[10];
+static struct pollfd fds[12];
 static bool has_menu[8], has_vol[8], dropped[8], resync[8];
 static int n;
 static pkkeys K;
@@ -4077,6 +4181,7 @@ static void drop_device(int i)
 	if (has_menu[i]) {
 		pkhot_resync(&HOT, 0);
 		vpad_pad_gone();
+		pc_pad_gone();
 	}
 	close(fds[i].fd);
 	n--;
@@ -4180,6 +4285,8 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 				}
 				continue;
 			}
+			/* The joypad's every event on to the port's pad, as it came */
+			if (has_menu[i]) pc_event(ev[k].type, ev[k].code, ev[k].value);
 			/* A plug in or out: the other output's window, as the
 			 * launcher does (plat_audio_jack_poll) */
 			if (ev[k].type == EV_SW && ev[k].code == SW_HEADPHONE_INSERT) {
@@ -4224,6 +4331,7 @@ static void resync_devices(bool *plugged)
 				/* and SELECT's rule from what is down now (pkhot_resync) */
 				pkhot_resync(&HOT, pad_held(down));
 				vpad_resync();
+				pc_resync(fds[i].fd, down);
 			}
 		}
 		if (fds[i].fd == jack) *plugged = true;
@@ -4234,6 +4342,8 @@ static void resync_devices(bool *plugged)
 int main(int argc, char **argv)
 {
 	int i, clk_err = 0;
+	const char *pad_out = NULL;
+	char pad_path[300] = "";
 	DIR *d = opendir("/dev/input");
 	struct dirent *e;
 	/* The handheld's MENU and brightness key, by its table, and its
@@ -4247,7 +4357,15 @@ int main(int argc, char **argv)
 	plat_profile_boot();
 	pk_lit_h_mm = plat_profile()->screen.active_h_mm;
 
-	/* --follow PID first, from launch.sh for a program MP4 plays on over
+	/* --pad FIFO first, from launch.sh for a port it starts in a namespace
+	 * of its own (tools/portroot.c): a copy of the joypad for the port, and
+	 * its nodes written to the FIFO (pc_start) */
+	if (argc > 2 && !strcmp(argv[1], "--pad")) {
+		pad_out = argv[2];
+		argv += 2;
+		argc -= 2;
+	}
+	/* --follow PID next, from launch.sh for a program MP4 plays on over
 	 * (follow_hold) */
 	if (argc > 2 && !strcmp(argv[1], "--follow")) {
 		follow_pid = (pid_t)atoi(argv[2]);
@@ -4362,8 +4480,8 @@ int main(int argc, char **argv)
 	notice_load(DS_LIGHT, PORT_HEAT_LIGHT);
 	notice_load(DS_DARK, PORT_HEAT_DARK);
 	/* ...and the battery's, the same way (batt_save_up) */
-	BN.u[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.uw[DS_LIGHT], &BN.uh[DS_LIGHT], NULL);
-	BN.u[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.uw[DS_DARK], &BN.uh[DS_DARK], NULL);
+	BN.px[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.w[DS_LIGHT], &BN.h[DS_LIGHT], NULL);
+	BN.px[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.w[DS_DARK], &BN.h[DS_DARK], NULL);
 	/* The low-battery disc and On-Screen Stats over your PICO-8 (over_tick) */
 	O.allowed = menu_tag && port_menu_overlays(menu_tag);
 	pkover_fps_init(&O.fps);
@@ -4413,6 +4531,7 @@ int main(int argc, char **argv)
 		    (jack < 0 && HAS(sw, SW_HEADPHONE_INSERT))) {
 			if (jack < 0 && HAS(sw, SW_HEADPHONE_INSERT)) jack = fd;
 			has_menu[n] = menu_code >= 0 && HAS(keys, menu_code);
+			if (has_menu[n] && !pad_path[0]) snprintf(pad_path, sizeof pad_path, "%s", path);
 			has_vol[n] = HAS(keys, KEY_VOLUMEUP) || HAS(keys, KEY_VOLUMEDOWN);
 			fds[n].fd = fd;
 			fds[n++].events = POLLIN;
@@ -4421,6 +4540,9 @@ int main(int argc, char **argv)
 		}
 	}
 	if (d) closedir(d);
+	/* The port's pad, before anything else can read the joypad's first
+	 * presses: launch.sh starts the port once it has the line */
+	pc_start(pad_out, joypad_fd(), pad_path);
 	if (!n) return 1;
 	if (!event_clock_fallback(clk_err)) return 1;
 	/* The plug as the port starts: a plug in or out from here on is a
@@ -4431,7 +4553,7 @@ int main(int argc, char **argv)
 		static pk_key keys[PK_PASS_MAX];
 		pk_step s[2];
 		int wait = bar_tick(), rep = pkkeys_wait(&K, now_ms()), m, nk = 0;
-		int pi = -1, pw = -1, vi = -1;
+		int pi = -1, pw = -1, vi = -1, ci = -1;
 		bool plugged = false, unreliable = false;
 		int64_t cutoff;
 
@@ -4515,6 +4637,8 @@ int main(int argc, char **argv)
 		if (idle_c.seconds > 0 && (wait < 0 || wait > (int)IDLE_GAP_MS - 100)) wait = (int)IDLE_GAP_MS - 100;
 		/* The pad PICO-8 reads: chord.h's next turn, or the next look at it */
 		if (vpad_wait >= 0 && (wait < 0 || vpad_wait < wait)) wait = vpad_wait;
+		/* The port's pad: MENU+START's hold while the joypad is held */
+		if (pc_wait >= 0 && (wait < 0 || pc_wait < wait)) wait = pc_wait;
 		m = n;
 		/* The port's end, while its display is borrowed */
 		if (G.pidfd >= 0) {
@@ -4535,10 +4659,17 @@ int main(int argc, char **argv)
 			fds[m].fd = over_poll_fd();
 			fds[m++].events = POLLIN;
 		}
+		/* And the port's rumble on its pad (pc_ff) */
+		if (pc_poll_fd() >= 0) {
+			ci = m;
+			fds[m].fd = pc_poll_fd();
+			fds[m++].events = POLLIN;
+		}
 		if (poll(fds, (nfds_t)m, wait) < 0) continue;
 		if (pi >= 0 && (fds[pi].revents & (POLLIN | POLLHUP | POLLERR))) release(true);
 		if (pw >= 0 && fds[pw].revents) power_read();
 		if (vi >= 0 && fds[vi].revents) over_vblank();
+		if (ci >= 0 && fds[ci].revents) pc_ff();
 		power_due();
 		night_tick();
 
@@ -4610,6 +4741,9 @@ int main(int argc, char **argv)
 		 * the joypad held or let go of (vpad_poll); its next look bounds
 		 * the next poll's wait */
 		vpad_wait = vpad_poll(now_ms(), cutoff / 1000, joypad_fd(), ev_clock);
+		/* The port's pad: the joypad held again after the launcher was up
+		 * over the port, and MENU+START's hold while it is (pc_poll) */
+		pc_wait = pc_poll(now_ms(), joypad_fd());
 
 		if (plugged) plug_changed();
 
