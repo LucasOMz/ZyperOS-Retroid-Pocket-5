@@ -45,6 +45,8 @@ SDCARD=/mnt/SDCARD
 # named below, each nothing where device.sh does not say otherwise.
 device_card() { :; }       # before the card's folders are made
 device_log() { :; }        # once this boot's log is open
+device_late() { :; }       # once a boot, when the launcher says the start is over:
+                           # short work, as a game that starts a moment later has it beside it
 device_boot_mount() { return 1; }  # the boot partition readable at BOOT_DIR
 device_boot_unmount() { :; }       # and let go of again
 device_resident() { :; }   # just before Diatom starts
@@ -197,6 +199,41 @@ LOG=$LOGS_PATH/zyperos.log
 	[ -f "$LOG.prev" ] && mv -f "$LOG.prev" "$LOG.1"
 ) &
 device_log
+# Work of the device's that can wait (device_late): once a boot, when the
+# launcher says that the start is over: ten seconds after the home's first
+# frame, with no game running (src/latework.h). The job waits on a FIFO, and
+# the launcher writes it one line (late_work_tick): no clock and no polling,
+# and nothing of it runs while the launcher starts. Where the system has no
+# mkfifo, device_late does not run.
+# A launcher that ends with no home ever drawn (a panel or a driver that
+# fails) says no such line, and such a board is where a device's report
+# matters most: the loop below gives the word itself then (late_no_home).
+# Once a boot whatever happens: $LATE.done is there from the word on, so a
+# launcher that fails again and again, one that dies after its word, and this
+# script run again after USB Drive start nothing a second time.
+LATE=/run/zyperos-late
+late_wait() {
+	[ -e "$LATE.done" ] && return 0
+	rm -f "$LATE" "$LATE.home"
+	mkfifo "$LATE" 2> /dev/null || return 0
+	{ read -r _ < "$LATE"; : > "$LATE.done"; rm -f "$LATE"; device_late; } >> "$LOG" 2>&1 &
+}
+# Did the launcher that just ended draw its home? It leaves $LATE.home at its
+# first frame (src/latework.h, latework_home_mark); taken away here, so the
+# mark is never an older launcher's.
+late_home() {
+	[ -e "$LATE.home" ] || return 1
+	rm -f "$LATE.home"
+}
+# The word from this script, for a launcher that ended with no home drawn.
+# Nothing where the job has had its word (no FIFO). Opened for reading and
+# writing, so it never waits, also when the job is gone and nobody reads.
+late_no_home() {
+	[ -p "$LATE" ] || return 0
+	echo "launch: the launcher ended with no home drawn: the device's work that can wait runs now" >> "$LOG"
+	echo 1 1<> "$LATE"
+}
+late_wait
 # The kernel's log into this one for the whole session, every handheld's
 # the same way (zyperos.elf --kernel-follow, src/kfollow.h): its lines but
 # the debug ones, with the kernel's time, and a word when a burst went
@@ -309,12 +346,18 @@ wifi_adapter_on() {
 }
 
 # Running already? By the pid file and /proc, rather than pidof's walk of
-# every process. A pid reused after a crash is caught by the name.
+# every process. A pid reused after a crash is caught by the name. One that
+# start_resident has just forked counts too: until its exec has read the file
+# from the card it is a copy of this script, a child under this script's name.
+# The launcher asks the same (src/diatompid.h).
 diatom_running() {
-	local pid comm
+	local pid comm self state parent rest
 	[ -f /tmp/diatom.pid ] && read pid < /tmp/diatom.pid || return 1
 	[ -r "/proc/$pid/comm" ] && read comm < "/proc/$pid/comm" || return 1
-	[ "$comm" = diatom ]
+	[ "$comm" = diatom ] && return 0
+	read self < "/proc/$$/comm" && [ "$comm" = "$self" ] || return 1
+	read rest self state parent rest < "/proc/$pid/stat" || return 1
+	[ "$parent" = $$ ] && [ "$state" != Z ]
 }
 
 start_resident() {
@@ -618,7 +661,7 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= m sout= slater= disp=$4 root=
+	local keys= still= turn= m sout= slater= disp=$4 root= pad= padfifo=
 	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
@@ -685,17 +728,37 @@ run_port() {
 	# stopping the program and starting the launcher for the menu alone
 	# (--menu: the launcher, the tag and the game; src/portmenu.h). A port's
 	# game is its script, which its Controls pages are read beside
+	#
+	# The port's pad: a port may take the joypad for itself (GTA San
+	# Andreas's does), and then MENU and MENU+START are its alone. So where
+	# the port has a namespace of its own (PORT_ROOT), portkeys holds the
+	# joypad and gives the port a copy of it (tools/pkcopy.h), whose nodes it
+	# writes to a FIFO here: "REAL=COPY" pairs, or an empty line for none.
+	# The port starts once the line is read, with it in PORTPAD_ENV, and
+	# portroot puts the copy at the joypad's node in the port's namespace
+	# (src/portpad.h). A portkeys that writes nothing in 3 s gives no copy,
+	# and the port reads the joypad as before.
 	if [ "$HAS_PORTKEYS" = 1 ] && [ -x "$ZYPEROS_DIR/portkeys" ]; then
+		if [ -n "$root" ]; then
+			padfifo=/tmp/zyperos_port_pad
+			{ rm -f "$padfifo" && mkfifo -m 600 "$padfifo" && exec 4<> "$padfifo"; } 2> /dev/null ||
+				padfifo=
+		fi
 		if [ -n "$3" ]; then
-			ZYPEROS_PORT_HEADSET=$headset "$ZYPEROS_DIR/portkeys" ${follow:+--follow "$follow"} \
+			ZYPEROS_PORT_HEADSET=$headset "$ZYPEROS_DIR/portkeys" ${padfifo:+--pad "$padfifo"} ${follow:+--follow "$follow"} \
 				--menu "$ZYPEROS_DIR/zyperos.elf" "$3" "${2:-$1}" \
 				"$USERDATA_PATH/zyperos.db" \
-				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" &
+				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" 4<&- &
 		else
-			ZYPEROS_PORT_HEADSET=$headset "$ZYPEROS_DIR/portkeys" "$USERDATA_PATH/zyperos.db" \
-				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" &
+			ZYPEROS_PORT_HEADSET=$headset "$ZYPEROS_DIR/portkeys" ${padfifo:+--pad "$padfifo"} "$USERDATA_PATH/zyperos.db" \
+				"$SHARED_USERDATA_PATH/.zyperos/library.db" 2>> "$LOG" 4<&- &
 		fi
 		keys=$!
+		if [ -n "$padfifo" ]; then
+			read -t 3 -r pad <&4 || echo "port: portkeys said nothing of the port's pad; the port reads the joypad" >> "$LOG"
+			exec 4<&-
+			rm -f "$padfifo"
+		fi
 	fi
 	# The Pixel 2's panel is a 480x640 portrait one mounted turned. ZyperOS
 	# and Diatom turn their own pictures; for anything else plastron's SDL2
@@ -754,7 +817,14 @@ run_port() {
 	# with the one the in-game menu picked, for as long as it asks
 	# (port_quit), unless POWER came meanwhile; portkeys, the follower and
 	# MP4 go on through it
+	# How long it ran, for the launcher that starts next to say why a port
+	# closed as it started (src/portclosed.h): a port's own script alone, no
+	# emulator's (it has a game, $2) and not PortMaster (pm_start)
+	local began=
+	rm -f /tmp/zyperos_port_ran
 	while :; do
+		now_s
+		began=$NOW
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
 		  if [ -n "$pm_ports" ]; then
@@ -763,7 +833,8 @@ run_port() {
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
-		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
+		  ZYPEROS_PORT_PAD=$pad ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 \
+			exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
 		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
 		# the signal, and its trap ends the port: waited for again, as the
@@ -778,6 +849,9 @@ run_port() {
 			[ -n "$PORT_WOKE" ] && [ "$rc" -gt 128 ] || break
 		done
 		echo "port: ended, $rc" >> "$LOG"
+		now_s
+		[ -z "$2$pm_start" ] &&
+			printf '%s %s\n%s\n' $((NOW - began)) "$rc" "$1" > /tmp/zyperos_port_ran
 		# What the script left running in its group when it ended, a helper
 		# started in the background and never stopped, goes with it
 		if kill -0 -"$PORT_PID" 2> /dev/null; then
@@ -970,6 +1044,7 @@ while : ; do
 	[ -n "$BACKLIGHT" ] && [ -x "$BACKLIGHT" ] && "$BACKLIGHT" on
 	now_s; START=$NOW
 	./zyperos.elf >> "$LOG" 2>&1
+	if late_home; then DREW=1; else DREW=0; fi
 	# Its heartbeat for the system's watchdog petter (src/wdog.h, plastron's
 	# hwdog) goes only now that it has ended: a launcher stuck on its way
 	# out keeps it there, unchanged, and is caught. What runs next (a port,
@@ -1053,6 +1128,12 @@ while : ; do
 		start_resident
 		continue
 	fi
+	# It ended on its own (not for a power-off, a restart, USB Drive or a
+	# port: those went their ways above). With no home drawn, no launcher
+	# may ever say that the start is over, so the device's work that can
+	# wait runs now, once a boot (late_no_home). One that drew its home and
+	# then ended leaves the word to the next.
+	[ "$DREW" = 1 ] || late_no_home
 	now_s; END=$NOW
 	if [ $((END - START)) -lt 5 ]; then
 		FAILS=$((FAILS + 1))
@@ -1063,9 +1144,7 @@ while : ; do
 	fi
 	sleep 1
 	# Bring the emulator back if it died, before the launcher restarts. Here
-	# and not at the top of the loop: the first pass would ask the instant
-	# after the start above, while the new process is still a copy of this
-	# shell, and start a second Diatom. Measured 2026-10-01, two of them.
+	# and not at the top of the loop: the first pass has the start above.
 	start_resident
 done
 if [ $FAILS -ge 5 ]; then start_failed; else rm -f "$START_FAILED"; fi
