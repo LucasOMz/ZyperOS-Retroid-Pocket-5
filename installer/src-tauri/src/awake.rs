@@ -199,13 +199,19 @@ mod tests {
     #[test]
     fn the_keep_awake_is_given_back() {
         use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
-        // Setting a state answers with the one before it: read, and put back
+        // Setting a state answers with the one before it: read, and put back.
+        // Held is both together: without ES_CONTINUOUS the other is no state,
+        // only the idle timer set back once (Wine starts a process with it)
+        const HELD: u32 = ES_CONTINUOUS.0 | ES_SYSTEM_REQUIRED.0;
         let held = || unsafe {
             let was = SetThreadExecutionState(ES_CONTINUOUS);
-            SetThreadExecutionState(was | ES_CONTINUOUS);
-            was.0 & ES_SYSTEM_REQUIRED.0 != 0
+            let is = was.0 & HELD == HELD;
+            if is {
+                SetThreadExecutionState(was);
+            }
+            is
         };
-        assert!(!held());
+        assert!(!held(), "nothing held before the job");
         let awake = hold();
         assert!(awake.is_some() && held(), "held while the job runs");
         drop(awake);
