@@ -27,7 +27,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-yabasanshiro}
 PIN=39535a6abcad5abf9f71c8b2a7975f005ee12ed6   # libretro/yabause, ROCKNIX's yabasanshiro-lr pin
 TAR_SHA=56aa4dc17f1c9e61e60274a66c71b33371786688df001ac0ca56569d94cc8b3b
-SHA=fa3e00602d886e9590eee98b4254d3b8b0850fbe8e3ed227e93a4340cbce7184
+SHA=dfd7cc7ea3f4d877e8d1de972353c4f068cf980d1c64045d1037957290475953
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -79,6 +79,12 @@ grep -q "Fail to grow the atlas" "$SRC/yabause-$PIN/yabause/src/ygles.c" \
 patch -d "$SRC/yabause-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-chd-close.patch"
 grep -q "CloseCHD();" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
   || { echo "!! yabasanshiro-chd-close.patch did not apply" >&2; exit 1; }
+# And mk/patches/yabasanshiro-chd-tracks.patch (1.1.3): a CHD's track table
+# keeps the entry after its last track, which the reader reads for that
+# track's end. The same check, below.
+patch -d "$SRC/yabause-$PIN" -p1 --forward --quiet < "$ROOT/mk/patches/yabasanshiro-chd-tracks.patch"
+grep -q "(num_tracks + 1) \* sizeof(track_info_struct)" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
+  || { echo "!! yabasanshiro-chd-tracks.patch did not apply" >&2; exit 1; }
 
 # The source goes in read-only and is built in a copy inside the container,
 # and only the core comes out, to $SRC/out. Built where it was mounted, the
@@ -100,10 +106,12 @@ VER=$(printf %.7s "$PIN")
 # mk/yabasanshiro-chd-check.c built with it alone (cd-libretro.c, libchdr and
 # the libretro-common files they read with), loading a CHD and putting it
 # down three times, as a resident Diatom plays three games; it fails when a
-# game leaves a file open. The disc is check-rahash's one-track CD.
+# game leaves a file open. Then it reads every sector of a one-track and of a
+# three-track CD, and fails when one is not found.
 docker run --rm --platform linux/arm64 -e VER="$VER" -v "$SRC/yabause-$PIN:/src:ro" -v "$SRC/out:/out" \
 	-v "$ROOT/mk/yabasanshiro-chd-check.c:/chd-check.c:ro" \
 	-v "$ROOT/tools/fixtures/rahash/ps1-cd.chd:/disc.chd:ro" \
+	-v "$ROOT/tools/fixtures/chd-tracks/three-tracks.chd:/tracks.chd:ro" \
 	zyperos-flycast2021 bash -c '
 set -e
 cp -a /src /build
@@ -126,7 +134,7 @@ F=$C/deps/flac-1.3.3 Z=$C/deps/zlib-1.2.11 M=$C/deps/lzma-19.00
 gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL -DHAVE_STDINT_H=1 \
   -DHAVE_SYS_TIME_H=1 -DHAVE_LROUND -DPACKAGE_VERSION=\"1.3.3\" -DHAVE_C99_VARIADIC_MACROS=1 -DARCH_IS_LINUX=1 \
   -I. -Ilibretro -I$L/include -I$C/include -I$M/include -I$F/include -I$F/src/include -I$Z \
-  -o /tmp/chd-check /chd-check.c cd-libretro.c junzip.c \
+  -Wl,--wrap=malloc -o /tmp/chd-check /chd-check.c cd-libretro.c junzip.c \
   $L/compat/compat_posix_string.c $L/compat/compat_strl.c $L/compat/fopen_utf8.c $L/encodings/encoding_utf.c \
   $L/file/file_path.c $L/compat/compat_strcasestr.c $L/vfs/vfs_implementation.c $L/streams/file_stream.c \
   $L/streams/file_stream_transforms.c \
@@ -135,7 +143,7 @@ gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL
   $F/src/memory.c $F/src/lpc.c $F/src/cpu.c $F/src/md5.c $F/src/fixed.c \
   $M/src/LzmaEnc.c $M/src/LzFind.c $M/src/LzmaDec.c \
   $Z/adler32.c $Z/crc32.c $Z/inffast.c $Z/inflate.c $Z/inftrees.c $Z/zutil.c -lm
-/tmp/chd-check /disc.chd || { echo "!! a CHD game leaves its files open" >&2; exit 1; }
+/tmp/chd-check /disc.chd 96 96 /tracks.chd 86 29 || { echo "!! the CD reader does not do what mk/yabasanshiro-chd-check.c says" >&2; exit 1; }
 '
 SO="$SRC/out/yabasanshiro_libretro.so"
 grep -aqF "v3.4.2 $VER" "$SO" || { echo "!! the core's version does not name its commit $VER" >&2; exit 1; }
