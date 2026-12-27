@@ -1072,6 +1072,9 @@ done < "$L32"
 grep -qx 'BR2_PACKAGE_GL32_CLIENT=y' "$C32G" && ! grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$C32G" &&
 	ok "configs/lib32gl_defconfig: the same libraries, gl32 in the place of Mesa" ||
 	fail "$C32G must set BR2_PACKAGE_GL32_CLIENT and not BR2_PACKAGE_MESA3D_PX2"
+# Buildroot builds gl32 by the option of its own name alone: each side selects it
+[ "$(grep -c '^	select BR2_PACKAGE_GL32$' "$P/package/gl32/Config.in")" = 2 ] ||
+	fail "package/gl32/Config.in: a side does not select BR2_PACKAGE_GL32, so gl32 is not built"
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32G" && grep -qx 'BR2_PACKAGE_LIB32_GL32=y' "$P/board/$F32G" ||
 	fail "$F32G does not set BR2_PACKAGE_LIB32 and BR2_PACKAGE_LIB32_GL32"
 # The root of an image with them stops before its slot is full: the limit is
@@ -1125,6 +1128,14 @@ for flavor in "$P"/board/*/*.flavor; do
 	if [ -n "$has$hasg" ]; then
 		sed -n 's/^IMAGE_NEEDS=//p' "$flavor" | tr ' ' '\n' | grep -qx 'lib/ld-linux-armhf.so.3' ||
 			fail "$dev's flavor ($flavor) takes the 32-bit libraries, and its IMAGE_NEEDS lacks lib/ld-linux-armhf.so.3"
+	fi
+	# ...and there, gl32's two sides: without the server a port starts and
+	# draws nothing
+	if [ -n "$hasg" ]; then
+		for f in usr/lib32/libgl32.so usr/libexec/gl32-server; do
+			sed -n 's/^IMAGE_NEEDS=//p' "$flavor" | tr ' ' '\n' | grep -qx "$f" ||
+				fail "$dev's flavor ($flavor) takes gl32, and its IMAGE_NEEDS lacks $f"
+		done
 	fi
 	if [ -n "$has$hasg" ]; then
 		[ -n "$hasg" ] && world=$C32G || world=$C32
