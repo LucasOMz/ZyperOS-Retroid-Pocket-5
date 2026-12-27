@@ -374,6 +374,27 @@ mod tests {
         assert_eq!(on_device(&mut Cursor::new(card), dev("brick")).unwrap(), Some(dev("brickpro")), "in place");
     }
 
+    /// A file that isn't text is none to cardfile's on_volume and on_device,
+    /// mounted and in place: a caller that must not guess from it (the stock
+    /// card's boot.ini, which names the tree it loads) gets nothing
+    #[test]
+    fn a_file_that_isnt_text_is_none_to_the_cards_file_reader() {
+        let file: &[u8] = b"\xff\xfe";
+        let dir = std::env::temp_dir().join(format!("zyperos-cardfile-binary-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("boot.ini"), file).unwrap();
+        assert_eq!(crate::cardfile::on_volume(&dir, "boot.ini"), None, "mounted");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        let mut boot = Cursor::new(brick_boot(true));
+        {
+            let fs = fatfs::FileSystem::new(&mut boot, fatfs::FsOptions::new()).unwrap();
+            fs.root_dir().create_file("boot.ini").unwrap().write_all(file).unwrap();
+        }
+        let card = image_with(&boot.into_inner());
+        assert_eq!(crate::cardfile::on_device(&mut Cursor::new(card), "boot.ini").unwrap(), None, "in place");
+    }
+
     /// The RGB20S on the R36S's image is its board there: the card gets that
     /// row's lines in r36s-boot.txt, its panel and its parts, and no
     /// brick-boot.txt; an image from before it is refused
