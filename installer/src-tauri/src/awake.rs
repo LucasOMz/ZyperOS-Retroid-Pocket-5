@@ -264,8 +264,9 @@ mod tests {
         drop(awake);
         assert!(!running(), "given back as the job ends");
         // A job that panics
+        let of_the_job = tool.to_string();
         let panicked = std::thread::spawn(move || {
-            let _awake = hold_with(tool).expect("held");
+            let _awake = hold_with(&of_the_job).expect("held");
             panic!("a job that panics");
         })
         .join();
