@@ -54,6 +54,7 @@ genesis_plus_gx_beehive genesis_plus_gx_beehive- build-small-cores.sh
 mednafen_supergrafx mednafen_supergrafx- build-small-cores.sh
 mednafen_supergrafx_beehive mednafen_supergrafx_beehive- build-small-cores.sh
 mednafen_vb mednafen_vb- build-small-cores.sh
+mgba mgba- build-mgba-bridge.sh
 mupen64plus_next mupen64plus-next- build-mupen64plus-next.sh
 parallel_n64 parallel-n64- build-parallel-n64.sh
 pcsx_rearmed pcsx_rearmed- build-pcsx-rearmed.sh

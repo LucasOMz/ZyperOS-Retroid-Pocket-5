@@ -119,5 +119,7 @@ fi
 sh "$ROOT/mk/mgba-save-check.sh" "$SRC/bl/mgba_libretro.so"
 mkdir -p "$ROOT/vendor/cores"
 cp "$SRC/bl/mgba_libretro.so" "$ROOT/vendor/cores/mgba_libretro.so"
+# Which patch is in it, for mk/payload.sh to hold it to (mk/core-stamp.sh)
+sh "$ROOT/mk/core-stamp.sh" write mgba
 echo "  built  mgba (bridge, $PIN +$(for fix in $FIXES; do printf ' %.7s' "$fix"; done) mgba-same-save.patch)"
 echo "  sha256 $GOT"
