@@ -7,7 +7,8 @@ CHECKS += check-storage-walk
 #| "Ejecting..." for its answer, "ejected" and "refused eject busy"; Repair on a card whose check
 #| found errors, asked first (Cancel asks nothing), "repair" on the FIFO and "Repairing..." until
 #| the card is mounted again and read, then "refused repair busy", something left and nothing left
-#| (no Repair row after); a card whose mount the kernel refused (its exFAT known): A Repair at its
+#| (no Repair row after); a card the kernel made read-only since it was read, Repair offered again
+#| until it takes writes; a card whose mount the kernel refused (its exFAT known): A Repair at its
 #| foot, asked first, "Repairing..." until it is mounted and read, "It could not be repaired." when
 #| it is refused again; an unreadable card no Repair; the card pulled out, "No card in TF2"; pulled out, and
 #| put in again, after a repair and before the page has read it (`ZYPEROS_STORAGE_HOLD`, a file,

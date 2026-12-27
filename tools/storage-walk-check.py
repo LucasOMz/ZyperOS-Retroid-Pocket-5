@@ -60,6 +60,7 @@ import os
 import re
 import select
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -171,6 +172,24 @@ def answered(w, state, was):
         return True
     return dw.until(lambda: w.text().count(REPAIRED) > was) and \
         w.text().split(REPAIRED)[-1].startswith(f'status {got[1]}, left {got[2]})')
+
+
+def read_only_here():
+    """A folder of a filesystem mounted read-only on this computer that its own
+    mode leaves open to this check, as tools/card2-check.c finds one: / on a
+    Mac, one of the kernel's own mounts on Linux; None for none"""
+    if sys.platform == 'darwin':
+        return '/' if os.statvfs('/').f_flag & os.ST_RDONLY else None
+    for line in Path('/proc/self/mounts').read_text().splitlines():
+        at = line.split()[1]
+        try:
+            st = os.stat(at)
+            if stat.S_ISDIR(st.st_mode) and os.statvfs(at).f_flag & os.ST_RDONLY and \
+               st.st_mode & (stat.S_IWUSR if st.st_uid == os.geteuid() else stat.S_IWOTH):
+                return at
+        except OSError:
+            pass
+    return None
 
 
 def storage_row(w):
@@ -291,6 +310,19 @@ def main():
         check(dw.until(lambda: w.at('Second Card') and w.state().get('focus') not in ('Repair', 'Repairing...')),
               'the message gone')
         check(not w.to('down', 'Repair', 'Second Card', most=12), 'and no Repair row: the card is sound')
+
+        # Only the state file's mount is the read-only one: the card's files
+        # stay the walk's own
+        closed = read_only_here()
+        if closed:
+            print('a card that read well, made read-only by the kernel since: Repair again:')
+            dw.write_whole(state, mounted(112, closed))
+            check(dw.until(lambda: 'storage: the second card is read-only' in w.text(), 20), 'the log says so')
+            check(dw.until(lambda: w.to('down', 'Repair', 'Second Card'), 20), 'down to Repair')
+            dw.write_whole(state, mounted(113, c2))
+            check(dw.until(lambda: not w.to('down', 'Repair', 'Second Card', most=12), 20), 'written again: no Repair row')
+        else:
+            print('no read-only filesystem on this computer, so a card the kernel made read-only is not walked')
 
         print('a card whose mount the kernel refused, its exFAT known: Repair at its foot:')
 

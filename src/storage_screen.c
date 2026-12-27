@@ -108,6 +108,7 @@ typedef struct {
 	int card;
 	card2_state cs;
 	unsigned cs_gen;
+	bool c2_read_only;       /* the kernel stopped its writes (card2_read_only) */
 	st2_paths paths2;
 	char serial[sizeof ((card2_state *)0)->serial];
 	/* Eject asked of cardslot, its answer not in yet: the state's seq it
@@ -374,12 +375,13 @@ static bool store_waiting(const store_view *v)
 	return v->ejecting || v->repairing;
 }
 
-/* Repair is offered where the card is damaged: folders cannot be read, or
- * its check found errors (the check after a repair, else the one at its
- * read: cardslot's left, else its checked and status) */
+/* Repair is offered where the card is damaged: folders cannot be read, the
+ * kernel made it read-only over an error it met since, or its check found
+ * errors (the check after a repair, else the one at its read: cardslot's
+ * left, else its checked and status) */
 static bool store_repair_offered(const store_view *v)
 {
-	if (v->c.unread_n > 0) return true;
+	if (v->c.unread_n > 0 || v->c2_read_only) return true;
 	return v->cs.repaired >= 0 ? v->cs.left > 0 : v->cs.checked && v->cs.status > 0;
 }
 
@@ -877,6 +879,17 @@ static st_key store_key(store_view *v, const sp_row *r)
 	}
 }
 
+/* The kernel tells no program that it stopped a card's writes, so it is asked
+ * each time the second card's rows are made: after a walk, a delete, a tab */
+static void store_look_read_only(store_view *v)
+{
+	bool now = store_c2_in(v) && card2_read_only(v->cs.mount[0] ? v->cs.mount : card2_mount_path());
+
+	if (now && !v->c2_read_only)
+		fprintf(stderr, "storage: the second card is read-only: the kernel stopped its writes over an error\n");
+	v->c2_read_only = now;
+}
+
 static void store_rows(store_view *v)
 {
 	const st_card *c = &v->c;
@@ -886,6 +899,7 @@ static void store_rows(store_view *v)
 	st_item *it;
 
 	if (was) was_key = v->rows[v->pg.sel].key;
+	if (v->card == STORE_SECOND && !v->fixture) store_look_read_only(v);
 	v->nrows = 0;
 	v->cap_for = -1;
 	v->sort = store_sort_mode(v);
@@ -2291,6 +2305,8 @@ static bool store_shot_second(store_view *v, const char *name)
 		v->cs.checked = true;
 		v->cs.status = 1;
 	}
+	/* It read well, and the kernel made it read-only since */
+	v->c2_read_only = !strcmp(name, "card2-read-only");
 	/* Three games on both cards, for the plural's words */
 	if (!strcmp(name, "card2-many") || !strcmp(name, "card2-both-many")) {
 		v->c.both = 96000000ull;

@@ -209,6 +209,10 @@ def main():
             said, names = rows(theme, "card2-checked", "size", "--device", "r36s")
             if names is not None and (names[-1:] != ["Repair"] or "Cannot Be Read" in names):
                 fail("%s/card2-checked: not Repair alone, last: %s" % (theme, names))
+            # A card that read well and that the kernel made read-only since
+            said, names = rows(theme, "card2-read-only", "size", "--device", "r36s")
+            if names is not None and (names[-1:] != ["Repair"] or "Cannot Be Read" in names):
+                fail("%s/card2-read-only: not Repair alone, last: %s" % (theme, names))
             said, names = rows(theme, "card2", "size", "--device", "r36s")
             if names is not None and ("Cannot Be Read" in names or "Repair" in names):
                 fail("%s/card2: Cannot Be Read or Repair on a sound card: %s" % (theme, names))

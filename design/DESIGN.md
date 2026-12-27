@@ -5784,7 +5784,8 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   a computer."
 - **Repair** *(2026-12-10, after the device test: in rc1)*,
   right after Cannot Be Read, only where the card is damaged: folders cannot
-  be read, or its check found errors (cardslot's check after its last
+  be read, the kernel made the card read-only over an error it met while the
+  card was in use, or its check found errors (cardslot's check after its last
   repair, else the one at its read). Never on the System Card's tab, never
   on a sound card. *(2026-12-17, my R36S's stock card after a Mac indexed
   it: its exFAT known, its mount refused by the kernel, "failed to load
