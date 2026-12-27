@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check charge-limit-check battery-temp-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -566,6 +566,42 @@ charge-limit-check:
 			buildroot/board/brick/charge-limit-check.c && \
 		$(CHARGE_LIMIT_OUT)/brick-check
 
+# The battery's temperature on the TrimUI Brick, Brick Pro and Smart Pro
+# (board/brick/battery-temp-check.c): the driver's rule out of its kernel patch
+# as it stands, against every pmu_ line of the two device trees (the Brick
+# Pro's includes the Brick's). First that the driver goes by the rule, and that
+# its older writes of the register, two on every start, are gone. No Docker, no
+# kernel, no device. Into out/.
+BATTERY_TEMP_PATCH := $(wildcard buildroot/board/brick/linux/patches/0086-*.patch)
+BATTERY_TEMP_OUT := out/battery-temp-check
+battery-temp-check:
+	@[ -n "$(BATTERY_TEMP_PATCH)" ] || { echo "no kernel patch for the battery's temperature"; exit 1; }
+	@grep -q '^-.*regmap_bulk_write(regmap, AXP2202_TS_CFG, data, 1);' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^-.*regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x00);' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^-.*regmap_update_bits(regmap, AXP2202_TS_CFG, 0x0a, 0x0a);' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^+.*axp2202_ts_start(di->regmap, di->dev->of_node, &di->ts)' $(BATTERY_TEMP_PATCH) && \
+		grep -q '^+.*axp2202_ts_read(di->regmap, &di->ts, &val->intval)' $(BATTERY_TEMP_PATCH) || \
+		{ echo "the driver does not go by the battery's temperature rule"; exit 1; }
+	@mkdir -p $(BATTERY_TEMP_OUT) && \
+		{ sed -n 's/^+\(#define AXP2202_TS_\)/\1/p' $(BATTERY_TEMP_PATCH) && \
+		  sed -n '/^+struct axp2202_ts[a-z_]* {/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
+		  sed -n '/^+static const .*axp2202_ts_/,/^+};/s/^+//p' $(BATTERY_TEMP_PATCH) && \
+		  for f in start temp read; do \
+			sed -n "/^+static int axp2202_ts_$$f(/,/^+}/s/^+//p" $(BATTERY_TEMP_PATCH); \
+		  done; \
+		} > $(BATTERY_TEMP_OUT)/ts-rule.c && \
+		for d in brick smartpro; do \
+			echo "static const struct prop $${d}_lines[] = {" && \
+			sed -n 's/^[[:space:]]*\(pmu_[a-z0-9_]*\) = <\(0x[0-9a-f]*\)>;.*/	{ "\1", \2 },/p' \
+				buildroot/board/$$d/dts/sun50iw10p1-trimui-$$d.dts && \
+			echo "};" && \
+			echo "static const struct device_node $${d}_node = { $${d}_lines, sizeof $${d}_lines / sizeof $${d}_lines[0] };" || exit 1; \
+		done > $(BATTERY_TEMP_OUT)/ts-trees.c && \
+		sed -n '/^+.*axp2202_ts_start(di->regmap/,/^ }/s/^[+ ]//p' $(BATTERY_TEMP_PATCH) > $(BATTERY_TEMP_OUT)/ts-init.c && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(BATTERY_TEMP_OUT) -o $(BATTERY_TEMP_OUT)/check \
+			buildroot/board/brick/battery-temp-check.c && \
+		$(BATTERY_TEMP_OUT)/check
+
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its
 # kernel patch as they stand (rk817_rest_uv and rk817_start_from, with
@@ -577,7 +613,11 @@ charge-limit-check:
 # (rk817_empty_due and its RK817_EMPTY_ limits) with ZyperOS's own
 # BATT_EMPTY_PCT beside them, a full charge from another charger out of the
 # wear5-external-charger patch (rk817_external_full_due and its
-# RK817_EXT_FULL_ limits, rk817_external_full_known), and the OCV table, the internal resistance and
+# RK817_EXT_FULL_ limits, rk817_external_full_known), the battery's status
+# on one out of the wear6-external-status patch (rk817_external_status and
+# RK817_EXT_OVER_UA, with the launcher's CH_MA_OVER beside it), a charge while
+# off out of the wear6-off-charge patch (rk817_charged_while_off), and the OCV
+# table, the internal resistance and
 # the charge's end current out of its device tree, with the R36S's and the
 # clones' battery values out of theirs. No Docker, no kernel, no device.
 # Into out/.
@@ -599,11 +639,16 @@ KEPT_LEVEL_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear4-kept-lev
 # and a full charge from another charger (the R36S's DC port), which needs
 # all five before it
 EXTERNAL_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear5-external-charger.patch
+# and the battery's status on it, which needs all six before it
+STATUS_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear6-external-status.patch
+# and a charge while off after such a full charge (rk817_charged_while_off),
+# which needs all seven before it
+OFF_CHARGE_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear6-off-charge.patch
 # with the R36S's battery (its design maximum, resistance and the voltage its
 # own OCV table calls 100%) and the clones' design maximum, out of their trees
 R36S_BATTERY_DTSI := buildroot/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi
 R36S_CLONE_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-eeclone.dts
-SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH))
+SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
 		{ echo "start-soc-check: the battery's patches must sort in this order, each after what it" \
@@ -623,6 +668,12 @@ start-soc-check:
 		  sed -n 's/^+\(#define RK817_EXT_FULL_[A-Z_]*[[:space:]]\)/\1/p' $(EXTERNAL_PATCH) && \
 		  sed -n '/^+static bool rk817_external_full_due(/,/^+}/s/^+//p' $(EXTERNAL_PATCH) && \
 		  sed -n '/^+static bool rk817_external_full_known(/,/^+}/s/^+//p' $(EXTERNAL_PATCH) && \
+		  sed -n 's/^+\(#define RK817_EXT_OVER_UA[[:space:]]\)/\1/p' $(STATUS_PATCH) && \
+		  sed -n '/^+static int rk817_external_status(/,/^+}/s/^+//p' $(STATUS_PATCH) && \
+		  sed -n 's/^#define CH_MA_OVER[[:space:]]/#define ZYPEROS_CH_MA_OVER /p' \
+			$(ZYPEROS_SRC)/src/charging.h && \
+		  sed -n 's/^+\(#define RK817_OFF_CHARGE_SOC[[:space:]]\)/\1/p' $(OFF_CHARGE_PATCH) && \
+		  sed -n '/^+static bool rk817_charged_while_off(/,/^+}/s/^+//p' $(OFF_CHARGE_PATCH) && \
 		  sed -n 's/^#define BATT_EMPTY_PCT[[:space:]]/#define ZYPEROS_BATT_EMPTY_PCT /p' \
 			$(ZYPEROS_SRC)/src/status.h; \
 		} > $(START_SOC_OUT)/rule.c && \
@@ -636,6 +687,10 @@ start-soc-check:
 		  sed -n 's/.*voltage-max-design-microvolt = <\([0-9]*\)>;.*/#define CLONE_VMAX_UV \1/p' $(R36S_CLONE_DTS) && \
 		  echo 'static const int PX2_OCV[][2] = {' && \
 		  sed -n '/ocv-capacity-table-0/,/;/p' $(START_SOC_DTS) | grep -o '<[0-9]* [0-9]*>' | \
+			sed 's/<\([0-9]*\) \([0-9]*\)>/	{ \1, \2 },/' && \
+		  echo '};' && \
+		  echo 'static const int R36S_OCV[][2] = {' && \
+		  sed -n '/ocv-capacity-table-0/,/;/p' $(R36S_BATTERY_DTSI) | grep -o '<[0-9]* [0-9]*>' | \
 			sed 's/<\([0-9]*\) \([0-9]*\)>/	{ \1, \2 },/' && \
 		  echo '};'; \
 		} > $(START_SOC_OUT)/battery.h && \

@@ -44,6 +44,7 @@
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
+#include "whatsnew.h"
 #include "xfer_screen.h"     /* lib_read_again */
 #include "hotspot.h"
 #include "linebreak.h"
@@ -1875,7 +1876,7 @@ int power_page_rows(menu_row *rows, int max, const char **heading)
 	return power_page_build(NULL, rows, max, heading);
 }
 
-static void power_page(app *a)
+void power_page(app *a)
 {
 	menu_style st = { .fixed_w = menu_std_width(a), .accent = MENU_ZYPEROS,
 	                  .sound = POWER_SOUND, .choices = g_pw_choice };
@@ -2678,6 +2679,7 @@ static sys_ui menu_dev(void)
 	                 .no_developer = !dev_offered(),
 	                 .no_devtools = !devtools_offered(),
 	                 .no_test_build = !testbuild_on(),
+	                 .no_news = !whatsnew_here(),
 	                 .no_lights = !plat_side_light_parts(),
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
@@ -2697,63 +2699,70 @@ static sys_ui menu_dev(void)
 	                 .no_fnswitch = !plat_has_fn_switch() };
 }
 
-/* The account a kind that needs one sent the player to (DESIGN.md 11.53):
- * PM_SS or PM_RA, PM_ROWS for none. Downloads and the Achievements page close
- * on it (sys_menu_account_pending), and the tabbed MENU opens on Connections
- * with the cursor on that row (account_land). */
-static pm_row g_to_account = PM_ROWS;
+/* The row a page sent the player to, PM_ROWS for none: the account a kind
+ * that needs one asked for (DESIGN.md 11.53), PM_SS or PM_RA, or a thing of
+ * What's New (11.94). The page closes on it (sys_menu_account_pending), and
+ * the tabbed MENU opens on the row's tab with the cursor on it (row_land). */
+static pm_row g_to_row = PM_ROWS;
 
-/* Where a row is in Connections as the device has it, -1 for nowhere */
-static int connections_place(const sys_ui *dev, pm_row r)
+/* Where a row is in its tab as the device has it, -1 for nowhere */
+static int row_place(const sys_ui *dev, pm_row r)
 {
 	pm_row ids[PM_ROWS];
-	int n = sys_menu_tab_rows(dev, PT_CONNECTIONS, ids), k;
+	int n = sys_menu_tab_rows(dev, sys_menu_tab_of(r), ids), k;
 
 	for (k = 0; k < n && ids[k] != r; k++) ;
 	return k < n ? k : -1;
 }
 
-bool sys_menu_to_account(bool ra)
+bool sys_menu_to_row(int row)
 {
 	sys_ui dev = menu_dev();
-	pm_row r = ra ? PM_RA : PM_SS;
 
-	/* No row to go to: no radio and no phone's way out */
-	if (connections_place(&dev, r) < 0) return false;
-	g_to_account = r;
+	/* No such row on this device */
+	if (row < 0 || row >= PM_ROWS || row_place(&dev, (pm_row)row) < 0) return false;
+	g_to_row = (pm_row)row;
 	return true;
+}
+
+bool sys_menu_to_account(bool ra)
+{
+	/* No row to go to: no radio and no phone's way out */
+	return sys_menu_to_row(ra ? PM_RA : PM_SS);
 }
 
 bool sys_menu_account_pending(void)
 {
-	return g_to_account != PM_ROWS;
+	return g_to_row != PM_ROWS;
 }
 
 void sys_menu_account_clear(void)
 {
-	g_to_account = PM_ROWS;
+	g_to_row = PM_ROWS;
 }
 
-/* The jump itself, with the tabbed MENU open: Connections, its name sliding
+/* The jump itself, with the tabbed MENU open: the row's tab, its name sliding
  * in from where the tabs were, as L1 and R1 do, and the cursor on the row.
  * True when it went. */
-static bool account_land(void)
+static bool row_land(void)
 {
 	sys_ui dev = menu_dev();
-	pm_row r = g_to_account;
+	pm_row r = g_to_row;
+	pm_tab t;
 	int k;
 
-	g_to_account = PM_ROWS;
-	if (r == PM_ROWS || (k = connections_place(&dev, r)) < 0) return false;
-	if (g_tabs.at != PT_CONNECTIONS) {
+	g_to_row = PM_ROWS;
+	if (r == PM_ROWS || (k = row_place(&dev, r)) < 0) return false;
+	t = sys_menu_tab_of(r);
+	if (g_tabs.at != (int)t) {
 		g_tabs.from = g_tabs.at;
-		g_tabs.dir = PT_CONNECTIONS > g_tabs.at ? +1 : -1;
-		g_tabs.at = PT_CONNECTIONS;
+		g_tabs.dir = (int)t > g_tabs.at ? +1 : -1;
+		g_tabs.at = t;
 		g_tabs.t0 = anim_now();
 		if (!g_tabs.t0) g_tabs.t0 = 1;
 	}
 	g_menu_epoch++;
-	g_tab_row[PT_CONNECTIONS] = r;
+	g_tab_row[t] = r;
 	g_menu_sel_to = k;
 	return true;
 }
@@ -3501,7 +3510,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 
 		/* A kind that needs an account sent the player on: this menu, at
 		 * its row in Connections */
-		if (account_land()) {
+		if (row_land()) {
 			redraw_now();
 			return MENU_STAY;
 		}
@@ -3521,6 +3530,11 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_SCREEN:       screen_colors_page(a, NULL, NULL, NULL); return MENU_CHANGED;
 	case PM_UPDATE:       update_screen(a); break;
 	case PM_ABOUT:        about_screen(a); break;
+	/* A thing there that is a row of this menu: the page closed for it */
+	case PM_NEWS:
+		whatsnew_screen(a);
+		if (row_land()) redraw_now();
+		break;
 	case PM_REPORT:       report_screen(a); break;
 	case PM_IDEA:         idea_screen(a); break;
 	case PM_TEST:         testbuild_screen(a); break;
@@ -3585,13 +3599,13 @@ void zyperos_menu_for(app *a, int screen)
 		 * systems (as B does) and the menu opens there, at the row. B
 		 * closes it onto the console's card. */
 		if (sys_menu_account_pending() && a->running && !want_quit) {
-			pm_row r = g_to_account;
+			pm_row r = g_to_row;
 
-			g_to_account = PM_ROWS;
+			g_to_row = PM_ROWS;
 			a->screen = SCREEN_SYSTEMS;
 			evict_far(&a->view[a->sys_cursor], TEX_KEEP_FAR);
-			g_tabs.at = PT_CONNECTIONS;
-			g_tab_row[PT_CONNECTIONS] = r;
+			g_tabs.at = sys_menu_tab_of(r);
+			g_tab_row[g_tabs.at] = r;
 			zyperos_menu_for(a, SCREEN_SYSTEMS);
 			return;
 		}

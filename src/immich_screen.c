@@ -9,7 +9,7 @@
 #include "ds/layout.h"
 #include "ds/mark.h"
 #include "ds/page.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "home.h"
 #include "i18n.h"
 #include "immichd.h"
@@ -598,7 +598,6 @@ static void page_draw(pages *p)
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, head, sub, UI_GLYPH_COUNT, now);
 	if (line) line_fit(a->r, line, ZYPEROS_SCREEN_W / 2, pf.line_y, pf.x1 - pf.x0, 28, 24, 0, UI_TEXT_SOFT);
 	ds_page_foot(a->r, &pf, K, W, nk, DS_PAGE_FOOT_GAP, DS_PAGE_FOOT_GAP_TIGHT);
-	ds_pop_draw(a->r, plat_now_ms());
 }
 
 static void page_base(app *a, void *ctx)
@@ -656,7 +655,11 @@ static bool type_address(pages *p)
 static bool type_account(pages *p)
 {
 	char pass[128] = "", wifi[IMMICHD_WIFI_MAX];
-	kb_field f[2] = { { T(S_IMMICH_EMAIL), p->email, (int)sizeof p->email, NULL }, { T(S_PANEL_PASSWORD), pass, (int)sizeof pass, imm_url_plain(p->url) && !imm_iface(p->url) ? T(S_IMMICH_NO_LOCK) : NULL } };
+	kb_field f[2] = {
+		{ .title = T(S_IMMICH_EMAIL), .buf = p->email, .cap = (int)sizeof p->email },
+		{ .title = T(S_PANEL_PASSWORD), .buf = pass, .cap = (int)sizeof pass, .secret = true,
+		  .hint = imm_url_plain(p->url) && !imm_iface(p->url) ? T(S_IMMICH_NO_LOCK) : NULL },
+	};
 	kb_result k;
 	bool go_on;
 
@@ -1106,7 +1109,7 @@ static void disconnect(app *a)
 		result_message(a, NAME, said);
 	} else {
 		uisound_play(DS_SOUND_ACCEPT);
-		ds_pop_say(-1, T(S_IMMICH_DISCONNECTED), plat_now_ms());
+		hometoast_say(TOASTART_LINK_LOST, TOAST_PLAIN, T(S_IMMICH_DISCONNECTED), true);
 	}
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -1266,13 +1269,11 @@ bool immich_shot(app *a, const char *k)
 			if (S[i].id == S_IMMICH_WHY_HOME) immichd_home(key, sizeof key);
 			else immichd_key_name(key, sizeof key);
 			snprintf(said, sizeof said, T(S[i].id), private_name(key));
+			if (S[i].pop) hometoast_say(S[i].id == S_IMMICH_DISCONNECTED ? TOASTART_LINK_LOST : TOASTART_CAMERA,
+			                            S[i].id == S_IMMICH_SAVED ? TOAST_DONE : TOAST_PLAIN, said, true);
 			draw_shelf(a);
 			if (S[i].pop) {
-				static bool once;
-
-				if (!once) ds_pop_say(-1, said, plat_now_ms() - 600);
-				once = true;
-				ds_pop_draw(a->r, plat_now_ms());
+				hometoast_shot(a->r);
 			} else {
 				ui_scrim(a->r, 0);
 				result_preview(a, NAME, said);

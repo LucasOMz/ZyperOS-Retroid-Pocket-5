@@ -66,6 +66,7 @@
  *
  * With IMMICH_CUT=K the power goes at the Kth step: before a request, after
  * one, in the middle of the list's write, or before it is on the card. */
+#include <errno.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -272,7 +273,7 @@ static void wait_run(void)
 		bool busy;
 
 		LOCK();
-		busy = g.running || (g.on && !g.in_game && (g.one || (g.due && g.backup && !atomic_load(&g_rec))));
+		busy = g.running || g.backing || back_any_locked() || (g.on && !g.in_game && (g.one || (g.due && g.backup && !atomic_load(&g_rec))));
 		UNLOCK();
 		if (!busy) break;
 		usleep(5000);
@@ -352,6 +353,16 @@ static bool two_devices(unsigned *ip, int max, int *n, int *known, bool *settled
 	ip[1] = 0xc0a80105u;
 	*n = *known = 2;
 	return *settled = true;
+}
+/* A device that is tried refuses. It counts as asked that way; with no dial
+ * of the check's own, one that cannot be bound to the private network's
+ * interface, which a computer does not have, would not */
+static int dial_none(int fd, unsigned ip)
+{
+	(void)fd;
+	(void)ip;
+	errno = ECONNREFUSED;
+	return -1;
 }
 static void found_none(void *ctx, unsigned ip) { (void)ctx; (void)ip; }
 static bool stop_soon(void *ctx)
@@ -567,8 +578,8 @@ int main(int argc, char **argv)
 			struct timespec a;
 
 			clock_gettime(CLOCK_MONOTONIC, &a);
-			immf_look(&(immf_where){ own, 1, two_devices, mesh_has, NULL }, IMM_PORT, found_none, stop_soon, &a, &is);
-			printf("look-private: %d, %d known, %s\n", is.greeted, is.known, !is.asked ? "nobody asked" : "ASKED");
+			immf_look(&(immf_where){ own, 1, two_devices, mesh_has, dial_none }, IMM_PORT, found_none, stop_soon, &a, &is);
+			printf("look-private: %d, %d known, %s\n", is.inside.greeted, is.known, !is.inside.asked ? "nobody asked" : "ASKED");
 		} else if (!strcmp(w, "albums")) {
 			immichd_albums_ask();
 			wait_job("albums");
@@ -622,7 +633,7 @@ int main(int argc, char **argv)
 			db_dump(db_dev(), stdout);
 			db_dump(db_lib(), stdout);
 			/* Which of Sync's groups carries it: none may */
-			for (const char *const *k = (const char *const[]){ "immich.key", "immich.url", "immich.user", "immich.show", "immich.wifi", NULL }; *k; k++)
+			for (const char *const *k = (const char *const[]){ "immich.key", "immich.back.0.key", "immich.url", "immich.user", "immich.show", "immich.wifi", NULL }; *k; k++)
 				printf("sync %s: %s\n", *k, syncgroups_of(false, *k) == SG_COUNT ? "never" : "IN A GROUP");
 		} else if (!strcmp(w, "threads")) {
 			printf("threads: %d %d %d\n", g.th_on, g.job_on, g.find_on);

@@ -24,6 +24,7 @@
 #include "diatom_port.h"
 #include "port_clock.h"
 #include "port_power.h"
+#include "toastplace.h"
 
 #define WINDOW_W 960
 #define WINDOW_H 720
@@ -452,6 +453,7 @@ bool diatom_port_init(diatom_port_caps *out)
 	out->audio_buffer_frames = AUDIO_BUFFER_FRAMES;   /* open or not yet */
 	out->present_blocks     = false;
 	out->gpu                = false;
+	out->vulkan             = false;
 	/* No motor, unless a test asks for one to read (DIATOM_RUMBLE_LOG). */
 	out->rumble             = rumble_log_open();
 	return true;
@@ -571,7 +573,7 @@ static void draw_overlay(void)
 	r.w = g_ov_w;
 	r.h = g_ov_h;
 	r.x = (sw - g_ov_w) / 2;
-	r.y = sh - g_ov_h - sh / 24;
+	r.y = toast_place_y(sw / 1024.0f, false);   /* no level bar here to stand under */
 	SDL_RenderCopy(g_renderer, g_ov_tex, NULL, &r);
 }
 
@@ -1235,6 +1237,27 @@ void diatom_port_power_invalidate(void) { diatom_power_forget(&g_power_memo); }
 /* No GPU frames on the desktop yet: its window is an SDL renderer's, and a
  * core that asks for the GPU is refused (see diatom_port.h). */
 bool      diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return false; }
+/* No Vulkan cores either (caps.vulkan false): the fds are closed, as a
+ * port that takes them would */
+bool diatom_port_gpu_images(const diatom_gpu_images *imgs)
+{
+	int i;
+
+	for (i = 0; imgs && i < imgs->count && i < DIATOM_GPU_SLOTS; i++)
+		if (imgs->img[i].fd >= 0) close(imgs->img[i].fd);
+	return false;
+}
+int  diatom_port_gpu_slot(void) { return -1; }
+void diatom_port_gpu_fast(bool on) { (void)on; }
+void diatom_port_vk_env(bool on) { (void)on; }
+void diatom_port_gpu_drawn(int slot, int sync_fd) { (void)slot; if (sync_fd >= 0) close(sync_fd); }
+bool diatom_port_gpu_image_check(const diatom_gpu_images *imgs, int sync_fd, uint32_t rgba,
+                                 char *why, size_t n)
+{
+	(void)imgs; (void)sync_fd; (void)rgba;
+	snprintf(why, n, "no GPU frames on this port");
+	return false;
+}
 void      diatom_port_gpu_end(void) {}
 uintptr_t diatom_port_gpu_target(void) { return 0; }
 void     *diatom_port_gpu_proc(const char *name) { (void)name; return NULL; }

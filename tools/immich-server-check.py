@@ -9,7 +9,8 @@ Immich's own, on 127.0.0.1, its accounts made up. What is held:
 
   - the sign-in: the key has the seven rights and no others, the session is
     out again, and what a server says no with is told apart; one that failed
-    leaves nothing on the handheld;
+    leaves nothing on the handheld, and a key that could not be taken back is
+    taken back at the next chance, the launcher's end or a power cut between;
   - the backup: 200 files, each there once, the oldest first, in the album
     ZyperOS, with their words and their time; a second run sends none; the
     power gone at every step of it loses nothing and doubles nothing; another
@@ -132,6 +133,27 @@ class Bench:
     def noted(self, where):
         return [line for p in where.iterdir() for line in p.read_text().splitlines()]
 
+    def ran(self, argv, env):
+        """The run, to its end. One that stands still is ended: no request for four minutes, or more
+        requests than any part has. Never for how long it takes, which is the computer's to say"""
+        def asked():
+            return sum(1 for _ in self.argv.iterdir())
+        p = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        first = last = asked()
+        still = 0
+        while True:
+            try:
+                out, err = p.communicate(timeout=10)
+                return subprocess.CompletedProcess(argv, p.returncode, out, err)
+            except subprocess.TimeoutExpired:
+                n = asked()
+                still = 0 if n != last else still + 10
+                last = n
+                if still >= 240 or n - first > 5000:
+                    p.kill()
+                    p.communicate()
+                    raise
+
     def set(self, **k):
         urllib.request.urlopen(urllib.request.Request(f'{self.url}/_fake/set', json.dumps(k).encode(), method='POST')).read()
 
@@ -165,7 +187,7 @@ class Handheld:
         self.b.reached.unlink(missing_ok=True)
         if cut:
             env['IMMICH_CUT'] = str(cut)
-        r = subprocess.run([str(BIN), str(self.card), str(self.user), *map(str, words)], env=env, capture_output=True, text=True, timeout=240)
+        r = self.b.ran([str(BIN), str(self.card), str(self.user), *map(str, words)], env)
         self.log = r.stderr
         self.b.said += r.stdout + r.stderr
         self.b.logged += r.stderr
@@ -243,7 +265,7 @@ def sign_in(b):
     check(not any(a.get('bad') for a in st['asked']), f'no request the server\'s schema does not have: {[a for a in st["asked"] if a.get("bad")]}')
     out = h.run('dump')
     check(key['secret'] not in out and 'immich.key       [hidden, 43 characters]' in out, 'a dump counts the key and never says it')
-    check(out.count(': never') == 5 and 'IN A GROUP' not in out, 'in none of Sync\'s groups, its accounts\' too')
+    check(out.count(': never') == 6 and 'IN A GROUP' not in out, 'in none of Sync\'s groups, its accounts\' too')
     # Not Now: the account is kept and nothing of the card goes, not at
     # once, not at a later start, and Back Up Now is not on either, till
     # Back Up Screenshots is
@@ -273,6 +295,103 @@ def sign_in(b):
     check(len(b.state()['keys']) == 1, 'B after the sign-in takes the new key back, and leaves the old')
 
 
+def waiting(h):
+    """The keys that wait to be taken back, as the settings have them"""
+    return [v.split('\n') for k, v in sorted(h.settings().items()) if k.startswith('immich.back.')]
+
+
+def undone(b, h, what):
+    """The next start takes back what the one before it could not. A key whose answer never came is
+    nobody's, this handheld's neither: the next sign-in finds it by its name"""
+    had = waiting(h)
+    h.run('net', 1, 'wait')
+    if had and had[0][3]:
+        check(b.state()['keys'] == [] and not h.settings(), f'{what}: the next start takes the key back: {h.log[-200:]}')
+    else:
+        h.run('signin', b.url, *SAM, 'drop')
+
+
+def taken_back(b):
+    """A key that could not be taken back when its sign-in ended: written down, and gone at the next chance"""
+    gone = [{'on': 'DELETE /api-keys/{id}', 'how': 'drop'}]
+    b.set(reset=True, fail=[dict(f) for f in gone])
+    h = b.handheld()
+    h.run('signin', b.url, *SAM, 'drop')
+    key = b.state()['keys'][0]
+    check([w[3] for w in waiting(h)] == [key['secret']], 'the server did not answer: the key is written down')
+    check(stat.S_IMODE((h.user / 'zyperos.db').stat().st_mode) == 0o600, 'where the account\'s own is, for the launcher alone')
+    out = h.run('dump')
+    check(key['secret'] not in out + h.log and b.url not in out and 'immich.back.0.key [hidden, ' in out, f'a dump counts it and never says it: {out[:300]}')
+    b.set(asked=[])
+    h.run('wifi', 'Cafe', 'net', 1, 'wait')
+    check(b.state()['asked'] == [] and len(waiting(h)) == 1, 'on another Wi-Fi the server is asked nothing, and the key waits')
+    # Another sign-in, left in its turn, that cannot remove the first one either: neither is lost
+    b.set(fail=[dict(f) for f in gone])
+    h.run('signin', b.url, *SAM, 'drop')
+    st = b.state()
+    check(len(st['keys']) == 2 and sorted(w[3] for w in waiting(h)) == sorted(k['secret'] for k in st['keys']), f'two of them wait: {len(waiting(h))}')
+    # And one that is kept: the others go, and it stays
+    b.set(fail=[])
+    h.run('signin', b.url, *SAM, 'connect', 'all')
+    own = h.settings()['immich.key']
+    h.run('net', 1, 'wait')
+    check([k['secret'] for k in b.state()['keys']] == [own] and not waiting(h) and h.settings()['immich.key'] == own, 'the next start takes both back, and leaves the account\'s own')
+    raw = b''.join(p.read_bytes() for p in h.user.glob('zyperos.db*'))
+    check(key['secret'].encode() not in raw, 'and nothing of them is on the handheld')
+    # The power went between the two writes of a sign-in that was kept: the account's own stays
+    with contextlib.closing(sqlite3.connect(h.user / 'zyperos.db')) as d, d:
+        d.execute('insert into settings (key, value) values (?, ?)', ('immich.back.3.key', '\n'.join((b.url, '', b.state()['keys'][0]['id'], own, '', 'Home'))))
+    check(len(waiting(h)) == 1, 'the account\'s own key, written down as one to be taken back too')
+    h.run('net', 1, 'wait')
+    check([k['secret'] for k in b.state()['keys']] == [own] and not waiting(h) and h.settings()['immich.key'] == own, 'is the account\'s, and stays')
+    # Begun on a network with no name: another with none is not known to be that one
+    b.set(reset=True, fail=[dict(f) for f in gone])
+    h = b.handheld()
+    h.run('wifi', '', 'signin', b.url, *SAM, 'drop')
+    b.set(fail=[], asked=[])
+    h.run('wifi', '', 'net', 1, 'wait')
+    check(b.state()['asked'] == [] and len(waiting(h)) == 1, 'left on a network with no name: on another with none the server is sent nothing')
+    h.run('signin', b.url, *SAM, 'drop')
+    check(b.state()['keys'] == [] and not h.settings(), 'and the next sign-in there removes it')
+    # Called something else in Immich meanwhile: it is that key all the same. And not forgotten before the server says it is gone
+    b.set(reset=True, fail=[dict(f) for f in gone])
+    h = b.handheld()
+    h.run('wifi', '', 'signin', b.url, *SAM, 'drop')
+    for k in b.fake.W.keys.values():
+        k['name'] = 'Renamed'
+    h.run('signin', b.url, *SAM, 'connect', 'all')
+    check(any(k['name'] == 'Renamed' for k in b.state()['keys']) and len(waiting(h)) == 1, 'renamed there, and the server does not say it is gone: it waits on')
+    b.set(fail=[])
+    h.run('signin', b.url, *SAM, 'drop')
+    check([k['secret'] for k in b.state()['keys']] == [h.settings()['immich.key']] and not waiting(h), 'and the next sign-in removes it, by its id')
+    # The server is off then too: it waits on, and a later network finds it
+    b.set(reset=True, fail=[dict(f) for f in gone])
+    h = b.handheld()
+    h.run('signin', b.url, *SAM, 'drop')
+    b.set(fail=[{'on': 'GET /server/version', 'how': 'drop'}])
+    h.run('net', 1, 'wait')
+    check(len(b.state()['keys']) == 1 and len(waiting(h)) == 1, 'the server is off at the next start: the key waits on')
+    b.set(fail=[])
+    h.run('net', 1, 'wait')
+    check(b.state()['keys'] == [] and not h.settings(), 'and goes at the one after')
+    # The power goes at each step of a sign-in
+    k = 1
+    while True:
+        b.set(reset=True)
+        h = b.handheld()
+        h.run('signin', b.url, *SAM, 'connect', 'none', cut=k, ok=False)
+        if h.code == 0:
+            break
+        undone(b, h, f'cut at step {k}')
+        own = [h.settings()['immich.key']] if 'immich.key' in h.settings() else []
+        check([x['secret'] for x in b.state()['keys']] == own and not waiting(h), f'the power went at step {k}: no key is left that this handheld does not have')
+        k += 1
+        if k > 60:
+            check(False, 'a sign-in has more than 60 steps')
+            break
+    check(k > 12, f'the power went at {k - 1} steps of a sign-in')
+
+
 def left(b):
     """The player leaves, or the launcher ends, at each step of a sign-in: no key stays on the server that no handheld has"""
     for how in ('leave-at', 'quit-at'):
@@ -283,8 +402,14 @@ def left(b):
                 h = b.handheld()
                 out = h.run(how, k, 'signin', b.url, *SAM)
                 st = b.state()
+                # The launcher's end waits for a server a moment and no longer, so how far that
+                # comes is the server's and the computer's to say: what it did not reach, it says
+                late = how == 'quit-at' and 'the launcher ended before the server said' in h.log
+                check(st['sessions'] == 0 or k < 7 or late, f'{how} {k}: the session is out again')
+                if how == 'quit-at' and (st['keys'] or h.settings()):
+                    undone(b, h, f'{how} {k}{" (slow)" if slow else ""}')
+                    st = b.state()
                 check(st['keys'] == [] and not h.settings(), f'{how} {k}{" (slow)" if slow else ""}: {len(st["keys"])} keys are left: {out.splitlines()[0]}')
-                check(st['sessions'] == 0 or k < 7, f'{how} {k}: the session is out again')
                 if 'no such step' in out:
                     break
                 k += 1
@@ -1171,7 +1296,7 @@ def secrets_kept(b):
     check(not held, f'no key is in any file but the settings: {held}')
 
 
-PARTS = [never, sign_in, left, refusals, backup, oldest, cuts, other_card, new_card, shared_album, same_name, signed_out, not_the_key, held, home_only, private_network, private_name, home_moved, silent, never_answers, not_taken, broken, when_not, disconnect, disconnect_open, no_room, tab_cut, photos, photos_oldest, bad_pictures]
+PARTS = [never, sign_in, left, taken_back, refusals, backup, oldest, cuts, other_card, new_card, shared_album, same_name, signed_out, not_the_key, held, home_only, private_network, private_name, home_moved, silent, never_answers, not_taken, broken, when_not, disconnect, disconnect_open, no_room, tab_cut, photos, photos_oldest, bad_pictures]
 
 
 def main():

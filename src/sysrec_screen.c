@@ -91,15 +91,13 @@ static bool file_name(const char *base, char *to, size_t n)
 }
 
 /* On the screen that is up, or over the game that has it */
-static void say(bool over, bool deny, const char *head, const char *body, const char *picture)
+static void say(bool over, toast_tone tone, const char *head, const char *body, const char *picture)
 {
 	if (!over) {
-		if (deny) uisound_play(DS_SOUND_DENY);
-		mk_note(head, body, picture);
-	} else if (picture) {
-		popup_picture(head, body, picture);
+		if (!picture) uisound_play(DS_SOUND_DENY);      /* a video that did not come */
+		mk_note(tone, head, body, picture);
 	} else {
-		popup_say(head, body);
+		popup_picture(tone, head, body, picture);
 	}
 }
 
@@ -112,7 +110,7 @@ static void failed(bool over, const char *path)
 	snprintf(name, sizeof name, "%s", base ? base + 1 : "");
 	k = strlen(name);
 	if (k > SHOT_TAIL_LEN) name[k - SHOT_TAIL_LEN] = '\0';
-	say(over, true, T(S_HOTKEYS_REC_FAILED), name[0] ? name : NULL, NULL);
+	say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), name[0] ? name : NULL, NULL);
 }
 
 static void held(bool over, const char *base)
@@ -185,15 +183,15 @@ static void poll(bool over)
 	fprintf(stderr, "sysrec: %s: %s, %ld ms%s%s%s\n", g_now.path, g_now.saved ? "saved" : g_now.cut ? "cut short" : "not saved", g_now.ms,
 	        g_now.big ? ", its file at 4 GB" : g_now.full ? ", the card is full" : "", g_now.why[0] ? ": " : "", g_now.why);
 	if (g_now.saved) {
-		say(over, false, T(S_HOTKEYS_REC_SAVED), g_now.big ? T(S_HOTKEYS_REC_BIG) : g_now.full ? T(S_HOTKEYS_REC_FULL) : NULL, g_now.path);
+		say(over, g_now.big || g_now.full ? TOAST_WARNING : TOAST_PLAIN, T(S_HOTKEYS_REC_SAVED), g_now.big ? T(S_HOTKEYS_REC_BIG) : g_now.full ? T(S_HOTKEYS_REC_FULL) : NULL, g_now.path);
 		shots_taken();
 	} else if (g_now.cut) {
 		/* The home's count finds what there is of it, has it made whole and
 		 * says so (sysrec_kept) */
 		shots_taken();
-		say(over, true, T(S_HOTKEYS_REC_CUT), T(S_HOTKEYS_REC_CUT_LINE), NULL);
+		say(over, TOAST_WARNING, T(S_HOTKEYS_REC_CUT), T(S_HOTKEYS_REC_CUT_LINE), NULL);
 	} else if (g_now.full) {
-		say(over, true, T(S_HOTKEYS_REC_FAILED), T(S_HOTKEYS_REC_FULL), NULL);
+		say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), T(S_HOTKEYS_REC_FULL), NULL);
 	} else {
 		failed(over, g_now.path);
 	}
@@ -209,7 +207,7 @@ void sysrec_kept(void)
 
 	/* After the home stood for a while, and never behind a game (src/latework.h) */
 	if (late_work_may()) albmend_go(P_CARD);
-	if (albmend_full(rel, sizeof rel)) mk_note_long(T(S_ALBUM_MEND_FULL), T(S_ALBUM_MEND_WAIT), NULL);
+	if (albmend_full(rel, sizeof rel)) mk_note_long(TOAST_WARNING, T(S_ALBUM_MEND_FULL), T(S_ALBUM_MEND_WAIT), NULL);
 	if (!albmend_next(&seen, rel, sizeof rel)) return;
 	/* Of more at once the first is said, and the home counts them all */
 	seen = albmend_count();
@@ -219,13 +217,13 @@ void sysrec_kept(void)
 	if (*base == '.') {
 		/* Given up (src/albummend.h): Album has it as what it is */
 		snprintf(path, sizeof path, "%.*s", (int)(strlen(base) - sizeof RECP_PART), base + 1);
-		if (shot_parse(path, game, sizeof game, &when)) mk_note_long(T(S_ALBUM_BROKEN), game, "");
+		if (shot_parse(path, game, sizeof game, &when)) mk_note_long(TOAST_FAILED, T(S_ALBUM_BROKEN), game, "");
 		return;
 	}
 	if (!shot_parse(base, game, sizeof game, &when)) return;
 	snprintf(path, sizeof path, "%s/%s", P_CARD, rel);
 	fprintf(stderr, "sysrec: %s: cut short, and made whole\n", path);
-	mk_note_long(T(S_HOTKEYS_REC_KEPT), game, path);
+	mk_note_long(TOAST_PLAIN, T(S_HOTKEYS_REC_KEPT), game, path);
 }
 
 void sysrec_poll(void)

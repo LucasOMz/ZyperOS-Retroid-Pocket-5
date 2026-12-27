@@ -225,8 +225,8 @@ static void op_remove(const char *path) { unlink(path); }
  * not be shown. */
 static bool stopped_say(const char *body)
 {
-	if (!g_over_game) return mk_say(T(S_SCREENSHARE_ROW), body);
-	notice_queue(NQ_SET, 0, 3000, T(S_SCREENSHARE_ROW), body, NULL, 0, 0);
+	if (!g_over_game) return mk_say(TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), body);
+	notice_queue_art(NQ_SET, 3000, TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), body);
 	return true;
 }
 
@@ -242,7 +242,7 @@ static void tv_notice(screenshare_news what, tv_why why)
 	/* The TV fell too far behind to play on: its page says so while it is
 	 * open, and a player in a game, who looks at the game, is told once */
 	if (what == SCREENSHARE_TV_SLOW) {
-		if (!g_tv_page) notice_queue(NQ_SET, 0, 3000, T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_TV_SLOW), NULL, 0, 0);
+		if (!g_tv_page) notice_queue_art(NQ_SET, 3000, TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_TV_SLOW));
 		return;
 	}
 	fprintf(stderr, "share: the TV %s (%d)\n", what == SCREENSHARE_TV_ON ? "shows the handheld" : "stopped", (int)why);
@@ -250,7 +250,7 @@ static void tv_notice(screenshare_news what, tv_why why)
 	/* With no name, here and below: a TV's is its owner's word, and Diatom
 	 * draws a pop-up over a frame that no mark reaches (src/private.h) */
 	if (what == SCREENSHARE_TV_ON) {
-		notice_queue(NQ_SET, 0, 3000, T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_NEWS_TV_ON), NULL, 0, 0);
+		notice_queue_art(NQ_SET, 3000, TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_NEWS_TV_ON));
 	} else {
 		const bool no_wifi = why == TV_WHY_GONE && !op_net_addr(addr, sizeof addr);
 
@@ -276,7 +276,7 @@ static void op_notice(screenshare_news what, int count)
 	code_ended(what);
 	if (code_page_here() && what != SCREENSHARE_NEW_CODE) return;
 	if (what == SCREENSHARE_STOPPED || what == SCREENSHARE_NO_PICTURE) stopped_say(T(words[what]));
-	else notice_queue(NQ_SET, 0, 3000, T(S_SCREENSHARE_ROW), T(words[what]), NULL, 0, 0);
+	else notice_queue_art(NQ_SET, 3000, TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), T(words[what]));
 }
 
 static bool op_say(int fd, char what) { return sharetie_say(fd, what); }
@@ -883,7 +883,7 @@ static bool recording_first(void)
 		break;
 	case SCREENSHARE_SAY:
 		uisound_play(DS_SOUND_DENY);
-		mk_say(T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_BUSY_RECORDING));
+		mk_say(TOASTART_TV, TOAST_WARNING, T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_BUSY_RECORDING));
 		return true;
 	}
 	return false;

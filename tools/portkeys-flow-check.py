@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compile the actual portkeys reader and loop, its menu's and lock's stop and go on a
-framebuffer panel (menu_show_fb), the menu over a port still starting (menu_waiting), and the
-degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles. And the
-screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
+framebuffer panel (menu_show_fb), the menu over a port still starting (menu_waiting), the
+port's pad told to launch.sh (pc_start), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
+And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
 program of its own (portkeys-rec-check.c)."""
 from pathlib import Path
 import os
@@ -30,6 +30,10 @@ heat_end = source.index('/* 0xAARRGGBB with straight alpha', heat)
 # And the Bluetooth headset's volume, whole: headset_volume
 hs = source.index('static const char *headset;')
 hs_end = source.index('static void apply_volume(void)', hs)
+# And the port's pad made and told to launch.sh, or let go of again, whole:
+# pc_drop and pc_start
+pad = source.index('static void pc_drop(int pad)\n{')
+pad_end = source.index('/* An event of the joypad, read', pad)
 # And the screenshot's button and the recording, whole: its state, and from
 # the hold to the end of rec_tick, without what the capture is told (cap_tick)
 state = source.index('static struct {\n\tchar programs[600];')
@@ -55,6 +59,8 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
         f'#line {source[:heat].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[heat:heat_end])
     (Path(tmp) / 'portkeys-headset.inc').write_text(
         f'#line {source[:hs].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[hs:hs_end])
+    (Path(tmp) / 'portkeys-pad.inc').write_text(
+        f'#line {source[:pad].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[pad:pad_end])
     looks = source.index('#define REC_LOOK_MS')
     (Path(tmp) / 'portkeys-rec.inc').write_text(source[looks:source.index('\n\n', looks)] + '\n' + ''.join(
         f'#line {source[:a].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[a:b]

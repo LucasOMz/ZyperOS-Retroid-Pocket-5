@@ -41,3 +41,29 @@ ja = キャンセル
 it = Annulla
 vi = Hủy
 ko = 취소
+
+[keyboard.show]
+note = The line under the keyboard on a password's field: SELECT shows what is typed, which is dots. An action, one short word. tight: it shares one line with Cursor and Cancel
+en = Show
+zh-Hans = 显示
+es = Mostrar
+pt-BR = Mostrar
+fr = Afficher
+de = Anzeigen
+ja = 表示
+it = Mostra
+vi = Hiện
+ko = 표시
+
+[keyboard.hide]
+note = The same hint while the password shows: SELECT makes it dots again. An action, one short word. tight
+en = Hide
+zh-Hans = 隐藏
+es = Ocultar
+pt-BR = Ocultar
+fr = Masquer
+de = Verbergen
+ja = 隠す
+it = Nascondi
+vi = Ẩn
+ko = 숨기기

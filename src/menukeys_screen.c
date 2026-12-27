@@ -28,11 +28,13 @@
 #include "record.h"
 #include "shareview_screen.h"   /* a share left on under the lock */
 #include "shotname.h"
+#include "hometoast.h"
 #include "shots_screen.h"
 #include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
 #include "zyperdraw.h"
+#include "safemove.h"
 
 #include <SDL_image.h>
 #include <errno.h>
@@ -60,6 +62,8 @@ static int g_caught = -1;
 static unsigned g_unlocks, g_tour_locks, g_tour_shots, g_own_menus;
 /* This unit has no MENU key (mb_no_key), as kept in MB_NO_KEY_DB */
 static bool g_no_key;
+/* The board's device tree says so too (MB_NO_KEY_TREE) */
+static bool g_tree_no_key;
 
 /* src/hotkeys.h's keys as the handheld's buttons, its one table */
 int mk_key_of(in_button b) { return hk_key_of(b); }
@@ -140,6 +144,7 @@ static void no_key_put(bool none)
 	g_no_key = none;
 	mb_no_key(none);
 	if (none) db_set_int(db_dev(), MB_NO_KEY_DB, 1);
+	else if (g_tree_no_key) db_set_int(db_dev(), MB_NO_KEY_DB, 0);   /* the tree's word no more */
 	else db_del(db_dev(), MB_NO_KEY_DB);
 }
 
@@ -150,6 +155,8 @@ void mk_no_menu_key(mb_choice c)
 	fprintf(stderr, "menubutton: this unit has no MENU key\n");
 	mk_set_menu_button(c);
 }
+
+bool mk_no_key(void) { return g_no_key; }
 
 unsigned mk_own_menus(void) { return g_own_menus; }
 
@@ -190,13 +197,6 @@ unsigned mk_tour_shots(void) { return g_tour_shots; }
 static SDL_atomic_t g_saved;
 static char g_saved_path[600];
 static bool g_writing;
-/* The notice up: its texture, made from the file notice_render_ex writes */
-static SDL_Texture *g_note;
-static SDL_Renderer *g_note_r;
-static int g_note_w, g_note_h;
-static Uint32 g_note_until;
-/* One to be made at the next frame, which has the renderer (mk_note) */
-static struct { bool due, secret; Uint32 ms; char head[96], body[160], picture[600]; } g_say;
 /* The chord held: a recording of the whole system (src/sysrec_screen.h). The
  * press's frame waits for what the press was */
 static struct {
@@ -243,7 +243,7 @@ static int shot_write(void *arg)
 	bool ok;
 
 	snprintf(tmp, sizeof tmp, "%s.part", j->path);
-	ok = IMG_SavePNG(j->s, tmp) == 0 && rename(tmp, j->path) == 0;
+	ok = IMG_SavePNG(j->s, tmp) == 0 && safe_rename(tmp, j->path) == 0;
 	if (!ok) {
 		fprintf(stderr, "screenshot: %s not written: %s\n", j->path, SDL_GetError());
 		unlink(tmp);
@@ -391,57 +391,32 @@ static void hold_look(void)
 	}
 }
 
-void mk_note(const char *head, const char *body, const char *picture)
+/* `quiet` for one that answers a press; what a recording's end says comes as
+ * the hold that ended it does */
+static void note(toast_tone tone, const char *head, const char *body, const char *picture, unsigned ms, bool quiet, bool secret)
 {
-	g_say.due = true;
-	g_say.secret = false;
-	g_say.ms = MK_NOTICE_MS;
-	snprintf(g_say.head, sizeof g_say.head, "%s", head);
-	if (body) snprintf(g_say.body, sizeof g_say.body, "%s", body);
-	else snprintf(g_say.body, sizeof g_say.body, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
-	snprintf(g_say.picture, sizeof g_say.picture, "%s", picture ? picture : "");
-	redraw_now();
+	char where[64];
+
+	snprintf(where, sizeof where, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
+	hometoast_show(&(notice){ .head = head, .body = body ? body : where, .art = TOASTART_CAMERA, .tone = tone,
+	                          .picture = picture, .quiet = quiet, .secret = secret }, NULL, NULL, ms);
 }
 
-void mk_note_long(const char *head, const char *body, const char *picture)
+void mk_note(toast_tone tone, const char *head, const char *body, const char *picture)
 {
-	mk_note(head, body, picture);
-	g_say.ms = MK_NOTICE_LONG_MS;
+	note(tone, head, body, picture, MK_NOTICE_MS, true, false);
 }
 
-/* The notice made from its file: "Screenshot saved" over Screenshots/ZyperOS,
- * the picture small beside them, as a game's (DESIGN.md 11.7), or what
- * mk_note was given */
-static void note_make(SDL_Renderer *r)
+void mk_note_long(toast_tone tone, const char *head, const char *body, const char *picture)
 {
-	char dt[300];
-	unsigned char hd[8];
-	FILE *f;
+	note(tone, head, body, picture, MK_NOTICE_LONG_MS, false, false);
+}
 
-	snprintf(dt, sizeof dt, "/tmp/zyperos-mk-notice-%ld.dtov", (long)getpid());
-	g_say.due = false;
-	if (g_note) SDL_DestroyTexture(g_note);
-	g_note = NULL;
-	if (g_say.picture[0] ? !notice_render_ex(g_say.head, g_say.body, g_say.picture, NOTICE_PICTURE, 0, 0, dt, theme_index())
-	                     : !notice_render(g_say.head, g_say.body, dt, theme_index()))
-		return;
-	if ((f = fopen(dt, "rb"))) {
-		if (fread(hd, 1, 8, f) == 8 && !memcmp(hd, "DTOV", 4)) {
-			int w = hd[4] | hd[5] << 8, h = hd[6] | hd[7] << 8;
-			SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
-
-			if (s && fread(s->pixels, 4, (size_t)w * h, f) == (size_t)w * h &&
-			    (g_note = SDL_CreateTextureFromSurface(r, s))) {
-				SDL_SetTextureBlendMode(g_note, SDL_BLENDMODE_BLEND);
-				g_note_w = w;
-				g_note_h = h;
-				g_note_r = r;
-			}
-			if (s) SDL_FreeSurface(s);
-		}
-		fclose(f);
-	}
-	unlink(dt);
+/* "Screenshot saved" over Screenshots/ZyperOS, the picture small beside them,
+ * as a game's (DESIGN.md 11.7) */
+static void note_saved(void)
+{
+	note(TOAST_PLAIN, T(S_HOTKEYS_SHOT_SAVED), NULL, g_saved_path, MK_NOTICE_MS, true, g_shot_secret);
 }
 
 void mk_rescue(bool game)
@@ -462,52 +437,26 @@ void mk_rescue(bool game)
 	}
 	uisound_play(DS_SOUND_REWARD);
 	if (game) {
-		popup_say(T(S_HOTKEYS_MENU_BUTTON), said);
+		popup_say(TOASTART_PAD, T(S_HOTKEYS_MENU_BUTTON), said);
 		uisound_release();
 		return;
 	}
 	if (!g_app) return;
-	mk_say(T(S_HOTKEYS_MENU_BUTTON), said);
+	hometoast_show(&(notice){ .head = T(S_HOTKEYS_MENU_BUTTON), .body = said, .art = TOASTART_PAD,
+	                          .quiet = true },
+	               NULL, NULL, DS_MS_HOLD_LONG);
 }
 
-bool mk_say(const char *head, const char *body)
+bool mk_say(toastart_id art, toast_tone tone, const char *head, const char *body)
 {
-	SDL_Renderer *r = plat_renderer();
-
-	if (!r) return false;
-	mk_note(head, body, NULL);
-	g_say.ms = DS_MS_HOLD_LONG;
-	/* Made now and not at the next frame: whoever asks has another way to
-	 * say it where it cannot be */
-	note_make(r);
-	g_note_until = plat_now_ms() + g_say.ms;
-	return g_note != NULL;
+	if (!plat_renderer()) return false;
+	hometoast_show(&(notice){ .head = head, .body = body, .art = art, .tone = tone }, NULL, NULL, DS_MS_HOLD_LONG);
+	return true;
 }
 
 bool mk_say_into(SDL_Renderer *r)
 {
-	SDL_Rect at;
-
-	if (g_say.picture[0]) return false;     /* a screenshot's, or none yet */
-	if (!g_note || g_note_r != r || (Sint32)(plat_now_ms() - g_note_until) >= 0) return false;
-	at = (SDL_Rect){ (ZYPEROS_SCREEN_W - g_note_w) / 2, ZYPEROS_SCREEN_H / 24, g_note_w, g_note_h };
-	SDL_SetTextureAlphaMod(g_note, 255);
-	SDL_RenderCopy(r, g_note, NULL, &at);
-	SDL_DestroyTexture(g_note);
-	g_note = NULL;
-	return true;
-}
-
-/* Where a notice stands over a screen: centered at the foot, as the shots
- * place a game's (src/shots.c) */
-static void note_draw(SDL_Renderer *r, Uint8 alpha)
-{
-	SDL_Rect at = { (ZYPEROS_SCREEN_W - g_note_w) / 2, ZYPEROS_SCREEN_H - g_note_h - ZYPEROS_SCREEN_H / 24,
-	                g_note_w, g_note_h };
-
-	if (g_say.secret) private_mark();
-	SDL_SetTextureAlphaMod(g_note, alpha);
-	SDL_RenderCopy(r, g_note, NULL, &at);
+	return hometoast_into(r);
 }
 
 void mk_overlay(SDL_Renderer *r)
@@ -520,8 +469,7 @@ void mk_overlay(SDL_Renderer *r)
 			/* ...and in Album's group, read again on the shelf's next
 			 * pass (main.c) */
 			shots_taken();
-			mk_note(T(S_HOTKEYS_SHOT_SAVED), NULL, g_saved_path);
-			g_say.secret = g_shot_secret;
+			note_saved();
 			g_writing = false;
 		} else if (said == 2) {
 			uisound_play(DS_SOUND_DENY);
@@ -530,23 +478,7 @@ void mk_overlay(SDL_Renderer *r)
 			redraw_at(now + 100);    /* looked at again until it is written */
 		}
 	}
-	if (g_say.due) {
-		note_make(r);
-		g_note_until = now + g_say.ms;
-	}
-	if (!g_note || g_note_r != r) return;
-	if ((Sint32)(now - g_note_until) >= 0) {
-		SDL_DestroyTexture(g_note);
-		g_note = NULL;
-		return;
-	}
-	{
-		Uint32 left = g_note_until - now;
-		float k = left < DS_MS_FADE_OUT ? (float)left / DS_MS_FADE_OUT : 1.0f;
-
-		note_draw(r, (Uint8)(255 * k));
-		redraw_at(left < DS_MS_FADE_OUT ? now + 16 : g_note_until - DS_MS_FADE_OUT);
-	}
+	hometoast_draw(r);
 }
 
 /* ---- the lock -------------------------------------------------------------- */
@@ -947,13 +879,9 @@ void mk_lock_shot(app *a, float k)
 
 void mk_notice_shot(app *a)
 {
-	mk_note(T(S_HOTKEYS_SHOT_SAVED), NULL, "tools/fixtures/screenshot.png");
-	note_make(a->r);
-	if (g_note) {
-		note_draw(a->r, 255);
-		SDL_DestroyTexture(g_note);
-		g_note = NULL;
-	}
+	snprintf(g_saved_path, sizeof g_saved_path, "%s", "tools/fixtures/screenshot.png");
+	note_saved();
+	hometoast_shot(a->r);
 }
 
 /* ---- the hooks ------------------------------------------------------------- */
@@ -1032,11 +960,15 @@ void mk_init(app *a)
 	/* The MENU Button: a word this handheld does not offer (a card moved
 	 * from one with sticks) is its first choice */
 	db_get_str(db_dev(), MB_DB_KEY, s, sizeof s, "");
-	g_no_key = db_get_int(db_dev(), MB_NO_KEY_DB, 0) != 0;
+	g_tree_no_key = !access(plat_flag(MB_NO_KEY_TREE), F_OK);
+	g_no_key = db_get_int(db_dev(), MB_NO_KEY_DB, g_tree_no_key) != 0;
 	mb_no_key(g_no_key);
 	g_mb = mb_parse(plat_profile(), s);
 	plat_in_own_menu(own_menu);
-	menu_button_apply();
+	/* Known by the tree alone: kept, its button too, as when the player
+	 * says it, for a port and a game, which read the database's word */
+	if (g_no_key && db_get_int(db_dev(), MB_NO_KEY_DB, 0) == 0) mk_no_menu_key(g_mb);
+	else menu_button_apply();
 	/* START+SELECT held while no launcher ran (CTL_MENU_FLAG) */
 	if (!unlink(plat_flag(CTL_MENU_FLAG)) && mb_offered(plat_profile(), MB_SELECT)) mk_no_menu_key(MB_SELECT);
 	/* POWER while music plays: a click locks, a hold turns off */

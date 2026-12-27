@@ -155,6 +155,14 @@ bool mf_file_own_off(const char *roms, const char *folder, const char *stem);
 /* A cover fetched by a run, at `path` already: where it came from, with the
  * file's size, before or after art_shrink had it */
 void mf_file_record(const char *folder, const char *stem, const char *path, const art_source *as);
+/* What a false or -1 from here did not say, since mf_notes_clear (each of the
+ * two above calls it first). mf_card_full: a cover was refused because the
+ * system card, with the renames' list, is full (card2io_list_full).
+ * mf_in_place: the last of the two did change the cover, and the card has not
+ * written it out yet */
+bool mf_card_full(void);
+bool mf_in_place(void);
+void mf_notes_clear(void);
 /* What a power cut in the middle of a change left, put right, before the page
  * reads the two: a cover that Put Back left with the name between goes where
  * there is none, on the shelf or in .before, and the two records go with the

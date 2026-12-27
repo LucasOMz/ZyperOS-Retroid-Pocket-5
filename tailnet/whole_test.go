@@ -227,18 +227,18 @@ func TestLinkRestartEndAndSignOut(t *testing.T) {
 
 func TestAKeyRefusedAndOneTaken(t *testing.T) {
 	t.Parallel()
-	c := control(t, "tskey-auth-good")
+	c := control(t, keyForm+"good")
 	w := begin(t, c, t.TempDir(), "pixel-2")
-	w.say(`{"do":"token","token":"tskey-auth-bad","server":"` + c.BaseURL() + `"}`)
+	w.say(`{"do":"token","token":"` + keyForm + `bad","server":"` + c.BaseURL() + `"}`)
 	w.until("refused", func(s status) bool { return s.State == needToken && s.Why == whyToken })
-	w.say(`{"do":"token","token":"tskey-auth-good","server":"` + c.BaseURL() + `"}`)
+	w.say(`{"do":"token","token":"` + keyForm + `good","server":"` + c.BaseURL() + `"}`)
 	w.until("up", is(up))
 }
 
 // The server says no to a sign-in by link
 func TestALinkRefused(t *testing.T) {
 	t.Parallel()
-	w := begin(t, control(t, "tskey-auth-good"), t.TempDir(), "pixel-2")
+	w := begin(t, control(t, keyForm+"good"), t.TempDir(), "pixel-2")
 	w.say(`{"do":"link","server":"` + w.c.BaseURL() + `"}`)
 	w.until("refused", func(s status) bool { return s.State == failed && s.Why == whyService })
 }

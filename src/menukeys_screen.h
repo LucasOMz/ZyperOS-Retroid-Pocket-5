@@ -36,6 +36,9 @@ void mk_no_menu_key(mb_choice c);
  * (`game`): SELECT held is the MENU Button, on a unit with no MENU key, the
  * game told and a notice up; already so, only the notice */
 void mk_rescue(bool game);
+/* Whether this unit has none: said by the tutorial's player, or by the
+ * board's device tree (MB_NO_KEY_TREE), and its key never pressed since */
+bool mk_no_key(void);
 /* How many times the handheld's own MENU key has gone down, its stand-in's
  * not counted: a change says the key is there */
 unsigned mk_own_menus(void);
@@ -48,21 +51,23 @@ bool mk_menu_held(void);
  * message): "Screenshot saved" once the picture is on the card, and what
  * mk_say was given */
 void mk_overlay(SDL_Renderer *r);
-/* A notice of the launcher's own, now, over whatever screen of its is up:
- * the slab a game's notices are, `head` over `body`. Not while a game has the
- * screen (popup_say and notice_queue then). False when it could not be made. */
-bool mk_say(const char *head, const char *body);
-/* What mk_say was given last, if its time is not over, drawn whole at the top
- * of the frame being made and let go of: for a page that stays on the panel
- * when the launcher is gone (a port's loading page, whose foot is taken).
- * False for none. */
+/* A toast of the launcher's own, over whatever screen of its is up: `art` and
+ * how it went (src/toast.h), `head` over `body`. Not while a game has the
+ * screen (popup_say and notice_queue_art then). False with no display to show
+ * it on. */
+bool mk_say(toastart_id art, toast_tone tone, const char *head, const char *body);
+/* The newest toast, if its time is not over, drawn whole at the top of the
+ * frame being made and let go of: for a page that stays on the panel when the
+ * launcher is gone (a port's loading page, whose foot is taken). False for
+ * none. */
 bool mk_say_into(SDL_Renderer *r);
 
-/* A notice over the screen that is up, as "Screenshot saved" is: `picture` a
+/* A toast over the screen that is up, as "Screenshot saved" is, and how it
+ * went (src/toast.h): `picture` a
  * shot or a recording, its folder said where `body` is NULL; NULL for none */
-void mk_note(const char *head, const char *body, const char *picture);
+void mk_note(toast_tone tone, const char *head, const char *body, const char *picture);
 /* The same for four seconds: one that nobody waits for */
-void mk_note_long(const char *head, const char *body, const char *picture);
+void mk_note_long(toast_tone tone, const char *head, const char *body, const char *picture);
 /* The folder of the launcher's own shots and recordings on the card, made
  * where there is none */
 bool mk_shot_dir(char *to, size_t n);

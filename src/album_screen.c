@@ -24,7 +24,7 @@
 #include "device/desk.h"
 #include "ds/focus.h"
 #include "ds/layout.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "home.h"
 #include "immich_screen.h"
 #include "immichd.h"
@@ -633,7 +633,7 @@ static void mended_in(album_state *st)
 	char rel[600], was[600];
 
 	if (late_work_may()) albmend_go(P_CARD);
-	if (albmend_full(rel, sizeof rel)) ds_pop_say(-1, T(S_ALBUM_MEND_WAIT), plat_now_ms());
+	if (albmend_full(rel, sizeof rel)) hometoast_say(TOASTART_CAMERA, TOAST_WARNING, T(S_ALBUM_MEND_WAIT), false);
 	while (!st->rd && albmend_next(&st->mended, rel, sizeof rel)) {
 		const bool imm = st->tab == ALBUM_TAB_IMMICH;      /* its lists are the server's */
 		int on = pictures(st) && !imm && !st->list_del && st->nlist ? st->list[st->cur] : -1, at, n;
@@ -646,7 +646,7 @@ static void mended_in(album_state *st)
 			if (!strcmp(st->it[i].path, rel) || !strcmp(st->it[i].path, was)) had = i;
 		if (had >= 0 && st->it[had].lost != ALB_MENDING) continue;
 		if (!alb_one(P_CARD, rel, owner_of(st->a, rel), &x)) continue;
-		if (x.lost == ALB_LOST) ds_pop_say(-1, T(S_ALBUM_BROKEN), plat_now_ms());
+		if (x.lost == ALB_LOST) hometoast_say(TOASTART_CAMERA, TOAST_FAILED, T(S_ALBUM_BROKEN), false);
 		if (had >= 0) {
 			/* It waited in the list: what it is now, where it was */
 			st->it[had] = x;
@@ -1376,7 +1376,6 @@ static void album_draw(album_state *st)
 		else ui_text(r, f, T(del ? S_ALBUM_DELETED_EMPTY : S_ALBUM_EMPTY), W / 2, ui_cap_y(f, DS_ALBUM_TOP + st->lay.view_h / 2), 0, UI_TEXT_DIM);
 		hints[nf++] = (key_hint){ "B", T(st->open >= 0 ? S_GAMES_BACK : S_GAMES_SYSTEMS) };
 		keyhints_draw(r, hints, nf, DS_ALBUM_SIDE, W - DS_ALBUM_SIDE, foot, KEYHINTS_SPREAD, true, 255);
-		ds_pop_draw(r, plat_now_ms());
 		return;
 	}
 
@@ -1472,7 +1471,6 @@ static void album_draw(album_state *st)
 		hints[nf++] = (key_hint){ "A", T(S_GAMES_OPEN) };
 	}
 	keyhints_draw(r, hints, nf, DS_ALBUM_SIDE, W - DS_ALBUM_SIDE, foot, KEYHINTS_SPREAD, true, 255);
-	ds_pop_draw(r, plat_now_ms());
 }
 
 #ifdef ZYPEROS_DESK
@@ -1653,7 +1651,7 @@ bool album_do_delete(album_state *st, int at)
 		return false;
 	}
 	uisound_play(DS_SOUND_ACCEPT);
-	ds_pop_say(-1, T(S_ALBUM_MOVED), plat_now_ms());
+	hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_ALBUM_MOVED), true);
 	album_left(st, at, true);
 	immichd_look();
 	return true;
@@ -1674,7 +1672,7 @@ bool album_do_again(album_state *st, int at)
 {
 	if (!albmend_again(P_CARD, album_at(st, at)->path)) { said_failed(st); return false; }
 	uisound_play(DS_SOUND_ACCEPT);
-	ds_pop_say(-1, T(S_ALBUM_MENDING), plat_now_ms());
+	hometoast_say(TOASTART_CAMERA, TOAST_PLAIN, T(S_ALBUM_MENDING), true);
 	card_item(st, at)->lost = ALB_MENDING;
 	return true;
 }
@@ -1685,7 +1683,7 @@ bool album_do_restore(album_state *st, int at)
 
 	if (!alb_restore(P_CARD, &x)) { said_failed(st); return false; }
 	uisound_play(DS_SOUND_ACCEPT);
-	ds_pop_say(-1, T(S_ALBUM_RESTORED), plat_now_ms());
+	hometoast_say(TOASTART_CAMERA, TOAST_DONE, T(S_ALBUM_RESTORED), true);
 	album_came_back(st, at, x);
 	immichd_look();
 	return true;
@@ -1741,7 +1739,7 @@ bool album_do_cover(album_state *st, int at, int shelf, int game)
 	st->covers_changed = true;
 	if (coverkeep_out(P_CARD, roms, folder, g->name)) snprintf(said, sizeof said, "%s", T(S_MEDIA_KEPT));
 	else snprintf(said, sizeof said, T(S_ALBUM_COVER_NOW), g->title);
-	ds_pop_say(-1, said, plat_now_ms());
+	hometoast_say(TOASTART_CAMERA, TOAST_DONE, said, true);
 	return true;
 }
 

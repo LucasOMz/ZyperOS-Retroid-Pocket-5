@@ -2701,7 +2701,7 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 
 		/* Live OPTIONS from the resident, over the paused game; X on the
 		 * page is Quit, as on this menu's rows (gm_x_row) */
-		if (coreopts_page(a, q, c->bg)) {
+		if (coreopts_page(a, q, sv_game(sv, sv->cursor)->file, c->bg)) {
 			gm_quit();
 			return MENU_DONE;
 		}
@@ -2851,11 +2851,11 @@ static void gm_p2_say(void)
 	value = gm_player2_value(now, p2_state_now(), p2_link_on());
 	switch (p2_said((p2_choice)g_p2_was, now)) {
 	case P2_SAY_ROW:
-		popup_say(T(S_PLAYER2_ROW), value);
+		popup_say(TOASTART_PAD, T(S_PLAYER2_ROW), value);
 		fprintf(stderr, "player 2: said over the game: %s / %s\n", T(S_PLAYER2_ROW), value);
 		break;
 	case P2_SAY_SAME_OFF:
-		popup_say(T(S_PLAYER2_SAME), T(S_MENU_OFF_TITLE));
+		popup_say(TOASTART_PAD, T(S_PLAYER2_SAME), T(S_MENU_OFF_TITLE));
 		fprintf(stderr, "player 2: said over the game: %s / %s\n", T(S_PLAYER2_SAME),
 		        T(S_MENU_OFF_TITLE));
 		break;
@@ -2863,7 +2863,7 @@ static void gm_p2_say(void)
 		break;
 	}
 	if (p2_waiting_said(now, p2_state_now())) {
-		notice_queue(NQ_SET, 0, 3000, T(S_PLAYER2_ROW), value, NULL, 0, 0);
+		notice_queue_art(NQ_SET, 3000, TOASTART_PAD, TOAST_PLAIN, T(S_PLAYER2_ROW), value);
 		fprintf(stderr, "player 2: the notice says it waits: %s\n", value);
 	}
 	g_p2_was = -1;

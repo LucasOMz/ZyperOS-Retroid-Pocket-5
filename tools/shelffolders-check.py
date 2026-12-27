@@ -19,13 +19,19 @@ empty Roms/Arcade:
 4. cps2 gone from the card: its games go;
 5. a game of cps1 started (px2-open's command): Diatom is given Roms/cps1's
    file, and its save state's folder is cps1's, as when cps1 was the shelf's
-   own;
+   own; with an auto state there it goes on from it, and px2-open --fresh
+   starts it from its beginning;
 6. Delete Game on it: its file, cover, state and details in cps1 go, and
    what the same name has in another folder stays;
 7. the copy on the shelf of a set in two folders deleted: the other one is
    listed in its place;
-8. a card with one folder a system: the log says nothing new, and the saved
-   library is the file it always was.
+8. a set in two folders with a save state in the one that comes later: that
+   one is the shelf's, from the card and from the saved library alike;
+9. a card with one folder a system: the log says nothing new, and the saved
+   library is the file it always was;
+10. a game moved on the File Transfer page, its rows not followed yet: the
+    start ends the move and reads the card, not the saved library, which has
+    the game at its old path.
 
 Every wait is for a line of the launcher's log or a file. --binary runs
 another launcher, to show this check fails there."""
@@ -125,12 +131,12 @@ class Start:
     def has(self, text):
         return text in self.log()
 
-    def open(self, path):
+    def open(self, path, more=''):
         """px2-open's command (src/ctl.h): the game started as A on it does"""
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(30)
         s.connect(str(self.ctl / 'ctl.sock'))
-        s.sendall(f'open\tpath={path}\n'.encode())
+        s.sendall(f'open\tpath={path}{more}\n'.encode())
         try:
             return s.recv(1400).decode(errors='replace').strip()
         except OSError as e:
@@ -230,6 +236,20 @@ def one_game(binary, card, tmp):
         check(bool(state) and all('/.zyperos/cps1/' in w for w in state), f"its state in cps1's folder ({state[:1]})")
     walk(binary, card, tmp, '5-play', played)
 
+    # With an auto state: it goes on from there, but for --fresh
+    auto = Path(fakediatom.games(card / 'ZyperOS')[-1]['--exit_state'])
+    auto.parent.mkdir(parents=True, exist_ok=True)
+    auto.write_text('x')
+    for name, more, resume in (('5-goes-on', '', str(auto)), ('5-fresh', '\tfresh=1', '')):
+        def again(s):
+            n = len(fakediatom.games(card / 'ZyperOS'))
+            said = s.open(card / 'Roms/cps1/sf2.zip', more)
+            ok = until(lambda: len(fakediatom.games(card / 'ZyperOS')) > n)
+            got = fakediatom.games(card / 'ZyperOS')[-1].get('--resume', '') if ok else said
+            check(ok and got == resume, f'px2-open{" --fresh" if more else ""}: '
+                  f'{"from its beginning" if more else "on from its auto state"} ({got!r})')
+        walk(binary, card, tmp, name, again)
+
     print('Delete Game on it')
     for rel in ('Roms/cps1/.media/sf2.png', 'Roms/cps3/.media/sf2.png', 'shared/.zyperos/cps1/sf2.zip.auto.state',
                 'shared/.zyperos/cps3/sf2.zip.auto.state'):
@@ -272,6 +292,34 @@ def twice(binary, card, tmp):
         check(s.has('reads Roms/cps2 too (1 game)') or s.has('the card changed (cps2)'), 'the read finds it')
         check(s.games('cps3')[-1:] == [n], f'and it is on the shelf ({s.games("cps3")}, {n} on the card)')
     walk(binary, card, tmp, '8-twice', back)
+
+
+def played_copy(binary, card, tmp):
+    print('a set in two folders, played from the one with fewer games')
+    card_of(binary, card, {'cps1': ['ffight.zip', 'sf2.zip'], 'cps2': ['ssf2t.zip', 'sf2.zip', 'xmcota.zip']})
+    state = card / 'shared/.zyperos/cps1/sf2.zip.auto.state'
+    state.parent.mkdir(parents=True)
+    state.write_bytes(b'state')
+
+    def first(s):
+        check(s.has("left out 1 of Roms/cps2: a save of it is another folder's") and s.games('cps2') == [4],
+              f"cps1's copy, with its state, is the one listed ({s.games('cps2')})")
+    walk(binary, card, tmp, '11-played', first)
+
+    def second(s):
+        check(s.has('saved library: the card is as the shelves show it') and s.games('cps2') == [4],
+              'and from the saved library, the card as they show it')
+    walk(binary, card, tmp, '12-played-saved', second)
+    (card / 'ZyperOS/.last').write_text('ARCADE\nsf2.zip\n')
+    r = subprocess.run([str(binary), '--shot', str(tmp / 'played.png'), '--screen', 'games', '--delete-now'],
+                       env=env_of(card), cwd=ROOT, capture_output=True, text=True)
+    (tmp / '13-played-delete.log').write_text(r.stderr)
+    check('delete: deleted.' in r.stderr and not (card / 'Roms/cps1/sf2.zip').exists() and not state.exists() and
+          (card / 'Roms/cps2/sf2.zip').exists(), "Delete Game on it takes cps1's, with its state")
+
+    def third(s):
+        check(s.games('cps2')[-1:] == [4] and not s.has('a save of it is'), "and cps2's is listed then")
+    walk(binary, card, tmp, '14-played-back', third)
 
 
 def shots(binary, card, tmp):
@@ -318,6 +366,39 @@ def one_folder(binary, card, tmp):
           sum(x.startswith('game\t') for x in text) == 4, 'and the saved library has its one listing')
 
 
+def moved(binary, card, tmp):
+    print('a game moved from the page, its rows not followed yet')
+    game, old, new = 'Kirby.nes', card / 'Roms/NES/Kirby.nes', card / 'Roms/NES/Sets/Kirby.nes'
+    st = old.stat()
+    new.parent.mkdir()
+    old.rename(new)
+    # The note as gr_move_note writes it (src/gamern_ask.c)
+    note = '\n'.join(['0', '0', 'NES', 'NES', game, f'Sets/{game}', str(old), str(new),
+                      str(st.st_size), str(int(st.st_mtime)), ''])
+    lib = sqlite3.connect(card / 'shared/.zyperos/library.db')
+    with lib:
+        lib.execute('INSERT INTO settings(key, value) VALUES (?, ?)', (f'moving.{st.st_size}.{old}', note))
+        lib.execute('INSERT OR REPLACE INTO games(folder, file, title) VALUES (?, ?, ?)', ('NES', game, 'Kirby'))
+    lib.close()
+
+    def body(s):
+        check(s.has("rename: 1 moved games' rows followed"), 'the start ends the move')
+        check(s.has('saved library: not used, a game moved since'), 'and reads the card')
+        check(s.games('NES') == [2] and s.has('saved library: the card is as the shelves show it'),
+              f'the shelf is right from the first frame ({s.games("NES")})')
+    walk(binary, card, tmp, '11-moved', body)
+    lib = sqlite3.connect(card / 'shared/.zyperos/library.db')
+    rows = [f for (f,) in lib.execute("SELECT file FROM games WHERE title = 'Kirby'")]
+    left = lib.execute("SELECT count(*) FROM settings WHERE key LIKE 'moving.%'").fetchone()[0]
+    lib.close()
+    check(rows == [f'Sets/{game}'] and not left, f'its details are at the new path, and no note is left ({rows}, {left})')
+
+    def again(s):
+        check(not s.has('not used, a game moved') and s.has('saved library: the card is as the shelves show it'),
+              'the next start is from the saved library')
+    walk(binary, card, tmp, '12-after', again)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
@@ -337,8 +418,10 @@ def main():
         three_folders(binary, card, tmp)
         one_game(binary, card, tmp)
         twice(binary, card, tmp)
+        played_copy(binary, card, tmp)
         shots(binary, card, tmp)
         one_folder(binary, card, tmp)
+        moved(binary, card, tmp)
     finally:
         if not args.keep and not fails:
             shutil.rmtree(tmp, ignore_errors=True)

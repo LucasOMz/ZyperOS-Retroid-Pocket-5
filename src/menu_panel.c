@@ -201,6 +201,7 @@ int    g_menu_header_h;
  * the panel being drawn is a copy (snap_draw), which the picture is told */
 void (*g_menu_side)(app *a, const menu_side *at);
 int    g_menu_side_w;
+int    g_menu_side_foot;  /* menu_style's side_foot, set around its draw */
 bool   g_menu_pin_foot;   /* menu_style's pin_foot, set around its draw */
 bool   g_menu_secret;     /* menu_style's secret, the same: panel_show reads it */
 /* A page that takes the whole screen's width on a wide one (Developer
@@ -362,7 +363,7 @@ void tabs_turn(menu_tabs *t, int dir)
 /* menu_style's picture at the rows' left (g_menu_side), told where it is
  * and in which pass (menu_side) */
 static void menu_side_call(app *a, const SDL_Rect *panel, int content_x, int content_y,
-                           const menu_row *rows, int n, int sel, menu_side_stage stage)
+                           const menu_row *rows, int n, int sel, int rows_h, menu_side_stage stage)
 {
 	menu_side at;
 
@@ -374,6 +375,7 @@ static void menu_side_call(app *a, const SDL_Rect *panel, int content_x, int con
 	at.rows = rows;
 	at.n = n;
 	at.sel = sel;
+	at.rows_h = rows_h;
 	at.live = !g_snap_drawing;
 	at.tab_at = g_menu_tabs ? g_menu_tabs->at : -1;
 	at.tab_from = g_menu_tabs ? g_menu_tabs->from : -1;
@@ -498,6 +500,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	 * start `side_w` in from the content's left edge, the heading and its
 	 * rule do not */
 	const int side_w = g_menu_side ? g_menu_side_w : 0;
+	/* and the rows kept free under the list for it (side_foot) */
+	const int side_foot = g_menu_side ? g_menu_side_foot * row_h : 0;
 	int row_cx;
 
 	/* A rule's sentinel is no value: a list with a rule in it and no values,
@@ -562,8 +566,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		for (i = 0; i < n; i++) sum += ROW_H(rows[i]);
 		rows_h = sum;
 	}
-	if (content_off + rows_h + pad > MENU_AVAIL_H) {
-		int avail = MENU_AVAIL_H - content_off - pad;
+	if (content_off + rows_h + pad + side_foot > MENU_AVAIL_H) {
+		int avail = MENU_AVAIL_H - content_off - pad - side_foot;
 
 		if (sel >= 0) {
 			/* A FOOTER STAYS, where the menu asks (pin_foot). What an
@@ -880,7 +884,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		                              content_w, g_menu_header_h - pad / 2 });
 	/* the picture at the rows' left, before the rows and with nothing
 	 * clipped: in the pass that moves the panel, or at rest */
-	menu_side_call(a, &panel, content_x, content_y, rows, n, sel,
+	menu_side_call(a, &panel, content_x, content_y, rows, n, sel, list_h,
 	               posed ? MENU_SIDE_PASS : MENU_SIDE_REST);
 
 	/* THE HIGHLIGHT SLIDES. It used to be drawn inside the row loop at
@@ -1042,7 +1046,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	if (vis < n) {
 		SDL_Rect rc = { panel.x + UI_PANEL_BORDER, content_y,
 		                panel.w - UI_PANEL_BORDER * 2,
-		                foot_h ? list_h : panel.y + panel.h - pad - content_y };
+		                foot_h || side_foot ? list_h : panel.y + panel.h - pad - content_y };
 		float cover;
 
 		SDL_RenderSetClipRect(a->r, &rc);
@@ -1540,7 +1544,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	if (posed) {
 		panel_pass_end(a, &panel, pose);
 		/* and a picture that holds still, over it at its place at rest */
-		menu_side_call(a, &panel, content_x, content_y, rows, n, sel, MENU_SIDE_OVER);
+		menu_side_call(a, &panel, content_x, content_y, rows, n, sel, list_h, MENU_SIDE_OVER);
 	}
 }
 

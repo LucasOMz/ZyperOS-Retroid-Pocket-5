@@ -34,6 +34,7 @@
 #define ZS_TONGUE_X (12.0)
 #define ZS_MOUTH_Y (44.0)
 #define ZS_MOUTH_SHUT (0.9)
+#define ZS_SMILE_Y (50.0)
 #define ZS_EAR_FOLD_X (-50.0)
 #define ZS_EAR_FOLD_Y (-100.0)
 #define ZS_EYE_X (32.0)

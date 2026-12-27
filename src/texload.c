@@ -12,6 +12,7 @@
 #include "cartlabel.h"
 
 #include "screencard.h"
+#include "card2grey.h"
 #include "cardgen.h"   /* cardgen_kept: a card is shown in its own theme only */
 #include "putpace.h"
 
@@ -42,6 +43,9 @@ typedef struct {
 	/* Recents' Last Screen card (texload_want_screen): `first` the picture,
 	 * `second` the cover, made one card (src/screencard.h) */
 	bool          screen;
+	/* The picture made a list's tile (texload_want_tile) */
+	bool          tiled;
+	texload_tile  tile;
 	/* Made no larger than this on its longer side (texload_want_fit); 0: as it is */
 	int           fit;
 } req;
@@ -236,6 +240,14 @@ static int worker(void *arg)
 			s = decode(job.first);
 			if (!s) s = decode_second(job.second);
 		}
+		if (s && job.tiled) {
+			SDL_Surface *t;
+
+			if (job.tile.grey) card2_grey_surface(s);
+			t = cover_tile(s, &job.tile.look);
+			SDL_FreeSurface(s);
+			s = t;
+		}
 		/* No file, so the card in its place, here rather than on the frame:
 		 * several times an upload, and a shelf of games with no art asks for
 		 * a window of them at once. Not for a shelf that has gone since it
@@ -389,7 +401,8 @@ void texload_unwant(int sys)
 /* texload_want, texload_want_art and texload_want_or_draw: one queue, with
  * or without a theme, with or without a card. */
 static bool ask(int sys, int idx, const char *first, const char *second,
-                int theme_ix, bool themed, const ui_card_order *card, bool screen, int fit)
+                int theme_ix, bool themed, const ui_card_order *card, bool screen,
+                const texload_tile *tile, int fit)
 {
 	req *q;
 	int at;
@@ -429,6 +442,8 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 	q->carded = card != NULL;
 	if (card) q->card = *card;
 	q->screen = screen;
+	q->tiled = tile != NULL;
+	if (tile) q->tile = *tile;
 	q->fit = fit;
 	SDL_CondSignal(g_wake);
 	SDL_UnlockMutex(g_lock);
@@ -437,30 +452,36 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 
 bool texload_want(int sys, int idx, const char *first, const char *second)
 {
-	return ask(sys, idx, first, second, -1, false, NULL, false, 0);
+	return ask(sys, idx, first, second, -1, false, NULL, false, NULL, 0);
 }
 
 bool texload_want_art(int sys, int idx, const char *first, const char *second,
                       int theme_ix)
 {
-	return ask(sys, idx, first, second, theme_ix, theme_ix >= 0, NULL, false, 0);
+	return ask(sys, idx, first, second, theme_ix, theme_ix >= 0, NULL, false, NULL, 0);
+}
+
+bool texload_want_tile(int sys, int idx, const char *first, const char *second,
+                       int theme_ix, const texload_tile *tile)
+{
+	return ask(sys, idx, first, second, theme_ix, true, NULL, false, tile, 0);
 }
 
 bool texload_want_or_draw(int sys, int idx, const char *first,
                           const char *second, const ui_card_order *card)
 {
-	return ask(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false, 0);
+	return ask(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false, NULL, 0);
 }
 
 bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
                          const ui_card_order *card)
 {
-	return ask(sys, idx, frame, cover, -1, false, card, true, 0);
+	return ask(sys, idx, frame, cover, -1, false, card, true, NULL, 0);
 }
 
 bool texload_want_fit(int sys, int idx, const char *path, int max_side)
 {
-	return ask(sys, idx, path, NULL, -1, false, NULL, false, max_side);
+	return ask(sys, idx, path, NULL, -1, false, NULL, false, NULL, max_side);
 }
 
 /* The result `at` places from the oldest, taken out of the ring, the older

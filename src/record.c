@@ -250,17 +250,16 @@ void record_game_over(void) { g_own = false; }
 
 /* Over the game, or on the launcher's own screen: the game's menu, or the home
  * once it is over */
-static void say(bool over, const char *head, const char *body, const char *picture)
+static void say(bool over, toast_tone tone, const char *head, const char *body, const char *picture)
 {
-	if (!over) mk_note(head, body, picture);
-	else if (picture) popup_picture(head, body, picture);
-	else popup_say(head, body);
+	if (!over) mk_note(tone, head, body, picture);
+	else popup_picture(tone, head, body, picture);
 }
 
 void record_shared(bool over)
 {
 	if (!over) uisound_play(DS_SOUND_DENY);
-	say(over, T(S_HOTKEYS_REC_SHARED), T(S_HOTKEYS_REC_SHARED_LINE), NULL);
+	say(over, TOAST_WARNING, T(S_HOTKEYS_REC_SHARED), T(S_HOTKEYS_REC_SHARED_LINE), NULL);
 }
 
 /* In the game's menu: Diatom answers once the file is whole */
@@ -276,7 +275,7 @@ static void stop_paused(void)
 	}
 	if (strstr(l, "path=")) record_said(NULL, strstr(l, "end=room") ? "rec-saved-full" : strstr(l, "end=size") ? "rec-saved-big" : "rec-saved",
 	                                    strstr(l, "path=") + 5);
-	else say(false, T(S_HOTKEYS_REC_FAILED), "", NULL);
+	else say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), "", NULL);
 }
 
 void record_stop(void)
@@ -327,7 +326,7 @@ bool record_said(app *a, const char *key, const char *path)
 		return true;
 	}
 	if (!strncmp(key, "rec-saved", 9) && path) {
-		say(over, T(S_HOTKEYS_REC_SAVED), !strcmp(key + 9, "-full") ? T(S_HOTKEYS_REC_FULL) :
+		say(over, key[9] ? TOAST_WARNING : TOAST_PLAIN, T(S_HOTKEYS_REC_SAVED), !strcmp(key + 9, "-full") ? T(S_HOTKEYS_REC_FULL) :
 		              !strcmp(key + 9, "-big") ? T(S_HOTKEYS_REC_BIG) : NULL, path);
 		/* and Album's group read again once the game ends */
 		shots_taken();
@@ -341,12 +340,12 @@ bool record_said(app *a, const char *key, const char *path)
 		if (recp_part(path, part, sizeof part) && access(part, F_OK) == 0) {
 			fprintf(stderr, "record: %s waits for Album\n", part);
 			shots_taken();
-			say(over, T(S_HOTKEYS_REC_CUT), T(S_HOTKEYS_REC_CUT_LINE), NULL);
+			say(over, TOAST_WARNING, T(S_HOTKEYS_REC_CUT), T(S_HOTKEYS_REC_CUT_LINE), NULL);
 			return true;
 		}
 	}
 	if (!strcmp(key, "rec-failed-full")) {
-		say(over, T(S_HOTKEYS_REC_FAILED), T(S_HOTKEYS_REC_FULL), NULL);
+		say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), T(S_HOTKEYS_REC_FULL), NULL);
 		return true;
 	}
 	if (!strcmp(key, "rec-failed") || !strcmp(key, "rec-failed-end")) {
@@ -355,7 +354,7 @@ bool record_said(app *a, const char *key, const char *path)
 
 		snprintf(name, sizeof name, "%s", base ? base + 1 : "");
 		if (strlen(name) > SHOT_TAIL_LEN) name[strlen(name) - SHOT_TAIL_LEN] = '\0';
-		say(over, T(S_HOTKEYS_REC_FAILED), name, NULL);
+		say(over, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), name, NULL);
 		return true;
 	}
 	return false;

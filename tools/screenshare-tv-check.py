@@ -349,7 +349,7 @@ PLANTS = [
     ("src/shareview_screen.c", "has = sharesign_tv_in(P_ROOT);", "has = true;", "the answer always yes"),
     ("src/shareview_screen.c", None, "\nstatic void planted(void) { tvfind_start(\"wlan0\", 0); }\n", "a search begun elsewhere"),
     ("src/shareview_screen.c", None, "\nvoid planted(void)\n{\n	if (screenshare_tv_here()) tvfind_start(\"wlan0\", 0);\n}\n", "a search begun elsewhere, with the answer asked"),
-    ("src/shareview_screen.c", None, "\nvoid planted(app *a)\n{\n	mk_say(T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_NEWS_TV_ON));\n}\n", "a new pop-up of a TV"),
+    ("src/shareview_screen.c", None, "\nvoid planted(app *a)\n{\n	mk_say(TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_NEWS_TV_ON));\n}\n", "a new pop-up of a TV"),
     ("src/clock_screen.c", None, "\nvoid planted(unsigned now) { sharetv_tick(now); }\n", "the TV's engine from another file"),
     ("src/clock_screen.c", None, "\nvoid planted(void) { plat_speaker_quiet(true, true); }\n", "the speaker made quiet from another file"),
     ("src/sys_menu.c", None, "\nstatic const str_id planted[] = { S_SCREENSHARE_TV_SOUND };\n", "a TV's row in MENU's table"),

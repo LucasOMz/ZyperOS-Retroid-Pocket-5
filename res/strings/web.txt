@@ -561,6 +561,32 @@ it = Rinominato
 vi = Đã đổi tên
 ko = 이름 변경됨
 
+[web.ops.rename_dropped]
+note = The note at the foot of the page when the handheld did not get to a rename, so it gave it up
+en = The handheld was busy. Nothing was renamed.
+zh-Hans = 掌机正忙。没有重命名任何内容。
+es = La consola estaba ocupada. No se renombró nada.
+pt-BR = O console estava ocupado. Nada foi renomeado.
+fr = La console était occupée. Rien n'a été renommé.
+de = Das Handheld war beschäftigt. Nichts wurde umbenannt.
+ja = 本体がビジーでした。何も名前を変更していません。
+it = La console era occupata. Non è stato rinominato nulla.
+vi = Máy đang bận. Chưa đổi tên gì.
+ko = 기기가 사용 중이었습니다. 이름을 바꾸지 않았습니다.
+
+[web.ops.rename_unknown]
+note = The note at the foot of the page when the handheld has not said what became of a rename. The list is read again under it
+en = No answer yet. Check the name in the list.
+zh-Hans = 尚无回应。请在列表中查看名称。
+es = Aún no hay respuesta. Comprueba el nombre en la lista.
+pt-BR = Ainda sem resposta. Confira o nome na lista.
+fr = Pas encore de réponse. Vérifiez le nom dans la liste.
+de = Noch keine Antwort. Prüfe den Namen in der Liste.
+ja = まだ応答がありません。一覧で名前を確認してください。
+it = Ancora nessuna risposta. Controlla il nome nell'elenco.
+vi = Chưa có phản hồi. Hãy xem tên trong danh sách.
+ko = 아직 응답이 없습니다. 목록에서 이름을 확인하세요.
+
 [web.del.head]
 note = The delete question's heading; %s is the file or folder
 en = Delete %s?
@@ -931,6 +957,64 @@ ja = 収まる %d 個を送る
 it = Invia i %d che ci stanno
 vi = Gửi %d tệp vừa đủ chỗ
 ko = 공간에 맞는 파일 %d개 보내기
+
+[web.replace.head]
+note = The heading of the question when files being uploaded have names that are in their folder already; %d is how many
+en.one = %d file is already on the card
+en.other = %d files are already on the card
+zh-Hans = %d 个文件已存在
+es.one = %d archivo ya existe
+es.other = %d archivos ya existen
+pt-BR.one = %d arquivo já existe
+pt-BR.other = %d arquivos já existem
+fr.one = %d fichier existe déjà
+fr.other = %d fichiers existent déjà
+de.one = %d Datei ist schon vorhanden
+de.other = %d Dateien sind schon vorhanden
+ja = %d 個のファイルは既に存在します
+it.one = %d file esiste già
+it.other = %d file esistono già
+vi = Đã có %d tệp
+ko = 파일 %d개가 이미 있습니다
+
+[web.replace.more]
+note = The last line under that question's heading, after five file names, when there are more; %d is how many more
+en = and %d more
+zh-Hans = 另外还有 %d 个
+es = y %d más
+pt-BR = e mais %d
+fr = et %d autres
+de = und %d weitere
+ja = ほか %d 個
+it = e altri %d
+vi = và %d tệp khác
+ko = 외 %d개
+
+[web.act.replace]
+note = The question's button: upload over the files that are there
+en = Replace
+zh-Hans = 替换
+es = Reemplazar
+pt-BR = Substituir
+fr = Remplacer
+de = Ersetzen
+ja = 置き換え
+it = Sostituisci
+vi = Thay thế
+ko = 교체
+
+[web.act.skip]
+note = The question's button: leave those files out and upload the rest
+en = Skip
+zh-Hans = 跳过
+es = Omitir
+pt-BR = Pular
+fr = Passer
+de = Überspringen
+ja = スキップ
+it = Salta
+vi = Bỏ qua
+ko = 건너뛰기
 
 [web.card.room]
 note = Settings, The card: free, the whole card, and what the handheld keeps
