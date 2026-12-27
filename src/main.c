@@ -8797,6 +8797,13 @@ static void soft_home(app *a)
 }
 
 /* What the first picture did not need, in the order it has without one */
+/* What a TV plugged in waits for (plat_on_display_wait). The downloads of a
+ * game that runs stand still, so they are not waited for. */
+static bool files_on_their_way(void)
+{
+	return xs_moving() || (dlq_busy() && !dlq_in_game());
+}
+
 static void sounds_start(void)
 {
 	char dir[CFG_STR * 2], builtin[CFG_STR * 2];
@@ -10791,6 +10798,7 @@ int main(int argc, char *argv[])
 		 * (src/dlq.h); tick_theme steps them as one draws. What each step
 		 * brings is kept for MENU > Downloads, open or not. */
 		plat_on_input_wait(dlq_wait);
+		plat_on_display_wait(files_on_their_way);
 		dlq_on_step(downloads_stepped);
 		p2_setup();
 		screenshare_setup();

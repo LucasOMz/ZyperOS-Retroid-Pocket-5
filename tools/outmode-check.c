@@ -89,6 +89,15 @@ static void diatom_asks(void)
 	   "Diatom takes the TV's rule on an HDMI connector alone");
 }
 
+static void moves(void)
+{
+	ok(rg35xxsp_hdmi_moves(true, false, false), "a TV that came: the picture moves");
+	ok(!rg35xxsp_hdmi_moves(true, false, true), "a TV that came with files on their way: it waits");
+	ok(rg35xxsp_hdmi_moves(false, true, true), "a TV that went with files on their way: at once");
+	ok(!rg35xxsp_hdmi_moves(true, true, false) && !rg35xxsp_hdmi_moves(false, false, false),
+	   "nothing came or went: it stays");
+}
+
 static void uevents(void)
 {
 	static const char hot[] = "change@/devices/platform/soc/6000000.hdmi/drm/card1\0ACTION=change\0"
@@ -239,6 +248,7 @@ int main(void)
 	connectors();
 	puts("rg35xxsp hdmi: a TV plugged in while the launcher runs");
 	plugged();
+	moves();
 	puts("rg35xxsp: effective renderer raster");
 	rasters();
 	if (fails) { printf("outmode: %d failed\n", fails); return 1; }

@@ -393,6 +393,11 @@ static unsigned (*g_wait_hook)(unsigned ms);
 
 void plat_on_input_wait(unsigned (*hook)(unsigned ms)) { g_wait_hook = hook; }
 
+static bool (*g_display_busy)(void);
+
+void plat_on_display_wait(bool (*busy)(void)) { g_display_busy = busy; }
+bool plat_display_waits(void) { return g_display_busy && g_display_busy(); }
+
 static inengine *engine(void);
 
 static int menu_pill_next(void);

@@ -334,6 +334,12 @@ bool plat_lights_power(bool on);   /* optional: true, nothing to power */
  * (ZYPEROS_DISPLAY_FLAG). Read by the screen or game that owns the current
  * display; never blocks. */
 bool plat_display_changed(void);   /* optional: false, one display */
+/* Whether files are on their way, which the move would end: `busy` says so, set
+ * once by the launcher. A TV that comes waits until it is false, the picture
+ * staying on the panel; one that goes never waits, as nothing shows the
+ * picture then. None set, nothing waits. */
+void plat_on_display_wait(bool (*busy)(void));   /* shared: platform.c */
+bool plat_display_waits(void);   /* shared: platform.c */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */

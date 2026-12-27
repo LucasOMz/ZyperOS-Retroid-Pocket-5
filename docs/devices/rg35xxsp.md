@@ -204,7 +204,9 @@ launcher also checks for a cable change before SDL finds its connector.
 A TV plugged in or taken out is the kernel's hotplug uevent
 (`src/device/rg35xxsp_hdmi.h`). The launcher keeps its place and ends, a game
 saves its state and ends as at a power-off, and `launch.sh` starts both again
-on the other display. If the panel cannot
+on the other display. A TV plugged in while File Transfer moves files or a
+download runs waits until they are done, the picture staying on the panel; one
+taken out never waits, as nothing would show the picture. If the panel cannot
 be turned off for a TV, the picture stays on the panel. Charging comes back to the charging screen. The mode
 is the TV's preferred one up to 1920x1080 at 60 Hz (`src/outmode.h`, the same
 rule on the DRM connector's modes in both programs), and the launcher's

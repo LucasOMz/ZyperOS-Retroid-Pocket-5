@@ -88,8 +88,12 @@ bool desk_on(void)
 bool plat_display_changed(void)
 {
 	const char *path = getenv("ZYPEROS_DESK_DISPLAY_CHANGE");
+	struct stat st;
 
-	return desk_on() && path && *path && access(path, F_OK) == 0;
+	if (!desk_on() || !path || !*path || stat(path, &st) != 0) return false;
+	/* An empty file is a TV that went, anything in it one that came, which
+	 * waits for files on their way as on the RG35XX SP */
+	return st.st_size == 0 || !plat_display_waits();
 }
 
 SDL_Texture *desk_screen(void) { return desk_on() ? g_screen : NULL; }

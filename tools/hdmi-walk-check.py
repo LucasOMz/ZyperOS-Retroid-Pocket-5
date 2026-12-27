@@ -4,14 +4,21 @@
 
 Desk mode's display-change hook stands for the RG35XX SP's hotplug. Each
 screen must return to launch.sh with the display flag, including a dark
-lock and charging, without asking the handheld to power off.
+lock and charging, without asking the handheld to power off (names as
+arguments run those alone). A TV plugged
+in while File Transfer takes a file waits for the file; one that goes does not.
 """
 import importlib.machinery
+import http.client
 import importlib.util
+import itertools
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 import deskwalk as dw
@@ -19,6 +26,7 @@ import deskwalk as dw
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 LYRIC = 'Handover line'
+HALF = b'z' * 65536
 # The newest first, as Album's Library shows them
 ALBUM = ['Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png',
          'Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.10.00.png']
@@ -43,6 +51,54 @@ def to_menu_row(w, tab, row):
     return w.at(tab) and w.to('down', row, tab, most=24)
 
 
+def pins(w):
+    """The PINs the screen can be showing. Its digits are drawn one by one and
+    the log says a string once a run, so a digit the PIN has twice is there
+    once: at most seven PINs give the same line of first digits."""
+    def digits():
+        after = w.drawn()
+        after = after[after.index('PIN') + 1:] if 'PIN' in after else []
+        return ''.join(s for s in after if re.fullmatch(r'\d', s))
+
+    if not dw.until(digits, 10):
+        return []
+    time.sleep(0.5)     # the rest of that frame's
+    seen = digits()
+    return [''.join(p) for p in itertools.product(seen, repeat=4) if ''.join(dict.fromkeys(p)) == seen]
+
+
+def upload(w):
+    """Half a file sent to File Transfer's page, signed in; the connection the
+    other half goes on, or None"""
+    maybe = pins(w)
+    for port in (80, 8080, 8081):
+        h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        for pin in maybe:
+            r = None
+            for _ in range(2):
+                try:
+                    h.request('POST', '/api/auth', pin)
+                    r = h.getresponse()
+                    r.read()
+                except (OSError, http.client.HTTPException):
+                    break
+                if r.status != 429:
+                    break
+                h.close()           # the server's end of it goes meanwhile
+                time.sleep(31)      # five wrong ones: the page's own wait
+            if r is None:
+                break
+            if r.status != 200:
+                continue
+            h.putrequest('PUT', '/api/file?p=roms/NES/hdmi-wait.nes')
+            h.putheader('Cookie', r.getheader('Set-Cookie').split(';')[0])
+            h.putheader('Content-Length', str(2 * len(HALF)))
+            h.endheaders()
+            h.send(HALF)
+            return h
+    return None
+
+
 def main():
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
@@ -52,7 +108,9 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-hdmi-'))
     failures = []
 
-    def run(name, setup=None, enter=None, repeat=False):
+    def run(name, setup=None, enter=None, repeat=False, sending=None):
+        if sys.argv[1:] and name not in sys.argv[1:]:
+            return
         card = tmp / name
         flags = tmp / (name + '-flags')
         flags.mkdir()
@@ -87,11 +145,26 @@ def main():
                         # A restart consumed the old marker before charging drew again,
                         # even when the boot's charging flag has been taken.
                         ready = ready and not (flags / 'zyperos_charge_display').exists()
-                    if ready:
+                    up = None
+                    if ready and sending:
+                        up = upload(w)
+                        ready = up is not None and dw.until(
+                            lambda: list(card.rglob('*hdmi-wait.nes*')), 10)
+                    if ready and sending == 'came':
+                        changed.write_text('a TV')
+                        time.sleep(2)
+                        ready = p.poll() is None
+                        if ready:
+                            up.send(HALF)
+                            ready = up.getresponse().status in (200, 201)
+                    elif ready:
                         changed.touch()
                     ended = ready and dw.until(lambda: p.poll() is not None, 15)
                     ok = (ended and p.returncode == 0 and (flags / 'zyperos_display').exists()
                           and not (flags / 'zyperos_poweroff').exists())
+                    if sending == 'came':
+                        ok = ok and any(f.stat().st_size == 2 * len(HALF)
+                                        for f in card.rglob('hdmi-wait.nes'))
                     if repeat:
                         ok = ok and (flags / 'zyperos_charge_display').exists()
                     print(f'  {"ok  " if ok else "FAIL"} {name}: handover from the screen' +
@@ -205,6 +278,8 @@ def main():
         run('charging', setup=charging, enter=charge_view, repeat=True)
         run('update', setup=updater, enter=update_view)
         run('file-transfer', setup=transfer, enter=transfer_view)
+        run('file-transfer-tv-came', setup=transfer, enter=transfer_view, sending='came')
+        run('file-transfer-tv-went', setup=transfer, enter=transfer_view, sending='went')
     finally:
         if not failures:
             shutil.rmtree(tmp)

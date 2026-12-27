@@ -68,6 +68,14 @@ typedef struct {
 	bool asked;              /* a connected TV's modes, asked for since the last hotplug */
 } rg35xxsp_hdmi;
 
+/* Whether the picture should move: the port and this start's output differ.
+ * A TV that came waits while files are on their way (`busy`), as the panel
+ * still shows the picture; one that went is followed at once. */
+static inline bool rg35xxsp_hdmi_moves(bool tv_ready, bool out_tv, bool busy)
+{
+	return tv_ready != out_tv && !(tv_ready && busy);
+}
+
 /* Finds both connectors under /sys/class/drm and opens the uevent socket.
  * False when the card has no HDMI connector (a kernel without the HDMI
  * half): then nothing here ever says a TV came. */
