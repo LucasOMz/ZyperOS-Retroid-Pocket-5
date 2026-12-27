@@ -151,7 +151,7 @@ time (it runs only where the card has already failed to boot).
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | built, not seen on a unit: the LCD timing controller's gamma table. No Saturation | kernel patch 0164; the profile's `screen_colors` |
-| Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
+| Rumble | built: the joypad's motor on PWM channel 2, in MENU > Sound > Rumble and in games; not felt on a unit yet | the profile's `rumble`, `src/device/rg35xxsp_coreopts.c` |
 | Bluetooth, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 

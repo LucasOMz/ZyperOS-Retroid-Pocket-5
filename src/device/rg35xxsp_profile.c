@@ -104,9 +104,8 @@ const device_profile device_profile_rg35xxsp = {
 	.usb_5v = "usb0-vbus",
 	/* The joypad's motor is on PWM channel 2 and the pad is its
 	 * FF_RUMBLE device (plastron's dts: pwms "enable"; the kernel builds
-	 * the single-ADC joypad driver): false until a unit has felt the
-	 * buzz. */
-	.rumble = false,
+	 * the single-ADC joypad driver). Nobody has felt it on a unit yet */
+	.rumble = true,
 	/* NES Player 2 on its own radio's hotspot (hostapd on its RTL8821CS, the
 	 * network Wi-Fi File Transfer makes) and on the USB cable to a computer,
 	 * with p2d in its payload. No unit has played it yet

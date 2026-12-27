@@ -302,7 +302,7 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 - **Its screen, keys and speaker.** Its 640x480 screen on either panel, its keys as printed (the d-pad, A, B, X, Y, L1, L2, R1, R2, SELECT, START and **MENU**), and its speaker. It has no sticks and no brightness keys: **MENU** with **VOL+** or **VOL-** sets the brightness, as on the Pixel 2. The tutorial and the Controls tab draw it open flat.
 - **Wi-Fi is built in,** for Wi-Fi File Transfer, box art, System Update, [Player 2](#player-2) on a phone and the [Link Cable](#link-cable), with no adapter.
 - **The USB-C port** charges it. File Transfer over the cable does not work in 1.1.2 ([Board 257](https://zyperos.com/board/257)): use Wi-Fi File Transfer.
-- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, the Link Cable over a USB cable, Bluetooth, rumble, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
+- **Not on it yet:** PortMaster's ports, OpenBOR and your own PICO-8, Flash Drive, the Charge Limit, the Link Cable over a USB cable, Bluetooth, and its second card slot: ZyperOS and your games go on the card in TF1/INT. Closing the lid does not put it to sleep yet.
 
 Its folder on the card is `.userdata/rg35xxsp`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/rg35xxsp/logs`). [Its notes for developers](devices/rg35xxsp.md) have what is known about its hardware.
 
@@ -1520,7 +1520,8 @@ the Pixel 2 shakes. A game that saves to the Controller Pak, the N64's memory
 card (Mario Kart 64's ghosts, and games that save nowhere else), takes it in
 the **Pak** row of the in-game menu's Controls tab: left, right or A turns it, at once, and the
 game keeps it. The Controller Pak's saves are kept in the game's own save
-file in `Saves/`, whichever Pak is in.
+file in `Saves/`, whichever Pak is in. On the RG35XX SP the controller starts
+with the Controller Pak: choose the Rumble Pak in the same row.
 
 **The Nintendo 64's two cores.** N64 games run on ParallelN64 with Glide64,
 which keeps Super Mario 64 and Mario Kart 64 at full speed on the Pixel 2.

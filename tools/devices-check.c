@@ -462,9 +462,9 @@ static void rg35xxsp(void)
 	   "rg35xxsp: brightness on MENU+VOL, MENU on press, Home, no taps or battery lights, no stick");
 	ck(p->model == &td_model_rg35xxsp && !p->model_borrowed && p->model->art == TD_ART_RG35XXSP &&
 	   !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
-	   p->speaker_mono && !p->rumble && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
+	   p->speaker_mono && p->rumble && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
 	   "rg35xxsp: its own drawing (rg35xxsp_model.c), no Bluetooth, GPU shaders and frames, one speaker, "
-	   "no motor until one is felt, a port of its own and built-in Wi-Fi");
+	   "the joypad's motor, a port of its own and built-in Wi-Fi");
 	ck(p->player2 && p->link_wifi && !p->link_cable,
 	   "rg35xxsp: Player 2 and the Link Cable over its own Wi-Fi; not on the USB cable (usbrole never makes "
 	   "its port the host)");
@@ -508,8 +508,8 @@ static void rg35xxsp(void)
 			any = true;
 			if (strstr(d->key, "pak1") || strstr(d->key, "rumble")) rumble++;
 		}
-		ck(any && rumble == 0,
-		   "rg35xxsp: the Pixel 2's core options, and none of its rumble options while no pad is there");
+		ck(any && rumble == 1,
+		   "rg35xxsp: the Pixel 2's core options, PrBoom's rumble, and the N64's Controller Pak as in 1.1.2");
 	}
 	ck(zones_are(p->thermal_zones, "cpu-thermal", "gpu-thermal"),
 	   "rg35xxsp: its chip's zones, its device tree's cpu-thermal and gpu-thermal");
