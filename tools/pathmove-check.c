@@ -10,10 +10,12 @@
  * has already is said, said twice, and kept for the next start while a
  * listener cannot write, five starts at the most. Nothing is written over,
  * and a song that goes to another card keeps its line. */
+#include <errno.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -1117,6 +1119,106 @@ static void pictures_kept(void)
 	card_drop(card);
 }
 
+/* The folders written out, in their order, and what each write answers */
+static struct { dev_t dev; ino_t ino; } g_synced[16];
+static int g_synced_n, g_sync_err;
+
+static int sync_seen(int fd)
+{
+	struct stat st;
+
+	if (fstat(fd, &st) == 0 && g_synced_n < 16) {
+		g_synced[g_synced_n].dev = st.st_dev;
+		g_synced[g_synced_n].ino = st.st_ino;
+	}
+	g_synced_n++;
+	errno = g_sync_err;
+	return g_sync_err ? -1 : 0;
+}
+
+/* The place of a folder among those written out, or -1 */
+static int synced_at(const char *card, const char *rel)
+{
+	char path[1200];
+	struct stat st;
+	int i;
+
+	snprintf(path, sizeof path, "%s/%s", card, rel);
+	if (stat(path, &st) != 0) return -1;
+	for (i = 0; i < g_synced_n && i < 16; i++)
+		if (g_synced[i].dev == st.st_dev && g_synced[i].ino == st.st_ino) return i;
+	return -1;
+}
+
+/* "Done" is said when the pictures' folders are on the card: after it the
+ * go's note goes, and nobody would tell a rename that a power cut took back */
+static void pictures_written(void)
+{
+	char card[64];
+	struct rlimit was, none;
+
+	card_make(card, sizeof card);
+	mp4moved_sync = sync_seen;
+	{
+		const char *const go[][2] = { { "Music/Wa", "Music/Wb" } };
+
+		file(card, "Music/Wa/1.mp3", "1");
+		file(card, "Music/.media/Wa.jpg", "w");
+		g_synced_n = 0;
+		CHECK(card_rename(card, "Music/Wa", "Music/Wb") && say(card, go, 1) == 1 && is_text(card, "Music/.media/Wb.jpg", "w"),
+		      "the album's picture did not follow");
+		CHECK(g_synced_n == 1 && synced_at(card, "Music/.media") == 0, "a picture renamed in its folder: %d folders written out, not that one alone",
+		      g_synced_n);
+		g_synced_n = 0;
+		CHECK(say(card, go, 1) == 1 && g_synced_n == 0, "a go that moved no picture wrote %d folders out", g_synced_n);
+	}
+	/* To another folder: the new place first, and the folders above a new .media */
+	{
+		const char *const go[][2] = { { "Music/Wb", "Music/Wide/Wb" } };
+
+		file(card, "Music/Wide/.here", "");
+		g_synced_n = 0;
+		CHECK(card_rename(card, "Music/Wb", "Music/Wide/Wb") && say(card, go, 1) == 1 && is_text(card, "Music/Wide/.media/Wb.jpg", "w"),
+		      "the album's picture did not follow");
+		CHECK(synced_at(card, "Music/Wide/.media") >= 0 && synced_at(card, "Music/Wide") >= 0 &&
+		      synced_at(card, "Music/.media") > synced_at(card, "Music/Wide/.media"),
+		      "a picture moved to a new folder: the new place was not written out, or not before the old one");
+	}
+	/* A card that will not write them: the go is owed, and the next time
+	 * writes them, though every picture is at its new place by then */
+	{
+		const char *const go[][2] = { { "Music/Wc", "Music/Wd" } };
+
+		file(card, "Music/Wc/1.mp3", "1");
+		file(card, "Music/.media/Wc.jpg", "c");
+		g_sync_err = EIO;
+		CHECK(card_rename(card, "Music/Wc", "Music/Wd") && say(card, go, 1) == 1 && pm_owed() == 1,
+		      "a go was done with its pictures' folder not written out");
+		g_synced_n = 0;
+		CHECK(pm_recover() && pm_owed() == 1 && g_synced_n > 0, "told again, the folder that was not written out was forgotten");
+		g_sync_err = 0;
+		g_synced_n = 0;
+		CHECK(pm_recover() && pm_owed() == 0 && synced_at(card, "Music/.media") >= 0 && is_text(card, "Music/.media/Wd.jpg", "c"),
+		      "the go was not done when the folder could be written out");
+	}
+	mp4moved_sync = NULL;
+	/* No descriptor left: the card was not asked, so nothing is done */
+	file(card, "Music/We/1.mp3", "1");
+	file(card, "Music/We/.media/a.jpg", "e");
+	CHECK(getrlimit(RLIMIT_NOFILE, &was) == 0, "the check could not ask for its limit");
+	none = was;
+	none.rlim_cur = 3;
+	if (setrlimit(RLIMIT_NOFILE, &none) == 0) {
+		const bool told = pictures_told(card, "Music/We/a.mp3", "Music/We/b.mp3");
+
+		CHECK(setrlimit(RLIMIT_NOFILE, &was) == 0, "the check could not take its limit back");
+		CHECK(!told, "with no descriptor left a go was said to be done");
+		CHECK(pictures_told(card, "Music/We/a.mp3", "Music/We/b.mp3") && is_text(card, "Music/We/.media/b.jpg", "e"),
+		      "the picture did not follow when the card could be opened");
+	}
+	card_drop(card);
+}
+
 static void pictures(void)
 {
 	char card[64];
@@ -1297,6 +1399,7 @@ int main(void)
 	forged();
 	pictures();
 	pictures_kept();
+	pictures_written();
 	measure();
 	if (fails) { fprintf(stderr, "check-pathmove: %d failed\n", fails); return 1; }
 	printf("check-pathmove: a path that moves takes its playlists, favorites, plays and kept queue, or nothing moves\n");

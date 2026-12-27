@@ -17,8 +17,9 @@ CHECKS += check-pathmove
 #| dot in an album's name, capitals alone), nothing written over, a swap swaps two pictures, a chain
 #| goes whole or not at all, a swap cut at each step ends whole, a picture that two things share
 #| stays with the one that stays, two new names that are one to the card lose none, a loose song's
-#| goes with it into Singles, and nothing outside Music is touched; and how long a start with 4096
-#| pairs takes
+#| goes with it into Singles, the pictures' folders are written out before the move counts as done
+#| and again where the card would not, and nothing outside Music is touched; and how long a start
+#| with 4096 pairs takes
 
 check-pathmove: build-native/pathmove-check
 	@./build-native/pathmove-check

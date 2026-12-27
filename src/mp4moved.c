@@ -270,6 +270,8 @@ static bool kept_moved(const pm_pair *p, int n)
  *     where the pictures differ in kind (.jpg and .png), or where one of
  *     the things has none: a picture that has landed then looks like one
  *     that is still to go. Nothing sends a swap today; none is lost.
+ *   - It answers "done" when the folders are written out to the card, not
+ *     before: a power cut after it finds the pictures where they went.
  *   - A move that the card refused is turned back. Where the new place had
  *     another song of the name, the picture stays there with that one.
  *
@@ -388,6 +390,111 @@ static bool cover_waits_at(const char *to, char *out, size_t size)
 	return false;
 }
 
+/* An error that another try can be without: the go is asked for again.
+ * A picture is not worth a go that is asked for at every start for ever,
+ * so any other leaves it where it is. */
+static bool cover_again(int err)
+{
+	return err == EIO || err == ENOSPC || err == ENOMEM || err == EBUSY || err == EINTR || err == EAGAIN || err == EROFS ||
+	       err == EACCES || err == EMFILE || err == ENFILE;
+}
+
+/* The folders that a rename changed and that are not written out yet. The
+ * go is told as done only when they are: its note goes then, and with the
+ * renames still in memory a power cut could take them back with nobody left
+ * to say them again. One that would not be written stays here for the next
+ * time, when its pictures are at their new places and nothing is renamed. */
+typedef struct {
+	char *dir;           /* under the card's top */
+	bool got;            /* a picture came to it: written before the ones that only lost one */
+} out_dir;
+
+static out_dir *g_out;
+static int g_out_n, g_out_cap;
+static bool g_out_missed;    /* no memory for one: the go is not done */
+
+static void out_dir_add(const char *dir, size_t len, bool got)
+{
+	int i;
+
+	for (i = g_out_n - 1; i >= 0; i--)
+		if (!strncmp(g_out[i].dir, dir, len) && !g_out[i].dir[len]) {
+			g_out[i].got |= got;
+			return;
+		}
+	if (g_out_n == g_out_cap) {
+		const int cap = g_out_cap ? g_out_cap * 2 : 8;
+		out_dir *more = realloc(g_out, (size_t)cap * sizeof *more);
+
+		if (!more) { g_out_missed = true; return; }
+		g_out = more;
+		g_out_cap = cap;
+	}
+	if (!(g_out[g_out_n].dir = strndup(dir, len))) { g_out_missed = true; return; }
+	g_out[g_out_n++].got = got;
+}
+
+/* The folder that holds `rel` */
+static void out_add(const char *rel, bool got)
+{
+	const char *slash = strrchr(rel, '/');
+
+	if (slash) out_dir_add(rel, (size_t)(slash - rel), got);
+}
+
+#ifdef PATHMOVE_CHECK
+int (*mp4moved_sync)(int fd);
+#endif
+
+static int out_sync(int fd)
+{
+#ifdef PATHMOVE_CHECK
+	if (mp4moved_sync) return mp4moved_sync(fd);
+#endif
+	return fsync(fd);
+}
+
+/* Each once, the new places first. A folder that is gone has nothing to
+ * write, and a card whose folders cannot be asked for it (EINVAL) is as
+ * written as it gets. */
+static bool covers_out(int card)
+{
+	bool ok = !g_out_missed;
+	int pass, i, k;
+
+	g_out_missed = false;
+	for (pass = 0; pass < 2; pass++)
+		for (i = 0; i < g_out_n; i++) {
+			int fd, err = 0;
+
+			if (!g_out[i].dir || g_out[i].got != !pass) continue;
+			if ((fd = at_dir(card, g_out[i].dir, false)) < 0) err = errno;
+			else {
+				if (out_sync(fd) != 0) err = errno;
+				close(fd);
+			}
+			if (err && cover_again(err)) {
+				fprintf(stderr, "mp4: %s could not be written out: %s\n", g_out[i].dir, strerror(err));
+				ok = false;
+				continue;
+			}
+			free(g_out[i].dir);
+			g_out[i].dir = NULL;
+		}
+	for (i = k = 0; i < g_out_n; i++)
+		if (g_out[i].dir) g_out[k++] = g_out[i];
+	g_out_n = k;
+	return ok;
+}
+
+static int cover_rename(int card, const char *from, const char *to)
+{
+	if (at_rename(card, from, to) != 0) return -1;
+	out_add(to, true);
+	out_add(from, false);
+	return 0;
+}
+
 /* One picture's rename, over nothing: a file at `to` that is not this one
  * is EEXIST, asked of the card just before, whatever was thought to be
  * there. A name in other capitals can be the same file (FAT, exFAT), and a
@@ -401,15 +508,15 @@ static int cover_put(int card, const char *from, const char *to)
 
 	if (!strcmp(from, to)) return 0;
 	if (at_lstat(card, from, &a) != 0) return -1;
-	if (at_lstat(card, to, &b) != 0) return errno == ENOENT ? at_rename(card, from, to) : -1;
+	if (at_lstat(card, to, &b) != 0) return errno == ENOENT ? cover_rename(card, from, to) : -1;
 	if (!same_file(&a, &b) || !cover_waits_at(to, wait, sizeof wait) || at_lstat(card, wait, &b) == 0) {
 		errno = EEXIST;
 		return -1;
 	}
-	if (errno != ENOENT || at_rename(card, from, wait) != 0) return -1;
-	if (at_rename(card, wait, to) == 0) return 0;
+	if (errno != ENOENT || cover_rename(card, from, wait) != 0) return -1;
+	if (cover_rename(card, wait, to) == 0) return 0;
 	err = errno;
-	at_rename(card, wait, from);
+	cover_rename(card, wait, from);
 	errno = err;
 	return -1;
 }
@@ -669,7 +776,11 @@ static bool cover_find(int card, const pm_pair *p, int n, const char *const *fro
 			if (!cover_add(v, m, cap, whole, new, &pic)) return false;
 			continue;
 		}
-		if (at_lstat(card, now, &pic) != 0 || !S_ISREG(pic.st_mode)) continue;
+		if (at_lstat(card, now, &pic) != 0) {
+			if (cover_again(errno)) return false;    /* not "no picture": the card did not say */
+			continue;
+		}
+		if (!S_ISREG(pic.st_mode)) continue;
 		if (cover_shared(card, froms, tos, n, was, now)) {
 			fprintf(stderr, "mp4: the picture %s stays where it is: another there has its name\n", now);
 			continue;
@@ -716,22 +827,25 @@ static bool cover_folder(int card, const char *to)
 		errno = ENAMETOOLONG;
 		return false;
 	}
-	if ((fd = at_dir(card, dir, true)) < 0) return false;
+	if ((fd = at_dir(card, dir, false)) < 0) {
+		if (errno != ENOENT || (fd = at_dir(card, dir, true)) < 0) return false;
+		/* The new folder's name is in the one above it, which can be new too */
+		for (slash = strrchr(dir, '/'); slash; slash = strrchr(dir, '/')) {
+			dir[slash - dir] = 0;
+			out_dir_add(dir, strlen(dir), true);
+		}
+	}
 	close(fd);
 	return true;
 }
 
-/* A rename that did not work. A picture is not worth a go that is asked
- * for at every start for ever, so only an error that another start can
- * be without makes the listener say no. A card that cannot be written now
- * is one: the stores beside this one say no for it too, and are told
- * again when it can. */
+/* A rename that did not work. A card that cannot be written now makes the
+ * listener say no (cover_again): the stores beside this one say no for it
+ * too, and are told again when it can. */
 static void cover_failed(const char *what, int err, bool *ok)
 {
 	fprintf(stderr, "mp4: the picture %s stays where it is: %s\n", what, strerror(err));
-	if (err == EIO || err == ENOSPC || err == ENOMEM || err == EBUSY || err == EINTR || err == EAGAIN || err == EROFS ||
-	    err == EACCES)
-		*ok = false;
+	if (cover_again(err)) *ok = false;
 }
 
 /* From its waiting name to its new place, or back where it was */
@@ -820,7 +934,8 @@ static bool covers_moved(const pm_pair *p, int n)
 
 	/* A go with nothing of Music's in it does not open the card */
 	for (i = 0; i < n && (!music_rel(p[i].from) || !music_rel(p[i].to)); i++) { }
-	if (i == n || (card = at_root(g_card)) < 0) return true;
+	if (i == n) return true;
+	if ((card = at_root(g_card)) < 0) return errno == ENOENT;
 	if ((froms = malloc((size_t)n * sizeof *froms))) {
 		for (i = 0; i < n; i++) froms[i] = p[i].from;
 		qsort(froms, (size_t)n, sizeof *froms, from_cmp);
@@ -834,7 +949,10 @@ static bool covers_moved(const pm_pair *p, int n)
 	free(tos);
 	/* Before any picture goes: the names are of the card as it was */
 	media_forget();
-	if (ok) ok = covers_go(card, v, m);
+	if (ok) {
+		ok = covers_go(card, v, m);
+		if (!covers_out(card)) ok = false;
+	}
 	for (i = 0; i < m; i++) {
 		free(v[i].now);
 		free(v[i].to);

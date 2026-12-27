@@ -28,6 +28,11 @@ void mp4moved_card(const char *card);
 extern const pm_listener MP4MOVED[];
 extern const int         MP4MOVED_N;
 
+#ifdef PATHMOVE_CHECK
+/* The check's stand-in for the fsync of a pictures' folder; NULL: the real one */
+extern int (*mp4moved_sync)(int fd);
+#endif
+
 /* A path from the card ("Music/...") as the go moves it, from the card
  * again, into `out`: for a listener whose store names paths so. 1 moved; 0
  * no pair holds it; -1 it is moved to a place this card's stores cannot
