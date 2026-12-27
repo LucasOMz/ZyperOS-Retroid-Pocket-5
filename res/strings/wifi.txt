@@ -105,6 +105,19 @@ it = Il Wi-Fi non si è attivato
 vi = Wi-Fi không bật được
 ko = Wi-Fi를 켜지 못했습니다
 
+[wifi.not_off]
+note = On Quick Settings' Wi-Fi tile when Wi-Fi was switched off and it did not go off. As wifi.did_not_come_up
+en = Wi-Fi did not turn off
+zh-Hans = Wi-Fi 未能关闭
+es = No se pudo desactivar el Wi-Fi
+pt-BR = O Wi-Fi não desligou
+fr = Le Wi-Fi ne s'est pas désactivé
+de = WLAN ist nicht ausgeschaltet
+ja = Wi-Fi をオフにできませんでした
+it = Il Wi-Fi non si è disattivato
+vi = Wi-Fi không tắt được
+ko = Wi-Fi를 끄지 못했습니다
+
 [wifi.connecting]
 note = One line on a panel while the handheld joins a network.
 en = Connecting...

@@ -49,7 +49,7 @@ void wifi_down(void);
  * takes up to two seconds, its own script's wait for the supplicant to go. */
 long wifi_down_begin(void);
 /* The radio on or off without waiting for it, for the FN switch's Wi-Fi Off
- * (src/fnswitch.h): the service's start or stop as a program of its own
+ * (src/fnswitch.h) and the Quick Settings tile, in src/wifinow.c: the service's start or stop as a program of its own
  * (spawn_detached), and only when the supplicant is not already as asked,
  * so a radio that is on keeps its network. The status corner and the Wi-Fi
  * screen see it come and go as they always do. */
@@ -78,6 +78,8 @@ int wifi_known(wifi_net *out, int max);
  * wifi_scan() above is these three with the waiting put back in. */
 bool wifi_scan_start(void);
 int  wifi_scan_poll(void);
+/* A scan's question reaped with nobody polling (wifi_look_tend's) */
+void wifi_scan_tend(void);
 int  wifi_scan_take(wifi_net *out, int max);
 /* The same results, only the networks whose name starts with `prefix`, and
  * one row per radio (BSSID), strongest first: the Link Cable's hosts
@@ -115,11 +117,6 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets);
 bool wifi_rejoining(void);
 /* How long a join is waited for, wifi_connect's and a game's start's */
 #define WIFI_JOIN_WAIT_MS 20000u
-/* Whether a join under way is still waited for: WIFI_JOIN_WAIT_MS from the
- * first look that saw it. An access point can refuse the
- * handheld, have another security than the one saved, or give no address, and
- * the supplicant tries for ever. `since` starts at 0. Pure. */
-bool wifi_join_waits(unsigned *since, bool joining, unsigned now_ms);
 
 /* Associate, and on success write the credential to wpa_supplicant.conf and
  * take a DHCP lease. `psk` may be NULL or empty for an open network. Blocking,
@@ -172,5 +169,9 @@ bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk);
 bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk);
 int  wifi_join_temp_poll(char *ip, int n);
 void wifi_join_temp_end(void);
+
+
+/* What wpa_cli's `status` says, read: "" for what it does not have */
+wifi_state wifi_status_read(const char *text, char *ssid, int ssid_cap, char *ip, int ip_cap);
 
 #endif

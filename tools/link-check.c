@@ -14,6 +14,7 @@
 #include "../src/link.h"
 #include "../src/linknet.h"
 #include "../src/wifi.h"
+#include "../src/wifinow.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)

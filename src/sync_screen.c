@@ -30,6 +30,7 @@
 #include "sync_screen.h"
 #include "syncd.h"
 #include "syncpair.h"
+#include "syncstart.h"
 #include "sysmenu_screen.h"
 #include "theme.h"
 #include "ui.h"
@@ -194,7 +195,7 @@ static bool engine_up(app *a, const char *heading)
 /* ---- the pairing pages (the Link Cable's panel) ------------------------- */
 
 typedef struct {
-	const char *big, *lines[3], *code, *legend;
+	const char *big, *lines[LINKPANEL_LINES], *code, *legend;
 	bool dots;
 	bool secret;            /* a device's ID in the lines (src/private.h) */
 	const char *rows[LINKPANEL_HOSTS];
@@ -203,11 +204,11 @@ typedef struct {
 
 static void page_draw_at(app *a, const char *heading, const page_view *pv, float k, bool present)
 {
-	menu_row rows[6 + LINKPANEL_HOSTS + 1];
+	menu_row rows[LINKPANEL_ROWS + LINKPANEL_HOSTS];
 	int n = 0, i;
 
 	rows[n++] = (menu_row){ pv->big, NULL, false };
-	for (i = 0; i < 3; i++) rows[n++] = (menu_row){ pv->lines[i], NULL, false };
+	for (i = 0; i < LINKPANEL_LINES; i++) rows[n++] = (menu_row){ pv->lines[i], NULL, false };
 	rows[n++] = (menu_row){ pv->dots ? "..." : NULL, NULL, false };
 	rows[n++] = (menu_row){ pv->code, NULL, pv->secret };
 	for (i = 0; i < pv->nrows && i < LINKPANEL_HOSTS; i++) rows[n++] = (menu_row){ pv->rows[i], NULL, true };
@@ -1257,22 +1258,6 @@ bool sync_state_from(app *a, int sys, int cursor, char *name, size_t n)
 	return r == 1;
 }
 
-/* The supplicant on its way back to a network after a drop (wifi_rejoining),
- * asked at most twice a second: each answer is three wpa_cli forks out of
- * the launcher */
-static bool rejoin_now(void)
-{
-	static unsigned at;
-	static bool was;
-	unsigned now = plat_now_ms();
-
-	if (!at || now - at >= 500) {
-		was = wifi_rejoining();
-		at = now;
-	}
-	return was;
-}
-
 static void begin_draw(app *a, unsigned ms)
 {
 	loadstate_draw_waiting(a, T(S_SYNC_NOW_RUNNING), -1.0f, "", ms);
@@ -1357,10 +1342,9 @@ bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
 	const game_entry *ge;
-	char stem[512], rel[1024], base[1024], from[SYNCD_NAME], line[256], tag[16], bios[512];
+	char stem[512], rel[1024], base[1024], tag[16], bios[512];
 	const char *folder, *slash;
-	unsigned t0 = plat_now_ms(), join_at = 0;
-	int pct;
+	const unsigned t0 = plat_now_ms();
 
 	g_two = (two_saves){ .found = 0 };
 	if (!syncd_on() || !game_names(a, sys, cursor, &s, &ge, stem, sizeof stem, rel, sizeof rel)) return true;
@@ -1369,48 +1353,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 	slash = strrchr(rel, '/');
 	snprintf(base, sizeof base, "%s", slash ? slash + 1 : rel);
 	if (strlen(base) > 11 && !strcmp(base + strlen(base) - 11, ".auto.state")) base[strlen(base) - 11] = '\0';
-	/* A newer save on its way: the loading picture says from where, and B
-	 * plays with the one this handheld has. The Wi-Fi joining after a wake
-	 * is waited for the same way, and so is the supplicant on its way back
-	 * after a drop, while its own state says it is (wifi_rejoining): a drop
-	 * of a few seconds stops Syncthing, and a start in it would read
-	 * nothing on its way and start the older save (an R36S, 2026-12-18:
-	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
-	 * already announced). A join that does not come is given up after 20 s
-	 * (wifi_join_waits), or every start would wait there until B. */
-	for (;;) {
-		bool joining;
-		int coming = 0;
-
-		sync_tick(a, false);
-		joining = plat_has_wifi() && (menu_wifi(NULL, 0) == WIFI_CONNECTING || (!g_network && rejoin_now()));
-		if (joining && !wifi_join_waits(&join_at, joining, plat_now_ms())) {
-			fprintf(stderr, "sync: Wi-Fi did not join: the start goes on without it\n");
-			joining = false;
-		}
-		if (!joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
-		if (!joining && !coming) break;
-		plat_input_poll(&a->in);
-		if (a->in.pressed[IN_BACK] || want_quit) {
-			uisound_play(DS_SOUND_ACCEPT);
-			page_flush(a);
-			break;
-		}
-		/* Asked of Sync's thread and not answered yet: a few ms, the
-		 * shelf as it is, the keys read */
-		if (!joining && coming < 0) {
-			ui_frame_rest(16);
-			continue;
-		}
-		if (joining) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
-		else if (coming == 2) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), private_name(from));
-		else if (coming == 3) snprintf(line, sizeof line, T(S_SYNC_LOADING_BIOS), private_name(from));
-		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), private_name(from));
-		loadstate_draw_waiting(a, line, pct >= 0 ? (float)pct / 100.0f : -1.0f,
-		                       legend2("B", S_SYNC_HINT_PLAY_WITHOUT, NULL, S_COUNT), plat_now_ms() - t0);
-		plat_present();
-		ui_frame_rest(16);
-	}
+	sync_start_wait(a, folder, stem, base, bios, t0);
 	/* What the start waited for Sync, for a log read after the fact: 0 ms
 	 * when the events already said nothing is on its way. Every start says
 	 * it, with Sync's state, so a start that did not wait says why */
@@ -1424,6 +1367,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 		const bool ends = syncd_conflict_to_end(folder, stem, base);
 		const syncd_conflict *pick = NULL;
 		long lacks;
+		char line[256];
 		int found, i;
 
 		memset(&pg, 0, sizeof pg);

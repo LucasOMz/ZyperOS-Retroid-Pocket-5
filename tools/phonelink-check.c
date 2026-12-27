@@ -121,6 +121,15 @@ int main(void)
 		snprintf(t, sizeof t, "%swlan0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
 		         "phone0\t00000000\tF82F2C0A\t0003\t0\t0\t10\t00000000\t0\t0\t0\n", HDR);
 		CHECK(phonelink_way_out(true, t, true, &metered) && !metered, "the phone taken over Wi-Fi's lower metric");
+		CHECK(phonelink_way_beside(t, "wlan0", true), "the phone beside Wi-Fi's lower metric not a way out");
+		CHECK(!phonelink_way_beside(t, "wlan0", false), "a phone's link that is down a way out beside Wi-Fi");
+		snprintf(t, sizeof t, "%swlan0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n", HDR);
+		CHECK(!phonelink_way_beside(t, "wlan0", true), "Wi-Fi's own route, left from a drop, taken for another way out");
+		snprintf(t, sizeof t, "%seth0\t00000000\t0202000A\t0003\t0\t0\t100\t00000000\t0\t0\t0\n", HDR);
+		CHECK(phonelink_way_beside(t, "wlan0", true), "a wired adapter's network not a way out beside Wi-Fi");
+		CHECK(!phonelink_way_beside("", "wlan0", true), "a way out beside Wi-Fi from an empty table");
+		snprintf(t, sizeof t, "%swlan0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+		         "phone0\t00000000\tF82F2C0A\t0003\t0\t0\t10\t00000000\t0\t0\t0\n", HDR);
 		/* the top bar's link mark asks with Wi-Fi left out (net_via_phone):
 		 * the route alone says whose it is */
 		CHECK(phonelink_way_out(false, t, true, &metered) && !metered, "the link mark over Wi-Fi's lower metric");
