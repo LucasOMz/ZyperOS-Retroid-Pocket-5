@@ -49,7 +49,9 @@ CHECKS += check-sync
 #| summary has not counted, a summary begun before the index came, and a device just connected
 #| still holding it; a newer save waited for that turned out made apart from this one's own, held
 #| until its conflict copy is on the card, and not held with its device gone; a start that went on
-#| without the network and a newer save after it, both kept for Two Saves; and Syncthing in every image a release builds
+#| without the network and a newer save after it, both kept for Two Saves; a question of the start not
+#| answered, or answered half, taken as not known (it holds and asks again, 6 s at most), and no wait
+#| with the Wi-Fi off, Sync off or Syncthing gone; and Syncthing in every image a release builds
 #| (`tools/sync-image-check.py`: each RELEASE=1 flavor's defconfig and fragments) whose handheld has
 #| a way to a network, as its profile says (Wi-Fi, an adapter, a host port), so a new handheld's
 #| image cannot come without it

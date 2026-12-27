@@ -13882,7 +13882,10 @@ went on, and the Pixel 2's copy came 20 s later). Every start says in the
 log what it waited and Sync's state then ("sync: the start waited 0 ms (no
 network)"); "Checking Pixel 2 3B90 for a newer
 save" while a device that just connected has not said yet what it has of
-the game's folders; "Getting BIOS files from Brick 0C11" while a BIOS file
+the game's folders, and while Syncthing does not answer a question of the
+start (too busy for its card), which is never read as nothing on its way:
+6 s at most, then the game starts with what is here;
+"Getting BIOS files from Brick 0C11" while a BIOS file
 the game's system reads is on its way. A long device name slides on the line. On the home it
 waits, stopped, off the charger under 5% and while Getting hot shows (my
 pick, 2026-12-17, down from the Screensaver's 20%: at 17% a Pixel 2 said

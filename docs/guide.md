@@ -2575,7 +2575,9 @@ handheld last saw it (**Seen 3 h ago**).
 **When.** A game's save is sent as the game ends, and a newer one is
 fetched before a game starts: the loading picture says **Getting your newer
 save from ...**, or **Getting BIOS files from ...** (press **B** to play
-with what you have). Sync never runs
+with what you have). If the handheld cannot find out whether a newer one is
+there, it says **Checking ...** for a few seconds, then the game starts with
+the save you have. Sync never runs
 while a game runs, and waits off the charger under 5% and while the
 handheld is hot. The top bar shows two arrows while files move, and keeps
 them in orange when a sync was cut short (the Wi-Fi lost), until it

@@ -46,6 +46,9 @@
 #define ASK_MS        1000     /* a pairing datagram said again while unanswered */
 #define NEAR_KEEP_MS  6000     /* a handheld not heard for this long is off the list */
 #define FETCH_MS      250      /* a game's newer save asked about again while its start waits */
+/* The longest a start waits with Syncthing not answering: three requests that
+ * each wait to their end, one look at the devices */
+#define FETCH_UNHEARD_MS (3 * STAPI_WAIT_MS)
 #define CASE_Q        16       /* paths Syncthing could not take for their case, looked at a pass */
 #define CASE_KEPT     64       /* names renamed to another device's case, kept as they are */
 #define CASE_NAME     1200     /* a clash's name on the card: synccase_clash's local and remote */
@@ -148,6 +151,9 @@ static struct {
 	 * ones its last read found */
 	char evconn[SYNCD_DEVICES][SYNCD_ID];
 	int nevconn;
+	/* questions of Sync's thread (get) Syncthing gave no answer to, one
+	 * more each: a start reads whether one of its own was among them */
+	unsigned unanswered;
 	/* the start's facts to read from Syncthing once (it started, an event
 	 * was lost, the folders or the devices changed): Sync's thread's */
 	bool settle_dirty;
@@ -194,9 +200,10 @@ static struct {
 	/* a game's start: is a newer save on its way, and two saves met; its
 	 * system's BIOS files on their way */
 	struct {
-		bool on, known, need, asking, bios_need;
+		bool on, known, need, asking, bios_need, gave_up;
 		char folder[256], stem[512], base[512], from[SYNCD_NAME], bios[512];
 		unsigned next;
+		unsigned heard;         /* the last time every question of it was answered, its start before */
 		/* the newer copy the start waited for: its Syncthing folder and
 		 * name, its version, the device that had it, and the game's file
 		 * on the card (a conflict copy of it looked for there) */
@@ -502,6 +509,8 @@ static void quit_locked(void)
 	fprintf(stderr, "sync: Syncthing stopped\n");
 }
 
+static bool alive(void);
+
 /* ---- Sync's thread: its requests ------------------------------------------ */
 
 /* Syncthing running and not stopped: a request to one stopped for a game or
@@ -529,11 +538,16 @@ static char *rest(const char *method, const char *path, const char *body, int *s
 	return b;
 }
 
+/* A question's answer, or NULL: a refusal (404, no such file) is an answer
+ * too; none at all, or one of Syncthing's own errors, is counted. One not
+ * asked, or of a Syncthing that ended, is not: nobody is there to answer */
 static char *get(const char *path)
 {
 	int st;
+	bool asked = can_ask();
 	char *b = rest("GET", path, NULL, &st);
 
+	if (asked && (st < 0 || st >= 500) && can_ask() && alive()) g.unanswered++;
 	if (st != 200) { free(b); return NULL; }
 	return b;
 }
@@ -779,13 +793,17 @@ static void devices_read(void)
 	char paused[SYNCD_DEVICES][SYNCD_ID];
 	int n = 0, ncfg = 0, np = 0;
 
-	if (!cfg) {
+	/* One of them not answered: the devices as last read, and read again.
+	 * With no word on the connections every device would count as away */
+	if (!cfg || !con || !stats) {
+		free(cfg);
 		free(con);
 		free(stats);
+		g.devices_dirty = true;
 		return;
 	}
-	if (stats) st = js_root(stats, strlen(stats));
-	if (con) {
+	st = js_root(stats, strlen(stats));
+	{
 		jsv root = js_root(con, strlen(con));
 
 		js_member(root, "connections", &conns);
@@ -1972,6 +1990,7 @@ static void fetch_read(void)
 	char sdir_c[900], sfile_c[600], tdir_c[900], tfile_c[600];
 	unsigned mask = g.mask;
 	bool need = false, asking, bios_need = false, want_state = false, conflict = false;
+	unsigned unanswered = g.unanswered;
 	int i;
 
 	snprintf(folder, sizeof folder, "%s", g.fetch.folder);
@@ -2058,6 +2077,26 @@ static void fetch_read(void)
 	}
 	/* Still the same start's question */
 	if (!g.fetch.on || strcmp(folder, g.fetch.folder) || strcmp(stem, g.fetch.stem)) return;
+	/* A question of it not answered (a card or a Syncthing too busy) says
+	 * nothing, least of all that nothing is on its way: a start that holds
+	 * goes on holding for what it knew, one that knew nothing yet is
+	 * Checking the connected device, and both ask again, for
+	 * FETCH_UNHEARD_MS at most (syncd_fetching). With no device connected
+	 * there is nobody to wait for. An answer that the newer save is needed,
+	 * or that a device has not said its word, is one, whatever else was not
+	 * answered beside it: that time bounds silence alone. */
+	if (g.unanswered == unanswered || need || asking) g.fetch.heard = plat_now_ms();
+	if (!need && !asking && g.unanswered != unanswered) {
+		if (g.fetch.known && g.fetch.need) {
+			g.fetch.next = plat_now_ms() + FETCH_MS;
+			return;
+		}
+		for (i = 0; i < g.ndev && !asking; i++)
+			if (g.dev[i].connected && peer_is(g.dev[i].id)) {
+				asking = true;
+				snprintf(from, sizeof from, "%s", g.dev[i].name);
+			}
+	}
 	if (wfid[0] && wver[0] && wdev[0]) {
 		/* the copy waited for, kept for the time it is no longer needed */
 		confl_dirs(folder, stem, base, sdir_c, sizeof sdir_c, sfile_c, sizeof sfile_c, tdir_c, sizeof tdir_c, tfile_c,
@@ -3682,8 +3721,19 @@ int syncd_fetching(const char *folder, const char *stem, const char *state_base,
 		snprintf(g.fetch.stem, sizeof g.fetch.stem, "%s", stem);
 		snprintf(g.fetch.base, sizeof g.fetch.base, "%s", state_base ? state_base : "");
 		snprintf(g.fetch.bios, sizeof g.fetch.bios, "%s", bios ? bios : "");
-		g.fetch.next = plat_now_ms();
+		g.fetch.next = g.fetch.heard = plat_now_ms();
 		poke();
+	}
+	/* Syncthing gave no whole answer for that long, the first one too: what
+	 * is on its way is not known and will not be, so the game starts with
+	 * what this handheld has, as B does. A copy that comes later meets this
+	 * one's own in Two Saves. */
+	if (plat_now_ms() - g.fetch.heard >= FETCH_UNHEARD_MS) {
+		if (!g.fetch.gave_up) fprintf(stderr, "sync: no answer from Syncthing for %u ms: the start goes on\n",
+		                              plat_now_ms() - g.fetch.heard);
+		g.fetch.gave_up = true;
+		UNLOCK();
+		return 0;
 	}
 	r = !g.fetch.known ? -1 : g.fetch.asking ? 2 : g.fetch.bios_need ? 3 : g.fetch.need ? 1 : 0;
 	if (r >= 1 && from && fn) snprintf(from, fn, "%s", g.fetch.from);

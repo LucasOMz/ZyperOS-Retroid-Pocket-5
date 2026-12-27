@@ -263,12 +263,13 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n);
 /* Before the start: is a newer copy of the game's save or state on its way
  * from a device this one reaches? 1 yes (its name, and how far, 0 to 100,
  * -1 not known), 2 a device just connected has not given its word on the
- * game's folders yet (its name: a newer save may be there), 3 one of the
- * BIOS files the game's system takes (`bios`, names in Bios/ with commas,
- * "" none) is on its way (its name), 0 nothing to wait for, -1 asked and
- * not answered yet. 0 at the first call, with no request, when the events
- * already said the game's folders need nothing and every connected device
- * they are shared with gave its word on them; else Sync's thread asks
+ * game's folders yet, or Syncthing gave no answer to a question of the
+ * start (its name: a newer save may be there), 3 one of the BIOS files the
+ * game's system takes (`bios`, names in Bios/ with commas, "" none) is on
+ * its way (its name), 0 nothing to wait for, or no answer from Syncthing
+ * for 6 s, -1 asked and not answered yet. 0 at the first call, with no
+ * request, when the events already said the game's folders need nothing and
+ * every connected device they are shared with gave its word on them; else Sync's thread asks
  * Syncthing of the game's own files (again a quarter of a second apart
  * while the start waits). The start says it is done with
  * syncd_fetch_done. */
