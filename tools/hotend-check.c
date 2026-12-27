@@ -274,6 +274,8 @@ static void ends(void)
 	hotend_start(&h);
 	ck(settled(NULL) == WIFI_TURN_ON, "one that ended and was not reaped is not waited for");
 	waitpid((pid_t)other, NULL, 0);
+#else
+	puts("  skipped: the programs by their names, no /proc here");
 #endif
 
 	printf("Wi-Fi that does not come back, and a launcher that goes:\n");
@@ -344,6 +346,8 @@ static void ends(void)
 	}
 	ck(!wifi_turn_pid() && wifi_turn_now(NULL) == WIFI_TURN_OFF, "its number, another program's by now: no turn");
 	kill((pid_t)other, SIGKILL);
+#else
+	puts("  skipped: the programs by their names, no /proc here");
 #endif
 
 	printf("what waits for it:\n");

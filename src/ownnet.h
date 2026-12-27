@@ -17,10 +17,14 @@
  * look the same to the supplicant (link.c's JOIN_MS) */
 #define OWNNET_RESCAN_MS 3000u
 #define OWNNET_JOIN_MS   30000u
+#define OWNNET_SCAN_REFUSED (-2)   /* link.h's LINK_SCAN_REFUSED */
 
 /* A scan begun: the supplicant up first if it was down (wifi_up, which can
- * block while the radio comes on), remembered so the end puts it back */
+ * block while the radio comes on), remembered so the end puts it back. With a
+ * hotspot's end or a press on the switch at work it begins after that, in its
+ * poll, which says OWNNET_SCAN_REFUSED when it would not */
 bool ownnet_scan_start(void);
+int  ownnet_scan_poll(void);     /* as wifi_scan_poll */
 /* The join's state (wifi_join_temp_poll: 1 joined, with this end's address;
  * 0 not yet; -1 no join asked), the supplicant asked at most twice a second:
  * each ask is a fork of wpa_cli out of the launcher */

@@ -113,7 +113,8 @@ static int cli(const char *what)
 	put(what, pid);
 	wait_for("gate-cli");
 	get(!strcmp(what, "status") ? "says-status" : !strcmp(what, "signal_poll") ? "says-signal" :
-	    !strcmp(what, "scan_results") ? "says-scan" : "says-list", text, sizeof text);
+	    !strcmp(what, "scan_results") ? "says-scan" : !strcmp(what, "freq_list") ? "says-band" : "says-list",
+	    text, sizeof text);
 	fputs(text, stdout);
 	return 0;
 }
@@ -514,6 +515,11 @@ static void drops(void)
 	ck(n == 100, "a hundred frames go by while wpa_cli thinks");
 	put("gate-cli", "");
 	ck(rejoined() == 1, "its network is in the air: it comes back");
+	put("says-band", "5180 5240\n");
+	ck(rejoined() == 0, "kept to 5 GHz and heard on 2.4 alone: it does not");
+	put("says-band", "2412 2437\n");
+	ck(rejoined() == 1, "kept to the band it is heard on: it does");
+	unlink(in("says-band"));
 	put("says-scan", "bssid / frequency / signal level / flags / ssid\n");
 	ck(rejoined() == 0, "its network is away: it does not");
 	/* A start that was left, its question still on its way */
@@ -569,6 +575,8 @@ int main(int argc, char *argv[])
 	looks();
 #ifdef __linux__
 	drops();
+#else
+	puts("  skipped: a network that drops, no netlink here");
 #endif
 	snprintf(text, sizeof text, "rm -rf '%s'", dir);
 	if (system(text) != 0) fails++;
