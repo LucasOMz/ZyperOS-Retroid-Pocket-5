@@ -247,10 +247,15 @@ r46h | Search page and All Games | untried | it is the same on every handheld, a
 r36ultrax | Search page and All Games | untried | it is the same on every handheld, and nobody has opened it on an R36 Ultra X yet | board/27 board/90 pull/1111
 rg35xxsp | PortMaster ports | unbuilt | its system has none of the parts that ports need yet // no bash among them | board/117
 rg35xxsp | PICO-8 Shader and Border | unbuilt | your own PICO-8 runs as a port, and it runs no ports yet | board/117
-* | Rumble in ports | unbuilt | a port asks the pad for rumble, and this one's pad offers none yet | board/128 pull/1168
+pixel2 | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by the joypad's force feedback | board/128 pull/1168
+brick | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
+brickpro | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
+smartpro | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by PH3, its motor's line | board/128 pull/1168
+smartpros | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // on portkeys' copy of the pad (`tools/pkcopy.c`), by its `pwm-vibrator` | board/128 pull/1168
 r36s | Rumble in ports | untried | a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`
 r36splus | Rumble in ports | untried | a motor its owner adds is on its pad, and nobody has said yet that it rumbles in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-motor.dts`
 r36h | Rumble in ports | none | it has no motor
+r36hpromax | Rumble in ports | waiting | its board has a motor's line, and nothing shook on the one unit tried: whether it has a motor is not known
 rg35xxsp | Rumble in ports | unbuilt | it runs no ports yet | board/117
 g350 | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
 rgb20s | Rumble in ports | untried | it rumbles in games, and nobody has said yet that it does in a port // the pad's driver offers rumble to a port (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor of `board-rgb20s.dts`
