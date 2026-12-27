@@ -774,6 +774,14 @@ static void item_judge(int i)
 	}
 }
 
+/* A cover or a snap of a row's own system: Ports/.media/x.png */
+static bool cover_of(const share_row *r, const sfile *f)
+{
+	const size_t n = strlen(r->folder);
+
+	return !strcmp(f->root, "roms") && !strncmp(f->rel, r->folder, n) && !strncmp(f->rel + n, "/.media/", 8);
+}
+
 /* A game whose every file has a place here, against the card. None of its
  * files there: new. All of them there at their sizes: their sums say whether
  * it is the same game. Some of them there at their sizes and the rest not
@@ -790,8 +798,10 @@ static void game_judge(int i)
 	share_row *r = &R.rows[i];
 	unsigned long long lacks = 0, have;
 	char launch[REL_MAX + 64], abs[REL_MAX + 256];
-	bool other = R.keys[i].other, listed = false;
-	int files = 0, there = 0, goes = 0;
+	bool other = R.keys[i].other, listed = false, starts = false;
+	int files = 0, there = 0, goes = 0, own = 0;
+	const char *dot = strrchr(R.keys[i].file, '.');
+	const bool program = dot && !strcasecmp(dot, ".sh");
 
 	launch[0] = '\0';
 	if (dest_dir(r->folder, launch, sizeof launch) &&
@@ -805,6 +815,9 @@ static void game_judge(int i)
 
 		if (f->row != i) continue;
 		files++;
+		/* A program's own folder can have a folder of that name too, and
+		 * what is in that one is the program's */
+		const bool art = program ? cover_of(r, f) : strstr(f->rel, "/.media/") != NULL;
 		if (!strcmp(f->dest, launch)) listed = true;
 		if (card2io_lstat(f->abs, &st) != 0) {
 			/* Not there; else the card would not say, and what it will
@@ -812,15 +825,21 @@ static void game_judge(int i)
 			if (errno != ENOENT) other = true;
 			lacks = add_sat(lacks, f->size);
 			goes++;
-		} else if (strstr(f->rel, "/.media/")) {
+			if (!art) own++;
+		} else if (art) {
 			f->keep = true;
 		} else if (!S_ISREG(st.st_mode) || (unsigned long long)st.st_size != f->size) {
 			other = true;
 		} else {
 			f->asked = true;
 			there++;
+			if (!strcmp(f->dest, launch)) starts = true;
 		}
 	}
+	/* A program's row (a port's): its script goes last, so with that on the
+	 * card the port is whole, and a file the other one has more is not its
+	 * rest but somebody's save, or one more program. A cover it lacks goes. */
+	if (program && starts && own) other = true;
 	/* Its launch file there, and none of the files it is sent with */
 	if (!listed && page_resolve(launch, abs, sizeof abs) && exists_as(abs, &have)) other = true;
 	if (other) {

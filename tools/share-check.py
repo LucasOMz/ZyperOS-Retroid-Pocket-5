@@ -1207,6 +1207,37 @@ def rules_cases(base):
     serve.stop()
     send.stop()
 
+    def saved(a, b):
+        put_port(a)
+        put_port(b)
+        put(a / 'Roms/Ports/paperboats/saves/two.sav', 700, seed='a save the other one has not')
+
+    print('a port that is there, and a save that only the sender has:')
+    a, b, serve, send = pair(base, 'portsave', ['port', 'moss'], fill=saved)
+    before = ports_of(b)
+    rows = rows_of(asked(serve) or [])
+    check(rows.get('Paper Boats', ('',))[0] == 'other', f'nothing of it is the rest of the port here: {rows}')
+    serve.say('take')
+    end = send.until(lambda l, b: l and l.startswith('end\t'), 60)
+    check(end and end[-1] == 'end\tdone' and ports_of(b) == before, f'and the port stays as it is: {end and end[-1]}')
+    serve.stop()
+    send.stop()
+
+    print("one more program for a port that is there, in a list no sender makes:")
+    for name, more in (('portmore', 'paperboats/more.so'), ('portart', 'paperboats/.media/more.so')):
+        a, b, serve, env = pair(base, name, [], send=False, fill=saved)
+        before = ports_of(b)
+        script = b / 'Roms/Ports/Paper Boats.sh'
+        forger = Forger(env)
+        got = forger.post(['game\tPaper Boats\tPorts\tPRT\tPaper Boats.sh', f'file\troms\tPorts/{more}\t10\t1',
+                           f'file\troms\tPorts/Paper Boats.sh\t{script.stat().st_size}\t1'])
+        rows = rows_of(asked(serve) or [])
+        serve.say('take')
+        time.sleep(0.5)
+        check(got == 200 and rows.get('Paper Boats', ('',))[0] == 'other' and ports_of(b) == before,
+              f'its own script with the same bytes opens nothing to {more}: {got}, {rows}')
+        serve.stop()
+
     print('a row with one file allowed and one refused, in a list no sender makes:')
     a, b, serve, env = pair(base, 'mixed', [], send=False,
                             opts=['refuse=roms/Ports/', 'refuse=roms/NES/bad', 'refuse=roms/NES/gamelist.xml', 'refuse=roms/NES/run.sh',
