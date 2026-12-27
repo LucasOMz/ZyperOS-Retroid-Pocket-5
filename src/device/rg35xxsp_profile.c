@@ -99,8 +99,10 @@ const device_profile device_profile_rg35xxsp = {
 	 * jack to read (src/device/rg35xxsp.c) */
 	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.fn_switch = false,     /* no side switch */
-	/* Two card slots on the SP; the second (TF2) is not read yet */
-	.card_slots = 1,
+	/* Two card slots on the SP; TF2 holds games beside the system card
+	 * (board/rg35xxsp's /etc/default/cardslot) */
+	.card_slots = 2,
+	.slot2_name = "TF2",
 	.gpio = RG35XXSP_GPIO,
 	.n_gpio = (int)(sizeof RG35XXSP_GPIO / sizeof RG35XXSP_GPIO[0]),
 	/* The port's 5 V: a GPIO 5 V switch (PI16) off the AXP717's boost,

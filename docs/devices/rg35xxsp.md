@@ -151,7 +151,8 @@ time (it runs only where the card has already failed to boot).
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
-| Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
+| The second card (TF2), for games | built: cardslot in the image, two slots in the profile; not tried on a unit | `board/rg35xxsp/rootfs-overlay/etc/default/cardslot`, `src/device/rg35xxsp_profile.c` |
+| Bluetooth, NES Player 2, the lid and suspend | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 
 On the host, every screen can be seen as the RG35XX SP:
@@ -266,8 +267,7 @@ few minutes.
   anything. Each line in it says what it does; a line starting with `#` is off.
 - Its log names the device tree that booted (`rg35xxsp: model`), the kernel's
   line, and the kernel's own lines on the panel, the power chip and the card.
-- Its version is a test one, so System Update offers it nothing, and the
-  second card slot is not wired into the launcher yet.
+- Its version is a test one, so System Update offers it nothing.
 
 ### Switching panels
 
@@ -316,9 +316,9 @@ compatible loads a different panel firmware blob and gives a garbled screen
    (`rg35xxsp`), which ZyperOS Installer writes from 1.1.2. The other H700
    boards (RG35XX H, RG40XX H and V, RG CubeXX, RG28XX, RG34XX SP) need their
    own trees and profiles, as handhelds this image carries.
-5. **The second card.** TF1 carries the system today; TF2 is reserved for
-   extra games in a later PR. Nothing mounts TF2 yet, and the games partition
-   still grows over the rest of TF1 on the first start.
+5. **The second card on a unit.** TF1 carries the system, and cardslot reads
+   a card of games in TF2. No unit has run it yet. The games partition still
+   grows over the rest of TF1 on the first start.
 
 ## For a tester with an RG35XX SP
 
@@ -398,5 +398,5 @@ what the kernel sends for it.
   the real cutoff.
 - Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
-- That TF2 works as the second card: that the launcher and the games partition
-  use it as the later PR intends.
+- That TF2 works as the second card: with a card of games in it, the launcher
+  asks to add its games, and they start.
