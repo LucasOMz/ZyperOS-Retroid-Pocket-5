@@ -1791,10 +1791,11 @@ tethering off, and the screen says the cable is unplugged (behind the shelf,
 it closes 10 seconds later). While USB tethering is on, the handheld
 has the phone's internet: its clock sets itself from it, and **MENU >
 Downloads**, Cover and Video, System Update
-and PortMaster's install work over it as over Wi-Fi. Box art and video snaps
-download over it as over Wi-Fi. The one thing held back, since the phone may
-be on mobile data, is System Update's download: one cut short waits for **A**
-rather than starting again by itself. A phone's or a handheld's Wi-Fi
+and PortMaster's install work over it as over Wi-Fi. Since the phone may be
+on mobile data, **Download** in MENU > Downloads and a game's **Get What's
+Missing** ask first: **Download** goes on, and **Not Now** gets nothing and
+leaves the page as it was. A System Update download that was cut short waits
+for **A** rather than starting again by itself. A phone's or a handheld's Wi-Fi
 hotspot, joined with a USB Wi-Fi adapter, is Wi-Fi like any other and holds
 nothing back.
 

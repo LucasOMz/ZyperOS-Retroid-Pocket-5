@@ -84,6 +84,7 @@ typedef enum {
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
+	CQ_DL_METERED,           /* Downloads and Get What's Missing, online through a phone's tethering */
 	CQ_COUNT
 } cq_id;
 

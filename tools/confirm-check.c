@@ -180,6 +180,11 @@ int main(void)
 	      (cq_of(CQ_REPORT_METERED)->flags & CQ_START_RIGHT) &&
 	      !(cq_of(CQ_REPORT_METERED)->flags & (CQ_LOSES | CQ_B_NONE)),
 	      "Report a Bug's logs over a phone: A Send Logs, B Not Now, nothing lost", NULL);
+	/* Downloads and Get What's Missing over a phone's tethering, the same */
+	check(cq_of(CQ_DL_METERED)->right == S_RADL_KEY_DOWNLOAD && cq_of(CQ_DL_METERED)->left == S_REPORT_NOT_NOW &&
+	      (cq_of(CQ_DL_METERED)->flags & CQ_START_RIGHT) &&
+	      !(cq_of(CQ_DL_METERED)->flags & (CQ_LOSES | CQ_B_NONE)),
+	      "a download over a phone: A Download, B Not Now, nothing lost", NULL);
 	/* ...and with Wi-Fi off: A turns it on (the cursor on Turn On Wi-Fi), B
 	 * is Not Now and saves them on the card, nothing lost either way */
 	check(cq_of(CQ_REPORT_WIFI)->right == S_REPORT_WIFI_ON && cq_of(CQ_REPORT_WIFI)->left == S_REPORT_NOT_NOW &&
@@ -206,9 +211,10 @@ int main(void)
 		      "gives the left answer on every question but those of B_NONE, which leave with nothing");
 		check(d->right != d->left, "two answers, not one twice", d->name);
 		check(!(d->flags & CQ_START_RIGHT) == (q != CQ_CARD2_ASK && q != CQ_REPORT_METERED && q != CQ_REPORT_WIFI &&
+		                                       q != CQ_DL_METERED &&
 		                                       q != CQ_TEST_START && q != CQ_TEST_DONE && q != CQ_TEST_DONE_OFF),
-		      "the cursor on the left answer but on the second card's question, Report a Bug's two and "
-		      "Test This Build's three", d->name);
+		      "the cursor on the left answer but on the second card's question, Report a Bug's two, a "
+		      "download's over a phone and Test This Build's three", d->name);
 		check(cq_start(d, true).sel == !!(d->flags & CQ_START_RIGHT) &&
 		      cq_start(d, false).sel == !!(d->flags & CQ_START_RIGHT), "where the cursor starts", d->name);
 		loses += !!(d->flags & CQ_LOSES);

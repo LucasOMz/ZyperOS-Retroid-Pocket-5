@@ -874,7 +874,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "mesh-sign-out", "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
     "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))

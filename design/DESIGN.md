@@ -6405,7 +6405,11 @@ System Update and PortMaster's install, and with no radio Achievements, Box
 Art and Album Art come back while it holds (sys_ui.online). The phone may be
 on mobile data: when the route out with the lowest metric is phone0's
 (metered), nothing large starts by itself. System Update still looks, as
-that is small, but a download cut short waits for A (su_auto_step). Closing USB File Transfer (B) leaves the link, its lease and its route
+that is small, but a download cut short waits for A (su_auto_step). MENU >
+Downloads' run and a game's Get What's Missing (11.53) ask first, one
+question for all of what the press gets (CQ_DL_METERED, 11.3): **Downloads**,
+"Download over your phone's mobile data?", the cursor on Download, B Not Now,
+which leaves the page as it was. Closing USB File Transfer (B) leaves the link, its lease and its route
 (xfer_stop never touches phone0). The rows keep "needs Wi-Fi": with no radio and no tethering they are not
 there at all.
 

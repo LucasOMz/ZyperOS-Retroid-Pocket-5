@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""MENU > Downloads online through a phone's USB tethering (src/dl_screen.c's
+phone_data_ok, DESIGN.md 11.36): what a press is about to get asks first.
+
+    python3 tools/dl-phone-check.py        (make check-dl-phone, after make native)
+    python3 tools/dl-phone-check.py --binary PATH    another launcher's look
+
+The real launcher headless, with ZYPEROS_DOWNLOADS_TEST's steps, as each
+handheld a phone's internet reaches (docs/feature-matrix.json: every one its
+row does not call unbuilt), online through a phone (--phone-online), on
+dl-music-check's card of two songs with no lyrics, whose server is this
+check's own. `yes` and `no` after a press answer its question.
+
+It fails unless:
+  - A on Download asks once, about the phone's data; Not Now starts nothing,
+    asks the server nothing, and leaves the page on its rows;
+  - Download after it asks again, and the run goes to its end with that one
+    question, each song asked about once;
+  - with no phone the same press asks nothing and the run goes;
+  - A on a game's Get What's Missing asks once, and Not Now starts nothing.
+
+Passed over, and said so, on a machine with no network to ask on."""
+import http.server
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / file)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+M = load("dlmusic", "dl-music-check.py")
+R = M.R
+GAME = "Spyro the Dragon (USA)"
+ASKED = re.compile(r"downloads-test: asked (\w+)\|(.*)$", re.M)
+STEP = re.compile(r"downloads-test: (\S+) view=(\d+) .* live=(\d)$", re.M)
+GET = re.compile(r"downloads-test: get PlayStation\|.* taken=(\d) started=(\d) left=(\d+)$", re.M)
+
+
+def devices():
+    rows = json.loads((ROOT / "docs/feature-matrix.json").read_text())
+    out = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if o.get("id") == "a-phones-internet-over-usb":
+                out.extend(d for c in o["cells"] if c["state"] != "unbuilt" for d in c["on"])
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(rows)
+    return out
+
+
+def walk(binary, card, device, script, url, phone=True):
+    env = dict(R.env_for(card), ZYPEROS_DOWNLOADS_TEST=script, ZYPEROS_LRCLIB_URL=url)
+    p = subprocess.run([str(binary), "--lang", "en", "--device", device] + (["--phone-online"] if phone else []),
+                       cwd=ROOT, env=env, text=True, errors="replace", stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, timeout=120)
+    return p.returncode, p.stdout
+
+
+def main():
+    binary = ROOT / "build-native" / "zyperos"
+    if len(sys.argv) == 3 and sys.argv[1] == "--binary":
+        binary = Path(sys.argv[2]).resolve()
+    if subprocess.call(["pkg-config", "--exists", "sdl2", "SDL2_image", "SDL2_ttf"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+        print("skipped: no SDL2 here to build the launcher with")
+        return 0
+    if not binary.is_file():
+        print("FAIL no build-native/zyperos: make native first")
+        return 1
+    handhelds = devices()
+    if not handhelds:
+        print("FAIL no handheld with a phone's internet found in docs/feature-matrix.json")
+        return 1
+    fails, logs = [], []
+
+    def need(cond, what):
+        if not cond:
+            fails.append(what)
+        return cond
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), M.Lyrics)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d/api/get" % server.server_address[1]
+    asked = M.Lyrics.asked
+    try:
+        for d in handhelds:
+            with tempfile.TemporaryDirectory(prefix="zyperos-dl-phone-") as tmp:
+                card = Path(tmp) / "card"
+                M.make_card(card)
+                head = "counted,music-counted,"
+
+                # Not Now
+                del asked[:]
+                code, log = walk(binary, card, d, head + "hub,A,no,hub,run,hub", url)
+                logs.append(log)
+                if "sub=Needs Wi-Fi" in log:
+                    print("skipped: this machine has no network to ask on (the page says Needs Wi-Fi)")
+                    return 0
+                q = ASKED.findall(log)
+                need(code == 0, "%s: Not Now: the launcher ended with %d" % (d, code))
+                need([a for a, _ in q] == ["no"], "%s: Download over a phone asked %s, not once" % (d, q))
+                need(all("mobile data" in t for _, t in q), "%s: the question is not about the phone's data: %s" % (d, q))
+                need(not asked, "%s: Not Now, and the server was asked about %d songs" % (d, len(asked)))
+                last = STEP.findall(log)[-1:]
+                need(last == [("hub", "0", "0")], "%s: after Not Now the page is %s, not its rows at rest" % (d, last))
+
+                # Download, after a Not Now
+                del asked[:]
+                code, log = walk(binary, card, d, head + "A,no,A,yes,run,hub", url)
+                logs.append(log)
+                q = [a for a, _ in ASKED.findall(log)]
+                need(code == 0 and q == ["no", "yes"], "%s: Not Now, then Download: asked %s (ended with %d)" % (d, q, code))
+                need(sorted(a[0] for a in asked) == ["First Light", "Open Road"],
+                     "%s: after Download the server was asked %s" % (d, asked))
+
+            # No phone: as it always was
+            with tempfile.TemporaryDirectory(prefix="zyperos-dl-phone-") as tmp:
+                card = Path(tmp) / "card"
+                M.make_card(card)
+                del asked[:]
+                code, log = walk(binary, card, d, head + "A,run,hub", url, phone=False)
+                logs.append(log)
+                need(code == 0 and not ASKED.findall(log) and len(asked) == 2,
+                     "%s: with no phone: asked %s, %d songs got (ended with %d)" % (d, ASKED.findall(log), len(asked), code))
+
+            # A game's Get What's Missing
+            with tempfile.TemporaryDirectory(prefix="zyperos-dl-phone-") as tmp:
+                card = Path(tmp) / "card"
+                R.demo_card(card, None, {"artwork": {}})
+                R.set_settings(card, {"tour.done": "1"}, True)
+                code, log = walk(binary, card, d, "counted,get=PlayStation|%s,no" % GAME, url)
+                logs.append(log)
+                q, got = [a for a, _ in ASKED.findall(log)], GET.findall(log)
+                need(code == 0 and q == ["no"], "%s: Get What's Missing asked %s, not once (ended with %d)" % (d, q, code))
+                need(got == [("1", "0", "0")], "%s: Get What's Missing with Not Now: %s, not taken and nothing started" % (d, got))
+    finally:
+        server.shutdown()
+        server.server_close()
+        (ROOT / "build-native" / "dl-phone-check.log").write_text("\n----\n".join(logs))
+    if fails:
+        for f in fails:
+            print("FAIL", f)
+        print("(the launcher's output: build-native/dl-phone-check.log)")
+        return 1
+    print("ok: over a phone's data Download and Get What's Missing ask once and Not Now gets nothing, on %s"
+          % ", ".join(handhelds))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -196,6 +196,7 @@ typedef struct {
 	int end;
 	char why[160];
 	int pending;             /* a download to start once counted: -2 none */
+	bool not_now;            /* run_start's false was Not Now: no deny sound */
 	bool c2_in;              /* the count has the second card's games (card2_shelf_dl_in) */
 	/* a system's games */
 	dl_game *games;
@@ -2378,6 +2379,24 @@ static bool names_rule(const char *folder)
 	return dl_sys_on(DLK_NAMES, folder);
 }
 
+/* Online through a phone's USB tethering, its mobile data likely: what a
+ * press is about to download asks first, once for all of it (net_via_phone's
+ * reading, the top bar's link mark; DESIGN.md 11.36). True to go on. */
+static const char *g_dl_test;
+static bool test_answer(const char *q);
+
+static bool phone_data_ok(app *a)
+{
+	char q[256];
+	bool yes;
+
+	if (!net_via_phone()) return true;
+	cq_text(CQ_DL_METERED, q, sizeof q);
+	yes = g_dl_test ? test_answer(q) : confirm_ask(a, CQ_DL_METERED, q);
+	fprintf(stderr, "downloads: %s the phone's data\n", yes ? "over" : "not over");
+	return yes && a->running;
+}
+
 /* Download: each lane with what it has to do, side by side (src/dlq.h).
  * `only` one kind, or -1 for every kind that is in. */
 static bool run_start(dl_view *v, int only)
@@ -2389,6 +2408,7 @@ static bool run_start(dl_view *v, int only)
 	bool art = false, ra = false, cht = false, mus = false, due, cdue;
 	int i, j, covers = 0;
 
+	v->not_now = false;
 	if (!c) return false;
 	if (!online()) {
 		result_message(v->a, T(S_DOWNLOADS_HEADING), MSG_NEEDS_WIFI);
@@ -2402,6 +2422,10 @@ static bool run_start(dl_view *v, int only)
 	if (!pl.n && !due && !cdue && !(only < 0 && !v->only[0] && mus_todo(NULL) != 0)) return false;
 	if (pl.n && !pl.fits) {
 		result_message(v->a, T(S_DOWNLOADS_HEADING), T(S_SCRAPER_NO_ROOM));
+		return false;
+	}
+	if (!phone_data_ok(v->a)) {
+		v->not_now = true;
 		return false;
 	}
 	k.covers = (only < 0 || only == DLK_COVERS) && dl_kind_in(DLK_COVERS);
@@ -3074,6 +3098,10 @@ static menu_result game_key(app *a, void *ctx, in_button key, int sel)
 			if (x->g->st[k] == GS_MISS && one_can(a, x, k) && !(k == DLK_VIDEOS && x->g->st[DLK_COVERS] == GS_MISS))
 				x->queue[x->nq++] = k;
 		if (!x->nq) return MENU_FAILED;
+		if (!phone_data_ok(a)) {
+			x->nq = 0;
+			return MENU_CHANGED;
+		}
 		one_next(x);
 		return MENU_CHANGED;
 	}
@@ -3176,9 +3204,9 @@ static void download(dl_view *v, int only)
 	if (run_start(v, only)) {
 		uisound_play(DS_SOUND_ACCEPT);
 		open_run(v);
-	} else if (only >= 0 && dl_kind_blocked(v->c, (dl_kind)only)) {
+	} else if (!v->not_now && only >= 0 && dl_kind_blocked(v->c, (dl_kind)only)) {
 		to_account(only == DLK_ACH);
-	} else {
+	} else if (!v->not_now) {
 		uisound_play(DS_SOUND_DENY);
 	}
 }
@@ -3567,6 +3595,52 @@ static void test_hub(dl_view *v)
 	fprintf(stderr, "\n");
 }
 
+/* The question before a download over a phone's data, in a script: `yes` or
+ * `no` right after the press is its answer; neither, and it is no */
+static bool test_answer(const char *q)
+{
+	bool yes = !strncmp(g_dl_test, "yes", 3), no = !strncmp(g_dl_test, "no", 2);
+
+	if (yes || no) {
+		g_dl_test += yes ? 3 : 2;
+		if (*g_dl_test == ',') g_dl_test++;
+	}
+	fprintf(stderr, "downloads-test: asked %s|%s\n", yes ? "yes" : no ? "no" : "none", q);
+	return yes;
+}
+
+/* get=FOLDER|NAME: A on Get What's Missing in that game's panel, and
+ * whether something of it started, which it lets go */
+static void test_get(dl_view *v, const char *what)
+{
+	const char *bar = strchr(what, '|');
+	const system_cfg *sc = NULL;
+	char folder[CFG_STR];
+	int i, r;
+
+	if (!bar || (size_t)(bar - what) >= sizeof folder) return;
+	snprintf(folder, sizeof folder, "%.*s", (int)(bar - what), what);
+	for (i = 0; i < v->a->sys.count; i++)
+		if (!strcmp(v->a->sys.systems[i].folder, folder)) sc = &v->a->sys.systems[i];
+	if (sc) sysgames_load(v, folder);
+	for (i = 0; sc && i < v->ngames; i++) {
+		game_ctx x = { .v = v, .g = &v->games[i], .sc = sc };
+
+		if (strcmp(v->games[i].name, bar + 1)) continue;
+		one_look(&x);
+		g_one = &x;
+		r = game_key(v->a, &x, IN_ACCEPT, GP_GET);
+		fprintf(stderr, "downloads-test: get %s taken=%d started=%d left=%d\n", what, r != MENU_FAILED,
+		        x.phase != ONE_IDLE, x.nq);
+		if (x.phase == ONE_SS) ss_run_cancel();
+		if (x.phase == ONE_CHT) cheats_cancel();
+		if (x.video_asked) ss_run_videos_default();
+		g_one = NULL;
+		return;
+	}
+	fprintf(stderr, "downloads-test: get %s not found\n", what);
+}
+
 static void test_look(dl_view *v, const char *what)
 {
 	static const char *const ST[] = { "have", "miss", "none", "off" };
@@ -3710,6 +3784,7 @@ static void dl_test(dl_view *v, app *a)
 	if (!strncmp(tok, "fake=", 5)) fake_start(v, atoi(tok + 5));
 	if (!strncmp(tok, "list=", 5)) test_list(v, tok + 5);
 	if (!strncmp(tok, "look=", 5)) test_look(v, tok + 5);
+	if (!strncmp(tok, "get=", 4)) test_get(v, tok + 4);
 	if (!strcmp(tok, "hub")) test_hub(v);
 	if (!strncmp(tok, "shot=", 5)) {
 		SDL_Surface *out = SDL_CreateRGBSurfaceWithFormat(0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, 32,
@@ -3829,6 +3904,7 @@ static void dl_page(app *a, const char *only)
 				v->pending = -2;
 				if (f->v == V_DONE) v->depth--;
 				if (run_start(v, p)) open_run(v);
+				else if (v->not_now) dirty = true;
 				else if (p >= 0 && dl_kind_blocked(v->c, (dl_kind)p)) to_account(p == DLK_ACH);
 				else uisound_play(DS_SOUND_DENY);
 				f = top_of(v);
