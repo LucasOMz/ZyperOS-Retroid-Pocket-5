@@ -710,6 +710,32 @@ pub fn keep_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
     Ok(boot)
 }
 
+/// The card's own lines an update keeps whatever the board, each with the
+/// values the system reads: zy_start=plain (the plain start, no quick one) and
+/// zy_quick=0 or 1 (the quicker loader off, or on for a board not on its
+/// list). Someone whose screen stayed dark puts one in; an update that took it
+/// out would make the screen dark again. Every other own line goes, as the
+/// image's file has it.
+const OWN: [(&str, &[&str]); 2] = [("zy_start", &["plain"]), ("zy_quick", &["0", "1"])];
+
+/// The lines of OWN the card's own r36s-boot.txt (`card`) sets: each its last
+/// line not commented out, as U-Boot reads it, and only with a value OWN has
+pub fn own_lines(card: &str) -> Vec<(&'static str, &str)> {
+    let _ = card;
+    Vec::new()
+}
+
+/// A boot partition's FAT (its whole bytes) with the lines of OWN the card's
+/// own r36s-boot.txt (`card`, read on the card: cardfile.rs) sets put in the
+/// image's, for an update with a board picked or kept: each once, under its
+/// commented-out example or at the end, with the file's own line ends,
+/// everything else as it was. A card with none keeps the image's file as it
+/// is. Read back from the FAT written.
+pub fn own_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
+    let _ = (card, OWN);
+    Ok(boot)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -910,6 +936,53 @@ pub(crate) mod tests {
         let green = boot_txt(&into_boot(lit(), "v21").unwrap()).unwrap();
         let old = boot_txt(&keep_into_boot(r36s_boot(&PANELS), &green).unwrap()).unwrap();
         assert_eq!((panel_in(&old), light_in(&old)), (Some("4v22"), None));
+    }
+
+    /// An update keeps the card's own start lines, with a board picked and
+    /// with the board kept: once each, the last one the card sets, with the
+    /// image's line ends. A line commented out, a value the system doesn't
+    /// read, and a card with neither leave the image's file as it is.
+    #[test]
+    fn an_update_keeps_the_cards_start_lines() {
+        let lit = || r36s_boot_lit(&PANELS, &CLONES, &LIGHTS);
+        let count = |t: &str, key: &str| t.lines().filter(|l| sets(l, key)).count();
+        // A card made for the V21, its file edited on a computer that ends
+        // lines with CR LF, one line put in twice
+        let card = boot_txt(&into_boot(lit(), "v21").unwrap()).unwrap() + "zy_quick=1\r\nzy_start=plain\r\nzy_quick=0\r\n";
+        assert_eq!(own_lines(&card), [("zy_start", "plain"), ("zy_quick", "0")]);
+        for (how, out) in [
+            ("picked", into_boot(lit(), "hl-r46h-v20").and_then(|b| own_into_boot(b, &card))),
+            ("kept", keep_into_boot(lit(), &card).and_then(|b| own_into_boot(b, &card))),
+        ] {
+            let out = boot_txt(&out.unwrap()).unwrap();
+            assert_eq!((value_in(&out, "zy_start"), value_in(&out, "zy_quick")), (Some("plain"), Some("0")), "{how}");
+            assert_eq!((count(&out, "zy_start"), count(&out, "zy_quick")), (1, 1), "{how}");
+            assert!(!out.contains('\r'), "{how}");
+        }
+        // With a board picked the board is the picked one's, and the rest is
+        // the image's file: only the two lines are added
+        let picked = boot_txt(&into_boot(lit(), "hl-r46h-v20").unwrap()).unwrap();
+        let out = boot_txt(&own_into_boot(into_boot(lit(), "hl-r46h-v20").unwrap(), &card).unwrap()).unwrap();
+        let rest: Vec<_> = out.lines().filter(|l| !sets(l, "zy_start") && !sets(l, "zy_quick")).collect();
+        assert_eq!(rest, picked.lines().collect::<Vec<_>>());
+        // A card with no board line at all, as many older cards are: not
+        // refused, and its lines kept with the board kept and picked
+        let bare = "zy_quick=0\r\nzy_start=plain\r\n";
+        for (how, out) in [
+            ("kept", keep_into_boot(lit(), bare).and_then(|b| own_into_boot(b, bare))),
+            ("picked", into_boot(lit(), "v21").and_then(|b| own_into_boot(b, bare))),
+        ] {
+            let out = boot_txt(&out.unwrap()).unwrap();
+            assert_eq!((value_in(&out, "zy_start"), value_in(&out, "zy_quick")), (Some("plain"), Some("0")), "{how}");
+        }
+        // One of the two alone
+        let out = boot_txt(&own_into_boot(lit(), "zy_quick=0\n").unwrap()).unwrap();
+        assert_eq!((value_in(&out, "zy_start"), value_in(&out, "zy_quick")), (None, Some("0")));
+        // Commented out, a value the system doesn't read, none: the image's file
+        for card in [CARDS, "#zy_start=plain\n# zy_quick=0\n", "zy_start=fast\nzy_quick=2\nzy_quick=\n"] {
+            assert!(own_lines(card).is_empty(), "{card}");
+            assert_eq!(own_into_boot(lit(), card).unwrap(), lit(), "{card}");
+        }
     }
 
     /// What can't be kept is refused with nothing written, never a card

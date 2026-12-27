@@ -371,6 +371,21 @@ class PagesTest {
     }
 
     @Test
+    fun anUpdateTakesTheCardsStartLinesWithTheBoardKeptOrPickedAndAnEraseNone() {
+        val own = R36sBoot.OwnLines("plain", "0")
+        val s = at(Step.BOARD, "r36s", reader(card = r36sCard.copy(ownLines = own)))
+        assertEquals(own, pages.plan(s)!!.ownLines)
+        assertEquals(own, pages.plan(s.copy(board = "v21"))!!.ownLines)
+        assertEquals(own, pages.plan(s.copy(board = NOT_SURE))!!.ownLines)
+        assertNull(pages.plan(s.copy(action = Action.FRESH))!!.ownLines)
+        assertNull(pages.plan(at(Step.BOARD, "r36s", reader(card = r36sCard)))!!.ownLines)
+        // A card with no board line at all, as many older cards are: kept, and its start lines still go
+        val bare = at(Step.BOARD, "r36s", reader(card = r36sCard.copy(boardLines = null, ownLines = own)))
+        assertTrue(pages.plan(bare)!!.keeps)
+        assertEquals(own, pages.plan(bare)!!.ownLines)
+    }
+
+    @Test
     fun aPickedBoardNotSureIncludedIsNotKeptAndAnEraseNeverKeeps() {
         val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
         val notSure = s.copy(board = NOT_SURE)

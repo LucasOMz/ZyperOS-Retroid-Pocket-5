@@ -194,6 +194,10 @@ public final class CardProbe {
      * partition the same capped way: what an update of an R36S keeps. Null for a card with no ZyperOS,
      * no such file, none of the lines, a file over MAX_BOOT_TXT, or a boot partition this can't read.
      */
+    public static R36sBoot.OwnLines ownLinesOf(Disk d, Card card, InstallerData.R36s r36s) {
+        return null;
+    }
+
     public static R36sBoot.CardLines boardLinesOf(Disk d, Card card, InstallerData.R36s r36s) {
         if (card.system == null || card.bootStart < 0 || r36s == null) return null;
         try {

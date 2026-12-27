@@ -95,6 +95,17 @@ public final class BootLines {
         fat.put("", r.bootTxt, R36sBoot.keep(text, kept(fat, r, lines)).getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * The card's own start lines {@code lines} put in the image's r36s-boot.txt, for an update with its
+     * board picked or kept (null: the card has none, nothing is written).
+     */
+    public static void own(BootFat fat, InstallerData.R36s r, R36sBoot.OwnLines lines) throws IOException {
+    }
+
+    /** Whether r36s-boot.txt reads back with the card's own start lines {@code lines} as {@link #own} put them */
+    public static void checkOwn(BootFat fat, InstallerData.R36s r, R36sBoot.OwnLines lines) throws IOException {
+    }
+
     /** Whether r36s-boot.txt reads back with the card's own lines {@code lines} as {@link #keepBoard} put them */
     public static void checkKeptBoard(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines lines) throws IOException {
         if (lines == null) return;

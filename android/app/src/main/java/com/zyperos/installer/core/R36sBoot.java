@@ -234,6 +234,58 @@ public final class R36sBoot {
         return v == null || v.isEmpty() ? null : v;
     }
 
+    /** zy_start's value the system reads: the plain start, no quick one */
+    static final String[] START = {"plain"};
+    /** zy_quick's values the system reads: the quicker loader off, or on for a board not on its list */
+    static final String[] QUICK = {"0", "1"};
+
+    /**
+     * The card's own start lines an update keeps whatever the board: zy_start and zy_quick, each its
+     * last line not commented out and only with a value the system reads (null for none). Someone
+     * whose screen stayed dark puts one in; an update that took it out would make the screen dark
+     * again. Every other own line goes, as the image's file has it. Immutable.
+     */
+    public static final class OwnLines {
+        public final String start;
+        public final String quick;
+
+        public OwnLines(String start, String quick) {
+            this.start = start;
+            this.quick = quick;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof OwnLines)) return false;
+            OwnLines c = (OwnLines) o;
+            return java.util.Objects.equals(start, c.start) && java.util.Objects.equals(quick, c.quick);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(start, quick);
+        }
+
+        @Override
+        public String toString() {
+            return "OwnLines[" + start + ", " + quick + "]";
+        }
+    }
+
+    /** The start lines {@code text} gives with a value the system reads, or null when it gives neither */
+    public static OwnLines ownLines(String text) {
+        return null;
+    }
+
+    /**
+     * {@code text} with the card's own start lines {@code lines} put in as {@link #withLine} puts one:
+     * once each, under its commented-out example, else at the end. A key the card has no line for is
+     * left as the image has it.
+     */
+    public static String withOwn(String text, OwnLines lines) {
+        return text;
+    }
+
     /** The six values {@code text} gives, or null when it sets none of them (a line with no value sets none) */
     public static CardLines cardLines(String text) {
         CardLines c = new CardLines(set(panelIn(text)), set(cloneIn(text)), set(handheldIn(text)), set(partsIn(text)),

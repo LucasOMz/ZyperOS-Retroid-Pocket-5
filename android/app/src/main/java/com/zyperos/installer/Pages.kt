@@ -50,6 +50,8 @@ data class CardInfo(
     val panel: String? = null,
     /** The R36S's board lines the card's own r36s-boot.txt gives, for a handheld with boards; null for none or none readable */
     val boardLines: R36sBoot.CardLines? = null,
+    /** The start lines the card's own r36s-boot.txt gives (zy_start, zy_quick), for a handheld with boards; null for none or none readable */
+    val ownLines: R36sBoot.OwnLines? = null,
 )
 
 /**
@@ -157,6 +159,8 @@ data class Plan(
     val keeps: Boolean = false,
     /** The card's own board lines, put in the image's file when [keeps]; null for none, nothing written */
     val keepLines: R36sBoot.CardLines? = null,
+    /** The card's own start lines an update keeps, its board picked or kept; null for none, and for an erase */
+    val ownLines: R36sBoot.OwnLines? = null,
     /** The board row the card's own zy_board_id names, when [keeps] and it is one */
     val keepBoard: InstallerData.Board? = null,
     /** A rumble motor the owner added, written with the board: its zy_board= line */
