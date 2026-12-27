@@ -871,7 +871,13 @@ run_port() {
 	local vk=
 	rm -f "$PORT_VK_SHOWN" "$PORT_VK_FAILED"
 	if [ -n "$8" ]; then
-		if [ -s "$PORT_FNA3D" ] && [ -f "$8" ]; then
+		if [ -n "$PORT_STATES" ]; then
+			# No state of a port that draws with Vulkan was ever saved and
+			# loaded. The launcher asks for none (port_graphics_lib); kept
+			# here too, or a start that never tried Vulkan, the helper's,
+			# would be marked as one that failed with it
+			echo "port: save states, so OpenGL and not Vulkan" >> "$LOG"
+		elif [ -s "$PORT_FNA3D" ] && [ -f "$8" ]; then
 			vk=$8
 			echo "port: Vulkan, ZyperOS's FNA3D over $8" >> "$LOG"
 		else

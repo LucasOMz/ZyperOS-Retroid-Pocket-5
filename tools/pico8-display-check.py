@@ -118,7 +118,8 @@ def launch_sh(tmp):
         return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card))
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/zyperos/portroot', str(d / 'sys/portroot'))
-                .replace('/usr/lib/fna3d/libFNA3D.so.0', str(d / 'sys/libFNA3D.so.0')))
+                .replace('/usr/lib/fna3d/libFNA3D.so.0', str(d / 'sys/libFNA3D.so.0'))
+                .replace('/usr/lib/zyperos/portstate', str(d / 'sys/portstate')).replace('/run/zyperos', str(d / 'run')))
 
     def put(path, text, run=True):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -138,6 +139,10 @@ def launch_sh(tmp):
             put(d / 'sys/libFNA3D.so.0', 'so', False)
         if 'theirs' in system:
             put(card / 'Roms/Ports/celeste/libs/libFNA3D.so.0', 'theirs', False)
+        # a port with save states: its helper, which starts what follows "--"
+        if 'helper' in system:
+            put(d / 'sys/portstate', f'#!/bin/sh\necho "portstate $1" >> "{calls}"\n'
+                                     'while [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')
         # the launcher's note of the port's key, and a port that draws
         if 'note' in system:
             put(d / 'tmp/zyperos_port_vulkan', 'graphics.PRT.Celeste.sh\n', False)
@@ -175,7 +180,10 @@ case $1 in
 esac
 n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
 echo "launcher $n" >> "{calls}"
-if [ $n = 1 ]; then printf '%s\\n' '{request}' > "{d}/tmp/zyperos_port"; else : > "{d}/tmp/zyperos_poweroff"; fi
+if [ $n = 1 ]; then
+	printf '%s\\n' '{request}' > "{d}/tmp/zyperos_port"
+	[ {int('helper' in system)} = 0 ] || printf '%s\\n\\n\\n' "{d}/states/Celeste.sh" > "{d}/tmp/zyperos-port-states"
+else : > "{d}/tmp/zyperos_poweroff"; fi
 exit 0
 ''')
         # portkeys: started once; after the program's first start, `keys`. Its
@@ -323,6 +331,13 @@ exit 0
     check(sum(l.startswith('launcher ') for l in lines) == 2 and lines.index('launcher 2') > lines.index('graphics 2 none 0')
           and sum(l.startswith('portkeys --') for l in lines) == 1,
           'the second start ended, the launcher comes back: no third start, portkeys started once')
+    # A port with save states, asked for with Vulkan all the same (the
+    # launcher asks for none, port_graphics_lib): a state must come back, so
+    # OpenGL each time
+    lines, log, gfx, mounts = vulkan(('portroot', 'fna3d', 'theirs', 'note', 'helper'))
+    check(gfx == ['graphics 1 none 0'] and not mounts and 'portstate run' in lines and 'so OpenGL and not Vulkan' in log
+          and not failed.exists(),
+          f'a port with save states: started by its helper, with OpenGL, and nothing kept against Vulkan ({gfx})')
     lines, log, gfx, mounts = vulkan(('portroot', 'theirs', 'note'))
     check(not failed.exists() and not note.exists(),
           'a start that was not with Vulkan (no library): nothing kept against it, the note gone')

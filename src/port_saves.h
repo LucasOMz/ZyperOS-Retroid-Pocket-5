@@ -12,6 +12,9 @@
 #include "panel.h"
 #include "portstates.h"
 
+/* The port `file` of shelf `s` has save states on this handheld: it is on
+ * portstates.txt, and the helper and the kernel are here */
+bool port_saves_has(const system_cfg *s, const char *file);
 /* As a port is handed to launch.sh: its script `file` of the Roms folder
  * `folder` on shelf `s`. PORT_STATES_FILE written when it has states,
  * removed when not; `fresh` starts it without its resume point. */

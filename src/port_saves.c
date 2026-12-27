@@ -34,7 +34,7 @@ static void stem_of(const char *folder, const char *file, char *out, size_t n)
 	snprintf(out, n, "%s/.zyperos/%s/%s", P_SHARED, folder, base ? base + 1 : file);
 }
 
-static bool has_states(const system_cfg *s, const char *file)
+bool port_saves_has(const system_cfg *s, const char *file)
 {
 	char list[LIB_PATH];
 
@@ -49,7 +49,7 @@ bool port_saves_resume(const system_cfg *s, const char *folder, const char *file
 {
 	char stem[LIB_PATH * 2];
 
-	if (!has_states(s, file)) return false;
+	if (!port_saves_has(s, file)) return false;
 	stem_of(folder, file, stem, sizeof stem);
 	return keep_ready(stem);
 }
@@ -70,7 +70,7 @@ void port_saves_hand(const system_cfg *s, const char *folder, const char *file, 
 	 * this port still has states: what is played now is newer. With no
 	 * mark on the card a later start could put old saves back, so the port
 	 * then runs without states, as before them */
-	if (has_states(s, file)) {
+	if (port_saves_has(s, file)) {
 		snprintf(dir, sizeof dir, "%s/.zyperos", P_SHARED);
 		mkdir(dir, 0755);
 		snprintf(dir, sizeof dir, "%s/.zyperos/%s", P_SHARED, folder);

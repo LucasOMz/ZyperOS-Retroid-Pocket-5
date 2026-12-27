@@ -156,6 +156,11 @@ static const char *port_graphics_lib(const system_cfg *s, const char *root, cons
 	 * port's folders for this. Then the port's own FNA3D, and whether
 	 * ZyperOS's has every function of it (portgfx_fits) */
 	if (strcmp(s->core, PORT_CORE) || !portgfx_system()) return "";
+	/* A port with save states starts the same way each time, with OpenGL,
+	 * whatever was picked before it had them: no state of a port that
+	 * draws with Vulkan was ever saved and loaded. Asked of the port and
+	 * not of this start's hand-over, which can fail (port_saves_hand) */
+	if (port_saves_has(s, file)) return "";
 	snprintf(dir, sizeof dir, "%s/%s", root, folder);
 	if (!lib) { lib = own; n = sizeof own; }
 	if (!portgfx_fna(dir, file, lib, n) || !portgfx_fits(lib)) return "";

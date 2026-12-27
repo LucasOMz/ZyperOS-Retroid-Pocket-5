@@ -11903,7 +11903,9 @@ and not when the player or POWER ended it). Back on the shelf, Zyper's
 slab (the song pop-up's, 11.12) says it for hold-long, the port's name
 over "Starts with OpenGL now", whatever Song Pop-up is set to (picked
 2026-12-23, with the row on the details page alone and its values the
-names alone).
+names alone). A port with save states (`portstates.txt`) has no row and
+always starts with OpenGL, whatever was picked before: a state must come
+back, and none was ever saved and loaded with Vulkan.
 
 **The page**, over the paused game:
 
