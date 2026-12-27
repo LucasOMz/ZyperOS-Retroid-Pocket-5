@@ -19,6 +19,7 @@
 #include "mp4moved.h"
 #include "mp4resume.h"
 #include "music_screen.h"
+#include "musicdl.h"
 #include "pico8.h"
 #include "pminstall.h"
 #include "savedlib.h"
@@ -1613,10 +1614,19 @@ void singles_cover(void)
  *
  * Left where it is when the tags give no clear answer (a podcast, a mix), when
  * the answer is its own name, when Music/<artist>/<album> is already there,
- * and for now when MP4 is playing from it. Never Singles, never a book. The
+ * and for now when MP4's queue has a song of it, whose path the move would
+ * break: its answer is kept, the others go on, and it moves once the queue has
+ * let go of it. Never Singles, never a book. The
  * player is not up at the first scan of a boot, so this happens a moment
  * after, one album at a time, from the main loop. */
-typedef struct { char dir[LIB_PATH]; unsigned asked; bool done; } flat_album;
+typedef struct {
+	char dir[LIB_PATH];
+	unsigned asked;
+	bool done;
+	bool held;               /* answered, in the queue: `by`, and the queue it was in */
+	char by[256];
+	unsigned left;
+} flat_album;
 static flat_album *g_flat;
 static int         g_nflat;
 bool        g_mp4_moved;            /* something moved: read it again */
@@ -1871,9 +1881,6 @@ static int file_album(const char *rel, const char *artist)
 
 	folder_name(artist, who, sizeof who);
 	if (!who[0] || !strcmp(who, album) || !strcmp(who, ML_SINGLES)) return 0;
-	for (k = 0; (t = mp4c_track(k)); k++)
-		if (!strncmp(t, rel, rl) && t[rl] == '/') return -1;
-
 	snprintf(from, sizeof from, "%s/%s", P_CARD, rel);
 	snprintf(to, sizeof to, "%s/Music/%s/%s", P_CARD, who, album);
 	if (access(to, F_OK) == 0) {
@@ -1881,6 +1888,8 @@ static int file_album(const char *rel, const char *artist)
 		        album, who, album);
 		return 0;
 	}
+	for (k = 0; (t = mp4c_track(k)); k++)
+		if (!strncmp(t, rel, rl) && t[rl] == '/') return -1;
 	go[0] = (pm_pair){ from, to };
 	/* Its cover, from Music/.media to the artist's. */
 	for (k = 0; k < 2; k++) {
@@ -1898,39 +1907,58 @@ static int file_album(const char *rel, const char *artist)
 }
 
 /* Whether any album is still waiting for its answer: the shelf is read again
- * once they all have one, not once per album moved. */
+ * once they all have one, not once per album moved. One the queue holds has
+ * its answer: waited for, those moved would stay on the shelf at paths that
+ * are gone for as long as it plays. */
 bool flat_albums_waiting(void)
 {
 	int i;
 
 	for (i = 0; i < g_nflat; i++)
-		if (!g_flat[i].done) return true;
+		if (!g_flat[i].done && (!g_flat[i].held || g_flat[i].left != mp4c_queue_left())) return true;
 	return false;
 }
 
-/* One step: take what the player has answered, and ask about the next album.
- * From the main loop and the transfer screen's. */
+/* Album `i` by `name`, "" for no clear answer: moved, left, or held */
+static void flat_answer(int i, const char *name)
+{
+	const int r = name[0] ? file_album(g_flat[i].dir, name) : 0;
+
+	g_flat[i].held = r < 0;
+	g_flat[i].done = r >= 0;
+	if (r > 0) g_mp4_moved = true;
+	if (r >= 0) return;
+	if (name != g_flat[i].by) snprintf(g_flat[i].by, sizeof g_flat[i].by, "%s", name);
+	g_flat[i].left = mp4c_queue_left();
+}
+
+/* One step: take what the player has answered, look at one album the queue
+ * held and may have let go of, and ask about the next with no answer yet.
+ * From the main loop and the transfer screen's. Not while the downloads get
+ * covers and lyrics: they go by the paths and the places in the library that
+ * they began with. */
 void mp4_file_albums(void)
 {
 	char dir[LIB_PATH * 2], name[256];
 	unsigned now = plat_now_ms();
 	int i;
 
+	if (musicdl_running()) return;
 	while (mp4c_artist_take(dir, sizeof dir, name, sizeof name))
 		for (i = 0; i < g_nflat; i++) {
-			int r;
-
-			if (g_flat[i].done || strcmp(g_flat[i].dir, dir)) continue;
-			r = name[0] ? file_album(dir, name) : 0;
-			if (r < 0) { g_flat[i].asked = 0; break; }   /* playing: ask later */
-			g_flat[i].done = true;
-			if (r > 0) g_mp4_moved = true;
+			if (g_flat[i].done || g_flat[i].held || strcmp(g_flat[i].dir, dir)) continue;
+			flat_answer(i, name);
+			break;
+		}
+	for (i = 0; i < g_nflat; i++)
+		if (g_flat[i].held && g_flat[i].left != mp4c_queue_left()) {
+			flat_answer(i, g_flat[i].by);
 			break;
 		}
 	/* One at a time: the next once this one is answered, or after five
 	 * seconds for an answer lost with the player. */
 	for (i = 0; i < g_nflat; i++) {
-		if (g_flat[i].done) continue;
+		if (g_flat[i].done || g_flat[i].held) continue;
 		if (g_flat[i].asked && now - g_flat[i].asked < 5000) return;
 		if (mp4c_artist_ask(g_flat[i].dir)) g_flat[i].asked = now ? now : 1;
 		return;
