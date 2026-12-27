@@ -1017,6 +1017,7 @@ static void pages_run(app *a, page_no at)
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) { display_handoff(a); break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
 		levels_keys(&a->in, BOOST_HIDE);
 		if (menu_leaving(a) && menu_closing()) break;

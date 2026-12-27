@@ -19,6 +19,9 @@ import deskwalk as dw
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 LYRIC = 'Handover line'
+# The newest first, as Album's Library shows them
+ALBUM = ['Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.12.40.png',
+         'Screenshots/SNES/Super Metroid (USA) 2026-11-20 09.10.00.png']
 
 
 def module(name, path):
@@ -45,6 +48,7 @@ def main():
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     resume = module('mp4resume_start', ROOT / 'tools/mp4resume-start.py')
     xfer = module('xferopen', ROOT / 'tools/xferopen-check.py')
+    album = module('album_walk', ROOT / 'tools/album-walk-check.py')
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-hdmi-'))
     failures = []
 
@@ -159,6 +163,33 @@ def main():
         return (w.step('right', 'Computer Connected', then=lambda: w.state().get('cursor') != was) and
                 w.press('a') and dw.until(lambda: "xfer: the page's first frame" in w.text(), 15))
 
+    def pictures(card, flags, env):
+        for f in ALBUM:
+            (card / f).parent.mkdir(parents=True, exist_ok=True)
+            (card / f).write_bytes(album.PNG)
+        subprocess.run([str(BINARY), '--set', 'startup_system=Album'], env=env, check=True,
+                       stdout=subprocess.DEVNULL)
+
+    def album_page(w):
+        return w.at('systems') and w.step('a', 'Album Library', ALBUM[0])
+
+    def album_picture(w):
+        return album_page(w) and w.step('a', 'Album Viewer', ALBUM[0])
+
+    def album_slides(w):
+        return album_picture(w) and w.step('start', 'Album Slideshow', ALBUM[0])
+
+    def album_button(w):
+        # MENU, Shortcuts, A on a row: the page that waits for the button
+        if not (album_page(w) and w.step('menu', 'Album') and w.to('down', 'Shortcuts', 'Album') and
+                w.step('a', 'Shortcuts')):
+            return False
+        w.press('a')
+        return dw.until(lambda: 'Press a button' in w.text(), 10)
+
+    def immich(w):
+        return to_menu_row(w, 'Connections', 'Immich') and w.step('a', 'Immich')
+
     try:
         run('home')
         run('lock', enter=lock)
@@ -166,6 +197,11 @@ def main():
         run('mp4-library', setup=mp4(resume.SONG), enter=library)
         run('lyrics', setup=words, enter=lyrics)
         run('video', setup=mp4(resume.VIDEO), enter=playing)
+        run('album', setup=pictures, enter=album_page)
+        run('album-picture', setup=pictures, enter=album_picture)
+        run('album-slideshow', setup=pictures, enter=album_slides)
+        run('album-shortcut', setup=pictures, enter=album_button)
+        run('immich', setup=pictures, enter=immich)
         run('charging', setup=charging, enter=charge_view, repeat=True)
         run('update', setup=updater, enter=update_view)
         run('file-transfer', setup=transfer, enter=transfer_view)
@@ -175,7 +211,7 @@ def main():
     if failures:
         print(f'check-hdmi-walk: {len(failures)} failed (logs in {tmp})')
         return 1
-    print('ok: display handovers from home, lock, MP4, charging, update and File Transfer')
+    print('ok: display handovers from home, lock, MP4, Album, charging, update and File Transfer')
     return 0
 
 
