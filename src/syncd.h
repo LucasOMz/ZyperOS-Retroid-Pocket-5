@@ -365,6 +365,10 @@ void syncd_game_begin(void);
  * start says so and asks again */
 bool syncd_game_begin_in(unsigned ms);
 void syncd_game_end(const char *folder);
+/* What a game that did not end as usual left open is held now
+ * (src/synchold.h), where Sync has not started since, with no network: for
+ * who asks what is held. False when it could not be. Nothing with Sync off */
+bool syncd_hold_open(void);
 /* The shelf's own pass: a game that ended by a way that did not say so
  * (it never started) ended */
 void syncd_game_over(void);

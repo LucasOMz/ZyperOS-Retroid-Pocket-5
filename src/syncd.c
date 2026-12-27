@@ -5171,6 +5171,17 @@ void syncd_game_begin(void)
 	while (!syncd_game_begin_in(1000)) { }
 }
 
+bool syncd_hold_open(void)
+{
+	bool ok;
+
+	if (!g.on) return true;
+	pthread_mutex_lock(&hold_mu);
+	ok = hold_cut_locked(false);
+	pthread_mutex_unlock(&hold_mu);
+	return ok;
+}
+
 void syncd_game_over(void)
 {
 	if (g.in_game || g.noting) syncd_game_end(NULL);

@@ -8,6 +8,7 @@
 #include "leftover.h"
 #include "library.h"
 #include "syncconfl.h"
+#include "synchold.h"
 #include "syncgroups.h"
 #include "syncolder.h"
 #include "titletext.h"
@@ -389,6 +390,27 @@ static void carry_step(gr_plan *p, const char *from, const char *to, gr_carry ho
 	p->n++;
 }
 
+/* Whether Sync holds the file, or waits for it (src/synchold.h): not known yet
+ * to be the one that counts. The hold is in the shared folder it lies in */
+static bool sync_holds(const char *path)
+{
+	char root[GD_PATH], *s;
+	bool yes = false;
+	int up;
+
+	snprintf(root, sizeof root, "%s", path);
+	for (up = 0; up < 4 && !yes && (s = strrchr(root, '/')) && s != root; up++) {
+		const char *rel = path + (s - root) + 1;
+		char *h;
+
+		*s = '\0';
+		h = synchold_load(root);
+		yes = h && (synchold_holds(h, rel) || synchold_waits(h, rel));
+		free(h);
+	}
+	return yes;
+}
+
 /* The steps for the files of `s`, `owned` when a game of the new name builds
  * them too; or the name is taken. True when the new name gets this game's own
  * (and what is kept beside a save goes with it) */
@@ -411,6 +433,13 @@ static bool carry_set(gr_plan *p, const save_set *s, bool owned, bool *one_game)
 
 		any |= exists(from);
 		alias |= one;
+		if (sync_holds(from)) {
+			p->why = GR_WAITS;
+			snprintf(p->bad, sizeof p->bad, "%s", from);
+			return false;
+		}
+		/* One that comes under the new name: another name will do */
+		if (sync_holds(to)) return taken(p, to);
 		if (one || !t) {
 			if (f && !one && !s->with[k]) behind = false;
 			/* What a power cut left of a save there: with none of its own the

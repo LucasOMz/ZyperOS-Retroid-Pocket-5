@@ -45,6 +45,7 @@
 #include "../src/library.h"
 #include "../src/stats.h"
 #include "../src/syncconfl.h"
+#include "../src/synchold.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -1962,6 +1963,31 @@ static void with_sync_on(void)
 		put_ago(GBS "Fir.srm", "Fir Two save", 7200);
 		CHECK(rename_game(&GB, "Fir Two.gb", "Fir", &why, &done) && !done.failed && reads(KEPT[2], "a deleted game's"));
 		sweep("Fir");
+	}
+
+	printf("a file Sync holds, or waits for:\n");
+	for (int k = 0; k < 8; k++) {
+		const char *const in = k & 4 ? "shared/.zyperos" : "Saves/Game Boy";
+		const char *const rel = k & 4 ? k & 1 ? "Game Boy/Hop Two.gb.1.state" : "Game Boy/Hop.gb.1.state" : k & 1 ? "Hop Two.srm" : "Hop.srm";
+		char dir[1200];
+
+		game("Hop");
+		snprintf(dir, sizeof dir, "%s/%s", root, in);
+		CHECK(synchold_save(dir, synchold_add(strdup(""), rel, k & 2)));
+		CHECK(!rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && why == (k & 1 ? GR_TAKEN : GR_WAITS) && whole("Hop", "Hop"));
+		CHECK(!there(GBS "Hop Two.srm"));
+		/* With Sync off nothing waits */
+		if (!(k & 1)) {
+			g_sync = 0;
+			CHECK(rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && !done.failed && whole("Hop Two", "Hop"));
+			g_sync = GD_SYNC_SAVES | GD_SYNC_STATES | GD_SYNC_CHEATS;
+			sweep("Hop");
+			game("Hop");
+		}
+		snprintf(dir, sizeof dir, "%s/.stignore", in);
+		unlink_rel(dir);
+		CHECK(rename_game(&GB, "Hop.gb", "Hop Two", &why, &done) && !done.failed);
+		sweep("Hop");
 	}
 
 	printf("no save, or half of one, pushes a good one away:\n");
