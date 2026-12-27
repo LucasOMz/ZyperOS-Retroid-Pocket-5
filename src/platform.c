@@ -778,7 +778,20 @@ void plat_note_power_pressed(void) { plat_set_power_pressed(true); }
 void plat_set_power_pressed(bool on)
 {
 	run_power_pressed = on;
+	plat_ending(on);
 	if (on && g_on_power_asked) g_on_power_asked();
+}
+
+void plat_ending(bool on)
+{
+	const char *path = plat_flag(ZYPEROS_ENDING_FLAG);
+	FILE *f;
+
+	if (!on) {
+		unlink(path);
+		return;
+	}
+	if ((f = fopen(path, "w"))) fclose(f);
 }
 
 extern char **environ;
@@ -918,7 +931,10 @@ const char *plat_flag(const char *path)
 
 void plat_request_poweroff(void)
 {
-	FILE *f = fopen(plat_flag(ZYPEROS_POWEROFF_FLAG), "w");
+	FILE *f;
+
+	plat_ending(true);
+	f = fopen(plat_flag(ZYPEROS_POWEROFF_FLAG), "w");
 	if (f) fclose(f);
 	fprintf(stderr, "power: a power-off asked of launch.sh\n");
 }
