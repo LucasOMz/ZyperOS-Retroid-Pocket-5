@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""check-saver-choice: MENU > Display > Screensaver Shows, Game Videos under
+the cursor (src/saver_choice.c), in the launcher itself, in desk mode
+(src/device/desk.h) over its control socket, with a stand-in mp4d that says
+which clip it is asked for.
+
+The shelf is drawn behind a menu each frame and stops whatever clip plays
+while nothing of its own does. The choice's clip has to go on over it, and to
+stop once the player is back in the list. And Album on a new card, whose one
+picture is the screenshot the tutorial asked for, shows the pictures that come
+with ZyperOS. build-native/zyperos must be built
+(make native)."""
+import importlib.util
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('chords', ROOT / 'tools/tour-chords-check.py')
+desk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(desk)
+ask, until = desk.ask, desk.until
+
+bad = 0
+
+
+def check(ok, what):
+    global bad
+    print('  %s %s' % ('ok  ' if ok else 'FAIL', what))
+    bad += not ok
+
+
+class Mp4d:
+    """The daemon's socket: READY, and every clip it is asked for ('' for none)"""
+    def __init__(self, path):
+        self.asked = []
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.bind(str(path))
+        self.s.listen(2)
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        while True:
+            c, _ = self.s.accept()
+            c.sendall(b'READY\tproto=7\nSTATE\tstate=stopped\tpath=\nSINK\tdevice=default\n')
+            threading.Thread(target=self.read, args=(c,), daemon=True).start()
+
+    def read(self, c):
+        buf = b''
+        while b := c.recv(4096):
+            *lines, buf = (buf + b).split(b'\n')
+            for line in lines:
+                if line.startswith(b'SNAP'):
+                    kv = dict(x.split('=', 1) for x in line.decode().split('\t')[1:])
+                    self.asked.append(kv.get('path', ''))
+
+
+def main():
+    if not desk.BINARY.is_file():
+        print('FAIL no build-native/zyperos: make native first', file=sys.stderr)
+        return 1
+    base = Path(tempfile.mkdtemp(prefix='zysc-', dir='/tmp'))
+    env = desk.card(base / 'card')
+    games = next(p for p in (base / 'card/Roms').iterdir() if p.is_dir())
+    (games / '.media').mkdir()
+    (games / '.media/Alpha.mp4').write_bytes(b'a clip')
+    # What a new card has after the tutorial: its Take a Screenshot, no more
+    tour = base / 'card/ZyperOS/res/tour'
+    tour.parent.mkdir()
+    tour.symlink_to(ROOT / 'design/illustrations/tour', target_is_directory=True)
+    shot = base / 'card/Screenshots/ZyperOS'
+    shot.mkdir(parents=True)
+    shutil.copyfile(ROOT / 'design/illustrations/tour/home-spotlight-dark.png', shot / 'ZyperOS 2026-12-23 08.12.54.png')
+    for d in ('flags', 'ctl'):
+        (base / d).mkdir()
+    sock, mp4 = base / 's', base / 'm'
+    env.pop('ZYPEROS_HEADLESS', None)
+    env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software', ZYPEROS_DESK_FORCE='1',
+               ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_MP4_SOCKET=str(mp4), ZYPEROS_FLAG_DIR=str(base / 'flags'),
+               ZYPEROS_CTL_DIR=str(base / 'ctl'))
+    daemon = Mp4d(mp4)
+    subprocess.run([str(desk.BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
+    log = open(base / 'log', 'w')
+    p = subprocess.Popen([str(desk.BINARY), '--device', 'pixel2'], env=env, stdout=log, stderr=subprocess.STDOUT)
+    on = lambda: str(ask(sock, 'state').get('focus'))
+    try:
+        until(sock.exists, bool, 20)
+        time.sleep(1.5)
+        ask(sock, 'tap menu 40')
+        time.sleep(0.8)
+        for _ in range(9):   # the tabs, and each one's rows
+            for _ in range(20):
+                if 'Screensaver Shows' in on():
+                    break
+                ask(sock, 'tap down 40')
+                time.sleep(0.08)
+            if 'Screensaver Shows' in on():
+                break
+            ask(sock, 'tap r1 40')
+            time.sleep(0.4)
+        check('Screensaver Shows' in on(), 'MENU has Screensaver Shows (%s)' % on())
+        ask(sock, 'tap a 40')
+        time.sleep(0.5)
+        ask(sock, 'tap down 40')
+        time.sleep(0.5)
+        check('Game Videos' in on(), 'its list, on Game Videos (%s)' % on())
+        clip = until(lambda: daemon.asked[-1:], lambda a: a and a[0].endswith('Alpha.mp4'), 6)
+        check(clip and clip[0].endswith('Alpha.mp4'), "resting on it asks for a game's clip (%s)" % clip)
+        # No frame ever comes from the stand-in, so the show may go on to its
+        # next clip meanwhile: a stop, and that clip asked for at once
+        dark = 0
+        for _ in range(30):
+            dark += not daemon.asked[-1]
+            time.sleep(0.05)
+        check(dark < 4, 'which the shelf behind the menu leaves alone (stopped at %d of 30 looks)' % dark)
+        ask(sock, 'tap b 40')
+        gone = until(lambda: daemon.asked[-1:], lambda a: a == [''], 4)
+        check(gone == [''], 'and B, back to the list, stops it (%s)' % gone)
+        check('Game Videos' in on(), 'with the cursor where it was (%s)' % on())
+        said = lambda: [l for l in (base / 'log').read_text(errors='replace').splitlines() if 'starts, Album' in l][-1:]
+        ask(sock, 'tap down 40')
+        got = until(said, bool, 6)
+        check(got and got[0].endswith("3 of ZyperOS's own"),
+              "Album, on a card with the tutorial's screenshot alone, shows the games' three (%s)" % got)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        p.wait()
+        log.close()
+        if bad:
+            print(''.join((base / 'log').read_text(errors='replace').splitlines(True)[-15:]))
+        shutil.rmtree(base, ignore_errors=True)
+    return 1 if bad else 0
+
+
+sys.exit(main())
