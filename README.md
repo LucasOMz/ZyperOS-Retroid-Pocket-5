@@ -128,7 +128,7 @@ On the handheld, **MENU > About > Report a Bug** opens the Board on your phone w
 </table>
 
 <a href="https://zyperos.com/zyperos-tour.mp4"><img src="res/readme/tour-poster.jpg" width="480" alt="Watch the ZyperOS 1.1.2 tour: its nine handhelds in pixel art on two shelves, each showing the ZyperOS home"></a><br>
-<sub>The 1.1.2 tour, and the <a href="https://zyperos.com/#tour">current screens</a> on zyperos.com. The shots show real box art to show what the Scraper does: the games and their art belong to their owners. A new card comes with a few free games by their authors (<a href="THIRD-PARTY-LICENSES.md#starter-games-resstarter-on-a-new-card-as-roms">credits</a>), and with no other game and no art.</sub>
+<sub>The 1.1.2 tour, and the <a href="https://zyperos.com/#tour">current screens</a> on zyperos.com. The shots show real box art to show what the Scraper does: the games and their art belong to their owners. From 1.1.3, a new card comes with a few free games by their authors (<a href="THIRD-PARTY-LICENSES.md#starter-games-resstarter-on-a-new-card-as-roms">credits</a>), and with no other game and no art.</sub>
 
 </div>
 
@@ -169,7 +169,7 @@ Each line has its details in [the guide](docs/guide.md), and [the Devices page](
 - **Sync:** saves, states and settings the same on your handhelds, your phone and your computer, with no server and no account ([Sync](docs/guide.md#sync)).
 - **Same Buttons** for a game played in turns, and **Player 2 on a friend's phone** in NES games ([Same Buttons](docs/guide.md#same-buttons), [Player 2](docs/guide.md#player-2)).
 - **Link Cable:** Game Boy games linked over Wi-Fi or one USB-C cable ([how](docs/guide.md#link-cable)).
-- **Share Games:** copy games, with their covers and videos, to a friend's handheld over Wi-Fi or one USB-C cable ([how](docs/guide.md#share-games)).
+- **Share Games:** copy games, with their covers and videos, to a friend's handheld over Wi-Fi or one USB-C cable, from 1.1.3 ([how](docs/guide.md#share-games)).
 
 ### Files and updates
 
