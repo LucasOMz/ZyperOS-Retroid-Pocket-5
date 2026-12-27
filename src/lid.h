@@ -38,7 +38,7 @@
  *
  *   a game not proven saved  its save and its state were not both answered
  *                 for. It is asked once more, and if that fails too it is
- *                 kept asleep, until LID_OFF_UNSAVED_S.
+ *                 kept asleep, and is never turned off for the time.
  *   the charger   a power-off with one in is a restart into the charging
  *                 screen, which is no rest, and nothing holds a Charge Limit
  *                 once the kernel is gone. The time starts as it comes out.
@@ -57,15 +57,15 @@
  * handheld has a lid, and whether it sleeps, its profile's (`lid`). */
 
 /* plat_lid_event's answers: 1 closed, 0 open, -1 no switch (this handheld has
- * none, or its kernel has not made one yet) */
+ * none, or its kernel has not made one yet), or it is shut and shuts nothing:
+ * the picture is on a TV */
 enum { LID_NO_LID = -1, LID_OPEN = 0, LID_CLOSED = 1 };
 
 /* ---- the numbers, all of them ----------------------------------------------- */
 
-/* Asleep this long on the battery over a game that could not be saved, the
- * handheld turns itself off all the same: a flat battery would lose it too. A
- * first value, until a sleep's cost has been measured on a unit. */
-#define LID_OFF_UNSAVED_S (8 * 3600)
+/* lid_ops' off_s for a game that could not be saved: no time turns it off. The
+ * battery's last LID_LOW_PCT does, which would lose it too. */
+#define LID_OFF_NEVER 0x7fffffffu
 /* Between two looks at the battery while asleep, and the level that turns it
  * off there: above the launcher's own 2% (src/battempty.h), as the next look
  * is this far away */
@@ -87,9 +87,15 @@ enum { LID_NO_LID = -1, LID_OPEN = 0, LID_CLOSED = 1 };
 #define LID_SHORT_MS   2000u
 /* Keys a shut lid covers, pressed for this long, this many at least and none
  * more than LID_LIT_MS after the last: somebody has it open, and the switch is
- * wrong. Then it is an open lid until the switch reads open again. */
+ * wrong. So do LID_LIT_KEYS of them in the light that POWER put on: whoever
+ * finds the screen dark presses POWER, sees it and goes on. Then the lid is
+ * left alone until the handheld's next start. */
 #define LID_WRONG_MS   60000u
 #define LID_WRONG_KEYS 10
+#define LID_LIT_KEYS   3
+/* A launcher that starts with the lid shut waits this long, dark, before the
+ * first sleep: a TV whose signal dropped and is back is seen in it */
+#define LID_START_MS   15000u
 /* A wakeup somewhere that is not over in this long: no sleep now. The kernel's
  * own wait for it has no end. */
 #define LID_HOLD_MS    5000u
@@ -103,8 +109,9 @@ typedef struct {
 	bool     refused;      /* the last sleep did not take */
 	unsigned refused_at;
 	int      keys;         /* covered keys pressed, one after another */
+	int      lit_keys;     /* ...and those since POWER lit the screen */
 	unsigned keys_from, key_at;
-	bool     wrong;        /* the switch says shut and is not believed */
+	bool     wrong;        /* the switch is not believed, until the next start */
 } lid_state;
 
 /* What a frame sees */

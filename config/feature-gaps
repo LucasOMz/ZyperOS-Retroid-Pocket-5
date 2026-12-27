@@ -345,7 +345,7 @@ smartpros | Slow Down At | untried | the menu has 60, 65 and 70 degrees, and nob
 * | Slow Down At | unbuilt | it slows down when it is hot at a heat of its own, which no menu row moves yet // its kernel's trips are at other degrees than the RK3326's
 * | Sleep | choice | Auto Off and POWER turn it off, and the next start comes back to the game
 * | Closing the lid | none | it has no lid
-rg35xxsp | Closing the lid | unbuilt | ZyperOS does not notice yet that its lid is closed
+rg35xxsp | Closing the lid | untried | its sleep and its wake have not been tried on one yet
 
 # Storage
 * | A card without its closed files says what to do | none | its card has no closed files, which only the TrimUI handhelds need

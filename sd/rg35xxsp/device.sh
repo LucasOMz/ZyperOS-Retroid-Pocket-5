@@ -97,6 +97,11 @@ radios_after_splash() {
 }
 device_radios() { [ "$WIFI" = 1 ] && radios_after_splash; }
 
+# A file named lid-off.txt at the top of the card: the lid is only read and
+# logged, and closing it does nothing (src/lidrun.h). Looked at as ZyperOS
+# starts.
+if [ -e "$SDCARD/lid-off.txt" ]; then export ZYPEROS_LID=watch; fi
+
 # The mini-HDMI port (src/device/rg35xxsp_hdmi.h). SDL in the launcher and
 # Diatom each take the first connected display with a mode, so there is only one usable output:
 # the TV with the panel forced off, or the panel. The panel has no hotplug

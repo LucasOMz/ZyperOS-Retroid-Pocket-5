@@ -22,6 +22,13 @@
 /* A game asked to pause that has not in this long is asleep as it is */
 #define LID_PAUSE_MS 5000u
 
+/* What this start of the handheld knows of the switch, kept over a launcher
+ * that starts again (a TV that comes or goes): "open", it has read open once;
+ * "wrong", it is not to be believed. Gone with the power. */
+#ifndef LID_MARK
+#define LID_MARK "/tmp/zyperos_lid"
+#endif
+
 static dev_lid     g_mode;
 static const char *g_fake;            /* ZYPEROS_LID_FAKE's folder */
 static lid_state   g_lid;
@@ -38,6 +45,10 @@ static unsigned    g_off_s;           /* the profile's lid_off_s */
 static bool        g_resting;         /* shut with nothing to do, since g_rest_at */
 static unsigned    g_rest_at;         /* lid_clock_s */
 static bool        g_stay_up;         /* lid_stay_up */
+static bool        g_seen;            /* the switch has read open since the handheld's start */
+static bool        g_doubt_said;
+static bool        g_opened;          /* ...and in this launcher */
+static unsigned    g_init_at;
 static unsigned    g_away_at;         /* the shut time told to stats_away up to here */
 
 void lid_on_save(bool (*save)(void *ctx), void *ctx)
@@ -48,7 +59,16 @@ void lid_on_save(bool (*save)(void *ctx), void *ctx)
 
 /* ---- the switch, the sleep and the battery, for lid_sleep_run ---------------- */
 
-static int lid_read(void *ctx)
+static void lid_mark(const char *what)
+{
+	FILE *f = fopen(LID_MARK, "we");
+
+	if (!f) return;
+	fputs(what, f);
+	fclose(f);
+}
+
+static int lid_switch(void *ctx)
 {
 	char path[256];
 	FILE *f;
@@ -61,6 +81,29 @@ static int lid_read(void *ctx)
 	c = fgetc(f);
 	fclose(f);
 	return c == '1' ? LID_CLOSED : LID_OPEN;
+}
+
+/* The switch as it is believed. One that has never read open since the start
+ * may be broken, and would leave a handheld that comes up dark: it is open
+ * until it has. */
+static int lid_read(void *ctx)
+{
+	int lid = lid_switch(ctx);
+
+	if (lid == LID_OPEN) {
+		g_opened = true;
+		if (!g_seen) {
+			g_seen = true;
+			lid_mark("open");
+		}
+	} else if (lid == LID_CLOSED && !g_seen) {
+		if (!g_doubt_said) {
+			g_doubt_said = true;
+			fprintf(stderr, "lid: shut since the start: not listened to before it has read open once\n");
+		}
+		return LID_OPEN;
+	}
+	return lid;
 }
 
 static void lid_down(void *ctx, unsigned s, lid_slept *r)
@@ -81,7 +124,7 @@ static bool lid_battery(void *ctx, int *pct, bool *charging)
 
 static bool lid_limited(void *ctx) { (void)ctx; return charge_limit_now() != 0; }
 
-static unsigned lid_off_s(void *ctx) { (void)ctx; return g_kept ? LID_OFF_UNSAVED_S : g_off_s; }
+static unsigned lid_off_s(void *ctx) { (void)ctx; return g_kept ? LID_OFF_NEVER : g_off_s; }
 
 static unsigned lid_clock_s(void *ctx) { (void)ctx; return lid_boot_ms() / 1000u; }
 
@@ -122,6 +165,7 @@ static bool lid_stay(void)
 {
 	return plat_music_plays() || long_task_busy() || g_stay_up || link_desk_holds_idle() ||
 	       link_state_now() == LINK_LINKED ||
+	       (!g_opened && plat_now_ms() - g_init_at < LID_START_MS) ||
 	       (on_charger() && (usblink_dev_image() || usblink_developer(db_dev())));
 }
 
@@ -228,7 +272,7 @@ static void lid_sleep(in_state *st)
 		}
 		if (g_unproven && end == LID_END_LONG && !g_kept) {
 			fprintf(stderr, "lid: its save or its state is not on the card: kept asleep, not off, "
-			        "for up to %d min\n", LID_OFF_UNSAVED_S / 60);
+			        "until the battery is at %d%%\n", LID_LOW_PCT);
 			g_kept = true;
 			break;               /* the next frame sleeps on */
 		}
@@ -264,8 +308,9 @@ static void lid_run(in_state *st)
 	case LID_ACT_SLEEP: lid_sleep(st); break;
 	case LID_ACT_OPEN:  lid_open(st); break;
 	case LID_ACT_WRONG:
-		fprintf(stderr, "lid: keys inside it pressed for %u s, and the switch says shut: the switch "
-		        "is wrong, and not listened to until it reads open\n", LID_WRONG_MS / 1000u);
+		fprintf(stderr, "lid: keys inside it pressed, and the switch says shut: the switch "
+		        "is wrong, and not listened to until the next start\n");
+		lid_mark("wrong");
 		lid_open(st);
 		break;
 	case LID_ACT_LIGHT:
@@ -337,6 +382,18 @@ void lid_init(app *a)
 	if (g_fake) g_mode = DEV_LID_SLEEPS;
 	g_off_s = plat_profile()->lid_off_s > 0 ? (unsigned)plat_profile()->lid_off_s : 5 * 60;
 	if (g_fake && (off = getenv("ZYPEROS_LID_OFF_S")) && atoi(off) > 0) g_off_s = (unsigned)atoi(off);
+	g_init_at = plat_now_ms();
+	{
+		char v[8] = "";
+		FILE *f = fopen(LID_MARK, "re");
+
+		if (f) {
+			if (!fgets(v, sizeof v, f)) v[0] = '\0';
+			fclose(f);
+		}
+		g_seen = v[0] != '\0';
+		g_lid.wrong = !strcmp(v, "wrong");
+	}
 	if (g_mode == DEV_LID_NONE) return;
 	if (want && !strcmp(want, "sleep")) g_mode = DEV_LID_SLEEPS;
 	else if (want && !strcmp(want, "watch")) g_mode = DEV_LID_WATCHED;

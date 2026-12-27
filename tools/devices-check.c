@@ -72,6 +72,15 @@ static bool canvas_takes(int aw, int ah)
 
 static void whole(const device_profile *p)
 {
+	/* The RG35XX SP is the one clamshell: every other says that it has no lid,
+	 * so nothing of src/lidrun.c runs there */
+	{
+		const bool clam = !strcmp(p->id, "rg35xxsp");
+		char w[128];
+
+		snprintf(w, sizeof w, "%s: %s", p->id, clam ? "a lid, and the sleep behind it" : "no lid");
+		ck(clam ? p->lid == DEV_LID_SLEEPS && p->lid_off_s > 0 : p->lid == DEV_LID_NONE && !p->lid_off_s, w);
+	}
 	char what[128];
 	int i, j;
 

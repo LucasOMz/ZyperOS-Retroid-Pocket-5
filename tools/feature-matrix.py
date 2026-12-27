@@ -1998,7 +1998,7 @@ ROWS = [
         everywhere, add="nothing: it comes with the launcher", check="`make check-restart-key`", since="1.1.3"),
     row("Power and lights", "Closing the lid",
         "Yes where its device file reads its lid's switch (`SW_LID`)",
-        lid, [], add="its lid's switch, where it has a lid, once the shared hook is there (Known gaps)", check=""),
+        lid, [], add="its lid's switch where it has a lid (`plat_lid_event`, `plat_lid_suspend`), and `lid` and `lid_off_s` in its profile", check="`make check-lid check-lidrun`"),
 
     row("Storage", "A card without its closed files says what to do",
         "Yes where its card needs closed files (`closed` in the installers' data) and its image's boot screen "
@@ -2258,6 +2258,8 @@ FACTS = {
     "chords.lr2_taps": "how L2 and R2 are read: the Battery on the lights row's half",
     "chords.stick_dpad": "what the pages say beside the d-pad",
     "input": "its key codes and sticks (check-inmodel)",
+    "lid": "what its lid does, none where it has none (the Closing the lid row reads the switch)",
+    "lid_off_s": "how long its shut lid sleeps before it turns off (the Closing the lid row reads the switch)",
     "sdl_pad": "its pad as SDL knows it, for PICO-8",
     "rate30": "the PSP games that Frame Rate's Auto starts at 30 there, a list (check-gamerate)",
     "buttons": "its controls as printed (check-inmodel, check-devtools)",

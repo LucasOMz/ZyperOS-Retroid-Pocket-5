@@ -72,18 +72,36 @@ static void check_wrong(void)
 	T = 0xffffff00u;             /* the clock's wrap on the way */
 	frame(LID_CLOSED, false, false);
 	CK(frame(LID_CLOSED, false, true) == LID_ACT_LIGHT, "POWER: no light");
-	/* A key every 5 s keeps the light POWER put on, and at a minute wins */
+	/* In the light POWER put on, a few are enough */
+	for (i = 0; i < LID_LIT_KEYS - 1; i++, T += 1000) {
+		a = key();
+		CK(a == LID_ACT_NONE && S.lit, "lit, key %d: act %d", i + 1, a);
+	}
+	a = key();
+	CK(a == LID_ACT_WRONG && S.wrong && !S.shut, "lit, key %d: act %d", LID_LIT_KEYS, a);
+	/* ...counted for each light by itself */
+	S = (lid_state){ 0 };
+	frame(LID_CLOSED, false, false);
+	for (i = 0; i < 6; i++, T += LID_LIT_MS) {
+		CK(frame(LID_CLOSED, false, true) == LID_ACT_LIGHT, "POWER again: no light");
+		CK(key() == LID_ACT_NONE, "one key in each light: wrong at light %d", i + 1);
+		T += LID_LIT_MS;
+		CK(frame(LID_CLOSED, false, false) == LID_ACT_DARK, "the light %d stays on", i + 1);
+	}
+	/* With no light, a key every 5 s wins at a minute */
+	S = (lid_state){ 0 };
+	frame(LID_CLOSED, false, false);
 	for (i = 0; i < 12; i++, T += 5000) {
 		a = key();
-		CK(a == LID_ACT_NONE && S.lit, "key %d, %d s in: act %d", i + 1, i * 5, a);
+		CK(a != LID_ACT_WRONG, "key %d, %d s in: act %d", i + 1, i * 5, a);
 	}
 	a = key();
 	CK(a == LID_ACT_WRONG && S.wrong && !S.shut, "a minute of keys: act %d", a);
 	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE && frame(LID_CLOSED, false, true) == LID_ACT_NONE,
 	   "found wrong: still listened to");
-	/* Reads open once: a switch again */
-	CK(frame(LID_OPEN, false, false) == LID_ACT_NONE && !S.wrong, "reads open: still taken as wrong");
-	CK(frame(LID_CLOSED, false, false) == LID_ACT_SHUT, "shut after that: not dark");
+	/* Whatever it reads after: left alone until the next start */
+	CK(frame(LID_OPEN, false, false) == LID_ACT_NONE && S.wrong, "reads open: believed again");
+	CK(frame(LID_CLOSED, false, false) == LID_ACT_NONE, "shut after that: dark");
 
 	/* Few presses, or with long gaps, are a bag's */
 	S = (lid_state){ 0 };
@@ -551,7 +569,7 @@ int main(void)
 	check_kernel();
 	/* The numbers agree with each other: a look before the hours are over, and
 	 * a level the launcher's own rule has not turned it off at already */
-	CK(LID_OFF_UNSAVED_S >= 300 && LID_LOW_PCT > 2 && LID_SHORT_MS < LID_LOOK_S * 1000u, "the times");
+	CK(LID_LOW_PCT > 2 && LID_SHORT_MS < LID_LOOK_S * 1000u, "the times");
 	if (failures) printf("lid-check: %d of %d failed\n", failures, checks);
 	else printf("lid-check: ok (%d checks)\n", checks);
 	return failures != 0;

@@ -15,6 +15,7 @@ static unsigned check_boot_ms(void);
 #include "../src/lidrun.c"
 
 #include <stdarg.h>
+#include <unistd.h>
 
 static int checks, failures;
 #define CK(cond, ...) do { \
@@ -78,6 +79,18 @@ unsigned g_moved_at, g_redraw_at;
 static device_profile clam = { .lid = DEV_LID_SLEEPS, .lid_off_s = 300 };
 const device_profile *plat_profile(void) { return &clam; }
 
+/* What the next launcher will read */
+static const char *marked(void)
+{
+	static char v[16];
+	FILE *f = fopen(LID_MARK, "r");
+
+	v[0] = '\0';
+	if (f && !fgets(v, sizeof v, f)) v[0] = '\0';
+	if (f) fclose(f);
+	return v;
+}
+
 static bool save(void *ctx) { (void)ctx; H.saves++; return !H.refuses; }
 
 /* One poll of a screen, `ms` after the last, with `k` pressed */
@@ -102,6 +115,19 @@ static void fresh(void)
 	g_held = g_asked = g_loose = g_unsaved = g_stay_up = g_unproven = g_kept = g_resting = false;
 	lid_is_shut = false;
 	lid_on_save(NULL, NULL);
+	/* Open once since the start, as a handheld in a hand is */
+	g_seen = g_opened = true;
+	g_doubt_said = false;
+}
+
+/* The launcher starts (again), and with `boot` the handheld did */
+static void starts(int lid, bool boot)
+{
+	fresh();
+	if (boot) unlink(LID_MARK);
+	g_seen = g_opened = false;
+	H.lid = lid;
+	lid_init(NULL);
 }
 
 /* The game's own slices, for `ms` */
@@ -289,7 +315,7 @@ static void check_off(void)
 	CK(!H.off && !H.sleeps, "a linked game: off %d, %d sleeps", H.off, H.sleeps);
 
 	/* A game with no state, or a card that takes none: asked once more, kept
-	 * asleep, and off only after the long time */
+	 * asleep, and never off for the time; the battery's last ends it */
 	fresh();
 	H.started = H.refuses = true;
 	H.lid = LID_CLOSED;
@@ -299,8 +325,12 @@ static void check_off(void)
 	t0 = H.now;
 	poll(30, -1);
 	CK(!H.off && H.saves == 2 && g_kept, "not saved: off %d, %d asks", H.off, H.saves);
+	for (i = 0; i < 4; i++) { H.sleeps = 0; H.wakes_open = 0; H.power_after = LID_LOOK_S * 1000u * 100u; poll(30, -1); poll(LID_LIT_MS + 1, -1); }
+	CK(!H.off && lid_is_shut, "not saved: off %d after %u s", H.off, (H.now - t0) / 1000u);
+	H.sleeps = 0;
+	H.pct = LID_LOW_PCT;
 	poll(30, -1);
-	CK(H.off && H.now - t0 >= LID_OFF_UNSAVED_S * 1000u, "not saved: off %d after %u s", H.off, (H.now - t0) / 1000u);
+	CK(H.off && H.saves >= 3, "not saved, the battery low: off %d, %d asks", H.off, H.saves);
 	/* ...and saved at the second asking: off at the short one */
 	fresh();
 	H.started = H.refuses = true;
@@ -341,6 +371,7 @@ static void check_switch(void)
 	st = poll(30, IN_ACCEPT);
 	CK(!st.pressed[IN_ACCEPT], "a key under a shut lid reached the screen");
 	for (i = 0; i < 30 && lid_is_shut; i++) poll(4000, i & 1 ? IN_UP : IN_ACCEPT);
+	CK(!strcmp(marked(), "wrong"), "found wrong: \"%s\" kept for the next launcher", marked());
 	CK(!lid_is_shut && H.lit && i * 4 >= 60 && i * 4 < 70, "keys for %d s: shut %d, lit %d", i * 4, lid_is_shut, H.lit);
 	st = poll(30, IN_ACCEPT);
 	CK(st.pressed[IN_ACCEPT] && H.lit, "found wrong: the key still dead");
@@ -348,12 +379,45 @@ static void check_switch(void)
 	H.started = true;
 	ticks(10000);
 	CK(!H.paused_asks, "found wrong: the game paused for it");
-	/* It reads open, and shuts as it should */
+	/* Whatever it reads after, it is left alone: by a launcher that starts
+	 * again too, and until the handheld does */
 	H.lid = LID_OPEN;
 	lid_game_tick();
 	H.lid = LID_CLOSED;
 	lid_game_tick();
-	CK(H.paused_asks == 1, "a switch that works again: not listened to");
+	CK(!H.paused_asks, "found wrong, then open and shut: listened to again");
+	starts(LID_CLOSED, false);
+	poll(30, -1);
+	CK(!lid_is_shut && H.lit, "found wrong, the launcher started again: dark");
+
+	/* A handheld that starts with a switch stuck at shut comes up lit */
+	starts(LID_CLOSED, true);
+	for (i = 0; i < 100; i++) poll(1000, -1);
+	CK(!lid_is_shut && H.lit && !H.sleeps, "shut since the start: shut %d, lit %d", lid_is_shut, H.lit);
+	H.lid = LID_OPEN;
+	poll(30, -1);
+	H.lid = LID_CLOSED;
+	poll(30, -1);
+	CK(lid_is_shut && !H.lit, "open once, then shut: not listened to");
+
+	/* A launcher that starts again with the lid shut (a TV went): dark, and
+	 * asleep only after the time in which the TV's signal can be back */
+	starts(LID_CLOSED, false);
+	poll(30, -1);
+	CK(lid_is_shut && !H.lit, "started again, the lid shut: lit");
+	H.wakes_open = 1;
+	poll(LID_START_MS / 2, -1);
+	CK(!H.sleeps, "started again: asleep at once");
+	poll(LID_START_MS, -1);
+	CK(H.sleeps == 1, "started again: %d sleeps", H.sleeps);
+
+	/* On a TV there is no lid: awake, lit, and the game goes on */
+	fresh();
+	H.started = true;
+	H.lid = LID_NO_LID;
+	ticks(20000);
+	for (i = 0; i < 100; i++) poll(1000, -1);
+	CK(!H.paused_asks && !H.sleeps && H.lit && !H.off, "on a TV: %d pauses, %d sleeps", H.paused_asks, H.sleeps);
 
 	/* The keys that a bag or a hand reaches say nothing */
 	fresh();

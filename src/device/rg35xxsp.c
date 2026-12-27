@@ -1197,6 +1197,9 @@ int plat_lid_event(void)
 			fprintf(stderr, "lid: %s\n", closed ? "closed" : "opened");
 		}
 	}
+	/* The picture is on a TV: shut, the handheld plays on there, as if it had
+	 * no lid. An open one is said, as the proof that the switch works. */
+	if (out_tv && lid_closed) return LID_NO_LID;
 	return lid_closed ? LID_CLOSED : LID_OPEN;
 }
 

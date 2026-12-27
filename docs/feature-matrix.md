@@ -109,7 +109,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Slow Down At | 85 C | Not tried yet (63 C) | Not tried yet (80 C) | 90 C | Not built yet | 85 C | Not tried yet (70 C) | 85 C | 85 C | 85 C | Not tried yet (63 C) | 85 C | 85 C |
 | Sleep | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) | No (by choice) |
 | Zyper's bubble after a restart opens Report a Bug | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Closing the lid | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) |
+| Closing the lid | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Not tried yet | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) | No (hardware) |
 
 ## Storage
 
@@ -1202,13 +1202,13 @@ Yes on every handheld: the launcher's own. Zyper says the last start's restart o
 ### Closing the lid
 
 - **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (No (hardware)): it has no lid.
-- **Anbernic RG35XX SP** (Not built yet): ZyperOS does not notice yet that its lid is closed.
+- **Anbernic RG35XX SP** (Not tried yet): its sleep and its wake have not been tried on one yet.
 
 <details><summary>How the table knows</summary>
 
 Yes where its device file reads its lid's switch (`SW_LID`).
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: its device file reads no lid switch (`SW_LID`)
+- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: its device file reads no lid switch (`SW_LID`)
 
 </details>
 

@@ -3866,7 +3866,7 @@ check-lidrun:
 build-native/lidrun-check: tools/lidrun-check.c src/lidrun.c src/lidrun.h src/lid.c src/lid.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) -Isrc \
-	      -o $@ tools/lidrun-check.c src/lid.c
+	      -DLID_MARK='"build-native/lid-mark"' -o $@ tools/lidrun-check.c src/lid.c
 
 # Long tasks and Auto Off (src/taskhold.h): what a loop says holds the clock,
 # lets go by itself, and the real clock does not fire during a task and comes

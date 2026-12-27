@@ -1158,7 +1158,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Temperature.** Add the profile's `thermal_zones`, by its device tree's names. Check: `make check-devices`.
 - **Slow Down At.** Add the profile's `throttle`, by its device tree's cooling maps (an RK3326's is `DEV_THROTTLE_PX30`, a TrimUI A133P's `DEV_THROTTLE_A133P`). Check: `make check-devices`, `make check-throttle-trees`.
 - **Zyper's bubble after a restart opens Report a Bug.** Add nothing: it comes with the launcher. Check: `make check-restart-key`.
-- **Closing the lid.** Add its lid's switch, where it has a lid, once the shared hook is there (Known gaps).
+- **Closing the lid.** Add its lid's switch where it has a lid (`plat_lid_event`, `plat_lid_suspend`), and `lid` and `lid_off_s` in its profile. Check: `make check-lid check-lidrun`.
 - **A card without its closed files says what to do.** Add the picture at its panel's size (`design/tools/genclosed.py`). Check: `make check-closedpic`, `make check-brick-closed`.
 - **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.

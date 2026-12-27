@@ -616,8 +616,8 @@
    "group": "Power and lights",
    "name": "Closing the lid",
    "rule": "Yes where its device file reads its lid's switch (`SW_LID`)",
-   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "none","why": "it has no lid"},{"on": ["rg35xxsp"],"state": "unbuilt","why": "ZyperOS does not notice yet that its lid is closed"}],
-   "how": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "its device file reads no lid switch (`SW_LID`)"}]
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "none","why": "it has no lid"},{"on": ["rg35xxsp"],"state": "untried","why": "its sleep and its wake have not been tried on one yet"}],
+   "how": [{"on": ["pixel2","brick","smartpro","r36s","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "its device file reads no lid switch (`SW_LID`)"}]
   },
   {
    "id": "a-card-without-its-closed-files-says-what-to-do",

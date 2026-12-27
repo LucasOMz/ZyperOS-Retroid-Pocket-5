@@ -153,7 +153,7 @@ time (it runs only where the card has already failed to boot).
 | Screen Colors, Night Mode | built, not seen on a unit: the LCD timing controller's gamma table. No Saturation | kernel patch 0164; the profile's `screen_colors` |
 | Rumble | built: the joypad's motor on PWM channel 2, in MENU > Sound > Rumble and in games; not felt on a unit yet | the profile's `rumble`, `src/device/rg35xxsp_coreopts.c` |
 | The second card (TF2), for games | built: cardslot in the image, two slots in the profile; not tried on a unit | `board/rg35xxsp/rootfs-overlay/etc/default/cardslot`, `src/device/rg35xxsp_profile.c` |
-| The lid and its sleep | written, off, not tried on a unit | "The lid and sleep"; `src/lid.c`, `src/lidrun.c`, kernel patch 0054 |
+| The lid and its sleep | written, on, not tried on a unit | "The lid and sleep"; `src/lid.c`, `src/lidrun.c`, kernel patch 0054 |
 | Bluetooth | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 
@@ -180,14 +180,14 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Volume | two keys of their own, PE1 (down) and PE2 (up), not a rocker axis | 2024.dts; `src/device/rg35xxsp_input.h` | unmeasured |
 | Power key | the AXP717's `axp20x-pek`, which sends `KEY_POWER` | `dts/README`; `src/device/rg35xxsp.c` | no power-key event read under ZyperOS |
 | Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
-| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | read and logged; not tried on a unit |
+| Lid | `gpio-keys-lid`, PE7, `SW_LID`, `wakeup-source` | the unit's tree; inherited from `sun50i-h700-anbernic-rg35xx-sp.dts` | read, and it puts the handheld to sleep; not tried on a unit |
 | RTC | the SoC's RTC, inherited from `sun50i-h616.dtsi`; no board node of its own | `dts/README` (the file adds only what the chain does not) | unmeasured |
 | PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
 | USB-C | follows its ID pin in the kernel (phy-sun4i-usb, `usb0_id_det-gpios` PI4; no USB role switch, no otg manager). usbrole owns the gadget's link and tells a computer from a charger | the 7.2 kernel's PHY and MUSB source; the built tree; `rg35xxsp_usb.h` | usbrole's probe waits 3 s; unmeasured on a computer |
 | Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
 | Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
-| Suspend | s2idle only, and off until a unit has proved it ("The lid and sleep") | the boot firmware offers no deeper one | unmeasured |
+| Suspend | s2idle only, not tried on a unit ("The lid and sleep") | the boot firmware offers no deeper one | unmeasured |
 
 ### The HDMI port
 
@@ -252,10 +252,10 @@ presses them under ZyperOS (below, "For a tester with an RG35XX SP").
 
 ## The lid and sleep
 
-**Not tried on a unit, and off**: the profile's `lid` is `DEV_LID_WATCHED`, so
-the launcher reads the switch and logs it, and nothing sleeps. A test card
-turns the sleep on with `export ZYPEROS_LID=sleep` in its `device.sh`. The
-profile changes to `DEV_LID_SLEEPS` when a unit has passed the steps below.
+**On, and not tried on a unit yet**: the profile's `lid` is `DEV_LID_SLEEPS`, so
+that the owners of one can test it. A file named `lid-off.txt` at the top of the
+card turns the sleep off from the next start (`sd/rg35xxsp/device.sh`): the
+switch is then only read and logged.
 
 What a shut lid does then (src/lid.h, src/lidrun.c):
 
@@ -272,11 +272,17 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   handheld is not awake in a bag for it. The log says so, and again as the lid
   opens. It is saved the moment it does pause, and asked once more before a low
   battery turns the handheld off.
-- **A switch that fails shut** is found out by the keys: ten or more of the
-  ones the lid covers, over a minute, no more than ten seconds apart. The
-  screen comes on, the log says that the switch is wrong, and it is not
-  listened to until it reads open. Asleep, only POWER is seen, so it starts
-  with POWER: the light it puts on lasts while keys are pressed.
+- **A switch that fails shut** leaves no dark handheld. POWER lights the
+  screen, and three presses of the keys the lid covers in that light
+  (`LID_LIT_KEYS`) say that somebody has it open. The log says that the switch
+  is wrong, and the lid is left alone until the next start. Ten presses over a
+  minute with no light do the same. One that reads shut from the start on is
+  not listened to before it has read open once. Both are kept in
+  `/tmp/zyperos_lid`, over a launcher that starts again.
+- **With the picture on a TV the lid does nothing.** Shut, the handheld plays on
+  there. A TV that goes with the lid shut starts the launcher again on the
+  panel, dark, and it waits 15 seconds (`LID_START_MS`) before it sleeps, so a
+  signal that dropped and is back is seen.
 - **Opening it lights the screen**, opens the lock the lid put on, and the game
   goes on. A lock the player put on stays.
 - **POWER with the lid shut only lights the screen**, for ten seconds. Held as
@@ -288,9 +294,8 @@ What a shut lid does then (src/lid.h, src/lidrun.c):
   where it was.
 - **Only with the game proven saved.** Its save and its state must both be
   answered for. If not, it is asked once more, and if that fails too the
-  handheld stays asleep, for `LID_OFF_UNSAVED_S` (`src/lid.h`) at most. That is
-  a core that keeps no state, a full card, and a game that hangs. There are no
-  ports on the SP yet; one that keeps no state is to stay asleep the same way.
+  handheld stays asleep and no time turns it off. That is a core that keeps no
+  state, a full card, and a game that hangs.
 - **Below 5% battery** (`LID_LOW_PCT`) it turns off whatever else.
 - **On the charger it sleeps on.** A power-off with a charger in is a restart
   into the charging screen, which draws more than the sleep, and the AXP717
@@ -337,7 +342,7 @@ say that this board sleeps, wakes, or gets its panel, sound and Wi-Fi back.
 
 ### Proving it on a unit
 
-First with the lid only watched, as shipped. In the log (File Transfer >
+First with `lid-off.txt` on the card, so that the lid is only watched. In the log (File Transfer >
 **Download logs**, or `.userdata/rg35xxsp/logs/`):
 
     lid: watched only: shut, nothing sleeps
@@ -347,7 +352,7 @@ First with the lid only watched, as shipped. In the log (File Transfer >
 1. Close and open the lid five times, slowly: `lid: closed` and `lid: opened`,
    once each time. One that never says `opened` must not be made to sleep.
 
-Then with `ZYPEROS_LID=sleep`, and nothing on the card that is not kept
+Then without that file, and nothing on the card that is not kept
 elsewhere:
 
 2. On the shelf, close the lid for ten seconds and open it. The screen comes
@@ -468,8 +473,8 @@ compatible loads a different panel firmware blob and gives a garbled screen
    taken from `board/px2/patches/linux` by reference now that #624 is on main -
    and 17 GPIO keys are described in the tree. The table and codes above are
    what it delivers; they are not measured until a tester presses each key.
-2. **The lid and its sleep.** Written and off: "The lid and sleep" has the
-   fourteen steps a unit goes through before the profile turns it on.
+2. **The lid and its sleep.** Written and on: "The lid and sleep" has the
+   fourteen steps a unit goes through.
 3. **The unmeasured hardware.** The GPU steps (whether Panfrost renders and
    what it costs), the volume window and the twelve brightness rungs (their
    top, their floor, the default of 0), and the AXP717's `usb_type` are all
@@ -538,7 +543,7 @@ what the kernel sends for it.
   percentage and voltage it reported at the end, and whether the AXP717's
   `usb_type` said what was plugged in.
 - Close the lid and say what happens: nothing, a suspend, or a wakeup on
-  opening. (Nothing is the expected answer: the lid is only logged until its sleep is proved.)
+  opening. (It sleeps and wakes on opening is the expected answer.)
 - Time three cold starts with a stopwatch, press to first ZyperOS frame, and
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.

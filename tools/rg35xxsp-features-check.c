@@ -161,6 +161,12 @@ int main(int argc, char **argv)
 	has_file(root, "plastron/buildroot/board/rg35xxsp/dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts",
 	         "debounce-interval = <300>",
 	         "sp-features: the lid's bounce is debounced in the tree, not in the launcher");
+	/* The way out for a tester, and a TV that plays on over a shut lid */
+	has_file(root, "sd/rg35xxsp/device.sh",
+	         "if [ -e \"$SDCARD/lid-off.txt\" ]; then export ZYPEROS_LID=watch; fi",
+	         "sp-features: lid-off.txt on the card turns the lid's sleep off");
+	has_file(root, "src/device/rg35xxsp.c", "if (out_tv && lid_closed) return LID_NO_LID;",
+	         "sp-features: with the picture on a TV, a shut lid sleeps nothing");
 	/* The lid's sleep: the kernel's own, the chip's watchdog stopped for it
 	 * (it turned a sleep over 16 s into a restart), and the clock that wakes
 	 * it to look at the battery */

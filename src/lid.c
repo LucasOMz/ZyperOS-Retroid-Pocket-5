@@ -15,14 +15,13 @@
 
 lid_act lid_frame(lid_state *s, const lid_now *n)
 {
+	if (s->wrong) return LID_ACT_NONE;
 	if (n->lid != LID_CLOSED) {
 		/* A switch that went away shuts nothing either */
-		s->wrong = false;
 		if (!s->shut) return LID_ACT_NONE;
 		memset(s, 0, sizeof *s);
 		return LID_ACT_OPEN;
 	}
-	if (s->wrong) return LID_ACT_NONE;
 	if (!s->shut) {
 		memset(s, 0, sizeof *s);
 		s->shut = true;
@@ -35,7 +34,9 @@ lid_act lid_frame(lid_state *s, const lid_now *n)
 		}
 		s->keys++;
 		s->key_at = n->now;
-		if (s->keys >= LID_WRONG_KEYS && n->now - s->keys_from >= LID_WRONG_MS) {
+		if (s->lit) s->lit_keys++;
+		if ((s->keys >= LID_WRONG_KEYS && n->now - s->keys_from >= LID_WRONG_MS) ||
+		    s->lit_keys >= LID_LIT_KEYS) {
 			memset(s, 0, sizeof *s);
 			s->wrong = true;
 			return LID_ACT_WRONG;
@@ -50,6 +51,7 @@ lid_act lid_frame(lid_state *s, const lid_now *n)
 	if (s->lit) {
 		if (n->now - s->lit_at < LID_LIT_MS) return LID_ACT_NONE;
 		s->lit = false;
+		s->lit_keys = 0;
 		return LID_ACT_DARK;
 	}
 	if (n->stay) return LID_ACT_NONE;
