@@ -5,6 +5,7 @@
 #include "macfiles.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +24,16 @@ bool pi_runtime(const char *name)
 
 bool pi_reserved(const char *name)
 {
-	return name && !strncasecmp(name, "PortMaster", 10);
+	const char *want = "PortMaster";
+
+	if (!name) return false;
+	for (; *want; want++) {
+		/* The long s, whose capital is S: a card can take it for one */
+		if (*want == 's' && !strncmp(name, "\xc5\xbf", 2)) { name += 2; continue; }
+		if (strncasecmp(name, want, 1)) return false;
+		name++;
+	}
+	return true;
 }
 
 static char *slurp(const char *path, size_t max, size_t *len)
@@ -288,14 +298,22 @@ int pi_folders(const char *dir, const pi_port *all, int n, const char *script,
 
 bool pi_folder_free(const char *dir, const char *folder, const char *script)
 {
-	char real[PI_NAME], (*theirs)[PI_NAME];
+	char real[PI_NAME], path[PI_NAME * 3], (*theirs)[PI_NAME];
+	const pi_port *own;
 	struct dirent *e;
+	struct stat st;
 	pi_port *all;
 	DIR *d;
 	int n, i, k, nt;
-	bool ok = true, ours = false;
+	bool ok;
 
-	if (!pi_real_folder(dir, folder, real, sizeof real)) return true;
+	/* Not in the listing: free where the card has nothing by that name. A
+	 * card folds more letters than strcasecmp does, so what it finds and the
+	 * listing does not is somebody's folder under another spelling */
+	if (!pi_real_folder(dir, folder, real, sizeof real)) {
+		if (snprintf(path, sizeof path, "%s/%s", dir, folder) >= (int)sizeof path) return false;
+		return card2io_lstat(path, &st) != 0 && errno == ENOENT;
+	}
 	all = malloc(PI_MAX * sizeof *all);
 	theirs = malloc(PI_ITEMS * sizeof *theirs);
 	d = card2io_opendir(dir);
@@ -305,18 +323,21 @@ bool pi_folder_free(const char *dir, const char *folder, const char *script)
 		return false;
 	}
 	n = pi_scan(dir, all, PI_MAX);
-	for (i = 0; i < n && !ours; i++) {
-		bool has = false;
-
-		for (k = 0; k < all[i].nfolders; k++) if (!strcasecmp(all[i].folders[k], real)) has = true;
-		for (k = 0; has && k < all[i].nscripts; k++) if (!strcasecmp(all[i].scripts[k], script)) ours = true;
+	ok = n < PI_MAX;
+	/* The folder's own port.json settles it */
+	if ((own = pi_of_folder(all, n, real))) {
+		ok = false;
+		for (k = 0; k < own->nscripts; k++) if (!strcasecmp(own->scripts[k], script)) ok = true;
 	}
-	while (!ours && ok && (e = readdir(d))) {
+	/* One that names as many items as are read may name more */
+	for (i = 0; !own && ok && i < n; i++) if (all[i].nfolders >= PI_ITEMS || all[i].nscripts >= PI_ITEMS) ok = false;
+	while (!own && ok && (e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 
 		if (card_hidden_name(e->d_name) || len < 4 || strcasecmp(e->d_name + len - 3, ".sh") ||
-		    !strcasecmp(e->d_name, script)) continue;
+		    pi_reserved(e->d_name) || !strcasecmp(e->d_name, script)) continue;
 		nt = pi_folders(dir, all, n, e->d_name, theirs, PI_ITEMS);
+		if (!nt) ok = false;
 		for (k = 0; k < nt; k++) if (!strcasecmp(theirs[k], real)) ok = false;
 	}
 	closedir(d);

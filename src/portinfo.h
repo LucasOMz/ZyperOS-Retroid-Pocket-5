@@ -62,9 +62,12 @@ bool pi_runtime(const char *name);
 bool pi_reserved(const char *name);
 
 /* Whether the port that starts by `script` may have files in `folder` of
- * `dir`: the folder is not there, or no other port there runs from it, or its
- * port.json names the script. Reads the ports of `dir` where the folder is
- * there; false when it could not. */
+ * `dir`: the folder is not there, or the port.json in it names the script,
+ * or it has none and no other script there runs from it (what a send that
+ * was cut left). Never on another folder's port.json, which can claim any
+ * folder, and false for all that cannot be told: a folder the card finds by
+ * a name the listing has otherwise, a script whose folder nothing names,
+ * more ports than are read. */
 bool pi_folder_free(const char *dir, const char *folder, const char *script);
 
 /* The port.json of `folder`, or NULL */
