@@ -154,6 +154,10 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * is Not Now */
 	[CQ_REPORT_METERED] = { "report-metered", S_REPORT_SEND_LOGS, S_REPORT_METERED_ASK, NONE,
 	                        S_REPORT_NOT_NOW, S_REPORT_SEND, CQ_START_RIGHT },
+	/* The same before a run of MENU > Downloads and a game's Get What's
+	 * Missing: once a run, and Not Now leaves the page as it was */
+	[CQ_DL_METERED] = { "dl-metered", S_DOWNLOADS_HEADING, S_DOWNLOADS_METERED_ASK, NONE,
+	                    S_REPORT_NOT_NOW, S_RADL_KEY_DOWNLOAD, CQ_START_RIGHT },
 	/* Report a Bug with Wi-Fi off on a handheld that has it (the Report a
 	 * Bug lab's second round, 2026-12-19): turned on, the saved network
 	 * joined, the logs go with the report; Not Now saves them on the card.

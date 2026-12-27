@@ -1006,6 +1006,19 @@ it = Prendi ciò che manca
 vi = Tải phần còn thiếu
 ko = 없는 항목 받기
 
+[downloads.metered_ask]
+note = The question under downloads.heading before a run of MENU > Downloads, or a game's Get What's Missing: the handheld is online through a phone, whose mobile data the pictures and videos would use. As report.metered_ask. Its answers are report.not_now and radl.key_download. Wrapped to the panel.
+en = Download over your phone's mobile data?
+zh-Hans = 要用手机的移动数据下载吗？
+es = ¿Descargar con los datos móviles de tu celular?
+pt-BR = Baixar pelos dados móveis do celular?
+fr = Télécharger avec les données mobiles de votre téléphone\u00a0?
+de = Über die mobilen Daten deines Handys herunterladen?
+ja = スマホのモバイルデータ通信でダウンロードしますか？
+it = Scaricare con i dati mobili del telefono?
+vi = Tải về bằng dữ liệu di động của điện thoại?
+ko = 휴대폰의 모바일 데이터로 다운로드할까요?
+
 [downloads.getting]
 note = A game's panel's value while its file is on the way. A value, begun with a capital.
 en = Getting…

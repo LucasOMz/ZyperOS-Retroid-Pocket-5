@@ -43,6 +43,8 @@ typedef enum {
 	CQ_STORE_MEDIA_FOLDER,   /* an album, a book, a folder of videos */
 	CQ_STORE_MEDIA_FILE,     /* a song, a book, a video */
 	CQ_STORE_ORPHAN_PORT,    /* a port folder whose script is not on the card */
+	CQ_STORE_FREE,           /* Storage's Free Games */
+	CQ_STORE_FREE_SYNC,      /* ...while Sync is on: their saves stay */
 	CQ_GAME_DELETE,          /* Delete Game */
 	CQ_PORT_DELETE,          /* Delete Game on a PortMaster port */
 	CQ_PORT_DELETE_STATES,   /* and on one with save states */
@@ -93,6 +95,7 @@ typedef enum {
 	CQ_TEST_DONE_OFF,        /* ...with no internet: the report without logs */
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
+	CQ_SHARE_LEAVE,          /* B on the home in Share Games' pick mode, with games picked */
 	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
 	CQ_PORT_QUIT_UNSAVED,    /* Quit over a port that cannot be saved now (src/port_saves.h) */
 	CQ_PORT_OFF_UNSAVED,     /* ...POWER */
@@ -101,6 +104,13 @@ typedef enum {
 	CQ_WHY_RETROARCH, CQ_WHY_MEMORY, CQ_WHY_PORTMASTER, CQ_WHY_FILES,
 	CQ_WHY_LIBRARY, CQ_WHY_OLD_SYSTEM, CQ_WHY_OLD_PORT, CQ_WHY_BAD_LIBRARY,
 	CQ_WHY_BAD_RUNTIME, CQ_WHY_PROGRAM, CQ_WHY_CRASH,
+	CQ_DL_METERED,           /* Downloads and Get What's Missing, online through a phone's tethering */
+	CQ_APP_REMOVE,           /* Remove App (DESIGN.md 11.105) */
+	CQ_APP_REMOVE_FOLDER,    /* ...on an app with a card folder: the player's files in it stay */
+	CQ_APP_INSTALL,          /* Install App: an app that asks for something, before it is installed */
+	CQ_APP_UPDATE,           /* Update App: an update that asks for more than the version on the card */
+	CQ_APP_STOPPED,          /* Stopped App: A on an app the catalog stopped, a safe version in the store */
+	CQ_APP_STOPPED_NONE,     /* ...and no safe version yet */
 	CQ_COUNT
 } cq_id;
 
@@ -115,8 +125,8 @@ enum {
 	 * offer's Keep Asking, saved for good; PICO-8's Later, the cart going on
 	 * with the menu closed). Otherwise B gives the left answer, Cancel. */
 	CQ_B_NONE = 1u << 1,
-	/* The question's first conversion is a count (%d), its plural form
-	 * picked by it (TN) */
+	/* cq_text's first argument is a count, which picks the question's plural
+	 * form (TN): its first conversion (%d), or a number the words do not say */
 	CQ_COUNTED = 1u << 2,
 	/* The cursor starts on the right answer: a question whose right answer
 	 * is the one nearly everybody gives and loses nothing, where the left
