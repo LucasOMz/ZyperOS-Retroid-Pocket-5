@@ -176,10 +176,10 @@ static bool power_has(void) { return plat_pwron_count() > 1; }
 static const news NEWS[] = {
 	/* mp4 */
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
-	/* allgames */
-	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
+	/* allgames */
+	{ "allgames", S_HOME_ALL_GAMES, NULL, allgames_say, allgames_art, NULL, homesys_screen, 0 },
 	/* network */
 	{ "network", S_MESH_ROW, NULL, network_say, network_art, mesh_row_here, mesh_row_open, 0 },
 	/* help */
