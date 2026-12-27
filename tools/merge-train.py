@@ -221,7 +221,7 @@ AFTER = [(("python3", "tools/building-doc.py", "--write"), ("docs/building.md",)
 # Linux half proves it (reads_script), check-mergetrain holds its names
 RECHECKED = {
     "portal/": ("check-design", "check-design-files", "check-writer-names", "check-db-close",
-                "check-scratch"),
+                "check-scratch", "check-log-room"),
     "tools/board-report.py": ("check-writer-names", "check-db-close", "check-scratch"),
     ".github/workflows/pr-board.yml": ("check-writer-names",),
 }
