@@ -93,6 +93,11 @@ void diatom_env_suppress(uint32_t mask)
 	g_suppress = mask;
 }
 
+/* No pad at all for the core, every port's and the sticks */
+static bool g_deaf;
+
+void diatom_env_deaf(bool on) { g_deaf = on; }
+
 void diatom_env_link_hold(diatom_link_hold_fn fn) { g_link_hold = fn; }
 
 void diatom_env_poll_hook(diatom_poll_hook fn)
@@ -1471,6 +1476,7 @@ static int16_t cb_input_state(unsigned port, unsigned device,
 	}
 	/* A core that asks before it polls, this frame: see cb_input_poll */
 	if (!g_polled) cb_input_poll();
+	if (g_deaf) return 0;
 
 	/* Same Buttons: player 2's joypad and sticks are player 1's, the very
 	 * answer port 0 gets below (the map, turbo, the chords' hidden buttons

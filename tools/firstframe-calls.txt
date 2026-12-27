@@ -215,6 +215,7 @@ plat_resident_on_alone a hook set: one pointer
 plat_resident_on_battery_empty
 plat_resident_on_disk
 plat_resident_on_hotkey
+plat_resident_on_alone a hook set: one pointer
 plat_resident_on_idle a hook set: one pointer
 plat_resident_on_loading
 plat_resident_on_progress

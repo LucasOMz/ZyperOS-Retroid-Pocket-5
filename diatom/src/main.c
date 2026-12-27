@@ -1275,6 +1275,7 @@ static unsigned language_from_code(const char *code)
 	if (!strcmp(code, "ja")) return RETRO_LANGUAGE_JAPANESE;
 	if (!strcmp(code, "vi")) return RETRO_LANGUAGE_VIETNAMESE;
 	if (!strcmp(code, "ko")) return RETRO_LANGUAGE_KOREAN;
+	if (!strcmp(code, "ru")) return RETRO_LANGUAGE_RUSSIAN;
 	if (!strcmp(code, "pt-BR") || !strcmp(code, "pt-br") || !strcmp(code, "pt"))
 		return RETRO_LANGUAGE_PORTUGUESE_BRAZIL;
 	if (!strcmp(code, "zh-Hans") || !strcmp(code, "zh-hans") ||
@@ -1434,14 +1435,26 @@ static bool g_pause_requested;
  * of two analog sticks is played with no button down at all, and the d-pad
  * only sees the left one where it is the d-pad.
  *
- * IDLE and nothing else. There is no ACTIVE, because nothing would consume
- * one: the launcher acts on IDLE at once rather than warning first, since
- * powering off costs about two seconds and lands the player back in the same
- * game with the menu up. A window to cancel is only worth having when the
- * thing being canceled is expensive. */
+ * IDLE at the end of it, and before that, where SETIDLE has a `warn`, ALONE
+ * with the time left: a cutscene has no press in it for minutes, and somebody
+ * is watching (zyperos.com/board/341). The launcher puts a line over the game, and any
+ * press answers it (ALONE ms=0). That press is the line's and never the
+ * game's, which hears nothing from ALONE until every button is let go
+ * (diatom_env_deaf): it would be a jump or a skipped scene otherwise. */
 static unsigned g_idle_after_ms;      /* 0: not asked for */
+static unsigned g_idle_warn_ms;       /* ALONE this long before, 0 for never */
 static uint64_t g_idle_since_us;
 static bool     g_idle_said;
+static bool     g_idle_line;          /* ALONE said and nobody back yet */
+static bool     g_idle_deaf;          /* the line's, until its press is let go */
+
+/* Somebody is there again, or the count is another: the line goes */
+static void idle_line_down(void)
+{
+	if (!g_idle_line) return;
+	g_idle_line = false;
+	diatom_proto_send("ALONE\tms=0");
+}
 
 /* Start the count again from now.
  *
@@ -1458,23 +1471,36 @@ static void idle_restart(void)
 {
 	g_idle_since_us = diatom_port_now_us();
 	g_idle_said = false;
+	idle_line_down();
+	g_idle_deaf = false;
+	diatom_env_deaf(false);
 }
 
-static void idle_note_input(bool any)
+/* A turn's: `any` somebody there, `down` a button still held. True while the
+ * buttons are the line's and no business of the game or of Diatom's keys. */
+static bool idle_note_input(bool any, bool down)
 {
-	if (!g_idle_after_ms) return;
+	const uint64_t now = diatom_port_now_us();
+	uint64_t alone_ms;
 
 	if (any) {
-		g_idle_since_us = diatom_port_now_us();
+		g_idle_since_us = now;
 		g_idle_said = false;
-		return;
+		idle_line_down();
 	}
-	if (!g_idle_said && g_idle_since_us &&
-	    diatom_port_now_us() - g_idle_since_us >
-	        (uint64_t)g_idle_after_ms * 1000ull) {
+	alone_ms = g_idle_since_us ? (now - g_idle_since_us) / 1000 : 0;
+	if (g_idle_after_ms && !g_idle_line && !g_idle_said && g_idle_warn_ms &&
+	    g_idle_warn_ms < g_idle_after_ms && alone_ms >= g_idle_after_ms - g_idle_warn_ms) {
+		g_idle_line = g_idle_deaf = true;
+		diatom_proto_send("ALONE\tms=%u", g_idle_warn_ms);
+	}
+	if (g_idle_after_ms && !g_idle_said && g_idle_since_us && now - g_idle_since_us > (uint64_t)g_idle_after_ms * 1000ull) {
 		g_idle_said = true;
 		diatom_proto_send("IDLE");
 	}
+	if (g_idle_deaf && !g_idle_line && !any && !down) g_idle_deaf = false;
+	diatom_env_deaf(g_idle_deaf);
+	return g_idle_deaf;
 }
 
 /* The speed. The step the player chose with SELECT+R2 (faster) and SELECT+L2
@@ -1957,6 +1983,8 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	/* A rumble the game had going would run under the launcher's menu for as
 	 * long as the menu is up: the core is not running to stop it. */
 	diatom_rumble_hold(true);
+	/* Whoever paused it is there: Auto Off's line goes */
+	idle_line_down();
 
 	/* Symmetrical with RUNNING: the launcher may draw from here. A pause a
 	 * hotkey asked for says what for (Reset Game asks first, Quit stops):
@@ -3169,8 +3197,10 @@ static bool game_msg(const diatom_msg *m)
 	 * starts again as the pause ends (idle_restart). */
 	case DIATOM_MSG_SETIDLE:
 		g_idle_after_ms = (unsigned)(m->count > 0 ? m->count : 0);
+		g_idle_warn_ms = (unsigned)(m->index > 0 ? m->index : 0);
 		g_idle_since_us = diatom_port_now_us();
 		g_idle_said = false;
+		idle_line_down();
 		return true;
 	case DIATOM_MSG_SETOPT:
 		diatom_proto_send(diatom_options_set(m->key, m->value)
@@ -3616,6 +3646,7 @@ static int run_session_inner(const diatom_session *sn)
 	double   frame_us, next_us;
 	uint64_t t_start, paused_us = 0;   /* menu time, excluded from the rate */
 	uint32_t buttons = 0, prev_buttons = 0, held_at_entry = 0;
+	unsigned levels_was = diatom_levels_presses();
 	uint32_t sel_took = 0;      /* shoulders SELECT's chords took this turn */
 	uint32_t stick_hold = 0;    /* Stick While Held buttons held as one (not a chord's) */
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
@@ -3810,9 +3841,11 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_save_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
 	if (!diatom_core_start(g_core, sn->rom)) {
 		load_refused();
-		/* A damaged zip, in the word the launcher puts on the screen */
+		/* A damaged zip or pack, in the word the launcher puts on the screen */
 		if (g_core->zip_damaged)
 			diatom_proto_send("ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged");
+		else if (diatom_pack_damaged(sn->rom))
+			diatom_proto_send("ERROR\tcode=rom_unreadable\tmsg=the pack is damaged\twhy=damaged");
 		/* Say the firmware was found, so a launcher that reports this does not
 		 * send someone hunting for a BIOS they already have. */
 		else if (sn->firmware && *sn->firmware)
@@ -3996,7 +4029,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * sat on the shelf longer than Auto Off had the device switch off seven
 	 * frames into the next game - measured on the device 2026-09-28, and seen
 	 * by a reviewer before that. Off until SETIDLE turns it back on. */
-	g_idle_after_ms = 0;
+	g_idle_after_ms = g_idle_warn_ms = 0;
 	idle_restart();
 
 	/* The display handover, and the reason the protocol separates ERROR from
@@ -4564,16 +4597,25 @@ static int run_session_inner(const diatom_session *sn)
 		 * the game's buttons are still as libretro polls them. Not Stick
 		 * While Held's: a hold over in a moment holds nothing. */
 		buttons = diatom_env_input_state();
-		{
-			uint32_t own = DIATOM_BIT(DIATOM_BTN_MENU) | diatom_input_stick_keys(NULL);
-
-			if (g_dual) own |= scr_own_keys(false);
-			buttons |= diatom_env_pressed() & own;
-		}
 		/* Player 2's presses keep the game awake too: in a game played in
 		 * turns, player 1 touches nothing for all of player 2's */
-		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0 ||
-		                diatom_env_sticks_pushed());
+		{
+			const bool down = buttons != 0 || diatom_env_p2_pad() != 0;
+			uint32_t own = DIATOM_BIT(DIATOM_BTN_MENU) | diatom_input_stick_keys(NULL);
+			const uint32_t pressed = diatom_env_pressed();
+			const unsigned levels = diatom_levels_presses();
+
+			if (g_dual) own |= scr_own_keys(false);
+			buttons |= pressed & own;
+			/* A tap between two turns and a volume key are somebody too.
+			 * What answers Auto Off's line is taken here whole: no key of
+			 * Diatom's below sees it, nor as it is let go. */
+			if (idle_note_input(down || pressed || levels != levels_was || diatom_env_sticks_pushed(), down)) {
+				buttons = 0;
+				sel_reset(diatom_env_input_state());
+			}
+			levels_was = levels;
+		}
 
 		/* Latched at whichever entry point began these frames - game start or
 		 * menu resume - and narrowed here: a button the player has genuinely
