@@ -614,18 +614,18 @@ static bool demo_moves(app *a, unsigned now)
 	return due || saver_show_moving(&g_sv.show);
 }
 
-/* The picture, at the panel's own pixels; what was the target is it again */
+/* The picture, on a canvas of its own as large as the screen's and at no scale,
+ * as every plate and word here is drawn; what was the target is it again */
 static void demo_draw(app *a, unsigned now)
 {
 	SDL_Renderer *r = a->r;
-	const float k = ds_focus_k();
 	SDL_Texture *was;
 	SDL_Rect view;
 	float sx, sy;
 
 	if (!g_demo.t) {
 		g_demo.t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET,
-		                             (int)lroundf((float)ZYPEROS_SCREEN_W * k), (int)lroundf((float)ZYPEROS_SCREEN_H * k));
+		                             ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
 		if (!g_demo.t) return;
 		SDL_SetTextureScaleMode(g_demo.t, SDL_ScaleModeLinear);
 	}
@@ -633,10 +633,6 @@ static void demo_draw(app *a, unsigned now)
 	SDL_RenderGetViewport(r, &view);
 	SDL_RenderGetScale(r, &sx, &sy);
 	if (SDL_SetRenderTarget(r, g_demo.t) != 0) return;
-	SDL_RenderSetScale(r, k, k);
-	/* All of it: the viewport is in the scale's units, and the one the switch
-	 * set, in the scale of before, would end at `k` of the picture */
-	SDL_RenderSetViewport(r, NULL);
 	if (g_demo.of == SAVER_SHOWS_CLOCK) clock_saver_draw(a, now);
 	else if (g_demo.of == SAVER_SHOWS_ALBUM) album_saver_frame(anim_now());
 	else saver_frame(a, g_demo.alpha, false);

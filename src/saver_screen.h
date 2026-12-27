@@ -22,7 +22,7 @@ void saver_fresh(void);
 /* ---- one of them shown in the tutorial (DESIGN.md 11.10) -----------------
  *
  * What each of Screensaver Shows' choices plays, on this card, drawn into a
- * picture of the whole screen at the panel's own pixels, for the tutorial to
+ * picture as large as the screen's canvas, at no scale, for the tutorial to
  * put on nine tenths of it: the same pool, the same slideshow and the same
  * drawing as the screensaver, so what is shown is what comes on. Only the
  * keys' box is left out, whose START plays a game: the tutorial's own keys
