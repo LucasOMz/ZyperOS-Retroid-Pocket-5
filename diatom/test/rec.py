@@ -168,6 +168,14 @@ def png(path):
         at += 12 + n
     return zlib.decompress(idat)
 
+def turns(on, off):
+    """The least and the most turns of the game in a recording that a hold from
+    frame `on` starts and the press at `off` ends. It begins with the hold's
+    two buttons down, at which of its frames is the clock's to say (a hold is
+    600 ms, however many frames a busy computer gets into it), and ends at the
+    press, not a hold later"""
+    return off - (on + HELD), off + 3 - on
+
 def whole(r, i=0, dropped=False):
     """A recording as it came: its sound with nothing missing, its frames in
     their order and evenly on the clock"""
@@ -207,11 +215,7 @@ if r:
     check("the file is named as a screenshot is, .mp4",
           len(r.names) == 1 and re.fullmatch(r"Game \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4", r.names[0]), r.names)
     g = whole(r)
-    # It begins with the hold's two buttons down, at which of its frames is the
-    # clock's to say (a hold is 600 ms, however many frames a busy computer
-    # gets into it), and ends at the press, not a hold later. That none between
-    # is lost is whole()'s
-    least, most = 203 - (T0 + 3 + HELD), 203 + 3 - (T0 + 3)
+    least, most = turns(T0 + 3, 203)          # that none between is lost is whole()'s
     check("from the hold to the press", least <= len(g["frames"]) <= most, (least, len(g["frames"]), most))
     check("the core's own frames, 256x224 RGB565, each another", all(f[1:4] == [256, 224, 0] and f[5] == 256 * 224 * 2 for f in g["frames"])
           and len({f[4] for f in g["frames"]}) >= 32, (g["frames"][:2], len({f[4] for f in g["frames"]})))
@@ -340,7 +344,8 @@ r = run("frames drawn every third turn", f"40:{M};43:{ML};{43+HELD}:;200:{M};203
         env={"STUBCORE_DUPE": "3"}, until=said("REC\t"))
 if r:
     g = whole(r, dropped=True)
-    check("only new pictures are handed over", 48 <= len(g["frames"]) <= 60, len(g["frames"]))
+    least, most = turns(43, 203)
+    check("only new pictures are handed over", least // 3 <= len(g["frames"]) <= most // 3 + 1, (least // 3, len(g["frames"]), most // 3 + 1))
 
 r = run("a size that changes", f"250:{M};253:{ML};{253+HELD}:;350:{M};353:{ML};{353+HELD}:;", 353 + HELD + 10, until=said("REC\t"))
 if r:
@@ -353,7 +358,8 @@ r = run("a slow encoder", f"40:{M};43:{ML};{43+HELD}:;400:{M};403:{ML};{403+HELD
 if r:
     g = whole(r, dropped=True)
     if RATE_ROWS: check("the game runs at its rate", r.fps > FPS * 0.97, r.fps)
-    check("frames are dropped, and said", r.saved and r.saved[2] > 200 and len(g["frames"]) + r.saved[2] in range(340, 380), r.saved)
+    least, most = turns(43, 403)
+    check("frames are dropped, and said", r.saved and r.saved[2] > 200 and least <= len(g["frames"]) + r.saved[2] <= most, (least, r.saved, most))
     check("no sound is", r.saved and r.saved[3] == 0, r.saved)
 
 # A hold is 600 ms by the clock, and frames that catch up are short: held for
@@ -391,7 +397,8 @@ if r:
     check("it ends when the encoder says so, and is saved", len(r.recs) == 1 and "ended by its file at 4 GB" in r.log, r.log[-300:])
     check("and the launcher hears why", len(lines(r, "REC\tend=size\tpath=")) == 1, r.got)
 
-r = run("its name another file's", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="when", until=said("REC\t"))
+# Its line comes with the game's end: nothing ends the recording before it
+r = run("its name another file's", f"40:{M};43:{ML};{43+HELD}:;", 200, fake="when")
 if r:
     check("the launcher hears the name it has", len(r.recs) == 1 and [l.endswith(" 2001-02-03 04.05.06.mp4") for l in lines(r, "REC\t")] == [True],
           lines(r, "REC\t"))
