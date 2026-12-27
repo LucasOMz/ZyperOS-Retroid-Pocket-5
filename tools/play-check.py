@@ -131,6 +131,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -349,24 +350,33 @@ class Tab:
                                                             {'name': 'prefers-reduced-motion', 'value': 'reduce'}])
 
     def js(self, expr):
-        r = self.dt.call('Runtime.evaluate', expression=expr, returnByValue=True, awaitPromise=True)
-        if 'exceptionDetails' in r:
-            raise RuntimeError(f'{expr[:60]}...: {r["exceptionDetails"]}')
-        return r.get('result', {}).get('value')
+        return self.dt.js(expr)
 
     def until(self, expr, seconds=30):
-        """expr again until it holds, at most `seconds`: it returns as soon
-        as it holds, so the ceiling is only how long a loaded machine may
-        take (2026-11-24: 3 s to 15 s waits were guesses under make check's
-        parallel run)"""
-        return wait_for(lambda: self.js(expr), seconds, 0.1)
+        return self.dt.until(expr, seconds)
 
     def open(self, url, before=None):
         """The page at url, `before` run ahead of every script of it"""
         if before:
             self.dt.call('Page.addScriptToEvaluateOnNewDocument', source=before)
-        self.dt.call('Page.navigate', url=url)
-        return self.until("document.readyState === 'complete' && typeof window.p2 === 'object'")
+        went = self.dt.call('Page.navigate', url=url)
+        up = self.until("document.readyState === 'complete' && typeof window.p2 === 'object'")
+        if not up:
+            self.not_up(url, went)
+        return up
+
+    def not_up(self, url, went):
+        """What a page that never came up can tell: whether the browser could
+        go there at all, how far the page is, each file it asked for with its
+        answer, and the last words of p2d and of Chrome"""
+        print(f'  {url} did not come up. The browser went there: {went.get("errorText") or "yes"}')
+        print('  the page: ' + json.dumps(self.js("""({ url: location.href, ready: document.readyState,
+            p2: typeof window.p2, says: document.body ? document.body.innerText.slice(0, 200) : null,
+            files: performance.getEntriesByType('resource').map((e) =>
+                [e.name.split('/').pop(), e.responseStatus, Math.round(e.startTime), Math.round(e.duration)]) })""")))
+        for f in sorted(self.browser.profile.parent.glob('*p2d.log')) + [self.browser.err]:
+            print(f'  {f.name}: {f.read_text(errors="replace")[-500:]!r}')
+        sys.stdout.flush()
 
     def state(self):
         return self.js("(document.getElementById('state') || {}).textContent || ''")
@@ -422,12 +432,12 @@ def matches(fixture, frame, size, px):
     return False, f'{bad} of {W * H} pixels differ from fixture frame {(frame - 1) % FRAMES}'
 
 
-PARTS = ('#dpad', '#b', '#a', '#select', '#start', '.state', '#keys', '.switch')
+PARTS = ('#dpad', '#b', '#a', '#select', '#start', '.state', '#keysbtn', '.switch')
 
 
 def apart(tab):
     """The pad's parts on the screen and clear of each other: the d-pad, B,
-    A, SELECT and START, the status, the keys and Picture off, and the
+    A, SELECT and START, the status, the keys' button and Picture off, and the
     picture where it shows; [] or what is wrong"""
     return tab.js("""(() => {
         const parts = [...%s, '#screen'].map((s) => [s, document.querySelector(s).getBoundingClientRect()])
@@ -777,13 +787,13 @@ def keys_press(tab, rig, fixture, say):
                 k = keys[0]
                 down = tab.js(area % k)
                 tab.touch('touchMove', {0: (at[0] + 16, at[1] - 14)})
-                time.sleep(0.15)
+                # The page moves it at its next frame, however late that is
+                tab.until(f'(press.{k}.ox !== 0 || press.{k}.oy !== 0) && {area % k} !== {json.dumps(down)}')
                 out.append((rig.pad == want and tab.js(f'[press.{k}.ox, press.{k}.oy]') != [0, 0] and tab.js(area % k) != down,
                             f'{name}: dragged, the key moved with the finger: {tab.js(f"[press.{k}.ox, press.{k}.oy]")} cells, {rig.pad:#06x}'))
                 out.append((all(abs(v) <= 2 for v in tab.js(f'[press.{k}.ox, press.{k}.oy]')), f'{name}: two cells at the most'))
                 tab.touch('touchMove', {0: at})
-                time.sleep(0.15)
-                out.append((tab.js(area % k) == down, f'{name}: back on its middle, the key is where it was'))
+                out.append((tab.until(f'{area % k} === {json.dumps(down)}'), f'{name}: back on its middle, the key is where it was'))
             tab.touch('touchEnd', {})
             wait_for(lambda: rig.pad == 0, PAD_WAIT)
             out.append((tab.until(' && '.join(f"press.{k}.step === 0 && {area % k} === {rest[k]}" for k in keys), 5),
@@ -941,7 +951,7 @@ LAYOUT = """(() => {
         return { top: b.top, bottom: b.bottom, w: b.width, h: b.height, shown: e.getClientRects().length > 0 }; };
     const g = getComputedStyle(document.getElementById('game'));
     const art = document.getElementById('art'), ab = art.getBoundingClientRect();
-    return { pic: r('#screen'), view: r('#view'), bar: r('.bar'), keys: r('#keys'), dpr: devicePixelRatio,
+    return { pic: r('#screen'), view: r('#view'), bar: r('.bar'), keys: { shown: (L.caps || []).length > 0, caps: (L.caps || []).map((k) => k.cap) }, dpr: devicePixelRatio,
              art: [art.width, art.height, ab.width * devicePixelRatio, ab.height * devicePixelRatio],
              inner: innerHeight - parseFloat(g.paddingTop) - parseFloat(g.paddingBottom) }; })()"""
 
@@ -1016,8 +1026,75 @@ def sized(tab, name, got, keys, px):
           f"{name}: an NES pixel is {px} device pixels each way, whole: {each:.2f} "
           f"({pic['w']:.1f}x{pic['h']:.1f} at {got['dpr']}x)")
     check(got['keys']['shown'] == keys, f"{name}: the keys {'shown' if keys else 'not shown'}")
+    if keys:
+        check(sorted(got['keys']['caps']) == ['down', 'enter', 'left', 'right', 'shift', 'up', 'x', 'z'],
+              f"{name}: every key has its cap: {got['keys']['caps']}")
     bad = apart(tab)
     check(not bad, f'{name}: the picture and the pad clear of each other{": " + str(bad) if bad else ""}')
+
+
+CAP = """((id) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const k = (L.caps || []).find((q) => q.id === id);
+    if (!k) return done('none');
+    const art = document.getElementById('art'), g = document.getElementById('game').getBoundingClientRect(), a = art.getBoundingClientRect(), r = art.width / a.width;
+    const p = art.getContext('2d').getImageData((k.cx - k.w * .36 + g.left - a.left) * r, (k.cy + g.top - a.top) * r, 1, 1).data;
+    done(p[3] < 200 ? 'dim' : p[0] === 190 && p[1] === 242 ? 'lit' : 'on'); }))))"""
+
+
+def keys_guide(browser, rig, say):
+    """A computer's keys beside the buttons: each lights with its button,
+    whoever holds it; dim, with a word of how they come back, while another
+    window has the keyboard; their button in the bar takes them away and
+    brings them back, and the page keeps that; a tablet has them from the
+    first key pressed"""
+    cap = lambda button: t.js(f'{CAP}({json.dumps(button)})')
+    caps = 'L.caps ? L.caps.length : 0'
+    button = "document.getElementById('keysbtn')"
+    t = browser.tab(1280, 800, 1, phone=False)
+    try:
+        t.open(rig.origin + '/play/')
+        t.until("document.getElementById('screen').style.width !== ''")
+        # A third link, told the game is full: as a player's, with no more said
+        check(t.until("state === 'full'"), 'a third link is told the game is full')
+        t.js("if (ws) ws.onclose = ws.onmessage = null; clearTimeout(retry); reach = true; show('playing', 2); keysLamp()")
+        check(t.js(caps) == 8 and t.js(f"{button}.getClientRects().length > 0 && {button}.getAttribute('aria-pressed') === 'true'"),
+              f'a computer has the keys by the buttons and their button in the bar: {t.js(caps)}')
+        for key, which in (('x', 'a'), ('z', 'b'), ('Shift', 'select'), ('Enter', 'start'), ('ArrowUp', 'up'), ('ArrowLeft', 'left')):
+            t.js(f"document.dispatchEvent(new KeyboardEvent('keydown', {{ key: '{key}', code: 'k{key}', bubbles: true, cancelable: true }}))")
+            now = [cap(which), t.js(f'(mask & P2PAD.BIT.{which}) !== 0'), sum(cap(b) == 'lit' for b in ('a', 'b', 'select', 'start', 'up', 'left'))]
+            t.js(f"document.dispatchEvent(new KeyboardEvent('keyup', {{ key: '{key}', code: 'k{key}', bubbles: true, cancelable: true }}))")
+            check(now == ['lit', True, 1] and cap(which) == 'on', f'{key} lights its cap alone, with {which}: {now}, then {cap(which)}')
+        words = t.js("document.getElementById('keys').textContent")
+        check(all(w in words for w in (say['play.key.arrows'], 'X A', 'Z B', say['play.key.enter'])), f'a screen reader is told them: {words!r}')
+        # The keyboard in another window: the browser's own word for it
+        t.js("reach = null; Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false }); window.dispatchEvent(new Event('blur'))")
+        lamp = "document.getElementById('keyslamp')"
+        check(cap('a') == 'dim' and t.js(f'!{lamp}.hidden && {lamp}.textContent.trim()') == say['play.keys.off'],
+              f"another window has the keyboard: dim, and how they come back: {t.js(lamp + '.textContent')!r}")
+        t.js("Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => true }); window.dispatchEvent(new Event('focus'))")
+        check(cap('a') == 'on' and t.js(f'{lamp}.hidden'), 'back here: they play again, and nothing is said')
+        pic = "JSON.stringify([L.pic, L.a, L.b])"
+        was = t.js(pic)
+        t.js(f'{button}.click()')
+        check(t.js(caps) == 0 and t.js(f"{button}.getAttribute('aria-pressed')") == 'false' and t.js(pic) == was,
+              'their button takes them away, and the picture, B and A stay where they are')
+        t.open(rig.origin + '/play/?again')
+        t.until("document.getElementById('screen').style.width !== ''")
+        check(t.js(caps) == 0, 'the page opened again keeps that')
+        t.js(f'{button}.click()')
+        check(t.js(caps) == 8, 'and the button brings them back')
+    finally:
+        t.close()
+    t = browser.tab(1024, 768, 2)
+    try:
+        t.open(rig.origin + '/play/')
+        t.until("document.getElementById('screen').style.width !== ''")
+        t.js("Object.defineProperty(MOUSE, 'matches', { get: () => false }); keyboardHere()")
+        check(t.js(caps) == 0 and not t.js(f'{button}.getClientRects().length'), 'a tablet has no keys and no button for them')
+        t.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', bubbles: true, cancelable: true }))")
+        check(t.js(caps) == 8 and t.js(f'{button}.getClientRects().length > 0'), f'the first key pressed on it brings them: {t.js(caps)}')
+    finally:
+        t.close()
 
 
 def picture_off(tab, rig, fixture, say):
@@ -1420,11 +1497,27 @@ def ended_message(tab, rig, fixture, say, browser, origin):
         full.close()
 
 
+def pin_in(address):
+    """Is the PIN in what a page can change of its address: the path, the
+    query, the hash? Not the host: the port is any free one, and one of them
+    is 40715, with the PIN's digits in it"""
+    u = urlsplit(address)
+    return any(PIN in part for part in (u.path, u.query, u.fragment))
+
+
+def pin_in_finds():
+    """The planted addresses of pin_in"""
+    for address, there in ((f'http://127.0.0.1:{PIN}5/play/', False), (f'http://127.0.0.1:1{PIN}/play/', False),
+                           (f'http://127.0.0.1:8080/play/#{PIN}', True), (f'http://127.0.0.1:{PIN}5/play/#{PIN}', True),
+                           (f'http://127.0.0.1:8080/play/?pin={PIN}', True), (f'http://127.0.0.1:8080/play/{PIN}', True)):
+        check(pin_in(address) == there, f'a PIN is {"" if there else "not "}seen in {address}')
+
+
 def no_pin_asked(tab, rig, fixture, say):
     """The page came up from /play/#PIN on a p2d with no --pin"""
     check(tab.until(f"document.getElementById('state').textContent === {json.dumps(player(say, 2))}"),
           f'a link with a PIN plays on a p2d that asks for none: {tab.state()!r}')
-    check(tab.js('location.hash') == '' and PIN not in tab.js('location.href'),
+    check(tab.js('location.hash') == '' and not pin_in(tab.js('location.href')),
           f"the PIN is out of the address bar: {tab.js('location.href')!r}")
     check(tab.js('window.__pins') == [], f"and never went on the socket: {tab.js('window.__pins')!r}")
     check(tab.js("document.getElementById('gate').hidden"), 'no gate')
@@ -1474,7 +1567,7 @@ def pin_from_the_link(browser, rig, say):
         check(tab.open(f'{rig.origin}/play/#{PIN}', before=RECORD), 'the page came up')
         plays(tab, say, "the code's link plays at once")
         check(tab.js('window.__pins') == [PIN], f"the PIN went on the socket once: {tab.js('window.__pins')!r}")
-        check(tab.js('location.hash') == '' and PIN not in tab.js('location.href'),
+        check(tab.js('location.hash') == '' and not pin_in(tab.js('location.href')),
               f"and is out of the address bar: {tab.js('location.href')!r}")
         check(kept(tab) == PIN, f'and kept for the tab: {kept(tab)!r}')
         # A reload: the address has no PIN now, the tab's has
@@ -1622,6 +1715,7 @@ def main():
         if not p.is_file():
             print(f'play: FAIL: {p.relative_to(ROOT)} is missing (make {p.relative_to(ROOT)})')
             return 1
+    pin_in_finds()
     say = words(LANG)
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-play-check-'))
     rig = browser = None
@@ -1646,13 +1740,19 @@ def main():
             run('draws_the_frames', draws_the_frames, tab, rig, fixture, say)
             run('no_pin_asked', no_pin_asked, tab, rig, fixture, say)
             run('keyboard_to_pad', keyboard_to_pad, tab, rig, fixture, say)
+            # The keys were pressed on a phone, which has them from there: a
+            # phone again, for what is held to be one
+            tab.js('typed1 = false; keyboardHere()')
             run('touch_to_pad', touch_to_pad, tab, rig, fixture, say)
             run('touch_areas', touch_areas, tab, rig, fixture, say)
             run('dpad_leans', dpad_leans, tab, rig, fixture, say)
             run('keys_press', keys_press, tab, rig, fixture, say)
             run('haptics', haptics, tab, rig, fixture, say)
             run('status_and_buttons', status_and_buttons, tab, rig, fixture, say)
+            tab.js('typed1 = false; keyboardHere()')
             run('picture_size', picture_size, tab, rig, fixture, say)
+            run('keys_guide', keys_guide, browser, rig, say)
+            tab.dt.call('Page.bringToFront')
             run('picture_off', picture_off, tab, rig, fixture, say)
             run('left_and_back', left_and_back, tab, rig, fixture, say)
             run('theme_from_handheld', theme_from_handheld, browser, rig.origin, tmp / 'web', say)

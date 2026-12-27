@@ -39,10 +39,20 @@ LDFLAGS += $(LZMA_LIBS)
 # Objects live under build/$(PORT)/ so host and cross builds cannot collide:
 # a leftover x86 main.o in a device link fails late and confusingly.
 BUILD := build/$(PORT)
+# REPLAY=1: a test build that writes a start's pad down and gives it again
+# (src/replay.c). Its own folder, so its objects are never linked into the
+# build that ships; nothing but this switch defines DIATOM_REPLAY.
+ifeq ($(REPLAY),1)
+BUILD := build/$(PORT)-replay
+CFLAGS += -DDIATOM_REPLAY
+endif
 SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c port/$(PORT).c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
+ifeq ($(REPLAY),1)
+SRC += src/replay.c
+endif
 OBJ    = $(SRC:%.c=$(BUILD)/%.o)
 BIN   := $(BUILD)/diatom
 CONFORM := $(BUILD)/diatom-conform
@@ -138,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -395,6 +405,18 @@ $(PACE_TEST): test/pace_test.c src/pace.c src/pace.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Isrc -o $@ test/pace_test.c src/pace.c -lm
+
+# The log's line of what Diatom holds after a game (src/memline.h)
+MEMLINE_TEST := $(BUILD)/memline-test
+
+check: check-memline
+check-memline: $(MEMLINE_TEST)
+	@./$(MEMLINE_TEST)
+.PHONY: check-memline
+
+$(MEMLINE_TEST): test/memline_test.c src/memline.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -Isrc -o $@ test/memline_test.c
 
 # What a volume or brightness step in a game is felt and heard as (ZyperOS's
 # DESIGN.md 11.6, port/boost.h): src/levels.c and src/audio.c with the port
@@ -709,6 +731,17 @@ check-mic:
 	@python3 test/mic.py
 .PHONY: check-mic
 
+# The pad of a test start written down and given again (src/replay.c,
+# test/replay.py): REPLAY=1 is a test build of its own, in its own folder.
+# Two replays of one recorded start give the core the same pad in every
+# frame and the same sums of pictures and sound; the build that ships has
+# none of it. Built here where the desktop build is; skipped unbuilt.
+check-replay:
+	$(FRESH_IF_BUILT)
+	@if [ -e $(BIN) ]; then $(MAKE) --no-print-directory REPLAY=1 all stub; fi
+	@python3 test/replay.py
+.PHONY: check-replay
+
 # Auto Off in a game played with the sticks alone (test/idlesticks.py): a
 # stick off its dead middle, the left or the right, whatever the core does
 # with it, is somebody there, and IDLE comes only once they rest. Skipped
@@ -823,11 +856,25 @@ SAVEGAMES_TEST := $(BUILD)/savegames-test
 check: check-savegames
 check-savegames: $(SAVEGAMES_TEST)
 	@./$(SAVEGAMES_TEST)
-$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
 	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
 .PHONY: check-savegames
+
+# A battery save written back (src/save.c, by itself, on a card that can fill
+# up or stop at any step): the core's save RAM and no byte more, except where the
+# file was longer, whose end stays as it was; and a save a full card refused
+# written once there is room. Part of check, as every check above.
+SAVETAIL_TEST := $(BUILD)/savetail-test
+check: check-savetail
+check-savetail: $(SAVETAIL_TEST)
+	@./$(SAVETAIL_TEST)
+$(SAVETAIL_TEST): test/savetail_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
+	      -o $@ test/savetail_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+.PHONY: check-savetail
 
 # The frame for the launcher's card of a game with no art: written once, a
 # minute into play, never over one already there, and not before the minute
