@@ -142,11 +142,18 @@ bool sync_row_here(void)
 	return syncd_engine();
 }
 
-/* No radio and no other network: the row stays and says it needs Wi-Fi,
- * on or off, and A says how (sync_row_open; my pick: Needs Wi-Fi) */
-bool sync_row_live(void)
+/* A radio to find a network with, or a network already */
+static bool net_here(void)
 {
 	return g_radio || g_network;
+}
+
+/* No radio and no other network: the row stays and says it needs Wi-Fi, on
+ * or off (my pick: Needs Wi-Fi). On, A opens the page all the same, as Sync
+ * is turned off there; off, the cursor passes over the row */
+bool sync_row_live(void)
+{
+	return net_here() || syncd_on();
 }
 
 /* Sync's words, tagged where they name a device that is away */
@@ -157,7 +164,7 @@ static const char *value_words(void)
 
 const char *sync_row_value(void)
 {
-	if (!sync_row_live()) return T(S_MENU_NEEDS_WIFI);
+	if (!net_here()) return T(S_MENU_NEEDS_WIFI);
 	return value_words();
 }
 
@@ -996,8 +1003,8 @@ void sync_row_open(app *a)
 {
 	static sync_page pg;
 
-	/* No radio and no other network: what it needs, and that any network
-	 * will do (my pick: Needs Wi-Fi) */
+	/* Off, with no radio and no other network: what it needs, and that any
+	 * network will do (my pick: Needs Wi-Fi) */
 	if (!sync_row_live()) {
 		uisound_play(DS_SOUND_DENY);
 		result_message(a, T(S_SYNC_ROW), T(S_SYNC_NEEDS_NET_WHY));
