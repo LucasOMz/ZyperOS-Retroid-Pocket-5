@@ -25,9 +25,11 @@ import importlib.machinery
 import importlib.util
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -173,6 +175,14 @@ def run(desk, tmp, card):
                 ok = (waited(played(5, SONGS[4]), 'the fourth song ends: the fifth plays by itself') and
                       waited(front(0, SONGS[4]), 'the cursor on the first row, the song that plays now'))
             check(ok, 'the cursor on the song playing stays on the first row when the song ends')
+
+            # The queue goes round (Repeat All): the list is five rows again, and
+            # the cursor does not go down with the song that has just played
+            if ok:
+                daemon.end()
+                ok = (waited(played(6, SONGS[0]), 'the last song ends: the first plays again, on Repeat All') and
+                      waited(front(0, SONGS[0]), 'the cursor on the first row still, the song that plays'))
+            check(ok, 'the cursor on the song playing stays on the first row when the queue goes round')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:
@@ -204,6 +214,9 @@ def main():
                 f.truncate(4200000)
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
                        stdout=subprocess.DEVNULL)
+        # Repeat All, which --set cannot write: it takes no setting a new card has not
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as dev, dev:
+            dev.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', ('mp4.mode', 'repeat all'))
         run(desk, tmp, card)
     finally:
         if not fails:

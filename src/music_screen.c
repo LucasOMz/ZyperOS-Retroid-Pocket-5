@@ -1751,20 +1751,30 @@ static char g_q_name[160], g_q_end[200];
  * its song, and it is not left on the song that came up under it, which A
  * would play and X would open. The first row is the song playing, whichever
  * song that is, so a cursor there stays there; so does one whose song has
- * played. `ctx` is the page's own: the place in the queue of the first row
- * when the rows were last counted, -1 before the first count. */
+ * played. Another queue in this one's place (Shuffle All in the menu, an
+ * album played from a song's Details) moves nothing: the cursor keeps its
+ * row, as in any list read again. `ctx` is the page's own: the first row when
+ * the rows were last counted. */
+typedef struct {
+	int  at;                   /* its place in the queue, -1 before the first count */
+	char song[LIB_PATH];       /* and its song, which says whether the queue is the same one */
+} queue_first;
+
 static int queue_count(mpage *p)
 {
 	const mu_now *mn = mp4c_now();
 	const int n = loaded() && mn->count > mn->index ? mn->count - mn->index : 0;
-	int *first = p->ctx;
+	queue_first *first = p->ctx;
+	const char *song = first->at >= 0 ? mp4c_track(first->at) : NULL;
 
-	if (n && *first >= 0 && mn->index != *first && p->cursor > 0) {
-		const int to = *first + p->cursor - mn->index;
+	if (n && mn->index != first->at && p->cursor > 0 && song && !strcmp(song, first->song)) {
+		const int to = first->at + p->cursor - mn->index;
 
 		p->cursor = to > 0 ? to : 0;
 	}
-	*first = n ? mn->index : -1;
+	song = n ? mp4c_track(mn->index) : NULL;
+	first->at = song ? mn->index : -1;
+	snprintf(first->song, sizeof first->song, "%s", song ? song : "");
 	return n;
 }
 
@@ -1838,7 +1848,7 @@ static bool queue_x(app *a, mpage *p, mp4_exit *how)
 
 mp4_exit music_up_next(app *a)
 {
-	int first = -1;
+	queue_first first = { .at = -1 };
 	mpage p = {
 		.count = queue_count, .name_of = queue_name_of, .end_of = queue_end_of, .lead = queue_lead,
 		.mark_of = queue_mark_of, .layout = layout_wide, .hints = queue_hints, .accept = queue_accept,
