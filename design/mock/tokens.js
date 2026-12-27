@@ -134,6 +134,8 @@ window.ZYPER_TOKENS = {
     "radius-bar": 4
   },
   "layout": {
+    "secret-dot": 16,
+    "secret-gap": 8,
     "page-zyper-x": 123,
     "page-zyper-y": 168,
     "page-zyper-h": 124,
@@ -322,6 +324,10 @@ window.ZYPER_TOKENS = {
     },
     "hold-bar": {
       "ms": 1500,
+      "curve": "-"
+    },
+    "secret-peek": {
+      "ms": 1000,
       "curve": "-"
     },
     "hold-short": {

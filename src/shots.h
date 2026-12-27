@@ -200,6 +200,7 @@ extern int shot_failed;
 extern const char *shot_portload;
 extern int shot_poweroff;
 extern const char *shot_kb_text;
+extern kb_shot_secret shot_kb_secret;
 extern const char *shot_kb_title;
 extern int shot_kb_ss_user;      /* --kb-ss-user: the ScreenScraper sign-in's title */
 extern int shot_kb_link;         /* --kb-link: the Link Cable's code, asked */

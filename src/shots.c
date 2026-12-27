@@ -712,6 +712,9 @@ const char *shot_kb_title = "Wi-Fi password";
 /* --kb-ss-user: the title is the ScreenScraper sign-in's, in the shot's
  * language, so check-i18n-shots measures it in every one */
 int shot_kb_ss_user;
+/* --kb-secret dots|typed|shown: the field is a password's, all dots, its last
+ * letter just typed, or shown by SELECT */
+kb_shot_secret shot_kb_secret;
 /* --kb-link: the Link Cable's, the code a host shows, asked of the joiner */
 int shot_kb_link;
 /* --kb-rename-shown [empty]: Rename's keyboard on a game whose file keeps
@@ -735,6 +738,7 @@ static const char *kb_title_shown(void)
 {
 	static char link[128];
 
+	kb_secret_shot_next(shot_kb_secret);
 	if (shot_kb_link) {
 		snprintf(link, sizeof link, T(S_LINK_CODE_ASK), "Pixel\xc2\xa0" "2 0C11");
 		return link;

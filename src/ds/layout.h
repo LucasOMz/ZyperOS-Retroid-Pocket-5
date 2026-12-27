@@ -8,6 +8,8 @@
 #ifndef ZYPEROS_DS_LAYOUT_H
 #define ZYPEROS_DS_LAYOUT_H
 
+#define DS_SECRET_DOT           16
+#define DS_SECRET_GAP           8
 #define DS_PAGE_ZYPER_X         123
 #define DS_PAGE_ZYPER_Y         168
 #define DS_PAGE_ZYPER_H         124

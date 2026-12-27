@@ -275,6 +275,9 @@ SHAPE = [
 # part lives"); one that types a number of its own says why beside it.
 
 LAYOUT = [
+    # a secret field's text on the keyboard (src/kbsecret.h): 10 and 5 whole pixels on the Pixel 2
+    ("secret-dot",      16,  "a password's hidden letter: a dot this wide"),
+    ("secret-gap",      8,   "...and from one to the next"),
     # the page frame (src/ds/page.h)
     ("page-zyper-x",    123, "Zyper's middle beside a page's heading"),
     ("page-zyper-y",    168, "his middle's height"),
@@ -486,6 +489,7 @@ MOTION = [
     ("launch",      190,  "in",    "a card zooming into its game"),
     ("fade-out",    200,  "fade",  "the bar, a notice going away"),
     ("hold-bar",    1500, "-",     "the bar after the last press"),
+    ("secret-peek", 1000, "-",     "the letter just typed in a secret field, before it is a dot too (DESIGN.md 11.5)"),
     ("hold-short",  1600, "-",     "a one-line message"),
     ("hold-long",   2200, "-",     "a two-line message"),
     ("hold-line",   600,  "-",     "each further line of a message after its second, on top of hold-long"),

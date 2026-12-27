@@ -188,6 +188,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_LAUNCH 190
 #define DS_MS_FADE_OUT 200
 #define DS_MS_HOLD_BAR 1500
+#define DS_MS_SECRET_PEEK 1000
 #define DS_MS_HOLD_SHORT 1600
 #define DS_MS_HOLD_LONG 2200
 #define DS_MS_HOLD_LINE 600

@@ -534,6 +534,8 @@ its own says why beside it.
 
 | Token | Units | For |
 |---|---|---|
+| **secret-dot** | 16 | a password's hidden letter: a dot this wide |
+| **secret-gap** | 8 | ...and from one to the next |
 | **page-zyper-x** | 123 | Zyper's middle beside a page's heading |
 | **page-zyper-y** | 168 | his middle's height |
 | **page-zyper-h** | 124 | his height there |
@@ -791,6 +793,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **launch** | 190 | in | a card zooming into its game |
 | **fade-out** | 200 | fade | the bar, a notice going away |
 | **hold-bar** | 1500 | - | the bar after the last press |
+| **secret-peek** | 1000 | - | the letter just typed in a secret field, before it is a dot too (DESIGN.md 11.5) |
 | **hold-short** | 1600 | - | a one-line message |
 | **hold-long** | 2200 | - | a two-line message |
 | **hold-line** | 600 | - | each further line of a message after its second, on top of hold-long |
@@ -1949,6 +1952,21 @@ and plays **back**, as B goes back everywhere else. The search is left empty,
 not back at the words that were deleted. A hold that clears the field stops
 there: closing is a press of its own. A name's or a password's keyboard keeps
 MENU as its one way out. *(2026-12-25)*
+
+**A password's field.** *(2026-12-26; it was in clear, as a password typed on
+a d-pad goes wrong easily.)* A field for a password, a key or a token
+(`secret` in src/keyboard.h) hides what is typed as a phone does: each
+character is a dot (**secret-dot**, **secret-gap** to the next, in **text**),
+but the one just typed, which shows for **secret-peek** or until the next.
+Shift and the way to the next key leave it; a delete or the cursor hides it,
+and neither shows another. An old text is dots alone, its last character
+too. **SELECT** shows it all, and hides it again: the line under the keys
+has **SELECT Show**, or **Hide**, between the other two (where the three are
+wider than the keys, they run into the panel's padding), and Tab does the
+same on a keyboard plugged in. It acts as SELECT is let go alone, so a
+screenshot's buttons open nothing. Every field opens hidden. X stays Shift
+here, as on every keyboard. User names, addresses, searches and names stay
+in clear, and so does the Link Cable's code, which the other handheld shows.
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
@@ -9566,7 +9584,7 @@ as fake08's is, read out of the panel where the Display mode in force draws
 it (src/p8draw.h), to `Screenshots/PICO-8/<the cart> 2026-11-20 14.05.31.png`
 (`PICO-8` for Splore), and the same pop-up as over a game, "Screenshot saved"
 and the folder with the shot small beside them: the launcher renders the slab
-as it hands over with an empty square (`NOTICE_SLOT`), and portkeys lays the
+as it hands over with an empty square (the notice's `slot`), and portkeys lays the
 shot in it on the cursor window. **Reset Game** asks first, as over a game
 (below). **Quit** ends PICO-8 as the menu's Quit. **Next Shader** steps the
 Shader row and shows it at once (PICO-8's shader library reads its file), with
@@ -10410,7 +10428,7 @@ is dropped. A DS game's is the two screens as laid out. The launcher says
 where (RUN `shots=`, with every game, so a key set in the game works at
 once); Diatom adds the time. **The pop-up** *(my pick: the picture, small)*
 carries the shot itself beside "Screenshot saved", the folder under it,
-kept in its shape at the two lines' height (`NOTICE_PICTURE`), for
+kept in its shape at the two lines' height (the notice's `picture`), for
 **hold-short**, as every pop-up over a game. The shots are on the home's
 Screenshots group (11.68), the first one making it as the game ends.
 
@@ -13152,8 +13170,8 @@ framebuffer has no master to borrow), as they draw neither the bar nor
 
 **Made where.** The launcher renders it in both themes as it hands over to
 the port, beside the heat notice (`launch_port`; `src/portmenu.h`'s
-`PORT_BATT_LIGHT` and `PORT_BATT_DARK`; `NOTICE_MARK_BATTERY`), and portkeys
-scales it to the panel and shows it in the theme the bar would be in at
+`PORT_BATT_LIGHT` and `PORT_BATT_DARK`; `TOASTART_BATTERY_LOW`), at the
+panel's size, and portkeys shows it in the theme the bar would be in at
 that minute (`batt_save_note`, `batt_save_up`). Host shot: `--popup
 battsave`.
 

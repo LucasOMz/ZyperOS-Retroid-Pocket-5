@@ -8973,6 +8973,11 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--kb-ss-user")) shot_kb_ss_user = 1;
 		else if (!strcmp(argv[i], "--kb-link")) shot_kb_link = 1;
+		else if (!strcmp(argv[i], "--kb-secret") && i + 1 < argc) {
+			i++;
+			shot_kb_secret = !strcmp(argv[i], "typed") ? KB_SHOT_TYPED
+			               : !strcmp(argv[i], "shown") ? KB_SHOT_SHOWN : KB_SHOT_DOTS;
+		}
 		else if (!strcmp(argv[i], "--kb-rename-shown")) {
 			shot_kb = 1;
 			shot_kb_rename_shown = 1;

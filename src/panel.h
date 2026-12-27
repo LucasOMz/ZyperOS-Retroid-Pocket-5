@@ -307,6 +307,9 @@ kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
 /* The same for the words of a search, every one of them: B with nothing left
  * to delete closes it (kb_search_next) */
 kb_result keyboard_search(app *a, const char *title, char *buf, int cap);
+/* The same for a password, a key or a token: dots, and SELECT to show it
+ * (src/kbsecret.h) */
+kb_result keyboard_prompt_secret(app *a, const char *title, char *buf, int cap);
 /* Its fields one after another on one keyboard: an account's user name,
  * then its password (kb_prompt_fields) */
 kb_result keyboard_prompt_fields(app *a, const kb_field *fields, int n);
