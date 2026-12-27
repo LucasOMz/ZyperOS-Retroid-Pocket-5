@@ -562,8 +562,8 @@ static bool go_plain(const pm_pair *p, int n)
  * written down as taken must not be followed by a later go. `start` is the
  * launcher's start, which counts for a listener whose store is lost. `one`
  * is pm_say_one's: the pass ends after the first go that had a listener to
- * tell. *told (NULL for nobody's question): whether any listener was asked
- * at all. */
+ * tell. *told (NULL for nobody's question): whether any listener took a
+ * go. */
 static void note_say(pm_note *m, bool start, bool one, bool *told)
 {
 	bool held[PM_LISTENERS] = { false };
@@ -602,7 +602,6 @@ static void note_say(pm_note *m, bool start, bool one, bool *told)
 
 			if (held[i] || !go_owed(go, g_l[i]->name)) continue;
 			asked = true;
-			if (told) *told = true;
 			took = go->kind == GO_GONE ? !g_l[i]->removed || g_l[i]->removed(gone, n) : g_l[i]->moved(p, n);
 			if (!took) {
 				fprintf(stderr, "paths: %s could not be written for %s and %d more\n", g_l[i]->name, p[0].from, n - 1);
@@ -611,6 +610,7 @@ static void note_say(pm_note *m, bool start, bool one, bool *told)
 			}
 			go_paid(go, g_l[i]->name);
 			changed = true;
+			if (told) *told = true;
 			if (!plain) {
 				if (!note_write(m)) { free(p); free(gone); return; }
 				changed = false;
@@ -1023,9 +1023,9 @@ int pm_say_one(void)
 	recover_how(false, true, &told);
 	roots_close();
 	left = pm_owed();
-	/* Goes are written down and this call could tell nobody of them: each
-	 * is owed to a listener that cannot write now. Calling again changes
-	 * nothing; the next start asks again. */
+	/* Goes are written down and no listener took one in this call: the go
+	 * at hand is owed to a listener that cannot write now. Calling again
+	 * changes nothing; the next start asks again. */
 	return left && !told ? -1 : left;
 }
 

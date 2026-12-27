@@ -1492,7 +1492,8 @@ static void shields_and_parts(void)
 	CHECK(pm_moved_parts(part, 1, ids, 1, hook, (void *)ids[0]) == 1 && pm_say_one() == 1 && pm_owed() == 1,
 	      "a go that one listener cannot take is not kept for it after the first call");
 	asked = g_asked;
-	CHECK(pm_say_one() == 1 && g_asked == asked + 1, "the go was not asked of the listener that is owed it once more");
+	CHECK(pm_say_one() == -1 && g_asked == asked + 1 && pm_owed() == 1,
+	      "a call in which the one listener that is owed the go could not take it did not say so: a caller would ask for ever");
 	g_lost = false;
 	{
 		/* Held in the pass that asks it; with the listener not asked at all
