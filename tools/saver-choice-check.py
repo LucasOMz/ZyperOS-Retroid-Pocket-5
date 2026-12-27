@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""check-saver-choice: MENU > Display > Screensaver Shows, Game Videos under
-the cursor (src/saver_choice.c), in the launcher itself, in desk mode
+"""check-saver-choice: MENU > Screensaver > Shows, a choice under the cursor
+shown running and large (src/saver_choice.c), in the launcher itself, in desk mode
 (src/device/desk.h) over its control socket, with a stand-in mp4d that says
 which clip it is asked for.
 
@@ -26,6 +26,9 @@ spec = importlib.util.spec_from_file_location('chords', ROOT / 'tools/tour-chord
 desk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(desk)
 ask, until = desk.ask, desk.until
+spec = importlib.util.spec_from_file_location('zyper_check', ROOT / 'tools/zyper-check.py')
+pngs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pngs)
 
 bad = 0
 
@@ -34,6 +37,26 @@ def check(ok, what):
     global bad
     print('  %s %s' % ('ok  ' if ok else 'FAIL', what))
     bad += not ok
+
+
+def look(sock, png):
+    """The screen as it is now, a grid of its pixels"""
+    ask(sock, 'shot %s' % png)
+    img = until(lambda: shot_read(png), bool, 5)
+    w, h = len(img[1][0]) // img[0], len(img[1])
+    return [pngs.px(img, x, y) for y in range(h // 40, h, h // 20) for x in range(w // 40, w, w // 20)]
+
+
+def shot_read(png):
+    try:
+        return pngs.load(str(png), 9999)
+    except Exception:      # not all of it is on the disk yet
+        return None
+
+
+def apart(a, b):
+    """The part of two looks that is not the same picture"""
+    return sum(max(abs(p - q) for p, q in zip(x, y)) > 24 for x, y in zip(a, b)) / len(a)
 
 
 class Mp4d:
@@ -94,19 +117,33 @@ def main():
         time.sleep(1.5)
         ask(sock, 'tap menu 40')
         time.sleep(0.8)
-        for _ in range(9):   # the tabs, and each one's rows
-            for _ in range(20):
-                if 'Screensaver Shows' in on():
-                    break
-                ask(sock, 'tap down 40')
-                time.sleep(0.08)
-            if 'Screensaver Shows' in on():
-                break
-            ask(sock, 'tap r1 40')
-            time.sleep(0.4)
-        check('Screensaver Shows' in on(), 'MENU has Screensaver Shows (%s)' % on())
+        def row(name, tabs):
+            """The cursor on the row `name`, through `tabs` of the menu's tabs"""
+            for _ in range(tabs):
+                for _ in range(20):
+                    if name in on():
+                        return True
+                    ask(sock, 'tap down 40')
+                    time.sleep(0.08)
+                ask(sock, 'tap r1 40')
+                time.sleep(0.4)
+            return name in on()
+
+        check(row('Screensaver', 9), 'MENU has Screensaver (%s)' % on())
         ask(sock, 'tap a 40')
         time.sleep(0.5)
+        check(row('Shows', 1), 'its page has Shows (%s)' % on())
+        ask(sock, 'tap a 40')
+        time.sleep(0.5)
+        check('Clock' in on(), "A opens its list, on Clock, the one that is on (%s)" % on())
+        # Before the line is round, and once the picture has grown
+        small = look(sock, base / 'small.png')
+        big = until(lambda: look(sock, base / 'big.png'), lambda b: apart(small, b) > 0.6, 6)
+        check(apart(small, big) > 0.6, "resting on it shows the clock over the list and most of the screen (%d%% of it another picture)"
+              % (100 * apart(small, big)))
+        ask(sock, 'tap b 40')
+        back = until(lambda: look(sock, base / 'back.png'), lambda b: apart(small, b) < 0.3, 4)
+        check(apart(small, back) < 0.3 and 'Clock' in on(), 'and B puts it back, the list still there (%d%%, %s)' % (100 * apart(small, back), on()))
         ask(sock, 'tap down 40')
         time.sleep(0.5)
         check('Game Videos' in on(), 'its list, on Game Videos (%s)' % on())

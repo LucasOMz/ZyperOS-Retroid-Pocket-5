@@ -541,12 +541,15 @@ void saver_shot(app *a)
 
 /* ---- in the tutorial (src/saver_screen.h) --------------------------------- */
 
+#define DEMO_LOOK_MS 50        /* a still picture of Album's is looked at again */
+
 static struct {
 	unsigned     can;          /* 1 << saver_shows each */
 	bool         reads;        /* the card read for Album */
 	int          of;           /* the one that runs, -1 none */
 	SDL_Texture *t;
 	bool         drawn;        /* `t` is a picture of `of` */
+	bool         fresh;        /* ...drawn in the last step */
 	float        alpha;        /* the games' clip's */
 } g_demo = { .of = -1 };
 
@@ -652,6 +655,7 @@ unsigned saver_demo_step(app *a, int want, bool up, unsigned now)
 	const bool hot = g_heat.due;
 	bool due;
 
+	g_demo.fresh = false;
 	if (g_demo.reads) demo_album(a);
 	if (hot) want = -1;
 	if (want != g_demo.of) demo_turn(a, want, now);
@@ -661,8 +665,17 @@ unsigned saver_demo_step(app *a, int want, bool up, unsigned now)
 	 * its start; the others get their first picture ready before */
 	if (g_demo.of == SAVER_SHOWS_CLOCK && !up) return g_demo.can;
 	due = demo_moves(a, now);
-	if (up && (due || !g_demo.drawn)) demo_draw(a, now);
+	if (up && (due || !g_demo.drawn)) {
+		demo_draw(a, now);
+		g_demo.fresh = true;
+	}
 	return g_demo.can;
+}
+
+unsigned saver_demo_next(unsigned now)
+{
+	if (g_demo.fresh || g_demo.of == SAVER_SHOWS_GAMES) return now;
+	return g_demo.of == SAVER_SHOWS_CLOCK ? clock_saver_next(now) : now + DEMO_LOOK_MS;
 }
 
 SDL_Texture *saver_demo_picture(void)

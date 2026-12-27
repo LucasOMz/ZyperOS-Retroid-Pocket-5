@@ -34,6 +34,9 @@ unsigned saver_demo_begin(app *a);
 /* Once a frame, before anything is drawn to the screen: `want` made ready, -1
  * for none, and drawn again with `up` when a picture is due. The bits. */
 unsigned saver_demo_step(app *a, int want, bool up, unsigned now);
+/* When the next picture is due after that step, for a screen that draws only
+ * then: `now` where the step drew one */
+unsigned saver_demo_next(unsigned now);
 /* The picture as it is now; NULL before the first */
 SDL_Texture *saver_demo_picture(void);
 void saver_demo_end(void);

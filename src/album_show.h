@@ -6,7 +6,7 @@
  * pictures of the list in sight one after another on the whole screen, each
  * fading into the next, its name and its day at the lower left. From START
  * in the viewer, from the page's menu and a picture's; and the screensaver's
- * own when MENU > Display > Screensaver Shows says Album. */
+ * own when MENU > Screensaver > Shows says Album. */
 #include "album_state.h"
 #include "texload.h"
 

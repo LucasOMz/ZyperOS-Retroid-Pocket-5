@@ -838,11 +838,11 @@ def saver_demos():
                if max(abs(a - b) for a, b in zip(mean(img, u, v, box),
                                                  mean(real, u, v, (0, 0) + size(real)))) > 24]
         ck(not off, "%s: %d of 25 parts are not the clock's: %s" % (dev, len(off), off))
-    print("and from Screensaver Shows' list in MENU, in the same place")
+    print("and from the Shows list of MENU's Screensaver page, in the same place")
     for dev in DEMO_ON:
         at = ("--device", dev, "--theme", "dark")
         img = shot("c-demo-" + dev + "-tour", "--tour", "saver", "2000", "--tour-pick", "0", "--tour-demo", "3080", *at)
-        menu = shot("c-demo-" + dev + "-menu", "--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a",
+        menu = shot("c-demo-" + dev + "-menu", "--look-page", "putdown-home", "1",
                     "--pick-at", "0", "--pick-demo", "3080", *at)
         if None in (img, menu):
             continue

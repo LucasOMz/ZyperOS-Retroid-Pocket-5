@@ -24,6 +24,15 @@ static struct {
 
 static uint32_t choice_now(void) { return g_sc.posed ? g_sc.now : plat_now_ms(); }
 
+/* The line fills, or the picture is on its way; a moment more, so its last
+ * place is drawn too */
+#define SETTLE_MS 50
+
+static bool choice_moves(int k, uint32_t now)
+{
+	return restdemo_line(&g_sc.d, k, now) > 0.0f || (int)(int32_t)(now - g_sc.d.t0) < g_sc.d.ms + SETTLE_MS;
+}
+
 static void choice_at(void *app_, int k)
 {
 	app *a = app_;
@@ -49,8 +58,11 @@ static void choice_at(void *app_, int k)
 	restdemo_tick(&g_sc.d, k, now);
 	want = restdemo_want(&g_sc.d, k, now);
 	g_sc.d.can = saver_demo_step(a, want, restdemo_at(&g_sc.d, now) > 0.0f && g_sc.d.of == want, now);
-	/* Every frame while it moves, and the one after without it */
-	if (want >= 0 || g_sc.drew) redraw_at(now);
+	/* Every frame while the line fills or the picture grows or goes back, and
+	 * the one after without it; once it is whole, at the show's own pace: the
+	 * shelf and the panel under it are drawn again each time */
+	if (want >= 0) redraw_at(choice_moves(k, now) ? now : saver_demo_next(now));
+	else if (g_sc.drew) redraw_at(now);
 	g_sc.drew = want >= 0;
 }
 

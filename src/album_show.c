@@ -566,7 +566,7 @@ bool album_saver_stand_in(app *a, const char *from)
 	}
 	st->n = n;
 	if (!n) { album_saver_end(); return false; }
-	begin(&g_sv.w, st, g_sv.it, n, 0);
+	begin(&g_sv.w, st, g_sv.it, NULL, n, 0);
 	g_sv.w.from = dir;
 	g_sv.on = true;
 	fprintf(stderr, "saver: starts, Album, %d of ZyperOS's own\n", n);

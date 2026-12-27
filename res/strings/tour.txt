@@ -811,6 +811,7 @@ ja = 決定
 it = Scegli
 vi = Chọn
 ko = 선택
+ru = Выбрать
 
 [tour.choice.listen]
 note = Under the sounds' and the menu music's choices.

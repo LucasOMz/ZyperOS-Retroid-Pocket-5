@@ -11,6 +11,7 @@
 
 /* Whether a frame is due at `now`: ten a second */
 bool clock_saver_step(unsigned now);
+unsigned clock_saver_next(unsigned now);   /* when that is: its scene's own pace */
 void clock_saver_draw(app *a, unsigned now);
 void clock_saver_end(void);
 
