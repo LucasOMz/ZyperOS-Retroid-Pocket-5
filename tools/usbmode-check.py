@@ -247,6 +247,29 @@ def computer_walk(binary, tmp, base):
         s.stop()
 
 
+def menu_walk(binary, tmp, base):
+    """A computer plugged in while MENU is open: MENU closes back to the
+    shelf and Computer Connected stays up until it is answered"""
+    s = Start(binary, tmp, base, 'menu', 'none', 'usbdrive usbdrive-hold')
+    name = 'a computer plugged in with MENU open'
+    print(f'{name}:')
+    try:
+        w = s.walk
+        check(w.up() and dw.until(lambda: shelf(w)), f'{name}: the shelf, nothing asked')
+        check(to_row(w, HEADING), f'{name}: MENU > Connections')
+        m = s.mark()
+        put(s.root / 'peer', 'computer\n')
+        check(dw.until(lambda: s.said(r'with a menu open: back to the shelf to ask', m)),
+              f'{name}: MENU closes back to the shelf')
+        # Either the question comes to rest, or it is answered by itself
+        dw.until(lambda: w.at('Computer Connected') or s.said(r'charging only', m))
+        check(w.at('Computer Connected') and not s.said(r'charging only', m),
+              f'{name}: Computer Connected is up, nothing answered ({w.state().get("screen")!r})')
+        check(w.step('b', None, then=lambda: shelf(w)), f'{name}: B, Charge Only, back to the shelf')
+    finally:
+        s.stop()
+
+
 def plain_walk(binary, tmp, base, key, name, peer, has, plug):
     """A on the row asks nothing: File Transfer opens, as before"""
     s = Start(binary, tmp, base, key, peer, has)
@@ -393,6 +416,7 @@ def main():
         base = tmp / 'base'
         desk.make_card(base, 'pixel2', False)
         computer_walk(binary, tmp, base)
+        menu_walk(binary, tmp, base)
         plain_walk(binary, tmp, base, 'nodrive', 'a computer on the cable, no usbdrive in the image',
                    'computer', 'hostapd', True)
         # The Pixel 2's row is the cable's whenever its port is not a host

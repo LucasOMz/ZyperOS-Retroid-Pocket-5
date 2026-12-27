@@ -10549,6 +10549,11 @@ int main(int argc, char *argv[])
 			}
 		}
 
+		/* A computer plugged in with a menu open closed it by this flag
+		 * (menu_run_body). Down before the question it closed for, which
+		 * reads it too (menu_leaving) and would close at once, as Charge
+		 * Only. */
+		g_menu_closing = false;
 		/* USB's questions (usb_questions), after the dark screen's turn,
 		 * so they wait for the screen to be lit rather than opening in the
 		 * dark */
