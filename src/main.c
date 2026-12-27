@@ -130,6 +130,7 @@
 #include "mp4c.h"
 #include "mp4idx.h"
 #include "music_screen.h"
+#include "mp4sleep.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -2057,6 +2058,15 @@ static void video_write(const char *track, const char *value)
 	db_set_str(db_dev(), key, value);
 }
 
+/* Files of MP4's are gone from the card (src/pathmove.h): the keepers of a
+ * video's and a book's place let go of what they remember, where the next
+ * film started wrote the deleted film's place back */
+void mp4_places_forget(void)
+{
+	g_vk = (vidplace){ 0 };
+	g_bk.al = -1;
+}
+
 static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
@@ -2119,6 +2129,9 @@ static void resume_keep(bool now, bool ran_out)
 	char v[MP4RESUME_PATH + 64];
 
 	if (ran_out) { resume_clear(); return; }
+	/* A track asked for and not opened yet, or one of a row of files that
+	 * will not open, is not what plays: the row stays the last file that did */
+	if (!mp4c_named()) return;
 	if (!mp4resume_due(&g_rs, heard, playing, track, at, now)) return;
 	if (g_rs_queue == MR_LIST && g_rs_list_new) resume_list_keep();
 	snprintf(r.track, sizeof r.track, "%s", track);
@@ -2141,6 +2154,10 @@ void book_keep(bool now)
 	if (al < 0 || !g_mp4.albums[al].book) { g_bk.al = -1; return; }
 	if (ran_out) { book_finish(al); g_bk.al = -1; return; }
 	if (mn->state != MU_PLAYING && mn->state != MU_PAUSED) return;
+	/* The place is of a file the daemon plays. The queue moves on from a
+	 * file that will not open before any answer comes, and the book's place
+	 * was written at the start of each file it passed, up to seven files on. */
+	if (!mp4c_named()) return;
 	if (now || al != g_bk.al || mn->index != g_bk.index || mn->state != g_bk.st ||
 	    fabs(mn->at - g_bk.at) >= 30) {
 		book_write(al, track, mn->at);
@@ -2411,9 +2428,21 @@ static void mp4_setup(bool shot, bool route, const char *mode)
  * ends for the program (launch_port), as the in-game menu over it closes
  * with MP4 opened, and as the follower beside it ends; with no queue, a
  * file of no tracks, which still says MP4 is kept over this program. */
+/* The clock the file's Sleep Timer is on: one every process of this start
+ * of the handheld reads alike, and the one plat_now_ms counts on, so a
+ * timer is due at the same moment whichever process has it */
+static long long hand_clock_ms(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 bool mp4_hand_save(void)
 {
 	mp4hand h;
+	long long left;
 	bool ok;
 
 	if (!mp4c_hand_out(&h)) {
@@ -2422,10 +2451,13 @@ bool mp4_hand_save(void)
 		snprintf(h.root, sizeof h.root, "%s", P_CARD);
 	}
 	h.all = g_rs_queue == MR_ALL;
+	/* The Sleep Timer with it: the music it is to pause plays on */
+	music_sleep_out(&h.sleep, &left);
+	h.sleep_due = slp_minutes((slp_kind)h.sleep) ? hand_clock_ms() + left : 0;
 	ok = mp4hand_write(plat_flag(MP4HAND_PATH), &h);
-	fprintf(stderr, "mp4: %s %d track%s, %s, at %d\n", ok ? "handed over" : "could not hand over",
+	fprintf(stderr, "mp4: %s %d track%s, %s, at %d%s\n", ok ? "handed over" : "could not hand over",
 	        h.n, h.n == 1 ? "" : "s", h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return ok;
 }
@@ -2504,10 +2536,13 @@ bool mp4_hand_take(void)
 	 * a list (mp4_play), kept by its songs again from here */
 	g_rs_queue = h.all ? MR_ALL : h.names_each && !h.book && !h.videos ? MR_LIST : MR_ALBUM;
 	g_rs_list_new = g_rs_queue == MR_LIST;
+	/* The Sleep Timer as the file's writer had it: what a timed one has
+	 * left, on this process's clock from here */
+	music_sleep_in(h.sleep, h.sleep_due - hand_clock_ms());
 	any = h.n > 0;
-	fprintf(stderr, "mp4: took over %d track%s, %s, at %d\n", h.n, h.n == 1 ? "" : "s",
+	fprintf(stderr, "mp4: took over %d track%s, %s, at %d%s\n", h.n, h.n == 1 ? "" : "s",
 	        h.state == MH_PLAYING ? "playing" : h.state == MH_PAUSED ? "paused" : "stopped",
-	        h.n ? h.pos + 1 : 0);
+	        h.n ? h.pos + 1 : 0, h.sleep ? ", the sleep timer set" : "");
 	mp4hand_free(&h);
 	return any;
 }
@@ -2587,11 +2622,7 @@ static const char *slot_name(int slot)
  * PSP game's, a PlayStation classic's), whose states would all be one. */
 static const char *persist_base(app *a, int s, const game_entry *g)
 {
-	const char *base = strrchr(g->file, '/');
-
-	if (base && (lib_shelf_hooked(a->sys.systems[s].exts) || !strcasecmp(base + 1, "EBOOT.PBP")))
-		return g->name;
-	return base ? base + 1 : g->file;
+	return lib_state_base(g->file, g->name, lib_shelf_hooked(a->sys.systems[s].exts));
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
@@ -7455,7 +7486,7 @@ static int mp4_follow_main(void)
 	port_quiet_follow(true);
 	while (!want_quit) {
 		struct timespec nap = { 0, 100 * 1000000L };
-		bool look = g_follow_cont;
+		bool look = g_follow_cont, sleeps;
 
 		/* The in-game menu's MP4 wrote the file as it closed: taken before
 		 * the daemon is read, as the menu's connection replaced this one
@@ -7480,7 +7511,18 @@ static int mp4_follow_main(void)
 				free(now);
 			}
 		}
+		sleeps = music_sleep_on();
 		mp4_poll();
+		/* The Sleep Timer came due here: the file says so from now. The
+		 * in-game menu takes the file as it is, and a timer still set in
+		 * it would pause the music a second time, after it was played on.
+		 * This process's own write is not one to take back. */
+		if (sleeps && !music_sleep_on()) {
+			mp4_hand_save();
+			if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
+			free(taken);
+			taken = hand_bytes(hand, &taken_n);
+		}
 		/* PICO-8 quiet while MP4 plays, heard again at a pause or the end */
 		port_quiet_follow(false);
 		/* And the boost's steps over PICO-8, portkeys's, on MP4 */
@@ -8068,7 +8110,11 @@ int main(int argc, char *argv[])
 		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
 		 * built in) with ",brick", a host_demand port with ",demand", and USB
 		 * Accessories (host mode) on with ",host"; the shot draws them as the
-		 * device would */
+		 * device would.
+		 * card2-read or card2-check: a second card being read or checked,
+		 * which may still bring the games; then ":FOUND/OF@MS", the games
+		 * found, how many an earlier read found (0 for not known), and how
+		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -8087,7 +8133,11 @@ int main(int argc, char *argv[])
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
-			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
+			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI)
+			          : !strncmp(w, "card2-read", 10) ? 64 : !strncmp(w, "card2-check", 11) ? 128 : 0;
+			if (g_eh_shot & (64 | 128) && strchr(w, ':'))
+				sscanf(strchr(w, ':'), ":%d/%d@%u", &g_eh_wait_shot.found, &g_eh_wait_shot.of,
+				       &g_eh_wait_shot.ms);
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
@@ -9415,6 +9465,14 @@ int main(int argc, char *argv[])
 	system_order_apply(&a.sys);
 	/* Before the scan, which titles each game by it */
 	game_names_load();
+	/* ...and lists the copy of a game that has its save (src/library.h) */
+	{
+		char states[512], saves[512];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
+		lib_saves_at(states, saves);
+	}
 	power_button_load();
 	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
@@ -9576,6 +9634,15 @@ int main(int argc, char *argv[])
 	/* The second card's mount, before any thread that opens a game's
 	 * files: every open there goes through src/pathat.h (src/card2io.h) */
 	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	/* A change of capitals a power cut stopped half way, finished before the
+	 * cards are read (src/card2io.h) */
+	{
+		char p[CFG_STR * 2];
+
+		snprintf(p, sizeof p, "%s/recase", P_SHARED);
+		card2io_recase_list(p);
+		card2io_recase_run();
+	}
 	SDL_Thread *scanner = SDL_CreateThread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);
@@ -9756,6 +9823,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A second card alone with games, read by an earlier start: its games on
+	 * the first frame (src/card2_shelf.h). After both records, which can name
+	 * a game or a shelf of that card and are looked for again among them */
+	if (!shot_path) card2_shelf_first(&a);
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));

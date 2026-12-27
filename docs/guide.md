@@ -413,7 +413,7 @@ PICO-8 carts are `.p8` files or `.p8.png` images. Copy them into `Roms/PICO-8`. 
 
 There are two ways to add it:
 
-- **With ZyperOS Installer:** choose the zip on the installer's **Extras** step. **Update card** and **Erase and install** add it with ZyperOS, and **Add PICO-8** (**Add PICO-8 or PortMaster** on the Pixel 2 and the Brick) adds it alone to a card that already has ZyperOS, with no password and no system write. The installer only reads the zip on your computer and copies two files to your card. It sends nothing anywhere and keeps no copy.
+- **With ZyperOS Installer:** choose the zip on the installer's **Extras** step. **Update card** and **Erase and install** add it with ZyperOS, and **Add PICO-8** (**Add PICO-8 or PortMaster** on every handheld that runs ports) adds it alone to a card that already has ZyperOS, with no password and no system write. The installer only reads the zip on your computer and copies two files to your card. It sends nothing anywhere and keeps no copy.
 - **By hand:** copy the zip as it comes, or its two files `pico8_64` and `pico8.dat`, into `Bios/PICO-8` on the card (with File Transfer, Computer Connected, or the card in a computer). At the next start, or after **Rescan**, ZyperOS takes the two files out of the zip and says so. Another zip there, such as the Windows one, gets a message that says it is not the Raspberry Pi zip.
 
 Once your PICO-8 is on the card:
@@ -425,7 +425,7 @@ Once your PICO-8 is on the card:
 - **Its buttons:** the d-pad is PICO-8's arrows, **B** its O button, **A** its X button, and **START** its own pause menu (its **shutdown** ends it). **MENU** opens ZyperOS's menu over it, and **X** there quits at once, from any tab. **MENU+START** held for a second (**Force Quit**) goes back home, even when PICO-8 stops answering. The volume keys and **MENU+VOL** work as in any game, and **POWER** ends PICO-8 before the handheld turns off.
 - **Your own buttons:** the **Controls** tab over it gives each button what you choose, for this cart or every PICO-8 cart, as in any game. PICO-8 takes new buttons only as it starts, so when you go back to the cart with new buttons, ZyperOS asks to start it again: **Start Again** does it now (play since the cart last saved is lost), **Cancel** keeps them for the next start.
 - **Reset:** **MENU**, **Game** tab, **Reset** starts the cart again, after a question.
-- **Hotkeys:** the ones you set (SELECT and a button, in **MENU** > **System** > **Hotkeys** or **Controls** > **Hotkeys**) work over it too: **Reset Game**, **Quit**, **Next Shader** and **Next Display** do what they do in a game. Quick Save, Quick Load, Faster, Slower, Fast Forward and Microphone do nothing, as PICO-8 has no save states and no microphone. MENU+L1 takes no screenshot over it yet. As in a game, the cart never sees a hotkey's buttons; SELECT alone still reaches it.
+- **Hotkeys:** the ones you set (SELECT and a button, in **MENU** > **System** > **Hotkeys** or **Controls** > **Hotkeys**) work over it too: **Reset Game**, **Quit**, **Next Shader** and **Next Display** do what they do in a game. Quick Save, Quick Load, Faster, Slower, Fast Forward and Microphone do nothing, as PICO-8 has no save states and no microphone. **MENU+L1** takes a screenshot of the cart, into `Screenshots/PICO-8`. As in a game, the cart never sees a hotkey's buttons; SELECT alone still reaches it.
 - **Auto Off** turns the handheld off after its time with no button pressed, as in a game (not on the charger). Play since the cart last saved is lost.
 
 Before your PICO-8 is on the card, Splore shows **Not installed**, and **A** opens a page that says how to add it. The TrimUI Brick and the TrimUI Smart Pro have your own PICO-8 from 1.1.1, together with their ports ([the Brick](#the-trimui-brick), [the Smart Pro](#the-trimui-smart-pro)).
@@ -487,11 +487,11 @@ A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Fast Forward, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
-| **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows on the home's Screenshots group, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
+| **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows on the home's Screenshots group, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | MP4, the music, audiobook and video player, from anywhere but a running game - the in-game menu included. Again to close it |
-| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **On the TrimUI handhelds,** POWER held for 6 seconds turns the handheld off at once, with everything written to the card first: the way out when a game stops answering, without the card losing anything, before the handheld's own forced power-off at 10 seconds. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
+| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved. Save in the port first. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **On the TrimUI handhelds,** POWER held for 6 seconds turns the handheld off at once, with everything written to the card first: the way out when a game stops answering, without the card losing anything, before the handheld's own forced power-off at 10 seconds. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
 
 **On the Pixel 2:**
 
@@ -1782,7 +1782,7 @@ asks again the next time its tethering comes on). The phone shares its
 network over the cable and gives the handheld an address there, and the
 handheld is online through the phone: two links of a chain show in the top
 corner, by the battery. File Transfer does not open by itself, as most
-people plug a phone in for its internet: **MENU > USB File Transfer** opens
+people plug a phone in for its internet: **MENU > Connections > USB File Transfer** opens
 it with that address first (`192.168.x.y`) and "in the phone's browser"
 under it: type it in the phone's browser, then the PIN. No name is shown
 there, since a phone's browser does not look `.local` names up. Close the
@@ -1845,8 +1845,8 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 ### Adding games over Wi-Fi
 
-1. Join a network under **MENU > Wi-Fi**.
-2. Open **MENU > Wi-Fi File Transfer**. It shows an address in large type, its name `zyperos.local` under it, and a PIN.
+1. Join a network under **MENU > Connections > Wi-Fi**.
+2. Open **MENU > Connections > Wi-Fi File Transfer**. It shows an address in large type, its name `zyperos.local` under it, and a PIN.
 3. Open that address (or `http://zyperos.local`) in a browser on your phone or computer, and type the PIN. [The page](#the-file-transfer-page) opens on ROMs.
 4. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen.
 
@@ -1854,7 +1854,7 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works with a Mac, Linux, or Windows 11; Windows 10 has no driver for this kind of connection.
 
-1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
+1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
 2. Open `http://zyperos.local`, or the address on the File Transfer page, in a browser on that computer, and type the PIN. On Windows, use the address if the name does not open. With two handhelds on the computer, use each one's address or own name.
 3. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen, or, with the transfer behind the shelf, a moment after they arrive.
 
@@ -1862,7 +1862,7 @@ The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works w
 
 **B** closes File Transfer when nothing is moving. While files move, it asks first, with three choices:
 
-- **Keep Going**: the screen goes, and the files keep moving behind the shelf while you use ZyperOS. A mark beside the clock says File Transfer is on, with a ring that fills as a file arrives, and **MENU > USB File Transfer** (or Wi-Fi File Transfer) opens the screen again with the same PIN.
+- **Keep Going**: the screen goes, and the files keep moving behind the shelf while you use ZyperOS. A mark beside the clock says File Transfer is on, with a ring that fills as a file arrives, and **MENU > Connections > USB File Transfer** (or Wi-Fi File Transfer) opens the screen again with the same PIN.
 - **Stop After This File**: the file on its way finishes, then File Transfer closes. The page says which files stayed on the computer.
 - **Cancel Now**: File Transfer closes at once. The file that was half written is deleted, so it never shows on the shelf as a broken game.
 
@@ -1996,7 +1996,7 @@ what to type (`ssh root@` and the handheld's address). **Flash Drive** asks
 first then, since SSH stops while the computer has the card and comes back
 when you eject it.
 
-Later, with the computer still on the cable, **MENU > USB File Transfer**
+Later, with the computer still on the cable, **MENU > Connections > USB File Transfer**
 asks which of the two you want, over the shelf: **Web Portal**, the File
 Transfer page in the computer's browser with the PIN, or **Flash Drive**, as
 above. It starts on Web Portal, so A and A again open the page as before; up
@@ -2052,7 +2052,7 @@ for (Up and Down move, **A** chooses):
 |---|---|
 | **USB Accessory** (headphones, Wi-Fi, keyboard) | the port powers it, and it works as before (the adapter brings Wi-Fi, the headphones the sound). On the Brick and Brick Pro a keyboard's keys are the buttons, and while the on-screen keyboard is open its letters, digits and symbols type there: Enter is done, Backspace deletes, Escape cancels, Left and Right move the cursor |
 | **Computer** | where it starts, and what B and MENU mean: no power, and a message says your computer didn't connect: unplug the cable and plug it back in. It can take a few tries: at each plug, the computer's USB-C port and the handheld's settle which side gives power, and only one way round makes the link. Some computers' USB-C ports take the waiting side every time, as a phone's does, and then plugging in again never helps. Under the message, a smaller line names the way that always works: a USB-A to USB-C cable, with USB-A at the computer, whose port always gives power. A computer with only USB-C ports can use a USB-C to USB-A adapter, or a USB-C hub, with that cable |
-| **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
+| **Phone** (its internet, or files in its browser) | the port powers the phone, and a message asks you to turn on **USB tethering** on it (on Android: **Settings > Network & internet > Hotspot & tethering > USB tethering**; Samsung: **Connections > Mobile Hotspot and Tethering**). A phone's USB-C port takes the side that waits for power every time, so the handheld is its USB host, and USB tethering shares the phone's network over the cable. A few seconds later the handheld is online through the phone (two links of a chain in the top corner), and **MENU > Connections > USB File Transfer** opens on the address the phone gave the handheld (192.168.x.y): open it in the phone's browser and type the PIN, as below. The line under the message is for a phone with no USB tethering (some Android devices have none, the AYN Thor among them): use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the phone for **Flash Drive**. An iPhone shares its network over USB only with a computer it trusts, so when the handheld sees an iPhone the message says so instead: use Wi-Fi File Transfer, or a USB-C to USB-A adapter on the iPhone and a USB-A to USB-C cable. **Flash Drive** on a phone needs that adapter too: with it, the phone gives power and **Computer Connected** asks, as for a computer. The phone charges from the handheld while it is connected (see **File transfer** for why, and what a phone's charge limit does) |
 
 The question goes by itself when the thing is unplugged or the computer
 connects. Every plug is asked about on its own, however soon after the last
@@ -2065,7 +2065,7 @@ Nothing comes up over a game. Something plugged in while you play waits,
 unpowered, and is asked about when you're back on the shelf. While a plug
 waits for an answer (put off, plugged in during a game, or answered
 Computer by mistake), a small USB mark shows in the shelf's top corner, and
-**MENU > USB Device**, at the top of the menu, asks the question again for
+**MENU > Connections > USB Device**, at the top of the tab, asks the question again for
 it, with no replug. USB File Transfer in MENU turns the link on by itself
 too.
 
@@ -2074,7 +2074,7 @@ at the next start, with no question, and a question that pops up by itself
 ignores a button you were already holding, and any press in its first half
 second, so a press meant for the menu does not answer it.
 
-**MENU > USB Accessories** sets what happens, as on a phone: **Ask**, the
+**MENU > Connections > USB Accessories** sets what happens, as on a phone: **Ask**, the
 default, or **Automatic**, where an accessory gets power two seconds after
 it goes in, with no question, under the same rules. Its one risk, said when
 you choose it: a computer that has not connected yet gets about two seconds
@@ -2556,6 +2556,11 @@ kept with the older copies. A BIOS file you delete on one handheld stays on
 the others. If a DS game's resume still cannot load, the game starts from
 its own save and says so: **Made on ... with other BIOS files**.
 
+A memory card that all of a system's games share is in this folder too: Neo
+Geo CD's is one file, `Bios/neocd/neocd.srm`. It goes to your other handhelds,
+and Sync does not ask about it: if two handhelds each wrote theirs, one stays
+and the other is kept for 30 days in `Bios/.stversions/neocd`.
+
 **Status** on the Sync page (and Sync's row in MENU) says **Up to date**
 when every device you sync with was reached and has everything. If one was
 not reached, it says when it last synced, and after a few minutes it names
@@ -2834,6 +2839,11 @@ row for them, and one with no music at all opens on their shelf as before).
   games - in a horizontal row, with Up/Down jumping from one initial to the
   next. Audiobooks and Videos open the same shelf on theirs.
 - **Songs** is every song on the card by title.
+- **A cover** is the picture in the album's songs, or a `cover.jpg`,
+  `folder.jpg` or `.png` in its folder. A picture up to 4096 pixels on a side
+  is shown: a JPEG or a PNG, and also a GIF, a BMP or a WebP saved under one
+  of those names. For a larger one, or a picture of another kind, MP4 draws
+  the album's cover itself, as it does for an album with none.
 - **An album** opens its page: the cover, the year, how long it plays, and its
   songs in the order they play, each with its number and its length. A on a
   song plays the album from there and opens Now Playing; on the song already
@@ -2850,7 +2860,8 @@ row's end.
 A playlist is a file: `Music/Playlists/<name>.m3u8`, a song a line, the way
 music programs on a computer write them. Copy your own playlists there with
 File Transfer and they show under Playlists (an `.m3u` is read too); the
-ones made on the handheld open on a computer. The favorites are
+ones made on the handheld open on a computer. A change made on the handheld
+keeps what else your music program wrote in the file. The favorites are
 `Favorites.m3u8` in the same folder.
 
 The titles, numbers, lengths and years come from the songs' tags. MP4 reads
@@ -3314,8 +3325,9 @@ system's folders together: the ZyperOS folder's and every ES folder's, so
 the games in `cps1`, `cps2` and `cps3` are all on the Arcade shelf, and
 `nesh`'s are with `nes`'s. Nothing needs to move. Each game keeps its save
 states, cover and video by the folder it is in. The same file in two of the
-folders is shown once: the ZyperOS folder's, else the one in the folder with
-the most games, else the first in the order above.
+folders is shown once: the one with a save state, else the ZyperOS folder's,
+else the one in the folder with the most games, else the first in the order
+above.
 
 **What ZyperOS reads, in order.** ZyperOS's own cover and video snap come
 first: `.media/<game>.png` and `.media/<game>.mp4`, from Box Art, the
@@ -3434,7 +3446,7 @@ Open **MENU > Connections > Wi-Fi File Transfer** (**USB File Transfer** over th
 
 ### A start that takes too long, or a restart
 
-A start normally reaches the home in about 2 seconds. If it takes longer, the boot screen says what it is doing after 5 seconds ("Checking the card · C3"), and after 20 seconds "Taking longer than usual" and what to do: if it stays like that, hold **POWER** for 10 seconds and turn the handheld on again. When the card's check is the slow part, which can take minutes on a full card after the handheld was not turned off cleanly, the screen shows how long it has taken ("1 min 20 s"), under it the time left ("About 3 min left", then "Almost done") and a bar that fills. The time left is from the card's last check, so a card's first check shows "This can take a few minutes on a full card" and a bar that sweeps instead. The help to hold POWER shows only when the check has not moved for a minute. Testers can hold **SELECT** for 2 seconds on the boot screen to see the system's latest lines.
+A start normally reaches the home in about 2 seconds. If it takes longer, the boot screen says what it is doing after 5 seconds ("Checking the card · C3"), and after 20 seconds "Taking longer than usual" and what to do: if it stays like that, hold **POWER** for 10 seconds and turn the handheld on again. When the card's check is the slow part, which can take minutes on a full card after the handheld was not turned off cleanly, the screen shows how long it has taken ("1 min 20 s"), under it the time left ("About 3 min left", then "Almost done") and a bar that fills. The time left is from the card's last check, so a card's first check shows "This can take a few minutes on a full card" and a bar that sweeps instead. The help to hold POWER shows only when the check has not moved for a minute. If the check cannot repair the card, the screen says "This card is damaged", and ZyperOS writes nothing on it. First try to copy your saves on a computer. Then write the card again with ZyperOS Installer, which erases it. Testers can hold **SELECT** for 2 seconds on the boot screen to see the system's latest lines.
 
 If a start never finished, or the handheld froze while you played, and it was restarted, Zyper says so once on the home, with a short code such as **K1W · 0.6 s**: where it stopped (K1 is the kernel before the card was found, C3 the card's check, L1 ZyperOS starting, H while playing) and why (W a watchdog, P a crash, E the reset line: RESET pressed, or a short dip of the power). For that last one he says **I was restarted!**, since it is no freeze; the Pixel 2, the R36S and the G350 have a power chip that keeps this reason. If ZyperOS itself stopped and started again, with no restart of the handheld, he says that, with the code **HC**. While he is up, **X** opens **Report a Bug**, which sends that code and your logs to the Board; any other button puts him away and does what it always does. **MENU > System > About ZyperOS** keeps that code as **Last Restart** for 30 days, and **A** on that page opens **Report a Bug** while the row is there. The full report is in your logs ([above](#sending-the-logs)) and in `zyperos-crash.txt` on the card's boot drive (PX2BOOT on the Pixel 2, BRICKBOOT on the Brick); **Report a Bug** sends it with the code, which helps find the cause.
 

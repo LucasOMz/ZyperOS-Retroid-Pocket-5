@@ -96,7 +96,7 @@ ${formatBar("body")}<textarea id="body" name="body" maxlength="${BODY_MAX}" plac
 <select id="handheld" name="handheld"${kind === "bug" ? " required" : ""}>
 <option value=""${draft.handheld ? "" : " selected"} disabled>${tr("Pick your handheld")}</option>${handhelds().map(h => html`<option${val(h, hhName(h))}${BOARD_HANDHELDS.includes(h) ? " data-boards" : ""}${h === "Another handheld" ? " data-other" : ""}${h === draft.handheld ? " selected" : ""}>${hhName(h)}</option>`)}</select></div>
 ${kind === "bug" ? html`<div class="field cell-ver"><label for="found_on"><span>${tr("ZyperOS version")}</span></label>
-${sel("found_on", "found_on", tr("Pick the version"), [...(draft.found_on && !vs.includes(draft.found_on) && draft.found_on !== "I don't know" ? [draft.found_on] : []), ...vs, "I don't know"], draft.found_on, true)}<p class="hint">${tr("MENU > About ZyperOS shows it.")}</p></div>` : ""}
+${sel("found_on", "found_on", tr("Pick the version"), [...(draft.found_on && !vs.includes(draft.found_on) && draft.found_on !== "I don't know" ? [draft.found_on] : []), ...vs, "I don't know"], draft.found_on, true)}<p class="hint">${tr("MENU > System > About ZyperOS shows it. 1.1.2: MENU > About ZyperOS.")}</p></div>` : ""}
 <div class="field cell-other"><label for="handheld_other"><span>${tr("Which handheld?")}</span></label><input id="handheld_other" name="handheld_other" maxlength="40" value="${draft.handheld_other || ""}" placeholder="Anbernic RG35XX SP" autocomplete="off"></div>
 ${kind === "bug" ? html`<div class="field cell-board"><label for="board"><span>${tr("Board")}</span><span class="opt">${tr("optional")}</span></label>
 <select id="board" name="board"><option value=""${draft.board ? "" : " selected"}>${tr("Not sure")}</option>${draft.fits ? html`<optgroup label="${draft.fits.label}">${draft.fits.names.map(n => html`<option>${n}</option>`)}</optgroup>` : ""}${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === draft.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select>
@@ -111,7 +111,7 @@ ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
   ? [tk("One problem per post"), tk("The steps, one by one"), tk("What you expected instead"), tk("Your handheld and version"), tk("Your logs and pictures, after you send: the page says how")]
   : [tk("One idea per post"), tk("When you would use it"), tk("Which handheld, if only one"), tk("Pictures, videos and files, after you send")]).map(t => html`<li>${px("check")}<span>${tr(t)}</span></li>`)}</ul>
 ${kind === "bug" ? html`<h3>${tr("If it is about")}</h3><dl class="topics">${[[tk("A game or port"), tk("Its system, and its file name with the type: .gba, .zip.")],
-  [tk("A restart or freeze"), tk("The Last Restart code: MENU > About ZyperOS.")], [tk("The card or the Installer"), tk("The card's brand and size.")],
+  [tk("A restart or freeze"), tk("The Last Restart code: MENU > System > About ZyperOS. 1.1.2: MENU > About ZyperOS.")], [tk("The card or the Installer"), tk("The card's brand and size.")],
   [tk("Wi-Fi"), tk("Built in, or a USB adapter: its name.")]].map(([t, d]) => html`<dt>${tr(t)}</dt><dd>${tr(d)}</dd>`)}</dl>` : ""}</aside>
 </div>` });
 }
