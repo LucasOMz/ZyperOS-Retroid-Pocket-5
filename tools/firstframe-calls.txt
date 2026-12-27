@@ -194,6 +194,7 @@ page_select a key of the home, no work
 paths_init
 phone_link_follow
 pick_folder_main the launcher started for the folder picker alone (--pick-folder): a program of its own that draws no home, and main() returns with it
+plat_brightness_set only at the very first start, right before the tutorial: its first look and sound at full
 plat_cable_id
 plat_card_slots
 plat_clock_zone
@@ -201,6 +202,8 @@ plat_coreopt
 plat_coreopt_count
 plat_each_poll sets a pointer
 plat_flag
+plat_headphones_known only at the very first start, right before the tutorial: its first look and sound at full
+plat_headphones_present only at the very first start, right before the tutorial: its first look and sound at full
 plat_input_init
 plat_input_poll
 plat_input_settle
@@ -232,7 +235,9 @@ plat_set_overlay
 plat_settings_init
 plat_spawn_detached
 plat_sticks_pushed
+plat_usb_audio_present only at the very first start, right before the tutorial: its first look and sound at full
 plat_video_init
+plat_volume_set_pct only at the very first start, right before the tutorial: its first look and sound at full
 playing_clear_later notes the removal, which goes after the first frame
 playing_restore
 pm_after_run
