@@ -226,7 +226,13 @@ static bool look(db *dev, unsigned now_ms, bool take)
 					if (!plat_usb_link(-1)) plat_usb_link(1);
 					settle_begin(now_ms);
 				}
-			} else if (!plat_usb_link(-1)) {
+			} else if (g_peer == -2 || !plat_usb_link(-1)) {
+				/* The first look asks for the link even when it finds it
+				 * on: a launcher that ended between its bind and usb0's
+				 * address leaves it on with neither the address nor
+				 * udhcpd, and nothing gave them to it until a power-off
+				 * (an R36S, 2026-12-25). Asked for and found on, only what
+				 * is missing comes up (plat_usb_link). */
 				plat_usb_link(1);
 			}
 			if (!g_xw_on) settle_follow(peer == USB_PEER_COMPUTER, now_ms);
@@ -283,6 +289,11 @@ bool usblink_follow(db *dev, unsigned now_ms)
 bool usblink_wants_ask(db *dev, unsigned now_ms)
 {
 	return look(dev, now_ms, false);
+}
+
+void usblink_first_look(db *dev, unsigned now_ms)
+{
+	if (g_peer == -2) look(dev, now_ms, false);
 }
 
 void usblink_hold(bool on)

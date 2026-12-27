@@ -11,6 +11,7 @@
 #include "portload.h"
 #include "theme.h"
 #include "ui.h"
+#include "safemove.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -164,7 +165,7 @@ static bool game_open(app *a, int sys, int cursor, ls_game *g)
 	g->cover = loading_cover(a, cursor, &g->tw, &g->th, &g->cb, &g->own);
 	g->grid = loading_backdrop_read(a, g->cover, g->tw, g->th);
 	g->accent = a->sys.systems[shelf_owner(a, sys, cursor)].accent;
-	g->title = v->list.items[cursor].title;
+	g->title = sv_game(v, cursor)->title;
 	return true;
 }
 
@@ -431,7 +432,7 @@ static bool buf_save(const char *path, const ls_buf *b)
 	if (!b->ok || !(o = fopen(tmp, "wb"))) return false;
 	ok = fwrite(b->p, 1, b->n, o) == b->n;
 	if (fclose(o) != 0) ok = false;
-	if (!ok || rename(tmp, path) != 0) {
+	if (!ok || safe_rename(tmp, path) != 0) {
 		unlink(tmp);
 		return false;
 	}

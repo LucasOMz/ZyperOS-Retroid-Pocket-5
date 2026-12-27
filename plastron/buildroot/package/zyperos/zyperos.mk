@@ -143,14 +143,15 @@ endef
 # File Transfer's Flash Drive key is never offered with. cardslot: the second
 # card slot's owner (package/cardslot), which ZyperOS's second card reads.
 # syncthing: Sync's engine (package/syncthing), which MENU > Connections >
-# Sync offers only where it is.
+# Sync offers only where it is. meshnet, tailscale: Private Network's
+# programs (package/zyper-meshnet, zyper-tailscale), each offered where it is.
 define ZYPEROS_INSTALL_SYSTEM
 	mkdir -p $(TARGET_DIR)/etc/zyperos
 	printf 'version %s\nupdate %s\ndevice %s\n' "$(ZYPEROS_VERSION_NUMBER)" \
 		"$(if $(filter update,$(ZYDEV_HELPERS)),1,0)" "$(ZYPEROS_DEVICE)" \
 		> $(TARGET_DIR)/etc/zyperos/system
 	cat $(@D)/config/device/$(ZYPEROS_DEVICE).system >> $(TARGET_DIR)/etc/zyperos/system
-	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)$(if $(BR2_PACKAGE_SYNCTHING), syncthing)" \
+	printf 'has%s\n' "$(if $(BR2_PACKAGE_USBDRIVE), usbdrive$(if $(USBDRIVE_FACTS), usbdrive-hold))$(if $(BR2_PACKAGE_HOSTAPD), hostapd)$(if $(BR2_PACKAGE_CARDSLOT), cardslot)$(if $(BR2_PACKAGE_SYNCTHING), syncthing)$(if $(BR2_PACKAGE_ZYPER_MESHNET), meshnet)$(if $(BR2_PACKAGE_ZYPER_TAILSCALE), tailscale)" \
 		>> $(TARGET_DIR)/etc/zyperos/system
 endef
 
@@ -210,10 +211,13 @@ endif
 # shutdown ZyperOS stopped ahead of everything else (zyperos.init). And the
 # end of a power-off it asked for (zyperos-lastoff, the inittab's last
 # shutdown line), and the swap, zram's, at every start (zyperos-zram, the
-# inittab's sysinit line after ZyperOS's)
+# inittab's sysinit line after ZyperOS's). And the battery's log at the start
+# and the power-off (zyperos-battlog), which a board turns on with its
+# /etc/default/battlog
 define ZYPEROS_INSTALL_INIT_SYSV
 	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos.init $(TARGET_DIR)/etc/init.d/zyperos
 	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos-lastoff $(TARGET_DIR)/usr/lib/zyperos/lastoff
+	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos-battlog $(TARGET_DIR)/usr/lib/zyperos/battlog
 	$(INSTALL) -D -m 0755 $(ZYPEROS_PKGDIR)/zyperos-zram $(TARGET_DIR)/etc/init.d/zram
 endef
 

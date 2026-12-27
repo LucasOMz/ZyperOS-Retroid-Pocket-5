@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Diatom transport: the launcher's side of the socket to the resident
  * emulator. Nothing in it knows which device it runs on. */
+#include "diatompid.h"
 #include "gamestall.h"
 #include "device.h"
 #include "fnswitch.h"   /* the FN switch: read in the game's wait, its Fast Forward at RUN */
@@ -108,6 +109,11 @@ static bool d_stylus, d_swap;
  * the in-game Controls tab's Rumble row. Off at every RUN. */
 static bool d_rumble_asked;
 
+/* The launcher has asked the game to stop: every way it does so is this line */
+static bool d_stop_asked;
+
+bool plat_resident_stop_asked(void) { return d_stop_asked; }
+
 static bool dsend(const char *fmt, ...)
 {
 	char line[4096];
@@ -121,6 +127,7 @@ static bool dsend(const char *fmt, ...)
 	if (n < 0) return false;
 	if (n >= (int)sizeof line - 1) n = (int)sizeof line - 2;
 	if (n == 0 || line[n - 1] != '\n') line[n++] = '\n';
+	if (n == 5 && !memcmp(line, "STOP", 4)) d_stop_asked = true;
 	/* send and MSG_NOSIGNAL, not write. Nothing in this process ignores
 	 * SIGPIPE, so a write into a connection Diatom had closed - it restarted,
 	 * or a newer client displaced this one - killed the launcher outright,
@@ -226,29 +233,19 @@ bool plat_resident_note_pid(long pid)
 }
 
 /* launch.sh writes the pid when it starts Diatom, and the launcher when it
- * starts one again (plat_resident_note_pid). Verified against
- * /proc/<pid>/cmdline before any signal is sent: a file left naming a Diatom
- * that crashed would otherwise aim SIGTERM at whoever inherited the number. */
-static pid_t diatom_pid(void)
+ * starts one again (plat_resident_note_pid). Verified against /proc before
+ * any signal is sent (diatompid.h): a file left naming a Diatom that crashed
+ * would otherwise aim SIGTERM at whoever inherited the number. *age_ms (or
+ * NULL) is how long it has been there. */
+static pid_t diatom_pid(unsigned *age_ms)
 {
-	char path[64], cmd[256];
 	FILE *f = fopen(plat_resident_pidfile(), "r");
 	long v = 0;
-	int fd, n;
 
 	if (!f) return -1;
 	if (fscanf(f, "%ld", &v) != 1) v = 0;
 	fclose(f);
-	if (v <= 0) return -1;
-
-	snprintf(path, sizeof path, "/proc/%ld/cmdline", v);
-	fd = open(path, O_RDONLY);
-	if (fd < 0) return -1;
-	n = (int)read(fd, cmd, sizeof cmd - 1);
-	close(fd);
-	if (n <= 0) return -1;
-	cmd[n] = '\0';
-	return strstr(cmd, "diatom") ? (pid_t)v : -1;
+	return diatom_pid_is("/proc", v, getppid(), age_ms) ? (pid_t)v : -1;
 }
 
 static char d_audio_dev[128];
@@ -318,14 +315,16 @@ bool plat_resident_ready(void)
 	return dconnect();
 }
 
-/* Is a Diatom running at all? Only the resident can be, at a launch: the
- * standalone fallback runs one game at a time, from here. */
+/* Is a Diatom running at all? The one in the pid file, which has no name of
+ * its own yet while its exec waits for the card, or any under that name. */
 static bool diatom_running(void)
 {
-	DIR *proc = opendir("/proc");
+	DIR *proc;
 	struct dirent *e;
 	bool found = false;
 
+	if (diatom_pid(NULL) > 0) return true;
+	proc = opendir("/proc");
 	while (proc && !found && (e = readdir(proc))) {
 		char path[300], comm[32] = { 0 };
 		int fd;
@@ -357,6 +356,26 @@ bool plat_resident_wait_gone(unsigned max_ms)
  * for GET_LANGUAGE at its load; a new process is how they follow MENU >
  * Language. launch_screen.c's respawn_resident is the same start, after a
  * game or a crash. */
+/* The last Diatom started here, and when. How long it may take to answer:
+ * cold it takes well under a second on the slowest handheld; this is for a
+ * card that is slow to read, and is only spent while the process is there. */
+#define RESIDENT_START_MS 10000
+static long d_started;
+static unsigned d_started_at;
+
+/* It is there and still within its time: starting, not stuck. The same for
+ * the one launch.sh started, by its age, for a game that resumes at the
+ * start: ended after a second and started again, it has the same file to
+ * read from the same card. */
+static bool d_starting(void)
+{
+	unsigned age;
+
+	if (d_started > 0)
+		return plat_now_ms() - d_started_at < RESIDENT_START_MS && kill((pid_t)d_started, 0) == 0;
+	return diatom_pid(&age) > 0 && age < RESIDENT_START_MS;
+}
+
 void plat_resident_restart(void)
 {
 	char elf[512], save[512], bios[512], cores[512];
@@ -365,8 +384,9 @@ void plat_resident_restart(void)
 	long started;
 	const char *sock;
 
-	pid = diatom_pid();
+	pid = diatom_pid(NULL);
 	dclose();
+	d_started = 0;
 	if (pid > 0) {
 		kill(pid, SIGTERM);
 		if (!plat_resident_wait_gone(3000)) {
@@ -392,6 +412,8 @@ void plat_resident_restart(void)
 	argv[10] = (char *)lang_code(i18n_lang());
 	argv[11] = NULL;
 	started = plat_spawn_detached_pid(argv, NULL, P_ROOT);
+	d_started = started;
+	d_started_at = plat_now_ms();
 	if (started <= 0)
 		fprintf(stderr, "resident emulator: would not restart: %s\n",
 		        strerror(errno));
@@ -415,10 +437,23 @@ bool plat_resident_await(unsigned max_ms, unsigned *waited_ms)
 
 	*waited_ms = 0;
 	while (!dconnect()) {
-		if (plat_now_ms() - t0 >= max_ms || !diatom_running()) return false;
+		if (!d_starting() && (plat_now_ms() - t0 >= max_ms || !diatom_running())) return false;
 		usleep(20000);
 	}
 	*waited_ms = plat_now_ms() - t0;
+	return true;
+}
+
+bool plat_resident_start(void)
+{
+	unsigned waited;
+
+	plat_resident_restart();
+	if (!plat_resident_await(0, &waited)) {
+		fprintf(stderr, "resident emulator: the new one does not answer\n");
+		return false;
+	}
+	fprintf(stderr, "resident emulator: the new one answered after %u ms\n", waited);
 	return true;
 }
 
@@ -594,6 +629,10 @@ static int d_got_running;
  * launcher once the wait says the game never started */
 static plat_start_error d_start_err;
 static int d_start_err_set;
+/* The last game's crash came in its Vulkan start (draw=vulkan) */
+static bool d_vk_crashed;
+
+bool plat_resident_vulkan_crashed(void) { return d_vk_crashed; }
 
 bool plat_resident_started(void)
 {
@@ -625,22 +664,48 @@ static char d_errcode[24];
 
 const char *plat_resident_error(void) { return d_errcode; }
 
+/* Whether an ERROR before RUNNING is a start's end: these are the codes Diatom
+ * leaves a game with before it runs (diatom/src/main.c, run_session). Any
+ * other is an answer to one of the lines sent with the game - a menu sound
+ * that is missing (bad_pop), a kept option its core no longer has
+ * (bad_option) - and the game goes on. */
+static bool d_ends_start(const char *code)
+{
+	static const char *const ends[] = { "core_load", "core_missing", "bios_missing", "rom_unreadable", "crash" };
+	size_t i;
+
+	for (i = 0; i < sizeof ends / sizeof ends[0]; i++)
+		if (!strcmp(code, ends[i])) return true;
+	return false;
+}
+
 /* An ERROR line that came before RUNNING: a core that would not load says
- * why (code=core_load, diatom/src/corefail.h) and the launcher keeps it for
- * the shelf to say. Any other refusal is left to the log. */
+ * why (code=core_load, diatom/src/corefail.h), and so does a game whose zip
+ * is damaged (code=rom_unreadable, why=damaged), and the launcher keeps it
+ * for the shelf to say. Any other refusal is left to the log. */
 static void d_note_start_error(const char *line)
 {
 	plat_start_error e;
 
 	memset(&e, 0, sizeof e);
 	d_field(line, "code", e.code, sizeof e.code);
-	if (strcmp(e.code, "core_load") != 0) return;
 	d_field(line, "why", e.why, sizeof e.why);
+	if (strcmp(e.code, "core_load") != 0 &&
+	    (strcmp(e.code, "rom_unreadable") != 0 || strcmp(e.why, "damaged") != 0)) return;
 	d_field(line, "name", e.name, sizeof e.name);
 	d_field(line, "version", e.version, sizeof e.version);
 	d_field(line, "msg", e.core, sizeof e.core);
 	d_start_err = e;
 	d_start_err_set = 1;
+}
+
+/* A crash line's draw=vulkan (diatom/src/crashline.h) */
+static void d_note_vulkan(const char *line)
+{
+	char draw[16];
+
+	d_field(line, "draw", draw, sizeof draw);
+	d_vk_crashed = !strcmp(draw, "vulkan");
 }
 
 bool plat_resident_start_error(plat_start_error *out)
@@ -665,7 +730,8 @@ bool plat_resident_send(const plat_game_run *run)
 	d_got_running = 0;
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
-	d_lock_asked = false;
+	d_vk_crashed = false;
+	d_lock_asked = d_stop_asked = false;
 
 	{
 		char *l;
@@ -1499,6 +1565,7 @@ static int diatom_wait(void)
 				if (strncmp(l, "EXIT\treason=user", 16) != 0)
 					fprintf(stderr, "diatom: %s\n", l);
 				d_crashed = strstr(l, "reason=crash") != NULL;
+				if (d_crashed) d_note_vulkan(l);
 				d_apply_levels();
 				/* The crashed one is on its way out, and its socket stays
 				 * open until it is gone. Kept, it is a resident that
@@ -1509,17 +1576,22 @@ static int diatom_wait(void)
 				return RES_EXIT;
 			}
 			else if (strncmp(l, "ERROR", 5) == 0) {
+				char code[sizeof d_errcode];
+
 				fprintf(stderr, "diatom: %s\n", l);
 				if (d_on_quick && d_got_running) {
 					const char *m = strstr(l, "\tmsg=");
 
-					if (strstr(l, "code=save_failed") && m)
+					if (strstr(l, "\tcode=srm_failed\t") && m)
+						d_on_quick(strstr(l, "\tended=1\t") ? PLAT_QUICK_SRM_LOST : PLAT_QUICK_SRM_FAILED, m + 5);
+					else if (strstr(l, "code=save_failed") && m)
 						d_on_quick(PLAT_QUICK_SAVE_FAILED, m + 5);
 					else if (strstr(l, "code=state_rejected") && m)
 						d_on_quick(PLAT_QUICK_LOAD_FAILED, m + 5);
 				}
-				/* Before RUNNING it means the game never started and the
-				 * display is still ours. After, it is a failed menu op the
+				/* Before RUNNING, one that ends a start (d_ends_start)
+				 * means the game never started and the display is still
+				 * ours. After, it is a failed menu op the
 				 * menu already showed; the game is still going.
 				 *
 				 * Getting this wrong is expensive, which is why the flag is
@@ -1531,9 +1603,11 @@ static int diatom_wait(void)
 				 * framebuffer - two presenters, which wedges the display
 				 * engine in-kernel, and the supervisor powered the device
 				 * off. */
-				if (!d_got_running) {
-					d_field(l, "code", d_errcode, sizeof d_errcode);
+				d_field(l, "code", code, sizeof code);
+				if (!d_got_running && d_ends_start(code)) {
+					snprintf(d_errcode, sizeof d_errcode, "%s", code);
 					d_note_start_error(l);
+					d_note_vulkan(l);
 					/* On its way out, as EXIT reason=crash above: kept,
 					 * the next game was sent to a Diatom that was gone
 					 * and no new one was started */
@@ -1550,7 +1624,7 @@ static int diatom_wait(void)
 		/* A game whose Diatom stopped while it runs: where, into the log
 		 * once, written to the card (src/gamestall.h); not while it is
 		 * being stopped */
-		if (!sent_stop && d_got_running) gamestall_watch(&stall, diatom_pid(), plat_now_ms());
+		if (!sent_stop && d_got_running) gamestall_watch(&stall, diatom_pid(NULL), plat_now_ms());
 
 		/* A press, or a hold done (MENU > Power Button) */
 		power = device_power_pressed() || power;
@@ -1600,7 +1674,7 @@ static int diatom_wait(void)
 		 * is the end of the line and reports the emulator dead. */
 		if (sent_stop && stop_at) {
 			unsigned waited = plat_now_ms() - stop_at;
-			pid_t pid = diatom_pid();
+			pid_t pid = diatom_pid(NULL);
 			if (waited > 5000) {
 				if (pid > 0) kill(pid, SIGKILL);
 				dclose();

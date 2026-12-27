@@ -17,8 +17,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "meshrule.h"
 #include "monoclock.h"
 #include "net.h"
+#include "safemove.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -457,7 +459,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
-		if (is_png(part) && rename(part, paths[i]) == 0) got++;
+		if (is_png(part) && safe_rename(part, paths[i]) == 0) got++;
 		else unlink(part);
 	}
 	return got;
@@ -763,7 +765,7 @@ int net_async_poll(void)
 	 * the parent knows the request succeeded. curl -f exits non-zero on an
 	 * HTTP error but has usually already written the error body. */
 	if (A->dest[0]) {
-		if (ok && rename(A->part, A->dest) != 0) ok = false;
+		if (ok && safe_rename(A->part, A->dest) != 0) ok = false;
 		if (!ok) unlink(A->part);
 		A->dest[0] = '\0';
 	}
@@ -805,20 +807,29 @@ int net_async_exit(void) { return A->exit; }
 
 #undef A
 
-bool net_online(void)
+bool net_way_up(const struct ifaddrs *all)
 {
-	struct ifaddrs *ifa, *p;
-	bool up = false;
+	const struct ifaddrs *p;
 
-	if (!curl_bin()) return false;
-	if (getifaddrs(&ifa) != 0) return false;
-	for (p = ifa; p; p = p->ifa_next) {
+	for (p = all; p; p = p->ifa_next) {
 		if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET) continue;
 		if (!(p->ifa_flags & IFF_UP)) continue;
 		if (p->ifa_flags & IFF_LOOPBACK) continue;
-		up = true;
-		break;
+		/* It carries the player's devices only, over another network */
+		if (p->ifa_name && !strcmp(p->ifa_name, MESH_IF)) continue;
+		return true;
 	}
+	return false;
+}
+
+bool net_online(void)
+{
+	struct ifaddrs *ifa;
+	bool up;
+
+	if (!curl_bin()) return false;
+	if (getifaddrs(&ifa) != 0) return false;
+	up = net_way_up(ifa);
 	freeifaddrs(ifa);
 	return up;
 }

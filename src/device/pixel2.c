@@ -15,6 +15,7 @@
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
  * launcher has the screen back. */
+#include "portpad.h"
 #include "atomic.h"
 #include "bootlock.h"
 #include "bootmount.h"
@@ -28,6 +29,7 @@
 #include "displayback.h"
 #include "fileio.h"
 #include "fnswitch.h"   /* the FN switch's job: plat_mute_poll mutes while it holds Mute */
+#include "heldframe.h"
 #include "hwput.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
 #include "nightkeep.h"
@@ -66,6 +68,11 @@
  * the RK817's plug-in bit does not follow. */
 #ifndef RK_DC_ONLINE
 #define RK_DC_ONLINE     NULL
+#endif
+/* That charger cannot end a charge while the handheld is on, so a charge that
+ * is over turns it off (plat_charge_over): the R36S's and the G350's ME4057 */
+#ifndef RK_DC_ENDS_OFF
+#define RK_DC_ENDS_OFF   0
 #endif
 /* Its levels' numbers: the windows of the codec's volume on the speaker and
  * the jack, and the backlight's rungs (the R36S's src/device/r36s_levels.h).
@@ -126,6 +133,7 @@
 #include <poll.h>
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "../safemove.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -282,7 +290,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -317,6 +325,9 @@ static int           drm_fd = -1;      /* SDL's, for passing the display to Diat
 static displayback_panel px_panel;
 static bool          display_lost;
 static Uint32        display_lost_at;
+/* How long a frame that is held back asks for the display: a frame's time,
+ * which the flip it does not have would have taken */
+#define HELD_FRAME_MS 16
 
 SDL_Renderer *plat_renderer(void) { return ren; }
 
@@ -431,7 +442,7 @@ static bool take_back(unsigned max_ms, int *err)
 	int waited = displayback_master(drm_fd, max_ms, err), lit;
 
 	if (waited < 0) return false;
-	if (waited > 0)
+	if (waited > 0 && max_ms > HELD_FRAME_MS)       /* a held frame says its own */
 		fprintf(stderr, "video: the display was free %d ms after the game; took it back\n",
 		        waited);
 	/* Diatom set the table for its own steps; this is the backlight's value
@@ -579,9 +590,10 @@ static void show_screen(void)
  * had put the logo back up at power-off.
  *
  * With the display not ours after a game (device_display_take gave up on its
- * bound), master is asked for once a frame, and the frame is held back until
- * it comes: SDL's flip would only be refused (EACCES), once a frame, in the
- * log. The frame stays in screen_tex and goes up the moment master does. */
+ * bound), master is asked for at each frame, for a frame's time, and the
+ * frame is held back until it comes: SDL's flip would only be refused
+ * (EACCES), once a frame, in the log. The frame is drawn in screen_tex all the
+ * same (heldframe.h), and goes up the moment master comes. */
 void plat_present(void)
 {
 	Uint8 r, g, b, a;
@@ -601,7 +613,8 @@ void plat_present(void)
 	} else if (display_lost) {
 		int err = 0;
 
-		if (take_back(0, &err)) {
+		heldframe_send(ren);    /* no present sends this frame's drawing on */
+		if (take_back(HELD_FRAME_MS, &err)) {
 			display_lost = false;
 			fprintf(stderr, "video: took the display back at a frame, %u ms after the game\n",
 			        (unsigned)(SDL_GetTicks() - display_lost_at));
@@ -976,6 +989,13 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* Not the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		 * there while the in-game menu over a port runs: the joypad is
+		 * the menu's then */
+		if (portpad_is_copy(fd)) {
+			close(fd);
+			continue;
+		}
 		memset(keys, 0, sizeof keys);
 		memset(sw, 0, sizeof sw);
 		memset(ff, 0, sizeof ff);
@@ -2354,7 +2374,14 @@ bool plat_usb_link(int op)
 #else
 	on = gadget_link(op);
 #endif
-	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	/* The first time with the address there too: a launcher that ended
+	 * between the two leaves the address and no udhcpd */
+	if (op == 1 && on && gadget_idle()) {
+		static bool looked;
+
+		if (netdev_missing() || !looked) net_ask(NET_UP);
+		looked = true;
+	}
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's
 	 * power finds no network of a past answer; Developer Mode's boot bind,
@@ -2967,7 +2994,7 @@ bool plat_chip_temp(int *mc)
 bool plat_throttle_set(int c)
 {
 	const device_profile *p = plat_profile();
-	int w, n = thermal_trip_set(p->thermal_zones, p->throttle.trip, c * 1000, NULL, &w);
+	int w, n = thermal_trip_set(dev_throttle_zones(p), p->throttle.trip, c * 1000, NULL, &w);
 
 	if (n < 0) fprintf(stderr, "heat: trip %d of the chip's zones not set to %d C\n", p->throttle.trip, c);
 	else if (w) fprintf(stderr, "heat: trip %d of %d of the chip's zones written: %d C\n", p->throttle.trip, w, c);
@@ -3047,11 +3074,25 @@ bool plat_charge_read(ch_reading *r)
 		r->full = !strncmp(st, "Full", 4);
 		/* plastron's rk817 says so while the charge limit holds it, and
 		 * only with its own input in: a board's own charger input alone
-		 * (RK_DC_ONLINE) is no limit's hold */
-		r->held = read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
+		 * (RK_DC_ONLINE) is no limit's hold. Nor is it one with no limit
+		 * set: the driver says the same until the charge starts, seconds
+		 * after a charger goes in */
+		v = read_int(RK_BATTERY "/charge_control_end_threshold");
+		r->held = v > 0 && v < 100 && read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
 	}
 	r->kind = r->online ? charge_kind() : CH_UNKNOWN;
 	return true;
+}
+
+/* A charge that is over on such a charger (RK_DC_ENDS_OFF), which the
+ * handheld's own draw keeps from ending it (src/charging.h, ch_dc_over). Not
+ * on a board that charges through the RK817 (the Pixel 2, a Y3506, some
+ * clones), which feeds the handheld beside the battery and ends the charge by
+ * itself. */
+bool plat_charge_over(const ch_reading *r)
+{
+	return RK_DC_ENDS_OFF && read_int(RK817_ONLINE) != 1 &&
+	       ch_dc_over(r, read_int(RK_BATTERY "/voltage_max_design") / 1000);
 }
 
 /* MENU > Charge Limit: plastron's rk817 driver's end threshold, where it

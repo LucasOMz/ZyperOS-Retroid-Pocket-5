@@ -151,7 +151,14 @@ status) [ -z "$SRC" ] && [ -z "$PIECES" ] && [ "$FROMSYS" = 0 ] && [ "$NORESTART
 esac
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/px2-deploy.XXXXXX") || die "no scratch folder"
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 trap 'rm -rf "$W"; exit 130' INT
 trap 'rm -rf "$W"; exit 143' TERM
 
@@ -187,6 +194,16 @@ sysid() {
 	done
 	echo unknown
 }
+# The launcher's pid: the zyperos.elf with no argument, as launch.sh starts
+# it. Not every zyperos.elf: the kernel's follower (--kernel-follow), which
+# launch.sh starts once for the whole session and never again, has the name
+# too, and a TERM to it left the rest of the session's log with no kernel
+# lines
+launcher() {
+	for p in $(pidof zyperos.elf 2> /dev/null); do
+		case $(tr '\0' ' ' < "$PROC/$p/cmdline" 2> /dev/null) in *zyperos.elf\ ) echo "$p" ;; esac
+	done
+}
 # What a restart would cut short, a line each
 busy() {
 	[ -n "$(pidof usbdrive 2> /dev/null)" ] && echo "usbdrive"
@@ -196,7 +213,7 @@ busy() {
 		r=$(sed -n 's/^rom=//p' "$FLAGS/diatom-now")
 		[ -n "$p" ] && [ -d "$PROC/$p" ] && echo "game $r"
 	fi
-	[ -n "$(pidof zyperos.elf 2> /dev/null)" ] || echo "nolauncher"
+	[ -n "$(launcher)" ] || echo "nolauncher"
 	return 0
 }
 # Init's mount namespace, or one of its own (Developer Mode's SSH)
@@ -435,7 +452,11 @@ case " $PLAN " in *" p2d "*) stop_wait $(pidof p2d 2> /dev/null) ;; esac
 case " $PLAN " in *" gauge "*) stop_wait $(pidof gauge 2> /dev/null) ;; esac
 case " $PLAN " in *" launcher "*)
 	: > "$FLAGS/zyperos_restart"
-	for p in $(pidof zyperos.elf 2> /dev/null); do $KILL -TERM "$p"; done ;;
+	# The launcher alone (device_head's launcher, which this file has not):
+	# the kernel's follower has the name too
+	for p in $(pidof zyperos.elf 2> /dev/null); do
+		case $(tr '\0' ' ' < "$PROC/$p/cmdline" 2> /dev/null) in *zyperos.elf\ ) $KILL -TERM "$p" ;; esac
+	done ;;
 esac
 rm -f "$FLAGS/px2-restart.sh"
 PX2_STEPS
@@ -468,7 +489,7 @@ look() {
 [ -f "$PROC/sys/kernel/random/boot_id" ] && echo "boot=$(cat "$PROC/sys/kernel/random/boot_id")"
 for w in $PLAN; do
 	case $w in
-	launcher | reboot) look zyperos.elf "$(pidof zyperos.elf 2> /dev/null | cut -d' ' -f1)" "$DEST/zyperos.elf" ;;
+	launcher | reboot) look zyperos.elf "$(launcher | head -n 1)" "$DEST/zyperos.elf" ;;
 	diatom)
 		p=$(cat "$FLAGS/diatom.pid" 2> /dev/null)
 		[ -n "$p" ] && [ "$(cat "$PROC/$p/comm" 2> /dev/null)" = diatom ] || p=
@@ -579,7 +600,8 @@ true
 EOF
 	} > "$W/status.sh"
 	$SSH 'sh -s' < "$W/status.sh"
-	exit $?
+	DONE=1
+	exit 0
 fi
 
 if [ "$MODE" = restore ]; then
@@ -647,10 +669,11 @@ EOF
 	awk -F"$TAB" '$1 == "restored" || $1 == "unbound" { print $2 }' "$W/done" > "$W/changed"
 	plan
 	say_plan
-	[ "$NORESTART" = 1 ] && exit 0
+	[ "$NORESTART" = 1 ] && { DONE=1; exit 0; }
 	restart
 	verify
-	exit $?
+	DONE=1
+	exit 0
 fi
 
 # --- deploy -------------------------------------------------------------------
@@ -694,6 +717,7 @@ awk -F"$TAB" 'NR == FNR { have[$2] = $1; next } have[$3] != $1' "$W/sysremote" "
 same=$(($(wc -l < "$W/local") - $(wc -l < "$W/card.list")))
 if [ ! -s "$W/card.list" ] && [ ! -s "$W/sys.list" ]; then
 	echo "px2-deploy: the card has every one of these $same files already; nothing sent, nothing restarted"
+	DONE=1
 	exit 0
 fi
 while IFS="$TAB" read -r s f rel; do
@@ -755,7 +779,7 @@ n=$(grep -c "^put$TAB" "$W/done" || true)
 [ "$n" -gt 0 ] && echo "px2-deploy: $n file$([ "$n" = 1 ] || echo s) on the card$([ "$KEEP" = 1 ] && echo "; the card's own are kept: tools/px2 restore puts them back")"
 awk -F"$TAB" '$1 == "bound" { print "px2-deploy: " $2 " stands in for the system'"'"'s own until the next restart (or tools/px2 restore)" }' "$W/done"
 say_plan
-[ "$NORESTART" = 1 ] && exit 0
+[ "$NORESTART" = 1 ] && { DONE=1; exit 0; }
 restart
 rc=0
 verify || rc=$?
@@ -784,4 +808,5 @@ if [ -n "$REBOOT_SYS" ] && [ "$rc" = 0 ]; then
 	restart
 	verify || rc=$?
 fi
-exit $rc
+[ "$rc" = 0 ] || exit "$rc"
+DONE=1

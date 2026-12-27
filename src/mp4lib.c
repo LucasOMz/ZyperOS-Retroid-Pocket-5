@@ -12,13 +12,11 @@
 
 #include "i18n.h"
 #include "macfiles.h"
+#include "mp4ext.h"
 
-/* What FFmpeg on the device was measured playing, plus the containers those
- * codecs arrive in. An .mp4 is the same container as an .m4a, often with
- * nothing but sound in it; a video in one plays its sound alone. */
-static const char *AUDIO[] = {
-	"mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wav", NULL
-};
+/* The sound MP4 plays, by extension: src/mp4ext.h's list, the daemon's
+ * index's too */
+static const char *AUDIO[] = { MP4_AUDIO_EXTS, NULL };
 
 /* The containers the device's FFmpeg opens that carry pictures people keep:
  * MP4 and its relatives, Matroska and WebM, AVI, MPEG program and transport
@@ -316,12 +314,27 @@ static void list_dir(const char *dir, names *dirs, names *files)
 	while ((e = readdir(d))) {
 		char full[LIB_PATH * 2];
 		struct stat st;
+		bool is_dir;
 
 		if (card_hidden_name(e->d_name)) continue;
-		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full)
-			continue;
-		if (stat(full, &st) != 0) continue;
-		if (S_ISDIR(st.st_mode)) { if (dirs) names_add(dirs, e->d_name); }
+		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full) continue;
+		/* What the folder's own listing says an entry is, where it says: a
+		 * card's file system does. Every entry was asked after one by one
+		 * before (stat), which is one more read of the card for each song,
+		 * at every start, on the thread that draws: ten thousand songs were
+		 * most of a second before the first frame. A link, and an entry
+		 * the listing does not name the kind of, is still asked after. */
+		if (e->d_type == DT_DIR) {
+			is_dir = true;
+		} else if (e->d_type == DT_REG) {
+			is_dir = false;
+		} else if (e->d_type == DT_LNK || e->d_type == DT_UNKNOWN) {
+			if (stat(full, &st) != 0) continue;
+			is_dir = S_ISDIR(st.st_mode);
+		} else {
+			continue;                   /* a pipe, a device: no folder and no song */
+		}
+		if (is_dir) { if (dirs) names_add(dirs, e->d_name); }
 		else if (files && (g_videos ? ml_is_video(e->d_name) : ml_is_audio(e->d_name)))
 			names_add(files, e->d_name);
 	}

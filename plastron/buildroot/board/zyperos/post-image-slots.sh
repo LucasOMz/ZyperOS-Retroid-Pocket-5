@@ -27,7 +27,15 @@ COMMON=$(dirname "$0")
 # a build without slots, or the other way round) boots nothing (2026-11-06:
 # a Pixel hung at boot on exactly that)
 rm -f "$BINARIES_DIR/boot.cmd" "$BINARIES_DIR/boot.scr"
-cat "$BOARD_DIR/boot-prelude.cmd" "$COMMON/bootstate.cmd" "$TAIL" > "$BINARIES_DIR/boot.cmd"
+# A board whose prelude says how it turns off (zy_off) tries a slot that does
+# not start again, then the other slot, then turns off: its part goes into
+# the loop of start-tries.cmd and start-refused.cmd
+if grep -q '^setenv zy_off ' "$BOARD_DIR/boot-prelude.cmd"; then
+	cat "$BOARD_DIR/boot-prelude.cmd" "$COMMON/bootstate.cmd" "$COMMON/start-tries.cmd" "$TAIL" \
+		"$COMMON/start-refused.cmd" > "$BINARIES_DIR/boot.cmd"
+else
+	cat "$BOARD_DIR/boot-prelude.cmd" "$COMMON/bootstate.cmd" "$TAIL" > "$BINARIES_DIR/boot.cmd"
+fi
 "$HOST_DIR/bin/mkimage" -A arm64 -O linux -T script -C none -n "ZyperOS A/B" \
 	-d "$BINARIES_DIR/boot.cmd" "$BINARIES_DIR/boot.scr" > /dev/null
 
@@ -50,6 +58,13 @@ if [ "$ROOT_BYTES" -gt "$SLOT_BYTES" ]; then
 fi
 echo "post-image-slots: rootfs.squashfs $(( ROOT_BYTES / 1048576 )) MB of the $SLOT slot" \
 	"($(( ROOT_BYTES * 100 / SLOT_BYTES ))%)"
+
+# Every driver this kernel has as a module, and every one a program or a start
+# script loads by name, is in the root, and the kernel is the one they were
+# built with (scripts/image-modules-check.py): a root without one says nothing
+# until a player plugs the adapter or the headphones in
+python3 -I "$COMMON/../../../scripts/image-modules-check.py" --target "$TARGET_DIR" --build "$BUILD_DIR" \
+	--images "$BINARIES_DIR" --br-config "$BR2_CONFIG"
 
 VERSION=$(sed -n 's/^version //p' "$TARGET_DIR/etc/zyperos/system" 2>/dev/null || true)
 printf 'slot=a\ntrial=0\ntry=0\nfell=-\na=%s\nb=-\n' "${VERSION:--}" > "$BINARIES_DIR/bootstate.txt"

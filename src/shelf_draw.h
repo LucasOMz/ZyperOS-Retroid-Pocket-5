@@ -9,6 +9,7 @@
  * the shelf's keys are src/shelf_keys.c. */
 #include "app.h"
 #include "panel.h"
+#include "emptyhome.h"
 #include "libpop.h"
 #include "songpop.h"
 #include "zyperrig.h"
@@ -29,6 +30,16 @@ typedef struct {
 	char cheats_on[64], cheats[160];
 	bool crashed;
 } game_page_state;
+
+/* What is said of game `g` of system `owner` beside its name, read from the
+ * card and the libraries now: its play time, whether it resumes, its
+ * achievements, the firmware it lacks, its cheats. Files are opened, so once
+ * the cursor rests on it and never in a frame. */
+void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p);
+/* Its first part, what the game is to its player: the play time, whether it
+ * resumes, the achievements. The play time is stats_summarize's of STATS_ALL,
+ * the caller's to have run, once for many games: it reads every session. */
+void game_facts_mine(app *a, int owner, const game_entry *g, game_page_state *p);
 
 /* Zyper in the cheer, posed by the rig at the cheer's clock */
 typedef struct { zr_rig z; unsigned now; } cheer_ctx;
@@ -73,6 +84,7 @@ void shelf_focus_sharp_put(app *a, int sys, int idx, SDL_Surface *s, bool card, 
  * game `g` of system `o`, on an order ui_card_order_set began (src/main.c) */
 void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card);
 extern int g_eh_shot;
+extern eh_wait g_eh_wait_shot;     /* and of how far it has come */
 extern songpop g_songpop;
 extern zr_rig g_songpop_zyper;
 extern heatpop_state g_heatpop;

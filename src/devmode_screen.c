@@ -16,6 +16,9 @@
 #include "platform.h"
 #include "usbport.h"
 #include "zyperdraw.h"
+#ifdef ZYPEROS_DESK
+#include "device/deskcable.h"
+#endif
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -161,6 +164,19 @@ static void dev_image_name(unsigned now)
 	g_dimg.started = now ? now : 1;
 }
 
+/* Whether usb0 has the handheld's own address, which the launcher's network
+ * thread gives it. Desk mode's stand-in cable is no interface of the
+ * computer's: its folder says so. */
+static bool dev_cable_has_addr(void)
+{
+	char has[64];
+
+#ifdef ZYPEROS_DESK
+	if (deskcable_on()) return deskcable_own_addr();
+#endif
+	return sshlink_if_addr("usb0", has, sizeof has) && !strcmp(has, plat_cable_addr());
+}
+
 void dev_ssh_tick(void)
 {
 	unsigned now = plat_now_ms();
@@ -211,12 +227,18 @@ void dev_ssh_tick(void)
 	/* The port and the radio are read five times a second at most */
 	if (g_dv.at && now - g_dv.at < 200u) return;
 	g_dv.at = now ? now : 1;
+	/* The link SSH over USB runs on, where no shelf has asked for it yet:
+	 * a start straight back into a game */
+	usblink_first_look(db_dev(), now);
 	f.cable = g_dv_cable = plat_usb_peer() == USB_PEER_COMPUTER;
 	f.over_wifi = devmode_wifi(db_dev());
 	/* The address only when it is wanted: no getifaddrs with the choice off */
 	wip[0] = '\0';
 	f.radio = g_dv.radio = sshlink_radio(ifn, sizeof ifn, wip, f.over_wifi ? sizeof wip : 0);
 	f.cable_spent = false;                   /* sshlink_step's to say */
+	/* Looked at only while the cable's SSH waits to start */
+	f.cable_no_addr = false;
+	if (f.cable && !g_dv.run && !g_dv.spent && !f.radio) f.cable_no_addr = !dev_cable_has_addr();
 	/* The Link Cable's network is the game's alone: SSH over Wi-Fi and its
 	 * name end while the link holds the radio, and come back after */
 	f.link = link_holds_radio();
@@ -387,6 +409,13 @@ static int dev_usb_row(void)
 	return plat_usb_port()->host_default ? devmode_usb(db_dev()) : -1;
 }
 
+bool g_dev_port_kept_shot;
+
+bool dev_usb_keeps_wifi_off(void)
+{
+	return g_dev_port_kept_shot || (!plat_has_wifi() && dev_usb_row() == 1);
+}
+
 static void dev_wifi_message(app *a)
 {
 	char lines[4][LB_LINE];
@@ -453,6 +482,13 @@ static menu_result dev_key(app *a, void *ctx, in_button key, int sel)
  * everything running. */
 void dev_screen(app *a)
 {
+	dev_screen_at(a, DEV_ROW_WIFI);
+}
+
+/* The same page with the cursor on `row` (DEV_ROW_USB: from MENU's Wi-Fi
+ * row while that switch is why there is no Wi-Fi) */
+void dev_screen_at(app *a, int row)
+{
 	static dev_page pg;
 
 	char keydir[CFG_STR * 2];
@@ -462,6 +498,6 @@ void dev_screen(app *a)
 	snprintf(keydir, sizeof keydir, "%s/ssh", P_USERDATA);
 	pg.nkeys = sshlink_keys(keydir);
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),
-	                           .sound = pg.sound },
+	                           .sound = pg.sound, .start_sel = row },
 	         dev_build, dev_key, &pg);
 }

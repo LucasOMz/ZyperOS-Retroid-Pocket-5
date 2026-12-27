@@ -104,7 +104,7 @@ creds:
 
 # tools/i18n.py writes the string tables whenever res/strings or the script
 # is newer, so a tree fresh from git builds (Makefile, I18N_SRC)
-$(I18N_TABLES): $(wildcard res/strings/*.txt) tools/i18n.py
+$(I18N_TABLES): res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 	@python3 tools/i18n.py
 # It writes src/i18n_ids.h as well (committed, and rewritten only when the
 # strings' IDs change). Named here as made with the tables, so make looks at
@@ -156,9 +156,11 @@ FORCE:
 # and src/mp4frame.h, the pictures' shared layout, is the launcher's too, as
 # src/eqdsp.h, the equalizer's five bands, is, and src/xrunburst.h, its
 # underruns in one line a burst, is Diatom's.
-MP4D_SRC := $(wildcard src/mp4d/*.c)
+# The music index's file (src/mp4index.c, written whole through
+# src/atomic.c) is the launcher's too, which loads what MP4 wrote.
+MP4D_SRC := $(wildcard src/mp4d/*.c) src/mp4index.c src/atomic.c
 $(BUILD)/mp4d: $(MP4D_SRC) $(wildcard src/mp4d/*.h) src/mp4frame.h src/monoclock.h src/eqdsp.h \
-               src/xrunburst.h
+               src/xrunburst.h src/mp4index.h src/mp4ext.h src/atomic.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -std=gnu11 \
 	      -D_GNU_SOURCE -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $(MP4D_SRC) \
@@ -193,7 +195,8 @@ $(BUILD)/p2d: $(P2D_SRC) $(wildcard src/p2d/*.h) src/httpd.h src/captive.h src/p
 # screenshot (src/p8draw.c, src/dmodefit.c), its Next Shader (src/p8fx.c,
 # src/p8fx_step.c), and the screenshot's crop, its PNG with zlib and its
 # pop-up (tools/pkshot.c), and the pad it gives PICO-8 while it holds the
-# joypad for the hotkeys (tools/pkvpad.c); a screenshot's buzz and shutter
+# joypad for the hotkeys (tools/pkvpad.c), and a port's copy of the joypad
+# while it holds the joypad itself (tools/pkcopy.c); a screenshot's buzz and shutter
 # (tools/pkfeel.c, the launcher's settings; tools/pkshutter.c, the interface
 # sounds' WAV and mix, src/uisound.c, played through src/pcm_out.c's alsa-lib
 # output on a thread of its own). Developer SSH for the port's length
@@ -216,7 +219,7 @@ PORTKEYS_SRC := tools/portkeys.c tools/pkkeys.c tools/pkset.c src/audioout.c src
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
-                tools/pkvpad.c tools/pkfeel.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
+                tools/pkvpad.c tools/pkcopy.c tools/pkfeel.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
                 tools/pklayer_sunxi.c src/profile.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
@@ -232,7 +235,7 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h 
                    src/heat.h src/throttle.h src/portmenu.h src/powerhold.h tools/pkssh.h src/sshlink.h src/rmtree.h src/mdns.h \
                    src/panelgamma.h src/boost.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
-                   tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h \
+                   tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h src/portpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
                    src/fileio.h src/device/handhelds.h
 	mkdir -p $(BUILD)
@@ -294,7 +297,7 @@ $(BUILD)/cableid: tools/cableid.c src/cableid.c src/cableid.h
 # starts each port in. Part of the system where the device runs ports (its
 # helper "ports"), as the root and the kernel it needs are: plastron's
 # package/zyperos puts it in /usr/lib/zyperos, not in the card's payload
-$(BUILD)/portroot: tools/portroot.c src/portroot.c src/portroot.h
+$(BUILD)/portroot: tools/portroot.c src/portroot.c src/portroot.h src/portpad.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isrc $(LDFLAGS) \
 	      -o $@ tools/portroot.c src/portroot.c

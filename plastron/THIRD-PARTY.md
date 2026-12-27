@@ -25,9 +25,9 @@ Diatom's.
 - **Buildroot** 2026.02.3 (GPL-2.0-or-later), https://buildroot.org: builds
   each system, its compiler and every package in it.
 - **The packages in each image**, with their versions, licenses and where
-  they come from: `buildroot/board/px2/third-party-packages.md` for the GKD
-  Pixel 2 and `buildroot/board/brick/third-party-packages.md` for the TrimUI
-  Brick, made from Buildroot's own manifest of a release build
+  they come from: `buildroot/board/<board>/third-party-packages.md`, one for
+  each handheld's image and on its card as `Licenses/plastron-packages.md`,
+  made from Buildroot's own manifest of a release build
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
   exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.
@@ -36,6 +36,17 @@ Diatom's.
   modules vendored in it, on the four release handhelds. Buildroot's Go
   (go-bin, Go 1.26.3, BSD-3-Clause) builds it; a release's sources tar
   carries Go's source too.
+- **libtelio** 6.2.6 (GPL-3.0-only), by Nord Security,
+  https://github.com/NordSecurity/libtelio: ZyperOS's Private Network over
+  NordVPN Meshnet, built from its source with ZyperOS's program in it
+  (`buildroot/package/zyper-meshnet`), its Rust crates vendored at the
+  download. Buildroot's Rust (rust-bin 1.88.0, Apache-2.0 or MIT) builds it.
+- **Tailscale** 1.106.8 (BSD-3-Clause), https://github.com/tailscale/tailscale:
+  ZyperOS's Private Network over Tailscale, built from its source with
+  ZyperOS's program in it (`buildroot/package/zyper-tailscale`), its Go
+  modules vendored at the download. Go 1.27.4 (BSD-3-Clause) builds it, for
+  it alone (`buildroot/package/tailscale-go`); a release's sources tar
+  carries that Go's source too.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 - **ladspa.h**, the LADSPA 1.1 API header (LGPL-2.1-or-later), by Richard
