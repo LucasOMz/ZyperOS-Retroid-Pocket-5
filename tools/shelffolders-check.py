@@ -46,7 +46,9 @@ import subprocess
 import sys
 import time
 import zlib
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import fakediatom
 import scratch
@@ -292,7 +294,8 @@ def shots(binary, card, tmp):
         (card / f).parent.mkdir(parents=True, exist_ok=True)
         (card / f).write_bytes(b'x')
         if 'openbor' in f:      # its time is its file's
-            t = time.mktime((2026, 11, 20, 9, 12, 45 - k, 0, 0, -1))
+            # in the launcher's zone (src/db.c's timezone), not this computer's
+            t = datetime(2026, 11, 20, 9, 12, 45 - k, tzinfo=ZoneInfo('America/New_York')).timestamp()
             os.utime(card / f, (t, t))
     subprocess.run([str(binary), '--set', 'startup_system=Screenshots'], env=env_of(card), cwd=ROOT, check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
