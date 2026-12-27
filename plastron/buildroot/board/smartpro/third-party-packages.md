@@ -86,11 +86,13 @@ the boot loader and the closed parts.
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |
+| x264 | baee400fa9ced6f5481a728138fed6e867b0ff7f | GPL-2.0+ | https://code.videolan.org/videolan/x264.git |
 | xr829-firmware | sonic-pad-7f37a7f-trimui-1.1.1 | PROPRIETARY | XRadio: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md) |
 | xz | 5.8.3 | Public Domain, BSD-0-Clause, GPL-2.0+, GPL-3.0+, LGPL-2.1+ | https://github.com/tukaani-project/xz/releases/download/v5.8.3 |
 | zip | 3.0 | Info-ZIP | https://sourceforge.net/projects/infozip/files/Zip%203.x%20%28latest%29/3.0 |
 | zoneinfo | 2026f | Public domain | https://www.iana.org/time-zones/repository/releases |
 | zstd | 1.5.7 | BSD-3-Clause or GPL-2.0 | https://github.com/facebook/zstd/releases/download/v1.5.7 |
 | zyper-meshnet | 6.2.6 | GPL-3.0-only, vendored dependencies licenses probably not listed | https://github.com/NordSecurity/libtelio/archive/v6.2.6 |
+| zyper-tailscale | 1.106.8 | GPL-3.0-only (the program), BSD-3-Clause (Tailscale), vendored dependencies licenses probably not listed | https://github.com/tailscale/tailscale/archive/v1.106.8 |
 | zyperos | from its repository | GPL-3.0+ | ZyperOS, https://github.com/tarikbc/ZyperOS |
 | zyperos-eq | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |

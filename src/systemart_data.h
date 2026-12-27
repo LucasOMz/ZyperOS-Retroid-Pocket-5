@@ -99,6 +99,10 @@ static const sa_frame SA_FRAMES_BOOKS[] = {
     { 0, 0 },
 };
 
+static const sa_frame SA_FRAMES_BORDERS[] = {
+    { 0, 0 },
+};
+
 static const sa_frame SA_FRAMES_COLECO[] = {
     { 0, 850 }, { 1, 150 }, { 2, 100 }, { 3, 70 }, { 4, 60 }, { 5, 60 }, { 6, 60 }, { 7, 80 },
     { 8, 70 }, { 9, 210 }, { 10, 280 }, { 9, 210 }, { 8, 80 }, { 10, 60 }, { 5, 60 }, { 4, 60 },
@@ -413,6 +417,7 @@ static const sa_asset SA_ASSETS[] = {
     { "BGM", "system-icons/BGM.png", "system-icons/BGM-still.png", 256, 0, 0, 1, 0, 0, 0, 0, 0, SA_FRAMES_BGM },
     { "BIOS", "system-icons/BIOS.png", "system-icons/BIOS-still.png", 256, 0, 0, 1, 0, 0, 0, 0, 0, SA_FRAMES_BIOS },
     { "BOOKS", "system-icons/BOOKS.png", "system-icons/BOOKS-still.png", 256, 0, 0, 1, 0, 0, 0, 0, 0, SA_FRAMES_BOOKS },
+    { "BORDERS", "system-icons/BORDERS.png", "system-icons/BORDERS-still.png", 256, 0, 0, 1, 0, 0, 0, 0, 0, SA_FRAMES_BORDERS },
     { "COLECO", "system-icons/COLECO.png", "system-icons/COLECO-still.png", 256, 2, 10, 37, 26, 49, 191, 139, 6000, SA_FRAMES_COLECO },
     { "COLLECTIONS", "system-icons/COLLECTIONS.png", "system-icons/COLLECTIONS-still.png", 256, 2, 4, 8, 40, 34, 172, 176, 2040, SA_FRAMES_COLLECTIONS },
     { "DC", "system-icons/DC.png", "system-icons/DC-still.png", 256, 2, 12, 30, 50, 14, 146, 195, 6000, SA_FRAMES_DC },

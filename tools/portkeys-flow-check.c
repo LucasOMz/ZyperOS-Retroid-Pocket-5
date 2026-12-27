@@ -147,6 +147,16 @@ static void overlay_end(void) { overlay_ends++; }
  * steps (boost_clock): how often each was asked for */
 static int plugs, boost_clocks;
 static void plug_changed(void) { plugs++; }
+/* No TV plays the sound here (tools/speakerquiet-check.c has the rule) */
+static int tv_quiet_wait(void) { return -1; }
+static void tv_quiet_tick(void) {}
+static void level_back(void) {}
+/* And no share runs (tools/shareidle-check.c has the rule) */
+static int screenshare_alone_wait(void) { return -1; }
+static void screenshare_alone_tick(long now) { (void)now; }
+static int screenshare_hold_tick(long now) { (void)now; return -1; }
+static int share_stops;
+static void sharesign_stop(void) { share_stops++; }
 static void boost_clock(const pkkeys *k) { (void)k; boost_clocks++; }
 static int mock_close(int fd) { (void)fd; closes++; return 0; }
 static void press(const pk_step *s)
@@ -202,13 +212,21 @@ static int hot_dos;
 static int hot_do(unsigned acts) { hot_dos++; hot_done |= acts; return 0; }
 static idle_clock idle_c;
 static bool idle_input, idle_charging, idle_fired;
+/* The pill of a recording of the screen (outside the extracted code): up as long as one is made */
+static struct { bool on; } P;
 /* MENU's chords over a port (outside the extracted code): the screenshot,
  * here only counted, and the lock, the launcher's over the port stopped
  * (lock_show: menu_show_as with PORT_MENU_LOCK_ARG, whose stop and go is
  * menu_show_fb's, below): how often, and what it answers, 1 when the
  * launcher locked over the port */
 static int shots_taken, lock_shows, lock_answer;
-static void shot_take(void) { shots_taken++; }
+static void shot_pressed(void) { shots_taken++; }
+/* The recording (rec_tick, outside the extracted code): asked at every pass,
+ * with the clock the buttons are on, and told as the handheld turns off */
+static int rec_wait = -1, rec_ticks, rec_offs;
+static int64_t rec_keys_ms;
+static int rec_tick(long now, int64_t keys_ms) { (void)now; rec_ticks++; rec_keys_ms = keys_ms; return -1; }
+static void rec_off(void) { rec_offs++; }
 static int lock_show(void) { lock_shows++; return lock_answer; }
 /* The pad PICO-8 reads while portkeys holds the joypad (vpad_*, outside the
  * extracted code): the joypad's events handed to it, in order, and the
@@ -415,6 +433,10 @@ static bool btvol_set(const char *sink, int level)
 #define L levels
 #include "portkeys-headset.inc"
 #undef L
+/* The level written on the codec (apply_volume, outside the extracted code),
+ * the headset's with it: how often */
+static int applies;
+static void apply_volume(void) { applies++; headset_volume(); }
 static void headset_checks(void)
 {
 	pk_levels was = levels;
@@ -625,7 +647,7 @@ static void reset(void)
 	vpad_held = vpad_home = false; vpad_wait = -1; vpad_polls = vpad_resyncs = vpad_gone = vpad_events = 0;
 	vpad_axes = vpad_axis_code = vpad_axis_value = 0;
 	pc_wait = -1; pc_polls = pc_resyncs = pc_gone = pc_events = pc_ffs = 0;
-	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false;
+	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false; P.on = false;
 	memset(has_menu, 0, sizeof has_menu); memset(has_vol, 0, sizeof has_vol);
 	memset(dropped, 0, sizeof dropped); memset(resync, 0, sizeof resync);
 	lost_menu = lost_vol = false; ev_clock = CLOCK_MONOTONIC;
@@ -666,10 +688,12 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
+	applies = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
+	ck(applies == 1, "the level written once by this side after a launcher had the codec");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
@@ -718,7 +742,9 @@ static void menu_waiting_checks(void)
 
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
+	applies = 0;
 	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(applies == 1, "the level written once after the menu over a port still starting too");
 	snprintf(want, sizeof want, "kill -900 STOP|still 51|follower held|launcher %s|launcher ended|follower on|"
 	         "loading screen back|queues emptied 900|kill -900 CONT|", PORT_MENU_WAITING);
 	ck(r == 1 && menu_reaped == 1 && !strcmp(trail, want),
@@ -1256,13 +1282,14 @@ int main(void)
 	ck(hot_done == (1u << CHORD_QUIT), "X a moment before SELECT is the same chord: Quit");
 	/* Auto Off over your PICO-8 (src/idle.h): its time with no key, the
 	 * looks under IDLE_GAP_MS apart, is one USR1 to launch.sh, as POWER;
-	 * the charger holds it, a longer gap (the in-game menu was up) starts it
+	 * the charger and a recording of the screen hold it, a longer gap (the in-game menu was up) starts it
 	 * again, and with Auto Off at Never the loop is not woken for it */
-	for (int c = 0; c < 4; c++) {
+	for (int c = 0; c < 5; c++) {
 		reset(); n = 1; has_vol[0] = true; limit = 6; ready = 0;
 		idle_c.seconds = c == 3 ? 0 : 2;
 		for (int i = 0; i < 6; i++) times[i] = 1000 + 800 * i;
 		if (c == 1) { batt_len = 1; batt_seq[0] = 50; batt_charging = true; }
+		P.on = c == 4;
 		/* 2.4 s after its first look without the gap, 1.6 s after the gap */
 		if (c == 2) { limit = 4; for (int i = 1; i < 6; i++) times[i] += 1500; }
 		run_loop();
@@ -1270,6 +1297,7 @@ int main(void)
 		   c == 0 ? "Auto Off: no key for its time is one USR1 to launch.sh" :
 		   c == 1 ? "Auto Off: the charger holds the clock" :
 		   c == 2 ? "Auto Off: a gap past IDLE_GAP_MS starts the clock again" :
+		   c == 4 ? "Auto Off: a recording of the screen holds the clock" :
 		            "Auto Off at Never ends nothing");
 		if (c == 0) ck(waits[0] > 0 && waits[0] <= (int)IDLE_GAP_MS - 100,
 		               "Auto Off: the loop looks well inside its gap while it counts");

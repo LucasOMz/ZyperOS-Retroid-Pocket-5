@@ -303,9 +303,9 @@ def c_literal(s):
 
 # The areas the launcher never reads: the pages' (res/web/i18n/) and the
 # boot screen's pictures' (design/tools/genfirststart.py). Left out of its tables.
-NOT_C = ("web.", "boot.", "play.")
+NOT_C = ("web.", "boot.", "play.", "watch.")
 # The areas res/web/i18n/LANG.js carries, and where each is read
-PAGES = ("web.", "play.")
+PAGES = ("web.", "play.", "watch.")
 
 
 def flat(strs):
@@ -468,15 +468,15 @@ def uses():
                 for m in re.finditer(r"\bS_[A-Z0-9_]+\b", line):
                     c.setdefault(m.group(0), []).append("%s:%d" % (os.path.relpath(path, ROOT), n))
     # The File Transfer page names a string without its web., the play
-    # page its own by their whole ID and File Transfer's PIN words (one
-    # /i18n.js has both) without the web.
-    for folder, prefix in ((("res", "web"), "web."), (("res", "web", "play"), "")):
+    # page and the watch page (Share Screen's) their own by their whole ID and
+    # File Transfer's PIN words (one /i18n.js has all) without the web.
+    for folder, prefix in ((("res", "web"), "web."), (("res", "web", "play"), ""), (("res", "web", "watch"), "")):
         for path in glob.glob(os.path.join(ROOT, *folder, "*.js")) + glob.glob(os.path.join(ROOT, *folder, "*.html")):
             with open(path, encoding="utf-8") as f:
                 for n, line in enumerate(f, 1):
                     for m in re.finditer(r"""(?:\bt|\btn)\(\s*["']([a-z0-9_.]+)["']|data-t(?:-[a-z]+)?=["']([a-z0-9_.]+)["']""", line):
                         sid = m.group(1) or m.group(2)
-                        pre = prefix if prefix or sid.startswith("play.") else "web."
+                        pre = prefix if prefix or sid.startswith(("play.", "watch.")) else "web."
                         web.setdefault(pre + sid, []).append("%s:%d" % (os.path.relpath(path, ROOT), n))
     return c, web
 

@@ -139,11 +139,13 @@
 #include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
+#include "toastplace.h"
 #include "panelgamma.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "port_power.h"
 #include "rumble_evdev.h"
+#include "speakerquiet.h"
 #include "themefile.h"
 #include "xrunburst.h"
 
@@ -519,15 +521,19 @@ static void jack_open(void)
 		                "volume uses the speaker window");
 }
 
-static int jack_present(void)
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
 {
 	unsigned long bits[NLONGS(SW_MAX)];
 
-	if (g_jack_fd < 0) return 0;
+	if (g_jack_fd < 0) return -1;
 	memset(bits, 0, sizeof bits);
-	if (ioctl(g_jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return 0;
+	if (ioctl(g_jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
+
+/* For the volume's window: a jack not known is the speaker's */
+static int jack_present(void) { return jack_state() == 1; }
 
 static int att_top(void) { return jack_present() ? HP_ATT_TOP    : SPK_ATT_TOP; }
 static int att_bot(void) { return jack_present() ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM; }
@@ -574,14 +580,36 @@ static int gain_io(long *val, int write) { return ctl_io(GAIN_CTL, val, write); 
 
 static int g_jack_was = -1;         /* jack state at the last write; -1 = never */
 
+/* The speaker silent while a TV plays the sound (speakerquiet.h): the
+ * launcher's word, and whether it cut the speaker at the last write */
+static spkquiet g_tv_quiet;
+static bool     g_tv_quiet_was;
+
+static bool tv_quiet_now(void)
+{
+	char dev[128];
+	bool dac;
+
+	if (!spkquiet_holds(&g_tv_quiet, (unsigned)(diatom_port_now_us() / 1000u))) return false;
+	/* The device as the launcher names it: "usb" for a DAC, empty or
+	 * "default" for the codec, else a Bluetooth headset (SETAUDIO) */
+	diatom_port_audio_get(dev, sizeof dev);
+	dac = !strcmp(dev, "usb");
+	return spkquiet_cuts(true, g_tv_quiet.all, jack_state(), dac, !dac && dev[0] && strcmp(dev, "default"));
+}
+
 static void gain_apply(void)
 {
 	bool cut = g_level <= 0 || g_muted;
-	long v   = cut ? 0 : level_to_raw(g_level);
+	bool tv  = tv_quiet_now();
+	long v   = spkquiet_cut(g_level, g_muted, tv) ? 0 : level_to_raw(g_level);
+	/* Never cut for a TV: the share takes this volume off again, which it
+	 * cannot at 0 (speakerquiet.h) */
 	long usb = cut ? 0 : USB_RAW_MAX - ladder_window_raw(g_level, GAIN_LEVELS,
 	                                                     USB_ATT_TOP, USB_ATT_BOTTOM);
 
 	g_jack_was = jack_present();
+	g_tv_quiet_was = tv;
 	gain_io(&v, 1);
 	ctl_io(USB_CTL, &usb, 1);
 }
@@ -596,7 +624,12 @@ static bool g_jack_moved;
  * handover (g_jack_was -1), which finds the plug as it was. */
 static void gain_jack_poll(void)
 {
-	if (jack_present() == g_jack_was || g_level < 0) return;
+	if (g_level < 0) return;
+	if (jack_present() == g_jack_was) {
+		/* A TV that began to play the sound, or stopped */
+		if (tv_quiet_now() != g_tv_quiet_was) gain_apply();
+		return;
+	}
 	if (g_jack_was >= 0) __atomic_store_n(&g_jack_moved, true, __ATOMIC_RELAXED);
 	gain_apply();
 }
@@ -797,6 +830,8 @@ static void backlight_write(int raw)
 
 /* ==================== GL ==================================================== */
 
+#include "rec_host.h"   /* the recording pill, drawn there */
+#include "recplane.h"
 #include "gles_draw.h"
 
 /* ==================== KMS =================================================== */
@@ -926,9 +961,12 @@ static bool take_display(void)
 	return true;
 }
 
+static void rec_beside_off(void);
+
 static void give_display(void)
 {
 	if (!g_have_master) return;
+	rec_beside_off();
 	if (drmDropMaster(g_drm_fd) != 0)
 		port_logf(DIATOM_LOG_WARN, RK_PORT ": drop master: %s", strerror(errno));
 	g_have_master = false;
@@ -1119,6 +1157,43 @@ unsigned diatom_port_refreshes_missed(void)
 	return __atomic_load_n(&g_refreshes_missed, __ATOMIC_RELAXED);
 }
 
+/* The pill of a recording of the whole screen (rec_host.h), on the display's
+ * cursor window (recplane.h). The presenting thread's, once a frame is on the
+ * panel: no flip is under way then, and the window's change waits for none */
+static bool g_beside_up;
+
+static recplane_panel beside_panel(void)
+{
+	return (recplane_panel){ g_drm_fd, g_crtc_id, g_mode.hdisplay, g_mode.vdisplay };
+}
+
+static void rec_beside_off(void)
+{
+	const recplane_panel p = beside_panel();
+
+	if (g_beside_up) recplane_hide(&p);
+	g_beside_up = false;
+	__atomic_store_n(&g_rec_refused, false, __ATOMIC_RELAXED);
+}
+
+static void rec_beside(void)
+{
+	static rec_drawn d;
+	const recplane_panel p = beside_panel();
+	bool moved;
+	int x, y;
+
+	if (g_surface_w <= 0 || !rec_paint(&d, true, unit_scale(), &moved)) {
+		rec_beside_off();
+		return;
+	}
+	if (!moved && g_beside_up) return;
+	recpill_place(unit_scale(), d.w, g_surface_w, g_hud_on ? g_rec_under : 0,
+	              __atomic_load_n(&g_lowbat, __ATOMIC_RELAXED), &x, &y);
+	g_beside_up = recplane_show(&p, d.px, d.w, d.h, x, y, d.look.share != 0);
+	__atomic_store_n(&g_rec_refused, d.look.share && !g_beside_up, __ATOMIC_RELAXED);
+}
+
 /* Put what was just swapped on glass, and wait until it is. */
 static void show_frame(void)
 {
@@ -1180,7 +1255,11 @@ static void show_frame(void)
 
 	if (g_shown_bo) gbm_surface_release_buffer(g_gbm_surface, g_shown_bo);
 	g_shown_bo = bo;
+	if (done) __atomic_store_n(&g_on_glass, true, __ATOMIC_RELAXED);
+	rec_beside();
 }
+
+bool diatom_port_on_glass(void) { return __atomic_load_n(&g_on_glass, __ATOMIC_RELAXED); }
 
 /* ==================== the presenting thread ================================= */
 
@@ -1809,6 +1888,10 @@ int diatom_port_level_read(diatom_level_kind kind)
 		 * the level the hardware is at, read here the first frame after a
 		 * handover, before any press writes one. */
 		if (gain_io(&v, 0) < 0) return -1;
+		/* Cut for a TV, the register says nothing of the player's level:
+		 * unknown until the launcher's SETLEVEL, which follows each RUN
+		 * and RESUME, or the launcher would be told 0 */
+		if (v == 0 && tv_quiet_now()) return -1;
 		g_level = raw_to_level((int)v);
 		return g_level;
 	case DIATOM_LEVEL_BRIGHTNESS:
@@ -1927,6 +2010,11 @@ void diatom_port_mute_set(bool on)
 }
 
 bool diatom_port_mute_get(void) { return g_muted; }
+
+/* With no jack read, headphones are not known from the speaker and go silent
+ * with it: the launcher's SPEAKER_QUIET_ALL */
+void diatom_port_speaker_quiet_set(bool on) { spkquiet_ask(&g_tv_quiet, on, !RK_JACK); }
+bool diatom_port_speaker_quiet_get(void) { return g_tv_quiet.asked; }
 
 /* The GPU's devfreq node and its steps: the RK3326's ff400000.gpu and its
  * OPPs 200 to 520 MHz on the Pixel 2 and the R36S (plastron's

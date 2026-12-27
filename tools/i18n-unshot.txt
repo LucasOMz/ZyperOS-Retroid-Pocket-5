@@ -198,6 +198,9 @@ hare.moved
 hare.cannot_move
 hare.move_into_itself
 hare.move_exists
+hare.border_not_png
+hare.border_not_read
+hare.border_not_fit
 
 # heat: no shot draws it yet
 heat.head
@@ -333,6 +336,23 @@ scraper.sgdb_refused
 scraper.sgdb_not_checked
 scraper.unlink_key_ask
 scraper.names_n.one
+
+# screenshare: no shot draws it yet
+screenshare.value_watching.one  # one who watches, in MENU's row; its shots have two, which draw .other
+screenshare.needs_net  # a message in lines after A on Share Screen's row (result_message, src/shareview_screen.c), asked live
+screenshare.no_start  # a message in lines, as screenshare.needs_net
+screenshare.news_joined  # a pop-up over a game or a menu while the screen is shared (op_notice, src/shareview_screen.c), and --popup has no kind for it
+screenshare.news_left  # a pop-up, as screenshare.news_joined
+screenshare.news_stopped  # a pop-up, as screenshare.news_joined
+screenshare.news_smaller  # a pop-up, as screenshare.news_joined
+screenshare.news_new_code  # a pop-up, as screenshare.news_joined
+screenshare.news_pin_off  # a pop-up, as screenshare.news_joined
+screenshare.news_tv_on  # a pop-up, as screenshare.news_joined
+screenshare.news_tv_stopped  # a pop-up, as screenshare.news_joined
+screenshare.news_wifi_gone  # a pop-up, as screenshare.news_joined
+screenshare.news_no_picture  # a pop-up, as screenshare.news_joined
+screenshare.news_port  # a pop-up, as screenshare.news_joined: on the home, after a port that ended a share
+screenshare.busy_recording  # a pop-up, as screenshare.news_joined: A on the row while a recording runs
 
 # search: no shot draws it yet
 search.heading

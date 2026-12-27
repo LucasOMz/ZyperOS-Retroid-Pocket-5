@@ -226,13 +226,13 @@ static void check_up_to_date(void)
 	syncstat_check(&st, two, 2, true, t);
 	CHECK(!st.up && st.last_done == t && !strcmp(st.away, "Den PC") && st.away_seen == t - 3 * 3600,
 	      "one not reached: not up to date, synced with the Brick now, Den PC kept by name");
-	syncstat_value(&st, SR_RUN, t, 60, v, sizeof v);
+	CHECK(!syncstat_value(&st, SR_RUN, t, 60, v, sizeof v), "no name in the words yet, and it says so");
 	CHECK(!strcmp(v, "Synced just now"), "the engine on a minute: Den PC not named yet (it may come), got %s", v);
-	syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v), "Den PC is in the words, and it says so");
 	snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Den PC");
 	CHECK(!strcmp(v, want) && !strcmp(v, "Den PC: not seen"),
 	      "the engine on SYNCSTAT_AWAY_S: \"%s\", got \"%s\"", want, v);
-	syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(!syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v), "a wait names nobody");
 	CHECK(!strcmp(v, "Battery low"), "a wait says the wait, got %s", v);
 	/* Away just under the line: not named; just over: named */
 	two[0].seen = t - SYNCSTAT_AWAY_S + 1;
@@ -559,6 +559,33 @@ static void check_groups(void)
 	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4100, NULL, 0, NULL, NULL, &r);
 	CHECK(!db_has(lb, "coreopt.GB.mgba_gb_model") && r.changed[SG_GAMEOPTS] == 0,
 	      "the Brick, another model, never had it");
+	/* The rows of a moved game that is being looked for (src/gamern_ask.h)
+	 * are not told as taken away, nor written again under its old name */
+	db_aside(la, "a move", "cheats.NDS.Moss Knight.nds");
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4200, NULL, 0, NULL, NULL, &r);
+	CHECK(file_has(p1, "set\tgameopts\tL\tcheats.NDS.Moss Knight.nds\t1000\t1\t0,2"), "a cheat's row set aside is still on");
+	CHECK(!db_has(la, "cheats.NDS.Moss Knight.nds"), "and no new game of that name gets it");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4300, NULL, 0, NULL, NULL, &r);
+	CHECK(db_has(lb, "cheats.NDS.Moss Knight.nds"), "and on the Brick too");
+	db_set_str(lb, "cheats.NDS.Moss Knight.nds", "1");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4400, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4500, NULL, 0, NULL, NULL, &r);
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "1"), "the Brick's newer word is taken, got %s", v);
+	CHECK(db_aside_back(la, "a move", "cheats.NDS.Moss Knight.nds", "cheats.NDS.Moss.nds"), "the game is found");
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "1"), "and the newer word stays, got %s", v);
+	/* A row that a rename left under the old name (DB_LEFT_ROW) is that
+	 * rename's until another handheld chooses something else there */
+	db_set_str(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds", "1");
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4600, NULL, 0, NULL, NULL, &r);
+	CHECK(db_has(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds"), "nothing new from the others, and the mark stays");
+	db_set_str(lb, "cheats.NDS.Moss Knight.nds", "2");
+	syncgroups_merge(dbb, lb, all, dir, "BBBBBBB", "Brick 0C11", "brick", 4700, NULL, 0, NULL, NULL, &r);
+	syncgroups_merge(da, la, all, dir, "AAAAAAA", "Pixel 2 7F2A", "pixel2", 4800, NULL, 0, NULL, NULL, &r);
+	db_get_str(la, "cheats.NDS.Moss Knight.nds", v, sizeof v, "");
+	CHECK(!strcmp(v, "2"), "the Brick's newer cheats are taken, got %s", v);
+	CHECK(!db_has(la, DB_LEFT_ROW "cheats.NDS.Moss Knight.nds"), "and they are the Brick's: the rename's mark is gone");
 
 	/* Accounts and networks, their own folder, with their group on on both */
 	{

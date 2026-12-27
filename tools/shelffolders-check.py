@@ -28,7 +28,10 @@ empty Roms/Arcade:
 8. a set in two folders with a save state in the one that comes later: that
    one is the shelf's, from the card and from the saved library alike;
 9. a card with one folder a system: the log says nothing new, and the saved
-   library is the file it always was.
+   library is the file it always was;
+10. a game moved on the File Transfer page, its rows not followed yet: the
+    start ends the move and reads the card, not the saved library, which has
+    the game at its old path.
 
 Every wait is for a line of the launcher's log or a file. --binary runs
 another launcher, to show this check fails there."""
@@ -333,16 +336,20 @@ def shots(binary, card, tmp):
             # in the launcher's zone (src/db.c's timezone), not this computer's
             t = datetime(2026, 11, 20, 9, 12, 45 - k, tzinfo=ZoneInfo('America/New_York')).timestamp()
             os.utime(card / f, (t, t))
-    subprocess.run([str(binary), '--set', 'startup_system=Screenshots'], env=env_of(card), cwd=ROOT, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    r = subprocess.run([str(binary), '--shot', str(tmp / 'shots.png'), '--screen', 'games', '--shelf-press',
-                        ','.join(['a'] + ['right'] * (len(newest) - 1))],
-                       env=env_of(card), cwd=ROOT, capture_output=True, text=True)
-    (tmp / '10-shots.log').write_text(r.stderr)
-    seen = re.findall(r'^shelf-press: \w+ -> top \[(.*?)\] \d+/(\d+)', r.stderr, re.M)
-    check(r.returncode == 0, f'the shelf is built ({r.returncode})')
-    check([f for f, _ in seen] == newest and {n for _, n in seen} == {str(len(newest))},
-          f'each by its own folder, the newest first ({seen})')
+    # Album's page has them all (its group's shelf is no shelf of its own): it
+    # names its first two, so the first two are taken off and the next asked for
+    seen = []
+    for k in range(0, len(newest), 2):
+        r = subprocess.run([str(binary), '--shot', str(tmp / 'shots.png'), '--album', 'library'],
+                           env=env_of(card), cwd=ROOT, capture_output=True, text=True)
+        (tmp / f'10-shots-{k // 2}.log').write_text(r.stderr)
+        got = re.search(r'^album: (\d+) pictures, first \[(.*?)\] second \[(.*?)\]', r.stderr, re.M)
+        check(r.returncode == 0 and got and got[1] == str(len(newest) - k),
+              f'Album has the {len(newest) - k} on the card ({r.returncode}, {got and got[1]})')
+        seen += got.groups()[1:] if got else []
+        for f in newest[k:k + 2]:
+            (card / f).unlink()
+    check(seen == newest, f'each by its own folder, the newest first ({seen})')
 
 
 def one_folder(binary, card, tmp):
@@ -357,6 +364,39 @@ def one_folder(binary, card, tmp):
     text = (card / 'userdata/saved-library').read_text().splitlines()
     check([x.split('\t')[1] for x in text if x.startswith('shelf\t') and x.split('\t')[-1] in CPS] == ['2'] and
           sum(x.startswith('game\t') for x in text) == 4, 'and the saved library has its one listing')
+
+
+def moved(binary, card, tmp):
+    print('a game moved from the page, its rows not followed yet')
+    game, old, new = 'Kirby.nes', card / 'Roms/NES/Kirby.nes', card / 'Roms/NES/Sets/Kirby.nes'
+    st = old.stat()
+    new.parent.mkdir()
+    old.rename(new)
+    # The note as gr_move_note writes it (src/gamern_ask.c)
+    note = '\n'.join(['0', '0', 'NES', 'NES', game, f'Sets/{game}', str(old), str(new),
+                      str(st.st_size), str(int(st.st_mtime)), ''])
+    lib = sqlite3.connect(card / 'shared/.zyperos/library.db')
+    with lib:
+        lib.execute('INSERT INTO settings(key, value) VALUES (?, ?)', (f'moving.{st.st_size}.{old}', note))
+        lib.execute('INSERT OR REPLACE INTO games(folder, file, title) VALUES (?, ?, ?)', ('NES', game, 'Kirby'))
+    lib.close()
+
+    def body(s):
+        check(s.has("rename: 1 moved games' rows followed"), 'the start ends the move')
+        check(s.has('saved library: not used, a game moved since'), 'and reads the card')
+        check(s.games('NES') == [2] and s.has('saved library: the card is as the shelves show it'),
+              f'the shelf is right from the first frame ({s.games("NES")})')
+    walk(binary, card, tmp, '11-moved', body)
+    lib = sqlite3.connect(card / 'shared/.zyperos/library.db')
+    rows = [f for (f,) in lib.execute("SELECT file FROM games WHERE title = 'Kirby'")]
+    left = lib.execute("SELECT count(*) FROM settings WHERE key LIKE 'moving.%'").fetchone()[0]
+    lib.close()
+    check(rows == [f'Sets/{game}'] and not left, f'its details are at the new path, and no note is left ({rows}, {left})')
+
+    def again(s):
+        check(not s.has('not used, a game moved') and s.has('saved library: the card is as the shelves show it'),
+              'the next start is from the saved library')
+    walk(binary, card, tmp, '12-after', again)
 
 
 def main():
@@ -381,6 +421,7 @@ def main():
         played_copy(binary, card, tmp)
         shots(binary, card, tmp)
         one_folder(binary, card, tmp)
+        moved(binary, card, tmp)
     finally:
         if not args.keep and not fails:
             shutil.rmtree(tmp, ignore_errors=True)

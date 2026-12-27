@@ -20,6 +20,7 @@
 #include "menubutton.h" /* SELECT held as MENU: its hold and its mark */
 #include "osdbar.h" /* the volume and brightness bar, drawn here and elsewhere */
 #include "powerhold.h"
+#include "private.h"  /* a frame with a secret, and the capture of the system */
 #include "pwron.h"
 #include "rumble.h" /* the motor's tap as a hold is done, at MENU's Rumble */
 #include "theme.h"  /* which theme the bar is drawn in */
@@ -580,6 +581,12 @@ static bool g_menu_again;
 
 void plat_menu_again(void) { g_menu_again = true; }
 
+bool plat_menu_holds(in_button b) { return ie_chord_held(engine(), b); }
+
+static void (*g_each_poll)(void);
+
+void plat_each_poll(void (*fn)(void)) { g_each_poll = fn; }
+
 static void menu_pill(void);
 static void home_pill(void);
 
@@ -591,6 +598,7 @@ void plat_menu_after(in_state *st)
 	 * as this poll left them */
 	menu_pill();
 	home_pill();
+	if (g_each_poll) g_each_poll();
 	/* POWER clicked with music playing: the lock, on any screen */
 	if (plat_power_clicked() && g_power_click) g_power_click(st);
 	b = ie_due(engine());
@@ -771,8 +779,24 @@ unsigned in_glide_ms(const in_state *st, unsigned ms)
 static bool run_power_pressed;
 
 bool plat_run_power_pressed(void) { return run_power_pressed; }
-void plat_note_power_pressed(void) { run_power_pressed = true; }
-void plat_set_power_pressed(bool on) { run_power_pressed = on; }
+void plat_note_power_pressed(void) { plat_set_power_pressed(true); }
+void plat_set_power_pressed(bool on)
+{
+	run_power_pressed = on;
+	plat_ending(on);
+}
+
+void plat_ending(bool on)
+{
+	const char *path = plat_flag(ZYPEROS_ENDING_FLAG);
+	FILE *f;
+
+	if (!on) {
+		unlink(path);
+		return;
+	}
+	if ((f = fopen(path, "w"))) fclose(f);
+}
 
 extern char **environ;
 
@@ -821,7 +845,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 	size_t alen = strlen(argv[0]);
 
 	if (!env) return -1;
-	run_power_pressed = false;
+	plat_set_power_pressed(false);
 	pid = fork();
 	if (pid < 0) { free(env); return -1; }
 	if (pid == 0) {
@@ -853,7 +877,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		if (r < 0) return -1;
 		usleep(100 * 1000);
 		if (device_power_pressed() && ms_since_term < 0) {
-			run_power_pressed = true;
+			plat_set_power_pressed(true);
 			kill(pid, SIGTERM);
 			ms_since_term = 0;
 		}
@@ -911,7 +935,10 @@ const char *plat_flag(const char *path)
 
 void plat_request_poweroff(void)
 {
-	FILE *f = fopen(plat_flag(ZYPEROS_POWEROFF_FLAG), "w");
+	FILE *f;
+
+	plat_ending(true);
+	f = fopen(plat_flag(ZYPEROS_POWEROFF_FLAG), "w");
 	if (f) fclose(f);
 	fprintf(stderr, "power: a power-off asked of launch.sh\n");
 }
@@ -1132,6 +1159,10 @@ Uint32 plat_osd_until(void)
 	Uint32 now = SDL_GetTicks();
 	float a, rise;
 
+	/* A capture of the system waits for frames with no secret in them, or a
+	 * secret waits for it (src/private.h): every loop asks here when to draw
+	 * again, and a still screen would take a second for each */
+	if (private_wants_frame()) return now;
 	if (!osd_kind || !osdbar_envelope(now - osd_shown_at, now - osd_changed_at, &a, &rise))
 		return UINT32_MAX;
 	/* The boost charging, opening or folding, and the mark following the
@@ -1175,6 +1206,10 @@ static bool osd_drawn;          /* plat_draw_osd ran since the last present */
 
 void plat_set_overlay(void (*fn)(SDL_Renderer *r)) { g_overlay = fn; }
 
+static void (*g_frame_end)(void), (*g_frame_up)(void);   /* plat_set_frame */
+
+void plat_set_frame(void (*end)(void), void (*up)(void)) { g_frame_end = end; g_frame_up = up; }
+
 /* Each device's plat_present first: a frame that did not come through
  * plat_draw_osd (a cleared screen, a loading screen, a power screen) gets
  * the overlay here, last, so it is over everything on every frame */
@@ -1182,6 +1217,25 @@ void plat_overlay_present(SDL_Renderer *r)
 {
 	if (g_overlay && !osd_drawn) g_overlay(r);
 	osd_drawn = false;
+	if (g_frame_end) g_frame_end();
+	/* A frame with a secret in it, while something captures the panel and
+	 * has not said it is hidden: black goes up in its place, and the next
+	 * frame asks again (src/private.h) */
+	if (!private_may_show()) {
+		Uint8 cr, cg, cb, ca;
+
+		SDL_GetRenderDrawColor(r, &cr, &cg, &cb, &ca);
+		SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
+		SDL_RenderClear(r);
+		SDL_SetRenderDrawColor(r, cr, cg, cb, ca);
+	}
+}
+
+/* Each device's plat_present last, once the frame is presented */
+void plat_frame_shown(void)
+{
+	private_shown(device_frame_landed);
+	if (g_frame_up) g_frame_up();
 }
 
 void plat_draw_osd(SDL_Renderer *r)

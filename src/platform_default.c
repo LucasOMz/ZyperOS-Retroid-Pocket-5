@@ -35,11 +35,20 @@
 PLAT_DEFAULT bool plat_save_screen(const char *path) { (void)path; return false; }
 PLAT_DEFAULT bool plat_still_size(SDL_Point *size) { (void)size; return false; }
 PLAT_DEFAULT bool plat_save_screen_hidden(const char *path) { (void)path; return false; }
+PLAT_DEFAULT bool plat_save_size(int *w, int *h) { (void)w; (void)h; return false; }
 /* No keyboard reaches the launcher: nothing to turn on, nothing typed */
 PLAT_DEFAULT void plat_text(bool on) { (void)on; }
 PLAT_DEFAULT int plat_text_take(char *out, int cap) { if (out && cap > 0) out[0] = '\0'; return 0; }
 /* Nothing keeps the frame on the panel */
 PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
+/* No layer over the frame */
+PLAT_DEFAULT bool plat_sign_room(int *panel_w, float *scale) { (void)panel_w; (void)scale; return false; }
+PLAT_DEFAULT bool plat_sign_shown(void) { return false; }
+PLAT_DEFAULT bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	(void)px; (void)w; (void)h; (void)x; (void)y; (void)share;
+	return false;
+}
 /* No pictures of the panel to load */
 PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; return NULL; }
 
@@ -78,6 +87,9 @@ PLAT_DEFAULT void plat_audio_jack_poll(void) { }
 PLAT_DEFAULT int plat_fn_switch(void) { return -1; }
 PLAT_DEFAULT bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 PLAT_DEFAULT bool plat_muted(void) { return false; }
+PLAT_DEFAULT void plat_speaker_quiet(bool on, bool own_volume) { (void)on; (void)own_volume; }
+PLAT_DEFAULT bool plat_speaker_quiet_on(void) { return false; }
+PLAT_DEFAULT speaker_quiet_kind plat_speaker_quiet_kind(void) { return SPEAKER_QUIET_NOT_PROVEN; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
 PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 /* No clock of its own changes under its sound */
@@ -182,5 +194,7 @@ PLAT_DEFAULT void device_levels_forget(void) { }
 /* Diatom and the launcher draw on one framebuffer by turns: nothing to pass */
 PLAT_DEFAULT void device_display_release(void) { }
 PLAT_DEFAULT void device_display_take(void) { }
+/* A present that waits for the panel */
+PLAT_DEFAULT bool device_frame_landed(int ms) { (void)ms; return true; }
 /* Diatom draws on the panel: the wait is as asked */
 PLAT_DEFAULT unsigned device_game_wait(unsigned ms) { return ms; }
