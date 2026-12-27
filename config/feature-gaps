@@ -258,6 +258,7 @@ r46h | Rumble in ports | untried | nobody has felt it yet, and some units may ha
 r36ultrax | Rumble in ports | unbuilt | its board has a line for a motor, and ZyperOS does not drive it yet | board/272
 * | 32-bit ports | unbuilt | the driver of its graphics chip is its maker's, for 64-bit programs alone | board/81
 rg35xxsp | 32-bit ports | unbuilt | it runs no ports yet | board/117
+pixel2 | Save states for Java games | waiting | it is off until a Java game is saved and loaded on a finished system // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 r36s | Save states for Java games | waiting | it is off until somebody has saved and loaded a Java game on one // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 g350 | Save states for Java games | waiting | it is off until somebody has saved and loaded a Java game on one // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
 * | Save states for Java games | unbuilt | its image has no part that saves a running program yet // CRIU, and a kernel with checkpoints | board/80

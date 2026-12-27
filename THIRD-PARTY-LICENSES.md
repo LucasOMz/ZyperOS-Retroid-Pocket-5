@@ -331,14 +331,6 @@ as `Licenses/menu-music-CC-BY-4.0.txt`
   vendors, each under its own license (listed in its `vendor/modules.txt`).
   A release's sources tar carries its source and license text.
 
-## Java games' save states
-
-- **CRIU** 4.3.1 (GPL-2.0), https://criu.org: Diatom runs it to save a Java
-  phone game's process and to load it again, on the handhelds whose kernel
-  can. Built from its source by plastron
-  (`plastron/buildroot/package/zyperos-criu`), with the two patches there. A
-  release's sources tar carries its source and license text.
-
 ## Private Network's Meshnet
 
 - **libtelio** 6.2.6 (GPL-3.0-only), by Nord Security,

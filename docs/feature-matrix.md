@@ -110,7 +110,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Rumble in ports | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | No (hardware) | Not tried yet | Not built yet | Not built yet | Not built yet |
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
-| Save states for Java games | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
+| Save states for Java games | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Screen recording | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | System Update | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -1036,6 +1036,7 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 
 ### Save states for Java games
 
+- **GKD Pixel 2** (Not tried yet): it is off until a Java game is saved and loaded on a finished system. ([Board #80](https://zyperos.com/board/80))
 - **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image has no part that saves a running program yet. ([Board #80](https://zyperos.com/board/80))
 - **R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X** (Not tried yet): it is off until somebody has saved and loaded a Java game on one. ([Board #80](https://zyperos.com/board/80))
 
@@ -1043,6 +1044,7 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 
 Yes where its image carries CRIU, which writes a running Java game to files and starts it again from them.
 
+- GKD Pixel 2: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; A Java phone game's save states (diatom/src/procstate.h): its game is a process of its own, which CRIU writes to files and makes again from them, on the kernel options board/px2/linux-px2.config has for it. Off until one is saved and loaded on the image that has it: without it J2ME has no row and no hotkey for states (src/procstates.h) (`plastron/buildroot/configs/px2_defconfig`, `BR2_PACKAGE_ZYPEROS_CRIU` is not set)
 - TrimUI Brick, TrimUI Brick Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - TrimUI Smart Pro: CRIU, and a kernel with checkpoints; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
 - R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on; its image does not carry CRIU: no file of its config (`plastron/buildroot/configs/r36s_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/r36s/r36s.config`) sets `BR2_PACKAGE_ZYPEROS_CRIU`
