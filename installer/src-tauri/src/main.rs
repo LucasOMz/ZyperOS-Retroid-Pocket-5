@@ -6,6 +6,7 @@
 // system opens a disk are his, adapted for ZyperOS; the page is ZyperOS's own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod awake;
 mod cards;
 mod cardfile;
 mod carried;
@@ -918,12 +919,16 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, key: 
         // installs in the app's own cache folder, so a second card needs no
         // download; never a shared one
         let cache = app.path().app_cache_dir().ok();
+        // The computer kept awake while the job runs, and given back as its
+        // result is in (awake.rs)
+        let awake = awake::hold();
         let result = match job {
             Job::Add => add(&card, size, &key, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
             Job::Drive => update_over_drive(&card, size, &key, device, cache.as_deref(), &mut progress, &cancel),
             Job::Write(action) => write(&card, size, &key, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
                                         cache.as_deref(), &mut progress, &cancel),
         };
+        drop(awake);
         // A card that finished well is ejected, ready to take out; one that
         // didn't stays, to be written again
         let eject = result.is_ok().then(|| {
