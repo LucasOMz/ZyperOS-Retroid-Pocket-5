@@ -9,7 +9,14 @@
 set -eu
 L=${1:-$(cd "$(dirname "$0")/.." && pwd)/sd/zyperos/launch.sh}
 W=$(mktemp -d)
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 fails=0
 fail() { echo "  FAIL $*"; fails=$((fails + 1)); }
 at() { grep -n "$1" "$L" | head -n 1 | cut -d: -f1; }
@@ -37,3 +44,4 @@ hand; ask "an emulator's game" none /card/emu.sh /card/game
 hand; ask "a port with save states" 1 /card/Port.sh ""
 [ "$fails" = 0 ] || { echo "portrelay-start: FAILED"; exit 1; }
 echo "ok: a port with save states, and no other, plays through the relay"
+DONE=1

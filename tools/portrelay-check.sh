@@ -24,7 +24,14 @@ ALSA_CONF=${ALSA_CONF:-/usr/share/alsa/alsa.conf}
 pkg-config --exists alsa 2> /dev/null || { echo "portrelay: skip, no alsa-lib headers (pkg-config alsa)"; exit 0; }
 [ -f "$ALSA_CONF" ] || { echo "portrelay: skip, no $ALSA_CONF"; exit 0; }
 W=$(mktemp -d)
-trap 'rm -rf "$W"' EXIT
+# Ends 1 unless it reached DONE=1, also where bash 3.2 ends 0 (tools/exit-trap-check.py)
+on_exit() {
+	exit_rc=$?
+	rm -rf "$W"
+	[ "$exit_rc" != 0 ] || [ "${DONE-}" = 1 ] || { echo "$0: stopped before its end" >&2; exit_rc=1; }
+	exit "$exit_rc"
+}
+trap on_exit EXIT
 P=$REPO/plastron/buildroot/package/zyperos-eq/src
 eval "set -- $(sed -n 's/^ZYPEROS_EQ_RELAY_FLAGS = //p' "$P/../zyperos-eq.mk")"
 $CC "$@" -Werror -o "$W/zyrelay.so" "$P/zyrelay.c" -lasound -ldl -lpthread
@@ -67,3 +74,4 @@ if [ "$fails" != 0 ]; then
 	exit 1
 fi
 echo "ok: a port's sound lets go of the card for a save state and comes back"
+DONE=1
