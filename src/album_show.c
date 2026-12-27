@@ -93,6 +93,9 @@ static void slide_words(show *w, slide *d)
 	d->sys[at - d->when] = 0;
 	at += sizeof DOT - 1;
 	memmove(d->when, at, strlen(at) + 1);
+	/* A stand-in's system, on a card with no game of it, is no shelf here:
+	 * not ZyperOS's own picture for that */
+	if (w->from && w->it[d->i]->owner < 0) d->sys[0] = 0;
 }
 
 /* Picture `i` of the list in `d`, asked for once */
