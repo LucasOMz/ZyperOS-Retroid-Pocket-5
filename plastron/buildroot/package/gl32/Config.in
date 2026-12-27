@@ -1,6 +1,12 @@
+# Buildroot builds a package by the option of its own name, so both sides
+# select this one: with only a side's option on, gl32 is not built
+config BR2_PACKAGE_GL32
+	bool
+
 config BR2_PACKAGE_GL32_SERVER
 	bool "gl32-server"
 	depends on BR2_aarch64
+	select BR2_PACKAGE_GL32
 	select BR2_PACKAGE_SDL2
 	help
 	  The 64-bit side of gl32 (ZyperOS's gl32/): the program that
@@ -15,6 +21,7 @@ config BR2_PACKAGE_GL32_SERVER
 config BR2_PACKAGE_GL32_CLIENT
 	bool "gl32 (the 32-bit library)"
 	depends on BR2_arm
+	select BR2_PACKAGE_GL32
 	select BR2_PACKAGE_HAS_LIBEGL
 	select BR2_PACKAGE_HAS_LIBGLES
 	help
