@@ -178,12 +178,16 @@ echo "launcher $n" >> "{calls}"
 if [ $n = 1 ]; then printf '%s\\n' '{request}' > "{d}/tmp/zyperos_port"; else : > "{d}/tmp/zyperos_poweroff"; fi
 exit 0
 ''')
-        # portkeys: started once; after the program's first start, `keys`
+        # portkeys: started once; after the program's first start, `keys`. Its
+        # wait and the first program's life are 30 s, not 5: on a computer with
+        # much to do, `keys` came before the program had started, or after it
+        # had ended by itself, and a port that was quit looked like one that
+        # ended on its own. launch.sh's own limit below is what ends a check
         put(zy / 'portkeys', f'''#!/bin/sh
 echo "portkeys $*" >> "{calls}"
 trap 'echo "portkeys TERM" >> "{calls}"; exit 0' TERM
 i=0
-while [ $i -lt 100 ] && ! grep -q '^program 1 ' "{calls}"; do sleep 0.05; i=$((i + 1)); done
+while [ $i -lt 600 ] && ! grep -q '^program 1 ' "{calls}"; do sleep 0.05; i=$((i + 1)); done
 {keys}
 while :; do sleep 0.05; done
 ''')
@@ -198,7 +202,7 @@ trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
 echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 # a port that crashes as it starts with Vulkan, where the check says so: it ends by itself, at once
 if [ -n "${{FNA3D_SYSTEM_DRIVER:-}}" ] && [ -f "{d}/crashes" ]; then exit 139; fi
-if [ $n = 1 ]; then i=0; while [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done; fi
+if [ $n = 1 ]; then i=0; while [ $i -lt 600 ]; do sleep 0.05; i=$((i + 1)); done; fi
 sleep 0.2
 exit 0
 ''')
