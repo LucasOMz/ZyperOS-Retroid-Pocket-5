@@ -87,7 +87,7 @@ def launch_sh(tmp):
         for pat in ('/mnt/SDCARD', '/tmp/', '--port-played'):
             if src.name == 'launch.sh' and pat not in text:
                 check(False, f'launch.sh has {pat!r}')
-        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card))
+        return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card)).replace('/sys/', f'{d}/sys/')
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg')))
 
     def run(request, power):

@@ -24,6 +24,7 @@ HAS_ZYHOME=1       # MENU+START held: zyhome reads its FN from src/device/r36s_i
 # which becomes usbdrive, and usbdrive reads the cable's end from the bus
 HAS_USBDRIVE=1
 HAS_OFF_PENDING=1  # its power-off has the Pixel 2's last step (plastron's lastoff)
+HAS_PORT_CLOCKS=1  # ondemand, as plastron's S01governor sets it
 # The level its apps need its kernel to state (src/zyrun.h, "What a kernel
 # states about apps"). Raised with plastron's board/r36s/linux/apps-level, in
 # one change.

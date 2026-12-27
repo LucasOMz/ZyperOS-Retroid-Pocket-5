@@ -2270,6 +2270,7 @@ FACTS = {
     "HAS_PORT_STILL": "how a port's loading screen is held",
     "HAS_PORT_TURN": "how a port's picture is turned onto its panel",
     "HAS_OFF_PENDING": "how its power-off ends",
+    "HAS_PORT_CLOCKS": "the CPU's clock while a port runs",
     "DEV_HELPER_SPPAD": "the Smart Pro's pad reader, in its system: its controls, not a feature",
 }
 PLUMBING = {

@@ -230,6 +230,12 @@ the GPU driver exists as 64-bit only, as on the TrimUI handhelds, the
 fragment is `zyperos/ports-lib32gl.config`: the same libraries, with `gl32/`
 in the place of Mesa.
 
+`HAS_PORT_CLOCKS` is for a system whose CPU runs under the kernel's ondemand.
+A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
+to its top clock sooner and keeps it there longer (`port_clocks_hold`), and
+`cpu_back` writes both values back after it. Measure a port with it and without it before
+you turn it on: frames, heat and the battery's drain.
+
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
 partition table and numbers, and the helpers its payload carries. Start with
