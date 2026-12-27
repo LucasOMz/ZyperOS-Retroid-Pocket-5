@@ -23,7 +23,7 @@
 
 static char g_file[256]    = BTJOB_FILE;
 static char g_program[256] = "/proc/self/exe";
-static char g_adapter[256] = "/sys/class/bluetooth/hci0";
+static char g_adapter[256];   /* the check's stand-in; else bt_adapter */
 static char g_lock[256]    = BTJOB_LOCK;
 
 static btjob g_job;          /* the last one known of */
@@ -265,7 +265,7 @@ bt_turn_state bt_turn_now(const char **why)
 		return BT_TURN_FAILED;
 	}
 	/* The adapter comes with the stack and goes with it (bt_up, bt_down) */
-	return access(g_adapter, F_OK) == 0 ? BT_TURN_ON : BT_TURN_OFF;
+	return access(g_adapter[0] ? g_adapter : bt_adapter(), F_OK) == 0 ? BT_TURN_ON : BT_TURN_OFF;
 }
 
 /* ---- in the job's own processes ------------------------------------------- */

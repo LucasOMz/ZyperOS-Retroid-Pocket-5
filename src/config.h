@@ -87,13 +87,6 @@ typedef struct {
 	 * Empty when the shelf has none. The sizes as bios_bytes's. */
 	char type_bios[CFG_STR];
 	char type_exts[CFG_STR];
-	/* Firmware that is named only once the core has refused a game, never
-	 * before it starts: a core that finds it elsewhere too (FinalBurn Neo
-	 * takes neogeo.zip from beside the game as well as from Bios/), where a
-	 * refusal before the start would refuse a game that runs. From a
-	 * `bios-after|tag|names` line: the names as disc_bios's, judged by
-	 * being there alone. Empty when the shelf has none. */
-	char after_bios[CFG_STR];
 	unsigned type_bios_bytes[CFG_BIOS_NAMES][CFG_BIOS_SIZES];
 	char type_bios_md5[CFG_BIOS_NAMES][CFG_BIOS_MD5][CFG_MD5_HEX];
 	/* Firmware a core of the shelf reads when it is there and starts every
@@ -109,7 +102,8 @@ typedef struct {
 	 * zip has none in it: awbios.zip, for Flycast's Atomiswave. From a
 	 * `set|tag|core|names` line, the names with disc_bios's commas. Asked for
 	 * by name only once the core has refused a game, since a set of the
-	 * game's own starts it with none in Bios/. */
+	 * game's own starts it with none in Bios/. A name after "./" is one the
+	 * core takes from the game's folder (FBNeo's neogeo.zip). */
 	char set_core[CFG_STR];
 	char set_bios[CFG_STR];
 	/* How much clock its games get: "light" or "medium" caps the CPU, the

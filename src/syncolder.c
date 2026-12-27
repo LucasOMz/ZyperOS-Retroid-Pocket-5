@@ -197,7 +197,8 @@ bool syncolder_look(const char *dir, const char *name, syncolder_was *was)
 bool syncolder_still(const char *dir, const char *name, const syncolder_was *was)
 {
 	const int d = folder_open(dir);
-	const bool is = d >= 0 && still(d, name, was);
+	/* No folder, no file: as it was, for one that was not there */
+	const bool is = d >= 0 ? still(d, name, was) : (errno == ENOENT || errno == ENOTDIR) && was->fd < 0;
 
 	safemove_close(d);
 	return is;

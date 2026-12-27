@@ -63,6 +63,9 @@ int bt_parse_devices(const char *text, bt_device *out, int max);
  * 2026-09-06. */
 int bt_mark_connected(const char *hcitool_con, bt_device *list, int n);
 
+/* The same from `bluetoothctl devices Connected`'s lines, a USB adapter's. */
+int bt_mark_listed(const char *devices, bt_device *list, int n);
+
 /* The right-hand column for one device. Pure, so the wording is checkable:
  * "connected" has to outrank "paired", or a successful connect redraws the
  * list saying exactly what it said before and the screen gives no sign
@@ -130,6 +133,8 @@ bool bt_up(void);
 void bt_down(void);
 /* USB controllers remain present when off. The service owns their power. */
 bool bt_usb_enabled(void);
+/* The path that is there while Bluetooth is on, and only then */
+const char *bt_adapter(void);
 bool bt_usb_switch(bool on);
 /* Follow usb-bt's powered controller and real BlueALSA playback sink.
  * One connection request on arrival, never a reconnect loop. */

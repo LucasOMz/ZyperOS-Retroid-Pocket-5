@@ -18,6 +18,8 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'B', 0x9C8455},
 	{'y', 0xD4A017},
 	{'Y', 0xA87C0E},
+	{'@', 0x5B8FD6},
+	{'&', 0x3C66A8},
 	{'X', -1},
 	{'x', -2},
 	{'o', 0xE8772E},

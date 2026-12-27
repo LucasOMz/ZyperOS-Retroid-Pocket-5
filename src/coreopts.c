@@ -51,6 +51,13 @@ static const dev_default SHARED[] = {
 	{ "coreopt..mgba_frameskip",            "auto" },
 	{ "coreopt..snes9x_2010_frameskip",     "auto" },
 	{ "coreopt..genesis_plus_gx_frameskip", "auto" },
+	/* Genesis Plus GX Beehive with a Sega CD disc: no backup RAM cartridge,
+	 * as PicoDrive has none unless asked. The core's own default is one of
+	 * 512 KB that all games share, Saves/4Mbit_cart.brm: a save a game put
+	 * there would not be in the game's own save, nor on PicoDrive. Disabled
+	 * is no cartridge at all by mk/patches/genesis_plus_gx_beehive-no-cart.patch.
+	 * Stock Genesis Plus GX has the same option and plays no discs here. */
+	{ "coreopt..genesis_plus_gx_cart_size", "disabled" },
 	/* gpSP, the GBA shelf's second core, the same way: its "auto" skips a
 	 * frame its audio buffer status callback says is about to underrun
 	 * (libretro/libretro.c at the commit mk/build-small-cores.sh builds),

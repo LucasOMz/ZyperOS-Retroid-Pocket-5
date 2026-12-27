@@ -12,7 +12,7 @@
 
 static const char *g_ctl     = "/usr/bin/bluetoothctl";
 static const char *g_hcitool = "/usr/bin/hcitool";
-static const char *g_adapter = "/sys/class/bluetooth/hci0";
+static const char *g_adapter;   /* the check's stand-in; else bt_adapter */
 
 typedef enum { REST, SHOW, DEVICES, LINKS, GIVEN_UP } step;
 
@@ -36,10 +36,12 @@ static bool ask(step s, const char *program, const char *a)
 	/* The agent as in every bluetoothctl of bt.c */
 	char *ctl[] = { (char *)program, (char *)"--agent", (char *)"NoInputNoOutput", (char *)a, NULL };
 	char *hci[] = { (char *)program, (char *)a, NULL };
+	/* A USB adapter's links, the LE ones too (bt_mark_listed) */
+	char *usb[] = { (char *)g_ctl, (char *)"devices", (char *)"Connected", NULL };
 
 	g_step = s;
 	g_over = false;
-	return spawn_read_begin(&g_ask, s == LINKS ? hci : ctl, ASK_S);
+	return spawn_read_begin(&g_ask, s != LINKS ? ctl : bt_usb_enabled() ? usb : hci, ASK_S);
 }
 
 static void done(unsigned now, unsigned every_ms)
@@ -91,7 +93,7 @@ const bt_look *btlook_now(unsigned now, unsigned every_ms, bool all)
 		/* MENU's row with nobody paired has nothing to ask */
 		if (!all && !bt_bonded(g_new.dev, BT_MAX)) { done(now, every_ms); break; }
 		/* Never asked without an adapter: bluetoothctl waits for one */
-		if (access(g_adapter, F_OK) != 0 || !ask(SHOW, g_ctl, "show")) done(now, every_ms);
+		if (access(g_adapter ? g_adapter : bt_adapter(), F_OK) != 0 || !ask(SHOW, g_ctl, "show")) done(now, every_ms);
 		break;
 	case SHOW:
 		if (rc == 0) g_new.state = strstr(g_ask.out, "Powered: yes") ? BT_READY : BT_POWERED_OFF;
@@ -105,7 +107,8 @@ const bt_look *btlook_now(unsigned now, unsigned every_ms, bool all)
 		links(now, every_ms);
 		break;
 	case LINKS:
-		if (rc == 0) bt_mark_connected(g_ask.out, g_new.dev, g_new.n);
+		if (rc == 0 && bt_usb_enabled()) bt_mark_listed(g_ask.out, g_new.dev, g_new.n);
+		else if (rc == 0) bt_mark_connected(g_ask.out, g_new.dev, g_new.n);
 		done(now, every_ms);
 		break;
 	}

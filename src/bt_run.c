@@ -3,6 +3,7 @@
 #include "bt_run.h"
 
 #include "aout_route.h"
+#include "bt_menu.h"
 #include "btlook.h"
 #include "db.h"
 #include "i18n.h"
@@ -18,15 +19,20 @@ static long     g_handled;               /* the last job whose end was looked at
 static char     g_chosen[BT_MAC_MAX];    /* connected here, the others not let go yet */
 static unsigned g_until;
 
+/* The setting, which launch.sh reads at boot and starts the stack or not */
+static void pref_save(bool on)
+{
+	db_set_int(db_dev(), "bluetooth", on ? 1 : 0);
+	db_write_boot_env();
+}
+
 void bt_turn(bool on)
 {
 	const bt_turn_state now = bt_turn_now(NULL);
 
 	if (btjob_look().running || now == BT_TURN_UP || now == BT_TURN_DOWN) return;
-	/* The preference first: launch.sh reads it at boot and starts the stack
-	 * or not. */
-	db_set_int(db_dev(), "bluetooth", on ? 1 : 0);
-	db_write_boot_env();
+	/* Built in, first; a USB adapter's once it has switched (bt_follow) */
+	if (bt_pref_now(bt_usb_enabled(), false, false)) pref_save(on);
 	btjob_start(on ? BTJOB_ON : BTJOB_OFF, NULL, P_ROOT, P_USERDATA);
 }
 
@@ -55,6 +61,7 @@ static bool routed_to(const char *mac)
 void bt_follow(void)
 {
 	static bool first = true;
+	static long kept;
 	const btjob j = btjob_look();
 
 	btlook_tend();
@@ -63,11 +70,19 @@ void bt_follow(void)
 	if (first && !j.running) g_handled = j.id;
 	first = false;
 	if (j.running) return;
+	/* By the launcher that asked or by the next one: a port can start while
+	 * the adapter switches */
+	if (j.id != kept && (j.kind == BTJOB_ON || j.kind == BTJOB_OFF) &&
+	    bt_pref_now(bt_usb_enabled(), true, j.err == BT_OK) &&
+	    db_get_int(db_dev(), "bluetooth", 0) != (j.kind == BTJOB_ON)) pref_save(j.kind == BTJOB_ON);
+	kept = j.id;
 	if (j.id != g_handled) {
 		g_handled = j.id;
 		btlook_again(j.kind == BTJOB_ON || j.kind == BTJOB_OFF);
 		g_chosen[0] = '\0';
-		if ((j.kind == BTJOB_PAIR || j.kind == BTJOB_CONNECT) && j.err == BT_OK) {
+		/* A USB adapter's sound goes to the one that plays (BlueALSA), and
+		 * a second link can be a pad, not another headset: none let go */
+		if ((j.kind == BTJOB_PAIR || j.kind == BTJOB_CONNECT) && j.err == BT_OK && !bt_usb_enabled()) {
 			snprintf(g_chosen, sizeof g_chosen, "%s", j.mac);
 			g_until = plat_now_ms() + 5000;
 		}

@@ -171,11 +171,25 @@ static bios_state check_reads(const system_cfg *s, const char *dir, bios_result 
 	return r->state = BIOS_OK;
 }
 
-bool bios_set_missing(const system_cfg *s, const char *dir, bios_result *r)
+bool bios_set_missing(const system_cfg *s, const char *rom, const char *dir, bios_result *r)
 {
+	const char *slash = strrchr(rom, '/');
+
 	if (!s->set_bios[0] || strcmp(s->core, s->set_core)) {
 		memset(r, 0, sizeof *r);
 		return false;
+	}
+	/* "./name" is beside the game; in Bios/ it is the plain name again */
+	for (const char *p = s->set_bios; slash && *p; p += strcspn(p, ","), p += *p == ',') {
+		char path[CFG_STR * 4];
+		struct stat st;
+
+		if (strncmp(p, "./", 2)) continue;
+		snprintf(path, sizeof path, "%.*s/%.*s", (int)(slash - rom), rom, (int)strcspn(p + 2, ","), p + 2);
+		if (bios_there(path, &st)) {
+			memset(r, 0, sizeof *r);
+			return false;
+		}
 	}
 	return check_names(s->set_bios, NULL, dir, r) == BIOS_MISSING;
 }
@@ -193,15 +207,12 @@ bios_state bios_check_file(const system_cfg *s, const char *file, bool disc, con
 bios_state bios_check_refused(const system_cfg *s, const char *file, const char *dir,
                               bios_result *r)
 {
-	static const unsigned none[CFG_BIOS_NAMES][CFG_BIOS_SIZES];
 	const char *dot = strrchr(file, '/');
 
 	dot = strrchr(dot ? dot : file, '.');
 	if (s->disc_bios[0] && dot && !strcasecmp(dot, ".hive") &&
 	    bios_check_file(s, file, true, dir, r) != BIOS_OK)
 		return r->state;
-	if (s->after_bios[0])
-		return check_names(s->after_bios, none, dir, r);
 	memset(r, 0, sizeof *r);
 	return r->state = BIOS_OK;
 }
