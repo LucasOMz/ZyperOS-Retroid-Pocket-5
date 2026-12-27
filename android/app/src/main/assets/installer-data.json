@@ -172,7 +172,8 @@
     ],
     "handhelds": [
       "r36h",
-      "r46h"
+      "r46h",
+      "r36hpromax"
     ],
     "board_parts": [
       "rgb20s",
@@ -263,7 +264,7 @@
         "tested": false,
         "handheld": null,
         "parts": null,
-        "light": "blue"
+        "light": null
       },
       {
         "id": "v30",
@@ -274,7 +275,7 @@
         "tested": false,
         "handheld": null,
         "parts": null,
-        "light": "blue"
+        "light": null
       },
       {
         "id": "plus-v20",
@@ -327,7 +328,7 @@
         "panel": "r45hv22",
         "clone": null,
         "tested": false,
-        "handheld": "r46h",
+        "handheld": "r36hpromax",
         "parts": "r45hv22",
         "light": null
       },

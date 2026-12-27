@@ -147,6 +147,10 @@ CLONE_LIGHTS = {
     'R36S-V12 2023-08-18 Variant 2 Panel 1': ONE_LIGHT,
     'R36S-V12 2023-08-18 Variant 2 Panel 1 A': ONE_LIGHT,
 }
+# The boards whose blue a unit has shown. Another's is by its stock tree
+# alone, which is no proof of a colour (the genuine R36S-V30's says blue, and
+# a unit of it is green): it names "green", "blue", and Color says so
+LIGHT_SEEN = 'R36 Ultra V1', 'R36 Ultra V2', 'R36S-V12 EE clone Panel 1'
 CLONE_RED_LED = (0, 17, 0)     # the clone tree's red:status
 
 # Panels whose stock trees give another panel's size, known by their init
@@ -630,13 +634,17 @@ def battery_of(st, charger, refuse, model=None):
             '};', '']
 
 
-def panel_lines(st, panel, refuse):
-    """The panel's reset, and its power: an enable line on the panel itself, a
-    switch on a GPIO (a fixed regulator, which the clone tree's vcc18_lcd0
-    is), or an RK817 rail, as (reset, enable, switch, rail)"""
-    reset = st.gpio(panel, 'reset-gpios')
-    if reset is None:
-        refuse('the panel has no reset line')
+def panel_power(st, panel, refuse):
+    """What powers a stock tree's panel, as (switch, rail, enable): a switch
+    on a GPIO (a fixed regulator, which the clone tree's vcc18_lcd0 is) or an
+    RK817 rail, and an enable line beside it, None for each it has not.
+
+    A panel with an enable line and no supply is powered by that line: it is
+    the switch. The clone tree's panel has its vdd and iovcc on vcc18_lcd0,
+    and an overlay cannot delete a property, so vcc18_lcd0 has to be there:
+    turned off, it is a supply that never comes, and the panel's driver waits
+    for it for good (the regulator core's -EPROBE_DEFER for a supply whose
+    node has no regulator), a black screen."""
     enable = st.gpio(panel, 'enable-gpios')
     switch = rail = None
     psu = panel.u32s('power-supply')
@@ -653,6 +661,31 @@ def panel_lines(st, panel, refuse):
                    (reg.name if reg is not None else 'nothing'))
     elif enable is None:
         refuse('the panel has neither a power supply nor an enable line')
+    elif enable[2]:
+        refuse('the panel\'s enable line, its only power, is not on while high as the clone tree\'s switch is')
+    else:
+        switch, enable = enable, None
+    return switch, rail, enable
+
+
+def power_lines(switch, rail):
+    """The overlay's lines for vcc18_lcd0: the board's switch, or off on a
+    board whose panel is on an RK817 rail"""
+    if switch:
+        return ['/* Its power switch */',
+                '&vcc18_lcd0 {', '\tgpio = ' + gpio_cells(switch), '};', '',
+                '&vcc18_lcd_n {', '\trockchip,pins = ' + pins_cells(switch), '};', '']
+    return ['/* No power switch: the RK817\'s %s */' % rail,
+            '&vcc18_lcd0 {', '\tstatus = "disabled";', '};', '']
+
+
+def panel_lines(st, panel, refuse):
+    """The panel's reset, and its power (panel_power), as (reset, enable,
+    switch, rail)"""
+    reset = st.gpio(panel, 'reset-gpios')
+    if reset is None:
+        refuse('the panel has no reset line')
+    switch, rail, enable = panel_power(st, panel, refuse)
     return reset, enable, switch, rail
 
 
@@ -877,13 +910,7 @@ def clone_main(args):
     supply = rail or 'vcc18_lcd0'
     dts += ['\tvdd-supply = <&%s>;' % supply, '\tiovcc-supply = <&%s>;' % supply, '};', '',
             '&lcd_rst {', '\trockchip,pins = ' + pins_cells(reset), '};', '']
-    if switch:
-        dts += ['/* Its power switch */',
-                '&vcc18_lcd0 {', '\tgpio = ' + gpio_cells(switch), '};', '',
-                '&vcc18_lcd_n {', '\trockchip,pins = ' + pins_cells(switch), '};', '']
-    else:
-        dts += ['/* No power switch: %s */' % ('the RK817\'s %s' % rail if rail else 'the panel\'s enable line'),
-                '&vcc18_lcd0 {', '\tstatus = "disabled";', '};', '']
+    dts += power_lines(switch, rail)
     dts += ['/* Its sticks\' multiplexer%s */' % (', and the buttons it has on other lines than the clone tree' if moved else '')]
     if extra:
         dts += ['/* Key lines in its stock tree that the clone tree reads no button on: %s */' %
@@ -963,9 +990,12 @@ def clone_main(args):
     if lights:
         # What LED Lights' Color offers: the colours, and Off, as each light
         # has a line of its own
-        dts += ['/* Its blue light, on a line of its own beside the red one */' if blue else
+        low = '"blue"' if model in LIGHT_SEEN else '"green", "blue"'
+        dts += [('/* Its blue light, on a line of its own beside the red one' + (
+                    ' */' if model in LIGHT_SEEN else
+                    '; blue by its stock\n * tree alone, so it names green or blue */')) if blue else
                 '/* Its light is red alone, on a line of its own */',
-                '&red_status_led {', '\tled-high-color = "red";'] + ['\tled-low-color = "blue";'] * bool(blue) + [
+                '&red_status_led {', '\tled-high-color = "red";'] + ['\tled-low-color = %s;' % low] * bool(blue) + [
                 '\tled-goes-dark;', '};', '']
     if blue:
         # The gauge lights it (the board's etc/default/gauge, ONE_LIGHT_LOW)
@@ -982,7 +1012,7 @@ def clone_main(args):
     dtc_overlay(dts, dst)
     print('r36s-panel: %s: %s: reset %s, power %s, sticks %s, %s, %d init commands, %dx%d' % (
         dst, model, pin_name(reset),
-        pin_name(switch) if switch else rail or 'enable ' + pin_name(enable),
+        pin_name(switch) if switch else rail,
         pin_name(amux['amux-en-gpios']),
         ('amplifier ' if from_hp else 'class D, amplifier line ') + pin_name(amp) if amp else 'class D',
         n_init, t['h'][0], t['v'][0]) + (', RK915 Wi-Fi, host-wake %s' % pin_name(rk915) if rk915 else ''))

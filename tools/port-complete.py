@@ -66,10 +66,9 @@ BEFORE = {
     'r36ultra': 'model place readme',
 }
 # The handhelds a "coming" line of config/family-boards may name, with the
-# maintainer's word as well. The R36H Pro Max's board and panel were merged
-# first; its profile, model, page and the rest follow together. So do those
-# of the R36 Ultra X and the R36 Pro: their boards and panels come first.
-COMING = {'r36hpromax', 'r36pro', 'r36ultrax'}
+# maintainer's word as well. The R36 Ultra X's and the R36 Pro's boards and
+# panels come first; their models, pages and the rest follow together.
+COMING = {'r36pro', 'r36ultrax'}
 
 FOR = {'every handheld': lambda h: True, 'its own image': lambda h: h.own, "another's image": lambda h: not h.own}
 HELP = f"""
