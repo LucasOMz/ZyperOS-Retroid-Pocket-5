@@ -987,7 +987,9 @@ static bool cheevo_detail_screen(app *a, SDL_Texture *bg, bool over_shelf,
 	memset(&a->in, 0, sizeof a->in);
 	lv = panel_open();
 
-	while (!done && !want_quit) {
+	/* a->running: POWER in the MP4 that SELECT opens here ended the launcher,
+	 * and this page with it */
+	while (!done && !want_quit && a->running) {
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
 
@@ -1210,7 +1212,9 @@ void cheevos_screen(app *a, SDL_Texture *bg, bool over_shelf)
 	memset(&a->in, 0, sizeof a->in);
 	lv = panel_open();
 
-	while (!done && !want_quit) {
+	/* a->running: POWER in the MP4 that SELECT opens here ended the launcher,
+	 * and this page with it */
+	while (!done && !want_quit && a->running) {
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
 
