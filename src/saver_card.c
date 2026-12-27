@@ -64,7 +64,8 @@ static void head_draw(SDL_Renderer *r, saver_card *c, float x, float box_top, fl
 	uint32_t px[ZY_BODY_ROWS * ZY_BODY_COLS];
 	const zy_body_pose pose = { .squash = 1, .pitch = .8f, .shut = saver_card_blinks(now) };
 	const float down = (1 - up * up * (3 - 2 * up)) * (float)(HEAD_ROWS + 1) * u;
-	const SDL_Rect over = { (int)(x + (float)HEAD_COLS * u), 0, ZYPEROS_SCREEN_W, (int)box_top };
+	/* To the box's top and no row short of it: the box is drawn after him, over what is under its top */
+	const SDL_Rect over = { (int)(x + (float)HEAD_COLS * u), 0, ZYPEROS_SCREEN_W, (int)box_top + ((float)(int)box_top < box_top) };
 
 	if (!c->head) {
 		c->head = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ZY_BODY_COLS, ZY_BODY_ROWS);
