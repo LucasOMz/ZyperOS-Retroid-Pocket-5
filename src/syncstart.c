@@ -40,7 +40,7 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 	char from[SYNCD_NAME] = "", line[256];
 	const key_hint hint = { "B", T(S_SYNC_HINT_PLAY_WITHOUT) };
 	unsigned join_at = 0;
-	bool gave_up = false;
+	bool gave_up = false, heard = false;
 	int pct = -1;
 
 	g_rejoin.asked = false;    /* the last start's answer is not this one's */
@@ -66,6 +66,11 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 		coming = known ? 0 : -1;
 		/* The answer takes a few ms; past that it is said as a join is */
 		if (!known) joining = plat_now_ms() - t0 >= 300;
+		/* The wait for the first answer was no join, if that is what it says */
+		if (known && !heard) {
+			heard = true;
+			if (!joining) join_at = 0;
+		}
 		if (joining && !wifi_join_waits(&join_at, joining, plat_now_ms())) {
 			fprintf(stderr, "sync: Wi-Fi did not join: the start goes on without it\n");
 			gave_up = true;
