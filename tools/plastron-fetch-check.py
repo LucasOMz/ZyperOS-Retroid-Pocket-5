@@ -61,7 +61,7 @@ def main():
               re.search(r'^\. .*fetch\.sh"?$', code, re.M) is not None,
               f'{Path(name).name} downloads with fetch.sh alone')
     if not shutil.which('wget'):
-        print('skip the downloads: no GNU wget here (the builder and Linux have it)')
+        print('skip the downloads: no GNU wget here (the builder has it)')
         return 1 if fails else 0
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server)
     threading.Thread(target=server.serve_forever, daemon=True).start()

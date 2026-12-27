@@ -6,8 +6,8 @@
 #
 # FILE is there whole or not at all. A server that refuses for a moment (403,
 # 429 or a 5xx: git.kernel.org answered 403 once in six on 2026-12-26, and a
-# kernel build ended there without a word) and a connection that fails are
-# asked again, four times in all, up to 10 s apart. When it still does not
+# kernel build ended there without a word) and a connection that fails, its
+# name's lookup too, are asked again, four times in all, up to 10 s apart. When it still does not
 # come, one line names the address and what wget said last, and the script
 # ends. What came is not looked at here: the caller checks its pinned sum, and
 # a file with a wrong sum is never fetched a second time.
@@ -16,7 +16,7 @@
 
 plastron_fetch() {
 	if _said=$(wget -nv -S --tries=4 --waitretry="${FETCH_WAIT:-10}" --timeout=60 \
-		--retry-connrefused --retry-on-http-error=403,429,500,502,503,504 \
+		--retry-connrefused --retry-on-host-error --retry-on-http-error=403,429,500,502,503,504 \
 		-O "$2.part" "$3" 2>&1); then
 		mv "$2.part" "$2"
 		return 0
