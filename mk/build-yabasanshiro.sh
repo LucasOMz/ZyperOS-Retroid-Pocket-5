@@ -27,7 +27,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-yabasanshiro}
 PIN=39535a6abcad5abf9f71c8b2a7975f005ee12ed6   # libretro/yabause, ROCKNIX's yabasanshiro-lr pin
 TAR_SHA=56aa4dc17f1c9e61e60274a66c71b33371786688df001ac0ca56569d94cc8b3b
-SHA=36bac20e272bb57d361cc5b508614e29d24c399613cd025fabe1c76300d33141
+SHA=fa3e00602d886e9590eee98b4254d3b8b0850fbe8e3ed227e93a4340cbce7184
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -88,12 +88,20 @@ grep -q "CloseCHD();" "$SRC/yabause-$PIN/yabause/src/cd-libretro.c" \
 # although plain writes work. The copy builds the same core, byte for byte.
 rm -rf "$SRC/out"
 mkdir -p "$SRC/out"
+# The commit goes into the core's version ("v3.4.2 39535a6"), as in the cores
+# mk/build-small-cores.sh builds. The Makefile asks git for it and says
+# nothing without a repository, which a source archive is not: every build was
+# "v3.4.2", and Diatom, which refuses a state another version wrote, could not
+# tell a state of an older build after an update of this core. The states of
+# the releases before it load on: diatom/src/save.c, STATE_READS, whose row
+# goes when PIN moves.
+VER=$(printf %.7s "$PIN")
 # The CD reader is checked after the build, against the same patched tree:
 # mk/yabasanshiro-chd-check.c built with it alone (cd-libretro.c, libchdr and
 # the libretro-common files they read with), loading a CHD and putting it
 # down three times, as a resident Diatom plays three games; it fails when a
 # game leaves a file open. The disc is check-rahash's one-track CD.
-docker run --rm --platform linux/arm64 -v "$SRC/yabause-$PIN:/src:ro" -v "$SRC/out:/out" \
+docker run --rm --platform linux/arm64 -e VER="$VER" -v "$SRC/yabause-$PIN:/src:ro" -v "$SRC/out:/out" \
 	-v "$ROOT/mk/yabasanshiro-chd-check.c:/chd-check.c:ro" \
 	-v "$ROOT/tools/fixtures/rahash/ps1-cd.chd:/disc.chd:ro" \
 	zyperos-flycast2021 bash -c '
@@ -103,7 +111,7 @@ cd /build/yabause/src/libretro
 sed -i "s/-O[23]/-Ofast -ffast-math/" Makefile
 export CFLAGS="-flto -fipa-pta -mno-outline-atomics"
 export CXXFLAGS="$CFLAGS" LDFLAGS="-flto -fipa-pta"
-make -j6 platform=arm64_cortex_a53_gles3 > build.log 2>&1 || { tail -30 build.log >&2; exit 1; }
+make -j6 platform=arm64_cortex_a53_gles3 "GIT_VERSION=\" $VER\"" > build.log 2>&1 || { tail -30 build.log >&2; exit 1; }
 so=yabasanshiro_libretro.so
 strip --strip-unneeded $so
 [ "$(nm -D -u $so | grep -v " w " | grep -v "@" | grep -vc " e\{0,1\}gl[A-Z]")" = 0 ] \
@@ -130,6 +138,7 @@ gcc -O1 -std=gnu99 -w -D__LIBRETRO__ -D_7ZIP_ST -DFLAC__HAS_OGG=0 -DFLAC__NO_DLL
 /tmp/chd-check /disc.chd || { echo "!! a CHD game leaves its files open" >&2; exit 1; }
 '
 SO="$SRC/out/yabasanshiro_libretro.so"
+grep -aqF "v3.4.2 $VER" "$SO" || { echo "!! the core's version does not name its commit $VER" >&2; exit 1; }
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
 if [ "$GOT" != "$SHA" ]; then
 	echo "!! yabasanshiro sha256 $GOT, expected $SHA" >&2
