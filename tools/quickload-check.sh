@@ -143,7 +143,7 @@ every "an R36XX" overlays/board-r36xx.dts "" zy_panel=4 zy_board=r36xx
 every "an R46H V20" overlays/board-r46h.dts r46h zy_panel=r46h zy_board=r46h zy_handheld=r46h
 every "an R46H V22" overlays/board-r46hv22.dts r46h zy_panel=r46hv22 zy_board=r46hv22 zy_handheld=r46h
 every "an R36H Pro Max" overlays/board-r45hv22.dts r36hpromax zy_panel=r45hv22 zy_board=r45hv22 zy_handheld=r36hpromax
-for o in $B/overlays/clone-*.dts; do o=${o##*/}; o=${o%.dts}; every "a clone, ${o#clone-}" overlays/$o.dts "" zy_clone=${o#clone-}; done
+for o in $B/overlays/clone-*.dts; do o=${o##*/}; o=${o%.dts}; h=; [ "$o" != clone-ultrax ] || h=r36ultrax; every "a clone, ${o#clone-}" overlays/$o.dts "$h" zy_clone=${o#clone-}; done
 # Held off by its owner's line, or by a file that cannot be asked
 for l in zy_quick=0 " zy_quick=0" "zy_quick= 0" zy_pmicrst=0 zy_dtb=rk3326-gameconsole-r36s.dtb zy_overlay=overlays/mine.dtbo; do
 	fresh; file zy_board_id=v21 "$l"; never "\"$l\""; why "\"$l\"" "r36s-boot.txt says.*zy_"

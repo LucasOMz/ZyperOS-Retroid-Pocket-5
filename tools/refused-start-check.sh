@@ -62,12 +62,21 @@ start() {
 		env() {
 			case $1 in
 			import)
-				at=$3; shift 4
-				while IFS='=' read -r k v; do
+				shift 2
+				crlf=
+				if [ "$1" = -r ]; then crlf=1; shift; fi
+				head -c "$2" "$MEM/$1" > "$MEM/text"; shift 2
+				# -r: a line's end as Windows writes it is one too; without it that mark stays in the
+				# value. As many old bytes stay behind the text, and a last line with no end gets them
+				if [ -n "$crlf" ]; then
+					perl -0777 -pe '$o = $_; s/\r\n/\n/g; $_ .= (split /\n/, substr($o, length))[0] // "" unless /\n\z/' "$MEM/text" > "$MEM/short"
+					mv "$MEM/short" "$MEM/text"
+				fi
+				while IFS='=' read -r k v || [ -n "$k" ]; do
 					case $k in '' | '#'*) continue ;; esac
 					[ $# = 0 ] || case " $* " in *" $k "*) ;; *) continue ;; esac
 					eval "$k=\$v"
-				done < "$MEM/$at" ;;
+				done < "$MEM/text" ;;
 			export)
 				at=$3; shift 3
 				for k in "$@"; do eval "echo \"$k=\$$k\""; done > "$MEM/$at"
@@ -93,6 +102,10 @@ start() {
 		run() { eval "eval \"\$$1\""; }
 		poweroff() { echo "turned off"; exit 0; }
 		md_l() { :; }
+		mw_b() { # ADDR+N 0a: a line's end right behind a file of N bytes
+			[ "$2" = 0a ] && [ "${1#*+}" = "$(wc -c < "$MEM/${1%+*}" | tr -d ' ')" ] || exit 9
+			echo >> "$MEM/${1%+*}"
+		}
 		mw_l() { # the RK3326's I2C0: a start, then 0x20, 0xf4 and 0x21 sent is the RK817's power-off
 			case "$1 $2" in
 			"ff180000 9") I2C=start ;;
@@ -140,7 +153,7 @@ for BOARD; do
 	[ -f "$TAIL" ] || TAIL=$B/zyperos/boot-slots.cmd
 	grep -q '^setenv zy_off ' "$P" || { echo "  FAIL $BOARD: its prelude does not say how it turns off"; fails=$((fails + 1)); continue; }
 	cat "$P" "$B/zyperos/bootstate.cmd" "$B/zyperos/start-tries.cmd" "$TAIL" "$B/zyperos/start-refused.cmd" |
-		sed -e 's/mw\.l/mw_l/g' -e 's/md\.l/md_l/g' > "$T/boot.cmd" # a dot is no letter of a name in sh
+		sed -e 's/mw\.l/mw_l/g' -e 's/mw\.b/mw_b/g' -e 's/md\.l/md_l/g' > "$T/boot.cmd" # a dot is no letter of a name in sh
 	DTB=$(sed -n 's/^setenv zy_dtb \(..*\)$/\1/p' "$P" | head -1)
 	ROOT=$(sed -n 's/^setenv zy_root //p' "$P")
 	C=$T/card
@@ -201,6 +214,12 @@ for BOARD; do
 		echo overlay > "$C/overlays/clone-ss2601.dtbo"
 		echo "tree y" > "$C/b/rk3326-gameconsole-r36s-y3506-zyperos.dtb"
 		is "zy_start=plain beside a clone and a line of the card's own" "$(start "$C")" "started kernel b" " ro rootwait zyperos.start=plain zyusbrole=pin "
+		printf 'zy_args=ro rootwait\r\n\r\nzy_start=plain\r\n#zy_audio=SPK\r\n' > "$C/r36s-boot.txt"
+		is "zy_start=plain in a file that Windows wrote" "$(start "$C")" "started kernel b" " ro rootwait zyperos.start=plain " "!$(printf '\r')"
+		printf 'zy_args=ro rootwait\r\n#zy_audio=SPK\r\nzy_start=plain' > "$C/r36s-boot.txt"
+		is "the same with no line end behind the last word" "$(start "$C")" "started kernel b" " ro rootwait zyperos.start=plain " "!$(printf '\r')"
+		printf 'zy_args=ro rootwait\nzy_start=plain' > "$C/r36s-boot.txt"
+		is "a file with no line end behind the last word" "$(start "$C")" "started kernel b" " ro rootwait zyperos.start=plain "
 		for v in zy_start= zy_start=fast zy_start=Plain zy_start=plain2 zy_start zy_star=plain '#zy_start=plain'; do
 			printf '%s\n' "$v" > "$C/r36s-boot.txt"
 			is "$v: as without it" "$([ "$(start "$C")" = "$plainly" ] || echo differs)" "!differs"

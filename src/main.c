@@ -196,6 +196,7 @@
 #include "app.h"
 #include "card2.h"
 #include "card2_shelf.h"
+#include "card2grey.h"
 #include "card2io.h"
 #include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"
@@ -204,6 +205,7 @@
 #include "panel.h"
 #include "place.h"
 #include "pminstall.h"
+#include "portclosed.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -2590,11 +2592,7 @@ static const char *slot_name(int slot)
  * PSP game's, a PlayStation classic's), whose states would all be one. */
 static const char *persist_base(app *a, int s, const game_entry *g)
 {
-	const char *base = strrchr(g->file, '/');
-
-	if (base && (lib_shelf_hooked(a->sys.systems[s].exts) || !strcasecmp(base + 1, "EBOOT.PBP")))
-		return g->name;
-	return base ? base + 1 : g->file;
+	return lib_state_base(g->file, g->name, lib_shelf_hooked(a->sys.systems[s].exts));
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
@@ -2912,7 +2910,8 @@ void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card)
 	ui_card_order_game(card, sc->tag, art, frames);
 }
 
-bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now)
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
+                    SDL_Surface **now)
 {
 	const system_cfg *sc = &a->sys.systems[o];
 	const char *roms = game_roms_root(sc, g), *folder = game_folder(sc, g);
@@ -2920,13 +2919,13 @@ bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Su
 
 	*now = NULL;
 	if (own_cover_path(a, o, g, theme_index(), art, sizeof art)) {
-		if (texload_want_art(sys, idx, art, NULL, theme_index())) return true;
+		if (texload_want_tile(sys, idx, art, NULL, theme_index(), t)) return true;
 		if (!g_loads_held) *now = load_surface(art);
 		return false;
 	}
 	box_art_path(roms, folder, g->name, art, sizeof art);
 	es_cover_key(roms, folder, g, es, sizeof es);
-	if (texload_want(sys, idx, art, es)) return true;
+	if (texload_want_tile(sys, idx, art, es, theme_index(), t)) return true;
 	if (g_loads_held) return true;
 	*now = load_surface(art);
 	if (!*now && es_cover_late(es + 1, es, sizeof es)) *now = load_surface(es);
@@ -6292,7 +6291,7 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 
 	rows[0] = (menu_row){ text ? text : "", NULL, false };
 	rows[1] = (menu_row){ T(d->left), NULL, true };
-	rows[2] = (menu_row){ T(d->right), NULL, true };
+	rows[2] = (menu_row){ d->flags & CQ_ONE ? NULL : T(d->right), NULL, true };
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
@@ -6301,6 +6300,21 @@ static void confirm_rows_of(cq_id q, const char *text, menu_row rows[3], int mar
 /* A question's heading with the second slot's name in it (CQ_HEAD_SLOT2),
  * kept while its panel is up */
 static char g_cq_head[256];
+
+/* The name a heading is (CQ_HEAD_NAME), kept the same way: cut so that it
+ * goes on the heading's two lines at most */
+static char g_cq_name[256];
+
+void confirm_name(app *a, const char *name)
+{
+	ui_fit_text(ui_font(UI_F_LABEL), name ? name : "", g_cq_name, sizeof g_cq_name, menu_std_width(a) * 3 / 2);
+}
+
+static const char *confirm_heading(cq_id q)
+{
+	return cq_heading(q, cq_of(q)->flags & CQ_HEAD_NAME ? g_cq_name : plat_slot2_name(),
+	                  g_cq_head, sizeof g_cq_head);
+}
 
 void confirm_show(app *a, cq_id q, const char *text, int sel)
 {
@@ -6321,7 +6335,7 @@ void confirm_show(app *a, cq_id q, const char *text, int sel)
 	}
 	g_tile_marks = marks;
 	g_tile_marks_n = 3;
-	panel_show(a, PANEL_CONFIRM, cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, 3, sel,
+	panel_show(a, PANEL_CONFIRM, confirm_heading(q), rows, 3, sel,
 	           menu_std_width(a), MENU_ZYPEROS,
 	           NULL, false, 0, NULL);
 	g_tile_marks = NULL;
@@ -6335,7 +6349,7 @@ void confirm_lay(app *a, cq_id q, const char *text, ds_confirm_lay *l)
 	ds_confirm c;
 
 	confirm_rows_of(q, text, rows, marks);
-	c = confirm_of(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), rows, marks, 0, menu_std_width(a));
+	c = confirm_of(confirm_heading(q), rows, marks, 0, menu_std_width(a));
 	ds_confirm_layout(&c, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, MENU_TOP, MENU_AVAIL_H, l);
 }
 
@@ -6469,7 +6483,7 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the question and the answer under the cursor,
 		 * as the menu runner says its panels (src/menu_runner.c) */
-		desk_note_focus(cq_heading(q, plat_slot2_name(), g_cq_head, sizeof g_cq_head), st.sel,
+		desk_note_focus(confirm_heading(q), st.sel,
 		                T(st.sel ? d->right : d->left));
 #endif
 		plat_draw_osd(a->r);
@@ -8045,7 +8059,6 @@ static void after_picture(app *a, bool bar)
 {
 	start_early_threads_end();
 	logcap_start();
-	sounds_start();
 	if (bar) {
 		p8_take_now();
 		core_load(a);
@@ -8059,6 +8072,9 @@ static void after_picture(app *a, bool bar)
 	plat_resident_ready();
 	plat_settings_init();
 	levels_init();
+	/* Behind the volume: the shelf has let the menu music go by now, so it is
+	 * heard as soon as its player is open, at the level the codec has */
+	sounds_start();
 	stickcal_apply(db_dev());
 	if (bar) {
 		home_saved_write(a);
@@ -8444,7 +8460,11 @@ int main(int argc, char *argv[])
 		 * home's ways can start, a Brick-like device (no shared port, Wi-Fi
 		 * built in) with ",brick", a host_demand port with ",demand", and USB
 		 * Accessories (host mode) on with ",host"; the shot draws them as the
-		 * device would */
+		 * device would.
+		 * card2-read or card2-check: a second card being read or checked,
+		 * which may still bring the games; then ":FOUND/OF@MS", the games
+		 * found, how many an earlier read found (0 for not known), and how
+		 * long the page has waited */
 		else if (!strcmp(argv[i], "--cheer") && i + 1 < argc) shot_cheer = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--card2") && i + 1 < argc) shot_card2 = argv[++i];
 		else if (!strcmp(argv[i], "--songpop") && i + 1 < argc) {
@@ -8463,7 +8483,11 @@ int main(int argc, char *argv[])
 			const char *w = argv[++i];
 
 			g_eh_shot = !strncmp(w, "usb", 3) ? 1 << EH_USB : !strncmp(w, "wifi", 4) ? 1 << EH_WIFI
-			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI) : 0;
+			          : !strncmp(w, "both", 4) ? (1 << EH_USB) | (1 << EH_WIFI)
+			          : !strncmp(w, "card2-read", 10) ? 64 : !strncmp(w, "card2-check", 11) ? 128 : 0;
+			if (g_eh_shot & (64 | 128) && strchr(w, ':'))
+				sscanf(strchr(w, ':'), ":%d/%d@%u", &g_eh_wait_shot.found, &g_eh_wait_shot.of,
+				       &g_eh_wait_shot.ms);
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
@@ -9808,6 +9832,14 @@ int main(int argc, char *argv[])
 	system_order_apply(&a.sys);
 	/* Before the scan, which titles each game by it */
 	game_names_load();
+	/* ...and lists the copy of a game that has its save (src/library.h) */
+	{
+		char states[512], saves[512];
+
+		snprintf(states, sizeof states, "%s/.zyperos", P_SHARED);
+		snprintf(saves, sizeof saves, "%s/Saves", P_CARD);
+		lib_saves_at(states, saves);
+	}
 	if (!early) power_button_load();
 	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
@@ -9968,6 +10000,15 @@ int main(int argc, char *argv[])
 	/* The second card's mount, before any thread that opens a game's
 	 * files: every open there goes through src/pathat.h (src/card2io.h) */
 	if (plat_card_slots() > 1) card2io_mount(card2_mount_path());
+	/* A change of capitals a power cut stopped half way, finished before the
+	 * cards are read (src/card2io.h) */
+	{
+		char p[CFG_STR * 2];
+
+		snprintf(p, sizeof p, "%s/recase", P_SHARED);
+		card2io_recase_list(p);
+		card2io_recase_run();
+	}
 	SDL_Thread *scanner = start_early_thread(scan_thread, "zyperos-scan", &a);
 
 	if (!scanner) scan_thread(&a);
@@ -10159,6 +10200,10 @@ int main(int argc, char *argv[])
 	 * below, because that loads textures for whatever the cursor is on, and
 	 * a fallback to the shelf should find the right ones there. */
 	a.resume_menu = playing_restore(&a);
+	/* A second card alone with games, read by an earlier start: its games on
+	 * the first frame (src/card2_shelf.h). After both records, which can name
+	 * a game or a shelf of that card and are looked for again among them */
+	if (!shot_path) card2_shelf_first(&a);
 	/* Back from a port: on its game list, as a Diatom game comes back. */
 	if (!access(plat_flag(PORT_RETURN), F_OK)) {
 		unlink(plat_flag(PORT_RETURN));
@@ -10399,9 +10444,14 @@ int main(int argc, char *argv[])
 	 * what happened and Reinstall PortMaster */
 	else if (a.running && !shot_path) {
 		pm_after_run(&a);
+		/* ...or from a port that closed as it started, why */
+		if (a.running) port_after_run(&a);
 	}
-	/* Its record read or not, it is this start's alone */
-	if (!shot_path) unlink(PM_RAN);
+	/* Their records read or not, they are this start's alone */
+	if (!shot_path) {
+		unlink(PM_RAN);
+		unlink(plat_flag(PORT_RAN));
+	}
 	/* A test build's question, once a version, asked on the shelf below */
 	g_testbuild_due = !shot_path && testbuild_offer_due();
 
