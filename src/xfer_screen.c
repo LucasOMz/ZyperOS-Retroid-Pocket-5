@@ -16,6 +16,7 @@
 #include "biosfile.h"
 #include "bt.h"
 #include "captive.h"
+#include "codepage.h"
 #include "ds/layout.h"
 #include "ds/page.h"
 #include "esmedia.h"
@@ -37,6 +38,7 @@
 #include "rafetch.h"
 #include "sgdb.h"
 #include "card2_shelf.h"  /* card2_shelf_reread */
+#include "shareview_screen.h"
 #include "shelfbuild.h"
 #include "shelf_draw.h"   /* g_libpop, no_games */
 #include "shots_screen.h"
@@ -157,17 +159,14 @@ static struct {
 } g_way;
 
 #define XS_WAY_H     352         /* the header's room, its gap under it included */
-#define XS_WAY_KEY_W 80
-#define XS_WAY_KEY_H 96
 
 static void xs_way_header(app *a, const SDL_Rect *q)
 {
-	const ds_theme *t = theme();
 	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_font(UI_F_MENU);
 	TTF_Font *big[3] = { ui_font(UI_F_TITLE), ui_font(UI_F_LABEL), ui_font(UI_F_MENU) };
 	TTF_Font *fb;
 	const int cx = q->x + q->w / 2, y = q->y;
-	int n = (int)strlen(g_way.pin), i, kx, ky = y + 228;
+	int i;
 
 	/* the screen's name, small, where a heading would be */
 	ui_text(a->r, fm, g_way.title, cx, ui_cap_y(fm, y + 18), 0, UI_TEXT_DIM);
@@ -190,17 +189,7 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 	/* the PIN, a key a digit: **raised** in an **edge** frame, the digit in
 	 * **title** **text**, as the page's four boxes take it */
 	ui_text(a->r, fm, "PIN", cx, ui_cap_y(fm, y + 204), 0, UI_TEXT_DIM);
-	kx = cx - (n * XS_WAY_KEY_W + (n - 1) * DS_GRID * 2) / 2;
-	for (i = 0; i < n; i++, kx += XS_WAY_KEY_W + DS_GRID * 2) {
-		SDL_Rect k = { kx, ky, XS_WAY_KEY_W, XS_WAY_KEY_H };
-		char d[2] = { g_way.pin[i], '\0' };
-
-		ui_round_rect(a->r, &k, DS_RADIUS_KEY, ui_col(t->edge, 255));
-		ui_round_rect(a->r, &(SDL_Rect){ k.x + DS_FRAME, k.y + DS_FRAME, k.w - DS_FRAME * 2,
-		                                 k.h - DS_FRAME * 2 }, DS_RADIUS_KEY - DS_FRAME,
-		              ui_col(t->raised, 255));
-		ui_text(a->r, big[0], d, k.x + k.w / 2, ui_cap_y(big[0], k.y + k.h / 2), 0, UI_TEXT);
-	}
+	codepage_pin(a->r, cx - codepage_pin_w(g_way.pin) / 2, y + 228, g_way.pin);
 }
 
 /* What the way in shows: the address first and the name under it, over the
@@ -490,9 +479,9 @@ void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
 	hotpanel p;
 
 	if (n < 6) return;
-	p = (hotpanel){ heading, rows[0].label, rows[1].value, rows[2].value,
-	                rows[3].value, rows[4].value, rows[5].value,
-	                n > 6 ? rows[6].label : NULL };
+	p = (hotpanel){ .heading = heading, .qr = rows[0].label, .ssid = rows[1].value, .pass = rows[2].value,
+	                .pin = rows[3].value, .phones = rows[4].value, .now = rows[5].value,
+	                .legend = n > 6 ? rows[6].label : NULL };
 	if (posed) posed = panel_pass_begin(a);
 	hotpanel_draw(a->r, &p, plat_now_ms());
 	if (posed) panel_pass_end(a, &screen, pose);
@@ -2214,6 +2203,7 @@ void xs_tick(app *a)
 		xfer_stop(g_xs.cable);
 		g_xs.on = false;
 		uisound_play(DS_SOUND_ACCEPT);
+		screenshare_leave(SCREENSHARE_WAY_RESTART);
 		remember_place(a);
 		book_keep(true);
 		plat_request_reboot();
@@ -2773,7 +2763,11 @@ void xfer_screen_way(app *a, int way)
 			if (light != was) {
 				if (was == PACE_OFF) plat_backlight(true, "file transfer wake");
 				if (was == PACE_DIM) plat_backlight_dim(false);
-				if (light == PACE_OFF) { snap_off(); plat_backlight(false, "file transfer dark"); }
+				if (light == PACE_OFF) {
+					snap_off();
+					plat_backlight(false, "file transfer dark");
+					screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
+				}
 				if (light == PACE_DIM) plat_backlight_dim(true);
 				fprintf(stderr, "xfer: screen %s\n", light == PACE_OFF ? "off, nothing moving"
 				        : light == PACE_DIM ? "dimmed, files moving" : "lit");

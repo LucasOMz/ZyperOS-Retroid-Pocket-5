@@ -26,6 +26,7 @@
 #include "platform.h"
 #include "private.h"
 #include "record.h"
+#include "shareview_screen.h"   /* a share left on under the lock */
 #include "shotname.h"
 #include "shots_screen.h"
 #include "sysrec_screen.h"
@@ -466,8 +467,35 @@ void mk_rescue(bool game)
 		return;
 	}
 	if (!g_app) return;
-	mk_note(T(S_HOTKEYS_MENU_BUTTON), said, NULL);
+	mk_say(T(S_HOTKEYS_MENU_BUTTON), said);
+}
+
+bool mk_say(const char *head, const char *body)
+{
+	SDL_Renderer *r = plat_renderer();
+
+	if (!r) return false;
+	mk_note(head, body, NULL);
 	g_say.ms = DS_MS_HOLD_LONG;
+	/* Made now and not at the next frame: whoever asks has another way to
+	 * say it where it cannot be */
+	note_make(r);
+	g_note_until = plat_now_ms() + g_say.ms;
+	return g_note != NULL;
+}
+
+bool mk_say_into(SDL_Renderer *r)
+{
+	SDL_Rect at;
+
+	if (g_say.picture[0]) return false;     /* a screenshot's, or none yet */
+	if (!g_note || g_note_r != r || (Sint32)(plat_now_ms() - g_note_until) >= 0) return false;
+	at = (SDL_Rect){ (ZYPEROS_SCREEN_W - g_note_w) / 2, ZYPEROS_SCREEN_H / 24, g_note_w, g_note_h };
+	SDL_SetTextureAlphaMod(g_note, 255);
+	SDL_RenderCopy(r, g_note, NULL, &at);
+	SDL_DestroyTexture(g_note);
+	g_note = NULL;
+	return true;
 }
 
 /* Where a notice stands over a screen: centered at the foot, as the shots
@@ -777,7 +805,11 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		if (live) changed = live->changed(a, moving || awake);
 		if (!moving && !awake) {
 			/* Dark: nothing drawn, a present would be work for nobody */
-			if (!dark) { plat_backlight(false, "lock dark"); dark = true; }
+			if (!dark) {
+				plat_backlight(false, "lock dark");
+				dark = true;
+				screenshare_leave(SCREENSHARE_WAY_DARK);    /* no sign of it in the dark: no share */
+			}
 			panel_was = false;
 			osd_due = UINT32_MAX;
 			SDL_Delay(30);

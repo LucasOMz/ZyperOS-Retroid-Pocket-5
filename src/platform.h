@@ -203,9 +203,16 @@ SDL_Texture *plat_shown(void);   /* optional: NULL */
  * the display and on a display with no layer over the frame.
  * plat_sign_show puts `px` (w x h of 0xAARRGGBB, straight alpha) there with its top
  * left at (x, y), in the panel's pixels as it is seen, in place of the one
- * before; NULL takes it off. */
+ * before; NULL takes it off. `share` for the sign of a share, which the
+ * capture has to know from every other (src/recplane.h). */
 bool plat_sign_room(int *panel_w, float *scale);   /* optional: false */
-bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y);   /* optional: false */
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share);   /* optional: false */
+/* The last one put there is on the panel now: false once it was taken off, by
+ * whoever asked or by the platform itself as the display goes to a game or
+ * closes, and while the display is another's. What says that the screen is
+ * shared goes by this and by nothing kept elsewhere: in doubt it is false,
+ * and the sign is put up again. */
+bool plat_sign_shown(void);   /* optional: false */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
 /* plat_save_screen's opposite: a picture of the panel as the panel shows it,
@@ -492,6 +499,10 @@ enum {
 	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
+/* Called from inside plat_resident_wait at Diatom's IDLE, before it is taken
+ * as Auto Off's: true when it was for something else (a share that nobody
+ * touches, src/shareidle.h), and the game goes on */
+void plat_resident_on_idle(bool (*fn)(void));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the
  * launcher carries out (src/hotkeys.h): `key` "shot" with path NULL as the
  * shot is taken (its shutter) and again with the PNG's path once Diatom
@@ -808,6 +819,28 @@ int plat_fn_switch(void);   /* optional: -1 */
  * so only the speaker switch may be touched and never the gain. */
 bool plat_mute_poll(bool own_volume);   /* optional: false */
 bool plat_muted(void);   /* optional: false */
+
+/* The handheld's own speaker silent while a TV plays its sound (Share Screen
+ * on a TV; src/speakerquiet.h has the rule and why). Headphones where the jack
+ * can be read, a USB-C DAC
+ * and a Bluetooth headset go on playing, a plug in or out while it is on is
+ * followed, and the player's level is neither moved nor saved.
+ *
+ * plat_speaker_quiet says what the caller wants: true while a TV watches and
+ * the sound is for the TV only, false for anything else, an ended share too.
+ * Safe to call as often as the answer might have moved, in a game too, whose
+ * Diatom is told. `own_volume` as plat_mute_poll's: true writes the level at
+ * once, false (a game runs) leaves it to Diatom. The quiet ends by itself when
+ * the TV is gone, called or not.
+ * plat_speaker_quiet_on is what was last asked for, for every RUN and RESUME.
+ *
+ * plat_speaker_quiet_kind: what goes quiet on this handheld (the profile's
+ * speaker_quiet). SPEAKER_QUIET_NOT_PROVEN: no Sound row is offered, and
+ * asking for the quiet does nothing. SPEAKER_QUIET_ALL: headphones in the
+ * jack go silent too, and the row says so. */
+void plat_speaker_quiet(bool on, bool own_volume);   /* optional: nothing */
+bool plat_speaker_quiet_on(void);   /* optional: false */
+speaker_quiet_kind plat_speaker_quiet_kind(void);   /* optional: not proven */
 
 /* Is a cable in the headphone jack? SW_HEADPHONE_INSERT on the codec's input
  * node, the same switch the volume ladder above already follows.

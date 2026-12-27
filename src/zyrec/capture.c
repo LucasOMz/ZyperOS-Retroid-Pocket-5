@@ -119,7 +119,7 @@ static void *taker(void *arg)
 
 capture *capture_open(const char *sock, int fps, bool half, const char **err)
 {
-	const cap_hello hello = { CAP_MAGIC, CAP_VERSION, CAP_READER, (uint32_t)fps, half ? CAP_HALF : CAP_WHOLE, "zyrec" };
+	const cap_hello hello = { CAP_MAGIC, CAP_VERSION, CAP_READER, (uint32_t)fps, half ? CAP_HALF : CAP_WHOLE, 0, "zyrec" };
 	capture *c = calloc(1, sizeof *c);
 	const int64_t until = now_ns() + JOIN_MS * 1000000ll;
 	void *m = MAP_FAILED;

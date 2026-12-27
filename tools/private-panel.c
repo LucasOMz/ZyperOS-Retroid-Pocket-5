@@ -61,6 +61,9 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	return (const uint8_t *)px;
 }
 
+/* No share here, and no sign of one */
+void source_sign(bool ask) { (void)ask; }
+bool source_signed(void) { return false; }
 void source_done(void) { }
 void source_close(void) { }
 bool source_arg(const char *arg) { (void)arg; return false; }

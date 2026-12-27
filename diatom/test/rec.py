@@ -268,6 +268,17 @@ if sys.platform == "linux":
         except subprocess.TimeoutExpired: ended = False
         check("the sender was asked to end", ended)
     if share.poll() is None: share.kill(); share.wait()
+    # The pill of a share: one the display refuses ends it, after five seconds, and one it takes does not
+    for refused in (False, True):
+        share = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(120)"])
+        with open(STATE, "w") as f: f.write(f"pid {share.pid}\nviewers 1\n")
+        r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
+                env={"DIATOM_PILL_REFUSED": "1"} if refused else {})
+        if r:
+            check("the share ends, and the log says why" if refused else "the share goes on",
+                  (share.poll() is not None) == refused and ("takes no sign" in r.log) == refused, r.log[-400:])
+        if share.poll() is None: share.kill()
+        share.wait()
     os.unlink(STATE)
 else:
     print("the screen shared: SKIPPED, its file is this computer's own")

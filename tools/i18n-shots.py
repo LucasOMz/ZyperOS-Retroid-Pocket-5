@@ -1836,12 +1836,27 @@ for _name, _arg, _card in (("album-mending", "library", _ALBUM_MENDING), ("album
 # The pop-ups of a recording, and the pill over the game as it begins and
 # once its words have closed (src/recpill.h)
 for _name, _kind in (("popup-rec-saved", "rec_saved"), ("popup-rec-failed", "rec_failed"), ("popup-rec-not-on", "rec_not_on"),
-                     ("popup-rec-full", "rec_full"), ("popup-rec-kept", "rec_kept"), ("rec-card", "rec_card"),
+                     ("popup-rec-full", "rec_full"), ("popup-rec-kept", "rec_kept"), ("rec-card", "rec_card"), ("share-port-card", "share_port_card"),
                      ("popup-rec-shared", "rec_shared"), ("popup-rec-cut", "rec_cut"), ("popup-rec-big", "rec_big"), ("popup-mend-full", "mend_full"),
                      ("rec-pill", "rec_pill"), ("rec-pill-half", "rec_half"), ("rec-pill-closed", "rec_pill_closed")):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--popup", _kind]))
 # A private screen's first time in a recording, in the launcher's own top bar
 EXTRA.setdefault("rec-bar-hidden", ("demo", "PS1", ["--recording", "1200", "--popup", "rec_bar_hidden"]))
+# Share Screen (src/shareview_screen.c). Its code: nobody yet, two who watch, the
+# smaller picture, no PIN to type, the longest address, the code still to come, and
+# each page that says why there is no share. The list of places:
+# two TVs, the search, none found, and two of one name. A TV's page: asked, on,
+# with its sound on both, too slow, the sound on a headset, none at all, the
+# TV alone where headphones go silent too, and each way it ends
+for _kind in ("code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
+              "no-start", "no-picture", "stopped",
+              "where", "where-looking", "where-none", "where-twins",
+              "tv-asking", "tv", "tv-both", "tv-slow", "tv-headset", "tv-nosound", "tv-all",
+              "tv-cannot", "tv-taken", "tv-gone", "tv-wifi"):
+    EXTRA.setdefault("share-" + _kind, ("demo", "PS1", ["--screen-share", _kind]))
+# ...and MENU's row, shared with nobody there and with two who watch
+for _name, _kind in (("menu-share-on", "code"), ("menu-share-watching", "watching")):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--menu", "Share Screen", "--screen-share", _kind]))
 # The pill while the screen is shared (src/sharesign.h), for one browser,
 # three and a TV: over a game, and in the launcher's own top bar on the home
 for _who in ("1", "3", "tv"):

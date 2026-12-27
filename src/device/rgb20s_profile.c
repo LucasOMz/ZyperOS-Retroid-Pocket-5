@@ -63,6 +63,8 @@ const device_profile device_profile_rgb20s = {
 	.coreopts = dev_coreopts_r36s,
 	/* One speaker, its slots between the sticks */
 	.speaker_mono = true,
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	/* A motor on PWM0, the joypad's force feedback once its board's
 	 * overlay gives it the line (rgb20s_gpio.h). Tried in a game on a

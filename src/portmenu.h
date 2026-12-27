@@ -162,6 +162,12 @@ static inline bool port_menu_pads(const char *tag)
 #define PORT_BATT_LIGHT    "/tmp/zyperos-port-batt-light.dtov"
 #define PORT_BATT_DARK     "/tmp/zyperos-port-batt-dark.dtov"
 
+/* "Sharing stopped." over a port, rendered beside those two and the same way:
+ * portkeys shows it before it ends a share that nobody touched for an hour
+ * (src/shareidle.h). */
+#define PORT_SHARE_LIGHT   "/tmp/zyperos-port-share-light.dtov"
+#define PORT_SHARE_DARK    "/tmp/zyperos-port-share-dark.dtov"
+
 /* The launcher's exit status for each answer */
 #define PORT_MENU_CONTINUE 10
 #define PORT_MENU_QUIT     11

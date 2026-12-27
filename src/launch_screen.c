@@ -63,6 +63,7 @@
 #include "resumesave.h"
 #include "syncconfl.h"
 #include "../diatom/include/diatom_save.h"
+#include "shareview_screen.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
 #include "record.h"
@@ -447,6 +448,10 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* And PICO-8 quiet from its first sound while MP4 plays; never another */
 	port_quiet_hand(port_keeps_mp4(core));
 	anim_launch(a);
+	/* A share goes on into the port where portkeys is there to hold it and to
+	 * show that the screen is shared; else the loading page says that it
+	 * stopped */
+	screenshare_leave(SCREENSHARE_WAY_PORT);
 	port_loading_screen(a, s);
 	/* "Getting hot" for portkeys to show over the port, which this process
 	 * is not there to render then (src/portmenu.h), in either theme, as Auto
@@ -457,6 +462,10 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * battery: a port has no save state, so the player saves in it */
 	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_LIGHT, DS_LIGHT);
 	notice_render_mark(BATTSAVE_HEAD, BATTSAVE_BODY, NOTICE_MARK_BATTERY, PORT_BATT_DARK, DS_DARK);
+	/* And that a share stopped, for portkeys, which ends one after an hour
+	 * with no button */
+	notice_render(T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_NEWS_STOPPED), PORT_SHARE_LIGHT, DS_LIGHT);
+	notice_render(T(S_SCREENSHARE_ROW), T(S_SCREENSHARE_NEWS_STOPPED), PORT_SHARE_DARK, DS_DARK);
 	/* Your PICO-8's hotkeys and buttons (src/portmenu.h, src/p8pad.h): what
 	 * portkeys and PICO-8.sh are handed, and "Screenshot saved" with room
 	 * for the shot, in both themes, as Diatom's pop-up has it (on_hotkey) */
@@ -503,6 +512,9 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * library its script loads before SDL (src/p8fx.h), Off and no border
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
+	/* The share into portkeys's hands, or a sender that has not ended yet
+	 * ended: none outlives the launcher with nobody to hold it */
+	screenshare_leave_finish();
 	a->running = false;
 }
 
@@ -1851,10 +1863,7 @@ static void launch_on_run(app *a)
 			 * battery reason and no cost to leaving it. on_game_tick keeps
 			 * this true if the cable changes mid-game. */
 			g_idle_secs = a->auto_off;
-			g_idle_charging = idle_held();
-			plat_resident_line("SETIDLE\tms=%d",
-			                   (g_idle_secs > 0 && !g_idle_charging)
-			                       ? g_idle_secs * 1000 : 0);
+			game_idle_tell(true);
 
 			/* The first play of this game: nothing was cached, so there is a
 			 * set to go and find. Out here and not inside the chv_load branch

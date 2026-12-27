@@ -110,6 +110,25 @@ int main(void)
 		ck(!latework_may(&b, 209999) && latework_may(&b, 210000), "and it runs ten seconds after the last of them");
 	}
 
+	/* Immich's backup: held by a recording and by a share somebody watches,
+	 * and no end of one lets go what the other holds */
+	{
+		latework b = { 0 };
+
+		latework_first_frame(&b, 1000);
+		ck(!latework_backup_waits(b.held, false), "neither: the backup runs");
+		latework_hold(&b, true, 20000);
+		ck(latework_backup_waits(b.held, false), "a recording holds the backup");
+		ck(latework_backup_waits(b.held, true), "and so do both");
+		latework_hold(&b, false, 30000);
+		ck(latework_backup_waits(b.held, true), "a recording that ends while a share is watched keeps the backup held");
+		ck(latework_may(&b, 40000), "and what else can wait goes on beside the share");
+		latework_hold(&b, true, 50000);
+		ck(latework_backup_waits(b.held, false), "the last viewer gone while a recording runs keeps it held");
+		latework_hold(&b, false, 60000);
+		ck(!latework_backup_waits(b.held, false), "and it runs once neither is there");
+	}
+
 	/* The clock wraps after 49 days: the first frame just before the wrap */
 	{
 		latework w = { 0 };

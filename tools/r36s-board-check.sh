@@ -144,7 +144,7 @@ grep -q '^#define PKDEV_LEVELS_H[[:space:]]*"device/r36s_levels.h"' "$K" &&
 	grep -q '^#define PKDEV_JACK[[:space:]]*0' "$K" &&
 	grep -q "^#define PKDEV_DC_ONLINE[[:space:]]*\"$DC\"" "$K" &&
 	grep -q '^#include "pkdev_pixel2.c"' "$K" &&
-	grep -q 'px2_gain_raw(vol, PKDEV_JACK && jack)' tools/pkdev_pixel2.c &&
+	grep -q 'px2_gain_raw(quiet ? 0 : vol, PKDEV_JACK && jack)' tools/pkdev_pixel2.c &&
 	ok "portkeys over a port: the R36S's levels, no jack, the DC port's charger (tools/pkdev_r36s.c)" ||
 	bad "tools/pkdev_r36s.c does not give portkeys the R36S's levels, RK_JACK 0's speaker window and $DC"
 

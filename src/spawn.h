@@ -38,6 +38,12 @@ long spawn_child(char *const argv[]);
  * src/resident.c find in /tmp/diatom.pid. */
 long spawn_detached(char *const argv[], char *const envp[], const char *workdir);
 
+/* The same, with one descriptor of this process's, `keep`, open in the program
+ * under its own number; -1 for none. Share Screen's senders are given the read
+ * end of a pipe so, by which they know when the launcher is gone
+ * (src/screenshare.h). Set close-on-exec here, so no other program has it. */
+long spawn_detached_with(char *const argv[], char *const envp[], const char *workdir, int keep);
+
 /* Whether the child `pid` has ended, reaped if so, with its exit status in
  * `*status` (-1 for one a signal ended). Never waits. */
 bool spawn_ended(long pid, int *status);

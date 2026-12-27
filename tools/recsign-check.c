@@ -4,6 +4,8 @@
  * layer beside the frame: left of the marks each frame has, to the edge with
  * the first that has none, in no frame anywhere else. */
 /* Who watches is said here, not by the two senders' files */
+#define SHARESIGN_TV_HERE screenshare_tv_here()
+#include "../src/shareview_screen.h"
 #include "../src/sharesign.h"
 static int watch;
 static int watching(bool *tv) { *tv = false; return watch; }
@@ -36,13 +38,15 @@ int canvas_w, canvas_h = 768;
 Uint32 plat_now_ms(void) { return clock_ms; }
 SDL_Renderer *plat_renderer(void) { return NULL; }
 bool plat_sign_room(int *w, float *s) { *w = sw; *s = scale; return true; }
-bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y)
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
 {
+	(void)share;
 	panel.up = px != NULL;
 	panel.x = x; panel.y = y; panel.w = w; panel.h = h;
 	panel.puts++;
 	return true;
 }
+bool plat_sign_shown(void) { return panel.up; }
 const ds_theme *theme(void) { return &DS_THEME[DS_DARK]; }
 static SDL_Surface *words(void) { return SDL_CreateRGBSurfaceWithFormat(0, words_w, 30, 32, SDL_PIXELFORMAT_ARGB8888); }
 SDL_Surface *record_words(SDL_Renderer *r) { (void)r; return words(); }

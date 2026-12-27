@@ -22,19 +22,25 @@
 #define FRAMES 3
 #define LAND_MS 50              /* three refreshes at 60 Hz: past it, not counted */
 
-static bool     g_mark;         /* the frame being drawn */
-static bool     g_last;         /* the frame presented last */
-static bool     g_clear;        /* the capture was told it may look */
+/* What a frame has, and what the capture was told: more is hidden with each */
+typedef enum { NOTHING, LIVE, SECRET } level;
+
+static level    g_mark;         /* the frame being drawn */
+static level    g_last;         /* the frame presented last */
+static level    g_told = SECRET;/* the capture was told; NOTHING: it may look */
+static level    g_most;         /* the most in the frames g_without counts */
 static bool     g_waits;        /* told to hide, and has not answered */
 static bool     g_shut;         /* one is there and did not take this program in */
 static long     g_since;        /* ...and a frame waits for it since then, 0 for none */
 static bool     g_gave;         /* it kept one waiting too long, and was let go of */
+static bool     g_gave_new;     /* ...and nobody has taken that up yet */
 static bool     g_left;         /* one with a mark may still be on the panel */
 static bool     g_late;         /* the last frame was not seen to land */
-static int      g_without;      /* frames without a mark since the last with one */
+static int      g_without;      /* frames with less than g_told since the last with that */
 
-void private_mark(void) { g_mark = true; }
-bool private_marked(void) { return g_mark; }
+void private_mark(void) { g_mark = SECRET; }
+void private_mark_live(void) { if (g_mark < LIVE) g_mark = LIVE; }
+bool private_marked(void) { return g_mark != NOTHING; }
 
 const char *private_name(const char *name)
 {
@@ -87,9 +93,11 @@ static long now_ms(void)
 
 static void fresh(void)
 {
-	g_clear = g_waits = g_late = g_shut = false;
+	g_waits = g_late = g_shut = false;
+	g_told = SECRET;
+	g_most = NOTHING;
 	g_since = 0;
-	g_left = g_last;
+	g_left = g_last != NOTHING;
 	g_without = 0;
 }
 
@@ -126,13 +134,22 @@ bool private_on(void)
 		fprintf(stderr, "private: the capture did not answer for %d ms; the screen goes on without it\n", PRIVATE_WAIT_MS);
 		capsay_close();
 		g_shut = false;
-		g_gave = true;
+		g_gave = g_gave_new = true;
 	}
 	if (!capsay_on() && !g_shut) fresh();      /* it ended */
 	return capsay_on();
 }
 
 bool private_gave_up(void) { return g_gave; }
+
+bool private_gave_up_take(void)
+{
+	const bool was = g_gave_new;
+
+	g_gave_new = false;
+	return was;
+}
+
 bool private_held(void) { return g_since != 0; }
 
 bool private_begin_on(int fd, const char *program)
@@ -159,23 +176,29 @@ void private_end(void)
 
 bool private_may_show(void)
 {
+	level want;
+
 	g_last = g_mark;
-	g_mark = false;
+	g_mark = NOTHING;
 	if (!g_last) g_since = 0;
 	if (!g_last || (!capsay_on() && !g_shut)) return true;
 	g_left = true;
-	g_without = 0;
+	if (g_last >= g_told || g_shut) {
+		g_without = 0;
+		g_most = NOTHING;
+	}
 	if (g_shut) {
 		if (!g_since) g_since = now_ms();
 		return false;
 	}
-	if (!g_clear && !g_waits) return true;          /* hidden already */
+	if (g_told >= g_last && !g_waits) return true;          /* hidden already */
+	want = g_told > g_last ? g_told : g_last;               /* never less while an answer is owed */
 	/* Waited for once; while it still owes the answer, only looked at, so
 	 * the screen's keys go on */
-	switch (capsay_hide(g_waits ? 0 : CAPSAY_WAIT_MS)) {
+	switch ((want == SECRET ? capsay_hide : capsay_live)(g_waits ? 0 : CAPSAY_WAIT_MS)) {
 	case CAPSAY_WAITS:
 		if (!g_waits) fprintf(stderr, "private: the capture did not say it is hidden; the screen waits\n");
-		g_clear = false;
+		g_told = want;
 		g_waits = true;
 		if (!g_since) g_since = now_ms();
 		return false;
@@ -185,19 +208,26 @@ bool private_may_show(void)
 	case CAPSAY_HIDDEN:
 		break;
 	}
-	g_clear = g_waits = false;
+	g_told = want;
+	g_waits = false;
 	g_since = 0;
 	return true;
 }
 
 void private_shown(bool (*landed)(int ms))
 {
-	if (!private_on() || g_last || g_clear) return;
+	if (!private_on() || g_last >= g_told) return;
 	g_late = !landed(LAND_MS);
+	if (g_last > g_most) g_most = g_last;
 	if (g_late || ++g_without < FRAMES) return;
-	g_left = false;
-	g_clear = capsay_clear();
-	if (g_clear) g_waits = false;
+	if (g_most == NOTHING) g_left = false;
+	if (g_most == NOTHING ? capsay_clear() : capsay_live_only()) {
+		g_told = g_most;
+		/* The page still waits for an answer that is owed */
+		if (!g_told) g_waits = false;
+		g_without = 0;
+		g_most = NOTHING;
+	}
 }
 
 /* Not after a frame that was not seen to land: those come at the screen's own
@@ -205,19 +235,20 @@ void private_shown(bool (*landed)(int ms))
 bool private_wants_frame(void)
 {
 	if (!capsay_on()) return g_shut && g_last;
-	return g_last ? g_waits : !g_clear && !g_late;
+	return g_last >= g_told ? g_waits : !g_late;
 }
 
 void private_covered(void)
 {
-	g_last = g_left = false;
+	g_last = NOTHING;
+	g_left = false;
 	g_since = 0;            /* no frame from here waits now */
 }
 
 bool private_away(void)
 {
 	if (!private_on()) return true;
-	if (!g_clear && !g_left) g_clear = capsay_clear();
-	if (g_clear) g_waits = false;
-	return g_clear;
+	if (g_told && !g_left && capsay_clear()) g_told = NOTHING;
+	if (!g_told) g_waits = false;
+	return !g_told;
 }

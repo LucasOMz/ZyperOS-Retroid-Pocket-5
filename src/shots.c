@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "jumppop.h"
 #include "lastboot.h"
+#include "shareview_screen.h"
 #include "ds/hover.h"
 #include "shots.h"
 #include "mesh_screen.h"
@@ -2219,6 +2220,8 @@ static void shot_compose_once(app *a)
 		}
 	}
 	if (shot_coreopts >= 0) coreopts_shot_draw(a, shot_coreopts);
+	/* Share Screen's own screen, unless the shot is of a menu with its row */
+	if (g_shot_screenshare && !shot_gamemenu && !shot_menu) screenshare_shot_draw(a);
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);
 	if (shot_gamemenu && a->sys.count > 0 && !shot_look_over_game(a)) shot_draw_gamemenu(a);
@@ -2993,12 +2996,12 @@ static void shot_compose_once(app *a)
 			/* A hold while the screen is shared (record_shared) */
 			shot_notice_head = T(S_HOTKEYS_REC_SHARED);
 			snprintf(pbody, sizeof pbody, "%s", T(S_HOTKEYS_REC_SHARED_LINE));
-		} else if (!strcmp(shot_popup, "rec_card")) {
+		} else if (!strcmp(shot_popup, "rec_card") || !strcmp(shot_popup, "share_port_card")) {
 			/* What a video has in place of a private screen, as the
 			 * capture lays it there (src/zycap/card.c), over the page's
 			 * words (the host's fit check) */
 			ui_fit_frame();
-			SDL_Surface *s = reccard_draw(a->r);
+			SDL_Surface *s = shot_popup[0] == 's' ? reccard_port_draw(a->r) : reccard_draw(a->r);
 			SDL_Texture *t = s ? SDL_CreateTextureFromSurface(a->r, s) : NULL;
 			const ds_rgb k = DS_THEME[DS_DARK].ink;
 

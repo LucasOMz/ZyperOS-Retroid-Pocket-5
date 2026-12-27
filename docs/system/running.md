@@ -64,6 +64,7 @@ Each of these runs only while its screen or its setting needs it.
 |---|---|---|
 | `mp4d` | MP4, the player of music and video: the half that plays. | `src/mp4d/` |
 | `p2d` | A second player for an NES game, in a phone's browser. | `src/p2d/` |
+| `zystream` | Share Screen, to a browser on the same network. It is not on every handheld. | `src/zystream/` |
 | `syncthing` | Sync, while the player has it on. The launcher stops it while a game runs, so that it takes no processor time, and lets it go on after. | `src/syncd.c` starts it |
 | `zyper-meshnet` | Private Network with Meshnet: it joins the handheld to the player's own Meshnet. The launcher talks to it on a Unix socket, and stops it while a game runs. | `meshnet/`, in Rust; `src/mesh_screen.c` is its screen |
 | `zyper-tailscale` | Private Network with Tailscale, in the place of `zyper-meshnet`: only the one the player signed in to runs. | `tailnet/`, in Go; the same screen |

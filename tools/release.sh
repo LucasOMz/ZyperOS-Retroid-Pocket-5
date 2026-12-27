@@ -497,6 +497,10 @@ case $VERSION in *-*) PRERELEASE=--prerelease ;; *) PRERELEASE= ;; esac
 # And a version like that is only ever a release candidate's
 [ $RC = 1 ] || [ -n "$KIT" ] || ! echo "$VERSION" | grep -Eq -- '-rc\.[0-9]+$' ||
 	stop "$VERSION is a release candidate's version: tools/release.sh --rc makes one"
+# Share Screen to a TV is on so that test versions reach real TVs (src/device/
+# build.h, DEV_SHARE_TV): a release has it once a real one showed the picture
+[ -n "$PRERELEASE" ] || python3 "$ROOT/tools/screenshare-tv-check.py" --release ||
+	stop "Share Screen to a TV is on and no real TV has shown it: DEV_SHARE_TV in src/device/build.h to 0, then make device-files"
 # A recording that nobody measured on a handheld is for test versions alone
 # (src/recsys.h): a release has it off there by itself, and it is said here. The
 # one mistake left is a profile that says measured of the list to be measured

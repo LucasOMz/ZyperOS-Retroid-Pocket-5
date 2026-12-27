@@ -91,6 +91,19 @@ const uint8_t *share_newest(const share *s, cap_slot *is)
 	return cap_pixels(s->base, h->latest);
 }
 
+void share_unsigned(share *s, int64_t at)
+{
+	cap_slot is;
+	const uint8_t *was = share_newest(s, &is);
+	uint8_t *to;
+
+	if (!was || !(is.flags & CAP_SIGNED)) return;
+	is.flags &= ~(uint32_t)CAP_SIGNED;
+	if (!(to = share_begin(s, &is))) return;
+	memcpy(to, was, cap_bytes(&is));
+	share_commit(s, at);
+}
+
 void share_sound(share *s, int64_t at, const int16_t *pcm, int64_t n)
 {
 	cap_head *h = (cap_head *)(void *)s->base;

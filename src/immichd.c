@@ -115,8 +115,8 @@ static void facts_locked(const immichd_facts *f);
 
 /* Asked by a request ten times a second, from any thread */
 static atomic_bool g_halt, g_cut, g_find_stop;
-/* The screen is recorded (immichd_recorded), and whether this thread is on the
- * backup: only that waits for it */
+/* The screen is recorded or watched (immichd_stand_back), and whether this
+ * thread is on the backup: only that waits for it */
 static atomic_bool g_rec;
 static _Thread_local bool my_backup;
 /* The network the handheld is on is not the account's (immichd_away), and
@@ -1229,7 +1229,7 @@ static void look_locked(void)
 	worker_locked();
 }
 
-void immichd_recorded(bool on)
+void immichd_stand_back(bool on)
 {
 	if (atomic_load(&g_rec) == on) return;
 	LOCK();

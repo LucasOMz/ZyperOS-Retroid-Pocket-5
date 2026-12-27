@@ -15,6 +15,12 @@
 # card. Both offer Player 2 in an NES game's menu, and without p2d the row
 # would start nothing but an error.
 #
+# ZYSTREAM_ELF where the device has Share Screen, and needed there: its sender
+# to a browser (src/zystream/). The launcher shows no Share Screen row where
+# it is not beside it. ZYCAST_ELF, the sender to a TV (src/zycast/), only for a
+# device whose helpers name zycast (src/device/build.h, DEV_SHARE_TV):
+# one that is given for another device is left out.
+#
 # P8FX_SO for the Pixel 2, and needed there too: p8fx.so (src/p8fx/), the
 # library your PICO-8's script loads before SDL for the PICO-8 shelf's
 # Shader and Border (src/p8fx.h). Without it those rows would change nothing
@@ -53,6 +59,14 @@ if has_helper p2d && [ ! -f "${P2D_ELF:-}" ]; then
 	echo "payload: no p2d for $DEVICE's Player 2 (set P2D_ELF)" >&2
 	exit 1
 fi
+if has_helper zystream && [ ! -f "${ZYSTREAM_ELF:-}" ]; then
+	echo "payload: no zystream for $DEVICE's Share Screen (set ZYSTREAM_ELF)" >&2
+	exit 1
+fi
+if has_helper zycast && [ ! -f "${ZYCAST_ELF:-}" ]; then
+	echo "payload: no zycast for $DEVICE's Share Screen on a TV (set ZYCAST_ELF)" >&2
+	exit 1
+fi
 if has_helper zycap && [ ! -f "${ZYCAP_ELF:-}" ]; then
 	echo "payload: no zycap for $DEVICE's recordings of the whole system (set ZYCAP_ELF)" >&2
 	exit 1
@@ -79,6 +93,10 @@ cp "$ZYREC_ELF" "$P/zyrec"                # a screen recording's encoder (src/zy
 # P_ROOT/p2d (src/main.c's p2_setup). It serves the page from res/web/play,
 # below.
 [ -n "${P2D_ELF:-}" ] && cp "$P2D_ELF" "$P/p2d"
+# Share Screen's sender, beside the launcher too (src/shareview_screen.c's
+# screenshare_setup). zystream serves its page from res/web/watch, below.
+[ -n "${ZYSTREAM_ELF:-}" ] && cp "$ZYSTREAM_ELF" "$P/zystream"
+has_helper zycast && cp "$ZYCAST_ELF" "$P/zycast"
 # The card's scripts: launch.sh, eq-port.sh, the device's device.sh and the
 # helpers' own (OpenBOR's, your PICO-8's, the headsets' ALSA config), one
 # list with make px2-programs (mk/card-scripts.sh)
@@ -305,6 +323,8 @@ chmod +x "$P/launch.sh" "$P/zyperos.elf" "$P/diatom" "$P/mp4d" "$P/zyrec"
 [ -f "$P/zyhome" ] && chmod +x "$P/zyhome"
 [ -f "$P/zyperos-update" ] && chmod +x "$P/zyperos-update"
 [ -f "$P/p2d" ] && chmod +x "$P/p2d"
+[ -f "$P/zystream" ] && chmod +x "$P/zystream"
+[ -f "$P/zycast" ] && chmod +x "$P/zycast"
 
 # PortMaster's control.txt for the Ports shelf, which launch.sh puts in place
 # before each port, and the installer the shelf runs when PortMaster is not on

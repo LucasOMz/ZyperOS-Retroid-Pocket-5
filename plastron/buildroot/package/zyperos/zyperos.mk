@@ -13,6 +13,11 @@ ZYPEROS_DEPENDENCIES = sdl2 sdl2_image sdl2_ttf ffmpeg x264 sqlite alsa-lib zlib
 ZYPEROS_DEPENDENCIES += libcurl openssl
 # libdbus for btplayer, where the device's payload carries it (below)
 ZYPEROS_DEPENDENCIES += $(if $(filter btplayer,$(ZYDEV_HELPERS)),dbus)
+# Share Screen's senders: Opus beside x264, which they link in too (external.mk), and
+# OpenSSL, above. A handheld with the helpers and no board/zyperos/
+# sharescreen.config in its flavor stops here: Buildroot refuses a dependency
+# its config does not select
+ZYPEROS_DEPENDENCIES += $(if $(filter zystream zycast,$(ZYDEV_HELPERS)),opus)
 # The GPU for zycap, and drm.h's own folder
 ZYPEROS_DEPENDENCIES += $(if $(filter zycap,$(ZYDEV_HELPERS)),libegl libgles libgbm libdrm)
 ZYPEROS_LICENSE = GPL-3.0+
@@ -71,14 +76,17 @@ endef
 # portkeys, System Update (update/), zyhome (MENU+START home), p2d (NES
 # Player 2's server, src/p2d/; zlib, which it links, is in the dependencies
 # above) and p8fx.so (your PICO-8's Shader and Border, src/p8fx/, a library
-# its script loads before SDL), and zycap (the picture and sound of a
-# recording of the whole system, src/zycap/). Each helper's program goes into the payload
+# its script loads before SDL), zycap (the picture and sound of a
+# recording of the whole system, src/zycap/), and zystream (Share Screen's
+# sender, src/zystream/) with zycast (the one to a TV, src/zycast/). Each helper's program goes into the payload
 # the same way:
 ZYPEROS_HELPER_ENV_portkeys = PORTKEYS_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/portkeys
 ZYPEROS_HELPER_ENV_zyhome = ZYHOME_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zyhome
 ZYPEROS_HELPER_ENV_update = UPDATE_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zyperos-update
 ZYPEROS_HELPER_ENV_p2d = P2D_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/p2d
 ZYPEROS_HELPER_ENV_btplayer = BTPLAYER_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/btplayer
+ZYPEROS_HELPER_ENV_zystream = ZYSTREAM_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zystream
+ZYPEROS_HELPER_ENV_zycast = ZYCAST_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zycast
 ZYPEROS_HELPER_ENV_p8fx = P8FX_SO=$(@D)/$(ZYPEROS_BUILD_DIR)/p8fx.so
 ZYPEROS_HELPER_ENV_zycap = ZYCAP_ELF=$(@D)/$(ZYPEROS_BUILD_DIR)/zycap
 

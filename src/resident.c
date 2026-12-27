@@ -535,6 +535,12 @@ static void (*d_on_quick)(int what, const char *path);
 
 void plat_resident_on_quick(void (*fn)(int what, const char *path)) { d_on_quick = fn; }
 
+/* Diatom's IDLE, first the launcher's to take: true when the time it was given
+ * (SETIDLE) was not Auto Off's */
+static bool (*d_on_idle)(void);
+
+void plat_resident_on_idle(bool (*fn)(void)) { d_on_idle = fn; }
+
 /* The player's hotkeys (src/hotkeys.h) that are the launcher's to carry
  * out: a screenshot written (SHOT path=), the next shader or display mode
  * (HOTKEY key=shader|display) */
@@ -766,6 +772,10 @@ bool plat_resident_send(const plat_game_run *run)
 		 * game started while music plays never makes a sound - and sent
 		 * every time, a resident that restarted cannot start loud. */
 		if (dsend("SETQUIET\ton=%d", d_quiet)) d_quiet_said = d_quiet;
+		/* And the speaker, silent while a TV plays the sound
+		 * (src/speakerquiet.h), for quiet's reasons: the game's first
+		 * level already leaves it cut */
+		dsend("SETSPEAKERQUIET\ton=%d", plat_speaker_quiet_on() ? 1 : 0);
 		/* The channels for quiet's reasons: before RUN, so the first sample is
 		 * already in the right ear, and every time, so a resident that
 		 * restarted cannot start in stereo for a player who hears with one. */
@@ -1554,6 +1564,10 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "LOADED\tpath=", 12) == 0) {
 				if (d_on_quick) d_on_quick(PLAT_QUICK_LOADED, l + 12);
+			}
+			/* A share that nobody touches: the launcher's to end, and the
+			 * game goes on */
+			else if (strncmp(l, "IDLE", 4) == 0 && d_on_idle && d_on_idle()) {
 			}
 			/* Nobody has pressed anything for as long as the player asked.
 			 * Handled exactly as a power press: STOP the game, and the

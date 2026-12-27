@@ -73,6 +73,7 @@ const device_profile device_profile_desktop = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_pixel2,
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.rumble = true,   /* none, but the host shows the rows the Pixel 2 has */
 	.player2 = false,
 	.usb_shared_port = false,

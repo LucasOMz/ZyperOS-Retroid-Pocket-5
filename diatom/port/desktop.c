@@ -1149,6 +1149,9 @@ void diatom_port_rec_share(int share)
 	fflush(stdout);
 }
 
+/* DIATOM_PILL_REFUSED: a display that takes none, for test/rec.py */
+bool diatom_port_rec_refused(void) { return getenv("DIATOM_PILL_REFUSED") != NULL; }
+
 /* Nothing to drain: this port presents synchronously inside
  * diatom_port_present - SDL_RenderPresent has returned by the time it does,
  * so there is never a flip in flight to wait for. The definition exists
@@ -1163,6 +1166,10 @@ bool diatom_port_on_glass(void) { return g_on_glass; }
 static bool g_muted;
 void diatom_port_mute_set(bool on) { g_muted = on; }
 bool diatom_port_mute_get(void) { return g_muted; }
+/* And no speaker of its own to cut, kept as state for the same reason */
+static bool g_speaker_quiet;
+void diatom_port_speaker_quiet_set(bool on) { g_speaker_quiet = on; }
+bool diatom_port_speaker_quiet_get(void) { return g_speaker_quiet; }
 /* No clocks to hold either. For test/flipwatch.py, the holds are written as
  * "1" or "0" to cpu_hold and gpu_hold in DIATOM_POWER_DIR (below), where
  * the Pixel 2 writes its CPU's and GPU's lowest clocks. */

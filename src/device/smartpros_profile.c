@@ -93,6 +93,7 @@ const device_profile device_profile_smartpros = {
 	/* Two speakers on the codec's line out, one amplifier (TrimUI's tree:
 	 * LINEOUTL and LINEOUTR, PH6) */
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* The FN switch, PL11 (gpio-keys' SW_TABLET_MODE, plastron's
 	 * board/smartpros dts), read by its node (src/device/smartpros.c,
 	 * RK_FN_SW): its job is MENU > System > FN Switch's, Mute on a new card,

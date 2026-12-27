@@ -87,6 +87,7 @@ const device_profile device_profile_g350 = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_g350,
 	.speaker_mono = true,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* PWM0 rumble motor on GPIO0_B7, driven through rocknix-singleadc-joypad
 	 * FF_RUMBLE as on the GKD Pixel 2 (verified on hardware 2026-12-07) */
 	.rumble = true,

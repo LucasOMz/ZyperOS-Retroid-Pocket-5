@@ -718,18 +718,27 @@ check-zyrec:
 
 # zycap, the whole system's picture and sound (src/zycap/), over a source made
 # here in place of a panel and a codec (tools/zycap-fake.c)
-ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c pace.c serve.c share.c)
+ZYCAP_PLAIN := $(addprefix src/zycap/,card.c ear.c pace.c serve.c share.c sign.c)
 check-zycap: build-native/zycap-check
 	@rm -rf build-native/zycap-files && mkdir -p build-native/zycap-files
 	@./build-native/zycap-check ./build-native/zycap-fake build-native/zycap-files 2> build-native/zycap.log
 
-build-native/zycap-fake: tools/zycap-fake.c tools/zycap-fake.h src/zycap/zycap.c $(ZYCAP_PLAIN) $(wildcard src/zycap/*.h) src/capshare.h FORCE
+# A share's sign as it sees it, and a share beside a recording: a check of its
+# own, with a program and a folder of its own, as both may run at once
+check-zycap-sign: build-native/zycap-sign-check
+	@mkdir -p build-native/zycap-sign-files
+	@./build-native/zycap-sign-check ./build-native/zycap-sign-fake build-native/zycap-sign-files 2> build-native/zycap-sign.log
+
+build-native/zycap-fake build-native/zycap-sign-fake: tools/zycap-fake.c tools/zycap-fake.h src/zycap/zycap.c $(ZYCAP_PLAIN) $(wildcard src/zycap/*.h) src/capshare.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-fake.c src/zycap/zycap.c $(ZYCAP_PLAIN) -lpthread -lm
 
-build-native/zycap-check: tools/zycap-check.c src/capsay.c src/capsay.h build-native/zycap-fake FORCE
+build-native/zycap-check: tools/zycap-check.c tools/zycap-door.h tools/zycap-fake.h src/capsay.c src/capsay.h build-native/zycap-fake FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-check.c \
 	      $(addprefix src/zycap/,card.c ear.c pace.c share.c) src/capsay.c -lpthread -lm
+
+build-native/zycap-sign-check: tools/zycap-sign-check.c tools/zycap-door.h tools/zycap-fake.h src/zycap/sign.c src/zycap/sign.h src/recplane.h src/capshare.h build-native/zycap-sign-fake FORCE
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/zycap-sign-check.c src/zycap/sign.c -lpthread -lm
 
 build-native/zyrec: $(wildcard src/zyrec/*.c) $(wildcard src/zyrec/*.h) src/recproto.h src/capshare.h FORCE
 	@mkdir -p build-native
@@ -2407,6 +2416,15 @@ build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
 
+# What stands beside Share Screen's code, whole in every language (src/hotfit.h)
+check-hotfit: build-native/hotfit-check
+	@./build-native/hotfit-check
+
+build-native/hotfit-check: tools/hotfit-check.c src/hotfit.h src/design.h src/ds/layout.h src/linebreak.c src/linebreak.h src/qr.c src/qr.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -o $@ tools/hotfit-check.c src/linebreak.c src/qr.c $(I18N_SRC)
+
 # The modules of a QR code as text, for pictures drawn on the host
 build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
 	@mkdir -p build-native
@@ -2837,10 +2855,11 @@ cjk-font:
 
 # The sprites of design/pixel/ that the launcher draws itself, in
 # src/pixelart.h: Album's own albums with no picture to show, the tiles of
-# Immich's pages, and Private Network's devices (src/meshart.c)
+# Immich's pages, and Private Network's devices and Share Screen's
+# (src/meshart.c)
 PIXELART_C := things/album-favorites things/album-pictures things/album-deleted \
               things/immich-photos-all things/immich-photos-some things/immich-photos-none things/immich-server things/immich-address things/immich-send things/immich-keep \
-              things/handheld things/laptop things/phone things/server things/key
+              things/handheld things/laptop things/phone things/server things/key things/tv
 
 design:
 	python3 design/tools/designdef.py
@@ -3515,6 +3534,7 @@ build-native/usbhang-check-before: $(USBHANG_SRC) FORCE
 # descriptors
 check-spawn: build-native/spawn-check
 	@./build-native/spawn-check
+	@./build-native/spawn-check --prove
 
 build-native/spawn-check: tools/spawn-check.c src/spawn.c src/spawn.h FORCE
 	@mkdir -p build-native
@@ -4410,6 +4430,164 @@ build-native/p2ws-check: tools/p2ws-check.c src/p2d/ws.c src/p2d/ws.h src/sha1.c
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/p2ws-check.c src/p2d/ws.c src/sha1.c
+
+# Share Screen's sender with no socket (src/zystream/): its STUN answer, the
+# offer and the answer, the packets and their seal against bytes made another
+# way, and every reader of network bytes against broken and random input,
+# under the address and the undefined-behavior sanitizers. Then zystream
+# itself over the loopback (tools/zystream-check.py): what a stranger gets,
+# the door, two viewers, a viewer gone silent. Each half skips without its
+# libraries (libcrypto; libx264 and Opus for the program).
+check-zystream: build-native/zystream-check build-native/zystream build-native/zystream-hard build-native/zystream-hostile
+	@if [ -x build-native/zystream-check ]; then ./build-native/zystream-check; \
+	 else echo "check-zystream: skipped (no libcrypto)"; fi
+	@$(MAKE) --no-print-directory build-native/zysource-check
+	@if [ -x build-native/zysource-check ]; then ./build-native/zysource-check build-native/zysource-check.cap build-native/zycap-fake 2> build-native/zysource.log; \
+	 else echo "check-zystream: the source's half skipped (no libx264 or Opus)"; fi
+	@python3 tools/zystream-check.py
+	@if [ -x build-native/zystream-hostile ]; then ./build-native/zystream-hostile build-native/zystream-hard tools/zystream-test; \
+	 else echo "check-zystream: the hostile half skipped (no OpenSSL)"; fi
+
+# zystream's source and encoder against the capture's memory, written as the
+# capture will write it (tools/zysource-check.c)
+build-native/zysource-check: tools/zysource-check.c tools/zycap-write.h src/capshare.h src/zystream/source.c src/zystream/encoder.c src/zycap/card.c src/zycap/card.h src/capsay.c src/capsay.h $(wildcard src/zystream/*.h) build-native/zycap-fake FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags x264 opus) -o $@ tools/zysource-check.c src/zystream/source.c src/zystream/encoder.c src/zycap/card.c src/capsay.c \
+		      $$(pkg-config --libs x264 opus) -lpthread -lm; \
+	 else rm -f $@; fi
+
+# The display's planes, read and listed (tools/planes-probe.c): Linux alone,
+# with the kernel's headers
+build-native/planes-probe: tools/planes-probe.c src/recplane.h
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -o $@ tools/planes-probe.c
+
+# A stand-in capture for a computer (tools/zycap-feed.c), for zystream --cap-file
+build-native/zycap-feed: tools/zycap-feed.c tools/zycap-write.h src/capshare.h
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -o $@ tools/zycap-feed.c -lm
+
+ZYSTREAM_CORE = src/zystream/stun.c src/zystream/sdp.c src/zystream/rtp.c src/zystream/srtp.c
+build-native/zystream-check: tools/zystream-check.c $(ZYSTREAM_CORE) $(wildcard src/zystream/*.h) src/sha1.c src/sha1.h FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists libcrypto 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags libcrypto) -o $@ tools/zystream-check.c $(ZYSTREAM_CORE) src/sha1.c \
+		      $$(pkg-config --libs libcrypto); \
+	 else rm -f $@; fi
+
+# Share Screen's page in a real browser (tools/watch-check.py)
+check-watch: build-native/zystream
+	@python3 tools/watch-check.py
+
+# Cast's control channel and discovery with no socket (src/zycast/)
+check-zycast-bytes: build-native/zycast-check build-native/zycaststream-check
+	@./build-native/zycast-check
+	@if [ -x build-native/zycaststream-check ]; then ./build-native/zycaststream-check; \
+	 else echo "check-zycast-bytes: the stream's half skipped (no libcrypto)"; fi
+
+# A whole session with a receiver that is none (tools/zycast-check.py)
+check-zycast: build-native/zycast build-native/zycap-fake
+	@python3 tools/zycast-check.py
+
+# zycast itself on the host, with the test picture, for tools/zycast-check.py
+# and its receiver that is none (tools/zycast-fake.py). Needs libx264, Opus
+# and OpenSSL; no file without them.
+build-native/zycast: $(wildcard src/zycast/*.c) $(wildcard src/zycast/*.h) src/zystream/source.c src/zystream/encoder.c $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/rajson.c src/mdns.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus openssl 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags x264 opus openssl) \
+		      -o $@ $(wildcard src/zycast/*.c) src/zystream/source.c src/zystream/encoder.c src/zycap/card.c src/rajson.c src/mdns.c \
+		      $$(pkg-config --libs x264 opus openssl) -lm; \
+	 fi
+
+build-native/zycaststream-check: tools/zycaststream-check.c src/zycast/caststream.c src/zycast/castsend.c $(wildcard src/zycast/*.h) src/rajson.c src/rajson.h FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists libcrypto 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags libcrypto) -o $@ tools/zycaststream-check.c src/zycast/caststream.c src/zycast/castsend.c src/rajson.c \
+		      $$(pkg-config --libs libcrypto); \
+	 fi
+
+ZYCAST_CORE = src/zycast/castmsg.c src/zycast/castctl.c src/zycast/castfind.c
+build-native/zycast-check: tools/zycast-check.c $(ZYCAST_CORE) $(wildcard src/zycast/*.h) src/mdns.c src/mdns.h src/rajson.c src/rajson.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/zycast-check.c $(ZYCAST_CORE) src/mdns.c src/rajson.c
+
+# The launcher's side of Share Screen (src/screenshare.c) on a pretend handheld,
+# of a share to a TV (src/sharetv.c), which TVs are listed (src/tvfind.c), and
+# when a share left alone ends (src/shareidle.h)
+check-screenshare: build-native/screenshare-check build-native/sharetv-check build-native/tvfind-check build-native/shareidle-check build-native/sharetie-check build-native/sharebeside-check
+	@./build-native/screenshare-check
+	@./build-native/sharetv-check
+	@./build-native/tvfind-check
+	@./build-native/shareidle-check
+	@./build-native/sharetie-check
+	@./build-native/sharebeside-check
+
+# A share to a TV beside one to browsers: a TV that fails touches nothing of the other
+build-native/sharebeside-check: tools/sharebeside-check.c src/sharetv.c src/sharetv.h src/screenshare.c src/screenshare.h src/sharetie.h src/latework.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/sharebeside-check.c src/sharetv.c src/screenshare.c
+
+# Who holds a share, over a port and after it (src/sharetie.h), on real pipes
+build-native/sharetie-check: tools/sharetie-check.c src/sharetie.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/sharetie-check.c
+
+# A share left alone (src/shareidle.h), on Auto Off's own clock (src/idle.c)
+build-native/shareidle-check: tools/shareidle-check.c src/shareidle.h src/screenshare.h src/speakerquiet.h src/idle.c src/idle.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/shareidle-check.c src/idle.c
+
+build-native/tvfind-check: tools/tvfind-check.c src/tvfind.c src/tvfind.h src/zycast/castfind.c src/zycast/castfind.h src/mdns.c src/mdns.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+	      -o $@ tools/tvfind-check.c src/tvfind.c src/zycast/castfind.c src/mdns.c
+
+build-native/sharetv-check: tools/sharetv-check.c src/sharetv.c src/sharetv.h src/screenshare.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/sharetv-check.c src/sharetv.c
+
+build-native/screenshare-check: tools/screenshare-check.c src/screenshare.c src/screenshare.h src/latework.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/screenshare-check.c src/screenshare.c
+
+# zystream itself on the host (src/zystream/main.c), with its test picture:
+# for tools/zystream-check.py and for a browser on this computer. Needs
+# libx264, Opus and OpenSSL; no file without them.
+build-native/zystream: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O2 -g $$(pkg-config --cflags x264 opus openssl zlib) \
+		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+	 else rm -f $@; fi
+
+# zystream under the address and the undefined-behavior sanitizers, and who
+# is hostile to it on the loopback (tools/zystream-hostile.c): a stranger
+# with no code, and a guest that was let in and sends what no browser sends
+build-native/zystream-hard: $(wildcard src/zystream/*.c) $(wildcard src/zystream/*.h) src/zycap/card.c src/zycap/card.h src/capshare.h src/httpd.c src/httpd.h src/sha1.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists x264 opus openssl zlib 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+		      $$(pkg-config --cflags x264 opus openssl zlib) \
+		      -o $@ $(wildcard src/zystream/*.c) src/zycap/card.c src/httpd.c src/sha1.c $$(pkg-config --libs x264 opus openssl zlib) -lm; \
+	 else rm -f $@; fi
+
+build-native/zystream-hostile: tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c $(wildcard src/zystream/*.h) src/sha1.c FORCE
+	@mkdir -p build-native
+	@if pkg-config --exists openssl zlib 2>/dev/null; then \
+		$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags openssl zlib) \
+		      -o $@ tools/zystream-hostile.c src/zystream/srtp.c src/zystream/stun.c src/sha1.c $$(pkg-config --libs openssl zlib); \
+	 else rm -f $@; fi
 
 check-mp4frame: build-native/mp4frame-check
 	@./build-native/mp4frame-check

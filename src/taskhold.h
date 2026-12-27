@@ -58,6 +58,8 @@ typedef enum {
 	TASK_SYNC,          /* Sync: files moving, a folder scanned, a pairing open, a newer save or a
 	                     * BIOS file awaited at a game's start (src/syncd.h, syncd_tick) */
 	TASK_IMMICH,        /* Immich's backup: screenshots on their way to the server (src/immich_screen.c) */
+	TASK_SCREENSHARE,         /* Share Screen: somebody watches what the handheld shows, until nobody has
+	                     * touched the handheld for an hour and the share ends (src/shareidle.h) */
 	TASK_COUNT
 } task_id;
 

@@ -8,6 +8,8 @@
 #include "platform.h"
 #include "recpill.h"
 #include "record.h"
+#include "shareview_screen.h"
+#define SHARESIGN_TV_HERE screenshare_tv_here()
 #include "sharesign.h"
 #include "theme.h"
 #include "topbar.h"
@@ -32,6 +34,8 @@ static struct {
 	ds_theme     colors;
 	uint32_t    *px;
 	size_t       room;
+	sharesign_no no;                 /* the display refuses a share's */
+	bool         refused;            /* ...for so long that the share ends, not asked for yet */
 	int          w, h, x;            /* as it is up */
 } G;
 
@@ -90,7 +94,7 @@ static bool put(const recpill_look *l, int sw, float scale)
 	G.w = w;
 	G.h = h;
 	G.x = x;
-	return plat_sign_show(G.px, w, h, x, y);
+	return plat_sign_show(G.px, w, h, x, y, l->share != 0);
 }
 
 void recsign_frame(void)
@@ -102,7 +106,15 @@ void recsign_frame(void)
 	recsign_place(scale, G.w, G.h, sw, corner_left(), &x, &y);
 	if (x == G.x) return;
 	G.x = x;
-	G.up = plat_sign_show(G.px, G.w, G.h, x, y);
+	G.up = plat_sign_show(G.px, G.w, G.h, x, y, G.share != 0);
+}
+
+bool recsign_refused(void)
+{
+	const bool was = G.refused;
+
+	G.refused = false;
+	return was;
 }
 
 /* With no recording: the pill of the screen shared, while somebody watches.
@@ -118,15 +130,22 @@ static bool tick_share(Uint32 now)
 
 	memset(&l, 0, sizeof l);
 	l.share = G.share = (uint8_t)(n ? n : tv ? RECPILL_TV : 0);
-	if (!G.share) return false;
+	if (!G.share) {
+		sharesign_refused(&G.no, false, now);
+		return false;
+	}
 	if (!plat_sign_room(&sw, &scale)) {
 		G.up = false;
+		sharesign_refused(&G.no, false, now);
 		return true;
 	}
-	if (G.up && !memcmp(&l, &G.look, sizeof l) && !memcmp(theme(), &G.colors, sizeof G.colors)) return true;
+	/* One that the platform took down is put up again, whatever is kept here */
+	if (plat_sign_shown() && !memcmp(&l, &G.look, sizeof l) && !memcmp(theme(), &G.colors, sizeof G.colors)) return true;
 	G.look = l;
 	G.colors = *theme();
 	G.up = put(&l, sw, scale);
+	/* Tried again at each look; there is room for it, so this is the display's no */
+	if (sharesign_refused(&G.no, !G.up, now)) G.refused = true;
 	return true;
 }
 
@@ -142,7 +161,7 @@ void recsign_tick(const sysrec *r)
 		G.on = G.asked = G.told = false;
 		G.again = 0;
 		if (tick_share(now)) return;
-		if (G.up) plat_sign_show(NULL, 0, 0, 0, 0);
+		if (G.up) plat_sign_show(NULL, 0, 0, 0, 0, false);
 		G.up = false;
 		return;
 	}
@@ -178,12 +197,11 @@ void recsign_tick(const sysrec *r)
 	} else if (l.open <= 0) {
 		words_gone();
 	}
-	if (G.up && !memcmp(&l, &G.look, sizeof l) && !memcmp(theme(), &G.colors, sizeof G.colors)) return;
+	if (plat_sign_shown() && !memcmp(&l, &G.look, sizeof l) && !memcmp(theme(), &G.colors, sizeof G.colors)) return;
 	G.look = l;
 	G.colors = *theme();
 	G.up = put(&l, sw, scale);
 }
-
 
 void recsign_poll(void)
 {

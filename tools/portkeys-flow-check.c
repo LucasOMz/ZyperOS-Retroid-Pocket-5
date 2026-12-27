@@ -145,6 +145,16 @@ static void overlay_end(void) { overlay_ends++; }
  * steps (boost_clock): how often each was asked for */
 static int plugs, boost_clocks;
 static void plug_changed(void) { plugs++; }
+/* No TV plays the sound here (tools/speakerquiet-check.c has the rule) */
+static int tv_quiet_wait(void) { return -1; }
+static void tv_quiet_tick(void) {}
+static void level_back(void) {}
+/* And no share runs (tools/shareidle-check.c has the rule) */
+static int screenshare_alone_wait(void) { return -1; }
+static void screenshare_alone_tick(long now) { (void)now; }
+static int screenshare_hold_tick(long now) { (void)now; return -1; }
+static int share_stops;
+static void sharesign_stop(void) { share_stops++; }
 static void boost_clock(const pkkeys *k) { (void)k; boost_clocks++; }
 static int mock_close(int fd) { (void)fd; closes++; return 0; }
 static void press(const pk_step *s)
@@ -405,6 +415,10 @@ static bool btvol_set(const char *sink, int level)
 #define L levels
 #include "portkeys-headset.inc"
 #undef L
+/* The level written on the codec (apply_volume, outside the extracted code),
+ * the headset's with it: how often */
+static int applies;
+static void apply_volume(void) { applies++; headset_volume(); }
 static void headset_checks(void)
 {
 	pk_levels was = levels;
@@ -589,10 +603,12 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
+	applies = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
+	ck(applies == 1, "the level written once by this side after a launcher had the codec");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
@@ -641,7 +657,9 @@ static void menu_waiting_checks(void)
 
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
+	applies = 0;
 	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
+	ck(applies == 1, "the level written once after the menu over a port still starting too");
 	snprintf(want, sizeof want, "kill -900 STOP|still 51|follower held|launcher %s|launcher ended|follower on|"
 	         "loading screen back|queues emptied 900|kill -900 CONT|", PORT_MENU_WAITING);
 	ck(r == 1 && menu_reaped == 1 && !strcmp(trail, want),

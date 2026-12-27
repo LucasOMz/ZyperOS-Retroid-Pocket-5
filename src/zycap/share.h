@@ -22,6 +22,10 @@ void     share_commit(share *s, int64_t at);
 /* The newest picture, NULL for none yet */
 const uint8_t *share_newest(const share *s, cap_slot *is);
 
+/* The newest picture once more, with no word that a share's sign was up with it: there is no new one to say
+ * so (the panel is dark) */
+void share_unsigned(share *s, int64_t at);
+
 /* `n` frames of sound that start at `at`; silence for NULL. A hole before them is silence, and what is
  * there already stays. */
 void share_sound(share *s, int64_t at, const int16_t *pcm, int64_t n);

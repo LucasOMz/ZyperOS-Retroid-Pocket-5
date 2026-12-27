@@ -35,6 +35,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Sync | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes |
 | Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Share Screen | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet |
+| Share Screen on a TV | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet |
 | A phone's internet over USB | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Not tried yet |
@@ -110,7 +112,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | 32-bit ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not built yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes |
 | PICO-8 Shader and Border | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Screen recording | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
+| Screen recording | Yes | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | System Update | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 ## Developer Tools
@@ -127,8 +129,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 | Feature | Pixel 2 | Brick | Smart Pro | R36S | RG35XX SP | G350 | Smart Pro S | R36S Plus | R36H | RGB20S | Brick Pro | R36H Pro Max |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | An iPhone's internet over USB | In work | In work | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | In work | In work |
-| Share Screen | In work | Not built yet | Not built yet | In work | Not built yet | In work | Not built yet | In work | In work | In work | Not built yet | In work |
-| Share Screen on a TV | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | In work |
 | Player 2 on a phone in Super Nintendo games | In work | In work | In work | In work | Not built yet | In work | In work | In work | In work | In work | In work | In work |
 | Share Games | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
 | Album backup to Immich | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work | In work |
@@ -153,13 +153,6 @@ In work, and not in main yet. A feature here gets its own row and its rule above
 
 - **An iPhone's internet over USB** joins Connections. (branch `iphone-internet`)
   - TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S (Not built yet): its image does not have the part that pairs with an iPhone.
-- **Share Screen** joins Connections. (branch `cast`) ([Board #96](https://zyperos.com/board/96))
-  - TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro (Not built yet): nothing reads its display to share it yet, and it has no layer for the sign that the screen is shared.
-  - Anbernic RG35XX SP (Not built yet): what reads its display to share it is not in its image yet, and the launcher has no layer for the sign there.
-  - TrimUI Smart Pro S (Not built yet): what reads its display to share it is not in its image yet, and nobody has tried it there.
-- **Share Screen on a TV** joins Connections. (branch `cast`) ([Board #96](https://zyperos.com/board/96))
-  - GKD Pixel 2, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S (Not built yet): it is left out of the image until a share to a real TV was tried on it.
-  - TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro (Not built yet): it has no Share Screen yet, which this is a part of.
 - **Player 2 on a phone in Super Nintendo games** joins Connections. (branch `p2-snes`) ([Board #394](https://zyperos.com/board/394))
   - Anbernic RG35XX SP (Not built yet): it has no Player 2 yet.
 - **Share Games** joins Connections. ([pull request #901](https://github.com/tarikbc/ZyperOS/pull/901)) ([Board #19](https://zyperos.com/board/19))
@@ -364,6 +357,51 @@ Yes where its image carries the Meshnet program (the "has" line's `meshnet`) and
 <details><summary>How the table knows</summary>
 
 Yes where its image carries the Tailscale program (the "has" line's `tailscale`) and its kernel has the tunnel it needs (`CONFIG_TUN`).
+
+</details>
+
+### Share Screen
+
+- **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): its display is not read for a share yet, and it has no layer for the sign that the screen is shared. ([Board #96](https://zyperos.com/board/96))
+- **R36S** (Not tried yet): it is built in, and nobody has shared the screen of an R36S yet. ([Board #96](https://zyperos.com/board/96))
+- **Anbernic RG35XX SP** (Not built yet): what reads its display to share it is not in its image yet, the launcher has no layer for the sign there, and its ports have no helper that could hold a share. ([Board #96](https://zyperos.com/board/96))
+- **BatleXP G350** (Not tried yet): it is built in, and nobody has shared the screen of a G350 yet. ([Board #96](https://zyperos.com/board/96))
+- **TrimUI Smart Pro S** (Not built yet): what reads its display to share it is not in its image yet, and nobody has tried it there. ([Board #96](https://zyperos.com/board/96))
+- **R36S Plus** (Not tried yet): it is built in, and nobody has shared the screen of an R36S Plus yet. ([Board #96](https://zyperos.com/board/96))
+- **R36H** (Not tried yet): it is built in, and nobody has shared the screen of an R36H yet. ([Board #96](https://zyperos.com/board/96))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and nobody has shared the screen of an RGB20S yet. ([Board #96](https://zyperos.com/board/96))
+- **R36H Pro Max** (Not tried yet): it is built in, and nobody has shared the screen of an R36H Pro Max yet. ([Board #96](https://zyperos.com/board/96))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image's build carries `DEV_HELPER_ZYSTREAM`: the screen and the sound live in a browser.
+
+- TrimUI Brick, TrimUI Brick Pro: zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c; its image's build (`src/device/brick_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
+- TrimUI Smart Pro: zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c; its image's build (`src/device/smartpro_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
+- Anbernic RG35XX SP: its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c, and its build has no DEV_HELPER_PORTKEYS, so a share would end at a port; its image's build (`src/device/rg35xxsp_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
+- TrimUI Smart Pro S: its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c; its image's build (`src/device/smartpros_build.c`) carries no sender for Share Screen (`DEV_HELPER_ZYSTREAM`)
+
+</details>
+
+### Share Screen on a TV
+
+- **GKD Pixel 2** (Not tried yet): it is built in, and no real TV has shown the picture of a Pixel 2 yet. ([Board #96](https://zyperos.com/board/96))
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): it has no Share Screen yet, which this is a part of. ([Board #96](https://zyperos.com/board/96))
+- **R36S** (Not tried yet): it is built in, and no real TV has shown the picture of an R36S yet. ([Board #96](https://zyperos.com/board/96))
+- **BatleXP G350** (Not tried yet): it is built in, and no real TV has shown the picture of a G350 yet. ([Board #96](https://zyperos.com/board/96))
+- **R36S Plus** (Not tried yet): it is built in, and no real TV has shown the picture of an R36S Plus yet. ([Board #96](https://zyperos.com/board/96))
+- **R36H** (Not tried yet): it is built in, and no real TV has shown the picture of an R36H yet. ([Board #96](https://zyperos.com/board/96))
+- **Powkiddy RGB20S** (Not tried yet): it is built in, and no real TV has shown the picture of an RGB20S yet. ([Board #96](https://zyperos.com/board/96))
+- **R36H Pro Max** (Not tried yet): it is built in, and no real TV has shown the picture of an R36H Pro Max yet. ([Board #96](https://zyperos.com/board/96))
+
+<details><summary>How the table knows</summary>
+
+Yes where its image's build carries `DEV_HELPER_ZYCAST`, which one line, `DEV_SHARE_TV`, gives to each image with `DEV_HELPER_ZYSTREAM`; the profile's `speaker_quiet` says what goes silent while the TV plays.
+
+- TrimUI Brick, TrimUI Brick Pro: its image's build (`src/device/brick_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
+- TrimUI Smart Pro: its image's build (`src/device/smartpro_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
+- Anbernic RG35XX SP: its image's build (`src/device/rg35xxsp_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
+- TrimUI Smart Pro S: its image's build (`src/device/smartpros_build.c`) carries no sender to a TV (`DEV_HELPER_ZYCAST`)
 
 </details>
 
@@ -1016,7 +1054,6 @@ Yes where its image's build carries `DEV_HELPER_P8FX`.
 
 ### Screen recording
 
-- **GKD Pixel 2** (Not built yet): it is built and measured on the Pixel 2, and comes in with the Album. ([Board #343](https://zyperos.com/board/343))
 - **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): what a recording costs a game on it is to be measured first. ([Board #343](https://zyperos.com/board/343))
 - **R36S, R36H Pro Max** (Not built yet): it is built for the R36S, and comes in with the Album. ([Board #343](https://zyperos.com/board/343)) ([pull request #1162](https://github.com/tarikbc/ZyperOS/pull/1162))
 - **BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S** (Not built yet): it has the R36S's chip, and follows once a recording is measured on that. ([Board #343](https://zyperos.com/board/343))
@@ -1025,8 +1062,8 @@ Yes where its image's build carries `DEV_HELPER_P8FX`.
 
 Yes where the profile's `rec_systems` lists its systems and `rec_measured` says that a recording was measured on that handheld to cost a game nothing; a list alone is the test one, which no release has.
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro: no recorder in this tree: the profile has no `rec_systems`
-- R36S, R36H Pro Max: its 720x720 board, the R36 Ultra's, gets the same list: the same chip, not measured on that board; no recorder in this tree: the profile has no `rec_systems`
+- TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro: its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so nobody measured a recording on it
+- R36S, R36H Pro Max: its 720x720 board, the R36 Ultra's, gets the same list: the same chip, not measured on that board; its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so nobody measured a recording on it
 
 </details>
 

@@ -16,6 +16,7 @@ static const char *const NAME[TASK_COUNT] = {
 	[TASK_CARD2]    = "Second card",
 	[TASK_SYNC]     = "Sync",
 	[TASK_IMMICH]   = "Immich backup",
+	[TASK_SCREENSHARE]    = "Share Screen",
 };
 
 void task_note(task_id t, unsigned now_ms)

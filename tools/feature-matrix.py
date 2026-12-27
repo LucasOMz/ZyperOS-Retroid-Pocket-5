@@ -782,6 +782,14 @@ def private_network(h, part, program):
     return yes()
 
 
+def share_screen(h):
+    return yes() if h.helper("DEV_HELPER_ZYSTREAM") else unhelped(h, "DEV_HELPER_ZYSTREAM", "sender for Share Screen")
+
+
+def share_screen_tv(h):
+    return yes() if h.helper("DEV_HELPER_ZYCAST") else unhelped(h, "DEV_HELPER_ZYCAST", "sender to a TV")
+
+
 def everywhere(h):
     """The launcher's own: the same code on every handheld, with nothing a port adds"""
     return yes()
@@ -1336,6 +1344,18 @@ ROWS = [
         lambda h: private_network(h, "tailscale", "the Tailscale program"), ["part:tailscale", "pkg:ZYPER_TAILSCALE"],
         add="`BR2_PACKAGE_ZYPER_TAILSCALE=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
         check="`make check-mesh`, `make check-mesh-walk`", since="1.1.3"),
+    row("Connections", "Share Screen",
+        "Yes where its image's build carries `DEV_HELPER_ZYSTREAM`: the screen and the sound live in a browser",
+        share_screen, ["DEV_HELPER_ZYSTREAM"],
+        add="`DEV_HELPER_ZYSTREAM` in its build, `zyperos/sharescreen.config` among its flavor's `FRAGMENTS`, and the sign's "
+            "layer (`plat_sign_show`)",
+        check="`make check-screenshare`, `make check-zystream`, and one try on it", since="1.1.3"),
+    row("Connections", "Share Screen on a TV",
+        "Yes where its image's build carries `DEV_HELPER_ZYCAST`, which one line, `DEV_SHARE_TV`, gives to each image with "
+        "`DEV_HELPER_ZYSTREAM`; the profile's `speaker_quiet` says what goes silent while the TV plays",
+        share_screen_tv, ["DEV_HELPER_ZYCAST", "speaker_quiet"],
+        add="`DEV_SHARE_TV` beside `DEV_HELPER_ZYSTREAM` in its build; `speaker_quiet` once it was heard on one",
+        check="`make check-zycast`, `make check-screenshare-tv`, and one try with a TV", since="1.1.3"),
     row("Connections", "USB Wi-Fi adapter turned off with the handheld",
         "Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns the adapter off at "
         "power-off (the rtw88 patch among its kernel's patches)",
@@ -2310,6 +2330,8 @@ SITE = {
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,
     "Private Network with Tailscale": None,
+    "Share Screen": None,
+    "Share Screen on a TV": None,
     "System Update": ("System Update", False),
     "GPIO page": None,
     "The USB port's 5 V": None,

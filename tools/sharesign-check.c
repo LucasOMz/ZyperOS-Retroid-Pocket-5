@@ -3,16 +3,21 @@
  * who is believed. And the pill that says it (src/recpill.h's `share`): its
  * size, its mark and its count, and a recording's pill as it was before there
  * was another kind, to the byte. */
+#include <stdbool.h>
+
 static const char *stream_file(void);
 static const char *tv_file(void);
 #define SHARESIGN_STREAM stream_file()
 #define SHARESIGN_TV     tv_file()
+static bool tv_here = true;      /* the image has zycast */
+#define SHARESIGN_TV_HERE tv_here
 #include "../src/sharesign.h"
 
 /* Its parts too: the old drawing below is made of the same ones */
 #include "../src/recpill.c"
 
 #include <stdlib.h>
+#include <sys/stat.h>
 #ifdef __linux__
 #include <sys/prctl.h>
 #endif
@@ -37,7 +42,8 @@ static void ckat(bool ok, const char *name, float scale)
 
 static char dir[] = "/tmp/sharesign-check.XXXXXX", at_stream[64], at_tv[64];
 static const char *stream_file(void) { return at_stream; }
-static const char *tv_file(void) { return at_tv; }
+static int tv_opened;            /* how often the TV's file was asked for */
+static const char *tv_file(void) { tv_opened++; return at_tv; }
 
 static bool says(const char *text, int pid, int viewers, bool watching)
 {
@@ -131,12 +137,14 @@ static void looking(void)
 #endif
 	called("zystream");
 	ck(sharesign_now(&tv) == 2 && !tv && sharesign_on(), "two browsers");
-	/* Once a second, whatever the file says meanwhile */
+	/* Once a second while somebody watches, whatever the file says meanwhile */
 	ck(sharesign_look(&s, 5000, &tv) == 2 && !tv, "the first look is one");
 	put_pid(at_stream, getpid(), "viewers 0\n");
 	ck(sharesign_look(&s, 5999, &tv) == 2, "the last answer within the second");
 	ck(sharesign_look(&s, 6000, &tv) == 0, "and a new one after it");
 	put_pid(at_stream, getpid(), "viewers 1\n");
+	ck(sharesign_look(&s, 6249, &tv) == 0, "nobody a moment ago is nobody yet");
+	ck(sharesign_look(&s, 6250, &tv) == 1, "and who comes is seen in a quarter of a second");
 	ck(sharesign_look(&s, 100, &tv) == 1, "a clock that began again");
 	put_pid(at_stream, getpid(), "viewers 0\n");
 	ck(sharesign_on(), "shared, with nobody watching");
@@ -162,6 +170,29 @@ static void looking(void)
 	put_pid(at_tv, getpid(), "state connecting\n");
 	ck(sharesign_now(&tv) == 0 && !tv && sharesign_on(), "a TV that connects: shared, and not watched");
 
+	/* An image with no zycast: the TV's file is not even opened, whatever is in it */
+	put_pid(at_tv, getpid(), "state watching\n");
+	tv_here = false;
+	tv_opened = 0;
+	tv = true;
+	ck(sharesign_now(&tv) == 0 && !tv && !sharesign_on() && !tv_opened, "with no zycast on the card there is no TV, and no look for one");
+	sharesign_stop();
+	ck(terms == 2 && !tv_opened, "nor is one asked to end");
+	tv_here = true;
+	ck(sharesign_now(&tv) == 0 && tv && tv_opened == 1, "and with it there is");
+	{
+		char at[96];
+
+		ck(!sharesign_tv_in(dir), "a folder with no zycast");
+		snprintf(at, sizeof at, "%s/zycast", dir);
+		put(at, "");
+		chmod(at, 0600);
+		ck(!sharesign_tv_in(dir), "nor one that cannot be started");
+		chmod(at, 0700);
+		ck(sharesign_tv_in(dir), "a folder with zycast");
+		unlink(at);
+	}
+
 	/* A long file: its first lines count, and one cut in two is not one */
 	{
 		static char text[4096], cut[16];
@@ -184,6 +215,32 @@ static void looking(void)
 }
 
 /* ---- the pill ------------------------------------------------------------- */
+
+/* A display that takes no sign ends the share, and one that was only not asked does not */
+static void refusing(void)
+{
+	sharesign_no r = { 0 };
+	int64_t t = 1000;
+	int ends = 0;
+
+	/* Asked at each turn of a loop, 60 a second */
+	for (; t < 1000 + SHARESIGN_REFUSED_MS; t += 16) ends += sharesign_refused(&r, true, t);
+	ck(!ends, "refused for less than five seconds is no end");
+	ck(sharesign_refused(&r, true, t), "and for five it is");
+	for (int64_t from = t; t < from + SHARESIGN_REFUSED_MS; t += 16) ends += sharesign_refused(&r, true, t + 16);
+	ck(!ends, "said once, and not at the next turns");
+	/* A game that loads: there is no sign, and the display was not asked for one */
+	r = (sharesign_no){ 0 };
+	for (t = 0; t < 60000; t += 16) ends += sharesign_refused(&r, false, t);
+	ck(!ends, "a sign that is missing and was never refused, for a minute: no end");
+	/* Taken in between, once */
+	for (t = 0; t < 20000; t += 16) ends += sharesign_refused(&r, t % 4000 >= 16, t);
+	ck(!ends, "a display that takes it now and then: no end");
+	/* A menu, a game, and the menu again: the display was another's between them */
+	r = (sharesign_no){ 0 };
+	ck(!sharesign_refused(&r, true, 1000) && !sharesign_refused(&r, true, 60000), "refused before a game and after it is not refused all the while");
+	ck(!sharesign_refused(&r, true, 100), "nor is a clock that began again");
+}
 
 /* A recording's as src/recpill.c drew it while there was no other kind */
 static float was_words_at(float scale, uint32_t secs)
@@ -399,6 +456,7 @@ int main(void)
 
 	parsing();
 	looking();
+	refusing();
 	for (size_t k = 0; k < sizeof SCALE / sizeof *SCALE; k++) {
 		as_before(SCALE[k]);
 		for (int t = 0; t < DS_THEMES; t++) {

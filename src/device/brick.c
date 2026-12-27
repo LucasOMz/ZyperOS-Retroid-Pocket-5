@@ -9,6 +9,7 @@
 #include "atomic.h"
 #include "bootlock.h"
 #include "bootmount.h"
+#include "aout_route.h"   /* aout_now: a DAC or a headset has the sound */
 #include "audioout.h"
 #include "clamp.h"
 #include "db.h"
@@ -32,6 +33,7 @@
 #include "keytext.h"  /* keymap_text_button: the keys while a keyboard types */
 #include "kbtype.h"   /* plat_text: a keyboard's text, kept for the on-screen keyboard */
 #include "spawn.h"     /* plat_wifi_radio_on: the Wi-Fi script */
+#include "speakerquiet.h"
 #include "stickcal.h"  /* plat_stick_gains: the host's stand-in reader */
 #ifdef ZYPEROS_DESK
 #include "desk.h"
@@ -1412,16 +1414,21 @@ static void mixer_defaults(void)
  *
  * Found by capability rather than by number, by input_scan with the rest: the
  * cost of the wrong node is a volume ladder silently calibrated for the wrong
- * output. */
-static int jack_present(void)
+ * output.
+ *
+ * 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed. */
+static int jack_state(void)
 {
 	unsigned long bits[NLONGS(SW_MAX)];
 
-	if (jack_fd < 0) return 0;
+	if (jack_fd < 0) return -1;
 	memset(bits, 0, sizeof bits);
-	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return 0;
+	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
+
+/* For the volume's window: a jack not known is the speaker's */
+static int jack_present(void) { return jack_state() == 1; }
 
 static int jack_was = -1;         /* last state acted on; -1 = never asked */
 
@@ -1469,10 +1476,28 @@ int plat_fn_switch(void)
 	return c == '1' ? 1 : 0;
 }
 
+static spkquiet tv_quiet;          /* a TV plays the sound: src/speakerquiet.h */
+static bool tv_quiet_was;          /* whether it cut the speaker at the last write */
+
+/* Whether the speaker is quiet for a TV now: asked for, the TV watching, and
+ * the sound not on headphones (where the jack can be read), a DAC or a
+ * Bluetooth headset. Not while the jack should be read and is not known. */
+static bool tv_quiet_now(void)
+{
+	aout_state s;
+	aout_dest d;
+
+	if (!spkquiet_holds(&tv_quiet, plat_now_ms())) return false;
+	s = aout_now();
+	d = aout_resolve(&s);
+	return spkquiet_cuts(true, tv_quiet.all, jack_state(), d == AOUT_USB, d == AOUT_BT);
+}
+
 static void apply_volume(int v)
 {
 	int hp = jack_present();
-	bool cut = v == 0 || muted == 1;
+	bool tv = tv_quiet_now();
+	bool cut = spkquiet_cut(v, muted == 1, tv);
 	long raw = cut ? GAIN_RAW_MAX
 	         : aout_level_to_raw(v, VOL_MAX,
 	                             hp ? HP_RAW_TOP : SPK_RAW_TOP,
@@ -1481,6 +1506,7 @@ static void apply_volume(int v)
 	long on = !cut;
 
 	jack_was = hp;
+	tv_quiet_was = tv;
 	cur_vol = v;
 	/* Zero has to cut the path, not merely attenuate it - and so does the
 	 * switch, which is why it lands here rather than beside the callers: every
@@ -1493,7 +1519,10 @@ static void apply_volume(int v)
 	 * silent by ear that day. Not "Headphone Switch", tried the same day: with
 	 * it and SPEAKER_CTL both off the codec stops taking samples (hw_ptr stood
 	 * still), and whatever waits on its stream waits until one comes back on -
-	 * a game froze switching to a headset until the mute came off. */
+	 * a game froze switching to a headset until the mute came off.
+	 *
+	 * A TV that plays the sound cuts the speaker the same way, and only the
+	 * speaker: tv_quiet_now is false with headphones in, the jack being read. */
 	ctl_io(GAIN_CTL, &raw, 1);
 	ctl_io(HP_CTL, &quiet, 1);
 	ctl_io(SPEAKER_CTL, &on, 1);
@@ -1803,7 +1832,8 @@ bool plat_mute_poll(bool own_volume)
 	 * enough - one is fast and one is durable. */
 	plat_resident_tell("SETMUTE\ton=%d", muted == 1 ? 1 : 0);
 	{
-		long on = (muted != 1);
+		/* Nor back on while a TV plays the sound */
+		long on = muted != 1 && !tv_quiet_now();
 
 		ctl_io(SPEAKER_CTL, &on, 1);
 		/* And the headphones, by level as in apply_volume - the cut only.
@@ -1821,14 +1851,37 @@ bool plat_mute_poll(bool own_volume)
 
 bool plat_muted(void) { return muted == 1; }
 
+/* Where the launcher has the level it is written at once, as plat_mute_poll
+ * does it, and not at the next look at the jack: the launcher may end before
+ * that one, for a port. In a game Diatom has the level, and is told. */
+void plat_speaker_quiet(bool on, bool own_volume)
+{
+	const speaker_quiet_kind kind = plat_speaker_quiet_kind();
+
+	on = on && kind != SPEAKER_QUIET_NOT_PROVEN;
+	if (on == tv_quiet.asked) return;
+	fprintf(stderr, "audio: the speaker %s\n", on ? "is quiet while the TV plays" : "plays again");
+	spkquiet_ask(&tv_quiet, on, kind == SPEAKER_QUIET_ALL);
+	spkquiet_keep(on, kind == SPEAKER_QUIET_ALL);
+	plat_resident_tell("SETSPEAKERQUIET\ton=%d", on ? 1 : 0);
+	if (own_volume && cur_vol >= 0) apply_volume(cur_vol);
+}
+
+bool plat_speaker_quiet_on(void) { return tv_quiet.asked; }
+speaker_quiet_kind plat_speaker_quiet_kind(void) { return plat_profile()->speaker_quiet; }
+
 /* Whatever this side remembers about the switch was formed while it was
  * driving; a game just was. Called where jack_forget is, and for its reason. */
 static void mute_forget(void) { muted = -1; }
 
 void plat_audio_jack_poll(void)
 {
-	if (!aout_should_reapply(jack_was, jack_present() != 0, cur_vol >= 0))
+	if (!aout_should_reapply(jack_was, jack_present() != 0, cur_vol >= 0)) {
+		/* A TV that began to play the sound, or stopped: the speaker's cut
+		 * comes or goes with no plug moved */
+		if (cur_vol >= 0 && tv_quiet_now() != tv_quiet_was) apply_volume(cur_vol);
 		return;
+	}
 	/* A plug in or out closes the volume boost: the new output starts at
 	 * the top without it (src/levels.c), the first poll aside */
 	if (jack_was >= 0) levels_output_changed();
@@ -2191,6 +2244,11 @@ bool plat_muted(void)
 	fns_poll(true);
 	return muted == 1;
 }
+/* No speaker of the handheld's to cut: what was asked for, and nothing else */
+static bool quiet_asked;
+void plat_speaker_quiet(bool on, bool own_volume) { (void)own_volume; quiet_asked = on && plat_speaker_quiet_kind() != SPEAKER_QUIET_NOT_PROVEN; }
+bool plat_speaker_quiet_on(void) { return quiet_asked; }
+speaker_quiet_kind plat_speaker_quiet_kind(void) { return plat_profile()->speaker_quiet; }
 bool plat_headphones_present(void) { return false; }
 bool plat_usb_audio_present(void) { return false; }
 bool plat_cable_link(char *addr, size_t n)

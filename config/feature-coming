@@ -33,15 +33,6 @@
 + An iPhone's internet over USB | Connections | branch/iphone-internet | src/phonelink.h:phonelink_says_ready
 rg35xxsp smartpros smartpro | unbuilt | its image does not have the part that pairs with an iPhone // BR2_PACKAGE_USBMUXD is in the px2, r36s, g350 and brick defconfigs alone
 
-+ Share Screen | Connections | branch/cast board/96 | src/screenshare.c
-brick brickpro smartpro | unbuilt | nothing reads its display to share it yet, and it has no layer for the sign that the screen is shared // zycap reads a DRM panel, and on its Linux 4.9 the launcher and a game draw into Allwinner's framebuffer; no plat_sign_show in src/device/brick.c
-smartpros | unbuilt | what reads its display to share it is not in its image yet, and nobody has tried it there // its display is DRM, as zycap needs, and it has the Pixel 2's code for the sign, src/device/pixel2.c
-rg35xxsp | unbuilt | what reads its display to share it is not in its image yet, and the launcher has no layer for the sign there // its display is DRM, as zycap needs; no plat_sign_show in src/device/rg35xxsp.c
-
-+ Share Screen on a TV | Connections | branch/cast board/96 | src/device/pixel2_build.c:DEV_HELPER_ZYCAST
-pixel2 r36s g350 r36splus r36h rgb20s r46h | unbuilt | it is left out of the image until a share to a real TV was tried on it // DEV_HELPER_ZYCAST is in no handheld's build (src/device/build.h), and screenshare_tv_here() says no without its program; `speaker_quiet` is not proven on any, so the sound would play on both
-brick brickpro smartpro smartpros rg35xxsp | unbuilt | it has no Share Screen yet, which this is a part of
-
 + Player 2 on a phone in Super Nintendo games | Connections | branch/p2-snes board/394 | src/p2.c:snes9x2010
 rg35xxsp | unbuilt | it has no Player 2 yet // `player2` is false in its profile
 

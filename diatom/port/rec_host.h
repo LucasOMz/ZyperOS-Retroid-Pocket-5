@@ -16,6 +16,7 @@ static bool           g_rec_beside;      /* on a layer of the display's, never i
 static uint8_t        g_rec_share;       /* it is a share's, not a recording's (recpill_look) */
 static unsigned       g_rec_gen;         /* moves when the words or the colors do */
 static ds_theme       g_rec_colors;
+static bool           g_rec_refused;     /* the display took no pill of a share's (the painting thread's word) */
 /* Where On-Screen Stats end while they are in the pill's corner, in pixels;
  * 0 when they are not. The painting thread's own */
 static int            g_rec_under;
@@ -101,6 +102,8 @@ void diatom_port_rec_share(int share)
 	}
 	pthread_mutex_unlock(&g_mx);
 }
+
+bool diatom_port_rec_refused(void) { return __atomic_load_n(&g_rec_refused, __ATOMIC_RELAXED); }
 
 /* The pill now, in d->px at d->w x d->h, d->w a row: false for none, and
  * for one that goes the other way than `beside` the frame or in it. *moved

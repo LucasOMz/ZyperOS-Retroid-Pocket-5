@@ -85,6 +85,7 @@ const device_profile device_profile_pixel2 = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_pixel2,
 	.speaker_mono = true,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.rumble = true,   /* PWM0, the joypad's force feedback (diatom/port/rumble_evdev.c) */
 	.player2 = true,
 	.link_wifi = true,

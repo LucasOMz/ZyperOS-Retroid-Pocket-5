@@ -13,5 +13,9 @@ SDL_Surface *reccard_draw(SDL_Renderer *r);
 /* Its file (CAP_CARD) as the language and the look are now, before a capture is
  * started. Written once for each. */
 void reccard_ready(SDL_Renderer *r);
+/* The same card for a share over a port that cannot be shown, with why:
+ * CAP_CARD_PORT, before the launcher leaves for a port */
+void reccard_port_ready(SDL_Renderer *r);
+SDL_Surface *reccard_port_draw(SDL_Renderer *r);
 
 #endif

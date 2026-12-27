@@ -163,7 +163,7 @@ static int answer(long until)
 
 	if (g_unmet) return welcome(until);
 	if ((got = message(&m, sizeof m, until)) <= 0) return got;
-	if (got == (int)sizeof m && (m.say == CAP_HIDE || m.say == CAP_CLEAR) && g_owed) g_owed--;
+	if (got == (int)sizeof m && (m.say == CAP_HIDE || m.say == CAP_CLEAR || m.say == CAP_LIVE) && g_owed) g_owed--;
 	return 1;
 }
 
@@ -175,13 +175,13 @@ void capsay_look(void)
 }
 
 /* The answers come in the order the words were said, each the same word, so
- * the last hide is answered once nothing is owed */
-capsay_said capsay_hide(int ms)
+ * the last one is answered once nothing is owed */
+static capsay_said tell(uint32_t what, int ms)
 {
 	const long until = now_ms() + ms;
 
 	if (g_fd < 0) return CAPSAY_GONE;
-	if (g_said != CAP_HIDE && !say(CAP_HIDE)) return g_fd < 0 ? CAPSAY_GONE : CAPSAY_WAITS;
+	if (g_said != what && !say(what)) return g_fd < 0 ? CAPSAY_GONE : CAPSAY_WAITS;
 	while (g_unmet || g_owed) {
 		const int got = answer(until);
 
@@ -189,6 +189,14 @@ capsay_said capsay_hide(int ms)
 		if (!got) return CAPSAY_WAITS;
 	}
 	return CAPSAY_HIDDEN;
+}
+
+capsay_said capsay_hide(int ms) { return tell(CAP_HIDE, ms); }
+capsay_said capsay_live(int ms) { return tell(CAP_LIVE, ms); }
+
+bool capsay_live_only(void)
+{
+	return g_fd >= 0 && (g_said == CAP_LIVE || say(CAP_LIVE));
 }
 
 void capsay_again(void)

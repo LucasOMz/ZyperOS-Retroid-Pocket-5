@@ -16,6 +16,13 @@
  * as the kernel's own, so each takes it down before it lets go of the
  * display, and once as it takes the display back.
  *
+ * THE SHARE'S SIGN SAYS THAT IT IS ONE. No picture of a share goes out unless
+ * its sign is on the panel, and the capture looks for it there itself. What the
+ * kernel tells of the window (a size, a place) is as true of a recording's
+ * pill, of the level bar over a port or of a game's pointer, so a share's sign
+ * carries a mark (recplane_mark) in its own buffer, behind the last row that
+ * the window shows: nobody sees it, and whoever may read the framebuffer can.
+ *
  * One thread at a time. The kernel's own ioctls, written out as
  * src/displayback.c writes them, so tools/recplane-check.c runs anywhere.
  *
@@ -26,6 +33,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
+#include <unistd.h>
 
 #include "design.h"
 
@@ -44,11 +53,30 @@ typedef struct {
 	int      pw, ph;
 } recplane_panel;
 
+/* Right behind the framebuffer's last row, at its pitch times its height. The
+ * kernel gives out buffers that are all zeros, so nobody else's has it; it has
+ * the window's size in it, so one that an earlier sign of another size left is
+ * none; and the number of the program that put it up, for one that crashed. */
+#define RECPLANE_SHARE 0x4853505Au       /* "ZPSH" */
+typedef struct { uint32_t magic, pid, w, h; } recplane_mark;
+
+/* The mark behind the `at` bytes that a window of bw x bh reads, in a buffer
+ * of `size`, or none there where this is no share's: the buffer may have had
+ * one. Where there is no room for one the sign has none. */
+static inline void recplane_mark_put(void *to, size_t size, size_t at, bool share, int bw, int bh)
+{
+	recplane_mark m = { 0 };
+
+	if (share) m = (recplane_mark){ RECPLANE_SHARE, (uint32_t)getpid(), (uint32_t)bw, (uint32_t)bh };
+	if (at + sizeof m <= size && memcmp((uint8_t *)to + at, &m, sizeof m)) memcpy((uint8_t *)to + at, &m, sizeof m);
+}
+
 /* `px`, w x h of 0xAARRGGBB with straight alpha, its top left at (x, y) of
- * the picture as the player sees it. False when it did not go up: the
+ * the picture as the player sees it; `share` for the sign of a share, which
+ * then has its mark. False when it did not go up: the
  * display is another's, or has no cursor window, which is said once and not
  * asked again. */
-bool recplane_show(const recplane_panel *p, const uint32_t *px, int w, int h, int x, int y);
+bool recplane_show(const recplane_panel *p, const uint32_t *px, int w, int h, int x, int y, bool share);
 
 /* The window off. Asked of the display even where nothing of this process's
  * is up: a program that crashed leaves its own. */

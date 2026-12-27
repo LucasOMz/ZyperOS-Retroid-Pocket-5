@@ -5,7 +5,8 @@
 port/osdbar.c, osdbar.h, themefile.c, themefile.h, design.h, panelgamma.c,
 panelgamma.h and panelgamma_sunxi.h, src/p2share.h (the shared file of the
 NES player 2 feature), src/eqdsp.h (the equalizer's five bands) and
-port/xrunburst.h (underruns counted into one line a burst), src/homehold.h
+port/xrunburst.h (underruns counted into one line a burst), port/speakerquiet.h (the speaker
+silent while a TV plays the sound) and src/homehold.h
 (how long MENU+START is held to go Home), port/recpill.c and recpill.h (a
 recording's pill), port/recplane.c and recplane.h (that pill beside the
 frame), src/recproto.h (what Diatom and zyrec say), port/sharesign.h
@@ -54,7 +55,7 @@ COPIES = (
     ("port", "themefile.h"), ("port", "design.h"), ("port", "panelgamma.c"),
     ("port", "panelgamma.h"), ("port", "panelgamma_sunxi.h"), ("src", "p2share.h"),
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),
-    ("port", "canvasfit.h"), ("src", "homehold.h"),
+    ("port", "canvasfit.h"), ("src", "homehold.h"), ("port", "speakerquiet.h"),
     ("port", "recpill.c"), ("port", "recpill.h"), ("port", "recplane.c"), ("port", "recplane.h"),
     ("src", "recproto.h"), ("port", "sharesign.h"),
     ("src", "safemove.h"), ("src", "leftover.h"), ("src", "textadd.h"),

@@ -16,22 +16,24 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#define LINES 2
+#define SAYS  2     /* sentences, each from a line of its own */
+#define LINES 2     /* of one of them */
 #define W (DS_REC_CARD_TEXT + 2 * DS_REC_CARD_EDGE)
 
 typedef struct {
-	char line[LINES][LB_LINE];
+	char line[SAYS * LINES][LB_LINE];
 	int  n, h;
 	bool zyper;
 } card;
 
 static int wide(void *f, const char *s) { return ui_text_width(f, s); }
 
-static card made(void)
+static card made(const str_id *why, int says)
 {
 	card c = { .zyper = !look_zyper_off() };
 
-	c.n = lb_balance(T(S_HOTKEYS_REC_CARD), DS_REC_CARD_TEXT, LINES, wide, ui_font(UI_F_META), c.line);
+	for (int i = 0; i < says; i++)
+		c.n += lb_balance(T(why[i]), DS_REC_CARD_TEXT, LINES, wide, ui_font(UI_F_META), c.line + c.n);
 	c.h = 2 * DS_REC_CARD_EDGE + c.n * DS_REC_CARD_LINE;
 	if (c.zyper) c.h += DS_REC_CARD_ZYPER + 2 * DS_REC_CARD_GAP + DS_LINE_TITLE;
 	return c;
@@ -60,9 +62,36 @@ static void draw(SDL_Renderer *r, void *ctx)
 
 SDL_Surface *reccard_draw(SDL_Renderer *r)
 {
-	card c = made();
+	const str_id why[] = { S_HOTKEYS_REC_CARD };
+	card c = made(why, 1);
 
 	return offpanel(r, W, c.h, DS_THEME[DS_DARK].ink, draw, &c);
+}
+
+/* Whole or not at all, at `to` */
+static bool written(SDL_Surface *s, const char *to)
+{
+	char part[256];
+	bool ok;
+
+	snprintf(part, sizeof part, "%s.part", to);
+	ok = s && border_write_dtov(s, part) && rename(part, to) == 0;
+	if (s) SDL_FreeSurface(s);
+	return ok;
+}
+
+SDL_Surface *reccard_port_draw(SDL_Renderer *r)
+{
+	const str_id why[SAYS] = { S_SCREENSHARE_CARD_PORT, S_SCREENSHARE_CARD_PORT_BACK };
+	card c = made(why, SAYS);
+
+	return offpanel(r, W, c.h, DS_THEME[DS_DARK].ink, draw, &c);
+}
+
+void reccard_port_ready(SDL_Renderer *r)
+{
+	if (!written(reccard_port_draw(r), plat_flag(CAP_CARD_PORT)))
+		fprintf(stderr, "share: no card for a port that cannot be shown: a plain one\n");
 }
 
 void reccard_ready(SDL_Renderer *r)
@@ -70,15 +99,8 @@ void reccard_ready(SDL_Renderer *r)
 	static int had = -1;
 	const int now = (int)i18n_lang() * 2 + look_zyper_off();
 	const char *to = plat_flag(CAP_CARD);
-	SDL_Surface *s;
-	char part[256];
-	bool ok;
 
 	if (had == now && access(to, F_OK) == 0) return;
-	snprintf(part, sizeof part, "%s.part", to);
-	s = reccard_draw(r);
-	ok = s && border_write_dtov(s, part) && rename(part, to) == 0;
-	if (s) SDL_FreeSurface(s);
-	if (ok) had = now;
+	if (written(reccard_draw(r), to)) had = now;
 	else fprintf(stderr, "record: no card for a private screen: the video has a plain one\n");
 }

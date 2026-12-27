@@ -517,8 +517,10 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
  * and Suggest an Idea's */
 /* PANEL_TEST: MENU > Help > Test This Build's (src/testbuild_screen.h) */
+/* PANEL_SHARE: Share Screen's list of places and a TV's page
+ * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST, PANEL_SHARE };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */
@@ -562,8 +564,9 @@ extern unsigned t_boot0;
  * in the ten seconds after. Asked where such work begins, and again between
  * the steps of work that goes on; from any thread. */
 bool late_work_may(void);
-/* The whole screen is being recorded, or not any more (src/sysrec_screen.c) */
-void late_work_hold(bool on);
+/* The whole screen is being recorded, or not any more, by sysrec_runs: asked
+ * by src/sysrec_screen.c as that changes. The launcher's thread. */
+void late_work_recorded(void);
 /* For a check on the host: ZYPEROS_LATE_WORK_MS in the environment names a
  * shorter wait than the ten seconds (a whole number of ms, 0 for none), for
  * both questions. It can only shorten, and the first frame and a game hold
@@ -708,7 +711,7 @@ extern bool g_pending_hashing;
 extern unsigned g_watch_ms;
 extern char g_watch_active[LIB_PATH * 2];
 extern int g_idle_secs;
-extern bool g_idle_charging;
+void game_idle_tell(bool started);
 extern noticeq g_nq;
 void present_ground(app *a);
 bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,

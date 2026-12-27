@@ -27,6 +27,11 @@ typedef struct {
  * long for its line. */
 void hotpanel_draw(SDL_Renderer *r, const hotpanel *p, unsigned now_ms);
 
+/* `text` in **meta** from (x, y), the top of its first line, on as many lines
+ * as it needs, `cap` at most (HOT_LINES, src/hotfit.h): whole and still, never
+ * sliding. How many. */
+int hotpanel_lines(SDL_Renderer *r, int x, int y, int room, int cap, const char *text, SDL_Color c);
+
 /* The code for `qr` on its tile with its top-left at (x, y), `module` units
  * a module and four modules of light around it, as this screen draws it:
  * ink on Beard's surface in both themes, framed in **edge**. Returns the
@@ -47,6 +52,8 @@ int hotpanel_code_modules(const char *qr);
  * the code centred in it: two codes of different sizes in tiles of one size
  * (About's last page) */
 int hotpanel_code_in(SDL_Renderer *r, int x, int y, int side, int module, const char *qr);
+/* The same tile with no code on it yet */
+void hotpanel_code_none(SDL_Renderer *r, int x, int y, int side);
 int hotpanel_code_in_open(SDL_Renderer *r, int x, int y, int side, int module, const char *qr);
 /* The code filling a tile `side` units across: whole units a module, one
  * module of light round it inside the frame (About's last page) */

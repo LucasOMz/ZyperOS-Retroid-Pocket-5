@@ -58,4 +58,4 @@
 1 update_screen.h
 1 usbdrive_pics.h
 7 usbdrive_screen.c
-4 xfer_screen.c
+2 xfer_screen.c

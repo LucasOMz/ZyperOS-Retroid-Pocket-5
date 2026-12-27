@@ -10,6 +10,9 @@
 #include "private.h"
 #include "zycap/serve.h"
 
+#define GATE_CHECK "private-gate"
+#include "private-capture.h"
+
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
@@ -20,68 +23,6 @@
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
-
-static int bad;
-#define CHECK(c, ...) do { if (!(c)) { bad++; printf("  FAIL private-gate: " __VA_ARGS__); putchar('\n'); } } while (0)
-
-/* ---- the capture ---------------------------------------------------------- */
-
-static int g_end = -1;                  /* its end of the pair */
-static volatile int g_answers;          /* false: it reads and says nothing */
-static volatile int g_met;              /* false: it has not looked at its door yet */
-static volatile int g_hidden;           /* what it does with the panel now */
-static volatile int g_hides, g_clears;
-static pthread_t g_th;
-
-static void *capture(void *arg)
-{
-	cap_hello h;
-	cap_welcome w = { .magic = CAP_MAGIC, .version = CAP_VERSION, .ok = 1 };
-	uint32_t owed[64];
-	int n = 0, i;
-
-	(void)arg;
-	while (!g_met) nanosleep(&(struct timespec){ 0, 1000000L }, NULL);
-	if (recv(g_end, &h, sizeof h, 0) != (ssize_t)sizeof h || h.magic != CAP_MAGIC || h.role != CAP_SCREEN) return NULL;
-	if (send(g_end, &w, sizeof w, 0) < 0) return NULL;
-	for (;;) {
-		struct pollfd p = { .fd = g_end, .events = POLLIN };
-		cap_say m;
-
-		if (poll(&p, 1, 2) > 0) {
-			const ssize_t got = recv(g_end, &m, sizeof m, 0);
-
-			if (got != (ssize_t)sizeof m || m.say > CAP_HIDE) break;
-			if (n < 64) owed[n++] = m.say;
-		}
-		if (!g_answers) continue;
-		for (i = 0; i < n; i++) {
-			m.say = owed[i];
-			g_hidden = m.say == CAP_HIDE;
-			if (g_hidden) g_hides++; else g_clears++;
-			if (send(g_end, &m, sizeof m, 0) < 0) break;
-		}
-		n = 0;
-	}
-	return NULL;
-}
-
-static bool start_as(bool busy)
-{
-	int p[2];
-
-	if (socketpair(AF_UNIX, CAP_SOCK_KIND, 0, p) != 0) { perror("socketpair"); return false; }
-	g_end = p[1];
-	g_answers = 1;
-	g_met = !busy;
-	/* Another program's word has it look, where it was there before */
-	g_hidden = !busy;
-	g_hides = g_clears = 0;
-	pthread_create(&g_th, NULL, capture, NULL);
-	return private_begin_on(p[0], "check");
-}
-
-static bool start(void) { return start_as(false); }
 
 static void stop(void)
 {
@@ -98,61 +39,11 @@ static void die(void)
 	close(g_end);
 }
 
-/* The capture has done what was said to it by now */
-static void settle(void)
-{
-	nanosleep(&(struct timespec){ 0, 20 * 1000000L }, NULL);
-}
-
-/* ---- the panel ------------------------------------------------------------- */
-
-/* What is on it, what a flip is under way for, and the newest waiting behind
- * that one: a swap never waits (SDL's turned swap) */
-static bool g_glass, g_queued, g_ready, g_has_queued, g_has_ready;
-static bool g_lands = true;
-static int  g_landings;
-
-static void vblank(void)
-{
-	if (g_has_queued) { g_glass = g_queued; g_has_queued = false; }
-}
-
-static void swap(bool secret)
-{
-	g_ready = secret;
-	g_has_ready = true;
-	if (!g_has_queued) { g_queued = g_ready; g_has_queued = true; g_has_ready = false; }
-}
-
-/* On the panel, by the display's word: a refresh goes by */
-static bool landed(int ms)
-{
-	(void)ms;
-	g_landings++;
-	if (!g_lands) return false;
-	vblank();
-	return true;
-}
-
 /* The game's own frame lands: what was here is gone, and the display is no
  * longer this program's, so what still waited never goes up */
 static void game(void)
 {
 	g_glass = g_has_queued = g_has_ready = false;
-}
-
-/* One frame as src/platform.c takes it: what went up is what was drawn, or
- * black; the capture never sees a secret */
-static bool frame(bool secret, const char *when)
-{
-	bool up;
-
-	if (secret) private_mark();
-	up = private_may_show();
-	CHECK(!(secret && up && private_on() && !g_hidden), "%s: a secret goes up and the capture looks", when);
-	swap(secret && up);
-	private_shown(landed);
-	return up;
 }
 
 /* The capture looks: nothing with a secret is on the panel or on its way */
@@ -164,12 +55,67 @@ static void seen(const char *when)
 	      "%s: the capture looks while a secret is still there", when);
 }
 
-static long ms_now(void)
+/* A frame of a page that who watches may see and a recording must not have */
+static bool live(const char *when)
 {
-	struct timespec t;
+	bool up;
 
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+	private_mark_live();
+	up = private_may_show();
+	CHECK(!up || g_hidden || g_live, "%s: the page goes up and a recording has it", when);
+	swap(false);
+	private_shown(landed);
+	return up;
+}
+
+static void lives(void)
+{
+	int i;
+
+	/* A share begins on it: it is seen after a few frames, and only live */
+	CHECK(start(), "live: the capture did not take it");
+	for (i = 0; i < 8 && !g_lives; i++) {
+		CHECK(!i || private_wants_frame(), "live: a still page stops short of telling the capture");
+		CHECK(live("live"), "live: held back while it is hidden already");
+		settle();
+	}
+	CHECK(!g_hidden && g_live && !g_clears && i >= 2, "live: who watches does not see it (%d frames)", i);
+	CHECK(!private_wants_frame(), "live: a still page is kept drawing");
+	CHECK(!private_away(), "live: it may be on the panel and a recording is told to look");
+	/* It leaves, and comes again: the word is there before the page */
+	for (i = 0; i < 5; i++) frame(false, "live, left");
+	settle();
+	CHECK(!g_live && g_clears == 1, "live, left: a recording stays without a picture");
+	CHECK(live("live, again") && g_live && !g_hidden, "live, again: not told, or held back");
+	/* A secret in the same frame, whichever is drawn first */
+	for (i = 0; i < 2; i++) {
+		if (i) private_mark_live();
+		private_mark();
+		if (!i) private_mark_live();
+		CHECK(private_may_show() && g_hidden, "live, with a secret (%d): who watches has it", i);
+		swap(true);
+		private_shown(landed);
+		/* The secret leaves and the page stays */
+		for (int k = 0; k < 8 && g_hidden; k++) { live("live, after a secret"); seen("live, after a secret"); }
+		CHECK(!g_hidden && g_live, "live, after a secret (%d): hidden for good", i);
+	}
+	/* No answer: it does not go up, for its own word nor for a secret's */
+	for (i = 0; i < 5; i++) frame(false, "live, plain");
+	settle();
+	g_answers = 0;
+	CHECK(!live("live, no answer"), "live, no answer: it goes up");
+	g_answers = 1;
+	settle();
+	CHECK(live("live, answered"), "live, answered: held back");
+	for (i = 0; i < 5; i++) frame(false, "live, plain again");
+	settle();
+	g_answers = 0;
+	CHECK(!frame(true, "live, owed"), "live, owed: the secret goes up");
+	for (i = 0; i < 6; i++) CHECK(!live("live, owed"), "live, owed: the page goes up unanswered");
+	g_answers = 1;
+	settle();
+	CHECK(live("live, paid"), "live, paid: held back");
+	stop();
 }
 
 /* ---- the capture's own door ------------------------------------------------ */
@@ -199,7 +145,9 @@ static void door(void)
 	port = knock(at);
 	CHECK(send(port, &h, sizeof h, 0) == (ssize_t)sizeof h && send(port, &clear, sizeof clear, 0) == (ssize_t)sizeof clear,
 	      "door: the port says nothing");
+	CHECK(serve_hidden(&s) && serve_nobody(&s), "door: nobody is there, and it is not said");
 	for (i = 0; i < 4 && serve_hidden(&s); i++) serve_turn(&s, 10);
+	CHECK(!serve_nobody(&s), "door: nobody, and the port is there");
 	CHECK(!serve_hidden(&s), "door: a port that may be seen is hidden");
 	/* It waits for a welcome that does not come, in its own time */
 	CHECK(private_begin_on(knock(at), "a menu"), "door: the menu is not joined");
@@ -220,6 +168,7 @@ static void door(void)
 	private_end();
 	serve_turn(&s, 10);
 	CHECK(serve_hidden(&s), "door: a menu came and went, and a picture may be taken");
+	CHECK(!serve_nobody(&s), "door: hidden for what the menu drew, and it says for nobody");
 	send(port, &clear, sizeof clear, 0);
 	serve_turn(&s, 10);
 	/* One that was seen, let go of while the capture hangs with its last
@@ -267,7 +216,83 @@ static void door(void)
 		serve_turn(&s, 10);
 		CHECK(!serve_hidden(&s), "door: a port is hidden after the menu, though it said that it may be seen");
 	}
+	/* It hangs, and two come to the door meanwhile: a share's reader, and
+	 * behind it a menu with a page, which gave up waiting and goes up. In
+	 * the one turn that a picture has (src/zycap/zycap.c) both are heard;
+	 * the menu there still, and gone already */
+	for (i = 0; i < 2; i++) {
+		const cap_hello r = { .magic = CAP_MAGIC, .version = CAP_VERSION, .role = CAP_READER, .fps = 30, .share = 1, .name = "a share" };
+		const cap_say hide = { CAP_HIDE };
+		const int reader = knock(at), menu = knock(at);
+
+		send(reader, &r, sizeof r, 0);
+		send(menu, &h, sizeof h, 0);
+		send(menu, &hide, sizeof hide, 0);
+		if (i) close(menu);
+		CHECK(!serve_hidden(&s), "door: hidden before the turn (%d)", i);
+		serve_turn(&s, 0);
+		CHECK(serve_readers(&s) == 1 && serve_shared(&s), "door: the reader is not in (%d)", i);
+		CHECK(serve_hidden(&s), "door: a reader before the menu (%d), and the page may be taken", i);
+		if (!i) close(menu);
+		close(reader);
+		serve_turn(&s, 10);
+		send(port, &clear, sizeof clear, 0);
+		serve_turn(&s, 10);
+		CHECK(!serve_hidden(&s) && !serve_readers(&s), "door: hidden for good after those two (%d)", i);
+	}
 	close(port);
+	serve_close(&s);
+}
+
+/* The door's side: live for a share alone */
+static void door_live(void)
+{
+	static serve s;
+	const cap_say say = { CAP_LIVE }, clear = { CAP_CLEAR };
+	const cap_hello h = { .magic = CAP_MAGIC, .version = CAP_VERSION, .role = CAP_SCREEN, .name = "a page" };
+	cap_hello r = { .magic = CAP_MAGIC, .version = CAP_VERSION, .role = CAP_READER, .fps = 30, .share = 1, .name = "a share" };
+	char at[64];
+	int page, share, rec, other;
+
+	snprintf(at, sizeof at, "/tmp/zyperos-gate-live-%d.sock", (int)getpid());
+	CHECK(serve_open(&s, at, -1), "door, live: none");
+	page = knock(at);
+	share = knock(at);
+	send(share, &r, sizeof r, 0);
+	send(page, &h, sizeof h, 0);
+	send(page, &say, sizeof say, 0);
+	for (int i = 0; i < 6; i++) serve_turn(&s, 10);
+	CHECK(serve_shared(&s) && !serve_kept(&s) && !serve_hidden(&s), "door, live: hidden from a share");
+	rec = knock(at);
+	r.share = 0;
+	send(rec, &r, sizeof r, 0);
+	serve_turn(&s, 10);
+	CHECK(serve_kept(&s) && serve_hidden(&s), "door, live: a recording has it");
+	close(rec);
+	serve_turn(&s, 10);
+	CHECK(!serve_hidden(&s), "door, live: hidden for good after the recording");
+	send(page, &clear, sizeof clear, 0);
+	send(page, &say, sizeof say, 0);
+	close(page);
+	serve_turn(&s, 10);
+	CHECK(serve_hidden(&s), "door, live: it went, may still be up, and is given");
+	/* The same with another screen there that may be seen, both words and the end in one turn */
+	other = knock(at);
+	page = knock(at);
+	send(other, &h, sizeof h, 0);
+	send(page, &h, sizeof h, 0);
+	serve_turn(&s, 10);
+	send(other, &clear, sizeof clear, 0);
+	serve_turn(&s, 10);
+	send(page, &say, sizeof say, 0);
+	close(page);
+	serve_turn(&s, 10);
+	CHECK(serve_hidden(&s), "door, live: it went behind another that may be seen, and is given");
+	send(other, &clear, sizeof clear, 0);
+	serve_turn(&s, 10);
+	CHECK(!serve_hidden(&s), "door, live: hidden for good behind another");
+	close(other);
+	close(share);
 	serve_close(&s);
 }
 
@@ -484,7 +509,9 @@ int main(void)
 	CHECK(!g_hidden, "met: hidden for good");
 	stop();
 
+	lives();
 	door();
+	door_live();
 
 	/* The socket of a capture that crashed is none: a page goes up at once */
 	{

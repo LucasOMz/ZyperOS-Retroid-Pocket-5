@@ -339,6 +339,8 @@ typedef enum {
 	DIATOM_MSG_SETAUDIO,   /* send it to `device`; empty means the default */
 	DIATOM_MSG_MUTE,       /* report whether the output is being held off */
 	DIATOM_MSG_SETMUTE,    /* hold it off, or release it: `on` = 1 | 0 */
+	DIATOM_MSG_SPEAKERQUIET,    /* report whether the speaker is to be silent for a TV */
+	DIATOM_MSG_SETSPEAKERQUIET, /* silent while a TV plays the sound, or not: `on` = 1 | 0 */
 	DIATOM_MSG_QUIET,      /* report whether the game's own sound is held silent */
 	DIATOM_MSG_SETQUIET,   /* hold it silent, or let it play: `on` = 1 | 0 */
 	DIATOM_MSG_SPEED,      /* report the speed step: 1, 1.5, 2, 3 or max */
@@ -573,8 +575,8 @@ typedef struct {
 	char value[128];       /* SETOPT */
 	char map[512];         /* SETMAP */
 	char lkind[32];        /* SETLEVEL: volume | brightness */
-	/* SETMUTE and SETQUIET. Both booleans. The mute is a cut measured inaudible
-	 * at both ends, so nothing ramps it; quiet is a step in the samples, so
+	/* SETMUTE, SETSPEAKERQUIET and SETQUIET. All booleans. The first two are
+	 * a cut measured inaudible at both ends, so nothing ramps them; quiet is a step in the samples, so
 	 * audio.c fades it. */
 	int  on;
 	int  blink;            /* SETLOWBATTERY: the disc blinks */

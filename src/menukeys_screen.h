@@ -45,8 +45,18 @@ const char *mk_menu_word(void);
 bool mk_menu_held(void);
 
 /* Over every screen, under the bar (plat_set_overlay's, beside the replug
- * message): "Screenshot saved" once the picture is on the card */
+ * message): "Screenshot saved" once the picture is on the card, and what
+ * mk_say was given */
 void mk_overlay(SDL_Renderer *r);
+/* A notice of the launcher's own, now, over whatever screen of its is up:
+ * the slab a game's notices are, `head` over `body`. Not while a game has the
+ * screen (popup_say and notice_queue then). False when it could not be made. */
+bool mk_say(const char *head, const char *body);
+/* What mk_say was given last, if its time is not over, drawn whole at the top
+ * of the frame being made and let go of: for a page that stays on the panel
+ * when the launcher is gone (a port's loading page, whose foot is taken).
+ * False for none. */
+bool mk_say_into(SDL_Renderer *r);
 
 /* A notice over the screen that is up, as "Screenshot saved" is: `picture` a
  * shot or a recording, its folder said where `body` is NULL; NULL for none */

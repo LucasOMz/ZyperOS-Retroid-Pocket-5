@@ -135,6 +135,12 @@
  * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
  * A opens its page, which says what it needs. Only where the image has the
  * program of a service (no_mesh). */
+/* PM_SCREENSHARE is Share Screen, under Private Network: what the handheld shows and plays,
+ * live, in a browser on the same network (src/screenshare.h). Its value is the
+ * state: Off, On, or how many watch; A starts a share if none runs and
+ * opens its screen, where the code is. Only where the image has its
+ * sender (no_screenshare); on no network it stays and says Needs Wi-Fi, and A
+ * says what it needs. My picks in the Share Screen lab, 2026-12-23. */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -192,7 +198,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
@@ -636,6 +642,12 @@ typedef struct {
 	/* Private Network: whether the image has a service for it, and the state */
 	bool        no_mesh;
 	const char *mesh;
+	/* Share Screen (src/shareview_screen.h): no row where the image has no
+	 * zystream (no_screenshare); its value the state (Off, On, 2 watching, Needs
+	 * Wi-Fi), and dead, saying why on A, on no network (screenshare_dead) */
+	bool        no_screenshare;
+	const char *screenshare;
+	bool        screenshare_dead;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;

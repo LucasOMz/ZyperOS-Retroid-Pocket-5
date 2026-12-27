@@ -23,7 +23,14 @@
  * it. Between the two nobody is connected, which is the card. A screen that goes without having said
  * CAP_CLEAR leaves the card up until one says it anew: what it drew can still be on the panel. An app from the store can
  * have the keyboard up at any time (the SDK's zy_type draws it, inside the app's box) and has no way to
- * say so: portkeys says CAP_HIDE for as long as a store app runs, until the library can say when. */
+ * say so: portkeys says CAP_HIDE for as long as a store app runs, until the library can say when.
+ *
+ * A SHARE NEEDS ITS SIGN. A reader that sends the screen to somebody else (cap_hello's `share`) shows a
+ * picture only while the share's sign is on the panel, which the capture sees for itself (src/zycap/sign.h)
+ * and says of each picture: CAP_SIGNED. One with neither that nor CAP_HIDDEN is not to leave the handheld,
+ * and neither is the sound that goes with it: the reader has a card and silence instead. The word is on the
+ * picture and not in it, since a recording beside the share reads the same pictures and needs no sign. With
+ * no share there is no such word, and nothing is looked for. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -34,8 +41,10 @@
 #define CAP_SOCK    "/run/zyperos/capture.sock"
 /* What a hidden screen is in the picture, drawn by the launcher (src/reccard.h) */
 #define CAP_CARD    "/tmp/zyperos-rec-card.dtov"
+/* What a share shows over a port that cannot be shown (src/zystream/source.c), drawn by the launcher too */
+#define CAP_CARD_PORT "/tmp/zyperos-share-port-card.dtov"
 #define CAP_MAGIC   0x5041435Au          /* "ZCAP" */
-#define CAP_VERSION 1u
+#define CAP_VERSION 2u
 
 /* A Mac has no such socket: the check there takes a stream, every message being of one size */
 #ifdef __linux__
@@ -59,8 +68,13 @@
 enum { CAP_XRGB8888 = 1, CAP_RGB565 = 2, CAP_I420 = 3, CAP_NV12 = 4 };
 
 /* cap_slot.flags. CAP_HIDDEN: a secret is on the screen. The card is already in the picture and the
- * sound is already silence; a reader may say so in its own way and can show nothing it should not */
-enum { CAP_HIDDEN = 1 };
+ * sound is already silence; a reader may say so in its own way and can show nothing it should not.
+ * CAP_SIGNED, only while a share reads: its sign was on the panel with this picture. A share shows no
+ * picture that has neither; for a recording it says nothing.
+ * CAP_NOBODY, with CAP_HIDDEN: hidden since no screen is there to say anything, and not since one said
+ * that something is private. The display goes from one program to the next. A share need not say
+ * "private" then: it can leave the last picture it was given. */
+enum { CAP_HIDDEN = 1, CAP_SIGNED = 2, CAP_NOBODY = 4 };
 
 typedef struct {
 	uint32_t seq;                     /* odd while it is written */
@@ -95,6 +109,7 @@ typedef struct {
 	uint32_t magic, version, role;
 	uint32_t fps;                     /* a reader: the most pictures a second it can use */
 	uint32_t size;                    /* a reader: CAP_WHOLE or CAP_HALF */
+	uint32_t share;                   /* a reader: 1 for one that sends the screen to somebody else, else 0 */
 	char     name[16];                /* for the log */
 } cap_hello;
 /* The panel's size, or half of each side. One size at a time for all: the welcome and the answer to a
@@ -115,8 +130,12 @@ typedef struct { uint32_t what, fps, size; } cap_note;   /* the last two with CA
  * connection, or with one that said CAP_HIDE, the capture is hidden. The answer is the same message, one
  * for each and in their order:
  * after a CAP_HIDE's, nothing drawn from now on is read. CAP_CLEAR is sent once the last frame with the
- * secret has left the panel. */
-enum { CAP_CLEAR = 1, CAP_HIDE = 2 };
+ * secret has left the panel.
+ *
+ * CAP_LIVE is between the two: who watches the screen now may see it, and nobody may keep it (Share
+ * Screen's own page, whose code whoever watches has already). It is hidden, as CAP_HIDE has it, for as
+ * long as a reader is there that is no share. Its answer means that. */
+enum { CAP_CLEAR = 1, CAP_HIDE = 2, CAP_LIVE = 3 };
 typedef struct { uint32_t say; } cap_say;
 
 /* The place in the sound that is heard at `ns` of CLOCK_MONOTONIC */
