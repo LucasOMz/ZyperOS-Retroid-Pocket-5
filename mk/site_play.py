@@ -21,8 +21,15 @@ cannot leave it undone without a failed build:
   i18n/<code>.js), demo.css comes after the page's style sheets and demo.js
   before play.js, and it asks search engines to leave it out
 - theme.css, the handheld's own look, is empty: the page's own colors
+
+Every file a page here names has a version of its content in its address
+(?v=), as the landing page's own scripts have, and so has the page's address
+in the landing page's frame (data-p2-v, which site/player-two.js puts there).
+A browser keeps a script for hours: with one name for every version, a
+visitor who came back had the new landing page with the pad.js of before.
 """
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -65,10 +72,25 @@ def faces():
     return "\n".join(f.replace("font-family: Lexend;", 'font-family: "ZyperOS";') for f in found)
 
 
+def version(data):
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
+def versioned(page, out):
+    """Each file the page names, with its content's version in the address"""
+    def one(m):
+        f = out / m[2]
+        if not f.is_file():
+            fail(f"index.html names {m[2]}, which the demo has not")
+        return f'{m[1]}="{m[2]}?v={version(f.read_bytes())}"'
+    return re.sub(r'\b(href|src)="([^"]+)"', one, page)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    out = Path(ap.parse_args().out) / "play-demo"
+    site = Path(ap.parse_args().out)
+    out = site / "play-demo"
     (out / "i18n").mkdir(parents=True, exist_ok=True)
     page = (PLAY / "index.html").read_text(encoding="utf-8")
     for name in own_files(page):
@@ -93,15 +115,24 @@ def main():
                 '<meta name="description" content="The Player 2 page of ZyperOS, as zyperos.com\'s demo phone shows it.">', "index.html")
     page = swap(page, '<script src="play.js"></script>',
                 '<script src="demo.js"></script>\n<script src="play.js"></script>', "index.html")
-    codes = [l["code"] for l in json.loads((ROOT / "site/i18n/languages.json").read_text(encoding="utf-8"))["languages"]]
-    for code in codes:
+    languages = json.loads((ROOT / "site/i18n/languages.json").read_text(encoding="utf-8"))["languages"]
+    pages = []
+    for code in (l["code"] for l in languages):
         words = WORDS / f"{code}.js"
         if not words.is_file():
             fail(f"res/web/i18n has no {code}.js")
         shutil.copyfile(words, out / "i18n" / f"{code}.js")
         text = swap(page, '<script src="/i18n.js"></script>', f'<script src="i18n/{code}.js"></script>', "index.html")
         text = swap(text, '<html lang="en">', f'<html lang="{code}">', "index.html")
+        text = versioned(text, out)
         (out / f"{code}.html").write_text(text, encoding="utf-8")
+        pages.append(text)
+    # The landing page's frame, in each language: one version for them all
+    now = version("".join(pages).encode())
+    for l in languages:
+        home = site / l["dir"] / "index.html"
+        text = swap(home.read_text(encoding="utf-8"), "<iframe data-p2-page ", f'<iframe data-p2-page data-p2-v="{now}" ', str(home))
+        home.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

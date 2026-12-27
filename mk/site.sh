@@ -118,6 +118,11 @@ device_script.write_text(device_script.read_text().replace('"./models/pixel2.glb
 for filename in ('hero.js', 'player-two.js'):
     script = out / filename
     script.write_text(script.read_text().replace("import('./pixel2.js')", "import('./pixel2.js?v=" + version('pixel2.js') + "')"))
+# The demo's art, which player-two.js loads when its section comes near
+script = out / 'player-two.js'
+text = script.read_text()
+assert text.count("'player-two-art.js'") == 1, "player-two.js names its art another way"
+script.write_text(text.replace("'player-two-art.js'", "'player-two-art.js?v=" + version('player-two-art.js') + "'"))
 page = out / 'index.html'
 page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|hero\.js|player-two\.(?:css|js)|models/pixel2-poster\.webp|img/[\w/-]+\.png)(?=")',
                        lambda match: match[0] + '?v=' + version(match[0]), page.read_text()))
