@@ -29,8 +29,13 @@ static int there(const char *f) { return access(f, F_OK) == 0; }
 static pthread_t main_one;
 static pid_t the_launcher;
 static int blind, held;
+/* And the end of launcher_rest's first wait for the home, HOLD_MS in looks of
+ * 5 ms, told by the main thread's last look of it: a busy computer makes that
+ * wait longer than the clock says, and longer than the stand-in's own */
+static int looks;
 static int home_shown(void)
 {
+	if (pthread_equal(pthread_self(), main_one) && ++looks == HOLD_MS / 5 + 1) close(open("hold.over", O_CREAT | O_WRONLY, 0600));
 	if (!there("early.shown")) return 0;
 	if (pthread_equal(pthread_self(), main_one)) return !blind || kill(the_launcher, 0);
 	return !__atomic_load_n(&held, __ATOMIC_ACQUIRE);
@@ -71,8 +76,9 @@ static void word_put(struct word w)
 
 static void make(const char *f) { close(open(f, O_CREAT | O_WRONLY, 0600)); }
 
-/* T: wait until the word is taken; C: until the late home is noted, for some
- * seconds at most, which is a red one;
+/* T: wait until the word is taken; H: and until the first wait for the home is
+ * over; C: until the late home is noted, for some seconds at most, which is a
+ * red one;
  * a digit: so many times 0.3 s; h: the home; g: into a game, as start_early_mark
  * does it; o: a power-off is asked for; u: USB Drive is; p: this launcher
  * proves the start. For start(): B in front, blind; W, held */
@@ -81,6 +87,7 @@ static void launcher(const char *does)
 	for (; *does; does++) {
 		if (*does == 'u') make("zyperos_usbdrive");
 		if (*does == 'T') for (int i = 0; i < 6000 && word().good; i++) usleep(5000);
+		if (*does == 'H') for (int i = 0; i < 6000 && (word().good || !there("hold.over")); i++) usleep(5000);
 		if (*does == 'C') for (int i = 0; i < 600 && !(word().late & WORD_CAME); i++) usleep(5000);
 		if (*does >= '1' && *does <= '9') usleep((unsigned)(*does - '0') * 300000);
 		if (*does == 'g') make("early.game");
@@ -126,24 +133,24 @@ static const char *start(const char *does)
 int main(int argc, char **argv)
 {
 	/* failed / late. The first program waits 2.5 s, and asked for the
-	 * home until 3 s: 1 behind T is the home before that, 5 after it */
+	 * home until 3 s: 1 behind T is the home before that, H after it */
 	static const struct { const char *what, *does, *want; } row[] = {
 		{ "in time, then the launcher falls", "1h1", "good 0/0, then fast 0/0" },
 		{ "in time, a game, then the launcher falls", "1g1", "taken 1/0, then fast 1/0" },
 		{ "never, and the launcher falls early", "1", "taken 1/0, then fast 1/0" },
-		{ "never, and the launcher falls late", "T5", "taken 1/0, then fast 1/0" },
+		{ "never, and the launcher falls late", "H", "taken 1/0, then fast 1/0" },
 		{ "a little late, then the launcher falls", "T1hC2", "taken 1/0, then fast 1/0" },
-		{ "late, then the launcher falls", "T5hC2", "taken 1/0, then fast 1/0" },
-		{ "late, and the launcher falls at once", "T5h", "taken 1/0, then fast 1/0" },
-		{ "late, and the watch looks after the end", "WT5h", "taken 1/0, then fast 1/0" },
-		{ "late, seen only after the end", "BT5hC", "taken 1/0, then fast 1/0" },
+		{ "late, then the launcher falls", "HhC2", "taken 1/0, then fast 1/0" },
+		{ "late, and the launcher falls at once", "Hh", "taken 1/0, then fast 1/0" },
+		{ "late, and the watch looks after the end", "WHh", "taken 1/0, then fast 1/0" },
+		{ "late, seen only after the end", "BHhC", "taken 1/0, then fast 1/0" },
 		{ "in time, a game, seen only after the end", "B1g", "taken 1/0, then fast 1/0" },
-		{ "late, then USB Drive is asked for", "T5hC1u", "taken 1/0 came, then fast 0/1" },
-		{ "late, a game, then the launcher falls", "T5gC2", "taken 1/0, then fast 1/0" },
-		{ "late, and it stays", "T5hC2o", "taken 1/0 came, then fast 0/1" },
-		{ "late, a game, and it stays", "T5gC2o", "taken 1/0 came, then fast 0/1" },
-		{ "late, proved, then a power-off", "T5hC1po", "good 0/1, then fast 0/1" },
-		{ "late, proved, then the launcher falls", "T5hC1p1", "taken 1/1, then fast 1/1" },
+		{ "late, then USB Drive is asked for", "HhC1u", "taken 1/0 came, then fast 0/1" },
+		{ "late, a game, then the launcher falls", "HgC2", "taken 1/0, then fast 1/0" },
+		{ "late, and it stays", "HhC2o", "taken 1/0 came, then fast 0/1" },
+		{ "late, a game, and it stays", "HgC2o", "taken 1/0 came, then fast 0/1" },
+		{ "late, proved, then a power-off", "HhC1po", "good 0/1, then fast 0/1" },
+		{ "late, proved, then the launcher falls", "HhC1p1", "taken 1/1, then fast 1/1" },
 	};
 	enum { N = sizeof row / sizeof *row };
 	pid_t c[N];
