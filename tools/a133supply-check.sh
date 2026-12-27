@@ -10,7 +10,7 @@
 set -u
 cd "$(dirname "$0")/.."
 B=plastron/buildroot/board
-P=$(ls "$PWD/$B/brick/linux/patches/"0072-*.patch)
+P=$(ls "$PWD/$B/brick/linux/patches/"*-The-A133-s-system-and-GPU-supply-*.patch)
 fails=0
 ok() { echo "  ok   $1"; }
 bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
