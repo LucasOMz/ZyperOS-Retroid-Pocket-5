@@ -33,6 +33,7 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_SONG]       = &quick_tile_song,
 	[QUICK_BRIGHTNESS] = &quick_tile_brightness,
 	[QUICK_VOLUME]     = &quick_tile_volume,
+	[QUICK_CABLE]      = &quick_tile_cable,
 	[QUICK_WIFI]       = &quick_tile_wifi,
 	[QUICK_BLUETOOTH]  = &quick_tile_bluetooth,
 	[QUICK_NIGHT]      = &quick_tile_night,
@@ -654,10 +655,13 @@ void quick_fit_report(app *a, bool red)
 	static const char *const FORM[] = { "song", "wide", "small", "pill" };
 	/* The handheld's own tiles, as a new card has them and with the two
 	 * that only fill a row placed for sure; its tiles over a game; and
-	 * every tile of the build, for a part that is put in later */
-	static const struct { const char *name; quick_where where; bool own, fill; } CARD[] = {
-		{ "own", QUICK_AT_HOME, true, false }, { "filled", QUICK_AT_HOME, true, true },
-		{ "game", QUICK_OVER_GAME, true, true }, { "build", QUICK_AT_HOME, false, true },
+	 * every tile of the build, for a part that is put in later. The first
+	 * and the last once more with a computer on the cable: USB Cable is
+	 * there, and File Transfer is away. */
+	static const struct { const char *name; quick_where where; bool own, fill, cable; } CARD[] = {
+		{ "own", QUICK_AT_HOME, true, false, false }, { "filled", QUICK_AT_HOME, true, true, false },
+		{ "game", QUICK_OVER_GAME, true, true, false }, { "build", QUICK_AT_HOME, false, true, false },
+		{ "cable", QUICK_AT_HOME, true, false, true }, { "cable-build", QUICK_AT_HOME, false, true, true },
 	};
 	const lang was = i18n_lang();
 	int l, id, i, n, c;
@@ -675,7 +679,8 @@ void quick_fit_report(app *a, bool red)
 				const quick_tile *t = quick_tiles[id];
 				quick_state st;
 
-				if (!t || t->hidden_first || (CARD[c].own && !t->has(a, CARD[c].where))) continue;
+				if (!t || t->hidden_first || id == (int)(CARD[c].cable ? QUICK_TRANSFER : QUICK_CABLE)) continue;
+				if (CARD[c].own && id != (int)QUICK_CABLE && !t->has(a, CARD[c].where)) continue;
 				state_of(a, QUICK_AT_HOME, t, &st);
 				item_of(a, t, &st, &items[n]);
 				loose[id] = items[n].song || items[n].level ? 0 : unlisted_w(a, t, &st);

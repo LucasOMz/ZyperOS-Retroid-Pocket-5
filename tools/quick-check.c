@@ -56,21 +56,24 @@ static quick_item item(quick_id id, int name_w, int two_w)
  * The song is a part too: its tile is there only with something to play. */
 enum {
 	P_WIFI = 1, P_BT = 2, P_NIGHT = 4, P_RUMBLE = 8, P_LIGHTS = 16, P_RECORD = 32, P_DEV = 64, P_SONG = 128,
-	PARTS_ALL = 255
+	P_CABLE = 256,   /* a computer on the cable */
+	PARTS_ALL = 511
 };
 
 static int card(unsigned parts, quick_item *out)
 {
-	static const struct { quick_id id; unsigned needs; } ROWS[] = {
-		{ QUICK_SONG, P_SONG }, { QUICK_WIFI, P_WIFI }, { QUICK_BRIGHTNESS, 0 }, { QUICK_VOLUME, 0 },
-		{ QUICK_BLUETOOTH, P_BT }, { QUICK_NIGHT, P_NIGHT }, { QUICK_RUMBLE, P_RUMBLE },
-		{ QUICK_LIGHTS, P_LIGHTS }, { QUICK_RECORD, P_RECORD }, { QUICK_NETWORK, P_WIFI },
-		{ QUICK_TRANSFER, 0 }, { QUICK_LOCK, 0 }, { QUICK_POWER, 0 }, { QUICK_SSH, P_WIFI | P_DEV },
-		{ QUICK_APPEARANCE, 0 }, { QUICK_AUTO_OFF, 0 },
+	static const struct { quick_id id; unsigned needs, not_with; } ROWS[] = {
+		{ QUICK_SONG, P_SONG, 0 }, { QUICK_CABLE, P_CABLE, 0 },
+		{ QUICK_WIFI, P_WIFI, 0 }, { QUICK_BRIGHTNESS, 0, 0 }, { QUICK_VOLUME, 0, 0 },
+		{ QUICK_BLUETOOTH, P_BT, 0 }, { QUICK_NIGHT, P_NIGHT, 0 }, { QUICK_RUMBLE, P_RUMBLE, 0 },
+		{ QUICK_LIGHTS, P_LIGHTS, 0 }, { QUICK_RECORD, P_RECORD, 0 }, { QUICK_NETWORK, P_WIFI, 0 },
+		{ QUICK_TRANSFER, 0, P_CABLE }, { QUICK_LOCK, 0, 0 }, { QUICK_POWER, 0, 0 }, { QUICK_SSH, P_WIFI | P_DEV, 0 },
+		{ QUICK_APPEARANCE, 0, 0 }, { QUICK_AUTO_OFF, 0, 0 },
 	};
 	int n = 0;
 	for (size_t i = 0; i < sizeof ROWS / sizeof ROWS[0]; i++)
-		if ((parts & ROWS[i].needs) == ROWS[i].needs) out[n++] = item(ROWS[i].id, SHORT_W, SHORT_W);
+		if ((parts & ROWS[i].needs) == ROWS[i].needs && !(parts & ROWS[i].not_with))
+			out[n++] = item(ROWS[i].id, SHORT_W, SHORT_W);
 	return n;
 }
 

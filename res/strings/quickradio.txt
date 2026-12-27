@@ -167,3 +167,17 @@ it = Senza chiave
 vi = Cần khóa
 ko = 키 필요
 ru = Нужен ключ
+
+[quickradio.usb_cable]
+note = A tile's name while a computer is on the USB cable, and the heading of the list it opens (Charge Only, Web Portal, Flash Drive). tight: half of the screen's width
+en = USB Cable
+zh-Hans = USB 数据线
+es = Cable USB
+pt-BR = Cabo USB
+fr = Câble USB
+de = USB-Kabel
+ja = USB ケーブル
+it = Cavo USB
+vi = Cáp USB
+ko = USB 케이블
+ru = USB-кабель

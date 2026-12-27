@@ -14,7 +14,7 @@
 
 static const char *const WORDS[QUICK_TILES] = {
 	[QUICK_SONG] = "song", [QUICK_BRIGHTNESS] = "brightness", [QUICK_VOLUME] = "volume",
-	[QUICK_WIFI] = "wifi", [QUICK_BLUETOOTH] = "bluetooth", [QUICK_NIGHT] = "night",
+	[QUICK_CABLE] = "cable", [QUICK_WIFI] = "wifi", [QUICK_BLUETOOTH] = "bluetooth", [QUICK_NIGHT] = "night",
 	[QUICK_RUMBLE] = "rumble", [QUICK_LIGHTS] = "lights", [QUICK_RECORD] = "record",
 	[QUICK_NETWORK] = "network", [QUICK_TRANSFER] = "transfer", [QUICK_LOCK] = "lock",
 	[QUICK_POWER] = "power", [QUICK_APPEARANCE] = "appearance", [QUICK_AUTO_OFF] = "auto-off",

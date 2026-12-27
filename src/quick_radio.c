@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles for the radios and what runs over them (quick.h has
- * the table): Wi-Fi, Bluetooth, File Transfer, SSH. Each reads and writes what its
+ * the table): Wi-Fi, Bluetooth, USB Cable, File Transfer, SSH. Each reads and writes what its
  * row in MENU does.
  *
  * Each lists every word its line can say (`says`), and each word is short
@@ -24,7 +24,7 @@
 #include "shareview_screen.h"
 #include "sshlink.h"
 #include "status.h"
-#include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "wifi.h"
 #include "wifinow.h"
 
@@ -317,13 +317,71 @@ const quick_tile quick_tile_bluetooth = {
 	.has = bt_has, .state = bt_tile_state, .press = bt_press, .details = bt_details,
 };
 
+/* ---- USB Cable ------------------------------------------------------- */
+
+/* While a computer is on the cable this tile stands beside the song, and File
+ * Transfer's is away. Which of the two it is, is settled as the sheet comes
+ * on the screen and stands until it comes again: a cable put in or pulled
+ * out under an open sheet changes what a tile says, never where one is. */
+static bool cable_tile(void)
+{
+	static unsigned opened;
+	static bool tile;
+
+	if (!quick_is_open() || opened != quick_opened()) {
+		opened = quick_opened();
+		tile = usb_cable_here();
+	}
+	return tile;
+}
+
+static bool cable_has(app *a, quick_where where)
+{
+	(void)a;
+	return where == QUICK_AT_HOME && cable_tile();
+}
+
+static struct {
+	unsigned        at;
+	bool            here;
+	usbcable_choice now;
+} g_cable;
+
+static void cable_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a; (void)where;
+	if (due(&g_cable.at, 200)) {
+		g_cable.here = usb_cable_here();
+		g_cable.now = usb_cable_now();
+	}
+	out->phase = g_cable.here && g_cable.now != USBCABLE_CHARGE ? QUICK_ON : QUICK_OFF;
+	/* Developer (SSH), the list's row, is too long for a tile */
+	out->line = !g_cable.here ? T(S_XFER_STEP_UNPLUGGED)
+	          : g_cable.now == USBCABLE_DEV ? T(S_QUICKRADIO_SSH) : usb_cable_name(g_cable.now);
+}
+
+static quick_result cable_press(app *a, quick_where where)
+{
+	(void)where;
+	g_cable.at = 0;
+	if (!usb_cable_here()) return QUICK_DENIED;
+	return usb_cable_ask(a, quick_over()) ? QUICK_PAGE : QUICK_PANEL;
+}
+
+const quick_tile quick_tile_cable = {
+	.id = QUICK_CABLE, .kind = QUICK_KIND_ACTION, .name = S_QUICKRADIO_USB_CABLE, .mark = "cable",
+	.says = (const str_id[]){ S_XFER_MODE_CHARGE, S_XFER_MODE_PORTAL, S_QUICKRADIO_SSH, S_XFER_STEP_UNPLUGGED,
+	                          S_COUNT },
+	.has = cable_has, .state = cable_state, .press = cable_press,
+};
+
 /* ---- File Transfer --------------------------------------------------- */
 
 /* A game's start closes File Transfer, so over one there is nothing to open */
 static bool xfer_has(app *a, quick_where where)
 {
 	(void)a;
-	return where == QUICK_AT_HOME;
+	return where == QUICK_AT_HOME && !cable_tile();
 }
 
 static const char *xfer_name(app *a)
@@ -341,11 +399,8 @@ static void xfer_state(app *a, quick_where where, quick_state *out)
 }
 
 /* It starts on its page, which says why when it does not: the tile has no
- * line for that.
- *
- * The row's own way: the question over the shelf when a computer on the
- * cable can have the card as a drive, else the page. After the sheet has
- * gone, as the question stands on the shelf. */
+ * line for that. With a computer put on the cable since the sheet opened,
+ * the cable's list, after the sheet has gone. */
 static quick_result xfer_press(app *a, quick_where where)
 {
 	(void)a; (void)where;
@@ -355,7 +410,7 @@ static quick_result xfer_press(app *a, quick_where where)
 static void xfer_after(app *a, quick_where where)
 {
 	(void)where;
-	if (usb_mode_offered()) usb_mode_ask(a);
+	if (usb_cable_here()) (void)usb_cable_ask(a, NULL);
 	else xfer_screen(a);
 }
 

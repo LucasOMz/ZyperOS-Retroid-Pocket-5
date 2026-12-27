@@ -14,6 +14,7 @@
 #include "sync_screen.h"
 #include "immich_screen.h"
 #include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "cheats_screen.h"
 #include "aout_route.h"
 #include "eq.h"
@@ -452,6 +453,9 @@ int shot_power = -1;
 /* --usb-mode [N]: MENU > USB File Transfer's question, row N focused (0,
  * Web Portal, where it starts; 1, Flash Drive) */
 int shot_usb_mode = -1;
+/* --usb-cable [N] [ssh]: the USB cable's list as a release image has it, row
+ * N focused (0 Charge Only, 1 Web Portal, 2 Flash Drive) */
+int shot_usb_cable = -1;
 int shot_usbdrive = -1;   /* --usb-drive N */
 /* --xfer-ask [N] [game]: File Transfer's question while files move, tile N
  * focused; with "game", the one a game asked for gets */
@@ -2858,6 +2862,12 @@ static void shot_compose_once(app *a)
 			             : shot_power == UP_TILES + 1 ? USBPOWER_SAY_PHONE : USBPOWER_SAY_IPHONE;
 			replug_draw_at(a->r);
 		}
+	}
+	if (shot_usb_cable >= 0) {
+		const usbcable_facts f = { .computer = true, .drive = true };
+
+		ui_scrim(a->r, 0);
+		usb_cable_draw(a, &f, shot_usb_ssh ? plat_cable_addr() : NULL, shot_usb_cable);
 	}
 	if (shot_usb_mode >= 0) {
 		ui_scrim(a->r, 0);

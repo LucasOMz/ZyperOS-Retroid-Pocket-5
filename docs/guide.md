@@ -2323,11 +2323,13 @@ what to type (`ssh root@` and the handheld's address). **Flash Drive** asks
 first then, since SSH stops while the computer has the card and comes back
 when you eject it.
 
-Later, with the computer still on the cable, **MENU > Connections > USB File Transfer**
-asks which of the two you want, over the shelf: **Web Portal**, the File
-Transfer page in the computer's browser with the PIN, or **Flash Drive**, as
-above. It starts on Web Portal, so A and A again open the page as before; up
-and down move, and B goes back to the shelf. It asks every time. With File
+Later, with the computer still on the cable, change it in Quick Settings
+(**SELECT**): **USB Cable**, beside the music, says what the cable does now,
+and **A** opens the list: **Charge Only**, **Web Portal**, the File Transfer
+page in the computer's browser with the PIN, or **Flash Drive**, as above.
+**MENU > Connections > USB File Transfer** opens the same list. It starts on Web Portal, so
+A and A again open the page; up and down move, and B closes it. While files
+move, it asks before it ends them. With File
 Transfer already on behind the shelf, or on an image without Flash Drive,
 the row opens File Transfer at once. On the R36S the row always opens File
 Transfer, and that screen asks once the computer is there (below).

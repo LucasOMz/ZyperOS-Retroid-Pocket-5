@@ -156,6 +156,7 @@
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "putdown_home.h"
+#include "quickart_tex.h"
 #include "quick.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
@@ -7110,7 +7111,7 @@ void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
 
 	ds_tiles_draw(a->r, &(ds_tiles){
 		.style = kind == PANEL_TILES_GRID ? DS_TILES_GRID : kind == PANEL_LIST ? DS_TILES_LIST : DS_TILES_ROW,
-		.heading = heading, .rows = tiles, .n = n, .marks = marks, .sel = sel,
+		.heading = heading, .rows = tiles, .n = n, .marks = marks, .art_draw = quickart_mark_draw, .sel = sel,
 		.legend = tiles_hints_charge_only(), .hints = g_tiles_hints }, pose, &pass);
 }
 
@@ -10040,6 +10041,13 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--usb-mode")) {
 			shot_usb_mode = 0;
 			if (i + 1 < argc && (argv[i + 1][0] == '0' || argv[i + 1][0] == '1')) shot_usb_mode = atoi(argv[++i]);
+		}
+		/* --usb-cable [N] [ssh]: the USB cable's list, row N; with "ssh",
+		 * Developer Mode's SSH on the cable */
+		else if (!strcmp(argv[i], "--usb-cable")) {
+			shot_usb_cable = 1;
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '2' && !argv[i + 1][1]) shot_usb_cable = atoi(argv[++i]);
+			if (i + 1 < argc && !strcmp(argv[i + 1], "ssh")) { shot_usb_ssh = true; i++; }
 		}
 		else if (!strcmp(argv[i], "--usb-power")) {
 			shot_power = UP_COMPUTER;

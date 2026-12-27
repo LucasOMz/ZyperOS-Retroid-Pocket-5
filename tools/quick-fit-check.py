@@ -11,7 +11,8 @@ meter stands beside it) and places them on that handheld's canvas. Four cards
 a language: the tiles the handheld has at home, as a new card has them
 ("own") and with the two tiles that only fill a row placed for sure
 ("filled"); its tiles over a game ("game"); and every tile of the build
-("build"), for a part that is put in later. This fails on a language or a card
+("build"), for a part that is put in later; and with a computer on the cable,
+which has USB Cable in File Transfer's place ("cable", "cable-build"). This fails on a language or a card
 missing, on a card that breaks a rule of the layout (a name cut, a state's
 word cut, a hole), on a tile left out of a card that places all, on a switch
 whose state's word has no room under its name in a wide place (it would never
@@ -39,7 +40,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from handhelds import ids  # noqa: E402
 DEVICES = tuple(ids())
 LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko", "ru")
-CARDS = ("own", "filled", "game", "build")
+CARDS = ("own", "filled", "game", "build", "cable", "cable-build")
 PLAN = re.compile(r"quick-fit: (\S+) card=(\S+) plan tiles=(\d+) placed=(\d+) pages=(\d+) ok=(\d) fault=(.*)")
 TILE = re.compile(r"quick-fit: (\S+) card=(\S+) tile (\S+) form=(\S+) w=(\d+) name=(\d+) two=(\d+) say=(\d+) "
                   r"gauge=(\d) lost=(\d) unlisted=(\d)")
@@ -112,7 +113,7 @@ def main():
                     if len(mine) != p["placed"]:
                         fails.append("%s %s %s: %d tiles said, %d placed" % (device, code, every, len(mine),
                                                                            p["placed"]))
-                    if every != "own" and p["placed"] != p["tiles"]:
+                    if every not in ("own", "cable") and p["placed"] != p["tiles"]:
                         fails.append("%s %s %s: %d of %d tiles placed" % (device, code, every, p["placed"],
                                                                          p["tiles"]))
                     for n, v in sorted(mine.items()):

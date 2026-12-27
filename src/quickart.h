@@ -3,7 +3,7 @@
 #define ZYPEROS_QUICKART_H
 
 /* The color drawings of Quick Settings (design/pixel/color, DESIGN.md 11.99):
- * a tile's, 20 cells a side, and a level's mark, 16.
+ * a tile's, 20 cells a side, a level's mark, 16, and the USB cable's list's.
  * Here are their cells, which step a level shows and what color a cell takes
  * in each tone, with no SDL, for tools/quickart-check.c; src/quickart_tex.c
  * puts them on the screen. */

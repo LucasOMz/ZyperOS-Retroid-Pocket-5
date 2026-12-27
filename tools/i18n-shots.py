@@ -619,6 +619,8 @@ EXTRA = {
     "usb-ask-drive-dev": ("demo", "PS1", ["--usb-ask", "3", "drive"]),
     # MENU > USB File Transfer's question with a computer on the cable: Web
     # Portal, where it starts, and Flash Drive
+    "usb-cable": ("demo", "PS1", ["--usb-cable", "1"]),
+    "usb-cable-ssh": ("demo", "PS1", ["--usb-cable", "0", "ssh"]),
     "usb-mode": ("demo", "PS1", ["--usb-mode", "0"]),
     "usb-mode-drive": ("demo", "PS1", ["--usb-mode", "1"]),
     "usb-drive-0": ("demo", "PS1", ["--usb-drive", "0"]),

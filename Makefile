@@ -2627,6 +2627,14 @@ build-native/quickart-check: tools/quickart-check.c src/quickart.c src/quickart.
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g $(MEDIA_SAN) -Isrc \
 	      -o $@ tools/quickart-check.c src/quickart.c -lm
 
+check-usbcable: build-native/usbcable-check
+	@./build-native/usbcable-check
+
+build-native/usbcable-check: tools/usbcable-check.c src/usbcable.c src/usbcable.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g $(MEDIA_SAN) \
+	      -o $@ tools/usbcable-check.c src/usbcable.c
+
 check-usbpower: build-native/usbpower-check
 	@./build-native/usbpower-check
 

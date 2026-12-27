@@ -2551,8 +2551,11 @@ bool xs_make_way(app *a)
 		int c = xs_stop_ask(a);
 
 		if (c == 1) hare_close_after();   /* and the sign-in once it is done */
-		if (c != 2 || !a->running) return false;
-		hare_drop_paused();
+		if (!a->running) return false;
+		/* The last file came in while it asked, or File Transfer ended */
+		if (!g_xs.on) return true;
+		if (c != 2 && c != -2) return false;
+		if (c == 2) hare_drop_paused();
 	}
 	xs_stop(a, false);
 	return true;

@@ -4636,27 +4636,24 @@ awake (package/usbdrive's drive.h, `drv_wait_bus`; hostport.h): no timer. A
 computer that goes to sleep suspends the bus too, and the card comes back to
 the handheld then as well. The image says it has this usbdrive (`has
 usbdrive-hold` in /etc/zyperos/system): with an image from before it, whose
-usbdrive has another handheld's facts, it is never asked. Host shots: MENU's
-(`--usb-mode 0` and `1`), the same panel; `make check-usbmode` walks it as
+usbdrive has another handheld's facts, it is never asked. Host shots:
+`--usb-mode 0` and `1`; `make check-usbmode` walks it as
 the R36S.
 
-**MENU > USB File Transfer asks first** (2026-12-09) where Flash Drive can
-take the card from there: a port that is a device first (not the R36S's,
-whose File Transfer asks, above), a computer on the cable (`usbpeer`, never
-a charger or a phone), usbdrive in the image, and File Transfer not already
-on behind the shelf (`usbport_drive_ask`, src/usb_mode_screen.c). Anywhere
-else the row opens File Transfer at once, as it always did. A closes the
-menu, and the question is up over the shelf, as What did you plug in?
-(11.36) is: a list panel headed with the row's name, two rows, each with
-its mark, its name in **menu** and a small line under it in **meta**:
-**Web Portal**, a globe (UI_GLYPH_GLOBE), "files in a browser, with the
-PIN", and **Flash Drive**, the tile's USB mark and word, "the card as a
-flash drive". It starts on Web Portal, so A, A is the page as before and
-the card never leaves on one quick press; Up and Down move round. Web
-Portal opens File Transfer; Flash Drive is the tile's (`usb_drive`, which
-ends File Transfer first). B, MENU, or the computer going close it back to
-the shelf with nothing opened. Asked on every press of the row, nothing
-remembered. Host shots: `--usb-mode 0` and `--usb-mode 1`. *(My picks in
+**MENU > USB File Transfer opens the cable's list** (2026-12-26, a question of
+two rows before) where Flash Drive can take the card from there: a port that
+is a device first (not the R36S's, whose File Transfer asks, above), a
+computer on the cable (`usbpeer`, never a charger or a phone), usbdrive in the
+image, and File Transfer not already on behind the shelf
+(`usbport_drive_ask`, src/usb_mode_screen.c). Anywhere else the row opens File
+Transfer at once, as it always did. A closes the menu, and the list is up over
+the shelf, the one Quick Settings' USB Cable tile opens (11.99). It starts on
+Web Portal, so A, A is the page and the card never leaves on one quick press.
+**Web Portal**, a globe (UI_GLYPH_GLOBE), "files in a browser, with the PIN",
+opens File Transfer; **Flash Drive**, the tile's USB mark and word, "the card
+as a flash drive", is the tile's (`usb_drive`). Asked on every press of the
+row, nothing remembered. The R36S's question inside File Transfer keeps its
+two rows; its host shots: `--usb-mode 0` and `--usb-mode 1`. *(My picks in
 the USB mode lab, 2026-12-08: Web Portal and Flash Drive, the portal with
 ZyperOS's globe, starting on Web Portal, B back to the shelf, asked every
 time.)*
@@ -17254,7 +17251,7 @@ size: the key at the right of its slot for on and at the left for off, so it
 reads without its color. The key stands a cell above and below the slot, and the
 tile shows there. It has its final colors in four drawings (`switch-*`), and a
 press changes it at once. Rumble says it with its meter. What has no off
-(Appearance, Auto Off, File Transfer, Lock Screen, Power Off) keeps
+(Appearance, Auto Off, File Transfer, USB Cable, Lock Screen, Power Off) keeps
 its colors. Under the cursor, whose ground is lime, the lime parts of a drawing
 turn cream and its outline stays.
 
@@ -17312,6 +17309,25 @@ a motor, no LED Lights where they cannot all go dark), and SSH only once
 Developer Mode is unlocked. Over a paused game Wi-Fi and File
 Transfer have none, and Bluetooth only where its tile can switch it there
 (`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
+
+**USB Cable** stands beside the song, and Wi-Fi after it, while a computer is
+on the cable; File Transfer has no tile then, unless it runs over Wi-Fi, which
+keeps its tile and leaves the cable without one. The line says what the cable
+does now: **Charge Only**, **Web Portal**, **Developer (SSH)**. **A** opens
+the cable's list over the sheet at rest (src/usbcable_screen.c), a list panel
+as What did you plug in? is (11.36): Charge Only, Web Portal, Flash Drive where
+the image has it, and Developer (SSH) on a development image, whose Developer
+Mode takes Charge Only off the list. The row that is on says "now" under its
+name in place of its own line; with Developer Mode's SSH on the cable, Charge
+Only says what to type there. The cursor starts on Web Portal. B, MENU or the
+cable coming out choose nothing. While files move, a choice that would end
+them asks first (11.14), and Flash Drive asks before it ends SSH. Which of the
+two tiles there is, is settled as the sheet opens: a cable put in or pulled out
+under an open sheet changes what a tile says (Unplugged), and no tile moves
+until the next opening. Not on a port that is a host by default (the R36S's),
+which sees a computer only while File Transfer holds it, unless SSH over USB
+keeps the port. Host shots: `--usb-cable 0` to `2`, and `ssh` after it;
+`make check-usbcable` holds the rules. *(My picks, 2026-12-26.)*
 
 **Questions.** Power Off asks as POWER's own power-off does, the cursor on
 Cancel, over the sheet at rest; Wi-Fi off asks only while File Transfer runs

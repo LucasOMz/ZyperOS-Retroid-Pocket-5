@@ -268,6 +268,8 @@ KNOWN = {
     "capjoin.c:capjoin_behind": "if (plat_resident_shown()) private_covered();",
     # the cable's own address, which only the computer on it reaches
     "usbdrive_screen.c:usb_ask": "no: SSH's address on the cable",
+    "usbcable_screen.c:usb_cable_ask": "no: SSH's address on the cable",
+    "usbcable_screen.c:ssh_may_end": "no: whether SSH runs on the cable",
     "shelf_draw.c:eh_poll": "no: File Transfer's address on the cable",
     "player2_screen.c:p2_setup": "no: the cable's, and its page is private with its code",
     "player2_screen.c:p2op_cable_ready": "no: whether the link is up",

@@ -84,3 +84,9 @@ float quickart_switch_draw(SDL_Renderer *r, int i, float right, float cy, float 
 	if (t) put(r, t, q, right * k - (float)(q->w * px), cy * k - (float)(q->h * px) / 2.0f, px, k, 255);
 	return (float)(q->w * px) / k;
 }
+
+void quickart_mark_draw(SDL_Renderer *r, int mark, int cx, int cy, bool lit)
+{
+	quickart_draw(r, mark - QUICKART_MARK, lit ? QUICKART_LIT : QUICKART_COLOR, (float)cx, (float)cy, DS_QUICK_ART,
+	              255);
+}

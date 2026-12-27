@@ -36,6 +36,7 @@ typedef enum {
 	QUICK_SONG,          /* MP4's song: A opens MP4, Y is Play and Pause */
 	QUICK_BRIGHTNESS,    /* a level */
 	QUICK_VOLUME,        /* a level */
+	QUICK_CABLE,         /* USB Cable, while a computer is on it: File Transfer's is away then */
 	QUICK_WIFI,
 	QUICK_BLUETOOTH,
 	QUICK_NIGHT,         /* Night Mode */

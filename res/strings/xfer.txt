@@ -1227,3 +1227,59 @@ it = la scheda come chiavetta USB
 vi = thẻ nhớ làm ổ USB
 ko = 카드를 플래시 드라이브처럼 사용해요
 ru = карта как флешка
+
+[xfer.mode_charge]
+note = The first row of the USB cable's list (what a cable to a computer does: Charge Only, Web Portal, Flash Drive), and the word under Quick Settings' USB Cable tile: the cable only charges. xfer.tile_charge_only on one line. tight: 280 units
+en = Charge Only
+zh-Hans = 仅充电
+es = Solo cargar
+pt-BR = Só carregar
+fr = Recharge seule
+de = Nur laden
+ja = 充電のみ
+it = Solo ricarica
+vi = Chỉ sạc
+ko = 충전만
+ru = Только зарядка
+
+[xfer.mode_charge_line]
+note = The small line under Charge Only in that list while something else is on. Lowercase, as xfer.mode_portal_line.
+en = power only, no files
+zh-Hans = 只供电，不传文件
+es = solo energía, sin archivos
+pt-BR = só energia, sem arquivos
+fr = alimentation seule, sans fichiers
+de = nur Strom, keine Dateien
+ja = 給電のみ、ファイル転送なし
+it = solo corrente, niente file
+vi = chỉ cấp điện, không truyền tệp
+ko = 전원만 공급, 파일 전송 없음
+ru = только питание, без файлов
+
+[xfer.mode_dev_line]
+note = The small line under Developer (SSH) in that list, on a development image alone. Lowercase but for SSH.
+en = SSH until the cable comes out
+zh-Hans = 拔出数据线前可用 SSH
+es = SSH hasta desconectar el cable
+pt-BR = SSH até tirar o cabo
+fr = SSH jusqu'au débranchement du câble
+de = SSH, bis das Kabel abgezogen wird
+ja = ケーブルを抜くまで SSH 接続
+it = SSH finché non scolleghi il cavo
+vi = SSH cho đến khi rút cáp
+ko = 케이블을 뺄 때까지 SSH 연결
+ru = SSH, пока кабель подключён
+
+[xfer.cable_now]
+note = The small line under the row of that list that is on at this moment, in place of its own. Lowercase.
+en = now
+zh-Hans = 当前
+es = ahora
+pt-BR = agora
+fr = maintenant
+de = jetzt
+ja = 現在
+it = ora
+vi = hiện tại
+ko = 현재
+ru = сейчас

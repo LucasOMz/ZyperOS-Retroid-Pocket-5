@@ -14,9 +14,10 @@ Each walk answers Computer Connected with B (Charge Only), opens MENU, goes
 to Connections and its USB File Transfer row, and presses A:
 
   - a computer on the cable, usbdrive in the image: the menu closes and the
-    question is up over the shelf, its heading the row's name, the cursor on
-    Web Portal; Down goes to Flash Drive and round again; B closes it to the
-    shelf and opens nothing; asked again, A on Web Portal opens File
+    cable's list is up over the shelf, the one Quick Settings' tile opens
+    (src/usbcable_screen.c), the cursor on Web Portal; Down goes to Flash
+    Drive, round to Charge Only and on to Web Portal; B closes it to the
+    shelf and opens nothing; opened again, A on Web Portal opens File
     Transfer over the cable;
   - the same computer, an image with no usbdrive: no question, File Transfer
     opens at once, as before;
@@ -30,8 +31,8 @@ with usbport's folders in it (src/device/deskcable.h) and a stand-in usbrole
 and computer beside the launcher (Beside). No question at the plug or on the
 row: A opens File Transfer, which holds the port (usbrole's request, the role
 switch "device") and binds the link, and asks nothing until the computer
-configures it. Then the question is up in the way in's place, the same panel
-as MENU's: Down to Flash Drive and round; A on Web Portal brings the way in
+configures it. Then the question is up in the way in's place, a list
+of two: Down to Flash Drive and round; A on Web Portal brings the way in
 back, and it is not asked again when the computer's network comes up; B
 closes File Transfer and lets the port go. Opened again, it is asked again;
 the computer's link going before an answer takes it down and its return
@@ -213,6 +214,13 @@ def asked(s, after):
     return s.said(r'usb: USB File Transfer asks Web Portal or Flash Drive', after)
 
 
+LIST = 'USB Cable'       # quickradio.usb_cable: the cable's list, src/usbcable_screen.c
+
+
+def listed(s, after):
+    return s.said(r"usb: the cable's list asks", after)
+
+
 def computer_walk(binary, tmp, base):
     s = Start(binary, tmp, base, 'computer', 'computer', 'usbdrive usbdrive-hold')
     name = 'a computer on the cable, usbdrive in the image'
@@ -223,23 +231,24 @@ def computer_walk(binary, tmp, base):
         check(w.step('b', None, then=lambda: shelf(w)), f'{name}: B, Charge Only, back to the shelf')
         check(to_row(w, HEADING), f'{name}: MENU > Connections, the cursor on {HEADING}')
         m = s.mark()
-        ok = w.step('a', HEADING, 'Web Portal')
-        check(ok and asked(s, m), f'{name}: A: the question up, its heading {HEADING}, the cursor on Web Portal '
+        ok = w.step('a', LIST, 'Web Portal')
+        check(ok and listed(s, m), f'{name}: A: the list up, its heading {LIST}, the cursor on Web Portal '
                                   f'({w.state().get("screen")!r}, {w.state().get("focus")!r})')
         check(not s.said(r'xfer: opened', m), f'{name}: nothing opened before an answer')
         if ok:
-            check(w.step('down', HEADING, 'Flash Drive'), f'{name}: Down: Flash Drive')
-            check(w.step('down', HEADING, 'Web Portal'), f'{name}: Down again: round to Web Portal')
+            check(w.step('down', LIST, 'Flash Drive'), f'{name}: Down: Flash Drive')
+            check(w.step('down', LIST, 'Charge Only'), f'{name}: Down again: round to Charge Only')
+            check(w.step('down', LIST, 'Web Portal'), f'{name}: and Web Portal')
             check(w.step('b', None, then=lambda: shelf(w)) and
-                  dw.until(lambda: s.said(r'usb: USB File Transfer: closed, nothing chosen', m), 5),
+                  dw.until(lambda: s.said(r"usb: the cable's list: closed, nothing chosen", m), 5),
                   f'{name}: B: back to the shelf, nothing chosen')
             check(not s.said(r'xfer: opened', m), f'{name}: and nothing opened')
             check(to_row(w, HEADING), f'{name}: MENU again, the same row')
             m = s.mark()
-            check(w.step('a', HEADING, 'Web Portal'), f'{name}: A asks again (asked every time)')
+            check(w.step('a', LIST, 'Web Portal'), f'{name}: A asks again (asked every time)')
             w.press('a')
             check(dw.until(lambda: s.said(r'xfer: opened in \d+ ms', m)) and
-                  s.said(r'usb: USB File Transfer: Web Portal', m),
+                  s.said(r"usb: the cable's list: Web Portal", m),
                   f'{name}: A on Web Portal: File Transfer opens over the cable')
             w.press('b')
             check(dw.until(lambda: s.said(r'xfer: closed', m)), f'{name}: B closes it')
@@ -286,8 +295,8 @@ def plain_walk(binary, tmp, base, key, name, peer, has, plug):
         w.press('a')
         # Whichever A does comes in the log: File Transfer's open, or the
         # question
-        dw.until(lambda: s.said(r'xfer: opened in \d+ ms', m) or asked(s, m))
-        check(s.said(r'xfer: opened in \d+ ms', m) and not asked(s, m),
+        dw.until(lambda: s.said(r'xfer: opened in \d+ ms', m) or asked(s, m) or listed(s, m))
+        check(s.said(r'xfer: opened in \d+ ms', m) and not asked(s, m) and not listed(s, m),
               f'{name}: A opens File Transfer at once and asks nothing '
               f'({w.state().get("screen")!r}, {w.state().get("focus")!r})')
         w.press('b')

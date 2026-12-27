@@ -134,7 +134,7 @@ STAYS = {
     # Waits for its answer, and SELECT is none
     "question": {
         "src/ingame_screen.c:slot_strip", "src/link_screen.c:link_lost_ask", "src/main.c:confirm_ask_ex",
-        "src/main.c:pick_launch", "src/scraper_screen.c:scp_ask", "src/usb_mode_screen.c:usb_mode_ask",
+        "src/main.c:pick_launch", "src/scraper_screen.c:scp_ask", "src/usbcable_screen.c:usb_cable_ask",
         "src/usbdrive_screen.c:usb_ask", "src/usbdrive_screen.c:usb_power_ask", "src/xfer_screen.c:xs_ask",
         "src/xfer_screen.c:xs_before_game",
     },

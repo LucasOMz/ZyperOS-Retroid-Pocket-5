@@ -9,6 +9,7 @@
 #include "signin_screen.h"
 #include "ss.h"
 #include "usb_mode_screen.h"
+#include "usbcable_screen.h"
 #include "hotkeys_screen.h"
 #include "stickcal_screen.h"
 #include "dmodepreview.h"
@@ -3409,7 +3410,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		g_pick.hold_ms = 700;
 		return MENU_DONE;
 	/* With a computer on the cable that Flash Drive can take, the menu
-	 * closes and the shelf asks Web Portal or Flash Drive (usb_mode_ask);
+	 * closes and the cable's list stands over the shelf (usb_cable_ask);
 	 * otherwise File Transfer, over the cable or Wi-Fi, as always */
 	case PM_XFER:
 		if (usb_mode_offered()) {
@@ -3544,7 +3545,7 @@ void zyperos_menu_for(app *a, int screen)
 	if (g_pick.shelf >= 0 && a->running && !want_quit) pick_launch(a);
 	g_pick.shelf = -1;
 	/* USB File Transfer's question, over the shelf the menu closed to */
-	if (g_usb_mode_due && a->running && !want_quit) usb_mode_ask(a);
+	if (g_usb_mode_due && a->running && !want_quit) (void)usb_cable_ask(a, NULL);
 	g_usb_mode_due = false;
 }
 
