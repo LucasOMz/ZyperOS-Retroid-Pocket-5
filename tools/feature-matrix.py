@@ -1070,7 +1070,12 @@ def quick_loader(h):
     """The switch asks the chip and its memory, never the board's name"""
     if not h.img.on("BR2_PACKAGE_QUICKLOAD"):
         return no(h.img.why_off("BR2_PACKAGE_QUICKLOAD", "quickload"))
-    return partly("With DDR3 memory", "quickload asks the chip for an RK3326 with DDR3 (`chip`)")
+    text = (ROOT / "plastron/buildroot/package/quickload/src/quickload.sh").read_text()
+    boards = re.search(r'BOARDS="([^"]*)"', text).group(1)
+    asks = "quickload asks the chip for an RK3326 with DDR3 (`chip`), and its line `BOARDS` "
+    if boards != "all":
+        return partly("On the boards seen with it", asks + "names " + ", ".join(boards.split()))
+    return partly("With DDR3 memory", asks + "has all")
 
 
 def turn_on(h):

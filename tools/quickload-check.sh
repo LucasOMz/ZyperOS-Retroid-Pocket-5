@@ -156,6 +156,18 @@ fresh; file zy_quick=0; head -c 3000 "$T/boot/r36s-boot.txt" > "$T/cut"; cp "$T/
 fresh; rm "$T/boot/r36s-boot.txt"; mkdir "$T/boot/r36s-boot.txt"; never "an r36s-boot.txt that does not read"; why "one that does not read" "did not read"
 is "the board's name is the last line of the image's r36s-boot.txt, so a cut file has none" '[ "$(tail -n 1 $B/r36s-boot.txt)" = "#zy_board_id=v21" ] && [ "$(grep -c "^#*zy_board_id=" $B/r36s-boot.txt)" = 1 ]'
 is "and the line that holds it off is in it, commented out" 'grep -q "^#zy_quick=0\$" $B/r36s-boot.txt'
+# BOARDS, the one line that says for which boards: all, or their names. The names are asked of the kernel's line, as Report a Bug has them
+line() { echo "zyperos.slot=a zyperos.trial=0${1:+ zyperos.board=$1}" > "$T/proc/cmdline"; }
+is "BOARDS is one line, and it is all or a list of names" '[ "$(grep -c "BOARDS=" "$Q")" = 1 ] && grep -q "^NEED=3 BOARDS=\"\(all\|[a-z0-9:-]*\( [a-z0-9:-]*\)*\)\"\$" "$Q"'
+listed() { sed 's/^NEED=3 BOARDS=.*/NEED=3 BOARDS="v21 clone:v2p1 panel:plus none"/' "$Q" > "$T/listed"; S=$T/listed; }
+for b in v21 clone:v2p1 panel:plus ""; do
+	fresh; listed; line "$b"; begin; begin; begin; S=$Q; is "a list with \"${b:-none}\" in it: the third start switches" "$trial"
+done
+for b in v2 v22 clone:v2p1a clone:v2 panel:4 v21-2537 "*" all; do
+	fresh; listed; line "$b"; never "a list without \"$b\""; S=$Q; why "a list without \"$b\"" "does not have it for the board"
+done
+fresh; : > "$T/proc/device-tree/chosen/zyperos,quick"; echo on > "$T/boot/quick.txt"; cp "$T/on" "$T/card"; listed; line v30; begin; S=$Q
+is "a board that the next version's list leaves out: today's loader is back" 'cmp -s "$T/card" "$T/whole"'; is "and the word is \"starts 0\"" '[ "$(now)" = "starts 0" ]'
 fresh; echo "zyperos.slot=b zyperos.trial=1" > "$T/proc/cmdline"; never "a start on trial"
 fresh; echo "zyperos.slot=b zyperos.once=1" > "$T/proc/cmdline"; never "a start for one time"
 fresh; echo 0xc000 > "$T/reg.0xff630004"; never "another chip"; why "another chip" "RK3326 with DDR3.*0xc000"

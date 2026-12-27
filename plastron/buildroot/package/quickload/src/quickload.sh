@@ -14,9 +14,11 @@
 # whose loaders are whole. r36s-boot.txt holds it off with zy_quick=0, and with the lines that board() names. The log says why a card has it not.
 # quick.txt on the boot partition: "starts N", "trial", "on", "other SUM" (the loader area is not the one of the version with these quick.sums: not looked
 # at again by that version), or "never" and why. A record is written only with "on", and with anything else a running quick loader gives way.
+# BOARDS: the one line that says which boards get it: "all", or their names as MENU > Help > Report a Bug has them (zyperos.board= in the kernel's
+# line: v21, clone:v2p1, panel:plus), with "none" for a card that names no board. A board that is taken off goes back to today's loader by itself
 D=${CARD:-/dev/mmcblk0} L=${LIB:-/usr/lib/zyperos} M=${BOOTMNT:-/run/quickload} PROC=${PROC:-/proc} DROP=${DROP:-/proc/sys/vm/drop_caches} DEVMEM=${DEVMEM:-devmem}
 LOCK=${LOCK:-/run/zyperos-boot.lock} RUN=${RUN:-/run/quickload.began} UNIT=${UNIT:-/sys/block/mmcblk0/device/preferred_erase_size}
-NEED=3
+NEED=3 BOARDS="all"
 say() { echo "quickload: $*"; }
 not_on() { say "not switched on: $*"; }
 rd() { dd if="$D" bs=512 skip="$1" count="$2" 2> /dev/null; }
@@ -33,7 +35,7 @@ chip() {
 }
 # The card's write unit. From 8 MB on, 16384 and 26624 lie in one, and a card that loses it loses both loaders. No answer is a no
 unit() { u=$(cat "$UNIT" 2> /dev/null); case $u in ''|*[!0-9]*) return 1 ;; esac; [ "$u" -gt 0 ] && [ "$u" -lt 8388608 ]; }
-# What the card's own file says. Every board may have it, by whatever name, or with none. The file has to be read first: one that is missing, empty or
+# Is it for this board (BOARDS), and what the card's own file says. The file has to be read first: one that is missing, empty or
 # cut has no zy_quick=0 either, and would let in what its owner holds off. Each card's file has the line of the board's name, commented out or not, as
 # its last. A tree or a part made by hand is its owner's to try, by the boot script. On a board with zy_pmicrst=0 the chip's reset line is wired
 # otherwise, and the quick loader arms it in its trial
@@ -42,6 +44,8 @@ board() {
 	echo "$pick" | grep -q '^#*zy_board_id=' || { why="r36s-boot.txt is not whole: it has no zy_board_id line"; return 1; }
 	why=$(echo "$pick" | grep -E '^[[:space:]]*(zy_quick=[[:space:]]*0|zy_pmicrst=[[:space:]]*0|(zy_dtb|zy_overlay)=.)' | head -n 1)
 	[ -z "$why" ] || { why="r36s-boot.txt says $why"; return 1; }
+	id=$(tr ' ' '\n' < "$PROC/cmdline" | sed -n 's/^zyperos\.board=//p' | tail -n 1); id=${id:-none}
+	case " $BOARDS " in " all "|*" $id "*) ;; *) why="this version does not have it for the board $id"; return 1 ;; esac
 }
 with_boot() { # COMMAND: the boot partition under its one lock (ZyperOS's src/bootlock.h)
 	exec 9> "$LOCK" || return 1
