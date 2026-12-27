@@ -1084,9 +1084,6 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 		/* As the main loop draws a shelf: the cover row's no-art sweep
 		 * plays here as on any shelf (draw_shelf_live) */
 		draw_shelf_live(a);
-#ifdef ZYPEROS_DESK
-		desk_note_focus("MP4", v->cursor, v->list.count > 0 ? v->list.items[v->cursor].title : "");
-#endif
 		panel_leave_draw(a, 0);
 		plat_draw_osd(a->r);
 		plat_present();
