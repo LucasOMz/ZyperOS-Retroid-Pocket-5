@@ -273,22 +273,23 @@ $(BUILD)/zycast: $(ZYCAST_SRC) $(wildcard src/zycast/*.h) src/zystream/source.h 
 # tools/pkdev.h's pkdev_layer), the picture on it (tools/pklayer.c) and the
 # engine's layer and ION buffers (tools/pklayer_sunxi.c, src/sunxi_layer.h),
 # built for every handheld as tools/pkfb.c is. The screenshot's hold, which
-# records the screen, through the launcher's own end of it (src/sysrec.c).
-PORTKEYS_SRC := tools/portkeys.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
+# records the screen, through the launcher's own end of it (src/sysrec.c). And the motor run for an app
+# that asked for it (tools/pkrumble.c, the rules; the pipe is src/zyrun.h's).
+PORTKEYS_SRC := tools/portkeys.c tools/pksend.c src/sendlink.c tools/pkkeys.c tools/pkset.c src/audioout.c src/osdbar.c src/theme.c \
                 src/themefile.c src/look.c src/clock.c src/sidelights.c src/i18n.c src/i18n_tables.c src/heat.c src/throttle.c \
                 src/powerhold.c tools/pkssh.c src/sshlink.c src/rmtree.c src/mdns.c src/panelgamma.c src/battempty.c \
                 tools/pkhot.c diatom/src/chord.c tools/pkkbd.c src/idle.c src/p8draw.c src/dmodefit.c \
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
-                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkfeel.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
+                tools/pkvpad.c tools/pkcopy.c tools/pkmotor.c tools/pkfeel.c tools/pkrumble.c tools/pkline.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/btvol.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
-                tools/pklayer_sunxi.c src/profile.c src/sysrec.c src/capsay.c src/spawn.c src/recpill.c $(PROFILE_SRC)
+                tools/pklayer_sunxi.c src/profile.c src/sysrec.c src/capsay.c src/spawn.c src/recpill.c src/outpad.c src/stickpad.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
 # zones, its battery's empty voltage) and how its hardware is driven,
 # tools/pkdev_<backend>.c with its levels header (tools/pkdev.h); the R36S's
 # is the Pixel 2's file with its own levels (tools/pkdev_r36s.c). And the
 # profiles its image carries, the one the boot names worn as the launcher
 # wears it (src/profile.c), for its glass: the launcher's canvas on it
-$(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
+$(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
                    src/clock.h src/design.h src/look.h src/audioout.h $(wildcard src/device/$(ZYDEV_BACKEND)_levels.h) src/device/rk817_levels.h src/device/usbdac_levels.h \
                    tools/pkdev_pixel2.c \
                    tools/pkdev.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
@@ -296,8 +297,8 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h 
                    src/panelgamma.h src/boost.h src/eqdsp.h src/battempty.h src/status.h tools/pkhot.h \
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h tools/pkmotor.h diatom/port/brick_motor.h src/portpad.h \
-                   src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
-                   src/speakerquiet.h src/shareidle.h src/screenshare.h src/fileio.h src/device/handhelds.h \
+                   src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkrumble.h src/zyrun.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
+                   src/device/brick_motorpin.h src/speakerquiet.h src/shareidle.h src/screenshare.h src/fileio.h src/device/handhelds.h src/device/evown.h src/device/outread.c src/outpad.h src/stickpad.h tools/pkusb.h \
                    src/sysrec.h src/capshare.h src/capsay.h src/spawn.h \
                    src/recpill.h src/hudglyphs.h src/sharesign.h src/sharetie.h src/recplane.h
 	mkdir -p $(BUILD)
@@ -332,7 +333,7 @@ $(BUILD)/p8fx.so: $(P8FX_SRC) src/p8fx.h src/strength.h src/i18n_ids.h diatom/po
 ZYHOME_INPUT := $(shell echo $(DEVICE) | tr a-z A-Z)_IMAGE_INPUT
 $(BUILD)/zyhome: tools/zyhome.c tools/zychord.h src/ctl.c src/ctl.h \
                  src/device/$(DEVICE)_input.h $(wildcard src/device/$(ZYDEV_BACKEND)_input.h) \
-                 src/device/devinput.h src/device/evcode.h
+                 src/device/devinput.h src/device/evcode.h src/device/evown.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -Isrc \
 	      -DZYHOME_INPUT_H='"device/$(DEVICE)_input.h"' -DZYHOME_INPUT=$(ZYHOME_INPUT) \
@@ -364,6 +365,90 @@ $(BUILD)/portroot: tools/portroot.c src/portroot.c src/portroot.h src/portpad.h
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isrc $(LDFLAGS) \
 	      -o $@ tools/portroot.c src/portroot.c
 
+# An app's box (tools/zyrun.c, src/zyrun.h): a root of its own, no
+# capability and a system call filter around every app, which then runs as
+# the same process. Part of the system on every device, as the root the box
+# is made from and the kernel that holds it are: plastron's package/zyperos
+# puts it in /usr/lib/zyperos, where no card can change it
+$(BUILD)/zyrun: tools/zyrun.c src/zyrun.c src/zyrun.h src/cardown.h src/cardruns.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isrc $(LDFLAGS) \
+	      -o $@ tools/zyrun.c src/zyrun.c
+
+# libzyper, what an app is written against (sdk/, docs/apps.md): the system's
+# library on every device, beside its SDL2, so a pack carries none. Its
+# soname is libzyper.so.1 for good, and each name is under the level that
+# added it (sdk/src/zyper.map); -z defs, so it uses no function the system's
+# SDL2, SDL2_ttf (its text, in the system's typeface) and C library lack.
+# Nothing of the launcher links it, and it links nothing of the launcher:
+# sdk/ is under the MIT license, so that an app can have any open license.
+# -fwrapv, as sdk/Makefile builds it: its picture decoder's arithmetic on a
+# damaged file's numbers wraps and is never undefined (sdk/src/decode.c)
+SDK_SRC := $(sort $(wildcard sdk/src/*.c))
+$(BUILD)/libzyper.so.1: $(SDK_SRC) sdk/src/internal.h sdk/src/looks.h sdk/src/cardnames.h sdk/include/zyper/zyper.h \
+                        sdk/include/zyper/tokens.h sdk/src/zyper.map
+	mkdir -p $(BUILD)
+	$(CC) -shared -fPIC -fvisibility=hidden -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -fwrapv \
+	      -Isdk/include -I$(SYSROOT)/usr/include/SDL2 $(LDFLAGS) \
+	      -Wl,-soname,libzyper.so.1 -Wl,--version-script=sdk/src/zyper.map -Wl,-z,defs \
+	      -o $@ $(SDK_SRC) -lSDL2_ttf -lSDL2 -lpthread -lm
+
+# libzyvideo, H.264 and HEVC for an app (sdk/video/, zyper/video.h): the
+# system's too, and the one library through which an app reaches the image's
+# FFmpeg, whose own names change with each of its versions. A library beside
+# libzyper, so that an app with no video loads no decoder
+SDK_VIDEO_SRC := $(sort $(wildcard sdk/video/*.c))
+$(BUILD)/libzyvideo.so.1: $(SDK_VIDEO_SRC) sdk/video/internal.h sdk/video/zyvideo.map sdk/include/zyper/video.h \
+                          sdk/include/zyper/zyper.h $(BUILD)/libzyper.so.1
+	mkdir -p $(BUILD)
+	$(CC) -shared -fPIC -fvisibility=hidden -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -fwrapv \
+	      -Isdk/include -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/SDL2 $(LDFLAGS) \
+	      -Wl,-soname,libzyvideo.so.1 -Wl,--version-script=sdk/video/zyvideo.map -Wl,-z,defs \
+	      -o $@ $(SDK_VIDEO_SRC) $(BUILD)/libzyper.so.1 -lavcodec -lswscale -lavutil -lSDL2 -lpthread
+
+# An installed app's start (tools/zyapp.c, src/zyapp.h): its pack mounted in
+# a mount namespace of its own, its manifest read (src/zypack.c), and zyrun
+# started with the command line they give; the pack's words copied out for
+# the store; and the app's log held to a size (src/logcap.c, as zyperos.log
+# is). Part of the system where the device starts apps (its helper "apps"),
+# beside zyrun: plastron's package/zyperos puts it in /usr/lib/zyperos
+$(BUILD)/zyapp: tools/zyapp.c tools/zycard.h src/cardlogs.h src/reportcard.h src/safemove.h src/zyapp.c src/zyapp.h src/zyrun.c src/zyrun.h src/cardown.h src/cardruns.h src/zypack.c src/zypack.h src/logcap.c src/logcap.h src/cardask.c src/cardask.h src/cardbios.h src/carddo.c src/carddo.h src/sendkeep.c src/sendkeep.h src/sendask.c src/sendask.h src/sendlink.c src/sendlink.h src/movedkeep.c src/movedkeep.h src/movedlist.c src/movedlist.h src/movedfold.c src/movedfold.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isrc $(LDFLAGS) \
+	      -o $@ tools/zyapp.c src/zyapp.c src/zyrun.c src/zypack.c src/logcap.c src/cardask.c src/carddo.c src/sendkeep.c src/sendask.c src/sendlink.c src/movedkeep.c src/movedlist.c src/movedfold.c -lpthread
+
+# The app store's engine (store/, docs/apps.md "On the handheld"): the list's
+# signature and every pack's SHA-256 with the system's OpenSSL, the downloads
+# with its libcurl, as System Update's program below, and the list's and the
+# manifest's readers the launcher has (src/appcat.c, src/zypack.c). A program
+# of its own, since the launcher links no libcrypto and a download goes on
+# when the player leaves the store. Part of the system where the device
+# starts apps (its helper "store"), beside zyrun and zyapp: plastron's
+# package/zyperos puts it in /usr/lib/zyperos, where no card can change it.
+# Never with -DZYSTORE_CHECK, which is the check's build alone
+# (mk/checks/check-zystore.mk). No format-truncation warnings, for the reason
+# System Update's program has none: every path is bounded (store/main.c, main)
+STORE_SRC := store/main.c store/rules.c store/status.c src/appcat.c src/signed/appcat_kept.c \
+             src/signed/listsign.c src/zypack.c src/zyapp.c src/atomic.c
+$(BUILD)/zystore: $(STORE_SRC) store/store.h src/appcat.h src/signed/listsign.h src/zypack.h src/zyapp.h src/cardown.h src/cardruns.h src/deepwalk.h src/atomic.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-format-truncation -std=gnu11 -D_GNU_SOURCE \
+	      -DZYPEROS_VERSION='"$(VERSION)"' -Isrc -Istore -I$(SYSROOT)/usr/include \
+	      $(LDFLAGS) -o $@ $(STORE_SRC) -lcurl -lcrypto
+
+# A port's save states (tools/portstate.c): starts the port's script in a
+# number space of its own, and saves and loads its whole tree with CRIU, in
+# the store's format that Diatom's cores use (diatom/src/procfile.c). Part of
+# the system beside portroot, where the device runs ports: launch.sh starts
+# a port through it only when the image has it and the handheld can save
+# (src/procstates.h)
+PORTSTATE_SRC := tools/portstate.c diatom/src/procfile.c diatom/src/statekey.c diatom/src/statefile.c \
+                 diatom/vendor/lz4/lz4.c
+$(BUILD)/portstate: $(PORTSTATE_SRC) src/procstates.h src/leftover.h src/safemove.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -iquote src -iquote diatom/src -iquote diatom/vendor/lz4 \
+	      $(LDFLAGS) -o $@ $(PORTSTATE_SRC)
+
 $(BUILD)/btplayer: tools/btplayer.c
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 \
@@ -377,16 +462,17 @@ $(BUILD)/btplayer: tools/btplayer.c
 # player leaves the screen. The version is the launcher's, for its User-Agent.
 # No format-truncation warnings: every path is bounded well inside PATH_MAX
 # (update/main.c, main), which GCC cannot see through snprintf.
-UPDATE_SRC := update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-$(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h
+UPDATE_SRC := update/main.c update/manifest.c update/status.c update/slots.c update/channel.c src/signed/listsign.c
+$(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h src/signed/listsign.h src/leftover.h src/safemove.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -std=gnu11 -D_GNU_SOURCE \
 	      -DZYPEROS_VERSION='"$(VERSION)"' -I$(SYSROOT)/usr/include \
 	      $(LDFLAGS) -o $@ $(UPDATE_SRC) -lcurl -lcrypto -lz
 
-# The device's programs: the launcher, MP4, zyrec, cableid, and its helpers'
+# The device's programs: the launcher, MP4, zyrec, cableid, zyrun, libzyper, libzyvideo, and its helpers'
 # (ZYDEV_HELPERS; Bluetooth sound is files, no program; p8fx is a library;
-# ports' program, portroot, goes into the image, the rest of ports are files)
+# ports' program, portroot, goes into the image, the rest of ports are files;
+# apps' program, zyapp, goes into the image too, and the store's, zystore)
 HELPER_ELF_portkeys := $(BUILD)/portkeys
 HELPER_ELF_zyhome := $(BUILD)/zyhome
 HELPER_ELF_update := $(BUILD)/zyperos-update
@@ -398,5 +484,20 @@ HELPER_ELF_ports := $(BUILD)/portroot
 HELPER_ELF_zycap := $(BUILD)/zycap
 HELPER_ELF_zystream := $(BUILD)/zystream
 HELPER_ELF_zycast := $(BUILD)/zycast
+HELPER_ELF_apps := $(BUILD)/zyapp
+HELPER_ELF_store := $(BUILD)/zystore
 .PHONY: device-programs
-device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/zyrec $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h)))
+device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/zyrec $(BUILD)/cableid $(BUILD)/zyrun $(BUILD)/libzyper.so.1 $(BUILD)/libzyvideo.so.1 $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h))) \
+                 $(if $(filter ports,$(ZYDEV_HELPERS)),$(BUILD)/portstate)
+
+# How fast a handheld plays a video through libzyvideo (tools/zyvideo-bench.c),
+# for its profile's `video` lines: built by its name, in no image
+$(BUILD)/zyvideo-bench: tools/zyvideo-bench.c $(BUILD)/libzyvideo.so.1 $(BUILD)/libzyper.so.1
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isdk/include -I$(SYSROOT)/usr/include -I$(SYSROOT)/usr/include/SDL2 \
+	      $(LDFLAGS) -o $@ $< $(BUILD)/libzyvideo.so.1 $(BUILD)/libzyper.so.1 -Wl,--allow-shlib-undefined -lSDL2
+
+# How long a sound waits in the system's mix (tools/mixdelay.c), built by its
+# name, in no image
+$(BUILD)/mixdelay: tools/mixdelay.c
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -I$(SYSROOT)/usr/include $(LDFLAGS) -o $@ $< -lasound

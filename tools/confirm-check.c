@@ -38,7 +38,9 @@
  *     question, every answer and the question's words there; the question
  *     formatted whole with its words in it; Reset Hotkeys' yes the reset
  *     word Reset Buttons' is (not the game's restart); Storage's question
- *     for a system's video snaps naming the system. */
+ *     for a system's video snaps naming the system; Install App's and
+ *     Update App's word for the answer that reads on (Next), neither
+ *     answer's own. */
 #include "../src/confirmq.h"
 #include "../src/i18n.h"
 
@@ -62,7 +64,7 @@ static const char *const LOSES[] = {
 	"wifi-forget", "wifi-forget-joined", "pico8-restart-display", "pico8-restart-buttons",
 	"pico8-reset", "game-reset", "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every",
 	"storage-unused-art", "storage-old-states", "storage-system-snaps", "storage-media-folder",
-	"storage-media-file", "storage-orphan-port", "game-delete", "port-delete", "collection-delete", "playlist-delete",
+	"storage-media-file", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states", "collection-delete", "playlist-delete",
 	"album-forever", "album-forever-stays", "album-full", "album-full-stays", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
 	"reset-buttons-game", "reset-buttons-all", "dl-sign-out", "dl-delete-videos", "dl-delete-cheats",
 	"dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget", "storage-ds-copies",
@@ -72,6 +74,14 @@ static const char *const LOSES[] = {
 	"game-delete-sync",
 	/* the sign-in is to do again */
 	"immich-disconnect",
+	/* Remove App: the app and its saves, with or without a card folder */
+	"app-remove", "app-remove-folder",
+	/* Stopped App with no safe version: its yes is Remove */
+	"app-stopped-none",
+	/* A port that cannot be saved now: what was played since its last save */
+	"port-quit-unsaved", "port-off-unsaved",
+	/* Storage's Free Games: the free games go, with their saves or (Sync on) without */
+	"storage-free-games", "storage-free-games-sync",
 };
 static const char *const B_NONE[] = {
 #ifdef CONFIRM_PLANT_B_NONE
@@ -200,12 +210,30 @@ int main(void)
 	check(cq_of(CQ_PHONE_NET)->right == S_XFER_PHONE_NET_YES &&
 	      !(cq_of(CQ_PHONE_NET)->flags & (CQ_LOSES | CQ_B_NONE)),
 	      "the phone's internet: Go Online, nothing lost, B Cancel", NULL);
+	/* Share Games' pick mode left with games picked: B keeps them; they are
+	 * still on the shelf, so nothing no press brings back is lost. One pick
+	 * and many have words of their own */
+	{
+		char one[256], many[256];
+
+		/* One sentence for one pick and for many: it counts nothing */
+		cq_text(CQ_SHARE_LEAVE, one, sizeof one);
+		snprintf(many, sizeof many, "%s", T(S_SHARE_PICK_STOP_ASK));
+		check(cq_of(CQ_SHARE_LEAVE)->left == S_SHARE_PICK_KEEP && cq_of(CQ_SHARE_LEAVE)->right == S_SHARE_PICK_LEAVE &&
+		      !(cq_of(CQ_SHARE_LEAVE)->flags & (CQ_LOSES | CQ_B_NONE | CQ_COUNTED)) && !strcmp(one, many) && !strchr(one, '%'),
+		      "leaving the picks: Keep Picking, Stop, B Keep Picking, one sentence whatever the count", NULL);
+	}
 	/* Report a Bug over a phone's tethering: A sends (the cursor on Send
 	 * Logs), B is Not Now, nothing lost either way */
 	check(cq_of(CQ_REPORT_METERED)->right == S_REPORT_SEND && cq_of(CQ_REPORT_METERED)->left == S_REPORT_NOT_NOW &&
 	      (cq_of(CQ_REPORT_METERED)->flags & CQ_START_RIGHT) &&
 	      !(cq_of(CQ_REPORT_METERED)->flags & (CQ_LOSES | CQ_B_NONE)),
 	      "Report a Bug's logs over a phone: A Send Logs, B Not Now, nothing lost", NULL);
+	/* Downloads and Get What's Missing over a phone's tethering, the same */
+	check(cq_of(CQ_DL_METERED)->right == S_RADL_KEY_DOWNLOAD && cq_of(CQ_DL_METERED)->left == S_REPORT_NOT_NOW &&
+	      (cq_of(CQ_DL_METERED)->flags & CQ_START_RIGHT) &&
+	      !(cq_of(CQ_DL_METERED)->flags & (CQ_LOSES | CQ_B_NONE)),
+	      "a download over a phone: A Download, B Not Now, nothing lost", NULL);
 	/* ...and with Wi-Fi off: A turns it on (the cursor on Turn On Wi-Fi), B
 	 * is Not Now and saves them on the card, nothing lost either way */
 	check(cq_of(CQ_REPORT_WIFI)->right == S_REPORT_WIFI_ON && cq_of(CQ_REPORT_WIFI)->left == S_REPORT_NOT_NOW &&
@@ -239,14 +267,15 @@ int main(void)
 			      "one answer on the four no report can change, and on no other", d->name);
 			check(!(d->flags & CQ_HEAD_NAME) == !(one || two), "a name for a heading: why a port closed", d->name);
 			if (one || two)
-				check(d->left == S_KEYHINT_CLOSE && (one || d->right == S_REPORT_ROW) &&
+				check(d->left == S_KEYHINT_CLOSE && (one || d->right == S_REPORT_WHY_ROW) &&
 				      !(d->flags & (CQ_LOSES | CQ_B_NONE | CQ_START_RIGHT)),
 				      "why a port closed: Close, and Report a Bug where one helps", d->name);
 		}
 		check(!(d->flags & CQ_START_RIGHT) == (q != CQ_CARD2_ASK && q != CQ_REPORT_METERED && q != CQ_REPORT_WIFI &&
+		                                       q != CQ_DL_METERED &&
 		                                       q != CQ_TEST_START && q != CQ_TEST_DONE && q != CQ_TEST_DONE_OFF),
-		      "the cursor on the left answer but on the second card's question, Report a Bug's two and "
-		      "Test This Build's three", d->name);
+		      "the cursor on the left answer but on the second card's question, Report a Bug's two, a "
+		      "download's over a phone and Test This Build's three", d->name);
 		check(cq_start(d, true).sel == !!(d->flags & CQ_START_RIGHT) &&
 		      cq_start(d, false).sel == !!(d->flags & CQ_START_RIGHT), "where the cursor starts", d->name);
 		loses += !!(d->flags & CQ_LOSES);
@@ -296,6 +325,13 @@ int main(void)
 				check(strstr(text, T(S_GAMEMENU_RESET)) != NULL,
 				      "Reset Core Settings says Reset in the in-game menu's own word", what);
 			}
+			/* Install App and Update App: the word their right answer
+			 * reads while rows are hidden under the rows' window
+			 * (DESIGN.md 11.105) is there, and is neither answer's */
+			if (q == CQ_APP_INSTALL || q == CQ_APP_UPDATE)
+				check(*T(S_STORE_ASK_NEXT) && strcmp(T(S_STORE_ASK_NEXT), T(d->left)) &&
+				      strcmp(T(S_STORE_ASK_NEXT), T(d->right)),
+				      "the answer that reads on has a word of its own", what);
 			/* The same with no game running, from a system's menu: nothing
 			 * waits for a Reset there, so the question alone */
 			if (q == CQ_COREOPTS_RESET_SHELF) {

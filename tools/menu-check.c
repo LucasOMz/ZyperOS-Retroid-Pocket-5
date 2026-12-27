@@ -592,6 +592,11 @@ static void gm_disc_row_only_with_discs(void)
 	u.player2 = false;
 	u.port = true;
 	ck(gm_row_at(&u, GT_GAME, GM_DISC) == -1, "none over a port");
+	ck(gm_row_at(&u, GT_GAME, GM_SAVE) == -1 && gm_row_at(&u, GT_GAME, GM_LOAD) == -1, "no Save and Load over one with no states");
+	u.port_states = true;
+	ck(gm_row_at(&u, GT_GAME, GM_SAVE) == 1 && gm_row_at(&u, GT_GAME, GM_LOAD) == 2 &&
+	   gm_row_at(&u, GT_GAME, GM_QUICK) == -1, "Save and Load after Continue over one that has them, no Quick Slot");
+	u.port_states = false;
 	u.port = false;
 	ck(gm_row_at(&u, GT_DISPLAY, GM_DISC) == -1, "and not on the Display tab");
 }

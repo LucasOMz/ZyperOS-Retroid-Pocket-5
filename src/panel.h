@@ -305,6 +305,8 @@ void moved_sound(app *a, in_button b);
 bool timed_message(app *a, const char *heading, const menu_row *rows,
                    int n, int fixed_w, unsigned accent);
 bool result_message(app *a, const char *heading, const char *text);
+/* The same with no menu under it: over `over`'s backdrop, with its power rule */
+bool result_message_over(app *a, const char *heading, const char *text, const menu_style *over, void *ctx);
 void result_preview(app *a, const char *heading, const char *text);
 kb_result keyboard_prompt(app *a, const char *title, char *buf, int cap);
 /* The same for the words of a search, every one of them: B with nothing left

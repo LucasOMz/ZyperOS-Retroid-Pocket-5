@@ -1192,6 +1192,17 @@ def java_states(h):
     return no(h.img.why_off("BR2_PACKAGE_ZYPEROS_CRIU", "CRIU"))
 
 
+def port_states(h):
+    if not h.helper("DEV_HELPER_PORTS"):
+        return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
+    if not h.img.on("BR2_PACKAGE_ZYPEROS_CRIU"):
+        return no(h.img.why_off("BR2_PACKAGE_ZYPEROS_CRIU", "CRIU"))
+    names = [s for s in (ROOT / "sd/zyperos/portstates.txt").read_text().splitlines() if s and s[0] != "#"]
+    if not names:
+        return no("no port is on `sd/zyperos/portstates.txt` yet")
+    return partly(f"{len(names)} port{'s' if len(names) > 1 else ''}", "the ports on `sd/zyperos/portstates.txt`")
+
+
 def desktop_gl(h):
     if not h.helper("DEV_HELPER_PORTS"):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
@@ -1943,6 +1954,12 @@ ROWS = [
         add="`BR2_PACKAGE_ZYPEROS_CRIU=y` in its image's defconfig, the kernel options `linux-px2.config` has for it, "
             "and a Java game saved and loaded on a real one",
         check="`make check-savekernel`, `make check-resumesave`", guide="j2me", since="1.1.3"),
+    row("Games and ports", "Save states in ports",
+        "The ports on `sd/zyperos/portstates.txt`, each saved and loaded on a real handheld first, where its image "
+        "carries CRIU",
+        port_states, ["DEV_HELPER_PORTS", "pkg:ZYPEROS_CRIU"],
+        add="as for Java games, and a port on the list, saved and loaded on a real one",
+        check="`make check-portstate`, `make check-port-nostates`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "PICO-8 Shader and Border",
         "Yes where its image's build carries `DEV_HELPER_P8FX`",
         pico8fx, ["DEV_HELPER_P8FX"],
@@ -2128,6 +2145,7 @@ PLUMBING = {
     "powerkey": "the power key",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
+    "sdl2-states": "the SDL2 that a port with save states loads, beside the system's",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
     "splash": "the boot animation, on every image",
     "zoneinfo": "the time zones, on every image",
@@ -2702,6 +2720,7 @@ SITE = {
     "32-bit ports": ("32-bit ports", False),
     "Desktop OpenGL for ports": ("Desktop OpenGL for ports", False),
     "Save states for Java games": ("Save states for Java games", False),
+    "Save states in ports": None,
     "PICO-8 Shader and Border": ("Shader and Border for your own PICO-8", False),
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,

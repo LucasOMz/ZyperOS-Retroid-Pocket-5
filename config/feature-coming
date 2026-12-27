@@ -68,7 +68,3 @@ rg35xxsp | unbuilt | it is an app, and its image cannot start apps yet
 
 + Vulkan for ports | Games and ports | branch/ports-vulkan | src/portgfx.c
 brick brickpro smartpro smartpros rg35xxsp g350 | unbuilt | its image does not build the part that these ports draw with // FNA3D is in px2_defconfig and r36s_defconfig alone
-
-+ Save states in ports | Games and ports | branch/port-states-launcher branch/portstate board/80 | src/portstates.h
-rg35xxsp | unbuilt | it runs no ports yet | board/117
-brick brickpro smartpro smartpros | unbuilt | its image has no part that saves a running port yet // CRIU is in the px2, r36s and g350 defconfigs there

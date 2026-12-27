@@ -85,7 +85,15 @@ import scratch  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("readme_shots", ROOT / "tools" / "readme-shots.py")
 R = importlib.util.module_from_spec(_spec)
+# The check's own apps for a scratch card (tools/apps-shelf-check.py)
+_apps_spec = importlib.util.spec_from_file_location("apps_shelf_check", ROOT / "tools" / "apps-shelf-check.py")
+APPS_CHECK = importlib.util.module_from_spec(_apps_spec)
+_apps_spec.loader.exec_module(APPS_CHECK)
 _spec.loader.exec_module(R)
+# The store's card and its states (tools/store-ui-check.py)
+_store_spec = importlib.util.spec_from_file_location("store_ui_check", ROOT / "tools" / "store-ui-check.py")
+STORE_CHECK = importlib.util.module_from_spec(_store_spec)
+_store_spec.loader.exec_module(STORE_CHECK)
 
 # The handhelds every screen is shot as, config/handhelds' (tools/handhelds.py):
 # the README's first, whose every row a shot finds (a missing one is a renamed
@@ -293,7 +301,7 @@ EXTRA = {
     # in most languages, over a shelf of its favorites first
     "system-menu-favfirst": ("demo", "PS1", ["--screen", "games", "--menu", "Favorites First"]),
     # What Search Games finds, its first game open, its last, and none
-    # (DESIGN.md 11.89)
+    # (DESIGN.md 11.101)
     "search": ("demo", "PS1", ["--search", "a"]),
     "search-end": ("demo", "PS1", ["--search", "a", "99"]),
     "search-none": ("demo", "PS1", ["--search", "zelxq"]),
@@ -353,9 +361,16 @@ EXTRA = {
     "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
     "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
     "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-album": ("demo", "PS1", ["--whatsnew", "album"]),
+    "whatsnew-psp": ("demo", "PS1", ["--whatsnew", "psp"]),
+    "whatsnew-record": ("demo", "PS1", ["--whatsnew", "record"]),
     "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
     "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
+    "whatsnew-share": ("demo", "PS1", ["--whatsnew", "share"]),
+    "whatsnew-saver": ("demo", "PS1", ["--whatsnew", "saver"]),
     "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
+    "whatsnew-player2": ("demo", "PS1", ["--whatsnew", "player2"]),
+    "whatsnew-immich": ("demo", "PS1", ["--whatsnew", "immich"]),
     "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
     "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
     # MENU > Help > Test This Build, as a release candidate: Help's tab
@@ -638,6 +653,17 @@ EXTRA = {
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     "empty-ways": ("empty", "", ["--ways", "none,brick"]),
     "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
+    # A new card's free games (DESIGN.md 11.97, src/starter.h): the home's
+    # last card on each layout, the page behind it and the one after the
+    # first game played, a game's Details with its author, and Storage's row
+    "starter-home": ("starter", "ADD", ["--home", "spotlight"]),
+    "starter-home-gallery": ("starter", "ADD", ["--home", "gallery"]),
+    "starter-home-grid": ("starter", "ADD", ["--home", "grid"]),
+    "starter-page": ("starter", "ADD", ["--home", "spotlight", "--ways", "both,add"]),
+    "starter-page-none": ("starter", "ADD", ["--home", "spotlight", "--ways", "none,brick,add"]),
+    "starter-page-after": ("starter", "ADD", ["--home", "spotlight", "--ways", "both,after"]),
+    "starter-info": ("starter", "GBA", ["--screen", "games", "--info"]),
+    "starter-storage": ("starter", "GBA", ["--storage", "main", "free"]),
     # SSH over USB in a Wi-Fi adapter's way: the home's line and MENU's row
     "empty-ssh-usb": ("empty", "", ["--ways", "none,kept"]),
     "wifi-ssh-usb": ("demo", "PS1", ["--menu", "Wi-Fi", "--port-kept"]),
@@ -866,6 +892,11 @@ for _k in ("0", "1", "2", "said", "phone", "iphone"):
 # on the Wi-Fi page, with a network joined beside it
 _PHONE_ONLINE = ["--phone-online", "--status", "10:08 24h wifi=3 batt=82 tether=on"]
 EXTRA.setdefault("phone-online-menu", ("demo", "PS1", ["--menu", "USB File Transfer", *_PHONE_ONLINE]))
+# The Wi-Fi page on a radio with both bands, a saved network kept to one; and
+# a network not heard on the band chosen
+EXTRA.setdefault("wifi-band", ("demo", "PS1", ["--wifi-band", "1"]))
+EXTRA.setdefault("wifi-band-not-seen", ("demo", "PS1", ["--wifi-band", "2"]))
+EXTRA.setdefault("wifi-band-rows", ("demo", "PS1", ["--wifi-band", "3"]))
 EXTRA.setdefault("phone-online-wifi", ("demo", "PS1", ["--wifi-page", *_PHONE_ONLINE]))
 # MENU's USB rows (DESIGN.md 11.36): USB Device while a plug waits, with
 # the corner's USB mark; USB Accessories on Ask and on Automatic, and the
@@ -887,19 +918,27 @@ CONFIRM_QUESTIONS = (
     "pico8-reset", "game-reset", "splore-wifi", "cheats-crash", "cheats-first", "hotkeys-swap",
     "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every", "storage-unused-art",
     "storage-old-states", "storage-ds-copies", "storage-system-snaps", "storage-media-folder", "storage-media-file",
-    "storage-orphan-port", "game-delete", "port-delete", "update-rollback", "collection-delete", "playlist-delete",
+    "storage-free-games", "storage-free-games-sync", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states", "update-rollback", "collection-delete", "playlist-delete",
     "album-swap", "album-forever", "album-forever-stays", "album-full", "album-full-stays", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "mesh-sign-out", "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
-    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh")
+    "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "share-leave",
+    "port-quit-unsaved", "port-off-unsaved")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to
 for _q in ("retroarch", "memory", "portmaster", "files", "library", "old-system",
            "old-port", "bad-library", "bad-runtime", "program", "crash"):
     EXTRA.setdefault("ask-why-" + _q, ("portdocs", "PRT", ["--screen", "games", "--ask", "why-" + _q]))
+# Install App with its rows at their most, which stand in a window (DESIGN.md
+# 11.105): as it opens, the cursor on Cancel and the right answer reading
+# Next; the cursor on Next; and the window's end shown, where the same slab
+# reads Install
+EXTRA.setdefault("ask-app-install", ("demo", "PS1", ["--ask", "app-install"]))
+EXTRA.setdefault("ask-app-install-more", ("demo", "PS1", ["--ask", "app-install", "--ask-window", "on"]))
+EXTRA.setdefault("ask-app-install-end", ("demo", "PS1", ["--ask", "app-install", "--ask-window", "end"]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
 # here, a computer, a handheld through it), What Syncs, pairing a handheld
 # (Syncthing starting, looking, the list, the code, waiting, paired, not),
@@ -943,6 +982,43 @@ for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
 for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
     EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))
+# Share Games (src/share_screen.h, DESIGN.md 11.101), each screen with a
+# made-up state: its page of two tiles, Send To (looking, on a network that is
+# not Wi-Fi's, with a USB-C cable as a way, the list, the other one's own
+# network joined), asking and what comes of it, the Receive page on each way,
+# the offer's page (two cards, more rows than fit, one game with one here
+# already, rows not taken here, over the cable, plain files and where they
+# land), the page while
+# games move and at each end, on both handhelds, over Wi-Fi and the cable,
+# for games and for plain items, the three tiles B opens and a game's start
+# opens, what a page says when it cannot, a send of paths refused, a send an
+# app asked for (who asks and what goes, and the tile that stays), the
+# pop-ups on the home, the shelf in pick mode, and MENU's row in each state
+for _k in ("page", "page-receive", "to-looking", "to-looking-net", "to-looking-cable", "to-looking-cable-only",
+           "to-list", "to-list-cable", "to-list-items", "to-joining", "asking", "said-no", "no-answer",
+           "busy-there", "join-failed", "receive", "receive-net", "receive-own", "receive-starting",
+           "receive-cable", "receive-cable-wait", "own-failed", "offer", "offer-cable", "offer-card",
+           "offer-card-more", "offer-more", "offer-one", "offer-refused", "offer-files", "offer-files-roms",
+           "offer-files-several", "offer-files-card", "offer-port", "offer-port-game", "offer-ports", "offer-port-long",
+           "sending", "sending-held", "sending-back", "sending-cable", "sending-items", "sent", "sent-items",
+           "stopped", "stopped-there", "receiving", "receiving-held", "receiving-cable", "received",
+           "received-one", "received-items", "received-item-one", "nothing", "still-sending",
+           "still-receiving", "still-items", "before-game", "before-game-items", "finishing", "stopping",
+           "needs-wifi", "wifi-first", "busy-transfer", "busy", "popup-sent", "popup-from", "popup-items",
+           "no-place", "no-name", "no-twice", "no-many", "no-empty", "no-read", "busy-items",
+           "asking-one", "to-list-item-one", "popup-from-one", "popup-item-one", "sending-theirs", "sending-one",
+           "still-sending-keep", "still-sending-cancel", "still-receiving-cancel", "before-game-not-now",
+           "to-list-items-count", "to-list-item-one-count",
+           "to-details-app", "to-details-games", "to-details-many", "to-list-app", "to-looking-app",
+           "to-looking-version", "to-looking-app-version", "refused-version", "asking-app", "still-app"):
+    EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--share", _k]))
+# ...the shelf in pick mode: none picked, three, and what a pick says when it cannot
+for _k in ("pick-none", "pick", "pick-full", "pick-not-this", "pick-port", "pick-no-files"):
+    EXTRA.setdefault("share-" + _k, ("demo", "PS1", ["--screen", "games", "--share", _k]))
+for _v in ("sending", "receiving", "waiting", "needs-wifi"):
+    EXTRA.setdefault("share-row-" + _v, ("demo", "PS1", ["--share", "value-" + _v, "--menu", "Share Games"]))
+# ...and a game's details on the row over Delete Game, Send to a Handheld
+EXTRA.setdefault("share-details", ("demo", "PS1", ["--screen", "games", "--info", "--info-delete"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with
 # one game and with its games at the card's top; its pop-ups; a game of it
 # grey while it is out (A's word, the List's grey row) and its details' Card
@@ -1898,6 +1974,8 @@ EXTRA.setdefault("launch-game-damaged", ("demo", "SFC", ["--screen", "games", "-
 EXTRA.setdefault("launch-game-stopped", ("demo", "SFC", ["--screen", "games", "--game-stopped"]))
 # ZyperOS's own files damaged on the card: its message, up to five lines
 EXTRA.setdefault("launch-card-damaged", ("demo", "SFC", ["--screen", "games", "--card-damaged"]))
+# A BIOS file that is no dump, on a shelf whose games start without it
+EXTRA.setdefault("launch-bios-spare", ("demo", "SFC", ["--screen", "games", "--bios-said"]))
 # Two cores on the Game Boy shelves (DESIGN.md 11.62): the GB shelf's menu
 # on Core, and a game's details with its Core fact
 EXTRA.setdefault("system-menu-core-gb", ("demo", "GB", ["--screen", "games", "--menu", "Core"]))
@@ -1944,14 +2022,37 @@ def set_lib(card, settings, on):
 for _tab in range(6):
     EXTRA.setdefault("menu-tab-%d" % _tab, ("demo", "PS1", ["--menu-tab", str(_tab), "--menu", "0"]))
 EXTRA.setdefault("menu-display-theme", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Theme"]))
-# Screensaver Shows (DESIGN.md 11.37), what the screensaver plays
-EXTRA.setdefault("menu-display-saver", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows"]))
-# ...its list, the cursor on each choice, its picture beside it
+# What the handheld does when nobody presses a button (DESIGN.md 11.38): the
+# page's three tabs, each row lit, the screensaver off, Never, the longest
+# play and the cable's other one
+for _k, _name in enumerate(("saver", "shows", "plays")):
+    EXTRA.setdefault("putdown-home-" + _name, ("demo", "PS1", ["--look-page", "putdown-home", str(_k)]))
+EXTRA.setdefault("putdown-home-off", ("demo", "PS1", ["--look-page", "putdown-home", "1"]))
+SHOT_PUTDOWN = {"putdown-home-off": {"saver": "0"}}
+EXTRA.setdefault("putdown-home-never", ("demo", "PS1", ["--look-page", "putdown-home", "1"]))
+SHOT_PUTDOWN["putdown-home-never"] = {"saver": "0", "autooff": "0"}
+EXTRA.setdefault("putdown-home-press", ("demo", "PS1", ["--look-page", "putdown-home", "2"]))
+SHOT_PUTDOWN["putdown-home-press"] = {"saver.play": "0"}
+EXTRA.setdefault("putdown-plays-list", ("demo", "PS1", ["--look-page", "putdown-home", "2", "--pick-at", "5"]))
+EXTRA.setdefault("putdown-charger", ("demo", "PS1", ["--look-page", "putdown-charger", "0"]))
+EXTRA.setdefault("putdown-charger-press", ("demo", "PS1", ["--look-page", "putdown-charger", "0"]))
+SHOT_PUTDOWN["putdown-charger-press"] = {"saver.cable": "1"}
+EXTRA.setdefault("putdown-charger-off", ("demo", "PS1", ["--look-page", "putdown-charger", "0"]))
+SHOT_PUTDOWN["putdown-charger-off"] = {"saver": "0"}
+# A handheld that must turn off to end a charge, at both of its notes
+EXTRA.setdefault("putdown-charger-dark", ("demo", "PS1", ["--look-page", "putdown-charger-full", "0"]))
+EXTRA.setdefault("putdown-charger-full", ("demo", "PS1", ["--look-page", "putdown-charger-full", "0"]))
+SHOT_PUTDOWN["putdown-charger-full"] = {"saver.cable": "1"}
+EXTRA.setdefault("putdown-game", ("demo", "PS1", ["--look-page", "putdown-game", "0"]))
+EXTRA.setdefault("putdown-game-never", ("demo", "PS1", ["--look-page", "putdown-game", "0"]))
+SHOT_PUTDOWN["putdown-game-never"] = {"autooff": "0"}
+EXTRA.setdefault("putdown-game-list", ("demo", "PS1", ["--look-page", "putdown-game", "0", "--pick-at", "5"]))
+# Shows' list, the cursor on each choice, its picture beside it
 for _k, _name in enumerate(("clock", "games", "album")):
-    EXTRA.setdefault("menu-saver-shows-" + _name, ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", str(_k)]))
+    EXTRA.setdefault("menu-saver-shows-" + _name, ("demo", "PS1", ["--look-page", "putdown-home", "1", "--pick-at", str(_k)]))
 # ...and Clock's note on a handheld whose clock was never set (a day before
 # 2026): its corner has no clock, and the battery alone
-EXTRA.setdefault("menu-saver-shows-clock-unset", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a", "--pick-at", "0",
+EXTRA.setdefault("menu-saver-shows-clock-unset", ("demo", "PS1", ["--look-page", "putdown-home", "1", "--pick-at", "0",
                                                                     "--status", "10:08 date=2020-01-01 batt=82"]))
 # ...and the tutorial's step on such a handheld, Clock looked at
 EXTRA.setdefault("tour-saver-clock-unset", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-music", "--status", "10:08 date=2020-01-01"]))
@@ -1970,10 +2071,8 @@ for _k in range(2):
 # Display's Screensaver at off: "Off", a status begun with a capital as every
 # row's value is (menu.off, and scraper.off and ssh.off, its words)
 EXTRA.setdefault("menu-saver-off", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Screensaver"]))
-# An option row's list (DESIGN.md 11.3), A on the row: Auto Off's every
-# value (its seconds and minutes); Display's, with what the mode under the
+# An option row's list (DESIGN.md 11.3), A on the row: Display's, with what the mode under the
 # cursor does under it, from a system's menu and from the in-game menu
-EXTRA.setdefault("menu-autooff-list", ("demo", "PS1", ["--menu", "Auto Off", "--press", "a"]))
 # MENU's values off their defaults, each on its row: the clock in 12 hours
 # and the battery's icon as the mark alone, as time left and as both (the
 # shot's own --status, SHOT_STATUS; Time Left also on the hour, so each of
@@ -1992,6 +2091,7 @@ EXTRA.setdefault("menu-battery-time-hours", ("demo", "PS1", ["--menu-tab", "1", 
 SHOT_STATUS["menu-battery-time-hours"] = "10:08 24h wifi=off batt=82 eta=180 icon=time"
 EXTRA.setdefault("menu-autooff-never", ("demo", "PS1", ["--menu", "Auto Off"]))
 SHOT_SETTINGS["menu-autooff-never"] = {"autooff": "0"}
+SHOT_SETTINGS.update(SHOT_PUTDOWN)
 EXTRA.setdefault("menu-order-release", ("demo", "PS1", ["--menu-tab", "1", "--menu", "System Order"]))
 SHOT_SETTINGS["menu-order-release"] = {"systems.order": "release"}
 EXTRA.setdefault("system-menu-display-list", ("demo", "PS1", ["--screen", "games", "--menu", "Display", "--press", "a"]))
@@ -2302,8 +2402,8 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 # not the one its resume was made with, and a DS resume made with other BIOS
 # files (with the device that made it, and without); "Battery almost empty",
 # which portkeys shows over a port (DESIGN.md 11.78); and NES Player 2's, a
-# friend's browser joining and leaving
-for _kind in ("saved", "loaded", "save_failed", "srm_failed", "load_failed", "slot_empty", "no_states", "dslang",
+# friend's browser joining and leaving; and the line before Auto Off
+for _kind in ("alone", "saved", "loaded", "save_failed", "srm_failed", "load_failed", "slot_empty", "no_states", "dslang",
               "corestate", "savechanged", "bios", "bios_from", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
               "player2_stopped", "player2_same", "player2_off", "player2_same_off",
               "player2_waiting", "player2_cable", "shot", "shader", "display", "cheats", "cheats_one",
@@ -2456,6 +2556,14 @@ UPDATE_STATES = {
                           "done 24000000\ntotal 83000000\ntime {now}\n", True),
     "update-error": ("state error\ntime {now}\n", True),
     "update-error-download": ("state error\nversion 0.1.1\ndownload 83000000\nkind system\ntime {now}\n", True),
+    # Downloaded and not installed, and a test build refused on Stable
+    "update-error-install": ("state error\nversion 0.1.1\ndownload 83000000\nkind system\n"
+                             "not-installed failed\ntime {now}\n", True),
+    "update-error-test": ("state error\nversion 0.1.1-rc.1\ndownload 83000000\nkind system\n"
+                          "not-installed test\ntime {now}\n", True),
+    # A Roll Back that could not be written
+    "update-error-back": ("state error\nversion 0.0.9\nkind system\nother 0.0.9\nrollback-folder back\n"
+                          "not-installed back\ntime {now}\n", True),
     "update-needs-system": ("state needs-system\nversion 0.3.0\ntime {now}\n", True),
     "update-too-big": ("state too-big\nversion 0.3.0\nkind system\ntime {now}\n", True),
     # The card too full: what the update needs, beside the shot's stand-in
@@ -2641,6 +2749,87 @@ for _name, _flags in {
     "storage-card2-repair-busy": ["card2-repair-busy"],
     "storage-card2-repair-refused": ["card2-repair-refused"],
     "storage-card2-pop-unread": ["card2-pop-unread", "unread"],
+}.items():
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--storage", *_flags]))
+
+# MENU > System > Storage's Apps (DESIGN.md 11.32), on the launcher's
+# stand-in card: Apps as a row of the card, its page, its last row (Other
+# Files) and Remove App's question over it, for an app with a card folder
+# too. The image's "has" line names apps for them (ZYPEROS_SYSTEM_FILE), as
+# an image that starts apps has it: nothing of Apps shows without it
+# (apps_has, src/apps_screen.h)
+APPS_SHOTS = ("storage-apps", "apps-", "store-")
+# ...and `store` too for the shots of the store's entry, which no image
+# says yet
+APPS_STORE_SHOTS = ("apps-store", "store-")
+
+# The Apps shelf (DESIGN.md 11.102, 11.105; src/apps_screen.c) on the card
+# with apps: the home's count, the line under a name in each of its states,
+# an app's details (one that asks for the internet and a card folder, one
+# for rumble and the LEDs, one for nothing), Remove App's question
+# with and without a card folder, what A says on a broken and on a stopped
+# app, the frame and the two messages of a removal, and the store's entry
+# with what waits in it. Each shot's app is its focus (APPS_FOCUS).
+APPS_FOCUS = {}
+for _name, (_app, _flags) in {
+    "apps-home": ("dice-tray", []),
+    "apps-shelf": ("block-drop", ["--screen", "games"]),
+    "apps-shelf-grid": ("block-drop", ["--screen", "games", "--view", "grid"]),
+    "apps-shelf-list": ("block-drop", ["--screen", "games", "--view", "list"]),
+    "apps-from-card": ("lap-timer", ["--screen", "games"]),
+    "apps-stopped": ("moss-quest", ["--screen", "games"]),
+    "apps-stopped-list": ("moss-quest", ["--screen", "games", "--view", "list"]),
+    "apps-stopped-grid": ("moss-quest", ["--screen", "games", "--view", "grid"]),
+    "apps-broken": ("bent-pack", ["--screen", "games"]),
+    "apps-update": ("page-turner", ["--screen", "games"]),
+    "apps-update-list": ("page-turner", ["--screen", "games", "--view", "list"]),
+    "apps-update-grid": ("page-turner", ["--screen", "games", "--view", "grid"]),
+    "apps-left": ("old-game", ["--screen", "games"]),
+    "apps-details": ("page-turner", ["--screen", "games", "--info"]),
+    "apps-details-asks": ("block-drop", ["--screen", "games", "--info"]),
+    "apps-details-nothing": ("dice-tray", ["--screen", "games", "--info"]),
+    "apps-details-remove": ("dice-tray", ["--screen", "games", "--info-delete"]),
+    "apps-remove": ("dice-tray", ["--screen", "games", "--delete-ask"]),
+    "apps-remove-folder": ("page-turner", ["--screen", "games", "--delete-ask"]),
+    "apps-said-broken": ("bent-pack", ["--screen", "games", "--apps-said", "broken"]),
+    "apps-said-stopped": ("lap-timer", ["--screen", "games", "--apps-said", "stopped"]),
+    "apps-said-removing": ("dice-tray", ["--screen", "games", "--apps-said", "removing"]),
+    "apps-said-removed": ("dice-tray", ["--screen", "games", "--apps-said", "removed"]),
+    "apps-said-failed": ("dice-tray", ["--screen", "games", "--apps-said", "failed"]),
+    "apps-store": (".store", ["--screen", "games"]),
+    "apps-store-list": (".store", ["--screen", "games", "--view", "list"]),
+    "apps-store-grid": (".store", ["--screen", "games", "--view", "grid"]),
+}.items():
+    EXTRA.setdefault(_name, ("apps", "APPS", _flags))
+    APPS_FOCUS[_name] = _app
+# One app, and one update in the store: the counts' one forms
+EXTRA.setdefault("apps-home-one", ("apps1", "APPS", []))
+APPS_FOCUS["apps-home-one"] = "dice-tray"
+EXTRA.setdefault("apps-store-one", ("apps1", "APPS", ["--screen", "games"]))
+APPS_FOCUS["apps-store-one"] = ".store"
+# The store (DESIGN.md 11.103 to 11.105; src/store_screen.c, src/store_page.c)
+# on a card with its kept list, its pictures and apps in every state: the
+# front on each tab and with no list, an app's page before, during and after
+# an install and in each state it says in full, the questions, and Stopped
+# App's question over the shelf. tools/store-ui-check.py has the card and
+# what the status file says for each (STORE_STATUS).
+STORE_STATUS = {}
+for _name, (_st, _flags) in STORE_CHECK.SHOTS.items():
+    EXTRA.setdefault("store-" + _name, ("store", "APPS", ["--screen", "games"] + _flags))
+    APPS_FOCUS["store-" + _name] = ".store"
+    STORE_STATUS["store-" + _name] = _st
+for _name, (_app, _flags) in STORE_CHECK.SHELF_SHOTS.items():
+    EXTRA.setdefault("store-" + _name, ("store", "APPS", ["--screen", "games"] + _flags))
+    APPS_FOCUS["store-" + _name] = _app
+for _name, _flags in STORE_CHECK.BARE.items():
+    EXTRA.setdefault("store-" + _name, ("apps0", "APPS", ["--screen", "games"] + _flags))
+    APPS_FOCUS["store-" + _name] = ".store"
+for _name, _flags in {
+    "storage-apps-row": ["main", "apps"],
+    "storage-apps": ["apps"],
+    "storage-apps-rest": ["apps", "rest"],
+    "storage-apps-remove": ["apps-remove"],
+    "storage-apps-remove-folder": ["apps-remove", "1"],
 }.items():
     EXTRA.setdefault(_name, ("demo", "PS1", ["--storage", *_flags]))
 
@@ -2891,10 +3080,44 @@ for _name, _shot in (("openbor-menu-display", ("openbor", "OPENBOR", ["--screen"
                      ("ports-menu-controls", ("portdocs", "PRT", ["--screen", "games", "--gamemenu", "0", "port",
                                                                   "--gm-tab", "2"]))):
     EXTRA[_name] = _shot
+# ...and over an app that wants the network and has none (GM_WIFI): Turn On
+# Wi-Fi, and Wi-Fi where it is on with no network joined
+EXTRA["app-menu-wifi"] = ("openbor", "OPENBOR", ["--screen", "games", "--gamemenu", "1", "port",
+                                                 "--port-net", "off"])
+EXTRA["app-menu-wifi-down"] = ("openbor", "OPENBOR", ["--screen", "games", "--gamemenu", "1", "port",
+                                                      "--port-net", "down"])
 for _name in ("openbor-menu-display", "openbor-colors-page", "ports-menu-display"):
     SHOT_SETTINGS[_name] = dict(SHOT_SETTINGS["screen-colors-custom"])
 for _name in ("ports-menu-display", "ports-menu-controls"):
     PORT_FOCUS[_name] = "Star Farm.sh"
+
+# A port's details page with its Graphics row (src/portgfx.h): Star Farm as
+# an FNA game (a libFNA3D.so.0 in its libs folder, put on the card below) on
+# a system that has ZyperOS's FNA3D ($ZYPEROS_FNA3D, a folder made for the
+# shot); without that folder no other shot of the card has the row
+EXTRA["info-port-graphics"] = ("portdocs", "PRT", ["--screen", "games", "--info"])
+PORT_FOCUS["info-port-graphics"] = "Star Farm.sh"
+FNA3D_SHOTS = {"info-port-graphics"}
+
+
+def fna3d_elf(names=("FNA3D_CreateDevice", "FNA3D_SwapBuffers")):
+    """A stand-in for a libFNA3D.so.0: the smallest 64-bit little-endian ELF
+    with a dynamic symbol table that has these functions, which is what the
+    launcher reads of the port's library and of the system's
+    (src/portgfx.h, portgfx_fits)"""
+    import struct
+    strtab = b"\0" + b"".join(n.encode() + b"\0" for n in names)
+    syms, at = b"\0" * 24, 1
+    for n in names:
+        syms += struct.pack("<IBBHQQ", at, 0x12, 0, 1, 0, 0)
+        at += len(n) + 1
+    stroff, symoff = 64, 64 + len(strtab)
+    shoff = symoff + len(syms)
+    head = b"\x7fELF\x02\x01\x01" + b"\0" * 9 + b"\0" * 24 + struct.pack("<Q", shoff) + b"\0" * 10 + struct.pack("<HH", 64, 3) + b"\0" * 2
+
+    def section(kind, off, size, link, ent):
+        return struct.pack("<IIQQQQIIQQ", 0, kind, 0, 0, off, size, link, 0, 0, ent)
+    return head + strtab + syms + b"\0" * 64 + section(11, symoff, len(syms), 2, 24) + section(3, stroff, len(strtab), 0, 0)
 
 
 # The demonstration card with one game in each system that has none (a name
@@ -2938,7 +3161,28 @@ KNOWN_SLIDES = {"datetime.wifi_sets"}
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
-         "es", "systems", "pico8", "gbcores"]
+         "es", "systems", "pico8", "gbcores", "apps", "apps1", "store", "apps0", "starter"]
+
+
+def starter_card(card):
+    """A new card after its first start (plastron's zyperos.init): the free
+    games of res/starter/games.txt, each a file of zeros at its size, with
+    their covers, and the list the launcher knows them by"""
+    R.card_dirs(card)
+    listed = ROOT / "res/starter/games.txt"
+    for line in listed.read_text().splitlines():
+        f = line.split("|")
+        if f[0] != "game":
+            continue
+        rom = card / "Roms" / f[1] / f[2]
+        rom.parent.mkdir(parents=True, exist_ok=True)
+        with open(rom, "wb") as out:
+            out.truncate(int(f[3]))
+        cover = ROOT / "res/starter/covers" / (rom.stem + ".png")
+        if cover.is_file():
+            (rom.parent / ".media").mkdir(exist_ok=True)
+            shutil.copyfile(cover, rom.parent / ".media" / cover.name)
+    shutil.copyfile(listed, card / "shared/starter.txt")
 
 
 def make_cards(top):
@@ -2952,6 +3196,8 @@ def make_cards(top):
     R.es_card(cards["es"])
     R.ports_card(cards["ports"])
     R.portdocs_card(cards["portdocs"])
+    (cards["portdocs"] / "Roms/Ports/starfarm/libs").mkdir(parents=True, exist_ok=True)
+    (cards["portdocs"] / "Roms/Ports/starfarm/libs/libFNA3D.so.0").write_bytes(fna3d_elf())
     R.portdocs_card(cards["pmcard"])
     (cards["pmcard"] / "Roms/Ports/PortMaster").mkdir()
     (cards["pmcard"] / "Roms/Ports/PortMaster/pugwash").touch()
@@ -2969,6 +3215,29 @@ def make_cards(top):
     for _c in ("mgba", "gambatte"):
         (cards["gbcores"] / f"ZyperOS/cores/{_c}_libretro.so").write_bytes(b"")
     R.card_dirs(cards["empty"])
+    # The demonstration card with apps on it, each state the shelf's line
+    # has (tools/apps-shelf-check.py makes them: a manifest and a pixel icon
+    # beside an empty pack)
+    R.demo_card(cards["apps"], None, {"artwork": {}})
+    for _a in ("block-drop", "dice-tray", "moss-quest", "page-turner", "old-game"):
+        APPS_CHECK.app(cards["apps"], _a)
+    APPS_CHECK.app(cards["apps"], "lap-timer", from_card=True)
+    (APPS_CHECK.app(cards["apps"], APPS_CHECK.BROKEN, words=False) / "zyper.manifest").write_text(
+        "zyper-pack 1\nid bent-pack\nname\n")
+    (cards["apps"] / "Apps/.store").mkdir()
+    (cards["apps"] / "Apps/.store/state.txt").write_text(APPS_CHECK.STATES + "dice-tray update 1.1.0\n")
+    # ...and with one app, an update waiting for it: a count's one form
+    R.demo_card(cards["apps1"], None, {"artwork": {}})
+    APPS_CHECK.app(cards["apps1"], "dice-tray")
+    (cards["apps1"] / "Apps/.store").mkdir()
+    (cards["apps1"] / "Apps/.store/state.txt").write_text("dice-tray update 1.1.0\n")
+    # The store's card: its kept list, its pictures, apps in every state;
+    # and a card with the list and no app
+    R.demo_card(cards["store"], None, {"artwork": {}})
+    STORE_CHECK.shot_files(cards["store"])
+    R.demo_card(cards["apps0"], None, {"artwork": {}})
+    STORE_CHECK.bare_files(cards["apps0"])
+    starter_card(cards["starter"])
 
 
 def clone(src, dst):
@@ -3019,14 +3288,15 @@ def clone_cards(template, tmp):
 
 
 # What the launcher writes on a card while it is shot: its settings database
-# and boot.env (userdata/) and the library it scans (shared/.zyperos/), and
-# nothing else (2026-11-18, every shot of a language against a copy of the
-# cards). Each shot starts from the cards' own: a shot's frame was the
+# and boot.env (userdata/), the library it scans (shared/.zyperos/) and the
+# pictures Album deletes (.album/: one that album-deleted left put a picture
+# in album-deleted-empty, whose words no run of both drew), and nothing else
+# (2026-11-18, every shot of a language against a copy of the cards). Each shot starts from the cards' own: a shot's frame was the
 # shots' before it too (a per-game remap one left put a row on Game Info and
 # swapped the PlayStation's keys on Controls), so the same screen drew
 # otherwise in a run of some shots than in a run of all, and the pixel gate
 # compared the two.
-STATE = ("userdata", "shared/.zyperos")
+STATE = ("userdata", "shared/.zyperos", ".album")
 
 
 def reset_state(template, card):
@@ -3190,7 +3460,7 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             going.at(len(taken))
             card = cards[card_name]
             reset_state(template if template is not None else Path(tmp) / "template", card)
-            focus = PORT_FOCUS.get(name) or CTL_FOCUS.get(name) or R.SHOT_FOCUS.get(name) or \
+            focus = APPS_FOCUS.get(name) or PORT_FOCUS.get(name) or CTL_FOCUS.get(name) or R.SHOT_FOCUS.get(name) or \
                 {"PS1": R.FOCUS + ".chd", "SCUMMVM": R.SCUMMVM_FOCUS, "OPENBOR": R.OPENBOR[0],
                  "PRT": "PortMaster.sh", "PICO8": "Splore.splore"}.get(tag, "")
             (card / "ZyperOS/.last").write_text(tag + "\n" + focus + "\n")
@@ -3249,6 +3519,17 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 system = Path(tmp) / "system-cardslot"
                 system.write_text("has cardslot\n")
                 env["ZYPEROS_SYSTEM_FILE"] = str(system)
+            if name.startswith(APPS_SHOTS):
+                system = Path(tmp) / "system-apps"
+                system.write_text("has apps store\n" if name.startswith(APPS_STORE_SHOTS) else "has apps\n")
+                env["ZYPEROS_SYSTEM_FILE"] = str(system)
+            if name.startswith("store-"):
+                # What zystore's status file says for this shot, or none
+                _status = card / "Apps/.store/status"
+                if STORE_STATUS.get(name):
+                    _status.write_text(STORE_STATUS[name])
+                elif _status.exists():
+                    _status.unlink()
             if name in PWRON_REGS:
                 env["ZYPEROS_PWRON_REG"] = PWRON_REGS[name]
             if name in BATTERY_DIRS:
@@ -3257,6 +3538,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 for _f, _text in BATTERY_DIRS[name].items():
                     (bat / _f).write_text(_text)
                 env["ZYPEROS_BATTERY_DIR"] = str(bat)
+            if name in FNA3D_SHOTS:
+                fna = Path(tmp) / ("fna3d-" + name)
+                fna.mkdir(exist_ok=True)
+                (fna / "libFNA3D.so.0").write_bytes(fna3d_elf())
+                env["ZYPEROS_FNA3D"] = str(fna)
             if name in LIGHT_TREES:
                 tree = Path(tmp) / ("tree-" + name)
                 for _f, _text in LIGHT_TREES[name].items():

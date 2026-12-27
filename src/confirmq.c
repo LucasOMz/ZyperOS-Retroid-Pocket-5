@@ -58,6 +58,8 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_GAME_DELETE_SYNC] = { "game-delete-sync", S_GAMEMENU_DELETE, S_SYNC_DELETE_ASK, NONE, CANCEL, DEL, CQ_LOSES },
 	[CQ_SYNC_STOP] = { "sync-stop", S_SYNC_STOP_HEADING, S_SYNC_STOP_ASK, NONE, CANCEL, S_SYNC_STOP_YES, 0 },
 	[CQ_PORT_DELETE] = { "port-delete", S_GAMEMENU_DELETE, S_GAMEMENU_DELETE_ASK_PORT, NONE, CANCEL, DEL, CQ_LOSES },
+	[CQ_PORT_DELETE_STATES] = { "port-delete-states", S_GAMEMENU_DELETE, S_GAMEMENU_DELETE_ASK_PORT_STATES, NONE,
+	                            CANCEL, DEL, CQ_LOSES },
 	[CQ_ROLLBACK] = { "update-rollback", S_UPDATEPAGE_ROLLBACK, S_UPDATEPAGE_ROLLBACK_ASK, NONE,
 	                  CANCEL, S_UPDATEPAGE_ROLLBACK, 0 },
 	[CQ_COLLECT_DELETE] = { "collection-delete", S_COLLECT_DELETE, S_COLLECT_DELETE_ASK, NONE,
@@ -174,6 +176,12 @@ static const cq_def CQ[CQ_COUNT] = {
 	/* Flash Drive takes the card, and ZyperOS with it, so Developer Mode's
 	 * SSH on the cable stops until the computer ejects it (DESIGN.md 11.18;
 	 * my pick in the USB SSH lab, 2026-12-19: a question first) */
+	/* The question is the reason, port_saves_why's sentence; this one is the
+	 * commonest */
+	[CQ_PORT_QUIT_UNSAVED] = { "port-quit-unsaved", S_PORTSAVE_QUIT_UNSAVED, S_PORTSAVE_FAILED, NONE,
+	                           S_PORTSAVE_KEEP_PLAYING, S_GAMEMENU_QUIT, CQ_LOSES },
+	[CQ_PORT_OFF_UNSAVED] = { "port-off-unsaved", S_PORTSAVE_OFF_UNSAVED, S_PORTSAVE_FAILED, NONE,
+	                          S_PORTSAVE_KEEP_PLAYING, S_PORTSAVE_TURN_OFF, CQ_LOSES },
 	[CQ_DRIVE_SSH] = { "drive-ssh", S_DEVMODE_DRIVE_HEADING, S_DEVMODE_DRIVE_ASK, NONE,
 	                   CANCEL, S_XFER_TILE_USB_DRIVE, 0 },
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,

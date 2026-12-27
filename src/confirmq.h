@@ -45,6 +45,7 @@ typedef enum {
 	CQ_STORE_ORPHAN_PORT,    /* a port folder whose script is not on the card */
 	CQ_GAME_DELETE,          /* Delete Game */
 	CQ_PORT_DELETE,          /* Delete Game on a PortMaster port */
+	CQ_PORT_DELETE_STATES,   /* and on one with save states */
 	CQ_ROLLBACK,             /* System Update's Roll Back */
 	CQ_COLLECT_DELETE,       /* Delete Collection */
 	CQ_PLAYLIST_DELETE,      /* MP4's Delete Playlist */
@@ -93,6 +94,8 @@ typedef enum {
 	CQ_COREOPTS_RESET_SHELF, /* a system's menu's Reset Core Settings, no game running */
 	CQ_COREOPTS_START,       /* a start that ended before its first frame, with picks */
 	CQ_DRIVE_SSH,            /* Computer Connected's Flash Drive while Developer Mode's SSH runs on the cable */
+	CQ_PORT_QUIT_UNSAVED,    /* Quit over a port that cannot be saved now (src/port_saves.h) */
+	CQ_PORT_OFF_UNSAVED,     /* ...POWER */
 	/* A port that closed as it started, and why (src/portclosed.h): the
 	 * first four with Close alone, as no report can change them */
 	CQ_WHY_RETROARCH, CQ_WHY_MEMORY, CQ_WHY_PORTMASTER, CQ_WHY_FILES,

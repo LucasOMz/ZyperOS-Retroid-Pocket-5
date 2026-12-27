@@ -116,6 +116,7 @@ define ZYPEROS_INSTALL_TARGET_CMDS
 	$(if $(filter update,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_UPDATE))
 	$(if $(filter sppad,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_SPPAD))
 	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTROOT))
+	$(if $(filter ports,$(ZYDEV_HELPERS)),$(ZYPEROS_INSTALL_PORTSTATE))
 endef
 
 # This handheld's own place on its USB cable's network (ZyperOS's
@@ -142,6 +143,14 @@ endef
 # through it when the image has it
 define ZYPEROS_INSTALL_PORTROOT
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portroot $(TARGET_DIR)/usr/lib/zyperos/portroot
+endef
+
+# A port's save states (ZyperOS's tools/portstate.c): it runs CRIU, which is
+# the image's, on the port's whole tree, so it is part of the system beside
+# portroot. The card's launch.sh starts a port through it only when the
+# image has it
+define ZYPEROS_INSTALL_PORTSTATE
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/portstate $(TARGET_DIR)/usr/lib/zyperos/portstate
 endef
 
 # Which system this is (/etc/zyperos/system), for System Update, the crash

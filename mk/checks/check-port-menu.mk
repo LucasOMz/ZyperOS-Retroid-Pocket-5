@@ -15,4 +15,6 @@ CHECKS += check-port-menu
 #| (`PORT_MENU_STILL`, a green one in the flag folder), as the menu is: the frame round the pop-up
 #| as it locks and when a press lights it again, the pop-up over it, and with no frame kept the
 #| theme's ground; every wait a wait for an event (tools/deskwalk.py, desk's `state` saying the
-#| backlight)
+#| backlight); and over a port with save states, a stand-in for the helper on its
+#| socket: Save, Load and Undo Load, each reason said and the menu kept, a save's slot and picture,
+#| no load before the undo state is kept, and Quit saving Auto for the next start

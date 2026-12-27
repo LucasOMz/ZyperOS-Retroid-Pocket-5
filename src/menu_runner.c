@@ -705,6 +705,21 @@ bool result_message(app *a, const char *heading, const char *text)
 	return timed_message(a, heading, rows, n, w, MENU_ZYPEROS);
 }
 
+bool result_message_over(app *a, const char *heading, const char *text, const menu_style *over, void *ctx)
+{
+	const menu_style *previous = g_message_over;
+	void *previous_ctx = g_message_ctx;
+	bool on;
+
+	g_message_over = over;
+	g_message_ctx = ctx;
+	g_message_stopped = false;
+	on = result_message(a, heading, text);
+	g_message_over = previous;
+	g_message_ctx = previous_ctx;
+	return on;
+}
+
 /* One frame of it once it has arrived, over the shelf, for a shot: what
  * timed_message draws, as menu_message does for one row */
 void result_preview(app *a, const char *heading, const char *text)
