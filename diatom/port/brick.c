@@ -2870,15 +2870,14 @@ publish:
  * flight, before the CPU writes a page; and the pages cleared, as the CPU path
  * draws only inside the picture and keeps track of what it painted around it,
  * which a page the GPU drew wholly would leave wrong. */
-void diatom_port_present(const void *src, int w, int h, size_t pitch,
-                         diatom_pixfmt fmt, diatom_rect dst,
-                         diatom_filter filter)
+static const void *present_either(const void *src, void **pixels, size_t *cap, int w, int h, size_t pitch,
+                                  diatom_pixfmt fmt, diatom_rect dst, diatom_filter filter)
 {
 	bool gpu = gl_wanted(filter, dst);
 
 	if (!src || w <= 0 || h <= 0) {
 		if (!gpu) cpu_present(src, w, h, pitch, fmt, dst, filter);
-		return;
+		return NULL;
 	}
 	/* The display's gamma table at the take (nothing presented since the
 	 * last stop), and a night's start or end after it, whichever path draws */
@@ -2898,12 +2897,29 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 		g_gl_last = gpu;
 		g_gpu_seq_seen = g_gpu_seq;
 	}
+	if (gpu && pixels) return gl_present_swap(pixels, cap, w, h, pitch, fmt, dst, filter);
 	if (gpu) {
 		gl_present(src, w, h, pitch, fmt, dst, filter);   /* its sign as its frame goes up: show_frame */
 	} else {
 		cpu_present(src, w, h, pitch, fmt, dst, filter);
 		rec_beside(g_hudc_rect.w > 0 && g_hudc_style.corner == HUD_TOP_RIGHT ? g_hudc_rect.y + g_hudc_rect.h : 0);
 	}
+	return NULL;
+}
+
+void diatom_port_present(const void *src, int w, int h, size_t pitch,
+                         diatom_pixfmt fmt, diatom_rect dst,
+                         diatom_filter filter)
+{
+	present_either(src, NULL, NULL, w, h, pitch, fmt, dst, filter);
+}
+
+/* The GPU path takes the buffer; the CPU's paints from it where it is and
+ * keeps none, so there it stays the host's */
+const void *diatom_port_present_swap(void **pixels, size_t *cap, int w, int h, size_t pitch,
+                                     diatom_pixfmt fmt, diatom_rect dst, diatom_filter filter)
+{
+	return present_either(*pixels, pixels, cap, w, h, pitch, fmt, dst, filter);
 }
 
 /* What the panel shows (diatom_port.h): the page fb0 is panned to now, the

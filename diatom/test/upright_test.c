@@ -766,7 +766,42 @@ int main(int argc, char **argv)
 	snprintf(path, sizeof path, "%s/upright-" PORT_NAME "-capture.bmp", dir);
 	capture("a capture of a frame", path, PW, PH, pic);
 
-	/* Each other filter: the bright quarter where it belongs */
+	/* The same through present_swap, more frames than there are slots, each
+	 * a picture other than the last: the buffer given back is written over
+	 * at once, as the host writes its next frame into it, and neither what is
+	 * drawn nor what a capture draws again may change with it */
+	{
+		size_t cap = PW * PH * 4;
+		void *mine = malloc(cap);
+
+		for (i = 0; i < 8 && mine; i++) {
+			uint32_t (*f)(int, int, int, int) = i % 2 ? pic_black : pic;
+			const void *took;
+			int before = g_shown;
+
+			fill(f, PW, PH);
+			memcpy(mine, g_frame, PW * PH * 4);
+			took = PORT_FN(present_swap)(&mine, &cap, PW, PH, PW * 4, DIATOM_PIX_XRGB8888,
+			                             whole(), DIATOM_FILTER_NEAREST);
+			ck(took != NULL && took != mine, "a frame handed over was not taken");
+			if (cap < PW * PH * 4) {
+				free(mine);
+				cap = PW * PH * 4;
+				mine = malloc(cap);
+			}
+			if (mine) memset(mine, 0xA5, cap);
+			drain();
+			ck(g_shown == before + 1, "a frame handed over was not drawn");
+			ck(took && !memcmp(took, g_frame, PW * PH * 4), "a frame handed over changed in the port's hands");
+			nearest_is("a frame handed over", whole(), PW, PH, f);
+			capture("a capture of a frame handed over", path, PW, PH, f);
+		}
+		free(mine);
+	}
+
+	/* Each other filter: the bright quarter where it belongs. The picture
+	 * again: the last frame handed over was a black one */
+	fill(pic, PW, PH);
 	for (i = 0; i < sizeof filters / sizeof filters[0]; i++) {
 		char what[64];
 

@@ -144,6 +144,23 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
                          diatom_pixfmt fmt, diatom_rect dst,
                          diatom_filter filter);
 
+/* The same present, with the pixels handed over in place of copied: `*pixels`
+ * (malloc'd by the host, `*cap` bytes) becomes the port's, and the host gets
+ * one of the port's old buffers for it, or NULL with a cap of 0, to grow and
+ * write the next frame into. What the new one holds is an old frame, never
+ * to be shown.
+ *
+ * Returns the buffer it took, which the host may read, never write, until
+ * its next present of any kind or present_stop: the port reads it too. NULL
+ * when it took none: the frame was copied, or dropped, as present does, and
+ * `*pixels` is still the host's, untouched (the Brick, painting a frame on its
+ * CPU).
+ *
+ * A DS frame is 393 KB, and this copy is on the thread the game runs on. */
+const void *diatom_port_present_swap(void **pixels, size_t *cap, int w, int h, size_t pitch,
+                                     diatom_pixfmt fmt, diatom_rect dst,
+                                     diatom_filter filter);
+
 /* Parts of the frame drawn to places of their own: a Nintendo DS frame holds
  * two screens, top over bottom, and a layout puts each somewhere else on the
  * panel (src/screens.h). With planes set, present draws each plane's `src`
