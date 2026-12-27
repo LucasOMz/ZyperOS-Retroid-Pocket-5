@@ -7,6 +7,7 @@
 #include "ds/layout.h"
 #include "homesys_screen.h"
 #include "i18n.h"
+#include "immich_screen.h"
 #include "linebreak.h"
 #include "menu.h"
 #include "menukeys.h"
@@ -14,9 +15,11 @@
 #include "mesh_screen.h"
 #include "meshart.h"
 #include "panel.h"
+#include "pixelart.h"
 #include "platform.h"
 #include "recpill.h"
 #include "siteicons.h"
+#include "spritetex.h"
 #include "sys_menu.h"
 #include "sysmenu_screen.h"
 #include "sysrec_screen.h"
@@ -241,6 +244,17 @@ static void player2_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSN
 
 static void player2_art(app *a, const SDL_Rect *r) { meshart_draw(a->r, MA_PHONE, r, 8, 255); }
 
+/* immich: the player's own photo server, with the picture its own page has */
+static void immich_say(char *out, size_t n) { snprintf(out, n, T(S_WHATSNEW_IMMICH_LINE), T(S_SYSMENU_TAB_CONNECTIONS)); }
+
+static void immich_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	if (!t) t = sprite_texture(a->r, PIXEL_THINGS_IMMICH_SEND, PIXEL_THINGS_IMMICH_SEND_W, PIXEL_THINGS_IMMICH_SEND_H);
+	sprite_draw_in(a->r, t, PIXEL_THINGS_IMMICH_SEND_W, PIXEL_THINGS_IMMICH_SEND_H, 5, r);
+}
+
 /* help: MENU's Help tab, at its first row */
 static void help_say(char *out, size_t n) { snprintf(out, n, T(S_WHATSNEW_HELP_LINE), T(S_REPORT_ROW)); }
 
@@ -278,6 +292,8 @@ static const news NEWS[] = {
 	{ "network", S_MESH_ROW, NULL, network_say, network_art, mesh_row_here, mesh_row_open, 0 },
 	/* player2 */
 	{ "player2", S_PLAYER2_ROW, NULL, player2_say, player2_art, plat_player2, NULL, 0 },
+	/* immich */
+	{ "immich", 0, "Immich", immich_say, immich_art, NULL, immich_row_open, 0 },
 	/* help */
 	{ "help", S_SYSMENU_TAB_HELP, NULL, help_say, help_art, NULL, help_go, 0 },
 	/* power */

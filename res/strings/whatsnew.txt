@@ -93,6 +93,19 @@ it = I tuoi screenshot per giorno e per gioco, nella Home.
 vi = Ảnh chụp của bạn theo ngày và theo trò chơi, ở màn hình chính.
 ko = 스크린샷을 날짜별, 게임별로 홈 화면에서 볼 수 있어요.
 
+[whatsnew.immich_line]
+note = Under Immich, a photo server a player runs at home (a name, never translated): screenshots and recordings are copied to it by themselves. %s is MENU's tab, Connections. At most three lines, beside its picture.
+en = Your screenshots and recordings go to your own Immich server. In MENU > %s.
+zh-Hans = 你的截图和录像会传到你自己的 Immich 服务器。位于 MENU > %s。
+es = Tus capturas y grabaciones van a tu propio servidor Immich. En MENU > %s.
+pt-BR = Suas capturas e gravações vão para o seu próprio servidor Immich. Em MENU > %s.
+fr = Vos captures et vidéos vont sur votre serveur Immich. Dans MENU > %s.
+de = Bilder und Videos gehen auf deinen Immich-Server. In MENU > %s.
+ja = スクショと録画が自分の Immich サーバーに送られます。MENU > %s にあります。
+it = Screenshot e registrazioni vanno sul tuo server Immich. In MENU > %s.
+vi = Ảnh chụp và bản ghi được gửi đến máy chủ Immich của riêng bạn. Trong MENU > %s.
+ko = 스크린샷과 녹화 영상이 내 Immich 서버로 보내져요. MENU > %s에 있어요.
+
 [whatsnew.allgames_line]
 note = Under All Games (home.all_games), a shelf that is off until the player turns it on: the first %s is MENU's tab, Display (sysmenu.tab_display), the second its row, Home Systems. At most three lines of 600 units, beside its picture.
 en = Every game on one shelf. Turn it on in MENU > %s > %s.

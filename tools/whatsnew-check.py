@@ -111,6 +111,7 @@ ROWS = {
     "psp": ("psp_has", ["PSP on Vulkan"], coreopt("coreopt.PSP.ppsspp_backend", "vulkan")),
     "network": ("mesh_row_here", ["Private Network with Meshnet", "Private Network with Tailscale"], None),
     "player2": ("plat_player2", ["NES Player 2"], field("player2", "true")),
+    "immich": (None, ["Album backup to Immich"], None),
     "help": (None, None, None),
     "power": ("power_has", ["How long POWER is held to turn it on"], field("pwron", "PWRON_")),
 }
@@ -143,6 +144,7 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "immich": [("Immich server", "src/immich*.c", r"\bimmich_row_open\(")],
     "player2": [("on a phone", "src/p2.c", r'\{ "fceumm",'),
                 ("SNES", "src/p2.c", r'\{ "snes9x2010",')],
     "saver": [("clock", "src/panel.h", r"\bSAVER_SHOWS_CLOCK\b"),

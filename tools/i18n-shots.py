@@ -361,6 +361,7 @@ EXTRA = {
     "whatsnew-saver": ("demo", "PS1", ["--whatsnew", "saver"]),
     "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
     "whatsnew-player2": ("demo", "PS1", ["--whatsnew", "player2"]),
+    "whatsnew-immich": ("demo", "PS1", ["--whatsnew", "immich"]),
     "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
     "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
     # MENU > Help > Test This Build, as a release candidate: Help's tab
