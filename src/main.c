@@ -10113,6 +10113,10 @@ int main(int argc, char *argv[])
 			/* The phone's states with the cursor on the phone; the kinds
 			 * below move it to Off or Same Buttons */
 			v->phone = true;
+			/* Controller among the choices where this handheld's port takes
+			 * one: its profile's, as a computer's own port says nothing
+			 * without desk mode's cable (plat_usb_port) */
+			v->usb_can = plat_profile()->usb_port.pads;
 			v->cur = P2_CHOICE_PHONE;
 			v->other = P2_NO_LINK;          /* no Y: only the network's kinds have one */
 			v->players = 2;
@@ -10147,11 +10151,20 @@ int main(int argc, char *argv[])
 			else if (!strcmp(kind, "same-off"))  { v->st = P2_OFF; v->same = true; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "same-phone")) { v->st = P2_OFF; v->same = true; }
 			else if (!strcmp(kind, "taken"))     v->cur = P2_CHOICE_SAME;
+			/* The USB pad, on a handheld that reads one: under the cursor
+			 * before A, once on, with none plugged in, on and pulled out,
+			 * with a friend's phone on, and Off's page with a pad in */
+			else if (!strcmp(kind, "pick-usb"))  { v->st = P2_OFF; v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb"))       { v->st = P2_OFF; v->usb = v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "no-usb"))    { v->st = P2_OFF; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb-out"))   { v->st = P2_OFF; v->usb = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "usb-phone")) { v->usb_in = true; v->cur = P2_CHOICE_USB; }
+			else if (!strcmp(kind, "off-usb"))   { v->st = P2_OFF; v->usb_in = true; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "off-stops")) v->cur = P2_CHOICE_OFF;
-			else if (!strcmp(kind, "nophone"))   { v->st = P2_OFF; v->phone = false; v->cur = P2_CHOICE_OFF; }
+			else if (!strcmp(kind, "nophone"))   { v->st = P2_OFF; v->phone = v->usb_can = false; v->cur = P2_CHOICE_OFF; }
 			else if (!strcmp(kind, "nophone-same")) {
 				v->st = P2_OFF;
-				v->phone = false;
+				v->phone = v->usb_can = false;
 				v->same = true;
 				v->cur = P2_CHOICE_SAME;
 			}

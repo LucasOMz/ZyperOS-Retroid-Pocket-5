@@ -2639,13 +2639,19 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # Off and Same Buttons under the cursor, before A and once
 # on, each with a friend's phone on (Off stops it, Same Buttons cannot be
 # taken), Same Buttons on with the cursor on the phone, and a game with no
-# phone (two choices). The in-game menu on its row: connected (Phone ·
+# phone and no controller on its USB port (two choices). In every other
+# state the top has Controller as its third choice where the handheld's port
+# takes one (not the Smart Pro, the Smart Pro S or the RG35XX SP, whose
+# pictures have three): under the cursor with one plugged in and with none,
+# once on, on with it pulled out, with a friend's phone on (it cannot be
+# taken), and Off with one plugged in. The in-game menu on its row: connected (Phone ·
 # Connected), Same Buttons, the cable (Cable · Waiting and Connected),
 # and an SNES game's row, which has Same Buttons alone
 for _kind in ("hotspot", "connected", "cable", "off", "off-cable", "none", "failed", "starting",
               "closing", "closing-cable", "network", "network-off", "joining", "network-own",
               "network-long", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
-              "off-stops", "nophone", "nophone-same"):
+              "off-stops", "nophone", "nophone-same",
+              "pick-usb", "usb", "no-usb", "usb-out", "usb-phone", "off-usb"):
     EXTRA.setdefault("player2-" + _kind, ("demo", "NES", ["--screen", "games", "--player2", _kind]))
 EXTRA.setdefault("gamemenu-player2", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
                                                        "--player2", "connected"]))
@@ -2655,6 +2661,8 @@ EXTRA.setdefault("gamemenu-player2-cable", ("demo", "NES", ["--screen", "games",
                                                              "--player2", "cable"]))
 EXTRA.setdefault("gamemenu-player2-cable-connected", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
                                                                        "--player2", "cable-connected"]))
+EXTRA.setdefault("gamemenu-player2-usb", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
+                                                           "--player2", "usb"]))
 EXTRA.setdefault("gamemenu-player2-snes", ("demo", "SFC", ["--screen", "games", "--gamemenu", "4"]))
 # The Game Boy's Link Cable (src/link.h, DESIGN.md 11.72): its page over a
 # paused Game Boy game in every state (--link), Host and Join, the host's

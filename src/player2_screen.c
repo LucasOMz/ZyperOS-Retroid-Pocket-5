@@ -110,7 +110,10 @@ void player2_row_step(void)
 		uisound_play(DS_SOUND_DENY);
 		return;
 	}
-	uisound_play(p2_same_set(!p2_same_on()) ? DS_SOUND_MOVE : DS_SOUND_DENY);
+	/* Off, Same Buttons, and the USB pad while one is plugged in */
+	uisound_play((p2_usb_on() ? p2_usb_set(false) :
+	              !p2_same_on() ? p2_same_set(true) :
+	              plat_usb_pad() > 0 ? p2_usb_set(true) : p2_same_set(false)) ? DS_SOUND_MOVE : DS_SOUND_DENY);
 }
 
 /* The page's rows, from the view: the code's text (none while it is not
@@ -291,6 +294,11 @@ static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool start
 	v->other = p2_other(can);
 	v->phone = p2_offered(q->core, plat_player2());
 	v->same = p2_same_on();
+	/* The USB pad: on a handheld that reads one, for a game whose console
+	 * had a second controller (Same Buttons' list) */
+	v->usb_can = plat_usb_pad() >= 0 && p2_same_offered(q->tag);
+	v->usb = p2_usb_on();
+	v->usb_in = plat_usb_pad() > 0;
 	v->cur = cur;
 	if (!strncmp(u, "http://", 7)) u += 7;
 	snprintf(url, sizeof url, "%s", u);
@@ -305,7 +313,8 @@ void p2_show(app *a, const p2_view *v)
 	p2_bufs b;
 	int n = p2_rows(v, rows, &b, plat_usb_port()->cable_hint);
 
-	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, v->cur, 0, a->tint, NULL, false, 0, NULL);
+	panel_show(a, PANEL_P2, T(S_PLAYER2_ROW), rows, n, p2_view_index(v, (p2_choice)v->cur), 0, a->tint,
+	           NULL, false, 0, NULL);
 }
 
 /* Whether a computer can play over the cable now. Where the port tells a
@@ -373,9 +382,14 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 {
 	const system_cfg *q = &a->sys.systems[shelf_owner(a, a->sys_cursor,
 	                                      a->view[a->sys_cursor].cursor)];
-	const int nchoice = p2_offered(q->core, plat_player2()) ? P2PANEL_CHOICES : 2;
+	/* The choices this game has here, in the order of the page's top */
+	const p2_view has = { .phone = p2_offered(q->core, plat_player2()),
+	                      .usb_can = plat_usb_pad() >= 0 && p2_same_offered(q->tag) };
+	p2_choice list[P2PANEL_CHOICES];
+	const int nchoice = p2_view_choices(&has, list);
 	/* The cursor starts on the one in force */
-	int cur = (int)p2_choice_now() < nchoice ? (int)p2_choice_now() : 0;
+	int at = p2_view_index(&has, p2_choice_now());
+	int cur = (int)list[at];
 	p2_link can = P2_NO_LINK;
 	unsigned looked = 0;
 	int lv, done = 0;
@@ -411,7 +425,7 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 		}
 		/* Which link a start would take, looked at five times a second, so
 		 * an adapter or a computer plugged in with the page open shows */
-		if (nchoice == P2PANEL_CHOICES && (!looked || now - looked >= 200u || g_p2_asking)) {
+		if (has.phone && (!looked || now - looked >= 200u || g_p2_asking)) {
 			looked = now ? now : 1;
 			can = p2_look();
 		}
@@ -431,19 +445,20 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 			int d = in_repeat(&a->in, IN_RIGHT) ? 1 : in_repeat(&a->in, IN_LEFT) ? -1 : 0;
 
 			if (d) {
-				int to = cur + d;
+				int to = at + d;
 
 				if (to < 0 || to >= nchoice) {
 					if (a->in.pressed[d > 0 ? IN_RIGHT : IN_LEFT]) {
-						cur = (to + nchoice) % nchoice;
+						at = (to + nchoice) % nchoice;
 						uisound_play(DS_SOUND_MOVE);
 					} else {
 						uisound_play(DS_SOUND_EDGE);
 					}
 				} else {
-					cur = to;
+					at = to;
 					uisound_play(DS_SOUND_MOVE);
 				}
+				cur = (int)list[at];
 			}
 		}
 		/* A takes the choice under the cursor */
@@ -469,12 +484,20 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 				if (on) uisound_play(DS_SOUND_DENY);
 				else if (!p2_same_on())
 					uisound_play(p2_same_set(true) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+			} else if (cur == P2_CHOICE_USB) {
+				/* The USB pad, refused the same way, and with none
+				 * plugged in */
+				if (on || (!p2_usb_on() && plat_usb_pad() <= 0)) uisound_play(DS_SOUND_DENY);
+				else if (!p2_usb_on())
+					uisound_play(p2_usb_set(true) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 			} else if (on) {
 				/* Off: the phone's Player 2 stopped */
 				uisound_play(DS_SOUND_BACK);
 				p2_page_stop(a, bg, q, can, cur);
 			} else if (p2_same_on()) {
 				uisound_play(p2_same_set(false) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+			} else if (p2_usb_on()) {
+				uisound_play(p2_usb_set(false) ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 			}
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);
@@ -704,6 +727,7 @@ static p2_ops g_p2_ops = {
 	p2op_now, p2op_sleep, p2op_guests, p2op_unshare, p2op_notice, p2op_lang,
 	p2op_net_addr, p2op_net_mdns_start, p2op_pin, p2op_pin_wrong, p2op_pin_wrong_clear,
 	p2op_net_turning,
+	plat_usb_pad,
 	NULL, NULL, NULL,
 };
 

@@ -8203,14 +8203,16 @@ once, still On while the switch is.
 ### 11.43 Player 2
 Who plays the game's second player, in one place: nobody (**Off**), the
 handheld's own buttons (**Same Buttons**, for a game played in turns, the
-players passing the handheld), or a friend in a browser, with nothing to
+players passing the handheld), a friend on a controller plugged into the
+handheld's USB port (**Controller**), or a friend in a browser, with nothing to
 install: a phone or a computer on the Wi-Fi network the handheld has
 joined, a phone on the handheld's own Wi-Fi (its radio makes it, as
 11.16's), or a computer on the USB cable. One name for it everywhere,
 **Player 2**: the row, the notices and the friend's page (never
 Multiplayer). *(The phone's Player 2 was approved on 2026-11-12; Same
 Buttons and the one page are my picks in the Take Turns and Player 2 Row
-labs, 2026-12-10.)*
+labs, 2026-12-10; Controller, its picture and its name are my yes of
+2026-12-24.)*
 
 **Where it is offered.** The friend's phone on the Pixel 2 and, from 1.1.1,
 the Brick, the Smart Pro and the R36S (`plat_player2`: the hotspot and the
@@ -8233,11 +8235,18 @@ own), and none with one controller: the Game Boy, Game Boy Color and Game
 Boy Advance play two players over the Link Cable. A core may say nothing
 of its ports before a game loads, so the list is data, not a count read
 from the core; tools/p2-check.c holds every system of config/systems.cfg
-to one list or the other.
+to one list or the other. **Controller** is on a handheld whose USB port takes a pad (its profile's
+`usb_port.pads`, which `plat_usb_pad` answers -1 without; not the Smart
+Pro, the Smart Pro S or the RG35XX SP), on a game of
+Same Buttons' list: a console with one controller has nothing to choose,
+and there the controller plays player 1 beside the handheld's own buttons,
+as it does everywhere until this choice is taken (src/outpad.h's
+`OUTPAD_PLAYER`, the one place that default is said).
 
 **The row.** The in-game menu has a **Player 2** row on its Game tab, after
 Quick Slot, on a game where either is offered. Its value says who and the
-state *(my pick: who and the state)*: `Off`, `Same Buttons`, `Phone ·
+state *(my pick: who and the state)*: `Off`, `Same Buttons`,
+`Controller`, `Phone ·
 Waiting`, `Phone · Connected`, and `Cable · Waiting` or `Cable ·
 Connected` while the USB cable is the way. The cable's word is the way's,
 not a device's: on the cable the handheld is the USB device, and its port
@@ -8247,14 +8256,17 @@ knows. A phone on a USB-C to USB-C cable is never that host: it takes the
 waiting side and the handheld powers it, and Player 2 does not go over its
 USB tethering (File Transfer does). Left and Right on it turn
 Same Buttons on and off at once, as On-Screen Stats' row turns its line,
-move heard; deny while a friend's phone has player 2 (the phone wins). No
+move heard, going on from Same Buttons to Controller, then Off, while a
+controller is plugged in; deny while a friend's phone has player 2 (the
+phone wins). No
 hotkey.
 
 **The page.** A on the row opens one page over the paused game, a panel as
 the in-game menu's (11.3), always at the phone's code size (944 wide, the
 code's 333-unit square at the left) so it never changes size as the cursor
 moves. Its top is the choice, where a heading would be *(my pick: one page,
-the heading is the choice)*: **Off**, **Same Buttons** and, where the phone
+the heading is the choice)*: **Off**, **Same Buttons**, where the handheld
+reads a controller **Controller**, and, where the phone
 is offered, **Phone** (**Cable** while the USB cable is the way), raised
 slabs a row tall in **menu** type with their words, side by side across
 the panel's inner width so the row ends where the rule, the line and the
@@ -8263,7 +8275,8 @@ and the same more), as far from the panel's top as the body is from its
 sides, the cursor's filled
 with **accent** (gliding there in **quick**), the one in force with the
 option list's tick, and one that cannot be taken now in **text-dim** (Same
-Buttons while the phone is on, the phone with nothing to start it over);
+Buttons and Controller while the phone is on, the phone with nothing to
+start it over, Controller with none plugged in);
 a language whose words are long gets less air in the slabs, then **meta**
 type. A rule in **edge** under them. Left and Right move along the choices
 (round at the ends on a press, the edge heard on a held one), the body
@@ -8274,7 +8287,8 @@ as Quit ends it, which stops Player 2.
 
 The body: a line of two in **meta** **text-dim** under the rule that says
 what the choice is ("Nobody plays player 2.", "One handheld, two players,
-in turns.", "A friend plays player 2 on a phone."), a line of one in the
+in turns.", "A friend plays player 2 on a USB controller.", "A friend plays
+player 2 on a phone."), a line of one in the
 middle of the room for two, then at the left the
 code or, in its place, a **raised** tile with a picture of the choice: the
 handheld it runs on, its own 3D model as the tutorial and the Controls tab
@@ -8291,7 +8305,14 @@ the USB mark over it. "1P" and "2P" on one row over them, in
 **accent-ink** when played and **text-dim** when not; Off and Same
 Buttons show the handheld alone, both tags over its two sides, a curve
 from one to the other for Same Buttons. With nothing to start it over, the
-phone's screen is dark and the mark and "2P" in **text-dim**. Beside the
+phone's screen is dark and the mark and "2P" in **text-dim**. Controller's
+friend's device is a game pad in the same art (`TD_PEER_PAD`: a rounded
+slab, a d-pad, four round buttons and two small ones, nobody's shape and
+no logo), half the handheld's height, on the same line; its cord, as a
+pad's is, leaves its top, comes down between the two and goes under to the
+handheld's foot, where its plug is. With one plugged in the plug is in the
+port; with none the pad is faint, the plug a step short of the port, and
+"2P" in **text-dim**, as while the phone has player 2. Beside the
 tile a sentence in
 **menu** **text** with a smaller one under it in **meta** **text-dim**, the
 two in the middle of the tile's height when no player's line is under
@@ -8300,7 +8321,13 @@ them (Off:
 stops your friend's Player 2."; Same Buttons: "Your buttons play player 1
 and player 2 together." over "Pass the handheld at each turn; nothing to
 press.", or with the phone on "Your friend has player 2 now: choose Off
-first."; the phone before A: what it is on this way, over "A starts it; the
+first."; Controller: "The controller plays player 2, your buttons player
+1." over "Off: both play player 1.", before A and after it, so the
+sentence never moves; with none plugged in "Plug in a USB controller.",
+and under it, for one that was the choice and was pulled out, "It is
+player 2 again once plugged in."; with the phone on "Your buttons and the
+controller play player 1." over the same "choose Off first", and that
+first sentence is Off's own too while a controller is plugged in; the phone before A: what it is on this way, over "A starts it; the
 code shows here." or, on the cable, "the address shows here." and the
 port's word about which cable). The legend: **A** Choose on a choice that
 can be taken, **A** Start on the phone (it starts at once, no Turn On
@@ -8344,13 +8371,22 @@ next time never meets it.
 (`SETSAME on=0`, then `SETPLAYER2 on=1`, which also turns it off in Diatom,
 the one owner of port 1 at both ends), and it does not come back when the
 phone stops; while the phone is on, Same Buttons is deny on the row and on
-the page.
+the page. Controller is the same (`SETUSB2 on=0` first): the controller is
+player 1's again beside the handheld's buttons, and Controller is deny
+while the phone is on. Same Buttons and Controller take port 1 from each
+other, the last one chosen has it.
+
+**A controller pulled out.** Controller stays the choice, this play of the
+game long: the notice a friend's phone makes says **Player 2** left the
+game, and joined it when a controller is plugged in again (src/p2.c looks
+at the plugs twice a second while it is the choice, never else).
 
 **Over the game.** As the game goes on after the menu, a change is said in
 the pop-up the FDS disk's and the Speed's are (11.22's kind, 11.58, 11.61:
 at once, a small line over a large one) *(my pick: a pop-up at each
-change)*: **Player 2** over **Same Buttons** or **Off**, and **Same
-Buttons** over **Off** when the phone took player 2 from it. A phone
+change)*: **Player 2** over **Same Buttons**, **Controller** or **Off**,
+and **Same Buttons** over **Off**, or **Controller** over **Player 1**,
+when the phone took player 2 from it. A phone
 started from Off has no pop-up; instead, each time the menu closes with the
 phone's Player 2 on and nobody joined, the notice (11.7) says **Player 2**
 over **Phone · Waiting**, so a game played on after B never hides that the

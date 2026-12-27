@@ -83,9 +83,10 @@ bool p2_offered(const char *core, bool device);
 typedef enum { P2_OFF, P2_WAITING, P2_CONNECTED, P2_FAILED } p2_state;
 
 /* Who plays player 2 now, as the in-game menu's Player 2 row and its page
- * say it: nobody, the handheld's own buttons, or a friend's phone (or
- * computer on the cable) while it is on, waiting or connected */
-typedef enum { P2_CHOICE_OFF, P2_CHOICE_SAME, P2_CHOICE_PHONE } p2_choice;
+ * say it: nobody, the handheld's own buttons, a controller plugged into it,
+ * or a friend's phone (or computer on the cable) while it is on, waiting or
+ * connected */
+typedef enum { P2_CHOICE_OFF, P2_CHOICE_SAME, P2_CHOICE_USB, P2_CHOICE_PHONE } p2_choice;
 typedef enum { P2_HOTSPOT, P2_CABLE, P2_NETWORK, P2_NO_LINK } p2_link;
 /* What a notice over the game says: a player joined or left, or Player 2
  * stopped by itself (p2d, the hotspot or the network went away) */
@@ -195,6 +196,10 @@ typedef struct {
 	/* The handheld's Wi-Fi is being turned on, the hotspot's end giving it
 	 * back too (wifi_turn_now, one stat): no network can be joined yet */
 	bool (*net_turning)(void);
+	/* A pad or a keyboard on the handheld's USB port now: 1, 0 for none,
+	 * -1 on a handheld that reads none (plat_usb_pad); NULL where nothing
+	 * asks. A look at the plugs, asked twice a second at most. */
+	int  (*usb_pad)(void);
 	const char *p2d;      /* the binary */
 	const char *root;     /* the folder p2d serves play/ and i18n/ from */
 	/* The handheld's own address on the cable, which p2d binds there: each
@@ -281,6 +286,20 @@ bool p2_same_set(bool on);
  * phone's Player 2 starts (p2_start turns it off before SETPLAYER2) */
 bool p2_same_on(void);
 
+/* The pad on the handheld's USB port as player 2, or player 1 again beside
+ * the handheld's own buttons: SETUSB2, by p2_same_set's rules; Diatom gives
+ * port 1 to the last of the two asked for, so each one on is the other off.
+ * This play only. While it is on, p2_tick says over the game when the pad
+ * is pulled out ("Player 2 left") and when one is plugged in again ("Player
+ * 2 joined"), the phone's own notices; the choice stays. */
+bool p2_usb_set(bool on);
+bool p2_usb_on(void);
+/* The RUN key for a game of the system tagged `tag`, which starts now:
+ * "usbpad=2" where src/outpad.h's OUTPAD_PLAYER is 2 and the game's console
+ * had a second controller, "" for player 1. The page then says it too
+ * (p2_usb_on). OUTPAD_PLAYER is the one place the default is said. */
+const char *p2_usb_run_key(const char *tag);
+
 /* Who plays player 2 now (p2_choice) */
 p2_choice p2_choice_now(void);
 
@@ -290,7 +309,7 @@ p2_choice p2_choice_now(void);
  * or when a phone was started from Off (the notice says it waits, below);
  * the row's words, Player 2 over its new value, for Same Buttons on and for
  * Off; and Same Buttons over Off when the phone took player 2 from it */
-typedef enum { P2_SAY_NOTHING, P2_SAY_ROW, P2_SAY_SAME_OFF } p2_say;
+typedef enum { P2_SAY_NOTHING, P2_SAY_ROW, P2_SAY_SAME_OFF, P2_SAY_USB_OFF } p2_say;
 p2_say p2_said(p2_choice was, p2_choice now);
 /* And the notice under it (11.7's, as a player's join): the phone's Player 2
  * is on and nobody has joined, so a game played on after B never hides

@@ -3015,6 +3015,15 @@ static void gm_p2_say(void)
 		fprintf(stderr, "player 2: said over the game: %s / %s\n", T(S_PLAYER2_SAME),
 		        T(S_MENU_OFF_TITLE));
 		break;
+	case P2_SAY_USB_OFF: {
+		/* The pad is player 1's again: Controller over Player 1 */
+		char one[32];
+
+		snprintf(one, sizeof one, T(S_PLAYER2_PLAYER), 1);
+		popup_say(TOASTART_PAD, T(S_PLAYER2_USB), one);
+		fprintf(stderr, "player 2: said over the game: %s / %s\n", T(S_PLAYER2_USB), one);
+		break;
+	}
 	case P2_SAY_NOTHING:
 		break;
 	}

@@ -341,6 +341,7 @@ const char *gm_player2_value(p2_choice c, p2_state st, p2_link l)
 		return v;
 	}
 	if (c == P2_CHOICE_SAME) return T(S_PLAYER2_SAME);
+	if (c == P2_CHOICE_USB) return T(S_PLAYER2_USB);
 	return T(S_MENU_OFF_TITLE);
 }
 

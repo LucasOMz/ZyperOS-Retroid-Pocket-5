@@ -1591,6 +1591,15 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	    strlen(keys) + 14 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sframerate=30",
 		         keys[0] ? "\t" : "");
+	/* Who a pad on the USB port plays as from the start (src/outpad.h's
+	 * OUTPAD_PLAYER, src/p2.h's p2_usb_run_key) */
+	{
+		const char *up = p2_usb_run_key(s->tag);
+
+		if (up[0] && strlen(keys) + strlen(up) + 2 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%s",
+			         keys[0] ? "\t" : "", up);
+	}
 	/* Super Game Boy, the shelf's (src/sgbmode.h): Diatom reads the
 	 * game's header for it. Off sends nothing, as before. */
 	if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF &&

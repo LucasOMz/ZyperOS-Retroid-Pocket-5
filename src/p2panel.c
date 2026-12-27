@@ -308,11 +308,30 @@ static void pic_curve(SDL_Renderer *r, float x0, float y0, float cx, float cy, f
 	}
 }
 
+/* The same along a cubic curve from p0 to p1, c0 and c1 pulling it */
+static void pic_cubic(SDL_Renderer *r, float x0, float y0, float ax, float ay, float bx, float by,
+                      float x1, float y1, float d, int steps, SDL_Color col)
+{
+	int i;
+
+	for (i = 0; i <= steps; i++) {
+		float t = (float)i / (float)steps, m = 1.0f - t;
+		float x = m * m * m * x0 + 3 * m * m * t * ax + 3 * m * t * t * bx + t * t * t * x1;
+		float y = m * m * m * y0 + 3 * m * m * t * ay + 3 * m * t * t * by + t * t * t * y1;
+		SDL_Rect q = { (int)(x - d / 2 + 0.5f), (int)(y - d / 2 + 0.5f), (int)(d + 0.5f), (int)(d + 0.5f) };
+
+		ui_round_rect(r, &q, (int)(d / 2 + 0.5f), col);
+	}
+}
+
 static void pic_draw(SDL_Renderer *r, int tx, int ty, int side, p2pic pic, bool dim)
 {
 	const ds_theme *t = theme();
 	const td_model *m = plat_profile()->model;
-	const bool peer = pic == P2PIC_PHONE || pic == P2PIC_CABLE;
+	const bool peer = pic == P2PIC_PHONE || pic == P2PIC_CABLE || pic == P2PIC_USB;
+	/* The USB pad: a game pad beside the handheld, its cord to the
+	 * handheld's foot */
+	const bool usb = pic == P2PIC_USB;
 	const SDL_Color way = ui_col(dim ? t->text_dim : t->text_soft, 255), lit = ui_col(t->accent_ink, 255);
 	const int line = ui_font_line(UI_F_META);
 	/* The room the tags' row and the devices under it take, a step apart */
@@ -337,7 +356,7 @@ static void pic_draw(SDL_Renderer *r, int tx, int ty, int side, p2pic pic, bool 
 	if (hb.w <= 0.0f || hb.h <= 0.0f) hb = (SDL_FRect){ 0, 0, 0, 0 };
 	memset(&o, 0, sizeof o);
 	if (peer) {
-		o.kind = pic == P2PIC_CABLE ? TD_PEER_LAPTOP : TD_PEER_PHONE;
+		o.kind = pic == P2PIC_CABLE ? TD_PEER_LAPTOP : usb ? TD_PEER_PAD : TD_PEER_PHONE;
 		o.scale = 1.0f;
 		o.deg = PIC_TURN;
 		o.pitch = o.kind == TD_PEER_LAPTOP ? 2.0f * PIC_TILT : PIC_TILT;
@@ -345,9 +364,9 @@ static void pic_draw(SDL_Renderer *r, int tx, int ty, int side, p2pic pic, bool 
 		td_peer_bounds(&o, &pb);
 		/* As tall as the handheld, standing beside it (at their real
 		 * sizes a phone is twice a Pixel 2's height), a laptop, wider, at
-		 * three quarters of it */
+		 * three quarters of it, a pad at half of it */
 		if (pb.h > 0.0f && hb.h > 0.0f) {
-			o.scale = hb.h / pb.h * (o.kind == TD_PEER_LAPTOP ? 0.75f : 1.0f);
+			o.scale = hb.h / pb.h * (o.kind == TD_PEER_LAPTOP ? 0.75f : usb ? 0.5f : 1.0f);
 			td_peer_bounds(&o, &pb);
 		}
 	}
@@ -401,6 +420,23 @@ static void pic_draw(SDL_Renderer *r, int tx, int ty, int side, p2pic pic, bool 
 	}
 	pic_tag(r, "1P", hx + s * hb.w / 2.0f, tag_y, true);
 	pic_tag(r, "2P", px + s * pb.w / 2.0f, tag_y, !dim);
+	if (usb) {
+		/* The pad's cord, as a pad's is: out of its top, over and down
+		 * between the two, under to the handheld's foot, where its plug
+		 * is: in the port with a pad plugged in, a step short of it with
+		 * none */
+		const float fx = hx + s * hb.w / 2.0f, plug_w = 2 * DS_GRID, plug_h = 1.5f * DS_GRID;
+		const float out = dim ? 1.5f * DS_GRID : 0.0f, py = base + out + plug_h;
+		const float tx1 = px + s * pb.w / 2.0f, ty1 = base - s * pb.h + DS_GRID / 2.0f;
+		const float mx = hx + s * hb.w + gap / 2.0f, up = 4 * DS_GRID, low = 4 * DS_GRID;
+		SDL_Rect plug = { (int)(fx - plug_w / 2 + 0.5f), (int)(base + out + 0.5f),
+		                  (int)(plug_w + 0.5f), (int)(plug_h + 0.5f) };
+
+		pic_cubic(r, tx1, ty1, tx1, ty1 - up, mx, ty1 - up, mx, ty1 + DS_GRID, 4.0f, 160, way);
+		pic_cubic(r, mx, ty1 + DS_GRID, mx, py + low, fx, py + low, fx, py, 4.0f, 320, way);
+		ui_round_rect(r, &plug, DS_GRID / 2, way);
+		return;
+	}
 	{
 		/* The way between them, at the middle of the lower one's height */
 		const float low = s * (hb.h < pb.h ? hb.h : pb.h), mx = hx + s * hb.w + gap / 2.0f;

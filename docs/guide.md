@@ -2531,7 +2531,9 @@ sticks as sticks where the game's system has them. It plays in ports and
 PICO-8 the same way, a pad plugged in while they run too. On a handheld with
 no sticks of its own, plug the pad in before you open a port that needs
 sticks: a pad that comes later has its buttons and d-pad at once, its left
-stick is the d-pad, and its sticks work from the port's next start.
+stick is the d-pad, and its sticks work from the port's next start. A friend
+can play player 2 on it: the Player 2 page has it as
+[Controller](#a-controller).
 
 - **Pads.** Xbox pads and the ones that speak their protocol, PlayStation's
   and most that call themselves a gamepad. **A** is the button with an A on
@@ -2693,7 +2695,8 @@ and neither has a system whose emulator has no disc tray.
 
 Who plays the game's second player: nobody, your own buttons (**Same
 Buttons**, for a game played in turns, the players passing the handheld),
-or a friend on their phone or on a computer, with nothing to install.
+a friend on a controller plugged into the handheld, or a friend on their
+phone or on a computer, with nothing to install.
 
 Fetch, a game for two, tells you as it starts: **Player 2** over **A friend
 can play**, beside the key that opens the menu. It says so twice at most, and
@@ -2701,7 +2704,7 @@ no more once you have opened **Player 2**.
 
 ### Same Buttons
 
-<div align="center"><img src="../res/readme/player2-same.png" width="420" alt="The Player 2 page over a paused game: Off, Same Buttons and Phone at its top, Same Buttons in force. One handheld, two players, in turns. A handheld with 1P and 2P both lit; Your buttons play player 1 and player 2 together. Pass the handheld at each turn; nothing to press."></div>
+<div align="center"><img src="../res/readme/player2-same.png" width="420" alt="The Player 2 page over a paused game: Off, Same Buttons, Controller and Phone at its top, Same Buttons in force. One handheld, two players, in turns. A handheld with 1P and 2P both lit; Your buttons play player 1 and player 2 together. Pass the handheld at each turn; nothing to press."></div>
 
 On every handheld, in a game of a system that had a second controller (NES,
 SNES, Genesis, Master System, SG-1000, TurboGrafx-16, Atari 2600, 5200 and
@@ -2712,10 +2715,31 @@ Bros., a golf game, a puzzle game with two players) then hears player 2 on
 the same buttons: pass the handheld at each turn, with nothing to press.
 MENU, then **Player 2** on the Game tab, and Right: the row says `Same
 Buttons`, and back in the game a pop-up says **Player 2** over **Same
-Buttons**. Left turns it off again. It is for this play of the game only:
+Buttons**. Left turns it off again (with a controller plugged in, the row
+goes on to `Controller` first). It is for this play of the game only:
 the next start has it off. Not yet in Nintendo 64 and Dreamcast games, and
 not in Game Boy games, which play two players over the [Link
 Cable](#link-cable).
+
+### A controller
+
+On a handheld that reads [a USB pad or keyboard](#a-usb-pad-or-keyboard), a
+controller plugged into it plays player 1 together with your own buttons,
+so it has every game. In a game of a system that had a second controller
+(the list above), it can be player 2 instead: MENU, then **Player 2** on the
+Game tab, **A**, and choose **Controller**. The page shows the handheld and
+the controller on its cord: the controller plays player 2, your buttons
+player 1. With none plugged in, Controller is dim and the page says to plug
+one in; it sees one plugged in while it is open. With Left and Right on the
+row, `Controller` comes after `Same Buttons` while one is plugged in.
+
+It is for this play of the game only: the next start has the controller as
+player 1 again. Pulled out in the game, it stays the choice: a notice says
+**Player 2** left the game, and joined it when the controller is back. A
+friend's phone wins here too: starting it gives the controller back to
+player 1 (a pop-up says **Controller** over **Player 1**), and while the
+phone is on, Controller cannot be chosen. USB controllers only, and a
+keyboard counts as one; two plugged in are one player.
 
 ### A friend's phone
 
@@ -2728,7 +2752,7 @@ the handheld.
 
 <table>
   <tr>
-    <td align="center"><img src="../res/readme/player2-hotspot.png" width="320" alt="Player 2's page over a paused NES game: Off, Same Buttons and Phone at its top, Phone in force. Scan with your phone's camera; the game opens. A QR code, the network ZyperOS-7A2B and its password, Or open 10.42.1.1/play, and Player 2 waiting"><br><sub>On the handheld: scan to join</sub></td>
+    <td align="center"><img src="../res/readme/player2-hotspot.png" width="320" alt="Player 2's page over a paused NES game: Off, Same Buttons, Controller and Phone at its top, Phone in force. Scan with your phone's camera; the game opens. A QR code, the network ZyperOS-7A2B and its password, Or open 10.42.1.1/play, and Player 2 waiting"><br><sub>On the handheld: scan to join</sub></td>
     <td align="center"><img src="../res/readme/play-phone.png" width="150" alt="The play page on a phone held upright: Player 2, Sound and Picture at the top, the game's picture, SELECT and START under it, then a large d-pad and B and A in pixel art, low on the screen"><br><sub>On the phone</sub></td>
     <td align="center"><img src="../res/readme/play-phone-side.png" width="330" alt="The play page on a phone on its side: the picture the whole height in the middle, SELECT and the d-pad at the left, START, B and A at the right"><br><sub>On its side</sub></td>
   </tr>
@@ -2738,10 +2762,11 @@ the handheld.
 
 In an NES or SNES game, MENU, then **Player 2**, on the Game tab just under Quick
 Slot. Its value says who plays player 2 and, for a friend, the state:
-`Off`, `Same Buttons`, `Phone · Waiting` (on, with nobody playing yet),
+`Off`, `Same Buttons`, `Controller`, `Phone · Waiting` (on, with nobody playing yet),
 `Phone · Connected`, or `Cable · Waiting` and `Cable · Connected` while the
 USB cable is the way. A on the row opens its page over the paused game. Its
-top is the choice: **Off**, **Same Buttons** and **Phone** (**Cable** when
+top is the choice: **Off**, **Same Buttons**, **Controller** where the
+handheld reads one, and **Phone** (**Cable** when
 the USB cable is the way), the one in force with a tick. Left and Right move
 along them, the page shows what each one is, and **A** takes the one under
 the cursor. **A** on Phone starts it at once:
@@ -2755,7 +2780,8 @@ the cursor. **A** on Phone starts it at once:
 
 The phone wins: starting it turns Same Buttons off (back in the game a
 pop-up says **Same Buttons** over **Off**), and while the phone is on, Same
-Buttons cannot be chosen, on the page or with Left and Right on the row.
+Buttons and Controller cannot be chosen, on the page or with Left and Right
+on the row.
 
 On a hotel or guest network, phones often cannot reach each other, and the
 friend's page never opens: press **Y** (**Switch Wi-Fi**) for the

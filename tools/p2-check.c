@@ -36,6 +36,8 @@ static bool     g_diatom_on;
 /* SETSAME's answer: 1 a Diatom that takes it while no guest has port 1,
  * 0 one that refuses it, -1 one that never answers (from before it) */
 static int      g_same_ans = 1;
+/* The pads on the USB port, as plat_usb_pad says them: 1, 0 for none */
+static int      g_fake_pad;
 static bool     g_resident_ok = true;
 static bool     g_hotspot_ok = true;
 static bool     g_mdns_ok = true;
@@ -89,6 +91,13 @@ static bool f_resident(const char *line)
 		bool on = strstr(line, "\ton=1") != NULL && g_same_ans == 1 && !g_diatom_on;
 
 		g_queue[g_queued++] = on ? "SAME\ton=1" : "SAME\ton=0";
+	}
+	/* SETUSB2, by the same answers: Diatom takes it with no pad plugged in
+	 * too, and refuses it only while a guest has port 1 */
+	if (!strncmp(line, "SETUSB2\t", 8) && g_same_ans >= 0 && g_queued < QUEUE_MAX) {
+		bool on = strstr(line, "\ton=1") != NULL && g_same_ans == 1 && !g_diatom_on;
+
+		g_queue[g_queued++] = on ? "USB2\ton=1" : "USB2\ton=0";
 	}
 	return true;
 }
@@ -189,6 +198,7 @@ static bool f_pin_wrong_clear(void)
 
 static bool g_turning;      /* the Wi-Fi on its way on */
 static bool f_net_turning(void) { return g_turning; }
+static int f_usb_pad(void) { return g_fake_pad; }
 
 static const p2_ops FAKE = {
 	f_resident, f_answer, f_theme,
@@ -199,6 +209,7 @@ static const p2_ops FAKE = {
 	f_now, f_sleep, f_guests, f_unshare, f_notice, f_lang,
 	f_net_addr, f_net_mdns_start, f_pin, f_pin_wrong, f_pin_wrong_clear,
 	f_net_turning,
+	f_usb_pad,
 	"/card/ZyperOS/p2d", "/card/ZyperOS/res/web", "10.42.0.1",
 };
 
@@ -213,6 +224,7 @@ static void fresh(void)
 	g_queued = 0;
 	g_diatom_on = false;
 	g_same_ans = 1;
+	g_fake_pad = 0;
 	g_resident_ok = g_hotspot_ok = g_mdns_ok = g_cable_ready = true;
 	g_ready_asks = 0;
 	g_spawn_fails = g_alive = g_ignores_term = false;
@@ -408,6 +420,108 @@ static void same_buttons(void)
 	/* This play only: the game's end takes it */
 	p2_game_over();
 	CHECK(!p2_same_on() && p2_choice_now() == P2_CHOICE_OFF);
+}
+
+/* The controller on the USB port as player 2: SETUSB2 and its USB2 answer by
+ * Same Buttons' rules, each of the two taking port 1 from the other, taken
+ * with none plugged in too, the phone winning, this play only; and while it
+ * is on, a controller pulled out and plugged in again said over the game */
+static void usb_controller(void)
+{
+	static const char *const on[] = { "resident SETUSB2\ton=1", "answer USB2\t", NULL };
+	static const char *const off[] = { "resident SETUSB2\ton=0", "answer USB2\t", NULL };
+	static const char *const silent[] = { "resident SETUSB2\ton=1", "answer USB2\t",
+	                                      "resident SETUSB2\ton=0", NULL };
+	static const char *const phone[] = { "resident SETUSB2\ton=0", "answer USB2\t", SET_ON,
+	                                     "answer PLAYER2\t", "theme", "hotspot_start", NULL };
+	static const char *const left[] = { "notice 2 left", NULL };
+	static const char *const joined[] = { "notice 2 joined", NULL };
+	int n;
+
+	fresh();
+	g_fake_pad = 1;
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_OFF);
+	CHECK(p2_usb_set(true) && log_is(0, on));
+	CHECK(p2_usb_on() && p2_choice_now() == P2_CHOICE_USB);
+	n = g_nlog;
+	CHECK(p2_usb_set(false) && log_is(n, off));
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_OFF);
+
+	/* One owner of port 1: each on is the other off, with no second line */
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_same_set(true) && p2_usb_set(true));
+	CHECK(p2_usb_on() && !p2_same_on() && p2_choice_now() == P2_CHOICE_USB);
+	CHECK(p2_same_set(true) && p2_same_on() && !p2_usb_on() && p2_choice_now() == P2_CHOICE_SAME);
+
+	/* A Diatom that refuses it, and one that never answers (told off) */
+	fresh();
+	g_same_ans = 0;
+	CHECK(!p2_usb_set(true) && !p2_usb_on() && log_is(0, on));
+	fresh();
+	g_same_ans = -1;
+	CHECK(!p2_usb_set(true) && !p2_usb_on() && log_is(0, silent));
+
+	/* Pulled out, it stays the choice and the game says so; plugged in
+	 * again, that too. Nothing is said of what was there as it started,
+	 * nor twice */
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_usb_set(true));
+	n = g_nlog;
+	ticks(2000);
+	CHECK(g_nlog == n);
+	g_fake_pad = 0;
+	ticks(1000);
+	CHECK(log_is(n, left) && p2_usb_on() && p2_choice_now() == P2_CHOICE_USB);
+	n = g_nlog;
+	ticks(2000);
+	CHECK(g_nlog == n);
+	g_fake_pad = 1;
+	ticks(1000);
+	CHECK(log_is(n, joined) && p2_usb_on());
+	/* Off: nothing more is said of the plug */
+	CHECK(p2_usb_set(false));
+	n = g_nlog;
+	g_fake_pad = 0;
+	ticks(2000);
+	CHECK(g_nlog == n);
+	/* Taken with none plugged in: it waits, and the first one in is said */
+	CHECK(p2_usb_set(true) && p2_usb_on());
+	n = g_nlog;
+	g_fake_pad = 1;
+	ticks(1000);
+	CHECK(log_is(n, joined));
+
+	/* The phone wins: the controller is player 1's again before Diatom
+	 * shares the game, and it is refused while a phone can join */
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_usb_set(true));
+	n = g_nlog;
+	CHECK(p2_start("fceumm", P2_HOTSPOT) && log_is(n, phone));
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_PHONE);
+	n = g_nlog;
+	CHECK(!p2_usb_set(true) && g_nlog == n && !p2_usb_on());
+	p2_stop();
+	CHECK(p2_choice_now() == P2_CHOICE_OFF && !p2_usb_on());
+	CHECK(p2_usb_set(true) && p2_usb_on());
+
+	/* This play only: the game's end takes it */
+	p2_game_over();
+	CHECK(!p2_usb_on() && p2_choice_now() == P2_CHOICE_OFF);
+
+	/* The default is src/outpad.h's one line: player 1, so no RUN key, on a
+	 * system with a second controller too */
+	CHECK(!p2_usb_run_key("FC")[0] && !p2_usb_on());
+	CHECK(!p2_usb_run_key("GB")[0] && !p2_usb_on());
+
+	/* What is said as the game goes on: the row's words at each change, and
+	 * the controller back as player 1 when the phone took player 2 */
+	CHECK(p2_said(P2_CHOICE_OFF, P2_CHOICE_USB) == P2_SAY_ROW && p2_said(P2_CHOICE_USB, P2_CHOICE_OFF) == P2_SAY_ROW);
+	CHECK(p2_said(P2_CHOICE_SAME, P2_CHOICE_USB) == P2_SAY_ROW && p2_said(P2_CHOICE_USB, P2_CHOICE_USB) == P2_SAY_NOTHING);
+	CHECK(p2_said(P2_CHOICE_USB, P2_CHOICE_PHONE) == P2_SAY_USB_OFF);
+	CHECK(!p2_waiting_said(P2_CHOICE_USB, P2_OFF));
 }
 
 /* What is said over the game as it goes on after the menu: the pop-up at
@@ -1555,6 +1669,7 @@ int main(void)
 	network_failures();
 	same_systems();
 	same_buttons();
+	usb_controller();
 	same_said();
 	hint_only_fetch();
 	if (fails) { printf("p2: %d failed\n", fails); return 1; }
