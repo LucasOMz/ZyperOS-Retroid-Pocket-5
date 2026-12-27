@@ -495,7 +495,7 @@ def main():
     ap.add_argument('--prune', action='store_true', help='take the unused rows out of every table')
     args = ap.parse_args()
     docs = _module('docs')
-    pages = docs.english_pages()
+    pages = docs.every_page()
     if args.source:
         src = sources(pages)
         if args.source not in src:

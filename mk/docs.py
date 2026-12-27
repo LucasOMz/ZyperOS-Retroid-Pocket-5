@@ -52,6 +52,7 @@ The look is site/docs.css. Its colors are the site's, value for value:
 blog.css does not have, not design/tools/designdef.py's.
 """
 import argparse
+import contextlib
 import datetime
 import hashlib
 import html
@@ -83,6 +84,9 @@ PILL = {'L1', 'R1', 'L2', 'R2', 'L3', 'R3', 'MENU', 'START', 'SELECT', 'POWER', 
 
 REF = None          # the app SDK's reference (mk/docs_sdk.py), where docs/nav.txt has an `sdk` line
 MADE = {}           # the reference's pages: the page's file in this program, and what it is made of
+SWITCHES = {}       # docs/nav.txt's `switch` names: True where the site has that part
+EVERY = False       # with it each part is there, whatever its switch says (every_part)
+CLOSED = set()      # docs/nav.txt's `closed` addresses: nothing on the site links to one
 OUTSIDE = set()     # docs/nav.txt's `outside` names: files of another repository that a page names
 
 
@@ -92,6 +96,36 @@ class Fault(Exception):
 
 # ------------------------------------------------------------------- the list
 
+def is_shown(name):
+    if name not in SWITCHES:
+        raise Fault(f'docs/nav.txt has no line "switch {name} shown" or "switch {name} hidden"')
+    return EVERY or SWITCHES[name]
+
+
+def shown_text(file, text):
+    """A page's file as the site has it: without what is between
+    <!-- if NAME --> and <!-- end --> while that switch is hidden, or with the
+    text of its <!-- else ... --> comment there"""
+    def part(m):
+        name, body, other = m.groups()
+        return body if is_shown(name) else other or ''
+    text = re.sub(r'^<!-- if (\w+) -->\n(.*?)(?:^<!-- else\n(.*?)^-->\n)?^<!-- end -->\n', part, text, flags=re.S | re.M)
+    if re.search(r'^<!-- (?:if \w+ -->|else$|end -->)', text, re.M):
+        raise Fault(f'{file}: an <!-- if --> with no <!-- end -->, or an <!-- else or <!-- end --> with no <!-- if -->')
+    return text
+
+
+@contextlib.contextmanager
+def every_part():
+    """The docs with each part there, as they are once every switch is shown"""
+    global EVERY
+    was, EVERY = EVERY, True
+    try:
+        yield
+    finally:
+        EVERY = was
+
+
 def read_nav():
     """docs/nav.txt as books of groups of pages. A page is a dict: slug, kind,
     file (a path in the repository), facts, its book's id, and its key: the
@@ -99,7 +133,10 @@ def read_nav():
     from are there when docs/nav.txt says them."""
     books, book, group, page = [], None, None, None
     home = None
+    out = {'book': False, 'group': False}    # inside a book, a group that is hidden
     OUTSIDE.clear()
+    CLOSED.clear()
+    SWITCHES.clear()
     for n, raw in enumerate(NAV.read_text(encoding='utf-8').split('\n'), 1):
         line = raw.split('#', 1)[0].strip() if raw.lstrip().startswith('#') else raw.strip()
         if not line:
@@ -108,7 +145,19 @@ def read_nav():
             word, *rest = shlex.split(line)
         except ValueError as e:
             raise Fault(f'docs/nav.txt:{n}: {e}')
-        if word == 'home' and len(rest) == 1:
+        if word in out:
+            out['group'] = False
+            if word == 'book':
+                out['book'] = False
+            if rest[-2:-1] == ['if']:
+                out[word] = not is_shown(rest[-1])
+                rest = rest[:-2]
+        if word == 'switch' and len(rest) == 2 and rest[1] in ('hidden', 'shown') and rest[0] not in SWITCHES:
+            SWITCHES[rest[0]] = rest[1] == 'shown'
+        elif (out['book'] or out['group']) and word not in ('home', 'outside', 'closed'):
+            if word not in ('book', 'group', 'page', 'title', 'lead', 'from', 'sdk', 'fact'):
+                raise Fault(f'docs/nav.txt:{n}: not a line of this file: {line}')
+        elif word == 'home' and len(rest) == 1:
             home = {'slug': '', 'kind': 'home', 'file': rest[0], 'facts': [], 'book': None}
             page = home
         elif word == 'book' and (len(rest) == 3 or rest[3:] == ['unannounced']):
@@ -130,6 +179,8 @@ def read_nav():
             group[1].append({'sdk': rest[0], 'book': book['id']})
         elif word == 'outside' and rest:
             OUTSIDE.update(rest)
+        elif word == 'closed' and rest:
+            CLOSED.update(rest)
         elif word == 'fact' and page is not None and '=' in line:
             key, _, value = line[len('fact'):].partition('=')
             page['facts'].append((key.strip(), value.strip()))
@@ -291,7 +342,7 @@ def split(file, entries):
     path = ROOT / file
     if not path.is_file():
         raise Fault(f'docs/nav.txt names {file}, and there is no such file')
-    source = path.read_text(encoding='utf-8')
+    source = shown_text(file, path.read_text(encoding='utf-8'))
     m = re.match(r'# (.+)\n', source)
     if not m:
         raise Fault(f'{file}: its first line is not its title ("# Title")')
@@ -347,7 +398,7 @@ class Page:
         path = ROOT / self.file
         if not path.is_file():
             raise Fault(f'docs/nav.txt names {self.file}, and there is no such file')
-        self.source = entry.get('text') or path.read_text(encoding='utf-8')
+        self.source = entry.get('text') or shown_text(self.file, path.read_text(encoding='utf-8'))
         text = re.sub(r'\A(\s*<!--.*?-->\s*)+', '', self.source, flags=re.S)
         m = re.match(r'# (.+)\n', text)
         if not m:
@@ -1020,9 +1071,20 @@ def asset_versions():
     return {kind: hashlib.sha256((ROOT / f'site/docs.{kind}').read_bytes()).hexdigest()[:12] for kind in ('css', 'js')}
 
 
+def every_page():
+    """english_pages() with the hidden parts too, and a page that says something
+    else while a part is hidden both ways: the texts there are to translate,
+    which mk/site_docs_i18n.py reads from these"""
+    now = english_pages()
+    with every_part():
+        pages = english_pages()
+    return {name: (where, page + now[name][1] if now.get(name, (where, page))[1] != page else page)
+            for name, (where, page) in pages.items()}
+
+
 def english_pages(loaded=None):
     """Every page as it is built in English: {its table's name: (its address,
-    its HTML)}. mk/site_docs_i18n.py reads the texts to translate from these."""
+    its HTML)}."""
     home, books, built = loaded or load()
     order, assets = pages_of(books), asset_versions()
     return {i18n.table_name(page.entry): (address(page.entry), render(page, books, built, order, announced(page.entry, books), assets))
@@ -1085,6 +1147,46 @@ def tokens(css, dark):
 
 
 def check():
+    """The docs with every part there, and as the site has them now: a hidden
+    part is right on the day its switch is turned"""
+    with every_part():
+        problems = check_now()
+        try:
+            home, books = read_nav()
+            whole = pages_of(books)
+        except Fault:
+            return problems
+    if all(SWITCHES.values()):
+        return problems
+    problems += [p for p in check_now(whole) if p not in problems]
+    return problems
+
+
+def leads_in(out, hidden):
+    """Each file of a build that leads to a page docs/nav.txt hides: its
+    address, in any language, its text's, or its file in the repository. And
+    each that links to a closed address"""
+    marks = {address(e).rstrip('/'): address(e) for e in hidden}
+    marks.update({SOURCE + e['file'].partition('#')[0]: e['file'].partition('#')[0] for e in hidden})
+    problems = []
+    for f in sorted(out.rglob('*')):
+        rel = f.relative_to(out).as_posix()
+        if any(re.search(re.escape(mark.strip('/')) + r'(?:\.md)?(?:/|$)', rel) for mark in marks):
+            problems.append(f'{rel}: docs/nav.txt hides this page, and the build has it')
+        if f.suffix not in ('.html', '.json', '.md', '.txt', '.xml', '.js'):
+            continue
+        text = f.read_text(encoding='utf-8')
+        for mark, what in marks.items():
+            if re.search(re.escape(mark) + r'(?![\w-])', text):
+                problems.append(f'{rel}: it leads to {what}, which docs/nav.txt hides: put the text between <!-- if NAME --> and <!-- end -->')
+        for shut in CLOSED:
+            if shut in text:
+                problems.append(f'{rel}: it links to {shut}, which docs/nav.txt says is closed')
+    return problems
+
+
+def check_now(whole=None):
+    """whole: every page of docs/nav.txt, when this is the pass without the hidden ones"""
     problems = []
     try:
         home, books, built = load()
@@ -1167,7 +1269,10 @@ def check():
         except Fault as e:
             problems.append(str(e))
         else:
-            problems += dead_links(out) + loose_marks(out) + unlisted(out)
+            now = {address(e) for e in pages_of(books)}
+            problems += dead_links(out) + loose_marks(out) + unlisted(out) + leads_in(out, [e for e in whole or [] if address(e) not in now])
+    if whole is not None:
+        return problems     # the tables are the whole docs', which the other pass held
     # the translations: what is wrong, never what is missing
     names = {'frame'} | {i18n.table_name(page.entry) for page in built.values()}
     for b in books:
