@@ -38,8 +38,8 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Private Network with Meshnet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | Private Network with Tailscale | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
-| Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
-| A phone's internet over USB | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Not tried yet | Not tried yet |
+| Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
+| A phone's internet over USB | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | USB pads and keyboards | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Sound on a USB-C DAC | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Yes | Not tried yet |
 | File Transfer over the cable | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet |
@@ -423,7 +423,6 @@ Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns
 ### Flash Drive
 
 - **Anbernic RG35XX SP** (Not built yet): the program is there and kept off, because it does not know this handheld's USB port yet. ([Board #92](https://zyperos.com/board/92)) ([pull request #978](https://github.com/tarikbc/ZyperOS/pull/978))
-- **TrimUI Smart Pro S** (Not built yet): its system can do it, and the program is not in yet. ([Board #366](https://zyperos.com/board/366)) ([pull request #1222](https://github.com/tarikbc/ZyperOS/pull/1222))
 - **R36S Plus** (Not tried yet): its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet.
 - **R36H Pro Max** (Not tried yet): its USB ports have not been tried.
 - **R36 Ultra X** (Not tried yet): it works on the R36S, and nobody has tried a computer on an R36 Ultra X's port yet. ([Board #272](https://zyperos.com/board/272))
@@ -433,14 +432,12 @@ Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns
 Yes where its image carries usbdrive (the "has" line's `usbdrive`) and its start script runs it (`HAS_USBDRIVE` in `sd/<image>/device.sh`).
 
 - Anbernic RG35XX SP: the board's own USB facts (`usbdrive.h`) are missing; its image carries usbdrive and its start script leaves it off (`sd/rg35xxsp/device.sh`, `HAS_USBDRIVE=0`: Flash Drive: its OTG port as a USB device is untried)
-- TrimUI Smart Pro S: the board's own USB facts (`usbdrive.h`) are missing; its image does not carry usbdrive: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_USBDRIVE`
 - R36S Plus: `usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)
 
 </details>
 
 ### A phone's internet over USB
 
-- **TrimUI Brick, TrimUI Brick Pro** (Not built yet): its system leaves out the driver of a phone's network.
 - **TrimUI Smart Pro** (Not built yet): its USB port gives no power, so a phone does not start on it.
 - **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): its USB port only connects to a computer for now.
 - **BatleXP G350** (Not tried yet): nobody has tried a phone on a G350 yet.
@@ -452,7 +449,6 @@ Yes where its image carries usbdrive (the "has" line's `usbdrive`) and its start
 
 Yes where its port can be a USB host (usbrole's `ROLE` in its board's `etc/default/usbrole`) and its kernel has the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`).
 
-- TrimUI Brick, TrimUI Brick Pro: its kernel leaves out the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)
 - TrimUI Smart Pro: the Type-C logic of its AXP2202 is off, as in TrimUI's own tree, and its kernel leaves out the driver of a phone's network; its kernel leaves out the driver of a phone's network (`CONFIG_USB_NET_RNDIS_HOST`)
 - Anbernic RG35XX SP, TrimUI Smart Pro S: its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)
 - BatleXP G350: `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and `usbrole` makes its port a host (`ROLE=demand`)

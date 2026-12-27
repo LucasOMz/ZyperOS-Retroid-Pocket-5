@@ -124,9 +124,7 @@ r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
 r46h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R46H off with an adapter in it and looked yet | board/289 pull/1040
 rg35xxsp | Flash Drive | unbuilt | the program is there and kept off, because it does not know this handheld's USB port yet // the board's own USB facts (`usbdrive.h`) are missing | board/92 pull/978
-smartpros | Flash Drive | unbuilt | its system can do it, and the program is not in yet // the board's own USB facts (`usbdrive.h`) are missing | board/366 pull/1222
 r36splus | Flash Drive | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet // `usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)
-* | A phone's internet over USB | unbuilt | its system leaves out the driver of a phone's network
 smartpro | A phone's internet over USB | unbuilt | its USB port gives no power, so a phone does not start on it // the Type-C logic of its AXP2202 is off, as in TrimUI's own tree, and its kernel leaves out the driver of a phone's network
 smartpros | A phone's internet over USB | unbuilt | its USB port only connects to a computer for now
 rg35xxsp | A phone's internet over USB | unbuilt | its USB port only connects to a computer for now

@@ -35,6 +35,7 @@
 PLAT_DEFAULT bool plat_save_screen(const char *path) { (void)path; return false; }
 PLAT_DEFAULT bool plat_still_size(SDL_Point *size) { (void)size; return false; }
 PLAT_DEFAULT bool plat_save_screen_hidden(const char *path) { (void)path; return false; }
+PLAT_DEFAULT bool plat_save_size(int *w, int *h) { (void)w; (void)h; return false; }
 /* No keyboard reaches the launcher: nothing to turn on, nothing typed */
 PLAT_DEFAULT void plat_text(bool on) { (void)on; }
 PLAT_DEFAULT int plat_text_take(char *out, int cap) { if (out && cap > 0) out[0] = '\0'; return 0; }
