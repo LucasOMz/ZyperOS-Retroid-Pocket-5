@@ -46,9 +46,10 @@
 #                               Discord's #releases: a kit's testers get it
 #                               in its own thread.
 #
-#   tools/release.sh --rc [--publish | --publish-built]
+#   tools/release.sh --rc [IDS] [--publish | --publish-built]
 #                               a release candidate: every device in
-#                               config/devices, at a version like
+#                               config/devices, or of those only IDS
+#                               ("brick smartpro"), at a version like
 #                               1.1.1-rc.8, from a commit whose only change
 #                               from main is the version and its notes, as a
 #                               kit's. A GitHub pre-release, so the latest
@@ -56,7 +57,9 @@
 #                               Update's packs and signed lists as a release
 #                               has them: System Update's Test channel offers
 #                               it (docs/updates.md, "Channels"), and a
-#                               candidate without them is passed by. No
+#                               candidate without them is passed by: a
+#                               device that IDS leaves out stays with the
+#                               newest one that has its files. No
 #                               Tested on lines (the candidate is what is
 #                               tested), no QEMU image (fetch reads the
 #                               latest), nothing to #releases (its testers
@@ -140,28 +143,43 @@ PUBLISH=0
 BUILT=0
 KIT=
 RC=0
+# A release candidate's devices, when it is not for all of config/devices
+RC_IDS=
 QEMU=1
-usage() { echo "usage: tools/release.sh [--kit IDS | --rc] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
+usage() { echo "usage: tools/release.sh [--kit IDS | --rc [IDS]] [--no-qemu] [--publish | --publish-built]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
 	case $1 in
 	--publish) PUBLISH=1 ;;
 	--publish-built) PUBLISH=1; BUILT=1 ;;
 	--no-qemu) QEMU=0 ;;
 	--kit) [ $# -ge 2 ] && [ -n "$2" ] || usage; KIT=$2; shift ;;
-	--rc) RC=1 ;;
+	--rc)
+		RC=1
+		case ${2---} in
+		--*) ;;
+		*[a-z0-9]*) RC_IDS=$2; shift ;;
+		*) usage ;;
+		esac
+		;;
 	*) usage ;;
 	esac
 	shift
 done
 [ -z "$KIT" ] || [ $RC = 0 ] || usage
-if [ -n "$KIT" ]; then
-	# The kit's devices, checked as config/devices is: each one id, once
-	KIT_LIST=$(mktemp)
-	echo "$KIT" | tr ' ' '\n' > "$KIT_LIST"
-	DEVICES=$(sh tools/release-devices.sh list "$KIT_LIST") || { rm -f "$KIT_LIST"; exit 1; }
-	rm -f "$KIT_LIST"
+if [ -n "$KIT$RC_IDS" ]; then
+	# The devices asked for, checked as config/devices is: each one id, once
+	RELEASED=$DEVICES
+	IDS_LIST=$(mktemp)
+	echo "$KIT$RC_IDS" | tr ' ' '\n' > "$IDS_LIST"
+	DEVICES=$(sh tools/release-devices.sh list "$IDS_LIST") || { rm -f "$IDS_LIST"; exit 1; }
+	rm -f "$IDS_LIST"
 	DEVICES=$(echo $DEVICES)
 	for d in $DEVICES; do
+		# A kit goes before a device joins config/devices, a candidate never
+		[ -n "$KIT" ] || case " $RELEASED " in
+		*" $d "*) ;;
+		*) echo "release.sh: a release candidate is for devices in config/devices, which has no $d" >&2; exit 1 ;;
+		esac
 		[ -f "src/device/${d}_profile.c" ] || { echo "release.sh: no device $d (src/device/${d}_profile.c)" >&2; exit 1; }
 	done
 	RELEASE_FILES=
@@ -457,7 +475,7 @@ publish() {
 	# The page's notes: which file to download first (tools/release-labels.py,
 	# from ZyperOS Installer's table), then the release's own
 	PAGE_NOTES=$(mktemp)
-	{ python3 "$ROOT/tools/release-labels.py" "$VERSION" --which-file && echo && cat "$ROOT/$NOTES"; } > "$PAGE_NOTES" ||
+	{ python3 "$ROOT/tools/release-labels.py" "$VERSION" --which-file $DEVICES && echo && cat "$ROOT/$NOTES"; } > "$PAGE_NOTES" ||
 		stop "the release page's notes could not be written"
 	gh release create "$TAG" --repo $REPO --draft $PRERELEASE --target "$TARGET" --title "ZyperOS $VERSION" \
 		--notes-file "$PAGE_NOTES" $ASSETS
@@ -858,7 +876,7 @@ ls -l
 
 if [ $PUBLISH = 0 ]; then
 	echo
-	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')--publish does that."
+	echo "Built in $OUT. Nothing was published: tools/release.sh ${KIT:+--kit \"$KIT\" }$([ $RC = 0 ] || echo '--rc ')${RC_IDS:+\"$RC_IDS\" }--publish does that."
 	[ $QEMU = 0 ] || echo "QEMU's image as fetch takes it: ZYPEROS_QEMU_RELEASE_URL=file://$OUT tools/qemu-run.sh fetch"
 	exit 0
 fi

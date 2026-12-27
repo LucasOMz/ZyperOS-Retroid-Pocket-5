@@ -67,6 +67,8 @@ check(table.startswith("## Which file?\n") and "| A computer | **ZyperOS Install
       and "| An Android phone and a USB card reader | `ZyperOS-Installer-1.1.2-Android.apk` |" in table
       and "| A GKD Pixel 2 and your own disk image writer | `ZyperOS-v1.1.2-pixel2.img.xz` |" in table,
       "the release's Which file? table: a computer, a phone, the Pixel 2")
+check(rl.which_file("1.1.2", data, ["brick", "pixel2"]) == table and "pixel2" not in rl.which_file("1.1.2", data, ["brick"])
+      and "| A computer |" in rl.which_file("1.1.2", data, ["brick"]), "a release without the Pixel 2's image names no file of it")
 anyone = copy.deepcopy(data)
 anyone["handhelds"].append({"id": "plain", "name": "Plain One", "closed": False, "boards": False, "carried_by": ""})
 check("| A GKD Pixel 2 or a Plain One and your own disk image writer | `ZyperOS-v1.2.0-pixel2.img.xz` or `ZyperOS-v1.2.0-plain.img.xz` |"

@@ -249,6 +249,14 @@ of "Making one" says: what is missing then can still go into the image.
 4. A version like `1.1.1-rc.8` is refused by a plain `tools/release.sh`
    and by `--kit`: only `--rc` makes one.
 
+A candidate can be for some of the devices in `config/devices`:
+`tools/release.sh --rc "brick smartpro"`, with and without the two
+`--publish` forms. It carries those devices' images, packs and lists only.
+On the Test channel every other device stays with the newest candidate that
+has its files, as it does for a candidate without System Update's files, and
+the candidate's installer offers the images it has. A release is always for
+all of them.
+
 A test card (`tools/test-card.sh`, a tag `test/v<version>`) is never a
 release candidate: the Test channel takes only tags `v<a.b.c>-rc.<n>`.
 

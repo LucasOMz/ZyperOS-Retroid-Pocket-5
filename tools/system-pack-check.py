@@ -10,7 +10,8 @@ and one whose root is bigger than a slot does not. Then, on one handheld of
 each table, the ways a pack can be wrong one by one. Last tools/release.sh
 itself, --publish-built in a repository of its own with a gh that only writes
 down what it is asked: a right release gets to its draft, and one with another
-kernel, or a root too big, never asks for one. Python's standard library, xz,
+kernel, or a root too big, never asks for one; a release candidate for one of
+two handhelds gets to its draft with that one's files alone. Python's standard library, xz,
 and OpenSSL 3 for release.sh's rows (left out where there is none).
 """
 import hashlib
@@ -178,7 +179,7 @@ ROOT_A = b"hsqs" + b"the root " * 60000
 def make(top, board, built, pack, root_image=ROOT_A, root_pack=None, slot=MB, version=VERSION):
     """A release's image and pack in top; the names release.sh gives them"""
     d = board.device
-    img = top / ("ZyperOS-v%s-%s.img.xz" % (VERSION, d))
+    img = top / ("ZyperOS-v%s-%s.img.xz" % (version, d))
     boot = fat16({"overlays": {"panel-0.dtbo": b"x" * 700}, "a": {n: built[s] for n, s in board.slot.items()}})
     with open(img, "wb") as f:
         subprocess.run(["xz", "-0", "-c"], input=card(board.gpt, boot, root_image, slot), stdout=f, check=True)
@@ -268,7 +269,7 @@ esac
 """
 
 
-def release_sh(top, device):
+def release_sh(top, device, other):
     """tools/release.sh --publish-built on files built here, up to its draft"""
     # macOS's own is LibreSSL, and Homebrew puts its 3 in no PATH
     for openssl in os.environ.get("OPENSSL", "openssl"), "/opt/homebrew/opt/openssl@3/bin/openssl", "/usr/local/opt/openssl@3/bin/openssl":
@@ -289,15 +290,15 @@ def release_sh(top, device):
     def run(*a, **k):
         return subprocess.run(a, cwd=repo, env=env, capture_output=True, text=True, **k)
     for f in ("Makefile", "installer/src-tauri/Cargo.toml", "installer/src-tauri/Cargo.lock",
-              "android/app/build.gradle.kts", "tools/release.sh", "tools/release-devices.sh", "tools/check-version.sh",
+              "android/app/build.gradle.kts", "tools/release.sh", "src/device/%s_profile.c" % device, "src/device/%s_profile.c" % other, "tools/release-devices.sh", "tools/check-version.sh",
               "tools/set-version.sh", "tools/update-key.sh", "tools/system-pack.py"):
         (repo / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / f, repo / f)
-    for f, text in (("config/devices", device + "\n"), ("docs/releases/v%s.md" % VERSION, "- A point\n"),
+    for f, text in (("config/devices", "%s\n%s\n" % (device, other)), ("docs/releases/v%s.md" % VERSION, "- A point\n"),
                     (".gitignore", "out/\n"),
                     # What release.sh asks of the cores, and the page's words: not what this looks at
                     ("mk/build-small-cores.sh", "exit 0\n"), ("mk/core-stamp.sh", "exit 0\n"),
-                    ("mk/libco-aarch64.sh", "exit 0\n"), ("tools/release-labels.py", "print('words')\n")):
+                    ("mk/libco-aarch64.sh", "exit 0\n"), ("tools/release-labels.py", "import sys\nprint('words for', *sys.argv[3:])\n")):
         (repo / f).parent.mkdir(parents=True, exist_ok=True)
         (repo / f).write_text(text, encoding="utf-8")
     (top / "vendor/cores").mkdir(parents=True)
@@ -312,31 +313,40 @@ def release_sh(top, device):
               ["config", "user.email", "check@localhost"], ["add", "-A"], ["commit", "-q", "-m", VERSION],
               ["remote", "add", "origin", str(top / "origin")], ["push", "-q", "origin", "main"]):
         run("git", *a, check=True)
-    head = run("git", "rev-parse", "HEAD", check=True).stdout.strip()
-    out = repo / "out/release" / ("v" + VERSION)
-    b = Board(device)
-    new, old = b.built("7.1.2-new"), b.built("7.1.2-old")
+    b, b2 = Board(device), Board(other)
+    new, old, new2 = b.built("7.1.2-new"), b.built("7.1.2-old"), b2.built("7.1.2-new")
 
-    def publish(what, wants, draft, **k):
+    def publish(what, wants, draft, args=(), boards=(b, b2), version=VERSION, **k):
+        """release.sh on the files of boards, the first's as k says, the
+        others' right. draft: the files its release create names, or none"""
+        head = run("git", "rev-parse", "HEAD", check=True).stdout.strip()
+        out = repo / "out/release" / ("v" + version)
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
         (top / "gh.log").write_text("")
-        img, pack, unsigned = make(out, b, new, **k)
-        lst = out / ("ZyperOS-%s-system.txt" % device)
-        run("sh", "tools/update-key.sh", "sign", str(unsigned), str(lst), str(key), check=True)
-        unsigned.unlink()
-        names = [img.name, "ZyperOS-v%s-%s-sources.tar" % (VERSION, device), pack.name, lst.name,
-                 "ZyperOS-v%s-%s-update.zpk" % (VERSION, device), "ZyperOS-%s-update.txt" % device]
+        names = []
+        for x in boards:
+            d = x.device
+            img, pack, unsigned = make(out, x, new, version=version, **k) if x is b else make(
+                out, x, new2, x.pack_files(new2), version=version)
+            lst = out / ("ZyperOS-%s-system.txt" % d)
+            run("sh", "tools/update-key.sh", "sign", str(unsigned), str(lst), str(key), check=True)
+            unsigned.unlink()
+            names += [img.name, "ZyperOS-v%s-%s-sources.tar" % (version, d), pack.name, lst.name,
+                      "ZyperOS-v%s-%s-update.zpk" % (version, d), "ZyperOS-%s-update.txt" % d]
         for n in names:
             if not (out / n).exists():
                 (out / n).write_bytes(b"x")
         (out / "SHA256SUMS").write_text("".join(
             "%s  %s\n" % (hashlib.sha256((out / n).read_bytes()).hexdigest(), n) for n in names))
-        (out / "BUILT-FROM").write_text("ZyperOS %s (%s), plastron/ included\n" % (VERSION, head))
-        r = run("bash", "tools/release.sh", "--no-qemu", "--publish-built", stdin=subprocess.DEVNULL)
+        (out / "BUILT-FROM").write_text("ZyperOS %s (%s), plastron/ included\n" % (version, head))
+        r = run("bash", "tools/release.sh", *args, "--no-qemu", "--publish-built", stdin=subprocess.DEVNULL)
         said, asked = r.stdout + r.stderr, (top / "gh.log").read_text()
-        row(r.returncode != 0 and wants in said and ("release create" in asked) == draft, what,
+        create = [l for l in asked.splitlines() if l.startswith("release create")]
+        gets = sorted(w for l in create for w in l.split() if w.startswith("ZyperOS-"))
+        row(r.returncode != 0 and wants in said and gets == (sorted(names) if draft else []) and bool(create) == draft, what,
             "rc %d, gh was asked:\n%s\nit said:\n%s" % (r.returncode, asked, said[-1500:]))
+        shutil.rmtree(out)
     publish("release.sh: a right release gets to its draft", "the check's gh makes no release", True, pack=b.pack_files(new))
     publish("release.sh: another kernel in the pack, and GitHub is asked for no draft",
             "%s's system pack is not its image's system" % device, False, pack=b.pack_files(old))
@@ -347,6 +357,7 @@ def release_sh(top, device):
     # on the files as they come out of the container
     text = (ROOT / "tools/release.sh").read_text(encoding="utf-8")
     part = lambda a, z: text[text.index(a):text.index(z, text.index(a))]
+    out = repo / "out/release" / ("v" + VERSION)
     script = "set -eu\nROOT=%s OUT=. DEVICES=%s VERSION=%s TAG=v%s UPDATES=1 UPDATE_KEY=%s\n" % (
         repo, device, VERSION, VERSION, key)
     script += part("image() {", "\n# System Update (") + "\n" + part("update_files() {", "\n#") + "\n"
@@ -354,8 +365,8 @@ def release_sh(top, device):
     script += "UPDATE_FILES=\n" + part("sign_list() {", "# QEMU's image: exactly")
     for what, pack, signed in (("a right pack's list is signed", b.pack_files(new), True),
                                ("the list of a pack with another kernel is never signed", b.pack_files(old), False)):
-        shutil.rmtree(out)
-        out.mkdir()
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
         make(out, b, new, pack)
         (out / ("ZyperOS-v%s-%s-sources.tar" % (VERSION, device))).write_bytes(b"x")
         up = out / ("ZyperOS-v%s-%s-update.zpk" % (VERSION, device))
@@ -365,6 +376,25 @@ def release_sh(top, device):
         r = subprocess.run(["bash", "-c", script], cwd=out, env=env, capture_output=True, text=True)
         have = (out / ("ZyperOS-%s-system.txt" % device)).exists()
         row(have == signed and (r.returncode == 0) == signed, "release.sh, after the build: " + what, r.stdout + r.stderr)
+    shutil.rmtree(out)
+
+    # A release candidate for one of the two: its version and notes on a
+    # branch of main, as docs/releases/README.md makes one
+    rc = VERSION + "-rc.2"
+    run("sh", "tools/set-version.sh", rc, check=True)
+    (repo / ("docs/releases/v%s.md" % rc)).write_text("- A point\n", encoding="utf-8")
+    for a in (["checkout", "-q", "-b", "rc"], ["add", "-A"], ["commit", "-q", "-m", rc]):
+        run("git", *a, check=True)
+    one = dict(boards=(b,), version=rc, pack=b.pack_files(new))
+    publish("release.sh --rc %s: a candidate for it alone gets to its draft, with its System Update files and no other's" % device,
+            "the check's gh makes no release", True, args=("--rc", device), **one)
+    publish("release.sh --rc: without a list it is for every handheld, so one's files are not enough",
+            "SHA256SUMS has no ZyperOS-v%s-%s.img.xz" % (rc, other), False, args=("--rc",), **one)
+    publish("release.sh --rc %s: another kernel in its pack stops it as well" % device,
+            "%s's system pack is not its image's system" % device, False, args=("--rc", device), **dict(one, pack=b.pack_files(old)))
+    publish("release.sh --rc: a handheld that is not in config/devices", "which has no nosuch", False, args=("--rc", device + " nosuch"), **one)
+    publish("release.sh --rc: a handheld twice", "is listed twice", False, args=("--rc", "%s %s" % (device, device)), **one)
+    publish("release.sh --rc: an empty list is no list", "usage:", False, args=("--rc", ""), **one)
 
 
 def main():
@@ -376,7 +406,7 @@ def main():
         boards = [Board(d) for d in devices]
         for gpt in (False, True):
             one_by_one(top, next(b for b in boards if b.gpt == gpt))
-        release_sh(top, devices[0])
+        release_sh(top, devices[0], devices[1])
     print("check-system-pack: " + ("%d failed" % fails if fails else "all passed"))
     sys.exit(1 if fails else 0)
 
