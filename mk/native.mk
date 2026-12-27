@@ -41,7 +41,7 @@ MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c
             src/portload.c src/loadstate.c src/powerask.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c \
             src/reccard.c src/offpanel.c src/record.c src/record_begin.c src/corner.c src/recsign.c src/report_screen.c src/reportsend.c src/reportcard.c src/saver_card.c src/saver_screen.c src/putdown.c src/putdown_home.c src/putdown_page.c src/testbuild_screen.c \
             src/scraper_screen.c src/search_page.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
-            src/share_screen.c src/shelfbuild.c src/shareview_screen.c src/sharepanel.c src/codepage.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
+            src/share_screen.c src/sheetdoor.c src/shelfbuild.c src/shareview_screen.c src/sharepanel.c src/codepage.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
             src/storage_screen.c src/mesh_screen.c src/store_art.c src/store_page.c src/store_pic.c src/store_run.c src/store_screen.c src/sync_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \
             src/update_screen.c src/usb_mode_screen.c src/usbcable_screen.c src/usbdrive_screen.c src/whatsnew.c src/xfer_screen.c src/zyperdraw.c
 
