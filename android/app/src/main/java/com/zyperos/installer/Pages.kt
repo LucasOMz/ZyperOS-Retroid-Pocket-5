@@ -53,6 +53,8 @@ data class CardInfo(
     val boardLines: R36sBoot.CardLines? = null,
     /** Which card it is (CardProbe.idOf): a reader stays the same while its card is swapped */
     val id: Long? = null,
+    /** The start lines the card's own r36s-boot.txt gives (zy_start, zy_quick), for a handheld with boards; null for none or none readable */
+    val ownLines: R36sBoot.OwnLines? = null,
 )
 
 /**
@@ -114,6 +116,8 @@ data class UiState(
     val lost: Reader? = null,
     /** None until chosen, or Update when the card can take it. Never Erase by itself */
     val action: Action? = null,
+    /** Fix a dark screen chosen: an Update card of an R36S's card that also writes both start lines */
+    val dark: Boolean = false,
     /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
     val board: String? = null,
     /** The stock card read on the Board step, and whether it is being read (Pages.withStock) */
@@ -179,6 +183,10 @@ data class Plan(
     val keeps: Boolean = false,
     /** The card's own board lines, put in the image's file when [keeps]; null for none, nothing written */
     val keepLines: R36sBoot.CardLines? = null,
+    /** The card's own start lines an update keeps, its board picked or kept; null for none, and for an erase */
+    val ownLines: R36sBoot.OwnLines? = null,
+    /** Fix a dark screen: the update writes both start lines whatever the card has */
+    val dark: Boolean = false,
     /** The board row the card's own zy_board_id names, when [keeps] and it is one */
     val keepBoard: InstallerData.Board? = null,
     /** A rumble motor the owner added, written with the board: its zy_board= line */
@@ -262,6 +270,10 @@ class Pages(val data: InstallerData) {
     /** What the card can take: Update, where it can be done; else nothing until the player chooses */
     fun defaultAction(s: UiState, r: Reader?): Action? =
         if (r?.card != null && s.device != null && updateBlocked(s, r) == null) Action.UPDATE else null
+
+    /** Whether What to do offers Fix a dark screen: an R36S's card that Update card can take */
+    fun darkOffered(s: UiState, r: Reader?): Boolean =
+        handheld(s.device)?.boards == true && r?.card != null && updateBlocked(s, r) == null
 
     /** The boards to pick, for a handheld whose board is picked: the R36S's */
     fun boards(s: UiState): List<InstallerData.Board> =
@@ -492,14 +504,14 @@ class Pages(val data: InstallerData) {
 
     /** The handheld, chosen by hand: what to do is chosen again for it */
     fun setDevice(s: UiState, id: String): UiState =
-        s.copy(device = id, deviceByHand = true).let { it.copy(action = defaultAction(it, selected(it))) }
+        s.copy(device = id, deviceByHand = true).let { it.copy(action = defaultAction(it, selected(it)), dark = false) }
 
     /** A card chosen, or read: its handheld, unless one was chosen by hand; and what to do, again */
     fun cardChanged(s: UiState): UiState {
         val r = selected(s)
         val d = r?.card?.device
         val t = if (d != null && !s.deviceByHand) s.copy(device = d) else s
-        return t.copy(action = defaultAction(t, r), eraseFor = null, lost = null)
+        return t.copy(action = defaultAction(t, r), dark = false, eraseFor = null, lost = null)
     }
 
     /**
@@ -577,12 +589,16 @@ class Pages(val data: InstallerData) {
         return if (i > 0) go(s, f[i - 1]) else s
     }
 
+    /** The two start lines Fix a dark screen writes: the plain start and the quick loader off */
+    private val DARK = R36sBoot.OwnLines("plain", "0")
+
     /** What the write does, from the choices */
     fun plan(s: UiState): Plan? {
         val r = selected(s) ?: return null
         val c = r.card ?: return null
         val h = handheld(s.device) ?: return null
         val action = s.action ?: return null
+        val dark = s.dark && action == Action.UPDATE && darkOffered(s, r)
         val keeps = keepsBoard(s)
         val board = if (keeps) null else boardFor(s)
         val motor = motorFor(s)
@@ -593,6 +609,8 @@ class Pages(val data: InstallerData) {
             board = board?.takeIf { it.value() != null },
             keeps = keeps,
             keepLines = if (keeps) c.boardLines else null,
+            ownLines = if (dark) DARK else if (action == Action.UPDATE) c.ownLines else null,
+            dark = dark,
             keepBoard = keptRow(s),
             motor = motor,
             writes = if (motor) board?.withMotor(data.r36s.motor) else board?.takeIf { it.value() != null },

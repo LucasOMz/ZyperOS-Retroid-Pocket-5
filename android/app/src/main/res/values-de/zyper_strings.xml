@@ -68,6 +68,8 @@
     <string name="zy_update_card">Karte aktualisieren</string>
     <string name="zy_update_what">Schreibt das neue System. Spiele, Musik und Spielstände bleiben erhalten.</string>
     <string name="zy_update_none">Auf dieser Karte ist kein ZyperOS zum Aktualisieren.</string>
+    <string name="zy_fix_dark">Dunklen Bildschirm beheben</string>
+    <string name="zy_fix_dark_what">Für einen R36S, der seit dem Update nichts mehr anzeigt. Deine Spiele und Spielstände bleiben erhalten.</string>
     <string name="zy_erase_install">Löschen und installieren</string>
     <string name="zy_erase_what">Löscht alles auf der Karte und installiert dann ZyperOS darauf.</string>
     <string name="zy_action_add_note">PICO-8 oder PortMaster zu einer Karte mit ZyperOS hinzufügen und Aktualisieren über Flash Drive gibt es in ZyperOS Installer auf einem Computer. Sie schreiben die Spiele-Partition der Karte, was diese App nicht kann.</string>
@@ -203,6 +205,7 @@
     <string name="zy_finished_fresh">ZyperOS ist auf der Karte</string>
     <string name="zy_finished_update">Die Karte ist aktualisiert</string>
     <string name="zy_finished_written">Die Karte ist geschrieben</string>
+    <string name="zy_finished_dark">Steck die Karte ein und drücke POWER.</string>
     <string name="zy_finished_held">Die App hält den Kartenleser fest, daher lässt das Handy die Karte in Ruhe. Du kannst ihn abziehen und die Karte herausnehmen.</string>
     <string name="zy_finished_fresh_what">Steck sie in %1$s und schalte das Gerät ein. Der erste Start erstellt die ZYPEROS-Partition für deine Spiele und dauert etwas länger. Danach zeigt es dir, wie du Spiele hinzufügst.</string>
     <string name="zy_finished_update_what">Steck sie in %1$s und schalte das Gerät ein. Spiele, Musik und Spielstände sind wie vorher.</string>

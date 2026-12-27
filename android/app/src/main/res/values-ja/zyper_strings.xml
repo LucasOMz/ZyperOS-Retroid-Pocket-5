@@ -68,6 +68,8 @@
     <string name="zy_update_card">カードを更新</string>
     <string name="zy_update_what">新しいシステムを書き込みます。ゲーム、音楽、セーブデータはそのまま残ります。</string>
     <string name="zy_update_none">このカードには更新できる ZyperOS がありません。</string>
+    <string name="zy_fix_dark">真っ暗な画面を直す</string>
+    <string name="zy_fix_dark_what">更新してから何も表示されない R36S 向けです。ゲームとセーブデータは残ります。</string>
     <string name="zy_erase_install">消去してインストール</string>
     <string name="zy_erase_what">カードの中身をすべて消去してから、ZyperOS を入れます。</string>
     <string name="zy_action_add_note">ZyperOS が入ったカードへの PICO-8 や PortMaster の追加と、Flash Drive 経由の更新は、パソコンの ZyperOS Installer で行います。どちらもカードのゲーム用パーティションに書き込むため、このアプリではできません。</string>
@@ -203,6 +205,7 @@
     <string name="zy_finished_fresh">ZyperOS がカードに入りました</string>
     <string name="zy_finished_update">カードを更新しました</string>
     <string name="zy_finished_written">カードに書き込みました</string>
+    <string name="zy_finished_dark">カードを入れて POWER を押してください。</string>
     <string name="zy_finished_held">アプリがカードリーダーを保持しているため、スマホはカードに触れません。抜いて、カードを取り出せます。</string>
     <string name="zy_finished_fresh_what">%1$s に入れて電源を入れてください。初回起動でゲーム用の ZYPEROS パーティションを作るため、少し時間がかかります。その後、ゲームの追加方法が表示されます。</string>
     <string name="zy_finished_update_what">%1$s に入れて電源を入れてください。ゲーム、音楽、セーブデータはそのままです。</string>

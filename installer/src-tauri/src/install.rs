@@ -19,6 +19,9 @@ pub enum Action {
     Update,
     /// A fresh install: the image says which table it has
     Fresh,
+    /// Fix a dark screen, for an R36S's card: an update that also writes
+    /// both start lines (r36s.rs, own_lines), whatever the card's own file has
+    Dark,
 }
 
 impl Action {
@@ -26,6 +29,7 @@ impl Action {
         match s {
             "update" => Some(Action::Update),
             "fresh" => Some(Action::Fresh),
+            "dark" => Some(Action::Dark),
             _ => None,
         }
     }
@@ -34,7 +38,12 @@ impl Action {
         match self {
             Action::Update => "update",
             Action::Fresh => "fresh",
+            Action::Dark => "dark",
         }
+    }
+    /// Whether it writes the system part over a card's own, keeping the rest
+    pub fn updates(self) -> bool {
+        self != Action::Fresh
     }
 }
 
@@ -173,12 +182,14 @@ fn write_on<R: Reach>(
     // the boot partition is made with that panel's line, or the R36S's board
     // lines the card has (r36s.rs, keep_into_boot)
     let keep = board == Some(crate::cards::KEEP);
-    if keep && action != Action::Update {
+    if keep && !action.updates() {
         return Err("Only an update keeps the card's board. Nothing was written.".into());
     }
     // `board` the page's pick, `kept` the card's own r36s-boot.txt to keep
-    let mut build = |board: Option<&str>, kept: Option<&str>| -> Result<Option<BootOver>, String> {
-        Ok(if folders.is_empty() && board.is_none() && kept.is_none() && handheld.is_none() && home.is_none() {
+    // its board's lines from, `own` the same to keep its start lines from
+    let mut build = |board: Option<&str>, kept: Option<&str>, own: Option<&str>| -> Result<Option<BootOver>, String> {
+        let own = own.filter(|text| !crate::r36s::own_lines(text).is_empty());
+        Ok(if folders.is_empty() && board.is_none() && kept.is_none() && own.is_none() && handheld.is_none() && home.is_none() {
             None
         } else {
             if p8.is_some() {
@@ -193,7 +204,7 @@ fn write_on<R: Reach>(
             }
             // The R36S's board's lines in its r36s-boot.txt, or a handheld's
             // panel in its own boot file (panels.rs), read back from the FAT
-            // before the card is opened; the writer then compares the card with
+            // before the card is written; the writer then compares the card with
             // these bytes, as with every other
             if let Some(board) = board {
                 boot = match crate::panels::find(board) {
@@ -210,6 +221,11 @@ fn write_on<R: Reach>(
             if let Some(d) = handheld.and_then(crate::cards::Device::from_id) {
                 boot = crate::carried::into_card(boot, d)?;
             }
+            // The card's own start lines, whatever the board (r36s.rs,
+            // own_into_boot), read back the same way
+            if let Some(card) = own {
+                boot = crate::r36s::own_into_boot(boot, card)?;
+            }
             // The home's systems, read back the same way
             if let Some(home) = &home {
                 boot = crate::home::into_boot(boot, home)?;
@@ -219,9 +235,12 @@ fn write_on<R: Reach>(
     };
     // An update's start, from the image, before the card is opened
     let skip = match action {
-        Action::Update => Some(update_skip(source)?),
+        Action::Update | Action::Dark => Some(update_skip(source)?),
         Action::Fresh => None,
     };
+    if action == Action::Dark {
+        dark_fits(action, crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?)?;
+    }
     let (over, mut card) = if keep {
         let device = crate::image::device_of(source)
             .ok()
@@ -231,9 +250,9 @@ fn write_on<R: Reach>(
         let mut card = reach.open(card_id)?;
         let over = match device.spec().panels {
             Some(panels) => crate::panels::on_device(&mut card, panels)
-                .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None)),
-            None => crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT)
-                .and_then(|text| build(None, text.as_deref())),
+                .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None, None)),
+            None => crate::cardfile::lines_on_device(&mut card, crate::r36s::BOOT_TXT)
+                .and_then(|text| build(None, text.as_deref(), own_text(action, text.clone()).as_deref())),
         };
         match over {
             Ok(over) => (over, card),
@@ -243,18 +262,37 @@ fn write_on<R: Reach>(
             }
         }
     } else {
-        let over = build(board, None)?;
-        let mut card = reach.open(card_id)?;
+        // An update of an R36S's card keeps the card's own start lines
+        // whatever the page picked (r36s.rs, own_into_boot): the card is
+        // opened first and its r36s-boot.txt read on it, as when its board is
+        // kept
+        let image = match action {
+            Action::Update | Action::Dark => crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?,
+            Action::Fresh => None,
+        };
+        let (over, mut card) = if keeps_own_lines(action, image) {
+            let mut card = reach.open(card_id)?;
+            match crate::cardfile::lines_on_device(&mut card, crate::r36s::BOOT_TXT).and_then(|text| build(board, None, own_text(action, text).as_deref())) {
+                Ok(over) => (over, card),
+                Err(e) => {
+                    reach.close(card, card_id);
+                    return Err(e);
+                }
+            }
+        } else {
+            let over = build(board, None, None)?;
+            (over, reach.open(card_id)?)
+        };
         // An update for the image's own handheld of a card whose
         // brick-boot.txt names one the image carries (a Brick Pro's card
         // chosen as a Brick's, where this computer didn't mount its boot
         // partition for the page to read it): refused, read in place on the
         // card, as the update would write the image's boot partition without
         // the line and the handheld would start as the other
-        if action == Action::Update && handheld.is_none() {
-            let named = match crate::image::device_of(source) {
-                Ok(Some(system)) => crate::carried::on_device(&mut card, system),
-                _ => Ok(None),
+        if action.updates() && handheld.is_none() {
+            let named = match image {
+                Some(system) => crate::carried::on_device(&mut card, system),
+                None => Ok(None),
             };
             match named {
                 Ok(None) => {}
@@ -567,9 +605,87 @@ fn needed_by(source: &Path, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn 
     crate::closed::of_image(&|| crate::image::open(source), progress, cancelled)
 }
 
+/// Whether an update reads the card's own start lines to keep them (r36s.rs,
+/// own_lines): for the image of a handheld with boards (the R36S's, which
+/// the RGB20S's card is too), whatever the page picked. Asked of the image,
+/// as the lines are in its boot file, Not sure and a carried handheld too
+fn keeps_own_lines(action: Action, image: Option<crate::cards::Device>) -> bool {
+    action.updates() && image.is_some_and(|d| !d.spec().boards.is_empty())
+}
+
+/// The two start lines Fix a dark screen writes: the plain start and the
+/// quick loader off, as a dark R36S starts with them
+const DARK: &str = "zy_start=plain\nzy_quick=0\n";
+
+/// The card's own r36s-boot.txt (`card`) an update keeps its start lines
+/// from (r36s.rs, own_lines): for Fix a dark screen, with both start lines
+/// after the card's own, so they are the ones the system reads
+fn own_text(action: Action, card: Option<String>) -> Option<String> {
+    match action {
+        Action::Dark => Some(format!("{}\n{DARK}", card.unwrap_or_default())),
+        _ => card,
+    }
+}
+
+/// Whether Fix a dark screen can write the image (`image`): the image of a
+/// handheld with boards, an R36S's card. Any other action fits
+fn dark_fits(action: Action, image: Option<crate::cards::Device>) -> Result<(), String> {
+    if action != Action::Dark || image.is_some_and(|d| !d.spec().boards.is_empty()) {
+        return Ok(());
+    }
+    Err("Fix a dark screen is for an R36S's card. Nothing was written.".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fix a dark screen: an update of an R36S's card that writes both start
+    /// lines whatever the card's own r36s-boot.txt has, none, others or one
+    /// of them, and is otherwise an update. Refused, nothing written, for an
+    /// image of a handheld without boards
+    #[test]
+    fn fix_a_dark_screen_is_an_update_that_writes_both_start_lines() {
+        use crate::cards::dev;
+        assert_eq!(Action::parse("dark"), Some(Action::Dark));
+        assert_eq!(Action::Dark.word(), "dark");
+        assert!(Action::Dark.updates() && Action::Update.updates() && !Action::Fresh.updates());
+        assert!(keeps_own_lines(Action::Dark, Some(dev("r36s"))));
+        assert!(keeps_own_lines(Action::Dark, Some(dev("rgb20s").image())));
+        let both = [("zy_start", "plain"), ("zy_quick", "0")];
+        for card in [None, Some(""), Some("zy_start=fast\r\nzy_quick=1\r\n"), Some("#zy_start=plain\n"), Some("zy_quick=0"), Some("zy_start=plain\n")] {
+            let text = own_text(Action::Dark, card.map(String::from)).unwrap();
+            assert_eq!(crate::r36s::own_lines(&text), both, "{card:?}");
+        }
+        // An update takes the card's own as it is
+        assert_eq!(own_text(Action::Update, Some("zy_start=fast\n".into())).as_deref(), Some("zy_start=fast\n"));
+        assert_eq!(own_text(Action::Update, None), None);
+        assert!(dark_fits(Action::Dark, Some(dev("r36s"))).is_ok());
+        assert!(dark_fits(Action::Dark, Some(dev("rgb20s").image())).is_ok());
+        for id in ["pixel2", "brick", "smartpros", "rg35xxsp", "g350"] {
+            let e = dark_fits(Action::Dark, Some(dev(id).image())).unwrap_err();
+            assert!(e.contains("R36S") && e.contains("Nothing was written"), "{id}: {e}");
+        }
+        assert!(dark_fits(Action::Dark, None).is_err(), "an image whose handheld this installer doesn't know");
+        assert!(dark_fits(Action::Update, Some(dev("brick"))).is_ok(), "an update of another handheld");
+    }
+
+    /// An update keeps the card's own start lines for an image of a handheld
+    /// with boards, whatever the page picked: a board, Not sure, Not sure with
+    /// the motor, or the RGB20S that image carries all write the R36S's image,
+    /// which is what is asked. An erase, and the images of handhelds without
+    /// boards, never read them
+    #[test]
+    fn an_update_reads_the_cards_start_lines_by_its_image() {
+        use crate::cards::dev;
+        assert!(keeps_own_lines(Action::Update, Some(dev("r36s"))));
+        assert!(keeps_own_lines(Action::Update, Some(dev("rgb20s").image())), "the RGB20S, on the R36S's image");
+        assert!(!keeps_own_lines(Action::Fresh, Some(dev("r36s"))), "an erase");
+        for id in ["pixel2", "brick", "brickpro", "smartpro", "smartpros", "g350", "rg35xxsp"] {
+            assert!(!keeps_own_lines(Action::Update, Some(dev(id).image())), "{id}");
+        }
+        assert!(!keeps_own_lines(Action::Update, None), "an image whose handheld this installer doesn't know");
+    }
 
     #[test]
     fn reads_the_helpers_lines() {

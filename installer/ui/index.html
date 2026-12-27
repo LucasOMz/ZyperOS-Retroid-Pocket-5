@@ -65,6 +65,12 @@
 				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5"/></svg></span>
 				<span class="text"><b>Update card</b><span id="update-what">Keeps the games, music and saves.</span></span>
 			</button>
+			<!-- An R36S's card only: Update card that also writes both start
+			     lines, the plain start and the quick loader off (install.rs, Dark) -->
+			<button class="row" data-value="dark" role="radio" hidden>
+				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17z M9 20h6 M12 16v4 M8.5 10.5l2.5 2.5 4.5-4.5"/></svg></span>
+				<span class="text"><b>Fix a dark screen</b><span>For an R36S that shows nothing since the update. Your games and saves stay.</span></span>
+			</button>
 			<button class="row erase" data-value="fresh" role="radio">
 				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z M12 10v4.5 M12 17v.2"/></svg></span>
 				<span class="text"><b>Erase and install</b><span>Erases everything on the card, then puts ZyperOS on it.</span></span>

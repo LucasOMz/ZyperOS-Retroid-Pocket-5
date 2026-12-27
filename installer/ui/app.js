@@ -242,6 +242,8 @@ const state = {
 	// The card chosen has been out of the computer since, or another was seen
 	// in its place, so what is there now may be another: chosen again by hand
 	cardLeft: false,
+	// Fix a dark screen chosen: action is "update", and the write is "dark"
+	dark: false,
 	// The review's box, ticked for this card ("id size key"), for an erase
 	eraseFor: null,
 	// The steps of the last write, for the track while it runs and after
@@ -825,6 +827,7 @@ function render() {
 	if (state.action === "add" && card && (!addable(card) || addBlocked(card))) state.action = null;
 	if (state.action === "drive" && !updatable(card)) state.action = null;
 	if (state.action !== "drive" && updatable(card)) state.action = defaultAction(card);
+	if (state.action !== "update" || !darkOffered(card)) state.dark = false;
 	askDrive(card);
 	// A step with nothing to ask now: the one before it
 	if (state.screen === "main" && !applies(state.step, card)) {
@@ -992,9 +995,14 @@ function askDrive(card) {
 	});
 }
 
+// Fix a dark screen: offered for an R36S's card that Update card can take
+function darkOffered(card) {
+	return state.device === "r36s" && !!card && !updatable(card) && !updateBlocked(card);
+}
+
 // What to do: Update where the card has ZyperOS for this handheld (else it
-// says why not), Erase and install always, and Add for a card that has
-// started
+// says why not), Fix a dark screen for an R36S's, Erase and install always,
+// and Add for a card that has started
 function renderAction(card) {
 	const blocked = updateBlocked(card);
 	const row = (v) => document.querySelector(`[data-group=action] [data-value="${v}"]`);
@@ -1004,6 +1012,9 @@ function renderAction(card) {
 	up.hidden = drive;
 	up.disabled = drive || !!blocked;
 	$("update-what").textContent = blocked || "Writes the new system. Keeps the games, music and saves.";
+	const dark = row("dark");
+	dark.hidden = !darkOffered(card);
+	dark.disabled = dark.hidden;
 	row("fresh").hidden = drive;
 	row("fresh").disabled = drive;
 	row("drive").hidden = !drive;
@@ -1018,7 +1029,7 @@ function renderAction(card) {
 	add.disabled = add.hidden || !!why;
 	$("add-title").textContent = addName(state.device);
 	$("add-what").textContent = why || "Writes no system. Keeps everything else.";
-	setOn("action", state.action);
+	setOn("action", state.dark ? "dark" : state.action);
 }
 
 // The R36S's boards as a list: the names printed on its boards, the most
@@ -1336,7 +1347,8 @@ function renderReview(card) {
 	const rows = [
 		["device", "Handheld", DEVICE[state.device] + (plan.board ? " · " + boardLabel(plan.board) : "")
 			+ (plan.motor ? " · rumble motor added" : "")],
-		["action", "What to do", add ? addTitle(card) : fresh ? "Erase and install" : drive ? "Update over Flash Drive" : "Update card"],
+		["action", "What to do", add ? addTitle(card) : fresh ? "Erase and install" : drive ? "Update over Flash Drive"
+			: plan.dark ? "Fix a dark screen" : "Update card"],
 	];
 	// The handheld's own Update Channel picks it: nothing to change here
 	if (drive) rows.push([null, "ZyperOS", "ZyperOS " + driveVersion(card) + ", from GitHub · " + channel(card.handheld) + " channel"]);
@@ -1426,6 +1438,7 @@ function planFor(card) {
 	const board = boardFor(state.device, action);
 	return { card, device: state.device, action, pico8: withP8 ? state.pico8 : null,
 		rides: withP8 && !add && rides(card, action), board, motor: motorFor(board), keep: boardKept(state.device, action),
+		dark: state.dark && action === "update" && darkOffered(card),
 		portmaster: withPM, pmLater: !!PORTS[state.device] && !add && !withPM && (action === "fresh" || !card.started),
 		systemsOff: applies("systems", card) ? systemsOff(state.device) : [] };
 }
@@ -1438,6 +1451,7 @@ function setDevice(id, byHand) {
 	state.device = id;
 	state.deviceByHand = byHand;
 	state.action = defaultAction(selected());
+	state.dark = false;
 }
 
 // A card chosen: its device, unless the device was chosen by hand or isn't
@@ -1455,6 +1469,7 @@ function cardChanged() {
 	const d = cardDevice(card);
 	if (d && !state.deviceByHand && offered().includes(d)) state.device = d;
 	state.action = defaultAction(card);
+	state.dark = false;
 	render();
 }
 
@@ -1578,7 +1593,9 @@ $("stock-ok").addEventListener("change", (e) => answerStock(e.target.checked));
 document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
-	state.action = b.dataset.value;
+	// Fix a dark screen is Update card, written with both start lines
+	state.dark = b.dataset.value === "dark";
+	state.action = state.dark ? "update" : b.dataset.value;
 	render();
 });
 $("motor-row").addEventListener("click", () => {
@@ -1749,7 +1766,7 @@ async function begin() {
 	$("cancel").disabled = false;
 	show("working");
 	try {
-		await invoke("start", { card: c.card.id, size: c.card.size_bytes, key: c.card.key, device: c.device, action: c.action,
+		await invoke("start", { card: c.card.id, size: c.card.size_bytes, key: c.card.key, device: c.device, action: c.dark ? "dark" : c.action,
 			image: local ? state.image.path : null, pico8: c.pico8 ? c.pico8.path : null,
 			portmaster: !!c.portmaster, board: c.keep ? "keep" : boardValue(c.board, c.motor),
 			systemsOff: c.systemsOff });
@@ -1897,6 +1914,9 @@ function finish(f) {
 			$("finished-what").textContent = "Put it in " + where + " and turn it on."
 				+ (job.pico8 ? " PICO-8 carts open in it now, and Splore is the PICO-8 shelf's first entry." : "")
 				+ (job.portmaster ? pmDone : "");
+		} else if (job.dark) {
+			$("finished-title").textContent = "The card is updated";
+			$("finished-what").textContent = "Put the card in and press POWER.";
 		} else {
 			$("finished-title").textContent = job.action === "fresh" ? "ZyperOS is on the card" : "The card is updated";
 			$("finished-what").textContent = "Put it in " + where + " and turn it on."

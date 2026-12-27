@@ -8,7 +8,7 @@ built on [EtchDroid](https://github.com/EtchDroid/EtchDroid)'s USB writer.
 
 Its screens are in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
 Beard and Salt & Pepper themes, lime for what is on), at the desktop
-installer's sizes and with its motion, in the firmware's ten languages
+installer's sizes and with its motion, in the firmware's eleven languages
 ([res/strings/GLOSSARY.md](../res/strings/GLOSSARY.md)).
 
 ## Download
@@ -45,13 +45,19 @@ page.
      partition table and boot partition's name say it is this handheld's
      ZyperOS card (the desktop's `plan_update`). The games partition and the
      table are never written.
+   - **Fix a dark screen**, an R36S's card that Update card can take: Update
+     card, with `zy_start=plain` and `zy_quick=0` written in
+     `r36s-boot.txt` once each whatever the card had, as the desktop does.
    - **Erase and install:** the whole card. Never chosen by itself.
 4. **Board** (the R36S): the name printed on its board (the R36S Plus's and
    the R36H's among them), a clone board, or a panel by its name; its lines
    go into the image's `r36s-boot.txt` (the R36H's boards also name it), and
    an image with no overlay for it is refused. Beside a genuine board (Not
    sure too), a rumble motor its owner added, off until chosen, adds the
-   motor's line (`zy_board=motor`). *Read my stock card* reads the card the
+   motor's line (`zy_board=motor`). An update keeps the card's own
+   `zy_start=plain` (its last line) and `zy_quick=0` (any line of it)
+   whatever the board, *Not sure* and the RGB20S too, once each.
+   *Read my stock card* reads the card the
    R36S came with, in the same reader, and shows the boards it fits, by the
    device tree its boot partition starts (`core/StockTree.java`); *Choose a
    .dtb file* does it from a copy of the tree. The only board is picked; of

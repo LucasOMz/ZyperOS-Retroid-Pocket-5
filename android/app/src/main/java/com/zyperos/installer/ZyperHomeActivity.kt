@@ -127,6 +127,7 @@ class ZyperHomeActivity : ComponentActivity() {
         override fun device(id: String) = vm.chooseDevice(id)
         override fun card(key: String) = vm.chooseCard(key)
         override fun action(a: Action) = vm.chooseAction(a)
+        override fun dark() = vm.chooseDark()
         override fun board(id: String) = vm.chooseBoard(id)
         override fun stockCard() = vm.readStockCard()
         // Android knows no type for a .dtb, so every file shows

@@ -52,7 +52,9 @@ object CardReaders {
             val panel = CardProbe.panelOf(disk, card, data.panels(system))
             // A handheld with boards: the lines its card's own boot file has, which an update keeps
             val boardLines = if (system != null && data.handheld(system)?.boards == true) CardProbe.boardLinesOf(disk, card, data.r36s) else null
-            CardInfo(disk.size(), device, card.started, card.label, panel = panel, boardLines = boardLines, id = CardProbe.idOf(disk))
+            // and its start lines, which an update keeps whatever the board
+            val ownLines = if (system != null && data.handheld(system)?.boards == true) CardProbe.ownLinesOf(disk, card, data.r36s) else null
+            CardInfo(disk.size(), device, card.started, card.label, panel = panel, boardLines = boardLines, ownLines = ownLines, id = CardProbe.idOf(disk))
         }
     }
 
