@@ -283,6 +283,7 @@ ja = 1月
 it = Gennaio
 vi = Tháng 1
 ko = 1월
+ru = января
 
 [clock.dated_feb]
 en = February
@@ -295,6 +296,7 @@ ja = 2月
 it = Febbraio
 vi = Tháng 2
 ko = 2월
+ru = февраля
 
 [clock.dated_mar]
 en = March
@@ -307,6 +309,7 @@ ja = 3月
 it = Marzo
 vi = Tháng 3
 ko = 3월
+ru = марта
 
 [clock.dated_apr]
 en = April
@@ -319,6 +322,7 @@ ja = 4月
 it = Aprile
 vi = Tháng 4
 ko = 4월
+ru = апреля
 
 [clock.dated_may]
 en = May
@@ -331,6 +335,7 @@ ja = 5月
 it = Maggio
 vi = Tháng 5
 ko = 5월
+ru = мая
 
 [clock.dated_jun]
 en = June
@@ -343,6 +348,7 @@ ja = 6月
 it = Giugno
 vi = Tháng 6
 ko = 6월
+ru = июня
 
 [clock.dated_jul]
 en = July
@@ -355,6 +361,7 @@ ja = 7月
 it = Luglio
 vi = Tháng 7
 ko = 7월
+ru = июля
 
 [clock.dated_aug]
 en = August
@@ -367,6 +374,7 @@ ja = 8月
 it = Agosto
 vi = Tháng 8
 ko = 8월
+ru = августа
 
 [clock.dated_sep]
 en = September
@@ -379,6 +387,7 @@ ja = 9月
 it = Settembre
 vi = Tháng 9
 ko = 9월
+ru = сентября
 
 [clock.dated_oct]
 en = October
@@ -391,6 +400,7 @@ ja = 10月
 it = Ottobre
 vi = Tháng 10
 ko = 10월
+ru = октября
 
 [clock.dated_nov]
 en = November
@@ -403,6 +413,7 @@ ja = 11月
 it = Novembre
 vi = Tháng 11
 ko = 11월
+ru = ноября
 
 [clock.dated_dec]
 en = December
@@ -415,6 +426,7 @@ ja = 12月
 it = Dicembre
 vi = Tháng 12
 ko = 12월
+ru = декабря
 
 [clock.short_jan]
 note = The month in the MENU row's date (Oct 3, 6:12 AM), short. tight

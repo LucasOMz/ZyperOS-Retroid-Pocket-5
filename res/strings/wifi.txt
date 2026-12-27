@@ -125,6 +125,7 @@ ja = Wi-Fi をオフにできませんでした
 it = Il Wi-Fi non si è disattivato
 vi = Wi-Fi không tắt được
 ko = Wi-Fi를 끄지 못했습니다
+ru = Wi-Fi не выключился
 
 [wifi.connecting]
 note = One line on a panel while the handheld joins a network.

@@ -1677,7 +1677,7 @@
  "ZyperBot found nothing to flag. It goes into the store in 48 hours, unless someone reports it.": "ZyperBot không thấy gì cần gắn cờ. Nó sẽ vào cửa hàng sau 48 giờ, trừ khi có người báo cáo.",
  "ZyperBot is not sure": "ZyperBot không chắc chắn",
  "A maintainer refused a version of it before": "Người bảo trì từng từ chối một phiên bản của nó",
- "Approved. GitHub did not merge its pull request: it waits on To review.": "Đã duyệt. GitHub chưa gộp pull request của nó: nó đang chờ ở mục Cần duyệt.",
+ "Approved. GitHub did not merge its pull request: it waits in the Control Room.": "Đã duyệt. GitHub chưa gộp pull request của nó: nó đang chờ ở Phòng điều khiển.",
  "Commit": "Commit",
  "GitHub did not merge its pull request": "GitHub chưa gộp pull request của nó",
  "It changed since you looked. Look again.": "Nó đã thay đổi kể từ khi bạn xem. Hãy xem lại.",

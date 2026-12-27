@@ -588,6 +588,7 @@ ja = アップデートはインストールされませんでした。繰り返
 it = L'aggiornamento non è stato installato. Se succede di nuovo, usa Segnala un bug.
 vi = Bản cập nhật chưa được cài. Nếu việc này lặp lại, hãy dùng Báo lỗi.
 ko = 업데이트가 설치되지 않았습니다. 또 이런 일이 생기면 버그 신고를 이용하세요.
+ru = Обновление не установлено. При повторе выберите «Сообщить об ошибке».
 
 [update.back_failed]
 note = In download_failed's place: the player asked for Roll Back (update.roll_back_to) and it could not be written; the version that runs is as it was. Report a Bug is MENU's row, report.row: the language's own name for it. The second sentence is install_failed's. No longer than install_failed
@@ -601,6 +602,7 @@ ja = 前のバージョンに戻せませんでした。繰り返す場合は「
 it = Non è stato possibile tornare indietro. Se succede di nuovo, usa Segnala un bug.
 vi = Không quay về được. Nếu việc này lặp lại, hãy dùng Báo lỗi.
 ko = 버전을 복원하지 못했습니다. 또 이런 일이 생기면 버그 신고를 이용하세요.
+ru = Откат не удался. При повторе выберите «Сообщить об ошибке».
 
 [update.test_refused]
 note = In download_failed's place, no fault: the version is a test build and Update Channel is Stable. Test is that setting's other value, update.channel_test: the language's own name for it. About as long as download_failed
@@ -614,6 +616,7 @@ ja = これはテスト版です。インストールするには、チャンネ
 it = Questa è una versione di prova. Scegli il canale Test per installarla.
 vi = Đây là bản thử nghiệm. Hãy chọn kênh Thử nghiệm để cài.
 ko = 이 버전은 테스트판입니다. 설치하려면 테스트판 채널을 선택하세요.
+ru = Это тестовая сборка. Чтобы установить её, выберите канал «Тестовый».
 
 [update.try_again]
 note = The A button's label after a problem
@@ -1019,7 +1022,7 @@ ja = テスト版に切り替え
 it = Passa a Test
 vi = Bật Thử nghiệm
 ko = 테스트판으로 전환
-ru = Переход на тестовый
+ru = Тестовый канал
 
 [update.test_ask]
 note = The question under update.test_heading: what the Test channel means. Release candidates come before a release; the player's logs (Settings' log files) help find their bugs; Stable is the other value of update.channel.

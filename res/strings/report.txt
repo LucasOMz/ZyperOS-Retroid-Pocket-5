@@ -17,6 +17,20 @@ vi = Báo lỗi
 ko = 버그 신고
 ru = Сообщить об ошибке
 
+[report.why_row]
+note = The right answer where a game or a port did not start, beside Close: opens report.row's screen. An action in a button, Title Case in English. tight
+en = Report a Bug
+zh-Hans = 报告问题
+es = Informar un error
+pt-BR = Relatar um bug
+fr = Signaler un bug
+de = Fehler melden
+ja = 不具合を報告
+it = Segnala un bug
+vi = Báo lỗi
+ko = 버그 신고
+ru = Сообщить
+
 [report.scan]
 note = Under report.row, beside the QR code: what to do with the code. A sentence; "it" is the code. No colon.
 en = Scan it with your phone.
@@ -559,7 +573,7 @@ ja = ログなしで送る
 it = Invia senza
 vi = Gửi không kèm
 ko = 없이 보내기
-ru = Отправить без логов
+ru = Без логов
 
 [report.idea_row]
 note = MENU's Help tab: the row right after Report a Bug, and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row.

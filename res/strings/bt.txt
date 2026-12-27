@@ -56,6 +56,7 @@ ja = Bluetooth をオフにできませんでした
 it = Il Bluetooth non si è disattivato
 vi = Bluetooth không tắt được
 ko = Bluetooth를 끄지 못했습니다
+ru = Bluetooth не выключился
 
 [bt.on]
 note = The note under the list after Bluetooth is switched on

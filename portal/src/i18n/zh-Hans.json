@@ -1677,7 +1677,7 @@
  "ZyperBot found nothing to flag. It goes into the store in 48 hours, unless someone reports it.": "ZyperBot 未发现需要标记的问题。除非有人报告，它将在 48 小时后上架商店。",
  "ZyperBot is not sure": "ZyperBot 不确定",
  "A maintainer refused a version of it before": "维护者曾拒绝过它的一个版本",
- "Approved. GitHub did not merge its pull request: it waits on To review.": "已批准。GitHub 没有合并它的拉取请求：它在“待审核”中等待。",
+ "Approved. GitHub did not merge its pull request: it waits in the Control Room.": "已批准。GitHub 没有合并它的拉取请求：它在“控制室”中等待。",
  "Commit": "提交",
  "GitHub did not merge its pull request": "GitHub 没有合并它的拉取请求",
  "It changed since you looked. Look again.": "你查看之后它有了变动。请再看一次。",

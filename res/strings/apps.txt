@@ -15,6 +15,7 @@ ja = アプリ
 it = App
 vi = Ứng dụng
 ko = 앱
+ru = Приложения
 
 [apps.count]
 note = The home: under Apps, how many apps its shelf has. As shelf.games, for apps.
@@ -34,6 +35,8 @@ it.one = %d app
 it.other = %d app
 vi = %d ứng dụng
 ko = 앱 %d개
+ru.one = %d приложение
+ru.other = Приложений: %d
 
 [apps.closed]
 note = The one page behind Apps on a handheld whose system starts no apps yet, large in the middle, on two or three lines, under a picture of Zyper beside a shop that is shut. It is no error: it means not on this handheld yet, and a later ZyperOS may have it. A full sentence.
@@ -47,6 +50,7 @@ ja = この本体では、アプリはまだ準備中です。
 it = Le app non sono ancora pronte su questa console.
 vi = Ứng dụng chưa sẵn sàng trên máy này.
 ko = 이 기기에서는 아직 앱을 쓸 수 없어요.
+ru = Приложения на этой консоли пока недоступны.
 
 [apps.get]
 note = The shelf's first entry, the store, as a name under its icon and a row of the List view. Title Case. tight: 300, the list's row.
@@ -60,6 +64,7 @@ ja = アプリを入手
 it = Scarica app
 vi = Tải ứng dụng
 ko = 앱 받기
+ru = Ещё приложения
 
 [apps.updates]
 note = The line under Get Apps: how many updates wait in the store.
@@ -79,6 +84,8 @@ it.one = %d aggiornamento
 it.other = %d aggiornamenti
 vi = %d bản cập nhật
 ko = 업데이트 %d개
+ru.one = %d обновление
+ru.other = Обновлений: %d
 
 [apps.from_card]
 note = The line under an app's name: its pack was put on the card over the cable in Developer Mode, not installed from the store.
@@ -92,6 +99,7 @@ ja = カードから
 it = Dalla scheda
 vi = Từ thẻ nhớ
 ko = 카드에서 설치
+ru = С карты
 
 [apps.broken]
 note = The line under an app's name, in the warning color: its files on the card cannot be read, so it does not start. One word.
@@ -105,6 +113,7 @@ ja = 破損
 it = Danneggiata
 vi = Bị hỏng
 ko = 손상됨
+ru = Повреждено
 
 [apps.stopped]
 note = The line under an app's name, in the warning color: ZyperOS's catalog stopped this app (found unsafe), so it does not start. Stopped, never banned or blocked.
@@ -118,6 +127,7 @@ ja = 停止中
 it = Fermata
 vi = Đã dừng
 ko = 중지됨
+ru = Остановлено
 
 [apps.update]
 note = The line under an app's name, in the accent color: a newer version waits in the store. A state, one word, not a button.
@@ -131,6 +141,7 @@ ja = アップデートあり
 it = Aggiornamento
 vi = Có bản cập nhật
 ko = 업데이트
+ru = Обновление
 
 [apps.left]
 note = The line under an app's name: the store no longer has it. It still works and gets no more updates. It left the store; it was not deleted.
@@ -144,6 +155,7 @@ ja = ストアでの提供終了
 it = Non più nello store
 vi = Không còn trong cửa hàng
 ko = 스토어에서 내려감
+ru = Больше нет в магазине
 
 [apps.broken_why]
 note = The message when A is pressed on a broken app: why it does not start and what to do. Two short sentences.
@@ -157,6 +169,7 @@ ja = カード上のファイルを読み込めません。削除して、もう
 it = I suoi file sulla scheda non sono leggibili. Rimuovila e installala di nuovo.
 vi = Không đọc được các tệp của ứng dụng trên thẻ nhớ. Hãy gỡ bỏ rồi cài lại.
 ko = 카드에 있는 파일을 읽을 수 없습니다. 제거한 뒤 다시 설치하세요.
+ru = Его файлы на карте не читаются. Удалите его и установите снова.
 
 [apps.stopped_why]
 note = The message when A is pressed on a stopped app and the catalog gave no reason of its own: ZyperOS stopped it, it does not start, the player's saves are kept.
@@ -170,6 +183,7 @@ ja = ZyperOS がこのアプリを停止したため、起動しません。セ�
 it = ZyperOS ha fermato questa app, quindi non si avvia. I tuoi salvataggi restano.
 vi = ZyperOS đã dừng ứng dụng này nên không mở được. Các bản lưu của bạn vẫn còn.
 ko = ZyperOS가 이 앱을 중지해서 실행되지 않습니다. 저장 데이터는 그대로 남습니다.
+ru = ZyperOS остановил это приложение, оно не запустится. Сохранения останутся.
 
 [apps.key_why]
 note = The hint by A on a stopped or a broken app on the shelf: A starts nothing there, it says why the app does not start. Two short words at most, Title Case: it stands beside A's glyph where Open stands, and has a word's room.
@@ -183,6 +197,7 @@ ja = 理由を見る
 it = Perché
 vi = Xem lý do
 ko = 이유 보기
+ru = Почему
 
 [apps.size]
 note = A row of an app's details: the room its pack and its saves take on the card. Its value is a size ("1.8 MB").
@@ -196,6 +211,7 @@ ja = カード上のサイズ
 it = Spazio sulla scheda
 vi = Dung lượng trên thẻ
 ko = 카드 사용 공간
+ru = Размер на карте
 
 [apps.made_by]
 note = A row of an app's details: who made it. Its value is the maker's name.
@@ -209,6 +225,7 @@ ja = 作者
 it = Creata da
 vi = Tác giả
 ko = 만든 사람
+ru = Автор
 
 [apps.asks_nothing]
 note = A row of an app's details, the row's only words, on an app that asks for nothing: it uses only its own folder and saves. tight: 760, the row whole.
@@ -222,6 +239,7 @@ ja = 自分のフォルダのみ
 it = Nulla oltre la sua cartella
 vi = Chỉ thư mục riêng của nó
 ko = 자체 폴더만 사용
+ru = Ничего, кроме своей папки
 
 [apps.ask_lights]
 note = A row of an app's details, of its page and of the Install App and Update App questions: a thing it asks to use, the handheld's LEDs, the ones MENU > LED Lights sets (sysmenu.side_lights). The word LED as that row writes it in each language, in the plural where the language has one. Its value is the maker's reason.
@@ -235,6 +253,7 @@ ja = LED
 it = I LED
 vi = Đèn LED
 ko = LED
+ru = Светодиоды
 
 [apps.ask_internet]
 note = A row of an app's details: a thing it asks to use, the network. Its value is the maker's reason.
@@ -248,6 +267,7 @@ ja = インターネット
 it = Internet
 vi = Internet
 ko = 인터넷
+ru = Интернет
 
 [apps.ask_card]
 note = A row of an app's details, of its page and of the Install App and Update App questions: a thing it asks to use, all of the card's files, as a file manager does. Its value is the maker's reason.
@@ -261,6 +281,7 @@ ja = カード全体
 it = Tutta la scheda
 vi = Toàn bộ thẻ nhớ
 ko = 카드 전체
+ru = Вся карта
 
 [apps.ask_card_means]
 note = Under the rows of what an app asks for, in the Install App and Update App questions and on an app's page, when The whole card is one of them: what a yes to it means, in plain words, since this is the one thing an app can ask for that can lose the player's files. Two sentences, each with its full stop. "It" is the app. It wraps onto as many lines as it needs.
@@ -274,6 +295,7 @@ ja = ゲーム、セーブデータ、その他のファイルを見たり、変
 it = Può vedere, modificare ed eliminare i tuoi giochi, salvataggi e altri file. Le cartelle di ZyperOS restano nascoste.
 vi = Nó có thể xem, sửa và xóa trò chơi, bản lưu và các tệp khác của bạn. Các thư mục riêng của ZyperOS vẫn được ẩn.
 ko = 게임, 저장 데이터, 그 밖의 파일을 보고, 바꾸고, 삭제할 수 있습니다. ZyperOS 자체 폴더는 숨겨진 채로 있습니다.
+ru = Оно может видеть, менять и удалять ваши игры, сохранения и другие файлы. Папки самого ZyperOS остаются скрыты.
 
 [apps.ask_folder]
 note = A row of an app's details: a thing it asks to use, a folder at the top of the card that holds the player's own files; %s is the folder's name ("Books").
@@ -287,6 +309,7 @@ ja = カードの %s フォルダ
 it = La cartella %s della scheda
 vi = Thư mục %s trên thẻ nhớ
 ko = 카드의 %s 폴더
+ru = Папка %s на карте
 
 [apps.license]
 note = A row of an app's details: its open-source license. Its value is the license's short name ("GPL-3.0-or-later").
@@ -300,6 +323,7 @@ ja = ライセンス
 it = Licenza
 vi = Giấy phép
 ko = 라이선스
+ru = Лицензия
 
 [apps.remove]
 note = The last row of an app's details, and the heading of its question: takes the app and its saves off the card. Title Case, an action.
@@ -313,6 +337,7 @@ ja = アプリを削除
 it = Rimuovi app
 vi = Gỡ ứng dụng
 ko = 앱 제거
+ru = Удалить приложение
 
 [apps.remove_ask]
 note = The question Remove App asks, wrapped into lines over its two answers; %s is the app's name. Says its saves go and that it cannot be undone.
@@ -326,6 +351,7 @@ ja = %s を削除しますか？セーブデータも削除されます。元に
 it = Rimuovere %s? Spariscono anche i suoi salvataggi. Non si può annullare.
 vi = Gỡ %s? Các bản lưu của nó cũng mất. Không thể hoàn tác.
 ko = %s을(를) 제거할까요? 저장 데이터도 함께 사라지며 되돌릴 수 없습니다.
+ru = Удалить %s? Сохранения тоже удалятся. Это нельзя отменить.
 
 [apps.remove_folder_stays]
 note = Joined after the Remove App question on an app that uses a folder of the player's own files at the top of the card; %s is the folder's name ("Books"). Those files are not removed.
@@ -339,6 +365,7 @@ ja = %s 内のファイルは残ります。
 it = I tuoi file in %s restano.
 vi = Các tệp của bạn trong %s vẫn còn.
 ko = %s에 있는 내 파일은 그대로 남습니다.
+ru = Ваши файлы в %s останутся.
 
 [apps.remove_yes]
 note = The answer that removes the app, in the warning color, beside Cancel. One word.
@@ -352,6 +379,7 @@ ja = 削除
 it = Rimuovi
 vi = Gỡ bỏ
 ko = 제거
+ru = Удалить
 
 [apps.removing]
 note = The one frame while the app's files go, under Remove App.
@@ -365,6 +393,7 @@ ja = 削除中…
 it = Rimozione...
 vi = Đang gỡ...
 ko = 제거 중...
+ru = Удаление...
 
 [apps.removed]
 note = The message after Remove App; %s is the room the card has back ("1.8 MB").
@@ -378,6 +407,7 @@ ja = 削除済み。%s を解放しました。
 it = Rimossa. %s liberati.
 vi = Đã gỡ. Lấy lại %s.
 ko = 제거 완료. %s 확보됨.
+ru = Удалено. Освобождено %s.
 
 [apps.remove_failed]
 note = The message when the app's folder would not go.
@@ -391,6 +421,7 @@ ja = 何も削除されませんでした。カードを確認して、もう一
 it = Non è stato rimosso nulla. Controlla la scheda e riprova.
 vi = Chưa gỡ gì. Hãy kiểm tra thẻ nhớ và thử lại.
 ko = 제거하지 못했습니다. 카드를 확인하고 다시 시도하세요.
+ru = Ничего не удалено. Проверьте карту и попробуйте снова.
 
 [apps.pick_heading]
 note = The heading of the list an app opens so the player chooses one of the card's folders for it to use. An action in Title Case, never a question.
@@ -404,6 +435,7 @@ ja = フォルダを選択
 it = Scegli una cartella
 vi = Chọn thư mục
 ko = 폴더 선택
+ru = Выбрать папку
 
 [apps.pick_none]
 note = The folder picker's page when the card has no folder an app may be given: the one line under the heading "Choose a Folder", with B's hint under it. A sentence, with its full stop.
@@ -417,6 +449,7 @@ ja = このカードには選択できるフォルダがありません。
 it = Questa scheda non ha cartelle da scegliere.
 vi = Thẻ nhớ này không có thư mục nào để chọn.
 ko = 이 카드에는 선택할 폴더가 없습니다.
+ru = На этой карте нет папки для выбора.
 
 [apps.store_page]
 note = A row of the panel X opens on an app of the store's, on the Apps shelf: A on it opens the app's page in the store. The panel itself is called Details (the word by X), so this row says where it goes. Title Case.
@@ -430,3 +463,4 @@ ja = ストアページ
 it = Pagina dello store
 vi = Trang cửa hàng
 ko = 스토어 페이지
+ru = В магазине

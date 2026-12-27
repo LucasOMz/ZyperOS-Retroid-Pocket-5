@@ -13,6 +13,7 @@ ja = ホーム
 it = Home
 vi = Trang chủ
 ko = 홈
+ru = Главная
 
 [putdown.charger]
 note = The page's second tab: the same home screen, with the charging cable in. tight
@@ -26,6 +27,7 @@ ja = 充電器
 it = In carica
 vi = Bộ sạc
 ko = 충전기
+ru = Зарядка
 
 [putdown.game]
 note = The page's third tab: a game that runs with nobody pressing a button. tight
@@ -39,6 +41,7 @@ ja = ゲーム
 it = Gioco
 vi = Trò chơi
 ko = 게임
+ru = Игра
 
 [putdown.shows]
 note = A row under Screensaver: what the screensaver shows (Clock, Game Videos, Album). A verb with the screensaver as its subject. tight
@@ -52,6 +55,7 @@ ja = 表示内容
 it = Mostra
 vi = Hiển thị
 ko = 표시 내용
+ru = Показ
 
 [putdown.plays]
 note = A row under Screensaver: how long the screensaver plays before the screen dims and goes off. Its values are times (5 min, 1 hour) or putdown.until_press. tight
@@ -65,6 +69,7 @@ ja = 再生時間
 it = Durata
 vi = Thời lượng
 ko = 재생 시간
+ru = Время
 
 [putdown.off_after]
 note = A row: the time with nothing pressed after which the handheld turns off. Its values are times (30 s, 2 min) or Never. As sysmenu's Auto Off, said as a sentence begins. tight
@@ -78,6 +83,7 @@ ja = 電源オフまで
 it = Si spegne dopo
 vi = Tắt máy sau
 ko = 전원 끄기 시간
+ru = Выкл. через
 
 [putdown.after_secs]
 note = The Screensaver row's value: it comes on this many seconds after the last press. tight
@@ -91,6 +97,7 @@ ja = %d 秒後
 it = Dopo %d s
 vi = Sau %d giây
 ko = %d초 후
+ru = Через %d с
 
 [putdown.after_mins]
 note = The Screensaver row's value: it comes on this many minutes after the last press. The number is 1, 2, 5 or 10. tight
@@ -104,6 +111,7 @@ ja = %d 分後
 it = Dopo %d min
 vi = Sau %d phút
 ko = %d분 후
+ru = Через %d мин
 
 [putdown.hour]
 note = A length of time in the Plays For list and under a picture: exactly one hour. tight
@@ -117,6 +125,7 @@ ja = 1 時間
 it = 1 ora
 vi = 1 giờ
 ko = 1시간
+ru = 1 час
 
 [putdown.until_press]
 note = A value of Plays For, and the words under the screensaver's picture: it plays until somebody presses a button. tight
@@ -130,6 +139,7 @@ ja = 押すまで
 it = Fino a un tasto
 vi = Đến khi bấm
 ko = 누를 때까지
+ru = До нажатия
 
 [putdown.same_time]
 note = A value of Plays For on the Charger tab: the screensaver plays as long as it does without the cable (the Home tab's Plays For). The other value is putdown.until_press. tight
@@ -143,6 +153,7 @@ ja = 同じ時間
 it = Stessa durata
 vi = Như nhau
 ko = 같은 시간
+ru = Столько же
 
 [putdown.left]
 note = Under the screensaver's picture when it plays until a press: it ends when this much battery is left. The number is 20. tight
@@ -156,6 +167,7 @@ ja = 残り %d%%
 it = Resta il %d%%
 vi = Còn %d%%
 ko = %d%% 남음
+ru = До %d%%
 
 [putdown.dim_secs]
 note = Under a picture: the screen is dimmed for this many seconds before it goes off. The number is 20. tight
@@ -169,6 +181,7 @@ ja = 減光 %d 秒
 it = Tenue %d s
 vi = Mờ %d giây
 ko = 흐리게 %d초
+ru = Тускло %d с
 
 [putdown.off]
 note = Under the last picture: the handheld is turned off. tight
@@ -182,6 +195,7 @@ ja = 電源オフ
 it = Spenta
 vi = Tắt máy
 ko = 전원 꺼짐
+ru = Выкл.
 
 [putdown.dark]
 note = Under the last picture: the screen is dark and the handheld stays on. tight
@@ -195,6 +209,7 @@ ja = 画面消灯
 it = Nero
 vi = Màn hình tối
 ko = 검은 화면
+ru = Темно
 
 [putdown.last_secs]
 note = Under a game's picture with a line on it: the last seconds before the handheld turns off. The number is 20. tight
@@ -208,6 +223,7 @@ ja = 最後の %d 秒
 it = Ultimi %d s
 vi = %d giây cuối
 ko = 마지막 %d초
+ru = Последние %d с
 
 [putdown.never_off]
 note = Under the only picture: the handheld never turns off by itself here. tight
@@ -221,6 +237,7 @@ ja = 電源は切れない
 it = Resta accesa
 vi = Không tự tắt
 ko = 안 꺼짐
+ru = Не гаснет
 
 [putdown.charger_note]
 note = Under the Charger tab's row: what happens after the screensaver while the cable is in.
@@ -234,6 +251,7 @@ ja = 最後は画面が消灯します。電源は入ったままです。
 it = Alla fine lo schermo diventa nero. La console resta accesa.
 vi = Cuối cùng màn hình tối đi. Máy vẫn bật.
 ko = 마지막에는 화면이 검게 꺼져요. 기기는 켜져 있어요.
+ru = В конце экран гаснет. Консоль остаётся включённой.
 
 [putdown.charger_press_note]
 note = Under the Charger tab's row, when the screensaver plays until a press.
@@ -247,6 +265,7 @@ ja = ケーブルをつないでいる間、再生します。
 it = Continua finché il cavo è collegato.
 vi = Phát trong lúc đang cắm cáp.
 ko = 케이블이 연결된 동안 계속 재생돼요.
+ru = Идёт, пока подключён кабель.
 
 [putdown.charger_full_note]
 note = Under the Charger tab's row, when the screensaver plays until a press, on a handheld that must turn off to finish a charge.
@@ -260,6 +279,7 @@ ja = 満充電まで再生し、その後電源が切れます。
 it = Continua finché la batteria non è carica. Poi la console si spegne.
 vi = Phát đến khi pin đầy. Sau đó máy tắt.
 ko = 배터리가 다 찰 때까지 재생된 후 전원이 꺼져요.
+ru = Идёт, пока не зарядится батарея. Затем консоль выключается.
 
 [putdown.game_note]
 note = Under the Game tab's row. The line is popup.alone, over the game. Ports are the programs of the Ports shelf (PortMaster's), which Auto Off leaves alone.
@@ -273,6 +293,7 @@ ja = 20 秒前にメッセージが出ます。移植ゲームは電源が入っ
 it = Un avviso te lo dice 20 secondi prima. Con i Ports resta accesa.
 vi = Có dòng báo trước 20 giây. Ports thì máy vẫn bật.
 ko = 20초 전에 알려 줘요. 포트 게임은 켜져 있어요.
+ru = Строка предупредит за 20 секунд. Порты не выключаются.
 
 [putdown.game_never_note]
 note = Under the Game tab's row, when it is at Never.
@@ -286,6 +307,7 @@ ja = バッテリーがなくなるまで電源は入ったままです。
 it = Resta accesa finché la batteria non si scarica.
 vi = Máy vẫn bật cho đến khi hết pin.
 ko = 배터리가 다 닳을 때까지 켜져 있어요.
+ru = Она не выключится, пока не сядет батарея.
 
 [putdown.charger_dark_note]
 note = Under the Charger tab's row, when the screensaver plays for its time, on a handheld that must turn off to finish a charge. The other handhelds have putdown.charger_note.
@@ -299,3 +321,4 @@ ja = 満充電になると電源が切れます。
 it = A batteria carica la console si spegne.
 vi = Pin đầy thì máy tắt.
 ko = 배터리가 다 차면 전원이 꺼져요.
+ru = Когда батарея зарядится, консоль выключится.

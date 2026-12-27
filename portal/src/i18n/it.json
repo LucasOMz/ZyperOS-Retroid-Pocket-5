@@ -1724,7 +1724,7 @@
  "ZyperBot found nothing to flag. It goes into the store in 48 hours, unless someone reports it.": "ZyperBot non ha trovato nulla da contrassegnare. Entra nello store tra 48 ore, a meno che qualcuno la segnali.",
  "ZyperBot is not sure": "ZyperBot non è sicuro",
  "A maintainer refused a version of it before": "Un manutentore ha già rifiutato una sua versione",
- "Approved. GitHub did not merge its pull request: it waits on To review.": "Approvata. GitHub non ha unito la sua pull request: aspetta in Da rivedere.",
+ "Approved. GitHub did not merge its pull request: it waits in the Control Room.": "Approvata. GitHub non ha unito la sua pull request: aspetta nella Sala di controllo.",
  "Commit": "Commit",
  "GitHub did not merge its pull request": "GitHub non ha unito la sua pull request",
  "It changed since you looked. Look again.": "È cambiata da quando l'hai guardata. Guarda di nuovo.",

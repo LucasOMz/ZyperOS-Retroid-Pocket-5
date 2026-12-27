@@ -1677,7 +1677,7 @@
  "ZyperBot found nothing to flag. It goes into the store in 48 hours, unless someone reports it.": "ZyperBot の指摘はありませんでした。報告がなければ 48 時間後にストアに入ります。",
  "ZyperBot is not sure": "ZyperBot は判断に迷っています",
  "A maintainer refused a version of it before": "以前、このアプリのバージョンをメンテナーが却下しています",
- "Approved. GitHub did not merge its pull request: it waits on To review.": "承認されました。GitHub がプルリクエストをマージしなかったため、確認待ちで待機しています。",
+ "Approved. GitHub did not merge its pull request: it waits in the Control Room.": "承認されました。GitHub がプルリクエストをマージしなかったため、コントロールルームで待機しています。",
  "Commit": "コミット",
  "GitHub did not merge its pull request": "GitHub がプルリクエストをマージしませんでした",
  "It changed since you looked. Look again.": "表示したあとに変更されました。もう一度確認してください。",

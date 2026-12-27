@@ -1101,6 +1101,7 @@ ja = スマホのモバイルデータ通信でダウンロードしますか？
 it = Scaricare con i dati mobili del telefono?
 vi = Tải về bằng dữ liệu di động của điện thoại?
 ko = 휴대폰의 모바일 데이터로 다운로드할까요?
+ru = Загрузить через мобильный интернет телефона?
 
 [downloads.getting]
 note = A game's panel's value while its file is on the way. A value, begun with a capital.

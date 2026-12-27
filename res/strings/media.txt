@@ -56,6 +56,7 @@ ja = 画像を変更
 it = Cambia copertina
 vi = Đổi ảnh bìa
 ko = 표지 바꾸기
+ru = Сменить обложку
 
 [media.shots]
 note = The value of Change Cover in a game's details: how many screenshots of the game the card has, one of which can be its cover. As media.kind_shot has the word.
@@ -75,6 +76,8 @@ it.one = %d screenshot
 it.other = %d screenshot
 vi = %d ảnh chụp
 ko = 스크린샷 %d장
+ru.one = Скриншотов: %d
+ru.other = Скриншотов: %d
 
 [media.now]
 note = The heading over the cover the shelf shows now. tight: 264 units
@@ -648,6 +651,7 @@ ja = もう1枚のカバーはアルバムの Pictures に
 it = L'altra copertina è in Album, in Pictures
 vi = Bìa kia của bạn ở Album, mục Pictures
 ko = 다른 표지는 앨범의 Pictures에 있어요
+ru = Ваша прежняя обложка в «Альбоме», в Pictures
 
 [media.unchanged]
 note = The message when Use as Cover or Put Back could not write the game's cover (the card is full, read-only, or failing). Wrapped to the panel.
@@ -675,6 +679,7 @@ ja = このゲームは名前が長すぎるため、カバーを変えられま
 it = Il nome di questo gioco è troppo lungo per cambiare la copertina. Prima rinomina il gioco.
 vi = Tên trò chơi này quá dài nên không đổi bìa được. Hãy đổi tên trò chơi trước.
 ko = 이 게임은 이름이 너무 길어서 표지를 바꿀 수 없어요. 먼저 게임 이름을 변경하세요.
+ru = Имя игры слишком длинное, чтобы менять обложку. Сначала переименуйте игру.
 
 [media.not_picture]
 note = The message in Album when Use as Cover is asked for a file in Pictures that is not a picture (a damaged file). The game's cover stays as it is. Wrapped to the panel.
@@ -688,6 +693,7 @@ ja = このファイルは画像ではないため、カバーにできません
 it = Questo file non è un'immagine, quindi non può essere una copertina.
 vi = Tệp này không phải là ảnh nên không làm bìa được.
 ko = 이 파일은 이미지가 아니라서 표지로 쓸 수 없어요.
+ru = Этот файл не картинка и не может быть обложкой.
 
 [media.vnote_offline]
 note = Where the video's rows would be, when there is no video and no Wi-Fi: why nothing can be downloaded. Wrapped to three lines of about 600 units.

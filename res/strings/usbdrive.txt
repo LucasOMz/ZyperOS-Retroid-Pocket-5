@@ -125,6 +125,7 @@ ja = カードはまだ共有中です
 it = La scheda è ancora condivisa
 vi = Thẻ nhớ vẫn đang được chia sẻ
 ko = 카드가 아직 공유 중
+ru = Карта ещё у компьютера
 
 [usbdrive.held_body]
 note = Under "The card is still shared": what to do. A short press of POWER turns it off there. Up to three balanced lines.
@@ -138,6 +139,7 @@ ja = ケーブルを抜いてください。POWER で電源を切ってから、
 it = Scollega il cavo. Premi POWER per spegnere, poi riaccendi la console.
 vi = Hãy rút cáp. Nhấn POWER để tắt máy, rồi bật máy lại.
 ko = 케이블을 뽑으세요. POWER를 눌러 끈 다음 기기를 다시 켜세요.
+ru = Отключите кабель. Нажмите POWER для выключения и включите консоль снова.
 
 [usbdrive.stop]
 note = POWER's button hint at the foot while the card is the computer's: the card is let go safely, then the handheld turns off. Two or three words.

@@ -729,6 +729,7 @@ ja = 上のどの行にも入らない、フォルダー内のファイル：カ
 it = File delle sue cartelle che non sono di nessuna riga: copertine, playlist
 vi = Tệp trong các thư mục không thuộc mục nào ở trên: ảnh bìa, danh sách phát
 ko = 위 항목에 포함되지 않은 표지·재생 목록 등의 파일
+ru = Файлы в его папках, которых нет в строках выше: обложки, плейлисты
 
 [storage.apps_rest_caption]
 note = The line under the list for the last row (Other Files) on Apps' page in Storage: what the Apps folder holds that is no app's own, so the rows add up: the store's list and the files apps share. As storage.media_rest_caption.

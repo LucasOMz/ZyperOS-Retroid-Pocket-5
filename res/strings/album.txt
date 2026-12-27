@@ -15,6 +15,7 @@ ja = アルバム
 it = Album
 vi = Album
 ko = 앨범
+ru = Альбом
 
 [album.library]
 note = Album's first tab: every picture of the card in one stream, by day. As the Library tab of a phone's photo app. tight: a tab's name.
@@ -28,6 +29,7 @@ ja = ライブラリ
 it = Libreria
 vi = Thư viện
 ko = 보관함
+ru = Библиотека
 
 [album.albums]
 note = Album's second tab: the pictures sorted into albums (Favorites, Pictures, one a game, Recently Deleted). tight: a tab's name.
@@ -41,6 +43,7 @@ ja = アルバム一覧
 it = Raccolte
 vi = Bộ ảnh
 ko = 앨범 목록
+ru = Альбомы
 
 [album.deleted]
 note = The album of the pictures Delete took away, kept 30 days before they go for good. As a phone's Recently Deleted. tight: under an album's picture, and a page's heading.
@@ -54,6 +57,7 @@ ja = 最近削除した項目
 it = Eliminate di recente
 vi = Đã xóa gần đây
 ko = 최근 삭제된 항목
+ru = Недавно удалённые
 
 [album.today]
 note = A heading over the pictures taken today, in the Library. A capital first. tight
@@ -67,6 +71,7 @@ ja = 今日
 it = Oggi
 vi = Hôm nay
 ko = 오늘
+ru = Сегодня
 
 [album.yesterday]
 note = A heading over the pictures taken yesterday, in the Library. A capital first. tight
@@ -80,6 +85,7 @@ ja = 昨日
 it = Ieri
 vi = Hôm qua
 ko = 어제
+ru = Вчера
 
 [album.wday_sun]
 note = A heading over the pictures of a day of the last week, in the Library: that weekday's name. A capital first. tight
@@ -93,6 +99,7 @@ ja = 日曜日
 it = Domenica
 vi = Chủ nhật
 ko = 일요일
+ru = Воскресенье
 
 [album.wday_mon]
 note = A weekday's name as a heading in the Library. A capital first. tight
@@ -106,6 +113,7 @@ ja = 月曜日
 it = Lunedì
 vi = Thứ hai
 ko = 월요일
+ru = Понедельник
 
 [album.wday_tue]
 note = A weekday's name as a heading in the Library. A capital first. tight
@@ -119,6 +127,7 @@ ja = 火曜日
 it = Martedì
 vi = Thứ ba
 ko = 화요일
+ru = Вторник
 
 [album.wday_wed]
 note = A weekday's name as a heading in the Library. A capital first. tight
@@ -132,6 +141,7 @@ ja = 水曜日
 it = Mercoledì
 vi = Thứ tư
 ko = 수요일
+ru = Среда
 
 [album.wday_thu]
 note = A weekday's name as a heading in the Library. A capital first. tight
@@ -145,6 +155,7 @@ ja = 木曜日
 it = Giovedì
 vi = Thứ năm
 ko = 목요일
+ru = Четверг
 
 [album.wday_fri]
 note = A weekday's name as a heading in the Library. A capital first. tight
@@ -158,6 +169,7 @@ ja = 金曜日
 it = Venerdì
 vi = Thứ sáu
 ko = 금요일
+ru = Пятница
 
 [album.wday_sat]
 note = A weekday's name as a heading in the Library. A capital first. tight
@@ -171,6 +183,7 @@ ja = 土曜日
 it = Sabato
 vi = Thứ bảy
 ko = 토요일
+ru = Суббота
 
 [album.day]
 note = A heading over the pictures of one day, older than a week and within the last 30 days: %1$s is the month's name as clock.dated_* has it (December, 12 月), %2$d the day of the month. In the order and with the marks the language writes a date in. tight
@@ -184,6 +197,7 @@ ja = %1$s%2$d日
 it = %2$d %1$s
 vi = %2$d %1$s
 ko = %1$s %2$d일
+ru = %2$d %1$s
 
 [album.count]
 note = How many pictures: under the Album group's name on the home, and beside an album's name on the line under the grid.
@@ -203,6 +217,8 @@ it.one = %d immagine
 it.other = %d immagini
 vi = %d ảnh
 ko = 사진 %d장
+ru.one = Картинок: %d
+ru.other = Картинок: %d
 
 [album.goes_in]
 note = In Recently Deleted, on the line under the grid: how many days the focused picture has left before it is taken off the card for good.
@@ -222,6 +238,8 @@ it.one = Eliminata per sempre tra %d giorno
 it.other = Eliminata per sempre tra %d giorni
 vi = Xóa hẳn sau %d ngày
 ko = %d일 뒤 완전히 삭제
+ru.one = Удалится навсегда, дней: %d
+ru.other = Удалится навсегда, дней: %d
 
 [album.days_left]
 note = On a picture in Recently Deleted, in a small pill at its corner: the days it has left. As short as the language can say it. tight
@@ -235,6 +253,7 @@ ja = %d日
 it = %d g
 vi = %d ng
 ko = %d일
+ru = %d д
 
 [album.empty]
 note = An album with no picture in it (Favorites before the first favorite, Pictures before the first file): the one line in the middle of its page.
@@ -248,6 +267,7 @@ ja = ここにはまだ画像がありません
 it = Qui non ci sono ancora immagini
 vi = Ở đây chưa có ảnh nào
 ko = 아직 사진이 없어요
+ru = Здесь пока нет картинок
 
 [album.deleted_empty]
 note = Recently Deleted with nothing in it: the one line in the middle of its page. Says a deleted picture is kept 30 days.
@@ -258,9 +278,10 @@ pt-BR = Nada aqui. Uma imagem apagada fica 30 dias.
 fr = Rien ici. Une image supprimée reste 30 jours.
 de = Hier ist nichts. Ein gelöschtes Bild bleibt 30 Tage.
 ja = ここには何もありません。削除した画像は30日間残ります。
-it = Qui non c'è niente. Un'immagine eliminata resta 30 giorni.
+it = Niente qui. Un'immagine eliminata resta 30 giorni.
 vi = Chưa có gì. Ảnh đã xóa được giữ 30 ngày.
 ko = 비어 있어요. 삭제한 사진은 30일 동안 남아요.
+ru = Здесь пусто. Удалённая картинка хранится 30 дней.
 
 [album.moved]
 note = The pop-up after X on a picture: it is not gone, it is in Recently Deleted. tight: one line of a pop-up.
@@ -274,6 +295,7 @@ ja = 「最近削除した項目」に移しました
 it = Spostata in Eliminate di recente
 vi = Đã chuyển vào Đã xóa gần đây
 ko = 최근 삭제된 항목으로 옮겼어요
+ru = Теперь в «Недавно удалённых»
 
 [album.restored]
 note = The pop-up after Restore on a picture in Recently Deleted: it is back in the Library. tight: one line of a pop-up.
@@ -287,6 +309,7 @@ ja = ライブラリに戻しました
 it = Di nuovo nella Libreria
 vi = Đã trở lại Thư viện
 ko = 보관함으로 돌아왔어요
+ru = Снова в библиотеке
 
 [album.not_moved]
 note = The message when Delete, Restore or Delete Forever could not move or remove the picture's file (the card is full, read-only, or failing). Says to check the card and try again.
@@ -300,6 +323,7 @@ ja = 画像を移動できませんでした。カードを確認して、もう
 it = L'immagine non è stata spostata. Controlla la scheda e riprova.
 vi = Ảnh chưa được chuyển. Hãy kiểm tra thẻ rồi thử lại.
 ko = 사진을 옮기지 못했어요. 카드를 확인하고 다시 해 보세요.
+ru = Картинка не перемещена. Проверьте карту и попробуйте снова.
 
 [album.restore]
 note = In Recently Deleted: a row of the picture's menu, put it back where it was. A verb. tight
@@ -313,6 +337,7 @@ ja = 元に戻す
 it = Recupera
 vi = Khôi phục
 ko = 복구
+ru = Восстановить
 
 [album.newest]
 note = A choice of Album's Sort By: the newest picture first, as it ships.
@@ -326,6 +351,7 @@ ja = 新しい順
 it = Prima le più recenti
 vi = Mới nhất trước
 ko = 최신순
+ru = Сначала новые
 
 [album.oldest]
 note = A choice of Album's Sort By: the oldest picture first.
@@ -339,6 +365,7 @@ ja = 古い順
 it = Prima le più vecchie
 vi = Cũ nhất trước
 ko = 오래된순
+ru = Сначала старые
 
 [album.forever]
 note = In Recently Deleted: a row of the picture's menu, and the heading of the question it asks: take the picture off the card now, with no way back. tight
@@ -352,6 +379,7 @@ ja = 完全に削除
 it = Elimina per sempre
 vi = Xóa vĩnh viễn
 ko = 완전히 삭제
+ru = Удалить навсегда
 
 [album.forever_ask]
 note = The question Delete Forever asks, wrapped into lines over its two answers (Delete, Cancel). Says it cannot be undone.
@@ -365,6 +393,7 @@ ja = この画像を今すぐカードから削除しますか？元に戻せま
 it = Togliere questa immagine dalla scheda adesso? Non si può annullare.
 vi = Xóa ảnh này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 이 사진을 지금 카드에서 지울까요? 되돌릴 수 없습니다.
+ru = Убрать эту картинку с карты сейчас? Это нельзя отменить.
 
 [album.full_ask]
 note = The question Delete asks when the card is so full that the picture cannot be kept in Recently Deleted (album.deleted), wrapped into lines over its two answers (Delete, Cancel), under the heading album.forever. Its last two sentences are album.forever_ask's.
@@ -378,6 +407,7 @@ ja = カードがいっぱいのため、この画像は「最近削除した項
 it = La scheda è piena, quindi questa immagine non può andare in Eliminate di recente. Togliere questa immagine dalla scheda adesso? Non si può annullare.
 vi = Thẻ nhớ đã đầy nên không thể chuyển ảnh này vào Đã xóa gần đây. Xóa ảnh này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 카드가 가득 차서 이 사진을 최근 삭제된 항목으로 옮길 수 없어요. 이 사진을 지금 카드에서 지울까요? 되돌릴 수 없습니다.
+ru = Карта заполнена, и картинка не может попасть в «Недавно удалённые». Убрать её с карты сейчас? Это нельзя отменить.
 
 [album.play]
 note = A row of a picture's menu in Album's viewer: start the game the screenshot is of. Title Case in English.
@@ -391,6 +421,7 @@ ja = ゲームをプレイ
 it = Gioca
 vi = Chơi
 ko = 게임 시작
+ru = Играть
 
 [album.fav_add]
 note = A row of a picture's menu in Album's viewer: make the picture a favorite.
@@ -404,6 +435,7 @@ ja = お気に入りに追加
 it = Aggiungi alle preferite
 vi = Thêm vào yêu thích
 ko = 즐겨찾기에 추가
+ru = Добавить в избранное
 
 [album.fav_remove]
 note = A row of a picture's menu in Album's viewer: the picture is a favorite, take it off the favorites.
@@ -417,6 +449,7 @@ ja = お気に入りから外す
 it = Togli dalle preferite
 vi = Bỏ khỏi yêu thích
 ko = 즐겨찾기에서 빼기
+ru = Убрать из избранного
 
 [album.on_card]
 note = In a picture's menu, the line that says where the picture is: on the card in the handheld, and nowhere else.
@@ -430,6 +463,7 @@ ja = このカードにあります
 it = Su questa scheda
 vi = Trên thẻ này
 ko = 이 카드에 있어요
+ru = На этой карте
 
 [album.in_deleted]
 note = In a picture's menu, the line that says where the picture is: in Recently Deleted. %d is the days it has left there.
@@ -449,6 +483,8 @@ it.one = In Eliminate di recente, ancora %d giorno
 it.other = In Eliminate di recente, ancora %d giorni
 vi = Trong Đã xóa gần đây, còn %d ngày
 ko = 최근 삭제된 항목에 있어요. %d일 남음
+ru.one = В «Недавно удалённых», осталось дней: %d
+ru.other = В «Недавно удалённых», осталось дней: %d
 
 [album.cannot_show]
 note = Album's viewer, in the middle of the screen where the picture would be: its file could not be read as a picture (damaged, or not a picture at all).
@@ -462,6 +498,7 @@ ja = この画像は表示できません
 it = Impossibile mostrare questa immagine
 vi = Không hiển thị được ảnh này
 ko = 이 사진은 표시할 수 없어요
+ru = Эту картинку нельзя показать
 
 [album.hide_bars]
 note = The hint by A in Album's viewer: hide the name and the strip of pictures so the whole picture shows; A brings them back. tight
@@ -475,6 +512,7 @@ ja = バーを隠す
 it = Nascondi barre
 vi = Ẩn thanh
 ko = 막대 숨기기
+ru = Скрыть панели
 
 [album.cover_now]
 note = The pop-up after Use as Cover on a screenshot: it is the game's cover now. %s is the game's name. One line of a pop-up.
@@ -488,6 +526,7 @@ ja = %s のカバーにしました
 it = Ora è la copertina di %s
 vi = Đã là bìa của %s
 ko = 이제 %s 표지예요
+ru = Теперь это обложка %s
 
 [album.day_year]
 note = A heading over the pictures of one day of another year than this one, with the grid zoomed in: %1$s is the month's name as clock.dated_* has it (December, 12 月), %2$d the day of the month, %3$d the year. In the order and with the marks the language writes a date in. tight
@@ -501,6 +540,7 @@ ja = %3$d年%1$s%2$d日
 it = %2$d %1$s %3$d
 vi = %2$d %1$s, %3$d
 ko = %3$d년 %1$s %2$d일
+ru = %2$d %1$s %3$d
 
 [album.month_year]
 note = A heading over the pictures of one month of another year than this one, with the grid zoomed out: %1$s is the month's name as clock.month_* has it (December, 12 月), %2$d the year. In the order the language writes them in. tight
@@ -514,6 +554,7 @@ ja = %2$d年%1$s
 it = %1$s %2$d
 vi = %1$s, %2$d
 ko = %2$d년 %1$s
+ru = %1$s %2$d
 
 [album.reading]
 note = Album's page, in its middle, while it reads a card with thousands of pictures: they come in a moment.
@@ -527,6 +568,7 @@ ja = 画像を読み込み中
 it = Lettura delle immagini
 vi = Đang đọc ảnh
 ko = 사진을 읽는 중
+ru = Чтение картинок
 
 [album.zoom]
 note = A row of Album's menu: how far the grid of pictures is zoomed, its values album.zoom_days to album.zoom_years. Also the hint by two buttons (L2/R2) at the foot of the page. A noun or a verb, short. tight
@@ -540,6 +582,7 @@ ja = ズーム
 it = Zoom
 vi = Thu phóng
 ko = 확대/축소
+ru = Масштаб
 
 [album.zoom_days]
 note = A value of Album's Zoom: zoomed in, three large pictures in a row and a heading for every day.
@@ -553,6 +596,7 @@ ja = 毎日
 it = Ogni giorno
 vi = Từng ngày
 ko = 매일
+ru = Каждый день
 
 [album.zoom_recent]
 note = A value of Album's Zoom, as it ships: five in a row, a heading for each of the last 30 days, older pictures by month and by year.
@@ -566,6 +610,7 @@ ja = 最近の日
 it = Giorni recenti
 vi = Ngày gần đây
 ko = 최근 며칠
+ru = Последние дни
 
 [album.zoom_months]
 note = A value of Album's Zoom: zoomed out, seven in a row and a heading for each month.
@@ -579,6 +624,7 @@ ja = 月
 it = Mesi
 vi = Tháng
 ko = 월
+ru = Месяцы
 
 [album.zoom_years]
 note = A value of Album's Zoom: zoomed out all the way, ten in a row and a heading for each year.
@@ -592,6 +638,7 @@ ja = 年
 it = Anni
 vi = Năm
 ko = 연도
+ru = Годы
 
 [album.shortcuts]
 note = A row of Album's menu and the heading of its page: which button does what in Album (zoom, favorite, delete). Not the Hotkeys of a game.
@@ -605,6 +652,7 @@ ja = ショートカット
 it = Scorciatoie
 vi = Phím tắt
 ko = 단축키
+ru = Кнопки
 
 [album.zoom_out]
 note = A row of Album's Shortcuts, its value a button: more and smaller pictures, or the open picture smaller.
@@ -618,6 +666,7 @@ ja = 縮小
 it = Riduci
 vi = Thu nhỏ
 ko = 축소
+ru = Уменьшить
 
 [album.zoom_in]
 note = A row of Album's Shortcuts, its value a button: fewer and larger pictures, or the open picture larger.
@@ -631,6 +680,7 @@ ja = 拡大
 it = Ingrandisci
 vi = Phóng to
 ko = 확대
+ru = Увеличить
 
 [album.key_prev]
 note = A row of Album's Shortcuts, its value a button: on the page the tab before, in the viewer the day before.
@@ -644,6 +694,7 @@ ja = 前のタブ・前の日
 it = Scheda o giorno prima
 vi = Thẻ hoặc ngày trước
 ko = 이전 탭 또는 날짜
+ru = Пред. вкладка или день
 
 [album.key_next]
 note = A row of Album's Shortcuts, its value a button: on the page the tab after, in the viewer the day after.
@@ -657,6 +708,7 @@ ja = 次のタブ・次の日
 it = Scheda o giorno dopo
 vi = Thẻ hoặc ngày sau
 ko = 다음 탭 또는 날짜
+ru = След. вкладка или день
 
 [album.keys_reset]
 note = The last row of Album's Shortcuts: puts all of them back as they ship, at once.
@@ -670,6 +722,7 @@ ja = ショートカットを初期化
 it = Ripristina scorciatoie
 vi = Đặt lại phím tắt
 ko = 단축키 초기화
+ru = Сбросить кнопки
 
 [album.key_wait]
 note = Album's Shortcuts after A on a row: big, while it waits for the button the shortcut goes on.
@@ -683,6 +736,7 @@ ja = ボタンを押してください
 it = Premi un pulsante
 vi = Nhấn một nút
 ko = 버튼을 누르세요
+ru = Нажмите кнопку
 
 [album.key_which]
 note = Under album.key_wait: the buttons it can be. The names are the buttons' own, never translated. One line.
@@ -696,6 +750,7 @@ ja = L1、R1、L2、R2、START
 it = L1, R1, L2, R2 o START.
 vi = L1, R1, L2, R2 hoặc START.
 ko = L1, R1, L2, R2, START 중 하나.
+ru = L1, R1, L2, R2 или START.
 
 [album.key_back]
 note = Under album.key_which: B leaves with no change. One line.
@@ -709,6 +764,7 @@ ja = B で戻ります。
 it = B torna indietro.
 vi = B để quay lại.
 ko = B로 돌아갑니다.
+ru = B — назад.
 
 [album.swap_heading]
 note = The heading of the question when the button pressed for a shortcut is another shortcut's (its text is hotkeys.swap_q). A heading, the action.
@@ -722,6 +778,7 @@ ja = ショートカットの入れ替え
 it = Scambia scorciatoie
 vi = Đổi phím tắt
 ko = 단축키 바꾸기
+ru = Обмен кнопок
 
 [album.videos]
 note = The album of every screen recording on the card, between Pictures and the games' own. As a phone's Videos. tight: under an album's picture, and a page's heading.
@@ -735,6 +792,7 @@ ja = ビデオ
 it = Video
 vi = Video
 ko = 동영상
+ru = Видео
 
 [album.video_cannot]
 note = Album's viewer, in the middle of the screen where a recording would play: its file could not be played (damaged, or cut short). As album.cannot_show.
@@ -748,6 +806,7 @@ ja = このビデオは再生できません
 it = Impossibile riprodurre questo video
 vi = Không phát được video này
 ko = 이 동영상은 재생할 수 없어요
+ru = Это видео нельзя воспроизвести
 
 [album.video_count]
 note = How many videos: beside the Videos album's name on the line under the grid. As album.count.
@@ -767,6 +826,8 @@ it.one = %d video
 it.other = %d video
 vi = %d video
 ko = 동영상 %d개
+ru.one = Видео: %d
+ru.other = Видео: %d
 
 [album.broken]
 note = Album's viewer, in the middle of the screen, and the first line of a pop-up: a screen recording that a power-off cut short, and that ZyperOS tried to make whole and could not. The file is still there. Short.
@@ -780,6 +841,7 @@ ja = 録画を修復できませんでした
 it = Registrazione non riparabile
 vi = Không sửa được bản ghi
 ko = 녹화를 고치지 못했어요
+ru = Запись не удалось восстановить
 
 [album.mending]
 note = A pop-up after the player chose Try Again on a recording that a power-off cut short (album.broken). Short.
@@ -793,6 +855,7 @@ ja = 録画を修復しています
 it = Riparazione in corso
 vi = Đang sửa bản ghi
 ko = 녹화를 고치는 중
+ru = Восстановление записи
 
 [album.broken_ask]
 note = The question before a recording that could not be repaired (album.broken) is deleted. As album.forever_ask, with "recording" for "picture".
@@ -806,6 +869,7 @@ ja = この録画を今すぐカードから削除しますか？元に戻せま
 it = Togliere questa registrazione dalla scheda adesso? Non si può annullare.
 vi = Xóa bản ghi này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 이 녹화를 지금 카드에서 지울까요? 되돌릴 수 없습니다.
+ru = Убрать эту запись с карты сейчас? Это нельзя отменить.
 
 [album.mend_full]
 note = The pop-up on the home where a recording cut short waits to be repaired and the card has no room for it, first line; album.mend_wait under it. Short.
@@ -819,6 +883,7 @@ ja = カードが満杯
 it = La scheda è piena
 vi = Thẻ nhớ đã đầy
 ko = 카드가 꽉 참
+ru = Карта заполнена
 
 [album.mend_wait]
 note = Under album.mend_full, and alone in Album: what makes the repair go on. It does so by itself once there is room. Short: a pop-up cuts what is longer than 28 letters (14 in Chinese, Japanese and Korean).
@@ -832,6 +897,7 @@ ja = 録画に空き容量が必要です
 it = Serve spazio per un video
 vi = Dọn chỗ để sửa bản ghi
 ko = 공간을 비워야 녹화를 고쳐요
+ru = Записи нужно место
 
 [album.show]
 note = A row of Album's menu and of a picture's: the pictures in sight one after another on the whole screen, from this one, until a button is pressed. Title Case in English.
@@ -845,3 +911,4 @@ ja = スライドショー
 it = Avvia presentazione
 vi = Trình chiếu ảnh
 ko = 슬라이드쇼 재생
+ru = Слайд-шоу

@@ -769,6 +769,7 @@ ja = スクリーンセーバー
 it = Il tuo salvaschermo
 vi = Bảo vệ màn hình của bạn
 ko = 나만의 화면 보호기
+ru = Ваша заставка
 
 [tour.saver.note]
 note = sysmenu.screensaver is MENU's row name.
@@ -782,6 +783,7 @@ ja = あとで MENU > スクリーンセーバー で変更できます。
 it = Puoi cambiarlo in MENU > Salvaschermo.
 vi = Có thể đổi sau trong MENU > Bảo vệ màn hình.
 ko = 나중에 MENU > 화면 보호기에서 바꿀 수 있어요.
+ru = Изменить позже: MENU > Заставка.
 
 [tour.sounds.title]
 en = Button sounds

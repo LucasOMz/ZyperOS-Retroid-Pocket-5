@@ -1187,6 +1187,7 @@ ja = セーブが接続待ち
 it = Salvataggio in attesa
 vi = Có bản lưu đang chờ
 ko = 세이브가 기다리는 중
+ru = Его ждёт сохранение
 
 [sync.seen_now]
 note = A device's row value on the Devices page when it is not connected: this handheld last saw it under a minute ago. Short.

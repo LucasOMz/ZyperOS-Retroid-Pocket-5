@@ -55,6 +55,7 @@ ja = Bios/%s（%s）を削除してください。なくてもゲームは起動
 it = Bios/%s è di %s; eliminalo, i giochi partono anche senza
 vi = Bios/%s có %s; hãy xóa nó, không có nó trò chơi vẫn chạy
 ko = Bios/%s 크기: %s·삭제하세요. 없어도 게임이 시작됩니다
+ru = Bios/%s — это %s; удалите его, игры запустятся и без него
 
 [launch.bios_bytes]
 note = A size under 1 KB in launch.bios_size: how many bytes a firmware file has ("0 bytes", "10 bytes"). French writes octets

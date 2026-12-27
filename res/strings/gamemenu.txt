@@ -142,6 +142,7 @@ ja = %s を削除しますか？フォルダー、セーブデータ、ステー
 it = Eliminare %s? Cartelle, salvataggi e stati salvati se ne vanno con lui. Non si può annullare.
 vi = Xóa %s? Các thư mục, bản lưu và điểm lưu cũng bị xóa. Không thể hoàn tác.
 ko = %s 게임을 삭제할까요? 폴더·저장 데이터·상태 저장도 삭제됩니다. 되돌릴 수 없습니다.
+ru = Удалить %s? Его папки, сохранения и сохранения состояния тоже удалятся. Это нельзя отменить.
 
 [gamemenu.delete_yes]
 note = The yes answer to it, above Cancel.
@@ -337,6 +338,7 @@ ja = システムカードがいっぱいです。何か削除してから、も
 it = La scheda di sistema è piena. Elimina qualcosa e riprova.
 vi = Thẻ hệ thống đã đầy. Hãy xóa bớt rồi thử lại.
 ko = 시스템 카드가 가득 찼습니다. 파일을 삭제하고 다시 시도하세요.
+ru = Системная карта заполнена. Удалите что-нибудь и попробуйте снова.
 
 [gamemenu.rename_partly]
 note = The message when the game took its new name but some of its other files (saves, states, cover) would not.
@@ -622,6 +624,7 @@ ja = グラフィック
 it = Grafica
 vi = Đồ họa
 ko = 그래픽
+ru = Графика
 
 [gamemenu.graphics_opengl_now]
 note = The second line of the shelf's pop-up after a port's start with Vulkan showed no picture and ZyperOS put the port back to OpenGL; the first line is the port's name. OpenGL is a product name. Short, one line.
@@ -635,6 +638,7 @@ ja = 今後は OpenGL で起動します
 it = Ora si avvia con OpenGL
 vi = Giờ khởi động bằng OpenGL
 ko = 이제 OpenGL로 시작합니다
+ru = Теперь запуск с OpenGL
 
 [gamemenu.buttons]
 note = The game details page's row for a game with its own buttons: a row label beside its value, This Game (gamemenu.this_game). Tight, one word. A opens the Controls list for the game.

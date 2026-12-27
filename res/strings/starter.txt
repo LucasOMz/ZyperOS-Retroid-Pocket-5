@@ -13,6 +13,7 @@ ja = ゲームを追加
 it = Aggiungi giochi
 vi = Thêm trò chơi
 ko = 게임 추가
+ru = Добавьте игры
 
 [starter.from]
 note = Under Add your games on the home, where a system's count of games is
@@ -26,6 +27,7 @@ ja = パソコンかスマホから
 it = Da un computer o da un telefono
 vi = Từ máy tính hoặc điện thoại
 ko = PC나 휴대폰에서
+ru = С компьютера или телефона
 
 [starter.from_page]
 note = The line under the page's heading (Add your games, Now add your own): the two cards below are the ways
@@ -39,6 +41,7 @@ ja = パソコンかスマホから追加できます。
 it = Da un computer o da un telefono.
 vi = Từ máy tính hoặc điện thoại.
 ko = PC나 휴대폰에서 추가할 수 있습니다.
+ru = С компьютера или телефона.
 
 [starter.show]
 note = What A does on Add your games, where a system says Open games: opens the page with the two ways
@@ -52,6 +55,7 @@ ja = 方法を見る
 it = Mostrami come
 vi = Xem cách làm
 ko = 방법 보기
+ru = Как это сделать
 
 [starter.now]
 note = The page's heading after the first free game the card came with was played, once: the player's own games are next
@@ -65,6 +69,7 @@ ja = 次は自分のゲームを追加
 it = Ora aggiungi i tuoi
 vi = Giờ thêm game của bạn
 ko = 이제 내 게임을 추가하세요
+ru = Теперь добавьте свои
 
 [starter.by]
 note = A row of a game's Details, only for a free game the card came with; its value is who made it ("Evan Bowman")
@@ -78,6 +83,7 @@ ja = 無料ゲームの作者
 it = Gioco gratis di
 vi = Trò chơi miễn phí của
 ko = 무료 게임 제작자
+ru = Бесплатная игра от
 
 [starter.license]
 note = A row of a game's Details, only for a free game the card came with, under starter.by; its value is the license's own name ("GPL-3.0"), and A opens its notice, which is in English
@@ -91,6 +97,7 @@ ja = ライセンス
 it = Licenza
 vi = Giấy phép
 ko = 라이선스
+ru = Лицензия
 
 [starter.row]
 note = MENU > Storage's last row: every free game the card came with, deleted together. Also the heading of what it says after
@@ -104,6 +111,7 @@ ja = 無料ゲーム
 it = Giochi gratis
 vi = Trò chơi miễn phí
 ko = 무료 게임
+ru = Бесплатные игры
 
 [starter.row_caption]
 note = Under Free Games in Storage; %d is how many are on the card
@@ -123,6 +131,8 @@ it.one = %d gioco già presente sulla scheda
 it.other = %d giochi già presenti sulla scheda
 vi = %d trò chơi có sẵn trên thẻ
 ko = 카드에 들어 있던 게임 %d개
+ru.one = Игр из комплекта карты: %d
+ru.other = Игр из комплекта карты: %d
 
 [starter.delete_heading]
 note = The question's heading, Storage's Free Games
@@ -136,6 +146,7 @@ ja = 無料ゲームを削除
 it = Elimina giochi gratis
 vi = Xóa trò chơi miễn phí
 ko = 무료 게임 삭제
+ru = Удалить бесплатные игры
 
 [starter.delete_ask]
 note = The question over Cancel and Delete; %d is how many. Wraps to about four lines
@@ -155,6 +166,8 @@ it.one = Eliminare il %d gioco gratis? I suoi salvataggi se ne vanno con lui. I 
 it.other = Eliminare i %d giochi gratis? I loro salvataggi se ne vanno con loro. I tuoi giochi restano. Non si può annullare.
 vi = Xóa %d trò chơi miễn phí? Bản lưu của chúng cũng bị xóa. Trò chơi của bạn vẫn còn. Không thể hoàn tác.
 ko = 무료 게임 %d개를 삭제할까요? 저장 데이터도 삭제됩니다. 내 게임은 유지됩니다. 되돌릴 수 없습니다.
+ru.one = Удалить бесплатную игру (%d)? Её сохранения тоже удалятся. Ваши игры останутся. Это нельзя отменить.
+ru.other = Удалить бесплатные игры (%d)? Их сохранения тоже удалятся. Ваши игры останутся. Это нельзя отменить.
 
 [starter.delete_ask_sync]
 note = The same question while Sync is on: the saves stay, here and on the other devices; %d is how many
@@ -174,3 +187,5 @@ it.one = Eliminare il %d gioco gratis? I suoi salvataggi restano, qui e sugli al
 it.other = Eliminare i %d giochi gratis? I loro salvataggi restano, qui e sugli altri dispositivi. Restano anche i tuoi giochi.
 vi = Xóa %d trò chơi miễn phí? Bản lưu của chúng vẫn còn, ở đây và trên các thiết bị khác. Trò chơi của bạn cũng vẫn còn.
 ko = 무료 게임 %d개를 삭제할까요? 저장 데이터는 이 기기와 다른 기기에 남습니다. 내 게임도 유지됩니다.
+ru.one = Удалить бесплатную игру (%d)? Её сохранения останутся здесь и на других ваших устройствах. Ваши игры тоже останутся.
+ru.other = Удалить бесплатные игры (%d)? Их сохранения останутся здесь и на других ваших устройствах. Ваши игры тоже останутся.

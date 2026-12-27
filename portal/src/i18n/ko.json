@@ -1677,7 +1677,7 @@
  "ZyperBot found nothing to flag. It goes into the store in 48 hours, unless someone reports it.": "ZyperBot이 지적할 것을 찾지 못했어요. 신고가 없으면 48시간 뒤 스토어에 올라가요.",
  "ZyperBot is not sure": "ZyperBot은 확신이 없어요",
  "A maintainer refused a version of it before": "메인테이너가 이 앱의 버전을 거절한 적이 있어요",
- "Approved. GitHub did not merge its pull request: it waits on To review.": "승인됐어요. GitHub가 풀 리퀘스트를 병합하지 않아서 검토 대기에서 기다려요.",
+ "Approved. GitHub did not merge its pull request: it waits in the Control Room.": "승인됐어요. GitHub가 풀 리퀘스트를 병합하지 않아서 관제실에서 기다려요.",
  "Commit": "커밋",
  "GitHub did not merge its pull request": "GitHub가 풀 리퀘스트를 병합하지 않았어요",
  "It changed since you looked. Look again.": "확인한 뒤에 바뀌었어요. 다시 확인해 주세요.",
