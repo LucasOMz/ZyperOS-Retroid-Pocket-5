@@ -72,6 +72,7 @@ WAYS = {
     ("putdown_home.c", "putdown_home", "dark", "home dark"): ("DARK", "after"),
     ("menukeys_screen.c", "lock_run", "dark", "lock dark"): ("DARK", "after"),
     ("xfer_screen.c", "xfer_screen_way", "dark", "file transfer dark"): ("DARK", "after"),
+    ("lidrun.c", "lid_shut", "dark", "lid shut"): ("LID", "after"),
     ("usbdrive_screen.c", "usb_drive", "the card to a computer", ""): ("DRIVE", "after"),
     ("launch_screen.c", "launch_port_core", "a port", ""): ("PORT", "after"),
     ("capjoin.c", "look", "a capture given up", ""): ("NO_ANSWER", "after"),
@@ -80,6 +81,7 @@ ELSEWHERE = {
     ("powerscreens.c", "charge_instead", "a power-off", ""): "power_off alone calls it, and ends the share first",
     ("powerscreens.c", "charging_run", "dark", "charging screen dark"): "the handheld is off: power_off ended it, or none was started yet",
     ("powerscreens.c", "chg_send_off", "dark", "charging power off"): "the handheld is off already, as above",
+    ("lidrun.c", "lid_run", "dark", "lid shut"): "dark again after POWER's light: lid_shut ended it as the lid shut",
     ("update_screen.c", "update_screen_body", "a program that has the display", ""): "Go Back's program draws nothing: the page stays up, and the launcher waits for it a moment",
 }
 # Files that become or start a program: each forks first, and the launcher stays

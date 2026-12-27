@@ -10,6 +10,7 @@
 #include "link_screen.h"
 #include "menukeys_screen.h"
 #include "platform.h"
+#include "shareview_screen.h"
 #include "stats.h"
 #include "usblink.h"
 #include "wdog.h"
@@ -220,6 +221,7 @@ static void lid_shut(in_state *st)
 	        music ? ", the music plays on" : "");
 	plat_lid_set(true, true);
 	plat_backlight(false, "lid shut");
+	screenshare_leave(SCREENSHARE_WAY_LID);     /* no sign of it in the dark: no share */
 	bgm_hold(BGM_HOLD_LID, true);
 	g_away_at = plat_now_ms();
 	g_resting = g_kept = false;

@@ -28,7 +28,7 @@ static int checks, failures;
 static struct {
 	int      lid, pct;
 	unsigned now, slept_ms, away;
-	int      sleeps, saves, paused_asks, stops, locks;
+	int      sleeps, saves, paused_asks, stops, locks, shares;
 	int      wakes_open;         /* the lid open as this sleep ends */
 	unsigned power_after;        /* POWER wakes the next one after this long, ms */
 	bool     charging, busy, music, click, started, lit, off, says_yes, refuses;
@@ -68,6 +68,7 @@ bool plat_resident_pause_for(const char *why) { (void)why; H.paused_asks++; retu
 bool plat_resident_line(const char *fmt, ...) { if (!strcmp(fmt, "STOP")) H.stops++; return true; }
 void bgm_hold(unsigned who, bool on) { (void)who; (void)on; }
 void mk_lock_by_lid(in_state *st) { (void)st; H.locks++; }
+void screenshare_leave(screenshare_way way) { if (way == SCREENSHARE_WAY_LID && !H.lit) H.shares++; }
 void wdog_feed(void) { }
 void stats_away(unsigned ms) { H.away += ms; }
 bool long_task_busy(void) { return H.busy; }
@@ -252,6 +253,7 @@ static void check_stay(void)
 	poll(30, -1);
 	poll(30, -1);
 	CK(H.locks == 1 && !H.sleeps, "music: %d locks, %d sleeps", H.locks, H.sleeps);
+	CK(H.shares == 1, "a shut lid ends a share once, with the panel dark: %d", H.shares);
 	H.music = false;
 	H.wakes_open = 1;
 	poll(30, -1);
