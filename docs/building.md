@@ -156,7 +156,7 @@ hand)". Green beside it says nothing of the rest of the suite on Linux. The merg
 train runs the suite in Ubuntu before it moves `main`, on arm64 when it runs
 on an Apple silicon Mac, where GitHub's runners are x86_64: what differs
 between the two outside the `x86_64` checks shows on `main`. For a change that goes in without a
-train, ask for the ten parts by hand, on the branch's newest commit:
+train, ask for the sixteen parts by hand, on the branch's newest commit:
 
     gh workflow run check.yml --ref BRANCH
     gh run list --workflow check.yml --branch BRANCH --event workflow_dispatch
@@ -174,8 +174,8 @@ but not while it has a merge conflict: GitHub starts no workflow for it then,
 so what runs or waits goes on. On `main` a run goes to its end, and of the
 merges meanwhile the newest waits; a run by hand is in nobody's way.
 
-On CI the suite is ten jobs on Ubuntu 24.04, `check-linux (1)` to `(10)`, one
-runner each (`make check` with `CHECK_SHARD=I/10`), beside `check-macos`
+On CI the suite is sixteen jobs on Ubuntu 24.04, `check-linux (1)` to `(16)`, one
+runner each (`make check` with `CHECK_SHARD=I/16`), beside `check-macos`
 (`check-macos.yml`, `make check-simulator check-qemu-image check-libco`: the simulator's Swift
 tests draw with CoreGraphics, `tools/qemu-run.sh start` is a Mac's, and
 `check-libco` runs aarch64 code on its Apple silicon), and `Linux suite`
@@ -193,8 +193,9 @@ no shot draws, and so fewer screens of its own). Its launches are the screens
 times the languages times the handhelds: 43,000 when there were four parts
 that took 25 minutes (2026-12-03), 193,000 when all four ran past the 45
 minutes a job has (2026-12-22). In eight parts the same launches took 22
-minutes on GitHub's fast runners and 35 on its slow ones (2026-12-23). When a
-part nears its limit again, add one: the `matrix` and the `/10` in
+minutes on GitHub's fast runners and 35 on its slow ones (2026-12-23); six of
+ten parts ran past their 38 minutes (2026-12-27). When a
+part nears its limit again, add one: the `matrix` and the `/16` in
 `check.yml`. One macOS runner took 32 to 39 minutes, 26 of them
 `check-i18n-shots`.
 After a check is added or gets much slower, write the table again from a
