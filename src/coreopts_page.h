@@ -23,6 +23,15 @@ typedef struct {
 	char            file[LIB_PATH];   /* the game that runs, as its list has it */
 	codefs          defs;
 	int             sel;
+	/* The options with a row, by row: those the core does not hide now
+	 * (codefs_rows), as the last build had them */
+	int             opt[CODEFS_MAX];
+	int             nopt;
+	/* Which row each is, for the cursor to stay on it (menu_style's ids):
+	 * the option's place in the list, CODEFS_MAX for Reset Core Settings */
+	unsigned char   row_id[CODEFS_MAX + 4];
+	/* A value was sent since the core was last asked what it hides */
+	bool            sent;
 	unsigned char   sound[CODEFS_MAX + 4];
 	menu_choice     choice[CODEFS_MAX + 4];
 	const char     *labels[CODEFS_MAX][CODEFS_VALUES_MAX];
