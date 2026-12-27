@@ -534,4 +534,5 @@ void PORT_FN(present_stop)(diatom_park park)
 	 * The launcher's first flip replaces it. */
 	release_frames();
 	give_display();
+	__atomic_store_n(&g_on_glass, false, __ATOMIC_RELAXED);
 }

@@ -127,10 +127,20 @@
  * Its value is the state, never "On"; A opens its page. Only where the
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
-/* PM_MESH is Private Network, under Sync: the network of the player's own
+/* PM_IMMICH is the player's own photo server, under Sync (DESIGN.md 11.68;
+ * my pick in the Album lab, 2026-12-22). Its value is the state: Off, On,
+ * Backup off, Sign in again; with no radio and no other network it stays
+ * and says Needs Wi-Fi, as Sync's does. */
+/* PM_MESH is Private Network, under Immich: the network of the player's own
  * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
  * A opens its page, which says what it needs. Only where the image has the
  * program of a service (no_mesh). */
+/* PM_SCREENSHARE is Share Screen, under Private Network: what the handheld shows and plays,
+ * live, in a browser on the same network (src/screenshare.h). Its value is the
+ * state: Off, On, or how many watch; A starts a share if none runs and
+ * opens its screen, where the code is. Only where the image has its
+ * sender (no_screenshare); on no network it stays and says Needs Wi-Fi, and A
+ * says what it needs. My picks in the Share Screen lab, 2026-12-23. */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
  * rows about the handheld's own controls: what the switch does while it is
  * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
@@ -180,7 +190,7 @@ typedef enum {
 	/* Games */
 	PM_SEARCH, PM_STATS, PM_RANDOM, PM_SCRAPER,
 	/* Display */
-	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER,
+	PM_APPEARANCE, PM_THEME, PM_HOME, PM_ORDER, PM_HOMESYS, PM_NAMES, PM_BATTERY, PM_SAVER, PM_SAVER_SHOWS,
 	PM_SHADER,
 	PM_STRENGTH,
 	PM_SCREEN,
@@ -188,7 +198,7 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_MESH, PM_USB, PM_SS, PM_RA,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
 	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS, PM_THROTTLE,
@@ -256,12 +266,6 @@ typedef enum {
  * Game, Sort By, Favorites First, View */
 typedef enum { SMA_GAMES, SMA_SEARCH, SMA_RANDOM, SMA_SORT, SMA_FAVFIRST, SMA_VIEW } sm_all_row;
 #define SM_ALL_ROWS 6
-
-/* What the Screenshots shelf's menu is (DESIGN.md 11.68): Sort By, its
- * own three (sort.h's SORT_SHOTS_ORDERS), and View. No count, no Random
- * Game: a shot is no game to count or to pick, and its game is on its own
- * shelf. */
-#define SM_SHOT_ROWS 2
 
 /* What the Collections shelf's menu is (src/collect.h, DESIGN.md 11.56),
  * headed by the collection's name: on its top, the collection under the
@@ -361,7 +365,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 56
+#define MENU_MAX_ROWS 57
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -409,7 +413,7 @@ typedef struct {
 	/* Which row each is and how many: a pm_row on the ZyperOS menu's tabs,
 	 * an sm_mp4_row on MP4's shelf, an sm_row on a system's. What a key acts
 	 * on is what was drawn, not the device asked again. A shelf whose rows
-	 * never move (Favorites, Recents, Screenshots, Collections) has its
+	 * never move (Favorites, Recents, Album, Collections) has its
 	 * places there, and n_ids 0. */
 	unsigned char id[MENU_MAX_ROWS];
 	int n_ids;
@@ -430,7 +434,6 @@ typedef struct {
 	bool games;              /* the system menu, rather than ZyperOS's own */
 	bool fav;                /* and that shelf is Favorites; see SM_FAV_ROWS */
 	bool coll;               /* or Collections; see SM_COLL_ROWS */
-	bool shots;              /* or Screenshots; see SM_SHOT_ROWS */
 	bool recents;            /* or Recents, whose fifth row is Card Picture */
 	bool all;                /* or All Games; see SM_ALL_ROWS */
 	bool recents_screen;     /* and its value Last Screen, not Cover */
@@ -591,6 +594,7 @@ typedef struct {
 	const char *battery;    /* the corner's battery: Bars (default), Percentage or Time Left */
 	int         auto_off;    /* seconds, 0 for off */
 	int         saver;       /* the screensaver's delay, seconds, 0 for off */
+	int         saver_shows; /* Screensaver Shows: 0 the clock, 1 the games' videos, 2 Album */
 	int         charge_limit;   /* percent, 0 for Off */
 	/* Slow Down At's degrees C (src/throttle.h), its value as "85°C"; 0
 	 * for no value, which the launcher never leaves where the row is */
@@ -633,9 +637,19 @@ typedef struct {
 	bool        no_sync;
 	const char *sync;
 	bool        sync_dead;
+	/* Immich (src/immich_screen.h): its value, NULL for Off, and dead
+	 * only with no way to a network */
+	const char *immich;
+	bool        immich_dead;
 	/* Private Network: whether the image has a service for it, and the state */
 	bool        no_mesh;
 	const char *mesh;
+	/* Share Screen (src/shareview_screen.h): no row where the image has no
+	 * zystream (no_screenshare); its value the state (Off, On, 2 watching, Needs
+	 * Wi-Fi), and dead, saying why on A, on no network (screenshare_dead) */
+	bool        no_screenshare;
+	const char *screenshare;
+	bool        screenshare_dead;
 	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
 	 * no switch on the handheld (plat_has_fn_switch): no row */
 	const char *fnswitch;
@@ -724,6 +738,13 @@ int sys_menu_tab_rows(const sys_ui *u, pm_tab t, pm_row *out);
 void sys_menu_auto_off_label(int seconds, char *out, size_t n);
 /* The screensaver's delay in the same words: "off" for 0, then "30s", "1m" */
 void sys_menu_saver_label(int seconds, char *out, size_t n);
+/* Screensaver Shows' note under its list while the clock is under the cursor:
+ * what it shows, or, on a handheld whose clock was never set, that the clock
+ * is to be set first and where (the row, as MENU names it), written into
+ * `out`. The clock is not shown until then (src/saver_screen.c); the choice
+ * stays the player's. The tutorial's screensaver step says the same sentence
+ * (tour_set_clock_first). */
+const char *sys_menu_saver_clock_note(bool clock_set, char *out, size_t n);
 
 /* System Order's value, "A to Z" or "Release Date", and Battery Icon's,
  * "Bars" (0), "Percentage" (1) or "Time Left" (2), in the language that is
@@ -810,8 +831,8 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
  * many rows, at most LIGHTS_REST_ROWS. */
 int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
 
-/* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Screenshots (with one),
- * a rule, then every system the card has games for (`names` and `tags`, `n`
+/* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Album (with
+ * a picture), a rule, then every system the card has games for (`names` and `tags`, `n`
  * of them, in the home's order), each On or Off as homesys_shown says,
  * stepped by Left, Right or A; then the note. While one system alone is on,
  * its row is dead and a second note says why. `ids` gets each row's tag, NULL
@@ -823,10 +844,10 @@ typedef struct {
 	/* The card has a collection (src/collect.h): Collections has its row,
 	 * as a system has one only with games */
 	bool coll;
-	/* The card has a screenshot (shelf_shots_have): Screenshots has its row */
+	/* The card has a picture (shelf_shots_have): Album has its row */
 	bool shots;
 } homesys_ui;
-/* The groups' rows first: Favorites, Recents, Collections, Screenshots and
+/* The groups' rows first: Favorites, Recents, Collections, Album and
  * All Games (DESIGN.md 11.88), in the home's order. Home Systems' value
  * counts the first four and the systems: All Games is Off as it ships, so a
  * new card's value is All, as before it came (my pick in its lab). */

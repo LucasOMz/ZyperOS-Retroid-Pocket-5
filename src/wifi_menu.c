@@ -10,6 +10,7 @@
  */
 #include "wifi_menu.h"
 #include "keyhints.h"
+#include "private.h"
 #include "i18n.h"
 
 #include <stdio.h>
@@ -216,7 +217,7 @@ int wifi_build(void *ctx, menu_row *rows, int max, const char **heading)
 	}
 	for (i = 0; i < w->n && nrows < max - footer; i++) {
 		w->row_id[nrows] = w->id[i];
-		rows[nrows++] = (menu_row){ w->nets[i].ssid, w->vals[i], true };
+		rows[nrows++] = (menu_row){ private_name(w->nets[i].ssid), w->vals[i], true };
 	}
 
 	/* These are footers, not list items - they say something about the list

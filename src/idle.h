@@ -24,6 +24,7 @@ typedef struct {
 	unsigned since_ms;   /* when the current countdown started */
 	unsigned last_ms;    /* when idle_check was last called */
 	bool     started;    /* has it been called at all? */
+	unsigned used_ms;    /* the last button, or the last moment something played */
 } idle_clock;
 
 /* True when the device should switch itself off.
@@ -49,5 +50,15 @@ typedef struct {
 #define IDLE_GAP_MS 1000u
 
 bool idle_check(idle_clock *c, unsigned now_ms, bool input, bool charging);
+
+/* How long the handheld has not been used, from the same calls: the time since
+ * the last button. The countdown above cannot say it, as the charger or a
+ * share that is watched holds it, and at Never it does not run; this goes on
+ * through all three. Something that plays is use too: idle_use says so,
+ * for each moment it plays. A gap starts it again, as the countdown, and in
+ * one it is 0: nobody read the buttons. For a share left alone
+ * (src/shareidle.h). */
+void idle_use(idle_clock *c, unsigned now_ms);
+unsigned idle_unused_ms(const idle_clock *c, unsigned now_ms);
 
 #endif

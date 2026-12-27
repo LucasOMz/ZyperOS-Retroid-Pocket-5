@@ -14,6 +14,7 @@
 #include "message.h"
 #include "pace.h"
 #include "panel.h"
+#include "private.h"
 #include "saver.h"
 #include "shelf_draw.h"
 #include "uisound.h"
@@ -864,17 +865,17 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 		const menu_row more[2] = { { T(S_KEYHINT_CONNECT), NULL, true }, { T(S_WIFI_FORGET), NULL, true } };
 		/* The one it is on has nothing to connect to: Forget alone */
 		const int from = joined ? 1 : 0;
-		const int did = more_list(a, w->nets[k].ssid, more + from, 2 - from);
+		const int did = more_list(a, private_name(w->nets[k].ssid), more + from, 2 - from);
 
 		if (did < 0) return MENU_STAY;
 		if (did + from == 0) return wifi_key(a, ctx, IN_ACCEPT, sel);
 
-		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, w->nets[k].ssid);
+		cq_text(joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg, sizeof msg, private_name(w->nets[k].ssid));
 		if (confirm_ask(a, joined ? CQ_WIFI_FORGET_JOINED : CQ_WIFI_FORGET, msg)) {
 			snprintf(status, sizeof status,
 			         wifi_forget(w->nets[k].ssid) ? T(S_WIFI_FORGOT)
 			                                      : T(S_WIFI_FORGET_FAILED),
-			         w->nets[k].ssid);
+			         private_name(w->nets[k].ssid));
 			if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
 			if (w->on) wifi_begin_scan(w);
 		}
@@ -949,9 +950,9 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 			wifi_pref_save(true);
 			w->on = true;
 			wifi_status(ssid, sizeof ssid, ip, sizeof ip);
-			snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), ssid);
+			snprintf(status, sizeof status, T(S_WIFI_CONNECTED_TO), private_name(ssid));
 		} else {
-			snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), w->nets[k].ssid);
+			snprintf(status, sizeof status, T(S_WIFI_CONNECT_FAILED), private_name(w->nets[k].ssid));
 		}
 		if (!result_message(a, T(S_MENU_WIFI), status)) return MENU_STAY;
 		/* Out on success, because the job is done and the menu row behind this

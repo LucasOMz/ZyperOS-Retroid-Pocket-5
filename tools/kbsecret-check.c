@@ -162,6 +162,9 @@ TTF_Font *ui_font(ui_font_role role) { (void)role; return (TTF_Font *)&colors; }
 int TTF_FontAscent(const TTF_Font *f) { (void)f; return 40; }
 int TTF_FontDescent(const TTF_Font *f) { (void)f; return -9; }
 int ui_font_line(ui_font_role role) { (void)role; return 50; }
+TTF_Font *ui_face_at(int pt, bool semibold) { (void)pt; (void)semibold; return (TTF_Font *)&colors; }
+static int marked;                /* kb_draw's frames that said they are private */
+void private_mark(void) { marked++; }
 int ui_cap_y(TTF_Font *f, int mid) { (void)f; return mid - 20; }
 int ui_cap_height(TTF_Font *f) { (void)f; return 30; }
 int ui_text_width(TTF_Font *f, const char *s) { (void)f; return (int)strlen(s) * LETTER; }
@@ -353,6 +356,22 @@ int main(void)
 		{ "a letter typed after it, as itself", TYPE("x"), "****x*", -1 },
 		{ "and gone", PRESS(IN_BACK), "*****", DOT(4) },
 		{ "the accented one deleted whole", PRESS(IN_BACK), "****", DOT(3) }, { 0 } }, &one, 1);
+
+	/* An account's password with something to know before it is typed, as
+	 * Immich's has where the way is not encrypted: the words while it is empty,
+	 * then dots */
+	two[0] = (kb_field){ .title = "User", .buf = user, .cap = sizeof user };
+	two[1] = (kb_field){ .title = "Password", .buf = buf, .cap = sizeof buf, .secret = true, .hint = "Not encrypted" };
+	strcpy(user, "me");
+	buf[0] = '\0';
+	marked = 0;
+	play(r, (step[]){
+		{ "the user name in clear", NO, "me", -1 },
+		{ "then its password", PRESS(IN_START), NULL, -1 },
+		{ "a letter in place of the hint", TYPE("p"), "p", -1 },
+		{ "and a dot after it", TYPE("w"), "*w", -1 }, { 0 } }, two, 2);
+	is(strstr(every, "Not encrypted") != NULL, "a secret's hint shows while it is empty");
+	is(marked > 0, "the keyboard's frames say that they are private");
 
 	printf("kbsecret-check: %d checks, %d failed\n", ran, fails);
 	return fails != 0;

@@ -83,6 +83,7 @@ bool meshline_read(const char *line, mesh_status *out)
 			return false;
 		dev->online = js_member(d, "online", &v) && js_is_true(v);
 		dev->seen = js_member(d, "seen", &v) ? js_int(v) : 0;
+		text(d, "net", dev->net, sizeof dev->net);
 		s.ndev++;
 	}
 	/* A link cut to fit leads nowhere */
@@ -90,6 +91,7 @@ bool meshline_read(const char *line, mesh_status *out)
 		return false;
 	text(root, "server", s.server, sizeof s.server);
 	text(root, "account", s.account, sizeof s.account);
+	text(root, "net", s.net, sizeof s.net);
 	*out = s;
 	return true;
 }

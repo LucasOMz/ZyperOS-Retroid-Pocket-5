@@ -10,9 +10,11 @@
 #include <string.h>
 
 #include "notice.h"
+#include "vidstill_img.h"
 #include "mp4look.h"
 #include "noticeart.h"
 #include "platform.h"
+#include "private.h"
 #include "toastplace.h"
 #include "ui.h"
 
@@ -93,7 +95,8 @@ static SDL_Surface *picture_load(const char *path, int h, bool square)
 	int w;
 
 	if (!path || !*path || h <= 0) return NULL;
-	if (!(img = IMG_Load(path))) return NULL;
+	/* A recording's is the still it carries */
+	if (!(img = vidstill_named(path) ? vidstill_load(path) : IMG_Load(path))) return NULL;
 	argb = SDL_ConvertSurfaceFormat(img, SDL_PIXELFORMAT_ARGB8888, 0);
 	SDL_FreeSurface(img);
 	if (!argb) return NULL;
@@ -401,9 +404,17 @@ uint8_t *notice_pixels(const notice *n, int theme_ix, int key_w, const char *wor
 bool notice_render(const notice *n, const char *path, int theme_ix)
 {
 	toast_box b;
-	uint8_t *px = notice_pixels(n, theme_ix, 0, NULL, &b);
-	const bool ok = px && file_write(path, px, &b, n->slot);
+	uint8_t *px;
+	bool ok;
 
+	/* A private name would be in a recording: the file is drawn over the game
+	 * by Diatom, where no mark hides it (src/private.h) */
+	if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {
+		fprintf(stderr, "notice: not drawn, a private name is in it\n");
+		return false;
+	}
+	px = notice_pixels(n, theme_ix, 0, NULL, &b);
+	ok = px && file_write(path, px, &b, n->slot);
 	free(px);
 	return ok;
 }

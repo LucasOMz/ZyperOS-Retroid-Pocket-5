@@ -61,6 +61,7 @@
 #include "panel.h"
 #include "playlist.h"
 #include "platform.h"
+#include "private.h"
 #include "search.h"
 #include "shots.h"
 #include "taskhold.h"
@@ -2612,12 +2613,12 @@ static mp4_exit lib_search(app *a)
 
 			free(songs);
 			uisound_play(DS_SOUND_DENY);
-			snprintf(msg, sizeof msg, T(S_MP4_SEARCH_NONE), query);
+			snprintf(msg, sizeof msg, T(S_MP4_SEARCH_NONE), private_name(query));
 			result_message(a, T(S_MP4_SEARCH), msg);
 			continue;
 		}
 		s.songs = songs;
-		snprintf(s.name, sizeof s.name, "%s", query);
+		snprintf(s.name, sizeof s.name, "%s", private_name(query));
 		snprintf(s.by, sizeof s.by, "%s", T(S_MP4_SEARCH_KIND));
 		album_set(&s, found < n ? found : n);
 		got = songs_page(a, &s, heading, 0);
@@ -2949,7 +2950,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 
 		if ((s.songs = calloc((size_t)n + 1, sizeof *s.songs))) {
 			for (i = 0; i < n; i++) s.songs[i] = m->order[m->albums[0].first + i];
-			snprintf(s.name, sizeof s.name, "%s", "light");
+			snprintf(s.name, sizeof s.name, "%s", private_name("light"));
 			snprintf(s.by, sizeof s.by, "%s", T(S_MP4_SEARCH_KIND));
 			album_set(&s, n);
 			snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_SEARCH));

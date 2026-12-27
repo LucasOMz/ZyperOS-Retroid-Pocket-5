@@ -153,6 +153,7 @@ func (t *tunnel) Look() look {
 	}
 	if st.CurrentTailnet != nil {
 		l.Account = st.CurrentTailnet.Name
+		l.Net = st.CurrentTailnet.MagicDNSSuffix
 	}
 	var ways []string
 	for _, p := range st.Peer {
@@ -165,6 +166,9 @@ func (t *tunnel) Look() look {
 			continue
 		}
 		d := device{Name: name(p), Addr: address(p), OS: strings.ToLower(p.OS), Online: p.Online}
+		if n := network(p); !strings.EqualFold(n, l.Net) {
+			d.Net = n // shared from another network, where it has its name
+		}
 		if !p.Online && !p.LastSeen.IsZero() {
 			d.Seen = p.LastSeen.Unix()
 		}
@@ -252,6 +256,14 @@ func address(p *ipnstate.PeerStatus) string {
 // this handheld does not take. Tailscale's own list leaves them out too.
 func rented(p *ipnstate.PeerStatus) bool {
 	return p.ExitNodeOption && strings.HasSuffix(p.DNSName, ".mullvad.ts.net.")
+}
+
+// network is what follows the device's own in its DNS name: another network's
+// for one that is shared from there, whose first part can be the same as that
+// of a device of the player's
+func network(p *ipnstate.PeerStatus) string {
+	_, n, _ := strings.Cut(p.DNSName, ".")
+	return strings.TrimSuffix(n, ".")
 }
 
 // name is the device's on the network, the first part of its DNS name, which

@@ -15,6 +15,7 @@
  * screens, its right stick does nothing there, and in a game Diatom gives the
  * core both sticks, both clicks, and the rumble motor. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "g350_input.h"
@@ -86,6 +87,7 @@ const device_profile device_profile_g350 = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_g350,
 	.speaker_mono = true,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* PWM0 rumble motor on GPIO0_B7, driven through rocknix-singleadc-joypad
 	 * FF_RUMBLE as on the GKD Pixel 2 (verified on hardware 2026-12-07) */
 	.rumble = true,
@@ -145,4 +147,5 @@ const device_profile device_profile_g350 = {
 	.n_gpio = (int)(sizeof G350_GPIO / sizeof G350_GPIO[0]),
 	/* The port's 5 V: its rk817's, the controller's vbus-supply (rk3326-batlexp-g350-zyperos.dts) */
 	.usb_5v = "otg_switch",
+	.rec_systems = try_rec,
 };

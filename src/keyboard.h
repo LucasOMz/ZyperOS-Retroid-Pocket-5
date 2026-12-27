@@ -93,6 +93,7 @@ typedef struct {
 	char *buf;
 	int cap;
 	bool secret;        /* dots for its text, and SELECT to show it */
+	const char *hint;   /* dimmed in the field while it is empty: what to know before typing in it; NULL for none */
 } kb_field;
 kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields,
                            int n, kb_panel panel, kb_idle idle, void *ctx);

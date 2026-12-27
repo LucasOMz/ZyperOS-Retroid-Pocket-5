@@ -31,7 +31,8 @@ typedef struct {
 	toastart_id art;         /* the drawing on its tile */
 	toast_tone tone;         /* its sign, edge and tile (src/toast.h) */
 	bool gray;               /* the drawing without its colors: not won yet */
-	const char *picture;     /* a PNG in the drawing's place, `art` where it
+	const char *picture;     /* a PNG in the drawing's place, or a recording,
+	                          * its still (src/vidstill.h); `art` where it
 	                          * will not load */
 	bool square;             /* the picture cut square: an achievement's badge */
 	bool slot;               /* the picture's place left empty for another
@@ -45,6 +46,10 @@ typedef struct {
 	                          * long is two, balanced, and a '\n' in `body` is
 	                          * a further fact on a line of its own. The
 	                          * launcher's own screens alone. */
+	bool secret;             /* what it shows may not be in a recording: the
+	                          * frame it is drawn in is marked, as for a name
+	                          * in its words (src/private.h). The launcher's
+	                          * own screens alone. */
 	int value, target;       /* progress, a strip at the foot; target 0 none */
 } notice;
 
@@ -53,7 +58,8 @@ typedef struct {
  * x, y, the side and 0 as uint16. All little-endian, and in the PANEL'S
  * pixels: whoever shows it lays it one to one, or its cells blur. Where it
  * goes is src/toastplace.h's. False if there is no font or the file cannot
- * be written.
+ * be written, and for a private name in its words: the file is drawn over a
+ * game, where no mark hides it from a recording (src/private.h).
  *
  * Drawn in theme `theme_ix`, DS_LIGHT or DS_DARK, which the caller reads as
  * it asks: a notice is rendered while a game runs, and Auto can have turned

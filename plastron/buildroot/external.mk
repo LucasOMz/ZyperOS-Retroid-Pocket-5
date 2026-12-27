@@ -59,6 +59,23 @@ LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.open-ath9k-htc-firmware GPL-2 LICENS
 endif
 endif
 
+# x264 and Opus are for ZyperOS's own programs (package/zyperos), which link
+# them in: x264 for zyrec and for Share Screen's senders, zystream and zycast,
+# Opus for the two senders alone. Static libraries, with no file of
+# theirs in the image, and only the 8-bit half of x264. FFmpeg stays without
+# both: x264 would bring its GPL parts (--disable-libx264), and Opus's library
+# would go into libavcodec, which has its own Opus decoder. Their options are read when they
+# build, so after their own .mk, and the last word on an option counts.
+ifeq ($(BR2_PACKAGE_X264),y)
+X264_CONF_OPTS := $(filter-out --enable-shared,$(X264_CONF_OPTS)) --bit-depth=8
+X264_INSTALL_TARGET_CMDS = @:
+endif
+ifeq ($(BR2_PACKAGE_OPUS),y)
+OPUS_CONF_OPTS += --enable-static --disable-shared --with-pic
+OPUS_INSTALL_TARGET_CMDS = @:
+FFMPEG_CONF_OPTS += --disable-libopus
+endif
+
 # The Pixel 2 device tree comes from ROCKNIX (board/px2/dts), including its
 # own rk3326.dtsi, which replaces mainline's the same way ROCKNIX's build does.
 # Copied in before every kernel build, not once after the source is patched:

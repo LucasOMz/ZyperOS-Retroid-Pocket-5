@@ -16,7 +16,8 @@ the first sign-in by link, and gives one, for no phone, when asked again.
 
 MESH_FAKE_LOG is a file it writes what it was given to: its number, its
 arguments, then each line, with the token's letters after the first left out,
-and "heard" when what it prints goes anywhere."""
+and "heard" when what it prints goes anywhere. MESH_FAKE_DEVICES: more
+devices, a JSON list."""
 import json
 import os
 import socket
@@ -40,7 +41,7 @@ def say(word, why="", devices=(), **more):
 
 
 def up(**more):
-    say("up", account="ana@example.com", **more, devices=[{"name": "den-pc", "addr": "100.88.14.3", "os": "macos", "online": True, "seen": 1797990000}])
+    say("up", account="ana@example.com", **more, devices=[{"name": "den-pc", "addr": "100.88.14.3", "os": "macos", "online": True, "seen": 1797990000}] + json.loads(os.environ.get("MESH_FAKE_DEVICES", "[]")))
 
 
 def keep(token):

@@ -162,7 +162,7 @@ static int standin(int argc, char **argv)
 	bool status = false, fail = false, get = false;
 	int code;
 
-	if (argc != 3 || strcmp(argv[1], "-K") || !(cfg = fopen(argv[2], "r"))) return 99;
+	if (argc != 3 || strcmp(argv[1], "-qK") || !(cfg = fopen(argv[2], "r"))) return 99;
 	log = fopen(LOG, "a");
 	while (fgets(line, sizeof line, cfg)) {
 		line[strcspn(line, "\n")] = '\0';
@@ -506,7 +506,7 @@ int main(int argc, char **argv)
 	radl_sys plan[8];
 	int n;
 
-	if (argc == 3 && !strcmp(argv[1], "-K")) return standin(argc, argv);
+	if (argc == 3 && !strcmp(argv[1], "-qK")) return standin(argc, argv);
 	if (!realpath(argv[0], g_self)) snprintf(g_self, sizeof g_self, "%s", argv[0]);
 	/* The run's log to a file, shown when something fails */
 	unlink(RUNLOG);

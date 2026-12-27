@@ -98,6 +98,8 @@ def main():
         print(f"  READY: {ready}")
         ck(ready is not None and "proto=14" in ready,
            "READY announces proto=14, so a launcher knows player 2 is there")
+        ck(ready is not None and "shown=1" in ready.split("\t"),
+           "...and shown=1, so a launcher waits for SHOWN only where it comes")
 
         # Query. Empty is a real value - the port's default device - and the
         # launcher has to be able to tell it from "no answer".

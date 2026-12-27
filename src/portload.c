@@ -956,6 +956,9 @@ void port_loading_screen(app *a, const system_cfg *s)
 	if (!plat_save_screen(PORT_LOADING_LATER)) unlink(PORT_LOADING_LATER);
 	g_port_loading_later = false;
 	port_loading_draw(a, s, a->view[a->sys_cursor].cursor);
+	/* A share that ended for the port is said here, at the top: on the start's
+	 * still alone, so it is gone after a minute at the latest */
+	mk_say_into(a->r);
 	unlink(PORT_LOADING);
 	held = plat_save_screen(PORT_LOADING);
 	if (!held) plat_present();

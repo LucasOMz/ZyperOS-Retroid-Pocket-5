@@ -17,6 +17,7 @@ typedef struct {
 	const char *account;  /* whose account it is, a name too */
 	const char *maker;    /* who makes it, a name too */
 	const char *pic;      /* what stands for it, as a device's system does (meshart_of) */
+	const char *end;      /* what its devices' names end in, typed as a host */
 	const char *program;
 	const char *env;      /* another program in its place, for the checks and a test card */
 	/* The program's arguments after its name, up to max with their NULL:

@@ -17,6 +17,7 @@
  * in the same body. */
 #include "profile.h"
 #include "pwron_chips.h"
+#include "try_rec.h"
 #include "brick_input.h"
 #include "brickpro_buttons.h"
 #include "brickpro_gpio.h"
@@ -91,6 +92,7 @@ const device_profile device_profile_brickpro = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	/* The side switch, gpio243 (PH19) as on the Brick (TrimUI's start
 	 * script reads the same pin, its FN switch): Mute, as on the Brick */
 	.fn_switch = true,
@@ -138,4 +140,5 @@ const device_profile device_profile_brickpro = {
 	/* The port's 5 V: the Brick's AXP2202 DRIVEVBUS, from the Brick's tree
 	 * its own includes */
 	.usb_5v = "axp2202-drivevbus",
+	.rec_systems = try_rec,
 };

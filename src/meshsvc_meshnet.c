@@ -28,6 +28,7 @@ const mesh_service meshsvc_meshnet = {
 	.account = "Nord",
 	.maker = "NordVPN",
 	.pic = "linux",
+	.end = ".nord",
 	.program = "/usr/bin/zyper-meshnet",
 	.env = "ZYPEROS_MESHNET",
 	.args = args,

@@ -24,8 +24,11 @@
 #include "savedlib.h"
 #include "shelf_draw.h"   /* no_games */
 #include "shelfdir.h"
-#include "shots_screen.h"
+#include "album_read.h"
+#include "album_immich.h"
+#include "album_screen.h"
 #include "shotname.h"
+#include "shots_screen.h"
 #include "sort.h"
 #include "stats.h"
 #include "texload.h"
@@ -855,52 +858,50 @@ void refresh_collections_shelf(app *a)
 	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
 }
 
-/* ---- Screenshots (src/shotname.h, DESIGN.md 11.68) ----------------------
+/* ---- Album's group (src/album.h, DESIGN.md 11.68) --------------------------
  *
  * A group like Collections, after it (first when there are none of the
- * three), once the card has a shot: the Screenshot hotkey's pictures,
- * Screenshots/<System>/<Game> 2026-11-18 21.40.05.png, and OpenBOR's own,
- * Saves/openbor/ScreenShots/<module> - 0000.png, one entry a picture. An
- * entry is its game's name and title, owned by its system as on Favorites,
- * so the card has the game's cover and the facts its system; its `file` is
- * the picture's own path from the card's root, and its `added` the time it
- * was taken (src/shotname.h's seconds), the newest-first order. A shot whose
- * game is not on the card any more (deleted, renamed: a picture is the
- * player's, and Delete Game leaves it) stays, under the name it was taken
- * with.
+ * three), once the card has a picture Album lists, or one in its Recently
+ * Deleted, which is reached through it: the Screenshot hotkey's
+ * (Screenshots/<System>/, src/shotname.h), OpenBOR's own, and the player's
+ * in Pictures/. It is a card on the home and no shelf: A on it opens
+ * Album's page (src/album_screen.h), which reads the card itself. So the
+ * group holds one entry, for the home to have a shelf to stand on, and its
+ * count is the pictures' (shelf_album_count), said under its name.
  *
- * Read once a scan and again after a game that took a shot
- * (refresh_shots_shelf): a folder read of Screenshots/ and of each system's
- * folder in it, and OpenBOR's, names only (OpenBOR's time is its file's);
- * the games found by name against the listings in memory, a sort of each
- * folder's names and a look-up a game. The systems turned off the home too
- * (app.parked), as Favorites. */
-#define SHOTS_MAX 2000          /* the newest on the shelf; a game_entry each */
-#define SHOTS_READ_MAX 8000     /* names read at most, newest kept */
-#define SHOTS_OPENBOR "OPENBOR" /* the OpenBOR shelf's tag (config/systems.cfg) */
+ * No start and no game's end waits for that count (src/album_read.h): the
+ * number is the last start's, with what was taken since added to it, and the
+ * card is counted again later, beside the home (shelf_album_pass). That count
+ * never moves the home under the player: a group it finds empty stays until
+ * the next start, and one it finds a picture for comes once another screen is
+ * up. When the page closes it says what it knows (shelf_album_counted). The systems turned
+ * off the home too (app.parked), as Favorites. */
 
-typedef struct {
-	char file[256];             /* its name in its folder */
-	unsigned short glen;        /* the game's part, the name's first glen bytes */
-	bool openbor;               /* in OpenBOR's folder, not Screenshots/ */
-	const char *folder;         /* its folder in Screenshots/, NULL for no system's */
-	long when;
-	int owner, at;              /* its system (SHOT_LAUNCHER: the launcher's own,
-	                             * MENU+L1's), and its game in sys_games or -1 */
-} shot_found;
-
-/* A shot of the launcher's own screens (src/menukeys.h, MENU+L1), in
- * Screenshots/ZyperOS: no system's. On the shelf its owner is the
- * Screenshots group itself, ZyperOS's lime, and its name ZyperOS. */
-#define SHOT_LAUNCHER (-2)
-
-/* Whether the card had a shot at the last scan, on the shelf or not: Home
- * Systems' row for it (src/homesys_screen.c) */
+/* Whether Album had anything to show at the last scan, on the home or not: Home
+ * Systems' row for it (src/homesys_screen.c); and how many */
 static bool g_shots_have;
+static int g_album_n, g_album_del;
 
 bool shelf_shots_have(void)
 {
 	return g_shots_have;
+}
+
+int shelf_album_count(void)
+{
+	return g_album_n;
+}
+
+/* What Album's page says the card has, for the next build alone; -1 none */
+static int g_album_known = -1, g_album_known_del;
+/* A count found the card's first picture while the home was up: the group
+ * comes as soon as it is not */
+static bool g_album_come;
+
+void shelf_album_counted(int n, int deleted)
+{
+	g_album_known = n;
+	g_album_known_del = deleted;
 }
 
 int shelf_shots_at(const app *a)
@@ -908,291 +909,73 @@ int shelf_shots_at(const app *a)
 	return group_at(a, HOMESYS_SHOT);
 }
 
-static int shot_game_cmp(const char *a, size_t na, const char *b, size_t nb)
-{
-	int c = memcmp(a, b, na < nb ? na : nb);
-
-	return c ? c : na < nb ? -1 : na > nb;
-}
-
-static int shot_by_game(const void *x, const void *y)
-{
-	const shot_found *a = x, *b = y;
-
-	return shot_game_cmp(a->file, a->glen, b->file, b->glen);
-}
-
-static int shot_by_when(const void *x, const void *y)
-{
-	const shot_found *a = x, *b = y;
-
-	return a->when != b->when ? (a->when > b->when ? -1 : 1) : strcmp(a->file, b->file);
-}
-
-/* The shots of one folder (`dir`, `openbor` its kind) of system `si` added
- * to f[*n..]; false when the read should stop (`any` and one found) */
-static bool shots_read_dir(const char *dir, bool openbor, int si, shot_found **f, int *n, int *cap, bool any)
-{
-	DIR *d = opendir(dir);
-	struct dirent *e;
-
-	if (!d) return true;
-	while ((e = readdir(d)) && *n < SHOTS_READ_MAX) {
-		char game[LIB_NAME], path[CFG_STR * 4 + 256];
-		long when;
-		size_t len = strlen(e->d_name);
-
-		if (card_hidden_name(e->d_name) || len >= sizeof (*f)->file) continue;
-		if (openbor) {
-			/* No time in OpenBOR's name: its file's, as its wall clock */
-			struct stat st;
-			struct tm tm;
-			time_t t;
-
-			if (!shot_parse_openbor(e->d_name, game, sizeof game, NULL)) continue;
-			snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-			if (stat(path, &st) != 0) continue;
-			t = st.st_mtime;
-			localtime_r(&t, &tm);
-			when = shot_secs(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-			if (when < 0) when = 0;
-		} else if (!shot_parse(e->d_name, game, sizeof game, &when)) {
-			continue;
-		}
-		if (*n == *cap) {
-			shot_found *g = realloc(*f, (size_t)(*cap ? *cap * 2 : 64) * sizeof **f);
-
-			if (!g) break;
-			*f = g;
-			*cap = *cap ? *cap * 2 : 64;
-		}
-		/* Whole, the fields not named here 0: `folder` is the caller's */
-		(*f)[*n] = (shot_found){ .glen = (unsigned short)strlen(game), .openbor = openbor,
-		                         .when = when, .owner = si, .at = -1 };
-		memcpy((*f)[*n].file, e->d_name, len + 1);
-		(*n)++;
-		if (any) break;
-	}
-	closedir(d);
-	return !(any && *n);
-}
-
-/* Every shot on the card of a system with games, into *out (malloc'd, the
- * caller's), its game found where it is on the card; how many. `any`: stop
- * at the first, for whether there is one. */
-static int shots_read(const app *a, shot_found **out, bool any)
-{
-	char dir[CFG_STR * 4];
-	const char *folder;
-	shot_found *f = NULL;
-	int n = 0, cap = 0, si;
-
-	*out = NULL;
-	for (si = 0; si < sys_kept(a); si++) {
-		const system_cfg *sc = &a->sys.systems[si];
-		const game_list *gl;
-		int from = n, k;
-
-		/* Never a group's, never MP4's, and a folder read once when two
-		 * systems share it */
-		if (a->view[si].owner || is_mp4(sc) || !sc->folder[0]) continue;
-		for (k = 0; k < si; k++)
-			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, sc->folder)) break;
-		if (k < si) continue;
-		/* A game's shots are in its own folder's name, one of several on
-		 * some shelves (src/library.h) */
-		for (k = 0; (folder = lib_shelf_folder(sc->home, sc->folder, k, NULL)); k++) {
-			int was = n;
-
-			snprintf(dir, sizeof dir, "%s/%s/%s", P_CARD, SHOT_DIR, folder);
-			if (!shots_read_dir(dir, false, si, &f, &n, &cap, any)) break;
-			while (was < n) f[was++].folder = folder;
-		}
-		if (folder) break;
-		/* OpenBOR's own, under OpenBOR (my pick in the Screenshots lab) */
-		if (!strcmp(sc->tag, SHOTS_OPENBOR)) {
-			snprintf(dir, sizeof dir, "%s/%s", P_CARD, SHOT_OPENBOR_DIR);
-			if (!shots_read_dir(dir, true, si, &f, &n, &cap, any)) break;
-		}
-		if (n == from) continue;
-		/* Its games by the name the shot was taken with: the hotkey's
-		 * shot_game_part, OpenBOR's module (its .pak's name) */
-		qsort(f + from, (size_t)(n - from), sizeof *f, shot_by_game);
-		gl = sys_games_c(&a->view[si]);
-		for (k = 0; k < gl->count; k++) {
-			shot_found key, *hit;
-
-			if (gl->items[k].folder) continue;
-			shot_game_part(gl->items[k].name, key.file, sizeof key.file);
-			key.glen = (unsigned short)strlen(key.file);
-			if (!(hit = bsearch(&key, f + from, (size_t)(n - from), sizeof *f, shot_by_game))) continue;
-			while (hit > f + from && !shot_by_game(hit - 1, &key)) hit--;
-			for (; hit < f + n && !shot_by_game(hit, &key); hit++)
-				if (hit->at < 0) hit->at = k;
-		}
-	}
-	/* The launcher's own screens, MENU+L1's (src/menukeys.h) */
-	if (!(any && n)) {
-		snprintf(dir, sizeof dir, "%s/%s/%s", P_CARD, SHOT_DIR, SHOT_LAUNCHER_DIR);
-		shots_read_dir(dir, false, SHOT_LAUNCHER, &f, &n, &cap, any);
-	}
-	*out = f;
-	return n;
-}
-
-/* Build the Screenshots shelf: after Favorites, Recents and Collections,
- * first when there are none of them; none with no shot on the card, as an
- * empty Favorites shows none. Recently Added as it ships, the newest
- * first. */
+/* Build Album's group: after Favorites, Recents and Collections, with one
+ * entry, when the card has a picture and the group is on the home */
 static void build_shots_shelf(app *a)
 {
-	shot_found *f;
 	game_entry *items;
-	int *owner, n, i, at, fav, rec, col;
+	int *owner, n, nd, at, fav, rec, col;
 
-	g_shots_have = false;
+	g_shots_have = g_album_come = false;
+	g_album_n = g_album_del = 0;
 	if (sys_kept(a) <= 0) return;
-	if (!homesys_shown(HOMESYS_SHOT)) {
-		/* Off the home: whether there is one, for its row there */
-		g_shots_have = shots_read(a, &f, true) > 0;
-		free(f);
-		return;
+	if (g_album_known >= 0) {
+		n = g_album_known;
+		nd = g_album_known_del;
+		g_album_known = -1;
+		album_count_keep(n, nd);
+	} else {
+		n = album_count(a, &nd);
 	}
+	g_album_n = n;
+	g_album_del = nd;
+	/* A server's photos are Album's too, on a card with no picture */
+	g_shots_have = n || nd > 0 || album_tabs() > ALBUM_TAB_IMMICH;
+	/* Off the home: whether there is one, for its row there */
+	if (!homesys_shown(HOMESYS_SHOT) || !g_shots_have) return;
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) {
-		fprintf(stderr, "scan: no room for a Screenshots shelf\n");
+		fprintf(stderr, "scan: no room for Album on the home\n");
 		return;
 	}
-	if ((n = shots_read(a, &f, false)) <= 0) { free(f); return; }
-	g_shots_have = true;
-	qsort(f, (size_t)n, sizeof *f, shot_by_when);
-	if (n > SHOTS_MAX) n = SHOTS_MAX;
-	items = calloc((size_t)n, sizeof *items);
-	owner = calloc((size_t)n, sizeof *owner);
-	if (!items || !owner) { free(items); free(owner); free(f); return; }
-	for (i = 0; i < n; i++) {
-		const system_cfg *sc = f[i].owner >= 0 ? &a->sys.systems[f[i].owner] : NULL;
-		game_entry *e = &items[i];
-
-		if (!sc) {
-			/* The launcher's own screen: ZyperOS's, by that name */
-			snprintf(e->name, sizeof e->name, "%s", SHOT_LAUNCHER_DIR);
-			snprintf(e->title, sizeof e->title, "%s", SHOT_LAUNCHER_DIR);
-			snprintf(e->file, sizeof e->file, "%s/%s/%s", SHOT_DIR, SHOT_LAUNCHER_DIR, f[i].file);
-			e->added = f[i].when;
-			owner[i] = f[i].owner;
-			continue;
-		}
-		if (f[i].at >= 0) {
-			const game_entry *g = &sys_games(&a->view[f[i].owner])->items[f[i].at];
-
-			snprintf(e->name, sizeof e->name, "%s", g->name);
-			snprintf(e->title, sizeof e->title, "%s", g->title);
-			/* its cover's folder, which is the system card's */
-			if (!g->card) e->sib = g->sib;
-		} else {
-			/* No game of that name on the card: the picture alone */
-			snprintf(e->name, sizeof e->name, "%.*s", (int)f[i].glen, f[i].file);
-			lib_display_title(db_lib(), f[i].folder ? f[i].folder : sc->folder, "", e->name, e->title,
-			                  sizeof e->title);
-		}
-		if (f[i].openbor) snprintf(e->file, sizeof e->file, "%s/%s", SHOT_OPENBOR_DIR, f[i].file);
-		else snprintf(e->file, sizeof e->file, "%s/%s/%s", SHOT_DIR, f[i].folder ? f[i].folder : sc->folder,
-		              f[i].file);
-		e->added = f[i].when;
-		owner[i] = f[i].owner;
-	}
-	free(f);
+	items = calloc(1, sizeof *items);
+	owner = calloc(1, sizeof *owner);
+	if (!items || !owner) { free(items); free(owner); return; }
+	snprintf(items[0].name, sizeof items[0].name, "%s", T(S_ALBUM_NAME));
+	snprintf(items[0].title, sizeof items[0].title, "%s", T(S_ALBUM_NAME));
 	fav = group_at(a, HOMESYS_FAV);
 	rec = group_at(a, HOMESYS_RECENT);
 	col = group_at(a, HOMESYS_COLL);
 	at = fav > rec ? fav : rec;
 	at = (at > col ? at : col) + 1;
 	shelf_insert(a, at);
-	/* The launcher's own shots are the group's: its name and its lime */
-	for (i = 0; i < n; i++)
-		if (owner[i] == SHOT_LAUNCHER) owner[i] = at;
-		else if (owner[i] >= at) owner[i]++;
-	if (!group_fill(a, at, T(S_LIBRARY_SCREENSHOTS), HOMESYS_SHOT, "SCREENSHOTS.png", items, owner, n))
+	owner[0] = at;
+	if (!group_fill(a, at, T(S_ALBUM_NAME), HOMESYS_SHOT, "SCREENSHOTS.png", items, owner, 1))
 		return;
-	a->view[at].sort = sort_index("added");
-	fprintf(stderr, "scan: %-16s %d screenshot%s\n", "Screenshots", n, n == 1 ? "" : "s");
+	if (n < 0) fprintf(stderr, "scan: %-16s to be counted\n", "Album");
+	else fprintf(stderr, "scan: %-16s %d picture%s\n", "Album", n, n == 1 ? "" : "s");
 }
 
 static void drop_shots_shelf(app *a)
 {
-	shots_view_drop();
 	group_drop(a, HOMESYS_SHOT);
-}
-
-/* Where the Screenshots shelf was, to be put back once it is built again:
- * its order, its View as the player left it (the viewer A opens included),
- * and the shot it was on, by its file, or its place */
-typedef struct {
-	bool had, listed, grid, video;
-	int sort, cursor;
-	char file[LIB_PATH];
-} shots_keep;
-
-static void shots_note(const app *a, shots_keep *k)
-{
-	int at = group_at(a, HOMESYS_SHOT);
-	const sysview *v;
-
-	memset(k, 0, sizeof *k);
-	if (at < 0) return;
-	v = &a->view[at];
-	k->had = true;
-	k->sort = v->sort;
-	k->cursor = v->cursor;
-	k->listed = v->listed;
-	k->grid = v->grid;
-	k->video = v->video;
-	if (v->cursor >= 0 && v->cursor < v->list.count)
-		snprintf(k->file, sizeof k->file, "%s", sv_game(v, v->cursor)->file);
-}
-
-static void shots_put_back(app *a, const shots_keep *k)
-{
-	int at = group_at(a, HOMESYS_SHOT), c = -1;
-	sysview *v;
-
-	if (at < 0) return;
-	v = &a->view[at];
-	if (k->had) {
-		v->sort = k->sort;
-		v->listed = k->listed;
-		v->grid = k->grid;
-		v->video = k->video;
-	}
-	sort_shelf(a, at);
-	for (int i = 0; k->file[0] && i < v->list.count; i++)
-		if (!strcmp(sv_game(v, i)->file, k->file)) c = i;
-	/* The shot it was on gone (deleted): the one that took its place */
-	if (c < 0 && k->had) c = k->cursor < v->list.count ? k->cursor : v->list.count - 1;
-	v->cursor = c > 0 ? c : 0;
-	cf_reset(&v->cf, v->cursor);
-	games_reset(&v->row, v->cursor, v->list.count, plat_now_ms());
 }
 
 void refresh_shots_shelf(app *a)
 {
 	char tag[sizeof a->sys.systems[0].tag];
-	shots_keep k;
 	int i, was = a->sys_cursor;
 
 	if (a->sys.count <= 0) return;
 	texload_bump();
 	snprintf(tag, sizeof tag, "%s", a->sys.systems[a->sys_cursor].tag);
-	shots_note(a, &k);
 	drop_shots_shelf(a);
 	build_shots_shelf(a);
-	shots_put_back(a, &k);
 	for (i = 0; i < a->sys.count; i++)
 		if (!strcmp(a->sys.systems[i].tag, tag)) break;
 	if (i < a->sys.count) {
 		a->sys_cursor = i;
 	} else {
-		/* Stood on Screenshots, and it went (its last shot deleted): the
+		/* Stood on Album, and it went (its last picture deleted): the
 		 * home, on what took its place */
 		a->sys_cursor = was < a->sys.count ? was : a->sys.count - 1;
 		if (a->sys_cursor < 0) a->sys_cursor = 0;
@@ -1200,6 +983,42 @@ void refresh_shots_shelf(app *a)
 	}
 	if (a->sys.count > 0) a->tint = a->sys.systems[a->sys_cursor].accent;
 	home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+}
+
+/* The number another, for the group as it is */
+static void album_said(app *a, int n, int deleted)
+{
+	album_count_keep(n, deleted);
+	if (shelf_shots_at(a) >= 0 && g_album_n != n) redraw_now();
+	g_album_n = n;
+	g_album_del = deleted;
+}
+
+/* The group comes, with that number */
+static void album_comes(app *a, int n, int deleted)
+{
+	shelf_album_counted(n, deleted);
+	refresh_shots_shelf(a);
+}
+
+void shelf_album_pass(app *a)
+{
+	const int taken = shots_take_new();
+	int n, nd;
+
+	if (taken >= 0) {
+		/* What it took is there at once, whatever the card is found to have
+		 * later; a number not known yet stays so */
+		if (taken > 0 && !g_shots_have) album_comes(a, taken, 0);
+		else if (taken > 0 && g_album_n >= 0) album_said(a, g_album_n + taken, g_album_del);
+		album_count_ask();
+	}
+	if (album_count_new(a, &n, &nd)) {
+		fprintf(stderr, "album: counted, %d and %d deleted\n", n, nd);
+		album_said(a, n, nd);
+		g_album_come = !g_shots_have && (n || nd > 0);
+	}
+	if (g_album_come && a->screen != SCREEN_SYSTEMS) album_comes(a, g_album_n, g_album_del);
 }
 
 /* Rebuild the Favorites shelf in place, for use the moment a favorite
@@ -1565,7 +1384,7 @@ void shelf_groups_rename(app *a)
 	if ((i = group_at(a, HOMESYS_COLL)) >= 0)
 		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_COLLECTIONS));
 	if ((i = group_at(a, HOMESYS_SHOT)) >= 0)
-		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_SCREENSHOTS));
+		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_ALBUM_NAME));
 	if ((i = group_at(a, HOMESYS_ALL)) >= 0)
 		snprintf(a->sys.systems[i].name, sizeof a->sys.systems[i].name, "%s", T(S_LIBRARY_ALL_GAMES));
 }
@@ -3349,7 +3168,6 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 	char stand[sizeof a->sys.systems[0].tag], folder[CFG_STR] = "";
 	group_keep fav, rec, all;
 	coll_keep col;
-	shots_keep shot;
 	int was_sys, si, k, i;
 	bool dropped_card = false;
 
@@ -3364,7 +3182,6 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 	group_note(a, HOMESYS_RECENT, &rec);
 	group_note(a, HOMESYS_ALL, &all);
 	coll_note(a, &col);
-	shots_note(a, &shot);
 	/* All Games' places are in the games about to move: gone first */
 	drop_allgames_shelf(a);
 	drop_shots_shelf(a);
@@ -3440,13 +3257,12 @@ void shelf_drop_game(app *a, const char *tag, const char *file)
 	build_favorites_shelf(a);
 	build_recents_shelf(a);
 	build_collections_shelf(a);
-	/* its shots stay, with no game (a picture is the player's) */
+	/* Album's group again: the game's pictures stay, being the player's */
 	build_shots_shelf(a);
 	build_allgames_shelf(a);
 	group_put_back(a, HOMESYS_FAV, &fav);
 	group_put_back(a, HOMESYS_RECENT, &rec);
 	coll_put_back(a, &col);
-	shots_put_back(a, &shot);
 	group_put_back(a, HOMESYS_ALL, &all);
 
 	/* Back where the player stood. On the game's own shelf its cursor was
@@ -3488,6 +3304,7 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 {
 	char folder[CFG_STR], was[LIB_PATH] = "";
 	int si, k, at;
+	bool ours = false;            /* the system card's copy */
 	sysview *v;
 	game_entry *e;
 
@@ -3511,6 +3328,7 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 
 		if (!gl || (k = lib_find_entry(gl, NULL, 0, file)) < 0) continue;
 		e = &gl->items[k];
+		if (!e->card) ours = true;
 		/* A second card's: its listing in the library follows, once */
 		if (e->card && c == 0) card2_shelf_renamed(tag, file, new_file, new_name);
 		else if (e->card && !v->all) card2_shelf_renamed(tag, file, new_file, new_name);
@@ -3538,10 +3356,13 @@ bool shelf_rename_game(app *a, const char *tag, const char *file, const char *ne
 	refresh_recents_shelf(a);
 	/* And its lines in the collections (src/collect.h) */
 	refresh_collections_shelf(a);
-	/* Its shots keep their names, with no game now (DESIGN.md 11.68) */
-	refresh_shots_shelf(a);
+	/* Album's group stays as it is: its pictures keep the names they were
+	 * taken with, and their count is the same (DESIGN.md 11.68) */
 	/* All Games' places, its system's games sorted again */
 	allgames_follow(a);
+	/* A second card's copy of it is a copy no longer: onto the shelves under
+	 * the name it kept, as after Delete Game (src/card2lib.h) */
+	if (ours && card2_shelf_unhide(tag, file)) shelves_card2_rebuild(a);
 	return true;
 }
 

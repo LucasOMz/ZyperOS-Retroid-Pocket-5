@@ -799,6 +799,14 @@ def private_network(h, part, program):
     return yes()
 
 
+def share_screen(h):
+    return yes() if h.helper("DEV_HELPER_ZYSTREAM") else unhelped(h, "DEV_HELPER_ZYSTREAM", "sender for Share Screen")
+
+
+def share_screen_tv(h):
+    return yes() if h.helper("DEV_HELPER_ZYCAST") else unhelped(h, "DEV_HELPER_ZYCAST", "sender to a TV")
+
+
 def everywhere(h):
     """The launcher's own: the same code on every handheld, with nothing a port adds"""
     return yes()
@@ -947,6 +955,18 @@ def port_rumble(h):
 
 # The systems whose games it records, a field that comes with the recorder
 REC = [f for f in profile_fields() if f in ("rec_systems", "rec_measured")]
+
+
+def everywhere(h):
+    return yes()
+
+
+def by_wifi(h):
+    return yes() if has_wifi(h) else lacks(h, "wifi", "no Wi-Fi")
+
+
+def whole_screen(h):
+    return yes() if h.helper("DEV_HELPER_ZYCAP") else unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
 
 
 def recording(h):
@@ -1576,6 +1596,26 @@ ROWS = [
         lambda h: private_network(h, "tailscale", "the Tailscale program"), ["part:tailscale", "pkg:ZYPER_TAILSCALE"],
         add="`BR2_PACKAGE_ZYPER_TAILSCALE=y` in its image's defconfig, and `CONFIG_TUN` in its kernel",
         check="`make check-mesh`, `make check-mesh-walk`", since="1.1.3"),
+    row("Connections", "Album backup to Immich",
+        "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`)",
+        by_wifi, ["wifi"],
+        add="nothing of its own, where it has Wi-Fi", check="`make check-immich`, `make check-immich-walk`", since="1.1.3"),
+    row("Connections", "Album on Wi-Fi File Transfer's page",
+        "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`)",
+        by_wifi, ["wifi"],
+        add="nothing of its own, where it has Wi-Fi", check="`make check-album`", since="1.1.3"),
+    row("Connections", "Share Screen",
+        "Yes where its image's build carries `DEV_HELPER_ZYSTREAM`: the screen and the sound live in a browser",
+        share_screen, ["DEV_HELPER_ZYSTREAM"],
+        add="`DEV_HELPER_ZYSTREAM` in its build, `zyperos/sharescreen.config` among its flavor's `FRAGMENTS`, and the sign's "
+            "layer (`plat_sign_show`)",
+        check="`make check-screenshare`, `make check-zystream`, and one try on it", since="1.1.3"),
+    row("Connections", "Share Screen on a TV",
+        "Yes where its image's build carries `DEV_HELPER_ZYCAST`, which one line, `DEV_SHARE_TV`, gives to each image with "
+        "`DEV_HELPER_ZYSTREAM`; the profile's `speaker_quiet` says what goes silent while the TV plays",
+        share_screen_tv, ["DEV_HELPER_ZYCAST", "speaker_quiet"],
+        add="`DEV_SHARE_TV` beside `DEV_HELPER_ZYSTREAM` in its build; `speaker_quiet` once it was heard on one",
+        check="`make check-zycast`, `make check-screenshare-tv`, and one try with a TV", since="1.1.3"),
     row("Connections", "USB Wi-Fi adapter turned off with the handheld",
         "Yes where its Wi-Fi is a USB adapter (the profile's `wifi`) and its kernel turns the adapter off at "
         "power-off (the rtw88 patch among its kernel's patches)",
@@ -1688,6 +1728,18 @@ ROWS = [
         add="`BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in "
             "its core options (`src/device/pixel2_coreopts.c`)",
         check="`make check-diatom`", since="1.1.3"),
+    row("Display", "Album",
+        "Yes on every handheld: shared code, with nothing of the hardware in it",
+        everywhere, [],
+        add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
+    row("Display", "Recording the whole screen",
+        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
+        whole_screen, ["DEV_HELPER_ZYCAP"],
+        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
+    row("Display", "Clock screensaver",
+        "Yes on every handheld: shared code, with nothing of the hardware in it",
+        everywhere, [],
+        add="nothing", check="`make check-saver`", since="1.1.3"),
     row("Display", "Picture on a TV",
         "Yes where its device file moves the picture to a display that is plugged in (`plat_display_changed`)",
         video_out, [],
@@ -1850,6 +1902,10 @@ ROWS = [
         pico8fx, ["DEV_HELPER_P8FX"],
         add="`DEV_HELPER_P8FX` in its build", check="`make check-p8fx`, `make check-gpu-upright`",
         guide="pico-8"),
+    row("Games and ports", "A screenshot as a game's cover",
+        "Yes on every handheld: shared code, with nothing of the hardware in it",
+        everywhere, [],
+        add="nothing", check="`make check-media`", since="1.1.3"),
     row("Games and ports", "Screen recording",
         "Yes where the profile's `rec_systems` lists its systems and `rec_measured` says that a recording was measured "
         "on that handheld to cost a game nothing; a list alone is the test one, which no release has",
@@ -2601,6 +2657,14 @@ SITE = {
     "Screen recording": ("Screen recording", False),
     "Private Network with Meshnet": None,
     "Private Network with Tailscale": None,
+    "Album backup to Immich": None,
+    "Album on Wi-Fi File Transfer's page": None,
+    "Album": None,
+    "Recording the whole screen": None,
+    "Clock screensaver": None,
+    "A screenshot as a game's cover": None,
+    "Share Screen": None,
+    "Share Screen on a TV": None,
     "System Update": ("System Update", False),
     "GPIO page": None,
     "The USB port's 5 V": None,

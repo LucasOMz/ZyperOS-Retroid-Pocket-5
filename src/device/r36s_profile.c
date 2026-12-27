@@ -18,6 +18,7 @@
  * R3, which the launcher names and draws; in a game Diatom gives the core
  * both sticks and both clicks. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "r36s_buttons.h"   /* its keys and sensors, the R36S Plus's too */
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
@@ -61,6 +62,10 @@ extern const dev_default dev_coreopts_r36s[];
 	.gpu_frames = true, \
 	.coreopts = dev_coreopts_r36s, \
 	.speaker_mono = true,   /* one speaker, between the d-pad and A B X Y */ \
+	/* Not heard on one yet. Then it is SPEAKER_QUIET_ALL, never _SPEAKER: \
+	 * its jack cannot be read (src/device/r36s.c, RK_JACK 0), so headphones \
+	 * go silent with the speaker, and the TV's page has to say so */ \
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN, \
 	/* Four of the boost's 3 dB cells: 12 dB over its top is test.7's first \
 	 * cell, as far as I want it (r36s_levels.h) */ \
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS, \
@@ -144,6 +149,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * release, 3.40 V since), so the Pixel 2's 3.45 V would power it off \
 	 * with a fifth of the battery left. The level's rule alone. */ \
 	.batt_empty_mv = 0, \
+	.rec_systems = try_rec, \
 	.gpio = R36S_GPIO, \
 	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]), \
 	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (rk3326-gameconsole-r36s-zyperos.dts) */ \

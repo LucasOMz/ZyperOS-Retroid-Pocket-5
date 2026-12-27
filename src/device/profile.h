@@ -83,6 +83,13 @@ typedef struct { const char *key, *value; } dev_default;
  * names it (FRAME_ZONES), and its row's name, a string id */
 typedef struct { const char *word; int name; } dev_light_zone;
 
+/* What goes silent on the handheld while a TV plays its sound alone */
+typedef enum {
+	SPEAKER_QUIET_NOT_PROVEN,   /* not heard on one yet: no Sound row, the sound on both */
+	SPEAKER_QUIET_SPEAKER,      /* the speaker; headphones in the jack go on, the jack being read */
+	SPEAKER_QUIET_ALL,          /* headphones in the jack too: it cannot tell them from the speaker */
+} speaker_quiet_kind;
+
 typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
 
 /* The RK3326's slow-down trip (a profile's throttle): px30.dtsi's
@@ -149,6 +156,12 @@ typedef struct device_profile {
 	 * (SET_HW_RENDER): the Dreamcast's, the N64's, the PSP's, Saturn's */
 	bool gpu_frames;
 	bool speaker_mono;       /* one built-in speaker */
+	/* What can be silent while a TV plays the handheld's sound
+	 * (plat_speaker_quiet, src/speakerquiet.h). Set once it was heard on
+	 * one: the silence, the TV's sound whole, and the sound back after each
+	 * way a share ends (docs/porting.md, section 4). Not proven on all of
+	 * them until then. */
+	speaker_quiet_kind speaker_quiet;
 	/* The volume boost's cells past the top (src/boost.h, DESIGN.md 11.6),
 	 * each BOOST_DB_CELL dB; 0 for BOOST_VOL_CELLS, every handheld's six.
 	 * Fewer where the top and the cells together would pass what its
@@ -285,6 +298,17 @@ typedef struct device_profile {
 	 * given at run time under the player's own (src/coreopts.h); ends in
 	 * { NULL, NULL }, or NULL for none */
 	const dev_default *coreopts;
+	/* The systems whose games can be recorded on it (src/recsys.h), by
+	 * their tags (config/systems.cfg), NULL-ended: those measured to run as
+	 * well with a recording as without. NULL where none was: a handheld
+	 * with no recording */
+	const char *const *rec_systems;
+	/* What was measured on it and found to lose nothing: REC_GAMES for the
+	 * list above, REC_SCREEN for the whole screen's recording. A release
+	 * offers that alone, a test version the rest too (src/recsys.h) */
+	unsigned rec_measured;
+#define REC_GAMES  1u
+#define REC_SCREEN 2u
 	/* The GPIO lines its device tree names (src/device/devgpio.h, one table
 	 * a device in src/device/<id>_gpio.h), for Developer Tools' GPIO page;
 	 * NULL and 0 where none is stated (the host's desktop) */

@@ -58,6 +58,8 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		/* Sync where the image has its engine; with no network it stays
 		 * and says so (sync_dead) */
 		if (u->no_sync && r == PM_SYNC) continue;
+		/* Share Screen where the image has its sender */
+		if (u->no_screenshare && r == PM_SCREENSHARE) continue;
 		if (u->no_mesh && r == PM_MESH) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
@@ -96,12 +98,12 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_SEARCH: case PM_STATS: case PM_RANDOM: case PM_SCRAPER:
 		return PT_GAMES;
 	case PM_APPEARANCE: case PM_THEME: case PM_HOME:
-	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
+	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SAVER_SHOWS: case PM_SHADER:
 	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_MESH: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -129,6 +131,13 @@ const char *sys_menu_tab_name(pm_tab t)
 	case PT_TABS:        break;
 	}
 	return "ZyperOS";
+}
+
+const char *sys_menu_saver_clock_note(bool clock_set, char *out, size_t n)
+{
+	if (clock_set) return T(S_SYSMENU_SAVER_CLOCK_NOTE);
+	snprintf(out, n, T(S_SYSMENU_SAVER_CLOCK_UNSET), T(S_SYSMENU_DATE_TIME));
+	return out;
 }
 
 int sys_menu_tab_rows(const sys_ui *u, pm_tab t, pm_row *out)
@@ -314,7 +323,7 @@ int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids)
 	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT,
 	                                               HOMESYS_ALL };
 	static const str_id names[HS_GROUPS] = { S_LIBRARY_FAVORITES, S_LIBRARY_RECENTS, S_LIBRARY_COLLECTIONS,
-	                                         S_LIBRARY_SCREENSHOTS, S_LIBRARY_ALL_GAMES };
+	                                         S_ALBUM_NAME, S_LIBRARY_ALL_GAMES };
 	int n = 0, i, on = 0;
 
 	for (i = 0; i < HS_GROUPS; i++) {
@@ -416,6 +425,8 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	/* Its three degrees round, as Charge Limit's; A opens their list */
 	[PM_THROTTLE]   = MENU_SND_RING,
 	[PM_SAVER]      = MENU_SND_NO_A,
+	/* Clock, Game Videos, Album, round; A opens the list */
+	[PM_SAVER_SHOWS] = MENU_SND_RING,
 	[PM_APPEARANCE] = MENU_SND_RING,
 	[PM_SHADER]     = MENU_SND_RING,
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
@@ -492,19 +503,6 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		snprintf(b->a, sizeof b->a, "%d", u->game_count);
 		snprintf(b->b, sizeof b->b, "%s", u->sys_core ? u->sys_core : "");
 		*heading = u->sys_name;
-		/* Screenshots' two (SM_SHOT_ROWS): its Sort By, Recently Added as
-		 * it ships, and View */
-		if (u->shots) {
-			out[0] = (menu_row){ T(S_SYSMENU_SORT_BY), u->sort ? u->sort : T(S_SORT_RECENTLY_ADDED), true };
-			out[1] = (menu_row){ T(S_SYSMENU_VIEW),
-			                     T(u->listed ? S_SYSMENU_VIEW_LIST : u->grid ? S_SYSMENU_VIEW_GRID
-			                       : u->video ? S_SYSMENU_VIEW_VIDEO : S_SYSMENU_VIEW_COVERS), true };
-			b->sound[0] = SM_SOUND[SM_SORT];
-			b->sound[1] = SM_SOUND[SM_VIEW];
-			if (u->sm_choice) b->choice[0] = u->sm_choice[SM_SORT];
-			if (u->sm_choice) b->choice[1] = u->sm_choice[SM_VIEW];
-			return SM_SHOT_ROWS;
-		}
 		/* All Games' own six (SM_ALL_ROWS) */
 		if (u->all) {
 			out[SMA_GAMES]    = (menu_row){ T(S_SYSMENU_GAMES), b->a, false };
@@ -832,8 +830,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* Saves, states and the chosen settings on the player's other devices
 	 * (src/sync_screen.h): the state as its value, Off until it is on */
 	full[PM_SYNC]         = (menu_row){ T(S_SYNC_ROW), u->sync ? u->sync : T(S_MENU_OFF_TITLE), !u->sync_dead };
+	/* The player's own photo server (src/immich_screen.h) */
+	full[PM_IMMICH]       = (menu_row){ "Immich", u->immich ? u->immich : T(S_MENU_OFF_TITLE), !u->immich_dead };
 	/* The player's own network (src/mesh_screen.h): Sign in until they did */
 	full[PM_MESH]         = (menu_row){ T(S_MESH_ROW), u->mesh ? u->mesh : T(S_SYSMENU_SIGN_IN), true };
+	full[PM_SCREENSHARE]        = (menu_row){ T(S_SCREENSHARE_ROW), u->screenshare ? u->screenshare : T(S_MENU_OFF_TITLE), !u->screenshare_dead };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };
@@ -876,6 +877,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The screensaver's delay, or off (src/saver.h) */
 	sys_menu_saver_label(u->saver, b->sv, sizeof b->sv);
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };
+	/* What it shows; nothing to choose while it is off */
+	full[PM_SAVER_SHOWS]  = (menu_row){ T(S_SYSMENU_SAVER_SHOWS), T(u->saver_shows == 2 ? S_ALBUM_NAME : u->saver_shows == 1 ? S_SYSMENU_SAVER_VIDEOS : S_SYSMENU_SAVER_CLOCK), u->saver > 0 };
 	full[PM_HOME] = (menu_row){ T(S_SYSMENU_HOME_SCREEN), u->home ? u->home : T(S_HOME_SPOTLIGHT), true };
 	/* The systems' order on the home, A to Z or by release date, stepped
 	 * round like Home Screen (the controls lab, 2026-11-06) */

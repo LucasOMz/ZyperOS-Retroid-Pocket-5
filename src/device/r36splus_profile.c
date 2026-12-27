@@ -14,6 +14,7 @@
  * rows. Its 3D drawing is
  * its own (r36splus_model.c), from photos of real ones. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "r36s_buttons.h"
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
@@ -59,6 +60,8 @@ const device_profile device_profile_r36splus = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
 	.speaker_mono = true,
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	.rumble = false,
 	.stick_gains = true,
@@ -103,4 +106,5 @@ const device_profile device_profile_r36splus = {
 	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]),
 	/* The port's 5 V: the R36S's tree's */
 	.usb_5v = "vcc_host",
+	.rec_systems = try_rec,
 };

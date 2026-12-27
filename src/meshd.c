@@ -953,6 +953,23 @@ bool mesh_carries(const char *host)
 	return yes;
 }
 
+mesh_found mesh_device_named(const char *name, char *addr, size_t n, bool *online)
+{
+	mesh_found f;
+
+	LOCK();
+	f = meshrule_device(&g.st, up(), g.svc ? g.svc->end : NULL, name, addr, n, online);
+	UNLOCK();
+	return f;
+}
+
+void mesh_name_end(char *out, size_t n)
+{
+	LOCK();
+	meshrule_end(&g.st, g.svc ? g.svc->end : "", out, n);
+	UNLOCK();
+}
+
 bool mesh_network(char *out, size_t n)
 {
 	bool yes;

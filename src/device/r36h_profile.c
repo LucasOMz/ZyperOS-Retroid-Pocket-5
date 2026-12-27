@@ -16,6 +16,7 @@
  * FN) and its drawing, and tools/devices-check.c holds the rest to the
  * R36S's. */
 #include "profile.h"
+#include "try_rec.h"
 #include "pwron_chips.h"
 #include "r36h_buttons.h"
 #include "r36h_input.h"
@@ -62,6 +63,8 @@ const device_profile device_profile_r36h = {
 	/* One speaker path in its trees, as the R36S's; its case has a grille
 	 * at each end of the bottom edge */
 	.speaker_mono = true,
+	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
+	.speaker_quiet = SPEAKER_QUIET_NOT_PROVEN,
 	.boost_vol_cells = R36S_BOOST_VOL_CELLS,
 	.rumble = false,
 	.stick_gains = true,
@@ -106,4 +109,5 @@ const device_profile device_profile_r36h = {
 	/* The port's 5 V: the R36S tree's vcc_host, its controller's
 	 * vbus-supply */
 	.usb_5v = "vcc_host",
+	.rec_systems = try_rec,
 };
