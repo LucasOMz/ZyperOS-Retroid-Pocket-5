@@ -999,7 +999,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
 | **tour-told** | 2600 | - | the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step |
-| **hold-demo** | 3000 | - | the tutorial's focus resting on a screensaver, a line filling its border, before that screensaver is shown (DESIGN.md 11.10) |
+| **hold-demo** | 2000 | - | the focus resting on a screensaver, in the tutorial and in MENU, a line filling its border, before that screensaver is shown (DESIGN.md 11.10) |
 | **demo-open** | 320 | out | ...and its square growing into the screensaver, on nine tenths of the screen |
 | **demo-shut** | 200 | out | ...and going back into its square |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
@@ -7221,7 +7221,14 @@ videos from the collection, where Start on one boots that game.)* Host shot: `--
 **Shows**, on the screensaver's page (11.38), its list headed **Screensaver
 Shows** *(2026-12-22)*: **Clock**, as it ships, **Game Videos** or **Album**. A opens its list, each choice with its
 picture beside it and what it does under that: the clock is the clock
-itself, telling the time. The tutorial asks for it too (11.10). Album is the
+itself, telling the time. The cursor resting on a choice for **hold-demo**
+shows it, as the tutorial's step does (11.10) and by the same drawing: a
+line fills the border round its picture, which then grows into that
+screensaver, running, on nine tenths of the screen, the rest of it going to
+**ground**, as the shelf behind has keys of its own at its foot. A takes it, going back
+into its picture first; Up and Down go on to the next; any other button puts
+it back, and the list stays. The shelf behind plays no video of its own
+meanwhile. The tutorial asks for it too (11.10). Album is the
 card's favorites, every picture when there are none, as Album's slideshow
 (11.68) in an order of its own each time. The card is read off the frame as
 it comes due, the shelf staying until it is; a card with no picture has the

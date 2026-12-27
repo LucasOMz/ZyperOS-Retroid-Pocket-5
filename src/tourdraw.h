@@ -74,6 +74,18 @@ void tour_draw(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *h
  * shelf. */
 void tour_message(SDL_Renderer *r, const char *s, float op);
 
+/* A choice shown because the focus rests on it (src/restdemo.h), in the
+ * tutorial's screensaver step and in Screensaver Shows' list in MENU
+ * (src/saver_choice.c), on the screen's canvas. The ring round the small
+ * picture `b`, `o` outside it, and the line filling it (0 to 1); `rest` is
+ * the ring's opacity with no line, 1 where it is the focus's own: */
+void tour_demo_ring(SDL_Renderer *r, const SDL_FRect *b, float rad, float o, float rest, float line);
+/* and the picture `tex` grown out of `b` by `k` (0 to 1) over everything
+ * drawn before it, which goes under the scrim or, `bare`, to the ground, its
+ * keys under it with `keys` once it is there: */
+void tour_demo_draw(SDL_Renderer *r, const SDL_FRect *b, float b_rad, float k, SDL_Texture *tex, bool bare,
+                    bool keys);
+
 /* What the drawing made for itself - the details panel and the stand-in bar
  * - goes, before its renderer does. Made again the next time it is drawn. */
 void tour_draw_free(void);

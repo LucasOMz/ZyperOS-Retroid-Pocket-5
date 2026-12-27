@@ -76,7 +76,7 @@
 #include "dlq.h"
 #include "rafetch.h"
 #include "saver.h"
-#include "saver_pick.h"
+#include "saver_choice.h"
 #include "screencard.h"
 #include "search_screen.h"
 #include "sgdb.h"
@@ -786,13 +786,6 @@ static const ds_hover SM_VIEW_HOVER = { .show = view_show, .undo = view_undo };
  * told the cursor each pass) */
 static const ds_hover PM_RUMBLE_HOVER = { .at = pm_rumble_focus };
 
-static void saver_preview(void *app_, int k, int x, int y, int w, int h)
-{
-	saver_pick_draw(((app *)app_)->r, k, &(SDL_Rect){ x, y, w, h });
-}
-
-static const ds_hover PM_SAVER_HOVER = { .draw = saver_preview };
-
 menu_choice saver_shows_choice(void)
 {
 	static const char *shows[SAVER_SHOWS], *notes[SAVER_SHOWS];
@@ -809,7 +802,7 @@ menu_choice saver_shows_choice(void)
 	 * time is --status's; one with none has a clock that is set. */
 	notes[SAVER_SHOWS_CLOCK] = sys_menu_saver_clock_note(!shot_time(&at) || clock_is_set(at), clock_note, sizeof clock_note);
 	return (menu_choice){ .n = SAVER_SHOWS, .cur = (unsigned char)g_saver_shows, .labels = shows, .notes = notes,
-	                      .hover = &PM_SAVER_HOVER, .list = true };
+	                      .hover = &SAVER_CHOICE_HOVER, .list = true };
 }
 
 /* The pictures beside the shelf's lists, as hovers */

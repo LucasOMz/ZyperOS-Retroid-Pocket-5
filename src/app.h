@@ -458,6 +458,9 @@ bool status_clock(time_t t, char *out, size_t n);
 void anim_poweroff(app *a);
 void power_off_with(app *a, void (*anim)(app *a));
 void snap_off(void);
+/* What plays belongs to something drawn over the shelf until it is given back:
+ * the shelf behind it neither stops it nor shows one of its own */
+void snap_lend(bool lent);
 
 /* Each system's display mode, core and sort order, loaded; a shelf sorted */
 void display_load(app *a);

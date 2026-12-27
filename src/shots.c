@@ -82,6 +82,7 @@
 #include "private.h"
 #include "rabadge.h"
 #include "remapstore.h"
+#include "saver_choice.h"
 #include "saver_pick.h"
 #include "saver_screen.h"
 #include "radl_screen.h"
@@ -110,6 +111,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
@@ -948,6 +950,9 @@ static void shot_draw_ctltab(app *a, menu_tabs *tabs)
  * whatever language is on, for a list whose choices differ by device
  * (Border's: no Blur on the Brick) */
 int shot_pick_at = -1;
+/* --pick-demo MS: Screensaver Shows' choice grown for MS, or below 0 its line
+ * -MS along (src/saver_choice.h) */
+int shot_pick_demo = INT_MIN;
 const char *shot_pick_en;
 
 static int shot_pick_index(const menu_choice *ch)
@@ -1102,7 +1107,9 @@ static void shot_list_draw(app *a, const char *heading, const menu_choice *ch, i
 	                        &g_shot_list_side);
 	g_menu_side_w = g_shot_list_side;
 	g_menu_pin_foot = !drawn;   /* as menu_pick's style asks */
+	if (shot_pick_demo != INT_MIN && ch->hover == &SAVER_CHOICE_HOVER) saver_choice_pose(a, at, shot_pick_demo);
 	menu_draw(a, heading, pr, np, at, width, accent);
+	if (shot_pick_demo != INT_MIN && ch->hover && ch->hover->over) ch->hover->over(a);
 	g_menu_pin_foot = false;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
@@ -4075,7 +4082,7 @@ static void shot_tour_draw(app *a)
 		tour_set_demos(&t, (1u << SAVER_SHOWS) - 1);
 		if (shot_tour_demo >= 0 && t.step == TOUR_SAVER) {
 			tour_pose_demo(&t, now, shot_tour_demo);
-			saver_demo_shot(a, t.demo_of);
+			saver_demo_shot(a, t.demo.of);
 		}
 		tour_draw(a->r, &t, now, &hk);
 		td_ids(false);

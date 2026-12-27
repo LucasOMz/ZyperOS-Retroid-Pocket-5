@@ -838,6 +838,19 @@ def saver_demos():
                if max(abs(a - b) for a, b in zip(mean(img, u, v, box),
                                                  mean(real, u, v, (0, 0) + size(real)))) > 24]
         ck(not off, "%s: %d of 25 parts are not the clock's: %s" % (dev, len(off), off))
+    print("and from Screensaver Shows' list in MENU, in the same place")
+    for dev in DEMO_ON:
+        at = ("--device", dev, "--theme", "dark")
+        img = shot("c-demo-" + dev + "-tour", "--tour", "saver", "2000", "--tour-pick", "0", "--tour-demo", "3080", *at)
+        menu = shot("c-demo-" + dev + "-menu", "--menu-tab", "1", "--menu", "Screensaver Shows", "--press", "a",
+                    "--pick-at", "0", "--pick-demo", "3080", *at)
+        if None in (img, menu):
+            continue
+        cw, ch = size(img)
+        box = ((cw - cw * 0.9) / 2, (ch - ch * 0.9) / 5, cw * 0.9, ch * 0.9)
+        off = [(u, v) for v in (0.5, 0.7, 0.9) for u in (0.05, 0.25, 0.5, 0.75, 0.95)
+               if max(abs(a - b) for a, b in zip(mean(img, u, v, box), mean(menu, u, v, box))) > 40]
+        ck(len(off) < 3, "%s: %d of 15 parts of the menu's are not the tutorial's: %s" % (dev, len(off), off))
 
 
 # Each handheld's own drawing in the lessons, by its id: a row for every

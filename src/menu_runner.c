@@ -359,6 +359,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (!st->on_power) { panel_power(a); return MENU_LEFT_GONE; }
 			if (st->on_power(a, ctx) == MENU_DONE) return MENU_LEFT_GONE;
 		}
+		if (st->take) st->take(a, ctx, sel);
 		if (menu_leaving(a))
 			return MENU_LEFT_BACK;
 		/* A computer plugged in while a menu is open: the menus close back
@@ -532,6 +533,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		g_menu_zyper_at = plat_now_ms();
 		menu_draw_styled(a, st, heading, rows, n, sel);
 		g_menu_zyper = NULL;
+		if (st->over) st->over(a, ctx);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the panel as drawn, its heading ("" for none)
 		 * and the row under the cursor, for a check that waits for a key's

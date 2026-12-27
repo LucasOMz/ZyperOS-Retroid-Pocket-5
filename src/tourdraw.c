@@ -2127,35 +2127,45 @@ static void picture_rr(SDL_Renderer *r, SDL_Texture *t, float x, float y, float 
 	SDL_RenderGeometry(r, t, v, 1 + N, idx, N * 3);
 }
 
-/* The screensaver step's demo (src/tour.h): out of its square onto nine
- * tenths of the canvas, whatever its shape, over the menu's scrim, and the
- * keys in the room it leaves at the foot */
+/* The ring round the small picture `b`, `o` outside it, at `rest` with no line,
+ * and the line that fills it: the ring goes to a track as the line begins */
+void tour_demo_ring(SDL_Renderer *r, const SDL_FRect *b, float rad, float o, float rest, float line)
+{
+	const float track = line > 0.0f ? ds_out(clampf(line * DS_MS_HOLD_DEMO / DS_MS_MOVE, 0.0f, 1.0f)) : 0.0f;
+	const unsigned accent = rgb(theme()->accent);
+
+	ring(r, b->x - o, b->y - o, b->w + 2.0f * o, b->h + 2.0f * o, rad + o, CH_RING_W,
+	     col(accent, lerpf(rest, CH_TRACK, track)));
+	ring_part(r, b->x - o, b->y - o, b->w + 2.0f * o, b->h + 2.0f * o, rad + o, CH_RING_W, line,
+	          col(accent, 1.0f));
+}
+
+/* A screensaver shown: out of its small picture `b` onto nine tenths of the
+ * canvas, whatever its shape, and the keys in the room it leaves at the foot.
+ * What is behind goes under the menu's scrim, or with `bare` to the ground:
+ * the shelf under a menu has keys of its own there */
 #define DEMO_PART 0.9f
-static void demo(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+void tour_demo_draw(SDL_Renderer *r, const SDL_FRect *b, float b_rad, float k, SDL_Texture *tex, bool bare, bool keys)
 {
 	const ds_theme *th = theme();
-	int of;
-	const float k = tour_demo_at(t, now, &of);
-	const ch_box b = choice_box(tour_choice_count(t->step), (float)of);
 	const float w = TOUR_CW * DEMO_PART, h = TOUR_CH * DEMO_PART, top = (TOUR_CH - h) / 5.0f;
 	/* It comes and goes with the first part of the way: its square is under it */
 	const float a = clampf(3.0f * k, 0.0f, 1.0f);
-	SDL_Texture *tex = hk && hk->demo ? hk->demo() : NULL;
 	SDL_FRect q;
 	float rad;
 
 	if (k <= 0.0f) return;
 	g_ox = g_oy = 0.0f;
 	g_op = 1.0f;
-	rr(r, 0, 0, TOUR_CW, TOUR_CH, 0, col(rgb(th->ink), th->scrim_menu / 255.0f * k));
-	q = (SDL_FRect){ lerpf(b.x + TOUR_MID, (TOUR_CW - w) / 2.0f, k), lerpf(b.y + TOUR_TOP, top, k),
-	                 lerpf(b.w, w, k), lerpf(b.h, h, k) };
-	rad = lerpf(b.rad, DS_RADIUS_PANEL, k);
+	rr(r, 0, 0, TOUR_CW, TOUR_CH, 0,
+	   bare ? col(rgb(th->ground), k) : col(rgb(th->ink), th->scrim_menu / 255.0f * k));
+	q = (SDL_FRect){ lerpf(b->x, (TOUR_CW - w) / 2.0f, k), lerpf(b->y, top, k), lerpf(b->w, w, k), lerpf(b->h, h, k) };
+	rad = lerpf(b_rad, DS_RADIUS_PANEL, k);
 	rr(r, q.x, q.y, q.w, q.h, rad, col(rgb(DS_THEME[DS_DARK].ink), a));
 	if (tex) picture_rr(r, tex, q.x, q.y, q.w, q.h, rad, a);
 	ring(r, q.x, q.y, q.w, q.h, rad, DS_FRAME, col(rgb(th->edge), a));
 	/* Once it is there, and gone as it leaves */
-	if (g_hint && !t->done && k > 0.98f) {
+	if (g_hint && keys && k > 0.98f) {
 		const char *keep = T(S_TOUR_DEMO_KEEP), *back = T(S_GAMES_BACK);
 		const int kw = g_hint_w("A", keep), bw = g_hint_w("B", back);
 		const int x = (int)lroundf((TOUR_CW - (float)(kw + DS_HINTS_GAP + bw)) / 2.0f);
@@ -2164,6 +2174,17 @@ static void demo(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks 
 		g_hint(r, "A", keep, x, cy);
 		g_hint(r, "B", back, x + kw + DS_HINTS_GAP, cy);
 	}
+}
+
+/* The screensaver step's (src/tour.h) */
+static void demo(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+{
+	int of;
+	const float k = tour_demo_at(t, now, &of);
+	const ch_box b = choice_box(tour_choice_count(t->step), (float)of);
+
+	tour_demo_draw(r, &(SDL_FRect){ b.x + TOUR_MID, b.y + TOUR_TOP, b.w, b.h }, b.rad, k,
+	               hk && hk->demo ? hk->demo() : NULL, false, !t->done);
 }
 
 static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
@@ -2244,14 +2265,9 @@ static void choice(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	/* The focus: the ring sliding to the one looked at, in move */
 	{
 		const ch_box b = choice_box(n, pos);
-		const float o = CH_RING_OUT + CH_RING_W, line = tour_demo_line(t, now);
-		/* A line filling it, the rest of it steps back to a track */
-		const float track = line > 0.0f ? tour_ease(TC_OUT, now, t->demo_from, DS_MS_MOVE) : 0.0f;
 
-		ring(r, b.x - o, b.y - o, b.w + 2.0f * o, b.h + 2.0f * o, b.rad + o, CH_RING_W,
-		     col(rgb(th->accent), lerpf(1.0f, CH_TRACK, track)));
-		ring_part(r, b.x - o, b.y - o, b.w + 2.0f * o, b.h + 2.0f * o, b.rad + o, CH_RING_W, line,
-		          col(rgb(th->accent), 1.0f));
+		tour_demo_ring(r, &(SDL_FRect){ b.x, b.y, b.w, b.h }, b.rad, CH_RING_OUT + CH_RING_W, 1.0f,
+		               tour_demo_line(t, now));
 	}
 
 	/* The names, the focused one on an accent pill: as near to it as the

@@ -712,7 +712,7 @@ MOTION = [
     ("zyper-return", 1000, "out",  "Zyper flying back in from the other side; his cape then folds away in exit"),
     ("tour-reward", 1100, "-",     "a tutorial step's reward, before the next"),
     ("tour-told",   2600, "-",     "the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step"),
-    ("hold-demo",   3000, "-",     "the tutorial's focus resting on a screensaver, a line filling its border, before that screensaver is shown (DESIGN.md 11.10)"),
+    ("hold-demo",   2000, "-",     "the focus resting on a screensaver, in the tutorial and in MENU, a line filling its border, before that screensaver is shown (DESIGN.md 11.10)"),
     ("demo-open",   320,  "out",   "...and its square growing into the screensaver, on nine tenths of the screen"),
     ("demo-shut",   200,  "out",   "...and going back into its square"),
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),

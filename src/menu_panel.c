@@ -1772,6 +1772,21 @@ static void pick_at(app *a, void *ctx, int sel)
 	ds_hover_at(&p->run, sel >= 0 && sel < p->n ? sel : 0, plat_now_ms());
 }
 
+/* What the cursor shows over the list: its buttons first, and its picture */
+static void pick_take(app *a, void *ctx, int sel)
+{
+	pick_ctx *p = ctx;
+
+	p->hover->press(a, sel >= 0 && sel < p->n ? sel : 0);
+}
+
+static void pick_over(app *a, void *ctx)
+{
+	pick_ctx *p = ctx;
+
+	p->hover->over(a);
+}
+
 static int pick_run(app *a, const menu_style *from, void *from_ctx, const char *heading,
                     const char *const *labels, const char *const *notes, const ds_hover *hover,
                     int n, int ticked, int at)
@@ -1808,6 +1823,8 @@ static int pick_run(app *a, const menu_style *from, void *from_ctx, const char *
 	                           .side = drawn ? pick_side : NULL,
 	                           .side_w = q->side_w,
 	                           .at = shows ? pick_at : NULL,
+	                           .take = hover && hover->press ? pick_take : NULL,
+	                           .over = hover && hover->over ? pick_over : NULL,
 	                           .quiet_moves = ds_hover_quiet(hover),
 	                           .header = hover && hover->keep_header && from ? from->header : NULL,
 	                           .header_h = hover && hover->keep_header && from ? from->header_h : 0 },

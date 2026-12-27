@@ -97,7 +97,7 @@
 	--t-zyper-return: 1000ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-told: 2600ms;
-	--t-hold-demo: 3000ms;
+	--t-hold-demo: 2000ms;
 	--t-demo-open: 320ms;
 	--t-demo-shut: 200ms;
 	--t-tour-pulse: 440ms;

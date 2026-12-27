@@ -569,6 +569,7 @@ unsigned saver_demo_begin(app *a)
 {
 	saver_demo_end();
 	snap_off();
+	snap_lend(true);
 	g_sv.video = true;
 	saver_pool_build(a, true);
 	if (!g_sv.n) {
@@ -672,6 +673,7 @@ void saver_demo_end(void)
 {
 	if (g_demo.can) {
 		snap_off();
+		snap_lend(false);
 		album_saver_end();
 		clock_saver_end();
 		if (g_sv.cover) SDL_DestroyTexture(g_sv.cover);

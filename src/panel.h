@@ -191,6 +191,14 @@ typedef struct {
 	 * (src/ds/hover.h) in the frame the cursor reaches it, and a show that
 	 * waits for the cursor to rest is started on time. NULL: none. */
 	void   (*at)(app *a, void *ctx, int sel);
+	/* Asked each pass, once the buttons are read and before the runner acts
+	 * on any (but quit, POWER and the idle timer): something shown over the
+	 * menu takes the ones that are its own out of a->in (src/ds/hover.h's
+	 * press). NULL: none. */
+	void   (*take)(app *a, void *ctx, int sel);
+	/* Drawn over the panel, last each frame (src/ds/hover.h's over). NULL:
+	 * none. */
+	void   (*over)(app *a, void *ctx);
 	/* Up and Down make no move sound where the cursor moves: the screen's
 	 * `at` plays it once the choice is heard (UI Sounds' list, the click in
 	 * the voice under the cursor). An edge still sounds. */

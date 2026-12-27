@@ -1066,9 +1066,30 @@ void snap_off(void)
 	fx_off();
 }
 
+/* A screensaver shown over the shelf (src/saver_screen.h's demo) has the snap */
+static bool g_snap_lent;
+
+void snap_lend(bool lent)
+{
+	g_snap_lent = lent;
+}
+
+/* The shelf with no snap of its own to show: whatever plays goes, unless it
+ * is lent, the shelf being drawn again behind whoever has it */
+static void shelf_snap_off(void)
+{
+	if (!g_snap_lent) snap_off();
+}
+
 static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool settled,
                        games_info *info)
 {
+	if (g_snap_lent) {
+		info->snap_wait = 0;
+		info->snap = NULL;
+		info->snap_k = 0;
+		return;
+	}
 	unsigned now = plat_now_ms();
 	const char *req;
 	float k = 0;
@@ -1711,7 +1732,7 @@ static void draw_games(app *a)
 {
 	sysview *v = &a->view[a->sys_cursor];
 	const system_cfg *s = &a->sys.systems[a->sys_cursor];
-	if (is_mp4(s)) { snap_off(); draw_album_views(a, v, s); return; }
+	if (is_mp4(s)) { shelf_snap_off(); draw_album_views(a, v, s); return; }
 	unsigned now = g_games_phase >= 0 ? v->row.moved + g_games_phase : plat_now_ms();
 	char head[LIB_PATH + CFG_STR + 64];
 
@@ -2370,8 +2391,8 @@ void draw_shelf(app *a)
 	/* MP4 opened over the page draws its own shelf (a card with films or
 	 * books and no music): the page is back when MP4 closes */
 	if (!g_saved_words && g_add_up && !mp4_up()) draw_add_page(a->r);
-	else if (!g_saved_words && no_games(a)) { snap_off(); draw_no_games(a); }
-	else if (a->screen == SCREEN_SYSTEMS) { snap_off(); draw_systems(a); }
+	else if (!g_saved_words && no_games(a)) { shelf_snap_off(); draw_no_games(a); }
+	else if (a->screen == SCREEN_SYSTEMS) { shelf_snap_off(); draw_systems(a); }
 	else draw_games(a);
 	draw_status(a);
 	if (a->screen == SCREEN_SYSTEMS) g_title_caps = (SDL_Rect){0};

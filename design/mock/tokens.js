@@ -616,7 +616,7 @@ window.ZYPER_TOKENS = {
       "curve": "-"
     },
     "hold-demo": {
-      "ms": 3000,
+      "ms": 2000,
       "curve": "-"
     },
     "demo-open": {

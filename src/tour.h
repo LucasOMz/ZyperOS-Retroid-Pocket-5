@@ -67,6 +67,7 @@
 #include "db.h"
 #include "device/profile.h"   /* dev_chords: the device's MENU, brightness */
 #include "i18n_ids.h"   /* LANG_COUNT: the languages the first step offers */
+#include "restdemo.h"
 #include "inbutton.h"   /* the launcher's buttons, with no SDL */
 #include "zyperrig.h"   /* Zyper's moves, one copy for the menu and here */
 
@@ -390,15 +391,8 @@ typedef struct {
 	bool      other_known;   /* tour_set_known */
 	bool      other_early;
 	uint32_t  other_at;
-	/* The screensaver step's demo: which choices have one (tour_set_demos),
-	 * since when the focus has rested on the one it is on, whether that one
-	 * was shown and put away, and how far `demo_of`'s has grown out of its
-	 * square (0 in it, 1 the whole of it) */
-	unsigned  demos;
-	uint32_t  demo_from;
-	bool      demo_seen;
-	tour_rise demo;
-	int       demo_of;
+	/* The screensaver step's demo: the choice the focus rests on, shown */
+	restdemo  demo;
 } tour;
 
 /* The language that was on when the tutorial started, which the cursor
