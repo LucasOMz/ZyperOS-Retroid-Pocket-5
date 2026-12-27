@@ -630,7 +630,7 @@ typedef struct {
 	const char *sync;
 	bool        sync_dead;
 	/* Immich (src/immich_screen.h): its value, NULL for Off, and dead
-	 * only with no way to a network */
+	 * only with no account and no way to a network */
 	const char *immich;
 	bool        immich_dead;
 	/* Private Network: whether the image has a service for it, and the state */

@@ -370,8 +370,9 @@ static void zyperos_menu_offline(void)
  * and no other network it stays and says Needs Wi-Fi, dead (A says what it
  * needs); and no row where the image has no Syncthing */
 /* Immich's row (src/immich_screen.h), under Sync, or where Sync would be on
- * an image without it: Off with no account, its state with one, and with no
- * way to a network dead and saying so */
+ * an image without it: Off with no account, its state with one, and with
+ * neither an account nor a way to a network dead and saying so. A connected
+ * one is live there too (check-immich-walk) */
 static void immich_row(void)
 {
 	sys_ui u = { 0 };
