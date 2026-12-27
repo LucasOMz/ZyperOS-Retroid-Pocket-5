@@ -212,7 +212,7 @@ static void helper(void)
 {
 	pkmotor m;
 	pid_t kid;
-	int fd = mkstemp(pin_path), st;
+	int fd = mkstemp(pin_path), held, st;
 
 	if (fd < 0 || write(fd, "0", 1) != 1) { ck(0, "a file for the line"); return; }
 	close(fd);
@@ -224,8 +224,14 @@ static void helper(void)
 	start(&m);
 	ck(comes('1') && opens == 1, "it sets the line high");
 	ck(!pkmotor_starts(&m), "one helper, not two");
+	/* portkeys sets it low itself, and so does the helper as it ends: each
+	 * seen, so the helper is through with the line before the next one */
+	held = dup(m.to);
 	pkmotor_end(&m);
-	ck(comes('0'), "the pad closed: low");
+	ck(level() == '0', "the pad closed: low");
+	if ((fd = open(pin_path, O_WRONLY)) >= 0) { ck(pwrite(fd, "x", 1, 0) == 1, "a mark on the line"); close(fd); }
+	close(held);
+	ck(comes('0'), "and the helper sets it low as it ends");
 	/* portkeys gone in every way it can go, the motor on */
 	for (int how = 0; how < 3; how++) {
 		static const char *const WHAT[] = { "portkeys exits: low", "portkeys is killed (KILL): low",
