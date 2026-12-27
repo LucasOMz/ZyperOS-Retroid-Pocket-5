@@ -136,6 +136,8 @@ void diatom_core_shelf_kinds(const char *kinds);
 /* Whether the running game's kind came from its shelf that way */
 bool diatom_core_kind_from_shelf(void);
 void diatom_core_stop(diatom_core *c);
+/* How many cores the registry holds open now */
+int diatom_cores_open(void);
 
 /* Open once and keep. Returns the same core for the same path, so a repeat
  * launch skips dlopen and retro_init. Never unloaded. Locked, so the premap's
@@ -234,6 +236,12 @@ void diatom_vk_frame(void);
 void diatom_vk_idle(void);
 void diatom_vk_end(void);
 bool diatom_vk_booting(void);
+/* Vulkan is being checked or started, or is up with no frame of the core's
+ * yet: a crash now is a failed Vulkan start (crashline.h). Reads two words,
+ * for the crash handler. */
+bool diatom_vk_unproven(void);
+/* Whether this game may draw with Vulkan (RUN novulkan=, --no-vulkan) */
+void diatom_vk_allow(bool on);
 /* The port shows the images the core draws into. False: they were refused,
  * or the core made none, and Vulkan is not tried again this run. */
 bool diatom_vk_shown(void);
@@ -279,9 +287,9 @@ bool diatom_env_frame_skippable(void);
 /* hw.c - a core that draws with the GPU (libretro's hardware rendering).
  * _request answers SET_HW_RENDER; _load_begin forgets the last game's ask;
  * _start brings the context up after a successful load and tells the core;
- * _unload, after retro_unload_game, tells the core the context is going and
- * takes it down. While _active, the core's frames are the port's GPU frames,
- * not pixels. */
+ * _unload, after retro_unload_game, tells the core the context is going; _end,
+ * after retro_deinit, takes it down. While _active, the core's frames are the
+ * port's GPU frames, not pixels. */
 bool diatom_hw_request(struct retro_hw_render_callback *cb, const diatom_port_caps *caps);
 void diatom_hw_load_begin(void);
 
@@ -290,6 +298,7 @@ bool diatom_hw_start(diatom_core *c);
  * so the same game loads again on OpenGL ES (core.c). */
 bool diatom_hw_vulkan_failed(void);
 void diatom_hw_unload(void);
+void diatom_hw_end(void);
 bool diatom_hw_active(void);
 /* main.c, for env.c: whether frames are being run faster than they are
  * shown; and whether a core's own sound thread may be held for the speaker
@@ -320,6 +329,12 @@ bool        diatom_options_set(const char *key, const char *value);
 bool        diatom_options_take_update(void);   /* consumes the flag */
 void        diatom_options_list(void);
 void        diatom_options_emit(void);   /* over the protocol, for a menu */
+/* What the core shows and hides (SET_CORE_OPTIONS_DISPLAY), its callback that
+ * brings that up to date (..._UPDATE_DISPLAY_CALLBACK), and calling it: with
+ * a game loaded and between its frames only - see options.c. */
+void        diatom_options_display(const struct retro_core_option_display *d);
+void        diatom_options_on_display(retro_core_options_update_display_callback_t fn);
+void        diatom_options_ask_display(void);
 /* Drop values the launcher set for a game that is now over - see options.c. */
 void        diatom_options_clear_pending(void);
 
@@ -555,6 +570,9 @@ typedef struct {
 	 * frame it is paused at and PAUSED. Absent or anything but "1", it runs
 	 * at once, as ever */
 	int  paused;
+	/* RUN novulkan=1: this game's Vulkan start crashed Diatom before
+	 * (crashline.h, draw=vulkan), so it draws with OpenGL ES */
+	int  novulkan;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
@@ -724,8 +742,14 @@ void diatom_proto_emit_fatal(const char *line);
  * slot, a game or a system, and the launcher owns all three. */
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path);
 void diatom_save_tick(void);       /* once per frame; may schedule a write */
-void diatom_save_flush(void);      /* synchronous; exit and signal paths */
-void diatom_save_shutdown(void);
+/* Before the core loads the game: a save that had not got its name gets it */
+void diatom_save_find(const char *save_dir, const char *rom_path);
+void diatom_save_pause(void);      /* the frames stop for a while: write now, on its thread */
+void diatom_save_shutdown(void);   /* writes what is not written yet, and waits for it */
+/* The path of a game's save the card did not take or give whole,
+ * for the player to hear of: once, and again only after one it took; and
+ * after diatom_save_shutdown, for one that was never written. NULL else. */
+const char *diatom_save_failed(void);
 bool diatom_state_save(diatom_core *c, const char *path);
 bool diatom_state_load(diatom_core *c, const char *path);
 

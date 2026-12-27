@@ -279,6 +279,15 @@ bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */
+/* A keyboard plugged into the handheld types in the on-screen keyboard
+ * (src/keyboard.c): plat_text(true) as it opens, false as it goes. While on,
+ * a keyboard's letters, digits and symbols are text and no button
+ * (src/device/keytext.h's keymap_text_button), and plat_text_take hands what
+ * was typed since its last call to `out`: printable ASCII alone, oldest
+ * first, at most cap - 1 of it, ended by a 0 (src/kbtype.h). The count; 0
+ * where no keyboard reaches the launcher yet. */
+void plat_text(bool on);   /* optional: nothing to type with */
+int plat_text_take(char *out, int cap);   /* optional: 0, nothing typed */
 /* A let-go of `b` that a flush threw away, told by each device's flush: POWER
  * is up then in the state every loop shares (g_power, platform.c), or its
  * next press would be nothing and a hold under way would go on to the
@@ -289,6 +298,11 @@ void plat_flushed_up(in_button b);   /* shared: platform.c */
  * long a busy computer takes over what comes between. Nothing else calls it:
  * the clock always runs on a handheld. */
 void plat_power_clock(bool runs);   /* shared: platform.c */
+#ifdef ZYPEROS_DESK
+/* The same for SELECT held as MENU and MENU+START held (the desk
+ * socket's menu-clock 0|1): a tap of SELECT stays a tap when a frame takes a second. */
+void plat_menu_clock(bool runs);   /* shared: platform.c */
+#endif
 /* The shelf's rest when it has nothing to draw: until a button goes down or
  * up, or `ms` have passed, whichever is first. It slept a fixed 16 ms, so a
  * press waited up to that long to be seen, and on the Pixel 2 every press on
@@ -386,8 +400,9 @@ bool plat_resident_ready(void);   /* shared: resident.c */
  * the shelf; not while a game is in plat_resident_wait. */
 void plat_resident_restart(void);   /* shared: resident.c */
 /* plat_resident_ready, waiting up to max_ms for a Diatom that is running but
- * not answering yet, and for one this process started as long as its start
- * may take; false at once when none is running. */
+ * not answering yet, and for one that is still starting, this process's or
+ * launch.sh's, as long as its start may take; false at once when none is
+ * running. */
 bool plat_resident_await(unsigned max_ms, unsigned *waited_ms);   /* shared: resident.c */
 /* plat_resident_restart, and the new one waited for: true when a game can be
  * sent to it; false at once when it did not stay up. */
@@ -453,11 +468,14 @@ bool plat_resident_set_stick(const char *mode);   /* shared: resident.c */
  * and SELECT+L1 (PLAT_QUICK_ASK_*, no path), and the answers to a SAVE or
  * LOAD sent while the game runs, with the state's path: SAVED and LOADED, or
  * their ERRORs. The menu's own SAVE and LOAD are answered the same way, so a
- * callback acts on a path it asked for. NULL to stop. */
+ * callback acts on a path it asked for. The last two nobody asks for: the
+ * game's own save (its .srm, the path) that the card did not take, in play
+ * (Diatom tries it again) and as the game ended. NULL to stop. */
 enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
-	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED
+	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED,
+	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the
@@ -587,6 +605,9 @@ bool plat_resident_crashed(void);   /* shared: resident.c */
 /* Whether the launcher asked the last game to stop (Quit, POWER, px2-open...):
  * one that then died on its way out did not stop by itself */
 bool plat_resident_stop_asked(void);   /* shared: resident.c */
+/* The last game's crash came as its core started on Vulkan, before its first
+ * frame: its next start is on OpenGL ES (src/vkstart.h) */
+bool plat_resident_vulkan_crashed(void);   /* shared: resident.c */
 /* Waits up to `max_ms` for no Diatom to be running (a crashed one still on
  * its way out); false when one still is */
 bool plat_resident_wait_gone(unsigned max_ms);   /* shared: resident.c */

@@ -326,6 +326,16 @@ bool diatom_core_failure(const char *path, corefail *out)
 	return is;
 }
 
+int diatom_cores_open(void)
+{
+	int i, n = 0;
+
+	pthread_mutex_lock(&g_resident_lock);
+	for (i = 0; i < g_nresident; i++) n += g_resident[i].handle != NULL;
+	pthread_mutex_unlock(&g_resident_lock);
+	return n;
+}
+
 diatom_core *diatom_core_resident(const char *path)
 {
 	diatom_core *c;
@@ -928,6 +938,9 @@ void diatom_core_stop(diatom_core *c)
 			c->deinit();
 			c->initialized = false;
 		}
+		/* Its context last: a core may delete its GL objects only as it
+		 * ends, and both N64 cores do (hw.c) */
+		diatom_hw_end();
 		/* And the core that runs one game per load is put down and
 		 * unloaded; the registry opens it again for its next game. Its
 		 * option table goes first: it borrows the library's strings. */

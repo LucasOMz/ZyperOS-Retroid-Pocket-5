@@ -10,6 +10,7 @@
 #include "keyboard.h"
 #include "panel.h"
 #include "shelfbuild.h"
+#include "syncd.h"
 #include "ui.h"
 #include "xfer_screen.h"      /* lib_read_again */
 
@@ -128,7 +129,10 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 		return false;
 	}
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
-	card = (gd_card){ roms, card_saves, card_states, card_cheats, false };
+	/* What Sync shares of them stays under the old name too, for the other
+	 * devices' game of that name */
+	card = (gd_card){ roms, card_saves, card_states, card_cheats,
+	                  gr_synced(syncd_on(), syncd_groups()), true };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	for (;;) {
 		if (keyboard_prompt(a, T(S_GAMEMENU_RENAME), typed, (int)sizeof typed) != KB_ACCEPT ||
@@ -167,13 +171,15 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 	snap_off();
 	gr_plan_run(plan, &done);
 	for (i = 0; i < plan->n; i++)
-		fprintf(stderr, "rename: %s %s -> %s\n", plan->copy[i] ? "copy" : "move", plan->from[i], plan->to[i]);
+		fprintf(stderr, "rename: %s %s -> %s\n",
+		        plan->carry[i] == GR_CARRY_THERE ? "left" : plan->carry[i] == GR_CARRY_OVER ? "copy over" : plan->copy[i] ? "copy" : "move",
+		        plan->from[i], plan->to[i]);
 	fprintf(stderr, "rename: %s %s is %s: %d moved, %d copied, %d stayed, gamelist.xml %s\n", tag, file,
 	        plan->new_file, done.moved + done.game_moved, done.copied, done.failed,
 	        done.es_list ? "followed" : "untouched");
 	if (!done.game_moved) {
 		free(plan);
-		snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_FAILED));
+		snprintf(said, n, "%s", T(done.full ? S_GAMEMENU_SYSTEM_FULL : S_GAMEMENU_RENAME_FAILED));
 		return false;
 	}
 	fprintf(stderr, "rename: %d library rows\n",
@@ -200,7 +206,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n, c
 					break;
 				}
 	}
-	if (done.failed) snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
+	if (done.failed || done.unsynced) snprintf(said, n, "%s", T(S_GAMEMENU_RENAME_PARTLY));
 	free(plan);
 	return true;
 }

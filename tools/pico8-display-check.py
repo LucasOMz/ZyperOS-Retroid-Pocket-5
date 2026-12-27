@@ -191,13 +191,13 @@ while :; do sleep 0.05; done
         # runs until it is ended (TERM), the second ends by itself
         put(zy / 'pico8/PICO-8.sh', f'''#!/bin/bash
 n=$(cat "{d}/pruns" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/pruns"
-echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 echo "graphics $n ${{FNA3D_SYSTEM_DRIVER:-none}} ${{PAN_I_WANT_A_BROKEN_VULKAN_DRIVER:-0}}" >> "{calls}"
 # as ZyperOS's FNA3D does at its first frame with Vulkan, where the check says the port draws
 if [ -n "${{FNA3D_SYSTEM_DRIVER_SHOWN:-}}" ] && [ -f "{d}/draws" ]; then : > "$FNA3D_SYSTEM_DRIVER_SHOWN"; fi
+trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
+echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 # a port that crashes as it starts with Vulkan, where the check says so: it ends by itself, at once
 if [ -n "${{FNA3D_SYSTEM_DRIVER:-}}" ] && [ -f "{d}/crashes" ]; then exit 139; fi
-trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
 if [ $n = 1 ]; then i=0; while [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done; fi
 sleep 0.2
 exit 0

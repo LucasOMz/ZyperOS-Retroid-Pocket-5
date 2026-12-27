@@ -17,6 +17,12 @@ ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX),y)
 LINUX_FIRMWARE_FILES += rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin
 endif
 
+# OpenAL with the C++ library linked in (its own option), for the same reason
+# as Mesa's driver (package/mesa3d-px2): a port that brings an old
+# libstdc++.so.6 could not load it (it asks for GLIBCXX_3.4.29). Its
+# functions are C, so nothing of C++ passes between it and a port.
+OPENAL_CONF_OPTS += -DALSOFT_STATIC_STDCXX=ON
+
 # The other USB Wi-Fi firmware files that no Buildroot option installs alone,
 # for the drivers board/px2/linux-px2.config builds (each named there,
 # beside its driver), in an image whose kernel is that config and that
@@ -66,6 +72,7 @@ endef
 # Only for the Pixel 2's kernel: QEMU's builds none
 ifneq ($(findstring pixel2,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += PX2_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts
 endif
 
 # The R36S's device trees (board/r36s/dts: ROCKNIX's and ZyperOS's over it),
@@ -86,6 +93,7 @@ define R36S_LINUX_ADD_DTS
 endef
 ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += R36S_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts
 endif
 
 # The RG35XX SP's device trees (board/rg35xxsp/dts: ZyperOS's over ROCKNIX's
@@ -124,6 +132,8 @@ endef
 ifneq ($(findstring rg35xxsp,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 $(LINUX_DIR)/.stamp_configured: | linux-firmware wireless-regdb
 LINUX_PRE_BUILD_HOOKS += RG35XXSP_LINUX_ADD_FILES
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts \
+	$(BR2_EXTERNAL_PX2_PATH)/../scripts/fetch-rg35xxsp-panels.sh
 endif
 # The BatleXP G350's device trees (board/g350/dts: ROCKNIX's and ZyperOS's
 # over it), on the Pixel 2's rk3326.dtsi and the R36S's copy of ROCKNIX's
@@ -142,7 +152,17 @@ define G350_LINUX_ADD_DTS
 endef
 ifneq ($(findstring batlexp-g350,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += G350_LINUX_ADD_DTS
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi \
+	$(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/g350/dts
 endif
+# What a kernel is built from that Buildroot's own settings do not name, for
+# scripts/build.sh, which builds it again when one changed: the files its
+# hooks above copy in (LINUX_PLASTRON_INPUTS, beside each hook), the list of
+# symbols the RK3326 config keeps for modules, and the hooks' own lines
+ifneq ($(findstring board/px2/linux.config,$(BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE)),)
+LINUX_PLASTRON_INPUTS += $(BR2_EXTERNAL_PX2_PATH)/board/px2/linux-ksyms.txt
+endif
+LINUX_PLASTRON_HOOKS = $(foreach h,$(LINUX_PRE_BUILD_HOOKS),$(value $(h)))
 
 # The Brick's SDL2 draws through Imagination's EGL on the framebuffer, with
 # the video driver board/brick/patches/sdl2 adds (it is off unless asked for)
@@ -227,6 +247,18 @@ endif
 # OpenGL ports stay as they are. Buildroot turns it off.
 ifeq ($(BR2_PACKAGE_MESA3D_PX2)$(BR2_PACKAGE_VULKAN_LOADER),yy)
 SDL2_CONF_OPTS += --enable-video-vulkan
+endif
+
+# The Vulkan headers' registry (vk.xml and the scripts that write headers from
+# it) installs into the system with them: 13.6 MiB, 1.3 of the packed root,
+# that nothing on a handheld reads. The loader and Diatom look in
+# /usr/share/vulkan/icd.d and the layers' folders, which stay. Out at the end
+# of every build, so an output folder that has it already loses it too.
+ifeq ($(BR2_PACKAGE_VULKAN_HEADERS),y)
+define PLASTRON_NO_VULKAN_REGISTRY
+	rm -rf $(TARGET_DIR)/usr/share/vulkan/registry
+endef
+TARGET_FINALIZE_HOOKS += PLASTRON_NO_VULKAN_REGISTRY
 endif
 
 # The 32-bit ARM (armhf) libraries of an aarch64 system (configs/
