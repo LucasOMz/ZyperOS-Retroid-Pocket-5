@@ -786,6 +786,10 @@ static const struct { SDL_Scancode key; int btn; } keymap[] = {
  * diatom_port_input_sticks_pushed); a script's sticks have no dead middle
  * of their own, so a 0 is a stick at rest and anything else a push.
  *
+ * `u.` before a button or a stick (`700:u.a+u.lx=30000`) has it on a pad
+ * plugged in beside the handheld's own (diatom_port_usb), there from the
+ * script's first step on.
+ *
  * A poll is a frame: the core polls once in each. OR'd with the keyboard,
  * so a script and a person can share a window. Read once, at the first poll.
  *
@@ -794,12 +798,14 @@ static const struct { SDL_Scancode key; int btn; } keymap[] = {
  * test that has something to say while they are held. On the test clock a
  * hundred polls go by in a tenth of a second or less, so a line sent "at" a
  * poll with no wait there lands anywhere. */
-static struct { long at; uint32_t held, tap; int16_t lx, ly, rx, ry; } g_script[64];
+static struct { long at; uint32_t held, tap; int16_t lx, ly, rx, ry; diatom_usb usb; } g_script[64];
 static int  g_script_n = -1;
 static long g_polls;
 static long g_wait_at;               /* DIATOM_INPUT_SCRIPT_WAIT's poll, 0 none or over */
 static const char *g_wait_for;
 static bool g_script_stick;          /* the script moves a left stick */
+static bool g_script_usb;            /* and has a pad plugged in */
+static diatom_usb g_usb;             /* which holds this at this poll */
 static int16_t g_lx, g_ly, g_rx, g_ry; /* where it has them at this poll */
 
 static void script_load(void)
@@ -823,6 +829,7 @@ static void script_load(void)
 	     step = strtok_r(NULL, ";", &save)) {
 		char *colon = strchr(step, ':'), *b, *bs = NULL;
 		uint32_t held = 0, tap = 0;
+		diatom_usb usb = { 0 };
 		long lx = 0, ly = 0, rx = 0, ry = 0;
 		int k;
 
@@ -830,6 +837,17 @@ static void script_load(void)
 		*colon = '\0';
 		for (b = strtok_r(colon + 1, "+", &bs); b; b = strtok_r(NULL, "+", &bs)) {
 			const bool t = *b == '~';
+
+			if (!strncmp(b, "u.", 2)) {
+				static const char *const sticks[4] = { "lx=", "ly=", "rx=", "ry=" };
+
+				g_script_usb = true;
+				for (k = 0; k < 4; k++)
+					if (!strncmp(b + 2, sticks[k], 3)) usb.axes[k] = (int16_t)strtol(b + 5, NULL, 10);
+				for (k = 0; k < DIATOM_BTN_COUNT; k++)
+					if (!strcmp(b + 2, names[k])) usb.held |= DIATOM_BIT(k);
+				continue;
+			}
 
 			if (!strncmp(b, "lx=", 3) || !strncmp(b, "ly=", 3) ||
 			    !strncmp(b, "rx=", 3) || !strncmp(b, "ry=", 3)) {
@@ -844,6 +862,7 @@ static void script_load(void)
 		g_script[g_script_n].at = strtol(step, NULL, 10);
 		g_script[g_script_n].held = held;
 		g_script[g_script_n].tap = tap;
+		g_script[g_script_n].usb = usb;
 		g_script[g_script_n].lx = (int16_t)(lx > 0x7fff ? 0x7fff : lx < -0x7fff ? -0x7fff : lx);
 		g_script[g_script_n].ly = (int16_t)(ly > 0x7fff ? 0x7fff : ly < -0x7fff ? -0x7fff : ly);
 		g_script[g_script_n].rx = (int16_t)(rx > 0x7fff ? 0x7fff : rx < -0x7fff ? -0x7fff : rx);
@@ -857,6 +876,7 @@ static void script_load(void)
 static uint32_t script_held(uint32_t *tap)
 {
 	uint32_t held = 0;
+	const uint32_t usb_was = g_usb.held;
 	int i;
 
 	if (g_script_n < 0) script_load();
@@ -867,6 +887,7 @@ static uint32_t script_held(uint32_t *tap)
 	g_polls++;
 	*tap = 0;
 	g_lx = g_ly = g_rx = g_ry = 0;
+	memset(&g_usb, 0, sizeof g_usb);
 	for (i = 0; i < g_script_n && g_script[i].at <= g_polls; i++) {
 		held = g_script[i].held;
 		*tap = g_script[i].at == g_polls ? g_script[i].tap : 0;
@@ -874,7 +895,9 @@ static uint32_t script_held(uint32_t *tap)
 		g_ly = g_script[i].ly;
 		g_rx = g_script[i].rx;
 		g_ry = g_script[i].ry;
+		g_usb = g_script[i].usb;
 	}
+	g_usb.pressed = g_usb.held & ~usb_was;
 	return held;
 }
 
@@ -906,6 +929,13 @@ void diatom_port_input_poll(void)
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
+
+/* The script's pad, which nothing here can plug in (test/usb2.py) */
+bool diatom_port_usb(diatom_usb *u)
+{
+	*u = g_usb;
+	return g_script_usb;
+}
 
 /* The desktop's keys have no volume key of their own to make brightness
  * under MENU: nothing here reads MENU, so nothing to keep */

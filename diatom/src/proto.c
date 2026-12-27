@@ -260,6 +260,8 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETPLAYER2")) out->kind = DIATOM_MSG_SETPLAYER2;
 	else if (!strcmp(field, "SAME"))       out->kind = DIATOM_MSG_SAME;
 	else if (!strcmp(field, "SETSAME"))    out->kind = DIATOM_MSG_SETSAME;
+	else if (!strcmp(field, "USB2"))       out->kind = DIATOM_MSG_USB2;
+	else if (!strcmp(field, "SETUSB2"))    out->kind = DIATOM_MSG_SETUSB2;
 	else if (!strcmp(field, "SETPOWERHOLD")) out->kind = DIATOM_MSG_SETPOWERHOLD;
 	else if (!strcmp(field, "SETHUD"))       out->kind = DIATOM_MSG_SETHUD;
 	else if (!strcmp(field, "SETRUMBLE"))    out->kind = DIATOM_MSG_SETRUMBLE;
@@ -365,6 +367,8 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->stick, sizeof out->stick, "%s", v);
 		else if (!strcmp(field, "lstick"))
 			snprintf(out->lstick, sizeof out->lstick, "%s", v);
+		else if (!strcmp(field, "usbpad"))
+			out->usbpad = (int)strtol(v, NULL, 10);
 		/* RUN's hotkeys= and SETHOTKEYS' keys=, one slot */
 		else if (!strcmp(field, "hotkeys") || !strcmp(field, "keys"))
 			snprintf(out->hotkeys, sizeof out->hotkeys, "%s", v);
@@ -700,6 +704,11 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * so proto stays 14: an old Diatom ignores the verb and never
 		 * answers, so the launcher's ask waits out its half second and
 		 * says it did not turn on. */
+		/* SETUSB2 on=1|0: a pad plugged into the handheld is player 2, or
+		 * plays as player 1 beside the handheld's buttons, answered USB2
+		 * on=1|0; on only while a game runs, no guest has port 1 and the
+		 * core has one. RUN usbpad=2 starts a game with it on. Additive, as
+		 * SETSAME is. */
 		/* SETPOWERHOLD on=1 ms= at= | on=0 [done=1]: POWER held over a game,
 		 * with the launcher's Power Button on Hold; the port draws the
 		 * settings pill filling on its own clock (diatom_port_power_hold).

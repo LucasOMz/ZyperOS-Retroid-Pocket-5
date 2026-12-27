@@ -105,9 +105,9 @@ extern const dev_default dev_coreopts_r36s[];
 	.slot2_name = "TF2", \
 	/* ...and it is a USB host by default, as ArkOS, dArkOSRE-R36 and \
 	 * ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no Wi-Fi of its \
-	 * own) works on a plain USB-C to USB-A adapter with no question and no \
-	 * setting, and it charges from its DC port. USB pads and drives would \
-	 * need USB HID and usb-storage, which its kernel, the Pixel 2's \
+	 * own), a pad or a keyboard works on a plain USB-C to USB-A adapter with \
+	 * no question and no setting, and it charges from its DC port. USB \
+	 * drives would need usb-storage, which its kernel, the Pixel 2's \
 	 * (board/px2/linux.config), leaves out on both. Its board agrees: the \
 	 * OTG port's CC lines say "source" (test.2 fed a Mac that took the sink \
 	 * side) and nothing reads an ID pin. plastron's usbrole holds it a host \
@@ -125,7 +125,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * computer, whose A end always gives power and never asks a C port's CC \
 	 * lines (a USB-C to USB-C cable meets the R36S's "source" and the Mac \
 	 * waits as a sink). docs/devices/r36s.md, "What the port can tell". */ \
-	.usb_port = { .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C }, \
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C }, \
 	/* No Charge Limit: its DC port feeds a charger of its own, beside the \
 	 * RK817's, and no line in its stock tree turns it off. With a charger \
 	 * in, the RK817's charger says CHRG_OFF and its input reads 0 V while \

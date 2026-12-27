@@ -50,6 +50,8 @@ typedef struct {
 	str_id   cable_hint;
 	/* Cold device default (0 V), with demand-driven sticky host mode (ROLE=demand) */
 	bool     host_demand;
+	/* A pad or a keyboard plugged into it works (plat_usb_pad) */
+	bool     pads;
 } usb_port;
 
 /* The device's port: the default (platform_default.c) is its profile's

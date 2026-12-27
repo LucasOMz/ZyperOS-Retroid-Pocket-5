@@ -27,12 +27,16 @@
 #include "idle.h"
 #include "osdbar.h"
 #include "pkcopy.h"
+#include "pkusb.h"
 #include "pkhot.h"
 #include "pkkeys.h"
+#include "pkrumble.h"
+#include "pkline.h"
 #include "portmenu.h"
 #include "portstates.h"
 #include "powerhold.h"
 #include "status.h"
+#include "zyrun.h"
 #include "thermal.h"
 #include "throttle.h"
 #ifdef __linux__
@@ -271,8 +275,27 @@ static void pc_event(uint16_t type, uint16_t code, int32_t value)
 static void pc_resync(int pad, const unsigned long *down) { (void)pad; (void)down; pc_resyncs++; }
 static void pc_pad_gone(void) { pc_gone++; }
 static int pc_poll(long now, int pad) { (void)now; (void)pad; pc_polls++; return -1; }
-static int pc_poll_fd(void) { return -1; }
+static int pc_fd = -1;
+static int pc_poll_fd(void) { return pc_fd; }
 static void pc_ff(void) { pc_ffs++; }
+/* What is plugged in (usb_*, src/device/outread.c, outside the extracted
+ * code: tools/ownkeys-check.py runs that): asked once a pass, and an event of
+ * the joypad it covers goes nowhere */
+#define OUTDEV_FDS 9
+static int usb_reads, usb_drains, usb_holds, usb_covers = -1;
+static bool outdev_down(void) { return false; }
+static void usb_resync(void) { }
+static void usb_hold(void) { usb_holds++; }
+/* The keys pressed in the launcher's menu, thrown away as it ends */
+static void usb_drain(void) { usb_drains++; }
+static pkusb USB;
+static nfds_t outdev_fds(struct pollfd *p) { (void)p; return 0; }
+static bool usb_own(const struct input_event *e) { return e->type != EV_KEY || e->code != usb_covers; }
+static void usb_read(pk_key *keys, int *nk, bool *unreliable, int64_t us)
+{
+	(void)keys; (void)nk; (void)unreliable; (void)us;
+	usb_reads++;
+}
 /* Developer SSH over the port (tools/pkssh.c, outside the extracted code):
  * nothing to look at. The TERM flag is set by the menu over a port still
  * starting's TERM case alone (menu_waiting_checks), and cleared after it. */
@@ -294,16 +317,114 @@ static void note(const char *fmt, ...)
 	at = strlen(trail);
 	snprintf(trail + at, sizeof trail - at, "|");
 }
+/* An app's send to another handheld (send_ended, which menu_show_fb calls
+ * once the app goes on): the request whose pages are up, and the end's
+ * place among the steps, with what it was given. The loop's part has no
+ * pipe here. */
+static unsigned send_n;
+static int send_fd = -1;
+static void send_tick(int revents) { (void)revents; }
+static void send_ended(bool shown, int status)
+{
+	if (!send_n) return;
+	note("send %u ended, %s, status %d", send_n, shown ? "a page" : "no page", status);
+	send_n = 0;
+}
+/* An app's pause (app_pause, below): when its process was sent USR1 */
+static int64_t app_asked_ms = -1;
 static int mock_kill(pid_t pid, int sig)
 {
 	kills++; kill_pid = pid; kill_sig = sig;
+	if (pid == 900 && sig == SIGUSR1) app_asked_ms = mono_ms;
 	note("kill %d %s", (int)pid, sig == SIGSTOP ? "STOP" : sig == SIGCONT ? "CONT" : sig == SIGUSR1 ? "USR1" :
-	     sig == SIGUSR2 ? "USR2" : "?");
+	     sig == SIGUSR2 ? "USR2" : sig == SIGKILL ? "KILL" : "?");
 	return 0;
 }
+/* An app's motor (rumble_tick, below): the pipe is file 30. What is in it
+ * (rum_q), what comes into it as a poll returns (rum_at, by the poll's
+ * number), whether its writer has gone by then (rum_hup, a bit a poll), and
+ * at which polls the loop asked it (rum_polled, the same). The motor, the
+ * pipe's opening again and the player's level are stand-ins that count. */
+#define RUM_FD 30
+static unsigned char rum_q[256], rum_at[8][16];
+static int rum_qlen, rum_at_len[8], rum_hup, rum_polled, rum_reads;
+static int motor_runs, motor_stops, motor_pct, motor_len, rum_agains, rum_level, rum_levels;
+static bool motor_fails;
+static long motor_at, motor_stop_at;
+static void rum_put(int at, int mark, int pct, int ms)
+{
+	unsigned char *to = at < 0 ? rum_q + rum_qlen : rum_at[at] + rum_at_len[at];
+
+	to[0] = (unsigned char)mark; to[1] = (unsigned char)pct;
+	to[2] = (unsigned char)(ms & 0xff); to[3] = (unsigned char)(ms >> 8);
+	if (at < 0) rum_qlen += 4; else rum_at_len[at] += 4;
+}
+/* For an app's pause (app_pause): an app that writes without end (every
+ * read is full of bytes that are no record), and one that says "the pause
+ * is taken" so many ms after it was told */
+static bool rum_flood;
+static int rum_word_ms = -1;
+static ssize_t rum_read(void *out, size_t count)
+{
+	size_t k;
+
+	if (rum_flood) {
+		rum_reads++;
+		memset(out, 0xff, count);
+		return (ssize_t)count;
+	}
+	if (rum_word_ms >= 0 && app_asked_ms >= 0 && mono_ms - app_asked_ms >= rum_word_ms) {
+		rum_word_ms = -1;
+		rum_q[rum_qlen++] = ZYRUN_PAUSED_MARK;
+		rum_q[rum_qlen++] = 0; rum_q[rum_qlen++] = 0; rum_q[rum_qlen++] = 0;
+	}
+	k = (size_t)rum_qlen < count ? (size_t)rum_qlen : count;
+	rum_reads++;
+	if (!k) { errno = EAGAIN; return -1; }
+	memcpy(out, rum_q, k);
+	memmove(rum_q, rum_q + k, (size_t)rum_qlen - k);
+	rum_qlen -= (int)k;
+	return (ssize_t)k;
+}
+static bool motor_run(int pct, int ms)
+{
+	motor_runs++; motor_pct = pct; motor_len = ms; motor_at = (long)mono_ms;
+	return !motor_fails;
+}
+static void motor_stop(void) { motor_stops++; motor_stop_at = (long)mono_ms; }
+static int rumble_again(int was) { (void)was; rum_agains++; return RUM_FD; }
+/* The same for an app's LEDs: its pipe's bytes (led_q), at which polls the
+ * loop asked it (led_polled), and what was handed to the LED program */
+#define LED_FD 31
+static unsigned char led_q[64];
+static int led_qlen, led_polled, led_says, led_agains;
+static char led_line[16];
+static void lights_say(const char *line) { led_says++; snprintf(led_line, sizeof led_line, "%s", line); }
+static int lights_again(int was) { (void)was; led_agains++; return LED_FD; }
+static ssize_t led_read(void *out, size_t count)
+{
+	size_t k = (size_t)led_qlen < count ? (size_t)led_qlen : count;
+
+	if (!k) { errno = EAGAIN; return -1; }
+	memcpy(out, led_q, k);
+	led_qlen -= (int)k;
+	return (ssize_t)k;
+}
+static int rumble_level(void) { rum_levels++; return rum_level; }
+/* zyapp's word on the motor for the app that has the pipe, and how often it was read */
+static bool rum_motor = true;
+static int rum_motor_asks;
+static bool rumble_motor_word(void) { rum_motor_asks++; return rum_motor; }
+/* The devices past the three the rows press keys on, where a row fills the
+ * loop's set with as many as it takes: open, with nothing said. One past the
+ * last of them */
+static int quiet_to;
 static ssize_t mock_read(int fd, void *out, size_t count)
 {
 	int id = fd - 10;
+	if (fd == RUM_FD) return rum_read(out, count);
+	if (fd == LED_FD) return led_read(out, count);
+	if (id >= 3 && id < quiet_to) { errno = EAGAIN; return -1; }
 	assert(id >= 0 && id < 3);
 	reads[id]++;
 	if (id == fail_read) { errno = ENODEV; return -1; }
@@ -412,7 +533,19 @@ static void pkfb_close(pkfb *f) { (void)f; }
 static bool group_stopped(int pg) { return pg == 900; }
 static long mem_available_mb(void) { return 800; }
 static void follow_hold(bool hold) { note(hold ? "follower held" : "follower on"); }
-static pid_t menu_spawn(const char *arg) { note("launcher %s", arg ? arg : "menu"); return 777; }
+/* `no_launcher`: the launcher for the menu cannot be started (no process
+ * left to start it in), as menu_spawn then says: -1 */
+static bool no_launcher;
+static pid_t menu_spawn(pid_t pg, const char *arg)
+{
+	(void)pg;
+	if (no_launcher) {
+		note("no launcher");
+		return -1;
+	}
+	note("launcher %s", arg ? arg : "menu");
+	return 777;
+}
 static pid_t mock_waitpid(pid_t p, int *status, int o) { (void)o; *status = launcher_status; return p; }
 static void port_input_flush(int pg) { note("queues emptied %d", pg); }
 static void over_load(void) {}
@@ -490,7 +623,8 @@ static void headset_checks(void)
 #define EVIOCGRAB 0x40044590ul
 #endif
 static pkcopy PC = { .fd = -1, .ff = -1 };
-static bool pc_held;
+static bool pc_held, pc_sticks;
+static char pc_hide[640];
 static int pc_pad = -1, pad_grabs, pad_closed;
 static int pad_ioctl(int fd, unsigned long request, long on)
 {
@@ -498,9 +632,9 @@ static int pad_ioctl(int fd, unsigned long request, long on)
 	if (request == EVIOCGRAB) pad_grabs = on ? 1 : 0;
 	return 0;
 }
-static bool pad_open(pkcopy *c, int real, const char *path, const char *uinput)
+static bool pad_open(pkcopy *c, int real, const char *path, const char *uinput, bool sticks)
 {
-	(void)c; (void)real; (void)path; (void)uinput;
+	(void)c; (void)real; (void)path; (void)uinput; (void)sticks;
 	return true;
 }
 static bool pad_line(char *out, size_t n, const char *re, const char *ce, const char *rj, const char *cj)
@@ -512,7 +646,7 @@ static bool pad_line(char *out, size_t n, const char *re, const char *ce, const 
 static bool pad_hotkeys(const char *tag) { (void)tag; return false; }
 #define ioctl(fd, request, on) pad_ioctl(fd, request, on)
 /* The joypad's motor and its share are check-pkmotor's */
-#define pkcopy_open(c, real, path, uinput, ...) pad_open(c, real, path, uinput)
+#define pkcopy_open(c, real, path, uinput, ff, line, pct, sticks) pad_open(c, real, path, uinput, sticks)
 #define pkcopy_close(c) ((void)(c), pad_closed++)
 #define pkcopy_js_of(event, js, n) ((void)(event), (js)[0] = '\0')
 #define pkcopy_line pad_line
@@ -537,9 +671,11 @@ static void pad_checks(void)
 	snprintf(fifo, sizeof fifo, "%s/pad", dir);
 	snprintf(PC.node, sizeof PC.node, "/dev/input/event9");
 	ck(mkfifo(fifo, 0600) == 0 && (fd = open(fifo, O_RDWR | O_NONBLOCK)) >= 0, "launch.sh waits at it");
+	strcpy(pc_hide, " -/dev/input/event7");
 	pc_start(fifo, 5, "/dev/input/event3");
-	ck(read(fd, got, sizeof got - 1) > 0 && !strcmp(got, "/dev/input/event3=/dev/input/event9\n"),
-	   "launch.sh is told of the copy");
+	ck(read(fd, got, sizeof got - 1) > 0 && !strcmp(got, "/dev/input/event3=/dev/input/event9 -/dev/input/event7\n"),
+	   "launch.sh is told of the copy, and of a USB pad's node to hide");
+	pc_hide[0] = '\0';
 	ck(pc_held && pc_pad == 5 && pad_grabs == 1 && !pad_closed, "and the joypad is held");
 	/* It waits 3 s, closes it and starts the port on the joypad */
 	pc_held = false; pc_pad = -1; pad_grabs = 0;
@@ -559,6 +695,39 @@ static void menu_waiting_checks(void);
  * one a case names */
 static pk_boost BO;
 
+/* --app (the app's pause below has the switch itself): Auto Off counts over
+ * an app too, and an app that asks to be kept awake holds it (awake_look).
+ * The file its library moves the time of, as each look finds it: there or
+ * not, and its time; and how many looks there were. */
+static bool app_mode;
+static bool awake_there;
+static long awake_time, awake_step, awake_until = -1;
+static int awake_looks;
+static char awake_path[96];
+/* An app that wants the network (net_wanted): its file's mode, 0 for none */
+static mode_t net_mode;
+static char net_path[96];
+static int mock_lstat(const char *path, struct stat *st)
+{
+	if (strstr(path, ZYRUN_NET_WANTED)) {
+		snprintf(net_path, sizeof net_path, "%s", path);
+		if (!net_mode) { errno = ENOENT; return -1; }
+		memset(st, 0, sizeof *st);
+		st->st_mode = net_mode;
+		return 0;
+	}
+	snprintf(awake_path, sizeof awake_path, "%s", path);
+	awake_looks++;
+	if (!awake_there) { errno = ENOENT; return -1; }
+	/* Said again at each look, until awake_until, as an app that shows
+	 * frames says it */
+	if (awake_until < 0 || (long)mono_ms < awake_until) awake_time += awake_step;
+	memset(st, 0, sizeof *st);
+	st->st_mode = S_IFREG | 0644;
+	st->st_mtime = (time_t)awake_time;
+	return 0;
+}
+#define lstat mock_lstat
 #define read mock_read
 #define close mock_close
 #define ioctl mock_ioctl
@@ -567,6 +736,27 @@ static pk_boost BO;
 #define getppid mock_getppid
 #define kill mock_kill
 #include "portkeys-flow.inc"
+
+/* ---- an app's pause, before the stop ---------------------------------------
+ *
+ * The real app_pause (portkeys-app-pause.inc), which the menu's and the
+ * lock's stop call first: with --app, USR1 to the app's own process when it
+ * catches it, then the wait for it to stop itself, APP_PAUSE_MS at most. The
+ * process is a stand-in: whether it catches USR1, and how long after it is
+ * asked it stops itself (never, for one that only saves). */
+static bool app_hears;
+static int app_stops_ms = -1, app_naps;
+static bool proc_catches(int pid, int sig) { return pid == 900 && sig == SIGUSR1 && app_hears; }
+static bool stopped(int pid)
+{
+	return pid == 900 && app_stops_ms >= 0 && app_asked_ms >= 0 && mono_ms - app_asked_ms >= app_stops_ms;
+}
+static int app_usleep(useconds_t us) { app_naps++; mono_ms += us / 1000; return 0; }
+static void app_pause_checks(void);
+#define usleep app_usleep
+#include "portkeys-app-pause.inc"
+#undef usleep
+
 #define pk_levels_load(...) ((void)0)
 #define pk_boost_load(...) ((void)0)
 #define pkkbd_ctrl_r(k, nap) ((void)(k), note("CTRL-R"), true)
@@ -649,13 +839,27 @@ static pid_t menu_wait(pid_t p, int *status, int options)
 #undef waitpid
 #define waitpid mock_waitpid
 
+static int poll_most;   /* the most places a wait asked for */
 static int mock_poll(struct pollfd *f, nfds_t count, int timeout)
 {
+	if ((int)count > poll_most) poll_most = (int)count;
 	assert(calls < 8);
 	waits[calls] = timeout;
 	if (calls++ >= limit) { n = 0; return -1; }
 	wall_us = clocks[calls - 1]; mono_ms = times[calls - 1];
 	for (nfds_t i = 0; i < count; i++) f[i].revents = (ready & (1 << i)) ? POLLIN : 0;
+	/* What reaches the app's pipe by now, and the pipe where it is asked */
+	memcpy(rum_q + rum_qlen, rum_at[calls - 1], (size_t)rum_at_len[calls - 1]);
+	rum_qlen += rum_at_len[calls - 1];
+	rum_at_len[calls - 1] = 0;
+	for (nfds_t i = 0; i < count; i++)
+		if (f[i].fd == RUM_FD) {
+			rum_polled |= 1 << (calls - 1);
+			f[i].revents = (short)((rum_qlen ? POLLIN : 0) | ((rum_hup >> (calls - 1)) & 1 ? POLLHUP : 0));
+		} else if (f[i].fd == LED_FD) {
+			led_polled |= 1 << (calls - 1);
+			f[i].revents = (short)(led_qlen ? POLLIN : 0);
+		}
 	return ready != 0;
 }
 static void reset(void)
@@ -672,11 +876,24 @@ static void reset(void)
 	vpad_held = vpad_home = false; vpad_wait = -1; vpad_polls = vpad_resyncs = vpad_gone = vpad_events = 0;
 	vpad_axes = vpad_axis_code = vpad_axis_value = 0;
 	pc_wait = -1; pc_polls = pc_resyncs = pc_gone = pc_events = pc_ffs = 0;
+	usb_reads = usb_drains = usb_holds = 0; usb_covers = -1;
+	memset(&USB, 0, sizeof USB);
 	idle_c = (idle_clock){ 0 }; idle_input = idle_charging = idle_fired = false; P.on = false;
 	memset(has_menu, 0, sizeof has_menu); memset(has_vol, 0, sizeof has_vol);
 	memset(dropped, 0, sizeof dropped); memset(resync, 0, sizeof resync);
 	lost_menu = lost_vol = false; ev_clock = CLOCK_MONOTONIC;
 	powfd = -1; kills = kill_sig = 0; kill_pid = 0; parent_pid = 4242;
+	app_mode = app_hears = false; app_stops_ms = -1; app_asked_ms = -1; app_naps = 0; no_launcher = false;
+	awake_there = false; awake_time = 5000; awake_step = 0; awake_until = -1; awake_looks = 0; awake_next = 0;
+	awake_seen = 0; awake_pg = 0; awake_path[0] = '\0';
+	rumble_fd = -1; rumble_pct = -1; rumble_said = rumble_old = false; pk_rumble_init(&RUM, 1000);
+	/* An app that was allowed the motor, unless a row says otherwise (portkeys reads zyapp's word for it) */
+	motor_known = motor_ok = false; rum_motor = true; rum_motor_asks = 0; rum_flood = false; rum_word_ms = -1;
+	lights_fd = -1; lights_next = 0; lights_said = false; pk_lights_init(&LED);
+	led_qlen = led_polled = led_says = led_agains = 0; led_line[0] = 0;
+	rum_qlen = rum_hup = rum_polled = rum_reads = 0; memset(rum_at_len, 0, sizeof rum_at_len);
+	motor_runs = motor_stops = motor_pct = motor_len = rum_agains = rum_levels = 0; rum_level = 100;
+	motor_fails = false; motor_at = motor_stop_at = -1;
 	batt_next = 0; batt_run = (batt_empty){ 0 }; batt_said = BATT_FINE;
 	batt_len = batt_i = 0; batt_charging = false; memset(batt_mv_seq, 0, sizeof batt_mv_seq);
 	batt_chg_bits = 0; batt_save_said = false;
@@ -743,6 +960,7 @@ static void menu_fb_checks(void)
 	r = fb_run(true, NULL, PORT_MENU_QUIT << 8);
 	ck(r == 1 && strstr(trail, "launcher menu|") && strstr(trail, "kill -900 CONT|kill 4242 USR2|"),
 	   "the in-game menu the same way: Quit, then one USR2 to launch.sh");
+	ck(!strstr(trail, "send "), "with no send of an app's at work, no end of one is said");
 	/* A loaded state the port could not go on from: said once, over the
 	 * game before it, which has gone on */
 	load_lost = "held";
@@ -751,6 +969,439 @@ static void menu_fb_checks(void)
 	ck(r == 1 && strstr(trail, "kill -900 CONT|sent on|why held|"), "a load that was lost: the game goes on, and why is said");
 	r = fb_run(true, NULL, PORT_MENU_QUIT << 8);
 	ck(r == 1 && !strstr(trail, "sent on"), "Quit: a port saved as it ends is not sent on");
+	/* The pages of an app's send (PORT_MENU_SEND_ARG): the same stop and
+	 * go, and the end said to the keeper once the app goes on, with the
+	 * launcher's status, BEFORE anything is asked of launch.sh: however
+	 * the player left the pages, the request has its end */
+	{
+		static const char pages[] = "kill -900 STOP|frame kept|still " PORT_MENU_STILL "|follower held|launcher " PORT_MENU_SEND_ARG "|"
+		                            "follower on|frame back|queues emptied 900|kill -900 CONT|";
+
+		send_n = 7;
+		r = fb_run(true, PORT_MENU_SEND_ARG, PORT_MENU_SEND_PART << 8);
+		snprintf(want, sizeof want, "%ssend 7 ended, a page, status %d|sent on|", pages, PORT_MENU_SEND_PART << 8);
+		ck(r == 1 && !strcmp(trail, want) && !send_n,
+		   "an app's send: the app stopped, the launcher's pages, the app goes on, then the end to the keeper; nothing ended");
+		if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
+		send_n = 8;
+		r = fb_run(true, PORT_MENU_SEND_ARG, PORT_MENU_QUIT << 8);
+		snprintf(want, sizeof want, "%ssend 8 ended, a page, status %d|kill 4242 USR2|", pages, PORT_MENU_QUIT << 8);
+		ck(r == 1 && !strcmp(trail, want) && !send_n,
+		   "the player quits the app from a page: the end to the keeper first, then one USR2 to launch.sh");
+		if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
+		send_n = 9;
+		r = fb_run(true, PORT_MENU_SEND_ARG, PORT_MENU_POWER << 8);
+		snprintf(want, sizeof want, "%ssend 9 ended, a page, status %d|kill 4242 USR1|", pages, PORT_MENU_POWER << 8);
+		ck(r == 1 && !strcmp(trail, want) && !send_n,
+		   "POWER on a page: the end to the keeper first, then one USR1 to launch.sh");
+		if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
+		send_n = 10;
+		r = fb_run(true, PORT_MENU_SEND_ARG, SIGKILL);
+		snprintf(want, sizeof want, "%ssend 10 ended, a page, status %d|sent on|", pages, SIGKILL);
+		ck(r == 1 && !strcmp(trail, want) && !send_n, "the launcher killed on a page: the app goes on, the end is said, nothing ended");
+		send_n = 11;
+		r = fb_run(false, PORT_MENU_SEND_ARG, PORT_MENU_SEND_SENT << 8);
+		ck(r == 0 && !trail[0] && send_n == 11,
+		   "a send over an app that draws nothing yet: nothing stopped, no launcher; its caller says the end (refused)");
+		send_n = 0;
+	}
+}
+
+/* An app under the menu and the lock (--app): one stop and go on a
+ * framebuffer panel and one over an app still starting, the app catching
+ * USR1 or not and stopping itself `stops_ms` after it (-1 never). How long
+ * the pause took into *took. */
+static bool next_no_launcher;   /* the next app_run's launcher cannot be started */
+/* The app's pipe for the next app_run: there or not, what is in it before
+ * the pause, the word so many ms after the app was told, a flood */
+static bool next_pipe, next_word_before, next_flood;
+static int next_word_ms = -1, pause_reads;
+static int app_run(bool mode, bool hears, int stops_ms, const char *extra, int status, long *took)
+{
+	int64_t t0;
+	int r;
+
+	reset(); has_menu[0] = has_vol[1] = true;
+	if (next_pipe) rumble_fd = RUM_FD;
+	if (next_word_before) rum_put(-1, ZYRUN_PAUSED_MARK, 0, 0);
+	rum_word_ms = next_word_ms;
+	rum_flood = next_flood;
+	next_pipe = next_word_before = next_flood = false;
+	next_word_ms = -1;
+	holder = 700;
+	launcher_status = status;
+	app_mode = mode; app_hears = hears; app_stops_ms = stops_ms;
+	no_launcher = next_no_launcher;
+	next_no_launcher = false;
+	t0 = mono_ms;
+	r = menu_show_fb(extra);
+	*took = app_asked_ms < 0 ? 0 : (long)(mono_ms - t0);
+	pause_reads = rum_reads;
+	return r;
+}
+static void app_pause_checks(void)
+{
+	const char *port = "kill -900 STOP|frame kept|still " PORT_MENU_STILL "|follower held|launcher menu|"
+	                   "follower on|frame back|queues emptied 900|kill -900 CONT|sent on|";
+	const int ended = (int)(strlen(port) - strlen("sent on|"));   /* what an end is not sent on after */
+	char want[512];
+	long took;
+	int r;
+
+	/* A port, and an app that does not listen: exactly a port's stop */
+	r = app_run(false, true, 10, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, port) && app_naps == 0,
+	   "a port (no --app) is never sent USR1, even one that catches it: its stop as before");
+	if (strcmp(trail, port)) fprintf(stderr, "  trail: %s\n", trail);
+	r = app_run(true, false, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, port) && app_naps == 0,
+	   "an app that catches no USR1 (its default would end it): none sent, stopped at once");
+	if (strcmp(trail, port)) fprintf(stderr, "  trail: %s\n", trail);
+	/* One that listens: USR1 to its own process, never its group, first */
+	snprintf(want, sizeof want, "kill 900 USR1|%s", port);
+	r = app_run(true, true, 10, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= 10 && took < 20,
+	   "an app that listens: USR1 to its process before the stop, and the stop as soon as its process is stopped");
+	if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
+	r = app_run(true, true, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= APP_PAUSE_MS && took < APP_PAUSE_MS + 10,
+	   "one that is not stopped before (an app in its box cannot stop itself): stopped after 100 ms, no later");
+	if (took < APP_PAUSE_MS || took >= APP_PAUSE_MS + 10) fprintf(stderr, "  took %ld ms\n", took);
+	r = app_run(true, true, 500, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= APP_PAUSE_MS && took < APP_PAUSE_MS + 10,
+	   "one that would take half a second: the same 100 ms");
+	/* The app's pipe to portkeys (tools/pkline.h): the app says that the
+	 * pause is taken, and is stopped at once and not after the whole time */
+	next_pipe = true; next_word_ms = 6;
+	r = app_run(true, true, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= 6 && took < 6 + 6,
+	   "an app that says \"the pause is taken\" 6 ms after it was told: stopped then, not after 100 ms");
+	if (took < 6 || took >= 12) fprintf(stderr, "  took %ld ms\n", took);
+	next_pipe = true; next_word_before = true;
+	r = app_run(true, true, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= APP_PAUSE_MS && took < APP_PAUSE_MS + 10,
+	   "the word written BEFORE the pause is emptied out first and is not this pause's: the whole 100 ms");
+	if (took < APP_PAUSE_MS || took >= APP_PAUSE_MS + 10) fprintf(stderr, "  took %ld ms\n", took);
+	next_pipe = true;
+	r = app_run(true, true, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= APP_PAUSE_MS && took < APP_PAUSE_MS + 10,
+	   "an app with the pipe that says nothing (an older library, a busy app): 100 ms, as before there was the word");
+	next_pipe = true; next_flood = true;
+	r = app_run(true, true, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= APP_PAUSE_MS && took < APP_PAUSE_MS + 10 &&
+	   pause_reads <= PK_LINE_DRAIN_READS + APP_PAUSE_MS / 2 + 2,
+	   "an app that writes without end, never a record: the emptying before the pause is bounded, and MENU opens "
+	   "after 100 ms, no later");
+	if (took < APP_PAUSE_MS || took >= APP_PAUSE_MS + 10) fprintf(stderr, "  took %ld ms, %d reads\n", took, pause_reads);
+	next_pipe = true; next_word_ms = 6;
+	r = app_run(true, true, 3, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want) && took >= 3 && took < 6,
+	   "one that is stopped by somebody else before it says the word: the stop as soon as it is stopped");
+	/* MENU's lock pauses it the same way, and Quit is still launch.sh's */
+	snprintf(want, sizeof want, "kill 900 USR1|kill -900 STOP|frame kept|still " PORT_MENU_STILL
+	         "|follower held|launcher --lock|follower on|frame back|queues emptied 900|kill -900 CONT|sent on|");
+	r = app_run(true, true, 0, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && !strcmp(trail, want), "MENU's lock over an app: the pause first, the same way");
+	if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
+	snprintf(want, sizeof want, "kill 900 USR1|%.*skill 4242 USR2|", ended, port);
+	r = app_run(true, true, 0, NULL, PORT_MENU_QUIT << 8, &took);
+	ck(r == 1 && !strcmp(trail, want),
+	   "Quit over an app: the pause, the menu, the app going on, then one USR2 to launch.sh, which ends it");
+	if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
+	/* The launcher for the menu cannot be started (an app that left the
+	 * system no process to start it in): MENU is still the way out of an
+	 * app, so the app's group is killed, which needs no new process; a port
+	 * goes on as it did */
+	next_no_launcher = true;
+	r = app_run(true, false, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && strstr(trail, "kill -900 STOP|") && strstr(trail, "|no launcher|kill -900 KILL|") &&
+	   !strstr(trail, "launcher menu"),
+	   "MENU over an app, and no launcher can be started for the menu: the app's whole group is killed");
+	if (!strstr(trail, "|no launcher|kill -900 KILL|")) fprintf(stderr, "  trail: %s\n", trail);
+	next_no_launcher = true;
+	r = app_run(false, false, -1, NULL, PORT_MENU_CONTINUE << 8, &took);
+	ck(r == 1 && strstr(trail, "|no launcher|") && !strstr(trail, "KILL") && strstr(trail, "kill -900 CONT|"),
+	   "over a port the same failure ends nothing: the port goes on");
+	reset(); has_menu[0] = has_vol[1] = true; launcher_status = PORT_MENU_CONTINUE << 8;
+	app_mode = true; no_launcher = true; menu_waits = menu_reaped = 0;
+	r = menu_waiting(false);
+	ck(r == 1 && strstr(trail, "|no launcher|kill -900 KILL|"),
+	   "and over an app still starting: killed the same way");
+	if (!strstr(trail, "|no launcher|kill -900 KILL|")) fprintf(stderr, "  trail: %s\n", trail);
+	/* Over an app still starting (menu_waiting): zyapp and zyrun catch
+	 * nothing, so nothing is sent; one that already listens is told */
+	reset(); has_menu[0] = has_vol[1] = true; launcher_status = PORT_MENU_CONTINUE << 8;
+	app_mode = true; app_hears = false; menu_waits = menu_reaped = 0;
+	r = menu_waiting(false);
+	ck(r == 1 && !strncmp(trail, "kill -900 STOP|", 15), "MENU over an app still starting: no USR1, stopped at once");
+	reset(); has_menu[0] = has_vol[1] = true; launcher_status = PORT_MENU_CONTINUE << 8;
+	app_mode = true; app_hears = true; app_stops_ms = 4; menu_waits = menu_reaped = 0;
+	r = menu_waiting(false);
+	ck(r == 1 && !strncmp(trail, "kill 900 USR1|kill -900 STOP|", 29),
+	   "and over one that listens before it draws: the pause first there too");
+	if (strncmp(trail, "kill 900 USR1|kill -900 STOP|", 29)) fprintf(stderr, "  trail: %s\n", trail);
+}
+
+/* ---- an app's motor -----------------------------------------------------------
+ *
+ * The rules (tools/pkrumble.c, the real ones) on a clock moved by hand, and
+ * then the loop's own part with them (rumble_tick and its place in the
+ * loop, app_pause's stop): the pipe asked only when it is due a read, a
+ * wish made a run at the player's level, the motor off at the run's end,
+ * when the app is stopped, when its end of the pipe closes and as portkeys
+ * ends. */
+static pk_rumble_act rum_wish(pk_rumble *r, long now, int pct, int ms, int level)
+{
+	unsigned char b[4] = { ZYRUN_RUMBLE_MARK, (unsigned char)pct, (unsigned char)(ms & 0xff), (unsigned char)(ms >> 8) };
+
+	pk_rumble_read(r, b, sizeof b, now);
+	return pk_rumble_step(r, now, level);
+}
+static void rumble_checks(void)
+{
+	pk_rumble r;
+	pk_rumble_act a;
+	unsigned char b[16];
+	long t, off_at = -1;
+	int i, ran;
+
+	/* The rules */
+	pk_rumble_init(&r, 1000);
+	ck(pk_rumble_reads(&r, 1000) && pk_rumble_wait(&r, 1000) == -1 && !pk_rumble_wishes(&r) &&
+	   pk_rumble_step(&r, 1000, 100).what == PK_RUMBLE_KEEP,
+	   "the motor's rules: nothing asked, nothing done, and the loop is not woken for it");
+	a = rum_wish(&r, 1000, 100, 250, 100);
+	ck(a.what == PK_RUMBLE_RUN && a.pct == 100 && a.ms == 250 && r.on && r.on_until == 1250 && r.took == 1,
+	   "a wish of 250 ms at 100 with Rumble at Full: a run of that");
+	ck(!pk_rumble_reads(&r, 1049) && pk_rumble_reads(&r, 1050) && pk_rumble_wait(&r, 1000) == 50 &&
+	   pk_rumble_wait(&r, 1100) == 150 && PK_RUMBLE_READ_MS == 50,
+	   "the pipe is not read again for 50 ms: 20 reads a second at the most; the loop sleeps to that, then to the run's end");
+	ck(pk_rumble_step(&r, 1249, 100).what == PK_RUMBLE_KEEP && pk_rumble_step(&r, 1250, 100).what == PK_RUMBLE_STOP &&
+	   !r.on && pk_rumble_step(&r, 1260, 100).what == PK_RUMBLE_KEEP && pk_rumble_wait(&r, 1260) == -1,
+	   "a run stops at the end of its length, once");
+	a = rum_wish(&r, 2000, 100, 300, 35);
+	ck(a.what == PK_RUMBLE_RUN && a.pct == 35, "the player's level is over the wish: 100 at Low is 35");
+	a = rum_wish(&r, 2100, 1, 300, 35);
+	ck(a.what == PK_RUMBLE_RUN && a.pct == 1 && r.on_until == 2400,
+	   "a level above Off never makes a wish above nothing into nothing, and a new wish takes the running one's place");
+	a = rum_wish(&r, 2200, 0, 0, 35);
+	ck(a.what == PK_RUMBLE_STOP && !r.on, "a wish of 0 stops what runs");
+	ck(rum_wish(&r, 2300, 50, 0, 100).what == PK_RUMBLE_KEEP && rum_wish(&r, 2400, 0, 500, 100).what == PK_RUMBLE_KEEP &&
+	   !r.on, "and with nothing running it does nothing: no strength, or no length");
+	a = rum_wish(&r, 3000, 80, 400, 100);
+	ck(a.what == PK_RUMBLE_RUN && rum_wish(&r, 3100, 80, 400, 0).what == PK_RUMBLE_STOP && !r.on &&
+	   rum_wish(&r, 3200, 80, 400, 0).what == PK_RUMBLE_KEEP,
+	   "Rumble at Off: a wish runs nothing, and stops what was running");
+	/* What is not a wish */
+	pk_rumble_init(&r, 1000);
+	memcpy(b, (unsigned char[]){ 0x5b, 50, 100, 0, 0x5a, 101, 100, 0, 0x5a, 50, 0x89, 0x13, 0x5a, 50, 0x88, 0x13 }, 16);
+	pk_rumble_read(&r, b, 12, 1000);
+	ck(!pk_rumble_wishes(&r) && r.dropped == 3 && r.took == 0,
+	   "another mark, a strength over 100 and a length over 5 s are each dropped");
+	pk_rumble_read(&r, b + 12, 4, 1000);
+	a = pk_rumble_step(&r, 1000, 100);
+	ck(a.what == PK_RUMBLE_RUN && a.ms == 5000 && ZYRUN_RUMBLE_MS_MOST == 5000, "5 s is the longest wish");
+	pk_rumble_init(&r, 1000);
+	memcpy(b, (unsigned char[]){ 0x5a, 50, 100, 0, 0x5a, 60, 100 }, 7);
+	pk_rumble_read(&r, b, 7, 1000);
+	ck(!pk_rumble_wishes(&r) && r.dropped == 2 && !pk_rumble_reads(&r, 1010),
+	   "a read that is not a whole number of records is dropped whole, and counts as a read");
+	memcpy(b, (unsigned char[]){ 0x5a, 10, 100, 0, 0x00, 0, 0, 0, 0x5a, 30, 200, 0 }, 12);
+	pk_rumble_read(&r, b, 12, 1100);
+	a = pk_rumble_step(&r, 1100, 100);
+	ck(a.what == PK_RUMBLE_RUN && a.pct == 30 && a.ms == 200 && r.took == 2,
+	   "of the records of one read the last good one is the wish, a bad one among them passed over");
+	pk_rumble_read(&r, NULL, 0, 1200);
+	pk_rumble_read(&r, b, 0, 1200);
+	ck(!pk_rumble_wishes(&r), "no bytes is no read");
+	/* The budget: an app that asks 5 s again and again, every 50 ms */
+	pk_rumble_init(&r, 0);
+	ran = 0;
+	for (t = 0; t < 60000; t += 50) {
+		a = pk_rumble_step(&r, t, 100);
+		if (pk_rumble_reads(&r, t)) a = rum_wish(&r, t, 100, 5000, 100);
+		if (!r.on && off_at < 0) off_at = t;
+		if (r.on) ran += 50;
+	}
+	ck(off_at == 10000, "the motor runs 10 s in a row at the most");
+	ck(PK_RUMBLE_FULL_MS == 10000 && ran >= 10000 + 24000 && ran <= 10000 + 26000,
+	   "and after that half of the time at the most: an app that asks without end has it 35 s of a minute");
+	if (ran < 34000 || ran > 36000) fprintf(stderr, "  the motor ran %d ms of 60000\n", ran);
+	pk_rumble_init(&r, 0);
+	rum_wish(&r, 0, 100, 5000, 100);
+	pk_rumble_step(&r, 5000, 100);
+	a = rum_wish(&r, 5000, 100, 5000, 100);
+	i = a.ms;
+	pk_rumble_step(&r, 10000, 100);
+	a = rum_wish(&r, 10010, 100, 5000, 100);
+	ck(i == 5000 && a.what == PK_RUMBLE_KEEP && r.dropped == 1 && PK_RUMBLE_LEAST_MS == 20,
+	   "with under 20 ms left a wish is dropped");
+	a = rum_wish(&r, 13000, 100, 5000, 100);
+	ck(a.what == PK_RUMBLE_RUN && a.ms == 3000, "a wish is cut to what the rest has given back: 3 s after 3 s of rest");
+	pk_rumble_init(&r, 0);
+	rum_wish(&r, 0, 100, 1000, 100);
+	pk_rumble_read(&r, (unsigned char[]){ 0x5a, 100, 0xe8, 0x03 }, 4, 500);
+	ck(pk_rumble_halt(&r, 500) && !r.on && !pk_rumble_wishes(&r) && !pk_rumble_halt(&r, 600) &&
+	   pk_rumble_step(&r, 700, 100).what == PK_RUMBLE_KEEP && r.budget == PK_RUMBLE_FULL_MS - 500 + 200,
+	   "a halt: the motor is to stop, a wish read before it is forgotten, and only what ran is spent");
+
+	/* The loop: an app's sign for the LEDs in its pipe at the first poll,
+	 * a second one right behind it */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 3; app_mode = true; lights_fd = LED_FD;
+	times[0] = 1000; times[1] = 1010; times[2] = 1150;
+	{
+		static const unsigned char two[] = { ZYRUN_LIGHTS_MARK, ZYRUN_LIGHT_DONE, 0, 0, ZYRUN_LIGHTS_MARK, ZYRUN_LIGHT_CHEER, 0, 0 };
+
+		memcpy(led_q, two, sizeof two); led_qlen = (int)sizeof two;
+	}
+	run_loop();
+	ck(led_says == 1 && strcmp(led_line, "cheer") == 0 && LED.took == 1 && LED.dropped == 1,
+	   "an app's signs in the LEDs' pipe: one line handed to the LED program for what was read at once, the last sign");
+	ck((led_polled & 7) == 1 && waits[1] == LIGHTS_READ_MS && waits[2] == LIGHTS_READ_MS - 10,
+	   "the pipe is asked at the first poll and not again inside 100 ms; the loop sleeps to its next look");
+	if (led_says != 1 || (led_polled & 7) != 1 || waits[1] != LIGHTS_READ_MS)
+		fprintf(stderr, "  (says=%d line=%s polled=%d waits[1]=%d took=%lu dropped=%lu)\n", led_says, led_line, led_polled,
+		        waits[1], LED.took, LED.dropped);
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 2; app_mode = true;
+	times[0] = 1000; times[1] = 1010;
+	run_loop();
+	ck(led_says == 0 && led_polled == 0, "an app with no pipe for the LEDs: the loop asks none");
+
+	/* The loop: a wish in the pipe as the first poll returns, Rumble at Medium */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 3; app_mode = true; rumble_fd = RUM_FD; rum_level = 65;
+	times[0] = 1000; times[1] = 1010; times[2] = 1300;
+	rum_put(0, ZYRUN_RUMBLE_MARK, 100, 250);
+	run_loop();
+	ck(motor_runs == 1 && motor_pct == 65 && motor_len == 250 && motor_at == 1000 && rum_levels == 1 && rum_motor_asks == 1,
+	   "an app's wish in the pipe, from an app that zyapp named as allowed the motor: the motor run for its length, "
+	   "at the wish times the player's level");
+	ck((rum_polled & 7) == 1 && rum_reads == 2 && waits[1] == 50 && waits[2] == 40,
+	   "the pipe is asked at the first poll and not again inside 50 ms; the loop sleeps to its next read");
+	ck(motor_stops == 1 && motor_stop_at == 1300, "the motor is told to stop at the first pass after the run's end");
+	if (motor_runs != 1 || (rum_polled & 7) != 1 || waits[1] != 50)
+		fprintf(stderr, "  runs %d pct %d ms %d polled %x reads %d waits %d %d stops %d\n", motor_runs, motor_pct,
+		        motor_len, rum_polled, rum_reads, waits[1], waits[2], motor_stops);
+	/* An app that was NOT allowed the motor has the pipe too, and writes a
+	 * true wish into it: zyapp's word is no, and the motor stays still */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 3; app_mode = true; rumble_fd = RUM_FD; rum_level = 65;
+	rum_motor = false;
+	times[0] = 1000; times[1] = 1010; times[2] = 1300;
+	rum_put(0, ZYRUN_RUMBLE_MARK, 100, 250);
+	run_loop();
+	ck(motor_runs == 0 && motor_stops == 0 && rum_levels == 0 && rum_reads >= 1,
+	   "an app that was not allowed the motor writes a true wish: read and dropped, the motor is told nothing");
+	ck((rum_polled & 7) == 1 && waits[1] == 50 && rum_motor_asks == 1,
+	   "and its pipe is asked no more often for it: not again inside 50 ms, and zyapp's word is read once");
+	if (motor_runs || (rum_polled & 7) != 1 || waits[1] != 50)
+		fprintf(stderr, "  runs %d polled %x reads %d waits %d %d\n", motor_runs, rum_polled, rum_reads, waits[1], waits[2]);
+	/* Many wishes in one read: one run, the last one's; the level asked once */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 2; app_mode = true; rumble_fd = RUM_FD;
+	times[0] = 1000; times[1] = 1020;
+	for (i = 0; i < 3; i++) rum_put(0, ZYRUN_RUMBLE_MARK, 10 + 10 * i, 100 + 100 * i);
+	rum_put(1, ZYRUN_RUMBLE_MARK, 100, 5000);
+	run_loop();
+	ck(motor_runs == 1 && motor_pct == 30 && motor_len == 300 && RUM.took == 3 && rum_levels == 1 && rum_qlen == 4,
+	   "three wishes in one read are one run, the last one's; one that comes 20 ms later waits in the pipe");
+	/* The app stopped for the menu: off, and the level read again after it */
+	reset(); app_mode = true; rumble_fd = RUM_FD; rum_level = 100; mono_ms = 1000;
+	pk_rumble_init(&RUM, 1000);
+	rum_put(-1, ZYRUN_RUMBLE_MARK, 100, 2000);
+	rumble_tick(POLLIN);
+	mono_ms = 1200;
+	app_pause(900);
+	ck(motor_runs == 1 && motor_stops == 1 && motor_stop_at == 1200 && !RUM.on,
+	   "the app stopped for the in-game menu or the lock: its motor is off first, 1.8 s before its run's end");
+	/* The menu closed, the pipe asked and empty; then a wish */
+	rum_level = 0; mono_ms = 5000;
+	rumble_tick(0);
+	rum_put(-1, ZYRUN_RUMBLE_MARK, 100, 2000);
+	rumble_tick(POLLIN);
+	ck(motor_runs == 1 && rum_levels == 2 && motor_stops == 1,
+	   "and the level is read again after it: Rumble turned Off in the menu, and the next wish runs nothing");
+	mono_ms = 6000;
+	app_pause(900);
+	ck(motor_stops == 1, "a stop of an app whose motor is off tells the motor nothing");
+	/* A wish written before the stop and not read by then is old when the
+	 * app goes on: thrown away, and the next one counts */
+	rum_level = 100; mono_ms = 9000;
+	rum_put(-1, ZYRUN_RUMBLE_MARK, 100, 3000);
+	rumble_tick(-1);
+	ck(motor_runs == 1 && rum_qlen == 4, "a pass that did not ask the pipe reads nothing of it");
+	rumble_tick(POLLIN);
+	ck(motor_runs == 1 && rum_qlen == 0 && !RUM.on && RUM.took == 2,
+	   "a wish from before the stop, read only after the menu, runs nothing");
+	mono_ms = 9100;
+	rum_put(-1, ZYRUN_RUMBLE_MARK, 100, 300);
+	rumble_tick(POLLIN);
+	ck(motor_runs == 2 && motor_len == 300, "and the first wish after it runs");
+	reset(); rumble_fd = RUM_FD; mono_ms = 1000;
+	pk_rumble_init(&RUM, 1000);
+	rum_put(-1, ZYRUN_RUMBLE_MARK, 100, 2000);
+	rumble_tick(POLLIN);
+	app_pause(900);
+	ck(motor_runs == 1 && motor_stops == 0, "a port (no --app) is never an app: its pause stops no motor");
+	/* The app's end of the pipe closed: off, its last wish forgotten, the
+	 * pipe opened anew */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 3; app_mode = true; rumble_fd = RUM_FD;
+	times[0] = 1000; times[1] = 1100; times[2] = 1200;
+	rum_put(0, ZYRUN_RUMBLE_MARK, 100, 3000);
+	rum_put(2, ZYRUN_RUMBLE_MARK, 100, 3000);
+	rum_hup = 1 << 2;
+	run_loop();
+	ck(motor_runs == 1 && motor_stops == 1 && motor_stop_at == 1200 && rum_agains == 1 && !RUM.on && rum_qlen == 0,
+	   "the app's end of the pipe closed (it ended, however): the motor off at once, the wish it left not run, "
+	   "the pipe opened anew");
+	/* An app that opens and closes its end without end: every poll that
+	 * asks the pipe finds it closed. Opened anew once, and not asked again
+	 * inside a second, so the loop does not turn for it */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 6; app_mode = true; rumble_fd = RUM_FD;
+	times[0] = 1000; times[1] = 1001; times[2] = 1050; times[3] = 1300; times[4] = 1700; times[5] = 1999;
+	rum_hup = 0x7f;
+	run_loop();
+	ck(rum_agains == 1 && (rum_polled & 0x3e) == 0 && rum_motor_asks == 0,
+	   "an app that closes its end again and again: the pipe is opened anew once in a second, not asked at the "
+	   "passes between, and nothing is read of the motor's word for it");
+	if (rum_agains != 1 || (rum_polled & 0x3e)) fprintf(stderr, "  opened anew %d times, polled %x\n", rum_agains, rum_polled);
+	/* portkeys ending with the motor on */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 1; app_mode = true; rumble_fd = RUM_FD;
+	rum_put(0, ZYRUN_RUMBLE_MARK, 100, 3000);
+	run_loop();
+	ck(motor_runs == 1 && motor_stops == 1 && overlay_ends == 1, "portkeys ending: the motor is off before it goes");
+	/* No motor: nothing is held to be running, and nothing stopped */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 3; app_mode = true; rumble_fd = RUM_FD; motor_fails = true;
+	times[0] = 1000; times[1] = 1100; times[2] = 4000;
+	rum_put(0, ZYRUN_RUMBLE_MARK, 100, 1000);
+	run_loop();
+	ck(motor_runs == 1 && motor_stops == 0 && !RUM.on && waits[2] != 900,
+	   "a handheld whose motor cannot be run: the wish is asked of it once, and nothing is held to be running");
+	/* No pipe: an app without the permission, a port */
+	reset(); n = 1; has_vol[0] = true; ready = 0; limit = 3; app_mode = true;
+	rum_put(0, ZYRUN_RUMBLE_MARK, 100, 1000);
+	run_loop();
+	ck(rum_polled == 0 && rum_reads == 0 && motor_runs == 0 && motor_stops == 0 && rum_levels == 0,
+	   "with no pipe (no --rumble) nothing is asked, read or run");
+}
+
+/* The loop's wait set with everything in it at once: as many devices as it
+ * takes, and each other thing it waits for. A wait that is added to the loop
+ * is turned on HERE too and gets its name in the list the set is counted
+ * from (PK_WAITS, tools/portkeys.c): the row fails for a wait without a name,
+ * which would be written past the set's end, and for a name without a wait. */
+static void wait_set_checks(void)
+{
+	int room = (int)(sizeof fds / sizeof fds[0]);
+
+	reset(); n = PK_DEVICES; ready = 0; limit = 1; app_mode = true;
+	for (int i = 0; i < PK_DEVICES; i++) fds[i] = (struct pollfd){ 10 + i, POLLIN, 0 };
+	quiet_to = PK_DEVICES;
+	G.pidfd = 40; powfd = 41; vbl_fd = 42; pc_fd = 44; rumble_fd = RUM_FD; send_fd = 43; lights_fd = LED_FD;
+	poll_most = 0;
+	run_loop();
+	G.pidfd = -1; send_fd = pc_fd = -1; quiet_to = 0;
+	ck(poll_most == PK_DEVICES + PK_WAITS,
+	   "every wait at once: the devices and each other wait the loop has, as many as the list of names says");
+	ck(poll_most <= room, "and the set has room for them all");
+	reset();
 }
 
 /* One menu over a port still starting: the lock or MENU, the launcher
@@ -1233,8 +1884,8 @@ int main(void)
 		put(pad, 1000050, EV_KEY, PK_BTN_MENU, 0);
 		put(2, 1000060, EV_KEY, KEY_POWER, 1);
 		run_loop();
-		ck(menu_shows == 1 && steps == 0 && kills == 0 && queries == 2 && qpos[2] == qlen[2],
-		   "MENU alone: the in-game menu once, then the power key drained and the keys resynced");
+		ck(menu_shows == 1 && steps == 0 && kills == 0 && queries == 2 && qpos[2] == qlen[2] && usb_drains == 1,
+		   "MENU alone: the in-game menu once, then the power key and the USB pads drained and the keys resynced");
 
 		reset(); has_menu[pad] = has_vol[vol] = true; ready = 1 << pad;
 		put(pad, 1000000, EV_KEY, PK_BTN_MENU, 1);
@@ -1273,8 +1924,8 @@ int main(void)
 		run_loop();
 		ck(lock_shows == 1 && shots_taken == 0 && menu_shows == 0 && steps == 0,
 		   "MENU+L2: the launcher's lock over the port once, and no menu");
-		ck(kills == 0 && queries == 2 && qpos[2] == qlen[2],
-		   "after the lock: the power key drained unread, the keys resynced");
+		ck(kills == 0 && queries == 2 && qpos[2] == qlen[2] && usb_drains == 1,
+		   "after the lock: the power key and the USB pads drained unread, the keys resynced");
 
 		reset(); has_menu[pad] = has_vol[vol] = true; ready = 1 << pad; lock_answer = 0;
 		put(pad, 1000000, EV_KEY, PK_BTN_MENU, 1);
@@ -1348,7 +1999,58 @@ int main(void)
 		if (c == 0) ck(waits[0] > 0 && waits[0] <= (int)IDLE_GAP_MS - 100,
 		               "Auto Off: the loop looks well inside its gap while it counts");
 		if (c == 3) ck(waits[0] == 5000, "Auto Off at Never: the loop is not woken for it");
+		ck(awake_looks == 0, "over a port nothing is asked of an app's wish to stay awake");
 	}
+	/* Auto Off over an app, and the app that asks to be kept awake (the
+	 * SDK's zy_keep_awake): its file's time moving at each look is somebody
+	 * there, so the app is not ended; a file that is not there, one whose
+	 * time stands still, and one that stops moving hold nothing, and the
+	 * time then starts whole from the app's last word */
+	for (int c = 0; c < 6; c++) {
+		reset(); n = 1; has_vol[0] = true; limit = 6; ready = 0;
+		app_mode = true;
+		idle_c.seconds = 2;
+		for (int i = 0; i < 6; i++) times[i] = 1000 + 800 * i;
+		awake_there = c != 0;
+		awake_step = c == 1 || c == 3 || c == 5 ? 1 : 0;
+		/* Its last word at the look at 2600: its time is whole from then,
+		 * so it is ended at the look at 5000 (c 3) and not by the one at
+		 * 4200 (c 5), where 2 s from the first look were long over */
+		if (c == 3 || c == 5) awake_until = 3000;
+		if (c == 5) limit = 5;
+		if (c == 4) { awake_step = 1; idle_c.seconds = 0; }
+		run_loop();
+		ck(c == 0 ? kills == 1 && kill_sig == SIGUSR1 && kill_pid == 4242 :
+		   c == 1 ? kills == 0 :
+		   c == 2 ? kills == 1 && kill_sig == SIGUSR1 :
+		   c == 3 ? kills == 1 && kill_sig == SIGUSR1 :
+		   c == 4 ? kills == 0 && awake_looks == 0 :
+		            kills == 0,
+		   c == 0 ? "Auto Off over an app that asks nothing: no key for its time is one USR1 to launch.sh" :
+		   c == 1 ? "an app that asks to be kept awake and goes on saying it is not ended" :
+		   c == 2 ? "a file whose time stands still holds nothing: said once is not said again" :
+		   c == 3 ? "an app that stops saying it is ended" :
+		   c == 4 ? "Auto Off at Never: the app's file is not looked at" :
+		            "and not before its time is over, whole, from its last word");
+		if (c == 1) {
+			ck(!strcmp(awake_path, "/proc/900/root" ZYRUN_AWAKE) && !strcmp(ZYRUN_AWAKE, "/tmp/.zy-awake"),
+			   "its file is asked of the app's own root, where the box's /tmp is");
+			ck(awake_looks >= 2 && awake_looks <= 6, "looked at twice a second at the most");
+		}
+	}
+	/* The network an app wants (the SDK's zy_net_wanted): its file in the
+	 * box's own /tmp, asked as the menu is opened, over an app alone */
+	reset(); app_mode = true; net_mode = S_IFREG | 0644; net_path[0] = '\0';
+	ck(net_wanted(900) && !strcmp(net_path, "/proc/900/root" ZYRUN_NET_WANTED) &&
+	   !strcmp(ZYRUN_NET_WANTED, "/tmp/.zy-net-wanted"),
+	   "an app whose file is there wants the network, asked of the app's own root");
+	net_mode = S_IFLNK | 0777;
+	ck(!net_wanted(900), "a link of that name is no wish");
+	net_mode = 0;
+	ck(!net_wanted(900), "and no file is none");
+	app_mode = false; net_mode = S_IFREG | 0644; net_path[0] = '\0';
+	ck(!net_wanted(900) && !net_path[0] && !net_wanted(0), "over a port nothing is looked for");
+	net_mode = 0;
 	/* The pad PICO-8 reads: every joypad event handed to it in the order
 	 * read, none from another device; a pass asks vpad_poll each time; a
 	 * resync of the joypad resyncs it, the joypad gone tells it; and while
@@ -1390,6 +2092,7 @@ int main(void)
 	   pc_codes[1] == SYN_REPORT && pc_types[2] == EV_ABS && pc_codes[2] == 1,
 	   "the joypad's every event reaches the port's pad as read, reports too, and only the joypad's");
 	ck(pc_polls == 1, "each pass asks the port's pad for its turn");
+	ck(usb_reads == 1 && usb_holds == 1, "and reads and holds what is plugged in");
 	reset(); n = 1; has_menu[0] = true; limit = 2;
 	put(0, 900000, EV_SYN, SYN_DROPPED, 0); put(0, 900001, EV_KEY, PKHOT_BTN_SOUTH, 1);
 	put(0, 900002, EV_SYN, SYN_REPORT, 0);
@@ -1403,6 +2106,9 @@ int main(void)
 	pad_checks();
 	menu_fb_checks();
 	menu_waiting_checks();
+	app_pause_checks();
+	rumble_checks();
+	wait_set_checks();
 	printf("portkeys-flow: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

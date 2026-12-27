@@ -429,6 +429,10 @@ typedef enum {
 	 * never while a guest has port 1 (env.c's diatom_input_set_same). */
 	DIATOM_MSG_SAME,       /* report whether it is on */
 	DIATOM_MSG_SETSAME,    /* turn it on or off: `on` = 1 | 0 */
+	/* A USB pad as player 2 (env.c's diatom_input_set_usb2), answered USB2
+	 * on=1|0, as SAME is; the last said of the two has port 1 */
+	DIATOM_MSG_USB2,
+	DIATOM_MSG_SETUSB2,
 	/* POWER held, with the launcher's Power Button on Hold: the settings
 	 * pill fills over the game while it is. `on` = 1 with `ms` (the hold's
 	 * length, in `count`) and `at` (how far it has got, in `index`); `on` =
@@ -563,6 +567,9 @@ typedef struct {
 	 * stick (config/systems.cfg's lstick| lines) while the player's Left
 	 * Stick as D-pad is on; empty or anything else, the stick as ever. */
 	char lstick[8];
+	/* RUN usbpad=2: a pad plugged in is player 2 from the start, as
+	 * SETUSB2 on=1 has it; absent or 1, player 1 beside the handheld */
+	int usbpad;
 	/* RUN hotkeys= and SETHOTKEYS keys=: which button SELECT is held with for
 	 * each hotkey, "save:r1,load:l1,shot:y" or "none" (chord.h); absent on
 	 * RUN, the shoulders' four as ever */
@@ -712,6 +719,17 @@ uint32_t diatom_env_menu_as(void);
  * and every end of a game (main.c), and until said. */
 void diatom_input_set_same(bool on);
 bool diatom_input_same(void);
+/* A pad plugged into the handheld (diatom_port_usb) is player 2: port 1
+ * answers its buttons and sticks, no map, turbo or chord on them, and player
+ * 1 is the handheld's own alone; its MENU stays Diatom's. Off, the pad plays
+ * as player 1 beside the handheld's buttons. Off at every RUN that does not
+ * say usbpad=2 and at every end of a game (main.c); never with Same Buttons
+ * or a guest of player 2, who have port 1 then. */
+void diatom_input_set_usb2(bool on);
+bool diatom_input_usb2(void);
+/* A hand on a stick, the handheld's (diatom_port_input_sticks_pushed) or a
+ * USB pad's: Auto Off's */
+bool diatom_env_sticks_pushed(void);
 /* The pad read now, and the pad as it is, with the left stick's d-pad in
  * both where RUN lstick=dpad says so: what Diatom reads the pad with, for
  * itself and for the core, in place of the port's own two */

@@ -42,6 +42,7 @@
 #include <linux/input.h>
 #include "padmap.h"   /* the keys as Diatom's buttons, from the launcher's table */
 #include "../../src/device/brick_input.h"
+#include "../../src/device/evown.h"   /* the handheld's own devices, not one plugged in */
 #include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
@@ -69,6 +70,7 @@
 #include "port_cpufreq.h"
 #include "speakerquiet.h"
 #include "themefile.h"
+#include "usbpad.h"
 
 #define AUDIO_RATE 48000
 /* Capacity in FRAMES (one frame = two int16 samples). 4096 at 48kHz is ~85ms,
@@ -138,9 +140,15 @@ void diatom_port_input_menu(uint32_t also, bool held)
 }
 
 /* MENU held, its own key or the player's MENU Button */
-static bool menu_down(void)
+static bool menu_own(void)
 {
 	return (g_buttons & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)) || g_menu_held;
+}
+
+/* Or a USB pad's: whoever holds it, a volume key is brightness then */
+static bool menu_down(void)
+{
+	return menu_own() || (usbpad_held() & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also));
 }
 /* The pad's sticks, where it has them (the Smart Pro's, ABS_X and ABS_Y,
  * ABS_RX and ABS_RY from tools/sppad.c; the Brick Pro's, the same axes from
@@ -473,6 +481,12 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's */
+		if (!evown_fd(fd)) {
+			close(fd);
+			continue;
+		}
 		memset(keys, 0, sizeof keys);
 		memset(sw, 0, sizeof sw);
 		ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
@@ -3065,6 +3079,7 @@ void diatom_port_input_poll(void)
 	}
 	/* And a key a resync found down whose press was in the events dropped */
 	g_pressed |= g_buttons & ~before;
+	usbpad_poll(menu_own(), g_menu_also);
 
 	while (g_keys_fd >= 0 && (n = read(g_keys_fd, ev, sizeof ev)) > 0) {
 		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
@@ -3338,6 +3353,7 @@ void diatom_port_input_reset(void)
 	memset(g_vol_key, 0, sizeof g_vol_key);
 	g_pressed = 0;
 	pad_resync();
+	usbpad_reset();
 }
 
 /* ---------- levels: the hardware under them --------------------------------- */
@@ -3435,7 +3451,7 @@ uint32_t diatom_port_level_keys(void)
 			out |= g_vol_key[k].bright ? as_bright[k] : as_volume[k];
 		g_vol_key[k].pressed = false;
 	}
-	return out;
+	return out | usbpad_level_keys();
 }
 
 void diatom_port_level_shown(diatom_level_kind kind, int pos, int positions)

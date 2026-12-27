@@ -126,7 +126,7 @@ const device_profile device_profile_g350 = {
 	 * requests host mode (4.991 V via otg_switch/usb_midu) for USB Wi-Fi
 	 * adapters and auto-returns to cold 0 V on unplug. File Transfer hints at a
 	 * USB-A to USB-C cable when needed. */
-	.usb_port = { .host_demand = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_demand = true, .cable_hint = S_XFER_CABLE_A_TO_C },
 	/* No Charge Limit: proven on real hardware (2026-12-07) that charging
 	 * goes through an external charger IC (dc-charger/online=1 while
 	 * rk817-charger/online=0 and in=0 V), so RK817's charge-control

@@ -500,6 +500,13 @@ void plat_key(in_state *st, in_button b, bool down)
 	ie_button(engine(), &s, b, down);
 }
 
+void plat_in_out(in_state *st, in_button b, bool down)
+{
+	const ie_sink s = sink_of(st);
+
+	ie_outside(engine(), &s, b, down);
+}
+
 bool plat_in_key(in_state *st, int code, int value)
 {
 	const ie_sink s = sink_of(st);

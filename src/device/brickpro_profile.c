@@ -113,6 +113,8 @@ const device_profile device_profile_brickpro = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = false,
+	/* A pad plugged in gets power and is read (src/outpad.h) */
+	.usb_port = { .pads = true },
 	/* One card slot, the Brick's: a microSD on its bottom edge (TrimUI's
 	 * views). TrimUI's TG4040 tree (its 1.1.1 firmware) turns on sdc0 alone
 	 * as an SD card, with its card-detect pin; sdc1 is the Wi-Fi's SDIO

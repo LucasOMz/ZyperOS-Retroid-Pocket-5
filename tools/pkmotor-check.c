@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "pkcopy.h"
+#include "../src/device/evcode.h"
 
 static int fails, checks;
 
@@ -111,6 +112,53 @@ static void effects(unsigned t)
 	ck(!pkm_pin(&k, t), "an effect past the last is none");
 }
 
+/* A port's pad keeps its own buttons' numbers with a USB pad's sticks on it.
+ * number() is SDL's: the codes from BTN_JOYSTICK on, then those below. */
+#define LONG (8 * (int)sizeof(long))
+static int number(const unsigned long *keys, int code)
+{
+	int n = 0;
+
+	for (int i = 0; i < 0x300; i++) {
+		const int k = (0x120 + i) % 0x300;
+
+		if (k == code) return n;
+		n += (int)((keys[k / LONG] >> (k % LONG)) & 1);
+	}
+	return -1;
+}
+
+static void clicks(void)
+{
+	static const struct { const char *who; bool add; int code[20]; } PADS[] = {
+		{ "the Pixel 2's pad, its d-pad and MENU after them, gets no clicks", false,
+		  { EVC_BTN_SOUTH, EVC_BTN_EAST, EVC_BTN_NORTH, EVC_BTN_WEST, EVC_BTN_TL, EVC_BTN_TR, EVC_BTN_TL2, EVC_BTN_TR2,
+		    EVC_BTN_SELECT, EVC_BTN_START, EVC_BTN_DPAD_UP, EVC_BTN_DPAD_DOWN, EVC_BTN_DPAD_LEFT, EVC_BTN_DPAD_RIGHT,
+		    EVC_BTN_TRIGGER_HAPPY1 } },
+		{ "the Brick's has both already", true,
+		  { EVC_BTN_SOUTH, EVC_BTN_EAST, EVC_BTN_SELECT, EVC_BTN_START, EVC_BTN_MODE, EVC_BTN_THUMBL, EVC_BTN_THUMBR,
+		    EVC_BTN_DPAD_UP, EVC_BTN_DPAD_DOWN } },
+		{ "one with nothing after them gets both", true, { EVC_BTN_SOUTH, EVC_BTN_EAST, EVC_BTN_START } },
+		{ "one with the right click alone gets none", false, { EVC_BTN_SOUTH, EVC_BTN_THUMBR } },
+		{ "one with a key below BTN_JOYSTICK, numbered last, gets none", false, { EVC_BTN_SOUTH, EVC_KEY_VOLUMEUP } },
+	};
+
+	for (int i = 0; i < (int)(sizeof PADS / sizeof PADS[0]); i++) {
+		unsigned long was[0x300 / LONG + 1] = { 0 }, now[0x300 / LONG + 1];
+		bool same = true;
+
+		for (int k = 0; k < 20 && PADS[i].code[k]; k++)
+			was[PADS[i].code[k] / LONG] |= 1ul << (PADS[i].code[k] % LONG);
+		ck(pkcopy_clicks(was) == PADS[i].add, PADS[i].who);
+		memcpy(now, was, sizeof now);
+		now[EVC_BTN_THUMBL / LONG] |= 1ul << (EVC_BTN_THUMBL % LONG);
+		now[EVC_BTN_THUMBR / LONG] |= 1ul << (EVC_BTN_THUMBR % LONG);
+		for (int k = 0; k < 20 && PADS[i].code[k]; k++)
+			same = same && number(was, PADS[i].code[k]) == number(now, PADS[i].code[k]);
+		ck(same == PADS[i].add, "and only so do its own buttons keep their numbers");
+	}
+}
+
 static void share(void)
 {
 	ck(pkcopy_share(0xFFFF, 100, 0xFFFF) == 0xFFFF && pkcopy_share(0x1234, 100, 0xFFFF) == 0x1234,
@@ -197,7 +245,7 @@ static void helper(void)
 {
 	pkmotor m;
 	pid_t kid;
-	int fd = mkstemp(pin_path), st;
+	int fd = mkstemp(pin_path), held, st;
 
 	if (fd < 0 || write(fd, "0", 1) != 1) { ck(0, "a file for the line"); return; }
 	close(fd);
@@ -209,21 +257,36 @@ static void helper(void)
 	start(&m);
 	ck(comes('1') && opens == 1, "it sets the line high");
 	ck(!pkmotor_starts(&m), "one helper, not two");
+	/* portkeys sets it low itself, and so does the helper as it ends: each
+	 * seen, so the helper is through with the line before the next one */
+	held = dup(m.to);
 	pkmotor_end(&m);
-	ck(comes('0'), "the pad closed: low");
+	ck(level() == '0', "the pad closed: low");
+	if ((fd = open(pin_path, O_WRONLY)) >= 0) { ck(pwrite(fd, "x", 1, 0) == 1, "a mark on the line"); close(fd); }
+	close(held);
+	ck(comes('0'), "and the helper sets it low as it ends");
 	/* portkeys gone in every way it can go, the motor on */
 	for (int how = 0; how < 3; how++) {
 		static const char *const WHAT[] = { "portkeys exits: low", "portkeys is killed (KILL): low",
 			                            "a TERM for everyone, portkeys and the helper: low" };
+		int seen[2];
+		char c;
+
+		/* It exits when the line was seen high, however slow the computer:
+		 * after a fixed time the line could be low again before the look */
+		if (pipe(seen)) { ck(0, "a pipe"); return; }
 		if ((kid = fork()) == 0) {
+			close(seen[1]);
 			pkmotor_init(&m, &LINE);
 			setpgid(0, 0);
 			start(&m);
-			if (how == 0) { nap(150); _exit(0); }
+			if (how == 0) { while (read(seen[0], &c, 1) < 0 && errno == EINTR) ; _exit(0); }
 			for (;;) nap(1000);
 		}
+		close(seen[0]);
 		setpgid(kid, kid);
 		ck(comes('1'), "high while it lives");
+		close(seen[1]);
 		if (how == 1) kill(kid, SIGKILL);
 		if (how == 2) kill(-kid, SIGTERM);
 		while (waitpid(kid, &st, 0) < 0 && errno == EINTR) ;
@@ -240,6 +303,7 @@ int main(void)
 	effects(1000);
 	effects(0u - 300u);     /* the clock wraps inside each case */
 	share();
+	clicks();
 	kernels();
 #ifdef __linux__
 	hush();
