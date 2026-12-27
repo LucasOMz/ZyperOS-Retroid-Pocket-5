@@ -5007,6 +5007,7 @@ void snap_record(menu_snap *s, int kind, const char *heading,
 	s->header_h = g_menu_header_h;
 	s->side = (void *)g_menu_side;
 	s->side_w = g_menu_side_w;
+	s->side_foot = g_menu_side_foot;
 	s->pin_foot = g_menu_pin_foot;
 	if (panel_is_tiles(kind) || kind == PANEL_CONFIRM) {
 		int i;
@@ -5073,7 +5074,7 @@ void snap_draw(app *a, mm_pose pose)
 		void (*mark)(app *, const menu_row *, int, int, float) = g_row_mark;
 		void (*head)(app *, const SDL_Rect *) = g_menu_header;
 		void (*side)(app *, const menu_side *) = g_menu_side;
-		int head_h = g_menu_header_h, side_w = g_menu_side_w;
+		int head_h = g_menu_header_h, side_w = g_menu_side_w, side_foot = g_menu_side_foot;
 		bool pin = g_menu_pin_foot;
 
 		g_row_mark = (void (*)(app *, const menu_row *, int, int, float))s->row_mark;
@@ -5081,6 +5082,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_header_h = s->header_h;
 		g_menu_side = (void (*)(app *, const menu_side *))s->side;
 		g_menu_side_w = s->side_w;
+		g_menu_side_foot = s->side_foot;
 		g_menu_pin_foot = s->pin_foot;
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
@@ -5092,6 +5094,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_menu_header_h = head_h;
 		g_menu_side = side;
 		g_menu_side_w = side_w;
+		g_menu_side_foot = side_foot;
 		g_menu_pin_foot = pin;
 	}
 	g_menu_tabs = tabs;
@@ -5207,6 +5210,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_header_h = st->header_h;
 	g_menu_side = st->side;
 	g_menu_side_w = st->side_w;
+	g_menu_side_foot = st->side_foot;
 	g_menu_pin_foot = st->pin_foot;
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
@@ -5214,6 +5218,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	if (st->row_icon) g_row_icon = NULL;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
+	g_menu_side_foot = 0;
 	g_menu_pin_foot = false;
 	g_menu_header = NULL;
 	g_row_mark = NULL;
@@ -8504,6 +8509,7 @@ int main(int argc, char *argv[])
 		/* MENU > Help > Test This Build: start, sending, failed, limit,
 		 * last, last-off */
 		else if (!strcmp(argv[i], "--testbuild") && i + 1 < argc) shot_testbuild = argv[++i];
+		else if (!strcmp(argv[i], "--whatsnew") && i + 1 < argc) shot_whatsnew = argv[++i];
 #ifdef ZYPEROS_DESK
 		/* --test-build VERSION: a host's desk build as that version for
 		 * Test This Build (src/testbuild_screen.c's tb_version), to see a

@@ -36,6 +36,7 @@ static int g_menu_header_h;
 typedef struct menu_side menu_side;
 static void (*g_menu_side)(app *a, const menu_side *at);
 static int g_menu_side_w;
+/* ...and the rows kept free under its list for the picture (menu_style's side_foot) */
 static int g_menu_side_foot;
 /* ...and whether its footer stays under its rows (menu_style's pin_foot) */
 static bool g_menu_pin_foot;

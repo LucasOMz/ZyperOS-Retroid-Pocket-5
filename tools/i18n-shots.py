@@ -348,6 +348,16 @@ EXTRA = {
     "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
     # MENU > Help > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
+    # MENU > Help > What's New (src/whatsnew.c): its row, and the page on
+    # each thing, whose words stand on three lines beside its picture
+    "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
+    "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
+    "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
+    "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
+    "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),
+    "whatsnew-help": ("demo", "PS1", ["--whatsnew", "help"]),
+    "whatsnew-power": ("demo", "PS1", ["--whatsnew", "power"]),
     # MENU > Help > Test This Build, as a release candidate: Help's tab
     # with it first, its name in accent-ink; its screen at step 1, sending,
     # not sent, the Board's limit, and the Last Step with logs and without
