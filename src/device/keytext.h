@@ -16,7 +16,7 @@
  * plat_text): its letters, digits and symbols are text then and no button,
  * or typing "x" would press A. Left and Right move the cursor in the field,
  * as L1 and R1 do there; Enter is START (done), Backspace B (delete), Escape
- * MENU (cancel). */
+ * MENU (cancel), and Tab SELECT, which shows a password and hides it. */
 static inline in_button keymap_text_button(SDL_Scancode sc)
 {
 	switch (sc) {
@@ -26,6 +26,7 @@ static inline in_button keymap_text_button(SDL_Scancode sc)
 	case SDL_SCANCODE_KP_ENTER:     return IN_START;
 	case SDL_SCANCODE_BACKSPACE:    return IN_BACK;
 	case SDL_SCANCODE_ESCAPE:       return IN_MENU;
+	case SDL_SCANCODE_TAB:          return IN_SELECT;
 	default:                        return IN_NONE;
 	}
 }
