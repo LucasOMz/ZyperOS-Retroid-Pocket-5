@@ -35,8 +35,8 @@
  * Never with a radio: dropbear binds the cable's address, but Linux answers
  * for any of its addresses on any interface, and the kernel has no netfilter
  * to say otherwise. So SSH with the password does not start, or stops, while
- * any 802.11 interface exists - which on the Pixel 2 it cannot while the one
- * USB port is a computer's cable. A launcher that dies with sessions open
+ * any 802.11 interface exists, or a phone's network (phonelink.h) - which on
+ * the Pixel 2 neither can while the one USB port is a computer's cable. A launcher that dies with sessions open
  * leaves their namespace's name in /tmp, and the next one ends them as it
  * starts.
  *
@@ -259,5 +259,11 @@ void sshlink_feed(sshlink_count *c, const char *line);
 /* /etc/shadow's text with root's password field set to `hash`, into `out`.
  * False if it does not fit, or there is no root line to set. */
 bool sshlink_shadow(const char *shadow, const char *hash, char *out, size_t n);
+
+/* Whether a line of /proc/PID/mountinfo is SSH's own shadow over
+ * /etc/shadow, which only dropbear's namespace has (sshlink.c's spawn): what
+ * tells a session's process from one whose namespace got the same number
+ * after dropbear's was gone. */
+bool sshlink_own_mount(const char *line);
 
 #endif
