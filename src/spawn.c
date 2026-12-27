@@ -162,16 +162,12 @@ static ssize_t read_all(int fd, void *buf, size_t n)
  * failed one sends its errno before the end. One writer, so the two cannot
  * arrive out of order. A pid written down for a program that never ran is
  * what made launch.sh start a second resident Diatom (2026-11-14), and a pid
- * file is only worth what it names. */
-static long spawn_away(char *const argv[], char *const envp[], const char *workdir, bool own)
-{
-	return spawn_detached_with(argv, envp, workdir, -1);
-}
-
-/* `keep` is the one descriptor that is not closed. The caller has it
+ * file is only worth what it names.
+ *
+ * `keep` is the one descriptor that is not closed. The caller has it
  * close-on-exec, so that no other program gets it; the mark is taken off in
  * the program alone (fcntl is async-signal-safe too). */
-long spawn_detached_with(char *const argv[], char *const envp[], const char *workdir, int keep)
+static long spawn_away(char *const argv[], char *const envp[], const char *workdir, int keep, bool own)
 {
 	struct rlimit lim;
 	int fd[2], top, err = 0;
@@ -225,12 +221,17 @@ long spawn_detached_with(char *const argv[], char *const envp[], const char *wor
 
 long spawn_detached(char *const argv[], char *const envp[], const char *workdir)
 {
-	return spawn_away(argv, envp, workdir, false);
+	return spawn_away(argv, envp, workdir, -1, false);
+}
+
+long spawn_detached_with(char *const argv[], char *const envp[], const char *workdir, int keep)
+{
+	return spawn_away(argv, envp, workdir, keep, false);
 }
 
 long spawn_own(char *const argv[], char *const envp[], const char *workdir)
 {
-	return spawn_away(argv, envp, workdir, true);
+	return spawn_away(argv, envp, workdir, -1, true);
 }
 
 bool spawn_ended(long pid, int *status)

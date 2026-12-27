@@ -10,6 +10,7 @@
 #include "loadstate.h"
 #include "panel.h"
 #include "platform.h"
+#include "private.h"
 #include "sync_screen.h"
 #include "syncd.h"
 #include "ui.h"
@@ -100,9 +101,9 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 			continue;
 		}
 		if (joining) snprintf(line, sizeof line, "%s", T(S_SYNC_LOADING_WIFI));
-		else if (coming == 2) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), from);
-		else if (coming == 3) snprintf(line, sizeof line, T(S_SYNC_LOADING_BIOS), from);
-		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), from);
+		else if (coming == 2) snprintf(line, sizeof line, T(S_SYNC_LOADING_CHECKING), private_name(from));
+		else if (coming == 3) snprintf(line, sizeof line, T(S_SYNC_LOADING_BIOS), private_name(from));
+		else snprintf(line, sizeof line, T(S_SYNC_LOADING_GETTING), private_name(from));
 		loadstate_draw_waiting(a, line, pct >= 0 ? (float)pct / 100.0f : -1.0f,
 		                       keyhints_legend(&hint, 1), plat_now_ms() - t0);
 		plat_present();
