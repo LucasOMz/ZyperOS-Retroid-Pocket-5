@@ -808,6 +808,18 @@ static void off_the_loop(const char *argv0)
 	system(cmd);
 }
 
+/* The switch's setting: built-in Bluetooth keeps it whatever the stack says,
+ * so a start that failed is tried again at the next boot; a USB adapter's is
+ * kept once it has switched. Saved once either way */
+static void the_setting(void)
+{
+	printf("the switch's setting:\n");
+	ck(bt_pref_now(false, false, false), "built in: saved before the stack starts");
+	ck(!bt_pref_now(false, true, true) && !bt_pref_now(false, true, false), "built in: and not again");
+	ck(!bt_pref_now(true, false, false), "USB: not before the adapter switched");
+	ck(bt_pref_now(true, true, true) && !bt_pref_now(true, true, false), "USB: only when it did");
+}
+
 int main(int argc, char *argv[])
 {
 	if (argc > 1 && !strcmp(argv[1], BTJOB_ARG)) {
@@ -816,6 +828,7 @@ int main(int argc, char *argv[])
 	}
 	setvbuf(stdout, NULL, _IOLBF, 0);   /* the last line said, if the alarm ends it */
 	alarm(120);
+	the_setting();
 	addresses();
 	device_lines();
 	connections();

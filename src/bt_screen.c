@@ -51,7 +51,7 @@ void bt_screen(app *a)
 {
 	bt_ui u = { 0 };
 	menu_row rows[BT_VISIBLE + 4];
-	unsigned scan_until = 0, note_until = 0, look_seen = 0;
+	unsigned scan_until = 0, note_until = 0, look_seen = 0, usb_at = plat_now_ms();
 	long seen = bt_seen_now();
 	int sel = 0;                  /* 0 is the toggle, then the devices, shown or not */
 	/* Whether the rows are what BlueZ said since the page opened and since the
@@ -72,6 +72,11 @@ void bt_screen(app *a)
 		bool dev;
 		int nrows, at, i;
 
+		/* A USB adapter pulled out takes the page with it */
+		if (bt_usb_enabled() && now - usb_at >= 2000) {
+			if (!plat_has_bluetooth()) break;
+			usb_at = now;
+		}
 		/* What a job does now, and how the last one ended (src/bt_run.h):
 		 * the page draws on through all of it, and may be left */
 		u.busy = bt_doing();
@@ -99,7 +104,8 @@ void bt_screen(app *a)
 		} else if (turn != BT_TURN_ON) {
 			/* No adapter, whatever the last answer was */
 			sure = true;
-			u.state = BT_NO_ADAPTER;
+			/* A USB adapter is still there, and can be turned on now */
+			u.state = bt_usb_enabled() ? BT_POWERED_OFF : BT_NO_ADAPTER;
 			u.n = 0;
 			look_seen = 0;
 			met = false;
