@@ -13,6 +13,7 @@ ja = ロック中
 it = Bloccato
 vi = Đã khóa
 ko = 잠김
+ru = Заблокировано
 
 [mp4.hold_unlock]
 note = The lock screen's panel, under mp4.locked: %s is the pair SELECT + START, drawn as two button glyphs with a + between
@@ -26,6 +27,7 @@ ja = %s 長押しでロック解除
 it = Tieni premuto %s per sbloccare
 vi = Giữ %s để mở khóa
 ko = %s 길게 눌러 잠금 해제
+ru = Удерживайте %s для разблокировки
 
 [mp4.hold_off]
 note = The lock screen's panel, under mp4.hold_unlock and its bar, only while music or a video plays: POWER held turns the handheld off then, even when MENU > Power Button is Press. %s is the POWER key, drawn as its button glyph. Same words as mp4.hold_unlock and controls.turn_off.
@@ -39,6 +41,7 @@ ja = %s 長押しで電源オフ
 it = Tieni premuto %s per spegnere
 vi = Giữ %s để tắt máy
 ko = %s 길게 눌러 끄기
+ru = Удерживайте %s для выключения
 
 [mp4.hint_video]
 note = The word by a hint on a video, when the folder has more than one: L1/R1 go to the video before or after
@@ -52,6 +55,7 @@ ja = 動画
 it = Video
 vi = Video
 ko = 영상
+ru = Видео
 
 [mp4.too_big]
 note = A notice over a video (DESIGN.md 11.14), when this handheld's CPU drops more than a quarter of the video's pictures: the video is too big (its size and frame rate, in the line above: "AV1 · 1920x1080 · 60 fps") to play smoothly. The sound plays on. Up to two lines, balanced; Chinese and Japanese set their own break (a line break) where the two lines part.
@@ -65,6 +69,7 @@ ja = 大きすぎて、ここでは\nなめらかに再生できません。
 it = Troppo grande per una riproduzione fluida qui.
 vi = Video quá nặng để phát mượt trên máy này.
 ko = 영상이 너무 커서 원활히 재생할 수 없습니다.
+ru = Слишком большой, чтобы здесь играть плавно.
 
 [mp4.no_picture]
 note = A notice over a video's black picture box (DESIGN.md 11.14), when nothing on this handheld decodes its picture's format (in the line above: "ProRes · 1920x1080"). The sound plays on. Up to two lines, balanced; Chinese and Japanese set their own break (a line break) where the two lines part.
@@ -82,6 +87,7 @@ ko = 이 영상의 화면을 재생할 수 없습니다.
 # MP4's music and books (src/main.c): Now Playing, an album's tracks and Album
 # Art. MP4 is the player's name and is never translated. A key legend is
 # its parts joined by three spaces, most needed first.
+ru = Картинка этого видео здесь не воспроизводится.
 
 [mp4.chapter_of]
 note = Now Playing, over a book's title: which chapter of how many is playing
@@ -95,6 +101,7 @@ ja = 第 %d 章 / 全 %d 章
 it = Capitolo %d / %d
 vi = Chương %d / %d
 ko = 챕터 %d / %d
+ru = Глава %d / %d
 
 [mp4.chapter]
 note = A chapter's name when the book gives it only a number or none: %d is its number
@@ -108,6 +115,7 @@ ja = 第 %d 章
 it = Capitolo %d
 vi = Chương %d
 ko = 챕터 %d
+ru = Глава %d
 
 [mp4.paused]
 note = Now Playing, between the two times under the bar, in the accent color: playing is paused
@@ -121,6 +129,7 @@ ja = 一時停止中
 it = In pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [mp4.playing]
 note = Now Playing in the Classic look, beside the play mark over the large clock: music is playing (paused and stopped say mp4.paused and mp4.stopped there)
@@ -134,6 +143,7 @@ ja = 再生中
 it = In riproduzione
 vi = Đang phát
 ko = 재생 중
+ru = Играет
 
 [mp4.stopped]
 note = Now Playing, between the two times under the bar: nothing is playing
@@ -147,6 +157,7 @@ ja = 停止中
 it = Interrotto
 vi = Đã dừng
 ko = 정지
+ru = Остановлено
 
 [mp4.finished]
 note = Now Playing, between the two times under the bar: a book was played to its end
@@ -160,6 +171,7 @@ ja = 再生完了
 it = Terminato
 vi = Đã hết
 ko = 완료
+ru = Завершено
 
 [mp4.next]
 note = Now Playing, the last line beside the cover: %s is what plays next (a song, a chapter or a file)
@@ -173,6 +185,7 @@ ja = 次：%s
 it = A seguire: %s
 vi = Tiếp theo: %s
 ko = 다음: %s
+ru = Далее: %s
 
 [mp4.hint_play]
 note = The word by the A hint on Now Playing, while paused or stopped: A plays
@@ -186,6 +199,7 @@ ja = 再生
 it = Riproduci
 vi = Phát
 ko = 재생
+ru = Играть
 
 [mp4.hint_pause]
 note = The word by the A hint on Now Playing, while playing: A pauses
@@ -199,6 +213,7 @@ ja = 一時停止
 it = Pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [mp4.hint_track]
 note = The word by a hint on Now Playing, for music: L1/R1 go to the track before or after
@@ -212,6 +227,7 @@ ja = 曲
 it = Traccia
 vi = Bài
 ko = 트랙
+ru = Трек
 
 [mp4.hint_chapter]
 note = The word by a hint on Now Playing, for a book with chapters: L1/R1 go to the chapter before or after
@@ -225,6 +241,7 @@ ja = 章
 it = Capitolo
 vi = Chương
 ko = 챕터
+ru = Глава
 
 [mp4.hint_file]
 note = The word by a hint on Now Playing, for a book in several files: L1/R1 go to the file before or after
@@ -238,6 +255,7 @@ ja = ファイル
 it = File
 vi = Tệp
 ko = 파일
+ru = Файл
 
 [mp4.hint_seek]
 note = The word by the Left/Right hint on Now Playing: the d-pad's Left and Right move back and forward in what plays. review: the verb for seeking
@@ -251,6 +269,7 @@ ja = 巻き戻し/早送り
 it = Scorri
 vi = Tua
 ko = 탐색
+ru = Перемотка
 
 [mp4.hint_speed]
 note = The word by a hint on Now Playing, for a book: Y changes the playing speed
@@ -264,6 +283,7 @@ ja = 速度
 it = Velocità
 vi = Tốc độ
 ko = 속도
+ru = Скорость
 
 [mp4.hint_mode]
 note = The word by a hint on Now Playing, for music: Y changes the play mode (in order, repeat, shuffle)
@@ -277,6 +297,7 @@ ja = モード
 it = Modalità
 vi = Chế độ
 ko = 모드
+ru = Режим
 
 [mp4.row_playing]
 note = An album's tracks: the value beside the track that is playing (a status, begun with a capital)
@@ -290,6 +311,7 @@ ja = 再生中
 it = In riproduzione
 vi = Đang phát
 ko = 재생 중
+ru = Играет
 
 [mp4.row_paused]
 note = An album's tracks: the value beside the track that is paused (a status, begun with a capital)
@@ -303,6 +325,7 @@ ja = 一時停止中
 it = In pausa
 vi = Tạm dừng
 ko = 일시 정지
+ru = Пауза
 
 [mp4.paused_note]
 note = An album's tracks, the note under the list while what plays is paused: %s is the title, artist and times ("Song · Artist · 1:26 / 3:40")
@@ -316,6 +339,7 @@ ja = 一時停止中：%s
 it = In pausa: %s
 vi = Tạm dừng: %s
 ko = 일시 정지: %s
+ru = Пауза: %s
 
 [mp4.art_title]
 note = Album Art (MENU on the music shelf): the heading of its panel, and of the message when there is no network. Covers for albums, from MusicBrainz.
@@ -329,6 +353,7 @@ ja = アルバムアート
 it = Copertine album
 vi = Ảnh album
 ko = 앨범 표지
+ru = Обложки альбомов
 
 [mp4.art_starting]
 note = Album Art: the line under the heading before the first album is asked about
@@ -342,6 +367,7 @@ ja = 開始中
 it = avvio
 vi = đang bắt đầu
 ko = 시작 중
+ru = запуск
 
 [mp4.art_all_crisp]
 note = Album Art: the line under the heading when no album needs a cover (every one has a sharp, large one already)
@@ -355,6 +381,7 @@ ja = 全アルバムのアートが鮮明です
 it = Ogni album ha una copertina nitida
 vi = Album nào cũng có ảnh bìa rõ nét
 ko = 모든 앨범에 선명한 표지가 있습니다
+ru = У всех альбомов есть чёткая обложка
 
 [mp4.art_done]
 note = Album Art: the line under the heading when it has finished
@@ -368,6 +395,7 @@ ja = 完了
 it = Fatto
 vi = Xong
 ko = 완료
+ru = Готово
 
 [mp4.art_albums]
 note = Album Art: a row, its value how many albums of how many were asked about ("4 / 10")
@@ -381,6 +409,7 @@ ja = アルバム
 it = Album
 vi = Album
 ko = 앨범
+ru = Альбомы
 
 [mp4.art_covers]
 note = Album Art: a row, its value the covers found and not found (mp4.art_counts)
@@ -394,6 +423,7 @@ ja = アート
 it = Copertine
 vi = Ảnh bìa
 ko = 표지
+ru = Обложки
 
 [mp4.art_counts]
 note = Album Art: the Covers row's value: covers found, and albums with none found
@@ -407,6 +437,7 @@ ja = %d 件取得 · %d 件なし
 it = %d trovate · %d non trovate
 vi = %d tìm thấy · %d không thấy
 ko = 찾음 %d · 없음 %d
+ru = Найдено: %d · не найдено: %d
 
 [mp4.art_counts_failed]
 note = Album Art: the Covers row's value with failures: covers found, not found, and asks that failed
@@ -420,6 +451,7 @@ ja = %d 件取得 · %d 件なし · %d 件失敗
 it = %d trovate · %d non trovate · %d errori
 vi = %d tìm thấy · %d không thấy · %d lỗi
 ko = 찾음 %d · 없음 %d · 실패 %d
+ru = Найдено: %d · не найдено: %d · ошибок: %d
 
 
 # MP4's music pages (src/music_screen.c, DESIGN.md 11.92): the Library, its
@@ -437,6 +469,7 @@ ja = 再生中
 it = In riproduzione
 vi = Đang phát
 ko = 지금 재생 중
+ru = Сейчас играет
 
 [mp4.lib_artists]
 note = A row of the Library, and the heading of the page it opens: the card's artists. Title Case
@@ -450,6 +483,7 @@ ja = アーティスト
 it = Artisti
 vi = Nghệ sĩ
 ko = 아티스트
+ru = Исполнители
 
 [mp4.lib_songs]
 note = A row of the Library, and the heading of the page it opens: every song on the card, A to Z. Title Case
@@ -463,6 +497,7 @@ ja = 曲
 it = Brani
 vi = Bài hát
 ko = 노래
+ru = Песни
 
 [mp4.all_songs]
 note = The first row of an artist's page: every song by the artist, album after album. Title Case
@@ -476,6 +511,7 @@ ja = すべての曲
 it = Tutti i brani
 vi = Tất cả bài hát
 ko = 모든 노래
+ru = Все песни
 
 [mp4.n_songs]
 note = A count at a row's end or under a cover: how many songs. %d is the number
@@ -495,6 +531,8 @@ it.one = %d brano
 it.other = %d brani
 vi = %d bài hát
 ko = 노래 %d곡
+ru.one = Песен: %d
+ru.other = Песен: %d
 
 [mp4.n_albums]
 note = A count at an artist's row's end: how many albums. %d is the number
@@ -514,6 +552,8 @@ it.one = %d album
 it.other = %d album
 vi = %d album
 ko = 앨범 %d장
+ru.one = Альбомов: %d
+ru.other = Альбомов: %d
 
 [mp4.n_artists]
 note = A count under the Library's picture: how many artists. %d is the number
@@ -533,6 +573,8 @@ it.one = %d artista
 it.other = %d artisti
 vi = %d nghệ sĩ
 ko = 아티스트 %d명
+ru.one = Исполнителей: %d
+ru.other = Исполнителей: %d
 
 [mp4.len_min]
 note = How long an album or a list plays, under its cover: minutes. %d is the number; keep it short
@@ -546,6 +588,7 @@ ja = %d 分
 it = %d min
 vi = %d phút
 ko = %d분
+ru = %d мин
 
 [mp4.len_h_min]
 note = How long a list plays when it is an hour or more: hours, then minutes. The two %d are the numbers; keep it short
@@ -559,6 +602,7 @@ ja = %d 時間 %d 分
 it = %d h %d min
 vi = %d giờ %d phút
 ko = %d시간 %d분
+ru = %d ч %d мин
 
 [mp4.hint_letter]
 note = The word by L1/R1 on the foot of a long list (Artists, Songs): they jump to the next letter. Short
@@ -572,9 +616,10 @@ ja = 頭文字
 it = A-Z
 vi = A đến Z
 ko = 가나다
+ru = От А до Я
 
 [mp4.more_next]
-note = A row of a song's More list: the song plays right after the one playing. Title Case
+note = A row of a song's details: the song plays right after the one playing. Title Case
 en = Play Next
 zh-Hans = 下一首播放
 es = Reproducir a continuación
@@ -585,9 +630,10 @@ ja = 次に再生
 it = Riproduci dopo
 vi = Phát tiếp theo
 ko = 다음에 재생
+ru = Играть следующей
 
 [mp4.more_add]
-note = A row of a song's More list: the song goes to the end of the list of songs that will play (Up Next). Title Case
+note = A row of a song's details: the song goes to the end of the list of songs that will play (Up Next). Title Case
 en = Add to Up Next
 zh-Hans = 添加到待播
 es = Añadir a la cola
@@ -598,6 +644,7 @@ ja = キューに追加
 it = Aggiungi alla coda
 vi = Thêm vào hàng chờ
 ko = 대기열에 추가
+ru = В очередь
 
 [mp4.up_next]
 note = The page of the songs that will play, opened with Down on Now Playing; its heading and its word in the top bar. Title Case
@@ -611,9 +658,10 @@ ja = 次に再生
 it = In coda
 vi = Tiếp theo
 ko = 다음 곡
+ru = Очередь
 
 [mp4.more_artist]
-note = A row of a song's More list: opens the page of the song's artist. Title Case
+note = A row of a song's details: opens the page of the song's artist. Title Case
 en = Go to Artist
 zh-Hans = 前往艺人
 es = Ir al artista
@@ -624,9 +672,10 @@ ja = アーティストへ
 it = Vai all'artista
 vi = Đến nghệ sĩ
 ko = 아티스트로 이동
+ru = К исполнителю
 
 [mp4.more_album]
-note = A row of a song's More list: opens the page of the song's album. Title Case
+note = A row of a song's details: opens the page of the song's album. Title Case
 en = Go to Album
 zh-Hans = 前往专辑
 es = Ir al álbum
@@ -637,9 +686,10 @@ ja = アルバムへ
 it = Vai all'album
 vi = Đến album
 ko = 앨범으로 이동
+ru = К альбому
 
 [mp4.more_unqueue]
-note = The first row of a song's More list on Up Next, the page of the songs that will play: takes the song out of that list; the song stays on the card. "Up Next" is mp4.up_next's words. Title Case
+note = The first row of a song's details on Up Next, the page of the songs that will play: takes the song out of that list; the song stays on the card. "Up Next" is mp4.up_next's words. Title Case
 en = Remove from Up Next
 zh-Hans = 从待播中移除
 es = Quitar de A continuación
@@ -650,6 +700,7 @@ ja = 「次に再生」から削除
 it = Rimuovi dalla coda
 vi = Xóa khỏi Tiếp theo
 ko = 다음 곡에서 제거
+ru = Убрать из очереди
 
 [mp4.said_next]
 note = A short notice at the top after Play Next: the song will play after the one playing. A capital first
@@ -663,6 +714,7 @@ ja = 次に再生します
 it = Verrà riprodotto dopo
 vi = Sẽ phát tiếp theo
 ko = 다음에 재생됩니다
+ru = Будет следующей
 
 [mp4.said_added]
 note = A short notice at the top after Add to Up Next. A capital first
@@ -676,6 +728,7 @@ ja = キューに追加しました
 it = Aggiunto alla coda
 vi = Đã thêm vào hàng chờ
 ko = 대기열에 추가됨
+ru = Добавлено в очередь
 
 [mp4.said_removed]
 note = A short notice at the top after X on Up Next: the song was taken out of the list of songs that will play. A capital first
@@ -689,6 +742,7 @@ ja = キューから削除しました
 it = Rimosso dalla coda
 vi = Đã xóa khỏi hàng chờ
 ko = 대기열에서 제거됨
+ru = Убрано из очереди
 
 [mp4.lib_title]
 note = The heading of MP4's first page, after "MP4 / ": the list of what there is to browse (Artists, Albums, Songs, Audiobooks, Videos). Title Case
@@ -702,8 +756,9 @@ ja = ライブラリ
 it = Libreria
 vi = Thư viện
 ko = 보관함
+ru = Библиотека
 
-# MP4's playlists, favorites and the play mode in More (src/music_screen.c, DESIGN.md 11.92)
+# MP4's playlists, favorites and the play mode in Details (src/music_screen.c, DESIGN.md 11.92)
 
 [mp4.lib_playlists]
 note = A row of the Library, and the heading of the page it opens: the card's playlists. Title Case
@@ -717,6 +772,7 @@ ja = プレイリスト
 it = Playlist
 vi = Danh sách phát
 ko = 재생목록
+ru = Плейлисты
 
 [mp4.pl_favorites]
 note = The playlist of the songs marked as favorites, the first row of Playlists. Title Case
@@ -730,6 +786,7 @@ ja = お気に入り
 it = Preferiti
 vi = Yêu thích
 ko = 즐겨찾기
+ru = Избранное
 
 [mp4.pl_added]
 note = A playlist ZyperOS keeps by itself: the songs put on the card last. Title Case
@@ -743,6 +800,7 @@ ja = 最近追加した曲
 it = Aggiunti di recente
 vi = Mới thêm gần đây
 ko = 최근 추가
+ru = Новые
 
 [mp4.pl_played]
 note = A playlist ZyperOS keeps by itself: the songs played last. Title Case
@@ -756,6 +814,7 @@ ja = 最近再生した曲
 it = Ascoltati di recente
 vi = Phát gần đây
 ko = 최근 재생
+ru = Недавние
 
 [mp4.pl_most]
 note = A playlist ZyperOS keeps by itself: the songs played most often. Title Case
@@ -769,6 +828,7 @@ ja = よく再生する曲
 it = I più ascoltati
 vi = Phát nhiều nhất
 ko = 가장 많이 재생
+ru = Чаще всего
 
 [mp4.pl_new]
 note = The last row of Playlists, and the first of Add to Playlist's list: makes a playlist, its name asked with the keyboard. Title Case
@@ -782,6 +842,7 @@ ja = 新規プレイリスト
 it = Nuova playlist
 vi = Danh sách phát mới
 ko = 새 재생목록
+ru = Новый плейлист
 
 [mp4.pl_name]
 note = The keyboard's heading when a new playlist's name is asked. Title Case
@@ -795,6 +856,7 @@ ja = プレイリスト名
 it = Nome della playlist
 vi = Tên danh sách phát
 ko = 재생목록 이름
+ru = Название плейлиста
 
 [mp4.pl_name_bad]
 note = A message after a new playlist's name that a file cannot have, or that a playlist has already. Sentences
@@ -808,6 +870,7 @@ ja = この名前は使えません。別の名前にしてください。
 it = Questo nome non si può usare. Provane un altro.
 vi = Không dùng được tên này. Hãy thử tên khác.
 ko = 이 이름은 사용할 수 없습니다. 다른 이름을 입력하세요.
+ru = Это название не подходит. Попробуйте другое.
 
 [mp4.pl_kind]
 note = Under a playlist's cover on its page, where an album says its artist: what this is. One word
@@ -821,6 +884,7 @@ ja = プレイリスト
 it = Playlist
 vi = Danh sách phát
 ko = 재생목록
+ru = Плейлист
 
 [mp4.pl_empty]
 note = In place of the rows of a playlist with no songs. A capital first
@@ -834,9 +898,10 @@ ja = まだ曲がありません
 it = Ancora nessun brano
 vi = Chưa có bài hát
 ko = 아직 노래가 없습니다
+ru = Песен пока нет
 
 [mp4.more_addto]
-note = A row of a song's More list: opens the list of playlists to add the song to. Title Case
+note = A row of a song's details: opens the list of playlists to add the song to. Title Case
 en = Add to Playlist
 zh-Hans = 添加到播放列表
 es = Añadir a una lista
@@ -847,9 +912,10 @@ ja = プレイリストに追加
 it = Aggiungi a una playlist
 vi = Thêm vào danh sách phát
 ko = 재생목록에 추가
+ru = Добавить в плейлист
 
 [mp4.more_fav]
-note = A row of a song's More list, and the word by Y on the foot of a list of songs and of Now Playing: marks the song as a favorite. One word
+note = A row of a song's details, and the word by Y on the foot of a list of songs and of Now Playing: marks the song as a favorite. One word
 en = Favorite
 zh-Hans = 收藏
 es = Favorito
@@ -860,9 +926,10 @@ ja = お気に入り
 it = Preferito
 vi = Yêu thích
 ko = 즐겨찾기
+ru = В избранное
 
 [mp4.more_unfav]
-note = A row of a song's More list, for a song that is a favorite. Title Case
+note = A row of a song's details, for a song that is a favorite. Title Case
 en = Remove Favorite
 zh-Hans = 取消收藏
 es = Quitar de favoritos
@@ -873,9 +940,10 @@ ja = お気に入りから削除
 it = Rimuovi dai preferiti
 vi = Bỏ yêu thích
 ko = 즐겨찾기 해제
+ru = Убрать из избранного
 
 [mp4.more_unlist]
-note = A row of a song's More list on a playlist's page: takes the song out of that playlist. Title Case
+note = A row of a song's details on a playlist's page: takes the song out of that playlist. Title Case
 en = Remove from Playlist
 zh-Hans = 从播放列表移除
 es = Quitar de la lista
@@ -886,6 +954,7 @@ ja = プレイリストから削除
 it = Rimuovi dalla playlist
 vi = Xóa khỏi danh sách phát
 ko = 재생목록에서 제거
+ru = Убрать из плейлиста
 
 [mp4.said_fav]
 note = A short notice at the top after a song is marked as a favorite. A capital first
@@ -899,6 +968,7 @@ ja = お気に入りに追加しました
 it = Aggiunto ai preferiti
 vi = Đã thêm vào yêu thích
 ko = 즐겨찾기에 추가됨
+ru = Добавлено в избранное
 
 [mp4.said_unfav]
 note = A short notice at the top after a song stops being a favorite. A capital first
@@ -912,6 +982,7 @@ ja = お気に入りから削除しました
 it = Rimosso dai preferiti
 vi = Đã bỏ yêu thích
 ko = 즐겨찾기에서 제거됨
+ru = Убрано из избранного
 
 [mp4.said_listed]
 note = A short notice at the top after a song was added to a playlist. %s is the playlist's name
@@ -925,6 +996,7 @@ ja = %s に追加しました
 it = Aggiunto a %s
 vi = Đã thêm vào %s
 ko = %s에 추가됨
+ru = Добавлено в «%s»
 
 [mp4.said_already]
 note = A short notice at the top: the song is in that playlist already. %s is the playlist's name
@@ -938,6 +1010,7 @@ ja = すでに %s にあります
 it = Già in %s
 vi = Đã có trong %s
 ko = 이미 %s에 있음
+ru = Уже есть в «%s»
 
 [mp4.said_unlisted]
 note = A short notice at the top after a song was taken out of a playlist. %s is the playlist's name
@@ -951,9 +1024,10 @@ ja = %s から削除しました
 it = Rimosso da %s
 vi = Đã xóa khỏi %s
 ko = %s에서 제거됨
+ru = Убрано из «%s»
 
 [mp4.mode_order]
-note = The play mode's value in More's Mode row: the songs play in their order, once. Title Case
+note = The play mode's value in Details' Mode row: the songs play in their order, once. Title Case
 en = In Order
 zh-Hans = 顺序播放
 es = En orden
@@ -964,9 +1038,10 @@ ja = 順番に再生
 it = In ordine
 vi = Theo thứ tự
 ko = 순서대로
+ru = По порядку
 
 [mp4.mode_all]
-note = The play mode's value in More's Mode row: all the songs, round again. Title Case
+note = The play mode's value in Details' Mode row: all the songs, round again. Title Case
 en = Repeat All
 zh-Hans = 全部循环
 es = Repetir todo
@@ -977,9 +1052,10 @@ ja = すべてリピート
 it = Ripeti tutto
 vi = Lặp lại tất cả
 ko = 전체 반복
+ru = Повтор всех
 
 [mp4.mode_one]
-note = The play mode's value in More's Mode row: the same song again and again. Title Case
+note = The play mode's value in Details' Mode row: the same song again and again. Title Case
 en = Repeat One
 zh-Hans = 单曲循环
 es = Repetir una
@@ -990,9 +1066,10 @@ ja = 1曲リピート
 it = Ripeti brano
 vi = Lặp lại một bài
 ko = 한 곡 반복
+ru = Повтор одной
 
 [mp4.mode_shuffle]
-note = The play mode's value in More's Mode row: a random order. One word
+note = The play mode's value in Details' Mode row: a random order. One word
 en = Shuffle
 zh-Hans = 随机播放
 es = Aleatorio
@@ -1003,6 +1080,7 @@ ja = シャッフル
 it = Casuale
 vi = Ngẫu nhiên
 ko = 셔플
+ru = Перемешивание
 
 [mp4.lyrics]
 note = The page of a song's words, opened with Up on Now Playing; its word in the top bar beside the d-pad's mark. One word, Title Case
@@ -1016,6 +1094,7 @@ ja = 歌詞
 it = Testo
 vi = Lời bài hát
 ko = 가사
+ru = Текст
 
 [mp4.lyrics_none]
 note = On the Lyrics page, in the lines' place, for a song with no words on the card. A capital first, no period
@@ -1029,6 +1108,7 @@ ja = この曲の歌詞はありません
 it = Nessun testo per questo brano
 vi = Bài hát này không có lời
 ko = 이 노래의 가사가 없습니다
+ru = У этой песни нет текста
 
 [mp4.lyr_none_left]
 note = Under the Get Lyrics heading when there is nothing to ask about: every song has its lyrics, or was asked about lately. A capital first, no period
@@ -1042,6 +1122,7 @@ ja = 取得できる歌詞はありません
 it = Nessun altro testo da scaricare
 vi = Không còn lời bài hát nào để tải
 ko = 가져올 가사가 더 없습니다
+ru = Больше нечего скачивать
 
 [mp4.lyr_busy]
 note = Under the Get Lyrics heading: the lyrics service asked to slow down twice, so the run stopped. Sentences
@@ -1055,6 +1136,7 @@ ja = 歌詞サービスが混み合っています。後でもう一度お試し
 it = Il servizio dei testi è occupato. Riprova più tardi.
 vi = Dịch vụ lời bài hát đang bận. Hãy thử lại sau.
 ko = 가사 서비스가 혼잡합니다. 나중에 다시 시도하세요.
+ru = Сервис текстов песен занят. Попробуйте позже.
 
 [mp4.lyrics_none_how]
 note = On the Lyrics page under "No lyrics for this song", on a handheld with Wi-Fi: where to get them. "Get Lyrics" is MP4's menu row (sysmenu.mp4_lyrics), named as that row is. A capital first, no period
@@ -1068,9 +1150,10 @@ ja = MENU > 歌詞を取得 で Wi-Fi から探せます
 it = MENU > Scarica testi li cerca via Wi-Fi
 vi = MENU > Tải lời bài hát sẽ tìm qua Wi-Fi
 ko = MENU > 가사 가져오기로 Wi-Fi에서 찾을 수 있습니다
+ru = Найти по Wi-Fi: MENU > Скачать тексты
 
 [mp4.sleep]
-note = A row of MP4's menu and of Now Playing's More list: the music pauses by itself after a time. Its value is Off, minutes left ("15 min") or "End of Song". tight: a menu row beside its value. Title Case
+note = A row of MP4's menu and of Now Playing's details: the music pauses by itself after a time. Its value is Off, minutes left ("15 min") or "End of Song". tight: a menu row beside its value. Title Case
 en = Sleep Timer
 zh-Hans = 睡眠定时
 es = Temporizador
@@ -1081,6 +1164,7 @@ ja = スリープタイマー
 it = Timer sonno
 vi = Hẹn giờ tắt
 ko = 취침 타이머
+ru = Таймер сна
 
 [mp4.sleep_song]
 note = The Sleep Timer row's value: the music pauses when the song that plays ends. tight. Title Case
@@ -1094,6 +1178,7 @@ ja = 曲の終わり
 it = Fine del brano
 vi = Hết bài hát
 ko = 곡이 끝나면
+ru = Конец песни
 
 [mp4.search]
 note = A row of MP4's Library, the on-screen keyboard's title while a song is looked for, and the end of the heading over what it found ("Music / Search"): find a song by its title, artist or album. Title Case
@@ -1107,6 +1192,7 @@ ja = 検索
 it = Cerca
 vi = Tìm kiếm
 ko = 검색
+ru = Поиск
 
 [mp4.search_none]
 note = A message when no song matches what was typed in the Library's Search: %s is what was typed
@@ -1120,6 +1206,7 @@ ja = 「%s」に一致する曲はありません
 it = Nessun brano corrisponde a "%s"
 vi = Không có bài hát nào khớp "%s"
 ko = "%s"와 일치하는 노래가 없습니다
+ru = Нет песен по запросу «%s»
 
 [mp4.search_kind]
 note = Under the words typed, beside the songs the Library's Search found, where an album's page names its artist: what the list is. A capital first
@@ -1133,6 +1220,7 @@ ja = 検索
 it = Ricerca
 vi = Tìm kiếm
 ko = 검색
+ru = Поиск
 
 [mp4.pl_rename]
 note = A row of the list X opens on one of the card's own playlists (MP4, Playlists), and the on-screen keyboard's title for its new name. Title Case
@@ -1146,6 +1234,7 @@ ja = プレイリスト名を変更
 it = Rinomina playlist
 vi = Đổi tên danh sách phát
 ko = 재생목록 이름 변경
+ru = Переименовать плейлист
 
 [mp4.pl_delete]
 note = A row of the list X opens on one of the card's own playlists: delete that playlist (its file), never its songs. Also the heading of the question it asks. Title Case
@@ -1159,6 +1248,7 @@ ja = プレイリストを削除
 it = Elimina playlist
 vi = Xóa danh sách phát
 ko = 재생목록 삭제
+ru = Удалить плейлист
 
 [mp4.pl_delete_ask]
 note = The question Delete Playlist asks, over its two answers (Delete, Cancel); %s is the playlist's name. Says the songs stay.
@@ -1172,9 +1262,10 @@ ja = 「%s」を削除しますか？曲はカードに残ります。
 it = Eliminare %s? I suoi brani restano sulla scheda.
 vi = Xóa %s? Bài hát vẫn còn trên thẻ nhớ.
 ko = %s 재생목록을 삭제할까요? 노래는 카드에 남습니다.
+ru = Удалить «%s»? Песни останутся на карте.
 
 [mp4.more_up]
-note = A row of a song's More list on a playlist's page: move the song one place up in that playlist. Title Case
+note = A row of a song's details on a playlist's page: move the song one place up in that playlist. Title Case
 en = Move Up
 zh-Hans = 上移
 es = Subir
@@ -1185,9 +1276,10 @@ ja = 上へ移動
 it = Sposta su
 vi = Chuyển lên
 ko = 위로 이동
+ru = Выше
 
 [mp4.more_down]
-note = A row of a song's More list on a playlist's page: move the song one place down in that playlist. Title Case
+note = A row of a song's details on a playlist's page: move the song one place down in that playlist. Title Case
 en = Move Down
 zh-Hans = 下移
 es = Bajar
@@ -1198,6 +1290,7 @@ ja = 下へ移動
 it = Sposta giù
 vi = Chuyển xuống
 ko = 아래로 이동
+ru = Ниже
 
 [mp4.episode_n]
 note = An episode with no title of its own, as its row's name and beside its picture: %d is its number. Title Case
@@ -1211,6 +1304,7 @@ ja = 第 %d 話
 it = Episodio %d
 vi = Tập %d
 ko = %d화
+ru = Серия %d
 
 [mp4.season_n]
 note = A season's tab on a show's page: %d is its number. Title Case
@@ -1224,6 +1318,7 @@ ja = シーズン %d
 it = Stagione %d
 vi = Mùa %d
 ko = 시즌 %d
+ru = Сезон %d
 
 [mp4.specials]
 note = The tab of a show's special episodes, the ones in no season. Title Case
@@ -1237,6 +1332,7 @@ ja = スペシャル
 it = Speciali
 vi = Tập đặc biệt
 ko = 스페셜
+ru = Спецсерии
 
 [mp4.n_episodes]
 note = A count at a show's row's end or beside its picture: how many episodes. %d is the number
@@ -1256,6 +1352,8 @@ it.one = %d episodio
 it.other = %d episodi
 vi = %d tập
 ko = 에피소드 %d개
+ru.one = Серий: %d
+ru.other = Серий: %d
 
 [mp4.vid_continue]
 note = A row of the Videos page and its page's name: the videos somebody started and the next episode of each show they watch. Title Case
@@ -1269,6 +1367,7 @@ ja = 続きを見る
 it = Continua a guardare
 vi = Xem tiếp
 ko = 이어 보기
+ru = Продолжить
 
 [mp4.vid_shows]
 note = A row of the Videos page and its page's name: series, with episodes. Title Case
@@ -1282,6 +1381,7 @@ ja = シリーズ
 it = Serie
 vi = Phim bộ
 ko = 시리즈
+ru = Сериалы
 
 [mp4.vid_films]
 note = A row of the Videos page and its page's name. Title Case
@@ -1295,6 +1395,7 @@ ja = 映画
 it = Film
 vi = Phim lẻ
 ko = 영화
+ru = Фильмы
 
 [mp4.n_shows]
 note = A count beside the Videos page's picture: how many series. %d is the number
@@ -1314,6 +1415,8 @@ it.one = %d serie
 it.other = %d serie
 vi = %d phim bộ
 ko = 시리즈 %d편
+ru.one = Сериалов: %d
+ru.other = Сериалов: %d
 
 [mp4.n_films]
 note = A count beside the Videos page's picture: how many films. %d is the number
@@ -1333,6 +1436,8 @@ it.one = %d film
 it.other = %d film
 vi = %d phim lẻ
 ko = 영화 %d편
+ru.one = Фильмов: %d
+ru.other = Фильмов: %d
 
 [mp4.vid_none]
 note = Continue Watching with nothing in it: the first line
@@ -1346,6 +1451,7 @@ ja = 見かけのものはありません
 it = Niente di iniziato
 vi = Chưa xem gì
 ko = 보던 영상 없음
+ru = Ничего не начато
 
 [mp4.vid_none_why]
 note = Continue Watching with nothing in it: the line under vid_none
@@ -1359,6 +1465,7 @@ ja = 見始めた動画がここに出ます
 it = Qui trovi i video iniziati
 vi = Video bạn đã mở sẽ hiện ở đây
 ko = 보기 시작한 영상이 여기에 나와요
+ru = Начатые видео появятся здесь
 
 [mp4.left]
 note = How much of a video is still to watch, at its row's end: %s is a length ("12 min", "1 h 5 min"). Keep it short
@@ -1372,6 +1479,7 @@ ja = 残り %s
 it = mancano %s
 vi = còn %s
 ko = %s 남음
+ru = ещё %s
 
 [mp4.and_more]
 note = After what is said of the first video of Continue Watching: how many others there are. %d is the number
@@ -1391,6 +1499,8 @@ it.one = e %d altro
 it.other = e altri %d
 vi = và %d video khác
 ko = 외 %d개
+ru.one = и ещё %d
+ru.other = и ещё %d
 
 [mp4.vid_big]
 note = At a video's row's end: this handheld is not fast enough to play it well. Keep it short
@@ -1404,6 +1514,7 @@ ja = 大きすぎ
 it = Troppo grande
 vi = Quá lớn
 ko = 너무 큼
+ru = Тяжёлое
 
 [mp4.hint_continue]
 note = A's word on a video that was started: it goes on from there
@@ -1417,6 +1528,7 @@ ja = 続きから
 it = Continua
 vi = Tiếp tục
 ko = 이어서 보기
+ru = Продолжить
 
 [mp4.watched]
 note = Y's word on a video that is not marked as watched, and what it did: the video is marked so. One word if it can be
@@ -1430,6 +1542,7 @@ ja = 視聴済み
 it = Visto
 vi = Đã xem
 ko = 시청함
+ru = Просмотрено
 
 [mp4.said_unwatched]
 note = Y's word on a watched video, and what it did: the video is no longer marked so. Short: it stands in the foot. Title Case
@@ -1443,6 +1556,7 @@ ja = 未視聴
 it = Non visto
 vi = Chưa xem
 ko = 시청 안 함
+ru = Не просмотрено
 
 [mp4.said_season]
 note = What More did: %s is a season's name ("Season 1", "Specials"), all of it now marked as watched
@@ -1456,6 +1570,7 @@ ja = %s: 視聴済み
 it = %s: visto
 vi = %s: đã xem
 ko = %s: 시청함
+ru = %s: просмотрено
 
 [mp4.more_start]
 note = A row of More on a video that was started: play it from its beginning. Title Case
@@ -1469,6 +1584,7 @@ ja = 最初から再生
 it = Riproduci dall'inizio
 vi = Phát từ đầu
 ko = 처음부터 재생
+ru = Смотреть сначала
 
 [mp4.more_watched]
 note = A row of More on a video. Title Case
@@ -1482,6 +1598,7 @@ ja = 視聴済みにする
 it = Segna come visto
 vi = Đánh dấu đã xem
 ko = 시청함으로 표시
+ru = Отметить просмотренным
 
 [mp4.more_unwatched]
 note = A row of More on a watched video. Title Case
@@ -1495,6 +1612,7 @@ ja = 未視聴にする
 it = Segna come non visto
 vi = Đánh dấu chưa xem
 ko = 시청 안 함으로 표시
+ru = Отметить непросмотренным
 
 [mp4.more_season]
 note = A row of More on an episode: every episode of its season. Title Case
@@ -1508,6 +1626,7 @@ ja = シーズンを視聴済みにする
 it = Segna stagione come vista
 vi = Đánh dấu cả mùa đã xem
 ko = 시즌 전체 시청함으로 표시
+ru = Отметить сезон просмотренным
 
 [mp4.vid_added]
 note = A row of the Videos page and its page's name: the videos newest on the card. Title Case; the word for videos may need another form than mp4.pl_added's songs
@@ -1521,6 +1640,7 @@ ja = 最近追加した動画
 it = Aggiunti di recente
 vi = Mới thêm gần đây
 ko = 최근 추가
+ru = Новые
 
 [mp4.hint_episode]
 note = L1/R1's word on a playing episode of a show: the one before or after. A key's word, tight. Title Case
@@ -1534,6 +1654,7 @@ ja = エピソード
 it = Episodio
 vi = Tập
 ko = 에피소드
+ru = Серия
 
 [mp4.hint_play_next]
 note = A's word on the card that names the next episode, 20 seconds before the end: plays it now. A key's word, tight. Title Case
@@ -1547,6 +1668,7 @@ ja = 次を再生
 it = Prossimo
 vi = Xem tập sau
 ko = 다음 재생
+ru = Следующая
 
 [mp4.next_in]
 note = The card that names the next episode, its first line: %d is the seconds left
@@ -1560,6 +1682,7 @@ ja = 次まで %d 秒
 it = Prossimo tra %d s
 vi = Tập sau: %d giây
 ko = %d초 후 다음
+ru = Далее через %d с
 
 [mp4.from_place]
 note = A started video goes on where it was left: a pop-up says from where. %s is a time, "18:20"
@@ -1573,6 +1696,7 @@ ja = %s から
 it = Da %s
 vi = Từ %s
 ko = %s부터
+ru = С %s
 
 [mp4.start_over]
 note = L1's word in that pop-up: plays the video from its start. A key's word. Title Case
@@ -1586,6 +1710,7 @@ ja = 最初から
 it = Dall'inizio
 vi = Xem lại từ đầu
 ko = 처음부터
+ru = Сначала
 
 [mp4.sleep_episode]
 note = The Sleep Timer row's value on an episode of a show: it pauses when the episode ends. tight. Title Case
@@ -1599,6 +1724,7 @@ ja = この話の最後
 it = Fine dell'episodio
 vi = Hết tập
 ko = 에피소드가 끝나면
+ru = Конец серии
 
 [mp4.sleep_film]
 note = The Sleep Timer row's value on a film: it pauses when the film ends. tight. Title Case
@@ -1612,6 +1738,7 @@ ja = 映画の終わり
 it = Fine del film
 vi = Hết phim
 ko = 영화가 끝나면
+ru = Конец фильма
 
 [mp4.said_finished]
 note = A show's last episode played to its end: a pop-up says so. %s is the show's name
@@ -1625,6 +1752,7 @@ ja = %s：最後まで見ました
 it = %s: finita
 vi = %s: đã xem hết
 ko = %s: 끝까지 봤어요
+ru = %s: конец
 
 [mp4.vid_finished]
 note = A film played to its end: a pop-up says so
@@ -1638,6 +1766,7 @@ ja = 再生完了
 it = Terminato
 vi = Đã xem hết
 ko = 완료
+ru = Завершено
 
 [mp4.vid_failed]
 note = A video would not open, or the card stopped giving it: a pop-up says so, and nothing plays after it. %s is its title
@@ -1651,6 +1780,7 @@ ja = %sを再生できません
 it = Impossibile riprodurre %s
 vi = Không phát được %s
 ko = 재생할 수 없음: %s
+ru = Не удаётся воспроизвести «%s»
 
 [mp4.subs]
 note = A video's subtitles: the panel's heading, its row in More, and the pill over the controls
@@ -1664,6 +1794,7 @@ ja = 字幕
 it = Sottotitoli
 vi = Phụ đề
 ko = 자막
+ru = Субтитры
 
 [mp4.subs_none]
 note = More on a video, Subtitles: it has none
@@ -1677,6 +1808,7 @@ ja = なし
 it = Nessuno
 vi = Không có
 ko = 없음
+ru = Нет
 
 [mp4.subs_none_here]
 note = The pill, when Up is pressed on a video with no subtitles
@@ -1690,6 +1822,7 @@ ja = この動画に字幕はありません
 it = Nessun sottotitolo per questo video
 vi = Video này không có phụ đề
 ko = 이 동영상에는 자막이 없습니다
+ru = У этого видео нет субтитров
 
 [mp4.subs_beside]
 note = The Subtitles panel, at the right of a language: it is a file beside the video on the card
@@ -1703,6 +1836,7 @@ ja = 別ファイル
 it = File a parte
 vi = Tệp riêng
 ko = 별도 파일
+ru = Отдельный файл
 
 [mp4.subs_inside]
 note = The Subtitles panel, at the right of a language: it is a track inside the video's file
@@ -1716,6 +1850,7 @@ ja = 動画内
 it = Nel video
 vi = Trong video
 ko = 동영상 내장
+ru = В видео
 
 [mp4.subs_no_font]
 note = The Subtitles panel, at the right of a language whose letters the handheld's fonts do not have (Arabic, Thai)
@@ -1729,6 +1864,7 @@ ja = フォントなし
 it = Nessun font
 vi = Không có phông
 ko = 글꼴 없음
+ru = Нет шрифта
 
 [mp4.subs_size]
 note = The Subtitles panel: how big they are drawn
@@ -1742,6 +1878,7 @@ ja = サイズ
 it = Dimensione
 vi = Cỡ chữ
 ko = 크기
+ru = Размер
 
 [mp4.subs_small]
 note = Subtitles, Size
@@ -1755,6 +1892,7 @@ ja = 小
 it = Piccola
 vi = Nhỏ
 ko = 작게
+ru = Мелкий
 
 [mp4.subs_medium]
 note = Subtitles, Size
@@ -1768,6 +1906,7 @@ ja = 中
 it = Media
 vi = Vừa
 ko = 보통
+ru = Средний
 
 [mp4.subs_large]
 note = Subtitles, Size
@@ -1781,6 +1920,7 @@ ja = 大
 it = Grande
 vi = Lớn
 ko = 크게
+ru = Крупный
 
 [mp4.subs_delay]
 note = The Subtitles panel: how much later than the sound they show, for a file that is off
@@ -1794,6 +1934,7 @@ ja = 遅延
 it = Ritardo
 vi = Độ trễ
 ko = 지연
+ru = Задержка
 
 [mp4.subs_seconds]
 note = Subtitles, Delay: seconds, %s is a number with its sign (+0.25)
@@ -1807,6 +1948,7 @@ ja = %s 秒
 it = %s s
 vi = %s giây
 ko = %s초
+ru = %s с
 
 [mp4.audio]
 note = More on a video: which of its sound tracks is heard, a language at its right
@@ -1820,6 +1962,7 @@ ja = 音声
 it = Audio
 vi = Âm thanh
 ko = 음성
+ru = Звук
 
 [mp4.track_n]
 note = A sound or subtitle track that says neither its language nor a name, by its number
@@ -1833,6 +1976,7 @@ ja = トラック %d
 it = Traccia %d
 vi = Rãnh %d
 ko = 트랙 %d
+ru = Дорожка %d
 
 [mp4.langs_n]
 note = A video's page: how many languages its subtitles are in, always more than two
@@ -1846,6 +1990,7 @@ ja = %d か国語
 it = %d lingue
 vi = %d ngôn ngữ
 ko = %d개 언어
+ru = Языков: %d
 
 [mp4.speed]
 note = A row of More on a video (X on the player): how fast it plays, its value "1x", "1.25x", "2x"
@@ -1859,6 +2004,7 @@ ja = 速度
 it = Velocità
 vi = Tốc độ
 ko = 속도
+ru = Скорость
 
 [mp4.picture]
 note = A row of More on a video (X on the player): how its picture stands on the screen, Fit or Fill
@@ -1872,6 +2018,7 @@ ja = 画面
 it = Immagine
 vi = Hình ảnh
 ko = 화면
+ru = Картинка
 
 [mp4.fit]
 note = The Picture row's value, and Y's word on the player: the whole picture on the screen, black where its shape is not the screen's. As short as it can be
@@ -1885,6 +2032,7 @@ ja = 全体
 it = Adatta
 vi = Vừa
 ko = 맞춤
+ru = Вписать
 
 [mp4.fill]
 note = The Picture row's value, and Y's word on the player: the picture over the whole screen, its sides cut. As short as it can be
@@ -1898,6 +2046,7 @@ ja = 拡大
 it = Riempi
 vi = Đầy
 ko = 채우기
+ru = Заполнить
 
 [mp4.episodes]
 note = The pill over the player's controls that says what Down opens: the season's episodes
@@ -1911,6 +2060,7 @@ ja = エピソード
 it = Episodi
 vi = Các tập
 ko = 에피소드
+ru = Серии
 
 [mp4.ep_playing]
 note = The end of the row of the episode that plays, in the player's list of episodes
@@ -1924,6 +2074,7 @@ ja = 再生中
 it = In corso
 vi = Đang phát
 ko = 재생 중
+ru = Играет
 
 [mp4.vid_search]
 note = The Videos page, Search: what it looks through, a short line under its name
@@ -1937,6 +2088,7 @@ ja = シリーズ、映画、エピソード
 it = Serie, film ed episodi
 vi = Phim bộ, phim lẻ và tập
 ko = 시리즈, 영화, 에피소드
+ru = Сериалы, фильмы и серии
 
 [mp4.vid_search_none]
 note = A message when no show, film or episode matches what was typed in the Videos page's Search: %s is what was typed
@@ -1950,6 +2102,7 @@ ja = 「%s」に一致する動画はありません
 it = Nessun video corrisponde a "%s"
 vi = Không có video nào khớp "%s"
 ko = "%s"와 일치하는 동영상이 없습니다
+ru = Нет видео по запросу «%s»
 
 [mp4.all_search_none]
 note = A message when neither a song nor a video matches what was typed in the Library's Search, on a card with both: %s is what was typed
@@ -1963,6 +2116,7 @@ ja = 「%s」に一致するものはありません
 it = Nulla corrisponde a "%s"
 vi = Không có gì khớp "%s"
 ko = "%s"와 일치하는 항목이 없습니다
+ru = Ничего по запросу «%s»
 
 [mp4.ep_left]
 note = The end of a row in the player's list of episodes: how much is left of one that is started; %s is a time, "12 min". It starts with a capital where it starts with a word
@@ -1976,3 +2130,4 @@ ja = 残り %s
 it = Mancano %s
 vi = Còn %s
 ko = %s 남음
+ru = Ещё %s

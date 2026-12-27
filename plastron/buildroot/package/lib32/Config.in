@@ -12,3 +12,15 @@ config BR2_PACKAGE_LIB32
 	  sibling; this package copies them in. The RK3326 handhelds'
 	  CPUs run 32-bit programs (the kernel's CONFIG_COMPAT,
 	  board/px2/linux.config).
+
+config BR2_PACKAGE_LIB32_GL32
+	bool "lib32: OpenGL ES from gl32 (no 32-bit GPU driver)"
+	depends on BR2_PACKAGE_LIB32
+	select BR2_PACKAGE_GL32_SERVER
+	help
+	  For a handheld whose GPU driver exists as 64-bit only: the
+	  32-bit libraries are built without Mesa
+	  (configs/lib32gl_defconfig, FLAVOR=lib32gl), with ZyperOS's
+	  gl32 as their libEGL.so.1 and libGLESv2.so.2, and the image
+	  carries the 64-bit server they start,
+	  /usr/libexec/gl32-server (package/gl32).

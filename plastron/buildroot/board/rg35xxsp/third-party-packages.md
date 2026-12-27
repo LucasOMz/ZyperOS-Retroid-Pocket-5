@@ -9,9 +9,12 @@ the boot loader and the closed parts.
 |---|---|---|---|
 | alsa-lib | 1.2.15.3 | LGPL-2.1+ (library), GPL-2.0+ (aserver) | https://www.alsa-project.org/files/pub/lib |
 | busybox | 1.37.0 | GPL-2.0, bzip2-1.0.4 | https://www.busybox.net/downloads |
+| cardslot | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | dav1d | 1.5.3 | BSD-2-Clause | https://download.videolan.org/pub/videolan/dav1d/1.5.3 |
 | diatom | from its repository | MPL-2.0 | Diatom, https://github.com/tarikbc/ZyperOS (diatom/) |
+| dosfstools | 4.2 | GPL-3.0+ | https://github.com/dosfstools/dosfstools/releases/download/v4.2 |
 | dropbear | 2026.91 | MIT, BSD-2-Clause, Public domain, Unlicense, WTFPL | https://matt.ucc.asn.au/dropbear/releases |
+| e2fsprogs | 1.47.3 | GPL-2.0, MIT-like with advertising clause (libss and libet) | https://cdn.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.3 |
 | exfatprogs | 1.2.9 | GPL-2.0+ | https://github.com/exfatprogs/exfatprogs/releases/download/1.2.9 |
 | expat | 2.8.1 | MIT | https://github.com/libexpat/libexpat/releases/download/R_2_8_1 |
 | ffmpeg | 6.1.5 | LGPL-2.1+, libjpeg license | https://ffmpeg.org/releases |
@@ -50,9 +53,12 @@ the boot loader and the closed parts.
 | usbdrive | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | usbrole | 1.0 | GPL-3.0+ | plastron, https://github.com/ericreinsmidt/plastron |
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
+| vulkan-headers | 1.4.317 | Apache-2.0, MIT | https://github.com/KhronosGroup/Vulkan-Headers/archive/v1.4.317 |
 | wireless-regdb | 2026.05.30 | ISC | https://cdn.kernel.org/pub/software/network/wireless-regdb |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |
+| x264 | baee400fa9ced6f5481a728138fed6e867b0ff7f | GPL-2.0+ | https://code.videolan.org/videolan/x264.git |
 | xz | 5.8.3 | Public Domain, BSD-0-Clause, GPL-2.0+, GPL-3.0+, LGPL-2.1+ | https://github.com/tukaani-project/xz/releases/download/v5.8.3 |
 | zyper-meshnet | 6.2.6 | GPL-3.0-only, vendored dependencies licenses probably not listed | https://github.com/NordSecurity/libtelio/archive/v6.2.6 |
+| zyper-tailscale | 1.106.8 | GPL-3.0-only (the program), BSD-3-Clause (Tailscale), vendored dependencies licenses probably not listed | https://github.com/tailscale/tailscale/archive/v1.106.8 |
 | zyperos | from its repository | GPL-3.0+ | ZyperOS, https://github.com/tarikbc/ZyperOS |
 | zyperos-eq | 1.0 | GPL-3.0 (plugin), LGPL-2.1+ (ladspa.h) | plastron, https://github.com/ericreinsmidt/plastron |

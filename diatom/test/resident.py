@@ -147,6 +147,15 @@ check(f"each of {NCORES} resident cores, and both games after, reads its option'
 check("no core goes without an option table",
       not any("no free table" in l for l in log), [l for l in log if "no free table" in l])
 
+# What Diatom holds, once a game (src/memline.h): the kernel's numbers, so on
+# Linux alone. The stub's copies stay open, one more a run.
+if sys.platform == "linux":
+    mem = lines(log, "diatom: memory after the game: ")
+    opened = [l.split("; ")[1] for l in mem]
+    check("a line of memory after each game, with the cores open by then",
+          opened == [f"{n} core(s) open" for n in range(1, NCORES + 1)] + [f"{NCORES} core(s) open"] * 2,
+          mem)
+
 exts, paths = lines(log, "stubcore: ext"), lines(log, "stubcore: path=")
 check("a run with no game is refused GET_GAME_INFO_EXT",
       exts[:NCORES] == ["stubcore: ext none"] * NCORES, exts[:NCORES])
@@ -220,6 +229,23 @@ check("a core that wants a file is told each by the staged file's name",
       got == ["/tmp/diatom-" + w for w in want], got)
 check("and finds the game in it", lines(log, "stubcore: file") ==
       ["stubcore: file read head=STUB"] * len(KINDS), lines(log, "stubcore: file"))
+
+# Every shelf of config/systems.cfg that takes zips, to a core that opens all
+# it lists and is built for no pack: a nameless entry is a game's bytes, so its
+# kind is a game's, never a Beehive pack's (.hive), which reads the bytes as a
+# zip and refuses the game. A cartridge's kind stands before it in the row.
+SHELVES = []
+with open(f"{os.path.dirname(ROOT)}/config/systems.cfg") as f:
+    for row in f:
+        c = row.rstrip("\n").split("|")
+        if c[0] == "sys" and "zip" in c[7].split(",") and "hive" in c[7].split(","):
+            SHELVES.append((c[4], c[7]))
+check("the shelves of packs and zips are found", {"MD", "SFC", "PCE"} <= {t for t, _ in SHELVES}, SHELVES)
+for tag, kinds in SHELVES:
+    ran, log = session(f"shelf{tag}", [(cores[0], zipped("nameless", "nameless.rom") + f"\tkinds={kinds}")],
+                       STUBCORE_EXTRACT="1", STUBCORE_EXTS="|".join(k for k in kinds.split(",") if k != "zip"))
+    check(f"a nameless game in a zip is no Beehive pack on the {tag} shelf",
+          ran == [True] and told(log) and told(log)[0] not in ("hive", "rom"), (kinds, told(log)))
 
 # Its states: one made as the wrong console, then one made as the right one
 def state_lines(log):

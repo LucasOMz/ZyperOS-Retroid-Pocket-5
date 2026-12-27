@@ -15,6 +15,7 @@
 #include "music_screen.h"
 #include "net.h"
 #include "nowplaying_screen.h"
+#include "device/desk.h"
 #include "panel.h"
 #include "taskhold.h"
 #include "usbdrive_screen.h"
@@ -23,6 +24,9 @@
 #include "ui.h"
 #include "uisound.h"
 #include "zyperdraw.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
+#endif
 #include "levels.h"
 #ifdef ZYPEROS_DESK
 #include "device/desk.h"   /* desk_note_cover_looks: tools/desk's `state` */
@@ -804,7 +808,7 @@ static void mp4_front(app *a, bool now);
 
 bool mp4_open(app *a, const menu_style *over, void *ctx)
 {
-	/* From a panel of MP4's own (its menu, a song's More): MP4 is up
+	/* From a panel of MP4's own (its menu, a song's details): MP4 is up
 	 * already, and is not opened inside itself */
 	if (mp4_up()) return false;
 	snap_off();
@@ -1099,6 +1103,11 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 
 		tick_tint(a);
 		tick_theme(a);
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: this shelf. Before the frame, so a page
+		 * drawn in its place says so (draw_add_page) */
+		desk_note_focus("mp4", v->cursor, v->cursor < v->list.count ? sv_game(v, v->cursor)->title : "");
+#endif
 		/* As the main loop draws a shelf: the cover row's no-art sweep
 		 * plays here as on any shelf (draw_shelf_live) */
 		draw_shelf_live(a);

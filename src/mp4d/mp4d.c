@@ -588,6 +588,11 @@ static void *player(void *arg)
 				pthread_mutex_lock(&S.mu);
 				waited += 10;
 			}
+			/* It is what plays on that decides: a next one asked for here is
+			 * the end of nothing, or the launcher took END for the one it had
+			 * just asked for, and an episode was skipped and marked watched.
+			 * After a command that lets this one play on the end comes again */
+			if (q_len > 0 && !g_quit) continue;
 			S.state = ST_STOPPED;
 			S.ev_end = S.ev_state = 1;
 			dec_close(g_dec);

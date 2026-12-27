@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > About > Report a Bug, and Suggest an Idea. See report_screen.h;
+/* MENU > Help > Report a Bug, and Suggest an Idea. See report_screen.h;
  * the panel is src/reportpanel.c's, the link src/reportlink.c's, the logs
  * src/reportsend.c's. */
 #include "report_screen.h"
@@ -14,6 +14,7 @@
 #include "net.h"
 #include "panel.h"
 #include "platform.h"
+#include "posename.h"
 #include "reportcard.h"
 #include "reportlink.h"
 #include "reportpanel.h"
@@ -93,7 +94,7 @@ static struct {
 	bool     saved_here;  /* this visit put them on the card */
 	bool     page_sent;   /* File Transfer's page sent them, the card's copy gone */
 	bool     link_up;     /* USB File Transfer has its way (xfer_link_up) */
-	bool     wifi_off;    /* Wi-Fi was off when last looked at: X turns it on, else opens its list */
+	bool     wifi_off;    /* Wi-Fi was off when last looked at: Y turns it on, else opens its list */
 	unsigned link_at;     /* when that was looked at */
 	report_facts_now f;
 } g_rl;
@@ -114,14 +115,9 @@ static void logs_save(int why)
  * True online, and the logs started. */
 static bool logs_wifi(app *a)
 {
-	static wifi_net nets[WIFI_MAX_NETS];
-
-	if (wifi_status(NULL, 0, NULL, 0) != WIFI_OFF || wifi_known(nets, WIFI_MAX_NETS) <= 0 || !wifi_join_saved(a)) {
-		if (!a->running) return false;
-		wifi_screen(a);
-	}
+	wifi_join_any(a);
 	if (!a->running) return false;
-	g_rl.wifi_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
+	g_rl.wifi_off = !wifi_to_be_on();
 	if (reportsend_way() != RS_WAY_FREE) return false;
 	fprintf(stderr, "report: online now, the logs go to the Board\n");
 	g_rl.tried = true;
@@ -129,9 +125,9 @@ static bool logs_wifi(app *a)
 	return true;
 }
 
-/* X's job now: none, Wi-Fi, or USB File Transfer, while the logs are on the
+/* Y's job now: none, Wi-Fi, or USB File Transfer, while the logs are on the
  * card (or could not go there) */
-enum { RX_NONE, RX_WIFI, RX_USB };
+enum { RY_NONE, RY_WIFI, RY_USB };
 
 /* A host shot's radio (report_shot): -1 the handheld's own */
 static int g_radio_pose = -1;
@@ -141,14 +137,14 @@ static bool has_radio(void)
 	return g_radio_pose >= 0 ? g_radio_pose : plat_has_wifi();
 }
 
-static int x_job(void)
+static int y_job(void)
 {
 	rs_stage st = reportsend_stage();
 
-	if (g_rl.idea || g_rl.page_sent) return RX_NONE;
-	if (st != RS_SAVED && !(st == RS_FAILED && reportsend_to_card())) return RX_NONE;
-	if (has_radio()) return RX_WIFI;
-	return g_rl.link_up ? RX_USB : RX_NONE;
+	if (g_rl.idea || g_rl.page_sent) return RY_NONE;
+	if (st != RS_SAVED && !(st == RS_FAILED && reportsend_to_card())) return RY_NONE;
+	if (has_radio()) return RY_WIFI;
+	return g_rl.link_up ? RY_USB : RY_NONE;
 }
 
 /* A frame's look at the logs: started at once on Wi-Fi, then followed to
@@ -174,7 +170,7 @@ static void logs_step(void)
 			g_rl.saved_here = false;
 		}
 	}
-	/* USB File Transfer's way, for X, looked at twice a second while the
+	/* USB File Transfer's way, for Y, looked at twice a second while the
 	 * logs are on the card of a handheld with no radio */
 	if (!has_radio() && reportsend_stage() == RS_SAVED && plat_now_ms() - g_rl.link_at >= 500) {
 		g_rl.link_at = plat_now_ms();
@@ -198,14 +194,15 @@ static const char *screen_legend(void)
 {
 	static char packed[320];
 	key_hint h[3];
-	int n = 0, x = x_job();
+	int n = 0, y = y_job();
 
-	/* X while the logs are on the card: Wi-Fi to send them, or USB File
-	 * Transfer, whose page sends them through a computer */
-	if (x == RX_WIFI) h[n++] = (key_hint){ "X", g_rl.wifi_off ? T(S_REPORT_WIFI_ON) : T(S_MENU_WIFI) };
-	else if (x == RX_USB) h[n++] = (key_hint){ "X", XFER_NAME_CABLE };
-	/* Suggest an Idea sends nothing: B alone */
-	if (!g_rl.idea) h[n++] = (key_hint){ "Y", T(S_REPORT_WHAT) };
+	/* Y while the logs are on the card, the page's second action: Wi-Fi to
+	 * send them, or USB File Transfer, whose page sends them through a
+	 * computer */
+	if (y == RY_WIFI) h[n++] = (key_hint){ "Y", g_rl.wifi_off ? T(S_REPORT_WIFI_ON) : T(S_MENU_WIFI) };
+	else if (y == RY_USB) h[n++] = (key_hint){ "Y", XFER_NAME_CABLE };
+	/* X, the details of the report. Suggest an Idea sends nothing: B alone */
+	if (!g_rl.idea) h[n++] = (key_hint){ "X", T(S_REPORT_WHAT) };
 	h[n++] = (key_hint){ "B", T(S_REPORT_KEY_BACK) };
 	keyhints_pack(h, n, packed, sizeof packed);
 	return packed;
@@ -234,7 +231,7 @@ static int report_rows(menu_row *rows)
 		break;
 	case RS_NONE:    break;
 	}
-	rows[RR_QR] = (menu_row){ g_rl.f.link, g_rl.f.most, false };
+	rows[RR_QR] = (menu_row){ g_rl.f.link, g_rl.f.most, !g_rl.f.ticket[0] };   /* live: open */
 	rows[RR_WORDS] = g_rl.idea ? (menu_row){ T(S_REPORT_IDEA_ROW), T(S_REPORT_IDEA_SCAN), false }
 	                           : (menu_row){ T(S_REPORT_ROW), T(S_REPORT_SCAN), false };
 	rows[RR_ADDR] = (menu_row){ REPORT_ADDR, status, !g_rl.idea && reportsend_stage() == RS_SENT };
@@ -253,6 +250,7 @@ void report_panel(app *a, const menu_row *rows, int n, mm_pose pose)
 	memset(&p, 0, sizeof p);
 	p.qr = rows[RR_QR].label;
 	p.qr_most = rows[RR_QR].value;
+	p.open = rows[RR_QR].live;
 	p.title = rows[RR_WORDS].label;
 	p.line = rows[RR_WORDS].value;
 	p.addr = rows[RR_ADDR].label;
@@ -330,8 +328,8 @@ static void sends_draw(app *a)
 	menu_draw_caption(a, T(S_REPORT_WHAT), rows, n, -1, 0, MENU_ZYPEROS, NULL, false, 0, NULL);
 }
 
-/* Y: its own panel, read-only as About's pages are, with no legend (they
- * have none) so its five rows fit; B or Y goes back. The logs go on meanwhile.
+/* X: its own panel, read-only as About's pages are, with no legend (they
+ * have none) so its five rows fit; B or X goes back. The logs go on meanwhile.
  * True when the handheld powered off from it. */
 static bool sends_screen(app *a)
 {
@@ -350,7 +348,7 @@ static bool sends_screen(app *a)
 			return true;
 		}
 		if (menu_leaving(a)) done = true;
-		if (a->in.pressed[IN_Y]) {
+		if (a->in.pressed[IN_X]) {
 			uisound_play(DS_SOUND_BACK);
 			done = true;
 		}
@@ -399,15 +397,15 @@ static void code_screen(app *a, bool idea)
 		}
 		if (menu_leaving(a)) done = true;
 		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
-		if (!done && !idea && a->in.pressed[IN_Y]) {
+		if (!done && !idea && a->in.pressed[IN_X]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (sends_screen(a)) return;
 			if (!a->running) break;
 			continue;
 		}
-		if (!done && a->in.pressed[IN_X] && x_job() != RX_NONE) {
+		if (!done && a->in.pressed[IN_Y] && y_job() != RY_NONE) {
 			uisound_play(DS_SOUND_ACCEPT);
-			if (x_job() == RX_WIFI) {
+			if (y_job() == RY_WIFI) {
 				logs_wifi(a);
 			} else {
 				/* its page sends them through the computer, and removes
@@ -434,7 +432,7 @@ static void code_screen(app *a, bool idea)
 			char text[512];
 
 			g_rl.tried = true;
-			g_rl.wifi_off = has_radio() && wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
+			g_rl.wifi_off = has_radio() && !wifi_to_be_on();
 			if (way == RS_WAY_METERED) {
 				cq_text(CQ_REPORT_METERED, text, sizeof text);
 				if (confirm_ask(a, CQ_REPORT_METERED, text)) {
@@ -503,20 +501,20 @@ bool report_shot(app *a, const char *state)
 	else if (!strcmp(state, "failed")) reportsend_pose(RS_FAILED, 0, NULL, 0);
 	else if (!strcmp(state, "limit")) reportsend_pose(RS_LIMIT, 0, NULL, 0);
 	else if (!strcmp(state, "sent") || !strcmp(state, "what")) {
-		reportsend_pose(RS_SENT, 1840000, "k7q2m9xa2b", 0);
-		snprintf(g_rl.f.ticket, sizeof g_rl.f.ticket, "k7q2m9xa2b");
+		reportsend_pose(RS_SENT, 1840000, pose_ticket("k7q2m9xa2b"), 0);
+		snprintf(g_rl.f.ticket, sizeof g_rl.f.ticket, "%s", pose_ticket("k7q2m9xa2b"));
 	} else if (!strcmp(state, "saving")) {
 		reportsend_pose(RS_PACKING, 0, NULL, 0);
 		reportsend_pose_card();
 	} else if (!strcmp(state, "saved") || !strcmp(state, "what-card")) {
-		/* no radio: on the card, X for USB File Transfer's page */
+		/* no radio: on the card, Y for USB File Transfer's page */
 		reportsend_pose(RS_SAVED, 1840000, NULL, 0);
 		reportsend_pose_card();
 		g_rl.why = WHY_RADIOLESS;
 		g_radio_pose = 0;
 		g_rl.link_up = true;
 	} else if (!strcmp(state, "saved-wifi")) {
-		/* Wi-Fi off, Not Now: on the card, X to turn Wi-Fi on */
+		/* Wi-Fi off, Not Now: on the card, Y to turn Wi-Fi on */
 		reportsend_pose(RS_SAVED, 1840000, NULL, 0);
 		reportsend_pose_card();
 		g_rl.why = WHY_WIFI;

@@ -126,6 +126,8 @@ def run(tmp, name, setup, wait_s=30.0):
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
         db.execute("insert or replace into settings(key,value) values('saver','2')")
+        # Game Videos: a new handheld has the clock (src/saver.h)
+        db.execute("insert or replace into settings(key,value) values('saver.shows','1')")
     (base / 'ZyperOS/.last').write_text('SFC\nAlpha.sfc\n\n')
     sock = Path(tempfile.gettempdir()) / f'zyperos-saverart-{os.getpid()}-{name}.sock'
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
@@ -149,7 +151,11 @@ def run(tmp, name, setup, wait_s=30.0):
                 while time.time() < end and 'saver: starts' not in logfile.read_text() \
                         and 'saver: nothing to show' not in logfile.read_text():
                     time.sleep(0.1)
-                time.sleep(0.3)
+                # Its first game is said after its start, once its cover is
+                # read: waited for too
+                while time.time() < end and 'saver: starts' in logfile.read_text() \
+                        and 'saver: SNES/' not in logfile.read_text():
+                    time.sleep(0.1)
                 ask(sock, 'quit')
                 p.wait(timeout=10)
         finally:

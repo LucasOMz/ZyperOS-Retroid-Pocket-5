@@ -1,8 +1,8 @@
 # ZyperOS Installer
 
-Puts [ZyperOS](../README.md) on a microSD card for the
-GKD Pixel 2 or the TrimUI Brick, or updates a card that already has it
-without touching the games, music and saves on it. For macOS, Windows and
+Puts [ZyperOS](../README.md) on a microSD card for each handheld it runs
+on, or updates a card that already has it without touching the games, music
+and saves on it. For macOS, Windows and
 Linux.
 
 Its window is in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
@@ -48,7 +48,7 @@ The window asks one thing at a time, with **Back** and **Next** under it
 and the steps at the top: a step done has a tick, and a click on it goes
 back there. **Next** stays off until the step has its answer, and the line
 beside it says what is missing. A step with nothing to ask for your choices
-is left out (the board for every handheld but the R36S, which ZyperOS for
+is left out (the board or panel for a handheld with only one, which ZyperOS for
 Add, the extras when nothing can go on that card).
 
 1. **Handheld:** each device the newest release has a card image for
@@ -92,8 +92,15 @@ Add, the extras when nothing can go on that card).
      and PortMaster's file, if chosen, are copied first, while the ZYPEROS
      partition is still mounted (PortMaster's file is downloaded before
      anything is written). Any other card says why it can't be updated.
+   - **Fix a dark screen**, an R36S's card that Update card can take: for
+     an R36S that shows nothing since the update. It is Update card, with
+     `zy_start=plain` and `zy_quick=0` written in `r36s-boot.txt` once each
+     whatever the card had (`install.rs`, `Dark`); the Board step stays as
+     Update card has it, and the end says to put the card in and press
+     POWER. Refused, with nothing written, for any other handheld's image.
    - **Erase and install**, any card, never chosen by itself and in
-     warning's color: the card is erased, and ZyperOS goes on. A card has
+     warning's color: the card is erased, its games, saves and settings
+     too, and ZyperOS goes on. A card has
      no ZYPEROS partition until its first start makes it, so your PICO-8,
      if chosen, goes in `pico8/` on the image's boot partition, on its way
      to the card, and the first start moves it to `Bios/PICO-8`. An update
@@ -103,7 +110,9 @@ Add, the extras when nothing can go on that card).
      no ports), on a card that has started in the handheld: your PICO-8
      and PortMaster's file only, copied to its ZYPEROS partition. No system
      is written, and no password is asked.
-4. **Board** (the R36S only, when a system is written): the name printed
+4. **Board** (the R36S and the handhelds on its card, when a system is
+   written; the BatleXP G350 and the RG35XX SP have **Panel** here, their
+   screen panel): the name printed
    on the board, under the back cover, for the panel its card drives: the
    most common boards first (R36S-V12, V21, V22, V30), then the others,
    then each panel by its own name. Each board's panel is the one its stock
@@ -113,7 +122,26 @@ Add, the extras when nothing can go on that card).
    there, and the card is read back whole after the write, as always. *Not
    sure*, chosen at first, writes nothing: the card drives panel 4, its own
    default. If the screen stays black, pick another board and install again
-   (or edit `r36s-boot.txt` on a computer, as the file says).
+   (or edit `r36s-boot.txt` on a computer, as the file says). An update
+   keeps two of the card's own lines whatever the board, *Not sure* and the
+   RGB20S too, once each: `zy_start=plain` (its last line) and `zy_quick=0`
+   (any line of it); every other line is the image's.
+   *Read my stock card* shows the boards the card the R36S came with fits,
+   by the device tree its boot partition starts, and *Choose a .dtb file*
+   the same from a copy of the tree (`src-tauri/src/stocktree.rs`; what each
+   board's tree says is `stock-boards.json`, which `make installer-data`
+   writes). It reads only a volume the computer has mounted, asks for no
+   password. The only board it fits is picked; of several the player picks
+   one, or *Not sure*, before going on. Where the name printed on a
+   board and its tree disagree about the panel, the tree is right, as it
+   drives that screen; the printed name chooses only among the boards shown.
+   The stock card is never the card written, though it was in the same
+   reader: a card is known by the ids on it (`cards.rs`, `Card`'s `key`: its
+   partitions' and volumes', the disk's own on Windows) and its size, asked
+   again before the write and once more with the disk open. Another card, or
+   one whose ids can't be read, is chosen again first. Two blank cards of one
+   size are alike, and so are two just written from one image and not started yet: the Review
+   step's name and size are all there is to tell them by.
 5. **ZyperOS** (when a system is written): the latest release, downloaded
    from GitHub and checked against the release's `SHA256SUMS`; or an image
    file on your computer (`ZyperOS-v<version>-<device>.img.xz`, or a plain
@@ -217,7 +245,14 @@ card now, and **Back** goes to the review with every choice as it was.
 
 - Only removable media is listed: an SD card in a reader (the Mac's built-in
   reader included) or a flash drive. Fixed disks are never offered, external
-  ones included.
+  ones included. On Linux that is what the disk says of itself (`lsblk`'s
+  RM, or the kernel's `SD` for a card in the computer's own slot), never that
+  it is on a USB port or named `mmcblk`, as a backup drive and a soldered eMMC
+  are, nor RM on a disk that is not on USB, its bus named or not. A disk that looks fixed but could be
+  a card in an odd reader is shown there with the reason and can't be chosen.
+- The only card in the computer is chosen by itself, but not one larger than
+  256 GB with no ZyperOS on it: that one has to be clicked.
+- A card is not written while another in the computer looks the same.
 - The disk the computer runs from is never offered, removable or not: a Mac
   or a PC started from a USB drive, a Linux live stick.
 - Just before the disk is opened, the card is looked for again: it must be
@@ -342,6 +377,8 @@ it is published; its device is offered even when the release has no image
 for it. The page also opens in a plain browser, on made-up cards and a
 made-up write, to look at the design: serve `ui/` and open it (add
 `?r36s` for an image file that is the R36S's, which shows its board choice,
+`&stock=clone`, `k36`, `other`, `no-card`, `several` or `unclear` for the
+stock card it then reads,
 `?image=brickpro` for a Brick image file that carries the TrimUI Brick Pro,
 `?release` for a release to download, the Pixel 2's only, `&brick` for the
 Brick's too, `?nocard` for no card, and

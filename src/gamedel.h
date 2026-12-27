@@ -41,6 +41,12 @@
  * about forty (saves, states, media, the set) */
 #define GD_MAX  192
 
+/* What Sync shares, in gd_card.keep_saves */
+#define GD_SYNC_SAVES  1u
+#define GD_SYNC_STATES 2u
+#define GD_SYNC_CHEATS 4u   /* and which of them are on, and a game's Core choice */
+#define GD_SYNC_LISTS  8u   /* the favorites */
+
 /* The card's three roots */
 typedef struct {
 	const char *roms;     /* Roms/ */
@@ -49,9 +55,13 @@ typedef struct {
 	/* Cheats/, a folder per console (src/cheats.h); NULL leaves a game's
 	 * cheat files where they are */
 	const char *cheats;
-	/* Sync on (DESIGN.md 11.83, my pick: Only the Game): its saves and
-	 * states stay, here and on the other devices, for when it comes back */
-	bool keep_saves;
+	/* Sync on (DESIGN.md 11.83, my pick: Only the Game): its saves, states
+	 * and cheats stay, here and on the other devices, for when it comes back.
+	 * Not a port's states: Sync never has them (src/syncfolders.c).
+	 * Delete Game asks whether it is 0; Rename which of them Sync shares
+	 * (GD_SYNC_*, gr_synced in src/gamern.h): those stay under the old name
+	 * too, and the new one gets copies */
+	unsigned keep_saves;
 	/* The installer's backups of its saves and states too (gd_backups): one
 	 * look into Saves/, the console's folder of it and its states folder.
 	 * Rename asks for them. Delete Game will once an installer that writes them
@@ -87,7 +97,10 @@ typedef enum {
 	GD_FILE,        /* one file */
 	GD_BESIDE,      /* one beside a battery save, which may be the save's own data */
 	GD_TREE,        /* a folder and everything in it: the game's own */
-	GD_EMPTY_DIR    /* a folder, only when nothing is left in it */
+	GD_EMPTY_DIR,   /* a folder, only when nothing is left in it */
+	GD_STATE        /* a file of a port's states: a power cut can leave two of
+	                 * them on one data (src/portkeep.h), so each is asked
+	                 * against the plan's others before it is deleted */
 } gd_kind;
 
 typedef enum {
@@ -109,6 +122,7 @@ typedef struct {
 	int           kept;           /* paths another game shares, left */
 	gd_why        why;
 	char          bad[GD_PATH];   /* the path refused, for the log */
+	char          top[GD_PATH];   /* the card's top folder, above Roms */
 } gd_plan;
 
 /* A BIOS set: an arcade .zip or .7z whose name is one the cores read as the
@@ -133,6 +147,10 @@ const char *gd_state_base(const char *file, const char *name, bool hooked);
  * can't be read (0 when it isn't there). */
 int gd_backups(const char *dir, const char *const *names, int n,
                void (*got)(void *ctx, int which, const char *entry), void *ctx);
+
+/* Whether a port has a save state in the folder `states` (gd_card.states):
+ * the question before its delete says that they go */
+bool gd_port_states(const char *states, const char *folder, const char *file);
 
 /* Whether a shelf's games can be deleted here at all: every shelf's. A port
  * is a script, the folders it runs from and PortMaster's shared libraries;
@@ -171,8 +189,10 @@ void gd_plan_run(const gd_plan *p, gd_done *out);
  * game rather than by the file. */
 int gd_forget(const char *folder, const char *tag, const char *file);
 /* The same, its favorite and its play time kept with `keep_play` (Sync on:
- * the other devices keep them, and they would come back from them) */
-int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play);
+ * the other devices keep them, and they would come back from them), and
+ * which of its cheats are on with `keep_cheats` (Sync on: a switch taken
+ * away here is off on the other devices too, src/syncgroups.h) */
+int gd_forget_with(const char *folder, const char *tag, const char *file, bool keep_play, bool keep_cheats);
 
 /* Where a shelf's cursor goes when entry `at` of `count` is taken off it:
  * the next game, which is now at `at`, or the one before at the end. -1

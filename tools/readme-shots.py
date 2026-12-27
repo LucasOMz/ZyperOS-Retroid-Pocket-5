@@ -237,6 +237,8 @@ SHOTS={
     'update':('demo','PS1',['--update']),
     # The screensaver (DESIGN.md 11.37) over the focused game's screenshot,
     # which is the picture its video snap would be
+    # The clock, at night over Maringá, and Game Videos below
+    'screensaver-clock':('demo','PS1',['--saver','clock','21:40','--saver-south']),
     'screensaver':('demo','PS1',['--saver','--saver-pic','{art}/Sony_-_PlayStation/Named_Snaps/Metal Gear Solid (USA).png']),
     'ports':('ports','PRT',['--screen','games']),
     # The in-game menu over a port, and the first of its Controls pages: what
@@ -340,8 +342,11 @@ DARK=['systems','menu','topbar','nowplaying','video-controls','video-full','medi
 # A shot whose screen draws its own clock, outside the status corner, so the
 # launcher's corner check (shot_corner_clear in src/main.c) reports this after
 # writing a right picture: the charging screen's clock is its own (DESIGN.md
-# 11.25). Accepted for that shot alone, by its exact words.
-CORNER_OWN={'charging':'no corner drawn, though --status gave it something to show'}
+# 11.25); and the tutorial, which has no corner, on a handheld whose clock was
+# never set, a date only --status can give. Accepted for those shots alone, by
+# its exact words.
+CORNER_OWN={'charging':'no corner drawn, though --status gave it something to show',
+            'tour-saver-clock-unset':'no corner drawn, though --status gave it something to show'}
 # MENU > System Update as a card with two system slots sees an update (83 MB,
 # the size of the Pixel 2's two-slot test download, tarikbc/ZyperOS#59)
 UPDATE_NOTES=[
@@ -832,7 +837,8 @@ class DevTools:
         data=json.dumps({'id':self.n,'method':method,'params':params}).encode()
         mask=os.urandom(4);head=bytearray([0x81])
         if len(data)<126: head.append(0x80|len(data))
-        else: head.append(0x80|126);head+=struct.pack('>H',len(data))
+        elif len(data)<65536: head.append(0x80|126);head+=struct.pack('>H',len(data))
+        else: head.append(0x80|127);head+=struct.pack('>Q',len(data))
         self.s.sendall(bytes(head)+mask+bytes(b^mask[i%4] for i,b in enumerate(data)))
     def call(self,method,**params):
         self._send(method,params)
@@ -886,13 +892,15 @@ def end_chrome(browser,profile):
     browser process does not wait for its network service, which writes its
     state into the profile's Default as it ends, after the browser has. The
     processes to wait for are the ones Chrome lists itself: Google Chrome's
-    updater, which it starts and which stays 20 s and more, is not one."""
+    updater, which it starts and which stays 20 s and more, is not one. Nor
+    is a page's renderer: it has no file of the profile open, and one of a tab
+    nobody looked at can wait a minute for the processor on a busy computer."""
     others=[];port=profile/'DevToolsActivePort'
     try:
         if browser.poll() is None and port.is_file() and len(port.read_text().split())==2:
             number,path=port.read_text().split()
             dt=DevTools(f'ws://127.0.0.1:{number}{path}')
-            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid]
+            others=[p['id'] for p in dt.call('SystemInfo.getProcessInfo')['processInfo'] if p['id']!=browser.pid and p['type']!='renderer']
             dt.s.close()
     finally:
         browser.terminate()

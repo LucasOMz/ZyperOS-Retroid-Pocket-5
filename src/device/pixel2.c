@@ -15,17 +15,22 @@
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
  * launcher has the screen back. */
+#include "../startearly.h"
+#include "startword.h"
+#include "portpad.h"
 #include "atomic.h"
 #include "bootlock.h"
 #include "bootmount.h"
 #include "gadget.h"
 #include "charging.h"
 #include "charging_rule.h"
+#include "aout_route.h"   /* aout_now: a DAC or a headset has the sound */
 #include "audioout.h"
 #include "clamp.h"
 #include "db.h"
 #include "device.h"
 #include "displayback.h"
+#include "recplane.h"
 #include "fileio.h"
 #include "fnswitch.h"   /* the FN switch's job: plat_mute_poll mutes while it holds Mute */
 #include "heldframe.h"
@@ -39,10 +44,15 @@
 #include "portmenu.h"
 #include "screenfx_draw.h"
 #include "spawn.h"
+#include "speakerquiet.h"
 #include "thermal.h"
 #include "wdog.h"
 
 #include <SDL_syswm.h>
+#include <drm/drm.h>
+#include <drm/drm_mode.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
 
 /* What tells this file's RK3326 handhelds apart, for the ones that build it
  * with their own (src/device/r36s.c): the card's folder. Their controls are
@@ -130,8 +140,11 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <linux/fb.h>
 #include <linux/input.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
+#include "../safemove.h"
+#include "evown.h"
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -288,7 +301,7 @@ int plat_boot_theme(const char *text)
 	ok = ok && (write(fd, text, len) == (ssize_t)len || boot_theme_failed("write", tmp));
 	ok = ok && (fsync(fd) == 0 || boot_theme_failed("fsync", tmp));
 	if (fd >= 0 && close(fd) && ok) ok = boot_theme_failed("close", tmp);
-	ok = ok && (rename(tmp, path) == 0 || boot_theme_failed("rename", path));
+	ok = ok && (safe_rename(tmp, path) == 0 || boot_theme_failed("rename", path));
 	if (!ok) unlink(tmp);
 	/* The whole card's, after a big transfer as long as it takes (wdog.h) */
 	wdog_hold("the card's sync");
@@ -327,6 +340,7 @@ static Uint32        display_lost_at;
  * which the flip it does not have would have taken */
 #define HELD_FRAME_MS 16
 
+static SDL_Renderer *soft_ren;         /* the first picture's, while it is drawn (plat_soft_begin) */
 SDL_Renderer *plat_renderer(void) { return ren; }
 
 /* DRM master, by its ioctl from the kernel's drm.h rather than libdrm, the
@@ -341,8 +355,12 @@ SDL_Renderer *plat_renderer(void) { return ren; }
  * game comes first, the display let go for it (device_display_release): a
  * start straight back into the game the power went in sends that game before
  * this process has drawn anything. */
+/* The start's first program shows the logo at rest and no splash, unless the
+ * home is late: it makes early.splash before it starts one (zystart.c) */
+static bool no_splash;
 static void signal_splash(int sig)
 {
+	if (no_splash && access("/dev/early.splash", F_OK) != 0) return;
 	DIR *proc = opendir("/proc");
 	struct dirent *e;
 
@@ -382,6 +400,8 @@ static void display_gamma(const char *when);
 /* The first frame is up and the splash ended (plat_present): a video init
  * after it is the launcher's own again, after a game in its own process */
 static bool video_shown;
+static pthread_t video_thread;
+static bool      video_thread_known;
 
 static void take_from_splash(void)
 {
@@ -430,6 +450,209 @@ static void take_from_splash(void)
 	}
 }
 
+/* ---- the first picture, without the graphics (plat_soft_begin) ----------- */
+
+static SDL_Surface *soft_canvas;
+static int          soft_fd = -1;      /* the picture's own DRM file: it goes when this closes */
+
+SDL_Renderer *plat_soft_begin(void)
+{
+	soft_canvas = SDL_CreateRGBSurfaceWithFormat(0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+	soft_ren = soft_canvas ? SDL_CreateSoftwareRenderer(soft_canvas) : NULL;
+	if (!soft_ren) { if (soft_canvas) SDL_FreeSurface(soft_canvas); soft_canvas = NULL; return NULL; }
+	SDL_SetRenderDrawBlendMode(soft_ren, SDL_BLENDMODE_BLEND);
+	/* The logo told now: it lets go of the display while this draws */
+	if (!px_splash.told) { px_splash.told = 1; tell_splash(); }
+	return soft_ren;
+}
+
+/* The renderer is not destroyed: the few pictures kept outside the usual
+ * places (the top bar's) are remade when they see another one, and give the
+ * old ones back to it then */
+void plat_soft_end(void) { soft_ren = NULL; }
+
+static void soft_let_go(void) { if (soft_fd >= 0) ioctl(soft_fd, DRM_IOCTL_DROP_MASTER, 0); }
+static void soft_forget(void) { if (soft_fd >= 0) close(soft_fd); soft_fd = -1; }
+
+/* The canvas onto the panel: a buffer of the kernel's own, shown by a
+ * mode-set at the mode the panel has */
+static void soft_present(void)
+{
+	uint32_t crtcs[4], cons[4], encs[4], *px, *flat = NULL;
+	struct drm_mode_modeinfo modes[8];
+	struct drm_mode_card_res res;
+	struct drm_mode_get_connector c;
+	struct drm_mode_create_dumb d;
+	struct drm_mode_map_dumb m;
+	struct drm_mode_fb_cmd f;
+	struct drm_mode_crtc s;
+	SDL_Surface *out;
+	char p[32];
+	int i, w, h, err = 0, took;
+	bool turned;
+
+	start_early_mark("soft-drawn");
+	SDL_RenderPresent(soft_ren);       /* what is queued, into the canvas */
+	for (i = 0; i < 2 && soft_fd < 0; i++) {
+		snprintf(p, sizeof p, "/dev/dri/card%d", i);
+		if ((soft_fd = open(p, O_RDWR | O_CLOEXEC)) < 0) continue;
+		memset(&res, 0, sizeof res);
+		res.crtc_id_ptr = (uintptr_t)crtcs; res.count_crtcs = 4;
+		res.connector_id_ptr = (uintptr_t)cons; res.count_connectors = 4;
+		res.encoder_id_ptr = (uintptr_t)encs; res.count_encoders = 4;
+		if (ioctl(soft_fd, DRM_IOCTL_MODE_GETRESOURCES, &res) || !res.count_crtcs || !res.count_connectors) soft_forget();
+	}
+	if (soft_fd < 0) { fprintf(stderr, "first picture: no display\n"); return; }
+	memset(&c, 0, sizeof c);
+	c.connector_id = cons[0]; c.modes_ptr = (uintptr_t)modes; c.count_modes = 8;
+	if (ioctl(soft_fd, DRM_IOCTL_MODE_GETCONNECTOR, &c) || !c.count_modes) goto no;
+	w = modes[0].hdisplay; h = modes[0].vdisplay; turned = h > w;
+	memset(&d, 0, sizeof d);
+	d.width = (uint32_t)w; d.height = (uint32_t)h; d.bpp = 32;
+	if (ioctl(soft_fd, DRM_IOCTL_MODE_CREATE_DUMB, &d)) goto no;
+	memset(&f, 0, sizeof f);
+	f.width = d.width; f.height = d.height; f.pitch = d.pitch; f.bpp = 32; f.depth = 24; f.handle = d.handle;
+	memset(&m, 0, sizeof m);
+	m.handle = d.handle;
+	if (ioctl(soft_fd, DRM_IOCTL_MODE_ADDFB, &f) || ioctl(soft_fd, DRM_IOCTL_MODE_MAP_DUMB, &m)) goto no;
+	px = mmap(NULL, d.size, PROT_READ | PROT_WRITE, MAP_SHARED, soft_fd, (off_t)m.offset);
+	if (px == MAP_FAILED) goto no;
+	{
+		/* Landscape as it is seen, the canvas in its middle */
+		const int sw = turned ? h : w, sh = turned ? w : h;
+		const canvasfit_box b = canvasfit_place((canvasfit_size){ ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, sw, sh);
+		SDL_Rect to = { (sw - b.w) / 2, (sh - b.h) / 2, b.w, b.h };
+
+		if (turned && !(flat = calloc((size_t)sw * (size_t)sh, 4))) goto no;
+		out = turned ? SDL_CreateRGBSurfaceWithFormatFrom(flat, sw, sh, 32, sw * 4, SDL_PIXELFORMAT_ARGB8888)
+		             : SDL_CreateRGBSurfaceWithFormatFrom(px, sw, sh, 32, (int)d.pitch, SDL_PIXELFORMAT_ARGB8888);
+		if (!out || SDL_SoftStretchLinear(soft_canvas, NULL, out, &to)) fprintf(stderr, "first picture: %s\n", SDL_GetError());
+		if (out) SDL_FreeSurface(out);
+		if (turned)
+			for (int y = 0; y < h; y++)
+				for (int x = 0; x < w; x++) px[(size_t)y * (d.pitch / 4) + (size_t)x] = flat[(size_t)x * (size_t)sw + (size_t)(sw - 1 - y)];
+		free(flat);
+	}
+	munmap(px, d.size);
+	start_early_mark("soft-scaled");
+	took = displayback_splash_take(&px_splash, soft_fd, NULL, SPLASH_TAKE_MS, &err);
+	memset(&s, 0, sizeof s);
+	s.crtc_id = crtcs[0]; s.fb_id = f.fb_id; s.set_connectors_ptr = (uintptr_t)cons; s.count_connectors = 1;
+	s.mode = modes[0]; s.mode_valid = 1;
+	if (took < 0 || ioctl(soft_fd, DRM_IOCTL_MODE_SETCRTC, &s)) goto no;
+	start_early_mark("soft-shown");
+	if (!g_port_menu) signal_splash(SIGTERM);
+	{
+		struct timespec now;
+		char line[64];
+		int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+
+		clock_gettime(CLOCK_BOOTTIME, &now);
+		snprintf(line, sizeof line, "zyperos: home drawn at %.3f s\n", now.tv_sec + now.tv_nsec / 1e9);
+		if (fd >= 0) { if (write(fd, line, strlen(line)) < 0) { /* not fatal */ } close(fd); }
+	}
+	return;
+no:
+	fprintf(stderr, "first picture: not shown (%s), the graphics' one comes\n", strerror(errno));
+	soft_forget();
+}
+
+/* ---- the first home over the logo (platform.h) --------------------------- */
+
+static struct { uint32_t pitch, w, h; uint64_t size; } pic_buf;
+
+static bool pic_read(void)
+{
+	FILE *f = fopen("/dev/early.pic", "r");
+	int n;
+
+	if (!f) return false;
+	n = fscanf(f, "%u %u %u", &pic_buf.pitch, &pic_buf.w, &pic_buf.h);
+	fclose(f);
+	return n == 3 && pic_buf.w && pic_buf.h && pic_buf.pitch >= pic_buf.w * 4;
+}
+
+/* plat_video_init's choice of the board by its panel, before its thread is
+ * there: the canvas is another one's from then on, and the first home is laid
+ * out on it. Asked of the kernel's frame buffer, which has the panel's own
+ * mode whether the logo fits it or not; only a board that has a twin waits
+ * for it */
+void plat_first_panel(void)
+{
+	struct fb_var_screeninfo v;
+	int fd = -1;
+
+	if (!plat_profile()->panel_twin) return;
+	for (int i = 0; i < 300 && (fd = open("/dev/fb0", O_RDONLY | O_CLOEXEC)) < 0; i++) usleep(1000);
+	if (fd < 0) return;
+	if (!ioctl(fd, FBIOGET_VSCREENINFO, &v) && plat_profile_panel((int)v.xres, (int)v.yres)) canvas_init(plat_profile());
+	close(fd);
+}
+
+SDL_Renderer *plat_first_begin(void)
+{
+	if (!pic_read()) { memset(&pic_buf, 0, sizeof pic_buf); return NULL; }
+	no_splash = true;
+	pic_buf.size = (uint64_t)pic_buf.pitch * pic_buf.h;
+	/* In the kernel's own frame buffer: nobody holds the display */
+	soft_fd = open("/dev/fb0", O_RDWR | O_CLOEXEC);
+	if (soft_fd < 0) return NULL;
+	soft_canvas = SDL_CreateRGBSurfaceWithFormat(0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+	soft_ren = soft_canvas ? SDL_CreateSoftwareRenderer(soft_canvas) : NULL;
+	if (soft_ren) SDL_SetRenderDrawBlendMode(soft_ren, SDL_BLENDMODE_BLEND);
+	return soft_ren;
+}
+
+/* The whole canvas over the logo. A panel whose rows stand (the Pixel 2's 480
+ * across, 640 down) has it turned, as plat_video_init's pass turns it */
+static void pic_whole(void)
+{
+	const bool turned = pic_buf.h > pic_buf.w;
+	const int sw = (int)(turned ? pic_buf.h : pic_buf.w), sh = (int)(turned ? pic_buf.w : pic_buf.h);
+	const canvasfit_box b = canvasfit_place((canvasfit_size){ ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, sw, sh);
+	const int left = (sw - b.w) / 2, top = (sh - b.h) / 2;
+	SDL_Surface *fit = soft_canvas;
+	uint8_t *px;
+
+	start_early_mark("soft-drawn");
+	SDL_RenderFlush(soft_ren);
+	if (b.w != ZYPEROS_SCREEN_W || b.h != ZYPEROS_SCREEN_H) {
+		fit = SDL_CreateRGBSurfaceWithFormat(0, b.w, b.h, 32, SDL_PIXELFORMAT_ARGB8888);
+		if (!fit || SDL_SoftStretchLinear(soft_canvas, NULL, fit, NULL)) {
+			fprintf(stderr, "first picture: not shown: %s\n", SDL_GetError());
+			if (fit) SDL_FreeSurface(fit);
+			return;
+		}
+	}
+	px = mmap(NULL, pic_buf.size, PROT_READ | PROT_WRITE, MAP_SHARED, soft_fd, 0);
+	if (px == MAP_FAILED) {
+		fprintf(stderr, "first picture: not shown: %s\n", strerror(errno));
+		if (fit != soft_canvas) SDL_FreeSurface(fit);
+		return;
+	}
+	for (int y = 0; y < b.h; y++) {
+		const uint32_t *in = (const uint32_t *)((const uint8_t *)fit->pixels + (size_t)y * (size_t)fit->pitch);
+
+		if (!turned) memcpy(px + (size_t)(top + y) * pic_buf.pitch + (size_t)left * 4, in, (size_t)b.w * 4);
+	}
+	/* Row by row of the panel: its memory is not cached, in order is fast */
+	for (int y = 0; turned && y < b.w; y++) {
+		uint32_t *out = (uint32_t *)(px + (size_t)(left + y) * pic_buf.pitch) + top;
+		const uint8_t *col = (const uint8_t *)fit->pixels + (size_t)(b.w - 1 - y) * 4;
+
+		for (int x = 0; x < b.h; x++) out[x] = *(const uint32_t *)(col + (size_t)x * (size_t)fit->pitch);
+	}
+	if (fit != soft_canvas) SDL_FreeSurface(fit);
+	munmap(px, pic_buf.size);
+	start_early_mark("soft-shown");
+	{
+		/* No splash over it (zystart.c) */
+		int fd = open("/dev/early.drawn", O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+
+		if (fd >= 0) close(fd);
+	}
+}
+
 /* The display back after a game: master, asked for for up to max_ms, then a
  * picture on the panel's CRTC for the next flip to replace. A game that
  * crashed holds master until the kernel closes its DRM file, and takes its
@@ -446,6 +669,8 @@ static bool take_back(unsigned max_ms, int *err)
 	/* Diatom set the table for its own steps; this is the backlight's value
 	 * now, which a game that crashed mid-step may have left untabled */
 	display_held = true;
+	/* One a program that crashed left over the frame */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
 	display_gamma("taking the display back");
 	/* With no panel found (said once, at the start), nothing to light */
 	lit = px_panel.crtc ? displayback_relight(drm_fd, &px_panel) : 0;
@@ -570,6 +795,7 @@ static void show_screen(void)
 		draw_picture(&dest, true);
 	}
 	SDL_RenderPresent(ren);
+	plat_frame_shown();
 	SDL_SetRenderTarget(ren, screen_tex);
 }
 
@@ -597,15 +823,23 @@ void plat_present(void)
 	Uint8 r, g, b, a;
 
 	wdog_feed();                    /* the loop came round (wdog.h) */
+	if (soft_ren) { if (pic_buf.w) pic_whole(); else soft_present(); return; }
 	SDL_GetRenderDrawColor(ren, &r, &g, &b, &a);
 	/* A video goes under the frame on the panel alone (show_screen), so a
 	 * shot of it is put together as the panel shows it */
 	plat_grab_frame(ren, under.on ? &(plat_under){ under.tex, under.src, under.dst, under.bg } : NULL);
 	plat_overlay_present(ren);
 	if (!video_shown) {
+		if (!video_thread_known) { video_thread = pthread_self(); video_thread_known = true; }
+		start_early_mark("first-present");
+		soft_let_go();
 		take_from_splash();
+		start_early_mark("display-taken");
 		show_screen();
+		start_early_mark("shown-1");
 		show_screen();
+		start_early_mark("shown-2");
+		soft_forget();
 		if (!g_port_menu) signal_splash(SIGTERM);
 		video_shown = true;
 	} else if (display_lost) {
@@ -624,10 +858,51 @@ void plat_present(void)
 	SDL_SetRenderDrawColor(ren, r, g, b, a);
 }
 
-void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_tex); }
+/* SDL's turned swap queues a flip and does not wait for it, so its landing is
+ * asked of the display's own file */
+bool device_frame_landed(int ms) { return displayback_landed(drm_fd, ms); }
+
+void plat_draw_to_screen(void) { if (soft_ren) SDL_SetRenderTarget(soft_ren, NULL); else SDL_SetRenderTarget(ren, screen_tex); }
 
 /* Every frame is drawn in screen_tex and then shown from it */
-SDL_Texture *plat_shown(void) { return screen_tex; }
+SDL_Texture *plat_shown(void) { return soft_ren ? NULL : screen_tex; }
+
+static bool sign_on;                /* a sign went up, and none was taken down since */
+
+/* A sign beside the frame, on the display's cursor window (src/recplane.h):
+ * a master's to put there, so taken down before the display is let go of */
+static recplane_panel sign_panel(void)
+{
+	return (recplane_panel){ display_held ? drm_fd : -1, px_panel.crtc, panel_w, panel_h };
+}
+
+bool plat_sign_room(int *w, float *scale)
+{
+	if (!display_held || display_lost || !video_shown || drm_fd < 0 || !px_panel.crtc) return false;
+	*w = panel_turn ? panel_h : panel_w;
+	*scale = (float)(panel_turn ? pic.h : pic.w) / ZYPEROS_SCREEN_W;
+	return true;
+}
+
+bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share)
+{
+	const recplane_panel p = sign_panel();
+
+	sign_on = px && recplane_show(&p, px, w, h, x, y, share);
+	/* One refused leaves none of the one before it either */
+	if (!sign_on) recplane_hide(&p);
+	return !px || sign_on;
+}
+
+/* The display given to a game, taken back and closed each take the sign down
+ * through plat_sign_show, so this is never a word from before */
+bool plat_sign_shown(void)
+{
+	int w;
+	float scale;
+
+	return sign_on && plat_sign_room(&w, &scale);
+}
 
 /* The picture as plat_save_screen writes it, drawn in a texture of the
  * panel's size and read back from there: the panel itself is not touched,
@@ -657,6 +932,14 @@ bool plat_save_screen_hidden(const char *path)
 	SDL_SetRenderTarget(ren, screen_tex);
 	if (t) SDL_DestroyTexture(t);
 	return ok;
+}
+
+/* The panel as it is seen: plat_save_screen_hidden's picture, turned back */
+bool plat_save_size(int *w, int *h)
+{
+	*w = panel_turn ? panel_h : panel_w;
+	*h = panel_turn ? panel_w : panel_h;
+	return true;
 }
 
 /* show_screen's picture, read back from the panel's own buffer before it is
@@ -738,8 +1021,6 @@ done:
 /* The thread that draws, the one plat_video_init ran on: the black frame
  * before the light goes off (plat_backlight) is drawn from it alone, since
  * the watchdog turns the light off from a thread of its own */
-static pthread_t video_thread;
-static bool      video_thread_known;
 
 bool plat_video_init(void)
 {
@@ -855,12 +1136,22 @@ bool plat_video_init(void)
 	return true;
 }
 
+void plat_video_hand_over(void)
+{
+	/* The next draw, from any thread, takes the renderer's context itself */
+	if (win) SDL_GL_MakeCurrent(win, NULL);
+	video_thread_known = false;
+}
+
 void plat_video_quit(void)
 {
 	if (screen_tex) { SDL_DestroyTexture(screen_tex); screen_tex = NULL; }
 	plat_osd_forget();
 	sfx_forget();
 	if (ren) { SDL_DestroyRenderer(ren); ren = NULL; }
+	/* While the display and its file are still this process's */
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	recplane_forget();
 	if (win) { SDL_DestroyWindow(win); win = NULL; }
 	drm_fd = -1;
 	display_held = false;
@@ -886,9 +1177,10 @@ unsigned device_game_wait(unsigned ms) { return ms; }
  * same). */
 void device_display_release(void)
 {
-	int err = 0;
-	int took = displayback_give(&px_splash, drm_fd, g_port_menu ? NULL : tell_splash,
-	                            SPLASH_TAKE_MS, &err);
+	int err = 0, took;
+
+	plat_sign_show(NULL, 0, 0, 0, 0, false);
+	took = displayback_give(&px_splash, drm_fd, g_port_menu ? NULL : tell_splash, SPLASH_TAKE_MS, &err);
 
 	if (took >= 0)
 		fprintf(stderr, "video: took the display from the splash in %d ms, for a game "
@@ -943,6 +1235,7 @@ static int fd_power = -1;   /* "rk805 pwrkey" */
 static int jack_fd = -1;    /* "rk817_int Headphones": the jack switch, for the settings */
 static int mute_fd = -1;    /* the FN switch's node, where RK_FN_SW names one */
 static int dbg_input;
+#include "outdev.c"        /* the pads and keyboards plugged in */
 /* The pad's sticks, where its profile has them (the R36S's): each axis
  * its profile reads, with its range and flat as the kernel gives them, told
  * to the engine (src/inengine.h), which makes their pushes buttons. The
@@ -987,6 +1280,15 @@ static void input_scan(void)
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		/* The handheld's own alone (evown.h): a keyboard plugged in may send
+		 * POWER and the volume keys, and a pad is not the handheld's. Nor
+		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
+		 * there while the in-game menu over a port runs: the joypad is
+		 * the menu's then */
+		if (!evown_fd(fd) || portpad_is_copy(fd)) {
+			close(fd);
+			continue;
+		}
 		memset(keys, 0, sizeof keys);
 		memset(sw, 0, sizeof sw);
 		memset(ff, 0, sizeof ff);
@@ -999,7 +1301,14 @@ static void input_scan(void)
 		 * named so, and the joypad is the menu's then */
 		if (BIT_IS_SET(keys, BTN_SOUTH)) {
 			char name[64] = "";
+			struct input_id id;
 
+			/* The launcher's pad is built in. A Bluetooth gamepad may
+			 * already be paired when the launcher starts. */
+			if (ioctl(fd, EVIOCGID, &id) == 0 && id.bustype == BUS_BLUETOOTH) {
+				close(fd);
+				continue;
+			}
 			ioctl(fd, EVIOCGNAME(sizeof name), name);
 			if (!strncmp(name, "ZyperOS ", 8)) keys[BTN_SOUTH / BITS_PER_LONG] &= ~(1UL << (BTN_SOUTH % BITS_PER_LONG));
 		}
@@ -1033,6 +1342,7 @@ bool plat_input_init(void)
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
+	outdev_start();
 	return true;
 }
 
@@ -1054,6 +1364,7 @@ void plat_input_flush(void)
 	drain(fd_pad);
 	drain(fd_keys);
 	drain(fd_power);
+	outdev_flush();
 	plat_menu_forget();
 }
 
@@ -1180,12 +1491,13 @@ static void poll_fd(int fd, in_state *st)
 
 void plat_input_wait(unsigned ms)
 {
-	struct pollfd p[3];
+	struct pollfd p[3 + OUTDEV_FDS];
 	nfds_t n = 0;
 
 	if (fd_pad >= 0)   p[n++] = (struct pollfd){ .fd = fd_pad,   .events = POLLIN };
 	if (fd_keys >= 0)  p[n++] = (struct pollfd){ .fd = fd_keys,  .events = POLLIN };
 	if (fd_power >= 0) p[n++] = (struct pollfd){ .fd = fd_power, .events = POLLIN };
+	n += outdev_fds(p + n);
 	/* POWER held in Hold mode: woken for the pill's next segment and the
 	 * hold's end, which no event marks; and the work behind every screen
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
@@ -1222,6 +1534,7 @@ void plat_input_poll(in_state *st)
 	poll_fd(fd_pad, st);
 	poll_fd(fd_keys, st);
 	poll_fd(fd_power, st);
+	outdev_poll(st);
 	plat_power_poll(st);
 	plat_menu_after(st);
 }
@@ -1372,15 +1685,19 @@ static void jack_open(void)
 	if (jack_fd < 0) fprintf(stderr, "settings: no headphone jack input node\n");
 }
 
-static int jack_present(void)
+/* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
+static int jack_state(void)
 {
 	unsigned long bits[NLONGS(SW_MAX)];
 
-	if (jack_fd < 0) return 0;
+	if (jack_fd < 0) return -1;
 	memset(bits, 0, sizeof bits);
-	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return 0;
+	if (ioctl(jack_fd, EVIOCGSW(sizeof bits), bits) < 0) return -1;
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
+
+/* For the volume's window: a jack not known is the speaker's */
+static int jack_present(void) { return jack_state() == 1; }
 
 static void ctl_write(const char *name, long raw)
 {
@@ -1401,20 +1718,41 @@ static void ctl_write(const char *name, long raw)
 static int muted = -1;      /* the FN switch's Mute: 1 muted, 0 not, -1 not read yet */
 #endif
 
+static spkquiet tv_quiet;          /* a TV plays the sound: src/speakerquiet.h */
+static bool tv_quiet_was;          /* whether it cut the speaker at the last write */
+
+/* Whether the speaker is quiet for a TV now: asked for, the TV watching, and
+ * the sound not on headphones (where the jack can be read), a DAC or a
+ * Bluetooth headset. Not while the jack should be read and is not known. */
+static bool tv_quiet_now(void)
+{
+	aout_state s;
+	aout_dest d;
+
+	if (!spkquiet_holds(&tv_quiet, plat_now_ms())) return false;
+	s = aout_now();
+	d = aout_resolve(&s);
+	return spkquiet_cuts(true, tv_quiet.all, jack_state(), d == AOUT_USB, d == AOUT_BT);
+}
+
 static void apply_volume(int v)
 {
 	int hp = jack_present();
+	bool quiet = tv_quiet_now();
 #if RK_FN_SW >= 0
 	/* The switch cuts as level 0 does, on every route that applies a
 	 * level, as the Brick's does (src/device/brick.c, apply_volume) */
-	long raw = px2_gain_raw(muted == 1 ? 0 : v, hp);
+	long raw = px2_gain_raw(spkquiet_cut(v, muted == 1, quiet) ? 0 : v, hp);
 #else
-	long raw = px2_gain_raw(v, hp);
+	long raw = px2_gain_raw(spkquiet_cut(v, false, quiet) ? 0 : v, hp);
 #endif
 
 	jack_was = hp;
+	tv_quiet_was = quiet;
 	cur_vol = v;
 	ctl_write(GAIN_CTL, raw);
+	/* Never cut for a TV: the share takes this volume off again, which it
+	 * cannot at 0 (src/speakerquiet.h) */
 	ctl_write(USB_CTL, px2_usb_raw(v));
 }
 
@@ -1492,6 +1830,7 @@ static panelgamma_night night_sched;
 static int              night_preview;
 static time_t           night_looked, night_planned;
 
+static void screen_first_keep(void);
 /* The colors and Night Mode for the other two writers, Diatom and portkeys,
  * which read the file each time they take the display (panelgamma.h), and
  * look at the nights in it once a second: the kept ones only, never a
@@ -1556,6 +1895,47 @@ static panelgamma_color screen_want;
 static bool screen_held;
 static Uint32 screen_loaded_at;
 
+/* The colors for the next start's first picture, which is on the panel long
+ * before this program is (the start's first program loads them): the table
+ * finished, without the night's warmth and with it, the nights it holds in,
+ * and the saturation. In the room behind the image (src/startword.h), written
+ * only when it has another content. */
+typedef struct room_colors screen_first;
+_Static_assert(PANELGAMMA_NIGHTS == 3, "startword.h has three nights");
+
+static void screen_first_keep(void)
+{
+	static union { screen_first f; uint8_t raw[4096]; } now, was;
+	panelgamma_color c = screen_kept;
+	int raw = backlight_level_now(), fd;
+
+	if (raw < 0 || (fd = start_state_open()) < 0) return;
+	memset(&now, 0, sizeof now);
+	now.f.magic = COLORS_MAGIC;
+	now.f.saturation = 256 + 256 * 5 * (screen_saturation_on > SCREEN_COLORS_RANGE ? 0 : screen_saturation_on) / 100;
+	now.f.always = night_sched.always;
+	now.f.nights = night_sched.n;
+	now.f.warm = night_sched.warmth;
+	for (int i = 0; i < PANELGAMMA_NIGHTS && i < night_sched.n; i++) {
+		now.f.from[i] = night_sched.from[i];
+		now.f.until[i] = night_sched.until[i];
+	}
+	c.lift = screen_want.lift;
+	for (int t = 0; t < 2; t++) {
+		c.night = t ? night_sched.warmth : 0;
+		for (int ch = 0; ch < 3; ch++)
+			for (int k = 0; k < 256; k++) now.f.lut[t][ch][k] = (uint8_t)panelgamma_color_out(raw, &c, ch, k);
+	}
+	now.f.sum = 2166136261u;
+	for (size_t i = 8; i < sizeof now.f; i++) now.f.sum = (now.f.sum ^ now.raw[i]) * 16777619u;
+	if (pread(fd, was.raw, sizeof was, (off_t)ROOM_AT(ROOM_COLORS)) == (ssize_t)sizeof was && memcmp(&was, &now, sizeof now)) {
+		if (pwrite(fd, now.raw, sizeof now, (off_t)ROOM_AT(ROOM_COLORS)) != (ssize_t)sizeof now || fsync(fd))
+			fprintf(stderr, "settings: the first picture's colors not kept: %s\n", strerror(errno));
+		else fprintf(stderr, "settings: the first picture's colors kept\n");
+	}
+	close(fd);
+}
+
 static void screen_colors_load(void)
 {
 	screen_color = screen_want;
@@ -1580,6 +1960,7 @@ void plat_screen_colors(const screen_colors *c, bool keep)
 		screen_colors_share();
 	}
 	screen_saturation_apply(c->saturation);
+	if (keep) screen_first_keep();
 	want.night = night_now(time(NULL));
 	want.lift = screen_want.lift;   /* the brightness boost's, kept across */
 	screen_want = want;
@@ -1596,6 +1977,7 @@ void plat_brightness_lift(int lift)
 	if (lift > PANELGAMMA_LIFT_MAX) lift = PANELGAMMA_LIFT_MAX;
 	if (screen_want.lift == lift) return;
 	screen_want.lift = lift;
+	screen_first_keep();
 	screen_held = memcmp(&screen_want, &screen_color, sizeof screen_want) != 0;
 	plat_screen_colors_tick(true);
 }
@@ -1615,6 +1997,7 @@ void plat_night(const struct night_cfg *n)
 	night_cfg_clamp(&night_kept);
 	night_preview = 0;
 	night_plan(time(NULL), true);
+	screen_first_keep();
 	night_want(true);
 	fprintf(stderr, "night: Night Mode %s, warmth %d, %02d:%02d to %02d:%02d\n",
 	        night_mode_id(night_kept.mode), night_kept.warmth, night_kept.from / 60,
@@ -1656,6 +2039,11 @@ static void apply_brightness(int b)
 
 static void levels_save(void)
 {
+	static int kept_raw = -1;
+	int raw = bright_ladder[cur_bright];
+
+	if (raw != kept_raw && (raw < PANELGAMMA_FLOOR || (kept_raw >= 0 && kept_raw < PANELGAMMA_FLOOR))) screen_first_keep();
+	kept_raw = raw;
 	db_set_int(db_dev(), "volume", cur_vol);
 	db_set_int(db_dev(), "brightness", cur_bright);
 }
@@ -1723,8 +2111,9 @@ void plat_settings_init(void)
 	usb_volume_create();
 	if (cur_vol >= 0) apply_volume(cur_vol);
 	apply_brightness(cur_bright);
+	screen_first_keep();
 	/* Lit, whatever the launcher before this one left: it turns the light off
-	 * for MP4's lock and for the shelf on the charger (src/chargedark.h),
+	 * for MP4's lock and for the home left alone (src/putdown.h),
 	 * and one killed in either kept the panel dark until the next boot. */
 	plat_backlight(true, "start");
 }
@@ -1760,7 +2149,7 @@ static void show_black(void)
 /* Off and back on at the same level: bl_power, the backlight's own switch,
  * and the brightness at 0 with it, the level kept to come back to
  * (src/device/pixel2_backlight.h, which says why both). MP4's pocket lock,
- * the shelf's dark screen on the charger (src/chargedark.h), and the rest.
+ * the home's dark screen (src/putdown.h), and the rest.
  *
  * Each change is said in the log, at CLOCK_MONOTONIC ms and with who asked,
  * with what the backlight says back, or why the write failed. Two testers'
@@ -1851,7 +2240,12 @@ void plat_audio_jack_poll(void)
 		fprintf(stderr, "audio: headphone jack %s (the kernel's switch)\n", hp ? "in" : "out");
 		said = hp;
 	}
-	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) return;
+	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) {
+		/* A TV that began to play the sound, or stopped: the speaker's cut
+		 * comes or goes with no plug moved */
+		if (cur_vol >= 0 && tv_quiet_now() != tv_quiet_was) apply_volume(cur_vol);
+		return;
+	}
 	/* A plug in or out closes the volume boost: the new output starts at
 	 * the top without it (src/levels.c), the first poll aside */
 	if (jack_was >= 0) levels_output_changed();
@@ -2365,7 +2759,14 @@ bool plat_usb_link(int op)
 #else
 	on = gadget_link(op);
 #endif
-	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	/* The first time with the address there too: a launcher that ended
+	 * between the two leaves the address and no udhcpd */
+	if (op == 1 && on && gadget_idle()) {
+		static bool looked;
+
+		if (netdev_missing() || !looked) net_ask(NET_UP);
+		looked = true;
+	}
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's
 	 * power finds no network of a past answer; Developer Mode's boot bind,
@@ -2606,6 +3007,25 @@ bool plat_muted(void) { return false; }
 void device_levels_forget(void) { jack_was = -1; }
 #endif
 
+/* Where the launcher has the level it is written at once, as plat_mute_poll
+ * does it, and not at the next look at the jack: the launcher may end before
+ * that one, for a port. In a game Diatom has the level, and is told. */
+void plat_speaker_quiet(bool on, bool own_volume)
+{
+	const speaker_quiet_kind kind = plat_speaker_quiet_kind();
+
+	on = on && kind != SPEAKER_QUIET_NOT_PROVEN;
+	if (on == tv_quiet.asked) return;
+	fprintf(stderr, "audio: the speaker %s\n", on ? "is quiet while the TV plays" : "plays again");
+	spkquiet_ask(&tv_quiet, on, kind == SPEAKER_QUIET_ALL);
+	spkquiet_keep(on, kind == SPEAKER_QUIET_ALL);
+	plat_resident_tell("SETSPEAKERQUIET\ton=%d", on ? 1 : 0);
+	if (own_volume && cur_vol >= 0) apply_volume(cur_vol);
+}
+
+bool plat_speaker_quiet_on(void) { return tv_quiet.asked; }
+speaker_quiet_kind plat_speaker_quiet_kind(void) { return plat_profile()->speaker_quiet; }
+
 int plat_volume_get(void)     { return cur_vol; }
 int plat_brightness_get(void) { return cur_bright; }
 
@@ -2701,19 +3121,13 @@ int plat_wifi_radio_on(void)
 	return radio_ended(-2);
 }
 
-void plat_wifi_radio_off(void)
+bool plat_wifi_radio_leave(long *coming)
 {
-	char *argv[] = { (char *)WIFI_SCRIPT, (char *)"stop", NULL };
-
-	/* An on still going ends first, within its bound */
-	while (g_radio_pid > 0 && g_radio_on == 0) {
-		struct timespec nap = { 0, 20 * 1000000L };
-
-		if (plat_wifi_radio_on() != 0) break;
-		nanosleep(&nap, NULL);
-	}
+	/* An on still going ends before the off */
+	*coming = g_radio_pid;
+	g_radio_pid = 0;
 	g_radio_on = 0;
-	spawn_capture(argv, NULL, 0, RADIO_S);
+	return true;
 }
 #else
 /* No radio on the board. Wi-Fi is a USB adapter, there while one is plugged
@@ -2723,7 +3137,7 @@ bool plat_has_wifi(void)      { return access("/sys/class/net/wlan0", F_OK) == 0
 /* The adapter's wlan0 stays as the supplicant goes: nothing to power, and
  * nothing to wait for */
 int  plat_wifi_radio_on(void)  { return plat_has_wifi() ? 1 : -1; }
-void plat_wifi_radio_off(void) { }
+bool plat_wifi_radio_leave(long *coming) { (void)coming; return false; }
 #endif
 /* Bluetooth, the GPU's shaders, one speaker, brightness on FUNCTION with a
  * volume key (key_event), the side lights and Player 2: its profile's
@@ -3058,8 +3472,11 @@ bool plat_charge_read(ch_reading *r)
 		r->full = !strncmp(st, "Full", 4);
 		/* plastron's rk817 says so while the charge limit holds it, and
 		 * only with its own input in: a board's own charger input alone
-		 * (RK_DC_ONLINE) is no limit's hold */
-		r->held = read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
+		 * (RK_DC_ONLINE) is no limit's hold. Nor is it one with no limit
+		 * set: the driver says the same until the charge starts, seconds
+		 * after a charger goes in */
+		v = read_int(RK_BATTERY "/charge_control_end_threshold");
+		r->held = v > 0 && v < 100 && read_int(RK817_ONLINE) == 1 && !strncmp(st, "Not charging", 12);
 	}
 	r->kind = r->online ? charge_kind() : CH_UNKNOWN;
 	return true;
@@ -3075,6 +3492,8 @@ bool plat_charge_over(const ch_reading *r)
 	return RK_DC_ENDS_OFF && read_int(RK817_ONLINE) != 1 &&
 	       ch_dc_over(r, read_int(RK_BATTERY "/voltage_max_design") / 1000);
 }
+
+bool plat_charge_needs_off(void) { return RK_DC_ENDS_OFF; }
 
 /* MENU > Charge Limit: plastron's rk817 driver's end threshold, where it
  * stops charging, and its start threshold, CHARGE_LIMIT_GAP under it, where

@@ -21,6 +21,12 @@ setenv bootdelay 0
 setenv devtype mmc
 setenv devnum 0
 setenv distro_bootpart 1
+# When neither slot starts (board/zyperos/start-refused.cmd): off, by the
+# AXP717's power-off, bit 0 of its register 0x27, as SPL and TF-A do it.
+# U-Boot's poweroff sets the AXP152's bit, in another register, and this chip
+# stays on. The register's other bits are settings, so they are read first
+# and written as they were.
+setenv zy_off 'i2c dev 0 && i2c read 34 27 1 ${zy_state} && setexpr.b zy_pm *${zy_state} "|" 1 && i2c mw 34 27 ${zy_pm}'
 
 # The kernel's load address, 2 MiB aligned; U-Boot's default, 0x40080000, is
 # not, and booti then first moves the whole Image up to the next 2 MiB, which
@@ -45,8 +51,14 @@ setenv zy_charge 0
 setenv zy_panel_default plus
 # The tester's own settings, KEY=VALUE lines (zy_panel=), read over the ones
 # above. Loaded where the kernel goes next: nothing else is there yet.
+# -r: with the line ends of Windows too, whose mark would else stay at the end
+# of each word; the line's end written behind the file first is for a last line
+# without one (board/r36s/boot-prelude.cmd says why)
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /rg35xxsp-boot.txt; then
-	env import -t ${kernel_addr_r} ${filesize}
+	setexpr zy_end ${kernel_addr_r} + ${filesize}
+	mw.b ${zy_end} 0a
+	setexpr zy_end ${filesize} + 1
+	env import -t -r ${kernel_addr_r} ${zy_end}
 fi
 # An empty line, and a name the card does not know, are the plus panel
 if test -z "${zy_panel}"; then

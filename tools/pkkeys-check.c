@@ -34,6 +34,7 @@
 #include "pkkeys.h"
 #include "pkshot.h"
 #include "pkvpad.h"
+#include "pkcopy.h"
 #include "../src/p8draw.h"
 #include "../src/rumble.h"
 #include "../src/uisound.h"
@@ -1556,7 +1557,7 @@ static void the_screenshot_feel(void)
 					if (channels[c]) db_set_str(d, "channels", channels[c]);
 					db_close(d);
 					sqlite3_open_v2(sc.db, &q, SQLITE_OPEN_READONLY, NULL);
-					pk_shot_feel(q, dac, wired, &f);
+					pk_shot_feel(q, dac, wired, false, &f);
 					uisound_sides(aout_channels_parse(channels[c] ? channels[c] : "auto"), aout_resolve(&st),
 					              &wl, &wr);
 					ck(f.buzz_pct == want_pct,
@@ -1573,6 +1574,16 @@ static void the_screenshot_feel(void)
 					   "feel: Audio Channels %s on %s, sides %d %d; got %d %d",
 					   channels[c] ? channels[c] : "(none)", dac ? "a DAC" : wired ? "headphones" : "the speaker",
 					   wl, wr, f.left, f.right);
+					/* Over an app: the same buzz, and no voice whatever
+					 * UI Sounds says */
+					{
+						pk_feel over;
+
+						pk_shot_feel(q, dac, wired, true, &over);
+						ck(over.voice == -1 && over.buzz_pct == want_pct,
+						   "feel: over an app, UI Sounds %s: no shutter (voice -1), and the buzz as over a "
+						   "port; got voice %d, %d%%", sounds[b] ? sounds[b] : "(none)", over.voice, over.buzz_pct);
+					}
 					sqlite3_close(q);
 					scratch_drop(&sc);
 				}
@@ -1589,10 +1600,13 @@ static void the_screenshot_feel(void)
 	{
 		pk_feel f;
 
-		pk_shot_feel(NULL, false, false, &f);
+		pk_shot_feel(NULL, false, false, false, &f);
 		ck(f.buzz_pct == rumble_level_pct(RUMBLE_DEFAULT) && f.voice == DS_VOICE_DEFAULT &&
 		   !strcmp(f.device, "default") && f.left && f.right,
 		   "feel: with no database, the launcher's defaults: a full buzz and Wood's shutter, both sides");
+		pk_shot_feel(NULL, false, false, true, &f);
+		ck(f.voice == -1 && f.buzz_pct == rumble_level_pct(RUMBLE_DEFAULT),
+		   "feel: over an app the shutter has no voice, with the launcher's defaults too, and the buzz is whole");
 	}
 }
 
@@ -2241,16 +2255,65 @@ static void the_menu_chords(void)
 	ck(!pkkeys_menu_acts(&r.k) && !pkkeys_menu_tapped(&r.k), "L1 alone: nothing of MENU's");
 	tap(&r, PK_BTN_MENU, 80);
 	ck(!pkkeys_menu_acts(&r.k) && pkkeys_menu_tapped(&r.k), "MENU alone: the menu, as before");
+	/* The screenshot's hold, from its button's press to the first let-go of
+	 * the two; the lock's is none, and neither is one found down */
+	{
+		static const int first[2] = { 0, 1 };
+		int i;
+
+		for (i = 0; i < 2; i++) {
+			const int64_t t0 = 1000 + i * 2000;
+			const uint16_t code = first[i] ? PK_BTN_MENU : (uint16_t)l1;
+
+			r.now = t0;
+			e = ev(t0 * 1000, PK_BTN_MENU, 1);
+			pass(&r, &e, 1, t0 * 1000 + 1);
+			ck(pkkeys_shot_hold(&r.k, t0 + 50) == -1, "MENU alone holds no screenshot");
+			e = ev((t0 + 100) * 1000, l1, 1);
+			pass(&r, &e, 1, (t0 + 100) * 1000 + 1);
+			ck(pkkeys_shot_hold(&r.k, t0 + 100) == 0 && pkkeys_shot_hold(&r.k, t0 + 700) == 600,
+			   "MENU+L1 held: from L1's press (%d)", pkkeys_shot_hold(&r.k, t0 + 700));
+			e = ev((t0 + 800) * 1000, code, 0);
+			pass(&r, &e, 1, (t0 + 800) * 1000 + 1);
+			ck(pkkeys_shot_hold(&r.k, t0 + 900) == -1, "%s let go: held no more", first[i] ? "MENU" : "L1");
+			e = ev((t0 + 850) * 1000, first[i] ? l1 : PK_BTN_MENU, 0);
+			pass(&r, &e, 1, (t0 + 850) * 1000 + 1);
+			pkkeys_menu_acts(&r.k);
+			ck(!pkkeys_menu_tapped(&r.k), "and MENU opens nothing");
+		}
+		r.now = 5500;
+		e = ev(5500000, PK_BTN_MENU, 1);
+		pass(&r, &e, 1, 5500001);
+		e = ev(5510000, l1, 1);
+		pass(&r, &e, 1, 5510001);
+		pkkeys_menu_state(&r.k, true);
+		ck(pkkeys_shot_hold(&r.k, 6200) == -1, "events lost under it: no hold");
+		pkkeys_menu_acts(&r.k);
+	}
 	/* Kept through a resync; moved to R2 with the lock */
 	pkkeys_reset(&r.k);
 	pkkeys_menu_keys(&r.k, IN_L1, IN_R2);
-	r.now = 600;
-	e = ev(600000, PK_BTN_MENU, 1);
-	pass(&r, &e, 1, 600001);
-	e = ev(605000, r2, 1);
-	pass(&r, &e, 1, 606000);
+	r.now = 7000;
+	e = ev(7000000, PK_BTN_MENU, 1);
+	pass(&r, &e, 1, 7000001);
+	e = ev(7005000, r2, 1);
+	pass(&r, &e, 1, 7006000);
 	ck(pkkeys_menu_acts(&r.k) == 1u << MK_LOCK && r.k.mk[MK_SHOT] == IN_L1,
 	   "the lock moved to R2 is MENU+R2, the screenshot kept on L1");
+}
+
+/* What of the joypad's events goes on to a port's copy of it (tools/pkcopy.c):
+ * what a pad sends, and never a play of its motor, which the kernel shows to
+ * every reader of the pad: on the copy it would be the port's play again,
+ * played on the joypad, read back, without end */
+static void the_port_pad(void)
+{
+	ck(pkcopy_passes(1, 304) && pkcopy_passes(3, 0) && pkcopy_passes(0, 0) && pkcopy_passes(2, 0) &&
+	   pkcopy_passes(4, 4) && pkcopy_passes(5, 2), "port pad: keys, axes, reports and switches go on");
+	ck(!pkcopy_passes(0, 3), "port pad: SYN_DROPPED does not");
+	ck(!pkcopy_passes(0x15, 0) && !pkcopy_passes(0x15, 0x60), "port pad: a play of the motor (EV_FF) does not, nor its gain");
+	ck(!pkcopy_passes(0x11, 0) && !pkcopy_passes(0x12, 0) && !pkcopy_passes(0x14, 0),
+	   "port pad: nor lights, sounds or repeats, written to a pad too");
 }
 
 int main(void)
@@ -2283,6 +2346,7 @@ int main(void)
 	the_keyboard();
 	the_game_pad();
 	the_vpad_writes();
+	the_port_pad();
 	the_screenshot();
 	if (fails) {
 		printf("pkkeys: %d of %d FAILED\n", fails, checks);

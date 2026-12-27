@@ -5,7 +5,7 @@
 #include <SDL.h>
 #include <stdbool.h>
 
-/* MENU > About > Report a Bug's screen (DESIGN.md 11.84), a panel with one
+/* MENU > Help > Report a Bug's screen (DESIGN.md 11.84), a panel with one
  * job, sized for the smallest panel ZyperOS runs on, the GKD Pixel 2's 2.4
  * inches: no heading, the QR code on a tile at its left (drawn as Wi-Fi File
  * Transfer's, src/hotpanel.h), and beside it a column lined up with the
@@ -50,6 +50,8 @@ typedef struct {
 	 * `percent` of it filled (Test This Build's "Sending logs · N%") */
 	bool bar;
 	int percent;
+	bool open;             /* the code has no logs' ticket: anybody may scan it
+	                        * (src/private.h); false hides it from a recording */
 	bool code_dim;         /* the code faded to a quarter while the logs go */
 } reportpanel;
 

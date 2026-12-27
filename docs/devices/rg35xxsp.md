@@ -123,7 +123,7 @@ The card sets `bootdelay=0` and no USB or network initialisation, boots
 | EFI | not built | `CONFIG_EFI_LOADER=n` in the fragment |
 | The kernel | `Image.lz4`, unpacked straight to `kernel_addr_r` | `boot-slot.cmd`; U-Boot reads the card at about 17 MB/s (`post-image.sh`), so the smaller file is the shorter read |
 | USB | not enumerated: no `CONFIG_CMD_USB` and no `CONFIG_USB_STORAGE`, so the distro script's usb target is not built at all | U-Boot's `.config` |
-| Network | compiled in (`NET`, `CMD_NET`, `CMD_DHCP`, `CMD_PXE`) but only reached after *both* slots fail to boot: the distro script scans mmc0 first and `boot.scr` transfers control | `boot.scr`'s `zy_slot_boot` and the two fallbacks in `boot-slot.cmd` |
+| Network | compiled in (`NET`, `CMD_NET`, `CMD_DHCP`, `CMD_PXE`) but only reached when *both* slots fail to boot and the power-off after them does nothing: the distro script scans mmc0 first and `boot.scr` transfers control | `board/zyperos/start-tries.cmd` and `start-refused.cmd`, around `boot-slot.cmd` |
 | Environment | `ENV_IS_IN_FAT`, 64 KiB, and no `uboot.env` on the card: the read is a FAT lookup that misses | `genimage.cfg`'s boot partition |
 
 Nothing here is worth removing: the network code costs binary size and no boot
@@ -144,14 +144,16 @@ time (it runs only where the card has already failed to boot).
 | The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
 | Sound | the H616 codec's route is set at the start; the volume window is unmeasured | `src/device/rg35xxsp_levels.h` |
 | The headphone jack | not read: the tree has no detect line, so the image has no jackswitch | below, "The hardware" |
-| Wi-Fi, the hotspot | built (RTL8821CS, wpa_supplicant, hostapd); not tried | `board/rg35xxsp/rg35xxsp.config` |
+| Wi-Fi, the hotspot | on one unit (2026-12-24) it joined a home network, and the hotspot came up in 1.4 s. On another (2026-12-26, [Board 449](https://zyperos.com/board/449)) a phone joined that hotspot and used Wi-Fi File Transfer on it | `board/rg35xxsp/rg35xxsp.config` |
+| Player 2 (NES and Super Nintendo), the Link Cable over Wi-Fi | built: p2d in the payload, the kernel's `INET_DIAG_DESTROY` for the link's cut; not tried | the profile's `player2` and `link_wifi`; below, "Player 2 and the Link Cable" |
 | The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
 | File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
-| Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
-| Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
-| Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
+| Screen Colors, Night Mode | built, not seen on a unit: the LCD timing controller's gamma table. No Saturation | kernel patch 0164; the profile's `screen_colors` |
+| Rumble | built: the joypad's motor on PWM channel 2, in MENU > Sound > Rumble and in games; not felt on a unit yet | the profile's `rumble`, `src/device/rg35xxsp_coreopts.c` |
+| The second card (TF2), for games | built: cardslot in the image, two slots in the profile; not tried on a unit | `board/rg35xxsp/rootfs-overlay/etc/default/cardslot`, `src/device/rg35xxsp_profile.c` |
+| Bluetooth, the lid and suspend | not started | below, "What is left, in order" |
 | A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 
 On the host, every screen can be seen as the RG35XX SP:
@@ -266,8 +268,7 @@ few minutes.
   anything. Each line in it says what it does; a line starting with `#` is off.
 - Its log names the device tree that booted (`rg35xxsp: model`), the kernel's
   line, and the kernel's own lines on the panel, the power chip and the card.
-- Its version is a test one, so System Update offers it nothing, and the
-  second card slot is not wired into the launcher yet.
+- Its version is a test one, so System Update offers it nothing.
 
 ### Switching panels
 
@@ -316,9 +317,9 @@ compatible loads a different panel firmware blob and gives a garbled screen
    (`rg35xxsp`), which ZyperOS Installer writes from 1.1.2. The other H700
    boards (RG35XX H, RG40XX H and V, RG CubeXX, RG28XX, RG34XX SP) need their
    own trees and profiles, as handhelds this image carries.
-5. **The second card.** TF1 carries the system today; TF2 is reserved for
-   extra games in a later PR. Nothing mounts TF2 yet, and the games partition
-   still grows over the rest of TF1 on the first start.
+5. **The second card on a unit.** TF1 carries the system, and cardslot reads
+   a card of games in TF2. No unit has run it yet. The games partition still
+   grows over the rest of TF1 on the first start.
 
 ## For a tester with an RG35XX SP
 
@@ -341,7 +342,7 @@ panel first (above, "Switching panels") before reporting anything.
 ### 3. The buttons
 
 Unlock Developer Mode (hold L2 and R2 together for five seconds on
-About's first page), open Developer Tools (About's last row) > Buttons and
+About ZyperOS's first page), open Developer Tools (System's last row) > Buttons and
 Input, press A to start its test, and press every key once, in this order:
 UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, L2, R1, R2, SELECT, START, MENU, then
 VOL- and VOL+, then POWER. The page lights each key on the drawing and shows
@@ -380,6 +381,48 @@ what the kernel sends for it.
   give the median, plus `dmesg | grep 'Run /init'` and the launcher's
   `boot: first frame` line from each.
 
+### 6. Player 2 and the Link Cable
+
+Both go over the handheld's own Wi-Fi network, so start with that. Each step
+says what to see. Stop at the first one that fails and send the logs.
+
+1. **The hotspot.** MENU > Connections: turn Wi-Fi off. Open **Wi-Fi File
+   Transfer**, point a phone's camera at the code and join. The page asks for
+   the PIN on the phone. Leave the screen.
+2. **Player 2 on the hotspot.** Start an NES game for two players. MENU >
+   **Player 2** > **Phone**, and join with the phone's camera. The page says
+   `Connected`, and the phone shows the game. Play five minutes: the phone's
+   buttons move player 2, the picture keeps up, and the game's own speed and
+   sound stay as they were. The same in a Super Nintendo game.
+3. **Player 2 on your home Wi-Fi.** The same with both on that network.
+4. **Off again.** **Player 2** > **Off**, then quit the game: Wi-Fi is as it was
+   before, on or off.
+5. **The Link Cable,** with a second ZyperOS handheld (each one with Wi-Fi) and
+   a Game Boy game that links. Set **Core** to gambatte on both. The SP hosts and
+   the other joins; then the other hosts and the SP joins. Both say
+   `Linked with ...`, and a trade or a match goes through.
+6. **The cut.** While linked, turn the other handheld off. The SP's game goes on
+   after about six seconds: it does not stay frozen.
+
+In the logs: the `hotspot:` lines, and for the Link Cable the `link:` lines,
+`link: linked with ...` and, at step 6, `link: the game's link cut`.
+
+### 7. Screen Colors and Night Mode
+
+Kernel patch 0164 was written from Allwinner's driver and has not met a panel.
+On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head -1)`:
+
+1. Night Mode on: the picture turns warm, towards yellow. Towards blue, the
+   table's three colours are in the wrong order.
+2. `grep -E '^0*(000|400|5fc|7fc):' $R/registers`: bit 30 of `000` is on, and
+   the three entries are not all alike. The same after a game, after the lid
+   has been closed for ten seconds, and after a restart. The launcher does not
+   write a table again that the kernel says it has, so one lost by the chip
+   stays lost until a setting changes.
+3. Go through Screen Colors and look at the top of the picture at each change.
+   The table is off while it is written, in the time between two frames; a
+   flash of the plain colours in the first lines says that this is too short.
+
 ## What only a real RG35XX SP can answer
 
 - Which panel each unit has and how the two are told apart beyond a black
@@ -398,5 +441,5 @@ what the kernel sends for it.
   the real cutoff.
 - Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
-- That TF2 works as the second card: that the launcher and the games partition
-  use it as the later PR intends.
+- That TF2 works as the second card: with a card of games in it, the launcher
+  asks to add its games, and they start.

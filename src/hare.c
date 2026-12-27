@@ -15,6 +15,7 @@
 #include <sys/statvfs.h>
 #include <time.h>
 
+#include "card2io.h"
 #include "atomic.h"
 #include "captive.h"
 #include "card2.h"
@@ -25,10 +26,12 @@
 #include "hare.h"
 #include "meshseal.h"
 #include "i18n.h"
+#include "leftover.h"
 #include "macfiles.h"
 #include "monoclock.h"
 #include "mp4lib.h"
 #include "pathat.h"
+#include "safemove.h"
 #include "wipe.h"
 #include "xfer.h"
 #include "sheet.h"
@@ -81,9 +84,15 @@ static bool   (*g_report_info)(hare_report *out);   /* hare_set_report */
 static void   (*g_report_sent)(void);
 static void   (*g_before_delete)(const char *abs);
 static void   (*g_after_rename)(const char *from, const char *to, bool tidied);
+static const char *(*g_move_before)(const char *from, const char *to);
+static void   (*g_move_after)(void);
 static char  *(*g_art_wanted)(size_t *len, char *why, size_t wn);
 static hare_art_fn g_art_match, g_art_crc, g_art_nointro;
 static void   (*g_after_write)(const char *abs);
+/* Share Games' receiving end (hare_set_share), while set */
+static hare_share g_share;
+static bool       g_share_on;
+static char       g_share_token[TOKEN_LEN + 1];
 static char  *(*g_albums_wanted)(size_t *len, char *why, size_t wn);
 static char  *(*g_albums_pick)(int id, const char *json, size_t n,
                                size_t *len, char *why, size_t wn);
@@ -100,6 +109,10 @@ static bool g_mesh_only;
  * of kilobytes. */
 #ifndef PICK_TMP
 #define PICK_TMP "/tmp/zyperos-albumpick"
+#endif
+/* A border on its way in, held here until it is seen to fit the screen */
+#ifndef BORDER_TMP
+#define BORDER_TMP "/tmp/zyperos-border"
 #endif
 #define PICK_MAX (2L * 1024 * 1024)
 
@@ -297,6 +310,7 @@ static const char *mime_for(const char *path)
 	if (!strcasecmp(dot, ".js"))   return "text/javascript; charset=utf-8";
 	if (!strcasecmp(dot, ".json")) return "application/json";
 	if (!strcasecmp(dot, ".png"))  return "image/png";
+	if (!strcasecmp(dot, ".mp4"))  return "video/mp4";
 	/* The mark is an SVG, and X-Content-Type-Options: nosniff means a browser
 	 * will NOT guess when this table does not know an extension - it refuses
 	 * to render it at all. Which is the right behavior and exactly why the
@@ -400,6 +414,11 @@ void hare_set_report(bool (*info)(hare_report *out), void (*sent)(void))
 }
 
 void hare_set_before_delete(void (*fn)(const char *abs)) { g_before_delete = fn; }
+void hare_set_move(const char *(*before)(const char *from, const char *to), void (*after)(void))
+{
+	g_move_before = before;
+	g_move_after = after;
+}
 void hare_set_after_rename(void (*fn)(const char *from, const char *to, bool tidied))
 {
 	g_after_rename = fn;
@@ -424,11 +443,20 @@ typedef struct {
 /* The root `abs`, resolved, is in or is: NULL for none */
 static const xfer_root *move_root(const char *abs)
 {
+	const xfer_root *rc = xfer_received();
+
 	for (int i = 0; i < xfer_root_count(); i++) {
 		const xfer_root *rt = xfer_root_at(i);
 		size_t n = strlen(rt->path);
 
 		if (!strncmp(abs, rt->path, n) && (abs[n] == '/' || !abs[n])) return rt;
+	}
+	/* Received (xfer.h): a share's files there, and at any open the parts
+	 * one left. No page's path resolves into it. */
+	if (rc) {
+		size_t n = strlen(rc->path);
+
+		if (!strncmp(abs, rc->path, n) && (abs[n] == '/' || !abs[n])) return rc;
 	}
 	return NULL;
 }
@@ -443,18 +471,43 @@ static const xfer_root *move_root(const char *abs)
  * the same way, so the two are never written by different rules. */
 
 /* The root `abs` is in, opened, and its path under it in *rel ("" for the
- * root itself); -1 outside every root */
+ * root itself); -1 outside every root. An app's card folder is itself opened
+ * from the card's top with no link followed: the app's program could put a
+ * link in its place, and at_root follows one. A part in a folder that was an
+ * app's place and is none now (xfer_left) goes from the card's top whole. */
 static int card_at(const char *abs, const char **rel)
 {
 	const xfer_root *rt = move_root(abs);
 	size_t n;
 
 	if (!rt) {
+		if (xfer_left(abs, rel)) {
+			char top[XFER_PATH_MAX];
+
+			n = (size_t)(*rel - 1 - abs);
+			memcpy(top, abs, n);
+			top[n] = '\0';
+			return at_root(top);
+		}
 		errno = EPERM;
 		return -1;
 	}
 	n = strlen(rt->path);
 	*rel = abs[n] == '/' ? abs + n + 1 : abs + n;
+	if (rt->app) {
+		char top[XFER_PATH_MAX];
+		const char *name = strrchr(rt->path, '/');
+		int card, dir, err;
+
+		memcpy(top, rt->path, (size_t)(name - rt->path));
+		top[name - rt->path] = '\0';
+		if ((card = at_root(top)) < 0) return -1;
+		dir = at_dir(card, name + 1, false);
+		err = errno;
+		close(card);
+		errno = err;
+		return dir;
+	}
 	return at_root(rt->path);
 }
 
@@ -488,18 +541,56 @@ static int card_lstat(const char *abs, struct stat *st)
 
 static int card_unlink(const char *abs, int flags)
 {
-	const char *rel;
-	int root = card_at(abs, &rel), r, err;
+	const char *rel, *leaf;
+	int root = card_at(abs, &rel), dir, r = -1, err;
 
 	if (root < 0) return -1;
-	r = at_unlink(root, rel, flags);
+	if ((dir = at_parent(root, rel, false, &leaf)) >= 0) {
+		r = card2io_unlinkat(dir, leaf, flags);
+		err = errno;
+		close(dir);
+		errno = err;
+	}
 	err = errno;
 	close(root);
 	errno = err;
 	return r;
 }
 
-/* Both under one root: a move stays in its root, a rename in its folder */
+/* Whether rename(2) from `from` to `to` would replace something: what is
+ * at `to` and is not `from` itself, under other capitals on a card that
+ * ignores them */
+static int name_taken(const char *from, const char *to)
+{
+	struct stat was, there;
+
+	if (card_lstat(to, &there)) return errno == ENOENT ? 0 : -1;
+	if (card_lstat(from, &was)) return -1;
+	return was.st_dev != there.st_dev || was.st_ino != there.st_ino ||
+	       (!S_ISDIR(was.st_mode) && was.st_nlink > 1);
+}
+
+/* at_rename_new through card2io_move_at, with the whole paths it writes down */
+static int moved(int root, const char *rf, const char *from, const char *rt, const char *to)
+{
+	const char *lf, *lt;
+	int df = at_parent(root, rf, false, &lf), dt, r = -1, err;
+
+	if (df < 0) return -1;
+	if ((dt = at_parent(root, rt, false, &lt)) >= 0) {
+		r = card2io_move_at(df, lf, from, dt, lt, to, false);
+		err = errno;
+		close(dt);
+		errno = err;
+	}
+	err = errno;
+	close(df);
+	errno = err;
+	return r;
+}
+
+/* Both under one root: a move stays in its root, a rename in its folder. A
+ * taken name is never replaced (EEXIST) */
 static int card_rename(const char *from, const char *to)
 {
 	const char *rf, *rt;
@@ -512,7 +603,39 @@ static int card_rename(const char *from, const char *to)
 		return -1;
 	}
 	rt = to + (rf - from);
-	r = at_rename(root, rf, rt);
+	/* Never over a taken name, in the one call that moves it */
+	r = moved(root, rf, from, rt, to);
+	if (r < 0 && errno == EEXIST && name_taken(from, to) == 0) {
+		/* `to` is `from` itself: the same name, or other capitals of it on
+		 * a card that ignores them. A rename onto that does nothing there
+		 * (vfat, exFAT), so it goes through a second name, as Rename Game
+		 * does (src/gamern.c) */
+		/* The second name is the new one's: written down first, so a power
+		 * cut between the two renames is finished at the next start
+		 * (src/card2io.h) */
+		char via[XFER_PATH_MAX], note[XFER_PATH_MAX];
+		int first, second;
+
+		if (!strcmp(rf, rt)) {
+			r = 0;
+		} else if (snprintf(via, sizeof via, "%s.zyperos-rn", rt) >= (int)sizeof via ||
+		           snprintf(note, sizeof note, "%s.zyperos-rn", to) >= (int)sizeof note) {
+			errno = ENAMETOOLONG;
+		} else if (!card2io_recase_note(note)) {
+			if ((first = moved(root, rf, from, via, note)) >= 0) {
+				if ((second = moved(root, via, note, rt, to)) < 0) {
+					err = errno;
+					moved(root, via, note, rf, from);
+					errno = err;
+				} else {
+					r = first || second;
+				}
+			}
+			err = errno;
+			card2io_recase_forget();
+			errno = err;
+		}
+	}
 	err = errno;
 	close(root);
 	errno = err;
@@ -526,7 +649,7 @@ static int card_mkdir(const char *abs)
 
 	if (root < 0) return -1;
 	dir = at_parent(root, rel, false, &leaf);
-	r = dir < 0 ? -1 : mkdirat(dir, leaf, 0777);
+	r = dir < 0 ? -1 : safemove_mkdirat(dir, leaf, 0777);
 	err = errno;
 	if (dir >= 0) close(dir);
 	close(root);
@@ -569,9 +692,9 @@ static int card_read(httpd_req *r, const char *abs)
 static int parent_of(const char *path, const char **leaf)
 {
 	char dir[XFER_PATH_MAX];
-	const char *slash = strrchr(path, '/');
+	const char *slash = strrchr(path, '/'), *rel;
 
-	if (move_root(path)) return card_parent(path, leaf);
+	if (move_root(path) || xfer_left(path, &rel)) return card_parent(path, leaf);
 	if (!slash || slash == path || !slash[1] || (size_t)(slash - path) >= sizeof dir) {
 		errno = EINVAL;
 		return -1;
@@ -584,31 +707,43 @@ static int parent_of(const char *path, const char **leaf)
 
 /* A part-file, deleted by its name in its folder: a link of its name goes
  * itself, never what it points at */
+/* A part, <name>.part, gone before it is removed or written over: one that may
+ * be its file's own data is kept aside (src/leftover.h) */
+static int part_free(int dir, const char *part)
+{
+	char name[NAME_MAX + 1];
+	size_t n = strlen(part);
+
+	if (n <= 5 || strcmp(part + n - 5, ".part") || n - 5 >= sizeof name) {
+		errno = EINVAL;
+		return -1;
+	}
+	memcpy(name, part, n - 5);
+	name[n - 5] = '\0';
+	return leftover_drop_at(dir, part, dir, name);
+}
+
 static int part_drop(const char *part)
 {
 	const char *leaf;
 	int dir = parent_of(part, &leaf), r, err;
 
 	if (dir < 0) return -1;
-	r = unlinkat(dir, leaf, 0);
+	r = part_free(dir, leaf);
 	err = errno;
 	close(dir);
 	errno = err;
 	return r;
 }
 
-/* A part-file in place under its file's name, in the one folder both are in.
- *
- * On the card, written out first: its bytes, then the rename, then the
- * folder. Without the two fsyncs the page said "received" for a file whose
- * bytes could still be only in memory, and the power gone or the card taken
- * out before the kernel wrote them back left the new name over an incomplete
- * file. Every placing has a line in the log, its size and never its name. */
-static int part_place(const char *part, const char *file)
+/* A part-file in place under its file's name, in the one folder both are in,
+ * and written out before the page says "received" (src/safemove.h). Every
+ * placing has a line in the log, its size and never its name. */
+static int part_place(const char *part, const char *file, bool replace)
 {
 	const char *leaf, *name = strrchr(file, '/');
-	int dir = parent_of(part, &leaf), r, err, fd;
-	long long bytes = -1;
+	int dir = parent_of(part, &leaf), r, err;
+	long long bytes;
 	struct stat st;
 
 	if (dir < 0) return -1;
@@ -617,35 +752,27 @@ static int part_place(const char *part, const char *file)
 		errno = EXDEV;
 		return -1;
 	}
-	fd = openat(dir, leaf, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-	if (fd < 0 || fstat(fd, &st) != 0 || fsync(fd) != 0) {
-		err = errno;
-		if (fd >= 0) close(fd);
+	if (fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISREG(st.st_mode)) {
 		close(dir);
-		fprintf(stderr, "hare: an upload not written out to the card (%s): not placed\n", strerror(err));
-		errno = err;
+		fprintf(stderr, "hare: an upload not there to place\n");
+		errno = EINVAL;
 		return -1;
 	}
 	bytes = (long long)st.st_size;
-	close(fd);
-	r = renameat(dir, leaf, dir, name + 1);
-	if (r != 0) {
-		err = errno;
+	/* Without the page's word, a name that got a file in the meantime keeps
+	 * it: EEXIST */
+	r = replace ? card2io_replace_at(dir, leaf, dir, name + 1, file) : safemove_new_at(dir, leaf, dir, name + 1);
+	err = r ? errno : 0;
+	if (r == SAFEMOVE_NOT)
 		fprintf(stderr, "hare: an upload of %lld bytes not placed (%s)\n", bytes, strerror(err));
-	} else if (fsync(dir) != 0) {
-		/* The rename is visible. Keep the file in place but report a
-		 * failed transfer because the directory could not be persisted. */
-		err = errno;
-		r = -1;
-		fprintf(stderr, "hare: an upload placed, %lld bytes; its folder not written out (%s)\n", bytes,
-		        strerror(err));
-	} else {
-		err = 0;
+	else if (r == SAFEMOVE_UNSYNCED)
+		/* The file is in place under its name, and the transfer failed */
+		fprintf(stderr, "hare: an upload placed, %lld bytes; not written out (%s)\n", bytes, strerror(err));
+	else
 		fprintf(stderr, "hare: an upload placed, %lld bytes, written out to the card\n", bytes);
-	}
 	close(dir);
 	errno = err;
-	return r;
+	return r ? -1 : 0;
 }
 
 static const xfer_root *tidy_root(const char *abs)
@@ -709,7 +836,7 @@ static int tidy_plan(const char *abs, const xfer_root *rt, tidy_item *it, int ma
 		it[i].skip = snprintf(path, sizeof path, "%s/%s", abs, it[i].to) >= (int)sizeof path ||
 		             stat(path, &st) == 0;
 		for (k = 0; k < i && !it[i].skip; k++)
-			if (!it[k].skip && !strcmp(it[k].to, it[i].to)) it[i].skip = true;
+			if (!it[k].skip && !strcasecmp(it[k].to, it[i].to)) it[i].skip = true;
 	}
 	/* The folder, by its artist when it sits in one: Music/<artist>/<album> */
 	if (plen > strlen(rt->path)) {
@@ -759,7 +886,34 @@ void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
 	g_albums_pick = pick;
 }
 
+static char *(*g_album_list)(size_t *len, char *why, size_t wn);
+static int (*g_album_open)(const char *rel);
+
+void hare_set_album(char *(*list)(size_t *len, char *why, size_t wn), int (*open)(const char *rel))
+{
+	g_album_list = list;
+	g_album_open = open;
+}
+
+static hare_borders g_borders;
+
+void hare_set_borders(const hare_borders *b) { g_borders = b ? *b : (hare_borders){ 0 }; }
+
 void hare_set_after_write(void (*fn)(const char *abs)) { g_after_write = fn; }
+
+void hare_set_share(const hare_share *share)
+{
+	memset(&g_share, 0, sizeof g_share);
+	memset(g_share_token, 0, sizeof g_share_token);
+	g_share_on = share && share->token && strlen(share->token) == TOKEN_LEN &&
+	             share->route && share->allowed;
+	/* Received is a place to a share's server alone (xfer.h) */
+	xfer_set_share(g_share_on);
+	if (!g_share_on) return;
+	g_share = *share;
+	memcpy(g_share_token, share->token, TOKEN_LEN);
+	g_share.token = g_share_token;
+}
 
 void hare_set_captive(const char *addr)
 {
@@ -798,6 +952,8 @@ void hare_set_card2(const char *slot,
 	snprintf(g_card2_slot, sizeof g_card2_slot, "%s", slot ? slot : "");
 	g_card2_system = slot ? system : NULL;
 }
+
+void hare_set_folders(const char *const *names, int count) { xfer_set_folders(names, count); }
 
 void hare_close_after(void) { g_closing = true; note("%s", T(S_HARE_CLOSING)); }
 bool hare_closing(void) { return g_closing; }
@@ -905,7 +1061,7 @@ static bool tree_empty(int dir, int depth)
 			ok = tree_empty(sub, depth + 1) && ok;
 			close(sub);
 			if (unlinkat(dir, e->d_name, AT_REMOVEDIR) != 0) ok = false;
-		} else if (unlinkat(dir, e->d_name, 0) != 0) {
+		} else if (card2io_unlinkat(dir, e->d_name, 0) != 0) {
 			ok = false;
 		}
 	}
@@ -926,6 +1082,26 @@ static int tree_count_at(const char *abs, int cap, int *files, int *folders)
 	n = tree_count(dir, 0, cap, files, folders);
 	close(dir);
 	return n;
+}
+
+/* The kept files in a folder that is about to be deleted, moved to the top of
+ * its card (src/leftover.h). False: one stays, and so must the folder */
+static bool tree_lift_at(const char *abs)
+{
+	const xfer_root *rt = move_root(abs);
+	const char *rel;
+	int root = card_at(abs, &rel), dir, top, r = -1;
+
+	if (root < 0 || !rt) return false;
+	dir = at_dir(root, rel, false);
+	close(root);
+	if (dir < 0) return false;
+	if ((top = at_root(xfer_card_top(rt))) >= 0) {
+		r = card2io_lift_at(top, dir);
+		close(top);
+	}
+	close(dir);
+	return r == 0;
 }
 
 /* The folder at a resolved path with everything in it, deleted */
@@ -1156,8 +1332,9 @@ static void route_list(httpd_req *r)
 	bool  games;
 	/* In the second card's place, where a name may be a link (xfer.h): a
 	 * link is not listed. Its games folder holds its consoles' folders,
-	 * by the card's own names (hare_set_card2's system). */
-	bool  card2, card2_games;
+	 * by the card's own names (hare_set_card2's system). An app's card
+	 * folder lists no link either. */
+	bool  card2, card2_games, nolink;
 
 	httpd_query(r, "p", raw, sizeof raw);
 	if (raw[0] && !xfer_decode(raw, req, sizeof req)) {
@@ -1179,6 +1356,8 @@ static void route_list(httpd_req *r)
 			hj_str(&j, g_ssh);
 			JLIT(&j, ",");
 		}
+		if (g_album_list) JLIT(&j, "\"album\":true,");
+		if (g_borders.list) JLIT(&j, "\"borders\":true,");
 		JLIT(&j, "\"entries\":[");
 		for (i = 0; i < xfer_root_count(); i++) {
 			const xfer_root *rt = xfer_root_at(i);
@@ -1240,6 +1419,7 @@ static void route_list(httpd_req *r)
 	}
 	systems = !strcmp(req, "roms") || !strcmp(req, "states");
 	card2 = !strncmp(req, "card2", 5) && (!req[5] || req[5] == '/');
+	nolink = card2 || !strncmp(req, "app.", 4);
 	card2_games = card2 && !strcmp(abs, xfer_card2_games());
 	games = roms && games_at(req, console, sizeof console, &sub);
 
@@ -1255,23 +1435,25 @@ static void route_list(httpd_req *r)
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
 		if (macfile_name(e->d_name) || (e->d_name[0] == '.' && !hidden)) continue;
+		/* ZyperOS's own, not the player's (src/leftover.h) */
+		if (!strcmp(e->d_name, LEFTOVER_TWINS)) continue;
 		/* A transfer that died left this behind; it is not a file anyone
 		 * asked for and showing it invites someone to try to use it. */
 		if (n > 5 && !strcmp(e->d_name + n - 5, ".part")) continue;
 		if (snprintf(full, sizeof full, "%s/%s", abs, e->d_name) >= (int)sizeof full)
 			continue;
-		/* On the second card a link is not listed; elsewhere a name is
-		 * described as it always was */
-		if (card2 && e->d_type == DT_LNK) continue;
-		if (fstatat(dirfd(d), e->d_name, &st, card2 ? AT_SYMLINK_NOFOLLOW : 0) == 0) {
-			if (card2 && S_ISLNK(st.st_mode)) continue;
+		/* On the second card and in an app's folder a link is not listed;
+		 * elsewhere a name is described as it always was */
+		if (nolink && e->d_type == DT_LNK) continue;
+		if (fstatat(dirfd(d), e->d_name, &st, nolink ? AT_SYMLINK_NOFOLLOW : 0) == 0) {
+			if (nolink && S_ISLNK(st.st_mode)) continue;
 		} else {
 			/* Gone since the folder was read: not listed. One the card
 			 * will not describe (a damaged exFAT folder gives EIO) is
 			 * listed as the folder names it, a folder unless it says a
 			 * file, so the rest of the listing comes and opening it says
 			 * why; never the whole listing refused for it. */
-			if (errno == ENOENT || (card2 && e->d_type == DT_LNK)) continue;
+			if (errno == ENOENT || (nolink && e->d_type == DT_LNK)) continue;
 			memset(&st, 0, sizeof st);
 			st.st_mode = e->d_type == DT_REG ? S_IFREG : S_IFDIR;
 		}
@@ -1444,6 +1626,68 @@ static bool trailer_off(const char *part)
 	return ok;
 }
 
+/* The page's Borders (hare_set_borders) */
+#define BORDER_MAX (16L * 1024 * 1024)
+static void route_borders(httpd_req *r, bool done, const char *path, const char *m)
+{
+	const bool put = !strcmp(path, "/api/borders") && !strcmp(m, "PUT");
+	static unsigned nth;
+	char raw[XFER_URL_MAX], folder[XFER_PATH_MAX] = "", why[256] = "", tmp[XFER_PATH_MAX];
+	size_t len = 0;
+
+	if (!done && !put) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+	httpd_query(r, "s", raw, sizeof raw);
+	if (!g_borders.list || (raw[0] && !xfer_decode(raw, folder, sizeof folder))) {
+		if (!done && put) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, g_borders.list ? 400 : 404, T(S_HARE_NOT_PATH));
+		return;
+	}
+	if (put && !done) {
+		const long cl = httpd_content_len(r);
+
+		if (g_closing || cl <= 0 || cl > BORDER_MAX) {
+			httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+			httpd_reply_status(r, g_closing ? 503 : 413, T(g_closing ? S_HARE_CLOSING_REPLY : S_HARE_BORDER_NOT_PNG));
+			return;
+		}
+		/* Its own file: two pictures can be on their way at once */
+		snprintf(tmp, sizeof tmp, BORDER_TMP "-%u", ++nth);
+		httpd_want_body(r, HTTPD_BODY_FILE, tmp);
+		return;
+	}
+	if (put) {
+		const char *got = httpd_body_path(r);
+		const long trail = trailer_of(r);
+		const long cl = httpd_content_len(r);
+		/* The page's trailer comes after the PNG's own end, which place()
+		 * looks for: cut here, the file is RAM's and no root's */
+		const bool ok = trail >= 0 && (trail == 0 || truncate(got, cl - trail) == 0) &&
+		                g_borders.place(folder, got, why, sizeof why);
+
+		remove(got);
+		if (ok) httpd_reply(r, 200, "application/json", "{}", 2, NULL);
+		else httpd_reply_status(r, 400, why[0] ? why : T(S_HARE_NOT_AS_SENT));
+		return;
+	}
+	if (!strcmp(path, "/api/borders") && !strcmp(m, "GET")) {
+		reply_json(r, g_borders.list(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
+		return;
+	}
+	if (!strcmp(path, "/api/borders/file") && !strcmp(m, "GET")) {
+		const int fd = g_borders.open(folder);
+
+		if (fd < 0) httpd_reply_status(r, 404, "no such file");
+		else httpd_reply_fd(r, fd, "image/png", NULL);
+		return;
+	}
+	if (!strcmp(path, "/api/borders/remove") && !strcmp(m, "POST")) {
+		if (g_borders.remove(folder, why, sizeof why)) httpd_reply(r, 200, "application/json", "{}", 2, NULL);
+		else httpd_reply_status(r, 400, why);
+		return;
+	}
+	httpd_reply_status(r, 404, "no such path");
+}
+
 /* A part-file as a request's sink (httpd_want_body_in), opened in its folder
  * as at_open opens a file: a new one (`at` < 0) with O_EXCL once whatever a
  * transfer that died left under its name is deleted by that name; one that
@@ -1453,10 +1697,17 @@ static bool sink_into(httpd_req *r, const char *part, long long at)
 {
 	const char *leaf;
 	int dir = parent_of(part, &leaf), fd;
-	bool ok;
+	bool ok, other;
+	struct stat st;
 
 	if (dir < 0) return false;
-	if (at < 0 && unlinkat(dir, leaf, 0) != 0 && errno != ENOENT) {
+	/* From the start: what is on the card under this name goes first, so
+	 * that nothing is written over data another name may have (at > 0 goes
+	 * on with a part this run is writing). A resume from byte 0 leaves
+	 * what is no file (a link, a FIFO) where it is, and the open below
+	 * refuses it */
+	other = !at && !fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW) && !S_ISREG(st.st_mode);
+	if (at <= 0 && !other && part_free(dir, leaf) != 0) {
 		close(dir);
 		return false;
 	}
@@ -1791,9 +2042,19 @@ typedef struct {
 	unsigned   last;           /* kept_now() at its last byte, or when placed */
 	httpd_req *writer;         /* the request writing it now, or NULL: paused */
 	long long  from;           /* where that request's body starts in it */
+	time_t     placed;         /* mtime of the file it put under its name, which
+	                            * a PUT of it again may replace; 0: none */
 } kept_up;
 
 static kept_up g_kept[KEPT_MAX];
+
+/* The sendings a page stopped last, by the number it gave each (run=). A PUT
+ * that broke is sent again whole by the browser itself, on a connection of its
+ * own that can be read after the page's DELETE: without this it began the
+ * stopped file anew, and its part stayed. The file sent again by the player has
+ * another number. */
+static long long g_stopped[KEPT_MAX];
+static int g_stopped_at;
 static unsigned (*g_clock)(void) = now_ms32;
 
 void hare_set_clock(unsigned (*now)(void)) { g_clock = now ? now : now_ms32; }
@@ -1811,6 +2072,15 @@ static kept_up *kept_find(const char *abs)
 	for (i = 0; i < KEPT_MAX; i++)
 		if (g_kept[i].used && !strcmp(g_kept[i].abs, abs)) return &g_kept[i];
 	return NULL;
+}
+
+/* Whether the file under its name is the one this upload put there */
+static bool kept_in_place(const kept_up *k)
+{
+	struct stat st;
+
+	return k->placed && !card_lstat(k->abs, &st) && S_ISREG(st.st_mode) &&
+	       (long long)st.st_size == k->size && st.st_mtime == k->placed;
 }
 
 static kept_up *kept_writing(const httpd_req *r)
@@ -2100,6 +2370,23 @@ static int upload_key(const httpd_req *r, bool put, long long *size, long long *
 	return 1;
 }
 
+/* The number of this sending (run=), 0 from a page that gives none */
+static long long upload_run(const httpd_req *r)
+{
+	long long run;
+
+	return query_num(r, "run", false, &run) ? run : 0;
+}
+
+static bool run_stopped(long long run)
+{
+	int i;
+
+	for (i = 0; run && i < KEPT_MAX; i++)
+		if (g_stopped[i] == run) return true;
+	return false;
+}
+
 /* 409: not from where this one asked, and how much is here, in a header the
  * page reads and in words a person can */
 static void reply_have(httpd_req *r, long long have)
@@ -2139,7 +2426,14 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 	char part[XFER_PATH_MAX];
 	kept_up *k = kept_find(abs);
 	bool same = k && !k->done && k->size == size && k->mod == mod;
+	time_t placed = 0;
 
+	/* Stopped on the page already: nothing of it is taken */
+	if (run_stopped(upload_run(r))) {
+		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_reply_status(r, 410, T(S_HARE_NOT_PLACED));
+		return;
+	}
 	/* Closing after the file on its way: that file, paused, still goes on */
 	if (g_closing && !same) {
 		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -2170,6 +2464,9 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 			reply_have(r, 0);
 			return;
 		}
+		/* The whole of it again (the browser lost the answer): the file it
+		 * put there is still its own to replace */
+		if (k->size == size && k->mod == mod && kept_in_place(k)) placed = k->placed;
 		kept_forget(k);
 		k = NULL;
 	}
@@ -2207,6 +2504,7 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 		snprintf(k->abs, sizeof k->abs, "%s", abs);
 		k->size = size;
 		k->mod = mod;
+		k->placed = placed;
 	}
 	k->writer = r;
 	k->from = from;
@@ -2230,9 +2528,170 @@ static void reply_placed(httpd_req *r)
 	httpd_reply(r, 200, "text/plain", "ok", 2, g_closing ? "X-Closing: 1\r\n" : NULL);
 }
 
+/* A name that has a file is not uploaded over unless the page says so */
+static void taken_words(const char *abs, char *msg, size_t n)
+{
+	const char *leaf = base_of(abs);
+	char dir[XFER_PATH_MAX];
+
+	snprintf(dir, sizeof dir, "%.*s", leaf > abs ? (int)(leaf - 1 - abs) : 0, abs);
+	snprintf(msg, n, T(S_HARE_MOVE_EXISTS), leaf, base_of(dir));
+}
+
+static void reply_taken(httpd_req *r, const char *abs, int status)
+{
+	char msg[XFER_PATH_MAX * 2];
+
+	taken_words(abs, msg, sizeof msg);
+	httpd_reply_status(r, status, msg);
+}
+
+static bool in_games(const char *abs);
+
+/* The rename itself, once nothing refuses it. The status to answer with, and
+ * in `why` the sentence for any but 200 */
+static int rename_now(const char *abs, const char *dst, char *why, size_t n)
+{
+	/* In Music, Audiobooks or Videos, MP4 stopped first if it plays this or from in
+	 * here, and the launcher told after, as for Tidy names */
+	bool music = mp4_plays_from(abs);
+	struct stat st;
+	bool folder = in_games(abs) && !card_lstat(abs, &st) && S_ISDIR(st.st_mode);
+
+	if (folder && g_move_before) {
+		const char *no = g_move_before(abs, dst);
+
+		if (no) { snprintf(why, n, "%s", no); return 409; }
+	}
+	if (music && g_before_delete) g_before_delete(abs);
+	int rc = card_rename(abs, dst), werr = errno;
+
+	if (folder && g_move_after) g_move_after();
+	if (rc < 0) {
+		/* taken since the look above, or a change of capitals with no room
+		 * for its second name */
+		if (werr == EEXIST) { taken_words(dst, why, n); return 409; }
+		if (werr == ENAMETOOLONG) { snprintf(why, n, "%s", T(S_HARE_LONG_NAME)); return 400; }
+		if (card2io_list_full()) { snprintf(why, n, "%s", T(S_GAMEMENU_SYSTEM_FULL)); return 507; }
+		snprintf(why, n, "%s", strerror(werr));
+		return 500;
+	}
+	if (music && g_after_rename) g_after_rename(abs, dst, false);
+	/* Join: the call for paths others keep (a playlist, a video's place) goes here */
+	note_write(dst);
+	note_write(abs);   /* it left one name and arrived at another */
+	note(T(S_HARE_RENAMED), base_of(dst));
+	if (rc) { snprintf(why, n, "%s", strerror(werr)); return 500; }
+	return 200;
+}
+
+/* ---- a rename the launcher does (hare.h) -------------------------------- */
+
+typedef enum { ASK_NONE, ASK_ASKED, ASK_WORKING, ASK_DONE, ASK_REFUSED, ASK_DROPPED } ask_is;
+
+static struct {
+	ask_is   state;
+	int      n;              /* the last number given */
+	unsigned at;             /* when it was asked */
+	char     abs[XFER_PATH_MAX], dst[XFER_PATH_MAX];
+	char     said[XFER_PATH_MAX * 2];
+} g_ask;
+static bool g_game_rename;
+
+static void ask_end(ask_is state, const char *said)
+{
+	g_ask.state = state;
+	snprintf(g_ask.said, sizeof g_ask.said, "%s", said);
+}
+
+/* Dropped here and by the launcher's own look, both on the one thread that
+ * starts the work, so nothing is renamed after "dropped" was said */
+static void ask_age(void)
+{
+	if (g_ask.state == ASK_ASKED && now_ms32() - g_ask.at >= HARE_RENAME_WAIT_MS)
+		ask_end(ASK_DROPPED, "");
+}
+
+/* A path in a console's folder of a games root, none of it hidden */
+static bool in_games(const char *abs)
+{
+	const char *roots[2] = { roms_root(), xfer_card2_games() };
+
+	for (int i = 0; i < 2; i++) {
+		size_t n = roots[i] ? strlen(roots[i]) : 0;
+
+		if (!n || strncmp(abs, roots[i], n) || abs[n] != '/') continue;
+		return strchr(abs + n + 1, '/') && !strstr(abs + n, "/.");
+	}
+	return false;
+}
+
+void hare_set_game_rename(bool on) { g_game_rename = on; }
+
+bool hare_rename_waits(void)
+{
+	ask_age();
+	return g_ask.state == ASK_ASKED;
+}
+
+bool hare_rename_take(char *from, size_t nfrom, char *to, size_t nto)
+{
+	char why[XFER_PATH_MAX * 2];
+	int taken;
+
+	if (!hare_rename_waits()) return false;
+	/* Looked at again: the card may have changed since the ask */
+	if ((taken = name_taken(g_ask.abs, g_ask.dst))) {
+		if (taken < 0) snprintf(why, sizeof why, "%s", T(S_HARE_CANNOT_RENAME));
+		else           taken_words(g_ask.dst, why, sizeof why);
+		ask_end(ASK_REFUSED, why);
+		return false;
+	}
+	/* The parts in it listed where they are going first (parts_follow) */
+	if (!parts_follow(g_ask.abs, g_ask.dst)) {
+		ask_end(ASK_REFUSED, T(S_HARE_NOT_PLACED));
+		return false;
+	}
+	g_ask.state = ASK_WORKING;
+	snprintf(from, nfrom, "%s", g_ask.abs);
+	snprintf(to, nto, "%s", base_of(g_ask.dst));
+	return true;
+}
+
+void hare_rename_done(hare_renamed how, const char *said)
+{
+	char why[XFER_PATH_MAX * 2];
+
+	if (g_ask.state != ASK_WORKING) return;
+	if (how == HARE_RENAME_PLAIN) {
+		int status = rename_now(g_ask.abs, g_ask.dst, why, sizeof why);
+
+		ask_end(status == 200 ? ASK_DONE : ASK_REFUSED, status == 200 ? "" : why);
+		return;
+	}
+	if (how == HARE_RENAME_DONE) {
+		note_write(g_ask.dst);
+		note_write(g_ask.abs);
+		note(T(S_HARE_RENAMED), base_of(g_ask.dst));
+		ask_end(ASK_DONE, said);
+		return;
+	}
+	ask_end(ASK_REFUSED, said);
+}
+
+/* Whether `abs` has a file that an upload replaces only when the page says so:
+ * any but the very one this upload put there (a browser sends a PUT again when
+ * it lost the answer). `k`: what is kept of this upload's file, or NULL */
+static bool put_refused(const char *abs, const kept_up *k)
+{
+	struct stat st;
+
+	return card_lstat(abs, &st) == 0 && !S_ISDIR(st.st_mode) && !(k && kept_in_place(k));
+}
+
 /* Its body is here: the trailer off, the file whole, and in place under its
  * name; or refused, and the part gone with its key */
-static void put_kept_done(httpd_req *r, kept_up *k, long trail)
+static void put_kept_done(httpd_req *r, kept_up *k, long trail, bool replace)
 {
 	char part[XFER_PATH_MAX];
 	struct stat st;
@@ -2248,15 +2707,23 @@ static void put_kept_done(httpd_req *r, kept_up *k, long trail)
 		httpd_reply_status(r, 400, T(S_HARE_NOT_AS_SENT));
 		return;
 	}
-	if (part_place(part, k->abs) != 0) {
+	if (part_place(part, k->abs, replace || kept_in_place(k)) != 0) {
+		/* Taken since it started: the part stays, for Replace to place with
+		 * nothing left to send */
+		if (!replace && errno == EEXIST) {
+			reply_taken(r, k->abs, 412);
+			return;
+		}
 		note(T(S_HARE_FAILED), base_of(k->abs));
 		kept_forget(k);
 		httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 		return;
 	}
 	k->done = true;
+	k->placed = card_lstat(k->abs, &st) ? 0 : st.st_mtime;
 	note_write(k->abs);
 	if (g_after_write) g_after_write(k->abs);
+	if (g_share_on && g_share.placed) g_share.placed(k->abs);
 	note(T(S_HARE_RECEIVED), base_of(k->abs));
 	reply_placed(r);
 }
@@ -2280,13 +2747,18 @@ static void refuse_write(httpd_req *r, const char *raw)
 /* GET: how much of that file is here; DELETE: its part, gone */
 static void route_upload(httpd_req *r, bool del)
 {
-	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160];
+	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160], yes[4];
 	long long size, mod, have = 0, from;
 	struct stat st;
 	kept_up *k;
 	bool busy = false, done = false;
+	char why[128] = "";
+	hj o = {0};
+	size_t len = 0;
+	char *out;
 	int n;
 
+	httpd_query(r, "replace", yes, sizeof yes);
 	httpd_query(r, "p", req, sizeof req);
 	if (!xfer_resolve(req, abs, sizeof abs)) {
 		refuse_write(r, req);
@@ -2304,6 +2776,12 @@ static void route_upload(httpd_req *r, bool del)
 		k = NULL;
 	}
 	if (del) {
+		const long long run = upload_run(r);
+
+		if (run && !run_stopped(run)) {
+			g_stopped[g_stopped_at] = run;
+			g_stopped_at = (g_stopped_at + 1) % KEPT_MAX;
+		}
 		if (k && !k->done) {
 			note(T(S_HARE_FAILED), base_of(abs));
 			kept_forget(k);
@@ -2316,9 +2794,21 @@ static void route_upload(httpd_req *r, bool del)
 		busy = k->writer != NULL;
 		done = k->done;
 	}
-	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s}",
+	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s",
 	             have, size, busy ? "true" : "false", done ? "true" : "false");
-	httpd_reply(r, 200, "application/json", json, (size_t)n, NULL);
+	hj_put(&o, json, (size_t)n);
+	/* The name got a file, and the PUT would be refused: said here, in the
+	 * same words, for a page that never heard the PUT's own answer */
+	if (strcmp(yes, "1") && put_refused(abs, k)) {
+		char msg[XFER_PATH_MAX * 2];
+
+		taken_words(abs, msg, sizeof msg);
+		JLIT(&o, ",\"taken\":");
+		hj_str(&o, msg);
+	}
+	JLIT(&o, "}");
+	out = hj_done(&o, &len, why, sizeof why);
+	reply_json(r, out, &len, why, T(S_HARE_COULD_NOT));
 }
 
 
@@ -2450,6 +2940,35 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		clients_note(&g_clients, httpd_peer(r), key, now_ms32());
 	}
 
+	/* Share Games (hare_set_share): its own routes, the sender's sign-in,
+	 * and an upload of a file the player took. Nothing else of File
+	 * Transfer's answers, its page neither. */
+	if (g_share_on) {
+		bool up = !strcmp(path, "/api/upload") && (!strcmp(m, "GET") || !strcmp(m, "DELETE"));
+		bool put = !strcmp(path, "/api/file") && !strcmp(m, "PUT");
+
+		if (!strncmp(path, "/share/", 7)) {
+			g_share.route(r, done);
+			return;
+		}
+		if (strcmp(path, "/api/auth") != 0) {
+			char req[XFER_URL_MAX], dec[XFER_PATH_MAX];
+			long long size = -1;
+			bool signed_in = session_valid(r);
+
+			/* The path as the share named it: decoded, as xfer_resolve
+			 * reads it after, and as much of the link as the routes read:
+			 * one cut shorter here would be another file's name there */
+			httpd_query(r, "p", req, sizeof req);
+			if (!signed_in || !(up || put) || !query_num(r, "size", false, &size) ||
+			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size, put)) {
+				if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+				httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
+				return;
+			}
+		}
+	}
+
 	/* The hotspot (hotspot.h): every name is the handheld there, so a
 	 * request for another host is a phone checking for the internet, and
 	 * the way to the page is the answer that opens its sign-in sheet on it
@@ -2474,7 +2993,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* ---- the parts that need no session ----------------------------- */
 	if (!done && !strcmp(m, "POST") && !strcmp(path, "/api/auth")) {
-		if (httpd_content_len(r) > 16) {
+		if (httpd_content_len(r) > (g_share_on ? TOKEN_LEN : 16)) {
 			httpd_reply_status(r, 400, "that is not a PIN");
 			return;
 		}
@@ -2491,7 +3010,8 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 429, "too many wrong PINs - wait a moment");
 			return;
 		}
-		if (n != PIN_LEN || !secret_eq(body, g_pin, PIN_LEN)) {
+		if (g_share_on ? n != TOKEN_LEN || !secret_eq(body, g_share_token, TOKEN_LEN)
+		               : n != PIN_LEN || !secret_eq(body, g_pin, PIN_LEN)) {
 			g_wrong++;
 			if (++g_tries >= MAX_TRIES) {
 				g_locked_until = now_ms32() + LOCKOUT_MS;
@@ -2751,7 +3271,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			note(T(S_HARE_FAILED), name);
 			return;
 		}
-		if (part_place(part, dest) != 0) {
+		if (part_place(part, dest, true) != 0) {
 			part_drop(part);
 			httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 			note(T(S_HARE_FAILED), name);
@@ -2829,6 +3349,49 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* Album covers: which albums want one, and which release a search reply
 	 * names. See hare_set_albums. */
+	if (!strcmp(path, "/api/album") && !strcmp(m, "GET")) {
+		char why[128] = "";
+		size_t len = 0;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		if (!g_album_list) { httpd_reply_status(r, 404, "no album here"); return; }
+		reply_json(r, g_album_list(&len, why, sizeof why), &len, why, T(S_HARE_COULD_NOT_LOOK));
+		return;
+	}
+	if (!strcmp(path, "/api/album/file") && !strcmp(m, "GET")) {
+		char raw[XFER_PATH_MAX], rel[XFER_PATH_MAX], extra[XFER_PATH_MAX + 64], thumb[4];
+		int fd;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		httpd_query(r, "p", raw, sizeof raw);
+		if (!g_album_open || !raw[0] || !xfer_decode(raw, rel, sizeof rel)) {
+			httpd_reply_status(r, 400, T(S_HARE_NOT_PATH));
+			return;
+		}
+		/* A tile's picture is no download, as a cover beside a game is not */
+		httpd_query(r, "thumb", thumb, sizeof thumb);
+		if (!thumb[0] && g_closing) {
+			httpd_reply_status(r, 503, T(S_HARE_CLOSING_REPLY));
+			return;
+		}
+		if ((fd = g_album_open(rel)) < 0) {
+			httpd_reply_status(r, 404, "no such file");
+			return;
+		}
+		if (thumb[0] || strchr(base_of(rel), '"') ||
+		    snprintf(extra, sizeof extra, "Content-Disposition: attachment; filename=\"%s\"\r\n", base_of(rel)) >= (int)sizeof extra)
+			extra[0] = 0;
+		if (httpd_reply_fd(r, fd, mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
+			note(T(S_HARE_SENDING), base_of(rel));
+			httpd_set_tag(r, TAG_SENDING);
+			g_sends++;
+		}
+		return;
+	}
+	if (!strncmp(path, "/api/borders", 12)) {
+		route_borders(r, done, path, m);
+		return;
+	}
 	if (!strcmp(path, "/api/albums/wanted") && !strcmp(m, "GET")) {
 		char why[128] = "";
 		size_t len = 0;
@@ -3050,10 +3613,17 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		long trail = trailer_of(r);
 		long long size = 0, mod = 0, from = 0;
 		int key = upload_key(r, true, &size, &mod, &from);
+		const xfer_root *rt;
 		kept_up *k;
+		char yes[4];
+		bool replace;
 
+		httpd_query(r, "replace", yes, sizeof yes);
+		replace = !strcmp(yes, "1");
+		/* Into a place, never as one: a place's own path would put the part
+		 * beside it, at the card's top */
 		httpd_query(r, "p", req, sizeof req);
-		if (!xfer_resolve(req, abs, sizeof abs)) {
+		if (!xfer_resolve(req, abs, sizeof abs) || !(rt = move_root(abs)) || !strcmp(abs, rt->path)) {
 			if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 			refuse_write(r, req);
 			return;
@@ -3065,12 +3635,22 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 400, T(S_HARE_NOT_AS_SENT));
 			return;
 		}
+		/* A taken name, unless it has the very file this upload put there
+		 * (a browser sends a PUT again when it lost the answer) */
+		if (!done && !replace) {
+			k = key > 0 ? kept_find(abs) : NULL;
+			if (put_refused(abs, k && k->size == size && k->mod == mod ? k : NULL)) {
+				httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+				reply_taken(r, abs, 412);
+				return;
+			}
+		}
 		if (!done && key > 0) {
 			put_kept(r, abs, trail, size, mod, from);
 			return;
 		}
 		if (done && (k = kept_writing(r))) {
-			put_kept_done(r, k, trail);
+			put_kept_done(r, k, trail, replace);
 			return;
 		}
 		if (!done) {
@@ -3152,7 +3732,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 				note(T(S_HARE_FAILED), base_of(abs));
 				return;
 			}
-			if (part_place(part, abs) != 0) {
+			if (part_place(part, abs, replace) != 0) {
+				if (!replace && errno == EEXIST) {
+					part_drop(part);
+					reply_taken(r, abs, 412);
+					return;
+				}
 				part_drop(part);
 				httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 				note(T(S_HARE_FAILED), base_of(abs));
@@ -3160,6 +3745,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			}
 			note_write(abs);
 			if (g_after_write) g_after_write(abs);
+			if (g_share_on && g_share.placed) g_share.placed(abs);
 			note(T(S_HARE_RECEIVED), base_of(abs));
 			reply_placed(r);
 		}
@@ -3170,7 +3756,6 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		char req[XFER_URL_MAX], to[XFER_URL_MAX];
 		char abs[XFER_PATH_MAX], dst[XFER_PATH_MAX];
 		char *slash;
-		bool music;
 
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); return; }
 		httpd_query(r, "p", req, sizeof req);
@@ -3211,24 +3796,60 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			}
 			strcpy(slash + 1, dec);
 		}
+		/* Refused before anything is stopped or listed, with Move's words */
+		int taken = name_taken(abs, dst);
+
+		if (taken) {
+			if (taken < 0) httpd_reply_status(r, 500, T(S_HARE_CANNOT_RENAME));
+			else           reply_taken(r, dst, 409);
+			return;
+		}
+		if (g_game_rename && in_games(abs)) {
+			char num[16];
+			int len;
+
+			ask_age();
+			if (g_ask.state == ASK_ASKED || g_ask.state == ASK_WORKING) {
+				httpd_reply_status(r, 409, T(S_HARE_RENAME_WAITS));
+				return;
+			}
+			g_ask.state = ASK_ASKED;
+			g_ask.n++;
+			g_ask.at = now_ms32();
+			g_ask.said[0] = '\0';
+			snprintf(g_ask.abs, sizeof g_ask.abs, "%s", abs);
+			snprintf(g_ask.dst, sizeof g_ask.dst, "%s", dst);
+			len = snprintf(num, sizeof num, "%d", g_ask.n);
+			httpd_reply(r, 202, "text/plain", num, (size_t)len, NULL);
+			return;
+		}
 		/* The parts in it listed where they are going first (parts_follow) */
 		if (!parts_follow(abs, dst)) {
 			httpd_reply_status(r, 500, T(S_HARE_NOT_PLACED));
 			return;
 		}
-		/* In Music, Audiobooks or Videos, MP4 stopped first if it plays this or from
-		 * in here, and the launcher told after, as for Tidy names */
-		music = mp4_plays_from(abs);
-		if (music && g_before_delete) g_before_delete(abs);
-		if (card_rename(abs, dst) != 0) {
-			httpd_reply_status(r, 500, strerror(errno));
+		char why[XFER_PATH_MAX * 2];
+		int status = rename_now(abs, dst, why, sizeof why);
+
+		if (status == 200) httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		else               httpd_reply_status(r, status, why);
+		return;
+	}
+
+	if (!strcmp(path, "/api/renamed") && !strcmp(m, "GET")) {
+		static const char *const WORD[] = { "", "asked", "working", "done", "refused", "dropped" };
+		char num[16] = "", body[XFER_PATH_MAX * 2 + 16];
+		int len;
+
+		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); return; }
+		httpd_query(r, "n", num, sizeof num);
+		ask_age();
+		if (g_ask.state == ASK_NONE || atoi(num) != g_ask.n) {
+			httpd_reply_status(r, 404, T(S_HARE_CANNOT_RENAME));
 			return;
 		}
-		if (music && g_after_rename) g_after_rename(abs, dst, false);
-		note_write(dst);
-		note_write(abs);   /* it left one name and arrived at another */
-		note(T(S_HARE_RENAMED), base_of(dst));
-		httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		len = snprintf(body, sizeof body, "%s\n%s", WORD[g_ask.state], g_ask.said);
+		httpd_reply(r, 200, "text/plain", body, (size_t)len, NULL);
 		return;
 	}
 
@@ -3237,7 +3858,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		char req[XFER_URL_MAX], abs[XFER_PATH_MAX], from[XFER_PATH_MAX], to[XFER_PATH_MAX];
 		const xfer_root *rt;
 		bool apply = !strcmp(m, "POST");
-		int n, i, renamed = 0, skipped = 0;
+		int n, i, renamed = 0, skipped = 0, rc, werr = 0;
 		struct stat st;
 		hj j = { 0 };
 
@@ -3271,7 +3892,12 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					continue;
 				}
 				/* Its parts listed where they are going first (parts_follow) */
-				if (parts_follow(from, to) && card_rename(from, to) == 0) renamed++; else skipped++;
+				if (parts_follow(from, to) && (rc = card_rename(from, to)) >= 0) {
+					renamed++;
+					if (rc) werr = errno;
+				} else {
+					skipped++;
+				}
 			}
 			snprintf(from, sizeof from, "%s", abs);
 			for (i = 0; i < n; i++) {
@@ -3281,7 +3907,8 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					skipped++;
 					continue;
 				}
-				if (parts_follow(from, to) && card_rename(from, to) == 0) {
+				if (parts_follow(from, to) && (rc = card_rename(from, to)) >= 0) {
+					if (rc) werr = errno;
 					renamed++;
 					note_write(from);
 					snprintf(abs, sizeof abs, "%s", to);
@@ -3289,10 +3916,15 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					skipped++;
 				}
 			}
+			/* Join: the call for paths others keep (a playlist, a video's place) goes here */
 			/* Once, whatever was renamed: the folder's old path and its new */
 			if (renamed && g_after_rename) g_after_rename(from, abs, true);
 			note_write(abs);
 			note(TN(S_HARE_TIDIED, renamed), renamed, base_of(abs));
+			if (werr) {
+				httpd_reply_status(r, 500, strerror(werr));
+				return;
+			}
 		}
 		j.max = 512 + (size_t)n * (2 * XFER_NAME_MAX + 64);
 		if (apply) {
@@ -3358,6 +3990,10 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 					return;
 				}
 				if (g_before_delete) g_before_delete(abs);
+				if (!tree_lift_at(abs)) {
+					httpd_reply_status(r, 500, strerror(errno));
+					return;
+				}
 				if (!tree_delete_at(abs)) {
 					httpd_reply_status(r, 500, T(S_HARE_PARTLY_DELETED));
 					note_write(abs);
@@ -3423,7 +4059,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		static char from[MOVE_MAX][XFER_PATH_MAX], into[MOVE_MAX][XFER_PATH_MAX];
 		static sheet_names sn;
 		char req[XFER_URL_MAX], toq[XFER_URL_MAX], abs[XFER_PATH_MAX], dir[XFER_PATH_MAX];
-		char parent[XFER_PATH_MAX], msg[512];
+		char parent[XFER_PATH_MAX];
 		const char *base, *with[2];
 		const xfer_root *rt;
 		struct stat st, ds;
@@ -3515,8 +4151,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			struct stat ts;
 
 			if (card_lstat(into[i], &ts) == 0) {
-				snprintf(msg, sizeof msg, T(S_HARE_MOVE_EXISTS), base_of(into[i]), base_of(dir));
-				httpd_reply_status(r, 409, msg);
+				reply_taken(r, into[i], 409);
 				return;
 			}
 		}
@@ -3530,24 +4165,66 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		 * the launcher told after, as for a rename */
 		music = mp4_plays_from(abs);
 		if (music && g_before_delete) g_before_delete(abs);
-		for (moved = 0; moved < n; moved++)
-			if (card_rename(from[moved], into[moved]) != 0) break;
+		int werr = 0;
+		const char *was[MOVE_MAX], *will[MOVE_MAX];
+		bool noted = in_games(abs);
+
+		if (noted && g_move_before) {
+			const char *no = g_move_before(abs, into[0]);
+
+			if (no) { httpd_reply_status(r, 409, no); return; }
+		}
+
+		/* The renames' lines in one write (src/card2io.h) */
+		for (i = 0; i < n; i++) {
+			was[i] = from[i];
+			will[i] = into[i];
+		}
+		bool full = false;
+		int failed = 0;         /* errno of the rename that stopped the move */
+
+		if (card2io_many(was, will, n)) {
+			if (card2io_list_full()) httpd_reply_status(r, 507, T(S_GAMEMENU_SYSTEM_FULL));
+			else                     httpd_reply_status(r, 500, strerror(errno));
+			return;
+		}
+		for (moved = 0; moved < n; moved++) {
+			int rc = card_rename(from[moved], into[moved]);
+
+			if (rc < 0) {
+				/* asked now: the way back asks the list again */
+				failed = errno;
+				full = card2io_list_full();
+				break;
+			}
+			if (rc) werr = errno;
+		}
+		card2io_many_done();
 		if (moved < n) {
-			int err = errno;
+			int err = failed, at = moved;
 
 			/* Back where they were, what went, so a game is never split */
 			while (moved-- > 0) card_rename(into[moved], from[moved]);
-			httpd_reply_status(r, err == EXDEV ? 400 : 500,
-			                   err == EXDEV ? T(S_HARE_CANNOT_MOVE) : strerror(err));
+			/* Told only now: what goes by the game's path looks where the
+			 * game stayed */
+			if (noted && g_move_after) g_move_after();
+			if (err == EEXIST) reply_taken(r, into[at], 409);
+			else if (full) httpd_reply_status(r, 507, T(S_GAMEMENU_SYSTEM_FULL));
+			else httpd_reply_status(r, err == EXDEV ? 400 : 500,
+			                        err == EXDEV ? T(S_HARE_CANNOT_MOVE) : strerror(err));
 			return;
 		}
+		/* Moved and not written out (werr) follows as moved */
+		if (noted && g_move_after) g_move_after();
 		if (music && g_after_rename) g_after_rename(abs, into[0], false);
+		/* Join: the call for paths others keep (a playlist, a video's place) goes here */
 		for (i = 0; i < n; i++) {
 			note_write(into[i]);
 			note_write(from[i]);   /* it left one folder and arrived in another */
 		}
 		note(T(S_HARE_MOVED), base);
-		httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		if (werr) httpd_reply_status(r, 500, strerror(werr));
+		else      httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
 		return;
 	}
 
@@ -3582,7 +4259,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 /* Part-files from a transfer that died: gone at open rather than at close,
  * because the death that leaves one is usually the death that stops close
  * from running. Not a part the page may still go on with (kept_part): those
- * go by their own clock (kept_tick), which runs first. */
+ * go by their own clock (kept_tick), which runs first. One in a folder that
+ * was an app's place and is none now goes too (xfer_left): its app may never
+ * come back, and no listing shows a part. */
 
 /* Every part the page may go on with on the list, whatever the file said:
  * true when one was not on it */
@@ -3611,6 +4290,25 @@ static bool parts_list_kept(void)
  * .media (src/mp4d/cover.c), a download's. FAT keeps a file's time in 2 s
  * steps, rounded down, so `since` is 2 s before the open. One that would not
  * go is listed, for the next open, as parts_open keeps one. */
+/* After a part is gone: a file a card check emptied takes back the data kept
+ * beside it (src/leftover.h) */
+static void part_give_back(const char *part)
+{
+	char name[NAME_MAX + 1];
+	const char *leaf;
+	int dir = parent_of(part, &leaf);
+	size_t n;
+
+	if (dir < 0) return;
+	n = strlen(leaf);
+	if (n > 5 && n - 5 < sizeof name) {
+		memcpy(name, leaf, n - 5);
+		name[n - 5] = '\0';
+		leftover_return_at(dir, name);
+	}
+	close(dir);
+}
+
 static void walk_part(const char *path)
 {
 	struct stat st;
@@ -3618,8 +4316,10 @@ static void walk_part(const char *path)
 	if (card_lstat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_mtime >= g_walk.since ||
 	    kept_part(path) || parts_find(path) >= 0)
 		return;
-	if (part_drop(path) == 0) g_walk.removed++;
-	else if (errno != ENOENT && !parts_keep(path)) g_parts_whole = false;
+	if (part_drop(path) == 0) {
+		part_give_back(path);
+		g_walk.removed++;
+	} else if (errno != ENOENT && !parts_keep(path)) g_parts_whole = false;
 }
 
 /* Into folder `path`, one deeper: false past WALK_DEPTH, or when it will not
@@ -3688,7 +4388,13 @@ static void walk_step(void)
 
 			if (g_walk.root >= xfer_root_count()) { walk_done(); return; }
 			rt = xfer_root_at(g_walk.root++);
-			/* Not the second card's mount while the card is not in it */
+			/* Not the second card's mount while the card is not in it, and
+			 * not a link where an app's folder was */
+			if (rt->app) {
+				struct stat st;
+
+				if (lstat(rt->path, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+			}
 			if (!rt->card2 || xfer_card2_state() == XFER_CARD2_IN) walk_enter(rt->path);
 			continue;
 		}
@@ -3739,6 +4445,7 @@ static bool parts_open(const char *shared_dir)
 	f = fopen(g_plist, "r");
 	walk = !f;
 	while (f && (len = getline(&line, &cap, f)) > 0) {
+		const char *rel;
 		struct stat st;
 
 		lines++;
@@ -3753,7 +4460,8 @@ static bool parts_open(const char *shared_dir)
 			if (!parts_keep(line)) g_parts_whole = false;
 			continue;
 		}
-		if (len <= 5 || strcmp(line + len - 5, ".part") || !xfer_inside(line)) {
+		if (len <= 5 || strcmp(line + len - 5, ".part") ||
+		    (!xfer_inside(line) && !xfer_left(line, &rel))) {
 			changed = true;
 			continue;
 		}
@@ -3770,6 +4478,7 @@ static bool parts_open(const char *shared_dir)
 			if (!parts_keep(line)) g_parts_whole = false;
 			continue;
 		}
+		part_give_back(line);
 		changed = true;
 	}
 	if (f) {
@@ -3792,6 +4501,30 @@ static bool parts_open(const char *shared_dir)
 		g_plines = INT_MAX;          /* not what g_parts has: written again at a settle */
 	}
 	return true;
+}
+
+/* No list and no walk for this open: the card's list is left as it is */
+static void parts_none(void)
+{
+	walk_stop();
+	parts_clear();
+	g_parts_whole = true;
+	g_parts_unsure = false;
+	g_plines = 0;
+	g_plist[0] = '\0';
+}
+
+/* A root made where it is not there yet. An app's folder that is none after
+ * it is said, once an open: the place is listed and does not open, and a
+ * plain file of its name or a card that takes no writing looks the same. */
+static void root_make(const xfer_root *rt)
+{
+	struct stat st;
+	int err = mkdir(rt->path, 0777) != 0 ? errno : 0;
+
+	if (rt->app && (lstat(rt->path, &st) != 0 || !S_ISDIR(st.st_mode)))
+		fprintf(stderr, "hare: the place %s has no folder on the card: %s\n", rt->name,
+		        err == EEXIST ? "something else has its name" : strerror(err));
 }
 
 bool hare_start(const char *roms_dir, const char *card_dir,
@@ -3845,11 +4578,15 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	kept_tick();
 	mkdir(shared_dir, 0777);
 	for (i = 0; i < xfer_root_count(); i++)
-		if (!xfer_root_at(i)->card2) mkdir(xfer_root_at(i)->path, 0777);
+		if (!xfer_root_at(i)->card2) root_make(xfer_root_at(i));
 	/* The parts a transfer that died left, by the list of them: not a walk
 	 * of the card, which held the first frame for seconds (PARTS_LIST). A
-	 * card with no list is walked by the polls after (walk_step). */
-	if (!parts_open(shared_dir)) return false;
+	 * card with no list is walked by the polls after (walk_step). Not for a
+	 * sign-in's page (hare_only_mesh): it takes no file, and it is told
+	 * neither the apps' folders nor the second card, so it would drop the
+	 * lines of the parts there, or end the one walk without them. */
+	if (g_mesh_only) parts_none();
+	else if (!parts_open(shared_dir)) return false;
 
 	if (!httpd_start(ports, (int)(sizeof ports / sizeof ports[0]))) return false;
 	note("%s", T(S_HARE_WAITING));
@@ -3868,6 +4605,8 @@ void hare_stop(void)
 			g_kept[i].last = kept_now();
 		}
 	httpd_stop();
+	/* What the launcher was asked and has not done dies with the screen */
+	g_ask.state = ASK_NONE;
 	/* The PIN and every session die with the screen. There is nothing left
 	 * listening and nothing left to guess at. */
 	memset(g_pin, 0, sizeof g_pin);
@@ -3886,7 +4625,16 @@ void hare_stop(void)
 	g_captive[0] = '\0';   /* the next screen says again whether it is one */
 	g_cable = false;       /* and which link it is */
 	g_card2_slot[0] = '\0'; /* and whether the handheld has a second card */
+	xfer_set_folders(NULL, 0);
 	g_card2_system = NULL;
+	hare_set_share(NULL);  /* and whether it is a share's */
+}
+
+long long hare_kept_bytes(const char *abs)
+{
+	kept_up *k = abs ? kept_find(abs) : NULL;
+
+	return k ? kept_have(k) : 0;
 }
 
 const char *hare_pin(void) { return g_pin; }

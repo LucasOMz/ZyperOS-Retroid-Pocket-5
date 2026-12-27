@@ -7,6 +7,7 @@
 #include "devmode.h"
 #include "keyhints.h"
 #include "mdns.h"
+#include "share_screen.h"
 #include "panel.h"
 #include "sshlink.h"
 #include "sys_menu.h"
@@ -16,6 +17,9 @@
 #include "platform.h"
 #include "usbport.h"
 #include "zyperdraw.h"
+#ifdef ZYPEROS_DESK
+#include "device/deskcable.h"
+#endif
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -140,8 +144,9 @@ static void dev_image_name(unsigned now)
 	if (g_dimg.at && now - g_dimg.at < 2000u) return;
 	g_dimg.at = now ? now : 1;
 	wip[0] = '\0';
-	/* Not on the Link Cable's network: no name there (src/link.h) */
-	if (!g_xs.on && !link_holds_radio()) sshlink_radio(ifn, sizeof ifn, wip, sizeof wip);
+	/* Not on the Link Cable's network, nor on one Share Games made or
+	 * joined: no name there (src/link.h, src/share_screen.h) */
+	if (!g_xs.on && !link_holds_radio() && !share_holds_radio()) sshlink_radio(ifn, sizeof ifn, wip, sizeof wip);
 	if (!sshlink_dev_image_name(true, g_xs.on, wip)) {
 		/* File Transfer's now, or no address: ours stops, and File
 		 * Transfer's stays its own */
@@ -159,6 +164,19 @@ static void dev_image_name(unsigned now)
 	snprintf(g_dimg.ip, sizeof g_dimg.ip, "%s", wip);
 	g_dimg.run = mdns_start(ifn, wip, true);
 	g_dimg.started = now ? now : 1;
+}
+
+/* Whether usb0 has the handheld's own address, which the launcher's network
+ * thread gives it. Desk mode's stand-in cable is no interface of the
+ * computer's: its folder says so. */
+static bool dev_cable_has_addr(void)
+{
+	char has[64];
+
+#ifdef ZYPEROS_DESK
+	if (deskcable_on()) return deskcable_own_addr();
+#endif
+	return sshlink_if_addr("usb0", has, sizeof has) && !strcmp(has, plat_cable_addr());
 }
 
 void dev_ssh_tick(void)
@@ -220,9 +238,13 @@ void dev_ssh_tick(void)
 	wip[0] = '\0';
 	f.radio = g_dv.radio = sshlink_radio(ifn, sizeof ifn, wip, f.over_wifi ? sizeof wip : 0);
 	f.cable_spent = false;                   /* sshlink_step's to say */
-	/* The Link Cable's network is the game's alone: SSH over Wi-Fi and its
-	 * name end while the link holds the radio, and come back after */
-	f.link = link_holds_radio();
+	/* Looked at only while the cable's SSH waits to start */
+	f.cable_no_addr = false;
+	if (f.cable && !g_dv.run && !g_dv.spent && !f.radio) f.cable_no_addr = !dev_cable_has_addr();
+	/* The Link Cable's network is the game's alone, and Share Games' is
+	 * the games' on their way: SSH over Wi-Fi and its name end while either
+	 * holds the radio, and come back after */
+	f.link = link_holds_radio() || share_holds_radio();
 	if (f.link) wip[0] = '\0';
 	{
 		sshlink_plan p = { g_dv.run ? (sshlink_mode)g_dv.mode : SSHLINK_OFF, g_dv.spent };
@@ -479,6 +501,6 @@ void dev_screen_at(app *a, int row)
 	snprintf(keydir, sizeof keydir, "%s/ssh", P_USERDATA);
 	pg.nkeys = sshlink_keys(keydir);
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),
-	                           .sound = pg.sound, .start_sel = row },
+	                           .sound = pg.sound, .start_sel = row, .secret = true },   /* what SSH takes */
 	         dev_build, dev_key, &pg);
 }

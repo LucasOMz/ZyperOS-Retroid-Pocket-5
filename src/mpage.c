@@ -8,8 +8,8 @@
 #include "aout_route.h"   /* mp4_screen_poll */
 #include "design.h"
 #include "ds/layout.h"
-#include "ds/pop.h"
 #include "home.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "keyhints_draw.h"
 #include "levels.h"
@@ -135,12 +135,11 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 		ui_fit_text(head, p->title, fit, sizeof fit, 2 * header_half());
 		ui_text(r, head, fit, ZYPEROS_SCREEN_W / 2, ui_cap_y(head, TOPBAR_MID), 0, UI_TEXT);
 	}
-	/* What a press said ("Plays next"), over everything, while it is up */
-	ds_pop_draw(r, now);
-	if (ds_pop_up(now)) *wait = 0;
+	/* What a press said ("Plays next") comes and goes over everything */
+	if (hometoast_on()) *wait = 0;
 }
 
-/* A page drawn under a panel of its own (MENU, More, the keyboard, a run's
+/* A page drawn under a panel of its own (MENU, Details, the keyboard, a run's
  * count): the panel's loop reads the card's index and may read the library
  * again (mp4_poll), so the page counts its rows afresh before it draws
  * them, and a page of a library that is gone draws the ground alone - its
@@ -164,9 +163,10 @@ void mpage_under(app *a, void *ctx)
 	mpage_behind(a, ctx);
 }
 
-void mpage_say(int mark, const char *text)
+/* What a press did: heard already as the press's own sound */
+void mpage_say(const char *text)
 {
-	ds_pop_say(mark, text, plat_now_ms());
+	hometoast_say(TOASTART_CASSETTE, TOAST_PLAIN, text, true);
 }
 
 /* L1 or R1 in a list by name: to the first row of the letter before, or of
@@ -199,7 +199,7 @@ static int letter_jump(mpage *p, int dir)
 	return i;
 }
 
-/* The page under a panel opened from it (g_base_page): MENU, a song's More,
+/* The page under a panel opened from it (g_base_page): MENU, a song's details,
  * the keyboard and a run's count are over the page they came from, not over
  * MP4's shelf */
 static void page_base(app *a, void *ctx)

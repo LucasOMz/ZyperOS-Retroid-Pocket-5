@@ -91,5 +91,10 @@
  "Release and checks": "Lançamento e verificações",
  "With no handheld": "Sem um portátil",
  "ZyperOS Simulator": "ZyperOS Simulator",
- "ZyperOS in QEMU": "ZyperOS no QEMU"
+ "ZyperOS in QEMU": "ZyperOS no QEMU",
+ "Build for ZyperOS": "Desenvolva para o ZyperOS",
+ "ZyperOS": "ZyperOS",
+ "On a handheld": "Em um portátil",
+ "The screen": "A tela",
+ "The buttons": "Os botões"
 }

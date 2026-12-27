@@ -334,14 +334,27 @@ static void list_dir(const char *dir, names *dirs, names *files, bool videos)
 	while ((e = readdir(d))) {
 		char full[LIB_PATH * 2];
 		struct stat st;
+		bool is_dir;
 
 		if (card_hidden_name(e->d_name)) continue;
-		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full)
-			continue;
-		/* What it is, from the folder itself where the file system says */
-		st.st_mode = e->d_type == DT_DIR ? S_IFDIR : S_IFREG;
-		if (e->d_type != DT_DIR && e->d_type != DT_REG && stat(full, &st) != 0) continue;
-		if (S_ISDIR(st.st_mode)) { if (dirs) names_add(dirs, e->d_name); }
+		if (snprintf(full, sizeof full, "%s/%s", dir, e->d_name) >= (int)sizeof full) continue;
+		/* What the folder's own listing says an entry is, where it says: a
+		 * card's file system does. Every entry was asked after one by one
+		 * before (stat), which is one more read of the card for each song,
+		 * at every start, on the thread that draws: ten thousand songs were
+		 * most of a second before the first frame. A link, and an entry
+		 * the listing does not name the kind of, is still asked after. */
+		if (e->d_type == DT_DIR) {
+			is_dir = true;
+		} else if (e->d_type == DT_REG) {
+			is_dir = false;
+		} else if (e->d_type == DT_LNK || e->d_type == DT_UNKNOWN) {
+			if (stat(full, &st) != 0) continue;
+			is_dir = S_ISDIR(st.st_mode);
+		} else {
+			continue;                   /* a pipe, a device: no folder and no song */
+		}
+		if (is_dir) { if (dirs) names_add(dirs, e->d_name); }
 		else if (files && (videos ? ml_is_video(e->d_name) : ml_is_audio(e->d_name)))
 			names_add(files, e->d_name);
 	}

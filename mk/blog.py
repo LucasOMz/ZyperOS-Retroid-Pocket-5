@@ -17,7 +17,8 @@ the page's address, https://zyperos.com/blog/<slug>/. The keys:
     related      optional: up to three slugs for Read next, comma-separated
     share        optional: a share picture of its own (tools/site-og.py), and the
                  three i18n-shots its Brick, its Pixel 2 and its R36S show;
-                 share_headline is what it says
+                 share_headline is what it says. Any other post has a row in
+                 mk/site_share.py: what its picture shows
     weight       optional: lower comes first among posts of the same day (50)
     device       optional: the handheld a guide is for, an id in site/devices.json
                  (pixel2); its side box points to that handheld's install guide.
@@ -77,6 +78,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "mk"))
 import blog_i18n  # noqa: E402 (beside this file; python3's standard library only)
 import devices_page  # noqa: E402
+import site_share  # noqa: E402
 
 SRC = ROOT / "site" / "blog"
 SHOTS = ROOT / "res" / "readme"
@@ -308,10 +310,16 @@ def home_card(I):
     return (og_file("home", I.dir), I.tr(LINE))
 
 
+def path_card(path, I):
+    """The picture of the row this address has in mk/site_share.py, else the home's"""
+    home, row = home_card(I), site_share.page_row(path)
+    return (og_file(row.name, I.dir), site_share.plain(I.tr(row.headline))) if row else home
+
+
 def head(title, desc, url, og_type, graph, assets, I, path, extra="", og=None):
     """path: the page's address in English (/blog/<slug>/); it has one in
     every language, so each gets an hreflang link"""
-    og = og or home_card(I)
+    og = og or path_card(path, I)
     alts = blog_i18n.I18N.alternates({L.code: L.path(path) for L in blog_i18n.languages()})
     return """<!doctype html>
 <!-- Written by mk/blog.py: change the post in site/blog/, or the script. -->
@@ -641,12 +649,17 @@ def render_feed(posts, I):
 #                run right on yet: the hub lists it under In work, and no list of
 #                the handhelds ZyperOS runs on names it
 #
+# A handheld that no published release runs (since is newer than latest, or
+# it has work) is offered no install and no download: its side box says so.
+#
 # site/release.json says which release is out (latest, and its day once it
-# is known) and which is in testing (candidate, or null). A page about a
-# release candidate says so under its lead, with where it is.
+# is known), which is in testing (candidate, or null), and which is being made
+# with no release candidate yet (next, or null). A page about a release
+# candidate says so under its lead, with where it is; one about the next
+# release says that it is not out yet.
 # The hub, /handhelds/, is the Devices page (mk/devices_page.py): what it says
 # each handheld does is site/features.json, written from the tag of that same
-# latest release, and this fails when it is another's.
+# latest release (make site-features), and this fails when it is another's.
 #
 # In the article: the first paragraph is the lead; the <ol class="steps">
 # under an <h2> is that heading's HowTo, its steps; and <h2 id="questions">
@@ -671,12 +684,14 @@ def vkey(v):
 
 
 def release():
-    """site/release.json: the release that is out, its day, and the one in testing."""
+    """site/release.json: the release that is out, its day, the one in testing, and the next."""
     r = json.loads((ROOT / "site" / "release.json").read_text(encoding="utf-8"))
     if not re.fullmatch(r"\d+\.\d+\.\d+", r["latest"]) or (r.get("day") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["day"])):
         raise Fail("site/release.json: latest is X.Y.Z and day YYYY-MM-DD or null")
     if r.get("candidate") and vkey(r["candidate"]) <= vkey(r["latest"]):
         raise Fail("site/release.json: the candidate is not newer than the latest release")
+    if r.get("next") and vkey(r["next"]) <= vkey(r.get("candidate") or r["latest"]):
+        raise Fail("site/release.json: next is not newer than the latest release and the candidate")
     return r
 
 
@@ -696,8 +711,8 @@ def load_handhelds(posts):
         for key in ("since", "version"):
             if not re.fullmatch(r"\d+\.\d+\.\d+", page[key]):
                 raise Fail("%s: %s is X.Y.Z" % (path.name, key))
-        if vkey(page["version"]) > vkey(rel["latest"]) and page["version"] != rel.get("candidate"):
-            raise Fail("%s: version %s is neither the latest release nor the one in testing" % (path.name, page["version"]))
+        if vkey(page["version"]) > vkey(rel["latest"]) and page["version"] not in (rel.get("candidate"), rel.get("next")):
+            raise Fail("%s: version %s is not the latest release, the one in testing or the next" % (path.name, page["version"]))
         if page["family"] not in dict(FAMILIES):
             raise Fail("%s: family is one of %s" % (path.name, ", ".join(dict(FAMILIES))))
         if page.get("device"):
@@ -729,7 +744,9 @@ def load_handhelds(posts):
                 raise Fail("%s: %s is not a post" % (path.name, s))
         page["url"] = "%s/handhelds/%s/" % (SITE, page["slug"])
         page["out"] = vkey(page["version"]) <= vkey(rel["latest"])
+        page["next"] = not page["out"] and page["version"] != rel.get("candidate")
         page["new"] = vkey(page["since"]) > vkey(rel["latest"])
+        page["offer"] = not page["new"] and not page.get("work")
         pages.append(page)
     if len({p["device"] for p in pages if p.get("device")}) != len([p for p in pages if p.get("device")]):
         raise Fail("two handheld pages for one handheld")
@@ -751,9 +768,12 @@ def og_card(device, I):
 
 def post_card(post, I):
     """A release's post has a share picture of its own: share: names what its three
-    handhelds show and share_headline: what it says (tools/site-og.py)"""
+    handhelds show and share_headline: what it says (tools/site-og.py). Any other post
+    has the picture of its row in mk/site_share.py, or its handheld's"""
     if post.get("share"):
         I.tr(post["share_headline"])
+        return (og_file(post["slug"], I.dir), post["title"])
+    if site_share.post_ready(post["slug"]):
         return (og_file(post["slug"], I.dir), post["title"])
     return og_card(post.get("device"), I)
 
@@ -789,9 +809,9 @@ def questions(body, page):
 
 
 def testing_note(page, I):
-    """The page's top note while the release it describes is in testing. Its
-    words are asked of every language even while no release is in testing,
-    so they are there when one is."""
+    """The page's top note while the release it describes is in testing, or
+    not out yet. Its words are asked of every language even while there is no
+    such release, so they are there when one is."""
     rel = release()
     runs = {"new": I.tr("ZyperOS {latest}, the latest release, does not run on the {short} yet.", latest=rel["latest"], short=page["short"]),
             "old": I.tr("ZyperOS {latest}, the latest release, runs on it already, as the page's install steps say.", latest=rel["latest"])}
@@ -802,7 +822,9 @@ def testing_note(page, I):
         'already gets it from <strong>MENU &gt; System Update</strong> with <strong>MENU &gt; System &gt; '
         'Update Channel</strong> on Test.', version=page["version"], runs=runs["new" if page["new"] else "old"],
         releases=RELEASES, image=esc(page["image"]))
-    return "" if page["out"] else note
+    soon = '<p class="note">%s</p>' % I.tr("<strong>ZyperOS {version} is not out yet.</strong> {runs}", version=page["version"],
+                                          runs=runs["new" if page["new"] else "old"])
+    return "" if page["out"] else soon if page["next"] else note
 
 
 def render_handheld(page, pages, posts, assets, used, I):
@@ -827,6 +849,9 @@ def render_handheld(page, pages, posts, assets, used, I):
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
         "author": AUTHOR, "url": page["url"], "image": SITE + card[0],
         "sameAs": ["https://github.com/tarikbc/ZyperOS"]}
+    if not page["offer"]:
+        for key in ("downloadUrl", "installUrl", "offers"):
+            del software[key]
     if page["out"]:
         software["releaseNotes"] = "https://github.com/tarikbc/ZyperOS/releases/tag/v" + page["version"]
         if page["version"] == rel["latest"] and rel.get("day"):
@@ -875,11 +900,19 @@ def render_handheld(page, pages, posts, assets, used, I):
         else '<a class="btn go" href="#%s">%s</a>' % (steps_id, I.tr("Install it"))
     if page.get("work"):
         side_install = '<a class="btn go" href="%s/board/%s">%s</a>' % (SITE, page["work"], I.tr("Its post on the Board"))
+    elif not page["offer"]:
+        side_install = ""
+    # The latest release does not start on it, so its box has no way to install or download
+    side_download = '<a class="btn alt" href="/download/">%s</a>' % I.tr("Download") if page["offer"] else ""
+    side_words = I.tr("Free and open source, for your {short}.", short=esc(page["short"]))
+    if page["new"]:
+        side_words = I.tr("<strong>ZyperOS {version} is not out yet.</strong> {runs}", version=page["version"], runs="").strip()
     poster = '<p class="handheld-nopic">%s</p>' % I.tr("No picture yet")
     if page["model"]:
         pw, ph = page["model"]["poster_px"]
         poster = ('<img class="handheld-poster" src="/%s" width="%d" height="%d" alt="%s" fetchpriority="high">'
-                  % (page["model"]["poster"], pw, ph, esc(I.tr("{name} running ZyperOS", name=page["model"]["label"]))))
+                  % (page["model"]["poster"], pw, ph,
+                     esc(page["model"]["label"] if page.get("work") else I.tr("{name} running ZyperOS", name=page["model"]["label"]))))
     head_class = "post-head handheld-head"
     path = "/handhelds/%s/" % page["slug"]
     out = head(page["title"], page["description"], page["url"], "website", graph, assets, I, path, og=card)
@@ -911,7 +944,7 @@ def render_handheld(page, pages, posts, assets, used, I):
   <b>ZyperOS {version}</b>
   <p>{free}</p>
   {side_install}
-  <a class="btn alt" href="/download/">{download}</a>
+  {side_download}
 </div>
 </aside>
 </main>
@@ -920,7 +953,7 @@ def render_handheld(page, pages, posts, assets, used, I):
            rest=rest, guides=guides, elsewhere=elsewhere, version=page["version"], side_install=side_install,
            h1=I.tr("ZyperOS, custom firmware for the {name}", name=esc(page["name"])), by=I.tr("By Tarik Caramanico"),
            crumbs=esc(I.tr("Breadcrumb")), handhelds=I.tr("Devices"), on_page=I.tr("On this page"),
-           free=I.tr("Free and open source, for your {short}.", short=esc(page["short"])), download=I.tr("Download"))
+           free=side_words, side_download=side_download)
     return I.links(out) + footer(I, path)
 
 
@@ -939,7 +972,7 @@ def render_hub(pages, assets, I):
     url = I.url("/handhelds/")
     feats = devices_page.data()
     if feats["version"] != rel["latest"]:
-        raise Fail("site/features.json is ZyperOS %s's and site/release.json's latest is %s: read it again from that release's tag"
+        raise Fail("site/features.json is ZyperOS %s's and site/release.json's latest is %s: run make site-features and commit it"
                    % (feats["version"], rel["latest"]))
     out_now = [p for p in pages if p["out"] and not p["new"] and not p.get("work")]
     graph = [
@@ -966,6 +999,8 @@ def handheld_text(page, posts):
     rel = release()
     if page["out"]:
         state = "for ZyperOS %s" % page["version"] + (", released %s" % long_day(rel["day"]) if rel.get("day") and page["version"] == rel["latest"] else "")
+    elif page["next"]:
+        state = "for ZyperOS %s, not out yet" % page["version"]
     else:
         state = "for ZyperOS %s, in testing (release candidates on %s)" % (page["version"], RELEASES)
     guides = "\n".join("- [%s](%s)" % (by_slug[s]["title"], by_slug[s]["url"]) for s in page["guides"])
@@ -1313,6 +1348,16 @@ def redirects(out):
             if line.strip() and not line.lstrip().startswith("#")}
 
 
+def offered(text):
+    """The ways a handheld's page has to install or download ZyperOS: a link to
+    /download/, a button of its side box to its own steps, and what a search
+    engine is told"""
+    main = re.search(r"<main.*?</main>", text, re.S).group(0)
+    box = re.search(r'<div class="zmini">.*?</div>', main, re.S).group(0)
+    return sorted({h for h in re.findall(r'href="([^"]+)"', main) if re.search(r"/download/?(?:[?#]|$)", h)}
+                  | set(re.findall(r'href="(#[^"]+)"', box)) | set(re.findall(r'"(downloadUrl|installUrl)"', text)))
+
+
 def check(out, posts):
     problems = []
     redirected = redirects(out)
@@ -1374,19 +1419,37 @@ def check(out, posts):
             problems.append("handhelds/%s: no llms.txt" % p["slug"])
         if 'href="/handhelds/%s/"' % p["slug"] not in (out / "handhelds" / "index.html").read_text(encoding="utf-8"):
             problems.append("handhelds/: no link to the %s's page" % p["name"])
+    # In every language, only a handheld that a published release runs is offered an install or a download
+    for L in blog_i18n.languages():
+        for p in pages:
+            f = out / L.dir / "handhelds" / p["slug"] / "index.html"
+            offers = offered(f.read_text(encoding="utf-8"))
+            if p["offer"] and not offers:
+                problems.append("%s: no way to download ZyperOS" % f.relative_to(out))
+            if not p["offer"] and offers:
+                problems.append("%s: offers an install or a download (%s), and no published release runs on the %s"
+                                % (f.relative_to(out), ", ".join(offers), p["name"]))
     # Every page is shared with a picture in its own language (tools/site-og.py)
     folders = {L.dir for L in blog_i18n.languages()}
-    drawn = set()
+    drawn, wears, addresses = set(), {}, set()
     for f in sorted(out.rglob("*.html")):
         rel = f.relative_to(out)
         folder = rel.parts[0] if rel.parts[0] in folders else ""
-        for url in re.findall(r'<meta (?:property="og|name="twitter):image" content="([^"]*)"', f.read_text(encoding="utf-8")):
+        address = "/" + rel.as_posix().removesuffix("index.html")
+        if not folder:
+            addresses.add(address)
+        text = f.read_text(encoding="utf-8")
+        hidden = '<meta name="robots" content="noindex' in text
+        for url in re.findall(r'<meta (?:property="og|name="twitter):image" content="([^"]*)"', text):
             path = url.partition("?")[0][len(SITE):]
             if not path.startswith(og_file("", folder)[:-4]):
                 problems.append("%s: shared with %s, not a picture in its language" % (rel, path))
             elif path not in drawn and not (out / path[1:]).is_file():
                 problems.append("%s: no site%s (python3 tools/site-og.py)" % (rel, path))
             drawn.add(path)
+            if not folder and not hidden:
+                wears[address] = Path(path).stem
+    problems += site_share.problems(wears, addresses, {p["slug"] for p in posts})
     full = (out / "llms-full.txt").read_text(encoding="utf-8")
     if not full.startswith(llms.partition("\n## Handhelds\n")[0].partition("\n## Blog\n")[0]):
         problems.append("llms-full.txt does not start with llms.txt's own top")
@@ -1519,12 +1582,14 @@ def run_check():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "site"
         subprocess.run(["sh", str(ROOT / "mk" / "site.sh"), str(out)], check=True, stdout=subprocess.DEVNULL)
+        print("the site built", flush=True)
         # The home page's languages: every text of the page in each (mk/site_i18n.py)
         spec = importlib.util.spec_from_file_location("site_i18n", ROOT / "mk" / "site_i18n.py")
         site_i18n = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(site_i18n)
         # The posts' and handheld pages' languages: every text of each in each
         render_all()
+        print("the posts and the handheld pages drawn in each language", flush=True)
         problems = check(out, posts) + tip_problems(out) + site_i18n.check(out) + blog_i18n.problems()
         # What a handheld page says works, held to the release's own table (mk/devices_page.py)
         problems += devices_page.claims(load_handhelds(posts), devices_page.data())

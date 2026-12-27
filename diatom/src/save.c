@@ -40,6 +40,8 @@
 #include "gbclock.h"
 #include "leftover.h"
 #include "safemove.h"
+#include "procfile.h"
+#include "procstate.h"
 #include "statefile.h"
 
 /* Long enough that a churning game is not writing constantly, short enough
@@ -83,6 +85,9 @@ static size_t      g_tail_size;
  * runs. */
 static bool        g_unread;
 static uint64_t    g_last_write;
+/* The longest a save of this game took in play, of those the log has. The
+ * writer's */
+static uint64_t    g_slowest;
 /* g_sram_path is this game's: set as its save is read in, kept past its
  * shutdown for the state written after it (the save mark, state_build) */
 static bool        g_sram_named;
@@ -593,6 +598,22 @@ const char *diatom_save_failed(void)
 	return __atomic_exchange_n(&g_failed, 0, __ATOMIC_ACQ_REL) ? g_sram_path : NULL;
 }
 
+/* The same, and how long it took: the write, its fsyncs and the rename. In
+ * play the log has a game's first and one that took twice the longest before
+ * it, not each: a NES game saves every second, and the log is on the card
+ * too. No name in the line, only how slow the card is */
+static bool srm_write_play(const void *data, bool say)
+{
+	uint64_t took = now_us();
+
+	if (!srm_write(data, say)) return false;
+	took = now_us() - took;
+	if (g_slowest && took < g_slowest * 2) return true;
+	g_slowest = took ? took : 1;
+	logf_(DIATOM_LOG_INFO, "save: %zu bytes written in %.1f ms", g_sram_size + g_tail_size, took / 1000.0);
+	return true;
+}
+
 static void *writer(void *arg)
 {
 	pthread_mutex_lock(&g_mx);
@@ -614,7 +635,7 @@ static void *writer(void *arg)
 
 		/* A full card's refusal said once, not at every try after it */
 		say = !__atomic_load_n(&g_refused, __ATOMIC_ACQUIRE);
-		ok = srm_write(g_writing, say);
+		ok = srm_write_play(g_writing, say);
 		if (ok && !say) logf_(DIATOM_LOG_INFO, "save: the card takes it again: %s", g_sram_path);
 		__atomic_store_n(&g_refused, !ok, __ATOMIC_RELEASE);
 		if (ok) g_told = false;
@@ -859,12 +880,68 @@ static void writer_start(bool memory)
 	tell();
 }
 
+/* A multiple of 16 with the high half that this kernel's addresses have:
+ * 0xaaaa, 0xaaab or 0xffff with 48 bits of address, 0x55 or 0x7f with 39
+ * (TrimUI's own kernels) */
+static bool is_address(const uint8_t *b)
+{
+	uint32_t low = b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
+	uint32_t high = b[4] | b[5] << 8 | b[6] << 16 | (uint32_t)b[7] << 24;
+
+	return low && !(low & 15) &&
+	       (high == 0xaaaa || high == 0xaaab || high == 0xffff || high == 0x55 || high == 0x7f);
+}
+
+/* A file that is no PlayStation card: as long as one, with two such numbers
+ * (is_address) where a card has its "MC", and no block of it in use. After its
+ * first 128 bytes a card has fifteen entries of 128, one for each block of
+ * 8 KB, and an entry's first byte is 0x5x with a save in the block:
+ * PCSX-ReARMed's own BIOS finds a save by that alone (buopen,
+ * libpcsxcore/psxbios.c). So there is no save in such a file, and a game that
+ * formats no card could never make one.
+ *
+ * All of it together, and only for that core. A card with one block in use is
+ * read in, as a game's save can be on it. A free one is not asked for: a stray
+ * byte can look like it, and there is no save in a free block. Any other
+ * core's file is read in, whatever it begins with: a save can stand behind it.
+ *
+ * One of nothing but zeros is no card either: every byte of it is looked at,
+ * and one that is not zero has it read in.
+ *
+ * Which of the two it is, for the log; NULL for any other file. */
+#define PS_CARD  0x20000
+#define PS_ENTRY 0x80
+static const char *no_card(diatom_core *c, FILE *f)
+{
+	struct retro_system_info si;
+	uint8_t b[16 * PS_ENTRY];
+	bool none, zeros = true;
+	size_t n, all = 0;
+	int i;
+
+	if (g_sram_size != PS_CARD || !c->get_system_info) return NULL;
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	if (!si.library_name || strcmp(si.library_name, "PCSX-ReARMed")) return NULL;
+	none = fread(b, 1, sizeof b, f) == sizeof b && is_address(b) && is_address(b + 8) &&
+	       fseek(f, 0, SEEK_END) == 0 && ftell(f) == PS_CARD;
+	for (i = 1; none && i < 16; i++)
+		none = (b[i * PS_ENTRY] & 0xf0) != 0x50;
+	rewind(f);
+	while (!none && zeros && (n = fread(b, 1, sizeof b, f)) > 0) {
+		all += n;
+		while (n) if (b[--n]) zeros = false;
+	}
+	rewind(f);
+	return none ? "not a card's first bytes" : zeros && all == PS_CARD ? "nothing but zeros" : NULL;
+}
+
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path)
 {
 	FILE *f;
 	char tmp[1088];
 	struct stat st;
-	const char *from;
+	const char *from, *none = NULL;
 	bool whole = true, cut_short = false, memory;
 	int found;
 
@@ -875,6 +952,7 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	g_sram_named = false;
 	g_told = false;
 	g_failed = 0;
+	g_slowest = 0;
 	g_late_file = false;
 	/* Its core loads the game between the two: a card that answers by now
 	 * says what there is, a save with its name still to come among it */
@@ -926,6 +1004,17 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 		logf_(DIATOM_LOG_ERROR, "save: open %s: %s", g_sram_path, strerror(errno));
 		g_unread = true;
 	}
+	if (f && (none = no_card(c, f))) {
+		/* The game has the card in its core, as one with no file has. The
+		 * file stays under its name until the game saves, and is moved aside
+		 * whole then (set_aside): nothing changes on the memory card for a
+		 * game that is only looked at, and a resume point still finds the
+		 * file it was made with */
+		logf_(DIATOM_LOG_WARN, "save: %s is no PlayStation card, %s: not read in", from, none);
+		g_unread = true;
+		fclose(f);
+		f = NULL;
+	}
 	if (f) {
 		size_t got = fread(g_sram, 1, g_sram_size, f);
 		long len;
@@ -960,8 +1049,9 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 		logf_(DIATOM_LOG_ERROR, "save: %s is empty", g_sram_path);
 		tell();
 	}
-	/* The player hears why the game is not where it was, too */
-	if (g_unread) tell();
+	/* The player hears why the game is not where it was, too; not of a file
+	 * the memory card gave whole, as what is said is to look at that one */
+	if (g_unread && !none) tell();
 	/* Not to be written over: diatom_save_find. Nor a file whose end there
 	 * is no memory for */
 	if (!whole) tell();
@@ -1081,17 +1171,21 @@ void diatom_save_tick(void)
 /* False for a save the card did not take */
 static bool srm_flush(void)
 {
+	uint64_t t0;
+
 	if (!g_sram_size) return true;
 	if (!ram_differs() &&
 	    !__atomic_load_n(&g_refused, __ATOMIC_ACQUIRE)) return true;
 
 	/* Synchronous on purpose. This runs on the exit and signal paths, where a
 	 * stall costs nothing and a missed write costs the player's progress. */
+	t0 = now_us();
 	if (!srm_write(g_sram, true)) return false;
+	t0 = now_us() - t0;
 	if (g_shadow) memcpy(g_shadow, g_sram, g_sram_size);
 	__atomic_store_n(&g_refused, 0, __ATOMIC_RELEASE);
-	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes to %s",
-	      g_sram_size, g_sram_path);
+	logf_(DIATOM_LOG_INFO, "save: flushed %zu bytes in %.1f ms to %s",
+	      g_sram_size, t0 / 1000.0, g_sram_path);
 	return true;
 }
 
@@ -1178,7 +1272,7 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 	 * and never sees it (diatom_cheevos_progress_restore) */
 	prog = diatom_cheevos_progress_size();
 
-	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + SF_SAVEMARK);
+	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + DIATOM_STATESUM + SF_SAVEMARK);
 	if (!buf) return NULL;
 
 	if (!c->serialize(buf + SF_HEADER, n)) {
@@ -1199,6 +1293,10 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 		if (!diatom_cheevos_progress_save(t + SF_PROGRESS_HDR, prog)) prog = 0;
 	}
 	*len = SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0);
+	/* The place of the file's own sum, which state_pack fills in */
+	memset(buf + *len, 0, DIATOM_STATESUM);
+	memcpy(buf + *len, DIATOM_STATESUM_MAGIC, 4);
+	*len += DIATOM_STATESUM;
 	/* Last, after the trailer: the save this state goes with */
 	save_mark(buf + *len);
 	*len += SF_SAVEMARK;
@@ -1223,14 +1321,81 @@ static void log_saved(const char *path, size_t len, size_t core_n, const state_c
 	      ms(t->card));
 }
 
-/* The file to write and its length: `buf` packed, timed into `t` */
+/* The file to write and its length: `buf` packed and its sum in it, timed into `t` */
 static uint8_t *state_pack(uint8_t *buf, size_t *len, state_cost *t)
 {
 	uint64_t t0 = now_us();
 
 	buf = sf_pack(buf, len);
+	sf_seal(buf, *len);
 	t->pack = now_us() - t0;
 	return buf;
+}
+
+/* ---- a game that is a process of its own (procstate.h) ----
+ *
+ * The same two halves: `core` is the game standing still, `pack` the file's
+ * writing or reading, packed as it goes, so there is no `card` apart. */
+
+/* A load puts older records over the game's, and Undo Load's state is then
+ * the only place that has the newer ones: its name is on the card too before
+ * the save is answered (pf_place) */
+static bool proc_write(diatom_core *c, const char *path, const char *work, size_t *raw, state_cost *t)
+{
+	struct retro_system_info si;
+	uint8_t  mark[SF_SAVEMARK], key[SK_KEY];
+	char     real[1024], tmp[1088];
+	uint64_t t0 = now_us();
+	bool     ok;
+
+	c->get_system_info(&si);
+	save_mark(mark);
+	card_path(path, real, sizeof real);
+	snprintf(tmp, sizeof tmp, "%s.tmp", real);
+	ok = pf_beside(tmp, real) && ps_key(key) &&
+	     pf_write(tmp, work, si.library_name, si.library_version, mark, key, raw);
+	if (ok && !(ok = pf_place(tmp, real))) {
+		logf_(DIATOM_LOG_ERROR, "save: %s not in its place: %s", path, strerror(errno));
+		unlink(tmp);
+	}
+	pf_folder_drop(work);
+	t->pack = now_us() - t0;
+	return ok;
+}
+
+static bool proc_read(const char *path, const char *work, sf_state *st, sf_error *e, state_cost *t)
+{
+	uint64_t t0 = now_us();
+	uint8_t  key[SK_KEY];
+	struct stat sb;
+
+	memset(st, 0, sizeof *st);
+	/* Absent is not an error, and is not said */
+	if (stat(path, &sb)) return false;
+	st->file_n = (size_t)sb.st_size;
+	*e = !ps_key(key) ? SF_FOREIGN : !pf_folder_new(work) ? SF_NO_MEMORY :
+	     pf_read(path, work, key, st->core_name, st->core_version);
+	t->pack = now_us() - t0;
+	return true;
+}
+
+static void log_proc_saved(const char *path, size_t raw, const state_cost *t)
+{
+	struct stat st;
+
+	logf_(DIATOM_LOG_INFO, "state: wrote %lld bytes to %s (%zu of the game's process; stood "
+	      "%.1f ms, pack and write %.1f ms)", stat(path, &st) ? 0LL : (long long)st.st_size,
+	      path, raw, ms(t->core), ms(t->pack));
+}
+
+bool diatom_state_has_records(const diatom_core *c)
+{
+	return ps_active(c);
+}
+
+bool diatom_state_has(const diatom_core *c)
+{
+	return ps_active(c) || (c->serialize_size && c->serialize_size());
 }
 
 bool diatom_state_save(diatom_core *c, const char *path)
@@ -1244,6 +1409,15 @@ bool diatom_state_save(diatom_core *c, const char *path)
 	if (!path) return false;
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
 	t0 = now_us();
+	if (ps_active(c)) {
+		char work[1100];
+
+		if (!ps_work(work, sizeof work) || !ps_take(c, work)) return false;
+		t.core = now_us() - t0;
+		ok = proc_write(c, path, work, &core_n, &t);
+		if (ok) log_proc_saved(path, core_n, &t);
+		return ok;
+	}
 	if (!(buf = state_build(c, &len, &core_n))) return false;
 	t.core = now_us() - t0;
 	buf = state_pack(buf, &len, &t);
@@ -1338,11 +1512,21 @@ static bool version_twins(const char *have, const char *want)
  * core/state.c and its STATE_VERSION are the same, no *_context_save changed,
  * and the *_context_load changes only bound what a state may restore. A state
  * each older core wrote was loaded into its newer one on the Pixel 2 and ran
- * on (the core update's PR). Drop a row when that core moves again. */
+ * on (the core update's PR). Drop a row when that core moves again.
+ *
+ * YabaSanshiro v3.4.2 -> v3.4.2 39535a6: the same source under two names. Every
+ * release from 1.0.0 to 1.1.2 built libretro/yabause 39535a6 from an archive,
+ * where its Makefile finds no git and leaves the commit out of the version;
+ * mk/build-yabasanshiro.sh gives it now. None of ZyperOS's patches to it
+ * touches a *SaveState or *LoadState function, and the state holds a format
+ * number of its own and no version. Without the row every Saturn resume point
+ * is lost to the update. Drop it when the core moves: a "v3.4.2" state is
+ * 39535a6's and no other build's. */
 static const struct { const char *core, *from, *to; } STATE_READS[] = {
 	{ "DSperate", "v3.0.5", "v3.4.1" },
 	{ "Snes9x 2010", "1.52.4 7db129b", "1.52.4 fe690dd" },
 	{ "Genesis Plus GX", "v1.7.4 b7e79b3", "v1.7.4 b9c2316" },
+	{ "YabaSanshiro", "v3.4.2", "v3.4.2 39535a6" },
 };
 
 static bool state_reads(const char *core, const char *have, const char *want)
@@ -1370,7 +1554,7 @@ static bool state_by_console(const char *core)
 /* A state read back (sf_unpack), handed to the core: on the frame thread, as a
  * load always was. False, said, when the file was no state for it. */
 static bool state_apply(diatom_core *c, const char *path, sf_error e, const sf_state *st,
-                        state_cost *t)
+                        const char *work, state_cost *t)
 {
 	struct retro_system_info si;
 	uint64_t t0;
@@ -1406,6 +1590,16 @@ static bool state_apply(diatom_core *c, const char *path, sf_error e, const sf_s
 		if (strcmp(st->core_version, ver) != 0)
 			logf_(DIATOM_LOG_INFO, "state: %s was written by %s %s, which %s reads",
 			      path, st->core_name, st->core_version, ver);
+	}
+
+	if (work) {
+		t0 = now_us();
+		ok = ps_put(c, work);
+		t->core = now_us() - t0;
+		logf_(DIATOM_LOG_INFO, "state: %s %s (%zu bytes; read and unpack %.1f ms, "
+		      "stood %.1f ms)", ok ? "restored" : "REFUSED:", path, st->file_n,
+		      ms(t->pack), ms(t->core));
+		return ok;
 	}
 
 	/* The core gets the bytes it serialized, every one: a state that was
@@ -1481,9 +1675,17 @@ bool diatom_state_load(diatom_core *c, const char *path)
 	if (!c->unserialize || !path) return false;
 	/* A state still being written to this path is the one asked for */
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
+	if (ps_active(c)) {
+		char work[1100];
+
+		if (!ps_work(work, sizeof work) || !proc_read(path, work, &st, &e, &t)) return false;
+		ok = state_apply(c, path, e, &st, work, &t);
+		pf_folder_drop(work);
+		return ok;
+	}
 	e = state_read(path, &buf, &st, &t);
 	/* Absent is not an error, and is not said */
-	ok = buf && state_apply(c, path, e, &st, &t);
+	ok = buf && state_apply(c, path, e, &st, NULL, &t);
 	sf_state_free(&st);
 	free(buf);
 	return ok;
@@ -1515,6 +1717,8 @@ static struct {
 	state_cost    cost;
 	bool          ok;
 	bool          threaded;        /* run on a thread, which is joined */
+	diatom_core  *proc;            /* the core, when its game is a process, or NULL */
+	char          work[1100];      /* and that one's work folder */
 } g_bg;
 /* Raised by the job as its last act: the frame thread may join without
  * waiting. Atomic, because it is the one thing both threads read. */
@@ -1531,14 +1735,20 @@ static void *bg_run(void *arg)
 	if (g_bg.kind == DIATOM_BG_SAVE) {
 		uint64_t t0;
 
-		g_bg.data = state_pack(g_bg.data, &g_bg.n, &g_bg.cost);
-		t0 = now_us();
-		g_bg.ok = write_atomic(g_bg.path, g_bg.data, g_bg.n);
-		g_bg.cost.card = now_us() - t0;
+		if (g_bg.proc) {
+			g_bg.ok = proc_write(g_bg.proc, g_bg.path, g_bg.work, &g_bg.core_n, &g_bg.cost);
+		} else {
+			g_bg.data = state_pack(g_bg.data, &g_bg.n, &g_bg.cost);
+			t0 = now_us();
+			g_bg.ok = write_atomic(g_bg.path, g_bg.data, g_bg.n);
+			g_bg.cost.card = now_us() - t0;
+		}
 		/* The picture after the state, so a slot that has one has a game
 		 * behind it */
 		if (g_bg.ok && g_bg.pic && g_bg.pic_path[0])
 			write_atomic(g_bg.pic_path, g_bg.pic, g_bg.pic_n);
+	} else if (g_bg.proc) {
+		g_bg.ok = proc_read(g_bg.path, g_bg.work, &g_bg.st, &g_bg.err, &g_bg.cost);
 	} else {
 		g_bg.err = state_read(g_bg.path, &g_bg.data, &g_bg.st, &g_bg.cost);
 		g_bg.ok = g_bg.data != NULL;
@@ -1559,13 +1769,18 @@ static void bg_start(void)
 bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path,
                           uint8_t *pic, size_t pic_n)
 {
-	uint8_t *buf;
-	size_t   len;
+	uint8_t *buf = NULL;
+	size_t   len = 0;
 	uint64_t t0;
 
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
 	t0 = now_us();
-	if (!path || !(buf = state_build(c, &len, &g_bg.core_n))) { free(pic); return false; }
+	g_bg.proc = ps_active(c) ? c : NULL;
+	if (!path || !(g_bg.proc ? ps_work(g_bg.work, sizeof g_bg.work) && ps_take(c, g_bg.work)
+	                         : (buf = state_build(c, &len, &g_bg.core_n)) != NULL)) {
+		free(pic);
+		return false;
+	}
 	memset(&g_bg.cost, 0, sizeof g_bg.cost);
 	g_bg.cost.core = now_us() - t0;
 	g_bg.kind = DIATOM_BG_SAVE;
@@ -1583,6 +1798,8 @@ bool diatom_state_load_bg(diatom_core *c, const char *path)
 {
 	diatom_state_bg_poll(c, true, false, NULL, 0, NULL);
 	if (!c->unserialize || !path) return false;
+	g_bg.proc = ps_active(c) ? c : NULL;
+	if (g_bg.proc && !ps_work(g_bg.work, sizeof g_bg.work)) return false;
 	g_bg.kind = DIATOM_BG_LOAD;
 	snprintf(g_bg.path, sizeof g_bg.path, "%s", path);
 	g_bg.pic_path[0] = '\0';
@@ -1609,11 +1826,14 @@ diatom_bg_kind diatom_state_bg_poll(diatom_core *c, bool wait, bool apply,
 	k = g_bg.kind;
 	good = g_bg.ok;
 	if (k == DIATOM_BG_SAVE) {
-		if (good) log_saved(g_bg.path, g_bg.n, g_bg.core_n, &g_bg.cost);
+		if (good && g_bg.proc) log_proc_saved(g_bg.path, g_bg.core_n, &g_bg.cost);
+		else if (good) log_saved(g_bg.path, g_bg.n, g_bg.core_n, &g_bg.cost);
 		else logf_(DIATOM_LOG_ERROR, "state: could not write %s", g_bg.path);
 	} else if (good) {
-		good = apply && state_apply(c, g_bg.path, g_bg.err, &g_bg.st, &g_bg.cost);
+		good = apply && state_apply(c, g_bg.path, g_bg.err, &g_bg.st,
+		                            g_bg.proc ? g_bg.work : NULL, &g_bg.cost);
 	}
+	if (k == DIATOM_BG_LOAD && g_bg.proc) pf_folder_drop(g_bg.work);
 	sf_state_free(&g_bg.st);
 	free(g_bg.data);
 	free(g_bg.pic);

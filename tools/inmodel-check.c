@@ -717,7 +717,7 @@ static outcome expect(const device_profile *p, tour_step s, in_button b)
 	if (s == TOUR_MOVE && (b == IN_L1 || b == IN_R1)) return X_JUMP;
 	if (s == TOUR_QUIT && b == IN_MENU) return X_ACCEPT;
 	if ((s == TOUR_A && b == IN_ACCEPT) || (s == TOUR_B && b == IN_BACK) || (s == TOUR_X && b == IN_X) ||
-	    (s == TOUR_Y && b == IN_Y) || (s == TOUR_MENU && b == IN_MENU) ||
+	    (s == TOUR_FAV && b == IN_ACCEPT) || (s == TOUR_MENU && b == IN_MENU) ||
 	    (s == TOUR_SELECT && b == IN_SELECT))
 		return X_DONE;
 	(void)p;
@@ -914,7 +914,7 @@ static void tutorial(const device_profile *p)
 	 * the language step nothing, the cursor where it was; nothing at the
 	 * finish, which takes A alone */
 	if (p->input.stick[DEV_STICK_R].present) {
-		static const tour_step judged[] = { TOUR_WELCOME, TOUR_THEME, TOUR_HOME, TOUR_SOUNDS, TOUR_MUSIC };
+		static const tour_step judged[] = { TOUR_WELCOME, TOUR_THEME, TOUR_HOME, TOUR_SAVER, TOUR_SOUNDS, TOUR_MUSIC };
 		size_t j;
 
 		for (j = 0; j < sizeof judged / sizeof judged[0]; j++)

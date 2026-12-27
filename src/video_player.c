@@ -6,7 +6,7 @@
 #include "db.h"
 #include "ds/caption.h"
 #include "ds/mark.h"
-#include "ds/pop.h"
+#include "hometoast.h"
 #include "menu_runner.h"
 #include "mp4_screen.h"
 #include "mp4c.h"
@@ -114,7 +114,7 @@ static void speed_turn(int dir)
 static struct {
 	nextcard card;
 	unsigned up_at;         /* when the card came up: it slides in over quick */
-	bool     up, pop;       /* as last drawn */
+	bool     up, said;      /* as last drawn: the card, a toast */
 	bool     still;         /* ...and the card in its place */
 	int      left;
 	double   from;          /* where the video started, 0 for its start or said already */
@@ -144,29 +144,34 @@ static const char *follows(void)
 	return now && next && strcmp(now, next) && !music_sleep_at_end() ? next : NULL;
 }
 
-static void say_from(double at, unsigned now)
+/* Over a video a toast has no sound of its own: the film has the ear */
+static void say(toast_tone tone, const char *text) { hometoast_say(TOASTART_TV, tone, text, true); }
+
+static void say_from(double at)
 {
 	char when[16], said[64];
 
 	mmss(when, sizeof when, at);
 	snprintf(said, sizeof said, T(S_MP4_FROM_PLACE), when);
-	ds_pop_say_key(-1, said, "L1", T(S_MP4_START_OVER), now);
+	/* There is a key to find and press, not a line to read alone */
+	hometoast_show(&(notice){ .head = said, .art = TOASTART_TV, .quiet = true, .whole = true },
+	               "L1", T(S_MP4_START_OVER), DS_MS_HOLD_LONG);
 }
 
 bool vplay_step(unsigned now)
 {
 	const mu_now *mn = mp4c_now();
 	const bool heard = mn->state == MU_PLAYING || mn->state == MU_PAUSED;
-	const bool was = g_vp.up, pop = ds_pop_up(now);
-	bool draw = pop || g_vp.pop;
+	const bool was = g_vp.up, said = hometoast_on();
+	bool draw = said || g_vp.said;
 
 	if (heard && vidsubs_step()) draw = true;
 	if (fill_moves(now)) draw = true;
-	g_vp.pop = pop;
+	g_vp.said = said;
 	/* Going on from where it was left, said once the video is open; L1
 	 * plays it from its start, as L1 does anywhere in one */
 	if (g_vp.from > 0 && mn->len > 0) {
-		if (g_vp.from >= VIDPLACE_EDGE) say_from(g_vp.from, now);
+		if (g_vp.from >= VIDPLACE_EDGE) say_from(g_vp.from);
 		g_vp.from = 0;
 	}
 	/* Another season begins: said as its first episode comes */
@@ -175,7 +180,7 @@ bool vplay_step(unsigned now)
 
 		if (g_vp.index >= 0 && video_season_of(mp4c_track(mn->index), is, sizeof is)) {
 			video_season_of(mp4c_track(g_vp.index), before, sizeof before);
-			if (strcmp(is, before)) ds_pop_say(-1, is, now);
+			if (strcmp(is, before)) say(TOAST_PLAIN, is);
 		}
 		/* And where it goes on from, as one that was picked */
 		if (g_vp.index >= 0) g_vp.from = mp4c_began_at();
@@ -250,7 +255,7 @@ void vplay_draw(app *a, int band, float k)
 	SDL_Texture *tex;
 	int x, y, room, over;
 
-	if (!vplay_card() || !next) { ds_pop_draw(r, plat_now_ms()); return; }
+	if (!vplay_card() || !next) return;
 	box = (SDL_Rect){ ZYPEROS_SCREEN_W - DS_MARGIN - DS_VIDEO_NEXT, foot - h, DS_VIDEO_NEXT, h };
 	/* In from the right edge */
 	box.x += (int)lroundf((1.0f - in) * (DS_VIDEO_NEXT + DS_MARGIN));
@@ -292,7 +297,6 @@ void vplay_draw(app *a, int band, float k)
 	ds_bar_in(r, &(SDL_Rect){ box.x + pad, box.y + box.h - pad - UI_BAR_H, box.w - 2 * pad, UI_BAR_H },
 	          (box.w - 2 * pad) * (NC_BEFORE_S - g_vp.card.left) / NC_BEFORE_S, ui_col(t->track, 255),
 	          ui_col(t->accent_ink, 255));
-	ds_pop_draw(r, plat_now_ms());
 }
 
 void vplay_ended(void)
@@ -304,11 +308,11 @@ void vplay_ended(void)
 		video_title(track, title, sizeof title);
 		snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
 		fprintf(stderr, "mp4: %s\n", said);
-		ds_pop_say(-1, said, plat_now_ms());
+		say(TOAST_FAILED, said);
 		return;
 	}
 	video_end_words(track, said, sizeof said);
-	ds_pop_say(UI_GLYPH_CHECK, said, plat_now_ms());
+	say(TOAST_DONE, said);
 }
 
 /* ---- X: Details ---------------------------------------------------------------- */
@@ -404,7 +408,7 @@ static void vsubs_run(app *a, void (*under)(app *a, void *ctx))
 
 void vplay_subs(app *a, void (*under)(app *a, void *ctx))
 {
-	if (vidsubs_n() == 0) { ds_pop_say(UI_GLYPH_CAPTIONS, T(S_MP4_SUBS_NONE_HERE), plat_now_ms()); return; }
+	if (vidsubs_n() == 0) { say(TOAST_PLAIN, T(S_MP4_SUBS_NONE_HERE)); return; }
 	vsubs_run(a, under);
 }
 
@@ -614,18 +618,20 @@ void vplay_shot(app *a, int al, int ep, int what)
 		while (speed_at(mp4c_speed()) != 2) speed_turn(1);
 	}
 	if (what == 3) while (!music_sleep_at_end()) music_sleep_turn(1);
-	if (what == 4) say_from(mn.at, plat_now_ms() - DS_MS_FADE_OUT);
-	if (what == 15) ds_pop_say(UI_GLYPH_CAPTIONS, T(S_MP4_SUBS_NONE_HERE), plat_now_ms() - DS_MS_FADE_OUT);
 	{
 		const bool alone = what == 0 || what == 18 || (what >= 6 && what <= 14 && what != 9);
 
 		np_draw_video(a, mp4c_now(), alone ? 0.0f : 1.0f, alone ? 1.0f : 0.0f);
 	}
+	if (what == 4) say_from(mn.at);
+	if (what == 15) say(TOAST_PLAIN, T(S_MP4_SUBS_NONE_HERE));
+	hometoast_shot(a->r);
 	if (what == 16) {
 		static veps_ctx c;
 		menu_row rows[SHOT_ROWS];
 		const char *heading = "";
 
+		c.gen = g_mp4_gen;
 		if (!veps_open(&c, SHOT_ROWS)) return;
 		i = veps_build(&c, rows, SHOT_ROWS, &heading);
 		ui_scrim(a->r, 0);

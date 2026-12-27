@@ -141,6 +141,21 @@ bool ctl_path_split(const char *roms, const char *path, char *folder, size_t fn,
 	return true;
 }
 
+bool ctl_path_app(const char *apps, const char *path, char *id, size_t n)
+{
+	size_t al = strlen(apps), k;
+	const char *rest;
+
+	if (strncmp(path, apps, al) != 0 || path[al] != '/') return false;
+	rest = path + al + 1;
+	k = strcspn(rest, "/");
+	if (k == 0 || k >= n) return false;
+	if (rest[k] && strcmp(rest + k, "/") != 0 && strcmp(rest + k, "/app.zyper") != 0) return false;
+	memcpy(id, rest, k);
+	id[k] = '\0';
+	return true;
+}
+
 bool ctl_path_real(const char *roms, const char *path, char *err, size_t en)
 {
 	char rr[PATH_MAX], rp[PATH_MAX];

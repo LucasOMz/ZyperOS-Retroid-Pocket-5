@@ -5,10 +5,15 @@
 port/osdbar.c, osdbar.h, themefile.c, themefile.h, design.h, panelgamma.c,
 panelgamma.h and panelgamma_sunxi.h, src/p2share.h (the shared file of the
 NES player 2 feature), src/eqdsp.h (the equalizer's five bands) and
-port/xrunburst.h (underruns counted into one line a burst) and src/homehold.h
-(how long MENU+START is held to go Home) and src/safemove.h (a rename written
-out to the card) and src/leftover.h (a leftover that may be its file's own
-data), are
+port/xrunburst.h (underruns counted into one line a burst), port/speakerquiet.h (the speaker
+silent while a TV plays the sound) and src/homehold.h
+(how long MENU+START is held to go Home), port/recpill.c and recpill.h (a
+recording's pill), port/recplane.c and recplane.h (that pill beside the
+frame), src/recproto.h (what Diatom and zyrec say), port/sharesign.h
+(whether somebody watches the screen live), src/safemove.h (a rename written
+out to the card), src/leftover.h (a leftover that may be its file's own
+data) src/textadd.h (text added to what a buffer holds) and
+src/coreoptmax.h (the most options of one core), are
 ZyperOS's src/ files of the same names, which is
 where they are changed: the launcher, the Pixel 2's and the Brick's ports and
 portkeys draw the volume bar and read the theme from the same code, and the
@@ -47,16 +52,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT.parent / "src"
 # (folder under diatom/, file): the copy is diatom/<folder>/<file>, its source src/<file>
 COPIES = (
-    ("port", "osdbar.c"), ("port", "osdbar.h"), ("port", "themefile.c"),
+    ("port", "osdbar.c"), ("port", "osdbar.h"), ("port", "toastplace.h"), ("port", "themefile.c"),
     ("port", "themefile.h"), ("port", "design.h"), ("port", "panelgamma.c"),
     ("port", "panelgamma.h"), ("port", "panelgamma_sunxi.h"), ("src", "p2share.h"),
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),
-    ("port", "canvasfit.h"), ("src", "homehold.h"), ("src", "safemove.h"),
-    ("src", "leftover.h"),
+    ("port", "canvasfit.h"), ("src", "homehold.h"), ("port", "speakerquiet.h"),
+    ("port", "recpill.c"), ("port", "recpill.h"), ("port", "recplane.c"), ("port", "recplane.h"),
+    ("src", "recproto.h"), ("port", "sharesign.h"),
+    ("src", "procstates.h"), ("src", "recsum.h"),
+    ("src", "safemove.h"), ("src", "leftover.h"), ("src", "textadd.h"), ("src", "coreoptmax.h"),
 )
 
 if not SRC.is_dir():
-    print("skip: no ../src beside diatom/, so nothing to compare the copies with")
+    print("skipped: no ../src beside diatom/, so nothing to compare the copies with")
     sys.exit(0)
 
 

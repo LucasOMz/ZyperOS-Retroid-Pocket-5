@@ -70,7 +70,16 @@ void pcm_close(void) {}
 bool pcm_write(const int16_t *frames, int n) { (void)frames; (void)n; return true; }
 void pcm_drop(void) {}
 long pcm_queued(void) { return 0; }
-long pcm_ahead(void) { return 0; }
+/* A command that comes while a file's last sound plays out; the player asks
+ * this with its lock held */
+static const qcmd *late;
+long pcm_ahead(void)
+{
+	if (!late) return 0;
+	q_push(late);
+	late = NULL;
+	return 1;
+}
 const char *pcm_error(void) { return ""; }
 bool pcm_is_open(void) { return true; }
 bool pcm_busy(void) { return false; }
@@ -208,6 +217,31 @@ int main(void)
 	pthread_mutex_lock(&S.mu);
 	CHECK(S.heard_si == 2, "another sound picked, and %d is said", S.heard_si);
 	pthread_mutex_unlock(&S.mu);
+
+	/* The next one asked for in a file's last half second: that file does
+	 * not end over it. Held in that time, it ends once let go */
+	{
+		const qcmd next = { .c = C_PLAY, .path = "50", .speed = 1, .paused = true, .sound = -1, .subs = -1 };
+		const qcmd hold = { .c = C_PAUSE };
+
+		begin("100", 0, true);
+		CHECK(!strcmp(until(true), "held"), "it never opened held");
+		late = &next;
+		send_cmd(&resume);
+		CHECK(!strcmp(until(true), "held"), "the next one never opened");
+		pthread_mutex_lock(&S.mu);
+		CHECK(!S.ev_end && !strcmp(S.path, "50"), "the next one asked for at the end: ended %d, on %s", S.ev_end, S.path);
+		pthread_mutex_unlock(&S.mu);
+		late = &hold;
+		begin("100", 0, false);
+		CHECK(!strcmp(until(true), "held"), "held at the end");
+		pthread_mutex_lock(&S.mu);
+		CHECK(!S.ev_end, "held at the end, and it ended");
+		pthread_mutex_unlock(&S.mu);
+		send_cmd(&resume);
+		/* Opened again where it was heard to, as each RESUME does */
+		ends("held at the end and let go", "END", "0 100", 100);
+	}
 
 	pthread_mutex_lock(&S.mu);
 	g_quit = 1;

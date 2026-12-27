@@ -173,7 +173,8 @@ void lib_title(const char *name, char *out, size_t n);
  * whose file keeps its name), under Game Names' File Name (lib_names_set) the
  * file's whole name, `name` as the scan keeps it; the stored title (MENU >
  * Downloads' Names and Details, else what es_import took from a
- * gamelist.xml); the file's name tidied (lib_title). */
+ * gamelist.xml); a Doom game's own name (wadnames.h); the file's name tidied
+ * (lib_title). */
 void lib_display_title(db *d, const char *folder, const char *file,
                        const char *name, char *out, size_t n);
 
@@ -311,6 +312,35 @@ bool lib_shelf_has(const char *home, const char *folder, const char *name);
  * index into `games` of the folder with the most, the first on a tie; -1 too
  * when none has any. Pure, for tools/esmedia-check.c. */
 int lib_folder_pick(int home_games, const int *games, int n);
+
+/* WHICH COPY. A game two folders of a shelf have under the same launch path
+ * is one game, listed from one of them. What the player has of it can be in
+ * one folder alone: its save states are, by the folder's name, and so is a
+ * battery save Sync keeps in its system's folder of Saves/ (src/syncd.h). So
+ * the copy with a state or such a save is the one listed, wherever its
+ * folder comes: the folders' order follows how many games each has, and with
+ * the order alone a few games copied onto the card could change the copy
+ * under the player, whose game then had no save. With none of them, or in
+ * more than one, the first folder's, as the order has it.
+ *
+ * lib_saves_at: where the states' folders and Saves/ are, said once before
+ * the first shelf is read, and none until then (the order alone). */
+void lib_saves_at(const char *states, const char *saves);
+/* The name a game's states go by: its launch file's, or on a hooked shelf
+ * (its games are folders) and for a PSN game's EBOOT.PBP its folder's */
+const char *lib_state_base(const char *file, const char *name, bool hooked);
+/* What a folder's listing lost to the rule above: to a folder before it, and
+ * to one after it that has the game's save */
+typedef struct { int before, after; } lib_left;
+/* The listings of one shelf's folders on one card, in their order, each less
+ * the games another of them is listed with; `left` one for each. */
+void lib_drop_copies(game_list *const *lists, const char *const *folders, int n, const char *exts,
+                     lib_left *left);
+/* The same for one folder read alone (a download's run, a count): `l` is the
+ * listing of folders[at], `folders` the shelf's under `root`. The others are
+ * read as far as the rule asks. */
+void lib_folder_apart(game_list *l, const char *root, const char *const *folders, int n, int at,
+                      const char *exts);
 
 /* Restore selection after a title sort. The owner is part of the identity on
  * Favorites, where two systems can have the same file name. */

@@ -416,14 +416,21 @@ static void board_facts(void)
 	 * 044 unconfigures attached host children in dwc2_drd_role_sw_set()
 	 * before locking hsotg->lock and calling dwc2_force_mode(hsotg, false),
 	 * without reordering or skipping dwc2_vbus_supply_exit() or moving
-	 * device connect earlier (read 2026-12-22). */
+	 * device connect earlier (read 2026-12-22).
+	 * 9-rk3326-card-sooner adds only the option USB_DWC2_ASYNC_PROBE and
+	 * the driver's probe_type: no role switch, no vbus-supply. The kernel
+	 * waits for the probe before it mounts the root
+	 * (wait_for_device_probe), there is no initramfs and no other user of
+	 * the role switch in the kernel, so usbrole never meets a probe that
+	 * still runs (read 2026-12-27). */
 	CHECK(system("! grep -rl 'drivers/usb/dwc2/' plastron/buildroot/board/px2/patches/linux | "
 	             "grep -v -e '/2-rk3326-010-dwc2-track-vbus-supply-state.patch$' "
 	             "-e '/2-rk3326-040-dwc2-rk-otg-descriptor-no-hnp.patch$' "
 	             "-e '/2-rk3326-041-dwc2-conn-id-connect-when-enabled.patch$' "
 	             "-e '/2-rk3326-042-dwc2-disconnect-host-on-role-switch.patch$' "
 	             "-e '/2-rk3326-043-dwc2-disable-vbus-on-shutdown.patch$' "
-	             "-e '/2-rk3326-044-dwc2-unconfigure-host-children-on-role-switch.patch$' | grep -q .") == 0,
+	             "-e '/2-rk3326-044-dwc2-unconfigure-host-children-on-role-switch.patch$' "
+	             "-e '/9-rk3326-card-sooner.patch$' | grep -q .") == 0,
 	      "another kernel patch touches drivers/usb/dwc2: read again that the 5 V goes off before the device role");
 }
 

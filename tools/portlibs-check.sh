@@ -57,6 +57,10 @@
 # for the same way (ports-cmds.txt's grep, BR2_PACKAGE_GREP): BusyBox's grep,
 # which a link to busybox is, does not count for a command whose package is
 # not busybox, and the ports' scripts need --line-buffered and -P.
+#
+# And plastron's scripts/ports-own-cxx.py, the same way (tools/
+# portcxx-check.py): the image's graphics driver and OpenAL load beside an
+# old libstdc++.so.6 a port brings, and OpenGL ES has the names ports link.
 set -u
 
 P=plastron/buildroot
@@ -148,7 +152,7 @@ asked_words() {
 		listed)
 			[ $in = yes ] || echo "  FAIL $so: $1 says $2 lists it, and it does not ($count ports: $who)"
 			;;
-		system | gpu | no-x11 | no-old | no-opus | no-own | no-few)
+		system | gpu | no-x11 | no-old | no-own | no-few)
 			[ $in = no ] || echo "  FAIL $so: $2 lists it, and $1 says $state"
 			;;
 		'?') echo "  FAIL $so: $count ports ask the system for it, and nobody has decided about it ($who): add it to $2, or say in $1 why not" ;;
@@ -265,7 +269,7 @@ for b in $P/board/*/ports-libs.txt; do
 	[ "$b" = "$LIST" ] && continue
 	grep -v '^[[:space:]]*#' "$b" | while read -r so pkg opt who; do
 		[ -n "$so" ] || continue
-		case $so in lib*.so | lib*.so.*) ;; *) echo "  FAIL '$so' in $b is no soname" ;; esac
+		case $so in lib*.so | lib*.so.* | zyperos/lib*.so) ;; *) echo "  FAIL '$so' in $b is no soname" ;; esac
 		case $opt in - | BR2_PACKAGE_*) ;; *) echo "  FAIL $so: '$opt' is neither an option nor -" ;; esac
 		[ -n "$who" ] || echo "  FAIL $so: no word of what loads it"
 		grep -q "^$so " "$LIST" && echo "  FAIL $so is in both $LIST and $b"
@@ -802,18 +806,20 @@ fi
 # load and no image had (tools/portlibs-census.py): Armagetron Advanced,
 # FreeCiv and Pokemon Reborn each stopped at one of them on the Pixel 2
 cp -R "$D/full" "$D/v112"
-census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1"
+census="libSDL2_net-2.0.so.0 libSDL2_gfx-1.0.so.0 libpixman-1.so.0 libcairo.so.2 libxml2.so.2 libfontconfig.so.1 libFLAC.so.8 libopusfile.so.0"
 for so in $census; do
 	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: PortMaster's ports load it (tools/portlibs-census.py)"
 	rm -f "$D/v112/usr/lib/$so" "$D/v112/usr/lib/$so.real"
 done
 out=$(sh "$LIBS" "$D/v112" 2>&1)
 s=$?
-if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 6 ] &&
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 8 ] &&
+	printf '%s\n' "$out" | grep -q 'libFLAC.so.8 is not in the image (flac-compat, BR2_PACKAGE_FLAC_COMPAT): 9 ports' &&
+	printf '%s\n' "$out" | grep -q 'libopusfile.so.0 is not in the image (opusfile-compat, BR2_PACKAGE_OPUSFILE_COMPAT): 6 ports' &&
 	printf '%s\n' "$out" | grep -q 'libxml2.so.2 is not in the image (libxml2-compat, BR2_PACKAGE_LIBXML2_COMPAT): Armagetron Advanced' &&
 	printf '%s\n' "$out" | grep -q 'libSDL2_gfx-1.0.so.0 is not in the image (sdl2_gfx, BR2_PACKAGE_SDL2_GFX): 13 ports, FreeCiv' &&
 	printf '%s\n' "$out" | grep -q 'libpixman-1.so.0 is not in the image (pixman, BR2_PACKAGE_PIXMAN): RPG Maker'; then
-	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those six, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
+	ok "an image without what PortMaster's own programs load (1.1.2's): fails on those eight, libxml2.so.2 (Armagetron Advanced), libSDL2_gfx-1.0.so.0 (FreeCiv) and libpixman-1.so.0 (Pokemon Reborn) among them"
 else
 	fail "an image without what PortMaster's own programs load: exit $s, $out"
 fi
@@ -835,9 +841,8 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 else
 	fail "an image without what Doom Engines loads: exit $s, $out"
 fi
-# A FluidSynth that loads libsndfile is there and still stops Crispy Doom:
-# the port's folder comes first for the loader, and its own libsndfile.so.1
-# asks for a libFLAC.so.8 no image has
+# A FluidSynth that loads libsndfile would get the port's own libsndfile.so.1
+# in Crispy Doom, an old one: the port's folder comes first for the loader
 cp -R "$D/full" "$D/sndfile"
 rm -f "$D/sndfile/usr/lib/libfluidsynth.so.3" "$D/sndfile/usr/lib/libfluidsynth.so.3.real"
 printf 'libglib-2.0.so.0\0libsndfile.so.1\0libm.so.6\0' > "$D/sndfile/usr/lib/libfluidsynth.so.3"
@@ -864,6 +869,58 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
 else
 	fail "an SDL2_mixer built with FluidSynth: exit $s, $out"
 fi
+# FFmpeg 4's five libraries, which ten ports load, gone: fails on those five
+cp -R "$D/full" "$D/ff4"
+ff4="libavcodec.so.58 libavformat.so.58 libavutil.so.56 libswresample.so.3 libswscale.so.5"
+for so in $ff4; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: Aleph One's Marathons and Nuclear Throne load it"
+	rm -f "$D/ff4/usr/lib/$so" "$D/ff4/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/ff4" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image (ffmpeg4-compat, BR2_PACKAGE_FFMPEG4_COMPAT)')" -eq 5 ] &&
+	[ "$(printf '%s\n' "$out" | grep -c .)" -eq 5 ]; then
+	ok "an image without FFmpeg 4's libraries (1.1.2's): fails on those five"
+else
+	fail "an image without FFmpeg 4's libraries: exit $s, $out"
+fi
+# They name each other, which is right; MP4's daemon in the card's seed, Diatom
+# and SDL2_mixer are the image's own and keep the FFmpeg Buildroot builds
+cp -R "$D/full" "$D/ff4-own"
+rm -f "$D/ff4-own/usr/lib/libavformat.so.58" "$D/ff4-own/usr/lib/libavformat.so.58.real"
+printf 'libavcodec.so.58\0libavutil.so.56\0' > "$D/ff4-own/usr/lib/libavformat.so.58"
+mkdir -p "$D/ff4-own/usr/share/zyperos/card/ZyperOS"
+printf 'libavcodec.so.60\0libavutil.so.58\0libswscale.so.7\0' > "$D/ff4-own/usr/share/zyperos/card/ZyperOS/mp4d"
+out=$(sh "$LIBS" "$D/ff4-own" 2>&1)
+s=$?
+if [ "$s" -eq 0 ]; then
+	ok "FFmpeg 4's libraries that load each other, and an MP4 with the newer FFmpeg's: passes"
+else
+	fail "FFmpeg 4's libraries beside the newer ones: exit $s, $out"
+fi
+rm -f "$D/ff4-own/usr/lib/libSDL2_mixer-2.0.so.0"
+printf 'libSDL2-2.0.so.0\0libavcodec.so.58\0' > "$D/ff4-own/usr/lib/libSDL2_mixer-2.0.so.0"
+for f in mp4d diatom; do
+	printf 'libavutil.so.56\0libasound.so.2\0' > "$D/ff4-own/usr/share/zyperos/card/ZyperOS/$f"
+done
+out=$(sh "$LIBS" "$D/ff4-own" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 3 ] &&
+	printf '%s\n' "$out" | grep -q 'ZyperOS/mp4d loads FFmpeg 4' &&
+	printf '%s\n' "$out" | grep -q 'ZyperOS/diatom loads FFmpeg 4' &&
+	printf '%s\n' "$out" | grep -q 'libSDL2_mixer-2.0.so.0 loads FFmpeg 4'; then
+	ok "an MP4, a Diatom and an SDL2_mixer built with FFmpeg 4's libraries: fails on each of the three"
+else
+	fail "the image's own programs with FFmpeg 4's libraries: exit $s, $out"
+fi
+# And nothing here is built with a library that is for ports alone: a package
+# that has one leaves nothing in staging
+for f in $P/package/*-compat/*-compat.mk; do
+	if grep -v '^#' "$f" | grep -q 'INSTALL_STAGING'; then
+		fail "$f installs into staging: other packages would be built with a library that is for ports alone"
+	fi
+done
+ok "no package/*-compat leaves anything in staging"
 # What ports ask for and no line lists, as the system has it for itself:
 # SDL2_mixer gone with whatever brought it
 cp -R "$D/full" "$D/sys-gone"
@@ -947,7 +1004,7 @@ fi
 BL=$P/board/px2/ports-libs.txt
 cp -R "$D/full" "$D/board"
 grep -v '^[[:space:]]*#' "$BL" | awk 'NF { print $1 }' > "$D/boardnames"
-while read -r so; do : > "$D/board/usr/lib/$so"; done < "$D/boardnames"
+while read -r so; do mkdir -p "$(dirname "$D/board/usr/lib/$so")"; : > "$D/board/usr/lib/$so"; done < "$D/boardnames"
 nb=$(($(wc -l < "$D/names") + $(wc -l < "$D/boardnames")))
 if out=$(sh "$LIBS" "$D/board" "$BL" 2>&1) && printf '%s\n' "$out" | grep -q "all $nb libraries"; then
 	ok "with the Pixel 2's own list: all $nb there passes"
@@ -997,6 +1054,10 @@ echo "the 32-bit ARM libraries:"
 L32=$P/board/zyperos/ports-libs-armhf.txt
 C32=$P/configs/lib32_defconfig
 F32=zyperos/ports-lib32.config
+# The same libraries where the GPU driver exists as 64-bit only (the TrimUI
+# handhelds): built without Mesa, with ZyperOS's gl32 for OpenGL ES
+C32G=$P/configs/lib32gl_defconfig
+F32G=zyperos/ports-lib32gl.config
 [ -f "$L32" ] || fail "no $L32"
 [ -f "$C32" ] || fail "no $C32"
 n32=0
@@ -1005,26 +1066,107 @@ while read -r so pkg opt who; do
 	n32=$((n32 + 1))
 	[ -n "$who" ] || fail "$L32: $so says no one who loads it"
 	[ "$opt" = - ] || grep -q "^$opt=y" "$C32" || fail "$so: $opt is not set in $C32 ($pkg): $who"
+	[ "$opt" = - ] || [ "$pkg" = mesa3d-px2 ] || grep -q "^$opt=y" "$C32G" || fail "$so: $opt is not set in $C32G ($pkg): $who"
 done < "$L32"
+[ -f "$C32G" ] || fail "no $C32G"
+grep -qx 'BR2_PACKAGE_GL32_CLIENT=y' "$C32G" && ! grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$C32G" &&
+	ok "configs/lib32gl_defconfig: the same libraries, gl32 in the place of Mesa" ||
+	fail "$C32G must set BR2_PACKAGE_GL32_CLIENT and not BR2_PACKAGE_MESA3D_PX2"
+# Buildroot builds gl32 by the option of its own name alone: each side selects it
+[ "$(grep -c '^	select BR2_PACKAGE_GL32$' "$P/package/gl32/Config.in")" = 2 ] ||
+	fail "package/gl32/Config.in: a side does not select BR2_PACKAGE_GL32, so gl32 is not built"
+grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32G" && grep -qx 'BR2_PACKAGE_LIB32_GL32=y' "$P/board/$F32G" ||
+	fail "$F32G does not set BR2_PACKAGE_LIB32 and BR2_PACKAGE_LIB32_GL32"
+# The root of an image with them stops before its slot is full: the limit is
+# a decision (460 MiB of the 512 MiB, genimage's unit), and a change of it
+# shows here. The script's own lines are run: a root of 460 MiB passes, one of 461 stops
+SLOTS=$P/board/zyperos/post-image-slots.sh
+mkdir -p "$D"
+sed -n '/^GL32_ROOT_MIB=/,/^fi$/p' "$SLOTS" > "$D/root-stop.sh"
+echo 'BR2_PACKAGE_LIB32_GL32=y' > "$D/root-stop.config"
+root_stop() { # MIB: the lines' exit status and words for a root that big
+	BR2_CONFIG="$D/root-stop.config" TARGET_DIR="$D/no-target" SLOT=512M ROOT_BYTES=$(($1 * 1048576)) \
+		sh -eu "$D/root-stop.sh" 2>&1
+}
+if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$D/root-stop.out" &&
+	grep -q '461 MiB .*over the 460 MiB' "$D/root-stop.out"; then
+	ok "an image with gl32's 32-bit libraries: a root of 460 MiB passes, one of 461 stops before the image is made"
+else
+	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
+fi
+grep -q "lib32_flavor=lib32gl" plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
+	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32" || fail "$F32 does not set BR2_PACKAGE_LIB32"
+# The kernel a build's glibc is made for: its headers' version, as 4009 or
+# 6019. On an older kernel its 32-bit clock and file calls fail, with no
+# fallback (glibc's --enable-kernel)
+glibc_kernel() {
+	v=$(sed -n 's/^BR2_KERNEL_HEADERS_\([0-9]*\)_\([0-9]*\)=y$/\1.\2/p; s/^BR2_DEFAULT_KERNEL_VERSION="\([0-9.]*\)"$/\1/p' "$1" | head -n 1)
+	[ -n "$v" ] || { echo 0; return; }
+	echo "$v" | awk -F. '{ print $1 * 1000 + $2 }'
+}
+# headers_row LIST DEFCONFIG: the 32-bit kernel headers in a board's package list
+# are the ones its 32-bit build has. release.sh holds the list to the build,
+# but only at the end of it
+headers_row() {
+	row=$(sed -n 's/^| linux-headers (32-bit) | \([0-9]*\.[0-9]*\)[0-9.]* |.*\/v\([0-9]*\)\.x |$/\1 \2/p' "$1")
+	v=$(glibc_kernel "$2")
+	[ "$row" = "$((v / 1000)).$((v % 1000)) $((v / 1000))" ] && return 0
+	echo "$1 has the 32-bit kernel headers as '${row:-none}' (version, folder), and $2 builds $((v / 1000)).$((v % 1000))"
+	return 1
+}
 for flavor in "$P"/board/*/*.flavor; do
 	frags=$(sed -n 's/^FRAGMENTS=//p' "$flavor")
 	dev=$(sed -n 's/^DEVICE=//p' "$flavor")
 	defc=$(sed -n 's/^DEFCONFIG=//p' "$flavor")
 	[ -n "$dev" ] || continue
 	case " $frags " in *" $F32 "*) has=1 ;; *) has= ;; esac
+	case " $frags " in *" $F32G "*) hasg=1 ;; *) hasg= ;; esac
+	# The release looks for the 32-bit loader by this name, and PortMaster
+	# offers no 32-bit port where it is missing
+	if [ -n "$has$hasg" ]; then
+		sed -n 's/^IMAGE_NEEDS=//p' "$flavor" | tr ' ' '\n' | grep -qx 'lib/ld-linux-armhf.so.3' ||
+			fail "$dev's flavor ($flavor) takes the 32-bit libraries, and its IMAGE_NEEDS lacks lib/ld-linux-armhf.so.3"
+	fi
+	# ...and there, gl32's two sides: without the server a port starts and
+	# draws nothing
+	if [ -n "$hasg" ]; then
+		for f in usr/lib32/libgl32.so usr/libexec/gl32-server; do
+			sed -n 's/^IMAGE_NEEDS=//p' "$flavor" | tr ' ' '\n' | grep -qx "$f" ||
+				fail "$dev's flavor ($flavor) takes gl32, and its IMAGE_NEEDS lacks $f"
+		done
+	fi
+	if [ -n "$has$hasg" ]; then
+		[ -n "$hasg" ] && world=$C32G || world=$C32
+		w=$(glibc_kernel "$world")
+		k=$(glibc_kernel "$P/configs/$defc")
+		[ "$w" -gt 0 ] && [ "$k" -gt 0 ] && [ "$w" -le "$k" ] ||
+			fail "$dev: $world's kernel headers ($w) are newer than its own system's ($k, $defc): its 32-bit programs could not read the clock"
+		out=$(headers_row "${flavor%/*}/third-party-packages.md" "$world") || fail "$dev: $out"
+	fi
 	if ! grep -Eq '^HAS_PORTS=1([[:space:]]|$)' "sd/$dev/device.sh" 2>/dev/null; then
-		[ -z "$has" ] && ok "$dev runs no ports (sd/$dev/device.sh): none" ||
-			fail "$dev's flavor ($flavor) takes $F32, but it runs no ports (sd/$dev/device.sh)"
+		[ -z "$has$hasg" ] && ok "$dev runs no ports (sd/$dev/device.sh): none" ||
+			fail "$dev's flavor ($flavor) takes the 32-bit libraries, but it runs no ports (sd/$dev/device.sh)"
 	elif grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$P/configs/$defc"; then
-		[ -n "$has" ] && ok "$dev (Mesa's Panfrost, an RK3326): the 32-bit libraries" ||
-			fail "$dev's flavor ($flavor) has no $F32: its 32-bit ports find no loader"
+		[ -n "$has" ] && [ -z "$hasg" ] && ok "$dev (Mesa's Panfrost, an RK3326): the 32-bit libraries" ||
+			fail "$dev's flavor ($flavor) must take $F32 and not $F32G: its 32-bit ports draw with Mesa"
 	else
-		[ -z "$has" ] && ok "$dev (no 32-bit build of its GPU driver): none" ||
-			fail "$dev's flavor ($flavor) takes $F32, but no 32-bit build of its GPU driver exists"
+		[ -n "$hasg" ] && [ -z "$has" ] && ok "$dev (no 32-bit build of its GPU driver): the 32-bit libraries with gl32" ||
+			fail "$dev's flavor ($flavor) must take $F32G and not $F32: no 32-bit build of its GPU driver exists, so its 32-bit ports find no loader and no OpenGL ES"
 	fi
 done
+# The Brick's list with the RK3326 handhelds' 32-bit headers: named
+sed 's#^| linux-headers (32-bit) | .*#| linux-headers (32-bit) | 6.19.14 | GPL-2.0 | https://cdn.kernel.org/pub/linux/kernel/v6.x |#' \
+	"$P/board/brick/third-party-packages.md" > "$D.headers"
+if out=$(headers_row "$D.headers" "$C32G"); then
+	fail "a package list with other 32-bit kernel headers than the build's passes"
+else
+	case $out in
+	*"'6.19 6'"*"builds 4.9") ok "a package list with other 32-bit kernel headers than the build's: fails and names both" ;;
+	*) fail "a package list with other 32-bit kernel headers: $out" ;;
+	esac
+fi
 # And plastron's release check: a root with the armhf loader and every one
 # of them in /usr/lib32 passes and counts them; one gone fails and names
 # it; a root without the loader is not asked for them
@@ -1058,7 +1200,7 @@ else
 	fail "$P/package/bash/bash.mk does not build bash with its own readline"
 fi
 
-mkdir -p "$D/armhf/lib" "$D/armhf/usr/lib32/gbm" "$D/armhf/usr/lib32/ladspa"
+mkdir -p "$D/armhf/lib" "$D/armhf/usr/lib32/gbm" "$D/armhf/usr/lib32/ladspa" "$D/armhf/usr/lib32/alsa-lib"
 : > "$D/armhf/lib/ld-linux-armhf.so.3"
 grep -v '^[[:space:]]*#' "$L32" | awk 'NF { print $1 }' > "$D/names32"
 while read -r so; do : > "$D/armhf/usr/lib32/$so"; done < "$D/names32"
@@ -1076,6 +1218,40 @@ if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')"
 else
 	fail "the 32-bit SDL2 gone: exit $s, $out"
 fi
+# The same for a system with gl32: Mesa's other files are not asked of it,
+# its two names and the 64-bit server are
+rm -rf "$D/gl32"
+cp -R "$D/armhf" "$D/gl32"
+: > "$D/gl32/usr/lib32/libSDL2-2.0.so.0"
+: > "$D/gl32/usr/lib32/libgl32.so"
+rm -rf "$D/gl32/usr/lib32/gbm" "$D/gl32/usr/lib32/libgbm.so.1" "$D/gl32/usr/lib32/libGLESv1_CM.so.1"
+mkdir -p "$D/gl32/usr/libexec"
+printf '#!/bin/sh\n' > "$D/gl32/usr/libexec/gl32-server"
+chmod 755 "$D/gl32/usr/libexec/gl32-server"
+if out=$(sh "$LIBS" "$D/gl32" 2>&1) && printf '%s\n' "$out" | grep -q "32-bit libraries"; then
+	ok "a root with gl32 in the place of Mesa, and its server: passes"
+else
+	fail "a root with gl32 in the place of Mesa: $out"
+fi
+rm -f "$D/gl32/usr/libexec/gl32-server"
+out=$(sh "$LIBS" "$D/gl32" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "no /usr/libexec/gl32-server"; then
+	ok "gl32's library without its 64-bit server: fails and says so"
+else
+	fail "gl32's library without its 64-bit server: exit $s, $out"
+fi
+# A TrimUI image whose 32-bit world came without gl32: the loader and the
+# libraries, and no OpenGL ES at all
+rm -f "$D/gl32/usr/lib32/libgl32.so" "$D/gl32/usr/lib32/libEGL.so.1" "$D/gl32/usr/lib32/libGLESv2.so.2"
+out=$(sh "$LIBS" "$D/gl32" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "the 32-bit libEGL.so.1 is not in the image"; then
+	ok "the 32-bit libraries with neither Mesa nor gl32: fails on libEGL.so.1"
+else
+	fail "the 32-bit libraries with neither Mesa nor gl32: exit $s, $out"
+fi
+rm -rf "$D/gl32"
 # And every other name of the list, one at a time: the release's check must
 # miss none of them, also not one that no other library on the list loads
 # (1.1.2's list had 29 names; an image could lose libcurl.so.4 or
@@ -1096,12 +1272,15 @@ for so in libcurl.so.4 libglib-2.0.so.0 libmpg123.so.0 libudev.so.1 libnss_dns.s
 done
 rm -f "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
 if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'; then
-	ok "a root without the armhf loader (the A133 and A523 handhelds'): not asked for them"
+	ok "a root without the armhf loader (a handheld that runs no ports): not asked for them"
 else
 	fail "a root without the armhf loader: $out"
 fi
 
-rm -rf "$D" "$D.list" "$D.cmds" "$D.py" "$D.dev" "$D.board"
+echo "plastron's scripts/ports-own-cxx.py over made-up roots"
+python3 -I tools/portcxx-check.py "$D.cxx" || fail "scripts/ports-own-cxx.py: the lines above"
+
+rm -rf "$D" "$D.list" "$D.cmds" "$D.py" "$D.dev" "$D.board" "$D.cxx"
 if [ "$fails" -gt 0 ]; then
 	echo "check-portlibs: $fails failed"
 	exit 1

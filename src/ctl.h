@@ -12,6 +12,7 @@
  * The protocol, one line each way, fields split by tabs:
  *
  *   open<TAB>path=/mnt/SDCARD/Roms/NES/Game.nes[<TAB>fresh=1][<TAB>core=NAME]
+ *   open<TAB>path=/mnt/SDCARD/Apps/block-drop
  *   quit
  *   status
  *   menu-select         SELECT held is the MENU Button from here on, on a
@@ -77,6 +78,13 @@ bool ctl_parse(const char *line, ctl_cmd *c, char *err, size_t en);
  * "Game/Game.cue"). False, with the reason, for anything else. */
 bool ctl_path_split(const char *roms, const char *path, char *folder, size_t fn,
                     char *file, size_t filen, char *err, size_t en);
+
+/* An app's path: `apps` ("/mnt/SDCARD/Apps") and one name under it, the
+ * app's folder, with nothing after it but a "/" or its pack's name
+ * ("app.zyper"). The name into `id`; false for any other path. Text only:
+ * whether the name is an id, and whether the app is on the card, are the
+ * launcher's to ask (src/zypack.h's zypack_id_ok). */
+bool ctl_path_app(const char *apps, const char *path, char *id, size_t n);
 
 /* And as the card has it: the file is there, and with every link followed
  * it is still under `roms`. */

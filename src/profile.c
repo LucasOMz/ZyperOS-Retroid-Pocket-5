@@ -10,6 +10,7 @@
 #include "device/profile.h"
 #include "inmodel.h"
 
+#include <dirent.h>
 #include <sched.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -96,11 +97,6 @@ bool plat_profile_boot(void)
 	if (!f) return false;
 	if (fgets(line, sizeof line, f)) worn = plat_profile_from_cmdline(line);
 	fclose(f);
-	if (worn && active->joypad_fn &&
-	    access("/proc/device-tree/chosen/zyperos,joypad-fn", F_OK) == 0) {
-		active = active->joypad_fn;
-		fprintf(stderr, "profile: %s has a physical Fn key\n", active->id);
-	}
 	return worn;
 }
 
@@ -137,7 +133,25 @@ void plat_profile_ids(char *out, size_t n)
 	}
 }
 
-bool plat_has_bluetooth(void)        { return active->bluetooth; }
+bool plat_has_bluetooth(void)
+{
+	DIR *dir;
+	struct dirent *d;
+	bool present = false;
+
+	if (active->bluetooth) return true;
+	if (!active->usb_bluetooth || !getenv("ZYPEROS_USB_BT") || !(dir = opendir("/sys/class/bluetooth"))) return false;
+	while ((d = readdir(dir))) {
+		/* Connections appear here too, as hciN:handle. Only count controllers. */
+		if (!strncmp(d->d_name, "hci", 3) && d->d_name[3] &&
+		    !d->d_name[3 + strspn(d->d_name + 3, "0123456789")]) {
+			present = true;
+			break;
+		}
+	}
+	closedir(dir);
+	return present;
+}
 bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }
@@ -166,17 +180,21 @@ bool plat_night_here(void)           { return active->screen_colors; }
 /* The image's "has" line (/etc/zyperos/system, written by plastron at the
  * image's build: "has usbdrive hostapd"): 1 when it names `part`, 0 when it
  * does not, -1 where the file has no such line (an image from before it).
- * ZYPEROS_SYSTEM_FILE stands for the file in the checks.
+ * ZYPEROS_SYSTEM_FILE names another file in its place: the checks' own, and
+ * on a handheld the one the card's launch.sh writes at a start whose kernel
+ * holds no app's box, which is the image's without `apps` and `store`
+ * (sd/zyperos/launch.sh, apps_ask).
  *
  * Read once and kept. The file is the image's own, on a root that is read
- * only, and the name in the environment is set before the launcher starts:
- * neither changes while a launcher runs, and the home asks in every pass of
- * its loop. So the line is kept with the file's name; another name reads
- * again, and plat_system_forget() is for whoever does change the file under
- * a running process (the checks). Asked from the scan's thread too, hence the
- * lock, and no strtok. The lock is a flag and a yield, not a mutex: every
- * tool and check that links this file then links as before, and it is held
- * for a read of the file once and for a few compares after. */
+ * only, or the one launch.sh wrote before it started the launcher, and the
+ * name in the environment is set by then too: neither changes while a launcher
+ * runs, and the home asks in every pass of its loop. So the line is kept with
+ * the file's name; another name reads again, and plat_system_forget() is for
+ * whoever does change the file under a running process (the checks). Asked
+ * from the scan's thread too, hence the lock, and no strtok. The lock is a
+ * flag and a yield, not a mutex: every tool and check that links this file
+ * then links as before, and it is held for a read of the file once and for a
+ * few compares after. */
 static char g_sys_busy;
 static void sys_lock(void)   { while (__atomic_test_and_set(&g_sys_busy, __ATOMIC_ACQUIRE)) sched_yield(); }
 static void sys_unlock(void) { __atomic_clear(&g_sys_busy, __ATOMIC_RELEASE); }

@@ -20,9 +20,9 @@
 
 #include "app.h"
 #include "ds/layout.h"
-#include "ds/pop.h"
 #include "ds/tabs.h"
 #include "home.h"
+#include "hometoast.h"
 #include "i18n.h"
 #include "levels.h"
 #include "mp4_screen.h"
@@ -33,6 +33,7 @@
 #include "nowplaying_screen.h"
 #include "keyboard.h"
 #include "panel.h"
+#include "private.h"
 #include "search.h"
 #include "theme.h"
 #include "ui.h"
@@ -235,13 +236,20 @@ static const char *play_word(int track)
 	return T(w && w->at > 0 ? S_MP4_HINT_CONTINUE : S_MP4_HINT_PLAY);
 }
 
+/* What a press did to a video, or what its end says: heard already as the
+ * press's own sound */
+static void say(bool done, const char *text)
+{
+	hometoast_say(TOASTART_TV, done ? TOAST_DONE : TOAST_PLAIN, text, true);
+}
+
 /* Y: watched, or not any more */
 static void flip_watched(int track)
 {
 	const bool now = !watched(track);
 
 	vidstate_mark(track, 1, now);
-	mpage_say(now ? UI_GLYPH_CHECK : -1, T(now ? S_MP4_WATCHED : S_MP4_SAID_UNWATCHED));
+	say(now, T(now ? S_MP4_WATCHED : S_MP4_SAID_UNWATCHED));
 }
 
 int video_index(const char *track)
@@ -432,7 +440,7 @@ static bool more_run(app *a, mpage *p, int al, int ep, mp4_exit *how)
 		vidstate_mark(track_of(al, first), n, true);
 		season_name(season, name, sizeof name);
 		snprintf(said, sizeof said, T(S_MP4_SAID_SEASON), name);
-		mpage_say(UI_GLYPH_CHECK, said);
+		say(true, said);
 		break;
 	default: break;
 	}
@@ -1047,7 +1055,7 @@ static mp4_exit list_page(app *a, list_kind kind, const char *query, const video
 	if (tabs) {
 		p.tabs = tabs->tabs;
 		p.turn = tabs->turn;
-		p.title = query;
+		p.title = private_name(query);
 		p.layout = tabbed_wide;
 	}
 	if (g_mpage_shot >= 0) p.cursor = g_mpage_shot;
@@ -1086,7 +1094,7 @@ static mp4_exit front_search(app *a)
 
 	while (got == MP4_BACK && a->running && !want_quit && !g_mp4_gone) {
 		const unsigned gen = g_mp4_gen;
-		kb_result kr = keyboard_prompt(a, T(S_MP4_SEARCH), query, (int)sizeof query);
+		kb_result kr = keyboard_search(a, T(S_MP4_SEARCH), query, (int)sizeof query);
 
 		if (kr == KB_POWER) { power_off(a); return MP4_CLOSE; }
 		if (kr != KB_ACCEPT || !query[0]) break;
@@ -1095,7 +1103,7 @@ static mp4_exit front_search(app *a)
 			char msg[192];
 
 			uisound_play(DS_SOUND_DENY);
-			snprintf(msg, sizeof msg, T(S_MP4_VID_SEARCH_NONE), query);
+			snprintf(msg, sizeof msg, T(S_MP4_VID_SEARCH_NONE), private_name(query));
 			result_message(a, T(S_MP4_SEARCH), msg);
 			continue;
 		}
@@ -1314,9 +1322,10 @@ void video_shot(app *a, const char *page, int arg, int row)
 		else if (arg == 3) video_end_words(g_mp4.tracks[track_of(show, 1)].path, text, sizeof text);
 		else if (arg == 4) snprintf(text, sizeof text, T(S_MP4_SAID_FINISHED), g_mp4.albums[show].name);
 		else snprintf(text, sizeof text, "%s", T(arg ? S_MP4_SAID_UNWATCHED : S_MP4_WATCHED));
-		ds_pop_say(arg == 1 ? -1 : UI_GLYPH_CHECK, text, plat_now_ms() - DS_MS_FADE_OUT);
 		g_mpage_shot = 0;
 		video_show_page(a, show, false);
+		say(arg != 1, text);
+		hometoast_shot(a->r);
 	}
 	g_mpage_shot = -1;
 }

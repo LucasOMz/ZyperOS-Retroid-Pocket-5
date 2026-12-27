@@ -60,7 +60,7 @@ struct mpage {
 	bool (*accept)(app *a, mpage *p, mp4_exit *how);
 	/* The name row i is filed under, for L1 and R1; NULL: they page */
 	const char *(*letter_of)(void *ctx, int i);
-	/* X on the focused row (a song's More, Up Next's Remove). True to
+	/* X on the focused row (a song's details, Up Next's Remove). True to
 	 * leave the page, `how` said. NULL: X does nothing here. */
 	bool (*x_key)(app *a, mpage *p, mp4_exit *how);
 	/* Y on the focused row (a video watched, or not), heard by itself. NULL: Y
@@ -106,7 +106,7 @@ bool mpage_after(app *a, mp4_exit got, mp4_exit *how);
 void mpage_behind(app *a, mpage *p);
 void mpage_under(app *a, void *page);
 /* What a press did, in the pill */
-void mpage_say(int mark, const char *text);
+void mpage_say(const char *text);
 
 /* How long something plays, as words: "36 min", "6 h 12 min"; "" for 0 */
 void mpage_length(long long ms, char *out, size_t n);
