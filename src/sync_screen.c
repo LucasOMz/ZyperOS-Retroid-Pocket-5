@@ -1407,7 +1407,8 @@ bool sync_before_game(app *a, int sys, int cursor)
 			        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
 			/* No room for the copies: said, both saves as they are, and the
 			 * question comes again at the next start */
-			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0) {
+			if ((lacks = syncd_conflict_short(folder, stem, base)) > 0 ||
+			    (lacks = syncd_conflict_core_short(folder, stem, base, &pg.c[pg.pick])) > 0) {
 				fprintf(stderr, "sync: two saves of %s: %ld MB more are needed for the pick\n", stem, lacks);
 				snprintf(line, sizeof line, T(S_SYNC_CARD_FULL_FREE_NOTE), lacks);
 				say_unstarted(a, T(S_SCRAPER_NO_ROOM), line);

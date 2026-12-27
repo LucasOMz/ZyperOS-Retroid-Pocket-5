@@ -31,7 +31,9 @@
 #include "posename.h"
 #include "rajson.h"
 #include "spawn.h"
+#include "resumesave.h"
 #include "atomic.h"
+#include "coresave.h"
 #include "stapi.h"
 #include "syncbios.h"
 #include "synccase.h"
@@ -443,6 +445,8 @@ static void api_key(void)
  * its own: each folder's lines may be written, and the launcher's draws */
 enum { PREP_NONE, PREP_ON, PREP_DONE };
 
+static void core_end(void);
+
 static void *prep_worker(void *arg)
 {
 	syncd_trouble_kind why = SYNCD_TROUBLE_NONE;
@@ -454,7 +458,9 @@ static void *prep_worker(void *arg)
 	pthread_mutex_lock(&hold_mu);
 	/* A game noted meanwhile: its note is not an earlier one's. All again after it. */
 	hold_step = true;
-	if (!(again = hold_game_on)) ok = hold_cut_locked(true);
+	/* A pick the power cut off is ended before anything is held by its name */
+	if (!(again = hold_game_on)) core_end();
+	if (!again) ok = hold_cut_locked(true);
 	hold_step = false;
 	pthread_mutex_unlock(&hold_mu);
 	/* What to do about it, said on Sync's row and page */
@@ -4783,6 +4789,17 @@ long syncd_conflict_short(const char *folder, const char *stem, const char *stat
 	return lacks > 0 ? (long)((lacks + (1 << 20) - 1) >> 20) : 0;
 }
 
+long syncd_conflict_core_short(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
+{
+	struct statvfs fs;
+	long long lacks;
+
+	if (!folder || !pick || !pick->core.n || statvfs(P_CARD, &fs)) return 0;
+	lacks = syncd_conflict_bytes(folder, stem, state_base) + pick->core.bytes + 2 * PICK_SLACK -
+	        (long long)fs.f_bavail * (long long)fs.f_frsize;
+	return lacks > 0 ? (long)((lacks + (1 << 20) - 1) >> 20) : 0;
+}
+
 bool syncd_conflict_to_end(const char *folder, const char *stem, const char *state_base)
 {
 	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME];
@@ -4814,6 +4831,93 @@ static bool known(void *ctx, unsigned long long what, bool learn)
 	return db_set_str(db_dev(), key, v);
 }
 
+/* ---- the files a game's core keeps itself (src/coresave.h) ---------------- */
+
+static void core_root(char *out, size_t n) { path_of(out, n, P_CARD, "Saves"); }
+
+static void core_end(void)
+{
+	char saves[800];
+
+	core_root(saves, sizeof saves);
+	coresave_end(saves);
+}
+
+/* The core's files of each version the question has: a version is one
+ * handheld's, so the two must be the same two handhelds'. Else they stay. */
+static void core_join(const char *stem, const coresave_version v[2], syncd_conflict out[2])
+{
+	int a = strcmp(out[0].by, v[0].by) ? 1 : 0;
+
+	if (!out[0].by[0] || !out[1].by[0] || strcmp(out[0].by, v[a].by) || strcmp(out[1].by, v[!a].by)) {
+		fprintf(stderr, "sync: %s: the core's own files are %s's and %s's, not these two's: they stay\n", stem,
+		        v[0].by[0] ? v[0].by : "?", v[1].by[0] ? v[1].by : "?");
+		return;
+	}
+	out[0].core = v[a].files;
+	out[1].core = v[!a].files;
+}
+
+/* Two versions of the core's files alone, as the question's two. The auto
+ * state there is goes with the handheld that made it, and the other version is
+ * a save alone. False: nobody is known to have made it, so no pick would be
+ * whole, and it is no question. */
+static bool core_alone(const char *folder, const char *stem, const char *state_base, const syncconfl_session *ss, int ns,
+                       const coresave_version v[2], const char *me, syncd_conflict out[2])
+{
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], p[1500], srm[1500], by[8];
+	syncconfl_mark save = { -1, 0 };
+	struct stat st;
+	int has = -1, first, i;
+
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	snprintf(srm, sizeof srm, "%s/%s", sdir, sfile);
+	if (!stat(srm, &st)) save = (syncconfl_mark){ (long long)st.st_size, st.st_mtime };
+	snprintf(p, sizeof p, "%s/%s", tdir, tfile);
+	if (state_base && *state_base && !stat(p, &st)) {
+		if (syncconfl_played_at(ss, ns, st.st_mtime, by)) has = !strcmp(by, v[0].by) ? 0 : !strcmp(by, v[1].by) ? 1 : -1;
+		if (has < 0) {
+			fprintf(stderr, "sync: %s: two versions of its core's own files, and whose its state is is not known: they stay\n",
+			        stem);
+			return false;
+		}
+	}
+	first = has >= 0 ? has : v[1].when > v[0].when;
+	for (i = 0; i < 2; i++) {
+		const coresave_version *c = &v[i ? !first : first];
+
+		memset(&out[i], 0, sizeof out[i]);
+		out[i].f.mtime = c->when;
+		out[i].save_is = save;
+		out[i].state_is.size = -1;
+		out[i].core = c->files;
+		memcpy(out[i].by, c->by, sizeof out[i].by);
+		if (!i && has >= 0) {
+			out[i].f.mtime = st.st_mtime;
+			out[i].state_is = (syncconfl_mark){ (long long)st.st_size, st.st_mtime };
+			out[i].resumes = !rsv_save_changed(p, srm);
+			memcpy(out[i].state, tfile, sizeof out[i].state);
+			snprintf(out[i].bmp, sizeof out[i].bmp, "%.500s.auto.bmp", state_base);
+			snprintf(p, sizeof p, "%s/%s", tdir, out[i].bmp);
+			if (access(p, F_OK)) out[i].bmp[0] = '\0';
+		}
+		memcpy(out[i].f.name, out[i].state, sizeof out[i].f.name);
+		out[i].mine = c->by[0] && !strcmp(c->by, me);
+		name_of(c->by, out[i].where, sizeof out[i].where);
+	}
+	return true;
+}
+
+/* A file of the pick put in place. A folder that is not there has nothing of
+ * the game: an arcade game's system has none for saves */
+static bool pick_into(const char *dir, const char *vdir, const char *file, const char *keep)
+{
+	struct stat st;
+
+	if ((!keep || !strcmp(keep, file)) && stat(dir, &st) && errno == ENOENT) return true;
+	return syncconfl_resolve_into(dir, vdir, file, keep);
+}
+
 int syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
                         const char *file, syncd_conflict out[2])
 {
@@ -4822,7 +4926,8 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 	syncconfl_session *ss;
 	syncconfl_version v[2];
 	bool has_state = state_base && *state_base, ended;
-	int ns, n, i;
+	coresave_version cv[2];
+	int ns, n, i, cores = 0;
 
 	if (!folder || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)))) return 0;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
@@ -4846,11 +4951,23 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 	n = syncconfl_game_versions(&(syncconfl_game){ sdir, sfile, has_state ? tdir : NULL, has_state ? tfile : NULL,
 	                                               bfile, known, key },
 	                            ss, ns, v, 2);
-	free(ss);
-	if (n < 2) return n < 0 ? -1 : 0;
+	if (g.mask & (1u << SG_SAVES)) {
+		core_root(tv, sizeof tv);
+		cores = coresave_find(tv, tag, file, stem, ss, ns, cv);
+		if (cores == 1) fprintf(stderr, "sync: %s: whose its core's own files are is not known: they stay\n", stem);
+		if (cores < 0) fprintf(stderr, "sync: %s: a pick of its core's own files could not be ended\n", stem);
+	}
 	LOCK();
 	snprintf(me, sizeof me, "%.7s", g.my_short);
 	UNLOCK();
+	if (n >= 0 && n < 2 && cores == 2 && (cv[0].asks || cv[1].asks) &&
+	    core_alone(folder, stem, state_base, ss, ns, cv, me, out)) {
+		free(ss);
+		return 2;
+	}
+	free(ss);
+	if (n < 2) return n < 0 || cores < 0 ? -1 : 0;
+	if (cores < 0) return -1;
 	for (i = 0; i < 2; i++) {
 		memset(&out[i], 0, sizeof out[i]);
 		/* The same sizes both sides (SYNCCONFL_NAME), each ended */
@@ -4866,6 +4983,7 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 		out[i].mine = v[i].by[0] && !strcmp(v[i].by, me);
 		name_of(v[i].by, out[i].where, sizeof out[i].where);
 	}
+	if (cores == 2) core_join(stem, cv, out);
 	return 2;
 }
 
@@ -4998,7 +5116,7 @@ static bool keep_ok(const char *dir, const char *keep, const syncconfl_mark *as)
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
 {
 	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
-	char sv[900], tv[900], key[1400];
+	char sv[900], tv[900], key[1400], cores[800];
 	const char *save;
 	bool ok = true, has_state = state_base && *state_base;
 
@@ -5013,6 +5131,11 @@ bool syncd_conflict_pick(const char *folder, const char *stem, const char *state
 	save = pick->save[0] ? pick->save : sfile;
 	if (!keep_ok(sdir, save, &pick->save_is) || (has_state && pick->state[0] && !keep_ok(tdir, pick->state, &pick->state_is)))
 		return false;
+	core_root(cores, sizeof cores);
+	if (!coresave_there(cores, &pick->core)) {
+		fprintf(stderr, "sync: %s: its core's own files are not the ones that were asked about any more: nothing moved\n", stem);
+		return false;
+	}
 	/* A state that can't be read is no answer, and its save goes with it */
 	if (has_state && pick->state[0] && !syncolder_reads(tdir, pick->state)) {
 		fprintf(stderr, "sync: %s can't be read: nothing moved\n", pick->state);
@@ -5023,13 +5146,17 @@ bool syncd_conflict_pick(const char *folder, const char *stem, const char *state
 	 * its own (a save alone) takes every state away with it: the game
 	 * starts from that save, as picked. A save that could not be put there
 	 * leaves the state too: the two go together. */
-	ok = ok && syncconfl_resolve_into(sdir, sv, sfile, save);
+	ok = ok && pick_into(sdir, sv, sfile, save);
 	if (ok && has_state) {
-		ok = syncconfl_resolve_into(tdir, tv, tfile, pick->state[0] ? pick->state : NULL);
+		ok = pick_into(tdir, tv, tfile, pick->state[0] ? pick->state : NULL);
 		/* The picture starts nothing: without it the card shows none, or the other's */
-		if (ok && !syncconfl_resolve_into(tdir, tv, bfile, pick->state[0] && pick->bmp[0] ? pick->bmp : NULL))
+		if (ok && !pick_into(tdir, tv, bfile, pick->state[0] && pick->bmp[0] ? pick->bmp : NULL))
 			fprintf(stderr, "sync: %s: its picture was not put in place\n", stem);
 	}
+	/* The core's own files last: with the power cut before them their copies
+	 * are there still, and the question comes again, of the state that is in
+	 * place now. Once they are begun the next start ends them (core_end). */
+	ok = ok && coresave_take(cores, &pick->core);
 	/* Nor is it asked about again where not one of them can be read: no
 	 * answer would start the game, so the next start is as with no copy */
 	known_key(key, sizeof key, folder, stem);
@@ -5041,12 +5168,13 @@ bool syncd_conflict_pick(const char *folder, const char *stem, const char *state
 bool syncd_conflict_starts(const char *folder, const char *stem, const char *state_base, int found,
                            const syncd_conflict *pick)
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], cores[800];
 
 	if (!found) return true;
 	if (found < 0 || !folder || !pick) return false;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
-	return syncconfl_is(sdir, sfile, &pick->save_is) &&
+	core_root(cores, sizeof cores);
+	return syncconfl_is(sdir, sfile, &pick->save_is) && coresave_is(cores, &pick->core) &&
 	       (!state_base || !*state_base || syncconfl_is(tdir, tfile, &pick->state_is));
 }
 

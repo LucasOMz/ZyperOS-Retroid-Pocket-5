@@ -24,8 +24,9 @@
  * A version is taken with one rename a file or more. What is to be done is
  * written down first, in one file that Sync's folders ignore, and saveone_end
  * does what is left of it: the save is one version or the other, as a whole.
- * saveone_take and saveone_end are for Two Saves, which does not call them
- * yet; what the launcher asks today is saveone_whole (src/syncpsp.h).
+ * saveone_take and saveone_end are for Two Saves, which takes the cores' files
+ * so (src/coresave.h) and not yet a PSP's; of that one the launcher asks
+ * saveone_whole (src/syncpsp.h).
  *
  * `root` is the core's folder, which is the root of a Syncthing folder
  * (<card>/Saves/PSP); every `rel` is a path in it.
@@ -86,8 +87,12 @@ typedef struct {
 bool saveone_read(const char *root, const saveone *s, const syncconfl_session *ses, int nses, saveone_files *out);
 
 /* The name the file `i` has in version `v` (0 or 1): its own, or its conflict
- * copy's. A file with no copy is in both. */
+ * copy's. A file with no copy is in both: Syncthing makes none where the two
+ * have the same bytes, and only its time is one handheld's then. */
 const char *saveone_in(const saveone_files *f, int i, int v);
+
+/* More than what buttons and options a core keeps differs */
+bool saveone_asks(const saveone_files *f);
 
 /* The save becomes version `v`, whole; the other one's files go into the
  * folder's older copies (saveone_older, by the time it is). False when it
@@ -99,6 +104,10 @@ bool saveone_take(const char *root, const saveone *s, const saveone_files *f, in
  * to do. To be called before Syncthing looks at the folder and before a game
  * starts. */
 bool saveone_end(const char *root);
+/* Whether what saveone_end could not do is about this save, or may be: a note
+ * that can't be read to its end is each save's. False: this one is not half
+ * done. None of the folder can be taken until the note is ended. */
+bool saveone_left(const char *root, const saveone *s);
 
 /* Whether a save is a whole one, by what the card can tell without the
  * game's key:

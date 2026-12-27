@@ -3064,7 +3064,8 @@ finishes: wait for it before you pick up the other handheld.
 **Two saves of one game.** If you played the same game on two handhelds
 while they could not reach each other, the next start asks which save to
 play: both, newer first, with where and how long each was played. The other
-one is kept for 30 days.
+one is kept for 30 days. An arcade game's settings and high scores are part
+of its save here: they go with the one you pick.
 
 **Older copies.** A save that is replaced or deleted on one device goes to
 the folder's `.stversions` on the others. No copy stays there longer than 30

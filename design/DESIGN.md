@@ -15943,6 +15943,26 @@ no conflict copy. A file gone since the question moves nothing
 title; 2026-12-17: on an R36S the row named "Pixel 2" was the R36S's own
 menu, its copies named after the Pixel, and the Pixel's race was the row
 named "Syncthing"; picked, it started at the menu).
+**The files a core keeps itself are part of the version**
+(`src/coresave.h`): an arcade game's settings memory and high scores (FBNeo,
+MAME, the NAOMI and Atomiswave core, OpenBOR), in the core's own folder of
+`Saves/`. The page and its words are the same. Two versions of them alone
+are the question too, but for a file of buttons or options alone (`.cfg`,
+`.inp`, `.controls`), which goes along with the others. The auto state there
+is goes with the handheld that made it, the other version is "Save only". A
+file with no conflict copy is both's and stays: Syncthing makes no copy where
+the two have the same bytes, and gives the file the winner's time alone
+(2.2.0, `shortcutFile`), so the card can't say that only one had it. Whose a
+file is comes from whose change won against its copy and who played: a third
+handheld's, two copies of one file, other handhelds than the page's two, or a
+state nobody is known to have played, and all of the core's files stay as they
+are, with a line in the log. High scores are not joined. They are moved after the state, all of them by one note
+(`src/saveone.h`), so a power cut leaves the question to come again or the
+note to be ended: before Syncthing looks at the folder, and before the game
+starts. While that can't be done, that game does not start; the core's other
+games do, with none of its files moved. A note that can't be read to its end
+may be any game's, and none of that core's starts. A memory card
+that every game of a core shares is no game's version, and is not in this.
 **A resume not handed to Diatom is kept.** One the start does not resume
 (another language, another core, another BIOS, another battery save, below)
 goes to the same older copies with its picture before the game starts: the

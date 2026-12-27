@@ -62,6 +62,7 @@
 #include <stddef.h>
 
 #include "config.h"
+#include "coresave.h"
 #include "syncconfl.h"
 #include "syncpair.h"
 #include "syncgroups.h"
@@ -293,7 +294,9 @@ void syncd_fetch_done(void);
  * first, then newer first. The pick takes the save AND the auto state (and
  * its picture) of that version together, so Continue goes on from where it
  * was played; every other copy goes to the older copies, and no conflict
- * copy stays in a shared folder. `state_base` is the auto state's name less
+ * copy stays in a shared folder. The files an arcade game's core keeps
+ * itself (src/coresave.h) are a version's too, and two versions of them alone
+ * are a question. `state_base` is the auto state's name less
  * ".auto.state"; `tag` and `file` the game as Play Time keys it. */
 typedef struct {
 	syncconfl_file f;               /* when it was left (f.mtime): its state's time, else its save's */
@@ -305,6 +308,7 @@ typedef struct {
 	char where[SYNCD_NAME];         /* its name ("" not known) */
 	bool mine;                      /* that handheld is this one */
 	syncconfl_mark save_is, state_is; /* its save and its state as the question shows them */
+	coresave core;                  /* and the files its core keeps itself, where two versions of them are there */
 } syncd_conflict;
 /* The game's save is in its system's folder first (syncd_save_dir).
  * 2: a question, both in `out`. 0: none, or none known where a folder can't be
@@ -320,6 +324,8 @@ long long syncd_conflict_bytes(const char *folder, const char *stem, const char 
 /* The MB to make free before a pick's copies fit on the card; 0 when they do,
  * or the card does not say */
 long syncd_conflict_short(const char *folder, const char *stem, const char *state_base);
+/* The same with the files of the core that go with `pick`; 0 when it has none */
+long syncd_conflict_core_short(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick);
 /* Its picture's path, for the question ("" none) */
 void syncd_conflict_picture(const char *folder, const syncd_conflict *c, char *out, size_t n);
 /* False: the version picked is not the game's, or not all of it, and nothing is
@@ -328,7 +334,7 @@ bool syncd_conflict_pick(const char *folder, const char *stem, const char *state
 /* Whether the game may start: THE one answer, which each way out of the
  * question passes. `found` is syncd_conflict_find's, `pick` the version that
  * was picked and that syncd_conflict_pick made the game's (NULL: none). With no
- * question, yes. With one, only when the save and the auto state under the
+ * question, yes. With one, only when the save, the core's files and the auto state under the
  * game's own names are the picked version's at this moment, by length and time;
  * they were written whole or not at all (src/syncolder.h). Else no: the
  * question comes at the next start. `state_base` NULL: this start hands the
