@@ -37,6 +37,7 @@
 #include "sgb.h"
 #include "border.h"
 #include "loading.h"
+#include "memline.h"
 #include "mic.h"
 #include "heap.h"
 #include "warmup.h"
@@ -4753,6 +4754,7 @@ static int run_session(const diatom_session *sn)
 	/* The game is unloaded and the launcher has its EXIT: what the game
 	 * freed goes back to the system (heap.h) */
 	diatom_heap_release();
+	memline_log(diatom_cores_open());
 	g_phase = PHASE_IDLE;
 	return rc;
 }
