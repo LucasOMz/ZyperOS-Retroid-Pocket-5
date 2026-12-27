@@ -2738,12 +2738,13 @@ audiobooks and videos are not sent.
 **Ports.** A port goes like a game, with its whole folder. A port is a
 program, not a game file, and the page on the other handheld says so: **This
 is a program. Take it only from somebody you know.** Most ports keep their
-saves in their own folder, so those go with it. A port that is already there
-stays as it is, with its own saves. The other handheld starts it once
-[PortMaster](#portmaster) is installed there. Not every port runs on every
-handheld, and the page does not know that about a port. A handheld that runs
-no ports, such as the RG35XX SP, says **Not taken here**. A port that nothing
-on the card names a folder for cannot be sent.
+saves in their own folder, so those go with it. So does a login that a port
+keeps there: send such a port only to a handheld of your own. A port that is
+already there stays as it is, with its own saves. The other handheld starts
+it once [PortMaster](#portmaster) is installed there. Not every port runs on
+every handheld, and the page does not know that about a port. A handheld that
+runs no ports, such as the RG35XX SP, says **Not taken here**. A port that
+nothing on the card names a folder for cannot be sent.
 
 **Stopping.** **B** on the page asks: **Keep Going** closes the page and the
 games keep moving while you use the shelf, with a mark beside the clock
