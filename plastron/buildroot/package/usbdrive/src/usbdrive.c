@@ -9,7 +9,7 @@
  * the pictures ZyperOS drew for it before it left, in its language and theme
  * (raw, the panel's own 480x640 turned, as splash --still shows them):
  * connected.raw ("Connected as a USB drive. Eject it on the computer to
- * finish."), finishing.raw and failed.raw. LAUNCH is launch.sh on the card,
+ * finish."), finishing.raw, failed.raw and held.raw. LAUNCH is launch.sh on the card,
  * run again once the card is back. Everything here is the image's, so
  * nothing holds the card while it is the computer's.
  *
@@ -891,6 +891,58 @@ static void back_to_zyperos(const char *launch)
 	_exit(1);
 }
 
+static void power_off(void)
+{
+	if (still > 0) { kill(still, SIGTERM); waitpid(still, NULL, 0); }
+	execl("/sbin/poweroff", "poweroff", (char *)NULL);
+	_exit(1);
+}
+
+/* A drive that would not let its card go: the computer may still write it,
+ * so it is not mounted here, and without it there is no ZyperOS to go back
+ * to. The page says to take the cable out and press POWER; the power-off
+ * closes the drive, and the next start checks and mounts the card. The port
+ * stays held: it is no host while the gadget may still be bound. */
+static void held(void)
+{
+	char p[PATH_MAX + 32];
+	int fd = power_open();
+
+	say("usbdrive: a drive still has its card open: not mounted here, off with POWER\n", NULL);
+	/* A ZyperOS from before this page left none */
+	snprintf(p, sizeof p, "%s/held.raw", frames);
+	show(access(p, R_OK) ? "failed.raw" : "held.raw");
+	while (!power_pressed(fd)) {
+		struct pollfd pf = { fd, POLLIN, 0 };
+
+		poll(&pf, 1, -1);
+	}
+	say("usbdrive: POWER\n", NULL);
+	power_off();
+}
+
+/* The one way back to ZyperOS: the cards mounted again only when no drive
+ * has one open (luns.h's luns_free), whatever ended the export or refused
+ * it. Two that write one exFAT at once wreck it. */
+static void card_home(const char *launch)
+{
+	if (!luns_free(GADGET)) held();
+	port_let_go();
+	if (!mounted()) card_on();
+	second_release();
+	back_to_zyperos(launch);
+}
+
+/* Nothing was shared: said for a moment, then back */
+static void not_shared(const char *launch)
+{
+	if (luns_free(GADGET)) {
+		show("failed.raw");
+		sleep(5);
+	}
+	card_home(launch);
+}
+
 int main(int argc, char **argv)
 {
 	drv_wait w = { 0 };
@@ -915,19 +967,12 @@ int main(int argc, char **argv)
 	 * kernel has no file system on it */
 	if (!card_off() || !drv_may_export(mounted(), holders(0), dev_taken(PART))) {
 		say("usbdrive: the card is still in use: not exported\n", NULL);
-		show("failed.raw");
-		sleep(5);
-		if (!mounted()) card_on();
-		back_to_zyperos(argv[2]);
+		not_shared(argv[2]);
 	}
 	second_hold();
 	if (!export_on()) {
 		export_off();
-		show("failed.raw");
-		sleep(5);
-		card_on();
-		second_release();
-		back_to_zyperos(argv[2]);
+		not_shared(argv[2]);
 	}
 	say(luns > 1 ? "usbdrive: both cards are the computer's\n" : "usbdrive: the card is the computer's\n", NULL);
 	/* ZyperOS's page for two drives names both */
@@ -1030,19 +1075,15 @@ int main(int argc, char **argv)
 	live_stop();
 	export_off();
 	sync();
-	/* Unbound: the port can be a host again (the link off first, then the
-	 * hold, as File Transfer's close does) */
-	port_let_go();
 	if (pfd >= 0) { ioctl(pfd, EVIOCGRAB, 0); close(pfd); }
 	if (pad >= 0) close(pad);
 	if (vol >= 0) close(vol);
+	/* Unbound: the port can be a host again (the link off first, then the
+	 * hold, as File Transfer's close does) */
 	if (end == DRV_POWER) {
-		if (still > 0) { kill(still, SIGTERM); waitpid(still, NULL, 0); }
-		execl("/sbin/poweroff", "poweroff", (char *)NULL);
-		return 1;
+		port_let_go();
+		power_off();
 	}
-	card_on();
-	second_release();
-	back_to_zyperos(argv[2]);
+	card_home(argv[2]);
 	return 0;
 }
