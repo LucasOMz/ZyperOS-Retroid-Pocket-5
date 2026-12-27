@@ -24,7 +24,7 @@ mkdir -p "$D/root/mk/patches" "$D/vendor/cores" || exit 1
 # patch can be changed without touching the repository's
 cp mk/core-stamp.sh "$D/root/mk/" || exit 1
 cp mk/patches/*.patch "$D/root/mk/patches/" || exit 1
-for b in build-dsperate.sh build-fake08.sh build-flycast2021.sh build-freej2me.sh build-mupen64plus-next.sh build-parallel-n64.sh build-ppsspp.sh; do
+for b in build-dsperate.sh build-flycast.sh build-fake08.sh build-yabasanshiro.sh build-freej2me.sh build-mupen64plus-next.sh build-parallel-n64.sh build-ppsspp.sh; do
 	cp "mk/$b" "$D/root/mk/" || exit 1
 done
 S="sh $D/root/mk/core-stamp.sh"
@@ -88,24 +88,24 @@ $S check "$V" > "$D/out" 2>&1 && bad "a core changed after its stamp passes" ||
 $S write fake08 "$V" > /dev/null
 
 # No stamp
-rm "$V/cores/flycast2021_libretro.stamp"
+rm "$V/cores/yabasanshiro_libretro.stamp"
 if $S check "$V" > "$D/out" 2>&1; then
 	bad "a core with no stamp passes"
 else
-	grep -q 'flycast2021_libretro.so has no stamp' "$D/out" && ok "a core with no stamp fails" ||
+	grep -q 'yabasanshiro_libretro.so has no stamp' "$D/out" && ok "a core with no stamp fails" ||
 		bad "the unstamped core's message: $(cat "$D/out")"
 fi
 
 # adopt: only a core whose sha256 the build script pins
-if $S adopt flycast2021 -v "$V" > "$D/out" 2>&1; then
+if $S adopt yabasanshiro -v "$V" > "$D/out" 2>&1; then
 	bad "adopt stamps a core its build script does not make"
 else
 	ok "adopt refuses a core whose sha256 its build script does not pin"
 fi
-sha=$(shasum -a 256 "$V/cores/flycast2021_libretro.so" 2>/dev/null | cut -d' ' -f1)
-[ -n "$sha" ] || sha=$(sha256sum "$V/cores/flycast2021_libretro.so" | cut -d' ' -f1)
-sed -i.bak "s/^SHA=[0-9a-f]\{64\}/SHA=$sha/" "$D/root/mk/build-flycast2021.sh"
-$S adopt flycast2021 -v "$V" > /dev/null 2>&1 && $S check "$V" > /dev/null 2>&1 &&
+sha=$(shasum -a 256 "$V/cores/yabasanshiro_libretro.so" 2>/dev/null | cut -d' ' -f1)
+[ -n "$sha" ] || sha=$(sha256sum "$V/cores/yabasanshiro_libretro.so" | cut -d' ' -f1)
+sed -i.bak "s/^SHA=[0-9a-f]\{64\}/SHA=$sha/" "$D/root/mk/build-yabasanshiro.sh"
+$S adopt yabasanshiro -v "$V" > /dev/null 2>&1 && $S check "$V" > /dev/null 2>&1 &&
 	ok "and stamps one it does, which then passes" || bad "adopt of a pinned core"
 
 # What Diatom counts on (NEEDS): its save.c starts a PlayStation game with the

@@ -19,7 +19,7 @@
 #include "profile.h"
 
 const dev_default dev_coreopts_brick[] = {
-	/* flycast2021, the Dreamcast's: 320x240, as on the Pixel 2, until a
+	/* flycast27, the Dreamcast's: 320x240, as on the Pixel 2, until a
 	 * Brick's frames say 640x480 has room */
 	{ "coreopt..reicast_internal_resolution", "320x240" },
 	/* Mupen64Plus-Next, the Nintendo 64's second core: GLideN64 at the

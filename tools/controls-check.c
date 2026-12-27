@@ -719,11 +719,11 @@ static void in_a_game(void)
 
 		ck(port_menu_for("run:ZyperOS/openbor/OpenBOR.sh") &&
 		   port_menu_for("run:Emulators/Flycast/Flycast.sh") && port_menu_for("port") &&
-		   !port_menu_for("dsperate") && !port_menu_for("flycast2021"),
+		   !port_menu_for("dsperate") && !port_menu_for("flycast27"),
 		   "the in-game menu over every \"run:\" program and every port, and not over a Diatom core");
 		ck(port_menu_pads("OPENBOR") && port_menu_pads("PICO8") && !port_menu_pads("NDS") &&
 		   !port_menu_pads("DC") && !port_menu_pads("PORTS"),
-		   "OpenBOR's and your PICO-8's buttons on their Controls pages; Flycast 2.7's are its own");
+		   "OpenBOR's and your PICO-8's buttons on their Controls pages; the standalone Flycast's are its own");
 		ck(says(all, n, "A", "Attack") && says(all, n, "B", "Jump") &&
 		   says(all, n, "X", "Attack 2") && says(all, n, "Y", "Special") &&
 		   says(all, n, "L1/R1", "Attack 3/4") && says(all, n, "START", "Pause") &&
@@ -747,7 +747,7 @@ static void in_a_game(void)
 
 		ck(ctl_game_pages(&g) == 1 && says(all, n, "MENU", "Menu") &&
 		   says(all, n, "POWER", "Quit and turn off") && !says(all, n, "A", NULL),
-		   "over Flycast 2.7: In a game alone, MENU the menu, POWER quits");
+		   "over the standalone Flycast: In a game alone, MENU the menu, POWER quits");
 	}
 	/* A game that took the Controller Pak says so, as its Pak row does */
 	{

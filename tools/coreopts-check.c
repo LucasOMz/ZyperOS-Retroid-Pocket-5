@@ -206,6 +206,14 @@ static void refused(void)
 	ck(!coreopt_add(set, &k, MAX, "turbo.GB", "1") && k == 0, "a key that is no core option");
 	ck(coreopt_add(set, &k, MAX, "coreopt.GB.a", "1") && !coreopt_add(set, &k, MAX, "coreopt.GB.a", "2") && k == 1,
 	   "and the same option twice is the first");
+	/* The words of the Dreamcast's core until 1.1.3, in Flycast 2.7's */
+	k = 0;
+	coreopt_add(set, &k, MAX, "coreopt.DC.reicast_cable_type", "VGA (RGB)");
+	coreopt_add(set, &k, MAX, "coreopt.DC.reicast_sh4clock", "d10");
+	coreopt_add(set, &k, MAX, "coreopt.DC.reicast_internal_resolution", "640x480");
+	ck(!strcmp(set[0].kv, "reicast_cable_type=VGA") && !strcmp(set[1].kv, "reicast_sh4clock=200") &&
+	   !strcmp(set[2].kv, "reicast_internal_resolution=640x480"),
+	   "a player's Dreamcast choice in the old core's words, in the new one's; one both know as it is");
 	/* A full set keeps what it has, the player's rows */
 	k = 0;
 	for (i = 0; i < 8; i++) {
@@ -382,40 +390,40 @@ static void no_game(void)
 	lib = db_open(path, DB_LIBRARY);
 	if (!lib) { ck(0, "the library opens"); return; }
 
-	/* A shelf of one core with options (the Dreamcast's flycast2021; its
-	 * standalone Flycast 2.7 is a program of its own, "run:", and none) */
-	ck(coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS) == 0,
+	/* A shelf of one core with options (the Dreamcast's flycast27; its
+	 * standalone Flycast is a program of its own, "run:", and none) */
+	ck(coreopts_core_picks(lib, "DC", "flycast27", NULL, 0, picks, COREOPTS_PICKS) == 0,
 	   "a new card: no pick, the row quiet");
 	db_set_str(lib, "coreopt.DC.reicast_internal_resolution", "1280x960");
 	db_set_str(lib, "coreopt.DC.reicast_threaded_rendering", "disabled");
 	db_set_str(lib, "coreopt..reicast_hle_bios", "enabled");
 	db_set_str(lib, "coreopt.DCX.reicast_internal_resolution", "320x240");
-	n = coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS);
+	n = coreopts_core_picks(lib, "DC", "flycast27", NULL, 0, picks, COREOPTS_PICKS);
 	ck(n == 2 && picked(picks, n, "reicast_internal_resolution") && picked(picks, n, "reicast_threaded_rendering"),
 	   "one core: every row of the system's is its pick, never every system's nor another tag's");
-	ck(coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, 1) == 1, "never more than asked for");
-	ck(coreopts_core_picks(lib, "", "flycast2021", NULL, 0, picks, COREOPTS_PICKS) == 0 &&
-	   coreopts_core_picks(NULL, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS) == 0 &&
+	ck(coreopts_core_picks(lib, "DC", "flycast27", NULL, 0, picks, 1) == 1, "never more than asked for");
+	ck(coreopts_core_picks(lib, "", "flycast27", NULL, 0, picks, COREOPTS_PICKS) == 0 &&
+	   coreopts_core_picks(NULL, "DC", "flycast27", NULL, 0, picks, COREOPTS_PICKS) == 0 &&
 	   coreopts_core_picks(lib, "DC", "", NULL, 0, picks, COREOPTS_PICKS) == 0,
 	   "no tag, no library or no core: none");
 
 	/* The question after a start that failed: once for these picks */
-	n = coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS);
-	ck(coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "picks, never kept: it asks");
-	ck(!coreopts_start_asks(lib, "DC", "flycast2021", picks, 0), "no picks: it never asks");
-	coreopts_start_kept(lib, "DC", "flycast2021", picks, n);
-	ck(!coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "Cancel: not again for the same picks");
+	n = coreopts_core_picks(lib, "DC", "flycast27", NULL, 0, picks, COREOPTS_PICKS);
+	ck(coreopts_start_asks(lib, "DC", "flycast27", picks, n), "picks, never kept: it asks");
+	ck(!coreopts_start_asks(lib, "DC", "flycast27", picks, 0), "no picks: it never asks");
+	coreopts_start_kept(lib, "DC", "flycast27", picks, n);
+	ck(!coreopts_start_asks(lib, "DC", "flycast27", picks, n), "Cancel: not again for the same picks");
 	db_set_str(lib, "coreopt.DC.reicast_internal_resolution", "640x480");
-	ck(coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "a value changed: it asks again");
-	coreopts_start_kept(lib, "DC", "flycast2021", picks, n);
+	ck(coreopts_start_asks(lib, "DC", "flycast27", picks, n), "a value changed: it asks again");
+	coreopts_start_kept(lib, "DC", "flycast27", picks, n);
 	db_set_str(lib, "coreopt.DC.reicast_widescreen_hack", "enabled");
-	n = coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS);
-	ck(n == 3 && coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "a pick more: it asks again");
-	ck(coreopts_start_asks(lib, "DC", "flycast2021", picks, n) &&
+	n = coreopts_core_picks(lib, "DC", "flycast27", NULL, 0, picks, COREOPTS_PICKS);
+	ck(n == 3 && coreopts_start_asks(lib, "DC", "flycast27", picks, n), "a pick more: it asks again");
+	ck(coreopts_start_asks(lib, "DC", "flycast27", picks, n) &&
 	   !coreopts_start_asks(lib, "GB", "mgba", picks, 0), "the kept picks are the core's and the system's own");
 	for (i = 0; i < n; i++) keys[i] = picks[i];
 	ck(coreopts_reset(lib, "DC", keys, n) == 3, "Reset forgets the three");
-	ck(coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS) == 0,
+	ck(coreopts_core_picks(lib, "DC", "flycast27", NULL, 0, picks, COREOPTS_PICKS) == 0,
 	   "and the row is quiet, so nothing is asked");
 	db_get_str(lib, "coreopt..reicast_hle_bios", v, sizeof v, "");
 	ck(!strcmp(v, "enabled"), "every system's row stays");

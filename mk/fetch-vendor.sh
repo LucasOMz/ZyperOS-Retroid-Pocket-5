@@ -187,8 +187,8 @@ fetch_core neocd             684caf31de3f1efe3c7fa583d0d5db61ce00097c6e8311fa34d
 # DSperate, the Nintendo DS shelf's libretro core, is not on the buildbot at
 # all: mk/build-dsperate.sh builds it, pinned by sha256 like these.
 
-# flycast2021, the Dreamcast's, is not on the buildbot for aarch64 either, and
-# needs one patch to link: mk/build-flycast2021.sh builds and pins it.
+# flycast27, the Dreamcast's, is built, not fetched: mk/build-flycast.sh builds
+# Flycast 2.7 and pins it.
 
 # snes9x, the SNES shelf's second core (libretro's current Snes9x, beside
 # snes9x2010 above, which stays the default), IS NOT FETCHED either:
@@ -224,7 +224,7 @@ fetch_core neocd             684caf31de3f1efe3c7fa583d0d5db61ce00097c6e8311fa34d
 #   opera           3DO                   Opera 1.0.0 370d9a2
 #   mame2003_plus   MAME                  MAME 2003-Plus 91f2f15
 #
-# NAOMI and Atomiswave run on flycast2021, above. Virtual Boy (mednafen_vb),
+# NAOMI and Atomiswave run on flycast27, above. Virtual Boy (mednafen_vb),
 # Vectrex (vecx) and Nintendo 64 (mupen64plus_next) are built, not fetched:
 # the buildbot's builds of those link desktop OpenGL, which the devices do not
 # have (mk/build-small-cores.sh, mk/build-mupen64plus-next.sh).

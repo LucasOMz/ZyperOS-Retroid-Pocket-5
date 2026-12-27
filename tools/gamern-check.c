@@ -2375,12 +2375,12 @@ int main(int argc, char **argv)
 		CHECK(!gr_name_ok("bad \xc3", o, sizeof o));
 		CHECK(gr_renames("mgba", "Tetris (World).gb", 0) && !gr_renames("fbneo", "mslug.zip", 0) &&
 		      !gr_renames("mame2003_plus", "galaga.zip", 0) && !gr_renames("port", "Celeste.sh", 0) &&
-		      !gr_renames("flycast2021", "ikaruga.zip", 0) && gr_renames("flycast2021", "Crazy Taxi.chd", 0) &&
+		      !gr_renames("flycast27", "ikaruga.zip", 0) && gr_renames("flycast27", "Crazy Taxi.chd", 0) &&
 		      !gr_renames("mgba", "neogeo.zip", 0));
 		/* Past the folders of games it is kept in */
 		CHECK(gr_renames("mgba", "Rom Hacks/Pokemon Brown.gb", 9) &&
-		      !gr_renames("flycast2021", "NAOMI/ikaruga.zip", 5) &&
-		      gr_renames("flycast2021", "Crazy Taxi/ct.zip", 0) &&
+		      !gr_renames("flycast27", "NAOMI/ikaruga.zip", 5) &&
+		      gr_renames("flycast27", "Crazy Taxi/ct.zip", 0) &&
 		      !gr_renames("mgba", "BIOS/neogeo.zip", 4) &&
 		      !gr_renames("mgba", "../x.gb", 2) && !gr_renames("mgba", "a//x.gb", 2) &&
 		      !gr_renames("mgba", "x.gb", 4) && !gr_renames("mgba", "Rom Hacks", 9));
@@ -2605,10 +2605,10 @@ int main(int argc, char **argv)
 
 		/* The rule: which games rename their file, which only the name */
 		CHECK(gr_shown_only("fbneo", "mslug.zip", 0) && gr_shown_only("mame2003_plus", "galaga.zip", 0) &&
-		      gr_shown_only("port", "Celeste.sh", 0) && gr_shown_only("flycast2021", "ikaruga.zip", 0) &&
-		      gr_shown_only("flycast2021", "NAOMI/ikaruga.zip", 5) && gr_shown_only("mgba", "neogeo.zip", 0));
-		CHECK(!gr_shown_only("mgba", "Tetris (World).gb", 0) && !gr_shown_only("flycast2021", "Crazy Taxi.chd", 0) &&
-		      !gr_shown_only("flycast2021", "Crazy Taxi/ct.zip", 0) && !gr_shown_only("pcsx_rearmed", "Crash (USA).cue", 0));
+		      gr_shown_only("port", "Celeste.sh", 0) && gr_shown_only("flycast27", "ikaruga.zip", 0) &&
+		      gr_shown_only("flycast27", "NAOMI/ikaruga.zip", 5) && gr_shown_only("mgba", "neogeo.zip", 0));
+		CHECK(!gr_shown_only("mgba", "Tetris (World).gb", 0) && !gr_shown_only("flycast27", "Crazy Taxi.chd", 0) &&
+		      !gr_shown_only("flycast27", "Crazy Taxi/ct.zip", 0) && !gr_shown_only("pcsx_rearmed", "Crash (USA).cue", 0));
 		for (k = 0; k < 2; k++) {        /* every game is one or the other */
 			const char *f = k ? "galaga.zip" : "Tetris (World).gb", *c = k ? "mame" : "mgba";
 

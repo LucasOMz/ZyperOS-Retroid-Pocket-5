@@ -3492,7 +3492,7 @@ static void n64_pak(void)
 	ck(!strcmp(key, "pak.N64.Mario Kart 64 (USA).z64"), "kept per game, as pak.<TAG>.<file>");
 	ck(!strcmp(gm_pak_option("parallel_n64"), "parallel-n64-pak1"), "ParallelN64's player 1 pak option");
 	ck(!strcmp(gm_pak_option("mupen64plus_next"), "mupen64plus-pak1"), "Mupen64Plus-Next's");
-	ck(!gm_pak_option("flycast2021") && !gm_pak_option(NULL), "no pak on any other core");
+	ck(!gm_pak_option("flycast27") && !gm_pak_option(NULL), "no pak on any other core");
 }
 
 /* ---- the Controls tab (src/ctltab.h) ------------------------------------------

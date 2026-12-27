@@ -46,7 +46,7 @@ PATCHES=$ROOT/mk/patches
 # Beehive is built with the stock YabaSanshiro's patches.
 CORES='dsperate dsperate-lr- build-dsperate.sh
 fake08 fake08- build-fake08.sh
-flycast2021 flycast2021- build-flycast2021.sh
+flycast27 flycast27- build-flycast.sh
 freej2me_plus freej2me-plus- build-freej2me.sh
 gambatte gambatte- build-small-cores.sh
 genesis_plus_gx genesis_plus_gx- build-small-cores.sh

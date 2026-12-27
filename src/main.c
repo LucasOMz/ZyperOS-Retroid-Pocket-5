@@ -823,8 +823,8 @@ const char *strength_row_label(const app *a, int sys)
 /* ---------- per-system core ----------------------------------------------- */
 
 /* A shelf whose core field lists more than one core, the first the default -
- * the Dreamcast: flycast2021, a libretro core run in Diatom with ZyperOS's own
- * in-game menu, and the standalone Flycast 2.7, a program run through a
+ * the Dreamcast: flycast27, a libretro core run in Diatom with ZyperOS's own
+ * in-game menu, and the standalone Flycast, a program run through a
  * script. The shelf's Core row chooses (core_step, from the system menu), and
  * the choice is kept per system under core.<TAG>, beside display.<TAG>.
  * Everything that runs a game reads s->core, so choosing is writing that
@@ -832,10 +832,10 @@ const char *strength_row_label(const app *a, int sys)
  * a fact rather than a choice: it names the core.
  *
  * A core that is not on the card is passed over when there is no choice on
- * record: a card without flycast2021 plays its Dreamcast games on Flycast
- * 2.7, if that is there, without anyone visiting a menu, and the row offers
+ * record: a card without flycast27 plays its Dreamcast games on the
+ * standalone Flycast, if that is there, without anyone visiting a menu, and the row offers
  * both. A choice on record is kept even if its core has gone, so taking
- * Flycast 2.7 off for a while does not lose it. A choice on record of a core
+ * the standalone Flycast off for a while does not lose it. A choice on record of a core
  * the shelf no longer lists is passed over the same way: the Nintendo DS's
  * core.NDS, which named DraStic's script on a card that chose it before
  * 2026-11-08, is never read, since the DS has one core now. */
@@ -1269,11 +1269,17 @@ bool ds_resume_fresh(const system_cfg *s, const char *romfile, const char *st,
  * auto state `st` was written by another core of the shelf than the one the
  * game starts on now, so it starts fresh instead of having Diatom refuse the
  * state without a word. The N64's: a game left on Mupen64Plus-Next, before
- * ParallelN64 was the default, or on whichever the Core row chose then. */
+ * ParallelN64 was the default, or on whichever the Core row chose then. And
+ * the Dreamcast's: a game left on the Flycast of 2021, before 1.1.3. */
 bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 {
 	char who[96];
 
+	if (cst_replaced_core(st, s->core)) {
+		fprintf(stderr, "corestate: %s: its auto state was left by the core before %s: "
+		        "starting it fresh\n", romfile, s->core);
+		return true;
+	}
 	if (cfg_core_count(s) < 2 || !cst_writer(st, who, sizeof who)) return false;
 	if (!cst_other_core(who, s->core, s->cores)) return false;
 	fprintf(stderr, "corestate: %s: its auto state was left by %s, the game runs on %s now: "

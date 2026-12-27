@@ -343,7 +343,7 @@ Every system has a folder under `Roms/`, and a system with nothing in its folder
 | Game Boy Color | `Roms/Game Boy Color` | `.gbc` `.cgb` `.zip` | mGBA, or Gambatte |
 | WonderSwan | `Roms/WonderSwan` | `.ws` `.wsc` `.zip` | Beetle WonderSwan |
 | Neo Geo Pocket Color | `Roms/Neo Geo Pocket Color` | `.ngp` `.ngc` `.ngpc` `.npc` `.zip` | Beetle NeoPop |
-| Dreamcast | `Roms/Dreamcast` | `.chd` `.cdi` `.gdi` `.cue` `.m3u` | flycast2021, or Flycast if you add it |
+| Dreamcast | `Roms/Dreamcast` | `.chd` `.cdi` `.gdi` `.cue` `.m3u` | flycast27, or Flycast if you add it |
 | WonderSwan Color | `Roms/WonderSwan Color` | `.ws` `.wsc` `.zip` | Beetle WonderSwan |
 | J2ME | `Roms/J2ME` | `.jar` `.kjx` | FreeJ2ME-Plus |
 | Game Boy Advance | `Roms/Game Boy Advance` | `.gba` `.agb` `.zip` | mGBA, or gpSP |
@@ -356,8 +356,8 @@ Every system has a folder under `Roms/`, and a system with nothing in its folder
 | TIC-80 | `Roms/TIC-80` | `.tic` `.png` | TIC-80 |
 | Arcade | `Roms/Arcade` | `.zip` `.7z` | FinalBurn Neo |
 | MAME | `Roms/MAME` | `.zip` | MAME 2003-Plus |
-| NAOMI | `Roms/NAOMI` | `.zip` `.7z` | flycast2021 |
-| Atomiswave | `Roms/Atomiswave` | `.zip` `.7z` | flycast2021 |
+| NAOMI | `Roms/NAOMI` | `.zip` `.7z` | flycast27 |
+| Atomiswave | `Roms/Atomiswave` | `.zip` `.7z` | flycast27 |
 | Ports | `Roms/Ports` | `.sh`, with the port's folder beside it | PortMaster |
 
 EmulationStation's folder names work too, as they are: `nds`, `gba`, `psx`, `megadrive`, `pcengine` and the rest ([coming from EmulationStation](#coming-from-emulationstation)).
@@ -457,9 +457,9 @@ TIC-80 carts are `.tic` files, or `.png` cart images, and run on TIC-80's own co
 
 ### Dreamcast
 
-Dreamcast games run on flycast2021, the 2021 libretro [Flycast](https://github.com/flyinghead/flycast), drawn on the GPU inside the emulator, with saves, states and resume like any other system. Standalone Flycast is the second choice if you add it.
+Dreamcast games run on flycast27, the libretro core of [Flycast](https://github.com/flyinghead/flycast) 2.7, drawn on the GPU inside the emulator, with saves, states and resume like any other system. Standalone Flycast is the second choice if you add it.
 
-A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an `.m3u` that lists its discs, in a folder of its own or beside them, as a PlayStation game does (the shelf then shows the `.m3u` alone), and **MENU > Disc** changes the disc ([Changing discs](#changing-discs)). Standalone Flycast does not open an `.m3u`, so such a game always starts on flycast2021, even with the shelf's **Core** set to Flycast, and its own **Core** row says flycast2021.
+A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an `.m3u` that lists its discs, in a folder of its own or beside them, as a PlayStation game does (the shelf then shows the `.m3u` alone), and **MENU > Disc** changes the disc ([Changing discs](#changing-discs)). Standalone Flycast does not open an `.m3u`, so such a game always starts on flycast27, even with the shelf's **Core** set to Flycast, and its own **Core** row says flycast27.
 
 
 ### Beehive packs
@@ -2964,8 +2964,12 @@ a wrong size is never sent, and a good one replaces it; when two handhelds
 have different good files of one name (a DS's **firmware.bin**, with its
 owner's name and language), the one already shared stays and the other is
 kept with the older copies. A BIOS file you delete on one handheld stays on
-the others. If a DS game's resume still cannot load, the game starts from
-its own save and says so: **Made on ... with other BIOS files**.
+the others. The Dreamcast's memory card and settings, which are in this folder
+too, are not sent: each handheld keeps its own. So a save you make inside a
+Dreamcast game stays on that handheld, while its save states, and the place you
+left the game at, go to the others as with every system. If a DS game's resume
+still cannot load, the game starts from its own save and says so: **Made on ...
+with other BIOS files**.
 
 A memory card that all of a system's games share is in this folder too: Neo
 Geo CD's is one file, `Bios/neocd/neocd.srm`. It goes to your other handhelds,

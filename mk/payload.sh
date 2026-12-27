@@ -309,7 +309,7 @@ fi
 missing=
 # "port" and "run:<script>" are not cores: those shelves hand their games to
 # launch.sh, which runs a script instead of Diatom. A shelf can list several
-# cores, comma separated (the Dreamcast: flycast2021 and Flycast 2.7's
+# cores, comma separated (the Dreamcast: flycast27 and the standalone Flycast's
 # script), and each libretro one of them must be here.
 for core in $(awk -F'|' '$1=="sys"{n=split($4, c, ","); for (i = 1; i <= n; i++) {
                   gsub(/^[ \t]+|[ \t]+$/,"",c[i]); if (c[i] != "port" && c[i] !~ /^run:/) print c[i] } }' \
@@ -320,7 +320,7 @@ if [ -n "$missing" ]; then
 	echo "payload: systems.cfg needs cores that vendor/ does not have:$missing" >&2
 	echo "payload: run mk/fetch-vendor.sh, then the builds vendor/ does not yet have:" >&2
 	echo "payload: mk/build-mgba-bridge.sh, mk/build-dsperate.sh, mk/build-fake08.sh," >&2
-	echo "payload: mk/build-flycast2021.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
+	echo "payload: mk/build-flycast.sh, mk/build-scummvm.sh, mk/build-freej2me.sh," >&2
 	echo "payload: mk/build-small-cores.sh, mk/build-ppsspp.sh, mk/build-tic80.sh," >&2
 	echo "payload: mk/build-pcsx-rearmed.sh, mk/build-mupen64plus-next.sh, mk/build-parallel-n64.sh," >&2
 	echo "payload: mk/build-yabasanshiro.sh, mk/build-yabasanshiro-beehive.sh" >&2
