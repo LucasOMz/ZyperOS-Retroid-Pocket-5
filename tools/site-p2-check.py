@@ -376,7 +376,7 @@ def addresses(tab, base):
     files = sorted({u[len(base):] for u in asked if not u.split('?')[0].endswith('.html')})
     check(len(files) >= 10, f'the demo asks for its files ({len(files)})')
     headers, rule = {}, None
-    for line in (ROOT / 'site/_headers').read_text().splitlines():
+    for line in (site_dir / '_headers').read_text().splitlines():
         if line.startswith('/'):
             rule = line.strip()
         elif rule and 'Cache-Control' in line:
