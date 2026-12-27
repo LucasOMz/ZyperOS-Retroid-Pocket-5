@@ -211,11 +211,26 @@ def closes(w, base, ck):
     ck(w.step('menu', 'Zap', 'Rename'), f'MENU gives the name up ({brief(w)})')
 
 
+def foot(w, base):
+    """The keys' line at the foot of the screen as it is now, its bottom 48 rows"""
+    path = base / 'foot.png'
+    dw.ask(w.sock, f'shot {path}')
+    with Image.open(path) as im:
+        im = im.convert('RGB')
+        return im.crop((0, im.height - 48, im.width, im.height)).tobytes()
+
+
 def mp4_closes(w, base, ck):
     """MP4's Search, a row of its Library: what it finds, and B with nothing
     left to delete back on the Library, the words not in it the next time"""
     ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 on its Library ({brief(w)})")
     ck(w.to('down', 'Search', 'MP4 / Library'), f'Down to Search ({brief(w)})')
+    was = foot(w, base)
+
+    def gone():
+        """The Library is named while the keyboard still goes down over it, and a press then is let go by"""
+        return dw.until(lambda: max(abs(a - b) for a, b in zip(foot(w, base), was)) <= 48)
+
     ck(w.step('a', 'Search', '', lambda: key(w) == 10), f'A opens the keyboard ({brief(w)})')
     types_z(w, 'Search', ck)
     ck(w.step('start', 'Music / Search') and 'Zulu' in w.state().get('focus', ''),
@@ -226,8 +241,10 @@ def mp4_closes(w, base, ck):
     ck(shut, f'B with nothing left closes the search, on the Library ({brief(w)})')
     if not shut:
         return
+    ck(gone(), 'the keyboard is gone')
     ck(w.step('a', 'Search', ''), f'A opens it again, empty ({brief(w)})')
     ck(w.step('b', 'MP4 / Library', 'Search'), f'and B closes it at once ({brief(w)})')
+    ck(gone(), 'the keyboard is gone')
     ck(w.step('b', 'systems'), f'B on the Library: the home ({brief(w)})')
 
 
