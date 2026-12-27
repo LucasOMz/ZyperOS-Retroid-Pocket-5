@@ -19,6 +19,9 @@ pub enum Action {
     Update,
     /// A fresh install: the image says which table it has
     Fresh,
+    /// Fix a dark screen, for an R36S's card: an update that also writes
+    /// both start lines (r36s.rs, own_lines), whatever the card's own file has
+    Dark,
 }
 
 impl Action {
@@ -34,7 +37,12 @@ impl Action {
         match self {
             Action::Update => "update",
             Action::Fresh => "fresh",
+            Action::Dark => "update",
         }
+    }
+    /// Whether it writes the system part over a card's own, keeping the rest
+    pub fn updates(self) -> bool {
+        self == Action::Update
     }
 }
 
@@ -168,7 +176,7 @@ pub fn write_here(
     // An update's start, from the image, before the card is opened
     let skip = match action {
         Action::Update => Some(update_skip(source)?),
-        Action::Fresh => None,
+        Action::Fresh | Action::Dark => None,
     };
     let (over, mut card) = if keep {
         let device = crate::image::device_of(source)
@@ -197,7 +205,7 @@ pub fn write_here(
         // kept
         let image = match action {
             Action::Update => crate::image::device_of(source).map_err(|e| format!("Reading the image: {e}"))?,
-            Action::Fresh => None,
+            Action::Fresh | Action::Dark => None,
         };
         let (over, mut card) = if keeps_own_lines(action, image) {
             let mut card = crate::device::open(card_id)?;
@@ -486,9 +494,52 @@ fn keeps_own_lines(action: Action, image: Option<crate::cards::Device>) -> bool 
     action == Action::Update && image.is_some_and(|d| !d.spec().boards.is_empty())
 }
 
+/// The card's own r36s-boot.txt (`card`) an update keeps its start lines
+/// from (r36s.rs, own_lines)
+fn own_text(action: Action, card: Option<String>) -> Option<String> {
+    let _ = action;
+    card
+}
+
+/// Whether Fix a dark screen can write the image (`image`): an R36S's card
+fn dark_fits(action: Action, image: Option<crate::cards::Device>) -> Result<(), String> {
+    let _ = (action, image);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fix a dark screen: an update of an R36S's card that writes both start
+    /// lines whatever the card's own r36s-boot.txt has, none, others or one
+    /// of them, and is otherwise an update. Refused, nothing written, for an
+    /// image of a handheld without boards
+    #[test]
+    fn fix_a_dark_screen_is_an_update_that_writes_both_start_lines() {
+        use crate::cards::dev;
+        assert_eq!(Action::parse("dark"), Some(Action::Dark));
+        assert_eq!(Action::Dark.word(), "dark");
+        assert!(Action::Dark.updates() && Action::Update.updates() && !Action::Fresh.updates());
+        assert!(keeps_own_lines(Action::Dark, Some(dev("r36s"))));
+        assert!(keeps_own_lines(Action::Dark, Some(dev("rgb20s").image())));
+        let both = [("zy_start", "plain"), ("zy_quick", "0")];
+        for card in [None, Some(""), Some("zy_start=fast\r\nzy_quick=1\r\n"), Some("#zy_start=plain\n"), Some("zy_quick=0"), Some("zy_start=plain\n")] {
+            let text = own_text(Action::Dark, card.map(String::from)).unwrap();
+            assert_eq!(crate::r36s::own_lines(&text), both, "{card:?}");
+        }
+        // An update takes the card's own as it is
+        assert_eq!(own_text(Action::Update, Some("zy_start=fast\n".into())).as_deref(), Some("zy_start=fast\n"));
+        assert_eq!(own_text(Action::Update, None), None);
+        assert!(dark_fits(Action::Dark, Some(dev("r36s"))).is_ok());
+        assert!(dark_fits(Action::Dark, Some(dev("rgb20s").image())).is_ok());
+        for id in ["pixel2", "brick", "smartpros", "rg35xxsp", "g350"] {
+            let e = dark_fits(Action::Dark, Some(dev(id).image())).unwrap_err();
+            assert!(e.contains("R36S") && e.contains("Nothing was written"), "{id}: {e}");
+        }
+        assert!(dark_fits(Action::Dark, None).is_err(), "an image whose handheld this installer doesn't know");
+        assert!(dark_fits(Action::Update, Some(dev("brick"))).is_ok(), "an update of another handheld");
+    }
 
     /// An update keeps the card's own start lines for an image of a handheld
     /// with boards, whatever the page picked: a board, Not sure, Not sure with
