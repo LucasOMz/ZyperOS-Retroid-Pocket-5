@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "apps_screen.h"
 #include "portload.h"
 
 #include "blur.h"
@@ -566,6 +567,13 @@ SDL_Texture *loading_cover(app *a, int i, int *tw, int *th, float *cb, bool *own
 	/* The shelf's card when it has one for this theme, and otherwise one
 	 * read or made now, as the shelf would with no worker: the shelf may not
 	 * have drawn it yet, or holds the card of the theme that was. */
+	/* An app's icon (src/apps_screen.h), made now where the shelf has not
+	 * drawn it yet */
+	if ((!cover || tex_stale(cover)) && is_apps(&a->sys.systems[o]) &&
+	    (cover = apps_cover_now(a, o, sv_game(v, i), tw, th))) {
+		*cb = 1.0f;
+		*own = true;
+	}
 	if (!cover || tex_stale(cover)) {
 		char art[LIB_PATH * 3], prev[LIB_PATH * 3];
 
@@ -938,6 +946,15 @@ bool port_out_write(const char *path, SDL_Point still)
 	        (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency(),
 	        made ? "drawn and kept" : "the kept ones", x1 - x0, h, x0, y);
 	return true;
+}
+
+/* No still: a program that is handed over with no loading screen of its own
+ * (an app, until its shelf draws one) starts under none of an earlier one's */
+void port_loading_none(void)
+{
+	unlink(PORT_LOADING);
+	unlink(PORT_LOADING_LATER);
+	unlink(PORT_LOADING_OUT);
 }
 
 /* The still for the game under the cursor, written for splash, and the same

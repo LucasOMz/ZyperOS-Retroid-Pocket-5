@@ -1,11 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "biosfile.h"
 #include "hometoast.h"
+#include "apps_screen.h"
+#include "store_screen.h"
 #include "jumppop.h"
 #include "lastboot.h"
+#include "putdown_page.h"
 #include "shareview_screen.h"
 #include "ds/hover.h"
 #include "shots.h"
 #include "mesh_screen.h"
+#include "share_screen.h"
 #include "sync_screen.h"
 #include "immich_screen.h"
 #include "usb_mode_screen.h"
@@ -66,6 +71,7 @@
 #include "testbuild_screen.h"
 #include "link_screen.h"
 #include "pminstall.h"
+#include "port_saves.h"
 #include "portload.h"
 #include "loadstate.h"
 #include "powerscreens.h"
@@ -138,7 +144,7 @@ int shot_menu_steps;
 /* --menu-tab-from M: the tab MENU's move comes from, or -1 */
 int shot_tab_from = -1, shot_tab_ms;
 /* --look ACCENT,LIGHT,DARK,CORNERS,ZYPER: the look for the shot; and
- * --look-page theme|night|night-list|screen|screen-looks [row]: Theme's
+ * --look-page theme|night|night-list|screen|screen-looks|putdown-TAB [row]: Theme's
  * page, Night Mode's, a Night Mode row's list (--pick-at for its cursor),
  * Screen Colors' or its Look's list (DESIGN.md 11.42), the cursor on `row` */
 const char *shot_look, *shot_look_page;
@@ -148,6 +154,7 @@ int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
 const char *shot_mesh;     /* --mesh KIND: a page of Private Network's (src/mesh_screen.h) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
+const char *shot_share;    /* --share KIND: a screen of Share Games' (src/share_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
 int shot_kb, shot_kb_layer;
@@ -173,7 +180,7 @@ bool shot_notice_heat;
 /* --popup saved|loaded|save_failed|srm_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
- * player2_waiting|player2_cable:
+ * player2_waiting|player2_cable|alone:
  * the pop-up of the SELECT hotkeys, as on_quick and on_speed put it over a
  * game (notice_render, no badge, no Zyper), and Player 2's pop-ups and
  * notices; N is the step for speed, in halves (3 is 1.5x) */
@@ -209,6 +216,7 @@ static void popup_art(const char *popup, int *art, int *tone)
 		{ "display", TOASTART_TV, TOAST_PLAIN },
 		{ "stick", TOASTART_STICK, TOAST_PLAIN },
 		{ "speed", TOASTART_SPEED, TOAST_PLAIN },
+		{ "alone", TOASTART_POWER, TOAST_WARNING },
 	};
 	size_t i;
 
@@ -306,8 +314,12 @@ static SDL_Texture *shot_row_badge(int row)
 int shot_syn;       /* --synopsis: the card a scraped game opens */
 int shot_info;
 int shot_delete_ask, shot_delete_now;
+const char *shot_apps_said;
+const char *shot_store, *shot_app_page, *shot_app_page_what;
+int shot_store_at;
 int shot_collect_page = -1, shot_collect_delete, shot_collect_said = -1;
 int shot_zip_said;
+int shot_bios_said;
 /* --gm-said K: one of Delete Game's and Rename's messages (GM_SAID) */
 int shot_gm_said = -1;
 
@@ -410,6 +422,7 @@ int shot_language = -2;
 int shot_music_page = -2, shot_music_steps;
 /* --wifi-page: the Wi-Fi page, on, two networks of its own */
 bool shot_wifi_page;
+int shot_wifi_band;       /* --wifi-page's: 1 on a radio with both bands, 2 not heard on one, 3 every kind of row */
 /* --update: MENU > System Update's page as the status file in
  * ZYPEROS_USERDATA/update says (the update lab's states) */
 int shot_update = -1;
@@ -1326,6 +1339,8 @@ static void handheld_box_report(void)
 const char *shot_controls_fit;
 const char *shot_ask;
 const char *shot_ask_item;
+const char *shot_ask_window;
+const char *shot_ask_rows_spec;
 bool shot_confirm_fit;
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -1357,6 +1372,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		break;
 	case CQ_STORE_UNUSED_ART: case CQ_STORE_DS_COPIES: case CQ_SNAPS_DELETE_ALL: cq_text(q, out, n, gb); break;
 	case CQ_STORE_OLD_STATES: case CQ_STORE_BOTH: cq_text(q, out, n, 14, mb); break;
+	case CQ_STORE_FREE: case CQ_STORE_FREE_SYNC: cq_text(q, out, n, 14); break;
 	case CQ_STORE_SYS_SNAPS: cq_text(q, out, n, item ? item : "PlayStation", gb); break;
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
@@ -1368,8 +1384,23 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_IMMICH_NEW_CARD: cq_text(q, out, n, private_name(item ? item : pose_name("Samantha"))); break;
 	case CQ_IMMICH_NET: cq_text(q, out, n, private_name(item ? item : pose_name("100.101.102.103"))); break;
 	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
-	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
+	case CQ_PORT_DELETE: case CQ_PORT_DELETE_STATES: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
+	/* Its question is the reason: the longest of them, or `item`'s ("video") */
+	case CQ_PORT_QUIT_UNSAVED: case CQ_PORT_OFF_UNSAVED: {
+		char no[40];
+
+		snprintf(no, sizeof no, "no %.32s", item ? item : "full");
+		port_saves_why_ends(ps_code_of(no), out, n);
+		break;
+	}
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
+	case CQ_APP_REMOVE: cq_text(q, out, n, item ? item : "Dice Tray"); break;
+	case CQ_APP_REMOVE_FOLDER: cq_text(q, out, n, item ? item : "Page Turner", "Books"); break;
+	/* the store's (DESIGN.md 11.105): the app, its new version and the one on the card */
+	case CQ_APP_INSTALL: cq_text(q, out, n, item ? item : "Block Drop"); break;
+	case CQ_APP_UPDATE: cq_text(q, out, n, item ? item : "Lap Timer", "1.2.0", "1.1.0"); break;
+	case CQ_APP_STOPPED: cq_text(q, out, n, item ? item : "Moss Quest", "0.9.4"); break;
+	case CQ_APP_STOPPED_NONE: cq_text(q, out, n, item ? item : "Moss Quest"); break;
 	/* a test build's first start: its version */
 	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
@@ -1394,6 +1425,55 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	}
 }
 
+/* The rows under the words of a question about an app (DESIGN.md 11.105), for
+ * a shot and for the fit, at their most: Install App with the four rows a
+ * question can have, the whole card among them with a reason of the 60
+ * characters a maker has, and the sentence that says what it means under
+ * them (`*note`); Update App with what a version adds, a card folder and
+ * one thing more. 0 for any other question. */
+static int shot_ask_rows(cq_id q, ds_ask_row rows[DS_CONFIRM_ROWS], char folder[96], const char **note)
+{
+	static const char LONG[] = "So the falling blocks shake the handheld when a line clears.";
+	static const char CARD[] = "To copy, move and rename the files in every folder you have.";
+
+	*note = NULL;
+	if (q != CQ_APP_INSTALL && q != CQ_APP_UPDATE) return 0;
+	snprintf(folder, 96, T(S_APPS_ASK_FOLDER), "Books");
+	/* --ask-rows: Install App with the things named, a capital's with a
+	 * reason of the 60 characters a maker has */
+	if (q == CQ_APP_INSTALL && shot_ask_rows_spec) {
+		static const char LONG60[] = "They show how far a long copy has come, from red up to green";
+		int n = 0;
+
+		for (const char *s = shot_ask_rows_spec; *s && n < DS_CONFIRM_ROWS; s++) {
+			const bool big = *s >= 'A' && *s <= 'Z';
+
+			switch (*s | 0x20) {
+			case 'r': rows[n++] = (ds_ask_row){ DS_PIXEL_RUMBLE, T(S_SYSMENU_RUMBLE), big ? LONG : "When a line clears", NULL, false }; break;
+			case 'l': rows[n++] = (ds_ask_row){ DS_PIXEL_LIGHTS, T(S_APPS_ASK_LIGHTS), big ? LONG60 : "They count your lines", NULL, false }; break;
+			case 'i': rows[n++] = (ds_ask_row){ DS_PIXEL_INTERNET, T(S_APPS_ASK_INTERNET), big ? CARD : "To post your best score", NULL, false }; break;
+			case 'c':
+				rows[n++] = (ds_ask_row){ DS_PIXEL_CARD, T(S_APPS_ASK_CARD), big ? CARD : "To copy your files", NULL, false };
+				*note = T(S_APPS_ASK_CARD_MEANS);
+				break;
+			case 'f': rows[n++] = (ds_ask_row){ DS_PIXEL_FOLDER, folder, NULL, NULL, false }; break;
+			default: break;
+			}
+		}
+		return n;
+	}
+	rows[0] = (ds_ask_row){ DS_PIXEL_LIGHTS, T(S_APPS_ASK_LIGHTS), "They count your lines", NULL, false };
+	if (q == CQ_APP_UPDATE) {
+		rows[1] = (ds_ask_row){ DS_PIXEL_FOLDER, folder, NULL, NULL, false };
+		return 2;
+	}
+	rows[1] = (ds_ask_row){ DS_PIXEL_RUMBLE, T(S_SYSMENU_RUMBLE), LONG, NULL, false };
+	rows[2] = (ds_ask_row){ DS_PIXEL_INTERNET, T(S_APPS_ASK_INTERNET), "To fetch a cover for a book you name", NULL, false };
+	rows[3] = (ds_ask_row){ DS_PIXEL_CARD, T(S_APPS_ASK_CARD), CARD, NULL, false };
+	*note = T(S_APPS_ASK_CARD_MEANS);
+	return 4;
+}
+
 /* --ask NAME: the question over the shelf, the cursor where it starts */
 static void shot_ask_draw(app *a)
 {
@@ -1411,7 +1491,17 @@ static void shot_ask_draw(app *a)
 	if (cq_of(q)->flags & CQ_HEAD_NAME) confirm_name(a, shot_ask_item ? shot_ask_item : "Stardew Valley");
 	shot_ask_text(q, shot_ask_item, text, sizeof text);
 	ui_scrim(a->r, 0);
-	confirm_preview(a, q, text);
+	{
+		ds_ask_row rows[DS_CONFIRM_ROWS];
+		const char *note;
+		char folder[96];
+		int n = shot_ask_rows(q, rows, folder, &note);
+
+		if (n && shot_ask_window)
+			confirm_preview_rows_at(a, q, text, rows, n, note, !strcmp(shot_ask_window, "end") ? DS_CONFIRM_ROWS + 1 : 0);
+		else if (n) confirm_preview_rows(a, q, text, rows, n, note);
+		else confirm_preview(a, q, text);
+	}
 }
 
 /* The question's lines are its words as they are, but for the spaces they
@@ -1452,16 +1542,82 @@ static void confirm_fit_report(app *a)
 			char text[1024];
 			ds_confirm_lay lay;
 
+			ds_ask_row rows[DS_CONFIRM_ROWS];
+			const char *note;
+			char folder[96];
+			int nrows;
+
 			shot_ask_text((cq_id)q, shot_ask_item, text, sizeof text);
-			confirm_lay(a, (cq_id)q, text, &lay);
-			fprintf(stderr, "confirm-fit: %s %s side=%d small=%d meta=%d lines=%d scroll=%d whole=%d "
-			        "heading=%d rule=%d w=%d h=%d words=%d\n", lang_code((lang)l), cq_of((cq_id)q)->name,
-			        lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole, lay.head_lines,
-			        lay.rule, lay.panel.w, lay.panel.h, lines_say(text, &lay));
+			/* a question about an app with its rows, at their most */
+			if ((nrows = shot_ask_rows((cq_id)q, rows, folder, &note)))
+				confirm_lay_rows(a, (cq_id)q, text, rows, nrows, note, &lay);
+			else confirm_lay(a, (cq_id)q, text, &lay);
+			/* ...and its rows' window: how far it moves (0: they all fit),
+			 * and whether each row and the sentence fits it alone. Then
+			 * the right answer's slab with the window where it opens,
+			 * where it reads Next, and at its end, where it reads its
+			 * own word: its place, its size and its type, which are to
+			 * be the same in both (`slab`), and whether it reads on at
+			 * the first and not at the second (`reads`) */
+			{
+				bool rowfit = lay.note_h <= lay.rows_win, slab = true, reads = true;
+				int band = 0;
+				bool ruled = lay.rule;
+				/* the lowest answer: the left one where it is alone */
+				const SDL_Rect *low = &lay.ans[lay.ans[1].h ? 1 : 0];
+
+				for (int k = 0; k < nrows && k < DS_CONFIRM_ROWS; k++) rowfit = rowfit && lay.row_h[k] <= lay.rows_win;
+				if (nrows) {
+					ds_confirm_lay end;
+
+					confirm_lay_rows_at(a, (cq_id)q, text, rows, nrows, note, DS_CONFIRM_ROWS + 1, &end);
+					slab = SDL_RectEquals(&lay.ans[1], &end.ans[1]) && SDL_RectEquals(&lay.ans[0], &end.ans[0]) &&
+					       lay.small == end.small && lay.side == end.side && lay.panel.h == end.panel.h;
+					ruled = ruled && end.rule;
+					reads = ds_confirm_reads_on(&lay, lay.rows_from) == (lay.rows_most > 0) &&
+					        !ds_confirm_reads_on(&end, end.rows_from);
+					/* The most of the window that stands empty under
+					 * its rows at a place before its last, which is
+					 * what is left */
+					for (int first = 0; first < lay.rows_most; first++) {
+						ds_confirm_lay at;
+						int shown = 0;
+
+						confirm_lay_rows_at(a, (cq_id)q, text, rows, nrows, note, first, &at);
+						for (int k = at.rows_from; k < at.rows_to; k++)
+							shown += k < nrows && k < DS_CONFIRM_ROWS ? at.row_h[k] : at.note_h;
+						if (at.rows_win - shown > band) band = at.rows_win - shown;
+						ruled = ruled && at.rule;
+					}
+				}
+				fprintf(stderr, "confirm-fit: %s %s side=%d small=%d meta=%d lines=%d scroll=%d whole=%d "
+				        "heading=%d rule=%d w=%d h=%d more=%d rowfit=%d slab=%d reads=%d band=%d "
+				        "foot=%d inset=%d words=%d\n", lang_code((lang)l),
+				        cq_of((cq_id)q)->name, lay.side, lay.small, lay.meta, lay.nlines, lay.scroll, lay.whole,
+				        lay.head_lines, ruled, lay.panel.w, lay.panel.h, lay.rows_most, rowfit, slab, reads, band,
+				        /* the answers from the panel's foot and from its side */
+				        lay.panel.y + lay.panel.h - (low->y + low->h), lay.ans[0].x - lay.panel.x, lines_say(text, &lay));
+			}
+		}
+		/* The page that ends in the same two answers: Share Games' offer
+		 * with the most it lists, and with a port, one thing under the
+		 * other */
+		for (int port = 0; port < 2; port++) {
+			ds_answers_lay lay;
+			int rows = 0, rule = 0, keys = 0;
+
+			share_shot_offer_lay(port ? "offer-port-long" : "offer-more", &lay, &rows, &rule, &keys);
+			fprintf(stderr, "answers-page: %s share-offer%s side=%d whole=%d rows=%d rule=%d top=%d foot=%d keys=%d\n",
+			        lang_code((lang)l), port ? "-port" : "", lay.side, lay.whole, rows, rule, lay.slab[0].y, lay.slab[0].y + lay.h, keys);
 		}
 	}
 	i18n_set(was);
 }
+
+/* A page's count beside its heading, "3 / 12", for as many pages as an int
+ * counts: a port's document says how many pages it has, and no number of
+ * them is cut */
+#define CTL_COUNT_MAX sizeof "-2147483648 / -2147483648"
 
 static int controls_fit_one(app *a, const char *where, const char *head,
                             const char *count, const menu_row *rows, int n)
@@ -1503,7 +1659,7 @@ static int controls_fit_one(app *a, const char *where, const char *head,
 static int controls_fit_ports(app *a, const char *dev, int *pages)
 {
 	static port_doc doc;
-	char dir[CFG_STR * 2], path[CFG_STR * 3], where[160], count[16];
+	char dir[CFG_STR * 2], path[CFG_STR * 3], where[160], count[CTL_COUNT_MAX];
 	DIR *d;
 	struct dirent *e = NULL;
 	int bad = 0, p;
@@ -1547,7 +1703,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 static void controls_fit_report(app *a)
 {
 	static systems_cfg all;
-	char path[CFG_STR * 2], where[96], head[80], count[16];
+	char path[CFG_STR * 2], where[96], head[80], count[CTL_COUNT_MAX];
 	menu_row rows[CTL_MAX_ROWS];
 	bool home = strcmp(shot_controls_fit, "game") != 0;
 	bool game = strcmp(shot_controls_fit, "home") != 0;
@@ -1871,6 +2027,20 @@ static void shot_draw_look(app *a)
 		               menu_most_w(), MENU_ZYPEROS);
 		return;
 	}
+	/* --look-page putdown-home|putdown-charger|putdown-charger-full|putdown-game
+	 * ROW: the page of MENU's Screensaver and Auto Off, -full as a handheld
+	 * that must turn off to end a charge; with --pick-at, the row's list over it */
+	if (!strncmp(shot_look_page, "putdown-", 8)) {
+		const char *t = shot_look_page + 8;
+		const menu_choice *ch = putdown_page_shot(a, !strcmp(t, "game") ? PUTDOWN_TAB_GAME : !strncmp(t, "charger", 7) ? PUTDOWN_TAB_CHARGER : PUTDOWN_TAB_HOME, shot_look_row,
+		                                          !strcmp(t, "charger-full"));
+
+		if (ch && shot_pick_at >= 0) {
+			ui_fit_frame();   /* the list covers the page's words (the host's fit check) */
+			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : S_PUTDOWN_PLAYS), ch, menu_std_width(a), MENU_ZYPEROS);
+		}
+		return;
+	}
 	/* --look-page power ROW: MENU > System > Power Button's page */
 	if (!strcmp(shot_look_page, "power")) {
 		menu_row pr[4];
@@ -2078,17 +2248,49 @@ static void shot_compose_once(app *a)
 	draw_shelf(a);
 	if (shot_wifi_page) {
 		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
-		menu_row rows[8];
+		menu_row rows[12];
 		const char *heading;
 		int n;
 
+		if (shot_wifi_band == 2) {
+			char said[WIFI_SAID_MAX];
+
+			wifi_not_seen(WIFI_24, said, sizeof said);
+			result_preview(a, T(S_MENU_WIFI), said);
+			return;
+		}
 		snprintf(w.nets[0].ssid, sizeof w.nets[0].ssid, "%s", pose_name("Tortoise"));
 		w.nets[0].known = true;
 		snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
 		snprintf(w.nets[1].ssid, sizeof w.nets[1].ssid, "%s", pose_name("Hare"));
 		w.nets[1].secured = true;
 		snprintf(w.vals[1], sizeof w.vals[1], "%s", wifi_strength(-70));
-		n = wifi_build(&w, rows, 8, &heading);
+		if (shot_wifi_band) {
+			w.dual = true;
+			w.connected = false;
+			w.nets[0].signal = -50;
+			w.nets[0].bands = WIFI_24;
+			w.nets[0].only = WIFI_5;
+			w.nets[1].signal = -70;
+			w.nets[1].bands = WIFI_24 | WIFI_5;
+			wifi_label(&w);
+		}
+		if (shot_wifi_band == 3) {
+			wifi_net more[] = {
+				{ .signal = -50, .secured = true, .bands = WIFI_24 | WIFI_5 },
+				{ .signal = -78, .bands = WIFI_24 | WIFI_5 } };
+
+			snprintf(more[0].ssid, sizeof more[0].ssid, "%s", pose_name("Burrow"));
+			snprintf(more[1].ssid, sizeof more[1].ssid, "%s", pose_name("Meadow"));
+			w.n = 4;
+			w.nets[0].only = 0;
+			w.nets[1].known = true;
+			memcpy(&w.nets[2], more, sizeof more);
+			wifi_label(&w);
+			snprintf(w.vals[0], sizeof w.vals[0], T(S_WIFIMENU_SIGNAL_CONNECTED), wifi_strength(-50));
+			w.connected = true;
+		}
+		n = wifi_build(&w, rows, 12, &heading);
 		ui_scrim(a->r, 0);
 		menu_draw(a, heading, rows, n, 1, menu_std_width(a), MENU_ZYPEROS);
 		return;
@@ -2290,6 +2492,7 @@ static void shot_compose_once(app *a)
 	if (shot_sync) sync_shot(a, shot_sync);
 	if (shot_immich) immich_shot(a, shot_immich);
 	if (shot_mesh) mesh_shot(a, shot_mesh);
+	if (shot_share) share_shot(a, shot_share);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);
@@ -2408,6 +2611,9 @@ static void shot_compose_once(app *a)
 	                                     : shot_info == 7 ? T(S_PORTMASTER_PORTS_ON)
 	                                     : shot_info == 8 ? T(S_MEDIA_SHOTS_ROW) : NULL);
 	if (shot_delete_ask) delete_ask_preview(a);
+	if (shot_apps_said) apps_said_preview(a, shot_apps_said);
+	if (shot_store) store_front_preview(a, shot_store, shot_store_at);
+	if (shot_app_page) store_page_preview(a, shot_app_page, shot_app_page_what);
 	if (shot_collect_page >= 0) collect_page_preview(a, shot_collect_page);
 	if (shot_collect_delete) collect_delete_preview(a);
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
@@ -2421,6 +2627,14 @@ static void shot_compose_once(app *a)
 		               T(shot_zip_said == 4 ? S_LAUNCH_CARD_DAMAGED :
 		                 shot_zip_said == 3 ? S_LAUNCH_STOPPED :
 		                 shot_zip_said == 2 ? S_LAUNCH_GAME_DAMAGED : S_LAUNCH_ZIP_METHOD));
+	/* --bios-said: a file in Bios/ its games start without, and no dump */
+	if (shot_bios_said && a->view[a->sys_cursor].list.count > 0) {
+		const bios_result br = { .state = BIOS_WRONG_SIZE, .name = "firmware.bin", .want = 131072, .spare = true };
+		char said[CFG_STR + 160];
+
+		bios_message(&br, said, sizeof said);
+		result_preview(a, sv_game(&a->view[a->sys_cursor], a->view[a->sys_cursor].cursor)->title, said);
+	}
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
 		menu_row rows[CTL_MAX_ROWS];
@@ -3036,6 +3250,13 @@ static void shot_compose_once(app *a)
 			else snprintf(pbody, sizeof pbody,
 			              T(!strcmp(shot_popup, "link_left") ? S_LINK_LEFT : S_LINK_LINKED_WITH),
 			              "Pixel\xc2\xa0" "2 0C11");
+		} else if (!strcmp(shot_popup, "alone")) {
+			/* The line before Auto Off, at its widest (alone_tick) */
+			static char ahead[96];
+
+			snprintf(ahead, sizeof ahead, T(S_POPUP_ALONE), (int)(IDLE_LINE_MS / 1000));
+			shot_notice_head = ahead;
+			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_ALONE_BODY));
 		} else if (!strncmp(shot_popup, "disk_", 5)) {
 			/* L1 or R1 moving a Famicom Disk System game's disk (on_disk):
 			 * disk_side, disk_in, disk_out on disk 1's side B, disk_first

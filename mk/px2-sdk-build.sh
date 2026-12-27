@@ -73,10 +73,14 @@ make -j"$JOBS" -C diatom PORT="$PORT" CC="$CC"
 S=$B/system
 PL=plastron/buildroot
 rm -rf "$S"
-mkdir -p "$S/usr/lib/ladspa" "$S/usr/sbin" "$S/etc"
+mkdir -p "$S/usr/lib/ladspa" "$S/usr/lib/alsa-lib" "$S/usr/sbin" "$S/etc"
 "$CC" -O2 -fPIC -shared -Wall -Wextra -Isrc -o "$S/usr/lib/ladspa/zyperos_eq.so" \
 	$PL/package/zyperos-eq/src/zyperos_eq.c -lm
 strip_as_image --strip-unneeded "$S/usr/lib/ladspa/zyperos_eq.so"
+"$CC" -std=gnu11 -O2 -fPIC -DPIC -shared -Wall -Wextra -Wl,-z,nodelete \
+	-o "$S/usr/lib/alsa-lib/libasound_module_pcm_zyrelay.so" \
+	$PL/package/zyperos-eq/src/zyrelay.c -lasound -ldl -lpthread
+strip_as_image --strip-unneeded "$S/usr/lib/alsa-lib/libasound_module_pcm_zyrelay.so"
 "$CC" -O2 -Wall -Wextra -o "$S/usr/sbin/gauge" $PL/package/gauge/src/gauge.c $PL/package/gauge/src/lights.c
 strip_as_image "$S/usr/sbin/gauge"
 cp $PL/board/px2/rootfs-overlay/etc/asound.conf "$S/etc/asound.conf"

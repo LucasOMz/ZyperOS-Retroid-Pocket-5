@@ -117,7 +117,7 @@ static const char *wifi_name(char *out, int n)
 }
 
 /* While a page is up: a job of its own ends when the network changes */
-static void wifi_look(void)
+static void wifi_tell(void)
 {
 	char wifi[IMMICHD_WIFI_MAX];
 
@@ -161,16 +161,24 @@ static bool online(void)
 
 /* ---- MENU's row ---------------------------------------------------------- */
 
-bool immich_row_live(void)
+/* A radio to find a network with, or a network already */
+static bool net_here(void)
 {
 	return plat_has_wifi() || online();
+}
+
+/* A connected account's settings open with no radio and no network too: the
+ * backup is turned off and the account let go of there */
+bool immich_row_live(void)
+{
+	return net_here() || immichd_on();
 }
 
 const char *immich_row_value(void)
 {
 	int done, total;
 
-	if (!immich_row_live()) return T(S_MENU_NEEDS_WIFI);
+	if (!net_here()) return T(S_MENU_NEEDS_WIFI);
 	if (!immichd_on()) return NULL;
 	if (immichd_status(&done, &total) == IMMICHD_SIGN_IN) return T(S_SYSMENU_SIGN_IN_AGAIN);
 	return immichd_backup() ? T(S_MENU_ON_TITLE) : T(S_IMMICH_ST_OFF);
@@ -1013,7 +1021,7 @@ static void pages_run(app *a, page_no at)
 	if (at == P_WAIT) going = way_there(p) && type_account(p);
 	while (going && !want_quit && a->running) {
 		plat_input_poll(&a->in);
-		wifi_look();
+		wifi_tell();
 		mp4_poll();
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
@@ -1099,7 +1107,7 @@ static void disconnect(app *a)
 	immichd_key_name(key, sizeof key);
 	immichd_disconnect();
 	while (immichd_job_now() == IMMICHD_J_WORKING && a->running && !want_quit) {
-		wifi_look();
+		wifi_tell();
 		wait_panel(a, NAME, T(S_IMMICH_DISCONNECTING));
 		plat_input_poll(&a->in);
 		ui_frame_rest(50);

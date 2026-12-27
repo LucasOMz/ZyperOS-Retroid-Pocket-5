@@ -9,9 +9,10 @@
  * board/zyperos/post-image-slots.sh).
  *
  * Its helpers: Home (MENU+START, tools/zyhome.c, which knows its FN), System
- * Update, as the R36S's, and PortMaster's ports with their keys, on its own
- * controller, codec and split DRM display. Not yet NES Player 2 or your
- * PICO-8's Shader and Border: each when it is tried on one.
+ * Update, as the R36S's, PortMaster's ports with their keys, on its own
+ * controller, codec and split DRM display, and NES Player 2's server (p2d),
+ * on its own radio's hotspot and the USB cable. Not yet your PICO-8's Shader
+ * and Border, nor apps: each when it is tried on one.
  * Not Share Screen's senders yet (build.h): no capture reads its display. */
 #include "build.h"
 
@@ -27,7 +28,8 @@ const dev_build device_build_rg35xxsp = {
 	.part_root_a = 2,
 	.part_root_b = 4,
 	.part_games = 3,
-	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_PORTS,
+	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_P2D |
+	           DEV_HELPER_PORTS,
 	/* Its 640x480 panel as it scans: the Shader list's pictures for it, not
 	 * the Pixel 2's */
 	.shaderdemo = "640x480",

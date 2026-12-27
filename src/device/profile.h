@@ -92,6 +92,15 @@ typedef enum {
 
 typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
 
+/* A video the board's CPU decodes for an app (sdk/include/zyper/video.h):
+ * the codec by the facts' word ("h264", "hevc"), the size, the pictures a
+ * second, and whether that is with ZY_VIDEO_LOW_DELAY, a picture out as soon
+ * as its unit is in. Measured on the handheld by tools/zyvideo-bench.c with
+ * a game's bitrate, never guessed: a line stands where 95 units in 100 are
+ * decoded, copied to a texture and drawn in three quarters of a picture's
+ * time, so the app has the rest. */
+typedef struct { const char *codec; int w, h, fps; bool low_delay; } dev_video;
+
 /* The RK3326's slow-down trip (a profile's throttle): px30.dtsi's
  * trip-point-1 and gpu-target, 85 C, the second of each zone's three trips
  * and the one its cooling map names. Every RK3326 handheld's tree includes
@@ -151,7 +160,8 @@ typedef struct device_profile {
 	 * for the Controls tab while it teaches the Brick's F1 and F2, so the
 	 * tutorial shows it only with the Pixel 2's chords (dev_tutorial_model) */
 	bool model_borrowed;
-	bool bluetooth;
+	bool bluetooth;          /* onboard */
+	bool usb_bluetooth;      /* an HCI controller may come and go on the host port */
 	bool gpu_shaders;        /* Diatom's old screens are a GPU's pass here */
 	/* Diatom gives a core that asks for one a GPU to draw its frames on
 	 * (SET_HW_RENDER): the Dreamcast's, the N64's, the PSP's, Saturn's */
@@ -213,12 +223,15 @@ typedef struct device_profile {
 	 * Transfer's way in over the cable about which cable (cable_hint, a
 	 * string id; 0 for none). Data, not code, so every program that links
 	 * the profiles links no USB code with them. All false: a USB device
-	 * first, whose PHY tells a computer by itself */
+	 * first, whose PHY tells a computer by itself. And `pads`: the port
+	 * powers a pad or a keyboard and the kernel reads it, so the launcher
+	 * may offer one (plat_usb_pad); false on a port that is never a host */
 	struct {
 		bool host_default;
 		bool udc_peer;
 		int  cable_hint;
 		bool host_demand;
+		bool pads;
 	} usb_port;
 	/* Its battery charges through a charger the system cannot stop: the
 	 * R36S's DC port feeds one of its own, beside the RK817's, which says
@@ -260,6 +273,9 @@ typedef struct device_profile {
 	 * boards of the family whose light can go dark. */
 	bool one_light;
 	dev_wifi wifi;
+	/* What it plays for an app, ended by a codec of NULL; NULL until the
+	 * handheld was measured, and zy_video_can then says no to everything */
+	const dev_video *video;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */
@@ -310,6 +326,9 @@ typedef struct device_profile {
 	unsigned rec_measured;
 #define REC_GAMES  1u
 #define REC_SCREEN 2u
+	/* The PSP games that start at 30 pictures a second, by a part of their
+	 * names, "|" between (src/gamerate.h), or NULL for none */
+	const char *rate30;
 	/* The GPIO lines its device tree names (src/device/devgpio.h, one table
 	 * a device in src/device/<id>_gpio.h), for Developer Tools' GPIO page;
 	 * NULL and 0 where none is stated (the host's desktop) */

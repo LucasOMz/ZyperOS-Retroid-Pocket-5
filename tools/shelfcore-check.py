@@ -375,6 +375,7 @@ def saver(tmp):
         cover(base / 'Roms/Middle Test/.media/Plain.png')
         sync = Sync(base, env)
         put(base / 'userdata/zyperos.db', 'saver', '6')
+        put(base / 'userdata/zyperos.db', 'saver.shows', '1')     # Game Videos: with no pick it is the clock
         with Up(base, sync.env) as up:
             check(sync.ready(), 'Sync runs')
             check(up.said('saver: Middle Test/Plain.rom'), 'the screensaver shows Middle Test\'s Plain')

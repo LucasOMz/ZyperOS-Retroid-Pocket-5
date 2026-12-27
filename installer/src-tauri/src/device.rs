@@ -31,6 +31,14 @@ pub struct DeviceCard {
     disk: u32,
 }
 
+/// A card of a file, for the tests of the checks that read the card open
+#[cfg(all(test, unix))]
+impl DeviceCard {
+    pub fn of_file(file: File) -> DeviceCard {
+        DeviceCard { file }
+    }
+}
+
 impl Read for DeviceCard {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
@@ -90,6 +98,19 @@ impl Card for DeviceCard {
             return Err(io::Error::last_os_error());
         }
         Ok(())
+    }
+    /// The kernel's logical block size (BLKSSZGET), in which it reads a
+    /// partition table. A Mac's raw disk fails reads of less than one, and
+    /// Windows doesn't read the card's table here
+    #[cfg(target_os = "linux")]
+    fn block_size(&mut self) -> io::Result<u64> {
+        use std::os::unix::io::AsRawFd;
+        const BLKSSZGET: libc::c_ulong = 0x1268;
+        let mut size: libc::c_int = 0;
+        if unsafe { libc::ioctl(self.file.as_raw_fd(), BLKSSZGET as _, &mut size) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(size as u64)
     }
 }
 

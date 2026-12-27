@@ -551,6 +551,23 @@ static void program(void)
 	kill(other, SIGTERM);
 	waitpid(other, &st, 0);
 
+	/* One that asked and was told that the door has a capture: that one does not
+	 * leave under the reader that comes behind it */
+	pid = start("nv12", "0", false);
+	r = come(CAP_READER, 30, CAP_WHOLE);
+	welcomed(r, &w);
+	close(r);
+	nap(2600);
+	other = start("nv12", "0", false);
+	nap(1000);
+	r = come(CAP_READER, 30, CAP_WHOLE);
+	ck(r >= 0 && welcomed(r, &w) != NULL, "a reader a moment behind a second capture: one is there, as the last one was to leave", "none");
+	if (r >= 0) close(r);
+	kill(pid, SIGTERM);
+	kill(other, SIGTERM);
+	waitpid(pid, &st, 0);
+	waitpid(other, &st, 0);
+
 	/* One that was killed leaves its door behind */
 	pid = start("nv12", "9", true);
 	r = come(CAP_READER, 30, CAP_WHOLE);

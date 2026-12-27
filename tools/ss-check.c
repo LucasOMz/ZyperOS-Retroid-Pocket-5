@@ -381,7 +381,7 @@ static int standin(int argc, char **argv)
 	bool known;
 
 	if (!rep) return 99;
-	if (argc != 3) say(rep, "FAIL curl was given %d arguments, not -K and a config", argc - 1);
+	if (argc != 3 || strcmp(argv[1], "-qK")) say(rep, "FAIL curl was given %d arguments, not -qK and a config", argc - 1);
 	if (lstat(argv[argc - 1], &st) != 0 || !S_ISREG(st.st_mode) || (st.st_mode & 07777) != 0600)
 		say(rep, "FAIL the config is not a regular file, 0600");
 	if ((f = fopen(argv[argc - 1], "r"))) {
@@ -569,7 +569,7 @@ static void with_a_pair(void)
 
 int main(int argc, char **argv)
 {
-	if (argc > 1 && !strcmp(argv[1], "-K")) return standin(argc, argv);
+	if (argc > 1) return standin(argc, argv);
 	if (!realpath(argv[0], g_self)) {
 		printf("  FAIL where is this check? %s\n", strerror(errno));
 		return 1;

@@ -3,6 +3,8 @@
 
 #include "app.h"
 #include "bgm.h"
+#include "bt.h"
+#include "bt_run.h"
 #include "btvol.h"
 #include "db.h"
 #include "eq.h"
@@ -11,6 +13,7 @@
 #include "pcm_share.h"
 #include "platform.h"
 #include "uisound.h"
+#include "wifinow.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -143,7 +146,7 @@ static void eq_tell(const aout_state *s, const char *diatom_dev, const char *mp4
 	eq_share_write(db);
 }
 
-/* The connected sink, published by bt_reconnect in launch.sh.
+/* The connected sink, published by usb-bt or bt_reconnect in launch.sh.
  *
  * A file rather than asking Bluetooth ourselves: asking means forking
  * bluetoothctl out of a 119 MB process, which is what menu_wifi exists to
@@ -171,6 +174,7 @@ const char *aout_bt_sink(void)
 			g_bt_link[strcspn(g_bt_link, "\r\n")] = '\0';
 		fclose(f);
 	}
+	if (bt_usb_enabled()) bt_usb_follow(sink);
 	return sink;
 }
 
@@ -500,7 +504,7 @@ void ui_sounds_follow(void)
 	sound_clocks_follow();
 }
 
-void aout_apply(bool force)
+static void aout_apply_now(bool force)
 {
 	static char  link_seen[32];
 	aout_state  s    = aout_now();
@@ -556,6 +560,13 @@ void aout_apply(bool force)
 	eq_tell(&s, diatom_dev, mp4 ? out : "");
 	bt_volume_follow(out, fresh);
 	ui_sounds_route(&s, ours && diatom_let_go(out));
+}
+
+void aout_apply(bool force)
+{
+	wifi_look_tend();   /* here as each loop comes by: a game's asks for no Wi-Fi */
+	bt_follow();   /* before the state is read: a headset's job may have ended */
+	aout_apply_now(force);
 }
 
 /* The hook mp4c calls just before a PLAY or RESUME, so the track starts on

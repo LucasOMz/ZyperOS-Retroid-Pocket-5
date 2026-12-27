@@ -41,6 +41,7 @@ const toast_art *toastart(toastart_id id, bool gray)
 		ART(CABLE, CABLE),
 		ART(CHECK, CHECK),
 		ART(SD, SD),
+		ART(POWER, POWER),
 		ART(S_OK, S_OK),
 		ART(S_NO, S_NO),
 		ART(S_WARN, S_WARN),

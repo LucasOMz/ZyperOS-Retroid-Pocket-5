@@ -114,6 +114,12 @@ typedef void (*eh_zyper_fn)(SDL_Renderer *r, float cx, float cy, float h);
  * a still home draws nothing until something changes. */
 void eh_draw(SDL_Renderer *r, const eh_state *s, const eh_wait *w, eh_zyper_fn zyper);
 
+/* The same two ways as a page over a card with the free games on it
+ * (src/starter.h): its own heading, and B's word at the foot in place of the
+ * home's MENU and SELECT */
+typedef struct { const char *title, *sub, *back; } eh_head;
+void eh_page_draw(SDL_Renderer *r, const eh_state *s, const eh_head *head, eh_zyper_fn zyper);
+
 /* The cheer when the first games arrive (My pick): over the home as it
  * comes in, faded toward the ground, Zyper hops, a lime check pops and his
  * bubble says how many games; then all of it fades and the home is left.

@@ -96,6 +96,11 @@ def plain(f):
 
 
 def main():
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        print('skipped: the walk through What\'s New, no Pillow in this Python')
+        return 0
     if not BINARY.is_file():
         print(f'check-whatsnew-walk: {BINARY} missing (make native)')
         return 1

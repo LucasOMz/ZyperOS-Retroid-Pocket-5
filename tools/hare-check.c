@@ -2990,6 +2990,224 @@ int main(void)
 	CHECK(hare_pin()[0] == '\0', "the PIN outlived the screen");
 	CHECK(!hare_closing(), "closing outlived the screen");
 
+	/* An installed app's card folder (hare_set_folders): a place of the
+	 * page's, made where it is not there yet, taking a book and giving it
+	 * back; gone from the page once no app names it, the folder kept */
+	printf("  an app's card folder is a place, and only while an app names it:\n");
+	{
+		static const char *const names[] = { "Books" };
+		char p[400], b[8192];
+		struct stat sb;
+
+		hare_set_folders(names, 1);
+		CHECK(open_in(), "File Transfer did not open with an app's folder");
+		snprintf(p, sizeof p, "%s/Books", g_card);
+		CHECK(stat(p, &sb) == 0 && S_ISDIR(sb.st_mode), "Books was not made at the card's top");
+		CHECK(req("GET", "/api/list", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "{\"name\":\"Books\",\"path\":\"app.Books\",\"dir\":true,\"size\":0}"),
+		      "Books is no place of the page's: %s", b);
+		snprintf(p, sizeof p, "%s/Books/Alice.epub", g_card);
+		mkfile(p, "BOOK");
+		CHECK(req("GET", "/api/list?p=app.Books", g_cookie, NULL, 0, b, sizeof b) == 200 && strstr(b, "Alice.epub"),
+		      "the book is not in its place: %s", b);
+		CHECK(req("GET", "/api/file?p=app.Books%2FAlice.epub", g_cookie, NULL, 0, b, sizeof b) == 200 && strstr(b, "BOOK"),
+		      "the book does not come back: %s", b);
+		/* A link in the folder: the app's program writes there. Not
+		 * listed, not opened, nothing written through it */
+		{
+			char dev[400], in[400], kept[400], out[400];
+
+			snprintf(dev, sizeof dev, "%s/Developer", g_card);
+			mkdir(dev, 0777);
+			snprintf(out, sizeof out, "%s/Developer/keys.txt", g_card);
+			mkfile(out, "KEYS");
+			snprintf(in, sizeof in, "%s/Books/more", g_card);
+			CHECK(symlink("../Developer", in) == 0, "no link made for the check");
+			CHECK(req("GET", "/api/list?p=app.Books", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+			      strstr(b, "Alice.epub") && !strstr(b, "\"more\""), "a link in an app's folder is listed: %s", b);
+			CHECK(get("/api/list?p=app.Books%2Fmore", g_cookie) == 403, "a link in an app's folder opened");
+			CHECK(req("GET", "/api/file?p=app.Books%2Fmore%2Fkeys.txt", g_cookie, NULL, 0, b, sizeof b) != 200 && !strstr(b, "KEYS"),
+			      "a file came through a link in an app's folder");
+			snprintf(out, sizeof out, "%s/Developer/new.txt", g_card);
+			CHECK(req("PUT", "/api/file?p=app.Books%2Fmore%2Fnew.txt", g_cookie, "X", 1, NULL, 0) != 200 && access(out, F_OK) != 0,
+			      "a file went through a link in an app's folder");
+			unlink(in);
+			/* And a link where the folder itself was, put there with the
+			 * page open */
+			snprintf(in, sizeof in, "%s/Books", g_card);
+			snprintf(kept, sizeof kept, "%s/Books.kept", g_card);
+			CHECK(rename(in, kept) == 0 && symlink("Developer", in) == 0, "no link made for the check");
+			CHECK(get("/api/list?p=app.Books", g_cookie) == 403, "a link in an app's folder's place opened");
+			CHECK(req("GET", "/api/file?p=app.Books%2Fkeys.txt", g_cookie, NULL, 0, b, sizeof b) != 200 && !strstr(b, "KEYS"),
+			      "a file came through a link in an app's folder's place");
+			CHECK(req("PUT", "/api/file?p=app.Books%2Fnew.txt", g_cookie, "X", 1, NULL, 0) != 200 && access(out, F_OK) != 0,
+			      "a file went through a link in an app's folder's place");
+			unlink(in);
+			CHECK(rename(kept, in) == 0, "the folder did not come back");
+			snprintf(out, sizeof out, "%s/Developer/keys.txt", g_card);
+			CHECK(access(out, F_OK) == 0, "the file behind the links went");
+			unlink(out);
+			rmdir(dev);
+		}
+		/* The app removed while the page is open: its folder is the
+		 * player's and stays, so a book on its way there still lands; the
+		 * next File Transfer has no such place */
+		hare_set_folders(NULL, 0);
+		snprintf(p, sizeof p, "%s/Books/Emma.epub", g_card);
+		CHECK(req("PUT", "/api/file?p=app.Books%2FEmma.epub", g_cookie, "BOOK", 4, NULL, 0) == 200 && access(p, F_OK) == 0,
+		      "a book sent after its app went did not land in Books");
+		serve_down();
+		CHECK(open_in(), "File Transfer did not open again");
+		CHECK(get("/api/list?p=app.Books", g_cookie) == 403, "an app's folder stayed with no app that names it");
+		CHECK(stat(p, &sb) == 0, "the book went with the app's place");
+		serve_down();
+
+		/* A book half sent as the power went: its part is on the list. The
+		 * sign-in's page, which is told no apps' folders, leaves the list
+		 * as it is, and so the next File Transfer takes the part: with
+		 * Books still a place, and with its app removed */
+		for (int gone = 0; gone < 2; gone++) {
+			char sub[400], part[400];
+
+			snprintf(sub, sizeof sub, "%s/Books/Dumas", g_card);
+			mkdir(sub, 0777);
+			snprintf(part, sizeof part, "%s/Books/Dumas/Half.epub.part", g_card);
+			mkfile(part, "HALF");
+			list_add(part, true);
+			hare_only_mesh(true);
+			CHECK(hare_start(g_roms, g_card, g_shared, g_web), "the sign-in's page did not open");
+			hare_stop();
+			hare_only_mesh(false);
+			CHECK(exists(part) && listed(part), "the sign-in's page took a part in an app's folder off the list");
+			hare_set_folders(names, gone ? 0 : 1);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(!exists(part) && !listed(part), "a part in an app's folder stayed, its app %s", gone ? "removed" : "there");
+			serve_down();
+			remove(part);
+			rmdir(sub);
+		}
+		/* The same page on a card with no list: no walk of its own, which
+		 * would end without the apps' folders and write a list */
+		{
+			char list[300];
+
+			list_path(list, sizeof list);
+			remove(list);
+			hare_only_mesh(true);
+			CHECK(serve_up(g_web), "the sign-in's page did not open");
+			usleep(300000);
+			serve_down();
+			hare_only_mesh(false);
+			CHECK(list_has(NULL, NULL) == -1, "the sign-in's page wrote the list of a card it did not walk");
+			mkfile(list, "");
+		}
+		/* A book paused, its app removed: the page may still go on with it,
+		 * so its part stays and stays listed, and goes on once Books is a
+		 * place again */
+		{
+			static char book[60000];
+			const char *K = "p=app.Books%2FBig.epub&size=60000&mod=1";
+			char url[200], part[400];
+
+			memset(book, 'b', sizeof book);
+			hare_set_folders(names, 1);
+			CHECK(open_in(), "File Transfer did not open again");
+			snprintf(url, sizeof url, "/api/file?%s&from=0", K);
+			put_cut(url, book, sizeof book, 20000, false);
+			CHECK(wait_have(K, 20000, false), "the book did not pause");
+			serve_down();
+			snprintf(part, sizeof part, "%s/Books/Big.epub.part", g_card);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(exists(part) && listed(part), "a paused book's part went with its app's place");
+			serve_down();
+			hare_set_folders(names, 1);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(wait_have(K, 20000, false), "a paused book does not go on once its place is back");
+			snprintf(url, sizeof url, "/api/upload?%s", K);
+			req("DELETE", url, g_cookie, NULL, 0, b, sizeof b);
+			serve_down();
+			CHECK(!exists(part), "the paused book's part outlived its end");
+		}
+		/* The place itself is no file of the page's, whatever is there: a
+		 * plain file named Books at the card's top is neither sent, removed,
+		 * renamed nor written over, and nothing lands beside a place */
+		{
+			char kept[400], beside[400];
+
+			snprintf(p, sizeof p, "%s/Books", g_card);
+			snprintf(kept, sizeof kept, "%s/Books.kept", g_card);
+			snprintf(beside, sizeof beside, "%s/Books.part", g_card);
+			CHECK(rename(p, kept) == 0, "the folder did not move away: %s", strerror(errno));
+			mkfile(p, "MINE");
+			hare_set_folders(names, 1);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(req("GET", "/api/file?p=app.Books", g_cookie, NULL, 0, b, sizeof b) != 200 && !strstr(b, "MINE"),
+			      "a file in an app's folder's place was sent: %s", b);
+			CHECK(post("/api/delete?p=app.Books", g_cookie) != 200, "a file in an app's folder's place was removed");
+			CHECK(post("/api/rename?p=app.Books&to=Mine", g_cookie) != 200, "a file in an app's folder's place was renamed");
+			CHECK(req("PUT", "/api/file?p=app.Books", g_cookie, "X", 1, NULL, 0) == 403, "an upload named an app's place itself");
+			CHECK(req("PUT", "/api/file?p=music", g_cookie, "X", 1, NULL, 0) == 403, "an upload named a place itself");
+			CHECK(req("PUT", "/api/file?p=music&size=1&mod=1&from=0", g_cookie, "X", 1, NULL, 0) == 403,
+			      "an upload that says which file it is named a place itself");
+			CHECK(!exists(beside), "an upload left its part at the card's top");
+			CHECK(file_bytes(p, b, sizeof b) == 4 && !memcmp(b, "MINE", 4), "the player's file named Books is not as it was");
+			serve_down();
+			remove(p);
+			CHECK(rename(kept, p) == 0, "the folder did not come back");
+		}
+		/* A half book behind a link in the place of its folder stays, and
+		 * stays listed, until the folder is back */
+		{
+			char dev[400], kept[400], part[400];
+
+			snprintf(dev, sizeof dev, "%s/Developer", g_card);
+			mkdir(dev, 0777);
+			snprintf(p, sizeof p, "%s/Books", g_card);
+			snprintf(kept, sizeof kept, "%s/Books.kept", g_card);
+			snprintf(part, sizeof part, "%s/Books/Half.epub.part", g_card);
+			mkfile(part, "HALF");
+			list_add(part, true);
+			CHECK(rename(p, kept) == 0 && symlink("Developer", p) == 0, "no link made for the check");
+			hare_set_folders(names, 1);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(listed(part), "a half book behind a link in its folder's place came off the list");
+			serve_down();
+			unlink(p);
+			CHECK(rename(kept, p) == 0, "the folder did not come back");
+			hare_set_folders(names, 1);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(!exists(part) && !listed(part), "a half book stayed once its folder was back");
+			serve_down();
+			rmdir(dev);
+		}
+		/* A line is only words on a card: one into the system's folders, or
+		 * through a link in a folder that is no place now, takes nothing */
+		{
+			char dev[400], key[400], in[400], line[500];
+
+			snprintf(dev, sizeof dev, "%s/Developer", g_card);
+			mkdir(dev, 0777);
+			snprintf(key, sizeof key, "%s/Developer/keys.part", g_card);
+			mkfile(key, "KEYS");
+			snprintf(in, sizeof in, "%s/Books/more", g_card);
+			CHECK(symlink("../Developer", in) == 0, "no link made for the check");
+			list_add(key, true);
+			snprintf(line, sizeof line, "%s/Books/more/keys.part", g_card);
+			list_add(line, true);
+			snprintf(line, sizeof line, "%s/Books/../Developer/keys.part", g_card);
+			list_add(line, true);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(exists(key), "a line on the list took a file of the system's");
+			serve_down();
+			unlink(in);
+			unlink(key);
+			rmdir(dev);
+			CHECK(open_in(), "File Transfer did not open again");
+			CHECK(list_has(NULL, NULL) == 0, "%d lines stayed on the list", list_has(NULL, NULL));
+			serve_down();
+		}
+	}
+
 	/* THE SECOND CARD (hare_set_card2): on a handheld with a slot for one, a
 	 * place of its own after ROMs while cardslot has a state to read, the
 	 * card's tree as it has it, nothing reached through a link on it, its

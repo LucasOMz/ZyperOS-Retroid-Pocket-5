@@ -24,6 +24,7 @@
 #include "rgb20s_gpio.h"
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
+#include "rk3326_rate.h"
 
 /* The R36S's core options (src/device/r36s_coreopts.c), in its image */
 extern const dev_default dev_coreopts_r36s[];
@@ -61,6 +62,7 @@ const device_profile device_profile_rgb20s = {
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_r36s,
+	.rate30 = RK3326_RATE30,
 	/* One speaker, its slots between the sticks */
 	.speaker_mono = true,
 	/* Once heard on one, SPEAKER_QUIET_ALL, as the R36S's: no jack read */
@@ -79,7 +81,7 @@ const device_profile device_profile_rgb20s = {
 	.usb_shared_port = true,
 	/* The R36S's OTG port and its policy (r36s_profile.c says why). File
 	 * Transfer on that port tried on a unit */
-	.usb_port = { .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
 	/* Two card slots, the R36S's: TF1-OS on the right side (sdmmc, the
 	 * system card) and TF2-GAME on the left (sdio), the words printed
 	 * beside each. Its tree turns both on with the R36S's card-detect
@@ -95,7 +97,7 @@ const device_profile device_profile_rgb20s = {
 	/* A USB adapter on the OTG port, as the R36S takes one: no tree for it
 	 * names a radio, and its listings say an external Wi-Fi module. Tried
 	 * on a unit with an RTL8821CU, as a hotspot and joining a network */
-	.wifi = DEV_WIFI_ADAPTER,
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = rgb20s_zones,
 	.throttle = DEV_THROTTLE_PX30(85),

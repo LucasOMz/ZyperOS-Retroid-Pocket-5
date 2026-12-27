@@ -705,7 +705,7 @@ void card2_shelf_first(app *a)
 	if (!offered()) return;
 	begin();
 	st = card2_now();
-	if (no_games(a) && mounted(st) && card2_use(db_dev(), st->serial) == CARD2_USE_ON) ready_kept(a, st);
+	if (!own_games(a) && mounted(st) && card2_use(db_dev(), st->serial) == CARD2_USE_ON) ready_kept(a, st);
 }
 
 card2_coming card2_shelf_coming(void)

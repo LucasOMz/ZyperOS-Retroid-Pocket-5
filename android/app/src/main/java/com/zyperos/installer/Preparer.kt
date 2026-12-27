@@ -92,6 +92,8 @@ object Preparer {
         panel: InstallerData.Panel?,
         /** The card's own board lines an update keeps (the board not picked again), or null: nothing written */
         keep: R36sBoot.CardLines?,
+        /** The card's own start lines an update keeps whatever the board (zy_start, zy_quick), or null: nothing written */
+        own: R36sBoot.OwnLines?,
         /** zyperos-home.txt's text (HomeFile.text), or null: every system on */
         home: String?,
         progress: StageProgress,
@@ -115,6 +117,7 @@ object Preparer {
         // or a motor its owner added; nothing for the card's own default with no motor
         val picked = board?.takeIf { handheld.boards && (it.value() != null || it.parts != null) }
         val kept = keep?.takeIf { handheld.boards && picked == null }
+        val ownLines = BootLines.ownFor(data, handheld, own)
         val panels = data.panels(handheld.id)
         val panelRow = panel?.takeIf { panels != null && it.writes() }
         val dir = workDir(context).apply { mkdirs() }
@@ -138,6 +141,7 @@ object Preparer {
                 if (kept != null) BootLines.keepBoard(fat, data.r36s, kept)
                 if (panelRow != null) BootLines.panel(fat, panels!!, panelRow)
                 if (handheld.carried()) BootLines.carriedHandheld(fat, data, handheld)
+                if (ownLines != null) BootLines.own(fat, data.r36s, ownLines)
                 if (home != null) HomeFile.put(fat, data.home, home)
                 fat.flush()
                 f.fd.sync()
@@ -154,6 +158,7 @@ object Preparer {
                 if (kept != null) BootLines.checkKeptBoard(fat, data.r36s, kept)
                 if (panelRow != null) BootLines.checkPanel(fat, panels!!, panelRow)
                 if (handheld.carried()) BootLines.checkCarriedHandheld(fat, data, handheld)
+                if (ownLines != null) BootLines.checkOwn(fat, data.r36s, ownLines)
                 if (home != null) HomeFile.check(fat, data.home, home)
             }
         } catch (e: Exception) {
@@ -227,7 +232,7 @@ object Preparer {
      * the image handed to the writer, which a retry reads again (core.Cache)
      */
     fun clean(context: Context) {
-        for (f in Cache.deletable(workDir(context), served(context), Writes.busy.get())) {
+        for (f in Cache.deletable(workDir(context), served(context), Writes.busy.value)) {
             if (!f.delete()) android.util.Log.w("ZyperOS", "Can't delete ${f.path}")
         }
     }

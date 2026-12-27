@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "zyperdraw.h"
+#include "startwrites.h"
 #include "zyper.h"
 #include "link_screen.h"
 
@@ -200,6 +201,22 @@ void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
 	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
 
 	draw_zyper_pose(r, cx, cy, h, &p, dim, alpha);
+}
+
+bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, float tongue,
+                     SDL_Rect *box, int *cell)
+{
+	const zr_pose p = { tilt, tongue, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+	const zy_look o = zy_look_at(&p);
+	const float sc = render_scale(r);
+	int n, cpx, gx, gy, i;
+
+	zy_grid(h, sc, &n, &cpx);
+	if ((i = frame_for(r, n, &o)) < 0 || !g_zf[i].tex) return false;
+	zy_origin(n, cpx, sc, cx, cy, &gx, &gy);
+	*box = (SDL_Rect){ gx + g_zf[i].i0 * cpx, gy + g_zf[i].j0 * cpx, g_zf[i].w * cpx, g_zf[i].h * cpx };
+	*cell = cpx;
+	return true;
 }
 
 /* His shadow on Beard, DESIGN.md 10: there his beard is the ground's own
@@ -530,6 +547,11 @@ void battery_eta_keep(void)
 	else db_del(db_dev(), BATT_ETA_KEY);
 }
 
+static void eta_forget(void)
+{
+	db_del(db_dev(), BATT_ETA_KEY);
+}
+
 void battery_eta_restore(void)
 {
 	char line[BATT_ETA_SAVED];
@@ -544,8 +566,12 @@ void battery_eta_restore(void)
 	if (!db_get_str(db_dev(), BATT_ETA_KEY, line, sizeof line, "") || !line[0]) return;
 	batt_eta_load(&g_eta, line);
 	/* Taken back once: a start that ends without a power-off (a crash, a
-	 * power cut) leaves nothing for the next one to trust */
-	db_del(db_dev(), BATT_ETA_KEY);
+	 * power cut) leaves nothing for the next one to trust. The row goes
+	 * after the first frame (src/startwrites.h): it is a database write, and
+	 * the card's answer must not hold the home. A cut in the moment before
+	 * it leaves the row as a cut early in a start always did; the power-off,
+	 * which writes the row again, waits for the list first */
+	startwrites_add("the battery's kept use", eta_forget);
 	fprintf(stderr, "battery: the use since the last charge kept from before the power-off (%s)%s\n", line,
 	        g_eta.kept ? "" : ": not read");
 }
@@ -658,7 +684,7 @@ bool idle_held(void)
  * the answer means. A device left alone does what the power button does -
  * already the rule for Diatom's IDLE during a game. `grep -n idle_due` is the
  * list of screens that honor it, and it should have no gaps. */
-bool idle_due(app *a)
+static bool idle_ask(app *a, int seconds)
 {
 	bool input = false;
 	int b;
@@ -667,7 +693,7 @@ bool idle_due(app *a)
 	 * them, and a warning that comes due over a menu waits for the home */
 	heat_tick();
 	if (battery_empty()) return true;
-	a->idle.seconds = a->auto_off;
+	a->idle.seconds = seconds;
 	for (b = 0; b < IN_COUNT && !input; b++)
 		input = a->in.pressed[b] || a->in.down[b];
 	/* A stick off its dead middle is a hand on the device too, a button or
@@ -692,3 +718,7 @@ bool idle_due(app *a)
 		return due;
 	}
 }
+
+bool idle_due(app *a) { return idle_ask(a, a->auto_off); }
+
+bool idle_due_home(app *a) { return idle_ask(a, 0); }

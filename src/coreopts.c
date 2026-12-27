@@ -51,6 +51,13 @@ static const dev_default SHARED[] = {
 	{ "coreopt..mgba_frameskip",            "auto" },
 	{ "coreopt..snes9x_2010_frameskip",     "auto" },
 	{ "coreopt..genesis_plus_gx_frameskip", "auto" },
+	/* Genesis Plus GX Beehive with a Sega CD disc: no backup RAM cartridge,
+	 * as PicoDrive has none unless asked. The core's own default is one of
+	 * 512 KB that all games share, Saves/4Mbit_cart.brm: a save a game put
+	 * there would not be in the game's own save, nor on PicoDrive. Disabled
+	 * is no cartridge at all by mk/patches/genesis_plus_gx_beehive-no-cart.patch.
+	 * Stock Genesis Plus GX has the same option and plays no discs here. */
+	{ "coreopt..genesis_plus_gx_cart_size", "disabled" },
 	/* gpSP, the GBA shelf's second core, the same way: its "auto" skips a
 	 * frame its audio buffer status callback says is about to underrun
 	 * (libretro/libretro.c at the commit mk/build-small-cores.sh builds),
@@ -114,6 +121,11 @@ static const dev_default SHARED[] = {
 	 * default is Disabled; a monochrome game's player can pick a color in
 	 * Core Settings. */
 	{ "coreopt.J2ME.freej2me_backlightcolor", "Disabled" },
+	/* The PSP draws up to 60 pictures a second, as before Frame Rate had a
+	 * row. Auto and 30 are the player's to pick in Core Settings: Auto, the
+	 * core's own default (mk/patches/ppsspp-frame-rate.patch), changes a
+	 * game's rate while it is played. */
+	{ "coreopt.PSP.ppsspp_frame_rate", "60" },
 	{ NULL, NULL },
 };
 
@@ -162,6 +174,31 @@ bool coreopt_add(coreopt *set, int *n, int max, const char *key, const char *val
 	memcpy(set[*n].tag, tag, tl + 1);
 	(*n)++;
 	return true;
+}
+
+typedef struct { coreopt *set; int *n, max, lost; } reading;
+
+/* A row of the player's. Refused whole, not stored short: half a key=value
+ * pair is still a valid-looking one, and it would be sent to a core as
+ * though someone meant it. */
+static bool read_row(const char *key, const char *value, void *ctx)
+{
+	reading *r = ctx;
+
+	if (*r->n >= r->max) r->lost++;
+	else if (!coreopt_add(r->set, r->n, r->max, key, value) && strchr(key + strlen(PREFIX), '.'))
+		fprintf(stderr, "coreopts: entry too long, ignoring: %.40s\n", key);
+	return true;
+}
+
+int coreopts_read(db *lib, coreopt *set, int *n, int max)
+{
+	reading r = { set, n, max, 0 };
+
+	db_each_prefix(lib, PREFIX, read_row, &r);
+	if (r.lost)
+		fprintf(stderr, "coreopts: no room for %d of the options set in Core Settings, %d are sent\n", r.lost, max);
+	return r.lost;
 }
 
 /* As the library's ORDER BY key: "coreopt.<tag>.<option>", byte by byte,

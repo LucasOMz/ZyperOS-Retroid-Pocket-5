@@ -20,6 +20,8 @@ int pkdev_brightness_raw(int level) { return ladder[level]; }
 const char *const pkdev_backlight_file = BACKLIGHT;
 const char *const pkdev_menu_fb = NULL;
 const struct pklayer_ops *const pkdev_layer = NULL;
+const struct pkmotor_line *const pkdev_motor = NULL;
+const struct pkdev_motor_ops *const pkdev_app_motor = NULL;
 
 /* No FN switch on the H700 handhelds: nothing cuts the sound */
 bool pkdev_muted(void) { return false; }

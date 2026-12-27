@@ -225,7 +225,10 @@ RK3326 images do: `zyperos/ports-lib32.config` among the flavor's
 `board/zyperos/ports-libs-armhf.txt` lists them. A port may bring an old C++
 library, which then holds for everything in its process, so the image's
 graphics driver must not need the system's: plastron's Mesa has its own
-inside, and `scripts/ports-own-cxx.py` holds each built image to it.
+inside, and `scripts/ports-own-cxx.py` holds each built image to it. Where
+the GPU driver exists as 64-bit only, as on the TrimUI handhelds, the
+fragment is `zyperos/ports-lib32gl.config`: the same libraries, with `gl32/`
+in the place of Mesa.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
@@ -287,9 +290,14 @@ profile's `panel_twin` names the other profile, worn when the panel comes up
 (`launch.sh` lists each at its top), and what differs on this handheld: the
 functions `device_card`, `device_log`, `device_boot_mount`,
 `device_boot_unmount`, `device_resident` and `device_radios`, and
-`BACKLIGHT`, `WIFI_DOWN`, `OLD_USERDATA`, `EQ_SLAVE`, SDL's drivers and
-`ZYPEROS_SDL_PAD` where they are needed. Copy the closest one and turn off
-what is not tried.
+`BACKLIGHT`, `WIFI_DOWN`, `OLD_USERDATA`, `EQ_SLAVE`, `APP_FB`, SDL's drivers
+and `ZYPEROS_SDL_PAD` where they are needed. Copy the closest one and turn
+off what is not tried. `HAS_APPS=1` says the image carries the tools for
+apps and the handheld has portkeys; whether its kernel can hold an app's
+box is asked of the kernel when the first app is started. Leave
+`APPS_KERNEL` and `APPS_TRIED` out of a new port: with no line there are no
+apps and Apps on the home says that they are not ready there, and both come with the handheld's first app (docs/apps.md, "Which
+handhelds start apps").
 
 **Flash Drive** (the image's `usbdrive`, `HAS_USBDRIVE=1`) has the Pixel 2's
 facts built in. Another board states its own in
@@ -522,8 +530,8 @@ never guesses, each with where it came from.
   "vcc_host", "axp2202-drivevbus"); `NULL` where the tree has none.
 - **The USB port's policy:** `usb_shared_port` where one port serves the
   computer and accessories, and `usb_port` where the port is not a device
-  first (`host_default`, `udc_peer`, `host_demand`, `cable_hint`;
-  `src/usbport.h` says each). The board's side is `etc/default/usbrole`
+  first (`host_default`, `udc_peer`, `host_demand`, `cable_hint`) or where a
+  pad plugged into it works (`pads`); `src/usbport.h` says each. The board's side is `etc/default/usbrole`
   (`ROLE=host`, `device` or `demand`, or none to follow the ID pin; `SUPPLY`,
   `PIN`, `LINK_GADGET`) and `etc/default/usbgadget` (`PRODUCT`, `USERDATA`).
   A cable that needs code of its own has it beside the platform layer
@@ -634,7 +642,8 @@ say how each was found):
   is held rather than following the jack, `ALSA_CONFIG_PATH` in `device.sh`
   where alsa-lib's config is elsewhere, and `EQ_SLAVE` and `EQ_SLAVE_USB`
   there so the equalizer (`package/zyperos-eq`, `sd/zyperos/eq-port.sh`)
-  reaches a port's sound: unset, a port plays without it.
+  reaches a port's sound: unset, a port plays without it, and one with save
+  states cannot let go of the card (the same package's relay).
 - **A quiet speaker while a TV plays** (for the TV part of Share Screen,
   which no image has yet, so nothing asks for it today): `plat_speaker_quiet`,
   `plat_speaker_quiet_on` and `plat_speaker_quiet_kind`, all optional (the
@@ -1053,7 +1062,7 @@ in [docs/building.md](building.md)). For a new handheld:
 | `check-image-modules` | each driver a program or a start script loads by name is built into its kernel or gets into its root |
 | `check-splash-panel`, `check-splashbright` | the splash's pictures for each panel the image runs, and its first backlight |
 | `check-rgb-lights` | an RGB handheld's frame, levels and zones on its board |
-| `check-third-party-rows` | its package list has a row for each package its defconfig turns on that another board's list names |
+| `check-third-party-rows` | its package list has a row for each package its config turns on that another board's list names or that is plastron's own |
 | `check-pklayer` | the overlay over a port on a display engine's own layer (the A133 handhelds) |
 | `check-tour-shots`, `check-tour-chords` | the tutorial on it, its handheld inside its kept box (`--handheld-box tour`) |
 | `check-shaderdemo` | the Shader list's pictures for its panel, and its payload carrying them |
@@ -1084,12 +1093,14 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Wi-Fi.** Add the profile's `wifi`; in its image, `wpa_supplicant` with nl80211 and the chip's driver and firmware (or, for adapters, the Pixel 2's `linux-firmware` options, `aic8800` and `usb_modeswitch_data`). Check: `make check-devices`, `make check-modeswitch` (adapters). Say it in [the guide](guide.md#wi-fi-file-transfer-with-no-network).
 - **Hotspot (Wi-Fi File Transfer with no network).** Add `hostapd` with nl80211 in its image (`board/zyperos/zyperos.config` has it for the Rockchip images; an A133 image's defconfig names it). Check: `make check-captive`, `make check-p2page`. Say it in [the guide](guide.md#wi-fi-file-transfer-with-no-network).
 - **Bluetooth.** Add the profile's `bluetooth`; `bluez5_utils` and `bluez-alsa` in its image; `DEV_HELPER_BTPLAYER` and `DEV_HELPER_BTALSA` in its build. Check: `make check-devices`, `make check-pcmmix`. Say it in [the guide](guide.md#bluetooth).
+- **Bluetooth from a USB adapter.** Add the profile's `usb_bluetooth`; `bluez5_utils` and `bluez-alsa` in its image, and `btusb` in its kernel. Check: `make check-devices`, `make check-bt`. Say it in [the guide](guide.md#bluetooth).
 - **NES Player 2.** Add the profile's `player2` once it is tried; `DEV_HELPER_P2D` in its build. Check: `make check-p2`, `make check-p2d`, `make check-p2page`. Say it in [the guide](guide.md#player-2).
 - **Super Nintendo Player 2.** Add nothing beside NES Player 2: both of its cores are in `src/p2.c`'s list; a game played with a phone on it. Check: `make check-p2`, `make check-p2d`, `make check-play`. Say it in [the guide](guide.md#player-2).
 - **Link Cable over Wi-Fi.** Add the profile's `link_wifi` once it is tried. Check: `make check-link`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
 - **Link Cable over one USB-C cable.** Add the profile's `link_cable`; `usbrole` in its image, and its board's `etc/default/usbrole`. Check: `make check-link`, `make check-usbrole`, `make check-link-cut`. Say it in [the guide](guide.md#link-cable).
 - **Sync.** Add `BR2_PACKAGE_SYNCTHING=y` in its image's defconfig. Check: `make check-sync`. Say it in [the guide](guide.md#sync).
 - **Private Network with Meshnet.** Add `BR2_PACKAGE_ZYPER_MESHNET=y` in its image's defconfig, and `CONFIG_TUN` in its kernel. Check: `make check-mesh`, `make check-mesh-page`.
+- **Share Games.** Add nothing of its own: the profile's `wifi`, and `link_cable` for one USB-C cable between two. Check: `make check-share`, `make check-sharecable`, `make check-sendgame`.
 - **Private Network with Tailscale.** Add `BR2_PACKAGE_ZYPER_TAILSCALE=y` in its image's defconfig, and `CONFIG_TUN` in its kernel. Check: `make check-mesh`, `make check-mesh-walk`.
 - **Album backup to Immich.** Add nothing of its own, where it has Wi-Fi. Check: `make check-immich`, `make check-immich-walk`.
 - **Album on Wi-Fi File Transfer's page.** Add nothing of its own, where it has Wi-Fi. Check: `make check-album`.
@@ -1098,7 +1109,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **USB Wi-Fi adapter turned off with the handheld.** Add the kernel's patch, where its Wi-Fi is a USB adapter.
 - **Flash Drive.** Add `usbdrive` in its image, with its board's facts where its port is a host by default (`USBDRIVE_FACTS`), and `HAS_USBDRIVE=1` in `sd/<id>/device.sh`. Check: `make check-usbdrive`, `make check-usbhold`. Say it in [the guide](guide.md#plugging-into-a-computer).
 - **A phone's internet over USB.** Add `CONFIG_USB_NET_RNDIS_HOST` in its kernel and a port that powers a phone; `plat_phone_link` in its platform layer (`src/device/usbhost.c`). Check: `make check-usbrole`. Say it in [the guide](guide.md#plugging-something-in).
-- **USB pads and keyboards.** Add `CONFIG_USB_HID` in its kernel and a port that powers one.
+- **USB pads and keyboards.** Add `CONFIG_USB_HID` in its kernel, a port that powers one, and `usb_port.pads` in its profile. Check: `make check-outpad`, `make check-ownkeys`. Say it in [the guide](guide.md#a-usb-pad-or-keyboard).
 - **Sound on a USB-C DAC.** Add `CONFIG_SND_USB_AUDIO` in its kernel, a port that powers one, and `plat_usb_audio_present` in its platform layer. Check: `make check-audioout`.
 - **File Transfer over the cable.** Add its board's `etc/init.d/S*usbgadget`; `plat_cable_link` in its platform layer. Check: `make check-cableway`. Say it in [the guide](guide.md#file-transfer).
 - **SSH over the cable.** Add `dropbear` in its image, and `IMAGE_NEEDS` in its flavor. Check: `make check-plastron-flavors`. Say it in [the guide](guide.md#ssh-over-the-cable).
@@ -1118,6 +1129,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel. Check: `make check-zycap`, `make check-sysrec`.
 - **Clock screensaver.** Add nothing. Check: `make check-saver`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
+- **Russian language.** Add nothing: it comes with the launcher. Check: `make check-strings`, `make check-i18n-shots`.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
@@ -1129,6 +1141,9 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **LED Lights.** Add the profile's `side_lights`; plastron's `gauge` in its image, and its board's gauge file. Check: `make check-sidelights`, `make check-gauge`.
 - **LED Lights' Color.** Add `rgb_lights` and `light_zones`, or `one_light`; `FRAME_LEVELS` and `FRAME_ZONES` in its board's gauge file. Check: `make check-rgb-lights`, `make check-devices`.
 - **Hardware watchdog.** Add `hwdog` in its image, its inittab lines, the kernel's watchdog driver and the tree's node (step 4). Check: `make check-hwdog-devices`.
+- **A kernel that starts sooner.** Add the kernel's `Image.lz4` in its image and its flavor, with a U-Boot that unpacks it at speed (`docs/updates.md`, The kernel's form). Check: `make check-plastron-flavors`.
+- **The last home first at a start.** Add `zystart` in its board's own config, with a header of its power chip's and panel's facts (`package/zystart/src/r36s.h`). Check: `make check-zystart`.
+- **A loader that starts sooner.** Add `package/quickload` and a loader built for its chip and memory (`board/r36s/u-boot/quick`), its place in the image free, and a start on a real one. Check: `make check-quickload`.
 - **How long POWER is held to turn it on.** Add the profile's `pwron`, its power chip from `src/device/pwron_chips.h`. Check: `make check-pwron`, `make check-power-walk`.
 - **Safe power off from a freeze.** Add `-p` on hwdog's two inittab lines, under the time its power chip cuts the power at. Check: `make check-hwdog`.
 - **Temperature.** Add the profile's `thermal_zones`, by its device tree's names. Check: `make check-devices`.
@@ -1138,10 +1153,20 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **A card without its closed files says what to do.** Add the picture at its panel's size (`design/tools/genclosed.py`). Check: `make check-closedpic`, `make check-brick-closed`.
 - **Second card slot.** Add `card_slots` and `slot2_name`; `cardslot` in its image and its board's `etc/default/cardslot` (step 2). Check: `make check-cardslot-image`, `make check-card2`.
 - **Search page and All Games.** Add nothing: it comes with the launcher. Check: `make check-allgames`, `make check-searchpage`.
+- **Free games on a new card.** Add `image = "starter.squashfs"` in the second system slot of its board's `genimage.cfg`. Check: `make check-starter`, `make check-starter-home`.
+- **Beehive packs.** Add nothing: it comes with the card. Check: `make check-core-takes`, `make check-vendor-missing`. Say it in [the guide](guide.md#beehive-packs).
+- **MSX2 cartridges start with no BIOS brought.** Add nothing: its payload takes the files with the core. Check: `make check-bios`, `make check-launch-start`, `sh mk/msx-bios-check.sh`.
 - **PortMaster ports.** Add `DEV_HELPER_PORTS` and `DEV_HELPER_PORTKEYS` in its build; `tools/pkdev_<backend>.c`; `HAS_PORTS` and the rest in `sd/<id>/device.sh`. Check: `make check-portkernel`, `make check-portlibs`, `make check-pkkeys`. Say it in [the guide](guide.md#portmaster).
-- **Rumble in ports.** Add the motor on its pad's driver (`has_rumble`), or a pad for ports that has it. Check: `make check-rumble`. Say it in [the guide](guide.md#rumble).
-- **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor, where its GPU's driver has a 32-bit build. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
+- **Rumble in ports.** Add its motor's force feedback, or its line as `pkdev_motor` in its `tools/pkdev_<backend>.c`. Check: `make check-rumble`, `make check-pkmotor`. Say it in [the guide](guide.md#rumble).
+- **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor where its GPU's driver has a 32-bit build, `zyperos/ports-lib32gl.config` where it has none. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
+- **Vulkan for ports.** Add `BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one. Check: `make check-portgfx`, `make check-pico8-display`. Say it in [the guide](guide.md#portmaster).
+- **App store.** Add `DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one. Check: `make check-zyapp`, `make check-appslevel`, `make check-app-run`. Say it in [the guide](guide.md#apps).
+- **Files, with its text editor.** Add nothing of its own, where it starts apps. Check: `make check-zyapp`. Say it in [the guide](guide.md#files).
+- **Book reader.** Add nothing of its own, where it starts apps. Check: `make check-zyapp`. Say it in [the guide](guide.md#books).
+- **Video in apps.** Add the profile's `video`, from `tools/zyvideo-bench.c` run on one. Check: `make check-zyvideo`.
+- **Save states for Java games.** Add `BR2_PACKAGE_ZYPEROS_CRIU=y` in its image's defconfig, the kernel options `linux-px2.config` has for it, and a Java game saved and loaded on a real one. Check: `make check-savekernel`, `make check-resumesave`. Say it in [the guide](guide.md#j2me).
+- **Save states in ports.** Add as for Java games, and a port on the list, saved and loaded on a real one. Check: `make check-portstate`, `make check-port-nostates`. Say it in [the guide](guide.md#portmaster).
 - **PICO-8 Shader and Border.** Add `DEV_HELPER_P8FX` in its build. Check: `make check-p8fx`, `make check-gpu-upright`. Say it in [the guide](guide.md#pico-8).
 - **A screenshot as a game's cover.** Add nothing. Check: `make check-media`.
 - **Screen recording.** Add `rec_systems`, each system in it measured on one.

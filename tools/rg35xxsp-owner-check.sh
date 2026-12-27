@@ -17,8 +17,10 @@
 # 2. usbrole in the image (its defconfig), respawned by init (the inittab
 #    the image takes), and building its link job;
 # 3. no other writer: the start script binds nothing at boot where the board
-#    names LINK_GADGET (Developer Mode told to usbrole instead), and the card
-#    script runs no usbdrive (HAS_USBDRIVE=0);
+#    names LINK_GADGET (Developer Mode told to usbrole instead), and Flash
+#    Drive's usbdrive asks usbrole too: the board's own usbdrive facts name
+#    usbrole's folder as the link's owner and the cable's power the launcher
+#    reads, and the card script starts it only on an image built with them;
 # 4. the launcher (src/device/rg35xxsp.c) asks usbrole in its own folder and
 #    gives its link an owner, so it never writes the gadget's UDC file;
 # 5. the cable's network the launcher brings up is the one the image is set up
@@ -86,9 +88,42 @@ grep -q 'link\.c' $B/package/usbrole/usbrole.mk && grep -q 'linkio\.c' $B/packag
 code "$sg" | grep -q 'link_owner=1' && code "$sg" | grep -q '"$link_owner" = 0' &&
 	ok "the start script binds nothing at boot where the board names LINK_GADGET, and tells usbrole Developer Mode" ||
 	bad "${sg#$B/} binds the gadget at boot whatever the board's LINK_GADGET: two writers of the controller"
-grep -Eq '^HAS_USBDRIVE=0([[:space:]]|$)' sd/rg35xxsp/device.sh &&
-	ok "the card script runs no usbdrive (HAS_USBDRIVE=0), which would write the gadget with no owner" ||
-	bad "sd/rg35xxsp/device.sh runs usbdrive, which has no owner's facts for this board"
+uf=$B/board/rg35xxsp/usbdrive.h
+# The card script beside an image's has line (/etc/zyperos/system): Flash Drive
+# only with an image whose usbdrive has the board's facts. 1.1.2's has not, and
+# a card's files can be newer than its image.
+sys=$(mktemp) || exit 1
+trap 'rm -f "$sys"' EXIT
+runs() { # the image's has line -> HAS_USBDRIVE as launch.sh gets it
+	printf 'version 1\ndevice rg35xxsp\n%s\n' "$1" > "$sys"
+	sed "s|/etc/zyperos/system|$sys|g" sd/rg35xxsp/device.sh > "$sys.sh"
+	SDCARD=/nowhere sh -c '. "$1"; echo "$HAS_USBDRIVE"' sh "$sys.sh"
+	rm -f "$sys.sh"
+}
+v=$(runs 'has usbdrive usbdrive-hold hostapd')
+[ "$v" = 1 ] &&
+	ok "the card script runs usbdrive on an image whose usbdrive has the board's facts (has usbdrive-hold)" ||
+	bad "the card script leaves Flash Drive off (HAS_USBDRIVE='$v') on an image whose usbdrive has the board's facts"
+for has in 'has usbdrive hostapd' 'has'; do
+	v=$(runs "$has")
+	[ "$v" = 0 ] &&
+		ok "it runs no usbdrive on an image from before them ('$has')" ||
+		bad "it runs usbdrive (HAS_USBDRIVE='$v') on an image with '$has': the Pixel 2's facts, a second writer of the port, and the card mounted with the computer on it"
+done
+if [ -f "$uf" ]; then
+	run=$(cdef $B/package/usbrole/src/usbrole.c RUN_DIR)
+	[ -n "$run" ] && [ "$(cdef "$uf" DEV_LINK_OWNER)" = "$run" ] &&
+		ok "Flash Drive's usbdrive asks usbrole for the gadget's binds (DEV_LINK_OWNER=$run): no second writer" ||
+		bad "${uf#$B/}'s DEV_LINK_OWNER is not usbrole's RUN_DIR '$run': usbdrive would write the gadget beside usbrole"
+	[ "$(cdef "$uf" DEV_VBUS_IN)" = "$online" ] &&
+		ok "usbdrive reads the cable's power where usbrole and the launcher do ($online)" ||
+		bad "${uf#$B/}'s DEV_VBUS_IN '$(cdef "$uf" DEV_VBUS_IN)' is not the launcher's '$online'"
+	[ "$(cdef "$uf" DEV_GADGET)" = "$made" ] &&
+		ok "usbdrive's gadget is the one usbrole owns ($made)" ||
+		bad "${uf#$B/}'s DEV_GADGET '$(cdef "$uf" DEV_GADGET)' is not LINK_GADGET '$made'"
+else
+	bad "board/rg35xxsp/usbdrive.h is missing: usbdrive would take the Pixel 2's facts and write the gadget with no owner"
+fi
 
 # 4. The launcher asks usbrole, in usbrole's folder
 run=$(cdef $B/package/usbrole/src/usbrole.c RUN_DIR)

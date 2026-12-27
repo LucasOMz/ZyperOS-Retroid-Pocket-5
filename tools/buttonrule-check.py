@@ -43,7 +43,7 @@ EXCEPT = {
     # A player's transport: the lock over a video, the play mode, the speed
     "player": {"src/nowplaying_screen.c:keys_lock", "src/nowplaying_screen.c:mp4_now_screen_run"},
     # No key of a screen's: the pad's own table, a walk's or a shot's key by name
-    "names": {"src/ctltab_screen.c:a table", "src/dl_screen.c:dl_test", "src/main.c:main",
+    "names": {"src/ctltab_screen.c:a table", "src/outpad.c:a table", "src/dl_screen.c:dl_test", "src/main.c:main",
               "src/scraper_screen.c:scp_test"},
     # Zyper's bubble after a restart waits over the home for one key, the report
     "report": {"src/main.c:restart_said_keys"},
@@ -52,6 +52,8 @@ EXCEPT = {
 }
 
 READS = {
+    "src/apps_screen.c:apps_keys": {"X": "details", "Y": "nothing"},          # an app has nothing to start over from
+    "src/apps_screen.c:details_key": {"X": "close"},
     "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},
     "src/album_screen.c:picture_keys": {"X": "details"},
     "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
@@ -59,6 +61,7 @@ READS = {
     "src/cheats_screen.c:on_key": {"X": "quit", "Y": "second"},               # Search
     "src/coreopts_page.c:cop_key": {"X": "quit"},
     "src/ctltab_screen.c:a table": {"X": "names", "Y": "names"},
+    "src/outpad.c:a table": {"X": "names", "Y": "names"},    # a USB pad's buttons, by the launcher's own
     "src/ctltab_screen.c:page_key": {"X": "nothing"},
     "src/ctltab_screen.c:pick_key": {"Y": "both"},
     "src/devtools_screen.c:pages_run": {"Y": "second"},                       # Snapshot
@@ -96,12 +99,19 @@ READS = {
     "src/report_screen.c:sends_screen": {"X": "close"},
     "src/scraper_screen.c:scp_page": {"X": "owed", "Y": "second"},            # Systems, Stop
     "src/scraper_screen.c:scp_test": {"X": "names", "Y": "names"},
+    "src/share_screen.c:details_key": {"X": "close"},
+    "src/share_screen.c:page_input_guarded": {"X": "details", "Y": "nothing"},
+    "src/share_screen.c:share_pick_keys": {"Y": "second"},    # picks the game
     "src/shareview_screen.c:pass_begin": {"X": "quit", "Y": "nothing"},
+    "src/shelf_draw.c:add_page": {"X": "nothing", "Y": "second"},            # the same, X only sounds its no
     "src/shelf_draw.c:empty_keys": {"Y": "second"},                           # Wi-Fi File Transfer
     "src/search_page.c:search_page_run": {"X": "details", "Y": "second"},        # From the Start
     "src/shelf_keys.c:shelf_move": {"X": "nothing", "Y": "nothing"},          # the jump's letter goes
     "src/shelf_keys.c:update_games": {"X": "details", "Y": "second"},         # From the Start
     "src/stats_screen.c:stats_screen": {"Y": "second"},                       # By Game, By System
+    "src/store_page.c:store_page_run": {"X": "details", "Y": "nothing"},      # an app on the card
+    "src/store_screen.c:front_run": {"X": "details", "Y": "nothing"},         # the same, on the list
+    "src/store_screen.c:store_closed_run": {"X": "nothing", "Y": "nothing"},  # deny
     "src/stickcal_screen.c:measure": {"Y": "second"},                         # Skip Stick
     "src/stickcal_screen.c:try_it": {"Y": "second"},                          # the gains before
     "src/storage_screen.c:storage_screen": {"X": "details", "Y": "second"},      # the list's order

@@ -276,6 +276,221 @@ search, for a review by hand. What the last week cost:
 npx wrangler d1 execute board --remote --command "SELECT COUNT(*) AS reviews, SUM(cost_micro) / 1e6 AS dollars, AVG(cost_micro) / 1e6 AS per_post FROM bot_reviews WHERE created_at > (unixepoch() - 7 * 86400) * 1000"
 ```
 
+## Apps, the Board's side of the app store
+
+The store's catalog is a repository of its own (`ZyperOS-Apps`), where each
+pull request sends one app ([docs/apps.md](../docs/apps.md), "The catalog").
+Every decision about an app is made and kept here (`src/apps.js`), and the
+catalog follows: the Board sets the required status `board/decision` on a
+pull request's last commit, and writes `stops.txt`, `left.txt` and an
+entry's `board` line on its `main`.
+
+**It is off.** Until `APPS = "on"` is in `wrangler.toml`, no route of it
+answers, the timer does nothing for it, no page shows an app, and a
+maintainer's tools have none of its tools. The migration only adds tables, and
+with the setting off none of them is read, so a deploy that comes before the
+migration breaks no page.
+
+How one version of an app goes, with the setting on:
+
+1. **In.** The catalog's webhook (`/board/hooks/apps`, `src/apps-hook.js`)
+   tells of a pull request and of the status `checks` on a commit. A
+   delivery only says where to look: the Board keeps a number, a commit and
+   an account's number from it, never a title or a text, and asks GitHub
+   itself for everything a decision rests on.
+2. **What it decides on, and nothing else.** A pull request that changes one
+   `apps/<id>/app.txt` and no other file (GitHub's list of its files, whole:
+   the pull request's own count must be the number listed); whose last
+   commit has the commit status `checks`, green, set by GitHub Actions' own
+   account, by its login, its kind and its number (`APPS_ACTIONS_BOT_ID`;
+   the catalog sets the status from `main`; a job named `checks` is a check
+   run, which a pull request can bring, and is never asked for); and whose
+   report, read only from the run that status points to, is of this app and
+   of the source's commit the entry names, with `passed` worked out from its
+   checks. Anything else (two files, another account's status, an answer
+   that lacks a field, a report that does not read) is no decision: never a
+   yes. A report that cannot be trusted is a maintainer's row, and cannot be
+   approved.
+3. **The item.** When the checks first pass, the app gets its item, in its
+   sender's name (the Board person with the GitHub account that sent it, or
+   theirs at their first sign-in), on the board at once. Its page shows the
+   report's facts: what it is, its size, what it asks for and why, the
+   pictures, the source and what changed. A new version is a comment in the
+   same item. The Apps area (`/board/apps`) lists every app with its state.
+4. **ZyperBot** reads the report's facts and a summary of the source's
+   changes on the next timer tick (`src/apps-bot.js`), with the model, the
+   key and the day's share its review of posts has. Its whole answer is
+   `clear` or `flag`, with reasons from a fixed list. The Board adds the
+   reasons it finds by itself in the report. One reason from either, and it
+   is a maintainer's. The internet for the first time, the whole card
+   (`asks card`, in every version, new or not) and a process start always
+   are, whatever ZyperBot answers: words in a submission can talk it into a
+   clear, and a clear alone approves none of those. With no key, every
+   version is a maintainer's.
+5. **48 hours** (`WAIT_MS`) after a clear with no reason, in the open: anyone
+   can read the item and report the app. They are one commit's: a new commit
+   has no status, no clock and no review, and starts again. When they end
+   with no flag and no report, the Board asks GitHub again (the pull request
+   open, on `main`, its last commit still the one reviewed, one entry
+   changed, `checks` still green from the same run), and only then sets
+   `board/decision` to success. Then the Board merges the pull request
+   itself, by squash, naming that commit, so GitHub refuses one that moved;
+   the commit on `main` carries the Board's words, not the pull request's.
+   The commit merged is the one the yes was given for, as the record held
+   it then: the pull request is read again, and one that ends elsewhere, or
+   an app someone reported since the yes, is not merged. A merge that does
+   not happen is one row for a maintainer, tried again only when a
+   maintainer approves again. The catalog builds again, signs
+   and publishes; the entry gets its `board` line at the merge. The item
+   says In the store only when the catalog's publish run ended well.
+6. **A maintainer's row** in the Control Room for each flagged app, with ZyperBot's
+   line and the reasons: Approve (the same questions to GitHub, then green at
+   once, and the merge), Refuse with a reason (red, with the reason as the
+   status's line and a comment on the item), or, for what people left on
+   the app, set aside. A yes, a no and a set-aside are for what the page
+   showed: the commit, and the newest decision on the app. The form carries
+   both (a tool's draft too, in its words). When the app has another commit
+   by then, or a report came that the page did not show, the answer is that
+   it changed; and only the reports, holds and refusals the page showed are
+   answered. Undo takes back a
+   refusal, ZyperBot's clear while it waits, and an approval only until the
+   merge, which follows the yes at once: so only one GitHub did not merge.
+   What is undone is held for a maintainer, never sent on by itself.
+   **What a person left on an app stays on it:** a report, a maintainer's
+   hold and a refusal are rows of their own, the app's, and no new commit,
+   close or new pull request sheds them. While one is open, every version
+   of that app is a maintainer's and none reaches ZyperBot or the 48 hours.
+   A maintainer answers them: by approving a version, or by setting them
+   aside, which sends the version back to ZyperBot and a new 48 hours.
+7. **Report this app**, on its item, is the Board's own bug form, named for
+   the app (`/board/new?kind=bug&app=<id>`; a handheld's short link carries
+   it as `a=<id>`). It flags the app's record, which stops the 48 hours.
+8. **Stop**, on the item: a reason in one line and a build: the one typed,
+   or the one in the store as the page showed it (a tool names it). A page
+   that shows another build than the store has now is old, and is refused.
+   A build that is merged and on its way to the store counts as the store's
+   here, and the form says so.
+   A build below the store's leaves the store's build running, so it needs
+   its own tick, and the answer says so. A stop never lowers a stop that
+   is there: only Undo does. The Board commits the app's line to the catalog's
+   `stops.txt`, which publishes a new list at once; the item says Stopped
+   and why, and its maker and followers hear. Undo takes the line out.
+   **Leaving** is the same for `left.txt`: a maintainer's step, the maker's
+   own on the item, or the merge of a pull request that deletes the entry.
+
+Every one of these is a row of `app_decisions`: who or what (the Board's own
+rules, ZyperBot, a maintainer, the maker, a report), when, what, why, and who
+undid it. An app's item lists them.
+
+**Whose an id is.** An id is its maker's from the day a version of it is
+published: the maker is the account whose pull request was merged and
+published first, as that pull request's row kept it at the merge. A version
+that is merged and not in the store yet holds the id: no other pull request
+takes the record in that time, and the ones that waited are judged again
+after the publish. Until an app is in the store its id is only lent to the
+sender of the version being decided. A pull request that stands there with no report that passed
+holds no id, and an app that was never in the store gives the id up when it
+is taken back or refused. For an app in the store, a version from another
+account is a maintainer's, and the maker's own does not wait behind it.
+
+**The sender and the source's owner.** Whoever's pull request is published
+becomes an app's maker, so the sender has to be the account the source's
+address names as its owner on GitHub (any case). A version from any other
+account (a member of the organization that owns the repository, a source
+kept on another host, someone else's repository) is a maintainer's, every
+time, until a maintainer approved a version of that app from that account
+and from that source, and it was merged: the approval's row names the
+account, the merged pull request's row names the source that went out, and
+the account's next version from the same source finds both. Another
+repository from the same account is looked at again.
+
+**Two pull requests that end at the same commit.** The catalog sets no
+`checks` for such a commit, and the Board does not stay silent: the app is
+a maintainer's row that names each pull request and who sent it, and a
+clock that ran for the first one stops. A maintainer's Set aside starts it
+again; the same pull requests at that commit are flagged once. An app is
+marked only when one of them is the version being decided for it, or when
+it has none: pull requests that copy each other's commit beside an app's
+own version are held on their own rows, shown in the Control Room, and do not
+touch that app's state or its clock.
+
+**One step at a time.** The merge of what was approved, a stop, a leave and
+an Undo each take the app's record first, in one statement, and give it
+back on every way out. The merge's own statement says what the yes was for
+(approved, that pull request at that commit, nothing a person left
+unanswered), so a stop or an Undo that came since the yes is seen, and it
+is kept until the pull request's row says merged. An Undo reads the app,
+its pull request and the newest decision again once it holds the record.
+While one step holds the app another answers "try again" and writes
+nothing; a step that never came back holds it for a minute at most.
+
+**A delivery that never came.** On the timer the Board reads the catalog's
+open pull requests (the 50 last changed) and takes any whose commit or whose
+`checks` it has not seen, a close it did not hear of, and the last publish
+run's end while a merged version waits for one: each the way its delivery
+would have gone, with the same questions to GitHub, and a bounded number of
+them a pass.
+
+A maintainer's assistant has `app_decisions` (what waits, with the reasons
+and the facts), `app_approve`, `app_refuse` and `app_stop`. The three that
+change something wait as drafts for the maintainer's OK in the browser, as
+every public change of a tool does.
+
+What a deploy with Apps on needs, once:
+
+1. **The migration** `0041_apps.sql`: the tables `apps`, `app_pulls` and
+   `app_decisions`, and nothing else. To take it back: turn the setting
+   off, then `DROP TABLE app_decisions; DROP TABLE app_pulls; DROP TABLE
+   apps;` (the items made for apps stay, as plain items).
+2. **The Board's GitHub App**, installed on the catalog's repository alone,
+   with these repository permissions: Commit statuses read and write (it
+   sets `board/decision` and reads `checks`), Contents read and write
+   (`stops.txt`, `left.txt`, the `board` line, the merge), Pull requests
+   read and write (the merge), Actions read (the report's artifact),
+   Metadata read. Its id goes in
+   `APPS_APP_ID` and its installation's in `APPS_APP_INSTALLATION` (both in
+   `wrangler.toml`); its private key, as PKCS#8 (`openssl pkcs8 -topk8
+   -nocrypt -in the-file-github-gave.pem`), in the secret `APPS_APP_KEY`.
+   To read it back before the setting is on: `curl -s -X POST -H
+   "Authorization: Bearer $IMPORT_TOKEN" https://zyperos.com/board/admin/apps-key`
+   asks GitHub, by reading alone, for the installation by the App's own
+   proof and for the repositories a read-only token of it sees. It must
+   say `"ok": true` with the App's name, the account and the catalog as
+   the one repository; a wrong key, id or installation says why. It never
+   says the key, the proof or a token.
+   The Board makes a token for each call with only that call's rights: one
+   that reads never writes. For a try-out without the App, two fine-grained
+   tokens for that one repository do the same: `APPS_READ_TOKEN` (Actions,
+   Commit statuses, Contents, Pull requests: read) and `APPS_WRITE_TOKEN`
+   (Commit statuses, Contents and Pull requests: write).
+3. **The catalog's ruleset** (`rulesets/main.json` there): the App's id as
+   the `integration_id` of `board/decision`, so no other token's status of
+   that name counts, and the App on the bypass list, so it can write the
+   three files to `main`. A status set with a try-out token is not the
+   App's, and meets no such ruleset.
+4. **The webhook**, in the catalog's Settings > Webhooks: payload URL
+   `https://zyperos.com/board/hooks/apps`, content type JSON, a secret of
+   its own (not this repository's), and the events Pull requests, Statuses
+   and Workflow runs. The secret goes in `APPS_WEBHOOK_SECRET`.
+5. **The number of GitHub Actions' own account**, in `APPS_ACTIONS_BOT_ID`
+   in `wrangler.toml`: read it from GitHub at the deploy and set it
+   (`gh api 'users/github-actions[bot]' --jq .id`). The status `checks`
+   counts only from the account with that number, that login and the kind
+   Bot. With none set, the Board decides nothing.
+6. `APPS_REPO` in `wrangler.toml` names the catalog (`tarikbc/ZyperOS-Apps`),
+   then `APPS = "on"`.
+
+```sh
+npx wrangler secret put APPS_WEBHOOK_SECRET
+npx wrangler secret put APPS_APP_KEY
+```
+
+What a week of ZyperBot's app reviews cost:
+
+```sh
+npx wrangler d1 execute board --remote --command "SELECT COUNT(*) AS reviews, SUM(cost_micro) / 1e6 AS dollars FROM app_decisions WHERE by = 'zyperbot' AND created_at > (unixepoch() - 7 * 86400) * 1000"
+```
+
 ## Deploy
 
 ```sh

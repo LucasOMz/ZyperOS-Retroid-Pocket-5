@@ -5,6 +5,7 @@
 #include "app.h"
 #include "card2_shelf.h"
 #include "cheevos.h"
+#include "dl_screen.h"
 #include "dlq.h"
 #include "ds/flex.h"
 #include "ds/layout.h"
@@ -883,7 +884,7 @@ static void rdl_page(app *a)
 			} else if (!v->net) {
 				uisound_play(DS_SOUND_DENY);
 				result_message(a, T(S_SYSMENU_CHEEVOS), MSG_NEEDS_WIFI);
-			} else {
+			} else if (downloads_phone_ok(a)) {
 				uisound_play(DS_SOUND_ACCEPT);
 				rdl_start(v, plat_now_ms());
 			}

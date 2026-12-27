@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Diatom transport: the launcher's side of the socket to the resident
  * emulator. Nothing in it knows which device it runs on. */
+#include "startparent.h"
 #include "diatompid.h"
 #include "gamestall.h"
 #include "device.h"
@@ -104,6 +105,7 @@ static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
 /* The state a game was to go on from that its core refused (Diatom's
  * REFUSED, plat_resident_refused): taken by dline from wherever it comes */
 static char d_refused[1024];
+static bool d_refused_new;       /* not said over the game yet */
 /* A frame of the game's has reached the panel since the launcher let it go
  * (Diatom's SHOWN, plat_resident_shown): taken by dline the same way */
 static bool d_shown;
@@ -157,6 +159,7 @@ static bool d_refused_take(void)
 	if (len >= sizeof d_refused) len = sizeof d_refused - 1;
 	memcpy(d_refused, dbuf + 13, len);
 	d_refused[len] = '\0';
+	d_refused_new = true;
 	memmove(dbuf, nl + 1, dused - (size_t)(nl - dbuf) - 1);
 	dused -= (size_t)(nl - dbuf) + 1;
 	return true;
@@ -263,7 +266,7 @@ static pid_t diatom_pid(unsigned *age_ms)
 	if (!f) return -1;
 	if (fscanf(f, "%ld", &v) != 1) v = 0;
 	fclose(f);
-	return diatom_pid_is("/proc", v, getppid(), age_ms) ? (pid_t)v : -1;
+	return diatom_pid_is("/proc", v, start_parent(), age_ms) ? (pid_t)v : -1;
 }
 
 static char d_audio_dev[128];
@@ -516,6 +519,13 @@ static void d_note_stick(const char *l)
 	if (d_on_stick) d_on_stick(l[9] == '1');
 }
 
+/* "RATE\tfps=30" */
+static void (*d_on_rate)(int fps);
+
+void plat_resident_on_rate(void (*fn)(int fps)) { d_on_rate = fn; }
+
+static void d_note_rate(const char *l) { if (d_on_rate) d_on_rate(atoi(l + 9)); }
+
 static void (*d_on_disk)(const char *state, int disk, char side);
 
 void plat_resident_on_disk(void (*fn)(const char *state, int disk, char side)) { d_on_disk = fn; }
@@ -540,6 +550,11 @@ void plat_resident_on_quick(void (*fn)(int what, const char *path)) { d_on_quick
 static bool (*d_on_idle)(void);
 
 void plat_resident_on_idle(bool (*fn)(void)) { d_on_idle = fn; }
+
+/* Diatom's ALONE: how long until its IDLE, 0 as somebody is back */
+static void (*d_on_alone)(int ms);
+
+void plat_resident_on_alone(void (*fn)(int ms)) { d_on_alone = fn; }
 
 /* The player's hotkeys (src/hotkeys.h) that are the launcher's to carry
  * out: a screenshot written (SHOT path=), the next shader or display mode
@@ -706,17 +721,19 @@ static bool d_ends_start(const char *code)
 
 /* An ERROR line that came before RUNNING: a core that would not load says
  * why (code=core_load, diatom/src/corefail.h), and so does a game whose zip
- * is damaged (code=rom_unreadable, why=damaged), and the launcher keeps it
- * for the shelf to say. Any other refusal is left to the log. */
+ * or pack is damaged (code=rom_unreadable, why=damaged), and the launcher
+ * keeps it for the shelf to say. A core that refused the game for a reason it
+ * does not give (code=rom_unreadable alone) is kept too: firmware that is not
+ * there may be why (bios_check_refused, bios_set_missing). Any other refusal is left to the
+ * log. */
 static void d_note_start_error(const char *line)
 {
 	plat_start_error e;
 
 	memset(&e, 0, sizeof e);
 	d_field(line, "code", e.code, sizeof e.code);
+	if (strcmp(e.code, "core_load") != 0 && strcmp(e.code, "rom_unreadable") != 0) return;
 	d_field(line, "why", e.why, sizeof e.why);
-	if (strcmp(e.code, "core_load") != 0 &&
-	    (strcmp(e.code, "rom_unreadable") != 0 || strcmp(e.why, "damaged") != 0)) return;
 	d_field(line, "name", e.name, sizeof e.name);
 	d_field(line, "version", e.version, sizeof e.version);
 	d_field(line, "msg", e.core, sizeof e.core);
@@ -764,6 +781,7 @@ bool plat_resident_send(const plat_game_run *run)
 
 		if (!dconnect()) return false;
 		while ((l = dline(0))) { }                 /* drop stale events */
+		d_refused_new = false;
 		/* The drain is also what finds a connection Diatom closed under us:
 		 * it reads the EOF and closes our end. Connect again rather than
 		 * send a game into nothing - which failed the first launch after
@@ -1259,6 +1277,7 @@ bool plat_resident_sync_rect(int timeout_ms)
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "RATE\tfps=", 9) == 0) d_note_rate(l);
 	}
 	return false;
 }
@@ -1284,6 +1303,7 @@ bool plat_resident_sync_screens(int timeout_ms)
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "RATE\tfps=", 9) == 0) d_note_rate(l);
 	}
 	return false;
 }
@@ -1324,6 +1344,7 @@ bool plat_resident_sync_line(const char *prefix, char *out, size_t n, int timeou
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "RATE\tfps=", 9) == 0) d_note_rate(l);
 	}
 	return false;
 }
@@ -1378,6 +1399,7 @@ bool plat_resident_options(void (*fn)(const char *line, void *ctx), void *ctx,
 		else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 		else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
 		else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+		else if (strncmp(l, "RATE\tfps=", 9) == 0) d_note_rate(l);
 	}
 	return got > 0;
 }
@@ -1446,9 +1468,20 @@ static bool d_crashed;
 
 bool plat_resident_crashed(void) { return d_crashed; }
 
+/* After STOP, the time for Diatom to say something more: SIGTERM, then
+ * SIGKILL. Longer once it has said that the game is over and that it writes
+ * the way out to the card (WRITING on=1): a PSP game's state is 18 MB. On a
+ * GKD Pixel 2 that took 0.3 to 1.0 s, and 10.2 s once (2026-12-26); 30 s is a
+ * chosen number, three times that. Ended in there, the game starts from an
+ * older place. */
+#define STOP_TERM_MS    2500
+#define STOP_KILL_MS    5000
+#define STOP_WRITING_MS 30000
+
 static int diatom_wait(void)
 {
 	int sent_stop = 0;
+	bool writing = false;
 	unsigned stop_at = 0, start = plat_now_ms();
 	gamestall stall;
 	int autostop_s = getenv("ZYPEROS_AUTOSTOP_S") ? atoi(getenv("ZYPEROS_AUTOSTOP_S")) : 0;
@@ -1485,6 +1518,12 @@ static int diatom_wait(void)
 		 * below the mixer: measured 2026-09-16 by muting a tone played from a
 		 * second process while Diatom held the dmix slave. */
 		fns_poll(false);
+		/* Said as the game starts or, by a core that loads after its first
+		 * frames, just after */
+		if (d_refused_new && d_got_running) {
+			d_refused_new = false;
+			if (d_on_quick && d_refused[0]) d_on_quick(PLAT_QUICK_RESUME_REFUSED, d_refused);
+		}
 		/* The launcher's loop, while a game has the screen (wdog.h): fed
 		 * here and for each line, as a Diatom that talks without a pause
 		 * keeps this inner loop turning */
@@ -1562,6 +1601,13 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "PREVIEW\tpath=", 13) == 0)
 				snprintf(d_preview, sizeof d_preview, "%s", l + 13);
+			/* The way out: the save, the state and the picture are
+			 * being written, or are on the card. The clock of the STOP
+			 * below starts again at each */
+			else if (strncmp(l, "WRITING\ton=", 11) == 0) {
+				writing = l[11] == '1';
+				if (sent_stop) stop_at = plat_now_ms();
+			}
 			else if (strncmp(l, "LOADING\t", 8) == 0) d_note_loading(l);
 			else if (strncmp(l, "LEVEL\t", 6) == 0) d_note_level(l);
 			else if (strncmp(l, "AUDIO\t", 6) == 0) d_note_audio(l);
@@ -1578,6 +1624,7 @@ static int diatom_wait(void)
 			/* R2 in a PSP game: "STICK\ton=1" while the d-pad is the stick;
 			 * or the answer to the menu's own SETSTICK (d_note_stick) */
 			else if (strncmp(l, "STICK\ton=", 9) == 0) d_note_stick(l);
+			else if (strncmp(l, "RATE\tfps=", 9) == 0) d_note_rate(l);
 			/* L1 or R1 moved a Famicom Disk System game's disk */
 			else if (strncmp(l, "DISK\t", 5) == 0) d_note_disk(l);
 			/* SELECT's quick slot: the hotkey, and what came of the SAVE or
@@ -1597,6 +1644,9 @@ static int diatom_wait(void)
 			/* A share that nobody touches: the launcher's to end, and the
 			 * game goes on */
 			else if (strncmp(l, "IDLE", 4) == 0 && d_on_idle && d_on_idle()) {
+			}
+			else if (strncmp(l, "ALONE\tms=", 9) == 0) {
+				if (d_on_alone) d_on_alone(atoi(l + 9));
 			}
 			/* Nobody has pressed anything for as long as the player asked.
 			 * Handled exactly as a power press: STOP the game, and the
@@ -1751,12 +1801,14 @@ static int diatom_wait(void)
 		if (sent_stop && stop_at) {
 			unsigned waited = plat_now_ms() - stop_at;
 			pid_t pid = diatom_pid(NULL);
-			if (waited > 5000) {
+			if (waited > (writing ? STOP_WRITING_MS : STOP_KILL_MS)) {
+				fprintf(stderr, "resident: Diatom ended after %u ms without a word%s\n", waited,
+				        writing ? ", writing to the card" : "");
 				if (pid > 0) kill(pid, SIGKILL);
 				dclose();
 				return RES_DEAD;
 			}
-			if (waited > 2500 && pid > 0) kill(pid, SIGTERM);
+			if (!writing && waited > STOP_TERM_MS && pid > 0) kill(pid, SIGTERM);
 		}
 	}
 }

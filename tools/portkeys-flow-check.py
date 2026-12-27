@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Compile the actual portkeys reader and loop, its menu's and lock's stop and go on a
 framebuffer panel (menu_show_fb), the menu over a port still starting (menu_waiting), the
-port's pad told to launch.sh (pc_start), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
+port's pad told to launch.sh (pc_start), an app's pause before the stop (app_pause), the motor run
+for an app from the pipe it writes its wishes into (rumble_tick, with the real rules,
+tools/pkrumble.c), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
 And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
 program of its own (portkeys-rec-check.c)."""
 from pathlib import Path
@@ -24,6 +26,10 @@ fb_end = source.index('/* `extra` after the tag and the game', fb)
 # over proc_state
 wait = source.index('static int menu_waiting(bool lock)\n{')
 wait_end = source.index("/* A process's state letter", wait)
+# And an app's pause before the stop, whole: app_pause and its switch, to the
+# comment over menu_spawn
+app = source.index('#define APP_PAUSE_MS PK_PAUSE_MS\nstatic bool app_mode;')
+app_end = source.index('/* The launcher started for the menu,', app)
 # And the degrees "Getting hot" is said at over a port, whole: heat_trip_c
 heat = source.index('static int heat_trip_c(int saved, const char *sysroot)\n{')
 heat_end = source.index('/* 0xAARRGGBB with straight alpha', heat)
@@ -53,6 +59,8 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
         + source[loop:])
     (Path(tmp) / 'portkeys-menu-fb.inc').write_text(
         f'#line {source[:fb].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[fb:fb_end])
+    (Path(tmp) / 'portkeys-app-pause.inc').write_text(
+        f'#line {source[:app].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[app:app_end])
     (Path(tmp) / 'portkeys-menu-waiting.inc').write_text(
         f'#line {source[:wait].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[wait:wait_end])
     (Path(tmp) / 'portkeys-heat.inc').write_text(
@@ -75,6 +83,7 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
                 str(root / 'tools/pkkeys.c'), str(root / 'src/powerhold.c'), str(root / 'src/battempty.c'),
                 str(root / 'src/status.c'), str(root / 'src/look.c'), str(root / 'src/canvas.c'),
                 str(root / 'tools/pkhot.c'), str(root / 'diatom/src/chord.c'), str(root / 'src/idle.c'),
+                str(root / 'tools/pkrumble.c'), str(root / 'tools/pkline.c'),
                 str(root / 'src/menukeys.c'), str(root / 'src/menubutton.c'), str(root / 'src/hotkeys.c'),
                 str(root / 'src/throttle.c'), str(root / 'src/thermal.c'),
                 '-lsqlite3', '-lm', '-o', binary]

@@ -49,6 +49,10 @@
 
 	<section class="step" data-step="card" hidden>
 		<div class="list" id="cards" role="radiogroup" aria-labelledby="step-title"></div>
+		<div class="what" id="stock-ok-row" hidden>
+			<label class="check"><input type="checkbox" id="stock-ok"><span id="stock-ok-text"></span></label>
+			<p class="hint" id="stock-ok-note" hidden>Writing ZyperOS erases the system your R36S came with. To keep it, use another card.</p>
+		</div>
 		<div class="empty" id="no-card">
 			<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M5 2h15l9 9v25a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M10 6v7M14 6v7M18 6v7"/></svg>
 			<span><b id="no-card-title">Looking for cards</b><span id="no-card-what">Asking this computer for its removable disks.</span></span>
@@ -60,6 +64,12 @@
 			<button class="row" data-value="update" role="radio">
 				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5"/></svg></span>
 				<span class="text"><b>Update card</b><span id="update-what">Keeps the games, music and saves.</span></span>
+			</button>
+			<!-- An R36S's card only: Update card that also writes both start
+			     lines, the plain start and the quick loader off (install.rs, Dark) -->
+			<button class="row" data-value="dark" role="radio" hidden>
+				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5h17v11h-17z M9 20h6 M12 16v4 M8.5 10.5l2.5 2.5 4.5-4.5"/></svg></span>
+				<span class="text"><b>Fix a dark screen</b><span>For an R36S that shows nothing since the update. Your games and saves stay.</span></span>
 			</button>
 			<button class="row erase" data-value="fresh" role="radio">
 				<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z M12 10v4.5 M12 17v.2"/></svg></span>
@@ -84,6 +94,19 @@
 	<!-- A device whose board is picked (the R36S): its board, for the panel
 	     its card drives (app.js, renderBoards(); the list is r36s.rs's) -->
 	<section class="step" data-step="board" hidden>
+		<!-- The board from the card the R36S came with, for a player who can't
+		     see its name: its rows, copied from the list under it, the only one
+		     picked, several for the player to pick (app.js, renderStock(); stocktree.rs) -->
+		<div class="group" id="stock-group" hidden>
+			<div class="sys-head">
+				<h2>Can't see its name?</h2>
+				<span class="sys-count"></span>
+				<button class="link" type="button" id="stock-read">Read my stock card</button>
+				<button class="link" type="button" id="stock-pick">Choose a .dtb file</button>
+			</div>
+			<p class="hint group-hint" id="stock-what" aria-live="polite" hidden></p>
+			<div class="list boards" id="stock-boards" data-group="board" role="radiogroup" aria-label="From your stock card" hidden></div>
+		</div>
 		<div id="boards"></div>
 		<!-- A rumble motor the owner added to a genuine R36S, on the line the
 		     Powkiddy RGB20S has its own: zy_board=motor (app.js,

@@ -37,5 +37,6 @@ one smartpro brick
 one r36s r36s
 one g350 g350
 one smartpros smartpros
+one rg35xxsp rg35xxsp
 [ $fails = 0 ] || exit 1
-echo "usbdrive-keys-check: A, B and MENU as the launcher reads them on the Pixel 2, the Brick, the Smart Pro, the R36S, the G350 and the Smart Pro S"
+echo "usbdrive-keys-check: A, B and MENU as the launcher reads them on the Pixel 2, the Brick, the Smart Pro, the R36S, the G350, the Smart Pro S and the RG35XX SP"

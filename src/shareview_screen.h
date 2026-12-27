@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-#ifndef ZYPEROS_SHARE_SCREEN_H
-#define ZYPEROS_SHARE_SCREEN_H
+#ifndef ZYPEROS_SHAREVIEW_SCREEN_H
+#define ZYPEROS_SHAREVIEW_SCREEN_H
 
 /* Share Screen in the launcher: src/screenshare.c's real operations, MENU's row in
  * Connections, the list of places it can be shown in, the screen with the code

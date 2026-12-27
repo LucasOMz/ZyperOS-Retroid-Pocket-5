@@ -60,6 +60,7 @@ static unsigned g_bands_ms;
 static bool    g_names_each;        /* the queue names each track's own; see mp4c_names_by */
 static void  (*g_names_fn)(const char *, char *, size_t, char *, size_t);
 static char  **g_q;                 /* the queue, relative paths, ours */
+static unsigned g_qleft;            /* mp4c_queue_left */
 static int     g_qn;
 static muq     g_order;             /* which of them plays when: the mode */
 static muq_mode g_mode = MUQ_IN_ORDER;
@@ -715,6 +716,7 @@ static bool adopt_state(const char *line, const char *state)
 		free(g_q);
 		g_q = NULL;
 		g_qn = 0;
+		g_qleft++;
 		muq_free(&g_order);
 	}
 	return false;
@@ -816,6 +818,7 @@ void mp4c_play(const char *const *paths, int n, int start, double at, bool book,
 	free(g_q);
 	g_q = calloc((size_t)(n > 0 ? n : 1), sizeof *g_q);
 	g_qn = 0;
+	g_qleft++;
 	if (!g_q) return;
 	for (i = 0; i < n; i++) {
 		/* A tab or a newline is structure on the wire; a name holding one
@@ -902,6 +905,7 @@ static bool queue_take(const mp4hand *h)
 	free(g_q);
 	g_q = NULL;
 	g_qn = 0;
+	g_qleft++;
 	muq_free(&g_order);
 	g_pending = 0;
 	g_adopt = 0;
@@ -1336,6 +1340,7 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
 	for (i = 0; i < g_qn; i++) free(g_q[i]);
 	free(g_q);
 	g_qn = 0;
+	g_qleft++;
 	if (!(g_q = calloc((size_t)(n > 0 ? n : 1), sizeof *g_q))) return;
 	for (i = 0; i < n; i++)
 		if ((g_q[g_qn] = strdup(paths[i]))) g_qn++;
@@ -1368,6 +1373,7 @@ void mp4c_tracks_moved(bool (*now)(const char *path, char *out, size_t n, void *
 		if (i == cur && !g_said_as[0]) snprintf(g_said_as, sizeof g_said_as, "%s", g_q[i]);
 		free(g_q[i]);
 		g_q[i] = s;
+		g_qleft++;             /* its old folder has one song less in it */
 	}
 }
 
@@ -1401,6 +1407,8 @@ bool mp4c_queue_put(const char *path, bool next)
 	return true;
 }
 
+unsigned mp4c_queue_left(void) { return g_qleft; }
+
 bool mp4c_queue_remove(int i)
 {
 	int t = muq_remove(&g_order, i), k;
@@ -1409,6 +1417,7 @@ bool mp4c_queue_remove(int i)
 	free(g_q[t]);
 	for (k = t; k + 1 < g_qn; k++) g_q[k] = g_q[k + 1];
 	g_qn--;
+	g_qleft++;
 	g_now.index = g_order.pos;
 	g_now.count = g_qn;
 	return true;

@@ -31,6 +31,7 @@
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
+#include "rk3326_rate.h"
 
 /* The R36S's core options (src/device/r36s_coreopts.c), in its image */
 extern const dev_default dev_coreopts_r36s[];
@@ -62,6 +63,7 @@ extern const dev_default dev_coreopts_r36s[];
 	.gpu_shaders = true, \
 	.gpu_frames = true, \
 	.coreopts = dev_coreopts_r36s, \
+	.rate30 = RK3326_RATE30, \
 	/* One speaker path in its trees, as the R36S's; its case has a grille \
 	 * under each grip, and its listings say two speakers */ \
 	.speaker_mono = true, \
@@ -80,7 +82,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * R36S's two */ \
 	.usb_shared_port = true, \
 	/* The R36S's OTG port and its policy (r36s_profile.c says why) */ \
-	.usb_port = { .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C }, \
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C }, \
 	/* Two card slots, the R36S's: TF1-OS (sdmmc, the system card) and \
 	 * TF2-GAME (sdio), the words printed beside each on its bottom edge. \
 	 * Both boards' stock trees turn both controllers on with the R36S's \
@@ -97,7 +99,7 @@ extern const dev_default dev_coreopts_r36s[];
 	/* Wi-Fi: an RTL8188ETV on some V20 boards, a USB adapter in the box \
 	 * of others; the trees name no radio, so a USB adapter, as the R36S \
 	 * takes one (docs/devices/r36s.md, "The R46H") */ \
-	.wifi = DEV_WIFI_ADAPTER, \
+	.usb_bluetooth = true, .wifi = DEV_WIFI_ADAPTER, \
 	.pwron = &PWRON_RK817, \
 	.thermal_zones = r46h_zones, \
 	.throttle = DEV_THROTTLE_PX30(85), \

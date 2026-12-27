@@ -2,6 +2,7 @@
 /* The Video view. See src/videoview.h and DESIGN.md 11.57. */
 #include "videoview.h"
 
+#include "artbadge_draw.h"
 #include "design.h"
 #include "home.h"
 #include "i18n.h"
@@ -26,6 +27,9 @@
 #define VV_FOCUS_H    DS_VIDEO_FOCUS_H
 #define VV_COVER_FOOT 692
 #define VV_REACH        5     /* covers drawn either side of the focus */
+/* A badge on a cover of the band: of its size on the cover row's focused
+ * card, a disc of 22 units on a cover about 100 wide (MP4's side cards') */
+#define VV_BADGE_K    0.55f
 /* The band's ground: surface at 92%, so the snap shows through a little */
 #define VV_BAND_ALPHA 235
 /* The name's card at the top left, under the header row, and the room its
@@ -218,6 +222,14 @@ static void band(SDL_Renderer *r, const games_row *row, const vv_info *in, cf_te
 		if (a < 0.5f) ring(r, dst, fade);
 		SDL_RenderCopyF(r, t, NULL, &dst);
 		SDL_SetTextureAlphaMod(t, was);
+		/* Its badge, at the cover's top left: the smallest disc a badge
+		 * has, which the band's covers have room for */
+		if (in->badge_of) {
+			int kind = in->badge_of(ctx, slots[i].item);
+
+			if (kind != AB_NONE)
+				ab_draw_at(r, (ab_kind)kind, dst.x, dst.y, VV_BADGE_K, (Uint8)lroundf(255 * slots[i].alpha * fade));
+		}
 	}
 	/* The keys, as every shelf's foot (DESIGN.md 11.4) */
 	if (fade > 0) {

@@ -338,13 +338,14 @@ def launcher(tmp):
             ok = sl is not None and sl[2] is not None
             if ok:
                 wd, ht, (x, y, side, corner) = sl
-                ok = side > 0 and x + side <= wd and y + side <= ht and 0 < corner <= side // 2
-                # the square is the slab's own, no picture laid in it
+                # square corners, as all of a toast's tile (src/notice.h: "the side and 0")
+                ok = side > 0 and 0 < x and x + side < wd and 0 < y and y + side < ht and corner == 0
+                # the tile alone, no picture laid in it: every pixel of the square is the one beside it
                 if ok:
                     b_ = (flags / f'zyperos-port-shot-{theme}.dtov').read_bytes()
-                    mid = 8 + ((y + side // 2) * wd + x + side // 2) * 4
-                    edge = 8 + ((y + side // 2) * wd + x + side + 4) * 4
-                    ok = b_[mid:mid + 4] == b_[edge:edge + 4]
+                    beside = 8 + ((y + side // 2) * wd + x - 1) * 4
+                    rows = (8 + ((y + r) * wd + x) * 4 for r in range(side))
+                    ok = all(b_[at:at + side * 4] == b_[beside:beside + 4] * side for at in rows)
             check(ok, f'"Screenshot saved" in {theme}, with an empty square and its place ({sl})')
 
         names = ('nearest', 'shimmerless', 'crt', 'crt-curved', 'scanlines', 'lcd')

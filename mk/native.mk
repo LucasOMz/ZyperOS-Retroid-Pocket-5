@@ -28,8 +28,8 @@ SRC += src/zycast/castfind.c
 SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
 # src/main.c and the files split from it, which call into one another: the
 # checks that link the rest of src/ leave them all out.
-MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/border_page.c src/album_screen.c src/album_view.c src/aout_route.c src/bgm_screen.c src/card2_shelf.c src/album_immich.c src/immich_screen.c \
-            src/capjoin.c src/bt_screen.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
+MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/clockmore.c src/clockfriend.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/border_page.c src/album_screen.c src/album_view.c src/aout_route.c src/apps_screen.c src/bgm_screen.c src/card2_shelf.c src/album_immich.c src/immich_screen.c \
+            src/capjoin.c src/bt_screen.c src/bt_run.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
             src/devmode_screen.c src/devtools_buttons.c src/devtools_clocks.c src/devtools_design.c src/devtools_display.c \
             src/devtools_glyphs.c src/devtools_gpio.c src/devtools_hwcheck.c src/devtools_logs.c src/devtools_memory.c \
             src/devtools_model.c src/devtools_network.c src/devtools_power.c src/devtools_screen.c src/devtools_sound.c \
@@ -38,10 +38,10 @@ MAIN_SRC := src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c
             src/lights_screen.c src/media_screen.c src/menu_panel.c src/menu_runner.c src/menukeys_screen.c src/morelist.c \
             src/mp4_screen.c src/music_screen.c src/musicdl.c src/mp4idx.c src/mp4thumb.c src/nowplaying_looks.c src/nowplaying_screen.c src/place.c src/player2_screen.c src/link_screen.c \
             src/portload.c src/loadstate.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raqueue.c \
-            src/reccard.c src/offpanel.c src/record.c src/corner.c src/recsign.c src/report_screen.c src/reportsend.c src/reportcard.c src/saver_screen.c src/testbuild_screen.c \
+            src/reccard.c src/offpanel.c src/record.c src/corner.c src/recsign.c src/report_screen.c src/reportsend.c src/reportcard.c src/saver_card.c src/saver_screen.c src/putdown.c src/putdown_home.c src/putdown_page.c src/testbuild_screen.c \
             src/scraper_screen.c src/search_page.c src/search_screen.c src/shelf_draw.c src/shelf_keys.c \
-            src/shelfbuild.c src/shareview_screen.c src/sharepanel.c src/codepage.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
-            src/storage_screen.c src/mesh_screen.c src/sync_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \
+            src/share_screen.c src/shelfbuild.c src/shareview_screen.c src/sharepanel.c src/codepage.c src/shots.c src/shots_screen.c src/signin_screen.c src/stats_screen.c src/stickcal_screen.c src/sysrec_screen.c \
+            src/storage_screen.c src/mesh_screen.c src/store_art.c src/store_page.c src/store_pic.c src/store_run.c src/store_screen.c src/sync_screen.c src/sysmenu_screen.c src/homesys_screen.c src/collect_screen.c src/tour_screen.c \
             src/update_screen.c src/usb_mode_screen.c src/usbdrive_screen.c src/whatsnew.c src/xfer_screen.c src/zyperdraw.c
 
 PKGS := sdl2 SDL2_image SDL2_ttf
@@ -119,6 +119,9 @@ $(OBJ)/%.o: src/%.c $(HDRS) $(CREDS)
 # With a sync() of its own, not the computer's disks' (tools/hostsync.c)
 $(BUILD)/zyperos: $(OBJS) tools/hostsync.c
 	$(CC) $(CFLAGS) -o $@ $(OBJS) tools/hostsync.c $(LDLIBS)
+
+# A start's wait with Sync on, which tools/syncstart-check.c runs by itself
+MAIN_SRC += src/syncstart.c
 
 # Focused home behavior and renderer checks use the real production modules:
 # the launcher's own objects, all but main.c's and the files split out of it

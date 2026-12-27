@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
+#include "autorate.h"
 #include "cheats.h"
 #include "cheevos.h"
 #include "chord.h"
@@ -84,6 +85,7 @@ typedef struct diatom_session {
 	/* RUN frameskip=steady: as late, but while frames run late exactly
 	 * every second one is drawn (no launcher sends it now; see diatom.h) */
 	bool          late_steady;
+	int           framerate;  /* RUN framerate=: 30, or up to 60 (autorate.h) */
 	bool          stylus;     /* --stylus: start with stylus mode on (tests) */
 	/* RUN power=: the clock ceiling the system keeps its speed under, a
 	 * DIATOM_POWER_ level. See diatom_port_power and power_trouble. */
@@ -104,6 +106,8 @@ typedef struct diatom_session {
 	bool          stick_pad;
 	/* RUN lstick=dpad: the left stick is the d-pad too (stick.h) */
 	bool          lstick_dpad;
+	/* RUN usbpad=2: a pad plugged in is player 2 (diatom_input_set_usb2) */
+	bool          usb2;
 	/* RUN pace=smooth: the display's rate where it is close to the core's
 	 * (src/pace.h, DISPLAY LOCK), the launcher's Timing: Smooth. Without
 	 * it, the core's own rate (Exact) */
@@ -1271,6 +1275,7 @@ static unsigned language_from_code(const char *code)
 	if (!strcmp(code, "ja")) return RETRO_LANGUAGE_JAPANESE;
 	if (!strcmp(code, "vi")) return RETRO_LANGUAGE_VIETNAMESE;
 	if (!strcmp(code, "ko")) return RETRO_LANGUAGE_KOREAN;
+	if (!strcmp(code, "ru")) return RETRO_LANGUAGE_RUSSIAN;
 	if (!strcmp(code, "pt-BR") || !strcmp(code, "pt-br") || !strcmp(code, "pt"))
 		return RETRO_LANGUAGE_PORTUGUESE_BRAZIL;
 	if (!strcmp(code, "zh-Hans") || !strcmp(code, "zh-hans") ||
@@ -1303,6 +1308,7 @@ static void usage(void)
 		"              [--layout stacked|focus|single] [--swap] [--stylus]\n"
 		"              [--frameskip late|steady]  leave a late frame undrawn, at 1x too;\n"
 		"                                  steady: every second one while late\n"
+		"              [--framerate 30]    a PSP game on Frame Rate's Auto starts at 30\n"
 		"              [--power light|medium]  run under that clock ceiling\n"
 		"              [--pace smooth]     the display's rate where close, one frame a refresh\n"
 		"              [--controller <n>]  libretro controller type for port 0\n"
@@ -1429,14 +1435,26 @@ static bool g_pause_requested;
  * of two analog sticks is played with no button down at all, and the d-pad
  * only sees the left one where it is the d-pad.
  *
- * IDLE and nothing else. There is no ACTIVE, because nothing would consume
- * one: the launcher acts on IDLE at once rather than warning first, since
- * powering off costs about two seconds and lands the player back in the same
- * game with the menu up. A window to cancel is only worth having when the
- * thing being canceled is expensive. */
+ * IDLE at the end of it, and before that, where SETIDLE has a `warn`, ALONE
+ * with the time left: a cutscene has no press in it for minutes, and somebody
+ * is watching (zyperos.com/board/341). The launcher puts a line over the game, and any
+ * press answers it (ALONE ms=0). That press is the line's and never the
+ * game's, which hears nothing from ALONE until every button is let go
+ * (diatom_env_deaf): it would be a jump or a skipped scene otherwise. */
 static unsigned g_idle_after_ms;      /* 0: not asked for */
+static unsigned g_idle_warn_ms;       /* ALONE this long before, 0 for never */
 static uint64_t g_idle_since_us;
 static bool     g_idle_said;
+static bool     g_idle_line;          /* ALONE said and nobody back yet */
+static bool     g_idle_deaf;          /* the line's, until its press is let go */
+
+/* Somebody is there again, or the count is another: the line goes */
+static void idle_line_down(void)
+{
+	if (!g_idle_line) return;
+	g_idle_line = false;
+	diatom_proto_send("ALONE\tms=0");
+}
 
 /* Start the count again from now.
  *
@@ -1453,23 +1471,36 @@ static void idle_restart(void)
 {
 	g_idle_since_us = diatom_port_now_us();
 	g_idle_said = false;
+	idle_line_down();
+	g_idle_deaf = false;
+	diatom_env_deaf(false);
 }
 
-static void idle_note_input(bool any)
+/* A turn's: `any` somebody there, `down` a button still held. True while the
+ * buttons are the line's and no business of the game or of Diatom's keys. */
+static bool idle_note_input(bool any, bool down)
 {
-	if (!g_idle_after_ms) return;
+	const uint64_t now = diatom_port_now_us();
+	uint64_t alone_ms;
 
 	if (any) {
-		g_idle_since_us = diatom_port_now_us();
+		g_idle_since_us = now;
 		g_idle_said = false;
-		return;
+		idle_line_down();
 	}
-	if (!g_idle_said && g_idle_since_us &&
-	    diatom_port_now_us() - g_idle_since_us >
-	        (uint64_t)g_idle_after_ms * 1000ull) {
+	alone_ms = g_idle_since_us ? (now - g_idle_since_us) / 1000 : 0;
+	if (g_idle_after_ms && !g_idle_line && !g_idle_said && g_idle_warn_ms &&
+	    g_idle_warn_ms < g_idle_after_ms && alone_ms >= g_idle_after_ms - g_idle_warn_ms) {
+		g_idle_line = g_idle_deaf = true;
+		diatom_proto_send("ALONE\tms=%u", g_idle_warn_ms);
+	}
+	if (g_idle_after_ms && !g_idle_said && g_idle_since_us && now - g_idle_since_us > (uint64_t)g_idle_after_ms * 1000ull) {
 		g_idle_said = true;
 		diatom_proto_send("IDLE");
 	}
+	if (g_idle_deaf && !g_idle_line && !any && !down) g_idle_deaf = false;
+	diatom_env_deaf(g_idle_deaf);
+	return g_idle_deaf;
 }
 
 /* The speed. The step the player chose with SELECT+R2 (faster) and SELECT+L2
@@ -1952,6 +1983,8 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	/* A rumble the game had going would run under the launcher's menu for as
 	 * long as the menu is up: the core is not running to stop it. */
 	diatom_rumble_hold(true);
+	/* Whoever paused it is there: Auto Off's line goes */
+	idle_line_down();
 
 	/* Symmetrical with RUNNING: the launcher may draw from here. A pause a
 	 * hotkey asked for says what for (Reset Game asks first, Quit stops):
@@ -2727,6 +2760,8 @@ static void guest_ports(void)
 	}
 }
 
+static void usb2_emit(void);
+
 static void player2_set(bool on, uint32_t buttons, long players)
 {
 	if (g_phase != PHASE_RUNNING) on = false;
@@ -2738,6 +2773,11 @@ static void player2_set(bool on, uint32_t buttons, long players)
 			 * not come back by itself when the guest's player 2 stops.
 			 * Said by nothing: the launcher turned it off first (its
 			 * SETSAME on=0, answered), so this is only one owner kept */
+			if (diatom_input_usb2()) {
+				diatom_input_set_usb2(false);
+				printf("diatom: a USB pad is player 1: player 2's guest has port 1\n");
+				usb2_emit();
+			}
 			if (diatom_input_same()) {
 				diatom_input_set_same(false);
 				printf("diatom: same buttons off: player 2's guest has port 1\n");
@@ -2754,6 +2794,27 @@ static void player2_set(bool on, uint32_t buttons, long players)
 /* Same Buttons (diatom.h's diatom_input_set_same), which the launcher's
  * in-game Player 2 row turns on and off over the paused game, for this play
  * of the game only */
+static void usb2_emit(void)
+{
+	diatom_proto_send("USB2\ton=%d", diatom_input_usb2() ? 1 : 0);
+}
+
+/* A USB pad as player 2, by the rules of Same Buttons below */
+static void usb2_set(bool on)
+{
+	if (g_phase != PHASE_RUNNING || p2_on()) on = false;
+	if (on && !diatom_input_usb2() && !port_give(1, g_port0_dev)) {
+		printf("diatom: a USB pad as player 2 refused: the core has no port 1\n");
+		on = false;
+	}
+	if (on) diatom_input_set_same(false);
+	if (on != diatom_input_usb2()) {
+		diatom_input_set_usb2(on);
+		printf("diatom: a USB pad is player %d\n", on ? 2 : 1);
+	}
+	usb2_emit();
+}
+
 static void same_emit(void)
 {
 	diatom_proto_send("SAME\ton=%d", diatom_input_same() ? 1 : 0);
@@ -2771,6 +2832,8 @@ static void same_set(bool on)
 		printf("diatom: same buttons refused: the core has no port 1\n");
 		on = false;
 	}
+	/* The last asked for has port 1 */
+	if (on) diatom_input_set_usb2(false);
 	if (on != diatom_input_same()) {
 		diatom_input_set_same(on);
 		printf("diatom: same buttons %s\n", on ? "on, port 1 is port 0" : "off");
@@ -2923,6 +2986,8 @@ static bool state_plane_msg(const diatom_msg *m)
 	case DIATOM_MSG_SETPLAYER2: player2_set(m->on, m->buttons, m->players); return true;
 	case DIATOM_MSG_SAME:       same_emit();         return true;
 	case DIATOM_MSG_SETSAME:    same_set(m->on != 0); return true;
+	case DIATOM_MSG_USB2:       usb2_emit();         return true;
+	case DIATOM_MSG_SETUSB2:    usb2_set(m->on != 0); return true;
 	case DIATOM_MSG_PREMAP:
 		/* The launcher has drawn: the cores it names and the sound device,
 		 * which both waited so as not to compete with its start. Said again
@@ -3022,6 +3087,20 @@ static void save_report(bool ended)
 	if (path) diatom_proto_send("ERROR\tcode=srm_failed\tended=%d\tmsg=%s", ended ? 1 : 0, path);
 }
 
+/* Undo Load's state, asked for just before a load, was not written. A game
+ * whose records go back with its state (procstate.h) then keeps what it has:
+ * the load would put older records over the only copy of the newer ones. */
+static bool g_undo_lost;
+
+static void say_saved(const char *path, bool ok)
+{
+	static const char undo[] = ".undo.state";
+	size_t n = strlen(path), k = sizeof undo - 1;
+
+	if (n > k && !strcmp(path + n - k, undo)) g_undo_lost = !ok;
+	diatom_proto_send(ok ? "SAVED\tpath=%s" : "ERROR\tcode=save_failed\tmsg=%s", path);
+}
+
 /* A job that ended, said: `wait` for one in flight, and `apply` a load to the
  * game - not to one that is ending, which takes no state. */
 static void bg_report(bool wait, bool apply)
@@ -3031,10 +3110,11 @@ static void bg_report(bool wait, bool apply)
 
 	switch (diatom_state_bg_poll(g_core, wait, apply, path, sizeof path, &ok)) {
 	case DIATOM_BG_SAVE:
-		diatom_proto_send(ok ? "SAVED\tpath=%s" : "ERROR\tcode=save_failed\tmsg=%s", path);
+		say_saved(path, ok);
 		break;
 	case DIATOM_BG_LOAD:
 		if (apply && ok) diatom_rumble_forget();
+		if (apply && ok) autorate_moved();
 		/* A state may carry the core's codes away: handed again */
 		if (apply && ok) diatom_cheats_apply(g_core);
 		if (apply)
@@ -3060,18 +3140,25 @@ static bool game_msg(const diatom_msg *m)
 			uint8_t *pic = m->preview[0] ? preview_encode(&n) : NULL;
 
 			if (!diatom_state_save_bg(g_core, m->path, m->preview, pic, n))
-				diatom_proto_send("ERROR\tcode=save_failed\tmsg=%s", m->path);
+				say_saved(m->path, false);
 			return true;
 		}
 		if (diatom_state_save(g_core, m->path)) {
 			if (m->preview[0]) write_preview(m->preview);
-			diatom_proto_send("SAVED\tpath=%s", m->path);
+			say_saved(m->path, true);
 		} else {
-			diatom_proto_send("ERROR\tcode=save_failed\tmsg=%s", m->path);
+			say_saved(m->path, false);
 		}
 		return true;
 	case DIATOM_MSG_LOAD:
 		bg_report(true, true);
+		if (g_undo_lost && diatom_state_has_records(g_core)) {
+			g_undo_lost = false;
+			fprintf(stderr, "diatom: state: no load of %s, Undo Load's state was not written\n", m->path);
+			diatom_proto_send("ERROR\tcode=state_rejected\tmsg=%s", m->path);
+			return true;
+		}
+		g_undo_lost = false;
 		if (!g_paused) {
 			if (!diatom_state_load_bg(g_core, m->path))
 				diatom_proto_send("ERROR\tcode=state_rejected\tmsg=%s", m->path);
@@ -3079,6 +3166,7 @@ static bool game_msg(const diatom_msg *m)
 		}
 		if (diatom_state_load(g_core, m->path)) {
 			diatom_rumble_forget();
+			autorate_moved();
 			diatom_cheats_apply(g_core);
 			diatom_proto_send("LOADED\tpath=%s", m->path);
 		} else {
@@ -3094,6 +3182,7 @@ static bool game_msg(const diatom_msg *m)
 		 * the title screen and nothing in progress survived. */
 		diatom_cheevos_runtime_reset();
 		diatom_rumble_forget();
+		autorate_moved();
 		/* A core may clear its codes with the reset: handed again */
 		diatom_cheats_apply(g_core);
 		diatom_proto_send("RESETDONE");
@@ -3108,8 +3197,10 @@ static bool game_msg(const diatom_msg *m)
 	 * starts again as the pause ends (idle_restart). */
 	case DIATOM_MSG_SETIDLE:
 		g_idle_after_ms = (unsigned)(m->count > 0 ? m->count : 0);
+		g_idle_warn_ms = (unsigned)(m->index > 0 ? m->index : 0);
 		g_idle_since_us = diatom_port_now_us();
 		g_idle_said = false;
+		idle_line_down();
 		return true;
 	case DIATOM_MSG_SETOPT:
 		diatom_proto_send(diatom_options_set(m->key, m->value)
@@ -3555,10 +3646,12 @@ static int run_session_inner(const diatom_session *sn)
 	double   frame_us, next_us;
 	uint64_t t_start, paused_us = 0;   /* menu time, excluded from the rate */
 	uint32_t buttons = 0, prev_buttons = 0, held_at_entry = 0;
+	unsigned levels_was = diatom_levels_presses();
 	uint32_t sel_took = 0;      /* shoulders SELECT's chords took this turn */
 	uint32_t stick_hold = 0;    /* Stick While Held buttons held as one (not a chord's) */
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
 	bool     menu_armed = false, menu_chorded = false;
+	bool     state_late;        /* the state goes in after the warmup */
 	long     fast_frames = 0, fast_unshown = 0;
 	double   fast_us = 0.0;        /* the wall clock's time in fast turns */
 	uint64_t fast_sound_t = 0;     /* when fast forward's silence was last pushed, 0 at 1x */
@@ -3694,6 +3787,7 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_proto_send("ERROR\tcode=core_missing\tmsg=%s", sn->core);
 		return 3;
 	}
+	autorate_load(sn->framerate);
 	diatom_env_bind(g_core, &g_policy, &g_caps);
 
 	g_core->get_system_info(&si);
@@ -3747,9 +3841,11 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_save_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
 	if (!diatom_core_start(g_core, sn->rom)) {
 		load_refused();
-		/* A damaged zip, in the word the launcher puts on the screen */
+		/* A damaged zip or pack, in the word the launcher puts on the screen */
 		if (g_core->zip_damaged)
 			diatom_proto_send("ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged");
+		else if (diatom_pack_damaged(sn->rom))
+			diatom_proto_send("ERROR\tcode=rom_unreadable\tmsg=the pack is damaged\twhy=damaged");
 		/* Say the firmware was found, so a launcher that reports this does not
 		 * send someone hunting for a BIOS they already have. */
 		else if (sn->firmware && *sn->firmware)
@@ -3792,6 +3888,11 @@ static int run_session_inner(const diatom_session *sn)
 	/* The guests' ports are set when player 2 first turns on (guest_ports),
 	 * port 1 for Same Buttons when it first turns on (same_set) */
 	memset(g_port_dev, 0, sizeof g_port_dev);
+	/* But for a USB pad that is player 2 from the start */
+	if (sn->usb2 && port_give(1, g_port0_dev)) {
+		diatom_input_set_usb2(true);
+		printf("diatom: a USB pad is player 2\n");
+	}
 
 	/* SRAM first: it is the game's own data and is not optional. A state, if
 	 * the launcher asked for one, is layered on top - and a state that fails
@@ -3801,9 +3902,12 @@ static int run_session_inner(const diatom_session *sn)
 	/* Not yet for a core that draws with the GPU: flycast2021 runs its
 	 * machine on a thread that starts with the first frame, and refuses a
 	 * state before then, so a game never resumed. Its state goes in after the
-	 * warmup, below. */
-	if (sn->state_load && !diatom_hw_active()) diatom_loading_stage(LOADPIC_RESTORE);
-	if (sn->state_load && !diatom_hw_active() && !diatom_state_load(g_core, sn->state_load))
+	 * warmup, below. Nor for one whose game is a process of its own
+	 * (procstate.h): Java starts for up to 6 s on the Pixel 2, and answers
+	 * nothing before its first frame. */
+	state_late = diatom_hw_active() || diatom_state_has_records(g_core);
+	if (sn->state_load && !state_late) diatom_loading_stage(LOADPIC_RESTORE);
+	if (sn->state_load && !state_late && !diatom_state_load(g_core, sn->state_load))
 		state_refused(sn->state_load);
 
 	/* Standalone's install. Socket mode did this in terminate_init before it
@@ -3925,7 +4029,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * sat on the shelf longer than Auto Off had the device switch off seven
 	 * frames into the next game - measured on the device 2026-09-28, and seen
 	 * by a reviewer before that. Off until SETIDLE turns it back on. */
-	g_idle_after_ms = 0;
+	g_idle_after_ms = g_idle_warn_ms = 0;
 	idle_restart();
 
 	/* The display handover, and the reason the protocol separates ERROR from
@@ -3984,6 +4088,8 @@ static int run_session_inner(const diatom_session *sn)
 	/* And a press the last game's polls gathered after its last turn is
 	 * not this one's */
 	(void)diatom_env_pressed();
+	/* Nor is a volume key pressed on the shelf, already acted on there */
+	(void)diatom_port_level_keys();
 	sty_wait = 0;
 	diatom_env_suppress(held_at_entry | (g_dual ? scr_own_keys(sty_on()) : 0));
 	sel_reset(prev_buttons);
@@ -4026,6 +4132,9 @@ static int run_session_inner(const diatom_session *sn)
 			 * first frame there is the one it is paused at (start_paused).
 			 * A GPU core's are its boot's, its state going in after them. */
 			if (sn->paused) continue;
+			/* Nor of a Java game about to be put where it was: its start
+			 * would flash before that */
+			if (sn->state_load && state_late && !diatom_hw_active()) continue;
 			if (diatom_hw_active())
 				present_frame(g_frame_fresh);
 			else
@@ -4054,15 +4163,16 @@ static int run_session_inner(const diatom_session *sn)
 	left_in_boot = diatom_hw_active() && (stop || (g_terminate && diatom_vk_booting()));
 	if (left_in_boot)
 		printf("diatom: left while the core booted; its state is not touched\n");
-	else if (sn->state_load && diatom_hw_active() && diatom_state_load(g_core, sn->state_load))
+	else if (sn->state_load && state_late && diatom_state_load(g_core, sn->state_load))
 		diatom_cheats_apply(g_core);
-	else if (sn->state_load && diatom_hw_active())
+	else if (sn->state_load && state_late)
 		state_refused(sn->state_load);
-	/* A core that keeps no state (FreeJ2ME-Plus, ScummVM) has no quick save
+	/* A core that keeps no state (ScummVM, and FreeJ2ME-Plus on a kernel
+	 * that cannot save its process, procstate.h) has no quick save
 	 * or load, so under SELECT its R1 and L1 are its own. Asked after the
 	 * warmup, when a core whose machine runs on a thread (flycast2021) has a
 	 * state to size; once a game, since some cores size it by writing one. */
-	if (!left_in_boot && (!g_core->serialize_size || !g_core->serialize_size())) {
+	if (!left_in_boot && !diatom_state_has(g_core)) {
 		g_sel_states = false;
 		sel_live_update();
 		printf("diatom: this core keeps no state; SELECT+R1 and SELECT+L1 are the game's\n");
@@ -4101,6 +4211,7 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_now_begin(sn->core, sn->rom, av.timing.fps);
 	emumeter_begin(&em, av.timing.fps, core_sound_rate, frames,
 	               __atomic_load_n(&g_sound_made, __ATOMIC_RELAXED), g_pictures, 0);
+	autorate_begin(av.timing.fps);
 	hud_hide();
 
 	g_hold_sn = sn;
@@ -4172,6 +4283,7 @@ static int run_session_inner(const diatom_session *sn)
 		                                          (double)g_present_frames
 		                                        : FAST_PRESENT_GUESS_US);
 		int ran = 0;
+		double turn_busy = 0.0, turn_made = 0.0;   /* autorate_turn's */
 
 		g_frame_fresh = false;
 		g_audio_fast = fast;
@@ -4485,16 +4597,25 @@ static int run_session_inner(const diatom_session *sn)
 		 * the game's buttons are still as libretro polls them. Not Stick
 		 * While Held's: a hold over in a moment holds nothing. */
 		buttons = diatom_env_input_state();
-		{
-			uint32_t own = DIATOM_BIT(DIATOM_BTN_MENU) | diatom_input_stick_keys(NULL);
-
-			if (g_dual) own |= scr_own_keys(false);
-			buttons |= diatom_env_pressed() & own;
-		}
 		/* Player 2's presses keep the game awake too: in a game played in
 		 * turns, player 1 touches nothing for all of player 2's */
-		idle_note_input(buttons != 0 || diatom_env_p2_pad() != 0 ||
-		                diatom_port_input_sticks_pushed());
+		{
+			const bool down = buttons != 0 || diatom_env_p2_pad() != 0;
+			uint32_t own = DIATOM_BIT(DIATOM_BTN_MENU) | diatom_input_stick_keys(NULL);
+			const uint32_t pressed = diatom_env_pressed();
+			const unsigned levels = diatom_levels_presses();
+
+			if (g_dual) own |= scr_own_keys(false);
+			buttons |= pressed & own;
+			/* A tap between two turns and a volume key are somebody too.
+			 * What answers Auto Off's line is taken here whole: no key of
+			 * Diatom's below sees it, nor as it is let go. */
+			if (idle_note_input(down || pressed || levels != levels_was || diatom_env_sticks_pushed(), down)) {
+				buttons = 0;
+				sel_reset(diatom_env_input_state());
+			}
+			levels_was = levels;
+		}
 
 		/* Latched at whichever entry point began these frames - game start or
 		 * menu resume - and narrowed here: a button the player has genuinely
@@ -4768,6 +4889,7 @@ static int run_session_inner(const diatom_session *sn)
 					next_us = (double)diatom_port_now_us();
 					g_turn_sound = 0;
 					sound_debt_us = 0.0;
+					autorate_pause();
 					{
 						/* The window's clock restarts where the game's now is
 						 * (the menu's time is in paused_us), and the sound a
@@ -4855,6 +4977,8 @@ static int run_session_inner(const diatom_session *sn)
 				const double busy = (double)(diatom_port_now_us() - batch_t0) -
 				                    (double)(diatom_audio_held_us() - held_us0);
 
+				turn_busy = busy;
+				turn_made = us;
 				sound_debt_us += busy - us;
 				if (sound_debt_us < 0.0) sound_debt_us = 0.0;
 				if (sound_debt_us > frame_us * 4.0) sound_debt_us = frame_us * 4.0;
@@ -4955,6 +5079,8 @@ static int run_session_inner(const diatom_session *sn)
 
 			step_us += turn_us;
 			if (fast) fast_us += turn_us;
+			if (turn_made > 0.0) autorate_turn(turn_us, turn_busy, turn_made, !last_shown);
+			else autorate_pause();
 		}
 	}
 
@@ -4973,14 +5099,21 @@ static int run_session_inner(const diatom_session *sn)
 	 * resets the hold). */
 	diatom_rumble_hold(true);
 	diatom_audio_hold(false);
+	autorate_end();
 	diatom_port_fast_clock(false, false);
 	diatom_port_power(DIATOM_POWER_FULL);
 	/* And player 2's file goes now, before EXIT, so it is gone by the time
 	 * the launcher hears the game end (player2.h) */
 	p2_set(false, 0, 0);
-	/* Same Buttons is this play's alone */
+	/* Same Buttons is this play's alone, and who a USB pad is */
 	diatom_input_set_same(false);
+	diatom_input_set_usb2(false);
 
+	/* The game is over and what is left is the card's: the save, the state,
+	 * the picture. Said, so the launcher, which ends a Diatom that does not
+	 * answer its STOP, knows this one is at work: 18 MB take a slow card
+	 * seconds (WRITING on=0 once it is done). */
+	diatom_proto_send("WRITING\ton=1");
 	/* A quick save still on its thread is finished and said before EXIT; a
 	 * quick load is not handed to a game that is over. */
 	bg_report(true, false);
@@ -5011,6 +5144,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * launcher redraws. */
 	if (sn->preview && !left_in_boot && write_preview(sn->preview))
 		diatom_proto_send("PREVIEW\tpath=%s", sn->preview);
+	diatom_proto_send("WRITING\ton=0");
 
 	if (fast_frames)
 		step_report(speed_half(), step_frames, step_us,
@@ -5160,6 +5294,7 @@ static int run_session(const diatom_session *sn)
 	/* Off for every game until the launcher asks (player2.h) */
 	p2_set(false, 0, 0);
 	diatom_input_set_same(false);
+	diatom_input_set_usb2(false);
 	rc = run_session_inner(sn);
 	diatom_now_end();
 	/* The game is unloaded and the launcher has its EXIT: what the game
@@ -5192,6 +5327,7 @@ int main(int argc, char **argv)
 	const char *channels = "stereo";
 	bool list_options = false, stylus = false, vk_check = false;
 	const char *frameskip = "";
+	int framerate = 60;
 	const char *power = "";
 	const char *pace = "";
 	unsigned controller = 0;
@@ -5258,6 +5394,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--screens") && i + 1 < argc)
 			screens = (int)strtol(argv[++i], NULL, 10);
 		else if (!strcmp(argv[i], "--frameskip") && i + 1 < argc) frameskip = argv[++i];
+		else if (!strcmp(argv[i], "--framerate") && i + 1 < argc) framerate = (int)strtol(argv[++i], NULL, 10);
 		else if (!strcmp(argv[i], "--power") && i + 1 < argc) power = argv[++i];
 		else if (!strcmp(argv[i], "--pace") && i + 1 < argc) pace = argv[++i];
 		else if (!strcmp(argv[i], "--sgb") && i + 1 < argc) diatom_sgb_set(diatom_sgb_parse(argv[++i]));
@@ -5470,6 +5607,7 @@ int main(int argc, char **argv)
 			sn.screens    = m.screens;
 			sn.late_skip  = !strcmp(m.frameskip, "late") || !strcmp(m.frameskip, "steady");
 			sn.late_steady = !strcmp(m.frameskip, "steady");
+			sn.framerate  = m.framerate;
 			sn.power      = !strcmp(m.power, "light")  ? DIATOM_POWER_LIGHT
 			              : !strcmp(m.power, "medium") ? DIATOM_POWER_MEDIUM
 			              : DIATOM_POWER_FULL;
@@ -5483,6 +5621,7 @@ int main(int argc, char **argv)
 			sn.stick_plain = !strcmp(m.stick, "plain") || !strcmp(m.stick, "plain-pad");
 			sn.stick_pad = !strcmp(m.stick, "dpad-pad") || !strcmp(m.stick, "plain-pad");
 			sn.lstick_dpad = !strcmp(m.lstick, "dpad");
+			sn.usb2 = m.usbpad == 2;
 			sn.pace_smooth = !strcmp(m.pace, "smooth");
 			/* The Super Game Boy, if the game's header says it can be one */
 			diatom_sgb_set(diatom_sgb_parse(m.sgb));
@@ -5531,7 +5670,7 @@ int main(int argc, char **argv)
 			.strength = start_strength,
 			.list_only = list_options, .screens = screens,
 			.late_skip = !strcmp(frameskip, "late") || !strcmp(frameskip, "steady"),
-			.late_steady = !strcmp(frameskip, "steady"), .stylus = stylus,
+			.late_steady = !strcmp(frameskip, "steady"), .framerate = framerate, .stylus = stylus,
 			.power = !strcmp(power, "light")  ? DIATOM_POWER_LIGHT
 			       : !strcmp(power, "medium") ? DIATOM_POWER_MEDIUM
 			       : DIATOM_POWER_FULL,

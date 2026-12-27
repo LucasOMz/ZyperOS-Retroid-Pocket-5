@@ -187,13 +187,14 @@ function row(r, t, asked, room) {
 function gaps(room, me) {
   return [...(room.sources.github ? [] : [tr(OFF.prs)]), ...room.machines.filter(m => m.person_id === me && m.silent).map(m => tr("{name} is silent, so its sessions are not here.", { name: m.name }))];
 }
-export function lane(room, me, asked) {
+// also: something waits beside the lane (the apps to decide), so it is not "Nothing waits"
+export function lane(room, me, asked, also = false) {
   const t = room.now, closed = r => r.quiet && r.decision && r.decision.closed_at && (t - r.decision.closed_at > IN_PLACE || !saidOf(r.decision));
   const rows = waitsForYou(room.forYou), told = room.forYou.filter(r => r.quiet && !closed(r)), aside = room.forYou.filter(r => r.with === "coordinator"), past = room.forYou.filter(closed).sort((a, b) => b.decision.closed_at - a.decision.closed_at), n = rows.length, missing = gaps(room, me);
   // A list of rows, and under it how many new posts it has when not all are drawn
   const list = rs => { const posts = rs.filter(r => r.kind === "post"), shown = posts.filter(drawn(room)).length;
     return html`${rs.filter(drawn(room)).map(r => row(r, t, asked, room))}${shown < posts.length ? html`<p class="count">${tr("The oldest {max} of {total}. The rest show as these are sorted.", { max: shown, total: posts.length })}</p>` : ""}`; };
-  return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p></div>
+  return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length || also ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p></div>
 ${list(rows)}${told.length ? html`<details class="fold aside" id="fy-answered"${told.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Answered, {n}", { n: told.length })}</summary>${told.map(r => row(r, t, asked, room))}</details>` : ""}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${tr("Your coordinator takes these first. One that waits more than a day moves up to you.")}</p>${list(aside)}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : saidOf(d)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
 }
 

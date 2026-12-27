@@ -69,6 +69,14 @@ typedef struct {
 	bool playing;
 	/* A shot's band, 0 up to 1 down; below 0 the band's own */
 	float band;
+	/* A shelf's own keys at the foot, A's among them (Send's pick
+	 * mode, src/share_screen.h); NULL and 0 for a games shelf's */
+	const key_hint *foot;
+	int nfoot;
+	/* The badge on item `i`'s cover in the band (src/artbadge.h), or
+	 * AB_NONE; NULL for none: the tick on a game picked to send
+	 * (src/share_screen.h), as the cover row, the grid and the list have */
+	int (*badge_of)(void *ctx, int i);
 } vv_info;
 
 /* The band's rest is src/snaprest.h's (snaprest_reset, snaprest_touch), the

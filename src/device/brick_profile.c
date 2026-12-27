@@ -87,6 +87,8 @@ const device_profile device_profile_brick = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = false,
+	/* A pad plugged in gets power and is read (src/outpad.h) */
+	.usb_port = { .pads = true },
 	.card_slots = 1,          /* one card slot */
 	/* The A133's TCON has a gamma table, set through /dev/disp
 	 * (src/panelgamma_sunxi.h), and its display engine a saturation */

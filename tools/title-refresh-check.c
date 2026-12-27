@@ -77,6 +77,12 @@ static const game_entry *pinned;
 void splore_pin(game_entry *items, int n) { pins++; pinned = n > 0 ? items : NULL; }
 /* Splore's own file (src/pico8.c), stubbed: none here */
 bool splore_file(const char *file) { (void)file; return false; }
+/* Apps' shelf and the store's pin on it (src/apps_screen.c), stubbed: which
+ * entries it was handed, after the sort */
+static bool is_apps(const system_cfg *s) { return !strcmp(s->tag, "APPS"); }
+static int app_pins;
+static const game_entry *app_pinned;
+static void apps_pin(game_entry *items, int n) { app_pins++; app_pinned = n > 0 ? items : NULL; }
 /* Favorites First (src/main.c), stubbed: no shelf here has it on, and no
  * game is a favorite (check-sort and check-favfirst hold the split) */
 static bool fav_first_offered(app *a, int s) { (void)a; (void)s; return false; }
@@ -260,6 +266,15 @@ int main(void)
 	strcpy(a.sys.systems[1].tag, P8_TAG);
 	sort_shelf(&a, 1);
 	CHECK(pins == 1 && pinned == nes);
+	/* The store on Apps' shelf alone, the same way; and an app's name is its
+	 * manifest's, whatever a game of that file is called */
+	CHECK(app_pins == 0);
+	strcpy(a.sys.systems[1].tag, "APPS");
+	put(&nes[0], "Notes", "same.zip"); put(&nes[1], "Clock", "old.zip"); a.view[1].sort = 0;
+	sort_shelf(&a, 1);
+	CHECK(app_pins == 1 && app_pinned == nes && pins == 1 && !strcmp(nes[0].title, "Clock"));
+	refresh_game_titles(&a);
+	CHECK(!strcmp(nes[1].title, "Notes") && !strcmp(nes[1].file, "same.zip"));
 	strcpy(a.sys.systems[1].tag, "NES");
 	{
 		const char *gone[] = { "NES/old.zip", "SNES/new.zip", "NES/Set/Set.m3u" };

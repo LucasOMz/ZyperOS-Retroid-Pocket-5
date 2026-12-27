@@ -59,6 +59,7 @@ const about_person ABOUT_CODE[] = {
  * Language has it */
 const about_person ABOUT_TRANSLATIONS[] = {
 	{ "JustPoweredOn", "한국어", 0 },                       /* #819 */
+	{ "R-cYtek", "Русский", 0 },                             /* #1066, #1209 */
 	{ NULL, NULL, 0 }
 };
 

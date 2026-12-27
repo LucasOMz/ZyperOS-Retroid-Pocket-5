@@ -681,7 +681,7 @@ static void favorites_and_deleted(void)
 		ck(!alb_delete(lib, g_card, &sm1, D) && on_card(SM1) && !on_card(".album"),
 		   "a card that cannot be written: Delete says no, the picture stays, no list is made");
 		chmod(g_card, 0755);
-	}
+	} else puts("  skipped: a card that cannot be written, root reads and writes all of them");
 	db_close(lib);
 }
 

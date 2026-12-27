@@ -937,7 +937,7 @@ static void band(SDL_Renderer *r, const gg_info *in, void *ctx, int games, int s
 	int top = GG_BAND_TOP(sh), ny = top + GG_NAME_BOX / 2;
 	int fy = top + GG_NAME_BOX + GG_RELATED + GG_FACTS_BOX / 2;
 	int right = ZYPEROS_SCREEN_W - GG_MARGIN, x = GG_MARGIN, room;
-	int aw = in->count ? page_hint_width("A", a_word(in, games), true) : 0;
+	int aw = in->count && *a_word(in, games) ? page_hint_width("A", a_word(in, games), true) : 0;
 	const char *name = in->count ? in->title_of(ctx, in->cursor) : T(S_GAMES_NO_GAMES);
 	char line[96];
 	int hw;
@@ -959,7 +959,7 @@ static void band(SDL_Renderer *r, const gg_info *in, void *ctx, int games, int s
 	} else {
 		ui_text(r, title, name, x, ui_cap_y(title, ny), -1, UI_TEXT);
 	}
-	if (in->count) page_hint(r, "A", a_word(in, games), right - aw, ny, true, false);
+	if (aw) page_hint(r, "A", a_word(in, games), right - aw, ny, true, false);
 
 	/* The heading, sliding over the whole line when it is wider than it */
 	x = GG_MARGIN;
@@ -982,7 +982,7 @@ static void band(SDL_Renderer *r, const gg_info *in, void *ctx, int games, int s
 	x = fact(r, in->origin, x, fy, right);
 	if (in->install || in->howto) x = fact(r, T(S_PORTMASTER_NOT_INSTALLED), x, fy, right);
 	/* Firmware it cannot start without, in **warning** */
-	x = fact_in(r, in->needs, x, fy, right, ui_col(theme()->warning, 255));
+	x = fact_in(r, in->needs, x, fy, right, ui_col(in->needs_ink ? theme()->accent_ink : theme()->warning, 255));
 	if (in->played && *in->played) {
 		snprintf(line, sizeof line, T(S_GAMES_PLAYED), in->played);
 		x = fact(r, line, x, fy, right);

@@ -11,6 +11,16 @@
  *   MENU held + VOL      the backlight instead, a rung at a time
  *   MENU on its own      with --menu (OpenBOR, a port), the in-game menu (menu_show)
  *
+ * Over an app from the Apps shelf too (--app, from launch.sh's run_app):
+ * the same keys and the same menu, and the app is told of a pause before it
+ * is stopped (app_pause). Auto Off counts over an app as over your PICO-8,
+ * an app being told to leave and given its moment to save, unless the app
+ * asks to be kept awake (awake_look). And the motor is run for an app that
+ * has the rumble permission (--rumble PIPE after --app, rumble_tick): its
+ * box gives it the pad to read and never to write, so it writes what it
+ * wishes into a pipe and this process, outside the box, runs the motor, at
+ * the player's level and by rules of its own (tools/pkrumble.h).
+ *
  * And over any port, "Getting hot" when the chip passes the kernel's trip, as
  * over a game (heat_check), "Battery almost empty" before the battery runs
  * out, as a port keeps no save state (batt_save_note), and POWER and a
@@ -141,6 +151,7 @@ struct dma_buf_sync { __u64 flags; };
 #include <linux/kcmp.h>
 #include <math.h>
 #include <poll.h>
+#include <sched.h>
 #include <signal.h>
 #include <sqlite3.h>
 #include <stdbool.h>
@@ -164,6 +175,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "hud.h"
 #include "hudmenu.h"
 #include "idle.h"
+#include "zyrun.h"
 #include "look.h"
 #include "theme.h"
 #include "osdbar.h"
@@ -175,6 +187,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "menukeys.h"
 #include "canvasfit.h"
 #include "device/profile.h"
+#include "device/evown.h"
 #include "pkdev.h"
 #include "pkdrm.h"
 #include "pkfb.h"
@@ -184,6 +197,9 @@ struct dma_buf_sync { __u64 flags; };
 #include "pkkbd.h"
 #include "pkkeys.h"
 #include "pkover.h"
+#include "pkrumble.h"
+#include "pksend.h"
+#include "pkline.h"
 #include "pkset.h"
 #include "pkfeel.h"
 #include "fileio.h"
@@ -195,10 +211,13 @@ struct dma_buf_sync { __u64 flags; };
 #include "pkssh.h"
 #include "pkvpad.h"
 #include "pkcopy.h"
+#include "pkusb.h"
+#include "device/outread.c"   /* the pads and keyboards plugged in */
 #include "powerhold.h"
 #include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
 #include "capsay.h"
+#include "portstates.h"
 #include "ctl.h"
 #include "recpill.h"
 #include "recproto.h"
@@ -1935,7 +1954,7 @@ static uint32_t pill_frame(void)
  * master now, so this file is not and never keeps it from being. */
 static void pill_remember(uint32_t crtc_bit)
 {
-	if (P.fd < 0 && (P.fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0) {
+	if (P.fd < 0 && (P.fd = open(G.card[0] ? G.card : CARD, O_RDWR | O_CLOEXEC)) >= 0) {
 		struct drm_set_client_cap all = { DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1 };
 
 		ioctl(P.fd, DRM_IOCTL_DROP_MASTER, 0);
@@ -2528,42 +2547,191 @@ static char buzz_node[300];   /* as the scan's path */
 static int buzz_fd = -1, buzz_id = -1;
 static bool buzz_failed;
 
-/* One buzz, PK_BUZZ_MS at `pct` of full strength; `what` for the log */
-static void buzz(int pct, const char *what)
+/* The effect given to the kernel and played: `ms` at `pct` of full
+ * strength. NULL, or why not. */
+static const char *ff_run(int pct, int ms)
 {
 	struct ff_effect e;
 	struct input_event ev;
-	const char *why = NULL;
+
+	if (buzz_fd < 0 && buzz_node[0]) buzz_fd = open(buzz_node, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+	if (buzz_fd < 0) return buzz_node[0] ? strerror(errno) : "no joypad with a motor was found";
+	memset(&e, 0, sizeof e);
+	e.type = FF_RUMBLE;
+	e.id = (int16_t)buzz_id;
+	/* The driver runs the motor from the strong one; both, as SDL sends */
+	e.u.rumble.strong_magnitude = pk_buzz_strength(pct);
+	e.u.rumble.weak_magnitude = pk_buzz_strength(pct);
+	e.replay.length = (uint16_t)ms;
+	if (ioctl(buzz_fd, EVIOCSFF, &e) < 0) {
+		buzz_id = -1;
+		return strerror(errno);
+	}
+	buzz_id = e.id;
+	/* Played after every upload: an upload over a playing effect takes it
+	 * off the kernel's playing list until its timer plays it again, and a
+	 * stop in that gap never reaches the driver (diatom/port/rumble_evdev.c
+	 * has the whole of it) */
+	memset(&ev, 0, sizeof ev);
+	ev.type = EV_FF;
+	ev.code = (uint16_t)buzz_id;
+	ev.value = 1;
+	return write(buzz_fd, &ev, sizeof ev) == (ssize_t)sizeof ev ? NULL : strerror(errno);
+}
+
+/* The effect stopped, before its length is over */
+static void ff_stop(void)
+{
+	struct input_event ev;
+
+	if (buzz_fd < 0 || buzz_id < 0) return;
+	memset(&ev, 0, sizeof ev);
+	ev.type = EV_FF;
+	ev.code = (uint16_t)buzz_id;
+	if (write(buzz_fd, &ev, sizeof ev) != (ssize_t)sizeof ev) {}
+}
+
+/* One buzz, PK_BUZZ_MS at `pct` of full strength; `what` for the log */
+static void buzz(int pct, const char *what)
+{
+	const char *why;
 
 	if (pct <= 0) return;      /* Rumble Off: nothing to feel */
-	if (buzz_fd < 0 && buzz_node[0]) buzz_fd = open(buzz_node, O_RDWR | O_NONBLOCK | O_CLOEXEC);
-	if (buzz_fd < 0) {
-		why = buzz_node[0] ? strerror(errno) : "no joypad with a motor was found";
-	} else {
-		memset(&e, 0, sizeof e);
-		e.type = FF_RUMBLE;
-		e.id = (int16_t)buzz_id;
-		/* The driver runs the motor from the strong one; both, as SDL sends */
-		e.u.rumble.strong_magnitude = pk_buzz_strength(pct);
-		e.u.rumble.weak_magnitude = pk_buzz_strength(pct);
-		e.replay.length = PK_BUZZ_MS;
-		if (ioctl(buzz_fd, EVIOCSFF, &e) < 0) {
-			why = strerror(errno);
-			buzz_id = -1;
-		} else {
-			buzz_id = e.id;
-			memset(&ev, 0, sizeof ev);
-			ev.type = EV_FF;
-			ev.code = (uint16_t)buzz_id;
-			ev.value = 1;
-			if (write(buzz_fd, &ev, sizeof ev) != (ssize_t)sizeof ev) why = strerror(errno);
-		}
-	}
+	why = ff_run(pct, PK_BUZZ_MS);
 	if (!why)
 		fprintf(stderr, "portkeys: the %s's buzz, %d ms at %d%%\n", what, PK_BUZZ_MS, pct);
 	else if (!buzz_failed)
 		fprintf(stderr, "portkeys: no buzz for the %s (%s): %s\n", what, buzz_node[0] ? buzz_node : "-", why);
 	buzz_failed = buzz_failed || why;
+}
+
+/* The motor for an app (rumble_tick, below; tools/pkrumble.h): `ms` at
+ * `pct` of its full strength, and off. The same motor the buzz above runs,
+ * the same way: the input device that says it rumbles, the joypad or a
+ * vibrator of its own, with the kernel ending the effect at its length
+ * whatever becomes of this process. Where the handheld's motor is no input
+ * device, its device file's own way to run it (tools/pkdev.h's
+ * pkdev_app_motor). False, said once, where there is none or it refused. */
+static bool motor_said;
+
+static bool motor_run(int pct, int ms)
+{
+	const char *why;
+
+	if (buzz_node[0]) why = ff_run(pct, ms);
+	else if (pkdev_app_motor) why = pkdev_app_motor->run(pct, ms) ? NULL : "the handheld's own motor could not be run";
+	else why = "no motor was found";
+	if (why && !motor_said) fprintf(stderr, "portkeys: no motor for the app (%s): %s\n", buzz_node[0] ? buzz_node : "-", why);
+	motor_said = motor_said || why;
+	return !why;
+}
+
+static void motor_stop(void)
+{
+	if (buzz_node[0]) ff_stop();
+	else if (pkdev_app_motor) pkdev_app_motor->stop();
+}
+
+/* The pipe an app writes its wishes for the motor into (--rumble, from
+ * launch.sh's run_app, which made it for this run; src/zyrun.h, "The
+ * motor"), opened to read and without waiting for a writer: the app comes
+ * later, or never, if it was not allowed the motor. -1, said, where it is
+ * not there or is no pipe. */
+static const char *rumble_path;
+
+static int rumble_open(void)
+{
+	struct stat st;
+	int fd;
+
+	if (!rumble_path) return -1;
+	if ((fd = open(rumble_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) {
+		fprintf(stderr, "portkeys: the app's motor: %s: %s\n", rumble_path, strerror(errno));
+		return -1;
+	}
+	if (fstat(fd, &st) != 0 || !S_ISFIFO(st.st_mode)) {
+		fprintf(stderr, "portkeys: the app's motor: %s is no pipe\n", rumble_path);
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+/* The pipe opened anew after its writer closed it, `was` let go of: a pipe
+ * whose last writer left says so at every look until it is opened again.
+ * The new one first, so no moment has the pipe without a reader. */
+static int rumble_again(int was)
+{
+	int fd = rumble_open();
+
+	if (was >= 0) close(was);
+	return fd;
+}
+
+/* zyapp's word on the motor for the app that has the pipe: a file beside the
+ * pipe (src/zyrun.h, ZYRUN_MOTOR_FILE) that holds the one word. No file, a
+ * file that cannot be read, a link, or anything in it but that word: no. */
+static bool rumble_motor_word(void)
+{
+	char path[512], word[16];
+	const char *slash;
+	ssize_t n;
+	int fd;
+
+	if (!rumble_path || !(slash = strrchr(rumble_path, '/')) ||
+	    snprintf(path, sizeof path, "%.*s/" ZYRUN_MOTOR_FILE, (int)(slash - rumble_path), rumble_path) >= (int)sizeof path)
+		return false;
+	if ((fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)) < 0) return false;
+	n = read(fd, word, sizeof word - 1);
+	close(fd);
+	if (n <= 0) return false;
+	word[n] = '\0';
+	if (word[n - 1] == '\n') word[n - 1] = '\0';
+	return pk_line_motor_word(word);
+}
+
+/* The pipe an app writes its signs for the LEDs into (--lights, from
+ * launch.sh's run_app; src/zyrun.h, "The LEDs"), opened as the motor's is */
+static const char *lights_path;
+
+static int lights_open(void)
+{
+	struct stat st;
+	int fd;
+
+	if (!lights_path) return -1;
+	if ((fd = open(lights_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) {
+		fprintf(stderr, "portkeys: the app's LEDs: %s: %s\n", lights_path, strerror(errno));
+		return -1;
+	}
+	if (fstat(fd, &st) != 0 || !S_ISFIFO(st.st_mode)) {
+		fprintf(stderr, "portkeys: the app's LEDs: %s is no pipe\n", lights_path);
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+/* Opened anew after its writer closed it, the new one first */
+static int lights_again(int was)
+{
+	int fd = lights_open();
+
+	if (was >= 0) close(was);
+	return fd;
+}
+
+/* A sign of the app's handed to the system's LED program, as the
+ * launcher's own are (src/sidelights.h) */
+static void lights_say(const char *line)
+{
+	side_lights_say_to(SIDE_LIGHTS_FIFO, line);
+}
+
+/* MENU > Sound > Rumble's share, as the launcher's own buzz goes by it */
+static int rumble_level(void)
+{
+	return pk_rumble_pct(db);
 }
 
 /* The motor's tap at a level's top and as a boost opens (src/boost.h's
@@ -2769,6 +2937,88 @@ static bool batt_now(int *pct, bool *charging, int *mv)
  * read here like any other, and the port's frames are its own. */
 
 static const char *menu_elf, *menu_tag, *menu_game;   /* --menu ELF TAG GAME */
+/* A second word after menu_spawn's own, NULL for none: the file of an
+ * app's send (PORT_MENU_SEND_ARG) */
+static const char *menu_arg2;
+
+/* ---- an app's send to another handheld -------------------------------------
+ *
+ * An app asks its keeper, the keeper judges the list and asks here by one
+ * line on a pipe (src/sendlink.h, --send DIR from launch.sh's run_app),
+ * as this is the one place that stops an app and hands the display over.
+ * The line names the keeper's file of real paths in DIR. "taken" goes back
+ * before the app is stopped; then the app is paused and stopped as for the
+ * menu and the launcher shows the system's pages over its frame
+ * (PORT_MENU_SEND_ARG and the file); and once the app runs again the end
+ * goes back: sent, part, none, refused. An end is said for every request
+ * that was taken, whatever the launcher did and however the player left
+ * the pages, so no app waits for an answer that never comes.
+ *
+ * The rules that need no pipe and no display are tools/pksend.h's. */
+static const char *send_dir;       /* --send DIR; NULL: this handheld sends nothing for an app */
+static int send_fd = -1;           /* the keeper's lines, read here */
+static int send_said_fd = -1;      /* this side's lines to the keeper; opened at the first one */
+static struct pk_send SEND;
+static unsigned send_n;            /* the request whose pages are up; 0 for none */
+
+/* The keeper's pipe, opened to read AND to write: a pipe with no writer
+ * says so at every look, and the keeper is one only while it writes a
+ * line. Its own writer here is never written through. */
+static int send_open(void)
+{
+	char path[160];
+	struct stat st;
+	int fd;
+
+	if (!send_dir || snprintf(path, sizeof path, "%s/" SENDLINK_ASK_PIPE, send_dir) >= (int)sizeof path) return -1;
+	if ((fd = open(path, O_RDWR | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)) < 0) {
+		fprintf(stderr, "portkeys: an app's send: %s: %s; the app's sends are refused\n", path, strerror(errno));
+		return -1;
+	}
+	if (fstat(fd, &st) != 0 || !S_ISFIFO(st.st_mode)) {
+		fprintf(stderr, "portkeys: an app's send: %s is no pipe; the app's sends are refused\n", path);
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+/* A line to the keeper, whole or not at all (it is far under PIPE_BUF).
+ * The pipe is opened at the first line and kept: the keeper reads it
+ * from before it asks, and a writer that leaves is what tells it that
+ * portkeys went away. */
+static bool send_say(const char *line, size_t len)
+{
+	char path[160];
+
+	if (!len) return false;
+	if (send_said_fd < 0 && snprintf(path, sizeof path, "%s/" SENDLINK_SAID_PIPE, send_dir) < (int)sizeof path)
+		send_said_fd = open(path, O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+	if (send_said_fd < 0) return false;
+	if (write(send_said_fd, line, len) == (ssize_t)len) return true;
+	/* Its reader left: asked anew the next time */
+	close(send_said_fd);
+	send_said_fd = -1;
+	return false;
+}
+
+/* The pages are over and the app runs again, or no page was started: the
+ * end to the keeper, once for a request. `shown` and `status` as
+ * pk_send_end takes them, the status waitpid's. */
+static void send_ended(bool shown, int status)
+{
+	static const char *const WORD[] = {
+		[SENDLINK_SENT] = "all sent", [SENDLINK_PART] = "some sent", [SENDLINK_NONE] = "none sent", [SENDLINK_REFUSED] = "refused",
+	};
+	const enum sendlink_end end = pk_send_end(shown, shown && WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+	char line[64];
+
+	if (!send_n) return;
+	if (!send_say(line, sendlink_ended(line, sizeof line, send_n, end)))
+		fprintf(stderr, "portkeys: an app's send %u: its end could not be said to the keeper\n", send_n);
+	fprintf(stderr, "portkeys: an app's send %u: %s\n", send_n, WORD[end]);
+	send_n = 0;
+}
 /* --follow PID: MP4's follower beside a program that keeps MP4 playing
  * (your PICO-8; zyperos.elf --mp4-follow, src/mp4hand.h), stopped while the
  * menu is up, the menu's MP4 being the one that talks to MP4's daemon then
@@ -2790,6 +3040,7 @@ static void keys_load(void);
  * before anything else may read it: the launcher's menu */
 static void vpad_let_go(void);
 static void pc_let_go(void);
+static void usb_let_go(void);
 
 static void nap_ms(int ms)
 {
@@ -2800,6 +3051,7 @@ static void nap_ms(int ms)
 
 static void end_port(void);          /* with the power key, below */
 static void wait_released(int ms);   /* with the keys, below */
+static void rumble_app_stopped(void);   /* with an app's motor, below */
 
 /* The process stopped, as /proc says: state T. The name in its stat line can
  * hold spaces and parentheses, so the state is read after the last ')'. */
@@ -3095,6 +3347,21 @@ static long mem_available_mb(void)
  * launch.sh's children too, in its group. */
 static pid_t port_group(void)
 {
+	/* A port with states runs under the helper, which is launch.sh's child
+	 * and must never be stopped: it says which group plays. None while a
+	 * state is being resumed */
+	if (access(PORT_STATES_FILE, F_OK) == 0) {
+		char path[200], num[16] = "";
+		FILE *f;
+		pid_t p;
+
+		snprintf(path, sizeof path, "%s.pid", ps_sock());
+		if (!(f = fopen(path, "r"))) return 0;
+		p = fgets(num, sizeof num, f) ? (pid_t)atoi(num) : 0;
+		fclose(f);
+		return p > 1 && getpgid(p) == p ? p : 0;
+	}
+
 	DIR *proc = opendir("/proc");
 	struct dirent *pe;
 	pid_t self = getpid(), parent = getppid(), found = 0;
@@ -3124,8 +3391,109 @@ static pid_t port_group(void)
 	return found;
 }
 
+/* Whether process `pid` has a handler for signal `sig`: its bit in SigCgt,
+ * the signals it catches, as /proc/PID/status says them */
+static bool proc_catches(int pid, int sig)
+{
+	char path[64], buf[4096], *p;
+	ssize_t r;
+	int fd;
+
+	snprintf(path, sizeof path, "/proc/%d/status", pid);
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	r = read(fd, buf, sizeof buf - 1);
+	close(fd);
+	if (r <= 0) return false;
+	buf[r] = '\0';
+	if (!(p = strstr(buf, "\nSigCgt:"))) return false;
+	return (strtoull(p + 8, NULL, 16) >> (sig - 1)) & 1;
+}
+
+/* --app, from launch.sh's run_app: the program is an app in its box
+ * (tools/zyrun.c), and an app hears a pause (docs/apps.md, "What an app can
+ * use", Life). Before its group is stopped for the in-game menu or MENU's
+ * lock, its process gets SIGUSR1 and APP_PAUSE_MS (tools/pkline.h's
+ * PK_PAUSE_MS, the one number for it) to act on it: to save,
+ * to stop its sound. Then the group is stopped as a port's is, and SIGCONT
+ * is the resume, as ever. The wait ends sooner only for a process that is
+ * stopped already. An app cannot say it is done by stopping itself: its
+ * box lets it send no signal that stops or continues (src/zyrun.h,
+ * "Stopped is stopped"), which is what keeps it stopped under the menu.
+ *
+ * Only to a process that catches SIGUSR1: at its default the signal ends a
+ * process, and an app that never asked to hear a pause, or one still
+ * starting (zyapp and zyrun catch nothing), is stopped at once, as a port
+ * is. To the app's own process alone, the group's leader, never the group:
+ * a child it started may not catch it. A port is never sent it. */
+#define APP_PAUSE_MS PK_PAUSE_MS
+static bool app_mode;
+static int rumble_fd;   /* the app's pipe to portkeys, with its reader below (rumble_tick) */
+
+static void app_pause(pid_t pg)
+{
+	unsigned char buf[PK_LINE_READ];
+	pk_pause wait;
+	ssize_t r;
+	int reads = 0;
+	long t0;
+
+	/* First of all, and whether the app hears the pause or not: a stopped
+	 * app's motor is off */
+	if (app_mode) rumble_app_stopped();
+	if (!app_mode || pg <= 1 || !proc_catches((int)pg, SIGUSR1)) return;
+	/* The app's pipe emptied before it is told, so that a word it wrote
+	 * earlier is not taken for this pause's; in a bounded number of reads,
+	 * however fast it writes (tools/pkline.h) */
+	while (rumble_fd >= 0) {
+		r = read(rumble_fd, buf, sizeof buf);
+		if (!pk_line_drain_more(++reads, (long)r)) break;
+	}
+	kill(pg, SIGUSR1);
+	t0 = now_ms();
+	pk_pause_begin(&wait, t0);
+	/* Until the app says that the pause is taken, is stopped already, or
+	 * its time is over: an app that says nothing has that time, as before */
+	while (!stopped((int)pg) && pk_pause_left(&wait, now_ms()) > 0) {
+		if (rumble_fd >= 0 && (r = read(rumble_fd, buf, sizeof buf)) > 0 && pk_pause_read(&wait, buf, (size_t)r)) break;
+		usleep(2000);
+	}
+	fprintf(stderr, "portkeys: the app %s, %ld ms\n", wait.done ? "said that the pause is taken" : "heard the pause",
+	        now_ms() - t0);
+}
+
+/* MENU over an app, and the launcher for the menu could not be started:
+ * no process is left to start it in, or no memory, which over an app is
+ * the app's doing (one that makes processes without end; nothing the
+ * handhelds' kernels have holds user 0 to a number of them). MENU is the
+ * player's way out of an app, so it stays one: the app is ended, its whole
+ * group killed, which takes no new process, and launch.sh brings the shelf
+ * back as after any app that ended. A port is the player's own program and
+ * goes on, as it did. */
+static void app_no_menu(pid_t pg, pid_t child)
+{
+	if (child >= 0 || !app_mode || pg <= 1) return;
+	fprintf(stderr, "portkeys: no menu could be started over the app; the app is ended (group %d killed)\n", (int)pg);
+	kill(-pg, SIGKILL);
+}
+
+/* Whether the app in the group `pg` says it wants the network (the SDK's
+ * zy_net_wanted): its file in the box's own /tmp, asked through the app's
+ * root in /proc as awake_look asks its own. Its name alone, never what a
+ * link of that name leads to. It says no more than that a row may be shown:
+ * whether the app may have the internet is the launcher's to read */
+static bool net_wanted(pid_t pg)
+{
+	char path[64];
+	struct stat st;
+
+	if (!app_mode || pg <= 1) return false;
+	snprintf(path, sizeof path, "/proc/%d/root" ZYRUN_NET_WANTED, (int)pg);
+	return lstat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
 /* The launcher started for the menu, `arg` after the tag and the game
- * (NULL for none: the menu), as the first thing the kernel would kill if
+ * (NULL for none: the menu, with PORT_MENU_NET_ARG over an app in the group
+ * `pg` that wants the network), as the first thing the kernel would kill if
  * memory runs out (PORT_MENU_OOM): its pid, or -1.
  *
  * It ends with this process. Each caller waits for it to its end, TERM or
@@ -3134,9 +3502,12 @@ static pid_t port_group(void)
  * launcher takes next, so the kernel TERMs it then, as the launcher's own
  * children are (src/spawn.c). launch.sh ended it by the name zyperos.elf
  * before, which the kernel's follower has too. */
-static pid_t menu_spawn(const char *arg)
+static pid_t menu_spawn(pid_t pg, const char *arg)
 {
-	pid_t parent = getpid(), child = fork();
+	pid_t parent = getpid(), child;
+
+	if (!arg && net_wanted(pg)) arg = PORT_MENU_NET_ARG;
+	child = fork();
 
 	if (child == 0) {
 		int o;
@@ -3149,7 +3520,7 @@ static pid_t menu_spawn(const char *arg)
 			if (write(o, PORT_MENU_OOM, strlen(PORT_MENU_OOM)) < 0) {}
 			close(o);
 		}
-		execl(menu_elf, menu_elf, PORT_MENU_ARG, menu_tag, menu_game, arg, (char *)NULL);
+		execl(menu_elf, menu_elf, PORT_MENU_ARG, menu_tag, menu_game, arg, arg ? menu_arg2 : NULL, (char *)NULL);
 		_exit(127);
 	}
 	if (child < 0) fprintf(stderr, "portkeys: cannot start the menu (%s)\n", strerror(errno));
@@ -3174,6 +3545,9 @@ static int menu_waiting(bool lock)
 	int fd, status = 0, how = PORT_MENU_CONTINUE, i;
 	long t0 = now_ms();
 
+	/* A state being resumed: the port takes the display when it is there,
+	 * and a menu up then would be in its way. POWER still ends it */
+	if (pg <= 1 && access(PORT_STATES_FILE, F_OK) == 0) return 0;
 	fd = separate_kms() ? waiting_display_node() : open(CARD, O_RDWR | O_CLOEXEC);
 	if (fd < 0) return 0;
 	/* Opened while nobody is master (splash let go of it), this file has
@@ -3191,6 +3565,7 @@ static int menu_waiting(bool lock)
 	if ((i = open(PORT_MENU_UP, O_WRONLY | O_CREAT | O_CLOEXEC, 0644)) >= 0) close(i);
 	fprintf(stderr, "portkeys: %s while the port starts (group %d); %s over its loading screen\n",
 	        lock ? "MENU's lock" : "MENU", (int)pg, lock ? "the lock" : "the menu");
+	app_pause(pg);
 	if (pg > 1) kill(-pg, SIGSTOP);
 	memset(&c, 0, sizeof c);
 	c.crtc_id = G.crtc;
@@ -3200,7 +3575,8 @@ static int menu_waiting(bool lock)
 	conn = crtc_connector();
 
 	follow_hold(true);
-	child = menu_spawn(lock ? PORT_MENU_LOCK_ARG : PORT_MENU_WAITING);
+	child = menu_spawn(pg, lock ? PORT_MENU_LOCK_ARG : PORT_MENU_WAITING);
+	app_no_menu(pg, child);
 	/* Waited for to its end, TERM or not, as over a port that draws
 	 * (menu_show_fb, menu_show_as). launch.sh waits for this process and then
 	 * runs --port-played, which opens the card's library and does not wait
@@ -3345,6 +3721,242 @@ static bool group_stopped(int pg)
 	return seen && all;
 }
 
+/* The port still has the display file this copy is of. Not when it let go of
+ * it (a save, a load), nor when a load put another in its place */
+static bool their_card(void)
+{
+	char link[64], target[64];
+	ssize_t n;
+
+	snprintf(link, sizeof link, "/proc/%d/fd/%d", G.pid, G.their_fd);
+	n = readlink(link, target, sizeof target - 1);
+	if (n <= 0) return false;
+	target[n] = '\0';
+	return !strcmp(target, G.card);
+}
+
+/* What there is to say of a port's states once in a start: that its first
+ * frame came, which is when what it was resumed from has done its work
+ * (src/portkeep.h), and why a resume did not load. The port may end by itself
+ * at any time, and one that played is not one that never did: `seen` */
+static struct { ps_call call; int step; long next, till; bool seen; } FS = { .call = { .fd = -1 } };
+enum { FS_CAN, FS_WHY, FS_DONE };
+
+static bool states_tried(void)
+{
+	char line[1200];
+	FILE *f = fopen(PORT_STATES_FILE, "r");
+	const bool tried = f && fgets(line, sizeof line, f) && fgets(line, sizeof line, f) && line[0] == '/';
+
+	if (f) fclose(f);
+	return tried;
+}
+
+/* `why`'s answer; the code to say, "" for none */
+static void states_first(const char *ans, char *code, size_t n)
+{
+	char stem[1100];
+	const bool tried = states_tried();
+
+	FS.step = FS_DONE;
+	code[0] = '\0';
+	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
+	keep_drawn(stem, PORT_STATES_GAME, tried && !strcmp(ans, "none"));
+	fprintf(stderr, "portkeys: the port's first frame%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
+	if (tried && !strncmp(ans, "started ", 8)) snprintf(code, n, "%.*s", (int)strcspn(ans + 8, " "), ans + 8);
+}
+
+/* `can`'s answer comes from the port as it shows a frame, yes or no: but for
+ * these, which are the helper's own, for one that has not */
+static bool states_frame(const char *ans)
+{
+	const ps_code c = ps_code_of(ans);
+
+	return !strcmp(ans, "yes") || (!strncmp(ans, "no ", 3) && c != PS_starting && c != PS_noanswer && c != PS_hung);
+}
+
+/* The same, waited for, as the port ends */
+static void states_now(void)
+{
+	char ans[256], code[32];
+
+	if (FS.step == FS_DONE) return;
+	ps_end(&FS.call);
+	if (port_group() <= 0) return;
+	FS.seen = true;
+	if (FS.step == FS_CAN) {
+		ps_ask_wait("can", ans, sizeof ans, PS_CAN_MS);
+		if (!states_frame(ans)) return;
+	}
+	ps_ask_wait("why", ans, sizeof ans, PS_CAN_MS);
+	states_first(ans, code, sizeof code);
+}
+
+static void menu_why(const char *code);
+/* A menu was up that no key opened: this side's keys start again (main loop) */
+static bool keys_again;
+
+/* Every pass until then: how long the next one can wait, -1 for ever. Asked
+ * without waiting, so the volume keys go on */
+#define FS_EVERY_MS 500
+static int states_tick(void)
+{
+	char ans[256], code[32];
+	long now = now_ms();
+	int  got;
+
+	if (FS.step == FS_DONE) return -1;
+	if (access(PORT_STATES_FILE, F_OK) != 0) {
+		FS.step = FS_DONE;
+		return -1;
+	}
+	if (FS.call.fd < 0) {
+		if (FS.next - now > 0) return (int)(FS.next - now);
+		FS.next = now + FS_EVERY_MS;
+		if (port_group() <= 0) return FS_EVERY_MS;
+		FS.seen = true;
+		if (!ps_ask(&FS.call, FS.step == FS_CAN ? "can" : "why")) return FS_EVERY_MS;
+		FS.till = now + PS_CAN_MS;
+	}
+	got = ps_answer(&FS.call, ans, sizeof ans, 0);
+	if (!got && FS.till - now > 0) return 50;
+	ps_end(&FS.call);
+	FS.next = now + FS_EVERY_MS;
+	if (got != 1) return FS_EVERY_MS;
+	if (FS.step == FS_CAN) {
+		if (!states_frame(ans)) return FS_EVERY_MS;
+		FS.step = FS_WHY;
+		FS.next = now;
+		return 0;
+	}
+	states_first(ans, code, sizeof code);
+	if (code[0]) {
+		menu_why(code);
+		keys_again = true;
+		return 0;
+	}
+	return -1;
+}
+
+/* After the menu, the display free again: a port that was saved or loaded
+ * waits for this word (src/portstates.h), and to one that was not it is
+ * nothing. What was saved for a load gets its place here, once it is known
+ * which game goes on. `lost` gets the code when a loaded state could not go
+ * on and the game before it does; "" for all else. */
+static void port_goes_on(char *lost, size_t n)
+{
+	char said[256], stem[1100];
+	long t0 = now_ms();
+
+	lost[0] = '\0';
+	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
+	ps_go_on(said, sizeof said, lost, n);
+	if (keep_waits(PORT_STATES_GAME))
+		keep_went(stem, PORT_STATES_GAME, !strcmp(said, "back") ? 1 : lost[0] ? 0 : -1);
+	fprintf(stderr, "portkeys: the port goes on: %s, %ld ms\n", said, now_ms() - t0);
+}
+
+static bool port_autosave(char *why, size_t n);
+
+/* The menu has ended, and the display is free: the port goes on. One that
+ * ends does not, but for a load that waits for that word: then it goes on
+ * first, so what was loaded, and what it was loaded over, are both in their
+ * places, and is saved as with no menu up. */
+static void menu_went(int how, char *lost, size_t n)
+{
+	const bool ends = how == PORT_MENU_QUIT || how == PORT_MENU_POWER;
+	char why[32];
+
+	lost[0] = '\0';
+	if (ends && !(access(PORT_STATES_FILE, F_OK) == 0 && keep_waits(PORT_STATES_GAME))) return;
+	port_goes_on(lost, n);
+	if (!ends) return;
+	lost[0] = '\0';
+	port_autosave(why, sizeof why);
+}
+
+static int menu_show_as(const char *extra);
+
+/* A load the port could not go on from, said over the game that plays on */
+static void menu_why(const char *code)
+{
+	char arg[64];
+
+	snprintf(arg, sizeof arg, "%s%s", PORT_MENU_WHY_ARG, code);
+	menu_show_as(arg);
+}
+
+/* The port ends with no menu up (POWER, the battery run flat): its Auto
+ * state first, for the next start to go on from, with its frame as the
+ * picture. False: it could not be saved, and `why` is the code. True too for
+ * a port that has no states, or has nothing played to lose. From the menu,
+ * the menu has done it (port_end_save). Not for MENU+START, the way out of a
+ * program that hangs. */
+static bool port_autosave(char *why, size_t n)
+{
+	char stem[1100], now[KEEP_PATH], pic[1200], line[KEEP_PATH + 64], ans[256];
+	bool took, starting;
+
+	why[0] = '\0';
+	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, &took)) return true;
+	if (port_group() <= 0) {
+		/* Still starting, or gone by itself, from its own menu. What it
+		 * wrote then is newer than the state this start took */
+		fprintf(stderr, "portkeys: %s\n", FS.seen ? "the port has ended by itself; nothing to save"
+		                                          : "nothing plays yet; what it was to go on from stays");
+		if (took && !FS.seen) keep_give(stem);
+		return true;
+	}
+	states_now();
+	unlink(PORT_MENU_STILL);
+	release(false);
+	if (pkdev_menu_fb) {
+		pkfb fb;
+
+		if (pkfb_open(&fb, pkdev_menu_fb)) {
+			if (pkfb_keep(&fb)) pkfb_still(&fb, PORT_MENU_STILL);
+			pkfb_close(&fb);
+		}
+	} else if (master_copy()) {
+		struct drm_mode_crtc c;
+
+		memset(&c, 0, sizeof c);
+		c.crtc_id = G.crtc;
+		if (ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) == 0 && c.fb_id) still_save(c.fb_id);
+	}
+	/* The port cannot let go of a display this copy holds open */
+	release(false);
+	vbl_close();
+	vpad_let_go();
+	fprintf(stderr, "portkeys: saving the port as it ends\n");
+	while (!keep_now(stem, PORT_STATES_GAME, now)) {
+		if (keep_clean(stem, PORT_STATES_GAME, NULL)) continue;
+		snprintf(why, n, keep_there(now) ? "failed" : "full");
+		return false;
+	}
+	keep_ask(stem, now, line);
+	do {
+		ps_ask_wait(line, ans, sizeof ans, PS_SAVE_MS);
+		fprintf(stderr, "portkeys: %s: %s\n", stem, ans);
+	} while (ps_code_of(ans) == PS_full && keep_clean(stem, PORT_STATES_GAME, NULL));
+	if (!strncmp(ans, "saved", 5)) {
+		keep_saved(stem);
+		/* Without its place it waits for the next start */
+		if (!keep_ended(stem, PORT_STATES_GAME)) {
+			snprintf(why, n, "failed");
+			return false;
+		}
+		snprintf(pic, sizeof pic, "%s.auto.bmp", stem);
+		keep_drop_picture(pic);
+		ps_picture(PORT_MENU_STILL, pic);
+		return true;
+	}
+	starting = ps_code_of(ans) == PS_starting;
+	if (starting && took) keep_give(stem);
+	if (!starting) snprintf(why, n, "%.*s", (int)strcspn(ans + 3, " "), ans + 3);
+	return starting;
+}
+
 /* The in-game menu on a framebuffer panel (pkdev_menu_fb; tools/pkfb.h says
  * why it needs no display let go of): the port's group stopped, the frame
  * on the panel kept and written as the menu's backdrop, the launcher started
@@ -3360,6 +3972,7 @@ static bool group_stopped(int pg)
  * its next. */
 static int menu_show_fb(const char *extra)
 {
+	char lost[32];
 	pid_t holder = gpu_holder(), pg = holder > 0 ? getpgid(holder) : port_group(), child;
 	const char *arg = extra;
 	const bool lock = extra && !strcmp(extra, PORT_MENU_LOCK_ARG);
@@ -3381,6 +3994,7 @@ static int menu_show_fb(const char *extra)
 		}
 		if (!lock) arg = PORT_MENU_WAITING;
 	}
+	ps_end(&FS.call);        /* the helper is the menu's to ask */
 	if (!pkfb_open(&fb, pkdev_menu_fb)) {
 		fprintf(stderr, "portkeys: MENU, but %s cannot be read (%s); no menu\n", pkdev_menu_fb,
 		        strerror(errno));
@@ -3392,6 +4006,7 @@ static int menu_show_fb(const char *extra)
 	else
 		fprintf(stderr, "portkeys: %s while the port starts (group %d); %s over the panel as it is\n",
 		        lock ? "MENU's lock" : "MENU", (int)pg, lock ? "the lock" : "the menu");
+	app_pause(pg);
 	kill(-pg, SIGSTOP);
 	for (i = 0; i < 50 && !(all_stopped = group_stopped(pg)); i++) usleep(2000);
 	if (!all_stopped) fprintf(stderr, "portkeys: group %d not all stopped yet; the menu all the same\n", (int)pg);
@@ -3405,7 +4020,8 @@ static int menu_show_fb(const char *extra)
 	/* The memory the menu starts into, as on a DRM display (menu_show_as) */
 	fprintf(stderr, "portkeys: %ld MB free for the menu\n", mem_available_mb());
 	follow_hold(true);
-	child = menu_spawn(arg);
+	child = menu_spawn(pg, arg);
+	app_no_menu(pg, child);
 	while (child > 0 && waitpid(child, &status, 0) < 0 && errno == EINTR) {}
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
@@ -3413,7 +4029,7 @@ static int menu_show_fb(const char *extra)
 	     WEXITSTATUS(status) == PORT_MENU_RESTART ||
 	     (draws && WEXITSTATUS(status) == PORT_MENU_RESET)))
 		how = WEXITSTATUS(status);
-	else if (child > 0 && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
+	else if (child > 0 && !send_n && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
 		fprintf(stderr, "portkeys: the menu ended with status %d; the game goes on\n", status);
 
 	/* The port's frame back on every page and the pan where it was: the
@@ -3426,6 +4042,9 @@ static int menu_show_fb(const char *extra)
 	wait_released(1500);
 	port_input_flush(pg);
 	kill(-pg, SIGCONT);
+	/* An app's send: its end, now that the app runs again */
+	send_ended(child > 0, status);
+	menu_went(how, lost, sizeof lost);
 	pk_levels_load(db, pkdev_backlight_file, pkdev_brightness_raw, &L);
 	apply_volume();   /* the menu's launcher had the codec, the quiet speaker's word too */
 	pk_boost_load(db, &L, &BO);
@@ -3445,6 +4064,7 @@ static int menu_show_fb(const char *extra)
 		if (pkkbd_ctrl_r(kbd, nap_ms)) fprintf(stderr, "portkeys: CTRL-R, the cart starts again\n");
 		else fprintf(stderr, "portkeys: Reset, but no keyboard to send CTRL-R on\n");
 	}
+	if (lost[0]) menu_why(lost);
 	return 1;
 }
 
@@ -3461,6 +4081,7 @@ static int menu_show_as(const char *extra)
 	/* MENU's lock (lock_show): the launcher's lock over the program, no
 	 * menu; over one still starting too, as it needs no cart */
 	const bool lock = extra && !strcmp(extra, PORT_MENU_LOCK_ARG);
+	char lost[32] = "";
 
 	if (!menu_elf) return 0;
 	/* The bar down and let go of, and the display found afresh; the blanks
@@ -3468,6 +4089,7 @@ static int menu_show_as(const char *extra)
 	 * launcher's again, nothing held on PICO-8's pad (vpad_let_go) */
 	release(false);
 	vbl_close();
+	usb_let_go();
 	vpad_let_go();
 	pc_let_go();
 	/* A framebuffer panel: no master to borrow (pkfb.h) */
@@ -3484,6 +4106,7 @@ static int menu_show_as(const char *extra)
 		        lock ? "MENU's lock" : "MENU", lock ? "lock" : "menu");
 		return 0;
 	}
+	ps_end(&FS.call);        /* the helper is the menu's to ask */
 	pid = G.pid;
 	pg = getpgid(pid);
 	if (pg <= 1 || pg == getpgrp() || (separate_kms() && pg != port_group())) {
@@ -3492,6 +4115,7 @@ static int menu_show_as(const char *extra)
 		return 0;
 	}
 	fprintf(stderr, "portkeys: %s over pid %d\n", lock ? "MENU's lock" : "MENU, the in-game menu", pid);
+	app_pause(pg);
 	kill(-pg, SIGSTOP);
 	for (i = 0; i < 50 && !stopped(pid); i++) usleep(2000);
 	/* A refresh more, for a flip it had asked for to land: then the frame on
@@ -3515,21 +4139,29 @@ static int menu_show_as(const char *extra)
 	 * if it runs out (the child's oom_score_adj, src/portmenu.h) */
 	fprintf(stderr, "portkeys: %ld MB free for the menu\n", mem_available_mb());
 	follow_hold(true);
-	child = menu_spawn(extra);
+	child = menu_spawn(pg, extra);
+	app_no_menu(pg, child);
 	while (child > 0 && waitpid(child, &status, 0) < 0 && errno == EINTR) {}
 	follow_hold(false);
 	if (child > 0 && WIFEXITED(status) &&
 	    (WEXITSTATUS(status) == PORT_MENU_QUIT || WEXITSTATUS(status) == PORT_MENU_POWER ||
 	     WEXITSTATUS(status) == PORT_MENU_RESET || WEXITSTATUS(status) == PORT_MENU_RESTART))
 		how = WEXITSTATUS(status);
-	else if (child > 0 && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
+	else if (child > 0 && !send_n && !(WIFEXITED(status) && WEXITSTATUS(status) == PORT_MENU_CONTINUE))
 		fprintf(stderr, "portkeys: the menu ended with status %d; the game goes on\n", status);
 
 	/* The display back to the port, and its frame on the panel. The
 	 * launcher's SDL puts back the frame it found as it closes its window;
-	 * one that did not (a crash) left the panel dark or on its own picture */
-	for (i = 0; i < 150 && ioctl(G.fd, DRM_IOCTL_SET_MASTER, 0) < 0; i++) usleep(2000);
-	if (i == 150) {
+	 * one that did not (a crash) left the panel dark or on its own picture.
+	 *
+	 * A port that let go of it to be saved or loaded opens it anew as it goes
+	 * on: this copy is the last of the file it closed, and kept, or made
+	 * the master again, it would be in its way */
+	if (!their_card()) release(true);
+	for (i = 0; G.fd >= 0 && i < 150 && ioctl(G.fd, DRM_IOCTL_SET_MASTER, 0) < 0; i++) usleep(2000);
+	if (G.fd < 0) {
+		fprintf(stderr, "portkeys: the port let go of the display; it takes it back itself\n");
+	} else if (i == 150) {
 		fprintf(stderr, "portkeys: cannot give the display back to the port (%s)\n", strerror(errno));
 	} else if (c.fb_id && c.mode_valid && conn) {
 		struct drm_mode_crtc now = { .crtc_id = G.crtc };
@@ -3551,6 +4183,9 @@ static int menu_show_as(const char *extra)
 	port_input_flush(pg);
 	release(false);
 	kill(-pg, SIGCONT);
+	/* An app's send: its end, now that the app runs again */
+	send_ended(child > 0, status);
+	menu_went(how, lost, sizeof lost);
 	/* The launcher's volume and brightness keys, saved where these are, the
 	 * level written again by this side's own look at the TV and the jack,
 	 * and the boosts it kept beside them, its gain written again (pkkeys.h);
@@ -3582,12 +4217,61 @@ static int menu_show_as(const char *extra)
 		if (pkkbd_ctrl_r(kbd, nap_ms)) fprintf(stderr, "portkeys: CTRL-R, the cart starts again\n");
 		else fprintf(stderr, "portkeys: Reset, but no keyboard to send CTRL-R on\n");
 	}
+	if (lost[0]) menu_why(lost);
 	return 1;
 }
 
 static int menu_show(void)
 {
 	return menu_show_as(NULL);
+}
+
+/* A request of the keeper's, read whole: its pages, if its file is there.
+ * A line whose file is gone is an old one (the keeper removes the file at
+ * every end, and gives a request up after SENDLINK_TAKE_MS): no page, and
+ * nothing said. */
+static void send_show(unsigned n, const char *name, const char *file)
+{
+	struct stat st;
+	char line[64];
+
+	if (lstat(file, &st) != 0 || !S_ISREG(st.st_mode)) {
+		fprintf(stderr, "portkeys: an app's send %u (%s): its list is gone; an old request, no page\n", n, name);
+		return;
+	}
+	/* Taken, said before the app is stopped. Where the keeper cannot be
+	 * told, it gives the request up, and the app is not stopped for it */
+	if (!send_say(line, sendlink_taken(line, sizeof line, n))) {
+		fprintf(stderr, "portkeys: an app's send %u (%s): the keeper does not listen; no page\n", n, name);
+		return;
+	}
+	fprintf(stderr, "portkeys: an app's send %u, from %s\n", n, name);
+	send_n = n;
+	menu_arg2 = file;
+	menu_show_as(PORT_MENU_SEND_ARG);
+	menu_arg2 = NULL;
+	/* No page was started (nothing holds the display, no launcher to
+	 * show one): refused, and the app was at most paused and went on */
+	send_ended(false, 0);
+}
+
+/* Once a pass: `revents` is poll's word on the keeper's pipe, -1 where it
+ * was not asked. What one read gives, a request at a time: the bytes left
+ * in the pipe are the next pass's. */
+static void send_tick(int revents)
+{
+	char buf[SENDLINK_LINE], name[64], file[160];
+	size_t at = 0;
+	unsigned n = 0;
+	ssize_t r;
+	bool got;
+
+	if (send_fd < 0 || revents <= 0) return;
+	if ((r = read(send_fd, buf, sizeof buf)) <= 0) return;
+	while (at < (size_t)r) {
+		at += pk_send_feed(&SEND, send_dir, buf + at, (size_t)r - at, &got, &n, name, sizeof name, file, sizeof file);
+		if (got) send_show(n, name, file);
+	}
 }
 
 /* ---- your PICO-8's hotkeys -------------------------------------------------
@@ -3784,7 +4468,15 @@ static void keys_load(void)
 	}
 	if (!menu_tag || !port_hotkeys(menu_tag)) {
 		run[0] = '\0';
-		if (shots[0]) shutter_load();
+		/* No shutter is read for an app: none is played over one (shot_feel) */
+		if (shots[0] && !app_mode) shutter_load();
+		/* Over an app, the launcher's MENU > Auto Off (idle_tick): an app
+		 * is told to leave and has its moment to save, where a port has
+		 * none; one that the player only watches holds it (awake_look) */
+		if (app_mode) {
+			idle_c.seconds = pk_db_get(db, "autooff", 120);
+			fprintf(stderr, "portkeys: over an app, Auto Off %d s\n", idle_c.seconds);
+		}
 		return;
 	}
 	if (run[0] && !pkhot_set(&HOT, run))
@@ -3875,14 +4567,24 @@ static void shot_popup(void)
  * Sound > Rumble's share, and the shutter (tools/pkshutter.h) while MENU >
  * UI Sounds is a voice, on its own thread into the mix PICO-8 plays into,
  * beside it. Neither stops PICO-8 nor touches its sound, nor the frame
- * picked. The settings are read now: the in-game menu can change them. */
+ * picked. The settings are read now: the in-game menu can change them.
+ *
+ * Over an app the shutter is silent, and the pop-up with the shot in it
+ * says alone that the picture was taken (shot_take). The mix is shared
+ * memory that every program playing into it writes (alsa-lib's dmix), an
+ * app in its box too, and a program that joins the mix takes the sound's
+ * format and its channels from that memory as it finds them. So this
+ * process, which has every right, never opens the sound's device while an
+ * app runs: pk_shot_feel gives no voice there. */
 static void shot_feel(void)
 {
 	pk_feel f;
 
-	pk_shot_feel(db, access("/proc/asound/card1/usbid", F_OK) == 0, jack_in() == 1, &f);
+	pk_shot_feel(db, access("/proc/asound/card1/usbid", F_OK) == 0, jack_in() == 1, app_mode, &f);
 	buzz(f.buzz_pct, "screenshot");
-	if (f.voice < 0)
+	if (app_mode)
+		fprintf(stderr, "portkeys: no shutter over an app\n");
+	else if (f.voice < 0)
 		fprintf(stderr, "portkeys: no shutter (UI Sounds Off)\n");
 	else if (!pkshutter_play(f.voice, f.device, f.left, f.right))
 		fprintf(stderr, "portkeys: no shutter: %s\n", pkshutter_busy() ? "the last one still sounds" : "none was read");
@@ -4701,6 +5403,11 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 static pkcopy PC = { .fd = -1, .ff = -1 };
 static bool pc_held;
 static int pc_pad = -1, pc_wait = -1;
+/* For a USB pad there before the port (usb_start): the copy has sticks the
+ * joypad has not, and the pad's own nodes, each " -NODE", which the port is
+ * not to find (src/portroot.h) */
+static bool pc_sticks;
+static char pc_hide[640];
 /* The keys the copy shows down: let go of when the joypad is let go of or
  * resynced, so the port is never left with a key held */
 static unsigned long pc_down[NLONGS(KEY_MAX + 1)];
@@ -4741,7 +5448,7 @@ static void pc_drop(int pad)
  * `pad` the joypad's file and `path` its node, `out` launch.sh's FIFO */
 static void pc_start(const char *out, int pad, const char *path)
 {
-	char line[256] = "", js[64], *nl;
+	char line[256 + sizeof pc_hide] = "", js[64], *nl;
 	int fd;
 
 	if (!out) return;
@@ -4749,7 +5456,8 @@ static void pc_start(const char *out, int pad, const char *path)
 		fprintf(stderr, "portkeys: no joypad, so no copy of it for the port\n");
 	} else if (menu_tag && port_hotkeys(menu_tag)) {
 		/* Your PICO-8: its own pad while it has hotkeys (vpad_*) */
-	} else if (pkcopy_open(&PC, pad, path, "/dev/uinput")) {
+	} else if (pkcopy_open(&PC, pad, path, "/dev/uinput", buzz_node, pkdev_motor, pk_rumble_pct(db),
+	                       pc_sticks)) {
 		if (ioctl(pad, EVIOCGRAB, 1) != 0) {
 			fprintf(stderr, "portkeys: the joypad cannot be held (%s); the port reads it, no copy\n",
 			        strerror(errno));
@@ -4760,10 +5468,12 @@ static void pc_start(const char *out, int pad, const char *path)
 			/* MENU+START from nothing held (a zychord never set is due) */
 			zychord_init(&ZC);
 			pkcopy_js_of(path, js, sizeof js);
-			if (!pkcopy_line(line, sizeof line - 1, path, PC.node, js, PC.js) || !line[0]) {
+			if (!pkcopy_line(line, 255, path, PC.node, js, PC.js) || !line[0]) {
 				fprintf(stderr, "portkeys: the copy's node not found; the port reads the joypad\n");
 				pc_drop(pad);
 				line[0] = '\0';
+			} else {
+				strcat(line, pc_hide);
 			}
 		}
 	}
@@ -4824,6 +5534,9 @@ static void pc_resync(int pad, const unsigned long *down)
  * the copy's keys let go of first, so the port holds none when it goes on */
 static void pc_let_go(void)
 {
+	/* Nor its motor on: the port is stopped under the launcher, and cannot
+	 * stop it itself */
+	if (PC.fd >= 0) pkcopy_hush(&PC);
 	if (!pc_held) return;
 	pc_release();
 	if (pc_pad >= 0) ioctl(pc_pad, EVIOCGRAB, 0);
@@ -4850,6 +5563,9 @@ static int pc_poll(long now, int pad)
 		if (ioctl(pad, EVIOCGRAB, 1) == 0) {
 			pc_held = true;
 			zychord_init(&ZC);
+			/* The launcher was up over the port: MENU > Sound > Rumble
+			 * may have changed */
+			pkcopy_rumble(&PC, pk_rumble_pct(db));
 			fprintf(stderr, "portkeys: the joypad held again; the port reads its copy\n");
 		}
 	}
@@ -4869,19 +5585,296 @@ static void pc_ff(void)
 	pkcopy_ff(&PC);
 }
 
+/* ---- a USB pad over the port ----------------------------------------------
+ *
+ * What is plugged into the handheld, before the port starts or while it runs
+ * (src/device/outread.c). A pad plays as player 1 beside the handheld's own
+ * buttons (src/outpad.h's OUTPAD_PLAYER): each button of it is the joypad's
+ * own code for that button (tools/pkusb.h), taken from there on as the
+ * joypad's own press is, so the port, MENU, its chords and PICO-8's hotkeys
+ * hear one pad. That needs the joypad held and a copy of it for the port to
+ * read (pc_*, vpad_*), and the USB pad is held then too, or the port would
+ * read it twice. With no copy the pad is the port's to find by itself, and
+ * so it is with OUTPAD_PLAYER 2, its MENU button still MENU.
+ *
+ * On a handheld with no sticks (the Pixel 2, the Brick, the RG35XX SP) the
+ * copy has two where a USB pad with sticks is there as the port starts, and
+ * that pad's are they. SDL maps such a copy by its codes, as it does the
+ * joypad. One plugged in later finds a pad with no sticks, which cannot get
+ * them while the port has it open: its left stick is the d-pad until the
+ * port's next start. With no USB pad the copy is the joypad's to the bit.
+ *
+ * A keyboard is the port's own to read, always: a port may want its letters.
+ * Its volume keys are the volume, and a key of either is somebody there
+ * (Auto Off). */
+static pkusb USB;
+static struct input_absinfo usb_abs[2][2];
+static int16_t usb_axes[4];
+static bool usb_joined;             /* usb_joins, as usb_hold last found it */
+
+static bool usb_joins(void)
+{
+	return OUTPAD_PLAYER == 1 && (pc_held || vpad_held);
+}
+
+/* The joypad's axis of stick `k`, `y` or x, or the copy's own (pc_sticks); -1
+ * where there is no such stick */
+static int usb_axis_code(int k, int y)
+{
+	const dev_stick *s = &DEV.input.stick[k ? DEV_STICK_R : DEV_STICK_L];
+
+	if (!s->present) return !pc_sticks ? -1 : k ? (y ? ABS_RY : ABS_RX) : y ? ABS_Y : ABS_X;
+	return y ? s->axis_y : s->axis_x;
+}
+
+/* A USB pad's node, for the port not to find */
+static void usb_hide(const char *node)
+{
+	const size_t at = strlen(pc_hide);
+
+	if (node[0] && at + strlen(node) + 3 <= sizeof pc_hide) snprintf(pc_hide + at, sizeof pc_hide - at, " -%s", node);
+}
+
+/* Before the joypad's copy is made (pc_start), which goes by what is plugged
+ * in; `pad` is the joypad, for its sticks' ranges. usb_go is after it. */
+static void usb_start(int pad)
+{
+	int i, k, y;
+
+	outdev.level_keys = true;
+	for (k = 0; k < 2; k++)
+		for (y = 0; y < 2; y++)
+			if (usb_axis_code(k, y) >= 0 && pad >= 0) ioctl(pad, EVIOCGABS(usb_axis_code(k, y)), &usb_abs[k][y]);
+	outdev_start();
+	pc_hide[0] = '\0';
+	for (i = 0; OUTPAD_PLAYER == 1 && i < OUTPAD_MAX; i++) {
+		char node[32], js[64];
+
+		if (outdev.p[i].kind != OUTPAD_PAD) continue;
+		if (outdev.p[i].axis[OA_X].known && outdev.p[i].axis[OA_Y].known)
+			pc_sticks = !DEV.input.stick[DEV_STICK_L].present;
+		snprintf(node, sizeof node, OUTDEV_DIR "/event%d", outdev_node[i]);
+		usb_hide(node);
+		pkcopy_js_of(node, js, sizeof js);
+		usb_hide(js);
+	}
+	/* The copy's, over a joypad with none */
+	for (k = 0; k < 2; k++)
+		for (y = 0; y < 2; y++)
+			if (!DEV.input.stick[k ? DEV_STICK_R : DEV_STICK_L].present)
+				usb_abs[k][y] = (struct input_absinfo){ .minimum = -PKCOPY_STICK, .maximum = PKCOPY_STICK };
+}
+
+/* The USB pads' sticks at `axes`, as the joypad's: whether one was told */
+static bool usb_sticks(const int16_t axes[4])
+{
+	bool fed = false;
+	int k, y;
+
+	for (k = 0; k < 2; k++) {
+		const bool pushed = axes[k * 2] || axes[k * 2 + 1];
+
+		if (!usb_joins() || (!pushed && !USB.pushed[k])) continue;
+		for (y = 0; y < 2; y++) {
+			const int code = usb_axis_code(k, y);
+			const int at = pkusb_axis(axes[k * 2 + y], usb_abs[k][y].minimum, usb_abs[k][y].maximum);
+
+			if (code < 0 || (pushed == USB.pushed[k] && axes[k * 2 + y] == usb_axes[k * 2 + y])) continue;
+			pc_event(EV_ABS, (uint16_t)code, at);
+			vpad_axis(code, at);
+			fed = true;
+		}
+		USB.pushed[k] = pushed;
+	}
+	memcpy(usb_axes, axes, sizeof usb_axes);
+	return fed;
+}
+
+/* The joypad's axes were just told as they are (pc_resync): a USB pad's stick
+ * held still sends nothing by itself, so it is told again */
+static void usb_resync(void)
+{
+	int16_t axes[4];
+
+	memset(USB.pushed, 0, sizeof USB.pushed);
+	outpad_sticks(&outdev, axes);
+	if (usb_sticks(axes)) pc_event(EV_SYN, SYN_REPORT, 0);
+}
+
+/* The pads held for the port as the joypad is, at once and not at their first
+ * press, which would reach the port twice; and let go of with it. Once a
+ * pass, after the joypad's turn (vpad_poll, pc_poll). */
+static void usb_hold(void)
+{
+	const bool was = usb_joined;
+
+	usb_joined = usb_joins();
+	outdev_alone(usb_joined ? 1u << OUTPAD_PAD : 0, true);
+	if (usb_joined && !was) usb_resync();
+}
+
+/* The copy made, or not (pc_start) */
+static void usb_go(void)
+{
+	if (!pc_held) pc_sticks = false;
+	outdev.sticks = pc_sticks || DEV.input.stick[DEV_STICK_L].present;
+	usb_hold();
+}
+
+/* What the pads and keyboards queued thrown away, and nothing of theirs held.
+ * As the launcher comes up over the port (usb_let_go), and again when it has
+ * ended: what was pressed in it was the launcher's, though it was queued here
+ * too, and one held yet is up for the port until it is pressed again. */
+static void usb_drain(void)
+{
+	outdev_flush();
+	memset(USB.usb, 0, sizeof USB.usb);
+}
+
+/* The launcher is up over the port and reads the pads itself. Before the
+ * joypad is let go of: the port's sticks to their middle first */
+static void usb_let_go(void)
+{
+	static const int16_t middle[4];
+
+	if (usb_sticks(middle)) pc_event(EV_SYN, SYN_REPORT, 0);
+	outdev_alone(0, false);
+	usb_drain();
+	usb_joined = false;
+}
+
+/* Whether an event of the joypad goes on: not a button a USB pad holds
+ * already or still, nor a stick at rest while a USB pad's is pushed */
+static bool usb_own(const struct input_event *e)
+{
+	int k;
+
+	if (e->type == EV_KEY && e->value != 2) return pkusb_own(&USB, e->code, e->value != 0);
+	for (k = 0; e->type == EV_ABS && k < 2; k++)
+		if (USB.pushed[k] && (e->code == usb_axis_code(k, 0) || e->code == usb_axis_code(k, 1))) return false;
+	return true;
+}
+
+static void pad_key(const struct input_event *e);
+
+/* A USB pad's button, as the joypad's press of it (usb_read's `ctx`) */
+typedef struct {
+	pk_key  *keys;
+	int     *nk;
+	bool    *unreliable, fed;
+	int64_t  us;
+} usb_pass;
+
+static void usb_say(void *ctx, in_button b, bool down)
+{
+	usb_pass *p = ctx;
+	const bool level = b == IN_VOLUP || b == IN_VOLDN;
+	int code = b == IN_VOLUP ? KEY_VOLUMEUP : b == IN_VOLDN ? KEY_VOLUMEDOWN : dev_code_of(&DEV.input, b);
+	struct input_event e;
+
+	/* Somebody there, whatever it was: a hat and a trigger are no keys */
+	idle_input = true;
+	/* The copy's sticks' clicks, the port's alone: on the Brick the code is
+	 * its brightness key's */
+	if (code < 0 && pc_sticks && (b == IN_L3 || b == IN_R3)) {
+		code = b == IN_L3 ? BTN_THUMBL : BTN_THUMBR;
+		if (!pkusb_out(&USB, code, down) || !usb_joins()) return;
+		pc_event(EV_KEY, (uint16_t)code, down);
+		p->fed = true;
+		return;
+	}
+	if (code < 0) return;
+	if (!level) {
+		const bool ours = usb_joins() || b == IN_MENU;
+
+		/* A let-go is noted whoever has the pad now, or a button held as
+		 * the copy went would be down for good */
+		if ((!ours && down) || !pkusb_out(&USB, code, down) || !ours) return;
+	}
+	memset(&e, 0, sizeof e);
+	e.input_event_sec = p->us / 1000000;
+	e.input_event_usec = p->us % 1000000;
+	e.type = EV_KEY;
+	e.code = (uint16_t)code;
+	e.value = down;
+	if (!level && usb_joins()) {
+		pc_event(EV_KEY, e.code, e.value);
+		pad_key(&e);
+		p->fed = true;
+	}
+	if (!pkkeys_relevant(&K, code, down)) return;
+	if (*p->nk == PK_PASS_MAX) *p->unreliable = true;
+	else p->keys[(*p->nk)++] = (pk_key){ p->us, e.code, e.value };
+}
+
+/* The USB pads read, after the handheld's own keys: a plug, an unplug (which
+ * lets go of all it held), their buttons at `us`, this pass's time, and
+ * their sticks as the joypad's */
+static void usb_read(pk_key *keys, int *nk, bool *unreliable, int64_t us)
+{
+	usb_pass p = { keys, nk, unreliable, false, us };
+	int16_t axes[4];
+
+	outdev_plugs();
+	outdev_busy = false;
+	outdev_read(usb_say, &p);
+	idle_input |= outdev_busy;
+	outpad_sticks(&outdev, axes);
+	idle_input |= axes[0] || axes[1] || axes[2] || axes[3];
+	p.fed |= usb_sticks(axes);
+	if (p.fed) pc_event(EV_SYN, SYN_REPORT, 0);
+}
+
+/* Beside an app this process is the player's way out of it: MENU, POWER,
+ * the volume. An app is a stranger's program, and nothing holds it to a
+ * share of the processor: user 0 has no limit on its processes
+ * (kernel/fork.c leaves the first user out of RLIMIT_NPROC) and the
+ * handhelds' kernels have no control groups. So this process takes a place
+ * no app can take the processor from: the first real-time class at its
+ * lowest priority, which runs before every ordinary process whenever it
+ * has something to do. An app cannot follow it there: it has no capability
+ * (a real-time class and a priority above its own both need one), and its
+ * filter lets it set no other process's place.
+ *
+ * What makes that safe is that this process only ever works for a moment:
+ * every turn of its loop ends in poll with the time of its next timer, and
+ * its other waits are sleeps and a wait for the menu's end. And the kernel
+ * keeps a share of each second for ordinary processes whatever a real-time
+ * one does. Not handed on: the menu's launcher, the shutter's thread and
+ * Developer SSH start as ordinary processes (SCHED_RESET_ON_FORK). Over a
+ * port nothing changes: a port is the player's own program. */
+#ifndef SCHED_RESET_ON_FORK
+#define SCHED_RESET_ON_FORK 0x40000000  /* linux/sched.h, Linux 2.6.32 */
+#endif
+static void above_the_app(void)
+{
+	struct sched_param first = { .sched_priority = 1 };
+
+	if (sched_setscheduler(0, SCHED_FIFO | SCHED_RESET_ON_FORK, &first) != 0)
+		fprintf(stderr, "portkeys: no real-time place beside the app (%s); its keys wait as any process\n",
+		        strerror(errno));
+}
+
 /* Devices: the poll set's first n entries, and for each whether it has MENU
  * or the volume keys, whether the kernel's queue for it overflowed
  * (SYN_DROPPED) and what it sent since is still to be skipped, and whether
  * what is down on it must be queried after discarding this pass. */
-static struct pollfd fds[12];
+/* The set has the devices first, PK_DEVICES at the most, and after them a
+ * place for each other thing the loop waits for. The places are COUNTED from
+ * this list of names: a wait that is added to the loop gets its name here,
+ * and so has its room. (Two changes that each add a wait meet on this one
+ * line, which no merge joins by itself.) */
+#define PK_DEVICES 7
+enum { PK_WAIT_PORT, PK_WAIT_POWER, PK_WAIT_BLANK, PK_WAIT_PAD, PK_WAIT_MOTOR, PK_WAIT_SEND, PK_WAIT_LIGHTS, PK_WAITS };
+static struct pollfd fds[PK_DEVICES + PK_WAITS + OUTDEV_FDS];
 static bool has_menu[8], has_vol[8], dropped[8], resync[8];
 static int n;
 static pkkeys K;
 /* A removed input invalidates the batch and its held state. */
 static bool lost_menu, lost_vol;
 
-/* Until no key is down on the joypad or the volume keys' device, as the
- * kernel says (EVIOCGKEY), `ms` at most. Marked unused for
+/* Until no key is down on the joypad, the volume keys' device or a plugged-in
+ * one, as the kernel says (EVIOCGKEY), `ms` at most. Marked unused for
  * tools/portkeys-flow-check.py, which builds these devices' code with a
  * menu_show of its own that never calls it. */
 __attribute__((unused)) static void wait_released(int ms)
@@ -4902,6 +5895,7 @@ __attribute__((unused)) static void wait_released(int ms)
 			for (k = 0; k < NLONGS(KEY_MAX + 1); k++)
 				if (down[k]) held = true;
 		}
+		held |= outdev_down();
 		if (!held || now_ms() - t0 >= ms) {
 			if (now_ms() - t0 > 20)
 				fprintf(stderr, "portkeys: %s the buttons to be let go, %ld ms\n",
@@ -4927,6 +5921,195 @@ __attribute__((unused)) static void wait_released(int ms)
  * of PID 1, where USR1 halts BusyBox's init. */
 static int powfd = -1;
 
+/* An app's motor (tools/pkrumble.h has the rules, and why an app does not
+ * run it itself). The pipe is read where the loop finds it readable, and
+ * only when the rules say it is due a read; what was read is one wish at
+ * the most, which becomes a run or a stop here, at MENU > Sound > Rumble's
+ * level as the settings have it: read at the first wish, and again after
+ * every stop of the app, the in-game menu being the one place it changes.
+ * The motor is off the moment the app is stopped for the menu or the lock
+ * (app_pause), the moment its end of the pipe closes, which is the app's
+ * end however it ended (the pipe is then opened anew, rumble_again), and
+ * as this process ends. What an app wished before it was stopped and this
+ * process had not read yet is old by the time the app goes on, a menu
+ * later: the first read after a stop is thrown away, so no motor starts
+ * for a wish from before the menu. The log has the first run and, at the
+ * end, how many wishes were taken and dropped: never a line a wish. */
+static int rumble_fd = -1;
+static pk_rumble RUM;
+static int rumble_pct = -1;   /* the level, -1 not read since the last stop */
+static bool rumble_said;
+static bool rumble_old;       /* what is in the pipe is from before a stop */
+
+static void rumble_halt(const char *why)
+{
+	rumble_pct = -1;
+	if (rumble_fd < 0) return;
+	if (pk_rumble_halt(&RUM, now_ms())) {
+		motor_stop();
+		fprintf(stderr, "portkeys: the app's motor stopped: %s\n", why);
+	}
+}
+
+/* The app is being stopped, for the in-game menu or the lock (app_pause) */
+static void rumble_app_stopped(void)
+{
+	rumble_halt("the app is stopped");
+	rumble_old = rumble_fd >= 0;
+}
+
+/* Whether the app that writes the pipe was allowed the motor: zyapp's word
+ * (rumble_motor_word), asked when the first bytes come, as zyapp writes it
+ * after this process started, and kept until the app closes its end */
+static bool motor_known, motor_ok, motor_said;
+
+static bool motor_allowed(void)
+{
+	if (!motor_known) {
+		motor_known = true;
+		motor_ok = rumble_motor_word();
+		/* Said once a run, however often the app closes its end */
+		if (motor_ok && !motor_said) {
+			motor_said = true;
+			fprintf(stderr, "portkeys: the app was allowed the motor\n");
+		}
+	}
+	return motor_ok;
+}
+
+/* Whether the loop is to ask the pipe, and how long it may sleep for the
+ * motor's sake (-1: as long as it likes) */
+static bool rumble_asks(void)
+{
+	return rumble_fd >= 0 && pk_rumble_reads(&RUM, now_ms());
+}
+
+static int rumble_wait(void)
+{
+	return rumble_fd >= 0 ? pk_rumble_wait(&RUM, now_ms()) : -1;
+}
+
+/* Once a pass: `revents` is poll's word on the pipe, -1 where it was not
+ * asked */
+static void rumble_tick(int revents)
+{
+	static unsigned char buf[4096];
+	pk_rumble_act act;
+	const long now = now_ms();
+	const bool asked = revents >= 0;
+	int level = 0, i;
+
+	if (rumble_fd < 0) return;
+	if (!asked) revents = 0;
+	/* What waits there, to its end: a pipe holds 64 KB */
+	for (i = 0; (revents & POLLIN) && i < 16; i++) {
+		ssize_t r = read(rumble_fd, buf, sizeof buf);
+
+		if (r <= 0) break;
+		/* A wish for the motor is taken only from an app that was allowed
+		 * the motor (tools/pkline.h): every app has the pipe */
+		if (!rumble_old) pk_line_motor(&RUM, motor_allowed(), buf, (size_t)r, now);
+	}
+	if (asked) rumble_old = false;
+	if (revents & (POLLHUP | POLLERR | POLLNVAL)) {
+		/* The app's last wish goes with it, and so does what was known
+		 * of it: the next one to open the pipe is asked about anew */
+		rumble_halt("the app closed its end of the pipe");
+		motor_known = false;
+		rumble_fd = rumble_again(rumble_fd);
+		/* And not asked again at once: an app that opens and closes it
+		 * without end costs one reopening a second, not one a pass */
+		pk_line_closed(&RUM, now);
+		return;
+	}
+	if (pk_rumble_wishes(&RUM)) {
+		if (rumble_pct < 0) rumble_pct = rumble_level();
+		level = rumble_pct;
+	}
+	act = pk_rumble_step(&RUM, now, level);
+	if (act.what == PK_RUMBLE_STOP) {
+		motor_stop();
+	} else if (act.what == PK_RUMBLE_RUN) {
+		if (!motor_run(act.pct, act.ms)) {
+			pk_rumble_halt(&RUM, now);
+		} else if (!rumble_said) {
+			rumble_said = true;
+			fprintf(stderr, "portkeys: the app's motor, its first run: %d ms at %d%% (Rumble at %d%%)\n",
+			        act.ms, act.pct, level);
+		}
+	}
+}
+
+/* An app's LEDs (tools/pkrumble.h, "An app's LEDs"): its signs are read
+ * from its pipe and one in a second at the most is handed to the system's
+ * LED program, as the launcher's own "done" and "cheer" are. That program
+ * goes by the player's LED settings and puts a battery warning first; this
+ * one only passes the word on. The pipe is looked at LIGHTS_READ_MS apart,
+ * so an app that writes without end costs a read a look and no more. */
+#define LIGHTS_READ_MS 100
+static int lights_fd = -1;
+static pk_lights LED;
+static long lights_next;
+static bool lights_said;
+
+static bool lights_asks(void)
+{
+	return lights_fd >= 0 && now_ms() >= lights_next;
+}
+
+static int lights_wait(void)
+{
+	const long now = now_ms();
+
+	return lights_fd >= 0 && now < lights_next ? (int)(lights_next - now) : -1;
+}
+
+/* Once a pass: `revents` is poll's word on the pipe, -1 where it was not
+ * asked */
+static void lights_tick(int revents)
+{
+	static unsigned char buf[4096];
+	const long now = now_ms();
+	const char *line = NULL, *one;
+	int i;
+
+	if (lights_fd < 0 || revents < 0) return;
+	for (i = 0; (revents & POLLIN) && i < 16; i++) {
+		ssize_t r = read(lights_fd, buf, sizeof buf);
+
+		if (r <= 0) break;
+		if ((one = pk_lights_read(&LED, buf, (size_t)r, now))) line = one;
+		lights_next = now + LIGHTS_READ_MS;
+	}
+	if (line) {
+		lights_say(line);
+		if (!lights_said) {
+			lights_said = true;
+			fprintf(stderr, "portkeys: the app's LEDs, its first sign: %s\n", line);
+		}
+	}
+	if (revents & (POLLHUP | POLLERR | POLLNVAL)) {
+		/* Its writer closed it: opened anew */
+		lights_fd = lights_again(lights_fd);
+		lights_next = now + LIGHTS_READ_MS;
+	}
+}
+
+static void lights_end(void)
+{
+	if (LED.took || LED.dropped)
+		fprintf(stderr, "portkeys: the app's LEDs: %lu signs passed on, %lu dropped\n", LED.took, LED.dropped);
+}
+
+/* As this process ends */
+static void rumble_end(void)
+{
+	rumble_halt("portkeys ends");
+	if (RUM.took || RUM.dropped)
+		fprintf(stderr, "portkeys: the app's motor: %lu wishes taken, %lu dropped, %lu runs\n", RUM.took,
+		        RUM.dropped, RUM.runs);
+}
+
 /* The port ends, and the handheld powers off: SIGUSR1 to launch.sh */
 static void end_port(void)
 {
@@ -4935,6 +6118,39 @@ static void end_port(void)
 	rec_off();
 	sharesign_stop();
 	if (parent > 1) kill(parent, SIGUSR1);
+}
+
+/* The same with no menu up, which would have saved the port. `ask`: when it
+ * cannot be saved the player is told why, and may go back to it. Not with an
+ * empty battery, nor for POWER again soon after: that ends it, whatever
+ * happened to the question */
+#define UNSAVED_AGAIN_MS 10000
+static bool end_saved;     /* once: the presses made while it was saved are read after it */
+static long end_asked;
+static void power_drain(void);
+static void save_and_end_port(bool ask)
+{
+	char why[32], arg[64], lost[32];
+
+	if (!end_saved) {
+		end_saved = port_autosave(why, sizeof why);
+		if (!end_saved && ask && menu_elf && (!end_asked || now_ms() - end_asked > UNSAVED_AGAIN_MS)) {
+			fprintf(stderr, "portkeys: not saved (%s); the player is asked\n", why);
+			/* A save that was refused may have let go of the port */
+			port_goes_on(lost, sizeof lost);
+			snprintf(arg, sizeof arg, "%s%s", PORT_MENU_ENDS_ARG, why);
+			/* It ends the port when that is the answer */
+			if (menu_show_as(arg)) {
+				end_asked = now_ms();
+				/* What POWER did meanwhile was the launcher's */
+				power_drain();
+				keys_again = true;
+				return;
+			}
+		}
+	}
+	end_saved = true;
+	end_port();
 }
 
 /* The battery run flat over a port, by the launcher's rule (battery_empty,
@@ -4996,10 +6212,45 @@ static void idle_tick(long now)
 {
 	if (idle_check(&idle_c, (unsigned)now, idle_input, idle_charging || P.on) && !idle_fired) {
 		idle_fired = true;
-		fprintf(stderr, "portkeys: no key for %d s (Auto Off); the port ends\n", idle_c.seconds);
+		fprintf(stderr, "portkeys: no key for %d s (Auto Off); the %s ends\n", idle_c.seconds,
+		        app_mode ? "app" : "port");
 		end_port();
 	}
 	idle_input = false;
+}
+
+/* An app that asks to be kept awake (the SDK's zy_keep_awake): a timer, a
+ * slide show, a long copy, which the player watches and presses nothing
+ * for. The app's library moves the time of one file while the wish is on
+ * and the app shows frames: ZYRUN_AWAKE, in the box's own /tmp, read here
+ * through the app's root in /proc. A time that moved since the last look
+ * is somebody there, as a key is, so Auto Off's time starts whole again
+ * from the app's last word; an app that stops saying it, stops showing
+ * frames, or is stopped under the in-game menu holds nothing. Looked at
+ * twice a second, and only while Auto Off counts. The file's name itself
+ * is asked, never what a link of that name leads to. The app's process is
+ * found once (port_group reads all of /proc), and again only when that
+ * process is gone. */
+#define AWAKE_EVERY_MS 500
+static long awake_next;
+static pid_t awake_pg;
+static time_t awake_seen;
+
+static void awake_look(long now)
+{
+	char path[64];
+	struct stat st;
+
+	if (!app_mode || idle_c.seconds <= 0 || now - awake_next < 0) return;
+	awake_next = now + AWAKE_EVERY_MS;
+	snprintf(path, sizeof path, "/proc/%d", (int)awake_pg);
+	if ((awake_pg <= 1 || access(path, F_OK) != 0) && (awake_pg = port_group()) <= 1) return;
+	snprintf(path, sizeof path, "/proc/%d/root" ZYRUN_AWAKE, (int)awake_pg);
+	if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) return;
+	/* By its second: the library says it every 10 s */
+	if (st.st_mtime == awake_seen) return;
+	awake_seen = st.st_mtime;
+	idle_input = true;
 }
 
 /* A press, or with MENU > Power Button on Hold a hold of POWERHOLD_MS, as
@@ -5047,7 +6298,8 @@ static void power_read(void)
 				continue;
 			}
 			fprintf(stderr, "portkeys: POWER, the port ends\n");
-			end_port();
+			save_and_end_port(true);
+			if (keys_again) break;
 		}
 	}
 	if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) {
@@ -5138,7 +6390,7 @@ static void power_due(void)
 	pw_bar(now);
 	if (due) {
 		fprintf(stderr, "portkeys: POWER held, the port ends\n");
-		end_port();
+		save_and_end_port(true);
 	}
 }
 
@@ -5210,6 +6462,7 @@ static void drop_device(int i)
 	lost_menu |= has_menu[i];
 	lost_vol |= has_vol[i];
 	if (has_menu[i]) {
+		memset(USB.own, 0, sizeof USB.own);
 		pkhot_resync(&HOT, 0);
 		vpad_pad_gone();
 		pc_pad_gone();
@@ -5239,10 +6492,8 @@ static bool keys_pass(const pk_key *keys, int nk, int64_t cutoff)
  * over your PICO-8, judged in the order the kernel queued them (pkhot.h) and
  * done after the pass (hot_do). The joypad's state is followed with no
  * hotkeys too, so a table given after a menu starts from the pad as it is. */
-static void key_seen(int i, const struct input_event *e)
+static void pad_key(const struct input_event *e)
 {
-	idle_input = true;
-	if (!has_menu[i]) return;
 	/* MENU by pkhot's own code for it, whatever the handheld's is */
 	hot_pending |= pkhot_key(&HOT, e->code == menu_code ? PK_BTN_MENU : e->code, e->value,
 	                         (uint64_t)((int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000));
@@ -5251,6 +6502,12 @@ static void key_seen(int i, const struct input_event *e)
 	 * go after it opens no menu */
 	vpad_event(e->code, e->value, (int64_t)e->input_event_sec * 1000 + e->input_event_usec / 1000);
 	if (vpad_held && e->code == PKHOT_BTN_START && e->value == 1 && K.menu_held) pkkeys_menu_state(&K, true);
+}
+
+static void key_seen(int i, const struct input_event *e)
+{
+	idle_input = true;
+	if (has_menu[i]) pad_key(e);
 }
 
 /* The joypad's file (the device with MENU), -1 when it is gone */
@@ -5316,6 +6573,11 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 				}
 				continue;
 			}
+			/* The joypad's, that a USB pad's own state does not cover */
+			if (has_menu[i] && !usb_own(&ev[k])) {
+				idle_input |= ev[k].type == EV_KEY;
+				continue;
+			}
 			/* The joypad's every event on to the port's pad, as it came */
 			if (has_menu[i]) pc_event(ev[k].type, ev[k].code, ev[k].value);
 			/* A plug in or out: the other output's window, as the
@@ -5358,11 +6620,13 @@ static void resync_devices(bool *plugged)
 				continue;
 			}
 			if (has_menu[i]) {
+				pkusb_resync(&USB, down, (int)(sizeof down / sizeof down[0]));
 				pkkeys_menu_state(&K, K.menu_held || (menu_code >= 0 && HAS(down, menu_code)));
 				/* and SELECT's rule from what is down now (pkhot_resync) */
 				pkhot_resync(&HOT, pad_held(down));
 				vpad_resync();
 				pc_resync(fds[i].fd, down);
+				usb_resync();
 			}
 		}
 		if (fds[i].fd == jack) *plugged = true;
@@ -5395,6 +6659,43 @@ int main(int argc, char **argv)
 		pad_out = argv[2];
 		argv += 2;
 		argc -= 2;
+	}
+	/* Or --app, from launch.sh for an app, which hears a pause before it is
+	 * stopped (app_pause) */
+	if (argc > 1 && !strcmp(argv[1], "--app")) {
+		app_mode = true;
+		argv++;
+		argc--;
+		above_the_app();
+	}
+	/* --rumble PIPE next, for an app alone: where it writes its wishes for
+	 * the motor (rumble_tick). Opened now, before anything that takes
+	 * time, so the pipe has its reader when the app first asks */
+	if (app_mode && argc > 2 && !strcmp(argv[1], "--rumble")) {
+		rumble_path = argv[2];
+		argv += 2;
+		argc -= 2;
+		rumble_fd = rumble_open();
+	}
+	/* --send DIR next, for an app alone: the folder with the two pipes
+	 * between this and the app's keeper for a send to another handheld
+	 * (send_tick). Opened now, so the keeper's first line has its reader */
+	pk_send_init(&SEND);
+	if (app_mode && argc > 2 && !strcmp(argv[1], "--send")) {
+		send_dir = argv[2];
+		argv += 2;
+		argc -= 2;
+		send_fd = send_open();
+	}
+	pk_rumble_init(&RUM, now_ms());
+	/* --lights PIPE next, for an app alone: where it writes its signs for
+	 * the LEDs (lights_tick) */
+	pk_lights_init(&LED);
+	if (app_mode && argc > 2 && !strcmp(argv[1], "--lights")) {
+		lights_path = argv[2];
+		argv += 2;
+		argc -= 2;
+		lights_fd = lights_open();
 	}
 	/* --follow PID next, from launch.sh for a program MP4 plays on over
 	 * (follow_hold) */
@@ -5534,8 +6835,10 @@ int main(int argc, char **argv)
 	 * joypad, BTN_MODE on the Brick's pad, which has its F1 and F2 too), and
 	 * the headphone switch: found by what they report rather than by number,
 	 * which follows probe order. The order found in no longer matters: the
-	 * events are handled in the order of their times. */
-	while (d && (e = readdir(d)) && n < 7) {
+	 * events are handled in the order of their times. The handheld's own
+	 * alone: a keyboard plugged in has a POWER and volume keys of its own,
+	 * and what is plugged in is usb_read's. */
+	while (d && (e = readdir(d)) && n < PK_DEVICES) {
 		char path[300];
 		unsigned long keys[NLONGS(KEY_MAX)] = { 0 }, sw[NLONGS(SW_MAX + 1)] = { 0 };
 		int fd, clk = CLOCK_MONOTONIC;
@@ -5544,6 +6847,10 @@ int main(int argc, char **argv)
 		snprintf(path, sizeof path, "/dev/input/%s", e->d_name);
 		/* Not blocking, so a pass reads each device to the end of its queue */
 		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		if (!evown_fd(fd)) {
+			close(fd);
+			continue;
+		}
 		/* First, while nothing is queued yet: a change of clock empties a
 		 * queue that has anything in it and says SYN_DROPPED, which is
 		 * resynced like any other */
@@ -5577,7 +6884,9 @@ int main(int argc, char **argv)
 	if (d) closedir(d);
 	/* The port's pad, before anything else can read the joypad's first
 	 * presses: launch.sh starts the port once it has the line */
+	usb_start(joypad_fd());
 	pc_start(pad_out, joypad_fd(), pad_path);
+	usb_go();
 	if (!n) return 1;
 	if (!event_clock_fallback(clk_err)) return 1;
 	/* The plug as the port starts: a plug in or out from here on is a
@@ -5594,12 +6903,14 @@ int main(int argc, char **argv)
 		static pk_key keys[PK_PASS_MAX];
 		pk_step s[2];
 		int wait = bar_tick(), rep = pkkeys_wait(&K, now_ms()), m, nk = 0;
-		int pi = -1, pw = -1, vi = -1, ci = -1;
+		int pi = -1, pw = -1, vi = -1, ci = -1, ri = -1, si = -1, li = -1;
 		bool plugged = false, unreliable = false;
 		int64_t cutoff;
 
 		if (g_term) {
 			level_back();
+			rumble_end();
+			lights_end();
 			overlay_end();
 			pkssh_stop();
 			return 0;
@@ -5607,6 +6918,8 @@ int main(int argc, char **argv)
 		if (!n && G.fd < 0) {
 			fprintf(stderr, "portkeys: no keys left to read\n");
 			level_back();
+			rumble_end();
+			lights_end();
 			overlay_end();
 			pkssh_stop();
 			return 0;
@@ -5643,6 +6956,12 @@ int main(int argc, char **argv)
 		 * found at the end of it and not before, all that time with its file
 		 * and its master kept alive by this copy (see the top of this file). */
 		if (G.fd >= 0 && (wait < 0 || wait > 200)) wait = 200;
+		/* A port's first frame, and what its resume came to */
+		{
+			int sw = states_tick();
+
+			if (sw >= 0 && (wait < 0 || sw < wait)) wait = sw;
+		}
 		/* Night Mode's next start or end */
 		{
 			int nw = night_wait();
@@ -5683,7 +7002,7 @@ int main(int argc, char **argv)
 					        mv, batt_empty_mv, BATT_EMPTY_MV_READINGS, pct);
 				else if (v == BATT_EMPTY_LEVEL)
 					fprintf(stderr, "portkeys: battery %d%%, empty; the port ends\n", pct);
-				if (v != BATT_FINE) end_port();
+				if (v != BATT_FINE) save_and_end_port(false);
 				batt_next = now + BATT_EVERY_MS;
 			}
 			if (wait < 0 || wait > batt_next - now) wait = (int)(batt_next - now);
@@ -5696,6 +7015,14 @@ int main(int argc, char **argv)
 		if (pc_wait >= 0 && (wait < 0 || pc_wait < wait)) wait = pc_wait;
 		/* The screenshot's hold, a recording's end (rec_tick) */
 		if (rec_wait >= 0 && (wait < 0 || rec_wait < wait)) wait = rec_wait;
+		/* An app's motor: the end of its run, or the pipe's next read */
+		{
+			int rw = rumble_wait();
+
+			if (rw >= 0 && (wait < 0 || rw < wait)) wait = rw;
+			rw = lights_wait();
+			if (rw >= 0 && (wait < 0 || rw < wait)) wait = rw;
+		}
 		m = n;
 		/* The port's end, while its display is borrowed */
 		if (G.pidfd >= 0) {
@@ -5722,8 +7049,31 @@ int main(int argc, char **argv)
 			fds[m].fd = pc_poll_fd();
 			fds[m++].events = POLLIN;
 		}
+		/* And an app's wishes for the motor, where the pipe is due a read */
+		if (rumble_asks()) {
+			ri = m;
+			fds[m].fd = rumble_fd;
+			fds[m++].events = POLLIN;
+		}
+		/* And the keeper's line for an app's send to another handheld */
+		if (send_fd >= 0) {
+			si = m;
+			fds[m].fd = send_fd;
+			fds[m++].events = POLLIN;
+		}
+		/* And its signs for the LEDs */
+		if (lights_asks()) {
+			li = m;
+			fds[m].fd = lights_fd;
+			fds[m++].events = POLLIN;
+		}
+		/* And what is plugged in, and a plug (usb_read) */
+		m += (int)outdev_fds(fds + m);
 		if (poll(fds, (nfds_t)m, wait) < 0) continue;
 		if (pi >= 0 && (fds[pi].revents & (POLLIN | POLLHUP | POLLERR))) release(true);
+		rumble_tick(ri >= 0 ? fds[ri].revents : -1);
+		send_tick(si >= 0 ? (fds[si].revents & POLLIN) : -1);
+		lights_tick(li >= 0 ? fds[li].revents : -1);
 		if (pw >= 0 && fds[pw].revents) power_read();
 		if (vi >= 0 && fds[vi].revents) over_vblank();
 		if (ci >= 0 && fds[ci].revents) pc_ff();
@@ -5745,6 +7095,7 @@ int main(int argc, char **argv)
 				drop_device(i--);
 			}
 		}
+		usb_read(keys, &nk, &unreliable, cutoff);
 		for (i = 0; i < n; i++) unreliable |= dropped[i] || resync[i];
 		unreliable |= lost_menu || lost_vol;
 		if (unreliable || !keys_pass(keys, nk, cutoff)) resync_devices(&plugged);
@@ -5755,6 +7106,7 @@ int main(int argc, char **argv)
 		 * from what is down now. */
 		if (pkkeys_menu_tapped(&K) && !vpad_home && menu_show()) {
 			power_drain();
+			usb_drain();
 			resync_devices(&plugged);
 		}
 		/* MENU's chords (src/menukeys.h): the screenshot, the lock */
@@ -5770,6 +7122,7 @@ int main(int argc, char **argv)
 			 * after the menu */
 			if ((mk & (1u << MK_LOCK)) && lock_show()) {
 				power_drain();
+				usb_drain();
 				resync_devices(&plugged);
 			}
 		}
@@ -5779,8 +7132,16 @@ int main(int argc, char **argv)
 			pw_lock = false;
 			if (lock_show()) {
 				power_drain();
+				usb_drain();
 				resync_devices(&plugged);
 			}
+		}
+		/* And after what a resume or POWER had to say (states_tick,
+		 * save_and_end_port) */
+		if (keys_again) {
+			keys_again = false;
+			power_drain();
+			resync_devices(&plugged);
 		}
 		/* SELECT's hotkeys over your PICO-8 (hot_do): Reset Game's question
 		 * is a menu too, after which the keys start again in the same way */
@@ -5790,11 +7151,13 @@ int main(int argc, char **argv)
 			hot_pending = 0;
 			if (hot_do(acts)) {
 				power_drain();
+				usb_drain();
 				resync_devices(&plugged);
 			}
 		}
 		/* The screenshot's hold, and a recording that runs */
 		rec_wait = rec_tick(now_ms(), cutoff / 1000);
+		awake_look(now_ms());
 		idle_tick(now_ms());
 		screenshare_alone_tick(now_ms());
 		{
@@ -5809,6 +7172,7 @@ int main(int argc, char **argv)
 		/* The port's pad: the joypad held again after the launcher was up
 		 * over the port, and MENU+START's hold while it is (pc_poll) */
 		pc_wait = pc_poll(now_ms(), joypad_fd());
+		usb_hold();
 
 		if (plugged) plug_changed();
 		tv_quiet_tick();

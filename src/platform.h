@@ -135,8 +135,24 @@ typedef struct {
 } in_state;
 
 bool plat_video_init(void);   /* required */
+/* The display started on another thread than the one that draws (startearly.h) */
+void plat_video_hand_over(void);   /* optional: nothing */
 void plat_video_quit(void);   /* required */
 SDL_Renderer *plat_renderer(void);   /* required */
+/* The first picture without the graphics: a renderer that draws with the
+ * processor (the one every shot is drawn with), whose one plat_present goes
+ * straight to the panel, while plat_video_init runs on its own thread. NULL
+ * where a device has none. After plat_soft_end the renderer is the
+ * graphics' again; the picture stays on the panel until theirs replaces it. */
+SDL_Renderer *plat_soft_begin(void);   /* optional: NULL */
+void plat_soft_end(void);   /* optional: nothing */
+/* The start's first program has the logo on the panel (startearly.h): a
+ * renderer for the first home, which plat_present puts over it. NULL where
+ * there is no such picture. plat_soft_end ends it too. */
+SDL_Renderer *plat_first_begin(void);   /* optional: NULL */
+/* The board that this panel is (plat_profile_panel), for an early start
+ * before its display's thread begins */
+void plat_first_panel(void);   /* optional: nothing */
 unsigned plat_now_ms(void);   /* shared: platform.c */
 
 /* The screen, as ZyperOS draws it: always ZYPEROS_SCREEN_W x ZYPEROS_SCREEN_H,
@@ -316,9 +332,15 @@ void plat_input_flush(void);   /* required */
  * (src/device/keytext.h's keymap_text_button), and plat_text_take hands what
  * was typed since its last call to `out`: printable ASCII alone, oldest
  * first, at most cap - 1 of it, ended by a 0 (src/kbtype.h). The count; 0
- * where no keyboard reaches the launcher yet. */
+ * where no keyboard reaches the launcher. The handhelds with a pad's or a
+ * keyboard's port read both in src/device/outdev.c. */
 void plat_text(bool on);   /* optional: nothing to type with */
 int plat_text_take(char *out, int cap);   /* optional: 0, nothing typed */
+/* A pad or a keyboard plugged into the handheld now (src/outpad.h): 1 for
+ * any, 0 for none, -1 on a handheld that reads none, where nothing is said of
+ * them. Good over a running game too, whose pads Diatom reads: a look at the
+ * plugs, a few times a second at most. */
+int plat_usb_pad(void);   /* optional: -1 */
 /* A let-go of `b` that a flush threw away, told by each device's flush: POWER
  * is up then in the state every loop shares (g_power, platform.c), or its
  * next press would be nothing and a hold under way would go on to the
@@ -393,6 +415,12 @@ bool plat_run_power_pressed(void);   /* shared: platform.c */
  * reading the power key. Auto Off expiring in the in-game menu is exactly
  * that. Cleared with the flag, at the start of the next game. */
 void plat_note_power_pressed(void);   /* shared: platform.c */
+/* Called each time a power-off is asked for over a game or a port (POWER, Auto
+ * Off, the battery), before the game is told to stop: what the next start has
+ * to know is on the card by then (src/place.c, playing_mark_asked) */
+void plat_on_power_asked(void (*fn)(void));   /* shared: platform.c */
+/* The same said, or taken back: a press that was answered is no longer one */
+void plat_set_power_pressed(bool on);   /* shared: platform.c */
 
 /* Start a child and forget it: it outlives this process and leaves no zombie
  * behind. This is how a resident emulator that has died gets started again.
@@ -402,6 +430,10 @@ bool plat_spawn_detached(char *const argv[], const char *const envkv[],
                          const char *workdir);   /* shared: platform.c */
 long plat_spawn_detached_pid(char *const argv[], const char *const envkv[],
                              const char *workdir);   /* shared: platform.c */
+/* The same, kept as this process's own child, so that its pid stays its own
+ * until spawn_ended (src/spawn.h, spawn_own) */
+long plat_spawn_own(char *const argv[], const char *const envkv[],
+                    const char *workdir);            /* shared: platform.c */
 
 /* The resident emulator. plat_resident_send() hands over a game and returns
  * at once - the launcher draws nothing over the load, because it and the
@@ -485,6 +517,10 @@ void plat_resident_on_speed(void (*fn)(int half));   /* shared: resident.c */
  * STICK line. Not for the answer to a SETSTICK sent by
  * plat_resident_set_stick. NULL to stop. */
 void plat_resident_on_stick(void (*fn)(bool on));   /* shared: resident.c */
+/* Called from inside plat_resident_wait when Frame Rate's Auto moved a PSP
+ * game to 30 pictures a second or back to up to 60: Diatom's RATE line
+ * (src/gamerate.h). NULL to stop. */
+void plat_resident_on_rate(void (*fn)(int fps));   /* shared: resident.c */
 /* Called from inside plat_resident_wait as L1 or R1 moves a Famicom Disk
  * System game's disk (Diatom's DISK line, diatom/src/fdsdisk.h): `state`
  * "selected" (L1 turned it), "in", "out" (R1) or "eject-first" (L1 with the
@@ -506,13 +542,18 @@ enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
 	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED,
-	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
+	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST,
+	/* The state the game was to go on from was refused: said once, when the
+	 * game runs, with the state's path */
+	PLAT_QUICK_RESUME_REFUSED
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
 /* Called from inside plat_resident_wait at Diatom's IDLE, before it is taken
  * as Auto Off's: true when it was for something else (a share that nobody
  * touches, src/shareidle.h), and the game goes on */
 void plat_resident_on_idle(bool (*fn)(void));   /* shared: resident.c */
+/* Diatom's ALONE: nobody there, and IDLE in `ms`; 0 as somebody is back */
+void plat_resident_on_alone(void (*fn)(int ms));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the
  * launcher carries out (src/hotkeys.h): `key` "shot" with path NULL as the
  * shot is taken (its shutter) and again with the PNG's path once Diatom
@@ -1032,6 +1073,8 @@ bool plat_charge_read(struct ch_reading *r);   /* optional: false */
  * and the home dark on the cable (charge_dark_over) turn it off. False, the default, where the charger ends its charge by
  * itself with the handheld on. */
 bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
+/* ...and whether this handheld is one with such a charger, for the words */
+bool plat_charge_needs_off(void);   /* optional: false */
 
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and
@@ -1049,14 +1092,17 @@ bool plat_has_wifi(void);   /* optional: false, no radio */
  * never waited on, since the screen's loading bar moves while it comes: the
  * supplicant stopped already, plat_wifi_radio_on asks for it and is asked
  * again each frame, and says 1 once wlan0 is there and up for hostapd, 0
- * while it is still coming, -1 when it did not come. Off: the radio as Wi-Fi
- * Off leaves it, after hostapd has gone, an on still coming ended first; it
- * blocks while the radio goes. A USB adapter's wlan0 stays as the supplicant
- * goes, so on the Pixel 2 on is only a look at wlan0 and off nothing; a chip
- * whose driver Wi-Fi Off takes out (the Brick's) is powered on and off here,
- * its on a second or two of the chip's firmware loading. */
+ * while it is still coming, -1 when it did not come. Leave: the launcher is
+ * done with it, and whether it is to be turned off as Wi-Fi Off does, by the
+ * system's script, after hostapd has gone and after `*coming`, the process of
+ * an on still coming (0 none), has ended; the hotspot's end does it
+ * (src/hotend.h), as the launcher waits for neither. A USB adapter's wlan0
+ * stays as the supplicant goes, so on the Pixel 2 on is only a look at wlan0
+ * and there is no off; a chip whose driver Wi-Fi Off takes out (the Brick's)
+ * is powered on and off, its on a second or two of the chip's firmware
+ * loading. */
 int  plat_wifi_radio_on(void);   /* optional: -1, no radio */
-void plat_wifi_radio_off(void);   /* optional: nothing */
+bool plat_wifi_radio_leave(long *coming);   /* optional: false, no off */
 /* plat_has_bluetooth, plat_gpu_shaders, plat_speaker_mono,
  * plat_brightness_on_volume, plat_battery_lights and plat_player2: facts
  * about the handheld, answered from its profile (src/device/profile.h). */

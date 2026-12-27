@@ -5,10 +5,12 @@
 #include <string.h>
 #include <SDL.h>
 #include <SDL_image.h>
+#include "startearly.h"
 #include "texload.h"
 
 #include "albumfit.h"
 #include "vidstill_img.h"
+#include "appicon.h"
 #include "cartlabel.h"
 
 #include "screencard.h"
@@ -48,6 +50,10 @@ typedef struct {
 	texload_tile  tile;
 	/* Made no larger than this on its longer side (texload_want_fit); 0: as it is */
 	int           fit;
+	/* An app's icon (texload_want_icon): `first` its picture, made the
+	 * shelf's cover (src/appicon.h) */
+	bool          iconed;
+	appicon_order icon;
 } req;
 
 typedef struct {
@@ -199,7 +205,7 @@ static int worker(void *arg)
 	for (;;) {
 		req          job;
 		SDL_Surface *s;
-		bool         drawn, gone;
+		bool         drawn, gone, plate = false;
 
 		SDL_LockMutex(g_lock);
 		while (g_running && g_rq_n == 0) SDL_CondWait(g_wake, g_lock);
@@ -217,7 +223,11 @@ static int worker(void *arg)
 		g_cur_theme[me] = job.theme;
 		SDL_UnlockMutex(g_lock);
 
-		if (job.screen) {
+		if (job.iconed) {
+			/* An icon is always made: the maker's picture, or the plate of
+			 * the theme it was asked in, which comes back as that theme's */
+			s = appicon_make(&job.icon, job.first, &plate);
+		} else if (job.screen) {
 			s = screen_card_make(job.first, job.second, job.carded ? &job.card : NULL, true);
 		} else if (job.fit) {
 			/* Album's: never a picture too large to hold (albumfit.h), and
@@ -275,7 +285,7 @@ static int worker(void *arg)
 			r->idx = job.idx;
 			r->gen = job.gen;
 			r->surf = s;
-			r->theme = job.themed || drawn ? job.theme : -1;
+			r->theme = job.themed || drawn || plate ? job.theme : -1;
 			r->asked = job.theme;
 			r->card = drawn;
 			g_rs_n++;
@@ -313,7 +323,7 @@ bool texload_start(void)
 	for (k = 0; k < NWORKERS; k++) {
 		char name[24];
 		snprintf(name, sizeof name, "zyperos-texload%d", k);
-		g_thread[k] = SDL_CreateThread(worker, name, (void *)(intptr_t)k);
+		g_thread[k] = start_early_thread(worker, name, (void *)(intptr_t)k);
 	}
 	if (!g_thread[0]) {
 		/* None at all: fall back to decoding on the frame, as before. */
@@ -402,7 +412,7 @@ void texload_unwant(int sys)
  * or without a theme, with or without a card. */
 static bool ask(int sys, int idx, const char *first, const char *second,
                 int theme_ix, bool themed, const ui_card_order *card, bool screen,
-                const texload_tile *tile, int fit)
+                const texload_tile *tile, int fit, const appicon_order *icon)
 {
 	req *q;
 	int at;
@@ -445,6 +455,8 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 	q->tiled = tile != NULL;
 	if (tile) q->tile = *tile;
 	q->fit = fit;
+	q->iconed = icon != NULL;
+	if (icon) q->icon = *icon;
 	SDL_CondSignal(g_wake);
 	SDL_UnlockMutex(g_lock);
 	return true;
@@ -452,36 +464,41 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 
 bool texload_want(int sys, int idx, const char *first, const char *second)
 {
-	return ask(sys, idx, first, second, -1, false, NULL, false, NULL, 0);
+	return ask(sys, idx, first, second, -1, false, NULL, false, NULL, 0, NULL);
 }
 
 bool texload_want_art(int sys, int idx, const char *first, const char *second,
                       int theme_ix)
 {
-	return ask(sys, idx, first, second, theme_ix, theme_ix >= 0, NULL, false, NULL, 0);
+	return ask(sys, idx, first, second, theme_ix, theme_ix >= 0, NULL, false, NULL, 0, NULL);
 }
 
 bool texload_want_tile(int sys, int idx, const char *first, const char *second,
                        int theme_ix, const texload_tile *tile)
 {
-	return ask(sys, idx, first, second, theme_ix, true, NULL, false, tile, 0);
+	return ask(sys, idx, first, second, theme_ix, true, NULL, false, tile, 0, NULL);
 }
 
 bool texload_want_or_draw(int sys, int idx, const char *first,
                           const char *second, const ui_card_order *card)
 {
-	return ask(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false, NULL, 0);
+	return ask(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false, NULL, 0, NULL);
 }
 
 bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
                          const ui_card_order *card)
 {
-	return ask(sys, idx, frame, cover, -1, false, card, true, NULL, 0);
+	return ask(sys, idx, frame, cover, -1, false, card, true, NULL, 0, NULL);
 }
 
 bool texload_want_fit(int sys, int idx, const char *path, int max_side)
 {
-	return ask(sys, idx, path, NULL, -1, false, NULL, false, NULL, max_side);
+	return ask(sys, idx, path, NULL, -1, false, NULL, false, NULL, max_side, NULL);
+}
+
+bool texload_want_icon(int sys, int idx, const char *path, const appicon_order *icon, int theme_ix)
+{
+	return ask(sys, idx, path, NULL, theme_ix, false, NULL, false, NULL, 0, icon);
 }
 
 /* The result `at` places from the oldest, taken out of the ring, the older

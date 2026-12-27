@@ -18,6 +18,7 @@
 #include "pixelbox.h"
 #include "randgame.h"
 #include "saver.h"
+#include "saver_card.h"
 #include "shelf_draw.h"
 #include "shelfbuild.h"
 #include "snaps.h"
@@ -67,7 +68,7 @@ static struct {
 	bool         clock;              /* the clock in place of them */
 	unsigned     started, last_draw;
 	saver_beat   beat;               /* its passes' ends: another had the screen */
-	saver_start  st;                 /* when it starts: lives while it is off too */
+	bool         spent;              /* it cannot be shown now: not again until a press */
 	saver_show   show;
 	saver_recent recent;
 	int         *shelf, *game;       /* the pool: a game on a shelf with a snap */
@@ -83,18 +84,14 @@ static struct {
 	unsigned     accent;
 	SDL_Texture *cover;
 	int          cw, ch;
-	char         tag[CFG_STR], art_tag[CFG_STR];   /* its system's, and the one `art` is of */
-	SDL_Texture *art;
-	int          art_w, art_h;
-	pixelbox     game_box, keys_box, time_box;
+	char         tag[CFG_STR];       /* its system's */
+	saver_card   card;
+	pixelbox     keys_box, time_box;
 } g_sv;
 
 static void saver_art_free(void)
 {
-	if (g_sv.art) SDL_DestroyTexture(g_sv.art);
-	g_sv.art = NULL;
-	g_sv.art_tag[0] = 0;
-	pixelbox_free(&g_sv.game_box);
+	saver_card_free(&g_sv.card);
 	pixelbox_free(&g_sv.keys_box);
 	pixelbox_free(&g_sv.time_box);
 }
@@ -332,6 +329,12 @@ static bool saver_next(app *a, unsigned now)
 	return false;
 }
 
+bool saver_up(void) { return g_sv.on; }
+
+bool saver_spent(void) { return g_sv.spent; }
+
+void saver_fresh(void) { g_sv.spent = false; }
+
 void saver_stop(app *a, const char *why)
 {
 	(void)a;
@@ -365,7 +368,7 @@ static bool saver_begin(app *a, unsigned now)
 	if (g_sv.n == 0 || !saver_next(a, now)) {
 		fprintf(stderr, "saver: nothing to show (no snaps, no covers); waits for a button\n");
 		saver_pool_free();
-		saver_spend(&g_sv.st);
+		g_sv.spent = true;
 		return false;
 	}
 	fprintf(stderr, "saver: starts, %d %s\n", g_sv.n, g_sv.video ? "games with a video" : "games (no snaps on the card: covers)");
@@ -373,41 +376,10 @@ static bool saver_begin(app *a, unsigned now)
 	return true;
 }
 
-/* The console's picture for the game's box, whole pixels of the panel for each
- * of its own, as near `ART_MOST` high as they come; false for a system with
- * none */
-#define ART_MOST 168
-
-static bool saver_art(SDL_Renderer *r, SDL_FPoint *size)
-{
-	const float k = ds_focus_k();
-	int m;
-
-	if (strcmp(g_sv.art_tag, g_sv.tag)) {
-		const char *key = home_art_key(g_sv.tag);
-		char path[LIB_PATH * 2];
-
-		if (g_sv.art) SDL_DestroyTexture(g_sv.art);
-		g_sv.art = NULL;
-		snprintf(g_sv.art_tag, sizeof g_sv.art_tag, "%s", g_sv.tag);
-		if (key && key[0]) {
-			snprintf(path, sizeof path, "%s/system-icons/%s-still.png", P_ROOT, key);
-			g_sv.art = load_image(r, path, &g_sv.art_w, &g_sv.art_h, NULL);
-		}
-		if (g_sv.art) SDL_SetTextureScaleMode(g_sv.art, SDL_ScaleModeNearest);
-	}
-	if (!g_sv.art || g_sv.art_h < 1) return false;
-	m = (int)lroundf(ART_MOST * k / (float)g_sv.art_h);
-	if (m < 1) m = 1;
-	*size = (SDL_FPoint){ (float)(g_sv.art_w * m) / k, (float)(g_sv.art_h * m) / k };
-	return true;
-}
-
 /* One frame, `alpha` of the clip faded up. The picture on the ink both
  * themes keep for content (MP4's full view does too), and the game's name and
  * system and the two keys in boxes of pixel art (src/pixelbox.h), the clock's
- * own cells, so they read on any picture. The game's console stands in its
- * box, on its system's color. */
+ * own cells, so they read on any picture. */
 static void saver_draw(app *a, float alpha)
 {
 	SDL_Renderer *r = a->r;
@@ -416,7 +388,7 @@ static void saver_draw(app *a, float alpha)
 	/* In cells: from the screen's edge, and round a box's words */
 	const int edge = pixelbox_cells(48), pad = pixelbox_cells(26), padv = pixelbox_cells(18);
 	const int gap = 12;
-	TTF_Font *fl = ui_font(UI_F_LABEL), *fm = ui_font(UI_F_META), *fc = page_font(PAGE_CHROME);
+	TTF_Font *fc = page_font(PAGE_CHROME);
 	SDL_Texture *t = NULL;
 	SDL_Rect src = { 0, 0, 0, 0 };
 	int w = 0, h = 0;
@@ -424,43 +396,18 @@ static void saver_draw(app *a, float alpha)
 	/* The two boxes' places first: a cover goes where they are not
 	 * (saver_art_place) */
 	const char *back = T(S_SAVER_BACK), *play = T(S_GAMES_PLAY);
-	const int line_m = ui_font_line(UI_F_META), line_l = ui_font_line(UI_F_LABEL);
 	const int hint_w = page_hint_width("START", play, false), back_w = ui_text_width(fc, back);
 	const int kw = pixelbox_cells((float)(hint_w > back_w ? hint_w : back_w)) + 2 * pad;
 	const int keys_h = 2 * padv + pixelbox_cells(DS_HINT_GLYPH + DS_LINE_META), kh = keys_h < pixelbox_time_h() ? pixelbox_time_h() : keys_h;
-	SDL_FPoint art = { 0, 0 };
-	const bool has_art = saver_art(r, &art);
-	const int tile = has_art ? pixelbox_cells(art.x) + 2 : 0;
-	const int maxw = ZYPEROS_SCREEN_W - (int)((float)(2 * edge + 2 * pad + tile) * u);
-	/* A long name goes on two lines of the game's own title */
-	TTF_Font *ft = ui_face_at(34, true);
-	const bool two = ui_text_width(fl, g_sv.title) > maxw;
-	char name[2][LB_LINE];
-	const int names = two ? ui_balance_lines(ft, g_sv.title, maxw, 2, name) : 1;
-	const int gh = 2 * padv + pixelbox_cells((float)(line_m + gap + (two ? names * DS_LINE_META : line_l)));
-	const float gx = (float)edge * u, gy = floorf((float)ZYPEROS_SCREEN_H / u - (float)(edge + gh)) * u;
+	const saver_card_words game = { .name = g_sv.title, .sys = g_sv.sysname, .tag = g_sv.tag, .accent = g_sv.accent };
+	const SDL_Rect game_q = saver_card_place(r, &g_sv.card, &game);
+	const float gx = (float)edge * u;
 	const float kx = floorf((float)ZYPEROS_SCREEN_W / u - (float)(edge + kw)) * u, ky = (float)edge * u;
-	int tw, sw, gw;
-	char fit_s[CFG_STR];
-	SDL_FRect stand;
+	const SDL_Rect keys_q = { (int)kx, (int)ky, (int)((float)(kw + 1) * u) + 1, (int)((float)(kh + 1) * u) + 1 };
 	struct tm tm;
 	/* The time, at the top's left, as tall as the keys across from it */
 	const bool told = clock_saver_time(&tm);
 	const int tc = told ? pixelbox_time_w(&tm, g_clock24, pad) : 0;
-	SDL_Rect game_q, keys_q;
-
-	ui_fit_text(fm, g_sv.sysname, fit_s, sizeof fit_s, maxw);
-	tw = two ? 0 : ui_text_width(fl, g_sv.title);
-	for (int i = 0; two && i < names; i++)
-		if (ui_text_width(ft, name[i]) > tw) tw = ui_text_width(ft, name[i]);
-	sw = ui_text_width(fm, fit_s);
-	gw = pixelbox_cells((float)(tw > sw ? tw : sw)) + 2 * pad + tile;
-	/* It stands on the box's foot, its head over the top of it where it is
-	 * the taller */
-	stand = (SDL_FRect){ gx + 2 * u, gy + (float)(gh - 3) * u - art.y, art.x, art.y };
-	game_q = (SDL_Rect){ (int)gx, (int)(has_art && stand.y < gy ? stand.y : gy), (int)((float)(gw + 1) * u) + 1, 0 };
-	game_q.h = (int)(gy + (float)(gh + 1) * u) + 1 - game_q.y;
-	keys_q = (SDL_Rect){ (int)kx, (int)ky, (int)((float)(kw + 1) * u) + 1, (int)((float)(kh + 1) * u) + 1 };
 
 	SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
 	SDL_RenderClear(r);
@@ -507,21 +454,13 @@ static void saver_draw(app *a, float alpha)
 		SDL_RenderFillRect(r, NULL);
 	}
 	if (al > 0) {
-		const SDL_Color text = ui_fade(UI_TEXT, alpha), dim = ui_fade(UI_TEXT_DIM, alpha);
-		const float x = gx + (float)(tile + pad) * u, y = gy + (float)padv * u;
+		const SDL_Color dim = ui_fade(UI_TEXT_DIM, alpha);
 		const float cx = kx + (float)pad * u, cy = ky + (float)padv * u;
 
-		/* The game, at the foot: its console, and its system in the quiet
-		 * line over its name, as a notice says its heading over its body */
-		pixelbox_draw(r, &g_sv.game_box, gx, gy, gw, gh, tile, ui_sys_mark(g_sv.accent), al);
-		if (has_art) {
-			SDL_SetTextureAlphaMod(g_sv.art, al);
-			SDL_RenderCopyF(r, g_sv.art, NULL, &stand);
-		}
-		ui_text(r, fm, fit_s, (int)x, ui_line_y(UI_F_META, (int)y), -1, dim);
-		if (!two) ui_text(r, fl, g_sv.title, (int)x, ui_line_y(UI_F_LABEL, (int)y + line_m + gap), -1, text);
-		for (int i = 0; two && i < names; i++)
-			ui_text(r, ft, name[i], (int)x, ui_cap_y(ft, (int)y + line_m + gap + i * DS_LINE_META + DS_LINE_META / 2), -1, text);
+		/* The game, at the foot. A shot's is never the one frame in thirty
+		 * with Zyper's eyes shut; nor a frame that will hold, as a cover's
+		 * does for a second, where a blink would last that second */
+		saver_card_draw(r, &g_sv.card, &game, alpha, g_shot_saver >= 0 || g_clock_held || SDL_GetTicks() - g_sv.last_draw > 400 ? 1000 : plat_now_ms());
 		/* The keys, at the top's right: START plays it, anything else goes
 		 * back */
 		pixelbox_draw(r, &g_sv.keys_box, kx, ky, kw, kh, 0, 0, al);
@@ -547,11 +486,14 @@ void saver_shot(app *a)
 
 	/* The game the shelf is on, else the first game on the first shelf */
 	i = a->sys_cursor;
-	if (i >= 0 && i < a->sys.count && !is_mp4(&a->sys.systems[i]) && a->view[i].list.count > 0)
+	if (i >= 0 && i < a->sys.count && !is_mp4(&a->sys.systems[i]) && !is_apps(&a->sys.systems[i]) &&
+	    a->view[i].list.count > 0)
 		j = a->view[i].cursor;
 	else
 		for (i = 0; i < a->sys.count; i++)
-			if (!is_mp4(&a->sys.systems[i]) && !a->view[i].owner && a->view[i].list.count > 0) break;
+			if (!is_mp4(&a->sys.systems[i]) && !is_apps(&a->sys.systems[i]) && !a->view[i].owner &&
+			    a->view[i].list.count > 0)
+				break;
 	if (i < a->sys.count) {
 		const game_entry *g = sv_game(&a->view[i], j < a->view[i].list.count ? j : 0);
 
@@ -584,51 +526,37 @@ void saver_shot(app *a)
 	g_sv.cover = NULL;
 }
 
-static bool saver_pass_once(app *a);
+static bool saver_pass_once(app *a, bool due);
 
 /* One pass of the shelf's loop, after the power button and Auto Off have had
  * theirs. True when the screensaver took the pass (the loop goes round
  * again). Its end is kept, whatever the pass did and however long its snap
  * took to open, so the next pass's gap is only what came between
  * (saver_beat_lost). */
-bool saver_pass(app *a)
+bool saver_pass(app *a, bool due)
 {
-	bool took = saver_pass_once(a);
+	bool took = saver_pass_once(a, due);
 
 	if (g_sv.on) saver_beat_done(&g_sv.beat, plat_now_ms());
 	return took;
 }
 
-static bool saver_pass_once(app *a)
+static bool saver_pass_once(app *a, bool due)
 {
 	unsigned now = plat_now_ms();
-	bool any = false, press = false, busy, newpic = false, ready, draw;
-	saver_end why;
+	bool press = false, newpic = false, ready, draw;
 	float alpha = 0;
-	int pct = -1, b;
-	bool charging = false;
+	int b;
 
 	/* A gap: a menu, a game or a message had the screen in between, and
 	 * whatever this drew is not on it any more */
 	if (g_sv.on && saver_beat_lost(&g_sv.beat, now)) saver_stop(a, "something else had the screen");
-	for (b = 0; b < IN_COUNT && !any; b++)
-		any = a->in.pressed[b] || a->in.down[b];
-	if (!battery_now(&pct, &charging)) pct = -1;
-	/* Not idle: music playing, File Transfer on, a long task at work, or
-	 * the Video view's snap playing on the shelf: a video somebody is
-	 * watching, which the screensaver's own would take the place of, and
-	 * whose first press it would eat (2026-11-19, on the 1.1.0 test build:
-	 * every key only brought the collapsed bar up) */
-	busy = mp4c_playing() || g_xs.on || long_task_busy() || shelf_video_playing();
-
 	if (!g_sv.on) {
-		if (g_sv.waits && (any || busy)) {
-			album_saver_end();
+		if (!due) {
+			if (g_sv.waits) album_saver_end();
 			g_sv.waits = false;
 			return false;
 		}
-		if (!g_sv.waits && !saver_due(&g_sv.st, now, g_saver_s, any, busy || saver_low_battery(pct, charging)))
-			return false;
 		/* Screensaver Shows on Album: its slideshow, once the card is
 		 * read; the games' videos where it has no picture */
 		/* A handheld whose clock was never set has no time to tell: the games */
@@ -658,20 +586,10 @@ static bool saver_pass_once(app *a)
 	 * the screensaver goes, and the shelf says it as it does on any pass
 	 * (heat_watch takes it). It stays gone until a button. */
 	if (g_heat.due) {
-		saver_spend(&g_sv.st);
+		g_sv.spent = true;
 		saver_stop(a, "the chip is getting hot");
 		return true;
 	}
-	why = saver_must_end(now, g_sv.started, busy, pct, charging);
-	if (why != SAVER_GO_ON) {
-		/* Ended on its own: on battery's cap or a low battery it waits for a
-		 * button; a task starting only waits for the task */
-		if (why != SAVER_END_HELD) saver_spend(&g_sv.st);
-		saver_stop(a, why == SAVER_END_HELD ? "a long task began"
-		              : why == SAVER_END_BATTERY ? "the battery is low" : "on battery for long enough");
-		return true;
-	}
-
 	/* A button: START boots the game on screen, as A on its card would; the
 	 * volume and brightness keys do their own work and leave it be; any
 	 * other goes back to the shelf as it was, and is spent doing that */
@@ -697,6 +615,13 @@ static bool saver_pass_once(app *a)
 		return true;
 	}
 
+	/* Its time is over, and no button: something works now, somebody joined
+	 * a share, a low battery (src/putdown.h) */
+	if (!due) {
+		saver_stop(a, "the home is wanted");
+		return true;
+	}
+
 	if (g_sv.clock) {
 		newpic = clock_saver_step(now);
 		ready = true;
@@ -711,7 +636,7 @@ static bool saver_pass_once(app *a)
 	}
 	if (!g_sv.album && !g_sv.clock && saver_show_step(&g_sv.show, now, ready, &alpha)) {
 		if (!saver_next(a, now)) {
-			saver_spend(&g_sv.st);
+			g_sv.spent = true;
 			saver_stop(a, "nothing more to show");
 			return true;
 		}

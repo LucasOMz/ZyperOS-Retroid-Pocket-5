@@ -41,6 +41,7 @@ import os
 import re
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -160,6 +161,11 @@ exit 0
           lines.index('port-played') > next(i for i, l in enumerate(lines) if l.startswith('program ')),
           f'the launcher closes its play time after it ends, before it comes back ({lines})')
     check(lines.count('port-played') == 1, 'once')
+
+    if not Path('/proc/self').exists():
+        # port_ours looks at a program in /proc before it sends it a signal
+        print('skipped: launch.sh, POWER over your PICO-8, no /proc on this computer')
+        return
 
     print('launch.sh, POWER over your PICO-8:')
     lines = run(request, True)
@@ -360,6 +366,29 @@ def launcher(tmp):
           f'the same row, 1h 2m, quit ({rows})')
     log = run(env, '--port-played')
     check('no play time to keep' in log and len(sessions(base, 'PICO8')) == 1, 'a second run finds nothing to close')
+
+    # A port whose start with Vulkan drew nothing (src/portgfx.h): launch.sh
+    # leaves its key in zyperos_port_vulkan_failed, and --port-played keeps
+    # OpenGL for it in the handheld's database
+    print('a start with Vulkan that drew nothing (--port-played):')
+
+    def graphics():
+        with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
+            return db.execute("SELECT key, value FROM settings WHERE key LIKE 'graphics.%'").fetchall()
+
+    failed = flags / 'zyperos_port_vulkan_failed'
+    failed.write_text('graphics.PRT.Celeste.sh\n')
+    log = run(env, '--port-played')
+    check(graphics() == [('graphics.PRT.Celeste.sh', 'opengl')] and not failed.exists() and 'Vulkan drew nothing' in log,
+          f'its Graphics is OpenGL now, the file gone, and the log says so ({graphics()})')
+    said = flags / 'zyperos_port_opengl_now'
+    check(said.exists() and said.read_text() == 'graphics.PRT.Celeste.sh\n',
+          'and the key is left for the launcher that comes next, which says it on the shelf')
+    said.unlink(missing_ok=True)
+    failed.write_text('display.PRT\n')
+    run(env, '--port-played')
+    check(len(graphics()) == 1 and not failed.exists() and not said.exists(),
+          'a line that is no Graphics key writes nothing and leaves nothing to say')
 
     print('Recents:')
     clock = local(started).strftime('%H:%M')
