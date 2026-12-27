@@ -19,6 +19,7 @@
  "The TrimUI Smart Pro S": "TrimUI Smart Pro S",
  "Another chip that mainline Linux runs, with DRM/KMS and Panfrost": "Ещё один чип, на котором работает основная ветка Linux, с DRM/KMS и Panfrost",
  "A new board, laid out as the RG35XX SP's": "Новая плата, оформленная по образцу RG35XX SP",
+ "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "Вся таблица есть в разделе <a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">«Выбор устройства для копирования»</a>.",
  "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Pick the device to copy</a> has the whole table.": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#pick-the-device-to-copy\">Выберите устройство для копирования</a>: там вся таблица.",
  "<strong>A sibling is the short path.</strong> A handheld that is the board of one ZyperOS already runs on, with another panel or in another case, gets no image of its own. It is one line in <code class=\"nb\">config/handhelds</code> that names the image which carries it, and a profile.": "<strong>Родственная консоль – это короткий путь.</strong> Консоль, которая использует плату консоли, где ZyperOS уже работает, но с другой панелью или в другом корпусе, не получает собственного образа. В <code class=\"nb\">config/handhelds</code> это одна строка: имя образа, в котором она есть, и профиль.",
  "<strong>One name can hide two boards.</strong> The label on the back or the name printed on the board says which one you have, and sometimes even that does not settle it. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">The R36S's page</a> shows how far that goes.": "<strong>Одно название может скрывать две разные платы.</strong> Наклейка сзади или маркировка на самой плате подскажут, какая у вас версия, но иногда даже этого недостаточно. На <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/devices/r36s.md\">странице R36S</a> показано, насколько сложными бывают такие отличия.",
@@ -27,6 +28,7 @@
  "a lid,": "крышка,",
  "a body with a shape that no handheld here has,": "корпус, формы которого нет ни у одной консоли,",
  "a closed library that the image would need.": "закрытая библиотека, без которой не собрать образ прошивки.",
+ "<a href=\"/docs/porting/adding-a-handheld/#known-gaps\">Known gaps</a> says why for each.": "Причину каждого из них объясняет раздел <a href=\"/docs/porting/adding-a-handheld/#known-gaps\">«Известные пробелы»</a>.",
  "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Known gaps</a> says why for each.": "<a href=\"https://github.com/tarikbc/ZyperOS/blob/main/docs/porting.md#known-gaps\">Известные пробелы</a> объясняет причину каждого.",
  "Collect these from the handheld as it is, on its stock firmware. Nothing here writes to it.": "Соберите эти данные с консоли как есть, на её стандартной прошивке. Здесь ничего на неё не записывается.",
  "What": "Что",
@@ -57,6 +59,7 @@
  "what already works on a real unit, if you have started,": "что уже работает на реальном устройстве, если вы начали,",
  "which of the four decisions above it needs.": "какое из четырёх решений выше ей необходимо.",
  "Add the <code class=\"nb\">.dtb</code> file to the item: the Board takes it as a file. Other people with the same handheld find the item, vote for it, and can send what you lack.": "Прикрепите файл <code class=\"nb\">.dtb</code> к карточке: Board позволяет загружать файлы. Другие владельцы такой же консоли найдут вашу карточку, проголосуют за неё и смогут прислать недостающие данные.",
+ "Then come to <a href=\"/docs/contributing/ask/\">the ZyperOS Discord</a>. A handheld in testing has its family's channel there.": "Затем приходите в <a href=\"/docs/contributing/ask/\">Discord ZyperOS</a>. У консоли, которая проходит тестирование, там есть канал своего семейства.",
  "<a href=\"/docs/porting/the-order/\">The order of a port</a>: each step, and what proves it.": "<a href=\"/docs/porting/the-order/\">Порядок портирования</a>: каждый шаг и то, что его подтверждает.",
  "<a href=\"/docs/porting/one-handheld/\">One handheld, file by file</a>: what a finished port looks like in the repository.": "<a href=\"/docs/porting/one-handheld/\">Одна консоль, файл за файлом</a>: как выглядит готовый порт в репозитории."
 }

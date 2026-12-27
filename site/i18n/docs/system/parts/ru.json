@@ -67,6 +67,7 @@
  "What the launcher loads as it is: the strings, the menu music, the pages of File Transfer, the update keys.": "Что загружает лаунчер как есть: строки, музыка меню, страницы передачи файлов, ключи обновления.",
  "The build's own scripts. They are not on a handheld.": "Собственные скрипты сборки. Они не находятся на консоли.",
  "The checks, the release tools, and helpers for work with a handheld.": "Проверки, инструменты релиза и вспомогательные средства для работы с консолью.",
+ "The program behind Private Network, in Rust. It has its own license, the GPL 3.0 alone, and the system image builds it.": "Программа, на которой работает «Частная сеть», написана на Rust. У неё своя лицензия, только GPL 3.0, а собирает её образ системы.",
  "ZyperOS Installer for a computer, which writes a card. Rust and Tauri.": "ZyperOS Installer для компьютера, записывающий систему на карту памяти. Написан на Rust и Tauri.",
  "ZyperOS Installer for an Android phone or handheld.": "ZyperOS Installer для Android-смартфона или консоли.",
  "The Simulator: a handheld on a Mac's screen, with ZyperOS in a virtual machine.": "Симулятор: консоль на экране Mac, с ZyperOS в виртуальной машине.",
