@@ -107,6 +107,7 @@ ROWS = {
     "search": (None, ["Search page and All Games"], None),
     "mp4": (None, ["Music player"], None),
     "album": (None, ["Album"], None),
+    "psp": ("psp_has", ["PSP on Vulkan"], coreopt("coreopt.PSP.ppsspp_backend", "vulkan")),
     "network": ("mesh_row_here", ["Private Network with Meshnet", "Private Network with Tailscale"], None),
     "help": (None, None, None),
     "power": ("power_has", ["How long POWER is held to turn it on"], field("pwron", "PWRON_")),
@@ -131,7 +132,7 @@ def table(root, more):
 
 # What lives in a game or in a list, so that A has nowhere to go; and what has
 # no row of MENU by its own name: the rows that A goes to
-INSIDE = ()
+INSIDE = ("psp",)
 UNDER = {}
 
 
@@ -140,6 +141,7 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "psp": [("PSP games run faster", "src/device/*_coreopts.c", r'"coreopt\.PSP\.ppsspp_backend",\s*"vulkan"')],
     "album": [("screenshots by day", "src/album_screen.c", r"\bvoid album_screen\(")],
     "record": [("in a game too", "src/sysrec*.c", r"\bbool sysrec_can\(")],
     "allgames": [("Every game on one shelf", "src/*.c", r"\bS_HOME_ALL_GAMES\b")],

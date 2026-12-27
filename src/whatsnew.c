@@ -167,6 +167,24 @@ static void album_art(app *a, const SDL_Rect *r)
 	still_art(a, &t, "SCREENSHOTS", r);
 }
 
+/* psp: PSP games on Vulkan. Each game has it by itself, so there is nothing
+ * to open from here */
+static void psp_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_PSP_LINE)); }
+
+static void psp_art(app *a, const SDL_Rect *r)
+{
+	static SDL_Texture *t;
+
+	still_art(a, &t, "PSP", r);
+}
+
+static bool psp_has(void)
+{
+	const char *v = plat_coreopt_default("PSP", "ppsspp_backend");
+
+	return v && !strcmp(v, "vulkan");
+}
+
 /* allgames: the shelf is off until the player turns it on, so A opens the
  * page that does */
 static void allgames_say(char *out, size_t n)
@@ -232,6 +250,8 @@ static const news NEWS[] = {
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
 	/* album */
 	{ "album", S_ALBUM_NAME, NULL, album_say, album_art, NULL, album_screen, 0 },
+	/* psp */
+	{ "psp", S_WHATSNEW_PSP, NULL, psp_say, psp_art, psp_has, NULL, 0 },
 	/* search */
 	{ "search", S_SYSMENU_SEARCH, NULL, search_say, search_art, NULL, search_go, 0 },
 	/* allgames */

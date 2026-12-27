@@ -132,6 +132,32 @@ it = Raggiungi la console da qualsiasi Wi-Fi con Tailscale o Meshnet. In MENU > 
 vi = Truy cập máy từ mọi Wi-Fi bằng Tailscale hoặc Meshnet. Trong MENU > %s.
 ko = Tailscale이나 Meshnet으로 어느 Wi-Fi에서든 기기에 접속해요. MENU > %s에 있어요.
 
+[whatsnew.psp]
+note = A name on that page: PSP games run faster in this version. PSP is a name. Title Case, as a row's name.
+en = Faster PSP Games
+zh-Hans = 更快的 PSP 游戏
+es = Juegos de PSP más rápidos
+pt-BR = Jogos de PSP mais rápidos
+fr = Jeux PSP plus rapides
+de = Schnellere PSP-Spiele
+ja = PSP ゲームが高速に
+it = Giochi PSP più veloci
+vi = Trò chơi PSP nhanh hơn
+ko = 더 빨라진 PSP 게임
+
+[whatsnew.psp_line]
+note = Under Faster PSP Games: ZyperOS picks 30 or 60 pictures a second for each game by itself, so that it runs evenly. At most three lines, beside its picture.
+en = PSP games run faster and more evenly.
+zh-Hans = PSP 游戏运行更快、更流畅。
+es = Los juegos de PSP van más rápido y más fluido.
+pt-BR = Jogos de PSP rodam mais rápido e com mais fluidez.
+fr = Les jeux PSP sont plus rapides et plus fluides.
+de = PSP-Spiele laufen schneller und gleichmäßiger.
+ja = PSP ゲームがより速く、なめらかに動きます。
+it = I giochi PSP sono più veloci e più fluidi.
+vi = Trò chơi PSP chạy nhanh hơn và mượt hơn.
+ko = PSP 게임이 더 빠르고 부드럽게 실행돼요.
+
 [whatsnew.help_line]
 note = Under Help (sysmenu.tab_help), a new tab of MENU: what is in it. %s is one of its rows, Report a Bug (report.row). At most three lines, beside its picture.
 en = The controls, the tutorial and %s are in one tab of MENU.
