@@ -236,6 +236,14 @@ rgb20s | Rumble in ports | untried | it rumbles in games, and nobody has said ye
 r46h | Rumble in ports | untried | nobody has felt it yet, and some units may have no motor
 * | 32-bit ports | unbuilt | the driver of its graphics chip is its maker's, for 64-bit programs alone | board/81
 rg35xxsp | 32-bit ports | unbuilt | it runs no ports yet | board/117
+r36s | Save states for Java games | waiting | it is off until somebody has saved and loaded a Java game on one // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
+g350 | Save states for Java games | waiting | it is off until somebody has saved and loaded a Java game on one // its kernel has the options; BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
+* | Save states for Java games | unbuilt | its image has no part that saves a running program yet // CRIU, and a kernel with checkpoints | board/80
+pixel2 | Save states in ports | waiting | it is built in, and each port waits until somebody has saved and loaded it on one | board/80
+r36s | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
+g350 | Save states in ports | waiting | it is off until somebody has saved and loaded a port on one // BR2_PACKAGE_ZYPEROS_CRIU=y in its defconfig turns it on | board/80
+rg35xxsp | Save states in ports | unbuilt | it runs no ports yet | board/117
+* | Save states in ports | unbuilt | its image has no part that saves a running port yet // CRIU, and a kernel with checkpoints | board/80
 * | Desktop OpenGL for ports | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
 rg35xxsp | Desktop OpenGL for ports | unbuilt | it runs no ports yet | board/117
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343

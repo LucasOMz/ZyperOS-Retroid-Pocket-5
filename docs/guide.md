@@ -391,7 +391,7 @@ ScummVM games are folders: copy each game's folder, as it came, into `Roms/Scumm
 
 J2ME games are the `.jar` files of the Java phones. They run on FreeJ2ME-Plus, which brings its own Java: the first J2ME game you start unpacks it into `Bios/` (about 60 MB), which takes a little while once. A phone's keys are on the pad: the d-pad is its arrows, **A** its OK key, **SELECT** and **START** the left and right soft keys, **X** 0, **B** 7, **Y** 9, **L1** 1, **R1** 3, **L2** `*` and **R2** `#`.
 
-On the GKD Pixel 2, the R36S (and the R36S Plus, R36XX, R36H, R46H and RGB20S) and the BatleXP G350, J2ME games have save states like the other systems': the six slots of Save and Load, quick save and quick load, and the resume when you come back. The game stands still for about a second while one is taken. A state holds the game's own records too, so loading one puts them back as they were then; **Undo Load** brings back the ones you had. When there is no room to keep those, the state is not loaded, and the screen says so. When the game has saved something since you left it, in a play that ended with an empty battery for example, it starts from its own save and says so: the resume would put the older records back. A state is made for the ZyperOS it was saved on, and a later version may not read it: the game then starts fresh and says so, with its own saves kept. Before an update, save in the game itself as well. It loads only on the card that made it, so Sync leaves these states out; the games' own saves go along. On the other handhelds a J2ME game keeps its own saves and has no states.
+On the GKD Pixel 2, J2ME games have save states like the other systems': the six slots of Save and Load, quick save and quick load, and the resume when you come back. The game stands still for about a second while one is taken. A state holds the game's own records too, so loading one puts them back as they were then; **Undo Load** brings back the ones you had. When there is no room to keep those, the state is not loaded, and the screen says so. When the game has saved something since you left it, in a play that ended with an empty battery for example, it starts from its own save and says so: the resume would put the older records back. A state is made for the ZyperOS it was saved on, and a later version may not read it: the game then starts fresh and says so, with its own saves kept. Before an update, save in the game itself as well. It loads only on the card that made it, so Sync leaves these states out; the games' own saves go along. On the other handhelds a J2ME game keeps its own saves and has no states yet.
 
 ### OpenBOR
 
@@ -2237,8 +2237,6 @@ A port that does not start usually says why in its own log, `log.txt` in its fol
 
 **MENU** over a port, or over PortMaster, pauses it under the same in-game menu as in any game, with its **Game**, **Display** and **Controls** tabs: **Game** has **Continue** and **Quit**, back to the Ports shelf; **Display** has **Screen Colors**; **Controls** has **All Controls**. **X** quits from any tab, as in every in-game menu. The game stops where it is and nothing you press in the menu reaches it. **All Controls** reads the port's own files: what its README says each button does, the keyboard key each button types for it (its gptokeyb keymap), the buttons that work in every port (**MENU**, **MENU** then **X** to quit, the volume keys, **MENU + VOL** for brightness, **SELECT + START**, PortMaster's own way to end a port, and **POWER**), and, last, what its PortMaster entry says to copy where. Over PortMaster it lists PortMaster's own buttons: **Up/Down** move, **L1/R1** a page, **A** chooses, **B** goes back, **X** filters the list, **Y** uninstalls a port. **Quit** ends the port, its helpers and the runtime it mounted, then the shelf comes back. On every handheld that has ports.
 
-**Save states of ports.** From 1.1.3, on the GKD Pixel 2, a port that ZyperOS has been tried with has **Save** and **Load** in the in-game menu, with the same slots as a game, and **Undo Load** after a load. **Quit** and **POWER** save it too, so **A** on the shelf goes on where you left it, and **Y** starts it from the beginning. A save takes a few seconds, as it holds the port's whole memory. When a port cannot be saved at that moment (it is loading, or plays a video), the menu says why, and nothing changes. A port that ends in another way (its own menu, **SELECT + START**, a crash) starts from the beginning the next time, with the saves it made itself; the state from before is still in **Load**, as **Auto**. If it cannot be saved when you choose **Quit** or press **POWER**, the screen says why and lets you go back to it first. When you start one from the beginning and end it, or when a state cannot be loaded at the start, **Undo Load** brings back the game from before, so a short new start never costs you a long old game. **Undo Load** keeps what it goes over too: choose it again to come back. As for J2ME games, a state is made for the ZyperOS it was saved on and loads only on the card that made it, so save in the port itself as well before an update, and Sync leaves these states out. A port without the two rows keeps its own saves alone.
-
 <br clear="right">
 
 ### PortMaster without Wi-Fi
@@ -2601,8 +2599,7 @@ each game's save from `Saves/` into its system's folder, and the game uses
 that one from then on; the one in `Saves/` stays as it was.
 
 **Delete Game** with Sync on deletes only the game, its cover and its video:
-its saves and states stay, here and on your other devices. A port goes whole,
-with its save states: they are never sent to another device.
+its saves and states stay, here and on your other devices.
 
 ## Private Network
 
@@ -3218,7 +3215,7 @@ without yours (the keyboard shows that name dimmed once the field is empty).
 
 ### Delete Game
 
-Press X on the game, choose **Delete Game** at the bottom of its details, and answer **Delete**. The cursor starts on **Cancel**, and B is Cancel too. It works from Favorites as well, and on Ports: a port goes with the folders its PortMaster `port.json` names, its saves in them, and with its save states, and PortMaster itself always stays.
+Press X on the game, choose **Delete Game** at the bottom of its details, and answer **Delete**. The cursor starts on **Cancel**, and B is Cancel too. It works from Favorites as well, and on Ports: a port goes with the folders its PortMaster `port.json` names, its saves in them, and PortMaster itself always stays.
 
 <div align="center">
 
