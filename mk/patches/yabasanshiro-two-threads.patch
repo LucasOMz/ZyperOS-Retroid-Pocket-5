@@ -120,7 +120,7 @@ diff -ruN a/yabause/src/smpc.c b/yabause/src/smpc.c
 diff -ruN a/yabause/src/vdp1.cpp b/yabause/src/vdp1.cpp
 --- a/yabause/src/vdp1.cpp
 +++ b/yabause/src/vdp1.cpp
-@@ -443,18 +443,12 @@
+@@ -443,18 +443,13 @@
  #if YAB_ASYNC_RENDERING
        if (val == 1){ 
          FRAMELOG("[VDP1] VDPEV_DIRECT_DRAW %d/%d", YaGetQueueSize(vdp1_rcv_evqueue), yabsys.LineCount);
@@ -130,6 +130,7 @@ diff -ruN a/yabause/src/vdp1.cpp b/yabause/src/vdp1.cpp
 -            YabWaitEventQueue(vdp1_rcv_evqueue);
 -          } while (YaGetQueueSize(vdp1_rcv_evqueue) != 0);
 -        }
++        Vdp1WaitDraws(); /* ZyperOS: a drawing under way writes EDSR too */
          Vdp1Regs->EDSR >>= 1;
          yabsys.wait_line_count = yabsys.LineCount + 50;
          yabsys.wait_line_count %= yabsys.MaxLineCount;
@@ -140,7 +141,7 @@ diff -ruN a/yabause/src/vdp1.cpp b/yabause/src/vdp1.cpp
          YabThreadYield();
        }
  #else
-@@ -481,6 +475,9 @@
+@@ -481,6 +476,9 @@
           break;
        case 0xC:
           Vdp1Regs->ENDR = val;
@@ -189,7 +190,7 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
     if (vdp_proc_running == 1) {
     	YabAddEventQueue(evqueue,VDPEV_FINSH);
     	//vdp_proc_running = 0;
-@@ -471,20 +485,105 @@
+@@ -471,14 +485,10 @@
     Vdp2External.cpu_cycle_b = 0;
  
  #if defined(YAB_ASYNC_RENDERING)
@@ -206,12 +207,12 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
 +    * draws has them in its hands. Only what was sent is waited for. */
 +   Vdp1WaitDraws();
     yabsys.wait_line_count = -1;
-+#endif
-+
-+}
-+
-+
-+///////////////////////////////////////////////////////////////////////////////
+ #endif
+ 
+@@ -486,6 +496,94 @@
+ 
+ 
+ ///////////////////////////////////////////////////////////////////////////////
 +#if defined(YAB_ASYNC_RENDERING)
 +/* ZyperOS (yabasanshiro-two-threads.patch): every drawing that is sent, a
 + * VBLANK_OUT or a DIRECT_DRAW, has one answer when the VDP1's part of it is
@@ -234,7 +235,7 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
 +  vdp1_sent++;
 +  YabAddEventQueue(evqueue, event);
 +}
- #endif
++#endif
 +
 +#if defined(YAB_ASYNC_RENDERING) && defined(__LIBRETRO__)
 +/* ZyperOS (yabasanshiro-two-threads.patch): one frame's drawing, on the
@@ -256,7 +257,6 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
 +    case VDPEV_DIRECT_DRAW:
 +      Vdp1Draw();
 +      VIDCore->Vdp1DrawEnd();
-+      Vdp1External.frame_change_plot = 0;
 +      YabAddEventQueue(vdp1_rcv_evqueue, 0);
 +      break;
 +    case VDPEV_READ_FRAMEBUFFER:
@@ -273,11 +273,11 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
 +    }
 +  }
 +}
- 
++
 +extern "C" void VdpFrameEnd( void ){
 +  YabAddEventQueue(evqueue, VDPEV_FRAME_END);
- }
- 
++}
++
 +/* All that was sent is drawn, the VDP2's part too. The emulated program
 + * changes the clock (SmpcCKCHG352) and both chips are reset by it: on one
 + * thread nothing was left to draw then. Only while a frame runs. */
@@ -285,7 +285,7 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
 +  YabAddEventQueue(evqueue, VDPEV_SYNC);
 +  YabWaitEventQueue(read_rcv_evqueue);
 +}
- 
++
 +/* The emulated program reads the VDP1's frame buffer and it is not in the
 + * CPU's memory yet: the frontend's thread fetches it, after what is queued.
 + * Called with the VRAM lock held, which the drawing takes. */
@@ -300,10 +300,11 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
 +}
 +#endif
 +
- ///////////////////////////////////////////////////////////////////////////////
++///////////////////////////////////////////////////////////////////////////////
  extern "C" void * VdpProc( void *arg ){
  
-@@ -903,19 +1002,14 @@
+   int evcode;
+@@ -903,19 +1001,14 @@
          FRAMELOG("SET Vdp1 end wait at %d", yabsys.wait_line_count);
        }
      }
@@ -325,7 +326,7 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
        FRAMELOG("**WAIT END**");
        FrameProfileAdd("DirectDraw sync");
        if (Vdp1External.status == VDP1_STATUS_IDLE) {
-@@ -923,6 +1017,10 @@
+@@ -923,6 +1016,10 @@
          FRAMELOG("Vdp1Draw end at %d line EDSR=%02X", yabsys.LineCount, Vdp1Regs->EDSR);
          yabsys.wait_line_count = -1;
          Vdp1Regs->EDSR |= 2;
@@ -336,7 +337,7 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
        }
    }
  #else
-@@ -1196,9 +1294,7 @@
+@@ -1196,9 +1293,7 @@
    }
  
  #if defined(YAB_ASYNC_RENDERING)
@@ -347,7 +348,7 @@ diff -ruN a/yabause/src/vdp2.cpp b/yabause/src/vdp2.cpp
  #else
    //yabsys.wait_line_count = 45;
  #endif
-@@ -2434,14 +2530,14 @@
+@@ -2434,14 +2529,14 @@
  
  
  void VdpResume( void ){
