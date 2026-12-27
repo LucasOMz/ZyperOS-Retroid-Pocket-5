@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "zyperdraw.h"
+#include "startwrites.h"
 #include "zyper.h"
 #include "link_screen.h"
 
@@ -530,6 +531,11 @@ void battery_eta_keep(void)
 	else db_del(db_dev(), BATT_ETA_KEY);
 }
 
+static void eta_forget(void)
+{
+	db_del(db_dev(), BATT_ETA_KEY);
+}
+
 void battery_eta_restore(void)
 {
 	char line[BATT_ETA_SAVED];
@@ -544,8 +550,12 @@ void battery_eta_restore(void)
 	if (!db_get_str(db_dev(), BATT_ETA_KEY, line, sizeof line, "") || !line[0]) return;
 	batt_eta_load(&g_eta, line);
 	/* Taken back once: a start that ends without a power-off (a crash, a
-	 * power cut) leaves nothing for the next one to trust */
-	db_del(db_dev(), BATT_ETA_KEY);
+	 * power cut) leaves nothing for the next one to trust. The row goes
+	 * after the first frame (src/startwrites.h): it is a database write, and
+	 * the card's answer must not hold the home. A cut in the moment before
+	 * it leaves the row as a cut early in a start always did; the power-off,
+	 * which writes the row again, waits for the list first */
+	startwrites_add("the battery's kept use", eta_forget);
 	fprintf(stderr, "battery: the use since the last charge kept from before the power-off (%s)%s\n", line,
 	        g_eta.kept ? "" : ": not read");
 }

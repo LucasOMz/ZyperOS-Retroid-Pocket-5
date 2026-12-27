@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "putdown_home.h"
 #include "usbdrive_screen.h"
 #include "saver_screen.h"
 
@@ -16,6 +17,7 @@
 #include "phonelink.h"
 #include "place.h"
 #include "shareview_screen.h"
+#include "startwrites.h"
 #include "sysrec_screen.h"
 #include "uisound.h"
 #include "usblink.h"
@@ -1161,6 +1163,7 @@ bool usb_questions(app *a)
 	 * question, once per plug (usblink.h) */
 	if (usblink_follow(db_dev(), plat_now_ms())) {
 		saver_stop(a, "a computer was plugged in");
+		putdown_home_light("a computer was plugged in");
 		usb_ask(a);
 		asked = true;
 	}
@@ -1172,6 +1175,7 @@ bool usb_questions(app *a)
 
 		g_power_ask = 0;
 		saver_stop(a, "something was plugged in");
+		putdown_home_light("something was plugged in");
 		usb_power_ask(a, plug);
 		asked = true;
 	}
@@ -1185,6 +1189,7 @@ bool usb_questions(app *a)
 
 		g_net_due = 0;
 		saver_stop(a, "a phone shared its network");
+		putdown_home_light("a phone shared its network");
 		cq_text(CQ_PHONE_NET, q, sizeof q);
 		ask_guard_start(a, &guard);
 		r = confirm_ask_ex(a, CQ_PHONE_NET, q, NULL, NULL, &guard);
@@ -1215,8 +1220,13 @@ void power_follow(void)
 	}
 	ulog_follow(&p);
 	if (plat_usb_port()->host_demand) {
+		static bool last_host;
 		bool host = p.known && p.host;
 
+		/* The switch shows the requested value immediately. Only usbrole's
+		 * reply can tell us whether the port actually became a host. */
+		if (!usbpower_store(usb_kept_path(), &p, &last_host))
+			fprintf(stderr, "usb: could not save the accessory power state\n");
 		if (host != g_usb_host) {
 			g_usb_host = host;
 			redraw_now();
@@ -1228,7 +1238,9 @@ void power_follow(void)
 			static usbpower_kept kept;
 			static bool begun;
 
-			if (!begun) { begun = true; kept.kept = g_usb_kept; g_usb_kept = false; }
+			/* Its note off the card first (src/startwrites.h): a handheld
+			 * that restarts as the port comes on must not find it again */
+			if (!begun && (!g_usb_kept || startwrites_done())) { begun = true; kept.kept = g_usb_kept; g_usb_kept = false; }
 			switch (usbpower_kept_step(&kept, &p, kept.asked && !usbport_free(), now - t_boot0)) {
 			case USBPOWER_KEPT_ON:
 				fprintf(stderr, "usb: an accessory was powered at the last power-off: powered again\n");
@@ -1268,6 +1280,9 @@ void power_follow(void)
 	/* The accessory powered when the handheld turned off, there again from
 	 * the start: powered, and never asked about (usbpower_resume) */
 	if (g_usb_kept) {
+		/* Its note off the card first (src/startwrites.h), and no question
+		 * about that plug meanwhile. The same time as below at most */
+		if (!startwrites_done() && now - t_boot0 < USBPOWER_RESUME_MS) return;
 		if (usbpower_resume(&p, true, now - t_boot0)) {
 			fprintf(stderr, "usb: plug %u is the accessory powered before: powered again\n", p.plug);
 			plat_usb_power_grant(p.plug);

@@ -5,8 +5,11 @@
 #include "config.h"
 #include "homesys.h"
 #include "platform.h"
+#include "playrec.h"
 #include "shelfbuild.h"
+#include "startwrites.h"
 #include "statetake.h"
+
 
 #include <stdio.h>
 #include <string.h>
@@ -48,22 +51,22 @@ static void playing_path(char *out, size_t n)
 	snprintf(out, n, "%s/.playing", P_ROOT);
 }
 
+/* The record's file is written and removed under one lock, with the removal
+ * that a start asks for after its first frame (src/playrec.h) */
+static bool g_starting;   /* inside the start's look at the record (playing_restore) */
+
 void playing_set(app *a)
 {
 	char p[CFG_STR * 2];
 	sysview *v = &a->view[a->sys_cursor];
 	int o = shelf_owner(a, a->sys_cursor, v->cursor);
-	FILE *f;
 
 	if (v->list.count == 0) return;
 	playing_path(p, sizeof p);
-	f = atomic_open(p, 0644);
-	if (!f) return;
 	/* The GAME's system, not the shelf's - launching from Favorites otherwise
 	 * records a system that does not own the ROM, exactly as the launch path
 	 * itself had to learn. */
-	fprintf(f, "%s\n%s\n", a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
-	atomic_commit(f, p);
+	playrec_write(p, a->sys.systems[o].tag, sv_game(v, v->cursor)->file);
 }
 
 /* The third line, "off": the power-off was asked for. Only then does the next
@@ -79,15 +82,9 @@ void playing_set(app *a)
 static void playing_add(const char *lines)
 {
 	char p[CFG_STR * 2];
-	FILE *f;
 
 	playing_path(p, sizeof p);
-	if (access(p, F_OK) != 0) return;
-	if (!(f = fopen(p, "a"))) return;
-	fputs(lines, f);
-	fflush(f);
-	fsync(fileno(f));
-	fclose(f);
+	playrec_mark(p, lines);
 }
 
 /* The record's lines after the tag and the file: how its power-off went */
@@ -143,7 +140,24 @@ void playing_clear(void)
 	char p[CFG_STR * 2];
 
 	playing_path(p, sizeof p);
-	remove(p);
+	playrec_clear(p);
+}
+
+void playing_clear_later(void)
+{
+	char p[CFG_STR * 2];
+
+	playing_path(p, sizeof p);
+	playrec_stale(p);
+	if (playrec_stale_waits()) startwrites_add("the stale playing record", playrec_stale_go);
+}
+
+/* A record the look found stale: in the start it goes after the first frame,
+ * later (the second card's games are in) at once */
+static void record_stale(void)
+{
+	if (g_starting) playing_clear_later();
+	else playing_clear();
 }
 
 /* A game of a system off the home (app.parked) has no shelf of its own to
@@ -221,9 +235,9 @@ static bool restore_record(app *a, bool may_wait)
 	mark = mark_read(f);
 	if (fstat(fileno(f), &rec) != 0) mark.off = false;
 	fclose(f);
-	if (!tag[0] || !file[0]) { playing_clear(); return false; }
+	if (!tag[0] || !file[0]) { record_stale(); return false; }
 	/* Not powered off on purpose: a crash or a power cut. The home, then */
-	if (!mark.off) { playing_clear(); return false; }
+	if (!mark.off) { record_stale(); return false; }
 
 	/* The systems off the home too, whose games resume on a group */
 	for (i = 0; i < sys_kept(a); i++) {
@@ -241,19 +255,19 @@ static bool restore_record(app *a, bool may_wait)
 			 * this power-off, or the game wrote none and may not run on */
 			if (!mark.done && (stat(st, &ss) != 0 || !of_this_off(ss.st_mtime, rec.st_mtime))) {
 				fprintf(stderr, "playing: %s %s was turned off, and wrote no state: the home\n", tag, file);
-				playing_clear();
+				record_stale();
 				return false;
 			}
 			if (access(st, R_OK) != 0) {
 				/* The game is gone from under the state, or the autosave
 				 * never landed. Clear the marker rather than trying every
 				 * boot from here on. */
-				playing_clear();
+				record_stale();
 				return false;
 			}
 			if (i >= a->sys.count) {
 				if (resume_on_group(a, i, file)) return true;
-				playing_clear();      /* on no shelf of the home */
+				record_stale();      /* on no shelf of the home */
 				return false;
 			}
 			a->sys_cursor = i;
@@ -271,7 +285,7 @@ static bool restore_record(app *a, bool may_wait)
 		        tag, file);
 		return false;
 	}
-	playing_clear();                  /* the ROM or its system is no longer here */
+	record_stale();                  /* the ROM or its system is no longer here */
 	return false;
 }
 
@@ -285,8 +299,13 @@ bool playing_left(void)
 
 bool playing_restore(app *a)
 {
+	bool r;
+
 	g_wait.on = false;
-	return restore_record(a, plat_card_slots() > 1);
+	g_starting = true;
+	r = restore_record(a, plat_card_slots() > 1);
+	g_starting = false;
+	return r;
 }
 
 bool playing_waits(char *tag, size_t tn, char *file, size_t fn)

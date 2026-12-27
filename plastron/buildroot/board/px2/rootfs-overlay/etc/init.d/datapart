@@ -50,6 +50,12 @@ hung_panic_off() {
 stage() {
 	echo "$1" 2> /dev/null > ${SPLASH_STAGE:-/tmp/splash-stage}
 	echo "zyboot: stage=$1" 2> /dev/null > ${KMSG:-/dev/kmsg}
+	# When the card's stage began, for the stage after it, which says so if
+	# this one was slow (zyperos.init, stage): the kernel's uptime, a builtin
+	# read and one line in /tmp
+	if [ "$1" = C1 ]; then
+		[ -r /proc/uptime ] && read -r zy_c1 _ < /proc/uptime && echo "$zy_c1" 2> /dev/null > ${ZYBOOT_C1:-/tmp/zyboot-c1}
+	fi
 }
 
 create() {

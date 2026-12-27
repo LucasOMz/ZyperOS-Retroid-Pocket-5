@@ -53,6 +53,28 @@ stage() {
 	echo "$1" 2> /dev/null > ${SPLASH_STAGE:-/tmp/splash-stage}
 	echo "zyboot: stage=$1" 2> /dev/null > ${KMSG:-/dev/kmsg}
 	[ -f "$ZYSTART" ] && echo "stage=$1" 2> /dev/null >> "$ZYSTART"
+	[ "$1" = L1 ] && stage_slow
+}
+# The card's stage (C1, datapart: the games partition mounted, and what runs
+# before the launcher) took half a second or more: one line in the kernel's
+# log, so that a slow start names its part. It is 0.15 s on a card that
+# answers; 2.5 s were seen on one that does not (the Board's 409). Builtins
+# only, on every start: two reads and a subtraction.
+stage_slow() {
+	local a b d f
+	[ -r "${ZYBOOT_C1:-/tmp/zyboot-c1}" ] && [ -r "${ZYBOOT_UPTIME:-/proc/uptime}" ] || return 0
+	read -r a _ < "${ZYBOOT_C1:-/tmp/zyboot-c1}" || return 0
+	read -r b _ < "${ZYBOOT_UPTIME:-/proc/uptime}" || return 0
+	case $a$b in *[!0-9.]*) return 0 ;; esac
+	# Hundredths of a second: "12.34" is 1234. The two digits after the dot
+	# lose a leading zero first, or the shell reads them as octal
+	case $a in *.??) ;; *) return 0 ;; esac
+	case $b in *.??) ;; *) return 0 ;; esac
+	f=${a#*.}; f=${f#0}; a=$(( ${a%.*} * 100 + ${f:-0} ))
+	f=${b#*.}; f=${f#0}; b=$(( ${b%.*} * 100 + ${f:-0} ))
+	d=$((b - a))
+	[ "$d" -ge 50 ] && echo "zyboot: slow: the card's stage took $((d * 10)) ms" 2> /dev/null > ${KMSG:-/dev/kmsg}
+	return 0
 }
 
 # The boot animation says what is going on while ZyperOS is copied, about a
