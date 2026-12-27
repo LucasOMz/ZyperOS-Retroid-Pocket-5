@@ -296,15 +296,35 @@ int pi_folders(const char *dir, const pi_port *all, int n, const char *script,
 	return m;
 }
 
+/* Whether `script` of `dir` surely has nothing in `folder`: it was read whole,
+ * its text never says that name, and its own GAMEDIR is another folder that is
+ * there. By the script alone, never by a port.json: one anywhere can name any
+ * script, and hide the folder it really runs from. */
+static bool runs_elsewhere(const char *dir, const char *script, const char *folder)
+{
+	char path[PI_NAME * 3], gd[PI_NAME], real[PI_NAME], *sh, *p;
+	size_t len = 0, fl = strlen(folder);
+	bool said = false;
+
+	if (snprintf(path, sizeof path, "%s/%s", dir, script) >= (int)sizeof path) return false;
+	if (!(sh = slurp(path, PI_SH_MAX, &len))) return false;
+	if (len >= PI_SH_MAX || strlen(sh) != len) said = true;
+	for (p = sh; !said && *p; p++) said = !strncasecmp(p, folder, fl);
+	free(sh);
+	if (said) return false;
+	gamedir(dir, script, gd, sizeof gd);
+	return gd[0] && pi_real_folder(dir, gd, real, sizeof real) && strcasecmp(real, folder) != 0;
+}
+
 bool pi_folder_free(const char *dir, const char *folder, const char *script)
 {
-	char real[PI_NAME], path[PI_NAME * 3], (*theirs)[PI_NAME];
+	char real[PI_NAME], path[PI_NAME * 3];
 	const pi_port *own;
 	struct dirent *e;
 	struct stat st;
 	pi_port *all;
 	DIR *d;
-	int n, i, k, nt;
+	int n, i, k;
 	bool ok;
 
 	/* Not in the listing: free where the card has nothing by that name. A
@@ -315,11 +335,10 @@ bool pi_folder_free(const char *dir, const char *folder, const char *script)
 		return card2io_lstat(path, &st) != 0 && errno == ENOENT;
 	}
 	all = malloc(PI_MAX * sizeof *all);
-	theirs = malloc(PI_ITEMS * sizeof *theirs);
 	d = card2io_opendir(dir);
-	if (!all || !theirs || !d) {
+	if (!all || !d) {
 		if (d) closedir(d);
-		free(all); free(theirs);
+		free(all);
 		return false;
 	}
 	n = pi_scan(dir, all, PI_MAX);
@@ -329,19 +348,24 @@ bool pi_folder_free(const char *dir, const char *folder, const char *script)
 		ok = false;
 		for (k = 0; k < own->nscripts; k++) if (!strcasecmp(own->scripts[k], script)) ok = true;
 	}
-	/* One that names as many items as are read may name more */
-	for (i = 0; !own && ok && i < n; i++) if (all[i].nfolders >= PI_ITEMS || all[i].nscripts >= PI_ITEMS) ok = false;
+	/* It has none: another's that claims it, and is not of this script too,
+	 * keeps it, and so may one that names as many items as are read */
+	for (i = 0; !own && ok && i < n; i++) {
+		bool claims = false, names = false;
+
+		if (all[i].nfolders >= PI_ITEMS || all[i].nscripts >= PI_ITEMS) ok = false;
+		for (k = 0; k < all[i].nfolders; k++) if (!strcasecmp(all[i].folders[k], real)) claims = true;
+		for (k = 0; k < all[i].nscripts; k++) if (!strcasecmp(all[i].scripts[k], script)) names = true;
+		if (claims && !names) ok = false;
+	}
 	while (!own && ok && (e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 
 		if (card_hidden_name(e->d_name) || len < 4 || strcasecmp(e->d_name + len - 3, ".sh") ||
 		    pi_reserved(e->d_name) || !strcasecmp(e->d_name, script)) continue;
-		nt = pi_folders(dir, all, n, e->d_name, theirs, PI_ITEMS);
-		if (!nt) ok = false;
-		for (k = 0; k < nt; k++) if (!strcasecmp(theirs[k], real)) ok = false;
+		if (!runs_elsewhere(dir, e->d_name, real)) ok = false;
 	}
 	closedir(d);
 	free(all);
-	free(theirs);
 	return ok;
 }

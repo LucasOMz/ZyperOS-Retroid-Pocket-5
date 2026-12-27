@@ -401,8 +401,12 @@ def receives_port(binary, tmp, rs, desk, sc, shots):
         # one that was cut
         (here / 'greedy').mkdir()
         (here / 'greedy/port.json').write_text('{"items": ["Evil.sh", "greedy/", "coral/"]}')
+        # and one that says another's script is its own, to hide where it runs
+        (here / 'mask').mkdir()
+        (here / 'mask/port.json').write_text('{"items": ["Coral.sh", "mask/"]}')
         (here / 'taken').mkdir()
-        (here / 'taken/port.json').write_text('{"items": ["Taken.sh", "taken/"]}')
+        (here / 'taken/port.json').write_text('{"items": ["Taken.sh", "taken/", "reef/"]}')
+        sc.put(here / 'reef/one.bin', 100)
         sc.put(here / 'half/one.bin', 100)
         before = {p for p in here.rglob('*')}
         forger = sc.Forger(dict(os.environ, **net), 'Pixel 2 7F2A')
@@ -410,7 +414,7 @@ def receives_port(binary, tmp, rs, desk, sc, shots):
                'Short name': 'PORTMA~1/control.txt', 'Offline': 'PortMaster-offline/PortMaster.zip', 'No script': 'notes.txt',
                'Hidden': '.hidden/x', 'Art': '.media/x.sh', 'Art of another': '.media/Coral.png', 'Script of another': 'Coral Two.sh',
                'Folder of another': 'coral/new.so', 'By its case': 'CORAL/new.so',
-               'Of one not there': 'taken/new.so', 'Long s': 'PortMa\u017fter/control.txt'}
+               'Of one not there': 'taken/new.so', 'Claimed': 'reef/new.so', 'Long s': 'PortMa\u017fter/control.txt'}
         lines = ['game\tMoss Knight\tGame Boy Advance\tGBA\tMoss Two.gba', 'file\troms\tGame Boy Advance/Moss Two.gba\t10\t1']
         for title, rel in bad.items():
             lines += [f'game\t{title}\tPorts\tPRT\tEvil.sh', f'file\troms\tPorts/{rel}\t10\t1']
