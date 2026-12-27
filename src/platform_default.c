@@ -40,6 +40,7 @@ PLAT_DEFAULT void plat_text(bool on) { (void)on; }
 PLAT_DEFAULT int plat_text_take(char *out, int cap) { if (out && cap > 0) out[0] = '\0'; return 0; }
 /* Nothing keeps the frame on the panel */
 PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
+PLAT_DEFAULT void plat_video_hand_over(void) { }
 PLAT_DEFAULT SDL_Renderer *plat_soft_begin(void) { return NULL; }
 PLAT_DEFAULT void plat_soft_end(void) { }
 PLAT_DEFAULT SDL_Renderer *plat_first_begin(void) { return NULL; }
