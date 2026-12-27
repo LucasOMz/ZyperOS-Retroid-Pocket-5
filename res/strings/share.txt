@@ -238,11 +238,11 @@ note = The safe answer of share.pick_stop, which B gives: back to picking, the p
 en = Keep Picking
 zh-Hans = 继续选择
 es = Seguir marcando
-pt-BR = Continuar marcando
-fr = Continuer à cocher
+pt-BR = Continuar
+fr = Continuer
 de = Weiter wählen
 ja = 選び続ける
-it = Continua a scegliere
+it = Continua
 vi = Chọn tiếp
 ko = 계속 고르기
 
