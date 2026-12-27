@@ -111,7 +111,7 @@ NAMES = {
     r"\bl->tv\[[^\]]+\]\.model\b": "tvfind.c",
     # an address of this handheld's: the cable's is no secret, the Wi-Fi's is
     r"\bplat_cable_addr\(": None,
-    r"\bdev_ssh_cable_ip\(": "devmode_screen.c",
+    r"\bdev_ssh_cable_host\(": "devmode_screen.c",
     r"\bsshlink_if_addr\(": "sshlink.c",
 }
 # What is typed: each keyboard, and what becomes of its words

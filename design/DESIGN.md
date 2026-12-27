@@ -4518,7 +4518,7 @@ Developer Mode on a release image asks it too, at each plug of a computer
 plug), its link and SSH kept beside it whatever the answer: Charge Only and
 B keep them. While its SSH runs on the cable, a line in **meta**
 **text-soft** under the tiles says what to type, "SSH on: ssh
-root@10.42.77.229" (the tiles' panel's line under them, 11.36), and Flash
+root@zyperos.local" (the tiles' panel's line under them, 11.36), and Flash
 Drive, which takes the card and SSH with it until the computer ejects it,
 asks first (11.3's two answers): **Turn SSH Off**, "Flash Drive gives the
 card to the computer, so SSH stops until you eject it.", **Cancel** (the
@@ -4712,9 +4712,10 @@ turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
 keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
 this page with the cursor on SSH over USB, and B comes back to the row, which
 is Wi-Fi's own again once an adapter is up, or gone with none in the port; a rule; then up to three
-full-width **text-dim** lines, left-aligned: what to type (`ssh root@<address>`,
-the address first as Wi-Fi File Transfer has it, then over Wi-Fi
-`ssh root@zyperos.local`, or on the cable "Password: x7k4mq2d"), the keys
+full-width **text-dim** lines, left-aligned: what to type (over Wi-Fi
+`ssh root@<address>`, then `ssh root@zyperos.local`, as Wi-Fi File Transfer
+orders them; on the cable `ssh root@zyperos.local`, then "Password:
+x7k4mq2d"), the keys
 SSH takes, the Developer folder's and ssh-copy-id's alike ("1 key on the
 card"; with none, where one goes: "No key in the Developer folder"), and,
 only while nothing listens, why ("SSH not with Wi-Fi", "SSH needs a key",
@@ -6830,26 +6831,29 @@ Cover's page over the shot card's own screenshots, and `--info-cover` its row.
 ### 11.35 File Transfer's heading and steps
 The transfer panel (11.3) of USB and Wi-Fi File Transfer, 2026-11-10. Its
 heading, in **label** **text-soft**, has the handheld's name on the network
-beside its address and the PIN. The address comes first, over the cable as
-over Wi-Fi, and the name beside the PIN: "192.168.1.42" over "PIN 4071 ·
-zyperos.local", or on the cable "10.42.99.45" over "PIN 4071 ·
-pixel2-4f2a.local". Over Wi-Fi anyone on the network could
-answer for a name, and what a person types should come from the handheld's
-own screen. Over the cable the name came first until 2026-11-23, but
-Windows does not resolve it there (Discord: Edge, Chrome and Firefox could
-not open http://zyperos.local over the cable, and the address could), and
-the address works on every computer (`make check-xferway`). With a port
-other than 80 both carry it. Where the PIN and the name do not fit one line
-of the steps' heading (Chinese, with the cable's own name), the PIN moves up
-beside the address and the name has the line under it, so neither slides,
-as the hotspot's heading does. On the cable the address and the name are
-the handheld's own (2026-12-04, src/cableid.h), made from a SHA-256 of its
+beside its address and the PIN. Over Wi-Fi the address comes first and the
+name is beside the PIN: "192.168.1.42" over "PIN 4071 · zyperos.local".
+Anyone on the network could answer for a name, and what a person types
+should come from the handheld's own screen. Over the cable the name comes
+first, easy to type and the same on every handheld, and the address is
+beside the PIN: "zyperos.local" over "PIN 4071 · 10.42.99.45" (2026-12-27;
+the address first from 2026-11-23 until then). The address is always there,
+because Windows does not always resolve the name over the cable (Discord:
+Edge, Chrome and Firefox could not open http://zyperos.local, and the
+address could) and it works on every computer (`make check-xferway`). With a
+port other than 80 both carry it. Where the PIN and what is beside it do not fit one
+line of the steps' heading, the PIN moves up and the other has the line
+under it, so neither slides,
+as the hotspot's heading does. On the cable the address, and a name beside
+zyperos.local, are the handheld's own (2026-12-04, src/cableid.h), made from a SHA-256 of its
 chip's serial, so the serial cannot be read back from them: a /30 in
 10.42.2.0 to 10.42.255.255, the handheld first and the computer second, and
 the device's id with four hex digits of the hash ("pixel2-4f2a.local"). Two
 handhelds on one computer have two addresses and two names. Every handheld
-answers zyperos.local on the cable too, but with two on one computer that
-name reaches only one of them, so the screen shows the handheld's own. The
+answers zyperos.local on the cable, but with two on one computer that
+name reaches only one of them. Neither can know: the two cables are two
+links, and a computer passes no multicast DNS from one to the other. The
+screen's address reaches each of two, so the own name is not on it. The
 own name is the cable's alone: on Wi-Fi a name that is the same on every
 network would let others on a shared one follow the handheld, so there the
 name is zyperos.local, probed for and given up after three taken, as
@@ -6869,11 +6873,10 @@ that, never cut; the other way to reach it under it in **menu**
 **text-soft**; "PIN" in **meta** **text-dim**; and the PIN as one key a
 digit, 80 by 96, a **raised** fill in an **edge** frame (DS_FRAME) with
 DS_RADIUS_KEY, the digit in **title** **text**, as the page's four boxes
-take it. The order is the heading's: the address first and the name under
-it, over the cable as over Wi-Fi; over the cable the name is written with
-http://, "http://pixel2-4f2a.local", so a browser opens it rather than
-searching for it (the heading writes it bare: with http:// it did not fit
-beside the PIN). With no name the address is alone. Under the header one live row
+take it. The order is the heading's: over Wi-Fi the address first and the
+name under it, over the cable the name first and the address under it. There
+the name is written with http://, "http://zyperos.local", so a browser opens
+it rather than searching for it (the heading writes it bare). With no name the address is alone. Under the header one live row
 says where the link is (**Cable** "unplugged" or "waiting", **Wi-Fi** "not
 connected", **Address** "waiting", **Browser** "waiting", or **PIN**
 "waiting" once a browser has the page), then the rule and the key legend

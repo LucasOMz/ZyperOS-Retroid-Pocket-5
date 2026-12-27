@@ -145,7 +145,7 @@ static bool ssh_may_end(app *a, const menu_style *over)
 {
 	char q[512];
 
-	if (!dev_ssh_cable_ip()) return true;
+	if (!dev_ssh_cable_host()) return true;
 	cq_text(CQ_DRIVE_SSH, q, sizeof q);
 	return over ? confirm_ask_over(a, CQ_DRIVE_SSH, q, over, NULL) : confirm_ask(a, CQ_DRIVE_SSH, q);
 }
@@ -216,7 +216,7 @@ bool usb_cable_ask(app *a, const menu_style *over)
 			draw_shelf(a);
 			ui_scrim_k(a->r, 0, k);
 		}
-		usb_cable_draw(a, &f, dev_ssh_cable_ip(), sel);
+		usb_cable_draw(a, &f, dev_ssh_cable_host(), sel);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

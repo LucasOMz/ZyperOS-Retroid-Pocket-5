@@ -720,10 +720,10 @@ static void ulog_note(const char *what);
  * line under them with what to type (DESIGN.md 11.18; my pick in the USB SSH
  * lab, 2026-12-19): the tiles, no line under the rule, that line, the
  * legend. How many rows there are. */
-int usb_ask_rows(menu_row rows[7], int n, const char *ssh_ip, char *line, size_t ln)
+int usb_ask_rows(menu_row rows[7], int n, const char *ssh_host, char *line, size_t ln)
 {
-	if (!ssh_ip || !ssh_ip[0]) return n;
-	snprintf(line, ln, T(S_XFER_SSH_ON), ssh_ip);
+	if (!ssh_host || !ssh_host[0]) return n;
+	snprintf(line, ln, T(S_XFER_SSH_ON), ssh_host);
 	rows[n] = MENU_NOTE(NULL);
 	rows[n + 1] = MENU_NOTE(line);
 	rows[n + 2] = MENU_NOTE(tiles_hints(T(S_KEYHINT_CHARGE_ONLY)));
@@ -776,7 +776,7 @@ void usb_ask(app *a)
 			choice = sel;
 			/* Flash Drive takes the card, and SSH with it: asked first,
 			 * the cursor on Cancel, which comes back here */
-			if (what[sel] == UA_DRIVE && dev_ssh_cable_ip()) {
+			if (what[sel] == UA_DRIVE && dev_ssh_cable_host()) {
 				char q[512];
 
 				cq_text(CQ_DRIVE_SSH, q, sizeof q);
@@ -795,7 +795,7 @@ void usb_ask(app *a)
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
 		tiles_show(a, PANEL_TILES_GRID, T(S_XFER_COMPUTER_CONNECTED), tiles,
-		           usb_ask_rows(tiles, n, dev_ssh_cable_ip(), line, sizeof line), marks, n, sel);
+		           usb_ask_rows(tiles, n, dev_ssh_cable_host(), line, sizeof line), marks, n, sel);
 #ifdef ZYPEROS_DESK
 		/* For a check's walk: the question up and taking buttons (its hints
 		 * shown, ask_settle), the tile under the cursor */

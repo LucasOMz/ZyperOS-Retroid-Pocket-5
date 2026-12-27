@@ -2832,7 +2832,7 @@ static void shot_compose_once(app *a)
 		char line[128];
 		int what[4], marks[4];
 		int nt = usb_ask_tiles(tiles, what, marks, shot_usb_dev);
-		int nr = usb_ask_rows(tiles, nt, shot_usb_ssh ? plat_cable_addr() : NULL, line, sizeof line);
+		int nr = usb_ask_rows(tiles, nt, shot_usb_ssh ? "zyperos.local" : NULL, line, sizeof line);
 
 		ui_scrim(a->r, 0);
 		tiles_panel(a, PANEL_TILES_GRID, T(S_XFER_COMPUTER_CONNECTED), tiles, marks, nr, shot_usb % nt,
@@ -2883,7 +2883,7 @@ static void shot_compose_once(app *a)
 		                           .xfer_cable = shot_usb_portal, .dev_image = shot_usb_cable_dev };
 
 		ui_scrim(a->r, 0);
-		usb_cable_draw(a, &f, shot_usb_ssh ? plat_cable_addr() : NULL, shot_usb_cable);
+		usb_cable_draw(a, &f, shot_usb_ssh ? "zyperos.local" : NULL, shot_usb_cable);
 	}
 	if (shot_usb_mode >= 0) {
 		ui_scrim(a->r, 0);
@@ -2947,8 +2947,7 @@ static void shot_compose_once(app *a)
 	if (shot_dev >= 0) {
 		/* Developer Mode's page, as dev_screen builds it, the message the
 		 * unlock leaves and SSH over Wi-Fi's, in the language that is on.
-		 * The cursor rests on SSH over Wi-Fi, as the page opens. The cable's
-		 * address is this unit's (desk mode's test serial) */
+		 * The cursor rests on SSH over Wi-Fi, as the page opens. */
 		char lines[DEV_LINES][DEV_LINE], said[32];
 		menu_row rows[DEV_ROWS];
 		int n;
@@ -2959,7 +2958,7 @@ static void shot_compose_once(app *a)
 		ui_scrim(a->r, 0);
 		snprintf(said, sizeof said, TN(S_SSH_SIGNED_IN, 1), 1);
 		if (shot_dev < 3) {
-			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), NULL, pose_name("x7k4mq2d"),
+			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), "zyperos.local", pose_name("x7k4mq2d"),
 			             shot_dev == 0 ? 1 : shot_dev == 1 ? 12 : 0, T(S_SSH_WAITING));
 			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
 			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI);
@@ -2986,13 +2985,13 @@ static void shot_compose_once(app *a)
 			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_WIFI);
 		} else if (shot_dev == 8) {
 			/* the cursor on Developer Mode */
-			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), NULL, pose_name("x7k4mq2d"), 1,
+			n = dev_rows(rows, lines, false, shot_dev_usb, false, true, plat_cable_addr(), "zyperos.local", pose_name("x7k4mq2d"), 1,
 			             T(S_SSH_WAITING));
 			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
 			                 T(S_XFER_DEV_HEADING), rows, n, shot_dev_usb >= 0 ? DEV_ROW_USB : DEV_ROW_WIFI);
 		} else if (shot_dev == 9) {
 			/* SSH over USB on, the computer's SSH up on the cable */
-			n = dev_rows(rows, lines, false, 1, false, true, plat_cable_addr(), NULL, pose_name("x7k4mq2d"), 1,
+			n = dev_rows(rows, lines, false, 1, false, true, plat_cable_addr(), "zyperos.local", pose_name("x7k4mq2d"), 1,
 			             T(S_SSH_WAITING));
 			menu_draw_styled(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .secret = true },
 			                 T(S_XFER_DEV_HEADING), rows, n, DEV_ROW_USB);
@@ -3054,7 +3053,7 @@ static void shot_compose_once(app *a)
 		const char *addr = cable ? plat_cable_addr() : pose_name(phone ? "192.168.42.37" : "192.168.1.42");
 		link_steps st = { 0 };
 		menu_row rows[STEP_ROWS];
-		char head[192], hint[320], lines[3][LB_LINE], own[48];
+		char head[192], hint[320], lines[3][LB_LINE];
 		int k, n, h = LH_NONE;
 
 		st.started = true;
@@ -3065,13 +3064,12 @@ static void shot_compose_once(app *a)
 				h = ST[k].hint;
 			}
 		/* Off Wi-Fi the heading says so, with no name, as the screen does;
-		 * on the cable the name is the unit's own (mdns_name) */
-		snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
-		const char *name = shot_steps_noname || phone ? "" : cable ? own : "zyperos.local";
+		 * the name is one on the cable and on Wi-Fi (mdns_name) */
+		const char *name = shot_steps_noname || phone ? "" : "zyperos.local";
 
 		/* the steps' heading, in a menu's panel */
-		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, NULL, T(S_XFER_WIFI_GONE), pose_code("4071"));
-		else hare_head(head, sizeof head, menu_std_width(a), name, addr, pose_code("4071"));
+		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, false, NULL, T(S_XFER_WIFI_GONE), pose_code("4071"));
+		else hare_head(head, sizeof head, menu_std_width(a), cable, name, addr, pose_code("4071"));
 		draw_shelf(a);
 		ui_scrim(a->r, 0);
 		/* As the screen chooses (xfer_screen_way): the way in, or the steps
@@ -3151,13 +3149,11 @@ static void shot_compose_once(app *a)
 			xs_page_show(a, XFER_NAME_WIFI, rows, xs_finish_rows(rows, now, sizeof now, shot_hare_head));
 		} else {
 			const bool gone = m == 6 || m == 7;
-			/* "cable": the unit's own cable address and name, USB File
+			/* "cable": the unit's own cable address, USB File
 			 * Transfer's, with SSH beside the browsers */
 			const bool cable = shot_hare_addr && !strcmp(shot_hare_addr, "cable");
-			char own[48];
 
-			snprintf(own, sizeof own, "%s.local", plat_cable_id()->name);
-			hare_preview(a, gone ? "" : cable ? own : "zyperos.local",
+			hare_preview(a, cable, gone ? "" : "zyperos.local",
 			             gone ? T(S_XFER_WIFI_GONE) : cable ? plat_cable_addr() : pose_name(shot_hare_addr ? shot_hare_addr : "192.168.1.42"),
 			             pose_code("4071"), shot_hare_who, cable ? "1 signed in" : NULL, now,
 			             m == 4 ? S_KEYHINT_HIDE

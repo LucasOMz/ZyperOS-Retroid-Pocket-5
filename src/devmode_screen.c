@@ -118,9 +118,10 @@ static void dev_ssh_poll(unsigned now)
 		task_note(TASK_SSH, now);
 }
 
-const char *dev_ssh_cable_ip(void)
+const char *dev_ssh_cable_host(void)
 {
-	return g_dv.run && g_dv.up && g_dv.mode == SSHLINK_CABLE && g_dv.ip[0] ? g_dv.ip : NULL;
+	if (!g_dv.run || !g_dv.up || g_dv.mode != SSHLINK_CABLE || !g_dv.ip[0]) return NULL;
+	return mdns_ready() && mdns_name() ? mdns_name() : g_dv.ip;
 }
 
 /* A development image's name over Wi-Fi (sshlink_dev_image_name): its own
@@ -338,11 +339,12 @@ int dev_rows(menu_row rows[DEV_ROWS], char lines[DEV_LINES][DEV_LINE], bool over
 	if (usb >= 0)
 		rows[n++] = (menu_row){ T(S_DEVMODE_USB), usb ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	rows[n++] = MENU_RULE;
-	/* What to type: the address first and, over Wi-Fi, the name under it,
-	 * as Wi-Fi File Transfer puts the address first (mdns.h); on the cable
-	 * the password made for this plug, which Wi-Fi never takes */
+	/* What to type, as File Transfer orders it (hare_head): over Wi-Fi the
+	 * address and the name under it; on the cable the name (the address while
+	 * there is none) and the password made for this plug, which Wi-Fi never
+	 * takes */
 	if (up && ip && ip[0]) {
-		snprintf(lines[k], DEV_LINE, "ssh root@%s", ip);
+		snprintf(lines[k], DEV_LINE, "ssh root@%s", !wifi && name && name[0] ? name : ip);
 		rows[n++] = MENU_BODY(lines[k++]);
 		if (wifi && name && name[0]) snprintf(lines[k], DEV_LINE, "ssh root@%s", name);
 		else if (wifi) lines[k][0] = '\0';

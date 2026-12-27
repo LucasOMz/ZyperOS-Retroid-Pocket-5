@@ -2068,19 +2068,16 @@ row while a computer is on the USB cable) put the card's folders in a web
 browser: ROMs, Music, Audiobooks, Videos, Menu Music, BIOS, Saves and Save
 States, the folder of an [app](#apps) that has one, such as `Books`, and on a
 handheld with a second card in, the **Second Card** too. The screen
-shows the handheld's address, its name and a four-digit PIN, new each time
-it opens. The page is at `zyperos.local`, or the address on the File
-Transfer page. Over the USB cable the name shown is the handheld's own
-(`pixel2-4f2a.local`: the model and four characters that stay the same on
-that handheld), and every handheld answers to `zyperos.local` there too;
-with two handhelds on one computer, `zyperos.local` reaches only one of
-them, and the own name and the address reach each one. Over Wi-Fi the name
-is `zyperos.local`. The name is the easier one to type, and the address
-works where the name does not. The address comes first, over the USB cable
-as over Wi-Fi, and the name under it (`http://pixel2-4f2a.local` over the
-cable): Windows does not always find the name over the cable, and the
-address works on every computer. Over Wi-Fi
-anyone on the network could answer for a name, so the address on the
+shows the handheld's name, its address (a number like `10.42.99.45`) and a
+four-digit PIN, new each time it opens. The page is at `zyperos.local`, or
+at the number. With two handhelds on one computer's USB, `zyperos.local`
+reaches only one of them: type the number each one shows. (Over the cable
+each also answers to a name of its own, like `pixel2-4f2a.local`: the model
+and four characters that stay the same on that handheld.) The name is the
+easier one to type, and the number always works. Over the USB cable the name comes first (`http://zyperos.local`)
+and the number under it: if `zyperos.local` does not open, as on some Windows
+computers, type the number. Over Wi-Fi the number comes first, because
+anyone on the network could answer for a name, so the number on the
 handheld's own screen is the one to trust.
 The page asks for the PIN and opens as the fourth digit goes in. Five wrong
 PINs and the page waits 30 seconds.
@@ -2181,8 +2178,8 @@ On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists
 
 The same thing over a cable, with no Wi-Fi, called USB File Transfer. It works with a Mac, Linux, or Windows 11; Windows 10 has no driver for this kind of connection.
 
-1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then the handheld's own address in large type (each handheld has its own, such as `10.42.99.45`), its own name (`http://pixel2-4f2a.local`) under it, and a PIN.
-2. Open `http://zyperos.local`, or the address on the File Transfer page, in a browser on that computer, and type the PIN. On Windows, use the address if the name does not open. With two handhelds on the computer, use each one's address or own name.
+1. Plug the device into the computer with a USB cable, and choose **File Transfer**. Or open **MENU > Connections > USB File Transfer**, which takes Wi-Fi File Transfer's place while a computer is on the cable, and choose **Web Portal** if it asks ([why](#plugging-into-a-computer)). While the computer connects, it shows a bar; then `http://zyperos.local` in large type, the handheld's own address under it (each handheld has its own, such as `10.42.99.45`), and a PIN.
+2. Open `http://zyperos.local` in a browser on that computer, and type the PIN. If it does not open, as on some Windows computers, type the number under it: it always works. With two handhelds on the computer, use the number each one shows.
 3. Drag games into their console's folder, albums into `Music`, books into `Audiobooks` or films into `Videos`. They're on the shelf when you leave the screen, or, with the transfer behind the shelf, a moment after they arrive.
 
 ### Leaving the transfer screen
@@ -2271,8 +2268,8 @@ computer on the cable can also open a shell on the handheld:
 ssh root@zyperos.local
 ```
 
-or `ssh root@` and the address on the File Transfer page (or its own name,
-with two handhelds on the computer). The password is the PIN on the screen. To skip it next time, give the
+or `ssh root@` and the number on the File Transfer page, if the name does
+not work or two handhelds are on the computer. The password is the PIN on the screen. To skip it next time, give the
 handheld your key once, with the PIN:
 
 ```
@@ -2322,7 +2319,7 @@ Only):
 A wall charger is never asked about, and unplugging always goes back to
 charging only. With Developer Mode on, the question still comes at each
 plug, and SSH stays on whatever you choose: a line under the tiles shows
-what to type (`ssh root@` and the handheld's address). **Flash Drive** asks
+what to type (`ssh root@zyperos.local`). **Flash Drive** asks
 first then, since SSH stops while the computer has the card and comes back
 when you eject it.
 

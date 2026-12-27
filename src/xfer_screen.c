@@ -105,39 +105,40 @@
  * it contains a newline, which is exactly two things worth copying.
  *
  * Everything else is status and belongs below the rule. */
-/* With the handheld's name (mdns.h: over the cable its own,
- * pixel2-4f2a.local, which zyperos.local reaches too but only for one of
- * two handhelds on one computer; over Wi-Fi zyperos.local): the address
- * first, over the cable as over Wi-Fi, and the name beside the PIN. Over
- * the cable the name went first until 2026-11-23, but Windows does not resolve it there
- * (Discord: Edge, Chrome and Firefox could not open http://zyperos.local
- * over the cable, the address could), and the address works on every
- * computer. The name is written bare here, as Wi-Fi's is: with http:// it
- * no longer fit beside the PIN in a heading's line, and slid; the way in,
- * which has the room, writes it with http:// over the cable (xs_way_set).
- * With no name (mDNS could not start, gave the name up, or the link is down
- * and `addr` says so), the address over the PIN. Where the PIN and the name
- * do not fit one line of a heading `room` wide (**label**; the steps' panel
- * in Chinese, with the cable's own name), the PIN moves up beside the
- * address and the name has the second line, so neither slides, as
- * hot_head does; `room` 0 for a heading that has the room. The page's
- * heading beside Zyper (xs_page_head_room) is such a line too: a 1024-unit
- * canvas with the R36S Plus's longer name ("r36splus-4f2a.local") slid
- * there in Chinese, whose dot and spaces set wider. */
-void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
+/* The address and the handheld's name (mdns.h), one large and one beside the
+ * PIN. Over the cable zyperos.local is the large one, easy to type
+ * (2026-12-27), and the address is always there too: Windows does not
+ * always resolve the name over the cable (Discord, 2026-11-23: Edge, Chrome
+ * and Firefox could not open http://zyperos.local, the address could), and
+ * with two handhelds on one computer the address is each one's own. Over
+ * Wi-Fi the address is, since anyone there could answer for a name. The name
+ * is written bare here: with http:// it did not fit beside the PIN in a
+ * heading's line, and slid; the way in, which has the room, writes it with
+ * http:// over the cable (xs_way_set). With no name (mDNS could not start,
+ * gave the name up, or the link is down and `addr` says so), the address over
+ * the PIN. Where the PIN and what is beside it do not fit one line of a
+ * heading `room` wide (**label**), the PIN moves up and the other has the
+ * second line, so neither slides, as hot_head does; `room` 0 for a heading
+ * that has the room. The page's heading beside Zyper (xs_page_head_room) is
+ * such a line too. */
+void hare_head(char *out, size_t n, int room, bool cable, const char *name, const char *addr,
                const char *pin)
 {
+	const char *big, *small;
+
 	/* A fixture's "http://192.168.1.42" is the address the screen shows */
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	if (!name || !name[0]) {
 		snprintf(out, n, "%s\nPIN %s", addr, pin);
 		return;
 	}
-	snprintf(out, n, "PIN %s · %s", pin, name);
+	big = cable ? name : addr;
+	small = cable ? addr : name;
+	snprintf(out, n, "PIN %s · %s", pin, small);
 	if (room <= 0 || ui_text_width(ui_font(UI_F_LABEL), out) <= room)
-		snprintf(out, n, "%s\nPIN %s · %s", addr, pin, name);
+		snprintf(out, n, "%s\nPIN %s · %s", big, pin, small);
 	else
-		snprintf(out, n, "%s · PIN %s\n%s", addr, pin, name);
+		snprintf(out, n, "%s · PIN %s\n%s", big, pin, small);
 }
 
 /* The room of the page's heading, ds_page_head's DS_HEAD_TWO line: from
@@ -198,9 +199,9 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 	codepage_pin(a->r, cx - codepage_pin_w(g_way.pin) / 2, y + 228, g_way.pin);
 }
 
-/* What the way in shows: the address first and the name under it, over the
- * cable as over Wi-Fi and a phone's tethering, as the heading orders them
- * (hare_head); over the cable the name with http://. `away`, over Wi-Fi
+/* What the way in shows, in the heading's order (hare_head): over the cable
+ * the name first, with http://, and the address under it; over Wi-Fi and a
+ * phone's tethering the address first. `away`, over Wi-Fi
  * while Private Network is up, is the address the player's own devices reach
  * from any other network: it takes the name's line, which says no more than
  * the address over it. */
@@ -208,11 +209,17 @@ void xs_way_set(bool cable, bool phone, const char *name, const char *addr, cons
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
+	if (cable && name && name[0]) {
+		snprintf(g_way.first, sizeof g_way.first, "http://%s", name);
+		snprintf(g_way.second, sizeof g_way.second, "%s", addr);
+		snprintf(g_way.pin, sizeof g_way.pin, "%s", pin);
+		return;
+	}
 	snprintf(g_way.first, sizeof g_way.first, "%s", addr);
 	/* a phone's: where to type it, as no name is shown there */
 	if (away && away[0]) snprintf(g_way.second, sizeof g_way.second, T(S_XFER_AWAY), away);
 	else if (name && name[0])
-		snprintf(g_way.second, sizeof g_way.second, "%s%s", cable ? "http://" : "", name);
+		snprintf(g_way.second, sizeof g_way.second, "%s", name);
 	else
 		snprintf(g_way.second, sizeof g_way.second, "%s", phone ? T(S_XFER_PHONE_WHERE) : "");
 	snprintf(g_way.pin, sizeof g_way.pin, "%s", pin);
@@ -1199,14 +1206,14 @@ void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int 
 /* One frame of it, for the shot harness, the tiles as the caller set them
  * (g_move). The rows come from the same function the screen uses, so a
  * picture of this cannot quietly stop being a picture of that. */
-void hare_preview(app *a, const char *name, const char *addr, const char *pin,
+void hare_preview(app *a, bool cable, const char *name, const char *addr, const char *pin,
                   const char *who, const char *ssh, const char *now, str_id word)
 {
 	menu_row rows[5];
 	char head[192];
 	int n = xs_page_rows(rows, who, ssh, now, word);
 
-	hare_head(head, sizeof head, xs_page_head_room(), name, addr, pin);
+	hare_head(head, sizeof head, xs_page_head_room(), cable, name, addr, pin);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	xs_page_show(a, head, rows, n);
@@ -2764,7 +2771,7 @@ void xfer_screen_way(app *a, int way)
 			if (hare_port() == 80) snprintf(name, sizeof name, "%s", mdns_name());
 			else snprintf(name, sizeof name, "%s:%d", mdns_name(), hare_port());
 		}
-		hare_head(head, sizeof head, xs_page_head_room(), name, g_xs.addr, g_xs.pin);
+		hare_head(head, sizeof head, xs_page_head_room(), g_xs.cable, name, g_xs.addr, g_xs.pin);
 		/* Until someone comes in, the way in, or the steps while one before
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
 		 * 11.35). The hotspot's way in is its own screen (hot_show). */
@@ -2775,7 +2782,7 @@ void xfer_screen_way(app *a, int way)
 			view = xs_steps_shown() && xs_way_hint(h) ? WAY_STEPS : WAY_IN;
 			if (view == WAY_STEPS) {
 				/* a menu's panel, narrower than the page's */
-				hare_head(head, sizeof head, menu_std_width(a), name, g_xs.addr, g_xs.pin);
+				hare_head(head, sizeof head, menu_std_width(a), g_xs.cable, name, g_xs.addr, g_xs.pin);
 				nrows = xs_step_rows(a, rows, lines, hint, sizeof hint, &g_xs.steps, h,
 				                     g_xs.cable, XS_LEGEND);
 			} else {

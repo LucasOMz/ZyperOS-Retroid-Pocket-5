@@ -54,7 +54,7 @@ xfer_logs_kit *xfer_logs_gather(void);
 const char *xfer_logs_name(const xfer_logs_kit *k);
 bool xfer_logs_build(xfer_logs_kit *k, const char *out);
 void xfer_logs_free(xfer_logs_kit *k);
-void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
+void hare_head(char *out, size_t n, int room, bool cable, const char *name, const char *addr,
                const char *pin);
 void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *away, const char *pin);
 /* The way in's rows; `cable_note`, a line under the Cable row while it
@@ -91,7 +91,7 @@ enum { XS_VIEW_IN, XS_VIEW_LOAD, XS_VIEW_STEPS, XS_VIEW_NEWS, XS_VIEW_HOT, XS_VI
  * xs_step_rows, xs_page_rows), `head` the heading, `load_k` the bar's fill */
 void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int n,
                   float load_k);
-void hare_preview(app *a, const char *name, const char *addr, const char *pin,
+void hare_preview(app *a, bool cable, const char *name, const char *addr, const char *pin,
                   const char *who, const char *ssh, const char *now, str_id word);
 void up_cable_tidy(void);
 /* System Update's own rule: this image takes updates (the program, the
