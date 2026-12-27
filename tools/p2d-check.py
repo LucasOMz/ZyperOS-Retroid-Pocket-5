@@ -34,6 +34,10 @@ test starts its own feed and p2d and kills them when it ends. What it holds:
     the lowest free one the next newcomer's
   - a guest that says nothing for 5 s with a frame unacked is gone (a phone
     out of range sends no FIN), and one that acks every frame stays
+  - one quiet for a second gives its place to a newcomer from its own
+    address at once (a phone that opened the page twice: the camera's own
+    browser, then Safari), behind the PIN too; before that second, and one
+    that acks, it plays on and the newcomer is told the game is full
   - a ping is answered, and a message the page never sends closes the guest
   - 'K', one byte: the next frame is a KEY with its palette, at once and
     even while the game's frames stand still (the handheld paused)
@@ -488,6 +492,30 @@ def play(ws, picture, frames):
         ws.ack(f[3])
 
 
+@contextlib.contextmanager
+def awake(*guests):
+    """each guest acks its frames meanwhile, as a page on a screen does: one
+    quiet for a second is asleep, and gives its place to the next from here.
+    A guest with its Picture, (ws, picture), unpacks them into it too, for a
+    test that goes on with the frames after them"""
+    stop = threading.Event()
+
+    def page(ws, picture=None):
+        while not stop.is_set():
+            f = ws.frame(0.1, picture)
+            if f is not None:
+                ws.ack(f[3])
+    threads = [threading.Thread(target=page, args=g if isinstance(g, tuple) else (g,)) for g in guests]
+    for t in threads:
+        t.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        for t in threads:
+            t.join()
+
+
 # ---- the tests -----------------------------------------------------------
 
 TESTS = []
@@ -832,10 +860,11 @@ def second_guest_is_taken(tmp):
         sh = r.mapped()
         a = WS(r.port)
         check(a.status() == PLAYER2, 'the first guest was not player 2')
-        b = WS(r.port)
-        st = b.status()
-        check(st == TAKEN, f'the second guest was told {st!r}')
-        check(b.closed_by_server(), 'the second guest was not closed')
+        with awake(a):
+            b = WS(r.port)
+            st = b.status()
+            check(st == TAKEN, f'the second guest was told {st!r}')
+            check(b.closed_by_server(), 'the second guest was not closed')
         # Ten frames: the first plays on, waited for however busy the machine
         got, end = 0, time.monotonic() + WAIT
         while got < 10 and time.monotonic() < end:
@@ -857,13 +886,14 @@ def every_newcomer_is_told(tmp):
     with Rig(tmp) as r:
         a = WS(r.port)
         check(a.status() == PLAYER2, 'the first guest was not player 2')
-        many = [WS(r.port, answer=False) for _ in range(8)]
-        for ws in many:
-            ws.answered()
-        for i, ws in enumerate(many):
-            st = ws.status()
-            check(st == TAKEN, f'newcomer {i + 1} of {len(many)} was told {st!r}')
-            check(ws.hung_up(), f'newcomer {i + 1} was not closed')
+        with awake(a):
+            many = [WS(r.port, answer=False) for _ in range(8)]
+            for ws in many:
+                ws.answered()
+            for i, ws in enumerate(many):
+                st = ws.status()
+                check(st == TAKEN, f'newcomer {i + 1} of {len(many)} was told {st!r}')
+                check(ws.hung_up(), f'newcomer {i + 1} was not closed')
         check('no room' in r.log.read_text(errors='replace'),
               f'p2d never ran out of room to turn one away: {r.log.read_text(errors="replace")!r}')
         a.close()
@@ -907,10 +937,11 @@ def more_players(tmp):
         check(pa.is_the_feeds(), f'player 2\'s frame {pa.n} unpacks to what the feed drew')
         check(pb.is_the_feeds(), f'player 3\'s frame {pb.n} unpacks to what the feed drew')
 
-        c = WS(r.port)
-        st = c.status()
-        check(st == TAKEN, f'a third guest was told {st!r}')
-        check(c.closed_by_server(), 'the third guest was not closed')
+        with awake((a, pa), (b, pb)):
+            c = WS(r.port)
+            st = c.status()
+            check(st == TAKEN, f'a third guest was told {st!r}')
+            check(c.closed_by_server(), 'the third guest was not closed')
         check(sh.guests == 0b11, f'guests is {sh.guests:#b} after the third, wanted 0b11')
 
         a.pad(0x0101)
@@ -1187,7 +1218,8 @@ def pin_first(tmp):
         ws.pad(0x0100)
         check(wait_for(lambda: sh.pad == 0x0100, WAIT), f'the pad is {sh.pad:#06x}, wanted 0x0100')
         # A second browser with the right PIN: the place is taken
-        turned_away(r, '73519486', TAKEN, 'a second browser with the right PIN')
+        with awake(ws):
+            turned_away(r, '73519486', TAKEN, 'a second browser with the right PIN')
         ws.close()
         check(wait_for(lambda: sh.guests == 0, WAIT), 'the first left, and is still in guests')
         log = r.log.read_text(errors='replace')
@@ -1328,6 +1360,58 @@ def quiet_guest_is_dropped(tmp):
         check(b.status() == PLAYER2, 'the next guest was not player 2')
         b.close()
         sh.close()
+
+
+def asleep_gives_its_place(tmp, args, come):
+    with Rig(tmp, args) as r:
+        sh = r.mapped()
+        old = come(r)
+        check(old.status() == PLAYER2, 'the first page was not player 2')
+        f = old.frame()
+        check(f is not None, 'no frame came to the first page')
+        old.ack(f[3])
+        old.pad(0x0100)
+        # Asleep: more than a second with nothing said, less than the 5 s it
+        # would go by itself (the log's line says which of the two it was)
+        time.sleep(1.5)
+        new, pic = come(r), Picture()
+        st = new.status()
+        log = r.log.read_text(errors='replace')
+        check(st == PLAYER2, f'the page opened again was told {st!r}: {log!r}')
+        check('asleep, and its phone opened the page again' in log,
+              f'the first page did not go for being asleep: {log!r}')
+        check(old.hung_up(), 'the page asleep kept its socket')
+        check(sh.guests == 1 and sh.pad == 0, f'guests {sh.guests}, pad {sh.pad:#06x}: wanted 1 and nothing held')
+        f = new.frame(picture=pic)
+        check(f is not None and f[0] & 3 == 3, 'its first frame was not KEY and PAL')
+        new.ack(f[3])
+        play(new, pic, 10)
+        # The first page awake again asks for a place: the new one plays on
+        with awake((new, pic)):
+            back = come(r)
+            st = back.status()
+            check(st == TAKEN, f'the first page, awake again, was told {st!r}')
+            check(back.closed_by_server(), 'it was not closed')
+        check('told it is taken' in r.log.read_text(errors='replace'), 'the log does not say that one was turned away')
+        check(sh.guests == 1, f'guests is {sh.guests}')
+        new.close()
+        sh.close()
+
+
+@slow
+def page_opened_twice(tmp):
+    """the camera's browser joined and sleeps, then Safari opens the page"""
+    asleep_gives_its_place(tmp, [], lambda r: WS(r.port))
+
+
+@slow
+def page_opened_twice_with_the_pin(tmp):
+    def come(r):
+        ws = WS(r.port)
+        check(ws.status() == PIN_ASK, 'the PIN was not asked for')
+        ws.pin('73519486')
+        return ws
+    asleep_gives_its_place(tmp, ['--pin', '73519486'], come)
 
 
 @slow

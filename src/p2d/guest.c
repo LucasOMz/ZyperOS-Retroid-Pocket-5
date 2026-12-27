@@ -306,6 +306,14 @@ static bool take(guest *g, long now_ms, guest_news *news)
 	return true;
 }
 
+bool guest_asleep(const guest *g, long now_ms)
+{
+	char b;
+
+	if (g->fd < 0 || g->dead || g->nflight == 0 || now_ms - g->in_ms < GUEST_NAP_MS) return false;
+	return recv(g->fd, &b, 1, MSG_PEEK | MSG_DONTWAIT) < 0 && (errno == EAGAIN || errno == EWOULDBLOCK);
+}
+
 bool guest_poll(guest *g, long now_ms, guest_news *news)
 {
 	news->pad = -1;

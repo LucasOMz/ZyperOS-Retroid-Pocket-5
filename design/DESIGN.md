@@ -7527,7 +7527,10 @@ stopping Player 2 while the game goes on: the page stays on it
 and keeps trying every 2 seconds, so on the cable and on the network it
 plays again by itself when Player 2 is turned on again (on the network with
 the PIN the tab kept; on the hotspot, once the phone is on the new network:
-its password is new each time). "The game ended" is final.
+its password is new each time). "The game ended" is final. A phone
+that has the page open twice (the camera's own browser, then Safari) plays
+on the one it shows: the one it put to sleep gives up its place after a
+second.
 
 **Picture off** moves nothing: the picture's ink frame stays where it is,
 and Zyper falls asleep in it, as in Try It and on the clock: he lies down

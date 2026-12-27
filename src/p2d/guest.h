@@ -32,6 +32,10 @@
  * all of them with player 2 held and the same friend's reload told it is
  * taken. A page that is there acks every frame it is sent.
  *
+ * One quiet for GUEST_NAP_MS is asleep (guest_asleep): a phone stops the page
+ * it no longer shows, and says nothing. It keeps its place for the time above,
+ * unless the same phone opens the page again (main.c's seat).
+ *
  * The socket is non-blocking and every call does a bounded amount, as in
  * src/httpd.h: p2d's loop is one thread. */
 #ifndef P2D_GUEST_H
@@ -44,6 +48,7 @@
 #define GUEST_HEAD     10    /* the longest frame head, ws_frame_head's */
 #define GUEST_FLIGHT   2     /* frames sent and not acked, at most */
 #define GUEST_QUIET_MS 5000  /* a frame unacked and not a byte from it */
+#define GUEST_NAP_MS   1000  /* the same, for so long: its page is asleep */
 #define GUEST_PIN_MAX  8     /* an 'N' message's digits, at most */
 
 typedef struct {
@@ -85,6 +90,10 @@ void guest_open(guest *g, int fd, long now_ms);
 
 /* The socket closed, the slot free */
 void guest_drop(guest *g);
+
+/* A frame unacked for GUEST_NAP_MS and not a byte from it since, read or
+ * still in its socket (a p2d that ran late has not read it yet) */
+bool guest_asleep(const guest *g, long now_ms);
 
 /* A text message, queued; false when there is no room or it is closing */
 bool guest_text(guest *g, const char *s);

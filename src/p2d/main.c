@@ -132,7 +132,7 @@ static char g_pin[PIN_MAX + 1];    /* "" for no door */
 static const char *g_wrong_path;   /* --wrong: the count for the PIN, kept */
 static bool g_door[GUESTS];        /* the slot's socket is at the door */
 static long g_door_ms[GUESTS];     /* since when */
-static door_peer g_door_peer[GUESTS];  /* from which address */
+static door_peer g_peer[GUESTS];   /* from which address, at the door or in */
 
 /* A guest's place in the game: port k+1, pad[k] in the share, player k+2 to
  * the page. Each its own encoder, so its chain of deltas is the frames it
@@ -265,13 +265,39 @@ static void leave(int k)
 	        g_guest[i].why ? g_guest[i].why : "p2d is going");
 }
 
-/* A guest in: the lowest free port if there is one, told which player it is
- * and the buttons; else told every port is taken */
+/* The port a page asleep on the newcomer's own phone holds, free now; g_places
+ * for none. A friend who reads the code with the camera and then goes on in
+ * the browser has the page open twice: the first one joined, the phone
+ * stopped it as the second took the screen, and the second would be told the
+ * game is full until the first one's 5 s were over. By the address, so nobody
+ * else's page takes a player's place. The one that wakes tries again by
+ * itself (play.js), so the page on the screen is the one that plays. */
+static int place_asleep(const guest *g)
+{
+	const door_peer *who = &g_peer[g - g_guest];
+
+	for (int k = 0; k < g_places; k++) {
+		int i = g_place[k].guest;
+
+		if (i < 0 || !who->n || memcmp(who, &g_peer[i], sizeof *who) != 0) continue;
+		if (!guest_asleep(&g_guest[i], now_ms())) continue;
+		g_guest[i].why = "asleep, and its phone opened the page again";
+		leave(k);
+		guest_drop(&g_guest[i]);
+		return k;
+	}
+	return g_places;
+}
+
+/* A guest in: the lowest free port if there is one, or the one its own phone
+ * holds asleep, told which player it is and the buttons; else told every port
+ * is taken */
 static void seat(guest *g)
 {
 	int k;
 
 	for (k = 0; k < g_places && g_place[k].guest >= 0; k++) ;
+	if (k == g_places) k = place_asleep(g);
 	if (k < g_places) {
 		char st[80];
 
@@ -291,6 +317,7 @@ static void seat(guest *g)
 	} else {
 		guest_text(g, TAKEN);
 		guest_close(g, 1000);
+		fprintf(stderr, "p2d: full at %ld ms: a newcomer told it is taken\n", now_ms() - g_start_ms);
 	}
 }
 
@@ -312,14 +339,14 @@ static void on_taken(int fd, void *ctx)
 	}
 	guest_open(g, fd, now_ms());
 	i = (int)(g - g_guest);
+	if (!door_peer_of(fd, &g_peer[i]))
+		fprintf(stderr, "p2d: no address for a newcomer: %s\n", strerror(errno));
 	g_door[i] = door_on();
 	if (!g_door[i]) {
 		seat(g);
 		return;
 	}
 	g_door_ms[i] = now_ms();
-	if (!door_peer_of(fd, &g_door_peer[i]))
-		fprintf(stderr, "p2d: no address for a newcomer: %s\n", strerror(errno));
 	guest_text(g, "S{\"state\":\"pin\"}");
 }
 
@@ -328,7 +355,7 @@ static void door(int i, const guest_news *news, long now)
 {
 	guest *g = &g_guest[i];
 	int was = door_wrong(), left;
-	door_says says = door_knock(&g_door_peer[i], news->pin, news->pin_len, now, &left);
+	door_says says = door_knock(&g_peer[i], news->pin, news->pin_len, now, &left);
 	bool counted = door_wrong() != was;
 	char st[48];
 
