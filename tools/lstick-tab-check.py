@@ -29,7 +29,8 @@ with the menu up, its RUN line kept. Then:
   - as the R36S, an N64 game (its games read the stick): no row, and RUN
     says no lstick;
   - as every other handheld (the Pixel 2 and the Brick), which have no left
-    stick: no row, and RUN says no lstick;
+    stick: no row, but RUN says lstick=dpad too, as a USB controller's stick
+    is the d-pad there (src/lstick.h);
   - as the R36S, a card whose handheld turned the old MENU > System row Off
     (lstick.dpad off in the device's database): RUN says no lstick, and
     Right on the row keeps This Game's On (lstick.GB.<file> on), which only
@@ -256,11 +257,8 @@ def game_walk(binary, desk, tmp, base, device):
         check(um is not None and f'panel_h_um={um}' in run,
               f'{name}: RUN says its glass, panel_h_um={um} '
               f'({sorted(k for k in run if k.startswith("panel"))})')
-        if here:
-            check('lstick=dpad' in run, f'{name}: RUN says lstick=dpad, On as it ships ({sorted(run)})')
-        else:
-            check(not any(k.startswith('lstick') for k in run),
-                  f'{name}: no left stick, RUN says no lstick ({sorted(run)})')
+        # With no left stick of its own too: a USB controller's is the d-pad
+        check('lstick=dpad' in run, f'{name}: RUN says lstick=dpad, On as it ships ({sorted(run)})')
         w = s.walk
         rows = controls(w)
         if not here:
