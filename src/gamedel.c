@@ -420,7 +420,7 @@ static bool port_plan(const gd_card *card, const gd_game *g, const gd_other *oth
                       int nothers, gd_plan *p, const char *romdir)
 {
 	static const char *const MEDIA[] = { "png", "mp4", "png.part", "mp4.part", "mp4.snap",
-	                                     "mp4.snap.part", "png.sgdb", "png.tmp", "png.pick",
+	                                     "mp4.snap.part", "png.sgdb", "png.sgdb.part", "png.new", "png.new.part", "png.tmp", "png.pick",
 	                                     "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	pi_port *ports = malloc(PI_MAX * sizeof *ports);
 	char (*mine)[PI_NAME] = malloc(PI_ITEMS * sizeof *mine);
@@ -486,7 +486,7 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	static bool shared[SHEET_NAMES];
 	static const char *const SLOTS[] = { "auto", "1", "2", "3", "4", "5", "6", "undo" };
 	static const char *const MEDIA[] = { "png", "mp4", "png.part", "mp4.part", "mp4.snap",
-	                                     "mp4.snap.part", "png.sgdb", "png.tmp", "png.pick",
+	                                     "mp4.snap.part", "png.sgdb", "png.sgdb.part", "png.new", "png.new.part", "png.tmp", "png.pick",
 	                                     "png.swap", "png.swap2", "png.kept", "png.kept2" };
 	char romdir[GD_PATH], stem[LIB_NAME], sbase[LIB_PATH], ds_image[GD_PATH] = "";
 	const char *slash, *core = g->core ? g->core : "";
@@ -506,6 +506,12 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		return false;
 	}
 	snprintf(romdir, sizeof romdir, "%s/%s", card->roms, g->folder);
+	{
+		const char *slash = strrchr(card->roms, '/');
+
+		snprintf(p->top, sizeof p->top, "%.*s", slash ? (int)(slash - card->roms) : 1,
+		         slash ? card->roms : ".");
+	}
 	/* A port is a script at the top of its shelf (lib_shelf_scripts: a
 	 * port's folder is its data, never a game of its own) */
 	if (!strcmp(core, "port"))
@@ -716,8 +722,8 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 	}
 
 	/* 4. Its cover and video snap, and what a fetch stopped halfway leaves
-	 * (src/net.c's .part, ssrun.c's .snap, sgdbrun.c's .sgdb, artshrink.c's
-	 * .tmp); and 5. its cached achievement set. By the name, which a .cue and
+	 * (src/net.c's .part, ssrun.c's .snap, sgdbrun.c's .sgdb, mediafile.c's
+	 * .new, artshrink.c's .tmp); and 5. its cached achievement set. By the name, which a .cue and
 	 * a .chd of one name share. */
 	if (shares_name(others, nothers, g->folder, g->name)) {
 		p->kept++;
@@ -859,7 +865,7 @@ static int apart(const char *path)
 }
 
 /* One path: GD_WENT, GD_NOT_THERE, or GD_STAYED when it would not go */
-static int run_one(const char *path, gd_kind kind, gd_done *d)
+static int run_one(const char *path, gd_kind kind, const char *top, gd_done *d)
 {
 	struct stat st;
 	int r;
@@ -867,7 +873,9 @@ static int run_one(const char *path, gd_kind kind, gd_done *d)
 	if (card2io_lstat(path, &st) != 0) return errno == ENOENT ? GD_NOT_THERE : GD_STAYED;
 	switch (kind) {
 	case GD_TREE:
-		return S_ISDIR(st.st_mode) && tree_delete(path, 0, d) ? GD_WENT : GD_STAYED;
+		/* Its kept files leave it first (src/leftover.h) */
+		return S_ISDIR(st.st_mode) && !card2io_lift(path, top) && tree_delete(path, 0, d)
+		       ? GD_WENT : GD_STAYED;
 	case GD_EMPTY_DIR:
 		/* One with something left in it stays, as it should */
 		if (S_ISDIR(st.st_mode) && card2io_rmdir(path) == 0) { d->folders++; return GD_WENT; }
@@ -907,12 +915,12 @@ void gd_plan_run(const gd_plan *p, gd_done *out)
 	if (p->why != GD_OK || p->n <= 0) return;
 	/* The game first; its other files from the plan's next entries that are
 	 * still in its console's folder (a sheet's tracks, the set's CHD) */
-	out->went[0] = (unsigned char)run_one(p->path[0], (gd_kind)p->kind[0], out);
+	out->went[0] = (unsigned char)run_one(p->path[0], (gd_kind)p->kind[0], p->top, out);
 	out->game_gone = out->went[0] != GD_STAYED;
 	if (!out->game_gone) { out->failed = 1; return; }
 	for (i = 1; i < p->n; i++) {
 		out->went[i] = beside_stayed(p, out, i) ? GD_STAYED
-		                                        : (unsigned char)run_one(p->path[i], (gd_kind)p->kind[i], out);
+		                                        : (unsigned char)run_one(p->path[i], (gd_kind)p->kind[i], p->top, out);
 		if (out->went[i] == GD_STAYED) out->failed++;
 	}
 }
