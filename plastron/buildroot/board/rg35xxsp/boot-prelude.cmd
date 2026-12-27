@@ -44,9 +44,15 @@ setenv zy_charge 0
 # the unit again, with nothing to rebuild.
 setenv zy_panel_default plus
 # The tester's own settings, KEY=VALUE lines (zy_panel=), read over the ones
-# above. Loaded where the kernel goes next: nothing else is there yet.
+# above. Loaded where the kernel goes next: nothing else is there yet. -r: with the line ends of
+# Windows too, whose mark would else stay at the end of each word; the line's
+# end written behind the file first is for a last line without one
+# (board/r36s/boot-prelude.cmd says why)
 if load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /rg35xxsp-boot.txt; then
-	env import -t ${kernel_addr_r} ${filesize}
+	setexpr zy_end ${kernel_addr_r} + ${filesize}
+	mw.b ${zy_end} 0a
+	setexpr zy_end ${filesize} + 1
+	env import -t -r ${kernel_addr_r} ${zy_end}
 fi
 # An empty line, and a name the card does not know, are the plus panel
 if test -z "${zy_panel}"; then
