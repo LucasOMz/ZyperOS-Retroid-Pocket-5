@@ -103,7 +103,8 @@
  *             computer left it dirty) and mounted.
  *   repair    the person's asked repair (never a start's): unmount it
  *             ("refused repair busy" if a file is open on it), run
- *             fsck.exfat -p, fsck.fat -a or e2fsck -p, then a read-only
+ *             fsck.exfat -p, fsck.fat -a (until it finds nothing more,
+ *             card.h's cs_repair_again) or e2fsck -p, then a read-only
  *             check of what is left, then mount it again: "repairing", then
  *             "mounted" with `repaired` and `left`. Only for a card it has
  *             a filesystem for (mounted, ejected or failed).

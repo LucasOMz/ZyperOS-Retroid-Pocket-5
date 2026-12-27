@@ -262,6 +262,8 @@ static struct {
 	char state[1024];
 	int writes;
 	long now;
+	bool changed;            /* the repair's output says the card was changed */
+	char line[256];          /* the last line for the log */
 } F;
 
 static bool f_find(void *ctx, cs_part *out)
@@ -287,10 +289,11 @@ static int f_mount(void *ctx, const cs_part *p) { (void)ctx; (void)p; F.now += 4
 static int f_umount(void *ctx, bool detach) { (void)ctx; if (detach) { F.detached++; return 0; } if (!F.umount_err) F.umounts++; return F.umount_err; }
 static void f_write(void *ctx, const char *text) { (void)ctx; snprintf(F.state, sizeof F.state, "%s", text); F.writes++; }
 static long f_now(void *ctx) { (void)ctx; return F.now; }
-static void f_log(void *ctx, const char *line) { (void)ctx; if (strstr(line, "the mark stays")) F.stays++; if (strstr(line, "took the mark off")) F.taken++; }
+static bool f_changed(void *ctx) { (void)ctx; return F.changed; }
+static void f_log(void *ctx, const char *line) { (void)ctx; snprintf(F.line, sizeof F.line, "%s", line); if (strstr(line, "the mark stays")) F.stays++; if (strstr(line, "took the mark off")) F.taken++; }
 
 static const cs_ops ops = { .find = f_find, .check_start = f_check_start, .repair_start = f_repair_start,
-	.check_read = f_check_read, .mark_off = f_mark_off,
+	.repair_changed = f_changed, .check_read = f_check_read, .mark_off = f_mark_off,
 	.check_stop = f_check_stop, .mount = f_mount, .umount = f_umount, .write = f_write, .now_ms = f_now, .log = f_log };
 
 static bool has(const char *line) { return strstr(F.state, line) != NULL; }
@@ -589,6 +592,100 @@ static void machine(void)
 	ck(m.state == CS_FAILED && !has("repaired"), "a repair that cannot start: still failed, no repair said");
 	F.rpid = 555;
 	F.mount_err = 0;
+	cs_removed(&m);
+
+	/* A FAT card's repair runs until fsck.fat finds nothing more */
+	ck(cs_repair_changed("a\n*** Filesystem was changed ***\nWriting changes.\n") &&
+	   !cs_repair_changed("Got 0 bytes instead of 512 at 0\n") && !cs_repair_changed("/p/*** Filesystem was changed ***\n"),
+	   "fsck.fat's own line says that it changed the card");
+	F.fs = "vfat";
+	F.changed = true;
+	cs_added(&m);
+	{
+		int rp = F.repairs, ch = F.checks_started, mo = F.mounts, i;
+
+		cs_request(&m, CS_REQ_REPAIR);
+		for (i = 1; i <= 3; i++) {
+			F.now += 100;
+			cs_check_done(&m, 555, 1);
+			ck(m.state == CS_REPAIRING && F.repairs == rp + 1 + i && F.checks_started == ch && F.mounts == mo,
+			   "a FAT card's repair that mended something: once more, still unmounted, no look yet");
+		}
+		F.now += 100;
+		cs_check_done(&m, 555, 0);
+		ck(F.repairs == rp + 4 && F.checks_started == ch + 1 && strstr(F.line, "after 4 rounds in 400 ms"),
+		   "a round that finds nothing is the last: the look, the rounds and their time logged");
+		cs_check_done(&m, 321, 0);
+		ck(m.state == CS_MOUNTED && F.mounts == mo + 1 && has("repaired 1\nleft 0\n"),
+		   "...mounted once, and what the rounds before mended is said");
+
+		rp = F.repairs;
+		cs_request(&m, CS_REQ_REPAIR);
+		cs_check_done(&m, 555, 0);
+		ck(F.repairs == rp + 1 && strstr(F.line, "after 1 round in 0 ms"), "nothing to mend: one round");
+		cs_check_done(&m, 321, 0);
+		ck(m.state == CS_MOUNTED && has("repaired 0\nleft 0\n"), "...and none said to be mended");
+
+		rp = F.repairs;
+		cs_request(&m, CS_REQ_REPAIR);
+		for (i = 0; i < 2 * CS_REPAIR_ROUNDS && !m.repair_checking; i++) cs_check_done(&m, 555, 1);
+		ck(F.repairs == rp + CS_REPAIR_ROUNDS && m.repair_checking, "one that always mends something ends at the last round");
+		cs_check_done(&m, 321, 1);
+		ck(m.state == CS_MOUNTED && has("repaired 1\nleft 1\n"), "...with what is left said");
+
+		rp = F.repairs;
+		cs_request(&m, CS_REQ_REPAIR);
+		cs_check_done(&m, 555, 1);
+		i = F.stopped;
+		F.now += CS_REPAIR_MS;
+		ck(m.state == CS_REPAIRING && F.stopped == i, "a round that runs over the time limit is not stopped");
+		cs_check_done(&m, 555, 1);
+		ck(F.repairs == rp + 2 && m.repair_checking, "...and none begins after it");
+		cs_check_done(&m, 321, 0);
+
+		rp = F.repairs;
+		cs_request(&m, CS_REQ_REPAIR);
+		cs_check_done(&m, 555, 1);
+		cs_check_done(&m, 555, 4);
+		ck(F.repairs == rp + 2 && m.repair_checking, "a round that failed is the last");
+		cs_check_done(&m, 321, 4);
+		ck(has("repaired 4\nleft 4\n"), "...and it is what is said");
+
+		rp = F.repairs;
+		F.changed = false;
+		cs_request(&m, CS_REQ_REPAIR);
+		cs_check_done(&m, 555, 1);
+		F.changed = true;
+		ck(F.repairs == rp + 1 && m.repair_checking, "one that ends with 1 and changed nothing is not run again");
+		cs_check_done(&m, 321, 1);
+
+		rp = F.repairs;
+		ch = F.checks_started;
+		cs_request(&m, CS_REQ_REPAIR);
+		F.rpid = -1;
+		cs_check_done(&m, 555, 1);
+		F.rpid = 555;
+		ck(F.repairs == rp + 2 && F.checks_started == ch + 1 && m.repair_checking,
+		   "a next round that cannot start: the look follows, as after the last");
+		cs_check_done(&m, 321, 0);
+		ck(m.state == CS_MOUNTED && has("repaired 1\nleft 0\n"), "...then mounted");
+
+		cs_request(&m, CS_REQ_REPAIR);
+		cs_check_done(&m, 555, 1);
+		i = F.stopped;
+		cs_removed(&m);
+		ck(m.state == CS_ABSENT && F.stopped == i + 1 && !has("repaired"), "pulled in a later round: that round stopped");
+	}
+	F.fs = NULL;
+	cs_added(&m);
+	{
+		int rp = F.repairs;
+
+		cs_request(&m, CS_REQ_REPAIR);
+		cs_check_done(&m, 555, 1);
+		ck(F.repairs == rp + 1 && m.repair_checking, "an exFAT card's repair is one round");
+		cs_check_done(&m, 321, 0);
+	}
 	cs_removed(&m);
 	ck(!strcmp(cs_fsck_repair_opt("exfat"), "-p") && !strcmp(cs_fsck_repair_opt("vfat"), "-a") &&
 	   !strcmp(cs_fsck_repair_opt("ext4"), "-p"), "the asked repair's options, never a question");

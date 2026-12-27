@@ -293,6 +293,16 @@ const char *cs_fsck_repair_opt(const char *fs)
 	return !strcmp(fs, "vfat") ? "-a" : "-p";
 }
 
+bool cs_repair_changed(const char *out)
+{
+	return strstr(out, "\n*** Filesystem was changed ***\n") != NULL;
+}
+
+bool cs_repair_again(const char *fs, int status, bool changed, int rounds, long ms)
+{
+	return !strcmp(fs, "vfat") && status == 1 && changed && rounds < CS_REPAIR_ROUNDS && ms < CS_REPAIR_MS;
+}
+
 const char *cs_mount_data(const char *fs)
 {
 	return !strcmp(fs, "exfat") ? "iocharset=utf8" : !strcmp(fs, "vfat") ? "utf8" : "";
@@ -533,14 +543,33 @@ void cs_removed(cs_machine *m)
 	publish(m);
 }
 
-/* The asked repair's process ended: its follow-up read-only check, then the
- * mount */
+/* The next round of the asked repair: false when it could not start */
+static bool repair_round(cs_machine *m)
+{
+	m->check_t0 = m->ops->now_ms(m->ops->ctx);
+	m->repair_pid = m->ops->repair_start(m->ops->ctx, &m->part);
+	if (m->repair_pid <= 0) {
+		m->repair_pid = 0;
+		return false;
+	}
+	m->repair_rounds++;
+	return true;
+}
+
+/* The asked repair's process ended: once more while it finds something
+ * (cs_repair_again), then its follow-up read-only check, then the mount */
 static void repair_done(cs_machine *m, int pid, int status)
 {
 	if (!m->repair_checking) {
-		m->repaired = status;
+		long ms = m->ops->now_ms(m->ops->ctx) - m->repair_t0;
+
+		/* what an earlier round mended is said, whatever the last one says */
+		if (status > m->repaired) m->repaired = status;
 		m->repair_pid = 0;
-		say(m, "repair of %s finished with status %d; checking what is left", m->part.dev, status);
+		if (cs_repair_again(m->part.fs.fs, status, m->ops->repair_changed(m->ops->ctx), m->repair_rounds, ms) &&
+		    repair_round(m)) return;
+		say(m, "repair of %s finished with status %d after %d round%s in %ld ms; checking what is left", m->part.dev,
+		    status, m->repair_rounds, m->repair_rounds == 1 ? "" : "s", ms);
 		m->check_t0 = m->ops->now_ms(m->ops->ctx);
 		m->check_pid = m->ops->check_start(m->ops->ctx, &m->part);
 		if (m->check_pid > 0) {
@@ -644,10 +673,9 @@ void cs_request(cs_machine *m, const char *word)
 		}
 		m->repaired = m->left = -1;
 		m->repair_checking = false;
-		m->check_t0 = m->ops->now_ms(m->ops->ctx);
-		m->repair_pid = m->ops->repair_start(m->ops->ctx, &m->part);
-		if (m->repair_pid <= 0) {
-			m->repair_pid = 0;
+		m->repair_rounds = 0;
+		m->repair_t0 = m->ops->now_ms(m->ops->ctx);
+		if (!repair_round(m)) {
 			snprintf(m->refused, sizeof m->refused, "repair could not start");
 			mount_now(m);
 			publish(m);
