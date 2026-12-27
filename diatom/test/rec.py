@@ -311,8 +311,8 @@ if sys.platform == "linux":
 else:
     print("the screen shared: SKIPPED, its file is this computer's own")
 
-r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, rec="",
-        keys="\trecwhole=1")
+r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, env=PRESSED,
+        rec="", keys="\trecwhole=1")
 if r:
     check("a press is a screenshot, and a hold the launcher's", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot", "HOTKEY\tkey=recwhole"] and
           len(r.shots) == 1, r.got)
