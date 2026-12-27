@@ -298,6 +298,19 @@ bool wifi_coming(unsigned asked, bool other, bool (*rejoining)(void), bool *know
 	return rejoining() || w->state == WIFI_CONNECTING;
 }
 
+bool wifi_join_waits(unsigned *since, bool joining, unsigned now_ms)
+{
+	if (!joining) {
+		*since = 0;
+		return false;
+	}
+	if (!*since) {
+		*since = now_ms ? now_ms : 1;
+		return true;
+	}
+	return now_ms - *since < WIFI_JOIN_WAIT_MS;
+}
+
 void wifi_heard(unsigned asked, wifi_state state, const char *ssid, const char *ip)
 {
 	/* The signal stays with its network */

@@ -39,6 +39,8 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 	const unsigned asked = wifi_now_ms();
 	char from[SYNCD_NAME] = "", line[256];
 	const key_hint hint = { "B", T(S_SYNC_HINT_PLAY_WITHOUT) };
+	unsigned join_at = 0;
+	bool gave_up = false;
 	int pct = -1;
 
 	g_rejoin.asked = false;    /* the last start's answer is not this one's */
@@ -50,7 +52,9 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 	 * nothing on its way and start the older save (an R36S, 2026-12-18:
 	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
 	 * already announced). How Wi-Fi is by an answer to a question of this
-	 * start's: the shelf's can be from two seconds ago, before the drop. */
+	 * start's: the shelf's can be from two seconds ago, before the drop. A
+	 * join that does not come is given up after 20 s (wifi_join_waits), or
+	 * every start would wait there until B. */
 	for (;;) {
 		bool joining = false, known = true;
 		int coming;
@@ -58,11 +62,16 @@ void sync_start_wait(app *a, const char *folder, const char *stem, const char *b
 		sync_tick(a, false);
 		/* Not by the way out as sync_tick has it (net_internet), which
 		 * can be from before the drop too */
-		if (plat_has_wifi()) joining = wifi_coming(asked, net_beside_wifi(), rejoin_now, &known);
+		if (plat_has_wifi() && !gave_up) joining = wifi_coming(asked, net_beside_wifi(), rejoin_now, &known);
 		coming = known ? 0 : -1;
 		/* The answer takes a few ms; past that it is said as a join is */
 		if (!known) joining = plat_now_ms() - t0 >= 300;
-		else if (!joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
+		if (joining && !wifi_join_waits(&join_at, joining, plat_now_ms())) {
+			fprintf(stderr, "sync: Wi-Fi did not join: the start goes on without it\n");
+			gave_up = true;
+			continue;
+		}
+		if (known && !joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
 		if (!joining && !coming) break;
 		plat_input_poll(&a->in);
 		if (a->in.pressed[IN_BACK] || want_quit) {

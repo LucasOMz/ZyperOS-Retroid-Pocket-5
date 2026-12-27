@@ -115,6 +115,8 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets);
 /* The same, asked of the supplicant: three wpa_cli forks, so a caller on a
  * per-frame path keeps its own clock. False with no supplicant. */
 bool wifi_rejoining(void);
+/* How long a join is waited for, wifi_connect's and a game's start's */
+#define WIFI_JOIN_WAIT_MS 20000u
 
 /* Associate, and on success write the credential to wpa_supplicant.conf and
  * take a DHCP lease. `psk` may be NULL or empty for an open network. Blocking,

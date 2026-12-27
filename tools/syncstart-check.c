@@ -78,6 +78,7 @@ int held_clock(clockid_t id, struct timespec *t)
 
 static unsigned frames_ms;   /* the wait's clock */
 static bool     ticks;       /* a frame moves it */
+static bool     stuck;       /* a frame is a second, and the join never comes */
 static unsigned first_drawn; /* where it was at the first picture */
 
 unsigned plat_now_ms(void) { return 1000 + frames_ms; }
@@ -95,7 +96,7 @@ void ui_frame_rest(Uint32 ms)
 	struct timespec t = { 0, (long)ms * 1000000L };
 
 	nanosleep(&t, NULL);
-	if (ticks) frames_ms += ms;
+	if (ticks) frames_ms += stuck && drawn ? 1000 : ms;
 }
 
 void plat_input_poll(in_state *st)
@@ -108,7 +109,7 @@ bool loadstate_draw_waiting(app *a, const char *line, float fill, const char *le
 {
 	(void)a; (void)fill; (void)legend; (void)at_ms;
 	if (!drawn++) first_drawn = frames_ms;
-	if (ticks && drawn == 3) put("gate", "");   /* the answer comes at this frame */
+	if (ticks && !stuck && drawn == 3) put("gate", "");   /* the answer comes at this frame */
 	if (!strcmp(line, T(S_SYNC_LOADING_WIFI))) drawn_wifi++; else drawn_save++;
 	if (rejoined_at && drawn == rejoined_at) {
 		put("says", "COMPLETED");
@@ -157,7 +158,7 @@ static void shelf(const char *now)
 	put("says", now);
 	wifi_now_later(1);
 	frames_ms = first_drawn = 0;
-	ticks = false;
+	ticks = stuck = false;
 	save_calls = save_for = drawn_wifi = drawn_save = drawn = rejoined_at = 0;
 	beside = coming_back = back_no_address = press_b = saw_wifi_first = false;
 	radio = true;
@@ -233,6 +234,13 @@ int main(int argc, char *argv[])
 	rejoined_at = 2;
 	start();
 	ck(drawn_wifi >= 2 && save_calls == 1, "a join on its way is waited for");
+
+	shelf("ASSOCIATING");
+	ticks = stuck = true;
+	save_for = 2;
+	start();
+	ck(drawn_wifi >= 20 && drawn_wifi <= 21 && drawn_save == 2 && save_calls == 3,
+	   "a join that does not come: given up after 20 s, once, and what Sync has on its way still waited for");
 
 	shelf("COMPLETED");
 	unlink(in("gate"));

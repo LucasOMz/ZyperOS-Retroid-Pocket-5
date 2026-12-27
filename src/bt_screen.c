@@ -8,6 +8,7 @@
 #include "btlook.h"
 #include "design.h"
 #include "menu.h"
+#include "morelist.h"
 #include "mp4c.h"
 #include "panel.h"
 #include "ui.h"
@@ -59,7 +60,7 @@ void bt_screen(app *a)
 	/* The answer that stood when the page first asked, which is from before it */
 	unsigned stale = 0;
 	bool met = false;
-	bool done = false;
+	bool done = false, accept, forget;
 	int lv = panel_open();
 	float k;
 
@@ -172,26 +173,46 @@ void bt_screen(app *a)
 		}
 
 		dev = u.cursor >= 0 && u.cursor < u.n;
-		if (a->in.pressed[IN_ACCEPT])
-			uisound_play(u.busy || !sure ? DS_SOUND_DENY : DS_SOUND_ACCEPT);
-		if (a->in.pressed[IN_ACCEPT] && !u.busy && sure) {
-			if (!dev) {
-				bt_turn(u.state != BT_READY);
-			} else {
-				const bt_device *d = &u.dev[u.cursor];
+		accept = a->in.pressed[IN_ACCEPT] && !u.busy && sure;
+		if (a->in.pressed[IN_ACCEPT]) uisound_play(accept ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
 
-				btjob_start(d->connected ? BTJOB_DISCONNECT
-				            : d->bonded  ? BTJOB_CONNECT : BTJOB_PAIR,
-				            d->mac, P_ROOT, P_USERDATA);
+		/* X is Details on a paired headset, its name over Connect (or
+		 * Disconnect), as A does, and Forget; any other row has nothing
+		 * more */
+		forget = false;
+		if (a->in.pressed[IN_X]) {
+			const bool paired = dev && u.dev[u.cursor].bonded && !u.busy && sure;
+
+			uisound_play(paired ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
+			if (paired) {
+				const bt_device *d = &u.dev[u.cursor];
+				const menu_row more[2] = {
+					{ d->connected ? T(S_KEYHINT_DISCONNECT) : T(S_KEYHINT_CONNECT), NULL, true },
+					{ T(S_BT_FORGET), NULL, true },
+				};
+				const int did = more_list(a, d->name[0] ? d->name : d->mac, more, 2);
+
+				if (!a->running) return;
+				if (menu_closing()) done = true;
+				accept = did == 0;
+				forget = did == 1;
 			}
 		}
 
-		/* X forgets a paired headset, and only that, after asking as Wi-Fi's
-		 * Forget asks (CQ_BT_FORGET; my call, 2026-11-23): it has to be
-		 * paired again to be used */
-		dev = dev && u.dev[u.cursor].bonded && !u.busy && sure;
-		if (a->in.pressed[IN_X]) uisound_play(dev ? DS_SOUND_ACCEPT : DS_SOUND_DENY);
-		if (a->in.pressed[IN_X] && dev && bt_forget_asked(a, &u.dev[u.cursor]))
+		if (accept && !dev) {
+			bt_turn(u.state != BT_READY);
+		} else if (accept) {
+			const bt_device *d = &u.dev[u.cursor];
+
+			btjob_start(d->connected ? BTJOB_DISCONNECT
+			            : d->bonded  ? BTJOB_CONNECT : BTJOB_PAIR,
+			            d->mac, P_ROOT, P_USERDATA);
+		}
+
+		/* Forget, and only that headset, after asking as Wi-Fi's Forget asks
+		 * (CQ_BT_FORGET; my call, 2026-11-23): it has to be paired again to
+		 * be used */
+		if (forget && bt_forget_asked(a, &u.dev[u.cursor]))
 			btjob_start(BTJOB_FORGET, u.dev[u.cursor].mac, P_ROOT, P_USERDATA);
 
 		levels_keys(&a->in, BOOST_HIDE);

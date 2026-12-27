@@ -53,6 +53,11 @@ const wifi_held *wifi_look_since(unsigned asked);
  * `rejoining` says the supplicant comes back from, asked only when it is not
  * connected and no `other` way out is there. */
 bool wifi_coming(unsigned asked, bool other, bool (*rejoining)(void), bool *known);
+/* Whether a join under way is still waited for: WIFI_JOIN_WAIT_MS from the
+ * first look that saw it. An access point can refuse the
+ * handheld, have another security than the one saved, or give no address, and
+ * the supplicant tries for ever. `since` starts at 0. Pure. */
+bool wifi_join_waits(unsigned *since, bool joining, unsigned now_ms);
 /* The look's clock, which runs while asleep too */
 unsigned wifi_now_ms(void);
 /* Each loop's: what runs here tended with nobody looking. The question on its
