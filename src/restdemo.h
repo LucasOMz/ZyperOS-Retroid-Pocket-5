@@ -77,12 +77,13 @@ static inline float restdemo_line(const restdemo *d, int on, uint32_t now)
 	return t >= DS_MS_HOLD_DEMO ? 1.0f : (float)t / DS_MS_HOLD_DEMO;
 }
 
-/* The choice to have ready: the one whose line fills or that is shown; -1
- * for none, and nothing needs to run */
+/* The choice to have ready: the one whose line fills or that is shown, from
+ * the moment it is to grow, or what was made ready would be let go in that one
+ * frame; -1 for none, and nothing needs to run */
 static inline int restdemo_want(const restdemo *d, int on, uint32_t now)
 {
 	if (restdemo_line(d, on, now) > 0.0f) return on;
-	return restdemo_at(d, now) > 0.0f ? d->of : -1;
+	return restdemo_up(d) || restdemo_at(d, now) > 0.0f ? d->of : -1;
 }
 
 /* On the clock: a line that is whole shows its choice, until that one has

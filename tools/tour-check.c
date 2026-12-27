@@ -168,6 +168,7 @@ static void demos(void)
 		tour_tick(&t, full - 1);
 		ck(tour_demo_at(&t, full - 1, NULL) == 0.0f && tour_demo_want(&t, full - 1) == k, "until it is whole the square stays, its show made ready");
 		tour_tick(&t, full);
+		ck(tour_demo_want(&t, full) == k, "the frame it is whole in keeps what was made ready");
 		ck(tour_demo_line(&t, full) == 0.0f && tour_demo_at(&t, up, &of) == 1.0f && of == k, "then it grows in demo-open");
 		ck(tour_demo_want(&t, up) == k && !t.done && !t.wrong, "and runs, nothing kept by it");
 		tour_tick(&t, up + 60000);
@@ -209,6 +210,8 @@ static void demos(void)
 	   "A keeps it, and it goes back for the check");
 	tour_tick(&t, up + DS_MS_TOUR_REWARD);
 	ck(t.step == TOUR_SOUNDS && tour_demo_want(&t, up + DS_MS_TOUR_REWARD) == -1, "then the next step, with nothing running");
+	demo_pose(&t, 1);
+	ck(tour_press(&t, TK_A, T0 + 500) == DS_SOUND_REWARD && t.done && tour_demo_want(&t, T0 + 600) == -1, "A in the square keeps it, and nothing is made ready any more");
 	demo_pose(&t, 1);
 	ck(tour_press(&t, TK_X, T0 + 2000) == DS_SOUND_DENY && tour_demo_line(&t, T0 + 2000) == 0.0f, "a wrong press in the square starts the line again");
 	demo_pose(&t, 1);

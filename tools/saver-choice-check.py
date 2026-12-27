@@ -149,13 +149,12 @@ def main():
         check('Game Videos' in on(), 'its list, on Game Videos (%s)' % on())
         clip = until(lambda: daemon.asked[-1:], lambda a: a and a[0].endswith('Alpha.mp4'), 6)
         check(clip and clip[0].endswith('Alpha.mp4'), "resting on it asks for a game's clip (%s)" % clip)
-        # No frame ever comes from the stand-in, so the show may go on to its
-        # next clip meanwhile: a stop, and that clip asked for at once
-        dark = 0
-        for _ in range(30):
-            dark += not daemon.asked[-1]
-            time.sleep(0.05)
-        check(dark < 4, 'which the shelf behind the menu leaves alone (stopped at %d of 30 looks)' % dark)
+        # From the line's start until it is large and a while after, every word
+        # the daemon got: the card has one clip, so it is never asked to stop
+        since = len(daemon.asked) - 1
+        time.sleep(3)
+        dark = daemon.asked[since:].count('')
+        check(not dark, 'which goes on as it grows, and with the shelf drawn behind it (stopped %d times)' % dark)
         ask(sock, 'tap b 40')
         gone = until(lambda: daemon.asked[-1:], lambda a: a == [''], 4)
         check(gone == [''], 'and B, back to the list, stops it (%s)' % gone)

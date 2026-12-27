@@ -825,10 +825,10 @@ float tour_demo_at(const tour *t, uint32_t now, int *of)
 
 int tour_demo_want(const tour *t, uint32_t now)
 {
-	int of;
-
+	/* Once one is kept no line fills: only what is shown goes on, back into
+	 * its square */
 	if (tour_demo_line(t, now) > 0.0f) return demo_on(t);
-	return tour_demo_at(t, now, &of) > 0.0f ? of : -1;
+	return t->step == TOUR_SAVER && (restdemo_up(&t->demo) || restdemo_at(&t->demo, now) > 0.0f) ? t->demo.of : -1;
 }
 
 /* The corner Zyper up (0) in **move** (out), or down (1) in **exit** (in), from
