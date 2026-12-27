@@ -513,6 +513,7 @@ static struct {
 	srow_key keys[SHARE_GAMES + 8];
 	int nrows;
 	int card;
+	char card2[48];                          /* the second card in the slot at Take Them */
 	unsigned long long take, free;
 	int ntake;                               /* the files that go */
 	unsigned long long moved;                /* bytes in, at the last pass */
@@ -1361,6 +1362,44 @@ static bool folders_for(const sfile *f)
 	return true;
 }
 
+/* The second card in the slot now, by the state cardslot keeps */
+static void card2_id(char *out, size_t n)
+{
+	card2_state st;
+
+	card2_read(card2_state_path(), &st);
+	if (st.state != CARD2_MOUNTED) out[0] = '\0';
+	else if (st.serial[0]) snprintf(out, n, "%s", st.serial);
+	else snprintf(out, n, "seq %lu", st.seq);
+}
+
+/* Whether a file it took may still be written at its place. At Take Them
+ * nothing was there; since then another card can be in the slot with the same
+ * path on it, or a file can have come there some other way, and the server
+ * places an upload over whatever has its name. Asked when a file's bytes
+ * begin and again when they are all in. With the second card out this has no
+ * answer: the server says that (410), and the sender waits for the card. */
+static bool place_still(const sfile *f)
+{
+	struct stat st;
+
+	if (card2io_rel(f->abs)) {
+		char now[sizeof R.card2];
+
+		card2_id(now, sizeof now);
+		if (!now[0]) return true;
+		if (strcmp(now, R.card2) != 0) {
+			say("%s: another second card is in", f->dest);
+			return false;
+		}
+	}
+	if (card2io_lstat(f->abs, &st) == 0) {
+		say("%s: something is there now", f->dest);
+		return false;
+	}
+	return true;
+}
+
 static bool share_allowed(const char *page_path, long long size, bool put)
 {
 	if (R.stage < SR_MOVING || R.stage > SR_DONE) return false;
@@ -1373,6 +1412,7 @@ static bool share_allowed(const char *page_path, long long size, bool put)
 			if (R.stage == SR_DONE) return false;
 			/* Stop After This here: no new row */
 			if (R.stop_after && R.f[i].row != R.hand) return false;
+			if (!place_still(&R.f[i])) return false;
 			if (!folders_for(&R.f[i])) {
 				say("no folder for %s", R.f[i].dest);
 				return false;
@@ -1482,6 +1522,8 @@ bool share_recv_take(void)
 	for (int i = 0; i < R.nrows; i++)
 		if (R.rows[i].kind == SG_SAME || R.rows[i].kind == SG_OTHER || R.rows[i].kind == SG_REFUSED)
 			R.rows[i].state = SF_SKIPPED;
+	/* The second card it was all judged on (place_still) */
+	card2_id(R.card2, sizeof R.card2);
 	R.stage = SR_MOVING;
 	R.since = R.last_move = now_ms();
 	R.moved = 0;
@@ -1971,17 +2013,6 @@ static void sums_asked(const char *ans)
 		if (i >= 0) S.f[i].asked = true;
 	}
 	pthread_mutex_unlock(&S.mu);
-}
-
-/* The second card in the slot now, by the state cardslot keeps */
-static void card2_id(char *out, size_t n)
-{
-	card2_state st;
-
-	card2_read(card2_state_path(), &st);
-	if (st.state != CARD2_MOUNTED) out[0] = '\0';
-	else if (st.serial[0]) snprintf(out, n, "%s", st.serial);
-	else snprintf(out, n, "seq %lu", st.seq);
 }
 
 /* Whether the card some paths were judged on is the one in now */

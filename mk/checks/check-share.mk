@@ -16,7 +16,8 @@ CHECKS += check-share
 #| Now, a send stopped halfway into its second file counting the first one's bytes alone from the moment
 #| it says its end, names in the ten languages and with `%`, `+`, `#`, `&`, an empty file, 1024 files in one
 #| offer and 1025 or 49 items refused before it, the second card to the other's or to
-#| `Received/`, and nothing of another card put in its slot since its paths were judged;
+#| `Received/`, and nothing of another card put in its slot since its paths were judged,
+#| nor anything written onto another card put in the receiver's slot, or over a file that came to a place, after Take Them;
 #| what is never sent from (ZyperOS and what an update keeps beside it, TortOS, Apps, the user data and states, Emulators, Developer, on either
 #| card, dot folders, `..`, a link, off the card) refused by the sender, every path judged before a folder is read, what is closed to
 #| user 0 with no capability by its mode refused by its own path and left out of its folder,
