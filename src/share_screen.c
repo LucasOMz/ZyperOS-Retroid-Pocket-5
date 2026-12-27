@@ -684,9 +684,10 @@ static unsigned long long rows_done(const share_row *rows, int n)
 /* What the sender has sent by now, taken in. A game's files come one after
  * the other, each a connection of its own, and one step a drawn frame made
  * three frames of every small file: a port of 1,500 files took minutes. So
- * while files come, the page goes on with the next one for a part of the
- * frame, and waits for it no longer than that. Over any other screen it is
- * one step a pass: a shelf that moves keeps its frame, and one that rests is
+ * while files come and a page of Share Games' is up (the one that shows them
+ * may have opened over the home), it goes on with the next one for a part of
+ * the frame, and waits for it no longer than that. Over any other screen it
+ * is one step a pass: a shelf that moves keeps its frame, and one that rests is
  * passed every few milliseconds (share_polls). */
 #define TAKE_IN_MS 6
 static void take_in(bool moving)
@@ -697,7 +698,7 @@ static void take_in(bool moving)
 		struct pollfd next = { .fd = httpd_fd(), .events = POLLIN };
 		bool did = hare_poll() != 0;
 
-		if (!moving || !G.recv_page || engine_ms() - from >= TAKE_IN_MS) return;
+		if (!moving || !G.pages || engine_ms() - from >= TAKE_IN_MS) return;
 		if (!did && (next.fd < 0 || poll(&next, 1, 1) < 0)) return;
 	}
 }
