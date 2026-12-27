@@ -546,6 +546,40 @@ int codef_value_step(const codef *o, int cur, int dir)
 	return (cur + (dir < 0 ? -1 : 1) + n) % n;
 }
 
+/* `value` as buttons together: whether every word of it is one and there are
+ * two or more, and whether `button` is among them */
+static bool combo_read(const char *value, const char *button, bool *has)
+{
+	static const char *const BUTTONS[] = {
+		"up", "down", "left", "right", "a", "b", "x", "y",
+		"l", "r", "l1", "r1", "l2", "r2", "l3", "r3", "start", "select",
+	};
+	int words = 0;
+
+	*has = false;
+	if (!value) return false;
+	for (;;) {
+		const size_t len = strcspn(value, "+");
+		size_t i;
+
+		for (i = 0; i < sizeof BUTTONS / sizeof BUTTONS[0]; i++)
+			if (strlen(BUTTONS[i]) == len && !strncmp(value, BUTTONS[i], len)) break;
+		if (i == sizeof BUTTONS / sizeof BUTTONS[0]) return false;
+		if (button && !strcmp(BUTTONS[i], button)) *has = true;
+		words++;
+		if (!value[len]) break;
+		value += len + 1;
+	}
+	return words > 1;
+}
+
+bool codef_combo_has(const char *value, const char *button)
+{
+	bool has;
+
+	return combo_read(value, button, &has) && has;
+}
+
 void codef_db_key(const char *tag, const char *option, char *out, size_t n)
 {
 	if (!out || n == 0) return;

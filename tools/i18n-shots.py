@@ -1463,6 +1463,23 @@ EXTRA.setdefault("coreopts-page-empty", ("demo", "PS1", ["--screen", "games", "-
 # above draws it quiet, with none
 EXTRA.setdefault("coreopts-page-reset", ("demo", "NES", ["--screen", "games", "--coreopts-page", "2"]))
 SHOT_FILES["coreopts-page-reset"] = [_COREOPTS_CACHE]
+# Buttons pressed together with the MENU Button among them (R3): the
+# PlayStation's switch to analog, whose row says so
+_ANALOG_COMBO = (
+    "userdata/coreopt-defs/pcsx_rearmed.txt",
+    "OPTION\tkey=pcsx_rearmed_analog_combo\tvalue=l3+r3\tdefault=l1+r1+select\t"
+    "values=disabled|l1+r1+select|l1+r1+start|l1+r1+l3|l1+r1+r3|l3+r3\t"
+    "desc=DualShock Analog Mode Toggle Key Combo\t"
+    "labels=disabled|L1 + R1 + Select|L1 + R1 + Start|L1 + R1 + L3|L1 + R1 + R3|L3 + R3\n"
+    "OPTION\tkey=pcsx_rearmed_vibration\tvalue=enabled\tdefault=enabled\t"
+    "values=disabled|enabled\tdesc=Rumble Effects\n"
+)
+EXTRA.setdefault("coreopts-page-menu-button",
+                 ("demo", "PS1", ["--screen", "games", "--coreopts-page", "0", "--menu-button", "r3"]))
+SHOT_FILES["coreopts-page-menu-button"] = [_ANALOG_COMBO]
+EXTRA.setdefault("coreopts-page-menu-button-list",
+                 ("demo", "PS1", ["--screen", "games", "--coreopts-page", "0", "--menu-button", "r3", "--pick-at", "5"]))
+SHOT_FILES["coreopts-page-menu-button-list"] = [_ANALOG_COMBO]
 # mGBA's Game Boy palettes (mgba 0.11.0's own OPTION lines under Diatom):
 # its Game Boy Color ones are named for the d-pad and the button held at a
 # Game Boy Color's boot ("GBC Gray \u2190B"), arrows no face here has, drawn

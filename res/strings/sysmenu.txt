@@ -1072,6 +1072,21 @@ vi = Cài đặt lõi
 ko = 코어 설정
 ru = Настройки ядра
 
+[sysmenu.core_opt_menu_has]
+note = Core Settings: the value of an option that is buttons pressed together, when one of them is the player's MENU Button (hotkeys.menu_button), so the game never gets it: the first %s is the value (L3 + R3), the second the button (R3). A row's value, and the same words in the list of its choices: short. The same in every language
+note = %s (%s = MENU)
+en = %s (%s = MENU)
+zh-Hans = %s (%s = MENU)
+es = %s (%s = MENU)
+pt-BR = %s (%s = MENU)
+fr = %s (%s = MENU)
+de = %s (%s = MENU)
+ja = %s (%s = MENU)
+it = %s (%s = MENU)
+vi = %s (%s = MENU)
+ko = %s (%s = MENU)
+ru = %s (%s = MENU)
+
 [sysmenu.core_settings_empty]
 note = Core Settings when this core has nothing to configure (no options, or none known yet)
 en = No options.

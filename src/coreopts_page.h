@@ -37,6 +37,9 @@ typedef struct {
 	menu_choice     choice[CODEFS_MAX + 4];
 	const char     *labels[CODEFS_MAX][CODEFS_VALUES_MAX];
 	char            cur[CODEFS_MAX][CODEFS_VAL_MAX];
+	/* Buttons together with the player's MENU Button among them: the words of
+	 * each such choice, saying so. One option's, the first that offers one */
+	char            taken[CODEFS_VALUES_MAX][64];
 	bool            empty;
 	/* Some option has a row of the player's for this system, or this game a
 	 * Vulkan crash kept (src/vkstart.h): Reset Core Settings, the last row,
