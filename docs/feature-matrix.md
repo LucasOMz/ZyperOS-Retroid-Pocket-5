@@ -86,7 +86,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Hardware watchdog | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | A kernel that starts sooner | Yes | Yes | Yes | Yes | Yes | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet |
 | The last home first at a start | Not built yet | Not built yet | Not built yet | Yes | Not built yet | Not built yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet |
-| A loader that starts sooner | Not built yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
+| A loader that starts sooner | Not built yet | Not built yet | Not built yet | With DDR3 memory | Not built yet | Not built yet | Not built yet | With DDR3 memory | With DDR3 memory | With DDR3 memory | Not built yet | With DDR3 memory |
 | How long POWER is held to turn it on | 0.1 to 0.5 s | Not tried yet (0.1 to 2.0 s) | Not tried yet (0.1 to 2.0 s) | 0.1 to 0.5 s | Not tried yet (0.1 to 2.0 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 2.0 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 0.5 s) | Not tried yet (0.1 to 2.0 s) | 0.1 to 0.5 s |
 | Safe power off from a freeze | Not built yet | Not tried yet (Held 6 s) | Not tried yet (Held 6 s) | Not built yet | Not built yet | Not built yet | Not tried yet (Held 6 s) | Not built yet | Not built yet | Not built yet | Not tried yet (Held 6 s) | Not built yet |
 | Temperature | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -808,21 +808,20 @@ Yes where its image carries zystart: after a normal power-off, the home as it wa
 
 - **GKD Pixel 2, BatleXP G350** (Not built yet): its second loader is made for the R36S so far, and each chip and memory needs its own.
 - **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its second loader is made for the R36S so far, and this chip has another first loader.
-- **R36S** (Not tried yet): it is in its image and switched off, until each board was seen to start with it.
-- **R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max** (Not built yet): it is in the R36S's image, which it runs, and is made for the R36S's own boards so far.
+- **R36S** (With DDR3 memory): it is made for the RK3326 with DDR3, and a board of the family with another chip or memory (the R36 Ultra X) keeps the first loader.
+- **R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max** (With DDR3 memory): it is for its boards with DDR3 memory, as in the R36S's image, which it runs.
 
 <details><summary>How the table knows</summary>
 
-Yes where a second loader beside today's starts the kernel, on the boards where one was seen to start with it.
+Yes where a second loader beside today's starts the kernel, on the chip and memory it was built for.
 
 - GKD Pixel 2: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/px2_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - TrimUI Brick, TrimUI Brick Pro: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - TrimUI Smart Pro: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_QUICKLOAD`
-- R36S: quickload's list of boards (`PROVEN`) is empty
+- R36S, R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max: quickload asks the chip for an RK3326 with DDR3 (`chip`)
 - Anbernic RG35XX SP: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - BatleXP G350: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/g350_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/g350/g350.config`) sets `BR2_PACKAGE_QUICKLOAD`
 - TrimUI Smart Pro S: its image does not carry quickload: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`) sets `BR2_PACKAGE_QUICKLOAD`
-- R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max: quickload asks for the genuine R36S's device tree
 
 </details>
 

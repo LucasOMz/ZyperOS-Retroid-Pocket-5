@@ -2,24 +2,23 @@
 # quickload [begin]: may this handheld start by the quick loader, and then its record (zyquick).
 #
 # The card holds two loaders. The first loader takes today's, copy 1 at sector 16384, on every board, and copy 2 at 18432 when copy 1's first
-# sector holds no loader. The quick one sleeps at 26624, the place after those two. A proven board is switched on by taking away the
+# sector holds no loader. The quick one sleeps at 26624, the place after those two. A card is switched on by taking away the
 # first sector of both, and off by putting back copy 1's and then copy 2's, from copy 3. A power cut between the two leaves one of today's
 # copies in front of the quick loader. Nothing is written from 24576 on, where BL31's two copies lie
 #   begin   from the launcher, ten seconds after its start, once a start: counts the starts that came this far; the third one switches on.
 #           The switch is a trial: the quick loader gets one start, puts copies 2 and 1 back by itself before anything else, and only when that
 #           start came home does begin take both away for good. A start that hangs is followed by one of today's loader
-#           With the quick loader running on a board that may not have it (any more): off
+#           With the quick loader running on a card that may not have it (any more): off
 #   (none)  from lastoff, at the end of every session, after the last write to the boot partition: the record for the next start
-# r36s-boot.txt: zy_quick=0 switches it off, on any board; zy_quick=1 lets a tester's board in that PROVEN does not name,
-# and asks all the rest: the chip, the memory, the tree, the lines of another board's parts, the write unit.
+# Every board of the R36S's family may have it: what it needs is the chip and the memory it was built for, asked of the chip itself, and a card
+# whose loaders are whole. r36s-boot.txt holds it off with zy_quick=0, and with the lines that board() names. The log says why a card has it not.
 # quick.txt on the boot partition: "starts N", "trial", "on", "other SUM" (the loader area is not the one of the version with these quick.sums: not looked
 # at again by that version), or "never" and why. A record is written only with "on", and with anything else a running quick loader gives way.
-# PROVEN: the boards, by the id that ZyperOS Installer writes (zy_board_id), on which a unit started this way and came home. A new one is
-# added with its unit's log (docs/devices/r36s.md, "The quick loader").
 D=${CARD:-/dev/mmcblk0} L=${LIB:-/usr/lib/zyperos} M=${BOOTMNT:-/run/quickload} PROC=${PROC:-/proc} DROP=${DROP:-/proc/sys/vm/drop_caches} DEVMEM=${DEVMEM:-devmem}
 LOCK=${LOCK:-/run/zyperos-boot.lock} RUN=${RUN:-/run/quickload.began} UNIT=${UNIT:-/sys/block/mmcblk0/device/preferred_erase_size}
-NEED=3 PROVEN=""
+NEED=3
 say() { echo "quickload: $*"; }
+not_on() { say "not switched on: $*"; }
 rd() { dd if="$D" bs=512 skip="$1" count="$2" 2> /dev/null; }
 sum() { rd "$1" "$2" | sha256sum | cut -c1-64; }
 want() { sed -n "s/^$1 \([0-9a-f]*\)\$/\1/p" "$L/quick.sums"; }
@@ -34,20 +33,15 @@ chip() {
 }
 # The card's write unit. From 8 MB on, 16384 and 26624 lie in one, and a card that loses it loses both loaders. No answer is a no
 unit() { u=$(cat "$UNIT" 2> /dev/null); case $u in ''|*[!0-9]*) return 1 ;; esac; [ "$u" -gt 0 ] && [ "$u" -lt 8388608 ]; }
-# What the card is made for: a proven board, on the genuine R36S's tree, and no line that names another board's parts
+# What the card's own file says. Every board may have it, by whatever name, or with none. The file has to be read first: one that is missing, empty or
+# cut has no zy_quick=0 either, and would let in what its owner holds off. Each card's file has the line of the board's name, commented out or not, as
+# its last. A tree or a part made by hand is its owner's to try, by the boot script. On a board with zy_pmicrst=0 the chip's reset line is wired
+# otherwise, and the quick loader arms it in its trial
 board() {
-	pick=$(tr -d '\r' < "$M/r36s-boot.txt" 2> /dev/null)
-	id=$(echo "$pick" | sed -n 's/^zy_board_id=//p' | tail -n 1)
-	# No name is no board: with an empty list it would be found between the two spaces. A tester's line stands for the list, and for nothing below it
-	case "$(echo "$pick" | sed -n 's/^zy_quick=//p' | tail -n 1)" in
-	0) return 1 ;;
-	1) ;;
-	*) [ -n "$id" ] || return 1; case " $PROVEN " in *" $id "*) ;; *) return 1 ;; esac ;;
-	esac
-	[ "$(tr -d '\0' < "$PROC/device-tree/model" 2> /dev/null)" = "Game Console R36S" ] || return 1
-	! echo "$pick" | grep -q -E '^(zy_clone|zy_handheld|zy_board|zy_dtb|zy_overlay)=.' &&
-		! echo "$pick" | grep -q -E '^zy_panel=(plus|rgb20s)$' &&
-		! grep -q -E ' zyperos\.(handheld|clone)=' "$PROC/cmdline"
+	pick=$(tr -d '\r' 2> /dev/null < "$M/r36s-boot.txt") || { why="r36s-boot.txt did not read"; return 1; }
+	echo "$pick" | grep -q '^#*zy_board_id=' || { why="r36s-boot.txt is not whole: it has no zy_board_id line"; return 1; }
+	why=$(echo "$pick" | grep -E '^[[:space:]]*(zy_quick=[[:space:]]*0|zy_pmicrst=[[:space:]]*0|(zy_dtb|zy_overlay)=.)' | head -n 1)
+	[ -z "$why" ] || { why="r36s-boot.txt says $why"; return 1; }
 }
 with_boot() { # COMMAND: the boot partition under its one lock (ZyperOS's src/bootlock.h)
 	exec 9> "$LOCK" || return 1
@@ -115,8 +109,8 @@ count() {
 	trial) fresh; mend 16384; mend 18432; note "never: the trial start did not come home"; say "the trial start did not come home: today's loader from now on"; return 1 ;;
 	on) fresh; mend 16384; mend 18432; say "copy 1 is a loader again: left alone"; return 1 ;;
 	esac
-	board || return 1
-	case "$n" in "never"*) return 1 ;; "other $(me)") return 1 ;; "starts "[0-9]) n=${n#starts } ;; *) n=0 ;; esac
+	board || { not_on "$why"; return 1; }
+	case "$n" in "never"*) not_on "$n"; return 1 ;; "other $(me)") not_on "the loader area is not this version's"; return 1 ;; "starts "[0-9]) n=${n#starts } ;; *) n=0 ;; esac
 	n=$((n + 1)); [ $n -ge $NEED ] || { note "starts $n"; return 1; }
 	# Another version's loaders (this system came by System Update), or a damaged place: nothing is written, and this version looks no more.
 	# Copies 1 and 2 are asked with their first sectors here: copy 2 starts the card while copy 1 is written
@@ -136,7 +130,7 @@ settle() {
 	if clear 18432 && [ "$(sum 16384 2048)" = "$(want today)" ] && whole && clear 16384 && empty 18432 && whole; then say "on: the quick loader's from now on"; return 0; fi
 	say "not as wanted after the trial's last writes"; back "never: not as wanted after the trial's last writes"; return 1
 }
-# The quick loader runs. Told of a start only with "on" on a board that may have it. Else it gives way, once and for all where the word is "never"
+# The quick loader runs. Told of a start only with "on" on a card that may have it. Else it gives way, once and for all where the word is "never"
 running() {
 	w=$(word)
 	# A card copied whole brings "on" to another card. In a write unit of 8 MB the record's place lies with the first loader: no record there, and
@@ -144,7 +138,7 @@ running() {
 	if board; then case "$w" in on|trial)
 		unit || { say "this card's write unit is 8 MB or more, or not known: no record"; return 1; }
 		[ "$w" = on ] || settle; return ;;
-	esac; fi
+	esac; else say "not for this card any more: $why"; fi
 	case "$w" in "never again"*) ;; "never"*) back "$w" ;; *) back "starts 0" ;; esac
 	return 1
 }
@@ -160,13 +154,15 @@ if [ "$1" = begin ]; then
 	if [ -e "$PROC/device-tree/chosen/zyperos,quick" ]; then
 		case " $(cat "$PROC/cmdline") " in *" zyperos.quick=1 "*) say "started by the quick loader, by its record" ;; *) say "started by the quick loader, the normal way" ;; esac
 	fi
-	chip || exit 0
+	chip || { not_on "it is made for the RK3326 with DDR3, and this chip or its memory is another (${c:-none} ${x:-none} ${y:-none})"; exit 0; }
 	# Not a start for one time, nor one on trial
 	grep -q -E ' zyperos\.(trial|once)=1' "$PROC/cmdline" && exit 0
 	if [ -e "$PROC/device-tree/chosen/zyperos,quick" ]; then
 		with_boot running && exec "$L/zyquick" begin
 	else
-		unit && { loader 16384 || loader 18432; } && loader 26624 && with_boot count
+		if ! unit; then not_on "this card's write unit is 8 MB or more, or not known"
+		elif ! { { loader 16384 || loader 18432; } && loader 26624; }; then not_on "this card has no quick loader (System Update does not write one)"
+		else with_boot count; fi
 	fi
 	exit 0
 fi

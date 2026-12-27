@@ -1067,16 +1067,10 @@ def fast_start(h):
 
 
 def quick_loader(h):
-    """The boards on quickload's own list; the switch lets no other board in"""
+    """The switch asks the chip and its memory, never the board's name"""
     if not h.img.on("BR2_PACKAGE_QUICKLOAD"):
         return no(h.img.why_off("BR2_PACKAGE_QUICKLOAD", "quickload"))
-    text = (ROOT / "plastron/buildroot/package/quickload/src/quickload.sh").read_text()
-    names = re.search(r'PROVEN="([^"]*)"', text).group(1).split()
-    if h.id != "r36s":
-        return no("quickload asks for the genuine R36S's device tree")
-    if not names:
-        return no("quickload's list of boards (`PROVEN`) is empty")
-    return partly(f"On {len(names)} of its boards", "quickload's list of boards (`PROVEN`): " + ", ".join(names))
+    return partly("With DDR3 memory", "quickload asks the chip for an RK3326 with DDR3 (`chip`)")
 
 
 def turn_on(h):
@@ -1551,10 +1545,10 @@ ROWS = [
             "(`package/zystart/src/r36s.h`)",
         check="`make check-zystart`", since="1.1.3"),
     row("Power and lights", "A loader that starts sooner",
-        "Yes where a second loader beside today's starts the kernel, on the boards where one was seen to start with it",
+        "Yes where a second loader beside today's starts the kernel, on the chip and memory it was built for",
         quick_loader, ["pkg:QUICKLOAD"],
         add="`package/quickload` and a loader built for its chip and memory (`board/r36s/u-boot/quick`), its place "
-            "in the image free, and its board on the list after a start on a real one",
+            "in the image free, and a start on a real one",
         check="`make check-quickload`", since="1.1.3"),
     row("Power and lights", "How long POWER is held to turn it on",
         "The times of the power chip the profile's `pwron` names: MENU > Power Button > Turn On",

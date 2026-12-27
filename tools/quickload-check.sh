@@ -1,8 +1,8 @@
 #!/bin/sh
 # The R36S's quick loader without a handheld (plastron's package/quickload and
 # board/r36s/bootloader): what the image puts where, and quickload itself on a
-# made-up card. It may write two sectors, 16384 and 18432, on a proven board
-# alone, only over a loader area that is whole, and nothing from 24576 on. QUICKLOAD=FILE tries another
+# made-up card. It may write two sectors, 16384 and 18432, only on the chip and
+# memory it was built for, only over a loader area that is whole, and nothing from 24576 on. QUICKLOAD=FILE tries another
 # quickload, for a red run; FIRST=1 stops at the first fault.
 set -u
 cd "$(dirname "$0")/.."
@@ -22,9 +22,6 @@ printf '#!/bin/sh\necho "zyquick $*" >> "%s/said"\n' "$T" > "$T/lib/zyquick"
 printf '#!/bin/sh\necho "write $1" >> "%s/said"\n' "$T" > "$T/lib/zyquick-write"
 chmod +x "$T/bin/"* "$T/lib/"*
 cp $B/bootloader/quick.sums "$T/lib/"
-# The cases below try the machine with v21 on its list, whatever the list says now
-sed 's/PROVEN="[^"]*"/PROVEN="v21"/' "$Q" > "$T/quickload"
-grep -q 'PROVEN="v21"' "$T/quickload" || bad "no list of boards"
 # The card's first 16 MiB as post-image.sh makes them
 dd if=/dev/zero of="$T/whole" bs=512 count=32768 2> /dev/null
 dd if=plastron/buildroot/board/px2/bootloader/u-boot-px2.bin of="$T/whole" bs=512 seek=64 conv=notrunc 2> /dev/null
@@ -54,7 +51,7 @@ fresh() {
 	echo "zy_board_id=v21" > "$T/boot/r36s-boot.txt"
 	echo 0x4000 > "$T/reg.0xff630004"; echo 0x7fff > "$T/reg.0xff010208"; echo 0x30000001 > "$T/reg.0xff01020c"; echo 4194304 > "$T/unit"
 }
-S=$T/quickload
+S=$Q
 go() { PATH="$T/bin:$PATH" CARD="$T/card" LIB="$T/lib" BOOTMNT="$T/boot" PROC="$T/proc" DROP=/dev/null LOCK="$T/lock" RUN="$T/began" UNIT="$T/unit" sh "$S" "$@" > "$T/log" 2>&1; }
 begin() { rm -f "$T/began"; go begin; }
 same='cmp -s "$T/card" "$T/was"'
@@ -96,7 +93,7 @@ is "and never again" 'now | grep -q "^never: "'
 begin; begin; begin; is "and nothing is written after it" "$same"
 third; : > "$T/proc/device-tree/chosen/zyperos,quick"; : > "$T/said"; begin
 is "a start with the word still there (the charging screen): nothing written, the trial waits" "$trial && [ \"\$(now)\" = trial ] && [ ! -s \"\$T/said\" ]"
-for l in zy_quick=0 zy_board_id=v22; do
+for l in zy_quick=0 zy_pmicrst=0; do
 	third; echo "$l" >> "$T/boot/r36s-boot.txt"; tried; begin; is "$l in the trial: today's loader is back" "$same"; is "$l in the trial: said" '[ "$(now)" = "starts 0" ]'
 	third; echo "$l" >> "$T/boot/r36s-boot.txt"; : > "$T/proc/device-tree/chosen/zyperos,quick"; begin; is "$l with the word still there: today's loader is back" "$same"
 done
@@ -116,29 +113,53 @@ is "a launcher that starts again in one start counts once" '[ "$(cat "$T/boot/qu
 
 never() { # WHAT: three starts write nothing on the card
 	begin; begin; begin; is "$1" "$same"; }
-fresh; echo "zy_board_id=v22" > "$T/boot/r36s-boot.txt"; never "a board that is not proven"
-fresh; rm "$T/boot/r36s-boot.txt"; never "a card that names no board"
-fresh; printf 'R36S clone\0' > "$T/proc/device-tree/model"; never "a clone's tree"
-for l in zy_clone=1 zy_handheld=g350 zy_overlay=x zy_panel=plus zy_panel=rgb20s zy_quick=0; do
-	fresh; echo "$l" >> "$T/boot/r36s-boot.txt"; never "v21 with $l"
+why() { # WHAT WORDS: the log said in one line why the card is not switched on
+	is "$1: the log says why, in one line" '[ "$(grep -c "^quickload: not switched on: " "$T/log")" = 1 ] && grep -q "^quickload: not switched on: .*'"$2"'" "$T/log"'; }
+# Every board of the family, by its own lines in the image's own file and with its tree's own name, is switched on and comes home
+file() { cp $B/r36s-boot.txt "$T/boot/r36s-boot.txt"; for l in "$@"; do echo "$l" >> "$T/boot/r36s-boot.txt"; done; }
+model() { sed -n 's/^[[:space:]]*model = "\(.*\)";.*/\1/p' "$B/$1" | head -n 1; }
+every() { # NAME TREE HANDHELD LINES
+	fresh; m=$(model "$2"); [ -n "$m" ] || bad "$1: no model in $2"; printf '%s\0' "$m" > "$T/proc/device-tree/model"; h=$3; n=$1; shift 3; file "$@"
+	[ -z "$h" ] || echo "zyperos.slot=a zyperos.trial=0 zyperos.handheld=$h" > "$T/proc/cmdline"
+	begin; begin; begin; is "$n ($m): the third start switches" "$trial"
+	tried; begin; is "$n: its trial comes home" 'cmp -s "$T/card" "$T/on"'
+	: > "$T/said"; go; is "$n: its session ends with a record" '[ "$(cat "$T/said")" = "zyquick " ]'; }
+own=dts/rk3326-gameconsole-r36s.dts
+every "a card that names no board" $own ""
+every "a V12" $own "" zy_panel=4 zy_board_id=v12-panel4
+every "a V21" $own "" zy_panel=4v22 zy_light=green zy_board_id=v21
+every "a V22" $own "" zy_panel=4v22 zy_board_id=v22
+every "a V30" $own "" zy_panel=4v22 zy_light=blue zy_board_id=v30
+every "a panel of the owner's own" $own "" zy_panel=mine
+every "a motor added" $own "" zy_panel=4v22 zy_board=motor zy_board_id=v21
+every "an R36S Plus" $own r36splus zy_panel=plus
+every "an R36H" $own r36h zy_panel=4v22 zy_handheld=r36h
+every "an RGB20S" overlays/board-rgb20s.dts rgb20s zy_panel=rgb20s zy_board=rgb20s
+every "an R36XX" overlays/board-r36xx.dts "" zy_panel=4 zy_board=r36xx
+every "an R46H V20" overlays/board-r46h.dts r46h zy_panel=r46h zy_board=r46h zy_handheld=r46h
+every "an R46H V22" overlays/board-r46hv22.dts r46h zy_panel=r46hv22 zy_board=r46hv22 zy_handheld=r46h
+every "an R36H Pro Max" overlays/board-r45hv22.dts r36hpromax zy_panel=r45hv22 zy_board=r45hv22 zy_handheld=r36hpromax
+for o in $B/overlays/clone-*.dts; do o=${o##*/}; o=${o%.dts}; every "a clone, ${o#clone-}" overlays/$o.dts "" zy_clone=${o#clone-}; done
+# Held off by its owner's line, or by a file that cannot be asked
+for l in zy_quick=0 " zy_quick=0" "zy_quick= 0" zy_pmicrst=0 zy_dtb=rk3326-gameconsole-r36s.dtb zy_overlay=overlays/mine.dtbo; do
+	fresh; file zy_board_id=v21 "$l"; never "\"$l\""; why "\"$l\"" "r36s-boot.txt says.*zy_"
+	fresh; printf '#zy_board_id=v21\r\n%s\r\nzy_panel=4\r\n' "$l" > "$T/boot/r36s-boot.txt"; never "\"$l\" in a file of Windows's"
+	fresh; file; printf '%s' "$l" >> "$T/boot/r36s-boot.txt"; never "\"$l\" with no end of line"
 done
-# A tester's line stands for the list of boards, and for nothing else
-for id in zy_board_id=v22 "#"; do
-	fresh; printf '%s\nzy_quick=1\r\n' "$id" > "$T/boot/r36s-boot.txt"; begin; begin; begin; is "zy_quick=1 with $id: the third start switches" "$trial"
-	tried; begin; is "and its trial comes home" 'cmp -s "$T/card" "$T/on"'
-	echo "$id" > "$T/boot/r36s-boot.txt"; begin; is "the line taken out: today's loader is back" "$same"
+fresh; file zy_quick=0 zy_quick=1; never "zy_quick=0 with another zy_quick line below it"
+for l in zy_quick= zy_quick=1 zy_pmicrst=1 zy_dtb= zy_overlay= "zy_board_id=" "zy_board_id=not-sure" "#zy_quick=0"; do
+	fresh; file "$l"; begin; begin; begin; is "\"$l\" holds nothing off" "$trial"
 done
-fresh; echo zy_quick=1 >> "$T/boot/r36s-boot.txt"; printf 'R36S clone\0' > "$T/proc/device-tree/model"; never "zy_quick=1 on a clone's tree"
-for l in zy_clone=1 zy_handheld=g350 zy_board=motor zy_dtb=x zy_overlay=x zy_panel=plus zy_panel=rgb20s zy_quick=0; do
-	fresh; printf 'zy_quick=1\n%s\n' "$l" >> "$T/boot/r36s-boot.txt"; never "zy_quick=1 with $l"
-done
-fresh; echo zy_quick=1 >> "$T/boot/r36s-boot.txt"; echo 0xc000 > "$T/reg.0xff630004"; never "zy_quick=1 on another chip"
-fresh; echo zy_quick=1 >> "$T/boot/r36s-boot.txt"; echo 0xffff > "$T/reg.0xff010208"; never "zy_quick=1 with another memory"
-fresh; echo zy_quick=1 >> "$T/boot/r36s-boot.txt"; echo 8388608 > "$T/unit"; never "zy_quick=1 on a card with a write unit of 8 MB"
-fresh; echo "zyperos.slot=a zyperos.handheld=g350" > "$T/proc/cmdline"; never "another handheld on the kernel's line"
+fresh; rm "$T/boot/r36s-boot.txt"; never "no r36s-boot.txt"; why "no r36s-boot.txt" "did not read"
+fresh; : > "$T/boot/r36s-boot.txt"; never "an empty r36s-boot.txt"; why "an empty r36s-boot.txt" "not whole"
+fresh; file zy_quick=0; head -c 3000 "$T/boot/r36s-boot.txt" > "$T/cut"; cp "$T/cut" "$T/boot/r36s-boot.txt"; never "a cut r36s-boot.txt"; why "a cut r36s-boot.txt" "not whole"
+fresh; rm "$T/boot/r36s-boot.txt"; mkdir "$T/boot/r36s-boot.txt"; never "an r36s-boot.txt that does not read"; why "one that does not read" "did not read"
+is "the board's name is the last line of the image's r36s-boot.txt, so a cut file has none" '[ "$(tail -n 1 $B/r36s-boot.txt)" = "#zy_board_id=v21" ] && [ "$(grep -c "^#*zy_board_id=" $B/r36s-boot.txt)" = 1 ]'
+is "and the line that holds it off is in it, commented out" 'grep -q "^#zy_quick=0\$" $B/r36s-boot.txt'
 fresh; echo "zyperos.slot=b zyperos.trial=1" > "$T/proc/cmdline"; never "a start on trial"
 fresh; echo "zyperos.slot=b zyperos.once=1" > "$T/proc/cmdline"; never "a start for one time"
-fresh; echo 0xc000 > "$T/reg.0xff630004"; never "another chip"
+fresh; echo 0xc000 > "$T/reg.0xff630004"; never "another chip"; why "another chip" "RK3326 with DDR3.*0xc000"
+fresh; echo 0xdfff > "$T/reg.0xff010208"; never "LPDDR3, as the R36 Ultra X has it"; why "LPDDR3" "RK3326 with DDR3"
 fresh; echo 0xffff > "$T/reg.0xff010208"; never "another memory"
 fresh; rm "$T/reg.0xff01020c"; never "a register that does not answer"
 for u in 8388608 67108864 0 ""; do fresh; echo "$u" > "$T/unit"; never "a write unit of \"$u\""; done
@@ -181,8 +202,6 @@ for a in 16384 18432; do
 done
 third; whole "$T/card" 16384; begin; is "a trial's word, copy 1 back and copy 2 not: copy 2 comes back" "$same"
 fresh; blank "$T/card" 16384; cp "$T/card" "$T/was"; never "copy 1 empty before the switch: nothing written"; is "and it is no area of this version" 'now | grep -q "^other "'
-fresh; echo "zy_quick=1" > "$T/boot/r36s-boot.txt"; begin; begin; begin
-is "a tester's line lets another board in" "$trial"
 
 # With the quick loader running: copy 1 cleared, "on"
 quick() { fresh; : > "$T/proc/device-tree/chosen/zyperos,quick"; echo on > "$T/boot/quick.txt"; cp "$T/on" "$T/card"; cp "$T/card" "$T/was"; }
@@ -208,7 +227,7 @@ quick; rm "$T/boot/quick.txt"; begin; is "no quick.txt: today's loader is back" 
 quick; printf '#!/bin/sh\nPATH="%s"\ncase "$*" in *skip=20480*seek=16384*) exit 0 ;; esac\nexec dd "$@"\n' "$PATH" > "$T/bin/dd"; chmod +x "$T/bin/dd"; echo zy_quick=0 >> "$T/boot/r36s-boot.txt"; begin; rm "$T/bin/dd"
 is "the card does not take the write back: said, and no second try" 'grep -q "^never again" "$T/boot/quick.txt"'
 quick; echo 0xc000 > "$T/reg.0xff630004"; begin; go; is "another chip: no record" '[ ! -s "$T/said" ]'
-for l in zy_quick=0 zy_board_id=v22; do
+for l in zy_quick=0 zy_pmicrst=0; do
 	quick; echo "$l" >> "$T/boot/r36s-boot.txt"; go; is "$l: the record goes" '[ "$(cat "$T/said")" = "write clear" ]'; is "$l: no loader write at the end of a session" "$same"
 	begin; is "$l: today's loader is back, byte for byte" 'cmp -s "$T/card" "$T/whole"'; is "$l: said" '[ "$(cat "$T/boot/quick.txt")" = "starts 0" ]'
 done
@@ -227,14 +246,5 @@ for a in 18432 18500; do
 done
 quick; echo zy_quick=0 >> "$T/boot/r36s-boot.txt"; echo "zyperos.slot=b zyperos.trial=1" > "$T/proc/cmdline"; begin; is "off waits for a start that is no trial" "$same"
 
-# THE LIST AS IT SHIPS. Three starts of each card that names no board of it, and nothing is written. An empty list matches nothing
-S=$Q
-list=$(sed -n 's/.*PROVEN="\([^"]*\)".*/\1/p' "$Q" | head -n 1)
-echo "  the list as it ships: \"$list\""
-fresh; rm "$T/boot/r36s-boot.txt"; never "as it ships: no r36s-boot.txt"
-fresh; cp $B/r36s-boot.txt "$T/boot/r36s-boot.txt"; never "as it ships: the image's own r36s-boot.txt"
-for l in "zy_board_id=" "zy_board_id= " "zy_board_id=*" "zy_board_id=not-sure" "zy_quick="; do fresh; echo "$l" > "$T/boot/r36s-boot.txt"; never "as it ships: a card with \"$l\""; done
-case " $list " in *" v21 "*) ;; *) fresh; never "as it ships: v21, which is not in it" ;; esac
-quick; rm "$T/boot/r36s-boot.txt"; go; is "as it ships: no record on a card that names no board" '[ "$(cat "$T/said")" = "write clear" ]'
 [ $fails -eq 0 ] || { echo "quickload: $fails failed"; exit 1; }
 echo "quickload: all fine"
