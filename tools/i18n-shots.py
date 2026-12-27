@@ -353,6 +353,7 @@ EXTRA = {
     "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
     "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
     "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
+    "whatsnew-record": ("demo", "PS1", ["--whatsnew", "record"]),
     "whatsnew-allgames": ("demo", "PS1", ["--whatsnew", "allgames"]),
     "whatsnew-search": ("demo", "PS1", ["--whatsnew", "search"]),
     "whatsnew-network": ("demo", "PS1", ["--whatsnew", "network"]),

@@ -2,19 +2,24 @@
 /* MENU > Help > What's New. See whatsnew.h. */
 #include "whatsnew.h"
 
+#include "album_screen.h"
 #include "design.h"
 #include "ds/layout.h"
 #include "homesys_screen.h"
 #include "i18n.h"
 #include "linebreak.h"
 #include "menu.h"
+#include "menukeys.h"
+#include "menukeys_screen.h"
 #include "mesh_screen.h"
 #include "meshart.h"
 #include "panel.h"
 #include "platform.h"
+#include "recpill.h"
 #include "siteicons.h"
 #include "sys_menu.h"
 #include "sysmenu_screen.h"
+#include "sysrec_screen.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
@@ -105,6 +110,43 @@ static void icon_art(app *a, const siteicon *s, const SDL_Rect *r)
 		}
 }
 
+/* record: a video of any screen. The two buttons are the hotkeys' own */
+static void record_say(char *out, size_t n)
+{
+	char chord[32];
+
+	mk_chord(mk_now(), MK_SHOT, chord, sizeof chord);
+	snprintf(out, n, T(S_WHATSNEW_RECORD_LINE), chord);
+}
+
+/* This handheld, with the recording's own pill at its corner, twelve seconds in */
+static void record_art(app *a, const SDL_Rect *r)
+{
+	const float less = 0.75f;    /* the pill beside a handheld this small */
+	const recpill_look look = { .secs = 12, .lit = true };
+	const int cell = 6, side = 18 * cell, high = 22 * cell;    /* 16 x 20 cells and the outline */
+	const SDL_Rect it = { r->x + (r->w - side) / 2 - 8, r->y + (r->h - high) / 2 + 6, side, high };
+	float sx = 1.0f, sy = 1.0f;
+	SDL_Surface *s;
+	SDL_Texture *t;
+	int w, h;
+
+	meshart_draw(a->r, MA_HANDHELD, &it, cell, 255);
+	SDL_RenderGetScale(a->r, &sx, &sy);
+	if (sx <= 0.0f) sx = 1.0f;
+	recpill_size(sx * less, &look, 0, &w, &h);
+	if (!(s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888))) return;
+	recpill_render(s->pixels, w, h, s->pitch / 4, sx * less, &look, NULL, 0, 0, theme());
+	if ((t = SDL_CreateTextureFromSurface(a->r, s))) {
+		const float pw = (float)w / sx, ph = (float)h / sx;
+
+		SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+		SDL_RenderCopyF(a->r, t, NULL, &(SDL_FRect){ (float)(it.x + it.w + 24) - pw, (float)it.y - 12, pw, ph });
+		SDL_DestroyTexture(t);
+	}
+	SDL_FreeSurface(s);
+}
+
 /* mp4: the music player */
 static void mp4_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_MP4_LINE)); }
 
@@ -174,6 +216,8 @@ static bool power_has(void) { return plat_pwron_count() > 1; }
 
 /* In the order they are shown, the strongest first, the last with no `say` */
 static const news NEWS[] = {
+	/* record */
+	{ "record", S_WHATSNEW_RECORD, NULL, record_say, record_art, sysrec_can, album_screen, 0 },
 	/* mp4 */
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
 	/* search */

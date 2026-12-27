@@ -41,6 +41,32 @@ it = Novità di %s
 vi = Mới trong %s
 ko = %s의 새로운 기능
 
+[whatsnew.record]
+note = A name on that page: a video of any screen, not only of a game. Title Case, as a row's name.
+en = Record Anywhere
+zh-Hans = 随处录制
+es = Grabar en cualquier pantalla
+pt-BR = Gravar em qualquer tela
+fr = Enregistrer partout
+de = Überall aufnehmen
+ja = どこでも録画
+it = Registra ovunque
+vi = Quay ở mọi màn hình
+ko = 어디서나 녹화
+
+[whatsnew.record_line]
+note = Under Record Anywhere: %s is the two buttons as one, MENU+L1 or FN+L1 (hotkeys.shot's). At most three lines of 600 units, beside its picture.
+en = Hold %s on any screen, in a game too. Hold again to stop.
+zh-Hans = 在任意画面长按 %s，游戏中也可。再次长按停止。
+es = Mantén %s en cualquier pantalla o juego. Repite para detener.
+pt-BR = Segure %s em qualquer tela ou jogo. Segure de novo para parar.
+fr = Maintenez %s sur tout écran, en jeu aussi. Recommencez pour arrêter.
+de = Halte überall %s, auch im Spiel. Zum Beenden noch einmal halten.
+ja = ゲーム中も、どの画面でも %s を長押し。もう一度で停止します。
+it = Tieni premuto %s ovunque, anche in gioco. Ripeti per fermare.
+vi = Giữ %s ở mọi màn hình, cả trong trò chơi. Giữ lần nữa để dừng.
+ko = 게임 중에도, 어느 화면에서든 %s을 길게 누르세요. 다시 길게 누르면 멈춰요.
+
 [whatsnew.mp4_line]
 note = Under MP4, the music and video player: what is new in it and how to open it. At most three lines of 600 units, beside its picture.
 en = Now with artists, playlists and lyrics. Press SELECT on the home.

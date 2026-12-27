@@ -102,6 +102,7 @@ APPS = script("HAS_APPS")
 # A row: its `has`, the table's names for its feature (the first one there
 # counts for each handheld; None: shared code, on all of them), and its fact
 ROWS = {
+    "record": ("sysrec_can", ["Recording the whole screen"], helper("zycap")),
     "allgames": (None, ["Search page and All Games"], None),
     "search": (None, ["Search page and All Games"], None),
     "mp4": (None, ["Music player"], None),
@@ -138,6 +139,7 @@ UNDER = {}
 # itself is no proof). A line is asked only for what it says, so shorter words
 # need no change here.
 SAYS = {
+    "record": [("in a game too", "src/sysrec*.c", r"\bbool sysrec_can\(")],
     "allgames": [("Every game on one shelf", "src/*.c", r"\bS_HOME_ALL_GAMES\b")],
     "search": [("covers", "src/search_page.c", r"\btile_take\("),
                ("details", "src/search_page.c", r"\bdetails_open\(")],
