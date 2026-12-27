@@ -122,6 +122,7 @@ check-dc-charger	2.0
 check-design	42.7
 check-design-export	25.0
 check-design-files	2.2
+check-desk	50.3
 check-desk-sockets	0.4
 check-deskcalls	3.0
 check-desktop-gl	5.1
@@ -197,6 +198,7 @@ check-games	4.5
 check-gamestall	3.8
 check-gauge	2.5
 check-gauge-run	3.1
+check-gauge-word	1.0
 check-gbabios	2.2
 check-gblink	0.7
 check-genbootslow	48.7
@@ -266,6 +268,7 @@ check-layout-ratchet	10.0
 check-layout-shots	18.1
 check-levels	3.6
 check-libco	0.9
+check-libpop	79.8
 check-licenses-list	0.6
 check-limit-test	31.0
 check-linebreak	2.1
@@ -299,10 +302,12 @@ check-menu-paths	0.5
 check-menu-rows	60.3
 check-menu-tap	21.5
 check-menubutton	7.0
+check-menukeys	341.7
 check-menumotion	0.9
 check-menus	3.9
 check-menushots	7.5
 check-menusnap	1.1
+check-mergetrain	130.6
 check-mesh	36.5
 check-mesh-page	60.6
 check-mesh-walk	122.5
@@ -573,6 +578,7 @@ check-status	2.8
 check-stick-center	0.5
 check-stickcal	1.6
 check-stickcal-skip	188.2
+check-stickcal-sppad	10.7
 check-stickcal-try	85.2
 check-stickhero	2.2
 check-stickpad	0.8
@@ -619,6 +625,7 @@ check-up-next	8.6
 check-update	55.9
 check-usbdrive	7.8
 check-usbfed	2.7
+check-usbhang	15.1
 check-usbhold	2.5
 check-usblink	3.9
 check-usblog	1.9
