@@ -12,12 +12,12 @@ import importlib.machinery
 import importlib.util
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import scratch  # noqa: E402
 
 BINARY = ROOT / 'build-native/zyperos'
 ASKED = 'Computer Connected'
@@ -72,7 +72,7 @@ def main():
         return 1
     desk, rs = module('desk', ROOT / 'tools/desk'), module('readme_shots', ROOT / 'tools/readme-shots.py')
     cable = module('xferopen_check', ROOT / 'tools/xferopen-check.py').cable
-    tmp = Path(tempfile.mkdtemp(prefix='zycm-'))
+    tmp = Path(scratch.folder('zycm-'))
     rs.demo_card(tmp / 'card', None, {'artwork': {}})
 
     def details(w):

@@ -9,6 +9,8 @@
 #include <string.h>
 #include <strings.h>
 
+#include "textadd.h"
+
 /* ---- the cues ---------------------------------------------------------------- */
 
 void subs_free(sub_list *l)
@@ -66,7 +68,7 @@ bool subs_at(const sub_list *l, double t, char *out, size_t n)
 		const double end = c->end > 0 ? c->end : i + 1 < l->n ? l->v[i + 1].at : c->at + CUE_LONGEST;
 
 		if (t >= end || k + 1 >= n) continue;
-		k += (size_t)snprintf(out + k, n - k, "%s%s", k ? "\n" : "", c->text);
+		text_addf(out, n, &k, "%s%s", k ? "\n" : "", c->text);
 	}
 	return out[0] != '\0';
 }
@@ -124,7 +126,7 @@ static void words(const char *s, size_t len, char *out, size_t n)
 				if ((size_t)(end - s) >= w && !strncmp(s, NAMED[e].name, w)) break;
 			}
 			if (e < sizeof NAMED / sizeof NAMED[0]) {
-				k += (size_t)snprintf(out + k, n - k, "%s", NAMED[e].is);
+				text_addf(out, n, &k, "%s", NAMED[e].is);
 				s += strlen(NAMED[e].name);
 				continue;
 			}
@@ -514,7 +516,7 @@ bool subs_beside(const char *video, const char *file, char *lang, size_t ln, cha
 		snprintf(part, sizeof part, "%.*s", (int)(end - p - 1), p + 1);
 		p = end;
 		if (!lang[0] && (is = lang_word(part))) snprintf(lang, ln, "%s", is);
-		else if (part[0] && k + 1 < tn) k += (size_t)snprintf(title + k, tn - k, "%s%s", k ? " " : "", part);
+		else if (part[0] && k + 1 < tn) text_addf(title, tn, &k, "%s%s", k ? " " : "", part);
 	}
 	return true;
 }

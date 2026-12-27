@@ -14,6 +14,7 @@
 #include "i18n.h"
 #include "macfiles.h"
 #include "mp4ext.h"
+#include "textadd.h"
 #include "vidname.h"
 
 /* The sound MP4 plays, by extension: src/mp4ext.h's list, the daemon's
@@ -1134,7 +1135,8 @@ static void videos_add(ml_videos *v, const char *rel, const char *file)
 		v->text = t;
 		v->cap = cap;
 	}
-	v->len += (size_t)snprintf(v->text + v->len, need, "%s/%s", rel, file) + 1;
+	text_addf(v->text, v->cap, &v->len, "%s/%s", rel, file);
+	v->len++;	/* its 0 */
 	v->n++;
 }
 

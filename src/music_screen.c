@@ -428,13 +428,13 @@ static void more_lines(more_ctx *c, const ms_lib *m, int song, bool now)
 	else snprintf(c->by, sizeof c->by, "%s", s->artist[0] ? s->artist : album);
 	c->facts[0] = '\0';
 	if (now && mp4c_now()->count > 0)
-		at += (size_t)snprintf(c->facts + at, sizeof c->facts - at, "%d / %d", mp4c_now()->index + 1, mp4c_now()->count);
-	if (s->ms > 0 && at < sizeof c->facts) {
+		text_addf(c->facts, sizeof c->facts, &at, "%d / %d", mp4c_now()->index + 1, mp4c_now()->count);
+	if (s->ms > 0) {
 		mmss(part, sizeof part, s->ms / 1000.0);
-		at += (size_t)snprintf(c->facts + at, sizeof c->facts - at, "%s%s", at ? " \xc2\xb7 " : "", part);
+		text_addf(c->facts, sizeof c->facts, &at, "%s%s", at ? " \xc2\xb7 " : "", part);
 	}
-	if (m->albums[s->album].year > 0 && at < sizeof c->facts)
-		snprintf(c->facts + at, sizeof c->facts - at, "%s%d", at ? " \xc2\xb7 " : "", m->albums[s->album].year);
+	if (m->albums[s->album].year > 0)
+		text_addf(c->facts, sizeof c->facts, &at, "%s%d", at ? " \xc2\xb7 " : "", m->albums[s->album].year);
 }
 
 static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
