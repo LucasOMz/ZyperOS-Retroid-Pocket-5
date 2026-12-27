@@ -7,8 +7,11 @@
 In desk mode's dummy window, over its control socket, with freed memory
 scribbled over (MallocScribble on a Mac, MALLOC_PERTURB_ on Linux), since a
 rename and a delete in a game's details, and a Rescan Folder in MP4 over the
-page or over the details, move the games the page is drawn from. Every wait is
-for the screen it leads to (tools/deskwalk.py)."""
+page or over the details, move the games the page is drawn from. The two
+searches beside it, MP4's Search and the one over a game's cheats, are walked
+from their own row and key, for the keyboard they share with it
+(keyboard_search). Every wait is for the screen it leads to
+(tools/deskwalk.py)."""
 import os
 import shutil
 import sqlite3
@@ -79,16 +82,25 @@ def given(base):
     return None
 
 
-def walk(name, settings, steps, more=()):
-    """`steps(w, base, ck)` on a launcher of its own; its results"""
+def say(ok, what):
+    """Each step as it is known: a run stopped at its limit says where"""
+    print(('ok   ' if ok else 'FAIL ') + what, flush=True)
+
+
+def walk(name, settings, steps, more=(), left=None):
+    """`steps(w, base, ck)` on a launcher of its own; its results. `left(base)`
+    leaves a game running on the card, and the launcher is up on its menu"""
     res = []
 
     def ck(ok, what):
         res.append((bool(ok), f'{name}: {what}'))
+        say(*res[-1])
 
     with tempfile.TemporaryDirectory(prefix='zy-search-') as tmp:
         base = Path(tmp) / 'card'
         env = card(base, settings, more)
+        if left:
+            left(base)
         sock = Path(tmp) / 'desk.sock'
         # The screen alone: with no GPU, the handheld drawn around it is most
         # of every frame (5 a second with it, 15 to 20 without)
@@ -102,7 +114,10 @@ def walk(name, settings, steps, more=()):
             proc = subprocess.Popen([str(BIN), '--device', 'pixel2'], env=env, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
         w = dw.Walk(sock, proc, log)
         try:
-            ck(w.up('systems'), 'the launcher is up on the home')
+            if left:
+                ck(w.up('Game'), f'the launcher is up in the game, its menu open ({brief(w)})')
+            else:
+                ck(w.up('systems'), 'the launcher is up on the home')
             steps(w, base, ck)
             ck(proc.poll() is None, 'the launcher still runs')
         finally:
@@ -124,12 +139,17 @@ def key(w):
     return w.state().get('cursor')
 
 
+def types_z(w, title, ck):
+    """z on the empty keyboard called `title`: from q, two rows down"""
+    w.step('down', title, '', lambda: key(w) == 20)
+    w.step('down', title, '', lambda: key(w) == 30)
+    ck(w.step('a', title, 'z'), 'z typed')
+
+
 def search(w, ck):
-    """MENU > Search Games, z typed: from q, two rows down"""
+    """MENU > Search Games, z typed"""
     ck(w.step('a', 'Search Games', '', lambda: key(w) == 10), f'A on Search Games opens the keyboard ({brief(w)})')
-    w.step('down', 'Search Games', '', lambda: key(w) == 20)
-    w.step('down', 'Search Games', '', lambda: key(w) == 30)
-    ck(w.step('a', 'Search Games', 'z'), 'z typed')
+    types_z(w, 'Search Games', ck)
     ck(w.step('start', 'search'), f'START shows the page ({brief(w)})')
 
 
@@ -189,6 +209,64 @@ def closes(w, base, ck):
     w.press('b')
     ck(w.step('a', None, 'q'), f'B on an empty name leaves its keyboard up ({brief(w)})')
     ck(w.step('menu', 'Zap', 'Rename'), f'MENU gives the name up ({brief(w)})')
+
+
+def mp4_closes(w, base, ck):
+    """MP4's Search, a row of its Library: what it finds, and B with nothing
+    left to delete back on the Library, the words not in it the next time"""
+    ck(w.step('select', 'MP4 / Library'), f'SELECT opens MP4 on its Library ({brief(w)})')
+    ck(w.to('down', 'Search', 'MP4 / Library'), f'Down to Search ({brief(w)})')
+    ck(w.step('a', 'Search', '', lambda: key(w) == 10), f'A opens the keyboard ({brief(w)})')
+    types_z(w, 'Search', ck)
+    ck(w.step('start', 'Music / Search') and 'Zulu' in w.state().get('focus', ''),
+       f'START shows the song found ({brief(w)})')
+    ck(w.step('b', 'Search', 'z'), f'B on it: the keyboard, z in it ({brief(w)})')
+    ck(w.step('b', 'Search', ''), 'B deletes the z')
+    shut = w.step('b', 'MP4 / Library', 'Search')
+    ck(shut, f'B with nothing left closes the search, on the Library ({brief(w)})')
+    if not shut:
+        return
+    ck(w.step('a', 'Search', ''), f'A opens it again, empty ({brief(w)})')
+    ck(w.step('b', 'MP4 / Library', 'Search'), f'and B closes it at once ({brief(w)})')
+    ck(w.step('b', 'systems'), f'B on the Library: the home ({brief(w)})')
+
+
+CHEATS = ['Max Cash', 'Zoom Out', 'All Levels Open']
+
+
+def left_running(base):
+    """Zebra Racer as POWER in it leaves it, so the start goes back into it
+    with its menu up, and three cheats for it. The stand-in Diatom holds the
+    game until it is told to stop"""
+    (base / 'root/.playing').write_text('SFC\nZebra Racer.sfc\noff\n')
+    (base / 'root/diatom-ends').write_text('held')
+    cht = base / 'Cheats/SNES/Zebra Racer.cht'
+    cht.parent.mkdir(parents=True)
+    cht.write_text(f'cheats = {len(CHEATS)}\n\n' + ''.join(
+        f'cheat{i}_desc = "{c}"\ncheat{i}_code = "7E0DBF:0{i}"\ncheat{i}_enable = false\n\n'
+        for i, c in enumerate(CHEATS)))
+
+
+def cheats_closes(w, base, ck):
+    """The search over a game's cheats, Y on their list: what it finds, and B
+    with nothing left to delete back on the list, every cheat in it again"""
+    ck(w.to('down', 'Cheats', 'Game'), f'Down to Cheats ({brief(w)})')
+    ck(w.step('a', 'Cheats', CHEATS[0]), f'A opens the list ({brief(w)})')
+    ck(w.rows() == CHEATS, 'every cheat in it')
+    ck(w.step('y', 'Search', '', lambda: key(w) == 10), f'Y opens the keyboard ({brief(w)})')
+    types_z(w, 'Search', ck)
+    ck(w.step('start', 'Cheats', 'Zoom Out'), f'START shows the cheat found ({brief(w)})')
+    ck(w.rows() == ['Zoom Out'], 'and no other')
+    ck(w.step('y', 'Search', 'z'), f'Y again: the keyboard, z in it ({brief(w)})')
+    ck(w.step('b', 'Search', ''), 'B deletes the z')
+    shut = w.step('b', 'Cheats', CHEATS[0])
+    ck(shut, f'B with nothing left closes the search, on the list ({brief(w)})')
+    if not shut:
+        return
+    ck(w.state().get('screen') == 'Cheats' and w.rows() == CHEATS, 'every cheat in it again')
+    ck(w.step('y', 'Search', ''), f'Y opens it again, empty ({brief(w)})')
+    ck(w.step('b', 'Cheats', CHEATS[0]), f'and B closes it at once ({brief(w)})')
+    ck(w.step('b', 'Game', 'Cheats'), f'B on the list: the menu, on Cheats ({brief(w)})')
 
 
 def starts(key):
@@ -358,7 +436,9 @@ def held(w, base, ck):
 
 
 A, Y = starts('a'), starts('y')
-runs = [('details', {}, details), ('B on an empty search', {}, closes), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
+runs = [('details', {}, details), ('B on an empty search', {}, closes),
+        ("MP4's Search", {}, mp4_closes, ['../Music/Singer/Album/01 Zulu.mp3', '../Music/Singer/Album/02 Song.mp3']),
+        ("A game's cheats", {}, cheats_closes, (), left_running), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
         ('A hidden system', {'home.all': 'on', 'home.hidden': 'SFC'}, hidden, ['SNES/Zebra Racerb.sfc']),
         ('A rescan under it', {}, under, SONG), ('A rescan under no games', {}, under_none, SONG),
         ('A rescan under details', {}, under_details, SONG),
@@ -376,8 +456,10 @@ def resumes(steps):
 
 # From its resume point with A, from its beginning with Y
 res.append((resumes(A) and not resumes(Y), 'A resumes the game and Y starts it from its beginning'))
+say(*res[-1])
 bad = [what for ok, what in res if not ok]
-for ok, what in res:
-    print(('ok   ' if ok else 'FAIL ') + what)
+# Once more, together, under the launchers' own logs
+for what in bad:
+    say(False, what)
 print(f'{len(bad)} failed' if bad else 'the Search page: ok')
 sys.exit(bool(bad))
