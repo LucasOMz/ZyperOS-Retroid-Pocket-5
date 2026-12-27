@@ -177,7 +177,7 @@ int main(int argc, char **argv)
 		CK(one(ZYRUN_CARD "/TWIN", NULL, 0) == SENDASK_NAME && one(ZYRUN_CARD "/twin", NULL, 0) == SENDASK_OK,
 		   "two names that differ in capitals alone: the one asked for by its own bytes, and neither for a third spelling");
 	else
-		printf("  skip two names that differ in capitals alone: this disk takes them as one\n");
+		printf("  skipped: two names that differ in capitals alone, this disk takes them as one\n");
 	if (top >= 0) close(top);
 
 	printf("what the app itself could not read\n");

@@ -230,6 +230,7 @@ typedef struct {
 	counts cap;
 	char *why;
 	size_t why_len;
+	int seen[R_COUNT];  /* each key's line in the record being read, 0 before it came */
 } reading;
 
 static const appcat_app *find_app(const appcat_app *apps, int n, const char *id)
@@ -259,6 +260,7 @@ static appcat_result app_line(reading *r, char *v, int lineno)
 		return no(APPCAT_BAD, r->why, r->why_len, lineno, "a second record of %s: an id is there once", id);
 	a = &r->apps[r->cat->napps];
 	memset(a, 0, sizeof *a);
+	memset(r->seen, 0, sizeof r->seen);
 	if (!zypack_number(build, ZYPACK_BUILD_MAX, &a->build))
 		return no(APPCAT_BAD, r->why, r->why_len, lineno, "the build of %s is no whole number from 1 to %ld",
 		          id, ZYPACK_BUILD_MAX);
@@ -279,7 +281,7 @@ static appcat_result app_line(reading *r, char *v, int lineno)
 }
 
 /* One line of the record being read: its key, and its value into the record */
-static appcat_result record_line(reading *r, appcat_app *a, int seen[R_COUNT], const char *key, char *v, int lineno)
+static appcat_result record_line(reading *r, appcat_app *a, const char *key, char *v, int lineno)
 {
 	char *why = r->why;
 	size_t why_len = r->why_len;
@@ -296,10 +298,10 @@ static appcat_result record_line(reading *r, appcat_app *a, int seen[R_COUNT], c
 		return APPCAT_OK;
 	}
 	if (!v) return no(APPCAT_BAD, why, why_len, lineno, "the %s line of %s has no value", key, a->id);
-	if (!RKEYS[k].repeats && seen[k])
+	if (!RKEYS[k].repeats && r->seen[k])
 		return no(APPCAT_BAD, why, why_len, lineno, "a second %s line in the record of %s (the first is line %d)",
-		          key, a->id, seen[k]);
-	seen[k] = lineno;
+		          key, a->id, r->seen[k]);
+	r->seen[k] = lineno;
 
 	switch ((rkey)k) {
 	case R_NAME:
@@ -451,15 +453,15 @@ static appcat_result record_line(reading *r, appcat_app *a, int seen[R_COUNT], c
 }
 
 /* "end-app": the record is whole, or it is none */
-static appcat_result record_ends(reading *r, appcat_app *a, const int seen[R_COUNT], int lineno)
+static appcat_result record_ends(reading *r, appcat_app *a, int lineno)
 {
 	int k;
 
 	for (k = 0; k < R_COUNT; k++)
-		if (RKEYS[k].needed && !seen[k])
+		if (RKEYS[k].needed && !r->seen[k])
 			return no(APPCAT_BAD, r->why, r->why_len, lineno, "the record of %s has no %s line, and every record has one",
 			          a->id, RKEYS[k].name);
-	if (!seen[R_API]) a->api = r->cat->api;
+	if (!r->seen[R_API]) a->api = r->cat->api;
 	return APPCAT_OK;
 }
 
@@ -563,7 +565,6 @@ static appcat_result read_list(char *buf, size_t len, int level, char *room, siz
                                appcat *cat, char *why, size_t why_len)
 {
 	enum { BODY, IN_APP, ENDED, SIGNED } state = BODY;
-	int seen[R_COUNT] = { 0 };
 	appcat_result res;
 	appcat_app *a = NULL;
 	reading r;
@@ -668,20 +669,19 @@ static appcat_result read_list(char *buf, size_t len, int level, char *room, siz
 		case IN_APP:
 			if (!strcmp(line, "end-app")) {
 				if (v) return no(APPCAT_BAD, why, why_len, lineno, "end-app stands alone on its line");
-				if ((res = record_ends(&r, a, seen, lineno)) != APPCAT_OK) return res;
+				if ((res = record_ends(&r, a, lineno)) != APPCAT_OK) return res;
 				state = BODY;
 				break;
 			}
 			if (list_keyword(line))
 				return no(APPCAT_BAD, why, why_len, lineno, "the record of %s has no end-app before this %s line", a->id,
 				          line);
-			if ((res = record_line(&r, a, seen, line, v, lineno)) != APPCAT_OK) return res;
+			if ((res = record_line(&r, a, line, v, lineno)) != APPCAT_OK) return res;
 			break;
 		case BODY:
 			if (!strcmp(line, "app")) {
 				if ((res = app_line(&r, v, lineno)) != APPCAT_OK) return res;
 				a = &r.apps[cat->napps - 1];
-				memset(seen, 0, sizeof seen);
 				state = IN_APP;
 			} else if (!strcmp(line, "end")) {
 				if (!v || (strcmp(v, "0") && !zypack_number(v, APPCAT_APPS_MAX, &num)))

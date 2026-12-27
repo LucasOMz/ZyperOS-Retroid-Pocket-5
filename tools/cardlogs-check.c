@@ -237,7 +237,7 @@ int main(int argc, char **argv)
 	CK(aside() == CARDLOGS_NONE && gone("ZyperOS/logs"), "a folder and a link by its two names are no pack");
 
 	if (geteuid() == 0) {
-		printf("  (root here: a card that is read only was not looked at)\n");
+		printf("  skipped: a card that is read only, its mode does not stop root\n");
 	} else {
 		card();
 		dir("ZyperOS/logs");

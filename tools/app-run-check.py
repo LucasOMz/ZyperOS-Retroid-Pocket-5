@@ -1292,9 +1292,13 @@ def main():
     shells = [(['sh'], 'sh')]
     if shutil.which('dash'):
         shells.append((['dash'], 'dash'))
+    else:
+        print('  skipped: launch.sh run by dash, no dash here')
     if shutil.which('busybox') and subprocess.run(['busybox', 'sh', '-c', 'local x 2> /dev/null; :'],
                                                   capture_output=True).returncode == 0:
         shells.append((['busybox', 'sh'], 'busybox sh'))
+    else:
+        print('  skipped: launch.sh run by the handhelds\' own shell, no busybox here')
     LEVEL.parent.mkdir(exist_ok=True)
     subprocess.run([os.environ.get('CC', 'cc'), '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-O1', '-Isrc', '-o',
                     str(LEVEL), 'tools/zyrun-level.c', 'src/zyrun.c'], cwd=ROOT, check=True)
