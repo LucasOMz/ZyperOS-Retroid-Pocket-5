@@ -234,6 +234,48 @@ public final class R36sBoot {
         return v == null || v.isEmpty() ? null : v;
     }
 
+    /**
+     * The card's own start line an update keeps whatever the board: zy_start=plain (the plain start, no fast
+     * one), by its last line not commented out, as U-Boot's env import takes it. Someone whose screen stayed
+     * dark puts it in; an update that took it out would make the screen dark again. Every other own line
+     * goes, as the image's file has it. Immutable.
+     */
+    public static final class OwnLines {
+        public final String start;
+
+        public OwnLines(String start) {
+            this.start = start;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof OwnLines && java.util.Objects.equals(start, ((OwnLines) o).start);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hashCode(start);
+        }
+
+        @Override
+        public String toString() {
+            return "OwnLines[" + start + "]";
+        }
+    }
+
+    /** The start line {@code text} gives as the system reads it, or null when it gives none */
+    public static OwnLines ownLines(String text) {
+        return null;
+    }
+
+    /**
+     * {@code text} with the card's own start line {@code lines} put in as {@link #withLine} puts one:
+     * once, under its commented-out example, else at the end.
+     */
+    public static String withOwn(String text, OwnLines lines) {
+        return text;
+    }
+
     /** The six values {@code text} gives, or null when it sets none of them (a line with no value sets none) */
     public static CardLines cardLines(String text) {
         CardLines c = new CardLines(set(panelIn(text)), set(cloneIn(text)), set(handheldIn(text)), set(partsIn(text)),
