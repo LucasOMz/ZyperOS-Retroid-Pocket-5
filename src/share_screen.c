@@ -685,8 +685,9 @@ static unsigned long long rows_done(const share_row *rows, int n)
  * the other, each a connection of its own, and one step a drawn frame made
  * three frames of every small file: a port of 1,500 files took minutes. So
  * while files come, the page goes on with the next one for a part of the
- * frame, and waits for it no longer than that. Over any other screen it only
- * goes on with what is there. */
+ * frame, and waits for it no longer than that. Over any other screen it is
+ * one step a pass: a shelf that moves keeps its frame, and one that rests is
+ * passed every few milliseconds (share_polls). */
 #define TAKE_IN_MS 6
 static void take_in(bool moving)
 {
@@ -696,7 +697,7 @@ static void take_in(bool moving)
 		struct pollfd next = { .fd = httpd_fd(), .events = POLLIN };
 		bool did = hare_poll() != 0;
 
-		if (!moving || (!did && !G.recv_page) || engine_ms() - from >= TAKE_IN_MS) return;
+		if (!moving || !G.recv_page || engine_ms() - from >= TAKE_IN_MS) return;
 		if (!did && (next.fd < 0 || poll(&next, 1, 1) < 0)) return;
 	}
 }
@@ -2638,7 +2639,7 @@ static bool to_page(app *a, to_view *tv, target *out)
 	 * finds its row again in the list built since, and A asks that one,
 	 * never a row the player has not seen under the cursor */
 	target held;
-	bool drawn = false;
+	bool drawn = false, seen;
 	unsigned alone = plat_now_ms();      /* since when nobody is on the list */
 	float k;
 
@@ -2691,17 +2692,20 @@ static bool to_page(app *a, to_view *tv, target *out)
 				uisound_play(DS_SOUND_ACCEPT);
 				*out = held;
 				picked = true;
+				to_count_begin(tv);   /* chosen as the page came: counted all the same */
 				break;
 			}
 		}
 		if (!panel_frame(a, lv, &k)) continue;
+		seen = g_pframe.panel.alpha > 0.0f;
 		to_draw(a, tv, k, true);
 		drawn = tv->n > 0;
 		if (drawn) held = tv->t[tv->sel];
-		/* What goes is counted from the page's first frame on, as Storage
-		 * measures a card while its page is up: a large folder keeps nobody
-		 * waiting with no page */
-		to_count_begin(tv);
+		/* What goes is counted from the first frame that shows the page (the
+		 * one it opens with draws nothing of it yet), as Storage measures a
+		 * card while its page is up: a large folder keeps nobody waiting
+		 * with no page */
+		if (seen) to_count_begin(tv);
 #ifdef ZYPEROS_DESK
 		desk_note_focus(T(S_SHARE_SEND_TO), tv->n ? tv->sel : -1, tv->n ? tv->t[tv->sel].name : "");
 #endif
