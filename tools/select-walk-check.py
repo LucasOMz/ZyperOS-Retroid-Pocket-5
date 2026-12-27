@@ -458,12 +458,11 @@ class Checks:
             w.press('x')
             dw.until(lambda: not w.at('games'))
             game = w.state().get('screen')
-            if not check(bool(game) and w.step('select', dw.SHEET) and find(w, TRANSFER), f'the tile, over "{game}"'):
+            if not check(bool(game) and w.step('select', dw.SHEET) and find(w, CABLE), f'the tile, over "{game}"'):
+                return True
+            if not check(w.step('a', CABLE, 'Web Portal'), 'A: its list, on Web Portal'):
                 return True
             w.press('a')
-            if dw.until(lambda: w.at('Computer Connected'), 5):
-                w.to('right', 'Web Portal', 'Computer Connected', 3)
-                w.press('a')
             if not check(r.said("xfer: the page's first frame"), 'its page is up'):
                 return True
             dw.until(lambda: w.at(None, 'the way in'))
