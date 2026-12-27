@@ -65,6 +65,14 @@ static inline const char *ps_sock(void)
 	return p && p[0] ? p : PORT_STATES_SOCK;
 }
 
+/* The helper, or the stand-in a check names */
+static inline const char *ps_helper(void)
+{
+	const char *p = getenv("ZYPEROS_PORTSTATE_HELPER");
+
+	return p && p[0] ? p : PORT_STATES_HELPER;
+}
+
 /* ---- why not ---- */
 
 /* The words the helper gives, and hung: no answer from the helper itself */

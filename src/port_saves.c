@@ -42,7 +42,7 @@ static bool has_states(const system_cfg *s, const char *file)
 	 * box lives in mounts a state cannot bring back. And not PortMaster */
 	if (strcmp(s->core, PORT_CORE) || !strcmp(s->tag, "APPS") || !strcasecmp(file, PM_SCRIPT)) return false;
 	snprintf(list, sizeof list, "%s/portstates.txt", P_ROOT);
-	return !access(PORT_STATES_HELPER, X_OK) && procstates_here() && ps_listed(list, file);
+	return !access(ps_helper(), X_OK) && procstates_here() && ps_listed(list, file);
 }
 
 bool port_saves_resume(const system_cfg *s, const char *folder, const char *file)

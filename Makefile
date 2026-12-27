@@ -2031,6 +2031,11 @@ check-port-needs: native
 check-pmcard: native
 	@python3 tools/pmcard-check.py
 
+# A port that is not on portstates.txt has no row, no helper and no file of
+# save states (tools/port-nostates-check.py)
+check-port-nostates: native
+	@python3 tools/port-nostates-check.py
+
 # MENU > System > Storage with a tab for each card, in the real launcher
 # (tools/storage-walk-check.py): desk mode's dummy window as the R36S,
 # cardslot a state file and a FIFO of the walk's own; the tabs, Use for Games
