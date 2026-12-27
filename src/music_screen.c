@@ -88,12 +88,18 @@
 static ms_lib   g_ms;
 static bool     g_ms_ok;
 static unsigned g_ms_lib, g_ms_idx;
+static bool     g_ms_moved;     /* files of it have other paths (music_paths_moved) */
 
 /* MP4's music as the pages browse it, built again when the library or the
  * index was read again; NULL with no memory */
 static const ms_lib *music(void)
 {
-	if (g_ms_ok && g_ms_lib == g_mp4_gen && g_ms_idx == mp4idx_gen()) return &g_ms;
+	if (g_ms_ok && g_ms_lib == g_mp4_gen && g_ms_idx == mp4idx_gen() &&
+	    (!g_ms_moved || ms_paths_again(&g_mp4, &g_ms))) {
+		g_ms_moved = false;
+		return &g_ms;
+	}
+	g_ms_moved = false;
 	if (g_ms_ok) ms_free(&g_ms);
 	g_ms_ok = ms_build(&g_mp4, mp4idx_get(), &g_ms);
 	g_ms_lib = g_mp4_gen;
@@ -523,6 +529,11 @@ static int song_mark(const ms_lib *m, int song)
 static pl_list  g_fav;
 static bool     g_fav_ok;
 static unsigned g_fav_lib;
+/* The favorites by their paths (src/playlist.h's pl_index), true of g_fav
+ * while g_fav_ix_ok: a page asks of each row it draws, at each frame,
+ * whether its song is one, and the list was walked for each */
+static pl_index g_fav_ix;
+static bool     g_fav_ix_ok;
 
 /* The favorites, a playlist of the card's (src/playlist.h), read again when
  * the library is */
@@ -533,6 +544,7 @@ static pl_list *favs(void)
 		pl_read(g_mp4_root, PL_FAVORITES, &g_fav);
 		g_fav_ok = true;
 		g_fav_lib = g_mp4_gen;
+		g_fav_ix_ok = false;
 	}
 	return &g_fav;
 }
@@ -547,7 +559,12 @@ static void list_written(const char *name)
 
 static bool song_fav(const char *path)
 {
-	return path && pl_find(favs(), path) >= 0;
+	const pl_list *f = favs();
+
+	if (!path) return false;
+	/* With no memory for the table, the walk */
+	if (!g_fav_ix_ok && !(g_fav_ix_ok = pl_index_make(&g_fav_ix, f))) return pl_find(f, path) >= 0;
+	return pl_index_find(&g_fav_ix, f, path) >= 0;
 }
 
 /* Y on a song: a favorite made is a reward, one taken away goes back, as a
@@ -559,6 +576,8 @@ static void song_fav_flip(const char *path)
 
 	if (!path || !path[0]) { uisound_play(DS_SOUND_DENY); return; }
 	at = pl_find(f, path);
+	/* The list changes from here: its table is made again when next asked */
+	g_fav_ix_ok = false;
 	if (at >= 0) pl_remove(f, at);
 	else if (!pl_add(f, path)) { uisound_play(DS_SOUND_DENY); return; }
 	/* The card did not take the file (full, or read only): the favorites are
@@ -609,6 +628,9 @@ void music_paths_moved(void)
 {
 	g_fav_ok = false;
 	g_plays_ok = false;
+	/* The library has the new paths, and the table of them the old: File
+	 * Transfer goes on behind an open page of MP4 */
+	g_ms_moved = true;
 }
 
 void music_heard(void)
@@ -699,12 +721,10 @@ const char *music_sleep_text(void)
  * library's own order) */
 static int song_at(const ms_lib *m, const char *path)
 {
-	int al = path ? ml_album_of(&g_mp4, path) : -1, j;
-
-	if (!m || al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return -1;
-	for (j = 0; j < g_mp4.albums[al].n; j++)
-		if (!strcmp(g_mp4.tracks[g_mp4.albums[al].first + j].path, path)) return m->albums[al].first + j;
-	return -1;
+	/* By the songs' table of paths (src/mp4songs.h). It was a walk of the
+	 * albums and then of the album's files, for each song of a playlist
+	 * and three times for each row of Up Next at each frame. */
+	return ms_song_at(&g_mp4, m, path);
 }
 
 /* ---- a song's details (DESIGN.md 11.92): what can be done with it, on X ------------ */
@@ -1903,7 +1923,10 @@ static const char *queue_end_of(void *ctx, int i)
 static void queue_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
 {
 	const char *path = queue_path(i);
-	int al = path ? ml_album_of(&g_mp4, path) : -1;
+	const ms_lib *m = music();
+	const int song = song_at(m, path);
+	/* A song's album by the song; a book's or a video's by the albums */
+	int al = song >= 0 ? m->songs[song].album : path ? ml_album_of(&g_mp4, path) : -1;
 
 	(void)ctx; (void)ink;
 	if (al >= 0) cover_in(g_lead_app, al, THUMB_PX, thumb_box(box));
