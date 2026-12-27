@@ -38,7 +38,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | USB Wi-Fi adapter turned off with the handheld | Yes | No (hardware) | No (hardware) | Yes | No (hardware) | Yes | No (hardware) | No (hardware) | Not tried yet | Not tried yet | No (hardware) | No (hardware) | No (hardware) |
 | Flash Drive | Yes | Yes | Yes | Yes | Not built yet | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
 | A phone's internet over USB | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Not tried yet | Not tried yet |
-| USB pads and keyboards | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
+| USB pads and keyboards | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Sound on a USB-C DAC | Yes | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Yes | Not tried yet |
 | File Transfer over the cable | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet |
 | SSH over the cable | Yes | Yes | Yes | Yes | Not built yet | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Not tried yet |
@@ -420,15 +420,24 @@ Yes where its port can be a USB host (usbrole's `ROLE` in its board's `etc/defau
 
 ### USB pads and keyboards
 
-- **GKD Pixel 2, TrimUI Brick, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not built yet): its system leaves out the driver of USB pads and keyboards.
+- **GKD Pixel 2** (Not tried yet): nobody has plugged one into a GKD Pixel 2 yet. ([Board #402](https://zyperos.com/board/402))
+- **TrimUI Brick** (Not tried yet): nobody has plugged one into a Brick yet. ([Board #402](https://zyperos.com/board/402))
 - **TrimUI Smart Pro** (Not built yet): its USB port gives no power, and its system leaves out the driver.
+- **R36S** (Not tried yet): nobody has plugged one into an R36S yet. ([Board #402](https://zyperos.com/board/402))
 - **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): its USB port only connects to a computer for now.
+- **BatleXP G350** (Not tried yet): nobody has plugged one into a G350 yet. ([Board #402](https://zyperos.com/board/402))
+- **R36S Plus** (Not tried yet): nobody has plugged one into an R36S Plus yet. ([Board #402](https://zyperos.com/board/402))
+- **R36H** (Not tried yet): nobody has plugged one into an R36H yet. ([Board #402](https://zyperos.com/board/402))
+- **Powkiddy RGB20S** (Not tried yet): nobody has plugged one into an RGB20S yet. ([Board #402](https://zyperos.com/board/402))
+- **TrimUI Brick Pro** (Not tried yet): nobody has plugged one into a Brick Pro yet. ([Board #402](https://zyperos.com/board/402))
+- **R36H Pro Max** (Not tried yet): its USB ports have not been tried. ([Board #402](https://zyperos.com/board/402))
+- **R36 Ultra X** (Not tried yet): nobody has plugged one into an R36 Ultra X yet. ([Board #402](https://zyperos.com/board/402))
 
 <details><summary>How the table knows</summary>
 
-Yes where its port can be a USB host and its kernel has `CONFIG_USB_HID`.
+Yes where its port can be a USB host, its kernel has `CONFIG_USB_HID` and the profile's `usb_port.pads` is on.
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X: its kernel leaves out USB keyboards and pads (`CONFIG_USB_HID`)
+- TrimUI Smart Pro: its kernel leaves out USB keyboards and pads (`CONFIG_USB_HID`)
 - Anbernic RG35XX SP: its kernel has the drivers; its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)
 - TrimUI Smart Pro S: its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)
 

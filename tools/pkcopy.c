@@ -11,6 +11,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../src/device/evcode.h"
 #include "../src/portpad.h"
 
 #ifdef __linux__
@@ -114,6 +115,20 @@ static bool bits(int real, int fd, int ev, int max, unsigned long set)
 }
 #endif
 
+bool pkcopy_clicks(const unsigned long *keys)
+{
+	/* SDL's order: from BTN_JOYSTICK to KEY_MAX, then what is below it */
+	enum { FIRST = 0x120, LAST = 0x2ff, LONG = 8 * (int)sizeof(long) };
+	static const int CLICK[2] = { EVC_BTN_THUMBL, EVC_BTN_THUMBR };
+
+	for (int i = 0; i < 2; i++) {
+		if ((keys[CLICK[i] / LONG] >> (CLICK[i] % LONG)) & 1) continue;
+		for (int k = 0; k <= LAST; k++)
+			if ((k > CLICK[i] || k < FIRST) && (keys[k / LONG] >> (k % LONG)) & 1) return false;
+	}
+	return true;
+}
+
 bool pkcopy_ff_safe(const char *release, bool sign)
 {
 	int major = 0, minor = 0;
@@ -141,7 +156,7 @@ bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, cons
 	for (int k = 0; k < PKCOPY_EFFECTS; k++) c->real_id[k] = -1;
 #ifdef __linux__
 	static const uint16_t STICKS[4] = { ABS_X, ABS_Y, ABS_RX, ABS_RY };
-	unsigned long ev[NLONGS(EV_MAX + 1)], props[NLONGS(INPUT_PROP_MAX + 1)], abs[NLONGS(ABS_MAX + 1)];
+	unsigned long ev[NLONGS(EV_MAX + 1)], keys[NLONGS(KEY_MAX + 1)], props[NLONGS(INPUT_PROP_MAX + 1)], abs[NLONGS(ABS_MAX + 1)];
 	struct uinput_setup us;
 	struct input_id id;
 	char sys[64] = "", dir[160];
@@ -164,8 +179,11 @@ bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, cons
 	if (HAS(ev, EV_KEY) && (ioctl(c->fd, UI_SET_EVBIT, EV_KEY) < 0 ||
 	                        !bits(real, c->fd, EV_KEY, KEY_MAX, UI_SET_KEYBIT)))
 		goto fail;
-	if (sticks && (ioctl(c->fd, UI_SET_EVBIT, EV_KEY) < 0 || ioctl(c->fd, UI_SET_KEYBIT, BTN_THUMBL) < 0 ||
-	               ioctl(c->fd, UI_SET_KEYBIT, BTN_THUMBR) < 0))
+	memset(keys, 0, sizeof keys);
+	if (sticks && HAS(ev, EV_KEY) && ioctl(real, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0) goto fail;
+	if (sticks && pkcopy_clicks(keys) &&
+	    (ioctl(c->fd, UI_SET_EVBIT, EV_KEY) < 0 || ioctl(c->fd, UI_SET_KEYBIT, BTN_THUMBL) < 0 ||
+	     ioctl(c->fd, UI_SET_KEYBIT, BTN_THUMBR) < 0))
 		goto fail;
 	if (HAS(ev, EV_REL) && (ioctl(c->fd, UI_SET_EVBIT, EV_REL) < 0 ||
 	                        !bits(real, c->fd, EV_REL, REL_MAX, UI_SET_RELBIT)))

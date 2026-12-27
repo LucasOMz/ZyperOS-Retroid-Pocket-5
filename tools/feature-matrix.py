@@ -843,7 +843,7 @@ def phone_net(h):
 
 def usb_pads(h):
     if h.img.usb_host() and h.img.kernel_on("USB_HID"):
-        return yes()
+        return yes() if h.v("usb_port.pads") else no("its profile's `usb_port.pads` is off")
     if not h.img.usb_host():
         return no("its port is never a USB host (its board's `etc/default/usbrole`, `ROLE=device`)")
     return no("its kernel leaves out USB keyboards and pads (`CONFIG_USB_HID`)")
@@ -1574,9 +1574,10 @@ ROWS = [
             "platform layer (`src/device/usbhost.c`)",
         check="`make check-usbrole`", guide="plugging-something-in"),
     row("Connections", "USB pads and keyboards",
-        "Yes where its port can be a USB host and its kernel has `CONFIG_USB_HID`",
-        usb_pads, ["pkg:USBROLE"],
-        add="`CONFIG_USB_HID` in its kernel and a port that powers one", check=""),
+        "Yes where its port can be a USB host, its kernel has `CONFIG_USB_HID` and the profile's `usb_port.pads` is on",
+        usb_pads, ["pkg:USBROLE", "usb_port.pads"],
+        add="`CONFIG_USB_HID` in its kernel, a port that powers one, and `usb_port.pads` in its profile",
+        check="`make check-outpad`, `make check-ownkeys`", guide="a-usb-pad-or-keyboard"),
     row("Connections", "Sound on a USB-C DAC",
         "Yes where its port can be a USB host and its kernel has `CONFIG_SND_USB_AUDIO`",
         usb_dac, ["pkg:USBROLE"],

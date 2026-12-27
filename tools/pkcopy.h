@@ -71,10 +71,18 @@ typedef struct {
  * force feedback at `ff_node`, or with none ("") the plain line `line`, or
  * none (NULL); at `pct` percent. False, with a line on stderr, where it
  * cannot be made; `c->fd` is -1 then. With `sticks` the copy has two sticks
- * and their clicks besides, those of them the joypad has not: for a USB pad
+ * and their clicks (pkcopy_clicks) besides, those of them the joypad has not: for a USB pad
  * that plays through it (portkeys's usb_*). */
 bool pkcopy_open(pkcopy *c, int real, const char *name, const char *uinput, const char *ff_node,
                  const pkmotor_line *line, int pct, bool sticks);
+
+/* Whether the sticks' clicks may be added to a joypad that sends the EV_KEY
+ * codes in `keys` (a bitmap of the kernel's, to KEY_MAX): not where one of its
+ * own buttons comes after them. SDL and joydev number a pad's buttons in the
+ * codes' order, and PortMaster's mappings, PICO-8's and a port's saved ones
+ * go by the number: on the Pixel 2 the d-pad and MENU would each be two
+ * further on. */
+bool pkcopy_clicks(const unsigned long *keys);
 
 /* The range of an axis that `sticks` gave the copy: both ways from 0 */
 #define PKCOPY_STICK 0x7fff

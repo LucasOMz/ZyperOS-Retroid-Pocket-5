@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "pkcopy.h"
+#include "../src/device/evcode.h"
 
 static int fails, checks;
 
@@ -109,6 +110,53 @@ static void effects(unsigned t)
 
 	pkm_init(&k); up(&k, 200, 0xFFFF, 0, 0, t); play(&k, 200, 1, t);
 	ck(!pkm_pin(&k, t), "an effect past the last is none");
+}
+
+/* A port's pad keeps its own buttons' numbers with a USB pad's sticks on it.
+ * number() is SDL's: the codes from BTN_JOYSTICK on, then those below. */
+#define LONG (8 * (int)sizeof(long))
+static int number(const unsigned long *keys, int code)
+{
+	int n = 0;
+
+	for (int i = 0; i < 0x300; i++) {
+		const int k = (0x120 + i) % 0x300;
+
+		if (k == code) return n;
+		n += (int)((keys[k / LONG] >> (k % LONG)) & 1);
+	}
+	return -1;
+}
+
+static void clicks(void)
+{
+	static const struct { const char *who; bool add; int code[20]; } PADS[] = {
+		{ "the Pixel 2's pad, its d-pad and MENU after them, gets no clicks", false,
+		  { EVC_BTN_SOUTH, EVC_BTN_EAST, EVC_BTN_NORTH, EVC_BTN_WEST, EVC_BTN_TL, EVC_BTN_TR, EVC_BTN_TL2, EVC_BTN_TR2,
+		    EVC_BTN_SELECT, EVC_BTN_START, EVC_BTN_DPAD_UP, EVC_BTN_DPAD_DOWN, EVC_BTN_DPAD_LEFT, EVC_BTN_DPAD_RIGHT,
+		    EVC_BTN_TRIGGER_HAPPY1 } },
+		{ "the Brick's has both already", true,
+		  { EVC_BTN_SOUTH, EVC_BTN_EAST, EVC_BTN_SELECT, EVC_BTN_START, EVC_BTN_MODE, EVC_BTN_THUMBL, EVC_BTN_THUMBR,
+		    EVC_BTN_DPAD_UP, EVC_BTN_DPAD_DOWN } },
+		{ "one with nothing after them gets both", true, { EVC_BTN_SOUTH, EVC_BTN_EAST, EVC_BTN_START } },
+		{ "one with the right click alone gets none", false, { EVC_BTN_SOUTH, EVC_BTN_THUMBR } },
+		{ "one with a key below BTN_JOYSTICK, numbered last, gets none", false, { EVC_BTN_SOUTH, EVC_KEY_VOLUMEUP } },
+	};
+
+	for (int i = 0; i < (int)(sizeof PADS / sizeof PADS[0]); i++) {
+		unsigned long was[0x300 / LONG + 1] = { 0 }, now[0x300 / LONG + 1];
+		bool same = true;
+
+		for (int k = 0; k < 20 && PADS[i].code[k]; k++)
+			was[PADS[i].code[k] / LONG] |= 1ul << (PADS[i].code[k] % LONG);
+		ck(pkcopy_clicks(was) == PADS[i].add, PADS[i].who);
+		memcpy(now, was, sizeof now);
+		now[EVC_BTN_THUMBL / LONG] |= 1ul << (EVC_BTN_THUMBL % LONG);
+		now[EVC_BTN_THUMBR / LONG] |= 1ul << (EVC_BTN_THUMBR % LONG);
+		for (int k = 0; k < 20 && PADS[i].code[k]; k++)
+			same = same && number(was, PADS[i].code[k]) == number(now, PADS[i].code[k]);
+		ck(same == PADS[i].add, "and only so do its own buttons keep their numbers");
+	}
 }
 
 static void share(void)
@@ -207,6 +255,7 @@ int main(void)
 	effects(1000);
 	effects(0u - 300u);     /* the clock wraps inside each case */
 	share();
+	clicks();
 	kernels();
 #ifdef __linux__
 	helper();

@@ -109,7 +109,17 @@ rg35xxsp | A phone's internet over USB | unbuilt | its USB port only connects to
 g350 | A phone's internet over USB | untried | nobody has tried a phone on a G350 yet // `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and `usbrole` makes its port a host (`ROLE=demand`)
 r36splus | A phone's internet over USB | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a phone on that port yet // `CONFIG_USB_NET_RNDIS_HOST=m` in `board/px2/linux-px2.config`, and its port is a host (`ROLE=host`, the R36S's image)
 r46h | A phone's internet over USB | untried | it works on the R36S, the R36H and the RGB20S, and nobody has tried it on an R46H yet
-* | USB pads and keyboards | unbuilt | its system leaves out the driver of USB pads and keyboards
+pixel2 | USB pads and keyboards | untried | nobody has plugged one into a GKD Pixel 2 yet | board/402
+r36s | USB pads and keyboards | untried | nobody has plugged one into an R36S yet | board/402
+g350 | USB pads and keyboards | untried | nobody has plugged one into a G350 yet | board/402
+r36splus | USB pads and keyboards | untried | nobody has plugged one into an R36S Plus yet | board/402
+r36h | USB pads and keyboards | untried | nobody has plugged one into an R36H yet | board/402
+rgb20s | USB pads and keyboards | untried | nobody has plugged one into an RGB20S yet | board/402
+r46h | USB pads and keyboards | untried | nobody has plugged one into an R46H yet | board/402
+r36ultrax | USB pads and keyboards | untried | nobody has plugged one into an R36 Ultra X yet | board/402
+r36hpromax | USB pads and keyboards | untried | its USB ports have not been tried | board/402
+brick | USB pads and keyboards | untried | nobody has plugged one into a Brick yet | board/402
+brickpro | USB pads and keyboards | untried | nobody has plugged one into a Brick Pro yet | board/402
 rg35xxsp | USB pads and keyboards | unbuilt | its USB port only connects to a computer for now // its kernel has the drivers
 smartpro | USB pads and keyboards | unbuilt | its USB port gives no power, and its system leaves out the driver
 smartpros | USB pads and keyboards | unbuilt | its USB port only connects to a computer for now

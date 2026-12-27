@@ -2221,7 +2221,8 @@ stick is the d-pad, and its sticks work from the port's next start.
 - **What does not work.** Pads over Bluetooth: USB only. A Switch Pro
   Controller on the Brick and the Brick Pro, which have no driver for it. And
   joysticks whose buttons have numbers and no names, since nothing says which
-  one is A. A few ports that cannot use ZyperOS's own pad look for the USB pad
+  one is A. On the Pixel 2, the clicks of a pad's sticks do nothing in a port.
+  A few ports that cannot use ZyperOS's own pad look for the USB pad
   by themselves, and may take it as a second one.
 - **POWER is the handheld's own.** Nothing plugged in turns it off or locks
   it, a keyboard's power key included.
