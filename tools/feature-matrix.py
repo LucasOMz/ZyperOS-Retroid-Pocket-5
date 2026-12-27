@@ -1769,6 +1769,7 @@ PLUMBING = {
     "pvr-ge8300": "the A133 images' GPU libraries",
     "px2sim": "the QEMU image's stand-in hardware",
     "rg35xxsp-rootswitch": "the RG35XX SP's first program, which finds the root",
+    "sdl2-states": "the SDL2 that a port with save states loads, beside the system's",
     "smartpros-kmods": "the Smart Pro S's kernel modules (Wi-Fi and Bluetooth)",
     "splash": "the boot animation, on every image",
     "zoneinfo": "the time zones, on every image",
