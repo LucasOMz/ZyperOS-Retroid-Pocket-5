@@ -301,9 +301,11 @@ static rgb floodlight(uint32_t ms)
 	return mix(COLOR[at % n], COLOR[(at + 1) % n], k * k * (3 - 2 * k));
 }
 
+int clockplace_cathedral_x(const scene *s) { return s->w * 78 / 100 - CATHEDRAL_W / 2; }
+
 static void cathedral(scene *s)
 {
-	const int cx = s->w * 78 / 100, x0 = cx - CATHEDRAL_W / 2, foot = (int)grass_top(cx, s->w, s->h) - 4, y0 = foot - CATHEDRAL_H + 1;
+	const int cx = s->w * 78 / 100, x0 = clockplace_cathedral_x(s), foot = (int)grass_top(cx, s->w, s->h) - 4, y0 = foot - CATHEDRAL_H + 1;
 	const float night = s->stars > .08f ? .35f + .65f * s->stars : 0;
 	const rgb flood = floodlight(s->now->ms);
 

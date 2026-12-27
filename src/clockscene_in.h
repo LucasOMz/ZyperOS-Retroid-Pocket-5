@@ -36,11 +36,13 @@ typedef struct {
 	float glint;                 /* a light that goes over the digits: its cell from their left, or -1 */
 	uint32_t egg_t;
 	bool night;
+	int car_x0, car_x1;          /* the columns his friend's car is on, first and last; both 0 without it */
+	int him_x;                   /* the column of Zyper's middle, for the check */
 } scene;
 
 enum { SEASON_SPRING, SEASON_SUMMER, SEASON_AUTUMN, SEASON_WINTER };
 enum { WX_CLEAR, WX_CLOUD, WX_RAIN, WX_STORM, WX_SNOW, WX_FOG, WX_RAINBOW };
-enum { DAY_NONE, DAY_NEWYEAR, DAY_XMAS, DAY_JUNINA, DAY_HALLOWEEN, DAY_EASTER, DAY_BIRTHDAY, DAY_DOG, DAY_CITY };
+enum { DAY_NONE, DAY_NEWYEAR, DAY_XMAS, DAY_JUNINA, DAY_HALLOWEEN, DAY_EASTER, DAY_BIRTHDAY, DAY_DOG, DAY_CITY, DAY_FRIEND };
 enum { SKY_AURORA = 1, SKY_COMET = 2, SKY_BLOOD = 4, SKY_SHINY = 8, SKY_BALLOON = 16, SKY_METEORS = 32, SKY_BONECLOUD = 64 };
 enum { HAT_NONE, HAT_SANTA, HAT_STRAW, HAT_PARTY, HAT_CROWN, HAT_SHADES };
 
@@ -154,6 +156,10 @@ static inline float grass_top(int x, int w, int h)
 /* The land and what stands on it, by the place (src/clockplace.c) */
 void clockplace_draw(scene *s);
 float clockplace_hill(int x, int h);
+/* Maringa's cathedral: its first column. It is PIXEL_THINGS_CLOCK_CATHEDRAL_W wide, and a palm stands on either
+ * side of it, PALMS columns with the air between */
+int clockplace_cathedral_x(const scene *s);
+#define PALMS (6 + PIXEL_THINGS_CLOCK_PALM_W / 2 + 1)
 /* One of the meadow's fireflies: where, and how bright */
 void clockplace_firefly(const scene *s, int i, int *x, int *y, float *glow);
 #define FIREFLIES 9
@@ -179,6 +185,12 @@ bool clockmore_night(const struct tm *tm);
 /* Which thing he gets up to, as clockscene_egg, and whether a minute of its own is on */
 int clockzyper_pick(const clockscene_now *now, const scene *s, uint32_t *t);
 bool clockzyper_has_flies(int egg);
+/* His friend and his friend's car (src/clockfriend.c): a frame of src/clockfriend.h, his middle at `cx`, his
+ * paws on row `foot`, the ground under him darker by `shade`; the car's middle at `cx`, its wheels on row
+ * `foot`, its nose to the right when `right`, `gone` the cells it has come, for their turn, `lamp` how far its
+ * lamp is on, 0 to 1 */
+void clockfriend_him(scene *s, int frame, int cx, int foot, bool left, float shade);
+void clockfriend_car(scene *s, int cx, int foot, bool right, float gone, float lamp);
 int clockscene_bonecloud_x(const scene *s);
 
 /* Zyper, and what he is up to (src/clockzyper.c): what is behind the digits,

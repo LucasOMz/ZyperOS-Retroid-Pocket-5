@@ -34,6 +34,12 @@ static void easter(int year, int *mon, int *mday)
 	*mday = (h + l - 7 * m + 114) % 31 + 1;
 }
 
+/* His friend's day */
+static bool friends_day(int mon, int mday)
+{
+	return mon == 4 && mday == 23;
+}
+
 static int day_of(const struct tm *tm, bool south)
 {
 	const int m = tm->tm_mon, d = tm->tm_mday;
@@ -46,6 +52,7 @@ static int day_of(const struct tm *tm, bool south)
 	if (m == 10 && d == 5) return DAY_BIRTHDAY;
 	if (m == 7 && d == 26) return DAY_DOG;
 	if (south && m == 4 && d == 10) return DAY_CITY;
+	if (friends_day(m, d)) return DAY_FRIEND;
 	easter(tm->tm_year + 1900, &em, &ed);
 	return m == em && d == ed ? DAY_EASTER : DAY_NONE;
 }
@@ -89,8 +96,13 @@ static int weather_of(const struct tm *tm, bool south, int season, float *much)
 	 * and snow comes, each over its minutes, and not one for the other at a stroke */
 	const bool last = tm->tm_mday >= LEN[tm->tm_mon] + (tm->tm_mon == 1 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
 	const int mon_was = hour == 0 && tm->tm_mday == 1 ? (tm->tm_mon + 11) % 12 : tm->tm_mon, mon_next = hour == 22 && last ? (tm->tm_mon + 1) % 12 : tm->tm_mon;
-	const int was = spell_kind(spell - 1, mon_was, (hour + 22) % 24, south, season_of(mon_was, south)), is = spell_kind(spell, tm->tm_mon, hour, south, season),
-	          next = spell_kind(spell + 1, mon_next, (hour + 2) % 24, south, season_of(mon_next, south));
+	/* His friend's day is a fair one, each spell of it clear: so the weather before it goes over its
+	 * minutes as the day comes, and the weather after it comes over its own as the day ends */
+	const bool fair_was = friends_day(tm->tm_mon, tm->tm_mday - (hour == 0)), fair = friends_day(tm->tm_mon, tm->tm_mday),
+	           fair_next = friends_day(tm->tm_mon, tm->tm_mday + (hour == 22));
+	const int was = fair_was ? WX_CLEAR : spell_kind(spell - 1, mon_was, (hour + 22) % 24, south, season_of(mon_was, south)),
+	          is = fair ? WX_CLEAR : spell_kind(spell, tm->tm_mon, hour, south, season),
+	          next = fair_next ? WX_CLEAR : spell_kind(spell + 1, mon_next, (hour + 2) % 24, south, season_of(mon_next, south));
 	float k = 1;
 
 	/* After rain, with the sun up, a rainbow for half an hour */
