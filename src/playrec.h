@@ -38,8 +38,10 @@ void playrec_stale(const char *path);
 /* The waiting removal, if it still waits: for the start's list */
 void playrec_stale_go(void);
 
-/* "off" as the record's third line, written out. Nothing with no record.
- * A record whose removal waits is removed, not marked */
+/* `lines` put under the record, written out ("off", src/place.c). Nothing with
+ * no record. A record whose removal waits is removed, not marked */
+void playrec_mark(const char *path, const char *lines);
+/* ...the one line "off" */
 void playrec_mark_clean(const char *path);
 
 /* Does a removal wait? */

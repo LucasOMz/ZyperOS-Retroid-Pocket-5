@@ -14,5 +14,5 @@ SAVEONE_CHECK_SRC := src/saveone.c src/syncconfl.c src/syncolder.c src/syncfile.
 
 build-native/saveone-check: tools/saveone-check.c $(SAVEONE_CHECK_SRC) tools/saveone-step.h src/saveone.h src/syncolder.h src/safemove.h src/psfo.h src/syncconfl.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Drename=step_rename -Dunlink=step_unlink -include tools/saveone-step.h \
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) -Drename=step_rename -Drenameat=step_renameat -Dunlink=step_unlink -Dunlinkat=step_unlinkat -include tools/saveone-step.h \
 	      -o $@ tools/saveone-check.c $(SAVEONE_CHECK_SRC)

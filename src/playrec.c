@@ -56,7 +56,7 @@ void playrec_stale_go(void)
 	pthread_mutex_unlock(&g_rec);
 }
 
-void playrec_mark_clean(const char *path)
+void playrec_mark(const char *path, const char *lines)
 {
 	FILE *f;
 
@@ -67,13 +67,15 @@ void playrec_mark_clean(const char *path)
 		g_stale = false;
 		remove(g_stale_path);
 	} else if (access(path, F_OK) == 0 && (f = fopen(path, "a"))) {
-		fputs("off\n", f);
+		fputs(lines, f);
 		fflush(f);
 		fsync(fileno(f));
 		fclose(f);
 	}
 	pthread_mutex_unlock(&g_rec);
 }
+
+void playrec_mark_clean(const char *path) { playrec_mark(path, "off\n"); }
 
 bool playrec_stale_waits(void)
 {

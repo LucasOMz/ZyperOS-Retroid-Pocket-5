@@ -113,8 +113,9 @@ for d in "$Z"/*.h; do
 	(
 		export SDCARD ZYPEROS_DIR=$SDCARD/ZyperOS
 		LOG=/dev/null
+		unset ZYPEROS_HEADLESS ZYPEROS_VENDOR   # who runs the checks set them, not launch.sh
 		. "sd/$id/device.sh" > /dev/null 2>&1
-		eval "$(sed -n '/^export BIOS_PATH=/,/^export ZYPEROS_DIATOM_SOCKET=/p' sd/zyperos/launch.sh)"
+		eval "$(sed -n '/^export BIOS_PATH=/,/^export ZYPEROS_DIATOM_SOCKE[T]=/p' sd/zyperos/launch.sh)"
 		env | grep -E '^(BIOS_PATH|ROMS_PATH|SAVES_PATH|CORES_PATH|SHARED_USERDATA_PATH|LOGS_PATH|USERDATA_PATH|HOME|SDCARD|ZYPEROS_[A-Z_]*)=' |
 			grep -v '^ZYPEROS_DIR=' | sort
 	) > "$T/theirs"
@@ -148,6 +149,19 @@ EOF
 	[ -f "$P/board/$board/start-hot.txt" ] || fail "no list of what the $id's start reads"
 	echo "zystart: the $id's launcher has launch.sh's $(wc -l < "$T/ours" | tr -d ' ') words"
 done
+
+# A USB Bluetooth adapter's words, which both set only with its service in the
+# image. The launcher that starts first has no other way to know of it
+sed -n '/^if \[ -x \/usr\/lib\/zyperos\/usb-bt \]/,/^fi/p' sd/zyperos/launch.sh | grep '^	export ' > "$T/bt.sh"
+( unset ALSA_CONFIG_PATH; . "$T/bt.sh"; env | grep -E '^(ALSA_CONFIG_PATH|ZYPEROS_USB_BT|ZYPEROS_BT_PCM)=' | sort ) > "$T/theirs"
+{ printf '#include <stdio.h>\n'; sed -n '/^#define BT_RUN /p; /^static const char \*const bt_words\[\]/,/^};/p' $Z/zystart.c
+  printf 'int main(void)\n{\n\tfor (size_t i = 0; i < sizeof bt_words / sizeof *bt_words; i++) printf("%%s=%%s\\n", bt_words[i][0], bt_words[i][1]);\n\treturn 0;\n}\n'
+} > "$T/words.c"
+${CC:-cc} -o "$T/words" "$T/words.c"
+"$T/words" | sort > "$T/ours"
+[ "$(wc -l < "$T/theirs")" -eq 3 ] || fail "launch.sh's words for a USB Bluetooth adapter are not where this check reads them"
+diff "$T/theirs" "$T/ours" || fail "launch.sh's words for a USB Bluetooth adapter (<) and zystart's (>) differ"
+echo "zystart: and its words for a USB Bluetooth adapter"
 
 # Its place in an image: one that has the lines it changes, one that lost one
 R=$T/root

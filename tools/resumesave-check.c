@@ -139,6 +139,7 @@ static void records(void)
 	put(a, 40, 1, T, 0);
 	chmod(b, 0);
 	if (geteuid()) CHECK(rsv_records_changed(ST), "one that cannot be read: nothing goes over it");
+	else puts("  skipped: records that cannot be read, root reads all of them");
 	chmod(b, 0644);
 	put(c, 10, 9, T, 0);
 	{

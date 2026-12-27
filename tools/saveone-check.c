@@ -4,10 +4,12 @@
  * program ended before each rename, and what a save that is no whole one
  * looks like.
  *
- * src/saveone.c and src/syncconfl.c are built with rename and unlink as this
- * file's (mk/checks/check-saveone.mk), and src/safemove.h's move with a step
- * before it (tools/saveone-step.h), which end the program before the one that
- * is asked for. */
+ * src/saveone.c, src/syncconfl.c and src/syncolder.c are built with rename,
+ * renameat, unlink and unlinkat as this file's (mk/checks/check-saveone.mk),
+ * and src/safemove.h's move and write-out with a step before each
+ * (tools/saveone-step.h), which end the program before the one that is asked
+ * for. A pick that takes another way to change the card is not counted:
+ * the least number of ends below is what says so. */
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,11 +22,17 @@
 #include "../src/saveone.h"
 
 #undef rename
+#undef renameat
 #undef unlink
+#undef unlinkat
 extern int rename(const char *, const char *);
+extern int renameat(int, const char *, int, const char *);
 extern int unlink(const char *);
+extern int unlinkat(int, const char *, int);
 int step_rename(const char *a, const char *b);
+int step_renameat(int ad, const char *a, int bd, const char *b);
 int step_unlink(const char *a);
+int step_unlinkat(int d, const char *a, int flags);
 
 #define ENDED 77
 static int end_at = -1, step;
@@ -40,10 +48,22 @@ int step_rename(const char *a, const char *b)
 	return rename(a, b);
 }
 
+int step_renameat(int ad, const char *a, int bd, const char *b)
+{
+	before_step();
+	return renameat(ad, a, bd, b);
+}
+
 int step_unlink(const char *a)
 {
 	before_step();
 	return unlink(a);
+}
+
+int step_unlinkat(int d, const char *a, int flags)
+{
+	before_step();
+	return unlinkat(d, a, flags);
 }
 
 static int bad, seen;
@@ -231,9 +251,13 @@ static void versions(void)
 			ends += ended;
 			CHECK(saveone_end(root), "%c, end %d: ended at the next start", *v, at);
 			CHECK(all_of(*v), "%c, end %d: whole after it (%s)", *v, at, word(D "PARAM.SFO"));
-			for (i = 0; i < 3; i++)
-				CHECK(count(".stversions", other[i]) == 1, "%c, end %d: %s in the older copies", *v, at,
-				      other[i]);
+			/* One made before the end stays beside the one the next
+			 * start makes: more than one there, never none */
+			for (i = 0; i < 3; i++) {
+				int n = count(".stversions", other[i]);
+
+				CHECK(ended ? n >= 1 : n == 1, "%c, end %d: %s %d times in the older copies", *v, at, other[i], n);
+			}
 			CHECK(!strcmp(word(D "ICON0.PNG"), "icon") && count("SAVEDATA/ULUS10041DATA01", "") == 2,
 			      "%c, end %d: the picture and the other save as they were", *v, at);
 			snprintf(p, sizeof p, "%s/.one-save.zyperos-new", root);

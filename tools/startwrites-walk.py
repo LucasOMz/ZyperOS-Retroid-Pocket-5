@@ -68,7 +68,7 @@ class Start:
         flags.mkdir()
         env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                    ZYPEROS_DESK_SOCK=str(self.sock), ZYPEROS_FLAG_DIR=str(flags),
-                   ZYPEROS_CTL_DIR=str(tmp / f'{name}-ctl'), ZYPEROS_DIATOM_PIDFILE=str(tmp / f'{name}-diatom.pid'),
+                   ZYPEROS_CTL_DIR=str(tmp / f'{name}-ctl'),
                    **extra)
         env.pop('ZYPEROS_HEADLESS', None)
         self.logp = tmp / f'{name}.log'
@@ -112,7 +112,7 @@ def home(binary, card, tmp, slow):
     hold.write_text('')
     s = Start(binary, card, tmp, 'home',
               {'SLOWCARD_HOLD': str(hold), 'SLOWCARD_HELD': ':'.join(p.name for p in three),
-               'ZYPEROS_DIATOM_SOCKET': str(tmp / 'no-diatom.sock'),
+               'ZYPEROS_DIATOM_SOCKET': str(tmp / 'no-diatom.sock'), 'ZYPEROS_DIATOM_PIDFILE': str(tmp / 'home-diatom.pid'),
                'DYLD_INSERT_LIBRARIES' if sys.platform == 'darwin' else 'LD_PRELOAD': str(slow)})
     try:
         if not check(s.w.up('systems'), 'the home is up'):
@@ -137,7 +137,7 @@ def game(binary, card, tmp):
     dsock = Path(tempfile.gettempdir()) / f'zysw-{os.getpid()}-d.sock'
     dsock.unlink(missing_ok=True)
     diatom = mp4.Diatom(dsock)
-    s = Start(binary, card, tmp, 'game', {'ZYPEROS_DIATOM_SOCKET': str(dsock)})
+    s = Start(binary, card, tmp, 'game', {'ZYPEROS_DIATOM_SOCKET': str(dsock), 'ZYPEROS_DIATOM_PIDFILE': str(tmp / 'game-diatom.pid')})
     try:
         if not check(dw.until(lambda: any(line.startswith('RUN') for line in diatom.lines) or not s.runs()) and s.runs(),
                      'the game runs'):
