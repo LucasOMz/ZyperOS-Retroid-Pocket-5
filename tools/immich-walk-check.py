@@ -253,9 +253,19 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
     try:
         check(w.up('systems') and w.step('a', 'Album Library') and w.step('l1', 'Album Immich', 'Lisbon 2026') and w.step('a', 'Album Lisbon 2026', photo(0))
               and all(w.step('right', 'Album Lisbon 2026', photo(k)) for k in (1, 2, 3)) and w.step('a', 'Album Viewer', photo(3)), "the server's video in the viewer")
+        # The strip shows more of the server's than are kept at once (album_imm_item)
+        def foot(word):
+            # Again, for the page still drawn under it as it opens, with a foot of its own
+            for _ in range(5):
+                w.afresh()
+                if waits(lambda: word in w.drawn_afresh()) and not {'Zoom', 'Hide Bars'} & set(w.drawn_afresh()):
+                    return True
+            return False
+        check(foot('Play'), f"its foot has Play, and none of a photo's words: {w.drawn_afresh()}")
         check(not any('playback' in a['on'] for a in W.asked), 'and it is not asked for yet')
         w.press('a')
         check(waits(lambda: verbs() == ['PLAY']) and '/.far/' in d.got[0], f'A plays it: {d.got}')
+        check(foot('Pause'), f'and has Pause: {w.drawn_afresh()}')
         with open(far, 'r+b') as f:
             check(waits(lambda: head(f)[2] == len(W.video)) and str(head(f)[0]) == d.got[0].rsplit('/', 1)[1], 'its window has its size, and the number of the PLAY')
             check(oct(far.stat().st_mode & 0o777) == '0o600', 'and is this program\'s alone')
