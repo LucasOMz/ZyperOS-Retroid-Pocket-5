@@ -249,7 +249,7 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **File Transfer over the USB cable.** Its port cannot tell a computer is there ([why](devices/r36s.md#what-the-port-can-tell)), so open **USB File Transfer** first, with nothing in the port, then plug the computer in with a USB-A to USB-C cable ([how](#plugging-into-a-computer)). Flash Drive starts from that screen, and Player 2 and Developer Mode's SSH over the cable go the same way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
   - On a board with a Wi-Fi chip of its own (the R36S-V22 and the R36S Plus), plug the computer's cable in before power-on for USB File Transfer, or use File Transfer over Wi-Fi with no cable in. The chip shares the port's lines, so with the cable in it is off, and Wi-Fi with it.
 - **A phone's [USB tethering](#plugging-something-in):** put a USB-C to USB-A adapter in the OTG port and the phone's own USB-A cable in that (a USB-C to USB-C cable does not connect the two). The R36S powers the phone without asking, and asks **Use the Phone's Internet** when its tethering comes on.
-- **What it does not have:** Bluetooth, a rumble motor, Wi-Fi of its own on most boards, and a Charge Limit, since its DC port charges through a charger of its own that ZyperOS cannot stop. A charger going in while it is off does not turn it on.
+- **What it does not have:** Bluetooth of its own ([some USB adapters bring it](#bluetooth-from-a-usb-adapter)), a rumble motor, Wi-Fi of its own on most boards, and a Charge Limit, since its DC port charges through a charger of its own that ZyperOS cannot stop. A charger going in while it is off does not turn it on.
 
 I test it on my own R36S-V21, and players on [the ZyperOS Discord](https://discord.gg/Ust8sE22Tm) test it on theirs. If you have one, your logs help a lot (**Download logs** on Wi-Fi File Transfer's page, or the card's `.userdata/r36s/logs`). [Its page for developers](devices/r36s.md) has what is known about its hardware.
 
@@ -285,7 +285,7 @@ From 1.1.2, ZyperOS runs on the BatleXP G350, a landscape handheld with a 3.5 in
 - **The USB cable.** USB File Transfer and [Flash Drive](#plugging-into-a-computer) over a USB-A to USB-C cable from a computer, at its own address. It charges from the same port, and shows the charging screen while it is off. Once the battery has been full for about ten minutes with the screen dark, it turns off, as the R36S does; POWER starts it.
 - **A second card for games** goes in **TF2/EXT**, with the handheld off: its games join the library ([Storage](#storage)).
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), 32-bit ports and ports that ask for desktop OpenGL among them, the old-screen [shaders](#shaders), and [Screen Colors and Night Mode](#screen-colors-and-night-mode).
-- **What it does not have:** Bluetooth; LED lights (it has a green power light, and an orange one that its charger lights by itself); and a Charge Limit, since it charges through a chip of its own, which ZyperOS cannot stop.
+- **What it does not have:** Bluetooth of its own ([some USB adapters bring it](#bluetooth-from-a-usb-adapter)); LED lights (it has a green power light, and an orange one that its charger lights by itself); and a Charge Limit, since it charges through a chip of its own, which ZyperOS cannot stop.
 
 Its folder on the card is `.userdata/g350`. If you have one, your logs help a lot (**Download logs** on File Transfer's page, or the card's `.userdata/g350/logs`). [Its notes for developers](devices/g350.md) have what is known about its hardware.
 
@@ -904,8 +904,8 @@ File Transfer stays, with a computer on the cable), and Album Art and Get Lyrics
 Downloads stays, here and in a console's menu: its download says it needs
 Wi-Fi, and its counts and Systems need none. The ScreenScraper and
 RetroAchievements rows need the internet to sign in, so they show with an
-adapter in or a phone's USB tethering. Bluetooth is never
-there. With an adapter in, any Wi-Fi network will do, a hotspot too: a
+adapter in or a phone's USB tethering. Bluetooth is
+there while an adapter that has it too is in. With an adapter in, any Wi-Fi network will do, a hotspot too: a
 phone's, an Android handheld's or a laptop's. USB tethering from an Android
 phone or handheld is internet too, with no adapter (see **File transfer**):
 while it is on, Album Art is back, and Downloads' download works.
