@@ -41,6 +41,11 @@ PLAT_DEFAULT void plat_text(bool on) { (void)on; }
 PLAT_DEFAULT int plat_text_take(char *out, int cap) { if (out && cap > 0) out[0] = '\0'; return 0; }
 /* Nothing keeps the frame on the panel */
 PLAT_DEFAULT SDL_Texture *plat_shown(void) { return NULL; }
+PLAT_DEFAULT void plat_video_hand_over(void) { }
+PLAT_DEFAULT SDL_Renderer *plat_soft_begin(void) { return NULL; }
+PLAT_DEFAULT void plat_soft_end(void) { }
+PLAT_DEFAULT SDL_Renderer *plat_first_begin(void) { return NULL; }
+PLAT_DEFAULT void plat_first_panel(void) { }
 /* No layer over the frame */
 PLAT_DEFAULT bool plat_sign_room(int *panel_w, float *scale) { (void)panel_w; (void)scale; return false; }
 PLAT_DEFAULT bool plat_sign_shown(void) { return false; }
@@ -56,6 +61,8 @@ PLAT_DEFAULT SDL_Texture *plat_load_screen(const char *path) { (void)path; retur
 
 /* portkeys empties a stopped program's input queues after the menu over it */
 PLAT_DEFAULT void plat_input_alone(void) { }
+/* No pad plugged in is read */
+PLAT_DEFAULT int plat_usb_pad(void) { return -1; }
 
 /* ---- the sticks: none to calibrate ---- */
 
@@ -109,6 +116,7 @@ PLAT_DEFAULT bool plat_throttle_set(int c) { (void)c; return false; }
 PLAT_DEFAULT bool plat_charge_read(struct ch_reading *r) { (void)r; return false; }
 /* Its charger ends a charge by itself, the handheld on or off */
 PLAT_DEFAULT bool plat_charge_over(const struct ch_reading *r) { (void)r; return false; }
+PLAT_DEFAULT bool plat_charge_needs_off(void) { return false; }
 PLAT_DEFAULT bool plat_charge_limit_supported(void) { return false; }
 PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
 
@@ -118,7 +126,7 @@ PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
 PLAT_DEFAULT bool plat_has_wifi(void) { return false; }
 /* On never comes; off is where it already is */
 PLAT_DEFAULT int  plat_wifi_radio_on(void) { return -1; }
-PLAT_DEFAULT void plat_wifi_radio_off(void) { }
+PLAT_DEFAULT bool plat_wifi_radio_leave(long *coming) { (void)coming; return false; }
 
 /* ---- side lights ---- */
 

@@ -90,6 +90,8 @@ void db_each_prefix(db *d, const char *prefix, db_each_fn fn, void *ctx);
  * wildcards), in key order, as db_each_prefix: for a walk no prefix names,
  * a setting keyed by a shelf's tag whatever came before it */
 void db_each_glob(db *d, const char *glob, db_each_fn fn, void *ctx);
+/* Whether any key matches: the keys alone are read, never a value */
+bool db_any_glob(db *d, const char *glob);
 
 /* --- what a scrape knows about one game -----------------------------------
  * A TABLE, not more settings rows. The settings namespace above is key/value
@@ -269,6 +271,19 @@ const db_default *db_defaults(db_scope scope, size_t *count);
  * SDL-free and the check can link it without a window. */
 bool db_init(const char *device_path, const char *library_path,
              const char *boot_env_path);
+/* The same, the card's database opened on a thread of its own beside the
+ * handheld's: `begin` starts it (NULL: opened here), `join` waits for it. */
+bool db_init_beside(const char *device_path, const char *library_path, const char *boot_env_path,
+                    void *(*begin)(int (*fn)(void *), void *ctx), void (*join)(void *thread));
+/* The settings read whole at the open answer until the first write; from here
+ * on the table alone does. Once the start is over: another program (a port's
+ * helper, tools/pkset.c) may write them too. */
+void db_kept_end(void);
+size_t db_first_rows(char *out, size_t cap);
+bool db_first_begin(const char *rows, size_t n);
+/* How many keys were asked for that START_KEYS lacks: the picture then shows a
+ * default in place of the player's choice. Each is said in the log once */
+int db_first_end(void);
 void db_shutdown(void);
 db  *db_dev(void);      /* per handheld  */
 db  *db_lib(void);      /* per card      */
