@@ -5,7 +5,8 @@ CHECKS += check-appmoves-start
 #| app's keeper would have written (tools/appmoves-start-check.py). A renamed folder's songs are at
 #| their new place in the playlist by the time the home is drawn; 150 songs renamed one by one, more
 #| than one part of a go, follow behind the home, and a loose song that waited for that is then in
-#| Singles; a list with no end changes nothing and is taken away; a pair on the second card is
+#| Singles; 4096 moves, the most of a list, are said in 64 parts behind the home, one a pass, with the
+#| times in the log; a list with no end changes nothing and is taken away; a pair on the second card is
 #| followed with that card mounted and says nothing with none in; the folder picker and the in-game
 #| menu, the launcher over a running app, leave the list byte for byte
 .PHONY: check-appmoves-start

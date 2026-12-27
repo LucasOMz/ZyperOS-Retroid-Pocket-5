@@ -1772,6 +1772,13 @@ static const pm_listener MOVE_ROWS[] = {
  * pass (app_moves_step): until it is over the system moves nothing itself,
  * since pm_move refuses while a go is written down */
 static bool g_app_moves;
+static int g_app_moves_parts;            /* said so far, a pass of the home each */
+static unsigned g_app_moves_longest;     /* the longest of them, in ms */
+
+/* What a player would feel, said in the log as "too long": the reading and
+ * the proof are before the home is drawn, a part is inside one of its passes */
+#define APP_MOVES_READ_MOST 1000
+#define APP_MOVES_PART_MOST 50
 
 /* What an app said it moved (zy_moved), said to the listeners: src/appmoves.h.
  * From moves_ready, so once at the launcher's start, which an app's end is.
@@ -1803,17 +1810,29 @@ static void app_moves_begin(const char *card)
 	else while (next == APPMOVES_SAY) next = appmoves_say();
 	/* How many wait besides: none, a long go's parts, or a go for a listener
 	 * that cannot write now */
-	if (n) fprintf(stderr, "moves: an app's %d moves read in %u ms, %d goes still to say\n", n, plat_now_ms() - began, pm_owed());
+	if (n) {
+		const unsigned took = plat_now_ms() - began;
+
+		fprintf(stderr, "moves: an app's %d moves read in %u ms%s, %d goes still to say\n", n, took,
+		        took > APP_MOVES_READ_MOST ? " (too long)" : "", pm_owed());
+	}
 }
 
 /* The next part of a long go. Over: the shelves are read again, with every
  * mark in its place and what had to wait for the go done (Singles). */
 static void app_moves_step(void)
 {
-	if (appmoves_say() == APPMOVES_SAY) return;
+	const unsigned began = plat_now_ms();
+	const enum appmoves_next next = appmoves_say();
+	const unsigned took = plat_now_ms() - began;
+
+	g_app_moves_parts++;
+	if (took > g_app_moves_longest) g_app_moves_longest = took;
+	if (next == APPMOVES_SAY) return;
 	g_app_moves = false;
 	g_mp4_moved = true;
-	fprintf(stderr, "moves: the app's moves are said\n");
+	fprintf(stderr, "moves: the app's moves are said behind the home in %d parts, the longest %u ms%s\n", g_app_moves_parts,
+	        g_app_moves_longest, g_app_moves_longest > APP_MOVES_PART_MOST ? " (too long)" : "");
 }
 
 /* Once a run, before the first read of the card's music: the listeners

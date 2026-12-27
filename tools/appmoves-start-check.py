@@ -12,6 +12,8 @@ window, on a scratch card, with the list an app's keeper would have written
   - 150 songs renamed one by one, more than one part of a go: the home is up,
     the parts are said behind it, all 150 lines follow, and a song loose at
     the top of Music, which waits for that, is then in Singles;
+  - 4096 moves, the most a list may have: the home is drawn first, and the
+    launcher counts its parts, one a pass of the home, so no pass has more;
   - a list with no end (the power went while the app ran): no line changes,
     and the list is taken away;
   - a pair on the second card: followed with that card mounted, and with none
@@ -24,6 +26,7 @@ built (make native)."""
 import importlib.machinery
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -168,6 +171,27 @@ def long_go(c):
     quit_(w)
 
 
+def the_most(c):
+    print('4096 songs an app renamed one by one, the most of a list:')
+    names = [(f'Music/Low Tide/Old/{i:04}.mp3', f'Music/Low Tide/New/{i:04} b.mp3') for i in range(4096)]
+    for _, new in names:
+        c.song(new)
+    some = names[:50] + names[-50:]
+    c.playlist([old for old, _ in some])
+    c.said([('f', old, new) for old, new in names])
+    w = c.home()
+    said = re.compile(r"the app's moves are said behind the home in (\d+) parts, the longest (\d+) ms")
+    check(dw.until(lambda: said.search(w.text())), 'the home is up, and every part is said behind it')
+    read = re.search(r"an app's 4096 moves read in (\d+) ms.*, (\d+) goes still to say", w.text())
+    parts = said.search(w.text())
+    if read and parts:
+        print(f'       read in {read[1]} ms before the home, the longest of {parts[1]} parts {parts[2]} ms')
+    check(bool(read and parts) and int(read[2]) == int(parts[1]) == 64, 'none of them before it: 64 parts, one a pass of the home')
+    check(c.songs() == [new for _, new in some], 'the first songs and the last ones follow')
+    check(c.gone(), 'the list is taken away, and no note is left')
+    quit_(w)
+
+
 def no_end(c):
     print('a list with no end:')
     c.song('Music/Low Tide/Second Light/01 One.mp3')
@@ -225,7 +249,7 @@ def main():
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-appmoves-')).resolve()
     try:
-        for walk in (one_folder, long_go, no_end, second_card, over_an_app):
+        for walk in (one_folder, long_go, the_most, no_end, second_card, over_an_app):
             walk(Card(tmp, desk, rs, walk.__name__))
     finally:
         if not fails:
