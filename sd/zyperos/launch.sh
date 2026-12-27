@@ -837,6 +837,10 @@ run_port() {
 		  export ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 &&
 		  if [ -n "$PORT_STATES" ]; then
 			export PORTSTATE_LIST=$ZYPEROS_DIR/portstates.txt
+			# And the SDL2 that lets go of the display for a state (plastron's
+			# sdl2-states), which no other program is given; a folder of the
+			# port's own goes before it, as it goes before the system's
+			export LD_LIBRARY_PATH=/usr/lib/zyperos/states${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 			exec setsid $root /usr/lib/zyperos/portstate run ${resume:+--resume "$resume"} \
 				--states "${stem%/*}" --sock /run/zyperos/portstate.sock \
 				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"

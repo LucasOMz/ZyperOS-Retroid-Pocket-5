@@ -10015,10 +10015,13 @@ plays, SDL2 or OpenAL, and opens it again after. The port's sound thread
 waits in it meanwhile and then hears of one underrun, as after the in-game
 menu; the queued sound, 43 ms at most on the Pixel 2, is not heard
 (`check-portrelay`). That gate is a patch of SDL2 (plastron's
-`board/zyperos/patches/sdl2/0008-video-let-go-of-the-display-for-a-save-state.patch`),
-which lets go of the display, GL and the pads the same way. It is off in every
-program the ports' helper did not start, this launcher and Diatom among them,
-and SDL2 does there what it did (`check-sdl-states`). The Brick runs no ports yet; its device.sh names no `EQ_SLAVE`.
+`package/sdl2-states/0008-video-let-go-of-the-display-for-a-save-state.patch`),
+which lets go of the display, GL and the pads the same way. It is in a second
+SDL2, `/usr/lib/zyperos/states/libSDL2-2.0.so.0`, which launch.sh gives a port
+with save states and no other program: this launcher, Diatom and every other
+port load the system's. And in a program the ports' helper did not start it is
+off (`check-sdl-states`). With a port's line gone from portstates.txt, the port
+is back on the system's SDL2. The Brick runs no ports yet; its device.sh names no `EQ_SLAVE`.
 *Measured:* the plugin through the Pixel 2's own alsa-lib (its SDK's
 sysroot, tools/eqplugin-alsa.sh, with a system default that goes to the mix
 as `/etc/asound.conf`'s does): a 1 kHz tone flat at 0.000 dB, through Voice

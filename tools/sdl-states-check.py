@@ -4,11 +4,14 @@
 
     python3 tools/sdl-states-check.py
 
-plastron's board/zyperos/patches/sdl2/0008 has SDL let go of the display, GL
+plastron's package/sdl2-states/0008 has SDL let go of the display, GL
 and the pads when the helper outside a port (tools/portstate.c) asks, and take
 them back. SDL is in every port, in the launcher and in Diatom, and only a
 port with save states is started by that helper. From the patch alone, no SDL
 source and no build of it:
+  - no board's patches of the system's SDL2, which the launcher, Diatom and
+    every other port load, have any of it, and launch.sh names the second
+    SDL2's folder once, in the lines of a port with save states;
   - each hunk holds as many lines as its header says;
   - SDL's own files keep every line but one, a context's cast, written with
     and without a helper; what is added to them is includes, one call at the
@@ -46,8 +49,9 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PATCH = os.path.join(ROOT, "plastron", "buildroot", "board", "zyperos", "patches", "sdl2",
+PATCH = os.path.join(ROOT, "plastron", "buildroot", "package", "sdl2-states",
                      "0008-video-let-go-of-the-display-for-a-save-state.patch")
+FOLDER = "/usr/lib/zyperos/states"
 OWN = ("src/events/SDL_events.c", "src/video/SDL_egl.c", "src/video/SDL_video.c")
 KMS = ("src/video/kmsdrm/SDL_kmsdrmrotate.c", "src/video/kmsdrm/SDL_kmsdrmvideo.c")
 NEW = ("src/video/SDL_zyglstate.c", "src/video/SDL_zystate.c")
@@ -279,6 +283,29 @@ def objects(got, d):
             print("  FAIL: the stand-in ended with %d" % said.returncode)
 
 
+def alone():
+    """No program but a port with save states is given that SDL2."""
+    board = os.path.join(ROOT, "plastron", "buildroot", "board")
+    for at, _, names in os.walk(board):
+        for name in names if os.path.basename(at) == "sdl2" else ():
+            with open(os.path.join(at, name), encoding="utf-8", errors="replace") as f:
+                if re.search("zy_state|ZY_State", f.read()):
+                    fail("the system's SDL2 gets the states: " + os.path.relpath(os.path.join(at, name), ROOT))
+    with open(os.path.join(ROOT, "sd", "zyperos", "launch.sh"), encoding="utf-8") as f:
+        text = f.read()
+    m = re.search(r'^\t\t  if \[ -n "\$PORT_STATES" \]; then\n(.*?)^\t\t  fi', text, re.M | re.S)
+    line = "export LD_LIBRARY_PATH=%s${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\n" % FOLDER
+    if not m or line not in m.group(1) or m.group(1).index(line) > m.group(1).index("exec setsid"):
+        fail("launch.sh gives a port with save states no %s" % FOLDER)
+    if text.count(FOLDER) != 1:
+        fail("launch.sh names %s %d times, not once" % (FOLDER, text.count(FOLDER)))
+    with open(os.path.join(os.path.dirname(PATCH), "sdl2-states.mk"), encoding="utf-8") as f:
+        if "$(TARGET_DIR)%s/libSDL2-2.0.so.0\n" % FOLDER not in f.read():
+            fail("sdl2-states does not install in " + FOLDER)
+    if not failures:
+        print("  ok: the SDL2 with the states is in %s, for a port with save states alone" % FOLDER)
+
+
 def main():
     print("check-sdl-states: a port's save states in SDL2, for a program nobody saves")
     with open(PATCH) as f:
@@ -286,6 +313,7 @@ def main():
     for path in OWN + KMS + NEW + (HEAD,):
         if path not in got:
             fail("the patch does not change " + path)
+    alone()
     if failures:
         return 1
     for path in OWN:

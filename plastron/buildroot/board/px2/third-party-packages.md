@@ -106,6 +106,7 @@ the boot loader and the closed parts.
 | rtl8188eu | 2ef2819d2d3ef7701a739c66525bca4731c6abbf | GPL-2.0, proprietary (rtl8188eufw.bin firmware blob) | https://github.com/benetti-engineering/rtl8188eu/archive/2ef2819d2d3ef7701a739c66525bca4731c6abbf |
 | sdl2 | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2 (32-bit) | 2.32.10 | Zlib | http://www.libsdl.org/release |
+| sdl2-states | 2.32.10 | Zlib | http://www.libsdl.org/release |
 | sdl2_gfx | 1.0.4 | Zlib | http://www.ferzkopp.net/Software/SDL2_gfx |
 | sdl2_image | 2.8.12 | Zlib | http://www.libsdl.org/projects/SDL_image/release |
 | sdl2_image (32-bit) | 2.8.12 | Zlib | http://www.libsdl.org/projects/SDL_image/release |
