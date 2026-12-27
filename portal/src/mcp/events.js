@@ -6,6 +6,8 @@
 // in the order the occurrences are sent.
 import { NOTE } from "./tools.js";
 import { unlimited } from "../limits.js";
+import { happened } from "./happened.js";
+import { saving, midnight } from "../reads.js";
 
 export const EVENTS_EXT = "io.modelcontextprotocol/events";
 const NAME = "board.activity";
@@ -31,25 +33,9 @@ function dec(s) {
   } catch { return null; }
 }
 
-// The occurrences after a cursor, up to `until`, oldest first; others'
-// doings only, hidden comments, blocked people and hidden items left out
-async function after(env, personId, cur, until, max) {
-  const MINE = `SELECT request_id FROM claim_people WHERE person_id = ?1 UNION SELECT request_id FROM interest WHERE person_id = ?1
-    UNION SELECT request_id FROM follows WHERE person_id = ?1 UNION SELECT id FROM requests WHERE person_id = ?1`;
-  return (await env.DB.prepare(`SELECT a.*, r.title FROM (
-      SELECT 'c' || c.id AS sid, c.request_id AS rid, c.created_at AS at, 'comment' AS kind, pe.name AS who, c.body AS text FROM comments c JOIN people pe ON pe.id = c.person_id
-        WHERE c.request_id IN (${MINE}) AND c.person_id != ?1 AND c.hidden = 0 AND pe.blocked = 0
-      UNION ALL SELECT 'm' || m.key, m.request_id, m.created_at, CASE m.kind WHEN 'log' THEN 'logs' ELSE 'picture' END, pe.name,
-          CASE m.kind WHEN 'log' THEN 'Added logs' ELSE 'Added a picture or video' END
-        FROM media m JOIN people pe ON pe.id = m.person_id WHERE m.request_id IN (${MINE}) AND m.person_id != ?1 AND (m.comment_id IS NULL OR m.kind = 'log') AND pe.blocked = 0
-      UNION ALL SELECT 'e' || e.id, e.request_id, e.created_at, 'step', NULL, e.text FROM events e
-        WHERE e.request_id IN (${MINE}) AND (e.person_id IS NULL OR e.person_id != ?1)
-      UNION ALL SELECT 'i' || i.request_id || '.' || i.person_id, i.request_id, i.created_at, 'interested', pe.name, 'Marked Interested'
-        FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id IN (${MINE}) AND i.person_id != ?1 AND pe.blocked = 0
-    ) a JOIN requests r ON r.id = a.rid
-    WHERE r.status NOT IN ('hidden', 'draft') AND (a.at > ?2 OR (a.at = ?2 AND a.sid > ?3)) AND a.at <= ?4
-    ORDER BY a.at, a.sid LIMIT ?5`).bind(personId, cur.t, cur.s, until, max).all()).results;
-}
+// The occurrences after a cursor, up to `until`, oldest first, of the items that
+// are shown (src/mcp/happened.js)
+const after = (env, personId, cursor, until, max) => happened(env.DB, personId, { cursor, until, max });
 const occurrence = (env, x) => ({ eventId: x.sid, name: NAME, timestamp: new Date(x.at).toISOString(), data: {
   itemId: x.rid, itemTitle: x.title, url: `${env.ORIGIN}/board/${x.rid}`, kind: x.kind, who: x.who || null,
   text: x.kind === "comment" ? String(x.text).split(/\r?\n/)[0].slice(0, 200) : String(x.text) } });
@@ -75,6 +61,8 @@ export async function eventsPoll(env, person, p) {
   const s = start(p);
   if (s.error) return s;
   const until = settled(env);
+  // While the day's reads are saved (src/reads.js) nothing is looked for: the cursor stays, so nothing is missed
+  if (!s.fromNow && await saving(env)) return { events: [], cursor: enc(s.cur), truncated: s.truncated, hasMore: false, nextPollMs: midnight(Date.now()) - Date.now() };
   if (s.fromNow) return { events: [], cursor: enc({ t: until, s: "" }), truncated: false, hasMore: false, nextPollMs: 60000 };
   const max = Math.min(100, Math.max(1, Number(p.maxEvents) || 50));
   const rows = await after(env, person.id, s.cur, until, max + 1);
@@ -117,13 +105,14 @@ export async function eventsStream(env, person, p, rpcId) {
       while (Date.now() < end) {
         await new Promise(r => setTimeout(r, Math.min(tick, Math.max(1, end - Date.now()))));
         const until = settled(env);
-        const rows = await after(env, person.id, cur, until, 100);
+        // While the day's reads are saved it keeps its place, and tells of what came when they are not
+        const paused = await saving(env), rows = paused ? [] : await after(env, person.id, cur, until, 100);
         for (const x of rows) {
           cur = { t: x.at, s: x.sid };
           await note("notifications/events/event", { ...occurrence(env, x), cursor: enc(cur) });
           quietSince = Date.now();
         }
-        if (rows.length < 100) cur = { t: Math.max(cur.t, until), s: cur.t >= until ? cur.s : "" };
+        if (!paused && rows.length < 100) cur = { t: Math.max(cur.t, until), s: cur.t >= until ? cur.s : "" };
         if (Date.now() - quietSince >= hb) { await note("notifications/events/heartbeat", { cursor: enc(cur) }); quietSince = Date.now(); }
       }
       await send({ jsonrpc: "2.0", id: rpcId, result: { resultType: "complete", _meta: meta } });

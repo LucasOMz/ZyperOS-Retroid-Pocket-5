@@ -30,7 +30,36 @@
         return d && d.kind === kind && Date.now() - d.at < 7 * 864e5 ? d.fields : null;
       } catch { return null; }
     },
+    // One of the buttons over a text field (src/richtext.js): what takes the
+    // place of value's from..to, and what is selected after it. Pressed again
+    // it takes the marks away
+    mark(kind, value, a, b) {
+      const lines = kind === "list" || kind === "steps" || value.slice(a, b).includes("\n");
+      if (lines) { a = value.lastIndexOf("\n", a - 1) + 1; if (b > a && value[b - 1] === "\n") b--; const e = value.indexOf("\n", b); b = e < 0 ? value.length : e; }
+      else { while (a < b && /\s/.test(value[a])) a++; while (b > a && /\s/.test(value[b - 1])) b--; }
+      const sel = value.slice(a, b), said = sel.split("\n").filter(l => l.trim());
+      const put = (text, s = 0, e = text.length) => ({ from: a, to: b, text, start: a + s, end: a + e });
+      if (kind === "list" || kind === "steps") {
+        const at = kind === "list" ? /^( *)[-*] / : /^( *)\d{1,3}[.)] /, any = /^( *)(?:[-*]|\d{1,3}[.)]) /, off = said.length > 0 && said.every(l => at.test(l));
+        let n = 0;
+        const text = sel.split("\n").map(l => l.trim() || !said.length ? off ? l.replace(at, "$1") : `${/^ */.exec(l)[0]}${kind === "list" ? "-" : ++n + "."} ${l.replace(any, "$1").trimStart()}` : l).join("\n");
+        // A list right under a line of text is its own part with a line between
+        return said.length > 1 ? put(text) : put(text, text.length);
+      }
+      if (kind === "link") return /^https?:\/\/\S+$/i.test(sel) ? put(`[](${sel})`, 1, 1) : put(`[${sel.replace(/[[\]\n]/g, " ")}](https://)`, sel.length + 3, sel.length + 11);
+      if (kind === "code" && lines) return /^```\n[\s\S]*\n```$/.test(sel) ? put(sel.slice(4, -4)) : put("```\n" + sel + "\n```");
+      const m = kind === "bold" ? "**" : "`", n = m.length;
+      if (!lines && sel.length >= 2 * n && sel.startsWith(m) && sel.endsWith(m)) return put(sel.slice(n, -n));
+      if (!lines && value.slice(a - n, a) === m && value.slice(b, b + n) === m) { a -= n; b += n; return put(sel); }
+      if (!lines) return put(m + sel + m, n, n + sel.length);
+      const lead = /^( *(?:(?:[-*]|\d{1,3}[.)]) )?)(.*?)( *)$/, on = said.every(l => /^\*\*.+\*\*$/.test(lead.exec(l)[2]));
+      return put(sel.split("\n").map(l => { const [, x, w, z] = lead.exec(l); return !w ? l : x + (on ? w.slice(2, -2) : /^\*\*.+\*\*$/.test(w) ? w : `**${w}**`) + z; }).join("\n"));
+    },
     clearDraft(store) { try { store.removeItem(KEY); } catch {} },
+    // The height that shows all of a text box's words, or null when the box
+    // is not drawn: in a row that is closed it has no size to measure, and its
+    // text would count as 0 high, which hides the box when the row opens
+    boxHeight(x) { return x.getClientRects().length ? x.scrollHeight + x.offsetHeight - x.clientHeight + "px" : null; },
     similarHtml(list) {
       if (!list || !list.length) return "";
       return `<p class="small">${esc(T("Is it one of these? Your vote counts more than a second post."))}</p><ul class="simlist">${list.map(s =>
@@ -76,12 +105,32 @@
       } catch { return ""; }
     },
     // Each clock time of a page, or of a part put in it later: the reader's
-    // time in the text, the UTC one on its title
+    // time in the text, the UTC one on its title. A day in words has its time there
     clocks(root, lang, zone) {
       for (const el of root.querySelectorAll("time[data-clock]")) {
         const own = !el.title && ZB.localTime(el.getAttribute("datetime"), lang, zone);
         if (own) { el.title = el.textContent; el.textContent = own; }
       }
+      for (const el of root.querySelectorAll("time[data-day]")) {
+        const iso = el.getAttribute("datetime"), own = ZB.dayWords(iso, zone);
+        if (own) { el.title = ZB.localTime(iso, lang, zone); el.textContent = own; }
+      }
+    },
+    // A day in words, by the reader's own days, as dayTag() in src/when.js
+    dayWords(iso, zone, now = new Date()) {
+      try {
+        const say = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" });
+        const at = d => { const p = Object.fromEntries(say.formatToParts(d).map(x => [x.type, Number(x.value)])); return Date.UTC(p.year, p.month - 1, p.day); };
+        const n = Math.round((at(now) - at(new Date(iso))) / 864e5);
+        return Number.isNaN(n) ? "" : n <= 0 ? T("today") : n === 1 ? T("yesterday") : T("{n} days ago", { n });
+      } catch { return ""; }
+    },
+    // The browser's zone, for the pages of a person who is signed in
+    // (src/zone.js): its cookie, when that does not say the zone yet. Only the
+    // name is in it. This page stays as it is: the next one has the days of
+    // the zone. A visitor's pages have no days of a zone, so they get no cookie
+    zoneCookie(signedIn, kept, zone) {
+      return !signedIn || !zone || !/^[\w+/-]+$/.test(zone) || `; ${kept}; `.includes(`; zy_zone=${zone}; `) ? "" : `zy_zone=${zone}; Path=/board; Max-Age=31536000; Secure; SameSite=Lax`;
     },
     // A part that scrolls, kept where it was while it is moved or put in place
     // again: find gives it before and after
@@ -99,15 +148,16 @@
     },
     // An open page kept live. Each tick, while the page shows: ask for the
     // Board's stamp, and swap when it is not the page's; with none, or the
-    // same for a minute, swap once a minute as before. Never two at once
-    watcher({ hidden, busy, stamp, ask, swap, now = Date.now, every = 60000 }) {
+    // same for a minute, swap once a minute as before. Never two at once.
+    // until(): the time to which the Board asks for nothing (it saves its reads)
+    watcher({ hidden, busy, stamp, ask, swap, until = () => 0, now = Date.now, every = 60000 }) {
       let last = now(), at = false;
       return async () => {
-        if (at || hidden() || busy()) return;
+        if (at || hidden() || busy() || now() < until()) return;
         at = true;
         try {
           const s = await ask().catch(() => null);
-          if (hidden() || busy()) return;
+          if (hidden() || busy() || now() < until()) return;
           if ((s && s !== stamp()) || now() - last >= every) { last = now(); await swap(); }
         } finally { at = false; }
       };
@@ -121,6 +171,11 @@
   globalThis.ZB = ZB;
   if (typeof document === "undefined") return;
   ZB.clocks(document);
+  try {
+    // Only a signed-in person's page has the bell (src/pages/layout.js)
+    const own = ZB.zoneCookie(!!document.querySelector(".bbar .bell"), document.cookie, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (own) document.cookie = own;
+  } catch { /* the connection's zone stands */ }
 
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const flags = (() => { try { return window.sessionStorage; } catch { return null; } })();
@@ -163,6 +218,43 @@
     form.elements.title.addEventListener("input", () => { clearTimeout(t); t = setTimeout(look, 250); });
     look();
   }
+
+  // The buttons over a text field, and Preview: the same file draws it as draws
+  // the page, asked for at the first press
+  document.querySelectorAll("[data-fmt]").forEach(bar => {
+    const x = document.getElementById(bar.dataset.fmt), shown = document.getElementById(bar.dataset.fmt + "-shown"), look = bar.querySelector("[data-preview]");
+    if (!x || !shown) return;
+    bar.hidden = false;
+    const press = kind => {
+      const m = ZB.mark(kind, x.value, x.selectionStart, x.selectionEnd);
+      x.focus(); x.setSelectionRange(m.from, m.to);
+      // As if typed, so Undo takes it back
+      let typed = false;
+      try { typed = m.text ? document.execCommand("insertText", false, m.text) : document.execCommand("delete"); } catch {}
+      if (!typed) { x.setRangeText(m.text, m.from, m.to); x.dispatchEvent(new Event("input", { bubbles: true })); }
+      x.setSelectionRange(m.start, m.end);
+    };
+    const show = async on => {
+      if (on) {
+        let r;
+        try { r = await import(bar.dataset.draw); } catch { return; }
+        if (x.value.trim()) shown.innerHTML = r.draw(x.value.trim());
+        else { const p = document.createElement("p"); p.className = "none"; p.textContent = T("Nothing to show yet."); shown.replaceChildren(p); }
+        shown.style.minHeight = x.offsetHeight + "px";
+      }
+      x.hidden = on; shown.hidden = !on;
+      look.setAttribute("aria-pressed", String(on));
+      bar.querySelectorAll("[data-mark]").forEach(b => { b.disabled = on; });
+    };
+    bar.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (b === look) show(x.hidden === false);
+      else if (b) press(b.dataset.mark);
+    });
+    x.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); press("bold"); }
+    });
+  });
 
   // Votes without a reload; the form still works on its own
   document.addEventListener("submit", async e => {
@@ -229,8 +321,8 @@
     } catch { f.submit(); }
   });
 
-  // To review, the drafts page and the Control Room's For you act in the
-  // background: each card (or draft, or ZyperBot's step) shows its own
+  // The drafts page and the Control Room's rows act in the background: each
+  // row (or card, or draft, or step of ZyperBot's) shows its own
   // result, and several can run at once. The forms still work on their own;
   // index.js answers these as JSON
   const IBX = ".ibx, .zbrow, .fy";
@@ -246,14 +338,14 @@
     const body = new FormData(f);
     if (sub && sub.name) body.append(sub.name, sub.value);
     for (const c of cards) { c.classList.add("busy"); c.setAttribute("aria-busy", "true"); c.querySelectorAll(":scope > .ibres").forEach(x => x.remove()); }
-    let code = null, ok = false;
+    let code = null, ok = false, to = "";
     try {
       // Not f.action: the drafts' buttons are named "action", and a form's
       // control hides the form's own property of that name
       const r = await fetch(f.getAttribute("action"), { method: "POST", body, headers: { "x-zb-async": "1" } });
       const j = r.ok && /json/.test(r.headers.get("content-type") || "") ? await r.json() : null;
       if (j && /^\/board\/signin/.test(j.to || "")) { location.href = j.to; return; }
-      code = j && j.ok; ok = !!j && !/^not-/.test(code || "");
+      code = j && j.ok; ok = !!j && !/^not-/.test(code || ""); to = (ok && j.to) || "";
     } catch {}
     // In For you a draft says which it was: approved or dropped
     const ran = row && drafts ? (/^drop:/.test(sub && sub.value || "") ? T("Dropped.") : T("Approved. It ran.")) : SAY[code];
@@ -261,14 +353,18 @@
     // from the Board again, with the row among the answered ones or gone. So
     // does one whose answer was refused, with what it asks now
     const own = row && /\/(decisions|pulls)\//.test(f.getAttribute("action"));
-    if (row && (own ? code : ok && ![...row.querySelectorAll(".draft:not(.did)")].some(x => !cards.includes(x)))) {
+    // A draft that was answered leaves its row while another draft on it waits
+    if (row && (own ? code : ok && !(drafts && [...row.querySelectorAll(".draft:not(.did)")].some(x => !cards.includes(x))))) {
       row.classList.add("busy");
       if (ok) tell(ran || T("Done."));
       document.dispatchEvent(new CustomEvent("zb-reread", { detail: { row: row.id, open: !ok, warn: ok ? "" : SAY[code] || T("It did not go through. Try again.") } }));
       return;
     }
+    for (const c of cards) { c.classList.remove("busy"); c.removeAttribute("aria-busy"); }
+    // The answer is a row of For you (Review it now): the lane comes again with it, open
+    const opens = !row && (to.match(/^\/board\/control-room\?row=([\w-]+)$/) || [])[1];
+    if (opens) { document.dispatchEvent(new CustomEvent("zb-reread", { detail: { row: "fy-" + opens, open: true, look: true } })); return; }
     for (const c of cards) {
-      c.classList.remove("busy"); c.removeAttribute("aria-busy");
       const res = document.createElement("p");
       res.className = ok ? "ibres" : "ibres warn"; res.setAttribute("role", "status");
       res.textContent = ok ? ran || T("Done.") : SAY[code] || T("It did not go through. Try again.");
@@ -304,8 +400,9 @@
   // among them and the buttons that move and remove it, and one button under
   // the last that adds one there. The form sends the boxes in their order
   const boxesIn = g => [...g.querySelectorAll("textarea")], valuesOf = g => boxesIn(g).map(x => x.value);
-  // The height of its text, where the styles cannot say so (field-sizing)
-  const grow = x => { if (CSS.supports("field-sizing", "content")) return; x.style.height = "auto"; x.style.height = x.scrollHeight + x.offsetHeight - x.clientHeight + "px"; };
+  // The height of its text, where the styles cannot say so (field-sizing). A
+  // box that is not drawn keeps the rows the Board gave it (ZB.boxHeight)
+  const grow = x => { if (CSS.supports("field-sizing", "content")) return; x.style.height = "auto"; const h = ZB.boxHeight(x); if (h) x.style.height = h; };
   let boxN = 0;
   function newBox(g, value = "") {
     const m = document.createElement("div"), x = document.createElement("textarea");
@@ -568,14 +665,14 @@
     voted: T("Voted. You follow it now."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
     commented: T("Comment posted."), claimed: T("It's yours. Put the PR line in your PR."), asked: T("Asked. A maintainer OKs it once the design is agreed."),
     approved: T("Approved. The work can start."), joined: T("You joined the work."), interested: T("Saved to Picked. Others see you are interested."), uninterested: T("Unmarked."), still: T("Thanks. The 14 days start again."), letgo: T("It's open for others again."),
-    ended: T("The claim ended."), declined: T("Not yet: the design comes first."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-logs": T("Commented. A log file did not save. Add it again under Logs."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), noitem: T("No item with that number on the board."), dismissed: T("Set aside."),
+    ended: T("The claim ended."), declined: T("Not yet: the design comes first."), "turned-down": T("Declined. They hear it."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-logs": T("Commented. A log file did not save. Add it again under Logs."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), "linked-already": T("It was linked already."), "not-item": T("No item with that number on the board."), dismissed: T("Set aside."),
     closed: T("Closed. The reporter sees why."), merged: T("Merged. Votes and followers moved."), hidden: T("Hidden."), "hidden-comment": T("Comment hidden."),
-    blocked: T("Hidden and blocked."), picture: T("Picture added."), video: T("Video added."), logs: T("Logs added. Thank you."), "asked-reporter": T("Asked. You hear when they answer."), "review-again": T("ZyperBot reviews it again in the next 15 minutes."), undone: T("Undone. It is back in To review."), "not-undone": T("Not undone: it changed since ZyperBot's step."), "taken-down": T("Taken down. You can open it again for 30 days."), "close-asked": T("Asked. A maintainer decides."), reopened: T("Open again."), kept: T("Kept open."),
+    blocked: T("Hidden and blocked."), picture: T("Picture added."), video: T("Video added."), logs: T("Logs added. Thank you."), "logs-hidden": T("Logs added. The passwords and account names in them were hidden first."), "commented-hidden": T("Commented. The passwords and account names in your file were hidden first."), "log-removed": T("The file is gone for good."), "asked-reporter": T("Asked. You hear when they answer."), "review-again": T("ZyperBot reviews it again in the next 15 minutes."), "step-undone": T("Undone. It is as it was before ZyperBot's step."), "not-step-undone": T("Not undone: it changed since ZyperBot's step."), "taken-down": T("Taken down. You can open it again for 30 days."), "close-asked": T("Asked. A maintainer decides."), reopened: T("Open again."), kept: T("Kept open."),
     works: T("Thanks for testing it."), broken: T("Sent to the developers."), sent: T("Sent."), name: T("Name saved."), "not-name": T("That name is the Board's own. Pick another."),
     "machine-name": T("Give the machine a name."), "machine-max": T("That is the most machines for one person. Remove one first."), "machine-removed": T("Removed. Its token stopped."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),
   };
   // The bar's places on a phone: the one you are in is in view, and the line
   // fades on each side that has more
@@ -609,6 +706,11 @@
   const ok = (document.cookie.match(/(?:^|; )zb_ok=([\w-]+)/) || [])[1];
   if (ok) { document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax"; say(ok); }
   ZB.say = say;
+  // A large log of yours is searched for sign-ins after it is kept, a file at a time (src/media.js, searchLogs)
+  const search = document.querySelector("[data-search]");
+  if (search) (async () => {
+    try { while ((await (await fetch(search.dataset.search, { method: "POST" })).json()).more); } catch { /* the first who opens it has it searched */ }
+  })();
 
   // Copy buttons (the line a developer puts in a PR)
   document.addEventListener("click", async e => {
@@ -688,15 +790,21 @@
     const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
     let urls = [], kept = [], note = "", busy = false;
     const set = list => { kept = list; const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
+    // Each thumbnail is made of nodes, so a file's name is only ever text
+    const part = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
+    const off = (i, label) => { const b = part("button", "x", "\u00d7"); b.type = "button"; b.dataset.drop = i; b.setAttribute("aria-label", label); return b; };
     const draw = () => {
       urls.forEach(u => u && URL.revokeObjectURL(u));
       urls = kept.map(f => ZB.isLogFile(f) ? "" : URL.createObjectURL(f));
       thumbs.hidden = !kept.length;
-      thumbs.innerHTML = kept.map((f, i) => ZB.isLogFile(f)
-        ? `<span class="logf"><span>${esc(f.name)} · ${kb(f.size)}</span><button type="button" class="x" aria-label="${esc(T("Take {file} off", { file: f.name }))}" data-drop="${i}">×</button></span>`
-        : ZB.isVideoFile(f)
-        ? `<span class="thumb vid"><video src="${urls[i]}" muted preload="metadata" aria-label="${esc(T("Your video"))}"></video><button type="button" class="x" aria-label="${esc(T("Take the video off"))}" data-drop="${i}">×</button></span>`
-        : `<span class="thumb"><img src="${urls[i]}" alt="${esc(T("Picture {n}", { n: i + 1 }))}"><button type="button" class="x" aria-label="${esc(T("Take picture {n} off", { n: i + 1 }))}" data-drop="${i}">×</button></span>`).join("");
+      thumbs.replaceChildren(...kept.map((f, i) => {
+        if (ZB.isLogFile(f)) return part("span", "logf", part("span", "", `${f.name} · ${kb(f.size)}`), off(i, T("Take {file} off", { file: f.name })));
+        if (!ZB.isVideoFile(f)) return part("span", "thumb", Object.assign(new Image(), { src: urls[i], alt: T("Picture {n}", { n: i + 1 }) }), off(i, T("Take picture {n} off", { n: i + 1 })));
+        const vid = document.createElement("video");
+        vid.muted = true; vid.preload = "metadata"; vid.src = urls[i];
+        vid.setAttribute("aria-label", T("Your video"));
+        return part("span", "thumb vid", vid, off(i, T("Take the video off")));
+      }));
       const v = kept.filter(ZB.isVideoFile).length, l = kept.filter(ZB.isLogFile).length;
       pcount.textContent = [ZB.picCount(kept.length - v - l, v, l), note].filter(Boolean).join(". ");
     };
@@ -777,7 +885,7 @@
       const stale = () => { const s = cr.querySelector(".crsrc .stale"); if (s) s.hidden = false; };
       try {
         // Not location.href: a ?row= in it would open that row's fold each time
-        const r = await fetch(location.pathname + (told ? "?kept" : ""), { credentials: "same-origin", headers: { accept: "text/html" } });
+        const r = await fetch(location.pathname + (told ? "?kept" : ""), { credentials: "same-origin", headers: { accept: "text/html", "x-zb-live": "1" } });
         const next = r.ok && new DOMParser().parseFromString(await r.text(), "text/html").getElementById("cr");
         // An answer can start while the page is read
         if (!next || [...cr.querySelectorAll(told ? ".busy" : "form:focus-within, .busy")].some(x => !told || !x.closest(`#${CSS.escape(told.row)}`))) return next ? undefined : stale();
@@ -785,14 +893,15 @@
         const waiting = told ? [...cr.querySelectorAll(".fy:not(.did)")].map(x => x.id) : [], at = told ? waiting.indexOf(told.row) : 0, nextRows = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(0, at)).reverse()];
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg, .fy > summary") : null;
         // For you keeps its open row, a draft's words that were edited and not
-        // sent, the answer picked in place of the suggested one, and a reply's
-        // messages as they were left
-        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.name !== "message" && x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id])
+        // sent (or an item's number, or a reason to close), the answer picked in
+        // place of the suggested one, and a reply's messages as they were left
+        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open], .closepick[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy :is(textarea, input:not([type]))")].filter(x => x.name !== "message" && x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id])
           .concat([...cr.querySelectorAll(".msgs")].filter(g => JSON.stringify(valuesOf(g)) !== g.asked).map(g => [g.id, valuesOf(g), g.closest(".fy").id])), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
         const hadRow = told ? told.row : had && had.matches("summary") ? had.parentNode.id : "";
         ZB.keepScroll(content, () => {
           cr.innerHTML = next.innerHTML;
           cr.dataset.stamp = next.dataset.stamp || "";
+          cr.dataset.until = next.dataset.until || "";
           ZB.clocks(cr);
           messageGroups(cr);
           show(open);
@@ -814,11 +923,13 @@
         }
         if (told && told.warn) {
           const x = document.getElementById(told.row), p = document.createElement("p");
-          if (x) { p.className = "ibres warn"; p.setAttribute("role", "status"); p.textContent = told.warn; x.append(p); const f = x.closest(".fold"); if (f) f.open = true; }
+          if (x) { p.className = "ibres warn"; p.setAttribute("role", "status"); p.textContent = told.warn; x.append(p); }
         }
+        if (told && told.open) { const x = document.getElementById(told.row), f = x && x.closest(".fold"); if (f) f.open = true; }
         const waits = x => x && !x.classList.contains("did") && !folded(x), target = told && [told.row, ...nextRows].map(id => document.getElementById(id)).find(waits);
         const again = told && !told.warn ? (target || cr.querySelector("#fy-answered") || cr).querySelector(":scope > summary") : hadRow ? cr.querySelector(`#${CSS.escape(hadRow)} > summary`) : had && (had.matches(".xpg") ? content() : had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
-        if (again) again.focus({ preventScroll: true });
+        // One that was asked for from further down the page is brought into view
+        if (again) again.focus({ preventScroll: !(told && told.look) });
       } catch { stale(); }
       finally {
         const x = told && document.getElementById(told.row);
@@ -830,7 +941,12 @@
       // Not under a name being typed, and not under an answer on its way
       busy: () => !!cr.querySelector("form:focus-within, .busy"),
       stamp: () => cr.dataset.stamp,
-      ask: async () => { const r = await fetch("/board/control-room/stamp", { credentials: "same-origin", cache: "no-store" }); return r.ok ? r.text() : null; },
+      until: () => Number(cr.dataset.until) || 0,
+      ask: async () => {
+        const r = await fetch("/board/control-room/stamp", { credentials: "same-origin", cache: "no-store" }), until = r.headers.get("x-board-paused-until");
+        if (until) { cr.dataset.until = until; cr.querySelector("[data-paused]").hidden = false; cr.querySelector("[data-live]").hidden = true; }
+        return r.ok ? r.text() : null;
+      },
       swap,
     });
     setInterval(tick, 15000);

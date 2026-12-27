@@ -8,6 +8,7 @@ import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
 import { ASSET_V } from "./gen/assets.js";
+import { guard, saving, writeReads, dayColumn, dropOldReads, midnight, PAUSED } from "./reads.js";
 import { pagesChanged, putSetting, dbRefused } from "./db.js";
 import { markRemoved, dropMarks, putPending, onlyAdds } from "./removed.js";
 import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
@@ -23,12 +24,13 @@ import { mePage, setNotify, saveName as saveMyName } from "./pages/me.js";
 import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
-import { toggleVote, toggleFollow, similar, works, broken } from "./requests.js";
+import { toggleVote, toggleFollow, works, broken } from "./requests.js";
 import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
 import { updatesPage, mailUpdates } from "./notify.js";
+import { releasePart } from "./release.js";
 import * as media from "./media.js";
 import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
@@ -55,17 +57,20 @@ import { discordPost } from "./discordpost.js";
 import { translateRequest, translatePending } from "./translate.js";
 import * as zyperbot from "./zyperbot.js";
 import * as tips from "./tips.js";
-import { reviewStates } from "./zyperbot-queue.js";
 import * as machines from "./machines.js";
-import { recordAlarms } from "./control-room.js";
+import { alarmsForReport, waitsNow, keptWaits, dropWaits } from "./control-room.js";
 import { checkKept } from "./kept.js";
 import { dropOldAlarms } from "./alarms.js";
 import { controlRoomPage, stampPage } from "./pages/control-room.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
 import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
+import { eventDonePage } from "./event-ends.js";
 
 // Asked each 15 seconds by an open Control Room: no page is drawn for it
 const STAMP = /^\/board\/control-room\/stamp$/;
+// What needs no count of the rows that wait: the Control Room has them itself,
+// and these draw no page
+const NO_COUNT = /^\/board\/(control-room(\/stamp)?|media\/.*|api\/.*|\d+\/card\.png)$/;
 export const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   // Tips: Stripe's webhook, the thank-you page, the site's list, the owner's page (src/tips.js)
@@ -87,8 +92,9 @@ export const ROUTES = [
   ["OPTIONS", /^\/board\/tickets$/, () => ticketsPreflight()],
   ["GET", /^\/board\/r$/, async (req, env, ctx, m, url) => { await askTicket(env, url.searchParams.get("t")); return shortReport(url); }],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url, ctx)],
-  // New requests show only to signed-in people, here as on the board
-  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000) && !unlimited(await currentPerson(req, env))
+  // New requests show only to signed-in people, here as on the board. While the
+  // day's reads are saved none shows as a title is typed: Post looks for them itself
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await saving(env) === "careful" ? json([]) : await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000) && !unlimited(await currentPerson(req, env))
     ? json({ error: tr("Too many searches. Try again in a minute.") }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
@@ -113,10 +119,17 @@ export const ROUTES = [
   // "Not yet" on a contributor's pull request, and taking it back (src/pull-holds.js)
   ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold$/, (req, env, ctx, m) => holdPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold\/undo$/, (req, env, ctx, m) => unholdPage(req, env, Number(m[0]))],
+  // "Done by hand" for an event that GitHub cannot send again (src/event-ends.js)
+  ["POST", /^\/board\/control-room\/events\/done$/, (req, env) => eventDonePage(req, env)],
   ["POST", /^\/board\/control-room\/machines$/, (req, env) => machines.addMachine(req, env)],
   ["POST", /^\/board\/control-room\/machines\/(\d+)\/remove$/, (req, env, ctx, m) => machines.removeMachine(req, env, Number(m[0]))],
   ["POST", /^\/board\/machine$/, (req, env) => machines.machineReport(req, env)],
-  ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => url.searchParams.get("drafts") === "1" ? draftsPage(req, env) : maint.inboxPage(req, env, url)],
+  // The posts moved from Discord and GitHub, to publish (src/imports.js)
+  ["GET", /^\/board\/control-room\/drafts$/, (req, env) => draftsPage(req, env)],
+  // To review was a page of its own: its posts are rows of For you, and its lists are in the Triage station
+  ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => redirect(url.searchParams.get("drafts") === "1" ? "/board/control-room/drafts" : url.searchParams.get("all") === "1" ? "/board/control-room?open=triage" : "/board/control-room#for-you")],
+  // One post of it: its row, or the item when the row is gone (goneRow in src/pages/control-room.js)
+  ["GET", /^\/board\/inbox\/(\d+)$/, (req, env, ctx, m) => redirect(`/board/control-room?row=post-${m[0]}`)],
   ["POST", /^\/board\/inbox\/(\d+)\/draft$/, (req, env, ctx, m) => saveDraft(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/pr\/(\d+)\/link$/, (req, env, ctx, m) => maint.prLink(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/inbox\/pr\/(\d+)\/make$/, (req, env, ctx, m) => maint.prMake(req, env, ctx, Number(m[0]))],
@@ -135,9 +148,12 @@ export const ROUTES = [
   ["POST", /^\/board\/inbox\/(\d+)\/block$/, (req, env, ctx, m) => maint.block(req, env, ctx, Number(m[0]))],
   // ZyperBot's Review again (src/zyperbot.js)
   ["POST", /^\/board\/inbox\/(\d+)\/zyperbot$/, (req, env, ctx, m) => zyperbot.againRoute(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/now$/, (req, env, ctx, m) => zyperbot.earlyRoute(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/zyperbot\/undo$/, (req, env, ctx, m) => zyperbot.undoRoute(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/urgent$/, (req, env, ctx, m) => setUrgent(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/pr$/, (req, env, ctx, m) => maint.itemLink(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/pr\/remove$/, (req, env, ctx, m) => maint.itemUnlink(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
@@ -147,6 +163,7 @@ export const ROUTES = [
   ["POST", /^\/board\/founding$/, (req, env) => founding.setFounding(req, env)],
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
   ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
+  ["POST", /^\/board\/discord\/shout$/, (req, env) => discord.shoutRoute(req, env)],
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
   ["GET", /^\/board\/inbox\/sessions$/, (req, env) => drafts.draftsPage(req, env)],
   ["GET", /^\/board\/inbox\/sessions\/(\d+)\/approve$/, (req, env, ctx, m) => drafts.approvePage(req, env, Number(m[0]))],
@@ -175,6 +192,8 @@ export const ROUTES = [
   ["POST", /^\/board\/(\d+)\/crash$/, (req, env, ctx, m) => maint.markCrash(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs\/helped$/, (req, env, ctx, m) => media.logsHelped(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/logs\/remove$/, (req, env, ctx, m) => media.removeLog(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/logs\/search$/, (req, env, ctx, m) => media.searchLogs(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs\/allow$/, (req, env, ctx, m) => media.allowLogs(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim$/, (req, env, ctx, m) => claims.claim(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim\/approve$/, (req, env, ctx, m) => claims.approve(req, env, ctx, Number(m[0]))],
@@ -194,8 +213,8 @@ export const ROUTES = [
   ["POST", /^\/board\/(\d+)\/close-ask$/, (req, env, ctx, m) => takedown.decide(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/ask$/, (req, env, ctx, m) => asks.ask(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/answered$/, (req, env, ctx, m) => asks.markAnswered(req, env, Number(m[0]))],
-  ["GET", /^\/board\/media\/(l\/\d+\/[\w.-]+)$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
-  ["GET", /^\/board\/media\/(r\/\d+\/[\w-]+\.(?:jpg|png|webp|mp4))$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
+  ["GET", /^\/board\/media\/(l\/\d+\/[\w.-]+)$/, (req, env, ctx, m) => media.serve(req, env, ctx, m[0])],
+  ["GET", /^\/board\/media\/(r\/\d+\/[\w-]+\.(?:jpg|png|webp|mp4))$/, (req, env, ctx, m) => media.serve(req, env, ctx, m[0])],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
   ["POST", /^\/board\/signin\/email$/, (req, env) => emailOn(env) ? askLink(req, env) : notFound()],
@@ -245,23 +264,23 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // moves neither, so the versions of the styles and the script are in it as well
 // (ASSET_V): a page and its styles are of one build. The time is a limit for
 // what no write tells: a "Helpful" that begins to count as its person's account
-// grows old enough. Nothing on these pages is of the minute: an item says its
-// last activity in days, and its times as a clock.
+// grows old enough. Nothing on these pages is of the minute or of one time zone: a
+// time is a <time> that the script writes for its reader (src/when.js).
 // The last one shown is kept a day more, for when the database refuses (src/soft.js).
 async function cacheKey(req, env, ctx, url, lang) {
   if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
   const c = cookies(req);
   if (c.zb_s || c.zb_ok) return null;
-  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = 'page_v') AS v, (SELECT value FROM settings WHERE key = 'removed_pending') AS waits").first().catch(() => null);
+  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = 'page_v') AS v, (SELECT value FROM settings WHERE key = 'removed_pending') AS waits" + dayColumn(env)).first().catch(() => null);
   if (!r) return null;
   // A mark of a removal that R2 did not take: this request writes it (src/removed.js)
   if (r.waits) ctx.waitUntil(putPending(env, r.waits).catch(e => console.error("mark that waits", e.message)));
   // One copy for each language
-  const k = new URL(url); k.searchParams.set("__pv", `${r.v || 0}.${r.n}.${ASSET_V.css}.${ASSET_V.js}`); k.searchParams.set("__l", lang);
+  const k = new URL(url); k.searchParams.set("__pv", `${r.v || 0}.${r.n}.${ASSET_V.css}.${ASSET_V.js}.${ASSET_V.rich}`); k.searchParams.set("__l", lang);
   return new Request(k.toString(), { method: "GET" });
 }
 
-// A form board.js sent in the background (To review, the drafts page): the
+// A form board.js sent in the background (For you, the drafts page): the
 // step's word (done()'s zb_ok) and where it would go, as JSON, so several
 // can run at once and none reads another's cookie. Any other answer stays.
 function asyncAnswer(res) {
@@ -282,6 +301,9 @@ const board = {
       const r = await env.ASSETS.fetch(req);
       if (r.status !== 404) return withBoardHeader(r);
     }
+    // The day's reads are saved (src/reads.js): an open Control Room asks nothing more until midnight UTC.
+    // No stamp comes, so a page of an older script takes it as none, not as a new one that it must read the page for
+    if (STAMP.test(url.pathname) && await saving(env) === "careful") return new Response("paused", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1", [PAUSED]: String(midnight(began)) } });
     // The page's language: the switch's cookie, else the browser's
     let lang = pickLang(req);
     // GitHub's and Stripe's webhooks, the import and a machine's report carry their own proof (a signature, a token)
@@ -293,18 +315,10 @@ const board = {
       // Its max-age is for the copy; the browser's answer says what a new page's does (said, below)
       if (hit) { const r = new Response(hit.body, hit); r.headers.delete("cache-control"); r.headers.set("x-board-cache", "hit"); return r; }
     }
+    const change = req.method !== "GET" && req.method !== "HEAD";
     let person = null, waiting = 0, tipsToCheck = null;
     try {
       person = await currentPerson(req, env);
-      // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js),
-      // and asks to close (+status: found by the few asks, not by every open item)
-      if (person && person.roles.has("mod") && !STAMP.test(url.pathname)) {
-        const states = await reviewStates(env);
-        waiting = [...states.values()].filter(s => s.state === "review").length
-          + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND +status IN ('accepted', 'progress')").first()).n;
-      }
-      // and a maintainer's own session drafts
-      if (person && person.roles.has("maint") && !STAMP.test(url.pathname)) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // The owner's tips to check, which have a place and a count of their own
       if (tips.isOwner(person, env)) tipsToCheck = await tips.tipsWaiting(env);
       // A signed-in person reads the Board in their own language on every
@@ -316,12 +330,16 @@ const board = {
           if (person.lang !== lang) await env.DB.prepare("UPDATE people SET lang = ? WHERE id = ?").bind(lang, person.id).run();
         } else lang = person.lang;
       }
+      // The rows of For you that wait for this maintainer, for the bar's Control
+      // Room: the lane's own, a minute old at most (waitsNow). A change is
+      // answered with the way to a page, so nothing is counted for it
+      if (person && person.roles.has("maint") && !NO_COUNT.test(url.pathname) && req.headers.get("x-zb-async") !== "1") waiting = change ? await keptWaits(env, person, began) ?? 0 : await waitsNow(env, person, began);
     } catch (e) {
       // Nobody known because the database refuses is not somebody signed out
       if (!person && dbRefused(e)) throw e;
     }
-    const change = req.method !== "GET" && req.method !== "HEAD", adds = onlyAdds(url.pathname);
-    const res = await withContext({ person, waiting, tipsToCheck, lang, path: url.pathname + url.search, req }, async () => {
+    const adds = onlyAdds(url.pathname);
+    const res = await withContext({ person, waiting, tipsToCheck, lang, path: url.pathname + url.search, req, kept: !!key }, async () => {
       for (const [method, re, handler] of ROUTES) {
         const m = req.method === method && url.pathname.match(re);
         if (m) return handler(req, env, ctx, m.slice(1), url);
@@ -332,6 +350,8 @@ const board = {
       if (change && person && !adds) await markRemoved(env);
       throw e;
     });
+    // What a maintainer does can be the answer to a row: the next page counts again
+    if (change && person && person.roles.has("maint")) await dropWaits(env, person);
     // A change that went through makes the kept pages old: a signed-in
     // person's, or GitHub's and an import's with their proof checked (a bad
     // one is a 401). A signed-out visitor's post, or one sent to sign in
@@ -339,11 +359,12 @@ const board = {
     // A language picked changes no page for anyone else, and neither does an
     // answer in the Control Room's own lane, a machine's report, which comes once a minute, or what GitHub tells for
     // the Control Room only (its checks come by the hundred).
-    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !/^\/board\/control-room\/(decisions|pulls)\//.test(url.pathname)
+    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !/^\/board\/control-room\/(decisions|pulls|events)\//.test(url.pathname)
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
       && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
     if (key) keepLast(req, env, ctx, url, lang, res, began);
-    if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
+    // A page that says no-store is not kept (a New item's, src/pages/request.js)
+    if (key && res.status === 200 && res.headers.get("cache-control") !== "no-store" && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);
       copy.headers.set("cache-control", `max-age=${cacheSeconds(env)}`);
       ctx.waitUntil(caches.default.put(key, copy));
@@ -353,9 +374,12 @@ const board = {
 
   // Daily: claims that ran out, and the 3-day warnings
   // One timer, every 15 minutes (the account's plan limits how many): each
-  // tick lets ZyperBot read what is new, tells #mod-log what it could not
+  // tick does a part of a release that is out, lets ZyperBot read what is new, tells #mod-log what it could not
   // decide, and asks for the README's numbers when they are an hour old; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
+    try { await this.tick(event, env, ctx); } finally { await writeReads(env); }
+  },
+  async tick(event, env, ctx) {
     // One small write first. When the database refuses it, the tick ends here:
     // a step that sends (to Discord, to Claude) and then cannot write that it
     // sent would send the same again at each tick
@@ -369,22 +393,31 @@ const board = {
     }
     // A mark that R2 did not take when something was removed (src/removed.js)
     await putPending(env).catch(e => console.error("mark that waits", e.message));
+    // The rest can wait a day, and does when the day's reads are saved: nobody
+    // waits for it now, and each job takes up what is due when it runs again
+    if (await saving(env)) return;
+    const at = new Date(event.scheduledTime || Date.now()), daily = at.getUTCHours() === 9 && at.getUTCMinutes() < 15;
+    // A release's work, a part at each tick (src/release.js). Not with the daily
+    // jobs, which have enough requests of their own
+    const part = !daily && await releasePart(env).catch(e => { console.error("release", e.message); return true; });
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     // What it could not decide, in the staff channel
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));
-    const at = new Date(event.scheduledTime || Date.now());
-    await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
+    // Up to 33 requests, and long answers to read: not in a release's tick
+    if (!part) await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     // The votes that begin to count with time (src/trust.js)
     await countSeasoned(env.DB).catch(e => console.error("votes", e.message));
     // Once a day, whether the numbers kept on some of the items are right (src/kept.js)
-    const daily = at.getUTCHours() === 9 && at.getUTCMinutes() < 15;
     if (daily) await checkKept(env.DB).catch(e => console.error("kept numbers", e.message));
+    // What may not have reached #general, for the Control Room
+    await discord.countCutShouts(env).catch(e => console.error("shout-outs", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
-    // from tables read in the last 5 minutes when a page or a report did
-    await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));
+    // As for a machine's report: when one wrote them in the last 5 minutes they are
+    // as good, and the tick is spared its largest part, GitHub's list and the line
+    await alarmsForReport(env, Date.now()).catch(e => console.error("alarms", e.message));
     if (!daily) return;
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
@@ -405,6 +438,7 @@ const board = {
       // ZyperBot's failed tries count for a day (src/zyperbot.js); a post's stay while it is New
       env.DB.prepare("DELETE FROM bot_tries WHERE created_at < ? AND request_id NOT IN (SELECT id FROM requests WHERE status = 'new')").bind(t - 86400000),
     ]);
+    await dropOldReads(env.DB, t);
     await dropOldAlarms(env.DB, t);
     await dropOldDecisions(env.DB, t);
     await dropOldHolds(env.DB, t);
@@ -440,7 +474,8 @@ function provider(origin, env) {
     clientRegistrationCallback: async ({ clientMetadata, request }) => {
       // 20 tools an hour from one address
       const ip = request.headers.get("cf-connecting-ip") || "unknown", hour = Math.floor(Date.now() / 3600000);
-      const r = await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(`reg:${ip}:${hour}`, (hour + 1) * 3600000).first()
+      // The provider is made once, with the first request's env: this one has a database of its own
+      const r = await guard(env).DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(`reg:${ip}:${hour}`, (hour + 1) * 3600000).first()
         .catch(e => { if (dbRefused(e)) return null; throw e; });
       // The library answers for a fault here itself, so this one is said here
       if (!r) return { code: "temporarily_unavailable", description: SAYS, status: 503 };
@@ -478,16 +513,16 @@ async function answer(req, env, ctx) {
 }
 
 export default {
-  fetch: (req, env, ctx) => said(answer(req, env, ctx)),
-  scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
+  fetch: (req, env, ctx) => said(answer(req, guard(env, ctx), ctx)),
+  scheduled: (event, env, ctx) => board.scheduled(event, guard(env, ctx, { timer: true }), ctx),
 };
 
 // Zyper's /bug and /idea forms (discord/worker): a service binding's method,
 // which nothing on the web can call
 export class DiscordPosts extends WorkerEntrypoint {
   async post(form) {
-    const out = await discordPost(this.env, form);
-    if (out && out.id) this.ctx.waitUntil(translateRequest(this.env, out.id).catch(() => {}));
+    const env = guard(this.env, this.ctx), out = await discordPost(env, form);
+    if (out && out.id) this.ctx.waitUntil(translateRequest(env, out.id).catch(() => {}));
     return out;
   }
 }

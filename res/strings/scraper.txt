@@ -122,7 +122,7 @@ fr = Nom d'utilisateur, pas l'e-mail
 de = Benutzername, keine E-Mail
 ja = ユーザー名（メールアドレス不可）
 it = Nome utente, non l'email
-vi = Tên người dùng, không phải email
+vi = Tên người dùng, không email
 ko = 이메일이 아닌 사용자 이름
 
 [scraper.ss_no_key]
@@ -441,8 +441,8 @@ vi = Tải
 ko = 받기
 
 [scraper.videos_for]
-note = A hint at the page's foot (X) and the heading of the question it opens: which games get videos
-en = Videos for
+note = A row of Downloads' Settings, its value the choice, and the heading of the question it opens: which games get videos. Title Case
+en = Videos For
 zh-Hans = 视频范围
 es = Vídeos de
 pt-BR = Vídeos de

@@ -356,6 +356,18 @@ describe("the site's list", () => {
     expect(l).toHaveLength(10);
     expect(l[0]).toMatchObject({ name: "P14", day: "2026-12-14" });
   });
+  it("says of a tip its day and never its time, named or anonymous", async () => {
+    const t = Date.parse("2026-12-20T01:07:42.123Z");
+    for (let n = 1; n <= 4; n++) await show(n);
+    await env.DB.prepare("UPDATE tips SET paid_at = ?, session_id = 'cs_' || id, answered_at = ?, seen_at = ?").bind(t, t, t).run();
+    await env.DB.prepare("UPDATE tips SET anonymous = 1, name = NULL WHERE name = 'P4'").run();
+    const said = await (await call("/board/tips/latest.json")).text(), l = JSON.parse(said).tips;
+    expect(l.map(x => x.anonymous)).toEqual([false, false, false, true]);
+    for (const x of l) expect(Object.keys(x)).toEqual(["name", "anonymous", "words", "amount", "currency", "monthly", "day"]);
+    expect(l.map(x => x.day)).toEqual(Array(4).fill("2026-12-20"));
+    // No clock, and no number of milliseconds or seconds
+    expect(said).not.toMatch(/\d:\d|T\d\d|\d{9}/);
+  });
 });
 
 describe("anonymous tips and the count", () => {
@@ -468,13 +480,13 @@ describe("the owner's page", () => {
   it("has a place in the bar on every page, for the owner alone, with the names that wait", async () => {
     const [me] = await signedIn("tarik", { github: "tarikbc", maint: true }), [maint] = await signedIn("m", { github: "other", maint: true });
     const read = async (cookie, path = "/board/control-room") => { const r = await call(path, { cookie }); expect(r.status).toBe(200); return r.text(); };
-    for (const at of ["/board/control-room", "/board", "/board/inbox", "/board/me"]) expect(await read(me, at), at).toContain('<a class="pill" href="/board/inbox/tips">Tips</a></div>');
+    for (const at of ["/board/control-room", "/board", "/board/inbox/sessions", "/board/me"]) expect(await read(me, at), at).toContain('<a class="pill" href="/board/inbox/tips">Tips</a></div>');
     await show(1, { state: "asked", name: "Ana" });
     const room = await read(me);
     expect(room).toContain('<a class="pill" href="/board/inbox/tips">Tips <b>1</b></a>');
-    // Not in the page as well, and not in To review's count as well
+    // Not in the page as well, and not in the Control Room's count as well
     expect(room.split("/board/inbox/tips")).toHaveLength(2);
-    expect(room).toContain('<a class="pill" href="/board/inbox">To review</a>');
+    expect(room).toContain('<a class="pill" href="/board/control-room" aria-current="page">Control Room</a>');
     for (const at of ["/board/control-room", "/board"]) expect(await read(maint, at)).not.toContain("/board/inbox/tips");
   });
   it("is his alone: not another maintainer's, not a visitor's", async () => {
@@ -595,7 +607,11 @@ describe("the owner's page, as a dashboard", () => {
     await env.DB.batch(Array.from({ length: 60 }, (_, i) => env.DB.prepare("INSERT INTO tips (amount, currency, paid_at, state, name) VALUES (500, 'usd', ?, 'shown', ?)").bind(NOW - i * DAY, "N" + i)));
     const m = meter(), [me] = await signedIn("tarik", { github: "tarikbc", maint: true });
     await call("/board/inbox/tips", { cookie: me, envOver: { DB: m.DB } });
-    expect(m.rows(), m.top()).toBeLessThan(60 + 40);
+    const of = m.of(/FROM tips\b/);
+    expect(of, m.top()).toBeGreaterThanOrEqual(60);
+    expect(of, m.top()).toBeLessThan(60 + 10);
+    // The rest is the person, and the bar's count of For you (kept for a minute where pages are)
+    expect(m.rows(), m.top()).toBeLessThan(60 + 60);
     let { t } = await read();
     expect(t).toContain("Show all 60");
     expect(t).not.toContain("<b>N40</b>");

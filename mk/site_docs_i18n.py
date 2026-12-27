@@ -26,7 +26,9 @@ the checks) reads the same in every language.
 
 A page is never held back by a translation:
 
-  - a text with no translation shows in English, marked lang="en";
+  - a text with no translation shows in English, marked lang="en", and a
+    page with no table at all says at its top, in the reader's language,
+    that it is in English for now, with a link to the page on translating;
   - a translation whose English text changed is not used: that part shows
     in English until someone translates it again.
 
@@ -285,7 +287,11 @@ def localize(page, L, words, path, script_words, own=True):
         out = out.replace(f'"url": "{site_root}{path}"', f'"url": "{site_root}{address(L, path)}"', 1)
         out = out.replace('"inLanguage": "en"', f'"inLanguage": "{L["hreflang"]}"', 1)
     if (ROOT / 'site' / 'og' / L['dir'] / 'home.jpg').is_file():
-        out = out.replace(f'{site_root}/og/en/home.jpg', f'{site_root}/og/{L["dir"]}/home.jpg')
+        out = out.replace(f'{site_root}/og/en/', f'{site_root}/og/{L["dir"]}/')
+    if not own:
+        now, help_ = (words.get(w) or w for w in ENGLISH_NOW)
+        note = f'<span class="in-english">{html.escape(now)} <a href="{TRANSLATE}">{html.escape(help_)}</a></span>'
+        out = KIND_ROW.sub(lambda m: m.group(1) + note + m.group(2), out, count=1)
     out = LINK.sub(lambda m: f'href="/{L["dir"]}/docs/{m.group(1)}{m.group(2) or ""}"', out)
     out = out.replace('<dialog class="search" data-search ', f'<dialog class="search" data-search data-search-index="/{L["dir"]}/docs/search.json" ', 1)
     said = {w: words[w] for w in script_words if words.get(w)}
@@ -311,6 +317,13 @@ def script_words():
 # name of what a command printed (mk/docs.py). They are the frame's.
 BUILDER = ('Copy', 'It prints', 'On this page')
 
+# What a page with no table in a language says at its top, in that language,
+# beside its kind: its text is English for now, and where to help. Without
+# it a translated frame around an English page looks like a fault.
+ENGLISH_NOW = ('This page is in English for now.', 'Help translate it')
+TRANSLATE = '/docs/contributing/translate/#translate-these-pages'
+KIND_ROW = re.compile(r'(<p class="kinds">.*?)(</p>)', re.S)
+
 
 def frame_texts(pages):
     """What every page shows, the builder's words and the script's. pages:
@@ -321,7 +334,7 @@ def frame_texts(pages):
             if k not in seen:
                 seen.add(k)
                 out.append(k)
-    for w in (*BUILDER, *script_words()):
+    for w in (*BUILDER, *ENGLISH_NOW, *script_words()):
         if w not in seen:
             seen.add(w)
             out.append(w)
@@ -372,10 +385,12 @@ def build(out, pages, index_for):
 def marks(text):
     """What a translation must keep of its English text: each code and key as
     it is, each tag whole (so each link's address and each picture), each
-    place for a value"""
+    place for a value, and each line a reader copies into a pull request,
+    which the check on it reads in English"""
     return sorted(re.findall(r'<code\b[^>]*>(.*?)</code>', text, flags=re.S)
                   + ['kbd:' + k for k in re.findall(r'<kbd\b[^>]*>(.*?)</kbd>', text, flags=re.S)]
                   + ['tag:' + t for t in re.findall(r'<[a-zA-Z][^<>]*>', text)]
+                  + re.findall(r'(?:Fixes|Part of) zyperos\.com/board/\d+', text)
                   + re.findall(r'\{[a-z_]+\}', text))
 
 

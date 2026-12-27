@@ -399,6 +399,9 @@ static void folders(systems_cfg *s)
 	put("sys2/Roms/cps2/xmcota.zip", 4);
 	put("es/roms/cps1/strider.zip", 4);
 	put("es/roms/cps1/XMCOTA.zip", 9);     /* the system card's, in cps2 there */
+	/* A handheld's card is exFAT and knows a name in any case, a Mac's disk
+	 * too; a Linux disk does not, and there the card's file has that case */
+	if (access(at("sys2/Roms/cps2/XMCOTA.zip"), F_OK)) put("sys2/Roms/cps2/XMCOTA.zip", 4);
 	put("es/roms/cps2/ssf2t.zip", 4);
 	put("es/roms/cps2/mshvsf.zip", 4);
 	put("es/roms/cps2/avsp.zip", 4);
@@ -565,7 +568,7 @@ static bool delete_game(const char *folder, const char *tag, const char *core, c
 	snprintf(roms, sizeof roms, "%s", at("ext4/roms"));
 	snprintf(saves, sizeof saves, "%s", at("hold/Saves"));
 	snprintf(states, sizeof states, "%s", at("hold/shared/.zyperos"));
-	card = (gd_card){ roms, saves, states, NULL, false };
+	card = (gd_card){ roms, saves, states, NULL, false, false };
 	g = (gd_game){ folder, tag, core, exts, file, name, 0 };
 	if (!plan) return false;
 	ok = gd_plan_make(&card, &g, NULL, 0, plan);
@@ -617,7 +620,7 @@ static bool port_plan_made(const char *file, const char *name)
 
 	if (pid == 0) {
 		gd_plan *plan = malloc(sizeof *plan);
-		gd_card card = { at("ext4/roms"), at("hold/Saves"), at("hold/shared/.zyperos"), NULL, false };
+		gd_card card = { at("ext4/roms"), at("hold/Saves"), at("hold/shared/.zyperos"), NULL, false, false };
 		gd_game g = { "Ports", "PRT", "port", "sh", file, name, 0 };
 
 		alarm(2);
@@ -634,7 +637,7 @@ static void links(systems_cfg *s)
 	char root[512];
 	card2_listing l;
 	card2_shelf *gb, *ps;
-	art_source as = { AS_SS, AK_BOX, "", "" };
+	art_source as = { .src = AS_SS, .kind = AK_BOX };
 	gd_why why = GD_OK;
 
 	printf("a second card's links and FIFOs:\n");

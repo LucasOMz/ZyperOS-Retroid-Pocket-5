@@ -131,6 +131,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -302,6 +303,7 @@ class Browser:
         # keeps up: CHROME_FLAGS.
         # Chrome's own lines kept beside its profile, for a Chrome that
         # never comes up: what it said and how it ended (chrome_failed)
+        self.profile = profile
         self.err = profile.parent / f'{profile.name}-stderr.txt'
         with open(self.err, 'wb') as err:
             self.p = subprocess.Popen(
@@ -325,13 +327,7 @@ class Browser:
         return Tab(self, json.load(urllib.request.urlopen(req, timeout=30)), width, height, scale, phone)
 
     def close(self):
-        if self.p.poll() is None:
-            self.p.terminate()
-            try:
-                self.p.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.p.kill()
-                self.p.wait()
+        rs.end_chrome(self.p, self.profile)
 
 
 class Tab:
@@ -354,24 +350,33 @@ class Tab:
                                                             {'name': 'prefers-reduced-motion', 'value': 'reduce'}])
 
     def js(self, expr):
-        r = self.dt.call('Runtime.evaluate', expression=expr, returnByValue=True, awaitPromise=True)
-        if 'exceptionDetails' in r:
-            raise RuntimeError(f'{expr[:60]}...: {r["exceptionDetails"]}')
-        return r.get('result', {}).get('value')
+        return self.dt.js(expr)
 
     def until(self, expr, seconds=30):
-        """expr again until it holds, at most `seconds`: it returns as soon
-        as it holds, so the ceiling is only how long a loaded machine may
-        take (2026-11-24: 3 s to 15 s waits were guesses under make check's
-        parallel run)"""
-        return wait_for(lambda: self.js(expr), seconds, 0.1)
+        return self.dt.until(expr, seconds)
 
     def open(self, url, before=None):
         """The page at url, `before` run ahead of every script of it"""
         if before:
             self.dt.call('Page.addScriptToEvaluateOnNewDocument', source=before)
-        self.dt.call('Page.navigate', url=url)
-        return self.until("document.readyState === 'complete' && typeof window.p2 === 'object'")
+        went = self.dt.call('Page.navigate', url=url)
+        up = self.until("document.readyState === 'complete' && typeof window.p2 === 'object'")
+        if not up:
+            self.not_up(url, went)
+        return up
+
+    def not_up(self, url, went):
+        """What a page that never came up can tell: whether the browser could
+        go there at all, how far the page is, each file it asked for with its
+        answer, and the last words of p2d and of Chrome"""
+        print(f'  {url} did not come up. The browser went there: {went.get("errorText") or "yes"}')
+        print('  the page: ' + json.dumps(self.js("""({ url: location.href, ready: document.readyState,
+            p2: typeof window.p2, says: document.body ? document.body.innerText.slice(0, 200) : null,
+            files: performance.getEntriesByType('resource').map((e) =>
+                [e.name.split('/').pop(), e.responseStatus, Math.round(e.startTime), Math.round(e.duration)]) })""")))
+        for f in sorted(self.browser.profile.parent.glob('*p2d.log')) + [self.browser.err]:
+            print(f'  {f.name}: {f.read_text(errors="replace")[-500:]!r}')
+        sys.stdout.flush()
 
     def state(self):
         return self.js("(document.getElementById('state') || {}).textContent || ''")
@@ -782,13 +787,13 @@ def keys_press(tab, rig, fixture, say):
                 k = keys[0]
                 down = tab.js(area % k)
                 tab.touch('touchMove', {0: (at[0] + 16, at[1] - 14)})
-                time.sleep(0.15)
+                # The page moves it at its next frame, however late that is
+                tab.until(f'(press.{k}.ox !== 0 || press.{k}.oy !== 0) && {area % k} !== {json.dumps(down)}')
                 out.append((rig.pad == want and tab.js(f'[press.{k}.ox, press.{k}.oy]') != [0, 0] and tab.js(area % k) != down,
                             f'{name}: dragged, the key moved with the finger: {tab.js(f"[press.{k}.ox, press.{k}.oy]")} cells, {rig.pad:#06x}'))
                 out.append((all(abs(v) <= 2 for v in tab.js(f'[press.{k}.ox, press.{k}.oy]')), f'{name}: two cells at the most'))
                 tab.touch('touchMove', {0: at})
-                time.sleep(0.15)
-                out.append((tab.js(area % k) == down, f'{name}: back on its middle, the key is where it was'))
+                out.append((tab.until(f'{area % k} === {json.dumps(down)}'), f'{name}: back on its middle, the key is where it was'))
             tab.touch('touchEnd', {})
             wait_for(lambda: rig.pad == 0, PAD_WAIT)
             out.append((tab.until(' && '.join(f"press.{k}.step === 0 && {area % k} === {rest[k]}" for k in keys), 5),
@@ -1110,7 +1115,7 @@ def left_and_back(tab, rig, fixture, say):
     why = wait_for(lambda: re.findall(left, rig.log.read_text(errors='replace'))[before:], 30)
     check(why and why[-1] != '5 s silent with a frame not acked',
           f'its socket went with the page, not by the 5 s rule: {why[-1:]}, in {took:.1f} s')
-    tab.js('history.back()')
+    tab.dt.back()
     check(tab.until(f"document.getElementById('state') && "
                     f"document.getElementById('state').textContent === {json.dumps(player(say, 2))}", 20),
           f'back, it is player 2 again: {tab.state()!r}')
@@ -1425,11 +1430,27 @@ def ended_message(tab, rig, fixture, say, browser, origin):
         full.close()
 
 
+def pin_in(address):
+    """Is the PIN in what a page can change of its address: the path, the
+    query, the hash? Not the host: the port is any free one, and one of them
+    is 40715, with the PIN's digits in it"""
+    u = urlsplit(address)
+    return any(PIN in part for part in (u.path, u.query, u.fragment))
+
+
+def pin_in_finds():
+    """The planted addresses of pin_in"""
+    for address, there in ((f'http://127.0.0.1:{PIN}5/play/', False), (f'http://127.0.0.1:1{PIN}/play/', False),
+                           (f'http://127.0.0.1:8080/play/#{PIN}', True), (f'http://127.0.0.1:{PIN}5/play/#{PIN}', True),
+                           (f'http://127.0.0.1:8080/play/?pin={PIN}', True), (f'http://127.0.0.1:8080/play/{PIN}', True)):
+        check(pin_in(address) == there, f'a PIN is {"" if there else "not "}seen in {address}')
+
+
 def no_pin_asked(tab, rig, fixture, say):
     """The page came up from /play/#PIN on a p2d with no --pin"""
     check(tab.until(f"document.getElementById('state').textContent === {json.dumps(player(say, 2))}"),
           f'a link with a PIN plays on a p2d that asks for none: {tab.state()!r}')
-    check(tab.js('location.hash') == '' and PIN not in tab.js('location.href'),
+    check(tab.js('location.hash') == '' and not pin_in(tab.js('location.href')),
           f"the PIN is out of the address bar: {tab.js('location.href')!r}")
     check(tab.js('window.__pins') == [], f"and never went on the socket: {tab.js('window.__pins')!r}")
     check(tab.js("document.getElementById('gate').hidden"), 'no gate')
@@ -1479,7 +1500,7 @@ def pin_from_the_link(browser, rig, say):
         check(tab.open(f'{rig.origin}/play/#{PIN}', before=RECORD), 'the page came up')
         plays(tab, say, "the code's link plays at once")
         check(tab.js('window.__pins') == [PIN], f"the PIN went on the socket once: {tab.js('window.__pins')!r}")
-        check(tab.js('location.hash') == '' and PIN not in tab.js('location.href'),
+        check(tab.js('location.hash') == '' and not pin_in(tab.js('location.href')),
               f"and is out of the address bar: {tab.js('location.href')!r}")
         check(kept(tab) == PIN, f'and kept for the tab: {kept(tab)!r}')
         # A reload: the address has no PIN now, the tab's has
@@ -1627,6 +1648,7 @@ def main():
         if not p.is_file():
             print(f'play: FAIL: {p.relative_to(ROOT)} is missing (make {p.relative_to(ROOT)})')
             return 1
+    pin_in_finds()
     say = words(LANG)
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-play-check-'))
     rig = browser = None
@@ -1681,13 +1703,7 @@ def main():
             browser.close()
         if rig:
             rig.close()
-        # Chrome's helpers can write into its profile a moment after it
-        # exits, so the removal is tried until the folder is gone
-        for _ in range(50):
-            shutil.rmtree(tmp, ignore_errors=True)
-            if not tmp.exists():
-                break
-            time.sleep(0.1)
+        shutil.rmtree(tmp)
     if failures:
         print(f'play: {failures} check(s) failed')
         return 1

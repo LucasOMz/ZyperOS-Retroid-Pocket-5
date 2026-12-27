@@ -2,7 +2,7 @@
 // "Still on it") keeps a claim; 14 days without any ends it, after a warning
 // at day 11. A claim on a "Needs design" request waits for a maintainer: when
 // the design is agreed, a maintainer's own starts at once, and anyone else's
-// shows in To review until a maintainer approves it.
+// is a row of For you in the Control Room until a maintainer approves it.
 import { remind } from "./asks.js";
 import { expireTickets } from "./tickets.js";
 import { html, redirect, done } from "./http.js";
@@ -10,7 +10,8 @@ import { now, requestById, setStatus, addEvent } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { notify } from "./notify.js";
 import { page, notFound } from "./pages/layout.js";
-import { tr, en, tk, lang, locale } from "./i18n.js";
+import { tr, en, tk } from "./i18n.js";
+import { dateSay, dayTag } from "./when.js";
 
 const DAY = 86400000, WARN = 11 * DAY, END = 14 * DAY;
 
@@ -37,7 +38,7 @@ export async function claim(req, env, ctx, id) {
   if (!r || r.status !== "accepted") return refuse(id, tr("This request cannot be claimed now."));
   const db = env.DB, t = now();
   const asked = await db.prepare("SELECT c.created_at AS at FROM claims c JOIN claim_people cp ON cp.request_id = c.request_id AND cp.person_id = ? WHERE c.request_id = ? AND c.approved = 0").bind(p.id, id).first();
-  if (asked) return refuse(id, tr("Your request from {date} waits for a maintainer's approval.", { date: new Date(asked.at).toLocaleDateString(locale(lang()), { day: "numeric", month: "short", timeZone: "UTC" }) }), 409);
+  if (asked) return refuse(id, tr("Your request from {date} waits for a maintainer's approval.", { date: dateSay(asked.at) }), 409);
   // A developer holds 5 claims at a time; a maintainer runs the Board and
   // works on as many as the release needs
   if (!p.roles.has("maint")) {
@@ -61,7 +62,8 @@ const claimers = async (db, id) => (await db.prepare("SELECT pe.id, pe.name FROM
 // The design is agreed (toggleDesign in src/maint.js). A claim that waited for
 // it and is a maintainer's own, whichever maintainer agreed the design, has
 // nobody left to ask: it is approved, and the item is in progress, as one step
-// in its history. Anyone else's still waits for a maintainer (waitingClaims)
+// in its history. Anyone else's still waits for a maintainer (the row
+// claim-<id> of the Control Room, src/for-you.js)
 const MAINT = "EXISTS (SELECT 1 FROM claim_people cp JOIN identities i ON i.person_id = cp.person_id AND i.provider = 'github' JOIN role_cache rc ON rc.github_id = i.provider_id WHERE cp.request_id = claims.request_id AND rc.role = 'maint')";
 export async function designAgreed(env, ctx, id, by) {
   const own = await env.DB.prepare(`UPDATE claims SET approved = 1, last_activity = ? WHERE request_id = ? AND approved = 0 AND ${MAINT}
@@ -71,24 +73,28 @@ export async function designAgreed(env, ctx, id, by) {
   await setStatus(env.DB, id, "progress", en("Design is agreed. {name} works on it", { name: who.name }), {}, who.id);
   await notify(env, ctx, id, en("{name} is working on it.", { name: who.name }), { to: ["followers", "claimers"], actor: by.id });
 }
-// The asks to work on an item that wait for a maintainer's OK and for nothing
-// else: its design is agreed. The oldest first. CROSS JOIN: from the claims,
-// which are fewer than the accepted items
-export const waitingClaims = async db => (await db.prepare(`SELECT r.id, r.title, c.created_at AS at, (SELECT group_concat(pe.name, ', ') FROM claim_people cp JOIN people pe ON pe.id = cp.person_id WHERE cp.request_id = c.request_id) AS names
-  FROM claims c CROSS JOIN requests r ON r.id = c.request_id WHERE c.approved = 0 AND r.needs_design = 0 AND r.status = 'accepted' ORDER BY c.created_at`).all()).results;
 
+// Of these people, the maintainers. CROSS JOIN and +provider: from these few,
+// not from every GitHub account. The ids are the database's own numbers, in the
+// statement itself: json_each would cost a row for each, and D1 binds 100 at most
+export const maintainersOf = async (db, ids) => (ids.length ? (await db.prepare(`SELECT i.person_id AS id FROM identities i CROSS JOIN role_cache rc ON rc.github_id = i.provider_id
+  WHERE i.person_id IN (${ids.map(Number).join(",")}) AND +i.provider = 'github' AND rc.role = 'maint'`).all()).results.map(x => x.id) : []);
+
+// Back to the Control Room when the answer was given there, else to the item
+const backFrom = async (req, id) => { const f = await req.formData().catch(() => null); return f && f.get("back") === "control-room" ? "/board/control-room" : `/board/${id}`; };
 export async function approve(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
   if (!p || !p.roles.has("maint") || !r || !WORKABLE.includes(r.status)) return notFound();
+  const to = await backFrom(req, id);
   const c = await env.DB.prepare("SELECT approved FROM claims WHERE request_id = ?").bind(id).first();
-  if (!c || c.approved) return redirect(`/board/${id}`);
+  if (!c || c.approved) return redirect(to);
   await env.DB.prepare("UPDATE claims SET approved = 1, last_activity = ? WHERE request_id = ?").bind(now(), id).run();
   const who = await claimers(env.DB, id);
   const names = who.map(x => x.name).join(", ");
   await setStatus(env.DB, id, "progress", null);
   for (const w of who) await addEvent(env.DB, id, en("{name} works on it", { name: w.name }), w.id);
   await notify(env, ctx, id, en("{names} is working on it.", { names }), { to: ["followers", "claimers"], actor: p.id });
-  return done(`/board/${id}`, "approved");
+  return done(to, "approved");
 }
 
 export async function join(req, env, ctx, id) {
@@ -160,7 +166,7 @@ export async function decline(req, env, ctx, id) {
     await dropClaim(env.DB, id);
     await addEvent(env.DB, id, en("The ask to work on it ended"));
   }
-  return done(`/board/${id}`, "declined");
+  return done(await backFrom(req, id), c && !c.needs_design ? "turned-down" : "declined");
 }
 
 async function endClaim(env, id) {
@@ -199,7 +205,6 @@ export async function expireClaims(env, ctx, t = now()) {
 }
 
 const first = s => [...String(s || "?")][0].toUpperCase();
-const ago = t => { const d = Math.floor((now() - t) / DAY); return d <= 0 ? tr("today") : d === 1 ? tr("yesterday") : tr("{n} days ago", { n: d }); };
 // The work on an item, for the card at the top of its page: who works on
 // it, its PRs, Done means (done: from maint.js), who is Interested, the
 // Fixes line and the buttons. interest: the Interested button for the head
@@ -211,7 +216,7 @@ export async function workParts(env, r, p, done = "") {
   const mine = p && who.some(w => w.id === p.id);
   const a = what => `/board/${r.id}/${what}`;
   const PRSTATE = { open: tk("open"), draft: tk("draft"), merged: tk("merged"), closed: tk("closed") };
-  const prs = (await env.DB.prepare("SELECT number, rel, state FROM prs WHERE request_id = ? ORDER BY number").bind(r.id).all()).results;
+  const prs = (await env.DB.prepare("SELECT number, rel, state, manual FROM prs WHERE request_id = ? ORDER BY number").bind(r.id).all()).results;
   const btn = (what, text, cls = "") => html`<form method="post" action="${a(what)}"><button class="btn ${cls}">${text}</button></form>`;
   let actions = "";
   if (isDev(p) && ["accepted", "progress"].includes(r.status)) {
@@ -232,10 +237,10 @@ export async function workParts(env, r, p, done = "") {
   const prList = prs.map(x => x.number).join(", #");
   const summary = c ? `${!c.approved ? tr("{names} asked to work on it", { names: team }) : who.length === 1 ? tr("{names} works on it", { names: team }) : tr("{names} work on it", { names: team })}${prs.length ? ` · #${prList}` : ""}`
     : prs.length ? `#${prList}` : tr("Nobody works on it yet");
-  const card = html`<div class="wk-who">${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<span>${who.length === 1 ? tr("{names} works on it", { names: html`<b>${team}</b>` }) : tr("{names} work on it", { names: html`<b>${team}</b>` })}${c.approved ? html`<span class="small"> · ${tr("last activity {when}", { when: ago(c.last_activity) })}</span>` : ""}</span></p>
+  const card = html`<div class="wk-who">${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<span>${who.length === 1 ? tr("{names} works on it", { names: html`<b>${team}</b>` }) : tr("{names} work on it", { names: html`<b>${team}</b>` })}${c.approved ? html`<span class="small"> · ${tr("last activity {when}", { when: dayTag(c.last_activity) })}</span>` : ""}</span></p>
 ${c.approved ? "" : html`<p class="wait">${r.needs_design ? tr("Asked to work on it. It needs design first, so it waits for a maintainer's OK.") : tr("Asked to work on it. It waits for a maintainer's OK.")}</p>`}`
   : html`<p class="small">${tr("Nobody works on it yet.")}${r.status === "new" ? html` ${tr("A maintainer accepts it first.")}` : ""}</p>${r.needs_design ? html`<p class="wait">${tr("Needs design: a maintainer OKs who works on it, after the design is agreed.")}</p>` : ""}`}
-${prs.length ? html`<p class="prs">${prs.map(x => html`<span class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? tr("Fixes") : tr("Part of")} <span class="chip">${PRSTATE[x.state] ? tr(PRSTATE[x.state]) : x.state}</span></span>`)}</p>` : ""}</div>
+${prs.length ? html`<p class="prs">${prs.map(x => html`<span class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? tr("Fixes") : tr("Part of")} <span class="chip">${PRSTATE[x.state] ? tr(PRSTATE[x.state]) : x.state}</span></span>`)}</p>${p && p.roles.has("maint") ? prs.filter(x => x.manual).map(x => html`<form method="post" action="${a("pr/remove")}"><input type="hidden" name="number" value="${x.number}"><button class="btn quiet">${tr("Remove the link to #{n}", { n: x.number })}</button></form>`) : ""}` : ""}</div>
 ${looking.length ? html`<p class="small wk-int">${tr("Interested: {names}", { names: names(looking.map(w => w.name)) })}</p>` : ""}
 ${done}
 ${fixes ? html`<p class="prline"><code>Fixes zyperos.com/board/${r.id}</code><button type="button" class="btn quiet" data-copy="${`Fixes zyperos.com/board/${r.id}`}">${tr("Copy")}</button></p>

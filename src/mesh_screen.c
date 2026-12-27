@@ -32,6 +32,7 @@
 #include "uisound.h"
 #include "usbdrive_screen.h"
 #include "wifi.h"
+#include "wipe.h"
 #include "zyperdraw.h"
 #include "device/desk.h"
 
@@ -39,9 +40,6 @@
 #define ACCOUNT "Nord"
 
 static const char *g_shot_kind;
-
-/* A token leaves the memory it was typed in, whatever the compiler thinks */
-static void *(*const volatile wipe)(void *, int, size_t) = memset;
 
 /* ---- the start and every pass --------------------------------------------- */
 
@@ -80,6 +78,8 @@ void mesh_tick(app *a, bool home)
 	}
 	f.lan_ip = f.network ? lan_ip : 0;
 	f.hot = g_heat.hot;
+	/* The program reads the card, which the start needs */
+	f.starting = !late_work_start_over();
 	if (meshd_tick(&f, now)) redraw_now();
 }
 
@@ -533,8 +533,8 @@ static void code_stop(void)
 	hare_stop();
 	hare_only_mesh(false);
 	hare_set_mesh(NULL, NULL);
-	wipe(g_code->seal, 0, sizeof g_code->seal);
-	wipe(g_code->url, 0, sizeof g_code->url);
+	wipe(g_code->seal, sizeof g_code->seal);
+	wipe(g_code->url, sizeof g_code->url);
 	g_code = NULL;
 }
 
@@ -611,7 +611,7 @@ static bool phone_token(const char *text, char *why, size_t n)
 
 	if (is == MT_TOKEN && g_code->at != MP_CODE) is = MT_OLD;
 	if (is == MT_TOKEN) token_given(g_code, token);
-	wipe(token, 0, sizeof token);
+	wipe(token, sizeof token);
 	if (is == MT_TOKEN || is == MT_HELLO) return true;
 	snprintf(why, n, "%s", is == MT_OLD ? T(S_MESH_TOKEN_OLD) : T(S_MESH_TOKEN_BAD));
 	return false;
@@ -627,8 +627,8 @@ static bool type_it(mesh_view *v)
 		if (meshrule_token(buf, token, sizeof token)) token_given(v, token);
 		else result_message(v->a, T(S_MESH_TOKEN), T(S_MESH_TOKEN_BAD));
 	}
-	wipe(buf, 0, sizeof buf);
-	wipe(token, 0, sizeof token);
+	wipe(buf, sizeof buf);
+	wipe(token, sizeof token);
 	return k != KB_POWER;
 }
 
@@ -678,13 +678,18 @@ static bool follow(mesh_view *v)
 	mesh_status st;
 	const mesh_run run = meshd_run();
 	bool changed;
+	int by;
 
 	meshd_status(&st);
 	changed = run != v->run || memcmp(&st, &v->st, sizeof st);
+	/* The focus stays on its device, and the row moves under it */
+	by = meshrule_stay(&v->st, &st, v->sel) - v->sel;
+	v->sel += by;
+	v->first += by;
+	v->from += (float)by;
+	if (v->first < 0) v->first = 0;
 	v->run = run;
 	v->st = st;
-	if (v->sel >= devices(v)) v->sel = devices(v) - 1;
-	if (v->first > v->sel) v->first = v->sel;
 	switch (v->at) {
 	case MP_CODE:
 		if (!online()) v->at = MP_NONET;

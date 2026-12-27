@@ -40,6 +40,7 @@
 #include "config.h"   /* CFG_NO_COLOR: the keyboard is no system's */
 #include "ds/layout.h"   /* DS_MENU_PAD */
 #include "kbnav.h"
+#include "kbtype.h"   /* kbtype_wipe: a keyboard's text, wiped once typed */
 #include "keyboard.h"
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
 #include "tween.h"
@@ -179,6 +180,7 @@ static bool act(kb_state *k, kb_action a, int cap, unsigned now)
 #define ACT_MARK      DS_LINE_META          /* shift's and delete's mark */
 #define ACT_GAP       DS_GRID               /* a glyph to its word or mark */
 #define LINE_SEP      DS_HINTS_GAP          /* between the line's pairs */
+#define LINE_SEP_MIN  DS_HINTS_GAP_SPREAD   /* the least, on a line with a note */
 /* Space is drawn as the space mark, a bracket open at the top: the lab's 56
  * by 16 in 4-unit strokes, at 80% of the label's color. */
 #define SPACE_W       56
@@ -663,6 +665,17 @@ static void pad_keys_draw(SDL_Renderer *r, kb_state *k, const ds_theme *t, TTF_F
 	SDL_RenderSetClipRect(r, NULL);
 }
 
+/* The heading's font for a title of `room` at the most: **label**, or the
+ * first size under it that fits, down to **meta** */
+static TTF_Font *title_font(const char *title, int room)
+{
+	static const ui_font_role down[] = { UI_F_LABEL, UI_F_MENU, UI_F_META };
+	int i = 0;
+
+	while (i < 2 && ui_text_width(ui_font(down[i]), title) > room) i++;
+	return ui_font(down[i]);
+}
+
 /* Every color is a role of the theme that is on, asked for here, on every
  * frame: the loop that draws this ticks the theme (the caller's backdrop),
  * and Auto can turn Beard into Salt & Pepper under an open keyboard. */
@@ -675,10 +688,11 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	int gx = panel.x + g.pad;
 	int gy = g.grid_y;
 	TTF_Font *fk = ui_font(UI_F_MENU);
-	TTF_Font *fl = ui_font(UI_F_LABEL);
+	const int title_w = panel.w - g.pad;   /* half a pad at each side, at the least */
+	TTF_Font *fl = title_font(title, title_w);
 	TTF_Font *fm = ui_font(UI_F_META);
 	int i, c;
-	char shown[sizeof k->buf];
+	char shown[sizeof k->buf], cut[128];
 
 	/* DESIGN.md 11.3's panel, as every menu over the shelf is: **surface** in
 	 * an **edge** frame, lifted by a shadow on Beard and a neutral light in
@@ -687,7 +701,14 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	ui_panel(r, &panel, DS_RADIUS_PANEL);
 
 	/* The title, centered by its capitals in the band between the panel's
-	 * inner edge and the rule, over a rule in **edge**: a menu's heading */
+	 * inner edge and the rule, over a rule in **edge**: a menu's heading.
+	 * One that would come nearer than half a pad to the panel's edges (a
+	 * network's name, the Link Cable's with a long handheld's) takes the
+	 * next text size down, and is cut only past the smallest */
+	if (ui_text_width(fl, title) > title_w) {
+		ui_fit_text(fl, title, cut, sizeof cut, title_w);
+		title = cut;
+	}
 	ui_text(r, fl, title, panel.x + panel.w / 2,
 	        ui_cap_y(fl, panel.y + (UI_PANEL_BORDER + g.head) / 2), 0,
 	        ui_col(t->text_soft, 255));
@@ -827,7 +848,8 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	 * it, words alone in the same ink, a pair's space before the verbs:
 	 * what the name typed changes, where the title cannot say it all
 	 * (Rename on a game whose file keeps its name). The line is never
-	 * wider than the keys; a note too long for its room is cut, which the
+	 * wider than the keys: with a note its parts stand closer, down to
+	 * LINE_SEP_MIN, and only a note too long for that is cut, which the
 	 * language shots report. The number pad has no cursor to walk, and its
 	 * line is MENU's alone. */
 	{
@@ -836,7 +858,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 		const char *const *btn = k->pad ? kb_btn + 1 : kb_btn;
 		const char **lbl = k->pad ? kb_lbl + 1 : kb_lbl;
 		int n = k->pad ? 1 : 2;
-		int wd[2], total = (n - 1) * LINE_SEP, x;
+		int wd[2], total = 0, sep = LINE_SEP, x;
 		int cy = g.line_cy;
 		char note[sizeof k->note];
 		int nw = 0;
@@ -847,19 +869,22 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 			total += wd[i];
 		}
 		if (k->note[0]) {
-			ui_fit_text(fm, k->note, note, sizeof note, KB_GRID_W - total - LINE_SEP);
+			ui_fit_text(fm, k->note, note, sizeof note, KB_GRID_W - total - n * LINE_SEP_MIN);
 			nw = ui_text_width(fm, note);
-			total += nw + LINE_SEP;
+			total += nw;
+			if (total + n * sep > KB_GRID_W) sep = (KB_GRID_W - total) / n;
+			total += sep;
 		}
+		total += (n - 1) * sep;
 		x = panel.x + (panel.w - total) / 2;
 		if (nw) {
 			ui_text(r, fm, note, x, ui_cap_y(fm, cy), -1, ui_col(t->text_dim, 255));
-			x += nw + LINE_SEP;
+			x += nw + sep;
 		}
 		for (i = 0; i < n; i++) {
 			glyph_label(r, btn[i], UI_BUTTON_PLAIN, lbl[i],
 			            ui_col(t->text_dim, 255), x + wd[i] / 2, cy);
-			x += wd[i] + LINE_SEP;
+			x += wd[i] + sep;
 		}
 	}
 }
@@ -1087,6 +1112,13 @@ void kb_capital_next(void)
 	g_capital_next = true;
 }
 
+static bool g_search_next;
+
+void kb_search_next(void)
+{
+	g_search_next = true;
+}
+
 
 /* A field's text into the prompt, the cursor at its end and the keys back on
  * the letters' lower layer: what the keyboard opens on */
@@ -1117,6 +1149,7 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
                            int n, kb_panel panel, kb_idle idle, void *ctx)
 {
 	bool first;         /* the name's one-letter Shift, still waiting */
+	const bool search = g_search_next;
 	kb_state k;
 	kb_result result = KB_CANCEL;
 	bool done = false;
@@ -1132,9 +1165,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 	/* A name's first letter a capital (kb_capital_next) */
 	first = g_capital_next && k.len == 0;
 	g_capital_next = false;
+	g_search_next = false;
 	note_take(&k);
 	if (first) k.layer = 1;
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
+	plat_text(true);
 
 	for (;;) {
 		unsigned now;
@@ -1161,6 +1196,21 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			if (in->pressed[b]) { pressed = true; break; }
 		levels_keys(in, BOOST_HIDE);
 		if (closing) goto draw;
+
+		/* A keyboard's text (plat_text), each character where its key on
+		 * the keyboard here would put it: at the cursor, as far as the field
+		 * has room. A letter typed ends a name's first Shift, as a key does. */
+		{
+			char typed[64];
+			int i, nt = plat_text_take(typed, (int)sizeof typed);
+
+			for (i = 0; i < nt && kb_room(&k, cap); i++) {
+				ins(&k, typed[i], cap);
+				k.layer = kb_layer_typed(k.layer, &first, typed[i]);
+			}
+			if (nt) pressed = true;
+			kbtype_wipe(typed, sizeof typed);
+		}
 
 		/* Wrapping in both axes, and through the action row: the grid is a
 		 * torus, which is what keeps the worst case from being a trip
@@ -1224,8 +1274,12 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			}
 		}
 		/* Repeating, so holding it clears a field instead of asking for
-		 * thirty presses. */
-		if (in_repeat(in, IN_BACK)) {
+		 * thirty presses. On a search, a press with nothing left to delete
+		 * closes it as START would. */
+		if (kb_back_closes(search, k.len, in->pressed[IN_BACK])) {
+			uisound_play(DS_SOUND_BACK);
+			done = true;
+		} else if (in_repeat(in, IN_BACK)) {
 			kb_delete_sound(in, IN_BACK, &k);
 			act(&k, KB_ACT_DELETE, cap, now);
 		}
@@ -1283,6 +1337,7 @@ draw:
 		ui_frame_rest(8);
 	}
 out:
+	plat_text(false);
 	if (result == KB_ACCEPT) snprintf(buf, (size_t)cap, "%s", k.buf);
 	kb_clear(&k);
 	if (panel) panel(ctx, KB_PANEL_FINISH, false);
@@ -1341,6 +1396,7 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 	k.col = KP_OPEN_COL;
 	note_take(&k);
 	if (panel) panel(ctx, KB_PANEL_OPEN, false);
+	plat_text(true);
 
 	for (;;) {
 		unsigned now;
@@ -1366,6 +1422,23 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 			if (in->pressed[b]) { pressed = true; break; }
 		levels_keys(in, BOOST_HIDE);
 		if (closing) goto draw;
+
+		/* A keyboard's digits (plat_text), each typed as its key on the pad
+		 * types it; the rest of its text is no digit, and nothing here */
+		{
+			char typed[64];
+			int i, nt = plat_text_take(typed, (int)sizeof typed);
+
+			for (i = 0; i < nt; i++) {
+				if (typed[i] < '0' || typed[i] > '9') continue;
+				if (!kp_room(k.len, cap, k.places)) break;
+				k.buf[k.len++] = typed[i];
+				k.buf[k.len] = '\0';
+				k.cur = k.len;
+			}
+			if (nt) pressed = true;
+			kbtype_wipe(typed, sizeof typed);
+		}
 
 		/* Round at every edge, as a list goes (src/kbnav.c), at the one pace
 		 * of a grid (in_repeat_even) */
@@ -1439,6 +1512,7 @@ draw:
 		ui_frame_rest(8);
 	}
 out:
+	plat_text(false);
 	if (result == KB_ACCEPT) snprintf(buf, (size_t)cap, "%s", k.buf);
 	kb_clear(&k);
 	if (panel) panel(ctx, KB_PANEL_FINISH, false);

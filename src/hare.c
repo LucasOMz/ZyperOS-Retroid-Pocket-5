@@ -29,6 +29,7 @@
 #include "monoclock.h"
 #include "mp4lib.h"
 #include "pathat.h"
+#include "wipe.h"
 #include "xfer.h"
 #include "sheet.h"
 
@@ -1757,7 +1758,7 @@ enum { TAG_SENDING = 1, TAG_RECEIVING = 2 };
  *
  * A part nobody goes on with goes HARE_KEEP_MS after its last byte; at once
  * when the page stops it (DELETE /api/upload), when another file goes to its
- * name, at Cancel now (hare_drop_paused), and the oldest when there are more
+ * name, at Cancel Now (hare_drop_paused), and the oldest when there are more
  * than KEPT_MAX. A file in place keeps its key as long, so a page that lost
  * the answer to its last PUT in the drop hears it is done rather than sending
  * it again. */
@@ -2408,9 +2409,8 @@ static bool route_mesh(httpd_req *r, bool done)
 		allowed = known || meshseal_is(text);
 		ok = allowed && g_mesh_token(text, why, sizeof why);
 		/* gone from both before anything else can be given the memory */
-		memset(text, 0, sizeof text);
-		__asm__ volatile("" : : "r"(text) : "memory");
-		if (body && n) memset((char *)body, 0, n);
+		wipe(text, sizeof text);
+		if (body && n) wipe((char *)body, n);
 		if (ok) httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
 		else if (!allowed) httpd_reply_status(r, 401, "sign in first");
 		else httpd_reply_status(r, 400, why);

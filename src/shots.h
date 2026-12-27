@@ -86,7 +86,9 @@ extern int shot_shots_delete_now;
  * shot's CPU */
 extern bool shot_unread;
 /* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
- * --zip-damaged, 2: for one that is damaged (src/startfail.h) */
+ * --zip-damaged, 2: for one that is damaged (src/startfail.h);
+ * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
+ * --card-damaged, 4: for ZyperOS's own files damaged (src/ownfile.h) */
 extern int shot_zip_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
@@ -118,12 +120,13 @@ extern float shot_about_scroll;
 /* --devtools WHAT: Developer Tools' list or one of its pages
  * (src/devtools_screen.h, devtools_shot); NULL for none */
 extern const char *shot_devtools;
-/* --report STATE: MENU > About > Report a Bug (src/report_screen.h) */
+/* --report STATE: MENU > Help > Report a Bug (src/report_screen.h) */
 extern const char *shot_report;
-/* --testbuild STATE: MENU > About > Test This Build (src/testbuild_screen.h) */
+/* --testbuild STATE: MENU > Help > Test This Build (src/testbuild_screen.h) */
 extern const char *shot_testbuild;
 extern int shot_language;
 extern int shot_music_page;
+extern bool shot_wifi_page;
 extern int shot_music_steps;
 extern int shot_update;
 extern int shot_hare;
