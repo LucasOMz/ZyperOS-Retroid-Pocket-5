@@ -819,6 +819,12 @@ build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h sr
 check-core-stamp:
 	@sh tools/core-stamp-check.sh
 
+# The picture after a state is loaded, in the shipped cores a program of ours
+# can play (mk/state-picture.sh): Genesis Plus GX b9c2316 loaded every Game
+# Gear state, ran on, and drew one flat color
+check-state-picture:
+	@sh mk/state-picture.sh
+
 # Diatom's resident registry against the cores systems.cfg ships
 # (tools/core-room-check.sh: 1.0.5 had 34 for 32 slots)
 check-core-room:
