@@ -641,6 +641,29 @@ The poster is 880 x 1250 (`frame_mm = 141.93`), the same pose, studio and
 scale, with `res/readme/r36s/systems.png` on its screen, 640x480 too (or
 `R36XX_SCREEN`; `R36XX_SHELL` sets another colour).
 
+## K36
+
+`k36.glb`, `k36-poster.webp`, `k36-thumb.png` and `k36-music.png` are the K36,
+built by `tools/build-k36-model.py` from `src/device/k36_measures.h`, which
+the script reads: the maker's straight view of its front, 8.68 px a millimetre
+by its lit 3.5 in screen, the maker's side and turned views, and photos of a
+white one for the front's print and the back. Nobody has measured one with a
+tape or calipers yet, and no picture found shows its bottom edge, which is
+plain on the model. The pictures are reference only: nothing is traced from
+them, and no maker's mark is on the model. The same words on GUESS hold.
+
+It is the warm grey one with black keys and sticks: FN, SELECT and START with
+their words on them, its name between slashes, the four shoulders over a step,
+and a back that swells into two halves for the hands.
+
+```sh
+blender -t 4 --background --python-exit-code 1 --python tools/build-k36-model.py -- --render
+```
+
+The poster is 880 x 1250 (`frame_mm = 141.93`), the same pose, studio and
+scale, with `res/readme/r36s/systems.png` on its screen, 640x480 too (or
+`K36_SCREEN`; `K36_SHELL` sets another colour).
+
 ## The R36S family's shoulders
 
 The R36S, the BatleXP G350 and the Powkiddy RGB20S share one shoulder key
