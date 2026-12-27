@@ -51,6 +51,7 @@
 #include "portgfx.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "port_saves.h"
 #include "mp4hand.h"
 #include "rabadge.h"
 #include "rafetch.h"
@@ -428,6 +429,10 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		if (card2_offered() && card2_read(card2_state_path(), &c2))
 			card2_pm_dir(db_dev(), &c2, card2_mount_path(), pm_ports, sizeof pm_ports);
 	}
+	/* Before the request: once that is there launch.sh starts the port, even
+	 * after a crash here, and an Auto state not marked as used would then go
+	 * back over what is played now, at the start after it */
+	port_saves_hand(s, folder, file, g_ctl_fresh);
 	/* Written whole, then renamed into place: launch.sh reads it the moment
 	 * this process is gone, and half a path would run nothing. (In
 	 * ZYPEROS_FLAG_DIR on a computer, plat_flag, where a check reads it.) */
@@ -483,6 +488,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
+		port_saves_unhand();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
@@ -535,7 +541,9 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		notice_render(&hot, PORT_HEAT_DARK, DS_DARK);
 	}
 	/* And "Battery almost empty", for portkeys to show at the critical
-	 * battery: a port has no save state, so the player saves in it */
+	 * battery: a port is saved by the player, in it. One with save states
+	 * too (src/portstates.h): whether it can be saved as it ends is known
+	 * only then */
 	{
 		const notice low = { .head = BATTSAVE_HEAD, .body = BATTSAVE_BODY, .art = TOASTART_BATTERY_LOW,
 		                     .tone = TOAST_WARNING };
@@ -1741,8 +1749,10 @@ static void launch_on_run(app *a)
 
 		/* The file Diatom reads, named by Diatom's own function, in the
 		 * folder it is handed both ways (RUN saves= and --saves) */
-		save_fresh = diatom_save_file(srm, sizeof srm, saves_dir[0] ? saves_dir : save, rom, ".srm") &&
-		             rsv_save_changed(st, srm);
+		save_fresh = (diatom_save_file(srm, sizeof srm, saves_dir[0] ? saves_dir : save, rom, ".srm") &&
+		              rsv_save_changed(st, srm)) ||
+		             /* A Java game's records are its battery save */
+		             rsv_records_changed(st);
 		if (save_fresh)
 			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
 			        "was made with: starting it from the save\n", romfile);

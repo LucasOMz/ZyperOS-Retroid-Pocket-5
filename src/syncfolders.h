@@ -69,6 +69,10 @@
  * its name once it is whole, and one without it is the card's own */
 #define SYNCFOLDERS_FILES_PART ".files-part-"
 #define SYNCFOLDERS_IGNORE_PART SYNCFOLDERS_FILES_PART "*"
+/* A Java game's record on its way to its place (RECSUM_NEW, src/recsum.h) */
+#define SYNCFOLDERS_IGNORE_RECORD "*.zynew"
+/* A port's own file as a load puts it back (tools/portstate.c) */
+#define SYNCFOLDERS_IGNORE_PORT "*.zytmp"
 
 typedef struct {
 	char id[SYNCFOLDERS_ID];        /* "zyperos-saves-game-boy-advance" */

@@ -82,6 +82,10 @@ export SHARED_USERDATA_PATH=$SDCARD/.userdata/shared
 export LOGS_PATH=$USERDATA_PATH/logs
 export HOME=$USERDATA_PATH
 export ZYPEROS_DIATOM_SOCKET=/tmp/diatom.sock
+# What signs this card's states of Java games, which are a program's memory:
+# Diatom makes it with the first and loads none signed otherwise
+# (diatom/src/statekey.h)
+export DIATOM_STATE_KEY=$USERDATA_PATH/state.key
 
 # Everything up to the launcher is on the boot's critical path, so it is done
 # with the shell's own built-ins wherever one will do: every helper program
@@ -411,6 +415,8 @@ PORT_VK_FAILED=/tmp/zyperos_port_vulkan_failed
 # its own (setsid), so its group is the port, its script and what they
 # started, and nothing of launch.sh's; its script leads it, PORT_PID.
 PORT_PID=
+# Set while the port that runs has save states (run_port)
+PORT_STATES=
 # Every process of the port's group but its script, by the group in each
 # one's stat line (after the name, which can hold spaces and parentheses)
 port_procs() {
@@ -443,7 +449,10 @@ port_procs() {
 port_end() {
 	local procs comm=
 	[ -n "$PORT_PID" ] || return
-	procs=$(port_procs)
+	# A port with save states: its helper ends the script, the game and
+	# itself in turn on a TERM, and what else is in its group is the
+	# helper's own (tools/portstate.c)
+	if [ -n "$PORT_STATES" ]; then procs=$PORT_PID; else procs=$(port_procs); fi
 	if [ -z "$procs" ]; then
 		read -r comm < "/proc/$PORT_PID/comm" 2> /dev/null
 		case $comm in ''|bash|sh|ash|dash|busybox) ;; *) procs=$PORT_PID ;; esac
@@ -536,6 +545,7 @@ port_power() {
 # is killed, and run_port starts the script again with that Display. A word
 # that is no mode's is no start again.
 PORT_RESTART_FILE=/tmp/zyperos_port_restart
+PORT_STATES_FILE=/tmp/zyperos-port-states
 PORT_AGAIN=
 # Set by both traps: run_port's wait for the port woken by one
 PORT_WOKE=
@@ -722,6 +732,24 @@ run_port() {
 		"$ZYPEROS_DIR/zyperos.elf" --mp4-follow >> "$LOG" 2>&1 &
 		follow=$!
 	fi
+	# A port with save states: the launcher left a hand-over
+	# (src/portstates.h), and the image's helper starts the script in the
+	# place of this shell, with the state to go on from when there is one.
+	# The port runs in a session under the helper's, so PORT_PID is the
+	# helper; it ends with the script's own status
+	local stem= resume=
+	PORT_STATES=
+	if [ -z "$2" ] && [ -x /usr/lib/zyperos/portstate ] && [ -f "$PORT_STATES_FILE" ]; then
+		{ IFS= read -r stem; IFS= read -r resume; } < "$PORT_STATES_FILE"
+		[ -n "$stem" ] && mkdir -p /run/zyperos && PORT_STATES=1
+		# Who played last: portkeys reads who plays now
+		rm -f /run/zyperos/portstate.sock.pid
+	fi
+	[ -n "$PORT_STATES" ] || rm -f "$PORT_STATES_FILE"
+	# Such a port plays through the relay, which can close the sound card for
+	# a state (eq-port.sh, for the speaker and for a headset)
+	local ZYPEROS_RELAY=
+	[ -z "$PORT_STATES" ] || export ZYPEROS_RELAY=1
 	# The Bluetooth headset the sound goes to (the request's seventh field),
 	# made this port's ALSA default (bt-alsa.sh's bt_port_sound): the
 	# system's is the codec's mix, so a port played on the speaker with a
@@ -873,19 +901,30 @@ run_port() {
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
+		  export ZYPEROS_PORT_PAD=$pad ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 &&
+		  if [ -n "$PORT_STATES" ]; then
+			export PORTSTATE_LIST=$ZYPEROS_DIR/portstates.txt
+			# And the SDL2 that lets go of the display for a state (plastron's
+			# sdl2-states), which no other program is given; a folder of the
+			# port's own goes before it, as it goes before the system's
+			export LD_LIBRARY_PATH=/usr/lib/zyperos/states${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+			exec setsid $root /usr/lib/zyperos/portstate run ${resume:+--resume "$resume"} \
+				--states "${stem%/*}" --sock /run/zyperos/portstate.sock \
+				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"
+		  fi &&
 		  if [ -n "$vk" ]; then
 			# PanVK on this GPU is not a conformant driver and starts only
 			# when told so; PANVK_INDEX_RANGE_CPU is ZyperOS's Mesa patch for
 			# many small indexed draws
 			export FNA3D_SYSTEM_DRIVER=Vulkan PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
 			export FNA3D_SYSTEM_DRIVER_SHOWN=$PORT_VK_SHOWN
-			ZYPEROS_PORT_PAD=$pad ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/sh -c \
+			exec setsid $root /bin/sh -c \
 				'mount --bind "$1" "$2" || echo "port: could not cover its FNA3D; OpenGL, as it sets it"
 				 shift 2; exec /bin/bash "$@"' sh "$PORT_FNA3D" "$vk" "$1" ${2:+"$2"}
 		  fi &&
-		  ZYPEROS_PORT_PAD=$pad ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 \
-			exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
+		  exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
+		resume=
 		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
 		# the signal, and its trap ends the port: waited for again, as the
 		# port may have ended meanwhile, its status then the shell's, which
@@ -944,6 +983,7 @@ run_port() {
 	# ended, and how it ended
 	[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran
 	PORT_PID=
+	PORT_STATES=
 	# Waited for: while the bar is up it holds a copy of the port's display,
 	# and the launcher cannot take the display until that copy is gone
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
@@ -971,7 +1011,7 @@ run_port() {
 	# session's first such port on.
 	trap - USR1 USR2
 	[ -n "$still" ] && kill "$still" 2> /dev/null
-	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
+	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE" "$PORT_STATES_FILE"
 	# A helper left behind would keep the buttons typing keys under the
 	# shelf: gptokeyb
 	killall -9 gptokeyb gptokeyb2 2> /dev/null

@@ -37,6 +37,7 @@
 #include "panel.h"
 #include "menumotion.h"
 #include "place.h"
+#include "port_saves.h"
 #include "powerscreens.h"
 #include "rahash.h"
 #include "reportsend.h"
@@ -573,7 +574,8 @@ void game_facts_mine(app *a, int owner, const game_entry *g, game_page_state *p)
 	if (stats_lookup(system->tag, g->file, &seconds, NULL))
 		stats_format(seconds, p->played, sizeof p->played);
 	state_path(a, owner, g, path, sizeof path);
-	p->resume = !is_port(system) && file_nonempty(path) && access(path, R_OK) == 0;
+	p->resume = is_port(system) ? port_saves_resume(system, game_folder(system, g), g->file)
+	                            : file_nonempty(path) && access(path, R_OK) == 0;
 	chv_path(game_roms_root(system, g), game_folder(system, g), g->name, path, sizeof path);
 	p->achievements = chv_load(path) && chv_count() > 0;
 	p->earned = chv_earned();

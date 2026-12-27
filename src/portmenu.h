@@ -240,6 +240,16 @@ static inline bool port_resets(const char *tag)
  * still starting too: the lock needs no cart. */
 #define PORT_MENU_LOCK_ARG "--lock"
 
+/* After the tag and the game, the code after it ("--why=failed"): a loaded
+ * state the port could not go on from (src/portstates.h's "lost"). The game
+ * before the load plays on, and the launcher says why over its frame, then
+ * PORT_MENU_CONTINUE. No menu. */
+#define PORT_MENU_WHY_ARG "--why="
+/* The same, a code after it ("--ends=video"): POWER over a port that cannot
+ * be saved now. The reason and the way back over its frame:
+ * PORT_MENU_CONTINUE, or PORT_MENU_POWER to end it all the same. No menu. */
+#define PORT_MENU_ENDS_ARG "--ends="
+
 /* "Screenshot saved" over a port, in both themes, for portkeys to show
  * with the shot itself in it (DESIGN.md 11.61's pop-up): the launcher cannot
  * draw while the port runs, so it renders the slab with the folder under the

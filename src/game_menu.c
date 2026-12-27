@@ -248,7 +248,8 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 	int n = 0;
 
 	/* Over a program of its own (u->port), a game's tabs and places, with
-	 * only what the stopped program can do: no states, discs, Player 2,
+	 * only what the stopped program can do: states where a port has them
+	 * (u->port_states), no discs, Player 2,
 	 * cheats or achievements; Reset over your PICO-8 once it has drawn
 	 * (CTRL-R, src/portmenu.h) */
 	if (t == GT_GAME) {
@@ -264,6 +265,11 @@ int gm_tab_rows(const gm_ui *u, gm_tab t, gm_row *ids)
 			ids[n++] = GM_COREOPTS;
 			if (u->cheats) ids[n++] = GM_CHEATS;
 			ids[n++] = GM_CHEEVOS;
+		} else if (u->port_states) {
+			/* A port on the list of those that can be saved (src/portstates.h) */
+			ids[n++] = GM_SAVE;
+			ids[n++] = GM_LOAD;
+			if (u->undo) ids[n++] = GM_UNDO;
 		}
 		if (!u->port || u->port_reset) ids[n++] = GM_RESET;
 		ids[n++] = GM_QUIT;

@@ -368,6 +368,8 @@ bool plat_run_power_pressed(void);   /* shared: platform.c */
  * reading the power key. Auto Off expiring in the in-game menu is exactly
  * that. Cleared with the flag, at the start of the next game. */
 void plat_note_power_pressed(void);   /* shared: platform.c */
+/* The same said, or taken back: a press that was answered is no longer one */
+void plat_set_power_pressed(bool on);   /* shared: platform.c */
 
 /* Start a child and forget it: it outlives this process and leaves no zombie
  * behind. This is how a resident emulator that has died gets started again.
@@ -481,7 +483,10 @@ enum {
 	PLAT_QUICK_ASK_SAVE, PLAT_QUICK_ASK_LOAD,
 	PLAT_QUICK_SAVED, PLAT_QUICK_LOADED,
 	PLAT_QUICK_SAVE_FAILED, PLAT_QUICK_LOAD_FAILED,
-	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST
+	PLAT_QUICK_SRM_FAILED, PLAT_QUICK_SRM_LOST,
+	/* The state the game was to go on from was refused: said once, when the
+	 * game runs, with the state's path */
+	PLAT_QUICK_RESUME_REFUSED
 };
 void plat_resident_on_quick(void (*fn)(int what, const char *path));   /* shared: resident.c */
 /* Called from inside plat_resident_wait for the player's hotkeys the

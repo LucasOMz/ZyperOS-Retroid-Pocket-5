@@ -30,6 +30,7 @@
 #include "pkhot.h"
 #include "pkkeys.h"
 #include "portmenu.h"
+#include "portstates.h"
 #include "powerhold.h"
 #include "status.h"
 #include "thermal.h"
@@ -397,6 +398,29 @@ static pid_t menu_spawn(const char *arg) { note("launcher %s", arg ? arg : "menu
 static pid_t mock_waitpid(pid_t p, int *status, int o) { (void)o; *status = launcher_status; return p; }
 static void port_input_flush(int pg) { note("queues emptied %d", pg); }
 static void over_load(void) {}
+/* A port with save states (src/portstates.h, check-portstates): sent on once
+ * its group goes on, and the reason when the state could not */
+static const char *load_lost = "";
+static void port_goes_on(char *lost, size_t n) { note("sent on"); snprintf(lost, n, "%s", load_lost); }
+static void menu_why(const char *code) { note("why %s", code); }
+static const char *no_save = "";       /* why it cannot be saved as it ends */
+static bool port_autosave(char *why, size_t n)
+{
+	note("saved as it ends");
+	snprintf(why, n, "%s", no_save);
+	return !no_save[0];
+}
+static void menu_went(int how, char *lost, size_t n)
+{
+	lost[0] = '\0';
+	if (how != PORT_MENU_QUIT && how != PORT_MENU_POWER) port_goes_on(lost, n);
+}
+static struct { ps_call call; } FS = { .call = { .fd = -1 } };
+static int states_tick(void) { return -1; }
+static bool keys_again;
+static const char *menu_elf = "zyperos";
+static int  asked_ends;                 /* the question before such an end, shown */
+static int menu_show_as(const char *extra) { asked_ends++; note("asked %s", extra); return 1; }
 static void keys_load(void) {}
 static int mock_unlink(const char *p) { (void)p; return 0; }
 static int kbd = -1;
@@ -661,7 +685,8 @@ static void menu_fb_checks(void)
 	/* the frame written for the lock as for the menu (PORT_MENU_STILL),
 	 * before the launcher starts: the lock is over it */
 	const char *go_on = "kill -900 STOP|frame kept|still " PORT_MENU_STILL "|follower held|launcher --lock|"
-	                    "follower on|frame back|queues emptied 900|kill -900 CONT|";
+	                    "follower on|frame back|queues emptied 900|kill -900 CONT|sent on|";
+	const int ended = (int)(strlen(go_on) - strlen("sent on|"));
 	char want[512];
 	int r;
 
@@ -673,7 +698,7 @@ static void menu_fb_checks(void)
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
-	snprintf(want, sizeof want, "%skill 4242 USR1|", go_on);
+	snprintf(want, sizeof want, "%.*skill 4242 USR1|", ended, go_on);
 	ck(r == 1 && !strcmp(trail, want), "Auto Off while locked: then one USR1 to launch.sh, as POWER over the menu");
 	if (strcmp(trail, want)) fprintf(stderr, "  trail: %s\n", trail);
 	/* A launcher that crashed or could not start is Continue (src/portmenu.h) */
@@ -693,6 +718,14 @@ static void menu_fb_checks(void)
 	r = fb_run(true, NULL, PORT_MENU_QUIT << 8);
 	ck(r == 1 && strstr(trail, "launcher menu|") && strstr(trail, "kill -900 CONT|kill 4242 USR2|"),
 	   "the in-game menu the same way: Quit, then one USR2 to launch.sh");
+	/* A loaded state the port could not go on from: said once, over the
+	 * game before it, which has gone on */
+	load_lost = "held";
+	r = fb_run(true, NULL, PORT_MENU_CONTINUE << 8);
+	load_lost = "";
+	ck(r == 1 && strstr(trail, "kill -900 CONT|sent on|why held|"), "a load that was lost: the game goes on, and why is said");
+	r = fb_run(true, NULL, PORT_MENU_QUIT << 8);
+	ck(r == 1 && !strstr(trail, "sent on"), "Quit: a port saved as it ends is not sent on");
 }
 
 /* One menu over a port still starting: the lock or MENU, the launcher
@@ -933,6 +966,18 @@ int main(void)
 	put(2, 1000000, EV_KEY, KEY_POWER, 1);
 	run_loop();
 	ck(kills == 0, "POWER never signals init");
+	/* One that cannot be saved now: the player is asked first, over the
+	 * port, which was let go on; POWER again soon after ends it */
+	reset(); powfd = 12; ready = 1 << 2; no_save = "video"; end_saved = false; end_asked = 0; asked_ends = 0;
+	put(2, 1000000, EV_KEY, KEY_POWER, 1);
+	run_loop();
+	ck(kills == 0 && asked_ends == 1 && strstr(trail, "saved as it ends|sent on|asked --ends=video|"),
+	   "POWER over a port that cannot be saved: asked, and not ended");
+	reset(); powfd = 12; ready = 1 << 2;
+	put(2, 1000000, EV_KEY, KEY_POWER, 1);
+	run_loop();
+	ck(kills == 1 && kill_sig == SIGUSR1 && asked_ends == 1, "POWER again: it ends, and nothing is asked");
+	no_save = ""; end_saved = false; end_asked = 0;
 	reset(); powfd = 12; ready = 1 << 2; eof_device = 2;
 	run_loop();
 	ck(kills == 0 && powfd == -1 && closes == 1, "a power key gone is closed, not read again");

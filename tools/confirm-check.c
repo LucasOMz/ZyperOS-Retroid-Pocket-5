@@ -62,7 +62,8 @@ static const char *const LOSES[] = {
 	"wifi-forget", "wifi-forget-joined", "pico8-restart-display", "pico8-restart-buttons",
 	"pico8-reset", "game-reset", "hotkeys-reset-game", "hotkeys-reset-system", "hotkeys-reset-every",
 	"storage-unused-art", "storage-old-states", "storage-system-snaps", "storage-media-folder",
-	"storage-media-file", "storage-orphan-port", "game-delete", "port-delete", "collection-delete", "playlist-delete",
+	"storage-media-file", "storage-orphan-port", "game-delete", "port-delete", "port-delete-states",
+	"collection-delete", "playlist-delete",
 	"screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
 	"reset-buttons-game", "reset-buttons-all", "dl-sign-out", "dl-delete-videos", "dl-delete-cheats",
 	"dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget", "storage-ds-copies",
@@ -70,6 +71,8 @@ static const char *const LOSES[] = {
 	"coreopts-reset-shelf", "coreopts-start",
 	/* Sync on, Delete Game still deletes the game (its saves stay) */
 	"game-delete-sync",
+	/* A port that cannot be saved now: what was played since its last save */
+	"port-quit-unsaved", "port-off-unsaved",
 };
 static const char *const B_NONE[] = {
 #ifdef CONFIRM_PLANT_B_NONE

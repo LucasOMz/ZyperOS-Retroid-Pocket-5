@@ -51,8 +51,9 @@ COPIES = (
     ("port", "themefile.h"), ("port", "design.h"), ("port", "panelgamma.c"),
     ("port", "panelgamma.h"), ("port", "panelgamma_sunxi.h"), ("src", "p2share.h"),
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),
-    ("port", "canvasfit.h"), ("src", "homehold.h"), ("src", "safemove.h"),
-    ("src", "leftover.h"), ("src", "textadd.h"),
+    ("port", "canvasfit.h"), ("src", "homehold.h"), ("src", "procstates.h"),
+    ("src", "recsum.h"), ("src", "safemove.h"), ("src", "leftover.h"),
+    ("src", "textadd.h"),
 )
 
 if not SRC.is_dir():

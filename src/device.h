@@ -83,8 +83,6 @@ typedef struct {
 void plat_grab_frame(SDL_Renderer *r, const plat_under *under);   /* shared: platform.c */
 /* SIGTERM arrived */
 bool plat_terminating(void);   /* shared: platform.c */
-/* The last game ended on power */
-void plat_set_power_pressed(bool on);   /* shared: platform.c */
 /* One line to a running game, on the connection already open; connects for
  * nothing. */
 bool plat_resident_tell(const char *fmt, ...);   /* shared: resident.c */

@@ -118,6 +118,7 @@ emptyhome.cheer.other
 
 # gamemenu: no shot draws it yet
 gamemenu.delete_ask_port
+gamemenu.delete_ask_port_states
 gamemenu.deleting
 gamemenu.delete_partly
 gamemenu.delete_failed

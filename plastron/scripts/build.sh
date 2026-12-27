@@ -316,6 +316,8 @@ plastron_fresh() {
 			extra=
 			[ "$pkg" = busybox ] && extra="${BR2_PACKAGE_BUSYBOX_CONFIG:-} ${BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES:-}"
 			[ "$pkg" = dropbear ] && extra="${BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE:-}"
+			# It is built with sdl2's patches too
+			[ "$pkg" = sdl2-states ] && extra=$(for d in ${BR2_GLOBAL_PATCH_DIR:-}; do echo "$d/sdl2"; done)
 			# shellcheck disable=SC2086 # paths, each a word
 			now=$(plastron_fp "/src/buildroot/package/$pkg" \
 				$(for d in ${BR2_GLOBAL_PATCH_DIR:-}; do echo "$d/$pkg"; done) $extra) ;;

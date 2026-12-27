@@ -110,6 +110,13 @@ typedef struct {
 	/* The last start was refused because the game's zip is damaged, for the
 	 * launcher's ERROR line (main.c) */
 	bool     zip_damaged;
+	/* FreeJ2ME-Plus's own (mk/patches/freej2me-plus-states.patch), whose game
+	 * is another process: it lets go of what a saved process cannot hold,
+	 * goes on, and is given a loaded one (procstate.h). NULL for every other
+	 * core. */
+	bool   (*proc_let_go)(int timeout_ms, int *pid, char *records, size_t n);
+	void   (*proc_go_on)(void);
+	void   (*proc_take_up)(int pid, int to_app, int from_app);
 } diatom_core;
 
 /* zip.c - launcher libraries arrive zipped, one ROM per archive */
@@ -750,6 +757,11 @@ void diatom_save_shutdown(void);   /* writes what is not written yet, and waits 
  * for the player to hear of: once, and again only after one it took; and
  * after diatom_save_shutdown, for one that was never written. NULL else. */
 const char *diatom_save_failed(void);
+/* Whether this core's game can be saved at all, now that it runs */
+bool diatom_state_has(const diatom_core *c);
+/* Whether its states hold the game's records too, so a load puts older ones
+ * over the newer (procstate.h) */
+bool diatom_state_has_records(const diatom_core *c);
 bool diatom_state_save(diatom_core *c, const char *path);
 bool diatom_state_load(diatom_core *c, const char *path);
 

@@ -191,6 +191,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "powerhold.h"
 #include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
+#include "portstates.h"
 #include "ctl.h"
 #include "zychord.h"
 #include "sidelights.h"
@@ -2485,6 +2486,21 @@ static long mem_available_mb(void)
  * launch.sh's children too, in its group. */
 static pid_t port_group(void)
 {
+	/* A port with states runs under the helper, which is launch.sh's child
+	 * and must never be stopped: it says which group plays. None while a
+	 * state is being resumed */
+	if (access(PORT_STATES_FILE, F_OK) == 0) {
+		char path[200], num[16] = "";
+		FILE *f;
+		pid_t p;
+
+		snprintf(path, sizeof path, "%s.pid", ps_sock());
+		if (!(f = fopen(path, "r"))) return 0;
+		p = fgets(num, sizeof num, f) ? (pid_t)atoi(num) : 0;
+		fclose(f);
+		return p > 1 && getpgid(p) == p ? p : 0;
+	}
+
 	DIR *proc = opendir("/proc");
 	struct dirent *pe;
 	pid_t self = getpid(), parent = getppid(), found = 0;
@@ -2564,6 +2580,9 @@ static int menu_waiting(bool lock)
 	int fd, status = 0, how = PORT_MENU_CONTINUE, i;
 	long t0 = now_ms();
 
+	/* A state being resumed: the port takes the display when it is there,
+	 * and a menu up then would be in its way. POWER still ends it */
+	if (pg <= 1 && access(PORT_STATES_FILE, F_OK) == 0) return 0;
 	if ((fd = open(CARD, O_RDWR | O_CLOEXEC)) < 0) return 0;
 	/* Opened while nobody is master (splash let go of it), this file has
 	 * become master, and the menu could never take the display: let go.
@@ -2734,6 +2753,242 @@ static bool group_stopped(int pg)
 	return seen && all;
 }
 
+/* The port still has the display file this copy is of. Not when it let go of
+ * it (a save, a load), nor when a load put another in its place */
+static bool their_card(void)
+{
+	char link[64], target[64];
+	ssize_t n;
+
+	snprintf(link, sizeof link, "/proc/%d/fd/%d", G.pid, G.their_fd);
+	n = readlink(link, target, sizeof target - 1);
+	if (n <= 0) return false;
+	target[n] = '\0';
+	return !strcmp(target, CARD);
+}
+
+/* What there is to say of a port's states once in a start: that its first
+ * frame came, which is when what it was resumed from has done its work
+ * (src/portkeep.h), and why a resume did not load. The port may end by itself
+ * at any time, and one that played is not one that never did: `seen` */
+static struct { ps_call call; int step; long next, till; bool seen; } FS = { .call = { .fd = -1 } };
+enum { FS_CAN, FS_WHY, FS_DONE };
+
+static bool states_tried(void)
+{
+	char line[1200];
+	FILE *f = fopen(PORT_STATES_FILE, "r");
+	const bool tried = f && fgets(line, sizeof line, f) && fgets(line, sizeof line, f) && line[0] == '/';
+
+	if (f) fclose(f);
+	return tried;
+}
+
+/* `why`'s answer; the code to say, "" for none */
+static void states_first(const char *ans, char *code, size_t n)
+{
+	char stem[1100];
+	const bool tried = states_tried();
+
+	FS.step = FS_DONE;
+	code[0] = '\0';
+	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
+	keep_drawn(stem, PORT_STATES_GAME, tried && !strcmp(ans, "none"));
+	fprintf(stderr, "portkeys: the port's first frame%s%s\n", tried ? ", its resume: " : "", tried ? ans : "");
+	if (tried && !strncmp(ans, "started ", 8)) snprintf(code, n, "%.*s", (int)strcspn(ans + 8, " "), ans + 8);
+}
+
+/* `can`'s answer comes from the port as it shows a frame, yes or no: but for
+ * these, which are the helper's own, for one that has not */
+static bool states_frame(const char *ans)
+{
+	const ps_code c = ps_code_of(ans);
+
+	return !strcmp(ans, "yes") || (!strncmp(ans, "no ", 3) && c != PS_starting && c != PS_noanswer && c != PS_hung);
+}
+
+/* The same, waited for, as the port ends */
+static void states_now(void)
+{
+	char ans[256], code[32];
+
+	if (FS.step == FS_DONE) return;
+	ps_end(&FS.call);
+	if (port_group() <= 0) return;
+	FS.seen = true;
+	if (FS.step == FS_CAN) {
+		ps_ask_wait("can", ans, sizeof ans, PS_CAN_MS);
+		if (!states_frame(ans)) return;
+	}
+	ps_ask_wait("why", ans, sizeof ans, PS_CAN_MS);
+	states_first(ans, code, sizeof code);
+}
+
+static void menu_why(const char *code);
+/* A menu was up that no key opened: this side's keys start again (main loop) */
+static bool keys_again;
+
+/* Every pass until then: how long the next one can wait, -1 for ever. Asked
+ * without waiting, so the volume keys go on */
+#define FS_EVERY_MS 500
+static int states_tick(void)
+{
+	char ans[256], code[32];
+	long now = now_ms();
+	int  got;
+
+	if (FS.step == FS_DONE) return -1;
+	if (access(PORT_STATES_FILE, F_OK) != 0) {
+		FS.step = FS_DONE;
+		return -1;
+	}
+	if (FS.call.fd < 0) {
+		if (FS.next - now > 0) return (int)(FS.next - now);
+		FS.next = now + FS_EVERY_MS;
+		if (port_group() <= 0) return FS_EVERY_MS;
+		FS.seen = true;
+		if (!ps_ask(&FS.call, FS.step == FS_CAN ? "can" : "why")) return FS_EVERY_MS;
+		FS.till = now + PS_CAN_MS;
+	}
+	got = ps_answer(&FS.call, ans, sizeof ans, 0);
+	if (!got && FS.till - now > 0) return 50;
+	ps_end(&FS.call);
+	FS.next = now + FS_EVERY_MS;
+	if (got != 1) return FS_EVERY_MS;
+	if (FS.step == FS_CAN) {
+		if (!states_frame(ans)) return FS_EVERY_MS;
+		FS.step = FS_WHY;
+		FS.next = now;
+		return 0;
+	}
+	states_first(ans, code, sizeof code);
+	if (code[0]) {
+		menu_why(code);
+		keys_again = true;
+		return 0;
+	}
+	return -1;
+}
+
+/* After the menu, the display free again: a port that was saved or loaded
+ * waits for this word (src/portstates.h), and to one that was not it is
+ * nothing. What was saved for a load gets its place here, once it is known
+ * which game goes on. `lost` gets the code when a loaded state could not go
+ * on and the game before it does; "" for all else. */
+static void port_goes_on(char *lost, size_t n)
+{
+	char said[256], stem[1100];
+	long t0 = now_ms();
+
+	lost[0] = '\0';
+	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, NULL)) return;
+	ps_go_on(said, sizeof said, lost, n);
+	if (keep_waits(PORT_STATES_GAME))
+		keep_went(stem, PORT_STATES_GAME, !strcmp(said, "back") ? 1 : lost[0] ? 0 : -1);
+	fprintf(stderr, "portkeys: the port goes on: %s, %ld ms\n", said, now_ms() - t0);
+}
+
+static bool port_autosave(char *why, size_t n);
+
+/* The menu has ended, and the display is free: the port goes on. One that
+ * ends does not, but for a load that waits for that word: then it goes on
+ * first, so what was loaded, and what it was loaded over, are both in their
+ * places, and is saved as with no menu up. */
+static void menu_went(int how, char *lost, size_t n)
+{
+	const bool ends = how == PORT_MENU_QUIT || how == PORT_MENU_POWER;
+	char why[32];
+
+	lost[0] = '\0';
+	if (ends && !(access(PORT_STATES_FILE, F_OK) == 0 && keep_waits(PORT_STATES_GAME))) return;
+	port_goes_on(lost, n);
+	if (!ends) return;
+	lost[0] = '\0';
+	port_autosave(why, sizeof why);
+}
+
+static int menu_show_as(const char *extra);
+
+/* A load the port could not go on from, said over the game that plays on */
+static void menu_why(const char *code)
+{
+	char arg[64];
+
+	snprintf(arg, sizeof arg, "%s%s", PORT_MENU_WHY_ARG, code);
+	menu_show_as(arg);
+}
+
+/* The port ends with no menu up (POWER, the battery run flat): its Auto
+ * state first, for the next start to go on from, with its frame as the
+ * picture. False: it could not be saved, and `why` is the code. True too for
+ * a port that has no states, or has nothing played to lose. From the menu,
+ * the menu has done it (port_end_save). Not for MENU+START, the way out of a
+ * program that hangs. */
+static bool port_autosave(char *why, size_t n)
+{
+	char stem[1100], now[KEEP_PATH], pic[1200], line[KEEP_PATH + 64], ans[256];
+	bool took, starting;
+
+	why[0] = '\0';
+	if (!ps_handed(PORT_STATES_FILE, stem, sizeof stem, &took)) return true;
+	if (port_group() <= 0) {
+		/* Still starting, or gone by itself, from its own menu. What it
+		 * wrote then is newer than the state this start took */
+		fprintf(stderr, "portkeys: %s\n", FS.seen ? "the port has ended by itself; nothing to save"
+		                                          : "nothing plays yet; what it was to go on from stays");
+		if (took && !FS.seen) keep_give(stem);
+		return true;
+	}
+	states_now();
+	unlink(PORT_MENU_STILL);
+	release(false);
+	if (pkdev_menu_fb) {
+		pkfb fb;
+
+		if (pkfb_open(&fb, pkdev_menu_fb)) {
+			if (pkfb_keep(&fb)) pkfb_still(&fb, PORT_MENU_STILL);
+			pkfb_close(&fb);
+		}
+	} else if (master_copy()) {
+		struct drm_mode_crtc c;
+
+		memset(&c, 0, sizeof c);
+		c.crtc_id = G.crtc;
+		if (ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) == 0 && c.fb_id) still_save(c.fb_id);
+	}
+	/* The port cannot let go of a display this copy holds open */
+	release(false);
+	vbl_close();
+	vpad_let_go();
+	fprintf(stderr, "portkeys: saving the port as it ends\n");
+	while (!keep_now(stem, PORT_STATES_GAME, now)) {
+		if (keep_clean(stem, PORT_STATES_GAME, NULL)) continue;
+		snprintf(why, n, keep_there(now) ? "failed" : "full");
+		return false;
+	}
+	keep_ask(stem, now, line);
+	do {
+		ps_ask_wait(line, ans, sizeof ans, PS_SAVE_MS);
+		fprintf(stderr, "portkeys: %s: %s\n", stem, ans);
+	} while (ps_code_of(ans) == PS_full && keep_clean(stem, PORT_STATES_GAME, NULL));
+	if (!strncmp(ans, "saved", 5)) {
+		keep_saved(stem);
+		/* Without its place it waits for the next start */
+		if (!keep_ended(stem, PORT_STATES_GAME)) {
+			snprintf(why, n, "failed");
+			return false;
+		}
+		snprintf(pic, sizeof pic, "%s.auto.bmp", stem);
+		keep_drop_picture(pic);
+		ps_picture(PORT_MENU_STILL, pic);
+		return true;
+	}
+	starting = ps_code_of(ans) == PS_starting;
+	if (starting && took) keep_give(stem);
+	if (!starting) snprintf(why, n, "%.*s", (int)strcspn(ans + 3, " "), ans + 3);
+	return starting;
+}
+
 /* The in-game menu on a framebuffer panel (pkdev_menu_fb; tools/pkfb.h says
  * why it needs no display let go of): the port's group stopped, the frame
  * on the panel kept and written as the menu's backdrop, the launcher started
@@ -2749,6 +3004,7 @@ static bool group_stopped(int pg)
  * its next. */
 static int menu_show_fb(const char *extra)
 {
+	char lost[32];
 	pid_t holder = gpu_holder(), pg = holder > 0 ? getpgid(holder) : port_group(), child;
 	const char *arg = extra;
 	const bool lock = extra && !strcmp(extra, PORT_MENU_LOCK_ARG);
@@ -2770,6 +3026,7 @@ static int menu_show_fb(const char *extra)
 		}
 		if (!lock) arg = PORT_MENU_WAITING;
 	}
+	ps_end(&FS.call);        /* the helper is the menu's to ask */
 	if (!pkfb_open(&fb, pkdev_menu_fb)) {
 		fprintf(stderr, "portkeys: MENU, but %s cannot be read (%s); no menu\n", pkdev_menu_fb,
 		        strerror(errno));
@@ -2815,6 +3072,7 @@ static int menu_show_fb(const char *extra)
 	wait_released(1500);
 	port_input_flush(pg);
 	kill(-pg, SIGCONT);
+	menu_went(how, lost, sizeof lost);
 	pk_levels_load(db, pkdev_backlight_file, pkdev_ladder, &L);
 	headset_volume();
 	pk_boost_load(db, &L, &BO);
@@ -2834,6 +3092,7 @@ static int menu_show_fb(const char *extra)
 		if (pkkbd_ctrl_r(kbd, nap_ms)) fprintf(stderr, "portkeys: CTRL-R, the cart starts again\n");
 		else fprintf(stderr, "portkeys: Reset, but no keyboard to send CTRL-R on\n");
 	}
+	if (lost[0]) menu_why(lost);
 	return 1;
 }
 
@@ -2849,6 +3108,7 @@ static int menu_show_as(const char *extra)
 	/* MENU's lock (lock_show): the launcher's lock over the program, no
 	 * menu; over one still starting too, as it needs no cart */
 	const bool lock = extra && !strcmp(extra, PORT_MENU_LOCK_ARG);
+	char lost[32] = "";
 
 	if (!menu_elf) return 0;
 	/* The bar down and let go of, and the display found afresh; the blanks
@@ -2872,6 +3132,7 @@ static int menu_show_as(const char *extra)
 		        lock ? "MENU's lock" : "MENU", lock ? "lock" : "menu");
 		return 0;
 	}
+	ps_end(&FS.call);        /* the helper is the menu's to ask */
 	pid = G.pid;
 	pg = getpgid(pid);
 	if (pg <= 1 || pg == getpgrp()) {
@@ -2915,9 +3176,16 @@ static int menu_show_as(const char *extra)
 
 	/* The display back to the port, and its frame on the panel. The
 	 * launcher's SDL puts back the frame it found as it closes its window;
-	 * one that did not (a crash) left the panel dark or on its own picture */
-	for (i = 0; i < 150 && ioctl(G.fd, DRM_IOCTL_SET_MASTER, 0) < 0; i++) usleep(2000);
-	if (i == 150) {
+	 * one that did not (a crash) left the panel dark or on its own picture.
+	 *
+	 * A port that let go of it to be saved or loaded opens it anew as it goes
+	 * on: this copy is the last of the file it closed, and kept, or made
+	 * the master again, it would be in its way */
+	if (!their_card()) release(true);
+	for (i = 0; G.fd >= 0 && i < 150 && ioctl(G.fd, DRM_IOCTL_SET_MASTER, 0) < 0; i++) usleep(2000);
+	if (G.fd < 0) {
+		fprintf(stderr, "portkeys: the port let go of the display; it takes it back itself\n");
+	} else if (i == 150) {
 		fprintf(stderr, "portkeys: cannot give the display back to the port (%s)\n", strerror(errno));
 	} else if (c.fb_id && c.mode_valid && conn) {
 		struct drm_mode_crtc now = { .crtc_id = G.crtc };
@@ -2937,6 +3205,7 @@ static int menu_show_as(const char *extra)
 	port_input_flush(pg);
 	release(false);
 	kill(-pg, SIGCONT);
+	menu_went(how, lost, sizeof lost);
 	/* The launcher's volume and brightness keys, saved where these are, and
 	 * the boosts it kept beside them, its gain written again (pkkeys.h);
 	 * and On-Screen Stats, as the menu left it */
@@ -2967,6 +3236,7 @@ static int menu_show_as(const char *extra)
 		if (pkkbd_ctrl_r(kbd, nap_ms)) fprintf(stderr, "portkeys: CTRL-R, the cart starts again\n");
 		else fprintf(stderr, "portkeys: Reset, but no keyboard to send CTRL-R on\n");
 	}
+	if (lost[0]) menu_why(lost);
 	return 1;
 }
 
@@ -3906,6 +4176,39 @@ static void end_port(void)
 	if (parent > 1) kill(parent, SIGUSR1);
 }
 
+/* The same with no menu up, which would have saved the port. `ask`: when it
+ * cannot be saved the player is told why, and may go back to it. Not with an
+ * empty battery, nor for POWER again soon after: that ends it, whatever
+ * happened to the question */
+#define UNSAVED_AGAIN_MS 10000
+static bool end_saved;     /* once: the presses made while it was saved are read after it */
+static long end_asked;
+static void power_drain(void);
+static void save_and_end_port(bool ask)
+{
+	char why[32], arg[64], lost[32];
+
+	if (!end_saved) {
+		end_saved = port_autosave(why, sizeof why);
+		if (!end_saved && ask && menu_elf && (!end_asked || now_ms() - end_asked > UNSAVED_AGAIN_MS)) {
+			fprintf(stderr, "portkeys: not saved (%s); the player is asked\n", why);
+			/* A save that was refused may have let go of the port */
+			port_goes_on(lost, sizeof lost);
+			snprintf(arg, sizeof arg, "%s%s", PORT_MENU_ENDS_ARG, why);
+			/* It ends the port when that is the answer */
+			if (menu_show_as(arg)) {
+				end_asked = now_ms();
+				/* What POWER did meanwhile was the launcher's */
+				power_drain();
+				keys_again = true;
+				return;
+			}
+		}
+	}
+	end_saved = true;
+	end_port();
+}
+
 /* The battery run flat over a port, by the launcher's rule (battery_empty,
  * src/zyperdraw.c, and src/battempty.h): off the charger, BATT_EMPTY_PCT or
  * under on two readings in a row 5 s apart, or the voltage under the Pixel
@@ -4016,7 +4319,8 @@ static void power_read(void)
 				continue;
 			}
 			fprintf(stderr, "portkeys: POWER, the port ends\n");
-			end_port();
+			save_and_end_port(true);
+			if (keys_again) break;
 		}
 	}
 	if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) {
@@ -4107,7 +4411,7 @@ static void power_due(void)
 	pw_bar(now);
 	if (due) {
 		fprintf(stderr, "portkeys: POWER held, the port ends\n");
-		end_port();
+		save_and_end_port(true);
 	}
 }
 
@@ -4600,6 +4904,12 @@ int main(int argc, char **argv)
 		 * found at the end of it and not before, all that time with its file
 		 * and its master kept alive by this copy (see the top of this file). */
 		if (G.fd >= 0 && (wait < 0 || wait > 200)) wait = 200;
+		/* A port's first frame, and what its resume came to */
+		{
+			int sw = states_tick();
+
+			if (sw >= 0 && (wait < 0 || sw < wait)) wait = sw;
+		}
 		/* Night Mode's next start or end */
 		{
 			int nw = night_wait();
@@ -4628,7 +4938,7 @@ int main(int argc, char **argv)
 					        mv, batt_empty_mv, BATT_EMPTY_MV_READINGS, pct);
 				else if (v == BATT_EMPTY_LEVEL)
 					fprintf(stderr, "portkeys: battery %d%%, empty; the port ends\n", pct);
-				if (v != BATT_FINE) end_port();
+				if (v != BATT_FINE) save_and_end_port(false);
 				batt_next = now + BATT_EVERY_MS;
 			}
 			if (wait < 0 || wait > batt_next - now) wait = (int)(batt_next - now);
@@ -4724,6 +5034,13 @@ int main(int argc, char **argv)
 				power_drain();
 				resync_devices(&plugged);
 			}
+		}
+		/* And after what a resume or POWER had to say (states_tick,
+		 * save_and_end_port) */
+		if (keys_again) {
+			keys_again = false;
+			power_drain();
+			resync_devices(&plugged);
 		}
 		/* SELECT's hotkeys over your PICO-8 (hot_do): Reset Game's question
 		 * is a menu too, after which the keys start again in the same way */
