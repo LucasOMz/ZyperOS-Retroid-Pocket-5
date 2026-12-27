@@ -22,6 +22,7 @@
 
 static const char *url;
 static atomic_bool cut, off;
+static atomic_int moves;                 /* the network changes this often, each 5 MB */
 
 static bool where(void *ctx, net_req *q)
 {
@@ -29,6 +30,16 @@ static bool where(void *ctx, net_req *q)
 	if (atomic_load(&off)) return false;
 	q->url = url;
 	q->header[0] = "x-api-key: a-key";
+	return true;
+}
+static bool moved(void *ctx)
+{
+	static long long last;
+
+	(void)ctx;
+	if (atomic_load(&moves) <= 0 || farvid_came() - last < 5 << 20) return false;
+	last = farvid_came();
+	atomic_fetch_sub(&moves, 1);
 	return true;
 }
 static bool stop(void *ctx) { (void)ctx; return atomic_load(&cut); }
@@ -108,7 +119,8 @@ int main(int argc, char **argv)
 	if (argc < 4) return 2;
 	url = argv[2];
 	av_log_set_level(AV_LOG_QUIET);
-	if (!farvid_open(&(farvid_from){ .where = where }, rel, sizeof rel)) { printf("no window\n"); return 1; }
+	if (!strcmp(mode, "moved")) { atomic_store(&moves, 3); mode = "whole"; }
+	if (!farvid_open(&(farvid_from){ .where = where, .cut = moved }, rel, sizeof rel)) { printf("no window\n"); return 1; }
 	snprintf(path, sizeof path, "/mnt/SDCARD/%s", rel);
 
 	if (!strcmp(mode, "whole")) {

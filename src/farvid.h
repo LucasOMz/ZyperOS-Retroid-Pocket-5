@@ -24,7 +24,8 @@ typedef bool (*farvid_no)(void *ctx, int http);
 typedef struct {
 	farvid_where where;
 	farvid_no    no;            /* NULL: a no is a no */
-	bool       (*stop)(void *ctx);
+	bool       (*cut)(void *ctx);    /* the request under way ends (another network), and `where` is asked again; NULL for never */
+	bool       (*stop)(void *ctx);   /* the video ends; NULL for never */
 	void       (*done)(void *ctx);   /* the thread is done with ctx */
 	void        *ctx;
 } farvid_from;

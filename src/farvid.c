@@ -54,6 +54,15 @@ static long now_ms(void)
 	return t.tv_sec * 1000L + t.tv_nsec / 1000000L;
 }
 
+/* Where the window is: its own place, or $ZYPEROS_FAR's for a check on a
+ * shared computer, as ZYPEROS_MP4_SOCKET is the daemon's */
+static const char *far_at(void)
+{
+	const char *v = getenv("ZYPEROS_FAR");
+
+	return v && *v ? v : FAR_PATH;
+}
+
 static void beat(far_video *v) { __atomic_add_fetch(&v->h->beat, 1, __ATOMIC_RELEASE); }
 
 static bool stopped(void *ctx)
@@ -62,6 +71,14 @@ static bool stopped(void *ctx)
 
 	beat(v);
 	return atomic_load(&v->closing) || (v->from.stop && v->from.stop(v->from.ctx));
+}
+
+/* The request under way is over, and the video may be not */
+static bool cut(void *ctx)
+{
+	far_video *v = ctx;
+
+	return stopped(v) || (v->from.cut && v->from.cut(v->from.ctx));
 }
 
 static int64_t blocks(const far_head *h) { return (int64_t)((FAR_GET(h->size) + FAR_BLOCK - 1) / FAR_BLOCK); }
@@ -200,7 +217,7 @@ static bool data(void *ctx, const void *p, size_t n)
 		int k = whole - v->have;
 
 		if (whole <= 0) return false;
-		if (stopped(v) || elsewhere(v)) return false;
+		if (cut(v) || elsewhere(v)) return false;
 		if (v->slot < 0) {
 			v->slot = slot_for(v);
 			FAR_SET(v->h->tag[v->slot], (uint64_t)0);
@@ -225,7 +242,7 @@ static bool data(void *ctx, const void *p, size_t n)
 		for (;;) {
 			const int64_t next = next_block(v);
 
-			if (stopped(v)) return false;
+			if (cut(v)) return false;
 			if (next == v->block + 1) break;
 			if (next >= 0) return false;
 			usleep(20000);
@@ -255,7 +272,7 @@ static void *fetcher(void *arg)
 
 		if (b < 0) { usleep(20000); continue; }
 		if (v->from.where(v->from.ctx, &q)) {
-			q.stop = stopped;
+			q.stop = cut;
 			q.ctx = v;
 			v->block = b;
 			v->slot = -1;
@@ -305,12 +322,12 @@ bool farvid_open(const farvid_from *from, char *path, size_t n)
 	atomic_init(&v->state, FARVID_COMES);
 	atomic_init(&v->refs, 2);
 	/* A launcher that died left its own: the name is taken from it */
-	unlink(FAR_PATH);
-	v->fd = open(FAR_PATH, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+	unlink(far_at());
+	v->fd = open(far_at(), O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
 	if (v->fd < 0 || ftruncate(v->fd, FAR_HEAD + (off_t)FAR_SLOTS * FAR_BLOCK) != 0 ||
 	    (p = mmap(NULL, FAR_HEAD, PROT_READ | PROT_WRITE, MAP_SHARED, v->fd, 0)) == MAP_FAILED) {
-		fprintf(stderr, "farvid: %s: %s\n", FAR_PATH, strerror(errno));
-		if (v->fd >= 0) { close(v->fd); unlink(FAR_PATH); }
+		fprintf(stderr, "farvid: %s: %s\n", far_at(), strerror(errno));
+		if (v->fd >= 0) { close(v->fd); unlink(far_at()); }
 		free(v);
 		return false;
 	}
@@ -325,7 +342,7 @@ bool farvid_open(const farvid_from *from, char *path, size_t n)
 	ok = pthread_create(&th, &at, fetcher, v) == 0;
 	pthread_attr_destroy(&at);
 	if (!ok) {
-		unlink(FAR_PATH);
+		unlink(far_at());
 		munmap(v->h, FAR_HEAD);
 		close(v->fd);
 		free(v);
@@ -340,7 +357,7 @@ bool farvid_open(const farvid_from *from, char *path, size_t n)
 void farvid_close(void)
 {
 	if (!g) return;
-	unlink(FAR_PATH);
+	unlink(far_at());
 	atomic_store(&g->closing, true);
 	drop_ref(g);
 	g = NULL;

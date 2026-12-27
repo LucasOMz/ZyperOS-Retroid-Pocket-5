@@ -32,6 +32,10 @@ the search looks on this computer's loopback, at the stand-in's port. Then:
     slideshow: shorter, then empty. No place is ever outside it;
   - on a card with no picture, and on one whose only picture is a recording
     being made whole: the server's photos in the viewer, and the focus stays;
+  - a video of the server's: A plays it through the player's window
+    (src/farwin.h), whose bytes are the server's; the player is held as what
+    is there runs out, and goes on by itself; A while it is held keeps it held;
+    a video on its way and Right, and one the server does not give;
   - with no Wi-Fi adapter in and no other network, a connected account's
     settings open: the backup off and on, and Disconnect.
 
@@ -45,7 +49,9 @@ import argparse
 import importlib.machinery
 import importlib.util
 import os
+import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -187,6 +193,122 @@ def under_viewer(binary, desk, rs, dw, fake, tmp):
         sock.unlink(missing_ok=True)
     said = log.read_text(errors='replace')
     check('album: place' not in said, f'no place outside its list: {said[said.find("album: place"):][:60]}')
+    return log
+
+
+def server_video(binary, desk, rs, dw, aw, fake, tmp):
+    """A on a video of the server's. The daemon is a stand-in that takes what
+    it is sent; what the real one reads is looked at in the window itself."""
+    fake.W.photos(40)
+    W = fake.W
+    W.video = bytes(range(256)) * (4 * 12 * 1024)       # 12 MB
+    W.video_to = 3 << 20
+    sam = W.users[0]['id']
+    key = {'id': '11111111-1111-4111-8111-111111111111', 'name': 'x', 'user': sam,
+           'permissions': ['asset.read', 'asset.view', 'asset.upload', 'album.read', 'album.create', 'albumAsset.create', 'apiKey.delete']}
+    W.keys['made-for-the-check'] = key
+    al = next(a for a in W.albums.values() if a['name'] == 'Lisbon 2026')
+    photo = lambda k: f'immich/{al["assets"][k]}'
+    card, net = tmp / 'card-play', tmp / 'net-play'
+    rs.demo_card(card, None, {'artwork': {}})
+    desk.card_sounds(card)
+    env = desk.card_env(card, None)
+    for s in ('tour.done=1', 'startup_system=Album'):
+        subprocess.run([str(binary), '--set', s], env=env, check=True, stdout=subprocess.DEVNULL)
+    with contextlib.closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+        for k, v in (('url', f'http://127.0.0.1:{fake.PORT}'), ('key', 'made-for-the-check'), ('keyid', key['id']), ('user', sam), ('name', 'Sam'),
+                     ('version', '4.0.1'), ('show', 'some'), ('albums', al['id']), ('backup', '0'), ('wifi', 'Desk')):
+            db.execute('insert or replace into settings (key, value) values (?, ?)', (f'immich.{k}', v))
+    place = Path(tempfile.mkdtemp(prefix='zyi-', dir='/tmp'))
+    d = aw.Daemon(place / 'mp4')
+    log = tmp / 'pixel2-play.log'
+    e = dict(env, ZYPEROS_DESK_SOCK=str(place / 'desk'), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
+             ZYPEROS_DESK_IMMICH_NET=str(net), ZYPEROS_MP4_SOCKET=str(place / 'mp4'), ZYPEROS_FAR=str(place / 'far'))
+    e.pop('ZYPEROS_HEADLESS', None)
+    net.write_text('')
+    proc = subprocess.Popen([str(binary), '--device', 'pixel2'], env=e, stdout=open(log, 'w'), stderr=subprocess.STDOUT)
+    w = dw.Walk(place / 'desk', proc, log)
+    waits = lambda ok: dw.until(lambda: proc.poll() is not None or ok()) and proc.poll() is None
+    verbs = lambda: [g.split()[0] for g in d.got]
+    # src/farwin.h: the head's fields, 128 blocks of 256 KB after 4096 bytes
+    far, SLOTS, BLOCK = place / 'far', 128, 256 << 10
+    TAG, READER = 32, 32 + SLOTS * 16
+
+    def head(f):
+        f.seek(0)
+        h = f.read(4096)
+        magic, _, no, state, _, _, size = struct.unpack_from('<6IQ', h)
+        return no, state, size, struct.unpack_from(f'<{SLOTS}Q', h, TAG)
+
+    def here(f):
+        return sorted(t - 1 for t in head(f)[3] if t)
+
+    def reads(f, at):
+        """A reader of the daemon's, at `at`"""
+        f.seek(READER)
+        f.write(struct.pack('<4IQ', 2, os.getpid(), 0, 0, at))
+        f.flush()
+    try:
+        check(w.up('systems') and w.step('a', 'Album Library') and w.step('l1', 'Album Immich', 'Lisbon 2026') and w.step('a', 'Album Lisbon 2026', photo(0))
+              and all(w.step('right', 'Album Lisbon 2026', photo(k)) for k in (1, 2, 3)) and w.step('a', 'Album Viewer', photo(3)), "the server's video in the viewer")
+        check(not any('playback' in a['on'] for a in W.asked), 'and it is not asked for yet')
+        w.press('a')
+        check(waits(lambda: verbs() == ['PLAY']) and '/.far/' in d.got[0], f'A plays it: {d.got}')
+        with open(far, 'r+b') as f:
+            check(waits(lambda: head(f)[2] == len(W.video)) and str(head(f)[0]) == d.got[0].rsplit('/', 1)[1], 'its window has its size, and the number of the PLAY')
+            check(oct(far.stat().st_mode & 0o777) == '0o600', 'and is this program\'s alone')
+            check(waits(lambda: len(here(f)) >= 1), 'its first part comes')
+            reads(f, 0)
+            check(waits(lambda: here(f) == list(range(12))), f'and more of it, as far as the server gives: {here(f)}')
+            tag = head(f)[3]
+            ok = True
+            for s, t in enumerate(tag):
+                if t:
+                    f.seek(4096 + s * BLOCK)
+                    ok = ok and f.read(BLOCK) == W.video[(t - 1) * BLOCK: t * BLOCK]
+            check(ok, 'each part is the file\'s')
+            waits(lambda: 'PAUSE' in verbs() or len(verbs()) > 1)
+            # It plays: near the end of what is here
+            reads(f, (3 << 20) - 1000)
+            check(waits(lambda: verbs()[-1] == 'PAUSE') and 'waits for the server' in w.text(), f'the player is held as it runs out: {verbs()}')
+            n = len(verbs())
+            W.video_to = None
+            check(waits(lambda: verbs()[-1] == 'RESUME') and len(verbs()) == n + 1, f'and goes on by itself: {verbs()}')
+            w.press('a')
+            check(waits(lambda: verbs()[-1] == 'PAUSE'), 'A holds it')
+            w.press('a')
+            check(waits(lambda: verbs()[-1] == 'RESUME'), 'A goes on')
+        d.got.clear()
+        check(w.step('right', 'Album Viewer', photo(4)) and waits(lambda: verbs() == ['STOP']) and waits(lambda: not far.exists()), 'Right: it stops, and its window is gone')
+        # Before it is open: the daemon says nothing yet
+        d.mute = True
+        W.video_to = 0
+        check(w.step('left', 'Album Viewer', photo(3)), 'Left: the video')
+        d.got.clear()
+        w.press('a')
+        check(waits(lambda: verbs() == ['PLAY']), 'A, with a server that gives nothing yet')
+        w.press('a')
+        check(waits(lambda: verbs()[-1] == 'STOP') and waits(lambda: not far.exists()), 'A again: off')
+        d.mute = False
+        W.video_to = None
+        W.fail = [{'on': 'GET /assets/{id}/video/playback', 'how': 404}]
+        d.got.clear()
+        w.press('a')
+        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: 'net: answered HTTP 404' in w.text()), 'one the server does not have')
+        d.say('ERROR\twhy=cannot open the file')
+        d.state('stopped')
+        check(waits(lambda: 'cannot be played' in w.text()) and w.at('Album Viewer', photo(3)), 'says so, over its picture')
+        check(w.step('b', 'Album Lisbon 2026', photo(3)) and waits(lambda: not far.exists()), 'B: the album')
+        bad = [(a['on'], a['bad']) for a in W.asked if a.get('bad')]
+        check(not bad, f'and nothing was asked that the server\'s schema does not have: {bad[:5]}')
+        check('made-for-the-check' not in w.text(), 'nor is the key in the log')
+        check(proc.poll() is None, 'the launcher is up to the end')
+    finally:
+        W.video_to = None
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        shutil.rmtree(place, ignore_errors=True)
     return log
 
 
@@ -383,6 +505,7 @@ def no_network(binary, desk, rs, dw, tmp):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--viewer', action='store_true', help='the list that changes under the viewer alone')
+    ap.add_argument('--video', action='store_true', help='a video of the server\'s alone')
     ap.add_argument('--few', action='store_true', help='the cards with no picture and with one recording alone')
     ap.add_argument('--no-network', action='store_true', help='a connected account with no adapter in alone')
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
@@ -401,6 +524,10 @@ def main():
     tmp = Path(scratch.folder('zyperos-immich-walk-'))
     if args.viewer:
         log = under_viewer(binary, desk, rs, dw, fake, tmp)
+        print(f'check-immich-walk: {len(fails)} failed (log {log})')
+        return bool(fails)
+    if args.video:
+        log = server_video(binary, desk, rs, dw, aw, fake, tmp)
         print(f'check-immich-walk: {len(fails)} failed (log {log})')
         return bool(fails)
     if args.no_network:
@@ -597,6 +724,8 @@ def main():
     fake.W = fake.World('4.0.1')
     new_card(binary, desk, rs, dw, aw, fake, tmp)
     no_network(binary, desk, rs, dw, tmp)
+    fake.W = fake.World('4.0.1')
+    server_video(binary, desk, rs, dw, aw, fake, tmp)
     for cut in (False, True):
         fake.W = fake.World('4.0.1')
         few_pictures(binary, desk, rs, dw, aw, fake, tmp, cut)

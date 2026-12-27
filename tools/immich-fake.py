@@ -71,6 +71,10 @@ class World:
         self.webp = False
         self.hold = False
         self.other = ''
+        # A video's file, one for all of them; with `video_to` it is given up to
+        # there and no further, until that is None
+        self.video = bytes(1 << 20)
+        self.video_to = None
         self.users = [{'id': str(uuid.uuid4()), 'email': 'sam@example.com', 'name': 'Sam', 'password': 'correct horse'},
                       {'id': str(uuid.uuid4()), 'email': 'kim@example.com', 'name': 'Kim', 'password': 'battery staple'}]
         self.sessions = {}
@@ -314,6 +318,8 @@ class H(BaseHTTPRequestHandler):
             with lock:
                 asked['bad'] = e.message
             return self.reply(e.status, {'message': e.message})
+        if got is None:   # a video, which may take its time: not under the lock
+            return self.playback()
         if self.gone:
             self.close_connection = True
             self.connection.close()
@@ -434,7 +440,45 @@ class H(BaseHTTPRequestHandler):
             if W.webp:
                 return 200, picture(color, kind='WEBP'), 'image/webp'
             return 200, a.get('jpeg') or picture(color), 'image/jpeg'
+        if method == 'GET' and len(p) == 4 and p[0] == 'assets' and p[2:] == ['video', 'playback']:
+            who = self.who('asset.view')
+            if set(q) - {'key', 'slug'}:
+                raise Bad(400, f'unknown query {set(q)}')
+            a = W.assets.get(p[1])
+            if not a or a['owner'] != who:
+                raise Bad(400, 'Not found or no asset.view access')
+            if a['type'] != 'VIDEO':
+                raise Bad(404, 'Not a video')
+            return None
         raise Bad(404, f'no {method} {path}')
+
+    def playback(self):
+        """A file as Express sends one: whole, or from a byte on (206)"""
+        body = W.video
+        rng = re.fullmatch(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
+        at = int(rng[1]) if rng else 0
+        if at >= len(body):
+            raise Bad(416, 'Range Not Satisfiable')
+        end = min(len(body), int(rng[2]) + 1) if rng and rng[2] else len(body)
+        self.send_response(206 if rng else 200)
+        self.send_header('Content-Type', 'video/mp4')
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(end - at))
+        if rng:
+            self.send_header('Content-Range', f'bytes {at}-{end - 1}/{len(body)}')
+        self.end_headers()
+        while at < end:
+            to = W.video_to
+            if to is not None and at >= to:
+                time.sleep(0.02)
+                continue
+            n = min(65536, end - at, (to or end) - at)
+            try:
+                self.wfile.write(body[at:at + n])
+            except OSError:
+                break
+            at += n
+        self.close_connection = True
 
     # ---- an upload -----------------------------------------------------------------
 

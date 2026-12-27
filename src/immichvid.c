@@ -29,6 +29,13 @@ static bool cut(void *ctx)
 	return halted(ctx) || !immichd_network();
 }
 
+/* ...and one that carries the key as another network comes in its place: the
+ * next is asked where it is first */
+static bool moved(void *ctx)
+{
+	return cut(ctx) || ((const imm_video *)ctx)->known != immichd_way_no();
+}
+
 /* The key goes to no address where an Immich has not said so, and that is
  * asked again on each network: the same address on another can be another's */
 static bool where(void *ctx, net_req *q)
@@ -71,7 +78,7 @@ bool immvid_open(const char *id, char *path, size_t n)
 
 	if (!imm_uuid(id) || !(v = calloc(1, sizeof *v))) return false;
 	snprintf(v->id, sizeof v->id, "%s", id);
-	if (farvid_open(&(farvid_from){ .where = where, .no = no, .stop = halted, .done = done, .ctx = v }, path, n)) return true;
+	if (farvid_open(&(farvid_from){ .where = where, .no = no, .cut = moved, .stop = halted, .done = done, .ctx = v }, path, n)) return true;
 	free(v);
 	return false;
 }

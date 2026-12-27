@@ -91,6 +91,7 @@ def main():
         run('whole', 'large-front', same, cut=4)
         run('whole', 'large-end', same, cut=4)
         run('whole', 'small-end', same, rate=3_000_000)
+        run('moved', 'large-front', same, lambda r: len(ASKED) >= 4)
         run('seek', 'large-front', same)
         run('seek', 'large-end', same)
         run('seek', 'small-end', same)
