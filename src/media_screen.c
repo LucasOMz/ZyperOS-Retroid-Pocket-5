@@ -30,6 +30,7 @@
 #include "sys_menu.h"
 #include "topbar.h"
 #include "ui.h"
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "ds/layout.h"   /* DS_FOOT_Y */
 #include "hometoast.h"
 #include "uisound.h"
@@ -832,6 +833,10 @@ static void media_run(app *a, int owner, const game_entry *g, bool own)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mf_end(); snap_off(); power_off(a); break; }
+		/* Its search and the video it gets are on the network's main slot,
+		 * which MP4's Album Art and Lyrics take, and only this page steps
+		 * them: SELECT waits until it is closed (DESIGN.md 11.4) */
+		page_select(a, &(select_page){ .stay = true });
 		levels_keys(&a->in, BOOST_HIDE);
 
 		/* What the sources and the worker brought since the last frame */
@@ -901,8 +906,10 @@ static void media_run(app *a, int owner, const game_entry *g, bool own)
 		media_ask(v);
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: Change Cover's page, on which picture, and
-		 * what A does there (tools/album-walk-check.py) */
+		 * what A does there (tools/album-walk-check.py); else the row. One
+		 * of them a frame: a second name would count as a page left */
 		if (own) desk_note_focus("Change Cover", v->focus, v->pg.use ? v->pg.use : "");
+		else desk_note_focus(T(S_MEDIA_ROW), v->row, "");
 #endif
 		panel_leave_draw(a, 0);
 		plat_draw_osd(a->r);

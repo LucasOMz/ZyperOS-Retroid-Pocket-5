@@ -5,7 +5,7 @@
  * screens the handheld shows. See src/tourdraw.h.
  *
  * The stage's demonstrations are shapes and tokens - a little shelf of
- * system-colored cards, a stand-in game, a menu and MP4 whose words are
+ * system-colored cards, a stand-in game and a menu whose words are
  * bars - never the player's library, so the tutorial is the same on a card
  * with no games. Text is never under **meta** (DESIGN.md 13): the little
  * shelf's names and the menu's rows are drawn as bars for that reason.
@@ -844,31 +844,15 @@ static void menu_panel_x(SDL_Renderer *r, float z, float quit)
 	g_op = was;
 }
 
-/* MP4's Now Playing (SELECT), faded in `z`: the cover, and in what the stage
- * leaves beside it the heading, the album, the bar and its times */
-#define NP_COVER 160
-#define NP_X (DS_INSET + NP_COVER + DS_INSET)
-#define NP_W (STAGE_W - DS_INSET - NP_X)
-static void now_playing(SDL_Renderer *r, float z, uint32_t now)
+/* Quick Settings (SELECT), `down` of the way: the launcher's own sheet as
+ * wide as the stage, which cuts it at its foot. It has no opacity of its
+ * own, so as the stage fades it goes up. */
+static void sheet_scene(float down, const tour_hooks *hk)
 {
-	const ds_theme *t = theme();
-	const float prog = (float)fmod((double)now / 60000.0 + 0.33, 1.0);
-	const float was = g_op;
+	const int h = (STAGE_W * canvas_h + canvas_w / 2) / canvas_w;
 
-	g_op = was * z;
-	rr(r, 0, 0, STAGE_W, STAGE_H, 0, col(mix(rgb(t->ground), rgb(t->surface), 1.0f / 3.0f), 1.0f));
-	ui_lift_k(r, &(SDL_Rect){ (int)(DS_INSET + g_ox), (int)(82 + g_oy), NP_COVER, NP_COVER },
-	          rgb(t->accent), UI_LIFT_FOCUS_SMALL, g_op);
-	rr(r, DS_INSET, 82, NP_COVER, NP_COVER, 0, col(rgb(t->raised), 1.0f));
-	ellipse(r, DS_INSET + NP_COVER / 2.0f, 162, 56, 56, col(rgb(t->edge), 1.0f));
-	ellipse(r, DS_INSET + NP_COVER / 2.0f, 162, 13, 13, col(rgb(t->text_dim), 1.0f));
-	words(r, UI_F_META, T(S_TOUR_DEMO_NOW_PLAYING), NP_X, 104, -1, t->text_dim, 1.0f);
-	words(r, UI_F_MENU, T(S_TOUR_DEMO_MIX), NP_X, 156, -1, t->text, 1.0f);
-	rr(r, NP_X, 204, NP_W, DS_BAR, 3, col(rgb(t->track), 1.0f));
-	rr(r, NP_X, 204, NP_W * prog, DS_BAR, 3, col(rgb(t->accent_ink), 1.0f));
-	words(r, UI_F_META, "1:12", NP_X, 246, -1, t->text_dim, 1.0f);
-	words(r, UI_F_META, "3:40", STAGE_W - DS_INSET, 246, 1, t->text_dim, 1.0f);
-	g_op = was;
+	if (hk && hk->sheet && down * g_op > 0.0f)
+		hk->sheet(hk->ctx, (SDL_Rect){ (int)lroundf(g_ox), (int)lroundf(g_oy), STAGE_W, h }, down * g_op);
 }
 
 /* The volume or brightness bar at 0.8, src/osdbar.c's own pixels: the
@@ -1163,7 +1147,7 @@ static void stage_at(SDL_Renderer *r, const tour *t, float a, uint32_t now, cons
 		break;
 	case TOUR_SELECT:
 		shelf(r, 0.0f, NULL, hk);
-		if (a > 0.0f) now_playing(r, a, now);
+		sheet_scene(a, hk);
 		break;
 	case TOUR_POWER:
 		power_demo(r, a * (float)tour_step_info(TOUR_POWER)->loop->dur, !t->done, hk);

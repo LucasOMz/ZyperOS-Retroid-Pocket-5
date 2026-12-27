@@ -161,8 +161,8 @@ def run(desk, tmp, card):
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
                   waited(on_screen('home'), 'the home on the screen'))
             if ok:
-                key('select')
-                ok = waited(lambda: drawn('MP4 / Videos'), 'SELECT: the Videos page') and waited(on_screen('front'), 'it stands')
+                ok = walk.to_mp4(dsock) \
+                    and waited(lambda: drawn('MP4 / Videos'), 'A: the Videos page') and waited(on_screen('front'), 'it stands')
             if ok:
                 key('down')
                 key('a')

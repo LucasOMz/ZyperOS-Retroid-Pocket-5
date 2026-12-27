@@ -473,6 +473,7 @@ the pause's word, the print) stays Lexend.
 | **rail-ends** | 90 | the rail's inset at both ends |
 | **rail-min** | 18 | the rail marker's least length |
 | **level-mark** | 42 | the volume and brightness bar's mark: its middle, in from the pill's left end |
+| **hold-mark** | 40 | a hold's mark on the bar (POWER, MENU, the unlock, Force Quit): its middle, in from the pill's left end |
 | **boost-gap** | 12 | the bar's gap at the top, its thin mark in the middle, before the boost cells |
 | **boost-charge-w** | 36 | the bar's charging cell before the boost opens, wide... |
 | **boost-charge-h** | 30 | ...and tall: big, so its fill is easy to see |
@@ -825,6 +826,41 @@ its own says why beside it.
 | **video-sub-small** | 37 | A video's subtitles (src/ds/caption.h), Small: their letters' size |
 | **video-sub** | 49 | ...Medium, which they start at |
 | **video-sub-large** | 60 | ...and Large |
+| **quick-margin** | 64 | the sheet's sides: the inset |
+| **quick-gap** | 24 | between two tiles, and between two rows |
+| **quick-peek** | 24 | the screen under the sheet shows this much below it |
+| **quick-top-h** | 96 | the top line: the clock, the date, the battery |
+| **quick-dots-h** | 64 | the foot: the pages' dots with L1 and R1 at their ends |
+| **quick-pill-h** | 64 | a level's pill, as high as the keys' pill (11.6) |
+| **quick-tile-w** | 272 | a small tile's least width; the columns share the row |
+| **quick-wide-w** | 408 | a wide tile's least width |
+| **quick-tile-h** | 164 | a tile |
+| **quick-tile-tall** | 232 | a tile where every page has room for it |
+| **quick-small-pad** | 20 | a small tile's sides |
+| **quick-small-top** | 16 | a small tile's mark from its top, and its name from its foot |
+| **quick-wide-pad** | 24 | a wide tile's sides |
+| **quick-wide-text** | 120 | a wide tile's name from its left: past the square and a gap |
+| **quick-square** | 72 | the square a switch's mark stands in |
+| **quick-square-r** | 16 | that square's corners |
+| **quick-switch-w** | 56 | a switch's small switch at its tile's top right |
+| **quick-switch-h** | 32 | its height; the knob is 18 and stands 7 in from its edge |
+| **quick-meter-w** | 14 | a step of Rumble's meter, 4 apart |
+| **quick-meter-h** | 16 | that step's height |
+| **quick-mark-gap** | 20 | a level's mark to its first step, as the keys' pill has it |
+| **quick-bare** | 48 | a bare mark's box: 16 cells of 3 units |
+| **quick-line** | 40 | a line of a tile's name (meta) |
+| **quick-tape-w** | 128 | the song's tape stands in the middle of this box |
+| **quick-tape-h** | 96 | that box's height |
+| **quick-song-mark** | 40 | the song's play mark: its middle from the tile's right edge, after Y |
+| **quick-song-rail** | 119 | the song's rail ends this far from the tile's right edge |
+| **quick-pill-mark** | 16 | a level's mark from its pill's end, as the keys' pill has it |
+| **quick-pill-end** | 30 | a level's last step from the pill's other end |
+| **quick-dot** | 10 | a page's dot |
+| **quick-dot-step** | 22 | from one dot to the next |
+| **quick-dot-now** | 26 | the dot of the page shown |
+| **quick-handle-w** | 48 | the handle at the sheet's foot |
+| **quick-handle-h** | 6 | its height |
+| **quick-date-gap** | 20 | the clock to the date, and the date to the marks |
 <!-- /generated:layout -->
 
 ---
@@ -928,6 +964,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **quick** | 120 | out | the focus fill between rows, the bar coming in, a check |
 | **move** | 160 | out | a card step, a panel opening |
 | **exit** | 140 | in | a panel closing |
+| **curtain** | 200 | out | the Quick Settings sheet coming down from the top; it goes up in exit |
 | **turn** | 300 | turn | the tutorial details panel |
 | **spin** | 900 | turn | the 3D handheld turning from its front to its back or back again, where the keys lit are on both |
 | **hold-spin** | 1800 | - | the 3D handheld held on its front or its back before it turns to the other |
@@ -1475,13 +1512,12 @@ makes room in the same way when a start's read of the card brings systems
 (11.79).
 
 MENU remains at the left footer with START after it, the position in the
-middle, and A at the right. SELECT still opens the player without another footer caption.
-On Spotlight and Grid the foot's **SELECT MP4** stands at the right only
-while MP4 has something to play, as on the empty home (11.19): with nothing
-in Music/, Audiobooks/ or Videos/ SELECT plays **deny** and opens nothing,
-and a foot names no key that does nothing. *(2026-11-28: a Pixel 2 card
-with its Music folder misplaced showed "SELECT MP4" on the 1.1.1-rc.3
-home while SELECT did nothing; check-home-mp4hint.)*
+middle, and A at the right. SELECT opens Quick Settings (11.99) without another footer caption there.
+On Spotlight and Grid the foot's **SELECT Quick Settings** stands at the
+right, as on the empty home (11.19), with music on the card or none: the
+sheet always has something in it. A foot names no key that does nothing
+(check-home-select). *(2026-11-28: while SELECT was MP4's, a card with
+nothing to play named it and it did nothing.)*
 **L1**/**R1** jump three systems, coming round past either end as a step
 does, the row moving all three in the press's direction in **move** and
 **out**; on a games shelf they jump a screenful. **Up**/**Down** on the home
@@ -2189,7 +2225,7 @@ button once):
 | X | **Details**: what is known of the item under the cursor and what can be done with it. Favorite, Forget, Remove, Delete and Sign Out are rows there, never a button. X again closes it. Where an item has nothing more, X plays **deny** and the foot does not name it |
 | Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Never Favorite, and it deletes nothing |
 | START | the View on a shelf; Options, a list's order or Done on a page |
-| SELECT | MP4 |
+| SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
 | MENU | the settings of the place, and closes every screen |
 | L1/R1 | the tab, the page or the track before and after |
 | L2/R2 | the song before and after |
@@ -2209,15 +2245,42 @@ It is another thing only where its reason stands:
 | Where | What differs | Why |
 |---|---|---|
 | A game, its pad on a friend's phone (Player 2), and the tutorial | every button is its own | the game reads the pad, and a lesson takes the button it teaches |
-| The keyboard (11.5) | X shift, Y the symbols, START Done | the pad types |
+| Quick Settings itself (11.99) | Y plays and pauses the song from any tile; X is Details where the tile has a page | the song is what is reached for most |
+| Your PICO-8 (11.55) | MENU, then SELECT is MP4, and in it SELECT is Now Playing, and closes it | the sheet has no way yet to lock or turn off over a port |
+| The keyboard (11.5) | X shift, Y the symbols, START Done, SELECT shows and hides a password | the pad types |
 | A menu in a game (11.28), and MP4's MENU | X is **Quit**, from any row and any page of it: Cheats, Core Settings, Player 2, Link Cable | leaving is the most used thing there |
 | MP4's player | Y is the play mode or the speed, L1/R1 the track, and over a video X locks the screen (over a song and a book X is Details, with Lock Screen in it) | a player's transport |
 | Zyper's bubble after a restart, on the home (11.70) | X is Report a Bug, named in the bubble; the home's own again once he is gone | he waits for this one press, and any other puts him away and does its own job |
 | Buttons, a choice another button has (11.43) | Y takes it for both | the second answer of a question |
+| A question, the keyboard, a message and a short wait | SELECT opens nothing | it waits for its answer, or goes by itself |
+| Immich while an account is being connected | SELECT plays **deny**; on its first pages and its last, and on what a connected account shows, it opens as anywhere | the server waits for the choice, and a key it made is not kept yet |
+| Share Screen (11.96) | SELECT plays **deny** | its list looks for TVs only while it is up, and its pages say themselves how a share starts and ends |
+| Pairing in Sync, Link Cable, Share Games (11.101) | SELECT opens nothing | a code is compared, and another handheld waits for this one |
+| Cover and Video (11.31) | SELECT plays **deny** | its search and the video it gets go on only while the page steps them, on the network MP4's Album Art and Lyrics use: the sheet, and MP4 from it, would stop them |
+| Developer Tools, Calibrate Sticks, and a hotkey or a button of the Album being set | SELECT is one of the buttons they show or take | the pad is what the screen is about |
+| A recording open in the Album | SELECT plays **deny**; over a picture it opens as anywhere | the recording plays on MP4's own player, which the sheet's song would take from it |
+| The Album's slideshow | SELECT ends it, as any press does | nobody is at the buttons |
+| Achievements and Controls opened over a game | SELECT opens nothing; on the home the same achievements open the sheet | POWER there ends the game from the page itself, which a sheet over it could not do |
+| The lock, charging, an empty battery | SELECT opens nothing | nobody is in the menus |
+
+**SELECT is one function's**, `page_select` (src/mp4_screen.c): each page asks
+it once a pass, and it alone says what SELECT opens: Quick Settings, through
+the one door the launcher gives it (`sheet_door`, src/sheetdoor.h), and MP4
+where the sheet does not open. MP4's own screens ask it through `mp4_quick`
+(src/nowplaying_screen.c), as SELECT is let go: with START it is the lock.
+What runs on the page (a
+download, Sync, File Transfer, Report a Bug's logs) goes on under it, with its
+mark in the top bar as behind any screen, and B comes back to the page as it
+was. The lock over a page leaves downloads, Sync and File Transfer going the
+same way. A page whose own loop does the work gives it that step; one that must
+not be left says `stay`, and has its row above.
 
 `make check-buttonrule` holds it (tools/buttonrule-check.py): every place in
 the launcher that reads X or Y, and every hint that names one, is in its
-table with what it does, so a new screen says which of these it is or fails.
+table with what it does, so a new screen says which of these it is or fails;
+and every loop that takes the pad's input asks `page_select` or is in its
+second table with the reason. `make check-select-walk` walks the pages with
+something running.
 
 ### 11.5 Keyboard
 The whole keyboard of src/keyboard.c, every decision in it kept because each
@@ -2363,6 +2426,15 @@ the launcher has exited for, reads Appearance from the launcher's database
 and resolves Auto by the launcher's rule in the zone Date & Time saved, and
 reads the file only when the database cannot be read, so a hand edit of the
 file changes the bar over a port only then.
+
+**Pixel art.** The pill is a grid of cells, a cell a whole number of the
+panel's pixels (3 units, so 3 pixels at 1024 x 768 and 2 at 640 x 480): its
+ends are stepped, its segments square, and its marks are sprites of
+`design/pixel/marks` (`sun-0` to `sun-2`, `speaker-0` to `speaker-3`,
+`speaker-off`, and the holds' own), one flat color a cell, nothing
+antialiased. Quick Settings' two levels (11.99) are this pill's own drawing
+with no ground of its own (`osdbar_render_tile`), so a step is the same step
+in both.
 
 On the Pixel 2 brightness has twelve rungs, equal ratios from 9 to 255
 (src/device/pixel2_levels.h). The backlight itself goes no lower than 17, so
@@ -2915,7 +2987,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
-| Music | SELECT, and L2/R2 lit on the handheld | MP4's Now Playing fades in; "L2/R2 play the previous or next song." under the line | SELECT, which opens nothing here |
+| Quick Settings | SELECT, and L2/R2 lit on the handheld | the sheet itself comes down over the stage, as it is on this handheld (`quick_scene`); "L2/R2 play the previous or next song." under the line, and once pressed "In a game, press MENU, then SELECT." | SELECT, which opens nothing here |
 | Volume | the VOL rocker | a stand-in bar slides onto the stage and steps up | VOL+ or VOL-, which change the real volume and show the real bar |
 | Brightness | MENU+VOL: the MENU pill, a plus and the rocker (F1 and F2 on the Brick) | the stand-in bar's sun steps up | the chord, which changes the real brightness |
 | Power | POWER | the shelf fades to the ground and the power-off's own frames play small, "Saved. See you soon." | POWER, which in this step only does not turn the handheld off; the line under it says so, and after the press it says to hold POWER for 10 s only if the screen stops answering |
@@ -2928,7 +3000,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Finish | A | Zyper hops among falling confetti, "You're all set!" in his bubble, "Every button is in MENU > Controls." | A |
 
 *(2026-11-26, the Pixel 2 test of 1.1.1-test.2: MENU's two other jobs got a
-lesson each, after Settings and before Music, so MENU is taught where it is
+lesson each, after Settings and before SELECT's, so MENU is taught where it is
 used: leaving a game with MENU then X, and the lock, MENU+L2 on every screen,
 opened with SELECT and START held. Settings' note keeps the screenshot. The
 Smart Pro and the R36S have the same keys and the same lessons, the R36S's
@@ -2944,7 +3016,7 @@ its own. Now the tutorial takes the lock's chord itself while it runs
 (`mk_tour`), locks a stand-in on the stage, and Unlock the Screen is a lesson
 of its own. Leave a Game's MENU shows a check once it counts, and the menu
 closes after 3 s with no X. And a lesson takes its own button and no other:
-Music, whose line asks for SELECT, had taken L2 and R2 too (from the Smart
+Quick Settings, whose line asks for SELECT, had taken L2 and R2 too (from the Smart
 Pro kit's notes), and a shoulder there read as a right answer;
 `check-tour` presses every key in every lesson.)*
 
@@ -3197,7 +3269,7 @@ of the player's own goes on from wherever the loop was.
     **quick** and the last one's goes out in **quick**.
   - **The shoulders** have no step of their own: each pair is a note on
     the lesson it belongs with and is lit beside that lesson's key, L1/R1
-    with the D-pad in Move Around and L2/R2 with SELECT in Music *(the
+    with the D-pad in Move Around and L2/R2 with SELECT in Quick Settings *(the
     follow-up to #90, which gave them the jump and the songs)*. Facing
     front, the shoulders show only their tops over the top edge, so a lit
     one stands up out of it 2.8 mm, as MENU and VOL stand out of theirs as
@@ -3315,7 +3387,7 @@ of the player's own goes on from wherever the loop was.
   (the table above); the lock's chord, in any other step, is nothing, and
   never locks the handheld while the tutorial runs. In Unlock the Screen
   SELECT and START are its hold, any other button a wrong press ("That's A.
-  Try SELECT+START."). L2 and R2 are wrong presses in every lesson, Music's too, whose note
+  Try SELECT+START."). L2 and R2 are wrong presses in every lesson, Quick Settings' too, whose note
   names them: no step waits for them, so Zyper answers "That's L2. Try
   SELECT." like any other misclick. The Pixel 2's device layer reads L2+R2
   together itself, outside a game, to flash the battery level on its side
@@ -3858,7 +3930,7 @@ keyed by the file, not the tag, and keep their names.
   unlocks), or MENU > Lock Screen; and MENU+L2 (11.61) on any MP4 screen
   while something is playing or paused, the same lock over the same picture
   drawn live. It is the system's one lock (11.61), MP4's picture under it.
-  SELECT alone still closes MP4, as it is
+  SELECT alone is Quick Settings, as it is
   let go rather than pressed, since it may be the first of the pair. With
   music, a book or a video playing, a click of POWER locks too, on any screen, over a
   game and over your PICO-8 (11.47).
@@ -5547,14 +5619,30 @@ and the newest replaces the one before; then the wave, the bar or the battery
 level comes back. Files moving is over the charging bar and Battery Level for
 as long as they move. The low-battery red is laid over everything, a
 pattern included (it is the bottom light's red, which no pattern uses but
-silence), and is hidden only when Low Battery is off. L2+R2 flashes the
+silence), and is hidden only when Low Battery is off or every light is dark. L2+R2 flashes the
 battery level over all of it, four times in 2 s, in every setting.
 
-**Dark** (the FN switch on Lights Off, 11.82): while the switch is on, no
-light shows, the low battery's red included; MENU's previews on this page
-and L2+R2, which are asked for, still do. The launcher tells the gauge
-`dark on` and `dark off` on its FIFO, at its start and at each flip, and the
-gauge keeps it until told otherwise; an older gauge leaves both lines alone.
+**Dark**: no light shows, the low battery's red included; MENU's previews
+on this page and L2+R2, which are asked for, still do. One state with two
+that ask for it (`src/lightsdark.h`). A press keeps it, `lightsdark` in the
+device's database, over a restart too, and a press takes it back; so does
+any change on this page, since a light asked for is one to see. The FN
+switch on Lights Off (11.82) holds it while it is on, over that: a press
+cannot light them then, and as it goes off they are as the press left them.
+What each part and the look at rest are set to stays as it is. While it is
+dark MENU's row says Off. Dark by a press, each part, zone and Effect on this
+page that is on says **Lights Off**, the FN switch's words; A on such a row
+lights them all as they were, with nothing turned off by it. Dark by the
+switch, a note over the rows says so once ("The LED lights stay dark while the
+switch is on.") and each row is its own setting, stepped both ways as ever:
+what the lights are once the switch is off. The warning on the
+screen comes as ever: Lights Off quiets the lights alone. The launcher tells
+the gauge `dark on` and `dark off` on its FIFO, at its start and at each
+change, and the gauge keeps it until told otherwise; a gauge that starts again
+finds it in `/run/gauge-dark`; an older gauge leaves both lines alone. One light
+goes dark by the same rule where its board's tree says it can
+(`led-goes-dark`). The R36S's two colors are one line, so one of them is
+always lit and neither the switch nor a press offers the dark there.
 
 **LED Lights** in MENU, under Charge Limit, says how many parts are on ("All
 on", "3 on", "Off"); A opens its page ("A page of switches"): Charging Bar,
@@ -10258,8 +10346,7 @@ the power-off. No save states: PICO-8 has none, so Save, Load, Undo Load and
 Resume stay fake08's. Full clocks, as every program of its own.
 
 **MP4 over it** *(2026-11-20: MP4 keeps playing while PICO-8
-runs, and MENU and SELECT open MP4, as over every other
-system)*, as over a Diatom game. What plays when a cart opens
+runs, and MENU and SELECT open MP4 there)*, as over a Diatom game. What plays when a cart opens
 plays on: launch.sh stops MP4 for every other program of its own (a port
 such as Stardew Valley needs the 1 GB) and not for this one, whose request
 says so (`port_keeps_mp4`, src/portmenu.h). Both sounds go into the same
@@ -11622,7 +11709,14 @@ the game behind it, as the in-game menu does)*. Diatom writes that preview
 at every pause already, so nothing more is spent while the game plays; the
 launcher reads it once as the lock opens, and hands the same frame back as
 the game goes on. With no preview, the ground.
-Auto Off while it is locked stops the game as POWER over its menu does. A
+Auto Off while it is locked stops the game as POWER over its menu does.
+MENU+SELECT pauses it the same way for Quick Settings (`menuquick=1`,
+`PAUSED for=quick`), which comes down over the paused frame, and the game goes
+on as the sheet closes; SELECT in the in-game menu opens the same sheet over
+the menu, which is still there after it (src/sheetdoor.h). A recording begun
+from the sheet, once Record Screen has its tile there, begins with the game's first frame after the pause (SETREC
+`begin=1`), so nothing of the pause is in it, and the in-game menu closes for
+it. RUN offers `menuquick` only while the sheet has its door over a game. A
 Diatom or a launcher from before sends or reads none of it, and MENU's
 buttons stay the game's. Over your PICO-8 and the ports nothing changes
 yet: their keys are portkeys'.
@@ -12553,7 +12647,8 @@ resumed: it was not heard.
 - *(Mine, 2026-11-19: powered off while playing, it comes back with the
   media paused where it was. And from 1.1.0-rc.3: powered off with a video
   playing in MP4 over a Game Boy Color game, SELECT in the menu after the
-  power-on did not show that video, paused.)*
+  power-on did not show that video, paused. The way there is the sheet's song
+  now, 11.99.)*
 
 ### 11.68 Album
 *(Asked for on the Board as a photo viewer on the handheld, and to use a
@@ -12824,7 +12919,7 @@ as the Hotkeys list is (11.61): Zoom Out **L2**, Zoom In **R2**, Previous Tab or
 START, and puts the action on it; one that another action has asks to trade
 the two, the cursor on Cancel. **Reset Shortcuts** puts them back at once.
 Each is said on the page and in the viewer by the button it is on. A, B, X, Y,
-MENU, SELECT (MP4's) and the d-pad are the same everywhere and never one of
+MENU, SELECT (Quick Settings') and the d-pad are the same everywhere and never one of
 them. Kept on the handheld (`album.keys`).
 
 **What it costs.** Nothing per frame on the home and nothing in a game. The
@@ -15367,7 +15462,8 @@ with a switch gives its reading and the profile's two fields. The setting is
 the start and at each flip or change.
 
 **Checks.** `check-fnswitch` (the words, the jobs a handheld is offered,
-their names and notes in every language, each step of the switch),
+their names and notes in every language, each step of the switch, and the
+dark it shares with a press),
 `check-menus` (the row's place and value), `check-fnswitch-walk` (in the real
 launcher, with a switch and without one: the keys act on the rows drawn, A on
 Storage opens Storage), `check-mute` (the switch on Mute
@@ -16331,10 +16427,11 @@ and what is done to a song is a row of them: **Favorite** makes it one, or no
 longer one, heard as a game's favorite is (reward, back) and said in the
 pill. Y does nothing on a row of songs (2026-12-23: X is Details on every
 screen, and a favorite is never a key of its own);
-SELECT opens Now Playing while something plays or is paused, and on Now
-Playing closes it back to the page (opened straight onto Now Playing, MP4
-closes, one button in and the same button out); MENU is MP4's menu; SELECT
-with START, and a short press on POWER, lock. A on the song that plays opens
+SELECT is Quick Settings (11.99), whose song is Now Playing while something
+plays or is paused, and B on Now Playing goes back to the page; over your
+PICO-8, where the sheet does not open, SELECT is Now Playing itself, and closes
+it again; MENU is MP4's menu; SELECT with START, and a short press on POWER,
+lock. A on the song that plays opens
 Now Playing and does not start it over.
 
 **Details** are the bottom menu (11.3, `ds_bottom_menu`; the Album's Details
@@ -17061,7 +17158,7 @@ with Zyper: **Add your games** in **title**, "From a computer or a phone." in
 ways, live with the port, as there. Back from a transfer that brought games,
 the page is gone, and Zyper cheers over the home with the count of the
 player's own.
-MENU and SELECT are the empty home's too, the home's menu and MP4, and B on
+MENU and SELECT are the empty home's too, the home's menu and Quick Settings, and B on
 them comes back to the page. Games that came by the menu's File Transfer end
 the page in the same way, and a game picked in the menu starts on its own
 shelf. X says no.
@@ -17094,6 +17191,134 @@ picture. `check-i18n-shots`: `starter-home`, `starter-home-gallery`,
 `starter-page-after`, `starter-info`, `starter-storage`,
 `ask-storage-free-games` and `ask-storage-free-games-sync`. Host shots:
 `--ways both,add`, `--ways both,after` and `--storage main free`.
+
+
+### 11.99 Quick Settings
+
+SELECT pulls a sheet down from the top of the screen (src/quick.c, quick.h's
+table of tiles): the song, the two levels, and a tile for each control that
+one press switches, or whose page one press opens (a radio's, where the
+handheld does not switch it from here). A tile is a second door, never a second setting: it
+changes the value MENU's row changes, and **X** (Details) opens that row's
+page. Over a paused game X is denied: those pages do not know the game yet, so
+POWER on one would not save it first, and B would go back to the game and not
+to the sheet. A tile's page opens there once it says that it does
+(`page_over_game`, src/quick.h). *(My picks, 2026-12-24.)*
+
+**Where it opens.** SELECT, on every screen of the launcher: the home, a
+shelf, every page and menu, and the in-game menu; and MENU held with SELECT
+in a game, which pauses it for the sheet and goes on as the sheet closes
+(11.61). SELECT alone stays the game's. A page's work goes on under it, and
+B, SELECT or MENU take it up again, back to what was there. MP4 opened from
+it is over the same screen: B out of MP4 is that screen, not the sheet. In MP4
+it opens over MP4's own screens, its menu too; its song there is Now Playing,
+never a second MP4, POWER is MP4's, and a recording of the game under them,
+once Record Screen has its tile, closes MP4 and begins as the game goes on. The
+screens where SELECT waits are 11.4's table. MP4 is one press further than
+when SELECT was its own key, and the cursor begins on it for that.
+
+**The sheet.** The **ground**, the screen's width, down to **quick-peek**
+above the screen's foot, where the screen under it shows through the scrim
+(the menu's, no blur); its foot's corners in **radius.panel** with the 3-unit
+**edge**, and a handle (**quick-handle-w** x **quick-handle-h**) in the
+middle of the foot. It comes down in **curtain** (200 ms, out) and goes up in
+**exit**; both can be cut short by the next press. No foot of keys.
+
+**The top line** (**quick-top-h**). The clock as the top bar has it, then the
+date in full ("Thursday, December 24"; `quick.date`, the days and months in
+the ten languages), and at the right the top bar's own marks and its battery
+as *Both*, whatever the home's setting is. The top line is the top bar
+itself (11.12): its icons are the ones every screen shows, and they are not
+redrawn as sprites. The sheet's pixel art is in its tiles.
+
+**The tiles**, on **raised** in **radius.card**, a gap of **quick-gap**,
+the sheet's sides **quick-margin**:
+
+| Form | Size | What is in it |
+|---|---|---|
+| The song | a wide tile | MP4's small tape in the style of Now Playing's Cassette, its reels turning at the song's time; the title (game-title) and the artist (meta, **text-soft**); a rail of the played share; at its right **Y**, then the mark of what Y does (play or pause). **A** opens MP4, **Y** plays and pauses from every tile. With no song: "MP4" alone. Over a paused game too; not over a port, and not on a card with nothing to play. |
+| A wide tile | **quick-wide-w** at least | the mark in its square, the name (on two lines where one is too short), the state's line under it (meta, **text-soft**; a failure in **warning**; a switch with no line of its own says On or Off in MENU's words), and a switch's small switch at the top right |
+| A level | the page's width x **quick-pill-h** | Brightness and Volume as the keys' pill (11.6): the mark, one segment a step, no word and no number. Left and Right change the level at once; a held direction repeats and plays *edge* once at the end. Right is the level's own key past the top too: held a second there, or pressed three times, it opens the boost (11.6), where the key would. In its tile the steps draw in to make the room the pill grows for: the charging cell comes out of the tile's end first, then the boost's cells at the same heights and times, with the mark in **text-dim** before them; a press under the top gives the steps their room back in **exit**. The cells keep **warning**; under the cursor each stands in a frame of **on-accent**, thin (28%) while it is empty, so it reads on every accent. There is no flash of the rim and no push of the end: a press on a full boost plays *edge*. With the boost closed, and on a handheld or a screen with none, the tile is the level alone. |
+| A small tile | **quick-tile-w** at least x **quick-tile-h** | the mark at the top left; at the top right a switch's small switch, Rumble's meter (a step a level, **quick-meter-w** x **quick-meter-h**), or a value's word (meta, **text-soft**); the name at the foot |
+
+**The mark's square says what a tile is.** A mark in a square
+(**quick-square**, corners of 16) is on or off: the square solid in the
+**accent** with the mark in **on-accent** is on, a hollow square with a dim
+mark is off. A switch says it a second time with its small switch (56 x 32;
+on, a solid ground with the knob a disc at the right; off, an outline of 2
+with the knob a ring at the left; the knob 18 across and 7 from the edge),
+and Rumble with its meter. A value with no off (Appearance, Auto
+Off), a level and an action (Lock Screen, Power Off) have a bare mark. Every mark is a sprite of `design/pixel/marks`, 16
+cells of 3 units, one color. The launcher draws on its canvas and the panel
+shows that at its own size, so a cell is 3 pixels on a 1024 x 768 panel and
+1.875 on a 640 x 480 one, as every pixel drawing of the launcher is there
+today. A switch at work (Wi-Fi turning on) steps its mark every 400 ms; a
+press on it plays *deny* and the cursor stays free.
+
+**The cursor** is the tile filled with the **accent**, its words and mark in
+**on-accent**; a switch under it keeps solid for on and hollow for off, in
+the two colors swapped. It glides in **quick**; a press dips the tile in
+**press**. The d-pad moves by place (a row's neighbor, the nearest tile above
+and below); at a page's side it goes on to the next page's nearest tile.
+
+**Night Mode** has three modes and its tile two. A tile that is turned off
+gives back what it was turned off from: By Hours comes back as By Hours, in
+the day too, where the screen warms at the hour, and after a restart. By Hours
+outside its hours is not warm, so a press there warms the screen now, On, and
+the next one is By Hours again. A mode chosen in MENU between two presses is
+the setting, and the tile has nothing to give back.
+
+**Pages.** The tiles are in pages, never a list that scrolls. The dots are at
+the foot (**quick-dot**, the page shown **quick-dot-now** wide in
+**accent-ink**, the others **track**), with **L1** and **R1** as glyphs at
+their two ends: the keys are on the thing they move. A turn slides both
+pages in **move**. With one page there are no dots.
+
+**No page has a hole** (src/quick_layout.c), and this wins over a tile's
+size: a row with fewer tiles than its columns shares the page's width; the
+tiles are **quick-tile-tall** only where every page has room for it; and
+Appearance and Auto Off come onto a page only to fill its last row. The same
+rule on all four screen shapes (1024 x 768, 1056 x 1056, 1368 x 768, 1624 x
+912).
+
+**No word is cut** (the same file). A small tile has its name on one line
+and a value's word beside its mark. A tile whose name or whose longest word
+does not fit so (Auto Off in Portuguese, Never in Vietnamese) takes a wide
+place at its page's end: the name beside the mark, on two lines where one
+is too short, the state's word under it. A place is made for the longest
+word the tile's state can say, so a tile does not move when its state
+changes. A network's or a headset's name is no word: it is cut to its room,
+as a game's name is. No text is under **meta**.
+
+**What has a tile.** Only what works now on this handheld: no tile for a part
+that is not there (no Wi-Fi tile until the adapter is in, no Rumble without
+a motor, no LED Lights where they cannot all go dark), and SSH only once
+Developer Mode is unlocked. Over a paused game Wi-Fi and File
+Transfer have none, and Bluetooth only where its tile can switch it there
+(`plat_tile_switches_bt`). A tile comes and goes while the sheet is open.
+
+**Questions.** Power Off asks as POWER's own power-off does, the cursor on
+Cancel, over the sheet at rest; Wi-Fi off asks only while File Transfer runs
+over it, an SSH session is open or somebody watches Share Screen (11.96): a
+share that nobody watches ends with no question. Lock Screen takes the sheet up first and then locks; a yes to
+Power Off is POWER's own way off, with no second one built.
+
+**A name is private.** A line that names a network, a headset or an address
+marks its frame (src/private.h), so a recording or a share of the whole
+screen shows its card and not the name.
+
+**Speed.** What stands still is made before the frame it is first in (the
+sheet's ground with its top line, each page, the tile under the cursor, the
+levels' steps) and a frame is copies of those, the cursor's fill, a busy
+mark's step and the dots; a frame comes only when the picture changed.
+Once SELECT is the sheet's door, the still home makes the first frame's
+pictures ahead.
+
+**Checks.** `check-quick`: every set of tiles on every screen shape, with
+short and long names and words (no hole, no cut name or word, no tile off
+its page, the cursor reaches every tile); then the launcher lays the real
+tiles out in each of the ten languages on every handheld
+(`--quick-fit`), and no name and no state's word is cut.
 
 ### 11.100 Save states of a port
 

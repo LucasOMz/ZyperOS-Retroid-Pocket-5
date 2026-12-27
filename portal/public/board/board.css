@@ -62,6 +62,7 @@
 	--t-quick: 120ms;
 	--t-move: 160ms;
 	--t-exit: 140ms;
+	--t-curtain: 200ms;
 	--t-turn: 300ms;
 	--t-spin: 900ms;
 	--t-hold-spin: 1800ms;

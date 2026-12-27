@@ -370,6 +370,22 @@ static void tick_boot_theme(void)
 	snprintf(said, sizeof said, "%s", line);
 }
 
+void tick_behind(app *a)
+{
+	xs_tick_behind(a);
+	page_under_tick(a);
+	/* Sync's engine (src/syncd.h), on every screen out of a game: started,
+	 * stopped as the battery, the heat and the network say, its events for
+	 * the top bar; another handheld's ask opens on the shelf's own pass */
+	sync_tick(a, g_ctl_shelf_pass);
+	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
+	/* Immich's (src/immichd.h): nothing until the player connects one */
+	immich_tick(a, g_ctl_shelf_pass);
+	/* Share Games' (src/share_screen.h): it listens while the home shows,
+	 * and another handheld's offer opens on the shelf's own pass */
+	share_tick(a, g_ctl_shelf_pass);
+}
+
 /* Date & Time's Auto, with its screen: true when it set a new zone */
 
 bool tick_theme(app *a)
@@ -386,7 +402,7 @@ bool tick_theme(app *a)
 		for (b = 0; b < IN_COUNT && !held; b++) held = a->in.down[b];
 		if (!held) dlq_tick();
 	}
-	xs_tick_behind(a);
+	tick_behind(a);
 	dev_ssh_tick();
 	/* NES Player 2's, in the screens over a paused game (its page, the
 	 * in-game menu): on with the game, nothing on the shelf */
@@ -396,16 +412,6 @@ bool tick_theme(app *a)
 	/* The Link Cable's, the same way: its beat goes on while the game is
 	 * paused, so a menu open is never a lost link */
 	link_tick(plat_now_ms());
-	/* Sync's engine (src/syncd.h), on every screen out of a game: started,
-	 * stopped as the battery, the heat and the network say, its events for
-	 * the top bar; another handheld's ask opens on the shelf's own pass */
-	sync_tick(a, g_ctl_shelf_pass);
-	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
-	/* Immich's (src/immichd.h): nothing until the player connects one */
-	immich_tick(a, g_ctl_shelf_pass);
-	/* Share Games' (src/share_screen.h): it listens while the home shows,
-	 * and another handheld's offer opens on the shelf's own pass */
-	share_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
 	/* A device's own work that can wait, started once (src/latework.h) */
 	late_work_tick();
@@ -515,7 +521,6 @@ static void home_words_of(app *a, int at, home_words *o)
  * being read, and drawn again from the library when that says another thing
  * (soft_home). NULL: from the library, as ever. */
 static const home_words *g_saved_words;
-static bool g_saved_mp4;
 static char *g_saved_text;             /* the file as read or written last */
 
 /* False when a home cannot be kept so: none, or a name with a tab in it */
@@ -525,8 +530,8 @@ static char *home_text(app *a)
 	char *t = a->sys.count > 0 && !no_games(a) ? malloc(cap) : NULL;
 
 	if (!t) return NULL;
-	n = (size_t)snprintf(t, cap, "ZyperOS home 1\t%s\t%d\t%d\t%d\n", ZYPEROS_VERSION, (int)i18n_lang(),
-	                     g_mp4.ntracks > 0, a->sys.count);
+	n = (size_t)snprintf(t, cap, "ZyperOS home 2\t%s\t%d\t%d\n", ZYPEROS_VERSION, (int)i18n_lang(),
+	                     a->sys.count);
 	for (int i = 0; i < a->sys.count; i++) {
 		const system_cfg *s = &a->sys.systems[i];
 		home_words w;
@@ -678,9 +683,8 @@ app *home_saved_app(const char *text, int cursor, const char *last, const char *
 	g_saved_text = strdup(t);
 	at = t;
 	line = field(&at);
-	if (strcmp(line, "ZyperOS home 1") || strcmp(field(&at), ZYPEROS_VERSION) ||
+	if (strcmp(line, "ZyperOS home 2") || strcmp(field(&at), ZYPEROS_VERSION) ||
 	    atoi(field(&at)) != (int)i18n_lang()) goto none;
-	g_saved_mp4 = atoi(field(&at)) != 0;
 	count = atoi(field(&at));
 	if (count < 1 || count > CFG_MAX_SYSTEMS || !(s = calloc(1, sizeof *s))) goto none;
 	for (int i = 0; i < count; i++) {
@@ -752,9 +756,6 @@ static void draw_systems(app *a)
 	/* A menu over the home: the Grid holds a glide to a new shape until the
 	 * menu goes, and starts it as the menu leaves (DESIGN.md 11.1) */
 	a->home.covered = mm_depth() > 0;
-	/* SELECT in the foot only when it opens MP4, the empty home's rule
-	 * (eh_state.music): on a card with nothing to play mp4_open only denies */
-	a->home.mp4 = g_saved_words ? g_saved_mp4 : g_mp4.ntracks > 0;
 	uint32_t now = g_home_phase >= 0 ? a->home.animation + (uint32_t)g_home_phase : anim_now();
 	uint32_t wait = home_draw(&a->home, a->r, a->home_layout, items,
 	                          a->sys.count, a->sys_cursor, w.line, w.open, now,
@@ -2011,7 +2012,6 @@ static void eh_poll(bool force)
 	at = now;
 	memset(&s, 0, sizeof s);
 	s.card2 = card2;
-	s.music = g_mp4.ntracks > 0;
 	if (g_eh_shot >= 0) {
 		s.ok[EH_USB] = g_eh_shot & (1 << EH_USB);
 		s.ok[EH_WIFI] = g_eh_shot & (1 << EH_WIFI);
@@ -2195,9 +2195,8 @@ void add_page(app *a, bool after)
 		if (a->in.pressed[IN_BACK]) { uisound_play(DS_SOUND_BACK); break; }
 		/* SELECT and MENU as on the empty home, and over this page. Its
 		 * MENU is the home's, whatever is under the page */
-		if (a->in.pressed[IN_SELECT] || a->in.pressed[IN_MENU]) {
-			if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
-			else zyperos_menu_for(a, SCREEN_SYSTEMS);
+		if (a->in.pressed[IN_MENU] || page_select(a, NULL)) {
+			if (a->in.pressed[IN_MENU]) zyperos_menu_for(a, SCREEN_SYSTEMS);
 			if (!g_add_up || add_page_done(a)) break;
 			continue;
 		}

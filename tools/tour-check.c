@@ -768,10 +768,10 @@ static void buttons(void)
 	pressed[IN_L2] = true;
 	pressed[IN_R2] = true;
 	ck(tour_buttons(&t, pressed, NULL, 0, T0, snd) == 2 && t.wrong && !t.done,
-	   "even in Music, whose note names them: its line asks for SELECT, and a shoulder "
+	   "even in Quick Settings, whose note names them: its line asks for SELECT, and a shoulder "
 	   "taken there read as right (the Pixel 2 test of 1.1.1-test.3)");
 	ck(!strcmp(tour_step_info(TOUR_SELECT)->note, "L2/R2 play the previous or next song."),
-	   "Music's note says what L2/R2 do");
+	   "Quick Settings' note says what L2/R2 do");
 	/* Leave a Game's MENU, then X, both in one frame that came late: taken
 	 * in the order they came, it lands; in the buttons' order X came first,
 	 * a wrong press, and the lesson stayed (check-tour-chords on a slow CI

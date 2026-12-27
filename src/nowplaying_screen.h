@@ -36,12 +36,23 @@ bool mp4_shuffle_all(void);
 /* MENU's Quit (or X there): MP4 closes after its menu */
 void mp4_ask_quit(void);
 bool lock_allowed(void);
-/* An MP4 screen's presses: read, SELECT alone let go, a screen coming up,
+/* An MP4 screen's presses: read, SELECT alone let go where Quick Settings does
+ * not open (over your PICO-8: Now Playing, and closes it), a screen coming up,
  * and the volume, brightness, X and SELECT with START keys (true: lock) */
 void mp4_input(app *a);
 bool mp4_select(void);
 bool mp4_start(void);    /* START alone, let go: the screen turns (11.67) */
 void mp4_input_reset(void);
+/* Quick Settings from a screen of MP4's own, asked each pass after its input:
+ * SELECT alone, let go, through page_select, and what the sheet left to do,
+ * one opened in MP4's menu or a panel of its too */
+typedef enum {
+	MP4Q_NOT,     /* nothing: go on. While select_waits() it draws this pass */
+	MP4Q_DRAW,    /* back on the screen: it draws again */
+	MP4Q_NOW,     /* the sheet's song: Now Playing, with something in it */
+	MP4Q_LEAVE    /* the screen ends with *how, MP4_CLOSE or MP4_REBUILT */
+} mp4_quicked;
+mp4_quicked mp4_quick(app *a, mp4_exit *how);
 bool mp4_keys(app *a);
 /* The lock screen: its panel, and MP4's own keys' lock until it is let go
  * (src/menukeys_screen.h's one lock, over MP4's live picture) */

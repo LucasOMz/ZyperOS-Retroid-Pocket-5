@@ -128,6 +128,8 @@ typedef struct diatom_session {
 	unsigned      rec_whole_ms;
 	/* RUN menukeys=: MENU's chords (chord.h, mchord), "" for none */
 	const char   *menukeys;
+	/* RUN menuquick=: SELECT under MENU is one too */
+	bool          menu_quick;
 	/* RUN menumark=: MENU's key on the settings pill over SELECT's hold */
 	const char   *menumark;
 	/* RUN menu=: the player's MENU Button where it is not the handheld's
@@ -1717,6 +1719,7 @@ static double g_rec_rate, g_rec_fps;
 static int    g_rec_max_w, g_rec_max_h;
 static bool   g_rec_pill;
 static bool   g_rec_fast;          /* fast forward was on while it recorded */
+static bool   g_rec_owed;          /* SETREC begin=1: with the next frame */
 static uint8_t *g_rec_words;
 
 static void rec_pill_off(void)
@@ -1802,7 +1805,8 @@ static const void *rec_picture(void)
 	return g_frame;
 }
 
-static bool rec_begin(void)
+/* `held`: by the hold of the chord, whose motor's tap says it is done */
+static bool rec_begin(bool held)
 {
 	rec_spec s = { .bin = g_rec_bin, .base = g_shots, .rate = g_rec_rate, .fps = g_rec_fps,
 	               .aspect = g_base_aspect, .max_w = g_rec_max_w, .max_h = g_rec_max_h };
@@ -1822,7 +1826,7 @@ static bool rec_begin(void)
 	diatom_port_rec(true, NULL, 0, 0);
 	g_rec_pill = true;
 	/* The hold is done: the motor's tap, as every hold's (osdbar_hold_tap) */
-	diatom_levels_buzz();
+	if (held) diatom_levels_buzz();
 	if (diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=rec");
 	return true;
 }
@@ -1846,27 +1850,38 @@ static bool rec_pressed(void)
 	return true;
 }
 
-/* The chord held as long as a hold is, with no recording at its press */
-static void rec_held(void)
+/* No recording of this game is made here, whatever else goes wrong */
+static bool rec_not_ours(void) { return !g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu); }
+
+/* One asked for, by the hold or by the launcher: begun, or said to the
+ * launcher whose it is. False where none can be made. */
+static bool rec_new(bool held)
 {
-	/* No recording of this game is made here, whatever else goes wrong */
-	const bool not_ours = !g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu);
+	const bool not_ours = rec_not_ours();
 	static int64_t said;
 
 	if (diatom_proto_connected() && (g_rec_whole == 2 || (g_rec_whole && not_ours))) {
 		/* The whole screen's, the launcher's to begin */
-		shot_kept(false);
-		diatom_levels_buzz();
+		if (held) diatom_levels_buzz();
 		diatom_proto_send("HOTKEY\tkey=recwhole");
-	} else if (!not_ours && diatom_proto_connected() && sharesign_first(&said, (int64_t)(diatom_port_now_us() / 1000))) {
+		return true;
+	}
+	if (!not_ours && diatom_proto_connected() && sharesign_first(&said, (int64_t)(diatom_port_now_us() / 1000))) {
 		/* One at a time: the launcher says that the screen is shared */
-		shot_kept(false);
 		diatom_proto_send("HOTKEY\tkey=recshared");
-	} else if (rec_begin()) {
+		return true;
+	}
+	return rec_begin(held);
+}
+
+/* The chord held as long as a hold is, with no recording at its press */
+static void rec_held(void)
+{
+	if (rec_new(true)) {
 		shot_kept(false);
 	} else {
 		/* Not this system's: the screenshot, and the launcher says why */
-		if (not_ours && g_shot_kept && diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=norec");
+		if (rec_not_ours() && g_shot_kept && diatom_proto_connected()) diatom_proto_send("HOTKEY\tkey=norec");
 		shot_kept(true);
 	}
 }
@@ -1891,12 +1906,25 @@ static void rec_said(const rec_result *r, bool last)
 	else diatom_proto_send("ERROR\tcode=rec_failed%s%s\tmsg=%s", r->full ? "\troom=0" : "", last ? "\tend=game" : "", r->path);
 }
 
-/* Once a turn: one that ended by itself, and one that is closed */
+/* SETREC begin=1, kept until a frame of the game has run: from its menu the
+ * first after RESUME, which is then its first picture, and nothing of the
+ * pause is in it. Nothing where one runs, this one or the whole screen's. */
+static void rec_begin_owed(void)
+{
+	if (!g_rec_owed) return;
+	g_rec_owed = false;
+	if (rec_on() || g_rec_whole == 2 || rec_new(false)) return;
+	diatom_port_log(DIATOM_LOG_WARN, "no recording of this game can be made");
+	if (diatom_proto_connected()) diatom_proto_send("ERROR\tcode=rec_failed\tmsg=");
+}
+
+/* Once a turn: one that ended by itself, one that is closed, and one owed */
 static void rec_tick(void)
 {
 	rec_result r;
 
 	if (rec_poll(&r)) rec_said(&r, false);
+	rec_begin_owed();
 	if (!rec_on() && !g_rec_beside) rec_pill_off();
 	rec_whole_pill();
 	rec_share_pill();
@@ -1929,6 +1957,7 @@ static void rec_ended_by_launcher(void)
 {
 	rec_result r;
 
+	g_rec_owed = false;
 	rec_stop(REC_BY_HAND);
 	if (!g_paused) return;
 	if (!rec_finish(&r)) {
@@ -3014,6 +3043,7 @@ static bool state_plane_msg(const diatom_msg *m)
 		return true;
 	case DIATOM_MSG_SETREC:
 		if (m->recend) rec_ended_by_launcher();
+		if (m->recbegin) g_rec_owed = true;
 		if (m->recwhole >= 0) {
 			rec_whole_set(m->recwhole, m->recms);
 			rec_whole_pill();
@@ -3753,6 +3783,8 @@ static int run_session_inner(const diatom_session *sn)
 	snprintf(g_rec_bin, sizeof g_rec_bin, "%s", sn->rec && strcmp(sn->rec, "off") ? sn->rec : "");
 	g_rec_gpu = sn->rec_gpu;
 	rec_whole_set(sn->rec_whole, sn->rec_whole_ms);
+	g_rec_owed = false;
+	mchord_quick(&g_mc, sn->menu_quick);
 	menu_button_set(sn->menu, sn->menumark);
 	ffspeed_set(sn->ffspeed);
 	snprintf(g_shots, sizeof g_shots, "%s", sn->shots ? sn->shots : "");
@@ -4804,7 +4836,8 @@ static int run_session_inner(const diatom_session *sn)
 		 * MENU went down still leaves MENU opening nothing: the screenshot
 		 * as SELECT's (shot_take: its notice, its shutter), and the lock,
 		 * a pause as MENU's, for the launcher to lock the handheld over
-		 * the game and resume it (PAUSED for=lock) */
+		 * the game and resume it (PAUSED for=lock), and SELECT the same for
+		 * its Quick Settings (PAUSED for=quick) */
 		{
 			unsigned mc = g_mc_acts;
 
@@ -4824,8 +4857,9 @@ static int run_session_inner(const diatom_session *sn)
 				}
 				if (mc & MCHORD_LET) shot_kept(true);
 				if (mc & MCHORD_HELD) rec_held();
-				if ((mc & (1u << MCHORD_LOCK)) && diatom_proto_active()) {
-					snprintf(g_pause_for, sizeof g_pause_for, "%s", "lock");
+				if ((mc & (MCHORD_QUICK | 1u << MCHORD_LOCK)) && diatom_proto_active()) {
+					/* Both in one turn: the lock, which nothing is over */
+					snprintf(g_pause_for, sizeof g_pause_for, "%s", mc & (1u << MCHORD_LOCK) ? "lock" : "quick");
 					g_pause_requested = true;
 				}
 			}
@@ -5637,6 +5671,7 @@ int main(int argc, char **argv)
 			sn.rec_whole = m.recwhole;
 			sn.rec_whole_ms = m.recms;
 			sn.menukeys = m.menukeys;
+			sn.menu_quick = m.menuquick != 0;
 			sn.menu = m.menu;
 			sn.menumark = m.menumark;
 			/* The panel's glass for the launcher's units over the game

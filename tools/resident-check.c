@@ -1140,8 +1140,12 @@ int main(int argc, char **argv)
 		refusing_ready = "READY\tproto=14\tstate=idle\tshown=1\n";
 		refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0);
 		CHECK(!plat_resident_shown(), "one that says shown=1: RUNNING alone is not its first frame");
+		CHECK(!plat_resident_begins(), "and one that does not say begins=1 is not asked to begin a recording");
 		refused_by("RUNNING\nSHOWN\nEXIT\treason=user\n", &e, &got, 0);
 		CHECK(plat_resident_shown(), "  ...its SHOWN is");
+		refusing_ready = "READY\tproto=14\tstate=idle\tshown=1\tbegins=1\n";
+		refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0);
+		CHECK(plat_resident_begins(), "one that says begins=1 is");
 		refusing_ready = "READY\tproto=14\tstate=idle\n";
 	}
 

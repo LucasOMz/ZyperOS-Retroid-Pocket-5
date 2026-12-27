@@ -117,6 +117,7 @@ window.ZYPER_TOKENS = {
     "rail-ends": 90,
     "rail-min": 18,
     "level-mark": 42,
+    "hold-mark": 40,
     "boost-gap": 12,
     "boost-charge-w": 36,
     "boost-charge-h": 30,
@@ -420,7 +421,42 @@ window.ZYPER_TOKENS = {
     "video-next-pic": 176,
     "video-sub-small": 37,
     "video-sub": 49,
-    "video-sub-large": 60
+    "video-sub-large": 60,
+    "quick-margin": 64,
+    "quick-gap": 24,
+    "quick-peek": 24,
+    "quick-top-h": 96,
+    "quick-dots-h": 64,
+    "quick-pill-h": 64,
+    "quick-tile-w": 272,
+    "quick-wide-w": 408,
+    "quick-tile-h": 164,
+    "quick-tile-tall": 232,
+    "quick-small-pad": 20,
+    "quick-small-top": 16,
+    "quick-wide-pad": 24,
+    "quick-wide-text": 120,
+    "quick-square": 72,
+    "quick-square-r": 16,
+    "quick-switch-w": 56,
+    "quick-switch-h": 32,
+    "quick-meter-w": 14,
+    "quick-meter-h": 16,
+    "quick-mark-gap": 20,
+    "quick-bare": 48,
+    "quick-line": 40,
+    "quick-tape-w": 128,
+    "quick-tape-h": 96,
+    "quick-song-mark": 40,
+    "quick-song-rail": 119,
+    "quick-pill-mark": 16,
+    "quick-pill-end": 30,
+    "quick-dot": 10,
+    "quick-dot-step": 22,
+    "quick-dot-now": 26,
+    "quick-handle-w": 48,
+    "quick-handle-h": 6,
+    "quick-date-gap": 20
   },
   "motion": {
     "press": {
@@ -438,6 +474,10 @@ window.ZYPER_TOKENS = {
     "exit": {
       "ms": 140,
       "curve": "in"
+    },
+    "curtain": {
+      "ms": 200,
+      "curve": "out"
     },
     "turn": {
       "ms": 300,

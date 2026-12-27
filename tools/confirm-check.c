@@ -247,6 +247,9 @@ int main(void)
 	      cq_of(CQ_TEST_DONE_OFF)->right == S_REPORT_TEST_SEND_WITHOUT &&
 	      cq_of(CQ_TEST_DONE_OFF)->left == S_REPORT_TEST_NOT_YET,
 	      "Test This Build's questions: Later or Start Testing, Not Yet or Send Logs or Send Without", NULL);
+	/* Turning the handheld off: a game is saved on the way, nothing lost */
+	check(cq_of(CQ_POWER_OFF)->left == S_PANEL_CANCEL && cq_of(CQ_POWER_OFF)->right == S_POWER_OFF &&
+	      !cq_of(CQ_POWER_OFF)->flags, "Power Off: Cancel under the cursor and B's, nothing lost", NULL);
 	for (q = 0; q < CQ_COUNT; q++) {
 		const cq_def *d = cq_of((cq_id)q);
 

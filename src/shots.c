@@ -66,6 +66,7 @@
 #include "osdbar.h"
 #include "panel.h"
 #include "player2_screen.h"
+#include "quick.h"
 #include "reccard.h"
 #include "record.h"
 #include "report_screen.h"
@@ -1343,6 +1344,77 @@ const char *shot_ask_item;
 const char *shot_ask_window;
 const char *shot_ask_rows_spec;
 bool shot_confirm_fit;
+int shot_quick_fit;
+int shot_quick = -1;
+bool shot_quick_game;
+const char *shot_quick_net;
+const char *shot_quick_headset;
+int shot_quick_down;
+static int shot_quick_level, shot_quick_boost;   /* level=volume:3: that level at its top, the cursor on it, 3 boost cells filled */
+
+bool shot_quick_word(const char *w)
+{
+	if (!strcmp(w, "game")) shot_quick_game = true;
+	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
+	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
+	else if (!strncmp(w, "down=", 5)) shot_quick_down = atoi(w + 5);
+	else if (!strncmp(w, "level=volume:", 13)) shot_quick_level = OSDBAR_VOLUME, shot_quick_boost = atoi(w + 13);
+	else if (!strncmp(w, "level=brightness:", 17)) shot_quick_level = OSDBAR_BRIGHT, shot_quick_boost = atoi(w + 17);
+	else return false;
+	return true;
+}
+
+/* Under the sheet over a game: the paused game as the in-game menu has it
+ * there (gm_backdrop at no scrim), a made-up frame or --backdrop's */
+static void quick_shot_under(app *a)
+{
+	SDL_Texture *bg = shot_backdrop ? IMG_LoadTexture(a->r, shot_backdrop)
+	                                : fake_frame(a->r, 4.0f / 3);
+
+	paused_backdrop(a, bg, 0.0f);
+	if (bg) SDL_DestroyTexture(bg);
+}
+
+/* --nowplaying's song as the one MP4 plays (or holds, with --paused), with
+ * no daemon, so the sheet's first tile says it */
+static void quick_shot_song(void)
+{
+	const ml_album *al;
+	const char **paths;
+	mu_now mn = { 0 };
+	int i, t;
+
+	if (shot_np < 0 || shot_np >= g_mp4.nalbums) return;
+	al = &g_mp4.albums[shot_np];
+	if (al->n <= 0 || !(paths = calloc((size_t)al->n, sizeof *paths))) return;
+	t = shot_np_track < al->n ? shot_np_track : al->n - 1;
+	for (i = 0; i < al->n; i++) paths[i] = g_mp4.tracks[al->first + i].path;
+	mn.state = shot_np_paused ? MU_PAUSED : MU_PLAYING;
+	snprintf(mn.title, sizeof mn.title, "%s", g_mp4.tracks[al->first + t].name);
+	snprintf(mn.artist, sizeof mn.artist, "%s", g_mp4.artists[mp4_artist_of(shot_np)].name);
+	snprintf(mn.album, sizeof mn.album, "%s", al->name);
+	mn.at = shot_np_at;
+	mn.len = 236.0;
+	mp4c_shot_now(paths, al->n, t, MUQ_IN_ORDER, &mn);
+	free(paths);
+}
+
+/* --quick: the sheet, with the radios as --status's words have them (their
+ * marks in the top bar and their tiles say the same) and --quick's own
+ * words; with none of those, as the computer itself answers */
+static void quick_shot_draw(app *a)
+{
+	const bool said = shot_st.set && (shot_st.m.wifi >= 0 || shot_st.m.bt);
+	const quick_made made = {
+		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .bt = shot_st.set && shot_st.m.bt,
+		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
+		.down = shot_quick_down, .level = shot_quick_level,
+	};
+
+	quick_shot_song();
+	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level ? &made : NULL);
+}
 
 /* A question's words for a shot: the inventory's own examples (the confirm
  * panels lab, 2026-11-22), the longest name the lab found hard for Delete
@@ -2522,6 +2594,11 @@ static void shot_compose_once(app *a)
 		confirm_fit_report(a);
 		shot_confirm_fit = false;   /* once: --flip composes the shot twice */
 	}
+	if (shot_quick >= 0) quick_shot_draw(a);
+	if (shot_quick_fit) {
+		quick_fit_report(a, shot_quick_fit > 1);
+		shot_quick_fit = 0;
+	}
 	if (shot_rows_report) {
 		sysmenu_rows_report(a);
 		gm_rows_report(a);
@@ -2726,7 +2803,7 @@ static void shot_compose_once(app *a)
 		ui_scrim(a->r, 0);
 		menu_draw(a, "ScreenScraper", rows, n, 0, menu_std_width(a), MENU_ZYPEROS);
 	}
-	if (shot_np >= 0) np_shot(a);
+	if (shot_np >= 0 && shot_quick < 0) np_shot(a);   /* --quick has the song on its tile */
 	if (shot_music) music_shot(a, shot_music, shot_music_arg, shot_music_row);
 	if (shot_usb >= 0) {
 		/* The question a computer gets, at rest, as usb_ask asks it: all three tiles,
@@ -3908,7 +3985,7 @@ static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float
 static void shot_tour_draw(app *a)
 {
 	const uint32_t now = 1000000u;
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, saver_pick_draw, tour_sheet };
 	tour t;
 	int at[TOUR_CHOICES];
 

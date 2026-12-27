@@ -63,6 +63,7 @@
 #include "ds/hover.h"
 #include "hover_sweep.h"
 #include "lights_screen.h"   /* Language's page and what its cursor shows */
+#include "lightsdark.h"
 #include "nightkeep.h"
 #include "panelgamma.h"
 #include "powerhold.h"
@@ -1390,7 +1391,8 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.saver     = g_saver_s;
 		{
 			static char lv[16];
-			u.lights = u.no_lights ? NULL : side_lights_value(plat_side_lights(), plat_side_light_parts(), lv, sizeof lv);
+			u.lights = u.no_lights ? NULL
+			         : side_lights_value(side_lights_dark() ? 0 : plat_side_lights(), plat_side_light_parts(), lv, sizeof lv);
 		}
 		{
 			static char clk[32];
@@ -1693,7 +1695,8 @@ static menu_result night_page_key(app *a, void *ctx, in_button key, int sel)
 
 	(void)ctx;
 	if (sel == NP_MODE && (d || key == IN_ACCEPT)) {
-		c->mode = (night_mode)((nm_mode() + (d ? d : 1) + NM_MODES) % NM_MODES);
+		night_pick(c, (night_mode)((nm_mode() + (d ? d : 1) + NM_MODES) % NM_MODES));
+		return MENU_CHANGED;
 	} else if (sel == NP_WARMTH && d) {
 		int k = clampi(c->warmth + d, NM_WARMTH_MIN, NM_WARMTH_MAX);
 
@@ -1712,6 +1715,25 @@ static menu_result night_page_key(app *a, void *ctx, in_button key, int sel)
 	}
 	nm_keep();
 	return MENU_CHANGED;
+}
+
+/* Night Mode for another door to the same setting (Quick Settings' tile):
+ * what MENU holds, a press of the tile, kept and on the display at once as
+ * the row's own change is, and the page */
+const night_cfg *night_held(void)
+{
+	return nm_cfg();
+}
+
+void night_press(void)
+{
+	night_turn(nm_cfg(), time(NULL));
+}
+
+static void night_page(app *a);
+void night_page_open(app *a)
+{
+	night_page(a);
 }
 
 static void night_page(app *a)
@@ -3359,10 +3381,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	 * step that choice in place, A opens the page (DESIGN.md 11.3, 2026-12-13):
 	 * Night Mode's mode, Theme's accent, Screen Colors' look */
 	if (d && sel == PM_NIGHT) {
-		night_cfg *c = nm_cfg();
-
-		c->mode = (night_mode)((nm_mode() + d + NM_MODES) % NM_MODES);
-		nm_keep();
+		night_pick(nm_cfg(), (night_mode)((nm_mode() + d + NM_MODES) % NM_MODES));
 		return MENU_CHANGED;
 	}
 	if (d && sel == PM_THEME) {

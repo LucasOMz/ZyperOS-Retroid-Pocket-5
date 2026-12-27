@@ -348,7 +348,7 @@ void about_screen(app *a)
 		if (a->in.quit_requested) { a->running = false; return; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
 		if (menu_leaving(a)) done = true;
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		/* The first page's hint, while Last Restart shows: A opens Report a
 		 * Bug, and B there comes back here */
 		if (page == 0 && v.report && a->in.pressed[IN_ACCEPT]) {
@@ -475,7 +475,7 @@ void controls_screen(app *a)
 		if (menu_leaving(a)) done = true;
 		/* SELECT opens MP4 here as it does on every other menu screen -
 		 * which is one of the things this page exists to tell you. */
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 
 		if (in_repeat(&a->in, IN_RIGHT)) {
 			step_sound(a, IN_RIGHT, page, (page + 1) % CTL_PAGES);

@@ -20,6 +20,9 @@ the search looks on this computer's loopback, at the stand-in's port. Then:
   - Album: the third tab has that album and no other, no All Photos and no
     Favorites; it opens, its pictures come; X and Y do nothing there; Save to
     Handheld puts a copy into Pictures/;
+  - SELECT opens nothing while an account is being connected; on what a
+    connected one shows it opens Quick Settings, and the albums ticked and not
+    kept yet are there after it;
   - Album's menu, Immich, Photos Here, All Photos: the tab has them all;
   - a screenshot deleted on the card stays on the server;
   - with no network the pictures that were seen show, and the server is asked
@@ -472,7 +475,10 @@ def main():
             return ok and type_words(w, dw, 's@x.io') and w.step('start', 'Password') and \
                 type_words(w, dw, 'dfgh') and w.step('start', 'Immich Show')
         check(w.step('menu', 'systems') and waits(lambda: not fake.W.keys), f'MENU at What to Show Here: its key is off the server: {len(fake.W.keys)}')
-        check(to_page() and w.step('right', 'Immich Show', 'some') and w.step('a', 'Immich Pick', 'Lisbon 2026') and w.step('menu', 'systems')
+        # SELECT opens nothing here: with Quick Settings up, Right would be its own
+        check(to_page() and w.press('select') and w.step('right', 'Immich Show', 'some') and w.step('a', 'Immich Pick', 'Lisbon 2026') and w.press('select')
+              and w.to('down', 'Family', 'Immich Pick') and w.to('up', 'Lisbon 2026', 'Immich Pick'), 'SELECT opens nothing while an account is being connected')
+        check(w.step('menu', 'systems')
               and waits(lambda: not fake.W.keys), f'MENU at Albums to Show: its key is off the server: {len(fake.W.keys)}')
         check(to_page() and w.step('b', 'Immich') and waits(lambda: not fake.W.keys), 'B at What to Show Here: its key is off the server')
         W = fake.W
@@ -536,6 +542,13 @@ def main():
         check(w.to('down', 'Photos Here', 'Immich') and w.step('a', 'Immich Show', 'some'), 'Photos Here: What to Show Here, on what is on')
         kept = list(fake.W.keys)
         check(w.step('a', 'Immich Pick') and w.step('b', 'Immich Show', 'some'), 'its albums, and B')
+        # Connected, SELECT opens here too, and the ticks not kept yet wait under it
+        check(w.step('select', dw.SHEET) and w.step('b', 'Immich Show', 'some'), 'SELECT opens Quick Settings over it, and B closes it')
+        check(w.step('a', 'Immich Pick') and w.to('down', 'Lisbon 2026', 'Immich Pick') and w.press('a') and w.to('down', 'Family', 'Immich Pick') and w.press('a')
+              and w.step('select', dw.SHEET) and w.step('b', 'Immich Pick', 'Family'), 'another album ticked for the one that was, SELECT, and B: the albums, on the same one')
+        check(w.step('start', 'Immich', 'Photos Here') and w.step('b', 'Album') and w.step('b', 'Album Immich', 'Family'), 'the ticks are as they were: the tab has that album')
+        check(w.step('menu', 'Album') and w.to('down', 'Immich', 'Album') and w.step('a', 'Immich', 'Account') and w.to('down', 'Photos Here', 'Immich')
+              and w.step('a', 'Immich Show', 'some'), 'Photos Here again')
         check(w.step('left', 'Immich Show', 'all') and w.step('a', 'Immich', 'Photos Here'), 'All Photos')
         check(list(fake.W.keys) == kept, 'and the account\'s own key is as it was')
         check(w.step('b', 'Album') and w.step('b', 'Album Immich', 'All Photos'), 'the tab has All Photos')

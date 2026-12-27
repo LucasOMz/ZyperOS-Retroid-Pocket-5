@@ -148,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay check-rec
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay check-rec
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -787,6 +787,15 @@ check-replay:
 	@if [ -e $(BIN) ]; then $(MAKE) --no-print-directory REPLAY=1 all stub; fi
 	@python3 test/replay.py
 .PHONY: check-replay
+
+# SELECT under MENU in a game (RUN menuquick=1, test/menuquick.py): one pause,
+# said as for Quick Settings, the SELECT never the game's, MENU, SELECT and
+# MENU+L1 by themselves as ever, and no such chord unless RUN says it.
+# Skipped unbuilt.
+check-menuquick:
+	$(FRESH_IF_BUILT)
+	@python3 test/menuquick.py
+.PHONY: check-menuquick
 
 # Auto Off in a game played with the sticks alone (test/idlesticks.py): a
 # stick off its dead middle, the left or the right, whatever the core does

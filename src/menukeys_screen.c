@@ -5,9 +5,12 @@
 #include "aout_route.h"
 #include "blur.h"     /* the still under the lock, blurred */
 #include "canvas.h"
+#include "ctl_channel.h"   /* g_ctl_game: a game paused under the screen */
 #include "ctl.h"      /* the MENU Button's word for Home's chord */
 #include "db.h"
+#include "dlq.h"
 #include "ds/button.h"
+#include "framegrab.h"
 #include "inmodel.h"
 #include "menubutton.h"
 #include "tour.h"
@@ -33,6 +36,7 @@
 #include "sysrec_screen.h"
 #include "ui.h"
 #include "uisound.h"
+#include "xfer_screen.h"   /* xs_moving */
 #include "zyperdraw.h"
 #include "safemove.h"
 
@@ -185,6 +189,8 @@ int mk_caught(void) { return g_caught; }
 
 unsigned mk_unlocks(void) { return g_unlocks; }
 
+bool mk_locked(void) { return g_locked; }
+
 void mk_tour(bool on) { g_tour = on; }
 
 unsigned mk_tour_locks(void) { return g_tour_locks; }
@@ -197,6 +203,9 @@ unsigned mk_tour_shots(void) { return g_tour_shots; }
 static SDL_atomic_t g_saved;
 static char g_saved_path[600];
 static bool g_writing;
+/* The last one said (note), for a paused game to say it once more over itself
+ * (mk_note_follows) */
+static struct { bool follows; toast_tone tone; char head[96], words[160], picture[600]; } g_note;
 /* The chord held: a recording of the whole system (src/sysrec_screen.h). The
  * press's frame waits for what the press was */
 static struct {
@@ -312,9 +321,10 @@ static void shot_grabbed(SDL_Surface *frame)
 }
 
 /* The next frame presented, read back (plat_grab_next, one at a time):
- * the screenshot's, the lock's (lock_ask), or both when their chords come
- * in the same frame, each with a copy of its own */
-static bool g_grab_shot, g_grab_lock;
+ * the screenshot's, the lock's (lock_ask), Quick Settings' (mk_frame_ask), or
+ * more of them when their presses come in the same frame, each with a copy
+ * of its own */
+static bool g_grab_shot, g_grab_lock, g_grab_sheet;
 /* The screenshot's frame had a secret in it, so its notice does, which has
  * the picture small (src/private.h) */
 static bool g_shot_secret;
@@ -322,21 +332,32 @@ static SDL_Surface *g_lock_frame;        /* the lock's, until it locks */
 static bool g_lock_framed;               /* ...read back (NULL: it could not be) */
 static bool g_lock_secret;               /* ...and it had a secret in it: a large code can be made out blurred */
 
+static SDL_Surface *g_sheet_frame;       /* Quick Settings', until it takes it */
+static bool g_sheet_framed, g_sheet_secret;
+
 static void grabbed(SDL_Surface *frame)
 {
-	const bool shot = g_grab_shot, lock = g_grab_lock;
+	const bool shot = g_grab_shot, lock = g_grab_lock, sheet = g_grab_sheet;
+	const frame_grab g = frame_grab_share(frame, shot, lock, sheet);
 
-	g_grab_shot = g_grab_lock = false;
+	g_grab_shot = g_grab_lock = g_grab_sheet = false;
+	if (sheet) {
+		g_sheet_frame = g.sheet;
+		g_sheet_framed = true;
+		g_sheet_secret = private_marked();
+		/* The page that asked looks for it at its next pass, which a
+		 * still page would wait with */
+		redraw_now();
+	}
 	if (lock) {
-		g_lock_frame = frame && shot ? SDL_DuplicateSurface(frame) : frame;
+		g_lock_frame = g.lock;
 		g_lock_framed = true;
 		g_lock_secret = private_marked();
 	}
 	if (shot) {
 		g_shot_secret = private_marked();
-		shot_grabbed(frame);
+		shot_grabbed(g.shot);
 	}
-	else if (!lock && frame) SDL_FreeSurface(frame);
 }
 
 static void grab(bool *who)
@@ -345,6 +366,33 @@ static void grab(bool *who)
 	plat_grab_next(grabbed);
 	/* The frame it reads is the next one presented */
 	redraw_now();
+}
+
+void mk_frame_ask(void)
+{
+	mk_frame_drop();
+	grab(&g_grab_sheet);
+}
+
+bool mk_frame_there(void) { return g_sheet_framed; }
+
+SDL_Surface *mk_frame_take(bool *secret)
+{
+	SDL_Surface *f = g_sheet_frame;
+
+	*secret = g_sheet_secret;
+	g_sheet_frame = NULL;
+	g_sheet_framed = false;
+	return f;
+}
+
+void mk_frame_drop(void)
+{
+	bool secret;
+	SDL_Surface *f = mk_frame_take(&secret);
+
+	g_grab_sheet = false;
+	if (f) SDL_FreeSurface(f);
 }
 
 static void shoot(in_button b)
@@ -395,16 +443,35 @@ static void hold_look(void)
  * the hold that ended it does */
 static void note(toast_tone tone, const char *head, const char *body, const char *picture, unsigned ms, bool quiet, bool secret)
 {
-	char where[64];
+	char where[160] = "";
 
-	snprintf(where, sizeof where, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
-	hometoast_show(&(notice){ .head = head, .body = body ? body : where, .art = TOASTART_CAMERA, .tone = tone,
+	if (!body && (!picture || !shot_where(picture, where, sizeof where)))
+		snprintf(where, sizeof where, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
+	g_note.follows = false;
+	g_note.tone = tone;
+	snprintf(g_note.head, sizeof g_note.head, "%s", head);
+	snprintf(g_note.words, sizeof g_note.words, "%s", body ? body : where);
+	snprintf(g_note.picture, sizeof g_note.picture, "%s", picture ? picture : "");
+	/* A name in it stays out of the log, which players send with a report */
+	if (secret) fprintf(stderr, "notice: %s\n", head);
+	else        fprintf(stderr, "notice: %s / %s\n", head, g_note.words);
+	hometoast_show(&(notice){ .head = g_note.head, .body = g_note.words, .art = TOASTART_CAMERA, .tone = tone,
 	                          .picture = picture, .quiet = quiet, .secret = secret }, NULL, NULL, ms);
 }
 
 void mk_note(toast_tone tone, const char *head, const char *body, const char *picture)
 {
 	note(tone, head, body, picture, MK_NOTICE_MS, true, false);
+}
+
+void mk_note_follows(void) { g_note.follows = g_ctl_game.paused; }
+
+void mk_note_resume(void)
+{
+	/* Said over the game, and not on this side's next screen as well */
+	if (g_note.follows && hometoast_drop(g_note.head, g_note.words))
+		popup_picture(g_note.tone, g_note.head, g_note.words, g_note.picture[0] ? g_note.picture : NULL);
+	g_note.follows = false;
 }
 
 void mk_note_long(toast_tone tone, const char *head, const char *body, const char *picture)
@@ -504,9 +571,16 @@ static const char *const LOCK_BY_POWER[] = {
 	[LOCK_PORT]   = "POWER with music playing, over a port",
 	[LOCK_MP4]    = "POWER with music playing",
 };
-static bool g_by_power;
+/* ...or a tile of Quick Settings' (mk_lock_now) */
+static const char *const LOCK_BY_TILE[] = {
+	[LOCK_SCREEN] = "Quick Settings",
+	[LOCK_GAME]   = "Quick Settings, over a game",
+	[LOCK_PORT]   = "Quick Settings, over a port",
+	[LOCK_MP4]    = "Quick Settings",
+};
+static const char *const *g_lock_by = LOCK_BY;
 
-void mk_lock_by_power(void) { g_by_power = true; }
+void mk_lock_by_power(void) { g_lock_by = LOCK_BY_POWER; }
 
 /* Music playing, as POWER's rule has it (src/powerhold.h): MP4 playing a song,
  * a book or a video, not paused. A video is no exception: the lock keeps its
@@ -653,11 +727,24 @@ static int unlock_pill(const mp4lock *l, bool *shown)
 	return lit;
 }
 
+/* The launcher's screen is over a paused game, or over a program portkeys
+ * stopped for it: what turning off means there is that screen's own rule */
+static bool over_paused(void) { return g_ctl_game.paused || g_port_menu; }
+
+/* The lock's rest: the downloads step in it, and files moving take the short
+ * one a File Transfer's own page has */
+static unsigned lock_rest(bool game, unsigned ms)
+{
+	if (game) return ms;
+	return dlq_wait(xs_moving() && ms > 4 ? 4 : ms);
+}
+
 /* Locked until opened: false then, true when Auto Off came instead, or
  * POWER held with music playing (src/powerhold.h), which on a screen of the
- * launcher's turns the handheld off here, over a live picture is its own rule
- * (MP4's), and over a game or a program of its own is the caller's, which
- * stops it first. Over `live`, a screen drawing itself
+ * launcher's turns the handheld off here (over a paused game that screen's
+ * own rule does, lock_left), over a live picture is its own rule (MP4's), and
+ * over a game or a program of its own is the caller's, which stops it first.
+ * Over `live`, a screen drawing itself
  * under it, or over `frame` blurred (still_blur), the picture the lock is
  * over; neither, the theme's ground. The rules are MP4's lock's
  * (src/mp4lock.h), whatever is under it: the panel as it locks, at every
@@ -671,12 +758,13 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	mp4lock l = { 0 };
 	SDL_Texture *still = NULL;
 	bool idle = false, dark = false, panel_was = false, first = true, pill = false;
+	const bool game = over == LOCK_GAME || over == LOCK_PORT;
 	int drawn_k = -1, seg = -1;
 	Uint32 osd_due = UINT32_MAX;
 
 	g_locked = true;
-	fprintf(stderr, "lock: locked (%s)\n", g_by_power ? LOCK_BY_POWER[over] : LOCK_BY[over]);
-	g_by_power = false;
+	fprintf(stderr, "lock: locked (%s)\n", g_lock_by[over]);
+	g_lock_by = LOCK_BY;
 	if (live) {
 		fprintf(stderr, "lock: over MP4, drawn live\n");
 		live->hold(true);
@@ -704,18 +792,19 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			aout_apply(false);
 		}
 		if (a->in.quit_requested) { a->running = false; break; }
+		/* What goes on behind the screens goes on behind the lock, its
+		 * light on or off: a dark pass draws nothing, so tick_theme, which
+		 * steps it as a screen draws, never comes. The downloads' step is
+		 * in the waits below (dlq_wait). A game has them wait. */
+		if (!game) tick_behind(a);
 		/* Auto Off as on MP4's lock: no button, so the lock is not in its
 		 * way; and POWER held with music playing, the press music's as it
 		 * went down (src/powerhold.h), which gets through it as Auto Off
-		 * does. The light first, so the power-off animation is seen. */
+		 * does. */
 		if (a->in.pressed[IN_POWER] && plat_power_by_music())
 			fprintf(stderr, "lock: POWER held with music playing: turning off\n");
 		if (idle_due(a) || (a->in.pressed[IN_POWER] && plat_power_by_music())) {
-			plat_backlight_dim(false);
-			plat_backlight(true, "lock auto off");
 			idle = true;
-			if (live) live->power(a);
-			else if (over == LOCK_SCREEN) power_off(a);
 			break;
 		}
 		/* POWER with music lights it and says how to turn off (mp4lock.h):
@@ -744,7 +833,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			}
 			panel_was = false;
 			osd_due = UINT32_MAX;
-			SDL_Delay(30);
+			SDL_Delay(lock_rest(game, 30));
 			continue;
 		}
 		/* Drawn for a new picture or a new second under it, the light
@@ -767,20 +856,29 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			if (dark) { plat_backlight_dim(true); plat_backlight(true, "lock wake"); dark = false; }
 		}
 		panel_was = panel;
-		SDL_Delay(8);
+		SDL_Delay(lock_rest(game, 8));
 	}
 	if (live) live->hold(false);
 	if (still) SDL_DestroyTexture(still);
 	plat_menu_pill(true);
 	plat_backlight_dim(false);
-	plat_backlight(true, "unlock");
+	plat_backlight(true, idle ? "lock auto off" : "unlock");
 	/* with the hold it took, which check-menukeys reads */
-	fprintf(stderr, "lock: unlocked (Hold to Unlock %u ms)\n", l.hold_ms);
+	if (idle) fprintf(stderr, "lock: gone for Auto Off or POWER\n");
+	else      fprintf(stderr, "lock: unlocked (Hold to Unlock %u ms)\n", l.hold_ms);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	g_locked = false;
-	g_unlocks++;
+	if (!idle) g_unlocks++;
 	redraw_now();
+	/* Off last, the light on for its animation: it ends dark, and nothing
+	 * after it lights the panel again. Over a paused game or program the
+	 * press goes on to the screen the lock was over (lock_left), whose rule
+	 * stops what is under it first. */
+	if (idle && !(over == LOCK_SCREEN && over_paused())) {
+		if (live) live->power(a);
+		else if (over == LOCK_SCREEN) power_off(a);
+	}
 	return idle;
 }
 
@@ -792,13 +890,21 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
  * notices, whatever keeps it or not. */
 static bool g_lock_waits;
 
+/* The lock on a screen of the launcher's is gone. `off`: over a paused game
+ * the screen under it reads POWER in this same poll, as if pressed there, so
+ * its own rule stops the game and closes it, whichever screen it is. */
+static void lock_left(in_state *st, bool off)
+{
+	if (st != &g_app->in) memset(st, 0, sizeof *st);
+	if (off && over_paused()) st->pressed[IN_POWER] = true;
+}
+
 static void lock_ask(in_state *st)
 {
 	const mk_live *live = mp4_live();
 
 	if (live) {
-		(void)lock_run(g_app, LOCK_SCREEN, live, NULL);
-		if (st != &g_app->in) memset(st, 0, sizeof *st);
+		lock_left(st, lock_run(g_app, LOCK_SCREEN, live, NULL));
 		return;
 	}
 	if (g_lock_waits) return;
@@ -810,7 +916,9 @@ static void lock_ask(in_state *st)
 
 static bool lock_waiting(in_state *st)
 {
+	const mk_live *live;
 	SDL_Texture *frame;
+	bool off;
 
 	/* Not presented yet: the screen is drawing it */
 	if (!g_lock_framed) { plat_menu_again(); return false; }
@@ -818,9 +926,35 @@ static bool lock_waiting(in_state *st)
 	frame = g_lock_frame ? SDL_CreateTextureFromSurface(g_app->r, g_lock_frame) : NULL;
 	if (g_lock_frame) SDL_FreeSurface(g_lock_frame);
 	g_lock_frame = NULL;
-	(void)lock_run(g_app, LOCK_SCREEN, NULL, frame);
+	live = mp4_live();
+	off = lock_run(g_app, LOCK_SCREEN, live, frame);
 	if (frame) SDL_DestroyTexture(frame);
-	if (st != &g_app->in) memset(st, 0, sizeof *st);
+	lock_left(st, off);
+	return true;
+}
+
+bool mk_lock_take(void)
+{
+	if (!g_lock_waits) return false;
+	g_lock_waits = g_grab_lock = false;
+	if (g_lock_frame) SDL_FreeSurface(g_lock_frame);
+	g_lock_frame = NULL;
+	return true;
+}
+
+bool mk_lock_now(void)
+{
+	if (g_locked || g_lock_waits || g_tour || !g_app) return false;
+	g_lock_by = LOCK_BY_TILE;
+	/* MP4's picture is drawn live, so there is no frame to wait for. Taken by
+	 * the next poll all the same, and not in this call: the POWER that a lock
+	 * leaves for the screen under it (lock_left) is read in that poll */
+	if (mp4_live()) {
+		g_lock_waits = g_lock_framed = true;
+		plat_menu_again();
+		return true;
+	}
+	lock_ask(&g_app->in);
 	return true;
 }
 

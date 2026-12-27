@@ -6,9 +6,7 @@ for in what was drawn and not in what the launcher says of itself
 
 1. Every pose there is (tools/i18n-shots.py's), drawn with a capture
    listening: a frame with a secret goes up only once the capture has said it
-   is hidden. Share Screen's own page is the one exception: whoever watches has
-   its code already, so it says CAP_LIVE, which every recording is hidden from
-   (make check-zycap-sign), and no other page may.
+   is hidden.
    Each name from outside (a network, a headset, an account, a computer,
    another handheld, an address) comes from src/posename.h, which starts it
    with one odd word here, so the one word finds them all, and a new one too.
@@ -21,7 +19,8 @@ for in what was drawn and not in what the launcher says of itself
    one pose, so a watcher that sees nothing fails.
 2. Recordings as a player makes them, in desk mode, with the real capture and
    encoder over the launcher's own frames (tools/private-panel.c): each private
-   page opened and left, a jump from it, the lock over it, blurred, and the
+   page opened and left, a jump from it, the lock over it, blurred, Quick
+   Settings over one, and the
    launcher killed with the page up. What was typed to search is on the page of
    what it found too, and in no file's name, a screenshot's neither. The
    screenshot's button ends a recording and takes no picture of the page.
@@ -72,6 +71,12 @@ def secrets(shots):
     return must + ids, len(must)
 
 
+# Poses that are here for the name on them: each has to show it, or its green
+# says nothing. A name of Quick Settings stands alone in its own, since one
+# mark hides the frame for two
+NAMED_POSES = ('quick-network', 'quick-headset')
+# Drawn as the Pixel 2, but what it has not: Bluetooth's tile
+DRAWN_AS = {'quick-headset': 'brick'}
 # What the walk types: whatever letter the keyboard opens on, three times
 TYPED = [chr(c) * 3 for c in range(ord('a'), ord('z') + 1)] + ['AAA', 'GGG', 'QQQ']
 # A QR code, read (tools/qrread.h): a page on the web with none of the words in
@@ -85,7 +90,7 @@ ADDRESS = 30
 _CAP = (ROOT / 'src/capshare.h').read_text()
 MAGIC, VERSION = 0x5041435A, int(re.search(r'#define CAP_VERSION\s+(\d+)', _CAP)[1])
 HELLO = struct.Struct(f'{5 + _CAP.split("} cap_hello;")[0].rsplit("typedef struct", 1)[1].count("share;")}I16s')
-CLEAR, HIDE, LIVE = 1, 2, 3
+CLEAR, HIDE = 1, 2
 fails = []
 
 
@@ -165,18 +170,20 @@ def some(args):
                       ZYPEROS_POSE_WORD=WORD, ZYPEROS_POSE_CODE=CODE, PRIVATE_WATCH_ADDRESSES='1',
                       SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software')
     shots = load('i18n_shots', 'tools/i18n-shots.py')
-    got = shots.run_language('en', shots.shot_list(names), Path(__file__).resolve(), Path(out) / 'png',
-                             device='pixel2', template=Path(template))
-    return [f for f in got[3] if 'failed twice' in f]
+    broke = []
+    for device in ('pixel2', *sorted(set(DRAWN_AS.values()))):
+        on_it = [n for n in names if DRAWN_AS.get(n, 'pixel2') == device]
+        if on_it:
+            got = shots.run_language('en', shots.shot_list(on_it), Path(__file__).resolve(), Path(out) / 'png',
+                                     device=device, template=Path(template))
+            broke += [f for f in got[3] if 'failed twice' in f]
+    return broke
 
 
 def poses(only):
     shots = load('i18n_shots', 'tools/i18n-shots.py')
     SECRETS, must = secrets(shots.shot_list())
-    listed = shots.shot_list()
-    names = sorted(n for n in listed if not only or n in only)
-    shared = {n for n in names if '--screen-share' in listed[n][2]}
-    live = 0
+    names = sorted(n for n in shots.shot_list() if not only or n in only)
     seen = [0] * 32
     hidden = clean = 0
     with tempfile.TemporaryDirectory(prefix='zypp.', dir='/tmp') as tmp:
@@ -209,22 +216,23 @@ def poses(only):
                 check(False, f'{name}: drawn with no capture listening ({lines[0]}, {len(frames)} frames)')
                 continue
             bad = set()
+            if name in NAMED_POSES:
+                check(any(int(f[2], 16) & 1 for f in frames), f'{name}: its name is on it')
             for k, said, bits in frames:
                 bits = int(bits, 16)
                 for i in range(32):
                     if bits >> i & 1:
                         seen[i] += 1
-                        if int(said) != HIDE and not (int(said) == LIVE and name in shared):
+                        if int(said) != HIDE:
                             bad.add({QR: 'a QR code', ADDRESS: 'an address'}.get(i) or SECRETS[i])
                 hidden += int(said) == HIDE
-                live += int(said) == LIVE
                 clean += not bits
             if bad:
                 check(False, f'{name}: on the panel with the capture looking: {", ".join(sorted(bad))}')
     if not only:
         for i, s in [*enumerate(SECRETS[:must]), (QR, 'a QR code'), (ADDRESS, 'an address')]:
             check(seen[i] > 0, f'{s}: seen in {seen[i]} frames')
-    check(len(names) > 0, f'{len(names)} poses: {hidden} frames hidden, {live} for who watches alone, {clean} with no secret')
+    check(len(names) > 0, f'{len(names)} poses: {hidden} frames hidden, {clean} with no secret')
 
 
 # ---- recordings --------------------------------------------------------------
@@ -491,6 +499,23 @@ def locked(w):
     leave(w)
 
 
+def sheeted(w):
+    """Quick Settings over the page of what the search found, which it keeps
+    as a picture under it: its own frames alone are counted, with the cursor
+    moved on it. Closed by SELECT again, and the page left."""
+    def sheet():
+        return w.ask('state').get('screen') == 'Quick Settings'
+    results(w)
+    w.tap('select', wait=1.0)
+    up, before = sheet(), w.secrets()
+    w.tap('down', 'up', wait=0.5)
+    seen, still = w.secrets() - before, sheet()
+    w.tap('select', wait=1.0)
+    check(up and still and seen > 0 and not sheet(),
+          f'Quick Settings over what the search found: {seen} frames of its own with the page under them')
+    leave(w)
+
+
 # What a file made on the launcher's screens is called: the time, no more
 NAMED = re.compile(r'ZyperOS \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d+)?\.(mp4|png)')
 
@@ -499,6 +524,7 @@ WALKS = [('the keyboard, typed on, its search seen and left', typed, {}),
          ('begun on what a search found and a screenshot of it, and left', leave, {'first': pictured}),
          ("begun on what a search found, ended with the screenshot's button", pressed, {'first': results, 'ended': True}),
          ('the keyboard, locked over and left', locked, {}),
+         ('Quick Settings over what the search found', sheeted, {}),
          ('the launcher killed with the keyboard up', keyboard, {'crash': True}),
          ('the keyboard, typed on, its search seen and left', typed, {'show': True})]
 

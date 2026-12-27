@@ -50,13 +50,29 @@ void record_stop(void);
 /* The screenshot's button pressed: true where a recording runs, which it ends,
  * or is still being saved, and there is no screenshot then */
 bool record_pressed(void);
+/* Quick Settings' tile, with no hold (src/record_begin.c). Whether one can be made here: of the
+ * paused game under it, or of the screen; not over a port. And one begun, on
+ * the home at once and over a paused game with its first frame after the
+ * pause, so that nothing of the menu is in it: asked once the sheet has gone.
+ * False with nothing begun where one runs or none can be made, or Diatom does
+ * not know how, which is said. True is asked, not running: record_runs() is
+ * that, over a game once Diatom has answered (HOTKEY key=rec or recwhole, or
+ * ERROR code=rec_failed, said as after a hold). */
+bool record_can_here(void);
+bool record_begin(void);
+/* Whether one just begun waits for the paused game to go on: asked once */
+bool record_waits(void);
 /* A hold while the screen is shared (src/sharesign.h): said, over the game or
  * not, with how to record */
 void record_shared(bool over);
 /* Whether the game's own runs, in Diatom */
 bool record_games(void);
+/* ...and whether it can: RUN named the encoder for it */
+bool record_games_can(void);
 /* The game is over, whatever came of it */
 void record_game_over(void);
+/* "Recording failed", over the launcher's own screen */
+void record_say_failed(void);
 
 /* The pill as Diatom draws it, `ms` into a recording, at the top right of
  * the frame being drawn: for a shot. `bar`: as the launcher has it, in its

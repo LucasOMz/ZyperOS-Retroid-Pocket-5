@@ -45,6 +45,9 @@ void toast_sound(const notice *n, bool in_game);
 /* Whether one is up, or waits to be */
 bool hometoast_on(void);
 
+/* The one with these words gone, up or waiting; false with none */
+bool hometoast_drop(const char *head, const char *body);
+
 /* All of them gone at once */
 void hometoast_clear(void);
 

@@ -72,19 +72,33 @@ vi = Giữ %s ở mọi màn hình, cả trong trò chơi. Giữ lần nữa đ�
 ko = 게임 중에도, 어느 화면에서든 %s을 길게 누르세요. 다시 길게 누르면 멈춰요.
 ru = Удерживайте %s где угодно, и в игре. Ещё раз: остановить.
 
+[whatsnew.quick_line]
+note = Under Quick Settings (quick.name): a sheet that comes down from the top with the things one press switches. SELECT is the button. At most three lines of 600 units, beside its picture.
+en = Wi-Fi, brightness, volume, your music and more. Press SELECT on the home.
+zh-Hans = Wi-Fi、亮度、音量、你的音乐等。在主屏幕按 SELECT。
+es = Wi-Fi, brillo, volumen, tu música y más. Presiona SELECT en el inicio.
+pt-BR = Wi-Fi, brilho, volume, sua música e mais. Aperte SELECT no início.
+fr = Wi-Fi, luminosité, volume, votre musique et plus. Appuyez sur SELECT à l'accueil.
+de = WLAN, Helligkeit, Lautstärke, deine Musik und mehr. Drücke SELECT auf dem Startbildschirm.
+ja = Wi-Fi、明るさ、音量、音楽など。ホームで SELECT を押します。
+it = Wi-Fi, luminosità, volume, la tua musica e altro. Premi SELECT nella Home.
+vi = Wi-Fi, độ sáng, âm lượng, nhạc của bạn và nhiều hơn nữa. Nhấn SELECT ở màn hình chính.
+ko = Wi-Fi, 밝기, 음량, 내 음악 등. 홈 화면에서 SELECT를 누르세요.
+ru = Wi-Fi, яркость, громкость, ваша музыка и не только. Нажмите SELECT на главном.
+
 [whatsnew.mp4_line]
 note = Under MP4, the music and video player: what is new in it and how to open it. At most three lines of 600 units, beside its picture.
-en = Now with artists, playlists and lyrics. Press SELECT on the home.
-zh-Hans = 新增艺人、播放列表和歌词。在主屏幕按 SELECT。
-es = Ahora con artistas, listas y letras. Presiona SELECT en el inicio.
-pt-BR = Agora com artistas, playlists e letras. Aperte SELECT no início.
-fr = Avec désormais artistes, playlists et paroles. Appuyez sur SELECT à l'accueil.
-de = Jetzt mit Künstlern, Playlists und Songtexten. Drücke SELECT auf dem Startbildschirm.
-ja = アーティスト、プレイリスト、歌詞に対応。ホームで SELECT を押します。
-it = Ora con artisti, playlist e testi. Premi SELECT nella Home.
-vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát. Nhấn SELECT ở màn hình chính.
-ko = 이제 아티스트, 재생목록, 가사를 지원해요. 홈 화면에서 SELECT를 누르세요.
-ru = Теперь с исполнителями, плейлистами и текстами песен. Нажмите SELECT на главном.
+en = Now with artists, playlists and lyrics. Press SELECT, then A.
+zh-Hans = 新增艺人、播放列表和歌词。按 SELECT，再按 A。
+es = Ahora con artistas, listas y letras. Presiona SELECT y luego A.
+pt-BR = Agora com artistas, playlists e letras. Aperte SELECT e depois A.
+fr = Avec désormais artistes, playlists et paroles. Appuyez sur SELECT, puis A.
+de = Jetzt mit Künstlern, Playlists und Songtexten. Drücke SELECT, dann A.
+ja = アーティスト、プレイリスト、歌詞に対応。SELECT、続けて A を押します。
+it = Ora con artisti, playlist e testi. Premi SELECT, poi A.
+vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát. Nhấn SELECT, rồi A.
+ko = 이제 아티스트, 재생목록, 가사를 지원해요. SELECT를 누른 뒤 A를 누르세요.
+ru = Теперь с исполнителями, плейлистами и текстами песен. Нажмите SELECT, затем A.
 
 [whatsnew.album_line]
 note = Under Album (album.name), the page of the player's screenshots. At most three lines of 600 units, beside its picture.
@@ -127,6 +141,20 @@ it = Invia giochi alla console ZyperOS di un amico vicino. In MENU > %s.
 vi = Gửi trò chơi sang máy ZyperOS của bạn bè ở gần. Trong MENU > %s.
 ko = 가까이 있는 친구의 ZyperOS 기기로 게임을 보내요. MENU > %s에 있어요.
 ru = Отправьте игры другу на консоль с ZyperOS рядом. В MENU > %s.
+
+[whatsnew.mp4_none_line]
+note = As whatsnew.mp4_line, on a card with nothing to play yet, where Quick Settings has no song's tile: its first sentence alone.
+en = Now with artists, playlists and lyrics.
+zh-Hans = 新增艺人、播放列表和歌词。
+es = Ahora con artistas, listas y letras.
+pt-BR = Agora com artistas, playlists e letras.
+fr = Avec désormais artistes, playlists et paroles.
+de = Jetzt mit Künstlern, Playlists und Songtexten.
+ja = アーティスト、プレイリスト、歌詞に対応。
+it = Ora con artisti, playlist e testi.
+vi = Giờ có nghệ sĩ, danh sách phát và lời bài hát.
+ko = 이제 아티스트, 재생목록, 가사를 지원해요.
+ru = Теперь с исполнителями, плейлистами и текстами песен.
 
 [whatsnew.allgames_line]
 note = Under All Games (home.all_games), a shelf that is off until the player turns it on: the first %s is MENU's tab, Display (sysmenu.tab_display), the second its row, Home Systems. At most three lines of 600 units, beside its picture.

@@ -1895,6 +1895,8 @@ void mp4_file_albums(void)
  * the folders again after it. */
 static ml_videos g_videos;
 static SDL_atomic_t g_lib_gen;  /* one more at every scan: a check older is moot */
+
+unsigned shelves_gen(void) { return g_mp4_gen + (unsigned)SDL_AtomicGet(&g_lib_gen); }
 static SDL_mutex *g_save_lock;  /* the start's kept files, written by a scan and by a check */
 
 static void videos_path(char *out, size_t n)

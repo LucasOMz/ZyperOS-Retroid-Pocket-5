@@ -25,6 +25,7 @@ This reads the launcher's source, builds nothing, and fails on:
     function not in KNOWN, which says where its words are shown again
   - a frame that goes on a panel past plat_present's gate
   - a second overlay in the menu over a port, which has one that hides the port
+  - src/private.h taken only where it is found (__has_include)
 
 Then it proves itself: each mark is taken out in turn, in memory, and the same
 reading has to fail each time, and so with one name more in each counted one.
@@ -237,13 +238,32 @@ KNOWN = {
     "main.c:notice_pump": "if (it.bare[0] && private_on()) memcpy(it.head, it.bare, sizeof it.head);",
     "notice.c:notice_render": "if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {",
     # a screenshot of a private frame: its picture is in the notice
-    "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "g_lock_secret = private_marked();"),
+    "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "g_lock_secret = private_marked();",
+                                  "g_sheet_secret = private_marked();"),
     "menukeys_screen.c:note_saved": "g_saved_path, MK_NOTICE_MS, true, g_shot_secret);",
     # a toast's words are drawn once and shown for seconds: marked each frame
     "hometoast.c:px_make": "g_first.secret = it->secret || names(it->head) || names(it->body);",
     "hometoast.c:put": "if (m->secret) private_mark();",
     # the lock over a private page, which it shows blurred
     "menukeys_screen.c:lock_draw": "if (over == LOCK_SCREEN && g_lock_secret) private_mark();",
+    # Quick Settings: its tiles that name a network or an address, each page
+    # and tile it keeps as a picture, and the screen under it. SELECT opens it
+    # on every screen, so none of these may go
+    "sheetdoor.c:sheet_under": "if (g_sheet.secret) private_mark();",
+    "quick_draw.c:quick_draw_open": "D.still_private = private_marked();",
+    "quick_draw.c:frame_private": "private_mark();",
+    "quick_draw.c:tile_paint": ("if (st->line_private && line_of(st)) D.painted_private = true;", 2,
+                                "if (word && st->line_private && word == line_of(st)) D.painted_private = true;"),
+    "quick_draw.c:page_make": "D.page_private[page] = D.painted_private;",
+    "quick_draw.c:lit_make": "D.lit_private[i] = D.painted_private;",
+    "quick_draw.c:quick_draw_frame": ("if (D.still && D.still_private) frame_private();",
+                                      "if (D.page[p] && D.page_private[p]) frame_private();",
+                                      "if (D.lit_private[at]) frame_private();"),
+    "quick.h:quick_line_who": "st->line_private = true;",
+    "quick_radio.c:wifi_tile_state": "quick_line_who(out, w->ssid);",
+    "quick_radio.c:bt_tile_state": "quick_line_who(out, g_bt.headset);",
+    "quick_radio.c:ssh_state": "quick_line_who(out, way);",
+    "btlook.c:btlook_now": "no: it hands the names on, and MENU's row, the Bluetooth page and the tile hide them",
     # the game has the panel again, whatever the last frames here did
     "capjoin.c:capjoin_behind": "if (plat_resident_shown()) private_covered();",
     # the cable's own address, which only the computer on it reaches
@@ -320,7 +340,6 @@ KNOWN = {
     "hotspot.c:start": "no: it makes the network",
     "hotspot.c:ap_begin": "no: it makes the network",
     "link_screen.c:lop_scan_take": "no: handhelds' names, which are no secret",
-    "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
     "btlook.c:btlook_now": "no: it hands the names on, to the menus' rows",
     "sync_screen.c:sync_before_game": "no: a line of the log",
     "wifi.c:wifi_join_temp_poll": "no: the address, handed on to who asked",
@@ -424,6 +443,8 @@ PRESENTS = {
     "device/pixel2.c:soft_present": "the first home, drawn before the graphics are there: no name and no code is on it",
     "device/rg35xxsp.c:show_black": "black",
 }
+# An include of the header that says nothing where the header is not found
+MAYBE = re.compile(r'__has_include\s*\(\s*["<][^">]*private\.h')
 GATED = ("device/pixel2.c", "device/rg35xxsp.c", "device/brick.c")
 
 
@@ -484,7 +505,7 @@ def fetches(f, body):
 
 def read():
     src = {}
-    for p in sorted((ROOT / "src").rglob("*.c")):
+    for p in sorted([*(ROOT / "src").rglob("*.c"), *(ROOT / "src").rglob("*.h")]):
         name = str(p.relative_to(ROOT / "src"))
         if not name.startswith(SKIP) and name not in SKIP:
             src[name] = bare(p.read_text(encoding="utf-8", errors="replace"))
@@ -527,6 +548,10 @@ def look(src, cut=None):
             have = fns[f][fn][1].count(text)
             if have < times:
                 bad.append(f"src/{f}: {fn} hides it {have} of {times} times: {text}")
+    for f, text in src.items():
+        if MAYBE.search(text):
+            bad.append(f"src/{f}: takes private.h only where it is there: under another name every mark is off, "
+                       "with no error")
     for f in ("devtools_network.c", "devtools_logs.c"):
         if not re.search(r"\.secret = true", src[f]):
             bad.append(f"src/{f}: its page is not private")
@@ -594,6 +619,7 @@ Neo Geo Pocket Color | NGPC | Arcade | ARCADE | PSP | Nintendo DS | Super Ninten
 Lumen Drift | Moss Knight | Moss Knight.gba | Ember Vale | Sky Tide | Harbor Lights | Cave Runner | Pocket Comet | Tin Rocket
 Trip | notes.txt | Manuals | Albums | old.sh | scph5501.bin | pico8_64 | received | roms/Game Boy Advance""",
     "an app of the store": "Files",
+    "why a port kept no save, by its code": "full | no %.32s",
     "every handheld's own address": "zyperos.local | zyperos.local/play | /play | %s.local",
     "an address the launcher reads, found by its form, or the front of one": """
 http://192.168.1.20:2283 | http://100.101.102.103:2283 | https://%s""",
@@ -704,6 +730,10 @@ def main():
             if not look(src, {f: table}):
                 missed += 1
                 print(f"  {key}: without its mark ({text}) nothing fails")
+    maybe = '#if __has_include("../private.h")\n#include "../private.h"\n#endif\n'
+    if not look(dict(src, **{"zz.h": maybe})):
+        missed += 1
+        print("  a header that takes private.h only where it is there: nothing fails")
     more = 0
     for key in filter(counted, KNOWN):
         f, fn = key.split(":")

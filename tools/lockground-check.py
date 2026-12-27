@@ -290,11 +290,11 @@ class Launcher:
 
 
 def to_shelf(L):
-    """SELECT opens MP4 on its Library; Albums, its third row with nothing
+    """SELECT, then A on the song's tile, opens MP4 on its Library; Albums, its third row with nothing
     playing (Playlists, Artists, Albums), is the shelf, whose START word only
     it draws"""
-    L.key('select')
-    ok = L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT: MP4\'s Library drawn')
+    ok = (walk.to_mp4(L.sock) and
+          L.waited(lambda: L.drawn('MP4 / Library'), 'SELECT, A on the song: MP4\'s Library drawn'))
     if ok:
         # Each row waited for: two presses read in one late pass are one step
         for row in ('Artists', 'Albums'):

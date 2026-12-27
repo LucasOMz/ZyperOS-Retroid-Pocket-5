@@ -325,6 +325,9 @@ bool plat_rumble_buzz(float scale, int ms);   /* optional: false, no motor */
 bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
+/* How many presses the screens were given since the start: whether one came
+ * since something was asked for, on whatever page */
+unsigned plat_presses(void);   /* shared: platform.c */
 void plat_input_flush(void);   /* required */
 /* A keyboard plugged into the handheld types in the on-screen keyboard
  * (src/keyboard.c): plat_text(true) as it opens, false as it goes. While on,
@@ -712,6 +715,10 @@ bool plat_resident_refused(char *out, size_t n);              /* shared: residen
  * the display go (Diatom's SHOWN; its RUNNING from one that says no SHOWN):
  * true once, and never after a pause */
 bool plat_resident_shown(void);                               /* shared: resident.c */
+/* Whether this Diatom knows SETREC begin=1 (READY's begins=1): one from before
+ * it, beside this launcher in a folder whose copy was cut short, would answer
+ * nothing */
+bool plat_resident_begins(void);                              /* shared: resident.c */
 /* The stylus of a game with two screens, as Diatom last said (STYLUS on=):
  * R2 turns it in the game, where this process cannot see. Off at every RUN.
  * _note records what the menu just asked for, so the row says it at once. */

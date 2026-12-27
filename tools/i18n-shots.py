@@ -359,6 +359,7 @@ EXTRA = {
     # MENU > Help > What's New (src/whatsnew.c): its row, and the page on
     # each thing, whose words stand on three lines beside its picture
     "menu-help-whatsnew": ("demo", "PS1", ["--mesh", "value-sign-in", "--menu", "What's New"]),
+    "whatsnew-quick": ("demo", "PS1", ["--whatsnew", "quick"]),
     "whatsnew-mp4": ("demo", "PS1", ["--whatsnew", "mp4"]),
     "whatsnew-mp4-none": ("demo", "PS1", ["--whatsnew", "mp4:none"]),
     "whatsnew-album": ("demo", "PS1", ["--whatsnew", "album"]),
@@ -846,6 +847,27 @@ for _k, _m in enumerate(_MONTHS):
     _st = "%s %s wifi=off batt=82 date=2026-%02d-15" % ("18:05" if _m == "dec" else "10:08",
                                                        "12h" if _m in ("jul", "dec") else "24h", _k + 1)
     EXTRA.setdefault("menu-clock-" + _m, ("demo", "PS1", ["--menu", "Language", "--status", _st]))
+# Quick Settings (src/quick.h): its first page on a day of each month, the
+# seven days of the week among them and the first of a month, which some
+# languages write as an ordinal; and its second page
+for _k, _d in enumerate((5, 3, 4, 2, 1, 6, 5, 10, 15, 21, 26, 25)):
+    EXTRA.setdefault("quick-" + _MONTHS[_k], ("demo", "PS1", [
+        "--quick", "0", "--status", "10:08 24h wifi=off batt=82 date=2026-%02d-%02d" % (_k + 1, _d)]))
+EXTRA.setdefault("quick-page-2", ("demo", "PS1", ["--quick", "1"]))
+# A picture's own states (src/quick.h's quick_made): the radios on as the top
+# bar's marks say, with a made-up name each; a song on the first tile, playing
+# and held; and the sheet over a paused game
+EXTRA.setdefault("quick-radios", ("demo", "PS1", [
+    "--quick", "0", "net=Home", "headset=Headphones", "--status", "10:08 24h wifi=3 bt batt=82 date=2026-03-04"]))
+# One name alone in each, so that the other's mark cannot hide the frame for it
+# (tools/private-pictures.py)
+EXTRA.setdefault("quick-network", ("demo", "PS1", [
+    "--quick", "0", "net=Home", "--status", "10:08 24h wifi=3 batt=82 date=2026-03-04"]))
+EXTRA.setdefault("quick-headset", ("demo", "PS1", [
+    "--quick", "0", "headset=Headphones", "--status", "10:08 24h wifi=off bt batt=82 date=2026-03-04"]))
+EXTRA.setdefault("quick-song", ("demo", "PS1", ["--quick", "0", "--nowplaying", "0", "0", "83"]))
+EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplaying", "0", "0", "83", "--paused"]))
+EXTRA.setdefault("quick-game", ("demo", "PS1", ["--quick", "0", "game"]))
 # The save slots: the slot in view saved in each other month (August is the
 # slots shot's), in 12 hours in January (AM) and February (PM); an empty
 # slot; and the strip as Save asks where to
@@ -924,8 +946,7 @@ CONFIRM_QUESTIONS = (
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
-    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "share-leave",
-    "port-quit-unsaved", "port-off-unsaved")
+    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to

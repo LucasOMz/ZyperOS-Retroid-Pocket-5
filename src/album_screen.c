@@ -1917,7 +1917,7 @@ void album_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		levels_keys(&a->in, BOOST_HIDE);
 		if (st->rd && album_read_done(st->rd, 0)) card_in(st);
 		mended_in(st);

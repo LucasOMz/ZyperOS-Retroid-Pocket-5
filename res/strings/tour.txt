@@ -479,32 +479,19 @@ vi = Giữ SELECT và START %s giây để mở khóa.
 ko = SELECT와 START를 %s초 누르면 풀려요.
 ru = Удерживайте SELECT+START %s с — разблокировка.
 
-[tour.select.title]
-en = Music
-zh-Hans = 音乐
-es = Música
-pt-BR = Música
-fr = Musique
-de = Musik
-ja = 音楽
-it = Musica
-vi = Âm nhạc
-ko = 음악
-ru = Музыка
-
 [tour.select.line]
-note = MP4 is the media player's name. The widest line of the tutorial already: keep it no longer.
-en = Press SELECT to open MP4, the media player.
-zh-Hans = 按 SELECT 打开 MP4 媒体播放器。
-es = Presiona SELECT para abrir MP4, el reproductor.
-pt-BR = Aperte SELECT para abrir o player MP4.
-fr = Appuyez sur SELECT pour ouvrir le lecteur MP4.
-de = Drücke SELECT für MP4, den Mediaplayer.
-ja = SELECT でプレーヤーの MP4 を開きます。
-it = Premi SELECT per aprire MP4, il lettore.
-vi = Nhấn SELECT để mở MP4, trình phát media.
-ko = SELECT를 누르면 미디어 플레이어 MP4가 열려요.
-ru = Нажмите SELECT, чтобы открыть MP4, медиаплеер.
+note = Quick Settings is the sheet SELECT opens, named as quick.name names it. Keep it about as long as English's.
+en = Press SELECT to open Quick Settings.
+zh-Hans = 按 SELECT 打开快捷设置。
+es = Presiona SELECT para la Configuración rápida.
+pt-BR = Aperte SELECT para as Configurações rápidas.
+fr = Appuyez sur SELECT pour les Paramètres rapides.
+de = Drücke SELECT für Schnelleinstellungen.
+ja = SELECT でクイック設定を開きます。
+it = Premi SELECT per le Impostazioni rapide.
+vi = Nhấn SELECT để mở Cài đặt nhanh.
+ko = SELECT를 누르면 빠른 설정이 열려요.
+ru = SELECT открывает быстрые настройки.
 
 [tour.select.note]
 note = L2/R2 change the song: MP4's while it plays, else the menu music's. A note beside Zyper's corner: keep it about as long as English's.
@@ -519,6 +506,20 @@ it = L2/R2 cambiano brano.
 vi = L2/R2 phát bài trước hoặc bài sau.
 ko = L2/R2로 이전·다음 곡을 재생해요.
 ru = L2/R2 — предыдущая или следующая песня.
+
+[tour.select.game]
+note = Under the lesson once SELECT was pressed: the same sheet over a game, MENU first and SELECT after it, not the two held together. Keep it about as long as English's.
+en = In a game, press MENU, then SELECT.
+zh-Hans = 游戏中：先按 MENU，再按 SELECT。
+es = En juego: MENU y luego SELECT.
+pt-BR = No jogo: MENU e depois SELECT.
+fr = En jeu : MENU, puis SELECT.
+de = Im Spiel: MENU, dann SELECT.
+ja = ゲーム中は MENU、次に SELECT。
+it = In gioco: MENU, poi SELECT.
+vi = Trong trò chơi: MENU, rồi SELECT.
+ko = 게임 중에는 MENU, 그다음 SELECT.
+ru = В игре нажмите MENU, затем SELECT.
 
 [tour.vol.title]
 en = Volume
@@ -1445,34 +1446,6 @@ it = SINISTRA/DESTRA
 vi = TRÁI, PHẢI hoặc A
 ko = 왼쪽·오른쪽·A
 ru = ВЛЕВО, ВПРАВО или A
-
-[tour.demo.now_playing]
-note = The stand-in MP4 screen's heading.
-en = Now Playing
-zh-Hans = 正在播放
-es = Reproduciendo
-pt-BR = Tocando agora
-fr = Lecture en cours
-de = Jetzt läuft
-ja = 再生中
-it = In riproduzione
-vi = Đang phát
-ko = 재생 중
-ru = Сейчас играет
-
-[tour.demo.mix]
-note = The stand-in MP4 screen's album: a playlist of Zyper's. tight: 328 units at menu size, beside its cover.
-en = Zyper's Mix
-zh-Hans = Zyper 的歌单
-es = Mix de Zyper
-pt-BR = Mix do Zyper
-fr = Mix de Zyper
-de = Zypers Mix
-ja = Zyper の曲
-it = Mix di Zyper
-vi = Nhạc Zyper
-ko = Zyper의 믹스
-ru = Микс Zyper
 
 [tour.demo.saved]
 note = The stand-in power-off screen's words.

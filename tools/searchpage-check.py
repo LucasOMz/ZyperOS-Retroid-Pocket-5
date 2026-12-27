@@ -214,7 +214,7 @@ def closes(w, base, ck):
 def mp4_closes(w, base, ck):
     """MP4's Search, a row of its Library: what it finds, and B with nothing
     left to delete back on the Library, the words not in it the next time"""
-    ck(w.step('select', 'MP4 / Library'), f'SELECT opens MP4 on its Library ({brief(w)})')
+    ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 on its Library ({brief(w)})")
     ck(w.to('down', 'Search', 'MP4 / Library'), f'Down to Search ({brief(w)})')
     ck(w.step('a', 'Search', '', lambda: key(w) == 10), f'A opens the keyboard ({brief(w)})')
     types_z(w, 'Search', ck)
@@ -319,7 +319,7 @@ def hidden(w, base, ck):
 
 
 def rescan(w, base, ck, gone):
-    """SELECT over what is up, and MP4's MENU, Rescan, with `gone` off the
+    """MP4 over what is up, and its MENU, Rescan, with `gone` off the
     card since; then B out of MP4, back to what was under it. MP4's shelf says
     nothing to the desk: a press there is waited for as Walk.rows waits, and
     the card read by its line in the log."""
@@ -329,10 +329,8 @@ def rescan(w, base, ck, gone):
     for g in gone:
         (base / 'Roms' / g).unlink(missing_ok=True)
     was = reads()
-    w.press('select')
-    w.state()
-    w.state()
-    ck(w.step('menu', 'MP4'), f"SELECT opens MP4, and MENU its menu ({brief(w)})")
+    ck(w.mp4('MP4 / Library'), f"SELECT, and A on the song's tile, open MP4 ({brief(w)})")
+    ck(w.step('menu', 'MP4'), f'MENU, its menu ({brief(w)})')
     ck(w.to('down', 'Rescan Folder', 'MP4'), f'Down to Rescan Folder ({brief(w)})')
     w.press('a')
     ck(dw.until(lambda: reads() > was or w.proc.poll() is not None) and reads() > was, 'A reads the card again')

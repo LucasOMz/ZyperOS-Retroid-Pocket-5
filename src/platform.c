@@ -474,12 +474,15 @@ static void sink_hold(void *ctx, in_button b, bool down)
 	st->down[b] = down;
 }
 
+static unsigned g_presses;
 /* `b` pressed this frame, after the ones already pressed in it */
 static void press(in_state *st, in_button b)
 {
 	if (!st->pressed[b] && st->presses >= 0 && st->presses < IN_COUNT) st->order[st->presses++] = b;
 	st->pressed[b] = true;
+	g_presses++;
 }
+unsigned plat_presses(void) { return g_presses; }
 static void sink_press(void *ctx, in_button b) { press(ctx, b); }
 static void sink_hand(void *ctx, in_button b, bool down) { ((in_state *)ctx)->held[b] = down; }
 
@@ -1259,6 +1262,18 @@ void plat_draw_osd(SDL_Renderer *r)
 	Uint32 now = SDL_GetTicks();
 	osdbar_look look;
 	float a, rise;
+	/* The bar is pixel art: painted at the screen's own pixels a unit, so a
+	 * cell is whole pixels, and put on a whole pixel. A screen with more
+	 * pixels than the design's canvas gets the bar of scale 1, as large as
+	 * the buffer is */
+	static float osd_k;
+	static int osd_w, osd_h;
+	float k = 1.0f, ky = 1.0f;
+	int bw, bh;
+
+	SDL_RenderGetScale(r, &k, &ky);
+	if (!(k > 0.0f) || k > 1.0f) k = 1.0f;
+	osdbar_size(k, &bw, &bh);
 
 	if (!osd_kind) return;
 	if (!osdbar_envelope(now - osd_shown_at, now - osd_changed_at, &a, &rise)) {
@@ -1266,13 +1281,16 @@ void plat_draw_osd(SDL_Renderer *r)
 		levels_bar_gone();
 		return;
 	}
-	if (osd_tex_for != r) {
+	if (osd_tex_for != r || osd_k != k || osd_w != bw || osd_h != bh) {
 		if (osd_tex) SDL_DestroyTexture(osd_tex);
-		osd_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
-		                            OSDBAR_W, OSDBAR_H);
+		osd_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, bw, bh);
 		osd_tex_for = NULL;
 		if (!osd_tex) return;
 		SDL_SetTextureBlendMode(osd_tex, SDL_BLENDMODE_BLEND);
+		SDL_SetTextureScaleMode(osd_tex, SDL_ScaleModeNearest);
+		osd_k = k;
+		osd_w = bw;
+		osd_h = bh;
 		osd_tex_for = r;
 		osd_dirty = true;
 	}
@@ -1302,15 +1320,16 @@ void plat_draw_osd(SDL_Renderer *r)
 	if (memcmp(&look, &drawn, sizeof look)) osd_dirty = true;
 	if (osd_dirty) {
 		osd_theme = theme_index();
-		osdbar_render_look(px, OSDBAR_W, OSDBAR_H, OSDBAR_W, 1.0f, osd_theme, &look, 1.0f, false);
-		SDL_UpdateTexture(osd_tex, NULL, px, OSDBAR_W * 4);
+		osdbar_render_look(px, bw, bh, bw, k, osd_theme, &look, 1.0f, false);
+		SDL_UpdateTexture(osd_tex, NULL, px, bw * 4);
 		drawn = look;
 		osd_dirty = false;
 	}
 	SDL_SetTextureAlphaMod(osd_tex, (Uint8)(a * 255 + 0.5f));
 	/* In the canvas's middle, as Diatom and portkeys put it on theirs */
 	SDL_RenderCopyF(r, osd_tex, NULL,
-	                &(SDL_FRect){ OSDBAR_X_ON(ZYPEROS_SCREEN_W), OSDBAR_Y - rise, OSDBAR_W, OSDBAR_H });
+	                &(SDL_FRect){ floorf(OSDBAR_X_ON(ZYPEROS_SCREEN_W) * k + 0.5f) / k,
+	                              floorf((OSDBAR_Y - rise) * k + 0.5f) / k, bw / k, bh / k });
 	/* Muted, the word after the mark, in **menu** **text**, at the bar's
 	 * opacity, in the same frame as the pill it was measured for */
 	if (look.muted) {

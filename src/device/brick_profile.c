@@ -49,6 +49,8 @@ const device_profile device_profile_brick = {
 	.n_buttons = (int)(sizeof brick_buttons / sizeof brick_buttons[0]),
 	.model = &td_model_brick,
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	/* The old screens' shaders and the GPU consoles on the GPU path (#312),
 	 * tried on real Bricks in the test kits (the picture's way up fixed in
 	 * #422) and on in releases from 1.1.0 (2026-11-21: a tester checked it

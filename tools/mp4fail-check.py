@@ -169,8 +169,7 @@ def run(desk, tmp, card):
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn'))
             if ok:
-                key('select')
-                ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library')
+                ok = walk.to_mp4(dsock) and waited(lambda: drawn('MP4 / Library'), 'SELECT, A on the song: MP4 on its Library')
             if ok:
                 # Playlists, then Artists; the artist; All Songs, then its first album; its first song
                 key('down')

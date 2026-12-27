@@ -8,6 +8,11 @@ button does there; HINT_X every word a hint by X says. A function that is not
 in it, or a word that is not, fails: a new screen says here which of the
 rule's things its X and Y are. An entry whose code is gone fails too, so the
 table stays the launcher's. OWED may only get shorter.
+
+SELECT is one function's, page_select (src/mp4_screen.c): every function that
+takes the pad's input asks it, or is in STAYS with why SELECT waits there.
+What it opens is the door's (src/sheetdoor.h), and DESIGN.md's table and the
+guide's say the form main.c gives that door (FORMS).
 """
 import glob
 import os
@@ -54,9 +59,10 @@ EXCEPT = {
 READS = {
     "src/apps_screen.c:apps_keys": {"X": "details", "Y": "nothing"},          # an app has nothing to start over from
     "src/apps_screen.c:details_key": {"X": "close"},
-    "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},
+    "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},        # X: with no picture under it
     "src/album_screen.c:picture_keys": {"X": "details"},
     "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
+    "src/immich_screen.c:page_keys": {"X": "nothing", "Y": "second"},         # What You Need
     "src/bt_screen.c:bt_screen": {"X": "details", "Y": "second"},             # Search
     "src/cheats_screen.c:on_key": {"X": "quit", "Y": "second"},               # Search
     "src/coreopts_page.c:cop_key": {"X": "quit"},
@@ -71,7 +77,6 @@ READS = {
     "src/dl_screen.c:kind_keys": {"Y": "second"},                             # Systems
     "src/dl_screen.c:systems_keys": {"X": "details", "Y": "second"},          # the system's games
     "src/gameinfo_screen.c:info_key": {"X": "close"},
-    "src/immich_screen.c:page_keys": {"X": "nothing", "Y": "second"},         # What You Need
     "src/ingame_screen.c:gm_key": {"X": "quit"},
     "src/ingame_screen.c:synopsis_screen": {"X": "close"},
     "src/keyboard.c:kb_prompt_digits": {"X": "types", "Y": "types"},
@@ -91,6 +96,7 @@ READS = {
     "src/nowplaying_screen.c:lockmore_key": {"X": "details"},                 # closes it
     "src/nowplaying_screen.c:mp4_now_screen_run": {"X": "details", "Y": "player"},
     "src/player2_screen.c:player2_page": {"X": "quit", "Y": "second"},        # Switch Wi-Fi
+    "src/quick.c:keys": {"X": "details", "Y": "second"},                      # Play and Pause
     "src/powerscreens.c:charging_run": {"Y": "second"},                       # Charge to 100%
     "src/radl_screen.c:rdl_page": {"Y": "second"},                            # Account, Stop
     "src/report_screen.c:code_screen": {"X": "details", "Y": "second"},       # What It Sends; Wi-Fi
@@ -100,7 +106,6 @@ READS = {
     "src/share_screen.c:details_key": {"X": "close"},
     "src/share_screen.c:page_input_guarded": {"X": "details", "Y": "nothing"},
     "src/share_screen.c:share_pick_keys": {"Y": "second"},    # picks the game
-    "src/shareview_screen.c:pass_begin": {"X": "quit", "Y": "nothing"},
     "src/shelf_draw.c:add_page": {"X": "nothing", "Y": "second"},            # the same, X only sounds its no
     "src/shelf_draw.c:empty_keys": {"Y": "second"},                           # Wi-Fi File Transfer
     "src/search_page.c:search_page_run": {"X": "details", "Y": "second"},        # From the Start
@@ -110,6 +115,7 @@ READS = {
     "src/store_page.c:store_page_run": {"X": "details", "Y": "nothing"},      # an app on the card
     "src/store_screen.c:front_run": {"X": "details", "Y": "nothing"},         # the same, on the list
     "src/store_screen.c:store_closed_run": {"X": "nothing", "Y": "nothing"},  # deny
+    "src/shareview_screen.c:pass_begin": {"X": "quit", "Y": "nothing"},
     "src/stickcal_screen.c:measure": {"Y": "second"},                         # Skip Stick
     "src/stickcal_screen.c:try_it": {"Y": "second"},                          # the gains before
     "src/storage_screen.c:storage_screen": {"X": "details", "Y": "second"},      # the list's order
@@ -121,6 +127,77 @@ READS = {
     "src/update_screen.c:update_screen_body": {"Y": "second"},                # Roll Back, Cancel
     "src/video_player.c:vsubs_key": {"X": "close"},                           # what X or Up opened
 }
+
+# Where SELECT opens nothing, each kind a row of DESIGN.md's second table: a
+# new one is a change to the rule, made here and in that table together.
+STAYS = {
+    # Waits for its answer, and SELECT is none
+    "question": {
+        "src/ingame_screen.c:slot_strip", "src/link_screen.c:link_lost_ask", "src/main.c:confirm_ask_ex",
+        "src/main.c:pick_launch", "src/scraper_screen.c:scp_ask", "src/usb_mode_screen.c:usb_mode_ask",
+        "src/usbdrive_screen.c:usb_ask", "src/usbdrive_screen.c:usb_power_ask", "src/xfer_screen.c:xs_ask",
+        "src/xfer_screen.c:xs_before_game",
+    },
+    # The keyboard: the pad types
+    "types": {"src/keyboard.c:kb_prompt_digits", "src/keyboard.c:kb_prompt_fields"},
+    # A message or a short wait, which goes by itself or by B
+    "wait": {
+        "src/immich_screen.c:disconnect", "src/main.c:panel_leave_run", "src/menu_runner.c:timed_message", "src/menu_runner.c:wifi_join_saved",
+        "src/menu_runner.c:wifi_fresh", "src/ingame_screen.c:port_work_draw",
+        "src/store_screen.c:store_list_reload", "src/store_screen.c:store_stopped_ask",
+        "src/mp4_screen.c:album_art", "src/music_screen.c:lyrics_get", "src/shelf_draw.c:empty_cheer",
+        "src/signin_screen.c:sgdb_wait", "src/syncstart.c:sync_start_wait", "src/sync_screen.c:sync_state_from",
+        "src/tour_screen.c:tour_skip_message",
+    },
+    # Two handhelds wait for each other
+    "pair": {
+        "src/link_screen.c:link_held", "src/link_screen.c:link_page", "src/sync_screen.c:away_page",
+        "src/sync_screen.c:handheld_page", "src/sync_screen.c:hub_wait_page", "src/sync_screen.c:incoming_page",
+        "src/sync_screen.c:page_end", "src/sync_screen.c:page_input",
+        "src/share_screen.c:asking_page", "src/share_screen.c:own_join", "src/share_screen.c:page_input_guarded",
+        "src/share_screen.c:progress_page", "src/share_screen.c:recv_page", "src/share_screen.c:recv_wait",
+        "src/share_screen.c:share_before_game", "src/share_screen.c:share_row_open", "src/share_screen.c:still_ask",
+    },
+    # Share Screen: its list looks for TVs only while it is up, and its pages say
+    # themselves how a share starts and ends
+    "share": {"src/shareview_screen.c:pass_begin"},
+    # Cover and Video: MP4 would take the network from its search
+    "network": {"src/media_screen.c:media_run", "src/media_screen.c:media_watch"},
+    # The pad, the sticks or the display is what the screen is about
+    "pad": {
+        "src/albumkeys_screen.c:wait_key",
+        "src/devtools_buttons.c:run", "src/devtools_display.c:run", "src/devtools_screen.c:pages_run",
+        "src/hotkeys_screen.c:capture", "src/hotkeys_screen.c:capture_menu", "src/stickcal_screen.c:measure",
+        "src/stickcal_screen.c:try_it",
+    },
+    # A slideshow: any press ends it
+    "show": {"src/album_show.c:album_show"},
+    # A lesson takes the button it teaches
+    "lesson": {"src/tour_screen.c:tour_run"},
+    # Quick Settings itself: SELECT closes it
+    "sheet": {"src/quick.c:quick_open"},
+    # Locked, charging or the battery empty
+    "dark": {
+        "src/menukeys_screen.c:lock_run", "src/powerscreens.c:charging_run",
+        "src/powerscreens.c:chg_send_off_check", "src/powerscreens.c:lowbatt_gate",
+    },
+    # A page of the menu over a game that ends the game itself at POWER
+    "game": {"src/ingame_screen.c:controls_pages"},
+    # What takes the input for MP4's screens: each of them asks (mp4_quick)
+    "mp4": {"src/nowplaying_screen.c:mp4_input"},
+}
+# The input taken, and SELECT asked: page_select, or search_page's or MP4's own
+# around it
+POLLS = re.compile(r"\b(plat_input_poll|page_input|mp4_input)\s*\(")
+SELECTS = re.compile(r"\b(page_select|select_over|mp4_quick)\s*\(")
+SELECT_STAYS = re.compile(r"\.stay\s*=\s*true\b")
+# ...and who reads its press: the one function, what its page is held for
+# first, MP4's input, where it is pressed as it is let go, a press of any
+# button that wakes the Video view's band, a password's own (the keyboard's
+# dots shown), and Share Screen's deny
+SELECT_READ = re.compile(r"\bpressed\[IN_SELECT\]")
+SELECT_READERS = {"src/sheetdoor.c:select_now", "src/quick.c:keys", "src/search_page.c:search_page_run", "src/shelf_keys.c:shelf_move",
+                  "src/nowplaying_screen.c:mp4_input", "src/keyboard.c:kb_prompt_fields", "src/shareview_screen.c:pass_begin"}
 
 # A press read where a button is only a name: main() is long, and a key of its
 # own would hide behind the walk's table
@@ -143,11 +220,9 @@ HINT_X = {
     "S_MP4_HINT_LOCK",      # a player's
     "S_CONTROLS_DETAILS", "S_CONTROLS_LOCK",   # the Controls pages' rows for the two
     "S_CONTROLS_PM_FILTERS",                   # PortMaster's own keys, as its program has them
-    "S_GAMEMENU_DELETE_YES",                   # shots_screen's, owed
 }
 # ...and what no hint but A's does: these are rows
 ROWS_ONLY = re.compile(r"S_\w*(FAVORITE|FORGET|UNPAIR|DELETE|REMOVE|SIGN_OUT)\w*")
-ROWS_ONLY_BUT = {("src/shots_screen.c", "S_GAMEMENU_DELETE_YES")}
 
 HINT = re.compile(r'(?:\{\s*|legend2\(|,\s*|\.key\s*=\s*)"(X|Y|START|SELECT)"\s*[,;]([^{}]*)')
 
@@ -234,7 +309,7 @@ def hold(files, table=READS, owed=OWED):
             for i in ids:
                 if m.group(1) == "X" and i not in HINT_X:
                     bad.append("%s: X says %s: X is Details (HINT_X)" % (path, i))
-                if ROWS_ONLY.fullmatch(i) and (path, i) not in ROWS_ONLY_BUT:
+                if ROWS_ONLY.fullmatch(i):
                     bad.append("%s: %s says %s, which is a row of Details" % (path, m.group(1), i))
     for at, keys in sorted(table.items()):
         for k in sorted(keys):
@@ -251,7 +326,64 @@ def hold(files, table=READS, owed=OWED):
     return bad
 
 
-def self_test(files):
+# What SELECT is, by the door main.c gives the sheet: none, over the home and
+# the pages alone, or over a paused game too. A row's beginning in DESIGN.md
+# 11.4's table, and in the guide's.
+FORMS = {
+    None: ("| SELECT | MP4 |", "| **SELECT** | MP4,"),
+    "false": ("| SELECT | **Quick Settings** (11.99); in a game's menu MP4",
+              "| **SELECT** | [Quick Settings](#quick-settings), and MP4 in the in-game menu"),
+    "true": ("| SELECT | **Quick Settings** (11.99), in a game's menu too",
+             "| **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included"),
+}
+DOOR = re.compile(r"^\tsheet_door\(\w+, (true|false)\);", re.M)
+
+
+def hold_form(main_c, design, guide):
+    """Where the two tables do not say the door's form, a line each."""
+    m = DOOR.search(main_c)
+    rows = FORMS[m.group(1) if m else None]
+    return ["%s: SELECT's row is not the door's form (%s)" % (at, row)
+            for at, text, row in (("design/DESIGN.md", design, rows[0]), ("docs/guide.md", guide, rows[1]))
+            if not any(line.startswith(row) for line in text.splitlines())]
+
+
+def hold_sheet(files):
+    """X on Quick Settings: a tile's page comes from quick_page_of alone,
+    which says whether it may open over a game (src/quick.h)."""
+    return ["%s reads a tile's details past quick_page_of" % p for p, text in sorted(files.items())
+            if p.startswith("src/quick") and re.search(r"(?:->|\w\.)details\b(?!\s*=)", text)]
+
+
+def hold_select(files, stays=STAYS):
+    """Where SELECT is not page_select's in `files`, a line each."""
+    bad, polls, readers = [], set(), set()
+    kind = {at: what for what, places in stays.items() for at in places}
+    for path, text in sorted(files.items()):
+        if PAD.match(path) and "devtools" not in path and "_screen" not in path:
+            continue
+        for fn, body in sorted(bodies(text).items()):
+            at = "%s:%s" % (path, fn)
+            if SELECT_READ.search(body):
+                readers.add(at)
+                if at not in SELECT_READERS:
+                    bad.append("%s reads SELECT's press: page_select says what it opens" % at)
+            if not POLLS.search(body):
+                continue
+            polls.add(at)
+            opens = SELECTS.search(body) and not SELECT_STAYS.search(body)
+            if opens and at in kind:
+                bad.append('%s asks page_select: take it out of STAYS ("%s")' % (at, kind[at]))
+            elif not opens and at not in kind:
+                bad.append("%s: SELECT does nothing: page_select, or STAYS with why" % at)
+    for at in sorted(set(kind) - polls):
+        bad.append("%s takes no input any more: take it out of STAYS" % at)
+    for at in sorted(SELECT_READERS - readers):
+        bad.append("%s no longer reads SELECT: take it out of SELECT_READERS" % at)
+    return bad
+
+
+def self_test(files, design, guide):
     """The check sees what it is for."""
     def broken(path, old, new):
         assert old in files[path], (path, old)
@@ -276,6 +408,25 @@ def self_test(files):
             "src/main.c", "if (restart_said_keys(&a)) continue;", "if (a.in.pressed[IN_X]) continue;"))),
         ("a comment that names X is no key", hold(dict(files, **{
             "src/zz.c": "static void f(void)\n{\n\t/* IN_X */\n}\n"})) == hold(files)),
+        ("a page SELECT does nothing on", any("dl_page: SELECT does nothing" in b for b in hold_select(dict(files, **{
+            "src/dl_screen.c": files["src/dl_screen.c"].replace("page_select(", "page_nothing(")})))),
+        ("a screen of MP4's SELECT does nothing on", all(
+            any("%s: SELECT does nothing" % at in b for b in hold_select(dict(files, **{
+                path: files[path].replace("mp4_quick(a, ", "mp4_nothing(a, ")})))
+            for path, at in (("src/mp4_screen.c", "mp4_tracks"), ("src/mp4_screen.c", "mp4_shelf_run"),
+                             ("src/mpage.c", "mpage_run"), ("src/music_screen.c", "music_lyrics"),
+                             ("src/nowplaying_screen.c", "mp4_now_screen_run")))),
+        ("a question SELECT leaves", any("xs_ask asks page_select" in b for b in hold_select(dict(files, **{
+            "src/xfer_screen.c": re.sub(r"(\bxs_ask\([^;{}]*\)\s*\n\{\n)", r"\1\tpage_select(a, NULL);\n",
+                                        files["src/xfer_screen.c"])})))),
+        ("a page that opens MP4 by itself, past the one door", any("rdl_page reads SELECT" in b for b in hold_select(dict(files, **{
+            "src/radl_screen.c": files["src/radl_screen.c"].replace(
+                "if (page_select(a, NULL))", "if (a->in.pressed[IN_SELECT] && mp4_open(a, NULL, NULL))")})))),
+        ("a tile's page opened past the rule for a game", hold_sheet(dict(files, **{
+            "src/quick.c": files["src/quick.c"].replace("page(a, V.where)", "t->details(a, V.where)")})) != []),
+        ("a door of another form", all(len(hold_form(DOOR.sub(to, files["src/main.c"]), design, guide)) == 2
+                                       for to in ("\tsheet_door(quick_run, false);", ""))),
+        ("the guide's row alone left behind", hold_form(files["src/main.c"], design, "") != []),
     ]
 
 
@@ -284,18 +435,23 @@ def main():
     for p in glob.glob(os.path.join(ROOT, "src", "**", "*.c"), recursive=True):
         with open(p, encoding="utf-8") as f:
             files[os.path.relpath(p, ROOT)] = f.read()
-    bad = hold(files)
+    with open(os.path.join(ROOT, "design/DESIGN.md"), encoding="utf-8") as f:
+        design = f.read()
+    with open(os.path.join(ROOT, "docs/guide.md"), encoding="utf-8") as f:
+        guide = f.read()
+    bad = hold(files) + hold_select(files) + hold_sheet(files) + hold_form(files["src/main.c"], design, guide)
     for b in bad:
         print("  FAIL %s" % b)
     if bad:
         print("buttonrule: %d places differ (DESIGN.md 11.4, What each button is)" % len(bad))
         return 1
-    missed = [n for n, ok in self_test(files) if not ok]
+    missed = [n for n, ok in self_test(files, design, guide) if not ok]
     for n in missed:
         print("  FAIL the check does not see: %s" % n)
     if missed:
         return 1
-    print("ok: X and Y are one thing in %d places, %d still owed" % (len(READS), len(OWED)))
+    print("ok: X and Y are one thing in %d places, %d still owed; SELECT is page_select's, and waits in %d"
+          % (len(READS), len(OWED), sum(map(len, STAYS.values()))))
     return 0
 
 

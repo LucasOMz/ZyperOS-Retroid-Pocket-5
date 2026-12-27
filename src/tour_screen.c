@@ -8,6 +8,7 @@
 #include "bgm.h"
 #include "clock.h"
 #include "panel.h"
+#include "quick.h"
 #include "shelf_draw.h"
 #include "stickcal.h"
 #include "stickcal_screen.h"
@@ -267,9 +268,14 @@ void tour_other_from(tour *t)
 	tour_set_other(t, mb_offered(p, MB_OWN) && mk_menu_button() == MB_OWN, b);
 }
 
+void tour_sheet(void *ctx, SDL_Rect stage, float down)
+{
+	quick_scene(ctx, stage, down);
+}
+
 void tour_run(app *a, bool first)
 {
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, saver_pick_draw };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, saver_pick_draw, tour_sheet };
 	tour t;
 	bool saved = false, shown = false, kept[TOUR_CHOICES] = { false };
 	int snd[IN_COUNT], n, i, at[TOUR_CHOICES], looked[TOUR_CHOICES];

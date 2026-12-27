@@ -20,7 +20,9 @@ stuck or as broken as an encoder can.
     game's end; and an encoder that dies, or that is not there, ends the
     recording and not the game.
   - The menu's time is not in it: it goes on as the game does, or ends there
-    where the launcher says so.
+    where the launcher says so. SELECT under MENU pauses the same way, for the
+    launcher's Quick Settings, and one asked for over the paused game (SETREC
+    begin=1) begins with the first frame after it.
   - Fast forward is its silence in the file, as long as it took.
 
 On the wall clock, since that is what the encoder's slowness is on: what is
@@ -469,6 +471,32 @@ if r:
 
 r = run("ended from the menu with none", f"150:{M};153:;", 220, resume=0.3, menu="SETREC\tend=1")
 if r: check("SETREC end=1 with none is answered", lines(r, "REC") == ["REC\tend=none"], r.got)
+
+# Quick Settings' pause (test/menuquick.py holds the chord itself)
+MS = "menu+select"
+r = run("the sheet over the game", f"40:{M};43:{ML};{43+HELD}:;150:{M};153:{MS};156:;", 260, keys="\tmenuquick=1", resume=2.0)
+if r:
+    check("it pauses for the sheet", lines(r, "PAUSED") == ["PAUSED\tfor=quick"], r.got)
+    if r.recs:
+        g = whole(r)
+        check("one recording, and the sheet's two seconds are not in it", len(r.recs) == 1 and g["end"] < 5.5 * RATE,
+              (len(r.recs), g["end"] / RATE))
+
+r = run("begun from the menu", f"100:{M};103:;160:{M};163:;", 260, resume=0.5, menu="SETREC\tbegin=1")
+if r:
+    words = [l.split("\t")[0] for l in r.got]
+    check("it begins as the game goes on, never in the pause, and a second begin over it is nothing",
+          len(r.recs) == 1 and lines(r, "HOTKEY") == ["HOTKEY\tkey=rec"] and
+          words.index("PAUSED") < words.index("RUNNING", words.index("PAUSED")) < words.index("HOTKEY"), r.got)
+    if r.recs:
+        g = whole(r)
+        check("from there on: the frames after the menu, and no more", len(g["frames"]) <= 260 - 103 + 30, len(g["frames"]))
+
+r = run("begun and taken back", f"100:{M};103:;", 200, resume=0.3, menu="SETREC\tbegin=1\nSETREC\tend=1")
+if r: check("an end before the game goes on: none is made", not r.recs and lines(r, "REC") == ["REC\tend=none"], r.got)
+
+r = run("begun where none can be", f"100:{M};103:;", 200, rec="off", resume=0.3, menu="SETREC\tbegin=1", until=said("ERROR"))
+if r: check("said so, once, and the game goes on", not r.recs and lines(r, "ERROR") == ["ERROR\tcode=rec_failed\tmsg="] and r.polls >= 200, r.got)
 
 r = run("the game's end", f"40:{M};43:{ML};{43+HELD}:;", 160)
 if r:

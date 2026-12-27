@@ -147,6 +147,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_RAIL_ENDS 90
 #define DS_RAIL_MIN 18
 #define DS_LEVEL_MARK 42
+#define DS_HOLD_MARK 40
 #define DS_BOOST_GAP 12
 #define DS_BOOST_CHARGE_W 36
 #define DS_BOOST_CHARGE_H 30
@@ -205,6 +206,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_MS_QUICK 120
 #define DS_MS_MOVE 160
 #define DS_MS_EXIT 140
+#define DS_MS_CURTAIN 200
 #define DS_MS_TURN 300
 #define DS_MS_SPIN 900
 #define DS_MS_HOLD_SPIN 1800

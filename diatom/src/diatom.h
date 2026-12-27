@@ -586,6 +586,10 @@ typedef struct {
 	 * the lock, "shot:l1,lock:l2" (chord.h, mchord); absent, none, as
 	 * ever: MENU's buttons the game's */
 	char menukeys[48];
+	/* RUN menuquick=1: SELECT under MENU is a chord too, for the launcher's
+	 * Quick Settings over the paused game (chord.h, MCHORD_QUICK); absent, 0,
+	 * that SELECT is the game's, as ever */
+	int  menuquick;
 	/* RUN menu=: the player's MENU Button where it is not the handheld's own
 	 * key (ZyperOS's src/menubutton.h): "r3" or "l3", that stick's press is
 	 * MENU; "select", SELECT alone held a second is MENU (chord.h's
@@ -639,6 +643,9 @@ typedef struct {
 	int  recagain;
 	/* SETREC end=1: the recording of the game ends now */
 	int  recend;
+	/* SETREC begin=1: one begins with the game's next frame, from a pause the
+	 * first after RESUME */
+	int  recbegin;
 	char layout[16];       /* SETSCREENS: a name from scr_layout_names */
 	char swap[4];          /* SETSCREENS: "1" | "0"; empty leaves it */
 	int  console;          /* RUN / SETCHEEVOS */

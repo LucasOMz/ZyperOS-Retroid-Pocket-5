@@ -114,6 +114,9 @@ bool sshlink_on(void);
 /* SSH over Wi-Fi's last start found no key to take (sshlink_start_net) */
 bool sshlink_needs_key(void);
 
+/* The last start did not come up, or what it started ended by itself */
+bool sshlink_failed(void);
+
 /* The last start found port 22 taken: a development image's dropbear, which
  * runs for every interface from boot and is left as it is */
 bool sshlink_dev_image(void);

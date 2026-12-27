@@ -26,6 +26,7 @@
 #include "panel.h"
 #include "private.h"
 #include "searchlist.h"
+#include "sheetdoor.h"
 #include "shelf_draw.h"
 #include "stats.h"
 #include "shelfbuild.h"
@@ -728,16 +729,16 @@ static void page_hold(search_page *p)
 	snprintf(p->on_file, sizeof p->on_file, "%s", entry_of(p, p->cursor)->file);
 }
 
-/* SELECT: MP4 over the page. True when its MENU's Rescan Folder read every
+/* SELECT, over the page (page_select). True when its MENU's Rescan Folder read every
  * shelf again: the hits are places on shelves that are gone, so the page
  * stays held, and the caller searches again. */
-static bool mp4_over(search_page *p)
+static bool select_over(search_page *p)
 {
-	const unsigned lib = g_mp4_gen;
+	const unsigned lib = shelves_gen();
 
 	page_hold(p);
-	mp4_open(p->a, NULL, NULL);
-	if (g_mp4_gen != lib) return true;
+	page_select(p->a, NULL);
+	if (shelves_gen() != lib) return true;
 	p->held = false;
 	return false;
 }
@@ -784,7 +785,7 @@ spg_end search_page_run(search_page *p, int *at)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT] && mp4_over(p)) return SPG_CHANGED;
+		if ((a->in.pressed[IN_SELECT] || select_waits()) && select_over(p)) return SPG_CHANGED;
 		levels_keys(&a->in, BOOST_HIDE);
 
 		if (a->in.pressed[IN_MENU]) { menu_leaving(a); break; }

@@ -478,6 +478,11 @@ check-mesh-page: build-native/portal-serve
 check-mesh-walk: native
 	@'$(PYIMG)' tools/mesh-walk-check.py
 
+# SELECT on the full pages in the real launcher, desk mode's dummy window,
+# with something running on them (tools/select-walk-check.py)
+check-select-walk: native
+	@python3 tools/select-walk-check.py
+
 build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
@@ -571,6 +576,20 @@ build-native/dmodefit-check: tools/dmodefit-check.c src/dmodefit.c src/dmodefit.
 # the pill's progress and the waits that keep it moving.
 check-powerhold: build-native/powerhold-check
 	@./build-native/powerhold-check
+	@if pkg-config --exists sdl2 2>/dev/null; then \
+		$(MAKE) --no-print-directory build-native/powerask-check && ./build-native/powerask-check; \
+	else \
+		echo "powerask: skipped, no SDL2"; \
+	fi
+
+# The power-off asked for on the screen (src/powerask.h): app.h needs SDL's
+# headers, nothing of SDL is called
+build-native/powerask-check: tools/powerask-check.c src/powerask.c src/powerask.h src/confirmq.c src/confirmq.h \
+                             src/usbpower.c src/usbpower.h \
+                             src/app.h src/panel.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) \
+	      -o $@ tools/powerask-check.c src/powerask.c src/confirmq.c src/usbpower.c $(I18N_SRC)
 
 build-native/powerhold-check: tools/powerhold-check.c src/powerhold.c src/powerhold.h src/osdbar.h \
                               src/design.h FORCE
@@ -1538,6 +1557,24 @@ build-native/panelgamma-sunxi-check: tools/panelgamma-sunxi-check.c src/panelgam
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/panelgamma-sunxi-check.c src/panelgamma.c -lm
 
+# Quick Settings' layout (src/quick_layout.h): every set of parts, on every
+# canvas, with short and long names, has no hole, no cut name and nothing
+# off the page (tools/quick-check.c); pure numbers
+check-quick: build-native/quick-check
+	@./build-native/quick-check
+
+build-native/quick-check: tools/quick-check.c src/quick_layout.c src/quick_layout.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/quick-check.c src/quick_layout.c
+
+# Quick Settings' real words: every tile in every language as the host
+# launcher places it on each handheld, no name and no state's word cut
+check-quick-fit:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/quick-fit-check.py
+
 # Night Mode (src/nightmode.h): its warmth in the table, the file's nights
 # and the clock against them, the nights in two zones across summer time's
 # ends, and the migration from Appearance's Auto on a scratch database
@@ -2087,7 +2124,7 @@ check-listbox: build-native/listbox-check
 
 build-native/listbox-check: tools/listbox-check.c src/listbox.c src/listbox.h src/look.c src/look.h src/ds/flex.c src/ds/flex.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/listbox-check.c src/listbox.c src/look.c src/ds/flex.c $$(pkg-config --libs sdl2) -lm
 
 # The Search page's boxes (src/searchlist.h, DESIGN.md 11.89): every edge on
@@ -2117,7 +2154,7 @@ check-gridrule: build-native/gridrule-check
 
 build-native/gridrule-check: tools/gridrule-check.c src/gridrule.c src/gridrule.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/gridrule-check.c src/gridrule.c $$(pkg-config --libs sdl2) -lm
 
 # Recents' Last Screen card (src/screencard.h, DESIGN.md 11.48): the
@@ -2166,7 +2203,7 @@ check-emptyhome: build-native/emptyhome-check
 
 build-native/emptyhome-check: tools/emptyhome-check.c src/emptyhome.c src/emptyhome.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/emptyhome-check.c src/emptyhome.c src/canvas.c $(I18N_SRC)
 
 # The RG35XX SP's cable, from the board's two facts to File Transfer's three
@@ -3310,6 +3347,21 @@ check-brickmotor:
 # step of the switch lets go of and takes
 check-fnswitch: build-native/fnswitch-check
 	@./build-native/fnswitch-check
+	@if pkg-config --exists sdl2 2>/dev/null; then \
+		$(MAKE) --no-print-directory build-native/lightsdark-check && ./build-native/lightsdark-check && \
+		./build-native/lightsdark-check one; \
+	else \
+		echo "lightsdark: skipped, no SDL2"; \
+	fi
+
+# Every light dark at once (src/lightsdark.h), and the switch that holds it,
+# on a database, a switch and a gauge of the check's own. SDL's headers for
+# platform.h, nothing of SDL is called
+build-native/lightsdark-check: tools/lightsdark-check.c src/lightsdark.c src/lightsdark.h src/fnswitch_run.c \
+                               src/fnswitch.c src/fnswitch.h src/sidelights.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc $$(pkg-config --cflags sdl2) -o $@ \
+	      tools/lightsdark-check.c src/lightsdark.c src/fnswitch_run.c src/fnswitch.c $(I18N_SRC)
 
 build-native/fnswitch-check: tools/fnswitch-check.c src/fnswitch.c src/fnswitch.h $(I18N_SRC) FORCE
 	@mkdir -p build-native

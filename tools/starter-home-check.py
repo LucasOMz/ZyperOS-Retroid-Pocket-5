@@ -69,17 +69,18 @@ def media(base, name):
 
 
 def page(sock, key, what, shown):
-    """Add your games' page is up: `key` opens `what`, drawn in front (desk's
+    """Add your games' page is up: `key` (or two, one after the other) opens `what`, drawn in front (desk's
     `state` has what the last frame drew), and B comes back to the page, where
     Right moves nothing"""
     def screen():
         return ask(sock, 'state').get('screen')
 
     at = until(screen, lambda s: s == 'add')
-    tap(sock, key)
-    settle(sock)
+    for k in key.split():
+        tap(sock, k)
+        settle(sock)
     seen = until(screen, shown)
-    check(at == 'add' and shown(seen), f'{key.upper()} opens {what} over the page ({at}, then {seen!r})')
+    check(at == 'add' and shown(seen), f'{key.upper().replace(' ', ', then ')} opens {what} over the page ({at}, then {seen!r})')
     settle(sock)
     for k in ('b', 'right'):
         tap(sock, k)
@@ -110,7 +111,8 @@ def start(base, env, tour, song=False):
             tap(sock, 'a')
             settle(sock)
             page(sock, 'menu', 'the menu', lambda s: s not in ('add', 'mp4', 'systems'))
-            page(sock, 'select', "MP4's shelf", lambda s: s == 'mp4')
+            page(sock, 'select', 'Quick Settings', lambda s: s == 'Quick Settings')
+            page(sock, 'select a', "MP4's shelf", lambda s: s in ('mp4', 'MP4'))
             tap(sock, 'b')
             settle(sock)
         tap(sock, 'right')
@@ -120,7 +122,7 @@ def start(base, env, tour, song=False):
             for k in ('left', 'left', 'a'):   # back over the first console, round to the last card
                 tap(sock, k)
                 settle(sock)
-            page(sock, 'select', "MP4's Library", lambda s: s not in ('add', 'mp4', 'systems'))
+            page(sock, 'select a', "MP4's Library", lambda s: s.startswith('MP4 / Library'))
         return first, right
     finally:
         try:

@@ -60,6 +60,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | Battery on the lights (L2+R2) | Yes | Yes | Yes | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | No (hardware) |
 | Stick calibration | No (hardware) | No (hardware) | Yes | Yes | No (hardware) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Rumble | Yes | Yes | Yes | With a motor you add | Not tried yet | Yes | Yes | With a motor you add | No (hardware) | Yes | Yes | Not tried yet | Not built yet |
+| Quick Settings (SELECT) | Bluetooth by its page | Wi-Fi and Bluetooth by their page | Wi-Fi and Bluetooth by their page | Wi-Fi and Bluetooth by their page | Wi-Fi by its page | Wi-Fi and Bluetooth by their page | Wi-Fi and Bluetooth by their page | Wi-Fi by its page | Wi-Fi and Bluetooth by their page | Wi-Fi and Bluetooth by their page | Wi-Fi and Bluetooth by their page | Wi-Fi by its page | Wi-Fi by its page |
 | MENU on a handheld with no MENU key | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | FN Switch | No (hardware) | Mute | Nothing | No (hardware) | No (hardware) | No (hardware) | Mute | No (hardware) | No (hardware) | No (hardware) | Mute | No (hardware) | No (hardware) |
 
@@ -675,6 +676,22 @@ Yes where the profile's `rumble` is true, With a motor you add where the install
 - R36H: None: ROCKNIX's R36S joypad sets no rumble and its tree has no pwm-vibrator (`src/device/r36s_profile.c`, `.rumble`)
 - R36H Pro Max: Its overlay names a motor's line, but the unit tried gave no vibration at any strength: on once one is felt (`src/device/r36hpromax_profile.c`, `.rumble`)
 - R36 Ultra X: A motor's line in its stock tree (gpio0 PB7) that our tree does not drive: that tree and arkos4clone's give it opposite levels, and no unit has said which is right (docs/devices/r36s.md) (`src/device/r36ultrax_profile.c`, `.rumble`)
+
+</details>
+
+### Quick Settings (SELECT)
+
+- **GKD Pixel 2** (Bluetooth by its page): the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one.
+- **TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36H, Powkiddy RGB20S, TrimUI Brick Pro** (Wi-Fi and Bluetooth by their page): the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one.
+- **Anbernic RG35XX SP, R36S Plus, R36H Pro Max, R36 Ultra X** (Wi-Fi by its page): the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one.
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, A on that tile opens the page with the switch.
+
+- GKD Pixel 2: `tile_switches` in its profile; its profile's `tile_switches` is off for Bluetooth
+- TrimUI Brick, TrimUI Smart Pro, R36S, BatleXP G350, TrimUI Smart Pro S, R36H, Powkiddy RGB20S, TrimUI Brick Pro: `tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi and Bluetooth
+- Anbernic RG35XX SP, R36S Plus, R36H Pro Max, R36 Ultra X: `tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi
 
 </details>
 

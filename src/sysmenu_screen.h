@@ -5,6 +5,7 @@
 /* MENU (DESIGN.md 11.3): its rows built tab by tab, its keys, the top menu
  * and a system's, and MENU > Display's Night Mode and Theme pages. The
  * screens are src/sysmenu_screen.c; the rows' words are src/sys_menu.c's. */
+#include "nightmode.h"
 #include "app.h"
 #include "linebreak.h"
 #include "panel.h"
@@ -31,6 +32,12 @@ void look_bar_colors(void);
 void look_load(void);
 void power_button_load(void);
 int night_page_build(void *ctx, menu_row *rows, int max, const char **heading);
+/* Night Mode as MENU holds it; one press of a switch for it, kept and shown at
+ * once (night_turn, src/nightkeep.h); and its page, for another door to the
+ * same setting (src/quick_tiles.c) */
+const night_cfg *night_held(void);
+void night_press(void);
+void night_page_open(app *a);
 /* Its rows' choices by place, as night_page_build last made them (the shots) */
 const menu_choice *night_page_choices(void);
 /* MENU > Display's Night Mode row at its longest mode, for MENU's width; 0

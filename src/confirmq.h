@@ -111,6 +111,10 @@ typedef enum {
 	CQ_APP_UPDATE,           /* Update App: an update that asks for more than the version on the card */
 	CQ_APP_STOPPED,          /* Stopped App: A on an app the catalog stopped, a safe version in the store */
 	CQ_APP_STOPPED_NONE,     /* ...and no safe version yet */
+	CQ_POWER_OFF,            /* turning the handheld off from the screen (src/powerask.h) */
+	CQ_WIFI_OFF_XFER,        /* Quick Settings' Wi-Fi off while File Transfer runs over it */
+	CQ_WIFI_OFF_SSH,         /* ...an SSH session */
+	CQ_WIFI_OFF_SHARE,       /* ...Share Screen, while somebody watches */
 	CQ_COUNT
 } cq_id;
 

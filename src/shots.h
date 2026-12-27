@@ -243,6 +243,23 @@ extern const char *shot_ask_item;
 extern const char *shot_ask_window;
 extern const char *shot_ask_rows_spec;
 extern bool shot_confirm_fit;
+/* --quick-fit (1) and --quick-fit-red (2): Quick Settings' tiles in every
+ * language as the sheet places them here (src/quick.h's quick_fit_report) */
+extern int shot_quick_fit;
+/* --quick N [game] [net=NAME] [headset=NAME] [down=K]: Quick Settings on its
+ * page N (from 0); -1 none. Over the home, or with `game` over a paused game
+ * (a made-up frame). Its radios are --status's: wifi=1..3 and bt light the
+ * marks in its top line and turn the two tiles on, with NAME as a connected
+ * network or headset shows; with --nowplaying (and --paused) its first tile
+ * has that song. down=K is a frame of its way down, K hundredths of it
+ * (the page under it shows above). shot_quick_word takes one of those
+ * words, false for another. */
+extern int shot_quick;
+extern bool shot_quick_game;
+extern const char *shot_quick_net;
+extern const char *shot_quick_headset;
+extern int shot_quick_down;
+bool shot_quick_word(const char *w);
 extern int shot_key;
 extern int shot_gm_choose;     /* --gm-choose */
 extern int shot_gm_restart;    /* --gm-restart */

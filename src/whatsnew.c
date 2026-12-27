@@ -17,6 +17,7 @@
 #include "panel.h"
 #include "pixelart.h"
 #include "platform.h"
+#include "quick.h"
 #include "recpill.h"
 #include "siteicons.h"
 #include "spritetex.h"
@@ -150,8 +151,28 @@ static void record_art(app *a, const SDL_Rect *r)
 	SDL_FreeSurface(s);
 }
 
+/* quick: Quick Settings, which SELECT opens. It comes down over the home, so
+ * every menu closes first, and the home opens it at its next pass */
+static void quick_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_QUICK_LINE)); }
+
+static void quick_art(app *a, const SDL_Rect *r)
+{
+	ui_glyph_draw(a->r, UI_GLYPH_GRID, r->x + r->w / 2, r->y + r->h / 2, DS_NEWS_MARK, ui_col(theme()->accent_ink, 255));
+}
+
+static void quick_go(app *a)
+{
+	(void)a;
+	quick_ask();
+	g_menu_closing = true;
+}
+
 /* mp4: the music player */
-static void mp4_say(char *out, size_t n) { snprintf(out, n, "%s", T(S_WHATSNEW_MP4_LINE)); }
+static void mp4_say(char *out, size_t n)
+{
+	/* with nothing to play the sheet has no song's tile, and A there is another */
+	snprintf(out, n, "%s", T(g_mp4.ntracks > 0 ? S_WHATSNEW_MP4_LINE : S_WHATSNEW_MP4_NONE_LINE));
+}
 
 static void mp4_art(app *a, const SDL_Rect *r)
 {
@@ -293,6 +314,8 @@ static bool power_has(void) { return plat_pwron_count() > 1; }
 static const news NEWS[] = {
 	/* record */
 	{ "record", S_WHATSNEW_RECORD, NULL, record_say, record_art, sysrec_can, album_screen, 0 },
+	/* quick */
+	{ "quick", S_QUICK_NAME, NULL, quick_say, quick_art, NULL, quick_go, MENU_SND_OWN },
 	/* mp4 */
 	{ "mp4", 0, "MP4", mp4_say, mp4_art, NULL, player_go, MENU_SND_OWN },
 	/* album */

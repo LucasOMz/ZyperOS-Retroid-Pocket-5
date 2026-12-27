@@ -70,6 +70,7 @@ const device_profile device_profile_desktop = {
 	.model = &td_model_pixel2,
 	.model_borrowed = true,
 	.bluetooth = true,
+	.tile_switches = { .wifi = true, .bluetooth = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_pixel2,

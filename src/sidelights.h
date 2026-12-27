@@ -226,11 +226,15 @@ const char *side_one_name(side_one c, side_one_rest r);
 #define SIDE_LIGHTS_DONE     "done"     /* a File Transfer batch or a Scraper run finished */
 #define SIDE_LIGHTS_CHEER    "cheer"    /* an achievement unlocked */
 /* The FN switch on Lights Off (src/fnswitch.h): every light dark while the
- * switch holds it, but MENU's previews and L2+R2, which are asked for; a
- * state the gauge keeps until told otherwise, so it is said at the start
- * and at each flip. An older gauge leaves both lines alone. */
-#define SIDE_LIGHTS_DARK_ON  "dark on"
-#define SIDE_LIGHTS_DARK_OFF "dark off"
+ * switch holds it, or for good (src/lightsdark.h, which alone says it), but
+ * MENU's previews and L2+R2, which are asked for; a state the gauge keeps
+ * until told otherwise, so it is said at the start and at each change. An
+ * older gauge leaves both lines alone. And there as a file for as long as it
+ * lasts, written before the line is said: a gauge that starts again reads it
+ * (plastron's gauge.c), so it knows what the one before it was told. */
+#define SIDE_LIGHTS_DARK_ON   "dark on"
+#define SIDE_LIGHTS_DARK_OFF  "dark off"
+#define SIDE_LIGHTS_DARK_FILE "/run/gauge-dark"
 
 /* "level volume 12 20" or "level brightness 3 11": the level as it changes,
  * val of max. snprintf's answer. */

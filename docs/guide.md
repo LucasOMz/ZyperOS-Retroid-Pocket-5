@@ -539,7 +539,8 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld, on any screen, in a game and over a port or your PICO-8, with the same lock as MP4's Lock Screen: the game or the port pauses, the screen goes dark and every button but the volume does nothing. A press shows the lock over what was on the screen, blurred; in MP4 with something playing or paused, over Now Playing or the video as they play, and a video playing stays in sight. Hold **SELECT+START** to unlock, a bar with a padlock filling at the top while you hold them, the padlock opening as it unlocks; the game or the port goes on where it was. Both chords' buttons and how long you hold to unlock (0.5 to 5 s) are in **MENU > System > Hotkeys** |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
-| **SELECT** | MP4, the music, audiobook and video player, from anywhere but a running game - the in-game menu included. Again to close it |
+| **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music, a book or a video on the card, **A** right after it opens MP4, their player |
+| **MENU+SELECT** (in game) | pauses the game under Quick Settings; the game goes on as you close it |
 | **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved. Save in the port first. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
 
 **On the Pixel 2:**
@@ -957,6 +958,21 @@ there while an adapter that has it too is in. With an adapter in, any Wi-Fi netw
 phone's, an Android handheld's or a laptop's. USB tethering from an Android
 phone or handheld is internet too, with no adapter (see **File transfer**):
 while it is on, Album Art is back, and Downloads' download works.
+
+### Quick Settings
+
+**SELECT** pulls Quick Settings down over the screen you are on: the home, a shelf, almost any menu or page. In a game SELECT is the game's, so press **MENU**, then **SELECT**, or hold MENU and press SELECT. Over your PICO-8, MENU then SELECT is MP4.
+
+At the top are the time, the date and the battery. Under them are the song, the brightness, the volume, and a tile for each thing you may want to change at once:
+
+- **The song:** **A** opens [MP4](#mp4), and **Y** plays or pauses it from any tile. The cursor starts here, so SELECT, then A is the way to MP4. It is not there on a card with nothing to play.
+- **Brightness** and **Volume:** LEFT and RIGHT change them. At the top, RIGHT held for a second, or pressed three times, opens [the boost](#past-the-top-the-boost), as the brightness and volume keys do.
+- **Wi-Fi** and **Bluetooth:** **A** turns Wi-Fi on or off on a Pixel 2. On the other handhelds, and for Bluetooth on all of them, **A** opens the page with the switch.
+- **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on.
+- **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice. Appearance and Auto Off are there where the page has room for them.
+- **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
+
+**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth and File Transfer are not there. Every setting here is the same one as in MENU.
 
 ### A game that takes a moment to start
 
@@ -3441,7 +3457,7 @@ While the page is open, MP4 keeps only a little sound waiting, so a step is hear
 
 MP4 plays the music, the audiobooks and the videos on the card. Its card at the end of
 the shelf opens MP4,
-the same as SELECT does: Now Playing when something is playing or paused, and
+the same as **SELECT**, then **A** does: Now Playing when something is playing or paused, and
 otherwise the **Library**, MP4's first page on a card with music. The Library
 is a short list with a picture of what each row holds: **Now Playing** while a
 song plays or is paused, **Playlists**, **Artists**, **Albums**, **Songs**, **Audiobooks**,
@@ -3538,13 +3554,13 @@ goes by the initial of whichever it is: an artist's, or an album's. Audiobooks
 go by author or by title; videos by Folder, each film or series by the name
 of the folder it is in (a film on its own by its own name), or by Title.
 
-**SELECT** opens MP4 from anywhere that is not a running game: the
-shelf, every menu, and the in-game menu, where the game waits paused
-underneath. Inside MP4, SELECT is Now Playing: it opens it from any page
-while a song plays or is paused, and closes it again back to that page, as
-you let it go. Opened straight onto Now Playing, SELECT again closes MP4.
-The music keeps playing either way; with START, SELECT locks the screen
-instead (below). B goes back one screen: Now Playing to the page it was opened
+**SELECT**, then **A** on the song opens MP4 from anywhere that is not a
+running game: the shelf, every menu, and the in-game menu, where the game
+waits paused underneath ([Quick Settings](#quick-settings)). Inside MP4 SELECT
+is Quick Settings too, as you let it go, and **A** on the song there is Now
+Playing, from any page while something plays or is paused. With START, SELECT
+locks the screen instead (below). Over your PICO-8, SELECT in MP4 is Now
+Playing itself, and closes it again. B goes back one screen: Now Playing to the page it was opened
 from, a page to the one before, and the Library out of MP4. The exceptions are Wi-Fi File Transfer and a
 Box Art fetch, which only keep working while they are on screen.
 
@@ -3583,8 +3599,8 @@ itself at the next start, on Now Playing, paused at the same second: the same
 song in the same album (in Shuffle All, the songs after it come in a new
 order), the same book at its place and speed, the same video at its picture.
 Press A to carry on. If a game was running too, the game comes back first,
-with its menu up: press SELECT there for Now Playing, paused at the same
-place. It keeps that place every thirty seconds while it plays,
+with its menu up: press SELECT there, then A, for Now Playing, paused at the
+same place. It keeps that place every thirty seconds while it plays,
 and at once when the launcher turns the handheld off, so after a sudden power
 cut it goes back at most half a minute. Something paused when the power went
 stays where it is, and MP4 waits to be opened.
@@ -3625,7 +3641,7 @@ as it unlocks. If the
 music stays paused past Auto Off, the device turns itself off with a book's
 place saved.
 
-With something playing or paused, SELECT goes straight to **Now Playing**: the
+With something playing or paused, SELECT, then A goes straight to **Now Playing**: the
 cover, the track, where in it you are, and what comes next.
 
 While it plays you can leave MP4 and keep listening. On the systems row and a
@@ -3642,13 +3658,13 @@ sound.
 | **L2/R2** | for a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks, a book and a video they do nothing, and say so with a sound |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; Fit or Fill, for a video; the speed for a book, 1x to 2x and 0.75x, kept for each book |
-| **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back. Subtitles, for a video |
-| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its Details, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
+| **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down or B goes back. Subtitles, for a video |
+| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its Details, where **Remove from Up Next** takes it out, and Up on the first row, or B, goes back |
 | **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |
-| **SELECT** | close Now Playing |
+| **SELECT** | Quick Settings |
 
 The foot of Now Playing shows the keys as the shelves do, a button and a word:
 A pause or play, B back, X Details, Y the play mode
@@ -3697,7 +3713,8 @@ turns the handheld off after it as usual.
 **While music plays, a running game is silent.** Only the game's own sound:
 the music, the volume keys and the FN switch on Mute all carry on as before. Pause
 the music, or let the album end, and the game is heard again within a tenth of
-a second. SELECT in the in-game menu is how to switch between them mid-game.
+a second. In a game, MENU, then SELECT opens Quick Settings, where Y pauses the
+music or plays it.
 
 A book's files and a series' episodes are a list over their shelf, with what
 is playing under a rule at the foot. A on one plays from there and opens Now

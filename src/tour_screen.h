@@ -14,6 +14,7 @@
 void tour_zyper_draw(void *ctx, float cx, float cy, float h, const tour_zyper *z);
 void tour_poweroff_draw(void *ctx, unsigned t, float cx, float cy, float h,
                         float from_x, Uint8 alpha);
+void tour_sheet(void *ctx, SDL_Rect stage, float down);
 void tour_settings(const app *a, int at[TOUR_CHOICES]);
 /* Whether Settings offers another button than MENU, and which (src/tour.h) */
 void tour_other_from(tour *t);

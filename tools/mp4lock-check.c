@@ -9,7 +9,7 @@
  * as it is held and the pill's life after. The hold for the settings pill
  * that fills over it (mp4lock_held_ms): none until the pair is down, its ms
  * while it is, up to Hold to Unlock's time, none again let go or opened.
- * And the pair, unlocked: SELECT + START locks, and SELECT alone closes MP4
+ * And the pair, unlocked: SELECT + START locks, and SELECT alone is a press
  * as it is let go. */
 #include <stdio.h>
 #include <string.h>
@@ -226,14 +226,14 @@ int main(void)
 	CHECK(l.locked && !mp4lock_awake(&l), "no music: POWER down with no press is nothing, as in Hold mode");
 	let_go(IN_POWER);
 
-	/* Unlocked: the pair locks, SELECT alone closes as it is let go */
+	/* Unlocked: the pair locks, SELECT alone counts as it is let go */
 	{
 		mp4chord c = { 0 };
 
 		memset(down, 0, sizeof down);
 		memset(pressed, 0, sizeof pressed);
 		press(IN_SELECT);
-		CHECK(mp4chord_step(&c, down, pressed) == MP4C_NONE, "SELECT down closes nothing yet");
+		CHECK(mp4chord_step(&c, down, pressed) == MP4C_NONE, "SELECT down is nothing yet");
 		memset(pressed, 0, sizeof pressed);
 		CHECK(mp4chord_step(&c, down, pressed) == MP4C_NONE, "nor held");
 		let_go(IN_SELECT);

@@ -454,6 +454,13 @@ void panel_return(void);
 /* A result over MP4 over a paused game stopped by that menu's power
  * rule: every screen above unwinds (main.c, beside the runner) */
 extern bool g_message_stopped;
+/* What a result shown from here on is over, for a screen that is no menu
+ * (Quick Settings over a game): `st`'s backdrop behind it and its rule for a
+ * POWER on it, as menu_run says it for its own. NULL: as it was. What it was
+ * comes back, for message_back */
+typedef struct { const menu_style *st; void *ctx; } message_under;
+message_under message_over(const menu_style *st, void *ctx);
+void message_back(message_under was);
 /* What MP4 is open over: NULL the shelf, else that menu's style and its
  * ctx; g_mp4_gone when its power rule ended what was underneath */
 extern const menu_style *g_mp4_over;
@@ -652,6 +659,9 @@ bool usb_drive_offered(void);
 bool replug_shown(void);
 void dev_ssh_tick(void);
 void xs_tick_behind(app *a);
+/* A step of all that goes on behind the screens but the downloads, which
+ * have the input's wait too (dlq_wait) */
+void tick_behind(app *a);
 void xs_end(void);
 void xfer_screen_way(app *a, int way);
 
@@ -696,6 +706,7 @@ typedef struct {
 typedef struct {
 	bool        on;             /* the server is up */
 	bool        shown;          /* its screen is open */
+	int         depth;          /* the covered pages under it as it opened (page_depth) */
 	bool        cable, hot;
 	/* On a phone's USB tethering (plat_phone_link): the cable's name, the
 	 * address the phone gave, the phone's browser; no SSH, no steps of the
@@ -885,6 +896,9 @@ void mp4_show(sysview *v, ml_kind kind);
 /* The same, shown and not saved: Show's list's cursor (src/ds/hover.h) */
 void mp4_show_only(sysview *v, ml_kind kind);
 void auto_off_save(int seconds);
+/* Auto Off told to the game that runs or waits paused: at its start, and when
+ * it is changed over the game */
+void game_idle_say(const app *a);
 void saver_save(int seconds);
 void saver_load(void);                 /* both, from the settings */
 void charge_limit_apply(void);
@@ -1005,12 +1019,44 @@ void player2_row_step(void);
 /* The Player 2 page over the paused game (src/player2_screen.c): the choice
  * of who plays player 2 at its top. True when X closed it: X is Quit from the
  * page as from the in-game menu's rows, and the caller, the menu, quits the
- * game as its Quit row does. */
-bool player2_page(app *a, SDL_Texture *bg);
+ * game as its Quit row does. `over` and its `ctx` are that menu, whose POWER
+ * what SELECT opens from the page takes (page_select). */
+bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx);
 bool is_port(const system_cfg *s);
 
 /* SELECT: MP4, over whatever is on screen */
 bool mp4_open(app *a, const menu_style *over, void *ctx);
+/* SELECT on a full page, the one place that says what it opens: Quick
+ * Settings where its door is open (src/sheetdoor.h), else MP4. Each page's
+ * loop calls it every pass with what is its own; NULL for a page that may be
+ * left and has nothing of its own to go on. */
+typedef struct {
+	bool stay;                 /* not now: deny, and nothing opens. The reason is in
+	                            * DESIGN.md 11.4's exceptions */
+	void (*step)(app *a);      /* the work the page's own loop steps (Report a Bug's
+	                            * logs, the page a phone opens for Private Network):
+	                            * it goes on under what opened, from tick_behind */
+	const menu_style *over;    /* the in-game menu the page is of, for its POWER */
+	void *ctx;
+	bool shelf;                /* the shelf itself, which draw_shelf draws: the sheet
+	                            * needs no frame of it kept (select_now) */
+} select_page;
+typedef enum {
+	SELECT_NOT,                /* not pressed, or refused */
+	SELECT_BACK,               /* opened, and back on the page: it draws again */
+	SELECT_RESUME,             /* the page and every menu close, g_menu_closing said: the
+	                            * paused game is to go on, for a recording that begins with
+	                            * it, or MP4 under them opens Now Playing (sheet_mp4_asks) */
+	SELECT_GONE                /* `over`'s POWER ended what the page is over */
+} select_end;
+select_end page_select(app *a, const select_page *p);
+/* The page is up and not in sight: what page_select opened is over it, so
+ * the corner shows what the page itself would, or the lock is */
+bool page_covered(void);
+/* How many pages stand covered under what is up now: a page opened over a
+ * covered one is in sight for as long as this is what it was at its opening */
+int page_depth(void);
+void page_under_tick(app *a);
 /* MP4 opening by itself on what a start resumed: Now Playing, paused, with
  * no sound (src/mp4_screen.c, src/mp4resume.h) */
 void mp4_resume_open(app *a);

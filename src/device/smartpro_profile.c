@@ -105,6 +105,8 @@ const device_profile device_profile_smartpro = {
 	.n_buttons = (int)(sizeof smartpro_buttons / sizeof smartpro_buttons[0]),
 	.model = &td_model_smartpro,
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	/* The old screens' shaders and the GPU consoles (N64, Dreamcast, PSP,
 	 * Saturn, NAOMI, Atomiswave) on the GPU path, as on the Brick, whose
 	 * PowerVR it shares and which has them on in releases from 1.1.0. Off,

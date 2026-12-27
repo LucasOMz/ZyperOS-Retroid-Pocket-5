@@ -152,6 +152,8 @@ bool plat_has_bluetooth(void)
 	closedir(dir);
 	return present;
 }
+bool plat_tile_switches_wifi(void)   { return active->tile_switches.wifi; }
+bool plat_tile_switches_bt(void)     { return active->tile_switches.bluetooth; }
 bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }

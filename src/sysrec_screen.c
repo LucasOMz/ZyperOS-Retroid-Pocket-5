@@ -96,6 +96,7 @@ static void say(bool over, toast_tone tone, const char *head, const char *body, 
 	if (!over) {
 		if (!picture) uisound_play(DS_SOUND_DENY);      /* a video that did not come */
 		mk_note(tone, head, body, picture);
+		mk_note_follows();
 	} else {
 		popup_picture(tone, head, body, picture);
 	}

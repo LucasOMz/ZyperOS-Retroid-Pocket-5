@@ -3,6 +3,8 @@
 #ifndef ZYPEROS_PIXELART_H
 #define ZYPEROS_PIXELART_H
 
+#ifndef ZYPEROS_PIXEL_PALETTE
+#define ZYPEROS_PIXEL_PALETTE
 static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'k', 0x2B2D2C},
 	{'s', 0x111310},
@@ -70,6 +72,7 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 	{'z', 0x4A6D0E},
 	{'+', 0x6F6D66},
 };
+#endif
 
 /* things/album-favorites: 13 x 11 cells */
 #define PIXEL_THINGS_ALBUM_FAVORITES_W 13

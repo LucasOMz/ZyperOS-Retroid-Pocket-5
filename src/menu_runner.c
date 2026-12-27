@@ -371,15 +371,20 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			g_menu_closing = true;
 			return MENU_LEFT_BACK;
 		}
-		/* The in-game menu too: its game is paused underneath, and MP4
+		/* Quick Settings where it opens (src/sheetdoor.h), else MP4. The
+		 * in-game menu too: its game is paused underneath, and either
 		 * borrows its backdrop and its power rule for as long as it is up.
 		 * Rebuilt on the way back, because anything may have changed while
 		 * MP4 covered it - a Bluetooth headset connecting, for one. */
 		/* Over a port's only when MP4 is kept playing over it (your
 		 * PICO-8, port_mp4_ready): launch.sh stops MP4 for every other */
-		if (a->in.pressed[IN_SELECT] && (!g_port_menu || port_mp4_ready(a))) {
-			if (mp4_open(a, st, ctx)) return MENU_LEFT_GONE;
-			continue;
+		if (!g_port_menu || port_mp4_ready(a)) {
+			switch (page_select(a, &(select_page){ .over = st, .ctx = ctx })) {
+			case SELECT_GONE:   return MENU_LEFT_GONE;
+			case SELECT_RESUME: return MENU_LEFT_BACK;
+			case SELECT_BACK:   continue;
+			case SELECT_NOT:    break;
+			}
 		}
 
 		/* A move is a press too: it drops what Zyper had booked */
@@ -542,6 +547,24 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 	return MENU_LEFT_GONE;
 }
 
+message_under message_over(const menu_style *st, void *ctx)
+{
+	const message_under was = { g_message_over, g_message_ctx };
+
+	if (!was.st) g_message_stopped = false;
+	if (st && (!was.st || st->backdrop || st->on_power)) {
+		g_message_over = st;
+		g_message_ctx = ctx;
+	}
+	return was;
+}
+
+void message_back(message_under was)
+{
+	g_message_over = was.st;
+	g_message_ctx = was.ctx;
+}
+
 /* One screen, one loop. Owns polling, power, idle, quit, back, volume,
  * brightness, the cursor and the whole frame, so that no screen can forget any
  * of them - which every menu defect this project has had came down to.
@@ -556,14 +579,7 @@ menu_exit menu_run(app *a, const menu_style *st,
 {
 	menu_exit how;
 	int lv;
-	const menu_style *previous = g_message_over;
-	void *previous_ctx = g_message_ctx;
-
-	if (!previous) g_message_stopped = false;
-	if (!previous || st->backdrop || st->on_power) {
-		g_message_over = st;
-		g_message_ctx = ctx;
-	}
+	const message_under was = message_over(st, ctx);
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
@@ -598,8 +614,7 @@ menu_exit menu_run(app *a, const menu_style *st,
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
-	g_message_over = previous;
-	g_message_ctx = previous_ctx;
+	message_back(was);
 	return how;
 }
 

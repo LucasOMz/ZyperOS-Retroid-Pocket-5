@@ -91,6 +91,7 @@ const device_profile device_profile_pixel2 = {
 	.n_buttons = (int)(sizeof pixel2_buttons / sizeof pixel2_buttons[0]),
 	.model = &td_model_pixel2,
 	.bluetooth = false,
+	.tile_switches = { .wifi = true },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_pixel2,

@@ -1026,6 +1026,10 @@ static void pages_run(app *a, page_no at)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		/* From the search for the server to the last choice an account is being
+		 * connected, and its key is not kept yet; not so for what one that is
+		 * connected shows, from its settings */
+		page_select(a, &(select_page){ .stay = !p->was_on && p->page != P_INTRO && p->page != P_NEED && p->page != P_DONE && p->page != P_FAIL });
 		levels_keys(&a->in, BOOST_HIDE);
 		if (menu_leaving(a) && menu_closing()) break;
 		if (!page_keys(p)) break;

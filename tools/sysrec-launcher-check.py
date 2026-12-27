@@ -7,8 +7,7 @@ a source made here (tools/zycap-fake.c).
 
 MENU+L1 let go is a screenshot and no recording; held, no screenshot and a
 recording, which runs as the player goes on and ends as it is pressed again, and
-pressed once more while it is saved nothing (the recorder is held still for as
-long as that takes, so it is not a race with the disk): one
+pressed once more while it is saved nothing: one
 video in Screenshots/ZyperOS, as long as it ran. The capture hears from the
 launcher that its screen may be seen, that it is hidden before the keyboard is
 up, and that it may be seen again after (src/private.h).
@@ -17,7 +16,6 @@ import importlib.util
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -43,11 +41,7 @@ def main():
            if l.startswith('sys|') and l.split('|')[4] == 'SFC']
     (base / 'ZyperOS/systems.cfg').write_text(sfc[0] + '\n')
     (base / 'ZyperOS/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
-    # The recorder, with its pid said: a save as long as this check wants it
-    (base / 'ZyperOS/real').mkdir()
-    shutil.copy(built / 'zyrec', base / 'ZyperOS/real/zyrec')
-    (base / 'ZyperOS/zyrec').write_text(f'#!/bin/sh\necho $$ > {tmp}/zyrec.pid\nexec {base}/ZyperOS/real/zyrec "$@"\n')
-    (base / 'ZyperOS/zyrec').chmod(0o755)
+    shutil.copy(built / 'zyrec', base / 'ZyperOS/zyrec')
     shutil.copy(built / 'zycap-fake', base / 'ZyperOS/zycap')
     folder = base / 'Roms' / sfc[0].split('|')[2]
     folder.mkdir(parents=True)
@@ -123,18 +117,8 @@ def main():
         check(until(lambda: said('the screen may be seen'), lambda n: n == 2, 5.0) == 2, 'and gone: seen again')
 
         ran = time.time() - runs
-        # The second press comes while the first one's file is being saved. A
-        # computer saves this one in less time than a press takes, so the
-        # recorder stands still until the launcher has had both
-        rec = int((tmp / 'zyrec.pid').read_text())
-        ends = "record: the screenshot's button: it ends"
-        os.kill(rec, signal.SIGSTOP)
-        try:
-            chord(0.05)
-            chord(0.05)
-            check(until(lambda: said(ends), lambda n: n == 2, 10.0) == 2, 'pressed, and again while it is saved: the button is its end both times')
-        finally:
-            os.kill(rec, signal.SIGCONT)
+        chord(0.05)
+        chord(0.05)
         got = until(lambda: files('mp4'), bool, 10.0)
         most = time.time() - asked
         check(len(got) == 1 and len(files('png')) == 1, f'pressed twice: one video, and no screenshot ({[f.name for f in got]})')

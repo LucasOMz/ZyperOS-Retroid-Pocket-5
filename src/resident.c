@@ -113,6 +113,7 @@ static bool d_shown;
  * beside this launcher in a folder whose copy was cut short, never does: its
  * RUNNING is taken instead, or a recording would keep the game black. */
 static bool d_says_shown;
+static bool d_begins;                 /* READY's begins=1 (plat_resident_begins) */
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
@@ -317,6 +318,7 @@ static bool dconnect(void)
 	while ((l = dline(400))) {
 		if (strncmp(l, "READY", 5) == 0) {
 			d_says_shown = strstr(l, "\tshown=1") != NULL;
+			d_begins = strstr(l, "\tbegins=1") != NULL;
 			if (strstr(l, "state=running")) {
 				unsigned t0 = plat_now_ms();
 				fprintf(stderr, "diatom: had a game running; stopping it\n");
@@ -1222,6 +1224,8 @@ bool plat_resident_refused(char *out, size_t n)
 	d_refused[0] = '\0';
 	return true;
 }
+
+bool plat_resident_begins(void) { return d_begins; }
 
 bool plat_resident_shown(void)
 {

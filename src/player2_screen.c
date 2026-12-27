@@ -331,7 +331,7 @@ static void p2_page_stop(app *a, SDL_Texture *bg, const system_cfg *q, p2_link c
 
 /* The page, from the in-game menu's row, over the paused game `bg`: true
  * when X closed it (panel.h) */
-bool player2_page(app *a, SDL_Texture *bg)
+bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 {
 	const system_cfg *q = &a->sys.systems[shelf_owner(a, a->sys_cursor,
 	                                      a->view[a->sys_cursor].cursor)];
@@ -355,8 +355,13 @@ bool player2_page(app *a, SDL_Texture *bg)
 		bool on = p2_state_now() == P2_WAITING || p2_state_now() == P2_CONNECTED;
 
 		plat_input_poll(&a->in);
+		mp4_poll();
 		ui_sounds_follow();
 		if (menu_leaving(a)) done = 1;
+		/* SELECT over the page as over the in-game menu's rows, with its
+		 * POWER, which ends the game: true when it did. Player 2 goes on
+		 * meanwhile (p2_tick, in every screen's loop). */
+		if (!done && page_select(a, &(select_page){ .over = over, .ctx = ctx }) == SELECT_GONE) done = 1;
 		levels_keys(&a->in, BOOST_HIDE);
 		/* Power stops the game from here, as from the in-game menu's
 		 * other pages; the game's end stops Player 2 */

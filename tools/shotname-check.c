@@ -163,6 +163,16 @@ int main(void)
 		rmdir(card);
 	}
 
+	{
+		char w[64] = "as it was";
+
+		ck(shot_where("/card/Screenshots/Nintendo 64/Zelda 2026-11-20 08.00.00.mp4", w, sizeof w) &&
+		   !strcmp(w, "Screenshots/Nintendo 64"), "the folder a notice names");
+		snprintf(w, sizeof w, "as it was");
+		ck(!shot_where("tools/fixtures/screenshot.png", w, sizeof w) &&
+		   !strcmp(w, "as it was"), "a path in no Screenshots folder: none");
+	}
+
 	printf("shotname: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

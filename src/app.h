@@ -19,6 +19,7 @@
 #include "mp4queue.h"
 #include "platform.h"
 #include "status.h"
+#include "topbar.h"
 #include "sysupdate.h"
 #include "texload.h"
 #include "toastart.h"
@@ -629,6 +630,13 @@ void mp4_before_delete(const char *abs);
  * asked for or stopped (at g_snap_force_vol's sound, -1 for the setting's),
  * the account's one async slot let go, and the titles read again */
 unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving);
+/* The same bar with the battery as `batt_mode` shows it (BATT_BOTH), at rest,
+ * for a screen that draws it into a picture of its own (Quick Settings'
+ * top line): the clock, the marks and the battery with its words, as the
+ * home's bar shows them. Where it drew goes to `out`, and the home's own
+ * boxes stay. */
+unsigned draw_topbar_as(SDL_Renderer *r, int theme, SDL_Color soft, bool moving, int batt_mode,
+                        topbar_drawn *out);
 int  header_half(void);
 unsigned title_phase(app *a);
 void snap_ask(const char *req, bool hold);
@@ -648,6 +656,10 @@ typedef struct { unsigned char st; unsigned asked_ms; } cover_state;
 extern ml_lib       g_mp4;
 extern char         g_mp4_root[CFG_STR * 2];
 extern unsigned     g_mp4_gen;
+/* One more each time a place on a shelf may be another game: every read of
+ * the shelves, a game renamed (File Transfer's page can, with any screen up)
+ * and one deleted. A page that keeps a game finds it again when it moved */
+unsigned            shelves_gen(void);
 extern cover_state *g_cov;
 extern int          g_mp4_kind;
 extern bool        *g_book_done;

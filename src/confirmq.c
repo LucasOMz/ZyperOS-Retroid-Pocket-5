@@ -248,6 +248,15 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_WHY_BAD_RUNTIME] = { "why-bad-runtime", NONE, S_LAUNCH_WHY_BAD_RUNTIME, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_PROGRAM] = { "why-program", NONE, S_LAUNCH_WHY_PROGRAM, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_CRASH] = { "why-crash", NONE, S_LAUNCH_WHY_CRASH, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
+	/* POWER's own way off, which saves a game that runs: nothing is lost. A
+	 * program of its own (a port) ends as POWER ends it, with no question. */
+	[CQ_POWER_OFF] = { "power-off", S_POWER_OFF, S_POWER_OFF_ASK, NONE, CANCEL, S_POWER_OFF, 0 },
+	[CQ_WIFI_OFF_XFER] = { "wifi-off-xfer", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_XFER,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_WIFI_OFF_SSH] = { "wifi-off-ssh", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SSH,
+	                      CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_WIFI_OFF_SHARE] = { "wifi-off-share", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SHARE,
+	                        CANCEL, S_KEYHINT_TURN_OFF, 0 },
 };
 
 const cq_def *cq_of(cq_id q)

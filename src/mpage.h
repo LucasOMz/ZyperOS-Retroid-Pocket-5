@@ -12,9 +12,10 @@
  * to the page under it (mp4_exit).
  *
  * The keys, on every page: A opens or plays, B goes back, L1 and R1 jump a
- * letter in a list by name and a page elsewhere, SELECT opens Now Playing
- * while something plays or is paused, MENU is MP4's menu, SELECT with START
- * locks; X and Y are the page's. */
+ * letter in a list by name and a page elsewhere, SELECT is Quick Settings,
+ * whose song is Now Playing, MENU is MP4's menu, SELECT with START locks; X
+ * and Y are the page's. Over your PICO-8 SELECT is Now Playing itself, while
+ * something plays or is paused. */
 #include <SDL.h>
 #include <stdbool.h>
 #include <stdint.h>

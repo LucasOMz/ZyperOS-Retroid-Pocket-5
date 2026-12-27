@@ -28,6 +28,7 @@
 #include "linebreak.h"
 #include "look.h"
 #include "panel.h"
+#include "sheetdoor.h"
 #include "store_art.h"
 #include "store_pic.h"
 #include "theme.h"
@@ -1260,10 +1261,8 @@ void store_page_run(app *a, const char *id, bool update)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) {
-			mp4_open(a, NULL, NULL);
-			redraw_now();
-		}
+		if (page_select(a, NULL) || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		if (!a->running) break;             /* POWER there */
 		levels_keys(&a->in, BOOST_HIDE);
 		now = anim_now();
 		if (closing) {

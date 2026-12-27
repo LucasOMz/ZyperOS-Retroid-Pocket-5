@@ -88,6 +88,8 @@ const device_profile device_profile_brickpro = {
 	.n_buttons = (int)(sizeof brickpro_buttons / sizeof brickpro_buttons[0]),
 	.model = &td_model_brickpro,
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	.gpu_shaders = true,
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,

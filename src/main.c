@@ -156,6 +156,7 @@
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "putdown_home.h"
+#include "quick.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
 #include "vidstate.h"    /* what is watched and started (DESIGN.md 11.93) */
@@ -246,6 +247,7 @@
 #include "shelfbuild.h"
 #include "shelfdir.h"
 #include "record.h"
+#include "shotname.h"
 #include "shots_screen.h"
 #include "esmedia.h"
 #include "gamern.h"
@@ -277,10 +279,12 @@
 #include "search_page.h"
 #include "gameinfo_screen.h"
 #include "lights_screen.h"
+#include "lightsdark.h"
 #include "shots.h"
 #include "cheats_screen.h"
 #include "menu_runner.h"
 #include "shelf_keys.h"
+#include "sheetdoor.h"
 #include "shelf_draw.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
@@ -3850,6 +3854,16 @@ static bool on_game_idle(void)
 	return true;
 }
 
+/* Unless on the charger - the feature exists to stop a game running
+ * unattended on battery, and plugged in there is no battery reason and no
+ * cost to leaving it. on_game_tick keeps this true if the cable changes
+ * mid-game. */
+void game_idle_say(const app *a)
+{
+	g_idle_secs = a->auto_off;
+	game_idle_tell(true);
+}
+
 /* "Getting hot" (src/heat.h, DESIGN.md 11.23): the chip's temperature, read
  * every HEAT_POLL_MS by every screen through idle_due and by a game's tick,
  * and said where it can be seen - Zyper's pop-up on the home and the shelves
@@ -4327,12 +4341,7 @@ void popup_picture(toast_tone tone, const char *head, const char *body, const ch
 	char where[CFG_STR * 2];
 
 	if (!body && path) {
-		const char *folder = strstr(path, "/Screenshots/");
-		const char *end = folder ? strrchr(path, '/') : NULL;
-
-		/* "Screenshots/Nintendo 64", where the file is */
-		if (folder && end > folder) snprintf(where, sizeof where, "%.*s", (int)(end - folder - 1), folder + 1);
-		else snprintf(where, sizeof where, "%s", path);
+		if (!shot_where(path, where, sizeof where)) snprintf(where, sizeof where, "%s", path);
 		body = where;
 	}
 	popup_show(&(notice){ .head = head, .body = body, .art = TOASTART_CAMERA, .tone = tone, .picture = path });
@@ -4970,7 +4979,7 @@ static void status_gather(status_marks *m, bool moving)
 
 		m->update = true;
 		m->update_pct = v->st.total ? (int)(v->st.done * 100 / v->st.total) : 0;
-	} else if (dlq_behind()) {
+	} else if (dlq_behind() || (page_covered() && dlq_busy())) {
 		/* The downloads going on behind the screen (src/dlq.h): the same
 		 * arrow into a tray, swept as far as the lanes have got; not on
 		 * their own page, which shows the run whole */
@@ -5026,7 +5035,9 @@ bool status_clock(time_t t, char *out, size_t n)
  * Returns how long until it changes by itself, in ms, and tells the shelf's
  * loop the same. */
 static topbar_drawn g_topbar;
-unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
+
+unsigned draw_topbar_as(SDL_Renderer *r, int theme, SDL_Color soft, bool moving, int batt_mode,
+                        topbar_drawn *out)
 {
 	topbar t = { .theme = theme, .soft = soft };
 	struct timespec ts;
@@ -5039,13 +5050,13 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	wait = status_blink(&t.marks);
 	/* MENU > Battery Icon > Percentage or Both: the charge in the cell
 	 * (src/topbar.c draws it); it changes as the marks do, once a percent */
-	t.num = g_batt_mode == BATT_PCT || g_batt_mode == BATT_BOTH;
+	t.num = batt_mode == BATT_PCT || batt_mode == BATT_BOTH;
 	/* Time Left or Both: "2h 15m" left of the battery when there is a time,
 	 * the time to full on the cable, and a frame every minute while it
 	 * shows, as the clock asks, so it counts down; "On hold" at the Charge
 	 * Limit and "Charged" when full. Nothing until a time comes, or where
 	 * none can (2026-12-11): the battery alone says the rest. */
-	if ((g_batt_mode == BATT_TIME || g_batt_mode == BATT_BOTH) && t.marks.batt >= 0) {
+	if ((batt_mode == BATT_TIME || batt_mode == BATT_BOTH) && t.marks.batt >= 0) {
 		corner_view cv = corner_view_now(&t.marks);
 
 		if (cv.kind == CORNER_TIME) {
@@ -5089,6 +5100,15 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	} else {
 		t.start = t.now = plat_now_ms();
 	}
+	/* Another screen's bar, drawn into its own picture: the same marks,
+	 * at rest (a picture that is kept shows the battery's fill, never the
+	 * second of its blink without it), and the home's boxes are not its */
+	if (out) {
+		t.marks.blink_off = false;
+		t.still = t.apart = true;
+		topbar_draw(r, &t, out);
+		return wait;
+	}
 	t.toast_k = hometoast_over_bar(&t.toast_x0, &t.toast_x1);
 	topbar_draw(r, &t, &g_topbar);
 	/* Every frame while it glides, as any motion asks */
@@ -5102,6 +5122,11 @@ unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
 	g_marks_w = g_topbar.marks_w;
 	g_pct_natural = g_topbar.batt_natural;
 	return wait;
+}
+
+unsigned draw_topbar(SDL_Renderer *r, int theme, SDL_Color soft, bool moving)
+{
+	return draw_topbar_as(r, theme, soft, moving, g_batt_mode, NULL);
 }
 
 /* MP4's own shelf of albums. It has the home's header since 2026-11-09 (the
@@ -6562,7 +6587,8 @@ leave_end panel_leave_run(app *a, void (*backdrop)(app *, void *, float),
 
 	for (;;) {
 		plat_input_poll(&a->in);
-		if (a->in.quit_requested || want_quit) {
+		/* ...and !running: quit under a lock that came in this poll */
+		if (a->in.quit_requested || want_quit || !a->running) {
 			a->running = false;
 			how = LEAVE_QUIT;
 			break;
@@ -6835,7 +6861,9 @@ int confirm_ask_ex(app *a, cq_id q, const char *text, const menu_style *over, vo
 		plat_input_poll(&a->in);
 		if (guard) ask_settle(a, guard);
 		ui_sounds_follow();
-		if (a->in.quit_requested) { a->running = false; answer = CQ_NONE; cut = true; break; }
+		/* ...and !running: the handheld turned off under a lock over the
+		 * question (src/menukeys_screen.c), which is no longer asked */
+		if (a->in.quit_requested || !a->running) { a->running = false; answer = CQ_NONE; cut = true; break; }
 		now = anim_now();
 		if (pressing) {
 			/* The answer pressing, then the panel goes: a press ends it at
@@ -8396,6 +8424,7 @@ static int port_menu_main(int argc, char **argv)
 	 * there - the port's - before the port has the display again */
 	uisound_release();
 	plat_input_quit();
+	quick_forget();
 	ui_quit();
 	plat_video_quit();
 	db_shutdown();
@@ -8619,6 +8648,13 @@ static bool restart_said_keys(app *a)
 			break;
 		}
 	return false;
+}
+
+/* Quick Settings over the screen as it is (sheet_fn). Nothing to show, or no
+ * picture of the screen to come down over: the press did nothing */
+static void quick_run(app *a, sheet_where w)
+{
+	if (!quick_open(a, w == SHEET_GAME ? QUICK_OVER_GAME : QUICK_AT_HOME)) uisound_play(DS_SOUND_DENY);
 }
 
 /* The home drawn once with the processor and shown, while the graphics come
@@ -8914,6 +8950,7 @@ static void after_picture(app *a, bool bar)
 	 * heard as soon as its player is open, at the level the codec has */
 	sounds_start();
 	stickcal_apply(db_dev());
+	side_lights_dark_start();
 	if (bar) {
 		home_saved_write(a);
 		icons_kept_begin(a);
@@ -8946,6 +8983,9 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 	plat_input_init();
 	/* MENU's chords on every screen: a screenshot, the lock */
 	mk_init(a);
+#ifdef ZYPEROS_DESK
+	desk_asks(quick_ask, mk_lock_now);
+#endif
 	/* ...and a recording of the whole system, which can be older than this
 	 * launcher */
 	plat_each_poll(every_poll);
@@ -8965,6 +9005,7 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 		 * reads them (src/stickcal.h): nothing where none was kept, or on a
 		 * handheld whose sticks take none */
 		stickcal_apply(db_dev());
+		side_lights_dark_start();
 		t_mark("settings");
 	}
 	/* Before ui_init, which is where the sizes are decided; it persists across
@@ -9459,6 +9500,12 @@ int main(int argc, char *argv[])
 		 * their most without it */
 		else if (!strcmp(argv[i], "--ask-rows") && i + 1 < argc) shot_ask_rows_spec = argv[++i];
 		else if (!strcmp(argv[i], "--confirm-fit")) shot_confirm_fit = true;
+		else if (!strcmp(argv[i], "--quick") && i + 1 < argc) {
+			shot_quick = atoi(argv[++i]);
+			while (i + 1 < argc && shot_quick_word(argv[i + 1])) i++;
+		}
+		else if (!strcmp(argv[i], "--quick-fit")) shot_quick_fit = 1;
+		else if (!strcmp(argv[i], "--quick-fit-red")) shot_quick_fit = 2;
 		else if (!strcmp(argv[i], "--controls-fit")) {
 			shot_controls_fit = "all";
 			if (i + 1 < argc && (!strcmp(argv[i + 1], "game") || !strcmp(argv[i + 1], "home")))
@@ -11362,6 +11409,11 @@ int main(int argc, char *argv[])
 		}
 	}
 
+	/* SELECT is Quick Settings from here on, on every screen and in a game's
+	 * menu, and MENU+SELECT in the game (src/sheetdoor.h) */
+	sheet_door(quick_run, true);
+	quick_door(true);
+
 	/* px2-open's commands, from here on: a game resumed at boot, the
 	 * tutorial and the shelf (src/ctl.h) */
 	ctl_start(&a);
@@ -11738,10 +11790,16 @@ int main(int argc, char *argv[])
 		dl_news_watch();
 		if (restart_said_keys(&a)) continue;
 
-		/* SELECT is MP4, on the shelf and on every screen but a running
-		 * game - see mp4_open. Before the shelf's own keys, which do not use
+		/* SELECT is Quick Settings, on the shelf and on every screen but a
+		 * running game - see page_select. Before the shelf's own keys, which do not use
 		 * it, so every layout gets it from this one line. */
-		if (a.in.pressed[IN_SELECT]) { mp4_open(&a, NULL, NULL); continue; }
+		/* Quick Settings, asked for with no key (quick_ask) */
+		if (quick_asked()) {
+			quick_open(&a, QUICK_AT_HOME);
+			if (!a.running) break;
+			continue;
+		}
+		if (page_select(&a, &(select_page){ .shelf = true })) continue;
 
 		/* MENU on the shelf is ZyperOS's own menu, the counterpart to the one
 		 * MENU opens in a game. It draws over the shelf and returns here.
@@ -11821,6 +11879,10 @@ int main(int argc, char *argv[])
 					rest = due > now ? due - now : 1;
 					if (rest > IDLE_REST_MS) rest = IDLE_REST_MS;
 				}
+				/* Quick Settings' first frame, made ahead on a home that
+				 * stands still with its own art done: a texture a pass,
+				 * and the next pass at once while more are to make */
+				if (last_render && texload_idle() && quick_warm(&a)) rest = 1;
 				/* Files on their way are taken in this loop's passes (File
 				 * Transfer's, and the games another handheld sends) */
 				plat_input_wait(xs_moving() || share_polls() ? 4 : rest);
@@ -11900,6 +11962,7 @@ done:
 		lib_free(&a.view[i].list);
 	}
 	page_fonts_quit();
+	quick_forget();
 	ui_quit();
 	IMG_Quit();
 	plat_input_quit();

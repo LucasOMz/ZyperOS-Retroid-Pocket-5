@@ -36,6 +36,7 @@
 #include "dsv.h"
 #include "ingame_screen.h"
 #include "menukeys_screen.h"
+#include "quick.h"
 #include "cheats_screen.h"
 #include "hudmenu_screen.h"
 #include "i18n.h"
@@ -78,6 +79,7 @@
 #include "shelf_draw.h"
 #include "shots_screen.h"
 #include "record.h"
+#include "sheetdoor.h"
 #include "shotname.h"
 #include "startfail.h"
 #include "coreopts_page.h"
@@ -831,7 +833,7 @@ static void p8_page_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {
 			uisound_play(DS_SOUND_BACK);
@@ -1136,7 +1138,7 @@ static void pm_install_loop(app *a, const system_cfg *s, SDL_Texture *icon)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; return; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, NULL);
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.pressed[IN_ACCEPT]) act = update_page_key(&p, "A");
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {
@@ -1643,6 +1645,10 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenukeys=%s",
 			         keys[0] ? "\t" : "", mk);
 	}
+	/* MENU+SELECT pauses for Quick Settings (PAUSED for=quick, game_sheet),
+	 * where it opens over a game */
+	if (sheet_opens(SHEET_GAME) && strlen(keys) + 13 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%smenuquick=1", keys[0] ? "\t" : "");
 	/* A hold of the screenshot's chord is a recording, on a handheld
 	 * that makes them (src/record.h) */
 	record_run_keys(s, shots, keys, sizeof keys);
@@ -2294,14 +2300,8 @@ static void launch_on_run(app *a)
 			 * above, which is where the first version put it and is the same
 			 * mistake the paragraph below describes: that branch is the one a
 			 * game with no achievements never takes, so Auto Off only ever
-			 * worked for games that happened to have a cached set.
-			 *
-			 * Unless on the charger - the feature exists to stop a game
-			 * running unattended on battery, and plugged in there is no
-			 * battery reason and no cost to leaving it. on_game_tick keeps
-			 * this true if the cable changes mid-game. */
-			g_idle_secs = a->auto_off;
-			game_idle_tell(true);
+			 * worked for games that happened to have a cached set. */
+			game_idle_say(a);
 
 			/* The first play of this game: nothing was cached, so there is a
 			 * set to go and find. Out here and not inside the chv_load branch
@@ -2366,6 +2366,7 @@ static void launch_on_run(app *a)
 					if (!strcmp(why, "quit")) gm_quit();
 					else if (!strcmp(why, "reset")) game_reset_ask(a);
 					else if (!strcmp(why, "lock")) game_lock(a);
+					else if (!strcmp(why, "quick")) game_sheet(a);
 					/* POWER clicked with music playing: the same lock */
 					else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
 					/* The other linked handheld's menu: this game is

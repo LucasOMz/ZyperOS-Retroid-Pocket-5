@@ -55,6 +55,9 @@ typedef struct {
 	/* The screensaver step's picture of choice `i` (src/saver_pick.h) on the
 	 * small screen `screen`. NULL draws them as empty frames. */
 	void (*saver)(SDL_Renderer *r, int i, const SDL_Rect *screen);
+	/* The Quick Settings step's sheet in `stage`, `down` of the way
+	 * (quick_scene). NULL draws none. */
+	void (*sheet)(void *ctx, SDL_Rect stage, float down);
 } tour_hooks;
 
 /* The whole screen for `t` at `now`: the welcome, a step, or the finish.

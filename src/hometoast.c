@@ -68,6 +68,22 @@ static void first_gone(void)
 
 bool hometoast_on(void) { return g_n > 0; }
 
+bool hometoast_drop(const char *head, const char *body)
+{
+	float k, rise;
+
+	for (int i = 0; i < g_n; i++) {
+		if (strcmp(g_q[i].head, head) || strcmp(g_q[i].body, body)) continue;
+		/* Its time over, and only not drawn since */
+		if (i == 0 && g_said && !songpop_at(&g_life, plat_now_ms(), &k, &rise)) return false;
+		if (i == 0) first_gone();
+		else memmove(g_q + i, g_q + i + 1, (size_t)(--g_n - i) * sizeof *g_q);
+		redraw_now();
+		return true;
+	}
+	return false;
+}
+
 void hometoast_clear(void)
 {
 	while (g_n > 0) first_gone();

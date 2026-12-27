@@ -20,6 +20,7 @@
 #include "mp4thumb.h"
 #include "nowplaying_screen.h"
 #include "platform.h"
+#include "sheetdoor.h"
 #include "theme.h"
 #include "topbar.h"
 #include "ui.h"
@@ -123,7 +124,9 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	if (p->side) p->side(a, p, &sf, &b, wait);
 
 	nh = p->hints ? p->hints(p, h) : 0;
-	if (mpage_loaded() && !p->in_now && nh < KEYHINTS_MAX) h[nh++] = (key_hint){ "SELECT", T(S_MP4_LIB_NOW) };
+	/* Over your PICO-8: anywhere else SELECT is Quick Settings, which no
+	 * page's foot names */
+	if (sheet_place() == SHEET_PORT && mpage_loaded() && !p->in_now && nh < KEYHINTS_MAX) h[nh++] = (key_hint){ "SELECT", T(S_MP4_LIB_NOW) };
 	nh = keyhints_one_row(h, nh, sf.keys.w, KEYHINTS_GAP_SPREAD, keyhints_width, NULL);
 	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2, KEYHINTS_SPREAD,
 	              true, 255);
@@ -245,6 +248,7 @@ mp4_exit mpage_run(app *a, mpage *p)
 		unsigned state, now;
 		int was = p->cursor, k;
 		mp4_exit got;
+		mp4_quicked quick;
 
 		mp4_screen_poll();
 		if (cover_answers()) dirty = true;
@@ -267,6 +271,11 @@ mp4_exit mpage_run(app *a, mpage *p)
 			continue;
 		}
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
+		quick = mp4_quick(a, &how);
+		if (quick == MP4Q_LEAVE) break;
+		if (quick == MP4Q_NOW && p->in_now) break;   /* the tape is under it */
+		if (quick == MP4Q_DRAW) { dirty = true; continue; }
+		if (select_waits()) dirty = true;    /* the frame it keeps is drawn now */
 
 		if (p->in_now && p->cursor == 0 && a->in.pressed[IN_UP]) { uisound_play(DS_SOUND_BACK); break; }
 		if (p->tabs && p->turn)
@@ -329,9 +338,12 @@ mp4_exit mpage_run(app *a, mpage *p)
 			continue;
 		}
 		if (mp4_select()) {
-			/* SELECT: Now Playing, while there is one */
+			/* SELECT over your PICO-8: Now Playing, while there is one */
 			if (!mpage_loaded()) { uisound_play(DS_SOUND_DENY); continue; }
 			uisound_play(DS_SOUND_ACCEPT);
+			quick = MP4Q_NOW;
+		}
+		if (quick == MP4Q_NOW) {
 			got = mp4_now_screen(a);
 			if (mpage_after(a, got, &how)) break;
 			mp4_input_reset();
@@ -417,9 +429,15 @@ void mpage_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 
 int bottom_menu_run(app *a, bottom_run *b, bool rise)
 {
+	const unsigned gen = g_mp4_gen;
 	int picked = BOTTOM_CLOSED;
 	uint32_t due = 0;
 	bool dirty = true;
+	select_end end;
+
+	/* What Quick Settings asked over a menu before this one is the screen's
+	 * under them both (mp4_quick) */
+	if (sheet_mp4_asks() != SHEET_ASKS_NOTHING) return BOTTOM_CLOSED;
 
 	if (b->rows) b->rows(b);
 	if (b->m.nrows < 1) return BOTTOM_CLOSED;
@@ -452,6 +470,16 @@ int bottom_menu_run(app *a, bottom_run *b, bool rise)
 		}
 		if (g_mp4_gone) { picked = BOTTOM_GONE; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); picked = BOTTOM_GONE; break; }
+		if ((end = page_select(a, NULL)) != SELECT_NOT) {
+			mp4_input_reset();
+			if (end == SELECT_GONE || g_mp4_gone || !a->running) { picked = BOTTOM_GONE; break; }
+			/* The sheet's song, MP4 to close, or a library read again: the
+			 * menu closes, and the screen under it sees to that */
+			if (end == SELECT_RESUME || sheet_mp4_asks() != SHEET_ASKS_NOTHING || gen != g_mp4_gen) break;
+			dirty = true;
+			continue;
+		}
+		if (select_waits()) dirty = true;    /* the frame it keeps is drawn now */
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_X] || a->in.pressed[IN_MENU]) {
 			uisound_play(DS_SOUND_BACK);
 			break;

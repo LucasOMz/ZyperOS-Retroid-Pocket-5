@@ -144,10 +144,11 @@ static void tb_link(void)
 
 /* A frame's look at I'm Done's send: the Last Step with the ticket once the
  * Board has the logs; step 3 again, saying why, where it did not */
-static void tb_step_logs(void)
+static void tb_step_logs(app *a)
 {
 	rs_stage st;
 
+	(void)a;
 	if (!g_tb.sending) return;
 	st = reportsend_step();
 	if (st == RS_SENT) {
@@ -345,7 +346,7 @@ void testbuild_screen(app *a)
 			return;
 		}
 		if (menu_leaving(a)) done = true;
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		page_select(a, &(select_page){ .step = tb_step_logs });
 		if (!done && a->in.pressed[IN_ACCEPT]) {
 			if (g_tb.step == TB_START && !g_tb.sending) {
 				uisound_play(DS_SOUND_ACCEPT);
@@ -356,7 +357,7 @@ void testbuild_screen(app *a)
 			uisound_play(DS_SOUND_DENY);
 		}
 		levels_keys(&a->in, BOOST_HIDE);
-		tb_step_logs();
+		tb_step_logs(a);
 
 		if (!panel_frame(a, lv, &k)) continue;
 		tick_tint(a);

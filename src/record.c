@@ -45,6 +45,7 @@
 
 static bool g_refused;
 static bool g_own;                    /* Diatom records the game that is up */
+static bool g_own_can;                /* RUN named the encoder for it */
 static char g_shots[CFG_STR * 4];     /* the game's, for the whole screen's recording */
 static int  g_told;                   /* recwhole= as Diatom has it */
 static bool g_timed;                  /* ...and recms= from its first picture on */
@@ -64,7 +65,7 @@ void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t 
 	const recsys on = recsys_of(s->tag);
 	char bin[512], add[560];
 
-	g_own = false;
+	g_own = g_own_can = false;
 	snprintf(g_shots, sizeof g_shots, "%s", shots);
 	g_told = whole_now();
 	g_timed = sysrec_ms() > 0;
@@ -79,6 +80,7 @@ void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t 
 	if (access(bin, X_OK) != 0) return;
 	if (on == RECSYS_OFF) snprintf(add, sizeof add, "rec=off");
 	else snprintf(add, sizeof add, "rec=%s%s", bin, on == RECSYS_ALL ? "\trecgpu=1" : "");
+	g_own_can = on != RECSYS_OFF;
 	key_on(keys, n, add);
 }
 
@@ -245,6 +247,7 @@ void record_half_over(void)
 }
 
 bool record_games(void) { return g_own; }
+bool record_games_can(void) { return g_own_can; }
 bool record_runs(void) { return g_own || sysrec_runs(); }
 void record_game_over(void) { g_own = false; }
 
@@ -252,8 +255,12 @@ void record_game_over(void) { g_own = false; }
  * once it is over */
 static void say(bool over, toast_tone tone, const char *head, const char *body, const char *picture)
 {
-	if (!over) mk_note(tone, head, body, picture);
-	else popup_picture(tone, head, body, picture);
+	if (!over) {
+		mk_note(tone, head, body, picture);
+		mk_note_follows();
+	} else {
+		popup_picture(tone, head, body, picture);
+	}
 }
 
 void record_shared(bool over)
@@ -261,6 +268,8 @@ void record_shared(bool over)
 	if (!over) uisound_play(DS_SOUND_DENY);
 	say(over, TOAST_WARNING, T(S_HOTKEYS_REC_SHARED), T(S_HOTKEYS_REC_SHARED_LINE), NULL);
 }
+
+void record_say_failed(void) { say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), "", NULL); }
 
 /* In the game's menu: Diatom answers once the file is whole */
 static void stop_paused(void)
@@ -275,7 +284,7 @@ static void stop_paused(void)
 	}
 	if (strstr(l, "path=")) record_said(NULL, strstr(l, "end=room") ? "rec-saved-full" : strstr(l, "end=size") ? "rec-saved-big" : "rec-saved",
 	                                    strstr(l, "path=") + 5);
-	else say(false, TOAST_FAILED, T(S_HOTKEYS_REC_FAILED), "", NULL);
+	else record_say_failed();
 }
 
 void record_stop(void)

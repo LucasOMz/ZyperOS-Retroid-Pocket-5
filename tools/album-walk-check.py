@@ -149,8 +149,7 @@ def under_menu(binary, desk, rs, dw, tmp):
         check(w.up('systems'), 'photos: the home is up, on Album')
         check(w.step('a', 'Album Library', 'Pictures/Photo 14.jpg'), 'A opens its page, on the newest photo')
         # MP4 lets go of what the workers have, and the page asks again after
-        w.press('select')
-        check(dw.until(lambda: not w.at('Album Library')), 'SELECT: MP4, before they are in')
+        check(w.mp4('MP4 / Library'), "SELECT, and A on the song's tile: MP4, before they are in")
         check(w.step('b', 'Album Library', 'Pictures/Photo 14.jpg'), 'B: the page again')
         if read in w.text():
             print('  note the photos were read before MENU was pressed: nothing to see under the menu')

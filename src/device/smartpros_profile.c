@@ -83,6 +83,8 @@ const device_profile device_profile_smartpros = {
 	 * attaches it (plastron's board/smartpros init.d/bluetooth, hciattach's
 	 * aic type), for headsets and pads as on the Brick */
 	.bluetooth = true,
+	/* Neither tile switches yet: not seen on one */
+	.tile_switches = { .wifi = false, .bluetooth = false },
 	/* The GPU path, Diatom's GLES on the Mali-G57 (ARM's own driver, which
 	 * the installer puts on the card) */
 	.gpu_shaders = true,

@@ -2475,8 +2475,18 @@ void plat_side_lights_set(side_lights on)
  * when no gauge is there to read it */
 void plat_side_lights_say(const char *line) { side_lights_say_to(SIDE_LIGHTS_FIFO, line); }
 #else
-side_lights plat_side_lights(void) { return LIGHTS_DEFAULT; }
-void plat_side_lights_set(side_lights on) { (void)on; }
+static side_lights desk_lights = LIGHTS_DEFAULT;
+side_lights plat_side_lights(void) { return desk_lights; }
+/* Said, for a check to read (tools/fnswitch-walk-check.py), and kept for the
+ * run alone */
+void plat_side_lights_set(side_lights on)
+{
+	char line[SIDE_LIGHTS_LINE_MAX];
+
+	side_lights_line(on, line, sizeof line);
+	fprintf(stderr, "desk: side lights set: %s\n", line);
+	desk_lights = on;
+}
 void plat_side_lights_say(const char *line) { (void)line; }
 #endif
 

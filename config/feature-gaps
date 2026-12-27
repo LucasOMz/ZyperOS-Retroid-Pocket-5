@@ -213,6 +213,7 @@ r36h | Rumble | none | it has no motor
 rg35xxsp | Rumble | untried | nobody has felt it on an RG35XX SP yet // the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names | pull/1593
 r46h | Rumble | untried | nobody has felt it yet, and some units may have no motor
 * | FN Switch | none | it has no such switch
+* | Quick Settings (SELECT) | part | the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one // `tile_switches` in its profile
 
 # Display
 rg35xxsp | Screen Colors and Night Mode | untried | nobody has seen its colors change on an RG35XX SP yet // its kernel gives the timing controller's gamma table (`patches/linux/0164-drm-sun4i-the-lcd-tcon-gamma-table.patch`) | pull/1375 pull/1593

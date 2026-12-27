@@ -773,6 +773,20 @@ def bluetooth(h):
     return yes() if h.v("bluetooth") else lacks(h, "bluetooth", "no Bluetooth")
 
 
+def quick_settings(h):
+    pages = [name for name, there, field in (("Wi-Fi", has_wifi(h), "tile_switches.wifi"),
+                                             ("Bluetooth", h.v("bluetooth") or h.v("usb_bluetooth"),
+                                              "tile_switches.bluetooth"))
+             if there and not h.v(field)]
+    if not pages:
+        return yes()
+    said = " and ".join(pages)
+    return partly(f"{said} by {'their' if len(pages) > 1 else 'its'} page",
+                  f"its profile's `tile_switches` is off for {said}",
+                  f"A on the {said} tile{'s' if len(pages) > 1 else ''} opens the page with the switch, until the switch "
+                  "has been seen on a real one")
+
+
 def player2(h):
     return yes() if h.v("player2") else lacks(h, "player2", "not built and tried on it")
 
@@ -1789,6 +1803,13 @@ ROWS = [
             "its Diatom port",
         check="`make check-rumble`, `make check-devices`",
         guide="rumble"),
+    row("Controls", "Quick Settings (SELECT)",
+        "Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, "
+        "A on that tile opens the page with the switch",
+        quick_settings, ["tile_switches.wifi", "tile_switches.bluetooth", "usb_bluetooth"],
+        add="the profile's `tile_switches`, each once its tile's switch was seen on one",
+        check="`make check-quick`, `make check-quick-fit`, `make check-select-walk`", guide="quick-settings",
+        since="1.1.3"),
     row("Controls", "MENU on a handheld with no MENU key",
         "Yes on every handheld: the launcher's own. The tutorial's MENU lesson finds a unit whose key is missing, and "
         "the button the player answers with is MENU from then on (`mb_no_key`, `src/menubutton.h`)",
@@ -2809,6 +2830,7 @@ SITE = {
     "Stick calibration": ("Stick calibration", False),
     "Rumble": ("Rumble", True),
     "FN Switch": ("FN Switch", False),
+    "Quick Settings (SELECT)": ("Quick Settings on SELECT", False),
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
     "Shows and films in MP4": None,

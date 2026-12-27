@@ -230,7 +230,8 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
     """One start of the launcher on `card`; its log. Every wait in it is for
     the event it names (until):
       - `ready`, a string the screen it starts on draws: the start is there;
-      - each of `steps`, (KEY, TEXT): KEY pressed and let go (a press and a
+      - each of `steps`, (KEY, TEXT): KEY ('mp4': deskwalk's to_mp4, the way
+        to MP4 from anywhere) pressed and let go (a press and a
         let-go in one pass are a tap to every screen), then TEXT drawn by
         the screen it opens - so no press lands on a screen before it reads
         keys, and none is still held at the next (desk's `tap` holds 80 ms,
@@ -275,7 +276,11 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
                 try:
                     if waited(lambda: seen(log(), ready), f'{ready!r} drawn'):
                         for key, text in steps:
-                            deskwalk.tap(sock, key)
+                            if key == 'mp4':
+                                if not waited(lambda: deskwalk.to_mp4(sock), "SELECT, and A on the song's tile"):
+                                    break
+                            else:
+                                deskwalk.tap(sock, key)
                             if not waited(lambda: seen(log(), text), f'{key}: {text!r} drawn'):
                                 break
                         else:
@@ -437,22 +442,22 @@ def main():
               f'the row says paused now, at the same second ({row(card)!r})')
         game_left_running(card)
         row(card, f'playing\talbum\t42.0\t{VIDEO}', True)
-        log = start(desk, tmp, card, 'game-video-select', MENU, steps=(('select', NOW),), game=True)
+        log = start(desk, tmp, card, 'game-video-select', MENU, steps=(('mp4', NOW),), game=True)
         check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and drawn(log, 'Sintel') and seen(log, NOW),
-              "SELECT in the game's menu: Now Playing on the video, Paused")
+              "SELECT in the game's menu, then A on the song's tile: Now Playing on the video, Paused")
         game_left_running(card)
-        # SELECT with nothing held: MP4's Library
-        log = start(desk, tmp, card, 'game-video-again', MENU, steps=(('select', SHELF),), game=True)
+        # MP4 with nothing held: its Library
+        log = start(desk, tmp, card, 'game-video-again', MENU, steps=(('mp4', SHELF),), game=True)
         check('mp4: resumed' not in log and not drawn(log, NOW),
               'the next start opens nothing: it was not heard')
 
         print('a song playing over a game:')
         game_left_running(card)
         row(card, f'playing\talbum\t83.4\t{SONG}', True)
-        log = start(desk, tmp, card, 'game-song', MENU, steps=(('select', NOW),), game=True,
+        log = start(desk, tmp, card, 'game-song', MENU, steps=(('mp4', NOW),), game=True,
                     settle=says(f'paused\talbum\t83.4\t{SONG}'))
         check(f'mp4: resumed {SONG} at 83.4, paused' in log, 'MP4 holds the song under it, paused at its second')
-        check(drawn(log, 'Open Road') and seen(log, NOW), "SELECT in the game's menu: Now Playing on the song, Paused")
+        check(drawn(log, 'Open Road') and seen(log, NOW), "SELECT in the game's menu, then A on the song's tile: Now Playing on the song, Paused")
         check(row(card) == f'paused\talbum\t83.4\t{SONG}',
               f'the row says paused now, at the same second ({row(card)!r})')
     finally:

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "album_read.h"
 #include "meshd.h"
+#include "mesh_screen.h"
 #include "border_page.h"
 #include "syncd.h"
 #include "xfer_screen.h"
@@ -31,6 +32,7 @@
 #include "look.h"
 #include "mdns.h"
 #include "menu_panel.h"
+#include "menukeys_screen.h"   /* the lock over the page */
 #include "mp4_screen.h"
 #include "mp4c.h"
 #include "pace.h"
@@ -1976,6 +1978,9 @@ static bool xs_open(app *a, int way)
 	const bool  hot   = !cable && !phone && xfer_wants_hotspot(a);
 	bool        due   = g_xs.rescan_due;
 
+	/* One server: a private network's sign-in page under this one gives it
+	 * up, or a browser would find the sign-in at File Transfer's address */
+	mesh_code_end();
 	memset(&g_xs, 0, sizeof g_xs);
 	g_xs.rescan_due = due;
 	g_xs.cable = cable;
@@ -2093,6 +2098,12 @@ static bool xs_open(app *a, int way)
 	        plat_now_ms() - t0, t_link - t0, t_art - t_link, t_sys - t_art, plat_now_ms() - t_sys);
 	return true;
 }
+
+/* Its own screen up and nothing over it: what SELECT opens there, and the
+ * lock, leave the transfer as behind the shelf. The page may itself have been
+ * opened from Quick Settings, over one that is covered: so the depth it was
+ * opened at, and not page_covered */
+static bool xs_in_sight(void) { return g_xs.shown && page_depth() == g_xs.depth && !mk_locked(); }
 
 /* The server's slice of a frame, whichever screen is up: bounded, like
  * everything in a frame (httpd.h). */
@@ -2270,7 +2281,7 @@ void xs_tick(app *a)
 	/* Behind the shelf: the stop the question asked for, once the files on
 	 * their way are in; the hotspot gone; the cable out; and half an hour of
 	 * nobody asking anything. On its screen, the screen does these. */
-	if (!g_xs.shown) {
+	if (!xs_in_sight()) {
 		bool quiet = hare_inflight() == 0 && sshlink_sessions() == 0 &&
 		             !(g_xs.hot && hotspot_phones() > 0);
 
@@ -2295,7 +2306,7 @@ void xs_tick(app *a)
 /* From tick_theme: behind the shelf only, since the screen drives it itself */
 void xs_tick_behind(app *a)
 {
-	if (g_xs.on && !g_xs.shown) xs_tick(a);
+	if (g_xs.on && !xs_in_sight()) xs_tick(a);
 }
 
 /* The shelf's turn: read again once the files that arrived behind it have
@@ -2308,7 +2319,7 @@ bool xs_shelf_due(void)
 		g_xs.rescan_due = false;
 		return true;
 	}
-	if (g_xs.on && !g_xs.shown && hare_shelf_changed() && hare_inflight() == 0 &&
+	if (g_xs.on && !xs_in_sight() && hare_shelf_changed() && hare_inflight() == 0 &&
 	    plat_now_ms() - g_xs.moved_at > XS_SHELF_MS) {
 		hare_shelf_seen();
 		return true;
@@ -2322,7 +2333,7 @@ bool xs_row_cable(void) { return g_xs.cable || g_xs.phone; }
  * upload on its way (status.h). Not while its own screen is up. */
 void xs_mark(status_marks *m)
 {
-	m->xfer = g_xs.on && !g_xs.shown;
+	m->xfer = g_xs.on && !xs_in_sight();
 	m->xfer_moving = m->xfer && xs_moving();
 	m->xfer_pct = m->xfer_moving && g_xs.st.up_total > 0
 	            ? (int)(g_xs.st.up_got * 100 / g_xs.st.up_total) : 0;
@@ -2658,7 +2669,7 @@ void xfer_screen_way(app *a, int way)
 	/* Left alone on the cable, Auto Off's time turns the screen off, or
 	 * only dims it while files move (src/pace.h, pace_screen_step) */
 	pace_screen scr;
-	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at;
+	unsigned   asked_at = plat_now_ms(), opened_at, pass_at = 0, drawn_at, unlocks = mk_unlocks();
 	bool       first = true;
 
 	/* Not beside Share Games' games: the server is one, and its hotspot.
@@ -2669,9 +2680,15 @@ void xfer_screen_way(app *a, int way)
 		result_message(a, T(S_SHARE_ROW), share_busy_text());
 		return;
 	}
+	/* Quick Settings over this page has a tile for it: a second one, and
+	 * the first is there again after it */
+	const bool under = g_xs.on && g_xs.shown;
+	const int  under_depth = g_xs.depth;
+
 	if (!g_xs.on && !xs_open(a, way)) return;
 	opened_at = plat_now_ms();
 	g_xs.shown = true;
+	g_xs.depth = page_depth();
 	lv = panel_open();
 	pace_init(&pc, plat_now_ms());
 	pace_screen_init(&scr, plat_now_ms());
@@ -2816,6 +2833,15 @@ void xfer_screen_way(app *a, int way)
 		/* The launcher stopping: the hotspot too (xfer_stop), or Wi-Fi stays
 		 * off under a hostapd nobody stops until the next transfer screen */
 		if (a->in.quit_requested) { xs_end(); a->running = false; return; }
+		/* Locked and opened again in the poll: the transfer went on there
+		 * as behind the shelf, and may have ended; the light is on, and its
+		 * clock begins again */
+		if (!g_xs.on) break;
+		if (unlocks != mk_unlocks()) {
+			unlocks = mk_unlocks();
+			pace_screen_init(&scr, plat_now_ms());
+			pc.drawn = false;
+		}
 
 		/* The screen's light, ahead of every press: a press that lights a
 		 * dark or dim screen is the light's alone, POWER's too, as on the
@@ -2879,6 +2905,17 @@ void xfer_screen_way(app *a, int way)
 				redraw_now();
 				continue;
 			}
+		}
+		/* SELECT: the transfer goes on behind what it opens as it does
+		 * behind the shelf, its mark in the corner (xs_in_sight). Back on
+		 * this page the light's clock begins again; one that ended
+		 * meanwhile, as behind the shelf, has no page to come back to. Not
+		 * from the question, which waits for its answer. */
+		if (page_select(a, &(select_page){ .stay = view == WAY_ASK })) {
+			pace_screen_init(&scr, plat_now_ms());
+			pc.drawn = false;
+			redraw_now();
+			continue;
 		}
 		/* The files the question let finish are in: closed */
 		if (hare_closing() && hare_inflight() == 0) { stop = true; done = true; }
@@ -2991,6 +3028,10 @@ void xfer_screen_way(app *a, int way)
 	ram_idle_set(false);
 	panel_close(a, lv, false);
 	g_xs.shown = false;
+	if (under && g_xs.on && !stop && !g_xs.hot_failed) {
+		g_xs.shown = true;
+		g_xs.depth = under_depth;
+	}
 	/* The hotspot failing ends it as Y does; anything else that ended the
 	 * loop left it running behind the shelf */
 	if (g_xs.on && (stop || g_xs.hot_failed)) xs_stop(a, true);

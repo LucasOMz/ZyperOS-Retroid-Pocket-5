@@ -81,6 +81,7 @@ db_paths_ready
 db_set_str
 db_shutdown
 db_write_boot_env
+desk_asks two pointers kept, desk mode only
 dev_ssh_tick
 devmode_unlocked
 devmode_usb
@@ -170,7 +171,6 @@ mm_reset
 mp4_file_albums
 mp4_follow_main
 mp4_hand_take
-mp4_open
 mp4_poll
 mp4_resume_open
 mp4_setup
@@ -190,6 +190,7 @@ on_charger
 p2_setup
 p8_take_now
 page_fonts_init
+page_select a key of the home, no work
 paths_init
 phone_link_follow
 pick_folder_main the launcher started for the folder picker alone (--pick-folder): a program of its own that draws no home, and main() returns with it
@@ -255,6 +256,9 @@ putdown_home_light the light back up as the home is left
 putdown_home_passed one stamp
 putdown_load three settings, before the home's clock starts
 puts
+quick_asked a flag of desk mode
+quick_door sets a flag
+quick_open only when desk mode asked for the sheet
 ra_creds_load
 ra_flush_poll
 ra_flush_take_sent
@@ -291,6 +295,7 @@ share_shot_parse a flag of --shot
 share_shot_set a flag of --share
 share_start tells the engine its folders; it listens from the home's own pass
 share_tick in the loop, while another handheld's games come
+sheet_door sets a pointer
 shelf_album_pass
 shelf_folders_from_card
 shelf_letter_jump
@@ -302,7 +307,9 @@ shot_card2_set
 shot_loadstate_take
 shot_motion
 shot_portload_take
+shot_quick_word a word of --quick, a shot's alone
 shot_status_parse
+side_lights_dark_start lights the player made dark must not be lit until the work that waits; one look for a file, and a word to the gauge only when they are dark
 signal
 snap_new_picture
 snprintf

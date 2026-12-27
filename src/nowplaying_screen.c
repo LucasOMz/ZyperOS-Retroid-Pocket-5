@@ -17,6 +17,7 @@
 #include "mp4video.h"
 #include "nowplaying_looks.h"
 #include "panel.h"
+#include "sheetdoor.h"
 #include "topbar.h"
 #include "ui.h"
 #include "video_player.h"
@@ -340,7 +341,7 @@ bool lock_allowed(void)
 /* SELECT and START on an MP4 screen, as mp4chord_step reads them (the rule
  * and why is src/mp4lock.h's): what this pass's press of the two came to.
  * Every MP4 loop reads its buttons with mp4_input, which says it, and asks
- * mp4_select for SELECT rather than its press. */
+ * mp4_quick, and mp4_select, for SELECT. */
 static mp4chord  g_mp4_chord;
 static mp4c_said g_mp4_said;
 
@@ -348,10 +349,38 @@ void mp4_input(app *a)
 {
 	plat_input_poll(&a->in);
 	g_mp4_said = mp4chord_step(&g_mp4_chord, a->in.down, a->in.pressed);
+	/* SELECT is pressed on an MP4 screen as it is let go with no START:
+	 * that is the press page_select reads (mp4_quick) */
+	a->in.pressed[IN_SELECT] = g_mp4_said == MP4C_SELECT && sheet_opens(sheet_place());
 }
 
-/* SELECT alone, let go: MP4 closes */
-bool mp4_select(void) { return g_mp4_said == MP4C_SELECT; }
+/* SELECT alone, let go, where it is MP4's own: no sheet opens there */
+bool mp4_select(void) { return g_mp4_said == MP4C_SELECT && !sheet_opens(sheet_place()); }
+
+mp4_quicked mp4_quick(app *a, mp4_exit *how)
+{
+	const unsigned gen = g_mp4_gen;
+	const select_end end = page_select(a, NULL);
+	const sheet_asks asks = sheet_mp4_asks();
+	const mu_state st = mp4c_now()->state;
+
+	if (end == SELECT_NOT && asks == SHEET_ASKS_NOTHING) return MP4Q_NOT;
+	/* The word that closed MP4's menu and panels over this screen */
+	g_menu_closing = false;
+	mp4_input_reset();
+	if (end == SELECT_GONE || asks == SHEET_ASKS_CLOSE || g_mp4_gone || !a->running) {
+		*how = MP4_CLOSE;
+		return MP4Q_LEAVE;
+	}
+	/* The library read again while the sheet was up, by a page of its own */
+	if (gen != g_mp4_gen) {
+		*how = MP4_REBUILT;
+		return MP4Q_LEAVE;
+	}
+	if (asks != SHEET_ASKS_NOW) return MP4Q_DRAW;
+	sheet_mp4_now();
+	return st == MU_PLAYING || st == MU_PAUSED ? MP4Q_NOW : MP4Q_DRAW;
+}
 
 /* START alone, let go: the screen turns - the shelf's View, Now Playing's
  * Player Look (DESIGN.md 11.67) */
@@ -1223,7 +1252,7 @@ static void tape_click(ds_sound s, bool video)
 	if (!video && np_look_for() == MP4L_CASSETTE) uisound_play(s);
 }
 
-/* MP4_CLOSE for SELECT and the power button, which leave MP4 altogether;
+/* MP4_CLOSE for the power button, which leaves MP4 altogether;
  * MP4_BACK for B, which is the album's tracks underneath; MP4_REBUILT when
  * MENU's Rescan Folder replaced the library. MENU otherwise comes back here. */
 /* Now Playing as what is under a panel (the song's details) */
@@ -1276,6 +1305,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		char next[128] = "";
 		unsigned now;
 		bool touched = false, video, fresh = false, lock = false, over;
+		mp4_quicked quick;
 		int b;
 
 		mp4_screen_poll();
@@ -1300,6 +1330,15 @@ static mp4_exit mp4_now_screen_run(app *a)
 			continue;
 		}
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
+		quick = mp4_quick(a, &how);
+		if (quick == MP4Q_LEAVE) break;
+		if (quick != MP4Q_NOT) {             /* its song is here already */
+			memset(&drawn, 0, sizeof drawn);
+			ctl_drawn = -1;
+			grow_drawn = -1;
+			continue;
+		}
+		if (select_waits()) touched = true;  /* the frame it keeps is drawn now */
 		/* A song, with its pages: not a book, a video or a folder of them */
 		const bool music = !video && !mp4c_is_book() && !mp4c_is_videos();
 
@@ -1499,6 +1538,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 				/* The header coming back: its title reads from the start */
 				if (ctl > 0 && ctl_drawn == 0) mq_reset(MQ_NP);
 				wait = np_draw_video(a, mn, ctl, grow);
+#ifdef ZYPEROS_DESK
+				desk_note_focus(T(S_MP4_LIB_NOW), -1, mn->title);
+#endif
 				plat_draw_osd(a->r);
 				osd = plat_osd_until();
 				plat_present();

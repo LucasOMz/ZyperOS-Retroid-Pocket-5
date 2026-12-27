@@ -325,6 +325,15 @@
    "how": [{"on": ["r36s","r36splus"],"text": "the Board step's \"A rumble motor added to this R36S\"; its profile's `rumble` is off, and the installer's Board step has a switch for a motor its owner added (`motor` in the installers' data)"},{"on": ["rg35xxsp"],"text": "the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names"},{"on": ["r36h"],"text": "None: ROCKNIX's R36S joypad sets no rumble and its tree has no pwm-vibrator (`src/device/r36s_profile.c`, `.rumble`)"},{"on": ["r36hpromax"],"text": "Its overlay names a motor's line, but the unit tried gave no vibration at any strength: on once one is felt (`src/device/r36hpromax_profile.c`, `.rumble`)"},{"on": ["r36ultrax"],"text": "A motor's line in its stock tree (gpio0 PB7) that our tree does not drive: that tree and arkos4clone's give it opposite levels, and no unit has said which is right (docs/devices/r36s.md) (`src/device/r36ultrax_profile.c`, `.rumble`)"}]
   },
   {
+   "id": "quick-settings",
+   "group": "Controls",
+   "name": "Quick Settings (SELECT)",
+   "rule": "Yes on every handheld: the launcher's own. Where the profile's `tile_switches` leaves Wi-Fi or Bluetooth out, A on that tile opens the page with the switch",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2"],"state": "part","text": "Bluetooth by its page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"},{"on": ["brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro"],"state": "part","text": "Wi-Fi and Bluetooth by their page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"},{"on": ["rg35xxsp","r36splus","r36hpromax","r36ultrax"],"state": "part","text": "Wi-Fi by its page","why": "the tile of a radio opens the page with its switch, until the tile's own switch was seen to work on a real one"}],
+   "how": [{"on": ["pixel2"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Bluetooth"},{"on": ["brick","smartpro","r36s","g350","smartpros","r36h","rgb20s","brickpro"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi and Bluetooth"},{"on": ["rg35xxsp","r36splus","r36hpromax","r36ultrax"],"text": "`tile_switches` in its profile; its profile's `tile_switches` is off for Wi-Fi"}]
+  },
+  {
    "id": "menu-on-a-handheld-with-no-menu-key",
    "group": "Controls",
    "name": "MENU on a handheld with no MENU key",

@@ -160,6 +160,10 @@ typedef struct device_profile {
 	bool model_borrowed;
 	bool bluetooth;          /* onboard */
 	bool usb_bluetooth;      /* an HCI controller may come and go on the host port */
+	/* What A on a Quick Settings tile does (src/quick_radio.c): true, it
+	 * switches the radio here; false, it opens the page, until the switch
+	 * has been seen on this handheld */
+	struct { bool wifi, bluetooth; } tile_switches;
 	bool gpu_shaders;        /* Diatom's old screens are a GPU's pass here */
 	/* Diatom gives a core that asks for one a GPU to draw its frames on
 	 * (SET_HW_RENDER): the Dreamcast's, the N64's, the PSP's, Saturn's */
@@ -463,6 +467,9 @@ const td_model *dev_tutorial_model(const device_profile *p, const dev_chords *c)
 /* Bluetooth at all, not whether it is on: a device without it hides
  * everything that needs it (src/sys_menu.h) */
 bool plat_has_bluetooth(void);
+/* A on its Quick Settings tile switches it (the profile's tile_switches) */
+bool plat_tile_switches_bt(void);
+bool plat_tile_switches_wifi(void);
 /* Whether Diatom draws its old screens here, the shaders a GPU draws (the
  * CRT, scanlines, the LCD grid; src/app.h SHADERS' gpu): on the Pixel 2 and
  * the Brick, whose pass is a GPU's; not on a released Smart Pro, whose is

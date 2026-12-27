@@ -138,6 +138,27 @@ static int pages_naming(const char *button)
 	return seen;
 }
 
+/* SELECT is Quick Settings: anywhere at a press, in a game from its menu */
+static void quick_settings(void)
+{
+	static const struct { ctl_page page; const char *key; } AT[] = {
+		{ CTL_ANYWHERE, "SELECT" }, { CTL_GAME, "MENU, SELECT" },
+	};
+	size_t k;
+	int i;
+
+	printf("Quick Settings\n");
+	for (k = 0; k < sizeof AT / sizeof AT[0]; k++) {
+		menu_row rows[CTL_MAX_ROWS];
+		int n = ctl_rows(AT[k].page, rows), seen = 0;
+
+		for (i = 0; i < n; i++)
+			seen += rows[i].label && rows[i].value && !strcmp(rows[i].label, AT[k].key) &&
+			        !strcmp(rows[i].value, "Quick Settings");
+		ck(seen == 1, AT[k].key);
+	}
+}
+
 static void every_button_somewhere(void)
 {
 	char msg[128];
@@ -737,6 +758,7 @@ static void in_a_game(void)
 		n = game_rows(&g, all, 64, NULL);
 		ck(says(all, n, "POWER", "Save and turn off"), "a Diatom game's POWER saves");
 		ck(says(all, n, "MENU, X", "Quit"), "a Diatom game's X in the menu is Quit too");
+		ck(!says(all, n, "MENU, SELECT", NULL), "SELECT in the menu is on the home's page, not on the game's");
 	}
 	/* The standalone Flycast under the menu: its buttons are its own
 	 * settings', so In a game alone, with no hotkeys */
@@ -853,6 +875,7 @@ int main(void)
 		ctl_set_chords(chords);
 		printf("on the %s:\n", pixel ? "Pixel 2" : "Brick");
 		every_button_somewhere();
+	quick_settings();
 		no_page_repeats();
 		rows_fit();
 	}

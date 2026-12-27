@@ -2340,13 +2340,13 @@ void storage_screen(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { st_stop(); power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) {
-			const unsigned lib = g_mp4_gen;
+		{
+			const unsigned lib = shelves_gen();
 
-			mp4_open(a, NULL, NULL);
+			page_select(a, NULL);
 			/* Rescan in MP4's menu reads every shelf again, and the rows
 			 * hold games by their place in one */
-			if (g_mp4_gen != lib) library_moved(v);
+			if (shelves_gen() != lib) library_moved(v);
 		}
 		levels_keys(&a->in, BOOST_HIDE);
 

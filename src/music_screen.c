@@ -49,6 +49,7 @@
 #include "musicdl.h"
 #include "net.h"
 #include "nowplaying_screen.h"
+#include "sheetdoor.h"
 #include "panel.h"
 #include "playlist.h"
 #include "platform.h"
@@ -1808,6 +1809,7 @@ mp4_exit music_lyrics(app *a)
 	float from = 0, to = 0;
 	unsigned moved = 0, due = 0;
 	int sung = -2, shown_s = -1, shown_state = -1;
+	mp4_quicked quick;
 	bool dirty = true;
 
 	if (shot_path) {
@@ -1842,7 +1844,11 @@ mp4_exit music_lyrics(app *a)
 			continue;
 		}
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
-		/* Back to the tape it came up from: B, Down, or SELECT */
+		quick = mp4_quick(a, &how);
+		if (quick == MP4Q_LEAVE || quick == MP4Q_NOW) break;   /* the tape is under it */
+		if (quick == MP4Q_DRAW) { dirty = true; continue; }
+		if (select_waits()) dirty = true;    /* the frame it keeps is drawn now */
+		/* Back to the tape it came up from: B, Down, or SELECT over your PICO-8 */
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_DOWN] || mp4_select()) { uisound_play(DS_SOUND_BACK); break; }
 		if (a->in.pressed[IN_ACCEPT]) { uisound_play(DS_SOUND_ACCEPT); mp4c_toggle(); }
 		if (in_repeat(&a->in, IN_L1))    { moved_sound(a, IN_L1); mp4c_prev(); }
@@ -2515,8 +2521,9 @@ mp4_exit music_library(app *a, bool now)
 	g_mpage_app = a;
 	mp4idx_open();
 	snprintf(p.heading, sizeof p.heading, "MP4 / %s", T(S_MP4_LIB_TITLE));
-	/* Opened on something playing: straight to it, and SELECT there closes
-	 * MP4 as it opened it (one button in, the same button out) */
+	/* Opened on something playing: straight to it, and SELECT there, over
+	 * your PICO-8, closes MP4 as it opened it (one button in, the same
+	 * button out) */
 	g_mp4_paged = false;
 	if (now && mpage_loaded()) {
 		how = mp4_now_screen(a);

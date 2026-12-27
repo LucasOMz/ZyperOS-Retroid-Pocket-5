@@ -62,7 +62,7 @@ static const tour_loop LOOP_X = {
 static const tour_loop LOOP_MENU = {
 	TP_MENU, 600, 760, 760, DS_MS_MOVE, TC_OUT, 2400, true, DS_MS_EXIT, TC_IN, 3200 };
 static const tour_loop LOOP_SELECT = {
-	TP_SELECT, 600, 760, 600, DS_MS_MOVE, TC_OUT, 2400, true, DS_MS_FADE_OUT, TC_FADE, 3200 };
+	TP_SELECT, 600, 760, 600, DS_MS_CURTAIN, TC_OUT, 2400, true, DS_MS_EXIT, TC_IN, 3200 };
 /* anim_poweroff small, its 900 ms after 150 of the shelf going. */
 static const tour_loop LOOP_POWER = {
 	TP_POWER, 600, 760, 600, 1100, TC_FADE, 2900, false, 300, TC_FADE, 3600 };
@@ -104,7 +104,7 @@ static const step_def STEPS[TOUR_STEPS] = {
 	 * home, L2/R2 change the song - MP4's while it plays, the menu music's
 	 * otherwise. Move Around's L1/R1 jump its little shelf as the note
 	 * says, with no wrong press and no move counted: its line asks for
-	 * LEFT or RIGHT. Music takes SELECT alone. */
+	 * LEFT or RIGHT. Quick Settings takes SELECT alone. */
 	[TOUR_MOVE]    = { S_TOUR_MOVE_TITLE, S_TOUR_MOVE_LINE,
 	                   NO_TEXT, S_TOUR_MOVE_NOTE, NO_TEXT, TG_DPAD, NULL, S_TOUR_TRY_LEFT_RIGHT, NULL,
 	                   NULL, NULL },
@@ -144,8 +144,8 @@ static const step_def STEPS[TOUR_STEPS] = {
 	[TOUR_UNLOCK]  = { S_TOUR_UNLOCK_TITLE, S_TOUR_UNLOCK_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_KEYS, "SELECT+START", NO_TEXT, "SELECT+START", NULL,
 	                   NULL },
-	[TOUR_SELECT]  = { S_TOUR_SELECT_TITLE, S_TOUR_SELECT_LINE,
-	                   NO_TEXT, S_TOUR_SELECT_NOTE, NO_TEXT, TG_PILL,
+	[TOUR_SELECT]  = { S_QUICK_NAME, S_TOUR_SELECT_LINE,
+	                   NO_TEXT, S_TOUR_SELECT_NOTE, S_TOUR_SELECT_GAME, TG_PILL,
 	                   "SELECT", NO_TEXT, "SELECT", NULL, &LOOP_SELECT },
 	[TOUR_VOL]     = { S_TOUR_VOL_TITLE, S_TOUR_VOL_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_ROCKER, NULL, S_TOUR_TRY_VOL, NULL, NULL,

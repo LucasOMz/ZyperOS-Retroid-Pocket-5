@@ -49,6 +49,8 @@ static int           g_pw, g_ph;    /* the panel, landscape */
 static float         g_zoom;        /* window points a panel pixel (0 until set) */
 static bool          g_face = true; /* the handheld drawn around the screen */
 static bool          g_help;
+static void        (*g_quick)(void);  /* `quick` and `lock` (desk_asks) */
+static bool        (*g_lock)(void);
 static double        g_hz = 60;
 
 /* The buttons held by desk mode's own ways in (keys, mouse, controller,
@@ -67,6 +69,12 @@ static uint32_t       g_power_edges;     /* POWER's downs (1) and ups (2), queue
 static int            g_npower;
 
 /* ---- what this run is ---------------------------------------------------- */
+
+void desk_asks(void (*quick)(void), bool (*lock)(void))
+{
+	g_quick = quick;
+	g_lock = lock;
+}
 
 bool desk_on(void)
 {
@@ -1068,7 +1076,13 @@ void desk_note_colors(const screen_colors *c, bool keep)
 /* The backlight: lit, as a launcher starts, until it is put out */
 static bool g_lit = true, g_dim;
 
-void desk_note_backlight(bool on) { g_lit = on; }
+/* Said as it changes too: a launcher that ended cannot be asked how it left
+ * the light (tools/menukeys-check.py) */
+void desk_note_backlight(bool on)
+{
+	if (on != g_lit) fprintf(stderr, "desk: backlight %s\n", on ? "on" : "off");
+	g_lit = on;
+}
 void desk_note_dim(bool dim) { g_dim = dim; }
 
 /* The memory's clock: full, as a launcher starts, until a still screen
@@ -1385,6 +1399,16 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		plat_menu_clock(*a1 == '1');
 		g_dirty = true;
 		reply(fd, "{\"ok\":true}");
+	} else if (!strcmp(verb, "quick")) {
+		/* Quick Settings over the home at its next pass (quick_ask) */
+		if (g_quick) g_quick();
+		g_dirty = true;
+		reply(fd, g_quick ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"not in this program\"}");
+	} else if (!strcmp(verb, "lock")) {
+		/* As a tile locks (mk_lock_now), with no chord held */
+		reply(fd, g_lock && g_lock() ? "{\"ok\":true}"
+		                        : "{\"ok\":false,\"error\":\"locked already, or in the tutorial\"}");
+		g_dirty = true;
 	} else if (!strcmp(verb, "quit")) {
 		SDL_Event q;
 		SDL_zero(q);
@@ -1394,7 +1418,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	} else {
 		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | menu-clock 0|1 | latency BUTTON | "
 		          "shot FILE.png [window] | wait-frames N | stats | zoom N | frame 0|1 | hints [0|1] | help [0|1] | "
-		          "stick l|r X Y | afresh | power-clock 0|1 | quit\"}");
+		          "stick l|r X Y | afresh | power-clock 0|1 | lock | quick | quit\"}");
 	}
 	free(line);
 }

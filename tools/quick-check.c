@@ -1,0 +1,351 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Quick Settings' layout (src/quick_layout.h), as numbers: no page has a
+ * hole, no name and no state's word is cut, nothing leaves the page, for
+ * every set of parts a handheld can have, with a song to play and with
+ * none, on every canvas, with short names and long ones.
+ *
+ *   make check-quick
+ *
+ * A width is a number here: the check tries each tile with a name that fits
+ * a small tile and with one that does not, alone and in pairs, and with a
+ * state's word too long to stand beside a small tile's mark, so it holds
+ * for a language nobody has written yet. The real words of the ten
+ * languages are the launcher's to measure (tools/quick-fit-check.py). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../src/quick_layout.h"
+
+static int checks, fails;
+
+static void ck(int ok, const char *what)
+{
+	checks++;
+	if (!ok) {
+		fails++;
+		printf("  FAIL %s\n", what);
+	}
+}
+
+/* The canvases there are (src/canvasfit.h): 4:3, the square one, 16:9 at
+ * the least height and a larger 16:9 */
+static const int CANVAS[][2] = { { 1024, 768 }, { 1056, 1056 }, { 1368, 768 }, { 1624, 912 } };
+#define CANVASES (int)(sizeof CANVAS / sizeof CANVAS[0])
+
+#define SHORT_W 150   /* "Rumble": fits a small tile on every canvas */
+#define LONG_W  330   /* a name too long for a small tile, in one or two words */
+#define SAY_W    60   /* "Off" */
+#define SAY_LONG 264  /* a state's word too long beside a small tile's mark ("Not connected") */
+#define NAME_PT  465  /* the longest name there is, Auto Off in Portuguese: two words of 250 at most */
+
+static quick_item item(quick_id id, int name_w, int two_w)
+{
+	const bool level = id == QUICK_BRIGHTNESS || id == QUICK_VOLUME, song = id == QUICK_SONG;
+
+	return (quick_item){
+		.id = id, .name_w = name_w, .two_w = two_w, .say_w = level || song ? 0 : SAY_W,
+		.level = level, .song = song,
+		.gauge = id == QUICK_WIFI || id == QUICK_BLUETOOTH || id == QUICK_NIGHT || id == QUICK_RUMBLE
+		      || id == QUICK_LIGHTS || id == QUICK_NETWORK || id == QUICK_SSH,
+		.filler = id == QUICK_APPEARANCE || id == QUICK_AUTO_OFF,
+	};
+}
+
+/* A new card's tiles for a handheld with these parts, in the card's order.
+ * The song is a part too: its tile is there only with something to play. */
+enum {
+	P_WIFI = 1, P_BT = 2, P_NIGHT = 4, P_RUMBLE = 8, P_LIGHTS = 16, P_RECORD = 32, P_DEV = 64, P_SONG = 128,
+	PARTS_ALL = 255
+};
+
+static int card(unsigned parts, quick_item *out)
+{
+	static const struct { quick_id id; unsigned needs; } ROWS[] = {
+		{ QUICK_SONG, P_SONG }, { QUICK_WIFI, P_WIFI }, { QUICK_BRIGHTNESS, 0 }, { QUICK_VOLUME, 0 },
+		{ QUICK_BLUETOOTH, P_BT }, { QUICK_NIGHT, P_NIGHT }, { QUICK_RUMBLE, P_RUMBLE },
+		{ QUICK_LIGHTS, P_LIGHTS }, { QUICK_RECORD, P_RECORD }, { QUICK_NETWORK, P_WIFI },
+		{ QUICK_TRANSFER, 0 }, { QUICK_LOCK, 0 }, { QUICK_POWER, 0 }, { QUICK_SSH, P_WIFI | P_DEV },
+		{ QUICK_APPEARANCE, 0 }, { QUICK_AUTO_OFF, 0 },
+	};
+	int n = 0;
+	for (size_t i = 0; i < sizeof ROWS / sizeof ROWS[0]; i++)
+		if ((parts & ROWS[i].needs) == ROWS[i].needs) out[n++] = item(ROWS[i].id, SHORT_W, SHORT_W);
+	return n;
+}
+
+static void describe(char *out, size_t cap, int c, unsigned parts, int a, int b, int says, const char *fault)
+{
+	snprintf(out, cap, "canvas %dx%d, parts %u, long names at %d and %d, long words %d: %s", CANVAS[c][0], CANVAS[c][1],
+	         parts, a, b, says, fault ? fault : "no plan");
+}
+
+/* The rules see a broken plan: each fault a plan can have is found */
+static void rules_are_red(void)
+{
+	quick_item it[QUICK_TILES];
+	quick_plan good, p;
+	int n = card(PARTS_ALL, it);
+	const int w = 1024, h = 768;
+
+	ck(quick_layout(w, h, it, n, &good), "the full card lays out on 4:3");
+	ck(quick_plan_fault(w, h, it, n, &good) == NULL, "a good plan has no fault");
+
+	int tile = -1;   /* a small tile that is not the last of its row */
+	for (int i = 0; i + 1 < good.n; i++)
+		if (good.at[i].form == QUICK_FORM_SMALL && good.at[i + 1].row == good.at[i].row
+		    && good.at[i + 1].page == good.at[i].page) { tile = i; break; }
+	ck(tile >= 0, "the full card has a row of small tiles");
+	if (tile < 0) return;
+
+	p = good; p.at[tile].w -= 8;
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: a row with a hole");
+	p = good; p.at[tile].w += 8;
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: two tiles nearer than the gap");
+	p = good; p.at[0].x -= 8; p.at[0].w += 8;
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: a tile outside the margin");
+	p = good; p.at[good.n - 1].y += 400;
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: a tile under the page");
+	p = good; p.at[tile].id = p.at[tile + 1].id;
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: a tile twice");
+	p = good; p.n--;
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: a tile left out");
+	p = good;
+	for (int i = 0; i < p.n; i++)
+		if (p.at[i].form == QUICK_FORM_PILL) { p.at[i].page = 1; break; }
+	ck(quick_plan_fault(w, h, it, n, &p) != NULL, "red: a level off the first page");
+
+	quick_item cut[QUICK_TILES];
+	memcpy(cut, it, sizeof cut);
+	for (int i = 0; i < n; i++)
+		if (cut[i].id == good.at[tile].id) cut[i].name_w = good.at[tile].w;   /* wider than its room */
+	ck(quick_plan_fault(w, h, cut, n, &good) != NULL, "red: a name cut in its tile");
+	for (int i = 0; i < good.n; i++)
+		if (good.at[i].form == QUICK_FORM_WIDE) {
+			memcpy(cut, it, sizeof cut);
+			for (int k = 0; k < n; k++)
+				if (cut[k].id == good.at[i].id) cut[k].two_w = good.at[i].w;
+			ck(quick_plan_fault(w, h, cut, n, &good) != NULL, "red: a name cut beside its mark");
+			memcpy(cut, it, sizeof cut);
+			for (int k = 0; k < n; k++)
+				if (cut[k].id == good.at[i].id) cut[k].say_w = good.at[i].w;
+			ck(quick_plan_fault(w, h, cut, n, &good) != NULL, "red: a state's word cut under its name");
+			break;
+		}
+	/* a value's word beside a small tile's mark: Lock Screen's place, with a word too long for it */
+	for (int i = 0; i < good.n; i++)
+		if (good.at[i].form == QUICK_FORM_SMALL && good.at[i].id == QUICK_LOCK) {
+			memcpy(cut, it, sizeof cut);
+			for (int k = 0; k < n; k++)
+				if (cut[k].id == QUICK_LOCK) cut[k].say_w = good.at[i].w - QUICK_SMALL_SAY + 1;
+			ck(quick_plan_fault(w, h, cut, n, &good) != NULL, "red: a value's word cut beside its mark");
+			for (int k = 0; k < n; k++)
+				if (cut[k].id == QUICK_LOCK) cut[k].say_w--;
+			ck(quick_plan_fault(w, h, cut, n, &good) == NULL, "a value's word that just fits is no fault");
+			break;
+		}
+}
+
+/* The words that were cut: Auto Off's name in Portuguese with Never in
+ * Vietnamese beside it, on every canvas, alone on a page's last row and
+ * not: the name stands whole, beside its mark or on the tile's width */
+static void longest_words(void)
+{
+	quick_item it[QUICK_TILES];
+	quick_plan p;
+	int bad = 0, wide = 0;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (unsigned parts = 0; parts <= PARTS_ALL; parts++) {
+			int n = card(parts, it);
+			for (int k = 0; k < n; k++)
+				if (it[k].id == QUICK_AUTO_OFF) { it[k].name_w = NAME_PT; it[k].two_w = 250; it[k].say_w = SAY_LONG; }
+			if (!quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &p)) { bad++; continue; }
+			for (int i = 0; i < p.n; i++)
+				if (p.at[i].id == QUICK_AUTO_OFF) wide += p.at[i].form == QUICK_FORM_WIDE;
+		}
+	ck(bad == 0, "the longest name there is, with the longest word, is whole on every card");
+	ck(wide > 0, "...and stands beside its mark on two lines");
+}
+
+/* Every set of parts, every canvas, no long name, one, and each pair; and
+ * with no long name and with one, every state's word long */
+/* Where a page's tiles stand in its height, by the rule written out here and
+ * not asked of the layout. With pages: what is free between the top line
+ * and the foot's dots stands half above, on the step of 8 under the half,
+ * which is where every such page always stood. One page, whose foot has no
+ * dots: its upper half is room too, and the room above and below the tiles
+ * differs by one step at most. NULL, or what is wrong. */
+static const char *room_fault(int canvas_h, const quick_plan *p)
+{
+	const int to_foot = canvas_h - QUICK_PEEK - QUICK_DOTS_H - QUICK_TOP_H;
+
+	for (int pg = 0; pg < p->pages; pg++) {
+		int top = -1, bottom = 0;
+		for (int i = 0; i < p->n; i++) {
+			const quick_place *a = &p->at[i];
+			if (a->page != pg) continue;
+			if (top < 0 || a->y < top) top = a->y;
+			if (a->y + a->h > bottom) bottom = a->y + a->h;
+		}
+		if (top < 0) continue;
+		const int above = top - QUICK_TOP_H;
+		if (p->pages > 1) {
+			const int free_h = to_foot - (bottom - top);
+			if (above != (free_h > 0 ? free_h / 16 * 8 : 0)) return "a page of a sheet with pages is not at its place";
+		} else {
+			const int below = QUICK_TOP_H + to_foot + QUICK_DOTS_H / 2 - bottom;
+			if (above - below > 8 || below - above > 8)
+				return "one page's room above its tiles and below them differ by more than a step";
+		}
+	}
+	return NULL;
+}
+
+static void every_card(void)
+{
+	quick_item it[QUICK_TILES], base[QUICK_TILES];
+	quick_plan p;
+	char line[200];
+	int plans = 0, bad = 0, uneven[3] = { 0 }, of[3] = { 0 };
+	int one = 0, more = 0, off = 0;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (unsigned parts = 0; parts <= PARTS_ALL; parts++) {
+			int n = card(parts, base);
+			for (int a = -1; a < n; a++)
+				for (int b = a < 0 ? -1 : a; b < n; b++)
+					for (int says = 0; says < (b > a ? 1 : 2); says++) {
+						memcpy(it, base, sizeof it);
+						/* One long word, and two words that are long together */
+						if (a >= 0 && !it[a].level && !it[a].song) { it[a].name_w = LONG_W; it[a].two_w = LONG_W; }
+						if (b > a && !it[b].level && !it[b].song) { it[b].name_w = LONG_W; it[b].two_w = LONG_W / 2; }
+						for (int k = 0; says && k < n; k++)
+							if (it[k].say_w) it[k].say_w = SAY_LONG;
+						plans++;
+						bool ok = quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &p);
+						const char *fault = quick_plan_fault(CANVAS[c][0], CANVAS[c][1], it, n, &p);
+						of[(a >= 0) + (b > a)]++;
+						if (ok && !fault) {
+							const char *room = room_fault(CANVAS[c][1], &p);
+							uneven[(a >= 0) + (b > a)] += p.uneven > 0;
+							if (p.pages == 1) one++; else more++;
+							if (room && off++ < 6) {
+								describe(line, sizeof line, c, parts, a, b, says, room);
+								printf("  FAIL %s\n", line);
+							}
+							continue;
+						}
+						if (bad++ < 12) {
+							describe(line, sizeof line, c, parts, a, b, says, fault);
+							printf("  FAIL %s\n", line);
+						}
+					}
+		}
+	checks++;
+	if (bad) { fails++; printf("  FAIL %d of %d cards break a rule\n", bad, plans); }
+	else printf("  %d cards: no hole, no cut name or word, nothing off the page\n", plans);
+	checks++;
+	if (off) { fails++; printf("  FAIL %d cards have a page's tiles at a wrong height\n", off); }
+	else printf("  %d cards of one page: the room above the tiles and below them within a step; %d with pages: every page at its place\n", one, more);
+	/* A row that shares its width is no fault; how often it comes is said,
+	 * so a change that makes it common is seen */
+	for (int k = 0; k < 3; k++) printf("  with %d long names: %d of %d cards have a row of fewer tiles\n", k, uneven[k], of[k]);
+}
+
+/* The cursor: every tile is reached from the first of its page, a step
+ * stays on the page, and a step that goes somewhere comes back to its row */
+static void cursor_walks(void)
+{
+	quick_item it[QUICK_TILES];
+	quick_plan p;
+	int bad = 0;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (unsigned parts = 0; parts <= PARTS_ALL; parts++) {
+			int n = card(parts, it);
+			if (!quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &p)) continue;
+			for (int pg = 0; pg < p.pages; pg++) {
+				bool seen[QUICK_TILES] = { false };
+				int todo[QUICK_TILES], nt = 0;
+				for (int i = 0; i < p.n; i++)
+					if (p.at[i].page == pg) { todo[nt++] = i; seen[i] = true; break; }
+				while (nt) {
+					int at = todo[--nt];
+					static const int D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+					for (int d = 0; d < 4; d++) {
+						int to = quick_step(&p, at, D[d][0], D[d][1]);
+						if (to < 0) continue;
+						if (p.at[to].page != pg) bad++;
+						if (D[d][0] && p.at[to].row != p.at[at].row) bad++;
+						int back = quick_step(&p, to, -D[d][0], -D[d][1]);
+						if (back < 0 || p.at[back].row != p.at[at].row) bad++;
+						if (!seen[to]) { seen[to] = true; todo[nt++] = to; }
+					}
+				}
+				for (int i = 0; i < p.n; i++)
+					if (p.at[i].page == pg && !seen[i]) bad++;
+			}
+		}
+	ck(bad == 0, "the cursor reaches every tile, stays on its page and comes back to its row");
+}
+
+/* Up or Down from a tile that covers a whole row (a level, the song): the
+ * first tile of the row it goes to, not the one that is a unit wider than it
+ * because the columns share the width in whole units. On the canvases, and on
+ * every width there could be. */
+static void full_row_to_first(void)
+{
+	quick_item it[QUICK_TILES];
+	quick_plan p;
+	int bad = 0, steps = 0;
+
+	for (int c = -CANVASES; c <= 1920 - 960; c++) {
+		const int w = c < 0 ? CANVAS[c + CANVASES][0] : 960 + c, h = c < 0 ? CANVAS[c + CANVASES][1] : 768;
+
+		for (int without = -1; without < 32; without++) {
+			const unsigned parts = without < 0 ? PARTS_ALL : PARTS_ALL & ~(1u << without);
+			int n = card(parts, it);
+
+			if ((without >= 0 && parts == PARTS_ALL) || !quick_layout(w, h, it, n, &p)) continue;
+			for (int i = 0; i < p.n; i++) {
+				int beside = 0;
+
+				for (int k = 0; k < p.n; k++) beside += k != i && p.at[k].page == p.at[i].page && p.at[k].row == p.at[i].row;
+				for (int dy = -1; !beside && dy < 2; dy += 2) {
+					int to = quick_step(&p, i, 0, dy);
+
+					if (to < 0) continue;
+					steps++;
+					if (quick_step(&p, to, -1, 0) >= 0 && bad++ < 4)
+						printf("  FAIL %d wide: from the full row %d to a tile that is not the first of row %d\n", w,
+						       p.at[i].row, p.at[to].row);
+				}
+			}
+		}
+	}
+	ck(steps > 1000 && bad == 0, "up and down from a tile of a whole row go to the first tile of the next");
+}
+
+static void words(void)
+{
+	int bad = 0;
+	for (int i = 0; i < QUICK_TILES; i++) {
+		const char *w = quick_id_word((quick_id)i);
+		if (!w[0] || quick_id_parse(w) != (quick_id)i) bad++;
+	}
+	ck(bad == 0, "every tile has a word for the card, and the word reads back");
+	ck(quick_id_parse("no-such-tile") == QUICK_TILES && quick_id_parse(NULL) == QUICK_TILES, "an unknown word is no tile");
+}
+
+int main(void)
+{
+	rules_are_red();
+	longest_words();
+	every_card();
+	cursor_walks();
+	full_row_to_first();
+	words();
+	printf("check-quick: %d checks, %d failed\n", checks, fails);
+	return fails ? 1 : 0;
+}

@@ -909,6 +909,8 @@ int album_view(album_state *st, int at, SDL_Rect from, bool more)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
+		/* A recording plays on MP4's own player, which MP4 would take from it */
+		if (!v.close_at) page_select(a, &(select_page){ .stay = is_video(&v) });
 		levels_keys(&a->in, BOOST_HIDE);
 		if (v.close_at) {
 			if (anim_now() - v.close_at >= DS_MS_MOVE) break;

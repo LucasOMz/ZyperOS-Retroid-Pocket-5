@@ -1073,6 +1073,14 @@ static int home_foot_keys(SDL_Renderer *r, home_layout layout, int x)
     page_hint(r,"START",next,sx,canvas_foot_y(),false,false);
     return sx+page_hint_width("START",next,false);
 }
+/* SELECT's hint at the foot's right end, `margin` from the edge: Quick
+ * Settings opens on every card */
+static void home_foot_select(SDL_Renderer *r, int margin)
+{
+    const char *name=T(S_QUICK_NAME);
+
+    page_hint(r,"SELECT",name,ZYPEROS_SCREEN_W-margin-page_hint_width("SELECT",name,false),canvas_foot_y(),false,false);
+}
 /* The place ("7 / 9", w wide) in the middle of the foot, or keyhints' gap
  * right of the keys where a long word would meet it there (Italian's "In
  * evidenza" by the Grid's "12 / 21") */
@@ -1125,7 +1133,6 @@ void home_texts_ahead(SDL_Renderer *r, home_layout layout) { home_foot_keys(r,la
 #define HOME_GALLERY_STILL 384    /* 1.5 times its 256 cell */
 #define HOME_GALLERY_DOWN  24
 #define HOME_GALLERY_NAME  50
-#define HOME_SELECT_X      (ZYPEROS_SCREEN_W-240) /* SELECT's hint on the foot (Spotlight) */
 #define HOME_GALLERY_A_X   (ZYPEROS_SCREEN_W-256) /* the gallery's A, kept there while it ends by the inset */
 /* The cover's still, by the canvas's right edge (src/canvas.h) */
 static inline SDL_FRect home_focus(void)
@@ -1814,7 +1821,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
         ui_text(r, meta, count_label ? count_label : "", HG_MARGIN, ui_cap_y(meta, fy2), -1, UI_TEXT_DIM);
     }
     /* The foot, as Spotlight's: MENU and START at the left, the place in
-     * the middle, SELECT at the right when MP4 has something to play (h->mp4),
+     * the middle, SELECT at the right,
      * on the one foot (DS_FOOT_Y, the shelf grid's) */
     {
         char index[32];
@@ -1824,9 +1831,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
         snprintf(index, sizeof index, "%d / %d", cursor + 1, count);
         ui_text_tabular(r, chrome, index, home_foot_mid(end, ui_text_tabular_width(chrome, index)),
                         ui_cap_y(chrome, canvas_foot_y()), 0, UI_TEXT_DIM);
-        if (h->mp4)
-            page_hint(r, "SELECT", "MP4", ZYPEROS_SCREEN_W - HG_MARGIN - page_hint_width("SELECT", "MP4", false),
-                      canvas_foot_y(), false, false);
+        home_foot_select(r, HG_MARGIN);
     }
     return *wait;
 }
@@ -1911,8 +1916,8 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
     int keys_end=home_foot_keys(r,layout,HOME_MARGIN);
     ui_text(r,page_font(PAGE_CHROME),index,home_foot_mid(keys_end,ui_text_width(page_font(PAGE_CHROME),index)),
             ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);   /* on the hints' line */
-    /* SELECT only when MP4 has something to play (home.mp4) */
-    if(!gallery && h->mp4) page_hint(r,"SELECT","MP4",HOME_SELECT_X,canvas_foot_y(),false,false);
+    /* The gallery's right end is A's */
+    if(!gallery) home_foot_select(r,HOME_MARGIN);
     /* The gallery's A hint starts at 768 and keeps there while it ends by 1000;
      * a longer label (the pseudo-locale's) slides left to end there instead of
      * running off the screen */

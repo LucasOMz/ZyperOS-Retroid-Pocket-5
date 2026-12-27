@@ -20,12 +20,13 @@ void cover_recheck(int al);
 void cover_shape(SDL_Surface **ps);
 void mp4_card_want(app *a, int s, int i);
 void mp4_shelf_screen(app *a, bool now);
-/* MP4's screens are over one of its music pages (src/music_screen.h): SELECT
- * on Now Playing, or on a book's or a series' list, closes that screen
- * alone, back to the page; false, SELECT closes all of MP4, as it opened it */
+/* MP4's screens are over one of its music pages (src/music_screen.h). Over
+ * your PICO-8, where SELECT is not Quick Settings (mp4_select): SELECT on Now
+ * Playing, or on a book's or a series' list, closes that screen alone, back to
+ * the page; false, SELECT closes all of MP4, as it opened it */
 extern bool g_mp4_paged;
 /* MP4's shelf of one kind, opened from the Library (src/music_screen.h):
- * B goes back to it, and SELECT opens Now Playing as on the Library's pages */
+ * B goes back to it */
 mp4_exit mp4_shelf_kind(app *a, ml_kind kind);
 char *albums_wanted(size_t *len, char *why, size_t wn);
 char *album_pick(int id, const char *json, size_t n, size_t *len,
